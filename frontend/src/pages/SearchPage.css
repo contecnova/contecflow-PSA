@@ -73,8 +73,7 @@
   border-color: color-mix(in srgb, var(--srch-color, var(--accent)) 25%, transparent);
 }
 .srch-item:focus-visible,
-.srch-chip:focus-visible,
-.srch-mode:focus-visible {
+.srch-chip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -89,24 +88,4 @@
 .srch-hint--block { margin-bottom: var(--space-4); }
 .srch-actions { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-3); }
 
-/* Selector de modo */
-.srch-modes {
-  display: flex;
-  gap: var(--space-1);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-1);
-}
-.srch-mode {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: none;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-}
-.srch-mode--active { background: var(--accent); color: var(--surface-0); }
+/* Selector de modo: el Segmentado del kit (30-11-2026; antes .srch-modes, una caja propia). */

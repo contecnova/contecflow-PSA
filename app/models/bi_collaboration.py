@@ -69,17 +69,7 @@ class DashboardShare(Base):
     user = relationship("User", foreign_keys=[user_id])
 
 
-class DashboardNotification(Base):
-    __tablename__ = "dashboard_notifications"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    dashboard_key = Column(String(120), nullable=False, index=True)
-    event_type = Column(String(50), nullable=False, index=True)
-    recipient_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
-    payload_json = Column(Text, nullable=False)
-    is_read = Column(Boolean, nullable=False, server_default="false")
-    read_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    recipient_user = relationship("User", foreign_keys=[recipient_user_id])
+# D-28 (DUPLICADOS.md, 30-11-2026, migración 232): `DashboardNotification` (`dashboard_notifications`)
+# se retiró. Los avisos de un panel a una persona van a la bandeja común (`notifications`,
+# `resource = "bi_dashboard.<evento>"`, `resource_id` = clave del panel):
+# `bi_collaboration_service._comun._emit_dashboard_notification`.

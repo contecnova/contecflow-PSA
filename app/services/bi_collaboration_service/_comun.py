@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import inspect
-from app.models.bi_collaboration import DashboardNotification
 from app.models.settings import AppSetting
 
 
@@ -57,6 +56,11 @@ def _table_exists(db: Session, table_name: str) -> bool:
         return False
 
 
+#: Recurso de los avisos de un panel en la bandeja común (`notifications.resource`): «bi_dashboard.<evento>»;
+#: `resource_id` es la clave del panel (D-28, migración 232).
+RECURSO_PANEL = "bi_dashboard"
+
+
 def _emit_dashboard_notification(
     db: Session,
     *,
@@ -66,14 +70,27 @@ def _emit_dashboard_notification(
     payload: dict[str, Any],
     recipient_user_id: Optional[str] = None,
 ) -> None:
-    db.add(
-        DashboardNotification(
-            organization_id=organization_id,
-            dashboard_key=dashboard_key,
-            event_type=event_type,
-            recipient_user_id=recipient_user_id,
-            payload_json=_to_json_value(payload),
-        )
+    """Aviso de un panel de BI a una persona, en la bandeja COMÚN (campana, preferencias, WebSocket).
+
+    D-28 (DUPLICADOS.md, 30-11-2026): antes era una fila de `dashboard_notifications`, una bandeja
+    propia que solo pintaba la pestaña «Avisos» del panel y nunca la campana. Los eventos sin
+    destinatario (comentario, versión, comentario resuelto) se escribían pero **nadie los veía**:
+    la lista filtraba siempre por destinatario. Ya no se escriben; el panel enseña esos cambios en
+    sus pestañas de comentarios y versiones. `payload` se conserva en la firma (lo pasan los
+    llamadores) pero el aviso solo lleva texto traducible y el enlace al panel.
+    """
+    if not recipient_user_id:
+        return
+    from app.services.notifications import notify_user
+    from app.services.textos_de_salida import TEXTOS
+    clave = f"bi_panel.aviso.{event_type}"
+    aviso = {"titulo": clave if clave in TEXTOS else "bi_panel.aviso.otro", "params": {"panel": dashboard_key}}
+    notify_user(
+        db, recipient_user_id, "system",
+        title=f"{dashboard_key}: {event_type.replace('_', ' ')}",
+        resource=f"{RECURSO_PANEL}.{event_type}", resource_id=dashboard_key,
+        action_url=f"/executive?dashboard={dashboard_key}",
+        aviso=aviso,
     )
 
 

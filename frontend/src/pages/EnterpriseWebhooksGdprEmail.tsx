@@ -172,11 +172,11 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
               <span className="u-text2-sm">{fmtDate(r.deadline)}</span>
               {(r.status === 'pending' || r.status === 'processing') && (
                 <div className="u-row-6">
-                  <Button onClick={() => openConfirmGlobal({ message: t('pagina_ent.rgpd_confirmar_procesar'), onConfirm: () => process(r.id), danger: r.request_type === 'erasure' })}>{t('pagina_ent.procesar')}</Button>
-                  <Button variant="secondary" onClick={() => rechazar(r.id)}>{t('pagina_ent.rgpd_rechazar')}</Button>
+                  <Button size="sm" onClick={() => openConfirmGlobal({ message: t('pagina_ent.rgpd_confirmar_procesar'), onConfirm: () => process(r.id), danger: r.request_type === 'erasure' })}>{t('pagina_ent.procesar')}</Button>
+                  <Button variant="secondary" size="sm" onClick={() => rechazar(r.id)}>{t('pagina_ent.rgpd_rechazar')}</Button>
                 </div>
               )}
-              {r.has_export && <Button variant="secondary" onClick={() => descargar(r.id)}>{t('pagina_ent.rgpd_descargar')}</Button>}
+              {r.has_export && <Button variant="secondary" size="sm" onClick={() => descargar(r.id)}>{t('pagina_ent.rgpd_descargar')}</Button>}
             </div>
           ))}
         </div>

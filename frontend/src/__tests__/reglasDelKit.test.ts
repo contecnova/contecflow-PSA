@@ -89,3 +89,36 @@ tester.run('sin-boton-de-icono-propio', regla('sin-boton-de-icono-propio'), {
     { code: 'const a = <Button size="xs" variant="ghost" icon={<X />} title="Borrar" />', errors: 1 },
   ],
 })
+
+// Punto 11 de diseño (30-11-2026): botón con texto de una fila o tarjeta de lista, en `sm` (GUIA §8.1.1).
+tester.run('boton-de-fila-en-sm', regla('boton-de-fila-en-sm'), {
+  valid: [
+    // La pieza del kit pone `sm`.
+    { code: 'const a = items.map(i => <div key={i.id}><AccionesDeFila><Button onClick={f}>Abrir</Button></AccionesDeFila></div>)' },
+    { code: 'const a = <ul>{items.map(i => <li key={i.id}><Button size="sm">Abrir</Button></li>)}</ul>' },
+    { code: 'const a = <TablaSimple><tbody>{f.map(x => <tr key={x}><td><Button>Ver</Button></td></tr>)}</tbody></TablaSimple>' },
+    { code: 'const a = <Section actions={<Button>Nuevo</Button>}>{items.map(i => <p key={i}>{i}</p>)}</Section>' },
+    // El botón ES el elemento repetido: grupo de botones (opciones, formatos), no una fila.
+    { code: 'const a = <div>{formatos.map(f => <Button key={f}>{f}</Button>)}</div>' },
+    // Junto a campos: `md`, el alto del campo.
+    { code: 'const a = items.map(i => <div key={i.id}><Input label="x" /><Button>Guardar</Button></div>)' },
+    // Tarjeta repetida con un formulario dentro: su botón de guardar va con los campos.
+    { code: 'const a = items.map(i => <div key={i.id}><div><Input label="x" /></div><div><Button>Guardar</Button></div></div>)' },
+    // Pie de diálogo y estado vacío: siempre `md`.
+    { code: 'const a = <PieDeModal>{acciones.map(x => <Button key={x}>{x}</Button>)}</PieDeModal>' },
+    { code: 'const a = items.map(i => <li key={i}><EmptyState action={<Button>Crear</Button>} /></li>)' },
+    // Enlace con aspecto de texto: sin caja ni alto.
+    { code: 'const a = <ul>{items.map(i => <li key={i}><Button variant="link">{i}</Button></li>)}</ul>' },
+    // Tarjeta suelta (no repetida): su acción no es de fila.
+    { code: 'const a = <Card><p>x</p><Button>Probar conexión</Button></Card>' },
+  ],
+  invalid: [
+    { code: 'const a = <ul>{items.map(i => <li key={i.id}><span>{i.n}</span><Button>Abrir</Button></li>)}</ul>', errors: [{ messageId: 'prohibido' }] },
+    { code: 'const a = items.map(i => <div key={i.id} className="x-item"><span>{i.n}</span><div><Button variant="secondary">Editar</Button></div></div>)', errors: 1 },
+    { code: 'const a = <div className="ui-acciones"><Button>Nueva carpeta</Button></div>', errors: 1 },
+    // Componente que se pinta una vez por elemento de la lista del mismo fichero.
+    { code: 'function Fila({ x }) { return <div><span>{x}</span><Button>Ver</Button></div> }\nconst a = xs.map(x => <Fila key={x} x={x} />)', errors: 1 },
+    // Fila dentro de un diálogo: el diálogo vuelve a `md`, la fila sigue siendo fila.
+    { code: 'const a = <Modal>{hist.map(h => <div key={h.id}><span>{h.fecha}</span><Button variant="secondary">Restaurar</Button></div>)}</Modal>', errors: 1 },
+  ],
+})

@@ -1,6 +1,6 @@
 """
 Contecflow v18 — Modelos adicionales para:
-  1. Campos personalizados por proyecto (extiende CustomField)
+  1. (D-03, migración 229) Los campos por proyecto viven en `custom_fields` (advanced_config.py)
   2. Workflows personalizados (estados + transiciones por proyecto)
   3. Permisos granulares por proyecto (ya en enterprise.py — solo helpers aquí)
 """
@@ -64,35 +64,10 @@ class WorkflowTransition(Base):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CAMPOS PERSONALIZADOS EXTENDIDOS (por proyecto)
+# CAMPOS PERSONALIZADOS POR PROYECTO: ya no hay tabla propia
 # ══════════════════════════════════════════════════════════════════════════════
+# D-03 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): `project_custom_fields`
+# y `project_custom_field_values` se fundieron en `custom_fields` (`entity = "task"` con
+# `project_id`) y `custom_field_values` (`entity_id` = la tarea), con los mismos ids. Modelo:
+# `app.models.advanced_config.CustomField`; servicio: `app.services.custom_fields_service`.
 
-class ProjectCustomField(Base):
-    """Campo personalizado específico de un proyecto (extiende CustomField global)."""
-    __tablename__ = "project_custom_fields"
-
-    id            = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    project_id    = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    name          = Column(String(100), nullable=False)
-    field_key     = Column(String(50), nullable=False)
-    field_type    = Column(String(20), nullable=False)   # text|number|date|select|url|user|boolean
-    options       = Column(Text, nullable=True)          # JSON array para select
-    is_required   = Column(Boolean, default=False)
-    show_in_list  = Column(Boolean, default=True)        # mostrar en tabla de tareas
-    sort_order    = Column(Integer, default=0)
-    created_at    = Column(DateTime(timezone=True), server_default=func.now())
-
-
-class ProjectCustomFieldValue(Base):
-    """Valor de un campo personalizado de proyecto para una tarea concreta."""
-    __tablename__ = "project_custom_field_values"
-
-    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    field_id   = Column(String(36), ForeignKey("project_custom_fields.id", ondelete="CASCADE"), nullable=False, index=True)
-    task_id    = Column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
-    value      = Column(Text, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    field = relationship("ProjectCustomField", viewonly=True)

@@ -77,6 +77,10 @@ class ContextoPolitica:
     #: vistas activas que quedan fuera del alcance de quien pregunta (para el motivo).
     fuera_de_alcance: dict = field(default_factory=dict)   # vista -> entidad
 
+    def visibles(self) -> dict:
+        """vista -> columnas que quien pregunta puede ver (para que el compilador elija las legibles)."""
+        return {v: {c.lower() for c in p.columnas_visibles} for v, p in self.vistas.items()}
+
 
 @dataclass
 class SqlSeguro:

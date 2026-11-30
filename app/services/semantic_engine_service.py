@@ -4,7 +4,6 @@ Semantic engine service — business logic extracted from semantic_engine.py rou
 from sqlalchemy.orm import Session
 import json
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
-from app.models.project import ProjectMember
 from app.models.semantic_engine import SemConfig
 from app.models.semantic_engine import SemEmbeddingCache
 from app.models.semantic_engine import SemProfile, perfil_semantico
@@ -258,10 +257,9 @@ def enrich_suggestion(db: Session, result: dict, *, organization_id=None,
 
 
 def get_project_member_ids(db: Session, project_id) -> list:
-    """Return user_ids of all members of a project."""
-    members = db.query(ProjectMember).filter(
-        ProjectMember.project_id == project_id).all()
-    return [m.user_id for m in members]
+    """D-07 (30-11-2026): la consulta comun de `tasks/queries` (miembros activos)."""
+    from app.services.tasks.queries import get_project_member_ids as _comun
+    return _comun(db, project_id)
 
 
 def list_profiles_with_users(db: Session) -> list:

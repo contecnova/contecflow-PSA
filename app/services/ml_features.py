@@ -189,7 +189,6 @@ def carga_del_equipo(db: Session, project_id: str, hasta: Optional[date] = None,
     imputando, `load_pct` es None (no hay de donde medir).
     """
     from datetime import timedelta
-    from app.core.config import settings
     from app.models.user import User
 
     hasta = hasta or timeutil.today()

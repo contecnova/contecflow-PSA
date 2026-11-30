@@ -353,7 +353,6 @@ def create_stage_config(
         return APIResponse.ok(data={"ok": True, "id": stage.id, "stage_key": stage.stage_key})
     except Exception as e:
         # Si es duplicado, devolver 400 (no 409) para cumplir el contrato de test
-        from fastapi import HTTPException
         if (hasattr(e, 'status_code') and getattr(e, 'status_code', None) in (400, 409)) and 'ya existe' in str(e):
             raise error_http(status.HTTP_400_BAD_REQUEST, "elemento_duplicado", detail=str(e))
         raise

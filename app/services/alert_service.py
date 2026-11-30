@@ -6,7 +6,7 @@ from datetime import timedelta, datetime, timezone, time
 import logging
 
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, and_, false
+from sqlalchemy import func, or_, false
 
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.alert import Alert, AlertType, AlertSeverity

@@ -7,7 +7,7 @@ import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { vendorsApi } from '../../services/api'
-import { Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { AccionesDeFila, Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import { Building2, Plus, Pencil, Trash2, User, Mail, Link as LinkIcon } from 'lucide-react'
 import { extractErr } from '../../utils/helpers'
@@ -135,10 +135,10 @@ export function VendorsTab() {
                       <div className="alm-vendor__cat">{t(`alm.vendor_cat_${catKey}`)}</div>
                     </div>
                   </div>
-                  <div className="ui-acciones">
+                  <AccionesDeFila>
                     <IconButton variante="caja" ariaLabel={t('alm.aria_edit_vendor', { name: v.name })} onClick={() => setModal(v)}><Pencil aria-hidden="true" /></IconButton>
                     <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${v.name}`} onClick={() => { openConfirmGlobal({ message: `${t('alm.vendors_delete_confirm')} "${v.name}"?`, onConfirm: () => del(v.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
-                  </div>
+                  </AccionesDeFila>
                 </div>
                 <div className="alm-vendor__info">
                   {v.account_manager && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{v.account_manager}</span>}

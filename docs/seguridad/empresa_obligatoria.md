@@ -21,7 +21,7 @@ código lee el vacío como «común a todas las empresas»:
 
 | Tablas | Motivo |
 |---|---|
-| `app_settings`, `settings_audit_log` | Ajustes del despliegue (llavero JWT, valores por defecto) y su rastro |
+| `app_settings` | Ajustes del despliegue (llavero JWT, valores por defecto); su rastro va a `audit_logs` desde la migración 230 (antes `settings_audit_log`) |
 | `custom_project_types`, `custom_project_statuses`, `custom_task_statuses`, `custom_client_industries`, `custom_expense_categories`, `custom_supplier_service_types`, `custom_supplier_billing_units` | Catálogos de fábrica que cada empresa ve junto a los suyos |
 | `ai_providers`, `integration_credentials`, `sso_configs` | Proveedor, credenciales y SSO del despliegue, como respaldo |
 | `grc_role_permissions`, `alert_configs`, `sla_calendars` | Valores por defecto que la empresa sobreescribe |
@@ -120,15 +120,15 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `alm_uso` | `alm_software_no_controlado`, `alm_uso_conexiones`, `alm_uso_derechos`, `alm_uso_evidencias`, `alm_uso_mapeos` |
 | `ausencias` | `huecos_de_cupo`, `patrones_de_turnos`, `tipos_de_ausencia`, `tipos_de_documento_de_ausencia`, `turnos` |
 | `automations` | `automation_events`, `automation_rules` |
-| `bi_collaboration` | `dashboard_comments`, `dashboard_notifications`, `dashboard_versions` |
-| `billing_reports` | `approval_groups`, `approval_workflows`, `automation_workflows`, `grc_audit_log`, `grc_sod_rules`, `import_jobs`, `invoices`, `report_definitions`, `scheduled_reports` |
-| `bookings` | `recurring_invoices`, `sla_schedules` |
+| `bi_collaboration` | `dashboard_comments`, `dashboard_versions` (`dashboard_notifications`: retirada el 30-11-2026, D-28; los avisos van a `notifications`) |
+| `billing_reports` | `approval_groups`, `approval_workflows`, `automation_workflows`, `grc_sod_rules`, `import_jobs`, `invoices`, `report_definitions`, `scheduled_reports` |
+| `bookings` | `recurring_invoices` (`sla_schedules`: retirada el 30-11-2026, D-04) |
 | `cab` | `calendar_events`, `email_logs`, `email_templates`, `gdpr_requests`, `integration_configs`, `maintenance_windows`, `webhook_triggers` |
 | `client_portal` | `client_users` |
 | `clientes_internos` | `internal_shared_costs` |
 | `clients` | `clients` |
 | `cmdb` | `cmdb_agent_registrations` |
-| `cmdb_riesgo` | `sw_exploit_events`, `sw_risk_alert_log`, `sw_risk_snapshots`, `sw_saved_views` |
+| `cmdb_riesgo` | `sw_exploit_events`, `sw_risk_alert_log`, `sw_risk_snapshots` (`sw_saved_views`: retirada el 30-11-2026, D-20) |
 | `cmdb_software` | `sw_config`, `sw_products`, `sw_sbom_imports`, `sw_sync_runs`, `sw_vulnerabilities` |
 | `collaboration` | `collaboration_audit_events`, `collaboration_legal_holds`, `collaboration_moderation_cases`, `collaboration_notifications`, `collaboration_presence_states`, `collaboration_push_subscriptions`, `collaboration_slash_command_logs`, `collaboration_workspaces` |
 | `cuaderno` | `notebook_templates` |
@@ -171,6 +171,8 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `user` | `users` |
 | `white_label` | `org_brandings` |
 | `workflow_designer` | `sd_workflow_blueprints` |
+
+30-11-2026 (duplicados del bloque 3, migración 229): `threaded_comments` recibe también los comentarios de tarea y de página wiki y `saved_filters` las vistas de vulnerabilidades y las búsquedas del chat; las dos siguen en esta lista (sin padre NOT NULL). Todas sus altas pasan por servicios con sesión de empresa (API, MCP con su usuario); la migración copia `organization_id` de la fila o, si falta, de su ficha.
 
 ### 6.2 Cómo quedó cada camino
 

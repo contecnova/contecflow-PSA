@@ -85,8 +85,16 @@ def reset_numbering_seq(entity: str, db: Session) -> dict:
 
 # ── Custom fields ─────────────────────────────────────────────────────────────
 
+# D-03 (30-11-2026, migración 229): `custom_fields` es el único sistema de campos. Los de un
+# proyecto (`project_id`) se gestionan en su pantalla (`custom_fields_service`); aquí, en
+# Ajustes, solo los de la empresa (`project_id` NULL).
+
+def _de_empresa(q):
+    return q.filter(CustomField.project_id.is_(None))
+
+
 def list_custom_fields(entity: Optional[str], db: Session) -> list:
-    q = db.query(CustomField).filter(CustomField.is_active == True)
+    q = _de_empresa(db.query(CustomField).filter(CustomField.is_active == True))
     if entity:
         q = q.filter(CustomField.entity == entity)
     fields = q.order_by(CustomField.entity, CustomField.sort_order).all()
@@ -105,9 +113,12 @@ def list_custom_fields(entity: Optional[str], db: Session) -> list:
 
 
 def create_custom_field(data: dict, db: Session) -> dict:
+    # D-03: la clave tampoco puede chocar con un campo activo de un proyecto de la misma entidad
+    # (los dos se verían en la misma tarea).
     if db.query(CustomField).filter(
         CustomField.entity == data["entity"],
         CustomField.field_key == data["field_key"],
+        CustomField.is_active == True,
     ).first():
         raise ErrorConCodigo("campo_clave_ya_existe")
     f = CustomField(**{
@@ -122,7 +133,7 @@ def create_custom_field(data: dict, db: Session) -> dict:
 
 
 def update_custom_field(field_id: str, data: dict, db: Session) -> dict:
-    f = db.query(CustomField).filter(CustomField.id == field_id).first()
+    f = _de_empresa(db.query(CustomField).filter(CustomField.id == field_id)).first()
     if not f:
         raise NotFoundError("No encontrado")
     for k, v in data.items():
@@ -133,7 +144,7 @@ def update_custom_field(field_id: str, data: dict, db: Session) -> dict:
 
 
 def delete_custom_field(field_id: str, db: Session) -> dict:
-    f = db.query(CustomField).filter(CustomField.id == field_id).first()
+    f = _de_empresa(db.query(CustomField).filter(CustomField.id == field_id)).first()
     if not f:
         raise NotFoundError("No encontrado")
     f.is_active = False
@@ -257,10 +268,10 @@ def get_custom_field_values(entity_id: str, db: Session) -> dict:
 def save_custom_field_values(entity_id: str, values: dict, db: Session) -> dict:
     try:
         for field_key, value in values.items():
-            field = db.query(CustomField).filter(
+            field = _de_empresa(db.query(CustomField).filter(
                 CustomField.field_key == field_key,
                 CustomField.is_active == True,
-            ).first()
+            )).first()
             if not field:
                 continue
             existing = db.query(CustomFieldValue).filter(

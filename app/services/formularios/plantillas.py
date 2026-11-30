@@ -402,8 +402,10 @@ def publicar(db: Session, usuario, version_id: str, notas: Optional[str] = None)
     malos = esquema.errores(esquema.validar(datos, v.idiomas, p.nombres))
     if malos:
         raise error(422, "frm_no_valida", n=len(malos))
-    if config(db, v.organization_id).disenador_no_publica and usuario.id in _disenadores(db, v):
-        raise error(403, "frm_sod_publicar")
+    if config(db, v.organization_id).disenador_no_publica:
+        # F2: la regla `auditorias.disenar` ↔ `auditorias.publicar` de `grc_sod_rules` registra la infracción.
+        from app.services.auditorias.comun import exigir_segregacion
+        exigir_segregacion(db, usuario, _disenadores(db, v), "disenar", "publicar", "version", v.id)
     if isinstance(notas, str) and notas.strip():
         v.notas_cambio = notas.strip()[:2000]
     anterior = p.version_vigente

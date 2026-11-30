@@ -1,11 +1,14 @@
 /**
  * Certificaciones (migración 212, docs/CERTIFICACIONES.md): piezas comunes de las pestañas.
  */
+import { useCallback, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { StatusBadge } from '../ui'
 import type { StatusBadgeKind } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { downloadBlob } from '../../utils/helpers'
-import type { EstadoMatriz } from '../../services/api/certificaciones'
+import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
+import type { EstadoMatriz, Marco } from '../../services/api/certificaciones'
 import './Certificaciones.css'
 
 export const ESTADOS_MATRIZ: EstadoMatriz[] = ['cumple', 'en_curso', 'pendiente', 'no_cumple', 'caducado', 'no_aplica']
@@ -48,4 +51,26 @@ export function descargarJson(nombre: string, datos: unknown) {
 export interface PropsDePestana {
   /** Programa elegido en el selector de contexto (o vacío: todos). */
   programaId: string
+}
+
+/**
+ * Nombre de un marco por su clave (30-11-2026, Biblioteca editable). Un marco de la plataforma sin
+ * editar sale traducido (`cert.marco_<clave>`); uno propio de la empresa o editado, con el nombre
+ * que le puso la empresa; uno desconocido, con su clave. Lee la lista de marcos (misma consulta
+ * que la Biblioteca, en caché).
+ */
+export function useNombreDeMarco(): (clave: string | null | undefined) => string {
+  const t = useAppT()
+  const { data: marcos = [] } = useQuery({ queryKey: CLAVES_CERT.marcos, queryFn: certApi.marcos })
+  const porClave = useMemo(() => new Map(marcos.map(m => [m.clave, m])), [marcos])
+  return useCallback((clave: string | null | undefined) => {
+    if (!clave) return '—'
+    const m = porClave.get(clave)
+    return m ? nombreDeMarco(t, m) : t(`cert.marco_${clave}`, clave)
+  }, [porClave, t])
+}
+
+/** Nombre visible de un marco ya cargado (ver `useNombreDeMarco`). */
+export function nombreDeMarco(t: (clave: string, respaldo?: string) => string, m: Marco): string {
+  return !m.sembrado || m.editado ? m.nombre : t(`cert.marco_${m.clave}`, m.nombre)
 }

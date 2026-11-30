@@ -194,7 +194,8 @@ def test_los_cinco_modelos_estan_en_la_tabla():
     assert nombres == {
         "AIProvider", "IntegrationConfig", "SSOConfig", "Webhook", "AppSetting",
         "ALMLicense", "CMDBDiscoveryProvider", "CollaborationIntegration", "GDPRRequest",
-        "IntegrationCredential", "IntegrationInstance", "JiraConfig", "SlackConfig",
+        # D-16 (30-11-2026): `SlackConfig` ya no guarda secretos (están en IntegrationCredential).
+        "IntegrationCredential", "IntegrationInstance", "JiraConfig",
         "SoftwareConfig", "User", "VoiceSession", "WebhookTrigger",
     }, nombres
 

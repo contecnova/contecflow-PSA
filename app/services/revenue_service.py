@@ -47,7 +47,6 @@ def texto_para(db, clave, **params):
     t.params = {k: v for k, v in params.items() if k not in ("user_id", "org_id", "preferido")}
     return t
 from app.core.paginacion import Pagina, Paginacion, paginar
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 # Un dato que falta —un proyecto sin tarifa— no puede ser silencio: quien opera

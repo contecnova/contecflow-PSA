@@ -29,6 +29,7 @@ import { CamposInternos } from './clients/CamposInternos'
 import { DocumentosDeFicha } from '../components/documentos/ExploradorDeDocumentos'
 import { FORM_INTERNO_VACIO, datosInternos, formInternoDe, sinCamposInternos } from './internos/logica'
 import './ClientsPage.css'
+import type { Client as ClienteDeLaApi } from '../services/api/tipos'
 
 type Traductor = ReturnType<typeof useAppT>
 
@@ -60,39 +61,9 @@ const colorVar = (color: string | undefined): CSSProperties =>
   ({ '--cli-color': color || 'var(--text-2)' } as CSSProperties)
 
 // ── Client shape (list item + hydrated detail) ───────────────────────────────
-type Client = {
-  [key: string]: unknown
-  id: string
-  name: string
-  short_name?: string
-  tax_id?: string
-  status?: string
-  industry?: string
-  notes?: string
-  website?: string
-  country?: string
-  city?: string
-  address?: string
-  /** Teléfono y email generales de la empresa. */
-  phone?: string
-  email?: string
-  primary_contact_id?: string | null
-  /** Reflejo de solo lectura del contacto principal (persona). */
-  contact_name?: string
-  contact_email?: string
-  contact_phone?: string
-  contact_role?: string
-  account_manager_name?: string
-  projects_count?: number
-  tickets_count?: number
-  invoices_count?: number
-  portal_users_count?: number
-  portal_config?: { sla_tier?: string } | null
-  projects?: unknown[]
-  contracts?: unknown[]
-  licenses?: unknown[]
-  portal_users?: unknown[]
-}
+// D-37 (duplicados, 30-11-2026): la definición es la de `services/api/tipos`; aquí solo
+// se exige el nombre, que la lista siempre trae.
+type Client = ClienteDeLaApi & { name: string }
 
 // ── Zod schema mirroring backend Client model (app/models/clients.py) ────────
 // Se construye con el traductor activo para que los mensajes salgan en el idioma del usuario.

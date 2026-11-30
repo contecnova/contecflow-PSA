@@ -354,6 +354,13 @@ encuentra procesos de la misma empresa.
   **Disposición al fin de la retención** (`document_retention_disposition`: retención vencida por tipo y carpeta →
   comprobar bloqueo legal, también por carpeta → disposición del tipo: papelera, decisión o conservar → decisión de la
   dirección → papelera con restauración → purga pasados los días de la empresa, salvo bloqueo → auditoría encadenada).
+  Gestor documental F5 (30-11-2026, migración 228, [DOCUMENTOS.md](DOCUMENTOS.md) §27): **Transcripción de vídeo y
+  audio** (`document_media_transcription`: versión subida → pendiente en la cola de documentos → proveedor local
+  primero y externo solo hasta el tope → sin proveedor permitido, pendiente visible → hecha con segundos → índice con
+  cita por segundo → borrado a petición salvo bloqueo legal) y **Pregunta del cliente a la documentación**
+  (`portal_knowledge_question`: pregunta en su idioma → portal activo, ritmo y gasto → solo lo publicado para ese
+  cliente → respuesta con citas → valoración → hueco de la KB si no hay respuesta o no es útil → artículo que lo
+  cierra).
   Auditorías F0 (30-11-2026, migración 225, [AUDITORIAS.md](AUDITORIAS.md) §8): **Ciclo de una auditoría**
   (`audit_execution`: planificada → asignada con independencia si el tipo la exige → en curso con la versión congelada
   → respuestas y evidencias → enviada → revisión por otra persona → hallazgos propuestos → cerrada con nota y semáforo,
@@ -364,8 +371,26 @@ encuentra procesos de la misma empresa.
   (`audit_template_publication`: borrador → constructor → traducción revisada → validación completa → publicación,
   por otra persona si la empresa separa diseño y publicación → versión congelada con huella y vigente → cambios en
   una versión nueva con diferencias).
+  Auditorías F3 (30-11-2026, [AUDITORIAS.md](AUDITORIAS.md) §12): **Programa anual de auditorías y planes recurrentes**
+  (`audit_program`: propuesto → aprobado → planes RRULE → generación por el planificador común sin duplicados →
+  asignación con rotación, ausencias e independencia → aviso previo → cumplimiento → cierre), **Auditoría por capas
+  (LPA)** (`layered_process_audit`: niveles → plan por nivel y ámbito → banco por ejecución → ejecución y corrección en
+  el sitio → hallazgos → cobertura por capa → escalado) y **Escalado de auditorías** (`lpa_escalation`: regla → tarea
+  periódica → aviso común → registro una vez por regla y objeto → BPM si está publicado → nivel siguiente →
+  resuelto). 58 lineales.
   Textos en `textosLineales/{es,en,zh}.ts` y `textos/{es,en,zh}.ts`; los siembra `sincronizar_catalogo_sembrado` (la
   descripción cambiada de `document_approval`, con `seed_catalogue(force=True)`).
+- 30-11-2026 ([docs/integraciones/TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §1 y §7): un proceso más con
+  **diagrama propio** (categoría `servicedesk`; no cuenta como lineal, siguen 58): **Del ticket al PR (agente de
+  código)** (`ticket_to_pr`): lanzar desde el ticket o la tarea con la instrucción sin datos personales → plan en un
+  contenedor de solo lectura → aprobación humana del plan (opcionalmente por otra persona) → ¿aprobado? (no: «Plan
+  rechazado»; cancelar: «Cancelada») → construcción aislada desde el mismo commit → comprobación del diff y de los
+  tests → ¿pasa? (no: «Bloqueada») → PR en una rama nueva → cambio ITSM enlazado → CAB, donde quien lanzó no vota →
+  ¿aprobado? (no: «Rechazado o cancelado en el CAB») → fusión siempre por una persona. Responsable: responsable técnico
+  del proyecto (configura la administración de integraciones en `/settings/ticket-a-pr`, enlace en la descripción).
+  SLA: según el CAB. Estructura en `catalogo/estructura.ts`, textos en `catalogo/textos/{es,en,zh}.ts`; en el backend,
+  `PROCESS_CATALOGUE` con sus 9 pasos (lo siembra `sincronizar_catalogo_sembrado`). Test:
+  `test_del_ticket_al_pr_se_siembra_con_diagrama_propio`.
 
 ## 11. Pruebas
 
@@ -532,3 +557,26 @@ API de solo lectura con su código, duplicar y uso; empresas aisladas; enganche 
 deshacer; evidencia de Certificaciones; una sola cabeza de Alembic) y
 `frontend/src/pages/bpm/flujos.test.ts` (fichas traducidas y escapadas, nombres en varios idiomas,
 «Sin datos», textos en es/en/zh).
+
+## 13. Todo módulo con su proceso (30-11-2026)
+
+Regla: ningún módulo ni flujo de la herramienta sin su proceso en el BPM (además de su GRC y su documentación).
+Inventario medido y lo que se arregló: [auditoria/2026-11-22/INVENTARIO_GRC_BPM.md](auditoria/2026-11-22/INVENTARIO_GRC_BPM.md).
+
+- **Registro** `app/core/procesos_de_modulo.py`: `PROCESOS_DE_MODULO` (módulo de la API → claves de
+  `PROCESS_CATALOGUE` o `flujo:<tipo>` de §12), `PROCESOS_DE_CAPACIDAD` (grupo de capacidades → procesos),
+  `SIN_PROCESO`/`SIN_PROCESO_CAPACIDAD` (lo que no es proceso de negocio, con motivo) y `PROCESOS_SIN_MODULO`
+  (procesos sembrados que ningún módulo ejecuta, con motivo).
+- **Al añadir un módulo**: nueva ruta o grupo de capacidades → su proceso en el catálogo (backend y, si es lineal,
+  `estructuraLineal.ts` y `textosLineales/{es,en,zh}.ts`; si tiene diagrama propio, `estructura.ts` y `textos/`) y
+  su línea en el registro. Si no es un proceso de negocio, a la lista blanca con el motivo.
+- **Pasos reales**: los pasos salen de los estados y funciones del servicio, no de un ideal. El 30-11-2026 se
+  corrigieron 8 procesos que no los reflejaban (`gdpr_request`, `change_management`, `expense_approval`,
+  `timesheet_approval`, `absence_request`, `invoice_workflow`, `kb_authoring`, `anomaly_detection`) y se sembraron
+  16 que solo tenían diagrama en el catálogo del frontend y 12 lineales nuevos (ver el inventario §2).
+- **Vigilante** `tests/test_vigilantes_grc_bpm_2026_11_30.py`: falla con un módulo o grupo sin declarar, un proceso
+  enlazado que no existe, un proceso sembrado sin módulo o una excepción sin motivo.
+- **Evidencia**: la medida `procesos_documentados` de Certificaciones (§12.6) añade `cobertura_de_modulos`: los
+  procesos que exigen los módulos y los que faltan en el BPM de la empresa.
+- `problem_management`: el error conocido caduca (barrido diario) y vuelve a «Investigando»; el diagrama lineal no
+  dibuja esa vuelta.

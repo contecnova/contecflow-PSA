@@ -14,12 +14,9 @@ Emitir un cargo que deja el consumo del año por encima del presupuesto lo deja
 lo emitió (segregación de funciones). Todo deja `audit_log`.
 """
 from __future__ import annotations
-import logging
 
-import csv
 from app.core.celdas_seguras import neutralizar_formula
-import io
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from app.core import timeutil
 from typing import Optional
 
@@ -299,10 +296,9 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False) -> str:
     filas = db.query(InternalCharge).filter(InternalCharge.period == periodo, InternalCharge.status.in_(estados),
                                             InternalCharge.mode == "chargeback").order_by(InternalCharge.number).all()
     usados = {c.erp_reference for c in filas if c.erp_reference}
-    salida = io.StringIO()
-    w = csv.writer(salida, delimiter=";")
-    w.writerow(["entry", "date", "document", "unit", "cost_center", "account", "debit", "credit", "currency",
-                "description"])
+    cabecera = ["entry", "date", "document", "unit", "cost_center", "account", "debit", "credit", "currency",
+                "description"]
+    apuntes: list[list] = []
     hoy = timeutil.today().isoformat()
     n = 0
     for c in filas:
@@ -319,10 +315,10 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False) -> str:
                 asiento = f"{periodo.replace('-', '')}-{n:04d}"
             usados.add(asiento)
         texto = f"Cargo interno {c.number} {periodo}"
-        w.writerow([asiento, hoy, c.number, neutralizar_formula(unidad.name if unidad else ""),
+        apuntes.append([asiento, hoy, c.number, neutralizar_formula(unidad.name if unidad else ""),
                     neutralizar_formula(centro.code if centro else ""), neutralizar_formula(cuenta),
                     f"{c.total:.2f}", "0.00", neutralizar_formula(c.currency or ""), texto])
-        w.writerow([asiento, hoy, c.number, "", "", neutralizar_formula(cuenta_ti), "0.00", f"{c.total:.2f}",
+        apuntes.append([asiento, hoy, c.number, "", "", neutralizar_formula(cuenta_ti), "0.00", f"{c.total:.2f}",
                     neutralizar_formula(c.currency or ""), texto])
         if c.status != "exportado":
             c.status = "exportado"
@@ -331,4 +327,7 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False) -> str:
     audit_log(db, actor, "EXPORT", "internal_charge", None, f"asientos {periodo}",
               metadata={"period": periodo, "charges": [c.number for c in filas], "reexport": reexportar})
     db.commit()
-    return salida.getvalue()
+    # Delimitador `;` (lo espera el ERP). Las columnas de texto ya van neutralizadas arriba y los
+    # importes son texto con signo ("-12.00" de un abono): el común no debe ponerles comilla.
+    from app.services.analitica.salida.exportar import csv_texto
+    return csv_texto(cabecera, apuntes, delimitador=";", neutralizar=False)

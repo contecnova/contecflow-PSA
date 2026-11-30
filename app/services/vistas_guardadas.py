@@ -20,11 +20,33 @@ from typing import Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.errores import ErrorDeDominio
 from app.models.epics import SavedFilter
 from app.core.codigos_de_error import error
 
 TIPOS_DE_VISTA = ("kanban", "list", "table", "timeline", "calendar", "workload")
+
+#: D-20 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): `saved_filters` es la ÚNICA
+#: tabla de vistas guardadas. `entity_type` es el ámbito: además de las vistas de trabajo y los
+#: filtros NQL (`task`, `ticket`, `project`, `epic`), guarda las vistas de la lista de
+#: vulnerabilidades (antes `sw_saved_views`) y las búsquedas guardadas del chat (antes
+#: `collaboration_saved_searches`), con los mismos ids. Cada ámbito propio tiene su servicio y
+#: su pantalla; `/epics/filters` y las vistas de Tareas no los ven.
+AMBITO_CMDB_SOFTWARE = "cmdb_software"
+AMBITO_COLABORACION = "colaboracion"
+AMBITOS_PROPIOS = (AMBITO_CMDB_SOFTWARE, AMBITO_COLABORACION)
+
+
+def config_de(v: SavedFilter) -> dict:
+    """La configuración (JSON) de una vista; `{}` si está vacía o no se puede leer."""
+    try:
+        valor = json.loads(v.config) if v.config else {}
+    except ValueError:
+        return {}
+    return valor if isinstance(valor, dict) else {}
+
+
+def poner_config(v: SavedFilter, config: dict) -> None:
+    v.config = json.dumps(config, ensure_ascii=False, default=str)
 _ROLES_QUE_COMPARTEN = ("admin", "pm")
 
 
@@ -37,10 +59,7 @@ def _puede_compartir(user) -> bool:
 
 
 def serializar(v: SavedFilter) -> dict:
-    try:
-        config = json.loads(v.config) if v.config else {}
-    except ValueError:
-        config = {}
+    config = config_de(v)
     return {
         "id": v.id, "name": v.name, "entity_type": v.entity_type, "view_type": v.view_type,
         "project_id": v.project_id, "config": config, "nql_query": v.nql_query or "",

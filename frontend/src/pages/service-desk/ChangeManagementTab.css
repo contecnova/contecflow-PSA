@@ -2,21 +2,9 @@
    (Tabs, StatusBadge, Button, ds-input); aquí queda solo la maqueta propia. */
 
 /* Panel lateral de detalle */
-.chgm-panel {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  width: 560px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 24px);
+/* D-36: el panel es el Drawer del kit (posición, ancho, fondo y sombra); aquí solo el fondo de superficie. */
+.chgm-panel.drawer {
   background: var(--surface-0);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  z-index: var(--z-dropdown);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
 }
 .chgm-panel__head { padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--surface-4); background: var(--surface-1); position: sticky; top: 0; }
 .chgm-panel__top { display: flex; justify-content: space-between; align-items: flex-start; }

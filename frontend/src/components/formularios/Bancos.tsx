@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Library, Plus, Save, Trash2 } from 'lucide-react'
 import {
-  Aviso, Button, Card, Cargando, EmptyState, IconButton, Input, Modal, PieDeModal, Pulsable, Segmentado, StatusBadge, Switch, Tabla,
+  AccionesDeFila, Aviso, Button, Card, Cargando, EmptyState, IconButton, Input, Modal, PieDeModal, Pulsable, Segmentado, StatusBadge, Switch, Tabla,
 } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -120,10 +120,10 @@ function EditorDeBanco({ id, puedeEditar, onVolver }: { id: string; puedeEditar:
                   <span className="frm-nodo__tipo">{t(`frm.tipo_${p.tipo}`)}</span>
                 </Pulsable>
                 {editable && (
-                  <div className="ui-acciones">
+                  <AccionesDeFila>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('frm.quitar_pregunta')}
                       onClick={() => { cambiar(preguntas.filter((_x, j) => j !== i)); setSel(null) }}><Trash2 /></IconButton>
-                  </div>)}
+                  </AccionesDeFila>)}
               </div>
             ))}
             {editable && (

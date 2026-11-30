@@ -1,0 +1,9 @@
+{
+ "codigos": {
+  "hilo_ticket_sin_respuestas": {
+   "es": "Los comentarios de un ticket no admiten respuestas en hilo: escribe una nota en el ticket",
+   "en": "Ticket comments do not take threaded replies: add a note to the ticket instead",
+   "zh": "工单评论不支持线程回复：请在工单中添加备注"
+  }
+ }
+}

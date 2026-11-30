@@ -15,7 +15,7 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Accion, Auditoria, Hallazgo } from '../../services/api/certificaciones'
-import { Estado } from './comun'
+import { Estado, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
 
 const TIPOS = ['interna', 'certificacion_f1', 'certificacion_f2', 'seguimiento', 'renovacion', 'cliente', 'regulatoria']
@@ -24,6 +24,7 @@ const ESTADOS = ['planificada', 'en_curso', 'informe', 'cerrada']
 
 export default function AuditoriasCert({ programaId }: PropsDePestana) {
   const t = useAppT()
+  const nombreMarco = useNombreDeMarco()
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
@@ -54,7 +55,7 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
         columnas={[
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
           { key: 'tipo', label: t('cert.tipo'), render: (_v, a) => t(`cert.auditoria_${a.tipo}`) },
-          { key: 'marco', label: t('cert.marco'), render: (_v, a) => (a.marco ? t(`cert.marco_${a.marco}`) : '—') },
+          { key: 'marco', label: t('cert.marco'), render: (_v, a) => (a.marco ? nombreMarco(a.marco) : '—') },
           { key: 'fecha_inicio', label: t('cert.fechas'), render: (_v, a) => `${fmtDate(a.fecha_inicio)} – ${fmtDate(a.fecha_fin)}` },
           { key: 'entidad', label: t('cert.entidad'), render: (_v, a) => [a.entidad, a.auditor].filter(Boolean).join(' · ') || '—' },
           { key: 'estado', label: t('cert.estado'), render: (_v, a) => (auditar
@@ -143,7 +144,7 @@ function NuevaAuditoria({ programaId, onClose }: { programaId: string; onClose: 
           <SelectRico label={t('cert.tipo')} valor={a.tipo} onChange={v => set('tipo', v)}
             opciones={TIPOS.map(x => ({ valor: x, etiqueta: t(`cert.auditoria_${x}`) }))} />
           <SelectRico label={t('cert.marco')} valor={a.marco} onChange={v => set('marco', v)} opciones={[
-            { valor: '', etiqueta: t('cert.todos_los_marcos') }, ...marcos.map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
+            { valor: '', etiqueta: t('cert.todos_los_marcos') }, ...marcos.filter(m => m.activo).map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
           <DateInput label={t('cert.fecha_inicio')} value={a.fecha_inicio} onChange={e => set('fecha_inicio', e.target.value)} />
           <DateInput label={t('cert.fecha_fin')} value={a.fecha_fin} onChange={e => set('fecha_fin', e.target.value)} />
           <SelectRico label={t('cert.entidad')} valor={a.entidad_id} onChange={v => set('entidad_id', v)} opciones={[

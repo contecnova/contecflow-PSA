@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.billing_reports import ImportJob, WorkflowExecution
-from app.services.pagination_service import ConCabeceras, paginate_query
+from app.core.paginacion import ConCabeceras, paginar_y_exponer
 import logging
 
 logger = logging.getLogger(__name__)
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 def get_import_jobs(db: Session, page: int, page_size: int, response: Optional[ConCabeceras] = None) -> list[dict]:
     q = db.query(ImportJob).order_by(ImportJob.started_at.desc())
-    jobs, _, _ = paginate_query(q, page, page_size, response)
+    jobs = paginar_y_exponer(q, page, page_size, response, "import_jobs").items
     return [{
         "id": j.id,
         "entity_type": j.entity_type,
@@ -36,7 +36,7 @@ def get_workflow_executions(
     q = db.query(WorkflowExecution).filter(
         WorkflowExecution.workflow_id == wf_id
     ).order_by(WorkflowExecution.started_at.desc())
-    execs, _, _ = paginate_query(q, page, page_size, response)
+    execs = paginar_y_exponer(q, page, page_size, response, "workflow_executions").items
     return [{
         "id": e.id,
         "status": e.status,

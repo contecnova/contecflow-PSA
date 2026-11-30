@@ -12,7 +12,7 @@ Funciones exportadas:
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone, time
+from datetime import datetime, timedelta, timezone, time
 from typing import Optional
 
 from sqlalchemy import func, or_

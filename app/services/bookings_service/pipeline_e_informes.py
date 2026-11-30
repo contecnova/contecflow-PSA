@@ -17,7 +17,6 @@ from app.services.audit import audit_log as _audit
 from datetime import time as _time
 from sqlalchemy.orm import joinedload
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 
@@ -33,13 +32,13 @@ def convert_opportunity_to_project_record(opportunity_id: str, payload: dict, cu
     # coincidia nunca con ningun valor de la columna.
     if opp.stage not in [OpportunityStage.won, OpportunityStage.won.value]:
         opp.stage = OpportunityStage.won
-    last = db.query(Project).order_by(Project.created_at.desc()).first()
-    next_num = 1
-    if last and last.code and last.code.startswith("PRJ-"):
-        parts = last.code.split("-")
-        if len(parts) > 1 and parts[1].isdigit():
-            next_num = int(parts[1]) + 1
-    code    = payload.get("code") or f"PRJ-{next_num:03d}"
+    # D-05 (30-11-2026): la numeración común de proyectos (antes «último creado + 1»
+    # con 3 cifras: carrera y choque con PRJ-0001 de la secuencia de proyectos).
+    if payload.get("code"):
+        code = payload["code"]
+    else:
+        from app.services import numbering as _numeracion
+        code = _numeracion.next_numbered_code(db, "project", prefix=_numeracion.PREFIJO_PROYECTO, padding=4)
     from app.services.settings_service import get_runtime_str
     _proj_type = get_runtime_str(db, "DEFAULT_PROJECT_TYPE", db.info.get("organization_id")) or settings.DEFAULT_PROJECT_TYPE
     _bill_type = get_runtime_str(db, "DEFAULT_BILLING_TYPE", db.info.get("organization_id")) or settings.DEFAULT_BILLING_TYPE

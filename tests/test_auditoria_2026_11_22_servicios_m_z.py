@@ -58,7 +58,7 @@ def test_c_sd1_un_posible_incidente_de_seguridad_nunca_lo_atiende_un_playbook(db
 def test_c_sd2_la_confianza_del_llm_no_cuenta(db, monkeypatch):
     from app.services.service_desk import ai_auto_resolution_service as air
     from app.services.service_desk import incident_intelligence_service as ii
-    monkeypatch.setattr(ii, "_get_top_kb_similarity", lambda db, q: (0.0, None))
+    monkeypatch.setattr(ii, "_get_top_kb_similarity", lambda db, q, **kw: (0.0, None))
     monkeypatch.setattr(air, "_get_historical_success_rate", lambda db, t: 50.0)
     t = _ticket(db)
     assert air._composite_confidence(1.0, db, t) == air._composite_confidence(0.0, db, t) == pytest.approx(0.20)

@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import CannedResponse
 from app.schemas.service_desk import CannedResponseIn
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

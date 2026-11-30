@@ -1,5 +1,5 @@
 """Training & Certificaciones."""
-from fastapi import APIRouter, Depends, HTTPException, Response, Query
+from fastapi import APIRouter, Depends, Response, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 

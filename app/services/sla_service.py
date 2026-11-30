@@ -303,6 +303,25 @@ def _festivos_del_calendario(db: Session, calendar_id: str) -> set:
     return dias
 
 
+def festivos_de_empresa(db: Optional[Session], org_id: Optional[str]) -> frozenset:
+    """Los festivos de la empresa (`holidays`) que valen para toda ella: sin sede ni `applies_to`.
+
+    D-04 residual (DUPLICADOS.md, 30-11-2026, decidido): cuentan como no laborables en el SLA
+    por defecto (un festivo dado de alta en Ajustes ya no se le escapa al SLA); un calendario
+    SLA puede no contarlos (`sla_calendars.cuenta_festivos_empresa`). Es el mismo criterio que
+    el calendario de empresa del planificador (`planificador/calendario.calendario_de_empresa`).
+    Sin empresa no hay festivos de empresa (nunca se mezclan los de otra).
+    """
+    if db is None or not org_id:
+        return frozenset()
+    from app.models.settings import Holiday
+    q = db.query(Holiday.date, Holiday.applies_to, Holiday.office_id).filter(Holiday.organization_id == org_id)
+    return frozenset(
+        d for d, destino, sede in q.all()
+        if d is not None and not (destino or "").strip() and not sede
+    )
+
+
 def _calendario_de_servicio(db: Session, policy: "SLAPolicy", org_id: Optional[str]) -> Optional[CalendarioSLA]:
     """El calendario de servicio que la política tiene elegido, si sigue activo."""
     from app.models.cmdb import SLACalendar
@@ -314,10 +333,13 @@ def _calendario_de_servicio(db: Session, policy: "SLAPolicy", org_id: Optional[s
     inicio, fin = parse_hora(cal.work_start), parse_hora(cal.work_end)
     if fin <= inicio:
         raise ErrorConCodigo("jornada_fin_antes_de_inicio", detail=f"jornada inválida en el calendario {cal.name}: {cal.work_start}-{cal.work_end}")
+    festivos = set(_festivos_del_calendario(db, cal.id)) | set(_festivos(db, policy, org_id))
+    if getattr(cal, "cuenta_festivos_empresa", True) is not False:   # D-04 residual: por defecto sí
+        festivos |= festivos_de_empresa(db, org_id or cal.organization_id)
     return CalendarioSLA(
         zona=_zona(cal.timezone), inicio=inicio, fin=fin,
         dias=parse_dias_laborables(cal.work_days),
-        festivos=frozenset(_festivos_del_calendario(db, cal.id) | _festivos(db, policy, org_id)),
+        festivos=frozenset(festivos),
     )
 
 
@@ -402,7 +424,9 @@ def calendario_sla(
         # 24 es «hasta medianoche»; `time` no admite 24:00.
         fin=dt_time(23, 59, 59, 999999) if fin == 24 else dt_time(fin, 0),
         dias=dias,
-        festivos=_festivos(db, policy, org_id) if db is not None else frozenset(),
+        # D-04 residual: sin calendario de servicio, los festivos de la empresa cuentan siempre.
+        festivos=(_festivos(db, policy, org_id) | festivos_de_empresa(db, org_id)) if db is not None
+        else frozenset(),
     )
 
 
@@ -528,30 +552,34 @@ def calculate_sla_due(
 def _siguiente_numero(db: Session, modelo, prefijo: str, org_id: Optional[str], columna: str = "number") -> str:
     """`PREFIJO-0001` siguiente dentro de la organizacion.
 
-    El numero es unico por organizacion (`uq_*_org_number`). El maximo se
-    busca con el filtro de organizacion EXPLICITO: en una sesion de worker no
-    hay filtro de tenant y saldria el maximo de toda la base; y en PostgreSQL
-    el cerrojo es por organizacion y prefijo, para que dos tickets a la vez no
-    saquen el mismo numero.
+    D-05 (DUPLICADOS.md, 30-11-2026): por la numeracion comun
+    (`numbering.siguiente_codigo`, secuencia bloqueada por empresa y prefijo en
+    `numbering_sequences`). Antes era un `max()+1` propio con cerrojo
+    consultivo. La regla «por organizacion» se conserva: la secuencia es de la
+    empresa (`org_id`) y, al crearse, arranca en el mayor numero ya usado en
+    ESA empresa (filtro explicito: en una sesion de worker no hay filtro de
+    tenant). `existe` salta un codigo ya usado (altas a mano o semillas).
     """
     from app.db.session import sin_filtro_de_tenant
+    from app.services.numbering import siguiente_codigo
 
-    try:
-        db.execute(func.pg_advisory_xact_lock(advisory_lock_key(f"{modelo.__tablename__}:{org_id}:{prefijo}")))
-    # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except Exception:
-        logger.debug("numeracion %s: SQLite / non-PG — best-effort", prefijo, exc_info=True)
     col = getattr(modelo, columna)
-    with sin_filtro_de_tenant(db):
-        ultimo = (
-            db.query(func.max(cast(func.substr(col, len(prefijo) + 2), Integer)))
-            .filter(
-                col.like(f"{prefijo}-%"),
-                modelo.organization_id.is_(None) if org_id is None else modelo.organization_id == org_id,
-            )
-            .scalar()
-        ) or 0
-    return f"{prefijo}-{(ultimo + 1):04d}"
+
+    def _de_la_empresa(q):
+        return q.filter(modelo.organization_id.is_(None) if org_id is None else modelo.organization_id == org_id)
+
+    def _maximo() -> int:
+        with sin_filtro_de_tenant(db):
+            return _de_la_empresa(
+                db.query(func.max(cast(func.substr(col, len(prefijo) + 2), Integer))).filter(col.like(f"{prefijo}-%"))
+            ).scalar() or 0
+
+    def _existe(codigo: str) -> bool:
+        with sin_filtro_de_tenant(db):
+            return _de_la_empresa(db.query(modelo.id).filter(col == codigo)).first() is not None
+
+    return siguiente_codigo(db, f"{modelo.__tablename__}:{prefijo}"[:50], prefijo=f"{prefijo}-", relleno=4,
+                            maximo_existente=_maximo, org_id=org_id, existe=_existe)
 
 
 def next_ticket_number(ticket_type: str, db: Session, org_id: Optional[str] = None) -> str:

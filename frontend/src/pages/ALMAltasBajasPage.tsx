@@ -281,8 +281,8 @@ function TarjetaDePropuesta({ p }: { p: PropuestaDeKit }) {
       </div>)}
     </div>
     {p.estado === 'pendiente' && p.puedo_decidir && <div className="almint-acciones almint-acciones--fin">
-      <Button variant="ghost" loading={descartar.isPending} onClick={() => descartar.mutate()}>{t('almint.descartar')}</Button>
-      <Button icon={<ClipboardCheck />} disabled={!elegidas.length} loading={confirmar.isPending} onClick={() => confirmar.mutate()}>{t('almint.confirmar_kit')}</Button>
+      <Button variant="ghost" size="sm" loading={descartar.isPending} onClick={() => descartar.mutate()}>{t('almint.descartar')}</Button>
+      <Button size="sm" icon={<ClipboardCheck />} disabled={!elegidas.length} loading={confirmar.isPending} onClick={() => confirmar.mutate()}>{t('almint.confirmar_kit')}</Button>
     </div>}
   </div>
 }

@@ -52,7 +52,7 @@ export function SugerenciasDeLaKb({ texto, onResuelto }: { texto: string; onResu
           {abierto === a.id && (
             <div className="posude-stack-3">
               <div className="posude-txt-3">{detalle?.body ?? a.summary ?? ''}</div>
-              <div><PortalButton onClick={() => resuelto.mutate(a.id)} loading={resuelto.isPending}>{traducir('sd_cfg.kb_solved')}</PortalButton></div>
+              <div><PortalButton size="sm" onClick={() => resuelto.mutate(a.id)} loading={resuelto.isPending}>{traducir('sd_cfg.kb_solved')}</PortalButton></div>
             </div>
           )}
         </div>

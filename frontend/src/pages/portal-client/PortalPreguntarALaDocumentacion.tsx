@@ -312,4 +312,16 @@ function ValorarRespuesta({ preguntaId, inicial }: { preguntaId: string; inicial
             <PortalButton icon={<ThumbsDown />} loading={valorar.isPending} onClick={() => valorar.mutate({ valor: -1, comentario })}>
               {t('pconoc.marcar_no_util')}
             </PortalButton>
-    
+          </>
+        )}>
+        <div className="u-stack-12">
+          <Aviso tono="info">{t('pconoc.no_util_ayuda')}</Aviso>
+          <PortalField label={t('pconoc.no_util_comentario')} hint={t('pconoc.no_util_comentario_ayuda')}>
+            <PortalTextarea rows={3} maxLength={2000} value={comentario} aria-label={t('pconoc.no_util_comentario')}
+              onChange={e => setComentario(e.target.value)} />
+          </PortalField>
+        </div>
+      </PortalModal>
+    </div>
+  )
+}

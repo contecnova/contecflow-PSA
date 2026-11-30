@@ -81,7 +81,6 @@ def get_workload(project_id: Optional[str] = None, desde: Optional[date] = Query
 # ── Valor ganado ─────────────────────────────────────────────────────────────
 
 def _exigir_finanzas(db: Session, user) -> None:
-    from app.core.errores import ErrorDeDominio
     from app.services.politica_de_visibilidad import ve_modulo_financiero
     if not ve_modulo_financiero(db, user, "budgets"):
         raise error(403, "valor_ganado_financiero")

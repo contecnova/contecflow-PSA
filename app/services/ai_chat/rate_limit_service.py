@@ -8,7 +8,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.ai_chat import AIActionLog, AIGovernanceConfig
+from app.models.ai_chat import AIActionLog
 
 _logger = logging.getLogger("v16_core")
 

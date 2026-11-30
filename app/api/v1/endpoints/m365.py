@@ -234,7 +234,7 @@ async def send_teams_notification(
     db: Session = Depends(get_db),
 ):
     """Send an Adaptive Card-style message to a Microsoft Teams channel via incoming webhook."""
-    from app.core.outbound_url import cliente_httpx, validate_outbound_url
+    from app.core.outbound_url import validate_outbound_url
     webhook_url = body.webhook_url or await _webhook_de_teams(db, _rol)
     if not webhook_url:
         raise error_http(503, "integracion_no_configurada", detail="TEAMS_WEBHOOK_URL not configured", nombre="Teams")
@@ -252,21 +252,17 @@ async def send_teams_notification(
             "markdown": True,
         }],
     }
+    # D-13 (30-11-2026): el envio es el de la API unica de mensajeria
+    # (`integrations.send_teams_card`, por `entrega_saliente`).
     from app.core.async_db import run_db
+    from app.services.integrations import send_teams_card
 
-    def _enviar():
-        try:
-            with cliente_httpx(timeout=outbound_http_timeout(default=15)) as client:
-                return client.post(webhook_url, json=card).status_code
-        except (httpx.HTTPError, PermissionError):
-            logger.warning("Teams webhook notify: no se pudo conectar", exc_info=True)
-            return None
-
-    estado = await run_db(_enviar)
-    if estado not in (200, 202):
-        logger.warning("Teams webhook notify failed: status=%s", estado)
+    r = await run_db(send_teams_card, webhook_url, card, estados_ok=(200, 202),
+                     timeout=outbound_http_timeout(default=15))
+    if not r["ok"]:
+        logger.warning("Teams webhook notify failed: status=%s", r.get("status"))
         raise error_http(502, "webhook_entrega_fallida", detail="Teams webhook delivery failed", servicio="Teams")
-    return APIResponse.ok(data={"ok": True, "status": estado})
+    return APIResponse.ok(data={"ok": True, "status": r.get("status")})
 
 
 @router.post("/teams/notify-project")
@@ -295,12 +291,14 @@ async def notify_project_milestone(
         }],
     }
     # 23-11-2026 (01 M7): mismo guardia que el envío síncrono (IP conectada).
-    from app.core.outbound_url import cliente_httpx_async
-    async with cliente_httpx_async(timeout=outbound_http_timeout(default=15)) as client:
-        resp = await client.post(webhook_url, json=card)
+    # D-13 (30-11-2026): por la API unica de mensajeria (valida la URL y la IP).
+    from app.core.async_db import run_db
+    from app.services.integrations import send_teams_card
+    r = await run_db(send_teams_card, webhook_url, card, estados_ok=(200, 202),
+                     timeout=outbound_http_timeout(default=15))
 
-    if resp.status_code not in (200, 202):
-        logger.warning("Teams milestone webhook notify failed: status=%s", resp.status_code)
+    if not r["ok"]:
+        logger.warning("Teams milestone webhook notify failed: status=%s", r.get("status"))
         raise error_http(502, "webhook_entrega_fallida", detail="Teams webhook delivery failed", servicio="Teams")
     return APIResponse.ok(data={"ok": True})
 

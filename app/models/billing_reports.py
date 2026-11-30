@@ -603,25 +603,9 @@ class SodRule(Base):
     creator = relationship("User", foreign_keys=[created_by])
 
 
-class GrcAuditLog(Base):
-    """
-    Registro inmutable de eventos relevantes para GRC: cambios de permisos,
-    violaciones SoD detectadas, aprobaciones críticas, cambios de configuración.
-    """
-    __tablename__ = "grc_audit_log"
-
-    id            = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    timestamp     = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    user_id       = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    action_type   = Column(String(80),  nullable=False)   # permission_changed | sod_violation | approval_override | ...
-    resource_type = Column(String(80),  nullable=True)    # role_permission | sod_rule | approval | ...
-    resource_id   = Column(String(36),  nullable=True)
-    detail        = Column(Text,        nullable=True)    # JSON detail blob
-    ip_address    = Column(String(45),  nullable=True)
-    severity      = Column(String(20),  default="info")   # info | warning | critical
-
-    actor = relationship("User", foreign_keys=[user_id])
+# D-15 (duplicados, 30-11-2026): `GrcAuditLog` (`grc_audit_log`) se retiro. Los eventos GRC
+# van a la auditoria comun encadenada (`audit_logs`, resource «grc»; `grc_service.anotar_evento_grc`);
+# la migracion 229 copio el historico.
 
 
 class SodViolation(Base):

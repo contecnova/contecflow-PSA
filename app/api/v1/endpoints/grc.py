@@ -54,7 +54,7 @@ Expone:
   - Audit log GRC — lectura paginada
   - Comprobación SoD ad-hoc
 
-Todos los cambios de permisos y violaciones quedan registrados en grc_audit_log.
+Todos los cambios de permisos y violaciones quedan registrados en la auditoría común encadenada (audit_logs, resource «grc»; D-15).
 """
 import json
 from typing import Literal, Optional
@@ -291,7 +291,6 @@ def update_permission(
     # Revisión GRC 2026-11b: una casilla que no corresponde a ninguna ruta (o a
     # un rol inexistente) se guardaba igual y no gobernaba nada.
     if (role, module, action) not in grc_svc.celdas_vivas(request.app, DEFAULT_MATRIX):
-        from app.core.errores import ErrorDeDominio
         raise error(422, "grc_permiso_no_valido", rol=role, recurso=module, operacion=action)
     row, old_val = grc_svc.upsert_permission(db, role, module, action, body.allowed, current_user.id,
                                              _org(current_user))
@@ -472,7 +471,6 @@ def resolve_violation(
 ):
     v = grc_svc.get_violation_or_404(db, violation_id, _org(current_user))
     if v.resolved:   # revisión GRC 16-11-2026: resolver dos veces pisaba la nota y la fecha
-        from app.core.errores import ErrorDeDominio
         raise error(409, "violacion_ya_resuelta")
     _log_grc(db, current_user.id, "sod_violation_resolved", "sod_violation", violation_id,
              {"note": payload.resolution_note}, severity="info")
@@ -491,21 +489,8 @@ def get_audit_log(
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
 ):
     rows = grc_svc.list_audit_log_db(db, severity, action_type, limit, _org(current_user))
-    items = [
-        {
-            "id": e.id,
-            "timestamp": str(e.timestamp)[:19] if e.timestamp else None,
-            "user_id": e.user_id,
-            "user_name": e.actor.full_name if e.actor else None,
-            "action_type": e.action_type,
-            "resource_type": e.resource_type,
-            "resource_id": e.resource_id,
-            "detail": json.loads(e.detail) if e.detail else None,
-            "ip_address": e.ip_address,
-            "severity": e.severity,
-        }
-        for e in rows
-    ]
+    # D-15: los eventos viven en la auditoria comun; la forma de la respuesta es la de siempre.
+    items = [grc_svc.evento_grc_como_dict(e) for e in rows]
     return APIListResponse.ok(items=items, total=len(items))
 
 

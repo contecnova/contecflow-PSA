@@ -224,6 +224,18 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # Configuración de la empresa: capacidades auditorias.ver / auditorias.plantillas por ruta; el
     # servicio acota a la empresa (404 fuera). No hay recurso ABAC por fila.
     "/api/v1/formularios": "Capacidades auditorias.ver y auditorias.plantillas por ruta; el servicio acota a la empresa (404 fuera)",
+    # Auditorías F2 (30-11-2026, docs/AUDITORIAS.md §11): ejecución, hallazgos, acciones, informe y bandeja.
+    # Capacidades auditorias.ver/ejecutar/gestionar/plantillas por ruta; el servicio acota a la empresa (404
+    # fuera) y, sin auditorias.gestionar, a las auditorías en las que la persona participa (auditor, equipo,
+    # responsable, auditado) y a las acciones a su cargo. Las filas de Certificaciones exigen además
+    # certificaciones.auditar. No hay recurso ABAC por fila.
+    "/api/v1/auditorias": "Capacidades auditorias.* por ruta; el servicio acota a la empresa (404 fuera) y, sin "
+                          "auditorias.gestionar, a las auditorías en las que se participa; SoD en el servicio",
+    # Migración 212 (docs/CERTIFICACIONES.md): faltaba en el registro (se añade con Auditorías F2). Capacidades
+    # certificaciones.ver/gestionar/auditar/administrar por ruta; el servicio acota a la empresa (404 fuera);
+    # el auditor externo entra sin sesión por token con huella, plazo y registro (aud_accesos).
+    "/api/v1/certificaciones": "Capacidades certificaciones.* por ruta; el servicio acota a la empresa (404 fuera); "
+                               "auditor externo por token temporal con registro; SoD en el servicio",
     # 29-11-2026 (migración 217, docs/seguridad/multitenant.md §6.1-§6.2).
     "/api/v1/identidad-externa": "Capacidad integraciones.usar (lo propio) o integraciones.administrar (la empresa) por ruta; "
                                  "el servicio acota a la empresa de la sesión y, sin administrar, a la propia persona",

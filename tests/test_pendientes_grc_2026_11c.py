@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.errores import ErrorDeDominio
-from app.models.billing_reports import GrcAuditLog, SodRule, SodViolation
+from app.models.billing_reports import SodRule, SodViolation
 from app.models.user import User
 from tests.conftest import auth
 from tests.test_presupuestos_2026_11 import URL, _crear, _linea, proyecto  # noqa: F401  (fixture)
@@ -18,7 +18,7 @@ from tests.test_presupuestos_2026_11 import URL, _crear, _linea, proyecto  # noq
 
 # ── 1 y 2. SoD ───────────────────────────────────────────────────────────────
 
-def test_quien_crea_el_presupuesto_no_lo_decide_y_queda_la_infraccion(client, db, admin_token, proyecto):
+def test_quien_crea_el_presupuesto_no_lo_decide_y_queda_la_infraccion(client, db, admin_token, proyecto):  # noqa: F811  (fixture importada)
     assert db.query(SodRule).filter(SodRule.organization_id == "1").count() == 0   # nadie abrió la pestaña SoD
     b = _crear(client, admin_token)
     _linea(client, admin_token, b["id"], tipo="otros", descripcion="x", importe=10)
@@ -153,9 +153,10 @@ def test_infracciones_reglas_y_auditoria_grc_por_empresa(db):
     db.add_all([propia, ajena])
     db.flush()
     db.add_all([SodViolation(rule_id=propia.id, organization_id="1"),
-                SodViolation(rule_id=ajena.id, organization_id="org-grc-b"),
-                GrcAuditLog(action_type="a", organization_id="1"),
-                GrcAuditLog(action_type="a", organization_id="org-grc-b")])
+                SodViolation(rule_id=ajena.id, organization_id="org-grc-b")])
+    # D-15: los eventos GRC van a la auditoria comun.
+    g.anotar_evento_grc(db, organization_id="1", user_id=None, action_type="a")
+    g.anotar_evento_grc(db, organization_id="org-grc-b", user_id=None, action_type="a")
     db.commit()
     # La sesión de los tests es de superadmin: sin el filtro explícito vería las dos.
     assert {v.organization_id for v in g.list_violations_db(db, None, 50, "1")} == {"1"}

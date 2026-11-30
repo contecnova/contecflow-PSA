@@ -280,7 +280,7 @@ def _conversacion_formal(db, org_id, eq, clientes) -> bool:
         db.flush()
         return m
 
-    m1 = _msg("Abrimos esta conversación para revisar el cambio de alcance del módulo de informes.", (5, 0))
+    _msg("Abrimos esta conversación para revisar el cambio de alcance del módulo de informes.", (5, 0))
     m2 = _msg("Gracias. Necesitamos añadir dos informes regulatorios trimestrales.", (4, 6), de_cliente=True)
     m3 = _msg("Os adjunto el borrador de la estimación (captura del plan).", (3, 5), tipo="attachment", padre=m2.id)
     g = _guardar_imagen(f"portal-chat/{org_id}/{conv.id}/demo_estimacion-cambio.png")

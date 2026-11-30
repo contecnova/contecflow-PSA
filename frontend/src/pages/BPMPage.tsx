@@ -8,7 +8,7 @@ import type { CSSProperties, RefObject } from 'react'
 import type BaseViewer from 'bpmn-js/lib/BaseViewer'
 import type { BaseViewerOptions } from 'bpmn-js/lib/BaseViewer'
 import type Canvas from 'diagram-js/lib/core/Canvas'
-import { Buscador, Button, Page, Tabs, EmptyState, IconButton, Pulsable, Select, Input } from '../components/ui'
+import { Buscador, Button, Chip, Page, Tabs, EmptyState, IconButton, Pulsable, Select, Input } from '../components/ui'
 import { Network, Plus, X, ChevronLeft, ChevronRight, Edit3, Download, Upload, Play, History, Trash2, Archive, User, Timer, ListOrdered, LayoutGrid, Activity, Workflow, SearchX, Save, Braces, FlaskConical } from 'lucide-react'
 import BpmRunPanel from './bpm/BpmRunPanel'
 import BpmVersionsModal, { BpmProblemsModal } from './bpm/BpmVersionsModal'
@@ -756,10 +756,10 @@ export default function BPMPage(): JSX.Element {
                 <ol className="bpmp-steps" aria-label={traducir('bpm.pasos_del_proceso')}>
                   {(selectedProcess.steps || []).map((step, i) => (
                     <li key={i} className="bpmp-step">
-                      <div className="bpmp-step__box">
+                      <Chip>
                         <span className="bpmp-step__num">{i + 1}.</span>
                         {step}
-                      </div>
+                      </Chip>
                       {i < nPasos - 1 && (
                         <div className="bpmp-step__sep" aria-hidden="true"><ChevronRight size={12} /></div>
                       )}

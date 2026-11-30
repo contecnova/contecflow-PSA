@@ -9,7 +9,6 @@ Covers:
   - GRC audit log query
   - SoD check endpoint
 """
-import pytest
 from tests.conftest import auth
 
 
@@ -248,8 +247,8 @@ class TestGRCAuditLog:
         assert isinstance(res.json()["items"], list)
 
     def test_audit_log_service_entry(self, db):
-        from app.services.grc_service import log_grc_entry
-        from app.models.billing_reports import GrcAuditLog
+        from app.services.grc_service import log_grc_entry, evento_grc_como_dict
+        from app.models.enterprise import AuditLog
 
         log_grc_entry(
             db=db,
@@ -262,8 +261,10 @@ class TestGRCAuditLog:
         )
         db.commit()
 
-        entries = db.query(GrcAuditLog).filter(
-            GrcAuditLog.action_type == "permission_changed"
+        # D-15: el evento vive en la auditoria comun encadenada.
+        entries = db.query(AuditLog).filter(
+            AuditLog.resource == "grc", AuditLog.action == "permission_changed"
         ).all()
         assert len(entries) == 1
-        assert entries[0].severity == "warning"
+        assert entries[0].entry_hash and entries[0].seq
+        assert evento_grc_como_dict(entries[0])["severity"] == "warning"

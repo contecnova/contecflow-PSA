@@ -1,5 +1,5 @@
 """Service Desk — Knowledge Base subdomain router."""
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
+from fastapi import APIRouter, Depends, Query, Header, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional

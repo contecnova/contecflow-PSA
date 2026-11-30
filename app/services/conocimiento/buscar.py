@@ -17,6 +17,11 @@ El orden de las cosas es lo que evita la fuga por cita (riesgo nº 1 de la propu
 Degradación (D3): sin pgvector ni modelo de vectores, `modo = "texto"` y la respuesta lo dice
 (`motivo`); nunca se rompe. La clasificación EFECTIVA de cada resultado (D6) se calcula aquí con la
 regla de F1, no se fía de la copia guardada en el fragmento.
+
+F5 (30-11-2026, docs/DOCUMENTOS.md §27): **texto completo por idioma** (además de `simple`, la columna
+`tsv_idioma` con la configuración del idioma de cada fragmento, consultada con la del idioma de quien
+busca; las dos se unen: nada de lo que se encontraba deja de encontrarse) y **cita por segundo** de
+los medios transcritos (`segundo`, `segundo_fin`; el enlace abre el reproductor en ese segundo).
 """
 from __future__ import annotations
 
@@ -38,6 +43,7 @@ logger = logging.getLogger(__name__)
 _PALABRA = re.compile(r"\w+", re.UNICODE)
 _MAX_TERMINOS = 12
 _TSV = "conocimiento_fragmentos.tsv"
+_TSV_IDIOMA = "conocimiento_fragmentos.tsv_idioma"
 _VEC = "conocimiento_fragmentos.embedding_vec"
 
 
@@ -57,6 +63,8 @@ class Resultado:
     puntuacion: float = 0.0
     similitud: Optional[float] = None
     rango_texto: Optional[float] = None
+    segundo_ini: Optional[float] = None      # F5: medios transcritos
+    segundo_fin: Optional[float] = None
 
     def cita(self, n: int, extracto: int, *, retener: bool = False) -> dict:
         adaptador = fuentes.de(self.fuente)
@@ -67,7 +75,10 @@ class Resultado:
             "fragmento_id": self.fragmento_id, "clasificacion": self.clasificacion,
             "puntuacion": round(self.puntuacion, 6),
             "similitud": round(self.similitud, 4) if self.similitud is not None else None,
-            "enlace": adaptador.enlace(self.fuente_id, self.pagina),
+            "segundo": self.segundo_ini, "segundo_fin": self.segundo_fin,
+            "enlace": (adaptador.enlace(self.fuente_id, self.pagina, self.segundo_ini)
+                       if self.segundo_ini is not None and self.fuente == "documento"
+                       else adaptador.enlace(self.fuente_id, self.pagina)),
         }
         if retener:
             salida.update({"extracto": None, "extracto_retenido": True})
@@ -140,7 +151,8 @@ def _condiciones(db, user, org, F, mapa, *, fuentes_ids: Optional[dict] = None,
 
 # ── Texto ────────────────────────────────────────────────────────────────────
 
-def _por_texto(db, F, condiciones, terms: list[str], limite: int, candidatos_max: int) -> dict[str, float]:
+def _por_texto(db, F, condiciones, terms: list[str], limite: int, candidatos_max: int,
+               configuracion: Optional[str] = None) -> dict[str, float]:
     if not terms:
         return {}
     if vectores_pg.hay_texto_completo(db):
@@ -148,10 +160,19 @@ def _por_texto(db, F, condiciones, terms: list[str], limite: int, candidatos_max
         limpios = [x for x in (re.sub(r"[^\w]|_", "", t) for t in terms) if x]
         if not limpios:
             return {}
-        tsq = func.to_tsquery("simple", " | ".join(f"{t}:*" for t in limpios))
+        consulta = " | ".join(f"{t}:*" for t in limpios)
+        tsq = func.to_tsquery("simple", consulta)
         tsv = literal_column(_TSV)
         rango = func.ts_rank_cd(tsv, tsq)
-        filas = (db.query(F.id, rango.label("rango")).filter(*condiciones, tsv.op("@@")(tsq))
+        coincide = tsv.op("@@")(tsq)
+        if configuracion and vectores_pg.hay_texto_por_idioma(db):
+            # F5: también con raíces del idioma de quien busca (la configuración, como parámetro).
+            from sqlalchemy.dialects.postgresql import REGCONFIG
+            tsq_i = func.to_tsquery(cast(literal(configuracion), REGCONFIG), consulta)
+            tsv_i = literal_column(_TSV_IDIOMA)
+            rango = func.greatest(rango, func.coalesce(func.ts_rank_cd(tsv_i, tsq_i), 0))
+            coincide = or_(coincide, tsv_i.op("@@")(tsq_i))
+        filas = (db.query(F.id, rango.label("rango")).filter(*condiciones, coincide)
                  .order_by(desc("rango")).limit(limite).all())
         return {i: float(r or 0) for i, r in filas}
     # Sin texto completo (SQLite u otra base): candidatos ya filtrados por permisos, puntuados aquí.
@@ -232,7 +253,7 @@ def _por_vector(db, F, condiciones, consultas: dict[str, list[float]], limite: i
 
 def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_ids: Optional[list[str]] = None,
            carpeta_id: Optional[str] = None, org: Optional[str] = None, fuentes_solo: Optional[tuple] = None,
-           alcance: Optional[dict] = None) -> Busqueda:
+           alcance: Optional[dict] = None, idioma: Optional[str] = None) -> Busqueda:
     """Los fragmentos más pertinentes que `user` puede leer. No audita (lo hace quien llama).
 
     `user=None` (F4): lector sin sesión de personal (portal de clientes o trabajo de sistema): solo
@@ -259,7 +280,10 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     condiciones = _condiciones(db, user, org, F, m, fuentes_ids=acotado, fuentes_solo=fuentes_solo, alcance=alcance)
 
     terms = terminos(consulta)
-    por_texto = _por_texto(db, F, condiciones, terms, k * 3, aj.candidatos_max)
+    from app.services.conocimiento import idioma as _idioma
+    lengua = idioma or (_idioma.detectar(consulta, None, minimo=1) if consulta else None)
+    configuracion = _idioma.configuracion(db, org, lengua) if lengua else None
+    por_texto = _por_texto(db, F, condiciones, terms, k * 3, aj.candidatos_max, configuracion)
     consultas = vectores_de_consulta(db, org, consulta)
     por_vector = _por_vector(db, F, condiciones, consultas, k * 3, aj.candidatos_max)
     por_vector = {i: s for i, s in por_vector.items() if s >= aj.umbral_similitud or i in por_texto}
@@ -293,6 +317,7 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
         busqueda.resultados.append(Resultado(
             fragmento_id=f.id, fuente=f.fuente, fuente_id=f.fuente_id, titulo=f.titulo, texto=f.texto,
             version_id=f.version_id, version_num=f.version_num, pagina=f.pagina, parrafo=f.parrafo, hoja=f.hoja,
+            segundo_ini=f.segundo_ini, segundo_fin=f.segundo_fin,
             clasificacion=(clasificaciones.get(f.fuente, {}).get(f.fuente_id) or f.clasificacion
                            or (m.defecto if m is not None else "interno")),
             puntuacion=puntos[i], similitud=por_vector.get(i), rango_texto=por_texto.get(i)))
@@ -325,7 +350,9 @@ def buscar_auditado(db, user, consulta: str, *, canal: str, limite: Optional[int
     if not org:
         raise error(409, "empresa_requerida", tabla="conocimiento_fragmentos")
     aj = ajustes.de_busqueda(db, org)
-    b = buscar(db, user, texto, limite=limite, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org)
+    from app.services.formato_regional import idioma_de_salida
+    b = buscar(db, user, texto, limite=limite, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org,
+               idioma=idioma_de_salida(db, user_id=user.id, org_id=org))
     items = [r.cita(n, aj.extracto, retener=retener(db, org, r, canal)) for n, r in enumerate(b.resultados, start=1)]
     entrada = audit_log(db, user, "CONOCIMIENTO_BUSQUEDA", "conocimiento", None, None, metadata={
         "canal": canal, "consulta_huella": huella_de(texto), "modo": b.modo, "motivo": b.motivo,

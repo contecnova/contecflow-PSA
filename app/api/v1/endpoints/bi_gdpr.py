@@ -122,7 +122,8 @@ def get_consent_history(
     return APIResponse.ok(data={"user_id": user_id, "history": history, "count": len(history)})
 
 
-@router.get("/bi/gdpr/consent", summary="Obtener consentimiento por query param (compat)")
+@router.get("/bi/gdpr/consent", summary="Obtener consentimiento por query param (compat)",
+            deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
 @limiter.limit("60/minute")
 def get_consent_compat(
     request: Request,
@@ -222,7 +223,8 @@ def resolve_dsr(
         raise desde_valor(404, exc)
 
 
-@router.patch("/bi/gdpr/dsr/{dsr_id}", summary="Resolver una DSR (compat)")
+@router.patch("/bi/gdpr/dsr/{dsr_id}", summary="Resolver una DSR (compat)",
+              deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
 @limiter.limit("20/minute")
 def resolve_dsr_compat(
     request: Request,

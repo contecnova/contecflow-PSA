@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, FlaskConical } from 'lucide-react'
-import { Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Textarea } from '../../components/ui'
+import { AccionesDeFila, Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Textarea } from '../../components/ui'
 import { bpmnProcessesApi, apiErrorMsg } from '../../services/api'
 import type { CampoBpmn, SimulacionBpmn } from '../../services/api/tipos-documentos'
 import { useToast } from '../../context/ToastContext'
@@ -50,9 +50,9 @@ export function BpmVariablesModal({ processId, iniciales, puedeEditar, onGuardad
             <Checkbox checked={!!c.required} disabled={!puedeEditar} label={t('bpm.obligatoria')} onChange={v => cambiar(i, { required: v })} />
             <Checkbox checked={!!c.personal} disabled={!puedeEditar} label={t('bpm.dato_personal')} onChange={v => cambiar(i, { personal: v })} />
             {puedeEditar && (
-              <div className="ui-acciones">
+              <AccionesDeFila>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('bpm.quitar_variable')} onClick={() => setCampos(cs => cs.filter((_, j) => j !== i))}><Trash2 /></IconButton>
-              </div>
+              </AccionesDeFila>
             )}
             {c.type === 'enum' && (
               <Input label={t('bpm.opciones')} value={(c.options || []).join(', ')} disabled={!puedeEditar}

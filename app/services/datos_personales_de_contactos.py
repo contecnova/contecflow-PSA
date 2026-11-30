@@ -88,7 +88,6 @@ def bloqueos(db: Session, email: str, org: Optional[str]) -> list:
 
 
 def exigir_sin_bloqueo_legal(db: Session, email: str, org: Optional[str]) -> None:
-    from app.core.errores import ErrorDeDominio
     casos = sorted({b.case_reference for b in bloqueos(db, email, org)})
     if casos:
         from app.core.codigos_de_error import error

@@ -205,11 +205,13 @@ def avisar(db: Session, user_id: Optional[str], clave: str, ref: str, id_: str, 
 
 
 def siguiente_codigo(db: Session, modelo, org: str, prefijo: str) -> str:
-    """PREFIJO-0001 por empresa (cuenta las filas; el único por empresa evita choques)."""
-    from sqlalchemy import func
-    n = db.query(func.count(modelo.id)).filter(modelo.organization_id == org).scalar() or 0
-    while True:
-        n += 1
-        codigo = f"{prefijo}-{n:04d}"
-        if db.query(modelo.id).filter(modelo.organization_id == org, modelo.codigo == codigo).first() is None:
-            return codigo
+    """PREFIJO-0001 por empresa.
+
+    D-05 (DUPLICADOS.md, 30-11-2026): delega en la de Auditorías
+    (`auditorias.datos.siguiente_codigo`), que cuenta sobre la tabla BASE. La
+    copia de aquí contaba solo las filas de la subclase de Certificaciones y,
+    como las tablas son compartidas desde la migración 225, podía proponer un
+    código que ya tenía una auditoría (choque con el único empresa+código).
+    """
+    from app.services.auditorias.datos import siguiente_codigo as _siguiente_de_auditorias
+    return _siguiente_de_auditorias(db, modelo, org, prefijo)

@@ -139,7 +139,8 @@ def _codigo(r):
 # ── «Solo el operador llama» ─────────────────────────────────────────────────
 
 def test_el_cliente_nunca_puede_iniciar_una_llamada(client, admin_token, db):
-    from app.models.portal_conversations import PortalConversationAudit, PortalConversationCall
+    from app.models.enterprise import AuditLog
+    from app.models.portal_conversations import PortalConversationCall
     e = _escenario(client, admin_token, db, "CL1")
     for kind in ("audio", "video"):
         r = client.post(f"{_portal(e.conv)}/calls", json={"kind": kind})
@@ -148,14 +149,15 @@ def test_el_cliente_nunca_puede_iniciar_una_llamada(client, admin_token, db):
     # Sin cuerpo, también.
     assert client.post(f"{_portal(e.conv)}/calls").status_code == 403
     assert db.query(PortalConversationCall).filter(PortalConversationCall.conversation_id == e.conv).count() == 0
-    denegados = db.query(PortalConversationAudit).filter(
-        PortalConversationAudit.conversation_id == e.conv,
-        PortalConversationAudit.action_type == "portal_conversation.call_start_denied").count()
+    # D-15: las acciones del chat van a la auditoria comun encadenada.
+    denegados = db.query(AuditLog).filter(
+        AuditLog.resource == "portal_conversation", AuditLog.resource_id == e.conv,
+        AuditLog.action == "portal_conversation.call_start_denied").count()
     assert denegados >= 2
 
 
 def test_el_operador_llama_y_el_cliente_acepta_y_cuelga(client, admin_token, db, livekit):
-    from app.models.portal_conversations import PortalConversationAudit
+    from app.models.enterprise import AuditLog
     e = _escenario(client, admin_token, db, "CL2")
     r = client.post(f"{_team(e.conv)}/calls", headers=auth(admin_token), json={"kind": "video"})
     assert r.status_code == 200, r.text
@@ -179,8 +181,8 @@ def test_el_operador_llama_y_el_cliente_acepta_y_cuelga(client, admin_token, db,
 
     r = client.post(f"{_portal(e.conv)}/calls/{llamada['id']}/end")
     assert r.status_code == 200 and r.json()["data"]["status"] == "ended"
-    acciones = {a.action_type for a in db.query(PortalConversationAudit).filter(
-        PortalConversationAudit.conversation_id == e.conv)}
+    acciones = {a.action for a in db.query(AuditLog).filter(
+        AuditLog.resource == "portal_conversation", AuditLog.resource_id == e.conv)}
     assert {"portal_conversation.call_started", "portal_conversation.call_accepted",
             "portal_conversation.call_ended"} <= acciones
 
@@ -319,7 +321,9 @@ def _mensaje_del_cliente(client, conv, texto="Hola equipo"):
 
 
 def test_editar_el_propio_mensaje_deja_rastro(client, admin_token, db):
-    from app.models.portal_conversations import PortalConversationAudit, PortalConversationMessageVersion
+    from app.models.enterprise import AuditLog
+    from app.models.portal_conversations import PortalConversationMessageVersion
+    from app.services.audit import filtro_de_metadato
     e = _escenario(client, admin_token, db, "ED1")
     m = _mensaje_del_cliente(client, e.conv, "Primera version del texto")
     r = client.put(f"{_portal(e.conv)}/messages/{m['id']}", json={"body": "Texto corregido"})
@@ -333,9 +337,9 @@ def test_editar_el_propio_mensaje_deja_rastro(client, admin_token, db):
     # El equipo ve el historial; el cliente no tiene esa ruta.
     r = client.get(f"{_team(e.conv)}/messages/{m['id']}/versions", headers=auth(admin_token))
     assert r.status_code == 200 and r.json()["items"][0]["change_type"] == "edit"
-    assert db.query(PortalConversationAudit).filter(
-        PortalConversationAudit.target_id == m["id"],
-        PortalConversationAudit.action_type == "portal_conversation.message_edited").count() == 1
+    assert db.query(AuditLog).filter(
+        AuditLog.resource == "portal_conversation", filtro_de_metadato("target_id", m["id"]),
+        AuditLog.action == "portal_conversation.message_edited").count() == 1
 
 
 def test_no_se_edita_lo_ajeno_ni_fuera_de_plazo(client, admin_token, db):

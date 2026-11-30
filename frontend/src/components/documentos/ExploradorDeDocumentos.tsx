@@ -13,7 +13,7 @@ import {
   FileSearch, FolderCog, FolderInput, FolderPlus, FolderX, LayoutGrid, List, PencilLine, Shield, Tag, Trash2, Upload,
 } from 'lucide-react'
 import {
-  Aviso, BarraDeFiltros, Buscador, Button, Card, Cargando, Chip, ClientSelect, EmptyState, IconButton, Modal, PieDeModal,
+  AccionesDeFila, Aviso, BarraDeFiltros, Buscador, Button, Card, Cargando, Chip, ClientSelect, EmptyState, IconButton, Modal, PieDeModal,
   ProjectSelect, Section, Segmentado, Select, SelectorDeContexto, Tabla, type ClaveDeFila,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -202,7 +202,7 @@ export default function ExploradorDeDocumentos({ ficha, abierto, onAbrir, subien
               )) : <strong>{t('documentos.todos_los_documentos')}</strong>}
               {detalle && <PastillaDeClasificacion nivel={detalle.clasificacion_efectiva} titulo={t('documentos.clasificacion_efectiva')} />}
             </nav>
-            <div className="ui-acciones">
+            <AccionesDeFila>
               {puedeCrear && <Button variant="secondary" icon={<FolderPlus />} onClick={() => setDialogo('nueva')}>{t('documentos.nueva_carpeta')}</Button>}
               {carpetaActual && administra && (
                 <>
@@ -219,7 +219,7 @@ export default function ExploradorDeDocumentos({ ficha, abierto, onAbrir, subien
                   )}
                 </>
               )}
-            </div>
+            </AccionesDeFila>
           </div>
         )}
         {!ficha && origen?.entidad === 'client' && !carpetaDeCliente && !lista.isLoading && (lista.data ?? []).length === 0 && (

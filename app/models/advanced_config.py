@@ -345,6 +345,12 @@ class CustomField(Base):
     visible_to_roles = Column(Text, nullable=True)  # JSON list
     sort_order = Column(Integer, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # D-03 (30-11-2026, migración 229): un solo sistema de campos personalizados. Un campo de
+    # tarea puede ser de la empresa (`project_id` NULL, se define en Ajustes) o de un proyecto
+    # (se define en «Campos personalizados» del proyecto); antes estos vivían en
+    # `project_custom_fields`. `show_in_list`: se pinta en la tabla de tareas.
+    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True)
+    show_in_list = Column(Boolean, default=True, nullable=False, server_default="1")
 
 
 class CustomFieldValue(Base):

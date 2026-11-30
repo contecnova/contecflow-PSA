@@ -19,7 +19,6 @@ from app.models.collaboration import (
 from app.models.user import User
 from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org
-from app.core.errores import ErrorDeDominio
 
 from app.services.collaboration.workspaces._comun import _nombre_de, _usuarios_por_id
 from app.services.collaboration.workspaces.equipos_y_canales import (

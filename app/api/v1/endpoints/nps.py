@@ -11,16 +11,14 @@ Routes:
   GET  /nps/leaderboard                    — top/bottom clients by health score
 """
 
-from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.periodo import CON_HORA, Periodo, periodo
 from app.core.responses import APIResponse, APIListResponse
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.services import nps_service
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
@@ -30,20 +28,8 @@ router = APIRouter()
 
 # ── Schemas ──────────────────────────────────────────────────────────────
 
-class NPSCreate(BaseModel):
-    score:      int = Field(..., ge=0, le=10)
-    comment:    Optional[str] = None
-    respondent: Optional[str] = None
-    source:     str = "manual"
-
-
-class HealthSnapshotCreate(BaseModel):
-    health_score:        float = Field(..., ge=0, le=100)
-    nps_component:       Optional[float] = None
-    delivery_component:  Optional[float] = None
-    budget_component:    Optional[float] = None
-    activity_component:  Optional[float] = None
-    note:                Optional[str] = None
+# D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/nps.py`.
+from app.schemas.nps import HealthSnapshotCreate, NPSCreate  # noqa: E402,F401
 
 
 # ── NPS Routes ───────────────────────────────────────────────────────────

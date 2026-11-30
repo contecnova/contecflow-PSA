@@ -12,13 +12,40 @@
  * (APIListResponse `{items, meta}` -> `res.data = items`).
  */
 
+/** client_service (lista y ficha). D-37 (duplicados, 30-11-2026): la ÚNICA definición del
+ *  cliente; antes `ClientsPage` tenía la suya con los campos de la ficha. */
 export interface Client {
   id: string
   name?: string
+  short_name?: string
+  tax_id?: string
   status?: string
   industry?: string | null
+  notes?: string
+  website?: string
+  country?: string
+  city?: string
+  address?: string
+  /** Teléfono y email generales de la empresa. */
+  phone?: string
+  email?: string
+  primary_contact_id?: string | null
+  /** Reflejo de solo lectura del contacto principal (persona). */
+  contact_name?: string
+  contact_email?: string
+  contact_phone?: string
+  contact_role?: string
+  account_manager_name?: string
+  projects_count?: number
+  tickets_count?: number
+  invoices_count?: number
+  portal_users_count?: number
+  portal_config?: { sla_tier?: string } | null
   /** Solo en el detalle (client_service.get_client_detail). */
   projects?: Array<{ id: string; code?: string; name?: string; status?: string }>
+  contracts?: unknown[]
+  licenses?: unknown[]
+  portal_users?: unknown[]
   [extra: string]: unknown
 }
 
@@ -55,6 +82,33 @@ export interface Risk {
   cost_impact_min?: number | null
   cost_impact_max?: number | null
   [extra: string]: unknown
+}
+
+/** Persona de un recurso (`GET /users/load`, campo `user`). */
+export interface ResourceUser {
+  id?: string
+  full_name?: string
+  job_title?: string
+  department?: string
+  role?: string
+  email?: string
+  hourly_rate?: number | string | null
+  weekly_capacity_hours?: number | string
+  /** Proveedor si es un recurso externo (rol `subcontractor`). */
+  external_company?: string | null
+}
+
+/** Carga de una persona (`GET /users/load`). D-37: antes vivía en `ResourcesPage`. */
+export interface Resource {
+  [key: string]: unknown
+  user?: ResourceUser
+  full_name?: string
+  job_title?: string
+  department?: string
+  current_load_pct?: number
+  hours_this_week?: number
+  active_projects?: number
+  hourly_rate?: number | string | null
 }
 
 /** GET /risks/{project_id}: no es una lista, es `{risks, summary}`. */
@@ -115,6 +169,8 @@ export interface SlaCalendar {
   holiday_count?: number
   /** Festivos generales de la empresa: cuentan en todos sus SLA (migración 174). */
   applies_to_all?: boolean
+  /** D-04 residual (migración 232): cuenta los festivos de Ajustes › calendario laboral (por defecto, sí). */
+  cuenta_festivos_empresa?: boolean
 }
 
 /** cmdb_service.create_sla_calendar. */
@@ -149,7 +205,7 @@ export interface LlamadaDeWebhook {
   payload_preview: string
 }
 
-/** schemas.billing_reports.AutomationWorkflowOut (`GET /automation-workflows`). */
+/** schemas.billing_reports.AutomationWorkflowOut (`GET /billing-reports/automation-workflows`). */
 export interface FlujoDeAutomatizacion {
   id: string
   name: string

@@ -27,7 +27,6 @@ from app.models.cmdb_software import (SoftwareComponent, SoftwareInstance, Softw
 from app.models.service_desk.cmdb import ConfigurationItem
 from app.services.audit import audit_log
 from app.services.cmdb_software import catalogo as cat
-from app.services.cmdb_software import configuracion as cfg
 from app.services.cmdb_software import formatos
 
 TAMANO_MAXIMO_MB = 25

@@ -19,10 +19,11 @@ el beat propio `bi-scheduled-delivery` se retiró. «Enviar solo si cambia» es
 
 Auditoria 2026-11 (#35): convive con `scheduled_reports.py` porque programan
 cosas distintas (ver alli). Lo que comparten es la entrega: Slack/Teams por
+la API unica de mensajeria `integrations` (D-13, 30-11-2026), que sale por
 `entrega_saliente.enviar_a_webhook` (antes `httpx.post` sin validar la URL:
 SSRF), el correo por `entrega_saliente.enviar_informe_por_correo` y el PDF
-tabular por `report_pdf.generate_report_pdf` (antes un ReportLab propio sin
-marca de la organizacion).
+tabular por `report_pdf_service.generate_report_pdf` (antes un ReportLab propio
+sin marca de la organizacion; `report_pdf` quedo absorbido en D-22).
 """
 from __future__ import annotations
 
@@ -419,7 +420,7 @@ def _export_to_excel(columns: List[str], rows: List[Dict], sheet_name: str = "Re
 def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None, *,
                    idioma: Optional[str] = None, marca: Optional[str] = None,
                    generado_el: Optional[str] = None) -> bytes:
-    """El PDF tabular comun (`report_pdf.generate_report_pdf`), con la marca de la organizacion.
+    """El PDF tabular comun (`report_pdf_service.generate_report_pdf`), con la marca de la organizacion.
 
     Ese generador pone las primeras filas y resume el resto en una nota: para
     el informe completo esta el formato `xlsx`/`csv`. 18-11-2026: en el idioma
@@ -437,8 +438,8 @@ def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None
 # ── Channel senders ────────────────────────────────────────────────────────────
 
 def _send_slack(webhook_url: str, title: str, summary: str, report_url: Optional[str] = None) -> bool:
-    """Post a Slack message via incoming webhook (`entrega_saliente`)."""
-    from app.services.entrega_saliente import enviar_a_webhook, mensaje_de_slack
+    """Post a Slack message via incoming webhook (API única `integrations`, D-13)."""
+    from app.services.integrations import send_slack_message
 
     blocks: List[Dict] = [
         {
@@ -455,12 +456,13 @@ def _send_slack(webhook_url: str, title: str, summary: str, report_url: Optional
             "type": "actions",
             "elements": [{"type": "button", "text": {"type": "plain_text", "text": "Ver informe"}, "url": report_url}],
         })
-    return enviar_a_webhook(webhook_url, mensaje_de_slack(title, blocks), estados_ok=(200,)).ok
+    return send_slack_message(webhook_url, title, blocks, username=None, icon_emoji=None,
+                              estados_ok=(200,))["ok"]
 
 
 def _send_teams(webhook_url: str, title: str, summary: str, report_url: Optional[str] = None) -> bool:
-    """Post an Adaptive Card to Microsoft Teams via incoming webhook (`entrega_saliente`)."""
-    from app.services.entrega_saliente import enviar_a_webhook
+    """Post an Adaptive Card to Microsoft Teams via incoming webhook (API única `integrations`, D-13)."""
+    from app.services.integrations import send_teams_card
 
     # Teams Adaptive Card 1.2 format
     card: Dict = {
@@ -486,7 +488,7 @@ def _send_teams(webhook_url: str, title: str, summary: str, report_url: Optional
             }
         ],
     }
-    return enviar_a_webhook(webhook_url, card, estados_ok=(200, 202)).ok
+    return send_teams_card(webhook_url, card, estados_ok=(200, 202))["ok"]
 
 
 def _send_email(recipients: List[str], subject: str, body_html: str, attachment_bytes: Optional[bytes] = None,

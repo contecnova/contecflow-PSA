@@ -1,4 +1,7 @@
-"""Seed v13: dependencias de tareas, bookings, tipos de cambio, SLA schedules, API keys."""
+"""Seed v13: dependencias de tareas, bookings, tipos de cambio, API keys.
+
+D-04 (30-11-2026): ya no siembra `sla_schedules` (retirada; los calendarios SLA son
+`sla_calendars`, con su propia semilla)."""
 from app.core.config import settings
 
 def seed_v13():
@@ -12,7 +15,7 @@ def seed_v13():
     from app.models.bookings import (
         TaskDependency, DependencyType,
         ResourceBooking, BookingType,
-        ExchangeRate, SLASchedule, SLAHoliday,
+        ExchangeRate,
         ApiKey, RecurringInvoice, RecurringFrequency,
     )
 
@@ -23,7 +26,7 @@ def seed_v13():
     db = sesion_de_siembra()
     print("  Seeding v13 modules...")
 
-    if db.query(SLASchedule).count() > 0:
+    if db.query(ExchangeRate).count() > 0:
         db.close()
         return
 
@@ -31,30 +34,6 @@ def seed_v13():
     ana   = db.query(User).filter(User.username == "ana.torres").first()
     luis  = db.query(User).filter(User.username == "luis.vega").first()
     sara  = db.query(User).filter(User.username == "sara.lope").first()
-
-    # ── SLA Schedules ──────────────────────────────────────────────────────────
-    sla_247 = SLASchedule(
-        name="24/7 — Sin restricciones", timezone="UTC",
-        is_default=False, work_days=json.dumps([1,2,3,4,5,6,7]),
-    )
-    sla_biz = SLASchedule(
-        name="Horario laboral 9-18 L-V", timezone=settings.DEFAULT_TIMEZONE,
-        is_default=True, work_days=json.dumps([1,2,3,4,5]),
-        work_start=time(9,0), work_end=time(18,0),
-    )
-    db.add_all([sla_247, sla_biz]); db.flush()
-
-    # Spanish holidays 2025
-    holidays_es = [
-        ("2025-01-01","Año Nuevo"),("2025-01-06","Reyes"),("2025-04-18","Viernes Santo"),
-        ("2025-05-01","Día del Trabajo"),("2025-08-15","Asuncion"),("2025-10-12","Fiesta Nacional"),
-        ("2025-11-01","Todos los Santos"),("2025-12-06","Constitución"),("2025-12-08","Inmaculada"),
-        ("2025-12-25","Navidad"),
-    ]
-    for d, name in holidays_es:
-        db.add(SLAHoliday(schedule_id=sla_biz.id, date=date.fromisoformat(d), name=name, country="ES"))
-    db.flush()
-    print("    ✓ SLA schedules con festivos españoles 2025")
 
     # ── Exchange Rates ─────────────────────────────────────────────────────────
     today = date.today()

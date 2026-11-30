@@ -983,7 +983,7 @@ set "WORKER_RUNNER=%TEMP%\contecflow-worker-runner.cmd"
 (
     echo @echo off
     echo cd /d "%SCRIPT_DIR%"
-    echo .venv\Scripts\python -m celery -A app.worker.celery_app worker --loglevel=info --pool=solo 1^>"%TEMP%\contecflow-worker.log" 2^>^&1
+    echo .venv\Scripts\python -m celery -A app.worker.celery_app worker --loglevel=info --pool=solo -Q celery,documentos 1^>"%TEMP%\contecflow-worker.log" 2^>^&1
 ) > "%WORKER_RUNNER%"
 start "Contecflow Worker" /min "%COMSPEC%" /c call "%WORKER_RUNNER%"
 set "BEAT_RUNNER=%TEMP%\contecflow-beat-runner.cmd"

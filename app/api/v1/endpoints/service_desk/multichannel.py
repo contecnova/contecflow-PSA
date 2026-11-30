@@ -140,7 +140,6 @@ async def inbound_sms(
     # solo la que ve la API detrás del proxy.
     urls = urls_de_firma_de_twilio(request)
     if not await run_db(validate_twilio_signature, urls, form, x_twilio_signature, db):
-        from fastapi import HTTPException
         raise error_http(403, "firma_no_valida", detail="Firma de Twilio ausente o inválida")
 
     return await run_db(procesar_sms_entrante, db, from_phone, body, to_phone)

@@ -12,74 +12,73 @@ from app.models.collaboration import CollaborationChannel, CollaborationTeamMemb
 from app.core.timeutil import utcnow
 from app.models.user import User
 from app.services.collaboration._permissions import _org
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 
 # ── Busquedas guardadas ──────────────────────────────────────────────────────
+# D-20 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): las búsquedas guardadas del
+# chat son filas de `saved_filters` (la tabla única de vistas guardadas) con `entity_type =
+# "colaboracion"`; antes, `collaboration_saved_searches` (copiada con los mismos ids). El
+# texto va en `nql_query`; la consulta interpretada, la fijación y el uso, en `config`
+# (`parsed`, `is_pinned`, `use_count`, `last_used_at`). Son siempre privadas (`is_shared`
+# falso). Misma API y misma respuesta que antes.
+
+def _busquedas(db: Session, user):
+    from app.models.epics import SavedFilter
+    from app.services.vistas_guardadas import AMBITO_COLABORACION
+    return db.query(SavedFilter).filter(
+        SavedFilter.entity_type == AMBITO_COLABORACION,
+        SavedFilter.created_by == user.id,
+        SavedFilter.is_active.is_(True),
+    )
+
 
 def list_saved_searches(db: Session, user) -> list[dict]:
-    """Las busquedas guardadas: primero las fijadas, luego por uso reciente.
-
-    `nullslast()` importa: una busqueda guardada y nunca usada tiene
-    `last_used_at` a nulo, y sin eso quedaria arriba en algunos motores y abajo
-    en otros.
-    """
-    from app.models.collaboration import CollaborationSavedSearch
-
-    filas = (
-        db.query(CollaborationSavedSearch)
-        .filter(CollaborationSavedSearch.user_id == user.id)
-        .order_by(
-            CollaborationSavedSearch.is_pinned.desc(),
-            CollaborationSavedSearch.last_used_at.desc().nullslast(),
-        )
-        .all()
-    )
-    return [
-        {
-            "id": r.id, "name": r.name, "query": r.query,
-            "parsed": r.parsed or {}, "is_pinned": r.is_pinned,
-            "use_count": r.use_count, "last_used_at": r.last_used_at,
-        }
-        for r in filas
-    ]
+    """Las busquedas guardadas: primero las fijadas, luego por uso reciente."""
+    from app.services.vistas_guardadas import config_de
+    salida = []
+    filas = _busquedas(db, user).all()
+    # Por último uso (las nunca usadas, «» , al final) y, estable, las fijadas delante.
+    filas.sort(key=lambda r: str(config_de(r).get("last_used_at") or ""), reverse=True)
+    filas.sort(key=lambda r: not config_de(r).get("is_pinned"))
+    for r in filas:
+        cfg = config_de(r)
+        salida.append({
+            "id": r.id, "name": r.name, "query": r.nql_query,
+            "parsed": cfg.get("parsed") or {}, "is_pinned": bool(cfg.get("is_pinned")),
+            "use_count": int(cfg.get("use_count") or 0), "last_used_at": cfg.get("last_used_at"),
+        })
+    return salida
 
 
 def save_search(db: Session, user, *, name: str, query: str, is_pinned: bool) -> dict:
-    from app.models.collaboration import CollaborationSavedSearch
+    from app.models.epics import SavedFilter
     from app.services.collaboration._search_query import parse as parse_query
+    from app.services.vistas_guardadas import AMBITO_COLABORACION, poner_config
 
     name = (name or "").strip()
     query = (query or "").strip()
     if not name or not query:
         raise error(400, "nombre_y_consulta_obligatorios", detail="name + query requeridos")
     parsed = parse_query(query).to_dict()
-    fila = CollaborationSavedSearch(
-        organization_id=_org(user), user_id=user.id,
-        name=name, query=query, parsed=parsed, is_pinned=bool(is_pinned),
+    fila = SavedFilter(
+        organization_id=_org(user), created_by=user.id, entity_type=AMBITO_COLABORACION,
+        name=name[:120], nql_query=query[:500], is_shared=False, is_active=True,
     )
+    poner_config(fila, {"parsed": parsed, "is_pinned": bool(is_pinned), "use_count": 0, "last_used_at": None})
     db.add(fila)
     db.commit()
-    return {"id": fila.id, "name": fila.name, "query": fila.query, "parsed": parsed}
+    return {"id": fila.id, "name": fila.name, "query": fila.nql_query, "parsed": parsed}
 
 
 def delete_saved_search(db: Session, user, saved_id: str) -> None:
-    """Borra una busqueda guardada del usuario.
+    """Borra una busqueda guardada del usuario (borrado físico, como antes).
 
     No lanza si no existe: borrar dos veces lo mismo no es un error, y el
     endpoint ya se comportaba asi.
     """
-    from app.models.collaboration import CollaborationSavedSearch
-
-    fila = (
-        db.query(CollaborationSavedSearch)
-        .filter(
-            CollaborationSavedSearch.id == saved_id,
-            CollaborationSavedSearch.user_id == user.id,
-        )
-        .first()
-    )
+    from app.models.epics import SavedFilter
+    fila = _busquedas(db, user).filter(SavedFilter.id == saved_id).first()
     if fila:
         db.delete(fila)
         db.commit()
@@ -87,23 +86,17 @@ def delete_saved_search(db: Session, user, saved_id: str) -> None:
 
 def registrar_uso_de_busqueda(db: Session, user, saved_id: str) -> str:
     """Suma un uso a la busqueda guardada y devuelve su texto de consulta."""
-    from app.models.collaboration import CollaborationSavedSearch
-
-    fila = (
-        db.query(CollaborationSavedSearch)
-        .filter(
-            CollaborationSavedSearch.id == saved_id,
-            CollaborationSavedSearch.user_id == user.id,
-        )
-        .first()
-    )
+    from app.models.epics import SavedFilter
+    from app.services.vistas_guardadas import config_de, poner_config
+    fila = _busquedas(db, user).filter(SavedFilter.id == saved_id).first()
     if not fila:
         raise error(404, "no_encontrado_generico", detail="No encontrada")
-    consulta = fila.query
-    fila.use_count = (fila.use_count or 0) + 1
-    fila.last_used_at = utcnow()
+    cfg = config_de(fila)
+    cfg["use_count"] = int(cfg.get("use_count") or 0) + 1
+    cfg["last_used_at"] = utcnow().isoformat()
+    poner_config(fila, cfg)
     db.commit()
-    return consulta
+    return fila.nql_query
 
 
 # ── Sugerencias de mencion ───────────────────────────────────────────────────

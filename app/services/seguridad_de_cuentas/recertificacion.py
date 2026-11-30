@@ -9,8 +9,6 @@ pueden desactivar la cuenta. Se exporta en CSV o JSON.
 from __future__ import annotations
 import logging
 
-import csv
-import io
 import json
 from datetime import datetime, timezone
 from typing import Optional
@@ -160,18 +158,17 @@ def exportar(db, org_id: str, campana_id: str, formato: str) -> tuple[str, str]:
         return json.dumps({"campaign": {"id": c.id, "name": c.name, "status": c.status,
                                         "created_at": c.created_at, "closed_at": c.closed_at},
                            "items": filas}, default=str, ensure_ascii=False, indent=1), "application/json"
-    salida = io.StringIO()
-    w = csv.writer(salida)
-    w.writerow(["user", "email", "role", "sensitive_capabilities", "mfa", "last_login", "reviewer",
-                "decision", "comment", "decided_by", "decided_at", "applied_at"])
-    from app.core.celdas_seguras import fila_segura
+    cabecera = ["user", "email", "role", "sensitive_capabilities", "mfa", "last_login", "reviewer",
+                "decision", "comment", "decided_by", "decided_at", "applied_at"]
+    from app.services.analitica.salida.exportar import csv_texto
+    cuerpo = []
     for f in filas:
         s = f["snapshot"]
-        w.writerow(fila_segura((
+        cuerpo.append((
             f["user"], f["email"], s.get("role"), " ".join(s.get("sensitive_capabilities") or []), s.get("mfa"),
             s.get("last_login"), f["reviewer"], f["decision"], f["comment"], f["decided_by"],
-            f["decided_at"], f["applied_at"])))
-    return salida.getvalue(), "text/csv"
+            f["decided_at"], f["applied_at"]))
+    return csv_texto(cabecera, cuerpo), "text/csv"
 
 
 def pendientes_de(db, revisor_id: str) -> int:

@@ -36,6 +36,12 @@ def _invalido(campo: str):
     return error(422, "analitica_campo_no_valido", campo=campo)
 
 
+def legibles_de_semilla() -> dict[str, tuple[str, ...]]:
+    """Columnas legibles (código y nombre) de cada entidad: son del producto (como el DDL), no de la empresa."""
+    from app.services.analitica.catalogo.vistas import semilla
+    return {e["clave"]: tuple(e.get("legibles") or ()) for e in semilla("entidades").get("entidades") or []}
+
+
 def esquema_de(db: Session, org: str) -> Esquema:
     """El esquema semántico vigente de la empresa (siembra la primera vez)."""
     from app.services.analitica.catalogo.semilla import asegurar
@@ -47,8 +53,10 @@ def esquema_de(db: Session, org: str) -> Esquema:
             AnaliticaColumna.columna):
         columnas.setdefault(c.entidad_id, []).append(Columna(c.columna, c.tipo, c.sensibilidad, c.capacidad_requerida,
                                                              bool(c.visible)))
+    legibles = legibles_de_semilla()
     salida = {e.clave: Entidad(e.clave, e.vista, tuple(columnas.get(e.id, [])), e.columna_fecha, e.columna_proyecto,
-                               e.columna_usuario, bool(e.activa)) for e in entidades}
+                               e.columna_usuario, bool(e.activa), legibles.get(e.clave, ()))
+              for e in entidades}
     relaciones = []
     for r in db.query(AnaliticaRelacion).filter(AnaliticaRelacion.organization_id == org,
                                                 AnaliticaRelacion.activa.is_(True)):

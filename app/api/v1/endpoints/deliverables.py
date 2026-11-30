@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Any, Dict, Optional
 
@@ -6,7 +6,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.services import deliverable_service
 from app.services.deliverable_service import serialize_deliverable as _del_out
 from app.schemas.deliverables import DeliverableIn, DeliverableUpdate

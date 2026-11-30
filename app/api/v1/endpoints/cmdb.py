@@ -264,6 +264,8 @@ class SLACalendarIn(BaseModel):
     work_days: str = "1,2,3,4,5"
     # Festivos generales de la empresa (migracion 174): cuentan en todos sus SLA.
     applies_to_all: bool = False
+    # D-04 residual (migración 232): los festivos de Ajustes › calendario laboral cuentan por defecto.
+    cuenta_festivos_empresa: bool = True
 
     @field_validator("timezone")
     @classmethod
@@ -329,7 +331,8 @@ def list_sla_calendars(
 def create_sla_calendar(p: SLACalendarIn, db: Session = Depends(get_db),
                         cu: User = Depends(requiere_capacidad("sd.disenar_flujos"))):
     return APIResponse.ok(data=svc.create_sla_calendar(p.name, p.timezone, p.work_start, p.work_end, p.work_days, db,
-                                                     applies_to_all=p.applies_to_all))
+                                                     applies_to_all=p.applies_to_all,
+                                                     cuenta_festivos_empresa=p.cuenta_festivos_empresa))
 
 
 @router.patch("/sla-calendars/{cal_id}")

@@ -43,6 +43,10 @@
 //   `Chip` o `Contador`), cargaAMano («Cargando…» escrito a mano o caja propia alrededor de `<Spinner />` → `<Cargando />`
 //   o esqueletos), vacioAMano (vacío de lista con texto suelto o emoji → `<EmptyState />`) y avisoPropio (caja de aviso o
 //   error propia → `<Aviso tono>`). Ver scripts/kit/comprobarEstados.mjs y GUIA_DE_DISENO §8.3, §8.4 y §8.6.
+//   (30-11-2026, punto 11 de diseño) Sección `ritmo`: margenSobreElHueco (bloque de PageShell/Page cuya clase vuelve a
+//   poner margen vertical con `!important` o más especificidad: suma al hueco común de la página). Ver
+//   scripts/kit/comprobarRitmo.mjs y GUIA_DE_DISENO §8. En `eslint`, regla nueva contec/boton-de-fila-en-sm (botón con
+//   texto de una fila o tarjeta de lista fuera de una zona `sm`; GUIA §8.1.1).
 //   node scripts/kit_pendientes.mjs --regenerar  rehace la lista desde cero con lo que hay hoy
 //                                                (solo para crearla; después, encoger)
 import fs from 'node:fs'
@@ -60,6 +64,7 @@ import { recuentoModales, COMPROBACIONES_MODALES } from './kit/comprobarModales.
 import { recuentoValores, COMPROBACIONES_VALORES } from './kit/comprobarValores.mjs'
 import { recuentoIconosYBotones, COMPROBACIONES_ICONOS_Y_BOTONES } from './kit/comprobarIconosYBotones.mjs'
 import { recuentoEstados, COMPROBACIONES_ESTADOS } from './kit/comprobarEstados.mjs'
+import { recuentoRitmo, COMPROBACIONES_RITMO } from './kit/comprobarRitmo.mjs'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FICHERO = path.join(RAIZ, 'kit-pendientes.json')
@@ -258,6 +263,15 @@ function escribirPlan(lista) {
     L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
   }
   L.push('')
+  L.push('## Ritmo de página (vigilante `ritmo`)', '')
+  L.push('La página (`PageShell`, `<Page>`, incrustada) separa sus bloques con un solo hueco (`--space-5`) y anula sus márgenes;')
+  L.push('ninguna clase de pantalla vuelve a ponerlos con `!important` o más especificidad. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_RITMO) {
+    const fs_ = lista.ritmo?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
   const bloques = { A: [], B: [], C: [] }
   for (const f of Object.keys(porFichero)) bloques[bloque(f)].push(f)
   L.push('## Reparto', '', '| Bloque | Ficheros | Incumplimientos |', '|---|---:|---:|')
@@ -377,6 +391,7 @@ const actualTarjetas = recuentoTarjetas(RAIZ)
 const actualValores = recuentoValores(RAIZ)
 const actualIconosYBotones = recuentoIconosYBotones(RAIZ)
 const actualEstados = recuentoEstados(RAIZ)
+const actualRitmo = recuentoRitmo(RAIZ)
 const nuevos = [...comprobarChatUnico()]
 const lista = {
   _leeme: 'Excepciones temporales de la migración al kit: cupo de incumplimientos por regla y fichero. Solo puede encoger. Regenera con node scripts/kit_pendientes.mjs (ver cabecera del script).',
@@ -398,6 +413,8 @@ const lista = {
   iconosYBotones: combinar(previo?.iconosYBotones, actualIconosYBotones, nuevos, 'iconosYBotones', !previo?.iconosYBotones && modo !== 'comprobar'),
   // La sección `estados` nace el 29-11-2026 (paso 6) con lo que quedaba (cupos escritos a mano) y desde entonces solo encoge.
   estados: combinar(previo?.estados, actualEstados, nuevos, 'estados', !previo?.estados && modo !== 'comprobar'),
+  // La sección `ritmo` nace el 30-11-2026 (punto 11 de diseño) en 0 y desde entonces solo encoge.
+  ritmo: combinar(previo?.ritmo, actualRitmo, nuevos, 'ritmo', !previo?.ritmo && modo !== 'comprobar'),
 }
 
 if (nuevos.length) {
@@ -408,6 +425,6 @@ if (modo !== 'comprobar') {
   fs.writeFileSync(FICHERO, `${JSON.stringify(lista, null, 2)}\n`)
   escribirPlan(lista)
   const cuenta = (s) => Object.values(s).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0)
-  console.log(`[kit] ${modo}: eslint ${cuenta(lista.eslint)} · css ${cuenta(lista.css)} · campos ${cuenta(lista.campos)} · avisos ${cuenta(lista.avisos)} · cabeceras ${cuenta(lista.cabeceras)} · modales ${cuenta(lista.modales)} · tarjetas ${cuenta(lista.tarjetas)} · valores ${cuenta(lista.valores)} · iconosYBotones ${cuenta(lista.iconosYBotones)} · estados ${cuenta(lista.estados)} pendientes. Escritos kit-pendientes.json y kit-migracion-plan.md.`)
+  console.log(`[kit] ${modo}: eslint ${cuenta(lista.eslint)} · css ${cuenta(lista.css)} · campos ${cuenta(lista.campos)} · avisos ${cuenta(lista.avisos)} · cabeceras ${cuenta(lista.cabeceras)} · modales ${cuenta(lista.modales)} · tarjetas ${cuenta(lista.tarjetas)} · valores ${cuenta(lista.valores)} · iconosYBotones ${cuenta(lista.iconosYBotones)} · estados ${cuenta(lista.estados)} · ritmo ${cuenta(lista.ritmo)} pendientes. Escritos kit-pendientes.json y kit-migracion-plan.md.`)
 }
 process.exit(nuevos.length ? 1 : 0)

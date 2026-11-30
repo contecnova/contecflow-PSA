@@ -13,7 +13,6 @@ import httpx
 from app.services.collaboration._integrations import decrypt
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
-from app.core.outbound_url import cliente_httpx_async
 
 logger = logging.getLogger(__name__)
 

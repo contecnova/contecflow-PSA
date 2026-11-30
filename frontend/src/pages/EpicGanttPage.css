@@ -7,106 +7,6 @@
   font-size: var(--text-base);
 }
 
-.egantt-box-2 {
-  min-width: 700px;
-}
-
-.egantt-row {
-  display: flex;
-  margin-left: 180px;
-  margin-bottom: var(--space-2);
-}
-
-.egantt-box-3 {
-  flex: 1;
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  text-align: center;
-  border-left: 1px solid var(--surface-4);
-  padding: var(--space-1) 0;
-}
-
-.egantt-row-2 {
-  display: flex;
-  align-items: center;
-  margin-bottom: var(--space-1);
-}
-
-.egantt-row-3 {
-  width: 180px;
-  flex-shrink: 0;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding-right: var(--space-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-1);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-
-.egantt-box-4 {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.egantt-card {
-  flex: 1;
-  height: 32px;
-  position: relative;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-xs);
-}
-
-.egantt-row-4 {
-  position: absolute;
-  height: 100%;
-  border-radius: var(--radius-xs);
-  opacity: 0.85;
-  min-width: 4px;
-  display: flex;
-  align-items: center;
-  padding-left: var(--space-2);
-  overflow: hidden;
-}
-
-.egantt-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--on-accent-light);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.egantt-card-2 {
-  position: absolute;
-  height: 100%;
-  background: var(--on-accent-light);
-  opacity: 0.2;
-  border-radius: var(--radius-xs);
-}
-
-.egantt-svg {
-  position: absolute;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.egantt-box-5 {
-  width: 50px;
-  flex-shrink: 0;
-  text-align: right;
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  padding-left: var(--space-2);
-}
-
 .egantt-btn {
   display: flex;
   align-items: center;
@@ -229,18 +129,6 @@
 }
 
 /* ── Estilos en linea extraidos de EpicGanttPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.epicgant-sx1.epicgant-sx1 {
-  top: 50%;
-}
-.epicgant-sx2.epicgant-sx2 {
-  top: auto;
-}
-.epicgant-sx3.epicgant-sx3 {
-  bottom: 50%;
-}
-.epicgant-sx4.epicgant-sx4 {
-  bottom: auto;
-}
 .epicgant-sx5.epicgant-sx5 {
   border-radius: var(--radius-md);
 }
@@ -252,23 +140,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.epic-gantt-page-e1 {
-  background: var(--epic-gantt-page-background);
-}
-.epic-gantt-page-e2 {
-  left: var(--epic-gantt-page-left);
-  width: var(--epic-gantt-page-width);
-  background: var(--epic-gantt-page-background);
-}
-.epic-gantt-page-e3 {
-  left: var(--epic-gantt-page-left);
-  width: var(--epic-gantt-page-width);
-}
-.epic-gantt-page-e4 {
-  left: var(--epic-gantt-page-left);
-  width: var(--epic-gantt-page-width);
-  height: var(--epic-gantt-page-height);
-}
 .epic-gantt-page-e5 {
   border: var(--epic-gantt-page-border);
   background: var(--epic-gantt-page-background);

@@ -332,6 +332,7 @@ services:
         rm -rf "$$PROMETHEUS_MULTIPROC_DIR" &&
         mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
         exec python -m celery -A app.worker.celery_app worker --loglevel=info
+        -Q "celery,${CELERY_COLA_DOCUMENTOS:-documentos}"
         --concurrency="${WORKER_CONCURRENCY:-4}"
     expose:
       - "9808"

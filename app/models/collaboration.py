@@ -859,19 +859,8 @@ class CollaborationBotExecution(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
 
-class CollaborationSavedSearch(Base):
-    __tablename__ = "collaboration_saved_searches"
-
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    name = Column(String(120), nullable=False)
-    query = Column(String(500), nullable=False)
-    parsed = Column(JSON, nullable=False, default=dict)
-    is_pinned = Column(Boolean, nullable=False, default=False)
-    use_count = Column(Integer, nullable=False, default=0)
-    last_used_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+# `CollaborationSavedSearch` (`collaboration_saved_searches`) ya no existe: D-20, migración 229.
+# Las búsquedas guardadas del chat son `SavedFilter` con `entity_type = "colaboracion"`.
 
 
 class CollaborationPushSubscription(Base):
@@ -927,7 +916,7 @@ __all__ = [
     "CollaborationPinnedMessage", "CollaborationSavedMessage",
     "CollaborationDraft", "CollaborationNotificationRule",
     "CollaborationBotExecution", "CollaborationSlashCommandLog",
-    "CollaborationSavedSearch", "CollaborationPushSubscription",
+    "CollaborationPushSubscription",
 ]
 
 # Avoid unused-import warning for LargeBinary if compatibility imports change.

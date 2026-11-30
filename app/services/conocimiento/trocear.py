@@ -26,6 +26,8 @@ class Trozo:
     pagina: Optional[int] = None
     parrafo: Optional[int] = None
     hoja: Optional[str] = None
+    segundo_ini: Optional[float] = None     # F5: medios (del primer segmento al último)
+    segundo_fin: Optional[float] = None
 
     @property
     def huella(self) -> str:
@@ -67,13 +69,16 @@ def trocear(bloques: Iterable[Bloque], tam: int, solape: int, maximo: int) -> tu
     trozos: list[Trozo] = []
     actual: list[str] = []
     inicio: Optional[Bloque] = None
+    ultimo: Optional[Bloque] = None
     cortado = False
 
     def emitir() -> None:
-        nonlocal actual, inicio
+        nonlocal actual, inicio, ultimo
         if actual and inicio is not None:
-            trozos.append(Trozo("\n".join(actual), len(trozos), inicio.pagina, inicio.parrafo, inicio.hoja))
-        actual, inicio = [], None
+            fin = (ultimo or inicio).segundo_fin
+            trozos.append(Trozo("\n".join(actual), len(trozos), inicio.pagina, inicio.parrafo, inicio.hoja,
+                                inicio.segundo_ini, fin if fin is not None else inicio.segundo_ini))
+        actual, inicio, ultimo = [], None, None
 
     for b in bloques:
         texto = (b.texto or "").strip()
@@ -84,7 +89,7 @@ def trocear(bloques: Iterable[Bloque], tam: int, solape: int, maximo: int) -> tu
         if len(texto) > tam:
             emitir()
             for pieza in _partir(texto, tam, solape):
-                trozos.append(Trozo(pieza, len(trozos), b.pagina, b.parrafo, b.hoja))
+                trozos.append(Trozo(pieza, len(trozos), b.pagina, b.parrafo, b.hoja, b.segundo_ini, b.segundo_fin))
             continue
         largo = sum(len(x) + 1 for x in actual)
         if actual and largo + len(texto) > tam:
@@ -95,6 +100,7 @@ def trocear(bloques: Iterable[Bloque], tam: int, solape: int, maximo: int) -> tu
                 actual, inicio = [anterior], b
         if inicio is None:
             inicio = b
+        ultimo = b
         actual.append(texto)
         if len(trozos) >= maximo:
             cortado = True

@@ -123,7 +123,7 @@ def test_solo_ven_la_reunion_asistentes_responsables_y_quien_puede(client, db, i
     assert client.get(f"/api/v1/meeting-assistant/meetings/{m.id}", headers=auth(pm_token)).status_code == 200
     assert client.get(f"/api/v1/meeting-assistant/meetings/{m.id}", headers=auth(admin_token)).status_code == 200
     # La ruta antigua también acota.
-    assert client.get(f"/api/v1/ai-modules/meetings/{m.id}", headers=auth(dev_token)).status_code == 404
+    assert client.get(f"/api/v1/meetings/{m.id}", headers=auth(dev_token)).status_code == 404
     # Un externo no entra al módulo.
     assert client.get("/api/v1/meeting-assistant/meetings", headers=auth(sub_token)).status_code == 403
     # Como asistente, sí (y no la gestiona).

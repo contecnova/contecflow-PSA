@@ -132,4 +132,45 @@ def atributos_del_recurso(
             fuera[PREFIJO + nombre] = valor
         else:
             fuera[PREFIJO + nombre] = str(getattr(valor, "value", valor))
+    derivar = _DERIVADOS.get(resource_type)
+    if derivar is not None:
+        try:
+            fuera.update(derivar(fila))
+        except Exception:
+            logger.warning(
+                "no se pudieron derivar los atributos de %s/%s para ABAC",
+                resource_type, resource_id, exc_info=True)
     return fuera
+
+
+# ── Atributos que no son columnas ────────────────────────────────────────────
+
+def _de_documento(doc) -> Dict[str, Any]:
+    """Las fichas de un documento, que desde F4/F5 viven en `documentos_enlaces`.
+
+    Regresión cerrada el 30-11-2026: la migración 226 retiró `documents.project_id`
+    (y `client_id`, `milestone_id`, `task_id`, `ticket_id`) y F5 quitó los atributos de
+    compatibilidad del modelo, así que leer sólo columnas dejaba a una política
+    `recurso.project_id` sin valor y **no encajaba nunca** (ni para permitir ni para
+    denegar). Ahora se leen los enlaces con el MISMO predicado que el permiso implícito
+    de proyecto (`documentos/permisos.nivel_en_documento`: enlaces con `entidad`
+    `project`):
+
+    - `recurso.project_id`, `recurso.client_id`, … — el nombre de siempre, con la ficha
+      del enlace más antiguo (`enlaces.ficha_de`, lo mismo que devuelve la API);
+    - `recurso.project_ids`, `recurso.client_ids`, … — TODAS las fichas de esa clase,
+      como lista, para que `in`/`not_in`/`contains` vean un documento enlazado con
+      varios proyectos (con `equals` sobre `project_id` sólo cuenta el más antiguo).
+    """
+    from app.services.documentos.enlaces import FK_A_ENTIDAD, ficha_de
+
+    enlaces = list(getattr(doc, "enlaces", None) or [])
+    fuera: Dict[str, Any] = {}
+    for campo, entidad in FK_A_ENTIDAD.items():
+        fuera[PREFIJO + campo] = ficha_de(doc, entidad)
+        fuera[PREFIJO + campo + "s"] = sorted({e.entidad_id for e in enlaces if e.entidad == entidad})
+    return fuera
+
+
+#: Tipo de recurso -> función que añade atributos que no son columnas de la fila.
+_DERIVADOS = {"document": _de_documento}

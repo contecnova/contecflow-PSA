@@ -11,7 +11,7 @@ cab — all P2 pending features:
   revenue          — ASC 606/IFRS 15 revenue recognition
   risk-scores      — Project risk prediction engine
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, BackgroundTasks, Body
+from fastapi import APIRouter, Depends, Query, Request, Response, BackgroundTasks, Body
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import date, datetime
@@ -19,7 +19,6 @@ from pydantic import BaseModel, Field, model_validator
 from app.models.cab import GDPRRequestType
 import json
 import logging
-from app.core import timeutil
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, ErrorConCodigo, desde_valor
 

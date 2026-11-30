@@ -1,7 +1,7 @@
 """Messages, threads, reactions, mentions, reads, pins, saved."""
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.abac_enforce import enforce_abac

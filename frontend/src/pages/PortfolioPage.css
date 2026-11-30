@@ -97,26 +97,8 @@
 .pf-icono-aviso { color: var(--warning); flex-shrink: 0; }
 
 /* ── Panel de una cartera ────────────────────────────────────────────────── */
-.pf-capa {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-blur);
-  backdrop-filter: blur(4px);
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--space-10) var(--space-6);
-  overflow-y: auto;
-}
-.pf-panel {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  width: 960px;
-  max-width: 100%;
-  box-shadow: var(--shadow-dialog);
+/* D-36: el diálogo es el Modal del kit; aquí solo el espaciado entre bloques. */
+.pf-cuerpo {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -128,19 +110,6 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.pf-panel-titulo {
-  font-size: var(--text-xl);
-  font-weight: 700;
-  color: var(--text-1);
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.pf-panel-sub {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  margin-top: var(--space-0-5);
-}
-
 .pf-tabla-card { padding: 0; overflow: hidden; }
 .pf-tabla-scroll { overflow-x: auto; }
 .pf-table {

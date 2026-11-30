@@ -13,7 +13,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Folder, FolderOpen, RotateCcw, Trash2 } from 'lucide-react'
-import { Aviso, BarraDeFiltros, Button, IconButton, Modal, PieDeModal, Segmentado, StatusBadge, Tabla } from '../ui'
+import { AccionesDeFila, Aviso, BarraDeFiltros, Button, IconButton, Modal, PieDeModal, Segmentado, StatusBadge, Tabla } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -123,7 +123,7 @@ function DocumentosEnPapelera({ deLaEmpresa, administra, selector }: { deLaEmpre
               valorOrden: d => (d.carpeta_id ? rutas.get(d.carpeta_id) ?? '' : '') },
             { key: 'eliminado_en', label: t('documentos.eliminado_el'), render: (_v, d) => fmtDateTime(d.eliminado_en) },
             { key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false, render: (_v, d) => (
-              <div className="ui-acciones">
+              <AccionesDeFila>
                 <IconButton variante="caja" tono="acento" ariaLabel={t('documentos.restaurar_x', { titulo: d.title })} disabled={restaurar.isPending}
                   onClick={() => restaurar.mutate({ d })}><RotateCcw /></IconButton>
                 {administra && (
@@ -132,7 +132,7 @@ function DocumentosEnPapelera({ deLaEmpresa, administra, selector }: { deLaEmpre
                     <Trash2 />
                   </IconButton>
                 )}
-              </div>
+              </AccionesDeFila>
             ) },
           ]}
         />
@@ -194,12 +194,12 @@ function CarpetasEnPapelera({ deLaEmpresa, selector }: { deLaEmpresa: boolean; s
               render: (_v, c) => t('documentos.carpetas_y_documentos', { carpetas: c.carpetas, documentos: c.documentos }) },
             { key: 'eliminado_en', label: t('documentos.eliminado_el'), render: (_v, c) => fmtDateTime(c.eliminado_en) },
             { key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false, render: (_v, c) => (
-              <div className="ui-acciones">
+              <AccionesDeFila>
                 <IconButton variante="caja" tono="acento" disabled={restaurar.isPending || c.padre_en_papelera}
                   ariaLabel={t('documentos.restaurar_x', { titulo: c.nombre })}
                   title={c.padre_en_papelera ? t('documentos.restaura_antes_el_padre') : undefined}
                   onClick={() => restaurar.mutate(c)}><RotateCcw /></IconButton>
-              </div>
+              </AccionesDeFila>
             ) },
           ]}
         />

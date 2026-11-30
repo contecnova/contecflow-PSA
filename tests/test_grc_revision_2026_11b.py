@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.db.session import sin_filtro_de_tenant
-from app.models.billing_reports import GrcAuditLog, RolePermission, SodRule, SodViolation
+from app.models.billing_reports import RolePermission, SodRule, SodViolation
 from app.models.enterprise import AuditLog
 from app.models.user import User
 from tests.conftest import auth
@@ -148,7 +148,7 @@ def test_EL_HALLAZGO_la_entidad_singular_encuentra_la_regla_por_defecto(client, 
     with sin_filtro_de_tenant(db):
         v = db.query(SodViolation).filter(SodViolation.context_id == "gasto-1").one()
         regla = db.get(SodRule, v.rule_id)
-        traza = db.query(GrcAuditLog).filter(GrcAuditLog.resource_id == "gasto-1").one()
+        traza = db.query(AuditLog).filter(AuditLog.resource == "grc", AuditLog.resource_id == "gasto-1").one()
     assert regla.module_a == "expenses" and v.organization_id == "1" and traza.organization_id == "1"
 
 
@@ -203,7 +203,8 @@ def test_editar_y_borrar_una_regla_sod_queda_en_la_auditoria_grc(client, db, adm
                         json={"is_active": False}).status_code == 200
     assert client.delete(f"/api/v1/grc/sod-rules/{regla['id']}", headers=auth(admin_token)).status_code == 200
     with sin_filtro_de_tenant(db):
-        tipos = {e.action_type for e in db.query(GrcAuditLog).filter(GrcAuditLog.resource_id == regla["id"])}
+        tipos = {e.action for e in db.query(AuditLog).filter(AuditLog.resource == "grc",
+                                                              AuditLog.resource_id == regla["id"])}
     assert {"sod_rule_updated", "sod_rule_deleted"} <= tipos
 
 

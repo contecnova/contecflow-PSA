@@ -191,11 +191,9 @@ def forecast_user_detail(
     from app.models.user import UserRole
     if current_user.id != user_id and current_user.role not in (
             UserRole.admin, UserRole.pm, UserRole.team_lead, UserRole.hr):
-        from fastapi import HTTPException
         raise error_http(403, "sin_permiso", detail="Solo responsables o la propia persona")
     u = get_forecast_user_by_id(db, user_id)
     if not u:
-        from fastapi import HTTPException
         raise error_http(404, "no_encontrado", que="usuario")
 
     week_dates = _semanas(p, weeks, 13, from_date)

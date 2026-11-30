@@ -115,7 +115,7 @@ const textos: TextosCatalogo = {
   },
   incident_management: {
     name: 'Incident Management',
-    description: 'ITIL process for detecting, classifying, diagnosing and resolving incidents.',
+    description: 'ITIL process for detecting, classifying, diagnosing and resolving incidents. Automatic assignment follows one order on every screen: rules, the semantic engine (if the company turns it on) and routing by availability, history and CSAT. Auto-resolution (AI or playbooks) uses a single confidence and never resolves a P1 or a possible security incident on its own.',
     owner: 'Service Desk / L1-L3',
     sla: 'P1: 4h | P2: 8h | P3: 24h',
     steps: ['Detect/Report', 'Log incident', 'Classify and prioritize', 'Assign technician', 'Diagnose', 'Resolve', 'Notify user', 'Satisfaction survey', 'Close'],
@@ -133,7 +133,7 @@ const textos: TextosCatalogo = {
   },
   change_management: {
     name: 'Change Management (CAB)',
-    description: 'ITIL process for requesting, assessing, approving and implementing IT changes.',
+    description: 'ITIL process for requesting, assessing, approving and implementing IT changes. A change’s risk is a single score (rules and the CIs’ incident history); AI explains it and suggests mitigations, it doesn’t replace it.',
     owner: 'Change Manager / CAB',
     sla: 'Normal: 5 days | Urgent: 24h',
     diagrama: 'Change Management',
@@ -549,6 +549,15 @@ const textos: TextosCatalogo = {
     steps: ['Create the company', 'Create the first administrator', 'Operate (suspend if needed)', 'Request removal (quarantine)', 'Export its data', 'Delete when quarantine expires'],
     nodes: { st: 'New Company', t1: 'Creation and First Admin', t2: 'Operation', gw1: 'Removal?', t3: 'Request Removal (Quarantine)', t4: 'Export Data', gw2: 'Undo?', t5: 'Delete on Expiry', en1: 'Company Deleted' },
     flows: ['Yes', 'No', 'Yes', 'No'],
+  },
+  ticket_to_pr: {
+    name: 'From Ticket to PR (Coding Agent)',
+    description: 'From a ticket, bug or task, a coding agent proposes the fix as a pull request: a plan in a read-only container that a person approves, an isolated build, checked diff and tests, and a PR on a new branch linked to an ITSM change that goes through the CAB. contecflow never merges: a person always does. It’s set up in Settings › From ticket to PR (/settings/ticket-a-pr).',
+    owner: 'Project technical lead (set up by integrations administration)',
+    sla: 'Per the CAB',
+    steps: ['Launch from the ticket or task (instruction without personal data)', 'Plan in a read-only container', 'Human approval of the plan (optionally, another person)', 'Isolated build from the same commit', 'Diff and test checks (blocked if they fail)', 'PR on a new branch', 'ITSM change linked to the ticket and the PR', 'CAB (the launcher doesn’t vote)', 'Merge always by a person'],
+    nodes: { st: 'Launch (No Personal Data)', t1: 'Plan (Read-Only)', t2: 'Approve the Plan', gw1: 'Plan Approved?', t3: 'Isolated Build', t4: 'Check Diff and Tests', gw2: 'Checks Passed?', t5: 'PR on New Branch', t6: 'ITSM Change', t7: 'CAB (Launcher Doesn’t Vote)', gw3: 'Approved by the CAB?', t8: 'Merge by a Person', en1: 'Merged', en2: 'Plan Rejected', en3: 'Cancelled', en4: 'Blocked', en5: 'Rejected or Cancelled at the CAB' },
+    flows: ['Yes', 'No', 'Cancel', 'Yes', 'No', 'Yes', 'No'],
   },
 }
 

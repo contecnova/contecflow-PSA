@@ -162,6 +162,25 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.automations_escanear",
         "schedule": crontab(minute=f"*/{max(1, settings.AUTOMATIONS_SCAN_MINUTES)}"),
     },
+    # D-24 (DUPLICADOS.md, 30-11-2026): los relojes de espera que no tenían planificador
+    # común. El diseñador de flujos del SD (`workflow_engine.tick_waiting`) lo
+    # despertaba un bucle en CADA proceso de la API (`collaboration/_scheduler.py`:
+    # con varias réplicas, doble ejecución y fuera de la observabilidad del worker);
+    # los pasos `wait` de los flujos de automatización (`workflow_queue`) solo
+    # avanzaban si alguien pulsaba «procesar cola» (`/bookings/workflow-queue/process`).
+    "sd-flujos-esperas": {
+        "task": "app.worker.sd_flujos_despertar_esperas",
+        "schedule": crontab(minute="*"),
+    },
+    "automatizaciones-cola-de-flujos": {
+        "task": "app.worker.automatizaciones_procesar_cola_de_flujos",
+        "schedule": crontab(minute="*"),
+    },
+    # D-24: mantenimiento diario de colaboración (antes en el bucle de la API).
+    "colaboracion-purgar-suscripciones-push": {
+        "task": "app.worker.colaboracion_purgar_suscripciones_push",
+        "schedule": crontab(hour=4, minute=10),
+    },
     # BPM: temporizadores vencidos de las instancias de proceso.
     "bpmn-timers": {
         "task": "app.worker.bpmn_vencer_temporizadores",
@@ -409,9 +428,39 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.conocimiento_salud",
         "schedule": crontab(hour=4, minute=40),
     },
+    # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27.2): transcripciones de vídeo y audio
+    # pendientes (o sin proveedor, por si ya lo hay), por lotes y por empresa. Sin Redis la replica
+    # APScheduler en su ejecutor propio «documentos» (un hilo: no frena al resto de trabajos).
+    "documentos-transcribir": {
+        "task": "app.worker.documentos_transcribir",
+        "schedule": crontab(minute="*/5"),
+    },
+    # Auditorías F3 (30-11-2026, migración 231, docs/AUDITORIAS.md §12.6): generar las auditorías de los planes
+    # recurrentes hasta su antelación y avisar antes (a diario) y escalar por reglas (cada hora).
+    "auditorias-planificar": {
+        "task": "app.worker.auditorias_planificar",
+        "schedule": crontab(hour=6, minute=15),
+    },
+    "auditorias-escalar": {
+        "task": "app.worker.auditorias_escalar",
+        "schedule": crontab(minute=25),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
+
+#: Gestor documental F5 (docs/DOCUMENTOS.md §27.5): cola propia `documentos` (`CELERY_COLA_DOCUMENTOS`)
+#: para las tareas del gestor y del índice. El worker la consume con `-Q celery,documentos`
+#: (docker-compose); vacío el ajuste, todo va a la cola general como antes.
+TAREAS_DE_DOCUMENTOS = (
+    "app.worker.documentos_purgar_papelera", "app.worker.documentos_revision_periodica",
+    "app.worker.conocimiento_reintentar", "app.worker.conocimiento_salud", "app.worker.documentos_transcribir",
+)
+if (settings.CELERY_COLA_DOCUMENTOS or "").strip():
+    celery_app.conf.task_routes = {
+        **(celery_app.conf.task_routes or {}),
+        **{t: {"queue": settings.CELERY_COLA_DOCUMENTOS.strip()} for t in TAREAS_DE_DOCUMENTOS},
+    }
 
 # Métricas del worker y del beat (22-11-2026, docs/OBSERVABILIDAD.md): tareas,
 # duración y fallos por nombre; servidor /metrics propio con CELERY_METRICS_PORT.
@@ -455,6 +504,9 @@ TAREAS_GLOBALES = {
                                              "activos y encola `sync_connector_data` con su organizacion",
     "app.worker.purgar_empresas_caducadas": "borra organizaciones enteras cuya baja vencio",
     "app.worker.actualizar_tipos_de_cambio": "tipos del BCE: filas globales (sin organizacion) que ven todas",
+    "app.worker.colaboracion_purgar_suscripciones_push": "retencion: una sola sentencia que borra las "
+                                                         "suscripciones push inactivas de mas de 30 dias "
+                                                         "de todas las organizaciones (D-24)",
 }
 
 #: El contexto lo da el argumento de la tarea.
@@ -475,6 +527,9 @@ TAREAS_POR_FILA = {
     "app.worker.bpmn_vencer_temporizadores": "app.services.bpmn_engine",
     "app.worker.sd_leer_buzones": "app.services.service_desk.inbound_mail",
     "app.worker.kb_pasada_de_calidad": "app.services.service_desk.kb_calidad",
+    # D-24 (30-11-2026): relojes de espera de flujos, cada fila en su empresa.
+    "app.worker.sd_flujos_despertar_esperas": "app.services.service_desk.workflow_engine",
+    "app.worker.automatizaciones_procesar_cola_de_flujos": "app.services.bookings_service.cola_de_flujos",
 }
 
 
@@ -892,6 +947,27 @@ def bpmn_vencer_temporizadores():
     return _en_sesion(vencer_temporizadores)
 
 
+@celery_app.task(name="app.worker.sd_flujos_despertar_esperas")
+def sd_flujos_despertar_esperas():
+    """Despierta las ejecuciones del diseñador de flujos del SD cuyo `wait` venció (D-24)."""
+    from app.services.service_desk.workflow_engine import tick_waiting
+    return _en_sesion(tick_waiting)
+
+
+@celery_app.task(name="app.worker.automatizaciones_procesar_cola_de_flujos")
+def automatizaciones_procesar_cola_de_flujos():
+    """Ejecuta los elementos vencidos de `workflow_queue` (pasos tras un `wait`, reintentos) (D-24)."""
+    from app.services.bookings_service.cola_de_flujos import process_workflow_queue_record
+    return _en_sesion(process_workflow_queue_record)
+
+
+@celery_app.task(name="app.worker.colaboracion_purgar_suscripciones_push")
+def colaboracion_purgar_suscripciones_push():
+    """Borra las suscripciones push inactivas de más de 30 días (D-24; antes, bucle de la API)."""
+    from app.services.collaboration._push import purge_stale_subscriptions
+    return _en_sesion(lambda db: purge_stale_subscriptions(db, days=30))
+
+
 @celery_app.task(name="app.worker.bpm_flujos_reconciliar")
 def bpm_flujos_reconciliar():
     """Flujos de los editores en el BPM: crea, versiona o archiva lo que cambió (huella; docs/BPM.md §12)."""
@@ -1052,6 +1128,22 @@ def cert_nis2_relojes():
     return _por_organizacion("cert_nis2_relojes", relojes_nis2)
 
 
+# ── Auditorías F3 (30-11-2026, migración 231, docs/AUDITORIAS.md §12.6) ──────
+
+@celery_app.task(name="app.worker.auditorias_planificar")
+def auditorias_planificar():
+    """Auditorías: genera las de los planes activos hasta su antelación (idempotente) y manda el aviso previo."""
+    from app.services.auditorias.planificador import planificar
+    return _por_organizacion("auditorias_planificar", planificar)
+
+
+@celery_app.task(name="app.worker.auditorias_escalar")
+def auditorias_escalar():
+    """Auditorías: escalado por reglas (vencidas, acciones vencidas, NC mayor, nota roja), una vez por regla y objeto."""
+    from app.services.auditorias.planificador import escalar
+    return _por_organizacion("auditorias_escalar", escalar)
+
+
 # ── Gestor documental F1 (30-11-2026, migración 222, docs/DOCUMENTOS.md §7) ──
 
 @celery_app.task(name="app.worker.documentos_disposicion")
@@ -1089,6 +1181,13 @@ def conocimiento_salud():
     """Índice de documentos: fuentes sin fragmentos, fragmentos huérfanos y vectores de otro modelo → a reindexar."""
     from app.services.conocimiento.salud import revisar
     return _por_organizacion("conocimiento_salud", revisar)
+
+
+@celery_app.task(name="app.worker.documentos_transcribir")
+def documentos_transcribir():
+    """Gestor documental F5: transcribe los vídeos y audios pendientes (STT propio; local si pasa del tope)."""
+    from app.services.conocimiento.medios import transcribir_pendientes
+    return _por_organizacion("documentos_transcribir", transcribir_pendientes)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

@@ -96,15 +96,21 @@ def test_slack_config_persists_organization_and_does_not_overwrite_other_org(cli
     db.commit()
 
     # Config preexistente de OTRA organización, misma plataforma
+    # D-16 (30-11-2026): el webhook es la credencial `slack.webhook_url` de cada empresa.
+    from app.services.slack_service import secreto_de
     other = SlackConfig(
         platform="slack",
         organization_id="otra-org-distinta",
-        webhook_url="https://hooks.slack.test/OTRA-ORG",
         default_channel="#otra",
     )
     db.add(other)
     db.commit()
     other_id = other.id
+    from app.models.settings import IntegrationCredential
+    from app.core.encryption import encrypt_value
+    db.add(IntegrationCredential(provider="slack", key="webhook_url", organization_id="otra-org-distinta",
+                                 is_secret=True, value_encrypted=encrypt_value("https://hooks.slack.test/OTRA-ORG")))
+    db.commit()
 
     res = client.post(
         "/api/v1/slack/config",
@@ -122,14 +128,14 @@ def test_slack_config_persists_organization_and_does_not_overwrite_other_org(cli
     db.expire_all()
     untouched = db.query(SlackConfig).filter(SlackConfig.id == other_id).first()
     assert untouched is not None
-    assert untouched.webhook_url == "https://hooks.slack.test/OTRA-ORG", (
+    assert secreto_de(db, untouched, "webhook_url") == "https://hooks.slack.test/OTRA-ORG", (
         "Se ha sobrescrito la configuración de Slack de otra organización"
     )
 
     # Y la nueva lleva su organización
     mine = db.query(SlackConfig).filter(SlackConfig.organization_id == org).first()
     assert mine is not None, "la config creada no persiste organization_id"
-    assert mine.webhook_url == "https://hooks.slack.test/MI-ORG"
+    assert secreto_de(db, mine, "webhook_url") == "https://hooks.slack.test/MI-ORG"
 
 
 # ── RoutingFeedback ───────────────────────────────────────────────────────────

@@ -22,6 +22,7 @@ def list_conversations(db: Session, user_id: str) -> list:
 
 def get_conversation(db: Session, conv_id: str, user_id: str) -> dict:
     """Get full conversation with message history."""
+    from app.services.ai_chat.core_service import citas_guardadas
     conv = db.query(AIConversation).options(joinedload(AIConversation.messages)).filter(
         AIConversation.id == conv_id,
         AIConversation.user_id == user_id,
@@ -37,6 +38,8 @@ def get_conversation(db: Session, conv_id: str, user_id: str) -> dict:
         "messages": [{
             "id": m.id, "role": m.role, "content": m.content,
             "created_at": str(m.created_at)[:19],
+            # 30-11-2026 (docs/DOCUMENTOS.md §27.4.1, migración 233): las citas guardadas (sin extracto).
+            "citas": citas_guardadas(getattr(m, "citas", None)),
         } for m in conv.messages],
     }
 

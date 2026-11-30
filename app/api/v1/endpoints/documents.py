@@ -3,7 +3,7 @@ Document Management API Endpoints.
 Handles CRUD operations, versioning, permissions, and file uploads.
 Works with both S3 (when configured) and local filesystem storage.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Body, Form, Request, Response
+from fastapi import APIRouter, Depends, Query, UploadFile, File, Body, Form, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -26,6 +26,7 @@ from app.schemas.documents import (
 from app.services.s3_service import file_storage
 from app.services.ai_provider_service import PresupuestoDeIAAgotado, call_ai
 from app.services import documents_service as doc_svc
+from app.services.documentos import marca_de_agua
 
 from app.services import reserva_de_documentos as _reserva
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
@@ -276,8 +277,9 @@ def upload_version(
         uploader_id=version.created_by,
         uploader_name=current_user.full_name,
         created_at=version.created_at,
-        download_url=file_storage.generate_presigned_url(s3_key) if s3_key else None,
-        s3_url=file_storage.generate_presigned_url(s3_key) if s3_key else None,
+        # F5 (§27.3): sin enlace directo para lo que va con marca de agua.
+        download_url=marca_de_agua.url_de_descarga(db, doc, s3_key),
+        s3_url=marca_de_agua.url_de_descarga(db, doc, s3_key),
         estado=version.estado, vigente_desde=version.vigente_desde, huella=version.huella,
     )
 
@@ -302,8 +304,8 @@ def get_versions(
         uploader_id=v.created_by,
         uploader_name=v.uploader.full_name if v.uploader else "Unknown",
         created_at=v.created_at,
-        download_url=file_storage.generate_presigned_url(v.file_key) if v.file_key else None,
-        s3_url=file_storage.generate_presigned_url(v.file_key) if v.file_key else None,
+        download_url=marca_de_agua.url_de_descarga(db, doc, v.file_key),
+        s3_url=marca_de_agua.url_de_descarga(db, doc, v.file_key),
         estado=v.estado, vigente_desde=v.vigente_desde, huella=v.huella,
     ) for v in doc.versions]
     return APIListResponse.ok(items=items, total=len(items))
@@ -519,17 +521,21 @@ def serve_local_file(
     except FileNotFoundError:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
 
-    # Gestor documental F4 (§26): lo confidencial o superior sale con marca de agua (los PDF).
-    from app.services.documentos import marca_de_agua
+    # Gestor documental F4 (§26): lo confidencial o superior sale con marca de agua. F5 (§27.3): también
+    # imágenes y ofimática (convertida a PDF), y con solo el token del enlace (sin sesión) no se entrega.
     from app.models.documents import Document as _Documento
     doc_de_la_version = doc if current_user is not None else db.get(_Documento, version.document_id)
     estado_marca = "no-necesaria"
-    if doc_de_la_version is not None:
-        content, estado_marca = marca_de_agua.preparar(db, current_user, doc_de_la_version, version, content)
-
     mime_type, _ = mimetypes.guess_type(file_key)
     mime_type = mime_type or "application/octet-stream"
     filename = file_key.split("/")[-1]
+    if doc_de_la_version is not None:
+        if current_user is None and marca_de_agua.necesita(db, doc_de_la_version):
+            raise error_http(403, "documento_descarga_directa_no_permitida")
+        content, estado_marca, nombre_marcado, mime_marcado = marca_de_agua.preparar_entrega(
+            db, current_user, doc_de_la_version, version, content)
+        if estado_marca == "marcada-pdf":
+            filename, mime_type = nombre_marcado, mime_marcado
 
     # Audit trail for file download
     if current_user is not None:

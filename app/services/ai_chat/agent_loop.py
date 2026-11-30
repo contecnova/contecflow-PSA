@@ -57,6 +57,19 @@ def run_tool_use_loop(
     messages: list[dict] = _herr.primer_mensaje(provider, instruction)
     steps_done: list[dict] = []
     step_num = 0
+    # F5 del gestor documental: las citas de documentos de toda la ejecución, en una sola serie.
+    from app.services.ai_chat.tool_execution.documentos import abrir_serie, cerrar_serie
+    abrir_serie(db)
+    try:
+        return _bucle(execute_tool, messages, steps_done, step_num, system, tools, db, current_user, model, api_key,
+                      max_tokens, max_steps, provider, base_url, auto_approve, write_action_tools, on_step_start,
+                      on_step_done, _herr, _ia)
+    finally:
+        cerrar_serie(db)
+
+
+def _bucle(execute_tool, messages, steps_done, step_num, system, tools, db, current_user, model, api_key, max_tokens,
+           max_steps, provider, base_url, auto_approve, write_action_tools, on_step_start, on_step_done, _herr, _ia):
 
     while step_num < max_steps:
         # Revisión 2026-11: gobernado (tope diario y registro de uso), no directo.

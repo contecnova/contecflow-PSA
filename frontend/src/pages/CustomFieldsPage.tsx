@@ -254,6 +254,9 @@ export default function CustomFieldsPage(): JSX.Element {
                         </span>
                       </td>
                       <td>
+                        {f.de_empresa ? (
+                          <span className="cfl-tag">{traducir('customfields.de_la_empresa')}</span>
+                        ) : (
                         <div className="u-row-8">
                           <IconButton variante="caja" ariaLabel={traducir('customfields.editar_campo_n', { nombre: f.name })}
                             onClick={() => { setEditing(f); setShowForm(true) }}>
@@ -264,6 +267,7 @@ export default function CustomFieldsPage(): JSX.Element {
                             <Trash2 />
                           </IconButton>
                         </div>
+                        )}
                       </td>
                     </tr>
                   )

@@ -1,0 +1,9 @@
+# Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27 y docs/DESPLIEGUE.md §F.7): extras OPCIONALES.
+# Nada los exige: sin ellos el índice usa pypdf y el STT local o pendiente (estado visible).
+#   pip install -r requirements-documentos.txt
+# Imagen Docker: --build-arg CON_EXTRAS_DOCUMENTOS=1
+
+# Transcripción local de vídeo y audio con segmentos (D11, sin servicios externos).
+faster-whisper==1.1.1
+# Tablas complejas de PDF (D4; se activa por empresa con CONOCIMIENTO_DOCLING=true).
+docling==2.15.1

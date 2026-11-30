@@ -19,42 +19,9 @@
   padding-bottom: var(--space-4);
 }
 
-.chat-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--surface-0) 78%, transparent);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-modal);
-}
-.chat-modal {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  width: 540px;
-  max-width: 94%;
-  overflow: hidden;
-}
-.chat-modal__head {
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--surface-4);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .chat-modal__body {
-  padding: var(--space-5);
   max-height: 60vh;
   overflow-y: auto;
-}
-.chat-modal__foot {
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--surface-4);
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 .chat-input {
@@ -129,8 +96,7 @@
 }
 
 /* Foco visible para todos los botones del chat */
-.chat-root button:focus-visible,
-.chat-modal-overlay button:focus-visible {
+.chat-root button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -191,7 +157,7 @@
 
 /* ── Modal nueva conversación ─────────────────────────────────────────── */
 .chat-modal-tabs {
-  padding: var(--space-3) var(--space-5) 0;
+  margin-bottom: var(--space-3);
 }
 .chat-form-grid2 {
   display: grid;
@@ -236,15 +202,8 @@
 h3.chat-section-btn { margin: 0; }
 .chat-avatar--24 { width: 24px; height: 24px; font-size: var(--text-xs); }
 
-/* ── Modal añadir miembros ────────────────────────────────────────────── */
+/* D-36: el diálogo es el Modal del kit; aquí solo el espaciado. */
 .chat-addm {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  width: 480px;
-  max-width: 90vw;
-  max-height: 80vh;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -418,11 +377,6 @@ h3.chat-section-btn { margin: 0; }
 /* ── Adjuntos ─────────────────────────────────────────────────────────── */
 
 /* ── Modal de búsqueda (Cmd+K) ────────────────────────────────────────── */
-.chat-modal-overlay--top {
-  align-items: flex-start;
-  padding: 8vh var(--space-4);
-}
-.chat-modal--wide { width: 640px; }
 .chat-search-head {
   display: flex;
   align-items: center;
@@ -502,20 +456,6 @@ h3.chat-section-btn { margin: 0; }
 }
 
 /* ── Modal anclar a entidad ───────────────────────────────────────────── */
-.chat-linkpick {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  width: 480px;
-  max-width: 92%;
-}
-.chat-linkpick__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-3);
-}
 .chat-input--lg { margin-top: 0; padding: var(--space-3) var(--space-3); }
 .chat-linkpick__list {
   margin-top: var(--space-3);

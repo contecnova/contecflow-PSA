@@ -110,14 +110,17 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
         return _respuesta(fila, recibo, None, res, decision, alcance.como_dict(), {**meta, **extra}, avisos)
 
     esquema = esquema_de(db, org)
-    previo = compilar(definicion, consulta, esquema, dialecto="postgres", filas_max=lim.filas_max)
-    meta["uniones"] = previo.uniones
     contexto = contexto_de(esquema, org, caps, alcance, lim.filas_max)
+    # 30-11-2026: las dimensiones que son ids se devuelven por su código y nombre, los que quien pregunta ve.
+    visibles = contexto.visibles()
+    previo = compilar(definicion, consulta, esquema, dialecto="postgres", filas_max=lim.filas_max, visibles=visibles)
+    meta["uniones"] = previo.uniones
     decision = enrutar(db, org, previo.entidades, previo.ventana, frescura_max_min=frescura_max_min,
                        preferencia=preferencia)
 
     def fuente(dialecto: str):
-        return compilar(definicion, consulta, esquema, dialecto=dialecto, filas_max=lim.filas_max).sql, dialecto
+        return compilar(definicion, consulta, esquema, dialecto=dialecto, filas_max=lim.filas_max,
+                        visibles=visibles).sql, dialecto
 
     try:
         seguro, res, decision = motor.ejecutar(db, org, fuente, contexto, decision, lim)

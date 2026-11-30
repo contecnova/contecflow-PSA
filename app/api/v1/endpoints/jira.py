@@ -34,7 +34,7 @@ from app.db.session import get_db, sesion_de_sistema
 from app.core.deps import requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
-from app.services.pagination_service import paginate_query
+from app.core.paginacion import paginar_y_exponer
 from app.services import jira_service
 from app.services.jira_service import JIRA_STATUS_MAP, JIRA_PRIORITY_MAP
 from app.core.codigos_de_error import error_http
@@ -323,7 +323,7 @@ def get_linked_tasks(
 ):
     q = jira_service.get_linked_tasks_query(db, project_id, org_id=current_user.organization_id)
     from app.models.task import Task as TaskModel
-    tasks, _, _ = paginate_query(q.order_by(TaskModel.updated_at.desc()), page, page_size)
+    tasks = paginar_y_exponer(q.order_by(TaskModel.updated_at.desc()), page, page_size, None, "jira.linked").items
     jira_url = jira_service.get_jira_config(db, current_user.organization_id)["jira_url"]
     items = [
         {

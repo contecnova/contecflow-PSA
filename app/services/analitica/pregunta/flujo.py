@@ -235,7 +235,7 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
     from app.services.analitica.mejora import ejemplos
     from app.services.analitica.pregunta import aclarar, contexto, conversaciones, limites, verificacion
     from app.services.analitica.salida import confianza as conf
-    from app.services.analitica.salida import graficos, narrativa
+    from app.services.analitica.salida import graficos, legible, narrativa
 
     inicio = time.monotonic()
     idioma = limites.idioma_valido(idioma)
@@ -273,6 +273,8 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
 
     try:
         ctx = contexto.construir(db, usuario, org, idioma, texto, conversacion_id, ajustes.memoria_turnos)
+        # 30-11-2026: etiquetas de negocio para el vigilante de la salida (nada técnico llega a la persona).
+        cat = legible.catalogo(db, org, idioma, ctx.esquema, ctx.metricas)
         # 2. Plan: ejemplo validado exacto o el modelo
         ej = ejemplos.exacto(db, org, texto)
         plan_ej = _plan_de_ejemplo(ctx, ej) if ej is not None else None
@@ -285,6 +287,8 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
 
         # 3. ¿Aclarar?
         veredicto = aclarar.evaluar(plan, ajustes.umbral_claridad)
+        # Vigilante: sin vistas, tablas ni columnas técnicas; opciones reales, nunca «X, Y, Z».
+        veredicto = legible.vigilar_aclaracion(veredicto, cat)
         # 29-11-2026: con «contesta igual» (sin_aclarar) se responde con la interpretación más probable.
         if veredicto.hay_que_preguntar and not sin_aclarar:
             respuesta = {"texto": veredicto.motivo, "aclaracion": veredicto.como_dict()}
@@ -341,15 +345,24 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
             for aux in resultado.get("pregunta_ids", [])[:-1]:
                 _marcar_auxiliar(db, org, aux)
 
-        # 5. Gráfico y confianza
+        # 5. Presentación (sin ids: código y nombre, etiquetas de negocio), gráfico y confianza
         yield {"tipo": "fase", "fase": "dibujando"}
         metrica_meta = resultado.get("metrica") or {}
         fila_metrica = ctx.metrica(metrica_meta.get("clave") or "")
         if fila_metrica is not None:
             from app.services.analitica.ajustes import texto as texto_i18n
             metrica_meta = {**metrica_meta, "etiqueta": texto_i18n(fila_metrica.etiqueta_i18n, idioma)}
-        titulo = str(plan.get("titulo") or "")[:200] or original[:200]
-        grafico = graficos.proponer(resultado["columnas"], resultado["filas"], sugerencia=plan.get("grafico"),
+        pres = legible.presentar(db, ctx, cat, resultado["columnas"], resultado["filas"],
+                                 base=getattr(fila_metrica, "entidad_base", None))
+        columnas, filas = pres.columnas, pres.filas
+        cabeceras = [pres.etiquetas.get(c, c) for c in columnas]
+        totales = {pres.etiquetas.get(c, c): v for c, v in pres.totales.items()}
+        unidades = {pres.etiquetas.get(c, c): u for c, u in pres.unidades.items()}
+        # «¿Por qué ha cambiado?» ya dice sus dos periodos en la plantilla de cambio.
+        periodo = "" if plan.get("accion") == "explicar" else legible.periodo(
+            idioma, consulta=resultado.get("_consulta"), sql=resultado.get("_sql_modelo"))
+        titulo = legible.limpiar(str(plan.get("titulo") or "")[:200], cat)[0] or original[:200]
+        grafico = graficos.proponer(columnas, filas, sugerencia=plan.get("grafico"),
                                     grafico_metrica=getattr(fila_metrica, "grafico_defecto", None), titulo=titulo)
         confianza = conf.calcular(accion=plan.get("accion"), estado_metrica=metrica_meta.get("estado"),
                                   checks=checks, ejemplo=bool(plan.get("ejemplo_id")), intentos=intentos)
@@ -357,8 +370,8 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
         # 6. Texto
         yield {"tipo": "fase", "fase": "redactando"}
         respaldo = narrativa.determinista(idioma, accion=plan.get("accion"), metrica=metrica_meta,
-                                          columnas=resultado["columnas"], filas=resultado["filas"],
-                                          truncado=bool(resultado.get("truncado")))
+                                          columnas=cabeceras, filas=filas, truncado=bool(resultado.get("truncado")),
+                                          periodo=periodo, totales=totales)
         if plan.get("accion") == "explicar":
             r = resultado["resumen"]
             respaldo = narrativa.plantilla(
@@ -368,15 +381,28 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
         como = (f"métrica {metrica_meta.get('clave')} v{metrica_meta.get('version')}" if plan.get("accion") != "sql"
                 else "SQL validado por la política")
         texto_respuesta, u = narrativa.redactar(db, usuario, org, idioma, ajustes, pregunta=texto, como=como,
-                                                columnas=resultado["columnas"], filas=resultado["filas"],
+                                                columnas=cabeceras, filas=filas,
                                                 truncado=bool(resultado.get("truncado")), verificacion=checks,
-                                                respaldo=respaldo)
+                                                respaldo=respaldo, periodo=periodo, totales=totales,
+                                                unidades=unidades)
         uso.sumar(u)
+        # Vigilante del texto: un id que se cuela se sustituye por su etiqueta; si no se sabe cuál, el texto
+        # determinista (que sale de la tabla ya presentada, sin ids).
+        texto_respuesta, corregido, quedan = legible.vigilar_texto(texto_respuesta, cat, pres)
+        if quedan:
+            texto_respuesta = legible.vigilar_texto(respaldo, cat, pres)[0]
+        avisos = [*resultado.get("avisos", []), *pres.avisos,
+                  *([legible.t(idioma, "aviso_texto")] if corregido or quedan else [])]
         estado = "ok" if resultado["filas"] else "vacio"
         plan_guardado = {"accion": plan.get("accion"), "claridad": plan.get("claridad"), "intentos": intentos,
                          "consulta": resultado.get("_consulta"), "sql_modelo": resultado.get("_sql_modelo"),
                          "explicar": resultado.get("_explicar"), "ejemplo_id": plan.get("ejemplo_id")}
-        respuesta = {"texto": texto_respuesta, "titulo": titulo}
+        # 30-11-2026: la tabla también se guarda con el turno. Antes solo texto y título: al recargar la
+        # conversación (justo después de contestar) la tabla desaparecía. Las filas ya vienen acotadas por
+        # ANALITICA_FILAS_MAX; el turno sigue la retención, el RGPD y el bloqueo legal de `analitica_preguntas`.
+        respuesta = {"texto": texto_respuesta, "titulo": titulo, "columnas": columnas, "etiquetas": pres.etiquetas,
+                     "filas": filas, "truncado": bool(resultado.get("truncado")),
+                     "motor": resultado.get("motor"), "avisos": avisos}
         fila = _fila_final(db, usuario, org, pregunta_id=resultado["pregunta_id"], canal=canal,
                            conversacion_id=conversacion_id, texto=texto, original=original, estado=estado,
                            modo=plan.get("accion"), respuesta=respuesta, plan=plan_guardado, idioma=idioma, uso=uso,
@@ -384,12 +410,12 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
                            confianza=confianza["valor"], grafico=grafico)
         yield {"tipo": "respuesta", "pregunta_id": fila.id, "conversacion_id": conversacion_id, "estado": estado,
                "accion": plan.get("accion"), "texto": texto_respuesta, "titulo": titulo,
-               "columnas": resultado["columnas"], "filas": resultado["filas"],
+               "columnas": columnas, "etiquetas": pres.etiquetas, "filas": filas,
                "truncado": bool(resultado.get("truncado")), "grafico": grafico, "motor": resultado.get("motor"),
                "metrica": metrica_meta or None, "sql": resultado.get("sql"), "alcance": resultado.get("alcance"),
                "verificacion": checks, "confianza": confianza, "recibo": resultado.get("recibo"),
                "recibos": resultado.get("recibos"), "explicacion": resultado.get("resumen"),
-               "avisos": resultado.get("avisos", []), "ejemplo_id": plan.get("ejemplo_id"),
+               "avisos": avisos, "ejemplo_id": plan.get("ejemplo_id"),
                "intentos": intentos, "idioma": idioma, "ms": fila.ms,
                "uso": {"tokens": uso.tokens, "coste": round(uso.coste, 6)}}
     except Exception as exc:  # noqa: BLE001  toda salida deja su fila final y un evento de error

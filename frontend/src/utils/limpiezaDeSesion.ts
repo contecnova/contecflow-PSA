@@ -59,6 +59,12 @@ export async function limpiarAlCambiarDeEmpresa(): Promise<void> {
     const { borrarCacheBi } = await import('../services/biOfflineDb')
     await borrarCacheBi()
   } catch { /* accesorio: sin IndexedDB */ }
+  // 30-11-2026 (Auditorías F4, docs/AUDITORIAS.md §13): la copia local cifrada de auditorías sin conexión de la
+  // empresa anterior (su base es por persona Y empresa; aun así, lo descargado se borra al cambiar).
+  try {
+    const { borrarAlSalir } = await import('../lib/auditorias/almacenSinConexion')
+    await borrarAlSalir()
+  } catch { /* accesorio: sin IndexedDB */ }
   for (const clave of CLAVES_LIGADAS_A_LA_EMPRESA) {
     try { localStorage.removeItem(clave) } catch { /* accesorio: almacenamiento bloqueado */ }
   }

@@ -4,7 +4,7 @@
  * Modal compartido para todos los entry points (Gantt, Tasks, Project Detail,
  * QuickCreate). Flow:
  *   1. Abre modal con ``projectId`` opcional.
- *   2. POST /ai-modules/smart-schedule con {project_id, max_tasks} → motor de
+ *   2. POST /smart-schedule con {project_id, max_tasks} → motor de
  *      planificación (19-11-2026: ya no IA; horario, festivos, ausencias, carga
  *      y dependencias de cada responsable) devuelve [{task_id, title,
  *      suggested_start, suggested_due, assignee_name, motivo}].
@@ -18,6 +18,9 @@
  * 16-11-2026: textos que estaban fijos en castellano (o en inglés: "Start",
  * "Due") pasan a i18n en es/en/zh; emojis (⚠🎉💡⏳✓) cambiados por iconos
  * lucide; botones del pie con Button del kit.
+ *
+ * D-36 (duplicados, 30-11-2026): el diálogo es el `Modal` del kit (`size="lg"`, pie
+ * con `footer`/`PieDeModal`); antes era un `role="dialog"` propio con su capa y su X.
  */
 import { useState, useMemo, useEffect, useId } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -25,9 +28,9 @@ import { smartScheduleApi, taskDependenciesApi } from '../services/api'
 import { extractErr } from '../utils/helpers'
 import type { FechaSugerida, MotivoDePlanificacion } from '../services/api/tipos-analitica'
 import { useToast } from '../context/ToastContext'
-import { AlertTriangle, Check, CheckCircle2, Lightbulb, Sparkles, X, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Lightbulb, RefreshCw } from 'lucide-react'
 import { useAppLang } from '../i18n/AppLangContext'
-import { Button, Checkbox, IconButton, useDialogoEditable } from './ui'
+import { Button, Checkbox, Modal } from './ui'
 import DateInput from './ui/DateInput'
 import './SmartScheduleModal.css'
 import { Input } from './ui'
@@ -155,32 +158,31 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
   }
 
   const selectedCount = useMemo(() => suggestions.filter(s => s._selected).length, [suggestions])
-  // Fondo, Esc y X preguntan si hay cambios sin guardar (kit, 23-11-2026).
-  const { ref: dialogRef, pedirCierre } = useDialogoEditable<HTMLDivElement>(open, onClose)
 
-  if (!open) return null
-
+  // Fondo, Esc y X preguntan si hay cambios sin guardar: lo hace el Modal del kit.
   return (
-    <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) pedirCierre() }} className="smartsch-sx1">
-      <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1}
-        className="smartsch-sx2">
-        {/* Header */}
-        <div className="smscmo-row-1">
-          <div>
-            <h3 className="smscmo-row-2">
-              <Sparkles size={18} color="var(--accent)" /> {traducir('smartschedulemodal.auto_planificar_tareas_sin_fecha')}
-            </h3>
-            <div className="smscmo-box-1">
-              {projectName ? <>{traducir('smartschedule.proyecto')} <strong>{projectName}</strong></> : traducir('smartschedulemodal.todas_las_visibles')}
-              {unscheduledCount > 0 && <> · {unscheduledCount} {traducir('smartschedulemodal.sin_planificar')}</>}
-            </div>
-          </div>
-          <IconButton onClick={pedirCierre} ariaLabel={traducir('common.close')} title={traducir('common.close')}
-            className="smscmo-box-2">
-            <X size={18} aria-hidden />
-          </IconButton>
-        </div>
-
+    <Modal open={open} onClose={onClose} size="lg"
+      title={traducir('smartschedulemodal.auto_planificar_tareas_sin_fecha')}
+      subtitle={<>
+        {projectName ? <>{traducir('smartschedule.proyecto')} <strong>{projectName}</strong></> : traducir('smartschedulemodal.todas_las_visibles')}
+        {unscheduledCount > 0 && <> · {unscheduledCount} {traducir('smartschedulemodal.sin_planificar')}</>}
+      </>}
+      footer={<>
+        <span className="u-text3-sm">
+          {traducir('smartschedulemodal.n_de_total_seleccionadas', { n: selectedCount, total: suggestions.length })}
+        </span>
+        <Button variant="secondary" onClick={onClose} disabled={isApplying}>
+          {traducir('common.cancel')}
+        </Button>
+        <Button icon={<Check />}
+          onClick={() => applySelected()}
+          disabled={!someSelected || isLoading}
+          loading={isApplying}
+        >
+          {isApplying ? traducir('smartschedulemodal.aplicando') : traducir('smartschedulemodal.aplicar_n', { n: selectedCount })}
+        </Button>
+      </>}
+    >
         {/* Controls */}
         <div className="smscmo-row-3">
           <Input label={traducir('smartschedulemodal.max_tareas_a_planificar')} id={`${idCampo}-1`} type="number" min={1} max={100} value={maxTasks} onChange={e => setMaxTasks(parseInt(e.target.value, 10) || 20)} disabled={isLoading || isApplying} />
@@ -254,25 +256,6 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
           )}
         </div>
 
-        {/* Footer */}
-        <div className="smscmo-row-4">
-          <div className="u-text3-sm">
-            {traducir('smartschedulemodal.n_de_total_seleccionadas', { n: selectedCount, total: suggestions.length })}
-          </div>
-          <div className="u-row-8">
-            <Button variant="secondary" onClick={onClose} disabled={isApplying}>
-              {traducir('common.cancel')}
-            </Button>
-            <Button icon={<Check />}
-              onClick={() => applySelected()}
-              disabled={!someSelected || isLoading}
-              loading={isApplying}
-            >
-              {isApplying ? traducir('smartschedulemodal.aplicando') : traducir('smartschedulemodal.aplicar_n', { n: selectedCount })}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

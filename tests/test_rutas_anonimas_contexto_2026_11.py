@@ -88,7 +88,10 @@ def _dependencias(dep):
 
 
 #: Guardas de router de `app.main` (`_ROUTER_GUARDS`), comunes a toda la API.
-_GUARDAS_DE_ROUTER = frozenset({"bind_request_timezone", "apply_abac_for_route", "enforce_grc_matrix"})
+#: 30-11-2026: + `auditar_escrituras` (auditoría común de las escrituras; pide `get_db` pero sin usuario
+#: no consulta nada).
+_GUARDAS_DE_ROUTER = frozenset({"bind_request_timezone", "apply_abac_for_route", "enforce_grc_matrix",
+                                "auditar_escrituras"})
 
 
 def _dependencias_propias(dep):

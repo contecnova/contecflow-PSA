@@ -101,15 +101,23 @@ def _habilidades_del_usuario(w) -> list:
 # ── Business logic ─────────────────────────────────────────────────────────────
 
 def next_sub_code(db: Session) -> str:
-    import re
+    """`SUB-0001` siguiente de la empresa.
+
+    D-05 (DUPLICADOS.md, 30-11-2026): por la numeracion comun
+    (`numbering.siguiente_codigo`). Antes `max(code)` de texto, que con dos
+    altas a la vez repetia codigo y con «SUB-999» > «SUB-1000» se atascaba.
+    """
     from app.models.enterprise import Subcontractor as _Subcontractor  # local import to avoid circular dependency
-    max_code = db.query(func.max(_Subcontractor.code)).scalar()
-    if max_code:
-        m = re.search(r"(\d+)$", max_code)
-        next_num = (int(m.group(1)) + 1) if m else 1
-    else:
-        next_num = 1
-    return f"SUB-{next_num:04d}"
+    from app.services.numbering import maximo_numerico, siguiente_codigo
+
+    def _maximo() -> int:
+        return maximo_numerico(c for (c,) in db.query(_Subcontractor.code).filter(_Subcontractor.code.like("SUB-%")))
+
+    def _existe(codigo: str) -> bool:
+        return db.query(_Subcontractor.id).filter(_Subcontractor.code == codigo).first() is not None
+
+    return siguiente_codigo(db, "subcontractor", prefijo="SUB-", relleno=4,
+                            maximo_existente=_maximo, existe=_existe)
 
 
 def get_subcontractor(db: Session, sub_id: str):

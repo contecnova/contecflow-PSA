@@ -2,7 +2,7 @@
 billing_reports — thin router delegating to app.services.billing_reports_service
 """
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Body, Response
+from fastapi import APIRouter, Depends, Query, UploadFile, File, Body, Response
 from sqlalchemy.orm import Session
 from typing import Any, Dict, Optional
 

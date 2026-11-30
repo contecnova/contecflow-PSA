@@ -34,7 +34,6 @@ from app.core.deps import (
     requiere_capacidad,
 )
 from app.core.network import ip_del_cliente
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
 from app.core.responses import APIResponse
 from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename

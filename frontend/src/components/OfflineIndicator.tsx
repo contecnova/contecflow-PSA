@@ -5,6 +5,8 @@
  * - Pastilla de estado con el número de imputaciones pendientes
  * - Detalle desplegable con el resultado de la última sincronización
  * - Botón de sincronización manual
+ * - 30-11-2026 (Auditorías F4): también lo que queda por subir de auditorías hechas sin conexión (se sube solo al
+ *   volver la red; lo que está en conflicto o con error se resuelve en Auditorías › Sin conexión)
  */
 
 import { type CSSProperties, useState } from 'react';
@@ -19,7 +21,8 @@ type ResultadoDeSync = Awaited<ReturnType<typeof syncPending>>;
 
 export default function OfflineIndicator() {
   const t = useAppT();
-  const { isOnline, pendingCount: totalPending, refresh } = useOfflineSync();
+  const { isOnline, pendingCount: imputacionesPendientes, pendingAudits, refresh } = useOfflineSync();
+  const totalPending = imputacionesPendientes + pendingAudits;
   const [expanded, setExpanded] = useState(false);
   const [manualSyncing, setManualSyncing] = useState(false);
   const [lastSyncResult, setLastSyncResult] = useState<ResultadoDeSync | null>(null);
@@ -94,8 +97,13 @@ export default function OfflineIndicator() {
           <div className="offlindi-box-4">
             <div className="offlindi-row-1">
               <span>{t('offline_indicator.pending_operations')}</span>
-              <strong className="u-warning">{totalPending}</strong>
+              <strong className="u-warning">{imputacionesPendientes}</strong>
             </div>
+            {pendingAudits > 0 && (
+              <div className="offlindi-row-1">
+                <span>{t('offline_indicator.auditorias_pendientes')}</span>
+                <strong className="u-warning">{pendingAudits}</strong>
+              </div>)}
           </div>
 
           {/* Last sync result */}
@@ -110,7 +118,7 @@ export default function OfflineIndicator() {
           )}
 
           {/* Sync button */}
-          {isOnline && totalPending > 0 && (
+          {isOnline && imputacionesPendientes > 0 && (
             <Button size="sm" className="offlindi-box-8"
               onClick={handleManualSync}
               loading={manualSyncing}

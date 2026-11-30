@@ -78,6 +78,55 @@ def _cuerpo(resp: httpx.Response, n: int = 200) -> str:
     return "(respuesta omitida: destino configurado por la empresa)"
 
 
+# ── Destino, cabeceras y POST por familia (D-30 de DUPLICADOS.md, 30-11-2026) ──
+#
+# Una sola definición de a dónde se llama y con qué cabeceras: el chat
+# (`_call_*`), el listado de modelos y el uso de herramientas del agente
+# (`ai_tools`, que antes tenía sus propias URL y cabeceras) salen de aquí. Así la
+# versión de la API de Anthropic, la clave de Gemini en cabecera (M43) o la ruta
+# `/chat/completions` no pueden divergir entre caminos.
+
+#: Versión de la API de mensajes de Anthropic (cabecera `anthropic-version`).
+VERSION_API_ANTHROPIC = "2023-06-01"
+
+
+def cabeceras_de(familia: str, api_key: str) -> dict:
+    """Cabeceras de autenticación y tipo para `familia` (anthropic | openai | gemini | azure_listado)."""
+    if familia == "anthropic":
+        return {"x-api-key": api_key, "anthropic-version": VERSION_API_ANTHROPIC,
+                "content-type": "application/json"}
+    if familia == "gemini":
+        # M43 (auditoría 22-11-2026): la clave va en la cabecera, no en la URL.
+        return {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    if familia == "azure_listado":
+        return {"api-key": api_key, "Content-Type": "application/json"}
+    return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+
+def destino_de(familia: str, *, base_url: str = "", modelo: str = "") -> str:
+    """URL de generación de `familia`: mensajes de Anthropic, `chat/completions` o `generateContent`."""
+    if familia == "anthropic":
+        return f"{settings.ANTHROPIC_API_URL.rstrip('/')}/messages"
+    if familia == "gemini":
+        return f"{settings.GEMINI_API_URL}/models/{modelo}:generateContent"
+    destino = (base_url or "").rstrip("/")
+    if not destino.endswith("/chat/completions"):
+        destino += "/chat/completions"
+    return destino
+
+
+def post_json(url: str, cuerpo: dict, cabeceras: dict, quien: str, clave_espera: str) -> dict:
+    """POST al proveedor por la puerta común (`_http`: plataforma o guardia SSRF).
+
+    Error con el cuerpo remoto solo si el destino es de plataforma (`_cuerpo`).
+    `clave_espera` es el ajuste de tiempo de espera (`espera_de_ia`).
+    """
+    resp = _http("POST", url, json=cuerpo, headers=cabeceras, timeout=espera_de_ia(clave_espera))
+    if resp.status_code != 200:
+        raise ConnectionError(f"{quien} {resp.status_code}: {_cuerpo(resp, 200)}")
+    return resp.json()
+
+
 # ── Adjuntos (imágenes y PDF) ────────────────────────────────────────────────
 #
 # Revisión 2026-11. Un mensaje puede llevar `adjuntos=[{"media": "image/png",
@@ -115,20 +164,12 @@ def _con_adjuntos(messages: list, familia: str) -> list:
 
 
 def _call_anthropic(api_key, model, messages, system, max_tokens, temperature) -> dict:
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
     body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
             "messages": _con_adjuntos(messages, "anthropic")}
     if system:
         body["system"] = system
-    resp = _http("POST", f"{settings.ANTHROPIC_API_URL.rstrip('/')}/messages",
-                      json=body, headers=headers, timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS"))
-    if resp.status_code != 200:
-        raise Exception(f"Anthropic {resp.status_code}: {_cuerpo(resp, 200)}")
-    data  = resp.json()
+    data = post_json(destino_de("anthropic"), body, cabeceras_de("anthropic", api_key), "Anthropic",
+                     "OUTBOUND_AI_TIMEOUT_SECONDS")
     text  = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
     usage = data.get("usage", {})
     return {"text": text, "model": model,
@@ -138,19 +179,13 @@ def _call_anthropic(api_key, model, messages, system, max_tokens, temperature) -
 
 def _call_openai_compat(base_url, api_key, model, messages, system, max_tokens, temperature) -> dict:
     """Handles OpenAI, Groq, Mistral, DeepSeek, Azure (same chat/completions format)."""
-    endpoint = base_url.rstrip("/")
-    if not endpoint.endswith("/chat/completions"):
-        endpoint += "/chat/completions"
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     all_messages = []
     if system:
         all_messages.append({"role": "system", "content": system})
     all_messages.extend(_con_adjuntos(messages, "openai"))
     body = {"model": model, "messages": all_messages, "max_tokens": max_tokens, "temperature": temperature}
-    resp = _http("POST", endpoint, json=body, headers=headers, timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS"))
-    if resp.status_code != 200:
-        raise Exception(f"API {resp.status_code}: {_cuerpo(resp, 200)}")
-    data  = resp.json()
+    data = post_json(destino_de("openai", base_url=base_url), body, cabeceras_de("openai", api_key), "API",
+                     "OUTBOUND_AI_TIMEOUT_SECONDS")
     text  = data["choices"][0]["message"]["content"]
     usage = data.get("usage", {})
     return {"text": text, "model": model,
@@ -161,8 +196,8 @@ def _call_openai_compat(base_url, api_key, model, messages, system, max_tokens, 
 def _call_gemini(api_key, model, messages, system, max_tokens, temperature) -> dict:
     # M43 (auditoría 22-11-2026): la clave va en la cabecera `x-goog-api-key`
     # (documentada por la API de Gemini), no en la URL que registran httpx y los proxies.
-    url = f"{settings.GEMINI_API_URL}/models/{model}:generateContent"
-    cabeceras = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+    url = destino_de("gemini", modelo=model)
+    cabeceras = cabeceras_de("gemini", api_key)
     contents = []
     if system:
         contents.append({"role": "user",  "parts": [{"text": system}]})
@@ -183,10 +218,7 @@ def _call_gemini(api_key, model, messages, system, max_tokens, temperature) -> d
             "contents": contents,
             "generationConfig": {"maxOutputTokens": tope, "temperature": temperature},
         }
-        resp = _http("POST", url, json=body, headers=cabeceras, timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS"))
-        if resp.status_code != 200:
-            raise Exception(f"Gemini {resp.status_code}: {_cuerpo(resp, 200)}")
-        data  = resp.json()
+        data = post_json(url, body, cabeceras, "Gemini", "OUTBOUND_AI_TIMEOUT_SECONDS")
         candidato = (data.get("candidates") or [{}])[0]
         partes = (candidato.get("content") or {}).get("parts") or []
         text  = "".join(p.get("text", "") for p in partes if not p.get("thought"))
@@ -268,7 +300,7 @@ def _list_openai_compatible_models(base_url: str, api_key: str) -> list[str]:
     base = _normalize_openai_base(base_url)
     if not base:
         raise ErrorConCodigo("integracion_no_configurada", detail="Base URL vacía para proveedor compatible OpenAI", nombre="OpenAI")
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    headers = cabeceras_de("openai", api_key)
     resp = _http("GET", f"{base}/models", headers=headers, timeout=espera_de_ia("AI_MODELS_LIST_TIMEOUT_SECONDS"))
     if resp.status_code != 200:
         raise Exception(f"List Models {resp.status_code}: {_cuerpo(resp, 250)}")
@@ -279,11 +311,7 @@ def _list_openai_compatible_models(base_url: str, api_key: str) -> list[str]:
 
 
 def _list_anthropic_models(api_key: str) -> list[str]:
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
+    headers = cabeceras_de("anthropic", api_key)
     resp = _http("GET", f"{settings.ANTHROPIC_API_URL.rstrip('/')}/models", headers=headers, timeout=espera_de_ia("AI_MODELS_LIST_TIMEOUT_SECONDS"))
     if resp.status_code != 200:
         raise Exception(f"Anthropic list models {resp.status_code}: {_cuerpo(resp, 250)}")
@@ -298,7 +326,7 @@ def _list_gemini_models(api_key: str) -> list[str]:
     url = f"{base}/models"   # M43: clave en cabecera
     models: set[str] = set()
     for _ in range(3):
-        resp = _http("GET", url, headers={"x-goog-api-key": api_key},
+        resp = _http("GET", url, headers={"x-goog-api-key": api_key},  # solo la clave (M43); sin Content-Type en un GET
                      timeout=espera_de_ia("AI_MODELS_LIST_TIMEOUT_SECONDS"))
         if resp.status_code != 200:
             raise Exception(f"Gemini list models {resp.status_code}: {_cuerpo(resp, 250)}")
@@ -337,7 +365,7 @@ def _list_azure_models(base_url: str, api_key: str) -> list[str]:
     base = _normalize_openai_base(base_url)
     if not base:
         raise ErrorConCodigo("integracion_no_configurada", detail="Base URL vacía para Azure OpenAI", nombre="Azure OpenAI")
-    headers = {"api-key": api_key, "Content-Type": "application/json"}
+    headers = cabeceras_de("azure_listado", api_key)
     # Data-plane model listing in Azure OpenAI
     resp = _http("GET", f"{base}/models?api-version=2024-10-21", headers=headers, timeout=espera_de_ia("AI_MODELS_LIST_TIMEOUT_SECONDS"))
     if resp.status_code != 200:

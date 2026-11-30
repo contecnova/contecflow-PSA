@@ -48,7 +48,8 @@ export interface Diferencias {
     cambiadas: { clave: string; seccion: string; campos: string[]; antes: Record<string, unknown>; despues: Record<string, unknown> }[]
   }
 }
-export interface Norma { clave: string; nombre: string; version: string | null; controles: number }
+/** `controles`: controles ACTIVOS de la norma; `propio`: marco creado por la empresa en la Biblioteca (30-11-2026). */
+export interface Norma { clave: string; nombre: string; version: string | null; controles: number; propio?: boolean }
 export interface BancoFrm {
   id: string; clave: string; nombres: Textos; descripciones: Textos | null; activo: boolean; sembrado: boolean
   n_preguntas?: number; preguntas?: PreguntaDef[]; problemas?: Problema[]

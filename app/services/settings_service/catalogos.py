@@ -58,10 +58,11 @@ def _sellar(db: Session, datos: dict) -> dict:
 
 
 def get_project_types(db: Session) -> list:
-    if db.query(CustomProjectType).count() == 0:
-        for i, (value, label, color) in enumerate(DEFAULT_PROJECT_TYPES):
-            db.add(CustomProjectType(value=value, label=label, color=color, sort_order=i))
-        db.commit()
+    # 30-11-2026 (multitenant.md §7.5): los valores de fábrica son globales, nunca de la empresa que abre.
+    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+    sembrar_globales_si_faltan(db, CustomProjectType, (
+        {"value": value, "label": label, "color": color, "sort_order": i}
+        for i, (value, label, color) in enumerate(DEFAULT_PROJECT_TYPES)))
     return db.query(CustomProjectType).filter(
         CustomProjectType.is_active == True
     ).order_by(CustomProjectType.sort_order).all()
@@ -102,10 +103,10 @@ def delete_project_type(item_id: str, db: Session) -> dict:
 # ── Project statuses ──────────────────────────────────────────────────────────
 
 def get_project_statuses(db: Session) -> list:
-    if db.query(CustomProjectStatus).count() == 0:
-        for i, (value, label, color, is_default) in enumerate(DEFAULT_PROJECT_STATUSES):
-            db.add(CustomProjectStatus(value=value, label=label, color=color, is_default=is_default, sort_order=i))
-        db.commit()
+    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+    sembrar_globales_si_faltan(db, CustomProjectStatus, (
+        {"value": value, "label": label, "color": color, "is_default": is_default, "sort_order": i}
+        for i, (value, label, color, is_default) in enumerate(DEFAULT_PROJECT_STATUSES)))
     return db.query(CustomProjectStatus).filter(
         CustomProjectStatus.is_active == True
     ).order_by(CustomProjectStatus.sort_order).all()
@@ -146,10 +147,10 @@ def delete_project_status(item_id: str, db: Session) -> dict:
 # ── Task statuses ─────────────────────────────────────────────────────────────
 
 def get_task_statuses(db: Session) -> list:
-    if db.query(CustomTaskStatus).count() == 0:
-        for i, (value, label, color, is_default) in enumerate(DEFAULT_TASK_STATUSES):
-            db.add(CustomTaskStatus(value=value, label=label, color=color, is_default=is_default, sort_order=i))
-        db.commit()
+    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+    sembrar_globales_si_faltan(db, CustomTaskStatus, (
+        {"value": value, "label": label, "color": color, "is_default": is_default, "sort_order": i}
+        for i, (value, label, color, is_default) in enumerate(DEFAULT_TASK_STATUSES)))
     return db.query(CustomTaskStatus).filter(
         CustomTaskStatus.is_active == True
     ).order_by(CustomTaskStatus.sort_order).all()

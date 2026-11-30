@@ -38,7 +38,6 @@ from app.services.service_desk.change_impact_service import plan_guardado
 from app.core.deps import requiere_capacidad
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.tenancy import org_scoped_or_404
-from app.core.codigos_de_error import error_http
 
 
 def _idioma(db: Session, current_user: User) -> str:
@@ -124,7 +123,6 @@ def get_rollback_plan(
     current_user: User = Depends(get_current_user),
 ):
     _cambio_propio(db, change_id, current_user)
-    from fastapi import HTTPException
     # 19-11-2026: «aún no se ha generado» no es un error: 200 con data=null.
     # El 404 queda para un cambio que no existe (`_cambio_propio`); antes el
     # navegador anotaba un 404 en la consola cada vez que se abría el cambio.
@@ -159,7 +157,6 @@ def get_testing_plan(
     current_user: User = Depends(get_current_user),
 ):
     _cambio_propio(db, change_id, current_user)
-    from fastapi import HTTPException
     # 19-11-2026: «aún no se ha generado» no es un error: 200 con data=null.
     # El 404 queda para un cambio que no existe (`_cambio_propio`); antes el
     # navegador anotaba un 404 en la consola cada vez que se abría el cambio.
@@ -195,7 +192,6 @@ def get_comms_plan(
     current_user: User = Depends(get_current_user),
 ):
     _cambio_propio(db, change_id, current_user)
-    from fastapi import HTTPException
     # 19-11-2026: «aún no se ha generado» no es un error: 200 con data=null.
     # El 404 queda para un cambio que no existe (`_cambio_propio`); antes el
     # navegador anotaba un 404 en la consola cada vez que se abría el cambio.

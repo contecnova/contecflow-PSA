@@ -55,6 +55,8 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
   })
   // Festivos generales de la empresa (migración 174): cuentan en todos sus SLA.
   const [general, setGeneral] = useState<boolean>(!!cal?.applies_to_all)
+  // D-04 residual (migración 232): los festivos de la empresa cuentan por defecto.
+  const [festivosEmpresa, setFestivosEmpresa] = useState<boolean>(cal?.cuenta_festivos_empresa !== false)
   const set = (k: 'name' | 'timezone' | 'work_start' | 'work_end' | 'work_days') => (v: string | Set<number>) => setForm((f) => ({ ...f, [k]: v }))
   const toggleDay = (d: number) => {
     const s = new Set(form.work_days)
@@ -67,7 +69,7 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => {
-      const d = {...form, work_days: [...form.work_days].sort().join(','), applies_to_all: general}
+      const d = {...form, work_days: [...form.work_days].sort().join(','), applies_to_all: general, cuenta_festivos_empresa: festivosEmpresa}
       return isEdit
         ? slaCalendarsApi.update(cal.id, d).then(r=>r.data)
         : slaCalendarsApi.create(d).then(r=>r.data)
@@ -114,6 +116,9 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
         <Checkbox className="u-row-center-8" checked={!!general} onChange={setGeneral}
           label={t('sd_mercado.festivos_generales')} />
         <div className="u-text3-xs">{t('sd_mercado.festivos_generales_hint')}</div>
+        <Checkbox className="u-row-center-8" checked={festivosEmpresa} onChange={setFestivosEmpresa}
+          label={t('sla_calendars_page.cuenta_festivos_empresa')} />
+        <div className="u-text3-xs">{t('sla_calendars_page.cuenta_festivos_empresa_hint')}</div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.name.trim()} loading={isPending}>
@@ -250,7 +255,7 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
                 </span>
               </strong>
               {checkResult.is_weekend && <div className="u-text2-sm">{t('slacalendars.fin_de_semana')}</div>}
-              {checkResult.is_holiday  && <div className="slac-result__holiday">{t('sla_calendars_page.festivo_valor', { nombre: checkResult.holiday_name || sinNombre })}</div>}
+              {checkResult.is_holiday  && <div className="slac-result__holiday">{t('sla_calendars_page.festivo_valor', { nombre: checkResult.holiday_name || sinNombre })}{checkResult.company_holiday ? ` · ${t('sla_calendars_page.festivo_de_empresa')}` : ''}</div>}
             </div>
           )}
         </div>

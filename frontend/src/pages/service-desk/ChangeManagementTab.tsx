@@ -20,7 +20,7 @@ import { changesApi, cmdbApi, sdChangePlanningApi } from '../../services/api'
 import type { CambioItsm, CambioItsmDetalle, EstadoDeCambio } from '../../services/api/tipos-cambios'
 import { CalendarioCambios, Congelaciones, PanelCab, Versiones } from './CambiosPlanificacion'
 import { useAppT } from '../../i18n/AppLangContext'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, StatusBadge, Tabs, IconButton, Pulsable, Select, SelectRico, TablaSimple, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Chip } from '../../components/ui'
+import { Button, Drawer, Spinner, EmptyState, Modal, PieDeModal, StatusBadge, Tabs, IconButton, Pulsable, Select, SelectRico, TablaSimple, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Chip } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui/StatusBadge'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { etiquetaSd } from './sdUtils'
@@ -122,8 +122,11 @@ function ChangeDetailPanel({
 
   const actions = statusActions[c.status || ''] || []
 
+  // D-36 (duplicados, 30-11-2026): `Drawer` del kit (fondo, Esc, foco); antes un panel
+  // fijo propio con `role="dialog"` sin trampa de foco ni Esc.
   return (
-    <div className="chgm-panel" role="dialog" aria-label={c.title || c.number}>
+    <Drawer onClose={onClose} size="lg" ariaLabel={c.title || c.number} avisarSinGuardar={false}
+      className="chgm-panel">
       <div className="chgm-panel__head">
         <div className="chgm-panel__top">
           <div className="chgm-panel__titlebox">
@@ -135,7 +138,7 @@ function ChangeDetailPanel({
             </div>
             <div className="chgm-panel__title">{c.title}</div>
           </div>
-          <IconButton ariaLabel={t('changemanagement.cerrar_detalle')} onClick={onClose}><X size={16} aria-hidden /></IconButton>
+          <IconButton ariaLabel={t('changemanagement.cerrar_detalle')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden /></IconButton>
         </div>
         <div className="chgm-panel__actions">
           <Button size="sm" variant="secondary" icon={<Pencil />} onClick={onEdit}>{t('changemanagement.editar')}</Button>
@@ -179,7 +182,7 @@ function ChangeDetailPanel({
           <Section title={t('changemanagement.descripcion_de_impacto')} content={c.impact_description} />
         </>}
       </div>
-    </div>
+    </Drawer>
   )
 }
 

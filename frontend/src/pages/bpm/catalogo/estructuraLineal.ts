@@ -23,7 +23,7 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'change_rollout', category: 'servicedesk', pasos: 6 },
   { id: 'rca_wizard', category: 'servicedesk', pasos: 5 },
   { id: 'kedb_lookup', category: 'servicedesk', pasos: 5 },
-  { id: 'kb_authoring', category: 'servicedesk', pasos: 5 },
+  { id: 'kb_authoring', category: 'servicedesk', pasos: 6 },
   { id: 'smart_catalog', category: 'servicedesk', pasos: 5 },
   { id: 'project_lifecycle', category: 'proyectos', pasos: 6 },
   { id: 'task_workflow', category: 'proyectos', pasos: 6 },
@@ -32,7 +32,7 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'multi_level_approval', category: 'admin', pasos: 5 },
   { id: 'invoice_workflow', category: 'finanzas', pasos: 5 },
   { id: 'churn_prediction', category: 'crm', pasos: 5 },
-  { id: 'anomaly_detection', category: 'admin', pasos: 5 },
+  { id: 'anomaly_detection', category: 'admin', pasos: 7 },
   { id: 'revenue_forecast', category: 'finanzas', pasos: 5 },
   { id: 'incident_predictions', category: 'servicedesk', pasos: 5 },
   { id: 'semantic_feedback', category: 'servicedesk', pasos: 5 },
@@ -62,4 +62,21 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'audit_execution', category: 'admin', pasos: 8 },  // 30-11-2026: auditorías F0 (docs/AUDITORIAS.md §8)
   { id: 'audit_nonconformity_capa', category: 'admin', pasos: 8 },  // 30-11-2026: auditorías F0 (docs/AUDITORIAS.md §8)
   { id: 'audit_template_publication', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F1 (docs/AUDITORIAS.md §10.5)
+  { id: 'audit_program', category: 'admin', pasos: 8 },  // 30-11-2026: auditorías F3 (docs/AUDITORIAS.md §12)
+  { id: 'layered_process_audit', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F3 (docs/AUDITORIAS.md §12)
+  { id: 'lpa_escalation', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F3 (docs/AUDITORIAS.md §12)
+  { id: 'document_media_transcription', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.2)
+  { id: 'portal_knowledge_question', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.1)
+  { id: 'access_review_campaign', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'security_change_request', category: 'admin', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'legal_hold_ediscovery', category: 'admin', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'ai_governance', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'ai_assistant_action', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'integration_connection', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'overtime_request', category: 'rrhh', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'internal_chargeback', category: 'finanzas', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'lessons_learned', category: 'proyectos', pasos: 8 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'software_license_compliance', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'software_vulnerability_management', category: 'servicedesk', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
+  { id: 'post_implementation_review', category: 'servicedesk', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
 ]

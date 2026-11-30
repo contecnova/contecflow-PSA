@@ -32,7 +32,10 @@ Grupos:
   (foto, vídeo, adjunto, firma, ubicación: en Documentos).
 - **Seguimiento**: `aud_hallazgos`, `aud_acciones` (contención, correctiva,
   preventiva, mejora; método de causa), `aud_escalados`.
-- **Externos**: `aud_accesos` (lectura o ejecución, D6) y `aud_accesos_registro`.
+- **Externos**: `aud_accesos` (lectura o ejecución, D6) y `aud_accesos_registro`. F5 (migración 236): el auditor
+  externo ejecuta por enlace (código por correo opcional, intentos limitados) y proveedores y clientes responden
+  autoevaluaciones desde sus portales (`aud_auditorias.ejecutor_externo`).
+- **Sin conexión** (F4, migración 234): `aud_copias_sin_conexion` (lo hecho en el móvil que no se pudo aplicar).
 """
 import uuid
 
@@ -63,7 +66,15 @@ METODOS_CAUSA = ("simple", "cinco_porques", "ishikawa", "ocho_d", "a3")
 ESTADOS_ACCION = ("abierta", "en_curso", "hecha", "verificada", "no_eficaz")
 TIPOS_EVIDENCIA = ("foto", "video", "adjunto", "firma", "ubicacion")
 MODOS_ACCESO = ("lectura", "ejecucion")
+#: F5 (migración 236): quién ejecuta una auditoría desde fuera (`aud_auditorias.ejecutor_externo`): un auditor externo
+#: por enlace (`cert_auditores`), un proveedor desde su portal (`subcontractors`) o un cliente desde el suyo (`clients`).
+EJECUTORES_EXTERNOS = ("auditor", "proveedor", "cliente")
 ESTRATEGIAS = ("fija", "rotacion", "aleatoria", "por_carga")
+#: F3 (migración 231): cómo saca el planificador las preguntas de un banco para cada auditoría.
+SELECCIONES_DE_BANCO = ("aleatoria", "rotativa")
+#: F3: eventos de escalado (`aud_reglas_escalado.evento`) y destinos.
+EVENTOS_DE_ESCALADO = ("auditoria_vencida", "accion_vencida", "nc_mayor", "nota_roja")
+DESTINOS_DE_ESCALADO = ("responsable", "auditado", "nivel_superior", "rol", "usuario")
 #: Valores del discriminador `origen`.
 ORIGEN_MODULO = "auditorias"
 ORIGEN_CERTIFICACION = "certificacion"
@@ -153,6 +164,18 @@ class AudConfiguracion(Base):
     disenador_no_publica = Column(Boolean, nullable=False, default=False)    # SoD opcional de plantillas
     ia_activada = Column(Boolean, nullable=False, default=False)             # D11
     borrar_local_al_salir = Column(Boolean, nullable=False, default=True)    # PWA (D7)
+    # F3 (migración 231): interruptores por empresa del planificador y del escalado (tarea periódica).
+    planificador_activo = Column(Boolean, nullable=False, default=True, server_default="1")
+    escalado_activo = Column(Boolean, nullable=False, default=True, server_default="1")
+    # F4 (migración 234): trabajo sin conexión en la PWA (D7). Días que dura la copia local cifrada del
+    # dispositivo (después se borra) y cuántos días por delante se ofrecen las auditorías para descargar.
+    dias_copia_local = Column(Integer, nullable=False, default=7, server_default="7")
+    dias_descarga = Column(Integer, nullable=False, default=7, server_default="7")
+    # F5 (migración 236): enlace del auditor externo. Código de un solo uso por correo antes de entrar (MFA de la
+    # empresa), plazo máximo del enlace e intentos fallidos antes de bloquearlo un rato.
+    externos_codigo = Column(Boolean, nullable=False, default=False, server_default="0")
+    externos_max_dias = Column(Integer, nullable=False, default=30, server_default="30")
+    externos_intentos_max = Column(Integer, nullable=False, default=5, server_default="5")
     updated_por = _usuario()
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -165,10 +188,10 @@ class AudReglaEscalado(Base):
     organization_id = _org()
     clave = Column(String(60), nullable=False)
     nombres = Column(JSON, nullable=False)
-    evento = Column(String(40), nullable=False)                # nc_critica | accion_vencida | auditoria_no_hecha | nota_baja
+    evento = Column(String(40), nullable=False)                # EVENTOS_DE_ESCALADO (F3)
     condicion = Column(JSON, nullable=True)
     tras_horas = Column(Integer, nullable=False, default=0)
-    destino = Column(String(20), nullable=False, default="nivel_superior")  # responsable | nivel_superior | rol | usuario | bpm
+    destino = Column(String(20), nullable=False, default="nivel_superior")  # DESTINOS_DE_ESCALADO (F3)
     destino_valor = Column(String(100), nullable=True)
     proceso_bpm = Column(String(60), nullable=True)
     activo = Column(Boolean, nullable=False, default=True)
@@ -252,6 +275,12 @@ class AudPlan(Base):
     aviso_dias = Column(Integer, nullable=False, default=2)
     antelacion_dias = Column(Integer, nullable=False, default=14)
     generado_hasta = Column(Date, nullable=True)
+    # F3 (migración 231): preguntas de un banco por auditoría (LPA) y puntero de la rotación de auditores.
+    banco_clave = Column(String(80), nullable=True)            # frm_bancos.clave
+    banco_preguntas = Column(Integer, nullable=True)           # n preguntas del banco por auditoría
+    banco_seleccion = Column(String(15), nullable=True)        # SELECCIONES_DE_BANCO
+    rotacion_indice = Column(Integer, nullable=False, default=0, server_default="0")
+    ultima_generacion = Column(DateTime(timezone=True), nullable=True)
     activo = Column(Boolean, nullable=False, default=True)
     created_by = _usuario()
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -265,6 +294,10 @@ class AudAuditoria(Base):
     __table_args__ = (
         Index("uq_aud_auditorias_org_codigo", "organization_id", "codigo", unique=True),
         Index("ix_aud_auditorias_org_fecha", "organization_id", "fecha_prevista"),
+        # F3: una sola auditoría por ocurrencia de un plan (plan, fecha, ámbito), aunque planifiquen dos procesos.
+        Index("uq_aud_auditorias_org_clave_plan", "organization_id", "clave_plan", unique=True),
+        # F5: lo asignado a un proveedor o cliente (portal) o a un auditor externo.
+        Index("ix_aud_auditorias_org_externo", "organization_id", "ejecutor_externo", "externo_objeto_id"),
         ForeignKeyConstraint(["organization_id", "tipo"], ["aud_tipos.organization_id", "aud_tipos.clave"],
                              name="fk_aud_auditorias_tipo"),
     )
@@ -312,6 +345,16 @@ class AudAuditoria(Base):
     sin_conexion = Column(Boolean, nullable=False, default=False)
     idioma = Column(String(5), nullable=True)
     bloqueada_por = _usuario()                                 # quien la ejecuta (un auditor por auditoría)
+    # F3 (migración 231): copia de las preguntas sacadas del banco (LPA), ocurrencia del plan y aviso previo.
+    preguntas_banco = Column(JSON, nullable=True)
+    clave_plan = Column(String(120), nullable=True)            # <plan_id>:<fecha>:<ambito_id|->
+    aviso_previo_en = Column(DateTime(timezone=True), nullable=True)
+    # F5 (migración 236): la ejecuta alguien de fuera (EJECUTORES_EXTERNOS). `externo_objeto_id` es el auditor, el
+    # proveedor o el cliente (sin FK: tres tablas; lo valida el servicio por empresa) y `bloqueada_por_externo`,
+    # quién la tiene (`auditor:<id>`, `proveedor:<user_id>`, `cliente:<client_user_id>`).
+    ejecutor_externo = Column(String(15), nullable=True)
+    externo_objeto_id = Column(String(36), nullable=True)
+    bloqueada_por_externo = Column(String(80), nullable=True)
     creado_por = _usuario()
     cerrada_en = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -346,6 +389,7 @@ class AudRespuesta(Base):
     clave_idempotencia = Column(String(80), nullable=True)
     cambiada_tras_envio = Column(Boolean, nullable=False, default=False)
     motivo_cambio = Column(Text, nullable=True)
+    respondida_por_externo = Column(String(80), nullable=True)   # F5: `auditor:…`, `proveedor:…`, `cliente:…`
 
 
 class AudEvidencia(Base):
@@ -364,6 +408,7 @@ class AudEvidencia(Base):
     ubicacion = Column(JSON, nullable=True)
     tomada_en = Column(DateTime(timezone=True), nullable=True)
     subida_por = _usuario()
+    subida_por_externo = Column(String(80), nullable=True)       # F5: la misma clave que la respuesta
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
@@ -437,7 +482,12 @@ class AudAccion(Base):
 class AudEscalado(Base):
     """Registro de cada escalado hecho (la regla, el objeto, a quién y si se resolvió)."""
     __tablename__ = "aud_escalados"
-    __table_args__ = (Index("ix_aud_escalados_objeto", "organization_id", "entidad", "entidad_id"),)
+    __table_args__ = (
+        Index("ix_aud_escalados_objeto", "organization_id", "entidad", "entidad_id"),
+        # F3: cada regla escala cada objeto una sola vez (aunque corran dos planificadores).
+        Index("uq_aud_escalados_org_regla_objeto", "organization_id", "regla_id", "entidad", "entidad_id",
+              unique=True),
+    )
 
     id = Column(String(36), primary_key=True, default=_id)
     organization_id = _org()
@@ -449,6 +499,7 @@ class AudEscalado(Base):
     nivel = Column(Integer, nullable=False, default=1)
     destinatario_id = _usuario()
     bpm_instancia_id = Column(String(36), nullable=True)
+    detalle = Column(JSON, nullable=True)                      # F3: código, fecha límite, nota… (sin datos personales)
     en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     resuelto_en = Column(DateTime(timezone=True), nullable=True)
 
@@ -478,6 +529,16 @@ class AudAcceso(Base):
     ultimo_uso_en = Column(DateTime(timezone=True), nullable=True)
     usos = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # F5 (migración 236): código de un solo uso por correo (solo su huella), limitación de intentos, sesión que da
+    # el código (huella) e idioma del destinatario. Ver `app/services/auditorias/externos.py`.
+    exige_codigo = Column(Boolean, nullable=False, default=False, server_default="0")
+    codigo_hash = Column(String(64), nullable=True)
+    codigo_hasta = Column(DateTime(timezone=True), nullable=True)
+    intentos_fallidos = Column(Integer, nullable=False, default=0, server_default="0")
+    bloqueado_hasta = Column(DateTime(timezone=True), nullable=True)
+    sesion_hash = Column(String(64), nullable=True, index=True)
+    sesion_hasta = Column(DateTime(timezone=True), nullable=True)
+    idioma = Column(String(5), nullable=True)
 
     __mapper_args__ = {"polymorphic_on": origen, "polymorphic_identity": ORIGEN_MODULO}
 
@@ -496,6 +557,48 @@ class AudAccesoRegistro(Base):
 
     __mapper_args__ = {"polymorphic_on": origen, "polymorphic_identity": ORIGEN_MODULO}
 
+
+
+# ── Trabajo sin conexión (F4, migración 234) ─────────────────────────────────
+
+#: Por qué se guardó una copia sin conexión en el servidor en vez de aplicarse.
+MOTIVOS_DE_COPIA = ("aud_bloqueada", "aud_estado_no_permite", "aud_no_eres_el_auditor", "no_encontrado", "error",
+                    "caducada", "a_mano")
+ESTADOS_DE_COPIA = ("pendiente", "aplicada", "descartada")
+
+
+class AudCopiaSinConexion(Base):
+    """Lo hecho sin conexión que NO se pudo aplicar al sincronizar (otro auditor tiene el bloqueo, la auditoría
+    cambió de estado o ya no se puede escribir): se guarda aquí tal cual (respuestas y evidencias, estas en
+    Documentos) para resolverlo a mano. No se pierde nada (docs/AUDITORIAS.md §13)."""
+    __tablename__ = "aud_copias_sin_conexion"
+    __table_args__ = (
+        Index("uq_aud_copias_sin_conexion_org_clave", "organization_id", "clave", unique=True),
+        Index("ix_aud_copias_sin_conexion_org_estado", "organization_id", "estado"),
+    )
+
+    id = Column(String(36), primary_key=True, default=_id)
+    organization_id = _org()
+    auditoria_id = Column(String(36), ForeignKey("aud_auditorias.id", ondelete="CASCADE"), nullable=False, index=True)
+    clave = Column(String(80), nullable=False)                 # idempotencia del depósito (la pone el dispositivo)
+    user_id = _usuario()                                       # quien trabajó sin conexión
+    dispositivo = Column(String(200), nullable=True)
+    motivo = Column(String(40), nullable=False)                # MOTIVOS_DE_COPIA
+    estado_auditoria = Column(String(15), nullable=True)       # estado de la auditoría al recibir la copia
+    bloqueada_por = Column(String(36), nullable=True)          # quién tenía el bloqueo entonces (sin FK: registro)
+    respuestas = Column(JSON, nullable=True)                   # [{pregunta, valor, na, comentario, respondida_en}]
+    evidencias = Column(JSON, nullable=True)                   # [{local_id, tipo, pregunta, document_id, huella, …}]
+    capturado_desde = Column(DateTime(timezone=True), nullable=True)
+    capturado_hasta = Column(DateTime(timezone=True), nullable=True)
+    estado = Column(String(15), nullable=False, default="pendiente", server_default="pendiente")
+    resuelta_por = _usuario()
+    resuelta_en = Column(DateTime(timezone=True), nullable=True)
+    resolucion = Column(Text, nullable=True)
+    recibida_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+#: Tablas que añaden fases posteriores a la 225 (cada una con su migración).
+TABLAS_F4 = ("aud_copias_sin_conexion",)
 
 #: Orden de creación (padres antes); el borrado va al revés. Lo usa la migración 225.
 TABLAS = (

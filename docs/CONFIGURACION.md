@@ -316,7 +316,7 @@ las secciones nuevas.
 | Vacaciones | Políticas de vacaciones (`vacation_policies`, sin lector) y un saldo calculado con otra fórmula que Ausencias | La sección solo edita el derecho anual (`days_entitled`) y enlaza al saldo de Ausencias → Personas y saldos. `/advanced-config/vacation-policies` queda `deprecated`. |
 | Correo entrante | Mismo componente en Ajustes → Email-to-ticket y en Service desk | Solo en Service desk (`/settings/sd?sub=mail`). |
 | Avisos del service desk y traducción en Config. dinámica | Los grupos `service_desk` y `traduccion` se editaban también en sus pantallas | Config. dinámica ya no los lista. |
-| Campos personalizados | `/custom-fields` y la pestaña «Campos extra», sin relación | Una sección con dos pestañas. Son dos alcances (dos tablas): no se fusionan. |
+| Campos personalizados | `/custom-fields` y la pestaña «Campos extra», sin relación | Una sección con dos pestañas. Desde el 30-11-2026 (D-03, migración 229) **una sola tabla**, `custom_fields`: los campos de proyecto son filas con `project_id`; la pestaña del proyecto enseña también, de solo lectura, los campos de tarea de la empresa. |
 | Plantillas | `TemplatesSection` exportada sin uso | Borrada. Queda Plantillas de proyecto. |
 
 **Relacionado pero de alcance distinto** (se agrupa, no se fusiona):
@@ -324,7 +324,9 @@ las secciones nuevas.
 - La retención de GRC frente a la del chat.
 - Los tres tipos de webhooks: Empresa, Registro y chat.
 - Gobierno de IA por módulo frente a AI Hub → Gobierno.
-- Los festivos de Ausencias frente a los Calendarios de SLA.
+- Los festivos de Ausencias frente a los Calendarios de SLA. Desde el 30-11-2026 (D-04 residual,
+  migración 232) los festivos de toda la empresa cuentan también en el SLA salvo que el calendario SLA
+  desmarque *Contar los festivos de la empresa*; se siguen dando de alta cada uno en su sitio.
 - Las horas SLA de Config. dinámica, que son el respaldo cuando no hay política,
   frente a las políticas SLA del service desk.
 

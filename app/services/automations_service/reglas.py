@@ -9,7 +9,6 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 from app.models.automations import AutomationExecution, AutomationRule
 from app.models.project import Project
-from app.core.errores import ErrorDeDominio
 
 from app.services.automations_service.catalogo import (
     CATALOGO_ACCIONES,

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 from typing import Optional, List
@@ -161,25 +161,25 @@ def get_modules(_: User = Depends(get_current_user)):
 
 # ── Task types ────────────────────────────────────────────────────────────────
 
-@router.get("/task-types", summary="Tipos de tarea", deprecated=True)
+@router.get("/task-types", summary="Tipos de tarea", deprecated=True, include_in_schema=False)
 def get_task_types(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return APIListResponse.ok(items=_svc.list_task_types(db))
 
-@router.post("/task-types", summary="Crear tipo de tarea", deprecated=True)
+@router.post("/task-types", summary="Crear tipo de tarea", deprecated=True, include_in_schema=False)
 def create_task_type(payload: TaskTypeIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     try:
         return APIResponse.ok(data=jsonable_encoder(_svc.create_task_type(payload.model_dump(), db)))
     except ValueError as e:
         raise desde_valor(400, e)
 
-@router.patch("/task-types/{type_id}", summary="Actualizar tipo de tarea", deprecated=True)
+@router.patch("/task-types/{type_id}", summary="Actualizar tipo de tarea", deprecated=True, include_in_schema=False)
 def update_task_type(type_id: str, payload: TaskTypeIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     try:
         return APIResponse.ok(data=jsonable_encoder(_svc.update_task_type(type_id, payload.model_dump(), db)))
     except _svc.NotFoundError as e:
         raise desde_valor(404, e)
 
-@router.delete("/task-types/{type_id}", summary="Eliminar tipo de tarea", deprecated=True)
+@router.delete("/task-types/{type_id}", summary="Eliminar tipo de tarea", deprecated=True, include_in_schema=False)
 def delete_task_type(type_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("org.administrar"))):
     enforce_abac(db, user, "task_type", type_id, action="delete")
     try:
@@ -212,26 +212,28 @@ def update_alert_config(alert_type: str, payload: AlertConfigUpdate, db: Session
 # `task_types`, que no lee ningún servicio (las tareas usan `issue_types` por
 # proyecto), y `/vacation-policies` edita `vacation_policies`, que tampoco lee
 # nadie. Se mantienen por compatibilidad de la API, marcados `deprecated`.
-@router.get("/rate-tables", summary="Tablas de tarifas", deprecated=True)
+# D-08 (30-11-2026): además fuera de OpenAPI (alias obsoletos sin llamadas del
+# frontend; ver docs/integraciones/RUTAS_OBSOLETAS.md).
+@router.get("/rate-tables", summary="Tablas de tarifas", deprecated=True, include_in_schema=False)
 def get_rate_tables(db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.rrhh"))):
     return APIListResponse.ok(items=_svc.list_rate_tables(db))
 
-@router.post("/rate-tables", summary="Crear tabla de tarifas", deprecated=True)
+@router.post("/rate-tables", summary="Crear tabla de tarifas", deprecated=True, include_in_schema=False)
 def create_rate_table(payload: RateTableIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_svc.create_rate_table(payload.model_dump(), db))
 
-@router.post("/rate-tables/{table_id}/entries", summary="Añadir tarifa", deprecated=True)
+@router.post("/rate-tables/{table_id}/entries", summary="Añadir tarifa", deprecated=True, include_in_schema=False)
 def add_rate_entry(table_id: str, payload: RateEntryIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_svc.add_rate_entry(table_id, payload.model_dump(), db))
 
-@router.patch("/rate-tables/{table_id}/entries/{entry_id}", summary="Actualizar tarifa", deprecated=True)
+@router.patch("/rate-tables/{table_id}/entries/{entry_id}", summary="Actualizar tarifa", deprecated=True, include_in_schema=False)
 def update_rate_entry(table_id: str, entry_id: str, payload: RateEntryIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     try:
         return APIResponse.ok(data=_svc.update_rate_entry(table_id, entry_id, payload.model_dump(), db))
     except _svc.NotFoundError as e:
         raise desde_valor(404, e)
 
-@router.delete("/rate-tables/{table_id}/entries/{entry_id}", summary="Eliminar tarifa", deprecated=True)
+@router.delete("/rate-tables/{table_id}/entries/{entry_id}", summary="Eliminar tarifa", deprecated=True, include_in_schema=False)
 def delete_rate_entry(table_id: str, entry_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("org.administrar"))):
     enforce_abac(db, user, "rate_entry", entry_id, action="delete")
     try:
@@ -239,7 +241,7 @@ def delete_rate_entry(table_id: str, entry_id: str, db: Session = Depends(get_db
     except _svc.NotFoundError as e:
         raise desde_valor(404, e)
 
-@router.delete("/rate-tables/{table_id}", summary="Eliminar tabla de tarifas", deprecated=True)
+@router.delete("/rate-tables/{table_id}", summary="Eliminar tabla de tarifas", deprecated=True, include_in_schema=False)
 def delete_rate_table(table_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("org.administrar"))):
     enforce_abac(db, user, "rate_table", table_id, action="delete")
     try:
@@ -250,22 +252,22 @@ def delete_rate_table(table_id: str, db: Session = Depends(get_db), user: User =
 
 # ── Vacation policies ─────────────────────────────────────────────────────────
 
-@router.get("/vacation-policies", summary="Políticas de vacaciones", deprecated=True)
+@router.get("/vacation-policies", summary="Políticas de vacaciones", deprecated=True, include_in_schema=False)
 def get_vacation_policies(db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("personas.config"))):
     return APIListResponse.ok(items=_svc.list_vacation_policies(db))
 
-@router.post("/vacation-policies", summary="Crear política de vacaciones", deprecated=True)
+@router.post("/vacation-policies", summary="Crear política de vacaciones", deprecated=True, include_in_schema=False)
 def create_vacation_policy(payload: VacationPolicyIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_svc.create_vacation_policy(payload.model_dump(), db))
 
-@router.patch("/vacation-policies/{policy_id}", summary="Actualizar política", deprecated=True)
+@router.patch("/vacation-policies/{policy_id}", summary="Actualizar política", deprecated=True, include_in_schema=False)
 def update_vacation_policy(policy_id: str, payload: VacationPolicyIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
     try:
         return APIResponse.ok(data=_svc.update_vacation_policy(policy_id, payload.model_dump(), db))
     except _svc.NotFoundError as e:
         raise desde_valor(404, e)
 
-@router.delete("/vacation-policies/{policy_id}", summary="Eliminar política", deprecated=True)
+@router.delete("/vacation-policies/{policy_id}", summary="Eliminar política", deprecated=True, include_in_schema=False)
 def delete_vacation_policy(policy_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("org.administrar"))):
     enforce_abac(db, user, "vacation_policy", policy_id, action="delete")
     try:

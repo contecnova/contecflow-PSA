@@ -12,7 +12,7 @@ import React, { useState } from 'react';
 import type { CSSProperties } from 'react';
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
-import { Buscador, useDialogo, Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Pulsable, TablaSimple, Textarea, IconButton, Cargando } from '../components/ui'
+import { Buscador, Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Pulsable, TablaSimple, Textarea, IconButton, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -213,31 +213,25 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portfolio-dashboard', portfolioId] }),
     onError: (e: unknown) => toast.error(extractErr(e, t('portfolio_ui.error_quitar'))),
   });
-  // Con AddProjectModal abierto encima, cede Esc y foco a ese dialogo.
-  const dialogRef = useDialogo<HTMLDivElement>(Boolean(portfolioId) && !(showAddProject && dash), onClose);
-
-  if (!portfolioId) return null;
-
+  // D-36 (duplicados, 30-11-2026): `Modal` del kit (`lg`; la tabla se desplaza en
+  // horizontal). Antes un `role="dialog"` propio de 960 px. Con AddProjectModal
+  // encima, Esc y foco son de ese diálogo (pila de diálogos del kit).
   return (
     <>
-    <div className="pf-capa" role="presentation" onMouseDown={onClose}>
-      <div className="pf-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-dashboard-title" onMouseDown={e => e.stopPropagation()}>
+    <Modal open={Boolean(portfolioId)} onClose={onClose} size="lg" avisarSinGuardar={false}
+      title={dash?.portfolio_name || t('portfolio_ui.cargando_panel')}
+      subtitle={dash ? <>
+        {t('portfolio_ui.n_proyectos', { n: dash.project_count })} · {ESTADOS[dash.status] ? t(ESTADOS[dash.status].label) : dash.status}
+      </> : undefined}>
         {isLoading && <Cargando texto={t('portfolio_ui.cargando_panel')} />}
-        {dash && <>
-          {/* Header */}
+        {dash && <div className="pf-cuerpo">
+          {/* Acciones */}
           <div className="pf-panel-cabecera">
-            <div className="u-min0">
-              <h2 className="pf-panel-titulo" id="portfolio-dashboard-title">{dash.portfolio_name}</h2>
-              <div className="pf-panel-sub">
-                {t('portfolio_ui.n_proyectos', { n: dash.project_count })} · {ESTADOS[dash.status] ? t(ESTADOS[dash.status].label) : dash.status}
-              </div>
-            </div>
             <div className="u-row-center-8">
               <FiltroTipoDeCliente value={tipoCliente} onChange={setTipoCliente} />
               <Button icon={<Plus />} onClick={() => setShowAddProject(true)}>
                 {t('portfolio.anadir_proyecto')}
               </Button>
-              <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose}><X aria-hidden /></IconButton>
             </div>
           </div>
 
@@ -342,9 +336,8 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
             </div>
           </Card>
           )}
-        </>}
-      </div>
-    </div>
+        </div>}
+    </Modal>
       {/* Fuera de la capa: un clic en su fondo no debe cerrar también el panel. */}
       {showAddProject && dash && (
         <AddProjectModal

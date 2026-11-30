@@ -281,19 +281,37 @@ def marcar_ci(db: Session, org, ci_id: str, exposicion: Optional[str], usuario=N
 
 
 # ── Vistas guardadas ─────────────────────────────────────────────────────────
+# D-20 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): las vistas de la lista de
+# vulnerabilidades son filas de `saved_filters` (la tabla única de vistas guardadas) con
+# `entity_type = "cmdb_software"`; antes, `sw_saved_views` (copiada con los mismos ids). La
+# disposición va en `config` (`surface`, `group_by`, `filters`, `columns`); la persona es
+# `created_by` y compartir, `is_shared`. Misma API y misma respuesta que antes.
+
+def _vistas_q(db, org):
+    from app.models.epics import SavedFilter
+    from app.services.vistas_guardadas import AMBITO_CMDB_SOFTWARE
+    q = db.query(SavedFilter).filter(SavedFilter.entity_type == AMBITO_CMDB_SOFTWARE,
+                                     SavedFilter.is_active.is_(True))
+    return q.filter(SavedFilter.organization_id == org) if org else q
+
 
 def _vista_dict(v, usuario_id) -> dict:
-    return {"id": v.id, "name": v.name, "surface": v.surface, "group_by": v.group_by,
-            "filters": calc._json(v.filters, {}) or {}, "columns": calc._json(v.columns, []) or [],
-            "shared": bool(v.shared), "owner_user_id": v.owner_user_id, "mine": v.owner_user_id == usuario_id}
+    from app.services.vistas_guardadas import config_de
+    cfg = config_de(v)
+    filtros = cfg.get("filters")
+    columnas = cfg.get("columns")
+    return {"id": v.id, "name": v.name, "surface": cfg.get("surface"), "group_by": cfg.get("group_by"),
+            "filters": filtros if isinstance(filtros, dict) else {},
+            "columns": columnas if isinstance(columnas, list) else [],
+            "shared": bool(v.is_shared), "owner_user_id": v.created_by, "mine": v.created_by == usuario_id}
 
 
 def vistas(db: Session, org, usuario) -> list[dict]:
     from sqlalchemy import or_
-    from app.models.cmdb_riesgo import SavedVulnView
-    filas = (calc._q(db, SavedVulnView, org)
-             .filter(or_(SavedVulnView.owner_user_id == usuario.id, SavedVulnView.shared.is_(True)))
-             .order_by(SavedVulnView.name).all())
+    from app.models.epics import SavedFilter
+    filas = (_vistas_q(db, org)
+             .filter(or_(SavedFilter.created_by == usuario.id, SavedFilter.is_shared.is_(True)))
+             .order_by(SavedFilter.name).all())
     return [_vista_dict(v, usuario.id) for v in filas]
 
 
@@ -315,57 +333,73 @@ def _validar_vista(d: dict) -> dict:
     if "filters" in d:
         if not isinstance(d["filters"] or {}, dict):
             raise error(422, "swr_ajuste_no_valido", campo="filters")
-        salida["filters"] = json.dumps({str(k)[:40]: str(v)[:200] for k, v in (d["filters"] or {}).items()
-                                        if v not in (None, "")})
+        salida["filters"] = {str(k)[:40]: str(v)[:200] for k, v in (d["filters"] or {}).items()
+                             if v not in (None, "")}
     if "columns" in d:
         cols = d["columns"] or []
         if not isinstance(cols, list) or any(c not in COLUMNAS for c in cols):
             raise error(422, "swr_ajuste_no_valido", campo="columns")
-        salida["columns"] = json.dumps(list(dict.fromkeys(cols)))
+        salida["columns"] = list(dict.fromkeys(cols))
     if "shared" in d:
         salida["shared"] = bool(d["shared"])
     return salida
 
 
+def _aplicar_vista(v, datos: dict) -> None:
+    from app.services.vistas_guardadas import config_de, poner_config
+    cfg = config_de(v)
+    for k, val in datos.items():
+        if k == "name":
+            v.name = val
+        elif k == "shared":
+            v.is_shared = val
+        else:
+            cfg[k] = val
+    poner_config(v, cfg)
+
+
 def vista(db, org, id_):
-    from app.models.cmdb_riesgo import SavedVulnView
-    v = calc._q(db, SavedVulnView, org).filter(SavedVulnView.id == id_).first() if id_ else None
+    from app.models.epics import SavedFilter
+    v = _vistas_q(db, org).filter(SavedFilter.id == id_).first() if id_ else None
     if v is None:
         raise error(404, "swr_vista_no_encontrada")
     return v
 
 
 def crear_vista(db: Session, org, datos: dict, usuario) -> dict:
-    from app.models.cmdb_riesgo import SavedVulnView
+    from app.models.epics import SavedFilter
+    from app.services.vistas_guardadas import AMBITO_CMDB_SOFTWARE
     if "name" not in datos:
         raise error(422, "sw_nombre_obligatorio")
-    v = SavedVulnView(organization_id=org, owner_user_id=usuario.id, **_validar_vista(datos))
+    v = SavedFilter(organization_id=org, entity_type=AMBITO_CMDB_SOFTWARE, nql_query="", is_active=True,
+                    is_shared=False, created_by=usuario.id, name="")
+    _aplicar_vista(v, {"surface": None, "group_by": None, "filters": {}, "columns": [], **_validar_vista(datos)})
     db.add(v)
     db.flush()
-    if v.shared:
+    if v.is_shared:
         audit_log(db, usuario, "CREATE", "sw_saved_view", v.id, v.name, new_values=_vista_dict(v, usuario.id))
     return _vista_dict(v, usuario.id)
 
 
 def cambiar_vista(db: Session, org, id_: str, datos: dict, usuario) -> dict:
     v = vista(db, org, id_)
-    if v.owner_user_id != usuario.id:
+    if v.created_by != usuario.id:
         raise error(403, "swr_vista_ajena")
     antes = _vista_dict(v, usuario.id)
-    for k, val in _validar_vista(datos).items():
-        setattr(v, k, val)
+    _aplicar_vista(v, _validar_vista(datos))
     db.flush()
-    if v.shared or antes["shared"]:
+    if v.is_shared or antes["shared"]:
         audit_log(db, usuario, "UPDATE", "sw_saved_view", v.id, v.name, old_values=antes,
                   new_values=_vista_dict(v, usuario.id))
     return _vista_dict(v, usuario.id)
 
 
 def borrar_vista(db: Session, org, id_: str, usuario) -> None:
+    """Borrado físico, como antes (D-20 no cambia la retención de las vistas de vulnerabilidades)."""
     v = vista(db, org, id_)
-    if v.owner_user_id != usuario.id:
+    if v.created_by != usuario.id:
         raise error(403, "swr_vista_ajena")
-    if v.shared:
+    if v.is_shared:
         audit_log(db, usuario, "DELETE", "sw_saved_view", v.id, v.name)
     db.delete(v)
     db.flush()

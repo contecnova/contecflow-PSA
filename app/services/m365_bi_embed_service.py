@@ -13,7 +13,6 @@ y con fallback sync para operaciones de larga duración.
 """
 from __future__ import annotations
 
-from app.core.celdas_seguras import fila_segura
 
 import io
 import json
@@ -472,48 +471,6 @@ def create_sharepoint_page_with_bi(
 
 # ── Excel export ──────────────────────────────────────────────────────────────
 
-def _openpyxl():
-    """Los tres nombres de openpyxl que hacen falta, o un 500 con motivo."""
-    try:
-        from openpyxl import Workbook  # type: ignore
-        from openpyxl.styles import Font, PatternFill, Alignment  # type: ignore
-        from openpyxl.utils import get_column_letter  # type: ignore
-    except ImportError as exc:
-        raise error(500, "dependencia_no_instalada", detail="openpyxl no instalado", paquete="openpyxl") from exc
-    return Workbook, Font, PatternFill, Alignment, get_column_letter
-
-
-def _escribir_hoja(ws, cabecera: list[str], filas, *, si_vacia: Optional[list] = None) -> None:
-    """Escribe una hoja: cabecera con estilo, filas, y anchos calculados.
-
-    Auditoría 2026-09 (hallazgo 18): las cuatro hojas de este libro repetían
-    exactamente esto —cabecera, bucle de filas, autoajuste— y eso era la mitad
-    de la complejidad de `export_dashboard_excel`. Una hoja es una hoja; lo que
-    cambia entre ellas son los datos, no la forma de escribirlos.
-
-    `si_vacia` es la fila que se pone cuando no hay ninguna. Sin ella una hoja
-    vacía se lee como un fallo del informe, y no lo es.
-    """
-    _, Font, PatternFill, Alignment, get_column_letter = _openpyxl()
-
-    ws.append(cabecera)
-    for celda in ws[ws.max_row]:
-        celda.font = Font(bold=True, color="FFFFFF")
-        celda.fill = PatternFill("solid", fgColor="0078D4")
-        celda.alignment = Alignment(horizontal="center")
-
-    escritas = 0
-    for fila in filas:
-        ws.append(fila_segura(fila))
-        escritas += 1
-    if escritas == 0 and si_vacia is not None:
-        ws.append(fila_segura(si_vacia))
-
-    for columna in ws.columns:
-        ancho = max((len(str(c.value or "")) for c in columna), default=8)
-        ws.column_dimensions[get_column_letter(columna[0].column)].width = min(ancho + 4, 40)
-
-
 def export_dashboard_excel(
     db: Session,
     *,
@@ -527,59 +484,48 @@ def export_dashboard_excel(
 
     Hojas: Resumen (KPIs recientes), Forecast, Anomalías y Overrun. Devuelve un
     `BytesIO` en memoria; quien llama lo manda como `StreamingResponse`.
+
+    D-22 (30-11-2026): el libro lo escribe el exportador único (`libro_xlsx`): una hoja es una
+    hoja, y la cabecera, los anchos y la neutralización de fórmulas son los de todo el producto.
     """
-    Workbook, Font, _PatternFill, _Alignment, _get_column_letter = _openpyxl()
+    from app.services.analitica.salida.exportar import HojaDeLibro, libro_xlsx
 
-    wb = Workbook()
     ahora = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-    ws_sum = wb.active
-    ws_sum.title = "Resumen"
-    ws_sum.append([f"{NOMBRE_DEL_PRODUCTO} BI – Dashboard Export"])
-    ws_sum["A1"].font = Font(bold=True, size=14)
-    ws_sum.append([f"Dashboard: {dashboard_id}"])
-    ws_sum.append([f"Organización: {org_id or 'global'}"])
-    ws_sum.append([f"Generado: {ahora}"])
-    ws_sum.append([])
-
     forecast_data = bi_svc.ml_forecast_revenue(db, organization_id=org_id, months_ahead=6)
-    _escribir_hoja(
-        ws_sum, ["Mes", "Revenue", "Coste", "Horas"],
+
+    hojas = [HojaDeLibro(
+        "Resumen", ["Mes", "Revenue", "Coste", "Horas"],
         ([r.get("month"), r.get("revenue"), r.get("cost"), r.get("hours")]
          for r in forecast_data.get("history") or []),
-    )
+        preambulo=[[f"{NOMBRE_DEL_PRODUCTO} BI – Dashboard Export"], [f"Dashboard: {dashboard_id}"],
+                   [f"Organización: {org_id or 'global'}"], [f"Generado: {ahora}"], []],
+    )]
 
     if include_forecast:
-        _escribir_hoja(
-            wb.create_sheet("Forecast"),
-            ["Mes", "Revenue Previsto", "Banda Inferior", "Banda Superior"],
+        hojas.append(HojaDeLibro(
+            "Forecast", ["Mes", "Revenue Previsto", "Banda Inferior", "Banda Superior"],
             ([r.get("month"), r.get("predicted_revenue"), r.get("lower_bound"), r.get("upper_bound")]
              for r in forecast_data.get("forecast") or []),
-        )
+        ))
 
     if include_anomalies:
         anomalias = bi_svc.ml_detect_revenue_anomalies(db, organization_id=org_id, z_threshold=2.0)
-        _escribir_hoja(
-            wb.create_sheet("Anomalías"),
-            ["Mes", "Revenue", "Z-Score", "Dirección", "Severidad"],
+        hojas.append(HojaDeLibro(
+            "Anomalías", ["Mes", "Revenue", "Z-Score", "Dirección", "Severidad"],
             ([a.get("month"), a.get("revenue"), a.get("z_score"), a.get("direction"), a.get("severity")]
              for a in anomalias.get("items") or []),
-        )
+        ))
 
     if include_overrun:
         overrun = bi_svc.ml_predict_project_overrun_lgbm(db, organization_id=org_id)
-        _escribir_hoja(
-            wb.create_sheet("Overrun Predicciones"),
-            ["Proyecto", "Probabilidad Overrun", "Nivel Riesgo"],
+        hojas.append(HojaDeLibro(
+            "Overrun Predicciones", ["Proyecto", "Probabilidad Overrun", "Nivel Riesgo"],
             ([p.get("project_name") or p.get("project_id"), p.get("overrun_probability"), p.get("risk_level")]
              for p in overrun.get("predictions") or []),
             si_vacia=["(sin datos de proyectos suficientes)", None, None],
-        )
+        ))
 
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf
+    return io.BytesIO(libro_xlsx(hojas))
 
 
 def _rtf_escape(text: str) -> str:

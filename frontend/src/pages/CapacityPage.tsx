@@ -252,7 +252,7 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
             draggable
             role="button"
             tabIndex={0}
-            className="cap-plan"
+            className="ui-chip cap-plan"
             onDragStart={e => {
               e.stopPropagation()
               e.dataTransfer.setData('application/json', JSON.stringify({ planId: plan.id }))

@@ -11,7 +11,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.schemas.alerts import AlertOut
-from app.services.pagination_service import paginate_query
+from app.core.paginacion import paginar_y_exponer
 from app.services.alert_service import (
     get_alerts_query,
     mark_alert_read,
@@ -36,7 +36,8 @@ def list_alerts(
     current_user: User = Depends(get_current_user),
 ):
     q = get_alerts_query(db, resolved, severity, current_user)
-    items, total, _ = paginate_query(q, page, page_size, response)
+    _pagina = paginar_y_exponer(q, page, page_size, response, "alerts")
+    items, total = _pagina.items, _pagina.total
     # Revisión 2026-11: la unidad de cada tipo sale de su configuración (antes la pantalla
     # ponía € a los presupuestos, que son %, y % a los plazos, que son días).
     from app.services.alert_service import unidades_por_tipo

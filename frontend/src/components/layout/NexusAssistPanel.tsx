@@ -51,9 +51,10 @@ interface ChatMessage {
   pregunta?: string
 }
 
-/** Los mensajes guardados de una conversación, sin los de herramientas (no se pintan). */
+/** Los mensajes guardados de una conversación, sin los de herramientas (no se pintan). 30-11-2026: con sus
+ *  citas guardadas (sin extracto; el enlace abre lo citado con el permiso de ahora). */
 const mensajesDe = (c: Conversacion): ChatMessage[] =>
-  c.messages.flatMap(m => (m.role === 'tool' ? [] : [{ id: m.id, role: m.role, content: m.content, created_at: m.created_at }]))
+  c.messages.flatMap(m => (m.role === 'tool' ? [] : [{ id: m.id, role: m.role, content: m.content, created_at: m.created_at, citas: m.citas ?? [] }]))
 
 interface Props {
   open: boolean

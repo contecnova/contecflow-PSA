@@ -282,7 +282,7 @@ def test_35_el_informe_programado_va_un_mensaje_por_destinatario(monkeypatch):
 
 def test_35_el_pdf_bi_es_el_generador_tabular_comun(monkeypatch):
     from app.services import bi_report_delivery_service as bi
-    from app.services import report_pdf
+    from app.services import report_pdf_service as report_pdf
 
     llamadas = []
     original = report_pdf.generate_report_pdf

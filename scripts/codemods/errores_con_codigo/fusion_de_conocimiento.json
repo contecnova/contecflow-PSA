@@ -16,9 +16,9 @@
    "zh": "评价只能是 1（有用）或 -1（没用）"
   },
   "documento_sin_marca": {
-   "es": "No se ha podido poner la marca de agua a este PDF (¿cifrado o dañado?): no se entrega sin ella",
-   "en": "This PDF could not be watermarked (encrypted or damaged?): it is not delivered without it",
-   "zh": "无法为此 PDF 添加水印（可能已加密或损坏）：没有水印不予下载"
+   "es": "No se ha podido poner la marca de agua a este fichero (PDF cifrado o dañado, o imagen u ofimática sin conversor): no se entrega sin ella",
+   "en": "This file could not be watermarked (encrypted or damaged PDF, or an image or office file without a converter): it is not delivered without it",
+   "zh": "无法为此文件添加水印（PDF 已加密或损坏，或图片、办公文档没有转换器）：没有水印不予下载"
   }
  }
 }

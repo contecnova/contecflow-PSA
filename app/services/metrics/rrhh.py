@@ -1,11 +1,9 @@
 """RRHH metrics: absences_by_type, absences_by_person, absences_by_month."""
 from datetime import date
 from typing import Optional
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.resources import Absence, AbsenceStatus
-from app.models.user import User
 from ._registro import register_metric
 
 

@@ -37,7 +37,6 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.errores import ErrorDeDominio
 from app.models.user import User, UserRole
 from app.core.codigos_de_error import error
 

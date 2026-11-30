@@ -13,7 +13,6 @@ from app.models.collaboration import (
 )
 from app.core.timeutil import utcnow
 from app.services.collaboration._permissions import _org
-from app.core.errores import ErrorDeDominio
 
 from app.services.collaboration.workspaces._comun import _usuarios_por_id
 from app.core.codigos_de_error import error

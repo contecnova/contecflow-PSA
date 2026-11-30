@@ -61,6 +61,9 @@ class AIMessage(Base):
     content         = Column(Text, nullable=False)
     tool_calls      = Column(Text, nullable=True)              # JSON: list of tool calls made
     tool_results    = Column(Text, nullable=True)              # JSON: results from tools
+    # 30-11-2026 (migración 233, docs/DOCUMENTOS.md §27.4.1): citas [n] del índice común que usa la respuesta
+    # (JSON, sin extracto), para que salgan al recuperar la conversación del historial.
+    citas           = Column(Text, nullable=True)
     tokens_used     = Column(Integer, default=0)
     latency_ms      = Column(Integer, default=0)
     created_at      = Column(DateTime(timezone=True), server_default=func.now())

@@ -23,7 +23,6 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.ai_governance import AIGuardrailPolicyModel
 from app.models.ai_governance import AIGuardrailAuditLog
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger("contecflow.ai.governance")

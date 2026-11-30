@@ -286,7 +286,7 @@ def ml_forecast_prophet(
     periods: int = 6,
     frequency: str = "MS",
 ) -> dict[str, Any]:
-    """Time-series forecast using Prophet (falls back to linear regression if Prophet unavailable).
+    """Time-series forecast por el motor analítico (Prophet si está; si no, Holt). D-23.
 
     Args:
         metric_key: 'revenue' | 'cost' | 'hours'
@@ -296,48 +296,40 @@ def ml_forecast_prophet(
     history = _month_series(db, organization_id, months_history=24)
     values = [float(m.get(metric_key, 0) or 0) for m in history]
     dates = [m["month"] + "-01" for m in history]
+    last_month = history[-1]["month"] if history else datetime.now(timezone.utc).strftime("%Y-%m")
 
-    try:
-        from prophet import Prophet  # type: ignore
-        import pandas as pd  # type: ignore
+    # D-23 (DUPLICADOS.md, 30-11-2026): la previsión es la ÚNICA del motor analítico
+    # (`analitica/explicar/proyeccion.proyectar_serie`, Prophet si está instalado y
+    # ajusta; si no, Holt) con sus bandas comunes (±1,96·σ de los residuos). Antes
+    # había aquí un Prophet propio (estacionalidad multiplicativa y bandas del
+    # modelo) con respaldo de regresión lineal y bandas de ±15 %.
+    def _etiqueta(n: int) -> str:
+        if frequency in ("MS", "M"):
+            return _next_month_label(last_month, n)
+        from datetime import date as _date, timedelta as _td
+        base = _date.fromisoformat(dates[-1]) if dates else datetime.now(timezone.utc).date()
+        return (base + _td(days=(7 if frequency.upper().startswith("W") else 1) * n)).isoformat()
 
-        df = pd.DataFrame({"ds": pd.to_datetime(dates), "y": values})
-        # Suppress Prophet console output
-        import logging
-        logging.getLogger("prophet").setLevel(logging.WARNING)
-        logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
-
-        model = Prophet(seasonality_mode="multiplicative", yearly_seasonality=True, weekly_seasonality=False)
-        model.fit(df)
-        future = model.make_future_dataframe(periods=periods, freq=frequency)
-        forecast = model.predict(future)
-        tail = forecast.tail(periods)[["ds", "yhat", "yhat_lower", "yhat_upper"]]
-
-        result_periods = []
-        for _, row in tail.iterrows():
-            result_periods.append({
-                "period": str(row["ds"])[:10][:7],
-                "predicted": round(max(0.0, float(row["yhat"])), 2),
-                "lower_bound": round(max(0.0, float(row["yhat_lower"])), 2),
-                "upper_bound": round(max(0.0, float(row["yhat_upper"])), 2),
-            })
-        engine = "prophet"
-    except Exception:
-        # Auditoria 2026-11: solo se cubria ImportError; un Prophet instalado sin
-        # backend de Stan (AttributeError 'stan_backend') daba 500 en vez de usar
-        # el respaldo. Cualquier fallo del motor cae a la regresion lineal.
-        logging.getLogger(__name__).warning("Prophet no disponible; regresion lineal", exc_info=True)
-        # Fallback: enhanced linear regression
+    if len(values) >= 2:
+        from app.services.analitica.explicar.proyeccion import proyectar_serie
+        r = proyectar_serie(values, periods, metodo="prophet", fechas=dates, freq=frequency, suelo=0.0)
+        result_periods = [{
+            "period": _etiqueta(i),
+            "predicted": round(max(0.0, p), 2),
+            "lower_bound": round(max(0.0, lo), 2),
+            "upper_bound": round(max(0.0, hi), 2),
+        } for i, (p, lo, hi) in enumerate(zip(r["prevision"], r["inferior"], r["superior"]), start=1)]  # noqa: B905
+        # «…_fallback» cuando no se pudo usar Prophet (lo lee la salud del modelo).
+        engine = "prophet" if r["metodo"] == "prophet" else f"{r['metodo']}_fallback"
+    else:
+        # Sin historia suficiente para el motor: tendencia lineal común (suelo 0).
         pred = _linear_regression_forecast(values, periods)
-        result_periods = []
-        last_month = history[-1]["month"] if history else datetime.now(timezone.utc).strftime("%Y-%m")
-        for i, v in enumerate(pred, start=1):
-            result_periods.append({
-                "period": _next_month_label(last_month, i),
-                "predicted": round(max(0.0, v), 2),
-                "lower_bound": round(max(0.0, v * 0.85), 2),
-                "upper_bound": round(max(0.0, v * 1.15), 2),
-            })
+        result_periods = [{
+            "period": _etiqueta(i),
+            "predicted": round(max(0.0, v), 2),
+            "lower_bound": round(max(0.0, v * 0.85), 2),
+            "upper_bound": round(max(0.0, v * 1.15), 2),
+        } for i, v in enumerate(pred, start=1)]
         engine = "linear_regression_fallback"
 
     return {

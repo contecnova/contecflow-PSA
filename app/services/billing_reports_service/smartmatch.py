@@ -14,7 +14,6 @@ from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.models.user import User
 from app.models.task import Task
 from app.models.resources import UserSkill
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 

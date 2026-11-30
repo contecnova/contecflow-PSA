@@ -3,7 +3,7 @@ cmdb_3d_service.py — CMDB 3D dependency mapping and Asset-CMDB impact linking.
 
 Provides:
   - 3D graph data for dependency visualization (nodes with x,y,z positions)
-  - Blast radius calculation from a CI (Configuration Item)
+  - Blast radius (forma 3D del recorrido unico de cmdb_relation_service)
   - Asset ↔ CMDB CI linking with impact propagation
   - Impact path tracing (which assets/services are affected by a CI failure)
 """
@@ -134,47 +134,40 @@ def get_3d_graph(
 def calculate_blast_radius(
     db: Session,
     *,
-    org_id: Optional[str],
+    current_user,
     ci_id: str,
     max_depth: int = 5,
 ) -> dict[str, Any]:
-    """Calculate which CIs/services are impacted if ci_id fails."""
-    graph = get_3d_graph(db, org_id=org_id)
-    edges = graph["edges"]
-    nodes_map = {n["id"]: n for n in graph["nodes"]}
+    """Que CIs caen si falla `ci_id`, con la forma de la vista 3D.
 
-    # BFS from ci_id following dependency edges (what depends ON this CI)
-    # Auditoria 2026-11-22 (A-SD20): iba al reves (de origen a destino). En
-    # `A depends_on B` el que depende es el ORIGEN: si cae B, cae A. Se recorre
-    # de destino a origen y con los mismos tipos que el analisis de impacto de
-    # `cmdb_relation_service.get_ci_impact_payload`, para que los dos digan lo mismo.
-    tipos_de_impacto = {"depends_on", "hosts", "part_of"}
-    adj: dict[str, list[str]] = {}
-    for e in edges:
-        if e.get("type") in tipos_de_impacto:
-            adj.setdefault(e["target"], []).append(e["source"])
+    D-14 (duplicados, 30-11-2026): un solo recorrido de impacto, el de
+    `cmdb_relation_service.get_ci_impact_payload` (destino -> origen por
+    `depends_on`/`hosts`/`part_of`, acotado al usuario). Antes este servicio
+    recorria su propio grafo de 200 nodos ordenados por nombre: con una CMDB
+    mayor los CIs de mas alla del 200 no salian nunca. Aqui solo se da la forma
+    que espera la pantalla 3D (`impacted_cis` con `impact_depth`).
+    """
+    from app.services.service_desk.cmdb_relation_service import get_ci_impact_payload
+    from app.models.service_desk import ConfigurationItem
 
-    visited: set[str] = set()
-    queue = [(ci_id, 0)]
-    impacted = []
-
-    while queue:
-        node_id, depth = queue.pop(0)
-        if node_id in visited or depth > max_depth:
-            continue
-        visited.add(node_id)
-        if node_id != ci_id:
-            info = nodes_map.get(node_id, {"id": node_id, "name": node_id, "type": "unknown"})
-            impacted.append({**info, "impact_depth": depth})
-        for neighbor in adj.get(node_id, []):
-            if neighbor not in visited:
-                queue.append((neighbor, depth + 1))
-
+    impacto = get_ci_impact_payload(db, current_user, ci_id, max_depth=max_depth)
+    raiz = db.get(ConfigurationItem, ci_id)
     return {
         "ci_id": ci_id,
-        "ci_name": nodes_map.get(ci_id, {}).get("name", ci_id),
-        "impacted_count": len(impacted),
-        "impacted_cis": impacted,
+        "ci_name": getattr(raiz, "name", None) or ci_id,
+        "impacted_count": impacto["impacted_count"],
+        "impacted_cis": [
+            {
+                "id": i["ci_id"],
+                "name": i["ci_name"],
+                "type": i["ci_type"],
+                "criticality": i.get("criticality"),
+                "relation": i.get("relation"),
+                "impact_depth": i["depth"],
+            }
+            for i in impacto["impacted"]
+        ],
+        "truncated": impacto.get("truncated", False),
         "max_depth_reached": max_depth,
     }
 
@@ -215,6 +208,7 @@ def get_asset_impact(
     *,
     org_id: Optional[str],
     asset_id: str,
+    current_user,
 ) -> dict[str, Any]:
     """Return all CIs linked to an asset and their blast radius."""
     links: list = _get(db, _KEY_ASSET_LINKS, org_id, [])
@@ -222,7 +216,12 @@ def get_asset_impact(
 
     impacts = []
     for link in asset_links:
-        blast = calculate_blast_radius(db, org_id=org_id, ci_id=link["ci_id"])
+        try:
+            blast = calculate_blast_radius(db, current_user=current_user, ci_id=link["ci_id"])
+        except Exception:  # CI borrado o fuera del alcance del usuario
+            logging.getLogger(__name__).debug("get_asset_impact: CI %s sin impacto", link["ci_id"], exc_info=True)
+            blast = {"ci_id": link["ci_id"], "ci_name": link["ci_id"], "impacted_count": 0,
+                     "impacted_cis": [], "truncated": False, "max_depth_reached": 0}
         impacts.append({
             "link": link,
             "blast_radius": blast,

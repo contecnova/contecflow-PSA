@@ -12,7 +12,6 @@ from app.models.billing_reports import AutomationWorkflow
 from app.models.billing_reports import WorkflowExecution
 from app.models.bookings import WorkflowQueueItem
 from sqlalchemy.orm import joinedload
-from app.core.errores import ErrorDeDominio
 
 from app.services.bookings_service.aprovisionamiento import (
     _execute_step_action,
@@ -247,7 +246,6 @@ def _ejecutar_webhook(config: dict, context: dict, step_result: dict, item) -> N
     proxy para sondear la infraestructura desde dentro.
     """
     try:
-        import httpx as _httpx
 
         url = config.get("url")
         if not url:

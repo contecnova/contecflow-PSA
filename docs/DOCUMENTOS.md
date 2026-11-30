@@ -5,7 +5,10 @@
 conocimiento y preguntas con cita, backend) hecha el 30-11-2026, sin probar: §15-§24.** **F3 (pantallas) hecha el 30-11-2026, sin
 probar (tests escritos en `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx`): §25.** **F4 (fusión y retirada
 de duplicados: KB, wiki, lecciones y cuaderno en el índice común; una sola KB; D13; papelera de carpetas; valoración;
-marca de agua) hecha el 30-11-2026, sin probar (tests en `tests/test_fusion_de_conocimiento_f4.py`): §26.** Propuesta, decisiones y plan:
+marca de agua) hecha el 30-11-2026, sin probar (tests en `tests/test_fusion_de_conocimiento_f4.py`): §26.** **F5 (portal, medios
+con cita por segundo, marca de imágenes y ofimática sin descarga directa, serie única de citas en Nexus y NexusAssist,
+ficha de hito, retirada de la compatibilidad, cola `documentos`, docling y texto por idioma; migración 228) hecha el
+30-11-2026, sin probar (tests en `tests/test_gestor_documental_f5.py`): §27.** El gestor queda completo. Propuesta, decisiones y plan:
 [docs/propuestas/GESTOR_DOCUMENTAL.md](propuestas/GESTOR_DOCUMENTAL.md) (opción B, decisiones del usuario del
 30-11-2026). Manual de uso: README §18.5.
 
@@ -256,7 +259,7 @@ Probada sin ejecutar: `test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_a
 - **F2** (índice y preguntas): hecha el 30-11-2026 (§15-§24).
 - **F3** (pantallas): hecha el 30-11-2026 (§25); queda la marca de agua y lo de §25.7.
 - **F4** (fusión): hecha el 30-11-2026 (§26).
-- **F5**: portal y medios.
+- **F5** (portal, medios y cierre): hecha el 30-11-2026 (§27).
 - **Abierto**: `documentos.ver` en las rutas de siempre (hoy sin capacidad, como antes); favoritos (no entran en F1).
 
 ---
@@ -435,6 +438,13 @@ escritura con guarda en `tests/test_guardas_deniegan.py`.
   por él: `kb_sugerencias` (vector del artículo y consulta), `kb_calidad._vector`, `lecciones._vector`,
   `ai_modules/_base` (KB de IA y su búsqueda), `incident_intelligence_service._embed_text` y
   `semantic_classifier._encode_single`. Test: `test_ESTRUCTURAL_un_solo_servicio_de_vectores`.
+- **Una similitud coseno (D-31 de DUPLICADOS.md, 30-11-2026):** `vectores.coseno`. Delegan en ella
+  `semantic_classifier._cosine` (motor de asignación) e `incident_intelligence_service._cosine_similarity`
+  (misma aritmética). El respaldo sin modelo de la inteligencia de incidentes (trigramas de caracteres con hash
+  fijo, 256 dimensiones) es `vectores.trigramas` / `codificar_uno_o_trigramas`: determinista entre procesos, solo
+  para comparar textos entre sí, nunca guardable junto a los del índice. El TF-IDF del motor de asignación **no**
+  es un duplicado: es el modelo local de respaldo del propio servicio (`modelo_local` → `_get_model`). Test:
+  `tests/test_duplicados_dudosos.py` (`test_ESTRUCTURAL_un_solo_coseno_en_la_app`).
 - Proveedor por empresa: `local` (defecto; `EMBEDDING_MODEL_NAME` con `SEMANTIC_EMBEDDINGS_BACKEND=transformer`) o
   `ia` (OpenAI/Azure/Mistral `/embeddings`, Ollama `/api/embed`; `CONOCIMIENTO_VECTORES_PROVEEDOR_ID` y
   `CONOCIMIENTO_VECTORES_MODELO`). D6: lo que pasa del tope nunca va a un proveedor de vectores externo. La firma se
@@ -756,14 +766,159 @@ Si un día se quiere una tabla, la vía es una vista `documentos_concesiones` (U
 
 ## 26.10 Lo que queda para F5
 
-- Portal: preguntas sobre lo publicado (canal `portal`), incluida la wiki publicada al portal (D10).
-- Medios transcritos con cita por segundo (D11).
-- Marca de agua de imágenes y ofimática, y retirar la descarga presignada directa para lo confidencial.
-- Nexus: numerar las citas de varias llamadas a las herramientas de documentos en una sola serie (hoy cada llamada
-  empieza en [1]); citas también en el panel lateral NexusAssist (no usa herramientas).
-- Ficha de hito con pestaña de documentos (la ruta `/by-client`/`/by-milestone` ya existe).
-- ~~Retirar los atributos de compatibilidad `Document.project_id`/`category`~~: hecho en F5 (§27.6).
-- Cola Celery propia `documentos`; docling (D4); texto completo por idioma.
+Todo hecho en F5 (30-11-2026, §27):
+
+- ~~Portal: preguntas sobre lo publicado (canal `portal`), incluida la wiki publicada al portal (D10)~~: §27.1.
+- ~~Medios transcritos con cita por segundo (D11)~~: §27.2.
+- ~~Marca de agua de imágenes y ofimática, y retirar la descarga presignada directa para lo confidencial~~: §27.3.
+- ~~Nexus: una sola serie de citas; citas en NexusAssist~~: §27.4.
+- ~~Ficha de hito con pestaña de documentos~~: `components/documentos/FichaDeHito.tsx` (cajón con Resumen y Documentos,
+  el mismo `DocumentosDeFicha` sobre `/by-milestone/{id}`; la subida manda `milestone_id` y el proyecto del hito), que se
+  abre con «Documentos» desde cada tarjeta de hito (`MilestoneBillingPage`). No había ficha de hito.
+- ~~Retirar los atributos de compatibilidad `Document.project_id`/`category`~~: §27.6.
+- ~~Cola Celery propia `documentos`; docling (D4); texto completo por idioma~~: §27.4 y §27.5.
+
+---
+
+# Portal, medios y cierre (F5)
+
+**Estado:** hecha el 30-11-2026, sin probar (tests escritos en `tests/test_gestor_documental_f5.py`,
+`tests/test_retirada_compatibilidad_documentos_f5.py` y `frontend/src/__tests__/gestorDocumentalF5.test.tsx`; se
+ejecutan en la prueba general). Decisiones: D10 (portal, solo lo publicado), D11 (medios con el STT propio, nada de
+URL), D4 (docling opcional), D6 (nada por encima del tope a un servicio externo). Es la última fase del gestor.
+
+| Pieza | Dónde |
+|---|---|
+| Migración | `alembic/versions/228_documentos_f5.py` (padre `227_flujos_en_bpm`; **única cabeza**) |
+| Portal | `app/services/conocimiento/portal.py`, `fuentes/portal_documento.py`, `fuentes/wiki.py` (alcance del portal), rutas en `app/api/v1/endpoints/client_portal.py` (`/portal/conocimiento/*`) |
+| Medios | `app/services/conocimiento/medios.py`, `extraer.py` (`es_medio`), `trocear.py` (segundos), `fuentes/documento.py`, modelo `DocumentoTranscripcion` (`app/models/conocimiento.py`), rutas `GET/POST/DELETE /documents/{id}/transcripcion` |
+| Marca de agua | `app/services/documentos/marca_de_agua.py` (`preparar_entrega`, `marcar_imagen`, `a_pdf`, `url_de_descarga`), `documents_service.py` y `endpoints/documents.py` (sin URL directa), `documentos_gestor.py` (descarga marcada) |
+| Nexus | `app/services/ai_chat/tool_execution/documentos.py` (`abrir_serie`, `renumerar`), `agent_loop.py`, `endpoints/ai_chat.py`; NexusAssist: `ai_chat/core_service.py` (`citas_del_indice`, `citas_usadas_en`), `kb_calidad.contexto` (fuentes con `enlace`) |
+| Cola e idioma | `app/core/segundo_plano.py` (`cola_de`, `_sin_cola="planificador"`), `app/worker.py` (`TAREAS_DE_DOCUMENTOS`, `documentos-transcribir`), `app/main.py` (ejecutor «documentos»), `conocimiento/idioma.py`, `vectores_pg.py` (`tsv_idioma`), `buscar.py`, `salud.py` |
+| Pantallas | `pages/portal-client/PortalPreguntarALaDocumentacion.tsx`, `components/documentos/FichaDeHito.tsx`, `FichaDeDocumento.tsx` (reproductor y transcripción), `PreguntarALosDocumentos.tsx` (cita por segundo), `NexusAssistPanel.tsx`, `NexusAgentPage.tsx`, `ConfigDocumentos.tsx` |
+| Errores | `scripts/codemods/errores_con_codigo/documentos_f5.json` (+ `documento_sin_marca` ampliado en `fusion_de_conocimiento.json`) |
+| BPM | `document_media_transcription`, `portal_knowledge_question` (`bpmn_process_service.py` y `frontend/src/pages/bpm/catalogo/`) |
+
+## 27.1 Preguntas en el portal de clientes (D10)
+
+- **Rutas** (sesión del portal, `get_current_client`): `GET /portal/conocimiento/estado` (`{activo}`), `POST
+  /portal/conocimiento/preguntar` `{pregunta, lang?}` (también `@limiter` 20/min por IP), `GET
+  /portal/conocimiento/preguntas` y `POST /portal/conocimiento/preguntas/{id}/valorar` `{valor, comentario?}`.
+- **Qué ve el cliente** (`portal.FUENTES_DEL_PORTAL`): KB **publicada y pública** de su empresa, páginas de wiki con
+  visibilidad `portal`, **publicadas**, activas, de un espacio activo de SUS proyectos o de un espacio de empresa de
+  SU empresa (el mismo `_portal_visible_wiki_filter` que la pantalla del portal) y la fuente nueva
+  **`portal_documento`** (filas de `client_documents` visibles al cliente de SUS proyectos). Nunca documentos del
+  gestor, lecciones ni cuadernos (sus predicados sin persona dan `false()`).
+- **Permisos ANTES de la similitud**: el cliente va en `alcance["cliente_portal"]` y cada adaptador lo convierte en
+  su predicado SQL, dentro de la consulta que ordena (§17). Sin el alcance, la wiki y `portal_documento` no dan nada.
+- **`portal_documento`**: título y descripción; el contenido del fichero solo si `file_url` es un fichero del
+  gestor de la misma empresa **y** su documento es `publico` (si no, el cliente no puede abrir ese fichero y el
+  índice no se lo da a trozos). **Nunca se descarga una URL externa** (SSRF). Se indexa al subirlo
+  (`fuente_cambiada` en `client_portal_service/documentos.upload_document`) y por `pendientes`.
+- **D6**: la misma regla que el resto (`preguntar.responder`, que ahora comparten pantalla, Nexus, MCP y portal):
+  por encima del tope, IA local o extractos. Al cliente no se le devuelven rutas ni ids internos
+  (`portal.CAMPOS_DE_CITA`: sin `enlace`, `version_id` ni `documento_id`); la pantalla abre cada cita en el portal.
+- **Idioma**: el de la pantalla del portal (`lang`) o la ficha del cliente; los textos de respuesta (abstención,
+  extractos, citas, niveles, segundo) tienen los 8 idiomas del portal (`textos_de_salida_conocimiento.py`). Abstención
+  propia del portal: «No encuentro información suficiente en lo publicado para ti…».
+- **Límites**: `CONOCIMIENTO_PORTAL_ACTIVO` (403 `conocimiento_portal_desactivado`), ritmo por usuario del portal
+  `CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO` (429), gasto diario propio y el interruptor del Gobierno de IA.
+- **Registro**: `conocimiento_preguntas` con canal `portal`, `client_user_id` (columna nueva) y `user_id` vacío;
+  `CONOCIMIENTO_PREGUNTA`/`CONOCIMIENTO_VALORACION` en la auditoría encadenada (huella y citas, nunca el texto).
+  Abstención y «no útil» → hueco de la KB con origen `indice_portal`.
+
+## 27.2 Vídeo y audio con transcripción propia y cita por segundo (D11)
+
+- **Qué**: las versiones de vídeo o audio subidas al gestor (`extraer.es_medio`: extensión o MIME `audio/*`,
+  `video/*`). Nada de URL ni yt-dlp.
+- **Flujo**: al indexar, un medio sin transcribir crea su fila en `documentos_transcripciones` (`pendiente`) y queda
+  **en espera** visible: `conocimiento_indexados.estado = en_espera` y `documents.estado_indice =
+  transcripcion_pendiente` (no cuenta como intento ni se marca fallido). La transcripción va a la **cola
+  `documentos`** tras confirmar; sin Redis **no** se ejecuta en la petición: la recoge la tarea `documentos-transcribir`
+  (cada 5 min). Hecha → el documento vuelve a «pendiente» y se indexa con sus segmentos.
+- **Proveedores (D6)**: primero lo **local**: `faster-whisper` (extra opcional), el binario `whisper`
+  (`WHISPER_LOCAL_BIN`, salida JSON con segmentos) o un servidor de transcripción compatible con OpenAI en la red
+  propia (`CONOCIMIENTO_STT_URL_LOCAL`, o la dirección de un proveedor **local** del Hub de IA; solo direcciones
+  locales o privadas, sin resolver nombres). Si no hay local y la clasificación efectiva **no pasa** del tope, el STT
+  de la empresa (`STT_PROVIDER` y respaldos; con su tope de gasto y su registro de uso en `voice`); ese solo da texto
+  y los segundos se reparten por longitud (`aproximada = true`, la pantalla lo dice). Si pasa del tope y no hay local:
+  **no se manda a nadie**, estado `sin_proveedor` (`sin_stt_local`), visible; la tarea lo vuelve a mirar.
+- **Estados**: `pendiente`, `en_curso`, `hecha`, `sin_proveedor`, `fallida` (tras `CONOCIMIENTO_REINTENTOS_MAX`),
+  `borrada`. `ffmpeg` (si está) saca el audio mono 16 kHz y la duración.
+- **Cita por segundo**: cada segmento es un bloque con `segundo_ini`/`segundo_fin`; un fragmento va del primero al
+  último de sus segmentos; la cita lleva `segundo` y `segundo_fin` y su enlace es `/documents?doc=…&segundo=N`; la
+  ficha abre el reproductor (`<video>`/`<audio>` con el fichero pedido a la descarga marcada) en ese segundo. En la
+  respuesta escrita: «min. 1:15».
+- **Rutas**: `GET /documents/{id}/transcripcion` (lector; estado y segmentos; queda como vista en el registro de
+  accesos), `POST` (editor: transcribir de nuevo, `TRANSCRIBE_REQUEST`), `DELETE` (administrador: borra segmentos y
+  fragmentos, salvo bloqueo legal 409; `TRANSCRIPT_DELETE`; queda `borrada` y no se vuelve a transcribir sola).
+- **Ajustes**: `CONOCIMIENTO_TRANSCRIBIR`, `CONOCIMIENTO_MEDIO_MB_MAX`, `CONOCIMIENTO_LOTE_TRANSCRIPCION`,
+  `CONOCIMIENTO_STT_URL_LOCAL`.
+
+## 27.3 Marca de agua en imágenes y ofimática; sin descarga directa
+
+- **Imágenes** (PNG, JPEG, WebP, TIFF, BMP, GIF): el mismo texto en diagonal con Pillow, en su formato (`marcada`). SVG
+  no (es código).
+- **Ofimática** (Word, Excel, PowerPoint, OpenDocument, RTF): a PDF con LibreOffice (`DOCUMENTOS_CONVERSOR_OFIMATICA`,
+  sin red, en temporal) y se marca el PDF (`marcada-pdf`; baja como `.pdf`).
+- **Sin marca posible** (sin LibreOffice, conversión fallida, otros formatos): `DOCUMENTOS_MARCA_SIN_CONVERSOR`:
+  `entregar` (defecto, como en F4: sale tal cual con `X-Marca-De-Agua: no-aplicable`, auditado) o `bloquear` (409
+  `documento_sin_marca`). Un PDF que no se puede marcar sigue sin entregarse (409) en los dos casos. Decisión: el
+  defecto mantiene el comportamiento de F4 para no cortar descargas de formatos sin marca (zip, vídeo…); la empresa
+  que lo necesite (TISAX) lo endurece.
+- **Sin descarga directa** para lo que llega al umbral: las respuestas de documentos llevan `requiere_marca` y
+  `download_url`/`s3_url` vacíos (lista, ficha, versiones, subida de versión); no se guarda URL presignada en caché.
+  La entrega local con solo el token del enlace (sin sesión) responde 403 `documento_descarga_directa_no_permitida`.
+  Solo queda `GET /documents/{id}/descarga-marcada` (sesión, ABAC, nivel lector, marca y auditoría).
+
+## 27.4 Nexus, NexusAssist y texto por idioma
+
+- **Una serie de citas por ejecución** de NexusAgent: los dos bucles (`agent_loop.run_tool_use_loop` y el SSE de
+  `ai_chat`) abren la serie en la sesión; `buscar_documentos` y `preguntar_documentos` renumeran: un fragmento ya
+  citado repite número, uno nuevo toma el siguiente, y los `[n]` de la respuesta cambian a la vez. MCP y llamadas
+  sueltas, como antes. La pantalla junta las citas de todos los pasos en un mapa por `n`.
+- **NexusAssist** (sin herramientas): además de la KB (`[KB-n]`, ahora con `fuente` y `enlace`), el prompt lleva
+  hasta 6 fragmentos del índice común (documento, wiki, lección, cuaderno) con el permiso de la persona y **solo los
+  que no pasan del tope** de la IA externa (el proveedor de NexusAssist puede ser externo). La respuesta trae `citas`:
+  las que el texto usa de verdad. `CONOCIMIENTO_NEXUSASSIST_CITAS` lo apaga. Desde el 30-11-2026 también se guardan
+  en el mensaje y salen al recuperar la conversación del historial (§27.4.1).
+- **Texto completo por idioma**: cada fragmento guarda su idioma (`idioma.detectar`: palabras vacías de es, en, pt,
+  fr, de, it; CJK por sus caracteres; si no hay señal, el de la empresa). En PostgreSQL, columna `tsv_idioma` (fuera
+  del modelo, como `tsv`) con la configuración de su idioma (`CONOCIMIENTO_TEXTO_POR_IDIOMA`; la configuración va
+  como parámetro y `CAST` a `regconfig`, nunca concatenada) e índice GIN. La búsqueda une `simple` **o** el idioma de
+  quien busca (`greatest` de los dos rangos): nada de lo que se encontraba deja de encontrarse. Lo anterior a la 228
+  lo rellena por lotes la salud diaria (`rellenar_idioma`, 2000 por pasada).
+
+### 27.4.1 Citas de NexusAssist guardadas en el mensaje (30-11-2026, migración 233)
+
+- **Qué**: columna `ai_messages.citas` (texto JSON, nula; migración `233_citas_de_nexusassist`, autónoma, idempotente,
+  SQLite y PostgreSQL). `POST /ai/chat` guarda en el mensaje del asistente las citas que la respuesta usa
+  (`citas_usadas_en`) con `persist_chat_response(..., citas=)`; `GET /ai/conversations/{id}` las devuelve en cada
+  mensaje (`citas`) y el panel (`NexusAssistPanel.mensajesDe`) las pinta igual que en vivo, pulsables con su enlace.
+- **Sin extracto** (`core_service.CAMPOS_DE_CITA_GUARDADA`): se guarda la referencia (fuente, id, título, versión,
+  página, párrafo, hoja, segundo, fragmento, clasificación) y el enlace, nunca el texto citado. Minimización RGPD: el
+  extracto puede llevar datos personales y el permiso sobre lo citado puede cambiar; el enlace abre lo citado con los
+  permisos de ese momento. Al recuperarlas, `extracto` es nulo y `guardada` verdadero.
+- **GRC**: sin auditoría nueva (es parte del mensaje, que ya se registra en `ai_action_logs`). Retención y bloqueo
+  legal: los de la conversación (`ai_conversations` en `app/db/bloqueo_legal.py`; los mensajes se borran con ella en
+  cascada). La supresión de la persona (`supresion_service`) trata el mensaje como hasta ahora; las citas solo llevan
+  referencias a lo citado (no el texto), y el título de un documento no es dato de quien pregunta. Sin privilegios
+  nuevos: solo la dueña de la conversación la recupera.
+- Las conversaciones anteriores a la 233 quedan sin citas (no se pueden reconstruir). Test:
+  `tests/test_restos_superadmin_y_nexus_2026_11_30.py` §2.
+
+## 27.5 Cola propia de documentos, docling y planificador sin Redis
+
+- **Celery**: `CELERY_COLA_DOCUMENTOS` («documentos»). Van a ella las tareas del gestor y del índice
+  (`TAREAS_DE_DOCUMENTOS`: purga, revisión, reintento, salud y transcribir) y lo que `encolar` manda desde
+  `app.services.conocimiento.*`/`app.services.documentos.*` (`segundo_plano.cola_de`). El worker la consume con `-Q
+  celery,documentos` (docker-compose, setup.sh, setup.bat); vacío el ajuste, la cola general como antes.
+- **Sin Redis**: APScheduler replica el calendario y pone esas tareas en su **ejecutor propio «documentos»** (un hilo):
+  indexar o transcribir no frenan al resto. `encolar(..., _sin_cola="planificador")` no ejecuta en la petición lo
+  pesado (transcribir).
+- **docling** (D4): extra opcional (`requirements-documentos.txt`), solo con `CONOCIMIENTO_DOCLING = true`; por página
+  si la versión lo permite; si falla, `pypdf`. La medición con 20 documentos reales sigue pendiente (no hay corpus en el
+  repositorio): por eso va apagado por defecto.
 
 ## 27.6 Retirada de los atributos de compatibilidad (F5)
 
@@ -811,8 +966,13 @@ otra tabla y no cuentan):
 | **Total** | **49** (más el propio bloque del modelo) | | **0** |
 
 No queda ningún uso: el test estructural recorre el árbol de sintaxis de `app/` y de la semilla buscando
-`Document.<retirado>` y `Document(<retirado>=…)`. `abac_recursos` lee solo columnas de la tabla, así que desde F4 ya no
-ofrecía `recurso.project_id` de un documento (no es regresión de F5; si se quiere, añadir los enlaces como atributos).
+`Document.<retirado>` y `Document(<retirado>=…)`. `abac_recursos` leía solo columnas de la tabla, así que desde F4 ya no
+ofrecía `recurso.project_id` de un documento y una política ABAC «por proyecto» sobre documentos **no encajaba nunca**.
+**Cerrado el 30-11-2026**: `abac_recursos._de_documento` lee los enlaces con el mismo predicado que el permiso implícito
+de proyecto (`entidad = "project"` en `documentos_enlaces`) y expone `recurso.project_id`, `client_id`, `milestone_id`,
+`task_id`, `ticket_id` (la ficha del enlace más antiguo, como la API) y, en plural (`recurso.project_ids`, …), todas las
+fichas de esa clase como lista, para `in`/`not_in`/`contains` con un documento enlazado a varios proyectos. Tests:
+`tests/test_abac_por_recurso.py` §4.
 
 **API**: misma forma. Novedades compatibles: `POST /documents/upload` acepta `milestone_id` (enlace al hito, para la
 ficha de hito); `POST /documents` ya lo aceptaba y ahora valida que el hito existe en la empresa (404
@@ -824,3 +984,31 @@ traducía).
 enlace son siempre de la empresa del documento (antes `por_categoria` buscaba el tipo sin filtro explícito de
 empresa). Retención y bloqueo legal: el bloqueo por proyecto o cliente de un documento consulta sus enlaces también
 en SQL (antes funcionaba solo gracias al híbrido). RGPD y privilegios: sin cambios. BPM: sin cambios.
+
+## 27.7 GRC
+
+- **Auditoría encadenada**: `CONOCIMIENTO_PREGUNTA`/`CONOCIMIENTO_VALORACION` del portal (con `client_user_id`),
+  `TRANSCRIBE`, `TRANSCRIBE_REQUEST`, `TRANSCRIPT_DELETE`, `DOWNLOAD` con el estado de la marca (`marcada-pdf`).
+  Nunca el texto de preguntas, fragmentos ni transcripciones.
+- **RGPD**: la voz es **dato personal**. Copia de la persona: dónde hay transcripciones de lo que subió o pidió
+  (`media_transcriptions`, ubicación, no texto); supresión: anonimiza quién la pidió (la transcripción es de la empresa
+  y sigue a su documento, art. 17.3.b/e); borrar la voz de alguien a petición es `DELETE …/transcripcion` (salvo
+  bloqueo). Usuario del portal (`cab_service/gdpr.py`): copia (`portal_knowledge_questions`) y supresión de sus
+  preguntas (las bloqueadas, anonimizadas).
+- **Retención y bloqueo legal**: tipo nuevo `documentos_transcripciones` (desde que se hicieron; por transcripción,
+  documento, versión o quien la pidió; etiquetas es/en/zh) y `conocimiento_preguntas` bloqueable también por
+  `client_user_id`. Al purgar un documento sus transcripciones se borran con él, salvo bloqueo.
+- **Privilegios**: transcripción leer = lector, pedir = editor, borrar = administrador del documento; portal: solo su
+  sesión y lo suyo; la descarga directa desaparece para lo marcado (mínimo privilegio).
+- **Multitenant**: `documentos_transcripciones` con `organization_id` NOT NULL, RLS y único (empresa, versión); las
+  fuentes nuevas unen por id **y** empresa; el portal busca con la empresa del cliente.
+- **BPM**: «Transcripción de vídeo y audio» (`document_media_transcription`) y «Pregunta del cliente a la
+  documentación» (`portal_knowledge_question`), es/en/zh.
+
+## 27.8 Limitaciones conocidas
+
+- Sin probar (prueba general). La transcripción local necesita `faster-whisper`, el binario `whisper` o un servidor
+  local; la imagen Docker trae `ffmpeg` (`CON_MEDIOS=1`) pero no esos extras (`CON_EXTRAS_DOCUMENTOS=1`) ni LibreOffice
+  (`CON_OFIMATICA=1`) por su peso.
+- La duración de los medios sin `ffprobe` queda vacía y los tiempos del STT externo son aproximados.
+- El vídeo no lleva marca de agua (formato sin marca posible: lo decide `DOCUMENTOS_MARCA_SIN_CONVERSOR`).

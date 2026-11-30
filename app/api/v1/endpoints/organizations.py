@@ -13,7 +13,7 @@ numero 1 de la auditoria.
 **Los paths no han cambiado.** ABAC y GRC derivan el modulo de la ruta, asi que
 tocarlos alteraria los permisos en silencio.
 """
-from fastapi import APIRouter, Depends, HTTPException, Body, Response
+from fastapi import APIRouter, Depends, Body, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 from pydantic import BaseModel

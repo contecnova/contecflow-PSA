@@ -11,7 +11,6 @@ from app.models.okrs import Objective, KeyResult, KRCheckin
 from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.models.user import User
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 

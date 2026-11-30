@@ -1304,7 +1304,7 @@ start_services() {
 # otras. Las pruebas pasaban porque llaman a esas funciones directamente.
 start_background_jobs() {
   log "Arrancando tareas en segundo plano (Celery worker y beat)..."
-  "$PY_BIN" -m celery -A app.worker.celery_app worker --loglevel=info --concurrency=2 \
+  "$PY_BIN" -m celery -A app.worker.celery_app worker --loglevel=info --concurrency=2 -Q celery,documentos \
     > /tmp/contecflow-worker.log 2>&1 &
   echo $! > /tmp/contecflow-worker.pid
   "$PY_BIN" -m celery -A app.worker.celery_app beat --loglevel=info \

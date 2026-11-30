@@ -406,13 +406,48 @@ cada empresa). Todo lo demás (BI y Ask-the-Data incluidos) es de empresa: el su
   `SUPERADMIN_READ` y «entrar como». `attention` si hay caducados sin cerrar o sin motivo.
 - **BPM**: proceso `superadmin_company_access` (docs/BPM.md §10).
 
-### 7.5 Lo que queda (con motivo)
+### 7.5 Restos cerrados (30-11-2026) y lo que queda (con motivo)
 
-- **WebSockets del superadmin**: el token de WebSocket (`/ws/token`) ya exige empresa elegida, pero la conexión
-  abierta publica al usuario como superadmin (`libre`) y no revalida la elección; los canales siguen siendo por
-  UUID tras comprobar acceso (que el superadmin pasa). Cerrarlo pide llevar el acceso al token del WebSocket.
-- **Catálogos y proveedores globales** (valores de fábrica de los catálogos, proveedor de IA global): se crean como
-  filas globales solo en estado `libre`; desde una ruta de datos con empresa elegida se sellan en esa empresa. Si
-  hace falta mantenerlos desde la interfaz, cada pantalla tendrá que usar `modo_plataforma` como los ajustes.
+**WebSockets del superadmin (cerrado).** Antes, el ticket (`/ws/ticket`) y el token (`/ws/token`) ya exigían empresa
+elegida, pero la conexión abierta publicaba al superadmin en estado `libre` (sin filtro) y no revalidaba la elección.
+Ahora, como en HTTP (`acceso_de_superadmin.aplicar_a_la_conexion`, llamado desde `ws.usuario_en_su_organizacion_activa`,
+que usan los seis WebSockets de usuario: notificaciones, documento, cuaderno, chat de colaboración y los dos de BI):
+
+- el ticket y el token llevan la empresa elegida (`org`; antes el token del superadmin no la llevaba);
+- al abrir: si el superadmin tiene una elección **abierta y sin caducar de esa empresa** (y la empresa está activa),
+  la conexión queda en estado `empresa` en ella (`_empresa_elegida`; `publicar_contexto_de_tenant`); si no,
+  **ninguna empresa** (`_sin_empresa_elegida`): estado `empresa` sin empresa, que no devuelve filas. Nunca `libre`;
+- cada 30 s (`conexiones_vivas.comprobar_usuario`): sigue dentro mientras la elección siga abierta y sin caducar
+  (`acceso_vigente_en`, por superadmin y empresa; el ticket no lleva la sesión) y la empresa activa. Al salir,
+  cambiar o caducar, la conexión se cierra con 4403 en ≤ 30 s. Sin empresa no se mantiene;
+- el chat de colaboración ya cerraba sin empresa (4403); el flujo de KPIs de BI ya no se abre sin ella.
+
+Tests: `tests/test_restos_superadmin_y_nexus_2026_11_30.py` §1a.
+
+**Catálogos de fábrica creados desde una ruta de datos (medido y decidido).** Medidas todas las siembras perezosas
+que corren al abrir una pantalla (una ruta de datos: con B2, el superadmin siempre llega con empresa elegida):
+
+| Siembra | Dónde | Decisión |
+|---|---|---|
+| Biblioteca de Certificaciones (`certificaciones.catalogo.asegurar_sembrado`) | `cert_marcos`/`cert_controles`/`cert_correspondencias`, por empresa con `sembrado`/`editado` | **En la empresa, a propósito**: cada empresa edita y desactiva lo suyo (3d) |
+| Auditorías: tipos, niveles LPA, plantillas, reglas de escalado (`auditorias.catalogo.sembrar`, `escalado.sembrar_reglas`, `formularios.biblioteca.sembrar`) | por empresa (`org` explícita) | **En la empresa** |
+| Procesos BPM (`bpmn_process_service.seed_catalogue`) | `organization_id` = la de quien siembra | **En la empresa** (cada una edita y publica los suyos) |
+| Reglas SoD y matriz de permisos de GRC por empresa (`grc_sod.sembrar_reglas_por_defecto`, `reset_permission_matrix`) | por empresa; los valores por defecto de la matriz son globales y se siembran sin filtro al arrancar | **En la empresa** (la matriz global no cambia) |
+| Roles de sistema, tipos de tarea, numeración, umbrales de alerta (`advanced_config_service.semillas`) | tablas con empresa obligatoria | **En la empresa** |
+| Reglas de alertas de BI, bots de colaboración, preguntas de evaluación, tipos documentales, plantilla piloto de demanda | por empresa | **En la empresa** |
+| **Valores de fábrica de los catálogos comunes**: tipos y estados de proyecto, estados de tarea, sectores, categorías de gasto, tipos de servicio y unidades de proveedor (`settings_service.catalogos`, `catalogos_de_clave`), conectores del marketplace (`marketplace_service._seed_connectors`) | `_tenant_filter_include_global`: antes, globales en `libre` y **sellados en la empresa** en estado `empresa` (cada empresa acababa con su copia) | **De plataforma**: `app/services/catalogos_de_fabrica.sembrar_globales_si_faltan` los escribe siempre como filas globales (`fila_de_plataforma` solo durante el bloque, solo los valores fijos del código y solo si quien mira no ve ninguno). Editar o desactivar un global sigue siendo del superadmin (`_exigir_propio`) |
+| Presets de coste por país (`cost_service.seed_country_presets`, `POST /user-costs/countries/seed`) | buscaba globales que una empresa no lee (`CountryEmployerCost` no incluye las globales en el filtro), creaba filas sin empresa que el sellado metía en la empresa y a la segunda chocaba con el único (país, empresa) | **En la empresa** (explícito, `organization_id` de la petición): es la copia de la empresa, editable por ella |
+| Proveedor de IA (`ai_provider_service.gestion`) | alta a mano, no siembra | Con empresa elegida, el proveedor es **de esa empresa** (el superadmin la está configurando); el global del despliegue sale del `.env` |
+
+Filas ya selladas en una empresa antes de este cambio (copias de fábrica de un catálogo común): siguen siendo de
+esa empresa y puede verlas junto a las globales si estas se siembran después; las desactiva su administración.
+Tests: `tests/test_restos_superadmin_y_nexus_2026_11_30.py` §1b.
+
+**Tests e2e (cerrado).** `tests_e2e/conftest.py` (`logged_in_context`) y `test_e2e_portal_bi_smoke.py` eligen
+empresa tras entrar si quien entra es superadmin (`E2E_ORG`, id o slug, por defecto la primera activa; motivo
+`E2E_MOTIVO`); un administrador de empresa no hace nada.
+
+**Queda:**
+
 - **El superadmin configura su propio registro** (franja y exclusiones): cada cambio queda auditado; un segundo
   aprobador sería el siguiente paso si se pide.

@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { z } from 'zod'
 import { assetsApi, vendorsApi, almExtApi, cmdbApi } from '../../services/api'
-import { Buscador,
+import { AccionesDeFila, Buscador,
   Button,
   Spinner,
   EmptyState,
@@ -409,12 +409,12 @@ export function AssetsTab() {
                   {a.lease_expiry && <span>{t('alm.expiry_lease')}: {fmtDate(a.lease_expiry)}</span>}
                   {a.next_maintenance_date && <span>{t('alm.expiry_maintenance')}: {fmtDate(a.next_maintenance_date)}</span>}
                 </div>
-                <div className="ui-acciones">
+                <AccionesDeFila>
                   <IconButton variante="caja" ariaLabel={t('alm.aria_detail', { name: a.name })} title={t('alm.asset_detail')} onClick={() => setFicha(a.id)}><History aria-hidden="true" /></IconButton>
                   <IconButton variante="caja" ariaLabel={`${t('alm.renewal_open_ticket')} — ${a.name}`} title={t('alm.renewal_open_ticket')} onClick={() => renovar(a)}><RefreshCw aria-hidden="true" /></IconButton>
                   <IconButton variante="caja" ariaLabel={t('alm.aria_edit_asset', { name: a.name })} onClick={() => setModal(a)}><Pencil aria-hidden="true" /></IconButton>
                   <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_asset', { name: a.name })} onClick={() => { openConfirmGlobal({ message: t('alm.assets_delete_confirm', { name: a.name }), onConfirm: () => del(a.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
-                </div>
+                </AccionesDeFila>
               </div>
             )
           })}

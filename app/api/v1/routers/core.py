@@ -68,9 +68,14 @@ router.include_router(grabacion_con_clientes.router)
 router.include_router(service_desk.router,    prefix="/sd",              tags=["Service Desk"])
 router.include_router(sprints.router,         prefix="/sprints",         tags=["Sprints"])
 router.include_router(expenses.router,        prefix="/expenses",        tags=["Gastos"])
-router.include_router(automations.router,     prefix="/automation-workflows", tags=["Automatizaciones"])
-# Compatibility alias: frontend calls /automations; tests use /automation-workflows.
 router.include_router(automations.router,     prefix="/automations",          tags=["Automatizaciones"])
+# D-08 (DUPLICADOS.md, 30-11-2026): un prefijo por router. `/automation-workflows`
+# era un segundo montaje de las REGLAS (`/automations`); el frontend lo usaba por
+# error para los flujos multipaso (que son `/billing-reports/automation-workflows`).
+# Queda como alias OBSOLETO, fuera de OpenAPI, por si lo usa alguien externo
+# (docs/integraciones/RUTAS_OBSOLETAS.md); se retirará en la siguiente versión mayor.
+router.include_router(automations.router,     prefix="/automation-workflows", tags=["Automatizaciones"],
+                      include_in_schema=False, deprecated=True)
 router.include_router(enterprise.router,      prefix="/enterprise",      tags=["Enterprise"])
 router.include_router(bpmn_processes.router,  prefix="/bpmn-processes",  tags=["BPMN Processes"])
 # Auditoria 2026-11: motor de procesos (instancias y bandeja).

@@ -1,0 +1,33 @@
+# Reglas de escalado por defecto (Auditorías F3, docs/AUDITORIAS.md §12.5). La siembra solo crea las
+# que falten por clave; la empresa las cambia, desactiva o añade en «Auditorías › Escalado».
+# evento: auditoria_vencida | accion_vencida | nc_mayor | nota_roja
+# destino: responsable | auditado | nivel_superior | rol | usuario (destino_valor: rol o id)
+# tras_horas: horas desde el vencimiento (o desde que nace la NC mayor o se envía la auditoría)
+# condicion (opcional): {tipos: [claves], familias: [familias], nota_max: número}
+- clave: auditoria_vencida
+  nombres: {es: Auditoría vencida sin hacer, en: Overdue audit not performed, zh: 逾期未执行的审核}
+  evento: auditoria_vencida
+  tras_horas: 24
+  destino: responsable
+- clave: auditoria_vencida_nivel_superior
+  nombres: {es: Auditoría vencida (nivel superior), en: Overdue audit (next level up), zh: 逾期审核（上一级）}
+  evento: auditoria_vencida
+  tras_horas: 72
+  destino: nivel_superior
+  proceso_bpm: lpa_escalation
+- clave: accion_vencida
+  nombres: {es: Acción vencida, en: Overdue action, zh: 逾期措施}
+  evento: accion_vencida
+  tras_horas: 0
+  destino: responsable
+- clave: nc_mayor
+  nombres: {es: No conformidad mayor abierta, en: Open major nonconformity, zh: 未关闭的严重不符合项}
+  evento: nc_mayor
+  tras_horas: 0
+  destino: auditado
+- clave: nota_roja
+  nombres: {es: Auditoría con semáforo rojo, en: Audit with a red traffic light, zh: 红色信号灯审核}
+  evento: nota_roja
+  tras_horas: 0
+  destino: nivel_superior
+  proceso_bpm: lpa_escalation

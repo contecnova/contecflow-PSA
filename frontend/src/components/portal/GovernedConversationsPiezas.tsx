@@ -1,7 +1,7 @@
 // Piezas de la bandeja de conversaciones gobernadas (burbuja, redactor y modal de alta). 23-11-2026: troceado de GovernedConversations sin cambio de comportamiento.
 // 24-11-2026 («un solo chat»): la fila de la lista es `FilaDeConversacion` de components/chat (se fue la fila de lista propia).
 import { useEffect, useState } from 'react'
-import { useDialogo, Button, Checkbox, GrupoDeOpciones, Select, Input, Textarea, TextoConEnlaces } from '../ui'
+import { Button, Checkbox, GrupoDeOpciones, Modal, Select, Input, Textarea, TextoConEnlaces } from '../ui'
 import { type AccionDeMensaje, AvisoDelEditor, EditorDeChat, EstadoDeEntrega, EtiquetaDeAutor, FilaDeMensaje, agruparReacciones, cambiaDeDia } from '../chat'
 import { Check, History, Pencil, Reply, Trash2, X } from 'lucide-react'
 import type { PortalAjustesDelChat } from '../../services/api/tipos-alm'
@@ -229,14 +229,16 @@ export function CreateConversationModal({ mode, open, onClose, onSubmit, project
       })
     }
   }, [defaultProjectId, open, projectOptions])
-  const dialogRef = useDialogo<HTMLDivElement>(open, onClose)
 
-  if (!open) return null
-
+  // D-36 (duplicados, 30-11-2026): `Modal` del kit con su pie; antes un `role="dialog"` propio.
   return (
-    <div className="governed-sx3">
-      <div ref={dialogRef} role="dialog" aria-modal="true" className="goveconv-cardstyle2">
-        <div className="goveconv-box-4">{t(mode === 'team' ? 'governedconversations.nueva_con_cliente' : 'governedconversations.nueva_con_equipo')}</div>
+    <Modal open={open} onClose={onClose} title={t(mode === 'team' ? 'governedconversations.nueva_con_cliente' : 'governedconversations.nueva_con_equipo')}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={() => onSubmit(form)} loading={saving} disabled={!form.title.trim() || !form.body.trim()}>
+          {t('governedconversations.crear_conversacion')}
+        </Button>
+      </>}>
         <div className="u-grid2-14">
           <div className="u-col-full">
             <Input label={t('governedconversations.titulo')} value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} />
@@ -265,13 +267,6 @@ export function CreateConversationModal({ mode, open, onClose, onSubmit, project
             <Textarea label={t('governedconversations.primer_mensaje')} value={form.body} onChange={(event) => setForm((prev) => ({ ...prev, body: event.target.value }))} rows={5} />
           </div>
         </div>
-        <div className="goveconv-row-5">
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => onSubmit(form)} loading={saving} disabled={!form.title.trim() || !form.body.trim()}>
-            {t('governedconversations.crear_conversacion')}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

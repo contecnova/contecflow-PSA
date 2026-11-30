@@ -34,7 +34,126 @@ def auditar(db: Session, usuario, accion: str, que: str, id_: Optional[str], nom
               old_values=antes, new_values=despues, metadata={"entidad": que, **(meta or {})})
 
 
+def auditar_sistema(db: Session, org: str, accion: str, que: str, id_: Optional[str], nombre: Optional[str] = None,
+                    despues: Optional[dict] = None, meta: Optional[dict] = None) -> None:
+    """F3: lo que hace el planificador o el escalado (sin persona) también queda en el registro encadenado, con la
+    empresa explícita y el actor «sistema»."""
+    from app.services.audit import audit_log
+    audit_log(db, None, accion, RECURSO, id_, f"{que}:{nombre or id_ or ''}"[:255], new_values=despues,
+              metadata={"entidad": que, "actor": "sistema", **(meta or {})}, organization_id=org,
+              user_name="sistema")
+
+
 def texto(nombres: Optional[dict], idioma: str = "es") -> str:
     """El texto en el idioma pedido, si no en castellano, si no el primero que haya."""
     nombres = nombres or {}
     return nombres.get(idioma) or nombres.get("es") or next(iter(nombres.values()), "")
+
+
+# ── F2: utilidades de ejecución, SoD y avisos (docs/AUDITORIAS.md §11) ───────
+
+def org_o_nada(usuario) -> Optional[str]:
+    """La empresa del usuario o None (lecturas que, sin empresa, devuelven vacío en vez de 403)."""
+    return getattr(usuario, "organization_id", None) or None
+
+
+def puede(db: Session, usuario, capacidad: str) -> bool:
+    """¿Tiene el usuario la capacidad? (el superadministrador, todas)."""
+    if getattr(usuario, "is_superadmin", False):
+        return True
+    from app.core.capacidades import tiene
+    try:
+        return tiene(db, usuario, capacidad)
+    except KeyError:
+        return False
+
+
+def exigir_capacidad(db: Session, usuario, capacidad: str) -> None:
+    if not puede(db, usuario, capacidad):
+        raise error(403, "aud_sin_permiso", capacidad=capacidad)
+
+
+#: Reglas SoD del módulo en `grc_sod_rules` (módulo `auditorias`): (acción A, acción B) → código del 403.
+#: Las siembra `grc_sod.DEFAULT_SOD_RULES` (salen en la matriz y en el informe de cumplimiento).
+REGLAS_SOD = {
+    ("ser_auditado", "auditar"): "aud_sod_auditor_es_auditado",
+    ("ejecutar", "cerrar"): "aud_sod_ejecutor_no_cierra",
+    ("corregir", "cerrar_hallazgo"): "aud_sod_corrector_no_cierra",
+    ("hacer_accion", "verificar"): "aud_sod_ejecutor_no_verifica",
+    ("disenar", "publicar"): "frm_sod_publicar",
+}
+
+
+def exigir_segregacion(db: Session, usuario, otros: Optional[object], accion_a: str, accion_b: str, entidad: str,
+                       entidad_id: Optional[str]) -> None:
+    """SoD del módulo: el usuario no puede ser `otros` (un id o varios). 403 con código; la infracción queda
+    registrada en `grc_sod_violations` (con la regla `auditorias.<a>` ↔ `auditorias.<b>` de la empresa) y en la
+    auditoría encadenada."""
+    ids = {otros} if isinstance(otros, str) else {x for x in (otros or ()) if x}
+    if usuario.id in ids:
+        denegar_por_sod(db, usuario, usuario.id, accion_a, accion_b, entidad, entidad_id)
+
+
+def denegar_por_sod(db: Session, usuario, infractor_id: Optional[str], accion_a: str, accion_b: str, entidad: str,
+                    entidad_id: Optional[str]) -> None:
+    """Registra la infracción de `infractor_id` (la persona que acumularía las dos funciones; puede no ser quien
+    hace la petición, p. ej. al asignar como auditor al responsable del ámbito) y deniega con el código de la regla."""
+    codigo = REGLAS_SOD[(accion_a, accion_b)]
+    org, uid = org_de(usuario), usuario.id
+    rol_actor = getattr(getattr(usuario, "role", None), "value", getattr(usuario, "role", None))
+    # Lo que se intentaba hacer no se guarda: se deshace antes de registrar la infracción (que sí se confirma).
+    db.rollback()
+    try:
+        from app.db.session import sin_filtro_de_tenant
+        from app.models.billing_reports import SodRule
+        from app.services.grc_sod import record_sod_violation, sembrar_reglas_por_defecto
+        sembrar_reglas_por_defecto(db, org, commit=False)
+        with sin_filtro_de_tenant(db):   # la empresa se nombra explícitamente
+            regla = db.query(SodRule).filter(SodRule.organization_id == org, SodRule.module_a == RECURSO,
+                                             SodRule.action_a == accion_a, SodRule.module_b == RECURSO,
+                                             SodRule.action_b == accion_b).first()
+        if regla is not None:
+            rol = rol_actor if infractor_id in (None, uid) else None
+            record_sod_violation(db, regla.id, infractor_id or uid, rol, f"auditorias.{entidad}",
+                                 str(entidad_id), organization_id=org)
+        auditar(db, usuario, "SOD_BLOCKED", entidad, entidad_id, meta={"regla": codigo, "persona": infractor_id})
+        db.commit()
+    except Exception:
+        db.rollback()
+        import logging
+        logging.getLogger("contecflow.auditorias").warning("Auditorías: no se pudo registrar la SoD %s", codigo,
+                                                           exc_info=True)
+    raise error(403, codigo)
+
+
+def avisar(db: Session, user_id: Optional[str], clave: str, ref: str, id_: str, url: str, **params) -> None:
+    """Aviso en la aplicación en el idioma de quien lo recibe (`aud.aviso.<clave>`); no rompe el flujo si falla."""
+    if not user_id:
+        return
+    try:
+        from app.services.notifications import notify_user
+        notify_user(db, user_id, "system", ref, None, RECURSO, id_, url,
+                    aviso={"titulo": f"aud.aviso.{clave}", "cuerpo": f"aud.aviso.{clave}_cuerpo",
+                           "params": {"ref": ref, **params}})
+    except Exception:
+        import logging
+        logging.getLogger("contecflow.auditorias").warning("Auditorías: no se pudo avisar a %s (%s)", user_id, clave,
+                                                           exc_info=True)
+
+
+def usuario_de_la_empresa(db: Session, org: str, user_id: Optional[str], campo: str) -> Optional[str]:
+    if not user_id:
+        return None
+    from app.models.user import User
+    u = db.get(User, user_id)
+    if u is None or u.organization_id != org:
+        raise error(422, "aud_campo_no_valido", campo=campo)
+    return u.id
+
+
+def nombre_de(db: Session, user_id: Optional[str]) -> Optional[str]:
+    if not user_id:
+        return None
+    from app.models.user import User
+    u = db.get(User, user_id)
+    return (u.full_name or u.username) if u else None

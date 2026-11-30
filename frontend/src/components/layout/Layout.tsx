@@ -4,7 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
-import { Avatar, BotonConContador, Button, Contador, IconButton, Pulsable, type TonoDeContador } from '../ui'
+import { Avatar, BotonConContador, Button, Contador, IconButton, Modal, Pulsable, type TonoDeContador } from '../ui'
 import { armazonApi, imputationsApi, projectsApi, tasksApi } from '../../services/api'
 import GlobalSearch from './GlobalSearch'
 import QuickCreateMenu from './QuickCreateMenu'
@@ -129,57 +129,25 @@ function getSectionLabel(path: string, t: TFn | null | undefined): string | null
   return group.label
 }
 
+/** Atajos de teclado. D-36 (duplicados, 30-11-2026): `Modal` del kit (foco, Esc, fondo y X
+ *  los pone él); antes un `role="dialog"` propio con su trampa de foco. */
 function ShortcutsModal({ onClose, text, puedeIr }: { onClose: () => void; text: Record<string, string>; puedeIr: (ruta: string) => boolean }) {
-  const dialogRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    // Focus the modal container on mount
-    dialogRef.current?.focus()
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
-      // Focus trap
-      if (e.key === 'Tab') {
-        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>('button,[href],[tabindex]:not([tabindex="-1"])')
-        if (!focusable?.length) return
-        const first = focusable[0]; const last = focusable[focusable.length - 1]
-        if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-          e.preventDefault()
-          ;(e.shiftKey ? last : first).focus()
-        }
-      }
-    }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onClose])
-
   return (
-    <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={text.keyboard_shortcuts}
-        className="modal-glass layo-box-1" onMouseDown={e => e.stopPropagation()}
-        tabIndex={-1}
-      >
-        <div className="modal-header">
-          <span className="modal-title">
-            <Keyboard size={16} className="layout-sx1" />
-            {text.keyboard_shortcuts}
-          </span>
-          <IconButton className="modal-close" onClick={onClose} ariaLabel={text.close}><X size={14} /></IconButton>
-        </div>
-        <div className="shortcuts-grid">
-          {SHORTCUTS.filter(s => !s.ruta || puedeIr(s.ruta)).map((s, i) => (
-            <div key={i} className="shortcut-row">
-              <span className="u-text2-sm">{text[s.labelKey]}</span>
-              <div className="layo-row-1">
-                {s.keys.map((k, j) => <span key={j} className="kbd">{k === '⌘' && !ES_MAC ? 'Ctrl' : k}</span>)}
-              </div>
+    <Modal open onClose={onClose} size="sm" title={text.keyboard_shortcuts} avisarSinGuardar={false}>
+      <div className="shortcuts-grid">
+        {SHORTCUTS.filter(s => !s.ruta || puedeIr(s.ruta)).map((s, i) => (
+          <div key={i} className="shortcut-row">
+            <span className="u-text2-sm">{text[s.labelKey]}</span>
+            <div className="layo-row-1">
+              {s.keys.map((k, j) => <span key={j} className="kbd">{k === '⌘' && !ES_MAC ? 'Ctrl' : k}</span>)}
             </div>
-          ))}
-        </div>
-        <div className="layo-box-2">
-          {text.shortcuts_hint} <span className="kbd">?</span> {text.shortcuts_hint_suffix}
-        </div>
+          </div>
+        ))}
       </div>
-    </div>
+      <div className="layo-box-2">
+        {text.shortcuts_hint} <span className="kbd">?</span> {text.shortcuts_hint_suffix}
+      </div>
+    </Modal>
   )
 }
 
@@ -642,13 +610,10 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
                 {user.full_name}
               </span>
             </Pulsable>
-            <IconButton onClick={onLogout}
-              ariaLabel={t ? t('nav', 'logout') : ''}
-              className="layout-e34"
-              onMouseEnter={e => e.currentTarget.style.color = 'var(--danger)'}
-              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
-            >
-              <LogOut size={14} />
+            {/* 30-11-2026 (punto 11 de diseño): la caja de acciones del kit, igual que los botones de la barra (antes
+                una caja propia con borde alrededor del perfil y un botón con color al pasar escrito a mano). */}
+            <IconButton variante="caja" onClick={onLogout} ariaLabel={t ? t('nav', 'logout') : ''}>
+              <LogOut />
             </IconButton>
           </div>
         )}

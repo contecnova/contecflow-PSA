@@ -35,43 +35,11 @@
   transition: width 0.5s;
 }
 
-.evm-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-light);
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.evm-dialog {
-  background: var(--surface-1);
-  border-radius: var(--radius-xl);
-  padding: var(--space-8);
-  width: 700px;
-  max-width: 95vw;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: var(--shadow-lg);
-}
-
 .evm-row-2 {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-6);
-}
-
-.evm-box-4 {
-  font-size: var(--text-xl);
-  font-weight: 700;
-}
-
-.evm-box-5 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  margin-top: var(--space-1);
 }
 
 .evm-row-3 {
@@ -244,4 +212,3 @@
 .evm-fila { cursor: pointer; }
 .evm-fila:hover, .evm-fila:focus-visible { background: var(--surface-3); }
 .evm-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.evm-cerrar { display: flex; justify-content: flex-end; margin-top: var(--space-4); }

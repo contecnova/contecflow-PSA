@@ -33,7 +33,6 @@ from app.core.codigos_de_error import error
 from app.core.timeutil import utcnow
 from app.models.portal_conversations import (
     PortalConversationAttachment,
-    PortalConversationGRCStatus,
     PortalConversationMessage,
     PortalConversationStatus,
 )

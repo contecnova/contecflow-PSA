@@ -4,22 +4,22 @@
  * visibilidad, obligatorias, nota por sección y total, semáforo, críticas y hallazgos propuestos.
  * «Comprobar en el servidor» manda las mismas respuestas a `/formularios/versiones/{id}/evaluar`
  * y avisa si algo no coincide (solo con el contenido guardado). No se guarda nada.
+ * F2: cada pregunta es `CampoDePregunta`, la misma pieza que usa el ejecutor de auditorías.
  */
 import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Gauge, RotateCcw, ServerCog } from 'lucide-react'
-import {
-  Aviso, Button, Card, Checkbox, DateInput, EmptyState, FormField, GrupoDeOpciones, Input, KpiCard, Segmentado, Select,
-  StatusBadge, Textarea,
-} from '../ui'
+import { Aviso, Button, Card, EmptyState, KpiCard, Segmentado, Select, StatusBadge } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { evaluar } from '../../lib/formularios/evaluar'
-import type { Definicion, PreguntaDef, Respuesta, Respuestas } from '../../lib/formularios/evaluar'
+import type { Definicion, Respuesta, Respuestas } from '../../lib/formularios/evaluar'
 import { frmApi } from '../../services/api/formularios'
+import { urlDeImagen } from '../../services/api/auditorias'
 import type { CatalogoFrm } from '../../services/api/formularios'
 import { textoEn } from './comun'
+import CampoDePregunta from './CampoDePregunta'
 
 interface Props {
   definicion: Definicion
@@ -90,7 +90,7 @@ export default function VistaPrevia({ definicion, idiomas, idiomaInicial, catalo
             {s.descripciones && <p className="frm-apagado">{textoEn(s.descripciones, idioma)}</p>}
             {s.preguntas.filter(p => r.preguntas[p.clave]?.visible).map(p => (
               <div key={p.clave} className="frm-previa__pregunta">
-                <Pregunta p={p} idioma={idioma} valor={respuestas[p.clave] as Respuesta | undefined}
+                <CampoDePregunta p={p} idioma={idioma} valor={respuestas[p.clave] as Respuesta | undefined} urlImagen={urlDeImagen}
                   obligatoria={r.preguntas[p.clave].obligatoria} onChange={c => responder(p.clave, c)} />
                 {r.preguntas[p.clave].errores.length > 0 && (
                   <span className="frm-previa__fallo">{r.preguntas[p.clave].errores.map(e => t(`frm.error_${e}`)).join(' · ')}</span>)}
@@ -108,104 +108,5 @@ export default function VistaPrevia({ definicion, idiomas, idiomaInicial, catalo
           </ul>
         </Aviso>)}
     </div>
-  )
-}
-
-function Pregunta({ p, idioma, valor, obligatoria, onChange }: {
-  p: PreguntaDef; idioma: string; valor: Respuesta | undefined; obligatoria: boolean; onChange: (c: Partial<Respuesta>) => void
-}) {
-  const t = useAppT()
-  const texto = textoEn(p.textos, idioma) || p.clave
-  const ayuda = textoEn(p.ayudas ?? null, idioma) || undefined
-  const v = valor?.valor
-  const etiqueta = `${texto}${p.critica ? ` · ${t('frm.critica')}` : ''}`
-  const opcionesSiNo = (bueno: string, malo: string) => [
-    { valor: bueno, etiqueta: t(`frm.resp_${bueno}`) }, { valor: malo, etiqueta: t(`frm.resp_${malo}`) },
-    ...(p.permite_na !== false ? [{ valor: 'na', etiqueta: t('frm.resp_na') }] : [])]
-  let control: JSX.Element
-  switch (p.tipo) {
-    case 'instruccion':
-      return <Aviso tono="info" titulo={texto}>{ayuda}</Aviso>
-    case 'ok_nok_na':
-    case 'si_no_na': {
-      const [bueno, malo] = p.tipo === 'ok_nok_na' ? ['ok', 'nok'] : ['si', 'no']
-      control = <FormField label={etiqueta} required={obligatoria} hint={ayuda}>
-        <Segmentado aria-label={texto} valor={String(v ?? '')} onChange={x => onChange({ valor: x })} opciones={opcionesSiNo(bueno, malo)} />
-      </FormField>
-      break
-    }
-    case 'escala': {
-      const mn = p.escala?.min ?? 1
-      const mx = p.escala?.max ?? 5
-      const paso = p.escala?.paso && p.escala.paso > 0 ? p.escala.paso : 1
-      const valores: number[] = []
-      for (let x = mn; x <= mx && valores.length <= 11; x += paso) valores.push(x)
-      control = valores.length <= 11
-        ? <FormField label={etiqueta} required={obligatoria} hint={ayuda}>
-            <Segmentado aria-label={texto} valor={v === undefined || v === null ? '' : String(v)} onChange={x => onChange({ valor: Number(x) })}
-              opciones={valores.map(x => ({ valor: String(x), etiqueta: String(x) }))} />
-          </FormField>
-        : <Input label={etiqueta} required={obligatoria} hint={ayuda} type="number" min={mn} max={mx} step={paso}
-            value={typeof v === 'number' ? v : ''} onChange={e => onChange({ valor: e.target.value === '' ? null : Number(e.target.value) })} />
-      break
-    }
-    case 'opcion_unica':
-      control = <Select label={etiqueta} required={obligatoria} hint={ayuda} value={String(v ?? '')}
-        onChange={e => onChange({ valor: e.target.value || null })}
-        options={(p.opciones ?? []).map(o => ({ value: o.clave, label: textoEn(o.textos, idioma) || o.clave }))} />
-      break
-    case 'opcion_multiple':
-      control = <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={etiqueta} valor={Array.isArray(v) ? (v as string[]) : []}
-        onChange={x => onChange({ valor: x })}
-        opciones={(p.opciones ?? []).map(o => ({ valor: o.clave, titulo: textoEn(o.textos, idioma) || o.clave }))} />
-      break
-    case 'numero':
-      control = <Input label={etiqueta} required={obligatoria} hint={ayuda} type="number" iconoFinal={p.unidad || undefined}
-        value={typeof v === 'number' ? v : ''} onChange={e => onChange({ valor: e.target.value === '' ? null : Number(e.target.value) })} />
-      break
-    case 'texto_largo':
-      control = <Textarea label={etiqueta} required={obligatoria} hint={ayuda} rows={3} value={String(v ?? '')}
-        onChange={e => onChange({ valor: e.target.value })} />
-      break
-    case 'fecha':
-      control = <DateInput label={etiqueta} required={obligatoria} title={ayuda} value={String(v ?? '')}
-        onChange={e => onChange({ valor: e.target.value || null })} />
-      break
-    case 'muestreo': {
-      const n = p.muestras && p.muestras >= 1 ? p.muestras : 1
-      const lista = Array.isArray(v) ? (v as string[]) : Array.from({ length: n }, () => '')
-      control = <FormField label={etiqueta} required={obligatoria} hint={ayuda}>
-        <div className="frm-fila">
-          {lista.map((m, i) => (
-            <Segmentado key={i} aria-label={t('frm.muestra_n', { n: i + 1 })} valor={m}
-              onChange={x => { const sig = [...lista]; sig[i] = x; onChange({ valor: sig }) }}
-              opciones={[{ valor: 'ok', etiqueta: `${i + 1} ${t('frm.resp_ok')}` }, { valor: 'nok', etiqueta: t('frm.resp_nok') },
-                { valor: 'na', etiqueta: t('frm.resp_na') }]} />))}
-        </div>
-      </FormField>
-      break
-    }
-    case 'foto':
-    case 'adjunto':
-    case 'firma':
-    case 'ubicacion':
-      control = <Checkbox label={etiqueta} ayuda={t('frm.previa_simulada')} checked={v !== undefined && v !== null}
-        onChange={m => onChange({ valor: m ? (p.tipo === 'ubicacion' ? { lat: 0, lon: 0 } : 'vista_previa') : null })} />
-      break
-    default:
-      control = <Input label={etiqueta} required={obligatoria} hint={ayuda} value={String(v ?? '')}
-        onChange={e => onChange({ valor: e.target.value })} />
-  }
-  const evidencia = p.evidencia && p.evidencia !== 'ninguna'
-  return (
-    <>
-      {control}
-      {evidencia && p.evidencia === 'comentario' && (
-        <Input label={t('frm.comentario')} value={valor?.comentario ?? ''} onChange={e => onChange({ comentario: e.target.value })} />)}
-      {evidencia && p.evidencia !== 'comentario' && (
-        <Checkbox label={t('frm.evidencia_aportada', { que: t(`frm.evidencia_${p.evidencia}`) })} checked={(valor?.evidencias ?? 0) > 0}
-          ayuda={p.evidencia_solo_si_falla !== false ? t('frm.evidencia_si_falla') : undefined}
-          onChange={m => onChange({ evidencias: m ? 1 : 0 })} />)}
-    </>
   )
 }

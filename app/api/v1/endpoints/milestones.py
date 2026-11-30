@@ -9,7 +9,7 @@ Estados del flujo:
   rejected         → rechazado, vuelve a pending con motivo
   invoiced         → factura generada automáticamente
 """
-from fastapi import APIRouter, Depends, HTTPException, Body, Query
+from fastapi import APIRouter, Depends, Body, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db

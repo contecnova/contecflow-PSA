@@ -28,7 +28,6 @@ import re
 from typing import Optional
 
 from starlette.routing import Match
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 PERMITE, DENIEGA, NO_APLICA, NO_SE_SABE = "allow", "deny", "not_applicable", "unknown"

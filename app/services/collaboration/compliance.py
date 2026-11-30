@@ -65,7 +65,6 @@ from app.models.collaboration import (
 from app.models.settings import AppSetting
 from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 #: Clave del ajuste por tenant con los meses de retención por defecto y el tope.

@@ -14,7 +14,7 @@ Multi-worker support via Redis Pub/Sub:
   "contecflow:ws:<user_id>" y cada worker se suscribe para reenviarlos a sus
   conexiones locales. Sin Redis, funciona en modo in-memory (dev / single-worker).
 """
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, Depends, HTTPException, Header, Cookie
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, Depends, Header, Cookie
 from typing import Dict, List, Optional
 import asyncio
 import json
@@ -240,6 +240,12 @@ def usuario_en_su_organizacion_activa(db, user, org: Optional[str]):
     """
     from app.services.entrada_service import fijar_organizacion_activa
 
+    if user is not None and getattr(user, "is_superadmin", False):
+        # 30-11-2026 (multitenant.md §7.5): el superadmin, como en HTTP: la empresa elegida
+        # (elección abierta y sin caducar de la empresa del ticket) o ninguna; nunca `libre`.
+        from app.services.acceso_de_superadmin import aplicar_a_la_conexion
+        aplicar_a_la_conexion(db, user, org)
+        return user
     if user is not None and org:
         fijar_organizacion_activa(db, user, org)
     return user
@@ -694,10 +700,12 @@ def get_ws_token(current_user=Depends(get_current_user)):
     from app.core.security import create_access_token
     # 29-11-2026 (revisión multitenant): con la empresa ACTIVA (`org`). Sin ella, el
     # WebSocket caía en la empresa de la ficha del usuario, no en la de su sesión.
+    # 30-11-2026 (multitenant.md §7.5): también la del superadmin, que aquí ya es la que ha
+    # elegido (sin ella esta ruta da 409 `empresa_requerida`); la conexión la revalida.
     org = getattr(current_user, "organization_id", None)
     token = create_access_token(
         subject=current_user.id,
-        extra={"ws": True, **({"org": org} if org and not getattr(current_user, "is_superadmin", False) else {})},
+        extra={"ws": True, **({"org": org} if org else {})},
         expires_delta=timedelta(minutes=5),
     )
     return {"token": token}

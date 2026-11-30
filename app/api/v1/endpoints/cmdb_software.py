@@ -769,7 +769,6 @@ def run_scanner(scanner_id: str, payload: Optional[Datos] = None, db: Session = 
 def scanner_runs(scanner_id: str, limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA), db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     import json as _json
-    from app.models.cmdb import CMDBDiscoveryJob
     from app.services.cmdb_software import escaneos
     c = escaneos.conexion(db, _org(current_user), scanner_id)
     filas = escaneos.ultimas_ejecuciones(db, c, limit)

@@ -151,12 +151,13 @@ const textos: TextosLineales = {
   },
   "kb_authoring": {
     "name": "Creación de Artículos KB",
-    "description": "Ciclo editorial de artículos de la base de conocimiento (también los generados por IA, que nacen en borrador); lo publicado se indexa en el índice común.",
+    "description": "Artículo de la base de conocimiento: borrador, revisión por un revisor (publicar o devolver con motivo), publicado e indexado; un barrido avisa de caducados y contradicciones y recoge preguntas sin respuesta; al final, archivado.",
     "steps": [
       "Borrador",
-      "Revisión",
-      "Publicado",
-      "Mantenimiento",
+      "Enviado a revisión",
+      "Revisión: publicar o devolver con motivo",
+      "Publicado e indexado",
+      "Revisión de caducados, contradicciones y huecos (barrido)",
       "Archivado"
     ]
   },
@@ -231,13 +232,13 @@ const textos: TextosLineales = {
   },
   "invoice_workflow": {
     "name": "Workflow de Facturas",
-    "description": "Emisión, envío y conciliación de facturas.",
+    "description": "Ciclo de la factura: borrador, aprobación previa si la empresa tiene flujo de facturas, enviada, vencida si no se cobra y pagada o cancelada (la cancelación libera lo facturado). Todo cambio queda auditado.",
     "steps": [
       "Borrador",
-      "Emitida",
+      "Aprobación (si la empresa tiene flujo de facturas)",
       "Enviada",
-      "Pagada",
-      "Cerrada"
+      "Vencida (si no se cobra a tiempo)",
+      "Pagada o cancelada"
     ]
   },
   "churn_prediction": {
@@ -253,13 +254,15 @@ const textos: TextosLineales = {
   },
   "anomaly_detection": {
     "name": "Detección de Anomalías de Login",
-    "description": "Identificación de patrones inusuales de acceso.",
+    "description": "Los eventos de seguridad pasan por reglas de detección (fuerza bruta, credenciales, MFA, país nuevo, Tor, VPN, escalada, abuso de API); se registra la anomalía con su severidad y una detección que un analista convierte en incidente, contiene o descarta y resuelve. No bloquea cuentas por sí misma.",
     "steps": [
-      "Login event",
-      "Baseline check",
-      "Anomaly score",
-      "Alertar SecOps",
-      "Bloquear"
+      "Evento de seguridad (acceso, MFA, ABAC, límite de peticiones)",
+      "Reglas de detección (umbral por ventana o histórico de 30 días)",
+      "Anomalía de acceso con su severidad",
+      "Abrir o acumular la detección (MITRE, cadena de ataque)",
+      "Incidente abierto por un analista (investigando)",
+      "Contener o marcar falso positivo",
+      "Resolver"
     ]
   },
   "revenue_forecast": {
@@ -584,30 +587,30 @@ const textos: TextosLineales = {
   },
   "audit_execution": {
     "name": "Ciclo de una auditoría",
-    "description": "Una auditoría de cualquier tipo (5S, LPA, ISO, proveedor, inspección, certificación…) desde que se planifica hasta que se cierra: se asigna a un auditor independiente del ámbito si el tipo lo exige, se ejecuta con la versión congelada del formulario (en el móvil, también sin conexión), se envía, la revisa otra persona y se cierra con nota y semáforo; nunca como favorable con una no conformidad mayor abierta.",
+    "description": "Una auditoría de cualquier tipo (5S, LPA, ISO, proveedor, inspección, certificación…) desde que se planifica hasta que se cierra: se asigna a un auditor que no es el responsable del ámbito si el tipo exige independencia; un solo auditor la ejecuta con la versión congelada del formulario, evaluada al momento con la misma lógica en el navegador y en el servidor; fotos y adjuntos van a Documentos y las firmas se hacen en pantalla; también se puede hacer en el móvil sin conexión (PWA): se descarga la auditoría, lo hecho queda cifrado en el dispositivo y se sincroniza al volver la red, y si otra persona la tomó entretanto se guarda como copia para resolver; se envía completa con nota y semáforo, la revisa otra persona (los hallazgos propuestos pasan a hallazgos), sale el informe PDF con la marca de la empresa y se cierra con conclusión; nunca como favorable con una no conformidad mayor abierta.",
     "steps": [
       "Planificada (plan, programa o a mano)",
-      "Asignada (auditor independiente si el tipo lo exige)",
-      "En curso con la versión congelada del formulario",
-      "Respuestas y evidencias (fotos, firma, ubicación solo si el tipo la pide)",
-      "Enviada (obligatorias y evidencias completas)",
-      "Revisión (otra persona)",
-      "Hallazgos propuestos de cada respuesta que falla",
-      "Cerrada con nota y semáforo (no favorable con NC mayor abierta)"
+      "Asignada (el auditor no es el responsable del ámbito si el tipo exige independencia)",
+      "En curso: un auditor la bloquea y responde con la versión congelada del formulario (también sin conexión en el móvil)",
+      "Respuestas evaluadas al momento; fotos y adjuntos en Documentos; firma en pantalla (ubicación solo si el tipo la pide); sin conexión, cola cifrada que se sincroniza al volver la red (conflictos guardados como copia)",
+      "Enviada (completa, con nota y semáforo del tipo)",
+      "Revisión por otra persona: hallazgos propuestos → hallazgos",
+      "Firma del auditado si el tipo la pide e informe PDF con la marca de la empresa",
+      "Cerrada con conclusión (nunca favorable con NC mayor abierta)"
     ]
   },
   "audit_nonconformity_capa": {
     "name": "Hallazgo, no conformidad y acción",
-    "description": "Del hallazgo al cierre en cualquier auditoría (generaliza el de Certificaciones): clasificación, contención inmediata, análisis de causa con el método elegido (simple, 5 porqués, Ishikawa, 8D), acción correctiva o preventiva que nace como tarea, verificación de eficacia por otra persona pasado el plazo y cierre por quien no corrigió; o destino a riesgo o idea de mejora.",
+    "description": "Del hallazgo al cierre en cualquier auditoría (generaliza el de Certificaciones y los dos salen en la misma bandeja): clasificación permitida por el tipo, contención inmediata o corrección en el sitio, análisis de causa con el método elegido (simple, 5 porqués, Ishikawa, 8D), acción de contención, correctiva, preventiva o de mejora que nace como tarea, verificación de eficacia por otra persona a partir de la fecha programada y cierre por quien no corrigió; o destino a un riesgo o a una lección aprendida existentes.",
     "steps": [
-      "Hallazgo registrado y clasificado",
+      "Hallazgo registrado y clasificado (según el tipo)",
       "Contención o corrección en el sitio",
       "Análisis de causa (simple, 5 porqués, Ishikawa, 8D)",
-      "Acción correctiva o preventiva (tarea)",
-      "Acción hecha",
-      "Verificación de eficacia (otra persona, pasado el plazo)",
-      "Destino: acción, riesgo o mejora",
-      "Cierre (no quien corrigió)"
+      "Acción de contención, correctiva, preventiva o de mejora (tarea)",
+      "Acción hecha (la tarea se cierra y se programa la verificación)",
+      "Verificación de eficacia (otra persona, a partir de la fecha)",
+      "Destino: acción, riesgo o lección aprendida",
+      "Cierre (no quien corrigió ni hizo sus acciones)"
     ]
   },
   "audit_template_publication": {
@@ -621,6 +624,226 @@ const textos: TextosLineales = {
       "Publicación (otra persona si la empresa separa diseño y publicación)",
       "Versión congelada con huella SHA-256 y vigente",
       "Cambios en una versión nueva, con diferencias; la anterior se conserva"
+    ]
+  },
+  "document_media_transcription": {
+    "name": "Transcripción de vídeo y audio",
+    "description": "Una versión de vídeo o audio del gestor se transcribe con el STT propio para que el índice la cite por segundo: primero lo local; un proveedor externo solo si la clasificación no pasa del tope de la IA externa; si no hay proveedor permitido, queda pendiente con estado visible. La voz es dato personal: se puede borrar la transcripción a petición, salvo bloqueo legal.",
+    "steps": [
+      "Versión de vídeo o audio subida",
+      "Transcripción pendiente (cola de documentos o tarea periódica)",
+      "Elegir proveedor: local primero; externo solo hasta el tope (D6)",
+      "Sin proveedor permitido: pendiente con estado visible",
+      "Transcripción hecha (segmentos con segundos)",
+      "Indexar con cita por segundo",
+      "Borrar a petición (RGPD) salvo bloqueo legal"
+    ]
+  },
+  "portal_knowledge_question": {
+    "name": "Pregunta del cliente a la documentación",
+    "description": "Un cliente pregunta en el portal sobre lo que ya tiene publicado (base de conocimiento pública, wiki del portal y documentos del portal de sus proyectos). Los permisos se aplican antes de buscar; la respuesta lleva citas y, si no hay información o el cliente la marca como no útil, la pregunta pasa a los huecos de la base de conocimiento para que alguien la responda y la publique.",
+    "steps": [
+      "Pregunta del cliente en su idioma",
+      "Comprobar portal activo, ritmo y tope de gasto",
+      "Buscar solo en lo publicado para ese cliente",
+      "Responder con citas (IA local o extractos si pasa del tope)",
+      "Valoración del cliente",
+      "Hueco de la KB si no hay respuesta o no es útil",
+      "Artículo publicado que cierra el hueco"
+    ]
+  },
+  "audit_program": {
+    "name": "Programa anual de auditorías y planes recurrentes",
+    "description": "Programa anual de auditorías (ISO 19011) con sus planes recurrentes: se propone con objetivos, riesgos y alcance, lo aprueba la dirección y sus planes (tipo, ámbitos del árbol sede › planta › área › línea › puesto, recurrencia, ventana, auditores y estrategia de asignación) generan solas las auditorías por el planificador común, sin duplicar aunque corran dos procesos; la asignación rota, salta ausencias y respeta la independencia del tipo; el cumplimiento del plan se sigue en el calendario.",
+    "steps": [
+      "Programa propuesto (objetivos, riesgos y alcance)",
+      "Aprobación del programa",
+      "Planes recurrentes: tipo, ámbitos, recurrencia, ventana, auditores y estrategia",
+      "Generación automática por el planificador común (sin duplicados)",
+      "Asignación con rotación, sin ausencias y con la independencia del tipo",
+      "Aviso previo al auditor",
+      "Seguimiento del cumplimiento: a tiempo, tarde, vencidas y pendientes",
+      "Cierre y revisión del programa"
+    ]
+  },
+  "layered_process_audit": {
+    "name": "Auditoría por capas (LPA)",
+    "description": "El mismo proceso lo auditan varios niveles de la empresa (jefe de equipo, supervisión, jefatura, dirección), cada uno con su rol y su frecuencia: cada auditoría lleva preguntas cortas del banco elegidas al azar o rotando para que no se respondan de memoria, lo que se pueda se corrige en el sitio y la cobertura por capa mide el cumplimiento del plan, el porcentaje de NOK y los NOK que se repiten.",
+    "steps": [
+      "Niveles de la empresa: rol, frecuencia y a quién escalan",
+      "Plan LPA por nivel y ámbito (línea, puesto…)",
+      "Preguntas del banco en cada ejecución (al azar o rotando)",
+      "Ejecución por la persona del nivel; corrección en el sitio",
+      "Hallazgos y acciones de los NOK",
+      "Cobertura por capa: cumplimiento, % de NOK y NOK repetidos",
+      "Escalado al nivel superior si no se hace o sale en rojo"
+    ]
+  },
+  "lpa_escalation": {
+    "name": "Escalado de auditorías",
+    "description": "Reglas de escalado de la empresa sobre las auditorías: auditoría vencida sin hacer, acción vencida, no conformidad mayor abierta o auditoría con semáforo rojo, tras las horas que fije cada regla, avisan por el sistema común de avisos a quien corresponda (responsable, auditado, nivel superior, un rol o una persona), quedan registradas una vez por regla y objeto y, si la empresa tiene el proceso publicado, abren su seguimiento en el BPM; se dan por resueltas al hacerse o cerrarse.",
+    "steps": [
+      "Regla de la empresa: evento, horas y destino",
+      "Tarea periódica: auditoría o acción vencida, NC mayor, nota roja",
+      "Aviso a la persona de destino por el sistema común",
+      "Registro del escalado (una vez por regla y objeto)",
+      "Seguimiento en el BPM si la empresa tiene el proceso publicado",
+      "Nivel siguiente si sigue sin resolverse",
+      "Resuelto al hacerse o cerrarse (registro encadenado)"
+    ]
+  },
+  "access_review_campaign": {
+    "name": "Recertificación de accesos",
+    "description": "Campaña que fotografía los accesos de cada usuario (rol, capacidades, MFA, último acceso) y los reparte a su responsable; cada acceso se mantiene, revoca o modifica con comentario (nadie decide sobre sí mismo) y al cerrar se aplican las revocaciones y se exportan las evidencias.",
+    "steps": [
+      "Abrir campaña con vencimiento",
+      "Fotografiar accesos y asignar revisor",
+      "Mis revisiones pendientes",
+      "Decidir cada acceso (nunca sobre uno mismo)",
+      "Cerrar la campaña",
+      "Aplicar revocaciones (desactiva cuentas)",
+      "Exportar evidencias (auditado)"
+    ]
+  },
+  "security_change_request": {
+    "name": "Cambio de seguridad con segundo administrador",
+    "description": "Con la regla de dos administradores activa, un cambio de la política de cuentas o un restablecimiento de MFA queda como solicitud que debe aprobar otro administrador (nunca quien la pidió ni la persona afectada); caduca a los 7 días y todo queda auditado.",
+    "steps": [
+      "Proponer el cambio (política o restablecer MFA)",
+      "Validar (la lista de IP no deja fuera al actor)",
+      "Solicitud pendiente y aviso a los administradores",
+      "Otro administrador revisa (caduca a los 7 días)",
+      "Aprobar o rechazar con comentario",
+      "Aplicar el cambio (auditado)"
+    ]
+  },
+  "legal_hold_ediscovery": {
+    "name": "Retención, bloqueo legal y eDiscovery",
+    "description": "Políticas de retención por tipo de registro (nacen apagadas, con vista previa y mínimo de días) y bloqueos legales por tipo, campo y valor que impiden borrar por retención, a mano, por RGPD o por baja de empresa; el chat tiene además sus custodias y la exportación de eDiscovery.",
+    "steps": [
+      "Definir la política de retención del tipo",
+      "Vista previa: lo que borraría y lo que salva un bloqueo",
+      "Abrir bloqueo legal con referencia del caso",
+      "Pasada diaria: borra lo vencido no bloqueado",
+      "Exportación de eDiscovery del chat",
+      "Levantar el bloqueo (auditado)"
+    ]
+  },
+  "ai_governance": {
+    "name": "Gobierno de la IA",
+    "description": "La empresa registra proveedores de IA con su clave cifrada, enruta modelos por función, fija el tope de gasto, activa módulos y define salvaguardas (datos personales, palabras prohibidas, tokens); cada petición pasa por ellas y queda en los registros de evaluación, uso y acciones.",
+    "steps": [
+      "Registrar proveedor y clave cifrada",
+      "Enrutar modelos y fijar el tope diario",
+      "Activar los módulos de IA",
+      "Definir salvaguardas",
+      "Evaluar cada petición (permitir, ocultar o bloquear)",
+      "Registrar evaluación, uso y acciones",
+      "Revisar registros y estadísticas"
+    ]
+  },
+  "ai_assistant_action": {
+    "name": "Acción propuesta por el asistente de IA",
+    "description": "El asistente, un agente externo por MCP o el asistente del portal leen sin más; para escribir proponen la acción, una persona la confirma o la rechaza (por MCP, en la bandeja de aprobaciones, donde nadie aprueba lo suyo) y se ejecuta exactamente lo propuesto con los permisos del dueño, auditado.",
+    "steps": [
+      "Petición (chat, MCP o portal)",
+      "Guardas: inyección, módulo, límites, capacidad, GRC y ABAC",
+      "Elegir herramienta y validar argumentos",
+      "Lectura: se responde",
+      "Escritura: queda propuesta pendiente",
+      "Confirmar o rechazar (persona; MCP por la bandeja)",
+      "Ejecutar lo propuesto con los permisos del dueño (auditado)"
+    ]
+  },
+  "integration_connection": {
+    "name": "Conexión de una integración",
+    "description": "Un administrador conecta Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth o un conector del catálogo: credenciales cifradas (nunca vuelven en claro), prueba, sincronización y eventos firmados; se supervisa, se rota el secreto o se desconecta borrando los tokens.",
+    "steps": [
+      "Elegir integración o conector",
+      "Credenciales cifradas (y guardia SSRF en las URL)",
+      "Guardar la conexión",
+      "Probar la conexión",
+      "Sincronizar y recibir eventos firmados",
+      "Supervisar registros y estado",
+      "Rotar el secreto o desconectar (borra tokens)"
+    ]
+  },
+  "overtime_request": {
+    "name": "Autorización de horas extra",
+    "description": "Petición previa o declaración posterior de horas extra, evaluada por políticas y horario, aprobada por el flujo o el responsable (nunca el propio trabajador ni quien la pidió por él), compensada en la bolsa de horas o pagada y liquidada.",
+    "steps": [
+      "Pedir o declarar horas",
+      "Evaluar políticas y horario",
+      "Pendiente de aprobación",
+      "Aprobar (puede recortar horas) o rechazar; nunca el propio",
+      "Compensar en bolsa o pagar",
+      "Liquidar con referencia de pago (con segregación)",
+      "Regularizar excesos imputados"
+    ]
+  },
+  "internal_chargeback": {
+    "name": "Cargo interno entre unidades",
+    "description": "Cargo de showback, chargeback o intercompañía de una unidad interna por periodo (horas, catálogo y costes compartidos): se emite, pasa por aprobación si supera el presupuesto anual (nunca quien lo creó o emitió), la intercompañía genera factura y se exporta el asiento.",
+    "steps": [
+      "Unidad, responsables y presupuesto anual",
+      "Generar el cargo del periodo",
+      "Emitir",
+      "Aprobación si supera el presupuesto (nunca quien lo creó o emitió)",
+      "Emitido (la intercompañía genera factura)",
+      "Exportar el asiento",
+      "Anular si procede"
+    ]
+  },
+  "lessons_learned": {
+    "name": "Lecciones aprendidas",
+    "description": "Lección capturada desde un cierre (proyecto, ticket, problema, incidente, sprint, PIR) con sus hechos medidos y borrador opcional por IA; pasa a revisión, la valida otra persona (cuatro ojos), se recomienda en trabajos nuevos y se valora su utilidad con acciones de mejora.",
+    "steps": [
+      "Detectar cierres sin lección",
+      "Capturar con los hechos del origen",
+      "Editar el borrador",
+      "Enviar a revisión",
+      "Validar (nunca el autor)",
+      "Recomendar en proyectos y tickets nuevos",
+      "Valorar utilidad y cerrar acciones de mejora",
+      "Archivar"
+    ]
+  },
+  "software_license_compliance": {
+    "name": "Cumplimiento de licencias de software",
+    "description": "Uso real de cada licencia medido desde fuentes externas, posición de cumplimiento exportable para el fabricante, software no controlado, recuperación de licencias sin uso (con aprobación), ajuste de nivel, conciliación de facturas con contrato y gasto, y decisiones de renovación.",
+    "steps": [
+      "Fuentes y mapeos de productos",
+      "Sincronizar el uso",
+      "Posición de cumplimiento (exportable)",
+      "Software no controlado: alta o descarte",
+      "Recuperar licencias sin uso (aviso y aprobación)",
+      "Conciliar factura, contrato y gasto",
+      "Decidir la renovación (renovar, reducir o cancelar)"
+    ]
+  },
+  "software_vulnerability_management": {
+    "name": "Vulnerabilidades del software",
+    "description": "Los avisos de vulnerabilidad (OSV, NVD, GHSA, EPSS, KEV, EOL, escáneres) se correlacionan con el software de la CMDB en hallazgos priorizados con SLA: triaje, remediación por ticket, problema, cambio o tarea, control compensatorio o excepción aprobada por dirección (nunca la propia) e índice de riesgo.",
+    "steps": [
+      "Importar software, instancias y avisos",
+      "Correlacionar: hallazgos con prioridad y SLA",
+      "Triaje y responsable",
+      "Remediación (ticket, problema, cambio o tarea)",
+      "Control compensatorio o excepción (dirección; nunca la propia)",
+      "Intentos de explotación e índice de riesgo",
+      "Cerrar: mitigado, resuelto o falso positivo"
+    ]
+  },
+  "post_implementation_review": {
+    "name": "Revisión posterior a la implantación (PIR)",
+    "description": "Revisión común de cambios ITSM y proyectos: se programa sola cuando es obligatoria, se rellena el cuestionario de criterios de éxito, se envía, la aprueba alguien que no esté implicado (segregación), se cierra y sus acciones de mejora pasan a tareas y lecciones.",
+    "steps": [
+      "Programada (automática o a mano)",
+      "Rellenar el cuestionario (en curso)",
+      "Enviar (resultado y criterios contestados)",
+      "Aprobar o devolver (nunca un implicado)",
+      "Cerrar (o descartar las opcionales)",
+      "Acciones de mejora: tareas y lecciones"
     ]
   }
 }

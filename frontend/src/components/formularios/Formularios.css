@@ -98,3 +98,12 @@
   margin: 0;
   padding-left: var(--space-5);
 }
+
+/* F2: imagen del estándar (cómo debe estar) en la vista previa, el ejecutor y el constructor. */
+.frm-imagen-estandar {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}

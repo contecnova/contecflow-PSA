@@ -77,6 +77,36 @@ def hay_texto_completo(db) -> bool:
     return COLUMNA_TEXTO in _columnas_de(db)
 
 
+COLUMNA_TEXTO_IDIOMA = "tsv_idioma"
+INDICE_TEXTO_IDIOMA = "ix_conocimiento_fragmentos_tsv_idioma"
+
+
+def hay_texto_por_idioma(db) -> bool:
+    """F5 (migración 228): `tsv_idioma`, el tsvector con la configuración del idioma del fragmento."""
+    return COLUMNA_TEXTO_IDIOMA in _columnas_de(db)
+
+
+def guardar_texto_por_idioma(db, filas: list[tuple[str, str]]) -> int:
+    """`[(id, configuración)]` → rellena `tsv_idioma` (solo PostgreSQL con la columna). Devuelve cuántas.
+
+    La configuración va como parámetro y se convierte a `regconfig` en la base (nunca se concatena);
+    una que no exista hace fallar solo ese lote en un savepoint (queda `simple`, que sigue sirviendo)."""
+    if not filas or not hay_texto_por_idioma(db):
+        return 0
+    db.flush()
+    try:
+        with db.begin_nested():
+            db.execute(text(
+                f"UPDATE {TABLA} SET {COLUMNA_TEXTO_IDIOMA} = to_tsvector(CAST(:cfg AS regconfig), "
+                f"coalesce(titulo, '') || ' ' || coalesce(texto, '')) WHERE id = :id"),
+                [{"cfg": cfg, "id": i} for i, cfg in filas])
+        return len(filas)
+    except Exception:  # noqa: BLE001  configuración inexistente en esta base: se queda con `simple`
+        logger.warning("conocimiento: no se pudo rellenar tsv_idioma (¿configuración de texto inexistente?)",
+                       exc_info=True)
+        return 0
+
+
 # ── Esquema (migración 224 y a mano tras cambiar de imagen) ──────────────────
 
 def preparar_texto(conexion) -> bool:

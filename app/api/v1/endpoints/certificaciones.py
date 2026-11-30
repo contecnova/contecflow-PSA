@@ -129,8 +129,39 @@ class ControlIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
     descripcion: Optional[str] = Field(None, max_length=20000)
     dominio: Optional[str] = Field(None, max_length=80)
-    evidencia_sugerida: Optional[list[str]] = None
+    evidencia_sugerida: Optional[list[str]] = Field(None, max_length=100)
+    medible_por_plataforma: Optional[str] = Field(None, max_length=60)
     activo: Optional[bool] = None
+
+
+# 30-11-2026 (Biblioteca editable, docs/CERTIFICACIONES.md §3.1.1): marcos propios, controles
+# propios y correspondencias desde la pantalla. La validación es la del servicio (`catalogo`).
+
+class MarcoIn(BaseModel):
+    clave: Optional[str] = Field(None, max_length=60)          # solo al crear; después no cambia
+    nombre: Optional[str] = Field(None, max_length=200)
+    version: Optional[str] = Field(None, max_length=40)
+    niveles: Optional[list[str]] = Field(None, max_length=50)
+    descripcion: Optional[str] = Field(None, max_length=20000)
+    publico: Optional[bool] = None
+    activo: Optional[bool] = None
+
+
+class CorrespondenciaIn(BaseModel):
+    marco: str = Field(min_length=1, max_length=60)
+    id_control: str = Field(min_length=1, max_length=60)
+    nivel: Optional[str] = Field(None, max_length=30)
+
+
+class CorrespondenciaCambioIn(BaseModel):
+    id_control: Optional[str] = Field(None, min_length=1, max_length=60)
+    nivel: Optional[str] = Field(None, max_length=30)
+
+
+class ControlNuevoIn(ControlIn):
+    clave_comun: str = Field(min_length=1, max_length=80)
+    titulo: str = Field(min_length=1, max_length=300)
+    correspondencias: list[CorrespondenciaIn] = Field(default_factory=list, max_length=200)
 
 
 class TextoOficialIn(BaseModel):
@@ -306,6 +337,25 @@ def ver_marcos(db: Session = Depends(get_db), current_user: User = Depends(requi
     return _ok(catalogo.marcos(db, current_user))
 
 
+@router.post("/catalogo/marcos", summary="Crear un marco propio de la empresa", status_code=201)
+def crear_marco(payload: MarcoIn, db: Session = Depends(get_db),
+                current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.crear_marco(db, current_user, _d(payload)))
+
+
+@router.patch("/catalogo/marcos/{marco_id}",
+              summary="Editar, desactivar o reactivar un marco (el sembrado editado ya no lo pisa la semilla)")
+def editar_marco(marco_id: str, payload: MarcoIn, db: Session = Depends(get_db),
+                 current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.editar_marco(db, current_user, marco_id, _d(payload)))
+
+
+@router.delete("/catalogo/marcos/{marco_id}", summary="Borrar un marco propio que nunca se usó (los sembrados no)")
+def borrar_marco(marco_id: str, db: Session = Depends(get_db),
+                 current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.borrar_marco(db, current_user, marco_id))
+
+
 @router.get("/catalogo/controles", summary="Biblioteca única de controles con sus correspondencias")
 def ver_controles(marco: Optional[str] = Query(None, max_length=60), dominio: Optional[str] = Query(None, max_length=80),
                   q: Optional[str] = Query(None, max_length=200), afectados: bool = False,
@@ -317,6 +367,34 @@ def ver_controles(marco: Optional[str] = Query(None, max_length=60), dominio: Op
 def editar_control(control_id: str, payload: ControlIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
     return _ok(catalogo.editar_control(db, current_user, control_id, _d(payload)))
+
+
+@router.post("/catalogo/controles", summary="Crear un control propio (con sus correspondencias)", status_code=201)
+def crear_control(payload: ControlNuevoIn, db: Session = Depends(get_db),
+                  current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    datos = _d(payload)
+    datos["correspondencias"] = [c.model_dump() for c in payload.correspondencias]
+    return _ok(catalogo.crear_control(db, current_user, datos))
+
+
+@router.post("/catalogo/controles/{control_id}/correspondencias",
+             summary="Añadir una correspondencia control ↔ marco/nivel", status_code=201)
+def anadir_correspondencia(control_id: str, payload: CorrespondenciaIn, db: Session = Depends(get_db),
+                           current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.anadir_correspondencia(db, current_user, control_id, payload.model_dump()))
+
+
+@router.patch("/catalogo/correspondencias/{correspondencia_id}",
+              summary="Cambiar el identificador o el nivel de una correspondencia")
+def editar_correspondencia(correspondencia_id: str, payload: CorrespondenciaCambioIn, db: Session = Depends(get_db),
+                           current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.editar_correspondencia(db, current_user, correspondencia_id, _d(payload)))
+
+
+@router.delete("/catalogo/correspondencias/{correspondencia_id}", summary="Quitar una correspondencia")
+def quitar_correspondencia(correspondencia_id: str, db: Session = Depends(get_db),
+                           current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    return _ok(catalogo.quitar_correspondencia(db, current_user, correspondencia_id))
 
 
 @router.post("/catalogo/correspondencias/{correspondencia_id}/revisada",

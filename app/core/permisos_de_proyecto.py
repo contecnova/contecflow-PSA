@@ -32,7 +32,6 @@ from fastapi import Request, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.errores import ErrorDeDominio
 
 _LECTURA = {"GET", "HEAD", "OPTIONS"}
 _FINANCIEROS = {"evm", "profitability", "revenue-forecast", "revenue", "margin", "budget"}

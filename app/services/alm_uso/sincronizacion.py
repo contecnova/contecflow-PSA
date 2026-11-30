@@ -20,7 +20,7 @@ from app.core.errores import ErrorDeDominio
 from app.models.alm_uso import ALMUsoConexion, ALMUsoEvidencia, ALMUsoSincronizacion
 from app.services.alm_uso import conexiones as cx
 from app.services.alm_uso._comun import (
-    ahora, ajuste_bool, ajuste_int, aware, cargar_json, exigir_org, volcar_json,
+    ahora, ajuste_bool, ajuste_int, aware, exigir_org, volcar_json,
 )
 from app.services.alm_uso.proveedores import proveedor
 from app.services.alm_uso.proveedores.base import ErrorDeConector

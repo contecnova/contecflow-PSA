@@ -29,7 +29,6 @@ def ejecutar_agente(execution_id: str, instruction: str, user_id: str, auto_appr
     tarea quede en FAILURE con su traza. Un bloqueo de gobernanza no es un
     fallo del sistema: queda en la ejecucion y se devuelve.
     """
-    from app.core.config import settings
     from app.db import session as _sesion
     from app.models.ai_chat import AIAgentExecution, AIAgentStep
     from app.models.user import User

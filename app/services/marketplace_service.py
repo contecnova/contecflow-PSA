@@ -172,10 +172,9 @@ def _descripcion(db: Session, conector, *, user_id: Optional[str] = None,
 
 
 def _seed_connectors(db: Session) -> None:
-    if db.query(IntegrationConnector).count() == 0:
-        for item in CONNECTOR_CATALOG:
-            db.add(IntegrationConnector(**item))
-        db.commit()
+    # 30-11-2026 (multitenant.md §7.5): el catálogo de serie es global, nunca de la empresa que abre.
+    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+    sembrar_globales_si_faltan(db, IntegrationConnector, (dict(item) for item in CONNECTOR_CATALOG))
 
 
 def validar_parametros_de_sincronizacion(

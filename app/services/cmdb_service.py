@@ -485,16 +485,21 @@ def list_sla_calendars(db: Session) -> list:
     return [{"id": c.id, "name": c.name, "timezone": c.timezone,
              "work_start": c.work_start, "work_end": c.work_end,
              "work_days": c.work_days, "applies_to_all": bool(c.applies_to_all),
+             "is_default": bool(getattr(c, "is_default", False)),   # D-04 (venía de `sla_schedules`)
+             # D-04 residual (migración 232): cuenta los festivos de la empresa (`holidays`).
+             "cuenta_festivos_empresa": getattr(c, "cuenta_festivos_empresa", True) is not False,
              "holiday_count": len([h for h in c.holidays if h.is_active])} for c in cals]
 
 
 def create_sla_calendar(
     name: str, timezone: str, work_start: str, work_end: str, work_days: str, db: Session,
     applies_to_all: bool = False,
+    cuenta_festivos_empresa: bool = True,
 ) -> dict:
     c = SLACalendar(name=name, timezone=timezone,
                     work_start=work_start, work_end=work_end, work_days=work_days,
-                    applies_to_all=bool(applies_to_all))
+                    applies_to_all=bool(applies_to_all),
+                    cuenta_festivos_empresa=bool(cuenta_festivos_empresa))
     db.add(c); db.commit(); db.refresh(c)
     return {"id": c.id, "name": c.name}
 
@@ -535,7 +540,8 @@ def list_sla_holidays(cal_id: str, db: Session) -> list:
         V21SLAHoliday.calendar_id == cal_id,
         V21SLAHoliday.is_active == True,
     ).order_by(V21SLAHoliday.holiday_date).all()
-    return [{"id": h.id, "holiday_date": h.holiday_date, "name": h.name, "sla_policy_id": h.sla_policy_id} for h in hs]
+    return [{"id": h.id, "holiday_date": h.holiday_date, "name": h.name, "sla_policy_id": h.sla_policy_id,
+             "country": getattr(h, "country", None)} for h in hs]   # D-04: país (venía de `sla_holidays`)
 
 
 def add_sla_holiday(cal_id: str, holiday_date: str, name: Optional[str], db: Session,
@@ -604,6 +610,15 @@ def check_is_business_day(cal_id: str, check_date: str, db: Session) -> dict:
     ).first()
     is_holiday   = holiday_obj is not None
     holiday_name = holiday_obj.name if holiday_obj else None
+    # D-04 residual (30-11-2026): con la opción activa (por defecto) también los festivos de la
+    # empresa (`holidays` de toda ella), los mismos que cuenta el motor SLA.
+    es_de_empresa = False
+    if not is_holiday and getattr(c, "cuenta_festivos_empresa", True) is not False and c.organization_id:
+        from app.models.settings import Holiday
+        fest = db.query(Holiday).filter(Holiday.organization_id == c.organization_id, Holiday.date == d).all()
+        fest = [h for h in fest if not (h.applies_to or "").strip() and not h.office_id]
+        if fest:
+            is_holiday, holiday_name, es_de_empresa = True, fest[0].name, True
 
     return {
         "date": check_date,
@@ -611,5 +626,6 @@ def check_is_business_day(cal_id: str, check_date: str, db: Session) -> dict:
         "is_weekend": is_weekend,
         "is_holiday": is_holiday,
         "holiday_name": holiday_name,
+        "company_holiday": es_de_empresa,
         "day_of_week": d.strftime("%A"),
     }

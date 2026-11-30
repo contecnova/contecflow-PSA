@@ -132,7 +132,6 @@ def get_voice_session(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    from fastapi import HTTPException
     org_id = getattr(current_user, "organization_id", None)
     sessions_svc = list_sessions(db, str(org_id) if org_id else None, limit=10000)
     session = next((s for s in sessions_svc if s["id"] == session_id), None)

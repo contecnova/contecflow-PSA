@@ -326,6 +326,9 @@ class Settings(
     CONOCIMIENTO_MAX_CLASIF_EXTERNA: str = Field(default="interno", env="CONOCIMIENTO_MAX_CLASIF_EXTERNA")
     # Gestor documental F4 (30-11-2026): desde qué clasificación efectiva sale la marca de agua.
     DOCUMENTOS_MARCA_DESDE: str = Field(default="confidencial", env="DOCUMENTOS_MARCA_DESDE")
+    # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27): marca de imágenes y ofimática.
+    DOCUMENTOS_MARCA_SIN_CONVERSOR: str = Field(default="entregar", env="DOCUMENTOS_MARCA_SIN_CONVERSOR")
+    DOCUMENTOS_CONVERSOR_OFIMATICA: str = Field(default="soffice", env="DOCUMENTOS_CONVERSOR_OFIMATICA")
     # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §15-§24): todos por empresa en
     # Configuración (grupo `conocimiento`). Vectores (D5): `local` (el modelo de frases de siempre) o
     # `ia` (endpoint de vectores del proveedor elegido, con su modelo).
@@ -351,6 +354,20 @@ class Settings(
     CONOCIMIENTO_GASTO_DIARIO_USD: float = Field(default=0.0, env="CONOCIMIENTO_GASTO_DIARIO_USD")
     CONOCIMIENTO_TOKENS_MAX: int = Field(default=1200, env="CONOCIMIENTO_TOKENS_MAX")
     CONOCIMIENTO_TEMPERATURA: float = Field(default=0.0, env="CONOCIMIENTO_TEMPERATURA")
+    # F5 (30-11-2026, docs/DOCUMENTOS.md §27): portal, medios, docling, texto por idioma y NexusAssist.
+    CONOCIMIENTO_PORTAL_ACTIVO: bool = Field(default=True, env="CONOCIMIENTO_PORTAL_ACTIVO")
+    CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO: int = Field(default=5, env="CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO")
+    CONOCIMIENTO_TRANSCRIBIR: bool = Field(default=True, env="CONOCIMIENTO_TRANSCRIBIR")
+    CONOCIMIENTO_MEDIO_MB_MAX: int = Field(default=500, env="CONOCIMIENTO_MEDIO_MB_MAX")
+    CONOCIMIENTO_LOTE_TRANSCRIPCION: int = Field(default=3, env="CONOCIMIENTO_LOTE_TRANSCRIPCION")
+    CONOCIMIENTO_STT_URL_LOCAL: str = Field(default="", env="CONOCIMIENTO_STT_URL_LOCAL")
+    CONOCIMIENTO_DOCLING: bool = Field(default=False, env="CONOCIMIENTO_DOCLING")
+    CONOCIMIENTO_TEXTO_POR_IDIOMA: str = Field(
+        default="es:spanish,en:english,pt:portuguese,fr:french,de:german,it:italian",
+        env="CONOCIMIENTO_TEXTO_POR_IDIOMA")
+    CONOCIMIENTO_NEXUSASSIST_CITAS: bool = Field(default=True, env="CONOCIMIENTO_NEXUSASSIST_CITAS")
+    # Cola Celery propia de documentos (vacío: la general). El worker la consume con `-Q celery,documentos`.
+    CELERY_COLA_DOCUMENTOS: str = Field(default="documentos", env="CELERY_COLA_DOCUMENTOS")
 
     # ── Notifications ──────────────────────────────────────────────────────
     SLACK_WEBHOOK_URL: Optional[str] = Field(default=None, env="SLACK_WEBHOOK_URL")

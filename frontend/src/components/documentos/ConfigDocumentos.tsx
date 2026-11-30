@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, FolderTree, ListChecks, Pencil, Plus, RefreshCcw, Settings2, Trash2, X } from 'lucide-react'
 import {
-  Aviso, Button, Card, Cargando, Checkbox, IconButton, Input, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabla,
+  AccionesDeFila, Aviso, Button, Card, Cargando, Checkbox, IconButton, Input, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabla,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -236,13 +236,13 @@ function TiposDocumentales() {
           { key: 'requiere_aprobacion', label: t('documentos.aprobacion'), render: (_v, x) => (x.requiere_aprobacion ? t('documentos.si') : t('documentos.no')) },
           { key: 'activo', label: t('documentos.activo'), render: (_v, x) => <StatusBadge kind={x.activo ? 'success' : 'neutral'} caps={false}>{x.activo ? t('documentos.si') : t('documentos.no')}</StatusBadge> },
           { key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false, render: (_v, x) => (
-            <div className="ui-acciones">
+            <AccionesDeFila>
               <IconButton variante="caja" ariaLabel={t('documentos.editar_tipo', { nombre: nombreDeTipo(x, lang) })} onClick={() => setEditando(x)}><Pencil /></IconButton>
               <IconButton variante="caja" tono="peligro" ariaLabel={t('documentos.borrar_tipo', { nombre: nombreDeTipo(x, lang) })}
                 onClick={async () => { if (await confirmar({ message: t('documentos.borrar_tipo_confirmar', { nombre: nombreDeTipo(x, lang) }), danger: true })) borrar.mutate(x.id) }}>
                 <Trash2 />
               </IconButton>
-            </div>
+            </AccionesDeFila>
           ) },
         ]}
       />
@@ -328,10 +328,10 @@ function EditorDeTipo({ tipo, onClose }: { tipo: TipoDocumental | null; onClose:
               <div className="u-stack-8">
                 <div className="doc-campo-cabecera">
                   <strong>{c.clave || t('documentos.campo_n', { n: i + 1 })}</strong>
-                  <div className="ui-acciones">
+                  <AccionesDeFila>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('documentos.quitar_campo', { clave: c.clave || i + 1 })}
                       onClick={() => poner('campos', f.campos.filter((_x, j) => j !== i))}><X /></IconButton>
-                  </div>
+                  </AccionesDeFila>
                 </div>
                 <div className="doc-rejilla-2">
                   <Input label={t('documentos.clave')} required value={c.clave} maxLength={60}

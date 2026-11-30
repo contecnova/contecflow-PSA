@@ -38,6 +38,7 @@ def test_m365_teams_notify_does_not_leak_webhook_response(monkeypatch, client, a
     class _Resp:
         status_code = 400
         text = "upstream secret: teams-hook-token"
+        headers: dict = {}   # D-13: ahora sale por `entrega_saliente` (lee la cabecera)
 
     class _Client:
         def __enter__(self):

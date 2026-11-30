@@ -223,7 +223,7 @@ export default function MentionsPage() {
 
           {isLoading?<Spinner/>:mentions.length===0
             ?<EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={onlyUnread?t('mentions.no_new_mentions'):t('mentions.no_mentions')} description={onlyUnread?t('mentions.no_unread_mentions_desc'):t('mentions.no_mentions_desc')}/>
-            :mentions.map((m) => <MentionCard key={m.id} mention={m} onRead={(id)=>markRead(id)}/>)
+            :<div className="ds-stack-sm">{mentions.map((m) => <MentionCard key={m.id} mention={m} onRead={(id)=>markRead(id)}/>)}</div>
           }
         </div>
       )}

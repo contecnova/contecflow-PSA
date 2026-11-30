@@ -54,7 +54,21 @@ la prioridad, y **cuándo corre el reloj**:
 - **24x7**: siempre.
 - **Un calendario de servicio**: los de *Calendarios SLA* (menú Soporte), con
   jornada, zona horaria, días laborables y festivos. Varios clientes pueden
-  compartir uno.
+  compartir uno. Es el **único** calendario SLA (D-04, 30-11-2026, migración
+  229): `sla_schedules`/`sla_holidays`, sin pantalla, se copiaron aquí con los
+  mismos ids (columnas nuevas `is_default`, `origen` y `country` del festivo) y
+  `/bookings/sla-schedules*` queda como alias (deprecated) sobre estos
+  calendarios, con el cálculo del motor SLA.
+  **Festivos de la empresa (D-04 residual, 30-11-2026, migración 232, decidido):**
+  los de *Ajustes › calendario laboral* (`holidays`) que valen para toda la
+  empresa (sin sede ni destino) cuentan como no laborables en el SLA **por
+  defecto**, además de los del calendario y los «festivos generales». Cada
+  calendario tiene la opción *Contar los festivos de la empresa*
+  (`cuenta_festivos_empresa`, activada por defecto) para un servicio que sí
+  atiende esos días. Con horario propio o sin política cuentan siempre. La
+  comprobación de un día de la pantalla usa el mismo criterio
+  (`company_holiday`). Código: `sla_service.festivos_de_empresa`, el mismo
+  criterio que el calendario de empresa del planificador.
 - **Horario propio**: jornada, días y zona de la propia política.
 
 El reloj se para mientras el ticket está pendiente del cliente o de un tercero.
@@ -553,6 +567,26 @@ vectores no se pueden guardar.
 - La migración 100 (numeración por organización) y la 097 solo cambian
   restricciones en PostgreSQL; en SQLite el esquema sigue saliendo de la cadena
   como antes.
+
+---
+
+## Una función por capacidad (30-11-2026, duplicados D-14)
+
+Medido en [propuestas/DUPLICADOS.md](propuestas/DUPLICADOS.md) D-14: cada capacidad tenía 2-4 copias que podían dar
+resultados distintos para el mismo ticket según la pantalla. Ahora:
+
+| Capacidad | La función | Quién la usa |
+|---|---|---|
+| Asignar agente | `service_desk/asignacion.elegir`: reglas (en el alta) → semántico si la empresa lo activa → enrutado por disponibilidad, rapidez, CSAT y habilidades (`ml_routing_service`) | Alta del ticket, *Auto-asignar*, *Asignación inteligente*, recomendación y explicación de la IA |
+| Confianza de auto-resolución | `ai_auto_resolution_service.confianza_de_auto_resolucion` (KB 60 %, éxito histórico 40 %) y la guarda `bloqueo_de_auto_resolucion` (P1, posible incidente de seguridad) | Auto-resolución con IA, agente autónomo de playbooks (`score_auto_resolution` delega), explicación de la IA |
+| Radio de impacto de un CI | `cmdb_relation_service.get_ci_impact_payload` | Resumen de impacto, vista 3D (`calculate_blast_radius` solo da la forma) |
+| RCA con IA | `problem_service.suggest_rca_from_ai` | Problemas (ya era una) |
+| Riesgo de un cambio | `change_impact_service.riesgo.score_change_risk` | CAB, informe de impacto, simulación y *Evaluar riesgo con IA* (la IA explica y propone mitigaciones en `impact_analysis_json.ai_assessment`; no cambia la cifra) |
+
+Cambios visibles: la IA ya no resuelve sola un P1 ni un posible phishing; el agente de playbooks puntúa con la misma
+confianza (sin el 30 % por prioridad de antes) y la explicación enseña el umbral de la empresa; la recomendación sin
+grupo solo propone agentes de la empresa; la vista 3D del radio de impacto ve toda la CMDB (antes solo 200 CI) y un CI
+que no existe da 404; *Evaluar riesgo con IA* ya no pisa la puntuación ni el informe de impacto del CAB.
 
 ---
 

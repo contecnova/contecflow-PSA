@@ -16,12 +16,13 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Plantilla, Programa } from '../../services/api/certificaciones'
-import { Estado, descargarJson, etiquetaNivel } from './comun'
+import { Estado, descargarJson, etiquetaNivel, useNombreDeMarco } from './comun'
 
 const ESTADOS = ['borrador', 'en_curso', 'certificado', 'suspendido', 'cerrado']
 
 export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => void }) {
   const t = useAppT()
+  const nombreMarco = useNombreDeMarco()
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
@@ -72,7 +73,7 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
           { key: 'nombre', label: t('cert.nombre'), render: (_v, p) => (
             <div className="cert-celda"><span>{p.nombre}</span>
-              <span className="cert-apagado">{p.objetivos.map(o => t(`cert.marco_${o.marco}`) + (o.nivel ? ` ${etiquetaNivel(t, o.nivel)}` : '')).join(' · ')}</span></div>) },
+              <span className="cert-apagado">{p.objetivos.map(o => nombreMarco(o.marco) + (o.nivel ? ` ${etiquetaNivel(t, o.nivel)}` : '')).join(' · ')}</span></div>) },
           { key: 'estado', label: t('cert.estado'), render: (_v, p) => (gestionar
             ? <SelectRico aria-label={t('cert.estado')} valor={p.estado} onChange={v => estado.mutate({ id: p.id, valor: v })}
                 opciones={ESTADOS.map(e => ({ valor: e, etiqueta: t(`cert.estado_${e}`) }))} />
@@ -110,7 +111,7 @@ function NuevoPrograma({ onClose, onHecho }: { onClose: () => void; onHecho: (id
         <Input label={t('cert.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} required />
         <fieldset className="ds-grupo-opciones u-stack-6">
           <legend>{t('cert.marcos_objetivo')}</legend>
-          {marcos.map(m => (
+          {marcos.filter(m => m.activo).map(m => (
             <Checkbox key={m.clave} checked={elegidos.includes(m.clave)} label={`${m.nombre}${m.version ? ` (${m.version})` : ''}`}
               onChange={v => setElegidos(x => (v ? [...x, m.clave] : x.filter(y => y !== m.clave)))} />
           ))}

@@ -16,7 +16,6 @@ import logging
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from app.core.config import settings
 # Auditoría 22-11-2026 (§5): fuera el import de `validate_outbound_url` sin uso
 # (aparentaba una protección SSRF que aquí no hay ni hace falta: se llama por `call_ai`).
 from app.models.user import User

@@ -40,13 +40,13 @@ def send_slack_block_kit(
     # Auditoria 2026-11 (#35): `httpx` directo, sin validar la URL que llega en
     # el cuerpo (SSRF). Ahora la URL se valida (400 si es interna) y el envio
     # sale por `entrega_saliente.enviar_a_webhook`, el emisor comun.
+    # D-13 (30-11-2026): el envio es el de la API unica de mensajeria.
     from app.core.outbound_url import validate_outbound_url
-    from app.services.entrega_saliente import enviar_a_webhook
 
     validate_outbound_url(webhook_url, field="webhook_url")
-    resultado = enviar_a_webhook(webhook_url, block_kit)
-    if not resultado.ok:
-        logger.warning("Slack block kit delivery failed: %s", resultado.error)
+    resultado = _svc.send_slack_payload(webhook_url, block_kit)
+    if not resultado["ok"]:
+        logger.warning("Slack block kit delivery failed: %s", resultado.get("error"))
         raise error_http(502, "webhook_entrega_fallida", detail="Slack delivery failed", servicio="Slack")
 
     return {"ok": True, "event_type": event_type, "blocks_count": len(block_kit.get("blocks", []))}

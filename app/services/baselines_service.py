@@ -29,7 +29,6 @@ from typing import Iterable, Optional
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.models.marketplace import GanttBaseline, GanttBaselineTask
 from app.models.project import Project
 from app.models.task import Task

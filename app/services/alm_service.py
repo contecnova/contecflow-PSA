@@ -6,7 +6,7 @@ Covers: input data cleaning, serialisers for Vendor / Contract / License / Asset
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any, Optional
 
 from sqlalchemy import func, or_
@@ -292,13 +292,15 @@ def coste_anual_vigente(db: Session) -> tuple[float, float]:
     # M2 (auditoría 22-11-2026): cada cuota en la moneda de la empresa con el
     # tipo de hoy (antes se sumaban euros, dólares y libras tal cual). Un tipo
     # que falte se cuenta 1:1 y queda en el `TiposQueFaltan` de quien llama.
-    from app.services.currency_rates_service import TablaDeTipos, tipo_o_aviso
+    # D-21 (30-11-2026): la conversión es la común de `alm_costes` (la misma que
+    # el `amount` de la aprobación de asignaciones).
+    from app.services.currency_rates_service import TablaDeTipos
     from app.services.settings_service.por_empresa import moneda_de_empresa
+    from app.services.alm_costes import en_moneda_de_empresa
     moneda = moneda_de_empresa(db)
 
     def _en_moneda(importe, de) -> float:
-        de = (de or moneda).upper()
-        return float(importe or 0) * (tipo_o_aviso(db, de, moneda, hoy) if de != moneda else 1.0)
+        return en_moneda_de_empresa(db, importe, de, hoy, moneda)
 
     por_contrato: dict = {}
     sueltas = 0.0

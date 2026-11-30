@@ -31,7 +31,7 @@ El guardia:
 
 | Salida | Origen de la URL | Cambio |
 |---|---|---|
-| Proveedor de IA (`ai_provider_service/clientes.py`, `gestion.py`, `ai_tools.py`) | `api_base_url` del admin de empresa | Se valida al guardar y al «probar sin guardar». La llamada pasa por `_http`: si el destino es el de plataforma (`settings.*_API_URL`, `OLLAMA_BASE_URL`), directo; si no, por el guardia con IP conectada. El cuerpo remoto ya no vuelve en el error salvo que el destino sea de plataforma (era un oráculo). |
+| Proveedor de IA (`ai_provider_service/clientes.py`, `gestion.py`, `ai_tools.py`) | `api_base_url` del admin de empresa | Se valida al guardar y al «probar sin guardar». La llamada pasa por `_http`: si el destino es el de plataforma (`settings.*_API_URL`, `OLLAMA_BASE_URL`), directo; si no, por el guardia con IP conectada. El cuerpo remoto ya no vuelve en el error salvo que el destino sea de plataforma (era un oráculo). **D-30 (30-11-2026):** destino, cabeceras y POST por familia en un solo sitio (`clientes.destino_de`, `cabeceras_de`, `post_json`); el *tool use* del agente (`ai_tools`) y la prueba de conexión ya no tienen URL ni cabeceras propias (test `test_ESTRUCTURAL_nadie_mas_escribe_la_version_de_anthropic`). |
 | Webhooks salientes (`entrega_de_webhooks.py`, `enterprise_service/webhooks.py`) | Empresa | `cliente_httpx`, de modo que se comprueba la IP conectada (antes, `httpx.Client` tras validar: TOCTOU). La prueba ya no devuelve el cuerpo remoto. |
 | Automatizaciones y flujos de reservas | Regla o flujo de empresa | Guardia central con HTTPS obligatorio y `abrir`/`cliente_httpx`. |
 | Probar conexión (`integration_test_service.py`) | Empresa | Todas las sondas con `cliente_httpx`; el host SMTP con `validar_host_saliente`. |
@@ -75,12 +75,12 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 
 ## 3. Secretos en reposo
 
-- **Slack `bot_token`:** se cifra con `encrypt_value` al guardar y se descifra al usar. Sin la clave en el formulario se conserva la guardada. Los valores antiguos en claro se siguen leyendo (`decrypt_value` los devuelve tal cual) y la próxima rotación los cifra (modo «valor»).
+- **Slack `bot_token` y webhooks de Slack/Teams (D-16 residual, 30-11-2026, migración 232):** ya no son columnas de `slack_configs`. Son la credencial cifrada de la empresa (`integration_credentials`: `slack.bot_token`, `slack.webhook_url`, `microsoft.teams_webhook`), la misma que leen el canal de Slack del service desk y los avisos de cambios: una sola fuente, con rotación de clave, auditoría del cambio (`set_credential`) y guardia SSRF de la URL al guardar. Sin el campo en el formulario se conserva el guardado; vacío lo borra. `slack_service.secreto_de` lee la de SU empresa (sin caer a otra).
 - **Comunidad SNMP:** ya no se escribe en los atributos del CI (`snmp_auth: community|usm`). Sigue cifrada en la configuración del proveedor. Los CIs existentes la pierden en el próximo descubrimiento, porque `reconcile` reescribe los atributos.
 - **Secreto HMAC de los webhooks entrantes del CAB:** se guarda cifrado. Sin secreto y sin firma se devuelve el mismo 401, así que ya no se pueden enumerar slugs (01 B8).
 - **Marketplace:** si el cifrado falla, ya no se guarda la configuración en claro como respaldo.
 - **Rotación** (`key_management._secretos_a_recifrar`): ahora cubre todas las columnas cifradas:
-  - `IntegrationCredential`, `JiraConfig`, `SoftwareConfig` (NVD y GHSA), `SlackConfig` y `WebhookTrigger`;
+  - `IntegrationCredential` (también los secretos de Slack/Teams desde la migración 232), `JiraConfig`, `SoftwareConfig` (NVD y GHSA) y `WebhookTrigger`;
   - `ALMLicense`, `User.mfa_secret`, `CMDBDiscoveryProvider.config_json`, `IntegrationInstance`, `GDPRRequest.export_data`;
   - los tokens de colaboración (MultiFernet propio, `rotate`);
   - el JSON de `IntegrationConfig.config` y los ajustes con secretos anidados (BI ETL, BI O365, reuniones).

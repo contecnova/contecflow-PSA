@@ -9,11 +9,12 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { fmtDate } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Accion, Certificado } from '../../services/api/certificaciones'
-import { ESTADOS_MATRIZ, Estado } from './comun'
+import { ESTADOS_MATRIZ, Estado, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
 
 export default function PanelCert({ programaId }: PropsDePestana) {
   const t = useAppT()
+  const nombreMarco = useNombreDeMarco()
   const { data, isLoading } = useQuery({ queryKey: CLAVES_CERT.panel(programaId),
     queryFn: () => certApi.panel(programaId || undefined) })
   if (isLoading || !data) return <Spinner />
@@ -39,7 +40,7 @@ export default function PanelCert({ programaId }: PropsDePestana) {
         <Tabla etiqueta={t('cert.avance_por_norma')} filas={normas} claveDeFila={f => f.id}
           vacio={{ titulo: t('cert.sin_programas'), descripcion: t('cert.sin_programas_desc') }}
           columnas={[
-            { key: 'marco', label: t('cert.marco'), cabeceraDeFila: true, render: (_v, f) => t(`cert.marco_${f.marco}`) },
+            { key: 'marco', label: t('cert.marco'), cabeceraDeFila: true, render: (_v, f) => nombreMarco(f.marco) },
             { key: 'avance', label: t('cert.avance'), alinear: 'derecha', render: (_v, f) => (f.avance == null ? '—' : `${f.avance} %`) },
             ...ESTADOS_MATRIZ.map(e => ({ key: e, label: t(`cert.estado_${e}`), alinear: 'derecha' as const })),
           ]} />
@@ -61,7 +62,7 @@ export default function PanelCert({ programaId }: PropsDePestana) {
             vacio={{ titulo: t('cert.sin_vencimientos') }}
             columnas={[
               { key: 'numero', label: t('cert.numero') },
-              { key: 'marco', label: t('cert.marco'), render: (_v, c) => (c.marco ? t(`cert.marco_${c.marco}`) : '—') },
+              { key: 'marco', label: t('cert.marco'), render: (_v, c) => (c.marco ? nombreMarco(c.marco) : '—') },
               { key: 'valido_hasta', label: t('cert.valido_hasta'), render: (_v, c) => fmtDate(c.valido_hasta) },
             ]} />
         </Card>

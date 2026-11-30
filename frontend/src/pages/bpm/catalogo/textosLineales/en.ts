@@ -150,12 +150,13 @@ const textos: TextosLineales = {
   },
   "kb_authoring": {
     "name": "KB Article Authoring",
-    "description": "Editorial cycle of knowledge base articles (including AI-generated ones, which start as drafts); published articles are indexed in the common knowledge index.",
+    "description": "Knowledge base article: draft, review by a reviewer (publish or send back with a reason), published and indexed; a sweep flags stale and contradictory articles and collects unanswered questions; finally, archived.",
     "steps": [
       "Draft",
-      "Review",
-      "Published",
-      "Maintenance",
+      "Sent to review",
+      "Review: publish or send back with a reason",
+      "Published and indexed",
+      "Review of stale articles, contradictions and gaps (sweep)",
       "Archived"
     ]
   },
@@ -230,13 +231,13 @@ const textos: TextosLineales = {
   },
   "invoice_workflow": {
     "name": "Invoice Workflow",
-    "description": "Issuing, sending and reconciling invoices.",
+    "description": "Invoice lifecycle: draft, prior approval when the company has an invoice workflow, sent, overdue when not collected, and paid or cancelled (cancelling releases what was billed). Every change is audited.",
     "steps": [
       "Draft",
-      "Issued",
+      "Approval (when the company has an invoice workflow)",
       "Sent",
-      "Paid",
-      "Closed"
+      "Overdue (if not collected on time)",
+      "Paid or cancelled"
     ]
   },
   "churn_prediction": {
@@ -252,13 +253,15 @@ const textos: TextosLineales = {
   },
   "anomaly_detection": {
     "name": "Login Anomaly Detection",
-    "description": "Identification of unusual access patterns.",
+    "description": "Security events go through detection rules (brute force, credentials, MFA, new country, Tor, VPN, escalation, API abuse); the anomaly is logged with its severity and a detection that an analyst turns into an incident, contains or dismisses, and resolves. It does not lock accounts by itself.",
     "steps": [
-      "Login event",
-      "Baseline check",
-      "Anomaly score",
-      "Alert SecOps",
-      "Block"
+      "Security event (login, MFA, ABAC, rate limit)",
+      "Detection rules (threshold per window or 30-day history)",
+      "Login anomaly with its severity",
+      "Open or accumulate the detection (MITRE, kill chain)",
+      "Incident opened by an analyst (investigating)",
+      "Contain or mark as false positive",
+      "Resolve"
     ]
   },
   "revenue_forecast": {
@@ -583,30 +586,30 @@ const textos: TextosLineales = {
   },
   "audit_execution": {
     "name": "Audit lifecycle",
-    "description": "An audit of any type (5S, LPA, ISO, supplier, inspection, certification…) from planning to closure: it is assigned to an auditor independent of the audited area if the type requires it, carried out on the frozen version of the form (on mobile, also offline), submitted, reviewed by another person and closed with a score and traffic light; never as favourable with an open major nonconformity.",
+    "description": "An audit of any type (5S, LPA, ISO, supplier, inspection, certification…) from planning to closure: it is assigned to an auditor who is not the owner of the audited scope if the type requires independence; a single auditor carries it out on the frozen version of the form, scored as they go with the same logic in the browser and on the server; photos and attachments go to Documents and signatures are drawn on screen; it can also be done on a phone without a connection (PWA): the audit is downloaded, the work stays encrypted on the device and is synced when the network is back, and if someone else took it in the meantime it is saved as a copy to be resolved; it is submitted complete with a score and traffic light, reviewed by another person (proposed findings become findings), the PDF report is issued with the company branding and it is closed with a conclusion; never as favourable with an open major nonconformity.",
     "steps": [
       "Planned (plan, programme or by hand)",
-      "Assigned (independent auditor if the type requires it)",
-      "In progress on the frozen form version",
-      "Answers and evidence (photos, signature, location only if the type asks for it)",
-      "Submitted (mandatory answers and evidence complete)",
-      "Review (another person)",
-      "Findings proposed from each failed answer",
-      "Closed with score and traffic light (not favourable with an open major NC)"
+      "Assigned (the auditor is not the scope owner if the type requires independence)",
+      "In progress: one auditor locks it and answers on the frozen form version (also offline on a phone)",
+      "Answers scored as they go; photos and attachments in Documents; on-screen signature (location only if the type asks for it); offline, an encrypted queue that syncs when the network is back (conflicts saved as a copy)",
+      "Submitted (complete, with the type’s score and traffic light)",
+      "Review by another person: proposed findings become findings",
+      "Auditee signature if the type asks for it and PDF report with the company branding",
+      "Closed with a conclusion (never favourable with an open major NC)"
     ]
   },
   "audit_nonconformity_capa": {
     "name": "Finding, nonconformity and action",
-    "description": "From finding to closure in any audit (generalises the Certifications one): classification, immediate containment, root-cause analysis with the chosen method (simple, 5 whys, Ishikawa, 8D), corrective or preventive action created as a task, effectiveness check by another person after the due period and closure by someone who did not correct it; or routing to a risk or an improvement idea.",
+    "description": "From finding to closure in any audit (generalises the Certifications one and both appear in the same inbox): classification allowed by the type, immediate containment or on-the-spot correction, root-cause analysis with the chosen method (simple, 5 whys, Ishikawa, 8D), containment, corrective, preventive or improvement action created as a task, effectiveness check by another person from the scheduled date and closure by someone who did not correct it; or routing to an existing risk or lesson learned.",
     "steps": [
-      "Finding recorded and classified",
+      "Finding recorded and classified (as the type allows)",
       "Containment or on-the-spot correction",
       "Root-cause analysis (simple, 5 whys, Ishikawa, 8D)",
-      "Corrective or preventive action (task)",
-      "Action done",
-      "Effectiveness check (another person, after the due period)",
-      "Route: action, risk or improvement",
-      "Closure (not by whoever corrected it)"
+      "Containment, corrective, preventive or improvement action (task)",
+      "Action done (the task is closed and the check is scheduled)",
+      "Effectiveness check (another person, from the scheduled date)",
+      "Route: action, risk or lesson learned",
+      "Closure (not by whoever corrected it or performed its actions)"
     ]
   },
   "audit_template_publication": {
@@ -620,6 +623,226 @@ const textos: TextosLineales = {
       "Publishing (another person if the company separates design and publishing)",
       "Version frozen with a SHA-256 fingerprint and made current",
       "Changes in a new version, with differences; the previous one is kept"
+    ]
+  },
+  "document_media_transcription": {
+    "name": "Video and audio transcription",
+    "description": "A video or audio version in the document manager is transcribed with the company’s own STT so the index can cite it to the second: local first; an external provider only if the classification does not exceed the external AI ceiling; with no allowed provider it stays pending with a visible status. Voices are personal data: the transcription can be deleted on request, unless under legal hold.",
+    "steps": [
+      "Video or audio version uploaded",
+      "Transcription pending (documents queue or periodic job)",
+      "Choose provider: local first; external only up to the ceiling (D6)",
+      "No allowed provider: pending with a visible status",
+      "Transcription done (segments with seconds)",
+      "Index with citation to the second",
+      "Delete on request (GDPR) unless under legal hold"
+    ]
+  },
+  "portal_knowledge_question": {
+    "name": "Customer question about the documentation",
+    "description": "A customer asks in the portal about what is already published to them (public knowledge base, portal wiki and portal documents of their projects). Permissions are applied before searching; the answer comes with citations and, if there is no information or the customer marks it as not helpful, the question goes to the knowledge base gaps so someone answers and publishes it.",
+    "steps": [
+      "Customer question in their language",
+      "Check portal enabled, rate and spending cap",
+      "Search only what is published for that customer",
+      "Answer with citations (local AI or excerpts above the ceiling)",
+      "Customer rating",
+      "Knowledge base gap if there is no answer or it is not helpful",
+      "Published article that closes the gap"
+    ]
+  },
+  "audit_program": {
+    "name": "Annual audit programme and recurring plans",
+    "description": "Annual audit programme (ISO 19011) with its recurring plans: it is proposed with objectives, risks and scope, management approves it and its plans (type, scopes from the site › plant › area › line › workstation tree, recurrence, window, auditors and assignment strategy) generate the audits on their own through the common scheduler, without duplicates even if two processes run; assignment rotates, skips absences and respects the type’s independence; plan compliance is followed in the calendar.",
+    "steps": [
+      "Proposed programme (objectives, risks and scope)",
+      "Programme approval",
+      "Recurring plans: type, scopes, recurrence, window, auditors and strategy",
+      "Automatic generation by the common scheduler (no duplicates)",
+      "Assignment with rotation, skipping absences and with the type’s independence",
+      "Advance notice to the auditor",
+      "Compliance follow-up: on time, late, overdue and pending",
+      "Programme closure and review"
+    ]
+  },
+  "layered_process_audit": {
+    "name": "Layered process audit (LPA)",
+    "description": "The same process is audited by several levels of the company (team leader, supervisor, plant manager, management), each with its role and frequency: every audit carries short questions from the bank picked at random or in rotation so they are not answered from memory, whatever can be fixed is corrected on the spot and coverage per layer measures plan compliance, the share of NOK answers and repeated NOKs.",
+    "steps": [
+      "Company levels: role, frequency and who they escalate to",
+      "LPA plan per level and scope (line, workstation…)",
+      "Bank questions in each run (random or rotating)",
+      "Performed by the person of the level; on-the-spot correction",
+      "Findings and actions for the NOKs",
+      "Coverage per layer: compliance, NOK share and repeated NOKs",
+      "Escalation to the next level if it is not done or comes out red"
+    ]
+  },
+  "lpa_escalation": {
+    "name": "Audit escalation",
+    "description": "Company escalation rules on audits: an overdue audit not performed, an overdue action, an open major nonconformity or an audit with a red traffic light, after the hours each rule sets, notify the right person through the common notification system (owner, auditee, next level, a role or a person), are logged once per rule and object and, if the company has the process published, open its follow-up in the BPM; they are resolved when the item is done or closed.",
+    "steps": [
+      "Company rule: event, hours and target",
+      "Periodic job: overdue audit or action, major NC, red score",
+      "Notice to the target person through the common system",
+      "Escalation log (once per rule and object)",
+      "BPM follow-up if the company has the process published",
+      "Next level if it is still unresolved",
+      "Resolved when done or closed (chained log)"
+    ]
+  },
+  "access_review_campaign": {
+    "name": "Access recertification",
+    "description": "A campaign snapshots each user’s access (role, capabilities, MFA, last login) and assigns it to their manager; each access is kept, revoked or modified with a comment (nobody decides on themselves), and on closing the revocations are applied and the evidence exported.",
+    "steps": [
+      "Open campaign with due date",
+      "Snapshot access and assign reviewer",
+      "My pending reviews",
+      "Decide each access (never on oneself)",
+      "Close the campaign",
+      "Apply revocations (deactivates accounts)",
+      "Export evidence (audited)"
+    ]
+  },
+  "security_change_request": {
+    "name": "Security change with a second administrator",
+    "description": "With the two-administrator rule on, an account policy change or an MFA reset becomes a request that another administrator must approve (never the requester nor the affected person); it expires after 7 days and everything is audited.",
+    "steps": [
+      "Propose the change (policy or MFA reset)",
+      "Validate (the IP allowlist does not lock out the actor)",
+      "Pending request and notice to administrators",
+      "Another administrator reviews (expires after 7 days)",
+      "Approve or reject with a comment",
+      "Apply the change (audited)"
+    ]
+  },
+  "legal_hold_ediscovery": {
+    "name": "Retention, legal hold and eDiscovery",
+    "description": "Retention policies per record type (off by default, with preview and a minimum number of days) and legal holds by type, field and value that block deletion by retention, by hand, by GDPR or by company offboarding; the chat also has its own custodies and the eDiscovery export.",
+    "steps": [
+      "Define the type’s retention policy",
+      "Preview: what it would delete and what a hold saves",
+      "Open a legal hold with the case reference",
+      "Daily run: deletes what expired and is not held",
+      "Chat eDiscovery export",
+      "Release the hold (audited)"
+    ]
+  },
+  "ai_governance": {
+    "name": "AI governance",
+    "description": "The company registers AI providers with their encrypted key, routes models per function, sets the spending cap, enables modules and defines guardrails (personal data, banned words, tokens); every request goes through them and is logged in the evaluation, usage and action logs.",
+    "steps": [
+      "Register provider and encrypted key",
+      "Route models and set the daily cap",
+      "Enable the AI modules",
+      "Define guardrails",
+      "Evaluate each request (allow, redact or block)",
+      "Log evaluation, usage and actions",
+      "Review logs and statistics"
+    ]
+  },
+  "ai_assistant_action": {
+    "name": "Action proposed by the AI assistant",
+    "description": "The assistant, an external agent through MCP or the portal assistant just read; to write they propose the action, a person confirms or rejects it (through MCP, in the approvals inbox, where nobody approves their own) and exactly what was proposed runs with the owner’s permissions, audited.",
+    "steps": [
+      "Request (chat, MCP or portal)",
+      "Guards: injection, module, limits, capability, GRC and ABAC",
+      "Choose tool and validate arguments",
+      "Read: answer",
+      "Write: pending proposal",
+      "Confirm or reject (a person; MCP through the inbox)",
+      "Run what was proposed with the owner’s permissions (audited)"
+    ]
+  },
+  "integration_connection": {
+    "name": "Connecting an integration",
+    "description": "An administrator connects Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth or a marketplace connector: encrypted credentials (never returned in clear), test, synchronisation and signed events; it is monitored, the secret rotated, or it is disconnected deleting the tokens.",
+    "steps": [
+      "Choose integration or connector",
+      "Encrypted credentials (and SSRF guard on URLs)",
+      "Save the connection",
+      "Test the connection",
+      "Synchronise and receive signed events",
+      "Monitor logs and status",
+      "Rotate the secret or disconnect (deletes tokens)"
+    ]
+  },
+  "overtime_request": {
+    "name": "Overtime authorisation",
+    "description": "Prior request or later declaration of overtime, checked against policies and schedule, approved by the workflow or the manager (never the worker nor whoever requested it on their behalf), compensated in the hours bank or paid and settled.",
+    "steps": [
+      "Request or declare hours",
+      "Check policies and schedule",
+      "Pending approval",
+      "Approve (may cut hours) or reject; never one’s own",
+      "Bank the hours or pay",
+      "Settle with payment reference (segregated)",
+      "Regularise excess logged hours"
+    ]
+  },
+  "internal_chargeback": {
+    "name": "Internal chargeback between units",
+    "description": "Showback, chargeback or intercompany charge of an internal unit per period (hours, catalogue and shared costs): it is issued, goes through approval when it exceeds the annual budget (never whoever created or issued it), intercompany creates an invoice and the journal entry is exported.",
+    "steps": [
+      "Unit, managers and annual budget",
+      "Generate the period’s charge",
+      "Issue",
+      "Approval when over budget (never its creator or issuer)",
+      "Issued (intercompany creates an invoice)",
+      "Export the journal entry",
+      "Cancel if needed"
+    ]
+  },
+  "lessons_learned": {
+    "name": "Lessons learned",
+    "description": "A lesson captured from a closure (project, ticket, problem, incident, sprint, PIR) with measured facts and an optional AI draft; it goes to review, another person validates it (four eyes), it is recommended in new work and its usefulness is rated with improvement actions.",
+    "steps": [
+      "Detect closures without a lesson",
+      "Capture with the source’s facts",
+      "Edit the draft",
+      "Send to review",
+      "Validate (never the author)",
+      "Recommend in new projects and tickets",
+      "Rate usefulness and close improvement actions",
+      "Archive"
+    ]
+  },
+  "software_license_compliance": {
+    "name": "Software licence compliance",
+    "description": "Actual use of each licence measured from external sources, compliance position exportable for the vendor, unmanaged software, reclaim of unused licences (with approval), tier adjustment, reconciliation of invoices with contract and spend, and renewal decisions.",
+    "steps": [
+      "Sources and product mappings",
+      "Synchronise usage",
+      "Compliance position (exportable)",
+      "Unmanaged software: register or dismiss",
+      "Reclaim unused licences (notice and approval)",
+      "Reconcile invoice, contract and spend",
+      "Decide the renewal (renew, reduce or cancel)"
+    ]
+  },
+  "software_vulnerability_management": {
+    "name": "Software vulnerabilities",
+    "description": "Vulnerability advisories (OSV, NVD, GHSA, EPSS, KEV, EOL, scanners) are correlated with the CMDB software into prioritised findings with an SLA: triage, remediation by ticket, problem, change or task, compensating control or an exception approved by management (never one’s own) and a risk index.",
+    "steps": [
+      "Import software, instances and advisories",
+      "Correlate: findings with priority and SLA",
+      "Triage and owner",
+      "Remediation (ticket, problem, change or task)",
+      "Compensating control or exception (management; never one’s own)",
+      "Exploit attempts and risk index",
+      "Close: mitigated, resolved or false positive"
+    ]
+  },
+  "post_implementation_review": {
+    "name": "Post-implementation review (PIR)",
+    "description": "Common review of ITSM changes and projects: scheduled automatically when mandatory, the success-criteria questionnaire is filled in, submitted, approved by someone not involved (segregation), closed, and its improvement actions become tasks and lessons.",
+    "steps": [
+      "Scheduled (automatic or by hand)",
+      "Fill in the questionnaire (in progress)",
+      "Submit (outcome and criteria answered)",
+      "Approve or send back (never someone involved)",
+      "Close (or discard optional ones)",
+      "Improvement actions: tasks and lessons"
     ]
   }
 }

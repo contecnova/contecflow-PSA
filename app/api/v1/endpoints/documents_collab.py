@@ -3,7 +3,7 @@ Document Collaboration Endpoints — CRDT snapshot save/load/history for collabo
 """
 import base64
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, requiere_capacidad

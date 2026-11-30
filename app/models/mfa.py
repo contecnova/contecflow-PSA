@@ -162,8 +162,10 @@ class SlackConfig(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     platform      = Column(String(10), default="slack")  # slack | teams
     workspace_name = Column(String(255), nullable=True)
-    bot_token     = Column(Text, nullable=True)          # xoxb-... (stored encrypted)
-    webhook_url   = Column(Text, nullable=True)          # incoming webhook fallback
+    # D-16 (DUPLICADOS.md, 30-11-2026, migración 232): el token del bot y la URL del webhook ya
+    # NO viven aquí. Son la credencial cifrada de la empresa (`integration_credentials`):
+    # `slack.bot_token` y `slack.webhook_url` (Slack) o `microsoft.teams_webhook` (Teams), con
+    # rotación de clave, auditoría y prueba de conexión comunes. Ver `slack_service.secreto_de`.
     default_channel = Column(String(100), nullable=True) # #contecflow-alerts
     is_active     = Column(Boolean, default=True)
     # Event subscriptions (JSON list of enabled events)

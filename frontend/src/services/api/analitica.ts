@@ -82,6 +82,8 @@ export interface ResultadoDeConsulta {
   pregunta_id: string | null; columnas: string[]; filas: unknown[][]; truncado: boolean
   motor: OrigenDelMotor | null; sql: string | null; metrica: MetricaDeRespuesta | null; alcance: Datos | null
   recibo: ReciboCorto | null; ms: number | null; coste_estimado: number | null; avisos: string[]
+  /** Columna → etiqueta de negocio (30-11-2026, `salida/legible.py`): la cabecera nunca es un nombre técnico. */
+  etiquetas?: Record<string, string>
 }
 
 export interface Columna {
@@ -296,8 +298,16 @@ export function normalizarRespuesta(bruto: unknown): RespuestaAnalitica {
   // Si el servidor decide «tabla» (el gráfico no encaja con los datos), no se deduce otro.
   const g = objeto(primero(o, 'grafico', 'chart'))
   const soloTabla = g?.tipo === 'table' || g?.type === 'table'
-  const grafico = soloTabla ? null : graficoValido(g, columnas, filas)
+  const etiquetas = Object.fromEntries(Object.entries(objeto(o.etiquetas) ?? {})
+    .filter(([, v]) => typeof v === 'string' && v !== '')) as Record<string, string>
+  const conEtiqueta = (c: string) => etiquetas[c] ?? c
+  const crudo = soloTabla ? null : graficoValido(g, columnas, filas)
     ?? graficoDeFilas(columnas, filas, metrica ? cadena(metrica.grafico_defecto) : null)
+  // Ejes y series con la etiqueta de negocio (la clave sigue siendo la columna).
+  const grafico = crudo && {
+    ...crudo, xAxis: crudo.xAxis && { ...crudo.xAxis, label: conEtiqueta(crudo.xAxis.key) },
+    series: crudo.series.map(s => ({ ...s, label: s.label === s.key ? conEtiqueta(s.key) : s.label })),
+  }
   const params = objeto(primero(o, 'parametros', 'params'))
   return {
     pregunta_id: cadena(primero(o, 'pregunta_id', 'id', 'question_id')),
@@ -306,7 +316,7 @@ export function normalizarRespuesta(bruto: unknown): RespuestaAnalitica {
     estado,
     modo: cadena(primero(o, 'accion', 'modo', 'mode')),
     texto: cadena(primero(o, 'texto', 'text', 'narrativa', 'respuesta')),
-    columnas, filas, truncado: Boolean(o.truncado),
+    columnas, etiquetas, filas, truncado: Boolean(o.truncado),
     grafico,
     motor: motor ? { motor: String(motor.motor ?? ''), motivo: String(motor.motivo ?? ''), frescura: cadena(motor.frescura),
       en_directo: motor.en_directo === undefined ? motor.motor !== 'duckdb' : Boolean(motor.en_directo),
@@ -383,7 +393,9 @@ export function normalizarConversacion(v: unknown): DetalleDeConversacion {
   const o = objeto(v) ?? {}
   const turnos = lista<Datos>(primero(o, 'turnos', 'preguntas', 'mensajes', 'turns')).map((t, i) => {
     const anidada = objeto(primero(t, 'respuesta', 'resultado', 'answer'))
-    const respuesta = normalizarRespuesta(anidada ?? t)
+    // 30-11-2026: el turno guardado lleva fuera de `respuesta` el gráfico, el motor, la verificación… y
+    // dentro el texto y la tabla: se juntan (antes solo se leía lo de dentro y se perdían).
+    const respuesta = normalizarRespuesta(anidada ? { ...t, ...anidada } : t)
     // El turno guardado puede no repetir su id ni su recibo dentro de `respuesta`: se completan.
     if (!respuesta.pregunta_id) respuesta.pregunta_id = cadena(primero(t, 'pregunta_id', 'id'))
     if (!respuesta.recibo && cadena(t.recibo_id)) respuesta.recibo = { id: String(t.recibo_id), firmado: false }

@@ -177,9 +177,7 @@ def _slash_ask(db: Session, user, conversation_id: str, args: str) -> dict:
 def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
     """Crea una Tarea del PSA vinculada al canal/proyecto."""
     from app.models.task import Task
-    from app.models.project import Project
     from app.models.collaboration import CollaborationChannel
-    import uuid as _uuid
     org = _org(user)
     title = args.strip() or "Tarea desde chat"
     project_id = None
@@ -190,7 +188,10 @@ def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
         # Auditoría 22-11-2026 (A35): antes cogía «el primer proyecto activo» de la
         # empresa y la tarea caía en un proyecto cualquiera. Sin proyecto, no se crea.
         return {"error": _t(db, user, "canal_sin_proyecto_tareas")}
-    code = f"CHAT-{_uuid.uuid4().hex[:6].upper()}"
+    # D-05 (30-11-2026): el código de tarea de la numeración común (antes «CHAT-»
+    # + 6 caracteres al azar, fuera de la serie TSK de la empresa).
+    from app.services.numbering import next_numbered_code
+    code = next_numbered_code(db, "task", prefix="TSK", padding=5)
     task = Task(
         title=title, project_id=project_id, status="todo",
         priority="medium", created_by=user.id, code=code,

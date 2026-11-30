@@ -157,6 +157,9 @@ chain; `downgrade: pass` (irreversible) marked with ⚠:
 | `218_retira_ask_data` | |
 | `223_retira_gestor_externo` | ⚠ |
 | `225_auditorias` | |
+| `229_duplicados_con_migracion` | |
+| `230_bitacoras_en_auditoria_comun` | |
+| `232_duplicados_dudosos` | |
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

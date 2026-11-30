@@ -841,8 +841,7 @@ def sincronizar_organizacion(db: Session, org_id: str, *, minutos: int = 65) -> 
     Jira que no se conoce deja el de la tarea como esta (antes la devolvia a
     `todo`/`medium`).
     """
-    from app.core.timeutil import utcnow
-    from app.models.task import TaskPriority, TaskStatus
+    from app.models.task import TaskPriority
 
     cfg = {k: (v or "").strip() for k, v in get_jira_config(db, org_id).items()}
     if not all(cfg.values()):

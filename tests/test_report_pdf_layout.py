@@ -195,7 +195,7 @@ def test_el_generador_no_tiene_ningun_color_en_duro():
     escritos 91 veces en 29 ficheros; aquí no queda ninguno."""
     import pathlib
 
-    fuente = pathlib.Path("app/services/report_pdf.py").read_text(encoding="utf-8")
+    fuente = pathlib.Path("app/services/report_pdf_service.py").read_text(encoding="utf-8")
     assert 'HexColor("#' not in fuente, "vuelve a haber colores en duro"
     assert "PALETA_POR_DEFECTO" in fuente
 

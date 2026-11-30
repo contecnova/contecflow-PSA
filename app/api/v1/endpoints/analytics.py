@@ -2,7 +2,7 @@
 Analytics engine – flexible data extraction for the reports builder.
 Every query returns rows + metadata so the frontend can render any chart type.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging

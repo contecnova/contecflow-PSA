@@ -13,9 +13,15 @@ export type EstadoMatriz = 'cumple' | 'en_curso' | 'pendiente' | 'no_cumple' | '
 export type EstadoFila = 'pendiente' | 'en_curso' | 'implantado'
 export type Eficacia = 'sin_evaluar' | 'eficaz' | 'parcial' | 'no_eficaz'
 
+/**
+ * Marco de la biblioteca. `sembrado`: viene de la plataforma (no se borra); `editado`: la empresa
+ * lo cambió y la puesta al día ya no lo pisa; `controles`: correspondencias; `controles_activos`:
+ * controles activos que lo cubren; `en_uso`: lo usa un programa, una auditoría o un certificado.
+ */
 export interface Marco {
   id: string; clave: string; nombre: string; version: string | null; version_anterior: string | null
   publico: boolean; niveles: string[]; descripcion: string | null; controles: number
+  sembrado: boolean; editado: boolean; activo: boolean; controles_activos: number; en_uso: boolean
 }
 export interface Correspondencia {
   id: string; marco: string | null; id_control: string; id_semilla: string | null; nivel: string | null
@@ -23,8 +29,8 @@ export interface Correspondencia {
 }
 export interface Control {
   id: string; clave_comun: string; titulo: string; descripcion: string | null; dominio: string | null
-  evidencia_sugerida: string[]; medible_por_plataforma: string | null; editado: boolean; activo: boolean
-  correspondencias: Correspondencia[]
+  evidencia_sugerida: string[]; medible_por_plataforma: string | null; sembrado: boolean; editado: boolean
+  activo: boolean; correspondencias: Correspondencia[]
 }
 export interface ParametroPlantilla {
   clave: string; tipo: 'entero' | 'booleano' | 'opcion'; opciones: string[] | null; por_defecto: unknown
@@ -178,6 +184,15 @@ export const certApi = {
   marcos: () => D<Marco[]>(api.get(`${B}/catalogo/marcos`)),
   controles: (f: Datos = {}) => D<Control[]>(api.get(`${B}/catalogo/controles`, { params: f })),
   editarControl: (id: string, d: Datos) => D<Control>(api.patch(`${B}/catalogo/controles/${id}`, d)),
+  // 30-11-2026 (Biblioteca editable, docs/CERTIFICACIONES.md §3.1.1): certificaciones.administrar.
+  crearMarco: (d: Datos) => D<Marco>(api.post(`${B}/catalogo/marcos`, d)),
+  editarMarco: (id: string, d: Datos) => D<Marco>(api.patch(`${B}/catalogo/marcos/${id}`, d)),
+  borrarMarco: (id: string) => D<{ ok: boolean; correspondencias_borradas: number }>(api.delete(`${B}/catalogo/marcos/${id}`)),
+  crearControl: (d: Datos) => D<Control>(api.post(`${B}/catalogo/controles`, d)),
+  anadirCorrespondencia: (controlId: string, d: Datos) =>
+    D<Control>(api.post(`${B}/catalogo/controles/${controlId}/correspondencias`, d)),
+  editarCorrespondencia: (id: string, d: Datos) => D<Control>(api.patch(`${B}/catalogo/correspondencias/${id}`, d)),
+  quitarCorrespondencia: (id: string) => D<Control>(api.delete(`${B}/catalogo/correspondencias/${id}`)),
   revisada: (id: string) => D<{ ok: boolean }>(api.post(`${B}/catalogo/correspondencias/${id}/revisada`)),
   sembrar: () => D<Record<string, number>>(api.post(`${B}/catalogo/sembrar`)),
   validacion: () => D<Validacion>(api.get(`${B}/catalogo/validacion`)),

@@ -217,14 +217,75 @@ def descarga_marcada(doc_id: str, request: Request, version_id: Optional[str] = 
         next((v for v in versiones if (v.estado or "vigente") == "vigente"), None) or (versiones[0] if versiones else None))
     if version is None:
         raise error(404, "no_encontrado", que="version")
-    contenido, estado = marca_de_agua.preparar(db, current_user, doc, version, file_storage.get_file_bytes(version.file_key))
+    # F5 (§27.3): también imágenes y ofimática (convertida a PDF: baja como `.pdf`).
+    contenido, estado, nombre, mime = marca_de_agua.preparar_entrega(
+        db, current_user, doc, version, file_storage.get_file_bytes(version.file_key))
     doc_svc.log_document_download(db, doc.id, current_user.id, ip_del_cliente(request))
     auditar(db, current_user, "DOWNLOAD", RECURSO, doc.id, doc.title,
             metadatos={"version_id": version.id, "marca_de_agua": estado})
     db.commit()
-    nombre = (version.file_name or "documento").replace('"', "")
-    return _Respuesta(content=contenido, media_type=version.file_mime_type or "application/octet-stream",
+    nombre = (nombre or "documento").replace('"', "")
+    return _Respuesta(content=contenido, media_type=mime or "application/octet-stream",
                       headers={"Content-Disposition": f'attachment; filename="{nombre}"', "X-Marca-De-Agua": estado})
+
+
+# ── Transcripción de vídeo y audio (F5, D11; docs/DOCUMENTOS.md §27.2) ───────
+
+def _version_vigente_o_ultima(doc, version_id: Optional[str] = None):
+    versiones = list(doc.versions or [])
+    if version_id:
+        return next((v for v in versiones if v.id == version_id), None)
+    return next((v for v in versiones if (v.estado or "vigente") == "vigente"), None) or (versiones[0] if versiones else None)
+
+
+@router.get("/{doc_id}/transcripcion", summary="Transcripción del vídeo o audio (estado y segmentos con segundos)")
+def ver_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max_length=36),
+                      db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    """Lector del documento. La transcripción contiene voz de personas (dato personal): su lectura se
+    apunta en el registro de accesos del documento como una vista."""
+    from app.services import documents_service as doc_svc
+    from app.services.conocimiento import medios
+    from app.services.documentos.comun import empresa_de
+    from app.services.documents_service import check_document_access
+    enforce_abac(db, current_user, "document", doc_id, action="read")
+    doc = _servicio.obtener(db, doc_id, current_user)
+    check_document_access(doc, current_user)
+    datos = medios.estado(db, empresa_de(db, current_user), doc, _version_vigente_o_ultima(doc, version_id))
+    if datos.get("segmentos"):
+        doc_svc.log_document_view(db, doc.id, current_user.id, None)
+    return APIResponse.ok(data=datos)
+
+
+@router.post("/{doc_id}/transcripcion", summary="Transcribir (de nuevo) el vídeo o audio")
+def pedir_transcripcion(doc_id: str, version_id: Optional[str] = Query(None, max_length=36),
+                        db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    """Editor del documento. En cola (`documentos`); sin Redis, la tarea periódica. Auditado."""
+    from app.core.codigos_de_error import error
+    from app.models.documents import DocumentAccessLevel
+    from app.services.conocimiento import medios
+    from app.services.documentos.comun import empresa_de
+    from app.services.documents_service import check_document_access
+    enforce_abac(db, current_user, "document", doc_id, action="update")
+    doc = _servicio.obtener(db, doc_id, current_user)
+    check_document_access(doc, current_user, DocumentAccessLevel.editor)
+    version = _version_vigente_o_ultima(doc, version_id)
+    if version is None:
+        raise error(404, "no_encontrado", que="version")
+    return APIResponse.ok(data=medios.pedir(db, current_user, empresa_de(db, current_user), doc, version))
+
+
+@router.delete("/{doc_id}/transcripcion", summary="Borrar la transcripción (RGPD: voz de personas)")
+def borrar_transcripcion(doc_id: str, db: Session = Depends(get_db),
+                         current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    """Administrador del documento. Quita segmentos y fragmentos salvo bloqueo legal (409). Auditado."""
+    from app.models.documents import DocumentAccessLevel
+    from app.services.conocimiento import medios
+    from app.services.documentos.comun import empresa_de
+    from app.services.documents_service import check_document_access
+    enforce_abac(db, current_user, "document", doc_id, action="delete")
+    doc = _servicio.obtener(db, doc_id, current_user)
+    check_document_access(doc, current_user, DocumentAccessLevel.admin)
+    return APIResponse.ok(data=medios.borrar(db, current_user, empresa_de(db, current_user), doc))
 
 
 @router.post("/{doc_id}/papelera", summary="Mandar el documento a la papelera")

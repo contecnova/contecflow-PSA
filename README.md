@@ -15,7 +15,7 @@ Todo lo que aquí se describe está comprobado en el código. Las referencias la
 | Backend | Python, FastAPI, SQLAlchemy, Alembic, Celery + Redis |
 | Frontend | React + TypeScript + Vite |
 | Base de datos | PostgreSQL (producción, con RLS) o SQLite (desarrollo) |
-| Migraciones | 176 revisiones en una sola cadena; cabeza `224_indice_de_conocimiento` (medida el 30-11-2026 leyendo `alembic/versions`) |
+| Migraciones | 186 revisiones en una sola cadena; cabeza `234_auditorias_f4` (medida el 30-11-2026 leyendo `alembic/versions`) |
 | Idiomas | Aplicación: español, inglés y chino. Portal de clientes: más idiomas (ver [§17](#17-primeros-pasos-entrar-navegar-menú-e-idiomas)) |
 | Arranque | `setup.bat` (Windows) y `setup.sh` (Linux/macOS), también todo en Docker con observabilidad |
 
@@ -49,6 +49,7 @@ Convenciones: las pantallas se nombran como aparecen en español y con su ruta (
   - [13. Monitorización y tareas programadas](#13-monitorización-y-tareas-programadas)
   - [14. Resolución de problemas](#14-resolución-de-problemas)
   - [15. GRC: auditoría, retención, RGPD y cumplimiento](#15-grc-auditoría-retención-rgpd-y-cumplimiento)
+    - [15.11 Todo módulo con su proceso BPM y su GRC (vigilantes)](#1511-todo-módulo-con-su-proceso-bpm-y-su-grc-vigilantes)
   - [16. Desarrollo](#16-desarrollo)
 - **Parte B — Uso de la aplicación**
   - [17. Primeros pasos: entrar, navegar, menú e idiomas](#17-primeros-pasos-entrar-navegar-menú-e-idiomas)
@@ -504,7 +505,7 @@ Con PostgreSQL, la aplicación no debe conectar como dueño ni superusuario (se 
 
 Alembic es el único camino del esquema. La API **no migra al arrancar**; solo comprueba ([5.5](#55-comprobación-del-esquema)).
 
-- Cadena lineal de 176 revisiones; cabeza actual **`224_indice_de_conocimiento`** (30-11-2026). La fuente de verdad es `python -m alembic heads`.
+- Cadena lineal de 186 revisiones; cabeza actual **`234_auditorias_f4`** (30-11-2026; `233_citas_de_nexusassist` añade `ai_messages.citas`). La fuente de verdad es `python -m alembic heads`.
 - **`scripts/migrar.py`** (lo usan `setup.sh`, `setup.bat` y `update`): se niega si hay dos cabezas (y dice cómo arreglarlo), hace la copia previa si toca y aplica `upgrade head`. Sale siempre con 0 o 1.
 - Docker: servicio `migrate` (`alembic upgrade head` + RLS). `make migrate` ejecuta lo mismo que los lanzadores: `scripts/migrar.py` (con copia previa) y `scripts/comprobar_esquema.py`.
 
@@ -824,7 +825,11 @@ punta a punta del 29-11-2026 están en [docs/seguridad/multitenant.md](docs/segu
   empresa y en la plataforma) y su sesión queda filtrada a ella, con su identidad; sin empresa, la API responde 409
   `empresa_requerida` y se abre la elección. Sus lecturas quedan agregadas por franja en la auditoría de la empresa
   leída (`SUPERADMIN_READ`, `SUPERADMIN_READS_*`). Detalle en
-  [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §7 (30-11-2026, migración 220).
+  [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §7 (30-11-2026, migración 220). Sus conexiones en
+  tiempo real (notificaciones, documentos, cuaderno, chat y BI) siguen la misma regla: la empresa elegida o ninguna,
+  y se cierran en ≤ 30 s al salir, cambiar o caducar la elección (§7.5). Los valores de fábrica de los catálogos
+  comunes (tipos y estados de proyecto y tarea, sectores, gastos, proveedores, conectores) son siempre de la
+  plataforma, quien los abra primero.
   Gestiona las empresas en **Configuración → Empresa y marca → Empresas de la plataforma** (`/settings/organizations`,
   capacidad `plataforma.empresas`, que nadie más tiene): alta, plan, cupos, suspensión con motivo, token SCIM de la
   empresa, baja y exportación.
@@ -1124,7 +1129,8 @@ pasa por cuatro capas. Ninguna sustituye a otra.
    nada que el rol no tuviera.
 4. **ABAC** (`app/core/abac_dependency.py`, `abac_enforce.py`): políticas por atributos de la empresa. Es
    **discrecional y abierta ante el fallo**: sin políticas activas no restringe nada. Nunca es el único control de
-   una ruta.
+   una ruta. Una regla puede nombrar la fila (`recurso.*`, `app/services/abac_recursos.py`); en un documento, sus
+   fichas salen de sus enlaces (`recurso.project_id`, y `recurso.project_ids` con todas; 30-11-2026).
 
 Las capas 3 y 4 se aplican dentro de `get_current_user` sobre el usuario ya resuelto (sesión, clave de API o token).
 Dentro de la empresa hay además mínimo privilegio sobre personas y ajustes
@@ -1618,6 +1624,8 @@ El compose usa Celery beat (`ENABLE_APSCHEDULER=0`, `ENABLE_CELERY_BEAT=1`). `se
 
 Además hay tareas bajo demanda (entrega de webhooks con reintentos, trabajo encolado, agente en segundo plano, sincronización de un conector). Tabla completa, contexto de empresa de cada tarea, límites y uso manual: `docs/WORKER_TASKS.md`.
 
+Rutas de la API obsoletas (siguen respondiendo, fuera de OpenAPI; pasa tus integraciones a la vigente): [`docs/integraciones/RUTAS_OBSOLETAS.md`](docs/integraciones/RUTAS_OBSOLETAS.md).
+
 ---
 
 ## 14. Resolución de problemas
@@ -1701,6 +1709,12 @@ Dónde se consulta:
   `…/audit-log/chain/export` (exportación firmada, hasta `AUDIT_EXPORT_MAX_ROWS`, 100 000 filas) y
   `…/audit-log/chain/public-key` (clave pública para verificar la firma).
 - Cambios de ajustes y credenciales: `GET /api/v1/settings/audit-log`.
+- **Una sola bitácora de auditoría** (30-11-2026, migración 230, [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md)
+  D-15): los cambios de ajustes y credenciales, los eventos GRC (permisos, SoD) y las acciones del chat del portal
+  van a este mismo registro encadenado (`resource` `settings.*`, `grc` y `portal_conversation`); su histórico se
+  importó como bloque marcado detrás de la cadena existente. Las pantallas y las rutas no cambian. Siguen aparte, con
+  su motivo en la ficha, los registros de ejecución (cada decisión ABAC, cada evaluación de guardarraíl de IA), los
+  registros de acceso con su propia cadena o de su módulo y los historiales de negocio.
 
 ### 15.2 Retención y bloqueo legal
 
@@ -1905,7 +1919,12 @@ Paso a paso:
 Configuración › Seguridad y GRC › **Certificaciones**: días de aviso, caducidad de evidencias, exigir aprobación,
 duración máxima del acceso de auditores, autoridad y plazos NIS2, proyecto de las CAPA. La biblioteca (pestaña
 Biblioteca) permite a la dirección importar el **texto oficial con licencia** de su empresa y corregir
-identificadores sin perder los enlaces. GRC: todo queda en la auditoría; retención y bloqueo legal de evidencias,
+identificadores sin perder los enlaces. Desde el 30-11-2026 la **Biblioteca es editable** (dirección,
+`certificaciones.administrar`): «Nuevo marco» para normas propias de la empresa (se borran solo si nunca se usaron),
+editar y desactivar los marcos de la plataforma (nunca se borran; lo editado ya no lo pisa la puesta al día),
+«Nuevo control», editar y desactivar controles y añadir, editar o quitar sus correspondencias con cada marco y
+nivel. Cada fila dice si es de la plataforma o propia, si se editó y si está desactivada; lo desactivado no se ofrece
+en altas nuevas ni en «generar desde norma» de Auditorías (docs/CERTIFICACIONES.md §3.1.1). GRC: todo queda en la auditoría; retención y bloqueo legal de evidencias,
 auditorías, programas, incidentes y auditores; RGPD de auditores externos. Procesos BPM: «Programa de
 certificación», «Auditoría, hallazgo y acción correctiva», «Incidente notificable NIS2» y «Versión del producto».
 Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit-log/siem?formato=ecs|cef`
@@ -1913,14 +1932,24 @@ Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit
 
 ### 15.10 Auditorías de todo tipo (en construcción)
 
-**Estado (30-11-2026):** fases F0 y F1 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
-capacidades, GRC y BPM base. F1: **formularios de auditoría** en `/auditorias/formularios` (de momento solo por
-dirección; el menú «Auditorías» llega en F2 con la ejecución). Las auditorías se siguen haciendo desde
-Certificaciones como siempre hasta F2. Manual técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md); propuesta y decisiones:
+**Estado (30-11-2026):** fases F0, F1, F2, F3 y F4 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
+capacidades, GRC y BPM base. F1: **formularios de auditoría** (`/auditorias/formularios`). F2: menú **Auditorías**
+con la bandeja, la ejecución en la web, hallazgos y acciones, el informe PDF y el panel. F3: **planificación**
+(programas y planes recurrentes, calendario, cumplimiento), **LPA** y **escalado**. F4: **auditorías en el móvil
+sin conexión** (PWA instalable, copia cifrada en el dispositivo, sincronización al volver la red). Las de Certificaciones se
+siguen gestionando allí (y salen ya en la bandeja) hasta F6. Manual técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md); propuesta y decisiones:
 [docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md).
 
 Qué cambia ya:
 
+- **Auditorías en el móvil sin conexión (F4)**: en Auditorías › **Sin conexión** se instala la aplicación (PWA) y se
+  descargan las auditorías asignadas de los próximos días; en `/auditorias/:id/movil` se hacen con o sin red, una
+  pregunta por pantalla, botones grandes, fotos con la cámara (sin metadatos), firma y, solo si el tipo la exige y la
+  empresa la permite, ubicación. Todo se guarda **cifrado** en el dispositivo y se sube solo al volver la red (el
+  servidor vuelve a calcular la nota). Si otra persona la tomó entretanto, lo hecho se guarda como **copia** para
+  aplicarla o descartarla: no se pierde nada. La copia caduca (días por empresa) y se borra al cerrar sesión o
+  cambiar de empresa (lo pendiente se conserva si se sale sin red). Configuración de la empresa en la misma pestaña
+  (`auditorias.administrar`). Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §13.
 - **Un solo sitio para todas las auditorías.** Las auditorías, hallazgos, acciones correctivas y accesos de
   auditores de Certificaciones pasaron al módulo Auditorías con los **mismos identificadores y códigos**; la
   pestaña Auditorías de Certificaciones y el enlace del auditor funcionan igual. Los códigos `AUD-` y `HAL-` son
@@ -1956,9 +1985,74 @@ Formularios de auditoría (F1, `/auditorias/formularios`; ver `auditorias.ver`, 
   Certificaciones y, si se marca y la empresa lo tiene activo, con su servicio de traducción. Lo revisa una persona
   antes de publicar.
 - **Bancos de preguntas** (pestaña): conjuntos de preguntas para las LPA o para insertar en un formulario.
+- **Imagen del estándar** (F2): se sube desde la pregunta (cómo debe estar) y la ve el auditor; **etiquetas de
+  riesgo** editables.
+
+Auditorías (F2, menú **Auditorías** › `/auditorias`; ver `auditorias.ver`, hacer `auditorias.ejecutar`, gestionar
+`auditorias.gestionar`; manual técnico en [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §11):
+
+- **Mi bandeja**: todo lo pendiente de cada uno, de Auditorías y de Certificaciones en un solo sitio: auditorías por
+  hacer, firmar o revisar, hallazgos por corregir o cerrar, acciones por hacer y eficacias por verificar.
+- **Nueva auditoría**: tipo, formulario publicado, ámbito, auditor, auditado y fechas. Si el tipo exige
+  independencia, el auditor no puede ser el responsable de lo auditado.
+- **Hacer la auditoría** (`/auditorias/<id>`): «Empezar» (un auditor a la vez), responder con nota, semáforo y lo
+  que falta al momento (el servidor lo vuelve a calcular), fotos con la cámara del móvil, vídeo y adjuntos (se
+  guardan en Documentos, clasificados), firma en pantalla del auditor y del auditado, y «Enviar». Después, cambiar
+  una respuesta pide motivo.
+- **Revisar y cerrar**: otra persona revisa (cada respuesta que falla propone un hallazgo) y cierra con conclusión;
+  nunca favorable con una no conformidad mayor abierta. **Informe PDF** con la marca de la empresa.
+- **Hallazgos y acciones**: contención, correctiva, preventiva o de mejora, con análisis de causa (simple, 5
+  porqués, Ishikawa u 8D); cada acción es una **tarea**; la eficacia se verifica pasado el plazo y por otra persona;
+  un hallazgo puede ir a un **riesgo** del proyecto o a una **lección aprendida**.
+- **Panel** (`auditorias.gestionar`): estados, semáforos, nota media, vencidas, hallazgos abiertos, acciones y
+  eficacia.
+- **Segregación de funciones**: quien hace la auditoría no la revisa ni la cierra (si el tipo lo exige), quien
+  corrige no cierra y quien hace la acción no la verifica; las reglas salen en GRC › SoD y cada intento queda
+  registrado.
 - **BPM**: «Publicación de una plantilla de formulario». Detalle técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §10.
 
+Planificación, LPA y escalado (F3, pestañas de **Auditorías**; manual técnico en [docs/AUDITORIAS.md](docs/AUDITORIAS.md)
+§12; migración `231_auditorias_f3`):
+
+- **Planificación** › **Programas**: programa anual (objetivos, riesgos, alcance, responsable) que se **aprueba**
+  (`borrador → aprobado → en curso → cerrado`); mientras está en borrador sus planes no generan nada.
+- **Planificación** › **Planes**: tipo, formulario, ámbitos del árbol (sede › planta › área › línea › puesto),
+  **recurrencia** (diaria, semanal con días, mensual, anual, cada N… o la regla RRULE escrita; «Ver fechas» enseña
+  las próximas), ventana para hacerla, aviso previo y antelación en días, auditores y **asignación** (fija, rotación,
+  al azar o por carga). Nunca se asigna a quien está de ausencia aprobada ni, si el tipo exige independencia, al
+  responsable del ámbito. Las auditorías se generan solas cada día (o con «Generar ahora») y nunca se duplican.
+- **Planificación** › **Calendario** (rejilla común persona × día, con las previstas aún sin generar) y
+  **Cumplimiento** (a tiempo, tarde, vencidas y pendientes por plan, programa, tipo o nivel LPA).
+- **LPA**: niveles de la empresa (rol, frecuencia, a qué nivel escalan; los edita `auditorias.administrar`), planes
+  con **banco de preguntas**: cada auditoría lleva N preguntas del banco al azar o rotando, y **cobertura por capa**
+  (cumplimiento, ámbitos cubiertos, % de NOK y NOK repetidos).
+- **Escalado** (`auditorias.gestionar`): reglas de la empresa (auditoría vencida, acción vencida, NC mayor, nota
+  roja; tras N horas; al responsable, al auditado, al nivel superior, a un rol o a una persona; proceso BPM
+  opcional), registro de escalados (se resuelven solos al hacerse o cerrarse, o a mano) e interruptores del
+  planificador y del escalado. Los avisos llegan por la campana común.
+- **GRC**: todo queda en la auditoría encadenada (también lo que hace el planificador, como «sistema»); retención y
+  bloqueo legal del registro de escalados; la copia RGPD incluye los escalados recibidos, planes y programas.
+- **BPM**: «Programa anual de auditorías y planes recurrentes», «Auditoría por capas (LPA)» y «Escalado de auditorías».
+
 ---
+
+### 15.11 Todo módulo con su proceso BPM y su GRC (vigilantes)
+
+Regla del producto (30-11-2026): ningún módulo o flujo, nuevo o antiguo, sin su proceso en el BPM, su GRC y su
+documentación. Inventario medido y arreglos: [docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md](docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md);
+regla técnica: [docs/BPM.md](docs/BPM.md) §13.
+
+- **Módulo → proceso**: `app/core/procesos_de_modulo.py` enlaza cada módulo de la API (primer segmento bajo
+  `/api/v1`, el de la matriz GRC) y cada grupo de capacidades con sus procesos del catálogo o sus flujos
+  configurables; lo que no es proceso de negocio va en una lista blanca con motivo.
+- **Auditoría común de las escrituras**: si una petición confirma cambios y ningún servicio los audita, queda una
+  entrada `API_WRITE` en la cadena de la empresa (`app/core/auditoria_de_escrituras.py`).
+- **Copia RGPD completa**: la copia de acceso y portabilidad añade `other_records`, todas las tablas con datos de la
+  persona en la empresa, sin secretos (`app/services/rgpd_cobertura.py`).
+- **Retención**: cada función que purga declara el tipo de bloqueo legal que respeta (`RETENCIONES` en
+  `app/db/bloqueo_legal.py`); nuevos tipos bloqueables: mensajes del chat interno y accesos del superadmin.
+- **Vigilantes** (`tests/test_vigilantes_grc_bpm_2026_11_30.py`): fallan con un módulo sin proceso, una tabla con
+  datos personales fuera de la copia RGPD, una purga sin su tipo de bloqueo legal o sin la auditoría común.
 
 ## 16. Desarrollo
 
@@ -2292,7 +2386,7 @@ Los contadores de las pestañas usan la misma fuente que la campana, así que no
 
 ### 18.3 Tareas
 
-**Qué es.** La lista y el tablero de tareas de todos tus proyectos (`/tasks`), con filtros, edición en bloque, detalle, comentarios, documentos, campos personalizados y ayudas de IA.
+**Qué es.** La lista y el tablero de tareas de todos tus proyectos (`/tasks`), con filtros, edición en bloque, detalle, comentarios, documentos, campos personalizados y ayudas de IA. Desde el 30-11-2026 cada tarea tiene **un solo hilo de comentarios** (el de su ficha es el mismo que el de Menciones) y sus campos personalizados son los del proyecto más los de tarea de la empresa, en un solo sistema ([docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-02 y D-03).
 
 **Para quién.** Cualquiera con sesión ve sus tareas. Editar: administración, PM, jefe de equipo y empleado. Crear: administración, PM y jefe de equipo. Borrar y configurar el tablero (carriles, límites WIP): administración y PM.
 
@@ -2374,6 +2468,15 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 - **Configuración › Documentos** (dirección): *Salud del índice* (qué hay indexado, pendiente o fallido) y *Reindexar todo*.
 - **Búsqueda general** (`/search`): grupo *Documentos* con lo del índice común; **Nexus Agent**: las citas se pulsan y abren el documento, el artículo, la página o la lección.
 - Las fichas (proyecto, cliente, ticket, tarea) leen sus documentos por los **enlaces** del documento: un documento puede estar enlazado con varias fichas.
+
+**F5 (30-11-2026): portal, vídeo y audio, y más protección.**
+
+- **Vídeo y audio**: al subir una grabación se transcribe sola (con el reconocimiento de voz propio; lo confidencial, solo en un servidor de la empresa). Mientras tanto, la ficha dice *Transcripción pendiente*. Las respuestas citan el **minuto exacto** y, al pulsar la cita, el reproductor salta ahí. En la ficha ves la transcripción por fragmentos (pulsa uno para ir a ese momento), puedes pedir *Transcribir de nuevo* (si editas el documento) o *Borrar* la transcripción (si lo administras; la voz es un dato personal).
+- **Marca de agua también en imágenes y documentos de Office** (estos bajan como PDF marcado). Lo confidencial o superior ya no tiene enlace directo de descarga: se baja desde la ficha, con tu sesión.
+- **Portal de clientes**: en *Wiki y conocimiento*, pestaña **Preguntar**: el cliente pregunta en su idioma sobre lo que tiene publicado (base de conocimiento pública, wiki del portal y documentos del portal de sus proyectos) y la respuesta trae citas que se abren en el portal. Se activa o desactiva en Configuración › Documentos.
+- **Nexus** numera todas las citas de una respuesta en una sola serie; **NexusAssist** (el panel lateral) cita también documentos, wiki, lecciones y cuaderno con [1], [2]… y abre el artículo de la KB que cita.
+- **Hitos**: botón **Documentos** en cada hito, con su pestaña de documentos y subida directa.
+- Detalle técnico: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §27.
 
 **Pantallas (F3, 30-11-2026).**
 
@@ -2864,6 +2967,10 @@ redirigen allí.
      *Seguir* (te apunta como observador), vínculos entre tickets, documentos y tareas de cumplimiento;
    - el bloque **IA del ticket**: riesgo de incumplir el SLA, triaje propuesto (*Aplicar* / *Descartar*), posibles
      duplicados con *Fusionar en…*, propuesta de resolución y asignación inteligente (*Asignar al mejor*).
+     Desde el 30-11-2026 la asignación sigue un solo criterio en todas partes (reglas, motor semántico si la empresa
+     lo activa, y enrutado por disponibilidad, historial y CSAT), la IA nunca resuelve sola un P1 ni un posible
+     incidente de seguridad y el riesgo de un cambio es una sola cifra ([docs/SERVICE_DESK.md](docs/SERVICE_DESK.md)
+     «Una función por capacidad»).
 4. **Resolver y cerrar.** *Resolver* avisa al solicitante con la resolución. Al **cerrar**, el portal le pide la
    valoración (CSAT).
 
@@ -2909,7 +3016,9 @@ defecto. Cada persona elige además qué avisos quiere en su perfil.
 - **SLA condicionales** (*SLA condicionales y OLA*): reglas en orden por servicio, tipo, cliente, contrato y
   prioridad; la primera que encaja fija las horas y, si se quiere, el calendario.
 - **Calendarios de SLA** (`/settings/sla-calendars`): jornada, zona horaria, días laborables y festivos. Varios
-  clientes pueden compartir uno. Los festivos generales de la empresa cuentan en todos sus SLA.
+  clientes pueden compartir uno. Los festivos generales de la empresa cuentan en todos sus SLA. Es el único
+  calendario SLA desde el 30-11-2026 (D-04): los antiguos «SLA schedules» se copiaron aquí y
+  `/bookings/sla-schedules*` queda como alias.
 - **En riesgo** quiere decir que se ha consumido el porcentaje de aviso (70 % por defecto) **en horas del
   calendario**. El estado se revisa cada 5 minutos y cada paso avisa una sola vez.
 - **OLA**: lo que tarda cada cola con el ticket. Se fija en *Grupos* (campo *OLA (horas)*) o por prioridad. El reloj
@@ -3747,7 +3856,7 @@ Valores comunes a todo el módulo:
 
 - **Moneda e impuestos.** La moneda de la empresa es `DEFAULT_CURRENCY` (por defecto `EUR`) y el IVA por defecto `DEFAULT_TAX_RATE` (21). Las monedas admitidas, `SUPPORTED_CURRENCIES`. Se cambian en Configuración › General y Config. dinámica (ver [§41](#41-configuración-mapa-de-secciones)).
 - **Tipos de cambio.** Las cifras en otra moneda se convierten con el tipo de su fecha. Si falta un tipo, la pantalla lo dice y esa cifra no se suma (no se convierte 1:1 en silencio).
-- **Numeración.** Facturas, contratos, oportunidades y órdenes de trabajo se numeran con la secuencia de la empresa: Configuración › **Numeración** (`/settings/numbering`).
+- **Numeración.** Todo código numerado (proyectos, tareas, facturas, contratos, oportunidades, órdenes de trabajo, tickets, problemas, KB, CI, subcontratas, sprints, peticiones del portal, Certificaciones…) sale de una sola secuencia por empresa y entidad: Configuración › **Numeración** (`/settings/numbering`). Al crearse arranca en el mayor código que ya tenga la empresa y salta los ocupados (altas a mano, semillas, importaciones), así que nunca repite. Detalle: [`docs/NUMERACION.md`](docs/NUMERACION.md).
 - **Datos del emisor.** Razón social, NIF, domicilio fiscal e IBAN que salen en la factura: ajustes `INVOICE_ISSUER_NAME`, `INVOICE_ISSUER_TAX_ID`, `INVOICE_ISSUER_ADDRESS`, `INVOICE_ISSUER_IBAN`.
 
 ### 32.1 Panel financiero
@@ -4116,6 +4225,8 @@ Tres pantallas en la categoría **Analítica y BI**:
    - **Guardar como ejemplo** (`analitica.catalogo`): confirma y el motor reutilizará esa pregunta y su plan como ejemplo validado en preguntas parecidas (auditado).
 7. **Motor de consulta** (arriba): Automático (recomendado), PostgreSQL en directo o Almacén analítico.
 
+**Lo que nunca verás en una respuesta** (30-11-2026). Ni ids técnicos ni nombres de vistas, tablas o columnas: un proyecto, cliente, tarea, ticket o persona sale por su **código y nombre** (si no puedes ver el nombre de una persona, como «Persona 1»), las columnas de la tabla y los ejes del gráfico llevan su nombre de negocio y su unidad (h), y la respuesta dice el **periodo**, la unidad y los **totales**. Las aclaraciones hablan en el mismo lenguaje y sus opciones son valores reales (p. ej. los roles de la empresa), nunca «X, Y, Z». Para preguntar por **personal interno o externo** existe el dato «Tipo de personal» (externo = rol Externo o persona dada de alta en un proveedor; interno, el resto): «horas de internos y externos por proyecto» se contesta sin preguntar. Tras actualizar, las métricas «Horas imputadas» y «Horas facturables» vuelven a borrador: un administrador tiene que **certificarlas** otra vez. Detalle técnico: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18.
+
 **Métricas (`/metricas`).** Lista con métrica, categoría, tipo (declarativa o calculada), entidad base, estado (borrador, certificada, retirada) y versión (huella de lo que se calcula). Quien solo tiene `analitica.metricas` ve las **certificadas**; con `analitica.catalogo`, todas y el filtro de estado.
 
 1. Pulsa una fila para abrir su **ficha** (definición, versión, certificación, propietario; con `analitica.catalogo`, también la expresión, quién la creó y el último ensayo).
@@ -4437,7 +4548,7 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 **Cómo se usa.**
 
 1. Abre el panel con **Cmd+I** (Mac) o **Ctrl+I** (Windows/Linux), o con el botón del asistente.
-2. Escribe la pregunta. Las conversaciones anteriores se pueden reabrir o borrar.
+2. Escribe la pregunta. Las conversaciones anteriores se pueden reabrir o borrar; al reabrir una, sus respuestas traen las citas de documentos que usaron (sin el extracto: la cita abre el documento con tus permisos de ahora; desde el 30-11-2026, [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §27.4.1).
 3. **Editor en línea**: en la descripción de una tarea o un ticket, usa las acciones de IA (mejorar, resumir…). Tras un cambio aparece **Deshacer**.
 4. **Preguntar a los datos desde el asistente (29-11-2026)**: un chat abierto en modo analítico (`context_type: "analitica"`) responde con el motor analítico, igual que `/preguntar`: la cifra es la de BI y el texto acaba con la fuente (métrica y versión, motor y recibo). Pide `analitica.preguntar`.
 

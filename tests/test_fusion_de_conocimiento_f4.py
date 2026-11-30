@@ -73,7 +73,7 @@ def _kb(db, numero, titulo, cuerpo, *, estado="published", publico=True, org=ORG
 
 def test_el_indice_conoce_las_cinco_fuentes():
     from app.services.conocimiento import fuentes
-    assert set(fuentes.adaptadores()) == {"documento", "kb", "wiki", "leccion", "cuaderno"}
+    assert set(fuentes.adaptadores()) == {"documento", "kb", "wiki", "leccion", "cuaderno", "portal_documento"}  # F5: + portal_documento
     for nombre, a in fuentes.adaptadores().items():
         for funcion in ("cargar", "filtro", "clasificaciones", "al_indexar", "pendientes", "todos", "enlace"):
             assert callable(getattr(a, funcion)), (nombre, funcion)

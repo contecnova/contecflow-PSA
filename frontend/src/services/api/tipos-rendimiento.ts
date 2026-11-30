@@ -381,10 +381,13 @@ export type PlanDeDesarrollo = {
 
 // ── Tablero de tareas ────────────────────────────────────────────────────────
 
-/** custom_fields_service.serialize_field. `options` ya llega como lista. */
+/** custom_fields_service.serialize_field. `options` ya llega como lista. D-03 (30-11-2026): un
+ *  campo de tarea es del proyecto o de la empresa (`de_empresa`, `project_id` nulo; se edita en
+ *  Ajustes → Campos globales). */
 export type CampoPersonalizado = {
   id: string
-  project_id: string
+  project_id: string | null
+  de_empresa?: boolean
   name: string
   field_key: string
   field_type: string

@@ -400,4 +400,13 @@ export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: strin
                     <div className="u-text3-xs poadse-con-icono"><Eye size={12} aria-label={t('pas_views')} />{a.view_count ?? 0}<ThumbsUp size={12} aria-label={t('pas_helpful')} />{a.helpful_count ?? 0}</div>
                   </div>
                   {a.summary && <p className="poadse-box-27">{a.summary}</p>}
-                  {a.tags && <div className="u-text3-xs poadse-con-icon
+                  {a.tags && <div className="u-text3-xs poadse-con-icono"><Tag size={12} aria-hidden="true" />{a.tags}</div>}
+                </PortalCard>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

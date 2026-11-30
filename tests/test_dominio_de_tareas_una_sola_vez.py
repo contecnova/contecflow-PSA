@@ -92,6 +92,12 @@ PAREJAS = [
     ("apply_status_side_effects", "app.services.tasks.core"),
     ("_TASK_VALID_TRANSITIONS", "app.services.tasks.core"),
     ("cascade_reschedule", "app.services.tasks.scheduling"),
+    # D-07 (30-11-2026): las cinco consultas que seguían copiadas.
+    ("task_query_for_user", "app.services.tasks.queries"),
+    ("project_for_user", "app.services.tasks.queries"),
+    ("get_task_by_id", "app.services.tasks.queries"),
+    ("get_tasks_for_project", "app.services.tasks.queries"),
+    ("get_project_member_ids", "app.services.tasks.queries"),
 ]
 
 

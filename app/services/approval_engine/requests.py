@@ -14,7 +14,7 @@ from app.models.billing_reports import ApprovalDecision
 from app.core.errores import ErrorDeDominio
 
 
-from app.services.approval_engine._base import _apply_entity_final_decision, _is_authorized, _notify_requester_approved, _record_sod_violation, find_default_workflow, log_financial_approval_event, logger, notify_approver, scope_request_query
+from app.services.approval_engine._base import _apply_entity_final_decision, _is_authorized, _notify_requester_approved, _record_sod_violation, log_financial_approval_event, logger, notify_approver, scope_request_query
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
 

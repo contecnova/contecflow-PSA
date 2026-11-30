@@ -1,7 +1,7 @@
 import { useState, useId } from 'react'
 import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
-import { extractErr, localeActivo } from '../utils/helpers'
+import { extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -11,11 +11,11 @@ import type { DependenciaDeEpica, EpicaDelRoadmap } from '../services/api/tipos-
 import { Button, Spinner, EmptyState, Modal, IconButton, Pulsable, Select, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
+import GanttChart from '../components/GanttChart'
 import { ArrowRight, BarChart2, CalendarRange, FolderKanban, GitMerge, Plus, Target, Trash2 } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
 import './EpicGanttPage.css'
-import { px } from '../utils/estilos'
 
 /** epics_service.get_roadmap_data. */
 type EpicItem = EpicaDelRoadmap
@@ -29,106 +29,29 @@ const DEP_TYPES = [
   { value:'relates_to',       label:'pagina_egantt.relacionada',     color:'var(--text-2)', symbol:'RE', desc:'pagina_egantt.sin_bloqueo_solo_vinculadas' },
 ]
 
-function daysBetween(a?: string, b?: string) {
-  if (!a || !b) return 0
-  return Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000))
-}
-
+/**
+ * D-41 (DUPLICADOS.md, 30-11-2026): el roadmap de épicas usa el Gantt común
+ * (`components/GanttChart`, el mismo de Tareas y Proyectos: zoom, hoy, retraso,
+ * leyenda y flechas de dependencia) en vez de sus propias barras y flechas
+ * aproximadas. Solo lectura: las fechas se editan en Épicas y las dependencias
+ * con el formulario de abajo. La épica B «depende de» A: A es la predecesora.
+ */
 function GanttWithDeps({ epics, deps }: { epics: EpicItem[]; deps: EpicDependency[] }) {
   const t = useAppT()
-  const dates = epics.flatMap((e) => [e.start_date, e.end_date].filter((v): v is string => Boolean(v)))
-  if (!dates.length) return (
+  if (!epics.some((e) => e.start_date || e.end_date)) return (
     <EmptyState icon={<CalendarRange />} title={t('epicgantt.asigna_fechas_de_inicio_y_fin_a')} />
   )
-
-  const minDate   = new Date(Math.min(...dates.map((d) => new Date(d).getTime())))
-  const maxDate   = new Date(Math.max(...dates.map((d) => new Date(d).getTime())))
-  const totalDays = Math.max(daysBetween(minDate.toISOString().slice(0,10), maxDate.toISOString().slice(0,10)), 1)
-  const epicMap   = Object.fromEntries(epics.map(e => [e.id, e]))
-
-  const pct = (d?: string) => {
-    if (!d) return 0
-    const diff = daysBetween(minDate.toISOString().slice(0,10), d)
-    return Math.min(100, Math.max(0, (diff / totalDays) * 100))
-  }
-  const barW = (sd?: string, ed?: string) => Math.max(2, pct(ed) - pct(sd))
-
-  // Cabecera meses
-  const months = []
-  const cur = new Date(minDate); cur.setDate(1)
-  while (cur <= maxDate) {
-    months.push(cur.toLocaleDateString(localeActivo(), {month:'short', year:'2-digit'}))
-    cur.setMonth(cur.getMonth() + 1)
-  }
-
-  return (
-    <div className="u-scroll-x">
-      <div className="egantt-box-2">
-        {/* Meses */}
-        <div className="egantt-row">
-          {months.map((m, i) => (
-            <div key={i} className="egantt-box-3">{m}</div>
-          ))}
-        </div>
-
-        {/* Épicas */}
-        {epics.map((epic, idx) => {
-          const left = epic.start_date ? pct(epic.start_date) : 0
-          const w    = (epic.start_date && epic.end_date) ? barW(epic.start_date, epic.end_date) : 15
-          const prog = epic.progress || 0
-          // Dependencias de esta épica
-          const outDeps = deps.filter(d => d.epic_id === epic.id)
-          return (
-            <div key={epic.id} className="egantt-row-2">
-              <div className="egantt-row-3">
-                <div className="egantt-box-4 epic-gantt-page-e1" style={{ '--epic-gantt-page-background': epic.color } as CSSProperties} />
-                {epic.title}
-              </div>
-              <div className="egantt-card">
-                {/* Barra principal */}
-                <div className="egantt-row-4 epic-gantt-page-e2" style={{ '--epic-gantt-page-left': `${left}%`, '--epic-gantt-page-width': `${w}%`, '--epic-gantt-page-background': epic.color } as CSSProperties}>
-                  {w > 8 && <span className="egantt-label">{epic.title}</span>}
-                </div>
-                {/* Progreso overlay */}
-                {prog > 0 && (
-                  <div className="egantt-card-2 epic-gantt-page-e3" style={{ '--epic-gantt-page-left': `${left}%`, '--epic-gantt-page-width': `${w * prog / 100}%` } as CSSProperties} />
-                )}
-                {/* Flechas de dependencia (SVG) */}
-                {outDeps.map(dep => {
-                  const target = epicMap[dep.depends_on_id]
-                  if (!target?.start_date) return null
-                  const dt = DEP_TYPES.find(d => d.value === dep.dep_type)
-                  // Determinar punto de salida y llegada según tipo
-                  const fromX = dep.dep_type.startsWith('start') ? left : (left + w)
-                  const toX   = dep.dep_type.endsWith('finish') ? (pct(target.end_date)) : pct(target.start_date)
-                  const toIdx = epics.findIndex(e => e.id === dep.depends_on_id)
-                  const dy    = (toIdx - idx) * 36  // altura aproximada por fila
-                  if (dy === 0) return null
-                  return (
-                    <svg key={dep.id}
-                      className={`egantt-svg ${dy > 0 ? 'epicgant-sx1' : 'epicgant-sx2'} ${dy < 0 ? 'epicgant-sx3' : 'epicgant-sx4'} epic-gantt-page-e4`} style={{ '--epic-gantt-page-left': `${Math.min(fromX,toX)}%`, '--epic-gantt-page-width': `${Math.abs(toX-fromX) || 2}%`, '--epic-gantt-page-height': px(Math.abs(dy)) } as CSSProperties}
-                      overflow="visible">
-                      <defs>
-                        <marker id={`arr-${dep.id}`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                          <path d="M0,0 L0,6 L6,3 Z" fill={dt?.color || 'var(--text-2)'} />
-                        </marker>
-                      </defs>
-                      <path d={`M ${fromX > toX ? '100%' : '0'},0 L ${fromX > toX ? '0' : '100%'},${Math.abs(dy)}`}
-                        stroke={dt?.color || 'var(--text-2)'} strokeWidth="1.5" strokeDasharray="4,3"
-                        fill="none" markerEnd={`url(#arr-${dep.id})`} />
-                    </svg>
-                  )
-                })}
-              </div>
-              <div className="egantt-box-5">
-                {prog}%
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
+  const filas = epics.map((e) => ({
+    id: e.id, title: e.title, status: e.status,
+    start_date: e.start_date ?? undefined, end_date: e.end_date ?? undefined,
+    progress_pct: e.progress ?? null,
+  }))
+  const dependencias = deps.map((d) => ({
+    predecessor_id: d.depends_on_id,
+    successor_id: d.epic_id,
+    dependency_type: DEP_TYPES.find((x) => x.value === d.dep_type)?.symbol,
+  }))
+  return <GanttChart tasks={filas} dependencies={dependencias} mode="project" />
 }
 
 function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: EpicItem[]; onClose: () => void }) {

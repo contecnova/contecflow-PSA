@@ -158,6 +158,17 @@ class SLACalendar(Base):
     # todos los SLA de la empresa, tengan o no este calendario. Sustituye a los
     # festivos sueltos del service desk (`sd_sla_holidays`, ya no existe).
     applies_to_all = Column(Boolean, default=False, nullable=False, server_default="0")
+    # D-04 (30-11-2026, migración 229): el calendario por defecto de la empresa (venía de
+    # `sla_schedules.is_default`). Lo usa el alias `/bookings/sla-schedules`; el motor SLA
+    # sigue usando el calendario de cada política.
+    is_default    = Column(Boolean, default=False, nullable=False, server_default="0")
+    # D-04 (migración 229): `sla_schedules` si la copió la migración; NULL si nació aquí.
+    origen        = Column(String(20), nullable=True)
+    # D-04 residual (30-11-2026, migración 232, decidido por el usuario): los festivos de la
+    # empresa (`holidays`, Ajustes › calendario laboral, los de toda la empresa: sin sede ni
+    # `applies_to`) cuentan como no laborables en el SLA POR DEFECTO; falso: este calendario
+    # no los cuenta (p. ej. un servicio 24x5 que sí atiende en festivo local).
+    cuenta_festivos_empresa = Column(Boolean, default=True, nullable=False, server_default="1")
     created_at    = Column(DateTime(timezone=True), server_default=func.now())
     holidays      = relationship("V21SLAHoliday", back_populates="calendar",
                                  cascade="all, delete-orphan")
@@ -176,6 +187,8 @@ class V21SLAHoliday(Base):
     # Solo para una politica SLA (migracion 174, festivos que eran de una
     # politica en `sd_sla_holidays`); vacio: para todas.
     sla_policy_id = Column(String(36), ForeignKey("sd_sla_policies.id", ondelete="CASCADE"), nullable=True, index=True)
+    # D-04 (30-11-2026, migración 229): país del festivo (ISO), venía de `sla_holidays.country`.
+    country     = Column(String(10), nullable=True)
     calendar    = relationship("SLACalendar", back_populates="holidays")
 
 class CMDBChangelog(Base):

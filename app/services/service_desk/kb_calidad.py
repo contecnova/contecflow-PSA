@@ -29,7 +29,6 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.service_desk import KBArticle, KBStatus
@@ -191,7 +190,9 @@ def contexto(db: Session, pregunta: str, *, solo_publico: bool, origen: Optional
     if not partes and origen:
         registrar_hueco(db, pregunta, origen)
     return {"prompt": ("\n\n" + "\n\n".join(partes)) if partes else "",
-            "sources": [{"id": c["id"], "number": c["number"], "title": c["title"]} for c in citas],
+            # F5 (docs/DOCUMENTOS.md §27.4): cada fuente dice qué es y dónde se abre (panel NexusAssist).
+            "sources": [{"id": c["id"], "number": c["number"], "title": c["title"], "fuente": "kb",
+                         "enlace": f"/service-desk?kb={c['id']}"} for c in citas],
             "correction": bool(correccion)}
 
 

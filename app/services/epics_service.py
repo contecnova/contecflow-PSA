@@ -8,14 +8,14 @@ import logging
 
 import json
 import re
-from typing import List
+from typing import List, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.epics import (
-    WikiPage, WikiSpace, WikiVersion, WikiComment,
+    WikiPage, WikiSpace, WikiVersion,
     Epic, EpicTask, EpicDependency,
     SavedFilter, TaskStateSnapshot, Mention, ThreadedComment,
 )
@@ -458,29 +458,52 @@ def create_wiki_template(name: str, description, icon, content, created_by_id, d
 
 # ── Wiki Comments ─────────────────────────────────────────────────────────────
 
+def _hilo_de_pagina(db, page_id: str):
+    return (db.query(ThreadedComment)
+            .filter(ThreadedComment.entity_type == "wiki_page", ThreadedComment.entity_id == page_id,
+                    ThreadedComment.parent_id == None, ThreadedComment.is_active == True)  # noqa: E711,E712
+            .options(_jl(ThreadedComment.replies))
+            .order_by(ThreadedComment.created_at).all())
+
+
 def list_wiki_page_comments(page_id: str, db) -> list:
+    """D-02 (30-11-2026, migración 229): los comentarios de una página wiki son su hilo de
+    `threaded_comments` (`entity_type = "wiki_page"`); `wiki_comments` ya no existe. Misma
+    forma de respuesta que antes."""
     def _ser(c):
         return {"id": c.id, "content": c.content, "created_by": c.created_by,
                 "is_resolved": c.is_resolved,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
-                "replies": [_ser(r) for r in (c.replies or [])]}
-    cs = (db.query(WikiComment)
-          .filter(WikiComment.page_id == page_id, WikiComment.parent_id == None)
-          .options(_jl(WikiComment.replies))
-          .order_by(WikiComment.created_at).all())
-    return [_ser(c) for c in cs]
+                "replies": [_ser(r) for r in (c.replies or []) if r.is_active is not False]}
+    return [_ser(c) for c in _hilo_de_pagina(db, page_id)]
 
 
 def add_wiki_page_comment(page_id: str, content: str, parent_id, created_by_id, db) -> dict:
-    c = WikiComment(page_id=page_id, content=content, parent_id=parent_id, created_by=created_by_id)
+    if parent_id and db.query(ThreadedComment.id).filter(
+            ThreadedComment.id == parent_id, ThreadedComment.entity_type == "wiki_page",
+            ThreadedComment.entity_id == page_id).first() is None:
+        raise error(404, "no_encontrado", detail="Comentario no encontrado", que="comentario")
+    c = ThreadedComment(entity_type="wiki_page", entity_id=page_id, content=content, parent_id=parent_id,
+                        created_by=created_by_id, is_active=True)
     db.add(c); db.flush()
+    # Las menciones de una página siguen apuntando al comentario (`wiki_comment`, mismo id).
     save_mentions("wiki_comment", c.id, content, created_by_id, db)
     db.commit(); db.refresh(c)
     return {"id": c.id, "content": c.content}
 
 
+def pagina_del_comentario_wiki(comment_id: str, db) -> Optional[str]:
+    """La página wiki de un comentario (para comprobar que quien lo toca la ve)."""
+    fila = db.query(ThreadedComment.entity_id).filter(
+        ThreadedComment.id == comment_id, ThreadedComment.entity_type == "wiki_page",
+        ThreadedComment.is_active == True).first()  # noqa: E712
+    return fila[0] if fila else None
+
+
 def resolve_wiki_page_comment(comment_id: str, db) -> dict:
-    c = db.query(WikiComment).filter(WikiComment.id == comment_id).first()
+    c = db.query(ThreadedComment).filter(
+        ThreadedComment.id == comment_id, ThreadedComment.entity_type == "wiki_page",
+        ThreadedComment.is_active == True).first()  # noqa: E712
     if not c: raise error(404, "no_encontrado", detail="Comentario no encontrado", que="comentario")
     c.is_resolved = True; db.commit()
     return {"resolved": True}
@@ -742,6 +765,10 @@ def list_saved_filters(entity_type, user_id, db) -> list:
         or_(SavedFilter.created_by == user_id, SavedFilter.is_shared == True),
         SavedFilter.is_active == True,
     )
+    # D-20: las vistas de vulnerabilidades y las búsquedas del chat viven en `saved_filters`
+    # con su ámbito; tienen su propia pantalla y no son filtros NQL.
+    from app.services.vistas_guardadas import AMBITOS_PROPIOS
+    q = q.filter(SavedFilter.entity_type.notin_(AMBITOS_PROPIOS))
     if entity_type:
         q = q.filter(SavedFilter.entity_type == entity_type)
     return [{"id": f.id, "name": f.name, "entity_type": f.entity_type,
@@ -750,16 +777,21 @@ def list_saved_filters(entity_type, user_id, db) -> list:
 
 
 def create_saved_filter(data: dict, created_by_id, db) -> dict:
+    from app.services.vistas_guardadas import AMBITOS_PROPIOS
+    if data.get("entity_type") in AMBITOS_PROPIOS:
+        raise error(422, "valor_no_valido", valor=data.get("entity_type"))
     f = SavedFilter(**data, created_by=created_by_id)
     db.add(f); db.commit(); db.refresh(f)
     return {"id": f.id, "name": f.name, "nql_query": f.nql_query}
 
 
 def delete_saved_filter(filter_id: str, user_id, db) -> dict:
+    from app.services.vistas_guardadas import AMBITOS_PROPIOS
     f = db.query(SavedFilter).filter(
         SavedFilter.id == filter_id,
         SavedFilter.created_by == user_id,
         SavedFilter.is_active == True,
+        SavedFilter.entity_type.notin_(AMBITOS_PROPIOS),
     ).first()
     if not f: raise error(404, "no_encontrado", detail="Filtro no encontrado", que="filtro")
     f.is_active = False
@@ -855,8 +887,47 @@ def mark_all_mentions_read(user_id, db) -> dict:
 
 # ── Threaded Comments ─────────────────────────────────────────────────────────
 
+def _hilo_del_ticket(ticket_id: str, db) -> list:
+    """D-02: el hilo de un ticket es `sd_ticket_comments` (todo, públicos y notas internas: la
+    guarda de lectura del ticket ya se aplicó). Forma de `/epics/comments`, sin respuestas."""
+    from app.models.service_desk.tickets import TicketComment
+    filas = (db.query(TicketComment).filter(TicketComment.ticket_id == ticket_id)
+             .order_by(TicketComment.created_at).all())
+    salida = []
+    for c in filas:
+        autor = c.author_user
+        salida.append({
+            "id": c.id, "content": c.body, "created_by": c.author_user_id,
+            "created_by_email": (autor.email or "").lower() if autor is not None and autor.email else None,
+            "created_by_name": (autor.full_name or autor.username) if autor is not None else c.author_name,
+            "is_resolved": False, "is_public": bool(c.is_public),
+            "created_at": c.created_at.isoformat() if c.created_at else None, "replies": [],
+        })
+    return salida
+
+
+def _comentar_ticket(ticket_id: str, content: str, parent_id, created_by_id, db) -> dict:
+    """D-02: comentar un ticket desde el hilo es una NOTA INTERNA en `sd_ticket_comments` (la
+    misma tabla que ve el service desk; nunca sale al cliente ni cuenta como primera respuesta)."""
+    from app.models.service_desk.tickets import Ticket as _Ticket
+    from app.services.service_desk.comment_service import add_internal_comment
+    if parent_id:
+        raise error(422, "hilo_ticket_sin_respuestas")
+    ticket = db.query(_Ticket).filter(_Ticket.id == ticket_id).first()
+    if ticket is None:
+        raise error(404, "no_encontrado", que="ticket")
+    autor = db.query(User).filter(User.id == created_by_id).first()
+    c = add_internal_comment(db, ticket, ticket_id, content, False, autor)
+    db.flush()
+    save_mentions("ticket", ticket_id, content, created_by_id, db)
+    db.commit(); db.refresh(c)
+    return {"id": c.id, "content": c.body, "entity_type": "ticket", "entity_id": ticket_id, "parent_id": None}
+
+
 def list_threaded_comments(entity_type: str, entity_id: str, db) -> list:
     resolved_entity_id = _resolve_threaded_entity_id(entity_type, entity_id, db)
+    if entity_type == "ticket":
+        return _hilo_del_ticket(resolved_entity_id, db)
 
     def _collect_user_ids(nodes) -> set[str]:
         ids = set()
@@ -903,9 +974,11 @@ def list_threaded_comments(entity_type: str, entity_id: str, db) -> list:
 def add_threaded_comment(entity_type: str, entity_id: str, content: str,
                           parent_id, created_by_id, db) -> dict:
     resolved_entity_id = _resolve_threaded_entity_id(entity_type, entity_id, db)
+    if entity_type == "ticket":
+        return _comentar_ticket(resolved_entity_id, content, parent_id, created_by_id, db)
 
     c = ThreadedComment(entity_type=entity_type, entity_id=resolved_entity_id,
-                        content=content, parent_id=parent_id, created_by=created_by_id)
+                        content=content, parent_id=parent_id, created_by=created_by_id, is_active=True)
     db.add(c); db.flush()
     save_mentions(entity_type, resolved_entity_id, content, created_by_id, db)
     db.commit(); db.refresh(c)

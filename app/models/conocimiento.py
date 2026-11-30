@@ -86,7 +86,9 @@ class ConocimientoPregunta(Base):
     id = Column(String(36), primary_key=True, default=_uuid)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    canal = Column(String(20), nullable=False, default="pantalla")   # pantalla | nexus | mcp | service_desk
+    # F5 (migración 228): pregunta de un usuario del portal de clientes (canal `portal`; `user_id` vacío).
+    client_user_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
+    canal = Column(String(20), nullable=False, default="pantalla")   # pantalla | nexus | mcp | service_desk | portal
     pregunta = Column(Text, nullable=True)                            # redactada por la gobernanza de IA
     pregunta_huella = Column(String(64), nullable=True)
     idioma = Column(String(10), nullable=True)
@@ -102,3 +104,35 @@ class ConocimientoPregunta(Base):
     valoracion_comentario = Column(Text, nullable=True)               # F4, migración 226
     valorada_en = Column(DateTime(timezone=True), nullable=True)      # F4, migración 226
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class DocumentoTranscripcion(Base):
+    """Transcripción propia (STT) de una versión de vídeo o audio del gestor (F5, migración 228, D11).
+
+    Estado visible: `pendiente` (en cola), `en_curso`, `hecha`, `sin_proveedor` (no hay STT local y el
+    documento pasa del tope de la IA externa, o no hay ningún STT: queda pendiente con estado visible),
+    `fallida` (tras `CONOCIMIENTO_REINTENTOS_MAX`). `segmentos` = `[{ini, fin, texto}]` en segundos.
+    Contiene voz de personas: **dato personal** (RGPD en `conocimiento/medios.py`); sigue a su documento
+    (retención y bloqueo legal del tipo `documentos_transcripciones`)."""
+    __tablename__ = "documentos_transcripciones"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "version_id", name="uq_documentos_transcripciones_org_version"),
+        Index("ix_documentos_transcripciones_org_estado", "organization_id", "estado"),
+    )
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    documento_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_id = Column(String(36), ForeignKey("document_versions.id", ondelete="CASCADE"), nullable=False)
+    estado = Column(String(20), nullable=False, default="pendiente")
+    proveedor = Column(String(100), nullable=True)
+    local = Column(Boolean, nullable=False, default=False)
+    idioma = Column(String(10), nullable=True)
+    duracion_s = Column(Float, nullable=True)
+    segmentos = Column(JSON, nullable=True)
+    aproximada = Column(Boolean, nullable=False, default=False)   # tiempos repartidos (el STT no dio segundos)
+    intentos = Column(Integer, nullable=False, default=0)
+    error = Column(String(500), nullable=True)
+    solicitada_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())

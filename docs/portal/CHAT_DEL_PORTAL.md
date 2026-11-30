@@ -95,7 +95,7 @@ entrar en retención y RGPD como `meetings`.
 - **Borrar** es lógico: el mensaje queda como «Mensaje eliminado» para todos, sus reacciones se van y sus adjuntos
   se quitan del almacén al confirmar. Bajo bloqueo legal de un adjunto, 409 `portal_mensaje_bajo_bloqueo_legal`.
 - **Rastro:** el texto anterior de cada cambio en `portal_conversation_message_versions` (solo lo ve el equipo:
-  *Ver historial*) y la entrada en `portal_conversation_audits`.
+  *Ver historial*) y la entrada en la auditoría común (`audit_logs`, `resource` = `portal_conversation`).
 - **Reacciones:** una por (empresa, mensaje, autor, emoji): los únicos `uq_portal_conv_reaction_user` y
   `_client` llevan `organization_id` delante, como el resto de tablas con empresa (24-11-2026, prueba general;
   `tests/test_unicos_por_organizacion.py`).
@@ -107,7 +107,9 @@ entrar en retención y RGPD como `meetings`.
 
 ## 5. GRC
 
-**Auditoría** (`portal_conversation_audits`, por conversación): `message_sent`, `message_sent_by_client`,
+**Auditoría** (desde el 30-11-2026, D-15: la auditoría común encadenada `audit_logs`, `resource` =
+`portal_conversation`, `resource_id` = la conversación, objetivo, estado, cliente y detalle en `metadata`; antes
+`portal_conversation_audits`, sin cadena y borrada en cascada con la conversación; migración 230): `message_sent`, `message_sent_by_client`,
 `message_edited`, `message_deleted`, `attachment_uploaded`, `attachment_quarantined`, `attachment_downloaded`,
 `attachment_deleted`, `call_started`, `call_accepted`, `call_declined`, `call_missed`, `call_joined`, `call_ended`
 y `call_start_denied`. Los cambios de ajustes del grupo `portal_chat` quedan en la auditoría de ajustes.

@@ -21,7 +21,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.modulos_ia import exigir_modulo_ia
 from app.core.ratelimit import limiter
 from app.core.responses import APIListResponse, APIResponse
-from app.core.uploads import read_upload_within_limit_sync, validate_audio_upload, safe_filename
+from app.core.uploads import read_upload_within_limit_sync, validate_audio_upload
 from app.db.session import get_db, sesion_de_sistema
 from app.models.user import User
 from app.services.reuniones import config as cfg_mod

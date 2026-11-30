@@ -44,18 +44,18 @@ Todas con `organization_id` NOT NULL y sus únicos con la empresa delante (`test
 | `cert_evidencias` | Evidencia de un control (de un programa, de una fila o de la biblioteca): documento, tarea, `compliance_evidence_id` (GRC), URI, SHA-256, contenido del sistema, validez y caducidad | — |
 | `cert_entidades` | Empresas colaboradoras (certificadoras, proveedores ENX, consultoras, auditores SOX, laboratorios 62443, autoridades), enlazables a Proveedores (`subcontractor_id`) | `(org, nombre)` |
 | `cert_auditores` | Personas externas: cualificación, independencia, conflictos, NDA, periodo de actuación, supresión RGPD | — |
-| `cert_accesos` | Acceso temporal de solo lectura: auditor, programa, **huella** del token, desde/hasta, revocación, usos | `(org, token_hash)` |
-| `cert_accesos_registro` | Cada consulta del auditor: recurso, detalle, IP, momento | — |
-
-**Desde la migración 225 (30-11-2026, D2 de Auditorías):** `cert_auditorias`, `cert_hallazgos`, `cert_acciones`, `cert_accesos` y `cert_accesos_registro` ya no existen con ese nombre: sus filas están en `aud_auditorias`, `aud_hallazgos`, `aud_acciones`, `aud_accesos` y `aud_accesos_registro` con los mismos ids y `origen = 'certificacion'`; las clases `Cert*` son subclases que solo ven esas filas, así que la API y la pantalla no cambian. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §3.
-| `cert_auditorias` | Interna, certificación F1/F2, seguimiento, renovación, cliente, regulatoria; plan, agenda, muestras, conclusión | `(org, codigo)` AUD-0001 |
-| `cert_hallazgos` | NC mayor/menor, observación, oportunidad; quién corrigió y quién cerró | `(org, codigo)` HAL-0001 |
-| `cert_acciones` | CAPA: causa, plan, plazo, responsable, tarea, hecha/verificada y por quién | — |
+| `aud_accesos` (antes `cert_accesos`; clase `CertAcceso`, `origen = 'certificacion'`) | Acceso temporal de solo lectura: auditor, programa, **huella** del token, desde/hasta, revocación, usos | `(org, token_hash)` |
+| `aud_accesos_registro` (antes `cert_accesos_registro`) | Cada consulta del auditor: recurso, detalle, IP, momento | — |
+| `aud_auditorias` (antes `cert_auditorias`; clase `CertAuditoria`, `origen = 'certificacion'`) | Interna, certificación F1/F2, seguimiento, renovación, cliente, regulatoria; plan, agenda, muestras, conclusión | `(org, codigo)` AUD-0001 (compartido con Auditorías) |
+| `aud_hallazgos` (antes `cert_hallazgos`; clase `CertHallazgo`) | NC mayor/menor, observación, oportunidad; quién corrigió y quién cerró | `(org, codigo)` HAL-0001 (compartido con Auditorías) |
+| `aud_acciones` (antes `cert_acciones`; clase `CertAccion`) | CAPA: causa, plan, plazo, responsable, tarea, hecha/verificada y por quién | — |
 | `cert_certificados` | Número, marco, entidad, alcance, nivel, emisión, validez, estado, ENX (TISAX), próxima auditoría del ciclo, avisos | `(org, numero)` |
 | `cert_incidentes` | Incidente NIS2: ticket, conocido el, significativo, transfronterizo, impacto, autoridad, envíos, avisos del reloj | `(org, codigo)` NIS2-0001 |
 | `cert_comunicaciones` | Registro de lo enviado a la autoridad | — |
 | `cert_proveedores` | Evaluación de proveedores críticos (enlazada a `subcontractors`) | — |
 | `cert_paquetes` | Paquetes del auditor generados: quién (o qué acceso), cuándo, SHA-256 | — |
+
+**Desde la migración 225 (30-11-2026, D2 de Auditorías):** las cinco tablas marcadas «antes `cert_*`» ya no existen con ese nombre: sus filas están en las `aud_*` de [AUDITORIAS.md](AUDITORIAS.md) §3, con los mismos ids y `origen = 'certificacion'`; las clases `Cert*` son subclases que solo ven esas filas, así que la API y la pantalla no cambian. Los códigos AUD-/HAL- se numeran sobre la tabla compartida (D-05, 30-11-2026). (D-44, [DUPLICADOS.md](propuestas/DUPLICADOS.md): antes esta tabla las describía como vigentes con el nombre viejo.)
 
 Migración: idempotente (mira tablas e índices), SQLite y Postgres, `downgrade` real (borra las 21 tablas en orden
 inverso; las tareas, proyectos y documentos generados se quedan en sus módulos; `compliance_evidence` no se toca).
@@ -78,7 +78,8 @@ Lo que falla queda fuera y se ve en `GET /certificaciones/catalogo/validacion` (
 (`editado = False` y huella distinta). La primera vez que una empresa abre el módulo se siembra sola
 (`asegurar_sembrado`); al arrancar, `sincronizar_sembrado` repite para cada empresa que ya sembró (igual que
 `bpmn_process_service.sincronizar_catalogo_sembrado`). Editar un control (`PATCH /catalogo/controles/{id}`) lo
-marca `editado` y la semilla ya no lo toca.
+marca `editado` y la semilla ya no lo toca. Desde el 30-11-2026 la biblioteca se edita entera desde la pantalla
+(marcos y controles propios, correspondencias, desactivar): ver §3.1.1.
 
 **Versiones:** si un marco cambia de versión en `marcos.yaml`, se guarda la anterior (`version_anterior`) y sus
 correspondencias nuevas, o retiradas que tenían texto oficial, se marcan `afectado_por_version`
@@ -96,6 +97,62 @@ control común que cubre el mismo requisito de ISO: CC6.1→A.8.5, CC6.2→A.5.1
 casa crea un control `grc-…`). Cada `compliance_evidence` se enlaza una vez como evidencia de su control
 (`origen = grc`, `compliance_evidence_id`), aplicando los alias (A.9.2 → A.5.18). La tabla del GRC y su API siguen
 igual: nada se copia fuera ni se pierde.
+
+### 3.1.1 Biblioteca editable (30-11-2026)
+
+Antes la pestaña «Biblioteca» era de solo lectura: los marcos solo venían de `marcos.yaml` y los controles de la
+semilla. No hace falta tabla nueva ni migración: `cert_marcos`, `cert_controles` y `cert_correspondencias` ya son
+por empresa y llevan `sembrado`, `editado` y `activo`. Con `certificaciones.administrar` (lectura como siempre, con
+`certificaciones.ver`):
+
+| Qué | Plataforma (sembrado) | Propio (`sembrado = False`) |
+|---|---|---|
+| Marco: crear | — (lo trae la semilla) | `POST /catalogo/marcos` con clave (minúsculas, números, `-`, `_`; no cambia después: la usan los objetivos de los programas) |
+| Marco: editar nombre, versión, niveles, descripción, texto público | Sí: queda `editado` y la siembra ya no lo pone al día | Sí |
+| Marco: desactivar / reactivar (`PATCH … {activo}`) | Sí | Sí |
+| Marco: borrar (`DELETE /catalogo/marcos/{id}`) | **Nunca** (409 `cert_marco_sembrado_no_se_borra`) | Solo si **nunca se usó**: ni objetivo de un programa, ni auditoría, ni certificado (409 `cert_marco_en_uso`); se borra con sus correspondencias |
+| Control: crear | — | `POST /catalogo/controles` (clave común, título, descripción, dominio, evidencia sugerida y, si se quiere, correspondencias) |
+| Control: editar, desactivar / reactivar | Sí (`PATCH /catalogo/controles/{id}`) | Sí |
+| Correspondencias: añadir, editar (id, nivel), quitar | Sí: el control queda `editado` | Sí |
+
+Reglas:
+
+- **Claves reservadas.** Un marco propio no puede usar una clave de `marcos.yaml`, del GRC (`iso27001`, `soc2`) ni la
+  de SOC 1 de «contecflow como proveedor» (409 `cert_marco_clave_reservada`): la siembra lo confundiría con el suyo.
+  Un control propio tampoco una clave de `controles.yaml` ni `grc-…` (409 `cert_control_clave_reservada`). Repetida
+  dentro de la empresa: 409 `cert_marco_repetido` / `cert_control_repetido`. Otra empresa puede usar la misma clave.
+- **Misma validación que la carga** (`catalogo.validar_correspondencia`, como `cargar()`): el marco existe en la
+  empresa (422 `cert_correspondencia_marco_desconocido`) y está activo (422 `cert_marco_inactivo`), hay
+  identificador (422 `cert_correspondencia_sin_id`), el nivel es de los del marco si el marco tiene niveles (422
+  `cert_correspondencia_nivel_no_valido`) y el control no tiene ya ese identificador en ese marco (409
+  `cert_correspondencia_repetida`). El marco de una correspondencia no se cambia: se quita y se añade otra. Si se
+  cambia el identificador de una sembrada, `id_semilla` guarda el de siempre.
+- **Niveles en uso.** No se quita de un marco un nivel que usan sus correspondencias (422 `cert_marco_nivel_en_uso`).
+- **La semilla no pisa lo editado.** Un marco `editado` no se pone al día. Un control `editado` (por sus datos o por
+  sus correspondencias) tampoco, y la siembra ya **no le añade, cambia ni recrea correspondencias**: quitar una
+  correspondencia sembrada es definitivo. La siembra tampoco cuelga correspondencias de un marco propio. Desactivar
+  o reactivar solo no marca `editado` (la semilla no toca `activo`).
+- **Desactivar no borra nada.** Lo desactivado sigue en los programas, auditorías, certificados y declaraciones que ya
+  lo tenían; pero un marco desactivado no se ofrece en altas nuevas (programa, auditoría, certificado) ni como
+  objetivo nuevo (`programas._objetivos`: 422 `cert_campo_no_valido`, salvo que el programa ya lo tuviera), y un
+  control desactivado no entra en las declaraciones nuevas (`programas.poblar_aplicabilidad`). Quitar una
+  correspondencia tampoco toca las filas ya creadas de las declaraciones.
+- **«Generar desde norma»** (`formularios/desde_norma.py`, [AUDITORIAS.md](AUDITORIAS.md) §10.7) lee la misma
+  biblioteca: ve los marcos y controles propios y nunca los desactivados (la lista de normas cuenta solo los
+  controles activos y dice `propio`; generar desde un marco desactivado es 404).
+- **Auditoría encadenada** (§10) con antes/después: `CREATE`/`UPDATE`/`DELETE` de `marco`, `control` y
+  `correspondencia`; `DEACTIVATE`/`REACTIVATE` cuando solo cambia `activo`.
+- **Listado de marcos:** además de `controles` (correspondencias) trae `controles_activos` (controles activos
+  distintos que lo cubren) y `en_uso` (lo que decide si se puede borrar).
+
+**Pantalla** (`frontend/src/components/certificaciones/CatalogoCert.tsx`, solo piezas del kit): sección «Marcos» con
+«Nuevo marco», filtro de origen (todos / de la plataforma / propios) y «Mostrar los desactivados»; cada fila lleva
+pastillas *Plataforma* o *Propio*, *Editado* y *Desactivado*, y las acciones ver controles del marco (filtra y baja a
+la lista), editar, desactivar/reactivar y borrar (solo propio sin usar). Sección «Controles» con «Nuevo control»,
+buscador, marco, solo afectados y las mismas pastillas y acciones; la ficha del control gestiona sus
+correspondencias (añadir, editar, quitar) y avisa de que un control de la plataforma pasa a editado. Los nombres de
+los marcos en el resto de pestañas salen con `useNombreDeMarco` (`comun.tsx`): traducido si es de la plataforma sin
+editar, el de la empresa si es propio o editado. Tests: `tests/test_certificaciones_biblioteca_2026_11.py`.
 
 ## 4. Programa, declaración de aplicabilidad y matriz (§3.2, §3.3)
 
@@ -148,7 +205,7 @@ queda creado (se ve en la auditoría `GENERATE` que no llegó).
   de actuación; dura como mucho `acceso_auditor_max_dias`. El token se muestra una vez y solo se guarda su SHA-256.
   `GET /certificaciones/auditor/{token}` (vista) y `.../paquete` (paquete firmado) son rutas anónimas
   (docs/seguridad/rutas_anonimas.md): sesión de sistema con motivo, **publican** la empresa del acceso, solo ven su
-  programa y apuntan cada consulta en `cert_accesos_registro` y en la auditoría (`AUDITOR_READ`). Revocado, caducado
+  programa y apuntan cada consulta en `aud_accesos_registro` (antes `cert_accesos_registro`) y en la auditoría (`AUDITOR_READ`). Revocado, caducado
   o auditor suprimido/inactivo: 401 `cert_acceso_no_valido`.
 - **Certificados** (§3.7): sin `valido_hasta`, 3 años; sin `proxima_auditoria`, seguimiento a 12 y 24 meses y
   renovación al vencer; TISAX no puede pasar de 3 años. Cambiar fechas rearma los avisos.
@@ -196,12 +253,13 @@ implantó (`cert_sod_implantador_no_prueba`), quien corrigió un hallazgo o hizo
 ## 10. GRC del módulo
 
 - **Auditoría:** cada cambio va al registro encadenado (`resource = certificaciones`, `resource_name =
-  <entidad>:<id>`, `metadata.entidad`): CREATE/UPDATE/DELETE, SEED, IMPORT, GENERATE, MEASURE, EVALUATE, TEST,
+  <entidad>:<id>`, `metadata.entidad`): CREATE/UPDATE/DELETE, DEACTIVATE/REACTIVATE (biblioteca, §3.1.1), SEED, IMPORT, GENERATE, MEASURE, EVALUATE, TEST,
   CORRECT, CLOSE, DONE, VERIFY, GRANT, REVOKE, NOTIFY, EXPORT, AUDITOR_READ, GDPR_EXPORT/GDPR_ERASE, SOD_BLOCKED.
   El correo y los conflictos de interés de un auditor no se escriben en claro en la auditoría.
-- **Retención y bloqueo legal** (`app/db/bloqueo_legal.py`): `cert_evidencias`, `cert_auditorias` (cerradas, con
-  hallazgos y CAPA en cascada), `cert_programas` (cerrados), `cert_incidentes` (cerrados o descartados, con
-  comunicaciones), `cert_auditores` (inactivos) y `cert_accesos_registro`. Textos `retencion_tipo_cert_*`.
+- **Retención y bloqueo legal** (`app/db/bloqueo_legal.py`): `cert_evidencias`, `aud_auditorias` con `origen =
+  'certificacion'` (antes `cert_auditorias`; cerradas, con hallazgos y CAPA en cascada), `cert_programas`
+  (cerrados), `cert_incidentes` (cerrados o descartados, con comunicaciones), `cert_auditores` (inactivos) y
+  `aud_accesos_registro` (antes `cert_accesos_registro`). Textos `retencion_tipo_cert_*`.
 - **RGPD** (`certificaciones/rgpd.py`): auditores externos (copia y supresión por ficha o por correo desde las
   solicitudes RGPD de `cab_service/gdpr.py`: seudonimiza, revoca accesos y quita la IP del registro; bajo bloqueo
   legal, 409 `cert_auditor_bajo_bloqueo_legal`); las personas internas reciben sus papeles en la copia RGPD
@@ -222,6 +280,7 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
 | `GET, PUT /config` | administrar |
 | `GET /catalogo/marcos`, `GET /catalogo/controles`, `GET /plantillas` | ver |
 | `PATCH /catalogo/controles/{id}`, `POST /catalogo/correspondencias/{id}/revisada`, `POST /catalogo/sembrar`, `GET /catalogo/validacion`, `POST /catalogo/texto-oficial` | administrar |
+| `POST /catalogo/marcos`, `PATCH` y `DELETE /catalogo/marcos/{id}`, `POST /catalogo/controles`, `POST /catalogo/controles/{id}/correspondencias`, `PATCH` y `DELETE /catalogo/correspondencias/{id}` (30-11-2026, §3.1.1) | administrar |
 | `GET /programas`, `GET /programas/{id}`, `GET /programas/{id}/aplicabilidad`, `GET /programas/{id}/matriz` | ver |
 | `GET /programas/contecflow` · `POST /programas/contecflow` (§14) | ver · gestionar |
 | `POST /contecflow/avisos-seguridad` (§14) | solo superadmin |
@@ -286,3 +345,13 @@ auditado (`NOTIFY`, entidad `aviso_seguridad`). Registro público: `docs/segurid
 
 GRC: auditoría `GENERATE` del programa con el resumen; las evidencias y tareas siguen la retención del módulo y de
 Tareas; sin datos personales nuevos.
+
+## Auditorías F2 (30-11-2026): lo que cambia para Certificaciones
+
+- Sus auditorías, hallazgos y acciones salen en la **bandeja única** de `/auditorias` (y en la lista, la pestaña de
+  hallazgos y el panel), con su origen; se siguen gestionando en Certificaciones (los enlaces llevan a su pestaña).
+  Desde la bandeja del módulo, corregir, cerrar, crear acciones, marcarlas hechas y verificarlas pasa por esta misma
+  fachada (`certificaciones/auditorias.py`, mismas reglas) y exige además `certificaciones.auditar`.
+- Los códigos `AUD-`/`HAL-` salen de la numeración común (mayor usado en toda la tabla y saltando ocupados).
+- `/api/v1/certificaciones` entra en el registro ABAC (`app/core/abac_registry.py`), donde faltaba.
+- Ver [docs/AUDITORIAS.md](AUDITORIAS.md) §11.

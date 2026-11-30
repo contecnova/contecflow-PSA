@@ -74,6 +74,7 @@ export const PATH_NAV_KEY: Record<string, string> = {
   '/client-portal': 'client_portal', '/contracts-ai': 'contracts_ai',
   '/notebook': 'notebook',
   '/certificaciones': 'certificaciones',
+  '/auditorias': 'auditorias', '/auditorias/formularios': 'auditorias_formularios',
   '/preguntar': 'preguntar', '/metricas': 'metricas', '/metricas/catalogo': 'metricas_catalogo',
 }
 
@@ -204,6 +205,12 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   ]},
   // Migración 212 (docs/CERTIFICACIONES.md): cumplimiento y certificaciones (ISO 27001, TISAX, NIS2, SOX,
   // J-SOX, IEC 62443). El GRC de la plataforma sigue en Configuración › Seguridad y GRC.
+  // Auditorías F2 (30-11-2026, D1: módulo propio en el menú principal; docs/AUDITORIAS.md §11): bandeja única,
+  // auditorías, hallazgos y acciones, panel y formularios. Certificaciones usa las mismas tablas (D2).
+  { id: 'auditorias', label: 'Audits', groupKey: 'group_audits', icon: <ClipboardCheck size={12} />, items: [
+    { to: '/auditorias',             icon: <ClipboardCheck size={SZ} />, label: 'Audits' },
+    { to: '/auditorias/formularios', icon: <ClipboardList size={SZ} />,  label: 'Audit forms' },
+  ]},
   { id: 'cumplimiento', label: 'Compliance', groupKey: 'group_compliance', icon: <ShieldCheck size={12} />, items: [
     { to: '/certificaciones',  icon: <ShieldCheck size={SZ} />,     label: 'Certifications' },
   ]},

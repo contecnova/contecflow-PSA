@@ -8,6 +8,7 @@ from app.services.ai_chat.core_service import (
     log_action,
     prepare_chat,
     persist_chat_response,
+    citas_usadas_en,
 )
 
 # Prompt template management
@@ -54,6 +55,7 @@ __all__ = [
     "log_action",
     "prepare_chat",
     "persist_chat_response",
+    "citas_usadas_en",
     # Prompts
     "get_prompt",
     "list_prompts",

@@ -21,7 +21,17 @@
 # `organization_id` va SIEMPRE (no se declara: lo añade el generador) y no se ofrece como
 # columna de negocio. Subir `version` cuando cambie algo: las empresas atrasadas se ponen
 # al día en el arranque.
-version: 1
+#
+# `legibles` (30-11-2026): las columnas con las que una fila se ENSEÑA a una persona (código
+# y nombre). Un id nunca sale al usuario: el compilador agrupa por el id pero devuelve estas
+# columnas (`metricas/compilador.py`) y la salida sustituye o esconde cualquier id que quede
+# (`salida/legible.py`). Una columna es técnica si es el `id` de su entidad o el origen de
+# una relación n:1 (`relaciones`). Si cambia el DDL de una vista, hace falta una migración
+# que la rehaga (la 235 rehízo `ana_v_imputaciones` y `ana_v_personas`; la 237, `ana_v_personas`).
+#
+# v3 (30-11-2026): `personas` incluye a las dadas de baja (columna `activa`) para que sus horas salgan con
+# su nombre; «personas activas» filtra `activa` (métrica `personas_activas`, `filtros_defecto`).
+version: 3
 
 entidades:
   - clave: imputaciones
@@ -57,6 +67,15 @@ entidades:
          etiqueta: {es: "Tarea", en: "Task", zh: "任务"}}
       - {columna: usuario_id, expr: "t.user_id", tipo: texto, sensibilidad: interna,
          etiqueta: {es: "Persona", en: "Person", zh: "人员"}}
+      # 30-11-2026: el tipo de personal de quien imputó, en la propia imputación (sin unir con
+      # `personas`, que solo tiene a las activas: las horas de un externo dado de baja siguen contando).
+      - {columna: tipo_personal, tipo: texto, sensibilidad: interna,
+         expr: "CASE WHEN EXISTS (SELECT 1 FROM users u WHERE u.id = t.user_id AND u.role = 'subcontractor') OR EXISTS (SELECT 1 FROM subcontractor_workers w WHERE w.user_id = t.user_id AND w.organization_id = t.organization_id) THEN 'externo' ELSE 'interno' END",
+         etiqueta: {es: "Tipo de personal", en: "Staff type", zh: "人员类型"},
+         sinonimos: [personal interno, personal externo, interno, externo, plantilla, personal propio, subcontratado,
+                     subcontratista, subcontrata, colaborador externo, recurso externo, proveedor, freelance],
+         value_map: {interno: {es: "Interno", en: "Internal", zh: "内部"},
+                     externo: {es: "Externo", en: "External", zh: "外部"}}}
 
   - clave: proyectos
     tabla: projects
@@ -64,6 +83,7 @@ entidades:
     columna_fecha: fecha_inicio
     columna_proyecto: id
     etiqueta: {es: "Proyectos", en: "Projects", zh: "项目"}
+    legibles: [codigo, nombre]
     descripcion:
       es: "Cada fila es un proyecto con su estado, presupuesto y contrato."
       en: "Each row is a project with its status, budget and contract."
@@ -119,6 +139,7 @@ entidades:
     columna_proyecto: proyecto_id
     columna_usuario: asignado_id
     etiqueta: {es: "Tareas", en: "Tasks", zh: "任务"}
+    legibles: [codigo, titulo]
     descripcion:
       es: "Cada fila es una tarea de un proyecto."
       en: "Each row is a project task."
@@ -156,6 +177,7 @@ entidades:
     columna_proyecto: proyecto_id
     columna_usuario: asignado_id
     etiqueta: {es: "Tickets de soporte", en: "Support tickets", zh: "支持工单"}
+    legibles: [numero]
     descripcion:
       es: "Cada fila es un ticket del service desk."
       en: "Each row is a service desk ticket."
@@ -193,6 +215,7 @@ entidades:
     columna_fecha: creado_en
     columna_usuario: propietario_id
     etiqueta: {es: "Oportunidades comerciales", en: "Sales opportunities", zh: "销售机会"}
+    legibles: [codigo, nombre]
     descripcion:
       es: "Cada fila es una oportunidad del pipeline comercial."
       en: "Each row is a sales pipeline opportunity."
@@ -236,6 +259,7 @@ entidades:
     filtro: "COALESCE(t.is_active, TRUE) = TRUE"
     columna_fecha: creado_en
     etiqueta: {es: "Clientes", en: "Clients", zh: "客户"}
+    legibles: [nombre]
     descripcion:
       es: "Cada fila es un cliente (sin datos de contacto)."
       en: "Each row is a client (no contact details)."
@@ -255,13 +279,14 @@ entidades:
 
   - clave: personas
     tabla: users
-    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    # v3: sin filtro de activas (las dadas de baja etiquetan sus horas); `activa` dice si sigue en la empresa.
     columna_usuario: id
     etiqueta: {es: "Personas", en: "People", zh: "人员"}
+    legibles: [nombre]
     descripcion:
-      es: "Cada fila es una persona de la empresa (sin correo ni teléfono)."
-      en: "Each row is a person of the company (no e-mail or phone)."
-      zh: "每一行是公司的一名人员（不含邮箱和电话）。"
+      es: "Cada fila es una persona de la empresa, también las dadas de baja (sin correo ni teléfono). Para contar solo las que siguen, filtra «Activa»."
+      en: "Each row is a person of the company, including those who have left (no e-mail or phone). To count only current people, filter «Active»."
+      zh: "每一行是公司的一名人员，包括已离职人员（不含邮箱和电话）。只统计在职人员时，请按「在职」筛选。"
     columnas:
       - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
       - {columna: nombre, expr: "t.full_name", tipo: texto, sensibilidad: personal,
@@ -273,9 +298,27 @@ entidades:
       - {columna: puesto, expr: "t.job_title", tipo: texto, sensibilidad: interna,
          etiqueta: {es: "Puesto", en: "Job title", zh: "职位"}}
       - {columna: rol, expr: "t.role", tipo: texto, sensibilidad: interna,
-         etiqueta: {es: "Rol", en: "Role", zh: "角色"}}
+         etiqueta: {es: "Rol", en: "Role", zh: "角色"},
+         value_map: {admin: {es: "Dirección", en: "Management", zh: "管理层"},
+                     pm: {es: "Jefe de proyecto", en: "Project manager", zh: "项目经理"},
+                     team_lead: {es: "Responsable de equipo", en: "Team lead", zh: "团队负责人"},
+                     hr: {es: "RR. HH.", en: "HR", zh: "人力资源"},
+                     employee: {es: "Empleado", en: "Employee", zh: "员工"},
+                     subcontractor: {es: "Externo", en: "External", zh: "外部人员"}}}
+      # 30-11-2026: interno o externo. Externo = rol base `subcontractor` (el mismo criterio que
+      # `capacidades.roles_publicos`) o con ficha de persona de un proveedor (`subcontractor_workers`).
+      - {columna: tipo_personal, tipo: texto, sensibilidad: interna,
+         expr: "CASE WHEN t.role = 'subcontractor' OR EXISTS (SELECT 1 FROM subcontractor_workers w WHERE w.user_id = t.id AND w.organization_id = t.organization_id) THEN 'externo' ELSE 'interno' END",
+         etiqueta: {es: "Tipo de personal", en: "Staff type", zh: "人员类型"},
+         sinonimos: [personal interno, personal externo, interno, externo, plantilla, personal propio, subcontratado,
+                     subcontratista, subcontrata, colaborador externo, recurso externo, proveedor, freelance],
+         value_map: {interno: {es: "Interno", en: "Internal", zh: "内部"},
+                     externo: {es: "Externo", en: "External", zh: "外部"}}}
       - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
          etiqueta: {es: "Estado", en: "Status", zh: "状态"}}
+      # v3: si sigue en la empresa (las dadas de baja están en la vista para poner nombre a sus horas).
+      - {columna: activa, expr: "COALESCE(t.is_active, TRUE)", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Activa", en: "Active", zh: "在职"}, sinonimos: [en activo, de alta, vigente]}
       - {columna: capacidad_semanal, expr: "t.weekly_capacity_hours", tipo: numero, unidad: h, sensibilidad: interna,
          etiqueta: {es: "Capacidad semanal", en: "Weekly capacity", zh: "每周产能"}}
       - {columna: tarifa_coste, expr: "t.hourly_rate", tipo: numero, unidad: moneda_hora, sensibilidad: salarial,

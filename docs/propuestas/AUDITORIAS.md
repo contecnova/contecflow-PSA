@@ -5,7 +5,9 @@
 GRC y BPM base; sin probar, tests escritos). **F1 hecha el 30-11-2026** (motor de formularios: constructor en
 `/auditorias/formularios`, validación, evaluación con paridad Python/TS, versiones, biblioteca, bancos, «generar desde
 norma», traducción; sin migración; sin probar, tests escritos): manual técnico en [docs/AUDITORIAS.md](../AUDITORIAS.md)
-§10. Siguen F2–F7.
+§10. **F2 hecha el 30-11-2026** (ejecución web, puntuación y semáforo, hallazgos → acciones, informe PDF, bandeja
+única, API `/api/v1/auditorias`, menú «Auditorías» y SoD del módulo; sin migración; sin probar, tests escritos):
+[docs/AUDITORIAS.md](../AUDITORIAS.md) §11. **F3 hecha el 30-11-2026** (planificación recurrente con programas y planes RRULE, asignación con rotación e independencia, generación por el planificador común, calendario y cumplimiento; LPA con banco por ejecución y cobertura por capa; escalado por reglas con avisos comunes y BPM; migración `231_auditorias_f3`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §12; D9 medido en §12.5 (reglas propias). **F4 hecha el 30-11-2026** (móvil sin conexión sobre la PWA, D7: descarga con la definición congelada y el ámbito mínimo, ejecutor móvil con la evaluación común, cola local cifrada por persona y empresa, sincronización por las rutas de F2 con registro de captura y sincronización, conflictos guardados como copia en el servidor, caducidad por empresa y borrado al salir; migración `234_auditorias_f4`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §13; §4.6 aplicado con dos cambios medidos: si otro auditor la tomó, la copia se guarda en el servidor (no solo en el dispositivo) para que no se pierda al caducar o salir, y la anotación de fotos queda para más adelante. Siguen F5–F7.
 **Pedido del usuario:** en la parte de auditoría se tienen que poder hacer **todo tipo de auditorías**; lo que hay
 gusta mucho y se conserva; hay que poder **hacer formularios** y **sacar auditorías** de ellos. Referencia funcional:
 la solución de auditorías de un fabricante de software lean para planta (mlean, enlaces en §1.4). Se usa solo como
@@ -416,7 +418,7 @@ Cómo se ha aplicado en F0: [docs/AUDITORIAS.md](../AUDITORIAS.md).
 | D6 | Auditores externos: ¿generalizar `cert_accesos` para que puedan **ejecutar** (no solo leer) cualquier tipo? | **Sí**, con modo `lectura`/`ejecucion`, plazo y registro; sin cuenta de usuario. |
 | D7 | Móvil: ¿PWA instalada o app nativa? | **PWA** (cámara, firma y sin conexión funcionan); app nativa solo si un cliente lo exige. |
 | D8 | Ubicación (GPS) en auditorías: ¿nunca, por tipo o siempre? | **Por tipo**, apagada por defecto; solo al empezar y terminar. |
-| D9 | Escalado: ¿reglas propias del módulo o el motor de políticas existente + BPM? | **Motor existente + BPM** si cubre las condiciones; reglas propias solo para lo que no cubra (se mide en F3). |
+| D9 | Escalado: ¿reglas propias del módulo o el motor de políticas existente + BPM? | **Motor existente + BPM** si cubre las condiciones; reglas propias solo para lo que no cubra (se mide en F3). **Medido en F3 (30-11-2026):** el motor de políticas decide sobre una entidad cuando el dominio la evalúa y no barre en el tiempo ni sube de nivel; las automatizaciones son de proyectos y tareas: van reglas propias (`aud_reglas_escalado`) con avisos, BPM y registro comunes ([docs/AUDITORIAS.md](../AUDITORIAS.md) §12.5). |
 | D10 | Métodos de análisis de causa: ¿cuáles? | **Simple, 5 porqués, Ishikawa y 8D** en F2; A3 más adelante si se pide. |
 | D11 | IA (sugerir hallazgo y acción, traducir, autocompletar): ¿sí y cuándo? | **Sí, opcional por empresa y siempre con aceptación humana**, en F7; traducción de plantillas ya en F1 (reutiliza la de Certificaciones). |
 | D12 | NC → riesgo / → idea de mejora: ¿enlazar con Riesgos y con Lecciones aprendidas existentes? | **Sí, enlazar** (no crear registros paralelos). |

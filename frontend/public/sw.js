@@ -3,7 +3,10 @@
 // servía sin red a quien entrara después en el mismo navegador, de otra empresa.
 // La copia offline de BI vive en IndexedDB, separada por empresa y usuario
 // (`src/services/biOfflineDb.ts`). Al activarse se borra la caché antigua.
-const CACHE_NAME = 'contecflow-pwa-v26';
+// 30-11-2026 (Auditorías F4, docs/AUDITORIAS.md §13): v27. El ejecutor móvil sin conexión trabaja con su copia
+// cifrada en IndexedDB (nunca con respuestas de la API en caché); su código se pide al descargar una auditoría
+// y queda aquí como cualquier estático (caché primero). Subir la versión vacía los estáticos de la anterior.
+const CACHE_NAME = 'contecflow-pwa-v27';
 const APP_SHELL  = ['/', '/index.html', '/manifest.json', '/contecflow-icon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

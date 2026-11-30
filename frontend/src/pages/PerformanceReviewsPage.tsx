@@ -191,7 +191,7 @@ export default function PerformanceReviewsPage() {
                     </div>
                     <div className="ds-muted">{t(tipo.label)} · {t(tipo.help)}</div>
                   </div>
-                  <Button onClick={() => setEditingReview(r)}>{traducir('performancereviews.rellenar_evaluacion')}</Button>
+                  <Button size="sm" onClick={() => setEditingReview(r)}>{traducir('performancereviews.rellenar_evaluacion')}</Button>
                 </div>
               )
             })}

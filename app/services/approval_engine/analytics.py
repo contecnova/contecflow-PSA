@@ -11,7 +11,6 @@ from app.models.billing_reports import FinancialApprovalAuditLog
 from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalDecision
 from app.models.billing_reports import ApprovalGroup
-from datetime import timedelta
 from sqlalchemy import func
 
 from app.core.periodo import Periodo, filtro_de_periodo

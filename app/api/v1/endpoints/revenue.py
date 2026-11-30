@@ -196,7 +196,6 @@ def close_period(
     month = payload.get("month")
     notes = payload.get("notes")
     if not year or not month:
-        from fastapi import HTTPException
         raise error_http(400, "campos_obligatorios", detail="Se requieren year y month", campos="year, month")
     pc = svc.close_period(db, current_user.organization_id, int(year), int(month), current_user.id, notes)
     return APIResponse.ok(data=svc._serialize_period_close(pc))

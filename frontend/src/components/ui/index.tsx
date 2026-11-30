@@ -246,6 +246,21 @@ export function Card({ children, className, style, accent = false, onClick = und
   return <div className={cls} style={style}>{children}</div>
 }
 
+// ── Acciones de una fila o tarjeta (30-11-2026, punto 11 de diseño) ──────────
+/**
+ * Contenedor estándar de las acciones de una fila, tarjeta o elemento de una lista: `.ui-acciones` (fila con
+ * separación de 6 px, arriba a la derecha, sin estirarse) y los botones con texto de dentro en `sm` (32 px, el alto
+ * de `IconButton variante="caja"`). Sustituye a `<div className="ui-acciones">` y a los `size="sm"` uno a uno.
+ * Ver docs/GUIA_DE_DISENO.md §8.1.1.
+ */
+export function AccionesDeFila({ children, className }: { children?: React.ReactNode; className?: string }) {
+  return (
+    <div className={`ui-acciones${className ? ` ${className}` : ''}`}>
+      <ZonaDeBotones tamano="sm">{children}</ZonaDeBotones>
+    </div>
+  )
+}
+
 // ── KPI Card ──────────────────────────────────────────────────────────────────
 interface KpiCardProps {
   icon?: React.ReactNode

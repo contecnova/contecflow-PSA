@@ -89,6 +89,8 @@ Todas con `organization_id` NOT NULL (FK a `organizations`, `ON DELETE CASCADE`,
   vistas; si el usuario de la migración no puede crear roles, se sigue sin él (lo dice
   `GET /analitica/almacen/estado` → `rol_solo_lectura`).
 - **SQLite** (desarrollo y tests): vistas simples; el filtro lo pone la política (§5).
+- **Legibles y tipo de personal** (30-11-2026, semilla v2): cada entidad declara `legibles` (código y nombre con que
+  se enseña una fila) y `personas` / `imputaciones` exponen `tipo_personal` (interno / externo). Ver §18.
 - **Por empresa:** `catalogo/semilla.py` siembra la primera vez que la empresa usa el motor (`asegurar`) y
   pone al día en el arranque (`sincronizar_todas`, desde `app/main.py`): inserta lo que falta, actualiza lo
   `origen='semilla'` atrasado y respeta lo `origen='empresa'`. Una métrica de semilla cuya definición cambia
@@ -605,6 +607,8 @@ grano, por el camino gobernado) y `POST /analitica/metricas/{clave}/proyectar` y
 (`analitica.metricas`). `ml_trainer` (sobrecoste) se mantiene: es un modelo de dominio. Diferencias: el
 z-score de `bi_anomaly_service` pasa de «> 2,5» a «≥ 2,5», y ARIMA sin statsmodels dice `holt`.
 
+**D-23 (30-11-2026, [DUPLICADOS.md](propuestas/DUPLICADOS.md)):** cerrados los dos restos que quedaban. `bi_intelligence_service.ml_forecast_prophet` (`/bi/intelligence/ml/forecast/timeseries`) usa `proyectar_serie(metodo="prophet")` (antes su propio Prophet multiplicativo con bandas del modelo y respaldo de regresión ±15 %); el motor se informa como `prophet` o `<método>_fallback`. Las alertas inteligentes (`bi_smart_alerts/statistics`) toman el z y el z robusto (mediana y MAD) de `explicar/anomalias.z_frente_a` y `z_robusto_frente_a`, con la misma aritmética que tenían.
+
 ### 13.5 Retirado (backend)
 
 | Pieza | Sustituta |
@@ -729,6 +733,8 @@ CSV/XLSX, pantallas de exportación) y `a_bytes` (adjuntos). `auditar_exportacio
 (`analitica.metricas` + `exportar.usar`): la misma ejecución gobernada que `/consultar` (alcance, capacidad de
 la métrica, auditoría y recibo, cabecera `X-Recibo`). Borrado `exportador_tabular.py`; delegan el CSV del
 constructor de informes, el CSV de recursos de `analytics_extended` y el Excel/PDF de las entregas de BI.
+
+**D-22 (30-11-2026):** es el único `csv.writer`/`Workbook` del servidor: `csv_texto(cabecera, filas, delimitador=, entrecomillar=, neutralizar=)` y `libro_xlsx(hojas)` (varias hojas, preámbulo) los usan además cargos internos, seguimiento de presupuestos, CMDB de software, recertificación de cuentas, el Excel de gastos y el de BI de M365. El PDF tabular vive en `report_pdf_service` (absorbió `report_pdf`). Vigilante: `tests/test_exportacion_unica.py`.
 
 ### 14.4 Un solo motor de envíos programados
 
@@ -875,6 +881,13 @@ de los webhooks). Solo queda en `app_settings` el registro de ejecuciones `bi.de
   `bi.collab.reactions`; +2 rutas `/bi/collaboration/reactions`); los comentarios ya estaban en la misma tabla;
   sus «vistas» (filas de `dashboard_versions` sin `created_by_id` y con `is_public`) se copian a
   `bi.phase3.shared_views` en la 221.
+- **Avisos de paneles en la bandeja común (D-28 de DUPLICADOS.md, 30-11-2026, migración 232).**
+  `dashboard_notifications` se retiró: compartir o retirar un panel a alguien avisa en la bandeja común
+  (`notifications`, campana, preferencias de aviso y WebSocket; `resource = "bi_dashboard.<evento>"`,
+  `resource_id` = clave del panel, que pasa de 36 a 120 caracteres; título traducible `bi_panel.aviso.*`).
+  La pestaña «Avisos» del panel y `/bi/collaboration/notifications` leen esas mismas filas con la misma
+  respuesta (`payload` vacío). Los eventos sin destinatario (comentario, versión, comentario resuelto) ya no
+  se escriben: nadie los veía (la lista filtraba siempre por destinatario); la 232 deja la tabla si quedaban.
 - **`bi_export_service` → exportador único**: `salida/exportar.py` gana `exportar_panel(formato, nombre, panel)`
   (`FORMATOS_PANEL = xlsx, pptx`; hoja Resumen y datos con totales por fórmula y un gráfico por serie;
   diapositivas de portada, KPI y una por serie), fórmulas neutralizadas. `/bi/export/*` es fachada fina,
@@ -1120,3 +1133,98 @@ datos». Clave de caché `v5`.
   `analitica.metricas`. Las ausencias solo dan el número, nunca quién.
 - **BPM**: sin cambios de proceso (ver §17.1).
 - **Rutas**: +2 (`GET /analitica/preguntas/ejemplos`, `PUT /analitica/preguntas/ejemplos/{id}`).
+
+## 18. Nada técnico a la persona y «tipo de personal» (30-11-2026, sin probar)
+
+**Fallos de origen** (capturas de la pregunta «qué personal interno y externo tengo, sepáralos por tipo interno o
+externo y dame las horas de cada uno imputadas por proyecto»):
+
+1. «Ana Torres ha imputado 66.2 horas al proyecto 9a9ae322-…». Causa: la métrica agrupaba por la dimensión
+   `proyecto_id` y devolvía el id tal cual; ni la tabla ni el texto lo traducían, y el prompt de redacción no lo
+   prohibía (el modelo copió el id de las filas).
+2. La aclaración decía «La vista `ana_v_personas` contiene una columna `rol`…» con la opción «Considerar "Interno" a
+   los roles X, Y, Z… (por favor, especifica)». Causa: el planificador ve el esquema técnico (lo necesita para el SQL)
+   y nada impedía que lo citara en la aclaración ni que inventara marcadores como opciones; `rol` no tenía `value_map`.
+3. Se aclaraba porque la capa semántica no tenía el dato «interno / externo», aunque existe y es fiable: rol base
+   `subcontractor` (el mismo criterio que `capacidades.roles_publicos`: `interno = rol != subcontractor`) o ficha de
+   persona de un proveedor (`subcontractor_workers.user_id`, que crea `enterprise_service/subcontratas.py` en el alta
+   de un externo). No hay `is_external` ni tipo de usuario aparte; `client_users` son contactos del portal de clientes
+   (no imputan) y quedan fuera.
+
+### 18.1 Capa semántica (`entidades.yaml` v2, `glosario.yaml` v2, `metricas.yaml` v4)
+
+- `legibles` por entidad: proyectos `[codigo, nombre]`, tareas `[codigo, titulo]`, tickets `[numero]`, oportunidades
+  `[codigo, nombre]`, clientes `[nombre]`, personas `[nombre]`. `Esquema.destino_de_id` dice si una columna es un id
+  técnico (el `id` de su entidad o el origen de una relación n:1) y a qué entidad apunta: sale del catálogo, no del
+  nombre.
+- `tipo_personal` (`interno` | `externo`, etiquetas y códigos es/en/zh, sinónimos «externo», «subcontratista»,
+  «plantilla»…) en `ana_v_personas` y en `ana_v_imputaciones` (de quien imputó, sin unir con `ana_v_personas`, que solo
+  tiene a las activas: las horas de un externo dado de baja siguen contando). `rol` lleva su `value_map` (los 6 roles
+  base, es/en/zh).
+- Glosario: «personal interno» y «personal externo».
+- `horas_imputadas` y `horas_facturables` añaden las dimensiones `usuario_id` y `tipo_personal`. **Cambia su
+  definición: vuelven a borrador y hay que certificarlas otra vez (D9, auditado como siempre).**
+- Migración `235_analitica_tipo_de_personal` (autónoma, PostgreSQL y SQLite): rehace las dos vistas con DDL escrito en
+  la migración (igual al que genera `catalogo/vistas.py`; lo comprueba un test) y vuelve a dar SELECT al rol
+  `contecflow_analitica`. Deshacer las deja sin la columna. Las filas `analitica_columnas` las pone la semilla en el
+  arranque; el almacén DuckDB rehace sus tablas solo porque cambian las columnas.
+
+### 18.2 Compilador: agrupa por el id, devuelve código y nombre (`metricas/compilador.py`)
+
+Una dimensión que es un id se agrupa por el id (dos proyectos con el mismo nombre no se mezclan) pero se devuelve por
+las legibles de su destino (`proyectos_codigo`, `proyectos_nombre`, `personas_nombre`), con LEFT JOIN (una etiqueta que
+falta no quita filas ni horas). Solo las legibles que quien pregunta puede ver (`ContextoPolitica.visibles()`, que pasa
+`servicio.consultar_metrica`; sin él, nada `personal`/`salarial`). Solo si la unión pasa por ESA columna: con
+`usuario_id` y `proyectos.responsable_id` a la vez, el responsable sale como id y lo etiqueta la salida. `order_by` por
+la dimensión-id ordena por su primera legible. Mismo plan → mismo SQL (determinista); la huella de la métrica no cambia.
+
+### 18.3 Vigilante de la salida (`salida/legible.py`)
+
+Última defensa, independiente del modelo, en `pregunta/flujo.py`:
+
+- **Tabla** (`presentar`): cada columna técnica (id del catálogo o valores UUID) se sustituye por «código · nombre» de
+  su fila, leída con un SELECT construido con sqlglot que pasa por la política (empresa, alcance de la persona, columnas
+  que puede ver) y la sesión de solo lectura; lo que no puede ver sale como seudónimo («Persona 1») con aviso; si no se
+  sabe a qué apunta, la columna se esconde. Si ya viene la legible de esa entidad, el id sobra y se esconde. Los
+  códigos con `value_map` salen con su etiqueta, cada columna lleva su etiqueta de negocio (`etiquetas`, con la unidad
+  h o % en la cabecera) y las columnas sumables (métrica SUM/COUNT o unidad h/moneda) llevan su total. Nunca lanza: si
+  falla, esconde lo técnico.
+- **Texto** (`vigilar_texto`): UUID → su etiqueta; uno desconocido → se usa el texto determinista (sale de la tabla ya
+  presentada); vistas `ana_v_*`, tablas base y columnas técnicas → etiqueta de negocio. Si corrige, aviso.
+- **Aclaración** (`vigilar_aclaracion`): igual en motivo, dudas y opciones; las opciones de marcador («X, Y, Z»,
+  «(por favor, especifica)», «…», `<…>`) se quitan y, si la duda habla de una columna con códigos, las opciones son sus
+  valores reales del catálogo. Sin dudas útiles no se repregunta.
+- **Título**: también pasa por `limpiar`.
+
+La respuesta (en vivo y guardada en el turno) lleva `columnas` y `filas` ya presentadas y `etiquetas`; la tabla de la
+pantalla (`TablaDeResultado`) y los ejes del gráfico usan las etiquetas.
+
+### 18.4 Prompts y respuesta típica de horas por persona y proyecto (`pregunta/prompts.py`, `salida/narrativa.py`)
+
+- Planificar: los ids solo para unir y agrupar (devuelve código y nombre); si el catálogo tiene la columna para lo que
+  preguntan (p. ej. «tipo de personal»), se usa y no se pregunta; motivo, dudas, opciones y título sin vistas, tablas,
+  columnas técnicas ni ids; opciones = valores reales del catálogo, nunca marcadores.
+- Redactar: el modelo recibe columnas con etiqueta de negocio, filas sin ids, el **periodo** (`legible.periodo`: del
+  plan de la métrica o de las fechas del SQL; sin ventana, «todo el histórico disponible»), las **unidades** y los
+  **totales** calculados por el sistema. Debe decir el periodo, poner la unidad (h), dar total y mayores y nombrar cada
+  fila exactamente como viene en la tabla. El texto determinista (sin modelo) dice también periodo y totales.
+
+### 18.5 GRC
+
+- **Alcance de datos**: la lectura de etiquetas pasa por la política (empresa + alcance + sensibilidad); un nombre
+  `personal` solo con `analitica.datos_personales`. No es una consulta nueva de la persona: etiqueta ids que su propia
+  consulta ya devolvió, así que no crea fila en `analitica_preguntas` (queda dentro del turno auditado).
+- **RGPD y retención**: los nombres que se enseñan ya se guardaban en el turno (`analitica_preguntas.respuesta`):
+  misma retención, bloqueo legal y copia/borrado RGPD de esa tabla. `etiquetas` no añade datos personales.
+- **Privilegios**: sin capacidades nuevas. **BPM**: sin cambios de proceso. **Errores**: sin códigos nuevos.
+
+### 18.6 Vigilantes y límites
+
+- `tests/test_motor_analitico_legible.py`: legibles y `tipo_personal` en la semilla (es/en/zh, dato real), compilador
+  sin ids (y sin confundir dos relaciones a la misma entidad), política, tabla/texto/aclaración del fallo real,
+  seudónimos, periodo, prompts, plantilla determinista, que el flujo y la pantalla usan el vigilante, y la migración 235
+  (una sola cabeza, DDL igual a la semilla, sube y baja en SQLite).
+- Límites: la consulta directa de una métrica (`/metricas/{clave}/consultar`, informes, paneles) se beneficia del
+  compilador (sin ids en las dimensiones) pero no pasa por `presentar`: sus cabeceras siguen siendo los alias del
+  motor. Una persona inactiva no está en `ana_v_personas`: sus horas cuentan, pero su nombre sale vacío al agrupar por
+  persona. Con alcance «propio», `ana_v_personas` solo tiene a quien pregunta: los demás salen sin nombre.

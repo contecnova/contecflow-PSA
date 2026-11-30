@@ -157,7 +157,6 @@ def comprobar_capacidad(db, user_id, inicio, fin, horas_dia, tipo, excluir=None)
     tentativa y no bloquea. `excluir`: la propia reserva al editarla.
     """
     from datetime import timedelta
-    from app.core.config import settings
     from app.models.user import User
     from app.services.resource_analytics import get_user_week_hours
     # Externos (migracion 178): ni firme ni tentativa fuera de su ventana de

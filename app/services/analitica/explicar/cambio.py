@@ -65,7 +65,13 @@ def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimen
         if not r["filas"]:
             return {}
         if dimension:
-            return {str(f[0]) if f[0] is not None else "∅": _valor(f[-1]) for f in r["filas"]}
+            # 30-11-2026: una dimensión-id llega como código y nombre (varias columnas, `metricas/compilador.py`):
+            # la clave es la etiqueta entera y las filas con la misma etiqueta se suman (no se pisan).
+            salida: dict = {}
+            for f in r["filas"]:
+                clave_fila = " · ".join(str(x) for x in f[:-1] if x is not None) or "∅"
+                salida[clave_fila] = salida.get(clave_fila, 0.0) + _valor(f[-1])
+            return salida
         return {"total": sum(_valor(f[-1]) for f in r["filas"])}
 
     va, vb = mapa(ra), mapa(rb)

@@ -5,11 +5,9 @@ import json
 import logging
 from datetime import timedelta
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
-from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.core.timeutil import utcnow
 
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.core.config import settings
 from app.core.security import verify_client_token
@@ -19,14 +17,13 @@ from app.models.ai_chat import (
 from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.task import Task
-from app.models.user import User
 
 _log = logging.getLogger(__name__)
 
 
 from app.services.textos_de_salida import texto
 from app.services.ai_modules._base import (
-    call_ai_unified, extract_text, log_action,
+    call_ai_unified, log_action,
 )
 
 _CLIENT_AI_SYSTEM = """Eres el asistente de IA del portal de cliente de """ + NOMBRE_DEL_PRODUCTO + """.

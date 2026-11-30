@@ -158,10 +158,12 @@ def asegurar_tipos(db: Session, org: str) -> None:
 
 
 def sembrar(db: Session, org: str) -> dict:
-    """Todo el catálogo de la empresa: tipos, niveles LPA y biblioteca de plantillas (no confirma)."""
+    """Todo el catálogo de la empresa: tipos, niveles LPA, biblioteca de plantillas y (F3) reglas de escalado por
+    defecto (no confirma)."""
+    from app.services.auditorias.escalado import sembrar_reglas
     from app.services.formularios import biblioteca
     return {"tipos": sembrar_tipos(db, org), "niveles_lpa": sembrar_niveles(db, org),
-            "plantillas": biblioteca.sembrar(db, org)}
+            "plantillas": biblioteca.sembrar(db, org), "reglas_escalado": sembrar_reglas(db, org)}
 
 
 def tipo(db: Session, org: str, clave: str) -> Optional[AudTipo]:

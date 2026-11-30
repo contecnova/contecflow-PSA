@@ -39,6 +39,8 @@ class Entidad:
     columna_proyecto: Optional[str] = None
     columna_usuario: Optional[str] = None
     activa: bool = True
+    #: Columnas con las que una fila se ENSEÑA (código y nombre; semilla `legibles`). Un id nunca sale al usuario.
+    legibles: tuple[str, ...] = ()
 
     def columna(self, nombre: str) -> Optional[Columna]:
         nombre = (nombre or "").lower()
@@ -64,6 +66,22 @@ class Esquema:
     def activas(self) -> list[Entidad]:
         return [e for e in self.entidades.values() if e.activa]
 
+    def destino_de_id(self, entidad: str, columna: str) -> Optional[Entidad]:
+        """Si `entidad.columna` es un id técnico, la entidad a la que identifica; si no, None.
+
+        Técnica = el `id` de su entidad o el origen de una relación n:1 (sale del catálogo, no del nombre).
+        """
+        e = self.entidad(entidad)
+        col = (columna or "").lower()
+        if e is None or not col:
+            return None
+        if col == "id":
+            return e
+        for r in self.relaciones:
+            if r.origen.lower() == e.clave.lower() and r.columna_origen.lower() == col:
+                return self.entidad(r.destino)
+        return None
+
 
 def desde_semilla(datos: dict) -> Esquema:
     """Esquema de la semilla de producto tal cual (tests y ensayo sin base)."""
@@ -73,7 +91,8 @@ def desde_semilla(datos: dict) -> Esquema:
         cols = tuple(Columna(c["columna"], c.get("tipo", "texto"), c.get("sensibilidad", "interna"),
                              c.get("capacidad_requerida"), True) for c in e.get("columnas") or [])
         entidades[e["clave"]] = Entidad(e["clave"], nombre_de_vista(e["clave"]), cols, e.get("columna_fecha"),
-                                        e.get("columna_proyecto"), e.get("columna_usuario"), True)
+                                        e.get("columna_proyecto"), e.get("columna_usuario"), True,
+                                        tuple(e.get("legibles") or ()))
     relaciones = tuple(Relacion(r["origen"], r["columna_origen"], r["destino"], r["columna_destino"],
                                 bool(r.get("admite_nulos", True))) for r in datos.get("relaciones") or [])
     return Esquema(entidades, relaciones)

@@ -7,7 +7,6 @@ raíz (sin `..`), igual que `LocalFileStorage.get_file_bytes`.
 """
 from __future__ import annotations
 
-import shutil
 import uuid
 from pathlib import Path
 

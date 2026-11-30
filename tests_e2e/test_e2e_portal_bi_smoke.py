@@ -10,7 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from conftest import BASE_URL, ADMIN_PASS
+from conftest import BASE_URL, ADMIN_PASS, E2E_ORG, E2E_MOTIVO, _elegir_empresa_si_superadmin
 from app.db.session import SessionLocal
 from app.models.user import User, UserRole, UserStatus
 from app.core.security import get_password_hash
@@ -103,10 +103,31 @@ def _login_backoffice(page):
         pytest.skip("No se pudo autenticar en backoffice (credenciales o UI de login)")
 
 
+def _elegir_empresa_con_token(api, token: str) -> None:
+    """30-11-2026 (multitenant.md §7): si el token es de un superadmin, elige empresa
+    (E2E_ORG o la primera activa) con motivo; sin ella, las rutas de datos dan 409."""
+    cab = {"Authorization": f"Bearer {token}"}
+    estado = api.get(f"{BASE_URL}/api/v1/plataforma/acceso-empresa", headers=cab)
+    if estado.status == 403:
+        return  # no es superadmin: trabaja en su empresa
+    assert estado.ok, estado.text()
+    if (estado.json().get("data") or {}).get("acceso"):
+        return
+    empresas = api.get(f"{BASE_URL}/api/v1/plataforma/acceso-empresa/empresas", headers=cab)
+    assert empresas.ok, empresas.text()
+    lista = empresas.json().get("data") or []
+    elegida = next((e for e in lista if E2E_ORG in (e["id"], e["slug"])), None) if E2E_ORG else         (lista[0] if lista else None)
+    assert elegida, "E2E: no hay empresa activa que elegir"
+    r = api.post(f"{BASE_URL}/api/v1/plataforma/acceso-empresa", headers=cab,
+                 data={"organization_id": elegida["id"], "motivo": E2E_MOTIVO})
+    assert r.ok, r.text()
+
+
 def test_bi_click_to_filter_smoke(anon_page):
     """BI: click en widgets aplica chips de filtro activos."""
     _ensure_admin_user()
     _login_backoffice(anon_page)
+    _elegir_empresa_si_superadmin(anon_page)
     anon_page.goto(f"{BASE_URL}/bi")
     anon_page.wait_for_load_state("networkidle")
     anon_page.wait_for_timeout(1500)
@@ -137,6 +158,7 @@ def test_portal_multi_project_selector_smoke(anon_page):
     )
     assert login.ok, login.text()
     token = login.json()["access_token"]
+    _elegir_empresa_con_token(api, token)
 
     suffix = uuid.uuid4().hex[:6].upper()
     pid1 = _create_project(api, token, f"{suffix}A")

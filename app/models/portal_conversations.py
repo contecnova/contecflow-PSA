@@ -131,7 +131,6 @@ class PortalConversation(Base):
     created_by_client = relationship("ClientUser", foreign_keys=[created_by_client_id])
     participants = relationship("PortalConversationParticipant", back_populates="conversation", cascade="all, delete-orphan")
     messages = relationship("PortalConversationMessage", back_populates="conversation", cascade="all, delete-orphan", order_by="PortalConversationMessage.created_at")
-    audits = relationship("PortalConversationAudit", back_populates="conversation", cascade="all, delete-orphan", order_by="PortalConversationAudit.created_at")
 
 
 class PortalConversationParticipant(Base):
@@ -205,25 +204,10 @@ class PortalConversationMessage(Base):
                              cascade="all, delete-orphan", order_by="PortalConversationReaction.created_at")
 
 
-class PortalConversationAudit(Base):
-    __tablename__ = "portal_conversation_audits"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    conversation_id = Column(String(36), ForeignKey("portal_conversations.id", ondelete="CASCADE"), nullable=False, index=True)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    actor_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    actor_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
-    action_type = Column(String(100), nullable=False, index=True)
-    target_type = Column(String(50), nullable=True)
-    target_id = Column(String(36), nullable=True)
-    status = Column(String(20), nullable=False, default="success")
-    details = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    conversation = relationship("PortalConversation", back_populates="audits")
-    organization = relationship("Organization")
-    actor_user = relationship("User", foreign_keys=[actor_user_id])
-    actor_client = relationship("ClientUser", foreign_keys=[actor_client_id])
+# D-15 (duplicados, 30-11-2026): `PortalConversationAudit` (`portal_conversation_audits`) se
+# retiro. Las acciones del chat van a la auditoria comun encadenada (`audit_logs`, resource
+# «portal_conversation»; `_comun._audit`), que no se borra con la conversacion; la migracion
+# 229 copio el historico.
 
 
 # ── Migracion 209: chat del portal completo (docs/portal/CHAT_DEL_PORTAL.md) ──

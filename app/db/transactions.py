@@ -21,13 +21,13 @@ Example::
 
     from app.db.transactions import atomic
 
-    def create_sla_schedule(payload, db):
+    def create_sla_calendar(payload, db):
         with atomic(db):
-            db.query(SLASchedule).filter(SLASchedule.is_default).update({"is_default": False})
-            s = SLASchedule(...)
-            db.add(s)
-        db.refresh(s)
-        return s
+            db.query(SLACalendar).filter(SLACalendar.is_default).update({"is_default": False})
+            c = SLACalendar(...)
+            db.add(c)
+        db.refresh(c)
+        return c
 """
 from __future__ import annotations
 

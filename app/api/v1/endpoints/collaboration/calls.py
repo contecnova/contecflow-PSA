@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
-from app.core.uploads import read_upload_within_limit_sync, validate_audio_upload, safe_filename
+from app.core.uploads import read_upload_within_limit_sync, validate_audio_upload
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.collaboration import CallStartIn, CallSummaryOut, CallTokenOut

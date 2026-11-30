@@ -143,7 +143,6 @@ def _texto(mensaje: dict) -> str:
 
 def _medio(db: Session, org_id: str, mensaje: dict):
     """(Fichero, None) con el medio del mensaje, o (None, nota) si no se pudo bajar."""
-    from app.core.errores import ErrorDeDominio
     from app.services.service_desk import adjuntos_de_canal
     tipo = mensaje.get("type")
     datos = mensaje.get(tipo) or {}

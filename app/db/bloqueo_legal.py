@@ -377,7 +377,83 @@ def _conocimiento_modelo(nombre: str):
     return _m
 
 
+# 30-11-2026 (inventario GRC/BPM, docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md §5): dos tipos con
+# retención propia que no se podían bloquear. Los mensajes del chat los borraba su retención
+# (`collaboration/compliance.run_retention_de_empresa`), que ya miraba los bloqueos de entidad
+# `collaboration_messages`, pero `validar_bloqueo` rechazaba esa entidad (no estaba aquí). Los accesos del
+# superadmin a una empresa (motivo, IP) se purgaban a los `SUPERADMIN_ACCESS_RETENTION_DAYS` sin mirar
+# ningún bloqueo.
+def _mensaje_de_colaboracion():
+    from app.models.collaboration import CollaborationMessage
+    return CollaborationMessage
+
+
+def _acceso_de_superadmin():
+    from app.models.acceso_de_superadmin import AccesoDeSuperadmin
+    return AccesoDeSuperadmin
+
+
+#: Cada borrado por antigüedad del código (función que purga), con el tipo de `TIPOS` cuyo bloqueo
+#: respeta o, si no guarda nada que deba poder bloquearse, el motivo. El vigilante
+#: `tests/test_vigilantes_grc_bpm_2026_11_30.py` busca en `app/` las funciones que purgan
+#: (`purgar*`, `purge*`, `*caducad*`, `retencion*`, `run_retention*`...) y falla si alguna no está aquí.
+RETENCIONES: dict[str, str] = {
+    "app/api/v1/endpoints/collaboration/compliance.py::run_retention": "tipo:collaboration_messages",
+    "app/services/collaboration/compliance.py::run_retention": "tipo:collaboration_messages",
+    "app/services/collaboration/compliance.py::run_retention_de_empresa": "tipo:collaboration_messages",
+    "app/services/collaboration/compliance.py::_purgar_adjuntos": "tipo:collaboration_messages",
+    "app/services/acceso_de_superadmin.py::cerrar_caducados_y_purgar": "tipo:superadmin_accesses",
+    "app/services/reuniones/trabajos.py::retencion": "tipo:meetings",
+    "app/services/portal_conversation_service/grabacion.py::purgar_caducadas": "tipo:collaboration_recordings",
+    "app/services/documentos/papelera.py::purgar": "tipo:documents",
+    "app/services/documentos/papelera.py::purgar_vencidos": "tipo:documents",
+    "app/services/documentos/trabajos.py::purgar_papelera": "tipo:documents",
+    "app/services/documentos/trabajos.py::retencion_efectiva": "tipo:documents",
+    "app/services/cuaderno/servicio.py::purgar": "tipo:notebooks",
+    "app/api/v1/endpoints/cuaderno.py::purgar": "tipo:notebooks",
+    "app/api/v1/endpoints/documentos_gestor.py::purgar": "tipo:documents",
+    "app/services/baja_de_empresa_service.py::purgar": "tipo:*",
+    "app/services/baja_de_empresa_service.py::purgar_caducadas": "tipo:*",
+    "app/services/baja_de_empresa_service.py::purgar_caducadas_job": "tipo:*",
+    "app/worker.py::purgar_empresas_caducadas": "tipo:*",
+    "app/api/v1/endpoints/governance.py::retention_policies": "tipo:*",
+    "app/api/v1/endpoints/governance.py::retention_preview": "tipo:*",
+    "app/api/v1/endpoints/governance.py::retention_run": "tipo:*",
+    "app/services/cab_service/gdpr.py::purgar_copias_caducadas":
+        "copia RGPD cifrada: su caducidad la impone el propio RGPD (minimización); la solicitud se conserva",
+    "app/services/caducados_de_seguridad.py::purgar":
+        "tokens de BI, enlaces públicos y códigos de un solo uso caducados: credenciales sin valor de evidencia; "
+        "su alta, uso y revocación están en el registro de auditoría",
+    "app/worker.py::purgar_caducados_de_seguridad": "ver app/services/caducados_de_seguridad.py::purgar",
+    "app/services/collaboration/tus.py::purgar_caducadas": "trozos temporales de subidas sin terminar (no son registros)",
+    "app/services/collaboration/_push.py::purge_stale_subscriptions":
+        "suscripciones push caducadas: credencial técnica del navegador",
+    "app/services/collaboration/_storage.py::_purge_expired_signed_tokens": "enlaces firmados caducados (técnico)",
+    "app/services/traduccion/cache.py::purgar":
+        "caché de traducciones: copia derivada; el texto original vive en su tipo, con su retención y bloqueo",
+    "app/worker.py::colaboracion_purgar_suscripciones_push":
+        "ver app/services/collaboration/_push.py::purge_stale_subscriptions",
+    "app/worker.py::documentos_purgar_papelera": "tipo:documents",
+    "app/services/conocimiento/medios.py::al_purgar": "tipo:documentos_transcripciones",
+    "app/db/auditoria_inmutable.py::abrir_permiso_de_purga":
+        "no borra por antigüedad: abre el permiso de borrar `audit_logs` solo para la purga de una baja de empresa",
+    "app/db/auditoria_inmutable.py::cerrar_permiso_de_purga": "ver abrir_permiso_de_purga",
+    "app/worker.py::purgar_cache_de_traducciones": "ver app/services/traduccion/cache.py::purgar",
+    "app/services/alm_uso/sincronizacion.py::purgar_registro":
+        "registro técnico de las sincronizaciones de uso (recuentos y errores), sin datos de personas",
+    "app/services/service_desk/kb_calidad.py::_caducados": "no borra: avisa de artículos sin revisar",
+    "app/services/settings_service/valores_de_negocio.py::retencion_propuesta_del_chat":
+        "no borra: lee el ajuste con los meses propuestos para la retención del chat",
+}
+
+
 TIPOS: dict[str, Tipo] = {
+    # 30-11-2026 (inventario GRC/BPM): mensajes del chat interno (por mensaje, autor o conversación) y
+    # accesos del superadmin a una empresa, cerrados, desde que se cerraron.
+    "collaboration_messages": Tipo(_mensaje_de_colaboracion, lambda M: M.sent_at, None,
+                                   ("id", "user_id", "conversation_id")),
+    "superadmin_accesses": Tipo(_acceso_de_superadmin, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
+                                ("id", "user_id")),
     # Sólo tickets cerrados, contando desde el cierre.
     "tickets": Tipo(_ticket, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                     ("id", "client_id", "project_id", "requester_user_id", "created_by_user_id")),
@@ -615,7 +691,11 @@ TIPOS: dict[str, Tipo] = {
     "conocimiento_fragmentos": Tipo(_conocimiento_modelo("ConocimientoFragmento"), lambda M: M.retirado_en,
                                     lambda M: M.retirado_en.isnot(None), ("id", "fuente_id", "version_id")),
     "conocimiento_preguntas": Tipo(_conocimiento_modelo("ConocimientoPregunta"), lambda M: M.created_at, None,
-                                   ("id", "user_id", "canal")),
+                                   ("id", "user_id", "client_user_id", "canal")),
+    # Gestor documental F5 (migración 228): transcripciones de vídeo y audio (voz de personas: dato
+    # personal), desde que se hicieron; por transcripción, documento, versión o quien la pidió.
+    "documentos_transcripciones": Tipo(_conocimiento_modelo("DocumentoTranscripcion"), lambda M: M.created_at, None,
+                                       ("id", "documento_id", "version_id", "solicitada_por")),
     # Migracion 225 (auditorias): auditorias del modulo cerradas o anuladas (con respuestas,
     # evidencias, hallazgos y acciones en cascada; desde el cierre). Las nacidas en Certificaciones
     # siguen en `cert_auditorias` (mismo registro, sin contarlas dos veces). Evidencias (fotos,
@@ -629,6 +709,19 @@ TIPOS: dict[str, Tipo] = {
                                  ("id", "auditoria_id", "hallazgo_id", "document_id", "subida_por", "tipo")),
     "auditoria_accesos_registro": Tipo(_auditorias_modelo("AudAccesoRegistro"), lambda M: M.en,
                                        lambda M: M.origen == "auditorias", ("id", "acceso_id")),
+    # Migracion 231 (auditorias F3): registro de escalados (a quien se aviso; dato personal), resueltos, desde
+    # que se resolvieron. Se bloquean por escalado, regla, objeto escalado o destinatario.
+    "auditoria_escalados": Tipo(_auditorias_modelo("AudEscalado"), lambda M: func.coalesce(M.resuelto_en, M.en),
+                                lambda M: M.resuelto_en.isnot(None),
+                                ("id", "regla_id", "entidad_id", "destinatario_id")),
+    # Migracion 234 (auditorias F4): copias de trabajo sin conexion que no se pudieron aplicar (respuestas,
+    # evidencias con ubicacion y dispositivo: dato personal), ya resueltas (aplicadas o descartadas), desde que
+    # se resolvieron. Sus ficheros viven en Documentos con su retencion. Se bloquean por copia, auditoria o
+    # persona que trabajo sin conexion.
+    "auditoria_copias_sin_conexion": Tipo(_auditorias_modelo("AudCopiaSinConexion"),
+                                          lambda M: func.coalesce(M.resuelta_en, M.recibida_en),
+                                          lambda M: M.estado != "pendiente",
+                                          ("id", "auditoria_id", "user_id")),
 }
 
 

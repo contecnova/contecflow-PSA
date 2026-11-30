@@ -21,6 +21,10 @@ importa nada de la app. GENERADO UNA VEZ y mantenido a mano: editar aqui, no reg
 from __future__ import annotations
 
 TEXTOS_SERVICIOS_A_L: dict[str, dict[str, str]] = {
+    # ── avisos de colaboración en paneles de BI (D-28, 30-11-2026: van a la bandeja común) ──
+    "bi_panel.aviso.share_updated": {"es": "Te han compartido el panel {panel}", "en": "The dashboard {panel} was shared with you", "zh": "已与你共享仪表板 {panel}"},
+    "bi_panel.aviso.share_revoked": {"es": "Ya no tienes acceso compartido al panel {panel}", "en": "Your shared access to the dashboard {panel} was removed", "zh": "你对仪表板 {panel} 的共享访问已被撤销"},
+    "bi_panel.aviso.otro": {"es": "Novedad en el panel {panel}", "en": "Update on the dashboard {panel}", "zh": "仪表板 {panel} 有更新"},
     # ── ausencia ──
     "ausencia.tipo.vacation": {"es": "Vacaciones", "en": "Vacation", "zh": "休假"},
     "ausencia.tipo.sick": {"es": "Baja médica", "en": "Sick leave", "zh": "病假"},

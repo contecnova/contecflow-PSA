@@ -60,8 +60,7 @@ def get_blast_radius(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=calculate_blast_radius(db, org_id=org_id, ci_id=ci_id, max_depth=max_depth))
+    return APIResponse.ok(data=calculate_blast_radius(db, current_user=current_user, ci_id=ci_id, max_depth=max_depth))
 
 
 @router.post("/cmdb/asset-links", summary="Vincular asset físico a CI lógico", status_code=201)
@@ -106,4 +105,4 @@ def get_asset_impact_view(
     current_user: User = Depends(get_current_user),
 ):
     org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=get_asset_impact(db, org_id=org_id, asset_id=asset_id))
+    return APIResponse.ok(data=get_asset_impact(db, org_id=org_id, asset_id=asset_id, current_user=current_user))

@@ -125,7 +125,8 @@ def acceso_excepcional(db: Session, actor, persona_id: str, datos: dict, ip: Opt
         filas = db.query(NotebookPage).filter(NotebookPage.notebook_id == nb.id).all()
         paginas.extend(exportar._en_orden(filas))
     titulo = f"{persona.full_name} — cuadernos"
-    contenido_ = exportar.generar(paginas, titulo, formato)
+    from app.services._pdf_marca import marca_de_organizacion
+    contenido_ = exportar.generar(paginas, titulo, formato, marca=marca_de_organizacion(db, org))
     audit_log(db, actor, "NOTEBOOK_EXCEPTIONAL_ACCESS", "notebook", persona.id, persona.full_name,
               new_values={"reason": motivo, "justification": justificacion[:1000], "format": formato,
                           "pages": len(paginas)}, ip_address=ip)

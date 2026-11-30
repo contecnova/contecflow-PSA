@@ -7,17 +7,17 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.user import User, UserRole
 from app.models.imputation import Imputation
-from app.models.task import Task, TaskComment
+from app.models.epics import ThreadedComment
+from app.models.task import Task
 from app.models.imputation import ImputationAlert
 from app.models.user import User as UserModel
 from app.schemas import WeekSummary
 from app.schemas.time_tracking import LockoutStatusOut
 from app.schemas.time_tracking import ImputationAlertOut
-from app.core.errores import ErrorDeDominio
 from app.core import timeutil
 from app.core.paginacion import Pagina, Paginacion, paginar
 
@@ -253,7 +253,7 @@ def list_imputations_query(
         joinedload(Imputation.task).selectinload(Task.imputations),
         joinedload(Imputation.task).joinedload(Task.assignee),
         joinedload(Imputation.task).joinedload(Task.reporter),
-        joinedload(Imputation.task).selectinload(Task.comments).joinedload(TaskComment.author),
+        joinedload(Imputation.task).selectinload(Task.comments).joinedload(ThreadedComment.author),
         joinedload(Imputation.project),
     ).filter(Imputation.is_active == True)
 

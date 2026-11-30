@@ -3,7 +3,6 @@ import uuid
 from typing import Optional
 
 from sqlalchemy.orm import Session
-from app.models.billing_reports import GrcAuditLog
 from app.models.billing_reports import SodViolation
 from app.models.billing_reports import SodRule
 
@@ -16,26 +15,15 @@ def _log_sod_violation_event(
     context_id: Optional[str],
     organization_id: Optional[str] = None,
 ) -> None:
-    """Persist an audit trail entry for a detected SoD violation."""
-    import json
+    """El evento en la auditoria comun encadenada (D-15; antes `grc_audit_log`)."""
+    from app.services.grc_service import anotar_evento_grc
 
-    entry = GrcAuditLog(
-        id=str(uuid.uuid4()),
-        organization_id=organization_id,
-        user_id=user_id,
-        action_type="sod_violation_detected",
-        resource_type="sod_violation",
-        resource_id=context_id,
-        detail=json.dumps(
-            {
-                "rule_id": rule_id,
-                "context": context_type,
-                "context_id": context_id,
-            }
-        ),
+    anotar_evento_grc(
+        db, organization_id=organization_id, user_id=user_id,
+        action_type="sod_violation_detected", resource_type="sod_violation", resource_id=context_id,
+        detail={"rule_id": rule_id, "context": context_type, "context_id": context_id},
         severity="critical",
     )
-    db.add(entry)
 
 
 def record_sod_violation(
@@ -118,6 +106,13 @@ DEFAULT_SOD_RULES = [
     # catálogo, planes de despliegue de cambios) también bloquean la autoaprobación.
     {"module_a":"budgets","action_a":"crear","module_b":"budgets","action_b":"aprobar","risk":"high","description":"sod.budgets_crear__budgets_aprobar","roles_conflict":[]},
     {"module_a":"sd","action_a":"crear","module_b":"sd","action_b":"aprobar","risk":"high","description":"sod.sd_crear__sd_aprobar","roles_conflict":[]},
+    # Auditorías F2 (30-11-2026, docs/AUDITORIAS.md §11.7): reglas del módulo. Ninguna lleva `aprobar` en el
+    # lado B (no son de autoaprobación); las aplica `auditorias/comun.exigir_segregacion`, que registra aquí.
+    {"module_a":"auditorias","action_a":"ser_auditado","module_b":"auditorias","action_b":"auditar","risk":"high","description":"sod.auditorias_ser_auditado__auditorias_auditar","roles_conflict":[]},
+    {"module_a":"auditorias","action_a":"ejecutar","module_b":"auditorias","action_b":"cerrar","risk":"high","description":"sod.auditorias_ejecutar__auditorias_cerrar","roles_conflict":[]},
+    {"module_a":"auditorias","action_a":"corregir","module_b":"auditorias","action_b":"cerrar_hallazgo","risk":"high","description":"sod.auditorias_corregir__auditorias_cerrar_hallazgo","roles_conflict":[]},
+    {"module_a":"auditorias","action_a":"hacer_accion","module_b":"auditorias","action_b":"verificar","risk":"high","description":"sod.auditorias_hacer_accion__auditorias_verificar","roles_conflict":[]},
+    {"module_a":"auditorias","action_a":"disenar","module_b":"auditorias","action_b":"publicar","risk":"medium","description":"sod.auditorias_disenar__auditorias_publicar","roles_conflict":[]},
 ]
 
 

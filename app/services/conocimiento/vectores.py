@@ -10,7 +10,10 @@ asignación (`semantic_classifier._encode_single`). Ahora todos pasan por aquí:
 - `codificar_uno(texto)` → un vector o `None` (sin modelo que dé vectores guardables).
 - `codificar_con(modelo, textos)` → la llamada `encode` en un solo sitio (la usa el motor de
   asignación con su TF-IDF por empresa, que no es guardable entre procesos).
-- `coseno(a, b)`.
+- `coseno(a, b)`: la ÚNICA similitud coseno (D-31: la del motor de asignación y la de la
+  inteligencia de incidentes delegan aquí).
+- `trigramas(texto)` / `codificar_uno_o_trigramas(texto)`: el respaldo sin modelo para comparar
+  textos entre sí (D-31: venía de la inteligencia de incidentes).
 
 **Dos proveedores** (`CONOCIMIENTO_VECTORES_PROVEEDOR`, por empresa; D5):
 
@@ -58,6 +61,38 @@ def coseno(a: Sequence[float], b: Sequence[float]) -> float:
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(y * y for y in b))
     return dot / (na * nb) if na and nb else 0.0
+
+
+#: Dimensión del vector de trigramas de respaldo (`trigramas`).
+DIM_TRIGRAMAS = 256
+
+
+def trigramas(texto: str) -> list[float]:
+    """Vector de respaldo SIN modelo: frecuencia de trigramas de caracteres con hash fijo.
+
+    D-31 (DUPLICADOS.md, 30-11-2026): vivía dentro de la inteligencia de incidentes. Es
+    determinista entre procesos (hash MD5, no un vocabulario por proceso), pero NO es
+    semántico ni guardable junto a los del índice (otra firma): solo sirve para comparar
+    entre sí textos vectorizados igual cuando no hay modelo de frases.
+    """
+    import hashlib
+    vec = [0.0] * DIM_TRIGRAMAS
+    bajo = (texto or "").lower()
+    for i in range(len(bajo) - 2):
+        idx = int(hashlib.md5(bajo[i:i + 3].encode(), usedforsecurity=False).hexdigest()[:4], 16) % DIM_TRIGRAMAS
+        vec[idx] += 1.0
+    total = sum(vec) or 1.0
+    return [v / total for v in vec]
+
+
+def codificar_uno_o_trigramas(texto: str) -> list[float]:
+    """El vector del modelo local (`codificar_uno`) o, si no hay modelo, `trigramas`."""
+    try:
+        v = codificar_uno(texto)
+    except Exception:  # noqa: BLE001  sin modelo: respaldo determinista
+        logger.debug("vectores: sin modelo, trigramas", exc_info=True)
+        v = None
+    return v if v is not None else trigramas(texto)
 
 
 def codificar_con(modelo, textos: Iterable[str]) -> list[list[float]]:

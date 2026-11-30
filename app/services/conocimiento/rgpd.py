@@ -47,7 +47,19 @@ def copia(db, user_id: str, org: Optional[str] = None) -> dict:
                                 for p in preguntas],
         "knowledge_index_of_my_documents": [{"source": f, "document_id": i, "version": v, "page": pg,
                                              "paragraph": pr} for f, i, v, pg, pr in fragmentos],
+        # F5: dónde hay transcripciones de vídeo o audio que subió o pidió (ubicación, no el texto).
+        "media_transcriptions": _transcripciones(db, user_id),
     }
+
+
+def _transcripciones(db, user_id: str) -> list:
+    try:
+        from app.db.session import sin_filtro_de_tenant
+        from app.services.conocimiento.medios import copia_rgpd
+        with sin_filtro_de_tenant(db):
+            return copia_rgpd(db, user_id)
+    except Exception:  # noqa: BLE001  base sin la migración 228
+        return []
 
 
 def suprimir(db, user) -> dict:
@@ -67,6 +79,9 @@ def suprimir(db, user) -> dict:
                 db.delete(p)
                 informe["preguntas"] += 1
         informe["fragmentos_personales"] = _suprimir_fuentes_personales(db, user)
+        # F5: quién pidió una transcripción queda anonimizado (la transcripción sigue a su documento).
+        from app.services.conocimiento.medios import suprimir_rgpd
+        informe["transcripciones_anonimizadas"] = suprimir_rgpd(db, user.id)
     return informe
 
 

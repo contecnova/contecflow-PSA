@@ -248,12 +248,21 @@ def _gdpr_portability_export(db: Session, user) -> dict:
         "account_security": _seguridad_de_cuenta(db, user),
         # Migracion 200: sus llamadas al agente de voz (por la huella de su telefono).
         "voice_sessions": _sesiones_de_voz(db, user),
+        # 30-11-2026 (inventario GRC/BPM): el resto de tablas con datos de la persona (ausencias, gastos,
+        # partes, evaluaciones, tareas, ALM, IA, avisos...), genérico y acotado a la empresa
+        # (app/services/rgpd_cobertura.py).
+        "other_records": _copia_generica(db, user),
         "data_summary": {"imputations": len(imputaciones), "tickets": len(tickets),
                          "overtime_requests": len(horas_extra), "meetings": reuniones["meetings_count"],
                          "notebook_pages": cuadernos["notebook_pages_count"]},
         "export_date": str(timeutil.today()),
         "format": "JSON",
     }
+
+
+def _copia_generica(db: Session, user):
+    from app.services.rgpd_cobertura import copia_generica
+    return copia_generica(db, user)
 
 
 def _sesiones_de_voz(db: Session, user):
@@ -367,6 +376,10 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
         chat_soporte_suprimido = chat_de_soporte.suprimir_rgpd(db, cuentas_del_portal, org) if cuentas_del_portal else None
         from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
         grabaciones_suprimidas = grabaciones_del_portal.suprimir_rgpd(db, cuentas_del_portal, org) if cuentas_del_portal else None
+        # 30-11-2026 (gestor documental F5): sus preguntas a la documentación desde el portal.
+        from app.services.conocimiento import portal as conocimiento_portal
+        preguntas_suprimidas = (sum(conocimiento_portal.portal_rgpd_suprimir(db, c) for c in cuentas_del_portal)
+                                if cuentas_del_portal else None)
         # Primero sus fichas de contacto (con el email original), luego la cuenta.
         contactos_suprimidos = contactos_rgpd.anonimizar(db, email, org) if es_contacto else None
         reuniones_suprimidas = rgpd_reuniones.suprimir(db, org, email=email) if en_reuniones else None
@@ -383,6 +396,8 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
             export_data["livechat"] = chat_soporte_suprimido
         if grabaciones_suprimidas is not None:
             export_data["portal_call_recordings"] = grabaciones_suprimidas
+        if preguntas_suprimidas is not None:
+            export_data["portal_knowledge_questions"] = {"erased": preguntas_suprimidas}
     elif tipo in _CON_COPIA:
         # Revisión GRC 16-11-2026: «acceso» (art. 15) se marcaba completada sin
         # entregar nada; da la misma copia que la portabilidad.
@@ -398,6 +413,9 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
                 export_data.update(chat_de_soporte.copia_rgpd(db, cuentas_del_portal, org))
                 from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
                 export_data.update(grabaciones_del_portal.copia_rgpd(db, cuentas_del_portal, org))
+                from app.services.conocimiento import portal as conocimiento_portal
+                export_data["portal_knowledge_questions"] = [
+                    p for c in cuentas_del_portal for p in conocimiento_portal.portal_rgpd_copia(db, c)]
         if en_reuniones:
             export_data["meetings"] = rgpd_reuniones.copia(db, org, email=email)["meetings"]
     elif tipo == GDPRRequestType.rectification:

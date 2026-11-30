@@ -65,8 +65,11 @@ def _alcance(datos) -> dict:
     return salida
 
 
-def _objetivos(db: Session, org: str, objetivos) -> list[dict]:
-    claves = {m.clave for m in db.query(CertMarco).filter(CertMarco.organization_id == org).all()}
+def _objetivos(db: Session, org: str, objetivos, previos: Optional[set] = None) -> list[dict]:
+    """Objetivos validados. 30-11-2026 (Biblioteca editable): un marco desactivado no entra como
+    objetivo nuevo; el que ya tenía el programa (`previos`) se conserva al editarlo."""
+    claves = {m.clave for m in db.query(CertMarco).filter(CertMarco.organization_id == org).all()
+              if m.activo or m.clave in (previos or set())}
     salida = []
     for o in objetivos or []:
         if not isinstance(o, dict) or o.get("marco") not in claves:
@@ -147,7 +150,8 @@ def editar(db: Session, usuario, programa_id: str, datos: dict) -> dict:
             setattr(p, k, fecha(datos[k], k))
     nuevas = 0
     if "objetivos" in datos and datos["objetivos"] is not None:
-        p.objetivos = dump(_objetivos(db, org, datos["objetivos"]))
+        previos = {o.get("marco") for o in json_de(p.objetivos, []) if isinstance(o, dict)}
+        p.objetivos = dump(_objetivos(db, org, datos["objetivos"], previos))
         db.flush()
         nuevas = poblar_aplicabilidad(db, p)
     auditar(db, usuario, "UPDATE", "programa", p.id, p.codigo, antes=antes, despues=serializar(db, p),
@@ -185,13 +189,18 @@ def controles_del_programa(db: Session, p: CertPrograma) -> dict[str, list[tuple
 
 
 def poblar_aplicabilidad(db: Session, p: CertPrograma) -> int:
-    """Crea las filas (sede general) que faltan para los controles exigidos. Idempotente; no borra."""
+    """Crea las filas (sede general) que faltan para los controles exigidos. Idempotente; no borra.
+
+    30-11-2026 (Biblioteca editable): los controles desactivados no entran (las filas que ya
+    tuvieran se quedan: desactivar no borra nada)."""
     exigidos = controles_del_programa(db, p)
     hay = {r[0] for r in db.query(CertAplicabilidad.control_id).filter(
         CertAplicabilidad.programa_id == p.id, CertAplicabilidad.sede == "").all()}
+    inactivos = {r[0] for r in db.query(CertControl.id).filter(CertControl.organization_id == p.organization_id,
+                                                               CertControl.activo.is_(False)).all()}
     n = 0
     for control_id in exigidos:
-        if control_id in hay:
+        if control_id in hay or control_id in inactivos:
             continue
         db.add(CertAplicabilidad(organization_id=p.organization_id, programa_id=p.id, control_id=control_id,
                                  sede="", aplica=True, estado="pendiente", eficacia="sin_evaluar",
@@ -462,10 +471,13 @@ def _medida(db: Session, org: str, medida: str, informe: dict) -> tuple[str, dic
         # flujos de los editores, siempre sincronizados) con su responsable y sus versiones como evidencia.
         from app.services.bpm.flujos import resumen_de_procesos
         r = resumen_de_procesos(db, org)
+        # 30-11-2026 (inventario GRC/BPM, app/core/procesos_de_modulo.py): cada módulo de la herramienta
+        # tiene su proceso; aquí se mide cuántos de esos procesos tiene la empresa en su BPM.
+        r["cobertura_de_modulos"] = _cobertura_de_modulos(db, org)
         if not r["procesos_activos"]:
             return "attention", r
         return ("pass" if not r["de_flujos_sin_responsable"] and not r["propios_sin_responsable"]
-                else "info"), r
+                and not r["cobertura_de_modulos"]["procesos_que_faltan"] else "info"), r
     if medida == "retencion_datos":
         c = por_id.get("retention")
         if not c:
@@ -572,3 +584,14 @@ def medir(db: Session, usuario, programa_id: str) -> dict:
     return {"medidas": medidas_hechas, "evidencias_sistema": evidencias_sistema,
             "evidencias_tarea": evidencias_tarea,
             "resultado": {k: v[0] for k, v in medidas.items()}}
+
+
+def _cobertura_de_modulos(db, org) -> dict:
+    """Procesos que los módulos exigen (registro `procesos_de_modulo`) y cuáles no están en el BPM de la empresa."""
+    from app.core.procesos_de_modulo import PROCESOS_DE_MODULO, SIN_PROCESO
+    from app.models.bpmn_process import BPMNProcess
+    exigidos = {p for v in PROCESOS_DE_MODULO.values() for p in v if not p.startswith("flujo:")}
+    presentes = {k for (k,) in db.query(BPMNProcess.key).filter(BPMNProcess.organization_id == org,
+                                                                BPMNProcess.is_active.is_(True))}
+    return {"modulos_con_proceso": len(PROCESOS_DE_MODULO), "modulos_sin_proceso_motivados": len(SIN_PROCESO),
+            "procesos_exigidos": len(exigidos), "procesos_que_faltan": sorted(exigidos - presentes)}

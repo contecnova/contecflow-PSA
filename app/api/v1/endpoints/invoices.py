@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
-from fastapi import APIRouter, Body, HTTPException, Query, Request, Response, status, Depends
+from fastapi import APIRouter, Body, Query, Request, Response, status, Depends
 from sqlalchemy.orm import Session
 from app.db.session import sesion_de_sistema
 

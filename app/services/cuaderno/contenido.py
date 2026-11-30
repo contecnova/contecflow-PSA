@@ -396,14 +396,19 @@ def a_markdown(doc: dict, etiquetas: Optional[dict] = None) -> str:
 # ── PDF ──────────────────────────────────────────────────────────────────────
 
 def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = None,
-          etiquetas: Optional[dict] = None) -> bytes:
-    """PDF de una o varias páginas: [(título, doc)]. Fuentes del idioma (DejaVu / STSong para chino)."""
+          etiquetas: Optional[dict] = None, marca=None) -> bytes:
+    """PDF de una o varias páginas: [(título, doc)]. Fuentes del idioma (DejaVu / STSong para chino).
+
+    `marca`: la `MarcaDeDocumento` de la empresa (D-22: cabecera y pie comunes, `_pdf_marca`);
+    sin ella, la de la plataforma.
+    """
     import io
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
     from app.services.invoice_pdf import _esc, _fuentes
 
     etiquetas = etiquetas or {}
@@ -447,7 +452,8 @@ def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = 
                 partes.append(_esc(f"[{(n.get('attrs') or {}).get('alt') or 'imagen'}]"))
         return "".join(partes)
 
-    historia: list = []
+    cabecera_marca, pie_marca = marco_de_marca(marca or marca_de_organizacion(None, None), idioma, fn, fb)
+    historia: list = list(cabecera_marca)
 
     def lista(n, nivel: int, ordenada: bool, tareas: bool):
         for i, item in enumerate(n.get("content") or [], start=1):
@@ -503,7 +509,8 @@ def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = 
         historia.append(Paragraph(_esc(titulo_pagina or "—"), tit[0]))
         for h in doc.get("content") or []:
             bloque(h)
+    historia.extend(pie_marca)
     salida = io.BytesIO()
     SimpleDocTemplate(salida, pagesize=A4, title=titulo, leftMargin=18 * mm, rightMargin=18 * mm,
-                      topMargin=16 * mm, bottomMargin=16 * mm).build(historia or [Spacer(1, 1)])
+                      topMargin=16 * mm, bottomMargin=16 * mm).build(historia)
     return salida.getvalue()

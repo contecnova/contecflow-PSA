@@ -30,7 +30,7 @@ from app.models.jira_integration import (
     JiraSyncMap,
     JiraSyncStatus,
 )
-from app.models.service_desk import Ticket, TicketComment, TicketPriority, TicketStatus
+from app.models.service_desk import Ticket, TicketPriority
 from app.core.metrics import track_external_call
 from app.core.codigos_de_error import error as error_con_codigo
 

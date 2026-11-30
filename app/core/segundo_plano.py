@@ -82,6 +82,9 @@ FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     "app.services.conocimiento.eventos:atender_en_fondo",
     "app.services.conocimiento.indice:indexar_en_fondo",
     "app.services.conocimiento.indice:reindexar_empresa",
+    # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27.2): transcribir una versión de vídeo o audio.
+    # Idempotente (solo avanza desde `pendiente`/`sin_proveedor`) y solo con el id; empresa del contexto.
+    "app.services.conocimiento.medios:transcribir_en_fondo",
     "app.services.collaboration._email_digest:run",
     "app.services.exchange_rate_service:sync_ecb_rates",
     "app.services.jira_service:empujar_tareas_a_jira",
@@ -105,6 +108,19 @@ _ENVOLTORIO = "app.core.segundo_plano:_ejecutar_con_contexto"
 
 def es_encolable(ruta: str) -> bool:
     return ruta in FUNCIONES_ENCOLABLES
+
+
+#: Gestor documental F5 (docs/DOCUMENTOS.md §27.5): lo de estos módulos va a la cola propia de
+#: documentos (`CELERY_COLA_DOCUMENTOS`, «documentos»): indexar, OCR y transcribir no esperan detrás
+#: de correos e informes, ni al revés. Vacío el ajuste: la cola general.
+PREFIJOS_COLA_DOCUMENTOS = ("app.services.conocimiento.", "app.services.documentos.")
+
+
+def cola_de(ruta: str) -> Optional[str]:
+    """La cola de Celery de `ruta` (`None`: la general)."""
+    from app.core.config import settings
+    cola = (getattr(settings, "CELERY_COLA_DOCUMENTOS", "") or "").strip()
+    return cola if cola and ruta.startswith(PREFIJOS_COLA_DOCUMENTOS) else None
 
 
 def resolver(ruta: str) -> Callable:
@@ -238,11 +254,26 @@ def _ejecutar_con_contexto(ruta: str, organizacion: Optional[str], args: list, k
     return _llamar(resolver(ruta), organizacion, list(args), dict(kwargs))
 
 
+#: `encolar(..., _sin_cola=SIN_COLA_PLANIFICADOR)` sin cola no ejecuta nada en la petición: lo deja a
+#: la tarea periódica (APScheduler o beat). Para trabajo pesado (transcribir) que no debe colgar una
+#: petición; devuelve `PARA_EL_PLANIFICADOR`.
+SIN_COLA_PLANIFICADOR = "planificador"
+
+
+class _ParaElPlanificador:
+    def __repr__(self) -> str:
+        return "PARA_EL_PLANIFICADOR"
+
+
+PARA_EL_PLANIFICADOR = _ParaElPlanificador()
+
+
 def encolar(funcion: Callable, *args: Any, _organizacion: Optional[str] = None,
-            _sesion: Any = None, **kwargs: Any) -> Any:
+            _sesion: Any = None, _sin_cola: str = "en_linea", **kwargs: Any) -> Any:
     """Ejecuta `funcion(*args, **kwargs)` en el worker, o aqui si no hay cola.
 
     Devuelve `EN_COLA` si se encolo, o el resultado si se ejecuto en linea.
+    `_sin_cola="planificador"` (F5): sin cola NO se ejecuta aquí; lo recoge la tarea periódica.
 
     `_organizacion` / `_sesion`: de donde sale la empresa del trabajo (ver el
     docstring del modulo). No se pasan a `funcion`.
@@ -266,12 +297,18 @@ def encolar(funcion: Callable, *args: Any, _organizacion: Optional[str] = None,
         logger.warning("encolar: %s no está en FUNCIONES_ENCOLABLES; se ejecuta en la petición", ruta_de(funcion))
     if _hay_cola() and encolable:
         try:
+            opciones: dict = {"retry": False}
+            cola = cola_de(ruta_de(funcion))
+            if cola:
+                opciones["queue"] = cola
             enviar_tarea(
                 "app.worker.ejecutar_en_segundo_plano",
                 args=[ruta_de(_ejecutar_con_contexto),
                       [ruta_de(funcion), organizacion, list(args), kwargs], {}],
-                retry=False)
+                **opciones)
             return EN_COLA
         except Exception as exc:
             logger.warning("encolar: sin cola para %s, se ejecuta en la peticion (%s)", ruta_de(funcion), exc)
+    if _sin_cola == SIN_COLA_PLANIFICADOR:
+        return PARA_EL_PLANIFICADOR
     return _llamar(funcion, organizacion, list(args), kwargs, sesion=_sesion)

@@ -3,7 +3,7 @@
 from fastapi import status, Body, APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from typing import List, Optional, Dict
 import logging
 from app.core.errores import ErrorDeDominio
@@ -17,7 +17,6 @@ from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from pydantic import BaseModel
-from app.core import timeutil
 from app.core.periodo import CON_HORA, SIN_HORA, Periodo, periodo
 from app.models.user import UserRole
 

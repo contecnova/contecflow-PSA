@@ -1028,7 +1028,7 @@ class _Corrida:
 
     # -- elementos --
     def entrar(self, n: Nodo, flujo: Optional[str]) -> None:
-        db, inst, g = self.db, self.inst, self.g
+        db, inst = self.db, self.inst
         variables = _variables(inst)
         if n.tipo in HUMANOS or (n.tipo in AUTOMATICOS and not n.accion):
             extra = {"result": json.dumps({"automatic": False, "tipo": n.tipo})} if n.tipo in AUTOMATICOS else {}

@@ -18,7 +18,6 @@ from app.models.project import Project
 from app.models.task import Task
 from app.services.notifications import notify_user
 from app.services.psa_flows import sync_timesheet_from_imputations_flow
-from app.core.errores import ErrorDeDominio
 # ── Cost ───────────────────────────────────────────────────────────────────────
 import app.services.cost_service as _cost_svc
 from app.core.codigos_de_error import error

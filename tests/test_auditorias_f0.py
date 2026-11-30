@@ -43,10 +43,21 @@ def test_migracion_225_encadenada_y_igual_que_los_modelos():
     assert m.TABLAS == formularios.TABLAS + auditorias.TABLAS
     assert len(m.TABLAS) == 20
     definicion = m._definicion()
+    # F3 (migración 231, docs/AUDITORIAS.md §12): columnas añadidas después; la 225 sigue congelada.
+    spec = importlib.util.spec_from_file_location("m231", REPO / "alembic" / "versions" / "231_auditorias_f3.py")
+    m231 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m231)
+    posteriores = m231.nombres_de_columnas()
+    # F4 (migración 234, docs/AUDITORIAS.md §13): más columnas de `aud_configuracion`.
+    spec = importlib.util.spec_from_file_location("m234", REPO / "alembic" / "versions" / "234_auditorias_f4.py")
+    m234 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m234)
+    for tabla, cols in m234.nombres_de_columnas().items():
+        posteriores[tabla] = posteriores.get(tabla, set()) | cols
     for tabla in m.TABLAS:
         cols = {c.name: c for c in definicion[tabla][0] if isinstance(c, sa.Column)}
         assert cols["organization_id"].nullable is False, tabla
-        assert set(cols) == set(Base.metadata.tables[tabla].c.keys()), tabla
+        assert set(cols) | posteriores.get(tabla, set()) == set(Base.metadata.tables[tabla].c.keys()), tabla
         for nombre, columnas in definicion[tabla][2].items():
             assert columnas[0] == "organization_id", (tabla, nombre)
     # Los únicos de los modelos empiezan por la empresa.

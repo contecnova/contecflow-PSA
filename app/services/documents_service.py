@@ -1,6 +1,5 @@
 from __future__ import annotations
 from sqlalchemy.orm import Session
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 # Devuelve un query filtrable y el total para paginación
 def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
@@ -71,6 +70,26 @@ def _del_gestor(doc, m=None) -> dict:
     return resumen_para_lista(doc, m)
 
 
+def _requiere_marca(doc, m=None) -> bool:
+    """F5 (§27.3): ¿llega su clasificación efectiva al umbral de la marca de agua?"""
+    from sqlalchemy.orm import object_session
+    from app.services.documentos import marca_de_agua
+    db = object_session(doc)
+    if db is None:
+        return True   # ante la duda, sin enlace directo
+    try:
+        return marca_de_agua.necesita(db, doc)
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _url_de_descarga(doc, file_key):
+    """F5 (§27.3): URL directa (presignada o con token) solo si el documento no va con marca."""
+    if not file_key or _requiere_marca(doc):
+        return None
+    return file_storage.generate_presigned_url(file_key)
+
+
 def _categoria(doc):
     """F5 (§27.6): la categoría de la API de siempre, desde la clave del tipo documental."""
     from app.services.documentos.tipos import categoria_de
@@ -100,13 +119,15 @@ def serialize_doc_list_item(doc, m=None):
         "checkout": _reserva_vigente(doc),
         # Gestor documental F1: carpeta, tipo, clasificación, metadatos y versión vigente.
         **_del_gestor(doc, m),
+        "requiere_marca": _requiere_marca(doc, m),
         "latest_version": {
             "id": latest.id,
             "version_num": latest.version_num,
             "file_name": latest.file_name,
             "file_size": latest.file_size,
             "file_mime_type": latest.file_mime_type,
-            "download_url": file_storage.generate_presigned_url(latest.file_key) if latest.file_key else None,
+            # F5 (§27.3): sin enlace directo para lo que va con marca de agua (solo la ruta marcada).
+            "download_url": _url_de_descarga(doc, latest.file_key),
             "uploader_id": latest.created_by,
             "uploader_name": latest.uploader.full_name if latest.uploader else "Unknown",
             "created_at": latest.created_at,
@@ -313,9 +334,15 @@ def serialize_document(db, doc, user, generate_s3_urls: bool = True):
     ]
 
     versions_out = []
+    # F5 (§27.3): lo que va con marca de agua no lleva enlace directo (ni se guarda en caché).
+    requiere_marca = _requiere_marca(doc)
     for v in doc.versions:
         s3_url = None
-        if generate_s3_urls and v.file_key:
+        if generate_s3_urls and v.file_key and requiere_marca:
+            if v.s3_url:
+                v.s3_url, v.s3_url_expires_at = None, None
+                db.add(v)
+        elif generate_s3_urls and v.file_key:
             if v.s3_url and v.s3_url_expires_at:
                 expires = v.s3_url_expires_at if v.s3_url_expires_at.tzinfo else v.s3_url_expires_at.replace(tzinfo=timezone.utc)
                 if datetime.now(timezone.utc) < expires:
@@ -342,7 +369,7 @@ def serialize_document(db, doc, user, generate_s3_urls: bool = True):
     from app.services.documentos.permisos import mapa as _mapa
     gestor = _del_gestor(doc, _mapa(db, user, org=doc.organization_id))
     return DocumentOut(
-        **gestor,
+        **gestor, requiere_marca=requiere_marca,
         id=doc.id, title=doc.title, description=doc.description,
         category=_categoria(doc), **_fichas(doc), requires_approval=doc.requires_approval,
         approval_status=doc.approval_status, is_archived=doc.is_archived,

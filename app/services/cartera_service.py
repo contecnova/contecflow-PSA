@@ -25,14 +25,13 @@ from __future__ import annotations
 from app.services import numbering as _numeracion  # prefijos por defecto (§6)
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.models.portfolio import PortfolioCriterion, PortfolioGate, PortfolioProposal
 from app.core.codigos_de_error import error
 
@@ -269,6 +268,9 @@ def decidir_en_pantalla(db: Session, user, propuesta_id: str, aprobado: bool, no
     p = obtener(db, user, propuesta_id)
     if fuentes.estado(db, TIPO_DE_APROBACION, p.id) == "pending":
         raise error(409, "fase_decide_flujo")
+    # 30-11-2026 (inventario GRC/BPM): en pantalla, como en la bandeja, quien propuso no decide su fase.
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, p.requested_by, user, TIPO_DE_APROBACION, p.id)
     aplicar_decision(db, p.id, aprobado, user, nota)
     db.refresh(p)
     return propuesta_dict(db, p, fases(db, user))

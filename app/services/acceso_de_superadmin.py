@@ -353,6 +353,53 @@ def aplicar_a_la_peticion(db, user, request, session_key: Optional[str], *,
     return org
 
 
+def acceso_vigente_en(db, user_id: Optional[str], organization_id: Optional[str]) -> bool:
+    """¿Tiene el superadmin `user_id` una elección ABIERTA y sin caducar de `organization_id`?
+
+    Para las conexiones abiertas (WebSocket): el ticket se emite desde una petición con
+    empresa elegida, pero no lleva la sesión; se comprueba por (superadmin, empresa). No
+    cierra los caducados (lo hace la petición siguiente o la tarea periódica).
+    """
+    if not user_id or not organization_id:
+        return False
+    Acceso = _modelo()
+    with _sistema(db, "superadmin: empresa elegida de una conexión abierta"):
+        filas = (db.query(Acceso.expires_at)
+                 .filter(Acceso.user_id == user_id, Acceso.organization_id == organization_id,
+                         Acceso.closed_at.is_(None)).all())
+    ahora = _ahora()
+    return any(_utc(expira) and _utc(expira) > ahora for (expira,) in filas)
+
+
+def aplicar_a_la_conexion(db, user, organization_id: Optional[str]) -> Optional[str]:
+    """La empresa de una conexión abierta (WebSocket) de un superadmin, como en HTTP.
+
+    30-11-2026 (multitenant.md §7.5, cierre del resto «WebSockets del superadmin»): la
+    conexión abría al superadmin en estado `libre` (sin filtro). Ahora:
+
+    - con `organization_id` (la empresa del ticket, emitido con empresa elegida) y una
+      elección abierta y sin caducar de esa empresa → `user` en memoria en esa empresa
+      (`_empresa_elegida`), y `publicar_contexto_de_tenant` deja la sesión en estado
+      `empresa`;
+    - sin ella → «ninguna empresa» (`_sin_empresa_elegida`): la sesión queda en estado
+      `empresa` sin empresa, que no devuelve filas, y la revalidación cierra la conexión.
+
+    Devuelve la empresa aplicada o None. No toca a quien no es superadmin.
+    """
+    if not getattr(user, "is_superadmin", False):
+        return getattr(user, "organization_id", None)
+    from app.services.entrada_service import _fijar_en_memoria
+    org = organization_id if acceso_vigente_en(db, user.id, organization_id) else None
+    if org is not None:
+        from app.services.entrada_service import pertenece_a_activa
+        if not pertenece_a_activa(db, org):
+            org = None
+    _fijar_en_memoria(user, org)
+    user._empresa_elegida = org
+    user._sin_empresa_elegida = org is None
+    return org
+
+
 def sid_de_la_peticion(request) -> Optional[str]:
     """La clave de sesión (`sid`) de la petición de un superadmin, o None (clave de API)."""
     estado = getattr(request, "state", None)
@@ -390,7 +437,12 @@ def cerrar_caducados_y_purgar(db, org_id: str) -> dict:
         cerrados += 1
     dias = get_runtime_int(db, "SUPERADMIN_ACCESS_RETENTION_DAYS", None,
                            default=DIAS_DE_RETENCION) or DIAS_DE_RETENCION
+    # 30-11-2026 (inventario GRC/BPM): lo que coincide con un bloqueo legal (tipo `superadmin_accesses`
+    # de app/db/bloqueo_legal.py) no se purga; el borrado masivo no pasa por el `before_flush`.
+    from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
+    bloqueos = bloqueos_activos(db, org_id)
     borrados = (db.query(Acceso).filter(Acceso.organization_id == org_id, Acceso.closed_at.isnot(None),
-                                        Acceso.closed_at < ahora - timedelta(days=int(dias)))
+                                        Acceso.closed_at < ahora - timedelta(days=int(dias)),
+                                        ~_condicion_bloqueada("superadmin_accesses", Acceso, bloqueos))
                 .delete(synchronize_session=False))
     return {"caducados": cerrados, "purgados": int(borrados or 0)}

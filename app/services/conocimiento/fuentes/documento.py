@@ -52,15 +52,19 @@ def cargar(db, org, documento_id) -> Optional[object]:
         return None
 
     def extraer():
-        from app.services.conocimiento import ajustes
+        from app.services.conocimiento import ajustes, medios
         from app.services.conocimiento.extraer import Extraccion, extraer as _extraer
         from app.services.s3_service import file_storage
+        if medios.es_medio_de(version):
+            # F5 (D11): vídeo y audio van por su transcripción (segmentos con segundos).
+            return medios.extraccion_de(db, org, doc, version)
         aj = ajustes.de_indice(db, org)
         if version.file_size and version.file_size > aj.fichero_mb_max * 1024 * 1024:
             return Extraccion(aviso="fichero_demasiado_grande")
         raw = file_storage.get_file_bytes(version.file_key)
         return _extraer(raw, version.file_name or "", version.file_mime_type, paginas_max=aj.paginas_max,
-                        ocr_paginas_max=aj.ocr_paginas_max)
+                        ocr_paginas_max=aj.ocr_paginas_max,
+                        docling=ajustes.booleano(db, "CONOCIMIENTO_DOCLING", org))
 
     return Origen(fuente=FUENTE, fuente_id=doc.id, titulo=(doc.title or "")[:255],
                   clasificacion=clasificacion_efectiva(db, doc), extraer=extraer, version_id=version.id,
@@ -70,7 +74,8 @@ def cargar(db, org, documento_id) -> Optional[object]:
 def filtro(db, user, F, mapa=None, alcance=None):
     """`(Document, unión, predicado)`: lo legible por `user` (F1), fuera papelera y archivados.
 
-    Sin persona (portal o trabajo de sistema): nada (F5 abrirá lo publicado al portal)."""
+    Sin persona (portal o trabajo de sistema): nada. F5: el portal nunca ve documentos internos del
+    gestor; lo que se publica al cliente es la fuente `portal_documento`."""
     from sqlalchemy import false
     from app.models.documents import Document
     from app.services.documentos.permisos import legibles
@@ -123,5 +128,7 @@ def de_la_carpeta(db, org, carpeta_id) -> list[str]:
     return [i for (i,) in db.query(Document.id).filter(Document.carpeta_id.in_(ramas))] if ramas else []
 
 
-def enlace(fuente_id: str, pagina: Optional[int] = None) -> str:
-    return f"/documents?doc={fuente_id}" + (f"&pagina={int(pagina)}" if pagina else "")
+def enlace(fuente_id: str, pagina: Optional[int] = None, segundo: Optional[float] = None) -> str:
+    """F5: con `segundo` (medios), la ficha abre el reproductor en ese segundo."""
+    return (f"/documents?doc={fuente_id}" + (f"&pagina={int(pagina)}" if pagina else "")
+            + (f"&segundo={int(segundo)}" if segundo is not None else ""))

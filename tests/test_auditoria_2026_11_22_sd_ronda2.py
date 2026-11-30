@@ -206,8 +206,8 @@ def test_los_vectores_del_kb_se_reutilizan(db, monkeypatch):
     db.add(KBArticle(organization_id=ORG, number="KB-9001", title="VPN", body="reinicia el cliente",
                      status=KBStatus.published))
     db.commit()
-    ii._get_top_kb_similarity(db, "vpn")
-    ii._get_top_kb_similarity(db, "vpn otra vez")
+    ii._get_top_kb_similarity(db, "vpn", organization_id=ORG)
+    ii._get_top_kb_similarity(db, "vpn otra vez", organization_id=ORG)
     assert len(llamadas) == 3, "dos consultas y el articulo una sola vez"
 
 

@@ -12,7 +12,7 @@ Lo que fija este módulo (viene del antiguo `exportador_tabular.py`, auditoría 
   `=HYPERLINK(...)` o DDE en un texto del usuario no se ejecuta al abrir el fichero.
 * **XLSX**: cabecera en negrita y congelada, anchos por contenido con tope, números como
   números y fechas como fecha.
-* **PDF**: el PDF tabular común con la marca de la empresa (`report_pdf.generate_report_pdf`).
+* **PDF**: el PDF tabular común con la marca de la empresa (`report_pdf_service.generate_report_pdf`).
 * **El nombre y el contenido no pueden discrepar**: la extensión la pone este módulo.
 * Un formato desconocido es **400**, nunca un CSV por defecto.
 * **Paneles con gráficos** (`exportar_panel`, 30-11-2026, D4): un `Panel` (indicadores + series
@@ -56,13 +56,27 @@ _TIPO_MIME = {
 _ANCHO_MAXIMO = 60
 
 
-def _csv(cabecera: Sequence[str], filas: Iterable[Sequence[Any]]) -> bytes:
+def csv_texto(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], *, delimitador: str = ",",
+              entrecomillar: bool = False, neutralizar: bool = True) -> str:
+    """El CSV como TEXTO (sin BOM): para quien lo devuelve dentro de un JSON o de una respuesta propia.
+
+    Es el ÚNICO `csv.writer` del servidor (D-22). `delimitador` y `entrecomillar` (todo entre
+    comillas) cubren los CSV de interfaz con otros programas (asientos al ERP, informes de
+    presupuestos). `neutralizar=False` SOLO para quien ya neutralizó sus columnas de texto y
+    pasa números ya formateados como texto (`"-12.50"` no debe llevar comilla delante).
+    """
     salida = io.StringIO()
-    escritor = csv.writer(salida)
-    escritor.writerow(fila_segura(cabecera))
+    escritor = csv.writer(salida, delimiter=delimitador,
+                          quoting=csv.QUOTE_ALL if entrecomillar else csv.QUOTE_MINIMAL)
+    proteger = fila_segura if neutralizar else list
+    escritor.writerow(proteger(cabecera))
     for fila in filas:
-        escritor.writerow(fila_segura(fila))
-    return salida.getvalue().encode("utf-8-sig")
+        escritor.writerow(proteger(fila))
+    return salida.getvalue()
+
+
+def _csv(cabecera: Sequence[str], filas: Iterable[Sequence[Any]]) -> bytes:
+    return csv_texto(cabecera, filas).encode("utf-8-sig")
 
 
 def _valor_para_hoja(valor: Any) -> Any:
@@ -74,26 +88,40 @@ def _valor_para_hoja(valor: Any) -> Any:
     return str(getattr(valor, "value", valor))
 
 
-def _xlsx(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str) -> bytes:
-    from openpyxl import Workbook
+@dataclass(frozen=True)
+class HojaDeLibro:
+    """Una hoja de un libro de varias: tabla con cabecera en negrita (y, opcional, un preámbulo encima).
+
+    `preambulo`: filas sueltas ANTES de la cabecera (título, quién y cuándo lo generó).
+    `si_vacia`: la fila que se pone cuando no hay ninguna (una hoja vacía parece un fallo).
+    """
+    titulo: str
+    cabecera: Sequence[str]
+    filas: Iterable[Sequence[Any]]
+    preambulo: Sequence[Sequence[Any]] = ()
+    si_vacia: Optional[Sequence[Any]] = None
+
+
+def _escribir_hoja(hoja, cabecera: Sequence[str], filas: Iterable[Sequence[Any]], *,
+                   preambulo: Sequence[Sequence[Any]] = (), si_vacia: Optional[Sequence[Any]] = None) -> None:
     from openpyxl.styles import Alignment, Font
     from openpyxl.utils import get_column_letter
 
-    libro = Workbook()
-    hoja = libro.active
-    # El nombre de una hoja no admite más de 31 caracteres ni ciertos signos.
-    hoja.title = "".join(c for c in titulo if c not in "[]:*?/\\")[:31] or "Datos"
-
+    for fila in preambulo:
+        hoja.append(fila_segura(_valor_para_hoja(v) for v in fila))
     hoja.append(fila_segura(cabecera))
-    for celda in hoja[1]:
+    fila_cabecera = hoja.max_row
+    for celda in hoja[fila_cabecera]:
         celda.font = Font(bold=True)
         celda.alignment = Alignment(vertical="center")
-    hoja.freeze_panes = "A2"
+    hoja.freeze_panes = f"A{fila_cabecera + 1}"
 
     anchos = [len(str(c)) for c in cabecera]
-    for fila in filas:
+    escritas = 0
+    for fila in list(filas) or ([si_vacia] if si_vacia is not None else []):
         valores = [neutralizar_formula(_valor_para_hoja(v)) for v in fila]
         hoja.append(valores)
+        escritas += 1
         for i, v in enumerate(valores):
             if i < len(anchos):
                 anchos[i] = max(anchos[i], len(str(v if v is not None else "")))
@@ -101,15 +129,34 @@ def _xlsx(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str) 
     for i, ancho in enumerate(anchos, start=1):
         hoja.column_dimensions[get_column_letter(i)].width = min(ancho + 2, _ANCHO_MAXIMO)
 
+
+def _nombre_de_hoja(texto: str) -> str:
+    # El nombre de una hoja no admite más de 31 caracteres ni ciertos signos.
+    return "".join(c for c in texto if c not in "[]:*?/\\")[:31] or "Datos"
+
+
+def libro_xlsx(hojas: Sequence[HojaDeLibro]) -> bytes:
+    """Un libro XLSX de una o varias hojas (los informes de BI con resumen, previsión, anomalías…)."""
+    from openpyxl import Workbook
+
+    libro = Workbook()
+    libro.remove(libro.active)
+    for h in hojas:
+        hoja = libro.create_sheet(_nombre_de_hoja(h.titulo))
+        _escribir_hoja(hoja, h.cabecera, h.filas, preambulo=h.preambulo, si_vacia=h.si_vacia)
     buffer = io.BytesIO()
     libro.save(buffer)
     return buffer.getvalue()
 
 
+def _xlsx(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str) -> bytes:
+    return libro_xlsx([HojaDeLibro(titulo, cabecera, filas)])
+
+
 def _pdf(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], titulo: str, *, subtitulo: str = "",
          resumen: Optional[dict] = None, filtros: Optional[dict] = None, **regional) -> bytes:
     """El PDF tabular común (primeras filas y nota con el resto; para todo, XLSX o CSV)."""
-    from app.services.report_pdf import generate_report_pdf
+    from app.services.report_pdf_service import generate_report_pdf
     datos = [dict(zip(cabecera, f)) for f in filas]  # noqa: B905
     return generate_report_pdf(title=titulo, metric_label=subtitulo or titulo, data=datos, summary=resumen,
                                filters=filtros, **regional)
@@ -189,11 +236,6 @@ class Panel:
     hoja_de_resumen: str = "Resumen"
     rotulo_valor: str = "Valor"
     rotulo_total: str = "TOTAL"
-
-
-def _nombre_de_hoja(texto: str) -> str:
-    # El nombre de una hoja no admite más de 31 caracteres ni ciertos signos.
-    return "".join(c for c in texto if c not in "[]:*?/\\")[:31] or "Datos"
 
 
 def _valor_de_serie(serie: SerieDePanel, i: int) -> Any:

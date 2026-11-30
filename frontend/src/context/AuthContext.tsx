@@ -4,6 +4,7 @@ import api, { refrescarSesionAlArrancar } from '../services/api'
 import { establecerDuenoDeLaCola, syncPending } from '../services/offlineQueue'
 import { borrarCacheBi, establecerAmbitoBi } from '../services/biOfflineDb'
 import { borrarCopiasDelCuaderno } from '../components/cuaderno/colaOffline'
+import { borrarAlSalir as borrarCopiasDeAuditorias, establecerAmbitoAuditorias } from '../lib/auditorias/almacenSinConexion'
 import { borrarCachesDeApi, vaciarCacheDeConsultas } from '../utils/limpiezaDeSesion'
 import { useToast } from './ToastContext'
 import { useIdleTimeout } from '../hooks/useIdleTimeout'
@@ -121,6 +122,9 @@ function limpiarDatosDeSesion(): void {
   // (sin usuario ni empresa en la clave) y las copias locales del cuaderno.
   void borrarCachesDeApi()
   void borrarCopiasDelCuaderno()
+  // 30-11-2026 (Auditorías F4, docs/AUDITORIAS.md §13): la copia local cifrada de auditorías sin conexión
+  // (lo descargado siempre; lo pendiente de subir según la política de la empresa y si hay red).
+  void borrarCopiasDeAuditorias()
   vaciarCacheDeConsultas()
 }
 
@@ -190,6 +194,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     establecerDuenoDeLaCola(userId ? { user_id: userId, org_id: orgId } : null)
     establecerAmbitoBi(userId, orgId)
+    establecerAmbitoAuditorias(userId, orgId)
     // Lo que esta persona dejó sin subir en este navegador sale al volver a entrar.
     if (userId && navigator.onLine) void syncPending(api).catch(() => { /* accesorio: se reintenta al reconectar */ })
   }, [userId, orgId])

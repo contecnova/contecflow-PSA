@@ -300,7 +300,8 @@ class Notification(Base):
 
     # Link back to the resource
     resource      = Column(String(100), nullable=True)   # projects tasks tickets ...
-    resource_id   = Column(String(36), nullable=True)
+    # D-28 (migración 232): 120 para admitir la clave de un panel de BI (antes 36, solo ids).
+    resource_id   = Column(String(120), nullable=True)
     action_url    = Column(String(500), nullable=True)   # frontend route
 
     is_active     = Column(Boolean, default=True, nullable=False, index=True)

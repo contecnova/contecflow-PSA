@@ -17,7 +17,6 @@ from app.models.service_desk import (
     Ticket,
     TicketHistory,
     TicketPriority,
-    TicketStatus,
 )
 from app.schemas.service_desk import EscalationRuleIn
 from app.services.service_desk.ticket_events import registrar

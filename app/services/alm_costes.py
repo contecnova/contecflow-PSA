@@ -407,6 +407,69 @@ def _convertir(db: Session, importe: float, de: str, a: str, fecha: date, cache:
     return importe * get_fx_rate(db, de.upper(), a.upper(), fecha, _cache=cache)
 
 
+def en_moneda_de_empresa(db: Session, importe, de: Optional[str], fecha: Optional[date] = None,
+                         moneda: Optional[str] = None) -> float:
+    """Un importe de ALM en la moneda de la empresa, con el tipo de `fecha` (hoy).
+
+    D-21 (DUPLICADOS.md, 30-11-2026): la conversión común del coste anual de
+    ALM (panel y aprobaciones). Un tipo que falte se cuenta 1:1 y queda en el
+    `TiposQueFaltan` de quien llama (`tipo_o_aviso`)."""
+    from app.services.currency_rates_service import tipo_o_aviso
+    moneda = (moneda or _pe.moneda_de_empresa(db)).upper()
+    de = (de or moneda).upper()
+    importe = float(importe or 0)
+    if de == moneda:
+        return importe
+    return importe * tipo_o_aviso(db, de, moneda, fecha or timeutil.today())
+
+
+def coste_anual_estimado(db: Session, lic: Optional[ALMLicense], activo: Optional[ALMAsset],
+                         cantidad: int = 1) -> float:
+    """Coste anual de lo que se asigna, en la moneda de la empresa (el `amount` de la aprobación).
+
+    D-21 (DUPLICADOS.md, 30-11-2026). Antes `alm_asignaciones` lo calculaba por
+    su cuenta (`annual_cost / total_seats`, sin convertir moneda), así que el
+    umbral de importe del flujo de aprobación se evaluaba en otra moneda y con
+    otra regla que el coste. Ahora usa la regla de este módulo:
+
+    - licencia: su cuota anual, o la parte del contrato que le toca si no tiene
+      cuota (`_reparto_de_contratos`), más la amortización anual si es perpetua;
+      con total de asientos (nominal, dispositivo, volumen) se paga
+      ``coste / total × cantidad``; concurrente o de sitio, la licencia entera;
+    - activo: amortización anual ((precio − residual) / años) más el renting
+      (``cuota mensual × 12``). Sin años de amortización ni renting, el precio
+      de compra (el desembolso del año, como antes);
+    - y todo convertido a la moneda de la empresa con el tipo de hoy.
+    """
+    if lic is not None:
+        reparto = {}
+        if not lic.annual_cost and lic.contract is not None:
+            reparto, _ = _reparto_de_contratos([lic.contract])
+        coste = _cuota_anual(db, lic, reparto)
+        tipo = getattr(lic.type, "value", lic.type)
+        if lic.purchase_price and tipo in ("perpetual", "oem", "volume"):
+            meses = lic.amortization_months
+            if not meses:
+                from app.services.alm_ajustes import ajuste_int
+                meses = ajuste_int(db, "ALM_PERPETUAL_AMORTIZATION_MONTHS", lic.organization_id) or 36
+            coste += float(lic.purchase_price) * 12 / max(1, meses)
+        metrica = lic.metric or LicenseMetric.named_user.value
+        if lic.total_seats and metrica not in (LicenseMetric.concurrent.value, LicenseMetric.site.value):
+            coste = coste / lic.total_seats * max(1, cantidad or 1)
+        return round(en_moneda_de_empresa(db, coste, _moneda(lic)), 2)
+    if activo is not None:
+        coste = 0.0
+        if activo.purchase_price and activo.depreciation_years:
+            coste += max(0.0, float(activo.purchase_price) - float(activo.residual_value or 0)) / float(activo.depreciation_years)
+        if activo.lease_monthly_cost:
+            coste += float(activo.lease_monthly_cost) * 12
+        if not coste:
+            coste = float(activo.purchase_price or 0)
+        moneda = activo.currency or _pe.moneda_de_empresa(db, registro=activo)
+        return round(en_moneda_de_empresa(db, coste, moneda), 2)
+    return 0.0
+
+
 def coste_de_proyecto(db: Session, project_id: str, moneda: str, desde=None, hasta=None) -> float:
     """Coste de licencias y equipos imputado al proyecto en el periodo (para la rentabilidad)."""
     hasta = hasta or timeutil.today()

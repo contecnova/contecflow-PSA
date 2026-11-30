@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.security import decode_token
 from app.models.service_desk import KBArticle, KBArticleVersion, KBStatus, Ticket
 from app.models.user import User
-from app.services.pagination_service import ConCabeceras, paginate_query
+from app.core.paginacion import ConCabeceras, paginar_y_exponer
 from app.services.service_desk.scoping import scope_kb_query
 from app.services.sla_service import next_kb_number as _next_kb_number
 import logging
@@ -59,12 +59,13 @@ def list_kb_articles_scoped(
             if user:
                 q = scope_kb_query(q, db, user)
 
-    articles, _, _ = paginate_query(
+    articles = paginar_y_exponer(
         q.order_by(KBArticle.helpful_count.desc(), KBArticle.created_at.desc()),
         page,
         page_size,
         response,
-    )
+        "sd.kb",
+    ).items
     return articles
 
 
@@ -386,6 +387,13 @@ def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comenta
         raise error(403, "kb_solo_revisor_publica")
     if not publicar and not (comentario or "").strip():
         raise error(422, "kb_devolver_sin_motivo", detail="Devolver un artículo pide decir qué cambiar")
+    # 30-11-2026 (inventario GRC/BPM): si la empresa exige revisión, el autor no publica su propio artículo
+    # (segregación de funciones, como en el resto de aprobaciones).
+    if publicar and article.author_id:
+        from app.services import settings_service as _ss
+        if _ss.get_runtime_bool(db, "SD_KB_REQUIRE_REVIEW", user.organization_id):
+            from app.services.approval_engine._base import exigir_que_no_sea_suyo
+            exigir_que_no_sea_suyo(db, article.author_id, user, "kb_article", article.id)
     article.reviewer_id = user.id
     article.review_comment = (comentario or "").strip() or None
     if publicar:

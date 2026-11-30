@@ -17,7 +17,8 @@ lo revalidaba cada 30 s; ahora lo hacen todas con la misma regla:
 Cada comprobación abre su propia sesión corta (contexto de sistema declarado):
 la sesión de la conexión es de larga vida y su mapa de identidades conserva la
 ficha leída al abrir, así que releer en ella no vería un cambio hecho después.
-El superadmin no tiene empresa: basta con que siga activo y siendo superadmin.
+El superadmin (30-11-2026, §7.5): sigue dentro mientras su elección de la empresa
+del canal siga abierta y sin caducar; sin empresa elegida no se mantiene.
 """
 from __future__ import annotations
 
@@ -41,8 +42,12 @@ def comprobar_usuario(db, user_id: Optional[str], org: Optional[str]) -> bool:
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         return False
-    if getattr(user, "is_superadmin", False) and not org:
-        return True
+    if getattr(user, "is_superadmin", False):
+        # 30-11-2026 (multitenant.md §7.5): el superadmin sigue dentro mientras siga abierta y
+        # sin caducar su elección de la empresa del canal (y esta, activa). Sin empresa, fuera:
+        # ya no hay conexiones de superadmin sin filtro.
+        from app.services.acceso_de_superadmin import acceso_vigente_en
+        return bool(org) and acceso_vigente_en(db, user.id, org) and pertenece_a_activa(db, org)
     org = org or user.organization_id
     if not org:
         return False

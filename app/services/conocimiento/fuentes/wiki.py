@@ -4,7 +4,10 @@
   que la wiki ya guarda para su búsqueda). Página o espacio borrados → fuera del índice.
 - Permisos: los de la pantalla (`epics_service.acotar_espacios`): un espacio de proyecto, a quien
   ve el proyecto; uno de empresa, al personal interno, y al externo solo si es público.
-- Sin persona (portal): nada; las páginas publicadas al portal entran en F5 (D10).
+- Sin persona: nada. **Portal de clientes (F5, D10)**: con `alcance["cliente_portal"]` (el usuario del
+  portal), las páginas que ese cliente ya ve en el portal y nada más: visibilidad `portal`, publicadas,
+  activas, de un espacio activo de SUS proyectos o de un espacio de empresa de SU empresa (el mismo
+  `_portal_visible_wiki_filter` que la pantalla del portal).
 - Clasificación (D6): visibilidad `portal` o `public` → `publico`; `team` → `interno`.
 """
 from __future__ import annotations
@@ -46,7 +49,13 @@ def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
     from app.services.epics_service import acotar_espacios
     union = and_(F.fuente == FUENTE, F.fuente_id == WikiPage.id, WikiPage.organization_id == F.organization_id)
     if user is None:
-        return WikiPage, union, false()
+        cliente = (alcance or {}).get("cliente_portal")
+        if cliente is None:
+            return WikiPage, union, false()
+        from app.services.client_portal_service.wiki_y_encuestas import _portal_visible_wiki_filter
+        return WikiPage, union, and_(
+            WikiSpace.id == WikiPage.space_id, WikiSpace.is_active.isnot(False), WikiPage.is_active.isnot(False),
+            WikiPage.visibility == "portal", WikiPage.is_published.is_(True), _portal_visible_wiki_filter(cliente))
     espacios = acotar_espacios(db.query(WikiSpace.id), db, user).filter(WikiSpace.is_active.isnot(False))
     return WikiPage, union, and_(WikiPage.is_active.isnot(False), WikiPage.space_id.in_(espacios))
 

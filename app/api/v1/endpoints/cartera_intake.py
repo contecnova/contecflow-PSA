@@ -89,7 +89,6 @@ def list_criteria(db: Session = Depends(get_db), current_user: User = Depends(ge
 def create_criterion(payload: CriterioIn, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("cartera.gestionar"))):
     if not payload.name:
-        from app.core.errores import ErrorDeDominio
         raise error(422, "criterio_sin_nombre")
     return APIResponse.ok(data=svc.guardar_criterio(db, current_user, payload.model_dump(exclude_unset=True)))
 
@@ -110,7 +109,6 @@ def list_gates(db: Session = Depends(get_db), current_user: User = Depends(get_c
 def create_gate(payload: FaseIn, db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("cartera.gestionar"))):
     if not payload.name:
-        from app.core.errores import ErrorDeDominio
         raise error(422, "fase_sin_nombre")
     return APIResponse.ok(data=svc.guardar_fase(db, current_user, payload.model_dump(exclude_unset=True)))
 
@@ -139,7 +137,6 @@ def create_proposal(payload: PropuestaIn, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("cartera.usar"))):
     datos = payload.model_dump(exclude_unset=True)
     if not datos.get("title"):
-        from app.core.errores import ErrorDeDominio
         raise error(422, "propuesta_sin_titulo")
     return APIResponse.ok(data=svc.guardar(db, current_user, datos))
 

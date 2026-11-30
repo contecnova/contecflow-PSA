@@ -249,9 +249,9 @@ export default function DeveloperPortalPage(): JSX.Element {
                 ))}
               </div>
               <div className="u-wrap-8">
-                <Button variant="secondary" onClick={() => setViewCreds(app)} className="develope-sx2">{t('developer.credentials_btn')}</Button>
-                <Button variant="secondary" onClick={() => setEditing(app)} className="develope-sx2">{t('developer.edit_btn')}</Button>
-                <Button variant="danger" className="develope-sx2" onClick={() =>
+                <Button variant="secondary" size="sm" onClick={() => setViewCreds(app)} className="develope-sx2">{t('developer.credentials_btn')}</Button>
+                <Button variant="secondary" size="sm" onClick={() => setEditing(app)} className="develope-sx2">{t('developer.edit_btn')}</Button>
+                <Button variant="danger" size="sm" className="develope-sx2" onClick={() =>
                   openConfirmGlobal({ title: t('developer.delete_app_title'), message: t('developer.delete_app_confirm', { name: app.name }), onConfirm: () => deleteApp(app.id) })
                 }>{t('developer.delete_btn')}</Button>
               </div>

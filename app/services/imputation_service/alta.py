@@ -5,7 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Optional
 from sqlalchemy import func, and_
 from sqlalchemy.exc import IntegrityError
@@ -17,7 +17,6 @@ from app.models.financial import Timesheet, TimesheetStatus
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus as _PS
 from app.models.task import Task, TaskStatus
-from app.core.errores import ErrorDeDominio
 # ── Cost ───────────────────────────────────────────────────────────────────────
 import app.services.cost_service as _cost_svc
 
@@ -122,6 +121,28 @@ def _validar_tarifa_horaria(payload, current_user: User, db: Session) -> None:
         raise error(400, "sin_tarifa_horaria")
 
 
+# D-06 (DUPLICADOS.md, 30-11-2026): el tope diario es UNO. Antes el cronómetro
+# tenía su propia copia del cálculo; ahora alta, cronómetro, importador CSV,
+# Slack, bots y voz pasan por `comprobar_tope_diario`.
+TOPE_DIARIO_HORAS = 24
+
+
+def comprobar_tope_diario(db: Session, user_id: str, fecha, horas: float, *,
+                          tope: float = TOPE_DIARIO_HORAS) -> None:
+    """Nadie imputa mas de `tope` horas (24) en un dia, contando lo ya registrado.
+
+    Es la UNICA implementacion del tope diario. Sin contar las borradas (A45:
+    antes daban 400 al volver a imputar).
+    """
+    ya_registradas = db.query(func.sum(Imputation.hours)).filter(
+        Imputation.user_id == user_id,
+        Imputation.date == fecha,
+        Imputation.is_active.is_(True),
+    ).scalar() or 0.0
+    if ya_registradas + horas > tope:
+        raise error(400, "imputar_mas_de_24h", horas=ya_registradas)
+
+
 def _validar_tope_diario(payload, current_user: User, db: Session) -> None:
     """Nadie imputa mas de 24 h en un dia.
 
@@ -129,14 +150,7 @@ def _validar_tope_diario(payload, current_user: User, db: Session) -> None:
     devolver siempre 400 y no un 409 de duplicado, porque el 409 es recuperable
     (`force_duplicate`) y este no.
     """
-    # A45: sin contar las borradas (antes daban 400 al volver a imputar).
-    existing_hours = db.query(func.sum(Imputation.hours)).filter(
-        Imputation.user_id == current_user.id,
-        Imputation.date == payload.date,
-        Imputation.is_active.is_(True),
-    ).scalar() or 0.0
-    if existing_hours + payload.hours > 24:
-        raise error(400, "imputar_mas_de_24h", horas=existing_hours)
+    comprobar_tope_diario(db, current_user.id, payload.date, payload.hours)
 
 
 def _validar_estado_de_la_tarea(task: Optional[Task]) -> None:
@@ -216,6 +230,8 @@ def _crear_imputacion(payload, current_user: User, db: Session) -> Imputation:
         hours=payload.hours,
         description=payload.description,
         is_billable=payload.is_billable,
+        # D-06: el importador CSV trae el tipo de trabajo; el formulario no (None).
+        work_type=getattr(payload, "work_type", None) or None,
         hourly_rate_snapshot=rate,   # M7: en la moneda de la empresa (cost_per_hour ya convierte)
         # Revisión 2026-11: el coste, siempre en la moneda de la empresa (con el tipo de la fecha).
         # Antes se guardaba en la del perfil y nadie lo convertía.
@@ -310,9 +326,10 @@ def validate_and_create_imputation(payload, current_user: User, db: Session, ant
 def crear_imputacion_validada(current_user: User, db: Session, *, project_id: str, fecha, horas: float,
                               task_id: Optional[str] = None, description: Optional[str] = None,
                               is_billable: bool = False, force_duplicate: bool = False,
-                              antes_de_confirmar=None) -> Imputation:
+                              antes_de_confirmar=None, work_type: Optional[str] = None) -> Imputation:
     """Alta de imputación desde cualquier vía que no sea el formulario (cronómetro,
-    Slack, bots, voz): construye el payload y pasa por `validate_and_create_imputation`.
+    Slack, bots, voz, importador CSV): construye el payload y pasa por
+    `validate_and_create_imputation`.
 
     Las horas se validan como en el esquema de la API (> 0 y <= 24, en medias horas
     no: se respetan las del origen, redondeadas a centésimas).
@@ -322,11 +339,11 @@ def crear_imputacion_validada(current_user: User, db: Session, *, project_id: st
         horas = round(float(horas), 2)
     except (TypeError, ValueError):
         raise error(422, "valor_no_valido", valor=horas)
-    if not (0 < horas <= 24):
+    if not (0 < horas <= TOPE_DIARIO_HORAS):
         raise error(400, "imputar_mas_de_24h", horas=horas)
     payload = SimpleNamespace(project_id=project_id, task_id=task_id, date=fecha, hours=horas,
                               description=description, is_billable=bool(is_billable),
-                              force_duplicate=bool(force_duplicate))
+                              force_duplicate=bool(force_duplicate), work_type=work_type)
     return validate_and_create_imputation(payload, current_user, db, antes_de_confirmar=antes_de_confirmar)
 
 

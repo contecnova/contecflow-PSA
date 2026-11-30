@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app.models.ai_chat import (
     AIMeeting, AIMeetingAction,
 )
-from app.models.task import Task
 from app.models.user import User
 from sqlalchemy.orm import joinedload
 

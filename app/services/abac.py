@@ -16,7 +16,6 @@ import uuid
 from sqlalchemy import func
 from sqlalchemy import text
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

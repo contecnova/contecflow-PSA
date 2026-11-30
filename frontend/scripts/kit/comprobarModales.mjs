@@ -9,10 +9,24 @@
 //                     o la prop `footer`. Secundario («Cancelar») a la izquierda del principal, todo a la derecha.
 //   modalXl           `size="xl"`: excepcional (vista grande de lectura); la lista de motivos está en
 //                     docs/GUIA_DE_DISENO.md §8.2. Un `xl` nuevo exige subir el cupo A MANO con motivo.
+//   dialogoPropio     (30-11-2026, duplicados D-36) `role="dialog"` escrito a mano fuera del kit: el diálogo es
+//                     `Modal` (con `PieDeModal`/`footer`) o `Drawer`. Las excepciones, con su motivo, están en
+//                     DIALOGOS_PROPIOS_PERMITIDOS (no son diálogos modales con título y pie).
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const COMPROBACIONES_MODALES = ['anchoSuelto', 'pieDeModalAMano', 'modalXl']
+export const COMPROBACIONES_MODALES = ['anchoSuelto', 'pieDeModalAMano', 'modalXl', 'dialogoPropio']
+
+/** Ficheros con `role="dialog"` propio permitido (D-36) y por qué no son `Modal`/`Drawer`. */
+export const DIALOGOS_PROPIOS_PERMITIDOS = {
+  'src/components/avisos/BandejaDesplegable.tsx': 'desplegable anclado a la campana, no modal',
+  'src/components/layout/GlobalChatPanel.tsx': 'panel de chat flotante que convive con la página, no modal',
+  'src/components/layout/GlobalSearch.tsx': 'paleta de órdenes (⌘K) sin título ni pie',
+  'src/pages/portal-client/PortalQuickCreateMenu.tsx': 'menú desplegable del portal',
+  'src/pages/portal-client/PortalUI.tsx': 'es el kit del portal (PortalModal)',
+  'src/pages/ResourceSchedulerPage.tsx': 'popover anclado a la celda pulsada',
+  'src/pages/WikiPage.tsx': 'modo presentación a pantalla completa',
+}
 
 const KIT = /^src\/(components\/ui\/|__tests__\/)|\.test\.tsx?$/
 
@@ -56,6 +70,9 @@ export function recuentoModales(raiz) {
     const rel = path.relative(raiz, f).split(path.sep).join('/')
     if (KIT.test(rel)) continue
     const s = fs.readFileSync(f, 'utf8')
+    if (!DIALOGOS_PROPIOS_PERMITIDOS[rel]) {
+      for (const _ of s.matchAll(/(^|\s)role="dialog"/gm)) suma('dialogoPropio', rel) // eslint-disable-line no-unused-vars
+    }
     const re = /<(Modal|Drawer|PortalModal)\b/g
     let m
     while ((m = re.exec(s))) {

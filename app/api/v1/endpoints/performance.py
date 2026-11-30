@@ -9,7 +9,7 @@ estos modelos, asi que una fila sin organizacion queda fuera de ese filtro.
 
 Son datos nominativos sobre personas: aqui la guarda explicita no es cosmetica.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import io

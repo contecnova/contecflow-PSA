@@ -19,18 +19,6 @@
   margin-top: var(--space-3);
 }
 
-.goveconv-box-4 {
-  font-size: var(--text-17);
-  font-weight: 800;
-  margin-bottom: var(--space-4);
-}
-.goveconv-row-5 {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
 .goveconv-row-8 {
   display: flex;
   justify-content: space-between;
@@ -68,16 +56,6 @@
   margin-top: var(--space-4);
 }
 
-.goveconv-cardstyle2 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  width: 620px;
-  max-width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: var(--space-5) var(--space-5);
-}
 /* Invitados (equipo / usuarios del portal): lista de casillas del kit con scroll. */
 .goveconv-multi {
   max-height: 180px;
@@ -91,17 +69,6 @@
 
 
 /* ── Estilos estaticos extraidos de GovernedConversations.tsx (#17) ── */
-
-.governed-sx3 {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-modal);
-  padding: var(--space-5);
-}
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 

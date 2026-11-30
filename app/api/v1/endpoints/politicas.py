@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 
 from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_db, requiere_capacidad
-from app.core.errores import ErrorDeDominio
 from app.core.responses import APIResponse
 from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename
 from app.models.user import User

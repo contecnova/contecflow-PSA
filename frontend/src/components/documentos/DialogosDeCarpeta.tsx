@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, ShieldCheck, Trash2 } from 'lucide-react'
 import {
-  Aviso, Button, CampoFecha, Checkbox, Cargando, IconButton, Input, Modal, PieDeModal, Select, Segmentado,
+  AccionesDeFila, Aviso, Button, CampoFecha, Checkbox, Cargando, IconButton, Input, Modal, PieDeModal, Select, Segmentado,
   StatusBadge, Switch, Tabla, UserSelect,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -180,10 +180,10 @@ export function ListaDeConcesiones({ concesiones, cargando, onConceder, onQuitar
           ...(puedeEditar ? [{
             key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false,
             render: (_v: never, c: Concesion) => (
-              <div className="ui-acciones">
+              <AccionesDeFila>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('documentos.quitar_concesion', { sujeto: nombreDeSujeto(t as Traductor, c) })}
                   onClick={() => onQuitar(c)}><Trash2 /></IconButton>
-              </div>
+              </AccionesDeFila>
             ),
           }] : []),
         ]}

@@ -13,7 +13,6 @@ textos_de_salida). Este modulo solo tiene datos y no importa nada de la app.
 """
 from __future__ import annotations
 
-from typing import Optional
 
 TEXTOS_SERVICIOS_M_Z: dict[str, dict[str, str]] = {}
 

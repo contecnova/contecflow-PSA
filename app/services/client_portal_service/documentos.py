@@ -45,6 +45,10 @@ def upload_document(payload, project_id: str, current_user, db: Session) -> dict
 
     doc = ClientDocument(project_id=project_id, uploaded_by=current_user.id, **payload.model_dump())
     db.add(doc)
+    db.flush()
+    # Gestor documental F5 (docs/DOCUMENTOS.md §27.1): entra en el índice del portal tras confirmar.
+    from app.services.conocimiento.eventos import fuente_cambiada
+    fuente_cambiada(db, "portal_documento", doc.id, getattr(doc, "organization_id", None))
     db.commit()
     db.refresh(doc)
     return doc_out(doc)

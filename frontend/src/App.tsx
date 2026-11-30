@@ -107,6 +107,9 @@ const CertificacionesPage    = lazy(() => import('./pages/CertificacionesPage'))
 // Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): formularios (constructor, versiones, biblioteca, bancos).
 // Solo por ruta hasta F2, que añade el menú «Auditorías» (D1).
 const FormulariosPage        = lazy(() => import('./pages/auditorias/FormulariosPage'))
+const AuditoriasPage         = lazy(() => import('./pages/auditorias/AuditoriasPage'))
+const AuditoriaPage          = lazy(() => import('./pages/auditorias/AuditoriaPage'))
+const EjecutorMovilPage      = lazy(() => import('./pages/auditorias/EjecutorMovilPage'))  // F4: sin conexión (docs/AUDITORIAS.md §13)
 const AuditorPublicoPage     = lazy(() => import('./pages/AuditorPublicoPage'))
 const PlanificacionDeRecursosPage = lazy(() => import('./pages/PlanificacionDeRecursosPage'))
 const GitPage                = lazy(() => import('./pages/GitPage'))
@@ -566,6 +569,10 @@ function AppRoutes() {
       <Route path="/pir" element={<ProtectedRoute><Layout><PirPage /></Layout></ProtectedRoute>} />
       <Route path="/certificaciones" element={<ProtectedRoute><Layout><CertificacionesPage /></Layout></ProtectedRoute>} />
       <Route path="/auditorias/formularios" element={<ProtectedRoute><Layout><FormulariosPage /></Layout></ProtectedRoute>} />
+      {/* Auditorías F2 (docs/AUDITORIAS.md §11): bandeja, lista, hallazgos y panel; ficha y ejecutor. */}
+      <Route path="/auditorias" element={<ProtectedRoute><Layout><AuditoriasPage /></Layout></ProtectedRoute>} />
+      <Route path="/auditorias/:id" element={<ProtectedRoute><Layout><AuditoriaPage /></Layout></ProtectedRoute>} />
+      <Route path="/auditorias/:id/movil" element={<ProtectedRoute><Layout><EjecutorMovilPage /></Layout></ProtectedRoute>} />
       <Route path="/resources/planning" element={<ProtectedRoute><Layout><PlanificacionDeRecursosPage /></Layout></ProtectedRoute>} />
       <Route path="/git" element={<ProtectedRoute><Layout><GitPage /></Layout></ProtectedRoute>} />
       <Route path="/sprint-charts" element={<ProtectedRoute><Layout><SprintChartsPage /></Layout></ProtectedRoute>} />

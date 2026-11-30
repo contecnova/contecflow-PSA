@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Eye, Languages, Library, PencilRuler, Plus, Rocket, Save, Trash2 } from 'lucide-react'
 import {
-  Aviso, Button, Card, Cargando, Checkbox, EmptyState, GrupoDeOpciones, IconButton, Modal, PieDeModal, Pulsable, Segmentado,
+  AccionesDeFila, Aviso, Button, Card, Cargando, Checkbox, EmptyState, GrupoDeOpciones, IconButton, Modal, PieDeModal, Pulsable, Segmentado,
   SelectRico, StatusBadge, Switch,
 } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
@@ -195,11 +195,11 @@ export default function Constructor({ versionId, puedeEditar, onDescartada }: {
                       <span className="frm-nodo__tipo">{s.preguntas.length}</span>
                     </Pulsable>
                     {editable && (
-                      <div className="ui-acciones">
+                      <AccionesDeFila>
                         <IconButton variante="caja" ariaLabel={t('frm.subir')} disabled={i === 0} onClick={() => moverSeccion(i, -1)}><ArrowUp /></IconButton>
                         <IconButton variante="caja" ariaLabel={t('frm.bajar')} disabled={i === secciones.length - 1} onClick={() => moverSeccion(i, 1)}><ArrowDown /></IconButton>
                         <IconButton variante="caja" tono="peligro" ariaLabel={t('frm.quitar_seccion')} onClick={() => quitar(i)}><Trash2 /></IconButton>
-                      </div>)}
+                      </AccionesDeFila>)}
                   </div>
                   {s.preguntas.map((p, j) => (
                     <div key={`${p.clave}-${j}`} className="frm-fila">
@@ -210,11 +210,11 @@ export default function Constructor({ versionId, puedeEditar, onDescartada }: {
                         <span className="frm-nodo__tipo">{t(`frm.tipo_${p.tipo}`)}</span>
                       </Pulsable>
                       {editable && (
-                        <div className="ui-acciones">
+                        <AccionesDeFila>
                           <IconButton variante="caja" ariaLabel={t('frm.subir')} disabled={j === 0} onClick={() => moverPregunta(i, j, -1)}><ArrowUp /></IconButton>
                           <IconButton variante="caja" ariaLabel={t('frm.bajar')} disabled={j === s.preguntas.length - 1} onClick={() => moverPregunta(i, j, 1)}><ArrowDown /></IconButton>
                           <IconButton variante="caja" tono="peligro" ariaLabel={t('frm.quitar_pregunta')} onClick={() => quitar(i, j)}><Trash2 /></IconButton>
-                        </div>)}
+                        </AccionesDeFila>)}
                     </div>
                   ))}
                   {editable && (

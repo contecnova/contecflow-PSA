@@ -486,6 +486,16 @@ from app.services.textos_de_salida_conocimiento import TEXTOS_CONOCIMIENTO as _T
 
 TEXTOS.update(_TEXTOS_CONOC)
 
+# 30-11-2026: auditorías F2 (docs/AUDITORIAS.md §11): avisos, informe PDF y reglas SoD del módulo.
+from app.services.textos_de_salida_auditorias import TEXTOS_AUDITORIAS as _TEXTOS_AUD  # noqa: E402
+
+TEXTOS.update(_TEXTOS_AUD)
+
+# 30-11-2026 (duplicados, bloque 4): resumen ejecutivo de demanda (PDF y PPTX) en el idioma del usuario.
+from app.services.textos_de_salida_demanda import TEXTOS_DEMANDA as _TEXTOS_DEMANDA  # noqa: E402
+
+TEXTOS.update(_TEXTOS_DEMANDA)
+
 # 30-11-2026 (F5b del motor analítico, docs/MOTOR_ANALITICO.md §17.4): rótulos del Excel y del PowerPoint de
 # paneles de BI (`/bi/export/*`, `exportar_panel`), en el idioma de quien descarga.
 TEXTOS.update({

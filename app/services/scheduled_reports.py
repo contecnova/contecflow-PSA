@@ -152,11 +152,11 @@ def _send_email(recipients: list[str], subject: str, html_body: str, pdf_bytes: 
 def _send_slack(webhook_url: str, report_name: str, report_type: str, kpis: dict,
                 simbolo: Optional[str] = None, idioma: Optional[str] = None,
                 cuando: Optional[str] = None) -> None:
-    """Resumen del informe a un Incoming Webhook de Slack (`entrega_saliente`). No lanza.
+    """Resumen del informe a un Incoming Webhook de Slack (API única `integrations`, D-13). No lanza.
 
     `cuando`: la hora ya formateada en la zona de la empresa (con su etiqueta).
     """
-    from app.services.entrega_saliente import enviar_a_webhook, mensaje_de_slack
+    from app.services.integrations import send_slack_message
     from app.services.formato_regional import formatear_importe, sello_de_hora, simbolo_de_moneda
     from app.services.textos_de_salida import texto
     simbolo = simbolo or simbolo_de_moneda()
@@ -186,11 +186,11 @@ def _send_slack(webhook_url: str, report_name: str, report_type: str, kpis: dict
             lines.append(f"• {texto('informe.kpi.billability_pct', idioma)}: *{kpis['billability_pct']}%*")
     lines.append(f"_{texto('programado.slack.generado', idioma, cuando=cuando)}_")
 
-    r = enviar_a_webhook(webhook_url, mensaje_de_slack("\n".join(lines)))
-    if r.ok:
-        logger.info("Slack notification sent for '%s': %s", report_name, r.status)
+    r = send_slack_message(webhook_url, "\n".join(lines), username=None, icon_emoji=None)
+    if r["ok"]:
+        logger.info("Slack notification sent for '%s': %s", report_name, r.get("status"))
     else:
-        logger.warning("Slack send failed for '%s': %s", report_name, r.error)
+        logger.warning("Slack send failed for '%s': %s", report_name, r.get("error"))
 
 
 # ── HTML email body ───────────────────────────────────────────────────────────

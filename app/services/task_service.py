@@ -85,6 +85,9 @@ from app.services.tasks.scheduling import cascade_reschedule  # noqa: F401
 # ─────────────────────────────────────────────────────────────────────────────
 import logging
 from typing import Optional, TYPE_CHECKING
+
+# 30-11-2026: `_registrar_sugerencia_de_alta` usaba `logger` sin definirlo (NameError al fallar).
+logger = logging.getLogger(__name__)
 from app.core.codigos_de_error import error as error_con_codigo
 
 if TYPE_CHECKING:
@@ -98,7 +101,7 @@ from app.models.bookings import DependencyType, TaskDependency
 from app.models.epics import ThreadedComment
 from app.models.project import Project, ProjectMember
 from app.models.semantic_engine import SemConfig
-from app.models.task import Task, TaskComment
+from app.models.task import Task
 from app.models.task import Task as TaskModel
 from app.models.task_movement_log import TaskMovementLog
 from app.models.user import UserRole
@@ -179,23 +182,18 @@ def _registrar_sugerencia_de_alta(db: Session, task: Task, current_user) -> None
 
 # ── Query helpers (scoped to org) ──────────────────────────────────────────────
 
-def task_query_for_user(db: Session, current_user):
-    # Superadmin bypass — sin este check, un superadmin de la org "default"
-    # nunca vería tareas de otras organizaciones (filtro vacío).
-    q = db.query(Task).join(Project, Task.project_id == Project.id)
-    is_super = bool(getattr(current_user, "is_superadmin", False))
-    if not is_super and current_user.organization_id:
-        q = q.filter(Project.organization_id == current_user.organization_id)
-    return q
-
-
-def project_for_user(db: Session, project_id: str, current_user) -> Optional["Project"]:
-    # Superadmin bypass (mismo patrón que app/services/tasks/queries.py)
-    q = db.query(Project).filter(Project.id == project_id)
-    is_super = bool(getattr(current_user, "is_superadmin", False))
-    if not is_super and current_user.organization_id:
-        q = q.filter(Project.organization_id == current_user.organization_id)
-    return q.first()
+# D-07 (DUPLICADOS.md, 30-11-2026): las cinco consultas que estaban copiadas
+# aqui y en `tasks/queries.py` (`task_query_for_user`, `project_for_user`,
+# `get_task_by_id`, `get_tasks_for_project`, `get_project_member_ids`) viven
+# solo en `tasks/queries.py`; aqui se reexportan (mismo objeto: lo vigila
+# `tests/test_dominio_de_tareas_una_sola_vez.py`).
+from app.services.tasks.queries import (  # noqa: E402,F401
+    get_project_member_ids,
+    get_task_by_id,
+    get_tasks_for_project,
+    project_for_user,
+    task_query_for_user,
+)
 
 
 # ── Kanban ─────────────────────────────────────────────────────────────────────
@@ -330,7 +328,7 @@ def get_task_record(db: Session, task_id: str, current_user):
     task = task_query_for_user(db, current_user).options(
         joinedload(Task.assignee),
         joinedload(Task.reporter),
-        joinedload(Task.comments).joinedload(TaskComment.author),
+        joinedload(Task.comments).joinedload(ThreadedComment.author),
         joinedload(Task.subtasks),
     ).filter(Task.id == task_id).first()
 
@@ -555,13 +553,21 @@ def add_comment_record(db: Session, task_id: str, payload, current_user):
         if not is_project_pm and not is_task_participant:
             raise error_con_codigo(403, "sin_acceso_tarea")
 
-    comment = TaskComment(
-        task_id=task_id,
-        author_id=current_user.id,
+    # D-02 (30-11-2026, migración 229): un solo hilo por tarea. El comentario va a
+    # `threaded_comments` (`entity_type = "task"`), el mismo que ve `/epics/comments`, y las
+    # menciones se registran igual que allí.
+    comment = ThreadedComment(
+        entity_type="task",
+        entity_id=task_id,
+        created_by=current_user.id,
         content=payload.content,
+        is_active=True,
     )
     db.add(comment)
     try:
+        db.flush()
+        from app.services.epics_service import save_mentions
+        save_mentions("task", task_id, payload.content, current_user.id, db)
         db.commit()
     except IntegrityError as e:
         db.rollback()
@@ -896,47 +902,6 @@ def delete_task_dependency(db: Session, dep_id: str) -> dict:
 
 
 # ── Extracted query helpers (moved from endpoint layer) ───────────────────────
-
-
-def get_task_by_id(
-    task_id: str,
-    db: Session,
-    org_id: Optional[str] = None,
-) -> Optional[Task]:
-    """Return a Task by id, optionally scoped to an organisation.
-
-    The org scope is applied via a join on Project when org_id is provided,
-    mirroring the behaviour of task_query_for_user() without requiring a full
-    user object.
-    """
-    q = db.query(Task)
-    if org_id:
-        q = q.join(Project, Task.project_id == Project.id).filter(
-            Project.organization_id == org_id
-        )
-    return q.filter(Task.id == task_id).first()
-
-
-def get_project_member_ids(project_id: str, db: Session) -> list[str]:
-    """Return user_ids of all members of a project."""
-    members = (
-        db.query(ProjectMember)
-        .filter(ProjectMember.project_id == project_id, ProjectMember.is_active == True)
-        .all()
-    )
-    return [m.user_id for m in members if getattr(m, "user_id", None)]
-
-
-def get_tasks_for_project(
-    project_id: str,
-    db: Session,
-    status: Optional[str] = None,
-) -> list[Task]:
-    """Return all tasks for a project, optionally filtered by status."""
-    q = db.query(Task).filter(Task.project_id == project_id)
-    if status:
-        q = q.filter(Task.status == status)
-    return q.all()
 
 
 def get_tasks_for_sprint(sprint_id: str, db: Session) -> list[Task]:

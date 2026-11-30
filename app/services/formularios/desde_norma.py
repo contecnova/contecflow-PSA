@@ -2,7 +2,8 @@
 norma del catálogo de Certificaciones.
 
 Reutiliza la biblioteca única de controles (`cert_marcos`, `cert_controles`,
-`cert_correspondencias`) de la empresa, sin copiarla: una pregunta por control común con
+`cert_correspondencias`) de la empresa —sembrada y PROPIA: desde el 30-11-2026 la Biblioteca es
+editable y aquí entran los marcos y controles que cree la empresa; los desactivados no—, sin copiarla: una pregunta por control común con
 correspondencia en la norma (o solo los aplicables de un programa, según su declaración de
 aplicabilidad), agrupadas en secciones por dominio. Cada pregunta lleva su control común
 (`control_clave_comun`), así que el hallazgo que salga de ella se puede enlazar con el control.
@@ -49,9 +50,13 @@ def _clave(texto: str, usadas: set, prefijo: str = "c") -> str:
 
 
 def normas(db: Session, usuario) -> list[dict]:
-    """Normas de la biblioteca de la empresa con cuántos controles tienen (para elegir)."""
+    """Normas de la biblioteca de la empresa con cuántos controles ACTIVOS tienen (para elegir).
+
+    30-11-2026 (Biblioteca editable, docs/CERTIFICACIONES.md §3.1.1): salen también los marcos
+    propios de la empresa (`sembrado = False`, `propio = True`) y nunca los desactivados."""
     from app.services.certificaciones import catalogo
-    return [{"clave": m["clave"], "nombre": m["nombre"], "version": m["version"], "controles": m["controles"]}
+    return [{"clave": m["clave"], "nombre": m["nombre"], "version": m["version"],
+             "controles": m.get("controles_activos", m["controles"]), "propio": not m.get("sembrado", True)}
             for m in catalogo.marcos(db, usuario) if m.get("activo", True)]
 
 
@@ -113,8 +118,9 @@ def generar(db: Session, usuario, datos: dict) -> dict:
     from app.services.formularios import plantillas
     org = org_de(usuario)
     catalogo.asegurar_sembrado(db, org)
-    marco = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == datos.get("norma")).first()
-    if marco is None:
+    marco = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == datos.get("norma"),
+                                       CertMarco.activo.is_(True)).first()
+    if marco is None:  # tampoco un marco desactivado en la Biblioteca (30-11-2026)
         raise error(404, "no_encontrado", que="aud_norma")
     programa_id = datos.get("programa_id") or None
     if programa_id:

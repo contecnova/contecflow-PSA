@@ -9,6 +9,8 @@
 //   contec/sin-fieldset-propio  <fieldset> sin ds-grupo-opciones → GrupoDeOpciones
 //   contec/sin-boton-de-icono-propio  <button>/<Pulsable>/<Button> con solo un icono de lucide
 //                                     → IconButton (variante="caja" en tarjetas y filas; 23-11-2026)
+//   contec/boton-de-fila-en-sm  <Button> sin `size` en una fila o tarjeta de una lista fuera de una zona `sm`
+//                               → <AccionesDeFila> o size="sm" (30-11-2026)
 //
 // Excepciones temporales: la opción `pendientes` ({ 'src/x.tsx': n }) admite
 // en ese fichero hasta n incumplimientos (los que tenía al crear la lista). Si
@@ -124,7 +126,119 @@ export function esBotonDeSoloIcono(n, context) {
   return esIcono(h.type === 'JSXExpressionContainer' ? h.expression : h, iconos)
 }
 
+// ── Botón con texto de una fila o tarjeta (30-11-2026, punto 11 de diseño) ───
+// GUIA §8.1.1: en filas de tabla, tarjetas de una lista y acciones de fila, el botón con texto es `sm` (32 px, el
+// alto de IconButton caja). El kit lo pone en Tabla/TablaSimple/DataTable, `Section actions` y `AccionesDeFila`;
+// fuera de esas zonas, un Button sin `size` sale `md` (38 px). Una tarjeta suelta (también la compacta) que lleva un
+// formulario no es una fila: su botón va en `md`, como los campos.
+const BOTONES_CON_TEXTO = new Set(['Button', 'PortalButton', 'EnlaceBoton'])
+/** Piezas del kit que ponen `sm` a los botones de dentro. */
+const ZONAS_SM = new Set(['Tabla', 'TablaSimple', 'DataTable', 'Table', 'AccionesDeFila'])
+/** Piezas que vuelven a `md` (diálogos): una fila por debajo de ellas sigue contando. */
+const ZONAS_MD = new Set(['Modal', 'PortalModal', 'Drawer'])
+/** Campos del kit (y nativos): un botón junto a ellos va en `md`, su mismo alto. */
+const CAMPOS = /^(Input|Textarea|DateInput|SearchInput|CampoFecha|SelectorDeFecha|SelectorDePeriodo|SelectorDeContexto|FormField|input|select|textarea)$|Select$/
+/** Componentes que pintan una fila o una tarjeta de una lista (por su nombre). */
+export const COMPONENTE_DE_FILA = /^(Fila|Tarjeta|Item)[A-Z]|(Fila|Row|Item|Card|Tarjeta)$/
+const RE_CLASE_DE_FILA = /(?<![\w-])ui-acciones(?![\w-])/
+/** Componentes del fichero que se pintan una vez por elemento de una lista (dentro de un `.map` o de un `<li>`). */
+const filasPorPrograma = new WeakMap()
+function componentesDeFila(context) {
+  const ast = context.sourceCode.ast
+  if (filasPorPrograma.has(ast)) return filasPorPrograma.get(ast)
+  const nombres = new Set()
+  const visitar = (n, enFila) => {
+    if (!n || typeof n.type !== 'string') return
+    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property && n.callee.property.name === 'map'
+      && n.arguments[0] && /Function/.test(n.arguments[0].type)) {
+      visitar(n.callee, enFila)
+      visitar(n.arguments[0], true)
+      return
+    }
+    if (n.type === 'JSXElement' && nombre(n.openingElement) === 'li') enFila = true
+    if (enFila && n.type === 'JSXOpeningElement') { const x = nombre(n); if (x && /^[A-Z]/.test(x)) nombres.add(x) }
+    for (const k of Object.keys(n)) {
+      if (k === 'parent' || k === 'loc' || k === 'range' || k === 'tokens' || k === 'comments') continue
+      const v = n[k]
+      if (Array.isArray(v)) v.forEach((x) => visitar(x, enFila)); else if (v && typeof v.type === 'string') visitar(v, enFila)
+    }
+  }
+  visitar(ast, false)
+  filasPorPrograma.set(ast, nombres)
+  return nombres
+}
+function textoDe(n, clave, context) {
+  const a = atributo(n, clave)
+  if (!a) return ''
+  return a.value ? context.sourceCode.getText(a.value) : 'true'
+}
+
+/** ¿Es un Button/PortalButton/EnlaceBoton sin `size` dentro de una fila (li, `.map`, componente de fila o
+ *  `.ui-acciones`) que ninguna pieza del kit pone en `sm`? No cuenta junto a campos (va en `md`) ni en la cabecera
+ *  de página, el pie de un diálogo o un estado vacío. */
+export function esBotonDeFilaSinSm(n, context) {
+  if (!BOTONES_CON_TEXTO.has(nombre(n)) || atributo(n, 'size')) return false
+  // `variant="link"` no tiene caja ni alto: es texto en el acento, va con la letra de su línea.
+  if (/^['"]link['"]$/.test(textoDe(n, 'variant', context))) return false
+  const el = n.parent
+  // Formulario: un campo en el mismo contenedor o en el de arriba (campos + fila de botones de guardar).
+  const elementoPadre = (x) => {
+    let pe = x.parent
+    while (pe && pe.type !== 'JSXElement' && pe.type !== 'JSXAttribute' && !/Function/.test(pe.type)) pe = pe.parent
+    return pe && pe.type === 'JSXElement' ? pe : null
+  }
+  const conCampos = (x) => x && x.children.some((h) => h.type === 'JSXElement' && CAMPOS.test(nombre(h.openingElement) || ''))
+  const pe = elementoPadre(el)
+  if (conCampos(pe) || (pe && conCampos(elementoPadre(pe)))) return false
+  let fila = false
+  // Elementos entre el botón y el `.map`/componente: si el botón ES el elemento repetido (opciones, formatos,
+  // botones de una barra), es un grupo de botones, no una fila.
+  let envueltos = 0
+  let exterior = null
+  // Una tarjeta repetida que lleva un formulario (campos dentro) no es una fila: su botón de guardar va en `md`.
+  const tieneCampos = (x) => {
+    if (!x || typeof x.type !== 'string') return false
+    if (x.type === 'JSXOpeningElement') return CAMPOS.test(nombre(x) || '')
+    if (x.type === 'JSXElement' && ZONAS_MD.has(nombre(x.openingElement) || '')) return false // el diálogo de editar no cuenta
+    for (const k of Object.keys(x)) {
+      if (k === 'parent' || k === 'loc' || k === 'range') continue
+      const v = x[k]
+      if (Array.isArray(v) ? v.some(tieneCampos) : (v && typeof v.type === 'string' && tieneCampos(v))) return true
+    }
+    return false
+  }
+  const esFila = (raiz) => !tieneCampos(raiz)
+  for (let p = el.parent; p; p = p.parent) {
+    if (p.type === 'JSXAttribute') {
+      const a = p.name && p.name.name
+      const tag = nombre(p.parent) || ''
+      if (a === 'actions' && tag === 'Section') return false
+      if (a === 'footer' || a === 'vacio' || (a === 'action' && tag === 'EmptyState') || (a === 'actions' && /^(PageHeader|PortalPageHeader|Page)$/.test(tag))) return false
+    }
+    if (p.type === 'JSXElement') {
+      const o = p.openingElement
+      const tag = nombre(o) || ''
+      if (ZONAS_SM.has(tag) || tag === 'EmptyState' || tag === 'PieDeModal') return false
+      if (tag === 'ZonaDeBotones') return /['"]sm['"]/.test(textoDe(o, 'tamano', context)) ? false : fila
+      if (ZONAS_MD.has(tag)) return fila
+      if (RE_CLASE_DE_FILA.test(textoDe(o, 'className', context)) || (/^(li|tr|td)$/.test(tag) && esFila(p))) fila = true
+      envueltos++
+      exterior = p
+    }
+    if (/Function/.test(p.type) && p.parent && p.parent.type === 'CallExpression' && p.parent.arguments[0] === p
+      && p.parent.callee.type === 'MemberExpression' && p.parent.callee.property && p.parent.callee.property.name === 'map'
+      && envueltos > 0 && esFila(exterior)) fila = true
+    if ((p.type === 'FunctionDeclaration' || p.type === 'VariableDeclarator') && p.id && p.id.type === 'Identifier'
+      && (COMPONENTE_DE_FILA.test(p.id.name) || componentesDeFila(context).has(p.id.name)) && envueltos > 0 && esFila(exterior)) fila = true
+  }
+  return fila
+}
+
 export const reglasDelKit = {
+  'boton-de-fila-en-sm': crearRegla({
+    mensaje: 'Botón con texto en una fila, tarjeta de una lista o acciones de fila sin tamaño `sm`: pon las acciones en <AccionesDeFila> o `size="sm"`. Junto a campos, en la cabecera de página, en el pie de un diálogo y en un estado vacío va `md` (GUIA §8.1.1).',
+    detectar: esBotonDeFilaSinSm,
+  }),
   'sin-boton-nativo': crearRegla({
     mensaje: '<button> propio: usa Button (variant primary/secondary/ghost/danger/link), IconButton, Chip, Segmentado o Pulsable del kit (components/ui).',
     detectar: (n) => nombre(n) === 'button',

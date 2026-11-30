@@ -1,12 +1,20 @@
-# Duplicados en toda la herramienta: inventario medido (propuesta, sin implementar)
+# Duplicados en toda la herramienta: inventario medido
 
 **Fecha:** 30-11-2026.
 
 **Encargo del usuario:** «mira por toda absolutamente toda la herramienta sin adivinar, midiendo, y encuentra todo lo
 que esté duplicado … primero dame el listado de cosas y luego vemos si hay que hacerlo o no uno a uno».
 
-**Qué es este documento:** solo un inventario. No se ha cambiado código, ni migraciones, ni tests, y no se ha ejecutado
-nada.
+**Qué es este documento:** el inventario medido. **30-11-2026:** los bloques 1 y 2 aprobados por el usuario están
+hechos (sin probar todavía): cada ficha lleva su «✅ hecho» con lo que se hizo, o el motivo si al medirla no era un
+duplicado. El bloque 3 (los que necesitan migración: D-02, D-03, D-04, D-16, D-17, D-20) también: D-02, D-03, D-04 y
+D-20 hechos con la migración `229_duplicados_con_migracion`; D-16 y D-17 medidos de nuevo y no forzados (⏸, con el
+motivo en su ficha). El bloque 4 (D-14, D-15, D-36, D-37) también, con la migración
+`230_bitacoras_en_auditoria_comun` para D-15. **Dudosos (30-11-2026, misma ronda):** D-19, D-26 a D-32, D-40 y D-41 medidos de nuevo con el
+estado actual (bloques 1-3, gestor documental F0-F5 y Auditorías F0-F2 hechos). Hechos: D-28 (en parte), D-30, D-31 y
+D-41, más los restos D-04 (festivos de la empresa en el SLA, decidido) y D-16 (secretos de Slack), con la migración
+`232_duplicados_dudosos`. No se fuerzan, con el motivo medido en su ficha: D-19, D-26, D-27, D-29, D-32 y D-40.
+El resto sigue como propuesta.
 
 **Método:**
 - `git grep` y `rg` sobre `app/`, `frontend/src`, `docs/` y `tests/`.
@@ -32,54 +40,54 @@ nada.
 
 ---
 
-## 1. Tabla resumen (por valor y riesgo: arriba lo que más evita cifras o comportamientos distintos con menos coste)
+## 1. Tabla resumen (por valor y riesgo: arriba lo que más evita cifras o comportamientos distintos con menos coste; ✅ = hecho el 30-11-2026, sin probar)
 
 | Id | Área | Qué está duplicado | Recomendación | Esfuerzo |
 |---|---|---|---|---|
 | D-01 | Motores | 8 motores de flujo/aprobación/estado (BPMN, aprobaciones, reglas, flujos de automatización, diseñador SD, demanda, políticas, máquinas de estado) | Unificar, ya planificado en FLUJOS_EN_BPM.md (paso 2) | L |
-| D-02 | Datos | Comentarios de **tareas y tickets en dos tablas cada uno** (`task_comments`/`sd_ticket_comments` y `threaded_comments`), más otras 4 tablas de comentarios | Unificar | M, migr. |
-| D-03 | Datos | Dos sistemas de campos personalizados para tareas: `custom_fields` (entity=task) y `project_custom_fields` | Unificar | S-M, migr. |
-| D-04 | Datos | Calendarios SLA y festivos en 3 sitios: `sla_schedules`+`sla_holidays` (sin pantalla) frente a `sla_calendars`+`sla_calendar_holidays` (el motor SLA), más `holidays` | Unificar (retirar `sla_schedules`) | S-M, migr. |
-| D-05 | Motores | Numeración de códigos por 4 caminos (`numbering`, `sla_service._siguiente_numero`, `certificaciones.siguiente_codigo` por conteo, `subcontratas.next_sub_code` por máximo) | Unificar | S |
-| D-06 | Imputaciones | El importador CSV crea `Imputation` sin validar (ni topes, ni cierre, ni coste); el cronómetro tiene su propio tope diario | Unificar | S |
-| D-07 | Servicios | `task_service.py` (994 l.) y `tasks/` tienen 5 funciones con el mismo nombre y cuerpo casi igual | Unificar | S |
-| D-08 | API | Routers montados dos veces (`automations`, `ai_chat`, `ai_modules`) y 14 rutas `deprecated` en `advanced_config` duplicando `rate_cards` y otros | Unificar | S |
-| D-09 | Esquemas | `SprintCreate/Update`, `ReorderBacklog`, `PortfolioIn`, `PortfolioProjectIn` y `NPSCreate` definidos en el endpoint y en `app/schemas`, con la copia de `schemas` muerta. `RateTableIn/RateEntryIn` repetidos en dos endpoints | Unificar | S |
-| D-10 | Frontend | Dos objetos `settingsApi` con el mismo nombre (`services/settingsApi.ts` y `services/api/settings.ts`; 18 importadores del primero) | Unificar | S |
-| D-11 | Motores | Nivelación de carga duplicada: `capacity_planning_service.get_gantt_leveling` (`/bookings/gantt-leveling`, 0 llamadas del frontend) frente a `planificador/nivelacion` | Unificar (retirar el viejo) | S |
+| D-02 ✅ | Datos | Comentarios de **tareas y tickets en dos tablas cada uno** (`task_comments`/`sd_ticket_comments` y `threaded_comments`), más otras 4 tablas de comentarios | Unificar | M, migr. |
+| D-03 ✅ | Datos | Dos sistemas de campos personalizados para tareas: `custom_fields` (entity=task) y `project_custom_fields` | Unificar | S-M, migr. |
+| D-04 ✅ | Datos | Calendarios SLA y festivos en 3 sitios: `sla_schedules`+`sla_holidays` (sin pantalla) frente a `sla_calendars`+`sla_calendar_holidays` (el motor SLA), más `holidays` | Unificar (retirar `sla_schedules`) | S-M, migr. |
+| D-05 ✅ | Motores | Numeración de códigos por 4 caminos (`numbering`, `sla_service._siguiente_numero`, `certificaciones.siguiente_codigo` por conteo, `subcontratas.next_sub_code` por máximo) | Unificar | S |
+| D-06 ✅ | Imputaciones | El importador CSV crea `Imputation` sin validar (ni topes, ni cierre, ni coste); el cronómetro tiene su propio tope diario | Unificar | S |
+| D-07 ✅ | Servicios | `task_service.py` (994 l.) y `tasks/` tienen 5 funciones con el mismo nombre y cuerpo casi igual | Unificar | S |
+| D-08 ✅ | API | Routers montados dos veces (`automations`, `ai_chat`, `ai_modules`) y 14 rutas `deprecated` en `advanced_config` duplicando `rate_cards` y otros | Unificar | S |
+| D-09 ✅ | Esquemas | `SprintCreate/Update`, `ReorderBacklog`, `PortfolioIn`, `PortfolioProjectIn` y `NPSCreate` definidos en el endpoint y en `app/schemas`, con la copia de `schemas` muerta. `RateTableIn/RateEntryIn` repetidos en dos endpoints | Unificar | S |
+| D-10 ✅ | Frontend | Dos objetos `settingsApi` con el mismo nombre (`services/settingsApi.ts` y `services/api/settings.ts`; 18 importadores del primero) | Unificar | S |
+| D-11 ✅ | Motores | Nivelación de carga duplicada: `capacity_planning_service.get_gantt_leveling` (`/bookings/gantt-leveling`, 0 llamadas del frontend) frente a `planificador/nivelacion` | Unificar (retirar el viejo) | S |
 | D-12 | Motores | Restos de dos programadores de informes: misma tabla y mismo beat, pero dos cálculos de «próxima ejecución», dos `_send_slack`/`_send_email` y `scheduled_reports_compat` | Unificar | S-M |
-| D-13 | Integraciones | Slack/Teams: el transporte es uno (`entrega_saliente`), pero hay 7 funciones de entrada, dos con el mismo nombre `send_slack_message` y firma distinta | Unificar | S-M |
-| D-14 | Service Desk | Funciones gemelas: asignación (4), auto-resolución (3 módulos, 2 364 l.), blast radius (2), RCA con IA (2), riesgo de cambio (2) | Unificar por función | M-L |
-| D-15 | GRC | 10 bitácoras de auditoría o accesos además de `audit_logs` (1 con **0 usos**, 3 con 1) | Unificar en parte | M-L, migr. |
-| D-16 | Integraciones | Credenciales en 6 almacenes (`integration_credentials`, `integration_configs`, `slack_configs`, `jira_configs`, `AppSetting`, `.env`) | Unificar | M, migr. |
-| D-17 | Integraciones | Webhooks salientes en dos tablas (`webhooks`+`webhook_deliveries`, 28 ficheros; `collaboration_webhooks`, 1) | Unificar | M, migr. |
+| D-13 ✅ | Integraciones | Slack/Teams: el transporte es uno (`entrega_saliente`), pero hay 7 funciones de entrada, dos con el mismo nombre `send_slack_message` y firma distinta | Unificar | S-M |
+| D-14 ✅ | Service Desk | Funciones gemelas: asignación (4), auto-resolución (3 módulos, 2 364 l.), blast radius (2), RCA con IA (2), riesgo de cambio (2) | Unificar por función | M-L |
+| D-15 ✅ | GRC | 10 bitácoras de auditoría o accesos además de `audit_logs` (1 con **0 usos**, 3 con 1) | Unificar en parte | M-L, migr. |
+| D-16 ⏸ (resto Slack ✅) | Integraciones | Credenciales en 6 almacenes (`integration_credentials`, `integration_configs`, `slack_configs`, `jira_configs`, `AppSetting`, `.env`) | Unificar | M, migr. |
+| D-17 ⏸ | Integraciones | Webhooks salientes en dos tablas (`webhooks`+`webhook_deliveries`, 28 ficheros; `collaboration_webhooks`, 1) | Unificar | M, migr. |
 | D-18 | CAB y cambios | Dos CAB (`cab_votes` y `cab_service.cast_cab_vote` frente a `sd_change_approvals` y `cab_workflow_service.cast_cab_vote`) y dos dominios de «cambio» con la misma forma | Dudoso: se resuelve con FLUJOS P3 | M |
-| D-19 | Datos | Proveedores: 2 maestros (`alm_vendors`, `subcontractors`) y 3 evaluaciones (`vendor_scores`, `cert_proveedores`, `supplier_risk_assessments`) | Dudoso | M, migr. |
-| D-20 | Datos | Vistas guardadas en 3 tablas (`saved_filters`, `sw_saved_views`, `collaboration_saved_searches`) | Unificar | S, migr. |
-| D-21 | Costes | Coste anual ALM calculado de 3 formas; la estimación para aprobaciones no convierte moneda | Unificar | S |
-| D-22 | Exportación | PDF: 3 generadores sin la marca común; `report_pdf` y `report_pdf_service` se solapan. Excel/CSV: 2 libros y 5 `csv.writer` fuera del exportador único | Unificar | S-M |
-| D-23 | Analítica | Restos de BI: z-score propio en `bi_smart_alerts/statistics.py` y Prophet propio en `bi_intelligence_service` | Unificar | S |
-| D-24 | Planificadores | Un tercer planificador en un hilo de la API (`collaboration/_scheduler.py`) que despierta los flujos del SD y tareas diarias fuera de beat | Unificar (con FLUJOS P0) | S |
-| D-25 | Servicios | Paginación: `pagination_service` (5 ficheros) frente a `app/core/paginacion` (28) | Unificar | S |
-| D-26 | Datos | Etiquetas en 3 tablas (`wiki_*tags`, `notebook_tags`, `document_tags`) | Dudoso: después de F4 | M, migr. |
-| D-27 | Datos | Adjuntos en 7 tablas más `client_documents` y `supplier_documents` frente al gestor documental | Dudoso: después de F4 | L, migr. |
-| D-28 | Datos | Notificaciones en 3 tablas y alertas en 6 tablas `*_alerts` | Dudoso | M-L |
-| D-29 | Datos | Estados de tarea: `custom_task_statuses` (empresa) y `workflow_states` (proyecto) | Dudoso | S-M |
-| D-30 | IA | `ai_tools.py` tiene sus propios clientes HTTP de Anthropic, OpenAI y Gemini (para *tool use*), en paralelo a `ai_provider_service/clientes.py`; hay 2 fachadas de reexportación | Dudoso | M |
-| D-31 | IA | Similitud y embeddings: 3 funciones coseno y 2 vectorizadores propios además de `conocimiento/vectores` | Dudoso: después de F4 | S-M |
-| D-32 | Riesgo | Riesgo de proyecto calculado por reglas (`cab_service/riesgo`) y por ML (`ai_modules/predictions`) en la misma pantalla | Dudoso | M |
+| D-19 ⏸ | Datos | Proveedores: 2 maestros (`alm_vendors`, `subcontractors`) y 3 evaluaciones (`vendor_scores`, `cert_proveedores`, `supplier_risk_assessments`) | Dudoso | M, migr. |
+| D-20 ✅ | Datos | Vistas guardadas en 3 tablas (`saved_filters`, `sw_saved_views`, `collaboration_saved_searches`) | Unificar | S, migr. |
+| D-21 ✅ | Costes | Coste anual ALM calculado de 3 formas; la estimación para aprobaciones no convierte moneda | Unificar | S |
+| D-22 ✅ | Exportación | PDF: 3 generadores sin la marca común; `report_pdf` y `report_pdf_service` se solapan. Excel/CSV: 2 libros y 5 `csv.writer` fuera del exportador único | Unificar | S-M |
+| D-23 ✅ | Analítica | Restos de BI: z-score propio en `bi_smart_alerts/statistics.py` y Prophet propio en `bi_intelligence_service` | Unificar | S |
+| D-24 ✅ | Planificadores | Un tercer planificador en un hilo de la API (`collaboration/_scheduler.py`) que despierta los flujos del SD y tareas diarias fuera de beat | Unificar (con FLUJOS P0) | S |
+| D-25 ✅ | Servicios | Paginación: `pagination_service` (5 ficheros) frente a `app/core/paginacion` (28) | Unificar | S |
+| D-26 ⏸ | Datos | Etiquetas en 3 tablas (`wiki_*tags`, `notebook_tags`, `document_tags`) | Dudoso: después de F4 | M, migr. |
+| D-27 ⏸ | Datos | Adjuntos en 7 tablas más `client_documents` y `supplier_documents` frente al gestor documental | Dudoso: después de F4 | L, migr. |
+| D-28 ✅ (en parte) | Datos | Notificaciones en 3 tablas y alertas en 6 tablas `*_alerts` | Dudoso | M-L |
+| D-29 ⏸ | Datos | Estados de tarea: `custom_task_statuses` (empresa) y `workflow_states` (proyecto) | Dudoso | S-M |
+| D-30 ✅ | IA | `ai_tools.py` tiene sus propios clientes HTTP de Anthropic, OpenAI y Gemini (para *tool use*), en paralelo a `ai_provider_service/clientes.py`; hay 2 fachadas de reexportación | Dudoso | M |
+| D-31 ✅ | IA | Similitud y embeddings: 3 funciones coseno y 2 vectorizadores propios además de `conocimiento/vectores` | Dudoso: después de F4 | S-M |
+| D-32 ⏸ | Riesgo | Riesgo de proyecto calculado por reglas (`cab_service/riesgo`) y por ML (`ai_modules/predictions`) en la misma pantalla | Dudoso | M |
 | D-33 | API | `/documents` lo sirven 3 routers sin prefijo propio; se sostiene por el orden de registro | Dejar a F4 | M |
 | D-34 | Datos | Columnas redundantes: importes `Float` frente a `Money`, `created_by` frente a `created_by_user_id`, `*_name` copiados | Dejar (A-MOD2 ya planificado) o dudoso | L, migr. |
-| D-35 | Frontend | 18 ficheros con descarga «a mano» en vez de `downloadBlob` | Unificar | S |
-| D-36 | Frontend | ~12 diálogos propios con `role="dialog"` en vez de `ui/Modal`/`Drawer` | Unificar | M |
-| D-37 | Frontend | Tipos TS declarados dos veces: `Client`, `Task`, `Sprint`, `Risk`, `Resource` | Unificar | S-M |
-| D-38 | Frontend | Moneda formateada a mano (RevenuePage, DashKit, 2 de IA) | Unificar | S |
-| D-39 | Frontend | Estado sin red calculado en 3 hooks (`useOnlineStatus`, `useOfflineSync`, `cuaderno/useSinRed`) | Unificar | S |
-| D-40 | Frontend | 14 rutas de redirección en `App.tsx`, 2 al mismo destino | Dudoso | S |
-| D-41 | Frontend | `EpicGanttPage` pinta sus barras sin `GanttChart` | Dudoso | M |
+| D-35 ✅ | Frontend | 18 ficheros con descarga «a mano» en vez de `downloadBlob` | Unificar | S |
+| D-36 ✅ | Frontend | ~12 diálogos propios con `role="dialog"` en vez de `ui/Modal`/`Drawer` | Unificar | M |
+| D-37 ✅ | Frontend | Tipos TS declarados dos veces: `Client`, `Task`, `Sprint`, `Risk`, `Resource` | Unificar | S-M |
+| D-38 ✅ | Frontend | Moneda formateada a mano (RevenuePage, DashKit, 2 de IA) | Unificar | S |
+| D-39 ✅ | Frontend | Estado sin red calculado en 3 hooks (`useOnlineStatus`, `useOfflineSync`, `cuaderno/useSinRed`) | Unificar | S |
+| D-40 ⏸ | Frontend | 14 rutas de redirección en `App.tsx`, 2 al mismo destino | Dudoso | S |
+| D-41 ✅ | Frontend | `EpicGanttPage` pinta sus barras sin `GanttChart` | Dudoso | M |
 | D-42 | Frontend | `PortalUI.tsx` (487 l., 15 componentes) es un mini-kit paralelo, ya delegado a medias | Dejar o adelgazar | L |
 | D-43 | Frontend | `mensajeDeError` y `errorDelOperador` repiten el mismo *cast* | Dejar | S |
-| D-44 | Docs | `docs/CERTIFICACIONES.md` describe como vigentes tablas `cert_*` que la migración 225 movió a `aud_*` (se contradice dos líneas más arriba) | Unificar | S |
+| D-44 ✅ | Docs | `docs/CERTIFICACIONES.md` describe como vigentes tablas `cert_*` que la migración 225 movió a `aud_*` (se contradice dos líneas más arriba) | Unificar | S |
 
 ---
 
@@ -153,6 +161,30 @@ Es el paso 2, ya planificado (P0-P4) con decisiones D1-D5 pendientes del usuario
 
 **Recomendación:** unificar, empezando por tareas, donde el doble hilo es un fallo visible.
 
+**✅ hecho (30-11-2026, sin probar).** Medido de nuevo antes de tocar: igual que arriba (`task_comments` 2 ficheros,
+`threaded_comments` 3 más la semilla, `wiki_comments` 1; el detalle del ticket mezclaba los hilos de `threaded_comments`
+como **públicos** y con autor «Usuario»). Hecho:
+- **Tareas**: un solo hilo, `threaded_comments` (`entity_type = "task"`). `POST /tasks/{id}/comments` escribe ahí (con
+  sus menciones, como el hilo) y `Task.comments` (lo que devuelve `TaskOut`) lo lee; `/epics/comments` ve lo mismo.
+  `TaskComment` retirado; `ThreadedComment` gana `author`, `task_id`/`author_id` de lectura y `origen`.
+- **Wiki**: `wiki_comments` → hilo `"wiki_page"` (mismos ids, con respuestas). Las rutas `/epics/wiki/pages/{id}/comments`
+  y `/epics/wiki/comments/{id}/resolve` no cambian; ahora exigen ver la página (antes, comentar o resolver no la miraba).
+- **Tickets**: el hilo es solo `sd_ticket_comments`. Las filas de ticket de `threaded_comments` pasan allí como **notas
+  internas** (las borradas, retiradas); `/epics/comments` con `entity_type=ticket` lee y escribe notas internas (sin
+  respuestas: 422 `hilo_ticket_sin_respuestas`); `ticket_read_service` ya no mezcla nada. La semilla ya no crea hilos de
+  ticket.
+- Borrar de verdad una tarea, página, épica o proyecto borra su hilo (escucha `after_delete`; antes había clave ajena
+  en `task_comments`/`wiki_comments`).
+- **No se fuerzan** (medido): `demand_comments` (autor del portal de clientes `author_client_id` → `client_users`, fase
+  del expediente y `internal`: meterlo en el hilo exige tres columnas que solo usa la demanda) y `dashboard_comments`
+  (se ancla a un `dashboard_key` + `widget_id` de texto, no a una fila, y lleva `resolved_at/resolved_by` propios, con
+  su RGPD en `bi_collaboration_service/rgpd.py`). Las notas de presupuesto y de retro no son hilos (como decía la ficha).
+- Migración 229 (copia con los mismos ids, comprobación fila a fila, borra `task_comments` y `wiki_comments`; deshacer
+  real). GRC: auditoría y supresión RGPD sin cambios (la supresión es genérica por columnas de identidad; el autor sigue
+  siendo un id de `users`); ni `task_comments` ni `wiki_comments` tenían retención ni bloqueo legal propios; el ámbito de
+  lectura de cada hilo es el de su entidad (`exigir_lectura_de_hilo`). BPM: sin cambio de proceso.
+- Tests: `tests/test_duplicados_bloque_3.py`.
+
 ### D-03. Campos personalizados
 
 **Qué:**
@@ -173,6 +205,17 @@ en dos tablas. Los informes y el motor analítico solo verán uno de los dos.
 **Esfuerzo:** S-M, con migración.
 
 **Recomendación:** unificar.
+
+**✅ hecho (30-11-2026, sin probar).** Medido de nuevo: igual. Se queda `custom_fields` (+ `project_id` con FK a
+`projects` y `show_in_list`); `project_custom_fields`/`project_custom_field_values` → `custom_fields` (`entity = "task"`)
+/ `custom_field_values` (`entity_id` = la tarea) con los mismos ids (migración 229). `custom_fields_service` (rutas
+`/custom-fields/{project_id}…`, sin cambios) trabaja sobre la tabla única: la lista del proyecto trae también los
+campos de tarea **de la empresa** (`de_empresa`, de solo lectura en la pantalla del proyecto, etiqueta «De la
+empresa»), la clave no puede chocar con ellos, guardar valores solo acepta campos que valen en ese proyecto y borrar es
+baja lógica (antes se perdían los valores). Ajustes (`/advanced-config/custom-fields`) solo ve y toca los de la
+empresa. Así los informes y el motor analítico leen un solo sitio. GRC: sin datos personales nuevos; privilegios sin
+cambios (proyecto: `proyectos.dirigir`; empresa: `org.administrar`). BPM: sin cambio. Tests:
+`tests/test_duplicados_bloque_3.py`.
 
 ### D-04. Calendarios SLA y festivos
 
@@ -197,6 +240,26 @@ en dos tablas. Los informes y el motor analítico solo verán uno de los dos.
 **Esfuerzo:** S (retirar) o M (heredar festivos). Migración: sí, `DROP` con copia previa.
 
 **Recomendación:** unificar.
+
+**✅ hecho (30-11-2026, sin probar).** Medido de nuevo: `sla_schedules` sigue sin pantalla (0 usos en `frontend/src`).
+`sla_schedules`/`sla_holidays` → `sla_calendars`/`sla_calendar_holidays` con los mismos ids (migración 229; `work_days`
+JSON → CSV, horas → «HH:MM», sin horas 09:00-17:00 que era lo que calculaba; columnas nuevas `is_default`, `origen` y
+`country`). Las 5 rutas `/bookings/sla-schedules*` quedan como **alias documentados** (`deprecated`) sobre los
+calendarios del motor, con la misma respuesta; el vencimiento lo calcula ya el motor SLA (`sumar_horas_sla`: zona y
+minutos, que el cálculo propio ignoraba). Semilla `v13` sin `sla_schedules`. Borrar un festivo por el alias es baja
+lógica, como en la pantalla. **Pendiente de producto (no se fuerza):** si los festivos de `holidays` (Ajustes →
+calendario laboral) deben contar en el SLA; hoy el SLA cuenta los de los calendarios SLA y los «festivos generales»
+(`applies_to_all`). GRC: sin datos personales; privilegios de las rutas sin cambios. Tests:
+`tests/test_duplicados_bloque_3.py`.
+
+**✅ resto hecho (30-11-2026, sin probar; decidido por el usuario).** Los festivos de la empresa (`holidays`, Ajustes ›
+calendario laboral, los de toda ella: sin sede ni `applies_to`) cuentan como no laborables en el SLA **por defecto**:
+`sla_service.festivos_de_empresa`, el mismo criterio que el calendario de empresa del planificador. Cada calendario SLA
+tiene la opción **Contar los festivos de la empresa** (`sla_calendars.cuenta_festivos_empresa`, `NOT NULL`, por
+defecto verdadero; migración 232) para no contarlos. Con horario propio o sin política cuentan siempre. La
+comprobación de un día de la pantalla usa el mismo criterio (devuelve `company_holiday`). Nunca se mezclan los de otra
+empresa. **Cambio visible:** un vencimiento que cruce un festivo de Ajustes se alarga ese día. GRC: sin datos
+personales; privilegios de la pantalla sin cambios (`sd.disenar_flujos`). Tests: `tests/test_duplicados_dudosos.py`.
 
 ### D-05. Numeración de códigos
 
@@ -223,6 +286,28 @@ en M37.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Una sola función de numeración, `numbering._numerar`, con dos envoltorios (`next_numbered_code` y
+`siguiente_codigo`). Secuencia por (empresa, entidad) bloqueada hasta el commit, que **arranca en el mayor número ya
+usado** de la entidad en la empresa y **salta cualquier código ocupado** (filas a mano, semillas, importaciones);
+respeta la configuración de la empresa (prefijo, relleno, año, reinicio anual). Registro de la tabla de cada entidad
+en `CODIGO_DE_ENTIDAD`. Arregla el **500 de «Certificaciones › contecflow como proveedor»** (PRJ-0001 sembrado y
+secuencia nueva en 0), que afectaba a todas las altas de proyecto.
+- Pasan a la común: tickets, problemas, KB y CI (`sla_service._siguiente_numero`), subcontratas (`next_sub_code`,
+  antes `max(code)` de texto), sprints (antes `max(number)+1`), proyectos al convertir una oportunidad
+  (`bookings_service/pipeline_e_informes.py`, antes «último + 1» con 3 cifras), proyectos sin código del importador
+  CSV (antes `IMP-{posición}`), tareas creadas desde el chat (antes `CHAT-` al azar) y Certificaciones (CERT, NIS2, y
+  AUD/HAL por la de Auditorías: la copia de Certificaciones contaba solo su subclase y podía repetir códigos).
+- Entidades cubiertas (medidas): proyecto, tarea, factura, CR de proyecto, entregable, contrato, orden de trabajo,
+  oportunidad, riesgo, gasto, demanda, cambio ITIL, incidente mayor, lección, PIR, ticket, problema, KB, CI,
+  subcontrata, peticiones del portal (FR, CR, UAT), cargo interno, sprint, programa y NIS2 de Certificaciones.
+- **No hecho:** `auditorias/datos.siguiente_codigo` (AUD, HAL, PRA, PLA) sigue con `count()+1`: es zona de Auditorías
+  F1 en curso y el cambio se denegó. Queda anotado como excepción en el vigilante; son pocas líneas (ver
+  [NUMERACION.md](../NUMERACION.md) §5).
+- Sin migración: la regla «arranca en el mayor» siembra cada secuencia la primera vez.
+- Doc: [NUMERACION.md](../NUMERACION.md). Tests: `tests/test_duplicados_bloques_1_y_2.py` (PRJ-0001 sin secuencia →
+  PRJ-0002, ocupado → se salta, dos empresas, `siguiente_codigo`, y el vigilante de `max()+1`/`count()+1`/
+  `PREFIJO-{n:04d}` fuera de `numbering`).
 ### D-06. Altas de imputaciones
 
 **Qué:**
@@ -246,6 +331,15 @@ del alta con el límite propio como parámetro.
 
 **Recomendación:** unificar. Es el de más riesgo de los pequeños.
 
+
+**✅ hecho (30-11-2026, sin probar).** El importador CSV de imputaciones pasa cada fila por `crear_imputacion_validada` (la misma puerta que el
+formulario, el cronómetro, Slack, bots y voz), validada como la persona dueña de las horas: cierre de periodo, fecha
+futura, pertenencia al proyecto, tarifa, topes diario y semanal, duplicados, horas extra, `cost_amount` y
+`hourly_rate_snapshot`, y la hoja semanal que va a aprobación. Una regla incumplida rechaza solo esa fila (con su
+`code` en el detalle del trabajo). Usuario y proyecto se buscan acotados a la empresa de quien importa. El tope diario
+es uno: `alta.comprobar_tope_diario` (`TOPE_DIARIO_HORAS = 24`), que usan el alta y el cronómetro (antes copia propia).
+`crear_imputacion_validada` acepta `work_type`. **Cambio visible (es el arreglo):** filas que antes entraban sin
+control ahora se rechazan. Tests en `tests/test_duplicados_bloques_1_y_2.py`.
 ### D-07. `task_service.py` frente a `tasks/`
 
 **Qué:** 5 funciones con el mismo nombre en los dos sitios: `get_project_member_ids`, `get_task_by_id`,
@@ -265,6 +359,13 @@ del alta con el límite propio como parámetro.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Las cinco consultas viven solo en `tasks/queries.py`; `task_service` las reexporta (mismo objeto, lo
+vigila `tests/test_dominio_de_tareas_una_sola_vez.py`). Había una **tercera copia** de `get_project_member_ids` en
+`semantic_engine_service`, que ahora delega. La firma que queda es `(db, project_id)` (el endpoint de tareas que usaba
+`(project_id, db)` se ajustó) y conserva el filtro de miembros activos, que solo tenía una de las copias:
+`semantic_engine` ya no propone a miembros dados de baja. `get_task_by_id` conserva el acotado por empresa como
+parámetro. De paso: `task_service` usaba `logger` sin definirlo en `_registrar_sugerencia_de_alta`.
 ### D-08. Routers montados dos veces y rutas obsoletas
 
 **Qué:**
@@ -302,6 +403,16 @@ Hay además alias de compatibilidad:
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Un prefijo por router: `/automations` y los montajes sin prefijo de IA (`/ai/…`, `/contracts-ai`,
+`/voice/…`, `/smart-schedule`…). El frontend dejó de llamar a `/ai-modules/…` (7 llamadas) y **se arregló un fallo**:
+`autoWorkflowsApi.list` pedía `/automation-workflows`, que era el segundo montaje de las *reglas*, y la lista de
+flujos de Enterprise salía con reglas; ahora pide `/billing-reports/automation-workflows`. `/automation-workflows`,
+`/ai-modules`, `/ai-chat`, las 14 rutas `deprecated` de `advanced_config` y los alias «compat» de `change_rollout`,
+`incident_assignment` y `bi_gdpr` quedan como **alias obsoletos fuera de OpenAPI** (siguen respondiendo, por si los
+usa un integrador externo): [RUTAS_OBSOLETAS.md](../integraciones/RUTAS_OBSOLETAS.md). Fuera del frontend los
+métodos muertos de `advancedConfigApi` para esas rutas. `RateTableIn/RateEntryIn` de `advanced_config` no son copia
+exacta (moneda frente a escalado y notas): se van cuando se retire el alias.
 ### D-09. Esquemas Pydantic duplicados
 
 **Qué:**
@@ -323,6 +434,10 @@ ni `schemas.nps`. La copia de `app/schemas` está muerta.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** `sprints.py`, `portfolio.py` y `nps.py` importan sus esquemas de `app/schemas` (también
+`AddTasksToSprint` y `HealthSnapshotCreate`, que estaban igual de repetidos). Mismos campos; OpenAPI gana las
+descripciones. `RateTableIn/RateEntryIn`: ver D-08.
 ### D-10. Dos `settingsApi` en el frontend
 
 **Qué:**
@@ -339,6 +454,10 @@ ni `schemas.nps`. La copia de `app/schemas` está muerta.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Un solo módulo, `services/api/settings.ts`, con `settingsApi` y `advancedConfigApi` (no compartían
+nombres de método); `services/settingsApi.ts` borrado y sus 18 importadores pasados; fuera el alias
+`ajustesGeneralesApi`.
 ### D-11. Nivelación de carga
 
 **Qué:**
@@ -356,6 +475,12 @@ quedar si tienen llamante; hay que comprobarlo al hacerlo.
 
 **Recomendación:** unificar (borrar lo viejo).
 
+
+**✅ hecho (30-11-2026, sin probar).** **Medido al hacerlo: no es el mismo cálculo.** `/bookings/gantt-leveling` propone mover *reservas*
+(`Booking`); el planificador mueve *tareas* dentro de su holgura con CPM y calendario. No se puede delegar uno en el
+otro. Como la ruta vieja no la llama nadie, queda **obsoleta y fuera de OpenAPI** (alias por si la usa un externo,
+[RUTAS_OBSOLETAS.md](../integraciones/RUTAS_OBSOLETAS.md)); la nivelación de la herramienta es la del planificador.
+`get_booking_conflicts` tiene llamante (`/bookings/conflicts`) y se queda.
 ### D-12. Programadores de informes: lo que queda
 
 **Ya unificado:** los dos usan la tabla `scheduled_reports` (los programas de BI tienen `report_type="informe"`,
@@ -406,6 +531,14 @@ configuración y el registro. Se renombra el homónimo.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** `integrations` es la única API de mensajería: `send_slack_message`, `send_slack_payload` (Block Kit
+montado), `send_slack_with_config` (la de `SlackConfig`, antes `slack_service.send_slack_message`: **el homónimo con
+otra firma ya no existe**), `send_teams_message` y `send_teams_card` (tarjeta montada). Pasan por ella los informes
+programados, las entregas de BI (Slack y la Adaptive Card de Teams), el endpoint de Block Kit y los dos avisos de
+Teams de M365 (antes `cliente_httpx` propio). `slack_service` queda para configuración y registro. Mismos cuerpos de
+mensaje. `service_desk/canal_slack.py` **no es duplicado**: es la Web API del bot (hilos, `ts`, interacciones), no
+un webhook de entrada. Vigilante en `tests/test_duplicados_bloques_1_y_2.py`.
 ### D-14. Service Desk: funciones gemelas
 
 **Qué (medido):**
@@ -430,6 +563,36 @@ copias.
 **Esfuerzo:** M-L, sin migración.
 
 **Recomendación:** unificar por función, de una en una. Es zona de service desk: coordinar con quien la lleve.
+
+**✅ hecho (30-11-2026, sin probar; sin migración).** Medido otra vez antes de tocar:
+- **Asignación: un orquestador** (`service_desk/asignacion.py`: `candidatos`, `elegir`, `mejor_del_ranking`). Orden:
+  reglas (ya corrían antes, en el alta) → semántico si la empresa lo activa → enrutado por datos
+  (`ml_routing_service`, que incluye la carga). Lo usan el alta, «Auto-asignar»/«Asignación inteligente», la
+  recomendación y la explicación de la IA. **Arreglos:** el botón y la recomendación no miraban el semántico (el mismo
+  ticket podía ir a dos agentes); la recomendación sin grupo leía los agentes de **todas** las empresas; la
+  explicación usaba un cuarto puntuador (`workload_service.score_agent_for_ticket`, 40/30/30, borrado) que ordenaba
+  distinto. `routing_rule_service` (reglas) se queda: es la estrategia 1, no un duplicado.
+- **Auto-resolución: una confianza** (`ai_auto_resolution_service.confianza_de_auto_resolucion`: KB 60 % + éxito
+  histórico 40 %) y **una guarda** (`bloqueo_de_auto_resolucion`: P1 o posible incidente de seguridad).
+  `incident_intelligence_service.score_auto_resolution` delega (mismo umbral de la empresa, `threshold_auto`), así que
+  el agente de playbooks y la explicación ven la cifra con la que decide la IA. **Arreglo:** la IA podía resolver sola
+  un P1 o un posible phishing. **Cambio visible:** la confianza del agente de playbooks ya no suma un 30 % por
+  prioridad (era otra fórmula), así que resolverá solo algo menos; la explicación enseña el umbral de la empresa (antes
+  85 fijo). IA (texto propuesto) y playbooks (pasos deterministas) **siguen siendo dos estrategias**: unirlas en una
+  sería peor (no hacen lo mismo). `auto_resolucion_operaciones.py` **no era duplicado**: es la capa de transacción
+  del endpoint (auditoría #21).
+- **Blast radius: un recorrido** (`cmdb_relation_service.get_ci_impact_payload`, acotado al usuario).
+  `cmdb_3d_service.calculate_blast_radius` solo da la forma 3D. **Arreglo:** recorría un grafo de 200 CI por nombre
+  (con más CI, los de detrás no salían) y un CI inexistente daba vacío; ahora 404 y resultado completo.
+- **RCA: ya era una.** `problem_management_service.suggest_root_cause` delega en
+  `problem_service.suggest_rca_from_ai`; las ayudas del asistente RCA (`rca_wizard_service`) piden otra cosa (pista
+  por paso y clasificación de lo respondido). No se toca.
+- **Riesgo de un cambio: una puntuación** (`change_impact_service.riesgo.score_change_risk`). `/changes/{id}/assess-risk`
+  guarda con `score_and_persist` (puntuación, informe de impacto y ventana, como el CAB) y la IA añade su lectura en
+  `impact_analysis_json.ai_assessment`; su `risk_score` es el de reglas (`ai_risk_score` queda de referencia).
+  **Arreglo:** la IA escribía su cifra en `auto_risk_score` y machacaba el informe de impacto del CAB.
+- Tests: `tests/test_duplicados_bloque_4.py` (D-14). Doc: [SERVICE_DESK.md](../SERVICE_DESK.md) §«Una función por
+  capacidad». BPM: descripciones de *Gestión de incidentes* y *Gestión de cambios* (es/en/zh).
 
 ### D-15. Bitácoras de auditoría y accesos
 
@@ -466,6 +629,33 @@ Historiales por entidad: `sd_ticket_history` (8) **y** `sd_ticket_events` (4) en
 
 **Recomendación:** unificar en parte (las de 0-1 uso).
 
+**✅ hecho (30-11-2026, sin probar; migración `230_bitacoras_en_auditoria_comun`).** Medido otra vez, tabla a tabla
+(el conteo de la ficha contaba por nombre de tabla; por clase sale distinto):
+
+| Tabla | Qué es de verdad | Decisión |
+|---|---|---|
+| `settings_audit_log` | Quién cambió qué ajuste o credencial (con huella de los secretos) | **A `audit_logs`** (`settings.runtime`/`settings.integration`) |
+| `grc_audit_log` | Cambios de permisos, SoD, aprobaciones críticas | **A `audit_logs`** (`grc`, gravedad en `metadata`) |
+| `portal_conversation_audits` | Acciones del chat del portal (descargas, ediciones, llamadas) | **A `audit_logs`** (`portal_conversation`). Además se **borraba en cascada** con la conversación |
+| `policy_audit_log` | **No tenía 0 usos**: la clase `PolicyAudit` la usa `services/abac.py` (15 sitios). Es el registro de **cada decisión** ABAC (permitir/denegar) con sus estadísticas | Se queda: registro de ejecución de alto volumen; meterlo en la cadena serializaría cada comprobación de acceso con el candado por empresa |
+| `ai_guardrail_audit_logs` | Una fila por **cada evaluación** de guardarraíl de cada llamada a la IA, con métricas | Se queda: registro de ejecución (mismo motivo); no guarda contenido |
+| `financial_approval_audit_logs` | Línea de tiempo de cada solicitud de aprobación (paso, decisión), que leen la analítica y horas extra | Se queda: historial de negocio de la solicitud; va con D-01 (motores al BPM) |
+| `collaboration_audit_events` | Accesos y acciones del chat interno, **con su propia cadena de hash** | Se queda (ya íntegra) |
+| `aud_accesos_registro` | Accesos de externos a una auditoría (módulo Auditorías) | Se queda (registro de acceso; zona de Auditorías) |
+| `document_access_logs` | Accesos a documentos (gestor documental) | Se queda (registro de acceso; zona del gestor) |
+| `sd_ticket_history` / `sd_ticket_events` | Historial del ticket / **bandeja de salida** de avisos (outbox con `processed_at`) | No es el mismo hecho: se quedan |
+
+La migración copia el histórico como **bloque marcado** (`metadata.importado_de`, `id_original`, `bloque`; id uuid5
+determinista, idempotente), lo encadena **detrás** de la cabeza de cada empresa sin reescribir la cadena (comprueba que
+la cabeza previa sigue igual y que el bloque cuelga de ella), compara fila a fila y solo entonces borra las tres
+tablas; si algo no cuadra para (`MigracionNoCuadra`) sin borrar. Deshacer real: recrea las tablas y copia de vuelta
+todo lo de esos `resource` (las filas de `audit_logs` se quedan: son de solo añadir). **RGPD y retención:** lo movido
+pasa a la regla de `audit_logs` (evidencia: fuera de la retención, triggers de solo añadir, solo se borra en la purga
+de la empresa); no se copian nombres (el actor va por `user_id`, que se anula al borrar el usuario; del cliente del
+portal solo su id seudónimo). **Cambios visibles:** ninguno en las pantallas (misma forma en `/settings/audit-log` y
+`/grc/audit-log`); el rastro del chat del portal ya no desaparece al borrar la conversación. Tests:
+`tests/test_duplicados_bloque_4.py` (D-15) y los ajustados de GRC y del chat del portal.
+
 ### D-16. Credenciales de integraciones
 
 **Qué:**
@@ -489,6 +679,29 @@ configuración no secreta y una referencia.
 
 **Recomendación:** unificar.
 
+**⏸ no se fuerza (30-11-2026).** Medido de nuevo antes de tocar:
+- El cifrado y la **rotación de la clave** ya son comunes: `key_management._secretos_a_recifrar` recorre 20 almacenes
+  (`integration_credentials`, `integration_configs.access_token/refresh_token/config`, `slack_configs.bot_token`,
+  `sd_jira_configs.jira_api_token_enc`, `app_settings` sensibles, `collaboration_integrations`, …). La premisa «la
+  rotación solo existe en `integration_credentials`» ya no es cierta.
+- `integration_credentials` es una fila por (empresa, proveedor, campo); `sd_jira_configs` e `integration_configs`
+  admiten **varias conexiones por empresa** (por nombre o tipo). Mover sus secretos exige inventar claves por
+  instancia y tocar ~25 ficheros y sus tests sin ganar seguridad (los secretos ya están cifrados y rotan).
+- Jira ya es una sola configuración (`jira_service`, migraciones 159 y 161).
+- Lo que sí es duplicado real: Slack guarda el token del bot y la URL del webhook en `slack_configs` **y** en la
+  credencial `slack.*`. Está en la zona de D-13 (Slack/Teams, otro trabajo en curso): se hace junto con él, no aquí.
+
+**✅ resto Slack hecho (30-11-2026, sin probar).** Una sola fuente para los secretos de Slack/Teams: la credencial
+cifrada de la empresa (`integration_credentials`: `slack.bot_token`, `slack.webhook_url` y, para Teams,
+`microsoft.teams_webhook`), la que ya leían el canal de Slack del service desk y los avisos de cambios. `slack_configs`
+se queda con lo no secreto (plataforma, espacio, canal por defecto, suscripciones). El formulario
+(`POST /slack/config`) escribe en la credencial con `set_credential` (auditoría del cambio y guardia SSRF de la URL al
+guardar, que antes no había); el envío (`integrations.send_slack_with_config`) y `get_slack_webhook_url` leen
+`slack_service.secreto_de` (la de SU empresa, sin caer a otra). Migración 232: copia y comprueba; si la empresa ya
+tenía la credencial con **otro** valor, no la pisa y **no borra** las columnas (queda en el registro). La rotación de
+clave ya no recorre `slack_configs.bot_token` (no existe). **Cambio visible:** `GET /slack/config` añade
+`has_webhook`. Tests: `tests/test_duplicados_dudosos.py` (y adaptados los de rotación, ámbito y cifrado).
+
 ### D-17. Webhooks
 
 **Qué:**
@@ -501,6 +714,14 @@ configuración no secreta y una referencia.
 **Esfuerzo:** M, con migración.
 
 **Recomendación:** unificar los salientes.
+
+**⏸ no se fuerza (30-11-2026).** Medido de nuevo: los webhooks **salientes** del chat ya se retiraron el 22-11-2026
+(A23, «fantasma 3»): `collaboration/webhooks.create_webhook` rechaza `direction != "incoming"` con 422
+`webhook_saliente_no_disponible` y nada los entregaba nunca. `collaboration_webhooks` guarda hoy solo webhooks
+**entrantes** a un canal del chat (secreto por huella SHA-256, cuota, bot puente): otro concepto, como
+`webhook_triggers`. El saliente ya es uno (`webhooks` + `webhook_deliveries`, con reintentos y cortacircuitos). Pasar las
+filas salientes antiguas a `webhooks` exigiría eventos `collaboration.*` que no existen ni emite nadie y activaría
+envíos de mensajes del chat a URLs externas que nunca se enviaron (RGPD): peor que dejarlas inertes.
 
 ### D-18. CAB y cambios
 
@@ -544,6 +765,21 @@ exactamente la fase P3 de FLUJOS_EN_BPM.md.
 
 **Recomendación:** dudoso. Necesita decisión de producto.
 
+**⏸ no se unifica (30-11-2026).** Medido de nuevo:
+- **Maestros: ya están enlazados.** `subcontractors.alm_vendor_id` (migración 189) se elige en la ficha del proveedor
+  (Clasificación) y lo usan `proveedores/referencias.py` y el catálogo de software (`sw_products.alm_vendor_id`). Son
+  conceptos distintos: `alm_vendors` es el fabricante o vendedor de licencias y activos (categoría, soporte, nº de
+  cliente; de él cuelgan contratos, licencias y activos, 8 ficheros) y `subcontractors` es el tercero que trabaja para
+  la empresa (personas, tarifas, asignaciones, portal, ciclo de vida, 17 ficheros). Fusionarlos mueve 3 claves ajenas
+  de ALM y ~25 ficheros sin dar nada que el enlace no dé ya (el CIF duplicado se evita enlazando).
+- **Evaluaciones: tres preguntas distintas.** `vendor_scores`: desempeño periódico del fabricante (SLA, calidad,
+  precio; 1 fichero). `supplier_risk_assessments`: riesgo y diligencia debida del proveedor (criterios 1-5, nivel en la
+  ficha, avisos y controles GRC). `cert_proveedores`: si el proveedor entra en el alcance de un programa de
+  certificación (criticidad, resultado), que su propio servicio declara enlazado a la evaluación de Proveedores.
+- La convergencia ya está planificada en [AUDITORIAS.md](AUDITORIAS.md): la nota de la auditoría de proveedor alimenta
+  `supplier_risk_assessments` (F5) y el formulario de riesgo de proveedor pasa al motor común (F7). Hacerlo aquí
+  pisaría ese plan.
+
 ### D-20. Vistas guardadas
 
 **Qué:**
@@ -557,6 +793,16 @@ exactamente la fase P3 de FLUJOS_EN_BPM.md.
 **Esfuerzo:** S, con migración.
 
 **Recomendación:** unificar.
+
+**✅ hecho (30-11-2026, sin probar).** Medido de nuevo: igual (`SavedVulnView` 1 fichero, `CollaborationSavedSearch` 1).
+`saved_filters` es la tabla única; el ámbito es su `entity_type` (`cmdb_software`, `colaboracion`), sin columna nueva.
+`sw_saved_views` → `config` {`surface`, `group_by`, `filters`, `columns`}, `owner_user_id` → `created_by`, `shared` →
+`is_shared`; `collaboration_saved_searches` → `nql_query` = texto y `config` {`parsed`, `is_pinned`, `use_count`,
+`last_used_at`}, siempre privadas (migración 229, mismos ids). Misma API y misma respuesta (`/risk/views`,
+`/collaboration/search/saved`); `/epics/filters` y las vistas de Tareas no ven esos ámbitos (ni se pueden crear desde
+allí). Borrado físico en los dos, como antes (minimización). GRC: la auditoría de las vistas compartidas de
+vulnerabilidades sigue igual (`sw_saved_view`); al borrar de verdad a una persona sus vistas quedan con `created_by`
+NULL (antes `CASCADE`), invisibles salvo las compartidas. Tests: `tests/test_duplicados_bloque_3.py`.
 
 ### D-21. Coste anual de ALM
 
@@ -575,6 +821,13 @@ porque la aprobación puede no saltar cuando debería.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Un cálculo: `alm_costes.coste_anual_estimado` (regla de `alm_costes`: cuota o parte del contrato,
+amortización de perpetuas, reparto por asientos; activos por amortización anual y renting) **convertido a la moneda de
+la empresa** con la conversión común `alm_costes.en_moneda_de_empresa`, que también usa el panel
+(`alm_service.coste_anual_vigente`). `alm_asignaciones._coste_anual_estimado` delega. **Cambio visible (es el
+arreglo):** el `amount` del flujo de aprobación va en la moneda de la empresa, así que el umbral salta cuando debe.
+El panel (total vigente) y `lineas` (por periodo) responden a otra pregunta y comparten ya la regla y la conversión.
 ### D-22. Exportación PDF, Excel y CSV
 
 **PDF:** 10 generadores con ReportLab.
@@ -601,6 +854,14 @@ de él:
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** Todo `csv.writer` y `Workbook(` de exportación pasan por `analitica/salida/exportar.py`
+(`csv_texto`, `libro_xlsx`, `a_bytes`): cargos internos (`;`), presupuestos (comillas), CMDB de software,
+recertificación, Excel de gastos y de BI. Los PDF del cuaderno y del resumen ejecutivo de demanda llevan la marca
+común (`_pdf_marca.marco_de_marca`). `report_pdf_service` absorbe `report_pdf` (queda como reexportación).
+`cmdb_software/riesgo/informes.py` **no era duplicado** (sus bloques los maqueta `report_pdf_service`, que ya lleva la
+marca). **Cambios visibles:** cabeceras de Excel de gastos y BI con el estilo común; PDF de cuaderno y resumen
+ejecutivo con cabecera y pie de marca. Vigilante: `tests/test_exportacion_unica.py`.
 ### D-23. Restos de BI (comprobado, aunque BI ya está unificado)
 
 **Qué:**
@@ -616,6 +877,13 @@ de él:
 
 **Recomendación:** unificar (es cerrar F5 del motor analítico).
 
+
+**✅ hecho (30-11-2026, sin probar).** `bi_intelligence_service.ml_forecast_prophet` usa la previsión única
+(`explicar/proyeccion.proyectar_serie`, Prophet si está; si no, Holt) con sus bandas comunes; el motor se informa como
+`prophet` o `<método>_fallback`. Las alertas inteligentes (`bi_smart_alerts/statistics`) toman el z y el z robusto de
+`explicar/anomalias` (`z_frente_a`, `z_robusto_frente_a`, nuevos y con la misma aritmética). **Cambio visible:** la
+previsión de series de BI usa estacionalidad aditiva y bandas ±1,96·σ (antes multiplicativa y bandas del modelo; sin
+Prophet, Holt en vez de regresión con ±15 %).
 ### D-24. Tercer planificador en la API
 
 **Qué:** `collaboration/_scheduler.py` es un bucle `asyncio` en cada proceso de la API (`while True`, cada 30 s,
@@ -635,6 +903,14 @@ de la observabilidad del worker.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** El tick de los flujos del diseñador SD (`workflow_engine.tick_waiting`) y la purga diaria de
+suscripciones push salen del bucle de la API y pasan al planificador común (beat, o el integrado sin Redis, que
+replica beat): `sd-flujos-esperas` y `colaboracion-purgar-suscripciones-push`. Nuevo
+`automatizaciones-cola-de-flujos` (cada minuto): **arregla** que los pasos siguientes a un `wait` de los flujos de
+automatización solo avanzaban al pulsar «procesar cola». En la API solo queda lo que es del proceso: publicar los
+mensajes programados en el bus de tiempo real de esa réplica y purgar su caché en memoria de URLs firmadas. Doc:
+[WORKER_TASKS.md](../WORKER_TASKS.md).
 ### D-25. Paginación
 
 **Qué:** `services/pagination_service.py` (5 ficheros, entre ellos `billing_reports/history_service.py`) frente a
@@ -646,6 +922,10 @@ de la observabilidad del worker.
 
 **Recomendación:** unificar.
 
+
+**✅ hecho (30-11-2026, sin probar).** `pagination_service.py` borrado. Sus 5 usuarios (alertas, Jira, historial de importaciones y flujos,
+avisos y KB del SD) usan `core/paginacion.paginar_y_exponer` (nuevo: `paginar` + `exponer` con `page`/`page_size`
+fijos; `ConCabeceras` vive ahí). Mismas cabeceras salvo `X-Total-Pages`, que no leía nadie.
 ### D-26. Etiquetas
 
 **Qué:**
@@ -657,6 +937,13 @@ de la observabilidad del worker.
 **Propuesta:** una tabla `tags` más `tag_links` polimórfica.
 
 **Recomendación:** dudoso. Wiki y documentos están en la zona del gestor documental (F4): decidirlo después de F4.
+
+**⏸ no se unifica (30-11-2026).** Medido de nuevo (9 ficheros): tres semánticas distintas. `notebook_tags` son
+etiquetas **personales y privadas** del cuaderno (dueño, clave, icono; las cubren su RGPD y su baja:
+`cuaderno/rgpd.py`, `db/cuaderno_baja.py`). `wiki_tags` + `wiki_page_tags` es un catálogo por espacio con color.
+`document_tags` es texto libre por documento (filtro del gestor). Una tabla polimórfica mezclaría etiquetas privadas
+con catálogos compartidos y obligaría a filtrar por dueño en cada lectura. Ninguna pantalla busca por etiqueta entre
+módulos y el índice común de conocimiento no usa etiquetas. El coste supera al beneficio.
 
 ### D-27. Adjuntos
 
@@ -679,6 +966,22 @@ Todo ello frente a `documents` + `document_versions`, que tienen permisos, etiqu
 **Recomendación:** dudoso. Es justo el terreno de [GESTOR_DOCUMENTAL.md](GESTOR_DOCUMENTAL.md): no tocar hasta que
 cierre F4. `alm_adjuntos` y `client_documents` (1 uso cada una) serían las primeras.
 
+**⏸ no se unifica (30-11-2026).** Medido de nuevo, con el gestor documental F0-F5 terminado; la premisa ya no se
+cumple:
+- `alm_adjuntos` ya **es** una tabla de enlace al gestor (`document_id NOT NULL` → `documents`).
+- Lo que llega por los canales del service desk se guarda como documento del ticket (`adjuntos_de_canal`).
+- Validación de contenido, antivirus, DLP y almacén son comunes (`app/core/uploads.py`, `collaboration.files.escanear`,
+  `collaboration._storage`). La retención y el bloqueo legal se declaran por tipo en el registro común
+  (`app/db/bloqueo_legal.py`: justificantes de gasto, documentos de proveedor, adjuntos del cuaderno y del chat del
+  portal).
+- Lo que queda son metadatos con semántica propia: el justificante de gasto (tipo para la política de gastos), el
+  adjunto privado del cuaderno, el de un mensaje de chat (solo lo ven los participantes; cuarentena), el certificado de
+  proveedor (caducidad, cobertura, verificación; `document_url` es una referencia, no un fichero) y `client_documents`,
+  publicación al cliente con evidencia de firma (IP, PDF firmado y su huella) y fuente propia del índice
+  (`conocimiento/fuentes/portal_documento.py`).
+- Pasarlos a `documents` cambiaría los permisos de datos sensibles (los de carpeta, heredados) sin ganar ningún
+  control.
+
 ### D-28. Notificaciones y alertas (datos)
 
 **Ya unificado:** el servicio (`services/notifications.py`, hallazgo 23).
@@ -693,6 +996,21 @@ cierre F4. `alm_adjuntos` y `client_documents` (1 uso cada una) serían las prim
 
 **Recomendación:** dudoso. Algunas alertas tienen estado propio (reconocida, resuelta) que la bandeja no tiene.
 
+**✅ en parte (30-11-2026, sin probar).** Medido de nuevo:
+- **`dashboard_notifications` → `notifications`: hecho.** Era una bandeja paralela que solo pintaba la pestaña
+  «Avisos» de un panel de BI y nunca la campana. Además, los eventos sin destinatario (comentario, versión, comentario
+  resuelto) se escribían pero **nadie los veía**: la lista filtraba siempre por destinatario. Ahora compartir o
+  retirar un panel a alguien avisa en la bandeja común (`notify_user`: campana, preferencias de aviso, WebSocket; título
+  traducible `bi_panel.aviso.*`; `resource = "bi_dashboard.<evento>"`, `resource_id` = clave del panel, que pasa de
+  36 a 120). La pestaña del panel y `/bi/collaboration/notifications` leen esas filas con la misma respuesta. Los
+  eventos sin destinatario ya no se escriben. Migración 232: mismos ids, comprobados; las filas sin destinatario no
+  caben en la bandeja y, si quedan, la tabla no se borra. GRC: la supresión RGPD y la retención de `notifications` ya
+  las cubren. Tests: `tests/test_duplicados_dudosos.py`.
+- **`collaboration_notifications` se queda:** también es la bandeja de los **clientes del portal**
+  (`avisos_del_portal`, campana del portal, `client_users`), y `notifications.user_id` es solo de personas internas.
+- **Las 6 tablas de alertas se quedan:** son registros con ciclo propio (reconocida, resuelta, deduplicación,
+  umbrales y escalado) que la bandeja no tiene; la bandeja es el aviso, no el registro de la alerta.
+
 ### D-29. Estados de tarea
 
 **Qué:**
@@ -702,6 +1020,15 @@ cierre F4. `alm_adjuntos` y `client_documents` (1 uso cada una) serían las prim
 
 **Recomendación:** dudoso. Puede ser una capa intencionada (defecto de empresa y excepción por proyecto). Si lo es,
 documentarlo; si no, `workflow_states` con `project_id` nullable.
+
+**⏸ no se unifica (30-11-2026): es una capa intencionada.** Medido: `custom_task_statuses` es el catálogo de la
+empresa (valor, etiqueta, color, orden, por defecto; Ajustes; `settings_service/catalogos.py`) para listas y tablero de
+todos los proyectos. `workflow_states` + `workflow_transitions` es el flujo **opcional** de un proyecto: transiciones
+permitidas, rol requerido y comentario obligatorio (`custom_fields_service`, 34 usos; también lo lee el BPM en
+`bpm/flujos/adaptadores.py`). Uno es la lista de estados; el otro, la máquina de estados de la excepción. Como en
+`custom_project_statuses` y `pipeline_stage_configs`. Anotado, no duplicado: `init_default_workflow` siembra 5 estados
+fijos (`todo`, `in_progress`, `in_review`, `done`, `blocked`, con textos traducidos) en vez de partir del catálogo de
+la empresa.
 
 ### D-30. IA: clientes y fachadas
 
@@ -718,6 +1045,17 @@ documentarlo; si no, `workflow_states` con `project_id` nullable.
 **Recomendación:** dudoso. Unificar el transporte HTTP (cabeceras, tiempos de espera, SSRF y reintentos) en
 `clientes.py` con un parámetro `tools` tiene valor. Las fachadas son de bajo valor.
 
+**✅ hecho (30-11-2026, sin probar).** Medido de nuevo: `ai_tools._post` ya pasaba por la puerta común (`clientes._http`,
+SSRF) y por `espera_de_ia`, pero repetía URL y cabeceras de las tres familias (versión de la API de Anthropic, clave de
+Gemini en cabecera, ruta `/chat/completions`), y la prueba de conexión (`integration_test_service`) tenía una cuarta
+copia de las de Anthropic. Ahora salen de un sitio: `clientes.destino_de`, `cabeceras_de`, `post_json` y
+`VERSION_API_ANTHROPIC`; los `_call_*`, los listados de modelos, el *tool use* del agente y la prueba los usan. Mismas
+peticiones; el error HTTP es `ConnectionError` (subclase de `Exception`) con el mismo texto. **Fachadas
+(`ai_chat_service`, `ai_modules_service`): ⏸ no se tocan**: 2 y 3 importadores y las sostienen los *monkeypatch* de
+los tests (auditoría 22-11 §7.15); quitarlas no cambia nada para el usuario. Vigilantes:
+`test_ESTRUCTURAL_ai_tools_sin_urls_ni_cabeceras_propias`, `test_ESTRUCTURAL_nadie_mas_escribe_la_version_de_anthropic`
+y el de `test_ia_una_puerta_2026_11.py` (ya sin `ai_tools` permitido).
+
 ### D-31. Similitud y embeddings
 
 **Ya unificado:** el servicio de vectores `conocimiento/vectores.py` (`codificar_uno`, `coseno`).
@@ -727,6 +1065,14 @@ documentarlo; si no, `workflow_states` con `project_id` nullable.
 - `semantic_classifier.py:173/195` `_vectorize` TF-IDF y `_cosine` (motor semántico propio, 1 021 l.).
 
 **Recomendación:** dudoso. Revisarlo después de F4 del gestor documental. Los coseno sí se pueden quitar ya (S).
+
+**✅ hecho (30-11-2026, sin probar).** Una similitud coseno: `conocimiento/vectores.coseno`
+(`semantic_classifier._cosine` e `incident_intelligence_service._cosine_similarity` delegan, misma aritmética; el
+nombre se queda porque lo usan el motor y sus tests). El respaldo de trigramas de la inteligencia de incidentes pasa al
+servicio de vectores (`vectores.trigramas`, `codificar_uno_o_trigramas`): determinista entre procesos, solo para
+comparar textos entre sí. **No era duplicado:** el TF-IDF de `semantic_classifier` es el modelo local de respaldo del
+propio servicio de vectores (`vectores.modelo_local` → `_get_model`). Vigilante:
+`test_ESTRUCTURAL_un_solo_coseno_en_la_app`. Doc: [DOCUMENTOS.md](../DOCUMENTOS.md) §22.
 
 ### D-32. Riesgo de proyecto
 
@@ -740,6 +1086,12 @@ documentarlo; si no, `workflow_states` con `project_id` nullable.
 
 **Recomendación:** dudoso. Dos lecturas (reglas e IA) pueden convivir si la pantalla las distingue. Revisar que no
 den semáforos contradictorios.
+
+**⏸ no se unifica (30-11-2026).** Medido: son dos preguntas distintas y la pantalla ya las separa en dos pestañas
+rotuladas: «Riesgo basado en señales» (reglas de plazo, presupuesto, alcance y recursos sobre 0-100 con los umbrales
+`RISK_LEVEL_*` de la empresa) y «Predicciones de IA» (probabilidad de desvío de coste y plazo aprendida del histórico,
+niveles por la escala común `app.core.escalas`, etiquetas propias `ml_nivel_*`). Que discrepen es información (estado
+actual frente a previsión), no incoherencia: fusionarlas quitaría una de las dos lecturas.
 
 ### D-33. `/documents` con 3 routers
 
@@ -774,6 +1126,11 @@ sin prefijo (`routers/delivery.py:98-102`). Funciona solo por el orden de regist
   SettingsIdiomasSection y PanelDeReporte (×2).
 - Unificar. S.
 
+**✅ hecho (30-11-2026, sin probar).** Los 17 sitios con ancla y `createObjectURL` usan `downloadBlob`, que ahora revoca la URL en
+el siguiente ciclo (en el mismo instante algunos navegadores cancelaban la descarga; el portal ya lo hacía). **No
+eran descargas de blob** (se quedan): `PanelDeReporte` (×2, `data:` de un `canvas`), la vista previa de
+`AdjuntoDelChat` y el `src` de audio de `AudioDeReunion` y `VoiceCommandModal`.
+
 **D-36. Diálogos propios.** `ui/Modal` se usa en 223 ficheros. Diálogos propios:
 - SmartScheduleModal:165
 - Layout:157 (atajos)
@@ -790,6 +1147,18 @@ sin prefijo (`routers/delivery.py:98-102`). Funciona solo por el orden de regist
 Unificar los modales; dejar la presentación de la Wiki y el popover. M. Encaja con la memoria «diseño siempre
 estándar: arreglar en el kit + vigilante».
 
+**✅ hecho (30-11-2026, sin probar).** Al `Modal` del kit (título, subtítulo, X, Esc, foco, aviso de cambios sin
+guardar y pie con `footer`/`PieDeModal`): SmartScheduleModal (`lg`), atajos de Layout (`sm`), VoiceCommandModal
+(`sm`), nueva conversación del portal (GovernedConversationsPiezas), detalle EVM (`lg`), panel de cartera
+(PortfolioPage, `lg`: era 960 px; la tabla se desplaza en horizontal, sin subir el cupo de `xl`), búsqueda y enlace
+del chat (BusquedaYEnlaces) y nueva conversación / añadir miembros del chat (ModalesDeConversacion). El detalle de un
+cambio (ChangeManagementTab) pasa al `Drawer` del kit (`lg`): antes no tenía Esc ni trampa de foco. Fuera 16 reglas
+CSS de capas y cajas propias. **Vigilante:** `dialogoPropio` en `frontend/scripts/kit/comprobarModales.mjs` (cupo
+`{}` en `kit-pendientes.json`): un `role="dialog"` nuevo fuera del kit falla. Se quedan, con su motivo en
+`DIALOGOS_PROPIOS_PERMITIDOS`: presentación de la Wiki, popover del planificador de recursos, bandeja de avisos
+(desplegable), panel flotante del chat, paleta ⌘K (GlobalSearch), menú de creación del portal y el propio
+`PortalModal` (kit del portal). Cuotas: ninguna sube.
+
 **D-37. Tipos repetidos.**
 - `Client` (`services/api/tipos.ts:15` y `ClientsPage.tsx:63`).
 - `Task` (`tareas/compartido.tsx:34`).
@@ -799,12 +1168,25 @@ estándar: arreglar en el kit + vigilante».
 
 Pasarlos a `services/api/tipos-*`. S-M.
 
+**✅ hecho (30-11-2026, sin probar; `tsc --noEmit` sin errores).** Una definición por tipo:
+`services/api/tipos.ts` tiene el `Client` completo (lista y ficha; `ClientsPage` solo exige `name`), `Resource` y
+`ResourceUser` (antes en `ResourcesPage`) y `Risk` (ProjectDetailPage usaba uno propio con un `severity` que el servidor
+no envía nunca: fuera). `tareas/compartido.tsx` deriva `Task` de `TaskListItem` (services/api/tasks.ts, el `TaskOut`
+del servidor) relajando solo lo que la pantalla maneja como texto, y `Sprint` es `Pick` del de `tipos.ts`. Los alias de
+`SprintsPage` (`TareaDeSprint`, `SprintDelProyecto`) **no eran duplicados**: son otra respuesta del servidor
+(`sprint_service.serialize_*`).
+
 **D-38. Moneda a mano.** `useFormatoMoneda` lo usan 57 ficheros. A mano:
 - `RevenuePage.tsx:195`
 - `dashboard/DashKit.tsx:372`
 - USD de IA: `AIHubPage.tsx:116` y `TraduccionSection.tsx:143`
 
 Los dos primeros pasan a `formatearMoneda`. Para los de IA, añadir una opción de decimales. S.
+
+**✅ hecho (30-11-2026, sin probar).** `RevenuePage` y `DashKit` delegan en `fmtCurrency`; los de IA usan
+`formatearMoneda(n, 'USD', { decimales: 4 })` (la opción ya existía). Diferencia mínima: `TraduccionSection` mostraba
+de 2 a 4 decimales y ahora 4 fijos, como `AIHubPage`. Ya no queda `Intl.NumberFormat` con moneda fuera de
+`utils/helpers.ts`.
 
 **D-39. Estado sin red.**
 - `hooks/useOnlineStatus.ts` (24 l., 1 usuario).
@@ -813,11 +1195,30 @@ Los dos primeros pasan a `formatearMoneda`. Para los de IA, añadir una opción 
 
 Una sola fuente. S.
 
+**✅ hecho (30-11-2026, sin probar).** `useOnlineStatus` es la fuente única de `navigator.onLine` y sus eventos;
+`useOfflineSync` y `cuaderno/useSinRed` la leen y conservan su API (el segundo mantiene sus escuchas solo para
+sincronizar al volver la red). Tests: `__tests__/hooks/useOnlineStatus.test.tsx`.
+
 **D-40. Redirecciones.** `App.tsx` tiene 14 `<Navigate>` de rutas antiguas. `/settings/workflows` y `/workflows` van
 al mismo sitio. Dudoso: quitarlas rompe marcadores de los usuarios. S.
 
+**⏸ no se unifica (30-11-2026).** Medido: 14 (12 `<Navigate>` en rutas y 2 componentes con parámetro, `/bi/:section` y
+`/bi/project/:projectId`). Todas llevan a una pantalla viva; quitarlas rompe marcadores y enlaces de correos antiguos.
+Las dos que van a `/settings/project-workflows` son dos rutas antiguas distintas, no un duplicado. No caben en una
+tabla única sin perder lo que hacen: unas piden sesión (`ProtectedRoute`), otra conserva la query (`RedirigirAAjustes`),
+dos llevan parámetro, y las de D7 ya tienen su tabla y sus tests (`pages/analitica/rutas.ts`). Las demás tienen su
+comentario con el motivo.
+
 **D-41. `EpicGanttPage`.** 322 l. con barras propias. `components/GanttChart.tsx` (744 l.) lo usan `GanttPage` y
 `ProjectsPage`. Dudoso: el roadmap de épicas tiene dependencias propias. M.
+
+**✅ hecho (30-11-2026, sin probar).** Medido: `GanttChart` ya pinta dependencias con su tipo, progreso, hoy, retraso y
+zoom; las «dependencias propias» del roadmap son las mismas cuatro (FS, SS, FF, relacionada). `EpicGanttPage` pinta
+ahora el Gantt común en solo lectura: cada épica es una fila (fechas, estado, progreso) y cada dependencia «B depende
+de A» es una flecha A → B con su símbolo. Se quedan el formulario y la lista de dependencias. Fuera las barras y
+flechas propias (que calculaban la altura de fila «aproximada») y 20 reglas CSS muertas (`kit_pendientes`:
+`espacioLiteral` baja de 8 a 7). **Cambio visible:** las barras van con el color del estado (el estándar), no con el
+color de la épica, que sigue en la lista de Épicas.
 
 **D-42. `PortalUI.tsx`.**
 - 487 l., 15 componentes, 18 importadores.
@@ -840,6 +1241,10 @@ manual de Certificaciones debería quedar como capítulo de Auditorías.
 
 Las parejas «propuesta + manual» (`propuestas/X.md` y `docs/X.md` para AUDITORIAS, CERTIFICACIONES y
 MOTOR_ANALITICO) **no** son duplicados: están enlazadas entre sí y cada una tiene su papel.
+
+**✅ hecho (30-11-2026, sin probar).** En `docs/CERTIFICACIONES.md` las cinco filas pasan a `aud_*` («antes `cert_*`», clase `Cert*`,
+`origen = 'certificacion'`), la nota de la migración 225 sale de en medio de la tabla y la retención y el registro de
+accesos nombran las tablas vigentes.
 
 ---
 

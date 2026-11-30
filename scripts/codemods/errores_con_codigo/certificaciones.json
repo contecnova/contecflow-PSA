@@ -149,6 +149,66 @@
    "es": "El auditor está bajo bloqueo legal: no se pueden suprimir sus datos",
    "en": "The auditor is under legal hold: their data cannot be erased",
    "zh": "该审核员处于法律保留状态：无法删除其数据"
+  },
+  "cert_marco_clave_reservada": {
+   "es": "La clave «{clave}» es de un marco de la plataforma: elige otra para tu marco",
+   "en": "The key «{clave}» belongs to a platform framework: choose another one for your framework",
+   "zh": "键「{clave}」属于平台框架：请为您的框架选择其他键"
+  },
+  "cert_marco_repetido": {
+   "es": "Ya hay un marco con la clave «{clave}»",
+   "en": "There is already a framework with the key «{clave}»",
+   "zh": "已存在键为「{clave}」的框架"
+  },
+  "cert_marco_nivel_en_uso": {
+   "es": "El nivel «{nivel}» lo usan correspondencias del marco: cámbialas antes de quitarlo",
+   "en": "The level «{nivel}» is used by mappings of the framework: change them before removing it",
+   "zh": "级别「{nivel}」正被该框架的映射使用：请先修改这些映射再删除"
+  },
+  "cert_marco_sembrado_no_se_borra": {
+   "es": "Los marcos de la plataforma no se borran: se pueden desactivar",
+   "en": "Platform frameworks cannot be deleted: they can be deactivated",
+   "zh": "平台框架不能删除：可以停用"
+  },
+  "cert_marco_en_uso": {
+   "es": "El marco se usa en un programa, una auditoría o un certificado: desactívalo en vez de borrarlo",
+   "en": "The framework is used in a programme, an audit or a certificate: deactivate it instead of deleting it",
+   "zh": "该框架已用于认证项目、审核或证书：请停用而不是删除"
+  },
+  "cert_marco_inactivo": {
+   "es": "El marco «{marco}» está desactivado",
+   "en": "The framework «{marco}» is deactivated",
+   "zh": "框架「{marco}」已停用"
+  },
+  "cert_correspondencia_marco_desconocido": {
+   "es": "No hay ningún marco «{marco}» en la biblioteca",
+   "en": "There is no framework «{marco}» in the library",
+   "zh": "库中没有框架「{marco}」"
+  },
+  "cert_correspondencia_sin_id": {
+   "es": "La correspondencia necesita el identificador del control en el marco",
+   "en": "The mapping needs the control identifier in the framework",
+   "zh": "映射需要该控制在框架中的标识符"
+  },
+  "cert_correspondencia_nivel_no_valido": {
+   "es": "El nivel «{nivel}» no es de los del marco «{marco}»",
+   "en": "The level «{nivel}» is not one of the levels of the framework «{marco}»",
+   "zh": "级别「{nivel}」不属于框架「{marco}」的级别"
+  },
+  "cert_correspondencia_repetida": {
+   "es": "El control ya corresponde a {id_control} de «{marco}»",
+   "en": "The control is already mapped to {id_control} of «{marco}»",
+   "zh": "该控制已映射到「{marco}」的 {id_control}"
+  },
+  "cert_control_clave_reservada": {
+   "es": "La clave «{clave}» es de un control de la plataforma: elige otra para tu control",
+   "en": "The key «{clave}» belongs to a platform control: choose another one for your control",
+   "zh": "键「{clave}」属于平台控制：请为您的控制选择其他键"
+  },
+  "cert_control_repetido": {
+   "es": "Ya hay un control con la clave «{clave}»",
+   "en": "There is already a control with the key «{clave}»",
+   "zh": "已存在键为「{clave}」的控制"
   }
  },
  "que": {
@@ -226,6 +286,11 @@
    "es": "plantilla de certificación",
    "en": "certification template",
    "zh": "认证模板"
+  },
+  "cert_marco": {
+   "es": "Marco",
+   "en": "Framework",
+   "zh": "框架"
   }
  }
 }

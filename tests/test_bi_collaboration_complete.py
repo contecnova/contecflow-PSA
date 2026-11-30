@@ -15,8 +15,9 @@ from app.models.bi_collaboration import (
     DashboardComment,
     DashboardShare,
     DashboardVersion,
-    DashboardNotification,
 )
+# D-28 (30-11-2026): los avisos de un panel viven en la bandeja común.
+from app.models.enterprise import Notification as DashboardNotification
 
 
 class TestBiCollaborationComments:

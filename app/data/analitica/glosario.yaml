@@ -1,9 +1,24 @@
 # Glosario base del motor analítico (docs/MOTOR_ANALITICO.md §3). Términos de negocio con
 # su definición (es/en/zh), alias y, si aplica, la entidad o la métrica a la que remiten.
 # La empresa añade los suyos y edita estos (`origen: empresa` se respeta al resembrar).
-version: 1
+version: 2
 
 terminos:
+  # v2 (30-11-2026): la dimensión «Tipo de personal» (interno / externo) de imputaciones y personas.
+  - termino: personal externo
+    alias: [externos, subcontratados, subcontratistas, colaboradores externos, recursos externos, freelance]
+    entidad: personas
+    definicion:
+      es: "Persona de un proveedor (rol Externo o con ficha de proveedor). Se filtra o agrupa con «Tipo de personal» = Externo."
+      en: "Person from a supplier (External role or supplier worker record). Filter or group by «Staff type» = External."
+      zh: "来自供应商的人员（外部人员角色或供应商人员档案）。按「人员类型」= 外部 筛选或分组。"
+  - termino: personal interno
+    alias: [internos, plantilla, personal propio, empleados]
+    entidad: personas
+    definicion:
+      es: "Persona de la propia empresa (cualquier rol que no sea Externo). Se filtra o agrupa con «Tipo de personal» = Interno."
+      en: "Person of the company itself (any role other than External). Filter or group by «Staff type» = Internal."
+      zh: "公司自己的人员（外部人员以外的任何角色）。按「人员类型」= 内部 筛选或分组。"
   - termino: horas facturables
     alias: [horas cobrables, billable]
     metrica: horas_facturables

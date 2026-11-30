@@ -1,7 +1,7 @@
 """
 Enterprise endpoint — delegates all business logic to enterprise_service.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Body
+from fastapi import APIRouter, Depends, Query, Body
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, datetime, timezone

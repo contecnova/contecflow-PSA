@@ -2,7 +2,7 @@
 ABAC (Attribute-Based Access Control) API endpoints for policy and attribute management.
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.models.user import User

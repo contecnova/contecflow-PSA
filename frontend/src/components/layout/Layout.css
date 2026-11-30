@@ -1,7 +1,4 @@
 /* Layout.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.layo-box-1 {
-  width: 480px;
-}
 .layo-row-1 {
   display: flex;
   gap: var(--space-1);
@@ -175,15 +172,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.layo-row-9 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-}
+.layo-row-9 { display: flex; align-items: center; gap: var(--space-1-5); }
 .layo-row-10 {
   background: none;
   border: none;
@@ -380,11 +369,6 @@
 }
 
 /* ── Estilos estaticos extraidos de Layout.tsx (#17) ── */
-.layout-sx1 {
-  display: inline;
-  margin-right: var(--space-2);
-  vertical-align: middle;
-}
 .layout-sx2 {
   opacity: 0.45;
   transition: transform 0.15s;
@@ -446,15 +430,6 @@
 }
 .layout-e19 {
   transform: var(--layout-transform);
-}
-.layout-e34 {
-  color: var(--text-3);
-  cursor: pointer;
-  padding: var(--space-1) var(--space-1);
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-sm);
-  transition: color 0.1s;
 }
 .layout-e35 {
   margin-left: auto;

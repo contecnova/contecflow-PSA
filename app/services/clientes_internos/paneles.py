@@ -4,7 +4,6 @@ Coste de TI por unidad y por fuente, presupuesto frente a real con el semáforo
 de `umbrales` y cartera (proyectos activos, peticiones abiertas) por unidad.
 """
 from __future__ import annotations
-import logging
 
 from datetime import date
 from typing import Optional

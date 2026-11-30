@@ -26,7 +26,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorDeDominio
-from app.models.politicas import EvaluacionDePolitica, FilaDeTablaDeReferencia, Politica, TablaDeReferencia
+from app.models.politicas import EvaluacionDePolitica, Politica, TablaDeReferencia
 from app.services.politicas import catalogo, resultados as res
 from app.services.politicas.condiciones import Evaluador, Indeterminado, cargar_tablas  # noqa: F401 (API de motor)
 

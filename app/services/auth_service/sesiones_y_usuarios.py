@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.models.sessions import UserSession
 from app.models.user import User
 from app.services.security_observability import SecurityEventService
-from app.core.errores import ErrorDeDominio
 
 from app.services.auth_service._comun import logger
 from app.core.codigos_de_error import error

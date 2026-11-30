@@ -13,14 +13,13 @@ from app.models.project import Project, ProjectMember
 from app.models.financial import CapacityPlan
 from app.models.imputation import Imputation
 from app.models.resources import (
-    UserSkill, ResourceAlert, ResourceAlertType, ResourceUtilizationSnapshot
+    UserSkill, ResourceAlert, ResourceUtilizationSnapshot
 )
 from app.models.bookings import ResourceBooking
 from datetime import timezone
 from sqlalchemy import func as sqlfunc
 from sqlalchemy import case as sa_case
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

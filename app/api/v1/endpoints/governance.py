@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from app.schemas.governance import PolicyPackUpsert, EvidenceCreate
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

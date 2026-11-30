@@ -26,7 +26,6 @@ from app.models.user import User
 from app.services.metrics import METRICS_REGISTRY as MODULAR_METRICS_REGISTRY
 from sqlalchemy import func
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
 

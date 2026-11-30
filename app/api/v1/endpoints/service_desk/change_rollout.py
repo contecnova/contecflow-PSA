@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -88,8 +88,9 @@ class SimulateImpactIn(BaseModel):
 #
 # Los segmentos literales van antes que los `{parametro}` de la misma
 # posicion.
-@router.get("/change/rollout-plans", summary="Listar planes de rollout (compat legacy)")
-@router.get("/changes/rollout-plans", summary="Listar planes de rollout (compat)")
+# D-08 (30-11-2026): alias obsoletos, fuera de OpenAPI (docs/integraciones/RUTAS_OBSOLETAS.md).
+@router.get("/change/rollout-plans", summary="Listar planes de rollout (compat legacy)", deprecated=True, include_in_schema=False)
+@router.get("/changes/rollout-plans", summary="Listar planes de rollout (compat)", deprecated=True, include_in_schema=False)
 @limiter.limit("60/minute")
 def list_rollout_plans_compat(
     request: Request,

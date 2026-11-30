@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from typing import Optional
-from sqlalchemy import func, and_
+from sqlalchemy import and_
 from sqlalchemy.orm import Session, joinedload
 from app.core.timeutil import today_for_user
 from app.models.user import User, UserRole
@@ -16,16 +16,12 @@ from app.models.imputation import TimerSession
 from app.models.project import Project, ProjectStatus as _PS
 from app.models.task import Task, TaskStatus
 from app.schemas.time_tracking import TimerSessionOut
-from app.core.errores import ErrorDeDominio
 # ── Cost ───────────────────────────────────────────────────────────────────────
-import app.services.cost_service as _cost_svc
 
 from app.services.imputation_service._comun import (
     _assert_project_membership,
-    _notify_duplicate_imputation_manager,
     get_lockout_cutoff,
     resolve_user_rate,
-    sync_imputation_week_timesheet,
 )
 from app.core.codigos_de_error import error
 
@@ -257,14 +253,9 @@ def _comprobar_cierre_y_tope_diario(current_user: User, db: Session,
             dias = (today_for_user(current_user) - minima).days
             raise error(400, "imputar_fecha_bloqueada_cronometro", dias=dias, fecha=minima)
 
-    ya_registradas = db.query(func.sum(Imputation.hours)).filter(
-        Imputation.user_id == current_user.id,
-        Imputation.date == fecha,
-        Imputation.is_active.is_(True),   # A45: sin contar las borradas
-    ).scalar() or 0.0
-    if ya_registradas + horas > 24:
-        raise error(400, "imputar_mas_de_24h", detail=f"No puedes imputar más de 24h en un día. Ya tienes "
-                    f"{ya_registradas}h registradas para el {fecha}.", horas=ya_registradas)
+    # D-06 (30-11-2026): el tope diario es el común del alta (antes, copia propia).
+    from app.services.imputation_service.alta import comprobar_tope_diario
+    comprobar_tope_diario(db, current_user.id, fecha, horas)
 
 
 def stop_timer_session(payload, current_user: User, db: Session):
@@ -288,8 +279,10 @@ def stop_timer_session(payload, current_user: User, db: Session):
     reales = getattr(payload, "hours", None)
     if reales:
         hours = round(min(float(reales), hours), 2)
-    elif hours > 24:
-        raise error(422, "cronometro_demasiado_largo", horas=24)
+    else:
+        from app.services.imputation_service.alta import TOPE_DIARIO_HORAS
+        if hours > TOPE_DIARIO_HORAS:
+            raise error(422, "cronometro_demasiado_largo", horas=TOPE_DIARIO_HORAS)
 
     _comprobar_cierre_y_tope_diario(current_user, db, imputation_date, hours)
 

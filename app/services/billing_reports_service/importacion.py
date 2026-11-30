@@ -15,13 +15,13 @@ from app.services.settings_service import por_empresa as _pe
 from app.core.config import settings
 from app.models.user import User
 from app.models.project import Project
-from app.models.imputation import Imputation
 from app.models.billing_reports import ImportJob, ImportStatus
 from app.services.audit import audit_log
 from app.core.security import get_password_hash
 
 from app.services.billing_reports_service._comun import _logger
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.errores import ErrorDeDominio
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -209,13 +209,18 @@ def _defectos_de_proyecto(db: Session) -> dict:
     }
 
 
+def _siguiente_codigo_de_proyecto(db: Session) -> str:
+    from app.services import numbering as _numeracion
+    return _numeracion.next_numbered_code(db, "project", prefix=_numeracion.PREFIJO_PROYECTO, padding=4)
+
+
 def _crear_proyecto(db: Session, row: dict, i: int, current_user: User, ctx: dict):
     _proj_type = ctx["project_type"]
     _bill_type = ctx["billing_type"]
     return Project(
-        # Sin codigo se genera uno por posicion: el codigo es obligatorio en el
-        # modelo y una importacion no puede quedarse a medias por eso.
-        code=row.get("code") or f"IMP-{i:04d}",
+        # Sin codigo, el siguiente de la numeracion comun de proyectos (D-05,
+        # 30-11-2026; antes «IMP-{posicion}», que chocaba al importar dos ficheros).
+        code=row.get("code") or _siguiente_codigo_de_proyecto(db),
         name=row["name"],
         client_name=row.get("client_name"),
         project_type=row.get("project_type", _proj_type),
@@ -255,29 +260,43 @@ def _crear_usuario(db: Session, row: dict, i: int, current_user: User, ctx: dict
 
 
 def _crear_imputacion(db: Session, row: dict, i: int, current_user: User, ctx: dict):
-    user = db.query(User).filter(User.email == row.get("user_email")).first()
-    project = db.query(Project).filter(Project.code == row.get("project_code")).first()
-    if not user:
+    """Una fila de imputaciones, por la MISMA puerta que el alta normal.
+
+    D-06 (DUPLICADOS.md, 30-11-2026). Antes se construia `Imputation(...)` a
+    mano: sin cierre de periodo, sin topes diario y semanal, sin pertenencia al
+    proyecto, sin tarifa, sin `cost_amount` ni `hourly_rate_snapshot` (margen
+    inflado) y sin recalcular la hoja semanal que va a aprobacion. Ahora cada
+    fila pasa por `crear_imputacion_validada`, validada como la persona a la que
+    pertenecen las horas, y una regla incumplida rechaza solo esa fila.
+
+    Usuario y proyecto se buscan acotados a la empresa de quien importa (antes
+    el correo se buscaba sin filtro explicito de empresa).
+    """
+    from datetime import date as _date
+    from app.services.imputation_service.alta import crear_imputacion_validada
+
+    org_id = current_user.organization_id
+    q_user = db.query(User).filter(User.email == row.get("user_email"))
+    q_proj = db.query(Project).filter(Project.code == row.get("project_code"))
+    if org_id:
+        q_user = q_user.filter(User.organization_id == org_id)
+        q_proj = q_proj.filter(Project.organization_id == org_id)
+    user = q_user.first()
+    project = q_proj.first()
+    if not user or not getattr(user, "is_active", True):
         raise ErrorConCodigo("no_encontrado", detail=f"Usuario no encontrado: {row.get('user_email')}", que="usuario")
     if not project:
         raise ErrorConCodigo("no_encontrado", detail=f"Proyecto no encontrado: {row.get('project_code')}", que="proyecto")
-    return Imputation(
-        user_id=user.id,
-        project_id=project.id,
-        date=row["date"],
-        hours=float(row["hours"]),
+    try:
+        fecha = _date.fromisoformat(str(row.get("date") or "").strip())
+    except ValueError:
+        raise ErrorConCodigo("valor_no_valido", detail=f"Fecha no valida: {row.get('date')}", valor=row.get("date"))
+    return crear_imputacion_validada(
+        user, db, project_id=project.id, fecha=fecha, horas=row.get("hours"),
         description=row.get("description", ""),
-        is_billable=row.get("is_billable", "true").lower() == "true",
-        # Auditoria 2026-08/09. Aqui habia
-        # `work_type=row.get("work_type", "development")` y **`Imputation` no
-        # tenia esa columna**, asi que la importacion de imputaciones desde CSV
-        # **fallaba fila por fila** con `TypeError`.
-        #
-        # La columna existe desde la revision 096. Y no se repone el respaldo a
-        # «development»: si el CSV no trae el campo, la fila se queda sin tipo
-        # de trabajo. El respaldo vive donde de verdad hace falta —en el
-        # informe que lo lee— y ponerlo aqui seria inventar un dato que nadie
-        # ha dicho.
+        is_billable=(row.get("is_billable") or "true").strip().lower() == "true",
+        # Auditoria 2026-08/09: sin respaldo a «development»; si el CSV no trae
+        # el campo, la fila se queda sin tipo de trabajo (lo resuelve el informe).
         work_type=row.get("work_type") or None,
     )
 
@@ -324,6 +343,13 @@ def _importar_filas(db: Session, entity_type: str, rows: list,
             _logger.debug("CSV import row %s rejected for %s: %s", i, entity_type, rechazo)
             fallidas += 1
             errores.append({"row": i, "error": str(rechazo)[:100]})
+        except ErrorDeDominio as regla:
+            # D-06: una regla de negocio del alta (cierre, topes, tarifa,
+            # pertenencia, duplicado...) rechaza la fila; es un caso previsto.
+            _logger.debug("CSV import row %s rejected for %s: %s", i, entity_type, regla)
+            fallidas += 1
+            errores.append({"row": i, "error": str(regla.detail or regla.code or regla)[:100],
+                            "code": regla.code})
         except Exception as e:
             _logger.warning(
                 "CSV import row %s failed for %s: %s", i, entity_type, e, exc_info=True

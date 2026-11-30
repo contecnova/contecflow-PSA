@@ -24,7 +24,7 @@ import {
   ScrollText, ShieldCheck, Sparkles, Trash2, X,
 } from 'lucide-react'
 import {
-  Aviso, Button, Cargando, Drawer, EmptyState, EnlaceBoton, EstadoDeError, IconButton, Modal, PieDeModal, Section,
+  AccionesDeFila, Aviso, Button, Cargando, Drawer, EmptyState, EnlaceBoton, EstadoDeError, IconButton, Modal, PieDeModal, Section,
   StatusBadge, Tabla, Tabs, type StatusBadgeKind,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -430,7 +430,7 @@ function TranscripcionDelMedio({ documentoId, puedeEditar, esAdmin, onSaltar }: 
   return (
     <Section title={t('documentos.transcripcion')} subtitle={t('documentos.transcripcion_ayuda')}
       actions={(
-        <div className="ui-acciones">
+        <AccionesDeFila>
           {puedeEditar && (
             <Button variant="secondary" icon={<RefreshCcw />} loading={transcribir.isPending} onClick={() => transcribir.mutate()}>
               {t('documentos.transcribir_de_nuevo')}
@@ -439,7 +439,7 @@ function TranscripcionDelMedio({ documentoId, puedeEditar, esAdmin, onSaltar }: 
           {esAdmin && (d?.estado || filas.length > 0) && (
             <Button variant="danger" icon={<Trash2 />} onClick={() => setBorrando(true)}>{t('documentos.borrar_transcripcion')}</Button>
           )}
-        </div>
+        </AccionesDeFila>
       )}>
       <div className="u-stack-8">
         <Aviso tono="info">{t('documentos.transcripcion_rgpd')}</Aviso>

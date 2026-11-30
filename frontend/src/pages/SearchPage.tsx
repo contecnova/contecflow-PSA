@@ -16,10 +16,10 @@ import { conocimientoApi } from '../services/api/documentosGestor'
 import { etiquetaFuente, sitioDeCita, type Traductor } from '../components/documentos/comun'
 import { useAuth } from '../context/AuthContext'
 import type { BusquedaNql } from '../services/api/tipos-proyectos'
-import { Buscador, Button, EmptyState, DataTable, Pulsable, Select, Textarea, Cargando } from '../components/ui'
+import { Buscador, Button, EmptyState, DataTable, Pulsable, Segmentado, Select, Textarea, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { FileText, Loader2, Search } from 'lucide-react'
+import { FileText, Loader2, Search, Zap } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppT } from '../i18n/AppLangContext'
@@ -287,14 +287,12 @@ export default function SearchPage() {
         title={_t('search.title')}
         subtitle={_t('search.subtitle')}
         actions={
-          <div className="srch-modes" role="group" aria-label={_t('search_page.modo')}>
-            {([['fts', '🔍', 'search_page.modo_rapida'], ['nql', '⚡', 'search_page.modo_nql']] as const).map(([id, icono, clave]) => (
-              <Pulsable key={id} type="button" onClick={() => setMode(id)} aria-pressed={mode === id}
-                className={`srch-mode${mode === id ? ' srch-mode--active' : ''}`}>
-                <span aria-hidden="true">{icono}</span> {_t(clave)}
-              </Pulsable>
-            ))}
-          </div>
+          // 30-11-2026 (punto 11 de diseño): el selector de modo es el `Segmentado` del kit (antes una caja propia).
+          <Segmentado aria-label={_t('search_page.modo')} valor={mode} onChange={v => setMode(v as 'fts' | 'nql')}
+            opciones={[
+              { valor: 'fts', etiqueta: _t('search_page.modo_rapida'), icon: <Search /> },
+              { valor: 'nql', etiqueta: _t('search_page.modo_nql'), icon: <Zap /> },
+            ]} />
         }
       showListExport={false}
       />

@@ -7,6 +7,9 @@ se degrada en silencio.
 - `revisar(db, org)` (tarea diaria `conocimiento-salud`): fuentes «indexadas» sin fragmentos →
   pendientes; fragmentos huérfanos (su fuente ya no existe) → fuera; vectores de otra firma (se
   cambió de modelo o de proveedor) → la fuente a pendiente para reindexar por lotes.
+- F5 (30-11-2026): el estado cuenta también las transcripciones de medios por estado y si hay texto
+  completo por idioma; `revisar` rellena por lotes el idioma y `tsv_idioma` de los fragmentos
+  anteriores a la migración 228 (`rellenar_idioma`).
 """
 from __future__ import annotations
 
@@ -31,10 +34,42 @@ def estado(db, org: str) -> dict:
         "fuentes": por_estado, "sin_indexar": sin_indexar, "fragmentos": int(vigentes),
         "con_vector": int(con_vector), "retenidos_por_bloqueo": int(retenidos),
         "texto_completo": vectores_pg.hay_texto_completo(db), "pgvector": vectores_pg.hay_pgvector(db),
+        "texto_por_idioma": vectores_pg.hay_texto_por_idioma(db),
+        "transcripciones": _transcripciones(db, org),
         "vectores": {"proveedor": vectores.proveedor_configurado(db, org), "firma": vectores.firma(db, org)},
         "fallidos": [{"fuente": e.fuente, "fuente_id": e.fuente_id, "intentos": e.intentos, "error": e.error}
                      for e in fallidos],
     }
+
+
+def _transcripciones(db, org: str) -> dict:
+    try:
+        from app.models.conocimiento import DocumentoTranscripcion as T
+        return {e: int(n) for e, n in db.query(T.estado, func.count(T.id)).filter(T.organization_id == org)
+                .group_by(T.estado)}
+    except Exception:  # noqa: BLE001  base sin la migración 228
+        return {}
+
+
+#: Fragmentos por pasada de `rellenar_idioma` (la tarea es diaria; lo que falte, mañana).
+LOTE_IDIOMA = 2000
+
+
+def rellenar_idioma(db, org: str, lote: int = LOTE_IDIOMA) -> int:
+    """Idioma (detectado, o el de la empresa) y `tsv_idioma` de los fragmentos que no lo tienen."""
+    from app.models.conocimiento import ConocimientoFragmento as F
+    from app.services.conocimiento import idioma as _idioma
+    defecto = _idioma.de_la_empresa(db, org)
+    filas = (db.query(F).filter(F.organization_id == org, F.retirado_en.is_(None), F.idioma.is_(None))
+             .limit(lote).all())
+    pares = []
+    for f in filas:
+        f.idioma = _idioma.detectar(f.texto, defecto) or defecto or "und"   # «und»: sin determinar (no se repite)
+        cfg = _idioma.configuracion(db, org, f.idioma)
+        if cfg:
+            pares.append((f.id, cfg))
+    vectores_pg.guardar_texto_por_idioma(db, pares)
+    return len(filas)
 
 
 def revisar(db, org: str) -> dict:
@@ -65,5 +100,6 @@ def revisar(db, org: str) -> dict:
         for fuente, fuente_id in otras:
             indice.marcar_pendiente(db, org, fuente, fuente_id)
             informe["otra_firma"] += 1
+    informe["idioma_rellenado"] = rellenar_idioma(db, org)
     db.commit()
     return informe

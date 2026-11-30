@@ -25,6 +25,26 @@ WORKDIR /app
 
 # psycopg2-binary y cryptography traen wheels: no hacen falta paquetes del sistema.
 
+# Gestor documental F5 (30-11-2026, docs/DESPLIEGUE.md §F.7): paquetes del sistema OPCIONALES.
+# - CON_MEDIOS=1 (defecto): ffmpeg (audio de los vídeos para la transcripción y su duración).
+# - CON_OFIMATICA=1: LibreOffice sin interfaz (marca de agua de ofimática convertida a PDF). Pesa
+#   ~400 MB: apagado por defecto; sin él, la empresa decide entregar sin marca o bloquear.
+# - CON_OCR=1: tesseract (OCR de PDF escaneados e imágenes del índice).
+ARG CON_MEDIOS=1
+ARG CON_OFIMATICA=0
+ARG CON_OCR=0
+RUN set -e; paquetes=""; \
+    if [ "$CON_MEDIOS" = "1" ]; then paquetes="$paquetes ffmpeg"; fi; \
+    if [ "$CON_OFIMATICA" = "1" ]; then \
+      paquetes="$paquetes libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui"; \
+    fi; \
+    if [ "$CON_OCR" = "1" ]; then paquetes="$paquetes tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng"; fi; \
+    if [ -n "$paquetes" ]; then \
+      apt-get update; \
+      apt-get install -y --no-install-recommends $paquetes; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Instala dependencias primero para aprovechar la caché de capas.
 COPY requirements.txt ./
 # CAs del equipo (secreto de build, puede venir vacío): se suman a las de pip, nunca las sustituyen.
@@ -34,6 +54,20 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
       export PIP_CERT=/tmp/ca.pem; \
     fi; \
     pip install --no-cache-dir -r requirements.txt; rm -f /tmp/ca.pem
+# Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper y docling para
+# tablas de PDF). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
+# `whisper`, un servidor de transcripción local o la transcripción queda pendiente con estado visible.
+ARG CON_EXTRAS_DOCUMENTOS=0
+COPY requirements-documentos.txt ./
+# Mismo secreto `ca_equipo` y `PIP_CERT` que el `pip install` de arriba (proxy corporativo, DESPLIEGUE §G).
+RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    if [ "$CON_EXTRAS_DOCUMENTOS" = "1" ]; then \
+      if [ -s /run/secrets/ca_equipo ]; then \
+        cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
+        export PIP_CERT=/tmp/ca.pem; \
+      fi; \
+      pip install --no-cache-dir -r requirements-documentos.txt; rm -f /tmp/ca.pem; \
+    fi
 # Dependencias ML opcionales (forecasting/anomalías): descomenta si el despliegue las usa.
 # COPY requirements-ml.txt ./
 # RUN pip install --no-cache-dir -r requirements-ml.txt

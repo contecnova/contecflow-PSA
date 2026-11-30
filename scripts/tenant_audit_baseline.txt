@@ -448,6 +448,8 @@ app/services/approval_engine/workflows.py:w = db.query(ApprovalWorkflow).filter(
 app/services/approval_workflows.py:return db.query(ApprovalWorkflow).filter(
 app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.auditor_usuario_id == user.id).all():
 app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
+app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.bloqueada_por == user.id,
+app/services/auditorias/rgpd.py:for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.user_id == user.id).all():
 app/services/auth_service/mfa.py:db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id).delete(synchronize_session=False)
 app/services/auth_service/mfa.py:db.query(MFAChallenge).filter(
 app/services/auth_service/mfa.py:for fila in db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id,

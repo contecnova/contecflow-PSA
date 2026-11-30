@@ -352,8 +352,8 @@ textarea.alm-input { resize: vertical; }
 .alm-issue--critical { border-color: var(--danger-border); background: var(--danger-bg); }
 .alm-issue__name { font-size: var(--text-md); font-weight: 700; margin-bottom: var(--space-1); }
 
-/* Tabs fija su margin-bottom en línea (18px); la página usa el espaciado del sistema. */
-.alm-tabs { margin-bottom: var(--space-5) !important; }
+/* 30-11-2026: la separación de las pestañas la da el hueco de la página (sin margen propio que lo duplique). */
+
 
 @media (width <= 700px) {
   .alm-dash-grid { grid-template-columns: minmax(0, 1fr); }

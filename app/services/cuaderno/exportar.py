@@ -92,11 +92,11 @@ def _mapa_de_etiquetas(db: Session, usuario) -> dict:
 
 
 def generar(paginas: list, titulo: str, formato: str, etiquetas: Optional[dict] = None,
-            idioma: Optional[str] = None) -> bytes:
+            idioma: Optional[str] = None, marca=None) -> bytes:
     """Markdown o PDF de [(página, nivel)] (sin permisos: para RGPD y acceso excepcional)."""
     docs = [(("  " * 0) + (p.title or "—"), contenido.cargar(p.content)) for p, _ in paginas]
     if formato == "pdf":
-        return contenido.a_pdf(docs, titulo, idioma, etiquetas)
+        return contenido.a_pdf(docs, titulo, idioma, etiquetas, marca)
     partes = [f"# {titulo}\n"] if len(paginas) > 1 else []
     for (p, nivel), (_, doc) in zip(paginas, docs):
         cabecera = "#" * min(6, (2 if len(paginas) > 1 else 1) + nivel)
@@ -113,7 +113,9 @@ def exportar(db: Session, usuario, tipo: str, oid: str, formato: str) -> tuple[b
     titulo, paginas = paginas_de(db, usuario, tipo, oid)
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, user_id=usuario.id, org_id=getattr(usuario, "organization_id", None))
-    datos = generar(paginas, titulo, formato, _mapa_de_etiquetas(db, usuario), idioma)
+    from app.services._pdf_marca import marca_de_organizacion
+    marca = marca_de_organizacion(db, getattr(usuario, "organization_id", None))
+    datos = generar(paginas, titulo, formato, _mapa_de_etiquetas(db, usuario), idioma, marca)
     audit_log(db, usuario, "EXPORT", f"notebook_{tipo}" if tipo != "notebook" else "notebook", oid, titulo,
               metadata={"format": formato, "pages": len(paginas)})
     return datos, f"{_nombre(titulo)}.{formato}", FORMATOS[formato]

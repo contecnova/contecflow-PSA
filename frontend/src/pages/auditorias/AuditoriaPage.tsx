@@ -1,0 +1,275 @@
+/**
+ * Ficha de una auditoría (`/auditorias/:id`; docs/AUDITORIAS.md §11): cabecera, ejecutor (responder con la
+ * evaluación común, evidencias, firmas), revisión (hallazgos propuestos → hallazgos), hallazgos y acciones,
+ * cierre con conclusión, anulación e informe PDF (exportador único con la marca de la empresa).
+ *
+ * Lo que se puede hacer lo dice el servidor (`permisos` de la ficha, con la SoD del tipo: quien la ejecuta no la
+ * revisa ni la cierra si el tipo exige independencia, D14); el servidor lo vuelve a comprobar en cada paso.
+ * Las de Certificaciones se ven aquí y se gestionan en Certificaciones hasta F6 (D2).
+ * F4 (docs/AUDITORIAS.md §13): «Trabajar sin conexión» abre el ejecutor móvil (`/auditorias/:id/movil`) y, si hay
+ * copias de trabajo sin conexión pendientes de resolver de esta auditoría, se avisa.
+ */
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
+import { Ban, CheckCheck, ClipboardCheck, CloudOff, FileDown, PenLine, Play, Plus, Send, ShieldCheck } from 'lucide-react'
+import {
+  Aviso, Button, Card, Cargando, Checkbox, DateInput, EmptyState, EnlaceBoton, Input, Modal, Page, PieDeModal, Select, Textarea,
+} from '../../components/ui'
+import { useAppLang, useAppT } from '../../i18n/AppLangContext'
+import { useToast } from '../../context/ToastContext'
+import { useConfirm } from '../../context/ConfirmContext'
+import { extractErr, fmtDate } from '../../utils/helpers'
+import { CLAVES_AUD, audApi, urlDeInforme } from '../../services/api/auditorias'
+import type { FichaAud } from '../../services/api/auditorias'
+import { CLAVES_AUD_SC, audScApi } from '../../services/api/auditoriasSinConexion'
+import Ejecutor from '../../components/auditorias/Ejecutor'
+import Firma from '../../components/auditorias/Firma'
+import HallazgosYAcciones from '../../components/auditorias/HallazgosYAcciones'
+import { ClasificacionAud, EstadoAud, OrigenAud, SemaforoAud, textoEn, useCatalogoAud } from '../../components/auditorias/comun'
+
+export default function AuditoriaPage(): JSX.Element {
+  const t = useAppT()
+  const { id = '' } = useParams()
+  const { data: a, isLoading, error } = useQuery({ queryKey: CLAVES_AUD.ficha(id), queryFn: () => audApi.ficha(id), enabled: !!id })
+  return (
+    <Page icon={<ClipboardCheck size={18} />} title={a ? `${a.codigo}${a.titulo ? ` · ${a.titulo}` : ''}` : t('aud.titulo')}
+      subtitle={a ? <Cabecera a={a} /> : undefined} actions={a ? <Acciones a={a} /> : undefined}>
+      {isLoading && <Cargando />}
+      {error && <EmptyState icon={<ClipboardCheck />} title={extractErr(error)} />}
+      {a && <Cuerpo a={a} />}
+    </Page>
+  )
+}
+
+function Cabecera({ a }: { a: FichaAud }) {
+  const { lang } = useAppLang()
+  return (
+    <span className="frm-fila">
+      <span>{textoEn(a.tipo_nombres, lang) || a.tipo}</span>
+      <EstadoAud valor={a.estado} />
+      <SemaforoAud valor={a.semaforo} nota={a.nota} />
+      {a.origen !== 'auditorias' && <OrigenAud valor={a.origen} />}
+    </span>
+  )
+}
+
+function Acciones({ a }: { a: FichaAud }) {
+  const t = useAppT()
+  const { lang } = useAppLang()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { pedirTexto } = useConfirm()
+  const [modal, setModal] = useState<'revisar' | 'cerrar' | 'firma' | null>(null)
+  const p = a.permisos
+  const hecho = () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')) }
+  const paso = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: hecho, onError: e => toast.error(extractErr(e)) })
+  const conUbicacion = (f: (d: Record<string, unknown>) => Promise<unknown>) => {
+    // D8: solo si el tipo la exige y la empresa la permite; si no, ni se pide.
+    if (!a.ubicacion_permitida || !navigator.geolocation) { paso.mutate(() => f({ idioma: a.idioma })); return }
+    navigator.geolocation.getCurrentPosition(
+      pos => paso.mutate(() => f({ idioma: a.idioma, ubicacion: { lat: pos.coords.latitude, lon: pos.coords.longitude,
+        precision: pos.coords.accuracy } })),
+      () => paso.mutate(() => f({ idioma: a.idioma })))
+  }
+  const anular = async () => {
+    const motivo = await pedirTexto({ title: t('aud.anular'), message: t('aud.anular_ayuda'), label: t('aud.motivo'),
+      multiline: true, required: true, danger: true })
+    if (motivo) paso.mutate(() => audApi.anular(a.id, motivo))
+  }
+  const firmar = useMutation({
+    mutationFn: (png: Blob) => audApi.firmar(a.id, png, p.firmar_auditado ? 'auditado' : 'auditor'),
+    onSuccess: () => { setModal(null); hecho() },
+    onError: e => toast.error(extractErr(e)),
+  })
+  return (
+    <div className="frm-fila">
+      {p.empezar && <Button icon={<Play />} loading={paso.isPending} onClick={() => conUbicacion(d => audApi.empezar(a.id, d))}>
+        {t('aud.empezar')}</Button>}
+      {(p.empezar || p.responder) && (
+        <EnlaceBoton to={`/auditorias/${a.id}/movil`} variant="secondary" icon={<CloudOff />}>{t('aud.sc_trabajar_sin_conexion')}</EnlaceBoton>)}
+      {p.responder && !a.firma_auditor && (
+        <Button variant="secondary" icon={<PenLine />} onClick={() => setModal('firma')}>{t('aud.firma_auditor')}</Button>)}
+      {p.responder && <Button icon={<Send />} loading={paso.isPending} onClick={() => conUbicacion(d => audApi.enviar(a.id, d))}>
+        {t('aud.enviar')}</Button>}
+      {p.firmar_auditado && (
+        <Button variant="secondary" icon={<PenLine />} onClick={() => setModal('firma')}>{t('aud.firma_auditado')}</Button>)}
+      {p.revisar && <Button icon={<ShieldCheck />} onClick={() => setModal('revisar')}>{t('aud.revisar')}</Button>}
+      {p.cerrar && <Button icon={<CheckCheck />} onClick={() => setModal('cerrar')}>{t('aud.cerrar')}</Button>}
+      {a.origen === 'auditorias' && (
+        <EnlaceBoton href={urlDeInforme(a.id, lang)} externo variant="secondary" icon={<FileDown />}>{t('aud.informe_pdf')}</EnlaceBoton>)}
+      {p.anular && <Button variant="danger" icon={<Ban />} onClick={anular}>{t('aud.anular')}</Button>}
+      {modal === 'revisar' && <Revisar a={a} onClose={() => setModal(null)} />}
+      {modal === 'cerrar' && <Cerrar a={a} onClose={() => setModal(null)} />}
+      {modal === 'firma' && (
+        <Firma titulo={p.firmar_auditado ? t('aud.firma_auditado') : t('aud.firma_auditor')} enviando={firmar.isPending}
+          onClose={() => setModal(null)} onFirmar={png => firmar.mutate(png)} />)}
+    </div>
+  )
+}
+
+function Cuerpo({ a }: { a: FichaAud }) {
+  const t = useAppT()
+  const [nuevoHallazgo, setNuevoHallazgo] = useState(false)
+  if (a.origen !== 'auditorias') {
+    return (
+      <div className="u-stack-16">
+        <Aviso tono="info" accion={<EnlaceBoton to="/certificaciones?tab=auditorias" variant="secondary">{t('aud.ir_a_certificaciones')}</EnlaceBoton>}>
+          {t('aud.de_certificacion')}</Aviso>
+        <HallazgosYAcciones hallazgos={a.hallazgos} />
+      </div>)
+  }
+  const editable = !!a.permisos.responder
+  const trasEnvio = !!a.permisos.cambiar_tras_envio
+  return (
+    <div className="aud-ficha">
+      <div className="u-stack-16">
+        <CopiasPendientes auditoriaId={a.id} />
+        {a.estado === 'planificada' || a.estado === 'asignada'
+          ? <Aviso tono="info">{t('aud.aun_no_empezada')}</Aviso> : null}
+        {a.estado !== 'planificada' && a.estado !== 'asignada' && <Ejecutor ficha={a} editable={editable} trasEnvio={trasEnvio} />}
+      </div>
+      <div className="u-stack-16">
+        <Card>
+          <dl className="aud-datos">
+            <dt>{t('aud.ambito')}</dt><dd>{a.ambito || '—'}</dd>
+            <dt>{t('aud.auditor')}</dt><dd>{a.auditor || '—'}</dd>
+            <dt>{t('aud.auditado')}</dt><dd>{a.auditado || '—'}</dd>
+            <dt>{t('aud.responsable')}</dt><dd>{a.responsable || '—'}</dd>
+            <dt>{t('aud.fecha_prevista')}</dt><dd>{fmtDate(a.fecha_prevista)}</dd>
+            <dt>{t('aud.fechas')}</dt><dd>{fmtDate(a.fecha_inicio)} – {fmtDate(a.fecha_fin)}</dd>
+            <dt>{t('aud.formulario')}</dt>
+            <dd>{a.plantilla ? `${a.plantilla.clave} · v${a.version?.numero ?? '—'}` : '—'}</dd>
+            <dt>{t('aud.firmas')}</dt>
+            <dd>{t(a.firma_auditor ? 'aud.firma_auditor_si' : 'aud.firma_auditor_no')} · {t(a.firma_auditado ? 'aud.firma_auditado_si' : 'aud.firma_auditado_no')}</dd>
+            {a.conclusion && (<><dt>{t('aud.conclusion')}</dt><dd>{t(`aud.conclusion_${a.conclusion}`)}</dd></>)}
+            {a.tipo_def?.exige_independencia && (<><dt>{t('aud.independencia')}</dt><dd>{t('aud.independencia_exigida')}</dd></>)}
+          </dl>
+        </Card>
+        <Card>
+          <div className="u-stack-12">
+            <div className="u-row-between">
+              <strong>{t('aud.hallazgos_y_acciones')}</strong>
+              {a.permisos.hallazgos && (
+                <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setNuevoHallazgo(true)}>{t('aud.hallazgo_nuevo')}</Button>)}
+            </div>
+            <HallazgosYAcciones hallazgos={a.hallazgos} />
+          </div>
+        </Card>
+      </div>
+      {nuevoHallazgo && <NuevoHallazgo a={a} onClose={() => setNuevoHallazgo(false)} />}
+    </div>
+  )
+}
+
+/** F4: aviso de copias de trabajo sin conexión de esta auditoría pendientes de resolver (se resuelven en la pestaña). */
+function CopiasPendientes({ auditoriaId }: { auditoriaId: string }) {
+  const t = useAppT()
+  const f = { auditoria_id: auditoriaId, estado: 'pendiente' }
+  const { data = [] } = useQuery({ queryKey: CLAVES_AUD_SC.copias(f), queryFn: () => audScApi.copias(f) })
+  if (data.length === 0) return null
+  return (
+    <Aviso tono="aviso" titulo={t('aud.sc_copias_de_esta', { n: data.length })}
+      accion={<EnlaceBoton to="/auditorias?tab=sin_conexion" variant="secondary">{t('aud.sc_ver_pendientes')}</EnlaceBoton>}>
+      {t('aud.sc_conflicto_ayuda')}</Aviso>)
+}
+
+/** Revisión: los hallazgos propuestos (respuestas que fallan) pasan a hallazgos; quien revisa acepta o cambia. */
+function Revisar({ a, onClose }: { a: FichaAud; onClose: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { data: catalogo } = useCatalogoAud()
+  const propuestos = a.evaluacion?.hallazgos_propuestos ?? []
+  const permitidas = a.tipo_def?.clasificaciones?.length ? a.tipo_def.clasificaciones : catalogo?.clasificaciones ?? []
+  const [decisiones, setDecisiones] = useState<Record<string, { aceptar: boolean; clasificacion: string }>>(
+    () => Object.fromEntries(propuestos.map(h => [h.pregunta, { aceptar: true, clasificacion: h.clasificacion }])))
+  const revisar = useMutation({
+    mutationFn: () => audApi.revisar(a.id, Object.entries(decisiones).map(([pregunta, d]) => ({ pregunta, ...d }))),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.revisada')); onClose() },
+    onError: e => toast.error(extractErr(e)),
+  })
+  return (
+    <Modal open title={t('aud.revisar')} subtitle={a.codigo} onClose={onClose} size="lg">
+      <div className="u-stack-12">
+        <p className="frm-apagado">{t('aud.revisar_ayuda')}</p>
+        {propuestos.length === 0 && <EmptyState compacto icon={<ClipboardCheck />} title={t('aud.sin_propuestos')} />}
+        {propuestos.map(h => (
+          <div key={h.pregunta} className="aud-rejilla">
+            <Checkbox label={`${h.pregunta}${h.critica ? ` · ${t('frm.critica')}` : ''}`} checked={decisiones[h.pregunta]?.aceptar !== false}
+              onChange={m => setDecisiones(x => ({ ...x, [h.pregunta]: { ...x[h.pregunta], aceptar: m } }))} />
+            <Select label={t('aud.clasificacion')} value={decisiones[h.pregunta]?.clasificacion ?? h.clasificacion} placeholder={false}
+              onChange={e => setDecisiones(x => ({ ...x, [h.pregunta]: { ...x[h.pregunta], clasificacion: e.target.value } }))}
+              options={permitidas.map(c => ({ value: c, label: t(`frm.clasif_${c}`) }))} />
+          </div>))}
+        <PieDeModal>
+          <Button loading={revisar.isPending} onClick={() => revisar.mutate()}>{t('aud.revisar')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
+function Cerrar({ a, onClose }: { a: FichaAud; onClose: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { data: catalogo } = useCatalogoAud()
+  const [conclusion, setConclusion] = useState('')
+  const [resultado, setResultado] = useState('')
+  const ncMayor = a.hallazgos.some(h => h.tipo === 'nc_mayor' && h.estado !== 'cerrado')
+  const cerrar = useMutation({
+    mutationFn: () => audApi.cerrar(a.id, conclusion, resultado || undefined),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.cerrada')); onClose() },
+    onError: e => toast.error(extractErr(e)),
+  })
+  return (
+    <Modal open title={t('aud.cerrar')} subtitle={a.codigo} onClose={onClose} size="md" cambiosSinGuardar={!!resultado}>
+      <div className="u-stack-12">
+        {ncMayor && <Aviso tono="aviso">{t('aud.nc_mayor_abierta')}</Aviso>}
+        {a.tipo_def?.exige_firma_auditado && !a.firma_auditado && <Aviso tono="aviso">{t('aud.falta_firma_auditado')}</Aviso>}
+        <Select label={t('aud.conclusion')} value={conclusion} required placeholder={t('aud.elige_conclusion')}
+          onChange={e => setConclusion(e.target.value)}
+          options={(catalogo?.conclusiones ?? []).map(c => ({ value: c, label: t(`aud.conclusion_${c}`) }))} />
+        <Textarea label={t('aud.resultado')} rows={4} value={resultado} onChange={e => setResultado(e.target.value)} />
+        <PieDeModal>
+          <Button disabled={!conclusion || (conclusion === 'favorable' && ncMayor)} loading={cerrar.isPending}
+            onClick={() => cerrar.mutate()}>{t('aud.cerrar')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
+function NuevoHallazgo({ a, onClose }: { a: FichaAud; onClose: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { data: catalogo } = useCatalogoAud()
+  const permitidas = a.tipo_def?.clasificaciones?.length ? a.tipo_def.clasificaciones : catalogo?.clasificaciones ?? []
+  const [d, setD] = useState({ tipo: '', titulo: '', descripcion: '', fecha_limite: '' })
+  const set = (k: keyof typeof d, v: string) => setD(x => ({ ...x, [k]: v }))
+  const crear = useMutation({
+    mutationFn: () => audApi.crearHallazgo(a.id, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''))),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')); onClose() },
+    onError: e => toast.error(extractErr(e)),
+  })
+  return (
+    <Modal open title={t('aud.hallazgo_nuevo')} subtitle={a.codigo} onClose={onClose} size="md" cambiosSinGuardar={!!d.titulo}>
+      <div className="u-stack-12">
+        <Select label={t('aud.clasificacion')} value={d.tipo} required placeholder={t('aud.elige_clasificacion')}
+          onChange={e => set('tipo', e.target.value)} options={permitidas.map(c => ({ value: c, label: t(`frm.clasif_${c}`) }))} />
+        {d.tipo && <ClasificacionAud valor={d.tipo} />}
+        <Input label={t('aud.titulo_col')} value={d.titulo} required maxLength={300} onChange={e => set('titulo', e.target.value)} />
+        <Textarea label={t('aud.descripcion')} rows={3} value={d.descripcion} onChange={e => set('descripcion', e.target.value)} />
+        <DateInput label={t('aud.fecha_limite')} value={d.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
+        <PieDeModal>
+          <Button disabled={!d.tipo || !d.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('aud.crear')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}

@@ -48,7 +48,12 @@ def get_booking_conflicts(
     ed = end_date
     return APIResponse.ok(data=capacity_planning_service.get_booking_conflicts(user_id, sd, ed, threshold_pct, db))
 
-@router.get("/gantt-leveling")
+# D-11 (DUPLICADOS.md, 30-11-2026): OBSOLETA. La nivelación de la herramienta es la
+# del planificador (`/planning/projects/{id}/leveling`, `planificador/nivelacion`),
+# que mueve tareas dentro de su holgura con CPM y calendario. Esta propone mover
+# RESERVAS y no la llama el frontend: queda como alias fuera de OpenAPI por si la
+# usa alguien externo (docs/integraciones/RUTAS_OBSOLETAS.md).
+@router.get("/gantt-leveling", deprecated=True, include_in_schema=False)
 def get_gantt_leveling(
     project_id: Optional[str] = None,
     start_date: Optional[date] = None,  # barrido final 2026-11: era str + fromisoformat (500)
@@ -125,9 +130,13 @@ def delete_booking(booking_id: str, db: Session = Depends(get_db),
     return APIResponse.ok(data=svc.delete_booking_record(booking_id, db))
 
 
-# ── SLA Schedules ─────────────────────────────────────────────────────────────
+# ── SLA Schedules (alias) ─────────────────────────────────────────────────────
+# D-04 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): `sla_schedules` ya no
+# existe. Estas 5 rutas se quedan como ALIAS documentados (deprecated) sobre los calendarios
+# del motor SLA (`/cmdb/sla-calendars`, tabla `sla_calendars`), con la misma forma de
+# respuesta. La interfaz no las usa; lo nuevo, en `/cmdb/sla-calendars`.
 
-@router.get("/sla-schedules", response_model=APIListResponse[dict])
+@router.get("/sla-schedules", response_model=APIListResponse[dict], deprecated=True)
 def list_sla_schedules(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
@@ -138,27 +147,27 @@ def list_sla_schedules(
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
 
 
-@router.post("/sla-schedules")
+@router.post("/sla-schedules", deprecated=True)
 def create_sla_schedule(payload: SLAScheduleCreate, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
     return APIResponse.ok(data=svc.create_sla_schedule_record(payload, db))
 
 
-@router.post("/sla-schedules/calculate-deadline")
+@router.post("/sla-schedules/calculate-deadline", deprecated=True)
 def calculate_sla_deadline(payload: dict = Body(...), db: Session = Depends(get_db),
     _rol: User = Depends(requiere_capacidad("reservas.usar")),  # auditoria 2026-09: excepcion revisada: calcula una fecha
                            current_user: User = Depends(get_current_user)):
     return APIResponse.ok(data=svc.calculate_sla_deadline_record(payload, db))
 
 
-@router.post("/sla-schedules/{schedule_id}/holidays")
+@router.post("/sla-schedules/{schedule_id}/holidays", deprecated=True)
 def add_holidays(schedule_id: str, payload: dict = Body(...),
                  db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
     return APIResponse.ok(data=svc.add_holidays_record(schedule_id, payload, db))
 
 
-@router.delete("/sla-schedules/{schedule_id}/holidays/{holiday_id}")
+@router.delete("/sla-schedules/{schedule_id}/holidays/{holiday_id}", deprecated=True)
 def delete_holiday(schedule_id: str, holiday_id: str,
                    db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("reservas.administrar"))):

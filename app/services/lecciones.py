@@ -29,7 +29,6 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 from app.models.service_desk._enums import ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS, ESTADOS_DE_PROBLEMA_RESUELTOS
-from app.core.errores import ErrorDeDominio
 
 
 from app.core import timeutil

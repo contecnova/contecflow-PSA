@@ -1,6 +1,6 @@
 /**
  * Respuestas de analítica, cuadros de mando e IA de asistencia (`/analytics/**`,
- * `/dashboard/**`, `/semantic/**`, `/ai/**`, `/ai-modules/{voice,meetings,smart-schedule}`,
+ * `/dashboard/**`, `/semantic/**`, `/ai/**`, `/{voice,meetings,smart-schedule}` (D-08: sin el prefijo obsoleto `/ai-modules`),
  * `/sd/voice/**`, `/predictions/**`, `/resources/burnout-risk`, `/global-search`,
  * `/sd/auto-resolution/**`, `/sd/alert-clusters/**`, `/portfolios/**`), comprobadas
  * contra los serializadores y servicios del backend que cita cada tipo.
@@ -547,7 +547,8 @@ export type Conversacion = {
   context_type: string | null
   /** Conversación del motor analítico cuando `context_type` es `analitica` (30-11-2026). */
   context_id?: string | null
-  messages: Array<{ id: string; role: 'user' | 'assistant' | 'tool'; content: string; created_at: string }>
+  /** `citas`: las del índice común que usó la respuesta, guardadas sin extracto (30-11-2026, migración 233). */
+  messages: Array<{ id: string; role: 'user' | 'assistant' | 'tool'; content: string; created_at: string; citas?: CitaDelAsistente[] }>
 }
 
 /** conversation_service.archive_all_conversations (DELETE /ai/conversations). */
@@ -591,7 +592,7 @@ export type AnomaliasDeImputacion = {
   analysed_at: string
 }
 
-// ── Voz, reuniones y planificación (/ai-modules) ──────────────────────────────
+// ── Voz, reuniones y planificación (módulos de IA) ──────────────────────────────
 
 /** ai_modules/voice: lo que se ejecutará al confirmar. */
 export type AccionDeVozPendiente = (
@@ -600,7 +601,7 @@ export type AccionDeVozPendiente = (
   | { type: 'create_task'; title: string; project_id: string | null; project_name: string | null; priority: string }
 ) & { /** Propuesta firmada por el servidor: lo que se ejecuta al confirmar (auditoría 22-11-2026, A6). */ token?: string }
 
-/** ai_modules/voice.process_voice_core (POST /ai-modules/voice/command). */
+/** ai_modules/voice.process_voice_core (POST /voice/command). */
 export type ComandoDeVoz = {
   transcript: string
   intent: string
@@ -613,10 +614,10 @@ export type ComandoDeVoz = {
   execution_id: string | null
 }
 
-/** POST /ai-modules/voice/transcribe: el comando en modo prueba con la transcripción. */
+/** POST /voice/transcribe: el comando en modo prueba con la transcripción. */
 export type ComandoDeVozTranscrito = ComandoDeVoz & { whisper_transcript: string }
 
-/** ai_modules/meetings.list_meetings (GET /ai-modules/meetings). */
+/** ai_modules/meetings.list_meetings (GET /meetings). */
 export type ReunionResumen = {
   id: string
   title: string
@@ -630,7 +631,7 @@ export type ReunionResumen = {
   created_at: string
 }
 
-/** ai_modules/meetings.get_meeting (GET /ai-modules/meetings/{id}): sin fechas. */
+/** ai_modules/meetings.get_meeting (GET /meetings/{id}): sin fechas. */
 export type Reunion = {
   id: string
   title: string
@@ -653,7 +654,7 @@ export type Reunion = {
   }>
 }
 
-/** ai_modules/meetings.process_meeting (POST /ai-modules/meetings/process). */
+/** ai_modules/meetings.process_meeting (POST /meetings/process). */
 export type ReunionProcesada = {
   meeting_id: string
   title: string
@@ -689,7 +690,7 @@ export type FechaSugerida = {
   motivo?: MotivoDePlanificacion
 }
 
-/** ai_modules/client_portal.smart_schedule (POST /ai-modules/smart-schedule). */
+/** ai_modules/client_portal.smart_schedule (POST /smart-schedule). */
 export type PlanificacionSugerida = {
   scheduled: FechaSugerida[]
   message?: string

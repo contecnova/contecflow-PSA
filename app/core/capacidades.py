@@ -129,12 +129,15 @@ CAPACIDADES: dict[str, Capacidad] = {
     # ámbito, el servicio acota), ejecutar (rellenar las asignadas), gestionar (planes, asignación,
     # hallazgos y acciones, con SoD en el servicio), plantillas (constructor y publicar) y
     # administrar (tipos, niveles LPA, configuración, accesos externos). `certificaciones.auditar`
-    # sigue valiendo en las rutas de Certificaciones (alias una fase, D2). Sin rutas propias aún
-    # (F2): sin sonda.
-    "auditorias.ver": _c(INTERNOS, "Auditorías: ver mis auditorías y las de mis ámbitos, hallazgos y acciones"),
+    # sigue valiendo en las rutas de Certificaciones (alias una fase, D2). F2 (30-11-2026,
+    # docs/AUDITORIAS.md §11): sondas en la bandeja única (`ver`) y el panel de gestión (`gestionar`);
+    # `ejecutar` tiene los mismos roles que `ver` y sus rutas son de escritura (las sondea
+    # tests/test_guardas_deniegan.py).
+    "auditorias.ver": _c(INTERNOS, "Auditorías: ver mis auditorías y las de mis ámbitos, hallazgos y acciones",
+                         sonda=_get("/api/v1/auditorias/bandeja", True)),
     "auditorias.ejecutar": _c(INTERNOS, "Auditorías: rellenar las auditorías asignadas (respuestas, evidencias, firma)"),
     "auditorias.gestionar": _c(ADMIN_PM_JEFE, "Auditorías: programas, planes, asignación, revisión y cierre, "
-                               "hallazgos y acciones (con SoD)"),
+                               "hallazgos y acciones (con SoD)", sonda=_get("/api/v1/auditorias/panel", True)),
     "auditorias.plantillas": _c(ADMIN_PM, "Auditorías: constructor de formularios, versiones y publicación"),
     "auditorias.administrar": _c(ADMIN, "Auditorías: tipos, ámbitos, niveles LPA, escalado, configuración, "
                                  "accesos externos y RGPD"),

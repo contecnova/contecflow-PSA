@@ -2,7 +2,7 @@
 
 Referencia de las tareas de fondo. Fuente de verdad: `app/worker.py`
 (`celery_app`, `beat_schedule` y las tareas `@celery_app.task`). Revisado contra
-el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`); si algo de aquí no coincide con `app/worker.py`, manda
+el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`; 30-11-2026: +2 y +2 con `auditorias-planificar` y `auditorias-escalar`, Auditorías F3); si algo de aquí no coincide con `app/worker.py`, manda
 el código.
 
 ## Cómo se ejecutan
@@ -83,6 +83,9 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `automations-events` | `automations_procesar_eventos` | cada minuto | fila | Reglas de automatización de los eventos anotados |
 | `automations-scan` | `automations_escanear` | cada `AUTOMATIONS_SCAN_MINUTES` (15) | fila | Disparadores de fecha y umbral |
 | `bpmn-timers` | `bpmn_vencer_temporizadores` | cada minuto | fila | Temporizadores BPMN vencidos |
+| `sd-flujos-esperas` | `sd_flujos_despertar_esperas` | cada minuto | fila | Despierta las ejecuciones del diseñador de flujos del SD cuyo `wait` venció (`workflow_engine.tick_waiting`). D-24 (30-11-2026): antes lo hacía un bucle en cada proceso de la API (`collaboration/_scheduler.py`), doble con varias réplicas |
+| `automatizaciones-cola-de-flujos` | `automatizaciones_procesar_cola_de_flujos` | cada minuto | fila | Elementos vencidos de `workflow_queue`: el paso siguiente a un `wait` de los flujos de automatización y los reintentos (`cola_de_flujos.process_workflow_queue_record`). D-24: antes solo avanzaban al pulsar «procesar cola» |
+| `colaboracion-purgar-suscripciones-push` | `colaboracion_purgar_suscripciones_push` | diaria 04:10 | global | Retención: borra las suscripciones push inactivas de más de 30 días. D-24: antes en el bucle de la API |
 | `bpm-flujos-reconciliar` | `bpm_flujos_reconciliar` | diaria 03:40 | organización | Flujos de los editores en el BPM: crea, versiona (huella) o archiva lo que el enganche tras confirmar no vio (migración 227, docs/BPM.md §12) |
 | `problem-auto-detect` | `problem_auto_detect` | cada hora :05 | organización | Crea Problems por incidentes repetidos |
 | `cmdb-discovery` | `cmdb_discovery_run` | cada 15 min | organización | Discovery de CMDB de los proveedores cuya ventana venció |
@@ -129,6 +132,9 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `documentos-revision-periodica` | `documentos_revision_periodica` | diaria 07:25 | organización | Gestor documental: avisa al autor de cada documento vigente cuya revisión periódica (meses del tipo) ha vencido, una vez por plazo (`REVIEW_DUE` en la auditoría) |
 | `conocimiento-reintentar` | `conocimiento_reintentar` | cada 15 min | organización | Índice de documentos (F2, migración 224, docs/DOCUMENTOS.md §16): indexa lo pendiente (documentos con `estado_indice` vacío o `pendiente`, también la primera vez tras actualizar) y reintenta lo que falló, `CONOCIMIENTO_LOTE_REINDEXADO` por pasada; tras `CONOCIMIENTO_REINTENTOS_MAX` intentos, `fallido` |
 | `conocimiento-salud` | `conocimiento_salud` | diaria 04:40 | organización | Índice de documentos: fuentes «indexadas» sin fragmentos y vectores de otro modelo → pendientes; fragmentos huérfanos → fuera (lo bloqueado se retira sin borrar) |
+| `documentos-transcribir` | `documentos_transcribir` | cada 5 min | organización | F5 del gestor documental: transcribe los vídeos y audios pendientes (o sin proveedor, por si ya lo hay) con el STT propio; lo confidencial solo en local (docs/DOCUMENTOS.md §27.2). Cola `documentos`; sin Redis, ejecutor propio «documentos» de APScheduler. También va a la cola `documentos`: `documentos-*` y `conocimiento-*` |
+| `auditorias-planificar` | `auditorias_planificar` | diaria 06:15 | organización | Auditorías F3 (migración 231, docs/AUDITORIAS.md §12.6): genera las auditorías de los planes activos (programa aprobado o en curso) hasta su antelación, con la recurrencia RRULE, la asignación (fija, rotación, aleatoria, por carga; sin ausentes ni el auditado si el tipo exige independencia) y, en LPA, las preguntas del banco; idempotente por la clave de ocurrencia (único por empresa, dos planificadores no duplican); después, el aviso previo al auditor (una vez). Interruptor `aud_configuracion.planificador_activo` |
+| `auditorias-escalar` | `auditorias_escalar` | cada hora :25 | organización | Auditorías F3: reglas de escalado de la empresa (`aud_reglas_escalado`: auditoría vencida, acción vencida, NC mayor, nota roja, tras N horas) → aviso por el sistema común, registro en `aud_escalados` (una vez por regla y objeto), proceso BPM si la empresa lo tiene publicado; resuelve lo que ya no cumple. Interruptor `aud_configuracion.escalado_activo` |
 
 ## Límites y reintentos
 

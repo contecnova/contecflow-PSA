@@ -10,8 +10,12 @@ Cada `Bloque` es un párrafo (o una fila de hoja) con su ubicación; `trocear.py
 fragmentos sin cruzar páginas ni hojas, para que la cita diga exactamente de dónde sale.
 Nunca lanza: un fichero ilegible devuelve una extracción vacía con su `aviso`.
 
-Medición pendiente (D4): 20 documentos reales para decidir si las tablas complejas de PDF piden
-docling como extra opcional (docs/DOCUMENTOS.md §16).
+F5 (30-11-2026, docs/DOCUMENTOS.md §27):
+- **docling** como extra OPCIONAL para PDF (tablas complejas): solo si está instalado y la empresa lo
+  activa (`CONOCIMIENTO_DOCLING`); si falla o no está, `pypdf` de siempre. Por página cuando la versión
+  de docling lo permite (la cita sigue diciendo la página).
+- **Vídeo y audio** (`es_medio`): no se extraen aquí; los transcribe `conocimiento/medios.py` (STT propio,
+  D11) y sus segmentos llegan como bloques con `segundo_ini`/`segundo_fin` (cita por segundo).
 """
 from __future__ import annotations
 
@@ -31,6 +35,9 @@ _EXCEL = (".xlsx", ".xlsm")
 _POWERPOINT = (".pptx", ".pptm")
 _OPENDOCUMENT = (".odt", ".ods", ".odp")
 _IMAGEN = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp")
+#: Vídeo y audio (F5): se transcriben con el STT propio (`medios.py`), no se leen aquí.
+MEDIOS = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wma", ".mp4", ".m4v", ".mov",
+          ".mkv", ".webm", ".avi", ".mpeg", ".mpg", ".3gp")
 #: Menos de esto en una página de PDF: casi seguro que es un escaneo y se pasa por OCR.
 _MIN_CARACTERES_PAGINA = 30
 
@@ -41,6 +48,8 @@ class Bloque:
     pagina: Optional[int] = None
     parrafo: Optional[int] = None
     hoja: Optional[str] = None
+    segundo_ini: Optional[float] = None     # F5: medios transcritos
+    segundo_fin: Optional[float] = None
 
 
 @dataclass
@@ -76,6 +85,12 @@ def _como_parrafos(texto: str, pagina: Optional[int] = None) -> list[Bloque]:
 def _extension(nombre: str) -> str:
     nombre = (nombre or "").lower()
     return nombre[nombre.rfind("."):] if "." in nombre else ""
+
+
+def es_medio(nombre: str, mime: Optional[str] = None) -> bool:
+    """Vídeo o audio (F5): va por la transcripción, no por la extracción de texto."""
+    mime = (mime or "").lower()
+    return _extension(nombre) in MEDIOS or mime.startswith("audio/") or mime.startswith("video/")
 
 
 # ── Formatos ─────────────────────────────────────────────────────────────────
@@ -126,6 +141,37 @@ def _pdf(raw: bytes, paginas_max: int, ocr_max: int) -> Extraccion:
         bloques.extend(_como_parrafos(t, pagina=i))
     aviso = "paginas_truncadas" if total > paginas_max else None
     return Extraccion(bloques, "pdf+ocr" if hechas else "pdf", min(total, paginas_max), aviso, hechas)
+
+
+def _pdf_docling(raw: bytes, paginas_max: int) -> Optional[Extraccion]:
+    """PDF con docling (F5, opcional). `None` si no está o falla: se usa `pypdf`."""
+    try:
+        from docling.datamodel.base_models import DocumentStream
+        from docling.document_converter import DocumentConverter
+    except Exception:  # noqa: BLE001  extra opcional no instalado
+        return None
+    try:
+        resultado = DocumentConverter().convert(DocumentStream(name="documento.pdf", stream=io.BytesIO(raw)))
+        documento = resultado.document
+        paginas = len(getattr(documento, "pages", None) or {}) or 0
+        bloques: list[Bloque] = []
+        if paginas:
+            for n in range(1, min(paginas, paginas_max) + 1):
+                try:
+                    texto = documento.export_to_markdown(page_no=n)
+                except TypeError:          # versión sin `page_no`: el documento entero, sin página
+                    bloques = _como_parrafos(documento.export_to_markdown())
+                    break
+                bloques.extend(_como_parrafos(texto, pagina=n))
+        else:
+            bloques = _como_parrafos(documento.export_to_markdown())
+        if not bloques:
+            return None
+        aviso = "paginas_truncadas" if paginas > paginas_max else None
+        return Extraccion(bloques, "docling", min(paginas, paginas_max), aviso)
+    except Exception:  # noqa: BLE001  docling roto con este fichero: pypdf
+        logger.info("conocimiento: docling no pudo con el PDF; se usa pypdf", exc_info=True)
+        return None
 
 
 def _docx(raw: bytes) -> Extraccion:
@@ -234,12 +280,22 @@ def _imagen(raw: bytes) -> Extraccion:
 
 # ── Entrada ──────────────────────────────────────────────────────────────────
 
-def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max: int, ocr_paginas_max: int) -> Extraccion:
-    """Texto con ubicación de `raw` según su extensión (y su MIME de respaldo). Nunca lanza."""
+def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max: int, ocr_paginas_max: int,
+            docling: bool = False) -> Extraccion:
+    """Texto con ubicación de `raw` según su extensión (y su MIME de respaldo). Nunca lanza.
+
+    `docling` (F5): probar docling antes que `pypdf` con los PDF. Vídeo y audio no se extraen aquí
+    (aviso `medio_sin_transcripcion`): los lleva `medios.py`."""
     ext, mime = _extension(nombre), (mime or "").lower()
     try:
         if ext == ".pdf" or "pdf" in mime:
+            if docling:
+                hecho = _pdf_docling(raw, paginas_max)
+                if hecho is not None:
+                    return hecho
             return _pdf(raw, paginas_max, ocr_paginas_max)
+        if es_medio(nombre, mime):
+            return Extraccion(aviso="medio_sin_transcripcion")
         if ext in _WORD or "wordprocessingml" in mime:
             return _docx(raw)
         if ext in _EXCEL or "spreadsheetml" in mime:

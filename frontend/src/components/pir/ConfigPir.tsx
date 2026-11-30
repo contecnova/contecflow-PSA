@@ -16,7 +16,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, ListChecks, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
-import { Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
+import { AccionesDeFila, Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -123,11 +123,11 @@ function Plantillas() {
           { key: 'criterios', label: t('pir.criterios'), render: (_v, p) => `${p.criterios.length} / ${p.preguntas.length}` },
           { key: 'activo', label: t('pir.cfg_activa'), render: (_v, p) => <StatusBadge kind={p.activo ? 'success' : 'neutral'}>{p.activo ? t('pir.si') : t('pir.no')}</StatusBadge> },
           { key: 'acciones', label: <span className="u-sr-only">{t('pir.acciones')}</span>, sortable: false, render: (_v, p) => (
-            <div className="ui-acciones">
+            <AccionesDeFila>
               <IconButton variante="caja" ariaLabel={t('pir.cfg_editar', { nombre: p.nombre })} onClick={() => setEditando(p)}><Pencil /></IconButton>
               <IconButton variante="caja" tono="peligro" ariaLabel={t('pir.cfg_borrar', { nombre: p.nombre })}
                 onClick={async () => { if (await confirmar({ message: t('pir.cfg_borrar_confirmar', { nombre: p.nombre }), danger: true })) borrar.mutate(p.id) }}><Trash2 /></IconButton>
-            </div>) },
+            </AccionesDeFila>) },
         ]}
       />
       {editando && <EditorDePlantilla plantilla={editando === 'nueva' ? null : editando} onClose={() => setEditando(null)} />}

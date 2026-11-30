@@ -45,7 +45,6 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.models.mfa import Budget, BudgetCampaign, BudgetLine, BudgetTemplate
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 NIVEL = {"area": 0, "departamento": 1, "proyecto": 2, "proyecto_previsto": 2}

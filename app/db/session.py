@@ -749,8 +749,12 @@ def publicar_contexto_de_tenant(session, sujeto, *, es_cliente=False) -> None:
     # (`acceso_de_superadmin.aplicar_a_la_peticion`) sigue en ella en las sesiones que abra
     # la petición (SSE, segundo plano en el mismo proceso), no en `libre`.
     elegida = None if es_cliente else getattr(sujeto, "_empresa_elegida", None)
+    # 30-11-2026 (multitenant.md §7.5): un superadmin en una conexión abierta (WebSocket) sin
+    # elección vigente (`acceso_de_superadmin.aplicar_a_la_conexion`) queda en «ninguna
+    # empresa»: estado `empresa` sin empresa, que no devuelve filas. Nunca `libre`.
+    sin_empresa = (not es_cliente) and bool(getattr(sujeto, "_sin_empresa_elegida", False))
     session.info["is_superadmin"] = (
-        False if (es_cliente or elegida)
+        False if (es_cliente or elegida or sin_empresa)
         else bool(getattr(sujeto, "is_superadmin", False))
     )
     session.info["current_client" if es_cliente else "current_user"] = sujeto

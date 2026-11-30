@@ -6,7 +6,6 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from sqlalchemy.orm import Session
 from app.models.performance import ReviewQuestion
 from app.models.user import User
-from app.core.errores import ErrorDeDominio
 # ── Guardas por organizacion, movidas del endpoint ───────────────────────────
 #
 # Auditoria 2026-08 (hallazgo 22). Las consultas de `endpoints/performance.py`

@@ -53,6 +53,9 @@ def atender(db, evento) -> Optional[dict]:
     if accion == "indexar":
         return indice.indexar(db, org, documento.FUENTE, evento.documento_id)
     if accion == "retirar":
+        # F5: sus transcripciones de vídeo o audio (voz: dato personal) se van con él, salvo bloqueo legal.
+        from app.services.conocimiento import medios
+        medios.al_purgar(db, org, evento.documento_id)
         return indice.retirar(db, org, documento.FUENTE, evento.documento_id)
     ids = [evento.documento_id] if evento.documento_id else documento.de_la_carpeta(db, org, evento.carpeta_id)
     return {"clasificacion": indice.refrescar_clasificacion(db, org, documento.FUENTE, ids)}

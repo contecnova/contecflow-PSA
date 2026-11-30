@@ -21,10 +21,10 @@ def _apagar(client, token, modulo):
 
 
 @pytest.mark.parametrize("modulo,ruta,cuerpo", [
-    ("voice", "/api/v1/ai-modules/voice/command", {"transcript": "crea una tarea"}),
-    ("knowledge_base", "/api/v1/ai-modules/kb/search", {"query": "vpn"}),
-    ("meeting_assistant", "/api/v1/ai-modules/meetings/process", {"title": "R", "transcript": "x"}),
-    ("nexusoracle", "/api/v1/ai-modules/oracle/run", None),
+    ("voice", "/api/v1/voice/command", {"transcript": "crea una tarea"}),
+    ("knowledge_base", "/api/v1/kb/search", {"query": "vpn"}),
+    ("meeting_assistant", "/api/v1/meetings/process", {"title": "R", "transcript": "x"}),
+    ("nexusoracle", "/api/v1/oracle/run", None),
 ])
 def test_EL_HALLAZGO_un_modulo_apagado_no_responde(client, admin_token, modulo, ruta, cuerpo):
     _apagar(client, admin_token, modulo)

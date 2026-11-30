@@ -295,6 +295,9 @@ class SupplierRiskAssessment(Base):
     next_review_date = Column(Date, nullable=True)
     due_diligence_done = Column(Boolean, default=False, nullable=False, server_default="0")
     notes = Column(Text, nullable=True)
+    # Migración 236 (Auditorías F5, D-19 de docs/propuestas/DUPLICADOS.md): la evaluación que nace de la
+    # autoevaluación o de la auditoría del proveedor (un solo camino: no hay otra evaluación paralela).
+    auditoria_id = Column(String(36), ForeignKey("aud_auditorias.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

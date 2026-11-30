@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from app.core.config import settings
 
-from app.services.bookings_service._comun import logger
 from app.core.codigos_de_error import ErrorConCodigo
 
 
@@ -178,7 +177,6 @@ def _execute_provision_action(config: dict, context: dict) -> dict:
       - payload: dict/list/string template rendered from context (optional)
       - timeout_seconds: int (optional, default 15)
     """
-    import httpx
 
     operation = str(config.get("operation") or config.get("type") or "provision").lower()
     url = config.get("url")

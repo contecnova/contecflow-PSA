@@ -77,7 +77,7 @@ export default function RespuestaAnalitica({ respuesta: r, pregunta, onPreguntar
       {r.texto && <div className="chat-msg__body"><MarkdownText text={r.texto} /></div>}
       {r.estado === 'vacio' && !r.texto && <Aviso tono="info">{t('analitica.respuesta_vacia')}</Aviso>}
       {grafico && <GraficoAnalitico grafico={grafico} />}
-      {hayTabla && <TablaDeResultado columnas={r.columnas} filas={r.filas} />}
+      {hayTabla && <TablaDeResultado columnas={r.columnas} filas={r.filas} etiquetas={r.etiquetas} />}
       {(r.truncado || r.filas.length > FILAS_VISIBLES) && (
         <Aviso tono="info">{t('analitica.filas_recortadas', { n: Math.min(r.filas.length, FILAS_VISIBLES) })}</Aviso>
       )}
@@ -125,15 +125,20 @@ export default function RespuestaAnalitica({ respuesta: r, pregunta, onPreguntar
   )
 }
 
-/** La tabla del resultado con la `Tabla` del kit (cabeceras = columnas del motor). */
-export function TablaDeResultado({ columnas, filas }: { columnas: string[]; filas: unknown[][] }) {
+/**
+ * La tabla del resultado con la `Tabla` del kit. Cabeceras = etiqueta de negocio de cada columna (`etiquetas`,
+ * del servidor; 30-11-2026) o, si no la hay, el nombre de la columna.
+ */
+export function TablaDeResultado({ columnas, filas, etiquetas }: {
+  columnas: string[]; filas: unknown[][]; etiquetas?: Record<string, string>
+}) {
   const t = useAppT()
   const booleanos = { verdadero: t('analitica.verdadero'), falso: t('analitica.falso') }
   const datos = useMemo(() => filas.slice(0, FILAS_VISIBLES).map((f, i) => ({
     id: i, ...Object.fromEntries(columnas.map((_c, j) => [`c${j}`, Array.isArray(f) ? f[j] : undefined])),
   })), [columnas, filas])
   const cols = columnas.map((c, j): ColumnaTabla<Record<string, unknown>> => ({
-    key: `c${j}`, label: c, sortable: true,
+    key: `c${j}`, label: etiquetas?.[c] ?? c, sortable: true,
     alinear: datos.every(d => d[`c${j}`] == null || typeof d[`c${j}`] === 'number') ? 'derecha' : undefined,
     render: (_v, fila) => formatearCelda(fila[`c${j}`], booleanos),
   }))

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Body, BackgroundTasks, Response
+from fastapi import APIRouter, Depends, Query, Body, BackgroundTasks, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
@@ -72,7 +72,7 @@ def suggest_task_assignee(
     candidate_user_ids = payload.get("candidate_user_ids")
 
     if not candidate_user_ids and project_id:
-        candidate_user_ids = svc_get_project_member_ids(project_id, db)
+        candidate_user_ids = svc_get_project_member_ids(db, project_id)
 
     suggestion = SemanticAssigner(db).suggest_for_task(
         title,

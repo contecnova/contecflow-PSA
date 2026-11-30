@@ -5,6 +5,10 @@
   `wiki` (páginas de los espacios visibles), `leccion` (`lecciones.predicado_visibles`) y `cuaderno`
   (solo las páginas de los cuadernos cuyo dueño activó «incluir en el índice», y solo para quien ya
   las puede leer: dueño y compartidos). Chats y adjuntos no entran (D8).
+- F5 (30-11-2026): `portal_documento` (lo publicado al portal de clientes, solo para el portal) y
+  `alcance["cliente_portal"]`: el usuario del portal, con el que la wiki y los documentos del portal
+  acotan a lo que ESE cliente ya ve (la KB, con `solo_publico`). Vídeo y audio del gestor entran por
+  su transcripción (`medios.py`), con segundos.
 
 Cada adaptador expone:
 
@@ -15,7 +19,7 @@ Cada adaptador expone:
   `user` puede LEER, el MISMO que la pantalla. La búsqueda lo aplica ANTES de ordenar por similitud.
   `user=None` es un lector sin sesión de personal (portal de clientes o un trabajo de sistema): solo
   la KB responde (lo publicado y, con `alcance["solo_publico"]`, lo público); el resto, nada.
-  `alcance` (dict, opcional): `solo_publico`, `solo_publicado` (los acota la KB).
+  `alcance` (dict, opcional): `solo_publico`, `solo_publicado` (los acota la KB), `cliente_portal` (F5).
 - `clasificaciones(db, user, ids, mapa)` → `{fuente_id: clasificación efectiva}` (D6).
 - `al_indexar(db, org, fuente_id, estado)`: deja el estado en la fuente (p. ej. `documents.estado_indice`).
 - `pendientes(db, org, limite)` → ids sin indexar (primera vez o marcados «pendiente»).
@@ -46,8 +50,8 @@ class Origen:
 
 
 def adaptadores() -> dict:
-    from app.services.conocimiento.fuentes import cuaderno, documento, kb, leccion, wiki
-    return {m.FUENTE: m for m in (documento, kb, wiki, leccion, cuaderno)}
+    from app.services.conocimiento.fuentes import cuaderno, documento, kb, leccion, portal_documento, wiki
+    return {m.FUENTE: m for m in (documento, kb, wiki, leccion, cuaderno, portal_documento)}
 
 
 def de(fuente: str):

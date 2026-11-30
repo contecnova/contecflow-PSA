@@ -304,3 +304,34 @@ def marca_de_organizacion(db, organization_id, *, base=None,
         ),
         nombre=nombre,
     )
+
+
+# ── Cabecera y pie de marca para los documentos sueltos (D-22, 30-11-2026) ────
+
+def marco_de_marca(marca: "MarcaDeDocumento", idioma: str | None = None, fuente: str = "Helvetica",
+                   fuente_negrita: str = "Helvetica-Bold") -> tuple[list, list]:
+    """(cabecera, pie) con la marca de la empresa, como flowables de ReportLab.
+
+    La cabecera es el nombre de la empresa en su color de acento y una línea; el pie, la línea
+    separadora y el texto `pdf.pie_informe` (el mismo de los informes). Lo usan los PDF que
+    montan su propio `SimpleDocTemplate` (cuaderno, resumen ejecutivo de demanda) para llevar la
+    misma marca que el resto. El logotipo no se trae (ver `marca_de_organizacion`).
+    """
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import HRFlowable, Paragraph, Spacer
+    from app.core.constantes import NOMBRE_DEL_PRODUCTO
+    from app.core.timeutil import today
+    from app.services.textos_de_salida import texto
+
+    paleta = marca.paleta
+    nombre = marca.nombre or NOMBRE_DEL_PRODUCTO
+    est_nombre = ParagraphStyle("marca_nombre", fontName=fuente_negrita, fontSize=10, leading=13,
+                                textColor=paleta.color("acento"))
+    est_pie = ParagraphStyle("marca_pie", fontName=fuente, fontSize=8, leading=10,
+                             textColor=paleta.color("texto_secundario"))
+    cabecera = [Paragraph(nombre, est_nombre),
+                HRFlowable(width="100%", thickness=1, color=paleta.color("acento"), spaceAfter=8)]
+    pie = [Spacer(1, 16),
+           HRFlowable(width="100%", thickness=0.5, color=paleta.color("linea_separadora")),
+           Paragraph(texto("pdf.pie_informe", idioma, marca=nombre, anio=str(today().year)), est_pie)]
+    return cabecera, pie

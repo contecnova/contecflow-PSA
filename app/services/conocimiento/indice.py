@@ -25,7 +25,10 @@ from app.services.conocimiento.trocear import huella, trocear
 
 logger = logging.getLogger(__name__)
 
-ESTADOS = ("pendiente", "indexado", "sin_texto", "fallido")
+#: F5: `en_espera` = vídeo o audio esperando su transcripción (`medios.py`); no cuenta como intento.
+ESTADOS = ("pendiente", "indexado", "sin_texto", "fallido", "en_espera")
+#: Aviso de la extracción de un medio aún sin transcribir (lo pone `fuentes/documento`).
+TRANSCRIPCION_PENDIENTE = "transcripcion_pendiente"
 
 
 def _ahora():
@@ -104,24 +107,38 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
         logger.warning("conocimiento: no se pudo leer %s %s", fuente, fuente_id, exc_info=True)
         return _fallo(db, org, adaptador, est, fuente_id, f"{type(exc).__name__}: {exc}", aj.reintentos_max)
 
+    if extraccion.aviso == TRANSCRIPCION_PENDIENTE:
+        # F5: el medio espera su transcripción; no es un fallo ni se tocan sus fragmentos (si los hay,
+        # son de la versión anterior y siguen valiendo hasta que llegue la nueva).
+        est.intentos = 0
+        est.estado, est.error = "en_espera", TRANSCRIPCION_PENDIENTE
+        adaptador.al_indexar(db, org, fuente_id, TRANSCRIPCION_PENDIENTE)
+        return {"estado": "en_espera", "motivo": TRANSCRIPCION_PENDIENTE}
+
     trozos, truncado = trocear(extraccion.bloques, aj.caracteres, aj.solape, aj.fragmentos_max)
     vectores_, firma_usada = (vectores.codificar([t.texto for t in trozos], db=db, org=org,
                                                  clasificacion=origen.clasificacion)
                               if trozos else ([], None))
 
     _quitar_fragmentos(db, org, fuente, fuente_id)
+    from app.services.conocimiento import idioma as _idioma
+    lengua = _idioma.corto(origen.idioma) or _idioma.detectar(extraccion.texto, _idioma.de_la_empresa(db, org))
     nuevos = []
     for i, t in enumerate(trozos):
         v = vectores_[i] if vectores_ else None
         f = ConocimientoFragmento(
             organization_id=org, fuente=fuente, fuente_id=fuente_id, version_id=origen.version_id,
             version_num=origen.version_num, orden=t.orden, titulo=origen.titulo, texto=t.texto, pagina=t.pagina,
-            parrafo=t.parrafo, hoja=t.hoja, clasificacion=origen.clasificacion, idioma=origen.idioma,
+            parrafo=t.parrafo, hoja=t.hoja, segundo_ini=t.segundo_ini, segundo_fin=t.segundo_fin,
+            clasificacion=origen.clasificacion, idioma=lengua,
             huella=t.huella, embedding=json.dumps(v) if v else None, modelo_vector=firma_usada if v else None)
         db.add(f)
         nuevos.append((f, v))
     db.flush()
     vectores_pg.guardar(db, [(f.id, v) for f, v in nuevos if v])
+    cfg = _idioma.configuracion(db, org, lengua)
+    if cfg:
+        vectores_pg.guardar_texto_por_idioma(db, [(f.id, cfg) for f, _ in nuevos])
 
     est.version_id = origen.version_id
     est.huella = origen.huella or huella(extraccion.texto)

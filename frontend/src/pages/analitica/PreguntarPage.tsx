@@ -62,7 +62,16 @@ export default function PreguntarPage(): JSX.Element {
     queryKey: CLAVES_ANALITICA.conversacion(conversacionId ?? ''), queryFn: () => analiticaApi.conversacion(conversacionId as string),
     enabled: !!conversacionId, retry: false,
   })
-  useEffect(() => { if (detalle.data) setTurnos(detalle.data.turnos) }, [detalle.data])
+  // 30-11-2026: al recargar la conversación justo después de contestar, el turno guardado sustituía al
+  // recién recibido. Lo que llegó en vivo manda para ese turno (si el guardado viene sin tabla, la conserva).
+  const enVivoRef = useRef<Map<string, Turno['respuesta']>>(new Map())
+  useEffect(() => {
+    if (!detalle.data) return
+    setTurnos(detalle.data.turnos.map(tu => {
+      const vivo = enVivoRef.current.get(tu.id) ?? (tu.respuesta.pregunta_id ? enVivoRef.current.get(tu.respuesta.pregunta_id) : undefined)
+      return vivo && !(tu.respuesta.columnas.length && tu.respuesta.filas.length) ? { ...tu, respuesta: vivo } : tu
+    }))
+  }, [detalle.data])
   useEffect(() => { finRef.current?.scrollIntoView?.({ block: 'end' }) }, [turnos, enCurso])
   // Al salir de la pantalla se corta la pregunta en curso.
   useEffect(() => {
@@ -133,6 +142,7 @@ export default function PreguntarPage(): JSX.Element {
         else if (e.tipo === 'error') throw new ErrorDePregunta(e.codigo, e.mensaje, e.parametros)
       }, ctrl.signal)
       if (r) {
+        if (r.pregunta_id) enVivoRef.current.set(r.pregunta_id, r)
         setTurnos(x => [...x, { id: r.pregunta_id ?? `${Date.now()}`, pregunta: limpia, fecha, respuesta: r }])
         qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.conversaciones })
         if (conversacionId) qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.conversacion(conversacionId) })

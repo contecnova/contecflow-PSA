@@ -14,6 +14,14 @@ Núcleo del determinismo (docs/MOTOR_ANALITICO.md §4):
 
 El SQL compilado referencia las vistas `ana_v_*` SIN filtro de empresa: lo añade
 `sql/politica.py`, por la que pasa TODO SQL antes de ejecutarse (compilado o libre).
+
+Ids nunca al usuario (30-11-2026): una dimensión que es un id técnico (el `id` de su entidad
+o el origen de una relación n:1, p. ej. `proyecto_id`) se AGRUPA por el id (dos proyectos con
+el mismo nombre no se mezclan) pero se DEVUELVE por las columnas `legibles` de la entidad a
+la que apunta (código y nombre: `proyectos_codigo`, `proyectos_nombre`), unida con LEFT JOIN
+(una etiqueta que falta no quita filas ni horas). Solo las legibles que quien pregunta puede
+ver (`visibles`, de la política); sin ninguna, se devuelve el id y la salida lo trata
+(`salida/legible.py`).
 """
 from __future__ import annotations
 
@@ -134,8 +142,14 @@ def _alias(referencia: str) -> str:
 # ── Compilación ───────────────────────────────────────────────────────────────
 
 def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esquema, *, dialecto: str = "postgres",
-             filas_max: int = 5000, solo_validar: bool = False, hoy: Optional[date] = None) -> PlanCompilado:
-    """Compila una intención a SQL determinista sobre las vistas semánticas. Lanza 422 con el motivo."""
+             filas_max: int = 5000, solo_validar: bool = False, hoy: Optional[date] = None,
+             visibles: Optional[dict] = None) -> PlanCompilado:
+    """Compila una intención a SQL determinista sobre las vistas semánticas. Lanza 422 con el motivo.
+
+    `visibles` (vista → nombres de columna que quien pregunta puede ver, `ContextoPolitica.visibles()`)
+    decide con qué columnas legibles se enseña una dimensión que es un id. Sin él, solo las que no son
+    `personal` ni `salarial` ni piden capacidad.
+    """
     sqlglot, exp = _sqlglot()
     from app.services.analitica.metricas.uniones import camino, describir, duplicaria_filas, alcanzables
 
@@ -145,6 +159,38 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
            f"la entidad base '{definicion.entidad_base}' de '{definicion.clave}' no existe o está inactiva")
     assert base is not None
     a_unir: list[str] = []
+    normales: set[str] = set()       # entidades usadas por dimensiones, filtros o tiempo (no solo por etiqueta)
+
+    def _visible(ent, nombre: str) -> bool:
+        col = ent.columna(nombre)
+        if col is None or not col.visible:
+            return False
+        if visibles is None:
+            return col.sensibilidad not in ("personal", "salarial") and not col.capacidad_requerida
+        return nombre.lower() in {str(v).lower() for v in visibles.get(ent.vista.lower(), ())}
+
+    def etiquetas_de(referencia: str) -> list:
+        """[(referencia legible, nodo)] con que se enseña una dimensión que es un id; [] si no lo es."""
+        ent_clave, _, col = (referencia or "").strip().rpartition(".")
+        ent = esquema.entidad(ent_clave) if ent_clave else base
+        destino = esquema.destino_de_id(ent.clave, col) if ent is not None else None
+        if destino is None or not destino.activa:
+            return []
+        if destino.clave != ent.clave:
+            # La unión que haga el compilador tiene que pasar por ESTA columna: con dos relaciones a la misma
+            # entidad (p. ej. `usuario_id` y `proyectos.responsable_id` → personas) la etiqueta sería de otra
+            # persona. Si no pasa por ella, se devuelve el id y la salida lo etiqueta (`salida/legible.py`).
+            ruta = camino(esquema, base.clave, destino.clave)
+            if not ruta or ruta[-1].desde != ent.clave or ruta[-1].columna_desde.lower() != col.lower():
+                return []
+        salida = []
+        for nombre in destino.legibles:
+            if not _visible(destino, nombre):
+                continue
+            if destino.clave != base.clave and destino.clave not in a_unir:
+                a_unir.append(destino.clave)
+            salida.append((f"{destino.clave}.{nombre}", exp.column(destino.columna(nombre).nombre, destino.vista)))
+        return salida
 
     def usar(referencia: str, que: str):
         ref = (referencia or "").strip()
@@ -164,6 +210,7 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
                              f"{', '.join(sorted(alcanzables(esquema, base.clave)))}")
             if ent.clave not in a_unir:
                 a_unir.append(ent.clave)
+            normales.add(ent.clave)
         return exp.column(columna.nombre, ent.vista)
 
     declaradas = {d.lower() for d in definicion.dimensiones}
@@ -171,7 +218,7 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
     for d in consulta.dimensions:
         _check(d.lower() in declaradas, f"la dimensión '{d}' no está declarada en '{definicion.clave}' "
                                         f"(declaradas: {', '.join(definicion.dimensiones) or 'ninguna'})")
-        dims.append((d, usar(d, "la dimensión")))
+        dims.append((d, usar(d, "la dimensión"), etiquetas_de(d)))
 
     try:
         medida = sqlglot.parse_one(definicion.expresion, read="postgres")
@@ -196,9 +243,20 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
         cubo = _bucket(usar(col_tiempo_ref, "la columna de tiempo"), consulta.time.granularity, dialecto)
         selects.append(exp.alias_(cubo, alias_tiempo))
         grupos.append(cubo.copy())
-    for ref, nodo in dims:
-        selects.append(exp.alias_(nodo, _alias(ref)))
+    seleccionadas: set[str] = set()
+    reemplazos: dict[str, str] = {}      # dimensión-id pedida -> alias legible que la enseña
+    for ref, nodo, etiquetas in dims:
         grupos.append(nodo.copy())
+        if not etiquetas:
+            selects.append(exp.alias_(nodo, _alias(ref)))
+            seleccionadas.add(_alias(ref))
+            continue
+        reemplazos[_alias(ref)] = reemplazos[ref.lower()] = _alias(etiquetas[0][0])
+        for ref_legible, nodo_legible in etiquetas:
+            grupos.append(nodo_legible.copy())
+            if _alias(ref_legible) not in seleccionadas:
+                selects.append(exp.alias_(nodo_legible, _alias(ref_legible)))
+                seleccionadas.add(_alias(ref_legible))
     selects.append(exp.alias_(medida, definicion.clave))
 
     for col, valor in sorted((definicion.filtros_defecto or {}).items()):
@@ -235,6 +293,8 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
     sentencia = sqlglot.select(*selects).from_(base.vista)
     saltos_hechos: list = []
     unidas: set[str] = set()
+    # Una entidad unida SOLO para etiquetar va con LEFT JOIN: la etiqueta que falta no quita filas.
+    en_rutas_normales = {s.hasta for d in a_unir if d in normales for s in (camino(esquema, base.clave, d) or [])}
     for destino in a_unir:
         ruta = camino(esquema, base.clave, destino) or []
         for s in ruta:
@@ -244,7 +304,8 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
             saltos_hechos.append(s)
             desde, hasta = esquema.entidad(s.desde), esquema.entidad(s.hasta)
             condicion = exp.column(s.columna_desde, desde.vista).eq(exp.column(s.columna_hasta, hasta.vista))
-            sentencia = sentencia.join(hasta.vista, on=condicion, join_type="left" if s.admite_nulos else "inner")
+            izquierda = s.admite_nulos or s.hasta not in en_rutas_normales
+            sentencia = sentencia.join(hasta.vista, on=condicion, join_type="left" if izquierda else "inner")
 
     if solo_validar:
         condiciones = [exp.EQ(this=exp.convert(1), expression=exp.convert(0))]
@@ -255,11 +316,16 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
 
     objetivo = consulta.order_by or alias_tiempo
     if objetivo:
-        ordenables = {definicion.clave.lower(), *(_alias(d) for d, _ in dims), *(d.lower() for d, _ in dims)}
+        ordenables = {definicion.clave.lower(), *seleccionadas, *(d.lower() for d, _n, e in dims if not e), *reemplazos}
         if alias_tiempo:
             ordenables.add(alias_tiempo)
         _check(objetivo.lower() in ordenables, f"no se puede ordenar por '{objetivo}': no está en el resultado")
-        nombre = objetivo.lower() if objetivo.lower() in (definicion.clave.lower(), alias_tiempo) else _alias(objetivo)
+        if objetivo.lower() in reemplazos:
+            nombre = reemplazos[objetivo.lower()]
+        elif objetivo.lower() in (definicion.clave.lower(), alias_tiempo):
+            nombre = objetivo.lower()
+        else:
+            nombre = _alias(objetivo)
         desc = consulta.descending and nombre != alias_tiempo
         col = exp.column(nombre)
         sentencia = sentencia.order_by(col.desc() if desc else col.asc())

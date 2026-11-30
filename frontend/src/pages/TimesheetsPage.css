@@ -1,7 +1,7 @@
 /* TimesheetsPage — clases propias (prefijo ts-). Solo tokens de index.css. */
 
-/* Tabs fija margin-bottom inline (18px); se mantiene el 20px original. */
-.ts-tabs { margin-bottom: var(--space-5) !important; padding-bottom: var(--space-3); border-bottom: 1px solid var(--surface-4); }
+/* 30-11-2026: la separación la da el hueco de la página; aquí solo la raya. */
+.ts-tabs { padding-bottom: var(--space-3); border-bottom: 1px solid var(--surface-4); }
 
 /* Barra de filtros (ds-toolbar + ds-input del kit) */
 .ts-toolbar .ds-input { width: auto; }

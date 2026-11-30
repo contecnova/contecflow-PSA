@@ -105,9 +105,8 @@ _last_daily_run: float = 0.0
 
 
 def _maybe_run_daily_tasks() -> None:
-    """Tareas que se ejecutan a baja frecuencia (1/día):
-        - Purga de signed-URL tokens expirados (defensivo).
-        - Limpieza de push subscriptions inactivas viejas.
+    """Tareas de este proceso a baja frecuencia (1/día):
+        - Purga de signed-URL tokens expirados (caché en memoria de la réplica).
     """
     global _last_daily_run
     import time
@@ -120,44 +119,21 @@ def _maybe_run_daily_tasks() -> None:
         _purge_expired_signed_tokens()
     except Exception as exc:
         logger.warning("signed-token purge failed: %s", exc)
-    from app.db.session import SessionLocal as _SessionLocal
-    db = _SessionLocal()
-    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
-    _declarar_sistema(db, "colaboración: purga de suscripciones push")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-    try:
-        from app.services.collaboration._push import purge_stale_subscriptions
-        n = purge_stale_subscriptions(db, days=30)
-        if n:
-            logger.info("collaboration: purged %s stale push subscriptions", n)
-    except Exception as exc:
-        logger.warning("push-sub purge failed: %s", exc)
-    finally:
-        db.close()
+    # D-24 (30-11-2026): la purga de suscripciones push (base de datos) es ya una
+    # tarea del planificador común (`colaboracion-purgar-suscripciones-push`).
 
 
-def _tick_workflow_engine() -> None:
-    """Despierta runs en estado `waiting` cuyos timers (`wake_at`) hayan expirado."""
-    try:
-        from app.db.session import SessionLocal as _SessionLocal
-        from app.services.service_desk import workflow_engine as _engine
-        db = _SessionLocal()
-        from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
-        _declarar_sistema(db, "motor de flujos: temporizadores de todas las empresas")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
-            n = _engine.tick_waiting(db)
-            if n:
-                logger.info("workflow engine: %s run(s) reanudados desde wait", n)
-        finally:
-            db.close()
-    except Exception as exc:
-        logger.warning("workflow engine tick failed: %s", exc)
+# D-24 (DUPLICADOS.md, 30-11-2026): `_tick_workflow_engine` (despertar los flujos
+# del diseñador del SD) salió de aquí: lo hace el planificador común
+# (beat `sd-flujos-esperas`, o el integrado sin Redis). En la API solo queda lo
+# que es del PROCESO: publicar los mensajes programados en el bus de tiempo real
+# de esta réplica y purgar su caché en memoria de URLs firmadas.
 
 
 async def _run_forever(interval: int):
     while True:
         try:
             await _tick()
-            _tick_workflow_engine()
             _maybe_run_daily_tasks()
         except Exception as exc:
             logger.warning("scheduler tick error: %s", exc)

@@ -12,6 +12,10 @@ al cerrar (`on_close_actions[].params`):
 
 Los dos ficheros se guardan en el repositorio del expediente con la etiqueta
 `executive_summary` (internos: el cliente no los ve) y la acción queda en el log.
+
+30-11-2026 (duplicados, bloque 4): los rótulos, el «Sí/No», las fechas y los números salen en el idioma
+del usuario (`formato_regional.idioma_de_salida`: el de la petición si lo trae, si no el del usuario o el de
+la empresa), con los textos de `textos_de_salida_demanda.py`. Antes estaban fijos en castellano.
 """
 from __future__ import annotations
 
@@ -34,24 +38,49 @@ def _plantilla(req, config) -> dict:
     return c if isinstance(c, dict) else {}
 
 
-def _formato(valor) -> str:
+def _t(clave: str, idioma: Optional[str], **datos) -> str:
+    from app.services.textos_de_salida import texto
+    return texto(clave, idioma, **datos)
+
+
+def _t_o_codigo(prefijo: str, codigo, idioma: Optional[str]) -> str:
+    """El texto de `prefijo.codigo` si existe; si no, el código tal cual (decisiones propias de un flujo)."""
+    from app.services.textos_de_salida import TEXTOS
+    return _t(f"{prefijo}.{codigo}", idioma) if f"{prefijo}.{codigo}" in TEXTOS else str(codigo or "")
+
+
+def _fecha(valor, idioma: Optional[str], con_hora: bool = False) -> str:
+    from app.services.formato_regional import formatear_fecha
+    return formatear_fecha(valor, idioma, con_hora=con_hora) if valor else ""
+
+
+def _formato(valor, idioma: Optional[str] = None) -> str:
     if valor is None or valor == "":
         return "—"
     if isinstance(valor, bool):
-        return "Sí" if valor else "No"
+        return _t("demanda.resumen.si" if valor else "demanda.resumen.no", idioma)
     if isinstance(valor, float):
-        return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        from app.services.formato_regional import formatear_importe
+        return formatear_importe(valor, "", 2, idioma).strip()
     return str(valor)
 
 
-def contenido(db: Session, req, idioma: str = "es", config=None) -> dict:
+def idioma_del_resumen(db: Session, req, actor: Optional[Actor] = None, idioma: Optional[str] = None) -> str:
+    """El idioma del resumen: el pedido (cabecera de la petición) o el del usuario que actúa o el de la empresa."""
+    from app.services.formato_regional import idioma_de_salida
+    usuario = actor.id if actor is not None and getattr(actor, "kind", None) == "user" else None
+    return idioma_de_salida(db, user_id=usuario, org_id=getattr(req, "organization_id", None), preferido=idioma)
+
+
+def contenido(db: Session, req, idioma: Optional[str] = "es", config=None) -> dict:
     """Los datos del resumen (lo mismo para el PDF y el PPTX)."""
     from app.models.demanda import DemandStepState, DemandTransition
     defn = flujo_de(req)
     plantilla = _plantilla(req, config)
     datos = datos_de(req)
     claves = plantilla.get("fields") or [c["key"] for c in D.campos(defn) if not D.vacio(datos.get(c["key"]))]
-    filas = [(D.nombre((D.campo(defn, k) or {}).get("label"), idioma) or k, _formato(datos.get(k))) for k in claves]
+    filas = [(D.nombre((D.campo(defn, k) or {}).get("label"), idioma) or k, _formato(datos.get(k), idioma))
+             for k in claves]
     actual = D.indice(defn, req.current_phase_key)
     fases_dictamen = plantilla.get("opinion_phases") or [
         f["key"] for i, f in enumerate(D.fases(defn))
@@ -71,30 +100,47 @@ def contenido(db: Session, req, idioma: str = "es", config=None) -> dict:
                 u = db.query(User).filter(User.id == st.decided_by).first()
                 quien = (u.full_name if u else quien) or quien
             dictamenes.append({"fase": D.nombre(f.get("name"), idioma), "paso": D.nombre(paso.get("name"), idioma),
-                               "resultado": st.status, "quien": quien, "nota": st.note or "",
-                               "fecha": st.decided_at.strftime("%d/%m/%Y") if st.decided_at else ""})
+                               "resultado": _t_o_codigo("demanda.resumen.estado", st.status, idioma),
+                               "quien": quien, "nota": st.note or "",
+                               "fecha": _fecha(st.decided_at, idioma)})
             break
     historia = []
     if plantilla.get("include_history", True):
         for t in db.query(DemandTransition).filter(DemandTransition.request_id == req.id) \
                 .order_by(DemandTransition.seq).all():
-            historia.append((t.created_at.strftime("%d/%m/%Y %H:%M") if t.created_at else "", t.decision,
-                             t.to_phase or t.from_phase or "", t.actor_name or "", t.justification or ""))
+            clave_fase = t.to_phase or t.from_phase or ""
+            fase = D.nombre((D.fase(defn, clave_fase) or {}).get("name"), idioma) if clave_fase else ""
+            historia.append((_fecha(t.created_at, idioma, con_hora=True),
+                             _t_o_codigo("demanda.resumen.decision", t.decision, idioma),
+                             fase or clave_fase, t.actor_name or "", t.justification or ""))
     motivos = json.loads(req.committee_reasons or "[]") if req.committee_reasons else []
-    return {"titulo": D.nombre(plantilla.get("title"), idioma) or "Executive Summary",
-            "codigo": req.code, "asunto": req.title, "tipo": req.type_key,
-            "ambito": "Proyecto" if req.project_id else ("Iniciativa independiente" if req.standalone else req.scope_kind),
+    ambito = (_t("demanda.resumen.ambito_proyecto", idioma) if req.project_id
+              else (_t("demanda.resumen.ambito_independiente", idioma) if req.standalone else req.scope_kind))
+    return {"titulo": D.nombre(plantilla.get("title"), idioma) or _t("demanda.resumen.titulo", idioma),
+            "idioma": idioma, "codigo": req.code, "asunto": req.title, "tipo": req.type_key,
+            "ambito": ambito,
             "filas": filas, "dictamenes": dictamenes, "historia": historia, "motivos_comite": motivos,
-            "fecha_comite": req.committee_date.strftime("%d/%m/%Y %H:%M") if req.committee_date else ""}
+            "fecha_comite": _fecha(req.committee_date, idioma, con_hora=True),
+            "rotulos": {clave: _t(f"demanda.resumen.{clave}", idioma) for clave in (
+                "business_case", "dictamenes", "trazabilidad", "col_fecha", "col_decision", "col_fase",
+                "col_actor", "col_justificacion")}}
 
 
-def pdf(c: dict) -> bytes:
+def _rotulo(c: dict, clave: str) -> str:
+    """Rótulo del documento en su idioma (un `c` hecho a mano sin `rotulos` cae a los textos)."""
+    return (c.get("rotulos") or {}).get(clave) or _t(f"demanda.resumen.{clave}", c.get("idioma"))
+
+
+def pdf(c: dict, marca=None) -> bytes:
+    """PDF del resumen ejecutivo con la marca de la empresa (`marca`; sin ella, la de la plataforma)."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import cm
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     from xml.sax.saxutils import escape
+    from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
+    cabecera_marca, pie_marca = marco_de_marca(marca or marca_de_organizacion(None, None), c.get("idioma"))
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm,
                             bottomMargin=2 * cm, title=f"{c['titulo']} {c['codigo']}")
@@ -103,16 +149,19 @@ def pdf(c: dict) -> bytes:
     estilo = TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c8ccd4")),
                          ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f2f4f7")),
                          ("VALIGN", (0, 0), (-1, -1), "TOP")])
-    partes = [p(c["titulo"], "Title"), p(f"{c['codigo']} · {c['asunto']}", "Heading2"),
-              p(f"{c['tipo']} · {c['ambito']}" + (f" · Comité: {c['fecha_comite']}" if c["fecha_comite"] else "")),
-              Spacer(1, 12), p("Business case", "Heading3")]
+    partes = [*cabecera_marca, p(c["titulo"], "Title"), p(f"{c['codigo']} · {c['asunto']}", "Heading2"),
+              p(f"{c['tipo']} · {c['ambito']}" + (
+                  " · " + _t("demanda.resumen.comite", c.get("idioma"), fecha=c["fecha_comite"])
+                  if c["fecha_comite"] else "")),
+              Spacer(1, 12), p(_rotulo(c, "business_case"), "Heading3")]
     if c["filas"]:
         t = Table([[p(k), p(v)] for k, v in c["filas"]], colWidths=[5.5 * cm, 11.5 * cm])
         t.setStyle(estilo)
         partes.append(t)
     if c["motivos_comite"]:
-        partes += [Spacer(1, 8), p("Motivos para el comité: " + "; ".join(c["motivos_comite"]))]
-    partes += [Spacer(1, 12), p("Dictámenes", "Heading3")]
+        partes += [Spacer(1, 8), p(_t("demanda.resumen.motivos_comite", c.get("idioma"),
+                                       motivos="; ".join(c["motivos_comite"])))]
+    partes += [Spacer(1, 12), p(_rotulo(c, "dictamenes"), "Heading3")]
     for d in c["dictamenes"]:
         partes.append(p(f"{d['fase']} — {d['paso']}: {d['resultado']} ({d['quien']}, {d['fecha']})", "Heading5"))
         if d["nota"]:
@@ -120,12 +169,16 @@ def pdf(c: dict) -> bytes:
     if not c["dictamenes"]:
         partes.append(p("—"))
     if c["historia"]:
-        partes += [Spacer(1, 12), p("Trazabilidad", "Heading3")]
-        t = Table([[p(x) for x in fila] for fila in c["historia"]],
-                  colWidths=[2.8 * cm, 2.6 * cm, 2.6 * cm, 3.5 * cm, 5.5 * cm])
+        partes += [Spacer(1, 12), p(_rotulo(c, "trazabilidad"), "Heading3")]
+        cabecera = [p(_rotulo(c, k)) for k in ("col_fecha", "col_decision", "col_fase", "col_actor",
+                                                "col_justificacion")]
+        t = Table([cabecera] + [[p(x) for x in fila] for fila in c["historia"]],
+                  colWidths=[2.8 * cm, 2.6 * cm, 2.6 * cm, 3.5 * cm, 5.5 * cm], repeatRows=1)
         t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#c8ccd4")),
+                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f2f4f7")),
                                ("FONTSIZE", (0, 0), (-1, -1), 7)]))
         partes.append(t)
+    partes.extend(pie_marca)
     doc.build(partes)
     return buf.getvalue()
 
@@ -148,25 +201,33 @@ def pptx(c: dict) -> bytes:
 
     portada = prs.slides.add_slide(prs.slide_layouts[0])
     portada.shapes.title.text = c["titulo"]
+    idioma = c.get("idioma")
     portada.placeholders[1].text = f"{c['codigo']} · {c['asunto']}\n{c['tipo']} · {c['ambito']}" + (
-        f"\nComité: {c['fecha_comite']}" if c["fecha_comite"] else "")
+        "\n" + _t("demanda.resumen.comite", idioma, fecha=c["fecha_comite"]) if c["fecha_comite"] else "")
     filas = [f"{k}: {v}" for k, v in c["filas"]]
     for i in range(0, max(len(filas), 1), 8):
-        diapositiva("Business case", filas[i:i + 8])
-    diapositiva("Dictámenes", [f"{d['fase']} — {d['paso']}: {d['resultado']} ({d['quien']}, {d['fecha']})"
-                               + (f". {d['nota']}" if d["nota"] else "") for d in c["dictamenes"]]
-                + ([f"Motivos para el comité: {'; '.join(c['motivos_comite'])}"] if c["motivos_comite"] else []))
+        diapositiva(_rotulo(c, "business_case"), filas[i:i + 8])
+    diapositiva(_rotulo(c, "dictamenes"),
+                [f"{d['fase']} — {d['paso']}: {d['resultado']} ({d['quien']}, {d['fecha']})"
+                 + (f". {d['nota']}" if d["nota"] else "") for d in c["dictamenes"]]
+                + ([_t("demanda.resumen.motivos_comite", idioma, motivos="; ".join(c["motivos_comite"]))]
+                   if c["motivos_comite"] else []))
     buf = io.BytesIO()
     prs.save(buf)
     return buf.getvalue()
 
 
-def generar(db: Session, req, actor: Actor, idioma: str = "es", config=None) -> list:
-    """Genera PDF y PPTX, los guarda en el expediente y lo registra. No commitea."""
+def generar(db: Session, req, actor: Actor, idioma: Optional[str] = None, config=None) -> list:
+    """Genera PDF y PPTX, los guarda en el expediente y lo registra. No commitea.
+
+    `idioma`: el de la petición; sin él (acciones al cerrar una fase), el del usuario que actúa o el de
+    la empresa (`idioma_del_resumen`)."""
     from app.services.demanda.documentos import guardar_generado
-    c = contenido(db, req, idioma, config)
+    c = contenido(db, req, idioma_del_resumen(db, req, actor, idioma), config)
     base = f"executive-summary-{req.code}"
-    docs = [guardar_generado(db, req, actor, f"{base}.pdf", "application/pdf", pdf(c), "executive_summary"),
+    from app.services._pdf_marca import marca_de_organizacion
+    marca = marca_de_organizacion(db, req.organization_id)
+    docs = [guardar_generado(db, req, actor, f"{base}.pdf", "application/pdf", pdf(c, marca), "executive_summary"),
             guardar_generado(db, req, actor, f"{base}.pptx",
                              "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                              pptx(c), "executive_summary")]
@@ -175,14 +236,14 @@ def generar(db: Session, req, actor: Actor, idioma: str = "es", config=None) -> 
     return docs
 
 
-def generar_y_confirmar(db: Session, req, actor: Actor, idioma: str = "es", config=None) -> list:
+def generar_y_confirmar(db: Session, req, actor: Actor, idioma: Optional[str] = None, config=None) -> list:
     """`generar` y confirma la transacción."""
     resultado = generar(db, req, actor, idioma, config)
     db.commit()
     return resultado
 
 
-def agendar_comite(db: Session, req, actor: Actor, fecha, idioma: str = "es") -> list:
+def agendar_comite(db: Session, req, actor: Actor, fecha, idioma: Optional[str] = None) -> list:
     """Agenda el comité de la fase actual y, si la fase lo pide, genera el resumen. Commitea."""
     from app.core.codigos_de_error import error
     f = D.fase(flujo_de(req), req.current_phase_key) or {}

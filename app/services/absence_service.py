@@ -3,10 +3,9 @@ absence_service.py — Lógica de negocio para ausencias.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.resources import Absence, AbsenceStatus
@@ -15,7 +14,6 @@ from app.models.user import User
 from app.models.user import UserRole
 from datetime import timedelta
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

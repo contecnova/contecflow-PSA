@@ -45,7 +45,6 @@ from app.services.collaboration._integrations import (
     encrypt,
 )
 from app.services.collaboration._permissions import _org
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 _log = logging.getLogger(__name__)

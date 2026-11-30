@@ -5,22 +5,17 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 from uuid import uuid4
-from sqlalchemy.orm import Session, joinedload
-from app.core import timeutil
+from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.models.advanced_config import ProjectTemplate, TemplatePhase
 from app.models.advanced_config import TemplateTask, TemplateRisk, TemplateDeliverable
 from app.models.marketplace import TemplateDocument
 from app.models.marketplace import TemplateRole
-from app.models.pipeline import Risk as RiskModel
-from app.models.project import Project, ProjectPhase
-from app.models.resources import Deliverable
-from app.models.task import Task, TaskStatus, TaskPriority
 
-from app.services.advanced_config_service._comun import NotFoundError, logger
+from app.services.advanced_config_service._comun import NotFoundError
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
 

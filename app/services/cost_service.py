@@ -23,7 +23,6 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from app.core.asignacion import es_asignable
-from app.core.errores import ErrorDeDominio
 from app.core.config import settings as _settings
 from app.core.codigos_de_error import error
 
@@ -309,19 +308,28 @@ def cost_per_hour_bulk(db: Session, user_ids: Iterable[str],
 
 
 # ── Seeding ─────────────────────────────────────────────────────────────────
-def seed_country_presets(db: Session, *, force: bool = False) -> dict:
-    """Insert default global country presets. Existing rows are skipped unless force=True."""
+def seed_country_presets(db: Session, *, force: bool = False, organization_id: Optional[str] = None) -> dict:
+    """Siembra los presets de país del producto en la empresa `organization_id` (sin ella, globales).
+
+    Lo existente se salta salvo `force=True`. 30-11-2026 (multitenant.md §7.5): la ruta
+    (`POST /user-costs/countries/seed`, `costes.config`) es de datos de empresa y los presets
+    globales no se leen desde una empresa (`CountryEmployerCost` no incluye las filas
+    globales en el filtro), así que la siembra es de la empresa que la pide: antes buscaba
+    globales (que la empresa no ve), creaba filas sin empresa que el sellado metía en ella y,
+    a la segunda, chocaba con el único (país, empresa).
+    """
     created = 0
     updated = 0
     skipped = 0
     presets = cargar_presets_de_pais()  # se relee: el ajuste puede cambiar sin reiniciar
+    de_la_empresa = (CountryEmployerCost.organization_id == organization_id if organization_id
+                     else CountryEmployerCost.organization_id.is_(None))
     for entry in presets:
         existing = (db.query(CountryEmployerCost)
-                      .filter(CountryEmployerCost.country_code == entry["country_code"],
-                              CountryEmployerCost.organization_id.is_(None))
+                      .filter(CountryEmployerCost.country_code == entry["country_code"], de_la_empresa)
                       .first())
         if existing is None:
-            row = CountryEmployerCost(organization_id=None, **entry)
+            row = CountryEmployerCost(organization_id=organization_id, **entry)
             db.add(row)
             created += 1
         elif force:

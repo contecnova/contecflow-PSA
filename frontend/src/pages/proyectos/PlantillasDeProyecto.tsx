@@ -89,7 +89,7 @@ export function TemplatesTab() {
               ))}
               {(t.phases?.length||0) > 3 && <div className="u-hint">+{t.phases.length-3} {traducir('projects.fases_mas')}</div>}
 
-              <Button className="prj-plantilla-crear" onClick={() => { setInstantiating(t); setInstForm({ name:`${t.name} — ${new Date().getFullYear()}`, client_id:'', client_name:'', start_date:new Date().toISOString().slice(0,10), budget_amount:'', pm_id:'' }) }}>
+              <Button size="sm" className="prj-plantilla-crear" onClick={() => { setInstantiating(t); setInstForm({ name:`${t.name} — ${new Date().getFullYear()}`, client_id:'', client_name:'', start_date:new Date().toISOString().slice(0,10), budget_amount:'', pm_id:'' }) }}>
                 {traducir('projects.crear_proyecto_desde_esta_plantilla')}
               </Button>
             </div>

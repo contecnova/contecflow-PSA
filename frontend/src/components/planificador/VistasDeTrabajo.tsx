@@ -392,7 +392,7 @@ function Calendario({ tareas }: { tareas: TaskListItem[] }) {
       <div className="plan-cal">
         {semana.map(d => <div key={d} className="plan-cal__cab">{d}</div>)}
         {celdas.map((d, i) => d < 1 || d > dias ? <div key={i} className="plan-cal__dia plan-cal__dia--fuera plan-cal__dia--vacio" /> : (
-          <div key={i} className={`plan-cal__dia${clave(d) === hoy ? ' plan-cal__dia--hoy' : ''}`} aria-current={clave(d) === hoy ? 'date' : undefined}>
+          <div key={i} className={`ds-card ds-card--inset plan-cal__dia${clave(d) === hoy ? ' plan-cal__dia--hoy' : ''}`} aria-current={clave(d) === hoy ? 'date' : undefined}>
             <span className="plan-cal__num">{d}</span>
             {enDia(d).map(x => (
               <span key={x.id} title={`${x.code} ${x.title}`} className={`plan-cal__tarea${x.is_critical ? ' plan-cal__tarea--critica' : ''}`}>{x.code} {x.title}</span>

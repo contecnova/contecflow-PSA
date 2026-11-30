@@ -9,7 +9,6 @@ from app.core.periodo import CON_HORA, Periodo, periodo
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services.service_desk.analytics_service import get_itil_metrics_payload, get_agent_performance_payload
-from app.core.errores import ErrorDeDominio
 from app.services.service_desk.dashboard_layout_service import WIDGETS, get_layout, reset_layout, save_layout
 from app.services.service_desk.incident_intelligence_service import detect_recurring_incidents
 from app.core.codigos_de_error import error

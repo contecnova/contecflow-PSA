@@ -140,7 +140,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
           {traducir('enterprise.1_registra_contecflow_como_aplicacion_en_tu')}<br/>
           {traducir('enterprise.2_configura_el')} <strong className="u-text1">{t('pagina_ent.redirect_uri')}</strong>: <code className="ds-codigo ent-card-11">{window.location.origin}/login</code><br/>
           {traducir('enterprise.3_copia_el_client_id_y_client')}<br/>
-          {traducir('enterprise.4_anade_el_boton_de_login_sso')} <strong className="u-text1">{t('pagina_ent.ajustes')}{' '}{'>'}{' '}{t('pagina_ent.seguridad')}</strong>.
+          {traducir('enterprise.4_anade_el_boton_de_login_sso')}
         </div>
       </div>
 

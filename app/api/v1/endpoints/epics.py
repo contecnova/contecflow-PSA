@@ -19,7 +19,7 @@ from app.services.epics_service import (
     cambiar_visibilidad_wiki_page,
     delete_wiki_page, list_page_versions, restore_wiki_version, search_wiki_pages,
     list_wiki_templates, create_wiki_template,
-    list_wiki_page_comments, add_wiki_page_comment, resolve_wiki_page_comment,
+    list_wiki_page_comments, add_wiki_page_comment, resolve_wiki_page_comment, pagina_del_comentario_wiki,
     list_epics_records, create_epic_record, get_epic_record, update_epic_record,
     delete_epic_record, add_task_to_epic_record, remove_task_from_epic_record,
     add_epic_dependency, remove_epic_dependency, get_roadmap_data,
@@ -158,6 +158,8 @@ def page_comments(page_id: str, db: Session = Depends(get_db), cu: User = Depend
 def add_wiki_comment(page_id: str, p: WikiCommentIn,
     _rol: User = Depends(requiere_capacidad("proyectos.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
                      db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
+    # D-02 (30-11-2026): comentar exige ver la página, como leer sus comentarios.
+    exigir_pagina_visible(db, cu, page_id)
     return APIResponse.ok(data=add_wiki_page_comment(page_id, p.content, p.parent_id, cu.id, db))
 
 
@@ -165,6 +167,9 @@ def add_wiki_comment(page_id: str, p: WikiCommentIn,
 def resolve_wiki_comment(comment_id: str, db: Session = Depends(get_db),
     _rol: User = Depends(requiere_capacidad("proyectos.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
                          cu: User = Depends(get_current_user)):
+    pagina = pagina_del_comentario_wiki(comment_id, db)
+    if pagina:
+        exigir_pagina_visible(db, cu, pagina)
     return APIResponse.ok(data=resolve_wiki_page_comment(comment_id, db))
 
 

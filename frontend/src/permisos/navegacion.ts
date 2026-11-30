@@ -61,8 +61,11 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('pir.ver', ['/pir']),
   // Certificaciones (migración 212, docs/CERTIFICACIONES.md): panel, programas, matriz, auditorías y NIS2.
   ...con('certificaciones.ver', ['/certificaciones']),
-  // Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): formularios de auditoría; sin menú hasta F2 (D1).
-  ...con('auditorias.ver', ['/auditorias/formularios']),
+  // Auditorías (docs/AUDITORIAS.md): F1 formularios (§10); F2 (30-11-2026, §11) módulo en el menú (D1): bandeja,
+  // lista, hallazgos y panel, y la ficha con el ejecutor. Lo que se puede hacer dentro lo acota el servidor.
+  ...con('auditorias.ver', ['/auditorias', '/auditorias/:id', '/auditorias/formularios']),
+  // F4 (30-11-2026, §13): el ejecutor móvil sin conexión (lo de dentro lo acota el servidor al sincronizar).
+  ...con('auditorias.ejecutar', ['/auditorias/:id/movil']),
   ...con('proyectos.panel', ['/projects-dashboard']),
   ...con('proyectos.gobierno', ['/deliverables', '/changes', '/risks', '/git', '/esign']),
   ...con('equipo.ver', ['/team-dashboard', '/resources/planning', '/alm/altas-y-bajas']),

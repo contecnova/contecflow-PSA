@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import Ticket, TicketComment, TicketStatus
 from app.models.user import User
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
 
 logger = logging.getLogger(__name__)

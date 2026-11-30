@@ -14,11 +14,12 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Certificado } from '../../services/api/certificaciones'
-import { Estado, etiquetaNivel } from './comun'
+import { Estado, etiquetaNivel, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
 
 export default function CertificadosCert({ programaId }: PropsDePestana) {
   const t = useAppT()
+  const nombreMarco = useNombreDeMarco()
   const { puede } = useAuth()
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_CERT.certificados, queryFn: certApi.certificados })
   const [ficha, setFicha] = useState<Certificado | 'nuevo' | null>(null)
@@ -32,7 +33,7 @@ export default function CertificadosCert({ programaId }: PropsDePestana) {
         onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Award />, titulo: t('cert.sin_certificados') }}
         columnas={[
           { key: 'numero', label: t('cert.numero'), cabeceraDeFila: true },
-          { key: 'marco', label: t('cert.marco'), render: (_v, c) => `${c.marco ? t(`cert.marco_${c.marco}`) : '—'}${c.nivel ? ` ${etiquetaNivel(t, c.nivel)}` : ''}` },
+          { key: 'marco', label: t('cert.marco'), render: (_v, c) => `${c.marco ? nombreMarco(c.marco) : '—'}${c.nivel ? ` ${etiquetaNivel(t, c.nivel)}` : ''}` },
           { key: 'entidad', label: t('cert.entidad'), render: (_v, c) => c.entidad || '—' },
           { key: 'emitido_el', label: t('cert.emitido'), render: (_v, c) => fmtDate(c.emitido_el) },
           { key: 'valido_hasta', label: t('cert.valido_hasta'), render: (_v, c) => (
@@ -71,7 +72,7 @@ function FichaCertificado({ certificado: c, programaId, onClose }: { certificado
         <div className="cert-rejilla">
           <Input label={t('cert.numero')} value={f.numero} onChange={e => set('numero', e.target.value)} required />
           <SelectRico label={t('cert.marco')} valor={f.marco} onChange={v => set('marco', v)} opciones={[
-            { valor: '', etiqueta: t('cert.ninguno') }, ...marcos.map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
+            { valor: '', etiqueta: t('cert.ninguno') }, ...marcos.filter(m => m.activo || m.clave === f.marco).map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
           <Input label={t('cert.nivel')} value={f.nivel} onChange={e => set('nivel', e.target.value)} />
           <SelectRico label={t('cert.entidad')} valor={f.entidad_id} onChange={v => set('entidad_id', v)} opciones={[
             { valor: '', etiqueta: t('cert.ninguna') }, ...entidades.map(e => ({ valor: e.id, etiqueta: e.nombre }))]} />

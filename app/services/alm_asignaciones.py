@@ -382,7 +382,7 @@ def asignar(db: Session, *, actor, holder_type: str, holder_id: str,
     db.flush()
 
     contexto = {"resource_type": recurso, "holder_type": holder_type, "mode": mode, "quantity": quantity,
-                "amount": _coste_anual_estimado(lic, activo, quantity)}
+                "amount": _coste_anual_estimado(db, lic, activo, quantity)}
     pedir = _hay_flujo(db, actor, contexto) if require_approval is None else bool(require_approval and actor)
     acta = {"checklist": checklist, "condition": condition, "observations": observations}
     if not pedir:
@@ -407,15 +407,14 @@ def asignar(db: Session, *, actor, holder_type: str, holder_id: str,
     return a
 
 
-def _coste_anual_estimado(lic: Optional[ALMLicense], activo: Optional[ALMAsset], cantidad: int) -> float:
-    """Para las condiciones del flujo de aprobación (`amount`)."""
-    if lic is not None:
-        if lic.annual_cost and lic.total_seats:
-            return round(float(lic.annual_cost) / lic.total_seats * cantidad, 2)
-        return float(lic.annual_cost or 0)
-    if activo is not None:
-        return float(activo.purchase_price or 0)
-    return 0.0
+def _coste_anual_estimado(db: Session, lic: Optional[ALMLicense], activo: Optional[ALMAsset], cantidad: int) -> float:
+    """Para las condiciones del flujo de aprobación (`amount`).
+
+    D-21 (30-11-2026): el cálculo es el común de `alm_costes` (misma regla que
+    el coste y conversión a la moneda de la empresa); antes era propio y sin
+    convertir moneda."""
+    from app.services.alm_costes import coste_anual_estimado
+    return coste_anual_estimado(db, lic, activo, cantidad)
 
 
 def _activar(db: Session, a: ALMAsignacion, actor, acta: Optional[dict] = None, aprobado: bool = False) -> None:

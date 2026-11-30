@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from typing import Optional
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.activity import RecurringTask, RecurringFreqType

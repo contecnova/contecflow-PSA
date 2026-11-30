@@ -2424,9 +2424,12 @@ def main():
                 # Mentions received by this user
                 for m_idx in range(1, 3):
                     by_user = random.choice(peers)
-                    is_task = bool(all_tasks) and (not all_tickets or random.random() > 0.4)
-                    entity_type = "task" if is_task else "ticket"
-                    entity_id = random.choice(all_tasks).id if is_task else random.choice(all_tickets).id
+                    # D-02 (30-11-2026): los hilos son de tareas; los tickets comentan en
+                    # `sd_ticket_comments`, así que la semilla ya no crea hilos de ticket.
+                    if not all_tasks:
+                        break
+                    entity_type = "task"
+                    entity_id = random.choice(all_tasks).id
                     context = f"SEED mention @{usr.email} en {entity_type} (iter {m_idx})"
                     if db.query(Mention.id).filter(
                         Mention.mentioned_user == usr.id,
@@ -2450,9 +2453,12 @@ def main():
 
                 # Threaded comments as conversational messages
                 for c_idx in range(1, 3):
-                    is_task = bool(all_tasks) and (not all_tickets or random.random() > 0.4)
-                    entity_type = "task" if is_task else "ticket"
-                    entity_id = random.choice(all_tasks).id if is_task else random.choice(all_tickets).id
+                    # D-02 (30-11-2026): los hilos son de tareas; los tickets comentan en
+                    # `sd_ticket_comments`, así que la semilla ya no crea hilos de ticket.
+                    if not all_tasks:
+                        break
+                    entity_type = "task"
+                    entity_id = random.choice(all_tasks).id
                     root_content = f"SEED MSG root {usr.username} #{c_idx}: avance, bloqueo y próximos pasos."
                     root = db.query(ThreadedComment).filter(
                         ThreadedComment.entity_type == entity_type,

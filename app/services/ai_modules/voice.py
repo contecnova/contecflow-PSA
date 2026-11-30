@@ -14,7 +14,6 @@ from app.models.ai_chat import (
 )
 from app.models.imputation import Imputation
 from app.models.project import Project
-from app.models.service_desk import Ticket
 from app.models.task import Task
 from app.core.segundo_plano import enviar_tarea
 from app.core import timeutil

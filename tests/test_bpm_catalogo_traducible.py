@@ -1,9 +1,10 @@
 """Los procesos que el backend siembra en castellano son traducibles en el frontend.
 
-`PROCESS_CATALOGUE` siembra 67 procesos con nombre, descripción y pasos en
-castellano. 16 tienen diagrama propio en el catálogo del frontend
-(`pages/bpm/catalogo/estructura.ts`); los otros 51 viven en
-`estructuraLineal.ts` con sus textos por idioma en `textosLineales/`. Si se
+`PROCESS_CATALOGUE` siembra los procesos con nombre, descripción y pasos en
+castellano. Los que tienen diagrama propio en el catálogo del frontend
+(`pages/bpm/catalogo/estructura.ts`; 30-11-2026: + `ticket_to_pr`, del ticket al PR,
+con sus salidas de rechazo, bloqueo y cancelación) no cuentan como lineales; los
+otros 58 viven en `estructuraLineal.ts` con sus textos por idioma en `textosLineales/`. Si se
 añade un proceso a la semilla sin darle textos en los tres idiomas, o se cambia
 su castellano en un sitio y no en el otro, este test lo detecta.
 """
@@ -44,7 +45,7 @@ def test_cada_proceso_sembrado_tiene_diagrama_propio_o_es_lineal():
     assert claves <= propios | set(lineales)
     # Ninguno queda sin traducir: los que no tienen diagrama propio son los lineales.
     assert set(lineales) == claves - propios
-    assert len(lineales) == 53  # 24-11-2026: + portal_conversation (chat del portal); + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link (multitenant §6.2); 30-11-2026: + superadmin_company_access (multitenant §5.1); + 2 del motor analítico F6; + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
+    assert len(lineales) == 70  # 30-11-2026: + 12 del inventario GRC/BPM (docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md); 30-11-2026: + audit_program, layered_process_audit y lpa_escalation (auditorías F3); 30-11-2026: + document_media_transcription y portal_knowledge_question (gestor documental F5); 24-11-2026: + portal_conversation (chat del portal); + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link (multitenant §6.2); 30-11-2026: + superadmin_company_access (multitenant §5.1); + 2 del motor analítico F6; + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
 
 
 @pytest.mark.parametrize("idioma", ("es", "en", "zh"))
@@ -75,6 +76,18 @@ def _categorias_frontend() -> dict[str, str]:
             for m in re.finditer(r"^    id: '([^']+)',\n    category: '([^']+)'", propios, re.M)}
     cats.update({k: v["category"] for k, v in _lineales().items()})
     return cats
+
+
+def test_del_ticket_al_pr_se_siembra_con_diagrama_propio():
+    """30-11-2026 (docs/integraciones/TICKET_A_PR.md §7): sembrado y con diagrama propio (no lineal),
+    sus 9 pasos y el enlace a su configuración."""
+    entrada = next(e for e in PROCESS_CATALOGUE if e["key"] == "ticket_to_pr")
+    assert "ticket_to_pr" in _ids_estructura() and "ticket_to_pr" not in _lineales()
+    assert len(entrada["steps"]) == 9 and entrada["category"] == "servicedesk"
+    assert "/settings/ticket-a-pr" in entrada["description"]
+    for idioma in ("es", "en", "zh"):
+        texto = (CATALOGO / "textos" / f"{idioma}.ts").read_text(encoding="utf8")
+        assert "  ticket_to_pr: {" in texto and "/settings/ticket-a-pr" in texto, idioma
 
 
 def test_la_categoria_sembrada_es_la_del_catalogo_del_frontend():

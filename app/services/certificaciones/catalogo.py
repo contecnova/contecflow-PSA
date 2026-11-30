@@ -19,6 +19,10 @@ Fuente: `app/data/certificaciones/` (formato en docs/CERTIFICACIONES_CONTENIDO.m
   evidencia de su control (`importar_evidencias_grc`), sin copiar ni borrar nada.
 - `importar_texto_oficial`: el texto con licencia de una empresa (solo en su
   espacio), y la corrección de identificadores sin perder enlaces.
+- Biblioteca editable (30-11-2026, docs/CERTIFICACIONES.md §3.1.1): `crear_marco`,
+  `editar_marco`, `borrar_marco` (solo propios sin uso), `crear_control`, `editar_control`
+  y `anadir_`/`editar_`/`quitar_correspondencia`, con la validación de `cargar()`. Un
+  control editado (datos o correspondencias) ya no recibe correspondencias de la semilla.
 """
 from __future__ import annotations
 
@@ -334,9 +338,13 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=
                 setattr(fila, k, v)
             fila.huella_semilla = h
             informe["controles_actualizados"] += 1
+        if fila.editado:
+            # 30-11-2026 (Biblioteca editable): un control editado por la empresa (sus datos o sus
+            # correspondencias) es suyo: la semilla no le añade, cambia ni recrea correspondencias.
+            continue
         for r in c["correspondencias"]:
             marco = por_clave.get(r["marco"])
-            if marco is None:
+            if marco is None or not marco.sembrado:
                 continue
             k = (marco.id, r["id_control"], fila.id)
             vistas.add(k)
@@ -534,13 +542,22 @@ def serializar_marco(m: CertMarco) -> dict:
 
 
 def marcos(db: Session, usuario) -> list[dict]:
+    """Marcos de la empresa con cuántas correspondencias tienen (`controles`), cuántos controles
+    ACTIVOS distintos las cubren (`controles_activos`) y si se usan (`en_uso`: programa, auditoría o
+    certificado; un marco propio en uso no se puede borrar)."""
     org = org_de(usuario)
     asegurar_sembrado(db, org)
     filas = db.query(CertMarco).filter(CertMarco.organization_id == org).order_by(CertMarco.clave).all()
     from sqlalchemy import func
     cuentas = dict(db.query(CertCorrespondencia.marco_id, func.count(CertCorrespondencia.id))
                    .filter(CertCorrespondencia.organization_id == org).group_by(CertCorrespondencia.marco_id).all())
-    return [{**serializar_marco(m), "controles": cuentas.get(m.id, 0)} for m in filas]
+    activos = dict(db.query(CertCorrespondencia.marco_id, func.count(func.distinct(CertCorrespondencia.control_id)))
+                   .join(CertControl, CertControl.id == CertCorrespondencia.control_id)
+                   .filter(CertCorrespondencia.organization_id == org, CertControl.activo.is_(True))
+                   .group_by(CertCorrespondencia.marco_id).all())
+    usados = _marcos_en_uso(db, org)
+    return [{**serializar_marco(m), "controles": cuentas.get(m.id, 0), "controles_activos": activos.get(m.id, 0),
+             "en_uso": m.id in usados or m.clave in usados} for m in filas]
 
 
 def serializar_control(c: CertControl, corr: list[CertCorrespondencia], marcos_por_id: dict) -> dict:
@@ -577,25 +594,6 @@ def controles(db: Session, usuario, *, marco: Optional[str] = None, dominio: Opt
             continue
         salida.append(serializar_control(c, propias, marcos_por_id))
     return salida
-
-
-def editar_control(db: Session, usuario, control_id: str, datos: dict) -> dict:
-    """Editar un control sembrado lo marca `editado`: la siembra ya no lo pisa."""
-    from app.services.certificaciones.comun import propio
-    c = propio(db, CertControl, control_id, usuario, "control")
-    antes = {k: getattr(c, k) for k in ("titulo", "descripcion", "dominio", "activo")}
-    for k in ("titulo", "descripcion", "dominio", "activo"):
-        if k in datos and datos[k] is not None:
-            setattr(c, k, datos[k])
-    if "evidencia_sugerida" in datos and datos["evidencia_sugerida"] is not None:
-        c.evidencia_sugerida = dump([str(x) for x in datos["evidencia_sugerida"]])
-    c.editado = True
-    auditar(db, usuario, "UPDATE", "control", c.id, c.clave_comun, antes=antes,
-            despues={k: getattr(c, k) for k in antes})
-    db.commit()
-    marcos_por_id = {m.id: m for m in db.query(CertMarco).filter(CertMarco.organization_id == c.organization_id)}
-    corr = db.query(CertCorrespondencia).filter(CertCorrespondencia.control_id == c.id).all()
-    return serializar_control(c, corr, marcos_por_id)
 
 
 def revisar_version(db: Session, usuario, correspondencia_id: str) -> dict:
@@ -648,6 +646,365 @@ def importar_texto_oficial(db: Session, usuario, filas: list[dict], licencia: Op
                   "licencia": licencia or {}})
     db.commit()
     return {"actualizados": actualizados, "renombrados": renombrados, "sin_casar": sin_casar}
+
+
+# ── Gestión de la biblioteca (30-11-2026) ────────────────────────────────────
+# La pestaña «Biblioteca» era de solo lectura: los marcos venían solo de `marcos.yaml`
+# y los controles de la semilla. Ahora la empresa (con `certificaciones.administrar`):
+# - crea, edita, desactiva y reactiva marcos PROPIOS (`sembrado = False`) y los borra si
+#   nunca se usaron (programa, auditoría o certificado);
+# - edita (nombre, versión, niveles, descripción, texto público) y desactiva los marcos
+#   SEMBRADOS, que nunca se borran; lo editado queda `editado` y la semilla ya no lo pisa;
+# - crea controles propios y añade, edita y quita correspondencias control ↔ marco/nivel
+#   con la misma validación que `cargar()`; tocar las correspondencias de un control lo
+#   marca `editado` (la semilla deja de tocar sus correspondencias, ver `sembrar`).
+# Desactivar no borra nada: lo inactivo no sale en «generar desde norma» ni entra en las
+# declaraciones nuevas (`programas.poblar_aplicabilidad`). Todo queda en la auditoría
+# encadenada con antes/después.
+
+_MAX_NIVELES = 50
+_CAMPOS_DE_CONTENIDO_MARCO = ("nombre", "version", "niveles", "descripcion", "publico")
+_CAMPOS_DE_CONTENIDO_CONTROL = ("titulo", "descripcion", "dominio", "evidencia_sugerida", "medible_por_plataforma")
+
+
+def _texto(valor, campo: str, maximo: int, *, obligatorio: bool = False) -> Optional[str]:
+    v = str(valor).strip() if valor is not None else ""
+    if not v:
+        if obligatorio:
+            raise error(422, "cert_campo_no_valido", campo=campo)
+        return None
+    if len(v) > maximo:
+        raise error(422, "cert_campo_no_valido", campo=campo)
+    return v
+
+
+def _clave_nueva(valor, campo: str, maximo: int) -> str:
+    clave = str(valor or "").strip().lower()
+    if not clave or len(clave) > maximo or not _CLAVE.match(clave):
+        raise error(422, "cert_campo_no_valido", campo=campo)
+    return clave
+
+
+def claves_reservadas_de_marco() -> set[str]:
+    """Claves que da la plataforma: las de `marcos.yaml`, las del GRC y la de SOC 1 (contecflow
+    como proveedor). Un marco propio no puede usarlas: la siembra lo confundiría con el suyo."""
+    reservadas = set(cargar()["marcos"]) | set(_MARCOS_GRC.values())
+    try:
+        from app.services.certificaciones import contecflow_proveedor
+        reservadas.add(contecflow_proveedor.datos()["soc1"]["marco"]["clave"])
+    except Exception:  # sin el fichero de SOC 1 no hay clave que reservar
+        logger.debug("Certificaciones: sin datos de SOC 1 para reservar su clave", exc_info=True)
+    return reservadas
+
+
+def _clave_de_control_reservada(clave: str) -> bool:
+    return clave in cargar()["controles"] or clave.startswith("grc-")
+
+
+def _niveles(valor) -> list[str]:
+    if not isinstance(valor, list) or len(valor) > _MAX_NIVELES:
+        raise error(422, "cert_campo_no_valido", campo="niveles")
+    salida: list[str] = []
+    for n in valor:
+        if not isinstance(n, str) or not n.strip() or len(n.strip()) > 30 or n.strip() in salida:
+            raise error(422, "cert_campo_no_valido", campo="niveles")
+        salida.append(n.strip())
+    return salida
+
+
+def _marcos_en_uso(db: Session, org: str) -> set[str]:
+    """Ids y claves de los marcos que usa algo de la empresa: objetivos de un programa (por
+    clave, en el JSON), una auditoría o un certificado (por id)."""
+    from app.models.auditorias import AudAuditoria
+    from app.models.certificaciones import CertCertificado, CertPrograma
+    usados: set[str] = set()
+    for (objetivos,) in db.query(CertPrograma.objetivos).filter(CertPrograma.organization_id == org).all():
+        for o in json_de(objetivos, []) or []:
+            if isinstance(o, dict) and o.get("marco"):
+                usados.add(str(o["marco"]))
+    for modelo in (AudAuditoria, CertCertificado):
+        usados |= {r[0] for r in db.query(modelo.marco_id).filter(modelo.organization_id == org,
+                                                                  modelo.marco_id.isnot(None)).distinct()}
+    return usados
+
+
+def _marco_con_cuentas(db: Session, m: CertMarco) -> dict:
+    from sqlalchemy import func
+    n = db.query(func.count(CertCorrespondencia.id)).filter(CertCorrespondencia.marco_id == m.id).scalar() or 0
+    activos = (db.query(func.count(func.distinct(CertCorrespondencia.control_id)))
+               .join(CertControl, CertControl.id == CertCorrespondencia.control_id)
+               .filter(CertCorrespondencia.marco_id == m.id, CertControl.activo.is_(True)).scalar() or 0)
+    usados = _marcos_en_uso(db, m.organization_id)
+    return {**serializar_marco(m), "controles": n, "controles_activos": activos,
+            "en_uso": m.id in usados or m.clave in usados}
+
+
+def crear_marco(db: Session, usuario, datos: dict) -> dict:
+    """Marco propio de la empresa (`sembrado = False`). La clave no se cambia después: la usan
+    los objetivos de los programas."""
+    org = org_de(usuario)
+    asegurar_sembrado(db, org)
+    clave = _clave_nueva(datos.get("clave"), "clave", 60)
+    if clave in claves_reservadas_de_marco():
+        raise error(409, "cert_marco_clave_reservada", clave=clave)
+    if db.query(CertMarco.id).filter(CertMarco.organization_id == org, CertMarco.clave == clave).first():
+        raise error(409, "cert_marco_repetido", clave=clave)
+    m = CertMarco(organization_id=org, clave=clave,
+                  nombre=_texto(datos.get("nombre"), "nombre", 200, obligatorio=True),
+                  version=_texto(datos.get("version"), "version", 40),
+                  publico=bool(datos.get("publico")), niveles=dump(_niveles(datos.get("niveles") or [])),
+                  descripcion=_texto(datos.get("descripcion"), "descripcion", 20000),
+                  sembrado=False, editado=False, activo=True)
+    db.add(m)
+    db.flush()
+    auditar(db, usuario, "CREATE", "marco", m.id, m.clave, despues=serializar_marco(m))
+    db.commit()
+    return _marco_con_cuentas(db, m)
+
+
+def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
+    """Edita un marco (propio o sembrado) y lo desactiva o reactiva (`activo`).
+
+    Un marco sembrado que cambia de contenido queda `editado`: la siembra ya no lo pone al día.
+    Al cambiar la versión se guarda la anterior. Los niveles que usan sus correspondencias no
+    se pueden quitar (422 `cert_marco_nivel_en_uso`)."""
+    from app.services.certificaciones.comun import propio
+    m = propio(db, CertMarco, marco_id, usuario, "marco")
+    antes = serializar_marco(m)
+    if "nombre" in datos and datos["nombre"] is not None:
+        m.nombre = _texto(datos["nombre"], "nombre", 200, obligatorio=True)
+    if "version" in datos:
+        nueva = _texto(datos["version"], "version", 40)
+        if (nueva or None) != (m.version or None):
+            m.version_anterior = m.version
+            m.version = nueva
+    if "niveles" in datos and datos["niveles"] is not None:
+        niveles = _niveles(datos["niveles"])
+        if niveles:
+            en_uso = {r[0] for r in db.query(CertCorrespondencia.nivel).filter(
+                CertCorrespondencia.marco_id == m.id, CertCorrespondencia.nivel.isnot(None)).distinct()}
+            fuera = sorted(en_uso - set(niveles))
+            if fuera:
+                raise error(422, "cert_marco_nivel_en_uso", nivel=fuera[0])
+        m.niveles = dump(niveles)
+    if "descripcion" in datos:
+        m.descripcion = _texto(datos["descripcion"], "descripcion", 20000)
+    if "publico" in datos and datos["publico"] is not None:
+        m.publico = bool(datos["publico"])
+    if "activo" in datos and datos["activo"] is not None:
+        m.activo = bool(datos["activo"])
+    despues = serializar_marco(m)
+    cambio_de_contenido = any(antes.get(k) != despues.get(k) for k in _CAMPOS_DE_CONTENIDO_MARCO)
+    if cambio_de_contenido and m.sembrado:
+        m.editado = True
+        despues["editado"] = True
+    accion = "UPDATE"
+    if not cambio_de_contenido and antes["activo"] != despues["activo"]:
+        accion = "REACTIVATE" if m.activo else "DEACTIVATE"
+    if antes != despues:
+        auditar(db, usuario, accion, "marco", m.id, m.clave, antes=antes, despues=despues)
+    db.commit()
+    return _marco_con_cuentas(db, m)
+
+
+def borrar_marco(db: Session, usuario, marco_id: str) -> dict:
+    """Borra un marco PROPIO que nunca se usó (ni programa, ni auditoría, ni certificado), con
+    sus correspondencias. Los sembrados nunca se borran (se desactivan)."""
+    from sqlalchemy import func
+    from app.services.certificaciones.comun import propio
+    m = propio(db, CertMarco, marco_id, usuario, "marco")
+    if m.sembrado:
+        raise error(409, "cert_marco_sembrado_no_se_borra")
+    usados = _marcos_en_uso(db, m.organization_id)
+    if m.id in usados or m.clave in usados:
+        raise error(409, "cert_marco_en_uso")
+    n = db.query(func.count(CertCorrespondencia.id)).filter(CertCorrespondencia.marco_id == m.id).scalar() or 0
+    auditar(db, usuario, "DELETE", "marco", m.id, m.clave, antes={**serializar_marco(m), "correspondencias": n})
+    db.query(CertCorrespondencia).filter(CertCorrespondencia.marco_id == m.id).delete(synchronize_session=False)
+    db.delete(m)
+    db.commit()
+    return {"ok": True, "correspondencias_borradas": n}
+
+
+def _control_serializado(db: Session, c: CertControl) -> dict:
+    marcos_por_id = {m.id: m for m in db.query(CertMarco).filter(CertMarco.organization_id == c.organization_id)}
+    corr = (db.query(CertCorrespondencia).filter(CertCorrespondencia.control_id == c.id)
+            .order_by(CertCorrespondencia.id_control).all())
+    return serializar_control(c, corr, marcos_por_id)
+
+
+def _medida(valor) -> Optional[str]:
+    if valor in (None, ""):
+        return None
+    if valor not in MEDIDAS:
+        raise error(422, "cert_campo_no_valido", campo="medible_por_plataforma")
+    return valor
+
+
+def _evidencia_sugerida(valor) -> Optional[str]:
+    if not isinstance(valor, list):
+        raise error(422, "cert_campo_no_valido", campo="evidencia_sugerida")
+    return dump([str(x).strip()[:300] for x in valor if str(x).strip()])
+
+
+def validar_correspondencia(db: Session, org: str, control: CertControl, marco_clave, id_control, nivel, *,
+                            excluir_id: Optional[str] = None) -> tuple[CertMarco, str, Optional[str]]:
+    """La misma validación que `cargar()` para una correspondencia de la pantalla: el marco existe
+    en la empresa (y está activo), lleva identificador, el nivel es de los del marco (si el marco
+    los tiene) y el control no tiene ya ese identificador en ese marco."""
+    marco = db.query(CertMarco).filter(CertMarco.organization_id == org,
+                                       CertMarco.clave == str(marco_clave or "")).first()
+    if marco is None:
+        raise error(422, "cert_correspondencia_marco_desconocido", marco=str(marco_clave or "")[:60])
+    if not marco.activo:
+        raise error(422, "cert_marco_inactivo", marco=marco.clave)
+    idc = str(id_control or "").strip()
+    if not idc or len(idc) > 60:
+        raise error(422, "cert_correspondencia_sin_id")
+    niv = str(nivel).strip() if nivel not in (None, "") else None
+    niveles = json_de(marco.niveles, []) or []
+    if niv is not None and (len(niv) > 30 or (niveles and niv not in niveles)):
+        raise error(422, "cert_correspondencia_nivel_no_valido", nivel=niv[:30], marco=marco.clave)
+    q = db.query(CertCorrespondencia.id).filter(CertCorrespondencia.organization_id == org,
+                                                CertCorrespondencia.control_id == control.id,
+                                                CertCorrespondencia.marco_id == marco.id,
+                                                CertCorrespondencia.id_control == idc)
+    if excluir_id:
+        q = q.filter(CertCorrespondencia.id != excluir_id)
+    if q.first() is not None:
+        raise error(409, "cert_correspondencia_repetida", marco=marco.clave, id_control=idc)
+    return marco, idc, niv
+
+
+def _serializar_corr(r: CertCorrespondencia, marco: Optional[CertMarco]) -> dict:
+    return {"id": r.id, "control_id": r.control_id, "marco": marco.clave if marco else None,
+            "id_control": r.id_control, "id_semilla": r.id_semilla, "nivel": r.nivel, "sembrado": r.sembrado}
+
+
+def crear_control(db: Session, usuario, datos: dict) -> dict:
+    """Control propio de la empresa (`sembrado = False`), con sus correspondencias opcionales."""
+    org = org_de(usuario)
+    asegurar_sembrado(db, org)
+    clave = _clave_nueva(datos.get("clave_comun"), "clave_comun", 80)
+    if _clave_de_control_reservada(clave):
+        raise error(409, "cert_control_clave_reservada", clave=clave)
+    if db.query(CertControl.id).filter(CertControl.organization_id == org, CertControl.clave_comun == clave).first():
+        raise error(409, "cert_control_repetido", clave=clave)
+    c = CertControl(organization_id=org, clave_comun=clave,
+                    titulo=_texto(datos.get("titulo"), "titulo", 300, obligatorio=True),
+                    descripcion=_texto(datos.get("descripcion"), "descripcion", 20000),
+                    dominio=_texto(datos.get("dominio"), "dominio", 80),
+                    evidencia_sugerida=_evidencia_sugerida(datos.get("evidencia_sugerida") or []),
+                    medible_por_plataforma=_medida(datos.get("medible_por_plataforma")),
+                    sembrado=False, editado=False, activo=True)
+    db.add(c)
+    db.flush()
+    creadas = []
+    for r in datos.get("correspondencias") or []:
+        r = r if isinstance(r, dict) else {}
+        marco, idc, niv = validar_correspondencia(db, org, c, r.get("marco"), r.get("id_control"), r.get("nivel"))
+        nueva = CertCorrespondencia(organization_id=org, control_id=c.id, marco_id=marco.id, id_control=idc,
+                                    nivel=niv, version_marco=marco.version, sembrado=False)
+        db.add(nueva)
+        db.flush()
+        creadas.append(_serializar_corr(nueva, marco))
+    auditar(db, usuario, "CREATE", "control", c.id, c.clave_comun,
+            despues={**{k: getattr(c, k) for k in ("titulo", "descripcion", "dominio", "evidencia_sugerida",
+                                                    "medible_por_plataforma", "activo")},
+                     "correspondencias": creadas})
+    db.commit()
+    return _control_serializado(db, c)
+
+
+def editar_control(db: Session, usuario, control_id: str, datos: dict) -> dict:
+    """Edita un control (propio o sembrado) y lo desactiva o reactiva (`activo`).
+
+    Cambiar el contenido de un control lo marca `editado`: la siembra ya no lo pisa (ni sus
+    correspondencias). Desactivar o reactivar solo no lo marca: la semilla no toca `activo`."""
+    from app.services.certificaciones.comun import propio
+    c = propio(db, CertControl, control_id, usuario, "control")
+    campos = ("titulo", "descripcion", "dominio", "evidencia_sugerida", "medible_por_plataforma", "activo")
+    antes = {k: getattr(c, k) for k in campos}
+    if "titulo" in datos and datos["titulo"] is not None:
+        c.titulo = _texto(datos["titulo"], "titulo", 300, obligatorio=True)
+    if "descripcion" in datos:
+        c.descripcion = _texto(datos["descripcion"], "descripcion", 20000)
+    if "dominio" in datos:
+        c.dominio = _texto(datos["dominio"], "dominio", 80)
+    if "evidencia_sugerida" in datos and datos["evidencia_sugerida"] is not None:
+        c.evidencia_sugerida = _evidencia_sugerida(datos["evidencia_sugerida"])
+    if "medible_por_plataforma" in datos:
+        c.medible_por_plataforma = _medida(datos["medible_por_plataforma"])
+    if "activo" in datos and datos["activo"] is not None:
+        c.activo = bool(datos["activo"])
+    despues = {k: getattr(c, k) for k in campos}
+    cambio_de_contenido = any(antes[k] != despues[k] for k in _CAMPOS_DE_CONTENIDO_CONTROL)
+    if cambio_de_contenido:
+        c.editado = True
+    accion = "UPDATE"
+    if not cambio_de_contenido and antes["activo"] != despues["activo"]:
+        accion = "REACTIVATE" if c.activo else "DEACTIVATE"
+    if antes != despues:
+        auditar(db, usuario, accion, "control", c.id, c.clave_comun, antes=antes, despues=despues)
+    db.commit()
+    return _control_serializado(db, c)
+
+
+def anadir_correspondencia(db: Session, usuario, control_id: str, datos: dict) -> dict:
+    """Nueva correspondencia control ↔ marco/nivel (propia). El control queda `editado`."""
+    from app.services.certificaciones.comun import propio
+    c = propio(db, CertControl, control_id, usuario, "control")
+    marco, idc, niv = validar_correspondencia(db, c.organization_id, c, datos.get("marco"), datos.get("id_control"),
+                                              datos.get("nivel"))
+    r = CertCorrespondencia(organization_id=c.organization_id, control_id=c.id, marco_id=marco.id, id_control=idc,
+                            nivel=niv, version_marco=marco.version, sembrado=False)
+    db.add(r)
+    c.editado = True
+    db.flush()
+    auditar(db, usuario, "CREATE", "correspondencia", r.id, f"{c.clave_comun}→{marco.clave} {idc}",
+            despues=_serializar_corr(r, marco))
+    db.commit()
+    return _control_serializado(db, c)
+
+
+def editar_correspondencia(db: Session, usuario, correspondencia_id: str, datos: dict) -> dict:
+    """Cambia el identificador o el nivel de una correspondencia (el marco no: se quita y se añade).
+    Si es de la semilla y cambia el identificador, `id_semilla` guarda el de siempre."""
+    from app.services.certificaciones.comun import propio
+    r = propio(db, CertCorrespondencia, correspondencia_id, usuario, "correspondencia")
+    c = db.get(CertControl, r.control_id)
+    marco = db.get(CertMarco, r.marco_id)
+    antes = _serializar_corr(r, marco)
+    idc = datos["id_control"] if datos.get("id_control") is not None else r.id_control
+    niv = datos["nivel"] if "nivel" in datos else r.nivel
+    marco, idc, niv = validar_correspondencia(db, r.organization_id, c, marco.clave if marco else None, idc, niv,
+                                              excluir_id=r.id)
+    if idc != r.id_control and r.sembrado and r.id_semilla is None:
+        r.id_semilla = r.id_control
+    r.id_control, r.nivel = idc, niv
+    despues = _serializar_corr(r, marco)
+    if antes != despues:
+        c.editado = True
+        auditar(db, usuario, "UPDATE", "correspondencia", r.id, f"{c.clave_comun}→{marco.clave} {idc}",
+                antes=antes, despues=despues)
+    db.commit()
+    return _control_serializado(db, c)
+
+
+def quitar_correspondencia(db: Session, usuario, correspondencia_id: str) -> dict:
+    """Quita una correspondencia. El control queda `editado` para que la semilla no la vuelva a
+    crear. Las filas ya creadas de las declaraciones de aplicabilidad no se tocan."""
+    from app.services.certificaciones.comun import propio
+    r = propio(db, CertCorrespondencia, correspondencia_id, usuario, "correspondencia")
+    c = db.get(CertControl, r.control_id)
+    marco = db.get(CertMarco, r.marco_id)
+    antes = {**_serializar_corr(r, marco), "texto_oficial": bool(r.texto_oficial)}
+    auditar(db, usuario, "DELETE", "correspondencia", r.id,
+            f"{c.clave_comun}→{marco.clave if marco else '?'} {r.id_control}", antes=antes)
+    db.delete(r)
+    c.editado = True
+    db.commit()
+    return _control_serializado(db, c)
 
 
 def resumen_de_validacion() -> dict:

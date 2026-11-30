@@ -116,7 +116,16 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
     if r["verificado"] == "sin_credencial":
         return {"ok": False, "detail": "tenant_id / client_id / client_secret incompletos", "verificado": "nada"}
     motivo = r.get("error") or f"HTTP {r.get('status')}"
-    return {"ok": False, "detail": f"MS Graph: {motivo}", "verificado": r["verificado"]}
+    # 30-11-2026: «MS Graph: HTTP 403» no decía qué hacer. Con token y 401/403 las credenciales
+    # son buenas y falta el permiso de aplicación (consentimiento de administrador).
+    if r["verificado"] == "token" and r.get("status") in (401, 403):
+        codigo, params = "graph_sin_permiso", {"status": f"HTTP {r['status']}"}
+    elif r["verificado"] == "nada" and r.get("error"):
+        codigo, params = "graph_token_rechazado", {"error": r["error"]}
+    else:
+        codigo, params = "graph_http", {"status": motivo}
+    return {"ok": False, "detail": f"MS Graph: {motivo}", "code": codigo, "params": params,
+            "verificado": r["verificado"]}
 
 
 def _test_slack(cfg: dict, db: Session) -> dict:
@@ -210,6 +219,8 @@ def _test_adobe_sign(cfg: dict, db: Session) -> dict:
 def _test_ai_providers(cfg: dict, db: Session) -> dict:
     """Try whichever key is configured. Anthropic first, then OpenAI."""
 
+    from app.services.ai_provider_service.clientes import cabeceras_de
+
     ant_key = cfg.get("anthropic_api_key")
     oai_key = cfg.get("openai_api_key")
     if ant_key:
@@ -217,11 +228,8 @@ def _test_ai_providers(cfg: dict, db: Session) -> dict:
             with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
                 r = c.post(
                     f"{settings.ANTHROPIC_API_URL.rstrip('/')}/messages/count_tokens",
-                    headers={
-                        "x-api-key": ant_key,
-                        "anthropic-version": "2023-06-01",
-                        "Content-Type": "application/json",
-                    },
+                    # D-30 (30-11-2026): las cabeceras de la capa común de IA.
+                    headers=cabeceras_de("anthropic", ant_key),
                     json={"model": settings.CONTECFLOW_AI_MODEL, "messages": [{"role": "user", "content": "ping"}]},
                 )
             if r.status_code == 200:

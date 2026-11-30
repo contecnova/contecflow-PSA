@@ -18,11 +18,12 @@ import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Eficacia, FilaSoA, Prueba } from '../../services/api/certificaciones'
-import { ESTADOS_MATRIZ, Estado } from './comun'
+import { ESTADOS_MATRIZ, Estado, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
 
 export default function AplicabilidadCert({ programaId }: PropsDePestana) {
   const t = useAppT()
+  const nombreMarco = useNombreDeMarco()
   const [q, setQ] = useState('')
   const [estado, setEstado] = useState('')
   const [marco, setMarco] = useState('')
@@ -51,7 +52,7 @@ export default function AplicabilidadCert({ programaId }: PropsDePestana) {
               <span className="cert-apagado">{f.control}{f.sede ? ` · ${f.sede}` : ''}</span></div>) },
           { key: 'marcos', label: t('cert.marcos'), sortable: false, render: (_v, f) => (
             <div className="cert-marcos">{f.marcos.map(m => (
-              <span key={`${m.marco}-${m.id_control}`} className="cert-apagado">{t(`cert.marco_${m.marco}`)} {m.id_control}</span>))}</div>) },
+              <span key={`${m.marco}-${m.id_control}`} className="cert-apagado">{nombreMarco(m.marco)} {m.id_control}</span>))}</div>) },
           { key: 'aplica', label: t('cert.aplica'), render: (_v, f) => (f.aplica ? t('cert.si') : t('cert.no')) },
           { key: 'estado', label: t('cert.implantacion'), render: (_v, f) => <Estado valor={f.estado} /> },
           { key: 'eficacia', label: t('cert.eficacia'), render: (_v, f) => <Estado valor={f.eficacia} /> },

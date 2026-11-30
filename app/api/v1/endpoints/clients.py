@@ -4,7 +4,7 @@ Un cliente puede tener: proyectos, contratos, licencias ALM, activos,
 usuarios de portal y acceso al Service Desk independientemente de
 si tiene proyectos vinculados.
 """
-from fastapi import APIRouter, Depends, HTTPException, Body, Query, Response
+from fastapi import APIRouter, Depends, Body, Query, Response
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel, Field

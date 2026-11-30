@@ -43,8 +43,6 @@ from app.services.notifications import notify_user
 from app.services.numbering import next_numbered_code
 from datetime import datetime as _dt
 from app.core.descargas import Descarga
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
@@ -167,7 +165,6 @@ def export_expenses_excel(
     que la lista del equipo (`query_team_expenses`): la empresa de quien
     exporta, no solo el filtro de sesión.
     """
-    import io
 
     if current_user is not None:
         q = query_team_expenses(db, current_user, status=status, date_from=date_from, date_to=date_to)
@@ -190,26 +187,15 @@ def export_expenses_excel(
     idioma = idioma_de_salida(db, user_id=getattr(current_user, "id", None),
                               org_id=getattr(current_user, "organization_id", None))
 
-    wb = Workbook()
-    ws = wb.active
-    ws.title = _tx("gastos.excel.hoja", idioma)
-
     headers = [_tx(f"gastos.excel.{k}", idioma) for k in (
         "fecha", "empleado", "categoria", "descripcion", "importe",
         "moneda", "proyecto", "estado", "facturable", "notas", "justificante")]
-    header_fill = PatternFill("solid", fgColor="0D1B3E")
-    header_font = Font(bold=True, color="FFFFFF", size=11)
-    for col, h in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=h)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center")
-
     # 19-11-2026: etiquetas del catálogo de la empresa (incluye sus categorías propias).
     from app.services.settings_service import catalogos_de_clave as _cat
     _etiquetas_cat = {c.value: c.label for c in _cat.listar(db, "expense_categories")}
-    for row, e in enumerate(expenses, 2):
-        row_data = [
+    filas = []
+    for e in expenses:
+        filas.append([
             str(e.expense_date) if e.expense_date else "",
             e.user.full_name if e.user else "",
             _etiquetas_cat.get(e.category, etiqueta_de_categoria(e.category, idioma)),
@@ -221,22 +207,16 @@ def export_expenses_excel(
             _tx("gastos.excel.si" if e.is_billable else "gastos.excel.no", idioma),
             e.notes or "",
             e.receipt_url or "",
-        ]
-        # 22-11-2026 (02 A39): descripción, notas o proyecto con `=...` eran
-        # fórmulas al abrir el Excel; se neutralizan (comilla delante).
-        from app.core.celdas_seguras import neutralizar_formula
-        for col, val in enumerate(row_data, 1):
-            ws.cell(row=row, column=col, value=neutralizar_formula(val))
+        ])
 
-    for col, w in enumerate([12, 20, 14, 35, 10, 8, 20, 12, 10, 25, 35], 1):
-        ws.column_dimensions[ws.cell(row=1, column=col).column_letter].width = w
-
-    buf = io.BytesIO()
-    wb.save(buf)
+    # D-22 (30-11-2026): el libro lo escribe el exportador único (cabecera, anchos y neutralización de
+    # fórmulas, 02 A39: descripción, notas o proyecto con `=...` no se ejecutan al abrir el Excel).
+    from app.services.analitica.salida.exportar import a_bytes
+    contenido = a_bytes("xlsx", headers, filas, titulo=_tx("gastos.excel.hoja", idioma))
 
     filename = f"gastos_{date_from or 'todos'}_{date_to or 'hoy'}.xlsx"
     return Descarga(
-        contenido=buf.getvalue(),
+        contenido=contenido,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         cabeceras={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
@@ -727,7 +707,6 @@ def acotar_gasto_del_externo(db: Session, payload, user: User) -> None:
     from app.services.politica_de_visibilidad import es_externo
     if not es_externo(user):
         return
-    from app.core.errores import ErrorDeDominio
     from app.models.project import Project
     from app.services.project_service import scope_projects_query
     if payload.contract_id:

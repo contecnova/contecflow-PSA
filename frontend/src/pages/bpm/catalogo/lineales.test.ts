@@ -12,7 +12,7 @@ const t = (k: string) => k
 
 describe('procesos lineales del catálogo (los 44 sembrados por el backend; 24-11-2026: + portal_conversation y 3 de Certificaciones; 29-11-2026: + product_release)', () => {
   it('son 44, sin colisión con los procesos de diagrama propio', () => {
-    expect(ESTRUCTURA_LINEAL).toHaveLength(53)  // 29-11-2026: + bot_identity_link; 30-11-2026: + superadmin_company_access; + metric_certification y analytics_question_review (motor analítico F6); + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
+    expect(ESTRUCTURA_LINEAL).toHaveLength(70)  // 30-11-2026: + 12 del inventario GRC/BPM; 30-11-2026: ticket_to_pr (del ticket al PR) no cuenta: tiene diagrama propio en estructura.ts; 30-11-2026: + audit_program, layered_process_audit y lpa_escalation (auditorías F3); 30-11-2026: + document_media_transcription y portal_knowledge_question (gestor documental F5); 29-11-2026: + bot_identity_link; 30-11-2026: + superadmin_company_access; + metric_certification y analytics_question_review (motor analítico F6); + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
     const propios = new Set(ESTRUCTURA_CATALOGO.map((e) => e.id))
     const ids = ESTRUCTURA_LINEAL.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
@@ -46,9 +46,9 @@ describe('procesos lineales del catálogo (los 44 sembrados por el backend; 24-1
     const xmlEn = construirLineales(en).find((p) => p.id === 'invoice_workflow')!.bpmn
     const xmlZh = construirLineales(zh).find((p) => p.id === 'invoice_workflow')!.bpmn
     expect(xmlEn).toContain('<bpmn:startEvent id="StartEvent_1" name="Draft">')
-    expect(xmlEn).toContain('<bpmn:endEvent id="EndEvent_5" name="Closed">')
-    expect(xmlEn).toContain('name="Issued"')
-    expect(xmlZh).toContain('name="已开具"')
+    expect(xmlEn).toContain('<bpmn:endEvent id="EndEvent_5" name="Paid or cancelled">')  // 30-11-2026: pasos reales (inventario GRC/BPM)
+    expect(xmlEn).toContain('name="Sent"')
+    expect(xmlZh).toContain('name="已发送"')
     expect(xmlZh).not.toContain('Emitida')
   })
 
@@ -56,7 +56,7 @@ describe('procesos lineales del catálogo (los 44 sembrados por el backend; 24-1
     const sin = construirCatalogo(zhPropio, t)
     expect(sin.some((p) => p.id === 'invoice_workflow')).toBe(false)
     const con = construirCatalogo(zhPropio, t, zh)
-    expect(con.length).toBe(sin.length + 53)  // 24-11-2026: + portal_conversation; + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link; 30-11-2026: + superadmin_company_access; + 2 del motor analítico F6; + 2 del gestor documental F1 + audit_execution y audit_nonconformity_capa (auditorías F0, faltaba aquí); + audit_template_publication (auditorías F1)
+    expect(con.length).toBe(sin.length + 70)  // 30-11-2026: + 12 del inventario GRC/BPM; 30-11-2026: + 3 de auditorías F3 y + 2 del gestor documental F5 que faltaban aquí (son todos los lineales); 24-11-2026: + portal_conversation; + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link; 30-11-2026: + superadmin_company_access; + 2 del motor analítico F6; + 2 del gestor documental F1 + audit_execution y audit_nonconformity_capa (auditorías F0, faltaba aquí); + audit_template_publication (auditorías F1)
   })
 
   it('no inventa responsable ni SLA que el origen no tiene', () => {

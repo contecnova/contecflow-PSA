@@ -10,7 +10,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
-import { Buscador, useDialogoEditable, Button, Tabs, Pulsable, Select, Input, IconButton, Chip } from '../../components/ui'
+import { Buscador, Button, Modal, Tabs, Pulsable, Select, Input, Chip } from '../../components/ui'
 import { MENTION_SUGGESTIONS_LIMIT, MENTION_SUGGESTIONS_MEMBERS_LIMIT } from '../../constants/pagination'
 import { type Conv, type Member, type MentionSuggestions, type NotificationRule, type Team, type UserLike } from './compartido'
 
@@ -96,19 +96,15 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
     onError: (e: unknown) => toast.error(extractErr(e, traducir('chat.error_generic'))),
   })
 
-  // Fondo, Esc y X preguntan si hay cambios sin guardar (kit, 23-11-2026).
-  const { ref: dialogRef, pedirCierre } = useDialogoEditable<HTMLDivElement>(true, onClose, {
-    cambiosSinGuardar: form.selectedUsers.length > 0 || Boolean(form.groupTitle.trim() || form.channelName.trim()),
-  })
-  const tituloId = `${idCampo}-titulo`
+  // D-36 (duplicados, 30-11-2026): `Modal` del kit. Fondo, Esc y X preguntan si hay
+  // cambios sin guardar (lo hace el Modal con `cambiosSinGuardar`).
   return (
-    <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) pedirCierre() }} className="chat-modal-overlay">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={tituloId} tabIndex={-1}
-        className="chat-modal">
-        <div className="chat-modal__head">
-          <h2 id={tituloId} className="u-md-700 chat-reset-h">{traducir('chat.nueva_conversacion')}</h2>
-          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('chat.close')}><X aria-hidden="true" /></IconButton>
-        </div>
+    <Modal open onClose={onClose} title={traducir('chat.nueva_conversacion')}
+      cambiosSinGuardar={form.selectedUsers.length > 0 || Boolean(form.groupTitle.trim() || form.channelName.trim())}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>{traducir('chat.cancel')}</Button>
+        <Button onClick={() => submit.mutate()} loading={submit.isPending}>{submit.isPending ? traducir('chat.creating') : traducir('chat.create')}</Button>
+      </>}>
         <div className="chat-modal-tabs">
           <Tabs
             ariaLabel={traducir('chat.nueva_conversacion')}
@@ -183,12 +179,7 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
             })}
           </div>
         </div>
-        <div className="chat-modal__foot">
-          <Button variant="secondary" onClick={onClose}>{traducir('chat.cancel')}</Button>
-          <Button onClick={() => submit.mutate()} loading={submit.isPending}>{submit.isPending ? traducir('chat.creating') : traducir('chat.create')}</Button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -227,20 +218,22 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
     setPicked(prev => prev.find(x => x.id === u.id) ? prev.filter(x => x.id !== u.id) : [...prev, u])
   }
 
-  // Fondo, Esc y X preguntan si hay cambios sin guardar (kit, 23-11-2026).
-  const { ref: dialogRef, pedirCierre } = useDialogoEditable<HTMLDivElement>(true, onClose, { cambiosSinGuardar: picked.length > 0 })
-  const tituloId = useId()
+  // D-36 (duplicados, 30-11-2026): `Modal` del kit (pie con `footer`). Fondo, Esc y X
+  // preguntan si hay cambios sin guardar.
   return (
-    <div role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) pedirCierre() }} className="chat-modal-overlay">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={tituloId} tabIndex={-1}
-        className="chat-addm"
-      >
-        <div className="u-row-between">
-          <h2 id={tituloId} className="u-md-700 chat-reset-h">{traducir('chat.anadir_miembros_a')} {conv.title || traducir('chat.group_fallback')}</h2>
-          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('chat.close')}>
-            <X aria-hidden="true" />
-          </IconButton>
-        </div>
+    <Modal open onClose={onClose} size="sm" cambiosSinGuardar={picked.length > 0}
+      title={`${traducir('chat.anadir_miembros_a')} ${conv.title || traducir('chat.group_fallback')}`}
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>{traducir('chat.cancel')}</Button>
+        <Button
+          icon={<UserPlus />}
+          disabled={!picked.length}
+          loading={submit.isPending}
+          onClick={() => submit.mutate()}>
+          {submit.isPending ? traducir('chat.adding') : picked.length ? traducir('chat.add_n', { count: picked.length }) : traducir('chat.anadir')}
+        </Button>
+      </>}>
+      <div className="chat-addm">
         <Buscador
           autoFocus
           aria-label={traducir('chat.busca_por_nombre_o_email')}
@@ -280,19 +273,8 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
             )
           })}
         </div>
-        <div className="u-actions-8">
-          <Button variant="secondary" size="sm" onClick={onClose}>{traducir('chat.cancel')}</Button>
-          <Button
-            size="sm"
-            icon={<UserPlus />}
-            disabled={!picked.length}
-            loading={submit.isPending}
-            onClick={() => submit.mutate()}>
-            {submit.isPending ? traducir('chat.adding') : picked.length ? traducir('chat.add_n', { count: picked.length }) : traducir('chat.anadir')}
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

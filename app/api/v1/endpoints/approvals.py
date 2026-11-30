@@ -4,7 +4,7 @@ approvals.py — Motor de aprobaciones multi-nivel configurables.
 Soporta: timesheets, gastos, change requests, milestones, compras.
 Flujo: request → step 1 → step 2 → ... → step N → decision final
 """
-from fastapi import APIRouter, Depends, HTTPException, Body, Query, Request
+from fastapi import APIRouter, Depends, Body, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Optional

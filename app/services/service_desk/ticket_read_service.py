@@ -8,7 +8,6 @@ from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import (
     AgentGroupMember, Ticket, TicketComment, TicketHistory,
 )
-from app.models.epics import ThreadedComment
 from app.models.user import User
 from app.services.service_desk.scoping import (
     get_scoped_ticket_or_404, scope_ticket_query,
@@ -266,34 +265,10 @@ def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticke
                    if ticket.parent_ticket_id else None),
     }
 
-    # Merge threaded comments (Mentions page) so ticket detail shows the same
-    # discussion history as the threaded comments module.
-    threaded = (
-        db.query(ThreadedComment)
-        .filter(
-            ThreadedComment.entity_type == "ticket",
-            ThreadedComment.entity_id == ticket_id,
-        )
-        .order_by(ThreadedComment.created_at.asc())
-        .all()
-    )
-    if threaded:
-        comments = list(payload.get("comments") or [])
-        for c in threaded:
-            body = c.content if not c.parent_id else f"↳ {c.content}"
-            comments.append(
-                {
-                    "id": c.id,
-                    "body": body,
-                    "is_public": True,
-                    "is_solution": False,
-                    "author_name": "Usuario",
-                    "author_type": "agent",
-                    "created_at": str(c.created_at)[:16],
-                }
-            )
-        comments.sort(key=lambda x: x.get("created_at") or "")
-        payload["comments"] = comments
+    # D-02 (30-11-2026, migración 229): el hilo de un ticket es solo `sd_ticket_comments`. Los
+    # comentarios en hilo de tickets (`threaded_comments`, entity_type="ticket") se movieron
+    # allí como notas internas con el mismo id; ya no se mezclan aquí (antes salían como
+    # públicos y con autor «Usuario»).
 
     # 16-11-2026: los comentarios automaticos (plantillas de
     # `textos_del_sistema.COMENTARIOS`) en el idioma del operador que mira (sus
@@ -378,7 +353,7 @@ def explicacion_de_decision_de_ia(
     from app.services.service_desk.incident_intelligence_service import (
         score_auto_resolution,
     )
-    from app.services.service_desk.workload_service import score_agent_for_ticket
+    from app.services.service_desk.ml_routing_service import get_routing_candidates
 
     ticket = (
         scope_ticket_query(db.query(Ticket), db, current_user)
@@ -395,23 +370,23 @@ def explicacion_de_decision_de_ia(
             .filter(AgentGroupMember.group_id == ticket.assigned_group_id)
             .all()
         )
+        # D-14 (duplicados, 30-11-2026): la puntuacion del enrutado, la misma que
+        # decide la asignacion (antes un puntuador propio con otros pesos).
         candidatos = [
-            {
-                "user_id": m.user_id,
-                "assignment_score": score_agent_for_ticket(db, m.user_id, ticket),
-            }
-            for m in miembros
+            {"user_id": c["user_id"], "assignment_score": c.get("composite_score", 0.0)}
+            for c in get_routing_candidates(db, ticket, miembros)
         ]
-        candidatos.sort(key=lambda c: c["assignment_score"], reverse=True)
 
+    auto = score_auto_resolution(db, ticket)
     return {
         "ticket_id": ticket.id,
         "ticket_number": ticket.number,
-        "auto_resolution": score_auto_resolution(db, ticket),
+        "auto_resolution": auto,
         "assignment_candidates": candidatos[:TOPE_DE_CANDIDATOS],
         "confidence_trace": {
-            "auto_resolution_threshold": UMBRAL_DE_AUTO_RESOLUCION,
-            "routing_method": "ml_score_v1",
+            # D-14: el umbral de la empresa, el que decide de verdad (antes 85 fijo).
+            "auto_resolution_threshold": auto.get("threshold", UMBRAL_DE_AUTO_RESOLUCION),
+            "routing_method": "ml_score_v2",
         },
     }
 

@@ -30,7 +30,6 @@ from sqlalchemy.orm import Session
 
 from typing import Optional
 
-from app.models.service_desk._enums import ESTADOS_DE_PROBLEMA_RESUELTOS, ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import (
     ITSMChangeRequest,
     ChangeStatus,

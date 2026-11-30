@@ -21,6 +21,8 @@ import type {
 import { CalendarRange, GanttChartSquare, Table2, Users } from 'lucide-react'
 import { etiquetaDeEstado } from '../../constants/catalogos'
 import { useAppT } from '../../i18n/AppLangContext'
+import type { TaskListItem } from '../../services/api/tasks'
+import type { Sprint as SprintDeLaApi } from '../../services/api/tipos'
 
 export type Traductor = ReturnType<typeof useAppT>
 
@@ -30,32 +32,21 @@ type PersonaRef = { id: string; full_name: string; email?: string; avatar_url?: 
 /** `TaskCommentOut` (app/schemas/tasks.py). */
 type TaskComment = { id: string; task_id: string; author?: PersonaRef | null; content: string; created_at: string }
 
-/** `TaskOut` (app/schemas/tasks.py). `tags` y `completed_at` los lee la pantalla aunque el esquema no los declare. */
-export type Task = {
-  id: string
-  code?: string
-  title: string
-  description?: string | null
-  project_id: string
-  assignee_id?: string | null
-  status: string
-  priority?: string | null
-  estimated_hours?: number | null
-  start_date?: string | null
-  due_date?: string | null
-  issue_type?: string | null
-  assignee?: PersonaRef | null
-  real_hours?: number | null
-  blocked_reason?: string | null
-  tags?: string | null
-  comments?: TaskComment[]
-  created_at?: string
-  completed_at?: string | null
-  /** 19-11-2026: externalizada a un proveedor de outsourcing (excluyente con `assignee_id`). */
-  supplier_id?: string | null
-  supplier_work_package_id?: string | null
-  supplier_name?: string | null
-}
+/** `TaskOut` (app/schemas/tasks.py) tal como la usa la pantalla. D-37 (duplicados, 30-11-2026): sale de
+ *  la definición única `TaskListItem` (services/api/tasks.ts); aquí solo se relaja lo que la pantalla
+ *  maneja como texto (estado, prioridad) y lo que lee aunque el esquema no lo declare (`tags`,
+ *  `completed_at`). */
+export type Task = Partial<Omit<TaskListItem, 'id' | 'title' | 'project_id' | 'status' | 'priority' | 'assignee' | 'comments' | 'real_hours'>>
+  & Pick<TaskListItem, 'id' | 'title' | 'project_id'>
+  & {
+    status: string
+    priority?: string | null
+    assignee?: PersonaRef | null
+    real_hours?: number | null
+    comments?: TaskComment[]
+    tags?: string | null
+    completed_at?: string | null
+  }
 
 /** Formulario de edición del panel de detalle. */
 export type TaskForm = {
@@ -108,7 +99,8 @@ export type SemSuggestion = Partial<SugerenciaDeAsignacion> & { error?: string }
 
 export type SemEffort = EstimacionDeEsfuerzo
 
-export type Sprint = { id: string; name?: string }
+/** D-37: el sprint de services/api/tipos (aquí solo id y nombre). */
+export type Sprint = Pick<SprintDeLaApi, 'id' | 'name'>
 
 export type KanbanConfig = ConfigDelTablero
 

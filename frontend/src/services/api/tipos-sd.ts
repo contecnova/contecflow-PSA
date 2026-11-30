@@ -938,12 +938,13 @@ export type SdGrafo3d = {
   edge_count: number
 }
 
-/** cmdb_3d_service.calculate_blast_radius (un CI fuera del grafo llega como `{id, name: id, type: 'unknown'}`). */
+/** cmdb_3d_service.calculate_blast_radius: forma 3D del recorrido único `cmdb_relation_service.get_ci_impact_payload` (D-14). */
 export type SdRadioDeImpacto = {
   ci_id: string
   ci_name: string
   impacted_count: number
-  impacted_cis: (Partial<SdNodo3d> & { id: string; name: string; type: string; impact_depth: number })[]
+  impacted_cis: { id: string; name: string; type: string; criticality?: string | null; relation?: string; impact_depth: number }[]
+  truncated?: boolean
   max_depth_reached: number
 }
 
@@ -1054,5 +1055,7 @@ export type SdComprobacionDeDia = {
   is_weekend: boolean
   is_holiday: boolean
   holiday_name: string | null
+  /** D-04 residual: el festivo es de la empresa (Ajustes › calendario laboral), no del calendario SLA. */
+  company_holiday?: boolean
   day_of_week: string
 }

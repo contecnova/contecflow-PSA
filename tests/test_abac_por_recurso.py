@@ -229,3 +229,71 @@ def test_fecha_no_rompe_la_serializacion(db, org, proyecto_base):
     db.commit()
     attrs = atributos_del_recurso(db, "task", t.id)
     assert attrs["recurso.due_date"] == "2026-09-15"
+
+
+# ═══ 4. Documentos: el proyecto vive en `documentos_enlaces` (F4/F5) ═════════
+# Regresión del 30-11-2026: la migración 226 retiró `documents.project_id` y F5 los
+# atributos de compatibilidad, así que ABAC (que leía sólo columnas) dejó de ver el
+# proyecto del documento. Ahora lo lee de los enlaces, con el mismo predicado que el
+# permiso implícito de proyecto. Escrito sin ejecutar (prueba general final).
+
+def _documento_con_proyectos(db, org, *proyectos, titulo="DOC-ABAC"):
+    from app.models.documents import Document
+    from app.services.documentos import enlaces
+    for pid in proyectos:
+        if db.query(Project).filter(Project.id == pid).first() is None:
+            db.add(Project(id=pid, organization_id=org, code=pid.upper(), name=f"Proyecto {pid}",
+                           project_type=ProjectType.consulting, status=ProjectStatus.active))
+    db.flush()
+    doc = Document(organization_id=org, title=titulo, created_by="admin-test-id")
+    db.add(doc)
+    db.flush()
+    for pid in proyectos:
+        enlaces.asegurar(db, doc, "project", pid)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+def test_documento_expone_el_proyecto_de_sus_enlaces(db, org):
+    doc = _documento_con_proyectos(db, org, "p-doc-a", "p-doc-b")
+    attrs = atributos_del_recurso(db, "document", doc.id)
+    assert attrs["recurso.title"] == "DOC-ABAC"
+    assert attrs["recurso.project_id"] in {"p-doc-a", "p-doc-b"}
+    assert attrs["recurso.project_ids"] == ["p-doc-a", "p-doc-b"]
+    assert attrs["recurso.client_id"] is None and attrs["recurso.client_ids"] == []
+
+
+def test_documento_sin_enlaces_no_tiene_proyecto(db, org):
+    doc = _documento_con_proyectos(db, org, titulo="DOC-SUELTO")
+    attrs = atributos_del_recurso(db, "document", doc.id)
+    assert attrs["recurso.project_id"] is None
+    assert attrs["recurso.project_ids"] == []
+
+
+def test_politica_de_documentos_por_proyecto_vuelve_a_encajar(db, org):
+    """«No toques los documentos del proyecto X»: con `equals` sobre `project_id` y con
+    `in` sobre `project_ids` (un documento enlazado con varios proyectos)."""
+    vetado = _documento_con_proyectos(db, org, "p-doc-veto", titulo="VETADO")
+    compartido = _documento_con_proyectos(db, org, "p-doc-libre", "p-doc-veto", titulo="COMPARTIDO")
+    libre = _documento_con_proyectos(db, org, "p-doc-libre", titulo="LIBRE")
+    for nombre, reglas in (
+        ("doc-eq", [{"attribute": "recurso.project_id", "operator": "equals", "value": "p-doc-veto"}]),
+        ("doc-in", [{"attribute": "recurso.project_ids", "operator": "contains", "value": "p-doc-veto"}]),
+    ):
+        p = ABACPolicy(id=f"abac-rec-{nombre}", org_id=org, policy_name=nombre, effect="deny",
+                       rules=reglas, resource_types=["document"], applicable_roles=[],
+                       subject_users=[], priority=50, is_active=True)
+        db.add(p)
+    db.commit()
+
+    svc = ABACService(db=db, org_id=org)
+
+    def _encajan(doc):
+        _, matched, _ = svc.evaluate_access(user_id="admin-test-id", user_roles=["admin"],
+                                            resource_type="document", resource_id=doc.id)
+        return sorted(matched)
+
+    assert _encajan(vetado) == ["abac-rec-doc-eq", "abac-rec-doc-in"],         "las dos reglas tenían que encajar con el documento del proyecto vetado"
+    assert "abac-rec-doc-in" in _encajan(compartido),         "la lista de proyectos tenía que encajar con el documento enlazado a varios"
+    assert _encajan(libre) == []

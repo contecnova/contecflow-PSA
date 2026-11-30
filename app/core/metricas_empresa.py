@@ -27,7 +27,6 @@ import logging
 import re
 import threading
 import time
-from typing import Optional
 
 from prometheus_client import Counter, Histogram
 

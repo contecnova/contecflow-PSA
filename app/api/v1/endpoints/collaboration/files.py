@@ -14,7 +14,7 @@ metérselos antes en memoria. El tope y la validacion de contenido salen ahora d
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 

@@ -502,7 +502,6 @@ def revisar(db: Session, usuario, p: PeticionDeHorasExtra, aprobado: bool, nota:
             db.commit()
         return p
     if not (es_gestion(usuario) or es_responsable_de(db, usuario, p.user_id)):
-        from app.core.errores import ErrorDeDominio
         raise error_con_codigo(403, "solo_responsable_rrhh_admin")
     return aplicar_decision(db, p, aprobado, usuario, nota, horas_autorizadas)
 

@@ -6,7 +6,6 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from sqlalchemy.orm import Session
 import uuid as _uuid
 from app.models.performance import ReviewCycle, ReviewCycleStatus, ReviewQuestion, QuestionKind
-from app.core.errores import ErrorDeDominio
 
 from app.services.performance_service.guardas import pregunta_propia
 from app.core.codigos_de_error import error

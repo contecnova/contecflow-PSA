@@ -1,29 +1,4 @@
 /* SmartScheduleModal.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.smscmo-row-1 {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-4);
-}
-.smscmo-row-2 {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.smscmo-box-1 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  margin-top: var(--space-1);
-}
-.smscmo-box-2 {
-  background: transparent;
-  border: none;
-  color: var(--text-2);
-  cursor: pointer;
-}
 .smscmo-row-3 {
   display: flex;
   gap: var(--space-3);
@@ -67,15 +42,6 @@
   margin-top: var(--space-0-5);
   display: flex; align-items: flex-start; gap: var(--space-1);
 }
-.smscmo-row-4 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--surface-4);
-  margin-top: var(--space-3);
-}
-
 .smscmo-box-8 {
   padding: var(--space-2) var(--space-5);
   border: none;
@@ -85,27 +51,6 @@
 }
 
 /* ── Estilos estaticos extraidos de SmartScheduleModal.tsx (#17) ── */
-.smartsch-sx1 {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay);
-  z-index: calc(var(--z-modal) + 100);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.smartsch-sx2 {
-  width: 720px;
-  max-width: 95vw;
-  max-height: 88vh;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6) var(--space-6);
-  box-shadow: var(--shadow-modal);
-  display: flex;
-  flex-direction: column;
-}
 .smartsch-sx3 {
   background: var(--danger-bg-strong);
   border: 1px solid var(--danger);

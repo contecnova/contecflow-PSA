@@ -18,7 +18,7 @@ con su motivo:
   revision lo puso para rellenar las filas que ya existian al anadir una
   columna NOT NULL. El ORM siempre envia el valor, asi que no cambia nada. Si
   el valor no coincide, es real.
-* `remove_column` de `conocimiento_fragmentos.tsv` y `.embedding_vec` (texto
+* `remove_column` de `conocimiento_fragmentos.tsv`, `.tsv_idioma` (F5) y `.embedding_vec` (texto
   completo y pgvector, fuera del modelo a proposito: ver
   app/services/conocimiento/vectores_pg.py). La columna de la KB
   (`sd_kb_articles.embedding_vec`) se retiro en la migracion 226 (F4).
@@ -75,13 +75,15 @@ INDICES_SOLO_POSTGRES = {
     "ux_audit_logs_cadena": "137 cadena de auditoria",
     # 224: texto completo del indice de conocimiento (GIN sobre el tsvector generado)
     "ix_conocimiento_fragmentos_tsv": "224 texto completo (tsvector)",
+    "ix_conocimiento_fragmentos_tsv_idioma": "228 texto completo por idioma (tsvector, F5)",
 }
 
 #: Columnas que existen en la base y no en el modelo, a proposito.
 #: 224 (indice de conocimiento): tsvector generado y vector de pgvector (app/services/conocimiento/vectores_pg.py).
 #: Indices HNSW de pgvector, uno por dimension de los vectores guardados (nombre con la dimension).
 PREFIJOS_HNSW_POR_DIMENSION = ("ix_conocimiento_embedding_vec_",)
-COLUMNAS_FUERA_DEL_MODELO = {("conocimiento_fragmentos", "tsv"), ("conocimiento_fragmentos", "embedding_vec")}
+COLUMNAS_FUERA_DEL_MODELO = {("conocimiento_fragmentos", "tsv"), ("conocimiento_fragmentos", "embedding_vec"),
+                             ("conocimiento_fragmentos", "tsv_idioma")}
 
 #: `'pending'::character varying`, `'draft'::review360campaignstatus`, `'0'::double precision`
 _CAST = re.compile(r"^\(?(.*?)\)?::[\w ]+(\[\])?$")

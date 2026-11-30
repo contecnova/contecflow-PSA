@@ -1,0 +1,311 @@
+# Inventario GRC y BPM de todos los módulos (30-11-2026)
+
+Encargo del usuario (literal): «todo siempre ha de estar en GRC y BPM, además de la documentación». Se había visto
+que «Del ticket al PR» estaba documentado pero sin proceso BPM (lo añadió otro agente: `ticket_to_pr`). Aquí se mide
+**todo**, nuevo y antiguo, se arregla lo que falta y se deja un vigilante para que no vuelva a pasar.
+
+Cómo se ha medido (sin suponer; scripts sobre el código, sin ejecutar el backend):
+
+- **Módulos**: el primer segmento de cada ruta bajo `/api/v1`, resolviendo los `include_router` desde
+  `app/api/v1/router.py` (3168 rutas, **146 módulos**; es la misma noción de módulo que la matriz GRC,
+  `app/core/grc_catalog.module_for_path`) y los **68 grupos** de capacidades de `app/core/capacidades.py`. Las
+  pantallas (`frontend/src/permisos/navegacion.tsx`) cuelgan de esas capacidades, así que no añaden módulos.
+- **BPM**: `PROCESS_CATALOGUE` (procesos sembrados) y los «flujos en el BPM» (`app/services/bpm/flujos/adaptadores.py`:
+  aprobación, automatización regla y flujo, demanda, estados de proyecto, diseñador SD, política, ciclo de ticket).
+- **Auditoría**: llamadas a `audit_log`, `auditar*` o `AuditLog(` en cada fichero de rutas con escrituras y en los
+  servicios que importa.
+- **Privilegios**: cada ruta de escritura (1746) con su guarda en el decorador, la firma o el cuerpo.
+- **RGPD**: columnas que identifican a una persona en los modelos (359 de 612 tablas) frente a la copia y la
+  supresión (`cab_service/gdpr.py`, `supresion_service.py`, los `rgpd.py` de cada módulo).
+- **Retención**: funciones que borran por antigüedad frente a `app/db/bloqueo_legal.TIPOS`.
+- **SoD**: aprobaciones del código y si comparan a quien aprueba con quien pidió (`exigir_que_no_sea_suyo`).
+
+## 1. Resumen
+
+| Tipo | Medido | Huecos encontrados | Arreglo |
+|---|---|---|---|
+| BPM | 146 módulos de la API y 68 grupos de capacidades | **44 módulos** y **21 grupos** sin proceso (contratos, presupuestos, pipeline, riesgos, OKR, ALM, proveedores, PIR, reuniones, horas extra, cargos internos, lecciones, usuarios y SCIM, recertificación, cambios de seguridad, baja de empresa, IA, MCP, integraciones, cambios de alcance, cartera, formularios públicos, bloqueo legal y chat); **8 procesos** que no reflejaban el código | 16 procesos sembrados con el diagrama que ya tenían en el catálogo del frontend, 12 lineales nuevos (es/en/zh) y 8 corregidos; registro módulo → proceso y vigilante |
+| Auditoría | 189 ficheros de rutas con escrituras | **66 ficheros** (447 rutas de escritura) sin ninguna entrada de auditoría ni en la ruta ni en sus servicios; en otros, solo algunas acciones (alta de usuario, roles, proveedores de IA, webhooks, OAuth, conectores, purga final de empresa) | Auditoría común de las escrituras (`API_WRITE`) para todo lo que confirma cambios sin auditarlos |
+| RGPD | 359 tablas con datos de personas | La copia (art. 15/20) solo cubría unos 20 módulos: fuera ausencias, gastos, partes, evaluaciones, formación, competencias, tareas, contratos, oportunidades, riesgos, OKR, ALM, IA, avisos, actividad… | Copia genérica por tabla, acotada a la empresa y sin secretos; la supresión ya era genérica |
+| Retención y bloqueo legal | 37 funciones que purgan | 2 tipos sin bloqueo posible (mensajes del chat interno y accesos del superadmin) y 1 purga que no miraba bloqueos | 2 tipos nuevos en `TIPOS`, purga del superadmin con bloqueo, registro `RETENCIONES` y vigilante |
+| Privilegios | 1746 rutas de escritura | 0 (91 sin guarda en la firma: autoservicio de lo propio, propiedad comprobada en el servicio, públicas firmadas o del portal) | — |
+| SoD | Aprobaciones del código | 2: decisión de fase de la cartera en pantalla y publicación de artículos de la KB con revisión obligatoria | `exigir_que_no_sea_suyo` en los dos |
+| Certificaciones | Medida `procesos_documentados` | No medía si los procesos de cada módulo están en el BPM de la empresa | `cobertura_de_modulos` en la evidencia |
+| Documentación | docs/, README, CHANGELOG | Sin inventario ni regla escrita | Este documento, docs/BPM.md §13, README §15, CHANGELOG |
+
+## 2. BPM
+
+### 2.1 Procesos nuevos
+
+Sembrados con su diagrama propio del catálogo del frontend (`estructura.ts`), que existía pero no se sembraba; los
+pasos del backend salen de los estados y funciones reales de cada servicio: `risk_management`, `okr_cycle`,
+`contract_management`, `budget_management`, `asset_lifecycle`, `tenant_lifecycle`, `user_onboarding`,
+`user_offboarding`, `subcontractor_onboarding`, `subcontractor_invoice`, `sales_process`, `meeting_followup`,
+`security_incident`, `scope_change`, `public_form_intake`, `portfolio_review`. Su diagrama del catálogo del frontend es
+el de siempre (plantilla); el proceso sembrado en el BPM de cada empresa lleva los pasos reales.
+
+Lineales nuevos (es/en/zh en `textosLineales/`): `access_review_campaign`, `security_change_request`,
+`legal_hold_ediscovery`, `ai_governance`, `ai_assistant_action`, `integration_connection`, `overtime_request`,
+`internal_chargeback`, `lessons_learned`, `software_license_compliance`, `software_vulnerability_management`,
+`post_implementation_review`. Lineales: 58 → 70. Los procesos sembrados sin editar de las empresas se ponen al día
+solos al arrancar (`sincronizar_catalogo_sembrado`); los nuevos entran al sembrar.
+
+### 2.2 Procesos corregidos (no reflejaban el código)
+
+| Proceso | Antes | Ahora (lo que hace el código) |
+|---|---|---|
+| `gdpr_request` | Recibir, verificar identidad, procesar, completar, notificar (no hay verificación ni aviso en el código) | Registrar con plazo, comprobar persona y bloqueo legal, procesar por tipo, completar o rechazar con motivo, copia cifrada que caduca |
+| `change_management` | 7 pasos sin ejecución, PIR, fallo ni cancelación | 9 pasos con votación del CAB (el solicitante no vota), ventana del calendario, ejecución, PIR y cierre con éxito o fallo |
+| `expense_approval` | «Rechazado» como paso lineal | Aprobación sin el propio gasto; el rechazado vuelve a borrador; reembolso auditado |
+| `timesheet_approval` | «Revisión PM», «Cierre semanal» (no existe) | Revisión sin el propio parte; aprobar, devolver o rechazar; imputaciones aprobadas |
+| `absence_request` | «Validar saldo» y «Calendario» como pasos | Políticas, saldo y cupo con lista de espera; flujo del tipo sin el propio solicitante |
+| `invoice_workflow` | «Emitida» y «Cerrada» (no existen) | Borrador, aprobación si hay flujo, enviada, vencida, pagada o cancelada |
+| `kb_authoring` | «Mantenimiento» (no existe) | Revisión publicar o devolver, publicado e indexado, barrido de caducados y huecos, archivado |
+| `anomaly_detection` | «Anomaly score», «Alertar SecOps», «Bloquear» (no existen) | Reglas por umbral o histórico, anomalía con severidad, detección, incidente, contener o falso positivo |
+
+`problem_management` sí refleja los estados reales (el error conocido caduca y vuelve a investigación). La demanda
+no lleva proceso fijo: sus fases son configurables y llegan al BPM como `flujo_demanda_*`.
+
+### 2.3 Registro y vigilante
+
+`app/core/procesos_de_modulo.py`: `PROCESOS_DE_MODULO` (119 módulos → procesos o `flujo:<tipo>`), `SIN_PROCESO`
+(27 con motivo), `PROCESOS_DE_CAPACIDAD` (59 grupos), `SIN_PROCESO_CAPACIDAD` (9) y `PROCESOS_SIN_MODULO` (1:
+`onboarding`, plantilla de incorporación de RR. HH. que ningún módulo ejecuta). `tests/test_vigilantes_grc_bpm_2026_11_30.py`
+falla si aparece un módulo o grupo sin declarar, si un proceso enlazado no existe, si un proceso sembrado no lo
+ejecuta ningún módulo o si una excepción no lleva motivo.
+
+## 3. Auditoría de las escrituras
+
+`app/core/auditoria_de_escrituras.py`, dependencia de todo el router (`_ROUTER_GUARDS`). Si la petición **confirmó
+cambios** (eventos `after_flush` y `after_commit` de la sesión) y **ningún servicio escribió su entrada**, deja
+`API_WRITE` en la cadena encadenada de la empresa: persona, módulo GRC, plantilla de la ruta, método, parámetros de
+ruta, IP y navegador. No audita lecturas, vistas previas que no confirman ni rutas que fallan. Fuera, con motivo
+(`SIN_AUDITORIA_COMUN`): acceso (`/auth`), portales de cliente y proveedor, SCIM, chat interno (registro propio
+encadenado), errores del navegador, traducción al vuelo, marcas de leído, reacciones, disposición del panel,
+preferencias personales y el cronómetro (la imputación que crea sí). Nunca rompe la petición.
+
+Ficheros que no auditaban nada (medido; ahora con la entrada común): activity, advanced_config, ai_modules,
+ai_planning, alerts, approval_builder, automations, bi_anomaly, bi_bookmarks, bi_collaboration, bi_etl,
+bi_forecasting, bi_platform, bi_smart_alerts, bi_tokens, branding, budgets (plantillas y campañas), capacity, cmdb,
+contracts, currency_sync, custom_fields, deliverables, epics, errores_del_frontend, events, git_integration,
+integrations, issue_types, jira_integration, m365_bi, milestones, okrs, pdf_export, performance, pipeline,
+politicas, predictions, projects, public_forms, raci, rate_cards, resources, risks, salesforce_sync, scenarios,
+security_observability, skills, slack, sprints, timesheets, training, user_costs, auth_sessions y 12 del Service
+Desk (alert_correlation, analytics, change_impact, change_rollout, cmdb_3d, connectors_marketplace, dynamic_forms,
+incident_assignment, multichannel, oncall, sla, templates). Algunos auditan en servicios importados de otra forma
+(por ejemplo, `budgets_service` sí audita el ciclo del presupuesto); la entrada común no duplica: solo actúa si nadie
+auditó en esa petición.
+
+## 4. RGPD
+
+`app/services/rgpd_cobertura.py`: la copia del art. 15/20 (`_gdpr_portability_export`) lleva ahora `other_records`,
+todas las filas de cada modelo con columnas de persona (FK a `users.id`, `user_id`, `*_user_id`, `*_by`, `*_por_id`,
+`owner_id`, `assignee_id`, `autor_id`, `responsable_id`…, correo y teléfono) en las que aparece la persona. Va por la
+sesión de quien tramita, así que el filtro de empresa la acota; sin secretos (contraseñas, huellas, tokens, claves,
+vectores) ni binarios; tope de 1000 filas por tabla con aviso; cada tabla en su punto de guardado. Fuera, con motivo
+(`SIN_COPIA_GENERICA`): `users` (va como `user`), `audit_logs` (evidencia, art. 17.3.b/e), `organizations`,
+`gdpr_requests`, `client_user_projects` (portal; lo cubre `datos_personales_de_contactos`) y las credenciales (se
+borran en la supresión). La supresión sigue siendo la genérica (`suprimir_persona`) más los manejadores de cada
+módulo. Vigilante: una tabla nueva con datos de personas que la copia no alcance y no esté justificada hace fallar
+el test.
+
+Límite conocido (decisión, no olvido): el texto libre escrito por la persona (comentarios, mensajes) se conserva
+seudonimizado con la ficha; se tachan solo las copias exactas de su correo y su nombre. Es lo que ya hacía la
+supresión.
+
+## 5. Retención y bloqueo legal
+
+- `collaboration_messages` (por mensaje, autor o conversación): la retención del chat ya miraba los bloqueos de esa
+  entidad, pero `validar_bloqueo` la rechazaba porque no estaba en `TIPOS`; ahora se puede bloquear y el borrado
+  manual de un mensaje bloqueado da 409.
+- `superadmin_accesses` (accesos del superadmin a una empresa, cerrados): se purgaban a los
+  `SUPERADMIN_ACCESS_RETENTION_DAYS` sin mirar bloqueos; ahora la purga excluye lo bloqueado.
+- `RETENCIONES` en `app/db/bloqueo_legal.py`: cada función que purga (37) con el tipo cuyo bloqueo respeta o el motivo
+  (copias RGPD caducadas, credenciales caducadas, caché de traducciones, subidas a medias, registro técnico de
+  sincronizaciones). El vigilante busca en `app/` las funciones que purgan y falla si falta alguna.
+- Etiquetas `grc.retencion_tipo_*` es/en/zh para la pantalla de retención.
+
+## 6. Privilegios y SoD
+
+Privilegios: 1746 rutas de escritura. 91 no llevan guarda de rol o capacidad en la firma; revisadas una a una:
+autoservicio de lo propio (`/my`, `/me`, `mio`, marcas, preferencias, cronómetro), propiedad comprobada en el
+servicio (tareas por lote, evaluaciones del evaluador, demanda visible, documentos con nivel de acceso, ausencias
+visibles, canales del chat), públicas con firma o token (webhooks, formularios públicos, IdP SAML, contraseña
+olvidada) y portal (principal `ClientUser`). Ningún hueco.
+
+SoD: con aprobación y sin comprobar a quien pidió, había dos: decisión de fase de la cartera en pantalla
+(`cartera_service.decidir_en_pantalla`; la bandeja sí lo impedía) y publicación de un artículo de la KB por su autor
+cuando la empresa exige revisión (`kb_service.revisar`). Ahora los dos usan `exigir_que_no_sea_suyo` (403
+`sod_no_puedes_aprobar_lo_tuyo` y registro de la infracción). Sin aprobación por diseño (se documenta, no se
+inventa una): contratos, oportunidades, riesgos, OKR, bloqueo legal, integraciones, gobierno de la IA y baja de
+empresa (solo superadmin).
+
+## 7. Certificaciones
+
+La medida `procesos_documentados` (controles con `medible_por_plataforma: procesos_documentados`) añade
+`cobertura_de_modulos`: procesos que exigen los módulos y los que faltan en el BPM de la empresa (pasa a `info` si
+falta alguno). La auditoría común alimenta `registro_auditoria_inmutable` (misma cadena) y la copia RGPD completa
+respalda los controles de privacidad. La recertificación (`access_review_campaign`) ya era evidencia
+(`recertificacion_accesos`).
+
+## 8. Descartado (no es proceso de negocio)
+
+Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
+paneles y widgets, catálogo i18n, traducción al vuelo, WebSocket, avisos, errores del navegador, configuración
+(campos personalizados, tipos de incidencia, marca, ajustes, ABAC), datos maestros (tipos de cambio, tarifas, coste
+por persona), utilidades (periodo de informes, PDF, exportaciones), simulación de escenarios, «Mi cuaderno» y un stub.
+`period_close` no se creó: `/periodo` es una utilidad de rangos de fechas, no un cierre.
+
+## 9. Detalle por módulo de la API
+
+«Auditoría de escrituras (medida)» es lo que había antes del arreglo; desde ahora todo módulo tiene, además, la
+entrada común si nadie más audita.
+
+| Módulo (`/api/v1/…`) | Escrituras | Proceso(s) BPM | ¿Tenía proceso? | Auditoría de escrituras (medida) |
+|---|---:|---|---|---|
+| `abac` | 9 | — (sin proceso: configuración de políticas de acceso por atributos; sus cambios se auditan y los accesos se revisan en access_review_campaign) | — | en la ruta (+ común) |
+| `absences` | 36 | `absence_request` | sí, corregido | en servicios (+ común) |
+| `accounting` | 4 | `invoice_workflow`, `expense_approval` | sí, corregido | en servicios (+ común) |
+| `activity` | 11 | — (sin proceso: feed de actividad: registro de lo que pasa en otros módulos, no un flujo) | — | **hueco** → auditoría común |
+| `advanced-config` | 28 | `user_onboarding` | **no** (nuevo) | **hueco** → auditoría común |
+| `ai` | 9 | `ai_assistant_action` | **no** (nuevo) | en servicios (+ común) |
+| `ai-chat` | 12 | `ai_assistant_action` | **no** (nuevo) | en servicios (+ común) |
+| `ai-governance` | 5 | `ai_governance` | **no** (nuevo) | en la ruta (+ común) |
+| `ai-modules` | 16 | `ai_governance` | **no** (nuevo) | **hueco** → auditoría común |
+| `ai-planning` | 4 | `ai_assistant_action`, `project_lifecycle` | sí | **hueco** → auditoría común |
+| `ai-providers` | 13 | `ai_governance` | **no** (nuevo) | en servicios (+ común) |
+| `alerts` | 3 | `project_overrun_ml` | sí | **hueco** → auditoría común |
+| `alm` | 75 | `asset_lifecycle`, `software_license_compliance` | **no** (nuevo) | en servicios (+ común) |
+| `analitica` | 32 | `metric_certification`, `analytics_question_review` | sí | en servicios (+ común) |
+| `analytics` | 3 | `data_governance_review` | sí | en servicios (+ común) |
+| `approval-workflows` | 1 | `multi_level_approval`, `flujo:aprobacion` | sí | **hueco** → auditoría común |
+| `approvals` | 21 | `multi_level_approval`, `flujo:aprobacion` | sí | en la ruta (+ común) |
+| `auditorias` | 37 | `audit_execution`, `audit_nonconformity_capa`, `audit_template_publication`, `audit_program`, `layered_process_audit`, `lpa_escalation` | sí | en servicios (+ común) |
+| `auth` | 27 | `user_onboarding`, `anomaly_detection` | sí, corregido | **hueco** → auditoría común |
+| `automation-workflows` | 6 | `automation_workflow`, `flujo:automatizacion_flujo` | sí | **hueco** → auditoría común |
+| `automations` | 6 | `automation_workflow`, `flujo:automatizacion_regla` | sí | **hueco** → auditoría común |
+| `bi` | 65 | `data_governance_review`, `etl_pipeline`, `metric_certification` | sí | **hueco** → auditoría común |
+| `billing-reports` | 18 | `invoice_workflow`, `milestone_billing`, `data_import` | sí, corregido | en servicios (+ común) |
+| `bookings` | 16 | `resource_forecast` | sí | en servicios (+ común) |
+| `bpmn-instances` | 9 | `workflow_blueprint` | sí | en servicios (+ común) |
+| `bpmn-processes` | 11 | `workflow_blueprint` | sí | en servicios (+ común) |
+| `budget-campaigns` | 2 | `budget_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `budget-commitments` | 1 | `budget_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `budget-templates` | 3 | `budget_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `budget-transfers` | 1 | `budget_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `budgets` | 17 | `budget_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `cab` | 4 | `cab_review`, `change_management` | sí, corregido | en la ruta (+ común) |
+| `capacity` | 3 | `resource_forecast` | sí | **hueco** → auditoría común |
+| `certificaciones` | 51 | `cert_program`, `cert_audit_capa`, `nis2_incident` | sí | en la ruta (+ común) |
+| `changes` | 6 | `scope_change` | **no** (nuevo) | en servicios (+ común) |
+| `client-errors` | 1 | — (sin proceso: registro de errores de render del navegador en el log; público y sin datos de negocio) | — | **hueco** → auditoría común |
+| `clients` | 15 | `churn_prediction` | sí | en servicios (+ común) |
+| `cmdb` | 76 | `change_impact_analysis`, `software_vulnerability_management`, `software_license_compliance` | sí | **hueco** → auditoría común |
+| `collaboration` | 57 | `legal_hold_ediscovery` | **no** (nuevo) | en servicios (+ común) |
+| `conocimiento` | 4 | `portal_knowledge_question`, `document_media_transcription` | sí | en la ruta (+ común) |
+| `contracts` | 6 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `contracts-ai` | 2 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `currency` | 4 | — (sin proceso: dato maestro de tipos de cambio (alta y sincronización), sin ciclo de vida) | — | **hueco** → auditoría común |
+| `custom-fields` | 4 | — (sin proceso: configuración de campos personalizados por proyecto) | — | **hueco** → auditoría común |
+| `customers` | 0 | `churn_prediction` | sí | sin escrituras |
+| `dashboard` | 2 | — (sin proceso: vista y disposición personal del panel) | — | en servicios (+ común) |
+| `dashboard-widgets` | 2 | — (sin proceso: disposición personal de los widgets del panel) | — | en la ruta (+ común) |
+| `deliverables` | 6 | `uat_acceptance`, `milestone_billing` | sí | **hueco** → auditoría común |
+| `demand` | 21 | `flujo:demanda` | sí | en servicios (+ común) |
+| `developer` | 6 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
+| `documents` | 41 | `document_approval`, `document_periodic_review`, `document_retention_disposition`, `esign_workflow` | sí | en servicios (+ común) |
+| `email` | 2 | `multichannel_intake` | sí | en la ruta (+ común) |
+| `enterprise` | 32 | `governance_compliance` | sí | en la ruta (+ común) |
+| `epic-dependencies` | 2 | `sprint_planning` | sí | **hueco** → auditoría común |
+| `epics` | 27 | `sprint_planning` | sí | **hueco** → auditoría común |
+| `esign` | 9 | `esign_workflow` | sí | en servicios (+ común) |
+| `events` | 1 | — (sin proceso: ruta técnica de prueba del bus de eventos (fuera del esquema)) | — | **hueco** → auditoría común |
+| `expenses` | 13 | `expense_approval` | sí, corregido | en servicios (+ común) |
+| `forms` | 4 | `public_form_intake` | **no** (nuevo) | **hueco** → auditoría común |
+| `formularios` | 17 | `audit_template_publication` | sí | en servicios (+ común) |
+| `fts` | 2 | — (sin proceso: búsqueda de texto completo (solo lectura)) | — | **hueco** → auditoría común |
+| `gdpr` | 3 | `gdpr_request` | sí, corregido | en la ruta (+ común) |
+| `git` | 5 | `ticket_to_pr`, `product_release` | sí | **hueco** → auditoría común |
+| `global-search` | 0 | — (sin proceso: búsqueda global (solo lectura)) | — | sin escrituras |
+| `governance` | 10 | `legal_hold_ediscovery`, `data_governance_review`, `ai_governance` | sí | en servicios (+ común) |
+| `grc` | 6 | `grc_audit`, `governance_compliance` | sí | en la ruta (+ común) |
+| `identidad-externa` | 6 | `bot_identity_link` | sí | en servicios (+ común) |
+| `imputations` | 11 | `timesheet_approval` | sí, corregido | en servicios (+ común) |
+| `integrations` | 9 | `integration_connection`, `jira_sync` | sí | **hueco** → auditoría común |
+| `integrations-hub` | 12 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
+| `internal-clients` | 16 | `internal_chargeback` | **no** (nuevo) | en servicios (+ común) |
+| `internal-portal` | 4 | `flujo:demanda`, `internal_chargeback` | sí | en servicios (+ común) |
+| `invoices` | 6 | `invoice_workflow` | sí, corregido | en servicios (+ común) |
+| `issue-types` | 4 | — (sin proceso: configuración de tipos de incidencia) | — | **hueco** → auditoría común |
+| `jira` | 5 | `jira_sync` | sí | en la ruta (+ común) |
+| `kb` | 4 | `kb_authoring` | sí, corregido | **hueco** → auditoría común |
+| `labels` | 0 | — (sin proceso: stub 501 (sin implementación)) | — | sin escrituras |
+| `lessons` | 8 | `lessons_learned` | **no** (nuevo) | en servicios (+ común) |
+| `m365` | 11 | `integration_connection` | **no** (nuevo) | **hueco** → auditoría común |
+| `mcp` | 5 | `ai_assistant_action` | **no** (nuevo) | en la ruta (+ común) |
+| `meeting-assistant` | 27 | `meeting_followup` | **no** (nuevo) | en la ruta (+ común) |
+| `meetings` | 2 | `meeting_followup` | **no** (nuevo) | **hueco** → auditoría común |
+| `milestones` | 8 | `milestone_billing` | sí | **hueco** → auditoría común |
+| `notebook` | 34 | — (sin proceso: «Mi cuaderno», herramienta personal sin flujo de negocio; su RGPD, retención y bloqueo legal están en docs/CUADERNO.md) | — | en servicios (+ común) |
+| `notifications` | 1 | — (sin proceso: infraestructura de avisos (leer, marcar, reglas), no un flujo) | — | en servicios (+ común) |
+| `nps` | 3 | `churn_prediction` | sí | en servicios (+ común) |
+| `oauth-integrations` | 3 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
+| `okrs` | 8 | `okr_cycle` | **no** (nuevo) | **hueco** → auditoría común |
+| `onboarding` | 2 | — (sin proceso: guía de primeros pasos de la interfaz (ocultar)) | — | en la ruta (+ común) |
+| `oracle` | 2 | `ai_governance` | **no** (nuevo) | **hueco** → auditoría común |
+| `organizations` | 8 | `tenant_lifecycle` | **no** (nuevo) | en la ruta (+ común) |
+| `orgs` | 2 | — (sin proceso: marca de la empresa (logo y colores)) | — | **hueco** → auditoría común |
+| `overrun-prediction` | 1 | `project_overrun_ml` | sí | **hueco** → auditoría común |
+| `overtime` | 11 | `overtime_request` | **no** (nuevo) | en servicios (+ común) |
+| `pdf` | 1 | — (sin proceso: exportación a PDF de lo que ya existe (solo lectura)) | — | **hueco** → auditoría común |
+| `performance` | 19 | `performance_review`, `review_360` | sí | **hueco** → auditoría común |
+| `periodo` | 0 | — (sin proceso: utilidad de rangos de fechas para informes (solo lectura)) | — | sin escrituras |
+| `permissions` | 3 | — (sin proceso: configuración de permisos de campos personalizados) | — | **hueco** → auditoría común |
+| `pipeline` | 15 | `sales_process` | **no** (nuevo) | **hueco** → auditoría común |
+| `pir` | 16 | `post_implementation_review` | **no** (nuevo) | en servicios (+ común) |
+| `planning` | 6 | `project_lifecycle`, `resource_forecast` | sí | en servicios (+ común) |
+| `plataforma` | 2 | `superadmin_company_access` | sí | en servicios (+ común) |
+| `policies` | 18 | `flujo:politica` | sí | **hueco** → auditoría común |
+| `portal` | 81 | `portal_conversation`, `portal_knowledge_question`, `service_request` | sí | en servicios (+ común) |
+| `portal-ai` | 1 | `portal_knowledge_question` | sí | **hueco** → auditoría común |
+| `portal-call-recording` | 4 | `portal_conversation` | sí | en servicios (+ común) |
+| `portfolio-intake` | 9 | `portfolio_review` | **no** (nuevo) | en servicios (+ común) |
+| `portfolios` | 6 | `portfolio_review` | **no** (nuevo) | en servicios (+ común) |
+| `predictions` | 2 | `incident_predictions`, `project_overrun_ml` | sí | **hueco** → auditoría común |
+| `profitability` | 3 | `revenue_forecast` | sí | en servicios (+ común) |
+| `project-workflows` | 8 | `flujo:estados_proyecto` | sí | **hueco** → auditoría común |
+| `projects` | 21 | `project_lifecycle`, `project_phase` | sí | **hueco** → auditoría común |
+| `rate-cards` | 9 | — (sin proceso: dato maestro de tarifas; su uso está en la facturación (invoice_workflow)) | — | **hueco** → auditoría común |
+| `resource-demand` | 0 | `resource_forecast` | sí | sin escrituras |
+| `resource-forecast` | 0 | `resource_forecast` | sí | sin escrituras |
+| `resources` | 2 | `resource_forecast` | sí | **hueco** → auditoría común |
+| `revenue-forecast` | 1 | `revenue_forecast` | sí | **hueco** → auditoría común |
+| `revenue-recognition` | 10 | `revenue_recognition` | sí | en servicios (+ común) |
+| `risk-scores` | 0 | `risk_management` | **no** (nuevo) | sin escrituras |
+| `risks` | 3 | `risk_management` | **no** (nuevo) | **hueco** → auditoría común |
+| `salesforce-sync` | 2 | `integration_connection` | **no** (nuevo) | **hueco** → auditoría común |
+| `scenarios` | 3 | — (sin proceso: simulación de escenarios sin efectos sobre los datos reales) | — | **hueco** → auditoría común |
+| `scim` | 6 | `user_onboarding`, `user_offboarding` | **no** (nuevo) | en la ruta (+ común) |
+| `sd` | 266 | `incident_management`, `service_request`, `major_incident`, `problem_management`, `change_management`, `kb_authoring`, `sla_monitoring`, `ticket_assignment_ml`, `auto_resolution`, `alert_correlation`, `escalation_routing`, `oncall_scheduling`, `change_rollout`, `rca_wizard`, `kedb_lookup`, `smart_catalog`, `flujo:ciclo_ticket`, `flujo:disenador_sd` | sí, corregido | **hueco** → auditoría común |
+| `security` | 15 | `access_review_campaign`, `security_change_request` | **no** (nuevo) | en la ruta (+ común) |
+| `security-observability` | 5 | `anomaly_detection`, `security_incident` | sí, corregido | **hueco** → auditoría común |
+| `semantic` | 11 | `semantic_feedback` | sí | en servicios (+ común) |
+| `settings` | 28 | — (sin proceso: configuración de la empresa; cada cambio queda en la auditoría de ajustes) | — | en la ruta (+ común) |
+| `skills` | 6 | `training_plan` | sí | **hueco** → auditoría común |
+| `slack` | 3 | `integration_connection` | **no** (nuevo) | **hueco** → auditoría común |
+| `smart-schedule` | 1 | `task_auto_assignment` | sí | **hueco** → auditoría común |
+| `sprints` | 7 | `sprint_planning` | sí | **hueco** → auditoría común |
+| `supplier-portal` | 2 | `subcontractor_onboarding`, `subcontractor_invoice` | **no** (nuevo) | en servicios (+ común) |
+| `suppliers` | 45 | `subcontractor_onboarding`, `subcontractor_invoice` | **no** (nuevo) | en servicios (+ común) |
+| `tasks` | 11 | `task_workflow`, `task_auto_assignment` | sí | en servicios (+ común) |
+| `templates` | 8 | — (sin proceso: plantillas de proyecto (configuración); el proyecto que nace de ellas sigue project_lifecycle) | — | en servicios (+ común) |
+| `ticket-pr` | 10 | `ticket_to_pr` | sí | en la ruta (+ común) |
+| `timesheets` | 3 | `timesheet_approval` | sí, corregido | **hueco** → auditoría común |
+| `training` | 9 | `training_plan` | sí | **hueco** → auditoría común |
+| `translation` | 15 | — (sin proceso: traducción al vuelo de textos (utilidad con caché técnica)) | — | en servicios (+ común) |
+| `translations` | 0 | — (sin proceso: catálogo i18n que necesita la propia interfaz) | — | sin escrituras |
+| `user-costs` | 8 | — (sin proceso: dato maestro de coste por persona (solo dirección y RR. HH.); se usa en rentabilidad) | — | **hueco** → auditoría común |
+| `users` | 9 | `user_onboarding`, `user_offboarding` | **no** (nuevo) | en servicios (+ común) |
+| `voice` | 2 | `voice_agent_ivr` | sí | **hueco** → auditoría común |
+| `webhooks` | 7 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
+| `ws` | 0 | — (sin proceso: WebSocket: transporte en tiempo real) | — | sin escrituras |

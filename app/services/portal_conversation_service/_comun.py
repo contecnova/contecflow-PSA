@@ -3,7 +3,6 @@
 Parte de `app.services.portal_conversation_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
-import json
 from datetime import datetime, timezone
 from app.core.timeutil import utcnow
 from typing import Optional
@@ -11,7 +10,6 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.client_portal import ClientMessage, ClientUser
 from app.models.portal_conversations import (
     PortalConversation,
-    PortalConversationAudit,
     PortalConversationGRCStatus,
     PortalConversationMessage,
     PortalConversationParticipant,
@@ -58,18 +56,33 @@ def _legacy_thread_key(conversation_id: str) -> str:
     return conversation_id.split(":", 1)[1]
 
 
+#: `resource` de las acciones del chat del portal en la auditoria comun (`audit_logs`).
+RECURSO_DE_AUDITORIA = "portal_conversation"
+
+
 def _audit(db: Session, conversation: PortalConversation, action_type: str, *, actor_user_id: Optional[str] = None, actor_client_id: Optional[str] = None, target_type: Optional[str] = None, target_id: Optional[str] = None, status: str = "success", details: Optional[dict] = None) -> None:
-    db.add(PortalConversationAudit(
-        conversation_id=conversation.id,
-        organization_id=conversation.organization_id,
-        actor_user_id=actor_user_id,
-        actor_client_id=actor_client_id,
-        action_type=action_type,
-        target_type=target_type,
-        target_id=target_id,
-        status=status,
-        details=json.dumps(details or {}, ensure_ascii=False),
-    ))
+    """La accion en la auditoria comun encadenada (sin commit).
+
+    D-15 (duplicados, 30-11-2026): antes iba a `portal_conversation_audits`, sin
+    cadena de hash y BORRADA en cascada con la conversacion (el rastro de una
+    descarga o de un mensaje editado desaparecia al borrar el chat). Ahora:
+    `resource` = ``portal_conversation``, `resource_id` = la conversacion,
+    `action` = el tipo tal cual, y en `metadata` el objetivo, el estado, el
+    cliente que actuo (solo su id: dato seudonimo, sin nombre) y el detalle. El
+    historico se copio en la migracion 229.
+    """
+    from app.services.audit import audit_log
+    nombre = None
+    if actor_user_id:
+        nombre = db.query(User.full_name).filter(User.id == actor_user_id).scalar()
+    audit_log(
+        db, None, action_type, RECURSO_DE_AUDITORIA, conversation.id, None,
+        metadata={"target_type": target_type, "target_id": target_id, "status": status,
+                  "actor_client_id": actor_client_id, "details": details or {}},
+        organization_id=conversation.organization_id, user_id=actor_user_id,
+        user_name=nombre or actor_user_id or ("portal_client" if actor_client_id else None),
+        action_literal=True,
+    )
 
 
 def _base_conversation_query(db: Session):

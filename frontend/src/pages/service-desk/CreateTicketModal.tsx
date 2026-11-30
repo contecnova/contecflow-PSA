@@ -503,7 +503,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
                   <div className="u-text2-xs">
                     {fmtDateTime(h.created_at)}{h.reason ? ` · ${h.reason}` : ''}
                   </div>
-                  <Button variant="secondary" onClick={() => rollbackConfig.mutate(h.snapshot_id)} loading={rollbackConfig.isPending}>{traducir('wiki.restaurar')}</Button>
+                  <Button variant="secondary" size="sm" onClick={() => rollbackConfig.mutate(h.snapshot_id)} loading={rollbackConfig.isPending}>{traducir('wiki.restaurar')}</Button>
                 </div>
               ))}
             </div>

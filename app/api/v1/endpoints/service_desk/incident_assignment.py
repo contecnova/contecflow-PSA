@@ -75,7 +75,8 @@ def recommend_ticket_assignment(
 
 
 @router.get("/assignment/stats", summary="Estadísticas del motor de asignación ML")
-@router.get("/incidents/assign/stats", summary="Estadísticas del motor de asignación ML (compat)")
+@router.get("/incidents/assign/stats", summary="Estadísticas del motor de asignación ML (compat)",
+            deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
 @limiter.limit("60/minute")
 def assignment_stats(
     request: Request,

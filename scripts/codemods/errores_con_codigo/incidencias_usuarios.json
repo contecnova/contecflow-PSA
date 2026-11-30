@@ -94,6 +94,21 @@
    "es": "Esta integración ({proveedor}) no tiene prueba de conexión",
    "en": "This integration ({proveedor}) has no connection test",
    "zh": "该集成（{proveedor}）没有连接测试"
+  },
+  "graph_sin_permiso": {
+   "es": "Credenciales correctas (token obtenido), pero Microsoft Graph responde {status}: la aplicación de Entra ID no tiene el permiso de aplicación Organization.Read.All con consentimiento de administrador. Concédelo en Entra ID › Registros de aplicaciones › Permisos de API y vuelve a probar.",
+   "en": "Credentials are valid (token obtained), but Microsoft Graph returns {status}: the Entra ID app lacks the Organization.Read.All application permission with admin consent. Grant it in Entra ID › App registrations › API permissions and test again.",
+   "zh": "凭据有效（已获取令牌），但 Microsoft Graph 返回 {status}：Entra ID 应用缺少经管理员同意的应用程序权限 Organization.Read.All。请在 Entra ID › 应用注册 › API 权限中授予后重试。"
+  },
+  "graph_token_rechazado": {
+   "es": "Entra ID no ha dado el token ({error}): revisa el ID de inquilino, el ID de cliente y que el secreto no haya caducado.",
+   "en": "Entra ID did not issue a token ({error}): check the tenant ID, the client ID and that the secret has not expired.",
+   "zh": "Entra ID 未签发令牌（{error}）：请检查租户 ID、客户端 ID 以及密钥是否已过期。"
+  },
+  "graph_http": {
+   "es": "Microsoft Graph responde {status} al leer la organización.",
+   "en": "Microsoft Graph returns {status} when reading the organization.",
+   "zh": "读取组织信息时 Microsoft Graph 返回 {status}。"
   }
  }
 }

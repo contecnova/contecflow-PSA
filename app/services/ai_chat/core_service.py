@@ -90,6 +90,81 @@ def _instruccion_de_idioma(db: Session, user_id: str) -> str:
     return instruccion_de_idioma_para(db, user_id=user_id, conversacional=True)
 
 
+#: Fuentes del índice común que NexusAssist cita con [n] (la KB va aparte, con [KB-n]).
+FUENTES_CITABLES = ("documento", "wiki", "leccion", "cuaderno")
+
+
+def citas_del_indice(db: Session, user, mensaje: str) -> dict:
+    """`{prompt, citas}` para NexusAssist (F5). Nunca lanza: sin índice, sin citas.
+
+    - Permisos ANTES de ordenar (`conocimiento.buscar`, el predicado de cada fuente).
+    - D6: el proveedor de NexusAssist puede ser externo; al prompt solo van los fragmentos que no
+      pasan del tope de la IA externa. Lo demás no se cita (la persona lo pregunta en Documentos).
+    - `CONOCIMIENTO_NEXUSASSIST_CITAS` lo apaga por empresa.
+    """
+    vacio = {"prompt": "", "citas": []}
+    if user is None or not (mensaje or "").strip():
+        return vacio
+    try:
+        from app.services.conocimiento import ajustes
+        from app.services.conocimiento.buscar import buscar
+        from app.services.documentos.comun import CLASIFICACIONES, empresa_de, por_encima, tope_ia_externa
+        org = empresa_de(db, user)
+        if not org or not ajustes.booleano(db, "CONOCIMIENTO_NEXUSASSIST_CITAS", org):
+            return vacio
+        aj = ajustes.de_busqueda(db, org)
+        tope = tope_ia_externa(db, org)
+        with db.begin_nested():
+            b = buscar(db, user, mensaje, limite=min(aj.top_k, 6), org=org, fuentes_solo=FUENTES_CITABLES)
+        resultados = [r for r in b.resultados
+                      if not (r.clasificacion in CLASIFICACIONES and por_encima(r.clasificacion, tope))]
+        if not resultados:
+            return vacio
+        citas = [r.cita(n, aj.extracto) for n, r in enumerate(resultados, start=1)]
+        bloques = "\n\n".join(f"[{c['n']}] «{c.get('titulo') or c['fuente']}»\n{r.texto[:1200]}"
+                               for c, r in zip(citas, resultados))
+        prompt = ("\n\nFRAGMENTOS DEL ÍNDICE COMÚN (documentos, wiki, lecciones, cuaderno) que la persona puede "
+                  "leer. Si los usas, cita su número entre corchetes, p. ej. [1]. No inventes números:\n\n" + bloques)
+        return {"prompt": prompt, "citas": citas}
+    except Exception:  # noqa: BLE001  el índice no debe tumbar el chat
+        import logging
+        logging.getLogger(__name__).warning("NexusAssist: sin citas del índice", exc_info=True)
+        return vacio
+
+
+#: Lo que se guarda de cada cita en el mensaje (30-11-2026, docs/DOCUMENTOS.md §27.4.1): la
+#: referencia y el enlace, NUNCA el extracto (minimización RGPD: el texto citado puede llevar datos
+#: personales y el permiso sobre lo citado puede cambiar; el enlace lo abre con el de ese momento).
+CAMPOS_DE_CITA_GUARDADA = ("n", "fuente", "fuente_id", "documento_id", "titulo", "version_id", "version",
+                           "pagina", "parrafo", "hoja", "segundo", "segundo_fin", "fragmento_id",
+                           "clasificacion", "enlace")
+
+
+def citas_para_guardar(citas: Optional[list]) -> Optional[str]:
+    """JSON de las citas para `ai_messages.citas` (sin extracto), o None si no hay."""
+    filas = [{k: c.get(k) for k in CAMPOS_DE_CITA_GUARDADA} for c in (citas or []) if isinstance(c, dict)]
+    return json.dumps(filas, ensure_ascii=False) if filas else None
+
+
+def citas_guardadas(valor: Optional[str]) -> list:
+    """Las citas guardadas de un mensaje, con la forma de las de en vivo (extracto vacío)."""
+    if not valor:
+        return []
+    try:
+        filas = json.loads(valor)
+    except (TypeError, ValueError):
+        return []
+    return [{**{k: f.get(k) for k in CAMPOS_DE_CITA_GUARDADA}, "extracto": None, "extracto_retenido": False,
+             "guardada": True} for f in filas if isinstance(f, dict)]
+
+
+def citas_usadas_en(texto: str, citas: list) -> list:
+    """Las citas que la respuesta usa de verdad (`[n]` dentro de rango), en orden de aparición."""
+    from app.services.conocimiento.preguntar import citas_usadas
+    por_n = {c["n"]: c for c in citas or []}
+    return [por_n[n] for n in citas_usadas(texto or "", max(por_n) if por_n else 0) if n in por_n]
+
+
 def prepare_chat(db: Session, conversation_id, user_id: str, context_type=None, context_id=None,
                   effective_message: str = "", system_template: str = "", commit: bool = False):
     """Create/get conversation, persist user message, build history + system prompt.
@@ -111,7 +186,11 @@ def prepare_chat(db: Session, conversation_id, user_id: str, context_type=None, 
     # persona (la KB de IA ya está fusionada en la del Service Desk).
     from app.services.service_desk.kb_calidad import contexto as contexto_kb
     kb = contexto_kb(db, effective_message, solo_publico=False, user=user)
-    conv.fuentes_kb = {"sources": kb["sources"], "correction": kb["correction"]}
+    # F5 del gestor documental (docs/DOCUMENTOS.md §27.4): también documentos, wiki, lecciones y
+    # cuaderno del índice común, con el permiso de la persona y numerados [n] para citarlos.
+    indice = citas_del_indice(db, user, effective_message)
+    conv.fuentes_kb = {"sources": kb["sources"], "correction": kb["correction"], "citas": indice["citas"]}
+    kb = {**kb, "prompt": kb["prompt"] + indice["prompt"]}
     system = get_prompt(db, "contecflowassist", system_template).format(
         context=json.dumps(ctx, ensure_ascii=False)
     ) + kb["prompt"] + "\n\n" +_instruccion_de_idioma(db, user_id) + _pagina_del_usuario(  # la pagina de ahora; si no llega, la de la conversacion
@@ -147,8 +226,13 @@ def persist_chat_response(
     latency: int,
     tool_calls: Optional[list] = None,
     tool_results: Optional[list] = None,
+    citas: Optional[list] = None,
 ):
     """Persist assistant message and action log after chat call.
+
+    ``citas`` (30-11-2026, migración 233): las citas [n] que usa la respuesta
+    (`citas_usadas_en`); se guardan sin extracto (`citas_para_guardar`) para que
+    salgan al recuperar la conversación del historial.
 
     ``tool_calls`` and ``tool_results`` are validated via Pydantic schemas
     (audit #61) before being serialized to the JSON-as-Text columns. Pass raw
@@ -160,6 +244,7 @@ def persist_chat_response(
         content=assistant_text, tokens_used=0, latency_ms=latency,
         tool_calls=serialize_tool_calls(tool_calls),
         tool_results=serialize_tool_results(tool_results),
+        citas=citas_para_guardar(citas),
     )
     db.add(ai_msg)
     log_action(db, user_id, "nexusassist", "chat",

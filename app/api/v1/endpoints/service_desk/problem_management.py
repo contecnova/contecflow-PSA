@@ -16,7 +16,6 @@ from app.schemas.service_desk import ProblemIn
 from app.services.service_desk import problem_management_service as svc
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.core.errores import ErrorDeDominio
-from app.models.user import UserRole
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.codigos_de_error import ErrorConCodigo

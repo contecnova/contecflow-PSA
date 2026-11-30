@@ -453,6 +453,25 @@ siempre sus bloques directos con el mismo hueco (`--space-5`) y anulan los márg
 la cabecera conserva su separación estándar. Ninguna pantalla pone márgenes entre bloques de página: así ningún aviso,
 fila de cifras o tabla queda pegado al anterior (caso: aviso de Firma electrónica pegado a las cifras).
 
+**Una sola pila en las tres formas de página (30-11-2026, punto 11).** La regla vale igual para `PageShell`
+(`.page-content`), `<Page>` (`.ds-page`) y la página incrustada en Configuración o en una pestaña
+(`.page-shell--incrustada`); está en `index.css`, no en cada pantalla:
+
+- **Hueco único `--space-5` (20 px)** entre bloques y **márgenes verticales anulados** en los bloques directos. Antes
+  `.ds-page` no los anulaba (un bloque con `margin-bottom: 16px` dejaba 36 px) y la incrustada era un bloque sin hueco
+  (los bloques quedaban pegados si la pantalla había quitado sus márgenes).
+- **Cabecera:** 24 px en página (`--space-6`); en la incrustada con título, 16 px (`--space-4`), como una sección de
+  Configuración; en una pestaña solo queda la barra de acciones, a 20 px.
+- **Envoltorio sin clase** (un `<div>` que agrupa los bloques de una pestaña, o el panel `role="tabpanel"` sin clase)
+  se apila igual que la página (mismo hueco y márgenes anulados). Con clase propia, la pantalla decide su `display`;
+  para una lista dentro de la página, la pila del kit (`.ds-stack-sm` 8 · `.ds-stack` 12 · `.ds-stack-lg` 20), nunca
+  márgenes en los elementos (caso: lista de menciones, antes `margin-bottom` en cada tarjeta).
+- **Nadie gana al hueco:** una clase de pantalla no vuelve a poner margen vertical a un bloque de página con
+  `!important` ni con más especificidad (`.ds-row-wrap.x`, `#id`). Medido el 30-11-2026: 5 (pestañas de Licencias y
+  activos ×2 y de Hojas de horas con `!important`; píldoras y barra de filtros de Tareas con `.ds-*.x`) → 0.
+- **Vigilante:** sección `ritmo` de `kit-pendientes.json` (`scripts/kit/comprobarRitmo.mjs`, cupo que solo baja):
+  `margenSobreElHueco` **0**.
+
 ### 8.1 Button (107 ficheros, 708 usos)
 
 - **Variantes:** `primary` (acento con texto `--on-accent`) · `secondary` (`surface-3`
@@ -471,7 +490,7 @@ fila de cifras o tabla queda pegado al anterior (caso: aviso de Firma electróni
 |---|---|---|---|
 | Cabecera de página (`PageHeader`/`PortalPageHeader` `actions`, incluido «Exportar Excel») | `md` (defecto) | `IconButton variante="caja"` | 16 |
 | Cabecera de sección (`Section actions`; la zona la pone el kit) | `sm` | caja `sm` | 14 |
-| Filas de tabla (`Tabla`/`TablaSimple`; la zona la pone el kit) y tarjetas de una lista | `sm` | caja `sm` (32) | 14 / 16 |
+| Filas de tabla (`Tabla`/`TablaSimple`; la zona la pone el kit), filas y tarjetas de una lista (`AccionesDeFila`) | `sm` | caja `sm` (32) | 14 / 16 |
 | Barras de herramientas sin campos | `sm` | caja `sm` | 14 |
 | Junto a campos (fila de filtros, formulario) | `md` (mismo alto que el campo, 38) | caja `md` | 16 |
 | Pie de diálogo (`PieDeModal` / `footer`) | `md`; **nunca** `size` | — | 16 |
@@ -484,6 +503,23 @@ fila de cifras o tabla queda pegado al anterior (caso: aviso de Firma electróni
   explícito gana siempre y es una excepción contada (`tamanoDeBotonSuelto`): `xs` y `md` explícitos no se escriben (`xs`
   retirado, `md` es el defecto); `lg` solo en pantallas sueltas (excepciones con cupo: el «Enviar» de Imputar y los tres
   controles del cronómetro, acciones únicas de una pantalla de una sola tarea).
+- **Acciones de una fila o tarjeta de lista (30-11-2026, punto 11): `AccionesDeFila`.** Fuera de `Tabla`/`TablaSimple`
+  y de `Section`, las acciones de cada elemento de una lista (un `<li>`, lo que pinta un `.map`, un componente
+  `Fila…`/`Tarjeta…`/`…Item`) van en `<AccionesDeFila>` del kit: es `.ui-acciones` (fila de 6 px, arriba a la derecha,
+  sin estirarse) y pone `sm` a sus `Button` con texto, el mismo alto que `IconButton variante="caja"`. Sustituye a
+  `<div className="ui-acciones">` (23 usos pasados) y a los `size="sm"` uno a uno (que siguen valiendo cuando el
+  contenedor tiene su propia colocación). **No son filas** y van en `md`: una tarjeta suelta (también la compacta) con
+  un formulario (su «Guardar» va con los campos), los botones junto a campos, un grupo de botones que es lo que se
+  repite (opciones, formatos, sprints de una barra), el pie de un diálogo y el estado vacío. `variant="link"` no tiene
+  caja ni alto: va con la letra de su línea y no cuenta.
+- **Vigilante de filas:** regla de ESLint `contec/boton-de-fila-en-sm` (`scripts/eslint/kit-sin-marcado-propio.mjs`,
+  cupo por fichero en `kit-pendientes.json`, sección `eslint`). Medido el 30-11-2026 con la regla (por la sintaxis, no
+  por nombres de clase): **14 botones de fila en `md` en 10 ficheros → 1** (`auditorias/SinConexion.tsx`, zona de
+  Auditorías F4: lo cierra su agente). El «≈230» que se estimó el 24-11 contaba los botones sin `size` fuera de una zona
+  con un nombre de clase de «fila» (`frm-fila`, `dem-fila`…): casi todos son filas de formulario (`md` correcto), no
+  filas de una lista. Recuento completo del 30-11 (fuera del kit): 945 `size="sm"` explícitos y 1.515 botones sin
+  `size`: 778 en diálogos, 90 en cabeceras de página, 59 en vacíos, 38 en secciones o tablas, 77 junto a campos y ~470
+  en paneles y formularios sueltos (`md` correcto).
 - **Icono del botón:** se pasa sin `size` (`icon={<Plus />}` o como hijo directo); el CSS del kit lo pone a 14 / 16 / 18
   según el botón (el de `link`, a 14).
 - **Navegar con aspecto de botón:** `EnlaceBoton` (`to` interno o `href` + `externo`), mismas variantes, tamaños, icono y
@@ -571,6 +607,12 @@ Ahora el ancho lo da el kit, nunca la pantalla.
   o tarjeta, p. ej. `cert-acciones` y `almint-acciones` fuera de modales) se quedan como están. Un pie con dos grupos (p. ej. «Sugerencias
   por IA» a la izquierda) va plano dentro de un solo `PieDeModal`, sin anidar.
 - **Vigilante `modales`** (`scripts/kit/comprobarModales.mjs`): `anchoSuelto` 0, `pieDeModalAMano` 0, `modalXl` 13. Solo bajan.
+- **Nada de `role="dialog"` propio** (30-11-2026, duplicados D-36): un diálogo es `Modal` (o `Drawer` si es un panel
+  lateral de detalle). Se migraron 11 que se hacían a mano (planificación inteligente, atajos, comando de voz, nueva
+  conversación del portal, EVM, panel de cartera, búsqueda y enlace del chat, nueva conversación y añadir miembros del
+  chat, y el detalle de un cambio como `Drawer`). La regla `dialogoPropio` del vigilante tiene cupo `{}`; las únicas
+  excepciones, con su motivo, están en `DIALOGOS_PROPIOS_PERMITIDOS` (presentación de la Wiki, popover del planificador
+  de recursos, bandeja de avisos, panel flotante del chat, paleta ⌘K, menú de creación del portal y `PortalModal`).
 - **Para qué se usa:** crear y editar registros cortos. Si un formulario no cabe en `lg`, es una página.
 
 ### 8.3 Confirmación (64 ficheros) y avisos (123 ficheros)
@@ -666,6 +708,15 @@ kit) y `gapSinFlex`. Medido el 24-11-2026: 337 reglas de tarjeta propias en 144
 hojas, con 77 rellenos distintos; quedan 3 (el botón «Ver todas» del panel de
 alertas y los dos enlaces de la cabecera de la ficha del proyecto, que son
 botones y van con el paso 4), `rellenoDeTarjeta` 0 y `gapSinFlex` 0.
+**30-11-2026 (punto 11): `tarjetaAMano` 6 → 0.** Las piezas pequeñas con borde que
+quedaban pasan a la pieza del kit que les toca, no a una tarjeta inventada: el
+selector de modo de Buscar → `Segmentado`; los pasos de un flujo de aprobación
+(GRC) y de un proceso (BPM) → `Chip`; el plan arrastrable de una celda de
+Capacidad → `.ui-chip` (solo queda su colocación en la clase de la pantalla); el
+día del calendario del planificador → `.ds-card--inset` (tarjeta dentro de otra,
+como el día de Calendario, con el mismo «hoy»: borde y fondo de acento); la caja
+con borde del perfil en la barra superior desaparece y «Salir» es
+`IconButton variante="caja"` como el resto de botones de la barra.
 - `<Section title subtitle actions>`: bloque con título dentro de una página.
 
 ### 8.6 Datos: StatusBadge, KpiCard, DataTable y TableControls
@@ -1063,6 +1114,10 @@ dominio, una sola copia, y una prueba que falle si se pinta el código.
    tarjetas y filas). La comprobación CSS `botonDeIcono`
    (`frontend/scripts/kit/comprobarCss.mjs`) marca las clases propias
    `*-icon-btn` y los retoques de `.icon-button--caja`.
+7 bis. **Botón de fila en `md`** (error, regla `contec/boton-de-fila-en-sm`, 30-11-2026, con cupo por fichero):
+   `Button`/`PortalButton`/`EnlaceBoton` con texto y sin `size` en una fila o tarjeta de una lista (`<li>`, lo que
+   pinta un `.map`, un componente de fila, `.ui-acciones`) fuera de una zona `sm` del kit. Hay que usar
+   `<AccionesDeFila>` (o `size="sm"`). Ver §8.1.1.
 8. **`jsx-a11y`**: etiquetas de controles, atributos ARIA válidos y demás
    (`click-events-have-key-events` y `no-static-element-interactions` son
    **error**).

@@ -8,7 +8,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from app.models.billing_reports import Invoice, InvoiceLine
 from app.models.bookings import RecurringInvoice
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 from app.core import timeutil
 from app.core.asignacion import es_asignable

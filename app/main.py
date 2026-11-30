@@ -318,7 +318,7 @@ def _replicar_celery_beat(scheduler) -> int:
     corre tambien aqui sin tocar este fichero.
     """
     from apscheduler.triggers.cron import CronTrigger
-    from app.worker import celery_app
+    from app.worker import TAREAS_DE_DOCUMENTOS, celery_app
     n = 0
     for clave, entrada in celery_app.conf.beat_schedule.items():
         c = entrada["schedule"]
@@ -331,8 +331,12 @@ def _replicar_celery_beat(scheduler) -> int:
             logger.warning("Entrada de beat %s sin crontab convertible; no se replica", clave)
             continue
         tarea = entrada["task"].rsplit(".", 1)[-1]
+        # Gestor documental F5 (§27.5): el equivalente sin Redis de la cola `documentos` es su
+        # ejecutor propio (un hilo), para que indexar o transcribir no frene al resto.
+        ejecutor = ("documentos" if entrada["task"] in TAREAS_DE_DOCUMENTOS
+                    and "documentos" in getattr(scheduler, "_executors", {}) else "default")
         scheduler.add_job(
-            f"app.worker:{tarea}", trigger, id=f"beat_{clave}",
+            f"app.worker:{tarea}", trigger, id=f"beat_{clave}", executor=ejecutor,
             args=list(entrada.get("args") or []), kwargs=dict(entrada.get("kwargs") or {}),
             replace_existing=True, misfire_grace_time=300, coalesce=True, max_instances=1,
         )
@@ -385,8 +389,12 @@ def _arrancar_planificador(_enable_apscheduler, _celery_beat_enabled):
             jobstores = {
                 "default": SQLAlchemyJobStore(url=settings.DATABASE_URL)
             }
+            from apscheduler.executors.pool import ThreadPoolExecutor
             _scheduler = BackgroundScheduler(
                 jobstores=jobstores,
+                # F5 del gestor documental: ejecutor propio «documentos» (un hilo), equivalente de la
+                # cola Celery `documentos` cuando no hay Redis (docs/DOCUMENTOS.md §27.5).
+                executors={"default": ThreadPoolExecutor(10), "documentos": ThreadPoolExecutor(1)},
                 timezone=settings.DEFAULT_TIMEZONE,
             )
             # Una sola fuente de verdad: el calendario de Celery beat, replicado
@@ -1012,10 +1020,16 @@ from app.core.grc_enforce import enforce_grc_matrix
 # ContextVar se pierde en el threadpool, en silencio.
 from app.core.timezone_context import bind_request_timezone
 
+# 30-11-2026 (inventario GRC/BPM): auditoría común de las escrituras. Si una petición confirma
+# cambios y ningún servicio los audita, queda una entrada `API_WRITE` en la cadena de la empresa
+# (app/core/auditoria_de_escrituras.py).
+from app.core.auditoria_de_escrituras import auditar_escrituras  # noqa: E402
+
 _ROUTER_GUARDS = [
     Depends(bind_request_timezone),
     Depends(apply_abac_for_route),
     Depends(enforce_grc_matrix),
+    Depends(auditar_escrituras),
 ]
 
 app.include_router(

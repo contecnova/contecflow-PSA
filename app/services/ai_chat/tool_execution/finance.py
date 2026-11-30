@@ -4,8 +4,6 @@ from __future__ import annotations
 from sqlalchemy import func
 
 from app.models.billing_reports import Invoice, ApprovalRequest
-from app.models.expenses import Expense
-from app.models.imputation import Imputation
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import buscar_proyecto, por_proyecto_visible, proyectos_visibles
 

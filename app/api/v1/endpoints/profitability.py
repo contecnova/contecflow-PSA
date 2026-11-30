@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, Query
+from fastapi import APIRouter, Depends, Response, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, timedelta
@@ -8,7 +8,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.periodo import SIN_HORA, Periodo, periodo
 from app.core.responses import APIListResponse, APIResponse
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.services import profitability_service
 from app.schemas.milestones import MilestoneIn, MilestoneUpdate
 from app.core.codigos_de_error import error_http, desde_valor

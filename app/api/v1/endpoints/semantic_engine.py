@@ -1,7 +1,7 @@
 """
 semantic_engine.py — API del motor de asignacion semantica (thin router)
 """
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import APIRouter, Depends, Body
 from sqlalchemy.orm import Session
 from app.schemas.semantic_engine import SemConfigPatch
 from app.db.session import get_db

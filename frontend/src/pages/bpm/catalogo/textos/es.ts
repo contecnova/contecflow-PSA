@@ -115,7 +115,7 @@ const textos: TextosCatalogo = {
   },
   incident_management: {
     name: 'Gestión de Incidentes',
-    description: 'Proceso ITIL para la detección, clasificación, diagnóstico y resolución de incidentes.',
+    description: 'Proceso ITIL para la detección, clasificación, diagnóstico y resolución de incidentes. La asignación automática sigue un solo orden en todas las pantallas: reglas, motor semántico (si la empresa lo activa) y enrutado por disponibilidad, historial y CSAT. La auto-resolución (IA o playbooks) usa una sola confianza y nunca resuelve sola un P1 ni un posible incidente de seguridad.',
     owner: 'Service Desk / L1-L3',
     sla: 'P1: 4h | P2: 8h | P3: 24h',
     steps: ['Detectar/Reportar', 'Registrar incidente', 'Clasificar y priorizar', 'Asignar técnico', 'Diagnosticar', 'Resolver', 'Notificar usuario', 'Encuesta satisfacción', 'Cerrar'],
@@ -133,7 +133,7 @@ const textos: TextosCatalogo = {
   },
   change_management: {
     name: 'Gestión de Cambios (CAB)',
-    description: 'Proceso ITIL para la solicitud, evaluación, aprobación e implementación de cambios en TI.',
+    description: 'Proceso ITIL para la solicitud, evaluación, aprobación e implementación de cambios en TI. El riesgo del cambio es una sola puntuación (reglas e histórico de incidentes de los CI); la IA la explica y propone mitigaciones, no la sustituye.',
     owner: 'Change Manager / CAB',
     sla: 'Normal: 5 días | Urgente: 24h',
     diagrama: 'Gestión de Cambios',
@@ -549,6 +549,15 @@ const textos: TextosCatalogo = {
     steps: ['Dar de alta la empresa', 'Crear el primer administrador', 'Operar (suspender si hace falta)', 'Pedir la baja (cuarentena)', 'Exportar sus datos', 'Borrar al vencer la cuarentena'],
     nodes: { st: 'Nueva Empresa', t1: 'Alta y Primer Admin', t2: 'Operación', gw1: '¿Baja?', t3: 'Pedir Baja (Cuarentena)', t4: 'Exportar Datos', gw2: '¿Se Deshace?', t5: 'Borrar al Vencer', en1: 'Empresa Borrada' },
     flows: ['Sí', 'No', 'Sí', 'No'],
+  },
+  ticket_to_pr: {
+    name: 'Del ticket al PR (agente de código)',
+    description: 'Desde un ticket, un bug o una tarea, un agente de código propone el arreglo como pull request: plan en un contenedor de solo lectura que aprueba una persona, construcción aislada, diff y tests comprobados, PR en una rama nueva unido a un cambio ITSM que pasa por el CAB. contecflow nunca fusiona: lo hace siempre una persona. Se configura en Configuración › Del ticket al PR (/settings/ticket-a-pr).',
+    owner: 'Responsable técnico del proyecto (configura: administración de integraciones)',
+    sla: 'Según el CAB',
+    steps: ['Lanzar desde el ticket o la tarea (instrucción sin datos personales)', 'Plan en un contenedor de solo lectura', 'Aprobación humana del plan (opcionalmente, otra persona)', 'Construcción aislada desde el mismo commit', 'Comprobación del diff y de los tests (bloqueo si falla)', 'PR en una rama nueva', 'Cambio ITSM enlazado al ticket y al PR', 'CAB (quien lanzó no vota)', 'Fusión siempre por una persona'],
+    nodes: { st: 'Lanzar (instrucción sin datos personales)', t1: 'Plan (solo lectura)', t2: 'Aprobar el plan', gw1: '¿Plan aprobado?', t3: 'Construcción aislada', t4: 'Comprobar diff y tests', gw2: '¿Pasa las comprobaciones?', t5: 'PR en rama nueva', t6: 'Cambio ITSM', t7: 'CAB (quien lanzó no vota)', gw3: '¿Aprobado por el CAB?', t8: 'Fusión por una persona', en1: 'Fusionado', en2: 'Plan rechazado', en3: 'Cancelada', en4: 'Bloqueada', en5: 'Rechazado o cancelado en el CAB' },
+    flows: ['Sí', 'No', 'Cancelar', 'Sí', 'No', 'Sí', 'No'],
   },
 }
 

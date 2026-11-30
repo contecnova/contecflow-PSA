@@ -17,7 +17,6 @@ import logging
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import assert_org_id_is_own
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 #: Un nombre de variable CSS y su valor, acotados. Vienen del cliente y acaban

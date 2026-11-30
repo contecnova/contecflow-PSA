@@ -6,7 +6,7 @@ Contecflow v20 — thin router delegating to app.services.issue_type_service
   fts/search                — Búsqueda full-text unificada
   fts/index                 — Indexar/actualizar entrada FTS
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from pydantic import BaseModel

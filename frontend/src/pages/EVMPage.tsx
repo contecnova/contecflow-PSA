@@ -10,7 +10,7 @@ import { projectsApi } from '../services/api';
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, DollarSign, Target, BarChart2, ChevronRight } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import PageShell from '../components/layout/PageShell'
-import { useDialogo, KpiCard, EmptyState, Spinner, Button, TablaSimple } from '../components/ui';
+import { KpiCard, EmptyState, Spinner, Button, Modal, TablaSimple } from '../components/ui';
 import { useAppT } from '../i18n/AppLangContext';
 import { localeActivo, fmtDate } from '../utils/helpers';
 
@@ -115,25 +115,22 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
     enabled: !!projectId,
   });
   const data = (dataRaw ?? null) as EvmData | null
-  const dialogRef = useDialogo<HTMLDivElement>(Boolean(projectId), onClose);
 
-  if (!projectId) return null;
-
+  // D-36 (duplicados, 30-11-2026): `Modal` del kit (título, subtítulo y pie); antes un
+  // `role="dialog"` propio con su capa.
   return (
-    <div role="presentation" className="evm-overlay" onMouseDown={onClose}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="evm-dialog-title" className="evm-dialog" onMouseDown={e => e.stopPropagation()}>
+    <Modal open={Boolean(projectId)} onClose={onClose} size="lg" avisarSinGuardar={false}
+      title={data?.project_name || 'EVM'}
+      subtitle={data ? <>
+        {fmtDate(data.start_date)} – {data.planned_end ? fmtDate(data.planned_end) : t('pagina_evm.sin_fecha_fin')}
+        {' · '}{data.done_tasks}/{data.total_tasks}{' '}{t('pagina_evm.tareas_completadas')}
+      </> : undefined}
+      footer={<Button variant="secondary" onClick={onClose}>{t('pagina_evm.cerrar')}</Button>}>
         {isLoading && <div className="u-text3">{t('evm.calculando_metricas_evm')}</div>}
         {isError  && <div className="u-danger">{t('evm.error_al_cargar_metricas')}</div>}
         {data && <>
-          {/* Header */}
+          {/* Salud */}
           <div className="evm-row-2">
-            <div>
-              <div id="evm-dialog-title" className="evm-box-4">{data.project_name}</div>
-              <div className="evm-box-5">
-                {fmtDate(data.start_date)} – {data.planned_end ? fmtDate(data.planned_end) : t('pagina_evm.sin_fecha_fin')}
-                {' · '}{data.done_tasks}/{data.total_tasks}{' '}{t('pagina_evm.tareas_completadas')}
-              </div>
-            </div>
             <div className="evm-row-3 evmpage-e1" style={{ '--evmpage-color': HEALTH_COLOR[data.health ?? 'grey'] } as CSSProperties}>
               {React.createElement(HEALTH_ICON[data.health || 'grey'], { size: 16 })}
               {t(HEALTH_LABEL[data.health || 'grey'])}
@@ -190,11 +187,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
           <div className="evm-card-4">
             <strong>{t('evm.guia_rapida')}</strong> {t('evm.cpi_1_bajo_presupuesto_cpi_1_sobre')}
           </div>
-
-          <div className="evm-cerrar"><Button variant="secondary" onClick={onClose}>{t('pagina_evm.cerrar')}</Button></div>
         </>}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

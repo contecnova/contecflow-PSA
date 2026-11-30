@@ -10,7 +10,6 @@ from app.models.client_portal import UATSession, UATStatus
 from app.models.client_portal import UATTestCase
 from app.models.client_portal import UATIssue
 from app.models.project import Project as ProjectModel
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from app.services.client_portal_service.serializacion import uat_out
@@ -51,7 +50,6 @@ def list_uat_team(project_id: Optional[str], db: Session) -> list:
 
 
 def create_uat_for_project(project_id: str, payload, db: Session) -> dict:
-    import re as _re
 
     # Auditoría 22-11-2026 (M62): secuencia segura de la empresa del proyecto.
     from app.models.project import Project

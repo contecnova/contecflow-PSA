@@ -56,6 +56,7 @@ def create_slack_config(
     return APIResponse.ok(data=_slack.create_or_update_slack_config(
         # exclude_unset: sin `bot_token` en el formulario se conserva el guardado (cifrado).
         payload.model_dump(exclude_unset=True), db, organization_id=getattr(current_user, "organization_id", None),
+        actor_id=current_user.id,   # D-16: los secretos van a la credencial, con su auditoría
     ))
 
 

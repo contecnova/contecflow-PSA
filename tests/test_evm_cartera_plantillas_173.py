@@ -98,10 +98,16 @@ def test_intake_puntuacion_fases_y_proyecto(db, pm):
     assert p["score"] == 80.0
     p = svc.enviar_a_fase(db, pm, p["id"])
     assert p["status"] == "in_review"
-    p = svc.decidir_en_pantalla(db, pm, p["id"], True, None)
+    # 30-11-2026 (inventario GRC/BPM): quien propone no decide su fase (SoD); decide la dirección.
+    from app.core.errores import ErrorDeDominio
+    admin = db.get(User, "admin-test-id")
+    with pytest.raises(ErrorDeDominio):
+        svc.decidir_en_pantalla(db, pm, p["id"], True, None)
+    db.rollback()
+    p = svc.decidir_en_pantalla(db, admin, p["id"], True, None)
     assert (p["status"], p["gate_index"]) == ("in_progress", 1)
     svc.enviar_a_fase(db, pm, p["id"])
-    p = svc.decidir_en_pantalla(db, pm, p["id"], True, "ok")
+    p = svc.decidir_en_pantalla(db, admin, p["id"], True, "ok")
     assert p["status"] == "approved"
     p = svc.convertir_en_proyecto(db, pm, p["id"], {})
     assert p["status"] == "converted" and p["project_id"]

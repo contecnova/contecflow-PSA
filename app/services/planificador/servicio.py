@@ -24,7 +24,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.models.bookings import TaskDependency
 from app.models.project import Project
 from app.models.task import Task, TaskStatus

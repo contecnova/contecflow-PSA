@@ -31,7 +31,6 @@ from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.models.advanced_config import (
     ProjectTemplate, TemplateDeliverable, TemplatePhase, TemplateRisk, TemplateTask, TemplateTaskDependency,
 )

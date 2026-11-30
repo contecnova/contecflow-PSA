@@ -73,6 +73,10 @@ router.include_router(certificaciones.router,      prefix="/certificaciones",   
 # traducción (migración 225, 30-11-2026, docs/AUDITORIAS.md §10)
 from app.api.v1.endpoints import formularios  # noqa: E402
 router.include_router(formularios.router,          prefix="/formularios",           tags=["Formularios (auditorías)"])
+# Auditorías F2: ejecución, puntuación, hallazgos y acciones, informe y bandeja única (30-11-2026,
+# docs/AUDITORIAS.md §11)
+from app.api.v1.endpoints import auditorias  # noqa: E402
+router.include_router(auditorias.router,           prefix="/auditorias",            tags=["Auditorías"])
 # Identidad externa: vínculo con el bot de Teams e identificadores reclamables
 # (migración 217, 29-11-2026, docs/seguridad/multitenant.md §6.1-§6.2)
 from app.api.v1.endpoints import identidad_externa  # noqa: E402

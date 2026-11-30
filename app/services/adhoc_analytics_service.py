@@ -24,7 +24,6 @@ from app.models.billing_reports import Invoice
 from app.models.imputation import Imputation
 from app.models.service_desk import Ticket
 from app.models.task import Task
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 _ADHOC_METRICS: dict = {

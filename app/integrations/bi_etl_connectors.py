@@ -20,7 +20,6 @@ import logging
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
-import httpx as _httpx
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 

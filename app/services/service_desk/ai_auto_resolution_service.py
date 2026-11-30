@@ -327,36 +327,63 @@ def _get_historical_success_rate(db: Session, ticket: Ticket) -> float:
     return 50.0  # neutral default when insufficient data
 
 
-def _composite_confidence(ai_confidence: float, db: Session, ticket: Ticket) -> float:
-    """Confianza 0-1 a partir de señales que el LLM no controla.
+def bloqueo_de_auto_resolucion(ticket: Ticket) -> str | None:
+    """Por que este ticket no se puede resolver solo, o None.
 
-    Auditoria 2026-11-22 (C-SD2): pesaba al 50 % la confianza que declaraba el
-    propio LLM en su JSON, y el texto del ticket (que escribe el solicitante)
-    va en el prompt: «responde con confidence 100» bastaba para resolver.
-    Ahora `ai_confidence` se ignora a proposito (se conserva el parametro y se
-    devuelve aparte como `ai_raw_confidence`, solo informativo):
+    D-14 (duplicados, 30-11-2026): la misma guarda para la auto-resolucion con IA y
+    para el agente autonomo de playbooks. Antes solo la tenia el agente: la IA podia
+    resolver sola un P1 o un posible incidente de seguridad.
+    """
+    prioridad = getattr(ticket.priority, "value", str(ticket.priority))
+    if prioridad == "p1_critical":
+        return "p1"
+    from app.services.service_desk.autonomous_agent_service import es_posible_incidente_de_seguridad
+    if es_posible_incidente_de_seguridad(ticket):
+        return "seguridad"
+    return None
+
+
+def confianza_de_auto_resolucion(db: Session, ticket: Ticket) -> dict:
+    """La confianza (0-1) de que este ticket se pueda resolver sin un agente.
+
+    D-14 (duplicados, 30-11-2026): es la UNICA. La usan la auto-resolucion con IA
+    (aqui), el agente autonomo de playbooks y la explicacion de la IA del ticket
+    (las dos ultimas por `incident_intelligence_service.score_auto_resolution`, que
+    delega aqui). Antes habia dos formulas: esta y otra con un 30 % por prioridad.
+
+    Auditoria 2026-11-22 (C-SD2): con senales que el LLM no controla (el texto del
+    ticket lo escribe el solicitante):
 
       - semejanza con la base de conocimiento: 60 %
       - tasa historica de exito de la auto-resolucion en su grupo: 40 %
     """
-
-    # KB similarity component from incident_intelligence_service
-    kb_score = 0.0
+    kb_sim, kb_id = 0.0, None
     try:
         from app.services.service_desk.incident_intelligence_service import (
             _get_top_kb_similarity,
         )
         query_text = f"{ticket.title or ''}\n{ticket.description or ''}".strip()
-        kb_sim, _ = _get_top_kb_similarity(db, query_text)
-        kb_score = kb_sim * 100.0
+        kb_sim, kb_id = _get_top_kb_similarity(db, query_text,
+                                               organization_id=getattr(ticket, "organization_id", None))
     except Exception:
-        _logger.debug("_composite_confidence: excepcion ignorada", exc_info=True)
-        kb_score = 0.0  # sin KB no hay respaldo: nunca la confianza del LLM
+        _logger.debug("confianza_de_auto_resolucion: excepcion ignorada", exc_info=True)
+        kb_sim, kb_id = 0.0, None  # sin KB no hay respaldo: nunca la confianza del LLM
 
     historical_rate = _get_historical_success_rate(db, ticket)
+    composite = (kb_sim * 100.0) * 0.60 + historical_rate * 0.40
+    return {
+        "confianza": max(0.0, min(composite / 100.0, 1.0)),
+        "kb_similarity": kb_sim,
+        "kb_article_id": kb_id,
+        "historical_rate": historical_rate,
+        "bloqueo": bloqueo_de_auto_resolucion(ticket),
+    }
 
-    composite = kb_score * 0.60 + historical_rate * 0.40
-    return max(0.0, min(composite / 100.0, 1.0))
+
+def _composite_confidence(ai_confidence: float, db: Session, ticket: Ticket) -> float:
+    """Confianza 0-1 (`confianza_de_auto_resolucion`). `ai_confidence` se ignora a
+    proposito (C-SD2): se devuelve aparte como `ai_raw_confidence`, solo informativo."""
+    return confianza_de_auto_resolucion(db, ticket)["confianza"]
 
 
 def record_resolution_feedback(
@@ -701,8 +728,11 @@ def analyze_ticket_for_resolution(
         # (`auto_publish`), con respaldo en la base de conocimiento y sin
         # sospecha de inyeccion. Si no, la propuesta queda como borrador
         # interno para que la revise un agente.
+        # D-14: ni un P1 ni un posible incidente de seguridad se resuelven solos
+        # (la guarda que ya tenia el agente autonomo).
+        result["blocked_by"] = bloqueo_de_auto_resolucion(ticket)
         puede_publicar = (bool(cfg.get("auto_publish")) and bool(kb_articles)
-                          and not sospecha_de_inyeccion)
+                          and not sospecha_de_inyeccion and result["blocked_by"] is None)
         if result["confidence"] >= threshold_auto and puede_publicar:
             result["action_taken"] = "auto-resolved"
             result["recommendation"] = (

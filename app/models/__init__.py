@@ -2,7 +2,7 @@ from app.models.user import User, UserRole, UserStatus, UserOrganizationMembersh
 from app.models.public_forms import PublicForm, PublicFormSubmission  # noqa: F401
 from app.models.oauth_apps import OAuthApp, OAuthToken  # noqa: F401
 from app.models.project import Project, ProjectPhase, ProjectType, ProjectStatus, ProjectRisk  # noqa: F401
-from app.models.task import Task, TaskComment, TaskStatus, TaskPriority  # noqa: F401
+from app.models.task import Task, TaskStatus, TaskPriority  # noqa: F401
 from app.models.task_movement_log import TaskMovementLog  # noqa: F401
 from app.models.imputation import Imputation, TimerSession, ImputationAlert  # noqa: F401
 from app.models.alert import Alert  # noqa: F401
@@ -19,7 +19,6 @@ from app.models.portal_conversations import (  # noqa: F401
     PortalConversationParticipant, PortalConversationParticipantType, PortalConversationRole,
     PortalConversationMessage, PortalConversationMessageType,
     PortalConversationClassification, PortalConversationGRCStatus, PortalConversationSource,
-    PortalConversationAudit,
     # Migracion 209: chat del portal completo.
     PortalConversationMessageVersion, PortalConversationAttachment,
     PortalConversationReaction, PortalConversationCall,
@@ -42,11 +41,11 @@ from app.models.billing_reports import (  # noqa: F401
     ImportJob, Invoice, InvoiceLine, ReportDefinition, ScheduledReport,
     ApprovalWorkflow, ApprovalStep, ApprovalRequest, ApprovalDecision,
     FinancialApprovalAuditLog,
-    RolePermission, SodRule, GrcAuditLog, SodViolation,
+    RolePermission, SodRule, SodViolation,
 )
 from app.models.bookings import (  # noqa: F401
     TaskDependency, ResourceBooking, ExchangeRate,
-    SLASchedule, SLAHoliday, ApiKey, RecurringInvoice,
+    ApiKey, RecurringInvoice,
     WorkflowQueueItem,
 )
 from app.models.mfa import (  # noqa: F401 — Organization required for User.organization relationship
@@ -62,10 +61,10 @@ from app.models.ai_chat import (  # noqa: F401
     AIVoiceCommand, AIClientChatSession, AIClientChatMessage,  # AIKBArticle: fusionada en KBArticle (F4)
 )
 from app.models.custom_fields import (  # noqa: F401
-    WorkflowState, WorkflowTransition, ProjectCustomField, ProjectCustomFieldValue,
+    WorkflowState, WorkflowTransition,
 )
 from app.models.epics import (  # noqa: F401
-    WikiSpace, WikiPage, WikiVersion, WikiTemplate, WikiComment,
+    WikiSpace, WikiPage, WikiVersion, WikiTemplate,
     Epic, EpicTask, EpicDependency, SavedFilter, TaskStateSnapshot,
     Mention, ThreadedComment,
 )
@@ -182,7 +181,7 @@ from app.models.service_desk_ai_governance import (  # noqa: F401
     SDAIEvaluationRun, SDAIDriftSnapshot,
 )
 from app.models.bi_collaboration import (  # noqa: F401
-    DashboardComment, DashboardVersion, DashboardShare, DashboardNotification,
+    DashboardComment, DashboardVersion, DashboardShare,  # D-28: DashboardNotification → `notifications`
 )
 from app.models.cab import (  # noqa: F401
     CABVote, MaintenanceWindow, ChangeRequestWindow,
@@ -217,7 +216,7 @@ from app.models.collaboration import (  # noqa: F401
     CollaborationPinnedMessage, CollaborationSavedMessage,
     CollaborationDraft, CollaborationNotificationRule,
     CollaborationBotExecution, CollaborationSlashCommandLog,
-    CollaborationSavedSearch, CollaborationPushSubscription,
+    CollaborationPushSubscription,
 )
 
 
@@ -249,7 +248,7 @@ from app.models.cmdb_software import (  # noqa: F401,E402
 )
 # Índice de riesgo y gestión de vulnerabilidades (rev. 194, 22-11-2026)
 from app.models.cmdb_riesgo import (  # noqa: F401,E402
-    RiskSnapshot, CompensatingControl, ExploitEvent, SavedVulnView, RiskAlertLog,
+    RiskSnapshot, CompensatingControl, ExploitEvent, RiskAlertLog,
 )
 # Clientes internos: cargos, repartos, beneficios y adopción (rev. 193, 22-11-2026)
 from app.models.clientes_internos import (  # noqa: F401,E402
@@ -311,7 +310,7 @@ from app.models.acceso_de_superadmin import AccesoDeSuperadmin, LecturaDeSuperad
 # Índice de conocimiento común y preguntas con cita (F2 del gestor documental, rev. 224,
 # 30-11-2026, docs/DOCUMENTOS.md §15-§24)
 from app.models.conocimiento import (  # noqa: F401,E402
-    ConocimientoFragmento, ConocimientoIndexado, ConocimientoPregunta,
+    ConocimientoFragmento, ConocimientoIndexado, ConocimientoPregunta, DocumentoTranscripcion,
 )
 
 # Listeners de sesión que dependen de modelos (viven en app/db). Se registran aquí,

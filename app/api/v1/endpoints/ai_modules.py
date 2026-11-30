@@ -3,7 +3,7 @@ ai_modules — thin router delegating to app.services.ai_modules_service
 """
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.config import settings
-from app.core.modulos_ia import comprobar_modulo, exigir_modulo_ia
+from app.core.modulos_ia import exigir_modulo_ia
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Body
 from sqlalchemy.orm import Session
 from typing import Optional

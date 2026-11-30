@@ -2,8 +2,9 @@
 custom_fields_service.py — Business logic for custom fields, workflows, and permissions.
 
 Covers:
-  - Project custom fields CRUD
-  - Custom field values per task
+  - Project custom fields CRUD (D-03, 30-11-2026, migración 229: sobre `custom_fields`, el
+    sistema único; antes `project_custom_fields`)
+  - Custom field values per task (`custom_field_values`)
   - Project workflow states and transitions
   - Granular project permissions
 """
@@ -13,8 +14,7 @@ import json
 from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session, joinedload
-from app.models.custom_fields import ProjectCustomField
-from app.models.custom_fields import ProjectCustomFieldValue
+from app.models.advanced_config import CustomField, CustomFieldValue
 from app.models.custom_fields import WorkflowState, WorkflowTransition
 from app.models.enterprise import ProjectPermission
 from app.models.enterprise import ProjectPermissionLevel
@@ -32,13 +32,24 @@ if TYPE_CHECKING:
 
 # ── Serializers ───────────────────────────────────────────────────────────────
 
+def _opciones(texto) -> list:
+    try:
+        valor = json.loads(texto) if texto else []
+    except ValueError:
+        return []
+    return valor if isinstance(valor, list) else []
+
+
 def serialize_field(f) -> dict:
+    """Campo de tarea (`custom_fields`, `entity = "task"`). `de_empresa`: se define en Ajustes y
+    sale en todos los proyectos; en la pantalla del proyecto es de solo lectura (D-03)."""
     return {
         "id": f.id, "project_id": f.project_id, "name": f.name,
         "field_key": f.field_key, "field_type": f.field_type,
-        "options": json.loads(f.options) if f.options else [],
-        "is_required": f.is_required, "show_in_list": f.show_in_list,
+        "options": _opciones(f.options),
+        "is_required": bool(f.is_required), "show_in_list": f.show_in_list is not False,
         "sort_order": f.sort_order,
+        "de_empresa": f.project_id is None,
         "created_at": f.created_at.isoformat() if f.created_at else None,
     }
 
@@ -88,34 +99,56 @@ def get_project_or_404(project_id: str, db: Session):
 
 
 # ── Custom fields ─────────────────────────────────────────────────────────────
+# D-03 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): un solo sistema. Los campos
+# de tarea son filas de `custom_fields` con `entity = "task"`: de la empresa (`project_id`
+# NULL, se definen en Ajustes → Campos personalizados) o de un proyecto (aquí). Los valores, en
+# `custom_field_values` con `entity_id` = la tarea. Las rutas `/custom-fields/{project_id}…`
+# no cambian. Baja lógica (`is_active`), como los de la empresa: los valores no se pierden.
+
+ENTIDAD_TAREA = "task"
+
+
+def _campos_de_tarea(db: Session, project_id: str):
+    """Los campos de tarea activos que valen en ese proyecto: los suyos y los de la empresa."""
+    from sqlalchemy import or_
+    return (db.query(CustomField)
+            .filter(CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,  # noqa: E712
+                    or_(CustomField.project_id == project_id, CustomField.project_id.is_(None))))
+
+
+def _campo_del_proyecto(db: Session, project_id: str, field_id: str):
+    f = db.query(CustomField).filter(
+        CustomField.id == field_id, CustomField.project_id == project_id,
+        CustomField.entity == ENTIDAD_TAREA, CustomField.is_active == True,  # noqa: E712
+    ).first()
+    if not f:
+        raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
+    return f
+
 
 def list_project_custom_fields(project_id: str, db: Session) -> list:
     p = db.query(Project).filter(Project.id == project_id).first()
     if not p:
         return []
-    fields = (
-        db.query(ProjectCustomField)
-        .filter(ProjectCustomField.project_id == project_id)
-        .order_by(ProjectCustomField.sort_order)
-        .all()
-    )
+    fields = (_campos_de_tarea(db, project_id)
+              .order_by(CustomField.project_id.is_(None).desc(), CustomField.sort_order, CustomField.name)
+              .all())
     return [serialize_field(f) for f in fields]
 
 
 def create_project_custom_field(project_id: str, payload, db: Session) -> dict:
     get_project_or_404(project_id, db)
-    existing = db.query(ProjectCustomField).filter(
-        ProjectCustomField.project_id == project_id,
-        ProjectCustomField.field_key == payload.field_key,
-    ).first()
+    # La clave no puede repetirse en el proyecto ni chocar con un campo de tarea de la empresa:
+    # los dos se ven en la misma tarea.
+    existing = _campos_de_tarea(db, project_id).filter(CustomField.field_key == payload.field_key).first()
     if existing:
         raise error(400, "campo_clave_ya_existe_proyecto", detail=f"Ya existe un campo con clave '{payload.field_key}' en este proyecto", clave=payload.field_key)
-    f = ProjectCustomField(
-        project_id=project_id,
+    f = CustomField(
+        entity=ENTIDAD_TAREA, project_id=project_id,
         name=payload.name, field_key=payload.field_key, field_type=payload.field_type,
         options=json.dumps(payload.options) if payload.options else None,
         is_required=payload.is_required, show_in_list=payload.show_in_list,
-        sort_order=payload.sort_order,
+        sort_order=payload.sort_order, is_active=True,
     )
     db.add(f)
     db.commit()
@@ -124,15 +157,14 @@ def create_project_custom_field(project_id: str, payload, db: Session) -> dict:
 
 
 def update_project_custom_field(project_id: str, field_id: str, payload, db: Session) -> dict:
-    f = db.query(ProjectCustomField).filter(
-        ProjectCustomField.id == field_id,
-        ProjectCustomField.project_id == project_id,
-    ).first()
-    if not f:
-        raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
+    f = _campo_del_proyecto(db, project_id, field_id)
     for k, v in payload.model_dump(exclude_unset=True).items():
         if k == "options":
             f.options = json.dumps(v) if v else None
+        elif k == "field_key" and v != f.field_key:
+            if _campos_de_tarea(db, project_id).filter(CustomField.field_key == v, CustomField.id != f.id).first():
+                raise error(400, "campo_clave_ya_existe_proyecto", clave=v)
+            f.field_key = v
         else:
             setattr(f, k, v)
     db.commit()
@@ -141,13 +173,9 @@ def update_project_custom_field(project_id: str, field_id: str, payload, db: Ses
 
 
 def delete_project_custom_field(project_id: str, field_id: str, db: Session) -> dict:
-    f = db.query(ProjectCustomField).filter(
-        ProjectCustomField.id == field_id,
-        ProjectCustomField.project_id == project_id,
-    ).first()
-    if not f:
-        raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
-    db.delete(f)
+    """Baja lógica (D-03): antes se borraba la fila y, en cascada, los valores de las tareas."""
+    f = _campo_del_proyecto(db, project_id, field_id)
+    f.is_active = False
     db.commit()
     return {"deleted": True}
 
@@ -155,10 +183,13 @@ def delete_project_custom_field(project_id: str, field_id: str, db: Session) -> 
 # ── Custom field values ───────────────────────────────────────────────────────
 
 def get_task_custom_values(project_id: str, task_id: str, db: Session) -> list:
+    """Los valores de la tarea en sus campos de tarea (del proyecto y de la empresa)."""
     values = (
-        db.query(ProjectCustomFieldValue)
-        .options(joinedload(ProjectCustomFieldValue.field))
-        .filter(ProjectCustomFieldValue.task_id == task_id)
+        db.query(CustomFieldValue)
+        .join(CustomField, CustomField.id == CustomFieldValue.field_id)
+        .options(joinedload(CustomFieldValue.field))
+        .filter(CustomFieldValue.entity_id == task_id, CustomField.entity == ENTIDAD_TAREA,
+                CustomField.is_active == True)  # noqa: E712
         .all()
     )
     return [
@@ -172,19 +203,24 @@ def get_task_custom_values(project_id: str, task_id: str, db: Session) -> list:
 
 
 def save_task_custom_values(project_id: str, task_id: str, payload: list, db: Session) -> dict:
+    """Guarda valores de la tarea. Solo en campos de tarea que valen en su proyecto (antes se
+    aceptaba cualquier `field_id`)."""
+    validos = {f.id for f in _campos_de_tarea(db, project_id).all()}
+    guardados = 0
     for item in payload:
-        existing = db.query(ProjectCustomFieldValue).filter(
-            ProjectCustomFieldValue.field_id == item.field_id,
-            ProjectCustomFieldValue.task_id == task_id,
+        if item.field_id not in validos:
+            raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
+        existing = db.query(CustomFieldValue).filter(
+            CustomFieldValue.field_id == item.field_id,
+            CustomFieldValue.entity_id == task_id,
         ).first()
         if existing:
             existing.value = item.value
         else:
-            db.add(ProjectCustomFieldValue(
-                field_id=item.field_id, task_id=task_id, value=item.value
-            ))
+            db.add(CustomFieldValue(field_id=item.field_id, entity_id=task_id, value=item.value))
+        guardados += 1
     db.commit()
-    return {"saved": len(payload)}
+    return {"saved": guardados}
 
 
 # ── Workflow states ───────────────────────────────────────────────────────────

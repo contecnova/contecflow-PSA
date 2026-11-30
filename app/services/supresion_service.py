@@ -99,7 +99,6 @@ def bloqueos_de_la_persona(db: Session, user) -> list:
 
 def exigir_sin_bloqueo_legal(db: Session, user) -> None:
     """409 con los casos si la persona está bajo bloqueo legal: no se suprime nada."""
-    from app.core.errores import ErrorDeDominio
     casos = sorted({b.case_reference for b in bloqueos_de_la_persona(db, user)})
     if casos:
         from app.core.codigos_de_error import error

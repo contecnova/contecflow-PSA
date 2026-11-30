@@ -26,7 +26,6 @@ from sqlalchemy.orm import joinedload, object_session
 from app.services.settings_service.por_empresa import capacidad_semanal
 
 from app.models.settings import AppSetting
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 # Ningun modelo entrenado: el metodo es por reglas (ver la cabecera).
@@ -89,37 +88,28 @@ def recommend_assignment(
         method_used, reasoning
       }
     """
-    from app.models.service_desk import AgentGroupMember, Ticket
-    from app.services.service_desk.ml_routing_service import (
-        get_routing_candidates,
-        predict_best_agent,
-    )
+    from app.models.service_desk import Ticket
+    from app.services.service_desk.asignacion import candidatos, elegir
 
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
         raise error(404, "no_encontrado", detail="Ticket no encontrado", que="ticket")
 
-    members: list[Any] = []
-    if ticket.assigned_group_id:
-        members = (
-            db.query(AgentGroupMember)
-            .filter(AgentGroupMember.group_id == ticket.assigned_group_id)
-            .all()
-        )
-    elif candidate_agents:
+    # D-14 (duplicados, 30-11-2026): los candidatos y la decision son los del
+    # orquestador comun (`asignacion`), los mismos que el alta y el boton de
+    # auto-asignar. Antes, sin grupo, salian los agentes de TODAS las empresas
+    # (`query(AgentGroupMember).all()`) y no se miraba el motor semantico.
+    members: list[Any]
+    if not ticket.assigned_group_id and candidate_agents:
         class _MemberProxy:
             def __init__(self, user_id: str):
                 self.user_id = user_id
 
-        members = [_MemberProxy(str(a.get("user_id"))) for a in candidate_agents if a.get("user_id")]
+        permitidos = {m.user_id for m in candidatos(db, ticket)}
+        members = [_MemberProxy(str(a.get("user_id"))) for a in candidate_agents
+                   if a.get("user_id") and str(a.get("user_id")) in permitidos]
     else:
-        all_members = db.query(AgentGroupMember).all()
-        seen: set[str] = set()
-        for m in all_members:
-            if m.user_id in seen:
-                continue
-            seen.add(m.user_id)
-            members.append(m)
+        members = candidatos(db, ticket)
 
     if not members:
         return {
@@ -133,8 +123,9 @@ def recommend_assignment(
             "lgbm_available": _LGBM_AVAILABLE,
         }
 
-    ranked = get_routing_candidates(db, ticket, members)
-    best_user_id = predict_best_agent(db, ticket, members)
+    decision = elegir(db, ticket, members)
+    ranked = decision["ranking"]
+    best_user_id = decision["user_id"]
     best = next((c for c in ranked if c.get("user_id") == best_user_id), ranked[0] if ranked else None)
 
     if not best:
@@ -172,7 +163,7 @@ def recommend_assignment(
         "confidence": best.get("composite_score", 0.0),
         "all_scores": scores,
         "recommendations": scores,
-        "method_used": "ml_score_v2",
+        "method_used": decision["metodo"] or "ml_score_v2",
         "reasoning": (
             "Top score ML: "
             f"availability={best.get('components', {}).get('availability')}, "

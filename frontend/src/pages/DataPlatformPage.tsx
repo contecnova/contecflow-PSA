@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { BarChart2, Database, GitCompare, Radio, RefreshCw, Save } from 'lucide-react'
-import { Button, Select, EstadoDeError } from '../components/ui'
+import { Button, Select, EstadoDeError, EmptyState } from '../components/ui'
 import { useToast } from '../context/ToastContext'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
@@ -191,7 +191,7 @@ export default function DataPlatformPage(): JSX.Element {
               <Select suelto placeholder={false} aria-label={t('dataplatform.dataset')} value={datasetEfectivo} onChange={e => { setDatasetKey(e.target.value); setSnapshotDiff(null) }} className="dpl-input" disabled={conectores.length === 0}>
                 {conectores.map(c => <option key={c.connector_id} value={c.connector_id}>{c.nombre || c.connector_id}</option>)}
               </Select>
-              {conectores.length === 0 && <div className="u-text3-xs">{t('dataplatform.sin_conectores')}</div>}
+              {conectores.length === 0 && <EmptyState compacto icon={<Database />} title={t('dataplatform.sin_conectores')} />}
               <div className="u-wrap-8">
                 <Button size="sm" icon={<Save />} onClick={handleCreateSnapshot} disabled={!datasetEfectivo}>{t('dataplatform.crear_version')}</Button>
                 <Button size="sm" variant="secondary" icon={<GitCompare />} onClick={handleDiffLastSnapshots} disabled={phase3SnapshotItems.length < 2}>{t('dataplatform.diff_ultimos_2')}</Button>

@@ -25,7 +25,6 @@ from app.services.collaboration._permissions import (
     _org, assert_team_access, invalidate_membership,
     is_team_member,
 )
-from app.core.errores import ErrorDeDominio
 
 from app.services.collaboration.workspaces._comun import _nombre_de, _usuarios_por_id
 from app.core.constantes import NOMBRE_DEL_PRODUCTO

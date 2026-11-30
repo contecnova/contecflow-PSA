@@ -1,13 +1,12 @@
 /**
  * Configuración → Proyectos y trabajo → Campos personalizados (18-11-2026).
  *
- * Antes eran dos pantallas sin relación: `/custom-fields` (campos de las tareas
- * de cada proyecto, tabla `project_custom_fields`) y Ajustes → «Campos extra»
- * (campos globales por entidad, tabla `custom_fields`, escritura solo admin).
- * Son dos alcances distintos (no el mismo dato), así que se mantienen las dos
- * tablas y se juntan en una sección con dos pestañas. La de campos globales
- * solo la ve administración: el backend (`/advanced-config/custom-fields`)
- * exige `require_admin` para escribir.
+ * Dos alcances de UN solo sistema de campos (`custom_fields`; D-03, 30-11-2026,
+ * migración 229, que fundió en ella `project_custom_fields`): «Por proyecto»
+ * (`/custom-fields`, campos de las tareas de cada proyecto, que también enseña
+ * —de solo lectura— los campos de tarea de la empresa) y «Globales» (Ajustes,
+ * campos de la empresa por entidad, escritura solo admin: el backend
+ * `/advanced-config/custom-fields` exige `org.administrar`).
  */
 import { lazy, Suspense, useState } from 'react'
 import { Spinner, Tabs } from '../../components/ui'

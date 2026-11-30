@@ -127,9 +127,18 @@ def assess_change_risk_ai(
     rollback_plan: str,
     user_id: str | None = None,
     organization_id: str | None = None,
+    riesgo: dict | None = None,
 ) -> dict:
     """
     Use IA to assess change risk automatically.
+
+    D-14 (duplicados, 30-11-2026): la puntuacion de riesgo es una, la de
+    `change_impact_service.riesgo.score_change_risk` (reglas + historico). Si se
+    pasa `riesgo` (su resultado), la IA lo recibe como dato y su respuesta
+    lleva ESA puntuacion y ese nivel; lo que pone la IA son factores,
+    mitigaciones, nivel de aprobacion y duracion. Su propia cifra queda en
+    `ai_risk_score` solo como referencia. Asi la pantalla y el CAB no ven dos
+    riesgos distintos del mismo cambio.
 
     Returns: {
         "risk_level": "critical" | "high" | "medium" | "low",
@@ -170,6 +179,12 @@ def assess_change_risk_ai(
     Affected CIs: {', '.join(affected_cis or ['unknown'])}
     Rollback Plan: {rollback_plan}
     """
+    if riesgo:
+        change_content += (
+            "\n    Rule-based risk score (authoritative, do not change it): "
+            f"{riesgo.get('score')}/100 ({riesgo.get('risk_label')}); "
+            f"components: {json.dumps(riesgo.get('components') or {})}\n"
+        )
 
     ai_response = call_ai(
         db,
@@ -183,8 +198,12 @@ def assess_change_risk_ai(
     )
 
     try:
-        result = json.loads(ai_response)
-    except (json.JSONDecodeError, ValueError):
+        texto = ai_response if isinstance(ai_response, str) else (ai_response or {}).get("content", "")
+        inicio, fin = texto.find("{"), texto.rfind("}") + 1
+        result = json.loads(texto[inicio:fin] if inicio >= 0 and fin > inicio else texto)
+        if not isinstance(result, dict):
+            raise ValueError("respuesta sin objeto JSON")
+    except (json.JSONDecodeError, ValueError, AttributeError):
         # Fallback if AI returns non-JSON
         result = {
             "risk_level": "high",
@@ -194,6 +213,13 @@ def assess_change_risk_ai(
             "recommended_approval_level": "normal",
             "estimated_duration_minutes": 120,
         }
+
+    if riesgo:
+        result["ai_risk_score"] = result.get("risk_score")
+        result["risk_score"] = riesgo.get("score")
+        result["risk_level"] = riesgo.get("risk_label")
+        result["risk_components"] = riesgo.get("components") or {}
+        result["risk_source"] = "rules"
 
     return result
 
@@ -706,7 +732,7 @@ def fast_track_emergency_cab(
     """
     import json as _json
     import logging
-    from app.models.service_desk import ITSMChangeRequest, ChangeType, ChangeStatus
+    from app.models.service_desk import ITSMChangeRequest, ChangeType
 
     _log = logging.getLogger(__name__)
 

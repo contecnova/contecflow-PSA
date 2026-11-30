@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from typing import Optional, List
 
 from sqlalchemy.orm import Session
-from app.models.billing_reports import RolePermission, SodRule, SodViolation, GrcAuditLog
+from app.models.billing_reports import RolePermission, SodRule, SodViolation
+from app.models.enterprise import AuditLog
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
@@ -54,18 +55,58 @@ def log_grc_entry(
         organization_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
     if organization_id is None:
         organization_id = db.info.get("organization_id")
-    entry = GrcAuditLog(
-        id=str(uuid.uuid4()),
-        organization_id=organization_id,
-        user_id=user_id,
-        action_type=action_type,
-        resource_type=resource_type,
-        resource_id=resource_id,
-        detail=json.dumps(detail) if detail is not None else None,
-        ip_address=ip,
-        severity=severity,
+    anotar_evento_grc(db, organization_id=organization_id, user_id=user_id, action_type=action_type,
+                      resource_type=resource_type, resource_id=resource_id, detail=detail, ip=ip,
+                      severity=severity)
+
+
+#: `resource` de los eventos GRC en la auditoria comun (`audit_logs`).
+RECURSO_GRC = "grc"
+
+
+def anotar_evento_grc(db: Session, *, organization_id, user_id, action_type: str, resource_type=None,
+                      resource_id=None, detail=None, ip=None, severity: str = "info") -> AuditLog:
+    """El evento GRC en la auditoria comun encadenada (sin commit).
+
+    D-15 (duplicados, 30-11-2026): antes iba a `grc_audit_log`, una tabla sin cadena
+    de hash ni triggers de solo anadir; un cambio de permisos o una violacion SoD
+    se podian borrar sin dejar rastro. Ahora: `resource` = ``grc``, `action` = el
+    tipo tal cual, `resource_name` = el tipo de recurso, `new_values` = el detalle
+    y en `metadata` el tipo, el recurso y la gravedad (por los que filtra la
+    pantalla). El historico se copio en la migracion 229.
+    """
+    from app.services.audit import audit_log
+    nombre = None
+    if user_id:
+        from app.models.user import User
+        nombre = db.query(User.full_name).filter(User.id == user_id).scalar()
+    return audit_log(
+        db, None, action_type, RECURSO_GRC, resource_id, resource_type,
+        new_values=detail if isinstance(detail, dict) or detail is None else {"detail": detail},
+        metadata={"action_type": action_type, "resource_type": resource_type, "severity": severity or "info"},
+        ip_address=ip, organization_id=organization_id, user_id=user_id, user_name=nombre or user_id,
+        action_literal=True,
     )
-    db.add(entry)
+
+
+def evento_grc_como_dict(e: AuditLog) -> dict:
+    """La forma de siempre de un evento GRC (la de la pantalla y la API)."""
+    from app.services.audit import metadatos, valores
+    meta = metadatos(e)
+    detalle = valores(e.new_values)
+    return {
+        "id": meta.get("id_original") or e.id,
+        "timestamp": str(e.created_at)[:19] if e.created_at else None,
+        "user_id": e.user_id,
+        "user_name": (e.user.full_name if getattr(e, "user", None) else None) or (
+            e.user_name if e.user_name not in (None, "System") else None),
+        "action_type": meta.get("action_type") or e.action,
+        "resource_type": meta.get("resource_type") or e.resource_name,
+        "resource_id": e.resource_id,
+        "detail": detalle,
+        "ip_address": e.ip_address,
+        "severity": meta.get("severity") or "info",
+    }
 
 
 # ── Permission matrix ─────────────────────────────────────────────────────────
@@ -211,11 +252,27 @@ def ensure_sod_seeded(db: Session, default_sod_rules: list, organization_id: Opt
 #: crear una regla que un administrador haya borrado a propósito.
 _REGLAS_NUEVAS_2026_11 = {("budgets", "crear", "budgets", "aprobar"), ("sd", "crear", "sd", "aprobar")}
 _MARCA_REGLAS_2026_11 = "grc.sod.reglas_2026_11"
+#: Auditorías F2 (30-11-2026, docs/AUDITORIAS.md §11.7): las cinco reglas del módulo, también UNA vez.
+_REGLAS_NUEVAS_AUDITORIAS = {("auditorias", "ser_auditado", "auditorias", "auditar"),
+                             ("auditorias", "ejecutar", "auditorias", "cerrar"),
+                             ("auditorias", "corregir", "auditorias", "cerrar_hallazgo"),
+                             ("auditorias", "hacer_accion", "auditorias", "verificar"),
+                             ("auditorias", "disenar", "auditorias", "publicar")}
+_MARCA_REGLAS_AUDITORIAS = "grc.sod.reglas_auditorias_2026_11"
+#: Lotes de reglas nuevas (cada uno con su marca en app_settings).
+_LOTES_DE_REGLAS_NUEVAS = ((_REGLAS_NUEVAS_2026_11, _MARCA_REGLAS_2026_11),
+                           (_REGLAS_NUEVAS_AUDITORIAS, _MARCA_REGLAS_AUDITORIAS))
 
 
 def _anadir_reglas_nuevas_una_vez(db: Session, default_sod_rules: list, organization_id, commit: bool) -> None:
+    for nuevas, marca in _LOTES_DE_REGLAS_NUEVAS:
+        _anadir_lote_una_vez(db, default_sod_rules, organization_id, commit, nuevas, marca)
+
+
+def _anadir_lote_una_vez(db: Session, default_sod_rules: list, organization_id, commit: bool, nuevas: set,
+                         clave_marca: str) -> None:
     from app.models.settings import AppSetting
-    marca = db.query(AppSetting).filter(AppSetting.key == _MARCA_REGLAS_2026_11,
+    marca = db.query(AppSetting).filter(AppSetting.key == clave_marca,
                                         AppSetting.organization_id == organization_id).first()
     if marca is not None:
         return
@@ -223,14 +280,14 @@ def _anadir_reglas_nuevas_una_vez(db: Session, default_sod_rules: list, organiza
         SodRule.organization_id == organization_id if organization_id else SodRule.organization_id.is_(None))}
     for r in default_sod_rules:
         clave = (r["module_a"], r["action_a"], r["module_b"], r["action_b"])
-        if clave in _REGLAS_NUEVAS_2026_11 and clave not in existentes:
+        if clave in nuevas and clave not in existentes:
             db.add(SodRule(id=str(uuid.uuid4()), organization_id=organization_id,
                            module_a=r["module_a"], action_a=r["action_a"],
                            module_b=r["module_b"], action_b=r["action_b"],
                            risk=r["risk"], description=_descripcion_de_regla(db, r, organization_id),
                            texto_clave=_clave_de_regla(r),
                            roles_conflict=json.dumps(r["roles_conflict"])))
-    db.add(AppSetting(key=_MARCA_REGLAS_2026_11, value="1", organization_id=organization_id))
+    db.add(AppSetting(key=clave_marca, value="1", organization_id=organization_id))
     db.commit() if commit else db.flush()
 
 
@@ -494,14 +551,20 @@ def list_audit_log_db(
     limit: int,
     organization_id: Optional[str] = None,
 ):
-    """Return GrcAuditLog rows (de esa empresa) with optional filters."""
+    """Eventos GRC (de esa empresa) de la auditoria comun, con filtros. D-15."""
     from sqlalchemy.orm import joinedload
-    q = _de_la_empresa(db, GrcAuditLog, organization_id).options(joinedload(GrcAuditLog.actor))
+    from app.services.audit import filtro_de_metadato, metadatos
+    q = _de_la_empresa(db, AuditLog, organization_id).options(joinedload(AuditLog.user)).filter(
+        AuditLog.resource == RECURSO_GRC)
     if severity:
-        q = q.filter(GrcAuditLog.severity == severity)
+        q = q.filter(filtro_de_metadato("severity", severity))
     if action_type:
-        q = q.filter(GrcAuditLog.action_type == action_type)
-    return q.order_by(GrcAuditLog.timestamp.desc()).limit(limit).all()
+        q = q.filter(filtro_de_metadato("action_type", action_type))
+    filas = q.order_by(AuditLog.created_at.desc()).limit(limit).all()
+    # El LIKE es un prefiltro: aqui la comprobacion exacta.
+    return [e for e in filas
+            if (not severity or (metadatos(e).get("severity") or "info") == severity)
+            and (not action_type or metadatos(e).get("action_type") == action_type)]
 
 
 # ── Permission check (internal utility) ──────────────────────────────────────

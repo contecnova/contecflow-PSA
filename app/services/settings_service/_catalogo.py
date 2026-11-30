@@ -465,6 +465,9 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("CONOCIMIENTO_MAX_CLASIF_EXTERNA", "str", "Documents — highest classification that may be sent to an external AI provider"),
         # Gestor documental F4 (30-11-2026).
         ("DOCUMENTOS_MARCA_DESDE", "str", "Documents — watermark previews and PDF downloads from this classification (confidencial, restringido)"),
+        # Gestor documental F5 (30-11-2026).
+        ("DOCUMENTOS_MARCA_SIN_CONVERSOR", "str", "Documents — when an image or office file at the watermark level cannot be marked: entregar (deliver unmarked, flagged) or bloquear (refuse)"),
+        ("DOCUMENTOS_CONVERSOR_OFIMATICA", "str", "Documents — LibreOffice binary used to convert office files to PDF for the watermark (soffice)"),
     ],
     # 24-11-2026: chat del portal operador <-> cliente (docs/portal/CHAT_DEL_PORTAL.md).
     # Se edita en su sección propia (Configuración › Portal › Chat del portal).
@@ -596,5 +599,15 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("CONOCIMIENTO_GASTO_DIARIO_USD", "float", "Document questions — daily AI spend cap of the company (USD; 0: no own cap)"),
         ("CONOCIMIENTO_TOKENS_MAX", "int", "Document questions — maximum output tokens of the answer"),
         ("CONOCIMIENTO_TEMPERATURA", "float", "Document questions — model temperature (0: most literal)"),
+        # F5 (30-11-2026).
+        ("CONOCIMIENTO_PORTAL_ACTIVO", "bool", "Client portal — customers can ask questions about what is published to them (with citations)"),
+        ("CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO", "int", "Client portal — questions per minute per portal user"),
+        ("CONOCIMIENTO_TRANSCRIBIR", "bool", "Document index — transcribe video and audio (own STT; local only above the external AI ceiling)"),
+        ("CONOCIMIENTO_MEDIO_MB_MAX", "int", "Document index — larger video/audio files are not transcribed (MB)"),
+        ("CONOCIMIENTO_LOTE_TRANSCRIPCION", "int", "Document index — transcriptions per run of the periodic job"),
+        ("CONOCIMIENTO_STT_URL_LOCAL", "str", "Document index — local OpenAI-compatible transcription server (http://host:port/v1); only private addresses count as local"),
+        ("CONOCIMIENTO_DOCLING", "bool", "Document index — use docling (optional extra) for PDF tables when installed"),
+        ("CONOCIMIENTO_TEXTO_POR_IDIOMA", "str", "Document index — full-text configuration per language (es:spanish,en:english,…)"),
+        ("CONOCIMIENTO_NEXUSASSIST_CITAS", "bool", "NexusAssist — answer with numbered citations from the common index"),
     ],
 }

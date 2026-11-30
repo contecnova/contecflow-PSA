@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useId } from 'react'
 import type { CSSProperties } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { projectsApi, risksApi, plantillasApi, type ProjectDetail, type ProjectUpdatePayload } from '../services/api'
+import { projectsApi, risksApi, plantillasApi, type ProjectDetail, type ProjectUpdatePayload, type Risk } from '../services/api'
 import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, MarcaExterno, Select, Input, Textarea, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -39,7 +39,8 @@ const LoadBar = LoadBarRaw as (props: { value: number; max?: number; height?: nu
  */
 type Project = ProjectDetail & { pm_name?: string | null }
 type Member = { id?: string; user_id?: string; full_name?: string; name?: string; role?: string; project_role?: string; allocation_pct?: number | null; external_company?: string | null }
-type Risk = { id?: string; title?: string; description?: string; impact?: string; severity?: string; status?: string }
+// D-37 (duplicados, 30-11-2026): `Risk` es el de services/api/tipos (antes uno propio con un `severity`
+// que el servidor no envía nunca).
 
 const STATUS_COLOR_MAP: Record<string, string> = {
   planning:  'var(--text-2)',
@@ -211,7 +212,7 @@ function RisksTab({ projectId }: { projectId?: string }) {
   return (
     <div className="u-stack-8">
       {risks.map((risk, i) => {
-        const impColor = IMPACT_COLOR[risk.impact || risk.severity || ''] || 'var(--text-3)'
+        const impColor = IMPACT_COLOR[String(risk.impact || '')] || 'var(--text-3)'
         return (
           <div className="pd-card-2" key={risk.id || i} style={{ '--pd-card-2-border': `1px solid ${alpha(impColor, '30')}`, '--pd-card-2-border-left': `3px solid ${impColor}` } as CSSProperties}>
             <div className="pd-row-4">
@@ -224,9 +225,9 @@ function RisksTab({ projectId }: { projectId?: string }) {
                 )}
               </div>
               <div className="pd-row-5">
-                {(risk.impact || risk.severity) && (
+                {risk.impact && (
                   <span className="pd-box-4 pd-box-10" style={{ '--pd-box-10-background': alpha(impColor, '18'), '--pd-box-10-color': impColor } as CSSProperties}>
-                    {risk.impact || risk.severity}
+                    {risk.impact}
                   </span>
                 )}
                 {risk.status && (

@@ -96,10 +96,19 @@ def _serie_grc(ctx: _Ctx) -> Optional[list[float]]:
     _empty_like, db, metric_key, organization_id, series, start_date = ctx.empty_like, ctx.db, ctx.key, ctx.org_id, ctx.series, ctx.start_date
     if metric_key in ("grc_audit_events_total","grc_critical_events"):
         try:
-            from app.models.billing_reports import GrcAuditLog
-            rows = db.query(GrcAuditLog.timestamp, GrcAuditLog.severity).filter(
-                GrcAuditLog.timestamp >= start_date
+            # D-15: los eventos GRC viven en la auditoria comun (`resource` = grc).
+            import json as _json
+            from app.models.enterprise import AuditLog
+            filas = db.query(AuditLog.created_at, AuditLog.metadata_).filter(
+                AuditLog.resource == "grc", AuditLog.created_at >= start_date
             ).all()
+
+            def _gravedad(meta):
+                try:
+                    return (_json.loads(meta) or {}).get("severity") if meta else None
+                except (TypeError, ValueError):
+                    return None
+            rows = [(ts, _gravedad(meta)) for ts, meta in filas]
             bkt: dict[str,float] = defaultdict(float)
             for ts, sev in rows:
                 if ts:

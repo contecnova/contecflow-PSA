@@ -653,7 +653,6 @@ def ajuste_de_firma(db: Session, sujeto, clave: str):
     Un sujeto sin organizacion solo ve el global, que es lo correcto: no hay
     «lo propio» que devolver.
     """
-    from app.models.settings import AppSetting
 
     org_id = getattr(sujeto, "organization_id", None)
     if org_id:
@@ -687,7 +686,6 @@ def guardar_ajuste_de_firma(db: Session, sujeto, clave: str, valor: str) -> None
     Si el sujeto no tiene organizacion escribe el global, que es el unico sitio
     donde puede escribir y coincide con lo que hacia antes para todos.
     """
-    from app.models.settings import AppSetting
 
     valor = cifrar_si_es_secreto(clave, valor)
     org_id = getattr(sujeto, "organization_id", None)

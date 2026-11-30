@@ -37,7 +37,6 @@ TABLAS_SIN_EMPRESA_PERMITIDA: dict[str, str] = {
     # ── Catálogos y ajustes con `_tenant_filter_include_global` ───────────────
     "app_settings": "Ajustes del despliegue (llavero JWT, rotación de secretos, valores por defecto de "
                     "ejecución): NULL = valor global; la fila de la empresa manda si existe.",
-    "settings_audit_log": "Rastro de los cambios de ajustes globales (los de NULL en app_settings).",
     "custom_project_types": "Catálogo de fábrica de tipos de proyecto, común a todas las empresas junto a los suyos.",
     "custom_project_statuses": "Catálogo de fábrica de estados de proyecto, común a todas las empresas junto a los suyos.",
     "custom_task_statuses": "Catálogo de fábrica de estados de tarea (todo, in_progress…), común a todas las empresas.",
@@ -59,8 +58,9 @@ TABLAS_SIN_EMPRESA_PERMITIDA: dict[str, str] = {
     "bpmn_processes": "Procesos BPMN de plantilla, visibles para todas las empresas (`bpmn_process_service`).",
     "cmdb_discovery_providers": "Plantillas de proveedor de descubrimiento de la CMDB (`cmdb.discovery`).",
     # ── Sucesos del sistema ───────────────────────────────────────────────────
-    "audit_logs": "Sucesos sin empresa (arranque, siembra, acceso con usuario desconocido); cadena de hash "
-                  "propia para NULL (`app/db/cadena_auditoria.py`).",
+    "audit_logs": "Sucesos sin empresa (arranque, siembra, acceso con usuario desconocido) y, desde D-15 "
+                  "(migración 229, antes `settings_audit_log`), los cambios de ajustes globales (los de NULL "
+                  "en app_settings); cadena de hash propia para NULL (`app/db/cadena_auditoria.py`).",
 }
 
 #: Columnas de enlace por las que se deduce primero la empresa (proyecto, ticket, usuario).

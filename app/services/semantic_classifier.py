@@ -20,7 +20,6 @@ import logging
 import math
 import re
 import threading
-import time
 from collections import defaultdict
 from typing import Optional
 
@@ -193,12 +192,10 @@ class TFIDFEncoder:
 
 # ── Similitud coseno ──────────────────────────────────────────────────────────
 def _cosine(a: list, b: list) -> float:
-    if not a or not b or len(a) != len(b):
-        return 0.0
-    dot = sum(x*y for x, y in zip(a, b))  # noqa: B905
-    na  = math.sqrt(sum(x*x for x in a))
-    nb  = math.sqrt(sum(x*x for x in b))
-    return dot / (na * nb) if na and nb else 0.0
+    """D-31 (DUPLICADOS.md, 30-11-2026): la única similitud coseno, `conocimiento.vectores.coseno`
+    (misma aritmética; el nombre se queda porque lo usan el motor y sus tests)."""
+    from app.services.conocimiento.vectores import coseno
+    return coseno(a, b)
 
 
 def _text_hash(text: str) -> str:

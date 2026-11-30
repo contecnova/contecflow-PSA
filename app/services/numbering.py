@@ -88,6 +88,145 @@ def _heredada(db: Session, entity: str, org_id: Optional[str]):
     return _lock_sequence(db, entity, None)
 
 
+# ── Dónde vive el código de cada entidad (D-05, 30-11-2026) ──────────────────
+#
+# Fallo visto: «Certificaciones › contecflow como proveedor» daba 500 (UNIQUE
+# projects.organization_id+code con PRJ-0001): la secuencia de la empresa se
+# creaba en 0 aunque la empresa ya tuviera PRJ-0001 (sembrado o dado de alta a
+# mano), y nada saltaba un código ya usado. Afectaba a TODAS las altas de
+# proyecto (cartera, demanda, pipeline, plantillas, proyectos, contecflow como
+# proveedor) y a cualquier entidad numerada por aquí. Ahora, para las entidades
+# de este registro, la secuencia nueva arranca en el mayor número ya usado en
+# la empresa y cualquier código ya ocupado se salta (como `siguiente_codigo`).
+CODIGO_DE_ENTIDAD: dict[str, tuple[str, str, str]] = {
+    # entidad: (módulo, clase, columna)
+    "project": ("app.models.project", "Project", "code"),
+    "task": ("app.models.task", "Task", "code"),
+    "invoice": ("app.models.billing_reports", "Invoice", "number"),
+    "change_request": ("app.models.resources", "ChangeRequest", "code"),
+    "deliverable": ("app.models.resources", "Deliverable", "code"),
+    "contract": ("app.models.pipeline", "Contract", "code"),
+    "work_order": ("app.models.pipeline", "WorkOrder", "code"),
+    "opportunity": ("app.models.pipeline", "Opportunity", "code"),
+    "risk": ("app.models.pipeline", "Risk", "code"),
+    "expense": ("app.models.expenses", "Expense", "code"),
+    "demand_request": ("app.models.demanda", "DemandRequest", "code"),
+    "itsm_change": ("app.models.service_desk.changes", "ITSMChangeRequest", "number"),
+    "major_incident": ("app.models.service_desk.problems", "MajorIncident", "number"),
+    "lesson": ("app.models.lecciones", "Leccion", "codigo"),
+    "pir": ("app.models.pir", "PirRevision", "codigo"),
+    "subcontractor": ("app.models.enterprise", "Subcontractor", "code"),
+    "portal_feature_request": ("app.models.client_portal", "FeatureRequest", "code"),
+    "portal_change_request": ("app.models.resources", "ChangeRequest", "code"),
+    "portal_uat_session": ("app.models.client_portal", "UATSession", "code"),
+    "internal_charge": ("app.models.clientes_internos", "InternalCharge", "number"),
+}
+
+
+def _columna_de_codigo(entity: str):
+    """(modelo, columna) del código de `entity`, o None si no está registrada.
+
+    Sin `organization_id` en el modelo (p. ej. peticiones del portal, que cuelgan
+    del proyecto) la comprobación de «ocupado» mira toda la tabla: como mucho deja
+    un hueco, nunca repite."""
+    destino = CODIGO_DE_ENTIDAD.get(entity.split(":", 1)[0])
+    if not destino:
+        return None
+    try:
+        import importlib
+        modelo = getattr(importlib.import_module(destino[0]), destino[1])
+        return modelo, getattr(modelo, destino[2])
+    except (ImportError, AttributeError):
+        logger.warning("numbering: no se encuentra el código de %s (%s)", entity, destino)
+        return None
+
+
+def _consulta_de_la_empresa(db: Session, modelo, org_id: Optional[str], *entidades):
+    q = db.query(*entidades)
+    if hasattr(modelo, "organization_id"):
+        q = q.filter(modelo.organization_id.is_(None) if org_id is None else modelo.organization_id == org_id)
+    return q
+
+
+def _maximo_usado(db: Session, entity: str, org_id: Optional[str], prefijo_completo: str) -> int:
+    """El mayor número final de los códigos de la empresa que empiezan por el prefijo."""
+    destino = _columna_de_codigo(entity)
+    if destino is None:
+        return 0
+    modelo, col = destino
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        codigos = _consulta_de_la_empresa(db, modelo, org_id, col).filter(col.like(f"{prefijo_completo}%"))
+        return maximo_numerico(c for (c,) in codigos)
+
+
+def _codigo_usado(db: Session, entity: str, org_id: Optional[str], codigo: str) -> bool:
+    destino = _columna_de_codigo(entity)
+    if destino is None:
+        return False
+    modelo, col = destino
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        return _consulta_de_la_empresa(db, modelo, org_id, col).filter(col == codigo).first() is not None
+
+
+_CAMPOS_DE_SERIE = ("prefix", "suffix", "separator", "include_year", "padding", "reset_yearly")
+
+
+def _numerar(db: Session, entidad: str, org_id: Optional[str], *, defectos: dict, maximo, existe,
+             year_separator: str = "") -> str:
+    """LA numeración común (D-05, 30-11-2026). Todas las demás son envoltorios.
+
+    - Secuencia por (empresa, entidad) en `numbering_sequences`, bloqueada hasta el
+      commit (`FOR UPDATE` en PostgreSQL): dos altas a la vez no sacan el mismo número.
+    - Se crea con la configuración heredada (secuencia antigua sin empresa) o los
+      `defectos`; si ya existe, manda la configurada por la empresa (prefijo,
+      separador, relleno, sufijo, año y reinicio anual).
+    - Al crearse arranca en el MAYOR número ya usado de esa entidad en la empresa
+      (`maximo(prefijo_completo)`; con año en el código no, lo resuelve el salto).
+    - Salta cualquier código ya ocupado (`existe(codigo)`): filas a mano, semillas,
+      importaciones o códigos de antes de existir la secuencia.
+    """
+    current_year = _current_year(db, org_id)
+    sequence = _lock_sequence(db, entidad, org_id)
+    if not sequence:
+        base = _heredada(db, entidad, org_id)
+        campos = {k: getattr(base, k) for k in _CAMPOS_DE_SERIE} if base else dict(defectos)
+        inicial = int(base.current_value or 0) if base else 0
+        if not campos.get("include_year"):
+            prefijo_completo = f"{campos.get('prefix') or ''}{campos.get('separator') or ''}" if campos.get("prefix") else ""
+            inicial = max(inicial, int(maximo(prefijo_completo) or 0))
+        try:
+            with db.begin_nested():
+                db.add(NumberingSequence(
+                    organization_id=org_id, entity=entidad, current_value=inicial,
+                    last_reset_year=(base.last_reset_year if base else
+                                     (current_year if campos.get("reset_yearly") else None)),
+                    **campos,
+                ))
+                db.flush()
+        # Otra transaccion la ha creado a la vez: se usa la suya.
+        except IntegrityError:
+            pass
+        sequence = _lock_sequence(db, entidad, org_id)
+
+    if not sequence:
+        raise RuntimeError(f"No se pudo inicializar la secuencia '{entidad}'")
+
+    if sequence.reset_yearly and sequence.last_reset_year != current_year:
+        sequence.current_value = 0
+        sequence.last_reset_year = current_year
+
+    sequence.current_value = int(sequence.current_value or 0) + 1
+    code = _render_sequence(sequence, sequence.current_value, current_year, year_separator=year_separator)
+    while existe(code):
+        sequence.current_value += 1
+        code = _render_sequence(sequence, sequence.current_value, current_year, year_separator=year_separator)
+    sequence.example = code
+    db.flush()
+    return code
+
+
 def next_numbered_code(
     db: Session,
     entity: str,
@@ -100,45 +239,18 @@ def next_numbered_code(
     reset_yearly: bool = False,
     year_separator: str = "",
 ) -> str:
+    """El siguiente código de `entity` en la empresa de la sesión (envoltorio de `_numerar`).
+
+    El máximo y los códigos ocupados se buscan en la tabla de `CODIGO_DE_ENTIDAD`."""
     org_id = _org(db)
-    current_year = _current_year(db, org_id)
-    sequence = _lock_sequence(db, entity, org_id)
-
-    if not sequence:
-        base = _heredada(db, entity, org_id)
-        try:
-            with db.begin_nested():
-                db.add(NumberingSequence(
-                    organization_id=org_id,
-                    entity=entity,
-                    prefix=base.prefix if base else prefix,
-                    suffix=base.suffix if base else suffix,
-                    separator=base.separator if base else separator,
-                    include_year=base.include_year if base else include_year,
-                    padding=base.padding if base else padding,
-                    current_value=int(base.current_value or 0) if base else 0,
-                    reset_yearly=base.reset_yearly if base else reset_yearly,
-                    last_reset_year=(base.last_reset_year if base else
-                                     (current_year if reset_yearly else None)),
-                ))
-                db.flush()
-        # Otra transaccion la ha creado a la vez: se usa la suya.
-        except IntegrityError:
-            pass
-        sequence = _lock_sequence(db, entity, org_id)
-
-    if not sequence:
-        raise RuntimeError(f"No se pudo inicializar la secuencia '{entity}'")
-
-    if sequence.reset_yearly and sequence.last_reset_year != current_year:
-        sequence.current_value = 0
-        sequence.last_reset_year = current_year
-
-    sequence.current_value = int(sequence.current_value or 0) + 1
-    code = _render_sequence(sequence, sequence.current_value, current_year, year_separator=year_separator)
-    sequence.example = code
-    db.flush()
-    return code
+    return _numerar(
+        db, entity, org_id,
+        defectos={"prefix": prefix, "suffix": suffix, "separator": separator, "include_year": include_year,
+                  "padding": padding, "reset_yearly": reset_yearly},
+        maximo=lambda prefijo_completo: _maximo_usado(db, entity, org_id, prefijo_completo),
+        existe=lambda codigo: _codigo_usado(db, entity, org_id, codigo),
+        year_separator=year_separator,
+    )
 
 
 # ── Numeración segura con semilla (auditoría 22-11-2026, «numeraciones con carrera») ──
@@ -161,28 +273,27 @@ def maximo_numerico(codigos) -> int:
 
 
 def siguiente_codigo(db: Session, entidad: str, *, prefijo: str, relleno: int,
-                     maximo_existente, org_id: Optional[str] = None) -> str:
-    """`{prefijo}{n:0relleno}` con `n` de una secuencia bloqueada hasta el commit.
+                     maximo_existente=None, org_id: Optional[str] = None, existe=None) -> str:
+    """`{prefijo}{n:0relleno}` por la numeración común (`_numerar`).
 
-    `maximo_existente()` solo se llama al crear la secuencia (la primera vez).
-    `org_id`: la empresa de la secuencia (por defecto, la de la sesión).
+    `maximo_existente()` (opcional) solo se llama al crear la secuencia; si no se
+    da, el de la tabla de `CODIGO_DE_ENTIDAD`. `org_id`: la empresa de la
+    secuencia (por defecto, la de la sesión). `existe(codigo)` (opcional): si no
+    se da, se mira en la tabla de `CODIGO_DE_ENTIDAD` (la entidad hasta el primer
+    «:»). Un código ocupado se salta en vez de chocar con el único.
     """
     org = org_id if org_id is not None else _org(db)
-    secuencia = _lock_sequence(db, entidad, org)
-    if secuencia is None:
-        try:
-            with db.begin_nested():
-                db.add(NumberingSequence(organization_id=org, entity=entidad, prefix=prefijo, suffix="",
-                                         separator="", include_year=False, padding=relleno,
-                                         current_value=int(maximo_existente() or 0), reset_yearly=False))
-                db.flush()
-        except IntegrityError:
-            pass  # otra transacción la ha creado a la vez: se usa la suya
-        secuencia = _lock_sequence(db, entidad, org)
-    if secuencia is None:
-        raise RuntimeError(f"No se pudo inicializar la secuencia '{entidad}'")
-    secuencia.current_value = int(secuencia.current_value or 0) + 1
-    codigo = f"{prefijo}{str(secuencia.current_value).zfill(relleno)}"
-    secuencia.example = codigo
-    db.flush()
-    return codigo
+    clave = entidad.split(":", 1)[0]
+
+    def _maximo(_prefijo_completo: str) -> int:
+        if maximo_existente is not None:
+            return int(maximo_existente() or 0)
+        return _maximo_usado(db, clave, org, prefijo)
+
+    return _numerar(
+        db, entidad, org,
+        defectos={"prefix": prefijo, "suffix": "", "separator": "", "include_year": False,
+                  "padding": relleno, "reset_yearly": False},
+        maximo=_maximo,
+        existe=existe or (lambda codigo: _codigo_usado(db, clave, org, codigo)),
+    )

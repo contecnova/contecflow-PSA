@@ -88,19 +88,9 @@
 /* Calendario */
 .plan-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
 .plan-cal__cab { font-size: var(--text-xs); color: var(--text-3); text-align: center; padding: var(--space-1) 0; }
-.plan-cal__dia {
-  min-height: 84px;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-3);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
+.plan-cal__dia { min-height: 84px; min-width: 0; /* 30-11-2026: el día es una tarjeta del kit dentro de otra (.ds-card--inset), como el de Calendario */ }
 .plan-cal__dia--fuera { opacity: 0.45; }
-.plan-cal__dia--hoy { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.plan-cal__dia--hoy { border-color: var(--accent); background: var(--accent-muted); }
 .plan-cal__num { font-size: var(--text-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .plan-cal__dia--hoy .plan-cal__num { color: var(--accent); font-weight: 700; }
 .plan-cal__tarea {

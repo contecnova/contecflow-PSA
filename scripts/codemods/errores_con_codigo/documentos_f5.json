@@ -1,0 +1,24 @@
+{
+ "codigos": {
+  "conocimiento_portal_desactivado": {
+   "es": "Las preguntas a la documentación no están activas en este portal",
+   "en": "Questions about the documentation are not enabled in this portal",
+   "zh": "此门户未启用文档问答"
+  },
+  "documento_descarga_directa_no_permitida": {
+   "es": "Este documento lleva marca de agua: se descarga desde la aplicación con tu sesión, no con un enlace directo",
+   "en": "This document is watermarked: download it from the application with your session, not with a direct link",
+   "zh": "此文档带有水印：请登录后在应用内下载，不能使用直接链接"
+  },
+  "documento_no_es_medio": {
+   "es": "Este documento no es un vídeo ni un audio: no se transcribe",
+   "en": "This document is neither video nor audio: it is not transcribed",
+   "zh": "此文档不是视频或音频：不进行转写"
+  },
+  "transcripcion_desactivada": {
+   "es": "La transcripción de vídeo y audio está desactivada en la empresa",
+   "en": "Video and audio transcription is turned off for the company",
+   "zh": "公司已关闭视频和音频转写"
+  }
+ }
+}

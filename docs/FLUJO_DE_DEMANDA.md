@@ -85,7 +85,7 @@ Medido sobre el código el 22-11-2026.
 | Proyectos | `Project`, `plantillas_de_proyecto` | Ejecución «nuevo proyecto». |
 | Control de cambios | `change_service` (`ChangeRequest`) | Ejecución «a backlog» de un proyecto existente: CR aprobada por quien decidió de verdad. |
 | Documentos | `Document`, `DocumentVersion`, `s3_service.file_storage`, antivirus | Repositorio documental del expediente, etiquetado por fase. |
-| PDF / PPTX | `reportlab`, `_pdf_marca`, `python-pptx==1.0.2` (ya en `requirements.txt`) | Executive Summary del comité. |
+| PDF / PPTX | `reportlab`, `_pdf_marca`, `python-pptx==1.0.2` (ya en `requirements.txt`) | Executive Summary del comité. Desde el 30-11-2026 en el idioma del usuario (es/en/zh): el de la petición (`Accept-Language`) o, en las acciones al cerrar, el de quien actúa o el de la empresa; rótulos, «Sí/No», estados, decisiones del motor, fechas y números (`textos_de_salida_demanda.py`). Antes, fijos en castellano. La tabla de trazabilidad lleva cabecera y la fase con su nombre. |
 | Auditoría | `audit_log` + cadena (`cadena_auditoria`) | Cada transición se escribe además en el registro general. |
 | Retención y bloqueo legal | `app/db/bloqueo_legal.py` | Tipo nuevo `demand_requests` (expedientes cerrados). |
 | Informe de cumplimiento | `informe_de_cumplimiento.py` | 3 controles nuevos (bypass de comité, estancadas, decisiones sin justificación). |

@@ -27,9 +27,7 @@ Lo que hace falta para seguir un presupuesto aprobado mes a mes:
 """
 from __future__ import annotations
 
-import csv
 from app.core.celdas_seguras import neutralizar_formula
-import io
 import json
 from datetime import date, datetime, timezone
 from typing import Optional
@@ -422,14 +420,16 @@ def exportar_csv(db: Session, b: Budget) -> str:
     comp = comprometido_mensual(db, b)
     prev = prevision_por_mes(b, meses, plan, real, cerrados)
     tipos = sorted({t for d in list(plan.values()) + list(real.values()) + list(comp.values()) for t in d})
-    buf = io.StringIO()
-    w = csv.writer(buf, quoting=csv.QUOTE_ALL)
-    w.writerow(["mes", "tipo", "plan", "real", "comprometido", "prevision", "cerrado"])
+    filas = []
     for m in meses:
         for t in tipos:
-            w.writerow([neutralizar_formula(m), neutralizar_formula(t), *(f"{d.get(m, {}).get(t, 0):.2f}" for d in (plan, real, comp, prev)),
+            filas.append([neutralizar_formula(m), neutralizar_formula(t), *(f"{d.get(m, {}).get(t, 0):.2f}" for d in (plan, real, comp, prev)),
                         "si" if m in cerrados else "no"])
-    return buf.getvalue()
+    # Todo entre comillas (como siempre). Texto ya neutralizado arriba; los importes son texto con
+    # signo, que el común no debe marcar como fórmula.
+    from app.services.analitica.salida.exportar import csv_texto
+    return csv_texto(["mes", "tipo", "plan", "real", "comprometido", "prevision", "cerrado"], filas,
+                     entrecomillar=True, neutralizar=False)
 
 
 # ── Pedidos y control presupuestario ──────────────────────────────────────────

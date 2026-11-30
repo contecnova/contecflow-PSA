@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -6,7 +6,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.services import risk_service
 from app.services.risk_scoring import risk_level, risk_score
 from app.services.risk_service import (

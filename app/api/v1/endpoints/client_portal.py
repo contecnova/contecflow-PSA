@@ -10,7 +10,7 @@
 Client Portal API – external-facing endpoints for client users.
 Authentication uses separate JWT tokens for ClientUser entities.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Body, Request, Response, Cookie
+from fastapi import APIRouter, Depends, Query, Header, Body, Request, Response, Cookie
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import date
@@ -104,7 +104,7 @@ def get_current_client(
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
 
 
-from pydantic import Field, EmailStr, field_validator
+from pydantic import Field, EmailStr
 from app.schemas._enlaces import EnlaceSeguro  # auditoría 22-11-2026: solo http(s)
 
 class ClientLoginIn(BaseModel):
@@ -822,6 +822,52 @@ def portal_wiki_page_detail(page_id: str, lang: Optional[str] = Query(None, max_
                              [b for b in pagina["content"] if isinstance(b, dict) and b.get("type") != "code"],
                              ("content",), idioma)
     return APIResponse.ok(data=pagina)
+
+
+# ── Preguntar a la documentación (gestor documental F5, docs/DOCUMENTOS.md §27.1) ──
+# Solo lo publicado para ESTE cliente (KB pública, wiki del portal y documentos del portal de sus
+# proyectos), con los permisos aplicados ANTES de ordenar por similitud; nada interno; D6 igual que
+# en el resto del índice. Canal `portal`, auditado y con hueco de la KB si no hay respuesta.
+
+class _PreguntaPortalIn(BaseModel):
+    pregunta: str = Field(..., min_length=1, max_length=2000)
+    lang: Optional[str] = Field(None, max_length=16)
+
+
+class _ValoracionPortalIn(BaseModel):
+    valor: int = Field(..., ge=-1, le=1)
+    comentario: Optional[str] = Field(None, max_length=2000)
+
+
+@router.get("/conocimiento/estado", summary="¿Puede preguntar este cliente a la documentación?")
+def portal_conocimiento_estado(db: Session = Depends(get_db), current_client=Depends(get_current_client)):
+    from app.services.conocimiento import portal as _conocimiento_portal
+    return APIResponse.ok(data={"activo": _conocimiento_portal.activo(db, current_client.organization_id)})
+
+
+@router.post("/conocimiento/preguntar", summary="Pregunta con cita sobre lo publicado para el cliente")
+@limiter.limit("20/minute")
+def portal_conocimiento_preguntar(request: Request, payload: _PreguntaPortalIn, db: Session = Depends(get_db),
+                                  current_client=Depends(get_current_client)):
+    from app.services.conocimiento import portal as _conocimiento_portal
+    return APIResponse.ok(data=_conocimiento_portal.preguntar_portal(db, current_client, payload.pregunta,
+                                                                     lang=payload.lang))
+
+
+@router.get("/conocimiento/preguntas", summary="Mis preguntas a la documentación (portal)")
+def portal_conocimiento_preguntas(page: int = Query(1, ge=1, le=10_000), db: Session = Depends(get_db),
+                                  current_client=Depends(get_current_client)):
+    from app.services.conocimiento import portal as _conocimiento_portal
+    r = _conocimiento_portal.mis_preguntas(db, current_client, pagina=page)
+    return APIListResponse.ok(items=r["items"], total=r["total"])
+
+
+@router.post("/conocimiento/preguntas/{pregunta_id}/valorar", summary="Valorar una respuesta (portal)")
+def portal_conocimiento_valorar(pregunta_id: str, payload: _ValoracionPortalIn, db: Session = Depends(get_db),
+                                current_client=Depends(get_current_client)):
+    from app.services.conocimiento import portal as _conocimiento_portal
+    return APIResponse.ok(data=_conocimiento_portal.valorar(db, current_client, pregunta_id, payload.valor,
+                                                            payload.comentario))
 
 
 # ── Surveys ───────────────────────────────────────────────────────────────────

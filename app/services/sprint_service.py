@@ -54,9 +54,22 @@ def list_sprints_for_project(
 
 
 def get_next_sprint_number(db: Session, project_id: str) -> int:
-    return (
-        db.query(func.max(Sprint.number)).filter(Sprint.project_id == project_id).scalar() or 0
-    ) + 1
+    """El número del siguiente sprint del proyecto (1, 2, 3…).
+
+    D-05 (30-11-2026): por la numeración común (secuencia bloqueada por proyecto,
+    que arranca en el mayor número ya usado y salta los ocupados). Antes
+    `max(number)+1`: dos sprints creados a la vez sacaban el mismo número."""
+    from app.services.numbering import siguiente_codigo
+
+    def _maximo() -> int:
+        return db.query(func.max(Sprint.number)).filter(Sprint.project_id == project_id).scalar() or 0
+
+    def _existe(codigo: str) -> bool:
+        return db.query(Sprint.id).filter(Sprint.project_id == project_id,
+                                          Sprint.number == int(codigo)).first() is not None
+
+    return int(siguiente_codigo(db, f"sprint:{project_id}"[:50], prefijo="", relleno=1,
+                                maximo_existente=_maximo, existe=_existe))
 
 
 def create_sprint(db: Session, sprint: Sprint) -> None:

@@ -29,6 +29,7 @@ import { estadoDeCarga } from '../utils/umbrales'
 import { STALE_5_MIN_MS } from '../constants/timings'
 import './ResourcesPage.css'
 import { useRolesReales } from '../hooks/useRolesReales'
+import type { Resource } from '../services/api/tipos'
 
 type T = ReturnType<typeof useAppT>
 
@@ -159,29 +160,7 @@ function BurnoutMonitorTab() {
   )
 }
 
-interface ResourceUser {
-  id?: string
-  full_name?: string
-  job_title?: string
-  department?: string
-  role?: string
-  email?: string
-  hourly_rate?: number | string | null
-  weekly_capacity_hours?: number | string
-  /** Proveedor si es un recurso externo (rol `subcontractor`). */
-  external_company?: string | null
-}
-type Resource = {
-  [key: string]: unknown
-  user?: ResourceUser
-  full_name?: string
-  job_title?: string
-  department?: string
-  current_load_pct?: number
-  hours_this_week?: number
-  active_projects?: number
-  hourly_rate?: number | string | null
-}
+// D-37 (duplicados, 30-11-2026): `Resource` y `ResourceUser` viven en services/api/tipos.
 
 /** 19-11-2026: bandas de carga de la empresa (`estadoDeCarga`, utils/umbrales); antes 100/85/60 aquí. */
 const TONO_DE_ESTADO = { sobrecargado: 'danger', alto: 'warning', ocupado: 'accent', disponible: 'success' } as const

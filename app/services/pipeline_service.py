@@ -13,7 +13,6 @@ from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.user import User
 from app.services.numbering import next_numbered_code
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

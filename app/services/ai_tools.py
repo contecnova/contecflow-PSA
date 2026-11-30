@@ -41,10 +41,8 @@ import json
 import logging
 from dataclasses import dataclass, field
 
-import httpx
-
-from app.core.config import settings
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.ai_provider_service.clientes import cabeceras_de, destino_de
 
 _logger = logging.getLogger("ai_tools")
 
@@ -229,11 +227,7 @@ def _turno_anthropic(api_key, modelo, mensajes, system, herramientas, max_tokens
     }
     if system:
         cuerpo["system"] = system
-    datos = _post(
-        f"{settings.ANTHROPIC_API_URL.rstrip('/')}/messages", cuerpo,
-        {"x-api-key": api_key, "anthropic-version": "2023-06-01",
-         "content-type": "application/json"},
-        "Anthropic")
+    datos = _post(destino_de("anthropic"), cuerpo, cabeceras_de("anthropic", api_key), "Anthropic")
 
     bloques = datos.get("content", [])
     texto = "".join(b.get("text", "") for b in bloques if b.get("type") == "text")
@@ -245,9 +239,7 @@ def _turno_anthropic(api_key, modelo, mensajes, system, herramientas, max_tokens
 
 
 def _turno_openai(base_url, api_key, modelo, mensajes, system, herramientas, max_tokens):
-    destino = (base_url or "").rstrip("/")
-    if not destino.endswith("/chat/completions"):
-        destino += "/chat/completions"
+    destino = destino_de("openai", base_url=base_url)
 
     todos = ([{"role": "system", "content": system}] if system else []) + list(mensajes)
     cuerpo = {
@@ -255,9 +247,7 @@ def _turno_openai(base_url, api_key, modelo, mensajes, system, herramientas, max
         "tools": herramientas_para("openai", herramientas),
         "tool_choice": "auto",
     }
-    datos = _post(destino, cuerpo,
-                  {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                  "OpenAI-compatible")
+    datos = _post(destino, cuerpo, cabeceras_de("openai", api_key), "OpenAI-compatible")
 
     mensaje = datos.get("choices", [{}])[0].get("message", {})
     llamadas = []
@@ -276,7 +266,7 @@ def _turno_openai(base_url, api_key, modelo, mensajes, system, herramientas, max
 
 
 def _turno_gemini(api_key, modelo, mensajes, system, herramientas, max_tokens):
-    url = f"{settings.GEMINI_API_URL}/models/{modelo}:generateContent"   # M43: clave en cabecera
+    url = destino_de("gemini", modelo=modelo)   # M43: clave en cabecera (`cabeceras_de`)
     cuerpo = {
         "contents": mensajes,
         "tools": herramientas_para("gemini", herramientas),
@@ -288,7 +278,7 @@ def _turno_gemini(api_key, modelo, mensajes, system, herramientas, max_tokens):
         # confunde al modelo sobre de quién es cada parte.
         cuerpo["system_instruction"] = {"parts": [{"text": system}]}
 
-    datos = _post(url, cuerpo, {"Content-Type": "application/json", "x-goog-api-key": api_key}, "Gemini")
+    datos = _post(url, cuerpo, cabeceras_de("gemini", api_key), "Gemini")
 
     partes = (datos.get("candidates", [{}])[0].get("content", {}).get("parts", []))
     texto = "".join(p.get("text", "") for p in partes if "text" in p)
@@ -309,14 +299,12 @@ def _turno_gemini(api_key, modelo, mensajes, system, herramientas, max_tokens):
 
 
 def _post(url: str, cuerpo: dict, cabeceras: dict, quien: str) -> dict:
-    from app.services.ai_provider_service import espera_de_ia
-    # 22-11-2026 (02, ai_tools «sin SSRF»): misma puerta que el chat normal:
-    # destino de plataforma o guardia SSRF con comprobación de la IP conectada.
-    from app.services.ai_provider_service.clientes import _cuerpo, _http
-    resp = _http("POST", url, json=cuerpo, headers=cabeceras, timeout=espera_de_ia("AI_AGENT_TURN_TIMEOUT_SECONDS"))
-    if resp.status_code != 200:
-        raise ConnectionError(f"{quien} {resp.status_code}: {_cuerpo(resp, 200)}")
-    return resp.json()
+    # 22-11-2026 (02, ai_tools «sin SSRF»): misma puerta que el chat normal.
+    # D-30 (DUPLICADOS.md, 30-11-2026): y el mismo POST, destino y cabeceras
+    # (`clientes.post_json`, `destino_de`, `cabeceras_de`); aquí solo queda el
+    # tiempo de espera propio de un turno del agente.
+    from app.services.ai_provider_service.clientes import post_json
+    return post_json(url, cuerpo, cabeceras, quien, "AI_AGENT_TURN_TIMEOUT_SECONDS")
 
 
 def _json_o_vacio(bruto) -> dict:

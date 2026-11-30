@@ -125,11 +125,16 @@ class Task(Base):
     # (que itera self.imputations) en list_tasks. Un único IN-load reemplaza N queries.
     imputations = relationship("Imputation", back_populates="task", lazy="selectin")
     # audit #56-57: comments también se serializa en TaskOut → mismo patrón N+1 en listados.
+    # D-02 (30-11-2026, migración 229): un solo hilo por tarea, `threaded_comments`
+    # (`entity_type = "task"`). `task_comments` ya no existe; sus filas se copiaron con los
+    # mismos ids. Solo lectura: se escribe con `ThreadedComment(...)`; al borrar la tarea,
+    # `app.models.epics` limpia su hilo (no hay clave ajena polimórfica).
     comments = relationship(
-        "TaskComment",
-        back_populates="task",
-        cascade="all, delete-orphan",
-        order_by="TaskComment.created_at",
+        "ThreadedComment",
+        primaryjoin="and_(foreign(ThreadedComment.entity_id) == Task.id, "
+                    "ThreadedComment.entity_type == 'task', ThreadedComment.is_active == True)",
+        order_by="ThreadedComment.created_at",
+        viewonly=True,
         lazy="selectin",
     )
 
@@ -157,21 +162,5 @@ class Task(Base):
         return f"<Task {self.code}: {self.title[:40]}>"
 
 
-class TaskComment(Base):
-    """Comentario textual asociado a una tarea, escrito por un usuario."""
-    __tablename__ = "task_comments"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    is_active = Column(Boolean, default=True, nullable=False, server_default="1", index=True)  # audit #36 soft-delete
-    task_id = Column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
-    author_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    content = Column(Text, nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-
-    task = relationship("Task", back_populates="comments")
-    author = relationship("User")
-
-    def __repr__(self) -> str:
-        return f"<TaskComment id={self.id!r} task_id={self.task_id!r}>"
+# `TaskComment` (`task_comments`) ya no existe: D-02, migración 229. Los comentarios de una
+# tarea son `ThreadedComment` con `entity_type = "task"` (`Task.comments`).

@@ -16,7 +16,7 @@ governance       — AI Governance Dashboard
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.formato_regional import instruccion_de_idioma_para
 from app.core.config import settings
-from fastapi import APIRouter, Depends, HTTPException, Query, Body
+from fastapi import APIRouter, Depends, Query, Body
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -294,14 +294,17 @@ def chat(
     # Guardar respuesta
     latency = int((time.time() - t0) * 1000)
     message_id = None
+    kb = getattr(conv, "fuentes_kb", None) or {}
+    # F5 del gestor documental (§27.4): citas [n] del índice común que la respuesta usa; 30-11-2026
+    # (§27.4.1): también se guardan en el mensaje (sin extracto) para recuperarlas del historial.
+    citas = _svc.citas_usadas_en(assistant_text, kb.get("citas") or [])
     try:
         if conv is not None:
             message_id = _svc.persist_chat_response(db, conv.id, current_user.id, payload.message, assistant_text,
-                                                    latency)
+                                                    latency, citas=citas)
     except Exception as e:
         _logger.error("persist_chat_response failed (non-blocking): %s", e, exc_info=True)
 
-    kb = getattr(conv, "fuentes_kb", None) or {}
     return APIResponse.ok(data={
         "conversation_id": conv.id if conv is not None else None,
         "message": assistant_text,
@@ -311,6 +314,7 @@ def chat(
         "message_id": message_id,
         "sources": kb.get("sources", []),
         "correction_applied": bool(kb.get("correction")),
+        "citas": citas,
     })
 
 
@@ -590,6 +594,10 @@ def _emitir_bucle_del_agente(_db, instruccion: str, system: str, auto_approve: b
     pasos_hechos: list = []
     paso = 0
     MAX_PASOS = 20
+    # F5 del gestor documental (docs/DOCUMENTOS.md §27.4): las citas de documentos de toda la
+    # ejecución en una sola serie (se guarda en la sesión, que vive lo que dura el flujo SSE).
+    from app.services.ai_chat.tool_execution.documentos import abrir_serie
+    abrir_serie(_db)
 
     while paso < MAX_PASOS:
         # Revisión 2026-11: gobernado (tope diario y registro de uso), no directo.

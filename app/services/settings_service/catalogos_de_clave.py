@@ -70,10 +70,10 @@ def _modelo(nombre: str):
 
 def _sembrar(db: Session, nombre: str) -> None:
     modelo, valores, _ = CATALOGOS[nombre]
-    if db.query(modelo).count() == 0:
-        for i, (value, label, color) in enumerate(valores):
-            db.add(modelo(value=value, label=label, color=color, sort_order=i))
-        db.commit()
+    # 30-11-2026 (multitenant.md §7.5): los valores de fábrica son globales, nunca de la empresa que abre.
+    from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
+    sembrar_globales_si_faltan(db, modelo, ({"value": value, "label": label, "color": color, "sort_order": i}
+                                            for i, (value, label, color) in enumerate(valores)))
 
 
 def listar(db: Session, nombre: str) -> list:

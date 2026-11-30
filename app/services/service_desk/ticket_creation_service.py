@@ -43,35 +43,14 @@ def _emit_ticket_created_metric(ticket: Ticket) -> None:
         logger.debug("_v: fallo best-effort ignorado", exc_info=True)
 
 
-def _semantic_assignee_if_enabled(db: Session, ticket: Ticket, candidate_user_ids: list[str]) -> str | None:
-    """Return semantic suggestion when enabled by SemConfig; else None.
-
-    This preserves semantic engine value without replacing the ML routing fallback.
-    """
-    try:
-        from app.models.semantic_engine import SemConfig
-        from app.services.semantic_classifier import SemanticAssigner
-
-        cfg = db.query(SemConfig).first()
-        if not cfg or not bool(getattr(cfg, "auto_assign_tickets", False)):
-            return None
-
-        priority = str(ticket.priority.value) if hasattr(ticket.priority, "value") else str(ticket.priority or "medium")
-        suggestion = SemanticAssigner(db).suggest_for_ticket(
-            ticket.title or "",
-            ticket.description or "",
-            candidate_user_ids,
-            priority=priority,
-        )
-        suggested = suggestion.get("suggested_user_id")
-        if suggested and suggested in set(candidate_user_ids):
-            # 23-11-2026: se registra (pendiente) en `_finalizar_asignacion`, ya con id.
-            ticket._sugerencia_semantica = suggestion
-            return suggested
-    except Exception:
-        logger.warning("_semantic_assignee_if_enabled: excepcion ignorada", exc_info=True)
-        return None
-    return None
+# D-14 (duplicados, 30-11-2026): la eleccion de agente vive en `asignacion.py`
+# (un orquestador para el alta, el boton de auto-asignar, la recomendacion y la
+# explicacion). Se conservan los nombres de antes para quien los importe.
+from app.services.service_desk.asignacion import (  # noqa: E402
+    candidatos as _candidatos_de_asignacion,
+    registrar_sugerencia_semantica as _registrar_sugerencia_semantica,
+    sugerencia_semantica as _semantic_assignee_if_enabled,  # noqa: F401 - nombre de antes
+)
 
 
 # ── Asignación automática de un ticket nuevo ─────────────────────────────────
@@ -127,71 +106,10 @@ def _finalizar_asignacion(db: Session, ticket: Ticket) -> None:
     _registrar_sugerencia_semantica(db, ticket)
 
 
-def _registrar_sugerencia_semantica(db: Session, ticket: Ticket) -> None:
-    """La IA eligió al agente: `SemAssignment` pendiente (23-11-2026). No confirma.
-
-    Se confirma si ese agente lo resuelve y se rechaza si se reasigna
-    (`semantic_engine_service`). Antes los tickets no dejaban rastro y la
-    precisión del motor solo contaba tareas.
-    """
-    sugerencia = getattr(ticket, "_sugerencia_semantica", None)
-    if not sugerencia or ticket.assigned_to_user_id != sugerencia.get("suggested_user_id"):
-        return
-    try:
-        from app.services.semantic_engine_service import registrar_sugerencia_automatica
-        registrar_sugerencia_automatica(db, item_type="ticket", item_id=ticket.id, item_title=ticket.title,
-                                        sugerencia=sugerencia)
-    except Exception:
-        logger.warning("No se pudo registrar la sugerencia de la IA del ticket %s", ticket.id, exc_info=True)
-
-
-def _candidatos_de_asignacion(db: Session, ticket: Ticket) -> list:
-    """Los agentes elegibles para este ticket.
-
-    Si hay grupo, sus miembros. Si no, TODOS los agentes del service desk,
-    deduplicados por usuario: una persona en tres grupos apareceria tres veces y
-    el modelo de enrutado la ponderaria el triple.
-    """
-    from app.models.service_desk import AgentGroup, AgentGroupMember
-
-    # Auditoria 2026-11-22 (A-SD5): sin empresa (buzon o secreto de correo
-    # global, Slack sin vincular, worker) `query(AgentGroupMember).all()`
-    # devolvia los agentes de TODAS las empresas. Ahora solo los de los grupos
-    # de la empresa del ticket; sin empresa, nadie (queda en la cola).
-    org_id = ticket.organization_id or db.info.get("organization_id")
-    if not org_id:
-        return []
-    base = (db.query(AgentGroupMember)
-            .join(AgentGroup, AgentGroup.id == AgentGroupMember.group_id)
-            .filter(AgentGroup.organization_id == org_id))
-    if ticket.assigned_group_id:
-        return base.filter(AgentGroupMember.group_id == ticket.assigned_group_id).all()
-
-    vistos: set[str] = set()
-    miembros = []
-    for m in base.all():
-        if m.user_id in vistos:
-            continue
-        vistos.add(m.user_id)
-        miembros.append(m)
-    return miembros
-
-
 def _elegir_agente(db: Session, ticket: Ticket, miembros: list):
-    """El agente elegido, o None si no se puede decidir.
-
-    Se intenta primero el clasificador semantico y despues el modelo de
-    enrutado. El orden importa: el semantico mira el CONTENIDO del ticket y solo
-    responde cuando esta habilitado y seguro, asi que cuando responde es la
-    respuesta mejor informada.
-    """
-    from app.services.service_desk.ml_routing_service import predict_best_agent
-
-    candidatos = [m.user_id for m in miembros if getattr(m, "user_id", None)]
-    return (
-        _semantic_assignee_if_enabled(db, ticket, candidatos)
-        or predict_best_agent(db, ticket, miembros)
-    )
+    """El agente elegido (semantico y, si no, enrutado), o None. Ver `asignacion.elegir`."""
+    from app.services.service_desk.asignacion import elegir
+    return elegir(db, ticket, miembros)["user_id"]
 
 
 def _auto_assign_ticket_on_create(db: Session, ticket: Ticket) -> None:

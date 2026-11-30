@@ -1,5 +1,5 @@
 """Service Desk — Miscellaneous subdomain router (catalog, groups, problems, announcements, routing, changes, major incidents, assets, status page)."""
-from fastapi import APIRouter, Depends, Query, Body, Response, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, Body, Response, Request
 from app.core.deps import get_portal_client_or_user, requiere_capacidad
 from app.services.service_desk.portal_auth_service import Lector
 from sqlalchemy.orm import Session
@@ -393,6 +393,17 @@ def assess_change_risk(change_id: str, db: Session = Depends(get_db), current_us
         logger.debug("assess_change_risk: excepcion ignorada", exc_info=True)
         impacted = []
 
+    # D-14 (duplicados, 30-11-2026): una sola puntuacion de riesgo. Se calcula y
+    # guarda con la del CAB (`score_and_persist`: puntuacion, informe de
+    # impacto y ventana) y la IA anade su lectura encima. Antes la IA escribia
+    # su propia cifra en `auto_risk_score` y machacaba el informe de impacto del
+    # CAB en `impact_analysis_json` con su JSON.
+    from app.services.service_desk.change_impact_service import score_and_persist
+    informe = score_and_persist(db, cr.id)
+    riesgo = None
+    if isinstance(informe, dict) and "error" not in informe:
+        riesgo = {"score": informe.get("risk_score"), "risk_label": informe.get("risk_label"),
+                  "components": informe.get("risk_components") or {}}
     assessment = assess_change_risk_ai(
         db,
         title=cr.title,
@@ -402,10 +413,12 @@ def assess_change_risk(change_id: str, db: Session = Depends(get_db), current_us
         rollback_plan=cr.rollback_plan or "",
         user_id=current_user.id,
         organization_id=cr.organization_id,
+        riesgo=riesgo,
     )
 
-    cr.auto_risk_score = float(assessment.get("risk_score", 0) or 0)
-    cr.impact_analysis_json = json.dumps(assessment)
+    if isinstance(informe, dict) and "error" not in informe:
+        informe["ai_assessment"] = assessment
+        cr.impact_analysis_json = json.dumps(informe)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"change_id": cr.id, "assessment": assessment})
 

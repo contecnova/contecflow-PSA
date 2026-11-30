@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **743 campos de `Settings`** (30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental).
+Total medido: **755 campos de `Settings`** (30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -566,6 +566,9 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `DOCUMENTOS_CLASIFICACION_POR_DEFECTO` | `interno` | Gestor documental — clasificación de lo que no la indica (`publico`, `interno`, `confidencial`, `restringido`; D6) |
 | `CONOCIMIENTO_MAX_CLASIF_EXTERNA` | `interno` | Gestor documental — clasificación más alta que puede salir a un proveedor de IA externo (resumen con IA; el índice de F2) |
 | `DOCUMENTOS_MARCA_DESDE` | `confidencial` | Gestor documental — desde qué clasificación efectiva sale la marca de agua en la vista previa y en las descargas PDF (docs/DOCUMENTOS.md §26.7) |
+| `DOCUMENTOS_MARCA_SIN_CONVERSOR` | `entregar` | Gestor documental F5 — imagen u ofimática que debe ir marcada y no se puede marcar: `entregar` (sin marca, avisado y auditado) o `bloquear` (409) (docs/DOCUMENTOS.md §27.3) |
+| `DOCUMENTOS_CONVERSOR_OFIMATICA` | `soffice` | Gestor documental F5 — binario de LibreOffice para pasar la ofimática a PDF y marcarla (docs/DOCUMENTOS.md §27.3) |
+| `CELERY_COLA_DOCUMENTOS` | `documentos` | Cola Celery propia del gestor y del índice (vacío: la general); el worker la consume con `-Q celery,documentos` (docs/DOCUMENTOS.md §27.5) |
 | `CONOCIMIENTO_VECTORES_PROVEEDOR` | `local` | Índice de documentos — vectores: `local` (modelo de frases) o `ia` (endpoint de vectores del proveedor) (D5) (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_VECTORES_PROVEEDOR_ID` | `''` | Índice de documentos — proveedor de IA para vectores (vacío: el de la empresa) (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_VECTORES_MODELO` | `''` | Índice de documentos — modelo de vectores del proveedor (p. ej. `text-embedding-3-small`) (docs/DOCUMENTOS.md §23) |
@@ -588,6 +591,15 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `CONOCIMIENTO_GASTO_DIARIO_USD` | `0` | Preguntas — tope de gasto diario de IA de la empresa (USD; 0: sin tope propio) (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_TOKENS_MAX` | `1200` | Preguntas — tokens máximos de la respuesta (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_TEMPERATURA` | `0` | Preguntas — temperatura del modelo (0: lo más literal) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_PORTAL_ACTIVO` | `true` | Portal F5 — los clientes preguntan sobre lo publicado para ellos, con cita (docs/DOCUMENTOS.md §27.1) |
+| `CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO` | `5` | Portal F5 — preguntas por minuto de cada usuario del portal |
+| `CONOCIMIENTO_TRANSCRIBIR` | `true` | Medios F5 — transcribir vídeo y audio con el STT propio (docs/DOCUMENTOS.md §27.2) |
+| `CONOCIMIENTO_MEDIO_MB_MAX` | `500` | Medios F5 — los vídeos y audios más grandes no se transcriben (MB) |
+| `CONOCIMIENTO_LOTE_TRANSCRIPCION` | `3` | Medios F5 — transcripciones por pasada de `documentos-transcribir` |
+| `CONOCIMIENTO_STT_URL_LOCAL` | (vacío) | Medios F5 — servidor de transcripción local compatible con OpenAI (`http://host:puerto/v1`; solo cuenta si la dirección es local o privada) |
+| `CONOCIMIENTO_DOCLING` | `false` | Índice F5 — usar docling (extra opcional) con los PDF |
+| `CONOCIMIENTO_TEXTO_POR_IDIOMA` | `es:spanish,en:english,pt:portuguese,fr:french,de:german,it:italian` | Índice F5 — configuración de texto completo de PostgreSQL por idioma (docs/DOCUMENTOS.md §27.4) |
+| `CONOCIMIENTO_NEXUSASSIST_CITAS` | `true` | NexusAssist F5 — responder con citas numeradas del índice común (docs/DOCUMENTOS.md §27.4) |
 | `SCENARIO_CAPACITY_ROLES` | `'pm,team_lead,employee,subcontractor'` | Escenarios — roles cuya capacidad cuenta (separados por comas) |
 | `RISK_WEIGHT_SCHEDULE` | `0.4` | Puntuación de riesgo — peso del calendario (0-1) |
 | `RISK_WEIGHT_BUDGET` | `0.3` | Puntuación de riesgo — peso del presupuesto (0-1) |
@@ -1115,6 +1127,8 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 gru
 | storage | DOCUMENTOS_CLASIFICACION_POR_DEFECTO | str | interno | Gestor documental — clasificación por defecto (D6) | en vivo |
 | storage | CONOCIMIENTO_MAX_CLASIF_EXTERNA | str | interno | Gestor documental — tope de clasificación para la IA externa (D6) | en vivo |
 | storage | DOCUMENTOS_MARCA_DESDE | str | confidencial | Gestor documental — marca de agua desde esta clasificación (F4) | en vivo, por empresa (`app/services/documentos/marca_de_agua.py`) |
+| storage | DOCUMENTOS_MARCA_SIN_CONVERSOR | str | entregar | Gestor documental F5 — sin marca posible: entregar o bloquear | en vivo, por empresa (`marca_de_agua.py`) |
+| storage | DOCUMENTOS_CONVERSOR_OFIMATICA | str | soffice | Gestor documental F5 — binario de LibreOffice | en vivo, por empresa (`marca_de_agua.py`) |
 | conocimiento | CONOCIMIENTO_VECTORES_PROVEEDOR | str | local | Índice de documentos — vectores: `local` (modelo de frases) o `ia` (endpoint de vectores del proveedor) (D5) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
 | conocimiento | CONOCIMIENTO_VECTORES_PROVEEDOR_ID | str | (vacío) | Índice de documentos — proveedor de IA para vectores (vacío: el de la empresa) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
 | conocimiento | CONOCIMIENTO_VECTORES_MODELO | str | (vacío) | Índice de documentos — modelo de vectores del proveedor (p. ej. `text-embedding-3-small`) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
@@ -1137,6 +1151,15 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 gru
 | conocimiento | CONOCIMIENTO_GASTO_DIARIO_USD | float | 0 | Preguntas — tope de gasto diario de IA de la empresa (USD; 0: sin tope propio) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
 | conocimiento | CONOCIMIENTO_TOKENS_MAX | int | 1200 | Preguntas — tokens máximos de la respuesta | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
 | conocimiento | CONOCIMIENTO_TEMPERATURA | float | 0 | Preguntas — temperatura del modelo (0: lo más literal) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_PORTAL_ACTIVO | bool | true | Portal — preguntas a lo publicado | en vivo, por empresa (`conocimiento/portal.py`) |
+| conocimiento | CONOCIMIENTO_PORTAL_PREGUNTAS_POR_MINUTO | int | 5 | Portal — ritmo por usuario del portal | en vivo, por empresa (`conocimiento/portal.py`) |
+| conocimiento | CONOCIMIENTO_TRANSCRIBIR | bool | true | Medios — transcribir vídeo y audio | en vivo, por empresa (`conocimiento/medios.py`) |
+| conocimiento | CONOCIMIENTO_MEDIO_MB_MAX | int | 500 | Medios — tamaño máximo transcrito (MB) | en vivo, por empresa (`conocimiento/medios.py`) |
+| conocimiento | CONOCIMIENTO_LOTE_TRANSCRIPCION | int | 3 | Medios — transcripciones por pasada | en vivo, por empresa (`conocimiento/medios.py`) |
+| conocimiento | CONOCIMIENTO_STT_URL_LOCAL | str | (vacío) | Medios — servidor de transcripción local | en vivo, por empresa (`conocimiento/medios.py`) |
+| conocimiento | CONOCIMIENTO_DOCLING | bool | false | Índice — docling con los PDF | en vivo, por empresa (`fuentes/documento.py`) |
+| conocimiento | CONOCIMIENTO_TEXTO_POR_IDIOMA | str | es:spanish,… | Índice — texto completo por idioma | en vivo, por empresa (`conocimiento/idioma.py`) |
+| conocimiento | CONOCIMIENTO_NEXUSASSIST_CITAS | bool | true | NexusAssist — citas del índice común | en vivo, por empresa (`ai_chat/core_service.py`) |
 | storage | MAX_FILE_SIZE_MB | int | 100 | Tamaño máximo de subida de documentos (MB) | en vivo en `documents.py`; `core/uploads.py` lee `settings` (estático) |
 | portal_chat | PORTAL_CHAT_CALLS_ENABLED | bool | true | El equipo puede llamar a clientes desde el chat del portal (el cliente nunca inicia) | en vivo (`portal_conversation_service/ajustes.py`) |
 | portal_chat | PORTAL_CHAT_VIDEO_ENABLED | bool | true | El equipo puede hacer videollamadas | en vivo |

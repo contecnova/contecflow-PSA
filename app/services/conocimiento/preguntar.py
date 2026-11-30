@@ -77,11 +77,24 @@ def comprobar_limites(db, org: str, user_id: str, aj: ajustes.AjustesDePregunta)
 
 # ── Prompt y citas ───────────────────────────────────────────────────────────
 
+def momento(segundos) -> str:
+    """F5: `75.4` → `1:15` (`h:mm:ss` desde una hora)."""
+    try:
+        total = int(float(segundos))
+    except (TypeError, ValueError):
+        return "-"
+    h, resto = divmod(max(0, total), 3600)
+    m, s_ = divmod(resto, 60)
+    return f"{h}:{m:02d}:{s_:02d}" if h else f"{m}:{s_:02d}"
+
+
 def _ubicacion(r) -> str:
+    segundo = getattr(r, "segundo_ini", None)
     partes = [f"versión {r.version_num}" if r.version_num else None,
               f"hoja {r.hoja}" if r.hoja else None,
               f"página {r.pagina}" if r.pagina else None,
-              f"{'fila' if r.hoja else 'párrafo'} {r.parrafo}" if r.parrafo else None]
+              f"minuto {momento(segundo)}" if segundo is not None else None,
+              f"{'fila' if r.hoja else 'párrafo'} {r.parrafo}" if r.parrafo and segundo is None else None]
     return ", ".join(p for p in partes if p)
 
 
@@ -121,7 +134,9 @@ def _linea_de_cita(idioma: str, cita: dict) -> str:
     else:
         if cita.get("pagina"):
             donde += texto("conocimiento.cita_pagina", idioma, pagina=cita["pagina"])
-        if cita.get("parrafo"):
+        if cita.get("segundo") is not None:
+            donde += texto("conocimiento.cita_segundo", idioma, momento=momento(cita["segundo"]))
+        elif cita.get("parrafo"):
             donde += texto("conocimiento.cita_parrafo", idioma, parrafo=cita["parrafo"])
     return texto("conocimiento.cita", idioma, n=cita["n"], titulo=cita.get("titulo") or "-",
                  version=cita.get("version") or "-", pagina=donde)
@@ -164,12 +179,9 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
     """Responde con cita (o se abstiene, o da extractos). Confirma la transacción."""
     from app.core.codigos_de_error import error
     from app.models.conocimiento import ConocimientoPregunta
-    from app.services.ai_provider_service import call_ai, es_aviso_de_ia
-    from app.services.ai_provider_service.gobernanza import es_bloqueo_de_entrada
     from app.services.audit import audit_log
-    from app.services.documentos.comun import CLASIFICACIONES, empresa_de, por_encima, tope_ia_externa
+    from app.services.documentos.comun import empresa_de, tope_ia_externa
     from app.services.formato_regional import idioma_de_salida
-    from app.services.textos_de_salida import texto as _texto
 
     consulta = (pregunta or "").strip()[:4000]
     if not consulta:
@@ -185,12 +197,66 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
 
     t0 = time.monotonic()
     idioma = (idioma_de_salida(db, user_id=user.id, org_id=org) or "es")
-    b = _buscar.buscar(db, user, consulta, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org)
+    b = _buscar.buscar(db, user, consulta, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org, idioma=idioma)
     fuentes = [r.cita(n, aj_busqueda.extracto) for n, r in enumerate(b.resultados, start=1)]
     clas_max = b.clasificacion_max
     tope = tope_ia_externa(db, org)
-    por_encima_del_tope = bool(clas_max in CLASIFICACIONES and por_encima(clas_max, tope))
+    modo, respuesta, citas, proveedor, aviso = responder(db, org, consulta, b, fuentes, idioma, aj,
+                                                         user_id=user.id, tope=tope)
 
+    ms = int((time.monotonic() - t0) * 1000)
+    fila = ConocimientoPregunta(
+        organization_id=org, user_id=user.id, canal=canal, pregunta=_redactada(db, user, consulta),
+        pregunta_huella=_buscar.huella_de(consulta), idioma=idioma[:10], respuesta=respuesta,
+        citas=citas_para_guardar(citas),
+        modo=modo, abstencion=modo == "abstencion", busqueda=b.modo, proveedor=proveedor,
+        clasificacion_max=clas_max, ms=ms)
+    db.add(fila)
+    db.flush()
+    if modo == "abstencion":
+        apuntar_hueco(db, org, fila.pregunta, f"indice_{canal}")
+    entrada = audit_log(db, user, "CONOCIMIENTO_PREGUNTA", "conocimiento_preguntas", fila.id, None, metadata={
+        "canal": canal, "modo": modo, "busqueda": b.modo, "pregunta_huella": fila.pregunta_huella,
+        "proveedor": proveedor, "clasificacion_max": clas_max, "tope_ia_externa": tope,
+        "citas": citas_para_auditar(citas),
+    })
+    if getattr(entrada, "organization_id", None) is None:
+        entrada.organization_id = org
+    db.commit()
+
+    salida = {"pregunta_id": fila.id, "respuesta": respuesta, "modo": modo, "abstencion": modo == "abstencion",
+              "citas": citas, "fuentes": fuentes, "sin_citas": modo in ("generada", "local") and not citas,
+              "busqueda": b.modo, "motivo": b.motivo, "proveedor": proveedor, "clasificacion_max": clas_max,
+              "aviso": aviso, "idioma": idioma, "ms": ms}
+    return para_canal(db, org, salida, canal, idioma, tope)
+
+
+_CAMPOS_GUARDADOS = ("n", "fuente", "fuente_id", "titulo", "version_id", "version", "pagina", "parrafo", "hoja",
+                     "segundo", "segundo_fin", "fragmento_id", "clasificacion")
+
+
+def citas_para_guardar(citas: list[dict]) -> list[dict]:
+    return [{k: c.get(k) for k in _CAMPOS_GUARDADOS} for c in citas]
+
+
+def citas_para_auditar(citas: list[dict]) -> list[dict]:
+    """Fuente, versión, página, párrafo y segundo; nunca el texto."""
+    return [{"fuente": c["fuente"], "fuente_id": c["fuente_id"], "version_id": c.get("version_id"),
+             "pagina": c.get("pagina"), "parrafo": c.get("parrafo"), "segundo": c.get("segundo")} for c in citas]
+
+
+def responder(db, org: str, consulta: str, b, fuentes: list[dict], idioma: str, aj, *, user_id: Optional[str],
+              tope: str) -> tuple:
+    """`(modo, respuesta, citas, proveedor, aviso)` con la regla D6 (§18). La comparten la pantalla,
+    Nexus, MCP y el portal de clientes (F5): sin fuentes, abstención; por encima del tope, IA local o
+    extractos; la IA externa solo con lo que no pasa del tope."""
+    from app.core.codigos_de_error import error
+    from app.services.ai_provider_service import call_ai, es_aviso_de_ia
+    from app.services.ai_provider_service.gobernanza import es_bloqueo_de_entrada
+    from app.services.documentos.comun import CLASIFICACIONES, por_encima
+    from app.services.textos_de_salida import texto as _texto
+    clas_max = b.clasificacion_max
+    por_encima_del_tope = bool(clas_max in CLASIFICACIONES and por_encima(clas_max, tope))
     modo, respuesta, citas, proveedor, aviso = "abstencion", _texto("conocimiento.abstencion", idioma), [], None, None
     if not b.abstencion and b.resultados:
         local = proveedores.proveedor_local(db, org) if por_encima_del_tope else None
@@ -204,7 +270,7 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
             salida = call_ai(
                 db, [{"role": "user", "content": f"FUENTES:\n\n{fuentes_para_el_modelo(b.resultados)}\n\n"
                                                  f"PREGUNTA: {consulta}"}],
-                system=sistema(idioma), module=ajustes.MODULO_IA, user_id=user.id, max_tokens=aj.tokens_max,
+                system=sistema(idioma), module=ajustes.MODULO_IA, user_id=user_id, max_tokens=aj.tokens_max,
                 provider_id=local.id if local is not None else None, organization_id=org,
                 respaldo=local is None, temperature=aj.temperatura)
             if es_bloqueo_de_entrada(salida):
@@ -218,35 +284,8 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
                 respuesta = salida.strip()
                 citas = [fuentes[n - 1] for n in citas_usadas(respuesta, len(fuentes))]
                 proveedor = (proveedores.nombre(local) if local is not None
-                             else _proveedor_de_la_ultima_llamada(db, org, user.id))
-
-    ms = int((time.monotonic() - t0) * 1000)
-    fila = ConocimientoPregunta(
-        organization_id=org, user_id=user.id, canal=canal, pregunta=_redactada(db, user, consulta),
-        pregunta_huella=_buscar.huella_de(consulta), idioma=idioma[:10], respuesta=respuesta,
-        citas=[{k: c.get(k) for k in ("n", "fuente", "fuente_id", "titulo", "version_id", "version", "pagina",
-                                      "parrafo", "hoja", "fragmento_id", "clasificacion")} for c in citas],
-        modo=modo, abstencion=modo == "abstencion", busqueda=b.modo, proveedor=proveedor,
-        clasificacion_max=clas_max, ms=ms)
-    db.add(fila)
-    db.flush()
-    if modo == "abstencion":
-        apuntar_hueco(db, org, fila.pregunta, f"indice_{canal}")
-    entrada = audit_log(db, user, "CONOCIMIENTO_PREGUNTA", "conocimiento_preguntas", fila.id, None, metadata={
-        "canal": canal, "modo": modo, "busqueda": b.modo, "pregunta_huella": fila.pregunta_huella,
-        "proveedor": proveedor, "clasificacion_max": clas_max, "tope_ia_externa": tope,
-        "citas": [{"fuente": c["fuente"], "fuente_id": c["fuente_id"], "version_id": c["version_id"],
-                   "pagina": c.get("pagina"), "parrafo": c.get("parrafo")} for c in citas],
-    })
-    if getattr(entrada, "organization_id", None) is None:
-        entrada.organization_id = org
-    db.commit()
-
-    salida = {"pregunta_id": fila.id, "respuesta": respuesta, "modo": modo, "abstencion": modo == "abstencion",
-              "citas": citas, "fuentes": fuentes, "sin_citas": modo in ("generada", "local") and not citas,
-              "busqueda": b.modo, "motivo": b.motivo, "proveedor": proveedor, "clasificacion_max": clas_max,
-              "aviso": aviso, "idioma": idioma, "ms": ms}
-    return para_canal(db, org, salida, canal, idioma, tope)
+                             else _proveedor_de_la_ultima_llamada(db, org, user_id))
+    return modo, respuesta, citas, proveedor, aviso
 
 
 def apuntar_hueco(db, org: str, pregunta: Optional[str], origen: str) -> None:

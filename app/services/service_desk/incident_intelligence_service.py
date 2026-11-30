@@ -21,7 +21,6 @@ from app.models.service_desk import (
     ServiceItem,
     Ticket,
     TicketHistory,
-    TicketPriority,
     TicketStatus,
 )
 
@@ -39,6 +38,7 @@ from app.services.service_desk.ticket_category import (  # noqa: E402
 )
 
 
+#: Umbral por defecto si no se puede leer el de la empresa (`threshold_auto`).
 AUTO_RESOLVE_CONFIDENCE_THRESHOLD = 0.85
 
 # Time window (minutes) for alert deduplication grouping by CI + category
@@ -52,42 +52,19 @@ PROBLEM_DETECTION_WINDOW_HOURS = 24
 # ── KB similarity helpers ─────────────────────────────────────────────────────
 
 def _cosine_similarity(v1: list[float], v2: list[float]) -> float:
-    """Cosine similarity between two vectors. Returns 0.0 on dimension mismatch."""
-    if len(v1) != len(v2) or not v1:
-        return 0.0
-    dot = sum(a * b for a, b in zip(v1, v2))  # noqa: B905
-    norm1 = sum(a * a for a in v1) ** 0.5
-    norm2 = sum(b * b for b in v2) ** 0.5
-    if norm1 == 0 or norm2 == 0:
-        return 0.0
-    return dot / (norm1 * norm2)
+    """Similitud coseno (0.0 si las dimensiones no casan).
+
+    D-31 (DUPLICADOS.md, 30-11-2026): la única, `conocimiento.vectores.coseno`.
+    """
+    from app.services.conocimiento.vectores import coseno
+    return coseno(v1, v2)
 
 
 def _embed_text(text: str) -> list[float]:
-    """Encode text to vector using the configured semantic backend.
-
-    Falls back to TF-IDF character n-gram hashing when sentence-transformers
-    is not available (avoids hard dependency).
-    """
-    try:
-        # F2 del gestor documental (30-11-2026, D5): el servicio único de vectores.
-        from app.services.conocimiento.vectores import codificar_uno
-        emb = codificar_uno(text)
-        if emb is None:
-            raise LookupError("sin modelo de frases")
-        return emb
-    except Exception:
-        # Lightweight fallback: character 3-gram frequency vector (dim=256)
-        logger.debug("_embed_text: excepcion ignorada", exc_info=True)
-        import hashlib
-        vec = [0.0] * 256
-        text_lower = text.lower()
-        for i in range(len(text_lower) - 2):
-            gram = text_lower[i:i + 3]
-            idx = int(hashlib.md5(gram.encode(), usedforsecurity=False).hexdigest()[:4], 16) % 256
-            vec[idx] += 1.0
-        total = sum(vec) or 1.0
-        return [v / total for v in vec]
+    """Vector del texto: el modelo local del servicio único de vectores o, sin modelo,
+    el respaldo de trigramas (D-31: los dos viven en `conocimiento.vectores`)."""
+    from app.services.conocimiento.vectores import codificar_uno_o_trigramas
+    return codificar_uno_o_trigramas(text)
 
 
 #: Embeddings de articulos ya calculados: (id, huella del texto) → vector.
@@ -118,14 +95,23 @@ def embedding_de_articulo(article) -> Optional[list[float]]:
     return vector
 
 
-def _get_top_kb_similarity(db: Session, query_text: str) -> tuple[float, Optional[str]]:
+def _get_top_kb_similarity(db: Session, query_text: str,
+                           organization_id: Optional[str] = None) -> tuple[float, Optional[str]]:
     """Return (best_similarity_score, kb_article_id) against published KB.
 
     Returns (0.0, None) when no articles exist.
+
+    30-11-2026 (multitenant): filtro EXPLÍCITO por empresa, sin depender solo de la
+    sesión de tenant (una sesión de sistema o del superadmin sin empresa leería la KB
+    de todas). La empresa es `organization_id` (la del ticket) o la de la sesión; sin
+    ninguna, no hay KB con la que comparar: (0.0, None).
     """
+    org = organization_id or (getattr(db, "info", None) or {}).get("organization_id")
+    if not org:
+        return 0.0, None
     articles = (
         db.query(KBArticle)
-        .filter(KBArticle.status == KBStatus.published)
+        .filter(KBArticle.organization_id == org, KBArticle.status == KBStatus.published)
         .all()
     )
     if not articles:
@@ -150,72 +136,34 @@ def _get_top_kb_similarity(db: Session, query_text: str) -> tuple[float, Optiona
 # ── Auto-resolution scoring ───────────────────────────────────────────────────
 
 def score_auto_resolution(db: Session, ticket: Ticket) -> dict:
-    """Compute auto-resolution confidence for a ticket.
+    """Confianza de auto-resolucion del ticket, en 0-100, con la accion que toca.
 
-    Combines:
-    - KB semantic similarity (40%)
-    - Historical resolution rate for same category+priority (30%)
-    - Priority-based urgency factor (30%)
+    D-14 (duplicados, 30-11-2026): ya no es una formula propia (KB 40 %, historico de
+    cierres rapidos 30 %, prioridad 30 %). Es la confianza unica de
+    `ai_auto_resolution_service.confianza_de_auto_resolucion` y el umbral de la
+    empresa (`threshold_auto`), los mismos con los que decide la auto-resolucion con
+    IA. Lo usan el agente autonomo de playbooks y la explicacion de la IA del ticket.
 
-    Returns a dict with keys:
-      score (0-100), action ('auto_resolve' | 'suggest_kb' | 'escalate'),
-      kb_article_id, kb_similarity, historical_rate, urgency_factor
+    Devuelve: score (0-100), action ('auto_resolve' | 'suggest_kb' | 'escalate'),
+    kb_article_id, kb_similarity, historical_rate, threshold (0-100) y blocked_by
+    ('p1' | 'seguridad' | None).
     """
-    query_text = f"{ticket.title or ''}\n{ticket.description or ''}".strip()
-    kb_sim, kb_article_id = _get_top_kb_similarity(db, query_text)
-    kb_score = kb_sim * 100.0
-
-    # Historical resolution rate for same category + priority (closed tickets < 10 min)
-    # FIX: Ticket no tiene .category; usamos service_item.category_id via JOIN
-    # cuando aplica. Si el ticket no tiene service_item, caemos a un filtro
-    # solo por ticket_type (fallback razonable, mismo grupo de incidencias).
-    cat_value = _ticket_category_value(ticket)
-    si_cat_id = getattr(getattr(ticket, "service_item", None), "category_id", None)
-
-    def _filter_by_category(q):
-        if si_cat_id:
-            return q.join(ServiceItem, Ticket.service_item_id == ServiceItem.id).filter(
-                ServiceItem.category_id == si_cat_id
-            )
-        if cat_value and getattr(ticket, "ticket_type", None) is not None:
-            return q.filter(Ticket.ticket_type == ticket.ticket_type)
-        return q
-
-    base_q = db.query(func.count(Ticket.id)).filter(
-        Ticket.priority == ticket.priority,
-        Ticket.status == TicketStatus.closed,
-    )
-    total_similar = (_filter_by_category(base_q).scalar()) or 0
-
-    if total_similar > 0:
-        fast_q = db.query(func.count(Ticket.id)).filter(
-            Ticket.priority == ticket.priority,
-            Ticket.status == TicketStatus.closed,
-            Ticket.first_response_minutes <= 10,
-        )
-        fast_closed = (_filter_by_category(fast_q).scalar()) or 0
-        historical_rate = (fast_closed / total_similar) * 100.0
-    else:
-        historical_rate = 40.0  # neutral default
-
-    # Priority urgency: P1 should rarely auto-resolve without human review
-    urgency_factors = {
-        TicketPriority.p1_critical: 20.0,
-        TicketPriority.p2_high:     60.0,
-        TicketPriority.p3_medium:   80.0,
-        TicketPriority.p4_low:      95.0,
-    }
-    urgency_factor = urgency_factors.get(ticket.priority, 50.0)
-
-    score = (
-        kb_score * 0.40
-        + historical_rate * 0.30
-        + urgency_factor * 0.30
+    from app.services.service_desk.ai_auto_resolution_service import (
+        confianza_de_auto_resolucion,
+        get_auto_resolution_config,
     )
 
-    if score >= AUTO_RESOLVE_CONFIDENCE_THRESHOLD * 100 and kb_article_id:
+    c = confianza_de_auto_resolucion(db, ticket)
+    score = c["confianza"] * 100.0
+    try:
+        umbral = float(get_auto_resolution_config(db, getattr(ticket, "organization_id", None))["threshold_auto"])
+    except Exception:
+        logger.debug("score_auto_resolution: umbral por defecto", exc_info=True)
+        umbral = AUTO_RESOLVE_CONFIDENCE_THRESHOLD
+
+    if c["bloqueo"] is None and score >= umbral * 100 and c["kb_article_id"]:
         action = "auto_resolve"
-    elif kb_article_id and kb_sim > 0.50:
+    elif c["kb_article_id"] and c["kb_similarity"] > 0.50:
         action = "suggest_kb"
     else:
         action = "escalate"
@@ -223,10 +171,11 @@ def score_auto_resolution(db: Session, ticket: Ticket) -> dict:
     return {
         "score": round(score, 2),
         "action": action,
-        "kb_article_id": kb_article_id,
-        "kb_similarity": round(kb_sim, 4),
-        "historical_rate": round(historical_rate, 2),
-        "urgency_factor": urgency_factor,
+        "kb_article_id": c["kb_article_id"],
+        "kb_similarity": round(c["kb_similarity"], 4),
+        "historical_rate": round(c["historical_rate"], 2),
+        "threshold": round(umbral * 100, 2),
+        "blocked_by": c["bloqueo"],
     }
 
 

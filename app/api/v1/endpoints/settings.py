@@ -1,7 +1,7 @@
 """
 settings — thin router delegating to app.services.settings_service
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging
@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.config import settings as app_settings
-from app.models.user import User, UserRole
+from app.models.user import User
 import app.services.settings_service as _svc
 from app.services.politica_de_visibilidad import audiencia_de
 from app.core.responses import APIListResponse, APIResponse

@@ -1,14 +1,16 @@
 /**
  * Búsqueda de mensajes y enlaces a entidades.
  * Troceado de ChatPage.tsx sin cambio de comportamiento (23-11-2026).
+ * D-36 (duplicados, 30-11-2026): los dos diálogos son el `Modal` del kit (antes
+ * `role="dialog"` propios con su capa, su X y su Esc).
  */
-import { type CSSProperties, useState, useId } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { Search, FileText, AlertCircle, X, Headphones, ListChecks, type LucideIcon } from 'lucide-react'
+import { Search, FileText, AlertCircle, Headphones, ListChecks, type LucideIcon } from 'lucide-react'
 import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
-import { useDialogo, Pulsable, Input, IconButton, EmptyState } from '../../components/ui'
+import { Modal, Pulsable, Input, EmptyState } from '../../components/ui'
 import { CHAT_SEARCH_LIMIT } from '../../constants/pagination'
 import { type LinkCandidate, type Msg, type SearchHit } from './compartido'
 
@@ -23,13 +25,8 @@ export function SearchModal({ onClose, onJump }: { onClose: () => void; onJump: 
   })
   const hits: SearchHit[] = result?.hits || []
   // Buscador / selector: no es un formulario (no pregunta por cambios sin guardar).
-  const dialogRef = useDialogo<HTMLDivElement>(true, onClose, { avisarSinGuardar: false })
   return (
-    <div role="presentation" onClick={onClose} className="chat-modal-overlay chat-modal-overlay--top">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={traducir('chat.search_messages')} tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
-        className="chat-modal chat-modal--wide">
+    <Modal open onClose={onClose} size="lg" title={traducir('chat.search_messages')} avisarSinGuardar={false}>
         <div className="chat-search-head">
           <Search size={16} className="u-text3" aria-hidden="true" />
           <Input type="search" aria-label={traducir('chat.search_messages_placeholder')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus
@@ -54,8 +51,7 @@ export function SearchModal({ onClose, onJump }: { onClose: () => void; onJump: 
             </Pulsable>
           ))}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -95,22 +91,9 @@ export function LinkPickerModal({ messageId, kind, onClose, onPicked }: {
     onSuccess: onPicked,
   })
   // Buscador / selector: no es un formulario (no pregunta por cambios sin guardar).
-  const dialogRef = useDialogo<HTMLDivElement>(true, onClose, { avisarSinGuardar: false })
-  const tituloId = useId()
   return (
-    <div role="presentation" onClick={onClose} className="chat-modal-overlay">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={tituloId} tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
-        className="chat-linkpick">
-        <div className="chat-linkpick__head">
-          <h2 id={tituloId} className="u-md-700 chat-reset-h">
-            {traducir('chat.link_to', { entity: traducir(`chat.entity_${kind}_lower`, kind) })}
-          </h2>
-          <IconButton variante="caja" onClick={onClose} ariaLabel={traducir('chat.close')}>
-            <X aria-hidden="true" />
-          </IconButton>
-        </div>
+    <Modal open onClose={onClose} size="sm" avisarSinGuardar={false}
+      title={traducir('chat.link_to', { entity: traducir(`chat.entity_${kind}_lower`, kind) })}>
         <Input type="search" aria-label={traducir('chat.search_placeholder')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={traducir('chat.search_placeholder')} autoFocus
           inputClassName="chat-input chat-input--lg" />
         <div className="chat-linkpick__list">
@@ -121,7 +104,6 @@ export function LinkPickerModal({ messageId, kind, onClose, onPicked }: {
             </Pulsable>
           ))}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

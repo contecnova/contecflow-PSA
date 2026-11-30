@@ -3,7 +3,19 @@ integrations.py — Motor de integraciones nativas: Slack, Teams, Jira.
 
 Funciones:
   - send_slack_message(webhook_url, text, blocks)
+  - send_slack_payload(webhook_url, payload)            (Block Kit ya montado)
+  - send_slack_with_config(config, text, channel)        (SlackConfig: bot o webhook)
   - send_teams_message(webhook_url, title, text, color)
+  - send_teams_card(webhook_url, card)                   (tarjeta ya montada)
+
+D-13 (DUPLICADOS.md, 30-11-2026): ÚNICA API de mensajería a Slack y Teams.
+Informes programados, entregas de BI, el endpoint de Block Kit, las
+notificaciones de Teams (M365), las automatizaciones y la configuración de
+Slack (`slack_service`) envían por aquí; el transporte es
+`entrega_saliente.enviar_a_webhook` (URL validada, SSRF). El homónimo
+`slack_service.send_slack_message(config, …)` (otra firma) ya no existe:
+es `send_slack_with_config`. Un vigilante (`tests/test_duplicados_bloque1.py`)
+impide que vuelva a aparecer otro `send_slack_message`.
   - create_jira_issue(config, project_key, summary, description, issue_type)
   - transition_jira_issue(config, issue_key, transition_name)
   - notify_event(event_type, entity, db) → despacha a todas las integraciones activas
@@ -33,21 +45,95 @@ from sqlalchemy import func, cast, Integer
 
 # ── Slack ──────────────────────────────────────────────────────────────────────
 
+def _resultado(r, servicio: str) -> dict:
+    if r.ok:
+        return {"ok": True, "response": r.texto, "status": r.status, "data": r.datos}
+    logger.warning("Fallo enviando mensaje a %s: %s", servicio, r.error)
+    return {"ok": False, "error": r.error, "status": r.status}
+
+
+def send_slack_payload(webhook_url: str, payload: dict, *, estados_ok: Optional[tuple] = None,
+                       timeout: Optional[float] = None) -> dict:
+    """Envía a un Incoming Webhook de Slack un cuerpo ya montado (Block Kit)."""
+    from app.services.entrega_saliente import enviar_a_webhook
+
+    opciones = {}
+    if estados_ok:
+        opciones["estados_ok"] = estados_ok
+    if timeout:
+        opciones["timeout"] = timeout
+    return _resultado(enviar_a_webhook(webhook_url, payload, **opciones), "Slack")
+
+
 def send_slack_message(
     webhook_url: str,
     text: str,
     blocks: Optional[list] = None,
-    username: str = NOMBRE_DEL_PRODUCTO,
-    icon_emoji: str = ":triangular_ruler:",
+    username: Optional[str] = NOMBRE_DEL_PRODUCTO,
+    icon_emoji: Optional[str] = ":triangular_ruler:",
+    estados_ok: Optional[tuple] = None,
 ) -> dict:
-    """Envía un mensaje a Slack via Incoming Webhook (`entrega_saliente.enviar_a_webhook`)."""
-    from app.services.entrega_saliente import enviar_a_webhook, mensaje_de_slack
+    """Envía un mensaje a Slack via Incoming Webhook (`entrega_saliente.enviar_a_webhook`).
 
-    r = enviar_a_webhook(webhook_url, mensaje_de_slack(text, blocks, username=username, icon_emoji=icon_emoji))
-    if r.ok:
-        return {"ok": True, "response": r.texto}
-    logger.warning("Fallo enviando mensaje a Slack: %s", r.error)
-    return {"ok": False, "error": r.error}
+    `username`/`icon_emoji` a None: no se mandan (el webhook usa los suyos)."""
+    from app.services.entrega_saliente import mensaje_de_slack
+
+    return send_slack_payload(webhook_url, mensaje_de_slack(text, blocks, username=username, icon_emoji=icon_emoji),
+                              estados_ok=estados_ok)
+
+
+def send_slack_with_config(config, text: str, channel: Optional[str] = None) -> tuple:
+    """Envía con una `SlackConfig` (Slack o Teams): bot token por la API o su webhook.
+
+    Devuelve (enviado: bool, error: str|None). Antes era
+    `slack_service.send_slack_message` (mismo nombre que el de arriba y otra
+    firma: D-13). Las dos vías salen por `entrega_saliente.enviar_a_webhook`.
+    """
+    from app.services.entrega_saliente import enviar_a_webhook
+    from app.services.textos_de_salida import nombre_de_marca
+
+    ch = channel or config.default_channel or settings.SLACK_CANAL_POR_DEFECTO
+
+    # D-16 (30-11-2026): el token y el webhook son la credencial cifrada de la empresa
+    # (`slack.bot_token`, `slack.webhook_url` o `microsoft.teams_webhook`), ya no columnas
+    # de `slack_configs`: una sola fuente para este envío, el canal del SD y los cambios.
+    from sqlalchemy.orm import object_session
+    from sqlalchemy.orm.exc import UnmappedInstanceError
+    from app.services.slack_service import secreto_de
+    try:
+        sesion = object_session(config)
+    except UnmappedInstanceError:   # una configuración sin fila (pruebas): sin secretos
+        sesion = None
+    token = secreto_de(sesion, config, "bot_token")
+    webhook_url = secreto_de(sesion, config, "webhook_url")
+    if config.platform == "slack" and token:
+        r = enviar_a_webhook(
+            f"{settings.SLACK_API_BASE}/chat.postMessage",
+            # 18-11-2026: firma con el nombre de la empresa (o el del producto), no «Contecflow» fijo.
+            {"channel": ch, "text": text, "username": nombre_de_marca(None, getattr(config, "organization_id", None)),
+             "icon_emoji": ":rocket:"},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=5, campo="SLACK_API_BASE",
+        )
+        if r.ok:
+            if (r.datos or {}).get("ok"):
+                return True, None
+            return False, (r.datos or {}).get("error", "Slack API error")
+        logger.warning("Fallo enviando mensaje vía Slack bot token: %s", r.error)
+        if not webhook_url:
+            return False, r.error or "slack_error"
+
+    if webhook_url:
+        body = {"text": text} if config.platform == "teams" else {"text": text, "channel": ch}
+        r = enviar_a_webhook(webhook_url, body, timeout=5, estados_ok=(200, 201))
+        if not r.ok:
+            logger.warning("Webhook delivery failed for platform=%s: %s", config.platform, r.error)
+        return r.ok, r.error
+
+    # Ronda 2 auditoría 2026-11-22: sin token ni webhook NO se ha enviado nada.
+    # Antes devolvía éxito («SIMULATED») y la prueba de conexión salía verde.
+    logger.info("Slack/Teams sin token ni webhook (%s → %s): no se envía", config.platform, ch)
+    return False, "slack_sin_configurar"
 
 
 def build_slack_blocks(title: str, fields: list, color: str = "#00d4ff", url: str = None) -> list:
@@ -73,6 +159,19 @@ def build_slack_blocks(title: str, fields: list, color: str = "#00d4ff", url: st
 
 # ── Microsoft Teams ────────────────────────────────────────────────────────────
 
+def send_teams_card(webhook_url: str, card: dict, *, estados_ok: Optional[tuple] = None,
+                    timeout: Optional[float] = None) -> dict:
+    """Envía a un Incoming Webhook de Teams una tarjeta ya montada (MessageCard o Adaptive Card)."""
+    from app.services.entrega_saliente import enviar_a_webhook
+
+    opciones = {}
+    if estados_ok:
+        opciones["estados_ok"] = estados_ok
+    if timeout:
+        opciones["timeout"] = timeout
+    return _resultado(enviar_a_webhook(webhook_url, card, **opciones), "Microsoft Teams")
+
+
 def send_teams_message(
     webhook_url: str,
     title: str,
@@ -80,15 +179,13 @@ def send_teams_message(
     color: str = "0078D7",
     facts: Optional[list] = None,
     url: Optional[str] = None,
+    estados_ok: Optional[tuple] = None,
 ) -> dict:
     """Envía un mensaje a Microsoft Teams via Incoming Webhook (`entrega_saliente`)."""
-    from app.services.entrega_saliente import enviar_a_webhook, tarjeta_de_teams
+    from app.services.entrega_saliente import tarjeta_de_teams
 
-    r = enviar_a_webhook(webhook_url, tarjeta_de_teams(title, text, url=url, hechos=facts, color=color))
-    if r.ok:
-        return {"ok": True, "response": r.texto}
-    logger.warning("Fallo enviando mensaje a Microsoft Teams: %s", r.error)
-    return {"ok": False, "error": r.error}
+    return send_teams_card(webhook_url, tarjeta_de_teams(title, text, url=url, hechos=facts, color=color),
+                           estados_ok=estados_ok)
 
 
 # ── Jira ───────────────────────────────────────────────────────────────────────
@@ -645,7 +742,11 @@ def get_slack_webhook_url(db, org_id: str | None) -> str | None:
     if not org_id:
         return None
     cfg = db.query(SlackConfig).filter(SlackConfig.organization_id == org_id).first()
-    return cfg.webhook_url if cfg and hasattr(cfg, "webhook_url") else None
+    if cfg is None:
+        return None
+    # D-16 (30-11-2026): de la credencial de la empresa (`slack.webhook_url`), no de una columna.
+    from app.services.slack_service import secreto_de
+    return secreto_de(db, cfg, "webhook_url")
 
 
 # ── Hub service helpers (used by integrations_hub router) ─────────────────────

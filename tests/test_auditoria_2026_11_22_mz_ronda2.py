@@ -210,9 +210,10 @@ def test_pdf_bi_falla_con_codigo_si_olap_no_responde(monkeypatch):
 # ── Slack: sin token ni webhook no es un exito ──────────────────────────────
 
 def test_slack_sin_configurar_no_simula_exito():
-    from app.services.slack_service import send_slack_message
+    # D-13 (30-11-2026): el envío con SlackConfig vive en la API única (`integrations`).
+    from app.services.integrations import send_slack_with_config
     cfg = SimpleNamespace(platform="slack", bot_token=None, webhook_url=None, default_channel=None, organization_id=None)
-    assert send_slack_message(cfg, "hola") == (False, "slack_sin_configurar")
+    assert send_slack_with_config(cfg, "hola") == (False, "slack_sin_configurar")
 
 
 # ── S3: sin recarga sobre el objeto global ──────────────────────────────────

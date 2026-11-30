@@ -30,7 +30,6 @@ from app.core.async_db import run_db
 from app.core.config import settings as app_settings
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.deps import get_current_portal_client, requiere_capacidad
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db, sesion_de_sistema

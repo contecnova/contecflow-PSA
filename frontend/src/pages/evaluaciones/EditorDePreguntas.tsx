@@ -6,7 +6,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
-import { Button, Checkbox, Modal, Select, Spinner, Input, IconButton } from '../../components/ui'
+import { AccionesDeFila, Button, Checkbox, Modal, Select, Spinner, Input, IconButton } from '../../components/ui'
 import { Plus, Save, Pencil, Trash2, ListChecks } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -78,7 +78,7 @@ export function QuestionsEditor({ cycleId, cycleStatus }: { cycleId: string; cyc
                 </div>
               </div>
               {editable && (
-                <div className="ui-acciones">
+                <AccionesDeFila>
                   <IconButton variante="caja" onClick={() => setEditing(q)} ariaLabel={t('pagina_perf.editar')}>
                     <Pencil />
                   </IconButton>
@@ -87,7 +87,7 @@ export function QuestionsEditor({ cycleId, cycleStatus }: { cycleId: string; cyc
                   }} ariaLabel={t('pagina_perf.eliminar')}>
                     <Trash2 />
                   </IconButton>
-                </div>
+                </AccionesDeFila>
               )}
             </div>
           ))}

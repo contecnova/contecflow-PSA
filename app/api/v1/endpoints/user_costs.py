@@ -122,13 +122,15 @@ def create_country(
     return APIResponse.ok(data=svc.serialize_country(row))
 
 
-@router.post("/countries/seed", summary="Seed default global country presets")
+@router.post("/countries/seed", summary="Seed the product country presets into the current organization")
 def seed_countries(
     force: bool = Query(False),
     db: Session = Depends(get_db),
-    _: User = Depends(requiere_capacidad("costes.config")),
+    current_user: User = Depends(requiere_capacidad("costes.config")),
 ):
-    return APIResponse.ok(data=svc.seed_country_presets(db, force=force))
+    # 30-11-2026 (multitenant.md §7.5): en la empresa de la petición (o la elegida por el superadmin).
+    return APIResponse.ok(data=svc.seed_country_presets(
+        db, force=force, organization_id=getattr(current_user, "organization_id", None)))
 
 
 @router.patch("/countries/{preset_id}", summary="Update a country preset")

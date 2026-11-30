@@ -5,9 +5,6 @@ Todo de solo lectura y acotado a la empresa.
 """
 from __future__ import annotations
 
-import csv
-from app.core.celdas_seguras import fila_segura
-import io
 import json
 import re
 from datetime import timedelta
@@ -24,7 +21,7 @@ from app.models.service_desk.cmdb import CIRelation, ConfigurationItem
 from app.services.cmdb_software import ajustes, catalogo as cat, configuracion as cfg, identificadores as ids
 from app.services.cmdb_software import licencias as lic
 from app.services.cmdb_software.correlacion import ABIERTOS, ORDEN_SEV, VIVOS
-from app.services.cmdb_software.versiones import Version, cumple, valida
+from app.services.cmdb_software.versiones import Version, cumple
 
 
 def _q(db, modelo, org):
@@ -793,42 +790,42 @@ def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optio
 
 def exportar_hallazgos_csv(db: Session, org) -> str:
     from app.services.cmdb_software.gestion import serializar
-    salida = io.StringIO()
-    w = csv.writer(salida)
-    w.writerow(["vuln_id", "severity", "priority", "status", "kev", "cvss", "epss", "product", "affected_version",
+    from app.services.analitica.salida.exportar import csv_texto
+    cabecera = ["vuln_id", "severity", "priority", "status", "kev", "cvss", "epss", "product", "affected_version",
                 "fixed_version", "inside", "machine", "environment", "first_seen", "sla_due", "sla_breached",
-                "ticket", "change", "problem", "task"])
+                "ticket", "change", "problem", "task"]
+    filas = []
     for f in _q(db, VulnerabilityFinding, org).order_by(VulnerabilityFinding.priority_score.desc().nullslast()):
         d = serializar(db, f, org=org)
-        w.writerow(fila_segura([d["vuln_id"], d["severity"], d["priority_score"], d["status"], d["kev"], d["cvss_score"],
+        filas.append([d["vuln_id"], d["severity"], d["priority_score"], d["status"], d["kev"], d["cvss_score"],
                     d["epss_score"], d["product_name"], d["affected_version"], d["fixed_version"],
                     f"{d['parent_product_name'] or ''} {d['parent_version'] or ''}".strip(), d["ci_name"],
                     d["environment"], d["first_seen_at"], d["sla_due_at"], d["sla_breached"], d["ticket_id"],
-                    d["change_id"], d["problem_id"], d["task_id"]]))
-    return salida.getvalue()
+                    d["change_id"], d["problem_id"], d["task_id"]])
+    return csv_texto(cabecera, filas)
 
 
 def exportar_inventario_csv(db: Session, org) -> str:
     conf = ajustes.leer(db, org)
     ciclos = _Ciclos(db, org, int(conf.get("eol_warning_days") or 90))
-    salida = io.StringIO()
-    w = csv.writer(salida)
-    w.writerow(["product", "vendor", "category", "origin", "version", "purl", "cpe", "machine", "hostname", "ip",
-                "environment", "status", "install_path", "config_path", "ports", "exposure", "lifecycle", "eol_date"])
+    from app.services.analitica.salida.exportar import csv_texto
+    cabecera = ["product", "vendor", "category", "origin", "version", "purl", "cpe", "machine", "hostname", "ip",
+                "environment", "status", "install_path", "config_path", "ports", "exposure", "lifecycle", "eol_date"]
+    filas = []
     prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
     cis = {c.id: c for c in _q(db, ConfigurationItem, org)}
     for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True)):
         p = prods.get(i.product_id)
         c = cis.get(i.ci_id)
         e = ciclos.estado(i.product_id, i.version)
-        w.writerow(fila_segura([p.name if p else "", p.vendor_name if p else "", p.category if p else "", p.origin if p else "",
+        filas.append([p.name if p else "", p.vendor_name if p else "", p.category if p else "", p.origin if p else "",
                     i.version or "", ids.construir_purl(p.purl_type, p.purl_namespace, p.purl_name, i.version)
                     if p and p.purl_name else "", ids.construir_cpe(p.cpe_vendor, p.cpe_product, i.version)
                     if p and p.cpe_vendor else "", c.name if c else "", c.hostname if c else "",
                     c.ip_address if c else "", i.environment, i.status, i.install_path or "", i.config_path or "",
                     " ".join(str(x) for x in json.loads(i.ports or "[]")), i.exposure, e["lifecycle"] or "",
-                    e["eol_date"] or ""]))
-    return salida.getvalue()
+                    e["eol_date"] or ""])
+    return csv_texto(cabecera, filas)
 
 
 # ── Para otros módulos ───────────────────────────────────────────────────────

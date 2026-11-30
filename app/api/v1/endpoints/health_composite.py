@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends, HTTPException
+from fastapi import APIRouter, status, Depends
 from app.api.deps import get_current_user
 from app.core.responses import APIResponse
 from app.services.customer_health_service import compute_composite_health

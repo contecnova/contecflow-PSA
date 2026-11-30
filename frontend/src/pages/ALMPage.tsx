@@ -81,7 +81,6 @@ export default function ALMPage(): JSX.Element {
         active={grupo.id}
         onChange={id => setTab(GRUPOS_DE_PESTANAS.find(g => g.id === id)?.tabs[0].id ?? 'dashboard')}
         ariaLabel={t('alm.tablist_groups_aria')}
-        className="alm-tabs"
       />
       {/* Un grupo de una sola pestaña (Uso real) no lleva segunda barra. */}
       {grupo.tabs.length > 1 && (
@@ -90,7 +89,6 @@ export default function ALMPage(): JSX.Element {
           active={tab}
           onChange={setTab}
           ariaLabel={t('alm.tablist_aria')}
-          className="alm-tabs"
         />
       )}
 

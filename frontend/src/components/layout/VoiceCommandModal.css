@@ -1,9 +1,4 @@
 /* VoiceCommandModal.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.vocomo-box-1 {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 700;
-}
 .vocomo-box-3 {
   text-align: center;
   padding: var(--space-5) 0;
@@ -131,24 +126,6 @@
 }
 
 /* ── Estilos estaticos extraidos de VoiceCommandModal.tsx (#17) ── */
-.voicecom-sx1 {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay);
-  z-index: calc(var(--z-modal) + 100);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.voicecom-sx2 {
-  width: 480px;
-  max-width: 92vw;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6) var(--space-6);
-  box-shadow: var(--shadow-modal);
-}
 .voicecom-sx3 {
   background: var(--danger-bg-strong);
   border: 1px solid var(--danger);

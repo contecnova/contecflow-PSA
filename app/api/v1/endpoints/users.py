@@ -1,4 +1,4 @@
-from fastapi import Body, APIRouter, Depends, HTTPException, Query, Response
+from fastapi import Body, APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional, Union
 from datetime import date
@@ -6,7 +6,6 @@ from datetime import date
 from app.db.session import get_db
 from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_current_user, requiere_capacidad
-from app.core.deps import requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User, UserRole, UserStatus
 from app.schemas import (

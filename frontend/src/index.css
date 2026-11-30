@@ -475,9 +475,33 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
    más ancho que su contenedor; a 390 px empujaba la página (5 pantallas). */
 .page-content :is(input, select, textarea) { max-width: 100%; }
 /* Los bloques directos de la página no suman márgenes al hueco común; la cabecera
-   conserva su separación estándar (24 px = hueco 20 + 4). */
-.page-content > :not(.pagehead-sx1) { margin-block: 0; }
+   conserva su separación estándar (24 px = hueco 20 + 4).
+   30-11-2026 (punto 11 de diseño): la misma pila en las tres formas de página: `PageShell`
+   (`.page-content`), `<Page>` (`.ds-page`, antes sus bloques sumaban su margen al hueco: 20 + 16)
+   y la página incrustada en Configuración o en una pestaña (`.page-shell--incrustada`, antes un
+   bloque sin hueco: los bloques quedaban pegados). Un envoltorio SIN clase (un `<div>` o el panel
+   de una pestaña, `role="tabpanel"`) que agrupa varios bloques de la página se apila igual; con
+   clase propia, la pantalla decide su `display` (GUIA §8, «Separación entre bloques»). */
+.page-content > :not(.pagehead-sx1),
+.ds-page > :not(.pagehead-sx1),
+.page-shell--incrustada > :not(.pagehead-sx1) { margin-block: 0; }
 .page-content > .pagehead-sx1.pagehead-sx1 { margin-bottom: calc(var(--space-6) - var(--space-5)); }
+.page-shell--incrustada > .pagehead--incrustada.pagehead-sx1.pagehead-sx1 { margin-bottom: calc(var(--space-4) - var(--space-5)); }
+.page-shell--incrustada {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+:where(.page-content, .ds-page, .page-shell--incrustada) > :where(div:not([class]), [role="tabpanel"]:not([class])) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.page-content > :where(div:not([class]), [role="tabpanel"]:not([class])) > :not(.pagehead-sx1),
+.ds-page > :where(div:not([class]), [role="tabpanel"]:not([class])) > :not(.pagehead-sx1),
+.page-shell--incrustada > :where(div:not([class]), [role="tabpanel"]:not([class])) > :not(.pagehead-sx1) { margin-block: 0; }
+.page-content > :where(div:not([class])) > .pagehead-sx1.pagehead-sx1 { margin-bottom: calc(var(--space-6) - var(--space-5)); }
 
 .page-content {
   /* 29-11-2026: la página separa SIEMPRE sus bloques con el mismo hueco, igual que

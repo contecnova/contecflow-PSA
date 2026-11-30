@@ -230,28 +230,14 @@ export const advancedConfigApi = {
   updateRole: (id: PathId, data: Record<string, unknown>) => api.patch(`/advanced-config/roles/${id}`, data),
   deleteRole: (id: PathId) => api.delete(`/advanced-config/roles/${id}`),
 
-  // Task types
-  getTaskTypes: () => api.get('/advanced-config/task-types'),
-  createTaskType: (data: Record<string, unknown>) => api.post('/advanced-config/task-types', data),
-  updateTaskType: (id: PathId, data: Record<string, unknown>) => api.patch(`/advanced-config/task-types/${id}`, data),
-  deleteTaskType: (id: PathId) => api.delete(`/advanced-config/task-types/${id}`),
-
   // Alert configs
   getAlertConfigs: () => api.get('/advanced-config/alert-configs'),
   updateAlertConfig: (alertType: PathId, data: Record<string, unknown>) => api.patch(`/advanced-config/alert-configs/${alertType}`, data),
 
-  // Rate tables
-  getRateTables: () => api.get('/advanced-config/rate-tables'),
-  createRateTable: (data: Record<string, unknown>) => api.post('/advanced-config/rate-tables', data),
-  deleteRateTable: (id: PathId) => api.delete(`/advanced-config/rate-tables/${id}`),
-  addRateEntry: (tableId: PathId, data: Record<string, unknown>) => api.post(`/advanced-config/rate-tables/${tableId}/entries`, data),
-  updateRateEntry: (tableId: PathId, entryId: PathId, data: Record<string, unknown>) => api.patch(`/advanced-config/rate-tables/${tableId}/entries/${entryId}`, data),
-  deleteRateEntry: (tableId: PathId, entryId: PathId) => api.delete(`/advanced-config/rate-tables/${tableId}/entries/${entryId}`),
+  // D-08 (30-11-2026): fuera los métodos de las rutas obsoletas `/advanced-config/task-types`,
+  // `/rate-tables` y `/vacation-policies` (0 llamantes; las tarifas son `/rate-cards`).
 
   // Vacation policies
-  getVacationPolicies: () => api.get('/advanced-config/vacation-policies'),
-  createVacationPolicy: (data: Record<string, unknown>) => api.post('/advanced-config/vacation-policies', data),
-  deleteVacationPolicy: (id: PathId) => api.delete(`/advanced-config/vacation-policies/${id}`),
   getVacationBalances: (year: PathId) => api.get(`/advanced-config/vacation-balances?year=${year}`),
   updateVacationBalance: (userId: PathId, year: PathId, days: number) => api.patch(`/advanced-config/vacation-balances/${userId}?year=${year}&days_entitled=${days}`),
 

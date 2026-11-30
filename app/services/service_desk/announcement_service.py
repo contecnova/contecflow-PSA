@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models.service_desk import Announcement
 from app.schemas.service_desk import AnnouncementIn, AnnouncementUpdate
-from app.services.pagination_service import ConCabeceras, paginate_query
+from app.core.paginacion import ConCabeceras, paginar_y_exponer
 import logging
 from app.core.codigos_de_error import error as error_con_codigo
 
@@ -28,7 +28,7 @@ def list_active_announcements(
     if solo_clientes:
         q = q.filter(Announcement.show_to_clients == True)
     q = q.order_by(Announcement.created_at.desc())
-    announcements, _, _ = paginate_query(q, page, page_size, response)
+    announcements = paginar_y_exponer(q, page, page_size, response, "sd.announcements").items
     return announcements
 
 

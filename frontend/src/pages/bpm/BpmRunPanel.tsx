@@ -23,7 +23,7 @@ import { type CSSProperties, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Button, Modal, PieDeModal, Spinner, EmptyState, Select, TablaSimple, Textarea, Input, Checkbox, Buscador, FiltrosDeLista,
-  SelectRico, IconButton, KpiCard, UserSelect,
+  SelectRico, IconButton, KpiCard, UserSelect, AccionesDeFila,
 } from '../../components/ui'
 import { Inbox, Activity, UserCog, RotateCcw, Timer, AlertTriangle, Clock, Gauge } from 'lucide-react'
 import { bpmnInstancesApi, bpmnProcessesApi, apiErrorMsg } from '../../services/api'
@@ -278,14 +278,14 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
                   <td className="u-xs">{s.status === 'active' ? (s.human ? textoAsignacion(t, s) : '—') : (s.completed_by_name || '—')}</td>
                   <td className="u-xs">{fmtDateTime(s.completed_at || s.due_at || s.created_at)}</td>
                   <td>
-                    <div className="ui-acciones">
+                    <AccionesDeFila>
                       {gestiona && viva && s.status === 'active' && s.human && (
                         <IconButton variante="caja" ariaLabel={t('bpm.reasignar')} onClick={() => setReasignando(s)}><UserCog /></IconButton>
                       )}
                       {gestiona && viva && s.status === 'active' && s.wait_kind === 'incident' && (
                         <IconButton variante="caja" tono="acento" ariaLabel={t('bpm.reintentar')} onClick={() => accion.mutate(() => bpmnInstancesApi.retry(id, s.id))}><RotateCcw /></IconButton>
                       )}
-                    </div>
+                    </AccionesDeFila>
                   </td>
                 </tr>
               ))}

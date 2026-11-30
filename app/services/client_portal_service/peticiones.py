@@ -14,7 +14,6 @@ from app.models.resources import ChangeRequest, ChangeRequestStatus
 from app.models.resources import ChangeRequestImpact
 from app.services.approval_workflows import find_default_workflow
 from app.services.notifications import publish_user_notification
-from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 from app.core.background import spawn
 
@@ -110,7 +109,6 @@ def _detalle_de_cr(cr, idioma=None) -> dict:
 
 
 def create_feature_request(payload, current_client, db: Session) -> dict:
-    import re as _re
 
     if not current_client.can_request_changes:
         raise ErrorConCodigo("sin_permiso_cambios")

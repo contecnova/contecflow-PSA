@@ -7,7 +7,7 @@ import { grcApi, approvalsApi } from '../services/api'
 import { Link } from 'react-router-dom'
 import type { EventoDeAuditoriaGrc as AuditEvent } from '../services/api/tipos-grc'
 import { AlertTriangle, CheckCircle2, ClipboardList, GitPullRequestArrow, KeyRound, Pencil, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Zap } from 'lucide-react'
-import { Button, Spinner, EmptyState, IconButton } from '../components/ui'
+import { Button, Chip, Spinner, EmptyState, IconButton } from '../components/ui'
 import { fmtDateTime } from '../utils/helpers'
 import { alpha } from '../constants/theme'
 import { SEV_COLOR } from './GrcComun'
@@ -119,9 +119,9 @@ export function ApprovalsTab() {
                 {(wf.steps || []).map((step, i) => (
                   <div key={step.id} className="grc-row-17">
                     {i > 0 && <span className="grc-label-13">→</span>}
-                    <span className="grc-card-14">
+                    <Chip>
                       {step.name || step.approver_role || step.approver_user_name || t('pagina_grc.paso') + (i+1)}
-                    </span>
+                    </Chip>
                   </div>
                 ))}
                 {(!wf.steps || wf.steps.length === 0) && (

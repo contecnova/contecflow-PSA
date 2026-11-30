@@ -1,5 +1,15 @@
 {
  "codigos": {
+  "aud_copia_repetida": {
+   "es": "Esa copia sin conexión ya existe y es de otra auditoría o de otra persona",
+   "en": "That offline copy already exists and belongs to another audit or person",
+   "zh": "该离线副本已存在，且属于其他审核或其他人员"
+  },
+  "aud_copia_resuelta": {
+   "es": "Esa copia sin conexión ya está resuelta (aplicada o descartada)",
+   "en": "That offline copy has already been resolved (applied or discarded)",
+   "zh": "该离线副本已处理（已应用或已丢弃）"
+  },
   "aud_sin_empresa": {
    "es": "Para trabajar con auditorías hace falta estar en una empresa",
    "en": "You need to belong to a company to work with audits",
@@ -89,6 +99,201 @@
    "es": "Ese idioma no está entre los de la versión",
    "en": "That language is not one of the version's languages",
    "zh": "该语言不在此版本的语言中"
+  },
+  "aud_sin_permiso": {
+   "es": "Te falta el permiso «{capacidad}» para esto",
+   "en": "You need the «{capacidad}» permission for this",
+   "zh": "此操作需要「{capacidad}」权限"
+  },
+  "aud_sod_auditor_es_auditado": {
+   "es": "Segregación de funciones: el responsable del ámbito auditado no puede auditarlo (el tipo exige independencia)",
+   "en": "Segregation of duties: the owner of the audited scope cannot audit it (the type requires independence)",
+   "zh": "职责分离：被审核范围的负责人不能审核该范围（该类型要求独立性）"
+  },
+  "aud_sod_ejecutor_no_cierra": {
+   "es": "Segregación de funciones: quien ejecutó la auditoría no puede revisarla ni cerrarla",
+   "en": "Segregation of duties: whoever performed the audit cannot review or close it",
+   "zh": "职责分离：执行审核的人不能审阅或关闭该审核"
+  },
+  "aud_sod_corrector_no_cierra": {
+   "es": "Segregación de funciones: quien corrigió el hallazgo (o hizo sus acciones) no puede cerrarlo",
+   "en": "Segregation of duties: whoever corrected the finding (or performed its actions) cannot close it",
+   "zh": "职责分离：纠正发现项（或执行其措施）的人不能关闭该发现项"
+  },
+  "aud_sod_ejecutor_no_verifica": {
+   "es": "Segregación de funciones: quien hizo la acción no puede verificar su eficacia",
+   "en": "Segregation of duties: whoever performed the action cannot verify its effectiveness",
+   "zh": "职责分离：执行措施的人不能验证其有效性"
+  },
+  "aud_de_certificacion": {
+   "es": "Esta auditoría es de Certificaciones: se gestiona desde allí",
+   "en": "This audit belongs to Certifications: manage it there",
+   "zh": "此审核属于认证模块：请在该处管理"
+  },
+  "aud_sin_plantilla": {
+   "es": "El tipo «{tipo}» no tiene un formulario publicado: elige una plantilla",
+   "en": "Type «{tipo}» has no published form: choose a template",
+   "zh": "类型「{tipo}」没有已发布的表单：请选择模板"
+  },
+  "aud_version_no_publicada": {
+   "es": "La versión {numero} del formulario no está publicada",
+   "en": "Form version {numero} is not published",
+   "zh": "表单第 {numero} 版尚未发布"
+  },
+  "aud_estado_no_permite": {
+   "es": "La auditoría está «{estado}» y no admite este paso",
+   "en": "The audit is «{estado}» and does not allow this step",
+   "zh": "审核状态为「{estado}」，不允许此步骤"
+  },
+  "aud_bloqueada": {
+   "es": "La está haciendo otra persona ({quien})",
+   "en": "Someone else is performing it ({quien})",
+   "zh": "其他人正在执行（{quien}）"
+  },
+  "aud_no_eres_el_auditor": {
+   "es": "Solo quien hace la auditoría puede hacer esto",
+   "en": "Only the person performing the audit can do this",
+   "zh": "只有执行审核的人才能进行此操作"
+  },
+  "aud_no_eres_el_auditado": {
+   "es": "Solo el auditado puede firmar como auditado",
+   "en": "Only the auditee can sign as auditee",
+   "zh": "只有受审核方可以以受审核方身份签名"
+  },
+  "aud_motivo_obligatorio": {
+   "es": "Indica el motivo",
+   "en": "Give a reason",
+   "zh": "请填写原因"
+  },
+  "aud_pregunta_desconocida": {
+   "es": "La pregunta «{pregunta}» no es de este formulario",
+   "en": "Question «{pregunta}» is not part of this form",
+   "zh": "问题「{pregunta}」不属于此表单"
+  },
+  "aud_incompleta": {
+   "es": "Faltan {n} cosas por completar (respuestas, valores o evidencias)",
+   "en": "{n} items still need completing (answers, values or evidence)",
+   "zh": "还有 {n} 项需要完成（回答、数值或证据）"
+  },
+  "aud_falta_firma_auditor": {
+   "es": "Falta la firma del auditor",
+   "en": "The auditor signature is missing",
+   "zh": "缺少审核员签名"
+  },
+  "aud_falta_firma_auditado": {
+   "es": "Falta la firma del auditado",
+   "en": "The auditee signature is missing",
+   "zh": "缺少受审核方签名"
+  },
+  "aud_nc_mayor_abierta": {
+   "es": "No se puede cerrar como favorable con una no conformidad mayor abierta",
+   "en": "It cannot be closed as favourable with an open major nonconformity",
+   "zh": "存在未关闭的严重不符合项时不能以合格结论关闭"
+  },
+  "aud_clasificacion_no_permitida": {
+   "es": "La clasificación «{clasificacion}» no está permitida en este tipo de auditoría",
+   "en": "Classification «{clasificacion}» is not allowed for this audit type",
+   "zh": "此审核类型不允许分类「{clasificacion}」"
+  },
+  "aud_hallazgo_repetido": {
+   "es": "Esa respuesta ya tiene su hallazgo",
+   "en": "That answer already has a finding",
+   "zh": "该回答已有发现项"
+  },
+  "aud_hallazgo_cerrado": {
+   "es": "El hallazgo está cerrado",
+   "en": "The finding is closed",
+   "zh": "该发现项已关闭"
+  },
+  "aud_hallazgo_sin_corregir": {
+   "es": "El hallazgo aún no está corregido",
+   "en": "The finding has not been corrected yet",
+   "zh": "该发现项尚未纠正"
+  },
+  "aud_hallazgo_con_acciones_sin_verificar": {
+   "es": "La no conformidad tiene acciones sin verificar",
+   "en": "The nonconformity has unverified actions",
+   "zh": "该不符合项还有未验证的措施"
+  },
+  "aud_metodo_no_disponible": {
+   "es": "El método de análisis «{metodo}» no está disponible",
+   "en": "Analysis method «{metodo}» is not available",
+   "zh": "分析方法「{metodo}」不可用"
+  },
+  "aud_analisis_no_valido": {
+   "es": "El análisis de causa no es válido («{campo}»)",
+   "en": "The root cause analysis is not valid («{campo}»)",
+   "zh": "原因分析无效（「{campo}」）"
+  },
+  "aud_accion_verificada": {
+   "es": "La acción ya está verificada",
+   "en": "The action is already verified",
+   "zh": "该措施已验证"
+  },
+  "aud_transicion_no_permitida": {
+   "es": "No se puede pasar de «{desde}» a «{hasta}»",
+   "en": "It cannot go from «{desde}» to «{hasta}»",
+   "zh": "不能从「{desde}」变为「{hasta}」"
+  },
+  "aud_verificacion_antes_de_plazo": {
+   "es": "La eficacia se verifica a partir del {fecha}",
+   "en": "Effectiveness can be verified from {fecha}",
+   "zh": "有效性可从 {fecha} 起验证"
+  },
+  "aud_foto_demasiado_grande": {
+   "es": "La foto pasa de {kb} KB: redúcela",
+   "en": "The photo is larger than {kb} KB: reduce it",
+   "zh": "照片超过 {kb} KB：请缩小"
+  },
+  "aud_demasiadas_fotos": {
+   "es": "Esta pregunta ya tiene {n} fotos (el máximo)",
+   "en": "This question already has {n} photos (the maximum)",
+   "zh": "此问题已有 {n} 张照片（上限）"
+  },
+  "aud_firma_no_se_borra": {
+   "es": "Una firma no se quita",
+   "en": "A signature cannot be removed",
+   "zh": "签名不能删除"
+  },
+  "aud_firma_no_valida": {
+   "es": "La firma tiene que ser una imagen PNG",
+   "en": "The signature must be a PNG image",
+   "zh": "签名必须是 PNG 图片"
+  },
+  "aud_imagen_no_valida": {
+   "es": "La imagen del estándar tiene que ser una imagen",
+   "en": "The standard image must be an image file",
+   "zh": "标准图片必须是图像文件"
+  },
+  "aud_rrule_no_valida": {
+   "es": "La recurrencia «{regla}» no es válida ({motivo}): usa FREQ (DAILY, WEEKLY, MONTHLY, YEARLY), INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, COUNT o UNTIL",
+   "en": "The recurrence «{regla}» is not valid ({motivo}): use FREQ (DAILY, WEEKLY, MONTHLY, YEARLY), INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, COUNT or UNTIL",
+   "zh": "重复规则「{regla}」无效（{motivo}）：请使用 FREQ（DAILY、WEEKLY、MONTHLY、YEARLY）、INTERVAL、BYDAY、BYMONTHDAY、BYMONTH、BYSETPOS、COUNT 或 UNTIL"
+  },
+  "aud_plan_sin_recurrencia": {
+   "es": "El plan necesita una recurrencia propia o un nivel LPA con frecuencia",
+   "en": "The plan needs its own recurrence or an LPA level with a frequency",
+   "zh": "计划需要自己的重复规则或带频率的分层审核级别"
+  },
+  "aud_plan_inactivo": {
+   "es": "El plan no está activo o su programa no está aprobado: no genera auditorías",
+   "en": "The plan is not active or its programme is not approved: it does not generate audits",
+   "zh": "计划未启用或其方案未获批准：不会生成审核"
+  },
+  "aud_nivel_repetido": {
+   "es": "Ya hay un nivel LPA {nivel}",
+   "en": "There is already an LPA level {nivel}",
+   "zh": "已存在分层审核级别 {nivel}"
+  },
+  "aud_nivel_en_uso": {
+   "es": "El nivel LPA {nivel} tiene planes o auditorías: desactívalo en vez de borrarlo",
+   "en": "LPA level {nivel} has plans or audits: deactivate it instead of deleting it",
+   "zh": "分层审核级别 {nivel} 已有计划或审核：请停用而不是删除"
+  },
+  "aud_regla_repetida": {
+   "es": "Ya hay una regla de escalado «{clave}»",
+   "en": "There is already an escalation rule «{clave}»",
+   "zh": "已存在升级规则「{clave}」"
   }
  },
  "que": {
@@ -101,6 +306,13 @@
   "aud_version": {"es": "versión del formulario", "en": "form version", "zh": "表单版本"},
   "aud_banco": {"es": "banco de preguntas", "en": "question bank", "zh": "题库"},
   "aud_norma": {"es": "norma", "en": "standard", "zh": "标准"},
-  "aud_programa_cert": {"es": "programa de certificación", "en": "certification programme", "zh": "认证项目"}
+  "aud_programa_cert": {"es": "programa de certificación", "en": "certification programme", "zh": "认证项目"},
+  "aud_evidencia": {"es": "evidencia de auditoría", "en": "audit evidence", "zh": "审核证据"},
+  "aud_programa": {"es": "programa de auditoría", "en": "audit programme", "zh": "审核方案"},
+  "aud_plan": {"es": "plan de auditoría", "en": "audit plan", "zh": "审核计划"},
+  "aud_nivel_lpa": {"es": "nivel LPA", "en": "LPA level", "zh": "分层审核级别"},
+  "aud_regla_escalado": {"es": "regla de escalado", "en": "escalation rule", "zh": "升级规则"},
+  "aud_escalado": {"es": "escalado", "en": "escalation", "zh": "升级记录"},
+  "aud_copia_sin_conexion": {"es": "copia sin conexión", "en": "offline copy", "zh": "离线副本"}
  }
 }

@@ -35,6 +35,26 @@ def puntuaciones_z(valores: list[float]) -> list[float]:
     return [0.0] * n if sigma == 0 else [(v - media) / sigma for v in valores]
 
 
+def z_frente_a(base: list[float], valor: float) -> float:
+    """z de `valor` respecto de una serie de referencia (σ poblacional; 0 si la base es constante
+    o tiene menos de 2 puntos). D-23 (30-11-2026): el z de las alertas inteligentes de BI sale de aquí."""
+    if len(base) < 2:
+        return 0.0
+    media = sum(base) / len(base)
+    sigma = math.sqrt(sum((x - media) ** 2 for x in base) / len(base))
+    return 0.0 if sigma == 0 else (valor - media) / sigma
+
+
+def z_robusto_frente_a(base: list[float], valor: float) -> float:
+    """z robusto (mediana y MAD, 0,6745·(x − mediana)/MAD) de `valor` frente a la base. D-23."""
+    if not base:
+        return 0.0
+    ordenada = sorted(base)
+    mediana = ordenada[len(ordenada) // 2]
+    mad = sorted(abs(v - mediana) for v in base)[len(base) // 2] or 1.0
+    return 0.6745 * (valor - mediana) / mad
+
+
 def zscore(valores: list[float], umbral: float = 2.5) -> list[bool]:
     return [abs(z) >= umbral for z in puntuaciones_z(valores)]
 

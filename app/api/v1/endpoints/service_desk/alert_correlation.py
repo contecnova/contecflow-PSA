@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -21,8 +21,7 @@ from app.core.responses import APIResponse
 from app.core.tenancy import assert_org_id_is_own, org_scoped_or_404
 from app.db.session import get_db
 from app.models.user import User
-from app.models.user import UserRole
-from app.core.codigos_de_error import error_http, desde_valor
+from app.core.codigos_de_error import desde_valor
 
 router = APIRouter(tags=["Service Desk - Alert Correlation"])
 

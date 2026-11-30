@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck, FileClock, History, Link2, Plus, RefreshCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import {
-  Aviso, Button, Card, Cargando, Chip, ClientSelect, EmptyState, EnlaceBoton, IconButton, Input, ProjectSelect, Section,
+  AccionesDeFila, Aviso, Button, Card, Cargando, Chip, ClientSelect, EmptyState, EnlaceBoton, IconButton, Input, ProjectSelect, Section,
   Select, StatusBadge, Tabla, Textarea,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -306,9 +306,9 @@ export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: stri
           ...(puedeEditar ? [{
             key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false,
             render: (_v: never, e: EnlaceDeDocumento) => (
-              <div className="ui-acciones">
+              <AccionesDeFila>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('documentos.quitar_enlace')} onClick={() => quitar.mutate(e)}><Trash2 /></IconButton>
-              </div>
+              </AccionesDeFila>
             ),
           }] : []),
         ]}

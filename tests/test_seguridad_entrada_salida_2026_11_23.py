@@ -146,7 +146,7 @@ def test_la_rotacion_cubre_las_columnas_cifradas():
     cubiertas = {(s.modelo.__name__, c) for s in _secretos_a_recifrar() for c in s.campos}
     for esperado in [("IntegrationCredential", "value_encrypted"), ("JiraConfig", "jira_api_token_enc"),
                      ("SoftwareConfig", "nvd_api_key"), ("SoftwareConfig", "ghsa_token"),
-                     ("SlackConfig", "bot_token"), ("CollaborationIntegration", "access_token_enc"),
+                     ("CollaborationIntegration", "access_token_enc"),
                      ("IntegrationInstance", "encrypted_config"), ("CMDBDiscoveryProvider", "config_json"),
                      ("User", "mfa_secret"), ("WebhookTrigger", "secret"), ("IntegrationConfig", "config")]:
         assert esperado in cubiertas, esperado
@@ -166,15 +166,17 @@ def test_la_rotacion_recifra_lo_anidado_y_deja_lo_que_no_es_secreto():
 
 
 def test_el_bot_token_de_slack_se_guarda_cifrado(db):
-    from app.models.mfa import SlackConfig
+    # D-16 (30-11-2026): el token es la credencial cifrada `slack.bot_token` de la empresa.
+    from app.models.settings import IntegrationCredential
     from app.services.slack_service import create_or_update_slack_config
-    r = create_or_update_slack_config({"platform": "slack", "bot_token": "xoxb-secreto"}, db, organization_id="1")
-    fila = db.query(SlackConfig).filter(SlackConfig.id == r["id"]).one()
-    assert fila.bot_token.startswith(("v2:", "kmsv1:"))
+
+    def fila():
+        return db.query(IntegrationCredential).filter_by(provider="slack", key="bot_token", organization_id="1").one()
+    create_or_update_slack_config({"platform": "slack", "bot_token": "xoxb-secreto"}, db, organization_id="1")
+    assert fila().value_encrypted.startswith(("v2:", "kmsv1:")) and not fila().value
     # Sin `bot_token` en el formulario se conserva.
     create_or_update_slack_config({"platform": "slack", "workspace_name": "w"}, db, organization_id="1")
-    db.refresh(fila)
-    assert fila.bot_token.startswith(("v2:", "kmsv1:"))
+    assert fila().value_encrypted.startswith(("v2:", "kmsv1:"))
 
 
 def test_la_comunidad_snmp_no_se_guarda_en_el_ci():

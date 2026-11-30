@@ -10,7 +10,7 @@ Endpoints:
   GET  /accounting/xero/contacts      — Importar clientes desde Xero
   GET  /accounting/sync-status        — Estado de sincronización
 """
-from fastapi import APIRouter, Depends, HTTPException, Body, Query
+from fastapi import APIRouter, Depends, Body, Query
 from sqlalchemy.orm import Session
 import logging
 import json

@@ -20,9 +20,9 @@ import { useMutation } from '@tanstack/react-query'
 import { voiceApi } from '../../services/api'
 import type { AccionDeVozPendiente, ComandoDeVozTranscrito } from '../../services/api/tipos-analitica'
 import { useToast } from '../../context/ToastContext'
-import { Mic, Square, X } from 'lucide-react'
+import { Mic, Square } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Pulsable, useDialogo, IconButton } from '../ui'
+import { Modal, Pulsable } from '../ui'
 import './VoiceCommandModal.css'
 
 
@@ -194,28 +194,16 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
       toast.error(msg)
     },
   })
-  // Comando de voz: no es un formulario (no pregunta por cambios sin guardar).
-  const dialogRef = useDialogo<HTMLDivElement>(open, onClose, { avisarSinGuardar: false })
-
   if (!open) return null
 
   const pendingAction = transcribeResult?.pending_action
   const pendingLabel = _formatPendingAction(pendingAction, traducir)
 
   return (
-    <div role="presentation" onClick={onClose} className="voicecom-sx1">
-      <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1}
-        onClick={e => e.stopPropagation()}
-        onKeyDown={e => { if (e.key === 'Escape') onClose() }} className="voicecom-sx2">
-        {/* Header */}
-        <div className="u-row-between-mb16">
-          <h3 className="vocomo-box-1">
-            {traducir('voicecommandmodal.comando_de_voz')}
-          </h3>
-          <IconButton variante="caja" ariaLabel={traducir('common.close')} onClick={onClose}>
-            <X />
-          </IconButton>
-        </div>
+    // D-36 (duplicados, 30-11-2026): `Modal` del kit; antes un `role="dialog"` propio.
+    // Comando de voz: no es un formulario (no pregunta por cambios sin guardar).
+    <Modal open={open} onClose={onClose} size="sm" title={traducir('voicecommandmodal.comando_de_voz')}
+      avisarSinGuardar={false}>
 
         {/* Error banner */}
         {error && (
@@ -312,7 +300,6 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
             )}
           </div>
         )}
-      </div>
 
       <style>{`
         @keyframes voicePulse {
@@ -320,6 +307,6 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
           50%      { box-shadow: 0 0 0 14px color-mix(in srgb, var(--danger) 0%, transparent); }
         }
       `}</style>
-    </div>
+    </Modal>
   )
 }

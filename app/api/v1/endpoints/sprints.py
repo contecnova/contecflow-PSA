@@ -1,11 +1,10 @@
 """
 Sprints endpoint — full Scrum/Agile sprint management.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from typing import Optional, List
-from datetime import date, timedelta
-from pydantic import BaseModel
+from typing import Optional
+from datetime import timedelta
 
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
@@ -25,27 +24,9 @@ router = APIRouter()
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
-class SprintCreate(BaseModel):
-    name: str
-    goal: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-
-class SprintUpdate(BaseModel):
-    name: Optional[str] = None
-    goal: Optional[str] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    status: Optional[str] = None
-    went_well: Optional[str] = None
-    to_improve: Optional[str] = None
-    action_items: Optional[str] = None
-
-class AddTasksToSprint(BaseModel):
-    task_ids: List[str]
-
-class ReorderBacklog(BaseModel):
-    task_ids: List[str]  # ordered list of task IDs
+# D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/sprints.py`
+# (aqui habia una copia y la de `schemas` estaba muerta).
+from app.schemas.sprints import AddTasksToSprint, ReorderBacklog, SprintCreate, SprintUpdate  # noqa: E402,F401
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

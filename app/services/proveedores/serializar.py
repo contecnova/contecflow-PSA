@@ -141,6 +141,8 @@ def evaluacion(a) -> dict:
         "assessed_by": a.assessed_by, "criteria": a.criteria or {}, "score": a.score, "level": a.level,
         "next_review_date": _f(a.next_review_date), "due_diligence_done": bool(a.due_diligence_done),
         "notes": a.notes,
+        # Migración 236 (Auditorías F5, D-19): de qué autoevaluación o auditoría nace (si nace de una).
+        "auditoria_id": getattr(a, "auditoria_id", None),
     }
 
 

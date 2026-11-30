@@ -29,7 +29,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.mfa import Organization
 from app.models.user import UserOrganizationMembership
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 MODOS = ("email_selector", "subdomain", "org_field")

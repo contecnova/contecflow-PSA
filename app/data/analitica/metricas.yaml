@@ -12,7 +12,10 @@
 # Llegan a cada empresa en estado `borrador`: un administrador las certifica (D9, con SoD;
 # las de semilla no tienen autor, así que cualquier administrador puede certificarlas).
 # Subir `version` cuando cambie algo.
-version: 3
+# v4 (30-11-2026): `horas_imputadas` y `horas_facturables` añaden `usuario_id` (se enseña por el nombre de
+# la persona, nunca por el id) y `tipo_personal` (interno / externo). Cambia su definición: vuelven a
+# `borrador` y hay que certificarlas otra vez (D9).
+version: 4
 
 metricas:
   - clave: horas_imputadas
@@ -20,7 +23,7 @@ metricas:
     categoria: horas
     entidad_base: imputaciones
     expresion: "SUM(horas)"
-    dimensiones: [proyecto_id, tipo_trabajo, facturable, proyectos.nombre, proyectos.cliente_id, clientes.nombre, personas.departamento]
+    dimensiones: [proyecto_id, usuario_id, tipo_personal, tipo_trabajo, facturable, proyectos.nombre, proyectos.cliente_id, clientes.nombre, personas.departamento]
     grano: day
     grafico_defecto: bar_chart
     etiqueta: {es: "Horas imputadas", en: "Logged hours", zh: "已记录工时"}
@@ -34,7 +37,7 @@ metricas:
     categoria: horas
     entidad_base: imputaciones
     expresion: "SUM(CASE WHEN facturable THEN horas ELSE 0 END)"
-    dimensiones: [proyecto_id, proyectos.nombre, clientes.nombre, personas.departamento]
+    dimensiones: [proyecto_id, usuario_id, tipo_personal, proyectos.nombre, clientes.nombre, personas.departamento]
     grano: day
     grafico_defecto: bar_chart
     etiqueta: {es: "Horas facturables", en: "Billable hours", zh: "可计费工时"}

@@ -151,6 +151,7 @@ class DocumentOut(DocumentBase):
     eliminado_en: Optional[datetime] = Field(default=None, description="En la papelera desde")
     estado_indice: Optional[str] = Field(default=None, description="Estado en el índice de conocimiento (F2)")
     proxima_revision: Optional[str] = Field(default=None, description="Próxima revisión periódica (AAAA-MM-DD)")
+    requiere_marca: bool = Field(default=False, description="F5: va con marca de agua; sin URL directa (descarga marcada)")
 
     class Config:
         from_attributes = True
@@ -182,6 +183,7 @@ class DocumentListOut(BaseModel):
     eliminado_en: Optional[datetime] = Field(default=None, description="En la papelera desde")
     estado_indice: Optional[str] = Field(default=None, description="Estado en el índice de conocimiento (F2)")
     proxima_revision: Optional[str] = Field(default=None, description="Próxima revisión periódica (AAAA-MM-DD)")
+    requiere_marca: bool = Field(default=False, description="F5: va con marca de agua; sin URL directa (descarga marcada)")
 
     class Config:
         from_attributes = True

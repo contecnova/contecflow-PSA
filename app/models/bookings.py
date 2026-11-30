@@ -3,7 +3,7 @@ bookings models — completing all 'Partial' items from the roadmap:
   - TaskDependency    : Task dependencies for Gantt (FS, SS, SF, FF)
   - ResourceBooking   : Soft/hard bookings for resource planning
   - ExchangeRate      : Currency exchange rates table
-  - SLASchedule       : Business hours + holiday calendars for SLA
+  - (SLASchedule retirado el 30-11-2026, D-04: los calendarios SLA son `sla_calendars`)
   - ApiKey            : Client API keys with rate limiting
   - RecurringInvoice  : Recurring invoice configuration
   - WorkflowQueue     : Execution queue for multi-step workflows
@@ -11,7 +11,7 @@ bookings models — completing all 'Partial' items from the roadmap:
 """
 from sqlalchemy import (
     Column, String, Float, DateTime, ForeignKey, Text,
-    Boolean, Integer, Enum, Date, Time
+    Boolean, Integer, Enum, Date
 )
 from app.models.money import Money, Rate
 from sqlalchemy.orm import relationship
@@ -128,39 +128,10 @@ class ExchangeRate(Base):
 
 
 # ── SLA Business Hours Schedules ──────────────────────────────────────────────
-
-class SLASchedule(Base):
-    """Business hours schedule for SLA calculation (not 24/7)."""
-    __tablename__ = "sla_schedules"
-
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    name        = Column(String(255), nullable=False)    # "9-17 Mon-Fri", "24/7"
-    timezone    = Column(String(50), default=settings.DEFAULT_TIMEZONE)
-    is_default  = Column(Boolean, default=False)
-
-    # Days of week (JSON array: [1,2,3,4,5] = Mon-Fri)
-    work_days   = Column(Text, default='[1,2,3,4,5]')
-    work_start  = Column(Time, nullable=True)             # e.g. 09:00
-    work_end    = Column(Time, nullable=True)             # e.g. 17:00
-
-    created_at  = Column(DateTime(timezone=True), server_default=func.now())
-    holidays    = relationship("SLAHoliday", back_populates="schedule",
-                              cascade="all, delete-orphan")
-
-
-class SLAHoliday(Base):
-    """Holiday dates for a given SLA schedule."""
-    __tablename__ = "sla_holidays"
-
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    schedule_id = Column(String(36), ForeignKey("sla_schedules.id", ondelete="CASCADE"), nullable=False, index=True)
-    date        = Column(Date, nullable=False)
-    name        = Column(String(100), nullable=True)
-    country     = Column(String(10), nullable=True)   # ISO country code
-
-    schedule = relationship("SLASchedule", back_populates="holidays")
+# D-04 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): `sla_schedules` y
+# `sla_holidays` (sin pantalla) se fundieron en los calendarios del motor SLA,
+# `sla_calendars` y `sla_calendar_holidays` (`app/models/cmdb.py`), con los mismos ids. Las
+# rutas `/bookings/sla-schedules*` quedan como alias documentados sobre ellos.
 
 
 # ── API Keys ──────────────────────────────────────────────────────────────────

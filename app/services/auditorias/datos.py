@@ -11,7 +11,6 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
@@ -23,7 +22,9 @@ from app.services.auditorias.comun import auditar, org_de, propio
 #: Valores por defecto de la configuración (los mismos que el modelo).
 DEFECTOS = {"proyecto_acciones_id": None, "dias_verificacion_eficacia": 30, "ubicacion_permitida": False,
             "fotos_max": 10, "foto_max_kb": 2048, "firma_exigida": False, "independencia_por_defecto": True,
-            "disenador_no_publica": False, "ia_activada": False, "borrar_local_al_salir": True}
+            "disenador_no_publica": False, "ia_activada": False, "borrar_local_al_salir": True,
+            "planificador_activo": True, "escalado_activo": True,
+            "dias_copia_local": 7, "dias_descarga": 7}
 
 #: Prefijos de código por modelo (únicos por empresa en los DOS orígenes).
 PREFIJOS = {"AudAuditoria": "AUD", "AudHallazgo": "HAL", "AudPrograma": "PRA", "AudPlan": "PLA"}
@@ -36,23 +37,37 @@ def config(db: Session, org: str) -> AudConfiguracion:
 
 
 def siguiente_codigo(db: Session, modelo, org: str, prefijo: Optional[str] = None) -> str:
-    """PREFIJO-0001 por empresa contando TODAS las filas de la tabla (también las de Certificaciones).
+    """PREFIJO-0001 por empresa con la numeración COMÚN (`numbering.siguiente_codigo`, docs/NUMERACION.md).
 
-    Se usa la clase base (`AudAuditoria`, `AudHallazgo`): la subclase de Certificaciones
-    solo ve sus filas y daría códigos que chocan con el único (empresa, código).
+    La secuencia (por empresa y entidad `auditorias_<prefijo>`) arranca en el mayor código ya usado por la
+    empresa en TODA la tabla y salta los ocupados (antes `count()+1`, que repetía códigos tras un borrado).
+    Se usa la clase base (`AudAuditoria`, `AudHallazgo`): la subclase de Certificaciones solo ve sus filas y
+    daría códigos que chocan con el único (empresa, código), común a los dos orígenes.
     """
+    from app.db.session import sin_filtro_de_tenant
+    from app.services.numbering import maximo_numerico, siguiente_codigo as numerar
     base = modelo.__mro__[0]
     for clase in modelo.__mro__:
         if getattr(clase, "__tablename__", None) and "__tablename__" in clase.__dict__:
             base = clase
             break
     prefijo = prefijo or PREFIJOS[base.__name__]
-    n = db.query(func.count(base.id)).filter(base.organization_id == org).scalar() or 0
-    while True:
-        n += 1
-        codigo = f"{prefijo}-{n:04d}"
-        if db.query(base.id).filter(base.organization_id == org, base.codigo == codigo).first() is None:
-            return codigo
+
+    def _filas():
+        # Sin el filtro polimórfico ni el de sesión: la empresa se nombra explícitamente.
+        with sin_filtro_de_tenant(db):
+            return db.query(base.codigo).filter(base.organization_id == org,
+                                                base.codigo.like(f"{prefijo}-%")).all()
+
+    def _maximo() -> int:
+        return maximo_numerico(c for (c,) in _filas())
+
+    def _existe(codigo: str) -> bool:
+        with sin_filtro_de_tenant(db):
+            return db.query(base.id).filter(base.organization_id == org, base.codigo == codigo).first() is not None
+
+    return numerar(db, f"auditorias_{prefijo.lower()}", prefijo=f"{prefijo}-", relleno=4, org_id=org,
+                   maximo_existente=_maximo, existe=_existe)
 
 
 # ── Ámbitos (árbol de lo auditado) ───────────────────────────────────────────

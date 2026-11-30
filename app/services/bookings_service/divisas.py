@@ -10,7 +10,6 @@ from app.services.settings_service import por_empresa as _pe
 from app.models.bookings import ExchangeRate
 from sqlalchemy import func
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 

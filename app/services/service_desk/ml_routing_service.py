@@ -324,17 +324,8 @@ def predict_best_agent(db: Session, ticket: Ticket, members: list) -> str | None
     Prefers available agents (availability > 0). Falls back to lowest-load
     if everyone is unavailable.
     """
-    candidates = get_routing_candidates(db, ticket, members)
-    if not candidates:
-        return None
-
-    # Prefer available agents
-    available = [c for c in candidates if c["available"]]
-    if available:
-        return available[0]["user_id"]
-
-    # All unavailable — return the one with highest load score anyway
-    return candidates[0]["user_id"]
+    from app.services.service_desk.asignacion import mejor_del_ranking
+    return mejor_del_ranking(get_routing_candidates(db, ticket, members))
 
 
 def record_routing_event(db: Session, ticket: Ticket) -> None:

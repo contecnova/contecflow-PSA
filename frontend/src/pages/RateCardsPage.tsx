@@ -22,7 +22,7 @@ import type { TablaDeTarifas, TarifaAplicaA, TarifaEntrada } from '../services/a
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Tag, Plus, ArrowLeft, Copy, Pencil, Trash2, Check, Coins, Table2 } from 'lucide-react'
-import { Button, Card, EmptyState, Input, Modal, PieDeModal, Select, Checkbox, TablaSimple, useErroresDeCampo, IconButton, Cargando, Aviso } from '../components/ui'
+import { AccionesDeFila, Button, Card, EmptyState, Input, Modal, PieDeModal, Select, Checkbox, TablaSimple, useErroresDeCampo, IconButton, Cargando, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { z } from 'zod'
@@ -286,10 +286,10 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
                       </td>
                       <td className="rc-td rc-td--suave">{vigencia(e)}</td>
                       <td className="rc-td">
-                        <div className="ui-acciones">
+                        <AccionesDeFila>
                           <IconButton variante="caja" ariaLabel={t('common.edit')} title={t('common.edit')} onClick={() => setEditEntry(e)}><Pencil aria-hidden /></IconButton>
                           <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} title={t('common.delete')} onClick={() => { openConfirmGlobal({ message: t('tarifas_ui.eliminar_tarifa_confirm', { nombre: e.label }), onConfirm: () => deleteEntry(e.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
-                        </div>
+                        </AccionesDeFila>
                       </td>
                     </tr>
                   )

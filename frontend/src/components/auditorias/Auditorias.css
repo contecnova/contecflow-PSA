@@ -1,0 +1,46 @@
+/* Auditorías F2 (docs/AUDITORIAS.md §11). Solo rejilla y medidas con tokens del diseño estándar. */
+
+.aud-ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .aud-ficha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.aud-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.aud-firma {
+  display: block;
+  width: 100%;
+  height: 180px;
+  touch-action: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.aud-datos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.aud-datos dt {
+  color: var(--text-2);
+}
+
+.aud-datos dd {
+  margin: 0;
+  min-width: 0;
+}

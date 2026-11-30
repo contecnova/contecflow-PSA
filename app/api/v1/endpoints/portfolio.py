@@ -6,11 +6,9 @@ POST   /portfolios/{portfolio_id}/projects
 DELETE /portfolios/{portfolio_id}/projects/{project_id}
 GET    /portfolios/{portfolio_id}/dashboard
 """
-from fastapi import APIRouter, Depends, HTTPException, Response, Query
+from fastapi import APIRouter, Depends, Response, Query
 from sqlalchemy.orm import Session
 from typing import Optional
-from pydantic import BaseModel
-from datetime import date
 
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
@@ -28,19 +26,8 @@ router = APIRouter()
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
-class PortfolioIn(BaseModel):
-    name:         str
-    description:  Optional[str]   = None
-    status:       Optional[str]   = "active"
-    budget_total: Optional[float] = None
-    start_date:   Optional[date]  = None
-    end_date:     Optional[date]  = None
-
-
-class PortfolioProjectIn(BaseModel):
-    project_id:    str
-    rag_override:  Optional[str]   = None
-    display_order: Optional[float] = 0.0
+# D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/portfolio.py`.
+from app.schemas.portfolio import PortfolioIn, PortfolioProjectIn  # noqa: E402,F401
 
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────

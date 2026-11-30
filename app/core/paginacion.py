@@ -27,7 +27,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Callable, Generic, Iterable, List, Optional, TypeVar
+from collections.abc import MutableMapping
+from typing import Callable, Generic, Iterable, List, Optional, Protocol, TypeVar
 
 from fastapi import Query, Response
 
@@ -135,6 +136,25 @@ def exponer(response: Optional[Response], pagina: Pagina) -> None:
     response.headers["X-Page-Size"] = str(pagina.pagina.tope)
     if pagina.truncada:
         response.headers["X-Truncated"] = "true"
+
+
+class ConCabeceras(Protocol):
+    """Algo con `headers` escribibles (la `Response` de FastAPI que pasa el endpoint).
+
+    Para servicios que no importan FastAPI: solo escriben las cabeceras."""
+    headers: MutableMapping[str, str]
+
+
+def paginar_y_exponer(query, page: int, page_size: int, response: Optional[ConCabeceras] = None,
+                      origen: str = "") -> Pagina:
+    """`paginar` + `exponer` para los listados con ``page``/``page_size`` siempre fijados.
+
+    D-25 (DUPLICADOS.md, 30-11-2026): sustituye a `pagination_service.paginate_query`
+    (alertas, Jira, historial de importaciones y flujos, avisos y KB del SD). Mismas
+    cabeceras salvo `X-Total-Pages`, que no leía nadie."""
+    resultado = paginar(query, Paginacion(page=page or 1, page_size=page_size), origen)
+    exponer(response, resultado)
+    return resultado
 
 
 def lista_paginada(response: Optional[Response], pagina: Pagina):

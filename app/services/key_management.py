@@ -408,7 +408,6 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
     from app.models.collaboration import CollaborationIntegration
     from app.models.jira_integration import JiraConfig
     from app.models.marketplace import IntegrationInstance
-    from app.models.mfa import SlackConfig
     from app.models.service_desk.datos_propios import VoiceSession
     from app.models.settings import IntegrationCredential
     from app.models.user import User
@@ -436,7 +435,7 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
         _SecretoARecifrar(IntegrationCredential, ("value_encrypted",)),
         _SecretoARecifrar(JiraConfig, ("jira_api_token_enc",)),
         _SecretoARecifrar(SoftwareConfig, ("nvd_api_key", "ghsa_token"), modo="prefijo"),
-        _SecretoARecifrar(SlackConfig, ("bot_token",)),
+        # D-16 (30-11-2026, migración 232): el token de Slack ya es `IntegrationCredential` (arriba).
         _SecretoARecifrar(WebhookTrigger, ("secret",)),
         _SecretoARecifrar(ALMLicense, ("_license_key",), modo="prefijo"),
         _SecretoARecifrar(User, ("mfa_secret",), modo="prefijo"),

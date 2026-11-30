@@ -105,7 +105,7 @@ def test_endpoint_responde_rapido_y_sin_ia(client, pm_token, db, proyecto, monke
     monkeypatch.setattr(cp, "call_ai_unified", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sin IA")),
                         raising=False)
     t = _tarea(db, proyecto, "Por API", horas=3)
-    r = client.post("/api/v1/ai-modules/smart-schedule", json={"project_id": proyecto.id, "max_tasks": 20},
+    r = client.post("/api/v1/smart-schedule", json={"project_id": proyecto.id, "max_tasks": 20},
                     headers={"Authorization": f"Bearer {pm_token}"})
     assert r.status_code == 200, r.text
     d = r.json()["data"]

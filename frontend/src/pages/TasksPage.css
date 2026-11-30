@@ -176,8 +176,6 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 .tsk-header-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; width: auto; }
 .tsk-header-actions--full { width: 100%; }
 .tsk-views { margin-bottom: var(--space-4); }
-.ds-row-wrap.tsk-pills { margin-bottom: var(--space-3); }
-.ds-toolbar.tsk-toolbar { margin-bottom: var(--space-5); }
 .tsk-search { position: relative; flex: 2 1 240px; min-width: 200px; }
 .ui-select--suelto.tsk-filter { width: auto; min-width: 140px; color: var(--text-1); }
 .ui-select--suelto.tsk-filter--project { flex: 1 1 180px; min-width: 160px; }

@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.models.document_collab import DocumentCollabSnapshot
 from app.models.documents import Document
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 

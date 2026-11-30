@@ -6,7 +6,7 @@ Diseño: `docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md`, §11. Lógica:
 - `sw_risk_snapshots`: histórico diario del índice por ámbito.
 - `sw_compensating_controls`: controles compensatorios sobre hallazgos.
 - `sw_exploit_events`: intentos de explotación importados (SIEM/EDR/IPS).
-- `sw_saved_views`: vistas guardadas de la lista de vulnerabilidades.
+- (`sw_saved_views` se fundió en `saved_filters` el 30-11-2026: D-20, migración 229.)
 - `sw_risk_alert_log`: avisos ya mandados (sin repetir).
 
 Columnas nuevas en tablas de la rev. 190 (en `app/models/cmdb_software.py`):
@@ -96,21 +96,8 @@ class ExploitEvent(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class SavedVulnView(Base):
-    """Vista guardada de la lista de vulnerabilidades (filtros y columnas)."""
-    __tablename__ = "sw_saved_views"
-
-    id = _id()
-    organization_id = _org()
-    owner_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
-    name = Column(String(120), nullable=False)
-    surface = Column(String(15), nullable=True)
-    group_by = Column(String(10), nullable=True)      # cve | asset | vacío
-    filters = Column(Text, nullable=True)             # JSON
-    columns = Column(Text, nullable=True)             # JSON lista
-    shared = Column(Boolean, nullable=False, default=False, server_default="0")
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+# `SavedVulnView` (`sw_saved_views`) ya no existe: D-20, migración 229. Las vistas de la lista
+# de vulnerabilidades son `SavedFilter` (`saved_filters`) con `entity_type = "cmdb_software"`.
 
 
 class RiskAlertLog(Base):

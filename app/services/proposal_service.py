@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 
 from app.models.pipeline import Opportunity, ProposalTemplate
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 # ── Template variable map ──────────────────────────────────────────────────────

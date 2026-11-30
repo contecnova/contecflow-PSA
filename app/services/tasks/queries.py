@@ -68,9 +68,15 @@ def project_for_user(db: Session, project_id: str, current_user) -> Optional[Pro
     return q.first()
 
 
-def get_task_by_id(db: Session, task_id: str) -> Optional[Task]:
-    """Fetch a single task by id without org scoping."""
-    return db.query(Task).filter(Task.id == task_id).first()
+def get_task_by_id(db: Session, task_id: str, org_id: Optional[str] = None) -> Optional[Task]:
+    """Una tarea por id; con `org_id`, acotada a esa organizacion (join con Project).
+
+    D-07 (DUPLICADOS.md, 30-11-2026): la unica implementacion (`task_service`
+    tenia otra con el acotado por empresa; se conserva aqui como parametro)."""
+    q = db.query(Task)
+    if org_id:
+        q = q.join(Project, Task.project_id == Project.id).filter(Project.organization_id == org_id)
+    return q.filter(Task.id == task_id).first()
 
 
 def get_tasks_for_project(db: Session, project_id: str) -> list:
@@ -89,10 +95,16 @@ def get_tasks_for_project(db: Session, project_id: str) -> list:
 
 
 def get_project_member_ids(db: Session, project_id: str) -> list:
-    """Return user_ids of all project members."""
+    """Los user_ids de los miembros ACTIVOS de un proyecto.
+
+    D-07 (DUPLICADOS.md, 30-11-2026): habia tres copias (esta, `task_service`
+    con la firma al reves y `semantic_engine_service`), y solo la de
+    `task_service` descartaba a los miembros dados de baja. Queda una, con ese
+    filtro: un miembro inactivo no es candidato a nada."""
     from app.models.project import ProjectMember
     members = db.query(ProjectMember).filter(
-        ProjectMember.project_id == project_id
+        ProjectMember.project_id == project_id,
+        ProjectMember.is_active.is_(True),
     ).all()
     return [m.user_id for m in members if getattr(m, "user_id", None)]
 

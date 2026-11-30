@@ -56,7 +56,8 @@ class WikiPage(Base):
     space    = relationship("WikiSpace",   back_populates="pages")
     children = relationship("WikiPage",    foreign_keys=[parent_id])
     versions = relationship("WikiVersion", back_populates="page", cascade="all, delete-orphan")
-    wiki_comments = relationship("WikiComment", back_populates="page", cascade="all, delete-orphan")
+    # D-02 (30-11-2026, migración 229): los comentarios de la página son hilos de
+    # `threaded_comments` con `entity_type = "wiki_page"` (`wiki_comments` ya no existe).
 
 
 class WikiVersion(Base):
@@ -87,18 +88,8 @@ class WikiTemplate(Base):
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class WikiComment(Base):
-    __tablename__ = "wiki_comments"
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    page_id     = Column(String(36), ForeignKey("wiki_pages.id", ondelete="CASCADE"), nullable=False, index=True)
-    parent_id   = Column(String(36), ForeignKey("wiki_comments.id", ondelete="CASCADE"), nullable=True, index=True)
-    content     = Column(Text, nullable=False)
-    is_resolved = Column(Boolean, default=False)
-    created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at  = Column(DateTime(timezone=True), server_default=func.now())
-    page    = relationship("WikiPage",    back_populates="wiki_comments")
-    replies = relationship("WikiComment", foreign_keys=[parent_id])
+# `WikiComment` (`wiki_comments`) ya no existe: D-02, migración 229. Sus filas están en
+# `threaded_comments` (`entity_type = "wiki_page"`, `entity_id` = la página), con los mismos ids.
 
 
 # ─── 2. ÉPICAS Y ROADMAP ──────────────────────────────────────────────────────
@@ -207,6 +198,13 @@ class Mention(Base):
 
 
 class ThreadedComment(Base):
+    """Comentario en hilo: LA tabla de comentarios de tareas, páginas wiki, épicas y proyectos.
+
+    D-02 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): absorbió `task_comments`
+    (`entity_type = "task"`) y `wiki_comments` (`"wiki_page"`) con los mismos ids. Los tickets
+    ya no van aquí: su hilo es `sd_ticket_comments` (SLA, nota interna, primera respuesta), y los
+    comentarios de ticket que había se movieron allí como notas internas.
+    """
     __tablename__ = "threaded_comments"
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
@@ -219,4 +217,55 @@ class ThreadedComment(Base):
     created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
     updated_at  = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    # D-02 (migración 229): de dónde vino la fila si la copió la migración (`task_comments`,
+    # `wiki_comments`); NULL si nació aquí. Sirve para deshacer la migración sin perder nada.
+    origen      = Column(String(30), nullable=True)
     replies     = relationship("ThreadedComment", foreign_keys=[parent_id])
+    author      = relationship("User", foreign_keys=[created_by], lazy="selectin")
+
+    # Compatibilidad de lectura con la forma de `task_comments` (`TaskCommentOut`).
+    @property
+    def task_id(self):
+        return self.entity_id if self.entity_type == "task" else None
+
+    @property
+    def author_id(self):
+        return self.created_by
+
+    @property
+    def page_id(self):
+        return self.entity_id if self.entity_type == "wiki_page" else None
+
+
+#: Tipos de entidad de `threaded_comments` (D-02). Los tickets NO (van a `sd_ticket_comments`).
+ENTIDADES_CON_HILO = ("task", "wiki_page", "epic", "project")
+
+#: Tabla de la entidad dueña -> `entity_type` de su hilo.
+_TABLA_A_ENTIDAD = {"tasks": "task", "wiki_pages": "wiki_page", "epics": "epic", "projects": "project"}
+
+
+def _borrar_hilo_de_la_entidad(mapper, connection, target):  # noqa: ARG001
+    """Al borrar de verdad una tarea, página wiki, épica o proyecto, su hilo se va con ella.
+
+    `task_comments` y `wiki_comments` tenían clave ajena `ON DELETE CASCADE`; un hilo
+    polimórfico no puede tenerla, así que lo hace el ORM (D-02). Lo normal es la baja lógica
+    (`is_active`), que conserva el hilo; esto solo cubre el borrado físico.
+    """
+    entidad = _TABLA_A_ENTIDAD.get(getattr(target, "__tablename__", ""))
+    if entidad and getattr(target, "id", None):
+        connection.execute(
+            ThreadedComment.__table__.delete().where(
+                ThreadedComment.__table__.c.entity_type == entidad,
+                ThreadedComment.__table__.c.entity_id == target.id,
+            )
+        )
+
+
+def _registrar_limpieza_de_hilos() -> None:
+    from sqlalchemy import event
+    from sqlalchemy.orm import Mapper
+    if not event.contains(Mapper, "after_delete", _borrar_hilo_de_la_entidad):
+        event.listen(Mapper, "after_delete", _borrar_hilo_de_la_entidad)
+
+
+_registrar_limpieza_de_hilos()

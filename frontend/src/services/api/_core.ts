@@ -1263,8 +1263,11 @@ export const automationsApi = {
   catalog:    (): Promise<AxiosResponse<CatalogoDeAutomatizaciones>> => api.get('/automations/catalog'),
 }
 
+// D-08 (30-11-2026): los flujos multipaso son de `/billing-reports/automation-workflows`.
+// Antes se pedía `/automation-workflows`, que era un segundo montaje de las REGLAS de
+// automatización (otra forma de dato): la lista de Enterprise salía con reglas.
 export const autoWorkflowsApi = {
-  list:   (): Promise<AxiosResponse<FlujoDeAutomatizacion[]>> => api.get('/automation-workflows'),
+  list:   (): Promise<AxiosResponse<FlujoDeAutomatizacion[]>> => api.get('/billing-reports/automation-workflows'),
 }
 
 // ── Scheduled Reports ─────────────────────────────────────────────────────────
@@ -1765,10 +1768,10 @@ export const m365Api = {
 
 // ── Contracts AI (H22) ────────────────────────────────────────────────────────
 export const contractsAIApi = {
-  list:       (params?: QueryParams): Promise<AxiosResponse<ContratoIa[]>> => api.get('/ai-modules/contracts-ai', { params }),
-  get:        (id: PathId): Promise<AxiosResponse<ContratoIaDetalle>> => api.get(`/ai-modules/contracts-ai/${id}`),
-  analyze:    (data: unknown): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/ai-modules/contracts-ai/analyze', data),
-  analyzePdf: (formData: FormData): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/ai-modules/contracts-ai/analyze-pdf', formData, {
+  list:       (params?: QueryParams): Promise<AxiosResponse<ContratoIa[]>> => api.get('/contracts-ai', { params }),
+  get:        (id: PathId): Promise<AxiosResponse<ContratoIaDetalle>> => api.get(`/contracts-ai/${id}`),
+  analyze:    (data: unknown): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/contracts-ai/analyze', data),
+  analyzePdf: (formData: FormData): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/contracts-ai/analyze-pdf', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),
 }
@@ -1778,17 +1781,17 @@ export const contractsAIApi = {
 //                       entities, action, pending_action?}  (dry-run forzado)
 // /voice/command    → JSON {transcript, confirm: true} → ejecuta la acción
 export const voiceApi = {
-  transcribe: (formData: FormData): Promise<AxiosResponse<ComandoDeVozTranscrito>> => api.post('/ai-modules/voice/transcribe', formData, {
+  transcribe: (formData: FormData): Promise<AxiosResponse<ComandoDeVozTranscrito>> => api.post('/voice/transcribe', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),
-  command:    (data: unknown): Promise<AxiosResponse<ComandoDeVoz>> => api.post('/ai-modules/voice/command', data),
+  command:    (data: unknown): Promise<AxiosResponse<ComandoDeVoz>> => api.post('/voice/command', data),
 }
 
 // ── Smart Schedule (I27) ──────────────────────────────────────────────────────
 // Devuelve sugerencias de planificación; aplicar selectivamente vía
 // taskDependenciesApi.bulkDates(updates) o tasksApi.bulkUpdate.
 export const smartScheduleApi = {
-  suggest: (data: unknown): Promise<AxiosResponse<PlanificacionSugerida>> => api.post('/ai-modules/smart-schedule', data),
+  suggest: (data: unknown): Promise<AxiosResponse<PlanificacionSugerida>> => api.post('/smart-schedule', data),
 }
 
 // ── MFA ───────────────────────────────────────────────────────────────────────

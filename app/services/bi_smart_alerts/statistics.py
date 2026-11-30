@@ -6,14 +6,9 @@ from typing import Any
 
 
 def _z_score(values: list[float], v: float) -> float:
-    if len(values) < 2:
-        return 0.0
-    mean = sum(values) / len(values)
-    var = sum((x - mean) ** 2 for x in values) / len(values)
-    if var == 0:
-        return 0.0
-    import math
-    return (v - mean) / math.sqrt(var)
+    """D-23 (DUPLICADOS.md, 30-11-2026): el z del motor analítico (`explicar/anomalias`)."""
+    from app.services.analitica.explicar.anomalias import z_frente_a
+    return z_frente_a(values, v)
 
 
 def _pearson_corr(xs: list[float], ys: list[float]) -> float:
@@ -45,9 +40,8 @@ def _historical_anomaly(values: list[float]) -> dict[str, Any]:
     baseline = [float(v) for v in values[:-1]]
     z = _z_score(baseline, current)
 
-    median = sorted(baseline)[len(baseline) // 2]
-    mad = sorted(abs(v - median) for v in baseline)[len(baseline) // 2] or 1.0
-    robust_z = 0.6745 * (current - median) / mad
+    from app.services.analitica.explicar.anomalias import z_robusto_frente_a
+    robust_z = z_robusto_frente_a(baseline, current)
 
     mean = sum(baseline) / len(baseline)
     var = sum((v - mean) ** 2 for v in baseline) / len(baseline)

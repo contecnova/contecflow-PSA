@@ -33,7 +33,6 @@ from app.models.collaboration import (
 from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.services.traffic_control_service import consume_quota
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 #: Ventana de los topes de frecuencia, en segundos. Un minuto: es la unidad en

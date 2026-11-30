@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Eye, Send, Undo2, Upload, X } from 'lucide-react'
-import { Aviso, Button, Card, IconButton, Input, Tabla } from '../ui'
+import { AccionesDeFila, Aviso, Button, Card, IconButton, Input, Tabla } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -98,7 +98,7 @@ export default function PestanaVersiones({ doc, versiones, miId, puedeEditar, es
           ) },
           { key: 'huella', label: t('documentos.huella'), render: (_v, v) => (v.huella ? <span className="doc-huella" title={v.huella}>{v.huella.slice(0, 12)}</span> : '—') },
           { key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false, render: (_v, v) => (
-            <div className="ui-acciones">
+            <AccionesDeFila>
               <IconButton variante="caja" ariaLabel={t('documentos.ver_version', { n: v.version_num })} onClick={() => onVer(v.id)}><Eye /></IconButton>
               {v.estado === 'borrador' && puedeEditar && !flujo && (
                 <IconButton variante="caja" tono="acento" ariaLabel={t('documentos.enviar_a_aprobacion', { n: v.version_num })}
@@ -120,7 +120,7 @@ export default function PestanaVersiones({ doc, versiones, miId, puedeEditar, es
                   <Undo2 />
                 </IconButton>
               )}
-            </div>
+            </AccionesDeFila>
           ) },
         ]}
       />
