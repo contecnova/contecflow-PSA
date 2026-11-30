@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, MessageSquareText, Pencil, X } from 'lucide-react'
-import { Button, Card, IconButton, Input, Section, UserSelect } from '../ui'
+import { Button, Card, IconButton, Input, Section, UserSelect, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
@@ -64,9 +64,7 @@ export default function TranscripcionDeReunion({ reunion, segmentoResaltado }: P
       <Section title={<span className="reu-seccion"><MessageSquareText size={16} aria-hidden />{t('reuniones.transcripcion.titulo')}</span>}>
         {reunion.transcript_purged ? (
           <p className="u-text3-xs">{t('reuniones.transcripcion.purgada')}</p>
-        ) : segmentos.length === 0 ? (
-          <p className="u-text3-xs">{t('reuniones.transcripcion.vacia')}</p>
-        ) : (
+        ) : segmentos.length === 0 ? <EmptyState compacto title={t('reuniones.transcripcion.vacia')} /> : (
           <>
             {reunion.transcript_expires_at && (
               <p className="u-text3-xs">{t('reuniones.transcripcion.caduca', { fecha: fmtDate(reunion.transcript_expires_at) })}</p>
@@ -94,7 +92,7 @@ export default function TranscripcionDeReunion({ reunion, segmentoResaltado }: P
                         <div className="reu-turno__cab">
                           <span className="reu-turno__hablante">{s.speaker || t('reuniones.transcripcion.sin_hablante')}</span>
                           {gestor && (
-                            <Button variant="ghost" size="xs" icon={<Pencil size={12} />} aria-label={t('reuniones.transcripcion.renombrar')}
+                            <Button variant="ghost" size="sm" icon={<Pencil />} aria-label={t('reuniones.transcripcion.renombrar')}
                               onClick={() => abrirEdicion(s.id, s.speaker)}>
                               {t('reuniones.transcripcion.renombrar')}
                             </Button>

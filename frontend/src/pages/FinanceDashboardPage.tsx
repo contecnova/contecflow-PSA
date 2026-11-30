@@ -15,7 +15,7 @@ import { useTono } from '../hooks/useOrgSettings'
 import { Button, EmptyState, KpiCard, Page, SelectorDePeriodo, TablaSimple, Input } from '../components/ui'
 import {
   COLOR, KpiCardSkeleton, GaugeCard, BarRow, SectionCard,
-  fmtCur, typePalette,
+  fmtCur, typePalette, KpiDelCatalogo,
 } from '../components/dashboard/DashKit'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
@@ -153,7 +153,8 @@ export default function FinanceDashboardPage(): JSX.Element {
   const overdueAmount   = overdueInvoices.reduce((s, i) => s + (i.total ?? 0), 0)
 
   const activeClients    = clients.filter(c => c.status === 'active').length
-  const abiertas         = pipeline.filter(o => o.stage !== 'won' && o.stage !== 'lost')
+  // F5b: abiertas = ni ganadas, ni perdidas, ni canceladas (la definición del catálogo, BI y Nexus).
+  const abiertas         = pipeline.filter(o => o.stage !== 'won' && o.stage !== 'lost' && o.stage !== 'cancelled')
   const pipelineValue    = abiertas.reduce((s, o) => s + (o.expected_revenue || 0), 0)
   const openOpportunities = abiertas.length
 
@@ -201,21 +202,28 @@ export default function FinanceDashboardPage(): JSX.Element {
         {/* KPI row */}
         <div className="ds-grid-stats">
           {(lp || lc) ? Array.from({ length: 6 }).map((_, i) => <KpiCardSkeleton key={i} />) : <>
-            <KpiCard icon={<TrendingUp size={14} />} label={t('pagina_findash.ingresos')}
-              value={fmtCur(revenue, lang)} />
-            <KpiCard icon={<TrendingDown size={14} />} label={t('pagina_findash.costes')}
-              value={fmtCur(costs, lang)} />
-            <KpiCard icon={<CheckCircle2 size={14} />} label={t('pagina_findash.margen_bruto')}
-              value={fmtCur(margin, lang)} danger={margin < 0}
+            {/* F5b (30-11-2026, D4): las seis teselas leen del catálogo (`useCifraDelCatalogo`), la misma cifra
+                que BI y Nexus; si el catálogo no la sirve, la del panel con su motivo (docs/MOTOR_ANALITICO.md §17.2). */}
+            <KpiDelCatalogo icon={<TrendingUp />} label={t('pagina_findash.ingresos')} respaldo={revenue}
+              metrica={{ clave: 'ingresos_cartera', origen: 'finanzas/ingresos', ...periodo.fechas }}
+              formato={v => fmtCur(v, lang)} />
+            <KpiDelCatalogo icon={<TrendingDown />} label={t('pagina_findash.costes')} respaldo={costs}
+              metrica={{ clave: 'costes_cartera', origen: 'finanzas/costes', ...periodo.fechas }}
+              formato={v => fmtCur(v, lang)} />
+            <KpiDelCatalogo icon={<CheckCircle2 />} label={t('pagina_findash.margen_bruto')} respaldo={margin}
+              metrica={{ clave: 'margen_bruto_cartera', origen: 'finanzas/margen_bruto', ...periodo.fechas }}
+              formato={v => fmtCur(v, lang)} tono={v => ({ danger: v != null && v < 0 })}
               sub={marginPct != null ? t('pagina_findash.de_margen', { marginPct }) : undefined} />
-            <KpiCard icon={<Building2 size={14} />} label={t('pagina_findash.clientes_activos')}
-              value={activeClients}
+            <KpiDelCatalogo icon={<Building2 />} label={t('pagina_findash.clientes_activos')} respaldo={activeClients}
+              metrica={{ clave: 'clientes_activos', origen: 'finanzas/clientes_activos' }}
               sub={t('pagina_findash.total_hoy', { length: clients.length })} />
-            <KpiCard icon={<Target size={14} />} label={t('pagina_findash.pipeline')}
-              value={fmtCur(pipelineValue, lang)}
+            <KpiDelCatalogo icon={<Target />} label={t('pagina_findash.pipeline')} respaldo={pipelineValue}
+              metrica={{ clave: 'pipeline_abierto', origen: 'finanzas/pipeline' }}
+              formato={v => fmtCur(v, lang)}
               sub={t('pagina_findash.oportunidades_abiertas_hoy', { openOpportunities })} />
-            <KpiCard icon={<FileText size={14} />} label={t('pagina_findash.facturas_pendientes')}
-              value={fmtCur(pendingAmount, lang)} danger={overdueAmount > 0}
+            <KpiDelCatalogo icon={<FileText />} label={t('pagina_findash.facturas_pendientes')} respaldo={pendingAmount}
+              metrica={{ clave: 'facturas_pendientes_importe', origen: 'finanzas/facturas_pendientes' }}
+              formato={v => fmtCur(v, lang)} tono={() => ({ danger: overdueAmount > 0 })}
               sub={overdueAmount > 0 ? t('pagina_findash.vencidas', { v1: fmtCur(overdueAmount, lang) }) : t('pagina_findash.por_cobrar', { length: pendingInvoices.length })} />
           </>}
         </div>
@@ -223,14 +231,14 @@ export default function FinanceDashboardPage(): JSX.Element {
         {/* Cost-structure KPIs (admin/hr only) */}
         {costSummary && (
           <div className="ds-grid-stats">
-            <KpiCard icon={<Calculator size={14} />} label={t('pagina_findash.coste_hora_medio')}
+            <KpiCard icon={<Calculator />} label={t('pagina_findash.coste_hora_medio')}
               value={fmtCur(costSummary.avg_cost_per_hour, lang)}
               sub={t('pagina_findash.de_personas', { users_with_cost: costSummary.users_with_cost, total_users: costSummary.total_users })} />
-            <KpiCard icon={<AlertTriangle size={14} />} label={t('financedashboard.sin_estructura_de_coste')}
+            <KpiCard icon={<AlertTriangle />} label={t('financedashboard.sin_estructura_de_coste')}
               value={costSummary.users_missing_cost} warning={costSummary.users_missing_cost > 0}
               sub={costSummary.users_missing_cost > 0 ? t('pagina_findash.margen_real_incompleto') : t('pagina_findash.margen_real_fiable')} />
             {revenue > 0 && costSummary.avg_cost_per_hour > 0 && (
-              <KpiCard icon={<Ruler size={14} />} label={t('pagina_findash.margen_real_estimado')}
+              <KpiCard icon={<Ruler />} label={t('pagina_findash.margen_real_estimado')}
                 value={`${Math.round(((revenue - costs) / revenue) * 100)}%`}
                 sub={t('pagina_findash.snapshots_actualizados_con_coste_real_al')} />
             )}
@@ -263,7 +271,7 @@ export default function FinanceDashboardPage(): JSX.Element {
         {/* Top clients */}
         <SectionCard title={t('financedashboard.top_clientes_por_ingresos')} badge={clientRows.length}>
           {clientRows.length === 0
-            ? <EmptyState icon={<BarChart3 size={28} />} title={t('financedashboard.sin_datos_de_ingresos_por_cliente')} description={t('pagina_findash.asocia_proyectos_e_ingresos_a_clientes')} />
+            ? <EmptyState icon={<BarChart3 />} title={t('financedashboard.sin_datos_de_ingresos_por_cliente')} description={t('pagina_findash.asocia_proyectos_e_ingresos_a_clientes')} />
             : clientRows.map((c, i) => (
                 <BarRow key={c.name}
                   label={c.name}
@@ -278,7 +286,7 @@ export default function FinanceDashboardPage(): JSX.Element {
         {/* Pipeline by stage */}
         <SectionCard title={t('financedashboard.pipeline_por_etapa')} badge={openOpportunities}>
           {stageRows.length === 0
-            ? <EmptyState icon={<Target size={28} />} title={t('financedashboard.sin_oportunidades_en_pipeline')} />
+            ? <EmptyState icon={<Target />} title={t('financedashboard.sin_oportunidades_en_pipeline')} />
             : stageRows.map(([stage, data], i) => (
                 <BarRow key={stage}
                   label={etiquetaDeEtapa(stage)}
@@ -347,7 +355,7 @@ export default function FinanceDashboardPage(): JSX.Element {
       <SectionCard title={t('financedashboard.tipos_de_cambio')}
         badge={puedeGuardarCambio && (
           <Button size="sm" variant="ghost" onClick={() => setShowRateForm(v => !v)}
-            icon={showRateForm ? <X size={14} /> : <Plus size={14} />}>
+            icon={showRateForm ? <X /> : <Plus />}>
             {showRateForm ? t('pagina_findash.cerrar') : t('financedashboard.anadir')}
           </Button>
         )}
@@ -372,7 +380,7 @@ export default function FinanceDashboardPage(): JSX.Element {
           </div>
         )}
         {rates.length === 0 ? (
-          <EmptyState icon={<ArrowLeftRight size={28} />} title={t('financedashboard.sin_tipos_de_cambio')} description={t('pagina_findash.anade_tasas_de_conversion_para_gestionar')} />
+          <EmptyState icon={<ArrowLeftRight />} title={t('financedashboard.sin_tipos_de_cambio')} description={t('pagina_findash.anade_tasas_de_conversion_para_gestionar')} />
         ) : (
           <div className="findash-row-3">
             {rates.map(r => (

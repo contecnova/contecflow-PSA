@@ -1,15 +1,15 @@
 /* FormField.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 .uiformfiel-box-1 {
   color: var(--danger);
-  margin-left: 3px;
+  margin-left: var(--space-1);
 }
 .uiformfiel-row-1 {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   font-size: var(--text-xs);
   color: var(--danger);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 /* Control y etiqueta de FormField (antes INPUT_STYLE / LABEL_STYLE de constants/theme). */
@@ -17,7 +17,7 @@
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
-  padding: 9px 13px;
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-base);
   outline: none;
@@ -35,6 +35,6 @@
   text-transform: uppercase;
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
 }
 

@@ -89,6 +89,14 @@ POLITICAS: dict[str, Politica] = {
     "search_meetings":       Politica(_GET, "/meeting-assistant/search", "reuniones.usar"),
     # CMDB de software (19-11-2026): solo lectura, la guarda de `/cmdb/software/where-used`.
     "search_software_inventory": Politica(_GET, "/cmdb/software/where-used", "software.ver"),
+    # Motor analítico (F4, 29-11-2026): las rutas de `/analitica` y sus capacidades.
+    "consultar_metrica":     Politica(_POST, "/analitica/metricas/{clave}/consultar", "analitica.metricas"),
+    "preguntar_datos":       Politica(_POST, "/analitica/preguntar", "analitica.preguntar"),
+    "explicar_cambio":       Politica(_POST, "/analitica/metricas/{clave}/explicar", "analitica.metricas"),
+    # Documentos (F2 del gestor documental, 30-11-2026): las rutas de `/conocimiento` y sus capacidades;
+    # los permisos de cada documento, los de F1 en SQL (los mismos que la pantalla).
+    "buscar_documentos":     Politica(_GET, "/conocimiento/buscar", "documentos.ver"),
+    "preguntar_documentos":  Politica(_POST, "/conocimiento/preguntar", "conocimiento.preguntar"),
 }
 
 

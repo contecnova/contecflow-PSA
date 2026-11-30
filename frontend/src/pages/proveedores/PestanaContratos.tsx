@@ -9,7 +9,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Copy, FileText, Pencil, Plus, Square } from 'lucide-react'
-import { Button, Card, EmptyState, Modal, Select, Spinner } from '../../components/ui'
+import { Button, Card, EmptyState, Modal, PieDeModal, Select, Spinner } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -69,16 +69,16 @@ export default function PestanaContratos({ sub }: { sub: Subcontratista }) {
     <div>
       {gestionar && (
         <div className="sub-toolbar-end u-row-6">
-          <Button size="sm" variant="secondary" icon={<Copy size={14} />} onClick={() => setDesdePlantilla(true)}>{t('proveedores.desde_plantilla')}</Button>
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_contrato')}</Button>
+          <Button size="sm" variant="secondary" icon={<Copy />} onClick={() => setDesdePlantilla(true)}>{t('proveedores.desde_plantilla')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_contrato')}</Button>
         </div>
       )}
       {contratos.length === 0 ? (
-        <EmptyState icon={<FileText size={28} />} title={t('proveedores.sin_contratos')} description={t('proveedores.sin_contratos_d')} />
+        <EmptyState icon={<FileText />} title={t('proveedores.sin_contratos')} description={t('proveedores.sin_contratos_d')} />
       ) : (
         <div className="u-stack-8">
           {contratos.map(c => (
-            <Card key={c.id} className="sub-item">
+            <Card tamano="compacto" key={c.id} className="sub-item">
               <div className="prv-cabecera-item">
                 <div className="u-min0">
                   <div className="u-row-center-8">
@@ -100,13 +100,13 @@ export default function PestanaContratos({ sub }: { sub: Subcontratista }) {
                 </div>
                 {gestionar && (
                   <div className="u-row-6">
-                    <Button size="xs" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditando(c)}>{t('subcontractors.edit')}</Button>
-                    <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={() => setLinea({ contrato: c.id, linea: null })}>{t('proveedores.nueva_linea')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(c)}>{t('subcontractors.edit')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setLinea({ contrato: c.id, linea: null })}>{t('proveedores.nueva_linea')}</Button>
                     {(c.status === 'draft' || c.status === 'suspended') && (
-                      <Button size="xs" icon={<CheckCircle2 size={13} />} loading={activar.isPending} onClick={() => activar.mutate(c.id)}>{t('proveedores.activar')}</Button>
+                      <Button size="sm" icon={<CheckCircle2 />} loading={activar.isPending} onClick={() => activar.mutate(c.id)}>{t('proveedores.activar')}</Button>
                     )}
                     {c.status === 'active' && (
-                      <Button size="xs" variant="ghost" className="sub-borrar" icon={<Square size={13} />}
+                      <Button size="sm" variant="ghost" className="sub-borrar" icon={<Square />}
                         onClick={() => openConfirmGlobal({ message: t('proveedores.terminar_contrato_confirmar', { titulo: c.title }), danger: true, onConfirm: () => terminar.mutate(c.id) })}>
                         {t('proveedores.terminar')}
                       </Button>
@@ -126,15 +126,15 @@ export default function PestanaContratos({ sub }: { sub: Subcontratista }) {
           onClose={() => setLinea(null)} />
       )}
       {desdePlantilla && (
-        <Modal open title={t('proveedores.desde_plantilla')} onClose={() => setDesdePlantilla(false)} width={480}>
+        <Modal open title={t('proveedores.desde_plantilla')} onClose={() => setDesdePlantilla(false)} size="sm">
           <div className="u-stack-8">
             <p className="u-text2-sm">{t('proveedores.desde_plantilla_d')}</p>
             <Select label={t('proveedores.plantilla')} value={plantillaId} onChange={e => setPlantillaId(e.target.value)} placeholder={plantillas.length ? t('proveedores.elegir') : t('proveedores.sin_plantillas')}
               options={plantillas.map(p => ({ value: p.id, label: p.title }))} />
-            <div className="u-actions-8">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setDesdePlantilla(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => crearDesdePlantilla.mutate()} disabled={!plantillaId || crearDesdePlantilla.isPending} loading={crearDesdePlantilla.isPending}>{t('proveedores.crear_contrato')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

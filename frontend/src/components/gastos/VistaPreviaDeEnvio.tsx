@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, FileText, Info, Send, ShieldAlert, XCircle } from 'lucide-react'
 import { gastosApi } from '../../services/api'
 import type { VistaPreviaDeEnvio as Vista } from '../../services/api/gastos'
-import { Button, Modal, Spinner } from '../ui'
+import { Button, Modal, PieDeModal, Spinner, StatusBadge } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { extractErr, localeActivo } from '../../utils/helpers'
 import './gastos-politicas.css'
@@ -27,12 +27,12 @@ export default function VistaPreviaDeEnvio({ gastoId, titulo, enviando, onConfir
         {q.isLoading && <Spinner label={t('gas.comprobando_politicas')} />}
         {q.isError && <div role="alert" className="gp-error">{extractErr(q.error, t('gas.error_vista_previa'))}</div>}
         {v && <Contenido v={v} onAbrirDetalle={onAbrirDetalle} />}
-        <div className="gp-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onCerrar}>{t('gas.cancelar')}</Button>
-          <Button icon={<Send size={14} />} loading={enviando} disabled={!v || !v.puede_enviar || enviando} onClick={onConfirmar}>
+          <Button icon={<Send />} loading={enviando} disabled={!v || !v.puede_enviar || enviando} onClick={onConfirmar}>
             {t('gas.enviar_ahora')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -54,7 +54,7 @@ function Contenido({ v, onAbrirDetalle }: { v: Vista; onAbrirDetalle: () => void
   const tono = !v.puede_enviar ? 'block' : v.decision
   return (
     <>
-      <div className={`gp-veredicto gp-veredicto--${tono}`} role={v.puede_enviar ? 'status' : 'alert'}>
+      <div className={`ds-card ds-card--compacto gp-veredicto gp-veredicto--${tono}`} role={v.puede_enviar ? 'status' : 'alert'}>
         {!v.puede_enviar ? <XCircle size={18} aria-hidden /> : v.decision === 'review' ? <ShieldAlert size={18} aria-hidden /> : <CheckCircle2 size={18} aria-hidden />}
         <div>
           <p className="gp-texto"><strong>{t(veredicto)}</strong></p>
@@ -76,9 +76,9 @@ function Contenido({ v, onAbrirDetalle }: { v: Vista; onAbrirDetalle: () => void
           {cadena.length ? (
             <ol className="gp-cadena">
               {cadena.map((p, i) => (
-                <li key={i}><span className={`gp-paso${p.politica ? ' gp-paso--politica' : ''}${p.informar ? ' gp-paso--informar' : ''}`}>
+                <li key={i}><StatusBadge kind={p.politica ? 'warning' : 'neutral'} outline={!!p.informar} caps={false}>
                   {p.nombre}{p.politica && <span className="gp-ayuda">· {t('gas.por_politica')}</span>}{p.informar && <span className="gp-ayuda">· {t('gas.solo_informa')}</span>}
-                </span></li>
+                </StatusBadge></li>
               ))}
             </ol>
           ) : <p className="gp-ayuda">{t('gas.sin_flujo')}</p>}
@@ -105,7 +105,7 @@ function Contenido({ v, onAbrirDetalle }: { v: Vista; onAbrirDetalle: () => void
           </ul>
           {pendientes.length > 0 && (
             <div className="gp-fila"><span className="gp-ayuda">{t('gas.completa_en_el_detalle')}</span>
-              <Button size="xs" variant="secondary" onClick={onAbrirDetalle}>{t('gas.abrir_detalle')}</Button></div>
+              <Button size="sm" variant="secondary" onClick={onAbrirDetalle}>{t('gas.abrir_detalle')}</Button></div>
           )}
         </section>
       )}

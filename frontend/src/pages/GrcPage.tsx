@@ -12,7 +12,7 @@
 import { useAppLang } from '../i18n/AppLangContext'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { advancedConfigApi } from '../services/settingsApi'
+import { advancedConfigApi } from '../services/api/settings'
 import { FileCheck2, FileText, GitPullRequestArrow, Grid3x3, ScrollText, ShieldAlert, ShieldCheck, Timer, UserCheck } from 'lucide-react'
 import { Page, Tabs } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
@@ -56,7 +56,7 @@ export default function GrcPage(): JSX.Element {
     >
       <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={_t('nav.grc')} />
 
-      <div className="grc-card-15">
+      <div className="ds-card grc-card-15">
         {tab === 'matrix'     && <MatrixTab roles={roles} />}
         {tab === 'sod'        && <SodTab roles={roles} />}
         {tab === 'violations' && <ViolationsTab roles={roles} />}

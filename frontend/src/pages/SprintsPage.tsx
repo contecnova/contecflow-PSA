@@ -19,7 +19,7 @@ import { useInvalidate } from '../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectSprintsApi, tasksApi } from '../services/api'
 import type { SprintDelProyecto, TareaDeSprint } from '../services/api/tipos-proyectos'
-import { Button, Card, EmptyState, KpiCard, Modal, Section, Spinner, Tabs, IconButton, Select, Checkbox, Textarea, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Card, EmptyState, KpiCard, Modal, PieDeModal, Section, Spinner, Tabs, IconButton, Select, Checkbox, Textarea, Input, SelectorDeContexto } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -70,10 +70,10 @@ function RetroModal({ sprint, projectId, onClose }: { sprint: Sprint; projectId:
       {/* Metrics row */}
       {m && (
         <div className="spr-retro-metrics">
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('sprints.completitud')} value={`${m.completion_rate_pct}%`} warning={tono('sprint_completitud', m.completion_rate_pct) === 'warning'} danger={tono('sprint_completitud', m.completion_rate_pct) === 'danger'} />
-          <KpiCard icon={<Gauge size={16} />} label={t('sprints.velocity_ratio')} value={`${m.velocity_ratio_pct}%`} warning={tono('sprint_velocidad', m.velocity_ratio_pct) === 'warning'} danger={tono('sprint_velocidad', m.velocity_ratio_pct) === 'danger'} />
-          <KpiCard icon={<AlertTriangle size={16} />} label={t('sprints.bloqueadas')} value={m.blocked} danger={m.blocked > 0} />
-          <KpiCard icon={<ArrowRight size={16} />} label={t('sprints.carryover')} value={m.carryover} warning={m.carryover > 0} />
+          <KpiCard icon={<CheckCircle2 />} label={t('sprints.completitud')} value={`${m.completion_rate_pct}%`} warning={tono('sprint_completitud', m.completion_rate_pct) === 'warning'} danger={tono('sprint_completitud', m.completion_rate_pct) === 'danger'} />
+          <KpiCard icon={<Gauge />} label={t('sprints.velocity_ratio')} value={`${m.velocity_ratio_pct}%`} warning={tono('sprint_velocidad', m.velocity_ratio_pct) === 'warning'} danger={tono('sprint_velocidad', m.velocity_ratio_pct) === 'danger'} />
+          <KpiCard icon={<AlertTriangle />} label={t('sprints.bloqueadas')} value={m.blocked} danger={m.blocked > 0} />
+          <KpiCard icon={<ArrowRight />} label={t('sprints.carryover')} value={m.carryover} warning={m.carryover > 0} />
         </div>
       )}
 
@@ -154,20 +154,20 @@ function TaskCard({ task, onStatusChange, onMoveToBacklog, compact = false }: { 
   const pColor = PRIORITY_COLOR[task.priority || ''] || 'var(--text-2)'
 
   return (
-    <div className={`spr-task${compact ? ' spr-task--compact' : ''}`} style={{ '--spr-c': color, '--spr-p': pColor } as CSSProperties}>
+    <div className={`ds-card ds-card--compacto spr-task${compact ? ' spr-task--compact' : ''}`} style={{ '--spr-c': color, '--spr-p': pColor } as CSSProperties}>
       <div className="spr-task__head">
         <div className="u-flex1-min0">
           <div className="spr-task__code">{task.code}</div>
           <div className="spr-task__title">{task.title}</div>
         </div>
         <IconButton variante="caja" type="button" onClick={e => { e.stopPropagation(); setShowMenu(m => !m) }}
-          aria-haspopup="menu" aria-expanded={showMenu} ariaLabel={t('sprints.acciones_tarea', { code: task.code || task.title || '' })}><MoreHorizontal size={16} aria-hidden /></IconButton>
+          aria-haspopup="menu" aria-expanded={showMenu} ariaLabel={t('sprints.acciones_tarea', { code: task.code || task.title || '' })}><MoreHorizontal aria-hidden /></IconButton>
       </div>
 
       <div className="u-wrap-8">
         <span className="spr-tag">{task.priority ? t('sprints.prioridad_' + task.priority, task.priority) : ''}</span>
         {(task.story_points ?? 0) > 0 && <span className="spr-tag spr-tag--pts">{t('sprints.n_pts', { n: task.story_points ?? 0 })}</span>}
-        {task.assignee_name && <span className="spr-task__who"><User size={11} aria-hidden />{task.assignee_name.split(' ')[0]}</span>}
+        {task.assignee_name && <span className="spr-task__who"><User size={12} aria-hidden />{task.assignee_name.split(' ')[0]}</span>}
       </div>
 
       {showMenu && (
@@ -360,10 +360,10 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
       <PageHeader
         title={t('sprints.title')}
         subtitle={t('sprints.subtitle')}
-        icon={<RefreshCw size={18} />}
+        icon={<RefreshCw />}
         showListExport={Boolean(selectedProject && activeView !== 'velocity')}
         exportFilePrefix='sprints'
-        actions={selectedProject ? <Button icon={<Plus size={14} />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
+        actions={selectedProject ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
       />
 
       <div className="u-stack-16">
@@ -381,7 +381,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
       )}
 
       {!selectedProject && (
-        <EmptyState icon={<FolderKanban size={28} />} title={t('sprints.selecciona_un_proyecto_2')} description={t('sprints.elige_proyecto_desc')} />
+        <EmptyState icon={<FolderKanban />} title={t('sprints.selecciona_un_proyecto_2')} description={t('sprints.elige_proyecto_desc')} />
       )}
 
       {selectedProject && isLoading && <Spinner />}
@@ -413,11 +413,11 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                     <BurndownChart sprintId={activeSprint.id} projectId={selectedProject} />
                   </div>
                   <div className="u-stack-6">
-                    <Button icon={<Plus size={14} />} onClick={() => setShowAddTasks(activeSprint.id)}>{t('sprints.anadir_tareas')}</Button>
-                    <Button variant="secondary" icon={<MessageSquareText size={14} />} onClick={() => setShowRetro(activeSprint)}>
+                    <Button icon={<Plus />} onClick={() => setShowAddTasks(activeSprint.id)}>{t('sprints.anadir_tareas')}</Button>
+                    <Button variant="secondary" icon={<MessageSquareText />} onClick={() => setShowRetro(activeSprint)}>
                       {t('sprints.retro')}
                     </Button>
-                    <Button variant="secondary" icon={<CheckCircle2 size={14} />} onClick={() => { openConfirmGlobal({ message: t('sprints.confirm_cerrar_sprint'), onConfirm: () => closeSprint(activeSprint.id), danger: true }) }}>
+                    <Button variant="secondary" icon={<CheckCircle2 />} onClick={() => { openConfirmGlobal({ message: t('sprints.confirm_cerrar_sprint'), onConfirm: () => closeSprint(activeSprint.id), danger: true }) }}>
                       {t('sprints.cerrar_sprint')}
                     </Button>
                   </div>
@@ -431,10 +431,10 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             </Card>
           ) : (
             <EmptyState
-              icon={<Play size={28} />}
+              icon={<Play />}
               title={t('sprints.no_hay_sprint_activo')}
               description={t('sprints.crea_un_sprint_y_pulsa_quot_iniciar')}
-              action={planningSprints.length === 0 ? <Button icon={<Plus size={14} />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
+              action={planningSprints.length === 0 ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
             />
           )}
 
@@ -447,17 +447,17 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                   <div className="spr-planning__row">
                     <div className="u-min0">
                       <span className="spr-planning__name">{t('sprints.sprint_n_nombre', { n: sprint.number ?? '', name: sprint.name })}</span>
-                      {sprint.goal && <div className="spr-goal spr-goal--sm"><Target size={13} aria-hidden />{sprint.goal}</div>}
+                      {sprint.goal && <div className="spr-goal spr-goal--sm"><Target size={14} aria-hidden />{sprint.goal}</div>}
                       <div className="u-text2-sm-mt2">
                         {sprint.start_date ? fmtDate(sprint.start_date) : sinFecha} → {sprint.end_date ? fmtDate(sprint.end_date) : sinFecha} · {t('sprints.n_tareas_pts', { n: sprint.task_count ?? 0, p: sprint.planned_points || 0 })}
                       </div>
                     </div>
                     <div className="u-row-8">
-                      <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setShowAddTasks(sprint.id)}>
+                      <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setShowAddTasks(sprint.id)}>
                         {t('sprints.mas_tareas')}
                       </Button>
                       {!activeSprint && (
-                        <Button size="sm" icon={<Play size={14} />} onClick={() => startSprint(sprint.id)}>
+                        <Button size="sm" icon={<Play />} onClick={() => startSprint(sprint.id)}>
                           {t('sprints.iniciar_sprint')}
                         </Button>
                       )}
@@ -474,11 +474,11 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             <Section title={t('sprints.completados')}>
               <div className="spr-done-grid">
                 {completedSprints.map(s => (
-                  <Card key={s.id} className="spr-done">
+                  <Card tamano="compacto" key={s.id} className="spr-done">
                     <div className="spr-done__name">{t('sprints.sprint_n_nombre', { n: s.number ?? '', name: s.name })}</div>
                     <div className="u-text2-sm">{fmtDate(s.start_date)} → {fmtDate(s.end_date)}</div>
                     <div className="spr-done__stats">
-                      <span className="spr-done__pts"><CheckCircle2 size={13} aria-hidden />{t('sprints.n_pts', { n: s.completed_points || 0 })}</span>
+                      <span className="spr-done__pts"><CheckCircle2 size={14} aria-hidden />{t('sprints.n_pts', { n: s.completed_points || 0 })}</span>
                       <span className="u-text2">{t('sprints.velocidad_valor', { v: s.velocity || '—' })}</span>
                     </div>
                   </Card>
@@ -496,7 +496,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             <div className="spr-backlog-title">{t('sprints.backlog_titulo', { n: backlog.length })}</div>
           </div>
           {backlog.length === 0 ? (
-            <EmptyState icon={<Inbox size={28} />} title={t('sprints.backlog_vacio')} description={t('sprints.backlog_vacio_desc')} />
+            <EmptyState icon={<Inbox />} title={t('sprints.backlog_vacio')} description={t('sprints.backlog_vacio_desc')} />
           ) : (
             <div className="u-stack-6">
               {backlog.map(task => {
@@ -522,7 +522,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             <div className="spr-float" role="region" aria-label={t('sprints.n_seleccionadas_tareas', { n: selectedBacklogTasks.length })}>
               <span className="spr-float__count">{t('sprints.n_seleccionadas_tareas', { n: selectedBacklogTasks.length })}</span>
               {planningSprints.map(s => (
-                <Button key={s.id} icon={<ArrowRight size={14} />} onClick={() => { addTasksToSprint({ sprintId: s.id, taskIds: selectedBacklogTasks }); setSelectedBacklogTasks([]) }}>
+                <Button key={s.id} icon={<ArrowRight />} onClick={() => { addTasksToSprint({ sprintId: s.id, taskIds: selectedBacklogTasks }); setSelectedBacklogTasks([]) }}>
                   {t('sprints.sprint_n', { n: s.number ?? '' })}
                 </Button>
               ))}
@@ -538,13 +538,13 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
       {selectedProject && !isLoading && activeView === 'velocity' && (
         <div>
           {!velocity || velocity.sprints?.length === 0 ? (
-            <EmptyState icon={<BarChart2 size={28} />} title={t('sprints.sin_datos_de_velocidad')} description={t('sprints.sin_velocidad_desc')} />
+            <EmptyState icon={<BarChart2 />} title={t('sprints.sin_datos_de_velocidad')} description={t('sprints.sin_velocidad_desc')} />
           ) : (
             <div className="u-stack-16">
               <div className="ds-grid-stats">
-                <KpiCard icon={<Gauge size={16} />} label={t('sprints.velocidad_media')} value={t('sprints.pts_por_sprint', { n: velocity.avg_velocity })} />
-                <KpiCard icon={<CheckCircle2 size={16} />} label={t('sprints.sprints_completados')} value={velocity.sprints?.length || 0} />
-                <KpiCard icon={<Target size={16} />} label={t('sprints.total_puntos_entregados')} value={velocity.sprints?.reduce((s, x) => s + x.completed, 0) || 0} />
+                <KpiCard icon={<Gauge />} label={t('sprints.velocidad_media')} value={t('sprints.pts_por_sprint', { n: velocity.avg_velocity })} />
+                <KpiCard icon={<CheckCircle2 />} label={t('sprints.sprints_completados')} value={velocity.sprints?.length || 0} />
+                <KpiCard icon={<Target />} label={t('sprints.total_puntos_entregados')} value={velocity.sprints?.reduce((s, x) => s + x.completed, 0) || 0} />
               </div>
 
               <Card>
@@ -570,7 +570,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                   const sprint = completedSprints.find(x => x.name === s.name)
                   if (!sprint?.went_well && !sprint?.to_improve) return null
                   return (
-                    <Card key={s.sprint} className="spr-retro">
+                    <Card tamano="compacto" key={s.sprint} className="spr-retro">
                       <div className="spr-retro__name">{s.sprint} — {s.name}</div>
                       <div className="spr-retro__grid">
                         {sprint?.went_well && <div><div className="spr-retro__h spr-retro__h--success">{t('sprints.que_fue_bien')}</div><div className="u-text2">{sprint.went_well}</div></div>}
@@ -590,7 +590,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
 
       {/* Modal: Create Sprint */}
       {showCreateSprint && (
-        <Modal open title={t('sprints.nuevo_sprint_2')} onClose={() => setShowCreateSprint(false)} width={500}>
+        <Modal open title={t('sprints.nuevo_sprint_2')} onClose={() => setShowCreateSprint(false)} size="sm">
           <div className="u-stack-14">
             <Input label={t('sprints.nombre_del_sprint')} id={`${idCampo}-1`} value={sprintForm.name} onChange={e => setSprintForm(f => ({ ...f, name: e.target.value }))} placeholder={t('sprints.nombre_del_sprint_2')} />
             <Textarea label={t('sprints.objetivo_del_sprint')} id={`${idCampo}-2`} value={sprintForm.goal} onChange={e => setSprintForm(f => ({ ...f, goal: e.target.value }))} rows={2} placeholder={t('sprints.objetivo_del_sprint_2')} />
@@ -598,20 +598,20 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
               <DateInput label={t('sprints.start_date')} id={`${idCampo}-3`} value={sprintForm.start_date} onChange={e => setSprintForm(f => ({ ...f, start_date: e.target.value }))} />
               <DateInput label={t('sprints.end_date')} id={`${idCampo}-4`} value={sprintForm.end_date} onChange={e => setSprintForm(f => ({ ...f, end_date: e.target.value }))} />
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreateSprint(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => createSprint(sprintForm)} disabled={creatingS || !sprintForm.name}>{creatingS ? t('sprints.creando') : t('sprints.crear_sprint')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
 
       {/* Modal: Add tasks to sprint */}
       {showAddTasks && (
-        <Modal open title={t('sprints.anadir_tareas_al_sprint')} onClose={() => setShowAddTasks(false)} width={600}>
+        <Modal open title={t('sprints.anadir_tareas_al_sprint')} onClose={() => setShowAddTasks(false)}>
           <div>
             {backlog.length === 0 ? (
-              <EmptyState icon={<Inbox size={28} />} title={t('sprints.backlog_vacio')} description={t('sprints.backlog_vacio_modal_desc')} />
+              <EmptyState icon={<Inbox />} title={t('sprints.backlog_vacio')} description={t('sprints.backlog_vacio_modal_desc')} />
             ) : (
               <>
                 <div className="spr-pick-hint">{t('sprints.selecciona_las_tareas_del_backlog_para_anadir')}</div>
@@ -632,12 +632,12 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                 </div>
                 <div className="spr-pick-foot">
                   <span className="u-text2-base" role="status">{t('sprints.n_seleccionadas', { n: selectedBacklogTasks.length })}</span>
-                  <div className="u-row-10">
+                  <PieDeModal>
                     <Button variant="secondary" onClick={() => setShowAddTasks(false)}>{t('common.cancel')}</Button>
                     <Button onClick={() => { addTasksToSprint({ sprintId: showAddTasks || '', taskIds: selectedBacklogTasks }); setSelectedBacklogTasks([]) }} disabled={selectedBacklogTasks.length === 0}>
                       {t('sprints.anadir_al_sprint')}
                     </Button>
-                  </div>
+                  </PieDeModal>
                 </div>
               </>
             )}
@@ -647,7 +647,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
 
       {/* Modal: Retrospective */}
       {showRetro && (
-        <Modal open title={t('sprints.retro_titulo', { name: showRetro.name })} onClose={() => setShowRetro(null)} width={680}>
+        <Modal open title={t('sprints.retro_titulo', { name: showRetro.name })} onClose={() => setShowRetro(null)}>
           <RetroModal sprint={showRetro} projectId={selectedProject} onClose={() => setShowRetro(null)} />
         </Modal>
       )}

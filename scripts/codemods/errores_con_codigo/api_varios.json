@@ -370,16 +370,6 @@
    "en": "Invalid Content-Type",
    "zh": "Content-Type 无效"
   },
-  "conector_desconocido": {
-   "es": "Conector desconocido: {conector}",
-   "en": "Unknown connector: {conector}",
-   "zh": "未知连接器：{conector}"
-  },
-  "ficha_sin_documentos_mind": {
-   "es": "Esta ficha todavía no tiene documentos en contecmind",
-   "en": "This record has no documents in contecmind yet",
-   "zh": "此记录在 contecmind 中还没有文档"
-  },
   "contrato_proyecto_otra_org": {
    "es": "No puedes crear contratos para proyectos de fuera de tu organización",
    "en": "You cannot create contracts for projects outside your organisation",
@@ -1524,15 +1514,6 @@
   },
   "Content-Type inválido": {
    "code": "content_type_no_valido"
-  },
-  "Conector desconocido: {}": {
-   "code": "conector_desconocido",
-   "vars": [
-    "conector"
-   ]
-  },
-  "Esta ficha todavía no tiene documentos en contecmind": {
-   "code": "ficha_sin_documentos_mind"
   },
   "No puedes crear contratos para proyectos fuera de tu organización": {
    "code": "contrato_proyecto_otra_org"

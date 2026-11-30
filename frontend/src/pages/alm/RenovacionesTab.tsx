@@ -6,7 +6,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, RefreshCw } from 'lucide-react'
-import { Button, EmptyState, Modal, SelectorDePeriodo, Spinner, StatusBadge, GrupoDeOpciones, Input, Textarea } from '../../components/ui'
+import { Button, EmptyState, Modal, PieDeModal, SelectorDePeriodo, Spinner, StatusBadge, GrupoDeOpciones, Input, Textarea } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { codigoDeErrorDePeriodo, SIN_HORA } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -64,7 +64,7 @@ function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
     onError: e => setError(errorAlm(t, e)),
   })
   return (
-    <Modal open onClose={onClose} width={640} title={t('alm.renewal_decide_title', { name: r.name })}
+    <Modal open onClose={onClose} title={t('alm.renewal_decide_title', { name: r.name })}
       subtitle={r.renewal_date ? t('alm.renews_on', { date: fmtDate(r.renewal_date) }) : undefined}>
       <div className="u-stack-14">
         <dl className="almf-datos">
@@ -90,12 +90,12 @@ function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
         </div>
         {error && <p className="u-field-error" role="alert">{error}</p>}
       </div>
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant={decision === 'cancel' ? 'danger' : 'primary'} onClick={() => mutate()} loading={isPending} disabled={isPending}>
           {t('alm.decision_save')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -115,18 +115,18 @@ export default function RenovacionesTab() {
       {errPeriodo && <p role="alert" className="u-field-error">{t(`periodo_err.${errPeriodo.motivo}`, errPeriodo.params as Record<string, string | number>)}</p>}
       <p className="alm-hint">{t('alm.renewals_hint')}</p>
       {isLoading ? <Spinner /> : data.length === 0 ? (
-        <EmptyState svgIcon={<CalendarClock size={32} />} title={t('alm.renewals_empty')} />
+        <EmptyState svgIcon={<CalendarClock />} title={t('alm.renewals_empty')} />
       ) : (
         <ul className="almf-lista">
           {data.map(r => {
             const urgente = (r.days_to_deadline ?? 99) <= 7 && !r.decision
             return (
-              <li key={`${r.entity_type}-${r.id}`} className="almf-fila">
+              <li key={`${r.entity_type}-${r.id}`} className="ds-card ds-card--inset almf-fila">
                 <div className="almf-fila__principal">
                   <span className="almf-fila__nombre">
                     {r.name}
                     <StatusBadge kind="neutral" caps={false}>{t(`alm.entity_${r.entity_type}`)}</StatusBadge>
-                    {r.auto_renew && <StatusBadge kind="info" caps={false}><RefreshCw size={11} aria-hidden="true" /> {t('alm.auto_renew')}</StatusBadge>}
+                    {r.auto_renew && <StatusBadge kind="info" caps={false}><RefreshCw size={12} aria-hidden="true" /> {t('alm.auto_renew')}</StatusBadge>}
                     {r.decision
                       ? <StatusBadge kind={r.decision.decision === 'cancel' ? 'danger' : r.decision.decision === 'reduce' ? 'warning' : 'success'} caps={false}>{t(`alm.decision_${r.decision.decision}`)}</StatusBadge>
                       : <StatusBadge kind={urgente ? 'danger' : 'warning'} caps={false}>{t('alm.decision_pending')}</StatusBadge>}

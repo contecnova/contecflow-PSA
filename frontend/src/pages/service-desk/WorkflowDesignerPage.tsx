@@ -43,10 +43,10 @@ export default function WorkflowDesignerPage() {
       subtitle={traducir('workflowdesigner.subtitulo')}
       actions={activeId ? undefined : (
         <>
-          <Button variant="secondary" icon={<Sparkles size={14} />} onClick={() => setShowTemplates(true)}>
+          <Button variant="secondary" icon={<Sparkles />} onClick={() => setShowTemplates(true)}>
             {traducir('workflowdesigner.plantilla')}
           </Button>
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>
             {traducir('workflowdesigner.nuevo_blueprint')}
           </Button>
         </>

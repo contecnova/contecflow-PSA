@@ -1,0 +1,8 @@
+# Herramientas del proceso de versión (scripts/release.py). No van en requirements.txt: no las
+# necesita la aplicación, solo quien publica una versión. Se instalan a mano:
+#   .venv\Scripts\pip install -r requirements-release.txt   (Windows)
+#   .venv/bin/pip install -r requirements-release.txt        (Linux/macOS)
+# setup.bat/setup.sh release las instalan si faltan. Ver docs/seguridad/ciclo_de_desarrollo_seguro.md.
+cyclonedx-bom>=4.4,<8      # SBOM CycloneDX JSON del backend (cyclonedx-py requirements)
+pip-audit>=2.7,<3          # análisis de vulnerabilidades de dependencias Python (base OSV/PyPI)
+ruff>=0.4                  # SAST informativo (reglas S, equivalentes a bandit)

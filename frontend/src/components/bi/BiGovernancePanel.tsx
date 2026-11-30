@@ -13,7 +13,7 @@ import { biCollaborationApi, biGovernanceAuditApi } from '../../services/api'
 import type { AccesoBi as AuditEvent, ReglasDeGobiernoBi, ResumenDeGobiernoBi as OverviewData } from '../../services/api/tipos-grc'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Shield, RefreshCw, Database, MessageCircle, Calendar, Zap, Clock, History, LayoutDashboard, ListChecks } from 'lucide-react'
-import { Card, Button, Tabs, Spinner, EmptyState, SelectorDePeriodo, Checkbox, Input } from '../ui'
+import { Card, Button, Tabs, EmptyState, SelectorDePeriodo, Checkbox, Input, Cargando } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useToast } from '../../context/ToastContext'
@@ -35,7 +35,7 @@ interface OverviewSectionProps {
 
 function OverviewSection({ icon: Icon, iconColor, title, children, badge }: OverviewSectionProps) {
   return (
-    <div className="bigopa-box-1">
+    <div className="ds-card ds-card--inset bigopa-box-1">
       <div className="bigopa-row-1">
         <div className="u-row-center-8">
           <Icon size={14} className="u-dato-color" style={{ '--dato-color': iconColor } as CSSProperties} />
@@ -233,7 +233,7 @@ export default function BiGovernancePanel() {
         <div>
           <div className="bigopa-fieldlabel2">{t('bigovernance.reglas_de_las_comprobaciones')}</div>
           {policiesLoading ? (
-            <div className="bigopa-row-5"><Spinner /></div>
+            <Cargando compacto />
           ) : (
             <div className="bigopa-grid-2">
               <Input label={t('bigovernance.horas_max_olap')} type="number" aria-label={t('bigovernance.horas_max_olap')} min={1} max={240} value={reglas.olap_max_staleness_hours ?? ''} onChange={e => setReglas(r => ({ ...r, olap_max_staleness_hours: e.target.value === '' ? undefined : Number(e.target.value) }))} />
@@ -261,17 +261,17 @@ export default function BiGovernancePanel() {
               <div className="bigopa-fieldlabel">{t('bigovernance.filtrar_por_user_id')}</div>
               <Input aria-label={t('bigovernance.user_id_opcional')} type="text" placeholder={t('bigovernance.user_id_opcional')} value={auditUserFilter} onChange={e => setAuditUserFilter(e.target.value)} inputClassName="bigopa-inputbase" />
             </div>
-            <Button size="sm" variant="secondary" icon={<RefreshCw size={13} />} onClick={() => refetchAudit()}>
+            <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetchAudit()}>
               {t('common.update')}
             </Button>
           </div>
 
           {auditLoading ? (
-            <div className="bigopa-row-5"><Spinner /></div>
+            <Cargando compacto />
           ) : auditErrorDePeriodo ? (
-            <EmptyState icon={<History size={28} />} title={t(`periodo_err.${auditErrorDePeriodo.motivo}`, auditErrorDePeriodo.params)} />
+            <EmptyState icon={<History />} title={t(`periodo_err.${auditErrorDePeriodo.motivo}`, auditErrorDePeriodo.params)} />
           ) : auditItems.length === 0 ? (
-            <EmptyState icon={<History size={28} />} title={t('bigovernance.sin_eventos_de_auditoria')} description={t('bigovernance.sin_eventos_desc', { n: auditDays })} />
+            <EmptyState icon={<History />} title={t('bigovernance.sin_eventos_de_auditoria')} description={t('bigovernance.sin_eventos_desc', { n: auditDays })} />
           ) : (
             <div className="bigopa-stack-2">
               <div className="bigopa-box-6">
@@ -283,7 +283,7 @@ export default function BiGovernancePanel() {
                   : action === 'create' || action === 'update' ? 'var(--warning)'
                   : 'var(--accent)'
                 return (
-                  <div key={i} className="bigopa-row-9">
+                  <div key={i} className="ds-card ds-card--inset bigopa-row-9">
                     <span className="chip-dato" style={chipColor(actionColor)}>{etiquetaCodigo(t, 'datagovernance.accion', action)}</span>
                     <span className="bigopa-box-7">
                       {ev.entity_id || ev.entity_type || '—'}
@@ -304,9 +304,9 @@ export default function BiGovernancePanel() {
 
       {tab === 'overview' && (
         overviewLoading ? (
-          <div className="bigopa-row-5"><Spinner /></div>
+          <Cargando compacto />
         ) : !overviewData ? (
-          <EmptyState icon={<Database size={28} />} title={t('bigovernance.sin_overview')} />
+          <EmptyState icon={<Database />} title={t('bigovernance.sin_overview')} />
         ) : (
           <OverviewView data={overviewData} />
         )

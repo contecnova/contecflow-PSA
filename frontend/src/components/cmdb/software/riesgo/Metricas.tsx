@@ -25,7 +25,7 @@ export default function Metricas({ ambito }: { ambito: Ambito }) {
     queryFn: () => cmdbRiesgoApi.metricas(ambito, dias),
   })
   if (isLoading) return <Spinner />
-  if (!m) return <EmptyState icon={<Gauge size={28} />} title={t('swr.sin_metricas')} />
+  if (!m) return <EmptyState icon={<Gauge />} title={t('swr.sin_metricas')} />
   const totalImpacto = Math.max(1, m.by_impact.high + m.by_impact.medium + m.by_impact.low)
   const totalEstado = Math.max(1, m.by_state.new + m.by_state.in_progress + m.by_state.resolved + m.by_state.accepted)
   const impactos: [string, number, string][] = [
@@ -39,12 +39,12 @@ export default function Metricas({ ambito }: { ambito: Ambito }) {
           opciones={DIAS.map(d => ({ valor: String(d), etiqueta: t('swr.n_dias', { n: d }) }))} />
       </div>
       <div className="ds-grid-stats">
-        <KpiCard label={t('swr.m_activos_con_vulns')} value={pct(m.pct_assets_with_vulns)} icon={<ShieldAlert size={14} />}
+        <KpiCard label={t('swr.m_activos_con_vulns')} value={pct(m.pct_assets_with_vulns)} icon={<ShieldAlert />}
           danger={(m.pct_assets_with_vulns ?? 0) > 50} sub={t('swr.m_de_n', { n: m.assets_with_vulns, total: m.assets })} />
         <KpiCard label={t('swr.m_internos_con_vulns')} value={pct(m.pct_internal_with_vulns)} sub={t('swr.m_de_n', { n: m.internal_with_vulns, total: m.internal_assets })} />
-        <KpiCard label={t('swr.m_maquinas_con_vulns')} value={pct(m.pct_machines_with_vulns)} icon={<Server size={14} />} sub={t('swr.m_de_n', { n: m.machines_with_vulns, total: m.machines })} />
+        <KpiCard label={t('swr.m_maquinas_con_vulns')} value={pct(m.pct_machines_with_vulns)} icon={<Server />} sub={t('swr.m_de_n', { n: m.machines_with_vulns, total: m.machines })} />
         <KpiCard label={t('swr.m_densidad_activo')} value={redondeo(m.density_per_asset, 2)} sub={t('swr.m_densidad_maquina', { n: redondeo(m.density_per_machine, 2) })} />
-        <KpiCard label={t('swr.m_mttp')} value={m.mttp_days == null ? '—' : t('swr.m_dias', { n: redondeo(m.mttp_days, 1) })} icon={<Clock size={14} />}
+        <KpiCard label={t('swr.m_mttp')} value={m.mttp_days == null ? '—' : t('swr.m_dias', { n: redondeo(m.mttp_days, 1) })} icon={<Clock />}
           sub={t('swr.m_mttp_muestra', { n: m.mttp_sample, dias: m.days })} />
         <KpiCard label={t('swr.m_antiguedad')} value={m.avg_age_unpatched_days == null ? '—' : t('swr.m_dias', { n: redondeo(m.avg_age_unpatched_days, 1) })}
           warning={(m.avg_age_unpatched_days ?? 0) > 30} />

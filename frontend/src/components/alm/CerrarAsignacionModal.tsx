@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Modal, GrupoDeOpciones, Select, Checkbox, Textarea, Input } from '../ui'
+import { Button, Modal, PieDeModal, GrupoDeOpciones, Select, Checkbox, Textarea, Input } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { almApi } from '../../services/api/alm'
@@ -53,7 +53,7 @@ export default function CerrarAsignacionModal({ asignacion, onClose }: { asignac
   const pendiente = asignacion.status === 'pending'
 
   return (
-    <Modal open onClose={onClose} width={620}
+    <Modal open onClose={onClose}
       title={pendiente ? t('alm.cancel_request_title') : t('alm.end_title', { name: asignacion.holder_name ?? '' })}
       subtitle={asignacion.resource_name ?? undefined}>
       <div className="u-stack-14">
@@ -83,12 +83,12 @@ export default function CerrarAsignacionModal({ asignacion, onClose }: { asignac
         )}
         {error && <p className="u-field-error" role="alert">{error}</p>}
       </div>
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant={tipo === 'revoked' ? 'danger' : 'primary'} onClick={enviar} loading={isPending} disabled={isPending}>
           {pendiente ? t('alm.cancel_request') : t(`alm.end_${tipo}_confirm`)}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

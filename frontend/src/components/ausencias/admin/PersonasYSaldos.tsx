@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calculator, Plus, Trash2, Users, Wallet } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
 import type { FichaLaboral, FichaLaboralIn, SaldoDeAusencia, SaldosDePersona, UnidadDeSaldo } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, TablaSimple, Buscador, useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Select, TablaSimple, Buscador, useErroresDeCampo, Input } from '../../ui'
 import DateInput from '../../ui/DateInput'
 import { confirmar } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
@@ -64,7 +64,7 @@ export default function PersonasYSaldos({ puedeEditar }: { puedeEditar: boolean 
       {(fichas.isLoading || saldos.isLoading) && <Spinner label={ta('cargando')} />}
       {fichas.isError && <AvisoDeError error={fichas.error} defecto={ta('error_cargar')} />}
       {saldos.isError && <AvisoDeError error={saldos.error} defecto={ta('error_cargar')} />}
-      {!fichas.isLoading && !saldos.isLoading && filas.length === 0 && <EmptyState svgIcon={<Users size={26} />} title={ta('sin_personas')} />}
+      {!fichas.isLoading && !saldos.isLoading && filas.length === 0 && <EmptyState svgIcon={<Users />} title={ta('sin_personas')} />}
       {filas.length > 0 && (
         <TablaSimple claseTabla="aus-tabla">
           <caption className="u-sr-only">{ta('personas_titulo')}</caption>
@@ -126,7 +126,7 @@ function FilaDePersona({ ficha, saldos, contratos, editable, onSaldos }: {
       </td>
       <td>
         {saldos ? (
-          <Button size="xs" variant="ghost" icon={<Wallet size={12} />} onClick={() => onSaldos(saldos)}
+          <Button size="sm" variant="ghost" icon={<Wallet />} onClick={() => onSaldos(saldos)}
             title={ta('ver_saldos_de', { nombre: ficha.nombre })}>
             {saldos.saldos.length ? saldos.saldos.map(s => `${nombreDeSaldo(s)} ${cantidadDeSaldo(t, s.unidad, s.restante)}`).join(' · ') : ta('sin_saldos')}
           </Button>
@@ -152,10 +152,10 @@ function SaldosDeUnaPersona({ persona, puedeEditar, onCerrar }: { persona: Saldo
   return (
     <Modal open onClose={onCerrar} title={ta('saldos_de', { nombre: persona.nombre })} size="lg">
       <div className="u-stack-14">
-        {saldos.length === 0 ? <p className="ausadm-ayuda">{ta('sin_saldos')}</p> : (
+        {saldos.length === 0 ? <EmptyState compacto title={ta('sin_saldos')} /> : (
           <>
             <TarjetasDeSaldo saldos={saldos} acciones={s => (
-              <Button size="xs" variant={s.clave === elegido?.clave ? 'secondary' : 'ghost'} aria-pressed={s.clave === elegido?.clave}
+              <Button size="sm" variant={s.clave === elegido?.clave ? 'secondary' : 'ghost'} aria-pressed={s.clave === elegido?.clave}
                 onClick={() => setClave(s.clave)}>{ta('ver_movimientos')}</Button>
             )} />
             {elegido && (
@@ -167,7 +167,7 @@ function SaldosDeUnaPersona({ persona, puedeEditar, onCerrar }: { persona: Saldo
             )}
           </>
         )}
-        <div className="ausadm-acciones"><Button variant="secondary" onClick={onCerrar}>{ta('cerrar')}</Button></div>
+        <PieDeModal><Button variant="secondary" onClick={onCerrar}>{ta('cerrar')}</Button></PieDeModal>
       </div>
     </Modal>
   )
@@ -212,7 +212,7 @@ function Movimientos({ userId, saldo, puedeEditar }: { userId: string; saldo: Sa
             <td>{m.nota || m.referencia || '—'}</td>
             {puedeEditar && (
               <td>{m.origen === 'manual' && (
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} loading={quitar.isPending && quitar.variables === m.id}
+                <Button size="sm" variant="ghost" icon={<Trash2 />} loading={quitar.isPending && quitar.variables === m.id}
                   onClick={async () => { if (await confirmar({ title: ta('quitar_ajuste'), danger: true, message: ta('quitar_ajuste_confirmar') })) quitar.mutate(m.id) }}>
                   {ta('quitar')}</Button>
               )}</td>
@@ -251,7 +251,7 @@ function NuevoAjuste({ userId, saldo }: { userId: string; saldo: SaldoDeAusencia
     onError: (e: unknown) => { campos.recoger(e) },
   })
   return (
-    <form className="ausadm-tarjeta" aria-labelledby="ausadm-ajuste-titulo" onSubmit={e => { e.preventDefault(); if (valido) guardar.mutate() }}>
+    <form className="ds-card ds-card--compacto ausadm-tarjeta" aria-labelledby="ausadm-ajuste-titulo" onSubmit={e => { e.preventDefault(); if (valido) guardar.mutate() }}>
       <span id="ausadm-ajuste-titulo" className="ausadm-etiqueta">{ta('nuevo_ajuste')}</span>
       <div className="ausadm-fila">
         <div className="ausadm-fila"><Input label={ta('cantidad_mas_menos')} type="number" step="0.25" required aria-label={ta('cantidad_mas_menos')} value={cantidad} onChange={e => setCantidad(e.target.value)} />{msg('cantidad_mas_menos')}
@@ -273,7 +273,7 @@ function NuevoAjuste({ userId, saldo }: { userId: string; saldo: SaldoDeAusencia
       )}
       <AvisoDeError error={guardar.error} defecto={ta('error_guardar')} />
       <div className="ausadm-acciones">
-        <Button type="submit" size="sm" icon={<Plus size={13} />} disabled={!valido} loading={guardar.isPending}>{ta('anadir_ajuste')}</Button>
+        <Button type="submit" size="sm" icon={<Plus />} disabled={!valido} loading={guardar.isPending}>{ta('anadir_ajuste')}</Button>
       </div>
     </form>
   )
@@ -296,7 +296,7 @@ function RecalcularBolsa({ userIds }: { userIds: string[] }) {
     },
   })
   return (
-    <form className="ausadm-tarjeta" aria-labelledby="ausadm-bolsa-titulo" onSubmit={e => { e.preventDefault(); if (desde && hasta && hasta >= desde) recalcular.mutate() }}>
+    <form className="ds-card ds-card--compacto ausadm-tarjeta" aria-labelledby="ausadm-bolsa-titulo" onSubmit={e => { e.preventDefault(); if (desde && hasta && hasta >= desde) recalcular.mutate() }}>
       <span id="ausadm-bolsa-titulo" className="ausadm-etiqueta">{ta('recalcular_bolsa')}</span>
       <span className="ausadm-ayuda">{ta('recalcular_bolsa_ayuda')}</span>
       <div className="ausadm-fila">
@@ -307,7 +307,7 @@ function RecalcularBolsa({ userIds }: { userIds: string[] }) {
           <option value="todas">{ta('todas_las_personas')}</option>
           <option value="vista">{ta('personas_a_la_vista', { n: userIds.length })}</option>
         </Select>
-        <Button type="submit" size="sm" variant="secondary" icon={<Calculator size={13} />} loading={recalcular.isPending}
+        <Button type="submit" size="sm" variant="secondary" icon={<Calculator />} loading={recalcular.isPending}
           disabled={!desde || !hasta || hasta < desde}>{ta('recalcular_bolsa')}</Button>
       </div>
       <AvisoDeError error={recalcular.error} defecto={ta('error_guardar')} />

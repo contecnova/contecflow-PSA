@@ -1,0 +1,35 @@
+# Plantilla sembrada: inspección de seguridad de una zona o instalación.
+clave: inspeccion_seguridad
+uso: auditoria
+familia: inspeccion
+nombres: {es: Inspección de seguridad, en: Safety inspection, zh: 安全检查}
+descripciones:
+  es: Recorrido de seguridad por una zona con foto de cada anomalía.
+  en: Safety walk through an area with a photo of every anomaly.
+  zh: 对区域进行安全巡查，每个异常均附照片。
+secciones:
+- clave: instalacion
+  titulos: {es: Instalación, en: Installation, zh: 设施}
+  preguntas:
+  - clave: protecciones
+    tipo: ok_nok_na
+    textos: {es: Las protecciones de las máquinas están puestas, en: Machine guards are in place, zh: 机器防护装置已安装}
+    critica: true
+    clasificacion: nc_mayor
+    evidencia: foto
+  - clave: electricidad
+    tipo: ok_nok_na
+    textos: {es: Cuadros eléctricos cerrados y señalizados, en: Electrical panels closed and marked, zh: 配电柜关闭并有标识}
+  - clave: orden
+    tipo: ok_nok_na
+    textos: {es: Zona ordenada y sin riesgo de caída, en: Area tidy with no trip hazards, zh: 区域整洁无绊倒风险}
+- clave: cierre
+  titulos: {es: Cierre, en: Closing, zh: 结束}
+  preguntas:
+  - clave: codigo_zona
+    tipo: codigo
+    obligatoria: false
+    textos: {es: Código QR de la zona inspeccionada, en: QR code of the inspected area, zh: 所检查区域的二维码}
+  - clave: firma_responsable
+    tipo: firma
+    textos: {es: Firma del responsable de la zona, en: Signature of the area owner, zh: 区域负责人签名}

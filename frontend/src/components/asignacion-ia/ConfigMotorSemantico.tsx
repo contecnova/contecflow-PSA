@@ -79,7 +79,7 @@ export default function ConfigMotorSemantico() {
 
   return (
       <div className="sem-grid2">
-        <div className="sem-card sem-card--pad">
+        <div className="ds-card ds-card--plano sem-card--pad">
           <div className="sem-h sem-h--600">{traducir('semanticengine.modo_del_motor')}</div>
           <div className="u-stack-10">
             {Object.entries(ENGINE_MODES).map(([key, meta]) => (
@@ -100,7 +100,7 @@ export default function ConfigMotorSemantico() {
         </div>
 
         <div className="u-stack-16">
-          <div className="sem-card sem-card--pad">
+          <div className="ds-card ds-card--plano sem-card--pad">
             <div className="sem-h">{traducir('semanticengine.embeddings_y_modelo')}</div>
 
             <div className="u-mb-14">
@@ -146,13 +146,13 @@ export default function ConfigMotorSemantico() {
               </div>
             </div>
 
-            <div className="sem-box">
+            <div className="ds-card ds-card--compacto sem-box">
               <div>{traducir('semanticengine.backend_activo')} <strong className="u-text1">{backendLabel(backendActual)}</strong></div>
               <div>{traducir('semanticengine.modelo_efectivo')} <strong className="u-text1">{config.effective_model_name || (config.local_model_name || 'all-MiniLM-L6-v2')}</strong></div>
             </div>
           </div>
 
-          <div className="sem-card sem-card--pad">
+          <div className="ds-card ds-card--plano sem-card--pad">
             <div className="sem-h">{traducir('semanticengine.umbrales_de_confianza')}</div>
             {[
               { key: 'threshold_ticket', label: traducir('semanticengine.umbral_tickets'), val: config.threshold_ticket },
@@ -173,7 +173,7 @@ export default function ConfigMotorSemantico() {
             ))}
           </div>
 
-          <div className="sem-card sem-card--pad">
+          <div className="ds-card ds-card--plano sem-card--pad">
             <div className="sem-h">{traducir('semanticengine.auto_asignacion')}</div>
             {[
               { key: 'auto_assign_tickets', label: traducir('semanticengine.auto_tickets'), val: config.auto_assign_tickets },
@@ -186,7 +186,7 @@ export default function ConfigMotorSemantico() {
                 </Pulsable>
               </div>
             ))}
-            <div className="sem-box sem-box--warning sem-con-icono">
+            <div className="ds-card ds-card--compacto sem-box sem-box--warning sem-con-icono">
               <AlertTriangle size={14} aria-hidden />
               <span>{traducir('semanticengine.con_auto_asignacion_activada_los_items_se')}</span>
             </div>

@@ -104,7 +104,7 @@ AREA_DE_FICHERO = {
     "endpoints/capacity.py": "recursos", "endpoints/cartera_intake.py": "cartera",
     "endpoints/changes.py": "cambios", "endpoints/client_portal.py": "clientes",
     "endpoints/clients.py": "clientes", "endpoints/cmdb.py": "cmdb", "endpoints/cmdb_riesgo.py": "software",
-    "endpoints/cmdb_software.py": "software", "endpoints/conectores.py": "integraciones",
+    "endpoints/cmdb_software.py": "software",
     "endpoints/contracts.py": "contratos", "endpoints/currency_rates.py": "divisas",
     "endpoints/currency_sync.py": "divisas", "endpoints/custom_fields.py": "proyectos",
     "endpoints/dashboard.py": "panel", "endpoints/deliverables.py": "proyectos",

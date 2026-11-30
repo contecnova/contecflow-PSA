@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Checkbox, Input, Modal, Select, useErroresDeCampo } from '../../components/ui'
+import { Button, Checkbox, Input, Modal, PieDeModal, Select, useErroresDeCampo } from '../../components/ui'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { etiquetaDePersona } from '../../components/ui/MarcaExterno'
 import { vendorsApi } from '../../services/api'
@@ -74,7 +74,7 @@ export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratis
   })
 
   return (
-    <Modal open title={t('proveedores.editar_clasificacion')} subtitle={sub.name} onClose={onClose} width={620}>
+    <Modal open title={t('proveedores.editar_clasificacion')} subtitle={sub.name} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Select label={t('proveedores.tipo')} value={f.kind} placeholder={false} onChange={set('kind')} error={campos.de('kind')}
@@ -98,11 +98,11 @@ export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratis
           <Input label={t('proveedores.categorias_de_datos')} value={f.data_categories} onChange={set('data_categories')} error={campos.de('data_categories')} />
         )}
         <Input label={t('proveedores.sistemas')} value={f.systems_access} onChange={set('systems_access')} error={campos.de('systems_access')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending}
             disabled={guardar.isPending || (f.kind === 'company' && f.engagement_modes.length === 0)}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

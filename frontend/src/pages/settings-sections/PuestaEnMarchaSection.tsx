@@ -1,5 +1,5 @@
 /**
- * Puesta en marcha de la empresa (revisión 2026-11, lo que contecmind tenía).
+ * Puesta en marcha de la empresa (revisión 2026-11, lo que traía el producto de origen).
  *
  * Cada punto lo mide el servidor sobre los datos de la empresa
  * (`GET /settings/setup-checklist`); aquí solo se enseña y se lleva a la
@@ -37,7 +37,7 @@ export default function PuestaEnMarchaSection() {
       </div>
       <span className={`puenmase-txt-3 ${p.done ? 'puesta-en-marcha-section-m2' : 'puesta-en-marcha-section-m3'}`}>{t(p.done ? 'puesta.hecho' : 'puesta.pendiente')}</span>
       {!p.done && p.link && (
-        <Button variant="secondary" size="sm" icon={<Settings2 size={13} />} onClick={() => navigate(p.link as string)}>
+        <Button variant="secondary" size="sm" icon={<Settings2 />} onClick={() => navigate(p.link as string)}>
           {t('puesta.configurar')}
         </Button>
       )}

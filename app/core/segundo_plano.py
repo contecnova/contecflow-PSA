@@ -64,12 +64,24 @@ def ruta_de(funcion: Callable) -> str:
 #: pierde) y lo avisa en el log. Medido el 23-11-2026: 18 funciones encoladas.
 FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     "app.services.alm_uso.sincronizacion:ejecutar",
+    # Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §6): carga del almacén DuckDB de una
+    # empresa; idempotente (incremental o completa, en una transacción) y solo con ids.
+    "app.services.analitica.motor.almacen:cargar_empresa",
     "app.services.auth_service.tokens_y_cookies:send_password_reset_email",
     "app.services.bi_intelligence_service:run_scheduled_delivery_now",
     "app.services.bi_report_delivery_service:send_schedule_now",
+    # Flujos en el BPM (30-11-2026, migración 227, docs/BPM.md §12): pone al día el proceso de una
+    # definición de flujo tras confirmar su cambio. Idempotente (huella) y solo con ids; empresa del contexto.
+    "app.services.bpm.flujos.registro:sincronizar_en_fondo",
     "app.services.bookings_service.cola_de_flujos:process_workflow_queue_record",
     "app.services.cmdb.discovery:run_all_active_discoveries",
     "app.services.cmdb.discovery:run_due_discoveries",
+    # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §16): eventos de documentos, una fuente y
+    # el reindexado de la empresa. Idempotentes (sin cambios no se reindexa; el reemplazo es atómico) y
+    # solo con ids y valores JSON; la empresa sale del contexto.
+    "app.services.conocimiento.eventos:atender_en_fondo",
+    "app.services.conocimiento.indice:indexar_en_fondo",
+    "app.services.conocimiento.indice:reindexar_empresa",
     "app.services.collaboration._email_digest:run",
     "app.services.exchange_rate_service:sync_ecb_rates",
     "app.services.jira_service:empujar_tareas_a_jira",

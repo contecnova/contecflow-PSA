@@ -6,7 +6,7 @@ import { useState, useMemo, useId, type CSSProperties } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../../services/api'
-import { Button, Spinner, EmptyState, SelectorDePeriodo, Select, Pulsable, Input } from '../../components/ui'
+import { Button, EmptyState, SelectorDePeriodo, Select, Pulsable, Input, Cargando } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { Download, Image, BarChart3, AlertTriangle, Save } from 'lucide-react'
 import { COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
@@ -95,7 +95,7 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
   return (
     <div>
       {/* Controls bar */}
-      <div className="rep-card-3">
+      <div className="ds-card rep-card-3">
         <div className="rep-grid" style={{ '--rep-grid-grid-template-columns': narrow ? 'repeat(2, minmax(0, 1fr))' : '2fr 1.5fr 1.5fr 1fr 1fr 1fr' } as CSSProperties}>
           {/* Metric selector */}
           <div className={narrow ? 'rep-campo-ancho' : undefined}>
@@ -161,7 +161,7 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
       {/* Chart area */}
       {!metric ? (
         <div>
-          <EmptyState icon={<BarChart3 size={28} />} title={traducir('reports.selecciona_una_metrica_para_empezar')}
+          <EmptyState icon={<BarChart3 />} title={traducir('reports.selecciona_una_metrica_para_empezar')}
             description={traducir('reportes_ui.elige_entre_metricas', { n: Object.values(catalogue || {}).flat().length || '…' })} />
           {/* Métricas populares como acceso rápido */}
           <div className="rep-grid-2">
@@ -184,9 +184,9 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
           </div>
         </div>
       ) : isLoading || isFetching ? (
-        <div className="rep-state"><Spinner /></div>
+        <Cargando />
       ) : errorDePeriodo ? (
-        <EmptyState icon={<AlertTriangle size={28} />} title={traducir(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+        <EmptyState icon={<AlertTriangle />} title={traducir(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
       ) : result ? (
         <div>
           <div className="rep-row-10">
@@ -204,16 +204,16 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
               {onSave && (
                 <div className="rep-row-11">
                   <Input inputClassName="rep-input-2" aria-label={traducir('reports.report_name')} value={reportName} onChange={e => setReportName(e.target.value)} placeholder={traducir('reports.report_name')} />
-                  <Button size="sm" icon={<Save size={13} />} onClick={() => onSave({ name: reportName || etiquetaMetrica(traducir, metric, result.meta?.label), metric, chartType, color, dateFrom: periodo.fechas.desde, dateTo: periodo.fechas.hasta, projectId, userId, department, topN })} disabled={!metric}>{traducir('reportes_ui.guardar')}</Button>
+                  <Button size="sm" icon={<Save />} onClick={() => onSave({ name: reportName || etiquetaMetrica(traducir, metric, result.meta?.label), metric, chartType, color, dateFrom: periodo.fechas.desde, dateTo: periodo.fechas.hasta, projectId, userId, department, topN })} disabled={!metric}>{traducir('reportes_ui.guardar')}</Button>
                 </div>
               )}
-              <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => {
+              <Button size="sm" variant="secondary" icon={<Download />} onClick={() => {
                 // Revisión 2026-11: cada valor entre comillas (una coma o un salto de línea rompían las columnas).
                 const celda = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
                 const csv = [Object.keys(result.rows[0] || {}).map(celda).join(','), ...result.rows.map(r => Object.values(r).map(celda).join(','))].join('\n')
                 const a = document.createElement('a'); a.href = 'data:text/csv,' + encodeURIComponent(csv); a.download = `${metric}.csv`; a.click()
               }}>CSV</Button>
-              <Button size="sm" variant="secondary" icon={<Image size={13} />} onClick={() => {
+              <Button size="sm" variant="secondary" icon={<Image />} onClick={() => {
                 const el = document.querySelector('.recharts-wrapper') || document.querySelector('[data-chart]')
                 if (!el) { toast.info(traducir('reportes_ui.elige_grafico')); return }
                 import('html2canvas').then(({ default: html2canvas }) => {
@@ -238,7 +238,7 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
         </div>
       ) : (
         <EmptyState
-          icon={<AlertTriangle size={28} />}
+          icon={<AlertTriangle />}
           title={traducir('reports.plantilla_no_disponible')}
           description={traducir('reportes_ui.no_disponible_desc')}
         />

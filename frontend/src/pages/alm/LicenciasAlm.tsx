@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { z } from 'zod'
 import { licensesApi, vendorsApi, almExtApi } from '../../services/api'
-import { Buscador, Button, Spinner, EmptyState, Modal, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import {
   Building2,
@@ -127,7 +127,7 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
   }
 
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('alm.licenses_modal_edit') : t('alm.licenses_modal_new')} width={720}>
+    <Modal open onClose={onClose} title={isEdit ? t('alm.licenses_modal_edit') : t('alm.licenses_modal_new')} size="lg">
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={<>{t('alm.licenses_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} aria-invalid={!!validation.errors.name} placeholder={t('alm.licenses_placeholder_name')} />{msgB('name')}
@@ -220,12 +220,12 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
         </div>
         <div className="u-col-full"><Textarea label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />{msgB('notes')}</div>
       </div>
-      <div className="alm-modal-actions">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={submit} disabled={isPending} loading={isPending}>
           {isPending ? t('common.saving') : isEdit ? t('alm.licenses_save') : t('alm.licenses_create')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -288,20 +288,20 @@ export function LicensesTab() {
           <option value="">{t('alm.licenses_filter_all_statuses')}</option>
           {Object.keys(LICENSE_STATUS_CFG).map(k => <option key={k} value={k}>{t(`alm.license_status_${k}`)}</option>)}
         </Select>
-        <Button onClick={() => setModal({})} icon={<Plus size={14} />}>{t('alm.action_register_license')}</Button>
+        <Button onClick={() => setModal({})} icon={<Plus />}>{t('alm.action_register_license')}</Button>
       </div>
 
       {visibles.length > 0 && (
-        <div className="alm-summary alm-summary--row">
+        <div className="ds-card ds-card--compacto alm-summary alm-summary--row">
           <span>{t('alm.licenses_count', { n: total })}</span>
-          {totalAnnual > 0 && <span className="alm-meta-ico"><Coins size={13} aria-hidden="true" /><strong className="u-warning">{fmtCurrency(totalAnnual)}</strong>{t('alm.ano')}</span>}
-          {totalSeats > 0 && <span className="alm-meta-ico"><Key size={13} aria-hidden="true" />{t('alm.licenses_seats_used_of', { used: usedSeats, total: totalSeats })}</span>}
+          {totalAnnual > 0 && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" /><strong className="u-warning">{fmtCurrency(totalAnnual)}</strong>{t('alm.ano')}</span>}
+          {totalSeats > 0 && <span className="alm-meta-ico"><Key size={14} aria-hidden="true" />{t('alm.licenses_seats_used_of', { used: usedSeats, total: totalSeats })}</span>}
           {sumaDePagina && (totalAnnual > 0 || totalSeats > 0) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
         </div>
       )}
 
       {isLoading ? <Spinner /> : visibles.length === 0 ? (
-        <EmptyState svgIcon={<Key size={36} />} title={t('alm.no_licenses')} description={t('alm.licenses_empty_desc')} />
+        <EmptyState svgIcon={<Key />} title={t('alm.no_licenses')} description={t('alm.licenses_empty_desc')} />
       ) : (
         <div className="u-stack-10">
           {visibles.map(lic => {
@@ -311,7 +311,7 @@ export function LicensesTab() {
             const tonoBarra = `alm-tone--${pctUsed > 100 ? 'danger' : pctUsed > 75 ? 'warning' : 'success'}`
             const daysLeft = lic.days_to_expiry
             return (
-              <div key={lic.id} className="alm-card alm-license">
+              <div key={lic.id} className="ds-card alm-license">
                 <div className="alm-license__body">
                   <div className="alm-license__icon" aria-hidden="true">{LICENSE_TYPES[lic.type]?.icon ?? ICONO_LICENCIA_DEFECTO}</div>
                   <div className="u-flex1-min0">
@@ -326,15 +326,15 @@ export function LicensesTab() {
                       )}
                     </div>
                     <div className="alm-row-item__meta">
-                      {lic.vendor_name && <span className="alm-meta-ico"><Building2 size={13} aria-hidden="true" />{lic.vendor_name}</span>}
-                      {lic.annual_cost && <span className="alm-meta-ico"><Coins size={13} aria-hidden="true" />{fmtCurrency(lic.annual_cost)}{t('alm.ano')}</span>}
-                      {lic.expiry_date && <span className="alm-meta-ico"><CalendarClock size={13} aria-hidden="true" />{t('alm.licenses_expires_on', { date: fmtDate(lic.expiry_date) })}</span>}
+                      {lic.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{lic.vendor_name}</span>}
+                      {lic.annual_cost && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(lic.annual_cost)}{t('alm.ano')}</span>}
+                      {lic.expiry_date && <span className="alm-meta-ico"><CalendarClock size={14} aria-hidden="true" />{t('alm.licenses_expires_on', { date: fmtDate(lic.expiry_date) })}</span>}
                       <span>{etiquetaDe(t, 'license_type', LICENSE_TYPES, lic.type)}</span>
                       <span>{t(`alm.metric_${lic.metric}`)}</span>
                       {lic.linked_clients?.map(cl => (
                         <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" />{cl.name}</span>
                       ))}
-                      {lic.environment !== 'all' && <span className="alm-meta-ico"><Globe size={13} aria-hidden="true" />{ENTORNO_KEY[lic.environment] ? t(ENTORNO_KEY[lic.environment]) : lic.environment}</span>}
+                      {lic.environment !== 'all' && <span className="alm-meta-ico"><Globe size={14} aria-hidden="true" />{ENTORNO_KEY[lic.environment] ? t(ENTORNO_KEY[lic.environment]) : lic.environment}</span>}
                     </div>
                     {lic.total_seats && (
                       <div className="alm-seats">
@@ -352,12 +352,12 @@ export function LicensesTab() {
                     )}
                   </div>
                   <div className="ui-acciones">
-                    <Button size="sm" variant="secondary" icon={<UserPlus size={14} aria-hidden="true" />} aria-label={t('alm.aria_assign_license', { name: lic.name })} onClick={() => setAssignModal(lic)}>
+                    <Button size="sm" variant="secondary" icon={<UserPlus aria-hidden="true" />} aria-label={t('alm.aria_assign_license', { name: lic.name })} onClick={() => setAssignModal(lic)}>
                       {t('alm.licenses_assign')}
                     </Button>
-                    <IconButton variante="caja" ariaLabel={t('alm.aria_detail', { name: lic.name })} onClick={() => setFicha(lic.id)}><History size={15} aria-hidden="true" /></IconButton>
-                    <IconButton variante="caja" ariaLabel={t('alm.aria_edit_license', { name: lic.name })} onClick={() => setModal(lic)}><Pencil size={15} aria-hidden="true" /></IconButton>
-                    <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_license', { name: lic.name })} onClick={() => { openConfirmGlobal({ message: t('alm.licenses_delete_confirm', { name: lic.name }), onConfirm: () => del(lic.id), danger: true }) }}><Trash2 size={15} aria-hidden="true" /></IconButton>
+                    <IconButton variante="caja" ariaLabel={t('alm.aria_detail', { name: lic.name })} onClick={() => setFicha(lic.id)}><History aria-hidden="true" /></IconButton>
+                    <IconButton variante="caja" ariaLabel={t('alm.aria_edit_license', { name: lic.name })} onClick={() => setModal(lic)}><Pencil aria-hidden="true" /></IconButton>
+                    <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_license', { name: lic.name })} onClick={() => { openConfirmGlobal({ message: t('alm.licenses_delete_confirm', { name: lic.name }), onConfirm: () => del(lic.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                   </div>
                 </div>
               </div>

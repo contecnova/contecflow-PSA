@@ -44,8 +44,10 @@ const SILENT_STATUS = new Set([401, 429])
 
 export function shouldToastQueryError(error: unknown, meta?: Record<string, unknown>): boolean {
   if (meta?.errorToast === false) return false
-  const e = error as { name?: string; code?: string; response?: { status?: number } } | null | undefined
+  const e = error as { name?: string; code?: string; response?: { status?: number; data?: { code?: string } } } | null | undefined
   if (e?.name === 'CanceledError' || e?.code === 'ERR_CANCELED' || e?.name === 'AbortError') return false
+  // 30-11-2026: el superadmin sin empresa elegida — lo explica la ventana de elección, sin avisos rojos.
+  if (e?.response?.status === 409 && e?.response?.data?.code === 'empresa_requerida') return false
   const status = e?.response?.status
   if (status !== undefined && SILENT_STATUS.has(status)) return false
   return true

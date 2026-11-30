@@ -1,22 +1,29 @@
 /**
  * SearchPage v23 — Búsqueda unificada (NQL + Full-text)
  * Fusiona SearchPage (NQL avanzado) y FullTextSearchPage
+ *
+ * F4 del gestor documental (30-11-2026): con 3 letras o más, grupo «Documentos» con el índice de
+ * conocimiento (`GET /conocimiento/buscar`, `documentos.ver`): documentos, artículos de la KB, páginas de la
+ * wiki, lecciones y páginas del cuaderno, con su sitio y extracto; pulsar lleva a su `enlace`. Si falla o
+ * no hay permiso, el grupo no sale y el resto sigue.
  */
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { extractErr } from '../utils/helpers'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { epicsApi, projectsApi, tasksApi, clientsApi, ticketsApi, contractsApi, conectoresApi, mensajeDeConector } from '../services/api'
+import { epicsApi, projectsApi, tasksApi, clientsApi, ticketsApi, contractsApi } from '../services/api'
+import { conocimientoApi } from '../services/api/documentosGestor'
+import { etiquetaFuente, sitioDeCita, type Traductor } from '../components/documentos/comun'
+import { useAuth } from '../context/AuthContext'
 import type { BusquedaNql } from '../services/api/tipos-proyectos'
-import DocumentoContecmind from '../components/conectores/DocumentoContecmind'
-import { Buscador, Button, Spinner, EmptyState, DataTable, Pulsable, Select, Textarea } from '../components/ui'
+import { Buscador, Button, EmptyState, DataTable, Pulsable, Select, Textarea, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { FileText, Loader2, Search } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppT } from '../i18n/AppLangContext'
-import { STALE_DEFAULT_MS, STALE_VERY_SHORT_MS } from '../constants/timings'
+import { STALE_VERY_SHORT_MS } from '../constants/timings'
 import { SEARCH_RESULTS_PER_ENTITY } from '../constants/pagination'
 import './SearchPage.css'
 
@@ -61,35 +68,6 @@ const ENTITY_TYPES = [
 /** Color de la entidad para las clases `.srch-*` (variable CSS). */
 const colorVar = (color: string) => ({ '--srch-color': color }) as CSSProperties
 
-// Revisión 2026-11: los documentos de contecmind, con los permisos de quien busca.
-function DocumentosEnLaBusqueda({ q }: { q: string }) {
-  const t = useAppT()
-  const [abierto, setAbierto] = useState<string | null>(null)
-  const disp = useQuery({ queryKey: ['conectores', 'cm-disponible'], queryFn: conectoresApi.cmDisponible, staleTime: STALE_DEFAULT_MS, retry: false })
-  const docs = useQuery({ queryKey: ['conectores', 'buscar', q], queryFn: () => conectoresApi.buscar(q, 8),
-    enabled: !!disp.data?.configurado && q.length >= 2, retry: false, staleTime: STALE_VERY_SHORT_MS })
-  if (!disp.data?.configurado) return null
-  const items = docs.data?.items ?? []
-  return (
-    <section aria-label={t('docs.titulo')} className="srch-docs">
-      <div className="srch-docs__head">
-        <FileText size={16} color="var(--accent)" aria-hidden />
-        <span className="srch-docs__title">{t('docs.titulo')} · contecmind</span>
-        {docs.isFetching && <Spinner size={14} />}
-      </div>
-      {docs.isError ? <div role="alert" className="u-text3-sm">{mensajeDeConector(docs.error, t('docs.error_generico'))}</div>
-        : !docs.isFetching && items.length === 0 ? <div className="u-text3-sm">{t('docs.sin_resultados')}</div>
-        : items.map(d => (
-          <Pulsable key={d.document_id} type="button" onClick={() => setAbierto(d.document_id)} className="srch-panel srch-item">
-            <div className="srch-item__title">{d.title}</div>
-            {d.snippet && <div className="u-text2-xs">{d.snippet}</div>}
-          </Pulsable>
-        ))}
-      {abierto && <DocumentoContecmind id={abierto} puedeEscribir={!!disp.data?.puede_escribir} onClose={() => setAbierto(null)} />}
-    </section>
-  )
-}
-
 // ── Full-text search ──────────────────────────────────────────────────────────
 function FTSMode() {
   const t = useAppT()
@@ -128,12 +106,24 @@ function FTSMode() {
   })
   const results = resultsRaw as GroupedResults
 
-  const totalResults = Object.values(results).flat().length
+  // Grupo «Documentos» (índice de conocimiento): aparte, para que su fallo no tape lo demás.
+  const { puede } = useAuth()
+  const qDocs = q.trim()
+  const enDocumentos = useQuery({
+    queryKey: ['fts-documentos', qDocs],
+    queryFn: () => conocimientoApi.buscarEnTodo(qDocs, 10),
+    enabled: entity === 'all' && qDocs.length >= 3 && puede('documentos.ver'),
+    retry: false,
+    staleTime: STALE_VERY_SHORT_MS,
+  })
+  const documentos = entity === 'all' && qDocs.length >= 3 && !enDocumentos.isError ? (enDocumentos.data?.items ?? []) : []
+
+  const totalResults = Object.values(results).flat().length + documentos.length
 
   return (
     <div>
       {/* Barra de búsqueda */}
-      <div className="srch-panel srch-panel--bar">
+      <div className="ds-card ds-card--plano srch-panel--bar">
         <div className="srch-bar">
           <Buscador className="srch-bar__field" value={q} onChange={setQ} placeholder={t('search_page.placeholder')} aria-label={t('search_page.busqueda_rapida')} autoFocus
             iconoFinal={isFetching ? <Loader2 className="ui-girando" aria-hidden /> : undefined} />
@@ -156,8 +146,8 @@ function FTSMode() {
       {/* Resultados */}
       {q.trim().length < 2 ? (
         <EmptyState icon="🔍" title={t('search_page.empieza_titulo')} description={t('search_page.empieza_desc')} />
-      ) : isFetching ? (
-        <div className="srch-loading"><Spinner /></div>
+      ) : isFetching || (totalResults === 0 && enDocumentos.isFetching) ? (
+        <Cargando />
       ) : totalResults === 0 ? (
         <EmptyState icon="🔭" title={t('search_page.sin_resultados_para', { q })} description={t('search_page.sin_resultados_desc')} />
       ) : (
@@ -175,7 +165,7 @@ function FTSMode() {
                 </span>
               </div>
               {results[etype.id]!.map(item => (
-                <Pulsable key={item.id} type="button" className="srch-panel srch-item"
+                <Pulsable key={item.id} type="button" className="ds-card ds-card--compacto srch-item"
                   onClick={() => {
                     const paths: Record<EntityTypeId, string> = { project: '/projects', task: '/tasks', client: '/clients', ticket: '/service-desk', contract: '/contracts', invoice: '/invoices' }
                     nav(paths[etype.id])
@@ -192,9 +182,30 @@ function FTSMode() {
               ))}
             </div>
           ))}
+          {documentos.length > 0 && (
+            <div className="srch-group" style={colorVar('var(--accent)')}>
+              <div className="srch-group__head">
+                <span className="srch-group__icon" aria-hidden="true"><FileText size={14} /></span>
+                <span className="srch-group__label">{t('documentos.documentos')}</span>
+                <span className="srch-group__badge">{documentos.length}</span>
+              </div>
+              {documentos.map(c => {
+                const sitio = sitioDeCita(t as Traductor, c)
+                return (
+                  <Pulsable key={`${c.fuente}-${c.fuente_id}-${c.fragmento_id ?? c.n}`} type="button" className="ds-card ds-card--compacto srch-item"
+                    disabled={!c.enlace?.startsWith('/')} onClick={() => { if (c.enlace?.startsWith('/')) nav(c.enlace) }}>
+                    <div className="srch-item__title">{c.titulo || '—'}</div>
+                    <div className="u-text2-xs">
+                      {etiquetaFuente(t as Traductor, c.fuente)}{sitio ? ` · ${sitio}` : ''}
+                    </div>
+                    <div className="u-text2-xs">{c.extracto_retenido ? t('documentos.extracto_retenido') : (c.extracto || '')}</div>
+                  </Pulsable>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
-      {q.trim().length >= 2 && <DocumentosEnLaBusqueda q={q.trim()} />}
     </div>
   )
 }
@@ -218,7 +229,7 @@ function NQLMode() {
 
   return (
     <div>
-      <div className="srch-panel srch-panel--bar">
+      <div className="ds-card ds-card--plano srch-panel--bar">
         <div className="srch-title">{t('search_page.consulta_nql')}</div>
         <div className="u-wrap-6 srch-nql-entity">
           <Select suelto placeholder={false} value={entidad} onChange={e => { setEntidad(e.target.value as BusquedaNql['entity_type']); setResults(null) }}
@@ -229,9 +240,9 @@ function NQLMode() {
         </div>
         <Textarea value={query} onChange={e => setQuery(e.target.value)} placeholder={t('search_page.ejemplo_ph', { ejemplo: elegida.ejemplo })} aria-label={t('search_page.consulta_nql')} inputClassName="srch-input srch-input--nql" />
         <div className="srch-actions">
-          <Pulsable type="button" onClick={() => setQuery(elegida.ejemplo)} className="srch-btn">
+          <Button variant="secondary" onClick={() => setQuery(elegida.ejemplo)}>
             {t('search_page.ejemplo')}
-          </Pulsable>
+          </Button>
           <Button onClick={() => runSearch({ entity_type: entidad, query })} loading={isPending} disabled={!query.trim()}>
             {t('search.ejecutar_busqueda')}
           </Button>
@@ -239,7 +250,7 @@ function NQLMode() {
       </div>
 
       {results && (
-        <div className="srch-panel srch-panel--results">
+        <div className="ds-card ds-card--plano srch-panel--results">
           <div className="srch-title srch-title--results">
             {t('search_page.resultados')} <span className="srch-title__count">({results.count})</span>
           </div>
@@ -272,7 +283,7 @@ export default function SearchPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Search size={18} />}
+        icon={<Search />}
         title={_t('search.title')}
         subtitle={_t('search.subtitle')}
         actions={

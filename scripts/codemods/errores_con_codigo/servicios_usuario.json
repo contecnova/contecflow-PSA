@@ -766,9 +766,9 @@
    "zh": "你对此文档的访问级别不足"
   },
   "documento_acceso_un_destino": {
-   "es": "Elige solo uno: usuario, rol o departamento",
-   "en": "Choose exactly one: user, role or department",
-   "zh": "请只选择一项：用户、角色或部门"
+   "es": "Elige solo uno: usuario, rol, departamento o equipo",
+   "en": "Choose exactly one: user, role, department or team",
+   "zh": "请只选择一项：用户、角色、部门或团队"
   },
   "documento_acceso_ya_existe": {
    "es": "Ese acceso ya existe",

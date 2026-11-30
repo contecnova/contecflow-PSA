@@ -13,7 +13,7 @@ import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { okrsApi, usersApi, projectsApi } from '../services/api'
 import type { EstadoDeObjetivo, Objetivo, PeriodoDeObjetivo, ResultadoClave } from '../services/api/tipos-proyectos'
-import { Button, Card, IconButton, KpiCard, Modal, Select, Spinner, EmptyState, Page, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Card, IconButton, KpiCard, Modal, PieDeModal, Select, Spinner, EmptyState, Page, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { CheckCircle2, ChevronDown, ChevronRight, Pencil, Plus, Target, Trash2, TrendingUp, Trophy, X, ListChecks } from 'lucide-react'
@@ -114,10 +114,10 @@ function KRRow({ kr, onDelete }: { kr: KeyResult; onDelete: (id: string | number
             {kr.owner_name && <span> · {kr.owner_name}</span>}
           </div>
         </div>
-        <Button size="sm" variant="secondary" icon={<TrendingUp size={13} />} onClick={() => setShowCheckin(s => !s)}>
+        <Button size="sm" variant="secondary" icon={<TrendingUp />} onClick={() => setShowCheckin(s => !s)}>
           {t('pagina_okr.actualizar')}
         </Button>
-        <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_kr_corto')} onClick={() => onDelete(kr.id)}><Trash2 size={14} /></IconButton>
+        <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_kr_corto')} onClick={() => onDelete(kr.id)}><Trash2 /></IconButton>
       </div>
       {showCheckin && (
         <div className="okr-kr__checkin">
@@ -169,11 +169,11 @@ function ObjectiveCard({ obj, onEdit, onAddKR, onDeleteObj, onDeleteKR }: {
           </div>
         </div>
         <div className="okr-obj__acciones">
-          <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => onAddKR(obj)}>
+          <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => onAddKR(obj)}>
             {t('pagina_okr.kr')}
           </Button>
-          <IconButton variante="caja" ariaLabel={t('pagina_okr.editar_objetivo')} onClick={() => onEdit(obj)}><Pencil size={14} /></IconButton>
-          <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_objetivo')} onClick={() => onDeleteObj(obj.id)}><Trash2 size={14} /></IconButton>
+          <IconButton variante="caja" ariaLabel={t('pagina_okr.editar_objetivo')} onClick={() => onEdit(obj)}><Pencil /></IconButton>
+          <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_objetivo')} onClick={() => onDeleteObj(obj.id)}><Trash2 /></IconButton>
         </div>
       </div>
 
@@ -186,8 +186,8 @@ function ObjectiveCard({ obj, onEdit, onAddKR, onDeleteObj, onDeleteKR }: {
       )}
       {expanded && (!obj.key_results || obj.key_results.length === 0) && (
         <div className="okr-obj__krs">
-          <EmptyState icon={<ListChecks size={28} />} title={t('pagina_okr.sin_resultados_clave')} description={t('okrs.sin_key_results_pulsa_quot_kr_quot')}
-            action={<Button size="sm" icon={<Plus size={13} />} onClick={() => onAddKR(obj)}>{t('okrs.add_kr')}</Button>} />
+          <EmptyState icon={<ListChecks />} title={t('pagina_okr.sin_resultados_clave')} description={t('okrs.sin_key_results_pulsa_quot_kr_quot')}
+            action={<Button size="sm" icon={<Plus />} onClick={() => onAddKR(obj)}>{t('okrs.add_kr')}</Button>} />
         </div>
       )}
     </Card>
@@ -221,7 +221,7 @@ function ObjModal({ obj, onClose }: { obj: Objective | null; onClose: () => void
     queryKey: ['okr-departments-pick'],
     // 23-11-2026: sin catch que se trague el fallo; el aviso global de consultas lo cubre.
     queryFn: async () => {
-      const { settingsApi } = await import('../services/settingsApi')
+      const { settingsApi } = await import('../services/api/settings')
       const r = await settingsApi.getDepartments()
       return (Array.isArray(r.data) ? r.data : []) as DepartmentPick[]
     },
@@ -299,12 +299,12 @@ function ObjModal({ obj, onClose }: { obj: Objective | null; onClose: () => void
           </div>
         </div>
 
-        <div className="okr-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_okr.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={!form.title} loading={isPending}>
             {isEdit ? t('pagina_okr.guardar_cambios') : t('pagina_okr.crear_objetivo')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -380,12 +380,12 @@ function KRModal({ objective, onClose }: { objective: Objective; onClose: () => 
           <Textarea label={t('pagina_okr.notas_opcional')} id={`${idCampo}-7`} value={form.notes} onChange={e => { campos.limpiar('notes'); setForm(f => ({ ...f, notes: e.target.value })) }} rows={2} placeholder={t('okrs.detalles_criterios_de_exito_dependencias')} />
           {msg('notes')}
         </div>
-        <div className="okr-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_okr.cancelar')}</Button>
-          <Button icon={<Plus size={14} />} onClick={() => mutate()} disabled={!form.title} loading={isPending}>
+          <Button icon={<Plus />} onClick={() => mutate()} disabled={!form.title} loading={isPending}>
             {t('okrs.add_kr')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -433,7 +433,7 @@ export default function OKRsPage() {
       icon={<Trophy size={18} />}
       title={t('nav.okrs')}
       subtitle={t('okrs.subtitle')}
-      actions={<Button icon={<Plus size={14} />} onClick={nuevo}>{t('okrs.new_objective')}</Button>}
+      actions={<Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button>}
     >
       {/* Filtros */}
       <Card>
@@ -450,16 +450,16 @@ export default function OKRsPage() {
 
       {/* KPIs */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Target size={16} />} label={t('pagina_okr.objetivos_activos')} value={totalObjs} />
-        <KpiCard icon={<TrendingUp size={16} />} label={t('pagina_okr.progreso_medio')} value={`${avgProgress}%`} warning={totalObjs > 0 && avgProgress < 60} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('pagina_okr.en_camino_60')} value={onTrack} />
+        <KpiCard icon={<Target />} label={t('pagina_okr.objetivos_activos')} value={totalObjs} />
+        <KpiCard icon={<TrendingUp />} label={t('pagina_okr.progreso_medio')} value={`${avgProgress}%`} warning={totalObjs > 0 && avgProgress < 60} />
+        <KpiCard icon={<CheckCircle2 />} label={t('pagina_okr.en_camino_60')} value={onTrack} />
       </div>
 
       {isLoading ? <Spinner /> : objectives.length === 0 ? (
         <Card>
-          <EmptyState icon={<Trophy size={28} />} title={t('okrs.sin_objetivos')}
+          <EmptyState icon={<Trophy />} title={t('okrs.sin_objetivos')}
             description={t('pagina_okr.crea_tu_primer_okr')}
-            action={<Button icon={<Plus size={14} />} onClick={nuevo}>{t('okrs.new_objective')}</Button>} />
+            action={<Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button>} />
         </Card>
       ) : (
         <div data-export-table="okrs-list" className="u-stack-12">

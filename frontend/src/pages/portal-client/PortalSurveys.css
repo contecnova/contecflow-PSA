@@ -2,16 +2,11 @@
 .portsurv-box-1 {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-top: 6px;
+  margin-top: var(--space-1-5);
   text-align: right;
 }
-.portsurv-box-2 {
-  color: var(--text-3);
-  padding: 40px;
-  text-align: center;
-}
 .portsurv-sp-1 {
-  margin-bottom: 22px;
+  margin-bottom: var(--space-6);
 }
 .portsurv-box-3 {
   font-size: var(--text-xs);
@@ -19,7 +14,7 @@
   color: var(--text-3);
 
   letter-spacing: 0.07em;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 .portsurv-row-1 {
   width: 38px;
@@ -35,21 +30,18 @@
 .portsurv-row-2 {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .portsurv-row-3 {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .portsurv-box-4 {
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  display: block;
+  margin-top: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -57,8 +49,8 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: 8px;
-  gap: 12px;
+  margin-bottom: var(--space-2);
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .portsurv-txt-1 {
@@ -68,7 +60,7 @@
 }
 .portsurv-row-5 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   flex-wrap: wrap;
 }
 .portsurv-row-6 {
@@ -76,27 +68,16 @@
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-top: 6px;
-}
-.portsurv-row-7 {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  font-size: var(--text-xs);
-  color: var(--text-2);
+  margin-top: var(--space-1-5);
 }
 
 .portsurv-row-8 {
   flex: 1;
-  padding: 14px 12px;
+  padding: var(--space-4) var(--space-3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-family: inherit;
   cursor: pointer;
   font-size: var(--text-sm);
@@ -105,7 +86,7 @@
 .portsurv-row-9 {
   flex: 1;
   min-width: 0;
-  padding: 12px 8px;
+  padding: var(--space-3) var(--space-2);
   cursor: pointer;
   font-family: inherit;
   display: flex;
@@ -144,13 +125,13 @@
 
 /* ── Estilos estaticos extraidos de PortalSurveys.tsx (#17) ── */
 .portalsu-sx7 {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .portalsu-sx8.portalsu-sx8 {
   border-radius: var(--radius-md);
 }
 .portalsu-sx9.portalsu-sx9 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */

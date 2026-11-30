@@ -83,7 +83,7 @@ export default function AnalisisDelCambio({ cambio }: { cambio: CambioMin }) {
   const t = useAppT()
   const [vista, setVista] = useState('impacto')
   return (
-    <div className="ds-card sdm-card u-mb-16">
+    <div className="ds-card ds-card--compacto sdm-card u-mb-16">
       <Tabs active={vista} onChange={setVista} ariaLabel={t('sd_mercado.analisis_cambio')} items={[
         { id: 'impacto', label: t('sd_mercado.chg_impacto'), icon: <Radar size={14} /> },
         { id: 'riesgo', label: t('sd_mercado.chg_riesgo'), icon: <Gauge size={14} /> },
@@ -136,11 +136,11 @@ function Plan({ cambio, clave, leer, generar, pintar }: {
             // El motivo concreto (tope de gasto de IA agotado, límite diario…) en el idioma de quien mira.
             <span>{textoDeErrorDelOperador({ response: { data: { code: anteriores.code, params: anteriores.params ?? {} } } })}</span>
           )}
-          <div><Button size="sm" variant="secondary" icon={<RotateCcw size={13} />} onClick={() => gen.mutate()} loading={gen.isPending}>{t('sd_mercado.regenerar_idioma')}</Button></div>
+          <div><Button size="sm" variant="secondary" icon={<RotateCcw />} onClick={() => gen.mutate()} loading={gen.isPending}>{t('sd_mercado.regenerar_idioma')}</Button></div>
         </div>
       )}
       {q.isLoading ? <Spinner /> : q.data ? pintar(q.data)
-        : <EmptyState icon={<FileText size={28} />} title={t(q.isError && !err404(q.error) ? 'sd_mercado.error_carga' : 'sd_mercado.plan_sin_generar')} />}
+        : <EmptyState icon={<FileText />} title={t(q.isError && !err404(q.error) ? 'sd_mercado.error_carga' : 'sd_mercado.plan_sin_generar')} />}
     </div>
   )
 }
@@ -156,7 +156,7 @@ function Impacto({ cambio }: { cambio: CambioMin }) {
       <Plan cambio={cambio} clave="impacto" leer={cambiosApi.impacto} generar={cambiosApi.analizarImpacto}
         pintar={d => <InformeImpacto datos={d as unknown as AnalisisDeImpacto} />} />
       <div className="ds-eyebrow">{t('sd_mercado.radio_impacto')}</div>
-      {cis.length === 0 ? <EmptyState icon={<Radar size={28} />} title={t('sd_mercado.sin_cis')} /> : (
+      {cis.length === 0 ? <EmptyState icon={<Radar />} title={t('sd_mercado.sin_cis')} /> : (
         <>
           <Select label={t('sd_mercado.ci_afectado')} placeholder={false} value={ci} onChange={e => setCi(e.target.value)}>
               {cis.map(c => <option key={c} value={c}>{nombreDeCi(c)}</option>)}
@@ -172,7 +172,7 @@ function Matriz({ cambio }: { cambio: CambioMin }) {
   const t = useAppT()
   const q = useQuery({ queryKey: ['sdm-chg', 'matriz', cambio.id], queryFn: () => cambiosApi.matrizDeRiesgo(cambio.id), retry: false })
   if (q.isLoading) return <Spinner />
-  if (!q.data || q.data.risk_matrix.length === 0) return <EmptyState icon={<Gauge size={28} />} title={t('sd_mercado.matriz_vacia')} />
+  if (!q.data || q.data.risk_matrix.length === 0) return <EmptyState icon={<Gauge />} title={t('sd_mercado.matriz_vacia')} />
   return <InformeMatrizDeRiesgo datos={q.data.risk_matrix as unknown as FilaDeMatriz[]} />
 }
 
@@ -253,10 +253,10 @@ function Aprobacion({ cambio }: { cambio: CambioMin }) {
   return (
     <div className="u-stack-12">
       {flujo.data && (
-        <div className="ds-card sdm-card"><div className="sdm-card__head">{t('sd_mercado.flujo_cab')}</div><InformeFlujoCab datos={flujo.data as unknown as FlujoDelCab} /></div>
+        <div className="ds-card ds-card--compacto sdm-card"><div className="sdm-card__head">{t('sd_mercado.flujo_cab')}</div><InformeFlujoCab datos={flujo.data as unknown as FlujoDelCab} /></div>
       )}
       {esResponsable && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><CalendarClock size={14} aria-hidden="true" />{t('sd_mercado.reunion_cab')}</div>
           <div className="sdm-form">
             <DateInput label={t('sd_mercado.cuando')} withTime value={reunion.cuando} onChange={e => setReunion({ ...reunion, cuando: e.target.value })} />
@@ -267,7 +267,7 @@ function Aprobacion({ cambio }: { cambio: CambioMin }) {
       )}
       {esSolicitante && <div className="u-text2-xs">{t('sd_mercado.no_aprueba_solicitante')}</div>}
       {esAdmin && !esSolicitante && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head">{t('sd_mercado.aprobacion_directa')}</div>
           <div className="u-text2-xs">{t('sd_mercado.aprobacion_directa_desc')}</div>
           <Textarea label={t('sd_mercado.motivo')} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} />
@@ -278,14 +278,14 @@ function Aprobacion({ cambio }: { cambio: CambioMin }) {
         </div>
       )}
       {esResponsable && !esSolicitante && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><Zap size={14} aria-hidden="true" />{t('sd_mercado.via_rapida')}</div>
           <div className="u-text2-xs">{t('sd_mercado.via_rapida_desc')}</div>
           <GrupoDeOpciones tipo="checkbox" forma="lista" leyenda={t('sd_mercado.aprobadores')} valor={aprobadores}
             onChange={setAprobadores}
             opciones={(usuarios.data ?? []).filter(u => u.id !== cambio.requester_id).map(u => ({ valor: u.id, titulo: u.full_name }))} />
           <Textarea label={t('sd_mercado.justificacion')} rows={2} value={justificacion} onChange={e => setJustificacion(e.target.value)} />
-          <div className="u-row-end"><Button size="sm" icon={<Zap size={13} />} onClick={async () => {
+          <div className="u-row-end"><Button size="sm" icon={<Zap />} onClick={async () => {
             if (await confirmar({ message: t('sd_mercado.via_rapida_confirmar'), danger: true })) rapida.mutate()
           }} loading={rapida.isPending} disabled={aprobadores.length === 0 || justificacion.trim().length < 10}>{t('sd_mercado.via_rapida_btn')}</Button></div>
         </div>

@@ -513,6 +513,24 @@ def _sincronizar_catalogo_bpm(_is_testing) -> None:
             db.close()
     except Exception:
         logger.warning("BPM: no se pudo sincronizar el catálogo sembrado", exc_info=True)
+    # 30-11-2026 (migración 227): los flujos definidos en otros editores (aprobaciones, automatizaciones,
+    # demanda, estados de proyecto, diseñador del service desk, políticas, ciclos de ticket) como procesos
+    # del BPM en cada empresa. Idempotente (huella): solo crea, versiona o archiva lo que cambió
+    # (docs/BPM.md §12).
+    try:
+        from app.db.contexto_de_tenant import declarar_sistema
+        from app.db.session import SessionLocal
+        from app.services.bpm.flujos import sincronizar_todas as sincronizar_flujos
+        db = SessionLocal()
+        declarar_sistema(db, "arranque: registrar en el BPM los flujos de los editores de cada empresa")
+        try:
+            r = sincronizar_flujos(db)
+            if r:
+                logger.info("   BPM: flujos de los editores puestos al día en %s empresas", len(r))
+        finally:
+            db.close()
+    except Exception:
+        logger.warning("BPM: no se pudieron registrar los flujos de los editores", exc_info=True)
     # 24-11-2026 (migración 212): lo mismo con la biblioteca de Certificaciones sembrada
     # (marcos, controles y correspondencias que nadie ha editado; docs/CERTIFICACIONES.md).
     try:
@@ -529,6 +547,38 @@ def _sincronizar_catalogo_bpm(_is_testing) -> None:
             db.close()
     except Exception:
         logger.warning("Certificaciones: no se pudo sincronizar la biblioteca sembrada", exc_info=True)
+    # 30-11-2026 (migración 225): tipos de auditoría, niveles LPA y biblioteca de plantillas de cada
+    # empresa (semilla completa, D5; respeta lo editado; docs/AUDITORIAS.md §4).
+    try:
+        from app.db.contexto_de_tenant import declarar_sistema
+        from app.db.session import SessionLocal
+        from app.services.auditorias.catalogo import sincronizar_todas as sincronizar_auditorias
+        db = SessionLocal()
+        declarar_sistema(db, "arranque: sembrar el catálogo de auditorías de cada empresa")
+        try:
+            n = sincronizar_auditorias(db)
+            if n:
+                logger.info("   Auditorías: catálogo sembrado o puesto al día en %s empresas", n)
+        finally:
+            db.close()
+    except Exception:
+        logger.warning("Auditorías: no se pudo sembrar el catálogo", exc_info=True)
+    # 29-11-2026 (migración 215): capa semántica y métricas de semilla del motor analítico en cada
+    # empresa (respeta lo que la empresa cambió; docs/MOTOR_ANALITICO.md §3).
+    try:
+        from app.db.contexto_de_tenant import declarar_sistema
+        from app.db.session import SessionLocal
+        from app.services.analitica.catalogo.semilla import sincronizar_todas
+        db = SessionLocal()
+        declarar_sistema(db, "arranque: sincronizar la capa semántica del motor analítico de cada empresa")
+        try:
+            n = sincronizar_todas(db)
+            if n:
+                logger.info("   Motor analítico: capa semántica puesta al día en %s empresas", n)
+        finally:
+            db.close()
+    except Exception:
+        logger.warning("Motor analítico: no se pudo sincronizar la semilla", exc_info=True)
 
 
 def _parar_planificador_de_colaboracion() -> None:
@@ -785,7 +835,7 @@ async def http_exception_sanitizer(_request: Request, exc: HTTPException):
     if safe_detail != exc.detail:
         logger.warning("Sanitized HTTPException detail (status=%s)", exc.status_code)
     # Revisión 2026-11: las cabeceras de la excepción se perdían aquí (el
-    # `WWW-Authenticate` de un 401, el código de fallo de los conectores).
+    # `WWW-Authenticate` de un 401).
     contenido = {"detail": safe_detail}
     # 16-11-2026: errores con codigo estable (`app/core/codigos_de_error.py`):
     # el portal de clientes los traduce al idioma del cliente.
@@ -815,7 +865,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Request-ID", "X-Requested-With", "X-Idioma"],
-    expose_headers=["X-Conector-Codigo", "Content-Disposition"],
+    expose_headers=["Content-Disposition", "X-Marca-De-Agua"],  # F4 gestor documental: estado de la marca de agua
 )
 
 # Audit #C1: CSRF protection — Origin/Referer check (always on) + optional
@@ -914,10 +964,6 @@ async def security_headers_middleware(request: Request, call_next):
         pass
     else:
         frame_ancestors = "'self'" if is_doc_file_route else "'none'"
-        # 23-11-2026: métricas de contecintelligence incrustadas (token acotado):
-        # SOLO los orígenes configurados en CONTECINTELLIGENCE_EMBED_ORIGINS.
-        from app.services.conectores.contecintelligence import origenes_incrustables
-        connect_extra = "".join(f" {o}" for o in origenes_incrustables())
         # Content-Security-Policy: the Vite production build emits a single
         # bundled script — no unsafe-inline or unsafe-eval needed for scripts.
         # Inline styles are still needed for dynamic CSS-in-JS (e.g. Tailwind).
@@ -930,7 +976,7 @@ async def security_headers_middleware(request: Request, call_next):
             # grabado con MediaRecorder en el voice command modal.
             "media-src 'self' blob:; "
             "font-src 'self' data:; "
-            f"connect-src 'self'{connect_extra} ws: wss:; "
+            "connect-src 'self' ws: wss:; "
             # Segunda auditoría 2026-11: DocumentsPage muestra el PDF en un
             # <iframe> con la URL de /documents/file/ (almacenamiento local). Con
             # 'none' el navegador lo bloqueaba aunque X-Frame-Options ya fuera

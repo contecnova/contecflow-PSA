@@ -41,7 +41,7 @@ const CustomTooltip = ({ active, payload, label, isCurrency, isPercent }: { acti
     return typeof v === 'number' ? v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 }) : v
   }
   return (
-    <div className="rep-card">
+    <div className="ds-card ds-card--inset rep-card">
       <div className="rep-text-strong">{label}</div>
       {payload.map((p, i) => (
         <div className="rep-text rep-text-4" key={i} style={{ '--rep-text-4-color': p.color || 'var(--text-1)' } as CSSProperties}>
@@ -56,7 +56,7 @@ const CustomTooltip = ({ active, payload, label, isCurrency, isPercent }: { acti
 function HeatmapChart({ data, meta }: { data: MetricRow[]; meta?: ConsultaDeMetrica['meta'] }) {
   const traducir = useAppT()
   const weeks = meta?.weeks || []
-  if (!data.length || !weeks.length) return <EmptyState svgIcon={<Grid3X3 size={36} />} title={traducir('reports.sin_datos_disponibles')} />
+  if (!data.length || !weeks.length) return <EmptyState svgIcon={<Grid3X3 />} title={traducir('reports.sin_datos_disponibles')} />
   const maxVal = Math.max(...data.flatMap(r => weeks.map(w => Number(r[w] || 0))))
   const getColor = (v: number) => {
     if (!v) return 'var(--surface-3)'
@@ -111,7 +111,7 @@ function HeatmapChart({ data, meta }: { data: MetricRow[]; meta?: ConsultaDeMetr
 export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRow[]; isCurrency?: boolean; isPercent?: boolean }) {
   const traducir = useAppT()
   const fmtMoneda = useFormatoMoneda()
-  if (!data.length) return <EmptyState svgIcon={<TableIcon size={36} />} title={traducir('reports.sin_datos_disponibles')} />
+  if (!data.length) return <EmptyState svgIcon={<TableIcon />} title={traducir('reports.sin_datos_disponibles')} />
   const keys = Object.keys(data[0]).filter(k => k !== 'status')
   const fmt = (v: MetricCell) => {
     if (typeof v !== 'number') return v
@@ -136,8 +136,8 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
   const fmtMoneda = useFormatoMoneda()
   const traducir = useAppT()
   // Revisión 2026-11: un cálculo que falla lo dice; antes salía como «sin datos».
-  if (meta?.error) return <EmptyState svgIcon={<BarChartBig size={36} />} title={meta.error} />
-  if (!data || data.length === 0) return <EmptyState svgIcon={<BarChartBig size={36} />} title={traducir('reports.sin_datos')} description={traducir('reportes_ui.sin_datos_desc')} />
+  if (meta?.error) return <EmptyState svgIcon={<BarChartBig />} title={meta.error} />
+  if (!data || data.length === 0) return <EmptyState svgIcon={<BarChartBig />} title={traducir('reports.sin_datos')} description={traducir('reportes_ui.sin_datos_desc')} />
 
   const isCurrency = esEjeDeMoneda(meta?.y_label, fmtMoneda)
   const isPercent = meta?.y_label?.includes('%')

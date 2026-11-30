@@ -33,22 +33,32 @@ def _get_legacy_thread_for_team(conversation_id: str, current_user, db: Session)
     return root, replies
 
 
+def _para_el_cliente(q):
+    """29-11-2026 (revisión multitenant): el cliente nunca ve las notas internas del equipo.
+
+    Los hilos antiguos (`client_messages`) no filtraban `is_internal`: una nota
+    interna (raíz o respuesta) salía en `last_message` de la lista y en el detalle
+    del portal. `client_portal_service/mensajes.py` ya lo filtraba.
+    """
+    return q.filter(ClientMessage.is_internal.isnot(True))
+
+
 def _get_legacy_thread_for_client(conversation_id: str, current_client: ClientUser, db: Session) -> tuple[ClientMessage, list[ClientMessage]]:
     thread_key = _legacy_thread_key(conversation_id)
-    root = _legacy_roots_query(db).filter(ClientMessage.thread_id == thread_key).first()
+    root = _para_el_cliente(_legacy_roots_query(db)).filter(ClientMessage.thread_id == thread_key).first()
     if not root:
-        root = _legacy_roots_query(db).filter(ClientMessage.id == thread_key).first()
+        root = _para_el_cliente(_legacy_roots_query(db)).filter(ClientMessage.id == thread_key).first()
     if not root:
         raise ErrorConCodigo("conversacion_no_encontrada")
     if root.project_id and root.project_id not in set(current_client.get_project_ids()):
         raise ErrorConCodigo("conversacion_no_encontrada")
     if root.sender_client and current_client.client_org_id and root.sender_client.client_org_id and root.sender_client.client_org_id != current_client.client_org_id:
         raise ErrorConCodigo("conversacion_no_encontrada")
-    replies = db.query(ClientMessage).options(
+    replies = _para_el_cliente(db.query(ClientMessage).options(
         joinedload(ClientMessage.sender_client),
         joinedload(ClientMessage.sender_user),
         joinedload(ClientMessage.project),
-    ).filter(ClientMessage.parent_id == root.id).order_by(ClientMessage.created_at).all()
+    ).filter(ClientMessage.parent_id == root.id)).order_by(ClientMessage.created_at).all()
     return root, replies
 
 
@@ -77,17 +87,17 @@ def _list_legacy_threads_for_team(current_user, db: Session, project_id: Optiona
 
 def _list_legacy_threads_for_client(current_client: ClientUser, db: Session) -> list:
     accessible = set(current_client.get_project_ids())
-    roots = _legacy_roots_query(db).order_by(ClientMessage.created_at.desc()).all()
+    roots = _para_el_cliente(_legacy_roots_query(db)).order_by(ClientMessage.created_at.desc()).all()
     result = []
     for root in roots:
         if root.project_id and root.project_id not in accessible:
             continue
         if root.sender_client and current_client.client_org_id and root.sender_client.client_org_id and root.sender_client.client_org_id != current_client.client_org_id:
             continue
-        replies = db.query(ClientMessage).options(
+        replies = _para_el_cliente(db.query(ClientMessage).options(
             joinedload(ClientMessage.sender_client),
             joinedload(ClientMessage.sender_user),
             joinedload(ClientMessage.project),
-        ).filter(ClientMessage.parent_id == root.id).order_by(ClientMessage.created_at).all()
+        ).filter(ClientMessage.parent_id == root.id)).order_by(ClientMessage.created_at).all()
         result.append(_legacy_conversation_out(root, replies))
     return result

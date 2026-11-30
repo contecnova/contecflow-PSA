@@ -55,8 +55,14 @@ export const CAPACIDADES = [
   'pir.ver', 'pir.gestionar', 'pir.aprobar', 'pir.administrar',
   // Certificaciones (migración 212, docs/CERTIFICACIONES.md): ver, gestionar, auditar (con SoD) y administrar.
   'certificaciones.ver', 'certificaciones.gestionar', 'certificaciones.auditar', 'certificaciones.administrar',
+  // Auditorías (migración 225, docs/AUDITORIAS.md §7): ver, ejecutar, gestionar (con SoD), plantillas y administrar.
+  'auditorias.ver', 'auditorias.ejecutar', 'auditorias.gestionar', 'auditorias.plantillas', 'auditorias.administrar',
   // Chat del portal (24-11-2026, docs/portal/CHAT_DEL_PORTAL.md): llamar y videollamar a clientes.
   'clientes.llamar',
+  // Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §5): preguntar, métricas, capa semántica, certificar (D9),
+  // datos personales y auditoría de preguntas y recibos.
+  'analitica.preguntar', 'analitica.metricas', 'analitica.catalogo', 'analitica.certificar',
+  'analitica.datos_personales', 'analitica.auditar',
   // >>> guardas_a_capacidades (generado: scripts/codemods/guardas_a_capacidades.py --aplicar)
   // Auditoría 22-11-2026 (M9): capacidades de las guardas de la API que eran de rol.
   'alertas.administrar', 'alertas.gestionar', 'alertas.usar', 'alm.administrar', 'analitica.gestionar',
@@ -81,6 +87,11 @@ export const CAPACIDADES = [
   'reservas.gestionar', 'reservas.usar', 'sd.trabajar', 'soc.administrar', 'software.administrar',
   'tareas.dirigir', 'tareas.trabajar', 'traduccion.administrar', 'traduccion.usar',
   // <<< guardas_a_capacidades
+  // Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): ver (internos), gestionar tipos y carpetas
+  // (dirección y PM) y administrar permisos, papelera de la empresa y disposición (dirección).
+  'documentos.ver', 'documentos.gestionar', 'documentos.administrar',
+  // Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §19): preguntar con cita (internos).
+  'conocimiento.preguntar',
 ] as const
 
 export type Capacidad = typeof CAPACIDADES[number]

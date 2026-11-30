@@ -9,7 +9,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Folder, Languages, Lock, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, Select, TablaSimple, Checkbox, Input, useErroresDeCampo, IconButton } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Select, TablaSimple, Checkbox, Input, useErroresDeCampo, IconButton } from '../../components/ui'
 import { DialogoDeVersionesDeContenido } from '../../components/traduccion/VersionesDeContenidoPanel'
 import { COLOR_CATEGORIA_POR_DEFECTO, COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import { sdCatalogApi, sdGroupsApi, approvalsApi } from '../../services/api'
@@ -80,13 +80,13 @@ export function CatalogConfig() {
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{catalog.length > 0 && t('service_desk.catalog_empty_desc')}</div>
         <div className="sdcfg-head__actions">
-          <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setShowNewSvc(true)} disabled={catalog.length===0}>{t('sd_cfg.cfg_svc_new')}</Button>
-          <Button icon={<Plus size={14} />} onClick={() => setShowNewCat(true)}>{t('sd_cfg.cfg_cat_new')}</Button>
+          <Button variant="secondary" icon={<Plus />} onClick={() => setShowNewSvc(true)} disabled={catalog.length===0}>{t('sd_cfg.cfg_svc_new')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowNewCat(true)}>{t('sd_cfg.cfg_cat_new')}</Button>
         </div>
       </div>
 
       {isLoading ? <Spinner /> :
-       catalog.length === 0 ? <EmptyState icon={<Folder size={28} />} title={t('service_desk.catalog_empty')} description={t('sd_cfg.cfg_catalog_empty_desc')} /> :
+       catalog.length === 0 ? <EmptyState icon={<Folder />} title={t('service_desk.catalog_empty')} description={t('sd_cfg.cfg_catalog_empty_desc')} /> :
       <div className="u-stack-12">
         {catalog.map((cat: Cat) => (
           <div key={cat.id} className="ds-card ds-card--plano">
@@ -96,10 +96,10 @@ export function CatalogConfig() {
               {cat.description && <span className="sdcfg-cat-desc">{cat.description}</span>}
               <span className="sdcfg-cat-count">{t('config.n_servicios', { n: cat.services?.length || 0 })}</span>
               <div className="sdcfg-cat-actions">
-                <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditingCat(cat)}>{t('common.edit')}</Button>
-                <Button size="xs" variant="ghost" icon={<Languages size={12} />} title={t('traduccion_admin.portal_versiones_de', { nombre: cat.name })}
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditingCat(cat)}>{t('common.edit')}</Button>
+                <Button size="sm" variant="ghost" icon={<Languages />} title={t('traduccion_admin.portal_versiones_de', { nombre: cat.name })}
                   onClick={() => setTraduciendo({ tipo: 'catalog_category', id: cat.id, etiqueta: cat.name })}>{t('traduccion_admin.portal_idiomas')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_categoria'), onConfirm: () => deleteCat(cat.id), danger: true }) }}>{t('common.delete')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_categoria'), onConfirm: () => deleteCat(cat.id), danger: true }) }}>{t('common.delete')}</Button>
               </div>
             </div>
             {(cat.services?.length ?? 0) > 0 && (
@@ -114,10 +114,10 @@ export function CatalogConfig() {
                       <td className="sdcfg-td sdcfg-td--xs2">{svc.requires_approval && <span className="u-row-center-6"><Lock size={12} aria-hidden="true" />{t('service_desk.svc_requires_approval')}</span>}</td>
                       <td className="sdcfg-td--actions">
                         <div className="sdcfg-row-actions">
-                          <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${svc.name}`} onClick={() => setEditingSvc({...svc, category_id: cat.id})}><Pencil size={12} /></IconButton>
+                          <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${svc.name}`} onClick={() => setEditingSvc({...svc, category_id: cat.id})}><Pencil /></IconButton>
                           <IconButton variante="caja" ariaLabel={t('traduccion_admin.portal_versiones_de', { nombre: svc.name })}
-                            onClick={() => setTraduciendo({ tipo: 'catalog_service', id: svc.id, etiqueta: svc.name })}><Languages size={12} /></IconButton>
-                          <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${svc.name}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_servicio'), onConfirm: () => deleteSvc(svc.id), danger: true }) }}><Trash2 size={12} /></IconButton>
+                            onClick={() => setTraduciendo({ tipo: 'catalog_service', id: svc.id, etiqueta: svc.name })}><Languages /></IconButton>
+                          <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${svc.name}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_servicio'), onConfirm: () => deleteSvc(svc.id), danger: true }) }}><Trash2 /></IconButton>
                         </div>
                       </td>
                     </tr>
@@ -174,10 +174,10 @@ function NewCategoryModal({ onClose, onSave, isPending, IS, LS: _LS, initial, er
           <div><Input label={t('config.icono')} id={`${idCampo}-2`} value={form.icon} onChange={set('icon')} className="sdcfg-input--icon" /></div>
           <div><label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('config.color')}</label><input id={`${idCampo}-3`} aria-labelledby={`${idCampo}-et3`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : COLOR_DATO_POR_DEFECTO} onChange={set('color')} className={`${IS} sdcfg-input--color`} /></div>
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => onSave(form)} disabled={isPending || !form.name} loading={isPending}>{initial ? t('common.save') : t('sd_cfg.cfg_cat_new')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -286,12 +286,12 @@ function NewServiceModal({ catalog, onClose, onSave, isPending, LS, initial, err
               </Select>
               <Input type="number" min={0} step={0.5} aria-label={t('sd_mercado.tarea_sla')} placeholder={t('sd_mercado.tarea_sla')} value={tarea.sla_hours ?? ''} onChange={e => setTareas(ts => ts.map((x, j) => j === i ? { ...x, sla_hours: e.target.value } : x))} className="sdcfg-input--flex1" />
               <Input type="number" min={1} aria-label={t('sd_mercado.tarea_etapa')} placeholder={t('sd_mercado.tarea_etapa')} value={tarea.stage ?? 1} onChange={e => setTareas(ts => ts.map((x, j) => j === i ? { ...x, stage: e.target.value } : x))} className="sdcfg-input--flex1" />
-              <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={() => setTareas(ts => ts.filter((_, j) => j !== i))}><X size={14} /></IconButton>
+              <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={() => setTareas(ts => ts.filter((_, j) => j !== i))}><X /></IconButton>
             </div>
           ))}
-          <div><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setTareas(ts => [...ts, { title: '', group_id: '', stage: 1 }])}>{t('sd_cfg.ff_add')}</Button></div>
+          <div><Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setTareas(ts => [...ts, { title: '', group_id: '', stage: 1 }])}>{t('sd_cfg.ff_add')}</Button></div>
         </div>
-        <div className="sdcfg-full-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => onSave({
             ...form, approval_user_id: form.requires_approval && form.approval_user_id ? form.approval_user_id : null,
@@ -300,7 +300,7 @@ function NewServiceModal({ catalog, onClose, onSave, isPending, LS, initial, err
             fulfillment_tasks: tareas.map(x => ({ ...x, sla_hours: x.sla_hours === '' || x.sla_hours == null ? null : Number(x.sla_hours), stage: Number(x.stage || 1) })),
           })}
             disabled={isPending || !form.name || faltaAprobador || !tareasValidas} loading={isPending}>{initial ? t('common.save') : t('sd_cfg.cfg_svc_new')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

@@ -1,0 +1,14 @@
+{
+ "codigos": {
+  "analitica_metrica_sin_capacidad": {
+   "es": "La métrica «{clave}» tiene datos que exigen el permiso «{capacidad}»",
+   "en": "The metric «{clave}» contains data that requires the «{capacidad}» permission",
+   "zh": "指标「{clave}」包含需要「{capacidad}」权限的数据"
+  },
+  "metrica_no_disponible": {
+   "es": "La métrica «{metrica}» no está disponible: tu empresa la retiró o no tienes permiso para sus datos",
+   "en": "The metric «{metrica}» is not available: your company retired it or you lack permission for its data",
+   "zh": "指标「{metrica}」不可用：贵公司已停用该指标，或你无权查看其数据"
+  }
+ }
+}

@@ -7,9 +7,9 @@ import { extractErr } from '../../utils/helpers'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Trash2, Sparkles, Plus } from 'lucide-react'
-import { Button, Modal, EmptyState, Select, Checkbox, Input } from '../../components/ui'
+import { Button, Modal, PieDeModal, EmptyState, Select, Checkbox, Input, Cargando } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useRolesReales } from '../../hooks/useRolesReales'
 import { CATEGORIAS_DE_DOCUMENTO, entityLabels, type WorkflowTemplate } from './compartido'
@@ -110,22 +110,22 @@ export function WorkflowTemplatesTab() {
   return (
     <>
       <div className="apv-fin apv-fin--12">
-        <Button icon={<Plus size={14} />} onClick={() => setShowCreateScratch(true)}>{t('approvals.crear_desde_cero')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowCreateScratch(true)}>{t('approvals.crear_desde_cero')}</Button>
       </div>
 
-      {isLoading && <div className="apv-cargando apv-cargando--compacto" role="status">{t('approvals.cargando_plantillas')}</div>}
+      {isLoading && <Cargando compacto texto={t('approvals.cargando_plantillas')} />}
 
       {!isLoading && !templates.length && (
         <div className="ds-card">
-          <EmptyState icon={<Sparkles size={28} />} title={t('approvals.sin_plantillas')} description={t('approvals.no_hay_plantillas')}
-            action={<Button icon={<Plus size={14} />} onClick={() => setShowCreateScratch(true)}>{t('approvals.crear_desde_cero')}</Button>} />
+          <EmptyState icon={<Sparkles />} title={t('approvals.sin_plantillas')} description={t('approvals.no_hay_plantillas')}
+            action={<Button icon={<Plus />} onClick={() => setShowCreateScratch(true)}>{t('approvals.crear_desde_cero')}</Button>} />
         </div>
       )}
 
       {!isLoading && templates.length > 0 && (
         <div className="apv-rejilla-tarjetas">
           {templates.map(tpl => (
-            <div key={tpl.id} className="ds-card apv-tarjeta">
+            <div key={tpl.id} className="ds-card ds-card--compacto apv-tarjeta">
               <div className="apv-tarjeta__titulo">{tpl.name}</div>
               <div className="apv-tarjeta__texto">{tpl.description || t('approvals.plantilla_lista')}</div>
               <div className="apv-tarjeta__nota">{t('approvals.plantilla_resumen', { entidad: entityLabels(t)[tpl.entity_type]?.label ?? tpl.entity_type, n: (tpl.steps || []).length })}</div>
@@ -136,7 +136,7 @@ export function WorkflowTemplatesTab() {
       )}
 
       {showCreateScratch && (
-        <Modal open title={t('approvals.crear_flujo_desde_cero')} onClose={() => setShowCreateScratch(false)} width={760}>
+        <Modal open title={t('approvals.crear_flujo_desde_cero')} onClose={() => setShowCreateScratch(false)} size="lg">
           <div className="apv-rejilla-2">
             <Input label={t('approvals.nombre')} id={id('scratch-name')} value={scratch.name} onChange={e => setScratch(s => ({ ...s, name: e.target.value }))} placeholder={t('approvals.nombre_ejemplo')} />
             <Select label={t('approvals.entidad')} placeholder={false} id={id('scratch-entity')} value={scratch.entity_type} onChange={e => setScratch(s => ({ ...s, entity_type: e.target.value }))}>
@@ -161,12 +161,12 @@ export function WorkflowTemplatesTab() {
 
           <div className="apv-pasos-cabecera">
             <div className="u-sm-700">{t('approvals.pasos_de_aprobacion')}</div>
-            <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={addScratchStep}>{t('approvals.add_step')}</Button>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={addScratchStep}>{t('approvals.add_step')}</Button>
           </div>
 
           <div className="apv-pasos-lista">
             {scratch.steps.map((step, idx) => (
-              <div key={idx} className="apv-paso-borrador">
+              <div key={idx} className="ds-card ds-card--inset">
                 <div className="apv-paso-borrador__fila">
                   <Input label={t('approvals.paso_n_nombre', { n: idx + 1 })} id={id(`step-name-${idx}`)} value={step.name} onChange={e => updateScratchStep(idx, 'name', e.target.value)} placeholder={t('approvals.nombre_del_paso')} />
                   <Select label={t('approvals.aprobador')} placeholder={false} id={id(`step-type-${idx}`)} value={step.approver_type} onChange={e => updateScratchStep(idx, 'approver_type', e.target.value)}>
@@ -180,7 +180,7 @@ export function WorkflowTemplatesTab() {
                       <option value="auto_approve">{t('approvals.timeout_auto_approve')}</option>
                       <option value="reject">{t('approvals.timeout_reject')}</option>
                     </Select>
-                  <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => removeScratchStep(idx)} disabled={scratch.steps.length === 1}>{t('approvals.eliminar')}</Button>
+                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => removeScratchStep(idx)} disabled={scratch.steps.length === 1}>{t('approvals.eliminar')}</Button>
                 </div>
 
                 {step.approver_type === 'role' && (
@@ -204,10 +204,10 @@ export function WorkflowTemplatesTab() {
             ))}
           </div>
 
-          <div className="apv-acciones">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowCreateScratch(false)}>{t('common.cancel')}</Button>
             <Button onClick={() => createScratchWorkflow(scratch)} loading={isCreatingScratch} disabled={!canCreateScratch}>{t('approvals.create_workflow')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </>

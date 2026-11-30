@@ -6,7 +6,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { AtSign, CheckSquare, FolderOpen, Hash, Ticket, UserCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Pulsable } from '../ui'
+import { Pulsable, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import type { Candidato } from '../../services/api/cuaderno'
 
@@ -36,8 +36,8 @@ const ListaDeSugerencias = forwardRef<ManejadorDeSugerencias, PropsDeSugerencias
   }), [items, sel, command])
 
   return (
-    <div className="cdn-sugerencias__lista" role="listbox" aria-label={t('cuaderno.sugerencias')}>
-      {items.length === 0 && <div className="cdn-sugerencias__vacio">{t('cuaderno.sin_resultados')}</div>}
+    <div className="ds-card ds-card--compacto cdn-sugerencias__lista" role="listbox" aria-label={t('cuaderno.sugerencias')}>
+      {items.length === 0 && <EmptyState compacto title={t('cuaderno.sin_resultados')} />}
       {items.map((c, i) => {
         const Icono = ICONOS[c.type] || Hash
         return (

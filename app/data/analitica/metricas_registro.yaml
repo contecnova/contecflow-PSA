@@ -1,0 +1,1325 @@
+# Métricas CALCULADAS del catálogo único (F5 del motor analítico, 29-11-2026; docs/MOTOR_ANALITICO.md §14).
+#
+# Las 110 métricas del registro Python (`app.services.metrics`, `@register_metric`) entran en el catálogo
+# del motor por empresa (`analitica_metricas`, tipo `calculada`): la fila gobierna (estado, propietario,
+# certificación, versión, capacidad) y el handler calcula. Dos ya estaban en `metricas.yaml` con clave
+# propia (`margen_por_proyecto` → `margin_by_project`, `indice_de_sobrecarga` → `burnout_index`) y no se
+# repiten aquí. Este fichero sustituye a la ficha `CATALOGUE` que vivía en `analytics.py` (≈ 740 líneas)
+# y a los textos en/zh que solo tenía el frontend.
+#
+# Campos propios de este fichero:
+#   - `capacidad_requerida`: además de `analitica.metricas` (datos salariales o personales);
+#   - `informe`: ficha de presentación del explorador de informes (`GET /analytics/catalogue`):
+#     categoría visible, ejes y gráfico de siempre (`bar`, `bar_grouped`, `line`…).
+#
+# Generado desde el antiguo `CATALOGUE` y `catalogo_metrica*` de es/en/zh; a partir de aquí se edita a mano.
+# Subir `version` cuando cambie una definición (las certificadas vuelven a borrador).
+version: 1
+
+metricas:
+  - clave: hours_by_person
+    tipo: calculada
+    categoria: horas
+    handler: hours_by_person
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Horas por persona", en: "Hours by person", zh: "按人员统计工时"}
+    descripcion:
+      es: "Total de horas imputadas agrupadas por persona"
+      en: "Total logged hours grouped by person"
+      zh: "按人员汇总的已登记工时总数"
+    informe: {categoria: "Horas", eje_x: "Persona", eje_y: "Horas", grafico: bar}
+
+  - clave: hours_by_project
+    tipo: calculada
+    categoria: horas
+    handler: hours_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Horas por proyecto", en: "Hours by project", zh: "按项目统计工时"}
+    descripcion:
+      es: "Total de horas por proyecto"
+      en: "Total hours by project"
+      zh: "按项目统计的工时总数"
+    informe: {categoria: "Horas", eje_x: "Proyecto", eje_y: "Horas", grafico: bar}
+
+  - clave: hours_by_week
+    tipo: calculada
+    categoria: horas
+    handler: hours_by_week
+    grafico_defecto: line_chart
+    etiqueta: {es: "Horas por semana", en: "Hours by week", zh: "按周统计工时"}
+    descripcion:
+      es: "Evolución semanal de horas imputadas"
+      en: "Weekly trend of logged hours"
+      zh: "已登记工时的每周走势"
+    informe: {categoria: "Horas", eje_x: "Semana", eje_y: "Horas", grafico: line}
+
+  - clave: hours_by_month
+    tipo: calculada
+    categoria: horas
+    handler: hours_by_month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Horas por mes", en: "Hours by month", zh: "按月统计工时"}
+    descripcion:
+      es: "Evolución mensual de horas imputadas"
+      en: "Monthly trend of logged hours"
+      zh: "已登记工时的每月走势"
+    informe: {categoria: "Horas", eje_x: "Mes", eje_y: "Horas", grafico: line}
+
+  - clave: hours_by_department
+    tipo: calculada
+    categoria: horas
+    handler: hours_by_department
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Horas por departamento", en: "Hours by department", zh: "按部门统计工时"}
+    descripcion:
+      es: "Horas totales agrupadas por departamento"
+      en: "Total hours grouped by department"
+      zh: "按部门汇总的工时总数"
+    informe: {categoria: "Horas", eje_x: "Departamento", eje_y: "Horas", grafico: pie}
+
+  - clave: hours_billable_vs_internal
+    tipo: calculada
+    categoria: horas
+    handler: hours_billable_vs_internal
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Facturables vs Internas", en: "Billable vs internal", zh: "计费工时与内部工时对比"}
+    descripcion:
+      es: "Comparativa de horas facturables contra internas por persona o proyecto"
+      en: "Billable hours compared with internal hours by person or project"
+      zh: "按人员或项目比较计费工时与内部工时"
+    informe: {categoria: "Horas", eje_x: "Persona / Proyecto", eje_y: "Horas", grafico: bar_stacked}
+
+  - clave: cost_by_project
+    tipo: calculada
+    categoria: costes
+    handler: cost_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Coste por proyecto", en: "Cost by project", zh: "按项目统计成本"}
+    descripcion:
+      es: "Coste interno acumulado por proyecto"
+      en: "Accumulated internal cost by project"
+      zh: "按项目累计的内部成本"
+    informe: {categoria: "Costes", eje_x: "Proyecto", eje_y: "Coste (¤)", grafico: bar}
+
+  - clave: cost_by_person
+    tipo: calculada
+    categoria: costes
+    handler: cost_by_person
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste por persona", en: "Cost by person", zh: "按人员统计成本"}
+    descripcion:
+      es: "Coste total por persona en el período"
+      en: "Total cost by person in the period"
+      zh: "期间内按人员统计的总成本"
+    informe: {categoria: "Costes", eje_x: "Persona", eje_y: "Coste (¤)", grafico: bar}
+
+  - clave: cost_by_month
+    tipo: calculada
+    categoria: costes
+    handler: cost_by_month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Coste mensual", en: "Monthly cost", zh: "月度成本"}
+    descripcion:
+      es: "Evolución mensual del coste interno"
+      en: "Monthly trend of internal cost"
+      zh: "内部成本的每月走势"
+    informe: {categoria: "Costes", eje_x: "Mes", eje_y: "Coste (¤)", grafico: line}
+
+  - clave: cost_per_hour_by_person
+    tipo: calculada
+    categoria: costes
+    handler: cost_per_hour_by_person
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora por persona", en: "Cost per hour by person", zh: "按人员统计每小时成本"}
+    descripcion:
+      es: "Coste/hora actual derivado del perfil de coste vigente (admin/hr)"
+      en: "Current cost per hour derived from the active cost profile (admin/hr)"
+      zh: "根据当前有效成本档案得出的每小时成本（管理员/人事）"
+    informe: {categoria: "Costes", eje_x: "Persona", eje_y: "Coste/h (¤)", grafico: bar}
+
+  - clave: cost_per_hour_by_department
+    tipo: calculada
+    categoria: costes
+    handler: cost_per_hour_by_department
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora por departamento", en: "Cost per hour by department", zh: "按部门统计每小时成本"}
+    descripcion:
+      es: "Coste/hora medio por departamento"
+      en: "Average cost per hour by department"
+      zh: "按部门统计的平均每小时成本"
+    informe: {categoria: "Costes", eje_x: "Departamento", eje_y: "Coste/h (¤)", grafico: bar}
+
+  - clave: cost_per_hour_by_country
+    tipo: calculada
+    categoria: costes
+    handler: cost_per_hour_by_country
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora por país", en: "Cost per hour by country", zh: "按国家统计每小时成本"}
+    descripcion:
+      es: "Coste/hora medio por país (multi-país)"
+      en: "Average cost per hour by country (multi-country)"
+      zh: "按国家统计的平均每小时成本（多国家）"
+    informe: {categoria: "Costes", eje_x: "País", eje_y: "Coste/h (¤)", grafico: bar}
+
+  - clave: annual_cost_by_person
+    tipo: calculada
+    categoria: costes
+    handler: annual_cost_by_person
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste empresa anual por persona", en: "Annual employer cost by person", zh: "按人员统计年度用工成本"}
+    descripcion:
+      es: "Bruto + SS empresa + extras anuales por persona"
+      en: "Gross salary + employer social security + annual extras by person"
+      zh: "按人员统计的税前工资 + 雇主社保 + 年度附加费用"
+    informe: {categoria: "Costes", eje_x: "Persona", eje_y: "¤/año", grafico: bar}
+
+  - clave: annual_cost_by_country
+    tipo: calculada
+    categoria: costes
+    handler: annual_cost_by_country
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste empresa anual por país", en: "Annual employer cost by country", zh: "按国家统计年度用工成本"}
+    descripcion:
+      es: "Coste empresa anual agregado por país"
+      en: "Annual employer cost aggregated by country"
+      zh: "按国家汇总的年度用工成本"
+    informe: {categoria: "Costes", eje_x: "País", eje_y: "¤/año", grafico: bar}
+
+  - clave: cost_profile_coverage
+    tipo: calculada
+    categoria: costes
+    handler: cost_profile_coverage
+    grafico_defecto: pie_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Cobertura de perfiles de coste", en: "Cost profile coverage", zh: "成本档案覆盖率"}
+    descripcion:
+      es: "Personas con perfil de coste vs sólo tarifa interna vs sin datos"
+      en: "People with a cost profile vs internal rate only vs no data"
+      zh: "有成本档案、仅有内部费率和无数据的人员对比"
+    informe: {categoria: "Costes", eje_x: "Estado", eje_y: "Personas", grafico: pie}
+
+  - clave: employer_cost_pct_by_country
+    tipo: calculada
+    categoria: costes
+    handler: employer_cost_pct_by_country
+    grafico_defecto: bar_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "% Coste empresa por país", en: "Employer cost % by country", zh: "按国家统计用工成本占比"}
+    descripcion:
+      es: "% de coste empresa (SS empresa + extras) configurado por país"
+      en: "Employer cost % (employer social security + extras) configured by country"
+      zh: "按国家配置的用工成本占比（雇主社保 + 附加费用）"
+    informe: {categoria: "Costes", eje_x: "País", eje_y: "%", grafico: bar}
+
+  - clave: cost_per_hour_drift
+    tipo: calculada
+    categoria: costes
+    handler: cost_per_hour_drift
+    grafico_defecto: line_chart
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Evolución coste/hora medio", en: "Average cost per hour trend", zh: "平均每小时成本走势"}
+    descripcion:
+      es: "Coste/hora medio de la org mes a mes (drift por subidas)"
+      en: "Organisation-wide average cost per hour month by month (drift from raises)"
+      zh: "组织平均每小时成本的逐月变化（涨薪带来的漂移）"
+    informe: {categoria: "Costes", eje_x: "Mes", eje_y: "Coste/h (¤)", grafico: line}
+
+  - clave: margin_evolution
+    tipo: calculada
+    categoria: rentabilidad
+    handler: margin_evolution
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución del margen", en: "Margin trend", zh: "毛利走势"}
+    descripcion:
+      es: "Evolución mensual del margen"
+      en: "Monthly margin trend"
+      zh: "毛利的每月走势"
+    informe: {categoria: "Rentabilidad", eje_x: "Mes", eje_y: "¤", grafico: line}
+
+  - clave: budget_consumption
+    tipo: calculada
+    categoria: rentabilidad
+    handler: budget_consumption
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Consumo de presupuesto", en: "Budget consumption", zh: "预算消耗"}
+    descripcion:
+      es: "% de presupuesto consumido por proyecto"
+      en: "% of budget consumed by project"
+      zh: "按项目统计的预算消耗百分比"
+    informe: {categoria: "Rentabilidad", eje_x: "Proyecto", eje_y: "% Consumido", grafico: bar}
+
+  - clave: load_by_person
+    tipo: calculada
+    categoria: capacidad
+    handler: load_by_person
+    grafico_defecto: line_chart
+    etiqueta: {es: "Carga por persona", en: "Load by person", zh: "按人员统计负荷"}
+    descripcion:
+      es: "% de carga semanal por persona"
+      en: "Weekly load % by person"
+      zh: "按人员统计的每周负荷百分比"
+    informe: {categoria: "Capacidad", eje_x: "Semana", eje_y: "% Carga", grafico: line}
+
+  - clave: load_by_week
+    tipo: calculada
+    categoria: capacidad
+    handler: load_by_week
+    grafico_defecto: line_chart
+    etiqueta: {es: "Carga media del equipo por semana", en: "Average team load by week", zh: "按周统计团队平均负荷"}
+    descripcion:
+      es: "Carga media del equipo semana a semana"
+      en: "Average team load week by week"
+      zh: "团队平均负荷的逐周变化"
+    informe: {categoria: "Capacidad", eje_x: "Semana", eje_y: "% Carga", grafico: line}
+
+  - clave: tasks_by_project
+    tipo: calculada
+    categoria: proyectos
+    handler: tasks_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tareas por proyecto", en: "Tasks by project", zh: "按项目统计任务"}
+    descripcion:
+      es: "Número de tareas por proyecto"
+      en: "Number of tasks by project"
+      zh: "按项目统计的任务数量"
+    informe: {categoria: "Proyectos", eje_x: "Proyecto", eje_y: "Tareas", grafico: bar}
+
+  - clave: projects_by_status
+    tipo: calculada
+    categoria: proyectos
+    handler: projects_by_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Proyectos por estado", en: "Projects by status", zh: "按状态统计项目"}
+    descripcion:
+      es: "Distribución de proyectos por estado"
+      en: "Distribution of projects by status"
+      zh: "项目按状态的分布"
+    informe: {categoria: "Proyectos", eje_x: "Estado", eje_y: "Proyectos", grafico: pie}
+
+  - clave: projects_by_type
+    tipo: calculada
+    categoria: proyectos
+    handler: projects_by_type
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Proyectos por tipo", en: "Projects by type", zh: "按类型统计项目"}
+    descripcion:
+      es: "Distribución de proyectos por tipo (consulting, development, maintenance, etc)"
+      en: "Distribution of projects by type (consulting, development, maintenance, etc.)"
+      zh: "项目按类型的分布（咨询、开发、维护等）"
+    informe: {categoria: "Proyectos", eje_x: "Tipo", eje_y: "Proyectos", grafico: pie}
+
+  - clave: deliverables_status
+    tipo: calculada
+    categoria: proyectos
+    handler: deliverables_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Estado de entregables", en: "Deliverables status", zh: "交付物状态"}
+    descripcion:
+      es: "Entregables por estado en todos los proyectos"
+      en: "Deliverables by status across all projects"
+      zh: "所有项目中按状态统计的交付物"
+    informe: {categoria: "Proyectos", eje_x: "Estado", eje_y: "Entregables", grafico: pie}
+
+  - clave: risks_by_level
+    tipo: calculada
+    categoria: proyectos
+    handler: risks_by_level
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Riesgos por nivel", en: "Risks by level", zh: "按级别统计风险"}
+    descripcion:
+      es: "Distribución de riesgos abiertos por nivel"
+      en: "Distribution of open risks by level"
+      zh: "未关闭风险按级别的分布"
+    informe: {categoria: "Proyectos", eje_x: "Nivel", eje_y: "Riesgos", grafico: pie}
+
+  - clave: pipeline_by_stage
+    tipo: calculada
+    categoria: negocio
+    handler: pipeline_by_stage
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Pipeline por etapa", en: "Pipeline by stage", zh: "按阶段统计销售管道"}
+    descripcion:
+      es: "Valor y número de oportunidades por etapa"
+      en: "Value and number of opportunities by stage"
+      zh: "按阶段统计的商机金额和数量"
+    informe: {categoria: "Negocio", eje_x: "Etapa", eje_y: "¤ Ponderado", grafico: bar}
+
+  - clave: pipeline_evolution
+    tipo: calculada
+    categoria: negocio
+    handler: pipeline_evolution
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución del pipeline", en: "Pipeline trend", zh: "销售管道走势"}
+    descripcion:
+      es: "Evolución mensual del valor del pipeline"
+      en: "Monthly trend of pipeline value"
+      zh: "销售管道金额的每月走势"
+    informe: {categoria: "Negocio", eje_x: "Mes", eje_y: "¤", grafico: line}
+
+  - clave: absences_by_month
+    tipo: calculada
+    categoria: rrhh
+    handler: absences_by_month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Ausencias por mes", en: "Absences by month", zh: "按月统计缺勤"}
+    descripcion:
+      es: "Días de ausencia acumulados por mes"
+      en: "Accumulated absence days by month"
+      zh: "按月累计的缺勤天数"
+    informe: {categoria: "RRHH", eje_x: "Mes", eje_y: "Días", grafico: line}
+
+  - clave: productivity_by_person
+    tipo: calculada
+    categoria: rrhh
+    handler: productivity_by_person
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Productividad por persona", en: "Productivity by person", zh: "按人员统计生产率"}
+    descripcion:
+      es: "Horas reales vs capacidad teórica por persona"
+      en: "Actual hours vs theoretical capacity by person"
+      zh: "按人员统计的实际工时与理论产能对比"
+    informe: {categoria: "RRHH", eje_x: "Persona", eje_y: "Horas", grafico: bar_grouped}
+
+  - clave: change_requests_status
+    tipo: calculada
+    categoria: proyectos
+    handler: change_requests_status
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Control de cambios", en: "Change control", zh: "变更控制"}
+    descripcion:
+      es: "CRs por estado e impacto acumulado"
+      en: "Change requests by status and accumulated impact"
+      zh: "按状态统计的变更请求及累计影响"
+    informe: {categoria: "Proyectos", eje_x: "Estado", eje_y: "CRs", grafico: bar}
+
+  - clave: hours_heatmap
+    tipo: calculada
+    categoria: horas
+    handler: hours_heatmap
+    grafico_defecto: heatmap
+    etiqueta: {es: "Heatmap de horas (persona × semana)", en: "Hours heatmap (person × week)", zh: "工时热力图（人员 × 周）"}
+    descripcion:
+      es: "Mapa de calor de horas imputadas por persona y semana"
+      en: "Heatmap of logged hours by person and week"
+      zh: "按人员和周统计已登记工时的热力图"
+    informe: {categoria: "Horas", eje_x: "Semana", eje_y: "Persona", grafico: heatmap}
+
+  - clave: cost_vs_budget
+    tipo: calculada
+    categoria: rentabilidad
+    handler: cost_vs_budget
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Coste real vs Presupuesto", en: "Actual cost vs budget", zh: "实际成本与预算对比"}
+    descripcion:
+      es: "Comparativa coste acumulado vs presupuesto por proyecto"
+      en: "Accumulated cost vs budget by project"
+      zh: "按项目比较累计成本与预算"
+    informe: {categoria: "Rentabilidad", eje_x: "Proyecto", eje_y: "¤", grafico: bar_grouped}
+
+  - clave: tickets_by_status
+    tipo: calculada
+    categoria: service_desk
+    handler: tickets_by_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Tickets por estado", en: "Tickets by status", zh: "按状态统计工单"}
+    descripcion:
+      es: "Distribución de tickets por estado actual"
+      en: "Distribution of tickets by current status"
+      zh: "工单按当前状态的分布"
+    informe: {categoria: "Service Desk", eje_x: "Estado", eje_y: "Tickets", grafico: pie}
+
+  - clave: tickets_by_type
+    tipo: calculada
+    categoria: service_desk
+    handler: tickets_by_type
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tickets por tipo", en: "Tickets by type", zh: "按类型统计工单"}
+    descripcion:
+      es: "Incidencias, solicitudes, consultas y cambios"
+      en: "Incidents, requests, queries and changes"
+      zh: "事件、请求、咨询和变更"
+    informe: {categoria: "Service Desk", eje_x: "Tipo", eje_y: "Tickets", grafico: bar}
+
+  - clave: tickets_by_agent
+    tipo: calculada
+    categoria: service_desk
+    handler: tickets_by_agent
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tickets por agente", en: "Tickets by agent", zh: "按处理人统计工单"}
+    descripcion:
+      es: "Carga de tickets abiertos y resueltos por agente"
+      en: "Open and resolved tickets per agent"
+      zh: "每位处理人的未结和已解决工单"
+    informe: {categoria: "Service Desk", eje_x: "Agente", eje_y: "Tickets", grafico: bar_grouped}
+
+  - clave: tickets_by_priority
+    tipo: calculada
+    categoria: service_desk
+    handler: tickets_by_priority
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tickets por prioridad", en: "Tickets by priority", zh: "按优先级统计工单"}
+    descripcion:
+      es: "Distribución de tickets por nivel de prioridad"
+      en: "Distribution of tickets by priority level"
+      zh: "工单按优先级的分布"
+    informe: {categoria: "Service Desk", eje_x: "Prioridad", eje_y: "Tickets", grafico: bar}
+
+  - clave: ticket_resolution_time
+    tipo: calculada
+    categoria: service_desk
+    handler: ticket_resolution_time
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tiempo medio de resolución", en: "Average resolution time", zh: "平均解决时长"}
+    descripcion:
+      es: "Tiempo medio de resolución de tickets en horas, por tipo o agente"
+      en: "Average ticket resolution time in hours, by type or agent"
+      zh: "按类型或处理人统计的工单平均解决时长（小时）"
+    informe: {categoria: "Service Desk", eje_x: "Tipo", eje_y: "Horas", grafico: bar}
+
+  - clave: ticket_sla_compliance
+    tipo: calculada
+    categoria: service_desk
+    handler: ticket_sla_compliance
+    grafico_defecto: line_chart
+    etiqueta: {es: "Cumplimiento de SLA", en: "SLA compliance", zh: "SLA 达成率"}
+    descripcion:
+      es: "% de tickets que cumplen SLA de respuesta y resolución por mes"
+      en: "% of tickets meeting response and resolution SLA by month"
+      zh: "按月统计满足响应和解决 SLA 的工单百分比"
+    informe: {categoria: "Service Desk", eje_x: "Mes", eje_y: "% Cumplimiento", grafico: line}
+
+  - clave: ticket_volume_trend
+    tipo: calculada
+    categoria: service_desk
+    handler: ticket_volume_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Tendencia de volumen de tickets", en: "Ticket volume trend", zh: "工单量走势"}
+    descripcion:
+      es: "Tickets abiertos vs cerrados mes a mes"
+      en: "Opened vs closed tickets month by month"
+      zh: "逐月对比新开与关闭的工单"
+    informe: {categoria: "Service Desk", eje_x: "Mes", eje_y: "Tickets", grafico: line}
+
+  - clave: ticket_csat
+    tipo: calculada
+    categoria: service_desk
+    handler: ticket_csat
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Satisfacción del cliente (CSAT)", en: "Customer satisfaction (CSAT)", zh: "客户满意度（CSAT）"}
+    descripcion:
+      es: "Puntuación media de satisfacción por agente o mes"
+      en: "Average satisfaction score by agent or month"
+      zh: "按处理人或月份统计的平均满意度评分"
+    informe: {categoria: "Service Desk", eje_x: "Agente", eje_y: "CSAT (1-5)", grafico: bar}
+
+  - clave: sprint_velocity
+    tipo: calculada
+    categoria: agilidad
+    handler: sprint_velocity
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Velocidad de sprint", en: "Sprint velocity", zh: "冲刺速度"}
+    descripcion:
+      es: "Story points completados por sprint"
+      en: "Story points completed per sprint"
+      zh: "每个冲刺完成的故事点"
+    informe: {categoria: "Agilidad", eje_x: "Sprint", eje_y: "Story Points", grafico: bar}
+
+  - clave: tasks_lead_time
+    tipo: calculada
+    categoria: agilidad
+    handler: tasks_lead_time
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Lead time de tareas", en: "Task lead time", zh: "任务前置时间"}
+    descripcion:
+      es: "Tiempo medio desde creación hasta completado por proyecto"
+      en: "Average time from creation to completion by project"
+      zh: "按项目统计从创建到完成的平均时间"
+    informe: {categoria: "Agilidad", eje_x: "Proyecto", eje_y: "Días", grafico: bar}
+
+  - clave: tasks_blocked_by_project
+    tipo: calculada
+    categoria: agilidad
+    handler: tasks_blocked_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tareas bloqueadas", en: "Blocked tasks", zh: "受阻任务"}
+    descripcion:
+      es: "Número de tareas bloqueadas por proyecto"
+      en: "Number of blocked tasks by project"
+      zh: "按项目统计的受阻任务数量"
+    informe: {categoria: "Agilidad", eje_x: "Proyecto", eje_y: "Tareas bloqueadas", grafico: bar}
+
+  - clave: tasks_overdue
+    tipo: calculada
+    categoria: agilidad
+    handler: tasks_overdue
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tareas con retraso", en: "Overdue tasks", zh: "逾期任务"}
+    descripcion:
+      es: "Tareas que han superado su fecha límite sin completarse"
+      en: "Tasks past their due date and not completed"
+      zh: "已超过截止日期仍未完成的任务"
+    informe: {categoria: "Agilidad", eje_x: "Proyecto", eje_y: "Tareas retrasadas", grafico: bar}
+
+  - clave: revenue_by_client
+    tipo: calculada
+    categoria: negocio
+    handler: revenue_by_client
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Ingresos por cliente", en: "Revenue by client", zh: "按客户统计收入"}
+    descripcion:
+      es: "Facturación total por cliente en el período"
+      en: "Total invoicing by client in the period"
+      zh: "期间内按客户统计的开票总额"
+    informe: {categoria: "Negocio", eje_x: "Cliente", eje_y: "¤", grafico: bar}
+
+  - clave: projects_by_client
+    tipo: calculada
+    categoria: negocio
+    handler: projects_by_client
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Proyectos por cliente", en: "Projects by client", zh: "按客户统计项目"}
+    descripcion:
+      es: "Número de proyectos activos y completados por cliente"
+      en: "Number of active and completed projects by client"
+      zh: "按客户统计的进行中和已完成项目数量"
+    informe: {categoria: "Negocio", eje_x: "Cliente", eje_y: "Proyectos", grafico: bar_grouped}
+
+  - clave: contracts_by_status
+    tipo: calculada
+    categoria: negocio
+    handler: contracts_by_status
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Contratos por estado", en: "Contracts by status", zh: "按状态统计合同"}
+    descripcion:
+      es: "Distribución de contratos por estado y valor acumulado"
+      en: "Distribution of contracts by status and accumulated value"
+      zh: "合同按状态的分布及累计金额"
+    informe: {categoria: "Negocio", eje_x: "Estado", eje_y: "¤", grafico: bar}
+
+  - clave: win_rate_evolution
+    tipo: calculada
+    categoria: negocio
+    handler: win_rate_evolution
+    grafico_defecto: line_chart
+    etiqueta: {es: "Tasa de éxito comercial", en: "Sales win rate", zh: "销售成交率"}
+    descripcion:
+      es: "% de oportunidades ganadas vs cerradas por mes"
+      en: "% of opportunities won vs closed by month"
+      zh: "按月统计赢得商机占已关闭商机的百分比"
+    informe: {categoria: "Negocio", eje_x: "Mes", eje_y: "% Win rate", grafico: line}
+
+  - clave: license_cost_by_vendor
+    tipo: calculada
+    categoria: alm
+    handler: license_cost_by_vendor
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Coste de licencias por proveedor", en: "License cost by vendor", zh: "按供应商统计许可成本"}
+    descripcion:
+      es: "Gasto anual en licencias agrupado por proveedor"
+      en: "Annual license spend grouped by vendor"
+      zh: "按供应商汇总的年度许可支出"
+    informe: {categoria: "ALM", eje_x: "Proveedor", eje_y: "¤/año", grafico: bar}
+
+  - clave: license_expiry_timeline
+    tipo: calculada
+    categoria: alm
+    handler: license_expiry_timeline
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Línea de tiempo de vencimientos", en: "Expiry timeline", zh: "到期时间线"}
+    descripcion:
+      es: "Licencias y contratos que vencen en los próximos 12 meses"
+      en: "Licenses and contracts expiring in the next 12 months"
+      zh: "未来 12 个月内到期的许可和合同"
+    informe: {categoria: "ALM", eje_x: "Mes", eje_y: "Vencimientos", grafico: bar}
+
+  - clave: assets_by_type
+    tipo: calculada
+    categoria: alm
+    handler: assets_by_type
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Activos por tipo", en: "Assets by type", zh: "按类型统计资产"}
+    descripcion:
+      es: "Inventario de activos por categoría (hardware, software, etc.)"
+      en: "Asset inventory by category (hardware, software, etc.)"
+      zh: "按类别统计的资产清单（硬件、软件等）"
+    informe: {categoria: "ALM", eje_x: "Tipo", eje_y: "Activos", grafico: pie}
+
+  - clave: license_utilization
+    tipo: calculada
+    categoria: alm
+    handler: license_utilization
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Utilización de licencias", en: "License utilisation", zh: "许可使用率"}
+    descripcion:
+      es: "% de seats usados respecto al total por licencia"
+      en: "% of seats used out of the total per license"
+      zh: "每个许可已使用席位占总数的百分比"
+    informe: {categoria: "ALM", eje_x: "Licencia", eje_y: "% Uso", grafico: bar}
+
+  - clave: semantic_accuracy_trend
+    tipo: calculada
+    categoria: ia
+    handler: semantic_accuracy_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Precisión del motor de asignación", en: "Assignment engine accuracy", zh: "分配引擎准确率"}
+    descripcion:
+      es: "% de asignaciones aceptadas vs rechazadas por mes"
+      en: "% of assignments accepted vs rejected by month"
+      zh: "按月统计被接受与被拒绝的分配百分比"
+    informe: {categoria: "IA", eje_x: "Mes", eje_y: "% Aceptadas", grafico: line}
+
+  - clave: semantic_assignments_by_mode
+    tipo: calculada
+    categoria: ia
+    handler: semantic_assignments_by_mode
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Asignaciones por modo de motor", en: "Assignments by engine mode", zh: "按引擎模式统计分配"}
+    descripcion:
+      es: "Desglose de asignaciones por motor (semántico, LLM, cache experto)"
+      en: "Breakdown of assignments by engine (semantic, LLM, expert cache)"
+      zh: "按引擎（语义、LLM、专家缓存）统计的分配明细"
+    informe: {categoria: "IA", eje_x: "Modo", eje_y: "Asignaciones", grafico: pie}
+
+  - clave: forecast_revenue
+    tipo: calculada
+    categoria: estrategia
+    handler: forecast_revenue
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Proyección de ingresos (90 días)", en: "Revenue forecast (90 days)", zh: "收入预测（90 天）"}
+    descripcion:
+      es: "Ingresos pronosticados: combinan pipeline + proyectos activos + contratos vigentes"
+      en: "Forecast revenue: combines pipeline + active projects + current contracts"
+      zh: "预测收入：综合销售管道、进行中项目和现有合同"
+    informe: {categoria: "Estrategia", eje_x: "Origen", eje_y: "¤", grafico: bar_stacked}
+
+  - clave: okr_progress_by_objective
+    tipo: calculada
+    categoria: okr
+    handler: okr_progress_by_objective
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Progreso OKR por objetivo", en: "OKR progress by objective", zh: "按目标统计 OKR 进度"}
+    descripcion:
+      es: "Porcentaje de progreso de cada objetivo OKR activo"
+      en: "Progress percentage of each active OKR objective"
+      zh: "每个进行中 OKR 目标的进度百分比"
+    informe: {categoria: "OKR", eje_x: "Objetivo", eje_y: "Progreso (%)", grafico: bar}
+
+  - clave: okr_kr_completion_rate
+    tipo: calculada
+    categoria: okr
+    handler: okr_kr_completion_rate
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tasa de consecución de Key Results", en: "Key Result completion rate", zh: "关键结果达成率"}
+    descripcion:
+      es: "Tasa media de consecución de KRs agrupada por objetivo"
+      en: "Average Key Result completion rate grouped by objective"
+      zh: "按目标汇总的关键结果平均达成率"
+    informe: {categoria: "OKR", eje_x: "Objetivo", eje_y: "Tasa KR (%)", grafico: bar}
+
+  - clave: nps_by_client
+    tipo: calculada
+    categoria: nps
+    handler: nps_by_client
+    grafico_defecto: bar_chart
+    etiqueta: {es: "NPS por cliente", en: "NPS by client", zh: "按客户统计 NPS"}
+    descripcion:
+      es: "NPS por cliente en el período (−100 a 100: % promotores − % detractores)"
+      en: "NPS by client in the period (−100 to 100: % promoters − % detractors)"
+      zh: "期间内按客户统计的 NPS（−100 至 100：推荐者% − 贬损者%）"
+    informe: {categoria: "NPS", eje_x: "Cliente", eje_y: "NPS", grafico: bar}
+
+  - clave: nps_trend
+    tipo: calculada
+    categoria: nps
+    handler: nps_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución mensual del NPS", en: "Monthly NPS trend", zh: "NPS 月度走势"}
+    descripcion:
+      es: "Tendencia mensual del NPS (−100 a 100)"
+      en: "Monthly NPS trend (−100 to 100)"
+      zh: "NPS 每月走势（−100 至 100）"
+    informe: {categoria: "NPS", eje_x: "Mes", eje_y: "NPS", grafico: line}
+
+  - clave: nps_distribution
+    tipo: calculada
+    categoria: nps
+    handler: nps_distribution
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Distribución NPS (Promotores / Pasivos / Detractores)", en: "NPS distribution (Promoters / Passives / Detractors)", zh: "NPS 分布（推荐者 / 被动者 / 贬损者）"}
+    descripcion:
+      es: "Desglose de respuestas NPS en las tres categorías estándar"
+      en: "Breakdown of NPS responses into the three standard categories"
+      zh: "NPS 回复按三个标准类别的明细"
+    informe: {categoria: "NPS", eje_x: "Categoría", eje_y: "Respuestas", grafico: pie}
+
+  - clave: client_health_score
+    tipo: calculada
+    categoria: nps
+    handler: client_health_score
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Health score por cliente", en: "Health score by client", zh: "按客户统计健康评分"}
+    descripcion:
+      es: "Último health score registrado por cliente (0-100)"
+      en: "Latest recorded health score by client (0-100)"
+      zh: "按客户统计的最新健康评分（0-100）"
+    informe: {categoria: "NPS", eje_x: "Cliente", eje_y: "Score", grafico: bar}
+
+  - clave: training_completion_rate
+    tipo: calculada
+    categoria: formacion
+    handler: training_completion_rate
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tasa de finalización de cursos", en: "Course completion rate", zh: "课程完成率"}
+    descripcion:
+      es: "Porcentaje de inscripciones completadas por curso"
+      en: "Percentage of enrolments completed by course"
+      zh: "按课程统计的报名完成百分比"
+    informe: {categoria: "Formación", eje_x: "Curso", eje_y: "Completado (%)", grafico: bar}
+
+  - clave: certifications_by_user
+    tipo: calculada
+    categoria: formacion
+    handler: certifications_by_user
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Certificaciones obtenidas por persona", en: "Certifications earned by person", zh: "按人员统计获得的认证"}
+    descripcion:
+      es: "Número de certificaciones obtenidas por persona en el período"
+      en: "Number of certifications earned by person in the period"
+      zh: "期间内按人员统计的认证数量"
+    informe: {categoria: "Formación", eje_x: "Persona", eje_y: "Certificaciones", grafico: bar}
+
+  - clave: prs_by_author
+    tipo: calculada
+    categoria: git
+    handler: prs_by_author
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Pull Requests por autor", en: "Pull requests by author", zh: "按作者统计拉取请求"}
+    descripcion:
+      es: "Número de PRs abiertos por autor en el período"
+      en: "Number of PRs opened by author in the period"
+      zh: "期间内按作者统计的已开启拉取请求数量"
+    informe: {categoria: "Git", eje_x: "Autor", eje_y: "PRs", grafico: bar}
+
+  - clave: prs_by_project
+    tipo: calculada
+    categoria: git
+    handler: prs_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Pull Requests por proyecto", en: "Pull requests by project", zh: "按项目统计拉取请求"}
+    descripcion:
+      es: "Número de PRs por proyecto en el período"
+      en: "Number of PRs by project in the period"
+      zh: "期间内按项目统计的拉取请求数量"
+    informe: {categoria: "Git", eje_x: "Proyecto", eje_y: "PRs", grafico: bar}
+
+  - clave: pr_cycle_time
+    tipo: calculada
+    categoria: git
+    handler: pr_cycle_time
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tiempo de ciclo de PRs", en: "PR cycle time", zh: "拉取请求周期时长"}
+    descripcion:
+      es: "Horas medias desde apertura hasta merge por proyecto"
+      en: "Average hours from opening to merge by project"
+      zh: "按项目统计从开启到合并的平均小时数"
+    informe: {categoria: "Git", eje_x: "Proyecto", eje_y: "Horas (media)", grafico: bar}
+
+  - clave: deployments_by_env
+    tipo: calculada
+    categoria: git
+    handler: deployments_by_env
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Despliegues por entorno", en: "Deployments by environment", zh: "按环境统计部署"}
+    descripcion:
+      es: "Número de despliegues realizados por entorno"
+      en: "Number of deployments made by environment"
+      zh: "按环境统计的部署次数"
+    informe: {categoria: "Git", eje_x: "Entorno", eje_y: "Despliegues", grafico: bar}
+
+  - clave: deployment_success_rate
+    tipo: calculada
+    categoria: git
+    handler: deployment_success_rate
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tasa de éxito de despliegues", en: "Deployment success rate", zh: "部署成功率"}
+    descripcion:
+      es: "Porcentaje de despliegues exitosos por entorno"
+      en: "Percentage of successful deployments by environment"
+      zh: "按环境统计的部署成功百分比"
+    informe: {categoria: "Git", eje_x: "Entorno", eje_y: "Éxito (%)", grafico: bar}
+
+  - clave: revenue_recognized_by_month
+    tipo: calculada
+    categoria: ingresos
+    handler: revenue_recognized_by_month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Ingresos reconocidos por mes", en: "Recognised revenue by month", zh: "按月统计确认收入"}
+    descripcion:
+      es: "Evolución mensual de ingresos reconocidos (ASC-606 / rev_entries)"
+      en: "Monthly trend of recognised revenue (ASC-606 / rev_entries)"
+      zh: "确认收入的每月走势（ASC-606 / rev_entries）"
+    informe: {categoria: "Ingresos", eje_x: "Mes", eje_y: "¤", grafico: line}
+
+  - clave: revenue_by_contract
+    tipo: calculada
+    categoria: ingresos
+    handler: revenue_by_contract
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Ingresos reconocidos por contrato", en: "Recognised revenue by contract", zh: "按合同统计确认收入"}
+    descripcion:
+      es: "Total de ingresos reconocidos acumulados por contrato"
+      en: "Total accumulated recognised revenue by contract"
+      zh: "按合同累计的确认收入总额"
+    informe: {categoria: "Ingresos", eje_x: "Contrato", eje_y: "¤", grafico: bar}
+
+  - clave: expenses_by_category
+    tipo: calculada
+    categoria: gastos
+    handler: expenses_by_category
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Gastos por categoría", en: "Expenses by category", zh: "按类别统计费用"}
+    descripcion:
+      es: "Total de gastos agrupados por categoría"
+      en: "Total expenses grouped by category"
+      zh: "按类别汇总的费用总额"
+    informe: {categoria: "Gastos", eje_x: "Categoría", eje_y: "¤", grafico: pie}
+
+  - clave: expenses_by_project
+    tipo: calculada
+    categoria: gastos
+    handler: expenses_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Gastos por proyecto", en: "Expenses by project", zh: "按项目统计费用"}
+    descripcion:
+      es: "Total de gastos imputados por proyecto"
+      en: "Total expenses charged by project"
+      zh: "按项目归集的费用总额"
+    informe: {categoria: "Gastos", eje_x: "Proyecto", eje_y: "¤", grafico: bar}
+
+  - clave: expenses_billable_vs_internal
+    tipo: calculada
+    categoria: gastos
+    handler: expenses_billable_vs_internal
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Gastos facturables vs internos", en: "Billable vs internal expenses", zh: "计费费用与内部费用对比"}
+    descripcion:
+      es: "Comparativa del importe de gastos facturables y gastos internos"
+      en: "Billable expense amount compared with internal expenses"
+      zh: "比较计费费用金额与内部费用"
+    informe: {categoria: "Gastos", eje_x: "Tipo", eje_y: "¤", grafico: pie}
+
+  - clave: expenses_trend
+    tipo: calculada
+    categoria: gastos
+    handler: expenses_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución mensual de gastos", en: "Monthly expense trend", zh: "费用月度走势"}
+    descripcion:
+      es: "Tendencia mensual de gastos aprobados"
+      en: "Monthly trend of approved expenses"
+      zh: "已批准费用的每月走势"
+    informe: {categoria: "Gastos", eje_x: "Mes", eje_y: "¤", grafico: line}
+
+  - clave: expenses_pending_approval
+    tipo: calculada
+    categoria: gastos
+    handler: expenses_pending_approval
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Gastos pendientes de aprobación", en: "Expenses pending approval", zh: "待审批费用"}
+    descripcion:
+      es: "Importe y número de gastos en estado 'submitted' por persona"
+      en: "Amount and number of expenses in 'submitted' status by person"
+      zh: "按人员统计处于“已提交”状态的费用金额和数量"
+    informe: {categoria: "Gastos", eje_x: "Persona", eje_y: "¤ pendiente", grafico: bar}
+
+  - clave: sprint_velocity_trend
+    tipo: calculada
+    categoria: sprints
+    handler: sprint_velocity_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución de velocidad por sprint", en: "Velocity trend by sprint", zh: "按冲刺统计速度走势"}
+    descripcion:
+      es: "Story points completados por sprint cerrado en el período"
+      en: "Story points completed per closed sprint in the period"
+      zh: "期间内每个已关闭冲刺完成的故事点"
+    informe: {categoria: "Sprints", eje_x: "Sprint", eje_y: "Story Points", grafico: line}
+
+  - clave: sprint_completion_rate
+    tipo: calculada
+    categoria: sprints
+    handler: sprint_completion_rate
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tasa de completado por sprint", en: "Completion rate by sprint", zh: "按冲刺统计完成率"}
+    descripcion:
+      es: "Porcentaje de story points completados vs planificados por sprint"
+      en: "Percentage of story points completed vs planned by sprint"
+      zh: "按冲刺统计已完成故事点占计划的百分比"
+    informe: {categoria: "Sprints", eje_x: "Sprint", eje_y: "Completado (%)", grafico: bar}
+
+  - clave: tasks_by_status
+    tipo: calculada
+    categoria: tareas
+    handler: tasks_by_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Tareas por estado", en: "Tasks by status", zh: "按状态统计任务"}
+    descripcion:
+      es: "Distribución del total de tareas por estado"
+      en: "Distribution of all tasks by status"
+      zh: "全部任务按状态的分布"
+    informe: {categoria: "Tareas", eje_x: "Estado", eje_y: "Tareas", grafico: pie}
+
+  - clave: tasks_by_priority
+    tipo: calculada
+    categoria: tareas
+    handler: tasks_by_priority
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Tareas por prioridad", en: "Tasks by priority", zh: "按优先级统计任务"}
+    descripcion:
+      es: "Distribución del total de tareas por prioridad"
+      en: "Distribution of all tasks by priority"
+      zh: "全部任务按优先级的分布"
+    informe: {categoria: "Tareas", eje_x: "Prioridad", eje_y: "Tareas", grafico: pie}
+
+  - clave: tasks_overdue_by_assignee
+    tipo: calculada
+    categoria: tareas
+    handler: tasks_overdue_by_assignee
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tareas vencidas por responsable", en: "Overdue tasks by assignee", zh: "按负责人统计逾期任务"}
+    descripcion:
+      es: "Número de tareas vencidas (due_date superada) por persona asignada"
+      en: "Number of overdue tasks (due date passed) by assignee"
+      zh: "按负责人统计的逾期任务数量（已超过截止日期）"
+    informe: {categoria: "Tareas", eje_x: "Persona", eje_y: "Tareas vencidas", grafico: bar}
+
+  - clave: task_completion_trend
+    tipo: calculada
+    categoria: tareas
+    handler: task_completion_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución mensual de tareas completadas", en: "Monthly completed tasks trend", zh: "已完成任务月度走势"}
+    descripcion:
+      es: "Número de tareas finalizadas cada mes"
+      en: "Number of tasks finished each month"
+      zh: "每月完成的任务数量"
+    informe: {categoria: "Tareas", eje_x: "Mes", eje_y: "Tareas completadas", grafico: line}
+
+  - clave: tasks_by_assignee
+    tipo: calculada
+    categoria: tareas
+    handler: tasks_by_assignee
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Carga de trabajo por persona", en: "Workload by person", zh: "按人员统计工作量"}
+    descripcion:
+      es: "Tareas abiertas actualmente por persona asignada"
+      en: "Tasks currently open by assignee"
+      zh: "按负责人统计的当前未完成任务"
+    informe: {categoria: "Tareas", eje_x: "Persona", eje_y: "Tareas abiertas", grafico: bar}
+
+  - clave: epics_by_status
+    tipo: calculada
+    categoria: tareas
+    handler: epics_by_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Épicas por estado", en: "Epics by status", zh: "按状态统计史诗"}
+    descripcion:
+      es: "Distribución de épicas según su estado"
+      en: "Distribution of epics by status"
+      zh: "史诗按状态的分布"
+    informe: {categoria: "Tareas", eje_x: "Estado", eje_y: "Épicas", grafico: pie}
+
+  - clave: milestones_on_time_rate
+    tipo: calculada
+    categoria: proyectos
+    handler: milestones_on_time_rate
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Hitos: a tiempo vs con retraso", en: "Milestones: on time vs late", zh: "里程碑：按时与逾期"}
+    descripcion:
+      es: "Número de hitos completados a tiempo frente a los que se entregaron tarde"
+      en: "Number of milestones completed on time versus delivered late"
+      zh: "按时完成与延迟交付的里程碑数量"
+    informe: {categoria: "Proyectos", eje_x: "Resultado", eje_y: "Hitos", grafico: pie}
+
+  - clave: portfolio_budget_usage
+    tipo: calculada
+    categoria: portfolio
+    handler: portfolio_budget_usage
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Uso de presupuesto por portfolio", en: "Budget usage by portfolio", zh: "按组合统计预算使用"}
+    descripcion:
+      es: "Presupuesto total vs gastado por cada portfolio activo"
+      en: "Total budget vs spent for each active portfolio"
+      zh: "每个进行中组合的总预算与已花费对比"
+    informe: {categoria: "Portfolio", eje_x: "Portfolio", eje_y: "¤", grafico: bar_stacked}
+
+  - clave: performance_scores_by_person
+    tipo: calculada
+    categoria: rrhh
+    handler: performance_scores_by_person
+    grafico_defecto: bar_chart
+    capacidad_requerida: analitica.datos_personales
+    etiqueta: {es: "Score de evaluación por persona", en: "Review score by person", zh: "按人员统计评估得分"}
+    descripcion:
+      es: "Puntuación global de la última evaluación de desempeño por persona"
+      en: "Overall score of the latest performance review by person"
+      zh: "按人员统计的最近一次绩效评估总分"
+    informe: {categoria: "RRHH", eje_x: "Persona", eje_y: "Score (0-10)", grafico: bar}
+
+  - clave: performance_cycle_completion_rate
+    tipo: calculada
+    categoria: rrhh
+    handler: performance_cycle_completion_rate
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tasa de completado de ciclos de evaluación", en: "Review cycle completion rate", zh: "评估周期完成率"}
+    descripcion:
+      es: "Porcentaje de revisiones completadas por ciclo de evaluación"
+      en: "Percentage of reviews completed per review cycle"
+      zh: "按评估周期统计的已完成评估百分比"
+    informe: {categoria: "RRHH", eje_x: "Ciclo", eje_y: "Completado (%)", grafico: bar}
+
+  - clave: timesheets_approval_rate
+    tipo: calculada
+    categoria: horas
+    handler: timesheets_approval_rate
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Partes de horas por estado", en: "Timesheets by status", zh: "按状态统计工时单"}
+    descripcion:
+      es: "Distribución de partes de horas semanales por estado de aprobación"
+      en: "Distribution of weekly timesheets by approval status"
+      zh: "每周工时单按审批状态的分布"
+    informe: {categoria: "Horas", eje_x: "Estado", eje_y: "Partes", grafico: pie}
+
+  - clave: timesheets_billable_hours_trend
+    tipo: calculada
+    categoria: horas
+    handler: timesheets_billable_hours_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Tendencia mensual de horas facturables (partes)", en: "Monthly billable hours trend (timesheets)", zh: "计费工时月度走势（工时单）"}
+    descripcion:
+      es: "Evolución mensual de horas facturables en partes aprobados"
+      en: "Monthly trend of billable hours in approved timesheets"
+      zh: "已批准工时单中计费工时的每月走势"
+    informe: {categoria: "Horas", eje_x: "Mes", eje_y: "Horas facturables", grafico: line}
+
+  - clave: absences_by_type
+    tipo: calculada
+    categoria: rrhh
+    handler: absences_by_type
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Ausencias por tipo", en: "Absences by type", zh: "按类型统计缺勤"}
+    descripcion:
+      es: "Días laborables de ausencia agrupados por tipo (vacaciones, baja, etc.)"
+      en: "Working days of absence grouped by type (vacation, sick leave, etc.)"
+      zh: "按类型汇总的缺勤工作日（休假、病假等）"
+    informe: {categoria: "RRHH", eje_x: "Tipo", eje_y: "Días", grafico: pie}
+
+  - clave: absences_by_person
+    tipo: calculada
+    categoria: rrhh
+    handler: absences_by_person
+    grafico_defecto: bar_chart
+    capacidad_requerida: analitica.datos_personales
+    etiqueta: {es: "Ausencias por persona", en: "Absences by person", zh: "按人员统计缺勤"}
+    descripcion:
+      es: "Total de días de ausencia aprobados por persona en el período"
+      en: "Total approved absence days by person in the period"
+      zh: "期间内按人员统计的已批准缺勤天数"
+    informe: {categoria: "RRHH", eje_x: "Persona", eje_y: "Días", grafico: bar}
+
+  - clave: invoices_by_status
+    tipo: calculada
+    categoria: facturacion
+    handler: invoices_by_status
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Facturas por estado", en: "Invoices by status", zh: "按状态统计发票"}
+    descripcion:
+      es: "Número e importe de facturas agrupadas por estado"
+      en: "Number and amount of invoices grouped by status"
+      zh: "按状态汇总的发票数量和金额"
+    informe: {categoria: "Facturación", eje_x: "Estado", eje_y: "¤", grafico: bar}
+
+  - clave: invoice_amount_by_month
+    tipo: calculada
+    categoria: facturacion
+    handler: invoice_amount_by_month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Facturación mensual", en: "Monthly invoicing", zh: "月度开票额"}
+    descripcion:
+      es: "Importe total facturado por mes"
+      en: "Total invoiced amount by month"
+      zh: "按月统计的开票总额"
+    informe: {categoria: "Facturación", eje_x: "Mes", eje_y: "¤", grafico: line}
+
+  - clave: invoice_amount_by_client
+    tipo: calculada
+    categoria: facturacion
+    handler: invoice_amount_by_client
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Facturación por cliente", en: "Invoicing by client", zh: "按客户统计开票额"}
+    descripcion:
+      es: "Total facturado por cliente en el período"
+      en: "Total invoiced by client in the period"
+      zh: "期间内按客户统计的开票总额"
+    informe: {categoria: "Facturación", eje_x: "Cliente", eje_y: "¤", grafico: bar}
+
+  - clave: invoice_overdue_amount
+    tipo: calculada
+    categoria: facturacion
+    handler: invoice_overdue_amount
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Facturas vencidas pendientes de cobro", en: "Overdue invoices pending collection", zh: "逾期未收发票"}
+    descripcion:
+      es: "Facturas no pagadas con fecha de vencimiento superada por cliente"
+      en: "Unpaid invoices past their due date by client"
+      zh: "按客户统计已过到期日的未付发票"
+    informe: {categoria: "Facturación", eje_x: "Cliente", eje_y: "¤ vencido", grafico: bar}
+
+  - clave: alerts_by_severity
+    tipo: calculada
+    categoria: alertas
+    handler: alerts_by_severity
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Alertas por severidad", en: "Alerts by severity", zh: "按严重程度统计告警"}
+    descripcion:
+      es: "Distribución de alertas generadas por nivel de severidad"
+      en: "Distribution of generated alerts by severity level"
+      zh: "已生成告警按严重程度的分布"
+    informe: {categoria: "Alertas", eje_x: "Severidad", eje_y: "Alertas", grafico: pie}
+
+  - clave: alerts_by_type
+    tipo: calculada
+    categoria: alertas
+    handler: alerts_by_type
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Alertas por tipo", en: "Alerts by type", zh: "按类型统计告警"}
+    descripcion:
+      es: "Distribución de alertas por tipo"
+      en: "Distribution of alerts by type"
+      zh: "告警按类型的分布"
+    informe: {categoria: "Alertas", eje_x: "Tipo", eje_y: "Alertas", grafico: bar}
+
+  - clave: unresolved_alerts_by_project
+    tipo: calculada
+    categoria: alertas
+    handler: unresolved_alerts_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Alertas no resueltas por proyecto", en: "Unresolved alerts by project", zh: "按项目统计未解决告警"}
+    descripcion:
+      es: "Número de alertas pendientes de resolución por proyecto"
+      en: "Number of alerts pending resolution by project"
+      zh: "按项目统计的待解决告警数量"
+    informe: {categoria: "Alertas", eje_x: "Proyecto", eje_y: "Alertas", grafico: bar}
+
+  - clave: sla_breach_trend
+    tipo: calculada
+    categoria: service_desk
+    handler: sla_breach_trend
+    grafico_defecto: line_chart
+    etiqueta: {es: "Evolución mensual de incumplimientos SLA", en: "Monthly SLA breach trend", zh: "SLA 违约月度走势"}
+    descripcion:
+      es: "Número de incumplimientos de SLA registrados por mes"
+      en: "Number of SLA breaches recorded per month"
+      zh: "每月记录的 SLA 违约数量"
+    informe: {categoria: "Service Desk", eje_x: "Mes", eje_y: "Incumplimientos", grafico: line}
+
+  - clave: sla_breach_by_type
+    tipo: calculada
+    categoria: service_desk
+    handler: sla_breach_by_type
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Incumplimientos SLA por tipo", en: "SLA breaches by type", zh: "按类型统计 SLA 违约"}
+    descripcion:
+      es: "Distribución de incumplimientos SLA por tipo y tiempo medio de brecha"
+      en: "Distribution of SLA breaches by type and average breach time"
+      zh: "SLA 违约按类型的分布及平均违约时长"
+    informe: {categoria: "Service Desk", eje_x: "Tipo", eje_y: "Incumplimientos", grafico: bar}
+
+  - clave: automation_success_rate
+    tipo: calculada
+    categoria: automatizaciones
+    handler: automation_success_rate
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Tasa de éxito de automatizaciones", en: "Automation success rate", zh: "自动化成功率"}
+    descripcion:
+      es: "Ejecuciones de automatización exitosas vs fallidas"
+      en: "Successful vs failed automation runs"
+      zh: "成功与失败的自动化运行对比"
+    informe: {categoria: "Automatizaciones", eje_x: "Resultado", eje_y: "Ejecuciones", grafico: pie}
+
+  - clave: automation_run_stats
+    tipo: calculada
+    categoria: automatizaciones
+    handler: automation_run_stats
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Estadísticas de ejecución por regla", en: "Run statistics by rule", zh: "按规则统计运行情况"}
+    descripcion:
+      es: "Total de ejecuciones, éxitos y errores por regla de automatización activa"
+      en: "Total runs, successes and errors per active automation rule"
+      zh: "每条启用的自动化规则的运行总数、成功数和错误数"
+    informe: {categoria: "Automatizaciones", eje_x: "Regla", eje_y: "Ejecuciones", grafico: bar_stacked}
+
+  - clave: cmdb_items_by_status
+    tipo: calculada
+    categoria: cmdb
+    handler: cmdb_items_by_status
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Ítems CMDB por estado", en: "CMDB items by status", zh: "按状态统计 CMDB 配置项"}
+    descripcion:
+      es: "Distribución de elementos del inventario CMDB por estado"
+      en: "Distribution of CMDB inventory items by status"
+      zh: "CMDB 清单配置项按状态的分布"
+    informe: {categoria: "CMDB", eje_x: "Estado", eje_y: "Ítems", grafico: pie}
+
+  - clave: cmdb_items_by_environment
+    tipo: calculada
+    categoria: cmdb
+    handler: cmdb_items_by_environment
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Ítems CMDB por entorno", en: "CMDB items by environment", zh: "按环境统计 CMDB 配置项"}
+    descripcion:
+      es: "Número de elementos del CMDB por entorno (production, staging, dev...)"
+      en: "Number of CMDB items by environment (production, staging, dev...)"
+      zh: "按环境统计的 CMDB 配置项数量（生产、预发布、开发等）"
+    informe: {categoria: "CMDB", eje_x: "Entorno", eje_y: "Ítems", grafico: bar}
+
+  - clave: cmdb_items_by_type
+    tipo: calculada
+    categoria: cmdb
+    handler: cmdb_items_by_type
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Ítems CMDB por tipo de CI", en: "CMDB items by CI type", zh: "按 CI 类型统计 CMDB 配置项"}
+    descripcion:
+      es: "Distribución de elementos del CMDB por tipo de activo"
+      en: "Distribution of CMDB items by asset type"
+      zh: "CMDB 配置项按资产类型的分布"
+    informe: {categoria: "CMDB", eje_x: "Tipo CI", eje_y: "Ítems", grafico: pie}
+
+  - clave: clients_by_industry
+    tipo: calculada
+    categoria: negocio
+    handler: clients_by_industry
+    grafico_defecto: pie_chart
+    etiqueta: {es: "Clientes por sector", en: "Clients by industry", zh: "按行业统计客户"}
+    descripcion:
+      es: "Distribución de clientes activos por sector industrial"
+      en: "Distribution of active clients by industry"
+      zh: "进行中客户按行业的分布"
+    informe: {categoria: "Negocio", eje_x: "Sector", eje_y: "Clientes", grafico: pie}
+
+  - clave: opportunity_by_owner
+    tipo: calculada
+    categoria: negocio
+    handler: opportunity_by_owner
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Pipeline comercial por responsable", en: "Sales pipeline by owner", zh: "按负责人统计销售管道"}
+    descripcion:
+      es: "Valor ponderado del pipeline abierto por propietario de la oportunidad"
+      en: "Weighted value of the open pipeline by opportunity owner"
+      zh: "按商机负责人统计的未结销售管道加权金额"
+    informe: {categoria: "Negocio", eje_x: "Responsable", eje_y: "Pipeline (¤)", grafico: bar}

@@ -5,7 +5,7 @@ import { portalConversationsApi, sdGroupsApi } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Button, Checkbox, Select, Input } from '../ui'
+import { Button, Checkbox, Select, Input, Cargando } from '../ui'
 import { Save } from 'lucide-react'
 import StatusBadge from '../ui/StatusBadge'
 import { type AgentGroup, type ConversationPolicy, EMPTY_LIST, POLICY_FLAGS, type PolicyDraft, type PolicyPayload, etiquetaDeTema } from './GovernedConversationsComun'
@@ -61,14 +61,14 @@ export function ConversationPoliciesPanel() {
     onError: (error) => toast.error(extractErr(error, t('governedconversations.err_politica'))),
   })
 
-  if (isLoading) return <div className="u-text2-base">{t('governedconversations.cargando_politicas')}</div>
+  if (isLoading) return <Cargando texto={t('governedconversations.cargando_politicas')} />
 
   return (
     <div className="u-stack-14">
       {policies.map(policy => {
         const draft: PolicyDraft = drafts[policy.topic_type] || {}
         return (
-          <div key={policy.id} className="goveconv-cardstyle4">
+          <div key={policy.id} className="ds-card">
             <div className="goveconv-row-8">
               <div>
                 <div className="goveconv-txt-6">{etiquetaDeTema(t, policy.topic_type)}</div>
@@ -115,7 +115,7 @@ export function ConversationPoliciesPanel() {
 
             <div className="goveconv-row-10">
               <Button
-                icon={<Save size={13} />}
+                icon={<Save />}
                 loading={savePolicy.isPending}
                 onClick={() => savePolicy.mutate({
                   topicType: policy.topic_type,

@@ -2,13 +2,13 @@
 
 .epics-btn {
   width: 28px;
-  min-height: 28px;
+  min-height: var(--alto-control-xs);
   cursor: pointer;
 }
 
 .epics-input {
   width: 28px;
-  min-height: 28px;
+  min-height: var(--alto-control-xs);
   border-radius: 50%;
   border: none;
   cursor: pointer;
@@ -18,16 +18,16 @@
 .epics-row {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .epics-row-2 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   border-top: 1px solid var(--surface-3);
-  padding-top: 6px;
+  padding-top: var(--space-1-5);
 }
 
 .epics-label {
@@ -42,15 +42,15 @@
   min-width: 0;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-family: inherit;
 }
 
 .epics-box {
   text-align: center;
-  padding: 40px;
+  padding: var(--space-10);
   color: var(--text-2);
   font-size: var(--text-base);
 }
@@ -62,7 +62,7 @@
 .epics-row-3 {
   display: flex;
   margin-left: 160px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   gap: 0;
 }
 
@@ -72,13 +72,13 @@
   color: var(--text-3);
   text-align: center;
   border-left: 1px solid var(--surface-4);
-  padding: 4px 0;
+  padding: var(--space-1) 0;
 }
 
 .epics-row-4 {
   display: flex;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   gap: 0;
 }
 
@@ -87,7 +87,7 @@
   flex-shrink: 0;
   font-size: var(--text-sm);
   font-weight: 500;
-  padding-right: 10px;
+  padding-right: var(--space-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -99,18 +99,18 @@
   height: 28px;
   position: relative;
   background: var(--surface-1);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--surface-4);
 }
 
 .epics-row-5 {
   position: absolute;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   opacity: 0.85;
   display: flex;
   align-items: center;
-  padding-left: 8px;
+  padding-left: var(--space-2);
   overflow: hidden;
   min-width: 4px;
 }
@@ -129,7 +129,7 @@
   height: 100%;
   background: var(--on-accent-light);
   opacity: 0.15;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .epics-box-5 {
@@ -138,12 +138,12 @@
   text-align: right;
   font-size: var(--text-xs);
   color: var(--text-2);
-  padding-left: 8px;
+  padding-left: var(--space-2);
 }
 
 .epics-btn-2 {
-  padding: 6px 14px;
-  border-radius: 8px;
+  padding: var(--space-1-5) var(--space-4);
+  border-radius: var(--radius-md);
   border: 1px solid var(--surface-4);
   cursor: pointer;
   font-family: inherit;
@@ -153,20 +153,20 @@
 .epics-box-6 {
   font-size: var(--text-md-em);
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .epics-box-7 {
   font-size: var(--text-md);
   font-weight: 600;
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .epics-grid {
   display: grid;
   grid-template-columns: repeat(4,1fr);
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .epics-box-8 {
@@ -177,84 +177,64 @@
 .epics-row-6 {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .epics-box-9 {
   width: 4px;
   height: 48px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .epics-row-7 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1-5);
 }
 
 .epics-label-3 {
   font-size: var(--text-xs);
-  padding: 2px 8px;
-  border-radius: 20px;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-xl);
 }
 
 .epics-box-10 {
   font-size: var(--text-base);
   color: var(--text-2);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .epics-row-8 {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: var(--space-5);
   font-size: var(--text-sm);
   color: var(--text-2);
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: var(--space-1);
 }
 
 .epics-card-3 {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   height: 4px;
   background: var(--surface-4);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 
 .epics-box-11 {
   height: 100%;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   transition: width .3s;
 }
 
 .epics-row-9 {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-shrink: 0;
-}
-
-.epics-btn-3 {
-  background: none;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.epics-btn-4 {
-  background: none;
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-xs);
 }
 
 /* ── Estilos en linea extraidos de EpicsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
@@ -282,21 +262,6 @@
   color: var(--text-2);
 }
 
-/* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.epics-page-e1 {
-  width: 100%;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 9px 13px;
-  color: var(--text-1);
-  font-size: var(--text-base);
-  outline: none;
-  font-family: inherit;
-  box-sizing: border-box;
-  height: 70px;
-  resize: vertical;
-}
 .epics-page-e2 {
   background: var(--epics-page-background);
 }
@@ -308,38 +273,6 @@
 .epics-page-e4 {
   left: var(--epics-page-left);
   width: var(--epics-page-width);
-}
-.epics-page-e5 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px 24px;
-  margin-bottom: 20px;
-}
-.epics-page-e6 {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 9px 13px;
-  color: var(--text-1);
-  font-size: var(--text-base);
-  outline: none;
-  font-family: inherit;
-  box-sizing: border-box;
-  width: 360px;
-}
-.epics-page-e7 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  text-align: center;
-  padding: 48px 24px;
-}
-.epics-page-e8 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 14px 16px;
 }
 .epics-page-e9 {
   color: var(--epics-page-color);
@@ -354,8 +287,8 @@
 }
 .epics-page-e12 {
   background: var(--surface-2);
-  border-radius: 12px;
-  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
   border: var(--epics-page-border);
   cursor: pointer;
   width: 100%;
@@ -363,16 +296,13 @@
   font-family: inherit;
 }
 .epics-page-e15 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px 24px;
+  display: block;
 }
 
 /* <<< estilos-en-linea */
 
 /* 16-11-2026 (pasada de diseño): filtro en barra, pestañas Lista/Hoja de ruta con <Tabs>, KPIs del kit. */
-.epics-tabs { margin-bottom: 16px; }
-.epics-kpis { margin-bottom: 20px; }
-.epics-dato { display: inline-flex; align-items: center; gap: 6px; }
+.epics-tabs { margin-bottom: var(--space-4); }
+.epics-kpis { margin-bottom: var(--space-5); }
+.epics-dato { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .epics-page-e12:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

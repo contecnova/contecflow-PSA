@@ -1,0 +1,51 @@
+# Plantilla sembrada: auditoría de procesos por capas (LPA) genérica. Preguntas cortas y
+# objetivas; el banco `lpa_proceso` sirve para sacar n preguntas al azar (planificador, F3).
+clave: lpa
+uso: auditoria
+familia: lpa
+nombres: {es: LPA genérica, en: Generic LPA, zh: 通用分层审核}
+descripciones:
+  es: Auditoría de procesos por capas con preguntas cortas basadas en el riesgo del proceso.
+  en: Layered process audit with short questions based on process risk.
+  zh: 基于过程风险的简短问题分层过程审核。
+secciones:
+- clave: proceso
+  titulos: {es: Proceso, en: Process, zh: 过程}
+  preguntas:
+  - clave: instruccion_disponible
+    tipo: ok_nok_na
+    textos: {es: La instrucción de trabajo vigente está en el puesto, en: The current work instruction is at the workstation, zh: 工位上有现行作业指导书}
+    niveles_lpa: [1, 2, 3, 4]
+    clasificacion: nc_menor
+  - clave: temperatura
+    tipo: numero
+    unidad: "°C"
+    tolerancia_min: 180
+    tolerancia_max: 220
+    textos: {es: Temperatura del proceso, en: Process temperature, zh: 过程温度}
+    niveles_lpa: [1, 2]
+  - clave: primera_pieza
+    tipo: ok_nok_na
+    textos: {es: La validación de primera pieza está registrada, en: First-piece approval is recorded, zh: 首件确认已记录}
+    critica: true
+    niveles_lpa: [1, 2, 3]
+- clave: personas
+  titulos: {es: Personas, en: People, zh: 人员}
+  preguntas:
+  - clave: formacion
+    tipo: ok_nok_na
+    textos: {es: El operario está formado en el puesto (matriz de habilidades), en: The operator is trained for the station (skills matrix), zh: 操作员已接受该工位培训（技能矩阵）}
+    niveles_lpa: [2, 3, 4]
+bancos:
+- clave: lpa_proceso
+  nombres: {es: Banco LPA de proceso, en: LPA process bank, zh: 过程分层审核题库}
+  preguntas:
+  - clave: epi
+    tipo: ok_nok_na
+    textos: {es: Se usan los EPI exigidos en el puesto, en: Required PPE is worn at the station, zh: 按要求佩戴个人防护装备}
+  - clave: identificacion_material
+    tipo: ok_nok_na
+    textos: {es: El material está identificado y es trazable, en: Material is identified and traceable, zh: 物料已标识并可追溯}
+  - clave: piezas_no_conformes
+    tipo: ok_nok_na
+    textos: {es: Las piezas no conformes están separadas, en: Nonconforming parts are segregated, zh: 不合格品已隔离}

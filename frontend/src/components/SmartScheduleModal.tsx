@@ -184,7 +184,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
         {/* Controls */}
         <div className="smscmo-row-3">
           <Input label={traducir('smartschedulemodal.max_tareas_a_planificar')} id={`${idCampo}-1`} type="number" min={1} max={100} value={maxTasks} onChange={e => setMaxTasks(parseInt(e.target.value, 10) || 20)} disabled={isLoading || isApplying} />
-          <Button size="sm" variant="secondary" icon={<RefreshCw size={13} />}
+          <Button size="sm" variant="secondary" icon={<RefreshCw />}
             onClick={() => requestSuggestions()}
             disabled={isLoading || isApplying}
           >
@@ -263,7 +263,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
             <Button variant="secondary" onClick={onClose} disabled={isApplying}>
               {traducir('common.cancel')}
             </Button>
-            <Button icon={<Check size={14} />}
+            <Button icon={<Check />}
               onClick={() => applySelected()}
               disabled={!someSelected || isLoading}
               loading={isApplying}

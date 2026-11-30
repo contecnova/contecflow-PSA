@@ -77,6 +77,11 @@ def start_instance(process_id: str, payload: Arranque = Body(default_factory=Arr
     proc = motor.proceso_para_arrancar(db, process_id, current_user)
     if proc is None:
         raise error_http(404, "no_encontrado", detail="Proceso no encontrado", que="proceso")
+    if proc.source_kind == "flujo":
+        # Migración 227 (docs/BPM.md §12.5): documenta un flujo que ejecuta su propio motor; no se arranca aquí.
+        raise error_http(409, "bpm_proceso_de_flujo_solo_lectura",
+                         detail="Este proceso viene de un flujo de otro editor: se ejecuta allí.",
+                         origen=(proc.source_ref or "").split(":", 1)[0])
     inst = motor.iniciar(db, proc, current_user, payload.variables, payload.business_key)
     return APIResponse.ok(data=motor.detalle(db, inst))
 

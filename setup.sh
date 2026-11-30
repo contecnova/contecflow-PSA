@@ -416,7 +416,7 @@ pg_user = pg_user_raw if not is_placeholder(pg_user_raw) else 'contecflow'
 pg_db_raw = get_var('POSTGRES_DB')
 pg_db = pg_db_raw if not is_placeholder(pg_db_raw) else 'contecflow'
 
-# Ports — Contecflow uses 5434/6381 to avoid clashes with Contecmind (5432/6379).
+# Ports — Contecflow uses 5434/6381 to avoid clashes with the default 5432/6379 ports.
 pg_port  = os.environ.get('CF_POSTGRES_PORT', '5434')
 red_port = os.environ.get('CF_REDIS_PORT', '6381')
 
@@ -478,7 +478,7 @@ PY
 }
 
 # ── Credenciales y volúmenes del stack Docker ─────────────────────────────────
-# Patrón tomado de contecmind y contecweb. El compose declara sus variables
+# Patrón tomado de contecweb. El compose declara sus variables
 # obligatorias con `${VAR:?}`, así que si falta alguna `up` falla al arrancar en
 # vez de caer a un valor por defecto silencioso. Estas funciones se aseguran de
 # que existan, generando los secretos UNA VEZ y persistiéndolos en .env.
@@ -512,8 +512,8 @@ PYEOF
 }
 
 # Volúmenes con datos irremplazables. Están `external: true` en el compose para
-# que `docker compose down -v` NO pueda borrarlos (la lección del incidente de
-# contecmind: un `down -v` recreó los volúmenes y se perdió todo). El coste es
+# que `docker compose down -v` NO pueda borrarlos (la lección de un incidente
+# anterior: un `down -v` recreó los volúmenes y se perdió todo). El coste es
 # que compose ya no los crea, así que `up` fallaría con "external volume not
 # found" en una máquina nueva. Aquí se crean de forma idempotente: se obtiene la
 # protección sin fricción de arranque.
@@ -897,6 +897,11 @@ PY
     warn "SECRET_KEY insegura detectada en .env — regenerada automáticamente"
   fi
 
+  # Clave de firma de los recibos del motor analítico (D8): una por despliegue; solo se crea si falta.
+  if [ "$("$PYTHON" scripts/clave_de_recibos.py 2>/dev/null)" = "CREATED" ]; then
+    warn "ANALITICA_CLAVE_FIRMA generada en .env (firma los recibos del motor analítico): inclúyela en tus copias del .env"
+  fi
+
   # ── Migraciones: Alembic es la ÚNICA fuente de verdad ───────────────────────
   # Auditoría 2026-08 (hallazgo 11). Antes había dos caminos:
   #   BD nueva     → Base.metadata.create_all() + `alembic stamp head`
@@ -925,6 +930,14 @@ PY
   "$PY_BIN" scripts/comprobar_esquema.py || exit 1
   log "Esquema al día ✓"
   preparar_rol_de_aplicacion
+  # D3 del gestor documental (30-11-2026): ¿pgvector para el índice de documentos? La imagen del
+  # compose lo trae; lo activa `python -m app.db.rls` (arriba). Sin él, búsqueda por texto completo.
+  salida_pgvector=$("$PY_BIN" scripts/estado_pgvector.py)
+  case "$salida_pgvector" in
+    OK*)   log "Documentos: ${salida_pgvector#OK }" ;;
+    WARN*) warn "Documentos: ${salida_pgvector#WARN }" ;;
+    *)     log "Documentos: ${salida_pgvector#SKIP }" ;;
+  esac
 
   # ── Comprobación / seed inicial ──────────────────────────────────────────────────────
   # Check if DB has valid users with passwords
@@ -1468,6 +1481,16 @@ case "${1:-}" in
     cd "$SCRIPT_DIR/frontend"
     npm run lint:css
     ;;
+  release)
+    # Proceso de versión (29-11-2026, docs/seguridad/ciclo_de_desarrollo_seguro.md): a mano,
+    # nunca en hooks ni CI. Revisión independiente, SBOM, análisis y etiqueta firmada; la
+    # lógica está en scripts/release.py (la misma que setup.bat y make).
+    cd "$SCRIPT_DIR"
+    resolve_venv_bins
+    [ -x "$PY_BIN" ] || { error "Falta el entorno virtual. Ejecuta antes ./setup.sh clean o demo"; exit 1; }
+    "$PY_BIN" -c "import cyclonedx_py, pip_audit" >/dev/null 2>&1 || "$PY_BIN" -m pip install -q -r requirements-release.txt
+    "$PY_BIN" scripts/release.py "${@:2}"
+    ;;
   update)
     log "Modo: actualizar"
     setup_backend
@@ -1490,6 +1513,7 @@ case "${1:-}" in
     echo "  ./setup.sh test-postgres [args de pytest] → tests contra un PostgreSQL efímero en Docker"
     echo "  ./setup.sh cobertura [--solo backend|frontend] [args de pytest] → informes en cobertura/"
     echo "  ./setup.sh lint-css      → stylelint sobre frontend/src"
+    echo "  ./setup.sh release estado|revisar|verificar <v> | release <v> → versión: revisión independiente, SBOM, análisis y etiqueta firmada"
     echo ""
     echo "  Puertos: BACKEND_PORT=8010 FRONTEND_PORT=3010 CF_REDIS_PORT=6381 ./setup.sh start"
     echo "  Tareas:  CONTECFLOW_TAREAS=auto|celery|integrado (auto: Celery si hay Redis; si no, integrado)"

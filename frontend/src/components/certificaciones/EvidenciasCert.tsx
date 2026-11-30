@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileCheck2, Plus, Trash2 } from 'lucide-react'
-import { Button, DateInput, IconButton, Input, Modal, SelectRico, Tabla } from '../ui'
+import { Button, DateInput, IconButton, Input, Modal, PieDeModal, SelectRico, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -39,10 +39,10 @@ export default function EvidenciasCert({ programaId }: PropsDePestana) {
         <SelectRico aria-label={t('cert.estado')} valor={estado} onChange={setEstado} opciones={[
           { valor: '', etiqueta: t('cert.todos_los_estados') }, ...ESTADOS.map(e => ({ valor: e, etiqueta: t(`cert.estado_${e}`) }))]} />
         {puede('certificaciones.gestionar') && programaId && (
-          <Button icon={<Plus size={14} />} onClick={() => setNueva(true)}>{t('cert.evidencia_nueva')}</Button>)}
+          <Button icon={<Plus />} onClick={() => setNueva(true)}>{t('cert.evidencia_nueva')}</Button>)}
       </div>
       <Tabla<Evidencia> etiqueta={t('cert.evidencias')} filas={filas} cargando={isLoading} ordenable
-        vacio={{ icono: <FileCheck2 size={28} />, titulo: t('cert.sin_evidencias') }}
+        vacio={{ icono: <FileCheck2 />, titulo: t('cert.sin_evidencias') }}
         columnas={[
           { key: 'titulo', label: t('cert.titulo'), cabeceraDeFila: true, render: (_v, e) => (
             <div className="cert-celda"><span>{e.titulo}</span><span className="cert-apagado">{e.control} · {e.control_titulo}</span></div>) },
@@ -94,11 +94,11 @@ function NuevaEvidencia({ programaId, onClose }: { programaId: string; onClose: 
           <DateInput label={t('cert.valida_desde')} value={e.valida_desde} onChange={x => set('valida_desde', x.target.value)} />
           <DateInput label={t('cert.caduca')} value={e.caduca_el} onChange={x => set('caduca_el', x.target.value)} />
         </div>
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!e.aplicabilidad_id || !e.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>
             {t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

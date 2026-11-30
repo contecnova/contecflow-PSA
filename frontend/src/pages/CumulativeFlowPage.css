@@ -1,19 +1,18 @@
-/* CumulativeFlowPage — flujo acumulado (CFD). Solo tokens de index.css. */
-.cfd-panel { background: var(--surface-2); border: 1px solid var(--surface-4); border-radius: 12px; padding: 20px 24px; }
-.cfd-panel--table { margin-top: 16px; }  /* arriba: la nota del periodo empujaba el proyecto hacia abajo */
+
+.cfd-panel--table { margin-top: var(--space-4); }  /* arriba: la nota del periodo empujaba el proyecto hacia abajo */
 .cfd-input--days { width: 140px; }
 
-.cfd-help { margin-top: 10px; font-size: var(--text-sm); color: var(--text-3); line-height: 1.6; }
+.cfd-help { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--text-3); line-height: 1.6; }
 
 
-.cfd-kpis { margin-bottom: 20px; }
+.cfd-kpis { margin-bottom: var(--space-5); }
 
-.cfd-title { font-size: var(--text-md); font-weight: 600; margin: 0 0 20px; }
-.cfd-title--table { font-size: var(--text-base); margin-bottom: 12px; }
+.cfd-title { font-size: var(--text-md); font-weight: 600; margin: 0 0 var(--space-5); }
+.cfd-title--table { font-size: var(--text-base); margin-bottom: var(--space-3); }
 
-.cfd-table th { padding: 8px 12px; color: var(--text-2); font-weight: 600; text-align: center; }
+.cfd-table th { padding: var(--space-2) var(--space-3); color: var(--text-2); font-weight: 600; text-align: center; }
 .cfd-table th.cfd-col-date { text-align: left; }
-.cfd-table td { padding: 7px 12px; text-align: center; }
+.cfd-table td { padding: var(--space-2) var(--space-3); text-align: center; }
 .cfd-table td.cfd-col-date { text-align: left; color: var(--text-1); }
 .cfd-table td.cfd-col-total { font-weight: 600; }
 .cfd-table .cfd-status { color: var(--cfd-color); }

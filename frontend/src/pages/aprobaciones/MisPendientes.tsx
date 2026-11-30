@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { CheckCircle2, Clock as ClockIcon, Check, X } from 'lucide-react'
-import { Button, EmptyState, KpiCard, Select, Checkbox } from '../../components/ui'
+import { Button, EmptyState, KpiCard, Select, Checkbox, Cargando } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { UserSelect } from '../../components/ui/EntitySelect'
 import DateInput from '../../components/ui/DateInput'
@@ -36,7 +36,7 @@ function FueraDeLaOficina() {
     onError: e => toast.error(extractErr(e, t('approvals.error_guardar'))),
   })
   return (
-    <details className="ds-card apv-ooo" open={Boolean(data?.delegate_id)}>
+    <details className="ds-card ds-card--compacto apv-ooo" open={Boolean(data?.delegate_id)}>
       <summary>
         {t('approvals.fuera_de_la_oficina')}{data?.delegate_id && data.away_until ? ` · ${t('approvals.delegado_hasta', { fecha: fmtDate(data.away_until) })}` : ''}
       </summary>
@@ -123,13 +123,13 @@ export function MyPendingTab() {
     return acc
   }, {})
 
-  if (isLoading) return <div className="apv-cargando" role="status">{t('approvals.loading')}</div>
+  if (isLoading) return <Cargando texto={t('approvals.loading')} />
 
   if (pending.length === 0) return (
     <div className="ds-stack-lg">
       <FueraDeLaOficina />
       <div className="ds-card">
-        <EmptyState icon={<CheckCircle2 size={28} />} title={t('approvals.no_pending_title')} description={t('approvals.no_pending_desc')} />
+        <EmptyState icon={<CheckCircle2 />} title={t('approvals.no_pending_title')} description={t('approvals.no_pending_desc')} />
       </div>
     </div>
   )
@@ -138,7 +138,7 @@ export function MyPendingTab() {
     <div className="ds-stack-lg">
       <FueraDeLaOficina />
       <div className="ds-grid-stats">
-        <KpiCard icon={<ClockIcon size={16} />} label={t('approvals.total_pending')} value={pending.length} warning={pending.length > 0} />
+        <KpiCard icon={<ClockIcon />} label={t('approvals.total_pending')} value={pending.length} warning={pending.length > 0} />
         {Object.entries(statsByEntity).slice(0, 3).map(([k, count]) => {
           const entity = entityLabels(t)[k] || { label: k, icon: ICONO_ENTIDAD_DESCONOCIDA, color: 'var(--text-2)' }
           return <KpiCard key={k} icon={entity.icon} label={entity.label} value={count} />
@@ -165,7 +165,7 @@ export function MyPendingTab() {
             : t('approvals.selected_of_total', { selected: selectedIds.size, total: queue.length })}
         </label>
         {selectedIds.size > 0 && (
-          <Button size="sm" icon={<Check size={14} />} onClick={handleBulkApprove} loading={bulkApproving}>
+          <Button size="sm" icon={<Check />} onClick={handleBulkApprove} loading={bulkApproving}>
             {t('approvals.approve_selected', { count: selectedIds.size })}
           </Button>
         )}
@@ -194,19 +194,19 @@ export function MyPendingTab() {
                   <PoliticaDeLaSolicitud resumen={req.politica} entidadId={req.entity_id} origenDelPaso={req.step_origin} />
                   {isUrgent && (
                     <div className="apv-solicitud__urgente">
-                      <ClockIcon size={11} aria-hidden />
+                      <ClockIcon size={12} aria-hidden />
                       {t('approvals.pending_since', { hours: ageHours })}
                     </div>
                   )}
                 </div>
                 <div className="apv-solicitud__botones">
-                  <Button size="sm" variant="secondary" icon={<X size={14} />}
+                  <Button size="sm" variant="secondary" icon={<X />}
                     title={t('approvals.reject_request_aria', { name: req.entity_summary || req.entity_id })}
                     onClick={() => decide({ id: req.id, decision: 'rejected', note: '' })}
                     disabled={deciding}>
                     {t('approvals.reject_action')}
                   </Button>
-                  <Button size="sm" icon={<Check size={14} />} onClick={() => decide({ id: req.id, decision: 'approved' })} loading={deciding}>
+                  <Button size="sm" icon={<Check />} onClick={() => decide({ id: req.id, decision: 'approved' })} loading={deciding}>
                     {t('approvals.approve_action')}
                   </Button>
                 </div>

@@ -1,0 +1,189 @@
+{
+ "codigos": {
+  "analitica_campo_no_valido": {
+   "es": "El dato «{campo}» del motor analítico no es válido",
+   "en": "The analytics field «{campo}» is not valid",
+   "zh": "分析字段「{campo}」无效"
+  },
+  "analitica_clave_existente": {
+   "es": "Ya existe un elemento con la clave «{clave}»",
+   "en": "An item with the key «{clave}» already exists",
+   "zh": "已存在键为「{clave}」的项目"
+  },
+  "analitica_columna_no_permitida": {
+   "es": "No tienes permiso para ver la columna «{columna}» de {entidad}",
+   "en": "You are not allowed to see the column «{columna}» of {entidad}",
+   "zh": "你无权查看 {entidad} 的「{columna}」列"
+  },
+  "analitica_conversacion_no_encontrada": {
+   "es": "No se encuentra la conversación",
+   "en": "Conversation not found",
+   "zh": "未找到该对话"
+  },
+  "analitica_coste_excesivo": {
+   "es": "La consulta es demasiado costosa ({coste}); acota el periodo o los filtros",
+   "en": "The query is too expensive ({coste}); narrow the period or filters",
+   "zh": "查询成本过高（{coste}）；请缩小时间范围或筛选条件"
+  },
+  "analitica_dimension_no_valida": {
+   "es": "La dimensión «{dimension}» no vale para la métrica «{clave}»",
+   "en": "The dimension «{dimension}» is not valid for the metric «{clave}»",
+   "zh": "维度「{dimension}」不适用于指标「{clave}」"
+  },
+  "analitica_ejemplo_sin_plan": {
+   "es": "Esta pregunta no tiene un plan que guardar como ejemplo",
+   "en": "This question has no plan to save as an example",
+   "zh": "该问题没有可保存为示例的方案"
+  },
+  "analitica_elemento_no_encontrado": {
+   "es": "No se encuentra «{clave}»",
+   "en": "«{clave}» not found",
+   "zh": "未找到「{clave}」"
+  },
+  "analitica_elige_metrica": {
+   "es": "Elige una métrica para responder",
+   "en": "Choose a metric to answer",
+   "zh": "请选择一个指标来回答"
+  },
+  "analitica_error_interno": {
+   "es": "El motor analítico ha fallado; vuelve a intentarlo",
+   "en": "The analytics engine failed; please try again",
+   "zh": "分析引擎出错，请重试"
+  },
+  "analitica_falta_metrica": {
+   "es": "Falta indicar la métrica",
+   "en": "The metric is missing",
+   "zh": "缺少指标"
+  },
+  "analitica_fuera_de_alcance": {
+   "es": "No tienes acceso a los datos de {entidad}",
+   "en": "You do not have access to the {entidad} data",
+   "zh": "你无权访问 {entidad} 数据"
+  },
+  "analitica_ia_no_disponible": {
+   "es": "La IA de la empresa no está disponible ahora",
+   "en": "The company AI is not available right now",
+   "zh": "公司 AI 当前不可用"
+  },
+  "analitica_ia_bloqueada": {
+   "es": "El gobierno de IA de la empresa no permite esta pregunta",
+   "en": "The company AI governance does not allow this question",
+   "zh": "公司 AI 治理规则不允许此问题"
+  },
+  "analitica_limite_por_minuto": {
+   "es": "Has llegado al límite de {n} preguntas por minuto; espera un momento",
+   "en": "You have reached the limit of {n} questions per minute; please wait",
+   "zh": "已达到每分钟 {n} 个问题的上限，请稍候"
+  },
+  "analitica_metrica_no_certificada": {
+   "es": "La métrica «{clave}» no está certificada",
+   "en": "The metric «{clave}» is not certified",
+   "zh": "指标「{clave}」未经认证"
+  },
+  "analitica_metrica_no_encontrada": {
+   "es": "No se encuentra la métrica «{clave}»",
+   "en": "Metric «{clave}» not found",
+   "zh": "未找到指标「{clave}」"
+  },
+  "analitica_metrica_no_valida": {
+   "es": "La métrica no es válida: {motivo}",
+   "en": "The metric is not valid: {motivo}",
+   "zh": "指标无效：{motivo}"
+  },
+  "analitica_metrica_retirada": {
+   "es": "La métrica «{clave}» está retirada",
+   "en": "The metric «{clave}» has been retired",
+   "zh": "指标「{clave}」已停用"
+  },
+  "analitica_metrica_sin_ensayo": {
+   "es": "Ensaya la versión actual de la métrica antes de certificarla",
+   "en": "Test the current version of the metric before certifying it",
+   "zh": "认证前请先试运行该指标的当前版本"
+  },
+  "analitica_pide_aclaracion": {
+   "es": "La pregunta necesita una aclaración",
+   "en": "The question needs clarification",
+   "zh": "该问题需要澄清"
+  },
+  "analitica_plan_no_valido": {
+   "es": "No se ha podido preparar una consulta válida para esta pregunta",
+   "en": "A valid query could not be prepared for this question",
+   "zh": "无法为该问题生成有效查询"
+  },
+  "analitica_pregunta_no_encontrada": {
+   "es": "No se encuentra la pregunta",
+   "en": "Question not found",
+   "zh": "未找到该问题"
+  },
+  "analitica_pregunta_vacia": {
+   "es": "Escribe una pregunta",
+   "en": "Write a question",
+   "zh": "请输入问题"
+  },
+  "analitica_recibo_no_encontrado": {
+   "es": "No se encuentra el recibo",
+   "en": "Receipt not found",
+   "zh": "未找到回执"
+  },
+  "analitica_sin_metrica_sql_apagado": {
+   "es": "No hay una métrica certificada para esta pregunta y la consulta libre está desactivada en tu empresa",
+   "en": "There is no certified metric for this question and free queries are disabled in your company",
+   "zh": "没有适用于该问题的认证指标，且贵公司已禁用自由查询"
+  },
+  "analitica_sin_respuesta": {
+   "es": "No se ha podido responder a esta pregunta con los datos disponibles",
+   "en": "This question could not be answered with the available data",
+   "zh": "无法用现有数据回答该问题"
+  },
+  "analitica_sod_certificacion": {
+   "es": "Quien creó la métrica no puede certificarla; debe hacerlo otro administrador",
+   "en": "Whoever created the metric cannot certify it; another administrator must",
+   "zh": "指标创建者不能认证该指标，须由其他管理员认证"
+  },
+  "analitica_sql_libre_desactivado": {
+   "es": "La consulta libre está desactivada ({alcance}); usa una métrica certificada{metrica}",
+   "en": "Free queries are disabled ({alcance}); use a certified metric{metrica}",
+   "zh": "自由查询已禁用（{alcance}）；请使用认证指标{metrica}"
+  },
+  "analitica_sql_no_valido": {
+   "es": "La consulta no es válida: {motivo}",
+   "en": "The query is not valid: {motivo}",
+   "zh": "查询无效：{motivo}"
+  },
+  "analitica_sql_rechazado": {
+   "es": "La consulta se ha rechazado por seguridad",
+   "en": "The query was rejected for security reasons",
+   "zh": "出于安全原因，该查询被拒绝"
+  },
+  "analitica_tiempo_agotado": {
+   "es": "La consulta ha superado el tiempo máximo de {segundos} s",
+   "en": "The query exceeded the maximum time of {segundos} s",
+   "zh": "查询超过最长时间 {segundos} 秒"
+  },
+  "analitica_tope_de_gasto": {
+   "es": "La empresa ha llegado al tope diario de gasto en IA del motor analítico ({tope})",
+   "en": "The company has reached the daily AI spending cap of the analytics engine ({tope})",
+   "zh": "公司已达到分析引擎每日 AI 支出上限（{tope}）"
+  },
+  "analitica_vista_no_permitida": {
+   "es": "La consulta usa una fuente de datos no permitida ({vista})",
+   "en": "The query uses a data source that is not allowed ({vista})",
+   "zh": "查询使用了不允许的数据源（{vista}）"
+  },
+  "analitica_cambio_no_aditivo": {
+   "es": "Esta métrica no es sumable: la explicación del cambio es aproximada",
+   "en": "This metric is not additive: the explanation of the change is approximate",
+   "zh": "该指标不可加总：变化解释为近似值"
+  },
+  "analitica_ejemplo_no_encontrado": {
+   "es": "No se encuentra el ejemplo",
+   "en": "Example not found",
+   "zh": "未找到该示例"
+  },
+  "analitica_ejemplo_migrado_no_activable": {
+   "es": "Este ejemplo se migró del banco anterior con un SQL que ya no vale; guarda otra vez la pregunta como ejemplo",
+   "en": "This example was migrated from the previous bank with SQL that is no longer valid; save the question as an example again",
+   "zh": "该示例从旧示例库迁移而来，其 SQL 已失效；请将问题重新保存为示例"
+  }
+ }
+}

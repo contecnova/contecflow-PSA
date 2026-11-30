@@ -179,10 +179,10 @@ const textos: TextosCatalogo = {
   },
   document_approval: {
     name: 'Document Approval and Publication',
-    description: 'Process for creating, reviewing, approving and publishing corporate documents.',
+    description: 'A new version of a document whose type requires approval starts as a draft, goes through the type’s workflow and, once approved by someone who did not upload or submit it, becomes current; the previous one becomes obsolete.',
     owner: 'Document owner',
     diagrama: 'Document Approval',
-    steps: ['Create document', 'Collaborative review', 'Submit for approval', 'Approve/Reject', 'Publish', 'Notify recipients'],
+    steps: ['Upload version (draft)', 'Collaborative review', 'Submit for approval (type workflow)', 'Approve/Reject (never the uploader)', 'Current (previous one obsolete)', 'Notify and set the next review'],
     nodes: { st: 'Create Document', t1: 'Collaborative Review', t2: 'Submit for Approval', gw1: 'Approved?', t3: 'Publish Document', t4: 'Notify Recipients', en1: 'Document Published', tc: 'Incorporate Changes' },
     flows: ['Approved', 'Revisions'],
   },

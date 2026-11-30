@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, CheckCircle2, Download, Plus, Save } from 'lucide-react'
-import { Button, Checkbox, Input, Spinner, Tabs, Textarea } from '../ui'
+import { Button, Checkbox, Input, Spinner, Tabs, Textarea, EmptyState } from '../ui'
 import { demandaApi, type DefinicionDeFlujo, type ErrorDeDefinicion } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -86,12 +86,12 @@ export default function EditorDeFlujo({ flujoId, onVolver }: { flujoId: string |
   return (
     <div className="u-stack-16">
       <div className="dem-fila dem-fila--entre">
-        <Button variant="subtle" icon={<ArrowLeft size={13} />} onClick={onVolver}>{t('demanda.volver')}</Button>
+        <Button variant="subtle" icon={<ArrowLeft />} onClick={onVolver}>{t('demanda.volver')}</Button>
         <span className="dem-fila">
           {version != null && <span className="plan-muted">{t('demanda.cfg_version', { n: version })}</span>}
-          {id && <Button variant="secondary" icon={<Download size={13} />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('demanda.cfg_exportar')}</Button>}
-          <Button variant="secondary" icon={<CheckCircle2 size={13} />} loading={validar.isPending} onClick={() => validar.mutate()}>{t('demanda.cfg_validar')}</Button>
-          <Button icon={<Save size={13} />} loading={guardar.isPending} disabled={!nombre.trim()} onClick={() => guardar.mutate()}>{t('demanda.cfg_guardar_flujo')}</Button>
+          {id && <Button variant="secondary" icon={<Download />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('demanda.cfg_exportar')}</Button>}
+          <Button variant="secondary" icon={<CheckCircle2 />} loading={validar.isPending} onClick={() => validar.mutate()}>{t('demanda.cfg_validar')}</Button>
+          <Button icon={<Save />} loading={guardar.isPending} disabled={!nombre.trim()} onClick={() => guardar.mutate()}>{t('demanda.cfg_guardar_flujo')}</Button>
         </span>
       </div>
       {errores && errores.length === 0 && locales.length === 0 && <ul className="dem-errores dem-errores--ok"><li>{t('demanda.cfg_flujo_valido')}</li></ul>}
@@ -122,7 +122,7 @@ export default function EditorDeFlujo({ flujoId, onVolver }: { flujoId: string |
         {seccion === 'campos' && <EditorDeCampos def={def} catalogo={catalogo} onChange={setDef} />}
         {seccion === 'fases' && (
           <div className="dem-editor">
-            {def.phases.length === 0 && <p className="plan-muted">{t('demanda.cfg_sin_fases')}</p>}
+            {def.phases.length === 0 && <EmptyState compacto title={t('demanda.cfg_sin_fases')} />}
             {def.phases.map((f, i) => (
               <EditorDeFase key={i} forzarAbierta={faseAbierta === f.key} fase={f} indice={i} total={def.phases.length} def={def} catalogo={catalogo}
                 onChange={n => ponerFase(i, n)}
@@ -130,7 +130,7 @@ export default function EditorDeFlujo({ flujoId, onVolver }: { flujoId: string |
                 onMover={dir => setDef(d => ({ ...d, phases: mover(d.phases, i, dir) }))}
                 onRenombrar={(de, a) => setDef(d => renombrarFase(d, de, a))} />
             ))}
-            <div><Button size="sm" variant="subtle" icon={<Plus size={13} />} onClick={() => setDef(d => ({ ...d, phases: [...d.phases, faseNueva(siguienteClave('fase', d.phases.map(x => x.key)))] }))}>{t('demanda.cfg_anadir_fase')}</Button></div>
+            <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => setDef(d => ({ ...d, phases: [...d.phases, faseNueva(siguienteClave('fase', d.phases.map(x => x.key)))] }))}>{t('demanda.cfg_anadir_fase')}</Button></div>
           </div>
         )}
         {seccion === 'cierre' && <AccionesDeCierre def={def} catalogo={catalogo} onChange={setDef} />}

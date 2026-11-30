@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../services/api'
 import { CheckCircle, CheckCircle2, Info, Trash2, Clock as ClockIcon, Workflow, Plus, X } from 'lucide-react'
-import { Button, Modal, EmptyState, Tabs, Page, KpiCard, IconButton, StatusBadge, Select, Checkbox, Input } from '../components/ui'
+import { Button, Modal, PieDeModal, EmptyState, Tabs, Page, KpiCard, IconButton, StatusBadge, Select, Checkbox, Input, Cargando } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import {
   type ApprovalStats,
@@ -130,7 +130,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
       onClick={() => setSelected(wf.id)}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(wf.id) } }}
       aria-label={t('approvals.workflow_open_aria', { name: wf.name })}
-      className={`apv-flujo${wf.is_active ? '' : ' apv-flujo--inactivo'}`}
+      className={`ds-card apv-flujo${wf.is_active ? '' : ' apv-flujo--inactivo'}`}
       style={{ '--apv-color': cfg.color, '--apv-borde': wf.is_active ? `color-mix(in srgb, ${cfg.color} 19%, transparent)` : undefined,
         '--apv-borde-activo': `color-mix(in srgb, ${cfg.color} 38%, transparent)` } as CSSProperties}
     >
@@ -153,12 +153,12 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
         {wf.description && ` · ${wf.description}`}
       </div>
       <div className="apv-flujo__acciones">
-        <Button size="xs" variant="secondary" onClick={(e) => { void runValidate(e as MouseEvent, wf.id) }}>{t('approvals.validar')}</Button>
-        <Button size="xs" variant="secondary" onClick={(e) => { void runPublish(e as MouseEvent, wf.id) }}>{t('approvals.publicar')}</Button>
-        <Button size="xs" variant="secondary" onClick={(e) => { void runClone(e as MouseEvent, wf.id) }}>{t('approvals.clonar_version')}</Button>
+        <Button size="sm" variant="secondary" onClick={(e) => { void runValidate(e as MouseEvent, wf.id) }}>{t('approvals.validar')}</Button>
+        <Button size="sm" variant="secondary" onClick={(e) => { void runPublish(e as MouseEvent, wf.id) }}>{t('approvals.publicar')}</Button>
+        <Button size="sm" variant="secondary" onClick={(e) => { void runClone(e as MouseEvent, wf.id) }}>{t('approvals.clonar_version')}</Button>
         <IconButton variante="caja" tono="peligro" ariaLabel={t('approvals.workflow_delete_aria', { name: wf.name })}
           onClick={e => { e.stopPropagation(); openConfirmGlobal({ message: t('approvals.workflow_delete_confirm', { name: wf.name }), onConfirm: () => del(wf.id), danger: true }) }}>
-          <Trash2 size={14} aria-hidden />
+          <Trash2 aria-hidden />
         </IconButton>
       </div>
     </div>
@@ -170,7 +170,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
       title={tituloDePagina}
       subtitle={subtituloDePagina}
       rightActions={isConfigMode && tab === 'workflows'
-        ? <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('approvals.new_workflow')}</Button>
+        ? <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('approvals.new_workflow')}</Button>
         : undefined}
     >
       <div className="ds-card--inset apv-info">
@@ -182,10 +182,10 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
 
       {stats && tab === 'workflows' && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<ClockIcon size={16} />} label={t('approvals.pending')} value={stats.pending} warning={stats.pending > 0} />
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('approvals.approved')} value={stats.approved} />
-          <KpiCard icon={<X size={16} />} label={t('approvals.rejected')} value={stats.rejected} />
-          <KpiCard icon={<Workflow size={16} />} label={t('approvals.active_flows')} value={workflows.filter(w => w.is_active).length} accent />
+          <KpiCard icon={<ClockIcon />} label={t('approvals.pending')} value={stats.pending} warning={stats.pending > 0} />
+          <KpiCard icon={<CheckCircle2 />} label={t('approvals.approved')} value={stats.approved} />
+          <KpiCard icon={<X />} label={t('approvals.rejected')} value={stats.rejected} />
+          <KpiCard icon={<Workflow />} label={t('approvals.active_flows')} value={workflows.filter(w => w.is_active).length} accent />
         </div>
       )}
 
@@ -214,12 +214,12 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
       {tab === 'workflows' && (
         <div id="approvals-panel-workflows" role="tabpanel" aria-labelledby="approvals-tab-workflows">
           {isLoading ? (
-            <div className="apv-cargando" role="status">{t('approvals.loading')}</div>
+            <Cargando texto={t('approvals.loading')} />
           ) : workflows.length === 0 ? (
             <div className="ds-card">
-              <EmptyState icon={<Workflow size={28} />} title={t('approvals.no_workflows')}
+              <EmptyState icon={<Workflow />} title={t('approvals.no_workflows')}
                 description={t('approvals.workflows_description')}
-                action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('approvals.new_workflow')}</Button>} />
+                action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('approvals.new_workflow')}</Button>} />
             </div>
           ) : (
             <div data-export-table="approvals-export" className="apv-rejilla-tarjetas apv-rejilla-tarjetas--300">
@@ -227,7 +227,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
                 workflows.filter(w => w.entity_type === entityType).map(wf => tarjetaDeFlujo(wf, cfg)))}
               {workflows.filter(w => !Object.keys(ENTIDADES).includes(w.entity_type)).map(wf => (
                 <div key={wf.id} role="button" tabIndex={0} onClick={() => setSelected(wf.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(wf.id) } }} aria-label={t('approvals.workflow_open_aria', { name: wf.name })}
-                  className="apv-flujo">
+                  className="ds-card apv-flujo">
                   <div className="u-md-700">{wf.name}</div>
                   <div className="u-text2-xs">{t(`approvals.entity_${wf.entity_type}`, wf.entity_type)} · {wf.step_count} {t('approvals.steps_word')}</div>
                 </div>
@@ -245,7 +245,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
       {tab === 'matrix' && isConfigMode && <ApprovalMatrixTab workflows={workflows} />}
 
       {showCreate && (
-        <Modal open title={t('approvals.new_workflow_title')} onClose={() => setShowCreate(false)} width={560}>
+        <Modal open title={t('approvals.new_workflow_title')} onClose={() => setShowCreate(false)}>
           <div className="apv-columna">
             <Input label={t('approvals.name_required')} id={`${createIdPrefix}-name`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('approvals.workflow_name_placeholder')} />
             <Select label={t('approvals.entity_type')} placeholder={false} id={`${createIdPrefix}-entity-type`} value={form.entity_type} onChange={e => setForm(f => ({ ...f, entity_type: e.target.value }))}>
@@ -280,7 +280,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
               <EditorDeReglasDeAutoaprobacion raw={form.auto_approval_rules} onChange={raw => setForm(f => ({ ...f, auto_approval_rules: raw }))} />
             </fieldset>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('common.cancel')}</Button>
             <Button onClick={() => {
               const { document_category, ...rest } = form
@@ -289,7 +289,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
                 : '{}'
               create({ ...rest, trigger_conditions })
             }} loading={creating} disabled={!form.name || creating}>{t('approvals.create_workflow')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </Page>

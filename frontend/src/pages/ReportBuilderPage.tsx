@@ -1,626 +1,434 @@
 /**
- * ReportBuilderPage — No-code parametric report builder
+ * «Constructor de informes» (`/informes`): el ÚNICO generador de informes (30-11-2026, D4;
+ * docs/MOTOR_ANALITICO.md §15.1). API: `/analitica/informes` (`informesApi`, services/api/analitica.ts).
  *
- * Left panel : entity picker (grouped) + column checkboxes (searchable) + filters + sort
- * Right panel: live preview table + export button + save template
+ * Antes había cuatro: el constructor de entidades (`/reports/*`, columnas sueltas de ~20 tablas), los presets
+ * de `/bi/reports/v2/*`, los de `/bi/intelligence/reports/*` y el catálogo de informes de facturación. Ahora un
+ * informe es una lista de BLOQUES y cada bloque es una métrica del catálogo del motor con su consulta
+ * (dimensiones de la métrica, periodo relativo, grano y límite). Se ejecuta por el camino gobernado: cada
+ * bloque sale con su gráfico/tabla, el origen del dato (métrica, versión y motor) y su recibo, y queda
+ * auditado (canal `informe`). Un bloque que el motor no sirve trae su error con código (`err_srv.<code>`) y
+ * el informe sigue con los demás.
  *
- * 16-11-2026: pasada de diseño. Pestañas con el componente Tabs e iconos
- * lucide (antes botones propios con emojis y color `--info`); botones
- * del kit (antes propios con emojis y, en oscuro, los desactivados con
- * el texto en `--surface-5`, casi invisible); campos `ds-input` (antes grises
- * propios); vacíos con EmptyState; sin ancho máximo centrado; textos de tipo
- * de columna y de ayuda con tokens de texto legibles (antes tokens de fondo).
+ * - Lista por categoría con su origen: de serie (sistema), personalizado por la empresa, propio o compartido.
+ *   Los migrados que lo piden llevan «Revisar».
+ * - Ver, ejecutar y exportar (CSV, Excel, PDF; `exportar.usar`) con `analitica.metricas` + `informes.usar`.
+ * - Crear, editar, personalizar uno de serie y borrar (o volver al de serie) solo con `informes.gestionar`.
+ *
+ * `?informe=<clave>` abre un informe (clave de sistema, alias de un preset antiguo o id). `/report-builder`
+ * redirige aquí una versión (pages/analitica/rutas.ts).
  */
-
-import { useState, useCallback, useMemo, useRef, useId } from 'react'
-import type { ChangeEvent, DragEvent, ReactNode } from 'react'
-import { openConfirmGlobal } from '../context/ConfirmContext'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { reportBuilderApi, biReportBuilderV2Api } from '../services/api'
-import type { ColumnaDeEntidadBi, EntidadDeInformeBi, EsquemaDeInformes, PlantillaDeInforme, VistaPreviaDeInforme, VistaPreviaDePresetBiV2 } from '../services/api/tipos-bi'
-import PageHeader from '../components/layout/PageHeader'
+import { useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { ArrowDown, ArrowLeft, ArrowUp, BarChart2, FileDown, FileSpreadsheet, FileText, Pencil, Play, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import PageShell from '../components/layout/PageShell'
+import PageHeader from '../components/layout/PageHeader'
 import {
-  BarChart2, Wrench, FolderOpen, Zap, X, Play, Download, Save, Plus, GripVertical,
-  Check, Minus, FileDown, Table2, FileStack, Trash2, Upload,
-} from 'lucide-react'
-import { localeActivo, extractErr } from '../utils/helpers'
-import { useAppT } from '../i18n/AppLangContext'
-import { Buscador, Button, Card, EmptyState, Table, Tabs, Select, IconButton, Pulsable, TablaSimple, Checkbox, Input } from '../components/ui'
+  Aviso, Buscador, Button, Card, Cargando, Checkbox, Chip, EmptyState, IconButton, Input, Modal, PieDeModal, Select,
+  SelectorDeContexto, StatusBadge, Switch, Tabla, Textarea,
+} from '../components/ui'
+import type { StatusBadgeKind } from '../components/ui'
+import RespuestaAnalitica from '../components/analitica/RespuestaAnalitica'
+import { openConfirmGlobal } from '../context/ConfirmContext'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { STALE_DEFAULT_MS } from '../constants/timings'
-import { REPORT_BUILDER_ROW_LIMIT } from '../constants/pagination'
-import './ReportBuilderPage.css'
+import { useAppT } from '../i18n/AppLangContext'
+import { downloadBlob, extractErr } from '../utils/helpers'
+import {
+  CATEGORIAS_DE_INFORME, CLAVES_ANALITICA, FORMATOS_DE_INFORME, GRAFICOS, GRANOS, MAX_BLOQUES_DE_INFORME,
+  PERIODOS_DE_INFORME, analiticaApi, informesApi, respuestaDeBloque,
+} from '../services/api/analitica'
+import type {
+  BloqueDeInforme, BloqueEjecutado, CuerpoDeInforme, ErrorDeBloque, FormatoDeInforme, Informe, InformeEjecutado,
+  Metrica, OrigenDeInforme, PeriodoDeInforme,
+} from '../services/api/analitica'
 
+type Traducir = ReturnType<typeof useAppT>
+type ModoDelEditor = 'nuevo' | 'editar' | 'personalizar'
 
-type ColumnDef = ColumnaDeEntidadBi
-type EntityDef = EntidadDeInformeBi
-type OperatorDef = EsquemaDeInformes['operators'][string]
-type ReportFilter = { column: string; operator: string; value: string }
-type ReportSort = { column: string; direction: string }
-/** La vista previa, o una vacía marcada con `error` si la consulta falla. */
-type PreviewResult = VistaPreviaDeInforme & { error?: boolean }
-
-const EMPTY_FILTER: ReportFilter = { column: '', operator: 'eq', value: '' }
-const NULL_OPS = new Set(['is_null', 'is_not_null'])
-
-function useSchema() {
-  return useQuery({
-    queryKey: ['report-schema'],
-    queryFn: () => reportBuilderApi.schema().then(r => r.data),
-    staleTime: Infinity,
-  })
+const TONO_ORIGEN: Record<OrigenDeInforme, StatusBadgeKind> = {
+  sistema: 'neutral', empresa: 'info', propio: 'success', compartido: 'info',
+}
+const ICONO_FORMATO: Record<FormatoDeInforme, JSX.Element> = {
+  csv: <FileDown />, xlsx: <FileSpreadsheet />, pdf: <FileText />,
 }
 
-// ── Entity picker grouped by category ────────────────────────────────────
-function EntityPicker({ id, entities, groups, value, onChange }: { id: string; entities: Record<string, EntityDef>; groups: Record<string, string>; value: string; onChange: (e: ChangeEvent<HTMLSelectElement>) => void }) {
-  const traducir = useAppT()
-  // Build { groupKey: [{ key, label }] }
-  const byGroup = useMemo(() => {
-    const map: Record<string, { key: string; label: string }[]> = {}
-    Object.entries(entities).forEach(([k, e]) => {
-      const g = e.group || 'otros'
-      if (!map[g]) map[g] = []
-      map[g].push({ key: k, label: e.label })
-    })
-    return map
-  }, [entities])
-
-  const groupOrder = Object.keys(groups || {})
-  const sortedGroups = [
-    ...groupOrder.filter(g => byGroup[g]),
-    ...Object.keys(byGroup).filter(g => !groupOrder.includes(g)),
-  ]
-
-  return (
-    <Select suelto placeholder={false} id={id} value={value} onChange={onChange}>
-      <option value="">{traducir('constructor_informes_ui.selecciona_entidad')}</option>
-      {sortedGroups.map(gk => (
-        <optgroup key={gk} label={groups?.[gk] || gk}>
-          {(byGroup[gk] || []).map(({ key, label }) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
-        </optgroup>
-      ))}
-    </Select>
-  )
+/** Informes por categoría (en el orden del catálogo) y, dentro, por nombre. */
+export function ordenarInformes(lista: Informe[]): Informe[] {
+  const pos = (c: string) => {
+    const i = (CATEGORIAS_DE_INFORME as readonly string[]).indexOf(c)
+    return i < 0 ? CATEGORIAS_DE_INFORME.length : i
+  }
+  return [...lista].sort((a, b) => pos(a.categoria) - pos(b.categoria) || a.nombre.localeCompare(b.nombre))
 }
 
-// ── Column panel with search + select-all + drag-to-reorder ──────────────────
-function ColumnPanel({ entityDef, selected, onToggle, onSelectAll, onDeselectAll, onReorder }: { entityDef: EntityDef | null; selected: string[]; onToggle: (key: string) => void; onSelectAll: () => void; onDeselectAll: () => void; onReorder: (order: string[]) => void }) {
-  const traducir = useAppT()
-  const [search, setSearch] = useState('')
-  const cols: Record<string, ColumnDef> = useMemo(() => entityDef?.columns || {}, [entityDef])
-  const dragItem = useRef<number | null>(null)
-  const dragOver = useRef<number | null>(null)
-
-  const filtered = useMemo(() => {
-    const q = search.toLowerCase().trim()
-    return Object.entries(cols).filter(([, col]) =>
-      !q || col.label.toLowerCase().includes(q)
-    )
-  }, [cols, search])
-
-  // Drag-to-reorder selected columns
-  const handleDragStart = (e: DragEvent, idx: number) => {
-    dragItem.current = idx
-    e.dataTransfer.effectAllowed = 'move'
-  }
-  const handleDragOver = (e: DragEvent, idx: number) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    dragOver.current = idx
-  }
-  const handleDrop = () => {
-    if (dragItem.current === null || dragOver.current === null) return
-    if (dragItem.current === dragOver.current) return
-    const reordered = [...selected]
-    const [dragged] = reordered.splice(dragItem.current, 1)
-    reordered.splice(dragOver.current, 0, dragged)
-    onReorder(reordered)
-    dragItem.current = null
-    dragOver.current = null
-  }
-
-  return (
-    <div className="u-stack-8">
-      {/* Search box */}
-      <Buscador aria-label={traducir('constructor_informes_ui.buscar_campos')} value={search} onChange={setSearch} placeholder={traducir('constructor_informes_ui.buscar_campos')} />
-
-      {/* Select all / none */}
-      <div className="rb-seleccion">
-        <Button size="xs" variant="ghost" onClick={onSelectAll}>{traducir('reportbuilder.seleccionar_todos')}</Button>
-        <Button size="xs" variant="ghost" onClick={onDeselectAll}>{traducir('constructor_informes_ui.limpiar')}</Button>
-        <span className="rb-contador">{selected.length}/{Object.keys(cols).length}</span>
-      </div>
-
-      {/* Column list */}
-      <div className="rb-columnas">
-        {filtered.length === 0 && (
-          <div className="rb-nota rb-nota--centro">{traducir('reportbuilder.sin_resultados')}</div>
-        )}
-        {filtered.map(([key, col]) => {
-          const marcada = selected.includes(key)
-          return (
-            <Checkbox className={`rb-columna${marcada ? ' rb-columna--marcada' : ''}`} key={key}
-              checked={marcada}
-              onChange={() => onToggle(key)}
-              label={<><span className="rb-columna__nombre">{col.label}</span><span className="rb-columna__tipo">{col.type}</span></>} />
-          )
-        })}
-      </div>
-
-      {/* Drag-to-reorder selected columns */}
-      {selected.length > 1 && (
-        <div className="u-stack-6">
-          <div className="ds-eyebrow">
-            {traducir('reportbuilder.orden_de_columnas_arrastra_para_reordenar')}
-          </div>
-          <div className="rb-orden">
-            {selected.map((key, idx) => (
-              <div className="rb-orden__item"
-                key={key}
-                draggable
-                role="button"
-                tabIndex={0}
-                onDragStart={e => handleDragStart(e, idx)}
-                onDragOver={e => handleDragOver(e, idx)}
-                onDrop={handleDrop}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowUp' && idx > 0) {
-                    e.preventDefault()
-                    const reordered = [...selected]
-                    ;[reordered[idx - 1], reordered[idx]] = [reordered[idx], reordered[idx - 1]]
-                    onReorder(reordered)
-                  }
-                  if (e.key === 'ArrowDown' && idx < selected.length - 1) {
-                    e.preventDefault()
-                    const reordered = [...selected]
-                    ;[reordered[idx], reordered[idx + 1]] = [reordered[idx + 1], reordered[idx]]
-                    onReorder(reordered)
-                  }
-                }}
-              >
-                <GripVertical size={13} className="rb-orden__asa" aria-hidden />
-                <span className="rb-orden__nombre">{cols[key]?.label || key}</span>
-                <span className="rb-orden__n">{idx + 1}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
+/** Texto del error de un bloque: su `err_srv.<code>` o, si no hay traducción, el genérico. */
+export function textoDeErrorDeBloque(t: Traducir, e: ErrorDeBloque): string {
+  const clave = `err_srv.${e.code}`
+  const texto = t(clave, e.params ?? {})
+  return texto && texto !== clave ? texto : t('constructorinformes.bloque_error_generico')
 }
 
-// ── Filter row ─────────────────────────────────────────────────────────────
-function FilterRow({ filter, index, entityDef, operators, onChange, onRemove }: { filter: ReportFilter; index: number; entityDef: EntityDef | null; operators: Record<string, OperatorDef>; onChange: (index: number, val: ReportFilter) => void; onRemove: (index: number) => void }) {
-  const traducir = useAppT()
-  const cols: Record<string, ColumnDef> = entityDef?.columns || {}
-  const set = (k: string) => (e: ChangeEvent<HTMLSelectElement | HTMLInputElement>) => onChange(index, { ...filter, [k]: e.target.value })
-  const needsValue = !NULL_OPS.has(filter.operator)
-  return (
-    <div className="rb-filtro">
-      <div className="rb-filtro__campos">
-        <Select suelto placeholder={false} aria-label={traducir('constructor_informes_ui.campo_filtro')} value={filter.column} onChange={set('column')}>
-          <option value="">{traducir('constructor_informes_ui.campo')}</option>
-          {Object.entries(cols).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
-        </Select>
-        <Select suelto placeholder={false} aria-label={traducir('constructor_informes_ui.operador')} value={filter.operator} onChange={set('operator')}>
-          {Object.entries(operators || {}).map(([k, o]) => <option key={k} value={k}>{o.label}</option>)}
-        </Select>
-        {needsValue && (
-          <Input aria-label={traducir('reportbuilder.valor_del_filtro')} value={filter.value} onChange={set('value')} placeholder={traducir('reportbuilder.valor_del_filtro')} />
-        )}
-      </div>
-      <IconButton className="rb-icono" type="button" ariaLabel={traducir('constructor_informes_ui.quitar_filtro')} title={traducir('constructor_informes_ui.quitar_filtro')} onClick={() => onRemove(index)}><X size={14} aria-hidden /></IconButton>
-    </div>
-  )
+/** Qué puede hacer quien mira con este informe (y si lo guarda por POST con clave o por PUT con id). */
+export function accionesDeInforme(inf: Informe, gestiona: boolean) {
+  return {
+    personalizar: gestiona && inf.origen === 'sistema',
+    editar: gestiona && (inf.origen === 'empresa' || (inf.origen === 'propio' && inf.editable)),
+    borrar: gestiona && inf.origen === 'propio' && inf.editable && !!inf.id,
+    restaurar: gestiona && inf.origen === 'empresa' && !!inf.id,
+  }
 }
 
-// ── Preview table ──────────────────────────────────────────────────────────
-function PreviewTable({ rows, columns, entityDef }: { rows?: Record<string, unknown>[]; columns: string[]; entityDef: EntityDef | null }) {
-  const traducir = useAppT()
-  const colDef: Record<string, ColumnDef> = entityDef?.columns || {}
-  if (!rows || rows.length === 0) {
-    return (
-      <EmptyState icon={<Table2 size={28} />} title={traducir('constructor_informes_ui.sin_vista_previa')}
-        description={traducir('constructor_informes_ui.sin_vista_previa_desc')} />
-    )
-  }
+const etiquetaCategoria = (t: Traducir, c: string) => t(`constructorinformes.cat_${c}`, c)
 
-  return (
-    <div className="u-scroll-x">
-      <Table
-        data={rows}
-        columns={columns.map(c => ({
-          key: c,
-          label: colDef[c]?.label || c,
-          render: (_v: never, row: Record<string, unknown>) => (
-            <span className="rb-celda">
-              {row[c] === null || row[c] === undefined ? <span className="rb-celda--vacia">—</span> :
-               typeof row[c] === 'boolean' ? (row[c]
-                 ? <><Check size={13} className="rb-si" aria-hidden /><span className="u-sr-only">{traducir('common.yes')}</span></>
-                 : <><Minus size={13} className="rb-no" aria-hidden /><span className="u-sr-only">{traducir('common.no')}</span></>) :
-               String(row[c])}
-            </span>
-          ),
-        }))}
-      />
-    </div>
-  )
-}
+// ── Página ─────────────────────────────────────────────────────────────────
 
-// ── BI presets tab (Report Builder v2) ─────────────────────────────────────
-
-function BiPresetsTab() {
-  const traducir = useAppT()
-  const toast = useToast()
-  const [selected, setSelected] = useState('finance_revenue_by_client')
-  const [previewData, setPreview] = useState<VistaPreviaDePresetBiV2 | null>(null)
-  // APIListResponse: llega como lista (antes se leía `.items` y no salía ningún preset).
-  const { data: items = [] } = useQuery({
-    queryKey: ['rbv2-presets'],
-    queryFn: () => biReportBuilderV2Api.listPresets().then(r => r.data),
-    staleTime: STALE_DEFAULT_MS,
-  })
-
-  async function runPreview() {
-    try { const res = await biReportBuilderV2Api.preview(selected, 10); setPreview(res.data) } catch (e) { toast.error(extractErr(e)) }
-  }
-  async function exportJson() {
-    try {
-      const res = await biReportBuilderV2Api.export(selected, 'json')
-      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = res.data.filename
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (e) { toast.error(extractErr(e)) }
-  }
-
-  return (
-    <Card>
-      <div className="rb-presets__cabecera">
-        <span className="rb-titulo">{traducir('constructor_informes_ui.presets_bi')}</span>
-        <span className="u-text3-xs">{traducir('constructor_informes_ui.n_presets', { n: items.length })}</span>
-      </div>
-      {items.length === 0 ? (
-        <EmptyState icon={<Zap size={28} />} title={traducir('constructor_informes_ui.sin_presets')} />
-      ) : (
-        <>
-          <div className="rb-presets">
-            {items.slice(0, 16).map(p => (
-              <Pulsable className={`rb-preset${selected === p.id ? ' rb-preset--activo' : ''}`} type="button" aria-pressed={selected === p.id} key={p.id} onClick={() => setSelected(p.id)}>
-                {p.name}
-              </Pulsable>
-            ))}
-            {items.length > 16 && <span className="rb-nota">+{items.length - 16} {traducir('reportbuilder.mas')}</span>}
-          </div>
-          <div className="u-wrap-8">
-            <Button size="sm" icon={<Play size={13} />} onClick={runPreview}>
-              {traducir('constructor_informes_ui.vista_previa')}
-            </Button>
-            <Button size="sm" variant="secondary" icon={<FileDown size={13} />} onClick={exportJson}>
-              {traducir('constructor_informes_ui.exportar_json')}
-            </Button>
-          </div>
-        </>
-      )}
-      {previewData && (
-        <div className="u-scroll-x">
-          <TablaSimple claseTabla="rb-tabla">
-            <thead>
-              <tr>
-                {previewData.columns.map(c => (
-                  <th className="rb-th" key={c}>{c.replace(/_/g, ' ')}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {previewData.rows.map((row, ri) => (
-                <tr key={ri} className="rb-tr">
-                  {previewData.columns.map(c => <td className="rb-td" key={c}>{(row[c] ?? '—') as ReactNode}</td>)}
-                </tr>
-              ))}
-              {!previewData.rows.length && (
-                <tr><td className="rb-td rb-td--vacia" colSpan={previewData.columns.length || 1}>{traducir('reportbuilder.sin_datos_para_este_preset')}</td></tr>
-              )}
-            </tbody>
-          </TablaSimple>
-        </div>
-      )}
-    </Card>
-  )
-}
-
-// ── Main page ──────────────────────────────────────────────────────────────
-export default function ReportBuilderPage() {
-  const traducir = useAppT()
-  const idGrupo = useId()
-  const toast = useToast()
+export default function ReportBuilderPage(): JSX.Element {
   const t = useAppT()
-  const { data: schema } = useSchema()
   const qc = useQueryClient()
+  const { puede } = useAuth()
+  const usa = puede('analitica.metricas')
+  const gestiona = puede('informes.gestionar')
+  const [params, setParams] = useSearchParams()
+  const abierto = params.get('informe')
+  const [editor, setEditor] = useState<{ modo: ModoDelEditor; base: Informe | null } | null>(null)
 
-  const [entity,    setEntity]    = useState('')
-  const [columns,   setColumns]   = useState<string[]>([])
-  const [filters,   setFilters]   = useState<ReportFilter[]>([])
-  const [sort,      setSort]      = useState<ReportSort>({ column: '', direction: 'asc' })
-  const [preview,   setPreview]   = useState<PreviewResult | null>(null)
-  const [loading,   setLoading]   = useState(false)
-  const [tplName,   setTplName]   = useState('')
-  const [savingTpl, setSavingTpl] = useState(false)
-  const [activeTab, setTab]       = useState('builder')
-
-  const entities: Record<string, EntityDef>  = schema?.entities  || {}
-  const operators: Record<string, OperatorDef> = schema?.operators || {}
-  const groups: Record<string, string>    = schema?.groups    || {}
-  const entityDef = entity ? entities[entity] : null
-
-  const toggleColumn = useCallback((col: string) => {
-    setColumns(prev => prev.includes(col) ? prev.filter(c => c !== col) : [...prev, col])
-  }, [])
-
-  const selectAllColumns = useCallback(() => {
-    setColumns(Object.keys(entityDef?.columns || {}))
-  }, [entityDef])
-
-  const deselectAllColumns = useCallback(() => setColumns([]), [])
-
-  const reorderColumns = useCallback((newOrder: string[]) => setColumns(newOrder), [])
-
-  const changeEntity = (e: ChangeEvent<HTMLSelectElement>) => {
-    setEntity(e.target.value)
-    setColumns([])
-    setFilters([])
-    setSort({ column: '', direction: 'asc' })
-    setPreview(null)
+  const abrir = (clave: string | null) => {
+    const sig = new URLSearchParams(params)
+    if (clave) sig.set('informe', clave)
+    else sig.delete('informe')
+    setParams(sig, { replace: true })
   }
-
-  const addFilter    = () => setFilters(f => [...f, { ...EMPTY_FILTER }])
-  const changeFilter = (i: number, val: ReportFilter) => setFilters(f => f.map((x, idx) => idx === i ? val : x))
-  const removeFilter = (i: number) => setFilters(f => f.filter((_, idx) => idx !== i))
-
-  const buildQuery = () => ({
-    entity,
-    columns: columns.length > 0 ? columns : Object.keys(entityDef?.columns || {}),
-    filters: filters.filter(f => f.column && f.operator),
-    sort: sort.column ? sort : null,
-    limit: REPORT_BUILDER_ROW_LIMIT,
-  })
-
-  const runPreview = async () => {
-    if (!entity) return
-    setLoading(true)
-    try {
-      const res = await reportBuilderApi.preview(buildQuery())
-      setPreview(res.data)
-    } catch (e) {
-      toast.error(extractErr(e))
-      setPreview({ rows: [], count: 0, truncated: false, error: true })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const exportCSV = async () => {
-    if (!entity) return
-    const q = buildQuery()
-    const res = await reportBuilderApi.export(q, { responseType: 'blob' })
-    // Revisión 2026-11: la exportación trae todo hasta REPORT_EXPORT_MAX_ROWS;
-    // si la fuente tiene más, se dice (antes se cortaba en 2.000 en silencio).
-    const total = Number(res.headers['x-total-count'] ?? 0)
-    const filas = Number(res.headers['x-page-size'] ?? 0)
-    if (total > filas && filas > 0) toast.warning(traducir('reportbuilder.csv_parcial', { filas: filas.toLocaleString(localeActivo()), total: total.toLocaleString(localeActivo()) }))
-    const url = URL.createObjectURL(res.data)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `report_${entity}_${new Date().toISOString().slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const saveTemplate = async () => {
-    if (!tplName.trim() || !entity) return
-    setSavingTpl(true)
-    try {
-      await reportBuilderApi.saveTemplate({ name: tplName.trim(), query: buildQuery() })
-      await qc.invalidateQueries({ queryKey: ['report-templates'] })
-      setTplName('')
-    } finally {
-      setSavingTpl(false)
-    }
-  }
-
-  const { data: templates = [] } = useQuery({
-    queryKey: ['report-templates'],
-    queryFn: () => reportBuilderApi.templates().then(r => r.data),
-  })
-
-  const { mutate: deleteTpl } = useMutation({
-    mutationFn: (id: PlantillaDeInforme['id']) => reportBuilderApi.deleteTemplate(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['report-templates'] }),
-  })
-
-  const loadTemplate = (tpl: PlantillaDeInforme) => {
-    const q = tpl.query
-    setEntity(q.entity)
-    setColumns(q.columns)
-    setFilters(q.filters.map(f => ({ column: f.column, operator: f.operator, value: f.value == null ? '' : String(f.value) })))
-    setSort(q.sort || { column: '', direction: 'asc' })
-    setPreview(null)
-    setTab('builder')
-  }
-
-  const resolvedColumns = columns.length > 0 ? columns : Object.keys(entityDef?.columns || {})
 
   return (
     <PageShell>
       <PageHeader
-        icon={<BarChart2 size={18} />}
+        icon={<BarChart2 />}
         title={t('nav.report_builder')}
-        subtitle={t('report_builder.subtitle')}
+        subtitle={t('constructorinformes.subtitulo')}
         showListExport={false}
+        actions={gestiona && usa
+          ? <Button icon={<Plus />} onClick={() => setEditor({ modo: 'nuevo', base: null })}>{t('constructorinformes.nuevo')}</Button>
+          : undefined}
       />
-
-      <div className="u-stack-16">
-      <Tabs
-        ariaLabel={t('nav.report_builder')}
-        active={activeTab}
-        onChange={setTab}
-        items={[
-          { id: 'builder', label: traducir('constructor_informes_ui.tab_constructor'), icon: <Wrench size={14} /> },
-          { id: 'templates', label: traducir('constructor_informes_ui.tab_plantillas', { n: templates.length }), icon: <FolderOpen size={14} /> },
-          { id: 'presets', label: traducir('constructor_informes_ui.tab_presets'), icon: <Zap size={14} /> },
-        ]}
-      />
-
-      {activeTab === 'presets' ? (
-        <BiPresetsTab />
-      ) : activeTab === 'templates' ? (
-        templates.length === 0 ? (
-          <EmptyState icon={<FileStack size={28} />} title={traducir('constructor_informes_ui.sin_plantillas')}
-            description={traducir('reportbuilder.no_hay_plantillas_guardadas_crea_un_informe')}
-            action={<Button icon={<Wrench size={14} />} onClick={() => setTab('builder')}>{traducir('constructor_informes_ui.ir_al_constructor')}</Button>} />
-        ) : (
-        <div className="u-stack-8">
-          {templates.map(tpl => (
-            <Card className="rb-plantilla" key={tpl.id}>
-              <div className="u-flex1-min0">
-                <div className="rb-plantilla__nombre">{tpl.name}</div>
-                <div className="u-text2-xs-mt2">
-                  {entities[tpl.query.entity]?.label || tpl.query.entity}
-                  {' · '}{traducir('constructor_informes_ui.n_columnas', { n: tpl.query.columns.length })}
-                  {' · '}{traducir('constructor_informes_ui.n_filtros', { n: tpl.query.filters.length })}
-                </div>
-              </div>
-              <div className="u-wrap-8">
-                <Button size="sm" variant="secondary" icon={<Upload size={13} />} onClick={() => loadTemplate(tpl)}>
-                  {traducir('constructor_informes_ui.cargar')}
-                </Button>
-                <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => { openConfirmGlobal({ message: traducir('constructor_informes_ui.eliminar_plantilla_confirm'), onConfirm: () => deleteTpl(tpl.id), danger: true }) }}>
-                  {traducir('common.delete')}
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-        )
+      {!usa ? (
+        <Aviso tono="aviso">{t('constructorinformes.sin_metricas')}</Aviso>
+      ) : abierto ? (
+        <VistaDeInforme clave={abierto} gestiona={gestiona} onVolver={() => abrir(null)}
+          onEditar={(modo, base) => setEditor({ modo, base })} />
       ) : (
-        <div className="rb-grid">
-          {/* ── Left panel ── */}
-          <Card className="rb-panel">
+        <ListaDeInformes onAbrir={inf => abrir(inf.clave)} />
+      )}
+      {editor && (
+        <EditorDeInforme modo={editor.modo} base={editor.base} onClose={() => setEditor(null)}
+          onGuardado={inf => {
+            setEditor(null)
+            void qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.informes })
+            void qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.informe(inf.clave) })
+            abrir(inf.clave)
+          }} />
+      )}
+    </PageShell>
+  )
+}
 
-            {/* Entity selector */}
-            <div className="ui-field">
-              <label className="uiinde-estiloetiqueta" htmlFor={`${idGrupo}-entidad`}>{traducir('reportbuilder.entidad_de_datos')}</label>
-              <EntityPicker id={`${idGrupo}-entidad`} entities={entities} groups={groups} value={entity} onChange={changeEntity} />
-              {entityDef && (
-                <div className="rb-nota">
-                  {traducir('constructor_informes_ui.n_campos', { n: Object.keys(entityDef.columns).length })}
-                </div>
-              )}
-            </div>
+// ── Lista ──────────────────────────────────────────────────────────────────
 
-            {entityDef && (
-              <>
-                {/* Column selector */}
-                <div role="group" aria-labelledby={`${idGrupo}-campos`} className="u-stack-6">
-                  <span className="uiinde-estiloetiqueta" id={`${idGrupo}-campos`}>{traducir('constructor_informes_ui.campos_incluir')}</span>
-                  <ColumnPanel
-                    entityDef={entityDef}
-                    selected={columns}
-                    onToggle={toggleColumn}
-                    onSelectAll={selectAllColumns}
-                    onDeselectAll={deselectAllColumns}
-                    onReorder={reorderColumns}
-                  />
-                </div>
+function ListaDeInformes({ onAbrir }: { onAbrir: (inf: Informe) => void }) {
+  const t = useAppT()
+  const [busqueda, setBusqueda] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [origen, setOrigen] = useState('')
+  const { data: informes = [], isLoading, error } = useQuery({ queryKey: CLAVES_ANALITICA.informes, queryFn: informesApi.listar })
+  const filas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase()
+    return ordenarInformes(informes).filter(i => (!categoria || i.categoria === categoria) && (!origen || i.origen === origen)
+      && (!q || `${i.nombre} ${i.descripcion} ${i.clave}`.toLowerCase().includes(q)))
+  }, [informes, busqueda, categoria, origen])
+  return (
+    <div className="u-stack-12">
+      <SelectorDeContexto>
+        <Buscador label={t('constructorinformes.buscar')} aria-label={t('constructorinformes.buscar')} value={busqueda}
+          onChange={setBusqueda} placeholder={t('constructorinformes.buscar')} />
+        <Select label={t('constructorinformes.categoria')} value={categoria} onChange={e => setCategoria(e.target.value)}
+          options={[{ value: '', label: t('constructorinformes.todas_las_categorias') },
+            ...CATEGORIAS_DE_INFORME.map(c => ({ value: c, label: etiquetaCategoria(t, c) }))]} />
+        <Select label={t('constructorinformes.origen')} value={origen} onChange={e => setOrigen(e.target.value)}
+          options={[{ value: '', label: t('constructorinformes.todos_los_origenes') },
+            ...(['sistema', 'empresa', 'propio', 'compartido'] as const).map(o => ({ value: o, label: t(`constructorinformes.origen_${o}`) }))]} />
+      </SelectorDeContexto>
+      {error && <Aviso tono="peligro">{extractErr(error)}</Aviso>}
+      <Tabla<Informe> etiqueta={t('constructorinformes.tabla')} filas={filas} cargando={isLoading}
+        claveDeFila={i => i.id ?? i.clave} onFila={onAbrir}
+        vacio={{ icono: <BarChart2 />, titulo: t('constructorinformes.sin_informes'), descripcion: t('constructorinformes.sin_informes_desc') }}
+        columnas={[
+          { key: 'nombre', label: t('constructorinformes.nombre'), cabeceraDeFila: true, render: (_v, i) => (
+            <span className="u-stack-6">
+              <span>{i.nombre}</span>
+              {i.descripcion && <span className="u-text3-xs">{i.descripcion}</span>}
+            </span>) },
+          { key: 'categoria', label: t('constructorinformes.categoria'), render: (_v, i) => etiquetaCategoria(t, i.categoria) },
+          { key: 'origen', label: t('constructorinformes.origen'), render: (_v, i) => (
+            <span className="u-wrap-6">
+              <StatusBadge kind={TONO_ORIGEN[i.origen] ?? 'neutral'} caps={false}>{t(`constructorinformes.origen_${i.origen}`)}</StatusBadge>
+              {i.revisar && <StatusBadge kind="warning" caps={false}>{t('constructorinformes.revisar')}</StatusBadge>}
+            </span>) },
+          { key: 'bloques', label: t('constructorinformes.bloques'), alinear: 'derecha', render: (_v, i) => i.bloques.length },
+        ]} />
+    </div>
+  )
+}
 
-                {/* Filters */}
-                <div role="group" aria-labelledby={`${idGrupo}-filtros`} className="u-stack-8">
-                  <div className="rb-filtros__cabecera">
-                    <span className="uiinde-estiloetiqueta" id={`${idGrupo}-filtros`}>{traducir('constructor_informes_ui.filtros')}</span>
-                    <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={addFilter}>
-                      {traducir('reportbuilder.anadir')}
-                    </Button>
-                  </div>
-                  {filters.length === 0 && (
-                    <div className="rb-nota">{traducir('reportbuilder.sin_filtros')}</div>
-                  )}
-                  {filters.map((f, i) => (
-                    <FilterRow key={i} filter={f} index={i} entityDef={entityDef}
-                      operators={operators} onChange={changeFilter} onRemove={removeFilter} />
-                  ))}
-                </div>
+// ── Un informe: ver, ejecutar, exportar y gestionar ────────────────────────
 
-                {/* Sort */}
-                <div className="ui-field">
-                  <label className="uiinde-estiloetiqueta" htmlFor={`${idGrupo}-orden`}>{traducir('reportbuilder.ordenar_por')}</label>
-                  <div className="rb-orden-campos">
-                    <Select suelto placeholder={false} id={`${idGrupo}-orden`}
-                      value={sort.column}
-                      onChange={e => setSort(s => ({ ...s, column: e.target.value }))}>
-                      <option value="">{traducir('reportbuilder.sin_orden')}</option>
-                      {Object.entries(entityDef.columns).map(([k, c]) =>
-                        <option key={k} value={k}>{c.label}</option>
-                      )}
-                    </Select>
-                    <Select suelto placeholder={false} aria-label={traducir('constructor_informes_ui.orden_direccion')}
-                      value={sort.direction}
-                      onChange={e => setSort(s => ({ ...s, direction: e.target.value }))}>
-                      <option value="asc">{traducir('constructor_informes_ui.asc')}</option>
-                      <option value="desc">{traducir('constructor_informes_ui.desc')}</option>
-                    </Select>
-                  </div>
-                </div>
-              </>
-            )}
+function VistaDeInforme({ clave, gestiona, onVolver, onEditar }: {
+  clave: string; gestiona: boolean; onVolver: () => void; onEditar: (modo: ModoDelEditor, base: Informe) => void
+}) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { puede } = useAuth()
+  const exporta = puede('exportar.usar')
+  const { data: inf, isLoading, error } = useQuery({ queryKey: CLAVES_ANALITICA.informe(clave), queryFn: () => informesApi.ver(clave) })
+  const ejecutar = useMutation({ mutationFn: () => informesApi.ejecutar(clave), onError: e => toast.error(extractErr(e)) })
+  const exportar = useMutation({
+    mutationFn: (formato: FormatoDeInforme) => informesApi.exportar(clave, formato).then(blob => downloadBlob(blob, `${clave}.${formato}`)),
+    onError: e => toast.error(extractErr(e)),
+  })
+  const borrar = useMutation({
+    mutationFn: (id: string) => informesApi.borrar(id),
+    onSuccess: () => {
+      toast.success(t('constructorinformes.borrado'))
+      void qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.informes })
+      void qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.informe(clave) })
+      if (inf?.origen === 'propio') onVolver()
+    },
+    onError: e => toast.error(extractErr(e)),
+  })
 
-            <Button icon={<Play size={14} />} onClick={runPreview} disabled={!entity} loading={loading}>
-              {loading ? traducir('constructor_informes_ui.consultando') : traducir('constructor_informes_ui.previsualizar_btn')}
+  if (isLoading) return <Cargando texto={t('constructorinformes.cargando')} />
+  if (error || !inf) {
+    return (
+      <div className="u-stack-12">
+        <div><Button variant="ghost" icon={<ArrowLeft />} onClick={onVolver}>{t('constructorinformes.volver')}</Button></div>
+        <Aviso tono="peligro">{error ? extractErr(error) : t('constructorinformes.no_encontrado')}</Aviso>
+      </div>
+    )
+  }
+  const acciones = accionesDeInforme(inf, gestiona)
+  return (
+    <div className="u-stack-12">
+      <div className="u-row-between u-wrap-8">
+        <Button variant="ghost" icon={<ArrowLeft />} onClick={onVolver}>{t('constructorinformes.volver')}</Button>
+        <div className="u-wrap-8">
+          {acciones.personalizar && (
+            <Button variant="secondary" icon={<Pencil />} onClick={() => onEditar('personalizar', inf)}>{t('constructorinformes.personalizar')}</Button>
+          )}
+          {acciones.editar && (
+            <Button variant="secondary" icon={<Pencil />} onClick={() => onEditar('editar', inf)}>{t('constructorinformes.editar')}</Button>
+          )}
+          {acciones.restaurar && (
+            <Button variant="secondary" icon={<RotateCcw />} loading={borrar.isPending} onClick={() => openConfirmGlobal({
+              message: t('constructorinformes.restaurar_confirm', { nombre: inf.nombre }), onConfirm: () => borrar.mutate(inf.id as string),
+            })}>{t('constructorinformes.restaurar')}</Button>
+          )}
+          {acciones.borrar && (
+            <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending} onClick={() => openConfirmGlobal({
+              message: t('constructorinformes.borrar_confirm', { nombre: inf.nombre }), danger: true, onConfirm: () => borrar.mutate(inf.id as string),
+            })}>{t('constructorinformes.borrar')}</Button>
+          )}
+          {exporta && FORMATOS_DE_INFORME.map(f => (
+            <Button key={f} variant="secondary" icon={ICONO_FORMATO[f]} disabled={exportar.isPending}
+              loading={exportar.isPending && exportar.variables === f} onClick={() => exportar.mutate(f)}>
+              {t(`constructorinformes.exportar_${f}`)}
             </Button>
-          </Card>
-
-          {/* ── Right panel ── */}
-          <div className="rb-derecha">
-            {/* Toolbar */}
-            <div className="rb-barra">
-              {preview && (
-                <span className={`rb-resultado${preview.error ? ' rb-resultado--error' : ''}`}>
-                  {preview.count === 1 ? traducir('constructor_informes_ui.una_fila') : traducir('constructor_informes_ui.n_filas', { n: preview.count })}
-                  {preview.truncated ? traducir('constructor_informes_ui.truncado') : ''}
-                  {preview.error ? traducir('constructor_informes_ui.error_consulta') : ''}
-                </span>
-              )}
-              <div className="rb-barra__acciones">
-                <Button variant="secondary" icon={<Download size={14} />} onClick={exportCSV} disabled={!entity}>
-                  {traducir('constructor_informes_ui.exportar_csv')}
-                </Button>
-                <Input inputClassName="rb-nombre-plantilla"
-                  aria-label={traducir('reportbuilder.nombre_de_la_plantilla')}
-                  value={tplName}
-                  onChange={e => setTplName(e.target.value)}
-                  placeholder={traducir('reportbuilder.nombre_de_la_plantilla')}
-                />
-                <Button variant="secondary" icon={<Save size={14} />} onClick={saveTemplate}
-                  disabled={!tplName.trim() || !entity} loading={savingTpl}>
-                  {savingTpl ? traducir('constructor_informes_ui.guardando') : traducir('constructor_informes_ui.guardar_plantilla')}
-                </Button>
-              </div>
-            </div>
-
-            {/* Preview table */}
-            <Card className="rb-vista">
-              <PreviewTable rows={preview?.rows} columns={resolvedColumns} entityDef={entityDef} />
-            </Card>
+          ))}
+          <Button icon={<Play />} loading={ejecutar.isPending} onClick={() => ejecutar.mutate()}>{t('constructorinformes.ejecutar')}</Button>
+        </div>
+      </div>
+      <Card>
+        <div className="u-stack-8">
+          <span className="u-text1-sm-600">{inf.nombre}</span>
+          {inf.descripcion && <span className="u-text2-sm">{inf.descripcion}</span>}
+          <div className="u-wrap-6">
+            <StatusBadge kind={TONO_ORIGEN[inf.origen] ?? 'neutral'} caps={false}>{t(`constructorinformes.origen_${inf.origen}`)}</StatusBadge>
+            <StatusBadge kind="neutral" caps={false}>{etiquetaCategoria(t, inf.categoria)}</StatusBadge>
+            {inf.bloques.map((b, i) => <Chip key={`${b.metrica}-${i}`}>{b.metrica}</Chip>)}
           </div>
         </div>
+      </Card>
+      {inf.revisar && <Aviso tono="aviso">{t('constructorinformes.revisar_aviso')}</Aviso>}
+      {ejecutar.data ? <ResultadoDelInforme resultado={ejecutar.data} /> : (
+        <EmptyState icon={<Play />} title={t('constructorinformes.sin_ejecutar')} description={t('constructorinformes.sin_ejecutar_desc')} />
       )}
+    </div>
+  )
+}
+
+function ResultadoDelInforme({ resultado }: { resultado: InformeEjecutado }) {
+  return (
+    <div className="u-stack-12">
+      {resultado.bloques.map((b, i) => <BloqueDelResultado key={`${b.metrica}-${i}`} bloque={b} grafico={resultado.informe.grafico} />)}
+    </div>
+  )
+}
+
+function BloqueDelResultado({ bloque: b, grafico }: { bloque: BloqueEjecutado; grafico: string }) {
+  const t = useAppT()
+  const respuesta = useMemo(() => respuestaDeBloque(b, grafico), [b, grafico])
+  return (
+    <Card>
+      <div className="u-stack-10">
+        <div className="u-stack-6">
+          <span className="u-text1-sm-600">{b.etiqueta || b.metrica}</span>
+          <span className="u-text3-xs" title={t('constructorinformes.origen_del_bloque')}>
+            {t('constructorinformes.metrica_y_version', { metrica: b.metrica, version: b.version || '—' })}
+          </span>
+        </div>
+        {b.error
+          ? <Aviso tono="peligro" titulo={t('constructorinformes.bloque_error')}><span>{textoDeErrorDeBloque(t, b.error)}</span></Aviso>
+          : <RespuestaAnalitica respuesta={respuesta} />}
       </div>
-    </PageShell>
+    </Card>
+  )
+}
+
+// ── Editor ─────────────────────────────────────────────────────────────────
+
+const BLOQUE_VACIO: BloqueDeInforme = { metrica: '', dimensiones: [], periodo: 'sin_periodo', grano: null, limite: 0 }
+
+/** Lo que se manda al guardar (pura: la prueban los tests). Con `personalizar`, la clave del de serie. */
+export function cuerpoDeInforme(modo: ModoDelEditor, base: Informe | null, campos: Omit<CuerpoDeInforme, 'clave'>): CuerpoDeInforme {
+  const bloques = campos.bloques.map(b => {
+    const limpio: BloqueDeInforme = { metrica: b.metrica, dimensiones: b.dimensiones, periodo: b.periodo, limite: Math.max(0, Math.floor(Number(b.limite) || 0)) }
+    if (b.grano) limpio.grano = b.grano
+    if (b.filtros?.length) limpio.filtros = b.filtros
+    return limpio
+  })
+  const usaClave = modo === 'personalizar' || (modo === 'editar' && base?.origen === 'empresa')
+  return { ...campos, nombre: campos.nombre.trim(), descripcion: campos.descripcion.trim(), bloques, ...(usaClave && base ? { clave: base.clave } : {}) }
+}
+
+function EditorDeInforme({ modo, base, onClose, onGuardado }: {
+  modo: ModoDelEditor; base: Informe | null; onClose: () => void; onGuardado: (inf: Informe) => void
+}) {
+  const t = useAppT()
+  const toast = useToast()
+  const [nombre, setNombre] = useState(base?.nombre ?? '')
+  const [descripcion, setDescripcion] = useState(base?.descripcion ?? '')
+  const [categoria, setCategoria] = useState<string>(base?.categoria ?? 'otros')
+  const [grafico, setGrafico] = useState(base?.grafico ?? 'table')
+  const [publico, setPublico] = useState(base?.is_public ?? false)
+  const [bloques, setBloques] = useState<BloqueDeInforme[]>(base?.bloques.length ? base.bloques.map(b => ({ ...BLOQUE_VACIO, ...b })) : [{ ...BLOQUE_VACIO }])
+  const [intentado, setIntentado] = useState(false)
+  const { data: metricas = [], isLoading: cargandoMetricas } = useQuery({ queryKey: CLAVES_ANALITICA.metricas(), queryFn: () => analiticaApi.metricas() })
+  const disponibles = useMemo(() => metricas.filter(m => m.estado !== 'retirada'), [metricas])
+  const deSerie = base?.origen === 'sistema' || base?.origen === 'empresa'
+  const faltaNombre = !deSerie && !nombre.trim()
+  const faltaMetrica = bloques.some(b => !b.metrica)
+
+  const guardar = useMutation({
+    mutationFn: () => {
+      const cuerpo = cuerpoDeInforme(modo, base, { nombre, descripcion, categoria, grafico, is_public: publico, bloques })
+      return modo === 'editar' && base?.origen === 'propio' && base.id ? informesApi.cambiar(base.id, cuerpo) : informesApi.crear(cuerpo)
+    },
+    onSuccess: inf => { toast.success(t('constructorinformes.guardado')); onGuardado(inf) },
+    onError: e => toast.error(extractErr(e)),
+  })
+  const cambiar = (i: number, cambio: Partial<BloqueDeInforme>) => setBloques(bs => bs.map((b, j) => (j === i ? { ...b, ...cambio } : b)))
+  const mover = (i: number, d: -1 | 1) => setBloques(bs => {
+    const sig = [...bs]
+    ;[sig[i], sig[i + d]] = [sig[i + d], sig[i]]
+    return sig
+  })
+  const titulo = t(`constructorinformes.editor_${modo}`)
+
+  return (
+    <Modal open size="lg" title={titulo} subtitle={base?.nombre} onClose={onClose}>
+      <div className="u-stack-12">
+        <div className="u-grid2-12">
+          <Input label={t('constructorinformes.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={255}
+            required={!deSerie} error={intentado && faltaNombre ? t('constructorinformes.nombre_obligatorio') : undefined} />
+          <Select label={t('constructorinformes.categoria')} value={categoria} onChange={e => setCategoria(e.target.value)}
+            options={CATEGORIAS_DE_INFORME.map(c => ({ value: c, label: etiquetaCategoria(t, c) }))} />
+          <Select label={t('constructorinformes.grafico')} value={grafico} onChange={e => setGrafico(e.target.value)}
+            options={GRAFICOS.map(g => ({ value: g, label: t(`analitica.grafico_${g}`) }))} />
+          {!deSerie && (
+            <Switch checked={publico} onChange={setPublico} label={t('constructorinformes.publico')} ayuda={t('constructorinformes.publico_ayuda')} />
+          )}
+        </div>
+        <Textarea label={t('constructorinformes.descripcion')} value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={2} maxLength={500} />
+        <div className="u-row-between">
+          <span className="u-text2-sm">{t('constructorinformes.bloques')}</span>
+          <Button variant="secondary" icon={<Plus />} disabled={bloques.length >= MAX_BLOQUES_DE_INFORME}
+            title={bloques.length >= MAX_BLOQUES_DE_INFORME ? t('constructorinformes.max_bloques', { n: MAX_BLOQUES_DE_INFORME }) : undefined}
+            onClick={() => setBloques(bs => [...bs, { ...BLOQUE_VACIO }])}>{t('constructorinformes.anadir_bloque')}</Button>
+        </div>
+        {cargandoMetricas && <Cargando compacto texto={t('constructorinformes.cargando_metricas')} />}
+        {bloques.map((b, i) => (
+          <EditorDeBloque key={i} indice={i} total={bloques.length} bloque={b} metricas={disponibles}
+            error={intentado && !b.metrica ? t('constructorinformes.metrica_obligatoria') : undefined}
+            onCambiar={c => cambiar(i, c)} onMover={d => mover(i, d)} onQuitar={() => setBloques(bs => bs.filter((_x, j) => j !== i))} />
+        ))}
+        <PieDeModal>
+          <Button variant="secondary" onClick={onClose}>{t('constructorinformes.cancelar')}</Button>
+          <Button loading={guardar.isPending} disabled={!bloques.length} onClick={() => {
+            setIntentado(true)
+            if (faltaNombre || faltaMetrica) return
+            guardar.mutate()
+          }}>{t('constructorinformes.guardar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
+function EditorDeBloque({ indice, total, bloque: b, metricas, error, onCambiar, onMover, onQuitar }: {
+  indice: number; total: number; bloque: BloqueDeInforme; metricas: Metrica[]; error?: string
+  onCambiar: (c: Partial<BloqueDeInforme>) => void; onMover: (d: -1 | 1) => void; onQuitar: () => void
+}) {
+  const t = useAppT()
+  const m = metricas.find(x => x.clave === b.metrica)
+  const fuera = !!b.metrica && !m && metricas.length > 0
+  return (
+    <Card inset tamano="compacto">
+      <div className="u-stack-10">
+        <div className="u-row-between">
+          <span className="u-text1-sm-600">{t('constructorinformes.bloque_n', { n: indice + 1 })}</span>
+          <div className="u-wrap-6">
+            <IconButton ariaLabel={t('constructorinformes.subir_bloque')} disabled={indice === 0} onClick={() => onMover(-1)}><ArrowUp /></IconButton>
+            <IconButton ariaLabel={t('constructorinformes.bajar_bloque')} disabled={indice === total - 1} onClick={() => onMover(1)}><ArrowDown /></IconButton>
+            <IconButton ariaLabel={t('constructorinformes.quitar_bloque')} tono="peligro" disabled={total <= 1} onClick={onQuitar}><X /></IconButton>
+          </div>
+        </div>
+        <div className="u-grid2-12">
+          <Select label={t('constructorinformes.metrica')} value={b.metrica} error={error}
+            onChange={e => onCambiar({ metrica: e.target.value, dimensiones: [] })}
+            options={[{ value: '', label: t('constructorinformes.elige_metrica') },
+              ...(fuera ? [{ value: b.metrica, label: t('constructorinformes.metrica_no_disponible', { clave: b.metrica }) }] : []),
+              ...metricas.map(x => ({ value: x.clave, label: x.etiqueta || x.clave }))]} />
+          <Select label={t('constructorinformes.periodo')} value={b.periodo} onChange={e => onCambiar({ periodo: e.target.value as PeriodoDeInforme })}
+            options={PERIODOS_DE_INFORME.map(p => ({ value: p, label: t(`constructorinformes.periodo_${p}`) }))} />
+          <Select label={t('constructorinformes.grano')} value={b.grano ?? ''} disabled={b.periodo === 'sin_periodo'}
+            onChange={e => onCambiar({ grano: (e.target.value || null) as BloqueDeInforme['grano'] })}
+            options={[{ value: '', label: t('constructorinformes.sin_grano') }, ...GRANOS.map(g => ({ value: g, label: t(`analitica.grano_${g}`) }))]} />
+          <Input label={t('constructorinformes.limite')} type="number" min={0} step={1} value={String(b.limite)}
+            hint={t('constructorinformes.limite_ayuda')} onChange={e => onCambiar({ limite: Math.max(0, Number(e.target.value) || 0) })} />
+        </div>
+        {m && (m.dimensiones.length > 0 ? (
+          <fieldset className="ds-grupo-opciones u-stack-6">
+            <legend>{t('constructorinformes.dimensiones')}</legend>
+            <div className="u-wrap-10">
+              {m.dimensiones.map(d => (
+                <Checkbox key={d} label={d} checked={b.dimensiones.includes(d)}
+                  onChange={v => onCambiar({ dimensiones: v ? [...b.dimensiones, d] : b.dimensiones.filter(x => x !== d) })} />
+              ))}
+            </div>
+          </fieldset>
+        ) : <span className="u-text3-xs">{t('constructorinformes.sin_dimensiones')}</span>)}
+        {!!b.filtros?.length && <span className="u-text3-xs">{t('constructorinformes.filtros_conservados', { n: b.filtros.length })}</span>}
+      </div>
+    </Card>
   )
 }

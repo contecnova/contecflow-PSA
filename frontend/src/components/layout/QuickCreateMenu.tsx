@@ -148,7 +148,7 @@ export default function QuickCreateMenu({ onClose }: { onClose: () => void }) {
             <div className="qucrme-row-1">
               <span>{t('quickcreatemenu.crear_nuevo')}</span>
               <IconButton variante="caja" onClick={pedirCierre} ariaLabel={t('common.close')}>
-                <X size={13} />
+                <X />
               </IconButton>
             </div>
             <div role="menu" aria-label={t('quickcreatemenu.crear_nuevo')} className="qucrme-stack-2">

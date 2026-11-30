@@ -16,7 +16,7 @@ from app.models.resources import Deliverable
 from app.services.client_portal_service.autenticacion import (
     PORTAL_SHARE_LINK_EXPIRE_HOURS,
     create_portal_share_token,
-    decode_portal_share_token,
+    decode_portal_share_claims,
 )
 from app.core.codigos_de_error import ErrorConCodigo
 
@@ -102,23 +102,82 @@ def approve_client_invoice(invoice_id: str, approved: bool, reason: str, current
 
 # ── Share links ───────────────────────────────────────────────────────────────
 
-def create_public_share_link(project_id: str, db: Session) -> dict:
+# 29-11-2026 (multitenant §6.4): cada enlace tiene su fila (`enlaces_de_estado_de_proyecto`,
+# id = `jti` del token). Antes era un JWT sin estado de 72 h: un enlace filtrado no se
+# podía cortar sin rotar la clave de todos los clientes. Ahora se listan los activos,
+# se revoca uno solo y el alta y la revocación quedan en la auditoría.
+
+def _aware(d):
+    return d.replace(tzinfo=timezone.utc) if d is not None and d.tzinfo is None else d
+
+
+def create_public_share_link(project_id: str, db: Session, user=None) -> dict:
+    from datetime import timedelta
+    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+    from app.services.audit import audit_log
 
     project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
     if not project:
         raise ErrorConCodigo("proyecto_no_encontrado")
-    token = create_portal_share_token(project_id)
+    caduca = datetime.now(timezone.utc) + timedelta(hours=PORTAL_SHARE_LINK_EXPIRE_HOURS)
+    enlace = EnlaceDeEstadoDeProyecto(organization_id=project.organization_id, project_id=project.id,
+                                      created_by=getattr(user, "id", None), expires_at=caduca)
+    db.add(enlace)
+    db.flush()
+    token = create_portal_share_token(project_id, jti=enlace.id, expire=caduca)
+    audit_log(db, user, "PORTAL_SHARE_CREATED", "portal_share", enlace.id, project.code,
+              new_values={"project_id": project.id, "expires_at": caduca.isoformat()})
+    db.commit()
     return {
-        "ok": True, "token": token,
+        "ok": True, "id": enlace.id, "token": token,
         "url": f"/portal/view/{token}",
         "expires_in_hours": PORTAL_SHARE_LINK_EXPIRE_HOURS,
+        "expires_at": caduca.isoformat(),
     }
 
 
-def view_public_project_status(token: str, db: Session) -> dict:
+def list_public_share_links(db: Session, project_id: Optional[str] = None, incluir_inactivos: bool = False) -> list:
+    """Los enlaces de la empresa de la sesión (por defecto, solo los vigentes)."""
+    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+    q = db.query(EnlaceDeEstadoDeProyecto)
+    if project_id:
+        q = q.filter(EnlaceDeEstadoDeProyecto.project_id == project_id)
+    ahora = datetime.now(timezone.utc)
+    salida = []
+    for e in q.order_by(EnlaceDeEstadoDeProyecto.created_at.desc()).limit(500).all():
+        vigente = e.revoked_at is None and _aware(e.expires_at) > ahora
+        if vigente or incluir_inactivos:
+            salida.append({"id": e.id, "project_id": e.project_id, "created_by": e.created_by,
+                           "created_at": e.created_at, "expires_at": e.expires_at,
+                           "revoked_at": e.revoked_at, "revoked_by": e.revoked_by, "active": vigente})
+    return salida
 
-    project_id = decode_portal_share_token(token)
-    if not project_id:
+
+def revoke_public_share_link(db: Session, user, enlace_id: str) -> dict:
+    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+    from app.services.audit import audit_log
+    enlace = db.query(EnlaceDeEstadoDeProyecto).filter(EnlaceDeEstadoDeProyecto.id == enlace_id).first()
+    if enlace is None:
+        raise ErrorConCodigo("enlace_no_encontrado")
+    if enlace.revoked_at is None:
+        enlace.revoked_at, enlace.revoked_by = datetime.now(timezone.utc), getattr(user, "id", None)
+        audit_log(db, user, "PORTAL_SHARE_REVOKED", "portal_share", enlace.id, enlace.project_id,
+                  new_values={"project_id": enlace.project_id})
+        db.commit()
+    return {"ok": True, "id": enlace.id, "revoked_at": enlace.revoked_at}
+
+
+def view_public_project_status(token: str, db: Session) -> dict:
+    from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
+
+    claims = decode_portal_share_claims(token)
+    project_id = (claims or {}).get("project_id")
+    if not project_id or not claims.get("jti"):
+        raise ErrorConCodigo("enlace_invalido")
+    # Sesión de sistema (ruta anónima): la fila se lee por su id y dice la empresa.
+    enlace = db.get(EnlaceDeEstadoDeProyecto, claims["jti"])
+    if (enlace is None or enlace.revoked_at is not None or enlace.project_id != project_id
+            or _aware(enlace.expires_at) <= datetime.now(timezone.utc)):
         raise ErrorConCodigo("enlace_invalido")
     project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
     if not project:

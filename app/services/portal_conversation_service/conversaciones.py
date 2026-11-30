@@ -81,8 +81,13 @@ def list_client_conversations(current_client: ClientUser, db: Session) -> list:
         or_(*participant_filters),
     )
     accessible = current_client.get_project_ids()
+    # 29-11-2026 (revisión multitenant): sin proyectos accesibles, solo las que no
+    # cuelgan de un proyecto. Antes no se filtraba y la lista enseñaba título y
+    # último mensaje de conversaciones de proyectos que el detalle le niega.
     if accessible:
         query = query.filter(or_(PortalConversation.project_id == None, PortalConversation.project_id.in_(accessible)))
+    else:
+        query = query.filter(PortalConversation.project_id == None)
     conversations = [_conversation_out(item, para_cliente=True, client_id=current_client.id) for item in query.order_by(PortalConversation.last_message_at.desc().nullslast(), PortalConversation.created_at.desc()).distinct().all()]
     conversations.extend(_list_legacy_threads_for_client(current_client, db))
     conversations.sort(key=lambda item: item.get("last_message_at") or item.get("created_at") or "", reverse=True)

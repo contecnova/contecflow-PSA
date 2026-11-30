@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, RefreshCw, Upload } from 'lucide-react'
-import { Button, Buscador, Card, Checkbox, FiltrosDeLista, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, Buscador, Card, Checkbox, FiltrosDeLista, Modal, PieDeModal, SelectRico, Tabla, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -54,9 +54,9 @@ export default function CatalogoCert() {
           <div className="cert-acciones">
             <span>{t('cert.validacion_resumen', { m: validacion.marcos, c: validacion.controles, p: validacion.plantillas, d: validacion.documentos })}</span>
             {validacion.errores.length > 0 && <span className="cert-aviso cert-aviso--peligro">{t('cert.validacion_errores', { n: validacion.errores.length })}</span>}
-            <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={sembrar.isPending} onClick={() => sembrar.mutate()}>
+            <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={sembrar.isPending} onClick={() => sembrar.mutate()}>
               {t('cert.sembrar')}</Button>
-            <Button size="sm" variant="secondary" icon={<Upload size={14} />} onClick={() => setImportar(true)}>{t('cert.importar_texto')}</Button>
+            <Button size="sm" variant="secondary" icon={<Upload />} onClick={() => setImportar(true)}>{t('cert.importar_texto')}</Button>
           </div>
           {validacion.errores.length > 0 && <pre className="cert-texto">{validacion.errores.slice(0, 20).join('\n')}</pre>}
         </Card>
@@ -68,7 +68,7 @@ export default function CatalogoCert() {
       </FiltrosDeLista>
       <Checkbox checked={afectados} onChange={setAfectados} label={t('cert.solo_afectados')} />
       <Tabla<Control> etiqueta={t('cert.controles')} filas={controles} cargando={isLoading} ordenable onFila={setAbierto}
-        vacio={{ icono: <BookOpen size={28} />, titulo: t('cert.sin_controles') }}
+        vacio={{ icono: <BookOpen />, titulo: t('cert.sin_controles') }}
         columnas={[
           { key: 'clave_comun', label: t('cert.control'), cabeceraDeFila: true, render: (_v, c) => (
             <div className="cert-celda"><span>{c.titulo}</span><span className="cert-apagado">{c.clave_comun}</span></div>) },
@@ -108,7 +108,7 @@ function FichaControl({ control: c, onClose }: { control: Control; onClose: () =
               ? <span className="cert-texto">{r.texto_oficial}</span> : <span className="cert-apagado">{t('cert.sin_texto_oficial')}</span>) },
             { key: 'afectado', label: t('cert.version'), sortable: false, render: (_v, r) => (r.afectado_por_version
               ? (puede('certificaciones.administrar')
-                ? <Button size="xs" variant="secondary" onClick={() => revisar.mutate(r.id)}>{t('cert.marcar_revisada')}</Button>
+                ? <Button size="sm" variant="secondary" onClick={() => revisar.mutate(r.id)}>{t('cert.marcar_revisada')}</Button>
                 : t('cert.afectado_por_version'))
               : '—') },
           ]} />
@@ -145,10 +145,10 @@ function ImportarTexto({ onClose }: { onClose: () => void }) {
       <div className="u-stack-12">
         <Textarea label={t('cert.licencia_titular')} value={titular} rows={1} onChange={e => setTitular(e.target.value)} />
         <Textarea label={t('cert.contenido_a_importar')} value={texto} rows={12} onChange={e => setTexto(e.target.value)} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!texto.trim()} loading={importar.isPending} onClick={() => importar.mutate()}>{t('cert.importar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

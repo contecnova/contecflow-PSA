@@ -9,6 +9,8 @@
  * emojis/símbolos; botones del kit (antes botones propios); formulario con
  * Input/FormField/DateInput; fechas con fmtDate según idioma (antes ISO).
  * Dentro de la ficha del proyecto (`projectId`) no pinta una segunda cabecera.
+ * 30-11-2026 (gestor documental F5): «Documentos» en cada hito abre su ficha (`FichaDeHito`: resumen y
+ * pestaña Documentos con `/documents/by-milestone/{id}`; no había ficha de hito).
  */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -21,14 +23,15 @@ import type { EstadoDeFacturacionDeHito, HitoDeFacturacion } from '../services/a
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import {
-  AlertTriangle, ArrowRight, CalendarDays, Check, CheckCircle2, Circle, Clock, Flag, FolderKanban,
+  AlertTriangle, ArrowRight, CalendarDays, Check, CheckCircle2, Circle, Clock, Files, Flag, FolderKanban,
   FolderOpen, Inbox, ListTodo, Plus, Receipt, RotateCcw, Send, X, XCircle,
 } from 'lucide-react'
-import { Button, Card, EmptyState, FormField, Input, Modal, Select, Switch, Tabs, useErroresDeCampo, Textarea, SelectorDeContexto } from '../components/ui'
+import { Button, Card, EmptyState, FormField, Input, Modal, PieDeModal, Select, Switch, Tabs, useErroresDeCampo, Textarea, SelectorDeContexto } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import DsBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import DateInput from '../components/ui/DateInput'
+import FichaDeHito from '../components/documentos/FichaDeHito'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useListaDeProyectos } from '../hooks/useListas'
@@ -67,7 +70,7 @@ function RejectModal({ milestone, onClose, onReject }: { milestone: MilestoneIte
   return (
     <Modal open title={t('pagina_mbill.rechazar_milestone')} onClose={onClose} size="sm">
       {milestoneLabel && (
-        <div className="mbill-ref">
+        <div className="ds-card ds-card--compacto mbill-ref">
           {t('pagina_mbill.milestone')}{' '}<strong className="u-text1">{milestoneLabel}</strong>
           {milestone.billing_amount != null && (
             <span className="mbill-ref__importe">· {fmtMoneda(milestone.billing_amount)}</span>
@@ -77,10 +80,10 @@ function RejectModal({ milestone, onClose, onReject }: { milestone: MilestoneIte
       <FormField label={t('milestonebilling.motivo_del_rechazo')}>
         <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder={t('milestonebilling.describe_el_motivo_del_rechazo')} inputClassName="mbill-textarea" />
       </FormField>
-      <div className="mbill-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="danger" icon={<X size={14} />} onClick={() => onReject(reason)} disabled={!reason.trim()}>{t('pagina_mbill.confirmar_rechazo')}</Button>
-      </div>
+        <Button variant="danger" icon={<X />} onClick={() => onReject(reason)} disabled={!reason.trim()}>{t('pagina_mbill.confirmar_rechazo')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -91,6 +94,8 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
   const t = useAppT()
   const toast = useToast()
   const [showReject, setShowReject] = useState(false)
+  // F5 del gestor documental: ficha del hito (resumen y pestaña Documentos).
+  const [ficha, setFicha] = useState(false)
   const [loading, setLoading] = useState<'complete' | 'uncomplete' | 'request' | 'approve' | 'reject' | 'invoice' | null>(null)
 
   const act = async (action: 'complete' | 'uncomplete' | 'request' | 'approve' | 'reject' | 'invoice', payload?: string) => {
@@ -122,12 +127,12 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
             <StatusBadge status={m.billing_status} />
             {m.is_go_live && <DsBadge kind="info" caps={false}>{t('pir.go_live')}</DsBadge>}
             {m.due_date && (
-              <span className="mbill-meta"><CalendarDays size={13} aria-hidden />{fmtDate(m.due_date)}</span>
+              <span className="mbill-meta"><CalendarDays size={14} aria-hidden />{fmtDate(m.due_date)}</span>
             )}
           </div>
           <div className="mbill-hito__nombre">{m.name}</div>
           <div className="mbill-hito__datos">
-            {projectName && <span className="mbill-meta"><FolderOpen size={13} aria-hidden />{projectName}</span>}
+            {projectName && <span className="mbill-meta"><FolderOpen size={14} aria-hidden />{projectName}</span>}
             {m.billing_amount ? (
               <span className="mbill-importe">{fmtMoneda(m.billing_amount)}</span>
             ) : m.billing_pct ? (
@@ -136,13 +141,13 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
           </div>
           {m.rejection_reason && (
             <div className="mbill-aviso mbill-aviso--rechazo">
-              <AlertTriangle size={13} aria-hidden />
+              <AlertTriangle size={14} aria-hidden />
               <span>{t('pagina_mbill.rechazado')}{' '}{m.rejection_reason}</span>
             </div>
           )}
           {m.invoice_id && (
             <div className="mbill-aviso mbill-aviso--factura">
-              <Receipt size={13} aria-hidden />
+              <Receipt size={14} aria-hidden />
               <span>{t('pagina_mbill.factura_generada')}</span>
             </div>
           )}
@@ -150,38 +155,42 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
 
         {/* Acciones según estado */}
         <div className="mbill-hito__acciones">
+          <Button size="sm" variant="ghost" icon={<Files />} onClick={() => setFicha(true)}
+            title={t('documentos.ficha_de_hito', { nombre: m.name })}>
+            {t('documentos.hito_documentos')}
+          </Button>
           {m.billing_status === 'pending' && (
-            <Button size="sm" icon={<Check size={13} />} onClick={() => act('complete')} loading={loading === 'complete'}>
+            <Button size="sm" icon={<Check />} onClick={() => act('complete')} loading={loading === 'complete'}>
               {t('pagina_mbill.marcar_completado')}
             </Button>
           )}
           {m.billing_status === 'completed' && (
             <>
-              <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} onClick={() => act('uncomplete')} loading={loading === 'uncomplete'}>
+              <Button size="sm" variant="ghost" icon={<RotateCcw />} onClick={() => act('uncomplete')} loading={loading === 'uncomplete'}>
                 {t('pagina_mbill.desmarcar')}
               </Button>
-              <Button size="sm" icon={<Send size={13} />} onClick={() => act('request')} loading={loading === 'request'}>
+              <Button size="sm" icon={<Send />} onClick={() => act('request')} loading={loading === 'request'}>
                 {t('milestonebilling.solicitar_aprobacion')}
               </Button>
             </>
           )}
           {m.billing_status === 'pending_approval' && (
             <>
-              <Button size="sm" variant="secondary" icon={<X size={13} />} onClick={() => setShowReject(true)}>
+              <Button size="sm" variant="secondary" icon={<X />} onClick={() => setShowReject(true)}>
                 {t('pagina_mbill.rechazar')}
               </Button>
-              <Button size="sm" icon={<CheckCircle2 size={13} />} onClick={() => act('approve')} loading={loading === 'approve'}>
+              <Button size="sm" icon={<CheckCircle2 />} onClick={() => act('approve')} loading={loading === 'approve'}>
                 {t('pagina_mbill.aprobar')}
               </Button>
             </>
           )}
           {m.billing_status === 'approved' && (
-            <Button size="sm" icon={<Receipt size={13} />} onClick={() => act('invoice')} loading={loading === 'invoice'}>
+            <Button size="sm" icon={<Receipt />} onClick={() => act('invoice')} loading={loading === 'invoice'}>
               {t('pagina_mbill.generar_factura')}
             </Button>
           )}
           {m.billing_status === 'rejected' && (
-            <Button size="sm" icon={<RotateCcw size={13} />} onClick={() => act('complete')} loading={loading === 'complete'}>
+            <Button size="sm" icon={<RotateCcw />} onClick={() => act('complete')} loading={loading === 'complete'}>
               {t('pagina_mbill.re_completar')}
             </Button>
           )}
@@ -194,6 +203,11 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
           onClose={() => setShowReject(false)}
           onReject={reason => act('reject', reason)}
         />
+      )}
+      {ficha && (
+        <FichaDeHito hito={m} proyecto={projectName || null} pestanaInicial="documentos" onClose={() => setFicha(false)}
+          estado={<StatusBadge status={m.billing_status} />}
+          importe={m.billing_amount ? fmtMoneda(m.billing_amount) : m.billing_pct ? `${m.billing_pct}${t('milestonebilling.del_contrato')}` : null} />
       )}
     </Card>
   )
@@ -241,10 +255,10 @@ function NewMilestoneModal({ projectId, onClose, onSave }: { projectId: string; 
         <Switch checked={form.is_go_live} onChange={v => setForm(f => ({ ...f, is_go_live: v }))}
           label={t('pir.go_live_hito')} ayuda={t('pir.go_live_hito_ayuda')} />
       </div>
-      <div className="mbill-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button icon={<Plus size={14} />} onClick={() => mutate()} loading={isPending} disabled={!form.name}>{t('pagina_mbill.crear_milestone')}</Button>
-      </div>
+        <Button icon={<Plus />} onClick={() => mutate()} loading={isPending} disabled={!form.name}>{t('pagina_mbill.crear_milestone')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -281,7 +295,7 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
   }, {})
 
   const botonNuevo = selectedProject && tab === 'project'
-    ? <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('milestonebilling.nuevo_milestone_2')}</Button>
+    ? <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('milestonebilling.nuevo_milestone_2')}</Button>
     : null
 
   const vistaProyecto = (
@@ -296,12 +310,12 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
 
       {!selectedProject ? (
         <Card>
-          <EmptyState icon={<FolderKanban size={28} />} title={t('milestonebilling.selecciona_un_proyecto')} description={t('pagina_mbill.elige_un_proyecto_para_gestionar_sus')} />
+          <EmptyState icon={<FolderKanban />} title={t('milestonebilling.selecciona_un_proyecto')} description={t('pagina_mbill.elige_un_proyecto_para_gestionar_sus')} />
         </Card>
       ) : milestones.length === 0 ? (
         <Card>
-          <EmptyState icon={<Flag size={28} />} title={t('milestonebilling.sin_milestones')} description={t('pagina_mbill.crea_el_primer_milestone_para_empezar')}
-            action={<Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('milestonebilling.nuevo_milestone_2')}</Button>} />
+          <EmptyState icon={<Flag />} title={t('milestonebilling.sin_milestones')} description={t('pagina_mbill.crea_el_primer_milestone_para_empezar')}
+            action={<Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('milestonebilling.nuevo_milestone_2')}</Button>} />
         </Card>
       ) : (
         <>
@@ -348,7 +362,7 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
   return (
     <PageShell>
       <PageHeader
-        icon={<Flag size={18} />}
+        icon={<Flag />}
         title={t('nav.milestone_billing')}
         subtitle={t('milestone_billing.subtitle')}
         actions={botonNuevo}
@@ -371,7 +385,7 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
         {tab === 'dashboard' && (
           dashboard.length === 0 ? (
             <Card>
-              <EmptyState icon={<Inbox size={28} />} title={t('milestonebilling.sin_pendientes')} description={t('pagina_mbill.no_hay_milestones_pendientes_de_accion')} />
+              <EmptyState icon={<Inbox />} title={t('milestonebilling.sin_pendientes')} description={t('pagina_mbill.no_hay_milestones_pendientes_de_accion')} />
             </Card>
           ) : (
             <>

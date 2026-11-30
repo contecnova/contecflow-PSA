@@ -21,7 +21,7 @@ import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { SdCi } from '../../../services/api/tipos-sd'
 import type { InstanciaSw, LineaBase, NodoDeArbol, ProductoSw, ProductoSwIn, ReglaDeLineaBase, VersionSw } from '../../../services/api/cmdbSoftware'
 import type { RawEdge, RawNode } from '../CMDBTopologyGraph'
-import { Button, Checkbox, DateInput, EmptyState, IconButton, Modal, Section, Select, Spinner, StatusBadge, TablaSimple, Tabs, Textarea, Input } from '../../ui'
+import { Button, Checkbox, DateInput, EmptyState, IconButton, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, TablaSimple, Tabs, Textarea, Input } from '../../ui'
 import { BotonFichero, CicloBadge, ListaKv, Opciones, SeveridadBadge, VersionTexto, useAvisoDeImportacion, useErr, useEtiquetaSw, useMetaSw, valorLegible } from './comun'
 import { TablaHallazgos, TablaInstancias } from './tablas'
 import DetalleDeHallazgo from './DetalleDeHallazgo'
@@ -105,7 +105,7 @@ export default function FichaDeSoftware({ id, onClose }: { id: string; onClose: 
           {pestana === 'versiones' && <Versiones producto={p} versiones={f.versions} />}
           {pestana === 'composicion' && <Composicion versiones={f.versions} />}
           {pestana === 'instancias' && <Instancias producto={p} instancias={f.instances} />}
-          {pestana === 'donde' && (f.used_in.length === 0 ? <EmptyState icon={<Layers size={28} />} title={t('sw.no_se_usa_en')} /> : (
+          {pestana === 'donde' && (f.used_in.length === 0 ? <EmptyState icon={<Layers />} title={t('sw.no_se_usa_en')} /> : (
             <TablaSimple etiqueta={t('sw.donde_se_usa')}>
               <thead><tr><th>{t('sw.software')}</th><th>{t('sw.version')}</th><th>{t('sw.version_del_componente')}</th><th>{t('sw.relacion')}</th><th>{t('sw.ciclo_vida')}</th></tr></thead>
               <tbody>{f.used_in.map(u => (
@@ -188,10 +188,10 @@ export function EditarProductoModal({ producto, onClose, onSaved }: { producto: 
           {texto('repository_url', t('sw.repositorio'), 'https://')}
         </div>
         <Textarea label={t('sw.descripcion')} rows={3} value={d.description} onChange={ev => set('description')(ev.target.value)} />
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} disabled={d.name.trim().length < 2} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -235,12 +235,12 @@ function Versiones({ producto, versiones }: { producto: ProductoSw; versiones: V
     <div className="u-stack-12">
       {gestiona && (
         <div className="u-wrap-8">
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ ...versionVacia })}>{t('sw.version_nueva')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setForm({ ...versionVacia })}>{t('sw.version_nueva')}</Button>
           <BotonFichero accept=".json,application/json" icon={<FileUp size={14} />} loading={ciclos.isPending} onFichero={f => ciclos.mutate(f)}>{t('sw.importar_ciclos')}</BotonFichero>
         </div>
       )}
       {gestiona && <div className="u-text3-xs">{t('sw.importar_ciclos_ayuda')}</div>}
-      {versiones.length === 0 ? <EmptyState icon={<Layers size={28} />} title={t('sw.sin_versiones')} /> : (
+      {versiones.length === 0 ? <EmptyState icon={<Layers />} title={t('sw.sin_versiones')} /> : (
         <TablaSimple etiqueta={t('sw.versiones')}>
           <thead><tr><th>{t('sw.version')}</th><th>{t('sw.rama')}</th><th>{t('sw.publicada')}</th><th>{t('sw.fin_soporte')}</th><th>{t('sw.fin_vida')}</th>
             <th>{t('sw.ciclo_vida')}</th><th className="sw-num">{t('sw.col_instancias')}</th><th className="sw-num">{t('sw.componentes')}</th><th className="sw-num">{t('sw.col_hallazgos')}</th>{gestiona && <th><span className="u-sr-only">{t('sw.acciones')}</span></th>}</tr></thead>
@@ -252,8 +252,8 @@ function Versiones({ producto, versiones }: { producto: ProductoSw; versiones: V
               <td><CicloBadge c={v.lifecycle} fecha={v.eol_date} />{v.lifecycle_source && <div className="u-text3-xs">{v.lifecycle_source}</div>}</td>
               <td className="sw-num">{v.instances_count ?? 0}</td><td className="sw-num">{v.components_count ?? 0}</td><td className="sw-num">{v.open_findings ?? 0}</td>
               {gestiona && <td><div className="u-row-center-6">
-                <Button size="xs" variant="ghost" onClick={() => setForm({ id: v.id, version: v.version, cycle: v.cycle ?? '', release_date: v.release_date ?? '', support_end: v.support_end ?? '', eol_date: v.eol_date ?? '', extended_support_end: v.extended_support_end ?? '', is_latest: v.is_latest, notes: v.notes ?? '' })}>{t('sw.editar')}</Button>
-                <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.borrar')} onClick={async () => { if (await confirmar({ message: t('sw.borrar_version_confirmar', { version: v.version }), danger: true })) borrar.mutate(v.id) }}><Trash2 size={14} /></IconButton>
+                <Button size="sm" variant="ghost" onClick={() => setForm({ id: v.id, version: v.version, cycle: v.cycle ?? '', release_date: v.release_date ?? '', support_end: v.support_end ?? '', eol_date: v.eol_date ?? '', extended_support_end: v.extended_support_end ?? '', is_latest: v.is_latest, notes: v.notes ?? '' })}>{t('sw.editar')}</Button>
+                <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.borrar')} onClick={async () => { if (await confirmar({ message: t('sw.borrar_version_confirmar', { version: v.version }), danger: true })) borrar.mutate(v.id) }}><Trash2 /></IconButton>
               </div></td>}
             </tr>
           ))}</tbody>
@@ -271,10 +271,10 @@ function Versiones({ producto, versiones }: { producto: ProductoSw; versiones: V
             </div>
             <Checkbox checked={form.is_latest} onChange={v => setForm({ ...form, is_latest: v })} label={t('sw.es_la_ultima')} />
             <Textarea label={t('sw.notas')} rows={2} value={form.notes} onChange={ev => setForm({ ...form, notes: ev.target.value })} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setForm(null)}>{t('common.cancel')}</Button>
               <Button loading={guardar.isPending} disabled={!form.version.trim()} onClick={() => guardar.mutate(form)}>{t('common.save')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -312,7 +312,7 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
     onSuccess: () => { setNuevo(null); toast.success(t('sw.guardado')); refrescar() }, onError: err,
   })
   const quitar = useMutation({ mutationFn: cmdbSoftwareApi.quitarComponente, onSuccess: refrescar, onError: err })
-  if (versiones.length === 0) return <EmptyState icon={<Layers size={28} />} title={t('sw.sin_versiones')} description={t('sw.composicion_sin_versiones')} />
+  if (versiones.length === 0) return <EmptyState icon={<Layers />} title={t('sw.sin_versiones')} description={t('sw.composicion_sin_versiones')} />
   const a = arbol.data
   return (
     <div className="u-stack-12">
@@ -328,7 +328,7 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
           <div className="u-wrap-8 sw-casillas">
             <Checkbox checked={reemplazar} onChange={setReemplazar} label={t('sw.reemplazar')} />
             <BotonFichero multiple accept=".json,.xml,.txt,.lock,.toml,.mod,.sum,.spdx,.cdx,.zip,application/zip" icon={<FileUp size={14} />} loading={importar.isPending} onFicheros={f => importar.mutate(f)}>{t('sw.importar_sbom')}</BotonFichero>
-            <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setNuevo({ name: '', component_version: '', purl: '', relation: 'library', scope: 'required', direct: true, license_spdx: '' })}>{t('sw.componente_nuevo')}</Button>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setNuevo({ name: '', component_version: '', purl: '', relation: 'library', scope: 'required', direct: true, license_spdx: '' })}>{t('sw.componente_nuevo')}</Button>
           </div>
         </>}
       </div>
@@ -341,7 +341,7 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
             <StatusBadge caps={false}>{t('sw.n_transitivos', { n: a.summary.transitive })}</StatusBadge>
             {a.deployed_on.length > 0 && <span className="u-text3-xs">{t('sw.desplegada_en')}: {a.deployed_on.map(i => i.ci_name ?? i.name).filter(Boolean).join(', ')}</span>}
           </div>
-          {a.tree.length === 0 ? <EmptyState icon={<Layers size={28} />} title={t('sw.sin_componentes')} /> : (
+          {a.tree.length === 0 ? <EmptyState icon={<Layers />} title={t('sw.sin_componentes')} /> : (
             <ul className="sw-arbol" role="tree" aria-label={t('sw.composicion')}>
               {a.tree.map(n => <Nodo key={n.id} n={n} nivel={0} onQuitar={gestiona ? (id, nombre) => { void confirmar({ message: t('sw.quitar_componente_confirmar', { nombre }), danger: true }).then(ok => { if (ok) quitar.mutate(id) }) } : undefined} />)}
             </ul>
@@ -362,10 +362,10 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
               <Input label={t('sw.licencia_spdx')} value={nuevo.license_spdx} onChange={ev => setNuevo({ ...nuevo, license_spdx: ev.target.value })} inputClassName="u-mono" />
             </div>
             <Checkbox checked={nuevo.direct} onChange={v => setNuevo({ ...nuevo, direct: v })} label={t('sw.dependencia_directa')} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setNuevo(null)}>{t('common.cancel')}</Button>
               <Button loading={anadir.isPending} disabled={!nuevo.name.trim() && !nuevo.purl.trim()} onClick={() => anadir.mutate()}>{t('common.save')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -393,7 +393,7 @@ function Nodo({ n, nivel, onQuitar }: { n: NodoDeArbol; nivel: number; onQuitar?
         {!n.license && <StatusBadge caps={false} kind="warning">{t('sw.sin_licencia')}</StatusBadge>}
         <CicloBadge c={n.lifecycle} fecha={n.eol_date} />
         {n.open_findings > 0 && <><StatusBadge kind="danger" caps={false}>{t('sw.n_hallazgos', { n: n.open_findings })}</StatusBadge><SeveridadBadge s={n.worst_severity} /></>}
-        {onQuitar && <IconButton variante="caja" tono="peligro" className="sw-nodo__quitar" ariaLabel={t('sw.quitar_componente')} onClick={() => onQuitar(n.id, n.name ?? '')}><Trash2 size={12} /></IconButton>}
+        {onQuitar && <IconButton variante="caja" tono="peligro" className="sw-nodo__quitar" ariaLabel={t('sw.quitar_componente')} onClick={() => onQuitar(n.id, n.name ?? '')}><Trash2 /></IconButton>}
       </div>
       {n.license_issue && <div className="u-text3-xs sw-nodo__aviso">{e('familia', n.license_issue.family)} · {e('motivo_lic', n.license_issue.reason)}</div>}
       {hijos && abierto && <ul role="group">{n.children.map(h => <Nodo key={h.id} n={h} nivel={nivel + 1} onQuitar={onQuitar} />)}</ul>}
@@ -410,8 +410,8 @@ function Instancias({ producto, instancias }: { producto: ProductoSw; instancias
   const [editando, setEditando] = useState<InstanciaSw | 'nueva' | null>(null)
   return (
     <div className="u-stack-12">
-      {puede('software.gestionar') && <div><Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('sw.instancia_nueva')}</Button></div>}
-      {instancias.length === 0 ? <EmptyState icon={<Layers size={28} />} title={t('sw.sin_instancias')} /> : (
+      {puede('software.gestionar') && <div><Button size="sm" icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sw.instancia_nueva')}</Button></div>}
+      {instancias.length === 0 ? <EmptyState icon={<Layers />} title={t('sw.sin_instancias')} /> : (
         <TablaInstancias instancias={instancias} onAbrir={puede('software.gestionar') ? i => setEditando(i) : undefined} />
       )}
       {editando && <InstanciaModal inicial={editando === 'nueva' ? null : editando} productId={producto.id}
@@ -550,7 +550,7 @@ function RelacionesDeInstancia({ instancia, relaciones, onCambio, cis }: { insta
   const quitar = useMutation({ mutationFn: cmdbSoftwareApi.quitarRelacion, onSuccess: hecho, onError: err })
   return (
     <div className="u-stack-12">
-      {relaciones.length === 0 ? <EmptyState icon={<Link2 size={28} />} title={t('sw.sin_relaciones')} /> : (
+      {relaciones.length === 0 ? <EmptyState icon={<Link2 />} title={t('sw.sin_relaciones')} /> : (
         <ul className="sdm-list">{relaciones.map(r => (
           <li key={r.id} className="sdm-list__item">
             <div className="u-flex1-min0">{e('rel', r.relation_type)} <strong>{r.target_instance_id ? nombreInst(r.target_instance_id) : nombreCi(r.target_ci_id)}</strong>
@@ -570,7 +570,7 @@ function RelacionesDeInstancia({ instancia, relaciones, onCambio, cis }: { insta
               {cis.map(c => <option key={c.id} value={`ci:${c.id}`}>{c.name}</option>)}
             </optgroup>
           </Select>
-        <div><Button icon={<Plus size={14} />} disabled={!destino} loading={crear.isPending} onClick={() => crear.mutate()}>{t('sw.anadir_relacion')}</Button></div>
+        <div><Button icon={<Plus />} disabled={!destino} loading={crear.isPending} onClick={() => crear.mutate()}>{t('sw.anadir_relacion')}</Button></div>
       </div>
     </div>
   )
@@ -585,7 +585,7 @@ function VulnsDelProducto({ productId }: { productId: string }) {
   if (isLoading) return <Spinner />
   return (
     <>
-      {(data?.items ?? []).length === 0 ? <EmptyState icon={<ShieldCheck size={28} />} title={t('sw.sin_hallazgos')} /> : <TablaHallazgos hallazgos={data?.items ?? []} onAbrir={h => setAbierto(h.id)} />}
+      {(data?.items ?? []).length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('sw.sin_hallazgos')} /> : <TablaHallazgos hallazgos={data?.items ?? []} onAbrir={h => setAbierto(h.id)} />}
       {abierto && <DetalleDeHallazgo id={abierto} onClose={() => setAbierto(null)} />}
     </>
   )
@@ -606,7 +606,7 @@ function Licencias({ producto, licencias }: { producto: ProductoSw; licencias: {
   return (
     <div className="u-stack-12">
       <div className="u-text3-xs">{t('sw.licencias_ayuda')}</div>
-      {licencias.length === 0 ? <EmptyState icon={<Link2 size={28} />} title={t('sw.sin_licencias')} /> : (
+      {licencias.length === 0 ? <EmptyState icon={<Link2 />} title={t('sw.sin_licencias')} /> : (
         <TablaSimple etiqueta={t('sw.licencias')}>
           <thead><tr><th>{t('sw.col_nombre')}</th><th>{t('sw.edicion')}</th><th>{t('sw.tipo')}</th><th>{t('sw.estado')}</th><th className="sw-num">{t('sw.puestos')}</th><th>{t('sw.caduca')}</th>{gestiona && <th><span className="u-sr-only">{t('sw.acciones')}</span></th>}</tr></thead>
           <tbody>{licencias.map(l => (
@@ -624,7 +624,7 @@ function Licencias({ producto, licencias }: { producto: ProductoSw; licencias: {
               <option value="">{t('sw.elige_licencia')}</option>
               {(todas.data ?? []).filter(l => !ya.has(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}{l.version ? ` ${l.version}` : ''}</option>)}
             </Select>
-          <div><Button icon={<Link2 size={14} />} disabled={!elegida} loading={vincular.isPending} onClick={() => vincular.mutate()}>{t('sw.vincular')}</Button></div>
+          <div><Button icon={<Link2 />} disabled={!elegida} loading={vincular.isPending} onClick={() => vincular.mutate()}>{t('sw.vincular')}</Button></div>
         </div>
       )}
     </div>
@@ -657,8 +657,8 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
   return (
     <div className="u-stack-12">
       <div className="u-text3-xs">{t('sw.lineas_base_ayuda')}</div>
-      {gestiona && <div><Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ name: '', environment: '', rules: [{ key: '', op: 'eq', value: '', severity: 'medium' }] })}>{t('sw.linea_base_nueva')}</Button></div>}
-      {lineas.length === 0 ? <EmptyState icon={<ShieldCheck size={28} />} title={t('sw.sin_lineas_base')} /> : (
+      {gestiona && <div><Button size="sm" icon={<Plus />} onClick={() => setForm({ name: '', environment: '', rules: [{ key: '', op: 'eq', value: '', severity: 'medium' }] })}>{t('sw.linea_base_nueva')}</Button></div>}
+      {lineas.length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('sw.sin_lineas_base')} /> : (
         <ul className="sdm-list">{lineas.map(l => (
           <li key={l.id} className="sdm-list__item">
             <div className="u-flex1-min0 u-stack-6">
@@ -671,9 +671,9 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
               ))}</ul>
             </div>
             <div className="u-actions-8">
-              {puede('software.aprobar') && !l.approved_at && <Button size="xs" variant="secondary" loading={aprobar.isPending} onClick={() => aprobar.mutate(l.id)}>{t('sw.aprobar')}</Button>}
-              {gestiona && <Button size="xs" variant="ghost" onClick={() => setForm({ id: l.id, name: l.name, environment: l.environment ?? '', rules: l.rules.map(r => ({ ...r })) })}>{t('sw.editar')}</Button>}
-              {gestiona && <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.borrar')} onClick={async () => { if (await confirmar({ message: t('sw.borrar_linea_base_confirmar', { nombre: l.name }), danger: true })) borrar.mutate(l.id) }}><Trash2 size={14} /></IconButton>}
+              {puede('software.aprobar') && !l.approved_at && <Button size="sm" variant="secondary" loading={aprobar.isPending} onClick={() => aprobar.mutate(l.id)}>{t('sw.aprobar')}</Button>}
+              {gestiona && <Button size="sm" variant="ghost" onClick={() => setForm({ id: l.id, name: l.name, environment: l.environment ?? '', rules: l.rules.map(r => ({ ...r })) })}>{t('sw.editar')}</Button>}
+              {gestiona && <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.borrar')} onClick={async () => { if (await confirmar({ message: t('sw.borrar_linea_base_confirmar', { nombre: l.name }), danger: true })) borrar.mutate(l.id) }}><Trash2 /></IconButton>}
             </div>
           </li>
         ))}</ul>
@@ -694,15 +694,15 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
                 <Input aria-label={t('sw.valor')} placeholder={t('sw.valor')} value={r.value == null ? '' : typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)} disabled={r.op === 'present' || r.op === 'absent'} onChange={ev => cambiarRegla(i, { value: ev.target.value })} inputClassName="u-mono" />
                 <Select suelto placeholder={false} aria-label={t('sw.severidad')} value={r.severity} onChange={ev => cambiarRegla(i, { severity: ev.target.value })}>
                   {['critical', 'high', 'medium', 'low'].map(s => <option key={s} value={s}>{e('sev', s)}</option>)}</Select>
-                <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.quitar_regla')} onClick={() => setForm({ ...form, rules: form.rules.filter((_, j) => j !== i) })}><Trash2 size={14} /></IconButton>
+                <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.quitar_regla')} onClick={() => setForm({ ...form, rules: form.rules.filter((_, j) => j !== i) })}><Trash2 /></IconButton>
               </div>
             ))}
-            <div><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setForm({ ...form, rules: [...form.rules, { key: '', op: 'eq', value: '', severity: 'medium' }] })}>{t('sw.anadir_regla')}</Button></div>
+            <div><Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setForm({ ...form, rules: [...form.rules, { key: '', op: 'eq', value: '', severity: 'medium' }] })}>{t('sw.anadir_regla')}</Button></div>
             <div className="u-text3-xs">{t('sw.reglas_ayuda')}</div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setForm(null)}>{t('common.cancel')}</Button>
               <Button loading={guardar.isPending} disabled={!form.name.trim() || !form.rules.some(r => r.key.trim())} onClick={() => guardar.mutate(form)}>{t('common.save')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

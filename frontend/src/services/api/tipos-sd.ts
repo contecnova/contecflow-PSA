@@ -196,9 +196,6 @@ export type SdSugerenciaIA = {
   ai_error: string | null
   kb_matches: { id: string; number: string; title: string; summary?: string | null }[]
   canned_matches: { id: string; title: string; body: string; [extra: string]: unknown }[]
-  documents: { document_id: string; title: string; snippet: string }[]
-  documents_configured: boolean
-  documents_error: string | null
 }
 
 // ── Problemas y KEDB ───────────────────────────────────────────────────────

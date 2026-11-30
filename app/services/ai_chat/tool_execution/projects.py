@@ -57,9 +57,42 @@ def _search_projects(tool_input, db, user, now, is_financial_role):
                           } for p in projects]}
 
 
+#: Cifras del resumen que salen del catálogo del motor (F4, 29-11-2026): clave del resumen →
+#: (métrica, filtros). Las horas son las de la semana en curso (lunes a hoy).
+_CIFRAS_DEL_RESUMEN = {
+    "active_projects": ("proyectos_activos", []),
+    "open_tickets": ("tickets_abiertos", []),
+    "hours_this_week": ("horas_imputadas", []),
+}
+
+
 def _get_dashboard_summary(tool_input, db, user, now, is_financial_role):
+    # F4 del motor analítico: los totales (proyectos activos, tickets sin cerrar, horas de la
+    # semana y pipeline ponderado) son las métricas del catálogo, la misma cifra que BI, cada
+    # una con su recibo en `cifras`. El detalle (listas) sigue siendo el contexto operativo.
+    from datetime import timedelta
+    from app.models.pipeline import ETAPAS_ABIERTAS
+    from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, valor_unico
     ctx = build_tenant_context(db, user)
-    return {"ok": True, "data": ctx}
+    lunes = (now.date() - timedelta(days=now.weekday())).isoformat()
+    pedidas = dict(_CIFRAS_DEL_RESUMEN)
+    if not (ctx.get("context_scope") or {}).get("financial_data_restricted"):
+        pedidas["pipeline_weighted"] = ("pipeline_ponderado",
+                                        [{"columna": "etapa", "op": "in", "valores": list(ETAPAS_ABIERTAS)}])
+    cifras = {}
+    for nombre, (clave, filtros) in pedidas.items():
+        desde = lunes if nombre == "hours_this_week" else None
+        r, sin_catalogo = cifra_del_catalogo(db, user, clave, filtros=filtros, desde=desde,
+                                             hasta=now.date().isoformat() if desde else None,
+                                             pregunta=f"nexus: get_dashboard_summary {nombre}")
+        if r is None:
+            cifras[nombre] = sin_catalogo
+            continue
+        valor = valor_unico(r)
+        cifras[nombre] = {"valor": valor, **origen_de(r)}
+        if nombre in ctx and valor is not None:
+            ctx[nombre] = round(valor, 1) if nombre == "hours_this_week" else int(valor)
+    return {"ok": True, "data": ctx, "cifras": cifras}
 
 
 def _get_budget_status(tool_input, db, user, now, is_financial_role):
@@ -72,12 +105,24 @@ def _get_budget_status(tool_input, db, user, now, is_financial_role):
         ).limit(30).all()
     result = []
     project_ids = [p.id for p in projects]
-    hours_by_project = {
-        pid: hrs for pid, hrs in
-        db.query(Imputation.project_id, func.sum(Imputation.hours))
-          .filter(Imputation.project_id.in_(project_ids))
-          .group_by(Imputation.project_id).all()
-    }
+    # F4 del motor analítico (29-11-2026): las horas son la métrica `horas_imputadas` del
+    # catálogo por proyecto (la cifra de BI, auditada y con recibo); si el catálogo no la
+    # sirve, la suma operativa de siempre y `origen` dice por qué.
+    from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, por_clave
+    r, sin_catalogo = (None, None) if not project_ids else cifra_del_catalogo(
+        db, user, "horas_imputadas", dimensiones=["proyecto_id"],
+        filtros=[{"columna": "proyecto_id", "op": "in", "valores": project_ids}],
+        pregunta="nexus: get_budget_status")
+    if r is not None:
+        hours_by_project, origen = por_clave(r), origen_de(r)
+    else:
+        hours_by_project = {
+            pid: hrs for pid, hrs in
+            db.query(Imputation.project_id, func.sum(Imputation.hours))
+              .filter(Imputation.project_id.in_(project_ids))
+              .group_by(Imputation.project_id).all()
+        }
+        origen = sin_catalogo
     from app.services.gastos_avanzados import totales_por_proyecto
     expenses_by_project = totales_por_proyecto(db, project_ids)
     for p in projects:
@@ -92,7 +137,7 @@ def _get_budget_status(tool_input, db, user, now, is_financial_role):
             "expenses_approved": round(expenses_total, 2),
             "status": p.status,
         })
-    return {"budget_status": result}
+    return {"budget_status": result, "hours_origen": origen}
 
 
 def _update_project_status(tool_input, db, user, now, is_financial_role):

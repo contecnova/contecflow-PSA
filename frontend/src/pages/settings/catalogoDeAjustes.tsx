@@ -69,18 +69,18 @@ const FlujosDeAprobacion = lazy(() => import('../ApprovalsPage').then(m => {
 }))
 
 export const GRUPOS_DE_AJUSTES: GrupoDeAjustes[] = [
-  { id: 'empresa', icono: <Building2 size={15} /> },
-  { id: 'personas', icono: <Users size={15} /> },
-  { id: 'proyectos', icono: <FolderKanban size={15} /> },
-  { id: 'servicedesk', icono: <LifeBuoy size={15} /> },
-  { id: 'finanzas', icono: <Wallet size={15} /> },
-  { id: 'aprobaciones', icono: <Scale size={15} /> },
-  { id: 'ia', icono: <Brain size={15} /> },
-  { id: 'integraciones', icono: <Plug size={15} /> },
-  { id: 'seguridad', icono: <ShieldCheck size={15} /> },
-  { id: 'portal', icono: <Globe size={15} /> },
-  { id: 'alertas', icono: <Bell size={15} /> },
-  { id: 'sistema', icono: <Server size={15} /> },
+  { id: 'empresa', icono: <Building2 size={16} /> },
+  { id: 'personas', icono: <Users size={16} /> },
+  { id: 'proyectos', icono: <FolderKanban size={16} /> },
+  { id: 'servicedesk', icono: <LifeBuoy size={16} /> },
+  { id: 'finanzas', icono: <Wallet size={16} /> },
+  { id: 'aprobaciones', icono: <Scale size={16} /> },
+  { id: 'ia', icono: <Brain size={16} /> },
+  { id: 'integraciones', icono: <Plug size={16} /> },
+  { id: 'seguridad', icono: <ShieldCheck size={16} /> },
+  { id: 'portal', icono: <Globe size={16} /> },
+  { id: 'alertas', icono: <Bell size={16} /> },
+  { id: 'sistema', icono: <Server size={16} /> },
 ]
 
 export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
@@ -92,6 +92,9 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   { id: 'depts', grupo: 'empresa', capacidad: 'personas.config', componente: seccionDe('DepartmentsSection') },
   { id: 'numbering', grupo: 'empresa', capacidad: ADMIN, componente: seccionDe('NumberingSection') },
   { id: 'organizations', grupo: 'empresa', capacidad: 'plataforma.empresas', rutaAntigua: '/organizations', componente: pagina(() => import('../OrganizationsPage')) },
+  // 30-11-2026 (gestor documental F3, docs/DOCUMENTOS.md §25): tipos documentales con sus metadatos, retención y
+  // disposición, tipo por defecto de cada carpeta y ajustes de papelera y clasificación.
+  { id: 'documentos', grupo: 'empresa', capacidad: 'documentos.gestionar', envolver: true, componente: pagina(() => import('../../components/documentos/ConfigDocumentos')) },
 
   // Personas y jornada
   { id: 'users', grupo: 'personas', capacidad: 'personas.config', componente: seccionDe('UsersSection') },

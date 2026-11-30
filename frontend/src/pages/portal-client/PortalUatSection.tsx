@@ -8,6 +8,7 @@ import { CLIENT_API, useErrorDelPortal, useLang } from './portalClientContext'
 import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalBadge, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { StatusBadge, type UatSession } from './PortalAdvancedComun'
+import { Cargando } from '../../components/ui'
 
 // ════════════════════════════════════════════════════════════════════════════
 // PortalUAT
@@ -72,7 +73,7 @@ export function PortalUAT() {
             { label: selected.title },
           ]}
           actions={
-            <PortalButton variant="secondary" size="sm" icon={<ArrowLeft size={13} />}
+            <PortalButton variant="secondary" size="sm" icon={<ArrowLeft />}
               onClick={() => setSelected(null)}>{traducir('chat.back')}</PortalButton>
           }
         />
@@ -85,12 +86,12 @@ export function PortalUAT() {
                 {selected.test_environment && !/^https?:/i.test(selected.test_environment.trim()) && <span className="poadse-row-2">{selected.test_environment}</span>}
                 {selected.test_environment && /^https?:/i.test(selected.test_environment.trim()) && isSafeUrl(selected.test_environment) && (
                   <a href={sanitizeUrl(selected.test_environment)} target="_blank" rel="noopener noreferrer" className="poadse-row-2">
-                    <ExternalLink size={13} /> {traducir('portaladvanced.abrir_entorno')}
+                    <ExternalLink size={14} /> {traducir('portaladvanced.abrir_entorno')}
                   </a>
                 )}
                 {selected.test_credentials && (
                   <div className="poadse-row-3">
-                    <Key size={13} /> {selected.test_credentials}
+                    <Key size={14} /> {selected.test_credentials}
                   </div>
                 )}
               </div>
@@ -106,8 +107,8 @@ export function PortalUAT() {
                 <PortalCard key={tc.id}>
                   <div className="u-mb-10">
                     <div className="poadse-box-2">{tc.title}</div>
-                    {tc.steps && <div className="poadse-box-3 poadse-con-icono"><ClipboardList size={13} aria-hidden="true" /><span>{tc.steps}</span></div>}
-                    {tc.expected_result && <div className="poadse-txt-1 poadse-con-icono"><CheckCircle2 size={13} aria-hidden="true" /><span>{tc.expected_result}</span></div>}
+                    {tc.steps && <div className="poadse-box-3 poadse-con-icono"><ClipboardList size={14} aria-hidden="true" /><span>{tc.steps}</span></div>}
+                    {tc.expected_result && <div className="poadse-txt-1 poadse-con-icono"><CheckCircle2 size={14} aria-hidden="true" /><span>{tc.expected_result}</span></div>}
                   </div>
                   <div className="u-row-8">
                     {[
@@ -130,7 +131,7 @@ export function PortalUAT() {
             <div className="poadse-box-1">{traducir('client_portal.uat_issues_title')}</div>
             <div className="u-stack-8">
               {selected.issues.map(issue => (
-                <PortalCard key={issue.id} padding={14}>
+                <PortalCard key={issue.id} tamano="compacto">
                   <div className="poadse-row-4">
                     <div>
                       <div className="u-sm-700">{issue.title}</div>
@@ -151,16 +152,16 @@ export function PortalUAT() {
         </PortalCard>
 
         <div className="u-wrap-10">
-          <PortalButton variant="secondary" icon={<Bug size={14} />} onClick={() => setReportingIssue(true)}>
+          <PortalButton variant="secondary" icon={<Bug />} onClick={() => setReportingIssue(true)}>
             {traducir('portaladvanced.reportar_incidencia')}
           </PortalButton>
           {selected.status !== 'passed' && selected.status !== 'failed' && (
             <>
-              <PortalButton variant="danger" icon={<XCircle size={14} />}
+              <PortalButton variant="danger" icon={<XCircle />}
                 onClick={() => submitResult(selected.id, 'failed')} loading={submitting}>
                 {traducir('aus.rechazar')}
               </PortalButton>
-              <PortalButton variant="primary" icon={<CheckCircle2 size={14} />}
+              <PortalButton variant="primary" icon={<CheckCircle2 />}
                 onClick={() => submitResult(selected.id, hasFailure ? 'conditional' : 'passed')}
                 loading={submitting}>
                 {hasFailure ? t('pas_approve_with_notes') : t('pas_approve')}
@@ -220,7 +221,7 @@ export function PortalUAT() {
       />
 
       {isLoading ? (
-        <div className="poadse-box-5">{traducir('common.loading')}</div>
+        <Cargando />
       ) : sessions.length === 0 ? (
         <PortalEmpty icon={FlaskConical}
           title={traducir('portaladvanced.no_hay_sesiones_uat')}

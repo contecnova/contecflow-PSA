@@ -3,20 +3,36 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 # Devuelve un query filtrable y el total para paginación
-def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None):
-    q = db.query(Document).filter(Document.is_archived == is_archived)
+def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
+                    carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None):
+    # Gestor documental F1 (30-11-2026): lo de la papelera no se lista aquí (`/documents/papelera`).
+    q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None))
+    if carpeta_id:
+        q = q.filter(Document.carpeta_id == carpeta_id)
+    if tipo_id:
+        q = q.filter(Document.tipo_id == tipo_id)
+    if clasificacion:
+        q = q.filter(Document.clasificacion == clasificacion)
     # Tarea #25: los documentos de ausencias (partes médicos…) no salen en el
     # repositorio general; se ven en su ausencia, con su control de acceso.
     from app.models.ausencias import DocumentoDeAusencia
     q = q.filter(~Document.id.in_(db.query(DocumentoDeAusencia.document_id)))
     if category:
-        q = q.filter(Document.category == category)
+        # F5 (§27.6): la categoría es la clave del tipo documental.
+        from app.services.documentos.tipos import de_la_categoria
+        q = q.filter(de_la_categoria(category))
+    # Gestor documental F4 (D13): las lecturas por ficha van por `documentos_enlaces`.
+    from app.services.documentos.enlaces import de_la_ficha
     if project_id:
-        q = q.filter(Document.project_id == project_id)
+        q = q.filter(de_la_ficha("project", project_id))
     if task_id:
-        q = q.filter(Document.task_id == task_id)
+        q = q.filter(de_la_ficha("task", task_id))
     if ticket_id:
-        q = q.filter(Document.ticket_id == ticket_id)
+        q = q.filter(de_la_ficha("ticket", ticket_id))
+    if client_id:
+        q = q.filter(de_la_ficha("client", client_id))
+    if milestone_id:
+        q = q.filter(de_la_ficha("milestone", milestone_id))
     if tags:
         # Auditoria 2026-11: se aceptaba y se ignoraba. Coma = cualquiera de las etiquetas.
         nombres = [t.strip() for t in str(tags).split(",") if t.strip()]
@@ -27,8 +43,12 @@ def query_documents(db: Session, current_user, category=None, tags=None, search=
         from app.services.service_desk.ticket_query_service import escapar_like
         patron = f"%{escapar_like(search)}%"
         q = q.filter(or_(Document.title.ilike(patron, escape="\\"), Document.description.ilike(patron, escape="\\")))
-    if current_user.role != UserRole.admin:
-        q = q.filter(or_(Document.created_by == current_user.id, Document.permissions.any(DocumentPermission.user_id == current_user.id)))
+    # Gestor documental F1 (30-11-2026): la regla única de lectura (autor, concesión del documento,
+    # herencia de carpeta con excepciones, dirección y proyecto salvo «restringido»), en SQL.
+    # Antes: dirección todo; el resto, lo suyo y lo concedido a su persona (ni rol, ni
+    # departamento, ni proyecto: la lista y la ficha no coincidían).
+    from app.services.documentos.permisos import legibles
+    q = q.filter(legibles(db, current_user))
     # M82 (auditoría 22-11-2026): la empresa es la del documento (`organization_id`),
     # la misma regla que al abrir uno (`get_document_or_404`); antes el listado la
     # deducía del autor o de cualquiera con permiso y no coincidía con el acceso.
@@ -46,13 +66,30 @@ def _reserva_vigente(doc):
     return vigente(doc)
 
 
+def _del_gestor(doc, m=None) -> dict:
+    from app.services.documentos.servicio import resumen_para_lista
+    return resumen_para_lista(doc, m)
+
+
+def _categoria(doc):
+    """F5 (§27.6): la categoría de la API de siempre, desde la clave del tipo documental."""
+    from app.services.documentos.tipos import categoria_de
+    return categoria_de(doc)
+
+
+def _fichas(doc) -> dict:
+    """F5 (§27.6): `project_id`, `client_id`, … de la API de siempre, desde los enlaces (D13)."""
+    from app.services.documentos.enlaces import fichas_de
+    return fichas_de(doc)
+
+
 # Serializador compacto para listados
-def serialize_doc_list_item(doc):
+def serialize_doc_list_item(doc, m=None):
     latest = doc.versions[0] if doc.versions else None
     return {
         "id": doc.id,
         "title": doc.title,
-        "category": doc.category,
+        "category": _categoria(doc),
         "requires_approval": doc.requires_approval,
         "approval_status": doc.approval_status,
         "is_archived": doc.is_archived,
@@ -61,6 +98,8 @@ def serialize_doc_list_item(doc):
         "tags": [t.tag_name for t in doc.tags],
         "version_count": len(doc.versions),
         "checkout": _reserva_vigente(doc),
+        # Gestor documental F1: carpeta, tipo, clasificación, metadatos y versión vigente.
+        **_del_gestor(doc, m),
         "latest_version": {
             "id": latest.id,
             "version_num": latest.version_num,
@@ -71,6 +110,7 @@ def serialize_doc_list_item(doc):
             "uploader_id": latest.created_by,
             "uploader_name": latest.uploader.full_name if latest.uploader else "Unknown",
             "created_at": latest.created_at,
+            "estado": latest.estado,
         } if latest else None,
     }
 
@@ -138,10 +178,12 @@ def _de_la_empresa(db, q, current_user):
 def _validar_vinculos(db, current_user, **ids) -> None:
     """M82: proyecto, cliente, tarea y ticket vinculados existen y son de la empresa."""
     from app.models.clients import Client
+    from app.models.financial import ProjectMilestone
     from app.models.project import Project
     from app.models.service_desk import Ticket
     from app.models.task import Task
-    modelos = {"project_id": Project, "client_id": Client, "task_id": Task, "ticket_id": Ticket}
+    modelos = {"project_id": Project, "client_id": Client, "task_id": Task, "ticket_id": Ticket,
+               "milestone_id": ProjectMilestone}
     org = getattr(current_user, "organization_id", None)
     for campo, valor in ids.items():
         if not valor or campo not in modelos:
@@ -151,10 +193,13 @@ def _validar_vinculos(db, current_user, **ids) -> None:
         if org and not getattr(current_user, "is_superadmin", False) and hasattr(m, "organization_id"):
             q = q.filter(m.organization_id == org)
         if q.first() is None:
-            raise error(404, "no_encontrado", detail=f"{campo} not found", que=campo.replace("_id", ""))
+            # F5: el nombre de la ficha, el que la interfaz traduce (`proyecto`, `hito`, …).
+            from app.services.documentos.enlaces import FK_A_ENTIDAD, QUE
+            raise error(404, "no_encontrado", detail=f"{campo} not found",
+                        que=QUE.get(FK_A_ENTIDAD.get(campo, ""), campo.replace("_id", "")))
 
 
-def get_document_or_404(db, doc_id: str, current_user=None):
+def get_document_or_404(db, doc_id: str, current_user=None, *, incluir_papelera: bool = False):
     """Fetch a document by id.
 
     Audit #62: when current_user is supplied and is NOT a superadmin, the
@@ -163,6 +208,9 @@ def get_document_or_404(db, doc_id: str, current_user=None):
     attempts to avoid leaking existence.
     """
     q = _de_la_empresa(db, db.query(Document).filter(Document.id == doc_id), current_user)
+    if not incluir_papelera:
+        # Gestor documental F1: lo que está en la papelera solo se ve desde la papelera.
+        q = q.filter(Document.eliminado_en.is_(None))
     doc = q.first()
     if not doc:
         raise error(404, "no_encontrado", detail="Document not found", que="documento")
@@ -219,6 +267,10 @@ def _nivel_concedido(doc, user) -> int:
                   else permiso.expires_at.replace(tzinfo=timezone.utc))
         if caduca and caduca < ahora:
             continue
+        if getattr(permiso, "team", None):
+            continue    # el equipo lo resuelve `documentos.permisos` (con sesión)
+        if getattr(permiso, "denegar", False):
+            return -1   # gestor documental F1: la excepción gana
 
         mejor = max(mejor, _NIVELES.index(permiso.access_level))
     return mejor
@@ -237,18 +289,18 @@ def check_document_access(doc, user, required_level=None) -> None:
         if de_ausencia:
             return
         raise error(403, "documento_acceso_insuficiente", detail="Insufficient access level to this document")
-    if user.role == UserRole.admin:
-        return
-    if doc.created_by == user.id:
-        return
-    if doc.project:
-        is_member = any(m.user_id == user.id for m in doc.project.members)
-        if is_member and required_level == DocumentAccessLevel.viewer:
+    if sesion is None:
+        # Sin sesión no se puede heredar de la carpeta: la regla de antes (autor, dirección,
+        # concesión directa), que nunca da más que la completa.
+        if doc.created_by == user.id or user.role == UserRole.admin:
             return
-
-    if _nivel_concedido(doc, user) >= _NIVELES.index(required_level):
-        return
-    raise error(403, "documento_acceso_insuficiente", detail="Insufficient access level to this document")
+        if _nivel_concedido(doc, user) >= _NIVELES.index(required_level):
+            return
+        raise error(403, "documento_acceso_insuficiente", detail="Insufficient access level to this document")
+    # Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md §3): herencia por carpeta, excepciones
+    # (denegar), clasificación «restringido» y equipo como sujeto. Misma regla que el listado.
+    from app.services.documentos.permisos import exigir_documento
+    exigir_documento(sesion, user, doc, required_level)
 
 
 # ── Serialization ─────────────────────────────────────────────────────────────
@@ -284,12 +336,15 @@ def serialize_document(db, doc, user, generate_s3_urls: bool = True):
             change_note=v.change_note, uploader_id=v.created_by,
             uploader_name=v.uploader.full_name if v.uploader else "Unknown",
             created_at=v.created_at, download_url=s3_url, s3_url=s3_url,
+            estado=v.estado, vigente_desde=v.vigente_desde, huella=v.huella,
         ))
     db.commit()
+    from app.services.documentos.permisos import mapa as _mapa
+    gestor = _del_gestor(doc, _mapa(db, user, org=doc.organization_id))
     return DocumentOut(
+        **gestor,
         id=doc.id, title=doc.title, description=doc.description,
-        category=doc.category, project_id=doc.project_id, client_id=doc.client_id,
-        milestone_id=doc.milestone_id, requires_approval=doc.requires_approval,
+        category=_categoria(doc), **_fichas(doc), requires_approval=doc.requires_approval,
         approval_status=doc.approval_status, is_archived=doc.is_archived,
         created_by=doc.created_by,
         created_by_name=doc.creator.full_name if doc.creator else "Unknown",
@@ -306,6 +361,7 @@ def serialize_document(db, doc, user, generate_s3_urls: bool = True):
             user_name=(p.user.full_name if p.user else None),
             role=p.role,
             department=p.department,
+            team=p.team, denegar=bool(p.denegar),
             access_level=p.access_level,
             granted_by_name=p.grantor.full_name if p.grantor else None,
             granted_at=p.granted_at, expires_at=p.expires_at,
@@ -700,12 +756,13 @@ def _auto_create_approval_request(db, doc, current_user):
 
     Returns the created ApprovalRequest id, or None if no workflow is configured.
     """
-    from app.services.approval_engine import find_document_workflow
     from app.models.billing_reports import ApprovalRequest as ARModel
     import uuid as _uuid
 
-    category = doc.category.value if hasattr(doc.category, 'value') else str(doc.category)
-    wf = find_document_workflow(db, category)
+    # Gestor documental F1: el flujo del tipo documental o, si no tiene, el de su clave (que
+    # para los 8 tipos sembrados es la categoría de siempre).
+    from app.services.documentos.versiones import flujo_para
+    wf = flujo_para(db, doc)
     if not wf:
         return None
 
@@ -740,23 +797,70 @@ def _auto_create_approval_request(db, doc, current_user):
     return ar.id
 
 
+# ── Gestor documental F1: carpeta, tipo, metadatos, clasificación y enlaces al crear ──
+
+def _ubicar(db, doc, current_user, *, categoria=None, fichas=None, carpeta_id=None, tipo_id=None, metadatos=None,
+            clasificacion=None) -> None:
+    """Coloca un documento recién creado en el gestor (docs/DOCUMENTOS.md §2).
+
+    Sin carpeta: la de su proyecto, la de su cliente o la raíz (como antes, sin pedir permiso
+    de carpeta: el autor es su administrador). Con carpeta: hay que poder editarla. Sin tipo: el
+    por defecto de la carpeta o el de su `categoria` de siempre. Las `fichas` de la API de siempre
+    (`{"project_id": …, "client_id": …}`) se guardan como enlaces en `documentos_enlaces` (D13; F5,
+    §27.6: aquí, ya no el modelo) y el alta, con ellas, queda en la auditoría encadenada.
+    """
+    from app.services.documentos import carpetas, enlaces, tipos
+    from app.services.documentos.comun import auditar, empresa_de, tiene_capacidad, validar_clasificacion
+    from app.services.documentos.permisos import exigir_carpeta
+    org = doc.organization_id or empresa_de(db, current_user)
+    fichas = {k: v for k, v in (fichas or {}).items() if v}
+    enlaces.asegurar_fichas(db, doc, current_user, **fichas)
+    if carpeta_id:
+        carpeta = carpetas.obtener(db, carpeta_id)
+        if not tiene_capacidad(db, current_user, "documentos.administrar"):
+            exigir_carpeta(db, current_user, carpeta.id, "editor")
+    else:
+        carpeta = carpetas.destino_por_defecto(db, org, project_id=fichas.get("project_id"),
+                                               client_id=fichas.get("client_id"))
+    doc.carpeta_id = carpeta.id
+    if tipo_id:
+        tipo = tipos.obtener(db, tipo_id)
+        if not tipo.activo:
+            raise error(409, "documentos_tipo_inactivo")
+    elif carpeta.tipo_por_defecto_id and tipos.clave_de(categoria) == "other":
+        # La categoría «otro» es el valor por defecto de la API de siempre: manda la carpeta.
+        tipo = tipos.obtener(db, carpeta.tipo_por_defecto_id)
+    else:
+        tipo = tipos.obtener(db, tipos.tipo_de_clave(db, org, categoria))
+    doc.tipo_id, doc.tipo = tipo.id, tipo
+    doc.metadatos = tipos.validar_metadatos(db, tipo, metadatos) or None
+    doc.clasificacion = validar_clasificacion(clasificacion)
+    db.flush()
+    auditar(db, current_user, "CREATE", "documents", doc.id, doc.title,
+            despues={"carpeta_id": doc.carpeta_id, "tipo_id": doc.tipo_id, "clasificacion": doc.clasificacion,
+                     **fichas})
+
+
 # ── CRUD service functions ────────────────────────────────────────────────────
 
 def create_document(db, payload, current_user):
-    _validar_vinculos(db, current_user, project_id=payload.project_id, client_id=payload.client_id)
+    # F5 (§27.6): las fichas de la API de siempre son enlaces y la categoría, el tipo.
+    fichas = {"project_id": payload.project_id, "client_id": payload.client_id,
+              "milestone_id": payload.milestone_id}
+    _validar_vinculos(db, current_user, **fichas)
     doc = Document(
         organization_id=getattr(current_user, "organization_id", None),
         title=payload.title,
         description=payload.description,
-        category=payload.category,
-        project_id=payload.project_id,
-        client_id=payload.client_id,
-        milestone_id=payload.milestone_id,
         requires_approval=payload.requires_approval,
         created_by=current_user.id,
     )
     db.add(doc)
     db.flush()
+    _ubicar(db, doc, current_user, categoria=payload.category, fichas=fichas,
+            carpeta_id=getattr(payload, "carpeta_id", None),
+            tipo_id=getattr(payload, "tipo_id", None), metadatos=getattr(payload, "metadatos", None),
+            clasificacion=getattr(payload, "clasificacion", None))
     if doc.requires_approval:
         _auto_create_approval_request(db, doc, current_user)
     db.commit()
@@ -771,6 +875,11 @@ def log_document_view(db, doc_id: str, user_id: str, ip_address):
 
 def update_document(db, doc, payload, current_user):
     data = payload.model_dump(exclude_unset=True)
+    if "category" in data:
+        # F5 (§27.6): cambiar la categoría de la API de siempre es cambiar al tipo de esa clave
+        # en la empresa del documento.
+        from app.services.documentos.tipos import asignar
+        asignar(db, doc, data.pop("category"))
     for field, value in data.items():
         setattr(doc, field, value)
     doc.updated_by = current_user.id
@@ -784,7 +893,8 @@ def archive_document(db, doc):
     db.commit()
 
 
-def create_document_version(db, doc, doc_id: str, file: object, change_note, current_user, s3_key: str, file_size: int):
+def create_document_version(db, doc, doc_id: str, file: object, change_note, current_user, s3_key: str, file_size: int,
+                            huella: Optional[str] = None):
     # Auditoría 22-11-2026 (§5): fuera el argumento `content` (no se usaba).
     version_num = max([v.version_num for v in doc.versions], default=0) + 1
     version = DocumentVersion(
@@ -796,8 +906,17 @@ def create_document_version(db, doc, doc_id: str, file: object, change_note, cur
         file_mime_type=file.content_type,
         change_note=change_note,
         created_by=current_user.id,
+        huella=huella,
     )
     db.add(version)
+    db.flush()
+    # Gestor documental F1: estado inicial (vigente, o borrador y a aprobación si el documento o
+    # su tipo lo piden), auditoría y evento para el índice de F2.
+    from app.services.documentos.comun import auditar
+    from app.services.documentos.versiones import al_subir
+    al_subir(db, doc, version, current_user)
+    auditar(db, current_user, "VERSION", "documents", doc.id, doc.title,
+            despues={"version": version_num, "estado": version.estado, "huella": huella})
     try:
         db.commit()
     except Exception:
@@ -810,10 +929,11 @@ def create_document_version(db, doc, doc_id: str, file: object, change_note, cur
 
 def add_document_permission(db, doc_id: str, payload, current_user):
     """Grant access to a document. payload must specify exactly ONE of
-    user_id / role / department."""
-    subjects = [bool(payload.user_id), bool(payload.role), bool(payload.department)]
+    user_id / role / department / team (gestor documental F1: equipo y `denegar`)."""
+    team = (getattr(payload, "team", None) or None)
+    subjects = [bool(payload.user_id), bool(payload.role), bool(payload.department), bool(team)]
     if sum(subjects) != 1:
-        raise error(400, "documento_acceso_un_destino", detail="Provide exactly one of user_id, role or department")
+        raise error(400, "documento_acceso_un_destino", detail="Provide exactly one of user_id, role, department or team")
 
     user = None
     if payload.user_id:
@@ -834,6 +954,8 @@ def add_document_permission(db, doc_id: str, payload, current_user):
         q = q.filter(DocumentPermission.role == payload.role)
     elif payload.department:
         q = q.filter(DocumentPermission.department == payload.department)
+    elif team:
+        q = q.filter(DocumentPermission.team == team)
     if q.first():
         raise error(409, "documento_acceso_ya_existe", detail="A grant already exists for this subject")
 
@@ -842,6 +964,8 @@ def add_document_permission(db, doc_id: str, payload, current_user):
         user_id=payload.user_id,
         role=payload.role,
         department=payload.department,
+        team=team,
+        denegar=bool(getattr(payload, "denegar", False)),
         access_level=payload.access_level,
         granted_by=current_user.id,
         expires_at=payload.expires_at,
@@ -852,7 +976,11 @@ def add_document_permission(db, doc_id: str, payload, current_user):
     from app.services.audit import audit_log
     audit_log(db, current_user, "GRANT", "document_permissions", doc_id, None,
               new_values={"user_id": payload.user_id, "role": payload.role, "department": payload.department,
+                          "team": team, "denegar": perm.denegar,
                           "access_level": getattr(payload.access_level, "value", payload.access_level)})
+    from app.services.documentos import eventos as _eventos
+    _eventos.emitir(db, "permisos", perm.organization_id or getattr(current_user, "organization_id", None),
+                    documento_id=doc_id)
     db.commit()
     db.refresh(perm)
     return perm, user
@@ -875,6 +1003,8 @@ def list_document_permissions(db, doc_id: str):
             "user_name": user_name,
             "role": p.role,
             "department": p.department,
+            "team": p.team,
+            "denegar": bool(p.denegar),
             "access_level": p.access_level,
             "granted_by_name": granted_by_name,
             "granted_at": p.granted_at,
@@ -894,7 +1024,10 @@ def remove_document_permission(db, doc_id: str, perm_id: str, current_user=None)
         raise error(404, "no_encontrado", detail="Permission not found", que="permiso")
     from app.services.audit import audit_log
     audit_log(db, current_user, "REVOKE", "document_permissions", doc_id, None,
-              old_values={"user_id": perm.user_id, "role": perm.role, "department": perm.department})
+              old_values={"user_id": perm.user_id, "role": perm.role, "department": perm.department,
+                          "team": perm.team, "denegar": bool(perm.denegar)})
+    from app.services.documentos import eventos as _eventos
+    _eventos.emitir(db, "permisos", perm.organization_id, documento_id=doc_id)
     db.delete(perm)
     db.commit()
 
@@ -915,10 +1048,18 @@ def approve_document(db, doc, payload, current_user):
     # Legacy path: no workflow linked — direct approval
     from app.services.approval_engine._base import exigir_que_no_sea_suyo
     exigir_que_no_sea_suyo(db, doc.created_by, current_user, "document", doc.id)
-    doc.approval_status = payload.status
-    if payload.status == ApprovalStatus.approved:
-        doc.approved_by = current_user.id
-        doc.approved_at = datetime.now(timezone.utc)
+    # Gestor documental F1: la versión en aprobación tampoco la aprueba quien la subió o la
+    # envió, y la decisión la lleva a vigente (o a borrador si se rechaza).
+    from app.services.documentos.versiones import aplicar_decision, pendiente_de_decision
+    pendiente = pendiente_de_decision(doc)
+    if pendiente is not None:
+        for solicitante in {pendiente.created_by, pendiente.enviada_por} - {None}:
+            exigir_que_no_sea_suyo(db, solicitante, current_user, "document", doc.id)
+    if payload.status in (ApprovalStatus.approved, ApprovalStatus.rejected):
+        aplicar_decision(db, doc, payload.status.value, current_user,
+                         nota=getattr(payload, "note", None) or getattr(payload, "notes", None))
+    else:
+        doc.approval_status = payload.status
     db.commit()
     db.refresh(doc)
     return serialize_document(db, doc, current_user)
@@ -954,6 +1095,9 @@ def submit_for_approval(db, doc, current_user):
     ar_id = _auto_create_approval_request(db, doc, current_user)
     if not ar_id:
         raise error(422, "documento_sin_flujo_aprobacion", detail="No approval workflow configured for this document category. Please configure a workflow in Settings > Approval Workflows.")
+    # Gestor documental F1: la última versión en borrador pasa a «en aprobación».
+    from app.services.documentos.versiones import marcar_enviada
+    marcar_enviada(db, doc, current_user)
     db.commit()
     db.refresh(doc)
     return serialize_document(db, doc, current_user)
@@ -961,16 +1105,20 @@ def submit_for_approval(db, doc, current_user):
 
 def create_and_upload_document(db, current_user, file, content: bytes, title: str, description, category: str,
                                 project_id, client_id, task_id, ticket_id, requires_approval: bool,
-                                tags, change_note, s3_key: str, file_size: int):
+                                tags, change_note, s3_key: str, file_size: int,
+                                carpeta_id=None, tipo_id=None, metadatos=None, clasificacion=None,
+                                milestone_id=None):
     try:
         cat_enum = DocumentCategory(category)
     except ValueError:
         cat_enum = DocumentCategory.other
+    # F5 (§27.6): las fichas de la API de siempre son enlaces (los crea `_ubicar`).
+    fichas = {"project_id": project_id, "client_id": client_id, "task_id": task_id, "ticket_id": ticket_id,
+              "milestone_id": milestone_id}
     # M82: vínculos de la empresa; si algo falla, el fichero ya subido se borra
     # (antes quedaba huérfano en el almacén).
     try:
-        _validar_vinculos(db, current_user, project_id=project_id, client_id=client_id,
-                          task_id=task_id, ticket_id=ticket_id)
+        _validar_vinculos(db, current_user, **fichas)
     except Exception:
         _borrar_fichero(s3_key)
         raise
@@ -978,32 +1126,39 @@ def create_and_upload_document(db, current_user, file, content: bytes, title: st
         organization_id=getattr(current_user, "organization_id", None),
         title=title,
         description=description,
-        category=cat_enum,
-        project_id=project_id or None,
-        client_id=client_id or None,
-        task_id=task_id or None,
-        ticket_id=ticket_id or None,
         requires_approval=requires_approval,
         created_by=current_user.id,
     )
     db.add(doc)
     db.flush()
-    version = DocumentVersion(
-        document_id=doc.id,
-        version_num=1,
-        file_key=s3_key,
-        file_name=file.filename or "document",
-        file_size=file_size,
-        file_mime_type=file.content_type,
-        change_note=change_note or "Initial version",
-        created_by=current_user.id,
-    )
-    db.add(version)
+    import hashlib
+    from app.services.documentos.versiones import al_subir
+    try:
+        # Gestor documental F1: carpeta, tipo, metadatos, clasificación y enlaces; la versión 1
+        # nace vigente o, si el documento o su tipo piden aprobación, en borrador y enviada.
+        _ubicar(db, doc, current_user, categoria=cat_enum, fichas=fichas, carpeta_id=carpeta_id, tipo_id=tipo_id,
+                metadatos=metadatos, clasificacion=clasificacion)
+        version = DocumentVersion(
+            document_id=doc.id,
+            version_num=1,
+            file_key=s3_key,
+            file_name=file.filename or "document",
+            file_size=file_size,
+            file_mime_type=file.content_type,
+            change_note=change_note or "Initial version",
+            created_by=current_user.id,
+            huella=hashlib.sha256(content).hexdigest() if content else None,
+        )
+        db.add(version)
+        db.flush()
+        al_subir(db, doc, version, current_user)
+    except Exception:
+        db.rollback()
+        _borrar_fichero(s3_key)
+        raise
     if tags:
         for tag in [t.strip() for t in tags.split(",") if t.strip()]:
             db.add(DocumentTag(document_id=doc.id, tag_name=tag))
-    if requires_approval:
-        _auto_create_approval_request(db, doc, current_user)
     try:
         db.commit()
     except Exception:
@@ -1042,8 +1197,9 @@ def log_document_download(db, doc_id: str, user_id: str, ip_address):
 
 
 def docs_by_ticket(db, ticket_id: str):
+    from app.services.documentos.enlaces import de_la_ficha   # F4 (D13)
     return db.query(Document).filter(
-        Document.ticket_id == ticket_id,
+        de_la_ficha("ticket", ticket_id),
         Document.is_archived == False,
     ).order_by(Document.created_at.desc()).all()
 

@@ -28,67 +28,6 @@ TYPE_LABELS = {
 }
 
 
-@register_metric("absences_by_type")
-def metric_absences_by_type(
-    db: Session,
-    d_from: date,
-    d_to: date,
-    top_n: int,
-    project_id: Optional[str] = None,
-    user_id: Optional[str] = None,
-    project_ids: Optional[list[str]] = None,
-    **kwargs
-) -> tuple[list[dict], dict]:
-    """Días de ausencia aprobada por tipo."""
-    q = db.query(
-        Absence.type,
-        func.sum(Absence.working_days).label("days")
-    ).filter(
-        Absence.status == AbsenceStatus.approved,
-        Absence.start_date.between(d_from, d_to)
-    ).group_by(Absence.type)
-
-    rows = [
-        {"label": TYPE_LABELS.get(r.type, r.type), "value": round(r.days or 0, 1)}
-        for r in q.all()
-    ]
-    return rows, {}
-
-
-@register_metric("absences_by_person")
-def metric_absences_by_person(
-    db: Session,
-    d_from: date,
-    d_to: date,
-    top_n: int,
-    project_id: Optional[str] = None,
-    user_id: Optional[str] = None,
-    project_ids: Optional[list[str]] = None,
-    **kwargs
-) -> tuple[list[dict], dict]:
-    """Días de ausencia por empleado."""
-    q = db.query(
-        User.full_name,
-        func.sum(Absence.working_days).label("days")
-    ).join(
-        Absence,
-        Absence.user_id == User.id
-    ).filter(
-        Absence.status == AbsenceStatus.approved,
-        Absence.start_date.between(d_from, d_to)
-    ).group_by(
-        User.full_name
-    ).order_by(
-        func.sum(Absence.working_days).desc()
-    ).limit(top_n)
-
-    rows = [
-        {"label": r.full_name, "value": round(r.days or 0, 1)}
-        for r in q.all()
-    ]
-    return rows, {}
-
-
 @register_metric("absences_by_month")
 def metric_absences_by_month(
     db: Session,

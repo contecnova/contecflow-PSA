@@ -616,6 +616,59 @@ def get_notebook_page(db: Session, user, args: dict) -> dict:
             "truncated": len(texto) > _NOTA_MAX, "updated_at": _iso(p.updated_at or p.created_at)}
 
 
+# ── Motor analítico (F4, 29-11-2026; docs/MOTOR_ANALITICO.md §13) ────────────
+# Las mismas operaciones que Nexus (`ai_chat/tool_execution/analitica.py`) con canal `mcp`:
+# cada consulta queda en `analitica_preguntas`, en el registro encadenado y con recibo.
+
+def list_metrics(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import analitica
+    return analitica.catalogo(db, user)
+
+
+def query_metric(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import analitica
+    entrada = {"clave": args.get("metric"), "dimensiones": args.get("dimensions") or [],
+               "filtros": args.get("filters") or [], "desde": args.get("start"), "hasta": args.get("end"),
+               "granularidad": args.get("granularity"), "limite": args.get("limit") or 0,
+               "pregunta": args.get("question")}
+    return analitica.consultar(db, user, entrada, "mcp")
+
+
+def ask_data(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import analitica
+    return analitica.preguntar(db, user, {"pregunta": args.get("question"),
+                                          "conversacion_id": args.get("conversation_id"),
+                                          "aclaraciones": args.get("clarifications")}, "mcp")
+
+
+def explain_metric_change(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import analitica
+    return analitica.explicar(db, user, {"clave": args.get("metric"),
+                                         "periodo_a": {"start": args.get("period_a_start"),
+                                                       "end": args.get("period_a_end")},
+                                         "periodo_b": {"start": args.get("period_b_start"),
+                                                       "end": args.get("period_b_end")},
+                                         "dimension": args.get("dimension")}, "mcp")
+
+
+# ── Documentos (F2 del gestor documental, 30-11-2026; docs/DOCUMENTOS.md §20) ──
+# Las mismas operaciones que Nexus (`ai_chat/tool_execution/documentos.py`) con canal `mcp`: los permisos
+# de la pantalla (F1, en SQL antes de ordenar), auditoría encadenada y, D6, nada por encima del tope de
+# la IA externa en claro (el agente del cliente MCP es otro modelo de IA).
+
+def search_documents(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import documentos
+    return documentos.buscar(db, user, {"consulta": args.get("query"), "limite": args.get("limit"),
+                                        "carpeta_id": args.get("folder_id"),
+                                        "documento_ids": args.get("document_ids")}, "mcp")
+
+
+def ask_documents(db: Session, user, args: dict) -> dict:
+    from app.services.ai_chat.tool_execution import documentos
+    return documentos.preguntar(db, user, {"pregunta": args.get("question"), "carpeta_id": args.get("folder_id"),
+                                           "documento_ids": args.get("document_ids")}, "mcp")
+
+
 # ── Catálogo ────────────────────────────────────────────────────────────────
 
 def _s(descripcion: str, **extra) -> dict:
@@ -769,6 +822,68 @@ HERRAMIENTAS: tuple[Herramienta, ...] = (
                      "implemented, post_review, closed_success, closed_failed, cancelled)."),
         "change_type": _s("Filter by type.", enum=["normal", "standard", "emergency"]), **_PAGINACION},
        Politica(_GET, "/sd/changes", None), list_changes, idempotente=True),
+    # Motor analítico (F4): lectura, auditada con canal `mcp` y con recibo firmado
+    _h("list_metrics", "Analytics metrics",
+       "The company's governed metrics catalogue (certified ones; drafts too with catalogue permission): key, "
+       "label, description, category, allowed dimensions and grain. Use a key with query_metric.",
+       {}, Politica(_GET, "/analitica/metricas", "analitica.metricas"), list_metrics, idempotente=True),
+    _h("query_metric", "Query a metric",
+       "Run a governed metric (the same number the BI screens show), optionally by dimensions, filtered and over "
+       "a time window. Returns columns, rows (up to 50), metric key and version, engine and freshness, and a "
+       "signed receipt id.",
+       {"metric": _s("Metric key (from list_metrics).", minLength=1, maxLength=80),
+        "dimensions": {"type": "array", "items": {"type": "string"}, "maxItems": 10,
+                       "description": "Dimensions allowed by the metric."},
+        "filters": {"type": "array", "maxItems": 20, "items": {"type": "object"},
+                    "description": "Filters: {columna, op (eq, ne, lt, lte, gt, gte, in, not_in, between, is_null), valores}."},
+        "start": _s("Start date, ISO (inclusive).", maxLength=60),
+        "end": _s("End date, ISO (inclusive).", maxLength=60),
+        "granularity": _s("Time grain.", enum=["day", "week", "month", "quarter", "year"]),
+        "limit": {"type": "integer", "minimum": 0, "description": "Max rows (0 = company maximum)."},
+        "question": _s("Why you ask (kept in the audit trail).", maxLength=4000)},
+       Politica(_POST, "/analitica/metricas/{clave}/consultar", "analitica.metricas"), query_metric,
+       requeridos=("metric",), idempotente=True),
+    _h("ask_data", "Ask the data",
+       "Ask a business question about the company's data in natural language. The analytics engine answers with a "
+       "certified metric or a validated read-only query, verified, with confidence and a signed receipt. If it is "
+       "ambiguous it returns tipo=aclaracion: ask the user and call again with clarifications and conversation_id.",
+       {"question": _s("The question.", minLength=1, maxLength=4000),
+        "conversation_id": _s("Conversation id from a previous answer (follow-ups).", maxLength=36),
+        "clarifications": {"type": "array", "items": {"type": "string"}, "maxItems": 5,
+                           "description": "Answers to a clarification."}},
+       Politica(_POST, "/analitica/preguntar", "analitica.preguntar"), ask_data, requeridos=("question",)),
+    _h("explain_metric_change", "Explain a metric change",
+       "Why a certified metric changed between two periods: totals, difference, % change and the contribution of "
+       "each value of a dimension. Deterministic, audited and with receipts.",
+       {"metric": _s("Metric key.", minLength=1, maxLength=80),
+        "period_a_start": _s("Earlier period start, ISO.", maxLength=60),
+        "period_a_end": _s("Earlier period end, ISO.", maxLength=60),
+        "period_b_start": _s("Later period start, ISO.", maxLength=60),
+        "period_b_end": _s("Later period end, ISO.", maxLength=60),
+        "dimension": _s("One dimension of the metric.", maxLength=200)},
+       Politica(_POST, "/analitica/metricas/{clave}/explicar", "analitica.metricas"), explain_metric_change,
+       requeridos=("metric", "period_a_start", "period_b_start"), idempotente=True),
+    # Documentos (F2 del gestor documental): lectura, auditada con canal `mcp`, con cita
+    _h("search_documents", "Search documents",
+       "Search the company documents you can read (hybrid full-text + semantic). Returns passages with their exact "
+       "citation (document, version, page/paragraph, link) and an excerpt; excerpts of documents classified above "
+       "what may reach an external AI are withheld.",
+       {"query": _s("What to look for.", minLength=1, maxLength=1000),
+        "limit": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Max passages (1-10)."},
+        "folder_id": _s("Only inside this folder and its subfolders.", maxLength=36),
+        "document_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 50,
+                         "description": "Only these documents."}},
+       Politica(_GET, "/conocimiento/buscar", "documentos.ver"), search_documents, requeridos=("query",),
+       idempotente=True),
+    _h("ask_documents", "Ask the documents",
+       "Answer a question from the company documents you can read, citing each fact [n] with document, version and "
+       "page. Abstains (abstencion=true) when the documents do not contain the answer. Answers based on confidential "
+       "sources are not returned here (respuesta_retenida=true): open them in Documents.",
+       {"question": _s("The question.", minLength=1, maxLength=4000),
+        "folder_id": _s("Only documents inside this folder.", maxLength=36),
+        "document_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 50,
+                         "description": "Only these documents."}},
+       Politica(_POST, "/conocimiento/preguntar", "conocimiento.preguntar"), ask_documents, requeridos=("question",)),
     # Mi cuaderno
     _h("search_notebook", "Search my shared notes",
        "Search your own «My notebook» pages, only in notebooks or sections you have shared with your coding "

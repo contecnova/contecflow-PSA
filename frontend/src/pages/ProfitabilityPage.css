@@ -12,7 +12,7 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .prof-seccion__titulo {
   margin: 0;
@@ -24,26 +24,26 @@
   font-size: var(--text-xs);
   color: var(--text-2);
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: var(--space-3);
 }
 .prof-desglose {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: var(--space-1-5) var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 .prof-dos-columnas {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 .prof-dato {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 6px 0;
+  gap: var(--space-3);
+  padding: var(--space-1-5) 0;
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
   color: var(--text-1);
@@ -59,14 +59,14 @@
 .prof-cifra--fuerte { font-weight: 700; }
 .prof-cifra--ok { color: var(--success); font-weight: 700; }
 .prof-cifra--color { color: var(--prof-color); }
-.prof-cifra--barra { margin-bottom: 4px; }
+.prof-cifra--barra { margin-bottom: var(--space-1); }
 
 /* Barra de margen (centrada en el 50 % cuando es negativo). */
 .prof-barra {
   position: relative;
   height: 6px;
   background: var(--surface-4);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 .prof-barra__relleno {
@@ -74,7 +74,7 @@
   left: var(--prof-izq);
   width: var(--prof-ancho);
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--prof-color);
 }
 
@@ -83,8 +83,8 @@
 .prof-fila {
   display: grid;
   grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(100px, 1fr)) 90px 90px;
-  gap: 16px;
-  padding: 12px 20px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--border);
   align-items: center;
   cursor: pointer;
@@ -97,8 +97,8 @@
 .prof-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .prof-fila--cabecera {
   cursor: default;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
   background: var(--surface-3);
   font-size: var(--text-2xs);
   font-weight: 700;
@@ -110,13 +110,10 @@
 /* ── Hitos de facturación ────────────────────────────────────────────────── */
 .prof-hito {
   display: flex;
+  flex-direction: row;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
+  gap: var(--space-3);
 }
 .prof-hito--hecho {
   background: var(--success-bg);
@@ -136,7 +133,7 @@
 .prof-hito__fecha {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
@@ -145,7 +142,7 @@
 .prof-enlace {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--accent);
@@ -156,22 +153,13 @@
   display: flex;
   justify-content: space-between;
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: var(--space-3);
   font-size: var(--text-sm);
-}
-.prof-nuevo-hito {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
 }
 .prof-nuevo-hito__campos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: end;
 }
 
@@ -180,7 +168,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-2);
 }

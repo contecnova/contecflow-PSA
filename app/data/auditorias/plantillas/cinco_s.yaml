@@ -1,0 +1,52 @@
+# Plantilla sembrada (docs/AUDITORIAS.md §5): auditoría 5S del puesto. Redacción propia.
+clave: cinco_s
+uso: auditoria
+familia: cinco_s
+nombres: {es: Auditoría 5S, en: 5S audit, zh: 5S 审核}
+descripciones:
+  es: Clasificar, ordenar, limpiar, estandarizar y sostener en un puesto o área.
+  en: Sort, set in order, shine, standardise and sustain in a workstation or area.
+  zh: 在工位或区域内进行整理、整顿、清扫、清洁和素养检查。
+secciones:
+- clave: clasificar
+  titulos: {es: Clasificar, en: Sort, zh: 整理}
+  preguntas:
+  - clave: innecesarios
+    tipo: ok_nok_na
+    textos: {es: No hay objetos innecesarios en el puesto, en: There are no unnecessary items at the workstation, zh: 工位上没有不需要的物品}
+    evidencia: foto
+    clasificacion: nc_menor
+  - clave: tarjetas_rojas
+    tipo: ok_nok_na
+    textos: {es: Los objetos dudosos están identificados con tarjeta roja, en: Doubtful items are red-tagged, zh: 有疑问的物品已贴红牌标识}
+- clave: ordenar
+  titulos: {es: Ordenar, en: Set in order, zh: 整顿}
+  preguntas:
+  - clave: ubicaciones
+    tipo: ok_nok_na
+    textos: {es: Cada herramienta tiene su sitio marcado y está en él, en: Every tool has a marked place and is in it, zh: 每件工具都有标记的位置并放在原处}
+    evidencia: foto
+  - clave: pasillos
+    tipo: ok_nok_na
+    textos: {es: Pasillos y salidas libres y señalizados, en: Aisles and exits clear and marked, zh: 通道和出口畅通且有标识}
+    critica: true
+    clasificacion: nc_mayor
+- clave: limpiar
+  titulos: {es: Limpiar, en: Shine, zh: 清扫}
+  preguntas:
+  - clave: limpieza
+    tipo: escala
+    escala: {min: 1, max: 5, paso: 1}
+    textos: {es: Nivel de limpieza del puesto y los equipos, en: Cleanliness of the workstation and equipment, zh: 工位和设备的清洁程度}
+- clave: estandarizar
+  titulos: {es: Estandarizar, en: Standardise, zh: 清洁}
+  preguntas:
+  - clave: estandar_visible
+    tipo: ok_nok_na
+    textos: {es: El estándar del puesto está visible y al día, en: The workstation standard is visible and up to date, zh: 工位标准可见且为最新}
+- clave: sostener
+  titulos: {es: Sostener, en: Sustain, zh: 素养}
+  preguntas:
+  - clave: acciones_previas
+    tipo: ok_nok_na
+    textos: {es: Las acciones de la auditoría anterior están cerradas, en: Actions from the previous audit are closed, zh: 上次审核的措施已关闭}

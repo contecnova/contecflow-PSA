@@ -9,14 +9,14 @@
  * texto gris); botones propios → Button; campos con ds-input.
  */
 import { useState, useId } from 'react'
-import { extractErr, fmtDate } from '../utils/helpers'
+import { downloadBlob, extractErr, fmtDate } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { confirmar } from '../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { organizationsApi } from '../services/api'
 import type { DetalleDeOrganizacion, Organizacion } from '../services/api/tipos-plataforma'
-import { Button, Card, Checkbox, Modal, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
+import { Button, Card, Checkbox, Modal, PieDeModal, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { UserSelect } from '../components/ui/EntitySelect'
 import PageHeader from '../components/layout/PageHeader'
@@ -194,10 +194,7 @@ export default function OrganizationsPage() {
   async function exportar() {
     try {
       const { data } = await organizationsApi.exportData(selected!)
-      const url = URL.createObjectURL(data)
-      const a = document.createElement('a')
-      a.href = url; a.download = `${detail?.slug ?? 'empresa'}-export.zip`; a.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(data, `${detail?.slug ?? 'empresa'}-export.zip`)
     } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
   }
 
@@ -229,18 +226,18 @@ export default function OrganizationsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Building2 size={18} />}
+        icon={<Building2 />}
         title={t('nav.organizations')}
         subtitle={t('organizations.subtitle')}
         showListExport={orgs.length > 0}
         exportTargetSelector='[data-export-table="organizations-list"]'
         exportFilePrefix='organizations'
-        actions={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('organizations.nueva_organizacion')}</Button>}
+        actions={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('organizations.nueva_organizacion')}</Button>}
       />
 
       <div className="u-stack-16">
       <div className="orgs-nota">
-        <Info size={15} aria-hidden />
+        <Info size={16} aria-hidden />
         <span>{t('organizations.cada_organizacion_tiene_sus_propios_usuarios_proyectos')}</span>
       </div>
 
@@ -248,8 +245,8 @@ export default function OrganizationsPage() {
         <div className="u-min0">
           {isLoading ? <Spinner /> : orgs.length === 0 ? (
             <Card>
-              <EmptyState icon={<Building2 size={28} />} title={t('organizations.no_orgs')} description={t('pagina_orgs.crea_la_primera_organizacion_para_gestionar')}
-                action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('organizations.nueva_organizacion')}</Button>} />
+              <EmptyState icon={<Building2 />} title={t('organizations.no_orgs')} description={t('pagina_orgs.crea_la_primera_organizacion_para_gestionar')}
+                action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('organizations.nueva_organizacion')}</Button>} />
             </Card>
           ) : (
             <div data-export-table="organizations-list" className="u-stack-10">
@@ -285,7 +282,7 @@ export default function OrganizationsPage() {
                     <div className="orgs-item__acciones">
                       {o.created_at && <span className="orgs-item__fecha">{fmtDate(o.created_at)}</span>}
                       <span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()} role="presentation">
-                        <Button size="sm" variant="secondary" icon={o.is_active ? <Pause size={13} /> : <Play size={13} />}
+                        <Button size="sm" variant="secondary" icon={o.is_active ? <Pause /> : <Play />}
                           onClick={() => { if (o.is_active) { setSuspendiendo(o); setMotivo('') } else toggle({ id: o.id, is_active: true }) }}>
                           {o.is_active ? t('pagina_orgs.suspender') : t('pagina_orgs.activar')}
                         </Button>
@@ -302,13 +299,13 @@ export default function OrganizationsPage() {
           <Card className="orgs-detalle">
             <div className="orgs-detalle__cab">
               <div className="orgs-item__nombre">{detail.name}</div>
-              <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={openEdit}>{t('pagina_orgs.editar')}</Button>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={openEdit}>{t('pagina_orgs.editar')}</Button>
             </div>
             <div className="orgs-detalle__acciones">
-              <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => { void exportar() }}>{t('pagina_orgs.exportar_datos')}</Button>
+              <Button size="sm" variant="secondary" icon={<Download />} onClick={() => { void exportar() }}>{t('pagina_orgs.exportar_datos')}</Button>
               {detail.deletion_purge_after
-                ? <Button size="sm" variant="secondary" icon={<Undo2 size={13} />} onClick={() => deshacerBaja()}>{t('pagina_orgs.deshacer_baja')}</Button>
-                : <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => { setMotivo(''); setPidiendoMotivo({ tipo: 'baja' }) }}>{t('pagina_orgs.dar_de_baja')}</Button>}
+                ? <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => deshacerBaja()}>{t('pagina_orgs.deshacer_baja')}</Button>
+                : <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => { setMotivo(''); setPidiendoMotivo({ tipo: 'baja' }) }}>{t('pagina_orgs.dar_de_baja')}</Button>}
             </div>
             {detail.deletion_purge_after && (
               <div className="orgs-detalle__aviso">
@@ -317,7 +314,7 @@ export default function OrganizationsPage() {
             )}
             <dl className="orgs-datos">
               {[[t('pagina_orgs.plan'), detail.plan], [t('pagina_orgs.usuarios'), `${detail.users?.length ?? 0}/${detail.max_users}`], [t('pagina_orgs.zona_horaria'), detail.timezone], [t('pagina_orgs.idioma'), detail.locale]].map(([k, v]) => (
-                <div key={k} className="orgs-dato">
+                <div key={k} className="ds-card ds-card--compacto orgs-dato">
                   <dt>{k}</dt>
                   <dd>{v || '—'}</dd>
                 </div>
@@ -325,10 +322,10 @@ export default function OrganizationsPage() {
             </dl>
             <div className="orgs-detalle__usuarios">
               <span className="orgs-detalle__subtitulo">{t('pagina_orgs.usuarios_2')}{detail.users?.length})</span>
-              <Button size="sm" icon={<UserPlus size={13} />} onClick={() => setShowAssignUser(true)}>{t('pagina_orgs.asignar_usuario')}</Button>
+              <Button size="sm" icon={<UserPlus />} onClick={() => setShowAssignUser(true)}>{t('pagina_orgs.asignar_usuario')}</Button>
             </div>
             {(detail.users || []).length === 0 && (
-              <EmptyState icon={<Users size={28} />} title={t('organizations.no_hay_usuarios_asignados')} />
+              <EmptyState icon={<Users />} title={t('organizations.no_hay_usuarios_asignados')} />
             )}
             <ul className="orgs-usuarios">
               {(detail.users || []).map((u, _idx, arr) => {
@@ -339,13 +336,13 @@ export default function OrganizationsPage() {
                       <div className="orgs-usuario__nombre">{u.full_name}</div>
                       <div className="orgs-usuario__rol">{u.role && ROL_LABEL[u.role] ? t(ROL_LABEL[u.role]) : u.role}</div>
                     </div>
-                    <Button size="xs" variant="ghost" icon={<LogIn size={12} />}
+                    <Button size="sm" variant="ghost" icon={<LogIn />}
                       title={t('pagina_orgs.entrar_como_este_usuario_soporte_queda')}
                       onClick={() => { setMotivo(''); setPidiendoMotivo({ tipo: 'entrar', userId: String(u.id), nombre: u.full_name }) }}>{t('pagina_orgs.entrar_como')}</Button>
                     <Button
-                      size="xs"
+                      size="sm"
                       variant="ghost"
-                      icon={<UserMinus size={12} />}
+                      icon={<UserMinus />}
                       disabled={isLast}
                       title={isLast ? t('pagina_orgs.no_puedes_quitar_el_ultimo_usuario') : t('pagina_orgs.quitar_usuario')}
                       onClick={async () => {
@@ -378,14 +375,14 @@ export default function OrganizationsPage() {
                       return ''
                     })()}
                   </div>
-                  <div className="u-actions-10">
+                  <PieDeModal>
                     <Button variant="secondary" onClick={() => setShowAssignUser(false)}>{t('pagina_orgs.cancelar')}</Button>
                     <Button
                       onClick={() => assignUser({ orgId: detail.id, userId: assignUserId })}
                       loading={isAssigning}
                       disabled={Boolean(!assignUserId || (assignUserId && allUsers.find(u => u.id === assignUserId)?.is_active === false) || (assignUserId && (detail?.users || []).some(u => u.id === assignUserId)))}
                     >{isAssigning ? t('pagina_orgs.asignando') : t('pagina_orgs.asignar')}</Button>
-                  </div>
+                  </PieDeModal>
                 </div>
               </Modal>
             )}
@@ -434,10 +431,10 @@ export default function OrganizationsPage() {
               <Input label={t('pagina_orgs.dominio_propio_opcional')} id={`${idCampo}-8`} value={form.domain} placeholder="app.cliente.com" onChange={e=>{ setForm(f=>({...f,domain:e.target.value})); createValidation.clearFieldError('domain') }} />
               {createValidation.errors.domain && <div className="u-field-error">{errorDeCampo(createValidation.errors.domain)}</div>}
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={()=>{ setShowCreate(false); createValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
               <Button onClick={submitCreate} disabled={isPending}>{isPending?t('pagina_orgs.creando'):t('pagina_orgs.crear')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -477,10 +474,10 @@ export default function OrganizationsPage() {
               <Input label={t('organizations.email_del_admin')} id={`${idCampo}-15`} value={editForm?.admin_email ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,admin_email:e.target.value})); editValidation.clearFieldError('admin_email') }} />
               {editValidation.errors.admin_email && <div className="u-field-error">{errorDeCampo(editValidation.errors.admin_email)}</div>}
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={()=>{ setShowEdit(false); editValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
               <Button onClick={submitEdit} disabled={isUpdating}>{isUpdating?t('pagina_orgs.guardando'):t('pagina_orgs.guardar')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -491,11 +488,11 @@ export default function OrganizationsPage() {
               {t('pagina_orgs.nadie_de_la_empresa_podra_entrar')}
             </div>
             <Textarea label={t('pagina_orgs.motivo_2')} id="motivo_suspension" value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setSuspendiendo(null)}>{t('pagina_orgs.cancelar')}</Button>
               <Button variant="danger" disabled={!motivo.trim()}
                 onClick={() => toggle({ id: suspendiendo.id, is_active: false, suspension_reason: motivo.trim() })}>{t('pagina_orgs.suspender')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -510,7 +507,7 @@ export default function OrganizationsPage() {
                 : t('pagina_orgs.entraras_con_su_sesion_durante_un')}
             </div>
             <Textarea label={t('pagina_orgs.motivo_2')} id="motivo_org" value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setPidiendoMotivo(null)}>{t('pagina_orgs.cancelar')}</Button>
               <Button variant={pidiendoMotivo.tipo === 'baja' ? 'danger' : 'primary'} disabled={!motivo.trim() || dandoDeBaja || entrando}
                 onClick={() => pidiendoMotivo.tipo === 'baja'
@@ -518,7 +515,7 @@ export default function OrganizationsPage() {
                   : entrarComo({ userId: pidiendoMotivo.userId!, reason: motivo.trim() })}>
                 {pidiendoMotivo.tipo === 'baja' ? t('pagina_orgs.dar_de_baja') : t('pagina_orgs.entrar')}
               </Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -528,10 +525,10 @@ export default function OrganizationsPage() {
           <div className="orgs-stack-2">
             <div>{t('pagina_orgs.primer_administrador')}{' '}<strong>{altaHecha.email}</strong></div>
             <div>{t('pagina_orgs.contrasena_inicial_solo_se_ensena_ahora')}</div>
-            <code className="orgs-clave">{altaHecha.password}</code>
-            <div className="u-row-end">
+            <code className="ds-card ds-card--compacto orgs-clave">{altaHecha.password}</code>
+            <PieDeModal>
               <Button onClick={() => setAltaHecha(null)}>{t('pagina_orgs.hecho')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

@@ -203,7 +203,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
               <Pulsable
                 onClick={logout}
                 className="portui-row-3"
-              ><LogOut size={13} /> {tr('logout', 'Cerrar sesión')}</Pulsable>
+              ><LogOut size={14} /> {tr('logout', 'Cerrar sesión')}</Pulsable>
             </>
           ) : (
             <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (desplegar menú) */ onClick={() => setCollapsed(false)}

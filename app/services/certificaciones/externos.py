@@ -11,6 +11,12 @@
   revoca en cualquier momento; cada consulta queda en `cert_accesos_registro` y
   en el registro de auditoría. Exige NDA firmado, independencia declarada y que
   el periodo caiga dentro del periodo de actuación de la persona.
+
+Migración 225 (30-11-2026, D2/D6, docs/AUDITORIAS.md §3): los accesos y su registro
+viven en `aud_accesos` y `aud_accesos_registro` (mismos ids; `origen =
+'certificacion'`, `modo = 'lectura'`). `CertAcceso`/`CertAccesoRegistro` son las
+subclases que solo ven los de Certificaciones: un token del módulo Auditorías no
+abre `/auditor/<token>` y al revés. Auditores y empresas siguen aquí (`cert_*`).
 """
 from __future__ import annotations
 

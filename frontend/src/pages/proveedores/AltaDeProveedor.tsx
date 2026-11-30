@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Building2, UserRound } from 'lucide-react'
-import { Button, Checkbox, Input, Modal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Checkbox, Input, Modal, PieDeModal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
 import { CamposDeExterno, CredencialesDeExterno, cargaDeExterno, externoCompleto, formularioDeExternoInicial } from '../../components/externos/FormularioDeExterno'
 import type { FormDeExterno } from '../../components/externos/FormularioDeExterno'
 import { subcontractorsApi } from '../../services/api'
@@ -111,11 +111,11 @@ export default function AltaDeProveedor({ onClose, onCreado }: { onClose: () => 
   const campoEmpresa = (k: keyof FormDeEmpresa) => (e: { target: { value: string } }) => { campos.limpiar(k); setEmpresa(f => ({ ...f, [k]: e.target.value })) }
 
   return (
-    <Modal open title={t('proveedores.nuevo_proveedor')} subtitle={tipo ? etiquetaDe(t, 'tipo_', tipo) : t('proveedores.elige_tipo')} onClose={onClose} width={620}>
+    <Modal open title={t('proveedores.nuevo_proveedor')} subtitle={tipo ? etiquetaDe(t, 'tipo_', tipo) : t('proveedores.elige_tipo')} onClose={onClose}>
       {!tipo && (
         <div className="prv-eleccion">
-          <Button variant="secondary" icon={<UserRound size={16} />} onClick={() => setTipo('freelance')}>{t('proveedores.alta_freelance')}</Button>
-          <Button variant="secondary" icon={<Building2 size={16} />} onClick={() => setTipo('company')}>{t('proveedores.alta_empresa')}</Button>
+          <Button variant="secondary" icon={<UserRound />} onClick={() => setTipo('freelance')}>{t('proveedores.alta_freelance')}</Button>
+          <Button variant="secondary" icon={<Building2 />} onClick={() => setTipo('company')}>{t('proveedores.alta_empresa')}</Button>
           <p className="u-text2-sm">{t('proveedores.tipo_freelance_d')}</p>
           <p className="u-text2-sm">{t('proveedores.tipo_company_d')}</p>
         </div>
@@ -155,12 +155,12 @@ export default function AltaDeProveedor({ onClose, onCreado }: { onClose: () => 
           </div>
           <ModosDeRelacion valor={modos} onChange={setModos} />
           <Textarea label={t('subcontractors.notes')} id="prv-alta-notas" value={empresa.notes} onChange={campoEmpresa('notes')} />
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="ghost" onClick={() => setTipo(null)}>{t('proveedores.cambiar_tipo')}</Button>
             <Button onClick={() => altaEmpresa.mutate()} loading={altaEmpresa.isPending} disabled={!empresa.name.trim() || modos.length === 0 || altaEmpresa.isPending}>
               {t('subcontractors.crear_subcontratista')}
             </Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </Modal>

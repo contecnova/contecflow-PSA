@@ -45,8 +45,8 @@ class Imputation(Base):
     is_billable = Column(Boolean, default=False)
     # Auditoria 2026-09. No existia, y la importacion de imputaciones desde CSV
     # la pasaba al constructor, asi que **fallaba fila por fila** con
-    # `TypeError`. El catalogo de informes ya la ofrece como campo
-    # (`report_catalog_service`) y `billing_reports_service` la lee con un
+    # `TypeError`. El catalogo de informes la ofrecia como campo
+    # (`report_catalog_service`, retirado el 24-11-2026) y `billing_reports_service` la lee con un
     # respaldo a «development», de modo que media aplicacion ya cuenta con
     # ella: lo que faltaba era la columna.
     #

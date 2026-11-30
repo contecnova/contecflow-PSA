@@ -1,5 +1,5 @@
 /**
- * Respuestas de BI (`/bi/**`, `/reports/**` y los informes programados de
+ * Respuestas de BI (`/bi/**` y los informes programados de
  * `/billing-reports/scheduled-reports`), comprobadas contra el endpoint y el
  * servicio que cita cada una. El gobierno y la colaboración de BI que ya
  * estaban tipados viven en `tipos-grc.ts`.
@@ -12,57 +12,14 @@
  * desenvueltos por el interceptor de _core.ts: `res.data` es el payload. Los
  * `{items, count}` dentro de `data` no son APIListResponse: `ListaConCuenta`.
  */
-/** Una fila de un informe: columna -> valor ya serializado por el servicio. */
-export type FilaBi = Record<string, unknown>
-
-// ── Report Builder (report_builder_service) ───────────────────────────────────
+// ── Tipos de columna (los usa el Query Builder) ───────────────────────────────
+// 30-11-2026 (D4): el constructor de entidades (`/reports/*`), los presets de `/bi/reports/v2/*` y los
+// de `/bi/intelligence/reports/*` se retiraron: hay un solo generador de informes sobre las métricas del
+// motor (`informesApi` en `analitica.ts`, `/analitica/informes`).
 
 export type TipoDeColumnaBi = 'str' | 'int' | 'float' | 'bool' | 'date'
 
-/** report_builder_service.ENTITIES[entidad].columns[col]. */
-export type ColumnaDeEntidadBi = { label: string; type: TipoDeColumnaBi }
-
-/** report_builder_service.ENTITIES[entidad] (`entidades()`: importes con la moneda de la organización). */
-export type EntidadDeInformeBi = { label: string; group: string; columns: Record<string, ColumnaDeEntidadBi> }
-
-/** GET /reports/schema y GET /bi/intelligence/query-builder/schema. */
-export type EsquemaDeInformes = {
-  entities: Record<string, EntidadDeInformeBi>
-  operators: Record<string, { label: string }>
-  groups: Record<string, string>
-}
-
-/** Filtro de una consulta del Report Builder (`FilterCondition` / `QueryBuilderFilterIn`). */
-export type FiltroDeInformeBi = { column: string; operator: string; value: unknown }
-
-/** `ReportQuery` (report_builder.py) / `VisualQueryPreviewIn` (bi_intelligence.py). */
-export type ConsultaDeInformeBi = {
-  entity: string
-  columns: string[]
-  filters: FiltroDeInformeBi[]
-  sort?: { column: string; direction: string } | null
-  limit: number
-}
-
-/** POST /reports/preview. */
-export type VistaPreviaDeInforme = { rows: FilaBi[]; count: number; truncated: boolean }
-
-/** GET/POST /reports/templates (report_builder.save_template). */
-export type PlantillaDeInforme = { id: number; name: string; query: ConsultaDeInformeBi }
-
 // ── BI Intelligence (bi_intelligence_service) ────────────────────────────────
-
-/** list_advanced_report_presets. */
-export type PresetAvanzadoBi = { id: string; name: string; entity: string; columns: string[]; suggested_chart: string }
-
-/** preview_advanced_report. */
-export type VistaPreviaDePresetAvanzado = { preset: PresetAvanzadoBi; count: number; rows: FilaBi[] }
-
-/** preview_visual_query. */
-export type VistaPreviaDeConsultaVisual = { entity: string; columns: string[]; count: number; rows: FilaBi[]; truncated: boolean }
-
-/** save_visual_query_template (la consulta sin los campos nulos). */
-export type PlantillaDeConsultaVisual = { id: number; name: string; query: Partial<ConsultaDeInformeBi> & { entity: string }; saved_at: string }
 
 /** delivery_overview. */
 export type ResumenDeEnviosBi = {
@@ -74,104 +31,15 @@ export type ResumenDeEnviosBi = {
   by_frequency: Record<string, number>
 }
 
-// ── Report Builder v2 (bi_report_builder_v2_service) ─────────────────────────
-
-/** BASE_PRESETS mezclado con la personalización de la organización. */
-export type PresetBiV2 = {
-  id: string
-  name: string
-  category: string
-  description: string
-  table: string
-  columns: string[]
-  group_by: string | null
-  sort_by: string | null
-  sort_direction: 'asc' | 'desc'
-  filters: Record<string, unknown>
-  customizable: boolean
-}
-
-/** execute_preset_with_controls()["result"] (GET .../preview). */
-export type VistaPreviaDePresetBiV2 = {
-  preset_id: string
-  preset_name: string
-  category: string
-  columns: string[]
-  rows: FilaBi[]
-  count: number
-  generated_at: string
-  degraded: boolean
-  execution_ms: number
-  timeout_seconds: number
-  completed_stages: number
-  total_stages: number
-}
-
-/** export_preset_data. */
-export type ExportacionDePresetBiV2 = {
-  export_format: 'json' | 'csv' | 'xlsx'
-  filename: string
-  preset_name: string
-  columns: string[]
-  rows: FilaBi[]
-  count: number
-  generated_at: string
-}
-
 // ── Query Builder (bi_query_builder_service) ─────────────────────────────────
 
 export type CampoDeDatasetBi = { name: string; key: string; label: string; type: TipoDeColumnaBi }
 export type DatasetBi = { name: string; label: string; fields: CampoDeDatasetBi[] }
 
-/** get_schema. */
-export type EsquemaDelQueryBuilder = {
-  datasets: DatasetBi[]
-  operators: Record<string, { label: string }>
-  groups: Record<string, string>
-  aggregations: Array<'count' | 'sum' | 'avg' | 'min' | 'max'>
-}
-
 /** _normalize_filters. */
 export type FiltroDeConsultaBi = { field: string; column: string; operator: string; value: unknown }
 /** _normalize_aggregations. */
 export type AgregacionDeConsultaBi = { field: string; func: string; alias: string }
-
-/** save_query. */
-export type ConsultaGuardadaBi = {
-  id: string
-  name: string
-  dataset: string
-  fields: string[]
-  filters: FiltroDeConsultaBi[]
-  group_by: string[]
-  aggregations: AgregacionDeConsultaBi[]
-  sort_by: string | null
-  sort_dir: 'asc' | 'desc'
-  limit: number
-  created_by: string
-  created_at: string
-  updated_at: string
-}
-
-/** preview_query / execute_query (`query_id` nulo en la vista previa). */
-export type ResultadoDeConsultaBi = {
-  query_id: string | null
-  executed_at: string
-  execution_ms: number | null
-  dataset: string
-  fields: string[]
-  columns: string[]
-  rows: FilaBi[]
-  row_count: number
-  total_before_limit: number
-  truncated: boolean
-  group_by: string[]
-  aggregations: AgregacionDeConsultaBi[]
-  /** Si es true, los totales salen de `filas_leidas` de `filas_totales`. */
-  incompleto: boolean
-  filas_leidas: number
-  filas_totales: number
-}
 
 // ── Alertas inteligentes (bi_smart_alerts) ────────────────────────────────────
 
@@ -455,46 +323,29 @@ export type AccesoDePlataformaBi = { id: string; timestamp: string; user_id: str
 /** get_lineage. */
 export type LinajeDePlataformaBi = { edges: AristaDeLinajeBi[]; audit: AccesoDePlataformaBi[] }
 
-/** create_dataset_snapshot. */
-export type InstantaneaDeDatasetBi = { id: string; dataset_key: string; created_at: string; created_by: string; payload: Record<string, unknown> }
+/** bi_data_versioning_service.create_version_snapshot: una versión del historial de un conjunto de datos
+ *  (30-11-2026, D4: el único versionado de datasets; antes `bi_platform_service.create_dataset_snapshot`). */
+export type InstantaneaDeDatasetBi = {
+  version_id: string
+  dataset_key: string
+  description: string
+  record_count: number
+  created_at: string
+  created_by: string | null
+}
 
-/** diff_snapshots. */
+/** bi_data_versioning_service.list_versions (más reciente primero). */
+export type VersionesDeDatasetBi = { dataset_key: string; versions: InstantaneaDeDatasetBi[]; count: number }
+
+/** bi_data_versioning_service.diff_versions (filas añadidas y quitadas; muestra de 50). */
 export type DiferenciaDeInstantaneasBi = {
   dataset_key: string
-  from_id: string
-  to_id: string
-  changes: Array<{ field: string; from: unknown; to: unknown }>
-  change_count: number
-}
-
-// ── Entrega condicional (bi_conditional_delivery_service) ────────────────────
-
-/** create_rule (+ `updated_at` tras editarla). */
-export type ReglaDeEntregaBi = {
-  id: string
-  name: string
-  report_id: string
-  condition_metric: string | null
-  condition_operator: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | null
-  condition_value: number | null
-  diff_threshold_pct: number
-  recipients: string[]
-  schedule_cron: string
-  enabled: boolean
-  created_by: string
-  created_at: string
-  updated_at?: string
-  last_triggered_at: string | null
-  trigger_count: number
-}
-
-/** evaluate_rule. */
-export type EvaluacionDeEntregaBi = {
-  should_deliver: boolean
-  reason: 'rule_disabled' | 'condition_not_met' | 'diff_threshold_met' | 'no_significant_change'
-  diff_pct: number
-  condition_met: boolean
-  rule_id?: string
+  version_a: { version_id: string; created_at: string | null; record_count: number }
+  version_b: { version_id: string; created_at: string | null; record_count: number }
+  added_count: number
+  removed_count: number
+  added: Record<string, unknown>[]
+  removed: Record<string, unknown>[]
 }
 
 // ── Office 365 (bi_o365_service) ──────────────────────────────────────────────

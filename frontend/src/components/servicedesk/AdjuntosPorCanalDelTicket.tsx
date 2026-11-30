@@ -66,7 +66,7 @@ export default function AdjuntosPorCanalDelTicket({ ticketId }: { ticketId: stri
             options={(data?.attachments ?? []).map(a => ({ value: a.id, label: a.file_name || a.title }))} />
           <Input aria-label={t('sd_mercado.texto_del_adjunto')} placeholder={t('sd_mercado.texto_del_adjunto')} value={texto}
             maxLength={1024} onChange={e => setTexto(e.target.value)} />
-          <Button size="sm" variant="secondary" icon={<Paperclip size={14} />} onClick={() => enviar.mutate()}
+          <Button size="sm" variant="secondary" icon={<Paperclip />} onClick={() => enviar.mutate()}
             loading={enviar.isPending} disabled={!documento || fueraDeVentana}>{t('sd_mercado.enviar_adjunto')}</Button>
         </div>
       )}

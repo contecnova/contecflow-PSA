@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Info, Settings2 } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { SECCIONES_DE_AJUSTES, claveDeSeccion, puedeVerSeccion } from '../../pages/settings/catalogoDeAjustes'
 import { Button } from './index'
 import { useTextoUi } from './useTextoUi'
+import Aviso from './Aviso'
 import './AvisoDeConfiguracion.css'
 
 /**
@@ -60,8 +61,6 @@ export function usePuedeConfigurar(seccion: string): boolean {
   return puedeVerSeccion(s, { puede, canOpen })
 }
 
-const ICONO_DEL_TONO = { aviso: AlertTriangle, peligro: AlertTriangle, info: Info } as const
-
 export default function AvisoDeConfiguracion({
   seccion, consulta, children, variante = 'caja', tono = 'aviso', texto, icono, alPulsar, className,
 }: AvisoDeConfiguracionProps) {
@@ -91,14 +90,13 @@ export default function AvisoDeConfiguracion({
     return className ? <span className={className}>{enlace}</span> : enlace
   }
 
-  const Icono = ICONO_DEL_TONO[tono]
+  // La caja es el `Aviso` del kit (29-11-2026, paso 6): mismos tonos que cualquier otro aviso en línea.
   return (
-    <div className={`ui-aviso-config ui-aviso-config--${tono}${className ? ` ${className}` : ''}`} role="status">
-      <Icono size={14} aria-hidden="true" />
-      <div className="ui-aviso-config__texto">
+    <Aviso tono={tono} className={className}>
+      <span>
         {children}{children ? ' ' : null}
         {puede ? enlace : <span className="ui-aviso-config__pedir">{t('uikit.config_pide_al_admin')}</span>}
-      </div>
-    </div>
+      </span>
+    </Aviso>
   )
 }

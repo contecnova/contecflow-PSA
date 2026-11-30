@@ -7,13 +7,13 @@
 .okr-filtros {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-end;
 }
 .okr-filtro {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 160px;
 }
 
@@ -32,7 +32,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .okr-obj__titulo {
   font-size: var(--text-md);
@@ -44,26 +44,26 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 4px;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
 .okr-obj__acciones {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 .okr-obj__krs {
-  margin-top: 12px;
-  padding-top: 4px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-1);
   border-top: 1px solid var(--border);
 }
 
 /* Resultado clave */
 .okr-kr {
-  padding: 10px 0 10px 44px;
+  padding: var(--space-3) 0 var(--space-3) var(--space-12);
   border-bottom: 1px solid var(--border);
 }
 .okr-kr:last-child { border-bottom: none; }
@@ -71,7 +71,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .okr-kr__titulo {
   font-size: var(--text-sm);
@@ -82,16 +82,16 @@
 .okr-kr__meta {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-variant-numeric: tabular-nums;
 }
 .okr-kr__checkin {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  padding-left: 46px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-left: var(--space-12);
 }
 .okr-kr__valor { width: 200px; }
 .okr-kr__nota { flex: 1; min-width: 180px; }
@@ -111,11 +111,4 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
   gap: var(--space-2);
-}
-.okr-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
 }

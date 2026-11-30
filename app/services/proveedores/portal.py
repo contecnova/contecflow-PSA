@@ -297,8 +297,9 @@ def guardar_adjunto(db: Session, user, sub, r, nombre: str, content_type: str, c
     """Guarda el fichero en el almacen de documentos y lo anade a `attachments` del informe."""
     from app.core.config import settings
     from app.core.uploads import validate_upload
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
     from app.services.collaboration._storage import scan_with_av
+    from app.services.documentos.tipos import tipo_de_clave
     from app.services.s3_service import file_storage
     from app.services.settings_service import get_runtime_int
     actuales = list(r.attachments or [])
@@ -316,7 +317,8 @@ def guardar_adjunto(db: Session, user, sub, r, nombre: str, content_type: str, c
         raise error(422, "antivirus_bloqueado")
     doc = Document(id=str(uuid.uuid4()), organization_id=r.organization_id,
                    title=f"{sub.name} · {r.report_type} · {nombre or 'evidencia'}"[:255],
-                   category=DocumentCategory.other, created_by=user.id, description=None)
+                   tipo_id=tipo_de_clave(db, r.organization_id, "other"),   # F5 (§27.6)
+                   created_by=user.id, description=None)
     db.add(doc)
     clave, tamano = file_storage.upload_file(file_content=contenido, file_name=nombre or "evidencia",
                                              document_id=doc.id, version_num=1,

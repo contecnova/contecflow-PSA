@@ -100,7 +100,7 @@ def presupuesto_diario(db: Session, organization_id) -> float:
 
 
 def _exigir_presupuesto(db: Session, organization_id) -> None:
-    """Revisión 2026-11 (lo que contecintelligence tenía): un tope real, que la
+    """Revisión 2026-11 (buena práctica): un tope real, que la
     empresa decide. Sin tope (0, por defecto) no corta nada."""
     if not organization_id:
         return

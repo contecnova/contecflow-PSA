@@ -72,7 +72,7 @@ export default function BiForecastingPanel() {
             options={(metricsData?.methods ?? METODOS_POR_DEFECTO).map(m => ({ value: m, label: nombreMetodo(m) }))} />
           <Input label={t('prediccion_bi.periodos')} type="number" value={periods}
             onChange={e => setPeriods(Math.min(24, Math.max(1, Number(e.target.value) || 1)))} />
-          <Button icon={<Play size={14} />} onClick={() => forecastMutation.mutate({ metric, method, periods })} loading={forecastMutation.isPending}>
+          <Button icon={<Play />} onClick={() => forecastMutation.mutate({ metric, method, periods })} loading={forecastMutation.isPending}>
             {forecastMutation.isPending ? t('prediccion_bi.calculando') : t('prediccion_bi.calcular')}
           </Button>
         </div>

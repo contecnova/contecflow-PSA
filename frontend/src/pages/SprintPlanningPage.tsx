@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { sprintsApi, tasksApi, semanticApi, sprintPlansApi } from '../services/api'
 import type { EstadoDePlanDeSprint, PlanDeSprintGenerado } from '../services/api/tipos-proyectos'
 import type { EstimacionDelBacklog } from '../services/api/tipos-analitica'
-import { Button, Card, EmptyState, IconButton, Modal, Spinner, Select, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Input, SelectorDeContexto, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
@@ -114,27 +114,27 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
                   {(sprints as Array<{ id: string | number; name: string }>).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
             </div>
-            <div className="spl-info">
+            <div className="ds-card ds-card--compacto spl-info">
               <strong className="u-accent">{t('sprint_planning.how_it_works')}:</strong> {t('sprint_planning.how_it_works_desc')}
               {semEstimate && (
                 <div className="spl-semantic">
                   <div className="spl-semantic__title"><Brain size={14} aria-hidden />{t('sprint_planning.semantic_estimate_title')}</div>
                   <div className="spl-semantic__row">
-                    <span><Clock size={13} aria-hidden />{t('sprint_planning.base_label')}: <strong className="u-text1">{semEstimate.total_base_hours}h</strong></span>
-                    <span><AlertTriangle size={13} aria-hidden />{t('sprint_planning.risk_label')}: <strong className="u-warning">+{semEstimate.risk_premium_pct}%</strong></span>
-                    <span><Package size={13} aria-hidden />{t('sprint_planning.recommended_label')}: <strong className="u-success">{semEstimate.recommended_hours}h</strong></span>
-                    <span><CheckCircle2 size={13} aria-hidden />{t('sprint_planning.fits_sprint_label')}: <strong className={semEstimate.fit_in_sprint ? 'spl-fit--yes' : 'spl-fit--no'}>{semEstimate.fit_in_sprint ? t('sprint_planning.yes') : t('sprint_planning.no')}</strong></span>
+                    <span><Clock size={14} aria-hidden />{t('sprint_planning.base_label')}: <strong className="u-text1">{semEstimate.total_base_hours}h</strong></span>
+                    <span><AlertTriangle size={14} aria-hidden />{t('sprint_planning.risk_label')}: <strong className="u-warning">+{semEstimate.risk_premium_pct}%</strong></span>
+                    <span><Package size={14} aria-hidden />{t('sprint_planning.recommended_label')}: <strong className="u-success">{semEstimate.recommended_hours}h</strong></span>
+                    <span><CheckCircle2 size={14} aria-hidden />{t('sprint_planning.fits_sprint_label')}: <strong className={semEstimate.fit_in_sprint ? 'spl-fit--yes' : 'spl-fit--no'}>{semEstimate.fit_in_sprint ? t('sprint_planning.yes') : t('sprint_planning.no')}</strong></span>
                   </div>
                 </div>
               )}
             </div>
             <div className="spl-footer">
-              <Button variant="ghost" icon={<Brain size={14} />} onClick={estimateBacklog} disabled={!projectId} loading={estimating}>
+              <Button variant="ghost" icon={<Brain />} onClick={estimateBacklog} disabled={!projectId} loading={estimating}>
                 {estimating ? t('sprint_planning.estimating') : t('sprint_planning.estimate_backlog')}
               </Button>
               <div className="u-row-10">
                 <Button variant="secondary" onClick={onClose}>{t('sprint_planning.cancel')}</Button>
-                <Button icon={<Sparkles size={14} />} onClick={() => generate()} disabled={!form.name.trim() || !form.team_capacity} loading={isPending}>
+                <Button icon={<Sparkles />} onClick={() => generate()} disabled={!form.name.trim() || !form.team_capacity} loading={isPending}>
                   {isPending ? t('sprint_planning.generating') : t('sprint_planning.generate_plan_btn')}
                 </Button>
               </div>
@@ -159,16 +159,13 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
             {/* Razonamiento IA */}
             <div>
               <div className="spl-eyebrow">{t('sprint_planning.ai_reasoning')}</div>
-              <pre className="spl-reasoning" tabIndex={0}>
+              <pre className="ds-card ds-card--compacto spl-reasoning" tabIndex={0}>
                 {result.ai_reasoning}
               </pre>
             </div>
             {/* Warning tareas sin story points */}
             {(result.unestimated_count ?? 0) > 0 && (
-              <div className="spl-warning" role="status">
-                <AlertTriangle size={14} aria-hidden className="spl-warning__icon" />
-                <span>{result.unestimated_count} {t('sprint_planning.unestimated_warning_suffix')}</span>
-              </div>
+              <Aviso tono="aviso">{result.unestimated_count} {t('sprint_planning.unestimated_warning_suffix')}</Aviso>
             )}
             {/* Lista de tareas */}
             <div className="spl-tasks" tabIndex={0}>
@@ -183,9 +180,9 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
                 </div>
               ))}
             </div>
-            <div className="spl-footer spl-footer--end">
+            <PieDeModal>
               <Button onClick={onClose}>{t('sprint_planning.close')}</Button>
-            </div>
+            </PieDeModal>
           </>
         )}
       </div>
@@ -224,8 +221,8 @@ export default function SprintPlanningPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<Sparkles size={18} />} title={t('nav.sprint_planning')} subtitle={t('sprint_planning.subtitle')}
-        actions={project && <Button icon={<Sparkles size={14} />} onClick={() => setShowGenerate(true)}>{t('sprint_planning.generate_plan_action')}</Button>} showListExport={false} />
+      <PageHeader icon={<Sparkles />} title={t('nav.sprint_planning')} subtitle={t('sprint_planning.subtitle')}
+        actions={project && <Button icon={<Sparkles />} onClick={() => setShowGenerate(true)}>{t('sprint_planning.generate_plan_action')}</Button>} showListExport={false} />
 
       <div className="u-stack-16">
       <SelectorDeContexto>
@@ -235,15 +232,15 @@ export default function SprintPlanningPage() {
         </Select>
       </SelectorDeContexto>
 
-      {!project && <EmptyState icon={<FolderKanban size={28} />} title={t('sprint_planning.select_project_title')} description={t('sprint_planning.select_project_desc2')} />}
+      {!project && <EmptyState icon={<FolderKanban />} title={t('sprint_planning.select_project_title')} description={t('sprint_planning.select_project_desc2')} />}
       {project && isLoading && <Spinner />}
 
       {project && !isLoading && plans.length === 0 && (
         <EmptyState
-          icon={<Sparkles size={28} />}
+          icon={<Sparkles />}
           title={t('sprint_planning.no_plans_title')}
           description={t('sprint_planning.no_plans_desc')}
-          action={<Button icon={<Sparkles size={14} />} onClick={() => setShowGenerate(true)}>{t('sprint_planning.generate_first_plan')}</Button>}
+          action={<Button icon={<Sparkles />} onClick={() => setShowGenerate(true)}>{t('sprint_planning.generate_first_plan')}</Button>}
         />
       )}
 
@@ -267,18 +264,18 @@ export default function SprintPlanningPage() {
                   </div>
                   <div className="u-row-8">
                     {plan.status === 'draft' && <>
-                      <Button size="sm" icon={<Check size={14} />} onClick={() => updateStatus({id:plan.id,status:'accepted'})}>
+                      <Button size="sm" icon={<Check />} onClick={() => updateStatus({id:plan.id,status:'accepted'})}>
                         {t('sprint_planning.accept_btn')}
                       </Button>
-                      <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => updateStatus({id:plan.id,status:'rejected'})}>
+                      <Button size="sm" variant="secondary" icon={<X />} onClick={() => updateStatus({id:plan.id,status:'rejected'})}>
                         {t('sprint_planning.reject_btn')}
                       </Button>
                     </>}
-                    <Button size="sm" variant="ghost" icon={isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />} onClick={() => setExpandPlan(isExpanded ? null : plan.id)}>
+                    <Button size="sm" variant="ghost" icon={isExpanded ? <ChevronUp /> : <ChevronDown />} onClick={() => setExpandPlan(isExpanded ? null : plan.id)}>
                       {isExpanded ? t('sprint_planning.hide_details') : t('sprint_planning.view_details')}
                     </Button>
                     <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('sprint_planning.delete_confirm', { name: plan.name }), onConfirm: () => deletePlan(plan.id), danger: true }) }} ariaLabel={t('sprint_planning.eliminar_plan')} title={t('sprint_planning.eliminar_plan')}>
-                      <Trash2 size={15} aria-hidden />
+                      <Trash2 aria-hidden />
                     </IconButton>
                   </div>
                 </div>

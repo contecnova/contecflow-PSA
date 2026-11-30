@@ -44,8 +44,10 @@ RAIZ = Path(__file__).resolve().parents[2] / "data" / "certificaciones"
 #: Medidas que la plataforma sabe tomar sola (`medible_por_plataforma`); ver `programas.medir`.
 MEDIDAS: tuple[str, ...] = (
     "copias_seguridad", "gestion_cambios_cab", "gestion_incidentes", "gestion_vulnerabilidades",
-    "inventario_activos_cmdb", "mfa_cobertura", "politica_contrasenas", "recertificacion_accesos",
+    "analitica_gobernada", "inventario_activos_cmdb", "mfa_cobertura", "politica_contrasenas", "recertificacion_accesos",
     "registro_auditoria_inmutable", "retencion_datos", "revision_proveedores", "sod_conflictos",
+    # 30-11-2026 (migración 227, docs/BPM.md §12.6): procesos documentados en el BPM, con responsable y versiones.
+    "procesos_documentados",
 )
 TIPOS_DE_PARAMETRO = ("entero", "booleano", "opcion")
 TIPOS_DE_DOCUMENTO = ("politica", "procedimiento", "registro")

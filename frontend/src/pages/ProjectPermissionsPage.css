@@ -4,18 +4,18 @@
 .pperm-ayuda {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.pperm-ayuda svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.pperm-ayuda svg { color: var(--accent); flex-shrink: 0; margin-top: var(--space-0-5); }
 
 /* ── Formulario ──────────────────────────────────────────────────────────── */
 .pperm-usuario {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .pperm-usuario__nombre {
   font-weight: 600;
@@ -25,9 +25,9 @@
 .pperm-nivel {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: transparent;
@@ -47,27 +47,15 @@
 .pperm-nivel__check { color: var(--accent); flex-shrink: 0; }
 .pperm-nivel__nombre { font-size: var(--text-sm); font-weight: 600; }
 .pperm-extra {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
   font-size: var(--text-sm);
   color: var(--text-1);
 }
 .pperm-extra input { accent-color: var(--accent); }
-.pperm-acciones {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
 
 /* ── Tabla ───────────────────────────────────────────────────────────────── */
 .pperm-tabla-card { padding: 0; gap: 0; overflow: hidden; }
 .pperm-tabla-cabecera {
-  padding: 14px 16px;
+  padding: var(--space-4) var(--space-4);
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-1);
@@ -80,7 +68,7 @@
   font-size: var(--text-sm);
 }
 .pperm-th {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   text-align: left;
   background: var(--surface-3);
   color: var(--text-3);
@@ -91,7 +79,7 @@
 }
 .pperm-tr + .pperm-tr { border-top: 1px solid var(--border); }
 .pperm-tr:hover { background: var(--surface-3); }
-.pperm-td { padding: 10px 12px; color: var(--text-1); vertical-align: middle; }
+.pperm-td { padding: var(--space-3) var(--space-3); color: var(--text-1); vertical-align: middle; }
 .pperm-sino { display: inline-flex; color: var(--text-3); }
 .pperm-sino--si { color: var(--success); }
 
@@ -99,7 +87,7 @@
 .pperm-leyenda {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 .pperm-leyenda__desc {
   font-size: var(--text-xs);

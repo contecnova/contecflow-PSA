@@ -5,8 +5,8 @@
   align-items: center;
   justify-content: center;
   min-height: 60vh;
-  padding: 32px;
-  gap: 12px;
+  padding: var(--space-8);
+  gap: var(--space-3);
   text-align: center;
 }
 .routboun-txt-1 {
@@ -23,26 +23,15 @@
 }
 .routboun-row-1 {
   display: flex;
-  gap: 12px;
-  margin-top: 8px;
-}
-.routboun-box-3 {
-  padding: 8px 18px;
-  background: var(--surface-2);
-  color: var(--text-1);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-md);
-  font-weight: 600;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 .routboun-box-4 {
-  padding: 8px 18px;
+  padding: var(--space-2) var(--space-5);
   background: var(--accent);
   color: var(--on-accent-light);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-md);
@@ -50,12 +39,12 @@
 }
 .routboun-box-5 {
   background: var(--surface-2);
-  padding: 12px;
-  border-radius: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
   color: var(--danger);
   font-size: var(--text-sm);
   max-width: 720px;
   overflow: auto;
   max-height: 220px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }

@@ -109,6 +109,9 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
   // Soporte, que es donde vive el ticket.
   const [section, setSection] = useState(
     () => new URLSearchParams(window.location.search).has('ticket') ? 'support' : 'dashboard')
+  // F5 (gestor documental): documento que abre una cita de «Preguntar a la documentación» (Wiki → Documentos).
+  const [docCitado, setDocCitado] = useState<string | null>(null)
+  useEffect(() => { if (section !== 'documents') setDocCitado(null) }, [section])
 
   const { data: branding } = useQuery({
     queryKey: ['portal-branding'],
@@ -197,8 +200,8 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'requests'   && <PortalFeatureRequests />}
       {section === 'support'    && <PortalSupportDesk />}
       {section === 'messages'   && <PortalMessages />}
-      {section === 'documents'  && <PortalDocuments />}
-      {section === 'wiki'       && <PortalWiki />}
+      {section === 'documents'  && <PortalDocuments resaltado={docCitado} />}
+      {section === 'wiki'       && <PortalWiki onAbrirDocumento={id => { setDocCitado(id); setSection('documents') }} />}
       {section === 'invoices'   && <PortalInvoices />}
       {section === 'surveys'    && <PortalSurveys />}
       {section === 'notifications' && <PortalNotificaciones onSection={setSection} enVivo={avisosEnVivo} />}
@@ -368,7 +371,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               <PortalBanner tone="success" title={traducir('portal_perfil.perfil_actualizado')} />
             )}
             <div className="u-row-end">
-              <PortalButton icon={<Save size={13} />} loading={saving} onClick={() => saveProfile(form)}>
+              <PortalButton icon={<Save />} loading={saving} onClick={() => saveProfile(form)}>
                 {traducir('portal_perfil.guardar_cambios')}
               </PortalButton>
             </div>
@@ -378,7 +381,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
             <PortalSection title={traducir('portal_perfil.mi_acceso')} hint={traducir('portal_perfil.mi_acceso_hint')}>
               <div className="pcl-grid-2">
                 {permissions.map(p => (
-                  <div className="pcl-row-4" key={p.key}>
+                  <div className="ds-card ds-card--inset pcl-row-4" key={p.key}>
                     <span className="u-text2-sm">{p.label}</span>
                     <PortalBadge tone={me?.[p.key] ? 'success' : 'default'}>{me?.[p.key] ? traducir('portal_perfil.si') : traducir('portal_perfil.no')}</PortalBadge>
                   </div>
@@ -406,7 +409,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               })}
             </div>
             <div className="u-row-end">
-              <PortalButton icon={<Save size={13} />} onClick={saveAppearance}>{traducir('portal_perfil.guardar_apariencia')}</PortalButton>
+              <PortalButton icon={<Save />} onClick={saveAppearance}>{traducir('portal_perfil.guardar_apariencia')}</PortalButton>
             </div>
           </PortalSection>
         </PortalCard>
@@ -426,7 +429,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               </div>
             )}
             <div className="pcl-row-5">
-              <PortalButton icon={<Globe size={13} />} loading={savingLanguage}
+              <PortalButton icon={<Globe />} loading={savingLanguage}
                 onClick={() => saveLanguage(pendingLang)}>{traducir('portal_perfil.guardar_idioma')}</PortalButton>
             </div>
           </PortalSection>
@@ -456,7 +459,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               </div>
             )}
             <div className="pcl-row-5">
-              <PortalButton icon={<KeyRound size={13} />} loading={changingPwd}
+              <PortalButton icon={<KeyRound />} loading={changingPwd}
                 disabled={!pwdForm.current || !pwdForm.new_pwd || !pwdForm.confirm}
                 onClick={handlePwdChange}>{traducir('portalcliente.cambiar_contrasena')}</PortalButton>
             </div>

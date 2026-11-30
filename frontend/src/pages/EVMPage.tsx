@@ -214,7 +214,7 @@ export default function EVMPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<BarChart2 size={18} />}
+        icon={<BarChart2 />}
         title={t('nav.evm')}
         subtitle={t('evm.subtitle')}
       />
@@ -237,10 +237,10 @@ export default function EVMPage(): JSX.Element {
         const reds     = portfolio.filter((p) => p.health === 'red').length;
         return (
           <div className="ds-grid-stats evm-kpis">
-            <KpiCard icon={<Target size={16} />} label={t('pagina_evm.proyectos_activos')} value={portfolio.length} sub={t('pagina_evm.en_riesgo', { reds })} danger={reds > 0} />
-            <KpiCard icon={<DollarSign size={16} />} label={t('pagina_evm.cpi_de_la_cartera')} value={fmtIdx(avgCpi)} sub={t(cpiRojos === 1 ? 'pagina_evm.proyectos_cpi_rojo_uno' : 'pagina_evm.proyectos_cpi_rojo_otros', { n: cpiRojos })} danger={cpiRojos > 0} />
-            <KpiCard icon={<Clock size={16} />} label={t('pagina_evm.spi_de_la_cartera')} value={fmtIdx(avgSpi)} sub={t(spiRojos === 1 ? 'pagina_evm.proyectos_spi_rojo_uno' : 'pagina_evm.proyectos_spi_rojo_otros', { n: spiRojos })} danger={spiRojos > 0} />
-            <KpiCard icon={<BarChart2 size={16} />} label={t('pagina_evm.presupuesto_total')} value={fmtMoneda(totalBac, { decimales: 0 })} sub={t('pagina_evm.gastado', { v1: fmtMoneda(totalAc, { decimales: 0 }) })} />
+            <KpiCard icon={<Target />} label={t('pagina_evm.proyectos_activos')} value={portfolio.length} sub={t('pagina_evm.en_riesgo', { reds })} danger={reds > 0} />
+            <KpiCard icon={<DollarSign />} label={t('pagina_evm.cpi_de_la_cartera')} value={fmtIdx(avgCpi)} sub={t(cpiRojos === 1 ? 'pagina_evm.proyectos_cpi_rojo_uno' : 'pagina_evm.proyectos_cpi_rojo_otros', { n: cpiRojos })} danger={cpiRojos > 0} />
+            <KpiCard icon={<Clock />} label={t('pagina_evm.spi_de_la_cartera')} value={fmtIdx(avgSpi)} sub={t(spiRojos === 1 ? 'pagina_evm.proyectos_spi_rojo_uno' : 'pagina_evm.proyectos_spi_rojo_otros', { n: spiRojos })} danger={spiRojos > 0} />
+            <KpiCard icon={<BarChart2 />} label={t('pagina_evm.presupuesto_total')} value={fmtMoneda(totalBac, { decimales: 0 })} sub={t('pagina_evm.gastado', { v1: fmtMoneda(totalAc, { decimales: 0 }) })} />
           </div>
         );
       })()}
@@ -249,7 +249,7 @@ export default function EVMPage(): JSX.Element {
       {isLoading ? (
         <Spinner label={t('evm.calculando_metricas_evm')} />
       ) : portfolio.length === 0 ? (
-        <EmptyState icon={<BarChart2 size={28} />} title={t('evm.sin_proyectos_activos_con_datos_suficientes')} />
+        <EmptyState icon={<BarChart2 />} title={t('evm.sin_proyectos_activos_con_datos_suficientes')} />
       ) : (
         <div className="evm-card-6">
           <TablaSimple claseTabla="evm-table">

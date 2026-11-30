@@ -37,14 +37,14 @@ export default function EnterprisePage(): JSX.Element {
   ]
 
   const accion = (id: string, texto: string) => (
-    <Button icon={<Plus size={14} />} onClick={() => setAlta(id)}>{texto}</Button>
+    <Button icon={<Plus />} onClick={() => setAlta(id)}>{texto}</Button>
   )
   const acciones = tab === 'webhooks' ? accion('webhooks', _t('enterprise.nuevo_webhook'))
     : tab === 'gdpr' ? accion('gdpr', _t('enterprise.nueva_solicitud'))
     : tab === 'email' ? (
       <>
-        <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setAlta('email-plantilla')}>{t('pagina_ent.plantilla')}</Button>
-        <Button icon={<Send size={14} />} onClick={() => setAlta('email-envio')}>{t('pagina_ent.enviar_email')}</Button>
+        <Button variant="secondary" icon={<Plus />} onClick={() => setAlta('email-plantilla')}>{t('pagina_ent.plantilla')}</Button>
+        <Button icon={<Send />} onClick={() => setAlta('email-envio')}>{t('pagina_ent.enviar_email')}</Button>
       </>
     )
     : tab === 'sso' ? accion('sso', t('pagina_ent.anadir_proveedor'))
@@ -54,7 +54,7 @@ export default function EnterprisePage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<Building2 size={18} />}
+        icon={<Building2 />}
         title={_t('nav.enterprise')}
         subtitle={_t('enterprise.subtitle')}
         actions={acciones}

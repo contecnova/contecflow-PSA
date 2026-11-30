@@ -79,7 +79,7 @@ export function InsigniasDeProveedor({ sub, compacto = false }: { sub: Subcontra
   return (
     <div className="prv-insignias">
       <StatusBadge kind={tipo === 'freelance' ? 'purple' : 'accent'} caps={false}>
-        {tipo === 'freelance' ? <UserRound size={11} aria-hidden /> : <Building2 size={11} aria-hidden />} {etiquetaDe(t, 'tipo_', tipo)}
+        {tipo === 'freelance' ? <UserRound size={12} aria-hidden /> : <Building2 size={12} aria-hidden />} {etiquetaDe(t, 'tipo_', tipo)}
       </StatusBadge>
       {!compacto && (sub.engagement_modes || []).map(m => (
         <StatusBadge key={m} kind="neutral" caps={false}>{etiquetaDe(t, 'modo_', m)}</StatusBadge>
@@ -87,7 +87,7 @@ export function InsigniasDeProveedor({ sub, compacto = false }: { sub: Subcontra
       <StatusBadge kind={TONO_CICLO[ciclo] || 'neutral'} caps={false}>{etiquetaDe(t, 'ciclo_', ciclo)}</StatusBadge>
       {sub.risk_level && (
         <StatusBadge kind={TONO_RIESGO[sub.risk_level] || 'neutral'} caps={false}>
-          <ShieldAlert size={11} aria-hidden /> {t('proveedores.riesgo_n', { nivel: etiquetaDe(t, 'riesgo_', sub.risk_level) })}
+          <ShieldAlert size={12} aria-hidden /> {t('proveedores.riesgo_n', { nivel: etiquetaDe(t, 'riesgo_', sub.risk_level) })}
         </StatusBadge>
       )}
     </div>

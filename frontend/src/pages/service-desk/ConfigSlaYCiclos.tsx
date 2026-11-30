@@ -56,8 +56,8 @@ export function ReglasSlaYOla() {
   return (
     <div className="u-stack-20">
       <Section title={t('sd_mercado.sla_reglas_titulo')} subtitle={t('sd_mercado.sla_reglas_desc')}
-        actions={esAdmin ? <Button icon={<Plus size={14} />} onClick={() => setEditando({ ...VACIA, sort_order: (reglas.data?.length ?? 0) * 10 })}>{t('sd_mercado.regla_nueva')}</Button> : null}>
-        {reglas.isLoading ? <Spinner /> : (reglas.data ?? []).length === 0 ? <EmptyState icon={<ListChecks size={28} />} title={t('sd_mercado.sin_reglas')} /> : (
+        actions={esAdmin ? <Button icon={<Plus />} onClick={() => setEditando({ ...VACIA, sort_order: (reglas.data?.length ?? 0) * 10 })}>{t('sd_mercado.regla_nueva')}</Button> : null}>
+        {reglas.isLoading ? <Spinner /> : (reglas.data ?? []).length === 0 ? <EmptyState icon={<ListChecks />} title={t('sd_mercado.sin_reglas')} /> : (
           <div className="sdm-table-wrap">
             <TablaSimple claseTabla="u-table">
               <thead><tr>
@@ -79,8 +79,8 @@ export function ReglasSlaYOla() {
                     </td>
                     <td className="u-text2-xs">{t('sd_mercado.respuesta_h', { h: r.response_hours ?? '—' })} · {t('sd_mercado.resolucion_h', { h: r.resolution_hours ?? '—' })}</td>
                     <td>{esAdmin && <div className="u-actions-8">
-                      <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditando(r)}>{t('sd_mercado.editar')}</Button>
-                      <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.regla_borrar', { n: r.name }), danger: true })) borrar.mutate(r.id as string) }}>{t('sd_mercado.quitar')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(r)}>{t('sd_mercado.editar')}</Button>
+                      <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.regla_borrar', { n: r.name }), danger: true })) borrar.mutate(r.id as string) }}>{t('sd_mercado.quitar')}</Button>
                     </div>}</td>
                   </tr>
                 ))}
@@ -170,7 +170,7 @@ function OlaPorPrioridad({ esAdmin }: { esAdmin: boolean }) {
   })
   return (
     <Section title={t('sd_mercado.ola_titulo')} subtitle={t('sd_mercado.ola_desc')}>
-      {(colas.data ?? []).length === 0 ? <EmptyState icon={<Users size={28} />} title={t('sd_mercado.sin_colas')} /> : (
+      {(colas.data ?? []).length === 0 ? <EmptyState icon={<Users />} title={t('sd_mercado.sin_colas')} /> : (
         <div className="u-stack-12">
           <Select label={t('sd_mercado.cola')} placeholder={false} value={elegida} onChange={e => setCola(e.target.value)}>
               {(colas.data ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -216,7 +216,7 @@ export function CiclosDeVida() {
           {libres.map(tp => <option key={tp} value={tp}>{etiquetaSd('type', tp)}</option>)}
         </Select>
       ) : null}>
-      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<GitBranch size={28} />} title={t('sd_mercado.sin_ciclos')} description={t('sd_mercado.sin_ciclos_desc')} /> : (
+      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<GitBranch />} title={t('sd_mercado.sin_ciclos')} description={t('sd_mercado.sin_ciclos_desc')} /> : (
         <ul className="sdm-list">
           {data.map(c => (
             <li key={c.id} className="sdm-list__item">
@@ -227,8 +227,8 @@ export function CiclosDeVida() {
                 <div className="u-wrap-6">{c.states.map(s => <StatusBadge key={s.key} caps={false} color={s.color || undefined}>{s.label}</StatusBadge>)}</div>
               </div>
               {esAdmin && <div className="u-actions-8">
-                <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditando(c)}>{t('sd_mercado.editar')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.ciclo_borrar'), danger: true })) borrar.mutate(c.id as string) }}>{t('sd_mercado.quitar')}</Button>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(c)}>{t('sd_mercado.editar')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.ciclo_borrar'), danger: true })) borrar.mutate(c.id as string) }}>{t('sd_mercado.quitar')}</Button>
               </div>}
             </li>
           ))}
@@ -268,11 +268,11 @@ function EditorDeCiclo({ inicial, onCancel, onSave, guardando }: { inicial: Cicl
               {ESTADOS_BASE.map(b => <option key={b} value={b}>{etiquetaCodigo(t, 'estado', b)}</option>)}
             </Select>
             <Radio className="u-row-center-6" name="sdm-inicial" checked={!!s.is_initial} onChange={() => setEstado(i, { is_initial: true })} label={t('sd_mercado.inicial')} />
-            <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => setC({ ...c, states: c.states.filter((_, j) => j !== i), transitions: c.transitions.filter(x => x.from_key !== s.key && x.to_key !== s.key) })}>{t('sd_mercado.quitar')}</Button>
+            <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setC({ ...c, states: c.states.filter((_, j) => j !== i), transitions: c.transitions.filter(x => x.from_key !== s.key && x.to_key !== s.key) })}>{t('sd_mercado.quitar')}</Button>
           </div>
         ))}
       </div>
-      <div><Button size="sm" variant="secondary" icon={<Plus size={12} />} onClick={() => setC({ ...c, states: [...c.states, { key: '', label: '', base_status: 'in_progress' }] })}>{t('sd_mercado.anadir_estado')}</Button></div>
+      <div><Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setC({ ...c, states: [...c.states, { key: '', label: '', base_status: 'in_progress' }] })}>{t('sd_mercado.anadir_estado')}</Button></div>
       {c.restrict_transitions && (
         <div className="sdm-table-wrap">
           <div className="ds-eyebrow">{t('sd_mercado.transiciones')}</div>

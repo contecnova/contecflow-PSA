@@ -20,7 +20,7 @@ export function RecursoDelTicket({ ticketId }: { ticketId: string }) {
   const r = q.data
   if (!r) return null
   return (
-    <div className="ds-card almint-ficha">
+    <div className="ds-card ds-card--compacto almint-ficha">
       <span className="almint-tenue">{r.tipo === 'asset' ? t('almint.equipo_enlazado') : t('almint.licencia_enlazada')}</span>
       <div className="almint-pastillas">
         {r.tipo === 'asset' ? <Laptop size={14} aria-hidden /> : <KeyRound size={14} aria-hidden />}

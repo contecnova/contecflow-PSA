@@ -18,14 +18,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 import { usersApi } from '../services/api'
-import { settingsApi } from '../services/settingsApi'
+import { settingsApi } from '../services/api/settings'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import {
   AlertTriangle, Briefcase, Building2, CalendarOff, ChevronDown, ChevronRight, Clock, CornerDownRight,
   GitBranch, Info, Network, Pencil, Receipt, Search, ShieldCheck, Tag, UserRound,
 } from 'lucide-react'
-import { Buscador, Button, Card, DataTable, EmptyState, IconButton, Modal, Pulsable, Section, Select, Spinner, Tabs, Input } from '../components/ui'
+import { Buscador, Button, Card, DataTable, EmptyState, IconButton, Modal, PieDeModal, Pulsable, Section, Select, Spinner, Tabs, Input, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { extractErr } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
@@ -174,10 +174,10 @@ function EditPositionModal({ user, allUsers, onClose, onSaved }: {
           </span>
         </div>
 
-        <div className="orgc-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_orgc.cancelar')}</Button>
           <Button onClick={handleSave} loading={saving}>{t('orgchart.guardar_posicion')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -219,7 +219,7 @@ function UserNode({ node, depth = 0, onEdit, isAdmin }: {
           </span>
         )}
         {isAdmin && (
-          <Button size="sm" variant="ghost" icon={<Pencil size={13} />} onClick={() => onEdit(node)}>
+          <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onEdit(node)}>
             {t('pagina_orgc.editar')}
           </Button>
         )}
@@ -269,7 +269,7 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
       {/* Lateral */}
       <div className="u-stack-14 u-min0">
         <Card>
-          <Section title={<Titulo icon={<Search size={15} />}>{t('pagina_orgc.buscar_persona')}</Titulo>}>
+          <Section title={<Titulo icon={<Search size={16} />}>{t('pagina_orgc.buscar_persona')}</Titulo>}>
             <Buscador aria-label={t('pagina_orgc.buscar_persona_2')} value={search} onChange={setSearch} placeholder={t('pagina_orgc.buscar_persona_2')} />
             {searchResults.length > 0 && (
               <div className="orgc-resultados">
@@ -286,7 +286,7 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
 
         {deptCounts.length > 0 && (
           <Card>
-            <Section title={<Titulo icon={<Building2 size={15} />}>{t('pagina_orgc.departamentos')}</Titulo>}>
+            <Section title={<Titulo icon={<Building2 size={16} />}>{t('pagina_orgc.departamentos')}</Titulo>}>
               <ul className="orgc-lista">
                 {deptCounts.map(([dept, count]) => (
                   <li key={dept} className="orgc-lista__fila">
@@ -300,7 +300,7 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
         )}
 
         <Card>
-          <Section title={<Titulo icon={<Tag size={15} />}>{t('pagina_orgc.roles')}</Titulo>}>
+          <Section title={<Titulo icon={<Tag size={16} />}>{t('pagina_orgc.roles')}</Titulo>}>
             <ul className="orgc-lista">
               {Object.keys(ROLE_COLOR).map(role => (
                 <li key={role} className="orgc-lista__fila orgc-lista__fila--rol">
@@ -316,7 +316,7 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
       {/* Árbol */}
       <Card>
         {nodes.length === 0
-          ? <EmptyState icon={<Network size={28} />} title={t('orgchart.sin_organigrama_configurado')}
+          ? <EmptyState icon={<Network />} title={t('orgchart.sin_organigrama_configurado')}
               description={isAdmin
                 ? t('pagina_orgc.ve_a_la_pestana_posiciones_para')
                 : t('pagina_orgc.el_organigrama_aun_no_ha_sido')} />
@@ -413,11 +413,11 @@ function PosicionesTab({ allUsers, isAdmin }: { allUsers: OrgUser[]; isAdmin: bo
                   </div>
                 </div>
               ) : (
-                <span className="orgc-sin-aprobador"><AlertTriangle size={13} aria-hidden />{t('orgchart.sin_aprobador_asignado')}</span>
+                <span className="orgc-sin-aprobador"><AlertTriangle size={14} aria-hidden />{t('orgchart.sin_aprobador_asignado')}</span>
               )
             } },
             { key: 'acciones', label: '', sortable: false, render: (_v, u) => isAdmin ? (
-              <Button size="sm" variant="ghost" icon={<Pencil size={13} />} onClick={() => setEditing(u)}>{t('pagina_orgc.editar')}</Button>
+              <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(u)}>{t('pagina_orgc.editar')}</Button>
             ) : null },
           ]}
         />
@@ -477,7 +477,7 @@ function AprobacionesTab({ allUsers }: { allUsers: OrgUser[] }) {
     <div className="orgc-aprob">
       {/* Selector de persona */}
       <Card>
-        <Section title={<Titulo icon={<UserRound size={15} />}>{t('orgchart.ver_cadena_de_aprobacion')}</Titulo>}>
+        <Section title={<Titulo icon={<UserRound size={16} />}>{t('orgchart.ver_cadena_de_aprobacion')}</Titulo>}>
           {puedeVerOtras && <Buscador aria-label={t('pagina_orgc.buscar_persona_2')} value={search} onChange={setSearch}
             placeholder={t('pagina_orgc.buscar_persona_2')} inputClassName="orgc-aprob__buscar" />}
           <div className="orgc-aprob__personas">
@@ -523,7 +523,7 @@ function AprobacionesTab({ allUsers }: { allUsers: OrgUser[] }) {
               <Section title={t('orgchart.que_necesita_aprobacion')}>
                 <div className="orgc-tipos">
                   {tipos.map(item => (
-                    <div key={item.label} className="orgc-tipo">
+                    <div key={item.label} className="ds-card ds-card--compacto orgc-tipo">
                       <span className="orgc-tipo__icono" aria-hidden>{item.icon}</span>
                       <div className="orgc-tipo__titulo">{item.label}</div>
                       <div className="orgc-tipo__desc">{item.desc}</div>
@@ -535,17 +535,13 @@ function AprobacionesTab({ allUsers }: { allUsers: OrgUser[] }) {
 
             {/* Cadena de aprobación */}
             <Card>
-              <Section title={<Titulo icon={<GitBranch size={15} />}>{t('orgchart.cadena_de_aprobacion')}</Titulo>}>
+              <Section title={<Titulo icon={<GitBranch size={16} />}>{t('orgchart.cadena_de_aprobacion')}</Titulo>}>
                 {chain.chain.length === 0 ? (
-                  <div className="orgc-aviso">
-                    <AlertTriangle size={16} aria-hidden />
-                    <div>
-                      <div className="orgc-aviso__titulo">{t('orgchart.sin_aprobador_configurado')}</div>
-                      <div className="orgc-aviso__texto">
-                        {chain.user_name} {t('orgchart.no_tiene_manager_asignado_sus_gastos_ausencias')} <strong>{t('pagina_orgc.posiciones')}</strong> {t('orgchart.para_configurarlo')}
-                      </div>
-                    </div>
-                  </div>
+                  <Aviso tono="aviso" titulo={t('orgchart.sin_aprobador_configurado')}>
+                    <span>
+                      {chain.user_name} {t('orgchart.no_tiene_manager_asignado_sus_gastos_ausencias')} <strong>{t('pagina_orgc.posiciones')}</strong> {t('orgchart.para_configurarlo')}
+                    </span>
+                  </Aviso>
                 ) : (
                   <div className="u-stack-12">
                     <ol className="orgc-cadena">
@@ -555,7 +551,7 @@ function AprobacionesTab({ allUsers }: { allUsers: OrgUser[] }) {
                             <span className="orgc-eslabon__linea" aria-hidden />
                             {idx === 0 ? t('pagina_orgc.aprobacion_directa') : t('pagina_orgc.escalado_nivel', { v1: idx + 1 })}
                           </div>
-                          <div className={`orgc-eslabon__caja${idx === 0 ? ' orgc-eslabon__caja--directo' : ''}`}>
+                          <div className={`ds-card ds-card--compacto orgc-eslabon__caja${idx === 0 ? ' orgc-eslabon__caja--directo' : ''}`}>
                             <Inicial nombre={approver.full_name} role={approver.role} grande />
                             <div className="u-flex1-min0">
                               <div className="orgc-eslabon__nombre">
@@ -615,7 +611,7 @@ export default function OrgChartPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Network size={18} />}
+        icon={<Network />}
         title={t('nav.org_chart')}
         subtitle={t('org_chart.subtitle')}
         showListExport={tab === 'posiciones'}

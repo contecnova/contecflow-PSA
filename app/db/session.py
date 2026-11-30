@@ -429,8 +429,11 @@ def _acotar_core(statement, org_id):
         from app.models.user import UserOrganizationMembership as _P
         return statement.where(or_(col == org_id, tabla.c.id.in_(
             select(_P.user_id).where(_P.organization_id == org_id))))
-    if getattr(modelo, "_tenant_filter_include_global", False):
-        return statement.where(or_(col == org_id, col.is_(None)))
+    # 29-11-2026 (revisión multitenant): un UPDATE/DELETE masivo desde una empresa
+    # NO alcanza las filas globales (NULL) de los modelos `_tenant_filter_include_global`:
+    # se leen en todas las empresas, pero solo el superadmin las cambia (misma regla
+    # que `settings_service.catalogos._exigir_propio`). Antes el WHERE era
+    # `org = X OR org IS NULL` y una empresa podía borrar o cambiar el catálogo común.
     return statement.where(col == org_id)
 
 
@@ -529,7 +532,9 @@ if _TENANT_AUTO_FILTER_GLOBAL:
                     )
                 )
                 continue
-            include_global = getattr(model, "_tenant_filter_include_global", False)
+            # 29-11-2026: en un UPDATE/DELETE masivo, estricto (sin las filas
+            # globales): ver `_acotar_core`.
+            include_global = getattr(model, "_tenant_filter_include_global", False) and not es_masivo
             if getattr(model, "_tenant_filter_members", False):
                 from sqlalchemy import or_ as _or_m, select as _select_m
                 from app.models.user import UserOrganizationMembership as _Pertenencia
@@ -740,8 +745,12 @@ def publicar_contexto_de_tenant(session, sujeto, *, es_cliente=False) -> None:
     # Un usuario del portal nunca es superadmin de la plataforma, y su modelo no
     # tiene ese atributo: por eso el parametro, en vez de un `getattr` que
     # devolveria `False` por casualidad y no por decision.
+    # 30-11-2026 (multitenant.md §5.1): un superadmin con empresa elegida en la petición
+    # (`acceso_de_superadmin.aplicar_a_la_peticion`) sigue en ella en las sesiones que abra
+    # la petición (SSE, segundo plano en el mismo proceso), no en `libre`.
+    elegida = None if es_cliente else getattr(sujeto, "_empresa_elegida", None)
     session.info["is_superadmin"] = (
-        False if es_cliente
+        False if (es_cliente or elegida)
         else bool(getattr(sujeto, "is_superadmin", False))
     )
     session.info["current_client" if es_cliente else "current_user"] = sujeto
@@ -873,11 +882,19 @@ def _sellar_organizacion(session) -> None:
                 logging.getLogger(__name__).debug("sin organizacion derivable en %s", cls.__name__, exc_info=True)
         exigir_empresa(session)
         return
+    # 29-11-2026 (revisión multitenant): en una sesión de empresa, los modelos con
+    # `_tenant_filter_include_global` también se sellan. Antes se saltaban «porque
+    # NULL es el valor global»: una empresa que creaba un ajuste o un tipo sin poner
+    # la empresa escribía una fila GLOBAL, que leían todas las demás (medido:
+    # plantillas del Report Builder, estado del despliegue de cambios, planes de
+    # impacto, estadísticas de autorresolución). Una fila global la crea el
+    # superadmin (sin empresa en la sesión) o quien lo declara (`fila_global`).
+    sellar_globales = _ctx.estado(info) == _ctx.EMPRESA and not info.get("fila_global")
     for obj in session.new:
         cls = type(obj)
         if getattr(cls, "_tenant_exempt", False):
             continue
-        if getattr(cls, "_tenant_filter_include_global", False):
+        if getattr(cls, "_tenant_filter_include_global", False) and not sellar_globales:
             continue
         if not hasattr(cls, "organization_id"):
             continue
@@ -898,3 +915,95 @@ if _TENANT_AUTO_STAMP:
     @_sa_event.listens_for(SessionLocal, "before_flush")
     def _sellar_organizacion_al_insertar(session, flush_context, instances) -> None:
         _sellar_organizacion(session)
+
+
+# ── 29-11-2026 (revisión multitenant): ninguna escritura sale de la empresa ───
+#
+# El filtro acota lo que se LEE. Lo que se ESCRIBE solo lo acotaba RLS en
+# Postgres (WITH CHECK), y en SQLite nada: una fila nueva con la empresa de otro
+# (un `organization_id` que llega en el cuerpo de la petición) o una fila movida a
+# otra empresa se guardaban sin más. Y RLS deja pasar el cambio de una fila
+# GLOBAL (NULL) de los catálogos, que su política enseña a todas.
+#
+# En una sesión de EMPRESA (las de sistema, superadmin y `sin_filtro_de_tenant`
+# no pasan por aquí), antes de cada flush:
+#
+#   · fila nueva con la empresa de OTRO, o fila movida de empresa -> `TenantIsolationError`
+#     (lo mismo que RLS rechaza en Postgres, ahora también en SQLite y con mensaje);
+#   · fila global (NULL) de un catálogo cambiada o borrada -> 403
+#     `valor_sistema_no_editable` (la regla de `settings_service.catalogos`,
+#     ahora para todos los modelos).
+#
+# Para escribir de verdad en otra empresa se dice: `con_empresa(db, otra)`.
+
+#: Tablas en las que una sesión de empresa puede escribir filas de otra empresa, con su motivo.
+ESCRITURA_ENTRE_EMPRESAS_PERMITIDA: dict[str, str] = {
+    "users": "un admin con pertenencia en varias empresas da de alta o mueve usuarios entre ellas "
+             "(`user_service._empresas_permitidas`); la ficha de un miembro puede ser de otra empresa",
+    "user_organization_memberships": "las pertenencias que ese admin reparte entre sus empresas "
+                                     "(`user_service._sync_user_memberships`)",
+}
+
+
+def _columna_de_empresa(cls) -> Optional[str]:
+    if _is_tenant_exempt(cls):
+        return None
+    if hasattr(cls, "organization_id"):
+        return "organization_id"
+    if hasattr(cls, "org_id"):
+        return "org_id"
+    return None
+
+
+def _vigilar_escrituras_entre_empresas(session) -> None:
+    """Corta el flush si una sesión de empresa escribe fuera de ella (ver arriba)."""
+    info = getattr(session, "info", None) or {}
+    if _ctx.estado(info) != _ctx.EMPRESA:
+        return
+    org = info.get("organization_id")
+    if not org:
+        return  # sin empresa no lee nada; las filas nuevas las corta `exigir_empresa`
+    org = str(org)
+    from sqlalchemy import inspect as _inspeccionar
+    with session.no_autoflush:
+        for grupo, objetos in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
+            for obj in list(objetos):
+                cls = type(obj)
+                col = _columna_de_empresa(cls)
+                tabla = getattr(getattr(cls, "__table__", None), "name", cls.__name__)
+                if col is None or tabla in ESCRITURA_ENTRE_EMPRESAS_PERMITIDA:
+                    continue
+                if grupo == "dirty" and not session.is_modified(obj, include_collections=False):
+                    continue
+                historia = _inspeccionar(obj).attrs[col].history
+                valor = getattr(obj, col, None)
+                if grupo == "new" or historia.added:
+                    # Fila nueva o movida de empresa: solo a la de la sesión.
+                    if valor is not None and str(valor) != org:
+                        raise TenantIsolationError(
+                            f"Escritura fuera de la empresa: {'fila nueva' if grupo == 'new' else 'fila movida'} "
+                            f"en {tabla} (id {getattr(obj, 'id', '?')}) con {col}={valor} desde una sesión de "
+                            f"la empresa {org}. Si es a propósito, `con_empresa(db, otra)`.")
+                    if grupo == "new":
+                        continue
+                    previo = historia.deleted[0] if historia.deleted else None
+                    if previo is not None and str(previo) != org:
+                        raise TenantIsolationError(
+                            f"Escritura fuera de la empresa: fila de {previo} movida en {tabla} "
+                            f"(id {getattr(obj, 'id', '?')}) desde una sesión de la empresa {org}.")
+                # Fila global (NULL) de un catálogo: la leen todas, la cambia solo el superadmin.
+                # Una fila de OTRA empresa cambiada o borrada solo llega aquí si se leyó a
+                # propósito dentro de `sin_filtro_de_tenant` (sesiones y dispositivos de una
+                # persona con pertenencia en varias): es una decisión declarada y no se corta.
+                if valor is None and getattr(cls, "_tenant_filter_include_global", False):
+                    from app.core.codigos_de_error import error
+                    logger.warning("tenant: la empresa %s intenta cambiar la fila global %s de %s",
+                                   org, getattr(obj, "id", "?"), tabla)
+                    raise error(403, "valor_sistema_no_editable")
+
+
+# En la CLASE (como RLS), no en `SessionLocal`: vale para toda `TenantSession`,
+# también las de los tests y los scripts, sin registrarlo en cada fábrica.
+@_sa_event.listens_for(TenantSession, "before_flush")
+def _vigilar_escrituras_al_guardar(session, flush_context, instances) -> None:
+    _vigilar_escrituras_entre_empresas(session)

@@ -111,22 +111,22 @@ export default function UsoPanel() {
   return (
     <div className="u-stack-16">
       {p && p.fuentes_activas === 0 && (
-        <EmptyState svgIcon={<Plug size={28} aria-hidden="true" />} title={t('alm_uso.sin_fuentes_titulo')}
+        <EmptyState svgIcon={<Plug aria-hidden="true" />} title={t('alm_uso.sin_fuentes_titulo')}
           description={t('alm_uso.sin_fuentes_desc')}
           action={<AvisoDeConfiguracion seccion="alm-fuentes" variante="boton" icono={<Plug size={14} />} texto={t('alm_uso.ir_a_fuentes')} />} />
       )}
       {p && (
         <div className="ds-grid-stats almu-kpis">
-          <KpiCard icon={<Users size={16} />} label={t('alm_uso.kpi_asignados')} value={p.asignados}
+          <KpiCard icon={<Users />} label={t('alm_uso.kpi_asignados')} value={p.asignados}
             sub={t('alm_uso.kpi_licencias', { n: p.licencias })} />
-          <KpiCard icon={<Activity size={16} />} label={t('alm_uso.estado.en_uso')} value={p.en_uso} accent />
-          <KpiCard icon={<AlertTriangle size={16} />} label={t('alm_uso.estado.infrautilizada')} value={p.infrautilizadas} warning />
-          <KpiCard icon={<Ban size={16} />} label={t('alm_uso.estado.sin_uso')} value={p.sin_uso} danger />
-          <KpiCard icon={<CircleHelp size={16} />} label={t('alm_uso.estado.sin_datos')} value={p.sin_datos}
+          <KpiCard icon={<Activity />} label={t('alm_uso.estado.en_uso')} value={p.en_uso} accent />
+          <KpiCard icon={<AlertTriangle />} label={t('alm_uso.estado.infrautilizada')} value={p.infrautilizadas} warning />
+          <KpiCard icon={<Ban />} label={t('alm_uso.estado.sin_uso')} value={p.sin_uso} danger />
+          <KpiCard icon={<CircleHelp />} label={t('alm_uso.estado.sin_datos')} value={p.sin_datos}
             sub={t('alm_uso.kpi_sin_datos_sub')} />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_coste_sin_uso')} value={fmtCurrency(p.coste_anual_sin_uso, p.moneda)}
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_coste_sin_uso')} value={fmtCurrency(p.coste_anual_sin_uso, p.moneda)}
             sub={t('alm_uso.kpi_coste_sin_uso_sub')} danger={p.coste_anual_sin_uso > 0} />
-          <KpiCard icon={<RefreshCw size={16} />} label={t('alm_uso.kpi_fuentes')} value={p.fuentes_activas}
+          <KpiCard icon={<RefreshCw />} label={t('alm_uso.kpi_fuentes')} value={p.fuentes_activas}
             sub={p.fuentes_con_error ? t('alm_uso.kpi_fuentes_error', { n: p.fuentes_con_error })
               : (p.ultima_lectura ? t('alm_uso.kpi_ultima_lectura', { fecha: fmtDateTime(p.ultima_lectura) }) : t('alm_uso.nunca'))}
             warning={p.fuentes_con_error > 0} />

@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 from app.models.user import User, UserRole
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
 from app.services.ai_chat.tool_execution import (
+    analitica,
     crm,
     delivery,
+    documentos,
     finance,
     meetings,
     okrs,
@@ -40,6 +42,8 @@ for _mod in (
     system,
     meetings,   # 19-11-2026: asistente de reuniones
     software,   # 19-11-2026: CMDB de software y vulnerabilidades
+    analitica,  # 29-11-2026 (F4): motor analítico (métricas, pregunta y explicar cambio)
+    documentos,  # 30-11-2026 (F2 gestor documental): buscar y preguntar a los documentos con cita
 ):
     _HANDLERS.update(_mod.HANDLERS)
 

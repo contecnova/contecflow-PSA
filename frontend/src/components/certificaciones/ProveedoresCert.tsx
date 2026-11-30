@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Truck } from 'lucide-react'
-import { Button, DateInput, Input, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -24,10 +24,10 @@ export default function ProveedoresCert({ programaId }: PropsDePestana) {
   const filas = programaId ? data.filter(p => !p.programa_id || p.programa_id === programaId) : data
   return (
     <div className="u-stack-12">
-      {gestionar && <div className="cert-acciones"><Button icon={<Plus size={14} />} onClick={() => setFicha('nuevo')}>
+      {gestionar && <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setFicha('nuevo')}>
         {t('cert.proveedor_nuevo')}</Button></div>}
       <Tabla<ProveedorCritico> etiqueta={t('cert.proveedores')} filas={filas} cargando={isLoading} ordenable
-        onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Truck size={28} />, titulo: t('cert.sin_proveedores') }}
+        onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Truck />, titulo: t('cert.sin_proveedores') }}
         columnas={[
           { key: 'nombre', label: t('cert.nombre'), cabeceraDeFila: true },
           { key: 'criticidad', label: t('cert.criticidad'), render: (_v, p) => t(`cert.criticidad_${p.criticidad}`) },
@@ -71,10 +71,10 @@ function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: Prov
         <Textarea label={t('cert.servicios')} value={f.servicios} onChange={e => setF({ ...f, servicios: e.target.value })} />
         <Textarea label={t('cert.riesgo')} value={f.riesgo} onChange={e => setF({ ...f, riesgo: e.target.value })} />
         <Textarea label={t('cert.notas')} value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!f.nombre.trim() && !f.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

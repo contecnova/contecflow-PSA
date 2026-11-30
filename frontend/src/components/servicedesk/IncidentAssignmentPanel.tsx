@@ -33,7 +33,7 @@ import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { useChartTheme } from '../../charts/useChartTheme'
 import { BarChart3, CheckCircle2, Sparkles, UserCheck } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { Card, Button, Select, Spinner, EmptyState, Section, Input, Textarea } from '../ui'
+import { Card, Button, Select, EmptyState, Section, Input, Textarea, Cargando } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import './IncidentAssignmentPanel.css'
@@ -128,7 +128,7 @@ export default function IncidentAssignmentPanel() {
                 </Select>
               </div>
               <Button
-                icon={<Sparkles size={14} />}
+                icon={<Sparkles />}
                 onClick={() => ticketId.trim() && recommendMutation.mutate(ticketId.trim())}
                 disabled={!ticketId.trim() || recommendMutation.isPending || !candidates.length}
                 loading={recommendMutation.isPending}
@@ -138,10 +138,10 @@ export default function IncidentAssignmentPanel() {
             </div>
 
             {!candidates.length && !statsLoading && (
-              <div className="iap-aviso" role="status">{t('incidentassignment.sin_agentes')}</div>
+              <EmptyState compacto title={t('incidentassignment.sin_agentes')} />
             )}
             {recommendMutation.isError && (
-              <div className="iap-aviso iap-aviso--error" role="alert">
+              <div className="ds-card ds-card--compacto iap-aviso iap-aviso--error" role="alert">
                 {extractErr(recommendMutation.error, t('incidentassignment.error_recomendar'))}
               </div>
             )}
@@ -163,7 +163,7 @@ export default function IncidentAssignmentPanel() {
                       <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden="true" /> {t('incidentassignment.ticket_asignado_correctamente')}</StatusBadge>
                     ) : (
                       <Button
-                        icon={<CheckCircle2 size={14} />}
+                        icon={<CheckCircle2 />}
                         onClick={() => applyMutation.mutate({ ticketId: ticketId.trim(), userId: recommendation.recommended_user_id })}
                         disabled={applyMutation.isPending || !ticketId.trim()}
                         loading={applyMutation.isPending}
@@ -173,13 +173,13 @@ export default function IncidentAssignmentPanel() {
                     )}
                   </div>
                   {applyMutation.isError && (
-                    <div className="iap-aviso iap-aviso--error" role="alert">
+                    <div className="ds-card ds-card--compacto iap-aviso iap-aviso--error" role="alert">
                       {extractErr(applyMutation.error, t('incidentassignment.error_aplicar'))}
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="iap-aviso" role="status">{t('incidentassignment.sin_recomendacion')}</div>
+                <div className="ds-card ds-card--compacto iap-aviso" role="status">{t('incidentassignment.sin_recomendacion')}</div>
               )
             )}
 
@@ -201,7 +201,7 @@ export default function IncidentAssignmentPanel() {
                     ]
                     const carga = candidates.find(a => a.user_id === rec.user_id)
                     return (
-                      <li key={rec.user_id || i} className="iap-candidato">
+                      <li key={rec.user_id || i} className="ds-card ds-card--compacto iap-candidato">
                         <div className="u-flex1-min0">
                           <div className="u-text1-sm-600">{rec.name || rec.user_id}</div>
                           <div className="u-text3-xs">{desglose.join(' · ')}</div>
@@ -220,9 +220,9 @@ export default function IncidentAssignmentPanel() {
           <div className="u-stack-12">
             <div className="ds-eyebrow iap-titulo"><BarChart3 size={14} aria-hidden="true" />{t('incidentassignment.carga')}</div>
             {statsLoading ? (
-              <div className="iap-cargando"><Spinner /></div>
+              <Cargando />
             ) : !candidates.length ? (
-              <EmptyState icon={<BarChart3 size={28} />} title={t('incidentassignment.sin_agentes_registrados')} description={t('incidentassignment.sin_agentes_desc')} />
+              <EmptyState icon={<BarChart3 />} title={t('incidentassignment.sin_agentes_registrados')} description={t('incidentassignment.sin_agentes_desc')} />
             ) : (
               <div className="iap-grafico">
                 <ResponsiveContainer width="100%" height={Math.max(180, Math.min(candidates.length, 12) * 28)}>

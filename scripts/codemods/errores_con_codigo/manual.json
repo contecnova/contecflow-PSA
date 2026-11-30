@@ -90,26 +90,6 @@
    "en": "The credential is not valid or has no permission for this operation",
    "zh": "凭据无效或无权执行此操作"
   },
-  "conector_no_configurado": {
-   "es": "La aplicación conectada no está configurada",
-   "en": "The connected application is not configured",
-   "zh": "连接的应用未配置"
-  },
-  "conector_no_alta": {
-   "es": "Tu empresa no está dada de alta en la aplicación conectada",
-   "en": "Your company is not registered in the connected application",
-   "zh": "你的公司未在连接的应用中注册"
-  },
-  "conector_sin_permiso": {
-   "es": "No tienes permiso en la aplicación conectada",
-   "en": "You don't have permission in the connected application",
-   "zh": "你在连接的应用中没有权限"
-  },
-  "conector_no_encontrado": {
-   "es": "La aplicación conectada no encuentra lo que pides",
-   "en": "The connected application cannot find what you asked for",
-   "zh": "连接的应用找不到你请求的内容"
-  },
   "conector_rechazado": {
    "es": "La aplicación conectada ha rechazado la petición",
    "en": "The connected application rejected the request",
@@ -119,11 +99,6 @@
    "es": "La aplicación conectada no responde",
    "en": "The connected application is not responding",
    "zh": "连接的应用没有响应"
-  },
-  "conector_no_listo": {
-   "es": "La aplicación conectada aún no está lista",
-   "en": "The connected application is not ready yet",
-   "zh": "连接的应用尚未就绪"
   },
   "ia_limite_diario": {
    "es": "Has llegado al límite diario de {n} acciones de «{modulo}». Vuelve mañana o pide al administrador que lo suba",

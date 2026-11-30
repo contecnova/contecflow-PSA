@@ -14,11 +14,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: calc(100vh - 140px);
+  /* 30-11-2026: fijo a la vista y hasta abajo con el mismo margen que arriba (antes
+     reservaba 140 px y quedaba corto, con un hueco debajo); si no cabe, scroll propio. */
+  max-height: calc(100dvh - var(--space-4) * 2);
   min-width: 0;
 }
 
 .ajustes-nav-lista {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -50,7 +54,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: var(--text-sm);
@@ -64,12 +68,6 @@
   font-weight: 600;
 }
 .ajustes-enlace-icono { flex-shrink: 0; opacity: 0.7; }
-
-.ajustes-vacio {
-  color: var(--text-3);
-  font-size: var(--text-sm);
-  padding: var(--space-2);
-}
 
 .ajustes-panel { min-width: 0; }
 

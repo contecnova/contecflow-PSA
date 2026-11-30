@@ -1,14 +1,15 @@
 // Secciones de hoja de ruta, documentos y wiki del portal de cliente. 23-11-2026: troceado de PortalAdvancedSections sin cambio de comportamiento.
 import { type CSSProperties, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Map, BookOpen, FileText, Search, ArrowLeft, FileSignature, Download, CheckCircle2, Package, Wallet, CalendarDays, Eye, ThumbsUp, Tag } from 'lucide-react'
+import { Map, BookOpen, FileText, Search, ArrowLeft, FileSignature, Download, CheckCircle2, Package, Wallet, CalendarDays, Eye, ThumbsUp, Tag, MessageSquareText } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
-import { fmtDate } from '../../utils/helpers'
+import { downloadBlob, fmtDate } from '../../utils/helpers'
 import { CLIENT_API, useErrorDelPortal, useLang, useIdiomaDelPortal, rellenar } from './portalClientContext'
 import type { ApiError } from '../../services/api'
 import PortalKbArticulo from './PortalKbArticulo'
+import PortalPreguntarALaDocumentacion, { useConocimientoDelPortalActivo, type CitaDelPortal, type TurnoDelPortal } from './PortalPreguntarALaDocumentacion'
 import { MarcaDeTraduccion, textoDe } from './TraduccionAutomatica'
-import { Buscador } from '../../components/ui'
+import { Buscador, Cargando } from '../../components/ui'
 import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalBadge, PortalButton, PortalModal, PortalField, PortalInput, PortalProgress, PortalBanner, PortalTabs } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { type ClientDocument, type ClientProjectDetail, type KbArticle, type RoadmapDeliverable, type RoadmapMilestone, StatusBadge, type WikiPageDetail, type WikiPageSummary } from './PortalAdvancedComun'
@@ -35,7 +36,7 @@ export function PortalRoadmap() {
   if (isLoading) return (
     <div>
       <PortalPageHeader title={t('nav_roadmap')} icon={Map} />
-      <div className="poadse-box-5">{traducir('common.loading')}</div>
+      <Cargando />
     </div>
   )
   if (!data || error) return (
@@ -100,8 +101,8 @@ export function PortalRoadmap() {
               ) : (
                 <div className="u-stack-8">
                   {deliverables.map(d => (
-                    <div key={d.id} className="poadse-row-21">
-                      <Package size={15} className="portalad-sx7" />
+                    <div key={d.id} className="ds-card ds-card--inset poadse-row-21">
+                      <Package size={16} className="portalad-sx7" />
                       <div className="u-flex1-min0">
                         <div className="poadse-box-18">{d.name}</div>
                         <div className="u-text3-xs">
@@ -124,7 +125,9 @@ export function PortalRoadmap() {
 // ════════════════════════════════════════════════════════════════════════════
 // PortalDocuments
 // ════════════════════════════════════════════════════════════════════════════
-export function PortalDocuments() {
+/** F5 (gestor documental): `resaltado` = documento que abre una cita de «Preguntar a la documentación»: va primero y
+ *  resaltado. */
+export function PortalDocuments({ resaltado }: { resaltado?: string | null } = {}) {
   const traducir = useLang()
   const errorDe = useErrorDelPortal()
   const t = useLang()
@@ -158,18 +161,14 @@ export function PortalDocuments() {
     const arr = new Uint8Array(bytes.length)
     for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i)
     const blob = new Blob([arr], { type: 'application/pdf' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `Firmado_${signedPdfB64.title.replace(/\s+/g, '_').slice(0, 40)}.pdf`
-    a.click()
-    // 23-11-2026 (B7 del 04b): revocar en la vuelta siguiente; en el mismo tick algunos navegadores cancelan la descarga.
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    downloadBlob(blob, `Firmado_${signedPdfB64.title.replace(/\s+/g, '_').slice(0, 40)}.pdf`)
     setSignedPdfB64(null)
     toast.success(traducir('portaladvanced.certificado_de_firma_descargado'))
   }, [signedPdfB64, toast, traducir])
 
   const pendingSign = docs.filter(d => d.requires_signature && !d.signed_by_client).length
+  const enOrden = resaltado ? [...docs].sort((a, b) => Number(String(b.id) === resaltado) - Number(String(a.id) === resaltado)) : docs
+  const citadoNoVisible = !!resaltado && docs.length > 0 && !docs.some(d => String(d.id) === resaltado)
 
   return (
     <div>
@@ -187,8 +186,9 @@ export function PortalDocuments() {
         <PortalEmpty icon={FileText} title={traducir('portaladvanced.sin_documentos')} description={traducir('portaladvanced.aqui_apareceran_contratos_informes_y_entregables_compartidos')} />
       ) : (
         <div className="u-stack-10">
-          {docs.map(doc => (
-            <PortalCard key={doc.id}>
+          {citadoNoVisible && <PortalBanner tone="info" icon={<FileText size={16} />} title={t('pconoc.documento_no_disponible')} />}
+          {enOrden.map(doc => (
+            <PortalCard key={doc.id} accent={!!resaltado && String(doc.id) === resaltado}>
               <div className="poadse-row-22">
                 <div className="poadse-row-23"><FileText size={18} /></div>
                 <div className="u-flex1-min0">
@@ -200,19 +200,19 @@ export function PortalDocuments() {
                 </div>
                 <div className="poadse-row-24">
                   {doc.requires_signature && !doc.signed_by_client && (
-                    <PortalButton size="sm" icon={<FileSignature size={13} />}
+                    <PortalButton size="sm" icon={<FileSignature />}
                       onClick={() => { setSignModal({ id: doc.id, title: doc.title }); setSignJobTitle('') }}>
                       {traducir('portaladvanced.firmar')}
                     </PortalButton>
                   )}
                   {doc.signed_by_client && (
-                    <PortalBadge tone="success" icon={<CheckCircle2 size={11} />}>
+                    <PortalBadge tone="success" icon={<CheckCircle2 size={12} />}>
                       {traducir('client_portal.docs_signed')} {doc.signed_at ? fmtDate(doc.signed_at) : ''}
                     </PortalBadge>
                   )}
                   {doc.file_url && isSafeUrl(doc.file_url) && (
                     <a href={sanitizeUrl(doc.file_url)} target="_blank" rel="noopener noreferrer"
-                      className="poadse-row-25"><Download size={13} /> {traducir('aus.descargar')}</a>
+                      className="poadse-row-25"><Download size={14} /> {traducir('aus.descargar')}</a>
                   )}
                 </div>
               </div>
@@ -229,7 +229,7 @@ export function PortalDocuments() {
         footer={
           <>
             <PortalButton variant="secondary" onClick={() => setSignModal(null)}>{traducir('common.cancel')}</PortalButton>
-            <PortalButton loading={signing} icon={<FileSignature size={13} />}
+            <PortalButton loading={signing} icon={<FileSignature />}
               onClick={() => { if (signModal) sign({ id: signModal.id, job_title: signJobTitle }) }}>
               {traducir('portaladvanced.firmar')}
             </PortalButton>
@@ -250,12 +250,22 @@ export function PortalDocuments() {
 // ════════════════════════════════════════════════════════════════════════════
 // PortalWiki
 // ════════════════════════════════════════════════════════════════════════════
-export function PortalWiki() {
+/** F5 (gestor documental): pestaña «Preguntar» (si la empresa la activa) con citas que abren aquí el artículo o la
+ *  página de la wiki, o el documento en su sección (`onAbrirDocumento`). */
+export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: string) => void } = {}) {
   const traducir = useLang()
   const t = useLang()
   const idioma = useIdiomaDelPortal()
   const [selected, setSelected] = useState<string | null>(null)
   const [tab, setTab] = useState('docs')
+  const preguntarActivo = useConocimientoDelPortalActivo()
+  const [turnosPreguntar, setTurnosPreguntar] = useState<TurnoDelPortal[]>([])
+  // Volver de una fuente citada deja al cliente en la pestaña «Preguntar».
+  const abrirFuente = (c: CitaDelPortal) => {
+    if (c.fuente === 'kb') setArticuloAbierto(c.fuente_id)
+    else if (c.fuente === 'wiki') setSelected(c.fuente_id)
+    else if (c.fuente === 'portal_documento') onAbrirDocumento?.(c.fuente_id)
+  }
   const [searchKB, setSearchKB] = useState('')
   // Revisión 2026-11: el artículo se listaba y no se podía abrir.
   const [articuloAbierto, setArticuloAbierto] = useState<string | null>(null)
@@ -282,6 +292,7 @@ export function PortalWiki() {
   const tabs = [
     { id: 'docs', label: t('wiki_tab_docs'), icon: <FileText size={14} /> },
     { id: 'kb',   label: t('wiki_tab_kb'), icon: <BookOpen size={14} /> },
+    ...(preguntarActivo ? [{ id: 'preguntar', label: t('pconoc.tab'), icon: <MessageSquareText size={14} /> }] : []),
   ]
 
   if (articuloAbierto) {
@@ -297,7 +308,7 @@ export function PortalWiki() {
           title={titulo}
           icon={BookOpen}
           breadcrumb={[{ label: traducir('portaladvanced.wiki_y_conocimiento'), onClick: () => setSelected(null) }, { label: titulo }]}
-          actions={<PortalButton variant="secondary" size="sm" icon={<ArrowLeft size={13} />} onClick={() => setSelected(null)}>{traducir('chat.back')}</PortalButton>}
+          actions={<PortalButton variant="secondary" size="sm" icon={<ArrowLeft />} onClick={() => setSelected(null)}>{traducir('chat.back')}</PortalButton>}
         />
         <PortalCard>
           <MarcaDeTraduccion origen={origen} verOriginal={wikiOriginal} onAlternar={() => setWikiOriginal(v => !v)} />
@@ -311,7 +322,7 @@ export function PortalWiki() {
               if (block.type === 'heading2') return <h2 key={i} className="poadse-box-20">{contenido}</h2>
               if (block.type === 'heading3') return <h3 key={i} className="poadse-box-21">{contenido}</h3>
               if (block.type === 'bullet') return <li key={i} className="poadse-sp-1">{contenido}</li>
-              if (block.type === 'code') return <pre key={i} className="poadse-box-22">{contenido}</pre>
+              if (block.type === 'code') return <pre key={i} className="ds-card ds-card--inset poadse-box-22">{contenido}</pre>
               if (block.type === 'callout') return <div key={i} className="poadse-box-23">{contenido}</div>
               if (block.type === 'separator') return <hr key={i} className="poadse-box-24" />
               return <p key={i} className="u-mb-10">{contenido}</p>
@@ -339,10 +350,14 @@ export function PortalWiki() {
 
       <PortalTabs tabs={tabs} value={tab} onChange={id => { setTab(id); setSelected(null) }} ariaLabel={traducir('portaladvanced.wiki_y_conocimiento')} />
 
+      {tab === 'preguntar' && preguntarActivo && (
+        <PortalPreguntarALaDocumentacion onAbrirFuente={abrirFuente} turnos={turnosPreguntar} onTurnos={setTurnosPreguntar} />
+      )}
+
       {tab === 'docs' && (
         <>
           {isLoading ? (
-            <div className="poadse-box-5">{traducir('common.loading')}</div>
+            <Cargando />
           ) : pages.length === 0 ? (
             <PortalEmpty icon={BookOpen} title={traducir('portaladvanced.sin_paginas')} description={traducir('portaladvanced.cuando_el_equipo_publique_documentacion_interna_la')} />
           ) : (
@@ -373,7 +388,7 @@ export function PortalWiki() {
         <>
           <Buscador className="poadse-box-26" value={searchKB} onChange={setSearchKB} placeholder={traducir('portaladvanced.buscar_en_la_base_de_conocimiento')} />
           {loadingKB ? (
-            <div className="poadse-box-5">{traducir('common.loading')}</div>
+            <Cargando />
           ) : kbArticles.length === 0 ? (
             <PortalEmpty icon={searchKB ? Search : BookOpen} title={searchKB ? rellenar(t('support_kb_no_results'), { q: searchKB }) : t('wiki_kb_empty')} />
           ) : (
@@ -385,13 +400,4 @@ export function PortalWiki() {
                     <div className="u-text3-xs poadse-con-icono"><Eye size={12} aria-label={t('pas_views')} />{a.view_count ?? 0}<ThumbsUp size={12} aria-label={t('pas_helpful')} />{a.helpful_count ?? 0}</div>
                   </div>
                   {a.summary && <p className="poadse-box-27">{a.summary}</p>}
-                  {a.tags && <div className="u-text3-xs poadse-con-icono"><Tag size={12} aria-hidden="true" />{a.tags}</div>}
-                </PortalCard>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
+                  {a.tags && <div className="u-text3-xs poadse-con-icon

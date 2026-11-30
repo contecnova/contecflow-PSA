@@ -20,7 +20,7 @@ import { changesApi, cmdbApi, sdChangePlanningApi } from '../../services/api'
 import type { CambioItsm, CambioItsmDetalle, EstadoDeCambio } from '../../services/api/tipos-cambios'
 import { CalendarioCambios, Congelaciones, PanelCab, Versiones } from './CambiosPlanificacion'
 import { useAppT } from '../../i18n/AppLangContext'
-import { Button, Spinner, EmptyState, Modal, StatusBadge, Tabs, IconButton, Pulsable, Select, SelectRico, TablaSimple, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, StatusBadge, Tabs, IconButton, Pulsable, Select, SelectRico, TablaSimple, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Chip } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui/StatusBadge'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { etiquetaSd } from './sdUtils'
@@ -138,7 +138,7 @@ function ChangeDetailPanel({
           <IconButton ariaLabel={t('changemanagement.cerrar_detalle')} onClick={onClose}><X size={16} aria-hidden /></IconButton>
         </div>
         <div className="chgm-panel__actions">
-          <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={onEdit}>{t('changemanagement.editar')}</Button>
+          <Button size="sm" variant="secondary" icon={<Pencil />} onClick={onEdit}>{t('changemanagement.editar')}</Button>
           {actions.map(a => (
             <Button size="sm" key={a.label} onClick={() => { onAction(c, a); onClose() }}>{a.label}</Button>
           ))}
@@ -246,7 +246,7 @@ function ChangeEditModal({ change, onClose, onSaved }: { change: ChangeItem; onC
           <div className="chgm-cis">
             {cis.map(ci => {
               const on = (form.affected_cis ?? []).includes(ci.id)
-              return <Pulsable key={ci.id} aria-pressed={on} onClick={() => alternarCi(ci.id)} className="chgm-chip">{ci.code ? `${ci.code} · ` : ''}{ci.name}</Pulsable>
+              return <Chip key={ci.id} activo={on} onClick={() => alternarCi(ci.id)}>{ci.code ? `${ci.code} · ` : ''}{ci.name}</Chip>
             })}
           </div></div>
         <div className="u-col-full"><Textarea label={t('changemanagement.descripcion_2')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} />{msgB('description')}</div>
@@ -255,7 +255,7 @@ function ChangeEditModal({ change, onClose, onSaved }: { change: ChangeItem; onC
         <div><Textarea label={t('changemanagement.plan_de_rollback')} id={`${idPrefix}-rollback-plan`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={4} />{msgB('rollback_plan')}</div>
         <div><Textarea label={t('changemanagement.plan_de_pruebas')} id={`${idPrefix}-test-plan`} value={form.test_plan} onChange={set('test_plan')} rows={3} />{msgB('test_plan')}</div>
         <div><Textarea label={t('changemanagement.descripcion_de_impacto')} id={`${idPrefix}-impact-description`} value={form.impact_description} onChange={set('impact_description')} rows={3} />{msgB('impact_description')}</div>
-        <div className="chgm-form__footer"><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>{t('changemanagement.guardar_cambios')}</Button></div>
+        <PieDeModal><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>{t('changemanagement.guardar_cambios')}</Button></PieDeModal>
       </div>
     </Modal>
   )
@@ -321,7 +321,7 @@ function NewChangeModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
         <div className="u-col-full"><Textarea label={t('changemanagement.justificacion_de_negocio')} id={`${idCampo}-6`} value={form.business_justification} onChange={set('business_justification')} rows={2} />{msg('business_justification')}</div>
         <div><Textarea label={t('changemanagement.plan_de_implementacion')} id={`${idCampo}-7`} value={form.implementation_plan} onChange={set('implementation_plan')} rows={3} />{msg('implementation_plan')}</div>
         <div><Textarea label={t('changemanagement.plan_de_rollback')} id={`${idCampo}-8`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={3} />{msg('rollback_plan')}</div>
-        <div className="chgm-form__footer chgm-form__footer--mt"><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title || !form.description || (form.change_type === 'standard' && !form.standard_model_id)} loading={isPending}>{t('changemanagement.crear_change_request')}</Button></div>
+        <PieDeModal><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title || !form.description || (form.change_type === 'standard' && !form.standard_model_id)} loading={isPending}>{t('changemanagement.crear_change_request')}</Button></PieDeModal>
       </div>
     </Modal>
   )
@@ -372,7 +372,7 @@ export default function ChangeManagementTab() {
         .catch((e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)))
   }
 
-  const nuevo = <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('changemanagement.nuevo_change_request_2')}</Button>
+  const nuevo = <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('changemanagement.nuevo_change_request_2')}</Button>
 
   return (
     <div className="u-stack-16">
@@ -402,7 +402,7 @@ export default function ChangeManagementTab() {
       </div>
 
       {isLoading ? <Spinner /> : changes.length === 0
-        ? <EmptyState icon={<GitPullRequest size={28} />} title={t('changemanagement.sin_cambios_registrados')} description={t('changemanagement.sin_cambios_desc')} action={filterStatus ? undefined : nuevo} />
+        ? <EmptyState icon={<GitPullRequest />} title={t('changemanagement.sin_cambios_registrados')} description={t('changemanagement.sin_cambios_desc')} action={filterStatus ? undefined : nuevo} />
         : <div className="u-scroll-x">
           <TablaSimple claseTabla="u-table">
             <thead><tr className="chgm-head-row"><th aria-sort={ariaSort(changeSort, 'number')} className="u-cell-nowrap"><SortableTH col="number" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.numero')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'title')} className="u-cell-nowrap"><SortableTH col="title" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.titulo_2')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'change_type')} className="u-cell-nowrap"><SortableTH col="change_type" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.tipo')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'risk')} className="u-cell-nowrap"><SortableTH col="risk" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.riesgo')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'status')} className="u-cell-nowrap"><SortableTH col="status" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.estado')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'planned_start')} className="u-cell-nowrap"><SortableTH col="planned_start" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.inicio_planif')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'owner')} className="u-cell-nowrap"><SortableTH col="owner" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.owner')}</SortableTH></th><th className="chgm-th-plain">{t('changemanagement.acciones')}</th></tr></thead>
@@ -419,8 +419,8 @@ export default function ChangeManagementTab() {
                     <td className="chgm-td chgm-td--muted-xs">{fmtDateTime(c.planned_start)}</td>
                     <td className="chgm-td chgm-td--owner">{c.owner || '—'}</td>
                     <td className="chgm-td"><div className="chgm-row-actions">
-                      <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditing(c)}>{t('changemanagement.editar')}</Button>
-                      {actions.map(a => <Button size="xs" variant="secondary" key={a.label} onClick={() => handleAction(c, a)}>{a.label}</Button>)}
+                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(c)}>{t('changemanagement.editar')}</Button>
+                      {actions.map(a => <Button size="sm" variant="secondary" key={a.label} onClick={() => handleAction(c, a)}>{a.label}</Button>)}
                     </div></td>
                   </tr>
                 )

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import api, { refrescarSesionAlArrancar } from '../services/api'
 import { establecerDuenoDeLaCola, syncPending } from '../services/offlineQueue'
 import { borrarCacheBi, establecerAmbitoBi } from '../services/biOfflineDb'
+import { borrarCopiasDelCuaderno } from '../components/cuaderno/colaOffline'
+import { borrarCachesDeApi, vaciarCacheDeConsultas } from '../utils/limpiezaDeSesion'
 import { useToast } from './ToastContext'
 import { useIdleTimeout } from '../hooks/useIdleTimeout'
 import { useAppLang } from '../i18n/AppLangContext'
@@ -98,6 +100,9 @@ const SESSION_HINT_KEY = 'cf_authed'
 const SESSION_STORAGE_KEYS: readonly string[] = [
   SESSION_HINT_KEY,
   'nexusassist_last_conversation_id', // points to a per-user AI conversation
+  // 29-11-2026 (revisión multitenant): ids de la persona/empresa que se va.
+  'chat_global_last_conversation',
+  'contecflow.bi.metricas_ci',
 ]
 const SESSION_SESSIONSTORAGE_KEYS: readonly string[] = [
   'collab-notif-asked', // "have we asked this user for OS notif permission yet?"
@@ -112,7 +117,11 @@ function limpiarDatosDeSesion(): void {
   establecerDuenoDeLaCola(null)
   establecerAmbitoBi(null, null)
   void borrarCacheBi()
-  try { window.dispatchEvent(new CustomEvent('auth:session-cleared')) } catch { /* accesorio: sin window */ }
+  // 29-11-2026 (revisión multitenant): también la caché de BI del service worker
+  // (sin usuario ni empresa en la clave) y las copias locales del cuaderno.
+  void borrarCachesDeApi()
+  void borrarCopiasDelCuaderno()
+  vaciarCacheDeConsultas()
 }
 
 function clearSessionStorage(): void {

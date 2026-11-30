@@ -1,6 +1,6 @@
 """Reserva de documentos para editar (check-out / check-in).
 
-Revisión 2026-11 (lo que contecmind tenía): mientras alguien tiene un documento
+Revisión 2026-11 (lo que traía el producto de origen): mientras alguien tiene un documento
 reservado, nadie más sube versión, cambia sus datos ni lo archiva.
 """
 from typing import Union

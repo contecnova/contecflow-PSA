@@ -28,7 +28,7 @@
   border-bottom: 1px solid var(--surface-4);
 }
 .rpd-cab {
-  padding: 6px 2px;
+  padding: var(--space-1-5) var(--space-0-5);
   text-align: center;
   font-weight: 600;
   color: var(--text-2);
@@ -36,7 +36,7 @@
   font-variant-numeric: tabular-nums;
   min-width: 34px;
 }
-.rpd-tabla--semana .rpd-cab { min-width: 76px; padding-inline: 6px; }
+.rpd-tabla--semana .rpd-cab { min-width: 76px; padding-inline: var(--space-1-5); }
 .rpd-cab-sub {
   display: block;
   font-size: var(--text-2xs);
@@ -57,7 +57,7 @@
 }
 .rpd-tabla thead .rpd-esquina {
   z-index: calc(var(--z-content) + 2);
-  padding: 6px 12px;
+  padding: var(--space-1-5) var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-2);
@@ -70,10 +70,10 @@
 .rpd-fila-boton {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 40px;
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   background: transparent;
   border: 0;
   color: inherit;
@@ -91,7 +91,7 @@ button.rpd-fila-boton:hover { background: var(--surface-3); }
 
 /* Celdas */
 .rpd-td {
-  padding: 2px;
+  padding: var(--space-0-5);
   border-bottom: 1px solid var(--surface-4);
   text-align: center;
   vertical-align: middle;
@@ -120,7 +120,7 @@ button.rpd-fila-boton:hover { background: var(--surface-3); }
   width: 100%;
   min-width: 30px;
   min-height: 32px;
-  padding: 2px 4px;
+  padding: var(--space-0-5) var(--space-1);
   border: 1px solid var(--rpd-borde);
   border-radius: var(--radius-sm);
   background: var(--rpd-fondo);
@@ -164,27 +164,27 @@ button.rpd-fila-boton:hover { background: var(--surface-3); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  gap: var(--space-1-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.rpd-leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+.rpd-leyenda li { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .rpd-leyenda-nota { color: var(--text-3); }
 .rpd-muestra {
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--rpd-borde, var(--surface-4));
   background: var(--rpd-fondo, var(--surface-3));
   flex-shrink: 0;
 }
 
 /* Navegador de mes */
-.rpd-nav { display: inline-flex; align-items: center; gap: 4px; }
+.rpd-nav { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rpd-nav-mes {
   display: inline-block;
   min-width: 150px;

@@ -13,7 +13,7 @@ import {
   Badge, Button, Modal, Spinner, EmptyState, MarcaExterno, etiquetaDePersona, Pulsable, Select, Input, Textarea,
 } from '../../components/ui'
 import { Plus, Pencil, Users, Lightbulb, Coins, Clock, CalendarDays, MessageSquare, Layers, X } from 'lucide-react'
-import DocumentsPanel from '../../components/DocumentsPanel'
+import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import { fmtDate, fmtCurrency, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -106,7 +106,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={detail.name} width={720}>
+    <Modal open={open} onClose={onClose} title={detail.name} size="lg">
       {/* Badges */}
       <div className="prj-row-4">
         <Badge label={detail.status} display={undefined} _color={undefined} /><Badge label={detail.risk_level} display={undefined} _color={undefined} /><Badge label={detail.project_type} display={undefined} _color={undefined} />
@@ -156,14 +156,14 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
             <p className="prj-text-muted-base">
               {traducir('projects.personas_asignadas_explicitamente_a_este_proyecto')}
             </p>
-            <Button variant={showAdd ? 'secondary' : 'primary'} icon={showAdd ? <X size={14} /> : <Plus size={14} />} onClick={() => setShowAdd(s => !s)}>
+            <Button variant={showAdd ? 'secondary' : 'primary'} icon={showAdd ? <X /> : <Plus />} onClick={() => setShowAdd(s => !s)}>
               {showAdd ? traducir('proyectos_ui.cancelar_x') : traducir('proyectos_ui.anadir_miembro')}
             </Button>
           </div>
 
           {/* Formulario añadir */}
           {showAdd && (
-            <div className="prj-card-4">
+            <div className="ds-card prj-card-4">
               <div className="prj-grid-2">
                 <div>
                   <Select label={traducir('proyectos_ui.persona_req')} placeholder={false} id={`${idCampo}-1`} value={addForm.user_id} onChange={setAddField('user_id')}>
@@ -194,12 +194,12 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
 
           {/* Lista de miembros */}
           {loadingMembers ? <Spinner /> : members.length === 0 ? (
-            <EmptyState icon={<Users size={28} />} title={traducir('projects.todavia_no_hay_miembros_asignados')}
+            <EmptyState icon={<Users />} title={traducir('projects.todavia_no_hay_miembros_asignados')}
               description={traducir('projects.usa_el_boton_anadir_miembro_para_asignar')} />
           ) : (
             <div className="u-stack-8">
               {members.map(m => (
-                <div className="prj-row-6" key={m.id}>
+                <div className="ds-card ds-card--compacto prj-row-6" key={m.id}>
                   <div className="prj-row-accent">
                     {m.avatar_initials}
                   </div>
@@ -229,7 +229,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
         detail.phases?.length > 0 ? (
           <div>
             {detail.phases.map(ph => (
-              <div className="prj-row-7" key={ph.id}>
+              <div className="ds-card ds-card--compacto prj-row-7" key={ph.id}>
                 <div>
                   <div className="u-600">{ph.name}</div>
                   {(ph.start_date || ph.end_date) && (
@@ -243,20 +243,20 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
             ))}
           </div>
         ) : (
-          <EmptyState icon={<Layers size={28} />} title={traducir('projects.no_phases')} />
+          <EmptyState icon={<Layers />} title={traducir('projects.no_phases')} />
         )
       )}
 
       {/* DOCS TAB */}
       {tab === 'docs' && (
-        <DocumentsPanel projectId={project.id} taskId={undefined} ticketId={undefined} />
+        <DocumentosDeFicha entidad="project" id={project.id} />
       )}
 
       {/* FEATURE REQUESTS TAB */}
       {tab === 'requests' && (
         <div>
           {loadingFRs ? <Spinner /> : featureRequests.length === 0 ? (
-            <EmptyState icon={<Lightbulb size={28} />} title={traducir('projects.no_hay_solicitudes_de_funcionalidad_para_este')}
+            <EmptyState icon={<Lightbulb />} title={traducir('projects.no_hay_solicitudes_de_funcionalidad_para_este')}
               description={traducir('projects.los_clientes_pueden_crear_solicitudes_desde_el')} />
           ) : (
             <div className="u-stack-10">
@@ -291,10 +291,9 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                       </div>
                       <div className="prj-stack-2">
                         {canRespond && (
-                          <Pulsable className="prj-btn-xs-3" onClick={() => { setRespondingFr(isResponding ? null : fr.id); if (!isResponding) setRespondForm({ pm_response: fr.pm_response || '', estimated_hours: fr.estimated_hours ?? '', estimated_cost: fr.estimated_cost ?? '', estimated_delivery_weeks: fr.estimated_delivery_weeks ?? '', status: fr.status === 'new' ? 'estimated' : fr.status }) }}
-                            style={{ '--prj-btn-xs-3-border': `1px solid ${isResponding ? 'var(--accent)' : 'var(--surface-4)'}`, '--prj-btn-xs-3-background': isResponding ? 'var(--accent-muted)' : 'transparent', '--prj-btn-xs-3-color': isResponding ? 'var(--accent)' : 'var(--text-2)' } as CSSProperties}>
+                          <Button size="sm" variant={isResponding ? 'secondary' : 'ghost'} onClick={() => { setRespondingFr(isResponding ? null : fr.id); if (!isResponding) setRespondForm({ pm_response: fr.pm_response || '', estimated_hours: fr.estimated_hours ?? '', estimated_cost: fr.estimated_cost ?? '', estimated_delivery_weeks: fr.estimated_delivery_weeks ?? '', status: fr.status === 'new' ? 'estimated' : fr.status }) }}>
                             {isResponding ? traducir('proyectos_ui.cancelar_x') : traducir('proyectos_ui.responder')}
-                          </Pulsable>
+                          </Button>
                         )}
                         <div className="prj-text-muted-xs-2">{fmtDate(fr.submitted_at)}</div>
                       </div>
@@ -336,7 +335,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
 
       <div className="prj-row-11">
         <Button variant="secondary" onClick={onClose}>{traducir('common.close')}</Button>
-        <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil size={14} />}>{traducir('proyectos_ui.editar_proyecto')}</Button>
+        <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>
       </div>
     </Modal>
   )

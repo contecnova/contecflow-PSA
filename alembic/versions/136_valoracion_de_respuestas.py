@@ -1,6 +1,6 @@
 """👍/👎 de las respuestas de IA (asistente y portal).
 
-Revisión 2026-11 (lo que contecmind tenía): un 👎 abre una «pregunta sin
+Revisión 2026-11 (lo que traía el producto de origen): un 👎 abre una «pregunta sin
 respuesta» en la base de conocimiento.
 """
 from typing import Union

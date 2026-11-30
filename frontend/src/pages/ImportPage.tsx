@@ -10,7 +10,7 @@ import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { AlertTriangle, CheckCircle2, Download, FileSearch, FileUp, History, Loader2, Upload, XCircle } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
-import { extractErr, fmtDateTime } from '../utils/helpers'
+import { downloadBlob, extractErr, fmtDateTime } from '../utils/helpers'
 import { CLOCK_TICK_MS } from '../constants/timings'
 import './ImportPage.css'
 
@@ -107,9 +107,7 @@ function ImportTab() {
     if (!template) return
     const csv = [template.columns.join(','), template.example.map(r => r.join(',')).join('\n')].join('\n')
     const blob = new Blob([csv], {type:'text/csv'})
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a'); a.href = url; a.download = `plantilla_${entityType}.csv`
-    a.click(); URL.revokeObjectURL(url)
+    downloadBlob(blob, `plantilla_${entityType}.csv`)
   }
 
   const ESTADO_KIND: Record<string, StatusBadgeKind> = { completed: 'success', partial: 'warning', failed: 'danger' }
@@ -135,7 +133,7 @@ function ImportTab() {
                   {template.columns.join(' | ')}
                 </div>
                 <div className="impt-plantilla">
-                  <Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={downloadTemplate}>
+                  <Button size="sm" variant="secondary" icon={<Download />} onClick={downloadTemplate}>
                     {t('import_data.download_template')}
                   </Button>
                 </div>
@@ -153,7 +151,7 @@ function ImportTab() {
                 }}
                 className="u-sr-only" tabIndex={-1} />
               <div className="impt-fichero">
-                <Button variant="secondary" icon={<FileUp size={14} />} onClick={() => fileRef.current?.click()}>
+                <Button variant="secondary" icon={<FileUp />} onClick={() => fileRef.current?.click()}>
                   {t('import_data.elegir_fichero')}
                 </Button>
                 <span className={`impt-fichero__nombre ${nombreFichero ? '' : 'impt-fichero__nombre--vacio'}`}>
@@ -173,13 +171,13 @@ function ImportTab() {
                   {(validating || importing) && <span className="u-text3">{opElapsed}s</span>}
                 </div>
               )}
-              <Button variant={step === 'validate' && validation?.valid ? 'secondary' : 'primary'} icon={<FileSearch size={14} />}
+              <Button variant={step === 'validate' && validation?.valid ? 'secondary' : 'primary'} icon={<FileSearch />}
                 onClick={() => { if(fileRef.current?.files?.[0]) validateFile(fileRef.current.files[0]) }}
                 disabled={!nombreFichero} loading={validating}>
                 {validating ? t('import_data.validating_btn') : t('import_data.validate_btn')}
               </Button>
               {step === 'validate' && validation?.valid && (
-                <Button icon={<Upload size={14} />} onClick={doImport} loading={importing}>
+                <Button icon={<Upload />} onClick={doImport} loading={importing}>
                   {importing ? t('import_data.importing_btn') : t('import_data.import_btn')}
                 </Button>
               )}
@@ -231,10 +229,10 @@ function ImportTab() {
         </div>
 
         {/* Import history */}
-        <div className="import-page-e5">
+        <div className="ds-card ds-card--plano import-page-e5">
           <div className="impt-box-11">{t('import_data.import_history')}</div>
           {jobs.length === 0 ? (
-            <EmptyState icon={<History size={28} />} title={t('import_data.no_imports')} />
+            <EmptyState icon={<History />} title={t('import_data.no_imports')} />
           ) : (
             jobs.slice(0,10).map(j => (
               <div key={j.id} className="impt-grid-3">

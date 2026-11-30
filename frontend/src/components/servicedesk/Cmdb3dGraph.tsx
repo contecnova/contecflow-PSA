@@ -14,7 +14,7 @@ import { cmdb3dApi } from '../../services/api'
 import type { SdGrafo3d, SdNodo3d, SdRadioDeImpacto } from '../../services/api/tipos-sd'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Network } from 'lucide-react'
-import { Card, Button, EmptyState, Select, Spinner } from '../ui'
+import { Card, Button, EmptyState, Select, StatusBadge, Cargando } from '../ui'
 import './Cmdb3dGraph.css'
 import { Input } from '../ui'
 
@@ -194,14 +194,12 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
       </div>
 
       {isLoading ? (
-        <div className="cmdb3d-row-4">
-          <Spinner />
-        </div>
+        <Cargando compacto />
       ) : data && !data.nodes.length ? (
         // El backend ya no inventa CIs de demostración: un CMDB vacío se dice.
-        <EmptyState icon={<Network size={28} />} title={t('cmdb3dgraph.vacio_titulo')} description={t('cmdb3dgraph.vacio_desc')} />
+        <EmptyState icon={<Network />} title={t('cmdb3dgraph.vacio_titulo')} description={t('cmdb3dgraph.vacio_desc')} />
       ) : (
-        <div className="cmdb3d-box-2">
+        <div className="ds-card ds-card--plano cmdb3d-box-2">
           <svg
             ref={svgRef}
             className="cmdb3d-box-3"
@@ -211,7 +209,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
         </div>
       )}
 
-      <div className="cmdb3d-box-4">
+      <div className="ds-card ds-card--inset cmdb3d-box-4">
         <label className="uiinde-estiloetiqueta" htmlFor="cmdb3d-ci">{t('cmdb3dgraph.radio_impacto')}</label>
         <div className="cmdb3d-row-6">
           <Input id="cmdb3d-ci" type="text" placeholder={t('cmdb3dgraph.ci_id_ej_ci_app_server_01')} value={blastCiId} onChange={e => setBlastCiId(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleBlastRadius()} className="cmdb3d-ci" />
@@ -235,16 +233,12 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
                 <strong className={`${total > 0 ? 'cmdb3d-graph-m2' : 'cmdb3d-graph-m3'}`}>{total}</strong>
                 {` ${t('cmdb3dgraph.ci_s_dependientes')}`}
               </div>
-              {list.length === 0 ? (
-                <div className="u-text2-xs">
-                  {t('cmdb3dgraph.ningun_ci_depende_de_este_fallo_aislado')}
-                </div>
-              ) : (
+              {list.length === 0 ? <EmptyState compacto title={t('cmdb3dgraph.ningun_ci_depende_de_este_fallo_aislado')} /> : (
                 <div className="u-wrap-6">
                   {list.slice(0, 20).map((ci, idx) => {
                     const depth = ci.impact_depth
                     return (
-                      <span key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} className="cmdb3d-box-6">{ci.name || ci.id}{depth > 0 ? ` · L${depth}` : ''}</span>
+                      <StatusBadge key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} caps={false}>{ci.name || ci.id}{depth > 0 ? ` · L${depth}` : ''}</StatusBadge>
                     )
                   })}
                   {list.length > 20 && (

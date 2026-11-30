@@ -64,7 +64,14 @@ def test_kanban_endpoint_works_for_superadmin_cross_org(client, admin_token, db)
     admin.is_superadmin = True
     db.commit()
 
-    _, project_id = _new_org_with_project(db)
+    org_id, project_id = _new_org_with_project(db)
+    # 30-11-2026 (docs/seguridad/multitenant.md §5.1): sin empresa elegida, 409; el superadmin
+    # elige la empresa del proyecto (con motivo) y entonces lo ve.
+    sin = client.get(f"/api/v1/tasks/kanban/{project_id}", headers=auth(admin_token))
+    assert sin.status_code == 409 and sin.json().get("code") == "empresa_requerida", sin.text
+    eleccion = client.post("/api/v1/plataforma/acceso-empresa", headers=auth(admin_token),
+                           json={"organization_id": org_id, "motivo": "pruebas: kanban de otra empresa"})
+    assert eleccion.status_code == 200, eleccion.text
     res = client.get(f"/api/v1/tasks/kanban/{project_id}",
                      headers=auth(admin_token))
     # Antes de la fix: 404 "Proyecto no encontrado"

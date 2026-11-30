@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
 import type { TipoDeDocumentoIn } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Pulsable, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Pulsable, Input, StatusBadge } from '../../ui'
 import { confirmar } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
 import { AvisoDeError, Casilla, NombresPorIdioma, errorDe, nombreEn, useT } from './comun'
@@ -25,23 +25,23 @@ export default function EditorDeDocumentos() {
     <section aria-labelledby="ausadm-docs-titulo">
       <div className="ausadm-cabecera">
         <h2 id="ausadm-docs-titulo" className="ausadm-titulo">{ta('documentos_titulo')}</h2>
-        <Button icon={<Plus size={14} />} onClick={() => setAbierto({ id: null, datos: { ...NUEVO } })}>{ta('nuevo_documento')}</Button>
+        <Button icon={<Plus />} onClick={() => setAbierto({ id: null, datos: { ...NUEVO } })}>{ta('nuevo_documento')}</Button>
       </div>
       <p className="ausadm-ayuda">{ta('documentos_ayuda')}</p>
       {docs.length === 0
-        ? <EmptyState svgIcon={<FileText size={26} />} title={ta('sin_documentos')} ctaLabel={ta('nuevo_documento')}
+        ? <EmptyState svgIcon={<FileText />} title={ta('sin_documentos')} ctaLabel={ta('nuevo_documento')}
             onCta={() => setAbierto({ id: null, datos: { ...NUEVO } })} />
         : (
           <ul className="ausadm-lista">
             {docs.map(d => (
               <li key={d.id}>
-                <Pulsable className={`ausadm-item${d.activo ? '' : ' ausadm-item--inactivo'}`}
+                <Pulsable className={`ds-card ds-card--compacto ausadm-item${d.activo ? '' : ' ausadm-item--inactivo'}`}
                   onClick={() => { const { id: _id, ...resto } = d; setAbierto({ id: d.id, datos: resto }) }}>
                   <FileText size={16} aria-hidden />
                   <span className="ausadm-item-nombre">{nombreEn(d, lang)} <span className="ausadm-ayuda">({d.clave})</span></span>
                   <span className="ausadm-chips">
-                    {d.categoria_especial && <span className="ausadm-chip ausadm-chip--aviso"><ShieldAlert size={12} aria-hidden /> {ta('categoria_especial')}</span>}
-                    {!d.activo && <span className="ausadm-chip">{ta('inactivo')}</span>}
+                    {d.categoria_especial && <StatusBadge kind="warning" caps={false}><ShieldAlert size={12} aria-hidden /> {ta('categoria_especial')}</StatusBadge>}
+                    {!d.activo && <StatusBadge caps={false}>{ta('inactivo')}</StatusBadge>}
                   </span>
                 </Pulsable>
               </li>
@@ -83,13 +83,13 @@ function Formulario({ id, inicial, onCerrar }: { id: string | null; inicial: Tip
           onChange={v => setD({ ...d, categoria_especial: v })} />
         <Casilla etiqueta={ta('activo')} valor={d.activo} onChange={v => setD({ ...d, activo: v })} />
         <AvisoDeError error={guardar.error} defecto={ta('error_guardar')} />
-        <div className="ausadm-acciones">
-          {id && <Button variant="danger" icon={<Trash2 size={14} />} loading={borrar.isPending}
+        <PieDeModal>
+          {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
             onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_documento_confirmar') })) borrar.mutate() }}>
             {ta('borrar')}</Button>}
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

@@ -247,6 +247,40 @@ export type ProcesoBpmn = {
   versions?: VersionDeProcesoBpmn[]
   /** Solo con `include_xml=true` en el listado: XML de la última versión. */
   latest_xml?: string | null
+  /** Migración 227 (docs/BPM.md §12): el flujo de otro editor del que viene (solo lectura); null si es propio o del catálogo. */
+  origen?: OrigenDeFlujoBpmn | null
+}
+
+/** Migración 227: tipos de flujo que se registran solos en el BPM (`app/services/bpm/flujos/adaptadores.TIPOS`). */
+export type TipoDeFlujoBpmn = 'aprobacion' | 'automatizacion_regla' | 'automatizacion_flujo' | 'demanda'
+  | 'estados_proyecto' | 'disenador_sd' | 'politica' | 'ciclo_ticket'
+
+/** bpm.flujos.registro.origenes_de: de dónde viene un proceso y dónde se edita. */
+export type OrigenDeFlujoBpmn = {
+  tipo: TipoDeFlujoBpmn
+  origen_id: string
+  estado: 'activo' | 'archivado'
+  huella: string
+  version_origen: number | null
+  responsable: { id: string; nombre: string | null } | null
+  sincronizado_at: string | null
+  /** Sección de Configuración (`seccion`, `consulta`) o ruta de la pantalla (`ruta`). */
+  editor: { seccion?: string; consulta?: string; ruta?: string }
+}
+
+/** bpm.flujos.uso: cifras MEDIDAS; null = sin datos (nunca un cero inventado). */
+export type UsoDeFlujoBpmn = {
+  tipo: TipoDeFlujoBpmn
+  con_ejecuciones: boolean
+  fuente: string | null
+  dias: number
+  limite_filas: number
+  ejecuciones: number | null
+  terminadas: number | null
+  duracion_media_horas: number | null
+  duracion_p90_horas: number | null
+  atasco: { paso: string | Record<string, string>; espera_media_horas: number; casos: number } | null
+  extra: { fallidas?: number; atasco_por?: string }
 }
 
 /** Problema que impide ejecutar un diagrama (bpmn_engine.Problema). La interfaz traduce `code` (`bpm.problema_<code>`). */

@@ -70,9 +70,9 @@ export default function MarcaSection() {
         <div className="marcsect-box-7 marca-section-e2" style={{ '--marca-section-background': form.accent_color || 'var(--accent)' } as CSSProperties} />
       </div>
       <div className="u-row-8">
-        <Button icon={<Save size={14} />} onClick={guardar}>{t('marca.guardar')}</Button>
+        <Button icon={<Save />} onClick={guardar}>{t('marca.guardar')}</Button>
         {!data.is_default && (
-          <Button variant="secondary" icon={<RotateCcw size={14} />} onClick={restablecer}>{t('marca.restablecer')}</Button>
+          <Button variant="secondary" icon={<RotateCcw />} onClick={restablecer}>{t('marca.restablecer')}</Button>
         )}
       </div>
     </div>

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Save } from 'lucide-react'
 import { politicasApi } from '../../services/api'
-import { Button, Spinner } from '../ui'
+import { Button, Spinner, Aviso } from '../ui'
 import { extractErr } from '../../utils/helpers'
 import { useToast } from '../../context/ToastContext'
 import { ListaDeValores, useTextos } from './comun'
@@ -30,17 +30,17 @@ export default function EditorDeTiposDeDocumento() {
     onError: e => toast.error(extractErr(e, t('pol.error_guardar'))),
   })
   if (q.isLoading) return <Spinner label={t('pol.cargando')} />
-  if (q.isError) return <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
+  if (q.isError) return <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
   const cambiado = JSON.stringify(tipos) !== JSON.stringify(q.data?.tipos ?? [])
   return (
-    <section className="pol-tarjeta" aria-labelledby="pol-tipos-doc">
+    <section className="ds-card ds-card--compacto pol-tarjeta" aria-labelledby="pol-tipos-doc">
       <h3 id="pol-tipos-doc" className="pol-titulo"><FileText size={16} aria-hidden /> {t('pol.tipos_de_documento')}</h3>
       <p className="pol-ayuda">{t('pol.tipos_de_documento_ayuda')}</p>
       <ListaDeValores valores={tipos} onChange={v => setTipos(v.map(x => x.trim().toLowerCase()))} opciones={[]} libre
         etiqueta={t('pol.anadir_tipo_de_documento')} mostrar={d => t(`pol.doc_${d}`, d)} />
-      {!tipos.length && <p className="pol-error" role="alert">{t('pol.tipos_minimo_uno')}</p>}
+      {!tipos.length && <Aviso tono="peligro">{t('pol.tipos_minimo_uno')}</Aviso>}
       <div className="pol-fila-fin pol-mt">
-        <Button icon={<Save size={14} />} disabled={!cambiado || !tipos.length} loading={guardar.isPending} onClick={() => guardar.mutate()}>
+        <Button icon={<Save />} disabled={!cambiado || !tipos.length} loading={guardar.isPending} onClick={() => guardar.mutate()}>
           {t('pol.guardar')}
         </Button>
       </div>

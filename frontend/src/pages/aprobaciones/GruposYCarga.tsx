@@ -12,7 +12,7 @@ import { useListaDeUsuarios } from '../../hooks/useListas'
 import { Trash2, Users, Pencil, Plus, AlertTriangle } from 'lucide-react'
 import {
   Button,
-  Modal,
+  Modal, PieDeModal,
   EmptyState,
   Table,
   IconButton,
@@ -20,7 +20,7 @@ import {
   SelectorDePeriodo,
   TablaSimple,
   Checkbox,
-  Input,
+  Input, Cargando, Aviso
 } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
@@ -68,17 +68,17 @@ export function ApprovalGroupsTab() {
     member_ids: f.member_ids.includes(uid) ? f.member_ids.filter(x => x !== uid) : [...f.member_ids, uid],
   }))
 
-  if (isLoading) return <div className="apv-cargando" role="status">{t('approvals.cargando_grupos')}</div>
+  if (isLoading) return <Cargando texto={t('approvals.cargando_grupos')} />
 
   return (
     <div>
       <div className="apv-fin">
-        <Button icon={<Plus size={14} />} onClick={() => { setEditGroup(null); setForm({ name: '', description: '', member_ids: [] }); setShowCreate(true) }}>{t('approvals.nuevo_grupo')}</Button>
+        <Button icon={<Plus />} onClick={() => { setEditGroup(null); setForm({ name: '', description: '', member_ids: [] }); setShowCreate(true) }}>{t('approvals.nuevo_grupo')}</Button>
       </div>
       {groups.length === 0 ? (
         <div className="ds-card">
-          <EmptyState icon={<Users size={28} />} title={t('approvals.sin_grupos')} description={t('approvals.sin_grupos_texto')}
-            action={<Button icon={<Plus size={14} />} onClick={() => { setEditGroup(null); setForm({ name: '', description: '', member_ids: [] }); setShowCreate(true) }}>{t('approvals.nuevo_grupo')}</Button>} />
+          <EmptyState icon={<Users />} title={t('approvals.sin_grupos')} description={t('approvals.sin_grupos_texto')}
+            action={<Button icon={<Plus />} onClick={() => { setEditGroup(null); setForm({ name: '', description: '', member_ids: [] }); setShowCreate(true) }}>{t('approvals.nuevo_grupo')}</Button>} />
         </div>
       ) : (
         <div className="apv-rejilla-tarjetas apv-rejilla-tarjetas--280">
@@ -90,9 +90,9 @@ export function ApprovalGroupsTab() {
                 {g.description && <div className="apv-grupo__descripcion">{g.description}</div>}
                 <div className="u-text3-xs">{t('approvals.n_miembros', { n: members.length })}</div>
                 <div className="apv-grupo__acciones">
-                  <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => openEdit(g)}>{t('approvals.editar')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => openEdit(g)}>{t('approvals.editar')}</Button>
                   <IconButton variante="caja" tono="peligro" ariaLabel={t('approvals.eliminar_grupo_aria', { nombre: g.name })}
-                    onClick={() => openConfirmGlobal({ message: t('approvals.eliminar_grupo_confirmar', { nombre: g.name }), onConfirm: () => del(g.id), danger: true })}><Trash2 size={14} aria-hidden /></IconButton>
+                    onClick={() => openConfirmGlobal({ message: t('approvals.eliminar_grupo_confirmar', { nombre: g.name }), onConfirm: () => del(g.id), danger: true })}><Trash2 aria-hidden /></IconButton>
                 </div>
               </div>
             )
@@ -100,7 +100,7 @@ export function ApprovalGroupsTab() {
         </div>
       )}
       {showCreate && (
-        <Modal open title={editGroup ? t('approvals.editar_grupo') : t('approvals.nuevo_grupo_titulo')} onClose={() => { setShowCreate(false); setEditGroup(null) }} width={480}>
+        <Modal open title={editGroup ? t('approvals.editar_grupo') : t('approvals.nuevo_grupo_titulo')} onClose={() => { setShowCreate(false); setEditGroup(null) }} size="sm">
           <div className="apv-columna">
             <Input label={t('approvals.name_required')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('approvals.ej_comite_financiero')} />
             <Input label={t('approvals.description')} id={`${idCampo}-2`} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
@@ -116,10 +116,10 @@ export function ApprovalGroupsTab() {
               </div>
             </div>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => { setShowCreate(false); setEditGroup(null) }}>{t('common.cancel')}</Button>
             <Button onClick={() => save(form)} loading={isPending} disabled={!form.name || isPending}>{t('approvals.guardar')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </div>
@@ -140,23 +140,22 @@ export function ApproverLoadTab() {
 
   return (
     <div>
-      <div className="ds-card apv-barra">
+      <div className="ds-card ds-card--compacto apv-barra">
         <span className="u-text2-sm">{t('approvals.periodo')}</span>
         <SelectorDePeriodo {...periodo.selector} sinGranularidad />
       </div>
       {isLoading ? (
-        <div className="apv-cargando" role="status">{t('approvals.cargando_carga_de_aprobadores')}</div>
+        <Cargando texto={t('approvals.cargando_carga_de_aprobadores')} />
       ) : errorDePeriodo ? (
         <div className="ds-card">
-          <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+          <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
         </div>
       ) : !data ? null : (
         <>
           {(data.overloaded_approvers || []).length > 0 && (
-            <div className="apv-alerta" role="alert">
-              <strong className="u-danger apv-icono-texto"><AlertTriangle size={14} aria-hidden /> {t('approvals.aprobadores_sobrecargados')}</strong>
-              <span className="apv-alerta__lista">{data.overloaded_approvers.map(a => a.user_name).join(', ')}</span>
-            </div>
+            <Aviso tono="peligro" titulo={t('approvals.aprobadores_sobrecargados')}>
+              <span>{data.overloaded_approvers.map(a => a.user_name).join(', ')}</span>
+            </Aviso>
           )}
           <div className="u-scroll-x">
             <Table

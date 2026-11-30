@@ -41,11 +41,11 @@ export default function Plan({ ambito }: { ambito: Ambito }) {
   return (
     <div className="u-stack-20">
       <Section title={t('swr.plan')} subtitle={t('swr.plan_desc')}
-        actions={<Button size="sm" variant="secondary" icon={<ListOrdered size={14} />} onClick={() => setVerEventos(true)}>{t('swr.ver_eventos')}</Button>}>
+        actions={<Button size="sm" variant="secondary" icon={<ListOrdered />} onClick={() => setVerEventos(true)}>{t('swr.ver_eventos')}</Button>}>
         <div className="u-stack-12">
           <form className="sdm-form" onSubmit={ev => { ev.preventDefault(); if (valido) setAplicado(Number(objetivo)) }}>
             <Input label={t('swr.objetivo')} type="number" min={0} max={100} value={objetivo} placeholder={p ? String(Math.round(p.target)) : ''} onChange={ev => setObjetivo(ev.target.value)} />
-            <div><Button type="submit" icon={<Target size={14} />} disabled={!valido} loading={plan.isFetching}>{t('swr.calcular_plan')}</Button></div>
+            <div><Button type="submit" icon={<Target />} disabled={!valido} loading={plan.isFetching}>{t('swr.calcular_plan')}</Button></div>
           </form>
           {/* La ayuda va bajo la fila: dentro del campo lo alargaba y «Calcular» quedaba desalineado (24-11-2026). */}
           <p className="u-text3-xs">{t('swr.objetivo_ayuda')}</p>
@@ -54,7 +54,7 @@ export default function Plan({ ambito }: { ambito: Ambito }) {
               {t('swr.plan_de_a', { de: Math.round(p.current), a: Math.round(p.target) })}{' '}
               {p.reached ? t('swr.plan_alcanzado', { n: p.steps.length, final: Math.round(p.final_score) }) : t('swr.plan_no_alcanzado', { n: p.steps.length, final: Math.round(p.final_score) })}
             </div>
-            {p.steps.length === 0 ? <EmptyState icon={<CheckCircle2 size={28} />} title={t('swr.plan_vacio')} /> : (
+            {p.steps.length === 0 ? <EmptyState icon={<CheckCircle2 />} title={t('swr.plan_vacio')} /> : (
               <ol className="swr-pasos">
                 {p.steps.map((s, i) => <PasoDePlan key={s.finding.id} n={i + 1} paso={s} onAbrir={setAbierto} />)}
               </ol>
@@ -87,7 +87,7 @@ function PasoDePlan({ n, paso, onAbrir }: { n: number; paso: PasoDelPlan; onAbri
     return t(`swr.accion_${a.code}`, params as Record<string, string | number>)
   }
   return (
-    <li className="swr-paso">
+    <li className="ds-card ds-card--compacto swr-paso">
       <span className="swr-paso__n" aria-hidden="true">{n}</span>
       <div className="u-flex1-min0 u-stack-6">
         <div className="u-wrap-8">
@@ -102,8 +102,8 @@ function PasoDePlan({ n, paso, onAbrir }: { n: number; paso: PasoDelPlan; onAbri
           {r.change_id && <Link to="/changes" className="sw-enlace">{t('swr.ver_cambio')}</Link>}
           {r.problem_id && <StatusBadge kind="success" caps={false}>{t('sw.ya_tiene', { tipo: e('remedio', 'problem') })}</StatusBadge>}
           {r.task_id && <Link to="/tasks" className="sw-enlace">{t('swr.ver_tarea')}</Link>}
-          {puede('software.gestionar') && !r.ticket_id && <Button size="xs" variant="secondary" loading={remediar.isPending && remediar.variables === 'ticket'} disabled={remediar.isPending} onClick={() => remediar.mutate('ticket')}>{t('sw.crear_remedio', { tipo: e('remedio', 'ticket') })}</Button>}
-          {puede('software.gestionar') && !r.change_id && <Button size="xs" variant="ghost" loading={remediar.isPending && remediar.variables === 'change'} disabled={remediar.isPending} onClick={() => remediar.mutate('change')}>{t('sw.crear_remedio', { tipo: e('remedio', 'change') })}</Button>}
+          {puede('software.gestionar') && !r.ticket_id && <Button size="sm" variant="secondary" loading={remediar.isPending && remediar.variables === 'ticket'} disabled={remediar.isPending} onClick={() => remediar.mutate('ticket')}>{t('sw.crear_remedio', { tipo: e('remedio', 'ticket') })}</Button>}
+          {puede('software.gestionar') && !r.change_id && <Button size="sm" variant="ghost" loading={remediar.isPending && remediar.variables === 'change'} disabled={remediar.isPending} onClick={() => remediar.mutate('change')}>{t('sw.crear_remedio', { tipo: e('remedio', 'change') })}</Button>}
         </div>
       </div>
       <div className="u-stack-6 u-text3-xs">

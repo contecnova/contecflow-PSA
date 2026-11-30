@@ -1,7 +1,7 @@
 """BI Platform endpoints.
 
 Platform-scale APIs: connector marketplace, custom connector
-framework, governance lineage, and dataset versioning.
+framework and governance lineage (dataset versioning: `/bi/versioning/*`).
 """
 from __future__ import annotations
 
@@ -37,10 +37,6 @@ class AccessAuditIn(BaseModel):
     entity_id: str = Field(..., min_length=1, max_length=120)
     action: str = Field(..., min_length=2, max_length=40)
     extra: Optional[dict[str, Any]] = None
-
-
-class DatasetSnapshotIn(BaseModel):
-    payload: dict[str, Any]
 
 
 class FieldSensitivityIn(BaseModel):
@@ -109,55 +105,8 @@ def phase3_log_access(
     ))
 
 
-@router.post("/bi/platform/versioning/{dataset_key}/snapshots", summary="Crear snapshot de dataset")
-def phase3_create_dataset_snapshot(
-    dataset_key: str,
-    payload: DatasetSnapshotIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    _rol: User = Depends(requiere_capacidad("bi.administrar")),  # auditoria 2026-09: sensible: plataforma de datos
-):
-    org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=svc.create_dataset_snapshot(
-        db,
-        organization_id=org_id,
-        dataset_key=dataset_key,
-        payload=payload.payload,
-        current_user=current_user,
-    ))
-
-
-@router.get("/bi/platform/versioning/{dataset_key}/snapshots", summary="Listar snapshots de dataset")
-def phase3_list_dataset_snapshots(
-    dataset_key: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(
-        items=svc.list_dataset_snapshots(db, organization_id=org_id, dataset_key=dataset_key)
-    )
-
-
-@router.get("/bi/platform/versioning/{dataset_key}/diff", summary="Diff entre snapshots")
-def phase3_diff_dataset_snapshots(
-    dataset_key: str,
-    from_id: str = Query(..., min_length=36, max_length=36),
-    to_id: str = Query(..., min_length=36, max_length=36),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    try:
-        return APIResponse.ok(data=svc.diff_snapshots(
-            db,
-            organization_id=org_id,
-            dataset_key=dataset_key,
-            from_id=from_id,
-            to_id=to_id,
-        ))
-    except ValueError:
-        raise error_http(404, "no_encontrado", detail="Snapshot no encontrado", que="instantanea")
+# 30-11-2026 (D4): retiradas `/bi/platform/versioning/{dataset_key}/snapshots|diff` (3 rutas). El versionado
+# de conjuntos de datos es uno: `/bi/versioning/*` (`bi_data_versioning`).
 
 
 # ── Field-level sensitivity ───────────────────────────────────────────────────

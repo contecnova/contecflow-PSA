@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Mic, MonitorSpeaker, Pause, Play, Plus, Square, Trash2 } from 'lucide-react'
-import { Button, Checkbox, IconButton, Input, Modal, Segmentado, StatusBadge } from '../ui'
+import { Button, Checkbox, IconButton, Input, Modal, PieDeModal, Segmentado, StatusBadge } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -283,25 +283,25 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
                 <Input aria-label={t('reuniones.campo.correo')} placeholder={t('reuniones.campo.correo')} type="email" value={p.email ?? ''}
                   onChange={e => cambiarParticipante(i, 'email', e.target.value)} />
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('reuniones.quitar')} onClick={() => setParticipantes(ps => ps.filter((_, j) => j !== i))}>
-                  <Trash2 size={14} aria-hidden />
+                  <Trash2 aria-hidden />
                 </IconButton>
               </div>
             ))}
             <div>
-              <Button variant="ghost" size="sm" icon={<Plus size={14} />} onClick={() => setParticipantes(ps => [...ps, { name: '', email: '' }])}>
+              <Button variant="ghost" size="sm" icon={<Plus />} onClick={() => setParticipantes(ps => [...ps, { name: '', email: '' }])}>
                 {t('reuniones.anadir_participante')}
               </Button>
             </div>
           </div>
 
-          <div className="u-col-full reu-aviso reu-aviso--warning" role="note">
+          <div className="u-col-full ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="note">
             <p className="reu-aviso__texto">{t('reuniones.grabador.aviso_texto')}</p>
             <Checkbox checked={avisado} onChange={setAvisado} label={t('reuniones.grabador.he_avisado')} data-testid="aviso-grabacion" />
           </div>
 
           <div className="u-col-full reu-botonera">
             <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-            <Button icon={<Mic size={14} />} onClick={() => { void empezar() }} disabled={!avisado} loading={empezando}>
+            <Button icon={<Mic />} onClick={() => { void empezar() }} disabled={!avisado} loading={empezando}>
               {t('reuniones.grabador.empezar')}
             </Button>
           </div>
@@ -320,14 +320,14 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
             {fallidos > 0 && <span className="u-danger"> · {t('reuniones.grabador.fallidos', { n: fallidos })}</span>}
           </div>
           {fase === 'terminando' && <p className="u-text3-xs">{t('reuniones.grabador.terminando')}</p>}
-          <div className="reu-botonera">
+          <PieDeModal>
             {pausado
-              ? <Button variant="secondary" icon={<Play size={14} />} onClick={reanudar} disabled={fase !== 'grabando'}>{t('reuniones.grabador.reanudar')}</Button>
-              : <Button variant="secondary" icon={<Pause size={14} />} onClick={pausar} disabled={fase !== 'grabando'}>{t('reuniones.grabador.pausar')}</Button>}
-            <Button variant="danger" icon={<Square size={14} />} onClick={() => { void terminar() }} loading={fase === 'terminando'}>
+              ? <Button variant="secondary" icon={<Play />} onClick={reanudar} disabled={fase !== 'grabando'}>{t('reuniones.grabador.reanudar')}</Button>
+              : <Button variant="secondary" icon={<Pause />} onClick={pausar} disabled={fase !== 'grabando'}>{t('reuniones.grabador.pausar')}</Button>}
+            <Button variant="danger" icon={<Square />} onClick={() => { void terminar() }} loading={fase === 'terminando'}>
               {t('reuniones.grabador.terminar')}
             </Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </Modal>

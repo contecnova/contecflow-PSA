@@ -31,6 +31,7 @@ from app.services.client_portal_service.autenticacion import (  # noqa: F401
     exigir_contrasena_cambiada,
     get_portal_session_config,
     create_portal_share_token,
+    decode_portal_share_claims,
     decode_portal_share_token,
 )
 
@@ -70,6 +71,8 @@ from app.services.client_portal_service.facturas import (  # noqa: F401
     list_client_invoices,
     approve_client_invoice,
     create_public_share_link,
+    list_public_share_links,
+    revoke_public_share_link,
     view_public_project_status,
 )
 

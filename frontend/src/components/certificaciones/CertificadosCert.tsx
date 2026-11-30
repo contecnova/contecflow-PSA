@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Plus } from 'lucide-react'
-import { Button, DateInput, Input, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -26,10 +26,10 @@ export default function CertificadosCert({ programaId }: PropsDePestana) {
   const filas = programaId ? data.filter(c => !c.programa_id || c.programa_id === programaId) : data
   return (
     <div className="u-stack-12">
-      {gestionar && <div className="cert-acciones"><Button icon={<Plus size={14} />} onClick={() => setFicha('nuevo')}>
+      {gestionar && <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setFicha('nuevo')}>
         {t('cert.certificado_nuevo')}</Button></div>}
       <Tabla<Certificado> etiqueta={t('cert.certificados')} filas={filas} cargando={isLoading} ordenable
-        onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Award size={28} />, titulo: t('cert.sin_certificados') }}
+        onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Award />, titulo: t('cert.sin_certificados') }}
         columnas={[
           { key: 'numero', label: t('cert.numero'), cabeceraDeFila: true },
           { key: 'marco', label: t('cert.marco'), render: (_v, c) => `${c.marco ? t(`cert.marco_${c.marco}`) : '—'}${c.nivel ? ` ${etiquetaNivel(t, c.nivel)}` : ''}` },
@@ -86,10 +86,10 @@ function FichaCertificado({ certificado: c, programaId, onClose }: { certificado
           </>}
         </div>
         <Textarea label={t('cert.alcance')} value={f.alcance} onChange={e => set('alcance', e.target.value)} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!f.numero.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

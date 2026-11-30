@@ -17,14 +17,10 @@ from app.services.bi_gdpr_service import execute_erasure
 
 def test_EL_HALLAZGO_la_supresion_llega_a_las_copias_y_las_credenciales(db, monkeypatch):
     enviado = []
-
-    class Conexion:      # el almacén de verdad no se toca en una prueba
-        def execute(self, sql, params=None):
-            enviado.append((sql, params))
-
-        def close(self):
-            pass
-    monkeypatch.setattr("app.services.olap.etl.get_duckdb_conn", lambda: Conexion())
+    # F4 del motor analítico: el almacén es por empresa; la supresión pide su recarga completa
+    # (el almacén de verdad no se toca en una prueba).
+    monkeypatch.setattr("app.core.segundo_plano.encolar",
+                        lambda funcion, **kw: enviado.append((funcion.__name__, kw)) or {"status": "en_cola"})
     db.add(User(id="u-sup", username="laura_g", email="laura@cliente.es", full_name="Laura Gómez",
                 role=UserRole.employee, organization_id="1", hashed_password="x", phone="600000000",
                 mfa_enabled=True, mfa_secret="cifrado"))
@@ -47,5 +43,5 @@ def test_EL_HALLAZGO_la_supresion_llega_a_las_copias_y_las_credenciales(db, monk
     assert db.query(UserSession).filter(UserSession.user_id == "u-sup").count() == 0
     assert db.query(MFABackupCode).filter(MFABackupCode.user_id == "u-sup").count() == 0
     assert (u.mfa_secret, u.mfa_enabled) == (None, False)
-    assert enviado == [("DELETE FROM dim_user WHERE user_id = ?", ["u-sup"])]
+    assert ("cargar_empresa", {"org_id": "1", "completa": True, "_organizacion": "1"}) in enviado
     assert {"table": "duckdb", "action": "dim_user: borrada"} in r["operations"]

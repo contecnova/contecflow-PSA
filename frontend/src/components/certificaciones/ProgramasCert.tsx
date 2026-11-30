@@ -3,11 +3,12 @@
  * desde plantilla con sus parámetros de alcance (sedes, OT, cotización, nivel TISAX, SL
  * objetivo, NIS2, prototipos, producto). Generar crea programa, proyecto con tareas RACI,
  * declaración de aplicabilidad, enlaces tarea↔control y documentos con aprobación.
+ * «contecflow como proveedor» (29-11-2026): crea o completa nuestro propio programa (§5).
  */
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileDown, Gauge, Plus, Wand2 } from 'lucide-react'
-import { Button, Checkbox, DateInput, Input, Modal, Segmentado, SelectRico, Switch, Tabla } from '../ui'
+import { FileDown, Gauge, Plus, ShieldCheck, Wand2 } from 'lucide-react'
+import { Button, Checkbox, DateInput, Input, Modal, PieDeModal, Segmentado, SelectRico, Switch, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -43,13 +44,25 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
     mutationFn: ({ id, valor }: { id: string; valor: string }) => certApi.editarPrograma(id, { estado: valor }),
     onSuccess: refrescar, onError: e => toast.error(extractErr(e)),
   })
+  const contecflow = useMutation({
+    mutationFn: () => certApi.programaContecflow(),
+    onSuccess: r => {
+      refrescar()
+      toast.success(t('cert.programa_contecflow_hecho', { codigo: r.programa.codigo, filas: r.resumen.filas,
+        evidencias: r.resumen.evidencias, tareas: r.resumen.tareas_creadas }))
+      onElegir(r.programa.id)
+    },
+    onError: e => toast.error(extractErr(e)),
+  })
 
   return (
     <div className="u-stack-12">
       {gestionar && (
         <div className="cert-acciones">
-          <Button icon={<Wand2 size={14} />} onClick={() => setNuevo('plantilla')}>{t('cert.desde_plantilla')}</Button>
-          <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setNuevo('manual')}>{t('cert.programa_nuevo')}</Button>
+          <Button icon={<Wand2 />} onClick={() => setNuevo('plantilla')}>{t('cert.desde_plantilla')}</Button>
+          <Button variant="secondary" icon={<Plus />} onClick={() => setNuevo('manual')}>{t('cert.programa_nuevo')}</Button>
+          <Button variant="secondary" icon={<ShieldCheck />} loading={contecflow.isPending}
+            title={t('cert.programa_contecflow_ayuda')} onClick={() => contecflow.mutate()}>{t('cert.programa_contecflow')}</Button>
         </div>
       )}
       <Tabla<Programa> etiqueta={t('cert.programas')} filas={programas} cargando={isLoading} ordenable
@@ -68,9 +81,9 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
           { key: 'fecha_objetivo', label: t('cert.fecha_objetivo'), render: (_v, p) => fmtDate(p.fecha_objetivo) },
           { key: 'acciones', label: t('cert.acciones'), sortable: false, render: (_v, p) => (
             <div className="cert-acciones">
-              {gestionar && <Button size="sm" variant="secondary" icon={<Gauge size={14} />} loading={medir.isPending}
+              {gestionar && <Button size="sm" variant="secondary" icon={<Gauge />} loading={medir.isPending}
                 onClick={() => medir.mutate(p.id)}>{t('cert.medir')}</Button>}
-              {auditar && <Button size="sm" variant="secondary" icon={<FileDown size={14} />} loading={paquete.isPending}
+              {auditar && <Button size="sm" variant="secondary" icon={<FileDown />} loading={paquete.isPending}
                 onClick={() => paquete.mutate(p)}>{t('cert.paquete')}</Button>}
             </div>) },
         ]} />
@@ -102,11 +115,11 @@ function NuevoPrograma({ onClose, onHecho }: { onClose: () => void; onHecho: (id
               onChange={v => setElegidos(x => (v ? [...x, m.clave] : x.filter(y => y !== m.clave)))} />
           ))}
         </fieldset>
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!nombre.trim() || !elegidos.length} loading={crear.isPending} onClick={() => crear.mutate()}>
             {t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -181,11 +194,11 @@ function DesdePlantilla({ onClose, onHecho }: { onClose: () => void; onHecho: (i
             </div>
           </>
         )}
-        <div className="cert-acciones">
-          <Button icon={<Wand2 size={14} />} disabled={!plantilla} loading={generar.isPending} onClick={() => generar.mutate()}>
+        <PieDeModal>
+          <Button icon={<Wand2 />} disabled={!plantilla} loading={generar.isPending} onClick={() => generar.mutate()}>
             {t('cert.generar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

@@ -4,8 +4,9 @@ bi_anomaly_service.py — Anomaly detection using IsolationForest (sklearn).
 When scikit-learn is not available, falls back to a Z-score approach.
 LightGBM churn prediction is also provided in this module.
 
-Anomaly detection:
-  - IsolationForest for univariate and multivariate time series
+Anomaly detection (desde la F4 del motor analítico, el cálculo único del motor:
+`app/services/analitica/explicar/anomalias.py`):
+  - IsolationForest for univariate time series
   - Z-score fallback when sklearn unavailable
 
 Churn prediction:
@@ -20,12 +21,11 @@ from typing import Any
 
 from app.core.escalas import nivel_de_abandono
 
-# ── Graceful sklearn import ────────────────────────────────────────────────────
-try:
-    from sklearn.ensemble import IsolationForest as _IsolationForest  # type: ignore
-    _SKLEARN_AVAILABLE = True
-except ImportError:
-    _SKLEARN_AVAILABLE = False
+# F4 del motor analítico (29-11-2026): la detección es UNA, la del motor
+# (`app/services/analitica/explicar/anomalias.py`); aquí queda el contrato de siempre.
+from app.services.analitica.explicar import anomalias as _anomalias  # noqa: E402
+
+_SKLEARN_AVAILABLE = _anomalias.SKLEARN_DISPONIBLE
 
 # ── Graceful LightGBM import ──────────────────────────────────────────────────
 try:
@@ -43,10 +43,7 @@ _CHURN_SCALE: dict[str, float] = {}
 # ── Anomaly detection ─────────────────────────────────────────────────────────
 
 def _zscore_anomalies(values: list[float], threshold: float = 2.5) -> list[bool]:
-    n = len(values)
-    mean = sum(values) / n
-    std = math.sqrt(sum((v - mean) ** 2 for v in values) / n) or 1
-    return [abs(v - mean) / std > threshold for v in values]
+    return _anomalias.zscore(values, threshold)
 
 
 def detect_anomalies(
@@ -55,48 +52,19 @@ def detect_anomalies(
     contamination: Any = "auto",
     method: str = "auto",
 ) -> dict[str, Any]:
-    """
-    Detect anomalies in a univariate time series.
-
-    Returns:
-        {
-            method_used, anomaly_indices, anomaly_scores, is_anomaly,
-            sklearn_available, total_points, anomaly_count
-        }
-    """
-    if len(values) < 4:
-        from app.core.codigos_de_error import ErrorConCodigo
-        raise ErrorConCodigo("anomalias_datos_insuficientes", detail="At least 4 data points required for anomaly detection")
-    # Baja (auditoría 22-11-2026): por defecto `contamination="auto"` (umbral
-    # del propio Isolation Forest, Liu et al.); con 0,1 fijo SIEMPRE marcaba el
-    # 10 % de los puntos como anómalos, hubiera anomalías o no. Una cifra
-    # explícita sigue valiendo (acotada a 0,01-0,5).
-    if contamination != "auto":
-        contamination = max(0.01, min(0.5, float(contamination)))
-
-    if _SKLEARN_AVAILABLE and method in ("auto", "isolation_forest"):
-        X = [[v] for v in values]
-        clf = _IsolationForest(contamination=contamination, random_state=42, n_estimators=100)
-        clf.fit(X)
-        scores = clf.decision_function(X)
-        labels = clf.predict(X)
-        is_anomaly = [bool(l == -1) for l in labels]
-        method_used = "isolation_forest"
-    else:
-        is_anomaly = _zscore_anomalies(values)
-        scores = [0.0] * len(values)
-        method_used = "zscore"
-
-    anomaly_indices = [i for i, flag in enumerate(is_anomaly) if flag]
-
+    """Anomalías de una serie univariante con la forma de siempre (method_used,
+    anomaly_indices, anomaly_scores, is_anomaly, sklearn_available, total_points,
+    anomaly_count). El cálculo: `anomalias.detectar` del motor (Isolation Forest con
+    `contamination="auto"` si hay scikit-learn; si no, z-score ≥ 2,5)."""
+    r = _anomalias.detectar(values, metodo=method, umbral=2.5, contaminacion=contamination)
     return {
-        "method_used": method_used,
-        "sklearn_available": _SKLEARN_AVAILABLE,
-        "total_points": len(values),
-        "anomaly_count": len(anomaly_indices),
-        "anomaly_indices": anomaly_indices,
-        "anomaly_scores": [round(float(s), 4) for s in scores],
-        "is_anomaly": is_anomaly,
+        "method_used": r["metodo"],
+        "sklearn_available": r["sklearn_disponible"],
+        "total_points": r["total"],
+        "anomaly_count": len(r["indices"]),
+        "anomaly_indices": r["indices"],
+        "anomaly_scores": r["puntuaciones"],
+        "is_anomaly": r["es_anomalia"],
     }
 
 

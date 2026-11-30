@@ -167,16 +167,20 @@ def _pdf(db: Session, acta: ALMActa, activo: ALMAsset, titular: str, emisor: str
 def guardar_documento(db: Session, actor, contenido: bytes, nombre: str, mime: str, titulo: str,
                       categoria: str = "other", validar: bool = True) -> str:
     """Sube el fichero al almacén de documentos y crea su `Document` (versión 1). Devuelve el id."""
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
+    from app.services.documentos.tipos import asignar
     from app.services.s3_service import file_storage
     if validar:
         from app.services.documents_service import validate_upload
         validate_upload(nombre, mime, contenido)
+    # 29-11-2026 (revisión multitenant): la empresa en la ruta (antes `documents/alm/` común a todas).
     clave, tam = file_storage.upload_file(file_content=contenido, file_name=nombre, document_id="alm",
-                                          version_num=1, content_type=mime)
-    doc = Document(title=titulo[:255], category=DocumentCategory(categoria), created_by=getattr(actor, "id", None))
+                                          version_num=1, content_type=mime,
+                                          organization_id=getattr(actor, "organization_id", None))
+    doc = Document(title=titulo[:255], created_by=getattr(actor, "id", None))
     db.add(doc)
     db.flush()
+    asignar(db, doc, categoria)     # F5 (docs/DOCUMENTOS.md §27.6): la categoría es el tipo de esa clave
     db.add(DocumentVersion(document_id=doc.id, version_num=1, file_key=clave, file_name=nombre[:255],
                            file_size=tam, file_mime_type=mime, change_note="ALM",
                            created_by=getattr(actor, "id", None)))

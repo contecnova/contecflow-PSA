@@ -16,13 +16,12 @@ import { Bar, CartesianGrid, Legend, Line, ComposedChart, ResponsiveContainer, T
 import { Pencil, Trash2, MessageSquareText, AlertTriangle } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { ComparacionDePresupuestos, FichaPresupuesto, Partida } from '../../services/api'
-import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable } from '../ui'
+import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtMonth, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import FormularioDePartida, { CLASE_CAMPO, modoDe } from './FormularioDePartida'
-import DocumentosDeFicha from '../conectores/DocumentosDeFicha'
 import { CierreDelPresupuesto, ControlDelPresupuesto, PedidosYTraspasos } from './SeguirPresupuesto'
 
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
@@ -89,7 +88,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
             const aprobada = p.versiones.find(v => v.estado === 'aprobado' && v.id !== p.id)
             return aprobada && <div role="status" className="fidepr-row-3">
               {t('pres.se_sigue_la_aprobada', { v: aprobada.version })}
-              <Button size="xs" variant="secondary" onClick={() => onAbrir(aprobada.id)}>{t('pres.abrir_aprobada')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => onAbrir(aprobada.id)}>{t('pres.abrir_aprobada')}</Button>
             </div>
           })()}
           {p.aviso_techo_del_padre && <div role="alert" className="fidepr-txt-1"><AlertTriangle size={14} aria-hidden="true" /> {p.aviso_techo_del_padre}</div>}
@@ -121,7 +120,6 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
             { id: 'estructura', label: t('pres.tab_estructura') },
             { id: 'escenarios', label: `${t('pres.tab_escenarios')} · ${p.versiones.length}` },
             { id: 'supuestos', label: t('pres.tab_supuestos') },
-            { id: 'documentos', label: t('fichas_cm.documentos') },
           ]} />
           {tab === 'partidas' && <Partidas p={p} dinero={dinero} onCambio={d => qc.setQueryData(['presupuesto', d.id], d)} />}
           {tab === 'seguimiento' && <Seguimiento p={p} dinero={dinero} />}
@@ -131,8 +129,6 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           {tab === 'estructura' && <Estructura p={p} dinero={dinero} onAbrir={onAbrir} />}
           {tab === 'escenarios' && <Escenarios p={p} dinero={dinero} onAbrir={onAbrir} accion={accion} ocupado={ocupado} />}
           {tab === 'supuestos' && <SupuestosDelPresupuesto p={p} accion={accion} ocupado={ocupado} />}
-          {/* 23-11-2026: documentos de contecmind del presupuesto (solo si el conector está configurado). */}
-          {tab === 'documentos' && <DocumentosDeFicha ficha="budget" id={p.id} preguntar />}
         </div>
       )}
     </Modal>
@@ -169,7 +165,7 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
   ].filter(g => g.lineas.length)
   return (
     <div className="fidepr-stack-2">
-      {p.lineas.length === 0 && <div className="u-text3-sm">{t('pres.sin_partidas')}</div>}
+      {p.lineas.length === 0 && <EmptyState compacto title={t('pres.sin_partidas')} />}
       {grupos.map(g => (
         // Tres columnas (concepto con su cálculo debajo, importe, acciones): caben
         // a 390 px sin esconder el importe tras un desplazamiento lateral.
@@ -191,8 +187,8 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
                 </td>
                 <td className="ficha-de-presupuesto-e8">{dinero(l.importe)}</td>
                 <td className="fidepr-td3">{p.puedo_editar && <>
-                  <Button size="xs" variant="ghost" title={t('pres.editar_partida')} icon={<Pencil size={12} />} onClick={() => setEditando(l)}>{''}</Button>
-                  <Button size="xs" variant="ghost" title={t('pres.quitar')} icon={<Trash2 size={12} />} onClick={() => quitar(l.id)}>{''}</Button>
+                  <Button size="sm" variant="ghost" title={t('pres.editar_partida')} icon={<Pencil />} onClick={() => setEditando(l)}>{''}</Button>
+                  <Button size="sm" variant="ghost" title={t('pres.quitar')} icon={<Trash2 />} onClick={() => quitar(l.id)}>{''}</Button>
                 </>}</td>
               </tr>))}</tbody>
           </TablaSimple>

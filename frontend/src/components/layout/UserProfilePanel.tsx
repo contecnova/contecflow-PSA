@@ -23,6 +23,7 @@ import { EVENTO_PERSONALIZAR_MENU } from './menuLateral'
 import { Drawer } from '../ui/Drawer'
 import { useTabListKeys } from '../ui/Tabs'
 import PasskeysSection from '../security/PasskeysSection'
+import VinculoTeamsSection from '../security/VinculoTeamsSection'
 import { AVAILABLE_LANGUAGES } from '../../i18n/appTranslations'
 import { applyAccent as applyAccentToDom } from '../../utils/appearance'
 import { localeActivo } from '../../utils/helpers'
@@ -170,7 +171,7 @@ export default function UserProfilePanel({ onClose }: Props) {
     <>
       {/* Auditoria 2026-11 (#41): overlay y panel hechos a mano, sin trampa de
           foco ni Esc -> Drawer del kit, anclado abajo a la izquierda como antes. */}
-      <Drawer onClose={onClose} ariaLabel={traducir('perfilpanel.tab_perfil')} width="min(380px, 100vw)"
+      <Drawer onClose={onClose} ariaLabel={traducir('perfilpanel.tab_perfil')}
         backdrop="var(--overlay-scrim)"
         className="user-profile-panel-e1">
 
@@ -338,7 +339,7 @@ export default function UserProfilePanel({ onClose }: Props) {
               <div>
                 <div className="usprpa-box-9">{traducir('menu_personal.perfil_titulo')}</div>
                 <div className="u-hint">{traducir('menu_personal.perfil_texto')}</div>
-                <Button variant="secondary" size="sm" icon={<SlidersHorizontal size={13} />}
+                <Button variant="secondary" size="sm" icon={<SlidersHorizontal />}
                   onClick={() => { window.dispatchEvent(new CustomEvent(EVENTO_PERSONALIZAR_MENU)); onClose() }}>
                   {traducir('menu_personal.personalizar')}
                 </Button>
@@ -446,6 +447,9 @@ export default function UserProfilePanel({ onClose }: Props) {
               </div>
 
               <PasskeysSection />
+
+              {/* 29-11-2026 (multitenant §6.2): el bot de Teams solo reconoce por este vínculo. */}
+              <VinculoTeamsSection />
 
               {!user?.sso_provider && (
                 <Pulsable className={`usprpa-box-25 ${changingPw || !pwForm.current || !pwForm.new ||

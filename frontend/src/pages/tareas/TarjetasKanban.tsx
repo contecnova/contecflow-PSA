@@ -30,7 +30,7 @@ function TaskKanbanCard({ task, onTaskClick, onTaskDragStart }: { task: Task; on
       }}
       onClick={() => { if (!wasDragged.current) onTaskClick(task) }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTaskClick(task) } }}
-      className={`tsk-card${task.status === 'blocked' ? ' tsk-card--blocked' : ''}`}
+      className={`ds-card ds-card--compacto tsk-card${task.status === 'blocked' ? ' tsk-card--blocked' : ''}`}
     >
       <div className="tsk-card-head">
         <span className="u-text2-mono-xs">{task.code}</span>
@@ -96,7 +96,7 @@ function AltaRapida({ onCrear }: { onCrear: (titulo: string) => Promise<unknown>
   }
   if (!abierta) return (
     <Pulsable className="tsk-quick-add" onClick={() => setAbierta(true)}>
-      <Plus size={13} aria-hidden />{t('tasks.kanban_alta_rapida')}
+      <Plus size={14} aria-hidden />{t('tasks.kanban_alta_rapida')}
     </Pulsable>
   )
   return (

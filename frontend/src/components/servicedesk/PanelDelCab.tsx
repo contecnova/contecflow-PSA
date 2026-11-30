@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ClipboardCheck, Users } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
-import { EmptyState, KpiCard, Pulsable, Spinner, StatusBadge, TablaSimple, Input } from '../ui'
+import { Button, EmptyState, KpiCard, Spinner, StatusBadge, TablaSimple, Input } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import Pagination from '../ui/Pagination'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -38,11 +38,11 @@ export default function PanelDelCab({ onOpen }: { onOpen: (id: string) => void }
   return (
     <div className="u-stack-12">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Users size={16} />} label={t('sd_mercado.cab_pendientes')} value={total} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('sd_mercado.cab_sin_puntuar')} value={data?.unscored ?? 0} warning={(data?.unscored ?? 0) > 0} />
+        <KpiCard icon={<Users />} label={t('sd_mercado.cab_pendientes')} value={total} />
+        <KpiCard icon={<AlertTriangle />} label={t('sd_mercado.cab_sin_puntuar')} value={data?.unscored ?? 0} warning={(data?.unscored ?? 0) > 0} />
       </div>
       <div className="pcab-filtros"><Input label={t('sd_mercado.riesgo_minimo')} type="number" min={0} max={100} value={minimo} onChange={e => { setMinimo(Number(e.target.value) || 0); setPage(1) }} /></div>
-      {isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<ClipboardCheck size={28} />} title={t('sd_mercado.cab_vacio')} /> : (
+      {isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<ClipboardCheck />} title={t('sd_mercado.cab_vacio')} /> : (
         <div className="sdm-table-wrap">
           <TablaSimple claseTabla="u-table">
             <thead><tr>
@@ -52,7 +52,7 @@ export default function PanelDelCab({ onOpen }: { onOpen: (id: string) => void }
             <tbody>
               {items.map(c => (
                 <tr key={c.id} className="u-border-b">
-                  <td><Pulsable className="u-btn-outline-sm sdm-wrap" onClick={() => onOpen(c.id)}><span className="u-mono">{c.number}</span> {c.title}</Pulsable></td>
+                  <td><Button variant="secondary" className="sdm-wrap" onClick={() => onOpen(c.id)}><span className="u-mono">{c.number}</span> {c.title}</Button></td>
                   <td>{etiquetaSd('chg_type', c.change_type)}</td>
                   <td>{c.auto_risk_label
                     ? <StatusBadge kind={RIESGO[c.auto_risk_label] || 'neutral'} caps={false}>{etiquetaCodigo(t, 'sd_mercado.nivel_riesgo', c.auto_risk_label)} · {Math.round(c.auto_risk_score ?? 0)}</StatusBadge>

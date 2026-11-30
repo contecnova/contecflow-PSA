@@ -7,7 +7,7 @@ import { LienzoDeFlujo } from '../../components/flujos/LienzoDeFlujo'
 import { ArrowLeft, Save, CheckCircle, AlertTriangle, Layers, Play, Activity } from 'lucide-react'
 import { sdWorkflowDesignerApi } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
-import { Button, Spinner, StatusBadge, Tabs, Pulsable } from '../../components/ui'
+import { Button, StatusBadge, Tabs, Pulsable, Cargando } from '../../components/ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { ANIMATION_NORMAL_MS, FIT_VIEW_DELAY_MS, LIVE_VALIDATION_DEBOUNCE_MS } from '../../constants/timings'
@@ -152,7 +152,7 @@ function BlueprintEditorInner({ id, onBack }: { id: string; onBack: () => void }
     onError: () => toast.error(traducir('workflowdesigner.error_publicar')),
   })
 
-  if (isLoading || !blueprint) return <div className="wfd-loading"><Spinner /></div>
+  if (isLoading || !blueprint) return <Cargando />
 
   const isPublished = !!blueprint.published_version
 
@@ -160,7 +160,7 @@ function BlueprintEditorInner({ id, onBack }: { id: string; onBack: () => void }
     <div className="wfd-editor">
       {/* Toolbar */}
       <div className="wfd-toolbar">
-        <Button variant="secondary" icon={<ArrowLeft size={14} />} onClick={onBack}>{traducir('workflowdesigner.volver')}</Button>
+        <Button variant="secondary" icon={<ArrowLeft />} onClick={onBack}>{traducir('workflowdesigner.volver')}</Button>
         <div className="u-min0">
           <div className="wfd-name">{blueprint.name}</div>
           <div className="u-text3-xs">
@@ -181,17 +181,17 @@ function BlueprintEditorInner({ id, onBack }: { id: string; onBack: () => void }
         <div className="u-flex1" />
         {tab === 'editor' && <ValidationBadge validation={validation} />}
         {tab === 'editor' && (
-          <Button variant="secondary" icon={<Save size={14} />} onClick={() => save.mutate()} disabled={save.isPending || !validation?.valid}>
+          <Button variant="secondary" icon={<Save />} onClick={() => save.mutate()} disabled={save.isPending || !validation?.valid}>
             {save.isPending ? traducir('workflowdesigner.guardando') : traducir('workflowdesigner.guardar_version')}
           </Button>
         )}
         {tab === 'editor' && (
-          <Button icon={<CheckCircle size={14} />} onClick={() => publishLatest.mutate()} disabled={publishLatest.isPending || !validation?.valid}>
+          <Button icon={<CheckCircle />} onClick={() => publishLatest.mutate()} disabled={publishLatest.isPending || !validation?.valid}>
             {traducir('workflowdesigner.publicar_v', { n: blueprint.latest_version })}
           </Button>
         )}
         {tab === 'runs' && (
-          <Button icon={<Play size={14} />} onClick={() => setShowRunModal(true)} disabled={!isPublished}
+          <Button icon={<Play />} onClick={() => setShowRunModal(true)} disabled={!isPublished}
             title={isPublished ? traducir('workflowdesigner.iniciar_nueva') : traducir('workflowdesigner.publica_para')}>
             {traducir('workflowdesigner.ejecutar')}
           </Button>
@@ -242,7 +242,7 @@ function Palette({ onAdd }: { onAdd: (type: string) => void }) {
   const items = ['start', 'state', 'decision', 'approval', 'wait', 'notify', 'http_call', 'create_ticket', 'end']
     .map(type => ({ type, icon: NODE_VISUAL[type].icon }))
   return (
-    <div className="wfd-palette">
+    <div className="ds-card ds-card--compacto wfd-palette">
       <div className="wfd-palette__title">
         {traducir('workflowdesigner.paleta')}
       </div>
@@ -250,7 +250,7 @@ function Palette({ onAdd }: { onAdd: (type: string) => void }) {
         const v = NODE_VISUAL[it.type]
         return (
           <Pulsable key={it.type} onClick={() => onAdd(it.type)}
-            className="wfd-pal-item" style={colorVar(v.color)}
+            className="ds-card ds-card--inset wfd-pal-item" style={colorVar(v.color)}
           >
             <span className="wfd-pal-item__icon" aria-hidden="true">{it.icon}</span>
             <span className="u-flex1">{nombreDeNodo(it.type, traducir)}</span>
@@ -290,7 +290,7 @@ function ValidationBanner({ validation }: { validation: ValidacionGrafo }) {
     <div className="wfd-banner" role="status">
       {msgs.map((m, i) => (
         <div key={i} className="wfd-banner__row">
-          <AlertTriangle size={11} aria-hidden="true" className={m.kind === 'error' ? 'wfd-banner__icon wfd-banner__icon--error' : 'wfd-banner__icon'} />
+          <AlertTriangle size={12} aria-hidden="true" className={m.kind === 'error' ? 'wfd-banner__icon wfd-banner__icon--error' : 'wfd-banner__icon'} />
           <span>{m.text}</span>
         </div>
       ))}

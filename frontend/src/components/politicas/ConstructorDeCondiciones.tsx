@@ -50,7 +50,7 @@ function Grupo({ dominio, grupo, onChange, onQuitar, profundidad }: {
           <option value="or">{t('pol.alguna')}</option>
         </Select>
         <span className="pol-ayuda">{grupo.hijos.length === 0 ? t('pol.grupo_vacio') : t('pol.de_estas_condiciones')}</span>
-        {onQuitar && <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={onQuitar} title={t('pol.quitar_grupo')}>{t('pol.quitar_grupo')}</Button>}
+        {onQuitar && <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={onQuitar} title={t('pol.quitar_grupo')}>{t('pol.quitar_grupo')}</Button>}
       </div>
       {grupo.hijos.map((h, i) => (
         <div key={i}>
@@ -61,10 +61,10 @@ function Grupo({ dominio, grupo, onChange, onQuitar, profundidad }: {
         </div>
       ))}
       <div className="pol-fila">
-        <Button size="xs" variant="secondary" icon={<Plus size={13} />}
+        <Button size="sm" variant="secondary" icon={<Plus />}
           onClick={() => onChange({ ...grupo, hijos: [...grupo.hijos, condicionNueva(dominio)] })}>{t('pol.anadir_condicion')}</Button>
         {profundidad < MAX_PROFUNDIDAD - 1 && (
-          <Button size="xs" variant="ghost" icon={<FolderPlus size={13} />}
+          <Button size="sm" variant="ghost" icon={<FolderPlus />}
             onClick={() => onChange({ ...grupo, hijos: [...grupo.hijos, grupoVacio(grupo.op === 'and' ? 'or' : 'and')] })}>{t('pol.anadir_grupo')}</Button>
         )}
       </div>
@@ -119,7 +119,7 @@ function Condicion({ dominio, condicion, onChange, onQuitar }: {
           )}
         </>
       )}
-      <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={onQuitar} title={t('pol.quitar_condicion')}>
+      <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={onQuitar} title={t('pol.quitar_condicion')}>
         <span className="u-sr-only">{t('pol.quitar_condicion')}</span>
       </Button>
     </div>

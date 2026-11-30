@@ -1,0 +1,34 @@
+# Glosario base del motor analítico (docs/MOTOR_ANALITICO.md §3). Términos de negocio con
+# su definición (es/en/zh), alias y, si aplica, la entidad o la métrica a la que remiten.
+# La empresa añade los suyos y edita estos (`origen: empresa` se respeta al resembrar).
+version: 1
+
+terminos:
+  - termino: horas facturables
+    alias: [horas cobrables, billable]
+    metrica: horas_facturables
+    definicion:
+      es: "Horas registradas marcadas como facturables al cliente."
+      en: "Logged hours marked as billable to the client."
+      zh: "标记为可向客户计费的已记录工时。"
+  - termino: pipeline ponderado
+    alias: [previsión de ventas, forecast comercial]
+    metrica: pipeline_ponderado
+    definicion:
+      es: "Suma del ingreso esperado de cada oportunidad por su probabilidad."
+      en: "Sum of each opportunity's expected revenue times its probability."
+      zh: "各机会预期收入乘以其概率之和。"
+  - termino: SLA incumplido
+    alias: [incumplimiento de SLA, fuera de plazo]
+    entidad: tickets
+    definicion:
+      es: "Ticket que ha superado el plazo de respuesta o el de resolución."
+      en: "Ticket that exceeded the response or resolution deadline."
+      zh: "超过响应或解决期限的工单。"
+  - termino: proyecto activo
+    alias: [proyectos en curso]
+    metrica: proyectos_activos
+    definicion:
+      es: "Proyecto en estado activo (ni en planificación, ni en pausa, ni terminado, ni cancelado)."
+      en: "Project in active status (not planning, on hold, completed or cancelled)."
+      zh: "处于进行中状态的项目（非规划、暂停、完成或取消）。"

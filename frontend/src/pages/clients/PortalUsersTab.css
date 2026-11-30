@@ -3,13 +3,13 @@
   background: var(--accent-muted);
   border: 1px solid var(--accent-border-soft);
   border-radius: var(--radius-md);
-  padding: 14px 18px;
-  margin-bottom: 20px;
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
 }
 .pousta-box-2 {
   font-size: var(--text-base);
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   color: var(--accent);
 }
 .pousta-txt-1 {
@@ -18,11 +18,11 @@
   line-height: 1.7;
 }
 .pousta-box-3 {
-  margin-top: 10px;
+  margin-top: var(--space-3);
   background: transparent;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-sm);
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   color: var(--accent);
   cursor: pointer;
   font-size: var(--text-xs);
@@ -31,7 +31,7 @@
 .pousta-row-1 {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .pousta-row-2 {
   display: flex;
@@ -39,47 +39,47 @@
   align-items: flex-start;
 }
 .pousta-box-4 {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   font-size: var(--text-2xs);
   color: var(--danger);
   background: var(--danger-bg);
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-xs);
 }
 .pousta-sp-1 {
-  margin-left: 10px;
+  margin-left: var(--space-3);
 }
 .pousta-row-3 {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
   align-items: center;
 }
 .pousta-box-5 {
   font-size: var(--text-2xs);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-xs);
   background: var(--success-bg);
   color: var(--success);
 }
 .pousta-box-6 {
   font-size: var(--text-2xs);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-xs);
   background: var(--warning-bg);
   color: var(--warning);
 }
 .pousta-row-4 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--surface-4);
 }
 .pousta-box-7 {
   font-size: var(--text-xs);
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--surface-4);
   background: transparent;
@@ -89,7 +89,7 @@
 }
 .pousta-box-8 {
   font-size: var(--text-xs);
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--surface-4);
   background: transparent;
@@ -99,7 +99,7 @@
 }
 .pousta-box-9 {
   font-size: var(--text-xs);
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--surface-4);
   background: transparent;
@@ -111,13 +111,13 @@
   background: var(--success-bg);
   border: 1px solid var(--success-border);
   border-radius: var(--radius-md);
-  padding: 18px 20px;
-  margin-bottom: 16px;
+  padding: var(--space-5) var(--space-5);
+  margin-bottom: var(--space-4);
 }
 .pousta-box-11 {
   font-size: var(--text-base);
   font-weight: 700;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   color: var(--success);
 }
 .pousta-txt-2 {
@@ -131,58 +131,58 @@
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
   background: var(--surface-4);
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
 }
 .pousta-box-13 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .pousta-box-14 {
   background: transparent;
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 7px 16px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
   color: var(--accent);
   cursor: pointer;
   font-size: var(--text-sm);
   font-family: inherit;
 }
 .pousta-box-15 {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   font-size: var(--text-base);
   color: var(--text-2);
 }
 .pousta-grid-1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 .pousta-box-16 {
   font-size: var(--text-sm);
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
   color: var(--text-2);
   letter-spacing: 0.05em;
 }
 .pousta-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .pousta-box-17 {
   accent-color: var(--accent);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   flex-shrink: 0;
 }
 .pousta-box-18 {
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
   font-size: var(--text-sm);
   color: var(--danger);
 }
@@ -199,7 +199,7 @@
 }
 .pousta-box-19 {
   font-size: var(--text-xs);
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--surface-4);
   background: transparent;
@@ -208,67 +208,47 @@
 }
 .pousta-row-6 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
   cursor: pointer;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
 }
 .pousta-txt-4 {
   font-size: var(--text-sm);
   font-weight: 600;
 }
 .pousta-nunca {
-  margin-left: 10px;
+  margin-left: var(--space-3);
   color: var(--danger);
   opacity: 0.5;
 }
 .pousta-equipo {
   font-size: var(--text-2xs);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-xs);
   background: var(--purple-bg);
   color: var(--purple);
 }
 .pousta-aviso {
   background: var(--purple-bg);
   border: 1px solid var(--purple-border);
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 
 .pousta-panel {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 14px 18px;
-  margin-bottom: 10px;
-}
-.pousta-inp2 {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 9px 13px;
-  color: var(--text-1);
-  font-size: var(--text-base);
-  outline: none;
-  font-family: inherit;
-  width: 100%;
-  box-sizing: border-box;
+  margin-bottom: var(--space-3);
 }
 .pousta-panel2 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 
 /* ── Estilos estaticos extraidos de PortalUsersTab.tsx (#17) ── */
 .portalus-sx1.portalus-sx1 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
@@ -310,7 +290,7 @@
 /* <<< estilos-en-linea */
 
 /* Pasada de diseño 16-11-2026: iconos lucide en línea con el texto */
-.pousta-ico { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pousta-ico { display: inline-flex; align-items: center; gap: var(--space-1-5); flex-wrap: wrap; }
 
 /* Proyectos asociados (GrupoDeOpciones en lista): con muchos proyectos, desplazable. */
 .pousta-proyectos .ui-opciones-lista { max-height: 160px; overflow-y: auto; }

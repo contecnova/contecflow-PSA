@@ -105,7 +105,7 @@ export function ConversationsList({ narrow = false, activeTab, conversations, te
           {openTeams && teams.filter(t => matches(t.name)).map(team => (
             <div key={team.id} className="chat-team">
               <div className="chat-team__name">
-                <Users size={13} aria-hidden="true" /> {team.name}
+                <Users size={14} aria-hidden="true" /> {team.name}
               </div>
               {(channelsByTeam[team.id] || []).filter(ch => matches(ch.name)).map(ch => {
                 const conv = conversations.find(c => c.id === ch.conversation_id)
@@ -132,7 +132,7 @@ function ConvRow({ c, active, onClick, presence, indent }: {
   const { t: traducir } = useAppLang()
   return (
     <FilaDeConversacion titulo={tituloConv(c)} activa={active} onClick={onClick} sangria={indent}
-      icono={c.kind === 'channel' ? <Hash size={13} aria-hidden="true" /> : c.kind === 'group' ? <Users size={13} aria-hidden="true" /> : null}
+      icono={c.kind === 'channel' ? <Hash size={14} aria-hidden="true" /> : c.kind === 'group' ? <Users size={14} aria-hidden="true" /> : null}
       avatar={c.kind === 'direct' ? (
         <span className="chat-presence-wrap">
           <span className="chat-avatar" aria-hidden="true">{(c.title || '?').charAt(0).toUpperCase()}</span>

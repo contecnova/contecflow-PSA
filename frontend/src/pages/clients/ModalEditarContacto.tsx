@@ -2,7 +2,7 @@
 // y la tarjeta «Contacto principal» de la ficha.
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, Input, Modal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Input, Modal, PieDeModal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
 import { clientExtApi, type ClientContact } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -52,7 +52,7 @@ export function ModalEditarContacto({ cid, contacto, onClose }: { cid: string; c
   )
 
   return (
-    <Modal open title={t('clicontactos.editar_contacto_titulo', { nombre: contacto.full_name })} onClose={onClose} width={520}>
+    <Modal open title={t('clicontactos.editar_contacto_titulo', { nombre: contacto.full_name })} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); if (form.full_name.trim()) guardar(form) }}>
         <div className="clpata-grid-1">
           {campo('full_name', `${t('clicontactos.nombre_contacto')} *`)}
@@ -70,12 +70,12 @@ export function ModalEditarContacto({ cid, contacto, onClose }: { cid: string; c
           <Textarea label={t('clicontactos.notas')} id={`${idCampo}-notes`} value={form.notes} aria-invalid={campos.de('notes') ? true : undefined} onChange={e => { campos.limpiar('notes'); setForm(f => ({ ...f, notes: e.target.value })) }} />
           {campos.de('notes') && <div className="u-field-error">{campos.de('notes')}</div>}
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('clicontactos.cancelar')}</Button>
           <Button type="submit" loading={isPending} disabled={!form.full_name.trim() || isPending}>
             {isPending ? t('clicontactos.guardando') : t('clicontactos.guardar')}
           </Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

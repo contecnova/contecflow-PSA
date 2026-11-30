@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, FlaskConical } from 'lucide-react'
-import { Button, Checkbox, EmptyState, IconButton, Input, Modal, Select, Textarea } from '../../components/ui'
+import { Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Textarea } from '../../components/ui'
 import { bpmnProcessesApi, apiErrorMsg } from '../../services/api'
 import type { CampoBpmn, SimulacionBpmn } from '../../services/api/tipos-documentos'
 import { useToast } from '../../context/ToastContext'
@@ -37,7 +37,7 @@ export function BpmVariablesModal({ processId, iniciales, puedeEditar, onGuardad
     onError: (e: unknown) => toast.error(apiErrorMsg(e, t('common.error'))),
   })
   return (
-    <Modal open title={t('bpm.variables_del_proceso')} onClose={onClose} width={760}>
+    <Modal open title={t('bpm.variables_del_proceso')} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <div className="u-text2-sm">{t('bpm.variables_del_proceso_desc')}</div>
         {campos.length === 0 && <EmptyState title={t('bpm.sin_variables')} />}
@@ -60,11 +60,11 @@ export function BpmVariablesModal({ processId, iniciales, puedeEditar, onGuardad
             )}
           </div>
         ))}
-        <div className="u-actions-8">
-          {puedeEditar && <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setCampos(cs => [...cs, { name: '', type: 'string' }])}>{t('bpm.anadir_variable')}</Button>}
+        <PieDeModal>
+          {puedeEditar && <Button variant="secondary" icon={<Plus />} onClick={() => setCampos(cs => [...cs, { name: '', type: 'string' }])}>{t('bpm.anadir_variable')}</Button>}
           <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
           {puedeEditar && <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={guardar.isPending}>{t('common.save')}</Button>}
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -82,14 +82,14 @@ export function BpmSimulacionModal({ processId, xml, onClose }: { processId: str
     onError: (e: unknown) => toast.error(apiErrorMsg(e, t('common.error'))),
   })
   return (
-    <Modal open title={t('bpm.probar_proceso')} onClose={onClose} width={860}>
+    <Modal open title={t('bpm.probar_proceso')} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <div className="u-text2-sm">{t('bpm.probar_desc')}</div>
         <Textarea label={t('bpm.variables_ayuda')} value={vars} onChange={e => setVars(e.target.value)} rows={3}
           placeholder={t('bpm.variables_ejemplo')} inputClassName="ds-codigo bprupa-fs" />
         <div className="u-actions-8">
           <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-          <Button icon={<FlaskConical size={14} />} onClick={() => probar.mutate()} loading={probar.isPending} disabled={probar.isPending}>{t('bpm.probar')}</Button>
+          <Button icon={<FlaskConical />} onClick={() => probar.mutate()} loading={probar.isPending} disabled={probar.isPending}>{t('bpm.probar')}</Button>
         </div>
         {res && (
           <div className="u-stack-10" aria-live="polite">

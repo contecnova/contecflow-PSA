@@ -1,21 +1,18 @@
 
 
 from fastapi import status, Body, APIRouter, Depends, HTTPException, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from app.core.celdas_seguras import fila_segura
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional, Dict
 import logging
-import csv
-import io
 from app.core.errores import ErrorDeDominio
 # Auditoría 2026-08 (hallazgo 22). Antes era `v238_service`, un módulo nombrado
 # por número de versión con seis dominios dentro. La analítica ad-hoc tiene ahora
 # su propio módulo.
 from app.services import adhoc_analytics_service, analytics_service
 from app.api.descargas import respuesta_de_descarga
-from app.services.exportador_tabular import respuesta_tabular
+from app.services.analitica.salida.exportar import respuesta_tabular
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
@@ -341,10 +338,11 @@ def get_document_analytics(
     """Get document management statistics."""
     docs = analytics_service.get_documents_for_analytics(db, p.desde, p.hasta)
 
-    # By category
+    # By category (F5, docs/DOCUMENTOS.md §27.6: la clave del tipo documental)
+    from app.services.documentos.tipos import categoria_de
     category_counts = {}
     for doc in docs:
-        cat = doc.category.value
+        cat = categoria_de(doc).value
         category_counts[cat] = category_counts.get(cat, 0) + 1
 
     # By status
@@ -559,32 +557,11 @@ def export_resources_csv(
 ):
     """Export resource utilization data to CSV."""
     snapshots = analytics_service.get_all_resource_snapshots(db)
-
-    # Create CSV
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "User", "Week", "Planned Hours", "Actual Hours", "Billable Hours",
-        "Utilization %", "Billable %"
-    ])
-
-    for snapshot in snapshots:
-        writer.writerow(fila_segura([
-            snapshot.user.full_name if snapshot.user else "",
-            snapshot.week_iso,
-            snapshot.planned_hours,
-            snapshot.actual_hours,
-            snapshot.billable_hours,
-            snapshot.utilization_pct or "",
-            snapshot.billable_pct or "",
-        ]))
-
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=resources.csv"},
-    )
+    # F5 del motor analítico (29-11-2026): por el exportador único (antes un `csv.writer` propio).
+    cabecera = ["User", "Week", "Planned Hours", "Actual Hours", "Billable Hours", "Utilization %", "Billable %"]
+    filas = [[s.user.full_name if s.user else "", s.week_iso, s.planned_hours, s.actual_hours, s.billable_hours,
+              s.utilization_pct or "", s.billable_pct or ""] for s in snapshots]
+    return respuesta_de_descarga(respuesta_tabular("csv", nombre="resources", cabecera=cabecera, filas=filas))
 
 
 # ── BI Storytelling / Ask-the-Data / OLAP ───────────────────────────────────

@@ -1,0 +1,106 @@
+{
+ "codigos": {
+  "aud_sin_empresa": {
+   "es": "Para trabajar con auditorías hace falta estar en una empresa",
+   "en": "You need to belong to a company to work with audits",
+   "zh": "需要属于某个公司才能使用审核功能"
+  },
+  "aud_campo_no_valido": {
+   "es": "Dato de la auditoría no válido: «{campo}»",
+   "en": "Invalid audit field: «{campo}»",
+   "zh": "审核字段无效：「{campo}」"
+  },
+  "aud_tipo_desconocido": {
+   "es": "La empresa no tiene el tipo de auditoría «{tipo}»",
+   "en": "The company has no audit type «{tipo}»",
+   "zh": "公司没有审核类型「{tipo}」"
+  },
+  "frm_version_congelada": {
+   "es": "La versión {numero} del formulario está publicada y no se puede cambiar: copia a un borrador",
+   "en": "Form version {numero} is published and cannot be changed: copy it to a draft",
+   "zh": "表单第 {numero} 版已发布，无法修改：请复制为草稿"
+  },
+  "frm_contenido_no_valido": {
+   "es": "El contenido del formulario no es válido ({motivo} en «{donde}»)",
+   "en": "The form content is not valid ({motivo} in «{donde}»)",
+   "zh": "表单内容无效（「{donde}」中的 {motivo}）"
+  },
+  "frm_no_valida": {
+   "es": "La versión tiene {n} errores: corrígelos antes de publicar",
+   "en": "The version has {n} errors: fix them before publishing",
+   "zh": "该版本有 {n} 个错误：发布前请先修正"
+  },
+  "frm_clave_repetida": {
+   "es": "Ya hay una plantilla o un banco con la clave «{clave}»",
+   "en": "There is already a template or bank with the key «{clave}»",
+   "zh": "已存在键为「{clave}」的模板或题库"
+  },
+  "frm_nombre_obligatorio": {
+   "es": "El nombre en castellano es obligatorio",
+   "en": "The Spanish name is required",
+   "zh": "必须填写西班牙语名称"
+  },
+  "frm_hay_borrador": {
+   "es": "Ya hay un borrador (versión {numero}): termínalo o descártalo",
+   "en": "There is already a draft (version {numero}): finish or discard it",
+   "zh": "已有草稿（第 {numero} 版）：请完成或放弃它"
+  },
+  "frm_unica_version": {
+   "es": "Es la única versión de la plantilla: borra la plantilla",
+   "en": "It is the only version of the template: delete the template instead",
+   "zh": "这是模板的唯一版本：请删除整个模板"
+  },
+  "frm_plantilla_publicada": {
+   "es": "La plantilla se ha publicado o es de la biblioteca sembrada: retírala en lugar de borrarla",
+   "en": "The template has been published or comes from the seeded library: retire it instead of deleting it",
+   "zh": "模板已发布或来自预置库：请停用而不是删除"
+  },
+  "frm_uso_fijo": {
+   "es": "El uso de una plantilla publicada no se cambia: duplícala",
+   "en": "The use of a published template cannot be changed: duplicate it",
+   "zh": "已发布模板的用途不可更改：请复制一份"
+  },
+  "frm_sod_publicar": {
+   "es": "Quien diseña o edita el borrador no puede publicarlo (segregación de funciones de la empresa)",
+   "en": "Whoever designs or edits the draft cannot publish it (company segregation of duties)",
+   "zh": "设计或编辑草稿的人不能发布它（公司职责分离规定）"
+  },
+  "frm_versiones_de_otra_plantilla": {
+   "es": "Solo se comparan versiones de la misma plantilla",
+   "en": "Only versions of the same template can be compared",
+   "zh": "只能比较同一模板的版本"
+  },
+  "frm_importacion_no_valida": {
+   "es": "El fichero no es una plantilla de formulario exportada",
+   "en": "The file is not an exported form template",
+   "zh": "该文件不是导出的表单模板"
+  },
+  "frm_norma_sin_controles": {
+   "es": "La norma «{norma}» no tiene controles (aplicables) en la biblioteca",
+   "en": "The standard «{norma}» has no (applicable) controls in the library",
+   "zh": "标准「{norma}」在库中没有（适用的）控制项"
+  },
+  "frm_banco_sembrado": {
+   "es": "Es un banco de la biblioteca sembrada: desactívalo en lugar de borrarlo",
+   "en": "It is a bank from the seeded library: deactivate it instead of deleting it",
+   "zh": "这是预置库中的题库：请停用而不是删除"
+  },
+  "frm_idioma_no_de_la_version": {
+   "es": "Ese idioma no está entre los de la versión",
+   "en": "That language is not one of the version's languages",
+   "zh": "该语言不在此版本的语言中"
+  }
+ },
+ "que": {
+  "aud_auditoria": {"es": "auditoría", "en": "audit", "zh": "审核"},
+  "aud_ambito": {"es": "ámbito auditado", "en": "audited area", "zh": "被审核区域"},
+  "aud_tipo": {"es": "tipo de auditoría", "en": "audit type", "zh": "审核类型"},
+  "aud_hallazgo": {"es": "hallazgo", "en": "finding", "zh": "发现项"},
+  "aud_accion": {"es": "acción", "en": "action", "zh": "措施"},
+  "aud_plantilla": {"es": "plantilla de formulario", "en": "form template", "zh": "表单模板"},
+  "aud_version": {"es": "versión del formulario", "en": "form version", "zh": "表单版本"},
+  "aud_banco": {"es": "banco de preguntas", "en": "question bank", "zh": "题库"},
+  "aud_norma": {"es": "norma", "en": "standard", "zh": "标准"},
+  "aud_programa_cert": {"es": "programa de certificación", "en": "certification programme", "zh": "认证项目"}
+ }
+}

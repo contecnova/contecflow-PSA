@@ -65,13 +65,13 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
       {isLoading ? <Spinner /> : (
         <div className="set-stack-mb12">
           {data.map(v => (
-            <div key={v.id} className="set-item set-item--wrap">
+            <div key={v.id} className="ds-card ds-card--compacto set-item set-item--wrap">
               {editando?.id === v.id ? (
                 <>
                   <Input value={editando.label} onChange={e => setEditando({ ...editando, label: e.target.value })} aria-label={t('catalogos_ajustes.nombre')} autoFocus className="set-input--f2" />
                   <input type="color" value={editando.color} onChange={e => setEditando({ ...editando, color: e.target.value })} aria-label={t('catalogos_ajustes.color')} />
-                  <IconButton variante="caja" tono="acento" onClick={() => guardar.mutate(editando)} disabled={!editando.label.trim()} ariaLabel={t('common.save')} title={t('common.save')}><Check size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" onClick={() => setEditando(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="acento" onClick={() => guardar.mutate(editando)} disabled={!editando.label.trim()} ariaLabel={t('common.save')} title={t('common.save')}><Check aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => setEditando(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X aria-hidden /></IconButton>
                 </>
               ) : (
                 <>
@@ -80,8 +80,8 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
                   <span className="u-text2-sm">{v.value}</span>
                   {v.organization_id
                     ? <>
-                        <IconButton variante="caja" onClick={() => setEditando(v)} ariaLabel={t('settings_sections.editar_x', { nombre: v.label })} title={t('common.edit')}><Pencil size={14} aria-hidden /></IconButton>
-                        <IconButton variante="caja" tono="peligro" onClick={() => borrarValor(v)} ariaLabel={t('settings_sections.eliminar_x', { nombre: v.label })} title={t('common.delete')}><Trash2 size={14} aria-hidden /></IconButton>
+                        <IconButton variante="caja" onClick={() => setEditando(v)} ariaLabel={t('settings_sections.editar_x', { nombre: v.label })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                        <IconButton variante="caja" tono="peligro" onClick={() => borrarValor(v)} ariaLabel={t('settings_sections.eliminar_x', { nombre: v.label })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
                       </>
                     : <span className="u-text2-sm">{t('catalogos_ajustes.del_sistema')}</span>}
                 </>

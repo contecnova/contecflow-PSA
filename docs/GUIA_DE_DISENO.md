@@ -131,6 +131,37 @@ Para ellas existen:
 acento del perfil, y sirven en `style` y en `fill`/`stroke` de SVG. En canvas,
 donde `var()` no se resuelve, `getCSSVar()`.
 
+### 2.6 Ningún color escrito a mano (24-11-2026, paso 5 de estabilidad de diseño)
+
+Fuera de las definiciones de tokens (`src/index.css`), ninguna hoja escribe un
+color: ni `#hex`, ni `rgb()`/`hsl()` con números, ni `white`/`black`. Se usa el
+token del tema, que cambia con claro/oscuro y con el acento del perfil:
+
+| Lo que se quería | Token |
+|---|---|
+| Texto sobre un relleno de color (acento, éxito, aviso, peligro) | `--on-accent` (era `color: white`) |
+| Fondo / borde de un estado | `--success-bg` / `--success-border` (y `-bg-strong`, `-border-strong`) |
+| Otra opacidad de un token | `color-mix(in srgb, var(--x) N%, transparent)` |
+| Reflejo o borde claro sobre cristal | `color-mix(in srgb, var(--text-1) N%, transparent)` |
+| Sombra | `--shadow-sm|md|lg|menu|dialog…` |
+| Velo de un modal | `--overlay*` |
+
+**Excepciones (documentadas):**
+- **Gráficas y SVG** con colores de datos: la paleta `CHART_COLORS` /
+  `useChartTheme()` (§2.5, §12), nunca hex sueltos.
+- **Chat de llamada**: `.call-side` redefine tokens para su fondo oscuro fijo;
+  son definiciones y no cuentan.
+- Los degradados de marca del portal (`branding.primary_color`) llegan en
+  ejecución como variable CSS.
+
+Vigilante: `colorSinToken` (sección `valores` de `kit-pendientes.json`, todo
+`src`, kit incluido) y `colorLiteral` (comprobarCss, fuera del kit). stylelint
+los marca como aviso (`color-named`, `color-no-hex`, `function-disallowed-list`).
+Quedan 2 con cupo: dos sombras compuestas de `index.css` (`.sticky-top--shadow`,
+barra lateral en móvil) sin token equivalente. Los otros 5 (`docs-btn-15/16/17`,
+`.btn-primary::after`, `.btn-danger:hover`) se fueron con el paso 4: eran botones
+propios que ya no usaba nadie y se borraron (con todo el bloque `.btn-*` de `index.css`).
+
 ---
 
 ## 3. Temas
@@ -237,12 +268,25 @@ text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px;
 
 ## 5. Espacio, radios, sombras y capas
 
-**Espaciado (escala de 4):** `--space-1` 4 · `--space-2` 8 · `--space-3` 12 ·
-`--space-4` 16 · `--space-5` 20 · `--space-6` 24 · `--space-8` 32 ·
-`--space-10` 40 · `--space-12` 48. No hay `--space-7`.
+**Espaciado (escala de 4):** `--space-0-5` 2 · `--space-1` 4 · `--space-1-5` 6 ·
+`--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 20 ·
+`--space-6` 24 · `--space-8` 32 · `--space-10` 40 · `--space-12` 48. No hay
+`--space-7`.
 
-Separaciones habituales: 8 entre controles de una fila, 10–12 entre campos de
-un formulario, 14–18 entre bloques de un panel, 20 de relleno de tarjeta y 28
+**Regla (24-11-2026, paso 5):** todo `gap`, `row-gap`, `column-gap`,
+`padding*` y `margin*` va por la escala; nunca un número en px. Permitidos: `0`,
+`1px` (ajuste óptico junto a un borde) y los negativos (compensan un relleno).
+Un valor fuera de la escala se redondea al escalón más cercano y, **en empate,
+al de arriba** (10 → 12, 14 → 16, 18 → 20, 3 → 4, 5 → 6, 7 → 8, 28 → 32).
+Escalones añadidos con esta regla: `--space-0-5` (2) y `--space-1-5` (6), los
+únicos medios escalones, porque por debajo de 8 px un salto de 4 dobla o parte
+el valor (relleno de chips, icono junto a texto); medidos: 327 usos de 2 px y
+836 de 6 px. Más de 48 px no es espaciado sino maquetación (cargas de 60 px,
+sangrías de 160–180 px de un diagrama): quedan con cupo hasta el paso 6.
+
+Separaciones habituales: 8 entre controles de una fila, 12 entre campos de
+un formulario, 16–20 entre bloques de un panel, 20 de relleno de tarjeta
+(`--card-pad`; compacta `--card-pad-compacto`, ver §8.5) y 28
 de relleno de modal.
 
 **Página:** `--page-pad-x` y `--page-pad-y` (32 px) y `--page-max-w` (1400 px).
@@ -260,9 +304,42 @@ Los aplica `PageShell`.
 Cambia todo lo que lee esos tokens (unos 4.500 usos de `--text-xs/sm/base/md`).
 Un `fontSize` escrito como número en un estilo en línea no se entera.
 
-**Radios:** `--radius-sm` 6 (chips, botón pequeño) · `--radius-md` 10 (botón y
-campo) · `--radius-lg` 14 (tarjeta) · `--radius-xl` 18 (modal) ·
-`--radius-full` (píldora, punto).
+**Radios:** `--radius-xs` 4 (marcas pequeñas: barras de progreso, `kbd`,
+casillas, muestras de color; añadido el 24-11-2026) · `--radius-sm` 6 (chips,
+botón pequeño) · `--radius-md` 10 (botón y campo) · `--radius-lg` 14 (tarjeta) ·
+`--radius-xl` 18 (modal) · `--radius-full` (píldora, punto). Círculo: `50%`.
+`border-radius` va siempre por token; un valor en px se redondea al más cercano
+y, en empate, al de arriba (8 → `md`, 12 → `lg`, 16 → `xl`; 2–4 → `xs`;
+25 px o más → `full`). `--radius-xs` se añadió porque 6 px ya vuelve píldora una
+barra de 4 px de alto (medidos: 108 usos de 4 px, 27 de 3 px y 15 de 2 px).
+
+**Alto de los controles:** `--alto-control-xs` 26 · `--alto-control-sm` 32 ·
+`--alto-control` 38 · `--alto-control-lg` 44. Un campo, botón o interruptor
+nunca fija `height`/`min-height` en px (redondeo al más cercano; empate, arriba).
+No son controles, y quedan fuera de la regla, las cajas de tamaño fijo que no se
+pulsan ni se escriben: avatares, cajas de icono, números de paso, filas de
+lista.
+
+**Estilos en línea:** en `style={…}` solo van **variables CSS con un valor
+calculado en ejecución** (`style={{ '--x': `${pct}%` } as CSSProperties}`) y la
+hoja las lee (`width: var(--x)`). Nada de propiedades CSS (`{ top: … }`,
+`{ gridColumn: … }`) ni de variables con un valor fijo (`'--x': COLOR.danger`):
+lo fijo va en una clase (con modificador si depende de un estado, p. ej.
+`nav-hover-item--activo`). Medido el 24-11-2026: 413 `style={{` en 151 ficheros,
+casi todos ya con variables; 11 no cumplían (7 variables con valor fijo y 4 con
+propiedades CSS) y se pasaron a clases o a variables.
+
+**Vigilante** de todo lo anterior: sección `valores` de
+`scripts/kit_pendientes.mjs` (`scripts/kit/comprobarValores.mjs`, todo `src`,
+kit incluido): `radioLiteral`, `espacioLiteral`, `colorSinToken`,
+`altoDeControlAMano` y `estiloEnLineaNoVariable`, con cupo por fichero que solo
+baja. Tras el paso 4 (24-11-2026), que pasó a tokens las reglas de botones (`btn`, `button`, `boton` en el selector,
+kit incluido: `Button`, `IconButton.css`, `Controles.css`, `BotonConContador.css`): `radioLiteral` 33 → **0**,
+`espacioLiteral` 257 → **18** (rellenos grandes de estados de carga y sangrías de rejilla, fuera de la escala),
+`colorSinToken` 7 → **2**, `altoDeControlAMano` 19 → **8** (interruptores, la muestra de color de informes, la barra
+superior en móvil a 34 px y la fila de la rejilla persona × día). Redondeo igual que el paso 5 (al escalón más
+cercano, empate hacia arriba): el `Button` del kit pasa de 14/18/24 px de relleno lateral a 16/20/24. stylelint (`stylelint.config.mjs`) marca radios, espacios y colores como
+aviso al escribir.
 
 **Sombras:** `--shadow-sm` · `--shadow-md` · `--shadow-lg` · `--shadow-accent`.
 No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
@@ -315,6 +392,55 @@ No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
 **Puntos de corte medidos:** 480, 600, 768, 900, 1024 y 1200 px. Incluye
 márgenes seguros (`--safe-*`) para el notch y la PWA instalada.
 
+### 7.1 Cabecera de página y páginas incrustadas (24-11-2026, paso 1 de estabilidad de diseño)
+
+> **Regla: toda pantalla del operador es `PageShell` + `PageHeader` (o `<Page>`, que los junta).** Icono en caja de
+> 36 px, título (`h1`), subtítulo de una línea, cifras opcionales (`meta`), acciones a la derecha y «Exportar Excel» si
+> la pantalla tiene una lista. El título de página no se pinta con un `<h1>` propio en ningún otro sitio.
+
+```tsx
+<PageShell>
+  <PageHeader icon={<Shield size={18} />} title={t('nav.raci')} subtitle={t('raci.subtitle')} actions={botonAnadir} />
+  …
+</PageShell>
+```
+
+- **Separación estándar (tokens):** cabecera → contenido `--space-6` (24) con raya y `--space-5` (20) de relleno
+  inferior; pestañas → contenido `--space-5` (20), la pone `Tabs` y **ninguna pantalla la cambia** (antes 12, 16, 18, 20
+  o 22 según la pantalla). Dentro de `.ds-page` (`<Page>`) la separación es el `gap` de la pila (20) y `Tabs` no suma margen.
+- **Ficha de un registro** (proyecto…): la misma cabecera, con `breadcrumb` (vuelta a la lista y código), estado y
+  riesgo en `meta` y las acciones a la derecha; las pestañas de la ficha son `Tabs` del kit.
+- **Páginas incrustadas: un solo patrón.** Cuando una pantalla entera se monta dentro de otra, el contenedor la envuelve
+  en `<PaginaIncrustada.Provider value={…}>` (`components/layout/incrustacion.ts`) y la pantalla no se toca:
+  - `PageShell` no añade el relleno ni el ancho de página;
+  - **en Configuración** (`value={{ titulo, descripcion }}` con los del catálogo): `PageHeader` pinta una cabecera de
+    sección (`h2`, tamaño `--text-lg`, icono de acento sin caja, sin raya), con **el título y la descripción de la sección**
+    (los mismos que la navegación de Configuración), sus acciones y su «Exportar Excel» a la derecha;
+  - **en una pestaña** (`value={EN_PESTANA}`: Tiempo, ficha del proyecto, Campos personalizados) o en una sección que ya
+    pinta su tarjeta con título (`envolver`/`enlace` del catálogo): la pestaña la nombra, así que de la cabecera **solo
+    queda la barra de acciones** a la derecha (y las cifras de `meta` a la izquierda);
+  - nunca migas ni cabecera fija;
+  - **«Exportar Excel» una sola vez:** lo pone la pantalla incrustada (sabe qué lista exportar y cuándo hay algo); el
+    contenedor no pone el suyo (`<Page showListExport={false}>` en Configuración; `showListExport={false}` en Tiempo y
+    en la ficha del proyecto). Antes, «Tipos de incidencia» en Configuración salía con su cabecera de página y un
+    segundo «Exportar Excel».
+  - La bandeja (`/inbox`) usa todavía la prop `embedded` de sus tres pantallas, que da el mismo resultado (barra de
+    acciones sin cabecera).
+- **Portal de clientes:** cabecera propia del portal, `PortalPageHeader` (`pages/portal-client/PortalUI.tsx`), en todas
+  sus secciones (inicio, roadmap, UAT, solicitudes, soporte, mensajes, documentos, wiki, facturas, encuestas, avisos y
+  perfil), con las mismas medidas que la del operador (caja de icono de 36 px, separación `--space-6`/`--space-5`,
+  acciones que bajan de línea). No lleva «Exportar Excel».
+- **Pantallas sueltas** (sin menú ni barra; no llevan `PageHeader`): acceso (`LoginPage`, `ResetPasswordPage`, acceso y
+  recuperación del portal), públicas (`AprobacionPorCorreoPage`, `PortalPublicViewPage`, `IntakeFormPage`), errores
+  (`ForbiddenPage`, `NotFoundPage`) y la llamada a pantalla completa (`CallPage`). Los bloques `heading1` del contenido de
+  un documento (wiki, roadmap del portal) son texto del usuario, no cabeceras. El título de un documento dentro de una
+  pantalla (wiki) es `h2`.
+- **Vigilante:** sección `cabeceras` de `kit-pendientes.json` (`scripts/kit/comprobarCabeceras.mjs`, cupo que solo baja):
+  `paginaSinCabecera` (`*Page.tsx` sin `PageHeader` ni `<Page>`, fuera de las pantallas sueltas) **0**; `h1AMano`
+  (`<h1>` fuera de `PageHeader`/`PortalPageHeader`) **1** (`WikiPage`: título del modo presentación a pantalla completa).
+  Medido antes: 46 `*Page.tsx` sin el literal `PageHeader` (36 usaban `<Page>` en varias líneas y sí tenían cabecera; de
+  verdad faltaba en 10, 8 de ellas pantallas sueltas) y 15 `<h1>`.
+
 ---
 
 ## 8. Componentes
@@ -322,12 +448,61 @@ márgenes seguros (`--safe-*`) para el notch y la PWA instalada.
 Se importan de `src/components/ui`. Entre paréntesis, en cuántos ficheros
 `.tsx` se usan (de 254).
 
+**Separación entre bloques de la página (29-11-2026).** `PageShell` (`.page-content`) y `Page` (`.ds-page`) separan
+siempre sus bloques directos con el mismo hueco (`--space-5`) y anulan los márgenes verticales propios de esos bloques;
+la cabecera conserva su separación estándar. Ninguna pantalla pone márgenes entre bloques de página: así ningún aviso,
+fila de cifras o tabla queda pegado al anterior (caso: aviso de Firma electrónica pegado a las cifras).
+
 ### 8.1 Button (107 ficheros, 708 usos)
 
 - **Variantes:** `primary` (acento con texto `--on-accent`) · `secondary` (`surface-3`
   con borde) · `danger` (fondo y borde de error) · `ghost` (transparente con
-  borde de acento) · `subtle` (`accent-muted`).
-- **Tamaños:** `xs` 11 px · `sm` 12 px · `md` 13 px (por defecto) · `lg` 14 px.
+  borde de acento) · `link` (texto en acento, sin caja). `subtle` está retirada (se pinta como `secondary`).
+- **Tamaños:** `sm` 32 px, letra 12, icono 14 · `md` 38 px, letra 13, icono 16 (por defecto) · `lg` 44 px, letra 14,
+  icono 18. `xs` (26 px) está **retirado** desde el 24-11-2026 y se pinta como `sm`: había dos alturas compactas (26 y
+  32) en la misma fila que `IconButton variante="caja"` (32).
+
+#### 8.1.1 Regla de tamaño por contexto (24-11-2026, paso 4 del programa de estabilidad de diseño)
+
+> **El tamaño del botón lo pone la zona, no la pantalla.** Un `Button` (o `PortalButton`, `EnlaceBoton`) sin `size` toma
+> el de la zona en la que está (`ZonaDeBotones` del kit, `components/ui/tamanoDeBoton.tsx`); el icono lo pone el botón.
+
+| Contexto | Botón con texto | Solo icono | Icono |
+|---|---|---|---|
+| Cabecera de página (`PageHeader`/`PortalPageHeader` `actions`, incluido «Exportar Excel») | `md` (defecto) | `IconButton variante="caja"` | 16 |
+| Cabecera de sección (`Section actions`; la zona la pone el kit) | `sm` | caja `sm` | 14 |
+| Filas de tabla (`Tabla`/`TablaSimple`; la zona la pone el kit) y tarjetas de una lista | `sm` | caja `sm` (32) | 14 / 16 |
+| Barras de herramientas sin campos | `sm` | caja `sm` | 14 |
+| Junto a campos (fila de filtros, formulario) | `md` (mismo alto que el campo, 38) | caja `md` | 16 |
+| Pie de diálogo (`PieDeModal` / `footer`) | `md`; **nunca** `size` | — | 16 |
+| Estado vacío (`EmptyState action`, `Tabla vacio.accion`) | `md` (el kit vuelve a `md`) | — | 16 |
+| Chat (`components/chat`) | — | `BotonDeChat` = caja `sm` | 16 |
+| Pantallas sueltas (acceso, públicas, errores) | `lg` | — | 18 |
+
+- **Cómo lo hace el kit:** `Section` (acciones) y `Tabla`/`TablaSimple` fijan `sm`; `Modal`, `PortalModal`, `Drawer`,
+  `EmptyState` y el vacío de `Tabla` vuelven al defecto (`md`) aunque se abran desde una fila o una sección. Un `size`
+  explícito gana siempre y es una excepción contada (`tamanoDeBotonSuelto`): `xs` y `md` explícitos no se escriben (`xs`
+  retirado, `md` es el defecto); `lg` solo en pantallas sueltas (excepciones con cupo: el «Enviar» de Imputar y los tres
+  controles del cronómetro, acciones únicas de una pantalla de una sola tarea).
+- **Icono del botón:** se pasa sin `size` (`icon={<Plus />}` o como hijo directo); el CSS del kit lo pone a 14 / 16 / 18
+  según el botón (el de `link`, a 14).
+- **Navegar con aspecto de botón:** `EnlaceBoton` (`to` interno o `href` + `externo`), mismas variantes, tamaños, icono y
+  zona que `Button`. Nunca una clase propia sobre `<Link>`/`<a>` que imite un botón.
+- **Variantes coherentes:** un solo `primary` por zona (pantalla, tarjeta, pie); el resto `secondary`; `ghost` para una
+  acción secundaria destacada sin caja rellena; `danger` para borrar/anular. Ninguna clase propia copia una variante
+  (`botonQueImitaVariante`).
+- **Migración del 24-11-2026:** 359 `size="xs"` → `sm`; 8 `size="md"` explícitos quitados; 6 `size="sm"` en pies de
+  diálogo quitados (y uno reordenado: «Cancelar» a la izquierda). Botones propios pasados al kit: cabecera, acciones y
+  enlaces de la ficha del proyecto (`pd-btn-*`, `pd-enlace-cabecera`, `pd-enlace-rapido`), «Exportar Excel» de
+  `PageHeader` (`pagehead-row-1`), «Ver todas las alertas» (`alertsdr-sx2`), el `Btn` de administración del chat
+  (`cadm-btn`), los de Configuración › Organización/Usuarios/Campos (`set-btn-save/cancel/edit/warn/ok/delete`), enviar
+  de «Restablecer contraseña» (`rpw-btn-2`), proyectos (`prj-btn-base-2`, `prj-btn-ghost-xs`, `prj-btn-xs-3`), descarga
+  de documentos del portal (`cpp-btn`), PDF del acta de activos, métricas de informes (`rep-btn-sm-3`), menciones
+  (`ment-btn`), ejemplo de búsqueda (`srch-btn`), botones de ticket en service desk (`u-btn-outline-sm`) y el selector de
+  visibilidad de la wiki (`wk-vis-btn` → `Segmentado`). Borradas ~120 reglas CSS de botones propios (65 de ellas, de clases
+  que ya no usaba nadie), el bloque `.btn-*` de `index.css` y el CSS muerto de `PortalButton` (`.portal-button*`). Las reglas de botón que quedan, con valores por token (radios, espacios, altos).
+- **Vigilante:** sección `iconosYBotones` de `kit-pendientes.json` (`scripts/kit/comprobarIconosYBotones.mjs`, cupo que solo
+  baja): `tamanoDeBotonSuelto` **4** (Imputar 1, cronómetro 3), `botonQueImitaVariante` **0**.
 - **Comportamiento:** con `loading` muestra un indicador **y se deshabilita**,
   así no se envía dos veces. Al deshabilitarse queda a opacidad 0,5 y con
   `aria-disabled`. Por defecto es `type="button"`, para que no envíe
@@ -365,16 +540,38 @@ estiraba a sus hijos y el botón no tenía alto fijo.
   y 109 `IconButton` simples de editar/borrar/más/copiar pasaron a la caja; 27
   excepciones justificadas en línea; se quitaron ~70 clases CSS propias de botón de icono que quedaron muertas.
 
-### 8.2 Modal (76 ficheros)
+### 8.2 Modal (paso 3 del programa de estabilidad, 24-11-2026)
 
-- **Anchos:** `sm` 400 · `md` 520 (por defecto) · `lg` 760 · `xl` 1040, o
-  `width` libre.
-- Atrapa el foco, cierra con Esc y al pulsar fuera, y devuelve el foco al
-  elemento que lo abrió. Lleva `role="dialog"` y `aria-modal`.
-- **Estructura:** título (16 px, 700), subtítulo opcional y el contenido. Los
-  botones van al final, alineados a la derecha.
-- **Para qué se usa:** crear y editar registros cortos. Si un formulario no
-  cabe en `lg`, es una página.
+Medido antes: 17 anchos distintos de `width={N}` (380 a 880) en 159 `Modal`, 4 `PortalModal` y 11 `Drawer`.
+Ahora el ancho lo da el kit, nunca la pantalla.
+
+- **Anchos de `Modal` y `PortalModal` (prop `size`):** `sm` 480 (formulario corto, confirmación) · `md` 620 (formulario
+  normal, **por defecto**) · `lg` 760 (tablas, editores, formularios de varias columnas) · `xl` 1040 (**solo excepcional**).
+  Tokens `--ancho-modal-sm/md/lg/xl` en `src/index.css`. `width=` queda como prop obsoleta y está vigilada (cupo 0).
+- **Anchos de `Drawer`:** `sm` 480 (por defecto) o `lg` 640 (tablas o fichas largas); tokens `--ancho-drawer-sm/lg`.
+- **Cómo se eligió el tamaño al migrar:** hasta 500 → `sm`; 520 a 680 → `md`; 700 en adelante → `lg`. Cifras: `Modal` 39 `sm`,
+  101 `md`, 21 `lg` (3 de ellos bajados desde `xl`), 13 `xl`; `PortalModal` 4 `md`; `Drawer` 5 `sm`, 6 `lg` (los modales sin ancho ya usaban el defecto, que
+  pasa de 520 a 620).
+- **`xl` solo para vistas grandes de lectura** (13 usos, cupo `modalXl`). Revisados el 24-11-2026; bajaron a `lg` la
+  configuración del cuaderno, el formulario de lección y el registro de ejecución de ticket a PR (formularios y un bloque de log).
+  Se quedan en `xl`, con su motivo: ficha de factura, ficha de presupuesto (pestañas) y ficha de lección (tabla + rejilla);
+  ficha de PIR (la carga con su `Spinner` va igual de ancha para que no salte); ficha de software y detalle de hallazgo
+  (pestañas y tablas); plan de riesgo de software (tabla de 7 columnas); certificaciones: aplicabilidad (3 tablas) y NIS2
+  (relojes + tabla de comunicaciones de 5 columnas); dibujo del cuaderno (el lienzo fija el ancho); adjunto del chat
+  (vista previa); traza de la instancia BPM. Un `xl` nuevo exige subir a mano el cupo `modalXl` de `kit-pendientes.json` y
+  apuntar aquí el motivo.
+- Atrapa el foco, cierra con Esc y al pulsar fuera, y devuelve el foco al elemento que lo abrió. Lleva `role="dialog"` y `aria-modal`.
+- **Estructura:** título (16 px, 700), subtítulo opcional, el contenido y el **pie**.
+- **Pie:** `PieDeModal` del kit (o la prop `footer` de `Modal`/`PortalModal`, que lo pinta igual): línea fina arriba, botones
+  alineados a la derecha. Orden: la acción **destructiva del propio registro** (Borrar, Anular, Cancelar cronómetro…) a la
+  izquierda del todo, luego el secundario («Cancelar»/«Cerrar») y por último el **principal** a la derecha. Nunca
+  `<div className="u-actions-N">` ni una clase propia (`*-acciones`, `*-botonera`, `*-footer`). Migrados 121 pies de `u-actions-8/10`
+  y 125 con clase propia (de ellos 8 con la acción destructiva a la izquierda) y borradas 40 reglas CSS que quedaron sin uso.
+  Excepciones: los botones dentro del cuerpo que no son el pie (acciones de fila, de un formulario incrustado en una pestaña
+  o tarjeta, p. ej. `cert-acciones` y `almint-acciones` fuera de modales) se quedan como están. Un pie con dos grupos (p. ej. «Sugerencias
+  por IA» a la izquierda) va plano dentro de un solo `PieDeModal`, sin anidar.
+- **Vigilante `modales`** (`scripts/kit/comprobarModales.mjs`): `anchoSuelto` 0, `pieDeModalAMano` 0, `modalXl` 13. Solo bajan.
+- **Para qué se usa:** crear y editar registros cortos. Si un formulario no cabe en `lg`, es una página.
 
 ### 8.3 Confirmación (64 ficheros) y avisos (123 ficheros)
 
@@ -390,30 +587,101 @@ estiraba a sus hijos y el botón no tenía alto fijo.
 - **Error del servidor:** `toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))`.
   Se muestra el mensaje del servidor, porque dice qué ha pasado de verdad.
 
-### 8.4 Estados: Spinner (105), EmptyState (92), esqueletos
+### 8.4 Estados: Cargando, EmptyState, Aviso y esqueletos (29-11-2026, paso 6 de estabilidad de diseño)
 
-- **Cargando:** `<Spinner />`. Para listas largas, mejor esqueletos
-  (`Skeletons.tsx`, `.skeleton-*`).
-- **Vacío:** `<EmptyState icon title description action />`. El título dice qué
-  falta («Aún no hay componentes»), la descripción explica para qué sirve y la
-  acción ofrece crear el primero.
-- **Error:** un aviso más el estado vacío o el contenido anterior. Una pantalla
-  nunca se queda en blanco.
+> **Regla: una carga, un vacío y un aviso se pintan SIEMPRE con la pieza del kit, con el mismo tamaño y en el mismo
+> sitio.** Antes había 45 «Cargando…» escritos a mano, 64 cajas propias alrededor de `<Spinner />` (con rellenos de
+> 8 a 60 px), unos 150 vacíos de lista con un texto suelto y unas 45 cajas de aviso propias.
+
+- **Cargando:** `<Cargando />` (kit): el `Spinner` de 22 px centrado, con texto opcional debajo
+  (`texto="Cargando facturas…"`, que también es su nombre accesible) y el mismo aire que `EmptyState`
+  (`--space-12` arriba y abajo). Dentro de una tarjeta, sección, panel o lista pequeña, `compacto` (`--space-4`).
+  Nunca un texto «Cargando…» suelto ni una caja propia con el spinner dentro (`*-loading`, `*-cargando`, 60 px…).
+  `<Spinner />` a secas solo va en línea (dentro de una fila, junto a un botón). Para listas y tablas largas, los
+  esqueletos (`SkeletonRows`, `SkeletonTable`, `Skeletons.tsx`). La pantalla completa antes de entrar
+  (`App.tsx`) es la única caja propia.
+- **Vacío:** `<EmptyState icon title description action />`: icono lucide (28 px, sin `size`), título que dice qué
+  falta («Aún no hay componentes»), descripción para qué sirve y acción opcional que ofrece crear el primero. El
+  vacío de una lista o panel dentro de una tarjeta, sección o pestaña es `<EmptyState compacto title=… />`
+  (`--space-5` en vez de `--space-12`, mismo icono). Nunca `lista.length === 0 && <p>{t('…sin_…')}</p>` ni un
+  emoji (`u-empty-icon`).
+- **Aviso o error en línea:** `<Aviso tono>` (kit): caja con icono de 14 px, fondo y borde del tono, radio
+  `--radius-sm` y relleno `--space-3` (la misma caja que `AvisoDeConfiguracion`). Tonos `info` (por defecto),
+  `aviso`, `peligro` (errores; `role="alert"`) y `exito`. `titulo` en negrita (p. ej. el mensaje del servidor
+  encima de la lista de errores), `icono` propio y `accion` (botón o enlace a la derecha). No es para lo que se va
+  solo (`useToast`), para el error de un campo (prop `error` del campo del kit, `.u-field-error`) ni para una carga
+  que falla (`EstadoDeError`).
+- **Error al cargar:** `EstadoDeError` (o un `Aviso tono="peligro"` dentro de un panel) más el contenido anterior.
+  Una pantalla nunca se queda en blanco.
+- **Vigilante:** `scripts/kit_pendientes.mjs`, sección `estados` (`scripts/kit/comprobarEstados.mjs`), cupo que solo
+  baja: `cargaAMano` 3 (pantalla de arranque de `App.tsx` y dos cargas dentro de una tarjeta: el editor del cuaderno
+  y los documentos de una ficha), `vacioAMano` 8 (textos que no son vacíos de lista: ayudas, bienvenida del chat,
+  «cumplimiento al día»… y la pantalla de error de `App.tsx` con emoji) y `avisoPropio` 1 (banda de error de la
+  llamada, que ocupa todo el ancho).
 
 ### 8.5 Superficies: Card, `.ds-card` y Section
 
-- `.ds-card`: `surface-2`, borde `surface-4`, radio 14, relleno 20, columna con
-  separación 12. Variantes `--inset`, `--accent` y `--clickable` (esta con foco
-  visible).
-- **Lista dentro de tarjeta:** `.ds-card` con `padding: 0` y filas de
-  `10px 14px`, separadas por `border-top: 1px solid var(--surface-4)` salvo la
-  primera.
+**Una sola tarjeta (24-11-2026, paso 2 de estabilidad de diseño).** Toda
+superficie con fondo, borde y radio dentro de una página es `<Card>` del kit o,
+donde no haya componente (una fila `<li>`, un `<Pulsable>`, un enlace), la clase
+`.ds-card`. `<Card>` y `<PortalCard>` pintan `.ds-card` por dentro, así que el
+operador y el portal tienen la misma tarjeta.
+
+- **Aspecto fijo:** fondo `surface-2`, borde `1px solid surface-4`, radio
+  `--radius-lg` (14). La pantalla no repite fondo, borde, radio ni relleno.
+- **Relleno por tamaño, con tokens:** `normal` `--card-pad` (20 px, la de por
+  defecto), `compacto` `--card-pad-compacto` (12 × 16 px: filas de una lista
+  de tarjetas, avisos, cifras pequeñas) y `plano` (0: lista o tabla dentro, con
+  sus filas de `10px 14px` separadas por `border-top: 1px solid var(--surface-4)`
+  salvo la primera). En el componente, `<Card tamano="compacto">` /
+  `<PortalCard tamano="plano">`; en marcado, `.ds-card--compacto` /
+  `.ds-card--plano`. Nunca `padding` propio en la clase de la pantalla.
+- **Dentro de otra tarjeta o panel:** `inset` (`<Card inset>` o
+  `.ds-card--inset`): fondo `surface-3`, radio `--radius-md`, relleno compacto.
+- **Separación entre hijos:** la tarjeta es una columna flex con `--card-gap`
+  (12 px; compacta e inset `--card-gap-compacto`, 8 px). Los hijos no se
+  separan con márgenes. Una tarjeta cuyo contenido es una fila (icono + texto +
+  acción) pone `display: flex; flex-direction: row` en su clase; una con texto
+  corrido o elementos en línea, `display: block`.
+- **Estados:** `accent` (`.ds-card--accent`) y pulsable (`onClick` en `Card`, o
+  `.ds-card--clickable`, con foco visible). El color de un borde de estado
+  (`border-color: var(--danger)`) sí va en la clase de la pantalla.
+- **Especificidad 0:** las reglas de `.ds-card` van con `:where()`, así que la
+  clase propia de la pantalla gana siempre, sea cual sea el orden de carga de
+  las hojas (antes un retoque podía perder o ganar según la carga).
+- **No son tarjetas** (no llevan `.ds-card`): modales y diálogos (`Modal`),
+  menús y paneles flotantes, lienzos y diagramas, chips y pastillas
+  (`StatusBadge`), botones (`Button`) y campos (el kit de formularios).
+
+**`gap` siempre con flex o rejilla.** Un `gap` en un elemento que no es
+`display: flex` ni `grid` no hace nada y los hijos quedan pegados (pasó con
+«Previsualizar» y con «Enviar» del chat del portal). Se pone el `display` en la
+misma clase o se usa `.ds-stack` / `.ds-row`.
+
+**Vigilante:** `scripts/kit_pendientes.mjs`, sección `tarjetas`
+(`scripts/kit/comprobarTarjetas.mjs`), con cupo que solo baja:
+`tarjetaAMano` (regla con fondo de superficie + borde + radio fuera del kit),
+`rellenoDeTarjeta` (`padding` propio en una clase que va sobre una tarjeta del
+kit) y `gapSinFlex`. Medido el 24-11-2026: 337 reglas de tarjeta propias en 144
+hojas, con 77 rellenos distintos; quedan 3 (el botón «Ver todas» del panel de
+alertas y los dos enlaces de la cabecera de la ficha del proyecto, que son
+botones y van con el paso 4), `rellenoDeTarjeta` 0 y `gapSinFlex` 0.
 - `<Section title subtitle actions>`: bloque con título dentro de una página.
 
 ### 8.6 Datos: StatusBadge, KpiCard, DataTable y TableControls
 
 - `<StatusBadge kind>`: `neutral`, `success`, `warning`, `danger`, `info`,
-  `accent` y `purple`, con punto opcional (`dot`).
+  `accent`, `purple` y `orange`, con punto opcional (`dot`), `outline`, `color` libre (el color de un dato) y
+  `caps={false}` para etiquetas de texto (sin mayúsculas).
+- **Pastillas (29-11-2026, paso 6):** toda pastilla de estado o etiqueta es `StatusBadge`; un filtro que se
+  activa o una etiqueta con aspa para quitarla es `Chip` (`activo`, `onClick`, `onQuitar` + `etiquetaQuitar`
+  para el nombre accesible cuando no es un filtro); un contador de pendientes es `Contador`/`BotonConContador`
+  (§8.11). Nunca una clase propia con `border-radius: var(--radius-full)` y fondo de tono. El tono sale de una
+  función de la pantalla cuando depende de un dato (`tonoDePolitica`, `TONO_DE_ESTADO` de ausencias).
+  Vigilante `pastillaPropia` (sección `estados`): medido 33 reglas propias; quedan 12, que no son pastillas de
+  estado sino controles o piezas del chat (reacciones, separadores de día, «pincel» arrastrable del cuadrante,
+  chips vivos del cuaderno, rótulos sobre el vídeo de la llamada, enlaces a entidades del chat, casillas con
+  forma de chip de políticas y del cuadrante, chips pulsables del planificador).
 - `<KpiCard icon label value sub trend>` para cifras de panel, en una rejilla
   `.ds-grid-stats` (columnas de 180 px o más).
 - **Tablas:** `TableControls` da ordenación (`useSort`, `SortableTH`),
@@ -437,6 +705,7 @@ admite contador e icono. Sigue el patrón ARIA: `role="tablist"` y `role="tab"`,
 `aria-selected` en la activa, que es la única en el orden de Tab; las flechas,
 Inicio y Fin mueven el foco y seleccionan, saltando las deshabilitadas.
 `PortalTabs` usa el mismo teclado (`useTabListKeys`).
+Separación pestañas → contenido: `--space-5`, la del propio `Tabs`; no se sobrescribe con una clase (§7.1).
 
 ---
 
@@ -700,8 +969,27 @@ dominio, una sola copia, y una prueba que falle si se pinta el código.
 
 ## 11. Iconos e imagen
 
-- **Iconos:** `lucide-react` (140 ficheros), a 14–20 px. El icono decorativo
-  lleva `aria-hidden`.
+- **Iconos:** `lucide-react`. El icono decorativo lleva `aria-hidden`.
+- **Escala de tamaños (24-11-2026, paso 4; antes 16 tamaños de 9 a 48):** solo **12 · 14 · 16 · 18 · 20 · 28 · 40**.
+
+  | Tamaño | Dónde |
+  |---|---|
+  | 12 | dentro de texto pequeño: pastillas, metadatos, `--text-xs`/`--text-sm` |
+  | 14 | junto a texto normal: listas, pestañas, menús; botón `sm` |
+  | 16 | títulos de sección y tarjeta; botón `md`; `IconButton` caja; KPI |
+  | 18 | cabecera de página (caja de 36); títulos grandes; botón `lg` |
+  | 20 | icono destacado en una caja de tarjeta |
+  | 28 | estado vacío (`EmptyState`, vacío de `Tabla`) |
+  | 40 | ilustración de una pantalla de resultado (éxito, grabación) |
+
+- **Donde el kit fija el tamaño, el icono va sin `size`:** `icon` de `Button`/`PortalButton`/`EnlaceBoton` (y su icono
+  hijo directo), hijo de `IconButton variante="caja"`, `icon`/`svgIcon` de `EmptyState`, `emptyIcon` de `DataTable`,
+  `vacio.icono` de `Tabla`, `icon` de `PageHeader` (18) y de `KpiCard` (16). El CSS del kit manda: un `size` ahí no
+  cambia nada y despista.
+- **Migración del 24-11-2026:** quitados 2.435 `size` donde el kit ya fija el tamaño (1.146 en `icon` de `Button`, 52 de
+  `PortalButton`, 20 hijos de `Button`, 207 hijos de `IconButton` caja, 410 de `KpiCard`, 488 de `EmptyState`, 21 de vacíos
+  de tabla, 91 de `PageHeader`) y redondeados 453 a la escala (13 → 14: 271; 15 → 16: 74; 9/10/11 → 12: 97; 22/24 → 20: 9;
+  42/48 → 40: 2). Vigilante `iconosYBotones`: `tamanoDeIconoFueraDeEscala` **0**, `tamanoDeIconoEnBoton` **0**.
 - Hay emojis como icono en estados vacíos y en algunas listas. Funcionan, pero
   se ven distintos en cada sistema; en una solución nueva, mejor Lucide en todo.
 - **Punto de estado:** círculo de 8–10 px (`.ds-status-dot--*`) delante del

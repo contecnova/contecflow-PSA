@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Receipt } from 'lucide-react'
-import { Button, EmptyState, Input, Modal, Pulsable, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
+import { Button, EmptyState, Input, Modal, PieDeModal, Pulsable, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { usePermiso } from '../../permisos/usePermiso'
@@ -51,7 +51,7 @@ function DetalleDeCargo({ id, onClose }: { id: string; onClose: () => void }) {
   const acciones = cargo ? accionesDeCargo(cargo.status, puedeCargos, cargo.can_approve) : []
   const necesitaNota = acciones.some(a => a !== 'issue')
   return (
-    <Modal open onClose={onClose} width={760} title={cargo ? `${cargo.number || t('internos.cargo')} · ${cargo.client_name}` : t('internos.cargo')}>
+    <Modal open onClose={onClose} title={cargo ? `${cargo.number || t('internos.cargo')} · ${cargo.client_name}` : t('internos.cargo')} size="lg">
       {isLoading || !cargo ? <Spinner /> : (
         <div className="u-stack-8">
           <div className="u-row-center-8">
@@ -97,13 +97,13 @@ function DetalleDeCargo({ id, onClose }: { id: string; onClose: () => void }) {
               {necesitaNota && (
                 <Textarea label={t('internos.nota')} value={nota} onChange={e => setNota(e.target.value)} rows={2} />
               )}
-              <div className="u-actions-8">
+              <PieDeModal>
                 {acciones.map(a => (
-                  <Button key={a} size="sm" variant={a === 'reject' || a === 'cancel' ? 'secondary' : 'primary'}
+                  <Button key={a} variant={a === 'reject' || a === 'cancel' ? 'secondary' : 'primary'}
                     loading={accion.isPending && accion.variables === a} disabled={accion.isPending}
                     onClick={() => accion.mutate(a)}>{t(`internos.accion_${a}`)}</Button>
                 ))}
-              </div>
+              </PieDeModal>
             </>
           )}
         </div>
@@ -124,16 +124,16 @@ function GenerarCargo({ unidades, onClose, onCreado }: { unidades: Unidad[]; onC
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open onClose={onClose} width={480} title={t('internos.generar_borrador')}>
+    <Modal open onClose={onClose} title={t('internos.generar_borrador')} size="sm">
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('internos.generar_borrador_d')}</p>
         <Select label={t('internos.col_unidad')} required value={unidad} onChange={e => setUnidad(e.target.value)}
           placeholder={t('internos.elegir')} options={unidades.map(u => ({ value: u.id, label: u.name }))} />
         <Input label={t('internos.periodo')} type="month" required value={periodo} onChange={e => setPeriodo(e.target.value)} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => generar.mutate()} loading={generar.isPending} disabled={!unidad || !periodo || generar.isPending}>{t('internos.generar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -175,14 +175,14 @@ export default function PestanaCargos({ unidades }: { unidades: Unidad[] }) {
         </div>
         <div className="u-row-6">
           {puedeCargos && (
-            <Button size="sm" variant="secondary" icon={<Download size={14} />} loading={exportando} disabled={exportando} onClick={exportar}
+            <Button size="sm" variant="secondary" icon={<Download />} loading={exportando} disabled={exportando} onClick={exportar}
               title={t('internos.exportar_csv_d')}>{t('internos.exportar_csv')}</Button>
           )}
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setGenerando(true)}>{t('internos.generar_borrador')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setGenerando(true)}>{t('internos.generar_borrador')}</Button>
         </div>
       </div>
       {isLoading ? <Spinner /> : cargos.length === 0 ? (
-        <EmptyState icon={<Receipt size={28} />} title={t('internos.sin_cargos')} description={t('internos.sin_cargos_d')} />
+        <EmptyState icon={<Receipt />} title={t('internos.sin_cargos')} description={t('internos.sin_cargos_d')} />
       ) : (
         <div className="u-scroll-x">
           <TablaSimple claseTabla="u-table" etiqueta={t('internos.tab_cargos')}>

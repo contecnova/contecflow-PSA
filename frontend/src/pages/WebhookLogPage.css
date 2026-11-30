@@ -19,12 +19,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.whl-status { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.whl-status { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 
 .whl-detail-row {
   display: grid;
   grid-template-columns: minmax(0, 130px) minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-3);
 }
 .whl-detail-label {
   font-size: var(--text-xs);
@@ -32,12 +32,12 @@
   color: var(--text-2);
   letter-spacing: 0.06em;
 }
-.whl-detail-label--block { display: block; margin-bottom: 6px; }
+.whl-detail-label--block { display: block; margin-bottom: var(--space-1-5); }
 .whl-detail-value { font-size: var(--text-base); color: var(--text-1); word-break: break-all; }
 .whl-pre {
   background: var(--surface-3);
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   overflow: auto;

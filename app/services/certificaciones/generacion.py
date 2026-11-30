@@ -189,7 +189,9 @@ def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
     de quien genera (catálogo `app/data/certificaciones/i18n/`; castellano si falta).
     """
     from app.models.advanced_config import ProjectTemplate
-    from app.models.documents import ApprovalStatus, Document, DocumentCategory
+    from app.models.documents import ApprovalStatus, Document
+    from app.services.documentos import enlaces as enlaces_doc
+    from app.services.documentos.tipos import tipo_de_clave
     from app.models.project import ProjectPhase
     from app.models.task import Task
     from app.services import plantillas_de_proyecto
@@ -253,18 +255,19 @@ def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
     cfg = config(db, org)
     valores = {"empresa": datos.get("empresa") or "", "alcance": nombre, "version": "0.1",
                "autoridad_nis2": cfg.autoridad_nis2 or "", "aprobador": "", "fecha_aprobacion": ""}
-    categoria = {"politica": DocumentCategory.legal, "procedimiento": DocumentCategory.sop,
-                 "registro": DocumentCategory.other}
+    categoria = {"politica": "legal", "procedimiento": "sop", "registro": "other"}
     documentos = 0
     for d in p.get("documentos") or []:
         doc = Document(organization_id=org, title=d["nombre"][:255],
                        description=_rellenar(traduccion.documento(d["clave"], idioma, textos.get(d["clave"], "")),
                                              valores) or None,
-                       category=categoria.get(d.get("tipo"), DocumentCategory.other),
-                       project_id=proyecto["project_id"], requires_approval=True,
-                       approval_status=ApprovalStatus.pending, created_by=usuario.id)
+                       # F5 (docs/DOCUMENTOS.md §27.6): la categoría es el tipo de esa clave en la
+                       # empresa y el proyecto, un enlace.
+                       tipo_id=tipo_de_clave(db, org, categoria.get(d.get("tipo"), "other")),
+                       requires_approval=True, approval_status=ApprovalStatus.pending, created_by=usuario.id)
         db.add(doc)
         db.flush()
+        enlaces_doc.asegurar(db, doc, "project", proyecto["project_id"], usuario)
         documentos += 1
         for c in d.get("controles") or []:
             fila = filas.get(por_clave.get(c))

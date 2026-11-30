@@ -8,12 +8,12 @@ import { useToast } from '../../context/ToastContext'
 import { useInvalidate } from '../../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, customFieldsApi, semanticApi, issueTypesApi, usersApi, type PersonaVisible } from '../../services/api'
-import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, EmptyState } from '../../components/ui'
 import { Ban, Brain, Building2, CalendarClock, CheckCircle2, Clock, Pencil, Save, Trash2, X } from 'lucide-react'
 import { fmtDate, fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useAuth } from '../../context/AuthContext'
-import DocumentsPanel from '../../components/DocumentsPanel'
+import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import AIInlineEditor from '../../components/AIInlineEditor'
 import { useAppT } from '../../i18n/AppLangContext'
 import ExternalizarTarea from '../../components/proveedores/ExternalizarTarea'
@@ -203,12 +203,12 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   if (!open || !task || !form) return null
 
   return (
-    <Drawer onClose={onClose} ariaLabel={task.title || task.code || t('tasks.tarea')} width={520} zIndex={200}>
+    <Drawer onClose={onClose} ariaLabel={task.title || task.code || t('tasks.tarea')} zIndex={200}>
         {/* Drawer header */}
         <div className="tsk-drawer-head">
           <span className="tsk-drawer-code">{task.code}</span>
           <IconButton variante="caja" onClick={onClose} ariaLabel={t('common.close')} data-cierra-dialogo="">
-            <X size={16} />
+            <X />
           </IconButton>
         </div>
         {/* Scrollable body */}
@@ -300,7 +300,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           {/* Blocked reason */}
           {task.status === 'blocked' && task.blocked_reason && (
             <div className="tsk-blocked">
-              <div className="tsk-blocked-title"><Ban size={13} aria-hidden />{t('tasks.blocked_label')}</div>
+              <div className="tsk-blocked-title"><Ban size={14} aria-hidden />{t('tasks.blocked_label')}</div>
               <div className="u-text2-base">{task.blocked_reason}</div>
             </div>
           )}
@@ -340,11 +340,11 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           <div className="tsk-footer">
             {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
             {puedeBorrar ? (
-            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 size={14} />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
+            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
               {deleting ? t('tasks.deleting') : t('common.delete')}
             </Button>
             ) : <span />}
-            <Button icon={<Pencil size={14} />} onClick={() => setIsEditing(true)}>{t('common.edit')}</Button>
+            <Button icon={<Pencil />} onClick={() => setIsEditing(true)}>{t('common.edit')}</Button>
           </div>
         </div>
       )}
@@ -382,7 +382,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           <div className="u-col-full">
             <div className="tsk-label-row">
               <label id={`${idCampo}-asignado-et`} htmlFor={`${idCampo}-asignado`} className="uiinde-estiloetiqueta">{t('tasks.assignee')}</label>
-              <Button size="xs" variant="ghost" icon={<Brain size={13} />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
+              <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
                 {t('tasks.ai_suggest')}
               </Button>
             </div>
@@ -411,8 +411,8 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
                   </div>
                 </div>
                 <div className="u-row-6">
-                  <Button size="xs" onClick={acceptSuggestion}>{t('tasks.ai_apply')}</Button>
-                  <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X size={14} aria-hidden /></IconButton>
+                  <Button size="sm" onClick={acceptSuggestion}>{t('tasks.ai_apply')}</Button>
+                  <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X aria-hidden /></IconButton>
                 </div>
               </div>
             )}
@@ -504,22 +504,22 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
           {/* Info solo lectura */}
           <div className="tsk-readonly">
-            <span><Clock size={13} aria-hidden />{t('tasks.real_hours')}: <strong className="u-text1">{fmtNumber(task.real_hours ?? 0, 1)}h</strong></span>
-            <span><CalendarClock size={13} aria-hidden />{t('tasks.created_label')}: <strong className="u-text1">{fmtDate(task.created_at)}</strong></span>
-            {task.completed_at && <span><CheckCircle2 size={13} aria-hidden />{t('tasks.completed_label')}: <strong className="u-success">{fmtDate(task.completed_at)}</strong></span>}
+            <span><Clock size={14} aria-hidden />{t('tasks.real_hours')}: <strong className="u-text1">{fmtNumber(task.real_hours ?? 0, 1)}h</strong></span>
+            <span><CalendarClock size={14} aria-hidden />{t('tasks.created_label')}: <strong className="u-text1">{fmtDate(task.created_at)}</strong></span>
+            {task.completed_at && <span><CheckCircle2 size={14} aria-hidden />{t('tasks.completed_label')}: <strong className="u-success">{fmtDate(task.completed_at)}</strong></span>}
           </div>
 
           {/* Acciones edición */}
           <div className="tsk-edit-actions">
             {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
             {puedeBorrar ? (
-            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 size={14} />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
+            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
               {deleting ? t('tasks.deleting') : t('common.delete')}
             </Button>
             ) : <span />}
             <div className="u-row-8">
               <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
-              <Button icon={<Save size={14} />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
+              <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
                 {saving ? t('common.saving') : t('tasks.save_changes')}
               </Button>
             </div>
@@ -533,9 +533,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
       {/* ── COMENTARIOS ── */}
       {tab === 'comments' && (
         <div className="tsk-tab-panel">
-          {(!task.comments || task.comments.length === 0) ? (
-            <p className="tsk-empty-comments">{t('tasks.no_comments')}</p>
-          ) : (
+          {(!task.comments || task.comments.length === 0) ? <EmptyState compacto title={t('tasks.no_comments')} /> : (
             <div className="tsk-comments">
               {task.comments.map(c => (
                 <div key={c.id} className="u-row-10">
@@ -566,7 +564,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
       {/* ── DOCUMENTOS ── */}
       {tab === 'docs' && (
         <div className="tsk-tab-panel">
-          <DocumentsPanel taskId={task.id} />
+          <DocumentosDeFicha entidad="task" id={String(task.id)} />
         </div>
       )}
 

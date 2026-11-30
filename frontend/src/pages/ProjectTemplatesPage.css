@@ -2,20 +2,6 @@
    16-11-2026: rehecho; fuera los diálogos, campos grises, botones y vacío
    propios. Quedan la tarjeta de plantilla y la rejilla del formulario. */
 
-.ptpl-cargando { display: flex; justify-content: center; padding: 40px 0; }
-
-.ptpl-aviso {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-sm);
-  background: var(--success-bg);
-  color: var(--success);
-  font-size: var(--text-sm);
-}
-.ptpl-aviso svg { flex-shrink: 0; }
 
 /* ── Tarjeta de plantilla ────────────────────────────────────────────────── */
 .ptpl-tarjeta { min-width: 0; }
@@ -24,7 +10,7 @@
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .ptpl-tarjeta__nombre {
   font-size: var(--text-md);
@@ -33,7 +19,7 @@
   overflow-wrap: anywhere;
 }
 .ptpl-tarjeta__desc {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.5;
@@ -41,8 +27,8 @@
 .ptpl-detalle {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 12px;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
 .ptpl-detalle__fase {
@@ -52,18 +38,18 @@
 }
 .ptpl-detalle__tareas {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--space-5);
   font-size: var(--text-sm);
   color: var(--text-2);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 /* ── Formulario de plantilla ─────────────────────────────────────────────── */
 .ptpl-campos {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: end;
 }
 .ptpl-campos--4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -72,31 +58,9 @@
 @media (width <= 640px) {
   .ptpl-campos--accion { grid-template-columns: minmax(0, 1fr); }
 }
-.ptpl-bloque {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-}
 .ptpl-bloque__titulo {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
-}
-.ptpl-error {
-  padding: 10px 12px;
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-sm);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font-size: var(--text-sm);
-}
-.ptpl-acciones {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }

@@ -207,7 +207,7 @@ export default function DataGovernancePage(): JSX.Element {
   return (
     <PageShell className="dg-page">
       <PageHeader
-        icon={<Shield size={18} />}
+        icon={<Shield />}
         title={t('nav.data_governance')}
         subtitle={t('datagovernance.subtitulo')}
         showListExport={false}
@@ -223,23 +223,23 @@ export default function DataGovernancePage(): JSX.Element {
           <div className="dg-grid3">
 
             {/* Audit trail */}
-            <div className="dg-card">
+            <div className="ds-card ds-card--plano dg-card">
               <div className="dg-card__head">
                 <h3 className="dg-card__title">{t('datagovernance.auditoria_de_accesos')}</h3>
                 <div className="u-row-center-6">
                   <Buscador aria-label={t('datagovernance.filtrar_por_user_id')} value={govAuditUserFilter} onChange={setGovAuditUserFilter} placeholder={t('datagovernance.filtrar_por_user_id')}
                     inputClassName="dg-input dg-input--filter" />
-                  <Button size="sm" variant="secondary" icon={<Search size={14} />} onClick={() => setGovAuditTick(x => x + 1)}>{t('datagovernance.filtrar')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Search />} onClick={() => setGovAuditTick(x => x + 1)}>{t('datagovernance.filtrar')}</Button>
                 </div>
               </div>
               <div className="dg-card__body">
                 <SelectorDePeriodo {...periodoAuditoria.selector} sinGranularidad />
                 {govAuditErrorDePeriodo
-                  ? <EmptyState icon={<History size={28} />} title={t(`periodo_err.${govAuditErrorDePeriodo.motivo}`, govAuditErrorDePeriodo.params)} />
+                  ? <EmptyState icon={<History />} title={t(`periodo_err.${govAuditErrorDePeriodo.motivo}`, govAuditErrorDePeriodo.params)} />
                   : govAuditError
                   ? <EstadoDeError error={govAuditError} onReintentar={() => { void refetchGovAudit() }} />
                   : govAuditItems.length === 0
-                  ? <EmptyState icon={<History size={28} />} title={t('datagovernance.sin_eventos_de_auditoria')} />
+                  ? <EmptyState icon={<History />} title={t('datagovernance.sin_eventos_de_auditoria')} />
                   : <div className="dg-list">
                       {govAuditItems.slice(0, 20).map((ev, i) => (
                         <div key={i} className="dg-item">
@@ -256,25 +256,25 @@ export default function DataGovernancePage(): JSX.Element {
             </div>
 
             {/* Lineage */}
-            <div className="dg-card">
+            <div className="ds-card ds-card--plano dg-card">
               <div className="dg-card__head">
                 <h3 className="dg-card__title">{t('datagovernance.linaje_de_datos')}</h3>
-                <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetchGovLineage()}>{t('datagovernance.refrescar')}</Button>
+                <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetchGovLineage()}>{t('datagovernance.refrescar')}</Button>
               </div>
               <div className="dg-card__body">
                 <div className="dg-form-row">
                   <Input aria-label={t('datagovernance.tabla_origen')} value={newLineageSource} onChange={e => setNewLineageSource(e.target.value)} placeholder={t('datagovernance.tabla_origen')} className="dg-input--grow" inputClassName="dg-input dg-input--xs" />
                   <ArrowRight size={14} className="u-text3" aria-hidden="true" />
                   <Input aria-label={t('datagovernance.tabla_destino')} value={newLineageTarget} onChange={e => setNewLineageTarget(e.target.value)} placeholder={t('datagovernance.tabla_destino')} className="dg-input--grow" inputClassName="dg-input dg-input--xs" />
-                  <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={handleAddLineageEdge}>{t('datagovernance.anadir')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Plus />} onClick={handleAddLineageEdge}>{t('datagovernance.anadir')}</Button>
                 </div>
                 {govLineageItems.length === 0
-                  ? <EmptyState icon={<GitBranch size={28} />} title={t('datagovernance.sin_edges_de_linaje')} />
+                  ? <EmptyState icon={<GitBranch />} title={t('datagovernance.sin_edges_de_linaje')} />
                   : <div className="dg-list">
                       {govLineageItems.slice(0, 20).map((edge, i) => (
                         <div key={i} className="dg-item dg-item--gap6">
                           <span className="dg-lineage-cell">{edge.source_table || '—'}</span>
-                          <ArrowRight size={13} className="u-text3" aria-label={t('datagovernance.hacia')} />
+                          <ArrowRight size={14} className="u-text3" aria-label={t('datagovernance.hacia')} />
                           <span className="dg-lineage-cell dg-lineage-cell--target">{edge.target_table || '—'}</span>
                         </div>
                       ))}
@@ -284,10 +284,10 @@ export default function DataGovernancePage(): JSX.Element {
             </div>
 
             {/* Field sensitivity */}
-            <div className="dg-card">
+            <div className="ds-card ds-card--plano dg-card">
               <div className="dg-card__head">
                 <h3 className="dg-card__title">{t('datagovernance.clasificacion_de_campos')}</h3>
-                <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetchGovFields()}>{t('datagovernance.refrescar')}</Button>
+                <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetchGovFields()}>{t('datagovernance.refrescar')}</Button>
               </div>
               <div className="dg-card__body">
                 <div className="dg-form-grid">
@@ -296,10 +296,10 @@ export default function DataGovernancePage(): JSX.Element {
                   <Select suelto placeholder={false} aria-label={t('datagovernance.nivel_de_sensibilidad')} value={newFieldSensitivity} onChange={e => setNewFieldSensitivity(e.target.value as NivelDeSensibilidadBi)} className="dg-input dg-input--xs">
                     {NIVELES.map((s) => <option key={s} value={s}>{t(`datagovernance.sens_${s}`)}</option>)}
                   </Select>
-                  <Button size="sm" variant="secondary" icon={<Tags size={14} />} onClick={handleUpsertFieldSensitivity}>{t('datagovernance.clasificar')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Tags />} onClick={handleUpsertFieldSensitivity}>{t('datagovernance.clasificar')}</Button>
                 </div>
                 {govFieldItems.length === 0
-                  ? <EmptyState icon={<Tags size={28} />} title={t('datagovernance.sin_campos_clasificados')} />
+                  ? <EmptyState icon={<Tags />} title={t('datagovernance.sin_campos_clasificados')} />
                   : <div className="dg-list">
                       {govFieldItems.slice(0, 20).map((f, i) => {
                         const sc = f.sensitivity_level === 'restricted' ? 'danger' : f.sensitivity_level === 'confidential' ? 'warning' : 'success'
@@ -327,7 +327,7 @@ export default function DataGovernancePage(): JSX.Element {
         <div className="dg-grid2">
 
           {/* Shared views */}
-          <div className="dg-card">
+          <div className="ds-card ds-card--plano dg-card">
             <div className="dg-card__head">
               <h3 className="dg-card__title">{t('datagovernance.vistas_compartidas')}</h3>
             </div>
@@ -335,7 +335,7 @@ export default function DataGovernancePage(): JSX.Element {
               <div className="u-row-8">
                 <Input aria-label={t('datagovernance.nombre_de_la_vista')} value={sharedViewName} onChange={e => setSharedViewName(e.target.value)} placeholder={t('datagovernance.nombre_de_la_vista')}
                   className="dg-input--fill" inputClassName="dg-input" />
-                <Button size="sm" icon={<Plus size={14} />} onClick={handleCreateSharedView}>{t('datagovernance.guardar_vista')}</Button>
+                <Button size="sm" icon={<Plus />} onClick={handleCreateSharedView}>{t('datagovernance.guardar_vista')}</Button>
               </div>
               <div className="u-wrap-center-8">
                 <Buscador aria-label={t('datagovernance.buscar_vista')} value={sharedViewsSearch} onChange={setSharedViewsSearch} placeholder={t('datagovernance.buscar_vista')}
@@ -355,7 +355,7 @@ export default function DataGovernancePage(): JSX.Element {
               </label>
               <div className="dg-views">
                 {sortedSharedViews.length === 0
-                  ? <EmptyState icon={<Eye size={28} />} title={sharedViews.length === 0 ? t('datagovernance.sin_vistas_compartidas') : t('datagovernance.sin_coincidencias')} />
+                  ? <EmptyState icon={<Eye />} title={sharedViews.length === 0 ? t('datagovernance.sin_vistas_compartidas') : t('datagovernance.sin_coincidencias')} />
                   : sortedSharedViews.map(v => (
                       <div key={v.id} className="dg-view">
                         <div className="u-min0">
@@ -375,7 +375,7 @@ export default function DataGovernancePage(): JSX.Element {
           </div>
 
           {/* Comments */}
-          <div className="dg-card">
+          <div className="ds-card ds-card--plano dg-card">
             <div className="dg-card__head">
               <h3 className="dg-card__title">{t('datagovernance.comentarios_de_widgets')}</h3>
             </div>
@@ -387,10 +387,10 @@ export default function DataGovernancePage(): JSX.Element {
                 <option value="ai_narrative">{t('datagovernance.widget_narrativa_ia')}</option>
               </Select>
               <Textarea aria-label={t('datagovernance.anade_un_comentario_para_este_widget')} value={commentText} onChange={e => setCommentText(e.target.value)} rows={3} placeholder={t('datagovernance.anade_un_comentario_para_este_widget')} inputClassName="dg-input" />
-              <div><Button size="sm" icon={<MessageSquare size={14} />} onClick={handleCreateComment}>{t('datagovernance.guardar_comentario')}</Button></div>
+              <div><Button size="sm" icon={<MessageSquare />} onClick={handleCreateComment}>{t('datagovernance.guardar_comentario')}</Button></div>
               <div className="dg-comments">
                 {comments.length === 0
-                  ? <EmptyState icon={<MessageSquare size={28} />} title={t('datagovernance.sin_comentarios_para_este_widget')} />
+                  ? <EmptyState icon={<MessageSquare />} title={t('datagovernance.sin_comentarios_para_este_widget')} />
                   : comments.map(c => (
                       <div key={c.id} className="dg-comment">
                         <div className="u-flex1-min0">
@@ -398,7 +398,7 @@ export default function DataGovernancePage(): JSX.Element {
                           <div className="dg-comment__meta">{c.author_name || '—'} · {c.created_at ? fmtDateTime(c.created_at) : ''}</div>
                         </div>
                         {!c.resolved && (
-                          <Button size="sm" variant="ghost" icon={<Check size={14} />} onClick={() => handleResolveComment(c.id)}>
+                          <Button size="sm" variant="ghost" icon={<Check />} onClick={() => handleResolveComment(c.id)}>
                             {t('datagovernance.resolver')}
                           </Button>
                         )}
@@ -411,13 +411,13 @@ export default function DataGovernancePage(): JSX.Element {
         </div>
 
         {/* Bookmarks */}
-        <div className="dg-card">
+        <div className="ds-card ds-card--plano dg-card">
           <div className="dg-card__head dg-card__head--gap8">
             <h3 className="dg-card__title">{t('datagovernance.bookmarks_de_dashboard')}</h3>
             <div className="u-row-center-8">
               <Input aria-label={t('datagovernance.nombre_del_bookmark')} value={newBookmarkName} onChange={e => setNewBookmarkName(e.target.value)} placeholder={t('datagovernance.nombre_del_bookmark')}
                 inputClassName="dg-input dg-input--bookmark" />
-              <Button size="sm" icon={<Bookmark size={14} />} onClick={async () => {
+              <Button size="sm" icon={<Bookmark />} onClick={async () => {
                 if (!newBookmarkName.trim()) return
                 try {
                   await biBookmarksApi.create({ name: newBookmarkName, period_days: days, active_tab: PANEL_BI_COMPARTIDO, shared: false })
@@ -429,12 +429,12 @@ export default function DataGovernancePage(): JSX.Element {
           </div>
           <div className="dg-card__body dg-card__body--block">
             {!bookmarkItems.length
-              ? <EmptyState icon={<Bookmark size={28} />} title={t('datagovernance.sin_bookmarks_guardados')} />
+              ? <EmptyState icon={<Bookmark />} title={t('datagovernance.sin_bookmarks_guardados')} />
               : <div className="dg-bm-grid">
                   {bookmarkItems.map(bm => (
-                    <div key={bm.id} className="dg-card dg-bm">
+                    <div key={bm.id} className="ds-card dg-card ds-card--compacto dg-bm">
                       <div className="u-row-between">
-                        <span className="dg-bm__name"><Bookmark size={13} aria-hidden="true" />{bm.name}</span>
+                        <span className="dg-bm__name"><Bookmark size={14} aria-hidden="true" />{bm.name}</span>
                         <IconButton ariaLabel={t('datagovernance.eliminar_bookmark', { name: bm.name })} onClick={async () => {
                           // 23-11-2026 (04 M4): borrar un marcador guardado pide confirmación.
                           if (!(await confirmar({ title: t('datagovernance.confirmar_borrar_marcador_titulo'), message: t('datagovernance.confirmar_borrar_marcador', { name: bm.name }), danger: true, confirmLabel: t('datagovernance.eliminar') }))) return
@@ -454,10 +454,10 @@ export default function DataGovernancePage(): JSX.Element {
 
         {/* Governance overview */}
         {governance && (
-          <div className="dg-card">
+          <div className="ds-card ds-card--plano dg-card">
             <div className="dg-card__head">
               <h3 className="dg-card__title">{t('datagovernance.resumen_de_gobernanza')}</h3>
-              <Button size="sm" variant="secondary" icon={<ShieldCheck size={14} />} onClick={handleRunGovernance}>{t('datagovernance.ejecutar_checks')}</Button>
+              <Button size="sm" variant="secondary" icon={<ShieldCheck />} onClick={handleRunGovernance}>{t('datagovernance.ejecutar_checks')}</Button>
             </div>
             <div className="ds-grid-stats dg-kpis">
               <KpiCard label={t('datagovernance.kpi_reports_programados')} value={govScheduledActive} />

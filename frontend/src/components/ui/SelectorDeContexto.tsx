@@ -18,7 +18,7 @@ export interface SelectorDeContextoProps {
 
 export default function SelectorDeContexto({ children, acciones, className }: SelectorDeContextoProps) {
   return (
-    <div className={`ui-card ui-contexto${className ? ` ${className}` : ''}`}>
+    <div className={`ui-card ds-card ui-contexto${className ? ` ${className}` : ''}`}>
       <div className="ui-contexto__campos">{children}</div>
       {acciones && <div className="ui-contexto__acciones">{acciones}</div>}
     </div>

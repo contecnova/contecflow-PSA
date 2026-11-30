@@ -88,7 +88,7 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
   })
 
   return (
-    <Modal open title={isEdit ? `${t('public_forms.edit_form')} — ${form.name}` : t('public_forms.new_form_title')} onClose={onClose} width={520}>
+    <Modal open title={isEdit ? `${t('public_forms.edit_form')} — ${form.name}` : t('public_forms.new_form_title')} onClose={onClose}>
       <div className="u-stack-14">
         <Input error={camposB.de('name')} label={t('public_forms.name_label')} value={f.name} onChange={set('name')} placeholder={t('public_forms.name_placeholder')} />
         <div className="ui-field">
@@ -126,7 +126,7 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
         <Checkbox className="u-row-center-8-pointer" checked={!!f.is_active} onChange={setCheck('is_active')} label={t('public_forms.active_form_label')} />
         <div className="pubf-row">
           <Button variant="secondary" onClick={onClose}>{t('public_forms.cancel')}</Button>
-          <Button icon={isEdit ? <Check size={14} /> : <Plus size={14} />} onClick={() => mutate(f)} disabled={!f.name || (f.form_type === 'task' && !f.target_project_id)} loading={isPending}>
+          <Button icon={isEdit ? <Check /> : <Plus />} onClick={() => mutate(f)} disabled={!f.name || (f.form_type === 'task' && !f.target_project_id)} loading={isPending}>
             {isEdit ? t('public_forms.save_changes') : t('public_forms.create_form')}
           </Button>
         </div>
@@ -152,9 +152,9 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
   const totalPages = Math.max(1, Math.ceil(total / SMALL_PAGE_SIZE))
 
   return (
-    <Modal open title={`${t('public_forms.submissions_title')} — ${form.name}`} onClose={onClose} width={700}>
+    <Modal open title={`${t('public_forms.submissions_title')} — ${form.name}`} onClose={onClose} size="lg">
       {isLoading ? <Spinner /> : subs.length === 0 ? (
-        <EmptyState icon={<Inbox size={28} />} title={t('public_forms.no_submissions')} description={t('public_forms.no_submissions_subtitle')} />
+        <EmptyState icon={<Inbox />} title={t('public_forms.no_submissions')} description={t('public_forms.no_submissions_subtitle')} />
       ) : (
         <div className="pubf-box">
           <Table
@@ -225,17 +225,17 @@ export default function PublicFormsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<FileText size={18} />}
+        icon={<FileText />}
         title={t('nav.public_forms')}
         subtitle={t('public_forms.subtitle')}
         actions={
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('public_forms.new_form')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('public_forms.new_form')}</Button>
         }
       />
 
       {isLoading ? <Spinner /> : forms.length === 0 ? (
         <EmptyState
-          icon={<FileText size={28} />}
+          icon={<FileText />}
           title={t('public_forms.empty_title')}
           description={t('public_forms.empty_subtitle')}
           ctaLabel={t('public_forms.new_form')} onCta={() => setShowCreate(true)}
@@ -249,7 +249,7 @@ export default function PublicFormsPage() {
                   <span className="pubf-tarjeta__nombre">{form.name}</span>
                   <StatusBadge kind={form.is_active ? 'success' : 'neutral'} dot caps={false}>{form.is_active ? t('public_forms.status_active') : t('public_forms.status_inactive')}</StatusBadge>
                   <span className="pubf-tipo">
-                    {form.form_type === 'ticket' ? <Ticket size={13} aria-hidden /> : <CheckSquare size={13} aria-hidden />}
+                    {form.form_type === 'ticket' ? <Ticket size={14} aria-hidden /> : <CheckSquare size={14} aria-hidden />}
                     {form.form_type === 'ticket' ? t('public_forms.type_ticket') : t('public_forms.type_task')}
                   </span>
                 </div>
@@ -264,12 +264,12 @@ export default function PublicFormsPage() {
                 </div>
               </div>
               <div className="u-wrap-8">
-                <Button size="sm" variant="secondary" icon={<Link2 size={13} />} onClick={() => copyLink(form.token)}>{t('public_forms.copy_link')}</Button>
-                <Button size="sm" variant="secondary" icon={<Code2 size={13} />} title={t('public_forms.copy_widget_help')}
+                <Button size="sm" variant="secondary" icon={<Link2 />} onClick={() => copyLink(form.token)}>{t('public_forms.copy_link')}</Button>
+                <Button size="sm" variant="secondary" icon={<Code2 />} title={t('public_forms.copy_widget_help')}
                   onClick={() => copyLink(form.token, getWidgetCode(form.token), t('public_forms.widget_copied'))}>{t('public_forms.copy_widget')}</Button>
-                <Button size="sm" variant="secondary" icon={<Inbox size={13} />} onClick={() => setViewSubs(form)}>{t('public_forms.submissions')}</Button>
-                <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditing(form)}>{t('public_forms.edit_form')}</Button>
-                <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() =>
+                <Button size="sm" variant="secondary" icon={<Inbox />} onClick={() => setViewSubs(form)}>{t('public_forms.submissions')}</Button>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(form)}>{t('public_forms.edit_form')}</Button>
+                <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() =>
                   openConfirmGlobal({
                     title: t('public_forms.delete_form'),
                     message: t('public_forms.delete_confirm').replace('{name}', form.name),

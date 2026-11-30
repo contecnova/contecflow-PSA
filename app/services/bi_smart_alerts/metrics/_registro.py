@@ -299,7 +299,12 @@ def _fetch_metric_series(
 def serie_con_meses(
     db: Session, metric_key: str, organization_id: Optional[str]
 ) -> tuple[list[float], list[str]]:
-    """La serie y el mes (`YYYY-MM`) de cada punto, para poder decir cuando."""
+    """La serie y el mes (`YYYY-MM`) de cada punto, para poder decir cuando.
+
+    F5: acepta la clave del catálogo único (`serie_<clave>`) y la de siempre.
+    """
+    from app.services.analitica.catalogo.fichas import clave_de_alerta
+    metric_key = clave_de_alerta(metric_key)
     ctx = _construir_contexto(db, metric_key, organization_id)
     meses = [m["month"] for m in ctx.series]
 

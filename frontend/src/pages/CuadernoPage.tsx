@@ -69,11 +69,11 @@ export default function CuadernoPage() {
     <Page icon={<NotebookPen size={18} />} title={t('nav.notebook')} subtitle={t('cuaderno.subtitulo')}
       actions={(
         <div className="cdn-cabecera-acciones">
-          {!enLinea && <span className="cdn-sin-red" role="status"><CloudOff size={13} aria-hidden />{t('cuaderno.sin_red', { n: pendientes })}</span>}
+          {!enLinea && <span className="cdn-sin-red" role="status"><CloudOff size={14} aria-hidden />{t('cuaderno.sin_red', { n: pendientes })}</span>}
           <IconButton ariaLabel={t('cuaderno.papelera_con', { n: arbol?.trash_count ?? 0 })} title={t('cuaderno.papelera')} onClick={() => setPapelera(true)} className="cdn-boton">
-            <Trash2 size={15} />
+            <Trash2 size={16} />
           </IconButton>
-          <Button icon={<Plus size={14} />} onClick={() => { void nuevoCuaderno() }}>{t('cuaderno.nuevo_cuaderno')}</Button>
+          <Button icon={<Plus />} onClick={() => { void nuevoCuaderno() }}>{t('cuaderno.nuevo_cuaderno')}</Button>
         </div>
       )}>
       <Tabs ariaLabel={t('nav.notebook')} active={tab} onChange={id => irA({ tab: id === 'tasks' ? 'tasks' : null })} items={[
@@ -86,7 +86,7 @@ export default function CuadernoPage() {
             <Buscador value={q} onChange={setQ} retardo={300} placeholder={t('cuaderno.buscar')} aria-label={t('cuaderno.buscar')} />
             {q.trim().length >= 2 ? (
               <div className="cdn-resultados" role="region" aria-label={t('cuaderno.resultados')} aria-busy={buscando}>
-                {resultados.length === 0 && !buscando && <p className="cdn-ayuda">{t('cuaderno.sin_resultados')}</p>}
+                {resultados.length === 0 && !buscando && <EmptyState compacto title={t('cuaderno.sin_resultados')} />}
                 {resultados.map(r => (
                   <Pulsable key={r.id} className="cdn-resultado" onClick={() => { setQ(''); setSeccion(r.section_id); irA({ page: r.id, tab: null }) }}>
                     <strong>{r.title || t('cuaderno.sin_titulo')}</strong>
@@ -106,7 +106,7 @@ export default function CuadernoPage() {
                 onCambioDeTitulo={() => { /* el árbol se refresca al guardar */ }}
                 onBorrada={() => irA({ page: null })} />
             ) : (
-              <EmptyState icon={<NotebookPen size={28} />} title={t('cuaderno.elige_pagina')} description={t('cuaderno.elige_pagina_ayuda')} />
+              <EmptyState icon={<NotebookPen />} title={t('cuaderno.elige_pagina')} description={t('cuaderno.elige_pagina_ayuda')} />
             )}
           </section>
         </div>

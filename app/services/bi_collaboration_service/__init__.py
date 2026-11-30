@@ -13,6 +13,8 @@ submodulos por responsabilidad, sin cambiar el codigo:
 - `vistas_y_versiones`: Vistas compartidas y versiones de panel.
 - `compartir`: Comparticion de paneles con usuarios y sus permisos.
 - `avisos`: Avisos de colaboracion en paneles e instantanea de cambios.
+- `reacciones`: Reacciones en comentarios, elementos y paneles (30-11-2026, D4: venian de la
+  colaboracion duplicada `bi_dashboard_collab_service`, borrada; misma clave `bi.collab.reactions`).
 """
 
 from app.services.bi_collaboration_service._comun import (  # noqa: F401
@@ -77,4 +79,12 @@ from app.services.bi_collaboration_service.avisos import (  # noqa: F401
     dashboard_update_snapshot,
     list_notifications,
     mark_notification_read,
+)
+
+from app.services.bi_collaboration_service.reacciones import (  # noqa: F401
+    REACTIONS_KEY,
+    TIPOS_DE_OBJETIVO,
+    toggle_reaction,
+    list_reactions,
+    resumen_por_objetivo,
 )

@@ -14,13 +14,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { FileText, Plus, Scale, Sparkles, Table2 } from 'lucide-react'
 import { politicasApi } from '../services/api'
-import { AvisoDeConfiguracion, Button, EmptyState, Page, Spinner, Tabs, Pulsable } from '../components/ui'
+import { AvisoDeConfiguracion, Button, EmptyState, Page, Spinner, Tabs, Pulsable, StatusBadge, Aviso } from '../components/ui'
 import { extractErr } from '../utils/helpers'
 import EditorDePolitica from '../components/politicas/EditorDePolitica'
 import EditorDeTablas from '../components/politicas/EditorDeTablas'
 import EditorDeTiposDeDocumento from '../components/politicas/EditorDeTiposDeDocumento'
 import { useToast } from '../context/ToastContext'
-import { useCatalogo, useTextos } from '../components/politicas/comun'
+import { useCatalogo, useTextos, tonoDePolitica } from '../components/politicas/comun'
 import './PoliticasPage.css'
 
 export default function PoliticasPage() {
@@ -45,7 +45,7 @@ export default function PoliticasPage() {
   return (
     <Page title={t('pol.modulo')} subtitle={t('pol.modulo_sub')} icon={<Scale size={18} />}
       actions={tab === 'politicas' && actual
-        ? <Button icon={<Plus size={14} />} onClick={() => setNueva(actual)}>{t('pol.nueva_politica')}</Button> : undefined}>
+        ? <Button icon={<Plus />} onClick={() => setNueva(actual)}>{t('pol.nueva_politica')}</Button> : undefined}>
       <Tabs active={tab} onChange={setTab} items={[
         { id: 'politicas', label: t('pol.tab_politicas'), icon: <Scale size={14} /> },
         { id: 'tablas', label: t('pol.tab_tablas'), icon: <Table2 size={14} /> },
@@ -53,7 +53,7 @@ export default function PoliticasPage() {
       ]} />
       <div className="pol-mt">
         {tab === 'politicas' && (catalogo.isLoading ? <Spinner label={t('pol.cargando')} />
-          : catalogo.isError ? <div role="alert" className="pol-error">{extractErr(catalogo.error, t('pol.error_cargar'))}</div>
+          : catalogo.isError ? <Aviso tono="peligro">{extractErr(catalogo.error, t('pol.error_cargar'))}</Aviso>
           : (
             <>
               {(catalogo.data?.dominios.length ?? 0) > 1 && (
@@ -76,21 +76,21 @@ function Lista({ dominio, onAbrir, onNueva }: { dominio: string; onAbrir: (id: s
   const { t } = useTextos()
   const q = useQuery({ queryKey: ['politicas', 'lista', dominio], queryFn: () => politicasApi.listar(dominio) })
   if (q.isLoading) return <Spinner label={t('pol.cargando')} />
-  if (q.isError) return <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
+  if (q.isError) return <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
   const items = q.data ?? []
   if (!items.length) {
-    return <EmptyState icon={<Scale size={28} />} title={t('pol.sin_politicas')} description={t('pol.sin_politicas_texto')}
-      action={<Button icon={<Plus size={14} />} onClick={onNueva}>{t('pol.nueva_politica')}</Button>} />
+    return <EmptyState icon={<Scale />} title={t('pol.sin_politicas')} description={t('pol.sin_politicas_texto')}
+      action={<Button icon={<Plus />} onClick={onNueva}>{t('pol.nueva_politica')}</Button>} />
   }
   return (
     <div className="pol-lista">
       {items.map(p => (
-        <Pulsable key={p.familia_id} className="pol-item" onClick={() => onAbrir(p.id)}>
+        <Pulsable key={p.familia_id} className="ds-card ds-card--compacto pol-item" onClick={() => onAbrir(p.id)}>
           <span><strong>{p.nombre}</strong> <span className="pol-ayuda">{p.descripcion}</span></span>
-          <span className={`pol-chip pol-chip--${p.estado}`}>{t(`pol.estado_${p.estado}`)} · v{p.version}
-            {p.version_publicada && p.version_publicada !== p.version ? ` · ${t('pol.publicada_v', { v: p.version_publicada })}` : ''}</span>
-          <span className="pol-chip">{t('pol.prioridad')} {p.prioridad}</span>
-          <span className="pol-chip">{p.activa ? t('pol.activa') : t('pol.desactivada')}</span>
+          <StatusBadge kind={tonoDePolitica(p.estado)} caps={false}>{t(`pol.estado_${p.estado}`)} · v{p.version}
+            {p.version_publicada && p.version_publicada !== p.version ? ` · ${t('pol.publicada_v', { v: p.version_publicada })}` : ''}</StatusBadge>
+          <StatusBadge caps={false}>{t('pol.prioridad')} {p.prioridad}</StatusBadge>
+          <StatusBadge caps={false}>{p.activa ? t('pol.activa') : t('pol.desactivada')}</StatusBadge>
         </Pulsable>
       ))}
     </div>
@@ -115,7 +115,7 @@ function CargarEjemplos({ dominio }: { dominio: string }) {
   })
   return (
     <div className="pol-fila pol-mb">
-      <Button variant="secondary" size="sm" icon={<Sparkles size={14} />} loading={m.isPending} onClick={() => m.mutate()}>
+      <Button variant="secondary" size="sm" icon={<Sparkles />} loading={m.isPending} onClick={() => m.mutate()}>
         {t('pol.cargar_ejemplos')}
       </Button>
       <span className="pol-ayuda">{t('pol.cargar_ejemplos_ayuda')}</span>

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Modal, Select, useErroresDeCampo } from '../ui'
+import { Button, Modal, PieDeModal, Select, useErroresDeCampo } from '../ui'
 import { enterpriseSubsApi, subcontractorsApi } from '../../services/api'
 import type { Subcontratista, SubTrabajadorCreado } from '../../services/api/tipos-alm'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -60,18 +60,18 @@ export default function AltaDeExternoModal({ onClose }: { onClose: () => void })
   if (creds) return <CredencialesDeExterno usuario={creds.usuario} contrasena={creds.contrasena} onClose={onClose} />
 
   return (
-    <Modal open title={t('externos.nuevo_externo')} subtitle={t('externos.nuevo_externo_sub')} onClose={onClose} width={620}>
+    <Modal open title={t('externos.nuevo_externo')} subtitle={t('externos.nuevo_externo_sub')} onClose={onClose}>
       <Select className="ext-proveedor" label={`${t('externos.proveedor')} *`} required value={subId} disabled={isLoading}
         onChange={e => elegirProveedor(e.target.value)} placeholder={t('externos.elegir_proveedor')}
         hint={!isLoading && activos.length === 0 ? t('externos.sin_proveedores') : undefined}
         options={activos.map(p => ({ value: p.id, label: p.company && p.company !== p.name ? `${p.name} (${p.company})` : p.name }))} />
       <CamposDeExterno form={form} errores={campos.de} onChange={c => { Object.keys(c).forEach(k => campos.limpiar(k)); setForm(f => ({ ...f, ...c })) }} />
-      <div className="u-actions-8">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={() => crear()} loading={isPending} disabled={!subId || !externoCompleto(form) || isPending}>
           {t('externos.dar_de_alta')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

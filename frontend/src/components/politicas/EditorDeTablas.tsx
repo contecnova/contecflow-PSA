@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Plus, Save, Table2, Trash2, Upload } from 'lucide-react'
 import { politicasApi } from '../../services/api'
 import type { FilaDeTabla, TablaDeReferencia } from '../../services/api/tipos-politicas'
-import { Button, EmptyState, Spinner, Select, TablaSimple, Pulsable, Input } from '../ui'
+import { Button, EmptyState, Spinner, Select, TablaSimple, Pulsable, Input, StatusBadge, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -23,18 +23,18 @@ export default function EditorDeTablas() {
   if (abierta || nueva) return <Tabla id={abierta} onVolver={() => { setAbierta(null); setNueva(false) }} onCreada={setAbierta} />
   return (
     <div className="u-stack-10">
-      <div className="pol-fila-fin"><Button icon={<Plus size={14} />} onClick={() => setNueva(true)}>{t('pol.nueva_tabla')}</Button></div>
-      {q.isLoading ? <Spinner label={t('pol.cargando')} /> : q.isError ? <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
-        : !(q.data ?? []).length ? <EmptyState svgIcon={<Table2 size={26} />} title={t('pol.sin_tablas')} description={t('pol.sin_tablas_texto')} />
+      <div className="pol-fila-fin"><Button icon={<Plus />} onClick={() => setNueva(true)}>{t('pol.nueva_tabla')}</Button></div>
+      {q.isLoading ? <Spinner label={t('pol.cargando')} /> : q.isError ? <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
+        : !(q.data ?? []).length ? <EmptyState svgIcon={<Table2 />} title={t('pol.sin_tablas')} description={t('pol.sin_tablas_texto')} />
         : (
           <div className="pol-lista">
             {(q.data ?? []).map(x => (
-              <Pulsable key={x.id} className="pol-item" onClick={() => setAbierta(x.id)}>
+              <Pulsable key={x.id} className="ds-card ds-card--compacto pol-item" onClick={() => setAbierta(x.id)}>
                 <span><strong>{x.nombre}</strong> <span className="pol-ayuda">{x.descripcion}</span></span>
-                <span className="pol-chip">{t(`pol.valor_${x.tipo_de_valor}`)}{x.moneda ? ` · ${x.moneda}` : ''}</span>
-                <span className="pol-chip">{t('pol.n_filas', { n: x.n_filas })}</span>
-                <span className="pol-chip">{x.dominio ?? t('pol.todos_los_dominios')}</span>
-                {x.uso && <span className="pol-chip pol-chip--publicada">{t(`pol.uso_${x.dominio}_${x.uso}`, x.uso)}</span>}
+                <StatusBadge caps={false}>{t(`pol.valor_${x.tipo_de_valor}`)}{x.moneda ? ` · ${x.moneda}` : ''}</StatusBadge>
+                <StatusBadge caps={false}>{t('pol.n_filas', { n: x.n_filas })}</StatusBadge>
+                <StatusBadge caps={false}>{x.dominio ?? t('pol.todos_los_dominios')}</StatusBadge>
+                {x.uso && <StatusBadge kind="success" caps={false}>{t(`pol.uso_${x.dominio}_${x.uso}`, x.uso)}</StatusBadge>}
               </Pulsable>
             ))}
           </div>
@@ -83,13 +83,13 @@ function Tabla({ id, onVolver, onCreada }: { id: string | null; onVolver: () => 
   return (
     <div className="u-stack-14">
       <div className="pol-fila">
-        <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={onVolver}>{t('pol.volver')}</Button>
+        <Button variant="ghost" icon={<ArrowLeft />} onClick={onVolver}>{t('pol.volver')}</Button>
         <span className="pol-titulo">{cab.nombre || t('pol.nueva_tabla')}</span>
         <span className="u-flex1" />
-        {id && <Button variant="danger" icon={<Trash2 size={14} />}
+        {id && <Button variant="danger" icon={<Trash2 />}
           onClick={async () => { if (await confirmar({ title: t('pol.borrar'), danger: true, message: t('pol.borrar_tabla_confirmar') })) borrar.mutate() }}>{t('pol.borrar')}</Button>}
       </div>
-      <section className="pol-tarjeta pol-grid-2" aria-label={t('pol.cabecera_de_tabla')}>
+      <section className="ds-card ds-card--compacto pol-tarjeta pol-grid-2" aria-label={t('pol.cabecera_de_tabla')}>
         <Input label={t('pol.nombre')} required value={cab.nombre ?? ''} onChange={e => setCab({ ...cab, nombre: e.target.value })} />
         <Select label={t('pol.tipo_de_valor')} value={cab.tipo_de_valor} onChange={e => setCab({ ...cab, tipo_de_valor: e.target.value as 'importe' | 'numero' })} placeholder={false}>
             <option value="importe">{t('pol.valor_importe')}</option><option value="numero">{t('pol.valor_numero')}</option>
@@ -109,7 +109,7 @@ function Tabla({ id, onVolver, onCreada }: { id: string | null; onVolver: () => 
           )
         })()}
         <Input label={t('pol.descripcion')} value={cab.descripcion ?? ''} onChange={e => setCab({ ...cab, descripcion: e.target.value })} />
-        <div className="pol-fila-fin u-col-full"><Button icon={<Save size={14} />} loading={guardarCab.isPending} onClick={() => guardarCab.mutate()}>{t('pol.guardar_cabecera')}</Button></div>
+        <div className="pol-fila-fin u-col-full"><Button icon={<Save />} loading={guardarCab.isPending} onClick={() => guardarCab.mutate()}>{t('pol.guardar_cabecera')}</Button></div>
       </section>
       {id && (
         <section aria-label={t('pol.filas')}>
@@ -119,12 +119,12 @@ function Tabla({ id, onVolver, onCreada }: { id: string | null; onVolver: () => 
             <span className="u-flex1" />
             <input ref={fichero} type="file" accept=".csv,.xlsx,text/csv" className="u-sr-only" aria-label={t('pol.importar')}
               onChange={e => { const f = e.target.files?.[0]; if (f) importar.mutate(f); e.target.value = '' }} />
-            <Button variant="secondary" icon={<Upload size={14} />} loading={importar.isPending} onClick={() => fichero.current?.click()}>{t('pol.importar')}</Button>
-            <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setFilas([...filas, { ...FILA_VACIA, moneda: cab.moneda ?? null }])}>{t('pol.anadir_fila')}</Button>
-            <Button icon={<Save size={14} />} loading={guardarFilas.isPending} onClick={() => guardarFilas.mutate()}>{t('pol.guardar_filas')}</Button>
+            <Button variant="secondary" icon={<Upload />} loading={importar.isPending} onClick={() => fichero.current?.click()}>{t('pol.importar')}</Button>
+            <Button variant="secondary" icon={<Plus />} onClick={() => setFilas([...filas, { ...FILA_VACIA, moneda: cab.moneda ?? null }])}>{t('pol.anadir_fila')}</Button>
+            <Button icon={<Save />} loading={guardarFilas.isPending} onClick={() => guardarFilas.mutate()}>{t('pol.guardar_filas')}</Button>
           </div>
           {errores.length > 0 && (
-            <ul className="pol-errores" role="alert">{errores.map((e, i) => <li key={i}>{e.fila !== null ? t('pol.fila_n', { n: e.fila + 1 }) + ': ' : ''}{e.mensaje}</li>)}</ul>
+            <Aviso tono="peligro"><ul>{errores.map((e, i) => <li key={i}>{e.fila !== null ? t('pol.fila_n', { n: e.fila + 1 }) + ': ' : ''}{e.mensaje}</li>)}</ul></Aviso>
           )}
           {filas.length === 0 ? <EmptyState title={t('pol.sin_filas')} description={t('pol.sin_filas_texto')} /> : (
             <div className="pol-rejilla-envoltura pol-mt">
@@ -145,7 +145,7 @@ function Tabla({ id, onVolver, onCreada }: { id: string | null; onVolver: () => 
                         onChange={m => setFila(i, { ...f, moneda: m })} /></td>}
                       <td><DateInput className="pol-campo" aria-label={t('pol.desde_fila', { n: i + 1 })} value={f.vigente_desde ?? ''} onChange={e => setFila(i, { ...f, vigente_desde: e.target.value || null })} /></td>
                       <td><DateInput className="pol-campo" aria-label={t('pol.hasta_fila', { n: i + 1 })} value={f.vigente_hasta ?? ''} onChange={e => setFila(i, { ...f, vigente_hasta: e.target.value || null })} /></td>
-                      <td><Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => setFilas(filas.filter((_, j) => j !== i))}
+                      <td><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setFilas(filas.filter((_, j) => j !== i))}
                         title={t('pol.quitar_fila')}><span className="u-sr-only">{t('pol.quitar_fila')}</span></Button></td>
                     </tr>
                   ))}

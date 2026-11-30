@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Button, Checkbox, IconButton, Input, Modal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Checkbox, IconButton, Input, Modal, PieDeModal, Select, useErroresDeCampo, Textarea } from '../../components/ui'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { etiquetaDePersona } from '../../components/ui/MarcaExterno'
 import { proveedoresApi } from '../../services/api/proveedores'
@@ -91,7 +91,7 @@ export function FormularioDeContrato({ subId, contrato, plantilla = false, onClo
 
   const titulo = plantilla ? (c ? t('proveedores.editar_plantilla') : t('proveedores.nueva_plantilla')) : (c ? t('proveedores.editar_contrato') : t('proveedores.nuevo_contrato'))
   return (
-    <Modal open title={titulo} onClose={onClose} width={680}>
+    <Modal open title={titulo} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Input className="prv-completo" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
@@ -132,10 +132,10 @@ export function FormularioDeContrato({ subId, contrato, plantilla = false, onClo
         <Checkbox checked={f.auto_renew} onChange={v => setF(x => ({ ...x, auto_renew: v }))} label={t('proveedores.renovacion_automatica')} />
         <Checkbox checked={f.expenses_rebillable} onChange={v => setF(x => ({ ...x, expenses_rebillable: v }))} label={t('proveedores.gastos_repercutibles')} />
         <Textarea label={t('subcontractors.notes')} id="prv-contrato-notas" value={f.notes} onChange={set('notes')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.title.trim() || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -201,7 +201,7 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
   })
 
   return (
-    <Modal open title={l ? t('proveedores.editar_linea') : t('proveedores.nueva_linea')} onClose={onClose} width={640}>
+    <Modal open title={l ? t('proveedores.editar_linea') : t('proveedores.nueva_linea')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Select label={t('proveedores.modelo_de_cobro')} value={f.model} placeholder={false} onChange={set('model')} error={campos.de('model')}
@@ -244,7 +244,7 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
           <div className="u-stack-8">
             <div className="prv-cabecera-item">
               <span className="uiinde-estiloetiqueta">{t('proveedores.tramos')}</span>
-              <Button size="xs" variant="ghost" icon={<Plus size={13} />} onClick={() => setTramos(x => [...x, { from: x.length ? x[x.length - 1].to : '0', to: '', price: '' }])}>{t('proveedores.anadir_tramo')}</Button>
+              <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => setTramos(x => [...x, { from: x.length ? x[x.length - 1].to : '0', to: '', price: '' }])}>{t('proveedores.anadir_tramo')}</Button>
             </div>
             <p className="u-text3-xs">{t('proveedores.tramos_d')}</p>
             {tramos.map((x, i) => (
@@ -257,10 +257,10 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
             ))}
           </div>
         )}
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -310,8 +310,8 @@ export function ListaDeLineas({ contrato, editable, onEditar }: {
           </div>
           {editable && (
             <div className="u-row-6">
-              <IconButton variante="caja" onClick={() => onEditar(l)} ariaLabel={t('proveedores.editar_linea')} title={t('proveedores.editar_linea')}><Pencil size={14} aria-hidden /></IconButton>
-              <IconButton variante="caja" tono="peligro" onClick={() => quitarLinea(l.id)} ariaLabel={t('proveedores.quitar_linea')} title={t('proveedores.quitar_linea')}><Trash2 size={14} aria-hidden /></IconButton>
+              <IconButton variante="caja" onClick={() => onEditar(l)} ariaLabel={t('proveedores.editar_linea')} title={t('proveedores.editar_linea')}><Pencil aria-hidden /></IconButton>
+              <IconButton variante="caja" tono="peligro" onClick={() => quitarLinea(l.id)} ariaLabel={t('proveedores.quitar_linea')} title={t('proveedores.quitar_linea')}><Trash2 aria-hidden /></IconButton>
             </div>
           )}
         </div>

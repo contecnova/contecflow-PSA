@@ -8,7 +8,7 @@ import type {
   Canal, Destinatario, DominioDePoliticas, ParametroDeResultado, PasoAnadido, Resultado, ResultadoPropio, TipoDeAprobador,
   TipoDeDestinatario, TipoDeResultado,
 } from '../../services/api/tipos-politicas'
-import { Button, Select, Checkbox, Input } from '../ui'
+import { Button, Select, Checkbox, Input, EmptyState } from '../ui'
 import { EntradaDeValor, ListaDeValores, SelectorDeEntidad, useCatalogo, useOpciones, useTextos } from './comun'
 
 /** Un resultado propio del dominio (rev. 167, p. ej. el cupo de ausencias) con los valores por defecto de sus parámetros. */
@@ -49,7 +49,7 @@ export default function EditorDeResultados({ dominio, valor, onChange, titulo, a
   const cambiar = (i: number, r: Resultado) => onChange(valor.map((x, j) => (j === i ? r : x)))
   return (
     <div role="group" aria-label={titulo ?? t('pol.resultados')}>
-      {valor.length === 0 && <p className="pol-ayuda">{t('pol.sin_resultados')}</p>}
+      {valor.length === 0 && <EmptyState compacto title={t('pol.sin_resultados')} />}
       {valor.map((r, i) => (
         <div key={i} className="pol-resultado">
           <Select suelto className="pol-campo" aria-label={t('pol.tipo_de_resultado')} value={r.tipo}
@@ -57,11 +57,11 @@ export default function EditorDeResultados({ dominio, valor, onChange, titulo, a
             {tiposDe(dominio, catalogo?.resultados ?? [], anidado).map(x => <option key={x} value={x}>{t(`pol.res_${x}`)}</option>)}
           </Select>
           <DatosDeResultado dominio={dominio} r={r} onChange={n => cambiar(i, n)} />
-          <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
+          <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
             title={t('pol.quitar_resultado')}><span className="u-sr-only">{t('pol.quitar_resultado')}</span></Button>
         </div>
       ))}
-      <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={() => onChange([...valor, nuevo('warn')])}>
+      <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => onChange([...valor, nuevo('warn')])}>
         {t('pol.anadir_resultado')}
       </Button>
     </div>
@@ -255,11 +255,11 @@ function PasosConcretos({ pasos, onChange }: { pasos: PasoAnadido[]; onChange: (
           <Input aria-label={t('pol.nombre_del_paso')} value={p.nombre ?? ''} placeholder={t('pol.nombre_del_paso')} onChange={e => cambiar(i, { ...p, nombre: e.target.value })} className="pol-campo--medio" />
           <SelectorDeAprobador paso={p} onChange={n => cambiar(i, n)} />
           <Input label={t('pol.quorum')} type="number" min={1} aria-label={t('pol.quorum')} value={p.required_approvals ?? 1} onChange={e => cambiar(i, { ...p, required_approvals: Number(e.target.value) || 1 })} />
-          <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => onChange(pasos.filter((_, j) => j !== i))}
+          <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(pasos.filter((_, j) => j !== i))}
             title={t('pol.quitar_paso')}><span className="u-sr-only">{t('pol.quitar_paso')}</span></Button>
         </div>
       ))}
-      <Button size="xs" variant="ghost" icon={<Plus size={13} />}
+      <Button size="sm" variant="ghost" icon={<Plus />}
         onClick={() => onChange([...pasos, { approver_type: 'role', approver_role: null, required_approvals: 1 }])}>{t('pol.anadir_paso')}</Button>
     </div>
   )
@@ -283,11 +283,11 @@ function Destinatarios({ valor, onChange }: { valor: Destinatario[]; onChange: (
             <SelectorDeEntidad clase={clase[d.tipo as keyof typeof clase]} valor={d.valor} opciones={opciones}
               onChange={v => cambiar(i, { ...d, valor: v })} etiqueta={t(`pol.dest_${d.tipo}`)} />
           )}
-          <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
+          <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
             title={t('pol.quitar_destinatario')}><span className="u-sr-only">{t('pol.quitar_destinatario')}</span></Button>
         </div>
       ))}
-      <Button size="xs" variant="ghost" icon={<Plus size={13} />} onClick={() => onChange([...valor, { tipo: 'rol', valor: null }])}>
+      <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => onChange([...valor, { tipo: 'rol', valor: null }])}>
         {t('pol.anadir_destinatario')}
       </Button>
     </div>

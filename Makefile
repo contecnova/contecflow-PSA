@@ -8,7 +8,9 @@
         quality-coverage-75 quality-types-75 quality-p3 build build-frontend \
         migrate migrate-create seed seed-full init-admin backup restore clean \
         pip-audit audit audit-fast audit-info rotate-keys \
-        regression-backend regression-e2e regression-all \n        test-postgres cobertura lint-css
+        regression-backend regression-e2e regression-all \
+        test-postgres cobertura lint-css \
+        release release-revisar release-estado release-verificar
 
 # ── Puertos (23-11-2026: estaban fijos) — make dev BACKEND_PORT=8010 ─────────
 BACKEND_PORT  ?= 8000
@@ -146,6 +148,22 @@ cobertura: ## Cobertura backend+frontend en cobertura/: make cobertura [PARTE=ba
 
 lint-css: ## stylelint sobre frontend/src (npm run lint:css)
 	cd frontend && npm run lint:css
+
+# ── Versión del producto (29-11-2026): a mano, nunca en hooks ni CI ──────────
+# Revisión independiente → SBOM → análisis → etiqueta firmada. Lógica en
+# scripts/release.py (la misma que setup.bat/setup.sh release).
+release-estado: ## Última versión, commits pendientes y quién puede revisar
+	$(PYTHON) scripts/release.py estado
+
+release-revisar: ## Revisión independiente (la hace otra persona): make release-revisar VERSION=v1.4.0 RESULTADO=aprobada NOTAS="..."
+	$(PYTHON) scripts/release.py revisar $(VERSION) --resultado $(or $(RESULTADO),aprobada) --notas "$(NOTAS)"
+
+release: ## SBOM, análisis, manifiesto y etiqueta firmada: make release VERSION=v1.4.0 [RIESGO="motivo"]
+	@$(PYTHON) -c "import cyclonedx_py, pip_audit" 2>/dev/null || $(PYTHON) -m pip install -q -r requirements-release.txt
+	$(PYTHON) scripts/release.py publicar $(VERSION) $(if $(RIESGO),--aceptar-riesgo "$(RIESGO)")
+
+release-verificar: ## Comprueba firma y SHA-256 de una versión: make release-verificar VERSION=v1.4.0
+	$(PYTHON) scripts/release.py verificar $(VERSION)
 
 # ── Build ──────────────────────────────────────────────────────────────────────
 build: build-frontend ## Build completo (frontend)

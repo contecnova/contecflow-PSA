@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Button, CampoFecha, FormField, Input, Modal, ProjectSelect, Segmentado, Textarea } from '../ui'
+import { Button, CampoFecha, FormField, Input, Modal, PieDeModal, ProjectSelect, Segmentado, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -77,10 +77,10 @@ export default function ModalAccion({ pageId, origen, onClose, onCreado }: {
           </FormField>
         )}
         <p className="cdn-ayuda">{t('cuaderno.accion_ayuda')}</p>
-        <div className="cdn-form__acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => crear.mutate()} disabled={falta} loading={crear.isPending}>{t('cuaderno.accion_crear')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

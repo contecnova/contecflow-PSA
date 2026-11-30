@@ -4,8 +4,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
-  gap: 12px;
+  margin-bottom: var(--space-4);
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .cmdb3d-box-1 {
@@ -17,26 +17,17 @@
 .cmdb3d-row-2 {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 .cmdb3d-row-3 {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.cmdb3d-row-4 {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 420px;
-}
 .cmdb3d-box-2 {
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
   overflow: hidden;
 }
 .cmdb3d-box-3 {
@@ -46,31 +37,21 @@
   display: block;
 }
 .cmdb3d-box-4 {
-  margin-top: 18px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
+  display: block;
+  margin-top: var(--space-5);
 }
 .cmdb3d-row-6 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: stretch;
 }
 .cmdb3d-box-5 {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 .cmdb3d-sp-1 {
-  margin-bottom: 8px;
-}
-.cmdb3d-box-6 {
-  font-size: var(--text-xs);
-  background: var(--surface-4);
-  color: var(--text-2);
-  border-radius: var(--radius-full, 999px);
-  padding: 2px 9px;
+  margin-bottom: var(--space-2);
 }
 .cmdb3d-box-7 {
   font-size: var(--text-xs);
@@ -85,19 +66,13 @@
 }
 
 .cmdb3d-box-9 {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   color: var(--danger);
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
-}
-
-
-/* ── Estilos estaticos extraidos de Cmdb3dGraph.tsx (#17) ── */
-.cmdb3dgr-sx1.cmdb3dgr-sx1 {
-  padding: 20px 22px;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */

@@ -33,7 +33,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
     is_default: provider?.is_default || false,
     priority: provider?.priority ?? 100,
   })
-  // Probar / descubrir con lo escrito, sin guardar (revisión 2026-11, de contecmind).
+  // Probar / descubrir con lo escrito, sin guardar (revisión 2026-11, del producto de origen).
   const [probando, setProbando] = useState(false)
   const [descubriendo, setDescubriendo] = useState(false)
   async function probarSinGuardar() {
@@ -103,12 +103,12 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
   const title = isEdit ? `${t('ai.edit_provider')} — ${provider.name}` : t('ai.add_provider')
 
   return (
-    <Drawer onClose={onClose} ariaLabel={title} width={640} zIndex={200}>
+    <Drawer onClose={onClose} ariaLabel={title} zIndex={200} size="lg">
         {/* Drawer header */}
         <div className="aih-drawer-head">
           <span className="aih-drawer-title">{title}</span>
           <IconButton variante="caja" onClick={onClose} ariaLabel={t('common.close')} data-cierra-dialogo="">
-            <X size={16} aria-hidden="true" />
+            <X aria-hidden="true" />
           </IconButton>
         </div>
         {/* Body */}
@@ -279,11 +279,11 @@ export function TestModal({ provider, onClose }: { provider: AiProvider; onClose
   }
 
   return (
-    <Modal open onClose={onClose} title={`${t('ai.testing_provider')} — ${provider.name}`} width={480}>
+    <Modal open onClose={onClose} title={`${t('ai.testing_provider')} — ${provider.name}`} size="sm">
       <p className="u-text2-base-mb20">
         {t('ai.connection_help')}
       </p>
-      <Button onClick={runTest} disabled={testing} loading={testing} icon={<Plug size={14} />}>
+      <Button onClick={runTest} disabled={testing} loading={testing} icon={<Plug />}>
         {testing ? t('ai.test_running') : t('ai.test_connection')}
       </Button>
       {result && (

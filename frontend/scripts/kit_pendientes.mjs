@@ -20,6 +20,29 @@
 //   (24-11-2026, paso 0 de estabilidad de diseño) Sección `avisos`: enlaceAConfiguracionAMano (enlace a
 //   `/settings/…` fuera de Configuración sin `AvisoDeConfiguracion`) y contadorAMano (contador «99+» hecho a mano
 //   fuera de `BotonConContador`/`Contador`). Ver scripts/kit/comprobarAvisosYContadores.mjs y GUIA_DE_DISENO §8.10-§8.11.
+//   (24-11-2026, paso 1) Sección `cabeceras`: paginaSinCabecera (`*Page.tsx` sin `PageHeader` ni `<Page>`) y h1AMano
+//   (`<h1>` fuera de PageHeader/PortalPageHeader). Ver scripts/kit/comprobarCabeceras.mjs y GUIA_DE_DISENO §7.1.
+//   (24-11-2026, paso 3) Sección `modales`: anchoSuelto (`width=` en Modal/Drawer/PortalModal; el ancho lo da `size`),
+//   pieDeModalAMano (pie de botones de un Modal hecho a mano en vez de `PieDeModal`/`footer`) y modalXl (`size="xl"`,
+//   excepcional). Ver scripts/kit/comprobarModales.mjs y GUIA_DE_DISENO §8.2.
+//   (24-11-2026, paso 2) Sección `tarjetas`: tarjetaAMano (regla CSS con fondo de superficie + borde + radio fuera
+//   del kit: la tarjeta es `<Card>`/`.ds-card`), rellenoDeTarjeta (`padding` propio en una clase que va sobre una
+//   tarjeta del kit: el relleno es el del tamaño, normal/compacto/plano) y gapSinFlex (`gap` en una regla cuyo
+//   elemento no es flex ni grid: los hijos quedan pegados). Ver scripts/kit/comprobarTarjetas.mjs y GUIA_DE_DISENO §8.5.
+//   (24-11-2026, paso 5) Sección `valores`: radioLiteral (radio en px → `--radius-*`), espacioLiteral (gap/padding/
+//   margin en px → `--space-*`), colorSinToken (color a mano, también `white`/`black`, → token del tema),
+//   altoDeControlAMano (alto en px de un control → `--alto-control-*`) y estiloEnLineaNoVariable (`style={…}` con
+//   propiedades CSS o con valores fijos: en línea solo variables CSS calculadas). Mira todo src, kit incluido.
+//   Ver scripts/kit/comprobarValores.mjs y GUIA_DE_DISENO §2.6 y §5.
+//   (24-11-2026, paso 4) Sección `iconosYBotones`: tamanoDeIconoFueraDeEscala (icono lucide fuera de 12/14/16/18/20/28/40),
+//   tamanoDeIconoEnBoton (`size` en un icono que el kit ya dimensiona: Button/EnlaceBoton, IconButton caja, EmptyState,
+//   Tabla, PageHeader, KpiCard), tamanoDeBotonSuelto (`size` xs/md, lg fuera de pantallas sueltas o `size` en un pie de
+//   diálogo: el tamaño lo da la zona) y botonQueImitaVariante (clase CSS de botón propia que copia una variante del kit).
+//   Ver scripts/kit/comprobarIconosYBotones.mjs y GUIA_DE_DISENO §8.1 y §11.
+//   (29-11-2026, paso 6) Sección `estados`: pastillaPropia (regla CSS de pastilla con fondo fuera del kit → `StatusBadge`,
+//   `Chip` o `Contador`), cargaAMano («Cargando…» escrito a mano o caja propia alrededor de `<Spinner />` → `<Cargando />`
+//   o esqueletos), vacioAMano (vacío de lista con texto suelto o emoji → `<EmptyState />`) y avisoPropio (caja de aviso o
+//   error propia → `<Aviso tono>`). Ver scripts/kit/comprobarEstados.mjs y GUIA_DE_DISENO §8.3, §8.4 y §8.6.
 //   node scripts/kit_pendientes.mjs --regenerar  rehace la lista desde cero con lo que hay hoy
 //                                                (solo para crearla; después, encoger)
 import fs from 'node:fs'
@@ -31,6 +54,12 @@ import { reglasDelKit, IGNORADOS_KIT, NOMBRES_DE_REGLAS } from './eslint/kit-sin
 import { recuentoCss, COMPROBACIONES_CSS } from './kit/comprobarCss.mjs'
 import { recuentoCampos, COMPROBACIONES_CAMPOS } from './kit/comprobarCampos.mjs'
 import { recuentoAvisos, COMPROBACIONES_AVISOS } from './kit/comprobarAvisosYContadores.mjs'
+import { recuentoCabeceras, COMPROBACIONES_CABECERAS } from './kit/comprobarCabeceras.mjs'
+import { recuentoTarjetas, COMPROBACIONES_TARJETAS } from './kit/comprobarTarjetas.mjs'
+import { recuentoModales, COMPROBACIONES_MODALES } from './kit/comprobarModales.mjs'
+import { recuentoValores, COMPROBACIONES_VALORES } from './kit/comprobarValores.mjs'
+import { recuentoIconosYBotones, COMPROBACIONES_ICONOS_Y_BOTONES } from './kit/comprobarIconosYBotones.mjs'
+import { recuentoEstados, COMPROBACIONES_ESTADOS } from './kit/comprobarEstados.mjs'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FICHERO = path.join(RAIZ, 'kit-pendientes.json')
@@ -172,6 +201,63 @@ function escribirPlan(lista) {
     L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
   }
   L.push('')
+  L.push('## Cabeceras de página (vigilante `cabeceras`)', '')
+  L.push('Toda pantalla es `PageShell` + `PageHeader` (portal: `PortalPageHeader`); dentro de Configuración o de una pestaña la cabecera')
+  L.push('se adapta sola con `PaginaIncrustada`. Ningún `<h1>` fuera de la cabecera del kit. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_CABECERAS) {
+    const fs_ = lista.cabeceras?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
+  L.push('## Diálogos (vigilante `modales`)', '')
+  L.push('Ancho por `size` (Modal y PortalModal `sm` 480 / `md` 620 / `lg` 760, `xl` excepcional; Drawer `sm` 480 / `lg` 640), nunca `width=`.')
+  L.push('Pie de botones con `PieDeModal` o la prop `footer`. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_MODALES) {
+    const fs_ = lista.modales?.[c] || {}
+    L.push(`| \`${c}\` |${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
+  L.push('## Tarjetas y separaciones (vigilante `tarjetas`)', '')
+  L.push('Una tarjeta es SIEMPRE `<Card>` del kit (o `.ds-card` donde no haya componente): mismo fondo, borde y radio; relleno por tamaño')
+  L.push('(`tamano` normal/compacto/plano, nunca un `padding` propio) y columna con `--card-gap` entre hijos. Un `gap` va siempre con')
+  L.push('`display: flex|grid`. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_TARJETAS) {
+    const fs_ = lista.tarjetas?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
+  L.push('## Iconos y botones (vigilante `iconosYBotones`)', '')
+  L.push('Icono en la escala 12 · 14 · 16 · 18 · 20 · 28 · 40 y sin `size` donde el kit lo fija (botones, IconButton caja, vacíos, cabecera,')
+  L.push('KPI). Botón sin `size`: lo da la zona (`sm` en cabeceras de sección y filas de tabla, `md` en el resto; `lg` solo en pantallas')
+  L.push('sueltas). Nada de clases de botón propias que copien una variante: `Button` o `EnlaceBoton`. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_ICONOS_Y_BOTONES) {
+    const fs_ = lista.iconosYBotones?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
+  L.push('## Valores de diseño (vigilante `valores`)', '')
+  L.push('Radios por `--radius-*`, gap/padding/margin por la escala `--space-*` (1px y negativos permitidos), colores por token del tema,')
+  L.push('altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados. Mira todo src (kit incluido).')
+  L.push('Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_VALORES) {
+    const fs_ = lista.valores?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
+  L.push('## Pastillas, cargas, vacíos y avisos (vigilante `estados`)', '')
+  L.push('Pastilla de estado = `StatusBadge` (filtro o etiqueta con aspa = `Chip`, contador = `Contador`); carga = `<Cargando />` (o esqueletos);')
+  L.push('vacío = `<EmptyState />` (`compacto` dentro de tarjetas y paneles); aviso o error en línea = `<Aviso tono>`. Cupo que solo puede bajar:', '')
+  L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
+  for (const c of COMPROBACIONES_ESTADOS) {
+    const fs_ = lista.estados?.[c] || {}
+    L.push(`| \`${c}\` | ${Object.values(fs_).reduce((a, b) => a + b, 0)} | ${Object.keys(fs_).length} |`)
+  }
+  L.push('')
   const bloques = { A: [], B: [], C: [] }
   for (const f of Object.keys(porFichero)) bloques[bloque(f)].push(f)
   L.push('## Reparto', '', '| Bloque | Ficheros | Incumplimientos |', '|---|---:|---:|')
@@ -219,8 +305,13 @@ export const OTROS_CHATS = [
   'src/components/layout/NexusAssistPanel.tsx',
   'src/pages/portal-client/PortalAIChatWidget.tsx',
   'src/pages/NexusAgentPage.tsx',
-  'src/pages/PreguntarALaEmpresaPage.tsx',
   'src/pages/CallPage.tsx',
+  // 29-11-2026 (motor analítico, F3): «Preguntar a los datos» (/preguntar) es un chat con el motor.
+  'src/pages/analitica/PreguntarPage.tsx',
+  // 30-11-2026 (gestor documental, F3): «Preguntar a los documentos» (con cita) es un chat con el índice.
+  'src/components/documentos/PreguntarALosDocumentos.tsx',
+  // 30-11-2026 (gestor documental, F5): «Preguntar a la documentación» del portal de clientes (canal `portal`).
+  'src/pages/portal-client/PortalPreguntarALaDocumentacion.tsx',
 ]
 const MARCADO_PROPIO_DE_CHAT = /chat-portal-(burbuja|acciones|reaccion|contexto|cita|herramientas|escribiendo)|goveconv-(cardstyle5|grid-1|row-6)|portalad-sx[45]|ConversationListItem|sdm-chat__msg|chat-thread__msg|glchpa-box-1[45]|global-chat-panel-m1[3-6]|portal-aichat-widget-m[12]|neaspa-stack-4|nexus-assist-panel-m[3467]|call-msg__(meta|body)/
 export function comprobarChatUnico(raiz = RAIZ) {
@@ -246,6 +337,26 @@ export function comprobarChatUnico(raiz = RAIZ) {
       if (!/\bpropio\b|\besBot\b/.test(props)) fallos.push(`chat: ${rel} tiene una FilaDeMensaje sin \`propio\` (o \`esBot\`)`)
     }
   }
+  // 30-11-2026 (motor analítico, F6): la respuesta del motor la pinta SOLO `RespuestaAnalitica`, y los
+  // chats que la muestran (/preguntar y Nexus) la importan; nadie pinta su propia tabla/gráfico/recibo
+  // del motor ni conserva las piezas retiradas (Ask-the-Data, Data Explorer, constructores visuales).
+  for (const rel of ['src/pages/analitica/PreguntarPage.tsx', 'src/components/layout/NexusAssistPanel.tsx']) {
+    const fichero = path.join(raiz, rel)
+    if (fs.existsSync(fichero) && !/RespuestaAnalitica/.test(fs.readFileSync(fichero, 'utf8'))) {
+      fallos.push(`chat: ${rel} no pinta la respuesta del motor con RespuestaAnalitica`)
+    }
+  }
+  const RETIRADAS = /(?:from|import\()\s*['\"][^'\"]*\/(AskDataWidget|ConversacionDeAsk|VisualQueryBuilderWidget|BiQueryBuilderPanel|BiConditionalDeliveryPanel|DataExplorerPage|PreguntarALaEmpresaPage|EstadoDelAlmacen)['\"]/
+  const recorrer = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const ruta = path.join(dir, e.name)
+      if (e.isDirectory()) { if (e.name !== '__tests__') recorrer(ruta); continue }
+      if (!/\.(tsx?|mjs)$/.test(e.name) || /\.test\./.test(e.name)) continue
+      const m = RETIRADAS.exec(fs.readFileSync(ruta, 'utf8'))
+      if (m) fallos.push(`chat: ${path.relative(raiz, ruta).split(path.sep).join('/')} importa la pieza retirada ${m[1]} (el motor analítico la sustituye)`)
+    }
+  }
+  if (fs.existsSync(path.join(raiz, 'src'))) recorrer(path.join(raiz, 'src'))
   return fallos
 }
 
@@ -260,6 +371,12 @@ const actualEslint = await recuentoEslint()
 const actualCss = recuentoCss(RAIZ)
 const actualCampos = recuentoCampos(RAIZ)
 const actualAvisos = recuentoAvisos(RAIZ)
+const actualCabeceras = recuentoCabeceras(RAIZ)
+const actualModales = recuentoModales(RAIZ)
+const actualTarjetas = recuentoTarjetas(RAIZ)
+const actualValores = recuentoValores(RAIZ)
+const actualIconosYBotones = recuentoIconosYBotones(RAIZ)
+const actualEstados = recuentoEstados(RAIZ)
 const nuevos = [...comprobarChatUnico()]
 const lista = {
   _leeme: 'Excepciones temporales de la migración al kit: cupo de incumplimientos por regla y fichero. Solo puede encoger. Regenera con node scripts/kit_pendientes.mjs (ver cabecera del script).',
@@ -269,6 +386,18 @@ const lista = {
   campos: combinar(previo?.campos, actualCampos, nuevos, 'campos', !previo?.campos && modo !== 'comprobar'),
   // La sección `avisos` nace el 24-11-2026 (paso 0) con lo que quedaba (nada) y desde entonces solo encoge.
   avisos: combinar(previo?.avisos, actualAvisos, nuevos, 'avisos', !previo?.avisos && modo !== 'comprobar'),
+  // La sección `cabeceras` nace el 24-11-2026 (paso 1) con lo que quedaba y desde entonces solo encoge.
+  cabeceras: combinar(previo?.cabeceras, actualCabeceras, nuevos, 'cabeceras', !previo?.cabeceras && modo !== 'comprobar'),
+  // La sección `modales` nace el 24-11-2026 (paso 3) con lo que quedaba y desde entonces solo encoge.
+  modales: combinar(previo?.modales, actualModales, nuevos, 'modales', !previo?.modales && modo !== 'comprobar'),
+  // La sección `tarjetas` nace el 24-11-2026 (paso 2) con lo que quedaba y desde entonces solo encoge.
+  tarjetas: combinar(previo?.tarjetas, actualTarjetas, nuevos, 'tarjetas', !previo?.tarjetas && modo !== 'comprobar'),
+  // La sección `valores` nace el 24-11-2026 (paso 5) con lo que quedaba (cupos escritos a mano) y desde entonces solo encoge.
+  valores: combinar(previo?.valores, actualValores, nuevos, 'valores', !previo?.valores && modo !== 'comprobar'),
+  // La sección `iconosYBotones` nace el 24-11-2026 (paso 4) con lo que quedaba (cupos escritos a mano) y desde entonces solo encoge.
+  iconosYBotones: combinar(previo?.iconosYBotones, actualIconosYBotones, nuevos, 'iconosYBotones', !previo?.iconosYBotones && modo !== 'comprobar'),
+  // La sección `estados` nace el 29-11-2026 (paso 6) con lo que quedaba (cupos escritos a mano) y desde entonces solo encoge.
+  estados: combinar(previo?.estados, actualEstados, nuevos, 'estados', !previo?.estados && modo !== 'comprobar'),
 }
 
 if (nuevos.length) {
@@ -279,6 +408,6 @@ if (modo !== 'comprobar') {
   fs.writeFileSync(FICHERO, `${JSON.stringify(lista, null, 2)}\n`)
   escribirPlan(lista)
   const cuenta = (s) => Object.values(s).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0)
-  console.log(`[kit] ${modo}: eslint ${cuenta(lista.eslint)} · css ${cuenta(lista.css)} · campos ${cuenta(lista.campos)} · avisos ${cuenta(lista.avisos)} pendientes. Escritos kit-pendientes.json y kit-migracion-plan.md.`)
+  console.log(`[kit] ${modo}: eslint ${cuenta(lista.eslint)} · css ${cuenta(lista.css)} · campos ${cuenta(lista.campos)} · avisos ${cuenta(lista.avisos)} · cabeceras ${cuenta(lista.cabeceras)} · modales ${cuenta(lista.modales)} · tarjetas ${cuenta(lista.tarjetas)} · valores ${cuenta(lista.valores)} · iconosYBotones ${cuenta(lista.iconosYBotones)} · estados ${cuenta(lista.estados)} pendientes. Escritos kit-pendientes.json y kit-migracion-plan.md.`)
 }
 process.exit(nuevos.length ? 1 : 0)

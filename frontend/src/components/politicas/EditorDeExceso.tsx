@@ -19,7 +19,7 @@ export default function EditorDeExceso({ dominio, valor, onChange }: {
   const medibles = dominio.campos.filter(c => c.tipo === 'importe' || c.tipo === 'numero')
   if (!valor) {
     return (
-      <Button size="xs" variant="secondary" icon={<Plus size={13} />} disabled={!medibles.length}
+      <Button size="sm" variant="secondary" icon={<Plus />} disabled={!medibles.length}
         onClick={() => onChange({ campo: medibles[0].clave, referencia: { tipo: 'tabla' },
           bandas: [{ desde: 0, hasta: 20, resultados: [{ tipo: 'add_approval_levels', niveles: 1 }] },
                    { desde: 20, hasta: null, resultados: [{ tipo: 'add_approval_levels', niveles: 2 }] }] })}>
@@ -47,7 +47,7 @@ export default function EditorDeExceso({ dominio, valor, onChange }: {
         </Select>
         <span className="pol-ayuda">{t('pol.sobre')}</span>
         <SelectorDeReferencia dominio={dominio} campo={campo} valor={valor.referencia} onChange={r => onChange({ ...valor, referencia: r })} />
-        <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => onChange(null)}>{t('pol.quitar_bandas')}</Button>
+        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(null)}>{t('pol.quitar_bandas')}</Button>
       </div>
       <div className="pol-bandas-barra" role="img" aria-label={t('pol.bandas_resumen', { n: bandas.length })}>
         {bandas.map((b, i) => {
@@ -62,7 +62,7 @@ export default function EditorDeExceso({ dominio, valor, onChange }: {
       </div>
       <div className="pol-bandas-escala" aria-hidden><span>0 %</span><span>{Math.round(techo / 2)} %</span><span>{techo} %</span></div>
       {bandas.map((b, i) => (
-        <div key={i} className="pol-tarjeta" role="group" aria-label={t('pol.banda_n', { n: i + 1 })}>
+        <div key={i} className="ds-card ds-card--compacto pol-tarjeta" role="group" aria-label={t('pol.banda_n', { n: i + 1 })}>
           <div className="pol-fila">
             <span className="pol-subtitulo">{t('pol.banda_n', { n: i + 1 })}</span>
             <div className="pol-fila">
@@ -71,14 +71,14 @@ export default function EditorDeExceso({ dominio, valor, onChange }: {
             <div className="pol-fila">
               <Input label={t('pol.hasta_incluido')} type="number" min={0} aria-label={t('pol.hasta_pct')} value={b.hasta ?? ''} placeholder={t('pol.sin_techo')} onChange={e => cambiarBanda(i, { ...b, hasta: e.target.value === '' ? null : Number(e.target.value) })} /> %
             </div>
-            <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => onChange({ ...valor, bandas: bandas.filter((_, j) => j !== i) })}
+            <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange({ ...valor, bandas: bandas.filter((_, j) => j !== i) })}
               title={t('pol.quitar_banda')}><span className="u-sr-only">{t('pol.quitar_banda')}</span></Button>
           </div>
           <EditorDeResultados dominio={dominio} valor={b.resultados} onChange={r => cambiarBanda(i, { ...b, resultados: r })}
             titulo={t('pol.banda_n', { n: i + 1 })} />
         </div>
       ))}
-      <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={anadir}>{t('pol.anadir_banda')}</Button>
+      <Button size="sm" variant="secondary" icon={<Plus />} onClick={anadir}>{t('pol.anadir_banda')}</Button>
     </div>
   )
 }

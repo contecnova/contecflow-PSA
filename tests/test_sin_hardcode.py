@@ -130,7 +130,7 @@ def test_roles_por_enum():
 # sale de app.core.constantes. Identificadores tecnicos aparte.
 _SALIDA = [
     "app/services/invoice_pdf.py", "app/services/report_pdf.py", "app/services/report_pdf_service.py",
-    "app/services/signature_pdf.py", "app/api/v1/routers/auth_mfa.py", "app/services/bi_export_service.py",
+    "app/services/signature_pdf.py", "app/api/v1/routers/auth_mfa.py",
     "app/api/v1/endpoints/bi_export.py", "app/services/auth_service/tokens_y_cookies.py",
     "app/services/collaboration/_email_digest.py", "app/services/cab_service/correo.py",
     "app/services/service_desk/sms_service.py", "app/services/service_desk/multichannel_service.py",

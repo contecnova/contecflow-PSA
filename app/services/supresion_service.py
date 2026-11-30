@@ -56,8 +56,9 @@ logger = logging.getLogger(__name__)
 
 BORRADO = "[ERASED]"
 # 23-11-2026: también el historial de contraseñas y los dispositivos de confianza.
+# 29-11-2026 (multitenant §6.2): y su vínculo con el bot de Teams (aadObjectId) y sus códigos.
 _CREDENCIALES = re.compile(r"mfa|passkey|webauthn|oauth_token|api_key|user_session|push_subscription|refresh_token"
-                           r"|password_history|trusted_device")
+                           r"|password_history|trusted_device|vinculos_de_bot|codigos_de_verificacion")
 
 #: Columnas donde una copia del NOMBRE o del USUARIO es la persona y no un
 #: texto que coincide por casualidad (23-11-2026, A-RZ1).
@@ -124,9 +125,24 @@ def suprimir_persona(db: Session, user) -> dict:
     # dibujos, audios e instantáneas) y se quita lo compartido con ella (docs/CUADERNO.md).
     from app.services.cuaderno import rgpd as rgpd_cuaderno
     cuadernos = rgpd_cuaderno.suprimir(db, None, user.id)
-    # Migracion 207: sus conversaciones de Ask-the-Data (preguntas y consultas).
-    from app.services import ask_memoria
-    conversaciones_ask = ask_memoria.suprimir_persona(db, user.id)
+    # (Migracion 207: las conversaciones de Ask-the-Data se migraron al motor en la 215 y sus
+    # tablas se borran en la 218; las cubre `rgpd_analitica` de abajo.)
+    # Migracion 215: sus conversaciones, preguntas y valoraciones del motor analitico (lo que
+    # esta bajo bloqueo legal se queda anonimizado; docs/MOTOR_ANALITICO.md §7).
+    from app.services.analitica.gobierno import rgpd as rgpd_analitica
+    analitica = rgpd_analitica.suprimir(db, user)
+    # Migracion 224: sus preguntas a los documentos (lo bloqueado se queda anonimizado); los
+    # fragmentos de documentos son de la empresa y se quedan (docs/DOCUMENTOS.md §21).
+    from app.services.conocimiento import rgpd as rgpd_conocimiento
+    conocimiento = rgpd_conocimiento.suprimir(db, user)
+    # Migracion 225: ubicaciones de sus evidencias y auditorias (D8) y su id en los equipos; lo
+    # auditado, fotos y firmas se conservan (registro de la empresa; docs/AUDITORIAS.md §6).
+    from app.services.auditorias import rgpd as rgpd_auditorias
+    auditorias = rgpd_auditorias.suprimir(db, user)
+    # 30-11-2026 (F5b del motor analitico): sus comentarios de panel se tachan y sus reacciones se
+    # quitan (tabla y JSON en ajustes); antes de seudonimizar la ficha (docs/MOTOR_ANALITICO.md §17.6).
+    from app.services.bi_collaboration_service import rgpd as rgpd_paneles
+    paneles = rgpd_paneles.suprimir(db, user)
     # Migracion 204: datos personales en las variables de los procesos BPM (las
     # marcadas `personal` de lo que arrancó y cualquier valor que sea su correo,
     # nombre, usuario o id); se salta lo que está bajo bloqueo legal. Antes de
@@ -156,8 +172,9 @@ def suprimir_persona(db: Session, user) -> dict:
 
     informe: dict = {"user_id": user.id, "tablas": {}, "credenciales": {}, "almacen": None, "reuniones": reuniones,
                      "sesiones_de_voz": voz, "cuadernos": cuadernos,
-                     "conversaciones_ask": conversaciones_ask, "procesos_bpm": procesos_bpm,
-                     "pir": pir}
+                     "procesos_bpm": procesos_bpm,
+                     "pir": pir, "analitica": analitica, "conocimiento": conocimiento,
+                     "auditorias": auditorias, "paneles_bi": paneles}
     # 1. La ficha.
     user.email = originales.get(user.email) or f"{_seudonimo(user.id)}@erased.invalid"
     user.username = f"deleted_{_seudonimo(user.id)}"
@@ -212,16 +229,17 @@ def suprimir_persona(db: Session, user) -> dict:
                     n = db.execute(update(tabla).where(cond).values({c.name: valor})).rowcount
                     if n:
                         informe["tablas"][f"{nombre}.{c.name}"] = informe["tablas"].get(f"{nombre}.{c.name}", 0) + n
-    # 4. Almacén analítico.
+    # 4. Almacén analítico: el DuckDB POR EMPRESA del motor (el compartido se retiró en la F4).
+    # Cada empresa en la que estaba se recarga entera en segundo plano, para que su nombre no
+    # quede en el fichero hasta la próxima carga completa.
     try:
-        from app.services.olap.etl import get_duckdb_conn
-        conn = get_duckdb_conn()
-        try:
-            conn.execute("DELETE FROM dim_user WHERE user_id = ?", [user.id])
-            informe["almacen"] = "dim_user: borrada"
-        finally:
-            conn.close()
+        from app.core.segundo_plano import encolar
+        from app.services.analitica.motor.almacen import cargar_empresa
+        for org in empresas or [getattr(user, "organization_id", None)]:
+            if org:
+                encolar(cargar_empresa, org_id=org, completa=True, _organizacion=org)
+        informe["almacen"] = "carga completa pedida"
     except Exception as exc:
-        informe["almacen"] = f"dim_user: NO se pudo borrar ({type(exc).__name__}); sale en la próxima carga"
-        logger.warning("supresión de %s: no se pudo tocar dim_user", user.id, exc_info=True)
+        informe["almacen"] = f"NO se pudo pedir la recarga ({type(exc).__name__}); sale en la próxima carga completa"
+        logger.warning("supresión de %s: no se pudo pedir la recarga del almacén", user.id, exc_info=True)
     return informe

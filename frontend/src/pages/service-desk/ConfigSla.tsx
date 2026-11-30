@@ -53,11 +53,11 @@ export function SLAConfig() {
     <div>
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{policies.length > 0 && t('service_desk.sla_empty_desc')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_sla_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_sla_new')}</Button>
       </div>
 
       {isLoading ? <Spinner /> :
-       policies.length === 0 ? <EmptyState icon={<Timer size={28} />} title={t('service_desk.sla_empty')} description={t('sd_cfg.cfg_sla_empty_desc')} /> :
+       policies.length === 0 ? <EmptyState icon={<Timer />} title={t('service_desk.sla_empty')} description={t('sd_cfg.cfg_sla_empty_desc')} /> :
       <div className="u-stack-12">
         {policies.map((p: Policy) => (
           <div key={p.id} className="ds-card">
@@ -70,17 +70,17 @@ export function SLAConfig() {
                   : `${p.business_start ?? ''}–${p.business_end ?? ''} h${p.timezone ? ` · ${p.timezone}` : ''}`}
               </StatusBadge>
               <div className="sdcfg-push-right">
-                <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditing(p)}>{t('common.edit')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_sla'), onConfirm: () => remove(p.id), danger: true }) }}>{t('common.delete')}</Button>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(p)}>{t('common.edit')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_sla'), onConfirm: () => remove(p.id), danger: true }) }}>{t('common.delete')}</Button>
               </div>
             </div>
             <div className="sdcfg-used-by">
               <span><strong>{t('sd_cfg.sla_used_by')}:</strong> {[...(p.clients ?? []), ...(p.contracts ?? [])].map(x => x.name).join(', ') || t('sd_cfg.sla_nobody')}</span>
-              <Button size="xs" variant="secondary" onClick={() => setAsignando(p)}>{t('sd_cfg.sla_assign')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => setAsignando(p)}>{t('sd_cfg.sla_assign')}</Button>
             </div>
             <div className="sdcfg-prio-grid">
               {[['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']].map(([prio, key]) => (
-                <div key={key} className="sdcfg-prio">
+                <div key={key} className="ds-card ds-card--compacto">
                   <div className="sdcfg-prio__label"><PBadge v={prio} /></div>
                   <div className="u-text2-sm">
                     <div>{t('sd_cfg.cfg_response')} <strong className="u-text1">{p[`${key}_response_hours`] as number} h</strong></div>
@@ -232,7 +232,7 @@ function NewSLAForm({ LS, onSave, isPending, onClose, initial }: { LS: string; o
     <div className="u-grid2-14">
       <div className="u-col-full"><Input label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={set('name')} /></div>
       {[['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']].map(([prio, key]) => (
-        <div key={key} className="sdcfg-box">
+        <div key={key} className="ds-card ds-card--compacto">
           <div className="sdcfg-box__title">{PRIORITY_LABEL_MAP[prio]}</div>
           <div className="sdcfg-grid2-8">
             <div><Input label={t('service_desk.sla_response_h')} id={`${idCampo}-${key}-resp`} type="number" min={0} step="0.25" value={formRec[`${key}_response_hours`] as number} onChange={set(`${key}_response_hours`)} /></div>
@@ -240,7 +240,7 @@ function NewSLAForm({ LS, onSave, isPending, onClose, initial }: { LS: string; o
           </div>
         </div>
       ))}
-      <div className="sdcfg-box sdcfg-box--full">
+      <div className="ds-card ds-card--compacto sdcfg-box--full">
         <div>
           <Select label={t('sd_cfg.schedule')} placeholder={false} id="sla-horario" value={horario} onChange={e => setHorario(e.target.value)}>
             <option value="247">{t('sd_cfg.schedule_247')}</option>

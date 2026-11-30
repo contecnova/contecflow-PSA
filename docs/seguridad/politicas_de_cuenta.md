@@ -404,8 +404,10 @@ una alerta.
 | `ACCESS_HOURS_EXEMPT_ROLES` | `admin` | Para que un administrador no se quede fuera |
 | `ACCESS_BLOCKED_COUNTRIES` | vacío | ISO-3166 alfa-2. **Solo actúa si se conoce el país:** cabecera de país de un proxy de confianza (`CF-IPCountry`) o `GEOIP_LOOKUP_ENABLED=1`, que está apagado por defecto porque manda la IP a un tercero (ver `entrada_y_salida.md`) |
 
-**Excepción del superadmin.** El superadmin de plataforma no tiene empresa en su sesión. No le
-afectan la lista de IP, el horario ni el país de ninguna empresa. Lo mismo vale cuando «entra
+**Excepción del superadmin.** El superadmin de plataforma no pertenece a las empresas: para ver sus datos elige
+una (motivo y caducidad; docs/seguridad/multitenant.md §7, 30-11-2026), y aun así no le afectan la lista de IP,
+el horario, el país ni el MFA obligatorio de esa empresa. Su acceso a datos queda acotado a la empresa elegida, con
+plazo, y registrado (elección en las dos auditorías y lecturas agregadas `SUPERADMIN_READ`). Lo mismo vale cuando «entra
 como» un usuario, porque el token lo firma su sesión. Es deliberado: es la vía de recuperación si
 una empresa se deja fuera. Su protección es la de la plataforma: MFA propio, `ENABLE_SUPERADMIN_BYPASS`
 apagado y auditoría de «entrar como». Antes de guardar, la sección comprueba que la IP de quien

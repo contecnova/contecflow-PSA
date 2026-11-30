@@ -89,9 +89,9 @@ function labelForConversation(c: Conversation | null | undefined, t: Traductor):
 }
 
 function IconoConversacion({ kind }: { kind?: string }) {
-  if (kind === 'channel') return <Hash size={13} aria-hidden="true" />
-  if (kind === 'group') return <Users size={13} aria-hidden="true" />
-  return <MessageSquare size={13} aria-hidden="true" />
+  if (kind === 'channel') return <Hash size={14} aria-hidden="true" />
+  if (kind === 'group') return <Users size={14} aria-hidden="true" />
+  return <MessageSquare size={14} aria-hidden="true" />
 }
 
 function safeLsGet(key: string, fallback: string): string {
@@ -528,13 +528,11 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
                   onClick={() => openDirect.mutate(u.id)}
                   className="glchpa-row-9"
                 >
-                  <User size={13} aria-hidden="true" />
+                  <User size={14} aria-hidden="true" />
                   <span className="glchpa-ellipsis">{u.full_name || u.username || t('chat.user')}</span>
                 </Pulsable>
               ))}
-              {(suggestions.users || []).length === 0 && (
-                <div className="glchpa-box-4">{t('globalchat.sin_resultados')}</div>
-              )}
+              {(suggestions.users || []).length === 0 && <EmptyState compacto title={t('globalchat.sin_resultados')} />}
             </div>
           </div>
         )}
@@ -562,9 +560,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
                 </Pulsable>
               )
             })}
-            {visibleConversations.length === 0 && (
-              <div className="glchpa-box-6">{t('globalchat.no_hay_conversaciones')}</div>
-            )}
+            {visibleConversations.length === 0 && <EmptyState compacto title={t('globalchat.no_hay_conversaciones')} />}
           </div>
 
           <div className="glchpa-stack-2">
@@ -594,12 +590,12 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
                 )
               })}
               {activeConvId && messages.length === 0 && (
-                <EmptyState icon={<MessageSquare size={28} />}
+                <EmptyState icon={<MessageSquare />}
                   title={t('globalchat.sin_mensajes_todavia')}
                   description={t('globalchat.sin_mensajes_desc')} />
               )}
               {!activeConvId && (
-                <EmptyState icon={<MessageSquare size={28} />}
+                <EmptyState icon={<MessageSquare />}
                   title={conversations.length ? t('globalchat.selecciona_una_conversacion') : t('globalchat.no_hay_conversaciones')}
                   description={conversations.length ? undefined : t('globalchat.no_hay_conversaciones_desc')} />
               )}

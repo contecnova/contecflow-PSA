@@ -4,7 +4,7 @@ import { extractErr } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { cmdbApi } from '../services/api'
-import { Button, Modal, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import { IconoCi } from '../components/cmdb/iconosCi'
 import DateInput from '../components/ui/DateInput'
 import { useAppT } from '../i18n/AppLangContext'
@@ -120,12 +120,12 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
         <div>
           <Textarea label={t('cmdb.descripcion')} id={id('descr')} value={form.description} onChange={e => set('description')(e.target.value)} />{msgForm('description')}
         </div>
-        <div className="cmdb-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('cmdb.cancel')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.name.trim()} loading={isPending}>
             {isEdit ? t('cmdb.save') : t('cmdb.create')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

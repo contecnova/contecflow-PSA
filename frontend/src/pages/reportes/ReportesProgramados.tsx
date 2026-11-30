@@ -17,13 +17,12 @@ import {
   Send,
   CalendarClock,
   CalendarRange,
-  Info,
-} from 'lucide-react'
+  } from 'lucide-react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { scheduledReportsApi, apiUrl } from '../../services/api'
-import { Button, Spinner, EmptyState, Select, IconButton, Checkbox, Input } from '../../components/ui'
+import { Button, EmptyState, Select, IconButton, Checkbox, Input, Cargando, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { fmtDateTime, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -119,20 +118,17 @@ export function ScheduledReportsTab() {
             {traducir('reports.envio_automatico_por_email_los_informes_se')}
           </div>
         </div>
-        <Button variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X size={14} /> : <Plus size={14} />} onClick={() => setShowCreate(s => !s)}>
+        <Button variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />} onClick={() => setShowCreate(s => !s)}>
           {showCreate ? traducir('reportes_ui.cancelar_x') : traducir('reportes_ui.nuevo_informe')}
         </Button>
       </div>
 
       {/* Aviso de correo */}
-      <div className="rep-row-warning">
-        <Info size={14} className="rep-box-6" aria-hidden />
-        <span>{traducir('reportes_ui.aviso_correo')}</span>
-      </div>
+      <Aviso tono="aviso">{traducir('reportes_ui.aviso_correo')}</Aviso>
 
       {/* Formulario nuevo */}
       {showCreate && (
-        <div className="rep-ps rep-box-7">
+        <div className="ds-card rep-ps rep-box-7">
           <div className="rep-text-accent-md-strong">
             {traducir('reports.nuevo_informe_programado')}
           </div>
@@ -153,7 +149,7 @@ export function ScheduledReportsTab() {
             <Button variant="secondary" onClick={() => setShowCreate(false)}>
               {traducir('common.cancel')}
             </Button>
-            <Button icon={<CalendarClock size={14} />} onClick={submitForm} loading={creating}
+            <Button icon={<CalendarClock />} onClick={submitForm} loading={creating}
               disabled={!form.name || !form.recipients}>
               {traducir('reportes_ui.programar')}
             </Button>
@@ -163,16 +159,16 @@ export function ScheduledReportsTab() {
 
       {/* Lista */}
       {isLoading ? (
-        <div className="rep-state-muted-2"><Spinner /></div>
+        <Cargando />
       ) : scheduled.length === 0 ? (
-        <EmptyState icon={<CalendarClock size={28} />} title={traducir('reports.sin_informes_programados')}
+        <EmptyState icon={<CalendarClock />} title={traducir('reports.sin_informes_programados')}
           description={traducir('reports.crea_informes_para_recibir_datos_automaticamente_por')}
           ctaLabel={traducir('reportes_ui.nuevo_informe')} onCta={() => setShowCreate(true)} />
       ) : (
         scheduled.map(rep => {
           const IconoFrecuencia = FREQ_ICONS[rep.frequency] || CalendarDays
           return (
-          <div className={`rep-ps${rep.is_active ? '' : ' rep-ps--pausado'}`} key={rep.id}>
+          <div className={`ds-card rep-ps${rep.is_active ? '' : ' rep-ps--pausado'}`} key={rep.id}>
             <div className="rep-row-14">
               <div className="u-flex1-min0">
                 <div className="rep-row-15">
@@ -182,7 +178,7 @@ export function ScheduledReportsTab() {
                     <StatusBadge kind="warning" caps={false}>{traducir('reportes_ui.pausado')}</StatusBadge>
                   )}
                   {rep.include_pdf && (
-                    <StatusBadge kind="neutral" caps={false}><Paperclip size={11} aria-hidden />PDF</StatusBadge>
+                    <StatusBadge kind="neutral" caps={false}><Paperclip size={12} aria-hidden />PDF</StatusBadge>
                   )}
                 </div>
                 <div className="rep-text-muted-sm-2">
@@ -201,10 +197,10 @@ export function ScheduledReportsTab() {
                 )}
               </div>
               <div className="rep-row-16">
-                <Button size="xs" variant="secondary" icon={rep.is_active ? <Pause size={12} /> : <PlayCircle size={12} />} onClick={() => toggle({ id: rep.id, val: !rep.is_active })}>
+                <Button size="sm" variant="secondary" icon={rep.is_active ? <Pause /> : <PlayCircle />} onClick={() => toggle({ id: rep.id, val: !rep.is_active })}>
                   {rep.is_active ? traducir('reportes_ui.pausar') : traducir('reportes_ui.activar')}
                 </Button>
-                <Button size="xs" variant="secondary" icon={<Send size={12} />} onClick={() => runNow(rep.id)} disabled={!rep.is_active} loading={running}>
+                <Button size="sm" variant="secondary" icon={<Send />} onClick={() => runNow(rep.id)} disabled={!rep.is_active} loading={running}>
                   {traducir('reportes_ui.enviar_ahora')}
                 </Button>
                 {/* Enlace y no el cliente: el navegador abre el PDF en otra pestaña con la cookie de sesión. */}
@@ -213,7 +209,7 @@ export function ScheduledReportsTab() {
                   <FileText size={12} aria-hidden /> PDF
                 </a>
                 <IconButton variante="caja" tono="peligro" ariaLabel={traducir('common.delete')} title={traducir('common.delete')} onClick={() => { openConfirmGlobal({ message: traducir('reportes_ui.eliminar_confirm', { nombre: rep.name }), onConfirm: () => remove(rep.id), danger: true }) }}>
-                  <Trash2 size={14} aria-hidden />
+                  <Trash2 aria-hidden />
                 </IconButton>
               </div>
             </div>

@@ -18,7 +18,7 @@ import {
 import { useAppT } from '../i18n/AppLangContext'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Button, Card, DataTable, EmptyState, IconButton, Input, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Textarea, ViewToggle } from '../components/ui'
+import { Button, Card, DataTable, EmptyState, IconButton, Input, KpiCard, Modal, PieDeModal, Pulsable, Select, Spinner, useErroresDeCampo, Textarea, ViewToggle, Cargando } from '../components/ui'
 import type { ErroresDeCampo } from '../components/ui'
 import { ClientSelect } from '../components/ui/EntitySelect'
 import {
@@ -257,7 +257,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
             </div>
           ) : !alreadyConverted && (
             <div className="u-row-end">
-              <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEdicion(formDe(opp))}>{t('pipeline.editar')}</Button>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEdicion(formDe(opp))}>{t('pipeline.editar')}</Button>
             </div>
           )}
 
@@ -311,7 +311,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
                 onClick={handleGenerateProposal}
                 loading={generateProposal.isPending}
                 variant={hasProposal ? 'secondary' : 'primary'}
-                icon={<FileText size={13} />}
+                icon={<FileText />}
               >
                 {hasProposal ? t('pagina_pipe.regenerar_propuesta') : t('pagina_pipe.generar_propuesta')}
               </Button>
@@ -321,7 +321,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
                   onClick={handleViewProposal}
                   variant="secondary"
                   loading={fetchingProposal}
-                  icon={<ExternalLink size={13} />}
+                  icon={<ExternalLink />}
                 >
                   {t('pagina_pipe.ver_propuesta')}
                 </Button>
@@ -331,7 +331,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
                 <Button
                   onClick={handleMarkSent}
                   loading={markProposalSent.isPending}
-                  icon={<Send size={13} />}
+                  icon={<Send />}
                 >
                   {t('pipeline.marcar_como_enviada_al_cliente')}
                 </Button>
@@ -373,7 +373,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
                   <Button
                     onClick={handleConvert}
                     loading={convertToProject.isPending}
-                    icon={<ChevronRight size={13} />}
+                    icon={<ChevronRight />}
                   >
                     {t('pagina_pipe.convertir_a_proyecto')}
                   </Button>
@@ -388,7 +388,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
       {showProposal && (
         <Modal open onClose={() => setShowProposal(false)} title={t('pagina_pipe.propuesta_sow')} size="lg">
           {fetchingProposal ? (
-            <div className="pipe-row-3"><Spinner size={28} /></div>
+            <Cargando />
           ) : (
             <pre className="pipe-card-3">
               {proposalData?.proposal_content || t('pagina_pipe.sin_contenido')}
@@ -549,25 +549,25 @@ export default function PipelinePage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Megaphone size={18} />}
+        icon={<Megaphone />}
         title={t('nav.pipeline')}
         subtitle={t('pipeline.subtitle')}
         showListExport={visibles.length > 0}
         exportTargetSelector='[data-export-table="pipeline-list"]'
         exportFilePrefix='pipeline'
-        actions={<Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('pipeline.new_opportunity')}</Button>}
+        actions={<Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('pipeline.new_opportunity')}</Button>}
       />
 
       <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Wallet size={16} />} label={t('pipeline.total_pipeline')} value={fmtCurrency(summary.openValue)} sub={t('pagina_pipe.valor_abierto_sub')} />
-        <KpiCard icon={<Scale size={16} />} label={t('pipeline.weighted_value')} value={fmtCurrency(summary.weightedValue)} />
-        <KpiCard icon={<Briefcase size={16} />} label={t('pagina_pipe.oportunidades_abiertas')} value={summary.openCount} sub={t('pagina_pipe.totales', { length: filtered.length })} />
+        <KpiCard icon={<Wallet />} label={t('pipeline.total_pipeline')} value={fmtCurrency(summary.openValue)} sub={t('pagina_pipe.valor_abierto_sub')} />
+        <KpiCard icon={<Scale />} label={t('pipeline.weighted_value')} value={fmtCurrency(summary.weightedValue)} />
+        <KpiCard icon={<Briefcase />} label={t('pagina_pipe.oportunidades_abiertas')} value={summary.openCount} sub={t('pagina_pipe.totales', { length: filtered.length })} />
         <div className="pipe-kpi-ayuda" title={t('pagina_pipe.win_rate_ayuda')}>
-          <KpiCard icon={<Trophy size={16} />} label={t('pagina_pipe.win_rate')} value={fmtPct(summary.winRate)}
+          <KpiCard icon={<Trophy />} label={t('pagina_pipe.win_rate')} value={fmtPct(summary.winRate)}
             sub={t('pagina_pipe.win_rate_sub', { won: summary.wonCount, lost: summary.lostCount })} />
         </div>
-        <KpiCard icon={<Ban size={16} />} label={t('pagina_pipe.sin_decision')} value={fmtCurrency(summary.cancelledValue)}
+        <KpiCard icon={<Ban />} label={t('pagina_pipe.sin_decision')} value={fmtCurrency(summary.cancelledValue)}
           sub={t('pagina_pipe.sin_decision_sub', { n: summary.cancelledCount })} />
       </div>
 
@@ -595,7 +595,7 @@ export default function PipelinePage() {
             placeholder={false}
             className="pipe-filtros__responsable"
           />
-          <Button variant="secondary" icon={<RotateCcw size={14} />} onClick={() => { setSearch(''); setOwnerFilter(''); setFiltroEstado('all') }}>
+          <Button variant="secondary" icon={<RotateCcw />} onClick={() => { setSearch(''); setOwnerFilter(''); setFiltroEstado('all') }}>
             {t('pagina_pipe.limpiar')}
           </Button>
           <ViewToggle view={vista} onChange={cambiarVista} views={['kanban', 'list']} />
@@ -606,19 +606,19 @@ export default function PipelinePage() {
 
       {isError ? (
         <Card>
-          <EmptyState icon={<AlertTriangle size={28} />} title={t('pipeline.no_se_pudo_cargar_el_pipeline')}
+          <EmptyState icon={<AlertTriangle />} title={t('pipeline.no_se_pudo_cargar_el_pipeline')}
             description={extractErr(error, t('pagina_pipe.error_inesperado'))}
-            action={<Button variant="secondary" icon={<RotateCcw size={14} />} onClick={() => refetch()} loading={isFetching}>{t('pagina_pipe.reintentar')}</Button>} />
+            action={<Button variant="secondary" icon={<RotateCcw />} onClick={() => refetch()} loading={isFetching}>{t('pagina_pipe.reintentar')}</Button>} />
         </Card>
       ) : null}
 
       {!isLoading && !isError && visibles.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<Megaphone size={28} />}
+            icon={<Megaphone />}
             title={t('pipeline.no_hay_oportunidades_visibles')}
             description={data.length === 0 ? t('pagina_pipe.crea_la_primera_oportunidad_para_empezar') : t('pagina_pipe.ajusta_los_filtros_o_crea_una')}
-            action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('pipeline.new_opportunity')}</Button>}
+            action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('pipeline.new_opportunity')}</Button>}
           />
         </Card>
       ) : null}
@@ -641,7 +641,7 @@ export default function PipelinePage() {
               { key: 'expected_close_date', label: t('pagina_pipe.cierre'), render: (_v, o) => fmtDate(o.expected_close_date) },
               { key: 'owner_name', label: t('pagina_pipe.responsable'), render: (_v, o) => o.owner_name || t('pagina_pipe.sin_asignar') },
               { key: 'acciones', label: '', sortable: false, render: (_v, o) => (
-                <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_pipe.eliminar_oportunidad')} onClick={() => handleDelete(o)}><Trash2 size={14} /></IconButton>
+                <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_pipe.eliminar_oportunidad')} onClick={() => handleDelete(o)}><Trash2 /></IconButton>
               ) },
             ]}
           />
@@ -654,7 +654,7 @@ export default function PipelinePage() {
             const opportunities = grouped[stage] || []
             const totalStageRevenue = opportunities.reduce((acc, item) => acc + (item.expected_revenue || 0), 0)
             return (
-              <section key={stage} className="pipe-columna" style={{ '--pipe-color': STAGE_COLORS[stage] } as CSSProperties}>
+              <section key={stage} className="ds-card ds-card--compacto pipe-columna" style={{ '--pipe-color': STAGE_COLORS[stage] } as CSSProperties}>
                 <div className="pipe-columna__cab">
                   <div className="u-min0">
                     <div className="pipe-columna__titulo">{stageLabels[stage] || stage}</div>
@@ -666,15 +666,11 @@ export default function PipelinePage() {
                 </div>
 
                 <div className="pipe-columna__lista">
-                  {opportunities.length === 0 ? (
-                    <div className="pipe-columna__vacia">
-                      {t('pipeline.sin_oportunidades_en_esta_etapa')}
-                    </div>
-                  ) : opportunities.map((opportunity) => {
+                  {opportunities.length === 0 ? <EmptyState compacto title={t('pipeline.sin_oportunidades_en_esta_etapa')} /> : opportunities.map((opportunity) => {
                     const allowedStages = [opportunity.stage, ...(STAGE_TRANSITIONS[opportunity.stage || ''] || [])]
                     const proposalStatus = opportunity.proposal_status || 'none'
                     return (
-                      <Card key={opportunity.id} className="pipe-op">
+                      <Card tamano="compacto" key={opportunity.id} className="pipe-op">
                         <div className="pipe-op__cab">
                           <div className="u-flex1-min0">
                             <div className="pipe-op__nombre">{opportunity.name}</div>
@@ -686,7 +682,7 @@ export default function PipelinePage() {
                               <FileText size={14} />
                             </IconButton>
                             <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_pipe.eliminar_oportunidad')} onClick={() => handleDelete(opportunity)}>
-                              <Trash2 size={14} />
+                              <Trash2 />
                             </IconButton>
                           </div>
                         </div>
@@ -752,14 +748,14 @@ export default function PipelinePage() {
             {camposNueva.de('description') && <div className="u-field-error">{camposNueva.de('description')}</div>}
           </div>
 
-          <div className="u-actions-10">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowCreate(false)}>
               {t('pagina_pipe.cancelar')}
             </Button>
             <Button type="submit" loading={createOpportunity.isPending}>
               {t('pagina_pipe.crear_oportunidad')}
             </Button>
-          </div>
+          </PieDeModal>
         </form>
       </Modal>
 

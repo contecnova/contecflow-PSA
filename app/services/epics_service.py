@@ -297,6 +297,12 @@ def delete_wiki_space(space_id: str, db) -> dict:
 
 # ── Wiki Pages ────────────────────────────────────────────────────────────────
 
+def _al_indice(db, page) -> None:
+    """Gestor documental F4 (30-11-2026): el índice común (fuente `wiki`) la indexa o la retira tras confirmar."""
+    from app.services.conocimiento.eventos import fuente_cambiada
+    fuente_cambiada(db, "wiki", page.id, page.organization_id)
+
+
 def list_wiki_pages(space_id: str, db) -> list:
     pages = (db.query(WikiPage)
              .filter(WikiPage.space_id == space_id, WikiPage.is_active == True)
@@ -324,6 +330,7 @@ def create_wiki_page(space_id: str, title: str, slug: str, content,
         title=title, content=content_json, content_text=content_text,
         change_note="Página creada", created_by=created_by_id,
     ))
+    _al_indice(db, page)
     db.commit(); db.refresh(page)
     return serialize_page_full(page)
 
@@ -356,6 +363,7 @@ def update_wiki_page(page_id: str, title: str, slug: str, content,
     page.sort_order   = sort_order
     page.is_published = is_published
     page.updated_by   = updated_by_id
+    _al_indice(db, page)
     db.commit(); db.refresh(page)
     return serialize_page_full(page)
 
@@ -370,6 +378,7 @@ def cambiar_visibilidad_wiki_page(page_id: str, visibility: str, updated_by_id, 
     if not page: raise error(404, "no_encontrado", detail="Página no encontrada", que="pagina")
     page.visibility = visibility
     page.updated_by = updated_by_id
+    _al_indice(db, page)
     db.commit(); db.refresh(page)
     return serialize_page(page)
 
@@ -381,6 +390,7 @@ def delete_wiki_page(page_id: str, db) -> dict:
     if kids:
         raise error(400, "pagina_con_subpaginas", n=kids)
     page.is_active = False
+    _al_indice(db, page)
     db.commit()
     return {"ok": True, "message": "Pagina wiki eliminada correctamente"}
 
@@ -411,6 +421,7 @@ def restore_wiki_version(page_id: str, version_num: int, restored_by_id, db) -> 
     ))
     page.title = ver.title; page.content = ver.content
     page.content_text = ver.content_text; page.updated_by = restored_by_id
+    _al_indice(db, page)
     db.commit()
     return {"restored": True, "new_version": last_v + 1}
 

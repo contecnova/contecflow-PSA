@@ -51,7 +51,6 @@ def test_no_hay_otro_validador_ssrf():
 #: (docs/seguridad/entrada_y_salida.md, «Salidas que quedan»).
 _SALIDAS_REVISADAS = {
     "core/outbound_url.py",                      # el propio guardia
-    "services/conectores/anfitrion.py",          # `httpx` es la salida segura (_SalidaSegura)
     "services/bi_o365_service.py", "services/m365_bi_embed_service.py", "services/m365_service.py",
     "services/collaboration/_integrations.py", "services/collaboration/_integrations_clients.py",
     "services/collaboration/_transcription.py", "services/exchange_rate_service.py",
@@ -219,7 +218,7 @@ def test_el_worker_solo_ejecuta_la_lista_blanca():
 
 def test_las_exportaciones_neutralizan_formulas():
     from app.core.celdas_seguras import neutralizar_formula
-    from app.services.exportador_tabular import _csv, _xlsx
+    from app.services.analitica.salida.exportar import _csv, _xlsx
     assert neutralizar_formula('=HYPERLINK("http://x")') == '\'=HYPERLINK("http://x")'
     assert neutralizar_formula(-5) == -5 and neutralizar_formula("Juan") == "Juan"
     assert b"'=1+1" in _csv(["a"], [["=1+1"]])

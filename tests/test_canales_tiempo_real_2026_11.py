@@ -175,7 +175,8 @@ def test_respuesta_en_hilo_entra_como_comentario_con_su_autor_y_adjunto(client, 
     db.expire_all()
     c = db.query(TicketComment).filter(TicketComment.ticket_id == t.id, TicketComment.body.like("Adjunto la captura%")).one()
     assert c.is_public and c.author_user_id == admin.id
-    doc = db.query(Document).filter(Document.ticket_id == t.id).one()
+    from app.services.documentos.enlaces import de_la_ficha   # F5 (§27.6): sin `Document.ticket_id`
+    doc = db.query(Document).filter(de_la_ficha("ticket", t.id)).one()
     assert doc.title == "captura.png"
     descarga = [x for x in red.llamadas if "files.slack.com" in x["url"]][0]
     assert descarga["headers"]["Authorization"] == "Bearer xoxb-1"
@@ -303,7 +304,8 @@ def test_whatsapp_imagen_se_guarda_y_virus_se_rechaza(client, admin_token, db, r
                       "document": {"id": "MEDIA-VIRUS", "mime_type": "text/plain", "filename": "x.txt"}})
     db.expire_all()
     conv = db.query(ChannelConversation).filter(ChannelConversation.channel == "whatsapp").one()
-    docs = db.query(Document).filter(Document.ticket_id == conv.ticket_id).all()
+    from app.services.documentos.enlaces import de_la_ficha   # F5 (§27.6): sin `Document.ticket_id`
+    docs = db.query(Document).filter(de_la_ficha("ticket", conv.ticket_id)).all()
     assert len(docs) == 1 and docs[0].title.endswith(".png")
     imagen = db.query(ChannelMessage).filter(ChannelMessage.external_message_id == "wamid.I").one()
     assert imagen.attachment_document_id == docs[0].id and imagen.body.startswith("Pantallazo")

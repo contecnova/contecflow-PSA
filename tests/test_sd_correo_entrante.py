@@ -143,7 +143,8 @@ def test_un_correo_mime_con_adjunto_guarda_el_documento(db, contacto, monkeypatc
     db.query(User).filter(User.id == "admin-test-id").update({"organization_id": ORG})
     db.commit()
     r = _procesar(db, correo)
-    doc = db.query(Document).filter(Document.ticket_id == r.ticket_id).one()
+    from app.services.documentos.enlaces import de_la_ficha   # F5 (§27.6): sin `Document.ticket_id`
+    doc = db.query(Document).filter(de_la_ficha("ticket", r.ticket_id)).one()
     assert doc.title == "error.png" and doc.created_by is not None
 
 

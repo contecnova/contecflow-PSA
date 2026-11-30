@@ -1,0 +1,1760 @@
+# Métricas de SERIE del catálogo único: las 133 de las alertas inteligentes (F5 del motor analítico,
+# 29-11-2026; docs/MOTOR_ANALITICO.md §14).
+#
+# Cada una es la serie mensual (24 meses) que evalúan las alertas. Entran en el catálogo del motor por
+# empresa como `calculada` con clave `serie_<clave>` (dos claves coinciden con métricas de informe:
+# `invoice_overdue_amount` y `tasks_overdue`, de ahí el prefijo) y handler `serie_<clave>`
+# (`app/services/metrics/series_de_alertas.py`, que llama al MISMO resolutor que las alertas: misma
+# cifra en alertas, motor, BI y Nexus). Las reglas de alerta guardadas con la clave sin prefijo siguen
+# valiendo. Este fichero sustituye al diccionario `SUPPORTED_METRICS` de `bi_smart_alerts/constants.py`
+# (que ahora se lee de aquí) y a los textos en/zh que solo tenía el frontend (`catalogo_metrica_bi`).
+#
+# `alerta`: la clave de la alerta (sin prefijo). `capacidad_requerida`: datos salariales.
+# Subir `version` cuando cambie una definición.
+version: 1
+
+metricas:
+  - clave: serie_revenue
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_revenue
+    alerta: revenue
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Ingresos mensuales", en: "Monthly revenue", zh: "月度收入"}
+    descripcion:
+      es: "Serie mensual de: Ingresos mensuales"
+      en: "Monthly series of: Monthly revenue"
+      zh: "月度序列：月度收入"
+
+  - clave: serie_cost
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_cost
+    alerta: cost
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Costes mensuales", en: "Monthly costs", zh: "月度成本"}
+    descripcion:
+      es: "Serie mensual de: Costes mensuales"
+      en: "Monthly series of: Monthly costs"
+      zh: "月度序列：月度成本"
+
+  - clave: serie_margin
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_margin
+    alerta: margin
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Margen bruto", en: "Gross margin", zh: "毛利"}
+    descripcion:
+      es: "Serie mensual de: Margen bruto"
+      en: "Monthly series of: Gross margin"
+      zh: "月度序列：毛利"
+
+  - clave: serie_margin_pct
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_margin_pct
+    alerta: margin_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "% Margen bruto", en: "Gross margin %", zh: "毛利率"}
+    descripcion:
+      es: "Serie mensual de: % Margen bruto"
+      en: "Monthly series of: Gross margin %"
+      zh: "月度序列：毛利率"
+
+  - clave: serie_budget_used_pct
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_budget_used_pct
+    alerta: budget_used_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "% Presupuesto consumido", en: "Budget consumed %", zh: "预算消耗率"}
+    descripcion:
+      es: "Serie mensual de: % Presupuesto consumido"
+      en: "Monthly series of: Budget consumed %"
+      zh: "月度序列：预算消耗率"
+
+  - clave: serie_invoice_overdue_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoice_overdue_count
+    alerta: invoice_overdue_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Facturas vencidas (nº)", en: "Overdue invoices (no.)", zh: "逾期发票（数量）"}
+    descripcion:
+      es: "Serie mensual de: Facturas vencidas (nº)"
+      en: "Monthly series of: Overdue invoices (no.)"
+      zh: "月度序列：逾期发票（数量）"
+
+  - clave: serie_invoice_overdue_amount
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoice_overdue_amount
+    alerta: invoice_overdue_amount
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Facturas vencidas (¤)", en: "Overdue invoices (¤)", zh: "逾期发票（¤）"}
+    descripcion:
+      es: "Serie mensual de: Facturas vencidas (¤)"
+      en: "Monthly series of: Overdue invoices (¤)"
+      zh: "月度序列：逾期发票（¤）"
+
+  - clave: serie_invoices_draft_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoices_draft_count
+    alerta: invoices_draft_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Facturas en borrador (nº)", en: "Draft invoices (no.)", zh: "草稿发票（数量）"}
+    descripcion:
+      es: "Serie mensual de: Facturas en borrador (nº)"
+      en: "Monthly series of: Draft invoices (no.)"
+      zh: "月度序列：草稿发票（数量）"
+
+  - clave: serie_invoices_sent_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoices_sent_count
+    alerta: invoices_sent_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Facturas enviadas (nº)", en: "Sent invoices (no.)", zh: "已发送发票（数量）"}
+    descripcion:
+      es: "Serie mensual de: Facturas enviadas (nº)"
+      en: "Monthly series of: Sent invoices (no.)"
+      zh: "月度序列：已发送发票（数量）"
+
+  - clave: serie_invoices_paid_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoices_paid_count
+    alerta: invoices_paid_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Facturas pagadas (nº)", en: "Paid invoices (no.)", zh: "已付款发票（数量）"}
+    descripcion:
+      es: "Serie mensual de: Facturas pagadas (nº)"
+      en: "Monthly series of: Paid invoices (no.)"
+      zh: "月度序列：已付款发票（数量）"
+
+  - clave: serie_invoices_paid_total
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoices_paid_total
+    alerta: invoices_paid_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Importe facturas pagadas (¤)", en: "Paid invoices amount (¤)", zh: "已付款发票金额（¤）"}
+    descripcion:
+      es: "Serie mensual de: Importe facturas pagadas (¤)"
+      en: "Monthly series of: Paid invoices amount (¤)"
+      zh: "月度序列：已付款发票金额（¤）"
+
+  - clave: serie_invoice_days_to_pay_avg
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_invoice_days_to_pay_avg
+    alerta: invoice_days_to_pay_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Días promedio al cobro", en: "Average days to collection", zh: "平均回款天数"}
+    descripcion:
+      es: "Serie mensual de: Días promedio al cobro"
+      en: "Monthly series of: Average days to collection"
+      zh: "月度序列：平均回款天数"
+
+  - clave: serie_expense_total
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expense_total
+    alerta: expense_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos mensuales (¤)", en: "Monthly expenses (¤)", zh: "月度费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos mensuales (¤)"
+      en: "Monthly series of: Monthly expenses (¤)"
+      zh: "月度序列：月度费用（¤）"
+
+  - clave: serie_expenses_travel
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_travel
+    alerta: expenses_travel
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos de viaje (¤)", en: "Travel expenses (¤)", zh: "差旅费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos de viaje (¤)"
+      en: "Monthly series of: Travel expenses (¤)"
+      zh: "月度序列：差旅费用（¤）"
+
+  - clave: serie_expenses_software
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_software
+    alerta: expenses_software
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos software (¤)", en: "Software expenses (¤)", zh: "软件费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos software (¤)"
+      en: "Monthly series of: Software expenses (¤)"
+      zh: "月度序列：软件费用（¤）"
+
+  - clave: serie_expenses_hardware
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_hardware
+    alerta: expenses_hardware
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos hardware (¤)", en: "Hardware expenses (¤)", zh: "硬件费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos hardware (¤)"
+      en: "Monthly series of: Hardware expenses (¤)"
+      zh: "月度序列：硬件费用（¤）"
+
+  - clave: serie_expenses_subcontract
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_subcontract
+    alerta: expenses_subcontract
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos subcontratación (¤)", en: "Subcontracting expenses (¤)", zh: "分包费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos subcontratación (¤)"
+      en: "Monthly series of: Subcontracting expenses (¤)"
+      zh: "月度序列：分包费用（¤）"
+
+  - clave: serie_expenses_training_exp
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_training_exp
+    alerta: expenses_training_exp
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos formación (¤)", en: "Training expenses (¤)", zh: "培训费用（¤）"}
+    descripcion:
+      es: "Serie mensual de: Gastos formación (¤)"
+      en: "Monthly series of: Training expenses (¤)"
+      zh: "月度序列：培训费用（¤）"
+
+  - clave: serie_expenses_draft_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_draft_count
+    alerta: expenses_draft_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos borrador (nº)", en: "Draft expenses (no.)", zh: "草稿费用（数量）"}
+    descripcion:
+      es: "Serie mensual de: Gastos borrador (nº)"
+      en: "Monthly series of: Draft expenses (no.)"
+      zh: "月度序列：草稿费用（数量）"
+
+  - clave: serie_expenses_submitted_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_submitted_count
+    alerta: expenses_submitted_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos submitted (nº)", en: "Submitted expenses (no.)", zh: "已提交费用（数量）"}
+    descripcion:
+      es: "Serie mensual de: Gastos submitted (nº)"
+      en: "Monthly series of: Submitted expenses (no.)"
+      zh: "月度序列：已提交费用（数量）"
+
+  - clave: serie_expenses_approved_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_approved_count
+    alerta: expenses_approved_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos aprobados (nº)", en: "Approved expenses (no.)", zh: "已批准费用（数量）"}
+    descripcion:
+      es: "Serie mensual de: Gastos aprobados (nº)"
+      en: "Monthly series of: Approved expenses (no.)"
+      zh: "月度序列：已批准费用（数量）"
+
+  - clave: serie_expenses_rejected_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_expenses_rejected_count
+    alerta: expenses_rejected_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Gastos rechazados (nº)", en: "Rejected expenses (no.)", zh: "已驳回费用（数量）"}
+    descripcion:
+      es: "Serie mensual de: Gastos rechazados (nº)"
+      en: "Monthly series of: Rejected expenses (no.)"
+      zh: "月度序列：已驳回费用（数量）"
+
+  - clave: serie_imputations_approved_hours
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_imputations_approved_hours
+    alerta: imputations_approved_hours
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Horas imputadas aprobadas", en: "Approved logged hours", zh: "已批准的登记工时"}
+    descripcion:
+      es: "Serie mensual de: Horas imputadas aprobadas"
+      en: "Monthly series of: Approved logged hours"
+      zh: "月度序列：已批准的登记工时"
+
+  - clave: serie_imputations_invoiced_count
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_imputations_invoiced_count
+    alerta: imputations_invoiced_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Imputaciones facturadas (nº)", en: "Invoiced time entries (no.)", zh: "已开票工时记录（数量）"}
+    descripcion:
+      es: "Serie mensual de: Imputaciones facturadas (nº)"
+      en: "Monthly series of: Invoiced time entries (no.)"
+      zh: "月度序列：已开票工时记录（数量）"
+
+  - clave: serie_imputations_cost_total
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_imputations_cost_total
+    alerta: imputations_cost_total
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste imputaciones (¤)", en: "Time entries cost (¤)", zh: "工时记录成本（¤）"}
+    descripcion:
+      es: "Serie mensual de: Coste imputaciones (¤)"
+      en: "Monthly series of: Time entries cost (¤)"
+      zh: "月度序列：工时记录成本（¤）"
+
+  - clave: serie_hourly_rate_avg
+    tipo: calculada
+    categoria: finanzas
+    handler: serie_hourly_rate_avg
+    alerta: hourly_rate_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Tarifa horaria media (¤/h)", en: "Average hourly rate (¤/h)", zh: "平均小时费率（¤/小时）"}
+    descripcion:
+      es: "Serie mensual de: Tarifa horaria media (¤/h)"
+      en: "Monthly series of: Average hourly rate (¤/h)"
+      zh: "月度序列：平均小时费率（¤/小时）"
+
+  - clave: serie_cost_profile_avg_per_hour
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_avg_per_hour
+    alerta: cost_profile_avg_per_hour
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora medio org (perfiles)", en: "Organisation average cost per hour (profiles)", zh: "组织平均每小时成本（档案）"}
+    descripcion:
+      es: "Serie mensual de: Coste/hora medio org (perfiles)"
+      en: "Monthly series of: Organisation average cost per hour (profiles)"
+      zh: "月度序列：组织平均每小时成本（档案）"
+
+  - clave: serie_cost_profile_max_per_hour
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_max_per_hour
+    alerta: cost_profile_max_per_hour
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora máximo (perfiles)", en: "Maximum cost per hour (profiles)", zh: "最高每小时成本（档案）"}
+    descripcion:
+      es: "Serie mensual de: Coste/hora máximo (perfiles)"
+      en: "Monthly series of: Maximum cost per hour (profiles)"
+      zh: "月度序列：最高每小时成本（档案）"
+
+  - clave: serie_cost_profile_p95_per_hour
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_p95_per_hour
+    alerta: cost_profile_p95_per_hour
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora P95 (perfiles)", en: "Cost per hour P95 (profiles)", zh: "每小时成本 P95（档案）"}
+    descripcion:
+      es: "Serie mensual de: Coste/hora P95 (perfiles)"
+      en: "Monthly series of: Cost per hour P95 (profiles)"
+      zh: "月度序列：每小时成本 P95（档案）"
+
+  - clave: serie_cost_profile_dept_max_per_hour
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_dept_max_per_hour
+    alerta: cost_profile_dept_max_per_hour
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora máximo por departamento", en: "Maximum cost per hour by department", zh: "按部门的最高每小时成本"}
+    descripcion:
+      es: "Serie mensual de: Coste/hora máximo por departamento"
+      en: "Monthly series of: Maximum cost per hour by department"
+      zh: "月度序列：按部门的最高每小时成本"
+
+  - clave: serie_cost_profile_country_max_per_hour
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_country_max_per_hour
+    alerta: cost_profile_country_max_per_hour
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste/hora máximo por país", en: "Maximum cost per hour by country", zh: "按国家的最高每小时成本"}
+    descripcion:
+      es: "Serie mensual de: Coste/hora máximo por país"
+      en: "Monthly series of: Maximum cost per hour by country"
+      zh: "月度序列：按国家的最高每小时成本"
+
+  - clave: serie_cost_profile_total_annual
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_total_annual
+    alerta: cost_profile_total_annual
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste empresa anual total (¤)", en: "Total annual employer cost (¤)", zh: "年度用工成本合计（¤）"}
+    descripcion:
+      es: "Serie mensual de: Coste empresa anual total (¤)"
+      en: "Monthly series of: Total annual employer cost (¤)"
+      zh: "月度序列：年度用工成本合计（¤）"
+
+  - clave: serie_cost_profile_top_person_annual
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_top_person_annual
+    alerta: cost_profile_top_person_annual
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste anual mayor — persona top (¤)", en: "Highest annual cost — top person (¤)", zh: "最高年度成本 — 个人之首（¤）"}
+    descripcion:
+      es: "Serie mensual de: Coste anual mayor — persona top (¤)"
+      en: "Monthly series of: Highest annual cost — top person (¤)"
+      zh: "月度序列：最高年度成本 — 个人之首（¤）"
+
+  - clave: serie_cost_profile_top_country_annual
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_top_country_annual
+    alerta: cost_profile_top_country_annual
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste anual mayor — país top (¤)", en: "Highest annual cost — top country (¤)", zh: "最高年度成本 — 国家之首（¤）"}
+    descripcion:
+      es: "Serie mensual de: Coste anual mayor — país top (¤)"
+      en: "Monthly series of: Highest annual cost — top country (¤)"
+      zh: "月度序列：最高年度成本 — 国家之首（¤）"
+
+  - clave: serie_cost_profile_users_with
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_users_with
+    alerta: cost_profile_users_with
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Personas con perfil de coste (nº)", en: "People with a cost profile (no.)", zh: "有成本档案的人员（数量）"}
+    descripcion:
+      es: "Serie mensual de: Personas con perfil de coste (nº)"
+      en: "Monthly series of: People with a cost profile (no.)"
+      zh: "月度序列：有成本档案的人员（数量）"
+
+  - clave: serie_cost_profile_users_legacy
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_users_legacy
+    alerta: cost_profile_users_legacy
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Personas sólo con tarifa legacy (nº)", en: "People with legacy rate only (no.)", zh: "仅有旧版费率的人员（数量）"}
+    descripcion:
+      es: "Serie mensual de: Personas sólo con tarifa legacy (nº)"
+      en: "Monthly series of: People with legacy rate only (no.)"
+      zh: "月度序列：仅有旧版费率的人员（数量）"
+
+  - clave: serie_cost_profile_users_missing
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_users_missing
+    alerta: cost_profile_users_missing
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Personas sin datos de coste (nº)", en: "People with no cost data (no.)", zh: "无成本数据的人员（数量）"}
+    descripcion:
+      es: "Serie mensual de: Personas sin datos de coste (nº)"
+      en: "Monthly series of: People with no cost data (no.)"
+      zh: "月度序列：无成本数据的人员（数量）"
+
+  - clave: serie_cost_profile_employer_pct_avg
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_employer_pct_avg
+    alerta: cost_profile_employer_pct_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "% Coste empresa medio (países)", en: "Average employer cost % (countries)", zh: "平均用工成本占比（国家）"}
+    descripcion:
+      es: "Serie mensual de: % Coste empresa medio (países)"
+      en: "Monthly series of: Average employer cost % (countries)"
+      zh: "月度序列：平均用工成本占比（国家）"
+
+  - clave: serie_cost_profile_employer_pct_max
+    tipo: calculada
+    categoria: costes
+    handler: serie_cost_profile_employer_pct_max
+    alerta: cost_profile_employer_pct_max
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "% Coste empresa máximo (países)", en: "Maximum employer cost % (countries)", zh: "最高用工成本占比（国家）"}
+    descripcion:
+      es: "Serie mensual de: % Coste empresa máximo (países)"
+      en: "Monthly series of: Maximum employer cost % (countries)"
+      zh: "月度序列：最高用工成本占比（国家）"
+
+  - clave: serie_utilization
+    tipo: calculada
+    categoria: recursos
+    handler: serie_utilization
+    alerta: utilization
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Utilización del equipo (%)", en: "Team utilisation (%)", zh: "团队利用率（%）"}
+    descripcion:
+      es: "Serie mensual de: Utilización del equipo (%)"
+      en: "Monthly series of: Team utilisation (%)"
+      zh: "月度序列：团队利用率（%）"
+
+  - clave: serie_billable_pct
+    tipo: calculada
+    categoria: recursos
+    handler: serie_billable_pct
+    alerta: billable_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "% Horas facturables", en: "Billable hours %", zh: "计费工时占比"}
+    descripcion:
+      es: "Serie mensual de: % Horas facturables"
+      en: "Monthly series of: Billable hours %"
+      zh: "月度序列：计费工时占比"
+
+  - clave: serie_hours_logged
+    tipo: calculada
+    categoria: recursos
+    handler: serie_hours_logged
+    alerta: hours_logged
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Horas imputadas", en: "Logged hours", zh: "已登记工时"}
+    descripcion:
+      es: "Serie mensual de: Horas imputadas"
+      en: "Monthly series of: Logged hours"
+      zh: "月度序列：已登记工时"
+
+  - clave: serie_hours_billable
+    tipo: calculada
+    categoria: recursos
+    handler: serie_hours_billable
+    alerta: hours_billable
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Horas facturables", en: "Billable hours", zh: "计费工时"}
+    descripcion:
+      es: "Serie mensual de: Horas facturables"
+      en: "Monthly series of: Billable hours"
+      zh: "月度序列：计费工时"
+
+  - clave: serie_overloaded_users
+    tipo: calculada
+    categoria: recursos
+    handler: serie_overloaded_users
+    alerta: overloaded_users
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Personas en sobrecarga (nº)", en: "Overloaded people (no.)", zh: "超负荷人员（数量）"}
+    descripcion:
+      es: "Serie mensual de: Personas en sobrecarga (nº)"
+      en: "Monthly series of: Overloaded people (no.)"
+      zh: "月度序列：超负荷人员（数量）"
+
+  - clave: serie_avg_user_load_pct
+    tipo: calculada
+    categoria: recursos
+    handler: serie_avg_user_load_pct
+    alerta: avg_user_load_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Carga media del equipo (%)", en: "Average team load (%)", zh: "团队平均负荷（%）"}
+    descripcion:
+      es: "Serie mensual de: Carga media del equipo (%)"
+      en: "Monthly series of: Average team load (%)"
+      zh: "月度序列：团队平均负荷（%）"
+
+  - clave: serie_users_at_capacity
+    tipo: calculada
+    categoria: recursos
+    handler: serie_users_at_capacity
+    alerta: users_at_capacity
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Personas entre 80–100% carga", en: "People at 80–100% load", zh: "负荷 80–100% 的人员"}
+    descripcion:
+      es: "Serie mensual de: Personas entre 80–100% carga"
+      en: "Monthly series of: People at 80–100% load"
+      zh: "月度序列：负荷 80–100% 的人员"
+
+  - clave: serie_users_underutilized
+    tipo: calculada
+    categoria: recursos
+    handler: serie_users_underutilized
+    alerta: users_underutilized
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Personas < 50% carga", en: "People under 50% load", zh: "负荷低于 50% 的人员"}
+    descripcion:
+      es: "Serie mensual de: Personas < 50% carga"
+      en: "Monthly series of: People under 50% load"
+      zh: "月度序列：负荷低于 50% 的人员"
+
+  - clave: serie_snapshot_billable_pct
+    tipo: calculada
+    categoria: recursos
+    handler: serie_snapshot_billable_pct
+    alerta: snapshot_billable_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "% Facturables (snapshot histórico)", en: "Billable % (historical snapshot)", zh: "计费占比（历史快照）"}
+    descripcion:
+      es: "Serie mensual de: % Facturables (snapshot histórico)"
+      en: "Monthly series of: Billable % (historical snapshot)"
+      zh: "月度序列：计费占比（历史快照）"
+
+  - clave: serie_pending_timesheets
+    tipo: calculada
+    categoria: recursos
+    handler: serie_pending_timesheets
+    alerta: pending_timesheets
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Timesheets pendientes (nº)", en: "Pending timesheets (no.)", zh: "待处理工时单（数量）"}
+    descripcion:
+      es: "Serie mensual de: Timesheets pendientes (nº)"
+      en: "Monthly series of: Pending timesheets (no.)"
+      zh: "月度序列：待处理工时单（数量）"
+
+  - clave: serie_timesheets_draft_count
+    tipo: calculada
+    categoria: recursos
+    handler: serie_timesheets_draft_count
+    alerta: timesheets_draft_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Timesheets borrador (nº)", en: "Draft timesheets (no.)", zh: "草稿工时单（数量）"}
+    descripcion:
+      es: "Serie mensual de: Timesheets borrador (nº)"
+      en: "Monthly series of: Draft timesheets (no.)"
+      zh: "月度序列：草稿工时单（数量）"
+
+  - clave: serie_timesheets_submitted_count
+    tipo: calculada
+    categoria: recursos
+    handler: serie_timesheets_submitted_count
+    alerta: timesheets_submitted_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Timesheets submitted (nº)", en: "Submitted timesheets (no.)", zh: "已提交工时单（数量）"}
+    descripcion:
+      es: "Serie mensual de: Timesheets submitted (nº)"
+      en: "Monthly series of: Submitted timesheets (no.)"
+      zh: "月度序列：已提交工时单（数量）"
+
+  - clave: serie_timesheets_rejected_count
+    tipo: calculada
+    categoria: recursos
+    handler: serie_timesheets_rejected_count
+    alerta: timesheets_rejected_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Timesheets rechazados (nº)", en: "Rejected timesheets (no.)", zh: "已驳回工时单（数量）"}
+    descripcion:
+      es: "Serie mensual de: Timesheets rechazados (nº)"
+      en: "Monthly series of: Rejected timesheets (no.)"
+      zh: "月度序列：已驳回工时单（数量）"
+
+  - clave: serie_timesheet_cost_total
+    tipo: calculada
+    categoria: recursos
+    handler: serie_timesheet_cost_total
+    alerta: timesheet_cost_total
+    grano: month
+    grafico_defecto: timeseries_line
+    capacidad_requerida: costes.ver
+    etiqueta: {es: "Coste timesheets (¤)", en: "Timesheets cost (¤)", zh: "工时单成本（¤）"}
+    descripcion:
+      es: "Serie mensual de: Coste timesheets (¤)"
+      en: "Monthly series of: Timesheets cost (¤)"
+      zh: "月度序列：工时单成本（¤）"
+
+  - clave: serie_timesheet_avg_hours
+    tipo: calculada
+    categoria: recursos
+    handler: serie_timesheet_avg_hours
+    alerta: timesheet_avg_hours
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Horas media por timesheet", en: "Average hours per timesheet", zh: "每张工时单平均工时"}
+    descripcion:
+      es: "Serie mensual de: Horas media por timesheet"
+      en: "Monthly series of: Average hours per timesheet"
+      zh: "月度序列：每张工时单平均工时"
+
+  - clave: serie_absence_days
+    tipo: calculada
+    categoria: recursos
+    handler: serie_absence_days
+    alerta: absence_days
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Días de ausencia totales", en: "Total absence days", zh: "缺勤天数合计"}
+    descripcion:
+      es: "Serie mensual de: Días de ausencia totales"
+      en: "Monthly series of: Total absence days"
+      zh: "月度序列：缺勤天数合计"
+
+  - clave: serie_absence_vacation_days
+    tipo: calculada
+    categoria: recursos
+    handler: serie_absence_vacation_days
+    alerta: absence_vacation_days
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Días de vacaciones", en: "Vacation days", zh: "休假天数"}
+    descripcion:
+      es: "Serie mensual de: Días de vacaciones"
+      en: "Monthly series of: Vacation days"
+      zh: "月度序列：休假天数"
+
+  - clave: serie_absence_sick_days
+    tipo: calculada
+    categoria: recursos
+    handler: serie_absence_sick_days
+    alerta: absence_sick_days
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Días de baja médica", en: "Sick leave days", zh: "病假天数"}
+    descripcion:
+      es: "Serie mensual de: Días de baja médica"
+      en: "Monthly series of: Sick leave days"
+      zh: "月度序列：病假天数"
+
+  - clave: serie_absence_training_days
+    tipo: calculada
+    categoria: recursos
+    handler: serie_absence_training_days
+    alerta: absence_training_days
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Días de formación", en: "Training days", zh: "培训天数"}
+    descripcion:
+      es: "Serie mensual de: Días de formación"
+      en: "Monthly series of: Training days"
+      zh: "月度序列：培训天数"
+
+  - clave: serie_absence_pending_count
+    tipo: calculada
+    categoria: recursos
+    handler: serie_absence_pending_count
+    alerta: absence_pending_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Ausencias pendientes de aprobación", en: "Absences pending approval", zh: "待审批缺勤"}
+    descripcion:
+      es: "Serie mensual de: Ausencias pendientes de aprobación"
+      en: "Monthly series of: Absences pending approval"
+      zh: "月度序列：待审批缺勤"
+
+  - clave: serie_certified_users_count
+    tipo: calculada
+    categoria: recursos
+    handler: serie_certified_users_count
+    alerta: certified_users_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Personas certificadas (nº)", en: "Certified people (no.)", zh: "已认证人员（数量）"}
+    descripcion:
+      es: "Serie mensual de: Personas certificadas (nº)"
+      en: "Monthly series of: Certified people (no.)"
+      zh: "月度序列：已认证人员（数量）"
+
+  - clave: serie_resource_alerts_overload
+    tipo: calculada
+    categoria: recursos
+    handler: serie_resource_alerts_overload
+    alerta: resource_alerts_overload
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Alertas sobrecarga sin resolver", en: "Unresolved overload alerts", zh: "未解决的超负荷告警"}
+    descripcion:
+      es: "Serie mensual de: Alertas sobrecarga sin resolver"
+      en: "Monthly series of: Unresolved overload alerts"
+      zh: "月度序列：未解决的超负荷告警"
+
+  - clave: serie_resource_alerts_skill_gap
+    tipo: calculada
+    categoria: recursos
+    handler: serie_resource_alerts_skill_gap
+    alerta: resource_alerts_skill_gap
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Alertas brecha de skills", en: "Skill gap alerts", zh: "技能缺口告警"}
+    descripcion:
+      es: "Serie mensual de: Alertas brecha de skills"
+      en: "Monthly series of: Skill gap alerts"
+      zh: "月度序列：技能缺口告警"
+
+  - clave: serie_active_projects
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_active_projects
+    alerta: active_projects
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos activos", en: "Active projects", zh: "进行中项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos activos"
+      en: "Monthly series of: Active projects"
+      zh: "月度序列：进行中项目"
+
+  - clave: serie_projects_at_risk
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_at_risk
+    alerta: projects_at_risk
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos en riesgo", en: "Projects at risk", zh: "有风险项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos en riesgo"
+      en: "Monthly series of: Projects at risk"
+      zh: "月度序列：有风险项目"
+
+  - clave: serie_projects_over_budget
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_over_budget
+    alerta: projects_over_budget
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos sobre presupuesto", en: "Projects over budget", zh: "超预算项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos sobre presupuesto"
+      en: "Monthly series of: Projects over budget"
+      zh: "月度序列：超预算项目"
+
+  - clave: serie_projects_overdue
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_overdue
+    alerta: projects_overdue
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos fuera de plazo", en: "Projects past deadline", zh: "逾期项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos fuera de plazo"
+      en: "Monthly series of: Projects past deadline"
+      zh: "月度序列：逾期项目"
+
+  - clave: serie_projects_on_hold
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_on_hold
+    alerta: projects_on_hold
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos en pausa", en: "Projects on hold", zh: "暂停项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos en pausa"
+      en: "Monthly series of: Projects on hold"
+      zh: "月度序列：暂停项目"
+
+  - clave: serie_projects_cancelled
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_cancelled
+    alerta: projects_cancelled
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos cancelados", en: "Cancelled projects", zh: "已取消项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos cancelados"
+      en: "Monthly series of: Cancelled projects"
+      zh: "月度序列：已取消项目"
+
+  - clave: serie_projects_completed_count
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_projects_completed_count
+    alerta: projects_completed_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Proyectos completados", en: "Completed projects", zh: "已完成项目"}
+    descripcion:
+      es: "Serie mensual de: Proyectos completados"
+      en: "Monthly series of: Completed projects"
+      zh: "月度序列：已完成项目"
+
+  - clave: serie_milestones_overdue
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_milestones_overdue
+    alerta: milestones_overdue
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Hitos vencidos", en: "Overdue milestones", zh: "逾期里程碑"}
+    descripcion:
+      es: "Serie mensual de: Hitos vencidos"
+      en: "Monthly series of: Overdue milestones"
+      zh: "月度序列：逾期里程碑"
+
+  - clave: serie_milestones_pending
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_milestones_pending
+    alerta: milestones_pending
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Hitos pendientes (nº)", en: "Pending milestones (no.)", zh: "待处理里程碑（数量）"}
+    descripcion:
+      es: "Serie mensual de: Hitos pendientes (nº)"
+      en: "Monthly series of: Pending milestones (no.)"
+      zh: "月度序列：待处理里程碑（数量）"
+
+  - clave: serie_milestones_completed
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_milestones_completed
+    alerta: milestones_completed
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Hitos completados (nº)", en: "Completed milestones (no.)", zh: "已完成里程碑（数量）"}
+    descripcion:
+      es: "Serie mensual de: Hitos completados (nº)"
+      en: "Monthly series of: Completed milestones (no.)"
+      zh: "月度序列：已完成里程碑（数量）"
+
+  - clave: serie_milestones_invoiced
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_milestones_invoiced
+    alerta: milestones_invoiced
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Hitos facturados (nº)", en: "Invoiced milestones (no.)", zh: "已开票里程碑（数量）"}
+    descripcion:
+      es: "Serie mensual de: Hitos facturados (nº)"
+      en: "Monthly series of: Invoiced milestones (no.)"
+      zh: "月度序列：已开票里程碑（数量）"
+
+  - clave: serie_milestones_pending_approval
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_milestones_pending_approval
+    alerta: milestones_pending_approval
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Hitos en aprobación (nº)", en: "Milestones in approval (no.)", zh: "审批中的里程碑（数量）"}
+    descripcion:
+      es: "Serie mensual de: Hitos en aprobación (nº)"
+      en: "Monthly series of: Milestones in approval (no.)"
+      zh: "月度序列：审批中的里程碑（数量）"
+
+  - clave: serie_deliverables_in_progress
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_deliverables_in_progress
+    alerta: deliverables_in_progress
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Entregables en progreso", en: "Deliverables in progress", zh: "进行中的交付物"}
+    descripcion:
+      es: "Serie mensual de: Entregables en progreso"
+      en: "Monthly series of: Deliverables in progress"
+      zh: "月度序列：进行中的交付物"
+
+  - clave: serie_deliverables_in_review
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_deliverables_in_review
+    alerta: deliverables_in_review
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Entregables en revisión", en: "Deliverables in review", zh: "评审中的交付物"}
+    descripcion:
+      es: "Serie mensual de: Entregables en revisión"
+      en: "Monthly series of: Deliverables in review"
+      zh: "月度序列：评审中的交付物"
+
+  - clave: serie_deliverables_accepted
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_deliverables_accepted
+    alerta: deliverables_accepted
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Entregables aceptados", en: "Accepted deliverables", zh: "已验收的交付物"}
+    descripcion:
+      es: "Serie mensual de: Entregables aceptados"
+      en: "Monthly series of: Accepted deliverables"
+      zh: "月度序列：已验收的交付物"
+
+  - clave: serie_deliverables_rejected
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_deliverables_rejected
+    alerta: deliverables_rejected
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Entregables rechazados", en: "Rejected deliverables", zh: "已驳回的交付物"}
+    descripcion:
+      es: "Serie mensual de: Entregables rechazados"
+      en: "Monthly series of: Rejected deliverables"
+      zh: "月度序列：已驳回的交付物"
+
+  - clave: serie_change_requests_total
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_change_requests_total
+    alerta: change_requests_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Solicitudes de cambio (nº)", en: "Change requests (no.)", zh: "变更请求（数量）"}
+    descripcion:
+      es: "Serie mensual de: Solicitudes de cambio (nº)"
+      en: "Monthly series of: Change requests (no.)"
+      zh: "月度序列：变更请求（数量）"
+
+  - clave: serie_change_requests_pending
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_change_requests_pending
+    alerta: change_requests_pending
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Solicitudes de cambio pendientes", en: "Pending change requests", zh: "待处理变更请求"}
+    descripcion:
+      es: "Serie mensual de: Solicitudes de cambio pendientes"
+      en: "Monthly series of: Pending change requests"
+      zh: "月度序列：待处理变更请求"
+
+  - clave: serie_change_requests_cost_impact
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_change_requests_cost_impact
+    alerta: change_requests_cost_impact
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Impacto coste solicitudes (¤)", en: "Change requests cost impact (¤)", zh: "变更请求成本影响（¤）"}
+    descripcion:
+      es: "Serie mensual de: Impacto coste solicitudes (¤)"
+      en: "Monthly series of: Change requests cost impact (¤)"
+      zh: "月度序列：变更请求成本影响（¤）"
+
+  - clave: serie_change_requests_schedule
+    tipo: calculada
+    categoria: proyectos
+    handler: serie_change_requests_schedule
+    alerta: change_requests_schedule
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Impacto plazo solicitudes (días)", en: "Change requests schedule impact (days)", zh: "变更请求工期影响（天）"}
+    descripcion:
+      es: "Serie mensual de: Impacto plazo solicitudes (días)"
+      en: "Monthly series of: Change requests schedule impact (days)"
+      zh: "月度序列：变更请求工期影响（天）"
+
+  - clave: serie_tasks_overdue
+    tipo: calculada
+    categoria: trabajo
+    handler: serie_tasks_overdue
+    alerta: tasks_overdue
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tareas vencidas", en: "Overdue tasks", zh: "逾期任务"}
+    descripcion:
+      es: "Serie mensual de: Tareas vencidas"
+      en: "Monthly series of: Overdue tasks"
+      zh: "月度序列：逾期任务"
+
+  - clave: serie_tasks_blocked
+    tipo: calculada
+    categoria: trabajo
+    handler: serie_tasks_blocked
+    alerta: tasks_blocked
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tareas bloqueadas", en: "Blocked tasks", zh: "受阻任务"}
+    descripcion:
+      es: "Serie mensual de: Tareas bloqueadas"
+      en: "Monthly series of: Blocked tasks"
+      zh: "月度序列：受阻任务"
+
+  - clave: serie_tasks_created
+    tipo: calculada
+    categoria: trabajo
+    handler: serie_tasks_created
+    alerta: tasks_created
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tareas creadas", en: "Tasks created", zh: "已创建任务"}
+    descripcion:
+      es: "Serie mensual de: Tareas creadas"
+      en: "Monthly series of: Tasks created"
+      zh: "月度序列：已创建任务"
+
+  - clave: serie_tasks_completed
+    tipo: calculada
+    categoria: trabajo
+    handler: serie_tasks_completed
+    alerta: tasks_completed
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tareas completadas", en: "Tasks completed", zh: "已完成任务"}
+    descripcion:
+      es: "Serie mensual de: Tareas completadas"
+      en: "Monthly series of: Tasks completed"
+      zh: "月度序列：已完成任务"
+
+  - clave: serie_task_completion_rate
+    tipo: calculada
+    categoria: trabajo
+    handler: serie_task_completion_rate
+    alerta: task_completion_rate
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tasa de completitud (%)", en: "Completion rate (%)", zh: "完成率（%）"}
+    descripcion:
+      es: "Serie mensual de: Tasa de completitud (%)"
+      en: "Monthly series of: Completion rate (%)"
+      zh: "月度序列：完成率（%）"
+
+  - clave: serie_tickets_open
+    tipo: calculada
+    categoria: soporte
+    handler: serie_tickets_open
+    alerta: tickets_open
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets abiertos", en: "Open tickets", zh: "未结工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets abiertos"
+      en: "Monthly series of: Open tickets"
+      zh: "月度序列：未结工单"
+
+  - clave: serie_tickets_created
+    tipo: calculada
+    categoria: soporte
+    handler: serie_tickets_created
+    alerta: tickets_created
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets creados", en: "Tickets created", zh: "已创建工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets creados"
+      en: "Monthly series of: Tickets created"
+      zh: "月度序列：已创建工单"
+
+  - clave: serie_tickets_resolved
+    tipo: calculada
+    categoria: soporte
+    handler: serie_tickets_resolved
+    alerta: tickets_resolved
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets resueltos", en: "Tickets resolved", zh: "已解决工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets resueltos"
+      en: "Monthly series of: Tickets resolved"
+      zh: "月度序列：已解决工单"
+
+  - clave: serie_tickets_p1_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_tickets_p1_count
+    alerta: tickets_p1_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets P1 Críticos", en: "P1 Critical tickets", zh: "P1 严重工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets P1 Críticos"
+      en: "Monthly series of: P1 Critical tickets"
+      zh: "月度序列：P1 严重工单"
+
+  - clave: serie_tickets_p2_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_tickets_p2_count
+    alerta: tickets_p2_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets P2 Altos", en: "P2 High tickets", zh: "P2 高优先级工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets P2 Altos"
+      en: "Monthly series of: P2 High tickets"
+      zh: "月度序列：P2 高优先级工单"
+
+  - clave: serie_first_response_time_avg
+    tipo: calculada
+    categoria: soporte
+    handler: serie_first_response_time_avg
+    alerta: first_response_time_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tiempo medio 1ª respuesta (min)", en: "Average first response time (min)", zh: "平均首次响应时间（分钟）"}
+    descripcion:
+      es: "Serie mensual de: Tiempo medio 1ª respuesta (min)"
+      en: "Monthly series of: Average first response time (min)"
+      zh: "月度序列：平均首次响应时间（分钟）"
+
+  - clave: serie_resolution_time_avg
+    tipo: calculada
+    categoria: soporte
+    handler: serie_resolution_time_avg
+    alerta: resolution_time_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tiempo medio resolución (min)", en: "Average resolution time (min)", zh: "平均解决时间（分钟）"}
+    descripcion:
+      es: "Serie mensual de: Tiempo medio resolución (min)"
+      en: "Monthly series of: Average resolution time (min)"
+      zh: "月度序列：平均解决时间（分钟）"
+
+  - clave: serie_csat_avg
+    tipo: calculada
+    categoria: soporte
+    handler: serie_csat_avg
+    alerta: csat_avg
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Puntuación CSAT media", en: "Average CSAT score", zh: "平均 CSAT 得分"}
+    descripcion:
+      es: "Serie mensual de: Puntuación CSAT media"
+      en: "Monthly series of: Average CSAT score"
+      zh: "月度序列：平均 CSAT 得分"
+
+  - clave: serie_sla_breach_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_sla_breach_count
+    alerta: sla_breach_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Incumplimientos SLA (nº)", en: "SLA breaches (no.)", zh: "SLA 违约（数量）"}
+    descripcion:
+      es: "Serie mensual de: Incumplimientos SLA (nº)"
+      en: "Monthly series of: SLA breaches (no.)"
+      zh: "月度序列：SLA 违约（数量）"
+
+  - clave: serie_sla_response_breached
+    tipo: calculada
+    categoria: soporte
+    handler: serie_sla_response_breached
+    alerta: sla_response_breached
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets SLA respuesta incumplido", en: "Tickets with response SLA breached", zh: "响应 SLA 违约的工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets SLA respuesta incumplido"
+      en: "Monthly series of: Tickets with response SLA breached"
+      zh: "月度序列：响应 SLA 违约的工单"
+
+  - clave: serie_sla_resolution_breached
+    tipo: calculada
+    categoria: soporte
+    handler: serie_sla_resolution_breached
+    alerta: sla_resolution_breached
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets SLA resolución incumplido", en: "Tickets with resolution SLA breached", zh: "解决 SLA 违约的工单"}
+    descripcion:
+      es: "Serie mensual de: Tickets SLA resolución incumplido"
+      en: "Monthly series of: Tickets with resolution SLA breached"
+      zh: "月度序列：解决 SLA 违约的工单"
+
+  - clave: serie_sla_compliance_pct
+    tipo: calculada
+    categoria: soporte
+    handler: serie_sla_compliance_pct
+    alerta: sla_compliance_pct
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Cumplimiento SLA (%)", en: "SLA compliance (%)", zh: "SLA 达成率（%）"}
+    descripcion:
+      es: "Serie mensual de: Cumplimiento SLA (%)"
+      en: "Monthly series of: SLA compliance (%)"
+      zh: "月度序列：SLA 达成率（%）"
+
+  - clave: serie_auto_resolved_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_auto_resolved_count
+    alerta: auto_resolved_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets auto-resueltos (IA)", en: "Auto-resolved tickets (AI)", zh: "自动解决的工单（AI）"}
+    descripcion:
+      es: "Serie mensual de: Tickets auto-resueltos (IA)"
+      en: "Monthly series of: Auto-resolved tickets (AI)"
+      zh: "月度序列：自动解决的工单（AI）"
+
+  - clave: serie_ticket_time_spent_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_ticket_time_spent_total
+    alerta: ticket_time_spent_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Minutos invertidos en soporte", en: "Minutes spent on support", zh: "支持工作耗时（分钟）"}
+    descripcion:
+      es: "Serie mensual de: Minutos invertidos en soporte"
+      en: "Monthly series of: Minutes spent on support"
+      zh: "月度序列：支持工作耗时（分钟）"
+
+  - clave: serie_ticket_time_log_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_ticket_time_log_total
+    alerta: ticket_time_log_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tiempo registrado en tickets (min)", en: "Time logged on tickets (min)", zh: "工单登记时间（分钟）"}
+    descripcion:
+      es: "Serie mensual de: Tiempo registrado en tickets (min)"
+      en: "Monthly series of: Time logged on tickets (min)"
+      zh: "月度序列：工单登记时间（分钟）"
+
+  - clave: serie_kb_articles_published
+    tipo: calculada
+    categoria: soporte
+    handler: serie_kb_articles_published
+    alerta: kb_articles_published
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Artículos KB publicados", en: "Published KB articles", zh: "已发布的知识库文章"}
+    descripcion:
+      es: "Serie mensual de: Artículos KB publicados"
+      en: "Monthly series of: Published KB articles"
+      zh: "月度序列：已发布的知识库文章"
+
+  - clave: serie_kb_views_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_kb_views_total
+    alerta: kb_views_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Vistas KB totales", en: "Total KB views", zh: "知识库总浏览量"}
+    descripcion:
+      es: "Serie mensual de: Vistas KB totales"
+      en: "Monthly series of: Total KB views"
+      zh: "月度序列：知识库总浏览量"
+
+  - clave: serie_kb_helpful_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_kb_helpful_count
+    alerta: kb_helpful_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Artículos KB marcados útiles", en: "KB articles marked helpful", zh: "被标记为有用的知识库文章"}
+    descripcion:
+      es: "Serie mensual de: Artículos KB marcados útiles"
+      en: "Monthly series of: KB articles marked helpful"
+      zh: "月度序列：被标记为有用的知识库文章"
+
+  - clave: serie_problems_open
+    tipo: calculada
+    categoria: soporte
+    handler: serie_problems_open
+    alerta: problems_open
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Problemas abiertos", en: "Open problems", zh: "未结问题"}
+    descripcion:
+      es: "Serie mensual de: Problemas abiertos"
+      en: "Monthly series of: Open problems"
+      zh: "月度序列：未结问题"
+
+  - clave: serie_known_errors_active
+    tipo: calculada
+    categoria: soporte
+    handler: serie_known_errors_active
+    alerta: known_errors_active
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Errores conocidos activos", en: "Active known errors", zh: "有效的已知错误"}
+    descripcion:
+      es: "Serie mensual de: Errores conocidos activos"
+      en: "Monthly series of: Active known errors"
+      zh: "月度序列：有效的已知错误"
+
+  - clave: serie_itsm_changes_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_itsm_changes_total
+    alerta: itsm_changes_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Cambios ITSM (nº)", en: "ITSM changes (no.)", zh: "ITSM 变更（数量）"}
+    descripcion:
+      es: "Serie mensual de: Cambios ITSM (nº)"
+      en: "Monthly series of: ITSM changes (no.)"
+      zh: "月度序列：ITSM 变更（数量）"
+
+  - clave: serie_itsm_changes_emergency
+    tipo: calculada
+    categoria: soporte
+    handler: serie_itsm_changes_emergency
+    alerta: itsm_changes_emergency
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Cambios de emergencia", en: "Emergency changes", zh: "紧急变更"}
+    descripcion:
+      es: "Serie mensual de: Cambios de emergencia"
+      en: "Monthly series of: Emergency changes"
+      zh: "月度序列：紧急变更"
+
+  - clave: serie_itsm_changes_downtime
+    tipo: calculada
+    categoria: soporte
+    handler: serie_itsm_changes_downtime
+    alerta: itsm_changes_downtime
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Downtime por cambios (min)", en: "Downtime from changes (min)", zh: "变更导致的停机（分钟）"}
+    descripcion:
+      es: "Serie mensual de: Downtime por cambios (min)"
+      en: "Monthly series of: Downtime from changes (min)"
+      zh: "月度序列：变更导致的停机（分钟）"
+
+  - clave: serie_assets_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_assets_total
+    alerta: assets_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Activos totales", en: "Total assets", zh: "资产总数"}
+    descripcion:
+      es: "Serie mensual de: Activos totales"
+      en: "Monthly series of: Total assets"
+      zh: "月度序列：资产总数"
+
+  - clave: serie_assets_deployed
+    tipo: calculada
+    categoria: soporte
+    handler: serie_assets_deployed
+    alerta: assets_deployed
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Activos en uso", en: "Assets in use", zh: "在用资产"}
+    descripcion:
+      es: "Serie mensual de: Activos en uso"
+      en: "Monthly series of: Assets in use"
+      zh: "月度序列：在用资产"
+
+  - clave: serie_assets_in_repair
+    tipo: calculada
+    categoria: soporte
+    handler: serie_assets_in_repair
+    alerta: assets_in_repair
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Activos en reparación", en: "Assets in repair", zh: "维修中的资产"}
+    descripcion:
+      es: "Serie mensual de: Activos en reparación"
+      en: "Monthly series of: Assets in repair"
+      zh: "月度序列：维修中的资产"
+
+  - clave: serie_license_seats_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_license_seats_total
+    alerta: license_seats_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Licencias totales (seats)", en: "Total licenses (seats)", zh: "许可总数（席位）"}
+    descripcion:
+      es: "Serie mensual de: Licencias totales (seats)"
+      en: "Monthly series of: Total licenses (seats)"
+      zh: "月度序列：许可总数（席位）"
+
+  - clave: serie_license_used_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_license_used_total
+    alerta: license_used_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Licencias en uso", en: "Licenses in use", zh: "在用许可"}
+    descripcion:
+      es: "Serie mensual de: Licencias en uso"
+      en: "Monthly series of: Licenses in use"
+      zh: "月度序列：在用许可"
+
+  - clave: serie_asset_value_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_asset_value_total
+    alerta: asset_value_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Valor total activos (¤)", en: "Total asset value (¤)", zh: "资产总价值（¤）"}
+    descripcion:
+      es: "Serie mensual de: Valor total activos (¤)"
+      en: "Monthly series of: Total asset value (¤)"
+      zh: "月度序列：资产总价值（¤）"
+
+  - clave: serie_major_incidents_active
+    tipo: calculada
+    categoria: soporte
+    handler: serie_major_incidents_active
+    alerta: major_incidents_active
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Incidentes mayores activos", en: "Active major incidents", zh: "进行中的重大事件"}
+    descripcion:
+      es: "Serie mensual de: Incidentes mayores activos"
+      en: "Monthly series of: Active major incidents"
+      zh: "月度序列：进行中的重大事件"
+
+  - clave: serie_escalations_total
+    tipo: calculada
+    categoria: soporte
+    handler: serie_escalations_total
+    alerta: escalations_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Escalaciones (nº)", en: "Escalations (no.)", zh: "升级（数量）"}
+    descripcion:
+      es: "Serie mensual de: Escalaciones (nº)"
+      en: "Monthly series of: Escalations (no.)"
+      zh: "月度序列：升级（数量）"
+
+  - clave: serie_playbook_success_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_playbook_success_count
+    alerta: playbook_success_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Playbooks ejecutados con éxito", en: "Playbooks run successfully", zh: "成功运行的剧本"}
+    descripcion:
+      es: "Serie mensual de: Playbooks ejecutados con éxito"
+      en: "Monthly series of: Playbooks run successfully"
+      zh: "月度序列：成功运行的剧本"
+
+  - clave: serie_playbook_failure_count
+    tipo: calculada
+    categoria: soporte
+    handler: serie_playbook_failure_count
+    alerta: playbook_failure_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Playbooks con error", en: "Playbooks with errors", zh: "运行出错的剧本"}
+    descripcion:
+      es: "Serie mensual de: Playbooks con error"
+      en: "Monthly series of: Playbooks with errors"
+      zh: "月度序列：运行出错的剧本"
+
+  - clave: serie_pending_approvals
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_pending_approvals
+    alerta: pending_approvals
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Aprobaciones pendientes", en: "Pending approvals", zh: "待处理审批"}
+    descripcion:
+      es: "Serie mensual de: Aprobaciones pendientes"
+      en: "Monthly series of: Pending approvals"
+      zh: "月度序列：待处理审批"
+
+  - clave: serie_approvals_approved_count
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_approvals_approved_count
+    alerta: approvals_approved_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Aprobaciones aprobadas", en: "Approvals approved", zh: "已通过的审批"}
+    descripcion:
+      es: "Serie mensual de: Aprobaciones aprobadas"
+      en: "Monthly series of: Approvals approved"
+      zh: "月度序列：已通过的审批"
+
+  - clave: serie_approvals_rejected_count
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_approvals_rejected_count
+    alerta: approvals_rejected_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Aprobaciones rechazadas", en: "Approvals rejected", zh: "已驳回的审批"}
+    descripcion:
+      es: "Serie mensual de: Aprobaciones rechazadas"
+      en: "Monthly series of: Approvals rejected"
+      zh: "月度序列：已驳回的审批"
+
+  - clave: serie_workflow_runs_total
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_workflow_runs_total
+    alerta: workflow_runs_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Ejecuciones de workflows", en: "Workflow runs", zh: "工作流运行次数"}
+    descripcion:
+      es: "Serie mensual de: Ejecuciones de workflows"
+      en: "Monthly series of: Workflow runs"
+      zh: "月度序列：工作流运行次数"
+
+  - clave: serie_workflow_success_total
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_workflow_success_total
+    alerta: workflow_success_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Ejecuciones de workflows exitosas", en: "Successful workflow runs", zh: "工作流成功运行次数"}
+    descripcion:
+      es: "Serie mensual de: Ejecuciones de workflows exitosas"
+      en: "Monthly series of: Successful workflow runs"
+      zh: "月度序列：工作流成功运行次数"
+
+  - clave: serie_workflow_error_total
+    tipo: calculada
+    categoria: aprobaciones
+    handler: serie_workflow_error_total
+    alerta: workflow_error_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Ejecuciones de workflows con error", en: "Workflow runs with errors", zh: "工作流出错运行次数"}
+    descripcion:
+      es: "Serie mensual de: Ejecuciones de workflows con error"
+      en: "Monthly series of: Workflow runs with errors"
+      zh: "月度序列：工作流出错运行次数"
+
+  - clave: serie_sod_violations_total
+    tipo: calculada
+    categoria: grc
+    handler: serie_sod_violations_total
+    alerta: sod_violations_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Violaciones SoD detectadas", en: "SoD violations detected", zh: "检测到的职责分离违规"}
+    descripcion:
+      es: "Serie mensual de: Violaciones SoD detectadas"
+      en: "Monthly series of: SoD violations detected"
+      zh: "月度序列：检测到的职责分离违规"
+
+  - clave: serie_sod_violations_unresolved
+    tipo: calculada
+    categoria: grc
+    handler: serie_sod_violations_unresolved
+    alerta: sod_violations_unresolved
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Violaciones SoD sin resolver", en: "Unresolved SoD violations", zh: "未解决的职责分离违规"}
+    descripcion:
+      es: "Serie mensual de: Violaciones SoD sin resolver"
+      en: "Monthly series of: Unresolved SoD violations"
+      zh: "月度序列：未解决的职责分离违规"
+
+  - clave: serie_grc_audit_events_total
+    tipo: calculada
+    categoria: grc
+    handler: serie_grc_audit_events_total
+    alerta: grc_audit_events_total
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Eventos de auditoría GRC", en: "GRC audit events", zh: "GRC 审计事件"}
+    descripcion:
+      es: "Serie mensual de: Eventos de auditoría GRC"
+      en: "Monthly series of: GRC audit events"
+      zh: "月度序列：GRC 审计事件"
+
+  - clave: serie_grc_critical_events
+    tipo: calculada
+    categoria: grc
+    handler: serie_grc_critical_events
+    alerta: grc_critical_events
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Eventos críticos GRC", en: "GRC critical events", zh: "GRC 严重事件"}
+    descripcion:
+      es: "Serie mensual de: Eventos críticos GRC"
+      en: "Monthly series of: GRC critical events"
+      zh: "月度序列：GRC 严重事件"
+
+  - clave: serie_imports_completed_count
+    tipo: calculada
+    categoria: datos
+    handler: serie_imports_completed_count
+    alerta: imports_completed_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Importaciones completadas", en: "Completed imports", zh: "已完成的导入"}
+    descripcion:
+      es: "Serie mensual de: Importaciones completadas"
+      en: "Monthly series of: Completed imports"
+      zh: "月度序列：已完成的导入"
+
+  - clave: serie_imports_failed_count
+    tipo: calculada
+    categoria: datos
+    handler: serie_imports_failed_count
+    alerta: imports_failed_count
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Importaciones fallidas", en: "Failed imports", zh: "失败的导入"}
+    descripcion:
+      es: "Serie mensual de: Importaciones fallidas"
+      en: "Monthly series of: Failed imports"
+      zh: "月度序列：失败的导入"
+
+  - clave: serie_imports_success_rate
+    tipo: calculada
+    categoria: datos
+    handler: serie_imports_success_rate
+    alerta: imports_success_rate
+    grano: month
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "% Éxito de importaciones", en: "Import success rate %", zh: "导入成功率"}
+    descripcion:
+      es: "Serie mensual de: % Éxito de importaciones"
+      en: "Monthly series of: Import success rate %"
+      zh: "月度序列：导入成功率"

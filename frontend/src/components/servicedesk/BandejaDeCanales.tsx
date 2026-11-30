@@ -33,7 +33,7 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
-import { Button, Modal, Pulsable, Section, Select, Spinner, StatusBadge, Tabs, TextoConEnlaces } from '../ui'
+import { Button, Modal, Section, Select, Spinner, StatusBadge, Tabs, TextoConEnlaces, EmptyState } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { canalesApi, type Conversacion as ConversacionDeCanal, type MensajeDeCanal } from '../../services/api/serviceDeskMercado'
@@ -255,20 +255,20 @@ function Conversacion({ id, onAbrirTicket, enVivo, aviso }: { id: string; onAbri
         icono={<MessagesSquare size={18} aria-hidden="true" />}
         subtitulo={<span className="u-row-center-6">
           {etiquetaCodigo(t, 'sd_mercado.canal', c.channel)} · {etiquetaCodigo(t, 'sd_mercado.conv_estado', c.status)}
-          {c.ticket_id && <> · <Pulsable className="u-btn-outline-sm" onClick={() => onAbrirTicket(c.ticket_id as string)}>{c.ticket_number}</Pulsable></>}
+          {c.ticket_id && <> · <Button variant="secondary" size="sm" onClick={() => onAbrirTicket(c.ticket_id as string)}>{c.ticket_number}</Button></>}
           <Ventana c={c} />
         </span>}
         acciones={<>
           {puedeLlamar && (llamadaEnCurso ? (
-            <Button size="xs" icon={llamadaEnCurso.kind === 'video' ? <Video size={13} /> : <Phone size={13} />} loading={unirse.isPending} onClick={() => unirse.mutate(llamadaEnCurso.id)}>
+            <Button size="sm" icon={llamadaEnCurso.kind === 'video' ? <Video /> : <Phone />} loading={unirse.isPending} onClick={() => unirse.mutate(llamadaEnCurso.id)}>
               {tc('governedconversations.unirse')}
             </Button>
           ) : (
             <BotonesDeLlamada onLlamar={(kind) => llamar.mutate(kind)} desactivado={llamar.isPending} video={!!ajustes?.video_enabled}
               etiquetaVoz={tc('governedconversations.llamar')} etiquetaVideo={tc('governedconversations.videollamada')} />
           ))}
-          {c.status !== 'agent' && activa && <Button size="xs" onClick={() => tomar.mutate()} loading={tomar.isPending}>{t('sd_mercado.tomar')}</Button>}
-          {activa && <Button size="xs" variant="ghost" onClick={() => cerrar.mutate()} disabled={cerrar.isPending}>{t('sd_mercado.cerrar')}</Button>}
+          {c.status !== 'agent' && activa && <Button size="sm" onClick={() => tomar.mutate()} loading={tomar.isPending}>{t('sd_mercado.tomar')}</Button>}
+          {activa && <Button size="sm" variant="ghost" onClick={() => cerrar.mutate()} disabled={cerrar.isPending}>{t('sd_mercado.cerrar')}</Button>}
         </>}
       />
       <ZonaDeMensajes etiqueta={t('sd_mercado.conversaciones')}>
@@ -345,7 +345,7 @@ function Conversacion({ id, onAbrirTicket, enVivo, aviso }: { id: string; onAbri
                 <Select suelto tamano="sm" className="u-flex1" aria-label={t('sd_mercado.adjunto_del_ticket')} value={adjunto}
                   placeholder={t('sd_mercado.elige_adjunto')} onChange={e => setAdjunto(e.target.value)}
                   options={(data.attachments ?? []).map(a => ({ value: a.id, label: a.file_name || a.title }))} />
-                <Button size="sm" variant="secondary" icon={<Paperclip size={14} />} onClick={() => enviarAdjunto.mutate()}
+                <Button size="sm" variant="secondary" icon={<Paperclip />} onClick={() => enviarAdjunto.mutate()}
                   loading={enviarAdjunto.isPending} disabled={!adjunto}>{t('sd_mercado.enviar_adjunto')}</Button>
               </div>
             )}
@@ -358,9 +358,7 @@ function Conversacion({ id, onAbrirTicket, enVivo, aviso }: { id: string; onAbri
       )}
       {historial && (
         <Modal open onClose={() => setHistorial(null)} title={tc('governedconversations.historial_titulo')} avisarSinGuardar={false}>
-          {historial.length === 0 ? (
-            <div className="u-text2-sm">{tc('governedconversations.historial_vacio')}</div>
-          ) : (
+          {historial.length === 0 ? <EmptyState compacto title={tc('governedconversations.historial_vacio')} /> : (
             <ol className="chat-portal-historial">
               {historial.map(v => (
                 <li key={v.id}>
@@ -376,7 +374,8 @@ function Conversacion({ id, onAbrirTicket, enVivo, aviso }: { id: string; onAbri
       )}
       {llamada && (
         <LlamadaDelPortal llamada={llamada} titulo={c.visitor_name || tc('governedconversations.llamada')}
-          esperando={llamada.status === 'ringing'} onColgar={colgar} t={tc} />
+          esperando={llamada.status === 'ringing'} onColgar={colgar} t={tc}
+          grabacion={{ http: apiHttp, canal: 'en_vivo', lado: 'operador' }} />
       )}
     </PanelDeChat>
   )

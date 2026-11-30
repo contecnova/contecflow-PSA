@@ -17,7 +17,7 @@ import { Boxes, CalendarClock, ClipboardCheck, KeyRound, Laptop, ListChecks, Pac
 import { almIntegracionApi } from '../services/api/almIntegracion'
 import type { Baja, Devolucion, ElementoDeKit, ItemDeCatalogoAlm, Kit, Peticion, PropuestaDeKit } from '../services/api/almIntegracion'
 import { licensesApi, sdCatalogApi, usersApi } from '../services/api'
-import { Button, DataTable, EmptyState, KpiCard, Modal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
@@ -73,14 +73,14 @@ function Bajas() {
   const filas = q.data ?? []
   return <div className="almint-lista">
     <div className="ds-grid-stats almint-kpis">
-      <KpiCard icon={<UserMinus size={16} />} label={t('almint.kpi_bajas_abiertas')} value={filas.filter(b => b.estado === 'pendiente_devolucion').length} warning />
-      <KpiCard icon={<CalendarClock size={16} />} label={t('almint.kpi_bajas_programadas')} value={filas.filter(b => b.estado === 'programada').length} />
-      <KpiCard icon={<Laptop size={16} />} label={t('almint.kpi_equipos_por_volver')} value={filas.reduce((n, b) => n + b.devoluciones_pendientes, 0)} />
+      <KpiCard icon={<UserMinus />} label={t('almint.kpi_bajas_abiertas')} value={filas.filter(b => b.estado === 'pendiente_devolucion').length} warning />
+      <KpiCard icon={<CalendarClock />} label={t('almint.kpi_bajas_programadas')} value={filas.filter(b => b.estado === 'programada').length} />
+      <KpiCard icon={<Laptop />} label={t('almint.kpi_equipos_por_volver')} value={filas.reduce((n, b) => n + b.devoluciones_pendientes, 0)} />
     </div>
     <div className="almint-filtros">
       <Select label={t('almint.col_estado')} value={estado} onChange={e => setEstado(e.target.value)}
         options={['programada', 'pendiente_devolucion', 'cerrada', 'anulada'].map(v => ({ value: v, label: etiqueta(t, 'estado', v) }))} />
-      <Button icon={<CalendarClock size={14} />} onClick={() => setProgramar(true)}>{t('almint.programar_baja')}</Button>
+      <Button icon={<CalendarClock />} onClick={() => setProgramar(true)}>{t('almint.programar_baja')}</Button>
     </div>
     {q.isLoading ? <Spinner /> : <DataTable<Baja> data={filas} emptyIcon={<UserMinus size={28} />} emptyTitle={t('almint.sin_bajas')} columns={[
       { key: 'user_name', label: t('almint.persona'), render: (_v, f) => <Pulsable type="button" className="almint-boton-enlace" onClick={() => setAbierta(f.id)}>{f.user_name}</Pulsable> },
@@ -119,10 +119,10 @@ function DetalleDeBaja({ id, onClose }: { id: string; onClose: () => void }) {
         <ul className="almint-checklist">{(b.licencias_vigentes ?? []).map(l => <li key={l.assignment_id}>{l.name}</li>)}</ul></>}
       <h3 className="almint-subtitulo">{t('almint.devoluciones')}</h3>
       <TablaDeDevoluciones filas={b.devoluciones ?? []} />
-      <div className="almint-acciones almint-acciones--fin">
+      <PieDeModal>
         {b.estado === 'programada' && <Button variant="danger" loading={anular.isPending} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_anular_baja'), confirmLabel: t('almint.anular_baja'), danger: true, onConfirm: () => anular.mutate() })}>{t('almint.anular_baja')}</Button>}
         <Button variant="ghost" onClick={onClose}>{t('common.close')}</Button>
-      </div>
+      </PieDeModal>
     </div>}
   </Modal>
 }
@@ -147,10 +147,10 @@ function ProgramarBaja({ onClose }: { onClose: () => void }) {
         options={(personas.data ?? []).map(u => ({ value: u.id, label: u.full_name }))} />
       <div className="almint-campo"><DateInput label={t('almint.col_fecha_baja')} value={f.fecha} onChange={e => setF({ ...f, fecha: e.target.value })} />{msgB('fecha')}</div>
       <div className="almint-campo"><Textarea label={t('almint.notas')} rows={2} value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} />{msgB('notas')}</div>
-      <div className="almint-acciones almint-acciones--fin">
+      <PieDeModal>
         <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         <Button disabled={!f.user_id || !f.fecha} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.programar_baja')}</Button>
-      </div>
+      </PieDeModal>
     </div>
   </Modal>
 }
@@ -182,8 +182,8 @@ function TablaDeDevoluciones({ filas }: { filas: Devolucion[] }) {
       { key: 'fecha_limite', label: t('almint.fecha_limite_devolucion'), render: (_v, f) => fmtDate(f.fecha_limite) },
       { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => f.ticket?.number ?? '—' },
       { key: 'acciones', label: '', sortable: false, render: (_v, f) => f.estado === 'pendiente' ? <span className="almint-acciones">
-        <Button size="xs" onClick={() => setAccion({ tipo: 'recibir', d: f })}>{t('almint.registrar_recepcion')}</Button>
-        <Button size="xs" variant="ghost" onClick={() => setAccion({ tipo: 'perdida', d: f })}>{t('almint.dar_por_perdido')}</Button>
+        <Button size="sm" onClick={() => setAccion({ tipo: 'recibir', d: f })}>{t('almint.registrar_recepcion')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setAccion({ tipo: 'perdida', d: f })}>{t('almint.dar_por_perdido')}</Button>
       </span> : null },
     ]} />
     {accion && <AccionDeDevolucion {...accion} onClose={() => setAccion(null)} />}
@@ -215,10 +215,10 @@ function AccionDeDevolucion({ tipo, d, onClose }: { tipo: 'recibir' | 'perdida';
         <label className="almint-elemento"><span><Checkbox checked={f.a_reparar} onChange={(_, e) => setF({ ...f, a_reparar: e.target.checked })} /> {t('almint.enviar_a_reparar')}</span></label>
         <p className="almint-tenue">{t('almint.recepcion_explicacion')}</p>
       </> : <Textarea label={t('almint.motivo')} rows={3} value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />}
-      <div className="almint-acciones almint-acciones--fin">
+      <PieDeModal>
         <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant={tipo === 'recibir' ? 'primary' : 'danger'} disabled={tipo === 'perdida' && !f.motivo.trim()} loading={m.isPending} onClick={() => m.mutate()}>{t('common.confirm')}</Button>
-      </div>
+      </PieDeModal>
     </div>
   </Modal>
 }
@@ -236,7 +236,7 @@ function Propuestas({ destacada }: { destacada: string | null }) {
         options={['pendiente', 'confirmada', 'descartada'].map(v => ({ value: v, label: etiqueta(t, 'estado', v) }))} />
     </div>
     {q.isLoading ? <Spinner /> : filas.length === 0
-      ? <EmptyState icon={<ClipboardCheck size={28} />} title={t('almint.sin_propuestas')} description={t('almint.sin_propuestas_desc')} />
+      ? <EmptyState icon={<ClipboardCheck />} title={t('almint.sin_propuestas')} description={t('almint.sin_propuestas_desc')} />
       : filas.map(p => <TarjetaDePropuesta key={p.id} p={p} />)}
   </div>
 }
@@ -258,7 +258,7 @@ function TarjetaDePropuesta({ p }: { p: PropuestaDeKit }) {
     onError: e => toast.error(mensajeDeError(t, e)),
   })
   const resultado = Array.isArray(p.resultado) ? p.resultado as ElementoDeKit[] : []
-  return <div className="ds-card almint-ficha">
+  return <div className="ds-card ds-card--compacto almint-ficha">
     <div className="almint-ficha-cab">
       <div className="almint-ficha-titulo">
         <strong>{p.user_name}</strong>
@@ -282,7 +282,7 @@ function TarjetaDePropuesta({ p }: { p: PropuestaDeKit }) {
     </div>
     {p.estado === 'pendiente' && p.puedo_decidir && <div className="almint-acciones almint-acciones--fin">
       <Button variant="ghost" loading={descartar.isPending} onClick={() => descartar.mutate()}>{t('almint.descartar')}</Button>
-      <Button icon={<ClipboardCheck size={14} />} disabled={!elegidas.length} loading={confirmar.isPending} onClick={() => confirmar.mutate()}>{t('almint.confirmar_kit')}</Button>
+      <Button icon={<ClipboardCheck />} disabled={!elegidas.length} loading={confirmar.isPending} onClick={() => confirmar.mutate()}>{t('almint.confirmar_kit')}</Button>
     </div>}
   </div>
 }
@@ -301,14 +301,14 @@ function Kits({ puedeEditar }: { puedeEditar: boolean }) {
     onError: e => toast.error(mensajeDeError(t, e)),
   })
   return <div className="almint-lista">
-    {puedeEditar && <div className="almint-filtros"><Button icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('almint.nuevo_kit')}</Button></div>}
+    {puedeEditar && <div className="almint-filtros"><Button icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('almint.nuevo_kit')}</Button></div>}
     {q.isLoading ? <Spinner /> : <DataTable<Kit> data={q.data ?? []} emptyIcon={<Boxes size={28} />} emptyTitle={t('almint.sin_kits')} columns={[
       { key: 'nombre', label: t('almint.col_nombre') },
       { key: 'criterio', label: t('almint.col_aplica_a'), render: (_v, f) => f.criterio === 'todos' ? etiqueta(t, 'criterio', 'todos') : `${etiqueta(t, 'criterio', f.criterio)}: ${f.valor}` },
       { key: 'elementos', label: t('almint.col_contenido'), sortable: false, render: (_v, f) => f.elementos.map(e => e.tipo === 'licencia' ? e.license_name : `${etiqueta(t, 'tipo_equipo', e.asset_type)} × ${e.cantidad}`).join(', ') },
       ...(puedeEditar ? [{ key: 'acciones', label: '', sortable: false, render: (_v: never, f: Kit) => <span className="almint-acciones">
-        <Button size="xs" variant="ghost" onClick={() => setEditando(f)}>{t('common.edit')}</Button>
-        <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_retirar_kit', { nombre: f.nombre }), confirmLabel: t('almint.retirar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.retirar')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditando(f)}>{t('common.edit')}</Button>
+        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_retirar_kit', { nombre: f.nombre }), confirmLabel: t('almint.retirar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.retirar')}</Button>
       </span> }] : []),
     ]} />}
     {editando && <EditorDeKit kit={editando === 'nuevo' ? null : editando} onClose={() => setEditando(null)} />}
@@ -353,16 +353,16 @@ function EditorDeKit({ kit, onClose }: { kit: Kit | null; onClose: () => void })
           : <Select label={t('almint.tipo_de_equipo')} value={e.asset_type ?? ''} onChange={ev => cambiar(i, { asset_type: ev.target.value })}
               options={TIPOS_DE_EQUIPO.map(v => ({ value: v, label: etiqueta(t, 'tipo_equipo', v) }))} />}
         {e.tipo === 'equipo' && <Input label={t('almint.col_cantidad')} type="number" min={1} value={e.cantidad} onChange={ev => cambiar(i, { cantidad: Number(ev.target.value) || 1 })} />}
-        <div className="almint-acciones"><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => setElementos(elementos.filter((_x, j) => j !== i))}>{t('almint.quitar')}</Button></div>
+        <div className="almint-acciones"><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setElementos(elementos.filter((_x, j) => j !== i))}>{t('almint.quitar')}</Button></div>
       </div>)}
       <div className="almint-acciones">
-        <Button size="sm" variant="secondary" icon={<KeyRound size={14} />} onClick={() => setElementos([...elementos, { tipo: 'licencia', cantidad: 1 }])}>{t('almint.anadir_licencia')}</Button>
-        <Button size="sm" variant="secondary" icon={<Laptop size={14} />} onClick={() => setElementos([...elementos, { tipo: 'equipo', cantidad: 1 }])}>{t('almint.anadir_equipo')}</Button>
+        <Button size="sm" variant="secondary" icon={<KeyRound />} onClick={() => setElementos([...elementos, { tipo: 'licencia', cantidad: 1 }])}>{t('almint.anadir_licencia')}</Button>
+        <Button size="sm" variant="secondary" icon={<Laptop />} onClick={() => setElementos([...elementos, { tipo: 'equipo', cantidad: 1 }])}>{t('almint.anadir_equipo')}</Button>
       </div>
-      <div className="almint-acciones almint-acciones--fin">
+      <PieDeModal>
         <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         <Button disabled={!f.nombre.trim() || !elementos.length} loading={m.isPending} onClick={() => m.mutate()}>{t('common.save')}</Button>
-      </div>
+      </PieDeModal>
     </div>
   </Modal>
 }
@@ -393,7 +393,7 @@ function Peticiones() {
       { key: 'compra', label: t('almint.col_compra'), render: (_v, f) => f.compra?.number ?? '—' },
       { key: 'created_at', label: t('almint.col_fecha'), render: (_v, f) => fmtDate(f.created_at) },
       { key: 'acciones', label: '', sortable: false, render: (_v, f) => ['en_compra', 'error'].includes(f.estado)
-        ? <Button size="xs" variant="secondary" loading={reintentar.isPending} onClick={() => reintentar.mutate(f.id)}>{t('almint.reintentar_alta')}</Button> : null },
+        ? <Button size="sm" variant="secondary" loading={reintentar.isPending} onClick={() => reintentar.mutate(f.id)}>{t('almint.reintentar_alta')}</Button> : null },
     ]} />}
   </div>
 }
@@ -435,7 +435,7 @@ function Catalogo({ puedeEditar }: { puedeEditar: boolean }) {
       { key: 'license_name', label: t('almint.col_concreto'), render: (_v, f) => f.license_name ?? (f.asset_type ? etiqueta(t, 'tipo_equipo', f.asset_type) : t('almint.a_elegir')) },
       { key: 'requires_catalog_approval', label: t('almint.col_aprobacion'), render: (_v, f) => etiqueta(t, 'aprobacion', f.approval) },
       ...(puedeEditar ? [{ key: 'acciones', label: '', sortable: false, render: (_v: never, f: ItemDeCatalogoAlm) =>
-        <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_quitar_item', { nombre: f.service_item_name }), confirmLabel: t('almint.quitar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.quitar')}</Button> }] : []),
+        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_quitar_item', { nombre: f.service_item_name }), confirmLabel: t('almint.quitar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.quitar')}</Button> }] : []),
     ]} />}
     {puedeEditar && <>
       <h3 className="almint-subtitulo">{t('almint.marcar_item')}</h3>

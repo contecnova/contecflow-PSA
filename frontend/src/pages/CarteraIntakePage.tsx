@@ -22,7 +22,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRightCircle, CheckCircle2, FolderPlus, Inbox, Plus, XCircle } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { Button, EmptyState, Input, Modal, Spinner, StatusBadge, Pulsable, Select, TablaSimple, useErroresDeCampo, Textarea } from '../components/ui'
+import { Button, EmptyState, Input, Modal, PieDeModal, Spinner, StatusBadge, Pulsable, Select, TablaSimple, useErroresDeCampo, Textarea, Aviso } from '../components/ui'
 import { carteraApi, type Propuesta } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
@@ -46,7 +46,7 @@ export default function CarteraIntakePage() {
   if (searchParams.get('tab') === 'config') return <Navigate to="/settings/cartera" replace />
   return (
     <Page icon={<Inbox size={18} />} title={t('nav.portfolio_intake')} subtitle={t('cartera.subtitulo')}
-      actions={<Button icon={<Plus size={13} />} onClick={() => setEditando('nueva')}>{t('cartera.nueva_propuesta')}</Button>}>
+      actions={<Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('cartera.nueva_propuesta')}</Button>}>
       <ListaDePropuestas onEditar={setEditando} onNueva={() => setEditando('nueva')} />
       {editando && <FormularioDePropuesta propuesta={editando === 'nueva' ? null : editando} onClose={() => setEditando(null)} />}
     </Page>
@@ -91,7 +91,7 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
         <FiltroTipoDeCliente className="ds-input cit-filtro" value={tipo} onChange={setTipo} />
       </div>
       {isLoading ? <Spinner /> : propuestas.length === 0 ? (
-        <EmptyState icon={<Inbox size={28} />} title={t('cartera.sin_propuestas')} description={t('cartera.sin_propuestas_desc')}
+        <EmptyState icon={<Inbox />} title={t('cartera.sin_propuestas')} description={t('cartera.sin_propuestas_desc')}
           ctaLabel={t('cartera.nueva_propuesta')} onCta={onNueva} />
       ) : (
         <div className="ds-card cit-tabla-card plan-tabla-scroll">
@@ -118,14 +118,14 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
                     <td>{p.wanted_start ? `${fmtDate(p.wanted_start)} – ${fmtDate(p.wanted_end)}` : '—'}</td>
                     <td>
                       <span className="plan-row">
-                        {['draft', 'in_progress', 'rejected'].includes(p.status) && <Button size="xs" variant="subtle" onClick={() => onEditar(p)}>{t('cartera.editar')}</Button>}
-                        {['draft', 'in_progress'].includes(p.status) && <Button size="xs" icon={<ArrowRightCircle size={12} />} onClick={() => enviar.mutate(p.id)}>{t('cartera.enviar_a_fase')}</Button>}
+                        {['draft', 'in_progress', 'rejected'].includes(p.status) && <Button size="sm" variant="subtle" onClick={() => onEditar(p)}>{t('cartera.editar')}</Button>}
+                        {['draft', 'in_progress'].includes(p.status) && <Button size="sm" icon={<ArrowRightCircle />} onClick={() => enviar.mutate(p.id)}>{t('cartera.enviar_a_fase')}</Button>}
                         {gestiona && p.status === 'in_review' && p.approval_status !== 'pending' && <>
-                          <Button size="xs" variant="subtle" icon={<CheckCircle2 size={12} />} onClick={() => decidir.mutate({ id: p.id, ok: true })}>{t('cartera.aprobar_fase')}</Button>
-                          <Button size="xs" variant="ghost" icon={<XCircle size={12} />} onClick={() => rechazar(p.id)}>{t('cartera.rechazar')}</Button>
+                          <Button size="sm" variant="subtle" icon={<CheckCircle2 />} onClick={() => decidir.mutate({ id: p.id, ok: true })}>{t('cartera.aprobar_fase')}</Button>
+                          <Button size="sm" variant="ghost" icon={<XCircle />} onClick={() => rechazar(p.id)}>{t('cartera.rechazar')}</Button>
                         </>}
                         {p.status === 'in_review' && p.approval_status === 'pending' && <span className="plan-muted">{t('cartera.en_bandeja')}</span>}
-                        {gestiona && p.status === 'approved' && <Button size="xs" icon={<FolderPlus size={12} />} onClick={() => convertir.mutate(p.id)}>{t('cartera.convertir')}</Button>}
+                        {gestiona && p.status === 'approved' && <Button size="sm" icon={<FolderPlus />} onClick={() => convertir.mutate(p.id)}>{t('cartera.convertir')}</Button>}
                         {p.project_id && <Link className="cit-enlace" to={`/projects/${p.project_id}`}>{t('cartera.ver_proyecto')}</Link>}
                       </span>
                     </td>
@@ -148,9 +148,9 @@ function CapacidadDePropuesta({ id }: { id: string }) {
   if (!data || data.roles.length === 0) return <p className="plan-muted">{t('cartera.sin_roles')}</p>
   return (
     <div className="plan-stack">
-      <div className={`plan-aviso${data.fits ? ' plan-aviso--ok' : ' plan-aviso--peligro'}`}>
+      <Aviso tono={data.fits ? 'exito' : 'peligro'}>
         {data.fits ? t('cartera.cabe', { desde: fmtDate(data.from), hasta: fmtDate(data.to) }) : t('cartera.no_cabe', { desde: fmtDate(data.from), hasta: fmtDate(data.to) })}
-      </div>
+      </Aviso>
       <TablaSimple claseTabla="plan-tabla">
         <thead><tr><th>{t('cartera.col_rol')}</th><th className="plan-num">{t('cartera.col_pedidas')}</th><th className="plan-num">{t('cartera.col_personas')}</th><th className="plan-num">{t('cartera.col_libres')}</th><th className="plan-num">{t('cartera.col_hueco')}</th></tr></thead>
         <tbody>
@@ -216,10 +216,10 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
               <Input inputClassName="ds-input cit-rol" aria-label={t('cartera.col_rol')} value={r.role} onChange={e => setRoles(rs => rs.map((x, j) => j === i ? { ...x, role: e.target.value } : x))} />{msgB('role')}
               <Input type="number" min={0} inputClassName="ds-input cit-num" aria-label={t('cartera.col_pedidas')} value={r.hours}
                 onChange={e => setRoles(rs => rs.map((x, j) => j === i ? { ...x, hours: Number(e.target.value) } : x))} />{msgB('hours')}
-              <Button size="xs" variant="ghost" onClick={() => setRoles(rs => rs.filter((_, j) => j !== i))}>{t('cartera.quitar')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setRoles(rs => rs.filter((_, j) => j !== i))}>{t('cartera.quitar')}</Button>
             </div>
           ))}
-          <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => setRoles(rs => [...rs, { role: '', hours: 0 }])}>{t('cartera.anadir_rol')}</Button></div>
+          <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => setRoles(rs => [...rs, { role: '', hours: 0 }])}>{t('cartera.anadir_rol')}</Button></div>
         </div>
         {criterios.filter(c => c.is_active).length > 0 && (
           <div className="ds-card plan-stack">
@@ -234,7 +234,7 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
             ))}
           </div>
         )}
-        <div className="cit-acciones"><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" loading={guardar.isPending} disabled={!f.title.trim()}>{t('cartera.guardar')}</Button></div>
+        <PieDeModal><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" loading={guardar.isPending} disabled={!f.title.trim()}>{t('cartera.guardar')}</Button></PieDeModal>
       </form>
     </Modal>
   )

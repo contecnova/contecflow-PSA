@@ -12,9 +12,8 @@ import { FileText, Plus, ShieldAlert, ShieldCheck, Trash2, Upload } from 'lucide
 import { gastosApi, politicasApi } from '../../services/api'
 import type { Gasto } from '../../services/api/tipos-finanzas'
 import ExplicacionDeEntidad from '../politicas/ExplicacionDeEntidad'
-import DocumentosDeFicha from '../conectores/DocumentosDeFicha'
 import './gastos-politicas.css'
-import { Button, Modal, Spinner, Pulsable, Select, Input } from '../ui'
+import { Button, Modal, Spinner, Pulsable, Select, Input, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, localeActivo } from '../../utils/helpers'
@@ -112,13 +111,12 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
                 </Select>
                 <input ref={fichero} type="file" hidden aria-label={t('gas.adjuntar')} accept="image/*,application/pdf"
                   onChange={e => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = '' }} />
-                <span className="gp-empuja"><Button size="xs" variant="secondary" icon={<Upload size={12} />} loading={subiendo} onClick={() => fichero.current?.click()}>{t('gas.adjuntar')}</Button></span>
+                <span className="gp-empuja"><Button size="sm" variant="secondary" icon={<Upload />} loading={subiendo} onClick={() => fichero.current?.click()}>{t('gas.adjuntar')}</Button></span>
               </>
             )}
           </h4>
           {adj.isLoading ? <Spinner size={16} /> : (adj.data?.items ?? []).length === 0
-            ? <div className="u-text3-sm">{t('gas.sin_justificantes')}</div>
-            : adj.data!.items.map(a => (
+            ? <EmptyState compacto title={t('gas.sin_justificantes')} /> : adj.data!.items.map(a => (
               <div key={a.id} className="gp-adjunto">
                 <Pulsable type="button" className="gp-enlace" onClick={() => abrir(a.id)}>{a.filename}</Pulsable>
                 {editable ? (
@@ -129,7 +127,7 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
                   </Select>
                 ) : <span className="gp-ayuda">{a.document_type ? doc(a.document_type) : t('gas.sin_tipo')}</span>}
                 <span className="u-text3-xs">{a.size_bytes ? `${Math.max(1, Math.round(a.size_bytes / 1024))} KB` : ''}</span>
-                {editable && <Button size="xs" variant="ghost" title={t('gas.quitar')} icon={<Trash2 size={12} />} onClick={() => quitar(a.id)}>{''}</Button>}
+                {editable && <Button size="sm" variant="ghost" title={t('gas.quitar')} icon={<Trash2 />} onClick={() => quitar(a.id)}>{''}</Button>}
               </div>
             ))}
         </section>
@@ -145,21 +143,19 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
               </Select>
               <Input aria-label={t('gas.porcentaje')} type="number" min={0} max={100} step="0.01" disabled={!editable} value={p.percentage} onChange={e => setPartes(v => v.map((x, j) => j === i ? { ...x, percentage: e.target.value } : x))} inputClassName="gp-campo" />
               <span className="gp-cifra">{dinero(importe * (Number(p.percentage) || 0) / 100)}</span>
-              {editable && <Button size="xs" variant="ghost" title={t('gas.quitar')} icon={<Trash2 size={12} />} onClick={() => setPartes(v => v.filter((_, j) => j !== i))}>{''}</Button>}
+              {editable && <Button size="sm" variant="ghost" title={t('gas.quitar')} icon={<Trash2 />} onClick={() => setPartes(v => v.filter((_, j) => j !== i))}>{''}</Button>}
             </div>
           ))}
           {editable && (
             <div className="gp-fila gp-mt">
-              <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={() => setPartes(v => [...v, { project_id: '', percentage: String(Math.max(0, 100 - suma)) }])}>{t('gas.anadir_proyecto')}</Button>
+              <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setPartes(v => [...v, { project_id: '', percentage: String(Math.max(0, 100 - suma)) }])}>{t('gas.anadir_proyecto')}</Button>
               <span className={partes.length && Math.abs(suma - 100) > 0.01 ? 'gp-error gp-xs' : 'gp-ayuda'} aria-live="polite">
                 {partes.length ? t('gas.suma', { n: suma.toLocaleString(localeActivo(), { maximumFractionDigits: 2 }) }) : t('gas.sin_reparto')}
               </span>
-              <span className="gp-empuja"><Button size="xs" loading={guardando} disabled={partes.length > 0 && Math.abs(suma - 100) > 0.01} onClick={guardarReparto}>{t('gas.guardar_reparto')}</Button></span>
+              <span className="gp-empuja"><Button size="sm" loading={guardando} disabled={partes.length > 0 && Math.abs(suma - 100) > 0.01} onClick={guardarReparto}>{t('gas.guardar_reparto')}</Button></span>
             </div>
           )}
         </section>
-        {/* 23-11-2026: documentos de contecmind del gasto (solo si el conector está configurado). */}
-        <section className="gp-mt"><DocumentosDeFicha ficha="expense" id={gasto.id} /></section>
       </div>
     </Modal>
   )

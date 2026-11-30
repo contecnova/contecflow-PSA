@@ -22,6 +22,7 @@ from app.core.config_groups import (
     ValoresDeNegocioSettingsMixin,
     SeguridadSalidaSettingsMixin,
     SeguridadDeCuentasSettingsMixin,
+    AnaliticaSettingsMixin,
 )
 
 
@@ -44,6 +45,7 @@ class Settings(
     ValoresDeNegocioSettingsMixin,
     SeguridadSalidaSettingsMixin,
     SeguridadDeCuentasSettingsMixin,
+    AnaliticaSettingsMixin,
     BaseSettings,
 ):
     """
@@ -316,6 +318,39 @@ class Settings(
     MAX_FILE_SIZE_MB: int = Field(default=100, env="MAX_FILE_SIZE_MB")
     # Revisión 2026-11: una reserva de documento (check-out) caduca sola pasado este tiempo.
     DOCUMENT_CHECKOUT_HOURS: int = Field(default=24, env="DOCUMENT_CHECKOUT_HOURS")
+    # Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): días en la papelera antes de la purga
+    # (respeta el bloqueo legal), clasificación de lo que no la dice (D6) y la más alta que puede
+    # salir a un proveedor de IA externo (D6: «interno»; la usará también el índice de F2).
+    DOCUMENTOS_PAPELERA_DIAS: int = Field(default=30, env="DOCUMENTOS_PAPELERA_DIAS")
+    DOCUMENTOS_CLASIFICACION_POR_DEFECTO: str = Field(default="interno", env="DOCUMENTOS_CLASIFICACION_POR_DEFECTO")
+    CONOCIMIENTO_MAX_CLASIF_EXTERNA: str = Field(default="interno", env="CONOCIMIENTO_MAX_CLASIF_EXTERNA")
+    # Gestor documental F4 (30-11-2026): desde qué clasificación efectiva sale la marca de agua.
+    DOCUMENTOS_MARCA_DESDE: str = Field(default="confidencial", env="DOCUMENTOS_MARCA_DESDE")
+    # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §15-§24): todos por empresa en
+    # Configuración (grupo `conocimiento`). Vectores (D5): `local` (el modelo de frases de siempre) o
+    # `ia` (endpoint de vectores del proveedor elegido, con su modelo).
+    CONOCIMIENTO_VECTORES_PROVEEDOR: str = Field(default="local", env="CONOCIMIENTO_VECTORES_PROVEEDOR")
+    CONOCIMIENTO_VECTORES_PROVEEDOR_ID: str = Field(default="", env="CONOCIMIENTO_VECTORES_PROVEEDOR_ID")
+    CONOCIMIENTO_VECTORES_MODELO: str = Field(default="", env="CONOCIMIENTO_VECTORES_MODELO")
+    CONOCIMIENTO_PROVEEDORES_LOCALES: str = Field(default="ollama", env="CONOCIMIENTO_PROVEEDORES_LOCALES")
+    CONOCIMIENTO_INDEXAR_AL_SUBIR: bool = Field(default=True, env="CONOCIMIENTO_INDEXAR_AL_SUBIR")
+    CONOCIMIENTO_FRAGMENTO_CARACTERES: int = Field(default=1200, env="CONOCIMIENTO_FRAGMENTO_CARACTERES")
+    CONOCIMIENTO_FRAGMENTO_SOLAPE: int = Field(default=150, env="CONOCIMIENTO_FRAGMENTO_SOLAPE")
+    CONOCIMIENTO_FRAGMENTOS_MAX: int = Field(default=3000, env="CONOCIMIENTO_FRAGMENTOS_MAX")
+    CONOCIMIENTO_PAGINAS_MAX: int = Field(default=500, env="CONOCIMIENTO_PAGINAS_MAX")
+    CONOCIMIENTO_OCR_PAGINAS_MAX: int = Field(default=50, env="CONOCIMIENTO_OCR_PAGINAS_MAX")
+    CONOCIMIENTO_FICHERO_MB_MAX: int = Field(default=50, env="CONOCIMIENTO_FICHERO_MB_MAX")
+    CONOCIMIENTO_REINTENTOS_MAX: int = Field(default=5, env="CONOCIMIENTO_REINTENTOS_MAX")
+    CONOCIMIENTO_LOTE_REINDEXADO: int = Field(default=200, env="CONOCIMIENTO_LOTE_REINDEXADO")
+    CONOCIMIENTO_TOP_K: int = Field(default=8, env="CONOCIMIENTO_TOP_K")
+    CONOCIMIENTO_CANDIDATOS_MAX: int = Field(default=2000, env="CONOCIMIENTO_CANDIDATOS_MAX")
+    CONOCIMIENTO_RRF_K: int = Field(default=60, env="CONOCIMIENTO_RRF_K")
+    CONOCIMIENTO_UMBRAL_SIMILITUD: float = Field(default=0.35, env="CONOCIMIENTO_UMBRAL_SIMILITUD")
+    CONOCIMIENTO_EXTRACTO_CARACTERES: int = Field(default=400, env="CONOCIMIENTO_EXTRACTO_CARACTERES")
+    CONOCIMIENTO_PREGUNTAS_POR_MINUTO: int = Field(default=10, env="CONOCIMIENTO_PREGUNTAS_POR_MINUTO")
+    CONOCIMIENTO_GASTO_DIARIO_USD: float = Field(default=0.0, env="CONOCIMIENTO_GASTO_DIARIO_USD")
+    CONOCIMIENTO_TOKENS_MAX: int = Field(default=1200, env="CONOCIMIENTO_TOKENS_MAX")
+    CONOCIMIENTO_TEMPERATURA: float = Field(default=0.0, env="CONOCIMIENTO_TEMPERATURA")
 
     # ── Notifications ──────────────────────────────────────────────────────
     SLACK_WEBHOOK_URL: Optional[str] = Field(default=None, env="SLACK_WEBHOOK_URL")
@@ -611,25 +646,6 @@ class Settings(
         env="TEAMS_BOT_ALLOWED_SERVICE_HOSTS")
     # Con un mensaje que no es un comando, contestar con la base de conocimiento.
     TEAMS_KB_ANSWERS_ENABLED: bool = Field(default=True, env="TEAMS_KB_ANSWERS_ENABLED")
-
-    # ── Conectores con contecmind y contecintelligence (revisión 2026-11) ─────
-    # Credenciales en Ajustes → Integraciones; esto es cómo se comportan.
-    CONECTOR_TIMEOUT_SECONDS: float = Field(default=15.0, env="CONECTOR_TIMEOUT_SECONDS")
-    CONECTOR_TOKEN_TTL_SECONDS: int = Field(default=300, env="CONECTOR_TOKEN_TTL_SECONDS")
-    CONECTOR_LOG_RETENTION_DAYS: int = Field(default=30, env="CONECTOR_LOG_RETENTION_DAYS")
-    CONECTOR_STATUS_WINDOW_HOURS: int = Field(default=24, env="CONECTOR_STATUS_WINDOW_HOURS")
-    CONTECMIND_WRITER_ROLES: str = Field(default="admin,pm,team_lead", env="CONTECMIND_WRITER_ROLES")
-    CONTECMIND_SUGGEST_LIMIT: int = Field(default=5, env="CONTECMIND_SUGGEST_LIMIT")
-    CONTECMIND_UPLOAD_MAX_MB: int = Field(default=50, env="CONTECMIND_UPLOAD_MAX_MB")
-    CONTECMIND_ROOT_FOLDER: str = Field(default="contecflow", env="CONTECMIND_ROOT_FOLDER")
-    CONTECINTELLIGENCE_ANALYST_ROLES: str = Field(default="admin,pm", env="CONTECINTELLIGENCE_ANALYST_ROLES")
-    CONTECINTELLIGENCE_ASK_TIMEOUT_SECONDS: float = Field(default=120.0, env="CONTECINTELLIGENCE_ASK_TIMEOUT_SECONDS")
-    CONTECINTELLIGENCE_HANDOFF_ENABLED: bool = Field(default=True, env="CONTECINTELLIGENCE_HANDOFF_ENABLED")
-    # 23-11-2026: orígenes de contecintelligence (CSV, p. ej. https://ci.miempresa.com)
-    # a los que la pantalla puede llamar DIRECTAMENTE con un token acotado (métricas
-    # incrustadas en el panel BI). Se añaden SOLO estos al `connect-src` de la CSP;
-    # vacío = sin incrustación (todo sigue pasando por contecflow).
-    CONTECINTELLIGENCE_EMBED_ORIGINS: str = Field(default="", env="CONTECINTELLIGENCE_EMBED_ORIGINS")
 
     # ── Lecciones aprendidas (revisión 2026-11) ───────────────────────────────
     LESSONS_CATEGORIES: str = Field(default='alcance,planificacion,estimacion,tecnica,calidad,comunicacion,cliente,proveedor,equipo,seguridad,operacion,coste', env="LESSONS_CATEGORIES")

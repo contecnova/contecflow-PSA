@@ -7,11 +7,15 @@ Provides multi-channel scheduled delivery of BI reports:
   - PDF export (ReportLab, fallback to plain text)
   - Excel export (openpyxl)
 
-Delivery schedules are stored as AppSetting JSON blobs scoped by org_id.
-A Celery beat task (`bi_scheduled_delivery_run`) evaluates due schedules
-every hour and dispatches pending deliveries.
+24-11-2026 (cierre de F5, migración 221): los programas son filas de `scheduled_reports`
+(`report_type = "informe"`, con canales, webhooks, formato, cron, «solo si cambia», última foto y
+diff); el informe sale del generador único (`analitica/informes.py`) con la identidad de sistema.
+Solo el registro de ejecuciones sigue en `app_settings` (`bi.delivery.log`, últimas 300).
+F5 del motor analítico (29-11-2026): las despacha el único motor de envíos programados
+(`scheduled_reports.ejecutar_programados_vencidos`, beat `run-scheduled-reports`, cada hora);
+el beat propio `bi-scheduled-delivery` se retiró. «Enviar solo si cambia» es
+`send_only_on_change` (sustituye a la retirada «entrega condicional»).
 
-AppSetting key: ``bi.delivery.schedules.<org_id>``
 
 Auditoria 2026-11 (#35): convive con `scheduled_reports.py` porque programan
 cosas distintas (ver alli). Lo que comparten es la entrega: Slack/Teams por
@@ -22,7 +26,6 @@ marca de la organizacion).
 """
 from __future__ import annotations
 
-import io
 import json
 import logging
 import hashlib
@@ -31,7 +34,6 @@ import uuid
 from sqlalchemy import func
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from app.core.celdas_seguras import fila_segura, neutralizar_formula
 
 from sqlalchemy.orm import Session
 
@@ -41,9 +43,9 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 logger = logging.getLogger(__name__)
 
+#: Clave antigua de los programas (solo la lee la migración 221 para moverlos a la tabla).
 SCHEDULES_KEY_TPL = "bi.delivery.schedules"
 DELIVERY_LOG_KEY_TPL = "bi.delivery.log"
-DELIVERY_SNAPSHOT_KEY_TPL = "bi.delivery.snapshot"
 
 VALID_CHANNELS = {"email", "slack", "teams"}
 VALID_FORMATS = {"json", "csv", "xlsx", "pdf"}
@@ -83,10 +85,6 @@ def _set_json(db: Session, key: str, organization_id: Optional[str], value: Any,
     else:
         row.value = payload
     db.commit()
-
-
-def _snapshot_key(schedule_id: str) -> str:
-    return f"{DELIVERY_SNAPSHOT_KEY_TPL}.{schedule_id}"
 
 
 def _normalize_row(row: Dict[str, Any], columns: List[str]) -> Dict[str, Any]:
@@ -171,17 +169,85 @@ def _append_delivery_log(
 
 # ── Schedule CRUD ──────────────────────────────────────────────────────────────
 
+# 24-11-2026 (cierre de F5, migración 221): los programas son filas de `scheduled_reports` con
+# `report_type = "informe"`; antes, un JSON por empresa en `app_settings` (`bi.delivery.schedules`)
+# y la última foto aparte (`bi.delivery.snapshot.<id>`). El contrato de las rutas
+# `/bi/delivery/schedules*` (forma del diccionario) no cambia.
+
+TIPO_INFORME = "informe"
+
+
+def _cargar(texto: Optional[str], defecto: Any) -> Any:
+    try:
+        valor = json.loads(texto) if texto else defecto
+    except (TypeError, ValueError):
+        return defecto
+    return valor if valor is not None else defecto
+
+
+def _iso(valor) -> Optional[str]:
+    return valor.isoformat() if valor is not None and hasattr(valor, "isoformat") else valor
+
+
+def _programas(db: Session, organization_id: Optional[str]):
+    from app.models.billing_reports import ScheduledReport
+    q = db.query(ScheduledReport).filter(ScheduledReport.report_type == TIPO_INFORME)
+    if organization_id:
+        q = q.filter(ScheduledReport.organization_id == organization_id)
+    return q
+
+
+def _fila(db: Session, organization_id: Optional[str], schedule_id: str):
+    from app.models.billing_reports import ScheduledReport
+    fila = _programas(db, organization_id).filter(ScheduledReport.id == schedule_id).first()
+    if fila is None:
+        raise ValueError("schedule_not_found")
+    return fila
+
+
+def a_diccionario(fila) -> Dict[str, Any]:
+    """El programa con la forma de siempre de `/bi/delivery/schedules`."""
+    return {
+        "id": fila.id, "name": fila.name, "report_preset_id": fila.informe_clave,
+        "informe_clave": fila.informe_clave, "channels": _cargar(fila.channels, []),
+        "recipients": _cargar(fila.recipients, []), "frequency": fila.frequency,
+        "cron_expression": fila.cron_expression, "export_format": fila.export_format or "xlsx",
+        "slack_webhook_url": fila.slack_webhook, "teams_webhook_url": fila.teams_webhook,
+        "is_active": bool(fila.is_active), "send_only_on_change": bool(fila.send_only_on_change),
+        "created_at": _iso(fila.created_at), "updated_at": _iso(fila.updated_at),
+        "last_run_at": _iso(fila.last_run_at), "last_status": fila.last_status,
+        "error_count": int(fila.error_count or 0), "last_diff": _cargar(fila.last_diff, None),
+        "last_change_detected_at": _iso(fila.last_change_detected_at), "created_by": fila.created_by,
+    }
+
+
 def list_schedules(db: Session, *, organization_id: Optional[str]) -> List[Dict[str, Any]]:
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    return sorted(schedules.values(), key=lambda s: s.get("created_at", ""), reverse=True)
+    filas = [a_diccionario(f) for f in _programas(db, organization_id).all()]
+    return sorted(filas, key=lambda s: s.get("created_at") or "", reverse=True)
 
 
 def get_schedule(db: Session, *, organization_id: Optional[str], schedule_id: str) -> Dict[str, Any]:
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    sched = schedules.get(schedule_id)
-    if not sched:
-        raise ValueError("schedule_not_found")
-    return sched
+    return a_diccionario(_fila(db, organization_id, schedule_id))
+
+
+def _comprobar_informe(db: Session, organization_id: Optional[str], clave: str) -> str:
+    """La clave canónica del informe (alias de preset antiguo → informe de sistema); 404 si no existe."""
+    from app.services.analitica import informes
+    from app.services.analitica.gobierno.sistema import identidad_de_sistema
+    informe = informes.obtener(db, identidad_de_sistema(organization_id, "informes"), clave)
+    return informe["clave"]
+
+
+def _auditar(db: Session, usuario, accion: str, fila, anterior: Optional[dict] = None) -> None:
+    from app.services.audit import audit_log
+    datos = a_diccionario(fila)
+    for oculto in ("slack_webhook_url", "teams_webhook_url"):   # la URL lleva el secreto del webhook
+        datos[oculto] = bool(datos.get(oculto))
+    if anterior:
+        anterior = {**anterior, **{k: bool(anterior.get(k)) for k in ("slack_webhook_url", "teams_webhook_url")}}
+    audit_log(db, usuario, accion, "scheduled_reports", fila.id, fila.name, old_values=anterior,
+              new_values=None if accion == "DELETE" else datos,
+              metadata={"evento": f"informe.programa.{accion.lower()}", "informe": fila.informe_clave})
 
 
 def create_schedule(
@@ -199,39 +265,38 @@ def create_schedule(
     teams_webhook_url: Optional[str] = None,
     is_active: bool = True,
     send_only_on_change: bool = False,
+    usuario=None,
 ) -> Dict[str, Any]:
+    from app.models.billing_reports import ScheduledReport
     _validate_channels(channels)
     _validate_format(export_format)
     _validate_frequency(frequency)
     validar_cron(cron_expression)
     _validate_webhooks({"slack_webhook_url": slack_webhook_url, "teams_webhook_url": teams_webhook_url})
     recipients = validar_destinatarios(db, organization_id, recipients)
+    clave = _comprobar_informe(db, organization_id, report_preset_id)
 
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    schedule_id = str(uuid.uuid4())
-    schedule = {
-        "id": schedule_id,
-        "name": name,
-        "report_preset_id": report_preset_id,
-        "channels": channels,
-        "recipients": recipients,
-        "frequency": frequency,
-        "cron_expression": cron_expression,
-        "export_format": export_format,
-        "slack_webhook_url": slack_webhook_url,
-        "teams_webhook_url": teams_webhook_url,
-        "is_active": is_active,
-        "send_only_on_change": bool(send_only_on_change),
-        "created_at": _iso_now(),
-        "updated_at": _iso_now(),
-        "last_run_at": None,
-        "last_status": None,
-        "error_count": 0,
-    }
-    schedules[schedule_id] = schedule
-    _set_json(db, SCHEDULES_KEY_TPL, organization_id, schedules,
-              description="BI scheduled delivery configs (JSON)")
-    return schedule
+    fila = ScheduledReport(
+        id=str(uuid.uuid4()), organization_id=organization_id, name=name, report_type=TIPO_INFORME,
+        informe_clave=clave, channels=json.dumps(list(channels)), recipients=json.dumps(recipients),
+        frequency=frequency, cron_expression=cron_expression, export_format=export_format,
+        slack_webhook=slack_webhook_url, teams_webhook=teams_webhook_url, is_active=bool(is_active),
+        send_only_on_change=bool(send_only_on_change), include_pdf=False, error_count=0,
+        created_by=getattr(usuario, "id", None), created_at=datetime.now(timezone.utc),
+    )
+    db.add(fila)
+    db.flush()
+    _auditar(db, usuario, "CREATE", fila)
+    db.commit()
+    return a_diccionario(fila)
+
+
+_CAMPOS = {
+    "name": "name", "channels": "channels", "recipients": "recipients", "frequency": "frequency",
+    "cron_expression": "cron_expression", "export_format": "export_format",
+    "slack_webhook_url": "slack_webhook", "teams_webhook_url": "teams_webhook", "is_active": "is_active",
+    "report_preset_id": "informe_clave", "send_only_on_change": "send_only_on_change",
+}
 
 
 def update_schedule(
@@ -240,45 +305,38 @@ def update_schedule(
     organization_id: Optional[str],
     schedule_id: str,
     payload: Dict[str, Any],
+    usuario=None,
 ) -> Dict[str, Any]:
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    sched = schedules.get(schedule_id)
-    if not sched:
-        raise ValueError("schedule_not_found")
-
-    allowed = {
-        "name", "channels", "recipients", "frequency", "cron_expression",
-        "export_format", "slack_webhook_url", "teams_webhook_url", "is_active",
-        "report_preset_id", "send_only_on_change",
-    }
-    for field in allowed:
-        if field in payload:
-            sched[field] = payload[field]
-
+    fila = _fila(db, organization_id, schedule_id)
+    anterior = a_diccionario(fila)
     if "channels" in payload:
-        _validate_channels(sched["channels"])
+        _validate_channels(payload["channels"])
     if "export_format" in payload:
-        _validate_format(sched["export_format"])
+        _validate_format(payload["export_format"])
+    if "frequency" in payload:
+        _validate_frequency(payload["frequency"])
     if "cron_expression" in payload:
-        validar_cron(sched["cron_expression"])
-    if "recipients" in payload:
-        sched["recipients"] = validar_destinatarios(db, organization_id, sched["recipients"])
+        validar_cron(payload["cron_expression"])
     _validate_webhooks(payload)
+    if "recipients" in payload:
+        payload = {**payload, "recipients": validar_destinatarios(db, organization_id, payload["recipients"])}
+    if "report_preset_id" in payload:
+        payload = {**payload, "report_preset_id": _comprobar_informe(db, organization_id, payload["report_preset_id"])}
+    for campo, columna in _CAMPOS.items():
+        if campo in payload:
+            valor = payload[campo]
+            setattr(fila, columna, json.dumps(list(valor)) if campo in ("channels", "recipients") else valor)
+    fila.updated_at = datetime.now(timezone.utc)
+    _auditar(db, usuario, "UPDATE", fila, anterior)
+    db.commit()
+    return a_diccionario(fila)
 
-    sched["updated_at"] = _iso_now()
-    schedules[schedule_id] = sched
-    _set_json(db, SCHEDULES_KEY_TPL, organization_id, schedules,
-              description="BI scheduled delivery configs (JSON)")
-    return sched
 
-
-def delete_schedule(db: Session, *, organization_id: Optional[str], schedule_id: str) -> bool:
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    if schedule_id not in schedules:
-        raise ValueError("schedule_not_found")
-    del schedules[schedule_id]
-    _set_json(db, SCHEDULES_KEY_TPL, organization_id, schedules,
-              description="BI scheduled delivery configs (JSON)")
+def delete_schedule(db: Session, *, organization_id: Optional[str], schedule_id: str, usuario=None) -> bool:
+    fila = _fila(db, organization_id, schedule_id)
+    _auditar(db, usuario, "DELETE", fila, a_diccionario(fila))
+    db.delete(fila)
+    db.commit()
     return True
 
 
@@ -353,39 +411,9 @@ def _validate_frequency(freq: str) -> None:
 # ── Export helpers ─────────────────────────────────────────────────────────────
 
 def _export_to_excel(columns: List[str], rows: List[Dict], sheet_name: str = "Report") -> bytes:
-    """Generate Excel file bytes using openpyxl."""
-    try:
-        from openpyxl import Workbook  # type: ignore
-        from openpyxl.styles import Font, PatternFill, Alignment  # type: ignore
-    except ImportError:
-        raise ImportError("pip install openpyxl")
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = sheet_name[:31]  # Excel sheet name limit
-
-    # Header row with styling
-    header_fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True)
-    for col_idx, col_name in enumerate(columns, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=col_name)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center")
-
-    # Data rows
-    for row_idx, row in enumerate(rows, start=2):
-        for col_idx, col_name in enumerate(columns, start=1):
-            ws.cell(row=row_idx, column=col_idx, value=neutralizar_formula(row.get(col_name)))
-
-    # Auto-width columns
-    for column in ws.columns:
-        max_length = max((len(str(cell.value or "")) for cell in column), default=0)
-        ws.column_dimensions[column[0].column_letter].width = min(max_length + 2, 50)
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
+    """El Excel de la entrega: el exportador único (F5 del motor analítico, `analitica/salida/exportar.py`)."""
+    from app.services.analitica.salida.exportar import a_bytes, filas_de_dicts
+    return a_bytes("xlsx", columns, filas_de_dicts(columns, rows), titulo=sheet_name)
 
 
 def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None, *,
@@ -397,13 +425,13 @@ def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None
     el informe completo esta el formato `xlsx`/`csv`. 18-11-2026: en el idioma
     de la empresa y con su nombre (`idioma`, `marca`, `generado_el`).
     """
-    from app.services.report_pdf import generate_report_pdf
+    # F5 del motor analítico: por el exportador único (que usa ese mismo PDF tabular).
+    from app.services.analitica.salida.exportar import a_bytes, filas_de_dicts
     from app.services.textos_de_salida import texto
 
-    datos = [{c: row.get(c) for c in columns} for row in rows]
-    return generate_report_pdf(title=title, metric_label=texto("pdf.informe_bi", idioma), data=datos,
-                               summary={texto("pdf.filas", idioma): len(rows)}, paleta=paleta,
-                               idioma=idioma, marca=marca, generado_el=generado_el)
+    return a_bytes("pdf", columns, filas_de_dicts(columns, rows), titulo=title,
+                   subtitulo=texto("pdf.informe_bi", idioma), resumen={texto("pdf.filas", idioma): len(rows)},
+                   paleta=paleta, idioma=idioma, marca=marca, generado_el=generado_el)
 
 
 # ── Channel senders ────────────────────────────────────────────────────────────
@@ -530,25 +558,28 @@ def _max_filas(db: Session, organization_id) -> int:
     return int(get_runtime_int(db, "BI_DELIVERY_MAX_ROWS", organization_id) or 5000)
 
 
-def _generar_informe(db: Session, organization_id, preset_id: str, errores: list):
-    """Genera los datos del informe. Devuelve (columnas, filas).
+def _generar_informe(db: Session, organization_id, clave: str, errores: list):
+    """Genera los datos del informe con el generador único. Devuelve (columnas, filas como dicts).
 
-    Un fallo aqui no aborta el envio: se anota y se sigue con cero filas, porque
-    el resto del proceso —marcar el programa como fallido, dejar rastro en el
-    historial— es justo lo que hay que hacer cuando el informe no sale.
+    24-11-2026: lo ejecuta la identidad de sistema de la empresa (`gobierno/sistema.py`): mismo
+    camino gobernado que la pantalla (solo métricas certificadas, sin datos salariales ni
+    personales), auditado en `analitica_preguntas` con canal `informe` y con recibo por bloque.
+    Un bloque que el motor no sirve se anota como error (el programa queda fallido). Un fallo aquí
+    no aborta el envío: se anota y se sigue con cero filas, para dejar rastro del intento.
     """
-    from app.services.bi_report_builder_v2_service import preview_preset  # type: ignore
-
+    from app.services.analitica import informes
+    from app.services.analitica.gobierno.sistema import identidad_de_sistema
+    from app.services.formato_regional import idioma_de_salida
     try:
-        datos = preview_preset(
-            db, organization_id=organization_id, preset_id=preset_id, limit=_max_filas(db, organization_id)
-        )
-        return (datos.get("columns") or []), (datos.get("rows") or [])
+        idioma = idioma_de_salida(db, org_id=organization_id)
+        r = informes.ejecutar(db, identidad_de_sistema(organization_id, "informes"), clave, idioma=idioma)
+        for b in r["bloques"]:
+            if b.get("error"):
+                errores.append(f"report_generation: {b['metrica']}: {b['error'].get('code')}")
+        columnas, filas = informes.tabla(r)
+        return columnas, [dict(zip(columnas, f)) for f in filas]  # noqa: B905
     except Exception as exc:
-        logger.exception(
-            "Failed to generate report preview for preset=%s org=%s",
-            preset_id, organization_id,
-        )
+        logger.exception("Failed to generate report for informe=%s org=%s", clave, organization_id)
         errores.append(f"report_generation: {exc}")
         return [], []
 
@@ -637,21 +668,33 @@ def _despachar_a_los_canales(sched: dict, channels: list, recipients: list,
 def _actualizar_metadatos_del_programa(db: Session, organization_id, schedule_id: str,
                                        errores: list, omitido: bool, diff: dict) -> None:
     """Deja en el programa cuando corrio, como acabo y que cambio."""
-    schedules = _get_json(db, SCHEDULES_KEY_TPL, organization_id, default={})
-    if schedule_id not in schedules:
+    try:
+        fila = _fila(db, organization_id, schedule_id)
+    except ValueError:
         return
-    ahora = _iso_now()
-    schedules[schedule_id]["last_run_at"] = ahora
-    schedules[schedule_id]["last_status"] = _estado_de_la_entrega(errores, omitido)
-    schedules[schedule_id]["last_diff"] = diff
+    ahora = datetime.now(timezone.utc)
+    fila.last_run_at = ahora
+    fila.last_status = _estado_de_la_entrega(errores, omitido)
+    fila.last_error = "; ".join(errores)[:500] if errores else None
+    fila.last_diff = json.dumps(diff, ensure_ascii=False, default=str)
     if diff.get("has_changes"):
-        schedules[schedule_id]["last_change_detected_at"] = ahora
+        fila.last_change_detected_at = ahora
     if errores:
-        schedules[schedule_id]["error_count"] = (
-            schedules[schedule_id].get("error_count", 0) + 1
-        )
-    _set_json(db, SCHEDULES_KEY_TPL, organization_id, schedules,
-              description="BI scheduled delivery configs (JSON)")
+        fila.error_count = int(fila.error_count or 0) + 1
+    db.commit()
+
+
+def _foto_anterior(db: Session, organization_id, schedule_id: str) -> Optional[dict]:
+    try:
+        return _cargar(_fila(db, organization_id, schedule_id).ultima_foto, None)
+    except ValueError:
+        return None
+
+
+def _guardar_foto(db: Session, organization_id, schedule_id: str, foto: dict) -> None:
+    fila = _fila(db, organization_id, schedule_id)
+    fila.ultima_foto = json.dumps(foto, ensure_ascii=False, default=str)
+    db.commit()
 
 
 def send_schedule_now(
@@ -662,7 +705,7 @@ def send_schedule_now(
 ) -> Dict[str, Any]:
     """Execute a single scheduled delivery immediately."""
     sched = get_schedule(db, organization_id=organization_id, schedule_id=schedule_id)
-    preset_id = sched.get("report_preset_id", "")
+    preset_id = sched.get("informe_clave") or sched.get("report_preset_id", "")
     export_format = sched.get("export_format", "xlsx")
     title = sched.get("name", preset_id)
     channels = sched.get("channels", [])
@@ -678,9 +721,7 @@ def send_schedule_now(
     columns, rows = _generar_informe(db, organization_id, preset_id, errors)
 
     # Comparacion con el ultimo envio, para poder omitir si no ha cambiado nada.
-    prev_snapshot = _get_json(
-        db, _snapshot_key(schedule_id), organization_id, default=None,
-    )
+    prev_snapshot = _foto_anterior(db, organization_id, schedule_id)
     diff = _compute_report_diff(prev_snapshot, columns, rows)
     skipped_no_changes = bool(send_only_on_change and not diff.get("has_changes"))
 
@@ -712,11 +753,7 @@ def send_schedule_now(
     # el siguiente envio comparara contra un informe que nadie recibio y lo
     # omitiera por «sin cambios».
     if not errors and columns:
-        _set_json(
-            db, _snapshot_key(schedule_id), organization_id,
-            _build_snapshot(columns, rows),
-            description="BI scheduled delivery last report snapshot (JSON)",
-        )
+        _guardar_foto(db, organization_id, schedule_id, _build_snapshot(columns, rows))
 
     _actualizar_metadatos_del_programa(
         db, organization_id, schedule_id, errors, skipped_no_changes, diff
@@ -756,72 +793,32 @@ def get_schedule_report_diff(
     organization_id: Optional[str],
     schedule_id: str,
 ) -> Dict[str, Any]:
-    """Return diff between last sent snapshot and current report preview."""
-    from app.services.bi_report_builder_v2_service import preview_preset  # type: ignore
-
+    """Return diff between last sent snapshot and current report (generador único)."""
     sched = get_schedule(db, organization_id=organization_id, schedule_id=schedule_id)
-    preset_id = sched.get("report_preset_id", "")
-
-    report_data = preview_preset(db, organization_id=organization_id, preset_id=preset_id,
-                                 limit=_max_filas(db, organization_id))
-    columns = report_data.get("columns") or []
-    rows = report_data.get("rows") or []
-
-    prev_snapshot = _get_json(
-        db,
-        _snapshot_key(schedule_id),
-        organization_id,
-        default=None,
-    )
+    clave = sched.get("informe_clave") or ""
+    errores: list = []
+    columns, rows = _generar_informe(db, organization_id, clave, errores)
     return {
         "schedule_id": schedule_id,
-        "preset_id": preset_id,
-        "diff": _compute_report_diff(prev_snapshot, columns, rows),
+        "preset_id": clave,
+        "informe_clave": clave,
+        "diff": _compute_report_diff(_foto_anterior(db, organization_id, schedule_id), columns, rows),
+        "errors": errores,
         "checked_at": _iso_now(),
     }
 
 
-def run_due_deliveries(db: Session) -> Dict[str, Any]:
-    """Celery task handler: check all active schedules across all orgs and run due ones.
+def ejecutar_programa(db: Session, fila) -> Dict[str, Any]:
+    """Lo llama el motor único de envíos (`scheduled_reports.ejecutar_informes_vencidos`) para una
+    fila `report_type = "informe"` que ya toca (`programa_vencido`)."""
+    return send_schedule_now(db, organization_id=fila.organization_id, schedule_id=fila.id)
 
-    A schedule is "due" if it has never run (last_run_at is None) or if the
-    last run was more than N hours ago (based on frequency).
-    """
-    from app.models.settings import AppSetting as _AppSetting
 
-    # Find all AppSetting rows matching the schedule key prefix
-    rows = db.query(_AppSetting).filter(
-        _AppSetting.key == SCHEDULES_KEY_TPL
-    ).all()
-
-    total_run = 0
-    total_errors = 0
-
-    for row in rows:
-        org_id = row.organization_id
-        try:
-            schedules = json.loads(row.value or "{}")
-        except Exception:
-            logger.warning("Failed to decode BI schedules JSON for org=%s", org_id, exc_info=True)
-            continue
-
-        for sched in schedules.values():
-            if not sched.get("is_active"):
-                continue
-            if not _is_schedule_due(sched):
-                continue
-
-            try:
-                result = send_schedule_now(db, organization_id=org_id, schedule_id=sched["id"])
-                if result.get("ok"):
-                    total_run += 1
-                else:
-                    total_errors += 1
-            except Exception as exc:
-                logger.error("BI delivery error [org=%s, sched=%s]: %s", org_id, sched.get("id"), exc)
-                total_errors += 1
-
-    return {"total_run": total_run, "total_errors": total_errors, "checked_at": _iso_now()}
+def programa_vencido(fila, ahora: Optional[datetime] = None) -> bool:
+    """¿Toca enviar este programa? (cron si lo tiene; si no, umbral por frecuencia)."""
+    return _is_schedule_due({"id": fila.id, "last_run_at": _iso(fila.last_run_at),
+                             "created_at": _iso(fila.created_at), "frequency": fila.frequency,
+                             "cron_expression": fila.cron_expression}, ahora)
 
 
 # ── Expresión cron (auditoría 22-11-2026, A59) ───────────────────────────────
@@ -898,13 +895,13 @@ def ultima_hora_del_cron(expresion: str, ahora: datetime) -> Optional[datetime]:
     return None
 
 
-def _is_schedule_due(sched: Dict[str, Any]) -> bool:
+def _is_schedule_due(sched: Dict[str, Any], now: Optional[datetime] = None) -> bool:
     """Return True if the schedule should run now based on its cron or its frequency."""
     from datetime import timedelta
 
     last_run = sched.get("last_run_at")
     frequency = sched.get("frequency", "daily")
-    now = datetime.now(timezone.utc)
+    now = now or datetime.now(timezone.utc)
 
     if sched.get("cron_expression"):
         try:

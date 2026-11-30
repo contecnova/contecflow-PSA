@@ -2,13 +2,13 @@ import type React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { usersApi, analyticsApi, okrsApi, performanceApi, trainingApi, absencesApi } from '../services/api'
 import type { Objetivo } from '../services/api/tipos-proyectos'
-import { Spinner, KpiCard, EmptyState, Card, Section, StatusBadge } from '../components/ui'
+import { KpiCard, EmptyState, Card, Section, StatusBadge, Cargando } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import {
   Users, Target, Star, GraduationCap, Plane, CalendarClock, Building2, BadgeCheck,
 } from 'lucide-react'
-import { COLOR, GaugeCard, BarRow, typePalette } from '../components/dashboard/DashKit'
+import { COLOR, GaugeCard, BarRow, typePalette, KpiDelCatalogo } from '../components/dashboard/DashKit'
 import { useAppT } from '../i18n/AppLangContext'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import { DASHBOARD_LIST_SIZE, SELECTOR_LIST_SIZE } from '../constants/pagination'
@@ -89,7 +89,7 @@ export default function TeamDashboardPage() {
 
   const header = (
     <PageHeader
-      icon={<Users size={18} />}
+      icon={<Users />}
       title={t('nav.team_dashboard')}
       subtitle={t('team_dashboard.subtitle')}
       showListExport={false}
@@ -99,9 +99,7 @@ export default function TeamDashboardPage() {
   if (lr) return (
     <PageShell>
       {header}
-      <div className="tdp-loading" role="status" aria-busy="true">
-        <Spinner />
-      </div>
+      <Cargando />
     </PageShell>
   )
 
@@ -164,17 +162,21 @@ export default function TeamDashboardPage() {
       {header}
       <div className="ds-page">
         <div className="ds-grid-stats">
-          <KpiCard icon={<Users size={16} />} label={t('team_dashboard.kpi_team_size')} value={teamSize} />
-          <KpiCard icon={<Target size={16} />} label={t('team_dashboard.kpi_active_okrs')} value={totalOkrs}
+          {/* F5b (30-11-2026, D4): tamaño del equipo, OKR y ausencias del catálogo (docs/MOTOR_ANALITICO.md §17.2).
+              Evaluaciones (las mías) y formación siguen con el dato del panel. */}
+          <KpiDelCatalogo icon={<Users />} label={t('team_dashboard.kpi_team_size')} respaldo={teamSize}
+            metrica={{ clave: 'personas_activas', origen: 'equipo/personas' }} />
+          <KpiDelCatalogo icon={<Target />} label={t('team_dashboard.kpi_active_okrs')} respaldo={totalOkrs}
+            metrica={{ clave: 'objetivos_okr', origen: 'equipo/okr' }}
             sub={completedOkrs > 0 ? `${completedOkrs} ${t('team_dashboard.completed_lower')}` : undefined} />
-          <KpiCard icon={<Star size={16} />} label={t('team_dashboard.kpi_pending_reviews')}
+          <KpiCard icon={<Star />} label={t('team_dashboard.kpi_pending_reviews')}
             value={pendingReviews} warning={pendingReviews > 0} />
-          <KpiCard icon={<GraduationCap size={16} />} label={t('team_dashboard.kpi_trainings')} value={trainingTotal}
+          <KpiCard icon={<GraduationCap />} label={t('team_dashboard.kpi_trainings')} value={trainingTotal}
             sub={t('team_dashboard.trainings_sub', { completadas: trainingCompleted, en_curso: trainingInProgress })} />
-          <KpiCard icon={<Plane size={16} />} label={t('team_dashboard.kpi_absences_today')}
-            value={todayAbsences} warning={todayAbsences > 0} />
-          <KpiCard icon={<CalendarClock size={16} />} label={t('team_dashboard.kpi_pending_absences')}
-            value={pendingAbsences} warning={pendingAbsences > 0} />
+          <KpiDelCatalogo icon={<Plane />} label={t('team_dashboard.kpi_absences_today')} respaldo={todayAbsences}
+            metrica={{ clave: 'ausencias_hoy', origen: 'equipo/ausencias_hoy' }} tono={v => ({ warning: v != null && v > 0 })} />
+          <KpiDelCatalogo icon={<CalendarClock />} label={t('team_dashboard.kpi_pending_absences')} respaldo={pendingAbsences}
+            metrica={{ clave: 'ausencias_pendientes', origen: 'equipo/ausencias_pendientes' }} tono={v => ({ warning: v != null && v > 0 })} />
         </div>
 
         {(utilPct != null || okrPct != null || trainingTotal > 0) && (
@@ -201,7 +203,7 @@ export default function TeamDashboardPage() {
         <div className="tdp-sections">
           {seccion(t('team_dashboard.section_by_department'), deptRows.length,
             deptRows.length === 0
-              ? <EmptyState icon={<Building2 size={28} />} title={t('team_dashboard.no_departments')} description={t('team_dashboard.no_departments_desc')} />
+              ? <EmptyState icon={<Building2 />} title={t('team_dashboard.no_departments')} description={t('team_dashboard.no_departments_desc')} />
               : deptRows.map((row, i) => (
                   <BarRow key={row.label}
                     label={row.label} count={row.count}
@@ -211,7 +213,7 @@ export default function TeamDashboardPage() {
 
           {seccion(t('team_dashboard.section_by_role'), roleRows.length,
             roleRows.length === 0
-              ? <EmptyState icon={<BadgeCheck size={28} />} title={t('team_dashboard.no_roles')} description={t('team_dashboard.no_roles_desc')} />
+              ? <EmptyState icon={<BadgeCheck />} title={t('team_dashboard.no_roles')} description={t('team_dashboard.no_roles_desc')} />
               : roleRows.map((row, i) => (
                   <BarRow key={row.label}
                     label={row.label} count={row.count}

@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext'
 import { wsApi } from '../../services/api/_core'
 import { apiWsUrl } from '../../services/api/urls'
 import './sdMercado.css'
+import { Aviso } from '../ui'
 
 interface Presente { user_id: string; name: string | null; mode: 'view' | 'edit' }
 /** Hasta que el servidor diga su caducidad, latido conservador (ms). */
@@ -76,13 +77,12 @@ export default function AvisoDeColision({ ticketId, escribiendo }: { ticketId: s
   if (presentes.length === 0) return null
   const escriben = presentes.filter(p => p.mode === 'edit')
   return (
-    <div role="status" className="sdm-collision u-mb-12">
-      <Users size={14} aria-hidden="true" />
+    <Aviso tono="aviso" icono={<Users size={14} aria-hidden="true" />} className="u-mb-12">
       <span>
         {escriben.length > 0
           ? t('sd_mercado.colision_escribiendo', { n: escriben.map(p => p.name).join(', ') })
           : t('sd_mercado.colision_mirando', { n: presentes.map(p => p.name).join(', ') })}
       </span>
-    </div>
+    </Aviso>
   )
 }

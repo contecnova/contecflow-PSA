@@ -1,5 +1,5 @@
 import { openConfirmGlobal } from '../context/ConfirmContext'
-import { extractErr, fmtNumber, localeActivo } from '../utils/helpers'
+import { extractErr, fmtNumber, formatearMoneda, localeActivo } from '../utils/helpers'
 import { useState, type CSSProperties } from 'react'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -113,7 +113,7 @@ export default function AIHubPage(): JSX.Element {
   // publican precios en dolares y el backend guarda el gasto en `*_cost_usd`
   // (presupuesto AI_DAILY_BUDGET_USD). Convertirlo a la moneda de la empresa
   // seria inventar un tipo de cambio.
-  const moneyFmt = new Intl.NumberFormat(localeActivo(lang), { style: 'currency', currency: 'USD', minimumFractionDigits: 4, maximumFractionDigits: 4 })
+  const moneyFmt = { format: (n: number) => formatearMoneda(n, 'USD', { decimales: 4 }) }
   const intFmt = new Intl.NumberFormat(localeActivo(lang))
 
   return (
@@ -128,7 +128,7 @@ export default function AIHubPage(): JSX.Element {
             onClick={() => diagnoseAll()}
             disabled={diagnosing}
             loading={diagnosing}
-            icon={<Search size={14} />}
+            icon={<Search />}
           >
             {diagnosing ? t('aihub.diagnosing') : t('aihub.diagnose')}
           </Button>
@@ -137,11 +137,11 @@ export default function AIHubPage(): JSX.Element {
             onClick={() => syncAllModels()}
             disabled={syncingAllModels}
             loading={syncingAllModels}
-            icon={<RefreshCw size={14} />}
+            icon={<RefreshCw />}
           >
             {syncingAllModels ? t('aihub.syncing_models') : t('aihub.sync_all_models')}
           </Button>
-          <Button onClick={() => setModal({})} icon={<Plus size={14} />}>
+          <Button onClick={() => setModal({})} icon={<Plus />}>
             {t('ai.add_provider')}
           </Button>
         </div>
@@ -173,12 +173,12 @@ export default function AIHubPage(): JSX.Element {
 
           {/* Panel de diagnóstico */}
           {diagResults && (
-            <div role="status" className={`aih-card aih-card--pad-md aih-diag aih-tone--${diagResults.error > 0 ? 'danger' : diagResults.warning > 0 ? 'warning' : 'success'}`}>
+            <div role="status" className={`ds-card ds-card--plano aih-card--pad-md aih-diag aih-tone--${diagResults.error > 0 ? 'danger' : diagResults.warning > 0 ? 'warning' : 'success'}`}>
               <div className="aih-diag-head">
                 <div className="u-md-700">
                   {traducir('aihub.diagnostico_resumen', { healthy: diagResults.healthy, total: diagResults.total })}
                 </div>
-                <IconButton variante="caja" onClick={() => setDiagResults(null)} ariaLabel={t('common.close')}><X size={16} aria-hidden="true" /></IconButton>
+                <IconButton variante="caja" onClick={() => setDiagResults(null)} ariaLabel={t('common.close')}><X aria-hidden="true" /></IconButton>
               </div>
               <div className="u-stack-8">
                 {(diagResults.providers || []).map(pr => {
@@ -208,9 +208,9 @@ export default function AIHubPage(): JSX.Element {
 
           {/* Proveedor activo */}
           {defaultProvider && (
-            <div className="aih-card aih-card--pad-md aih-active" style={colorVar(PMETA[defaultProvider.provider]?.color)}>
+            <div className="ds-card ds-card--plano aih-card--pad-md aih-active" style={colorVar(PMETA[defaultProvider.provider]?.color)}>
               <div className="u-row-center-12">
-                <span className="aih-active-icon" aria-hidden="true"><Cpu size={24} /></span>
+                <span className="aih-active-icon" aria-hidden="true"><Cpu size={20} /></span>
                 <div className="u-min0">
                   <div className="aih-active-eyebrow">{t('ai.provider_active_default')}</div>
                   <div className="aih-active-name">{defaultProvider.name}</div>
@@ -223,10 +223,10 @@ export default function AIHubPage(): JSX.Element {
           {isLoading ? <Spinner /> : providers.length === 0 ? (
             <div className="ds-card">
               <EmptyState
-                icon={<Cpu size={28} />}
+                icon={<Cpu />}
                 title={t('ai.no_providers_title')}
                 description={t('ai.no_providers_desc')}
-                action={<Button onClick={() => setModal({})} icon={<Plus size={14} />}>{t('ai.add_provider')}</Button>}
+                action={<Button onClick={() => setModal({})} icon={<Plus />}>{t('ai.add_provider')}</Button>}
               />
             </div>
           ) : (
@@ -235,7 +235,7 @@ export default function AIHubPage(): JSX.Element {
                 const meta: { name?: string; color: string } = PMETA[p.provider] || { color: 'var(--text-2)' }
                 const st = (STATUS_KEYS as readonly string[]).includes(p.status) ? p.status : 'inactive'
                 return (
-                  <div key={p.id} className={`aih-card aih-card--pad${p.is_default ? ' aih-provider--default' : ''}`} style={colorVar(meta.color)}>
+                  <div key={p.id} className={`ds-card ds-card--plano aih-card--pad${p.is_default ? ' aih-provider--default' : ''}`} style={colorVar(meta.color)}>
                     <div className="aih-provider-head">
                       <div className="aih-provider-id">
                         <div className="aih-provider-logo" aria-hidden="true">
@@ -248,17 +248,17 @@ export default function AIHubPage(): JSX.Element {
                       </div>
                       <div className="aih-provider-badges">
                         <StatusBadge kind={st === 'active' ? 'success' : st === 'error' ? 'danger' : 'neutral'} caps={false}>{t(`ai.provider_status_${st}`)}</StatusBadge>
-                        {p.is_default && <StatusBadge kind="accent" caps={false}><Star size={11} aria-hidden="true" /> {t('ai.default_badge')}</StatusBadge>}
+                        {p.is_default && <StatusBadge kind="accent" caps={false}><Star size={12} aria-hidden="true" /> {t('ai.default_badge')}</StatusBadge>}
                         {p.source === 'env' && <StatusBadge caps={false} title={t('aihub.from_env_help')}>{t('aihub.from_env')}</StatusBadge>}
                       </div>
                     </div>
 
                     <div className={`aih-provider-key${!p.has_api_key && p.provider !== 'ollama' ? ' aih-provider-key--warn' : ''}`}>
                       {p.has_api_key
-                        ? <><KeyRound size={13} aria-hidden="true" /> {t('ai.api_key_configured')}</>
+                        ? <><KeyRound size={14} aria-hidden="true" /> {t('ai.api_key_configured')}</>
                         : p.provider === 'ollama'
-                          ? <><Server size={13} aria-hidden="true" /> {t('ai.local_no_key')}</>
-                          : <><AlertTriangle size={13} aria-hidden="true" /> {t('ai.no_api_key')}</>}
+                          ? <><Server size={14} aria-hidden="true" /> {t('ai.local_no_key')}</>
+                          : <><AlertTriangle size={14} aria-hidden="true" /> {t('ai.no_api_key')}</>}
                       {p.last_error && <span className="aih-provider-key-error">· {t('common.error')}: {p.last_error.slice(0, 40)}...</span>}
                     </div>
 
@@ -268,16 +268,16 @@ export default function AIHubPage(): JSX.Element {
                     </div>
 
                     <div className="u-wrap-6">
-                      <Button variant="secondary" size="sm" icon={<Plug size={14} />} title={`${t('ai.provider_test_aria')} ${p.name}`} onClick={() => setTestModal(p)}>
+                      <Button variant="secondary" size="sm" icon={<Plug />} title={`${t('ai.provider_test_aria')} ${p.name}`} onClick={() => setTestModal(p)}>
                         {t('ai.provider_test_action')}
                       </Button>
                       {p.source === 'env' && (
-                        <Button variant="secondary" size="sm" icon={<Download size={14} />} title={t('aihub.import_help')} onClick={() => importarEntorno()}>
+                        <Button variant="secondary" size="sm" icon={<Download />} title={t('aihub.import_help')} onClick={() => importarEntorno()}>
                           {t('aihub.import_btn')}
                         </Button>
                       )}
                       {p.source !== 'env' && !p.is_default && (
-                        <Button variant="secondary" size="sm" icon={<Star size={14} />} title={`${t('ai.provider_default_aria')} ${p.name}`} onClick={() => setDefault(p.id)}>
+                        <Button variant="secondary" size="sm" icon={<Star />} title={`${t('ai.provider_default_aria')} ${p.name}`} onClick={() => setDefault(p.id)}>
                           {t('ai.provider_default_action')}
                         </Button>
                       )}
@@ -302,13 +302,13 @@ export default function AIHubPage(): JSX.Element {
       {tab === 'stats' && (
         <div id="aihub-panel-stats" role="tabpanel" aria-labelledby="aihub-tab-stats">
           <div className="ds-grid-stats aih-stats">
-            <KpiCard icon={<Cpu size={16} />} label={t('ai.providers_count')} value={intFmt.format((stats?.providers || []).length)} />
-            <KpiCard icon={<MessageSquare size={16} />} label={t('ai.total_requests')} value={intFmt.format(stats?.total_requests || 0)} />
-            <KpiCard icon={<Coins size={16} />} label={t('ai.total_cost')} value={moneyFmt.format(stats?.total_cost || 0)} />
+            <KpiCard icon={<Cpu />} label={t('ai.providers_count')} value={intFmt.format((stats?.providers || []).length)} />
+            <KpiCard icon={<MessageSquare />} label={t('ai.total_requests')} value={intFmt.format(stats?.total_requests || 0)} />
+            <KpiCard icon={<Coins />} label={t('ai.total_cost')} value={moneyFmt.format(stats?.total_cost || 0)} />
           </div>
 
           {byModule.length > 0 && (
-            <div className="aih-card">
+            <div className="ds-card ds-card--plano">
               <div className="aih-module-head">{t('ai.module_usage')}</div>
               {byModule.map(r => (
                 <div key={r.module} className="aih-module-row">
@@ -330,19 +330,19 @@ export default function AIHubPage(): JSX.Element {
         <div className="u-stack-16">
           <div className="aih-obs-head">
             <div className="u-text2-base">{traducir('aihub.estado_de_salud_de_los_modelos_predictivos')}</div>
-            <Button onClick={() => triggerRetrain()} disabled={retraining} loading={retraining} icon={<Play size={14} />}>
+            <Button onClick={() => triggerRetrain()} disabled={retraining} loading={retraining} icon={<Play />}>
               {retraining ? t('aihub.retraining') : t('aihub.force_retrain')}
             </Button>
           </div>
           <SelectorDePeriodo {...periodoObs.selector} sinGranularidad />
 
           {obsLoading ? <Spinner /> : obsErrorDePeriodo ? (
-            <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${obsErrorDePeriodo.motivo}`, obsErrorDePeriodo.params)} />
+            <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${obsErrorDePeriodo.motivo}`, obsErrorDePeriodo.params)} />
           ) : obsError ? (
             <EstadoDeError error={obsError} onReintentar={() => { void qc.invalidateQueries({ queryKey: ['predictive-obs-health'] }) }} />
           ) : !obsHealth ? (
             <div className="ds-card">
-              <EmptyState icon={<Activity size={28} />} title={traducir('aihub.obs_empty_title')} description={traducir('aihub.sin_datos_de_observabilidad_requiere_permisos_de')} />
+              <EmptyState icon={<Activity />} title={traducir('aihub.obs_empty_title')} description={traducir('aihub.sin_datos_de_observabilidad_requiere_permisos_de')} />
             </div>
           ) : (
             <div className="aih-two-cols">
@@ -354,7 +354,7 @@ export default function AIHubPage(): JSX.Element {
                 const salud = data.status === 'healthy' || data.status === 'attention' ? data.status : 'other'
                 const estado = data.status ? t(`aihub.health_${data.status}`, data.status) : t('aihub.health_unknown')
                 return (
-                  <div key={key} className={`aih-card aih-card--pad aih-health--${salud}`}>
+                  <div key={key} className={`ds-card ds-card--plano aih-card--pad aih-health--${salud}`}>
                     <div className="aih-model-head">
                       <div className="u-md-600">{label}</div>
                       <StatusBadge kind={salud === 'healthy' ? 'success' : salud === 'attention' ? 'warning' : 'neutral'} caps={false}>
@@ -421,9 +421,9 @@ export default function AIHubPage(): JSX.Element {
           )}
 
           {obsHealth && (
-            <div className={`aih-card aih-overall aih-health--${obsHealth.overall_status === 'healthy' || obsHealth.overall_status === 'attention' ? obsHealth.overall_status : 'other'}`}>
+            <div className={`ds-card ds-card--compacto aih-overall aih-health--${obsHealth.overall_status === 'healthy' || obsHealth.overall_status === 'attention' ? obsHealth.overall_status : 'other'}`}>
               <div className="aih-overall-icon" aria-hidden="true">
-                {obsHealth.overall_status === 'healthy' ? <CheckCircle2 size={24} /> : obsHealth.overall_status === 'attention' ? <AlertTriangle size={24} /> : <HelpCircle size={24} />}
+                {obsHealth.overall_status === 'healthy' ? <CheckCircle2 size={20} /> : obsHealth.overall_status === 'attention' ? <AlertTriangle size={20} /> : <HelpCircle size={20} />}
               </div>
               <div>
                 <div className="u-base-600">{t('aihub.overall_status')}: {obsHealth.overall_status ? t(`aihub.health_${obsHealth.overall_status}`, obsHealth.overall_status) : t('aihub.health_unknown')}</div>
@@ -449,7 +449,7 @@ export default function AIHubPage(): JSX.Element {
             { key: 'ollama', title: t('ai.guide_ollama'), desc: t('ai.guide_ollama_desc'), link: PDOCS.ollama, hint: t('ai.no_api_key') },
             { key: 'azure', title: t('ai.guide_azure'), desc: t('ai.guide_azure_desc'), link: PDOCS.azure, hint: `(${t('ai.azure_api_key_hint')})` },
           ].map(p => (
-            <div key={p.key} className="aih-card aih-card--pad" style={colorVar(PMETA[p.key]?.color)}>
+            <div key={p.key} className="ds-card ds-card--plano aih-card--pad" style={colorVar(PMETA[p.key]?.color)}>
               <div className="aih-guide-head">
                 <span className="aih-guide-icon" aria-hidden="true"><Cpu size={18} /></span>
                 <div>

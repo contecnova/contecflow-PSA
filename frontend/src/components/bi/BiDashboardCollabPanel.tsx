@@ -15,14 +15,18 @@
  *   POST  /bi/collaboration/dashboards/{key}/versions/{versionId}/restore
  *   GET   /bi/collaboration/notifications?include_read=false                      -> lista
  *   PATCH /bi/collaboration/notifications/{id}                                    { is_read }
+ *   POST  /bi/collaboration/reactions                                             { target_id, target_type, emoji }
+ *
+ * 30-11-2026 (D4): es la ÚNICA colaboración de paneles; la duplicada `/bi/collab/*` se retiró y sus
+ * reacciones viven aquí (cada comentario del listado trae `reactions`).
  */
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { biCollaborationApi } from '../../services/api'
 import type { ComentarioBi } from '../../services/api/tipos-grc'
 import { useAppT } from '../../i18n/AppLangContext'
-import { MessageCircle, Eye, Share2, Plus, Trash2, Lock, CheckCircle, Clock, Bell, History } from 'lucide-react'
-import { Card, Button, Tabs, Spinner, EmptyState, IconButton, Select } from '../ui'
+import { MessageCircle, Eye, Share2, Plus, Trash2, Lock, CheckCircle, Clock, Bell, History, ThumbsUp } from 'lucide-react'
+import { Card, Button, Tabs, EmptyState, IconButton, Select, Cargando } from '../ui'
 import { UserSelect } from '../ui/EntitySelect'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
@@ -41,6 +45,8 @@ const SHARE_PERMISSIONS = [
   { value: 'admin', color: 'var(--danger)' },
 ]
 const PERMISSION_COLOR: Record<string, string> = Object.fromEntries(SHARE_PERMISSIONS.map(p => [p.value, p.color]))
+/** Clave guardada de la reacción «me gusta» (se pinta con el icono ThumbsUp; sin emojis en la interfaz). */
+const REACCION_ME_GUSTA = 'like'
 
 interface BiDashboardCollabPanelProps {
   dashboardKey?: string
@@ -106,6 +112,13 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
       qc.invalidateQueries({ queryKey: ['bi-collab-comments', dashboardKey] })
     },
     onError: (e) => toast.error(extractErr(e, t('bidashboardcollab.error_resolver'))),
+  })
+
+  const reactMutation = useMutation<unknown, ApiError, string>({
+    mutationFn: (commentId) =>
+      biCollaborationApi.toggleReaction({ target_id: commentId, target_type: 'comment', emoji: REACCION_ME_GUSTA }).then(r => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['bi-collab-comments', dashboardKey] }),
+    onError: (e) => toast.error(extractErr(e, t('bidashboardcollab.error_reaccionar'))),
   })
 
   const saveViewMutation = useMutation<unknown, ApiError, { name: string; dashboard_key: string; filters: Record<string, unknown> }>({
@@ -212,18 +225,18 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
               onClick={submitComment}
               disabled={!newComment.trim() || addCommentMutation.isPending}
               loading={addCommentMutation.isPending}
-              icon={<Plus size={13} />}
+              icon={<Plus />}
             >{t('bidashboardcollab.comentar')}</Button>
           </div>
 
           {commentsLoading ? (
-            <div className="bidacopa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : comments.length === 0 ? (
-            <EmptyState icon={<MessageCircle size={28} />} title={t('bidashboardcollab.sin_comentarios')} />
+            <EmptyState icon={<MessageCircle />} title={t('bidashboardcollab.sin_comentarios')} />
           ) : (
             <div className="bidacopa-stack-1">
               {comments.map(c => (
-                <div className={`bidacopa-box-3 ${c.resolved ? 'bi-dashboard-collab-panel-m1' : 'bi-dashboard-collab-panel-m2'}`} key={c.id}>
+                <div className={`ds-card ds-card--inset ${c.resolved ? 'bi-dashboard-collab-panel-m1' : 'bi-dashboard-collab-panel-m2'}`} key={c.id}>
                   <div className="bidacopa-row-4">
                     <div className="u-flex1-min0">
                       <div className="bidacopa-txt-1">
@@ -236,13 +249,28 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                         {c.resolved && <span className="chip-dato" style={chipColor('var(--success)')}>{t('bidashboardcollab.resuelto')}</span>}
                       </div>
                     </div>
+                    {(() => {
+                      const meGusta = (c.reactions ?? []).find(r => r.emoji === REACCION_ME_GUSTA)
+                      return (
+                        <Button
+                          size="sm"
+                          variant={meGusta?.mine ? 'secondary' : 'ghost'}
+                          aria-label={t('bidashboardcollab.me_gusta')}
+                          aria-pressed={!!meGusta?.mine}
+                          title={t('bidashboardcollab.me_gusta')}
+                          onClick={() => reactMutation.mutate(c.id)}
+                          loading={reactMutation.isPending && reactMutation.variables === c.id}
+                          icon={<ThumbsUp />}
+                        >{meGusta?.count ? String(meGusta.count) : null}</Button>
+                      )
+                    })()}
                     {!c.resolved && (
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={() => resolveCommentMutation.mutate(c.id)}
                         loading={resolveCommentMutation.isPending && resolveCommentMutation.variables === c.id}
-                        icon={<CheckCircle size={12} />}
+                        icon={<CheckCircle />}
                       >{t('alerts.resolve')}</Button>
                     )}
                   </div>
@@ -263,18 +291,18 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
               onClick={() => viewName.trim() && saveViewMutation.mutate({ name: viewName.trim(), dashboard_key: dashboardKey, filters: {} })}
               disabled={!viewName.trim() || saveViewMutation.isPending}
               loading={saveViewMutation.isPending}
-              icon={<Eye size={13} />}
+              icon={<Eye />}
             >{t('datagovernance.guardar_vista')}</Button>
           </div>
 
           {viewsLoading ? (
-            <div className="bidacopa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : views.length === 0 ? (
-            <EmptyState icon={<Eye size={28} />} title={t('bidashboardcollab.sin_vistas')} />
+            <EmptyState icon={<Eye />} title={t('bidashboardcollab.sin_vistas')} />
           ) : (
             <div className="u-stack-6">
               {views.map(v => (
-                <div key={v.id} className="bidacopa-row-6">
+                <div key={v.id} className="ds-card ds-card--inset bidacopa-row-6">
                   <div className="u-flex1-min0">
                     <div className="u-text1-sm-600">{v.name}</div>
                     <div className="u-text3-xs-mt2">
@@ -287,7 +315,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                       {v.active === false ? t('bidashboardcollab.inactiva') : t('bidashboardcollab.activa')}
                     </span>
                     <Button
-                      size="xs"
+                      size="sm"
                       variant="secondary"
                       onClick={() => toggleViewMutation.mutate({ id: v.id, active: !(v.active === false ? false : true) })}
                     >{v.active === false ? t('bidashboardcollab.activar') : t('bidashboardcollab.desactivar')}</Button>
@@ -325,18 +353,18 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
               })}
               disabled={!shareUserId.trim() || !shareUserName.trim() || shareDashboardMutation.isPending}
               loading={shareDashboardMutation.isPending}
-              icon={<Share2 size={13} />}
+              icon={<Share2 />}
             >{t('pagina_docs.compartir')}</Button>
           </div>
 
           {sharesLoading ? (
-            <div className="bidacopa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : shares.length === 0 ? (
-            <EmptyState icon={<Share2 size={28} />} title={t('bidashboardcollab.sin_accesos_compartidos')} />
+            <EmptyState icon={<Share2 />} title={t('bidashboardcollab.sin_accesos_compartidos')} />
           ) : (
             <div className="u-stack-6">
               {shares.map(s => (
-                <div key={s.id} className="bidacopa-row-6">
+                <div key={s.id} className="ds-card ds-card--inset bidacopa-row-6">
                   <div className="u-flex1-min0">
                     <div className="u-text1-sm-600">
                       {s.user_name || s.user_id}
@@ -354,7 +382,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                         }
                       }}
                     >
-                      <Trash2 size={14} aria-hidden />
+                      <Trash2 aria-hidden />
                     </IconButton>
                   </div>
                 </div>
@@ -369,13 +397,13 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
         <div>
           <div className="bidacopa-fieldlabel">{t('bidashboardcollab.historial_de_versiones_del_dashboard')}</div>
           {versionsLoading ? (
-            <div className="bidacopa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : versions.length === 0 ? (
-            <EmptyState icon={<History size={28} />} title={t('bidashboardcollab.sin_versiones_guardadas')} description={t('bidashboardcollab.las_ediciones_del_dashboard_se_guardan_automaticamente')} />
+            <EmptyState icon={<History />} title={t('bidashboardcollab.sin_versiones_guardadas')} description={t('bidashboardcollab.las_ediciones_del_dashboard_se_guardan_automaticamente')} />
           ) : (
             <div className="bidacopa-stack-1">
               {versions.map(v => (
-                <div key={v.id} className="bidacopa-row-9">
+                <div key={v.id} className="ds-card ds-card--inset bidacopa-row-9">
                   <div className="u-flex1-min0">
                     <div className="bidacopa-txt-2">
                       <History size={12} className="bidashbo-sx4" />
@@ -387,13 +415,13 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                       </div>
                     )}
                     <div className="bidacopa-row-10">
-                      <Clock size={11} />
+                      <Clock size={12} />
                       {v.created_at ? fmtDateTime(v.created_at) : ''}
                       {v.created_by_name && ` · ${v.created_by_name}`}
                     </div>
                   </div>
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="ghost"
                     onClick={async () => {
                       if (await confirmar({ message: t('bidashboardcollab.restaurar_version_confirmar', { v: v.version }), confirmLabel: t('wiki.restaurar') })) {
@@ -417,13 +445,13 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
             <span className="chip-dato" style={chipColor('var(--accent)')}>{notifications.length}</span>
           </div>
           {notificationsLoading ? (
-            <div className="bidacopa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : notifications.length === 0 ? (
-            <EmptyState icon={<Bell size={28} />} title={t('bidashboardcollab.sin_notificaciones_pendientes')} />
+            <EmptyState icon={<Bell />} title={t('bidashboardcollab.sin_notificaciones_pendientes')} />
           ) : (
             <div className="bidacopa-stack-1">
               {notifications.map(n => (
-                <div key={n.id} className="bidacopa-row-12">
+                <div key={n.id} className="ds-card ds-card--inset bidacopa-row-12">
                   <div className="u-flex1-min0">
                     <div className="u-row-center-6">
                       <Bell size={12} className="bidashbo-sx5" />
@@ -436,11 +464,11 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                     </div>
                   </div>
                   <Button
-                    size="xs"
+                    size="sm"
                     variant="ghost"
                     onClick={() => markNotificationReadMutation.mutate(n.id)}
                     loading={markNotificationReadMutation.isPending && markNotificationReadMutation.variables === n.id}
-                    icon={<CheckCircle size={12} />}
+                    icon={<CheckCircle />}
                   >{t('bidashboardcollab.marcar_leida')}</Button>
                 </div>
               ))}

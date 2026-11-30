@@ -37,31 +37,52 @@ def test_phase3_lineage_and_access_audit(client, admin_token):
     assert isinstance(state.get("audit", []), list)
 
 
-def test_phase3_dataset_versioning_and_diff(client, admin_token):
-    s1 = client.post(
-        "/api/v1/bi/platform/versioning/olap.fact_projects/snapshots",
-        json={"payload": {"row_count": 10, "checksum": "a1"}},
-        headers=auth(admin_token),
-    )
-    assert s1.status_code == 200
-    id1 = s1.json()["data"]["id"]
+def test_versionado_de_datasets_es_uno_solo(client, admin_token, db):
+    """30-11-2026 (D4): el versionado de datasets es `/bi/versioning/*` (instantáneas de lo sincronizado).
 
-    s2 = client.post(
-        "/api/v1/bi/platform/versioning/olap.fact_projects/snapshots",
-        json={"payload": {"row_count": 12, "checksum": "a2"}},
-        headers=auth(admin_token),
-    )
-    assert s2.status_code == 200
-    id2 = s2.json()["data"]["id"]
+    Las rutas `/bi/platform/versioning/*` (instantáneas de un JSON del cliente) se retiraron.
+    """
+    import json
 
-    listed = client.get("/api/v1/bi/platform/versioning/olap.fact_projects/snapshots", headers=auth(admin_token))
+    from app.models.settings import AppSetting
+
+    clave = "bi.etl.sync_data.ventas_test.1"
+    fila = AppSetting(key=clave, organization_id="1",
+                      value=json.dumps({"records": [{"id": 1, "importe": 10}, {"id": 2, "importe": 20}]}))
+    db.add(fila)
+    db.commit()
+
+    s1 = client.post("/api/v1/bi/versioning/snapshots", json={"dataset_key": "ventas_test"},
+                     headers=auth(admin_token))
+    assert s1.status_code == 201, s1.text
+    v1 = s1.json()["data"]["version_id"]
+
+    fila.value = json.dumps({"records": [{"id": 1, "importe": 10}, {"id": 3, "importe": 30}]})
+    db.commit()
+    s2 = client.post("/api/v1/bi/versioning/snapshots", json={"dataset_key": "ventas_test"},
+                     headers=auth(admin_token))
+    assert s2.status_code == 201, s2.text
+    v2 = s2.json()["data"]["version_id"]
+
+    listed = client.get("/api/v1/bi/versioning/snapshots", params={"dataset_key": "ventas_test"},
+                        headers=auth(admin_token))
     assert listed.status_code == 200
-    assert len(listed.json()["items"]) >= 2
+    assert listed.json()["data"]["count"] >= 2
 
-    diff = client.get(
-        "/api/v1/bi/platform/versioning/olap.fact_projects/diff",
-        params={"from_id": id1, "to_id": id2},
-        headers=auth(admin_token),
-    )
+    diff = client.get("/api/v1/bi/versioning/diff", params={"dataset_key": "ventas_test", "v1": v1, "v2": v2},
+                      headers=auth(admin_token))
     assert diff.status_code == 200
-    assert diff.json()["data"]["change_count"] >= 1
+    assert diff.json()["data"]["added_count"] == 1 and diff.json()["data"]["removed_count"] == 1
+
+    # Sin datos sincronizados no hay versión (no se inventa nada).
+    vacio = client.post("/api/v1/bi/versioning/snapshots", json={"dataset_key": "sin_datos"},
+                        headers=auth(admin_token))
+    assert vacio.status_code == 422
+
+    retirada = client.get("/api/v1/bi/platform/versioning/ventas_test/snapshots", headers=auth(admin_token))
+    assert retirada.status_code == 404
+
+
+def test_versionado_de_datasets_pide_bi_administrar(client, pm_token):
+    r = client.get("/api/v1/bi/versioning/snapshots", params={"dataset_key": "x"}, headers=auth(pm_token))
+    assert r.status_code == 403

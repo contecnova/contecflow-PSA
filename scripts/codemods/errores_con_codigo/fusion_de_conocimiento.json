@@ -1,0 +1,24 @@
+{
+ "codigos": {
+  "documento_carpeta_en_papelera": {
+   "es": "La carpeta «{carpeta}» de este documento está en la papelera: elige restaurarla con él o dejar el documento en la raíz",
+   "en": "This document's folder «{carpeta}» is in the trash: choose to restore it with the document or leave the document in the root folder",
+   "zh": "该文档所在的文件夹「{carpeta}」在回收站中：请选择一并恢复该文件夹，或将文档放到根目录"
+  },
+  "documento_destino_no_valido": {
+   "es": "Destino no válido para restaurar. Válidos: {validos}",
+   "en": "Invalid restore destination. Valid: {validos}",
+   "zh": "无效的恢复位置。可选：{validos}"
+  },
+  "conocimiento_valoracion_no_valida": {
+   "es": "La valoración tiene que ser 1 (útil) o -1 (no útil)",
+   "en": "The rating must be 1 (helpful) or -1 (not helpful)",
+   "zh": "评价只能是 1（有用）或 -1（没用）"
+  },
+  "documento_sin_marca": {
+   "es": "No se ha podido poner la marca de agua a este PDF (¿cifrado o dañado?): no se entrega sin ella",
+   "en": "This PDF could not be watermarked (encrypted or damaged?): it is not delivered without it",
+   "zh": "无法为此 PDF 添加水印（可能已加密或损坏）：没有水印不予下载"
+  }
+ }
+}

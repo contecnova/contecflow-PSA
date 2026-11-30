@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarX2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
 import type { Festivo, FestivoIn, TipoDeFestivo } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, TablaSimple , useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Select, TablaSimple , useErroresDeCampo, Input } from '../../ui'
 import DateInput from '../../ui/DateInput'
 import { confirmar } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
@@ -50,7 +50,7 @@ export default function EditorDeFestivos({ puedeEditar }: { puedeEditar: boolean
     <section aria-labelledby="ausadm-festivos-titulo" className="u-stack-10">
       <div className="ausadm-cabecera">
         <h2 id="ausadm-festivos-titulo" className="ausadm-titulo">{ta('festivos_titulo')}</h2>
-        {puedeEditar && <Button icon={<Plus size={14} />} onClick={() => setAbierto({ id: null, datos: nuevo() })}>{ta('nuevo_festivo')}</Button>}
+        {puedeEditar && <Button icon={<Plus />} onClick={() => setAbierto({ id: null, datos: nuevo() })}>{ta('nuevo_festivo')}</Button>}
       </div>
       <p className="ausadm-ayuda">{ta('festivos_ayuda')}</p>
       <div className="ds-toolbar ausadm-filtros">
@@ -63,7 +63,7 @@ export default function EditorDeFestivos({ puedeEditar }: { puedeEditar: boolean
         </Select>
       </div>
       {lista.length === 0
-        ? <EmptyState svgIcon={<CalendarX2 size={26} />} title={ta('sin_festivos')} description={ta('sin_festivos_texto')}
+        ? <EmptyState svgIcon={<CalendarX2 />} title={ta('sin_festivos')} description={ta('sin_festivos_texto')}
             ctaLabel={puedeEditar ? ta('nuevo_festivo') : undefined} onCta={puedeEditar ? () => setAbierto({ id: null, datos: nuevo() }) : undefined} />
         : (
           <TablaSimple claseTabla="aus-tabla">
@@ -80,8 +80,8 @@ export default function EditorDeFestivos({ puedeEditar }: { puedeEditar: boolean
                   <td>{nombreDeSede(f.office_id)}</td><td>{f.applies_to || '—'}</td>
                   {puedeEditar && (
                     <td className="aus-acciones-fila">
-                      <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => setAbierto({ id: f.id, datos: aEntrada(f) })}>{ta('editar')}</Button>
-                      <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} loading={borrar.isPending && borrar.variables === f.id}
+                      <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setAbierto({ id: f.id, datos: aEntrada(f) })}>{ta('editar')}</Button>
+                      <Button size="sm" variant="ghost" icon={<Trash2 />} loading={borrar.isPending && borrar.variables === f.id}
                         onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_festivo_confirmar', { nombre: f.name }) })) borrar.mutate(f.id) }}>
                         {ta('borrar')}</Button>
                     </td>
@@ -145,10 +145,10 @@ function FormularioDeFestivo({ id, inicial, onCerrar }: { id: string | null; ini
           <ErrorDeCampo texto={campos.de('applies_to')} />
         </div>
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
-        <div className="ausadm-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

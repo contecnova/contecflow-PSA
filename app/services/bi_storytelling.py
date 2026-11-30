@@ -1,7 +1,12 @@
-"""BI Data Storytelling — generates executive narrative from OLAP KPIs.
+"""BI Data Storytelling — generates executive narrative from the catalogue KPIs.
+
+24-11-2026 (cierre de F5, docs/MOTOR_ANALITICO.md §15.2): los KPI salen del catálogo único del
+motor, del informe de sistema `exec_kpi_summary` del generador único (`analitica/informes.py`),
+ejecutado con la identidad de sistema de la empresa (proceso `narrativa`): la misma cifra que BI,
+Nexus y las teselas, con métrica, versión y recibo por KPI. Antes, `query_engine.get_kpi_summary`.
 
 Flow:
-  1. Pull KPI context from OLAP (or PostgreSQL fallback)
+  1. Pull KPI context from the catalogue (generador único, identidad de sistema)
   2. Check Redis cache (TTL 1h)
   3. Call AI provider (provider-agnostic: Claude, GPT-4, Gemini, etc.)
   4. Cache and return
@@ -35,11 +40,12 @@ basándote exclusivamente en los siguientes KPIs del período actual.
 No inventes datos. Si un valor es None o 0, indícalo como "sin datos".
 Los importes están en {moneda} (símbolo «{simbolo}»).
 Usa un tono profesional, orientado a decisiones. Incluye:
-  1. Estado general del portfolio de proyectos
-  2. Rendimiento financiero (costes, margen, facturabilidad)
-  3. Pipeline comercial (oportunidades, revenue ponderado)
-  4. Riesgos o alertas relevantes
+  1. Estado general del portfolio de proyectos (activos, margen medio y proyectos en riesgo alto)
+  2. Actividad y facturabilidad (horas del mes, % facturable)
+  3. Pipeline comercial (revenue ponderado y oportunidades abiertas)
+  4. Servicio (tickets abiertos) y riesgos o alertas relevantes
   5. Recomendación ejecutiva de 1 frase
+Ignora la clave «origenes» (es la trazabilidad de cada cifra).
 
 KPIs:
 {kpis_json}
@@ -82,18 +88,67 @@ def _build_cache_key(org_id: Optional[str], lang: str) -> str:
     # Versioned key to invalidate stale narratives after KPI/LLM improvements.
     # v3 (revisión 2026-11): con el idioma, y fuera las narrativas cortadas a
     # media frase que guardó la v2.
-    raw = f"bi_narrative:v3:{org_id or 'global'}:{lang}"
+    # v4 (24-11-2026): KPI del catálogo único. v5 (30-11-2026): margen, oportunidades y riesgo.
+    raw = f"bi_narrative:v5:{org_id or 'global'}:{lang}"
     return hashlib.md5(raw.encode()).hexdigest()  # noqa: S324
 
 
+#: Informe de sistema del que salen los KPI de la narrativa, y el nombre de cada KPI.
+INFORME_DE_KPI = "exec_kpi_summary"
+KPI_DE_METRICA = {
+    "proyectos_activos": "active_projects",
+    "horas_imputadas": "hours_mtd",
+    "porcentaje_facturable": "billability_pct",
+    "pipeline_ponderado": "pipeline_weighted",
+    "tickets_abiertos": "open_tickets",
+    # F5b (30-11-2026, docs/MOTOR_ANALITICO.md §17.5): vuelven con métricas escalares del catálogo.
+    "margen_medio_proyectos": "avg_margin_pct",
+    "oportunidades_abiertas": "open_opps",
+    "proyectos_riesgo_alto": "high_risk_projects",
+}
+
+
+def kpis_del_catalogo(db, org_id: str) -> dict:
+    """Los KPI del informe `exec_kpi_summary` con la identidad de sistema de la empresa.
+
+    Cada KPI lleva su origen en `origenes` (métrica, versión, recibo); uno que el catálogo no sirve
+    (p. ej. en borrador) queda en None con su motivo, y la narrativa lo dice como «sin datos».
+    """
+    from app.services.analitica import informes
+    from app.services.analitica.gobierno.sistema import identidad_de_sistema
+    r = informes.ejecutar(db, identidad_de_sistema(org_id, "narrativa"), INFORME_DE_KPI)
+    kpis: dict = {"source": "catalogo", "origenes": {}}
+    for b in r["bloques"]:
+        nombre = KPI_DE_METRICA.get(b["metrica"], b["metrica"])
+        if b.get("error"):
+            kpis[nombre] = None
+            kpis["origenes"][nombre] = {"metrica": b["metrica"], "motivo": (b["error"] or {}).get("code")}
+            continue
+        filas = b.get("filas") or []
+        try:
+            kpis[nombre] = round(float(filas[0][-1] or 0), 2) if filas else 0.0
+        except (TypeError, ValueError, IndexError):
+            kpis[nombre] = None
+        kpis["origenes"][nombre] = {"metrica": b["metrica"], "version": b.get("version"),
+                                    "recibo": (b.get("recibo") or {}).get("id")}
+    return kpis
+
+
 def _get_kpi_context(org_id: Optional[str]) -> dict:
-    """Fetch KPIs from OLAP or PostgreSQL fallback."""
+    """KPI del catálogo (sesión propia con el contexto de la empresa)."""
+    if not org_id:
+        return {"source": "unavailable", "error": "sin empresa"}
     try:
-        from app.services.olap.query_engine import get_kpi_summary
-        kpis = get_kpi_summary(org_id)
-        return kpis
+        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
+        from app.db.session import SessionLocal
+        db = SessionLocal()
+        _fijar_contexto(db, org_id, "narrativa del catálogo")
+        try:
+            return kpis_del_catalogo(db, org_id)
+        finally:
+            db.close()
     except Exception as exc:
-        logger.warning("OLAP KPI fetch failed, using minimal context: %s", exc)
+        logger.warning("Catalogue KPI fetch failed, using minimal context: %s", exc)
         return {"source": "unavailable", "error": str(exc)}
 
 
@@ -207,24 +262,36 @@ def generate_narrative(
 
 
 def _fallback_narrative(kpis: dict, lang: str, simbolo: str) -> str:
-    """Simple template fallback when LLM is unavailable."""
+    """Simple template fallback when LLM is unavailable (KPI del catálogo; None = sin datos)."""
     from app.services.formato_regional import formatear_importe
     projects = int(_to_number(kpis.get("active_projects"), 0))
-    margin = round(_to_number(kpis.get("avg_margin_pct"), 0.0), 1)
+    hours = round(_to_number(kpis.get("hours_mtd"), 0.0), 1)
+    billable = round(_to_number(kpis.get("billability_pct"), 0.0), 1)
     pipeline = round(_to_number(kpis.get("pipeline_weighted"), 0.0), 0)
-    opps = int(_to_number(kpis.get("open_opps"), 0))
-    high_risk = int(_to_number(kpis.get("high_risk_projects"), 0))
+    tickets = int(_to_number(kpis.get("open_tickets"), 0))
+    margen = kpis.get("avg_margin_pct")
+    oportunidades = kpis.get("open_opps")
+    riesgo = kpis.get("high_risk_projects")
 
     if lang == "es":
+        extra = "".join([
+            f" El margen medio de los proyectos es del {round(_to_number(margen), 1)}%." if margen is not None else "",
+            f" Hay {int(_to_number(oportunidades))} oportunidades abiertas." if oportunidades is not None else "",
+            f" {int(_to_number(riesgo))} proyectos activos tienen riesgo alto." if riesgo is not None else "",
+        ])
         return (
             f"**Resumen ejecutivo** (generado automáticamente)\n\n"
-            f"El portfolio activo cuenta con {projects} proyectos en curso, con un margen medio "
-            f"del {margin}%. El pipeline comercial presenta {opps} oportunidades abiertas "
-            f"con un revenue ponderado de {formatear_importe(pipeline, simbolo, idioma='es')}.\n\n"
-            f"{'⚠ Atención: hay ' + str(high_risk) + ' proyectos en riesgo alto.' if high_risk else ''}"
+            f"El portfolio activo cuenta con {projects} proyectos en curso. En el mes se han imputado "
+            f"{hours} horas, un {billable}% facturables. El pipeline ponderado es de "
+            f"{formatear_importe(pipeline, simbolo, idioma='es')} y hay {tickets} tickets abiertos.{extra}"
         )
+    extra = "".join([
+        f" Average project margin {round(_to_number(margen), 1)}%." if margen is not None else "",
+        f" {int(_to_number(oportunidades))} open opportunities." if oportunidades is not None else "",
+        f" {int(_to_number(riesgo))} active high-risk projects." if riesgo is not None else "",
+    ])
     return (
         f"**Executive Summary** (auto-generated)\n\n"
-        f"Active portfolio: {projects} projects with avg margin {margin}%. "
-        f"Pipeline: {opps} open opportunities, weighted revenue {formatear_importe(pipeline, simbolo, idioma='en')}."
+        f"Active portfolio: {projects} projects. {hours} hours logged this month ({billable}% billable). "
+        f"Weighted pipeline {formatear_importe(pipeline, simbolo, idioma='en')}; {tickets} open tickets.{extra}"
     )

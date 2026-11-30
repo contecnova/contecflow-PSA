@@ -2,7 +2,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 6px;
+  padding: var(--space-1-5);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -65,6 +65,6 @@
   align-items: flex-start;
   align-self: flex-start;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin-left: auto;
 }

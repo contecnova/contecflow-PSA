@@ -17,6 +17,14 @@ Endpoints:
   POST   /bpmn-processes/{id}/versions/{version}/publish  — publish a version
   POST   /bpmn-processes/{id}/versions/{version}/retire   — retire a version (no new instances)
   POST   /bpmn-processes/{id}/simulate                    — dry run in memory (no database writes)
+  GET    /bpmn-processes/{id}/uso-de-flujo                — cifras medidas del flujo de origen (migración 227)
+  POST   /bpmn-processes/flujos/sincronizar               — registrar ya los flujos de los editores (migración 227)
+
+Migración 227 (docs/BPM.md §12): los procesos que vienen de un flujo de otro editor
+(`source_kind = "flujo"`) llevan `origen` y son de solo lectura: editar, versionar,
+publicar, retirar, archivar, borrar o iniciar dan 409 `bpm_proceso_de_flujo_solo_lectura`
+(se editan en su editor y se vuelven a sincronizar). Duplicarlos sí se puede: la copia es
+un proceso propio.
 
 Revision BPM 2026-11-23 (docs/BPM.md): variables declaradas (`variables_schema`),
 retirar versiones, simulacion, quien publica (segregacion de funciones) y
@@ -45,6 +53,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.services import bpmn_engine as motor
 from app.services.audit import auditar_y_confirmar
 import app.services.bpmn_process_service as svc
+from app.services.bpm import flujos
 from app.core.codigos_de_error import error_http
 
 router = APIRouter(tags=["BPMN Processes"])
@@ -112,6 +121,15 @@ def _proceso_o_404(db: Session, process_id: str):
     return proc
 
 
+def _no_de_flujo(db: Session, process_id: str) -> None:
+    """Migración 227: un proceso que viene de un flujo se edita en su editor, no aquí (409)."""
+    proc = svc.get_process(db, process_id)
+    if proc is not None and proc.source_kind == flujos.SOURCE_KIND:
+        raise error_http(409, "bpm_proceso_de_flujo_solo_lectura",
+                         detail="Este proceso viene de un flujo de otro editor: se edita allí.",
+                         origen=(proc.source_ref or "").split(":", 1)[0])
+
+
 # ── List & catalogue ──────────────────────────────────────────────────────────
 @router.get("", summary="List BPMN processes")
 def list_processes(
@@ -125,13 +143,29 @@ def list_processes(
     procs = svc.list_processes(db, organization_id=org_id, category=category,
                                include_inactive=include_inactive)
     xml = svc.anotar_versiones(db, procs, con_xml=include_xml)
+    origenes = flujos.origenes_de(db, procs)
     items = []
     for p in procs:
         item = svc.serialize_process(p)
+        item["origen"] = origenes.get(p.id)
         if include_xml:
             item["latest_xml"] = xml.get(p.id)
         items.append(item)
     return APIListResponse.ok(items=items, total=len(items))
+
+
+@router.post("/flujos/sincronizar", summary="Registrar ya en el BPM los flujos de los editores de la empresa")
+def sincronizar_flujos(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
+):
+    """Lo mismo que el arranque y la reconciliación diaria, para la empresa de quien llama (idempotente)."""
+    org_id = getattr(current_user, "organization_id", None)
+    if not org_id:
+        raise error_http(409, "empresa_requerida", tabla="bpm_flujos_origen")
+    resumen = flujos.sincronizar_empresa(db, org_id)
+    auditar_y_confirmar(db, current_user, "SYNC", "bpmn_process", None, "flujos", new_values=resumen)
+    return APIResponse.ok(data=resumen)
 
 
 @router.get("/catalogue", summary="Preview the seed catalogue")
@@ -190,7 +224,19 @@ def get_process(
     latest = svc.get_latest_version(db, process_id)
     out = svc.serialize_process(proc, include_versions=True)
     out["latest"] = svc.serialize_version(latest) if latest else None
+    out["origen"] = flujos.origenes_de(db, [proc]).get(proc.id)
     return APIResponse.ok(data=out)
+
+
+@router.get("/{process_id}/uso-de-flujo", summary="Cifras medidas del flujo de origen (sin datos: null)")
+def uso_de_flujo(
+    process_id: str,
+    dias: int = Query(90, ge=1, le=365),
+    db: Session = Depends(get_db),
+    _: User = Depends(requiere_capacidad("bpm.usar")),
+):
+    proc = _proceso_o_404(db, process_id)
+    return APIResponse.ok(data=flujos.uso_del_proceso(db, proc, dias))
 
 
 @router.patch("/{process_id}", summary="Update process metadata")
@@ -200,6 +246,7 @@ def update_process(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
 ):
+    _no_de_flujo(db, process_id)
     cambios = payload.model_dump(exclude_none=True)
     if "status" in cambios:
         cambios["status"] = cambios["status"].value
@@ -217,6 +264,7 @@ def delete_process(
     current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
 ):
     proc = _proceso_o_404(db, process_id)
+    _no_de_flujo(db, process_id)
     if proc.is_seeded:
         raise error_http(400, "proceso_semilla_no_eliminable", detail="Seeded processes cannot be deleted; archive instead.")
     enforce_abac(db, current_user, "bpmn_process", process_id, action="delete")
@@ -252,6 +300,7 @@ def save_version(
     current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
 ):
     proc = _proceso_o_404(db, process_id)
+    _no_de_flujo(db, process_id)
     v = svc.save_new_version(db, process_id=process_id, bpmn_xml=payload.bpmn_xml,
                              notes=payload.notes, created_by_user_id=current_user.id)
     auditar_y_confirmar(db, current_user, "UPDATE", "bpmn_process", process_id, proc.name,
@@ -307,6 +356,7 @@ def publish_version(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
 ):
+    _no_de_flujo(db, process_id)
     v = svc.publish_version(db, process_id, version, user_id=current_user.id)
     if not v:
         raise error_http(404, "no_encontrado", detail="Version not found", que="version")
@@ -322,6 +372,7 @@ def retire_version(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("bpm.gestionar")),
 ):
+    _no_de_flujo(db, process_id)
     v = svc.retire_version(db, process_id, version, user_id=current_user.id)
     if not v:
         raise error_http(404, "no_encontrado", detail="Version not found", que="version")

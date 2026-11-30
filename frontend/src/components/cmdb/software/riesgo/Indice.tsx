@@ -54,9 +54,9 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
 
   return (
     <div className="u-stack-20">
-      {indice.isLoading ? <Spinner /> : !x ? <EmptyState icon={<Activity size={28} />} title={t('swr.sin_indice')} /> : <>
+      {indice.isLoading ? <Spinner /> : !x ? <EmptyState icon={<Activity />} title={t('swr.sin_indice')} /> : <>
         <div className="swr-cabecera">
-          <div className="swr-cifra">
+          <div className="ds-card">
             <div className="ds-eyebrow">{x.scope_name ?? e('ambito', x.scope_type)}</div>
             <div className={`swr-cifra__valor swr-tono--${x.level}`} aria-label={t('swr.indice_aria', { n: Math.round(x.score) })}>{Math.round(x.score)}</div>
             <div className="swr-cifra__pie">
@@ -69,7 +69,7 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
             </div>
             <div className="swr-cifra__pie">{t('swr.evaluado')}: {x.evaluated_at ? fmtDateTime(x.evaluated_at) : t('swr.nunca_evaluado')}</div>
             {puede('software.gestionar') && (
-              <div><Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={recalcular.isPending} onClick={() => recalcular.mutate()}>{t('swr.recalcular')}</Button></div>
+              <div><Button size="sm" variant="secondary" icon={<RefreshCw />} loading={recalcular.isPending} onClick={() => recalcular.mutate()}>{t('swr.recalcular')}</Button></div>
             )}
           </div>
           <Section title={t('swr.factores')} subtitle={t('swr.factores_desc')}>
@@ -86,7 +86,7 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
         </div>
 
         <div className="ds-grid-stats">
-          <KpiCard label={t('swr.c_findings_live')} value={x.counts.findings_live} icon={<ShieldAlert size={14} />} danger={x.counts.findings_live > 0} sub={t('swr.c_aceptados', { n: x.counts.findings_accepted })} />
+          <KpiCard label={t('swr.c_findings_live')} value={x.counts.findings_live} icon={<ShieldAlert />} danger={x.counts.findings_live > 0} sub={t('swr.c_aceptados', { n: x.counts.findings_accepted })} />
           <KpiCard label={t('swr.c_kev')} value={x.counts.kev} danger={x.counts.kev > 0} sub={t('swr.c_explotados', { n: x.counts.exploited })} />
           <KpiCard label={t('swr.c_internet')} value={x.counts.internet_assets} warning={x.counts.internet_assets > 0} />
           <KpiCard label={t('swr.c_configuracion')} value={x.counts.drift + x.counts.violations} warning={x.counts.drift + x.counts.violations > 0} sub={t('swr.c_deriva', { deriva: x.counts.drift, incumplimientos: x.counts.violations })} />
@@ -120,7 +120,7 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
       <Section title={t('swr.comparacion')} subtitle={t('swr.comparacion_desc')}
         actions={<Segmentado aria-label={t('swr.comparar_por')} valor={comparar} onChange={v => setComparar(v as Comparacion)}
           opciones={COMPARACIONES.map(c => ({ valor: c, etiqueta: t(`swr.comparar_${c}`) }))} />}>
-        {comparacion.isLoading ? <Spinner size={16} /> : filas.length === 0 ? <div className="u-text3-xs">{t('swr.sin_comparacion')}</div> : (
+        {comparacion.isLoading ? <Spinner size={16} /> : filas.length === 0 ? <EmptyState compacto title={t('swr.sin_comparacion')} /> : (
           <TablaSimple etiqueta={t('swr.comparacion')} densidad="compacta">
             <thead><tr>
               <th>{t('swr.col_nombre')}</th><th>{t('swr.col_nivel')}</th><th>{t('swr.indice')}</th>

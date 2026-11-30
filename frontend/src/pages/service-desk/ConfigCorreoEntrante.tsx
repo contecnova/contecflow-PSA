@@ -86,7 +86,7 @@ export default function ConfigCorreoEntrante() {
           <div className="u-text2-sm">{t('sd_cfg.mail_gateway_help')}</div>
           <div className="cocoen-copy">
             <Input readOnly value={webhook} aria-label={t('sd_cfg.mail_gateway')} className="cocoen-url" inputClassName="ds-campo-codigo" />
-            <Button variant="secondary" icon={<Copy size={14} />} onClick={() => { navigator.clipboard.writeText(webhook).then(() => toast.success(t('sd_cfg.cfg_copied')), () => toast.error(t('sd_cfg.cfg_copy_failed'))) }}>
+            <Button variant="secondary" icon={<Copy />} onClick={() => { navigator.clipboard.writeText(webhook).then(() => toast.success(t('sd_cfg.cfg_copied')), () => toast.error(t('sd_cfg.cfg_copy_failed'))) }}>
               {t('sd_cfg.mail_copy')}
             </Button>
           </div>
@@ -96,7 +96,7 @@ export default function ConfigCorreoEntrante() {
       <div>
         <span className="cocoen-ls">{t('sd_cfg.mail_log')}</span>
         {isLoading ? <Spinner /> : entradas.length === 0 ? (
-          <EmptyState icon={<Inbox size={28} />} title={t('sd_cfg.mail_log_empty')} />
+          <EmptyState icon={<Inbox />} title={t('sd_cfg.mail_log_empty')} />
         ) : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table-sm">

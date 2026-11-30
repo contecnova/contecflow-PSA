@@ -189,11 +189,11 @@ export function CamposDeExterno({ form, onChange, errores }: CamposDeExternoProp
 export function CredencialesDeExterno({ usuario, contrasena, onClose }: { usuario: string; contrasena?: string | null; onClose: () => void }) {
   const t = useAppT()
   return (
-    <Modal open title={t('externos.credenciales_titulo')} onClose={onClose} width={480}>
+    <Modal open title={t('externos.credenciales_titulo')} onClose={onClose} size="sm">
       <div className="ext-creds">
-        <div className="ext-creds-icono" aria-hidden="true"><KeyRound size={22} /></div>
+        <div className="ext-creds-icono" aria-hidden="true"><KeyRound size={20} /></div>
         <p className="u-text2-sm">{t('externos.credenciales_texto')}</p>
-        <div className="ext-creds-caja">
+        <div className="ds-card ext-creds-caja">
           <div className="ext-creds-etiqueta">{t('externos.usuario')}</div>
           <div className="ds-codigo ext-creds-valor">{usuario}</div>
           {contrasena && <>

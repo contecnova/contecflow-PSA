@@ -45,5 +45,27 @@ export default {
     // reglas chocan de verdad; reordenar 73 sitios para callarla mueve la
     // cascada a ciegas, que es justo el riesgo que quiere evitar.
     'no-descending-specificity': null,
+
+    // Valores de diseño (24-11-2026, paso 5; GUIA_DE_DISENO §2.6 y §5). La fuente de verdad, con
+    // cupo por fichero que solo baja, es scripts/kit/comprobarValores.mjs (sección `valores` de
+    // kit-pendientes.json). Aquí van como AVISO (no rompen `lint:css` en los ficheros con cupo) para
+    // que el editor los marque al escribir: radio y espacio en px fuera de la escala de tokens y
+    // colores escritos a mano. Permitidos: 0, 1px y negativos en espacios; 50% en radios.
+    // Lo que stylelint no puede ver (alto de control, que depende del selector; estilos en línea
+    // de los .tsx) lo cuenta solo el vigilante.
+    'declaration-property-value-disallowed-list': [
+      {
+        '/^border(-[a-z]+)*-radius$/': ['/(?<![\\w.(-])[1-9]\\d*(\\.\\d+)?px/'],
+        '/^(gap|row-gap|column-gap|padding(-[a-z]+)*|margin(-[a-z]+)*)$/': ['/(?<![\\w.(-])([2-9]|[1-9]\\d+)(\\.\\d+)?px/'],
+      },
+      { severity: 'warning', message: (p, v) => `«${p}: ${v}»: usa los tokens (--radius-* / --space-*), GUIA_DE_DISENO §5` },
+    ],
+    'color-named': ['never', { severity: 'warning', message: 'Color con nombre: usa un token del tema (--on-accent, --text-*…), GUIA_DE_DISENO §2.6' }],
+    'color-no-hex': [true, { severity: 'warning', message: 'Color #hex: usa un token del tema, GUIA_DE_DISENO §2.6' }],
+    'function-disallowed-list': [['rgb', 'rgba', 'hsl', 'hsla'], { severity: 'warning', message: 'Color rgb()/hsl(): usa un token o color-mix(in srgb, var(--x) N%, transparent), GUIA_DE_DISENO §2.6' }],
   },
+  // Las definiciones de los tokens (index.css) son el único sitio con colores escritos.
+  overrides: [
+    { files: ['src/index.css'], rules: { 'color-named': null, 'color-no-hex': null, 'function-disallowed-list': null } },
+  ],
 }

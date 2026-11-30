@@ -92,8 +92,7 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
       title={<span className="performance-reviews-page-e7">
         <TypeIcon size={16} />{' '}{t('pagina_perf.evaluar_a')}{' '}{review.reviewee_name}
       </span>}
-      subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}
-      width={620}>
+      subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}>
       {loadingQs ? <Spinner /> : (
         <div className="ds-stack perf-box-2">
           {/* Ratings agrupadas */}
@@ -184,12 +183,12 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
 
           <div className="performance-reviews-page-e12">
             <Button variant="secondary" onClick={() => save()} disabled={saving || submitting} loading={saving}>
-              <Save size={13} />{' '}{t('pagina_perf.guardar_borrador')}
+              <Save />{' '}{t('pagina_perf.guardar_borrador')}
             </Button>
             <Button onClick={() => submit()}
               disabled={saving || submitting || missingRequired.length > 0}
               loading={submitting}>
-              <Send size={13} /> {traducir('performancereviews.enviar_evaluacion')}
+              <Send /> {traducir('performancereviews.enviar_evaluacion')}
             </Button>
           </div>
         </div>
@@ -260,8 +259,7 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
   return (
     <Modal open onClose={onClose}
       title={traducir('performancereviews.asignar_evaluacion')}
-      subtitle={t('pagina_perf.ciclo', { name: cycle.name })}
-      width={560}>
+      subtitle={t('pagina_perf.ciclo', { name: cycle.name })}>
       <div className="ds-stack perf-box-2">
         {/* Persona evaluada (primero, para poder calcular elegibilidad) */}
         <div className="ds-field">
@@ -328,7 +326,7 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => assign()} disabled={!canSubmit || isPending} loading={isPending}>
-            <UserPlus size={13} />{' '}{t('pagina_perf.asignar')}
+            <UserPlus />{' '}{t('pagina_perf.asignar')}
           </Button>
         </div>
       </div>

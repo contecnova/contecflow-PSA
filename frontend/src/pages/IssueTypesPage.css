@@ -3,25 +3,25 @@
 .ityp-grid {
   display: grid;
   grid-template-columns: 80px 1fr;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .ityp-row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 
 .ityp-btn {
   width: 28px;
-  min-height: 28px;
+  min-height: var(--alto-control-xs);
   cursor: pointer;
 }
 
 .ityp-input {
   width: 28px;
-  min-height: 28px;
+  min-height: var(--alto-control-xs);
   border-radius: 50%;
   border: none;
   cursor: pointer;
@@ -31,9 +31,9 @@
 .ityp-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   cursor: pointer;
-  padding: 4px 10px;
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
 }
 
@@ -44,51 +44,51 @@
 .ityp-row-2 {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .ityp-box {
   font-size: var(--text-md-em);
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .ityp-box-2 {
   font-size: var(--text-base);
   color: var(--text-2);
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
 }
 
 .ityp-row-3 {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: center;
 }
 
 .ityp-row-4 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .ityp-box-3 {
   background: var(--surface-2);
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   min-width: 120px;
   text-align: center;
 }
 
 .ityp-box-4 {
   font-size: var(--text-3xl);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .ityp-box-5 {
   font-size: var(--text-2xs);
   color: var(--text-2);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .ityp-table {
@@ -99,7 +99,7 @@
 
 .ityp-th {
   text-align: left;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   letter-spacing: .06em;
@@ -112,7 +112,7 @@
 .ityp-row-6 {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -120,14 +120,14 @@
 }
 
 .ityp-td {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   color: var(--text-2);
 }
 
 .ityp-td-2 {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   color: var(--text-2);
   font-size: var(--text-sm);
   max-width: 220px;
@@ -138,37 +138,14 @@
 }
 
 .ityp-td-3 {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 
-.ityp-btn-2 {
-  background: none;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.ityp-btn-3 {
-  background: none;
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
 .ityp-card {
-  margin-top: 20px;
-  padding: 12px 16px;
-  background: var(--surface-1);
-  border-radius: 8px;
-  border: 1px solid var(--surface-4);
+  display: block;
+  margin-top: var(--space-5);
   font-size: var(--text-sm);
   color: var(--text-3);
   line-height: 1.7;
@@ -206,31 +183,11 @@
   color: var(--text-3);
 }
 
-/* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.issue-types-page-e1 {
-  width: 100%;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 9px 13px;
-  color: var(--text-1);
-  outline: none;
-  box-sizing: border-box;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-sm);
-}
 .issue-types-page-e3 {
   background: var(--issue-types-page-background);
 }
 .issue-types-page-e4 {
   border: var(--issue-types-page-border);
-}
-.issue-types-page-e7 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  text-align: center;
-  padding: 48px 24px;
 }
 .issue-types-page-e8 {
   color: var(--issue-types-page-color);
@@ -241,13 +198,10 @@
   color: var(--text-2);
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
 }
 .issue-types-page-e11 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px 24px;
+  display: block;
 }
 
 /* <<< estilos-en-linea */

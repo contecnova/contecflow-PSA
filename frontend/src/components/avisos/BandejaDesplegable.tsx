@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
 import { BotonConContador, textoDeContador } from '../ui/BotonConContador'
-import { Button, EmptyState, Pulsable, Spinner } from '../ui'
+import { Button, EmptyState, Pulsable, Cargando } from '../ui'
 import { fmtRelative } from '../../utils/helpers'
 import { COLOR_DE_TONO, estiloDeAviso, sinEmojis } from './iconosDeAviso'
 import './BandejaDesplegable.css'
@@ -182,9 +182,9 @@ export default function BandejaDesplegable({
 
   let cuerpo: ReactNode
   if (cargando && avisos.length === 0) {
-    cuerpo = <div className="bandeja-desplegable__estado"><Spinner size={18} label={textos.cargando} /></div>
+    cuerpo = <Cargando compacto texto={textos.cargando} />
   } else if (avisos.length === 0) {
-    cuerpo = <EmptyState icon={<Bell size={28} strokeWidth={1.5} aria-hidden />} title={textos.vacio} />
+    cuerpo = <EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={textos.vacio} />
   } else {
     cuerpo = <ListaDeAvisos avisos={avisos} noLeido={textos.noLeido} onElegir={elegir} />
   }
@@ -219,7 +219,7 @@ export default function BandejaDesplegable({
           <div className="bandeja-desplegable__cabecera">
             <h2 id={idTitulo} className="bandeja-desplegable__h">{textos.titulo}</h2>
             {contador > 0 && (
-              <Button variant="ghost" size="sm" icon={<CheckCheck size={14} aria-hidden />}
+              <Button variant="ghost" size="sm" icon={<CheckCheck aria-hidden />}
                 onClick={onMarcarTodas} loading={marcandoTodas}>
                 {textos.marcarTodas}
               </Button>

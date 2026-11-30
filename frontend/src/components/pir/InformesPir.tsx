@@ -32,17 +32,17 @@ export default function InformesPir({ onAbrir }: { onAbrir: (id: string) => void
         <section className="pir-bloque" aria-label={t('pir.informe_cumplimiento')}>
           <h3 className="pir-bloque__titulo">{t('pir.informe_cumplimiento')}</h3>
           <div className="ds-grid-stats">
-            <KpiCard icon={<Percent size={16} />} label={t('pir.tasa_cumplimiento')} value={pct(cumple.data.tasa_cumplimiento)}
+            <KpiCard icon={<Percent />} label={t('pir.tasa_cumplimiento')} value={pct(cumple.data.tasa_cumplimiento)}
               sub={t('pir.de_obligatorias', { n: cumple.data.obligatorias })} />
-            <KpiCard icon={<CheckCircle2 size={16} />} label={t('pir.a_tiempo')} value={cumple.data.a_tiempo} />
-            <KpiCard icon={<Clock size={16} />} label={t('pir.tarde')} value={cumple.data.tarde} warning={cumple.data.tarde > 0} />
-            <KpiCard icon={<AlertTriangle size={16} />} label={t('pir.vencidas')} value={cumple.data.vencidas} danger={cumple.data.vencidas > 0} />
+            <KpiCard icon={<CheckCircle2 />} label={t('pir.a_tiempo')} value={cumple.data.a_tiempo} />
+            <KpiCard icon={<Clock />} label={t('pir.tarde')} value={cumple.data.tarde} warning={cumple.data.tarde > 0} />
+            <KpiCard icon={<AlertTriangle />} label={t('pir.vencidas')} value={cumple.data.vencidas} danger={cumple.data.vencidas > 0} />
           </div>
           <Tabla<Pir>
             etiqueta={t('pir.lista_vencidas')}
             filas={cumple.data.lista_vencidas}
             onFila={p => onAbrir(p.id)}
-            vacio={{ icono: <CheckCircle2 size={28} />, titulo: t('pir.sin_vencidas') }}
+            vacio={{ icono: <CheckCircle2 />, titulo: t('pir.sin_vencidas') }}
             columnas={[
               { key: 'codigo', label: t('pir.codigo'), cabeceraDeFila: true },
               { key: 'origen_ref', label: t('pir.origen'), render: (_v, p) => <OrigenDePir pir={p} /> },
@@ -60,7 +60,7 @@ export default function InformesPir({ onAbrir }: { onAbrir: (id: string) => void
             etiqueta={t('pir.informe_exito')}
             filas={exito.data.grupos}
             claveDeFila={g => `${g.ambito}-${g.tipo ?? '*'}`}
-            vacio={{ icono: <Percent size={28} />, titulo: t('pir.sin_revisadas') }}
+            vacio={{ icono: <Percent />, titulo: t('pir.sin_revisadas') }}
             columnas={[
               { key: 'ambito', label: t('pir.ambito'), cabeceraDeFila: true, render: (_v, g) => t(`pir.origen_${g.ambito}`) },
               { key: 'tipo', label: t('pir.tipo'), render: (_v, g) => (g.tipo === null ? t('pir.todos') : g.tipo) },

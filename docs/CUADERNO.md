@@ -123,6 +123,16 @@ revelar que existe (`app/services/cuaderno/acceso.py`). La papelera solo la ve
 su dueño. ABAC: `/api/v1/notebook` está exento (`abac_registry`) a propósito,
 para que una política de empresa no pueda abrir notas ajenas.
 
+**Índice de búsqueda común (30-11-2026, F4 del gestor documental, D8).** Cada
+cuaderno tiene `en_indice` (falso por defecto; migración 226). Solo su dueño lo
+cambia (`PATCH /notebook/notebooks/{id}` `{en_indice}`, auditado
+`INDEX_ON`/`INDEX_OFF`). Encendido, sus páginas vivas entran en el índice
+común de Documentos (`conocimiento/fuentes/cuaderno.py`) y salen en la
+búsqueda y en las preguntas **solo para quien ya puede leerlas** (mismo
+`filtro_paginas_legibles`): no amplía el acceso. Apagado, o al purgar la
+página, sus fragmentos se retiran (lo que esté bajo bloqueo legal se retira sin
+borrar). La supresión RGPD de la persona borra sus fragmentos.
+
 | Capacidad | Roles | Qué abre |
 |---|---|---|
 | `cuaderno.usar` | admin, pm, team_lead, hr, employee, subcontractor | Sus cuadernos, notas rápidas, lo compartido con la persona, `/notebook`, panel rápido, bandeja y Mi día |

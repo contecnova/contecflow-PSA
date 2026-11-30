@@ -10,9 +10,9 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, MoonStar, Plus, Split, Trash2 } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
-import { advancedConfigApi } from '../../../services/settingsApi'
+import { advancedConfigApi } from '../../../services/api/settings'
 import type { Turno, TurnoIn } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, Pulsable, Checkbox , useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Select, Pulsable, Checkbox, useErroresDeCampo, Input, StatusBadge } from '../../ui'
 import { confirmar } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
 import { useOpciones } from '../../politicas/comun'
@@ -50,29 +50,29 @@ export default function EditorDeTurnos() {
     <section aria-labelledby="ausadm-turnos-titulo">
       <div className="ausadm-cabecera">
         <h2 id="ausadm-turnos-titulo" className="ausadm-titulo">{ta('turnos_titulo')}</h2>
-        <Button icon={<Plus size={14} />} onClick={() => setAbierto({ id: null, datos: nuevo() })}>{ta('nuevo_turno')}</Button>
+        <Button icon={<Plus />} onClick={() => setAbierto({ id: null, datos: nuevo() })}>{ta('nuevo_turno')}</Button>
       </div>
       <p className="ausadm-ayuda">{ta('turnos_ayuda')}</p>
       {turnos.length === 0
-        ? <EmptyState svgIcon={<Clock size={26} />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')}
+        ? <EmptyState svgIcon={<Clock />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')}
             ctaLabel={ta('nuevo_turno')} onCta={() => setAbierto({ id: null, datos: nuevo() })} />
         : (
           <ul className="ausadm-lista">
             {turnos.map(t => (
               <li key={t.id}>
-                <Pulsable className={`ausadm-item${t.activo ? '' : ' ausadm-item--inactivo'}`} onClick={() => abrir(t)}>
+                <Pulsable className={`ds-card ds-card--compacto ausadm-item${t.activo ? '' : ' ausadm-item--inactivo'}`} onClick={() => abrir(t)}>
                   <Muestra color={t.color} className="ausadm-muestra--punto" />
                   <span className="ausadm-item-nombre">{t.nombre}
                     <span className="ausadm-ayuda"> {textoDeTramos(tramosDe(t))} · {ta('n_horas', { n: t.duracion_horas })}</span></span>
                   <span className="ausadm-chips">
-                    {t.cruza_medianoche && <span className="ausadm-chip"><MoonStar size={12} aria-hidden /> {ta('cruza_medianoche')}</span>}
-                    {t.partido && <span className="ausadm-chip"><Split size={12} aria-hidden /> {ta('turno_partido')}</span>}
-                    {t.pausa_minutos > 0 && <span className="ausadm-chip">{ta('pausa_n', { n: t.pausa_minutos })}</span>}
-                    <span className="ausadm-chip">{t.dias_semana.length ? t.dias_semana.map(d => ta(`dia_corto_${d}`)).join(' ') : ta('todos_los_dias')}</span>
-                    {t.personas_requeridas > 0 && <span className="ausadm-chip">{ta('requeridas_n', { n: t.personas_requeridas })}</span>}
-                    {t.equipo && <span className="ausadm-chip">{t.equipo}</span>}
-                    {t.office_id && <span className="ausadm-chip">{oficinas.find(o => o.id === t.office_id)?.name ?? '—'}</span>}
-                    {!t.activo && <span className="ausadm-chip">{ta('inactivo')}</span>}
+                    {t.cruza_medianoche && <StatusBadge caps={false}><MoonStar size={12} aria-hidden /> {ta('cruza_medianoche')}</StatusBadge>}
+                    {t.partido && <StatusBadge caps={false}><Split size={12} aria-hidden /> {ta('turno_partido')}</StatusBadge>}
+                    {t.pausa_minutos > 0 && <StatusBadge caps={false}>{ta('pausa_n', { n: t.pausa_minutos })}</StatusBadge>}
+                    <StatusBadge caps={false}>{t.dias_semana.length ? t.dias_semana.map(d => ta(`dia_corto_${d}`)).join(' ') : ta('todos_los_dias')}</StatusBadge>
+                    {t.personas_requeridas > 0 && <StatusBadge caps={false}>{ta('requeridas_n', { n: t.personas_requeridas })}</StatusBadge>}
+                    {t.equipo && <StatusBadge caps={false}>{t.equipo}</StatusBadge>}
+                    {t.office_id && <StatusBadge caps={false}>{oficinas.find(o => o.id === t.office_id)?.name ?? '—'}</StatusBadge>}
+                    {!t.activo && <StatusBadge caps={false}>{ta('inactivo')}</StatusBadge>}
                   </span>
                 </Pulsable>
               </li>
@@ -168,13 +168,13 @@ function Formulario({ id, inicial, oficinas, onCerrar }: { id: string | null; in
         <Casilla etiqueta={ta('trabaja_festivos')} valor={d.trabaja_festivos} onChange={v => cambiar({ trabaja_festivos: v })} />
         <Casilla etiqueta={ta('activo')} valor={d.activo} onChange={v => cambiar({ activo: v })} />
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
-        <div className="ausadm-acciones">
-          {id && <Button variant="danger" icon={<Trash2 size={14} />} loading={borrar.isPending}
+        <PieDeModal>
+          {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
             onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_turno_confirmar') })) borrar.mutate() }}>
             {ta('borrar')}</Button>}
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

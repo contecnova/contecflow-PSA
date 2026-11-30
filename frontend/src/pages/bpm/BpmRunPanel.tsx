@@ -22,7 +22,7 @@
 import { type CSSProperties, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Button, Modal, Spinner, EmptyState, Select, TablaSimple, Textarea, Input, Checkbox, Buscador, FiltrosDeLista,
+  Button, Modal, PieDeModal, Spinner, EmptyState, Select, TablaSimple, Textarea, Input, Checkbox, Buscador, FiltrosDeLista,
   SelectRico, IconButton, KpiCard, UserSelect,
 } from '../../components/ui'
 import { Inbox, Activity, UserCog, RotateCcw, Timer, AlertTriangle, Clock, Gauge } from 'lucide-react'
@@ -129,7 +129,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
   })
   const titulo = esDecision ? t('bpm.decidir') : step.approval ? t('bpm.aprobar_o_rechazar') : t('bpm.completar')
   return (
-    <Modal open title={`${titulo} — ${step.name || step.element_id}`} onClose={onClose} width={560}>
+    <Modal open title={`${titulo} — ${step.name || step.element_id}`} onClose={onClose}>
       <div className="u-stack-12">
         <div className="u-text2-sm">{step.process_name}{step.business_key ? ` · ${step.business_key}` : ''}</div>
         {step.sla_due_at && (
@@ -176,7 +176,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
             {(step.error_codes ?? []).map(c => <option key={c || '*'} value={c || 'error'}>{c || t('bpm.error_generico')}</option>)}
           </Select>
         )}
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           {step.approval && !esDecision ? (
             <>
@@ -188,7 +188,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
               {esDecision ? t('bpm.decidir') : t('bpm.completar')}
             </Button>
           )}
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -205,14 +205,14 @@ function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; ste
     onError: (e: unknown) => toast.error(apiErrorMsg(e, t('common.error'))),
   })
   return (
-    <Modal open title={`${t('bpm.reasignar')} — ${step.name || step.element_id}`} onClose={onClose} width={460}>
+    <Modal open title={`${t('bpm.reasignar')} — ${step.name || step.element_id}`} onClose={onClose} size="sm">
       <div className="u-stack-12">
         <div className="bprupa-txt-1">{t('bpm.asignar_a')}</div>
         <UserSelect value={persona} onChange={id => setPersona(id)} placeholder={t('bpm.sin_asignar')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate()} loading={isPending} disabled={isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -249,8 +249,9 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
   const motivo = data ? textoErrorDeInstancia(t, data) : null
   const pasos = data?.steps ?? []
   const viva = data?.status === 'running' || data?.status === 'suspended'
+  // xl: traza completa de la instancia (pasos, tiempos, variables); no cabe en lg sin recortar columnas.
   return (
-    <Modal open title={`${t('bpm.instancia')}${data?.process_name ? ` — ${data.process_name}` : ''}`} onClose={onClose} width={880}>
+    <Modal open title={`${t('bpm.instancia')}${data?.process_name ? ` — ${data.process_name}` : ''}`} onClose={onClose} size="xl">
       {isError ? <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_instancia')}</div>
         : isLoading || !data ? <Spinner /> : (
         <div className="u-stack-10">
@@ -342,7 +343,7 @@ export function BpmInbox(): JSX.Element {
       {isLoading ? <Spinner /> : isError ? (
         <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_bandeja')}</div>
       ) : inbox.length === 0 ? (
-        <EmptyState icon={<Inbox size={28} />} title={t('bpm.bandeja_vacia')} description={t('bpm.bandeja_vacia_desc')} />
+        <EmptyState icon={<Inbox />} title={t('bpm.bandeja_vacia')} description={t('bpm.bandeja_vacia_desc')} />
       ) : (
         <TablaSimple claseTabla="table">
           <thead><tr><th>{t('bpm.paso')}</th><th>{t('bpm.proceso')}</th><th>{t('bpm.asignada_a')}</th><th>{t('bpm.plazo')}</th><th>{t('bpm.desde')}</th><th><span className="u-sr-only">{t('cmdb.actions')}</span></th></tr></thead>
@@ -379,10 +380,10 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
       {isLoading ? <Spinner /> : isError || !data ? <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_metricas')}</div> : (
         <div className="u-stack-12">
           <div className="bpm-kpis">
-            <KpiCard icon={<Activity size={16} />} label={t('bpm.iniciadas_n_dias', { n: data.days })} value={data.started} />
-            <KpiCard icon={<Clock size={16} />} label={t('bpm.duracion_media')} value={horas(data.duration_hours.avg)} sub={`p50 ${horas(data.duration_hours.p50)} · p90 ${horas(data.duration_hours.p90)}`} />
-            <KpiCard icon={<AlertTriangle size={16} />} label={t('bpm.atascadas')} value={data.stuck_count} warning={data.stuck_count > 0} sub={t('bpm.atascada_tras_n_horas', { n: data.stuck_hours })} />
-            <KpiCard icon={<Timer size={16} />} label={t('bpm.tareas_fuera_de_plazo')} value={data.overdue_tasks} danger={data.overdue_tasks > 0} />
+            <KpiCard icon={<Activity />} label={t('bpm.iniciadas_n_dias', { n: data.days })} value={data.started} />
+            <KpiCard icon={<Clock />} label={t('bpm.duracion_media')} value={horas(data.duration_hours.avg)} sub={`p50 ${horas(data.duration_hours.p50)} · p90 ${horas(data.duration_hours.p90)}`} />
+            <KpiCard icon={<AlertTriangle />} label={t('bpm.atascadas')} value={data.stuck_count} warning={data.stuck_count > 0} sub={t('bpm.atascada_tras_n_horas', { n: data.stuck_hours })} />
+            <KpiCard icon={<Timer />} label={t('bpm.tareas_fuera_de_plazo')} value={data.overdue_tasks} danger={data.overdue_tasks > 0} />
           </div>
           {data.bottlenecks.length > 0 && (
             <TablaSimple claseTabla="table">
@@ -402,7 +403,7 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
               ))}</tbody>
             </TablaSimple>
           )}
-          {data.bottlenecks.length === 0 && data.stuck.length === 0 && <EmptyState icon={<Gauge size={28} />} title={t('bpm.sin_metricas')} />}
+          {data.bottlenecks.length === 0 && data.stuck.length === 0 && <EmptyState icon={<Gauge />} title={t('bpm.sin_metricas')} />}
         </div>
       )}
     </section>
@@ -432,7 +433,7 @@ export default function BpmRunPanel() {
         {loadingInst ? <Spinner /> : isError ? (
           <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_instancias')}</div>
         ) : instances.length === 0 ? (
-          <EmptyState icon={<Activity size={28} />} title={filtrando ? t('bpm.sin_instancias_filtro') : t('bpm.sin_instancias')} description={filtrando ? undefined : t('bpm.sin_instancias_desc')} />
+          <EmptyState icon={<Activity />} title={filtrando ? t('bpm.sin_instancias_filtro') : t('bpm.sin_instancias')} description={filtrando ? undefined : t('bpm.sin_instancias_desc')} />
         ) : (
           <TablaSimple claseTabla="table">
             <thead><tr><th>{t('bpm.proceso')}</th><th>{t('bpm.estado')}</th><th>{t('bpm.pendiente')}</th><th>{t('bpm.inicio')}</th><th><span className="u-sr-only">{t('cmdb.actions')}</span></th></tr></thead>

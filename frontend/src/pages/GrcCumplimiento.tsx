@@ -12,7 +12,7 @@ import type { AxiosResponse } from 'axios'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import { RefreshCw } from 'lucide-react'
-import { Button, Spinner, KpiCard, Select, TablaSimple, Input } from '../components/ui'
+import { Button, Spinner, KpiCard, Select, TablaSimple, Input, Cargando, EmptyState } from '../components/ui'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppT } from '../i18n/AppLangContext'
@@ -121,7 +121,7 @@ export function RetencionTab() {
           <Input aria-label={t('grc.bloqueo_valor')} placeholder={t('grc.bloqueo_valor')} value={nuevo.value} onChange={e => setNuevo({ ...nuevo, value: e.target.value })} inputClassName="ds-codigo grc-page-e15" />
           <Button size="sm" onClick={crear} disabled={!nuevo.case_reference.trim() || !nuevo.value.trim()}>{t('grc.bloqueo_crear')}</Button>
         </div>
-        {bloqueos.length === 0 ? <div className="u-text3-sm">{t('grc.bloqueo_ninguno')}</div> : (
+        {bloqueos.length === 0 ? <EmptyState compacto title={t('grc.bloqueo_ninguno')} /> : (
           <TablaSimple claseTabla="u-table-sm">
             <tbody>
               {bloqueos.map(b => (
@@ -290,11 +290,11 @@ export function InformeDeCumplimientoTab() {
     <div>
       <div className="grc-row-21">
         <p className="grc-text-2">{t('grc.informe_intro')}</p>
-        <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetch()} loading={isFetching}>{t('grc.informe_regenerar')}</Button>
+        <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetch()} loading={isFetching}>{t('grc.informe_regenerar')}</Button>
         <Button size="sm" onClick={descargar} loading={bajando}>{t('grc.informe_descargar')}</Button>
         <Button size="sm" variant="ghost" onClick={() => window.print()}>{t('grc.informe_imprimir')}</Button>
       </div>
-      {!data ? <div className="grc-box-8"><Spinner /></div> : (
+      {!data ? <Cargando compacto /> : (
         <>
           <div className="ds-grid-stats grc-mb">
             <KpiCard label={t('grc.informe_estado_pass')} value={data.summary.pass ?? 0} />

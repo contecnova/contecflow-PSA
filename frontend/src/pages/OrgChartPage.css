@@ -7,7 +7,7 @@
 .orgc-titulo {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .orgc-titulo svg { color: var(--accent); flex-shrink: 0; }
 
@@ -36,7 +36,7 @@
 .orgc-ficha {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .orgc-ficha__nombre {
   font-size: var(--text-md);
@@ -47,8 +47,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 2px;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-0-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -56,33 +56,27 @@
 .orgc-ayuda {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   line-height: 1.5;
 }
 .orgc-nota {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--accent-muted);
   color: var(--text-1);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.orgc-nota svg { color: var(--accent); flex-shrink: 0; margin-top: 3px; }
-.orgc-acciones {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
+.orgc-nota svg { color: var(--accent); flex-shrink: 0; margin-top: var(--space-1); }
 
 /* Pestaña Árbol */
 .orgc-arbol {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 @media (width <= 900px) {
@@ -91,21 +85,21 @@
 .orgc-resultados {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 8px;
+  gap: var(--space-0-5);
+  margin-top: var(--space-2);
 }
 .orgc-resultado {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-0-5);
   width: 100%;
   text-align: left;
   font-family: inherit;
   background: transparent;
   border: none;
   border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   cursor: pointer;
 }
 .orgc-resultado:hover { background: var(--surface-2); }
@@ -118,13 +112,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .orgc-lista__fila {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
 }
 .orgc-lista__fila--rol { justify-content: flex-start; }
@@ -145,19 +139,19 @@
 .orgc-arbol__nodos {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .orgc-nodo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--space-2) var(--space-3);
   margin-left: var(--orgc-sangria);
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   border-radius: var(--radius-sm);
 }
 .orgc-nodo:hover { background: var(--surface-2); }
-.orgc-nodo--raiz { margin-top: 6px; }
+.orgc-nodo--raiz { margin-top: var(--space-1-5); }
 .orgc-nodo__rama {
   display: inline-flex;
   width: 28px;
@@ -183,7 +177,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .orgc-filtros__buscar { flex: 1 1 240px; min-width: min(100%, 200px); }
 .orgc-filtros__total {
@@ -193,7 +187,7 @@
 .orgc-celda-persona {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .orgc-celda-persona__nombre { font-weight: 600; color: var(--text-1); }
 .orgc-celda-persona__email { font-size: var(--text-xs); color: var(--text-3); }
@@ -201,7 +195,7 @@
 .orgc-sin-aprobador {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--warning);
 }
@@ -210,17 +204,17 @@
 .orgc-aprob {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 @media (width <= 900px) {
   .orgc-aprob { grid-template-columns: minmax(0, 1fr); }
 }
-.orgc-aprob__buscar { margin-bottom: 8px; }
+.orgc-aprob__buscar { margin-bottom: var(--space-2); }
 .orgc-aprob__personas {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   max-height: 520px;
   overflow-y: auto;
 }
@@ -228,14 +222,14 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-0-5);
   width: 100%;
   text-align: left;
   font-family: inherit;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
 .orgc-persona:hover { background: var(--surface-2); }
@@ -249,30 +243,15 @@
 .orgc-tipos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .orgc-tipo {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
+  display: block;
 }
-.orgc-tipo__icono { display: inline-flex; color: var(--accent); margin-bottom: 6px; }
-.orgc-tipo__titulo { font-size: var(--text-sm); font-weight: 600; color: var(--text-1); margin-bottom: 2px; }
+.orgc-tipo__icono { display: inline-flex; color: var(--accent); margin-bottom: var(--space-1-5); }
+.orgc-tipo__titulo { font-size: var(--text-sm); font-weight: 600; color: var(--text-1); margin-bottom: var(--space-0-5); }
 .orgc-tipo__desc { font-size: var(--text-xs); color: var(--text-2); line-height: 1.5; }
 
-.orgc-aviso {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-.orgc-aviso svg { flex-shrink: 0; margin-top: 2px; }
-.orgc-aviso__titulo { font-weight: 600; font-size: var(--text-sm); }
-.orgc-aviso__texto { font-size: var(--text-sm); color: var(--text-1); margin-top: 2px; line-height: 1.5; }
 
 .orgc-cadena {
   list-style: none;
@@ -280,13 +259,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .orgc-eslabon__nivel {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0 4px 16px;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
@@ -297,27 +276,24 @@
 }
 .orgc-eslabon__caja {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
+  gap: var(--space-3) var(--space-3);
 }
 .orgc-eslabon__caja--directo { border-color: var(--success-border); }
 .orgc-eslabon__nombre {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-1);
 }
-.orgc-eslabon__meta { font-size: var(--text-xs); color: var(--text-2); margin-top: 2px; }
+.orgc-eslabon__meta { font-size: var(--text-xs); color: var(--text-2); margin-top: var(--space-0-5); }
 .orgc-eslabon__tipos {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-1);
 }

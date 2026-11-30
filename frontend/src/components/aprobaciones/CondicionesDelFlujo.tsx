@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Button, Select, Input } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'

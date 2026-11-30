@@ -1,6 +1,6 @@
 """SSO OIDC de extremo a extremo y acceso con passkey sin contraseña.
 
-Auditoria 2026-11 (comparado con contecintelligence):
+Auditoria 2026-11 (revisión):
 - la lista de proveedores del login leia `sso_configs.name`, que no existia,
   y devolvia [] (ningun boton de SSO aparecia nunca);
 - el PATCH de un proveedor exigia `provider` y no se podia activar;

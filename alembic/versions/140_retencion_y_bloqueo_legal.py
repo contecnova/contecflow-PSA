@@ -1,6 +1,6 @@
 """Políticas de retención generales y bloqueo legal.
 
-Revisión 2026-11 (lo que contecmind y contecintelligence tenían).
+Revisión 2026-11 (lo que ya tenía el gestor documental).
 """
 from typing import Union
 

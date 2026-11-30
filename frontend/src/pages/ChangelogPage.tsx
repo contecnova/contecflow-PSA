@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { changelogApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
-import { Spinner, EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Bug, Flag, Plus, ScrollText, Sparkles, Trash2, TriangleAlert, Wand2, Zap, type LucideIcon } from 'lucide-react'
@@ -90,7 +90,7 @@ function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete: (id: 
   const tipo: EntryType = entry.entry_type && typeMeta[entry.entry_type] ? entry.entry_type : 'feature'
   const meta = typeMeta[tipo]
   return (
-    <div className="chl-card">
+    <div className="ds-card ds-card--compacto chl-card">
       <div className={`chl-card-icon chl-type--${tipo}`} aria-hidden="true"><meta.Icon size={16} /></div>
       <div className="u-flex1-min0">
         <div className="chl-card-head">
@@ -109,7 +109,7 @@ function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete: (id: 
           <div className="chl-card-side">
             <span className="u-text3-xs">{entry.entry_date ? fmtDate(entry.entry_date) : ''}</span>
             <IconButton variante="caja" tono="peligro" onClick={() => onDelete(entry.id)}
-              ariaLabel={t('changelog.delete_entry')}><Trash2 size={14} /></IconButton>
+              ariaLabel={t('changelog.delete_entry')}><Trash2 /></IconButton>
           </div>
         </div>
         {entry.description && (
@@ -270,7 +270,7 @@ export default function ChangelogPage(): JSX.Element {
       .filter(x => x.count > 0),
   ]
   const addButton = (
-    <Button icon={<Plus size={14} />} onClick={() => setShowManual(true)} disabled={!selectedProject}>{t('changelog.add_entry')}</Button>
+    <Button icon={<Plus />} onClick={() => setShowManual(true)} disabled={!selectedProject}>{t('changelog.add_entry')}</Button>
   )
 
   return (
@@ -278,12 +278,12 @@ export default function ChangelogPage(): JSX.Element {
       <PageHeader
         title={t('nav.changelog')}
         subtitle={t('changelog.subtitle')}
-        icon={<ScrollText size={18} />}
+        icon={<ScrollText />}
         showListExport={Boolean(selectedProject && entries.length)}
         exportTargetSelector='[data-export-table="changelog-list"]'
         exportFilePrefix='changelog'
         actions={<>
-          <Button variant="secondary" icon={<Wand2 size={14} />} onClick={() => setShowGenerate(true)} disabled={!selectedProject}>{t('changelog.generate')}</Button>
+          <Button variant="secondary" icon={<Wand2 />} onClick={() => setShowGenerate(true)} disabled={!selectedProject}>{t('changelog.generate')}</Button>
           {addButton}
         </>}
       />
@@ -301,11 +301,11 @@ export default function ChangelogPage(): JSX.Element {
         )}
 
         {!selectedProject ? (
-          <EmptyState icon={<ScrollText size={28} />} title={t('changelog.no_project_title')} description={t('changelog.no_project_desc')} />
+          <EmptyState icon={<ScrollText />} title={t('changelog.no_project_title')} description={t('changelog.no_project_desc')} />
         ) : isLoading ? (
-          <div className="chl-loading" role="status"><Spinner /><span className="u-text2">{t('changelog.loading')}</span></div>
+          <Cargando texto={t('changelog.loading')} />
         ) : entries.length === 0 ? (
-          <EmptyState icon={<ScrollText size={28} />} title={t('changelog.empty_title')}
+          <EmptyState icon={<ScrollText />} title={t('changelog.empty_title')}
             description={t('changelog.empty_desc')}
             action={addButton}
           />
@@ -317,13 +317,13 @@ export default function ChangelogPage(): JSX.Element {
       </div>
 
       {showManual && (
-        <Modal open title={t('changelog.add_entry')} onClose={() => setShowManual(false)} width={560}>
+        <Modal open title={t('changelog.add_entry')} onClose={() => setShowManual(false)}>
           <ManualEntryModal projectId={selectedProject} onClose={() => setShowManual(false)} onSaved={invalidate} />
         </Modal>
       )}
 
       {showGenerate && (
-        <Modal open title={t('changelog.generate')} onClose={() => setShowGenerate(false)} width={500}>
+        <Modal open title={t('changelog.generate')} onClose={() => setShowGenerate(false)} size="sm">
           <GenerateModal projectId={selectedProject} onClose={() => setShowGenerate(false)} onSaved={invalidate} />
         </Modal>
       )}

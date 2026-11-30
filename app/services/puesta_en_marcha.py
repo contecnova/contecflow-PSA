@@ -1,4 +1,4 @@
-"""Lista de puesta en marcha de una empresa (revisión 2026-11, lo que contecmind tenía).
+"""Lista de puesta en marcha de una empresa (revisión 2026-11, lo que traía el producto de origen).
 
 Qué falta por configurar en la empresa, cada punto MEDIDO sobre sus datos (nada
 se marca a mano): proveedor de IA, correo, buzón de soporte, usuarios, clientes,

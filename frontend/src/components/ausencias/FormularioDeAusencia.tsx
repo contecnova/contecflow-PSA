@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { ausenciasApi } from '../../services/api/ausencias'
 import type { AusenciaServida, PeticionDeAusencia, SaldoDeAusencia, TipoDeAusencia, VistaPreviaDeAusencia } from '../../services/api/tipos-ausencias'
-import { Button, Modal, Spinner, Select, SelectRico, TablaSimple, Checkbox, Segmentado, useErroresDeCampo, Textarea } from '../ui'
+import { Button, Modal, PieDeModal, Spinner, Select, SelectRico, TablaSimple, Checkbox, Segmentado, useErroresDeCampo, Textarea, StatusBadge, EmptyState } from '../ui'
 import { CampoFecha } from '../ui/SelectorDeFecha'
 import DateInput from '../ui/DateInput'
 import { UserSelect } from '../ui/EntitySelect'
@@ -181,7 +181,7 @@ export default function FormularioDeAusencia({ abierto, onCerrar, editar }: {
             </div>
           <Adjuntos docs={docs.map(d => ({ id: d.id, nombre: d.nombres?.[lang as 'es'] || d.nombre }))} valor={adjuntos} onChange={setAdjuntos} />
         </div>
-        <aside className="aus-previa" aria-live="polite" aria-label={ta('vista_previa')}>
+        <aside className="ds-card ds-card--compacto aus-previa" aria-live="polite" aria-label={ta('vista_previa')}>
           <h3 className="aus-subtitulo">{ta('vista_previa')}</h3>
           {!completa && <p className="aus-ayuda">{ta(franjaValida ? 'previa_elige_fechas' : 'previa_elige_franja')}</p>}
           {completa && previa.isLoading && <Spinner label={ta('calculando')} />}
@@ -189,12 +189,12 @@ export default function FormularioDeAusencia({ abierto, onCerrar, editar }: {
           {v && <Previa v={v} turnos={turnos.map(t => ({ id: t.id, nombre: t.nombre, color: t.color }))} />}
         </aside>
         {guardar.isError && !hayDeCampo(campos) && <AvisoDeError error={guardar.error} defecto={ta('error_guardar')} />}
-        <div className="aus-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" disabled={!completa || bloqueada} loading={guardar.isPending || subiendo}>
             {v?.lista_de_espera ? ta('pedir_en_espera') : editar ? ta('guardar') : ta('pedir')}
           </Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )
@@ -205,7 +205,7 @@ function Adjuntos({ docs, valor, onChange }: { docs: { id: string; nombre: strin
   const [tipoId, setTipoId] = useState('')
   return (
     <fieldset className="ds-grupo-opciones aus-fieldset">
-      <legend className="aus-etiqueta"><Paperclip size={13} aria-hidden /> {ta('adjuntar_ya')}</legend>
+      <legend className="aus-etiqueta"><Paperclip size={14} aria-hidden /> {ta('adjuntar_ya')}</legend>
       <div className="aus-fila">
         <Select suelto className="aus-campo" aria-label={ta('tipo_de_documento')} value={tipoId} onChange={e => setTipoId(e.target.value)} placeholder={ta('elige_tipo_de_documento')}>
           {docs.map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}
@@ -217,8 +217,8 @@ function Adjuntos({ docs, valor, onChange }: { docs: { id: string; nombre: strin
         <ul className="aus-lista-simple">
           {valor.map((a, i) => (
             <li key={`${a.fichero.name}-${i}`} className="aus-fila">
-              <FileText size={13} aria-hidden /> {docs.find(d => d.id === a.tipoId)?.nombre} · {a.fichero.name}
-              <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
+              <FileText size={14} aria-hidden /> {docs.find(d => d.id === a.tipoId)?.nombre} · {a.fichero.name}
+              <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(valor.filter((_, j) => j !== i))}
                 title={ta('quitar')}><span className="u-sr-only">{ta('quitar')}</span></Button>
             </li>
           ))}
@@ -281,13 +281,13 @@ function Previa({ v, turnos }: { v: VistaPreviaDeAusencia; turnos: { id: string;
   return (
     <div className="aus-previa-cuerpo">
       <p className={`aus-decision aus-decision--${v.decision}`}>
-        {v.decision === 'block' ? <ShieldAlert size={15} aria-hidden /> : v.decision === 'waitlist' ? <ListOrdered size={15} aria-hidden />
-          : <CheckCircle2 size={15} aria-hidden />} {ta(`decision_${v.decision}`)}
+        {v.decision === 'block' ? <ShieldAlert size={16} aria-hidden /> : v.decision === 'waitlist' ? <ListOrdered size={16} aria-hidden />
+          : <CheckCircle2 size={16} aria-hidden />} {ta(`decision_${v.decision}`)}
       </p>
-      {v.bloqueos.map(b => <p key={b} role="alert" className="aus-bloqueo"><ShieldAlert size={13} aria-hidden /> {b}</p>)}
-      {v.avisos.map(a => <p key={a} className="aus-aviso"><AlertTriangle size={13} aria-hidden /> {a}</p>)}
+      {v.bloqueos.map(b => <p key={b} role="alert" className="aus-bloqueo"><ShieldAlert size={14} aria-hidden /> {b}</p>)}
+      {v.avisos.map(a => <p key={a} className="aus-aviso"><AlertTriangle size={14} aria-hidden /> {a}</p>)}
       {(v.horas_fuera_de_horario ?? 0) > 0 && (
-        <p className="aus-aviso"><AlertTriangle size={13} aria-hidden /> {ta('horas_fuera_de_horario', { n: num(v.horas_fuera_de_horario) })}</p>
+        <p className="aus-aviso"><AlertTriangle size={14} aria-hidden /> {ta('horas_fuera_de_horario', { n: num(v.horas_fuera_de_horario) })}</p>
       )}
       <dl className="aus-datos">
         <dt>{ta('cuentan')}</dt>
@@ -342,7 +342,7 @@ function Previa({ v, turnos }: { v: VistaPreviaDeAusencia; turnos: { id: string;
         </TablaSimple>
       )}
       {v.cupos.filter(c => c.lleno).map(c => (
-        <p key={c.clave} className="aus-aviso"><Clock size={13} aria-hidden /> {c.momento === 'solicitud'
+        <p key={c.clave} className="aus-aviso"><Clock size={14} aria-hidden /> {c.momento === 'solicitud'
           ? ta('irias_en_espera', { n: c.posicion_estimada ?? 1 }) : ta('lleno_al_aprobar')}</p>
       ))}
       <h4 className="aus-subtitulo">{ta('aprobaciones')}</h4>
@@ -351,22 +351,22 @@ function Previa({ v, turnos }: { v: VistaPreviaDeAusencia; turnos: { id: string;
           {v.aprobaciones.map((a, i) => (
             <li key={i} className={`aus-paso aus-paso--${a.tipo}`}>
               {a.nombre || ta(`aprobador_${a.aprobador}`)}{a.tipo === 'inform' ? ` · ${ta('informa')}` : ''}
-              {a.origen === 'politica' && <span className="aus-chip">{ta('por_politica')}</span>}
+              {a.origen === 'politica' && <StatusBadge caps={false}>{ta('por_politica')}</StatusBadge>}
             </li>
           ))}
         </ol>
       )}
       <h4 className="aus-subtitulo">{ta('documentos_que_se_piden')}</h4>
-      {v.documentos.length === 0 ? <p className="aus-ayuda">{ta('ningun_documento')}</p> : (
+      {v.documentos.length === 0 ? <EmptyState compacto title={ta('ningun_documento')} /> : (
         <ul className="aus-lista-simple">
           {v.documentos.map(d => (
-            <li key={d.tipo_id}><FileText size={13} aria-hidden /> {d.nombre} · {ta(`plazo_${d.plazo_desde}`, { n: d.plazo_dias })}
+            <li key={d.tipo_id}><FileText size={14} aria-hidden /> {d.nombre} · {ta(`plazo_${d.plazo_desde}`, { n: d.plazo_dias })}
               {d.repetir_cada_dias ? ` · ${ta('repite_cada', { n: d.repetir_cada_dias })}` : ''}</li>
           ))}
         </ul>
       )}
-      <h4 className="aus-subtitulo"><Scale size={13} aria-hidden /> {ta('reglas_que_aplican')}</h4>
-      {(v.politicas_que_aplican ?? []).length === 0 ? <p className="aus-ayuda">{ta('ninguna_regla')}</p> : (
+      <h4 className="aus-subtitulo"><Scale size={14} aria-hidden /> {ta('reglas_que_aplican')}</h4>
+      {(v.politicas_que_aplican ?? []).length === 0 ? <EmptyState compacto title={ta('ninguna_regla')} /> : (
         <ul className="aus-lista-simple">
           {v.politicas_que_aplican.map(x => (
             <li key={x.politica}><strong>{x.politica}</strong>{x.reglas.length > 0 && `: ${x.reglas.join(', ')}`}</li>

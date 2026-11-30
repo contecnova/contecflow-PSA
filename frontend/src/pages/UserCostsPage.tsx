@@ -17,7 +17,7 @@ import { useId, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { userCostsApi, usersApi } from '../services/api'
 import type { PerfilDeCoste, PresetDePais, ResumenDeCostes } from '../services/api/tipos-finanzas'
-import { Buscador, Button, Card, KpiCard, Modal, Spinner, EmptyState, Input, Section, Select, TablaSimple } from '../components/ui'
+import { Buscador, Button, Card, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Input, Section, Select, TablaSimple } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { useToast } from '../context/ToastContext'
@@ -101,24 +101,24 @@ export default function UserCostsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Wallet size={18} />}
+        icon={<Wallet />}
         title={t('nav.user_costs')}
         subtitle={t('usercosts.subtitulo')}
       />
 
       <div className="ds-page">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Calculator size={16} />} label={t('usercosts.kpi_coste_hora_medio')}
+        <KpiCard icon={<Calculator />} label={t('usercosts.kpi_coste_hora_medio')}
                 value={fmtMoneda(summary?.avg_cost_per_hour, { decimales: 0 })}
                 sub={t('usercosts.n_personas', { n: summary?.users_with_cost ?? 0 })} />
-        <KpiCard icon={<BarChart3 size={16} />} label={t('usercosts.kpi_coste_anual_total')}
+        <KpiCard icon={<BarChart3 />} label={t('usercosts.kpi_coste_anual_total')}
                 value={fmtMoneda(totalAnnualCost, { decimales: 0 })}
                 sub={t('usercosts.estimacion_horas_ano', { horas: (1700).toLocaleString(localeActivo()) })} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('usercosts.sin_datos_de_coste')}
+        <KpiCard icon={<AlertTriangle />} label={t('usercosts.sin_datos_de_coste')}
                 value={summary?.users_missing_cost ?? 0}
                 sub={t('usercosts.completar_para_margen')}
                 warning={(summary?.users_missing_cost ?? 0) > 0} />
-        <KpiCard icon={<Globe size={16} />} label={t('usercosts.paises_configurados')}
+        <KpiCard icon={<Globe />} label={t('usercosts.paises_configurados')}
                 value={countries.length}
                 sub={t('usercosts.n_overrides_org', { n: countries.filter((c) => !c.is_default).length })} />
       </div>
@@ -127,19 +127,19 @@ export default function UserCostsPage() {
       <Section
         title={<span className="uc-section-title"><Globe size={16} aria-hidden="true" />{t('usercosts.paises_y_de_coste_empresa')}</span>}
         actions={<>
-          <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => seedCountriesMut.mutate(false)}
+          <Button size="sm" variant="secondary" icon={<Download />} onClick={() => seedCountriesMut.mutate(false)}
                   loading={seedCountriesMut.isPending}>
             {t('usercosts.cargar_predefinidos')}
           </Button>
-          <Button size="sm" icon={<Plus size={13} />} onClick={() => setEditCountry({ country_code: '', country_name: '', currency: fmtMoneda.moneda, employer_cost_pct: 0.30, productive_hours_year: 1700 })}>
+          <Button size="sm" icon={<Plus />} onClick={() => setEditCountry({ country_code: '', country_name: '', currency: fmtMoneda.moneda, employer_cost_pct: 0.30, productive_hours_year: 1700 })}>
             {t('usercosts.override_pais')}
           </Button>
         </>}
       >
         {loadingCountries ? <Spinner /> : countries.length === 0 ? (
-          <EmptyState icon={<Globe size={28} />} title={t('usercosts.sin_paises_configurados')}
+          <EmptyState icon={<Globe />} title={t('usercosts.sin_paises_configurados')}
                       description={t('usercosts.vacio_paises_desc')}
-                      action={<Button icon={<Download size={14} />} onClick={() => seedCountriesMut.mutate(false)} loading={seedCountriesMut.isPending}>{t('usercosts.cargar_predefinidos')}</Button>} />
+                      action={<Button icon={<Download />} onClick={() => seedCountriesMut.mutate(false)} loading={seedCountriesMut.isPending}>{t('usercosts.cargar_predefinidos')}</Button>} />
         ) : (
           <div className="uc-countries">
             {countries.map(c => (
@@ -162,8 +162,8 @@ export default function UserCostsPage() {
       >
         {loadingSummary ? <Spinner /> : filteredUsers.length === 0 ? (
           search.trim()
-            ? <EmptyState icon={<SearchX size={28} />} title={t('usercosts.sin_resultados')} description={t('usercosts.sin_resultados_desc')} />
-            : <EmptyState icon={<Users size={28} />} title={t('usercosts.sin_personas')} description={t('usercosts.sin_personas_desc')} />
+            ? <EmptyState icon={<SearchX />} title={t('usercosts.sin_resultados')} description={t('usercosts.sin_resultados_desc')} />
+            : <EmptyState icon={<Users />} title={t('usercosts.sin_personas')} description={t('usercosts.sin_personas_desc')} />
         ) : (
           <div className="uc-table-wrap">
             <TablaSimple claseTabla="u-table">
@@ -191,10 +191,10 @@ export default function UserCostsPage() {
                       </td>
                       <td className="uc-td uc-td--right">
                         <div className="uc-row-actions">
-                          <Button size="sm" variant="ghost" icon={<History size={13} />} onClick={() => setHistoryUser(user || { id: u.user_id, full_name: u.full_name })}>
+                          <Button size="sm" variant="ghost" icon={<History />} onClick={() => setHistoryUser(user || { id: u.user_id, full_name: u.full_name })}>
                             {t('usercosts.historico')}
                           </Button>
-                          <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => setEditProfile({ user: user || { id: u.user_id, full_name: u.full_name } })}>
+                          <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setEditProfile({ user: user || { id: u.user_id, full_name: u.full_name } })}>
                             {t('usercosts.nueva_version')}
                           </Button>
                         </div>
@@ -356,7 +356,7 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
   }
 
   return (
-    <Modal open onClose={onClose} title={t('usercosts.modal_coste_hora', { persona: user.full_name ?? '' })} width={620}>
+    <Modal open onClose={onClose} title={t('usercosts.modal_coste_hora', { persona: user.full_name ?? '' })}>
       <div className="u-stack-14">
         <p className="uc-intro">
           {t('usercosts.selecciona_el_pais_rellena_ss_empresa_y')}
@@ -413,10 +413,10 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
                onChange={(e: { target: { value: string } }) => setForm({ ...form, notes: e.target.value })}
                placeholder={t('usercosts.notas_placeholder')} />
 
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('usercosts.cancelar')}</Button>
           <Button onClick={save}>{t('usercosts.guardar_version')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -484,7 +484,7 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
 
   return (
     <Modal open onClose={onClose}
-           title={preset.id ? t('usercosts.editar_pais', { pais: preset.country_name ?? '' }) : t('usercosts.nuevo_pais')} width={520}>
+           title={preset.id ? t('usercosts.editar_pais', { pais: preset.country_name ?? '' }) : t('usercosts.nuevo_pais')}>
       <div className="u-stack-12">
         <div className="uc-grid-1-2">
           <Input label={t('usercosts.codigo_iso')} value={form.country_code}
@@ -511,10 +511,10 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
               <Button variant="danger" onClick={remove}>{t('usercosts.eliminar_override')}</Button>
             )}
           </div>
-          <div className="u-row-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={onClose}>{t('usercosts.cancelar')}</Button>
             <Button onClick={save}>{t('usercosts.guardar')}</Button>
-          </div>
+          </PieDeModal>
         </div>
       </div>
     </Modal>
@@ -531,15 +531,15 @@ function HistoryModal({ user, onClose, onAddNew }: { user: UserRow; onClose: () 
     queryFn: () => userCostsApi.listProfiles(user.id).then(r => r.data),
   })
   return (
-    <Modal open onClose={onClose} title={t('usercosts.modal_historico', { persona: user.full_name ?? '' })} width={620}>
+    <Modal open onClose={onClose} title={t('usercosts.modal_historico', { persona: user.full_name ?? '' })}>
       {isLoading ? <Spinner /> : profiles.length === 0 ? (
-        <EmptyState icon={<History size={28} />} title={t('usercosts.sin_versiones_aun')}
+        <EmptyState icon={<History />} title={t('usercosts.sin_versiones_aun')}
                     description={t('usercosts.sin_versiones_desc')}
-                    action={<Button icon={<Plus size={14} />} onClick={onAddNew}>{t('usercosts.crear_primera_version')}</Button>} />
+                    action={<Button icon={<Plus />} onClick={onAddNew}>{t('usercosts.crear_primera_version')}</Button>} />
       ) : (
         <>
           <div className="u-row-end u-mb-10">
-            <Button size="sm" icon={<Plus size={13} />} onClick={onAddNew}>{t('usercosts.nueva_version')}</Button>
+            <Button size="sm" icon={<Plus />} onClick={onAddNew}>{t('usercosts.nueva_version')}</Button>
           </div>
           {profiles.map(p => (
             <div key={p.id} className="uc-history-row">

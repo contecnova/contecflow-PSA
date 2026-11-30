@@ -72,7 +72,7 @@ export function MarcaDeTraduccion({ origen, verOriginal, onAlternar, puedeVerOri
         ? t('traduccion_portal.marca_original', { idioma })
         : t('traduccion_portal.marca_auto', { idioma })}</span>
       {puedeVerOriginal && (
-        <Button variant="link" size="xs" className="trad-enlace" aria-pressed={verOriginal} onClick={onAlternar}>
+        <Button variant="link" size="sm" className="trad-enlace" aria-pressed={verOriginal} onClick={onAlternar}>
           {verOriginal ? t('traduccion_portal.ver_traduccion') : t('traduccion_portal.ver_original')}
         </Button>
       )}

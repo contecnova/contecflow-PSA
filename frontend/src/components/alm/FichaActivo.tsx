@@ -11,7 +11,7 @@ import {
   RotateCcw, ShieldAlert, Trash2, Undo2, Upload, UserPlus, Wrench, X,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button, Drawer, Modal, Spinner, Tabs, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../ui'
+import { Button, EnlaceBoton, Drawer, Modal, PieDeModal, Spinner, Tabs, Select, useErroresDeCampo, Input, Textarea, IconButton, EmptyState } from '../ui'
 import { LicenseSelect } from '../ui/EntitySelect'
 import DateInput from '../ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -57,7 +57,7 @@ function AccionModal({ assetId, accion, onClose }: { assetId: string; accion: st
     onError: (e: unknown) => { if (!campos.recoger(e)) setError(errorAlm(t, e)) },
   })
   return (
-    <Modal open onClose={onClose} width={560} title={t(`alm.action_${accion}`)}>
+    <Modal open onClose={onClose} title={t(`alm.action_${accion}`)}>
       <div className="u-stack-14">
         <p className="alm-hint">{t(`alm.action_${accion}_hint`)}</p>
         {accion === 'repair_sent' && (
@@ -91,11 +91,11 @@ function AccionModal({ assetId, accion, onClose }: { assetId: string; accion: st
         <Textarea label={t('alm.reason')} id={`${id}-mot`} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} />
         {error && <p className="u-field-error" role="alert">{error}</p>}
       </div>
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant={['retired', 'lost', 'stolen', 'disposed'].includes(accion) ? 'danger' : 'primary'}
           onClick={() => mutate()} loading={isPending} disabled={isPending}>{t(`alm.action_${accion}`)}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -139,7 +139,7 @@ export function TarjetaDeActa({ acta, gestor = true }: { acta: Acta; gestor?: bo
     onError: e => toast.error(errorAlm(t, e)),
   })
   return (
-    <li className="almf-fila">
+    <li className="ds-card ds-card--inset almf-fila">
       <div className="almf-fila__principal">
         <span className="almf-fila__nombre">
           <FileSignature size={14} aria-hidden="true" />
@@ -167,13 +167,13 @@ export function TarjetaDeActa({ acta, gestor = true }: { acta: Acta; gestor?: bo
         {acta.attachments.length > 0 && <Galeria adjuntos={acta.attachments} />}
       </div>
       <div className="almf-fila__acciones">
-        {acta.pdf_url && <a className="ui-btn ui-btn--secondary ui-btn--sm" href={sanitizeUrl(acta.pdf_url)} target="_blank" rel="noopener noreferrer">{t('alm.act_pdf')}</a>}
+        {acta.pdf_url && <EnlaceBoton href={sanitizeUrl(acta.pdf_url)} externo size="sm">{t('alm.act_pdf')}</EnlaceBoton>}
         {gestor && acta.status !== 'signed' && acta.status !== 'void' && (
           <>
-            {!acta.pdf_url && <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} loading={regenerar.isPending}
+            {!acta.pdf_url && <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={regenerar.isPending}
               onClick={() => regenerar.mutate()}>{t('alm.act_regenerate')}</Button>}
             <Subir etiqueta={t('alm.photo_add')} onFichero={f => foto.mutate(f)} ocupado={foto.isPending} />
-            <Button size="sm" variant="ghost" icon={<Trash2 size={14} />}
+            <Button size="sm" variant="ghost" icon={<Trash2 />}
               onClick={() => openConfirmGlobal({ message: t('alm.act_void_confirm'), onConfirm: () => anular.mutate(), danger: true })}>
               {t('alm.act_void')}
             </Button>
@@ -194,7 +194,7 @@ function CambiosDeCampos({ assetId }: { assetId: string }) {
       <summary className="almf-bloque__titulo">{t('alm.field_changes', { n: data.length })}</summary>
       <ul className="almf-lista">
         {data.map(h => (
-          <li key={h.id} className="almf-fila">
+          <li key={h.id} className="ds-card ds-card--inset almf-fila">
             <div className="almf-fila__principal">
               <span className="almf-fila__nombre">{t(`alm.field_${h.field}`, h.field)}</span>
               <span className="almf-fila__meta">
@@ -252,7 +252,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
   }
 
   return (
-    <Drawer onClose={onClose} ariaLabel={a?.name ?? t('alm.asset')} width={660} variant="borde">
+    <Drawer onClose={onClose} ariaLabel={a?.name ?? t('alm.asset')} variant="borde" size="lg">
       <div className="almf-ficha">
         <div className="almf-ficha__cabecera">
           <div className="almf-ficha__titulo">
@@ -262,7 +262,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
               <div className="almf-ficha__sub">{[a?.brand, a?.model, a?.asset_tag].filter(Boolean).join(' · ')}</div>
             </div>
           </div>
-          <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden="true" /></IconButton>
+          <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose} data-cierra-dialogo=""><X aria-hidden="true" /></IconButton>
         </div>
         {isLoading || !a ? <Spinner /> : (
           <div className="almf-ficha__cuerpo">
@@ -272,7 +272,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
                 {a.loan_overdue && <EstadoAlm t={t} codigo="active" vencido />}
               </div>
               {a.holder_type ? (
-                <div className="almf-fila">
+                <div className="ds-card ds-card--inset almf-fila">
                   <div className="almf-fila__principal">
                     <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}{a.holder_name ?? '—'}
                       {a.assignment_status === 'pending' && <EstadoAlm t={t} codigo="pending" />}</span>
@@ -324,8 +324,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
             )}
 
             {tab === 'acts' && (actas.isLoading ? <Spinner /> : (actas.data ?? []).length === 0
-              ? <p className="almf-vacio">{t('alm.acts_empty')}</p>
-              : <ul className="almf-lista">{(actas.data ?? []).map(ac => <TarjetaDeActa key={ac.id} acta={ac} />)}</ul>)}
+              ? <EmptyState compacto title={t('alm.acts_empty')} /> : <ul className="almf-lista">{(actas.data ?? []).map(ac => <TarjetaDeActa key={ac.id} acta={ac} />)}</ul>)}
 
             {tab === 'docs' && (
               <div className="almf-bloque">
@@ -341,15 +340,15 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
                     <span className="uiinde-estiloetiqueta">{t('alm.install_license')}</span>
                     <LicenseSelect value={licencia} onChange={v => setLicencia(v)} />
                   </div>
-                  <Button icon={<Plus size={14} />} disabled={!licencia || instalar.isPending} loading={instalar.isPending}
+                  <Button icon={<Plus />} disabled={!licencia || instalar.isPending} loading={instalar.isPending}
                     onClick={() => instalar.mutate()}>{t('alm.install_add')}</Button>
                 </div>
-                {a.licenses.length === 0 ? <p className="almf-vacio">{t('alm.installs_empty')}</p> : (
+                {a.licenses.length === 0 ? <EmptyState compacto title={t('alm.installs_empty')} /> : (
                   <ul className="almf-lista">
                     {a.licenses.map(l => (
-                      <li key={l.install_id} className="almf-fila">
+                      <li key={l.install_id} className="ds-card ds-card--inset almf-fila">
                         <span className="almf-fila__nombre">{l.name ?? '—'}{l.version ? ` · ${l.version}` : ''}</span>
-                        <Button size="sm" variant="ghost" icon={<Trash2 size={14} />}
+                        <Button size="sm" variant="ghost" icon={<Trash2 />}
                           onClick={() => openConfirmGlobal({ message: t('alm.install_remove_confirm', { name: l.name ?? '' }), onConfirm: () => desinstalar.mutate(l.install_id), danger: true })}>
                           {t('alm.install_remove')}
                         </Button>

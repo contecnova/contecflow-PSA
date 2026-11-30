@@ -94,20 +94,20 @@ export default function MeetingsAIPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Mic size={18} />}
+        icon={<Mic />}
         title={t('nav.meetings')}
         subtitle={t('reuniones.subtitulo')}
         showListExport={false}
         actions={(
           <div className="meet-cabecera">
-            <Button icon={<Mic size={14} />} onClick={() => setModal('grabar')}>{t('reuniones.grabar')}</Button>
-            <Button variant="secondary" icon={<Bot size={14} />} onClick={() => setModal('bot')} disabled={botDesactivado}
+            <Button icon={<Mic />} onClick={() => setModal('grabar')}>{t('reuniones.grabar')}</Button>
+            <Button variant="secondary" icon={<Bot />} onClick={() => setModal('bot')} disabled={botDesactivado}
               title={botDesactivado ? t('err_srv.reuniones_bots_desactivados') : undefined}>
               {t('reuniones.invitar_bot')}
             </Button>
-            <Button variant="secondary" icon={<Download size={14} />} onClick={() => setModal('importar')}>{t('reuniones.traer')}</Button>
-            <Button variant="secondary" icon={<ClipboardPaste size={14} />} onClick={() => setModal('pegar')}>{t('reuniones.pegar_transcripcion')}</Button>
-            <Button variant="ghost" icon={<SlidersHorizontal size={14} />} onClick={() => setModal('preferencias')}>{t('reuniones.mis_preferencias')}</Button>
+            <Button variant="secondary" icon={<Download />} onClick={() => setModal('importar')}>{t('reuniones.traer')}</Button>
+            <Button variant="secondary" icon={<ClipboardPaste />} onClick={() => setModal('pegar')}>{t('reuniones.pegar_transcripcion')}</Button>
+            <Button variant="ghost" icon={<SlidersHorizontal />} onClick={() => setModal('preferencias')}>{t('reuniones.mis_preferencias')}</Button>
           </div>
         )}
       />
@@ -132,7 +132,7 @@ export default function MeetingsAIPage() {
                 <span>{t('reuniones.resultados', { n: resultados.length })}</span>
                 {buscando && <Loader2 size={14} className="meet-girando" aria-hidden />}
               </div>
-              {resultados.length === 0 && !buscando ? <p className="u-text3-xs">{t('reuniones.sin_resultados')}</p> : (
+              {resultados.length === 0 && !buscando ? <EmptyState compacto title={t('reuniones.sin_resultados')} /> : (
                 <ul className="meet-busqueda__lista">
                   {resultados.map((res, i) => (
                     <li key={`${res.meeting_id}-${res.segment_id ?? i}`}>
@@ -151,18 +151,18 @@ export default function MeetingsAIPage() {
 
         {reuniones.length > 0 && (
           <div className="ds-grid-stats">
-            <KpiCard icon={<Mic size={16} />} label={t('reuniones.kpi.reuniones')} value={kpis.total} />
-            <KpiCard icon={<Loader2 size={16} />} label={t('reuniones.kpi.en_curso')} value={kpis.enCurso} accent={kpis.enCurso > 0} />
-            <KpiCard icon={<ShieldAlert size={16} />} label={t('reuniones.kpi.consentimiento')} value={kpis.consentimiento} warning={kpis.consentimiento > 0} />
-            <KpiCard icon={<ListChecks size={16} />} label={t('reuniones.kpi.acciones')} value={kpis.acciones}
+            <KpiCard icon={<Mic />} label={t('reuniones.kpi.reuniones')} value={kpis.total} />
+            <KpiCard icon={<Loader2 />} label={t('reuniones.kpi.en_curso')} value={kpis.enCurso} accent={kpis.enCurso > 0} />
+            <KpiCard icon={<ShieldAlert />} label={t('reuniones.kpi.consentimiento')} value={kpis.consentimiento} warning={kpis.consentimiento > 0} />
+            <KpiCard icon={<ListChecks />} label={t('reuniones.kpi.acciones')} value={kpis.acciones}
               sub={t('reuniones.kpi.tareas_creadas', { n: kpis.creadas })} />
           </div>
         )}
 
         {isLoading ? <Spinner /> : reuniones.length === 0 ? (
           <Card>
-            <EmptyState icon={<Mic size={28} />} title={t('reuniones.vacio_titulo')} description={t('reuniones.vacio_desc')}
-              action={<Button icon={<Mic size={14} />} onClick={() => setModal('grabar')}>{t('reuniones.grabar')}</Button>} />
+            <EmptyState icon={<Mic />} title={t('reuniones.vacio_titulo')} description={t('reuniones.vacio_desc')}
+              action={<Button icon={<Mic />} onClick={() => setModal('grabar')}>{t('reuniones.grabar')}</Button>} />
           </Card>
         ) : (
           <div className={`meet-layout${isNarrow ? ' meet-layout--estrecho' : ''}`}>
@@ -171,7 +171,7 @@ export default function MeetingsAIPage() {
                 const activa = seleccionada === m.id
                 return (
                   <li key={m.id}>
-                    <Pulsable onClick={() => abrir(m.id)} aria-pressed={activa} className={`meet-item${activa ? ' meet-item--activa' : ''}`}>
+                    <Pulsable onClick={() => abrir(m.id)} aria-pressed={activa} className={`ds-card ds-card--compacto meet-item${activa ? ' meet-item--activa' : ''}`}>
                       <div className="meet-item__titulo">{m.title}</div>
                       <div className="meet-item__fecha">
                         {fmtDate(m.meeting_date || m.created_at)}
@@ -194,7 +194,7 @@ export default function MeetingsAIPage() {
             <div className="u-min0">
               {!seleccionada ? (
                 <Card>
-                  <EmptyState icon={<MousePointerClick size={28} />} title={t('reuniones.elige_titulo')} description={t('reuniones.elige_desc')} />
+                  <EmptyState icon={<MousePointerClick />} title={t('reuniones.elige_titulo')} description={t('reuniones.elige_desc')} />
                 </Card>
               ) : (
                 <DetalleDeReunion key={seleccionada} id={seleccionada} segmentoResaltado={resaltado} onBorrada={() => setSeleccionada(null)} />

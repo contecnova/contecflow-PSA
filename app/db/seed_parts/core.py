@@ -175,7 +175,7 @@ def _sembrar_usuarios(db, org):
         #
         # O sea que el fichero de configuración anunciaba una credencial que no
         # dejaba entrar, y encima bloqueaba el arranque si la ponías débil. El
-        # mismo fallo se reportó en `contecmind` el mismo día.
+        # mismo fallo se reportó en el producto de origen el mismo día.
         #
         # La contraseña del `.env` se re-afirma en CADA seed: es la vía de
         # recuperación de un superadmin bloqueado, y una vía que solo funciona

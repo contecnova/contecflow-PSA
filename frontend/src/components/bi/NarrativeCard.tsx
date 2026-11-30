@@ -2,7 +2,7 @@ import React, { type CSSProperties, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../../services/api'
 import { Sparkles, RefreshCw, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
-import { COLOR, alpha } from '../../constants/theme'
+import { COLOR } from '../../constants/theme'
 import { useAppLang } from '../../i18n/AppLangContext'
 import MarkdownText from '../ui/MarkdownText'
 import { STALE_AI_NARRATIVE_MS } from '../../constants/timings'
@@ -33,7 +33,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
   }
 
   return (
-    <div className="narrative-card-e10" style={style}>
+    <div className="ds-card ds-card--plano narrative-card-e10" style={style}>
       {/* Header bar */}
       <div className={`narrcard-row-2 ${expanded ? 'narrative-card-m1' : 'narrative-card-m2'}`}
         role="button"
@@ -47,7 +47,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
         }}
       >
         <div className="u-row-center-10">
-          <span className="narrcard-row-3 narrative-card-e3" style={{ '--narrative-card-background': alpha(COLOR.accent, '18') } as CSSProperties}>
+          <span className="narrcard-row-3 narrative-card-e3">
             <Sparkles size={14} color={COLOR.accent} />
           </span>
           <div>
@@ -65,7 +65,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
             disabled={isFetching}
             title={t('narrativecard.regenerar_narrativa')}
           >
-            <RefreshCw size={13} className={`${isFetching ? 'narrative-card-m6' : 'narrative-card-m7'}`} />
+            <RefreshCw className={`${isFetching ? 'narrative-card-m6' : 'narrative-card-m7'}`} />
           </IconButton>
           {expanded ? <ChevronUp size={14} color="var(--text-3)" /> : <ChevronDown size={14} color="var(--text-3)" />}
         </div>
@@ -81,7 +81,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
               ))}
             </div>
           ) : isError ? (
-            <div className="narrcard-row-5 narrative-card-e9" style={{ '--narrative-card-color': COLOR.danger } as CSSProperties}>
+            <div className="narrcard-row-5 narrative-card-e9">
               <AlertCircle size={14} />
               {t('narrativecard.error_al_generar_la_narrativa_verifica_la')}
             </div>

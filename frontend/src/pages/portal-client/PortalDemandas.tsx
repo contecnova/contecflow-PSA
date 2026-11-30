@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Download, FilePlus2, Lock, Plus, Send, Undo2, Upload } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { downloadBlob, fmtDate, fmtDateTime } from '../../utils/helpers'
-import { Checkbox } from '../../components/ui'
+import { Checkbox, EmptyState } from '../../components/ui'
 import { CLIENT_API, useErrorDelPortal, useLang } from './portalClientContext'
 import {
   PortalBadge, PortalBanner, PortalButton, PortalCard, PortalEmpty, PortalField, PortalInput, PortalModal,
@@ -126,12 +126,12 @@ function NuevaDemanda({ datos, onClose, onCreada }: { datos: TiposDelPortal; onC
     onError: (e: unknown) => toast.error(errorDe(e, t('pas_err_generic'))),
   })
   return (
-    <PortalModal open onClose={onClose} title={t('dem_nueva')} subtitle={t('dem_nueva_ayuda')} width={680}
+    <PortalModal open onClose={onClose} title={t('dem_nueva')} subtitle={t('dem_nueva_ayuda')}
       footer={(
         <>
           <PortalButton variant="secondary" onClick={onClose}>{t('common.cancel')}</PortalButton>
           <PortalButton variant="secondary" loading={crear.isPending} disabled={!titulo.trim() || faltaProyecto} onClick={() => crear.mutate(false)}>{t('dem_guardar_borrador')}</PortalButton>
-          <PortalButton icon={<Send size={14} />} loading={crear.isPending} disabled={!titulo.trim() || faltaProyecto || faltantes.length > 0} onClick={() => crear.mutate(true)}>{t('dem_enviar')}</PortalButton>
+          <PortalButton icon={<Send />} loading={crear.isPending} disabled={!titulo.trim() || faltaProyecto || faltantes.length > 0} onClick={() => crear.mutate(true)}>{t('dem_enviar')}</PortalButton>
         </>
       )}>
       <div className="u-stack-14">
@@ -178,7 +178,7 @@ function EdicionDeFicha({ d, onClose }: { d: DetalleDelPortal; onClose: () => vo
     onError: (e: unknown) => toast.error(errorDe(e, t('pas_err_generic'))),
   })
   return (
-    <PortalModal open onClose={onClose} title={t('dem_editar_ficha')} width={680}
+    <PortalModal open onClose={onClose} title={t('dem_editar_ficha')}
       footer={(<><PortalButton variant="secondary" onClick={onClose}>{t('common.cancel')}</PortalButton><PortalButton loading={guardar.isPending} disabled={!titulo.trim()} onClick={() => guardar.mutate()}>{t('dem_guardar')}</PortalButton></>)}>
       <div className="u-stack-14">
         <PortalField label={t('dem_titulo')} required><PortalInput value={titulo} onChange={e => setTitulo(e.target.value)} /></PortalField>
@@ -230,7 +230,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
   const mostrarCampos = d.fields.filter(c => c.type !== 'hidden')
   return (
     <div className="u-stack-16">
-      <div><PortalButton variant="subtle" size="sm" icon={<ArrowLeft size={14} />} onClick={onVolver}>{t('dem_volver')}</PortalButton></div>
+      <div><PortalButton variant="subtle" size="sm" icon={<ArrowLeft />} onClick={onVolver}>{t('dem_volver')}</PortalButton></div>
       <PortalCard>
         <div className="u-stack-12">
           <div className="u-flex1-min0">
@@ -256,8 +256,8 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
             ))}
           </div>
           <div>
-            {d.actions.can_submit && d.status === 'draft' && <PortalButton icon={<Send size={14} />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('dem_enviar')}</PortalButton>}
-            {d.actions.can_withdraw && <PortalButton variant="danger" icon={<Undo2 size={14} />} onClick={() => setRetirando(true)}>{t('dem_retirar')}</PortalButton>}
+            {d.actions.can_submit && d.status === 'draft' && <PortalButton icon={<Send />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('dem_enviar')}</PortalButton>}
+            {d.actions.can_withdraw && <PortalButton variant="danger" icon={<Undo2 />} onClick={() => setRetirando(true)}>{t('dem_retirar')}</PortalButton>}
           </div>
         </div>
       </PortalCard>
@@ -267,7 +267,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
           action={(
             <>
               {d.actions.can_edit_fields && <PortalButton variant="secondary" size="sm" onClick={() => setEditando(true)}>{t('dem_aportar_informacion')}</PortalButton>}
-              {d.actions.can_submit && <PortalButton size="sm" icon={<Send size={14} />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('dem_reenviar')}</PortalButton>}
+              {d.actions.can_submit && <PortalButton size="sm" icon={<Send />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('dem_reenviar')}</PortalButton>}
             </>
           )} />
       )}
@@ -286,16 +286,16 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
               const texto = v === null || v === undefined || v === '' ? '—' : c.type === 'boolean' ? (v ? t('dem_si') : t('dem_no')) : c.type === 'select' ? (c.options?.find(o => o.value === v)?.label ?? String(v)) : String(v)
               return <div key={c.key}><div className="u-text3-xs">{c.label}</div><div>{texto}</div></div>
             })}
-            {d.actions.can_edit_fields && <div><PortalButton variant="secondary" icon={<FilePlus2 size={14} />} onClick={() => setEditando(true)}>{t('dem_editar_ficha')}</PortalButton></div>}
+            {d.actions.can_edit_fields && <div><PortalButton variant="secondary" icon={<FilePlus2 />} onClick={() => setEditando(true)}>{t('dem_editar_ficha')}</PortalButton></div>}
           </div>
         </PortalCard>
       )}
       {pestana === 'adjuntos' && (
         <PortalCard>
           <div className="u-stack-12">
-            {d.documents.length === 0 ? <p className="u-text3-xs">{t('dem_sin_adjuntos')}</p> : d.documents.map(x => (
+            {d.documents.length === 0 ? <EmptyState compacto title={t('dem_sin_adjuntos')} /> : d.documents.map(x => (
               <div key={x.id}>
-                <PortalButton variant="subtle" size="sm" icon={<Download size={13} />} onClick={() => descargar(x.id, x.file_name)}>{x.file_name}</PortalButton>
+                <PortalButton variant="subtle" size="sm" icon={<Download />} onClick={() => descargar(x.id, x.file_name)}>{x.file_name}</PortalButton>
                 {' '}<PortalBadge>{etiqueta('tag', x.tag)}</PortalBadge>{x.is_annex && <> <PortalBadge tone="accent">{t('dem_anexo')}</PortalBadge></>}
                 <span className="u-text3-xs"> {x.uploaded_by_name ?? ''} · {fmtDate(x.created_at)}</span>
               </div>
@@ -308,7 +308,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
                     {ETIQUETAS_DE_ADJUNTO.map(k => <option key={k} value={k}>{etiqueta('tag', k)}</option>)}
                   </PortalSelect>
                 </PortalField>
-                <div><PortalButton icon={<Upload size={14} />} loading={subir.isPending} disabled={!archivo} onClick={() => subir.mutate()}>{t('dem_subir')}</PortalButton></div>
+                <div><PortalButton icon={<Upload />} loading={subir.isPending} disabled={!archivo} onClick={() => subir.mutate()}>{t('dem_subir')}</PortalButton></div>
               </div>
             )}
             {d.client_locked && <p className="u-text3-xs">{t('dem_solo_anexos')}</p>}
@@ -318,13 +318,13 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
       {pestana === 'comentarios' && (
         <PortalCard>
           <div className="u-stack-12">
-            {d.comments.length === 0 ? <p className="u-text3-xs">{t('dem_sin_comentarios')}</p> : d.comments.map(c => (
+            {d.comments.length === 0 ? <EmptyState compacto title={t('dem_sin_comentarios')} /> : d.comments.map(c => (
               <div key={c.id}><div>{c.body}</div><div className="u-text3-xs">{c.author_name ?? ''} · {fmtDateTime(c.created_at)}</div></div>
             ))}
             {d.actions.can_comment && (
               <div className="u-stack-12">
                 <PortalField label={t('dem_nuevo_comentario')}><PortalTextarea rows={3} value={comentario} onChange={e => setComentario(e.target.value)} /></PortalField>
-                <div><PortalButton icon={<Send size={14} />} loading={comentar.isPending} disabled={!comentario.trim()} onClick={() => comentar.mutate()}>{t('dem_comentar')}</PortalButton></div>
+                <div><PortalButton icon={<Send />} loading={comentar.isPending} disabled={!comentario.trim()} onClick={() => comentar.mutate()}>{t('dem_comentar')}</PortalButton></div>
               </div>
             )}
           </div>
@@ -333,7 +333,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
       {pestana === 'historial' && (
         <PortalCard>
           <div className="u-stack-12">
-            {d.transitions.length === 0 ? <p className="u-text3-xs">{t('dem_sin_historial')}</p> : d.transitions.map(x => (
+            {d.transitions.length === 0 ? <EmptyState compacto title={t('dem_sin_historial')} /> : d.transitions.map(x => (
               <div key={x.id}>
                 <strong>{etiqueta('dec', x.decision)}</strong>
                 <span className="u-text3-xs"> {x.actor_name ?? ''} · {fmtDateTime(x.created_at)}</span>
@@ -374,11 +374,11 @@ export default function PortalDemandas() {
   return (
     <div className="u-stack-16">
       <div>
-        {puedeCrear && <PortalButton icon={<Plus size={14} />} onClick={() => setNueva(true)}>{t('dem_nueva')}</PortalButton>}
+        {puedeCrear && <PortalButton icon={<Plus />} onClick={() => setNueva(true)}>{t('dem_nueva')}</PortalButton>}
       </div>
       {isLoading ? null : lista.length === 0 ? (
         <PortalEmpty title={t('dem_sin_demandas')} description={t('dem_sin_demandas_ayuda')}
-          action={puedeCrear ? <PortalButton icon={<Plus size={14} />} onClick={() => setNueva(true)}>{t('dem_nueva')}</PortalButton> : null} />
+          action={puedeCrear ? <PortalButton icon={<Plus />} onClick={() => setNueva(true)}>{t('dem_nueva')}</PortalButton> : null} />
       ) : (
         <div className="u-stack-12">
           {lista.map(x => (

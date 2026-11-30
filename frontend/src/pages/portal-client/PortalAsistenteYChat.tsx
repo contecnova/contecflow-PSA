@@ -191,7 +191,7 @@ function Respuesta({ r, enviando, onDecidir }: { r: Intencion; enviando: boolean
         <div className="u-text3-2xs">{tr('sdm_articulos_sugeridos')}</div>
         <ul className="sdm-list">
           {r.articles.map(a => (
-            <li key={a.id} className="sdm-list__item"><BookOpen size={13} aria-hidden="true" />
+            <li key={a.id} className="sdm-list__item"><BookOpen size={14} aria-hidden="true" />
               <span className="u-flex1-min0 sdm-wrap"><span className="u-mono">{a.number}</span> {a.title}
                 {a.summary && <span className="u-text3-xs"> — {a.summary}</span>}</span></li>
           ))}
@@ -205,8 +205,8 @@ function Respuesta({ r, enviando, onDecidir }: { r: Intencion; enviando: boolean
         <div className="u-text1-sm-600">{sustituir(tr(r.intent === 'password_reset' ? 'sdm_propuesta_contrasena' : 'sdm_propuesta_catalogo'), { s: a.params.service_name || '' })}</div>
         <div className="u-text3-xs">{tr('sdm_confirmar_ayuda')}</div>
         <div className="u-actions-8">
-          <PortalButton variant="secondary" size="sm" icon={<X size={13} />} disabled={enviando} onClick={() => onDecidir(a, false)}>{tr('sdm_no')}</PortalButton>
-          <PortalButton size="sm" icon={<Check size={13} />} disabled={enviando} onClick={() => onDecidir(a, true)}>{tr('sdm_si_pedir')}</PortalButton>
+          <PortalButton variant="secondary" size="sm" icon={<X />} disabled={enviando} onClick={() => onDecidir(a, false)}>{tr('sdm_no')}</PortalButton>
+          <PortalButton size="sm" icon={<Check />} disabled={enviando} onClick={() => onDecidir(a, true)}>{tr('sdm_si_pedir')}</PortalButton>
         </div>
       </div>
     )
@@ -405,10 +405,10 @@ export function PortalChatEnVivo() {
               <div className="u-sm-700">{tr(entrante.kind === 'video' ? 'governedconversations.videollamada_entrante' : 'governedconversations.llamada_entrante')}</div>
               <div className="u-text2-sm">{tr('governedconversations.llamada_no_se_graba')}</div>
             </div>
-            <Button size="sm" icon={entrante.kind === 'video' ? <Video size={13} /> : <Phone size={13} />} onClick={() => aceptar(entrante)}>
+            <Button size="sm" icon={entrante.kind === 'video' ? <Video /> : <Phone />} onClick={() => aceptar(entrante)}>
               {tr('governedconversations.aceptar')}
             </Button>
-            <Button size="sm" variant="danger" icon={<PhoneOff size={13} />} onClick={() => rechazar(entrante)}>
+            <Button size="sm" variant="danger" icon={<PhoneOff />} onClick={() => rechazar(entrante)}>
               {tr('governedconversations.rechazar')}
             </Button>
           </div>
@@ -418,7 +418,7 @@ export function PortalChatEnVivo() {
         <CabeceraDeConversacion titulo={tr('sdm_chat')} icono={<MessagesSquare size={18} aria-hidden="true" />}
           subtitulo={conv ? `${tr(`sdm_conv_${conv.status}`)}${conv.ticket_number ? ` · ${conv.ticket_number}` : ''}` : null}
           acciones={conv?.status === 'bot'
-            ? <PortalButton variant="secondary" size="sm" icon={<UserRound size={13} />} onClick={pedirPersona}>{tr('sdm_hablar_persona')}</PortalButton>
+            ? <PortalButton variant="secondary" size="sm" icon={<UserRound />} onClick={pedirPersona}>{tr('sdm_hablar_persona')}</PortalButton>
             : conv?.status === 'closed'
               ? <PortalButton variant="secondary" size="sm" onClick={() => { setMensajes([]); ultimo.current = null; empezar() }}>{tr('sdm_nueva_conversacion')}</PortalButton>
               : null} />
@@ -484,7 +484,8 @@ export function PortalChatEnVivo() {
         )}
       </PanelDeChat>
       </PantallaDeChat>
-      {llamada && <LlamadaDelPortal llamada={llamada} titulo={tr('sdm_chat')} onColgar={colgar} t={tr} />}
+      {llamada && <LlamadaDelPortal llamada={llamada} titulo={tr('sdm_chat')} onColgar={colgar} t={tr}
+        grabacion={{ http: CLIENT_API, canal: 'en_vivo', lado: 'cliente' }} />}
     </div>
   )
 }

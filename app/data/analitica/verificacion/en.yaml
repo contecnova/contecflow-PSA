@@ -1,0 +1,27 @@
+# Verification intent patterns (English). docs/MOTOR_ANALITICO.md §11.8.
+idioma: en
+patrones:
+  ventana_temporal:
+    - '\b(in|during|since|until|for)\s+(january|february|march|april|may|june|july|august|september|october|november|december)\b'
+    - '\b(q[1-4]|first|second|third|fourth)\s+quarter\b'
+    - '\b(today|yesterday)\b'
+    - '\b(this|last|previous|past)\s+(year|month|week|quarter|day|semester)\b'
+    - '\b(last|past)\s+\d+\s+(days|weeks|months|years)\b'
+    - '\b(ytd|year\s+to\s+date|so\s+far\s+this\s+year)\b'
+    - '\b(19|20)\d{2}\b'
+  serie_temporal:
+    - '\b(trend|evolution|over\s+time|history|historical|month\s+by\s+month|per\s+(month|day|week|quarter|year)|by\s+(month|day|week|quarter|year)|monthly|daily|weekly|yearly|annual|quarterly)\b'
+  desglose:
+    - '\b(by|per|for\s+each|each|broken\s+down|breakdown|split|grouped|distribution)\s+\w+'
+  escalar:
+    - '^\s*(how\s+(many|much)|what\s+is\s+the\s+total|total\s+(of|number)|sum\s+of)'
+  porcentaje:
+    - '(percent|percentage|%|\brate\b|\bratio\b|proportion|share)'
+  ranking:
+    - '\b(top\s*\d*|ranking|best|worst|highest|lowest|most|least|first\s+\d+)\b'
+  distintos:
+    - '\b(distinct|unique|different)\b'
+  media:
+    - '\b(average|mean|avg)\b'
+  cambio:
+    - '\bwhy\b.*\b(go(ne)?\s+up|go(ne)?\s+down|increase|decrease|drop|rise|rose|fell|change|grow|grew)\w*'

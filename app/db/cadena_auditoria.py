@@ -1,4 +1,4 @@
-"""Registro de auditoría a prueba de manipulación (revisión 2026-11, lo que contecmind y contecintelligence tenían).
+"""Registro de auditoría a prueba de manipulación (revisión 2026-11, lo que ya tenía el gestor documental).
 
 Cada fila de `audit_logs` se encadena con la anterior de SU empresa:
 

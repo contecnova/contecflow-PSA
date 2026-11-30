@@ -8,7 +8,7 @@ import { projectChangesApi, cabApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { CambioEnCab } from '../services/api/tipos-cambios'
 import type { SolicitudDeCambio } from '../services/api/tipos-proyectos'
-import { Button, Modal, Spinner, EmptyState, Tabs, KpiCard, IconButton, Select, useErroresDeCampo, Textarea, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, Tabs, KpiCard, IconButton, Select, useErroresDeCampo, Textarea, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { ArrowLeftRight, CalendarClock, Check, Coins, FolderOpen, Hourglass, ListChecks, MessageSquare, Pencil, Plus, ThumbsDown, ThumbsUp, Trash2, User, Users, Wrench, X, Zap } from 'lucide-react'
@@ -130,7 +130,7 @@ function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null
   }
 
   return (
-    <Modal open title={isEdit ? t('changes.edit_cr_title', { code: cr.code }) : t('changes.new_cr_title')} onClose={onClose} width={620}>
+    <Modal open title={isEdit ? t('changes.edit_cr_title', { code: cr.code }) : t('changes.new_cr_title')} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('changes.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} error={validation.errors.title} placeholder={t('changes.titulo_de_la_solicitud')} />{msg('title')}
@@ -156,12 +156,12 @@ function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null
         <div>
           <Input label={t('changes.scope_impact_label')} id={`${idPrefix}-scope-impact`} value={form.scope_impact} onChange={set('scope_impact')} error={validation.errors.scope_impact} placeholder={t('changes.impacto_en_el_alcance')} />{msg('scope_impact')}
         </div>
-        <div className="chg-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={submit} disabled={isPending} loading={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('changes.create_cr')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -190,7 +190,7 @@ function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; proj
   }
 
   return (
-    <Modal open title={t('changes.review_cr_title', { code: cr.code })} onClose={onClose} width={520}>
+    <Modal open title={t('changes.review_cr_title', { code: cr.code })} onClose={onClose}>
       <div className="u-mb-16">
         <div className="chg-review-title">{cr.title}</div>
         <p className="chg-review-desc">{cr.description}</p>
@@ -212,11 +212,11 @@ function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; proj
         <Textarea label={t('changes.notas_de_resolucion')} id={`${idPrefix}-resolution-notes`} value={notes} onChange={e => { setNotes(e.target.value); validation.clearFieldError('resolution_notes') }} rows={2} aria-invalid={!!notesErr || undefined} aria-describedby={notesErr ? `${idPrefix}-resolution-notes-err` : undefined} />
         {notesErr && <p id={`${idPrefix}-resolution-notes-err`} className="u-field-error">{notesErr}</p>}
       </div>
-      <div className="u-actions-10">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="secondary" icon={<X size={14} />} onClick={() => submitReview(false)} disabled={isPending} loading={isPending}>{t('changes.reject')}</Button>
-        <Button icon={<Check size={14} />} onClick={() => submitReview(true)} disabled={isPending} loading={isPending}>{t('changes.approve')}</Button>
-      </div>
+        <Button variant="secondary" icon={<X />} onClick={() => submitReview(false)} disabled={isPending} loading={isPending}>{t('changes.reject')}</Button>
+        <Button icon={<Check />} onClick={() => submitReview(true)} disabled={isPending} loading={isPending}>{t('changes.approve')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -274,11 +274,11 @@ function CABBoard() {
           <div className="chg-section-title">{t('changes.cab_pending_title', { count: pendingCRs.length })}</div>
           {isLoading ? <Spinner /> :
             pendingCRs.length === 0 ? (
-              <EmptyState icon={<Users size={28} />} title={t('changes.sin_crs_pendientes_de_votacion')} />
+              <EmptyState icon={<Users />} title={t('changes.sin_crs_pendientes_de_votacion')} />
             ) : pendingCRs.map((cr) => {
               const ic = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
               return (
-                <div key={cr.id} className="chg-card chg-card--cr">
+                <div key={cr.id} className="ds-card ds-card--plano chg-card--cr">
                   <div className="chg-cab-head">
                     <div className="u-min0">
                       <div className="chg-meta">{cr.project_code} · {cr.code}</div>
@@ -291,8 +291,8 @@ function CABBoard() {
                     </div>
                     <div className="chg-votes">
                       <div className="chg-votes__count" aria-label={t('changes.votes_aria', { approve: cr.votes?.approve ?? 0, reject: cr.votes?.reject ?? 0 })}>
-                        <span className="chg-vote-n chg-vote-n--ok"><ThumbsUp size={13} aria-hidden="true" />{cr.votes?.approve ?? 0}</span>
-                        <span className="chg-vote-n chg-vote-n--ko"><ThumbsDown size={13} aria-hidden="true" />{cr.votes?.reject ?? 0}</span>
+                        <span className="chg-vote-n chg-vote-n--ok"><ThumbsUp size={14} aria-hidden="true" />{cr.votes?.approve ?? 0}</span>
+                        <span className="chg-vote-n chg-vote-n--ko"><ThumbsDown size={14} aria-hidden="true" />{cr.votes?.reject ?? 0}</span>
                       </div>
                       <div>{cr.requester}</div>
                     </div>
@@ -301,8 +301,8 @@ function CABBoard() {
                     {cr.my_vote ? (
                       <span className="chg-my-vote">{t('changes.you_voted', { vote: VOTE_LABEL[cr.my_vote] ?? cr.my_vote })}</span>
                     ) : <>
-                      <Button size="sm" variant="secondary" icon={<Check size={14} />} onClick={() => vote({ id:cr.id, vote:'approve' })}>{t('changes.approve')}</Button>
-                      <Button size="sm" variant="secondary" icon={<X size={14} />} onClick={() => vote({ id:cr.id, vote:'reject' })}>{t('changes.reject')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Check />} onClick={() => vote({ id:cr.id, vote:'approve' })}>{t('changes.approve')}</Button>
+                      <Button size="sm" variant="secondary" icon={<X />} onClick={() => vote({ id:cr.id, vote:'reject' })}>{t('changes.reject')}</Button>
                       <Button size="sm" variant="ghost" onClick={() => vote({ id:cr.id, vote:'abstain' })}>{t('changes.abstain')}</Button>
                     </>}
                     {puede('org.administrar') && ['submitted', 'under_review'].includes(cr.status ?? '') && (
@@ -321,9 +321,9 @@ function CABBoard() {
         <div>
           <div className="chg-section-title">{t('changes.ventanas_de_mantenimiento')}</div>
           {windows.length === 0 ? (
-            <EmptyState icon={<CalendarClock size={28} />} title={t('changes.sin_ventanas_programadas')} />
+            <EmptyState icon={<CalendarClock />} title={t('changes.sin_ventanas_programadas')} />
           ) : windows.slice(0,5).map((w) => (
-            <div key={w.id} className="chg-card chg-card--window">
+            <div key={w.id} className="ds-card ds-card--compacto chg-card--window">
               <div className="chg-window-name">{w.name}</div>
               <div className="chg-meta">{fmtDateTime(w.start_dt)} → {fmtDateTime(w.end_dt)}</div>
               {w.environment && <div className="chg-env">{etiquetaCodigo(t, 'changes.env', w.environment)}</div>}
@@ -380,13 +380,13 @@ export default function ChangesPage(): JSX.Element {
   const crs = changesData?.change_requests || []
   const summary = changesData?.summary
   const newCrButton = (
-    <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)} disabled={!selectedProject}>{t('changes.nueva_cr')}</Button>
+    <Button icon={<Plus />} onClick={() => setShowCreate(true)} disabled={!selectedProject}>{t('changes.nueva_cr')}</Button>
   )
 
   return (
     <PageShell>
       <PageHeader
-        icon={<ArrowLeftRight size={18} />}
+        icon={<ArrowLeftRight />}
         title={t('nav.changes')}
         subtitle={t('changes.subtitle')}
         showListExport={(tab === 'project' && crs.length > 0) || (tab === 'pending' && allPending.length > 0)}
@@ -416,25 +416,25 @@ export default function ChangesPage(): JSX.Element {
 
           {selectedProject && summary && (summary.total ?? 0) > 0 && (
             <div className="ds-grid-stats">
-              <KpiCard label={t('changes.stat_total')} value={summary.total ?? 0} icon={<ArrowLeftRight size={14} />} />
-              <KpiCard label={t('changes.stat_pending')} value={summary.pending ?? 0} warning={(summary.pending ?? 0) > 0} icon={<Hourglass size={14} />} />
-              <KpiCard label={t('changes.stat_approved')} value={summary.approved ?? 0} icon={<Check size={14} />} />
-              <KpiCard label={t('changes.extra_cost')} value={fmtCurrency(summary.total_cost_impact)} danger={Number(summary.total_cost_impact ?? 0) > 0} icon={<Coins size={14} />} />
-              <KpiCard label={t('changes.extra_days')} value={t('changes.plus_days', { n: summary.total_schedule_impact ?? 0 })} danger={Number(summary.total_schedule_impact ?? 0) > 0} icon={<CalendarClock size={14} />} />
+              <KpiCard label={t('changes.stat_total')} value={summary.total ?? 0} icon={<ArrowLeftRight />} />
+              <KpiCard label={t('changes.stat_pending')} value={summary.pending ?? 0} warning={(summary.pending ?? 0) > 0} icon={<Hourglass />} />
+              <KpiCard label={t('changes.stat_approved')} value={summary.approved ?? 0} icon={<Check />} />
+              <KpiCard label={t('changes.extra_cost')} value={fmtCurrency(summary.total_cost_impact)} danger={Number(summary.total_cost_impact ?? 0) > 0} icon={<Coins />} />
+              <KpiCard label={t('changes.extra_days')} value={t('changes.plus_days', { n: summary.total_schedule_impact ?? 0 })} danger={Number(summary.total_schedule_impact ?? 0) > 0} icon={<CalendarClock />} />
             </div>
           )}
 
           {!selectedProject ? (
-            <EmptyState icon={<FolderOpen size={28} />} title={t('changes.selecciona_un_proyecto')} description={t('changes.select_project_desc')} />
+            <EmptyState icon={<FolderOpen />} title={t('changes.selecciona_un_proyecto')} description={t('changes.select_project_desc')} />
           ) : isLoading ? <Spinner /> : crs.length === 0 ? (
-            <EmptyState icon={<ArrowLeftRight size={28} />} title={t('changes.no_changes')} description={t('changes.no_crs_desc')} action={newCrButton} />
+            <EmptyState icon={<ArrowLeftRight />} title={t('changes.no_changes')} description={t('changes.no_crs_desc')} action={newCrButton} />
           ) : (
             <div data-export-table="changes-list" className="u-stack-10">
               {crs.map((cr) => {
                 const impact = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
                 const borde = alpha((STATUS_CFG[cr.status ?? '']?.color ?? 'var(--surface-4)'), '30')
                 return (
-                  <div key={cr.id} className="chg-cr" style={{ '--chg-border': borde } as CSSProperties}>
+                  <div key={cr.id} className="ds-card chg-cr" style={{ '--chg-border': borde } as CSSProperties}>
                     <div className="chg-cr__row">
                       <div className="u-flex1-min0">
                         <div className="chg-cr__head">
@@ -443,27 +443,27 @@ export default function ChangesPage(): JSX.Element {
                         </div>
                         <p className="chg-cr__desc">{cr.description}</p>
                         <div className="chg-facts chg-facts--wide">
-                          <span className="chg-tone chg-fact" style={tone(impact.color)}><Zap size={13} aria-hidden="true" />{t(impact.labelKey)}</span>
-                          {cr.cost_impact && <span className="u-danger chg-fact"><Coins size={13} aria-hidden="true" />+{fmtCurrency(cr.cost_impact)}</span>}
-                          {cr.schedule_impact_days && <span className="u-warning chg-fact"><CalendarClock size={13} aria-hidden="true" />{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
-                          {cr.requester_name && <span className="u-text2 chg-fact"><User size={13} aria-hidden="true" />{cr.requester_name}</span>}
+                          <span className="chg-tone chg-fact" style={tone(impact.color)}><Zap size={14} aria-hidden="true" />{t(impact.labelKey)}</span>
+                          {cr.cost_impact && <span className="u-danger chg-fact"><Coins size={14} aria-hidden="true" />+{fmtCurrency(cr.cost_impact)}</span>}
+                          {cr.schedule_impact_days && <span className="u-warning chg-fact"><CalendarClock size={14} aria-hidden="true" />{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
+                          {cr.requester_name && <span className="u-text2 chg-fact"><User size={14} aria-hidden="true" />{cr.requester_name}</span>}
                         </div>
-                        {cr.resolution_notes && <div className="chg-cr__notes chg-fact"><MessageSquare size={13} aria-hidden="true" />{cr.resolution_notes}</div>}
+                        {cr.resolution_notes && <div className="chg-cr__notes chg-fact"><MessageSquare size={14} aria-hidden="true" />{cr.resolution_notes}</div>}
                       </div>
                       <div className="chg-cr__side">
                         <StatusBadge status={cr.status} />
                         <div className="u-row-6">
                           {cr.status === 'draft' && <>
-                            <IconButton variante="caja" onClick={() => setEditing(cr)} ariaLabel={t('changes.edit_aria', { code: cr.code ?? '' })}><Pencil size={14} /></IconButton>
+                            <IconButton variante="caja" onClick={() => setEditing(cr)} ariaLabel={t('changes.edit_aria', { code: cr.code ?? '' })}><Pencil /></IconButton>
                             <Button size="sm" onClick={() => submit(cr)} loading={saving}>{t('changes.send')}</Button>
                           </>}
                           {['submitted', 'under_review'].includes(cr.status ?? '') && puede('cambios.gestionar') && (
                             <Button size="sm" onClick={() => setReviewing(cr)}>{t('changes.review')}</Button>
                           )}
                           {cr.status === 'approved' && (
-                            <Button size="sm" icon={<Wrench size={14} />} onClick={() => implement(cr)}>{t('changes.implement')}</Button>
+                            <Button size="sm" icon={<Wrench />} onClick={() => implement(cr)}>{t('changes.implement')}</Button>
                           )}
-                          <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('changes.delete_confirm'), onConfirm: () => del(cr), danger: true }) }} ariaLabel={t('changes.delete_aria', { code: cr.code ?? '' })}><Trash2 size={14} /></IconButton>
+                          <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('changes.delete_confirm'), onConfirm: () => del(cr), danger: true }) }} ariaLabel={t('changes.delete_aria', { code: cr.code ?? '' })}><Trash2 /></IconButton>
                         </div>
                       </div>
                     </div>
@@ -477,13 +477,13 @@ export default function ChangesPage(): JSX.Element {
 
       {tab === 'pending' && (
         allPending.length === 0 ? (
-          <EmptyState icon={<Hourglass size={28} />} title={t('changes.sin_pendientes')} description={t('changes.no_pending_desc')} />
+          <EmptyState icon={<Hourglass />} title={t('changes.sin_pendientes')} description={t('changes.no_pending_desc')} />
         ) : (
           <div data-export-table="changes-list" className="u-stack-10">
             {allPending.map((cr) => {
               const impact = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
               return (
-                <div key={cr.id} className="chg-cr chg-cr--pending">
+                <div key={cr.id} className="ds-card chg-cr chg-cr--pending">
                   <div className="chg-cr__row">
                     <div className="u-flex1-min0">
                       <div className="u-text2-xs-mb4">{cr.project_code} · {cr.project_name} · {cr.code}</div>

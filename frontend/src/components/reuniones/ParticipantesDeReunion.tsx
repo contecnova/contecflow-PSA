@@ -9,7 +9,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, ShieldCheck, Trash2, Users } from 'lucide-react'
-import { Button, Card, IconButton, Input, Section, StatusBadge, UserSelect } from '../ui'
+import { Button, Card, IconButton, Input, Section, StatusBadge, UserSelect, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -71,11 +71,11 @@ export default function ParticipantesDeReunion({ reunion }: { reunion: ReunionDe
       <Section
         title={<span className="reu-seccion"><Users size={16} aria-hidden />{t('reuniones.participantes.titulo', { n: reunion.participants.length })}</span>}
         subtitle={reunion.consent.required ? t('reuniones.consentimiento.exigido') : undefined}
-        actions={gestor ? <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setAlta(a => !a)}>{t('reuniones.anadir_participante')}</Button> : undefined}
+        actions={gestor ? <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setAlta(a => !a)}>{t('reuniones.anadir_participante')}</Button> : undefined}
       >
         {reunion.consent.notice_confirmed_at && (
           <p className="u-text3-xs reu-meta">
-            <ShieldCheck size={13} aria-hidden />
+            <ShieldCheck size={14} aria-hidden />
             {t('reuniones.consentimiento.aviso_confirmado', { quien: reunion.consent.notice_confirmed_by ?? '—', fecha: fmtDateTime(reunion.consent.notice_confirmed_at) })}
           </p>
         )}
@@ -90,7 +90,7 @@ export default function ParticipantesDeReunion({ reunion }: { reunion: ReunionDe
           </div>
         )}
 
-        {reunion.participants.length === 0 ? <p className="u-text3-xs">{t('reuniones.participantes.vacio')}</p> : (
+        {reunion.participants.length === 0 ? <EmptyState compacto title={t('reuniones.participantes.vacio')} /> : (
           <ul className="reu-lista">
             {reunion.participants.map(p => {
               const soyYo = !!yo && p.user_id === yo
@@ -109,26 +109,26 @@ export default function ParticipantesDeReunion({ reunion }: { reunion: ReunionDe
                     <EstadoDeConsentimiento p={p} />
                     {soyYo && (
                       <>
-                        <Button size="xs" variant="secondary" disabled={p.consent === true || consentir.isPending}
+                        <Button size="sm" variant="secondary" disabled={p.consent === true || consentir.isPending}
                           onClick={() => consentir.mutate({ consents: true, method: 'self' })}>{t('reuniones.consentimiento.doy')}</Button>
-                        <Button size="xs" variant="ghost" disabled={p.consent === false || consentir.isPending}
+                        <Button size="sm" variant="ghost" disabled={p.consent === false || consentir.isPending}
                           onClick={() => consentir.mutate({ consents: false, method: 'self' })}>{t('reuniones.consentimiento.niego')}</Button>
                       </>
                     )}
                     {gestor && externo && (
                       <>
-                        <Button size="xs" variant="secondary" disabled={consentir.isPending}
+                        <Button size="sm" variant="secondary" disabled={consentir.isPending}
                           onClick={() => consentir.mutate({ participant_id: p.id, consents: true, method: 'verbal' })}>{t('reuniones.consentimiento.verbal')}</Button>
-                        <Button size="xs" variant="secondary" disabled={consentir.isPending}
+                        <Button size="sm" variant="secondary" disabled={consentir.isPending}
                           onClick={() => consentir.mutate({ participant_id: p.id, consents: true, method: 'written' })}>{t('reuniones.consentimiento.escrito')}</Button>
-                        <Button size="xs" variant="ghost" disabled={consentir.isPending}
+                        <Button size="sm" variant="ghost" disabled={consentir.isPending}
                           onClick={() => consentir.mutate({ participant_id: p.id, consents: false, method: 'verbal' })}>{t('reuniones.consentimiento.no_consiente')}</Button>
                       </>
                     )}
                     {gestor && (
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('reuniones.quitar')} onClick={async () => {
                         if (await confirmar({ title: t('reuniones.participantes.quitar_titulo'), message: t('reuniones.participantes.quitar_desc', { nombre: p.name ?? '' }), danger: true })) borrar.mutate(p.id)
-                      }}><Trash2 size={14} aria-hidden /></IconButton>
+                      }}><Trash2 aria-hidden /></IconButton>
                     )}
                   </div>
                 </li>

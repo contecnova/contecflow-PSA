@@ -1,0 +1,261 @@
+"""Extracción de texto con su ubicación (página, párrafo, hoja) para citar (D4: lo que ya hay + python-docx).
+
+Sin dependencias pesadas nuevas (D4): `pypdf` (capa de texto por página), `pypdfium2` +
+`pytesseract` (OCR de páginas escaneadas, si el binario `tesseract` está instalado), `python-docx`
+(Word, nuevo y ligero), `openpyxl` (Excel), `python-pptx` (PowerPoint), `html.parser` de la
+biblioteca estándar (HTML) y el lector de XML de ofimática de `documents_service` para
+OpenDocument (y Word si faltara `python-docx`). Imágenes sueltas: el OCR de `documents_service`.
+
+Cada `Bloque` es un párrafo (o una fila de hoja) con su ubicación; `trocear.py` los junta en
+fragmentos sin cruzar páginas ni hojas, para que la cita diga exactamente de dónde sale.
+Nunca lanza: un fichero ilegible devuelve una extracción vacía con su `aviso`.
+
+Medición pendiente (D4): 20 documentos reales para decidir si las tablas complejas de PDF piden
+docling como extra opcional (docs/DOCUMENTOS.md §16).
+"""
+from __future__ import annotations
+
+import io
+import logging
+import re
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+_TEXTO = (".txt", ".md", ".csv", ".tsv", ".log", ".json", ".xml", ".yaml", ".yml")
+_HTML = (".html", ".htm", ".xhtml")
+_WORD = (".docx", ".docm")
+_EXCEL = (".xlsx", ".xlsm")
+_POWERPOINT = (".pptx", ".pptm")
+_OPENDOCUMENT = (".odt", ".ods", ".odp")
+_IMAGEN = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp")
+#: Menos de esto en una página de PDF: casi seguro que es un escaneo y se pasa por OCR.
+_MIN_CARACTERES_PAGINA = 30
+
+
+@dataclass
+class Bloque:
+    texto: str
+    pagina: Optional[int] = None
+    parrafo: Optional[int] = None
+    hoja: Optional[str] = None
+
+
+@dataclass
+class Extraccion:
+    bloques: list[Bloque] = field(default_factory=list)
+    extractor: str = "ninguno"
+    paginas: int = 0
+    aviso: Optional[str] = None
+    ocr_paginas: int = 0
+
+    @property
+    def texto(self) -> str:
+        return "\n".join(b.texto for b in self.bloques)
+
+
+def _limpio(texto: str) -> str:
+    return re.sub(r"[ \t ]+", " ", (texto or "").replace("\x00", "")).strip()
+
+
+def _parrafos(texto: str) -> list[str]:
+    """Párrafos de un texto plano: separados por línea en blanco (o por línea si no hay ninguna)."""
+    texto = (texto or "").replace("\r\n", "\n").replace("\r", "\n")
+    partes = re.split(r"\n\s*\n", texto)
+    if len(partes) == 1:
+        partes = texto.split("\n")
+    return [p for p in (_limpio(" ".join(x.split("\n"))) for x in partes) if p]
+
+
+def _como_parrafos(texto: str, pagina: Optional[int] = None) -> list[Bloque]:
+    return [Bloque(p, pagina=pagina, parrafo=i) for i, p in enumerate(_parrafos(texto), start=1)]
+
+
+def _extension(nombre: str) -> str:
+    nombre = (nombre or "").lower()
+    return nombre[nombre.rfind("."):] if "." in nombre else ""
+
+
+# ── Formatos ─────────────────────────────────────────────────────────────────
+
+def _ocr_pagina(pdf, indice: int) -> str:
+    import pytesseract
+    pagina = pdf[indice]
+    mapa = pagina.render(scale=2.0)
+    imagen = mapa.to_pil()
+    try:
+        return (pytesseract.image_to_string(imagen, lang="spa+eng") or "").strip()
+    finally:
+        imagen.close()
+        mapa.close()
+        pagina.close()
+
+
+def _pdf(raw: bytes, paginas_max: int, ocr_max: int) -> Extraccion:
+    from pypdf import PdfReader
+    lector = PdfReader(io.BytesIO(raw))
+    total = len(lector.pages)
+    textos: list[str] = []
+    for pagina in lector.pages[:paginas_max]:
+        try:
+            textos.append(pagina.extract_text() or "")
+        except Exception:  # noqa: BLE001  una página rota no tumba el resto
+            textos.append("")
+    sin_texto = [i for i, t in enumerate(textos) if len(_limpio(t)) < _MIN_CARACTERES_PAGINA]
+    hechas = 0
+    if sin_texto and ocr_max > 0:
+        import shutil
+        if shutil.which("tesseract"):
+            try:
+                import pypdfium2 as pdfium
+                documento = pdfium.PdfDocument(raw)
+                try:
+                    for i in sin_texto[:ocr_max]:
+                        leido = _ocr_pagina(documento, i)
+                        if leido:
+                            textos[i] = leido
+                            hechas += 1
+                finally:
+                    documento.close()
+            except Exception:  # noqa: BLE001  sin dependencias de OCR: se queda sin el texto de esas páginas
+                logger.info("conocimiento: OCR de PDF no disponible", exc_info=True)
+    bloques: list[Bloque] = []
+    for i, t in enumerate(textos, start=1):
+        bloques.extend(_como_parrafos(t, pagina=i))
+    aviso = "paginas_truncadas" if total > paginas_max else None
+    return Extraccion(bloques, "pdf+ocr" if hechas else "pdf", min(total, paginas_max), aviso, hechas)
+
+
+def _docx(raw: bytes) -> Extraccion:
+    try:
+        from docx import Document
+    except ImportError:
+        from app.services.documents_service import _texto_de_ofimatica
+        return Extraccion(_como_parrafos(_texto_de_ofimatica(raw) or ""), "ofimatica-xml")
+    documento = Document(io.BytesIO(raw))
+    bloques: list[Bloque] = []
+    n = 0
+    for p in documento.paragraphs:
+        t = _limpio(p.text)
+        if t:
+            n += 1
+            bloques.append(Bloque(t, parrafo=n))
+    for tabla in documento.tables:
+        for fila in tabla.rows:
+            celdas = []
+            for c in fila.cells:
+                t = _limpio(c.text)
+                if t and (not celdas or celdas[-1] != t):   # celdas combinadas se repiten
+                    celdas.append(t)
+            if celdas:
+                n += 1
+                bloques.append(Bloque(" | ".join(celdas), parrafo=n))
+    return Extraccion(bloques, "python-docx")
+
+
+def _xlsx(raw: bytes) -> Extraccion:
+    from openpyxl import load_workbook
+    libro = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    bloques: list[Bloque] = []
+    hojas = len(libro.worksheets)
+    try:
+        for hoja in libro.worksheets:
+            for numero, fila in enumerate(hoja.iter_rows(values_only=True), start=1):
+                valores = [_limpio(str(v)) for v in fila if v is not None and str(v).strip()]
+                if valores:
+                    bloques.append(Bloque(" | ".join(valores), parrafo=numero, hoja=str(hoja.title)[:120]))
+    finally:
+        libro.close()
+    return Extraccion(bloques, "openpyxl", hojas)
+
+
+def _pptx(raw: bytes) -> Extraccion:
+    from pptx import Presentation
+    presentacion = Presentation(io.BytesIO(raw))
+    bloques: list[Bloque] = []
+    for numero, diapositiva in enumerate(presentacion.slides, start=1):
+        n = 0
+        for forma in diapositiva.shapes:
+            if getattr(forma, "has_text_frame", False) and forma.has_text_frame:
+                for p in forma.text_frame.paragraphs:
+                    t = _limpio("".join(r.text for r in p.runs))
+                    if t:
+                        n += 1
+                        bloques.append(Bloque(t, pagina=numero, parrafo=n))
+        if diapositiva.has_notes_slide:
+            t = _limpio(diapositiva.notes_slide.notes_text_frame.text if diapositiva.notes_slide.notes_text_frame else "")
+            if t:
+                n += 1
+                bloques.append(Bloque(t, pagina=numero, parrafo=n))
+    return Extraccion(bloques, "python-pptx", len(presentacion.slides))
+
+
+class _LectorHTML(HTMLParser):
+    _BLOQUE = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article",
+               "header", "footer", "pre", "blockquote", "table", "ul", "ol", "dd", "dt"}
+    _FUERA = {"script", "style", "noscript", "template", "svg", "head"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.partes: list[str] = []
+        self._fuera = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._FUERA:
+            self._fuera += 1
+        elif tag in self._BLOQUE:
+            self.partes.append("\n\n")
+
+    def handle_endtag(self, tag):
+        if tag in self._FUERA and self._fuera:
+            self._fuera -= 1
+        elif tag in self._BLOQUE:
+            self.partes.append("\n\n")
+
+    def handle_data(self, data):
+        if not self._fuera:
+            self.partes.append(data)
+
+
+def _html(raw: bytes) -> Extraccion:
+    lector = _LectorHTML()
+    lector.feed(raw.decode("utf-8", errors="ignore"))
+    lector.close()
+    return Extraccion(_como_parrafos("".join(lector.partes)), "html")
+
+
+def _imagen(raw: bytes) -> Extraccion:
+    from app.services.documents_service import _ocr_image_bytes
+    texto = _ocr_image_bytes(raw)
+    return Extraccion(_como_parrafos(texto, pagina=1), "ocr" if texto else "ninguno", 1 if texto else 0)
+
+
+# ── Entrada ──────────────────────────────────────────────────────────────────
+
+def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max: int, ocr_paginas_max: int) -> Extraccion:
+    """Texto con ubicación de `raw` según su extensión (y su MIME de respaldo). Nunca lanza."""
+    ext, mime = _extension(nombre), (mime or "").lower()
+    try:
+        if ext == ".pdf" or "pdf" in mime:
+            return _pdf(raw, paginas_max, ocr_paginas_max)
+        if ext in _WORD or "wordprocessingml" in mime:
+            return _docx(raw)
+        if ext in _EXCEL or "spreadsheetml" in mime:
+            return _xlsx(raw)
+        if ext in _POWERPOINT or "presentationml" in mime:
+            return _pptx(raw)
+        if ext in _OPENDOCUMENT or "opendocument" in mime:
+            from app.services.documents_service import _texto_de_ofimatica
+            return Extraccion(_como_parrafos(_texto_de_ofimatica(raw) or ""), "ofimatica-xml")
+        if ext in _HTML or "html" in mime:
+            return _html(raw)
+        if ext in _TEXTO or mime.startswith("text/"):
+            return Extraccion(_como_parrafos(raw.decode("utf-8", errors="ignore")), "texto")
+        if ext in _IMAGEN or mime.startswith("image/"):
+            return _imagen(raw)
+    except Exception:  # noqa: BLE001  fichero dañado o formato inesperado: sin texto, con aviso
+        logger.warning("conocimiento: no se pudo extraer texto de %s", nombre, exc_info=True)
+        return Extraccion(aviso="extraccion_fallida")
+    return Extraccion(aviso="formato_no_soportado")

@@ -15,8 +15,8 @@
 import { useId } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { settingsApi } from '../../services/settingsApi'
-import { Button, Select, Input } from '../ui'
+import { settingsApi } from '../../services/api/settings'
+import { Button, Select, Input, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import './aprobaciones.css'
 
@@ -93,17 +93,17 @@ export function EditorDeReglasDeAutoaprobacion({ raw, onChange }: { raw: string;
   const guardar = (r: ReglaDeAutoaprobacion[]) => onChange(escribirReglas(r))
   return (
     <div className="apr-reglas">
-      {reglas.length === 0 && <p className="apr-condiciones__ayuda">{t('aprob.sin_reglas_auto')}</p>}
+      {reglas.length === 0 && <EmptyState compacto title={t('aprob.sin_reglas_auto')} />}
       {reglas.map((r, i) => (
         <fieldset key={i} className="ds-grupo-opciones apr-regla">
           <legend className="apr-etiqueta">{t('aprob.regla_n', { n: i + 1 })}</legend>
           <Input label={t('aprob.etiqueta_regla')} id={`${id}-${i}-label`} value={r.label ?? ''} onChange={e => guardar(reglas.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
           <EditorDeCondicion valor={r.conditions} onChange={c => guardar(reglas.map((x, j) => j === i ? { ...x, conditions: c } : x))} />
-          <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} title={t('aprob.quitar_regla')}
+          <Button size="sm" variant="ghost" icon={<Trash2 />} title={t('aprob.quitar_regla')}
             onClick={() => guardar(reglas.filter((_, j) => j !== i))}><span className="u-sr-only">{t('aprob.quitar_regla')}</span></Button>
         </fieldset>
       ))}
-      <Button size="xs" variant="secondary" icon={<Plus size={12} />}
+      <Button size="sm" variant="secondary" icon={<Plus />}
         onClick={() => guardar([...reglas, { label: '', action: 'auto_approve', conditions: {} }])}>
         {t('aprob.anadir_regla')}
       </Button>

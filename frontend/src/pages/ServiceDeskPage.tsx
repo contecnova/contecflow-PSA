@@ -26,7 +26,7 @@ import {
   AlertOctagon, ArrowLeft, BookOpen, Bug, ClipboardCheck, GitPullRequestArrow, Inbox, LayoutDashboard,
   List, ListTodo, MessageSquare, MessagesSquare, PanelRight, Plus, TriangleAlert, Wrench,
 } from 'lucide-react'
-import { Button, EmptyState, Spinner, Tabs, Pulsable, ViewToggle } from '../components/ui'
+import { Button, EmptyState, Tabs, Pulsable, ViewToggle, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { TicketList, MajorIncidents } from './service-desk/QueueAndRoutingSections'
@@ -49,7 +49,7 @@ import './ServiceDeskPage.css'
 
 const LazyChangeManagementTab = lazy(() => import('./service-desk/ChangeManagementTab'))
 const LazyITSMKnowledgeTab    = lazy(() => import('./service-desk/ITSMKnowledgeTab'))
-const Loading = () => <div className="sdp-loading"><Spinner /></div>
+const Loading = () => <Cargando />
 const IC = 14
 /** Pestañas del externo (subcontractor): solo trabajo con sus tickets; nada de
  *  gestión ITSM (cambios, problemas, incidentes mayores, herramientas, configuración). */
@@ -74,7 +74,9 @@ export default function ServiceDeskPage() {
   // `?tab=<id>` abre esa pestaña (p. ej. los avisos y las citas de la base de
   // conocimiento llevan a `?tab=kb`).
   // `?tab=kanban` (enlaces antiguos) abre «Todos» en vista tablero.
-  const pestanaCruda = searchParams.get('tab') || 'queue'
+  // `?kb=<id>` abre ese artículo en la base de conocimiento (citas del índice, F4 del gestor documental).
+  const kbEnlazado = searchParams.get('kb')
+  const pestanaCruda = searchParams.get('tab') || (kbEnlazado ? 'kb' : 'queue')
   const pestanaPedida = pestanaCruda === 'kanban' ? 'all' : pestanaCruda
   const [vistaTodos, setVistaTodos] = useState<VistaDeTodos>(() => (pestanaCruda === 'kanban' ? 'kanban' : vistaGuardada()))
   const cambiarVistaTodos = (v: string) => {
@@ -115,6 +117,10 @@ export default function ServiceDeskPage() {
     if (ticketEnlazado) { setTab('all'); setSelId(ticketEnlazado) }
   }, [ticketEnlazado])
 
+  useEffect(() => {
+    if (kbEnlazado && !esExterno) setTab('kb')
+  }, [kbEnlazado, esExterno])
+
   const TODAS = [
     { id: 'queue',    label: t('service_desk.tab_queue'),    icon: <ListTodo size={IC} /> },
     { id: 'all',      label: t('service_desk.tab_all'),      icon: <List size={IC} /> },
@@ -153,12 +159,12 @@ export default function ServiceDeskPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<MessageSquare size={18} />}
+        icon={<MessageSquare />}
         title={t('service_desk.title')}
         subtitle={t('service_desk.subtitle')}
         exportTargetSelector='[data-export-table="service-desk-export"]'
         exportFilePrefix='service_desk'
-        actions={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('service_desk.new_ticket')}</Button>}/>
+        actions={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('service_desk.new_ticket')}</Button>}/>
 
       <Tabs
         items={TABS}
@@ -239,7 +245,7 @@ export default function ServiceDeskPage() {
           <div className="sdp-col">
             {isMobile && (
               <div className="sdp-back">
-                <Button variant="ghost" size="sm" icon={<ArrowLeft size={14} />} onClick={() => setMobileView('list')}>
+                <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={() => setMobileView('list')}>
                   {t('servicedesk.volver_a_la_lista')}
                 </Button>
               </div>
@@ -266,7 +272,7 @@ type PorAprobar = SdAprobacionPendiente
 function ListaPorAprobar({ items, seleccionado, onSelect }: { items: PorAprobar[]; seleccionado: string | null; onSelect: (id: string) => void }) {
   const t = useAppT()
   if (items.length === 0) {
-    return <EmptyState icon={<Inbox size={28} />} title={t('sd_cfg.apr_tab')} description={t('sd_cfg.apr_empty')} />
+    return <EmptyState icon={<Inbox />} title={t('sd_cfg.apr_tab')} description={t('sd_cfg.apr_empty')} />
   }
   return (
     <div className="ds-card sdp-apr-list">

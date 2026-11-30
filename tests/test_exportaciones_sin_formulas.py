@@ -3,7 +3,7 @@
 Auditoría 02 A39 (segunda ronda). Estático y barato: recorre `app/` y falla si
 un fichero escribe CSV/XLSX sin usar `app.core.celdas_seguras` (o el exportador
 común, que ya lo usa). Si añades un generador nuevo, pásalo por
-`fila_segura`/`dict_seguro`/`neutralizar_formula` o por `exportador_tabular`;
+`fila_segura`/`dict_seguro`/`neutralizar_formula` o por el exportador único (`app/services/analitica/salida/exportar.py`);
 solo si de verdad no escribe datos del usuario, añádelo a LISTA_BLANCA con motivo.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ ESCRITURA = re.compile(
     r"csv\.writer\(|csv\.DictWriter\(|\.writerows?\(|\bWorkbook\(|xlsxwriter|\.to_csv\(|\.to_excel\("
     r"|\bws\w*\.append\(|\.cell\([^)]*value\s*="
 )
-SEGURO = re.compile(r"celdas_seguras|exportador_tabular")
+SEGURO = re.compile(r"celdas_seguras|salida.exportar|salida import exportar")
 
 # fichero (relativo a app/) -> motivo por el que no necesita neutralizar
 LISTA_BLANCA: dict[str, str] = {
@@ -54,7 +54,7 @@ def test_la_lista_blanca_no_tiene_ficheros_muertos():
 
 def test_el_detector_ve_los_generadores_conocidos():
     g = set(_generadores())
-    for esperado in ("services/exportador_tabular.py", "services/bi_export_service.py",
+    for esperado in ("services/analitica/salida/exportar.py",
                      "services/presupuestos_seguir.py", "services/clientes_internos/cargos.py"):
         assert esperado in g, esperado
 

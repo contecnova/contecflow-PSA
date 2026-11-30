@@ -20,7 +20,7 @@ import {
   Shield, AlertTriangle, CheckCircle, Download, Trash2,
   Clock, Users, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, X, Plus, FileText, UserCheck, EyeOff, BarChart3,
 } from 'lucide-react'
-import { fmtDate } from '../../utils/helpers'
+import { downloadBlob, fmtDate } from '../../utils/helpers'
 import { Button, EmptyState, IconButton, KpiCard, Spinner, Tabs, Select, Segmentado, Pulsable } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import useMediaQuery from '../../hooks/useMediaQuery'
@@ -88,10 +88,7 @@ function DsrTab() {
     onSuccess:  (data) => {
       qc.invalidateQueries({ queryKey: ['bi-gdpr-dsr'] })
       const blob = new Blob([JSON.stringify(data.export, null, 2)], { type: 'application/json' })
-      const url  = URL.createObjectURL(blob)
-      const a    = document.createElement('a')
-      a.href = url; a.download = `portability-${data.dsr_id}.json`; a.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(blob, `portability-${data.dsr_id}.json`)
     },
   })
 
@@ -104,7 +101,7 @@ function DsrTab() {
           {['erasure', 'portability', 'rectification', 'restriction'].map(rt => <option key={rt} value={rt}>{etiquetaCodigo(t, 'bigdpr.tipo', rt)}</option>)}
         </Select>
         <Input aria-label={t('absences.notes_optional')} placeholder={t('absences.notes_optional')} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-        <Button icon={<Plus size={14} />} onClick={() => createMut.mutate({ user_id: form.user_id, request_type: form.request_type, notes: form.notes || '' })}
+        <Button icon={<Plus />} onClick={() => createMut.mutate({ user_id: form.user_id, request_type: form.request_type, notes: form.notes || '' })}
           disabled={createMut.isPending || !form.user_id} loading={createMut.isPending}>
           {t('bigdpr.nueva_solicitud')}
         </Button>
@@ -125,14 +122,14 @@ function DsrTab() {
             const expanded = expandedId === dsr.id
             const informe  = dsr.erasure_report ?? informes[dsr.id]
             return (
-              <div key={dsr.id} className="bi-gdpr-panel-e10">
+              <div key={dsr.id} className="ds-card ds-card--compacto">
                 <div className={`bigdpa-row-12 ${isNarrow ? 'bi-gdpr-panel-m11' : ''}`}>
                   <div className="u-flex1-min0">
                     <div className="u-wrap-center-8">
                       <span className="u-text1-base-600">{dsr.subject_id}</span>
                       <span className="bi-gdpr-panel-badge" style={varsBadge(TYPE_COLOR[dsr.request_type] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.tipo', dsr.request_type)}</span>
                       <span className="bi-gdpr-panel-badge" style={varsBadge(STATUS_COLOR[dsr.status] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.estado', dsr.status)}</span>
-                      {overdue && <span className="bi-gdpr-panel-badge" style={varsBadge('var(--danger)')}><AlertTriangle size={10} className="bigdprpa-sx1" />{t('governedconversations.sla_vencido')}</span>}
+                      {overdue && <span className="bi-gdpr-panel-badge" style={varsBadge('var(--danger)')}><AlertTriangle size={12} className="bigdprpa-sx1" />{t('governedconversations.sla_vencido')}</span>}
                     </div>
                     <div className="bigdpa-row-2">
                       <span>{t('portalsupportdesk.creado')} {fmt(dsr.created_at)}</span>
@@ -145,7 +142,7 @@ function DsrTab() {
                     {dsr.status === 'pending' && (
                       <>
                         {dsr.request_type === 'erasure' && (
-                          <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={async () => {
+                          <Button size="sm" variant="danger" icon={<Trash2 />} onClick={async () => {
                               const ok = await confirmar({
                                 title: t('bigdpr.borrado_titulo'),
                                 message: t('bigdpr.borrado_msg', { usuario: dsr.subject_id }),
@@ -160,11 +157,11 @@ function DsrTab() {
                           </Button>
                         )}
                         {dsr.request_type === 'portability' && (
-                          <Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={() => portMut.mutate(dsr.id)} disabled={portMut.isPending} loading={portMut.isPending}>
+                          <Button size="sm" variant="secondary" icon={<Download />} onClick={() => portMut.mutate(dsr.id)} disabled={portMut.isPending} loading={portMut.isPending}>
                             {t('bigdpr.exportar')}
                           </Button>
                         )}
-                        <Button size="sm" variant="secondary" icon={<CheckCircle size={14} />} onClick={() => resolveMut.mutate(dsr.id)} disabled={resolveMut.isPending}>
+                        <Button size="sm" variant="secondary" icon={<CheckCircle />} onClick={() => resolveMut.mutate(dsr.id)} disabled={resolveMut.isPending}>
                           {t('bigdpr.resolver')}
                         </Button>
                       </>
@@ -186,7 +183,7 @@ function DsrTab() {
             )
           })}
           {!dsrs.length && (
-            <EmptyState icon={<FileText size={28} />} title={t('bigdpr.sin_solicitudes')} />
+            <EmptyState icon={<FileText />} title={t('bigdpr.sin_solicitudes')} />
           )}
         </div>
       )}
@@ -227,7 +224,7 @@ function ConsentTab() {
   return (
     <div>
       {/* Add form */}
-      <div className="bi-gdpr-panel-e15">
+      <div className="ds-card ds-card--compacto bi-gdpr-panel-e15">
         <div className="bi-gdpr-panel-e16">{t('bigdpr.registrar_consentimiento')}</div>
         <div className={`bigdpa-grid-2 ${isNarrow ? 'bi-gdpr-panel-m3' : 'bi-gdpr-panel-m17'}`}>
           <Input aria-label={t('bigdpr.user_id_o_email')} placeholder={t('bigdpr.user_id_o_email')} value={form.user_id} onChange={e => setForm(f => ({ ...f, user_id: e.target.value }))} />
@@ -237,7 +234,7 @@ function ConsentTab() {
           <Select suelto value={form.channel} onChange={e => setForm(f => ({ ...f, channel: e.target.value }))} className="bi-gdpr-panel-e31" placeholder={false}>
             {['web', 'email', 'api', 'mobile'].map(c => <option key={c} value={c}>{etiquetaCodigo(t, 'bigdpr.canal', c)}</option>)}
           </Select>
-          <Button icon={<Plus size={14} />} onClick={() => addMut.mutate(form)} disabled={addMut.isPending || !form.user_id} loading={addMut.isPending}>
+          <Button icon={<Plus />} onClick={() => addMut.mutate(form)} disabled={addMut.isPending || !form.user_id} loading={addMut.isPending}>
             {t('bigdpr.anadir')}
           </Button>
         </div>
@@ -248,7 +245,7 @@ function ConsentTab() {
       ) : (
         <div className="u-stack-6">
           {consents.map((c) => (
-            <div key={`${c.user_id}:${c.purpose}`} className="bi-gdpr-panel-e32">
+            <div key={`${c.user_id}:${c.purpose}`} className="ds-card ds-card--inset bi-gdpr-panel-e32">
               <div className="u-flex1-min0">
                 <div className="u-text1-base-600">{c.user_id}</div>
                 <div className="u-text3-xs-mt2">
@@ -264,28 +261,26 @@ function ConsentTab() {
               </Pulsable>
               <IconButton variante="caja" ariaLabel={t('bigdpr.ver_historial')} onClick={() => setHistUser(histUserId === c.user_id ? null : c.user_id)}
                 title={t('bigdpr.ver_historial')}>
-                <Clock size={14} />
+                <Clock />
               </IconButton>
             </div>
           ))}
           {!consents.length && (
-            <EmptyState icon={<UserCheck size={28} />} title={t('bigdpr.sin_consentimientos')} />
+            <EmptyState icon={<UserCheck />} title={t('bigdpr.sin_consentimientos')} />
           )}
         </div>
       )}
 
       {/* History panel */}
       {histUserId && historyData && (
-        <div className="bi-gdpr-panel-e20">
+        <div className="ds-card ds-card--compacto bi-gdpr-panel-e20">
           <div className="bigdpa-row-5">
             <span className="bigdpa-txt-2">
               {t('bigdpr.historial')} {histUserId}
             </span>
             <IconButton onClick={() => setHistUser(null)} ariaLabel={t('bigdpr.cerrar_historial')}><X size={14} /></IconButton>
           </div>
-          {!historyData.history.length ? (
-            <div className="u-text3-sm">{t('bigdpr.sin_historial')}</div>
-          ) : (
+          {!historyData.history.length ? <EmptyState compacto title={t('bigdpr.sin_historial')} /> : (
             <div className="bigdpa-stack-1">
               {historyData.history.map((h, idx) => (
                 <div key={idx} className="bigdpa-row-6">
@@ -330,20 +325,20 @@ function MasksTab() {
         <Select suelto value={form.mask_type} onChange={e => setForm(f => ({ ...f, mask_type: e.target.value }))} className="bi-gdpr-panel-e31" placeholder={false}>
           {['hash', 'redact', 'suppress', 'pseudonymize'].map(mt => <option key={mt} value={mt}>{etiquetaCodigo(t, 'bigdpr.mascara', mt)}</option>)}
         </Select>
-        <Button icon={<Plus size={14} />} onClick={() => addMut.mutate(form)} disabled={addMut.isPending || !form.field} loading={addMut.isPending}>
+        <Button icon={<Plus />} onClick={() => addMut.mutate(form)} disabled={addMut.isPending || !form.field} loading={addMut.isPending}>
           {t('bigdpr.anadir_mascara')}
         </Button>
       </div>
       <div className="u-stack-6">
         {masks.map((m, i) => (
-          <div key={i} className="bi-gdpr-panel-e23">
+          <div key={i} className="ds-card ds-card--inset bi-gdpr-panel-e23">
             <span className="ds-codigo bigdpa-txt-3">{m.dataset}.{m.field}</span>
             <span className="bi-gdpr-panel-badge" style={varsBadge(MASK_COLOR[m.mask_type] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.mascara', m.mask_type)}</span>
             <span className="bigdpa-box-5">{fmt(m.updated_at)}</span>
           </div>
         ))}
         {!masks.length && (
-          <EmptyState icon={<EyeOff size={28} />} title={t('bigdpr.sin_mascaras')} />
+          <EmptyState icon={<EyeOff />} title={t('bigdpr.sin_mascaras')} />
         )}
       </div>
     </div>
@@ -369,15 +364,15 @@ function StatsTab() {
   return (
     <div>
       <div className="ds-grid-stats bigdpa-kpis">
-        <KpiCard icon={<Clock size={14} />}         label={t('bigdpr.dsrs_pendientes')} value={data?.pending ?? 0} warning={(data?.pending ?? 0) > 0} />
-        <KpiCard icon={<AlertTriangle size={14} />} label={t('bigdpr.sla_vencidos')}    value={data?.overdue ?? 0} danger={(data?.overdue ?? 0) > 0} />
-        <KpiCard icon={<CheckCircle size={14} />}   label={t('bigdpr.completadas')}     value={data?.completed ?? 0} />
-        <KpiCard icon={<Users size={14} />}         label={t('bigdpr.consentidos')}     value={data?.consented ?? 0} />
-        <KpiCard icon={<Shield size={14} />}        label={t('bigdpr.revocados')}       value={data?.revoked ?? 0} />
+        <KpiCard icon={<Clock />}         label={t('bigdpr.dsrs_pendientes')} value={data?.pending ?? 0} warning={(data?.pending ?? 0) > 0} />
+        <KpiCard icon={<AlertTriangle />} label={t('bigdpr.sla_vencidos')}    value={data?.overdue ?? 0} danger={(data?.overdue ?? 0) > 0} />
+        <KpiCard icon={<CheckCircle />}   label={t('bigdpr.completadas')}     value={data?.completed ?? 0} />
+        <KpiCard icon={<Users />}         label={t('bigdpr.consentidos')}     value={data?.consented ?? 0} />
+        <KpiCard icon={<Shield />}        label={t('bigdpr.revocados')}       value={data?.revoked ?? 0} />
       </div>
 
       {byType.length > 0 && (
-        <div className="bi-gdpr-panel-e24">
+        <div className="ds-card ds-card--compacto bi-gdpr-panel-e24">
           <div className="bi-gdpr-panel-e16">{t('bigdpr.dsrs_por_tipo')}</div>
           <div className="u-stack-8">
             {byType.map(({ type, count }) => (
@@ -394,7 +389,7 @@ function StatsTab() {
       )}
 
       {(data?.overdue ?? 0) > 0 && (
-        <div className="bi-gdpr-panel-e26">
+        <div className="ds-card ds-card--compacto bi-gdpr-panel-e26">
           <div className="bigdpa-box-8">
             <AlertTriangle size={14} className="bigdprpa-sx3" />
             {t(data?.overdue === 1 ? 'bigdpr.dsr_vencida_uno' : 'bigdpr.dsr_vencidas_otros', { n: data?.overdue ?? 0 })}
@@ -421,7 +416,7 @@ export default function BiGdprPanel() {
   ]
 
   return (
-    <div className="bi-gdpr-panel-e33">
+    <div className="ds-card bi-gdpr-panel-e33">
       <div className="bigdpa-row-8">
         <div className="bigdpa-row-9">
           <Shield size={16} />

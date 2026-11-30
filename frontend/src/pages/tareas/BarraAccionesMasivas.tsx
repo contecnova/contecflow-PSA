@@ -26,7 +26,7 @@ export function BarraAccionesMasivas({ cantidad, estado, onEstado, prioridad, on
   return (
     <div className="tsk-bulk" role="region" aria-label={t('tasks.acciones_masivas')}>
       <span className="tsk-bulk-count">
-        <CheckSquare size={13} aria-hidden /> {cantidad} {t('tasks.selected')}
+        <CheckSquare size={14} aria-hidden /> {cantidad} {t('tasks.selected')}
       </span>
       <div className="tsk-bulk-sep" aria-hidden="true" />
       <Select suelto placeholder={false} aria-label={t('tasks.bulk_status_ph')} value={estado} onChange={e => onEstado(e.target.value)}

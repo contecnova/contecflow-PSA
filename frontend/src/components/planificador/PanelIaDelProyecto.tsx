@@ -82,7 +82,7 @@ export default function PanelIaDelProyecto({ projectId }: { projectId: string })
     <div className="plan-stack">
       {s && (
         <div className="plan-kpis">
-          <KpiCard icon={<HeartPulse size={16} />} label={t('planificador.salud')} value={Math.round(s.score)}
+          <KpiCard icon={<HeartPulse />} label={t('planificador.salud')} value={Math.round(s.score)}
             sub={t(`planificador.semaforo_${s.traffic_light}`)}
             danger={COLOR_SEMAFORO[s.traffic_light] === 'danger'} warning={COLOR_SEMAFORO[s.traffic_light] === 'warning'} />
           <KpiCard label={t('planificador.salud_plazo')} value={Math.round(s.schedule_score)} sub={t('planificador.tareas_vencidas', { n: s.overdue_tasks })} />
@@ -92,7 +92,7 @@ export default function PanelIaDelProyecto({ projectId }: { projectId: string })
         </div>
       )}
 
-      <div className="plan-card plan-stack">
+      <div className="ds-card plan-card">
         <h3 className="plan-card__titulo"><Sparkles size={14} />{t('planificador.simulacion')}</h3>
         <div className="plan-form">
           <Input label={t('planificador.sim_retraso')} type="number" min={0} value={sim.delay_days} onChange={e => setSim(x => ({ ...x, delay_days: Number(e.target.value) }))} />
@@ -114,7 +114,7 @@ export default function PanelIaDelProyecto({ projectId }: { projectId: string })
         )}
       </div>
 
-      <div className="plan-card plan-stack">
+      <div className="ds-card plan-card">
         <h3 className="plan-card__titulo"><Brain size={14} />{t('planificador.ia_tareas')}</h3>
         {tareas.length === 0 ? <EmptyState title={t('planificador.sin_tareas_abiertas')} /> : (
           <div className="plan-tabla-scroll">
@@ -132,18 +132,18 @@ export default function PanelIaDelProyecto({ projectId }: { projectId: string })
                           <span className="plan-stack">
                             <span>{t('planificador.ia_horas', { n: e.estimated_hours, c: e.confidence_pct })}</span>
                             <span className="plan-muted">{e.reasoning}</span>
-                            {edita && <Button size="xs" variant="subtle" onClick={() => aplicar.mutate({ id: x.id, cambios: { estimated_hours: e.estimated_hours } })}>{t('planificador.aceptar')}</Button>}
+                            {edita && <Button size="sm" variant="subtle" onClick={() => aplicar.mutate({ id: x.id, cambios: { estimated_hours: e.estimated_hours } })}>{t('planificador.aceptar')}</Button>}
                           </span>
-                        ) : <Button size="xs" variant="subtle" icon={<Brain size={12} />} loading={estimar.isPending && estimar.variables === x.id} onClick={() => estimar.mutate(x.id)}>{t('planificador.estimar')}</Button>}
+                        ) : <Button size="sm" variant="subtle" icon={<Brain />} loading={estimar.isPending && estimar.variables === x.id} onClick={() => estimar.mutate(x.id)}>{t('planificador.estimar')}</Button>}
                       </td>
                       <td>
                         {p ? (
                           <span className="plan-stack">
                             <span>{p.suggested_user_name ?? t('planificador.sin_sugerencia')} {p.suggested_user_id && `· ${Math.round((p.confidence ?? 0) * 100)} %`}</span>
                             <span className="plan-muted">{p.reasoning}</span>
-                            {edita && p.suggested_user_id && <Button size="xs" variant="subtle" onClick={() => aplicar.mutate({ id: x.id, cambios: { assignee_id: p.suggested_user_id! } })}>{t('planificador.asignar')}</Button>}
+                            {edita && p.suggested_user_id && <Button size="sm" variant="subtle" onClick={() => aplicar.mutate({ id: x.id, cambios: { assignee_id: p.suggested_user_id! } })}>{t('planificador.asignar')}</Button>}
                           </span>
-                        ) : <Button size="xs" variant="subtle" icon={<UserCheck size={12} />} loading={sugerir.isPending && sugerir.variables?.id === x.id} onClick={() => sugerir.mutate({ id: x.id, title: x.title, description: x.description })}>{t('planificador.sugerir_persona')}</Button>}
+                        ) : <Button size="sm" variant="subtle" icon={<UserCheck />} loading={sugerir.isPending && sugerir.variables?.id === x.id} onClick={() => sugerir.mutate({ id: x.id, title: x.title, description: x.description })}>{t('planificador.sugerir_persona')}</Button>}
                       </td>
                     </tr>
                   )

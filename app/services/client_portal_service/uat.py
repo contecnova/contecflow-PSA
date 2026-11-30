@@ -79,6 +79,10 @@ def add_test_case(uat_id: str, payload, db: Session) -> dict:
 
 
 def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict:
+    # 29-11-2026 (revisión multitenant, portal): firmar la UAT es aprobar un entregable.
+    if not getattr(current_client, "can_approve_deliverables", True):
+        from app.core.codigos_de_error import error
+        raise error(403, "sin_permiso")
 
     session = db.query(UATSession).options(
         joinedload(UATSession.test_cases)

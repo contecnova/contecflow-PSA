@@ -3,7 +3,6 @@
 Advanced analytics layer focused on:
 - ML forecasting and anomaly signals
 - Third-party connector management (configuration + sync metadata)
-- Report Builder advanced presets
 - Scheduled delivery observability
 
 The service persists Intelligence state in AppSetting JSON blobs scoped by org,
@@ -26,12 +25,9 @@ from app.models.settings import AppSetting
 from app.core import timeutil
 
 logger = logging.getLogger(__name__)
-from app.models.user import User
-from app.services import report_builder_service
 from app.services.scheduled_reports import execute_report_now
 from app.services.scheduled_reports_compat import summarize_scheduled_reports
 
-VISUAL_QUERY_TEMPLATES_KEY_PREFIX = "bi.intelligence.query_builder.templates"
 
 
 def _iso_now() -> str:
@@ -160,29 +156,9 @@ def _month_series(db: Session, organization_id: Optional[str], months_history: i
 
 
 def _linear_regression_forecast(values: list[float], points_ahead: int) -> list[float]:
-    n = len(values)
-    if n == 0:
-        return [0.0 for _ in range(points_ahead)]
-    if n == 1:
-        return [values[0] for _ in range(points_ahead)]
-
-    xs = list(range(n))
-    sum_x = sum(xs)
-    sum_y = sum(values)
-    sum_xx = sum(x * x for x in xs)
-    sum_xy = sum(x * y for x, y in zip(xs, values))  # noqa: B905
-    den = (n * sum_xx - sum_x * sum_x)
-    if den == 0:
-        slope = 0.0
-    else:
-        slope = (n * sum_xy - sum_x * sum_y) / den
-    intercept = (sum_y - slope * sum_x) / n
-
-    out = []
-    for i in range(points_ahead):
-        x = n + i
-        out.append(max(0.0, slope * x + intercept))
-    return out
+    """Tendencia lineal con suelo 0: el cálculo único del motor (F4, `explicar/proyeccion.py`)."""
+    from app.services.analitica.explicar.proyeccion import tendencia
+    return tendencia([float(v or 0) for v in values], points_ahead, minimo=0.0)
 
 
 def _next_month_label(base: str, offset: int) -> str:
@@ -245,30 +221,15 @@ def ml_detect_revenue_anomalies(
     organization_id: Optional[str],
     z_threshold: float = 2.0,
 ) -> dict[str, Any]:
+    # F4 del motor analítico: el z-score es el cálculo único del motor (`explicar/anomalias.py`).
+    from app.services.analitica.explicar.anomalias import puntuaciones_z
     history = _month_series(db, organization_id, months_history=12)
     values = [float(m["revenue"] or 0) for m in history]
     if len(values) < 3:
         return {"generated_at": _iso_now(), "items": [], "threshold": z_threshold}
-
-    mean = sum(values) / len(values)
-    variance = sum((v - mean) ** 2 for v in values) / len(values)
-    std = math.sqrt(variance)
-    if std == 0:
-        return {"generated_at": _iso_now(), "items": [], "threshold": z_threshold}
-
-    items = []
-    for row in history:
-        z = (float(row["revenue"]) - mean) / std
-        if abs(z) >= z_threshold:
-            items.append(
-                {
-                    "month": row["month"],
-                    "revenue": row["revenue"],
-                    "z_score": round(z, 3),
-                    "direction": "up" if z > 0 else "down",
-                    "severity": "critical" if abs(z) >= 3 else "warning",
-                }
-            )
+    items = [{"month": row["month"], "revenue": row["revenue"], "z_score": round(z, 3),
+              "direction": "up" if z > 0 else "down", "severity": "critical" if abs(z) >= 3 else "warning"}
+             for row, z in zip(history, puntuaciones_z(values)) if abs(z) >= z_threshold]  # noqa: B905
 
     return {
         "generated_at": _iso_now(),
@@ -285,188 +246,13 @@ def ml_detect_revenue_anomalies(
 
 
 
-def list_advanced_report_presets() -> list[dict[str, Any]]:
-    return [
-        {
-            "id": "ops_delivery_mix",
-            "name": "Delivery Mix: horas, tickets y margen",
-            "entity": "projects",
-            "columns": ["code", "name", "status", "department", "budget_amount", "billing_type"],
-            "suggested_chart": "stacked_bar",
-        },
-        {
-            "id": "finance_margin_watch",
-            "name": "Margin Watch por proyecto",
-            "entity": "projects",
-            "columns": ["code", "name", "client_name", "budget_amount", "billing_rate", "status"],
-            "suggested_chart": "heatmap",
-        },
-        {
-            "id": "service_capacity_view",
-            "name": "Capacidad de equipo + tickets abiertos",
-            "entity": "users",
-            "columns": ["full_name", "department", "weekly_capacity_hours", "hourly_rate", "is_active"],
-            "suggested_chart": "table",
-        },
-    ]
+# (24-11-2026, cierre de F5) Retirados `list_advanced_report_presets` y `preview_advanced_report`:
+# sus tres presets son informes del generador único (`app/services/analitica/informes.py`).
 
 
-def preview_advanced_report(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    current_user: User,
-    preset_id: str,
-    limit: int = 50,
-) -> dict[str, Any]:
-    preset = next((p for p in list_advanced_report_presets() if p["id"] == preset_id), None)
-    if not preset:
-        raise ValueError("preset_not_found")
-
-    rows = report_builder_service.execute_report(
-        preset["entity"],
-        preset["columns"],
-        filters=[],
-        sort_column=preset["columns"][0],
-        sort_direction="asc",
-        limit=min(max(1, limit), 200),
-        current_user=current_user,
-        db=db,
-    )
-
-    return {
-        "preset": preset,
-        "count": len(rows),
-        "rows": rows,
-    }
-
-
-def get_visual_query_builder_schema(db=None, org_id=None) -> dict[str, Any]:
-    """Expose a no-SQL catalog for visual query builder clients."""
-    return {
-        "entities": report_builder_service.entidades(db, org_id),
-        "operators": report_builder_service.OPERATORS,
-        "groups": report_builder_service.GROUPS,
-    }
-
-
-def preview_visual_query(
-    db: Session,
-    *,
-    current_user: User,
-    entity: str,
-    columns: list[str],
-    filters: list[dict[str, Any]],
-    sort_column: Optional[str] = None,
-    sort_direction: str = "asc",
-    limit: int = 100,
-) -> dict[str, Any]:
-    """Run a visual query-builder request without exposing SQL."""
-    if entity not in report_builder_service.ENTITIES:
-        raise ValueError("entity_not_found")
-
-    selected_columns = columns or list(
-        report_builder_service.ENTITIES.get(entity, {}).get("columns", {}).keys()
-    )
-
-    rows = report_builder_service.execute_report(
-        entity,
-        selected_columns,
-        filters=filters,
-        sort_column=sort_column,
-        sort_direction=sort_direction,
-        limit=min(max(1, limit), 500),
-        current_user=current_user,
-        db=db,
-    )
-
-    return {
-        "entity": entity,
-        "columns": selected_columns,
-        "count": len(rows),
-        "rows": rows,
-        "truncated": len(rows) >= min(max(1, limit), 500),
-    }
-
-
-def _visual_templates_key(user_id: str) -> str:
-    return f"{VISUAL_QUERY_TEMPLATES_KEY_PREFIX}.{user_id}"
-
-
-def list_visual_query_templates(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    user_id: str,
-) -> list[dict[str, Any]]:
-    templates = _get_json(
-        db,
-        _visual_templates_key(user_id),
-        organization_id,
-        default=[],
-    )
-    if not isinstance(templates, list):
-        return []
-    return templates
-
-
-def save_visual_query_template(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    user_id: str,
-    name: str,
-    query: dict[str, Any],
-) -> dict[str, Any]:
-    entity = str(query.get("entity") or "")
-    if entity not in report_builder_service.ENTITIES:
-        raise ValueError("entity_not_found")
-
-    templates = list_visual_query_templates(
-        db,
-        organization_id=organization_id,
-        user_id=user_id,
-    )
-    next_id = max((int(t.get("id", 0)) for t in templates), default=0) + 1
-    item = {
-        "id": next_id,
-        "name": name.strip(),
-        "query": query,
-        "saved_at": _iso_now(),
-    }
-    templates.append(item)
-    _set_json(
-        db,
-        _visual_templates_key(user_id),
-        organization_id,
-        templates,
-        description="BI Intelligence visual query builder templates (JSON)",
-    )
-    return item
-
-
-def delete_visual_query_template(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    user_id: str,
-    template_id: int,
-) -> None:
-    templates = list_visual_query_templates(
-        db,
-        organization_id=organization_id,
-        user_id=user_id,
-    )
-    updated = [t for t in templates if int(t.get("id", -1)) != template_id]
-    if len(updated) == len(templates):
-        raise ValueError("template_not_found")
-    _set_json(
-        db,
-        _visual_templates_key(user_id),
-        organization_id,
-        updated,
-        description="BI Intelligence visual query builder templates (JSON)",
-    )
+# (29-11-2026, F4 del motor analítico) Retirado el constructor visual de consultas (esquema,
+# vista previa y plantillas por persona en `bi.intelligence.query_builder.templates.*`): lo
+# sustituye la consulta gobernada de métricas del motor analítico.
 
 
 def delivery_overview(db: Session, *, organization_id: Optional[str]) -> dict[str, Any]:

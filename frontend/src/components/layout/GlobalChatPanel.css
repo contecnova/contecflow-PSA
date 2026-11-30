@@ -3,14 +3,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   background: var(--surface-2);
 }
 .glchpa-row-2 {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-width: 0;
 }
@@ -24,7 +24,7 @@
 }
 .glchpa-row-3 {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .glchpa-row-4 {
   background: transparent;
@@ -39,10 +39,10 @@
   cursor: pointer;
 }
 .glchpa-row-5 {
-  padding: 10px;
+  padding: var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .glchpa-box-2 {
   position: relative;
@@ -51,7 +51,7 @@
 .glchpa-row-6 {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   width: 36px;
   display: inline-flex;
   align-items: center;
@@ -60,10 +60,10 @@
   cursor: pointer;
 }
 .glchpa-row-7 {
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-end;
   background: var(--surface-2);
 }
@@ -71,42 +71,37 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
 .glchpa-box-3 {
-  padding: 10px;
+  padding: var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   background: var(--surface-2);
 }
 .glchpa-stack-1 {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   max-height: 120px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .glchpa-row-9 {
   width: 100%;
   text-align: left;
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 7px 9px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-2);
   color: var(--text-1);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-sm);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-}
-.glchpa-box-4 {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  padding: 3px 2px;
+  gap: var(--space-2);
 }
 .glchpa-box-5 {
   white-space: nowrap;
@@ -115,22 +110,17 @@
   font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 .glchpa-row-10 {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-}
-.glchpa-box-6 {
-  padding: 12px;
-  color: var(--text-3);
-  font-size: var(--text-xs);
+  gap: var(--space-1-5);
 }
 .glchpa-stack-2 {
   display: flex;
@@ -139,7 +129,7 @@
   min-height: 0;
 }
 .glchpa-row-12 {
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -148,14 +138,14 @@
   text-overflow: ellipsis;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--text-1);
 }
 .glchpa-stack-3 {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px;
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
   background: var(--surface-0);
@@ -171,10 +161,10 @@
   color: var(--text-1);
   border-radius: var(--radius-full);
   height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   cursor: pointer;
   transition: transform .18s ease, opacity .18s ease;
 }
@@ -195,12 +185,11 @@
   text-align: left;
   border: none;
   border-bottom: 1px solid var(--surface-4);
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-sm);
 }
-
 
 /* ── Estilos estaticos extraidos de GlobalChatPanel.tsx (#17) ── */
 .globalch-sx1.globalch-sx1 {
@@ -263,7 +252,7 @@
   z-index: calc(var(--z-mobile-nav) + 15);
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;

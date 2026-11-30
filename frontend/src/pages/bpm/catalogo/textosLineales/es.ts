@@ -50,7 +50,7 @@ const textos: TextosLineales = {
   },
   "multichannel_intake": {
     "name": "Intake Multi-Canal",
-    "description": "Recepción de tickets desde email, chat, portal, móvil. Sin empresa destinataria (dirección o número de ninguna empresa, con varias empresas) el mensaje se ignora y no se abre ticket.",
+    "description": "Recepción de tickets desde email, chat, portal, móvil. Sin empresa destinataria (dirección o número de ninguna empresa, con varias empresas) el mensaje se ignora y no se abre ticket. Una dirección o número declarado por varias empresas va a la única que ha verificado su propiedad; si ninguna, se ignora.",
     "steps": [
       "Mensaje entrante",
       "Identificar empresa destinataria (sin ella, se ignora)",
@@ -151,7 +151,7 @@ const textos: TextosLineales = {
   },
   "kb_authoring": {
     "name": "Creación de Artículos KB",
-    "description": "Ciclo editorial de artículos de la base de conocimiento.",
+    "description": "Ciclo editorial de artículos de la base de conocimiento (también los generados por IA, que nacen en borrador); lo publicado se indexa en el índice común.",
     "steps": [
       "Borrador",
       "Revisión",
@@ -429,7 +429,7 @@ const textos: TextosLineales = {
   },
   "data_governance_review": {
     "name": "Revisión Data Governance",
-    "description": "Aprobación de datasets y políticas de acceso.",
+    "description": "Aprobación de datasets y políticas de acceso. Catalogar y clasificar incluye la sensibilidad de las columnas de la capa semántica del motor analítico (pública, interna, personal, salarial).",
     "steps": [
       "Catalogar",
       "Clasificar",
@@ -440,7 +440,7 @@ const textos: TextosLineales = {
   },
   "portal_conversation": {
     "name": "Conversación del portal (chat y llamadas)",
-    "description": "Chat operador-cliente (conversaciones formales, chat de colaboración y chat en vivo de Soporte): adjuntos validados (contenido, AV/DLP, tipos y tamaño por empresa); llamada o videollamada solo iniciada por el operador, el cliente acepta o rechaza; sin grabación.",
+    "description": "Chat operador-cliente (conversaciones formales, chat de colaboración y chat en vivo de Soporte): adjuntos validados (contenido, AV/DLP, tipos y tamaño por empresa); llamada o videollamada solo iniciada por el operador, el cliente acepta o rechaza; grabación solo si la empresa la permite, la propone el operador y el cliente consiente (puede retirarlo).",
     "steps": [
       "Mensaje del cliente",
       "Validar adjuntos (contenido, AV/DLP)",
@@ -448,7 +448,8 @@ const textos: TextosLineales = {
       "Respuesta del operador",
       "Operador inicia llamada o videollamada",
       "Cliente acepta o rechaza",
-      "Llamada (sin grabación) y cierre",
+      "Consentimiento de grabación del cliente (opcional; retirable)",
+      "Llamada y cierre",
       "Conversación atendida"
     ]
   },
@@ -492,6 +493,134 @@ const textos: TextosLineales = {
       "Informes intermedios",
       "Informe final (1 mes)",
       "Cierre y lecciones"
+    ]
+  },
+  "product_release": {
+    "name": "Versión del producto: revisión independiente → SBOM → firma → despliegue",
+    "description": "Paso a producción de contecflow por versión: otra persona revisa todos los commits, se generan el SBOM y el análisis de dependencias, se firma la etiqueta con su manifiesto y se despliega la etiqueta (sin hooks ni CI).",
+    "steps": [
+      "Cambios en main con prueba general",
+      "Estado de la versión",
+      "Revisión independiente (otra persona)",
+      "SBOM y análisis de dependencias",
+      "Manifiesto y etiqueta firmada",
+      "Despliegue de la etiqueta",
+      "Evidencias en Certificaciones"
+    ]
+  },
+  "bot_identity_link": {
+    "name": "Vincular persona con el bot de Teams",
+    "description": "El bot de Teams reconoce a quien escribe solo por el vínculo de su identidad de Entra ID (tenant + aadObjectId, firmados por Microsoft), nunca por su nombre visible. La persona pide un código de un solo uso en su perfil y lo escribe al bot; sin vínculo, el bot no identifica a nadie y explica cómo vincularse.",
+    "steps": [
+      "Pedir código en el perfil (30 min; solo se guarda su huella)",
+      "Escribir «vincular <código>» al bot",
+      "Comprobar firma de Microsoft, código y tenant de la empresa",
+      "Guardar vínculo tenant + aadObjectId (auditado)",
+      "El bot reconoce por el vínculo (sin él, pide vincular)",
+      "Quitar vínculo (persona, administrador o RGPD)"
+    ]
+  },
+  "superadmin_company_access": {
+    "name": "Acceso del superadmin a los datos de una empresa",
+    "description": "El superadmin de la plataforma solo ve o cambia datos de una empresa tras elegirla con un motivo y una caducidad; su sesión queda filtrada y vigilada como la de cualquier usuario de esa empresa, con su propia identidad. La elección, el cambio y la salida quedan en la auditoría de la empresa y en la de la plataforma, y sus lecturas en un registro agregado por franja que ve la administración de la empresa.",
+    "steps": [
+      "Elegir empresa en el selector (solo superadmin)",
+      "Indicar motivo y duración (con tope)",
+      "Auditar la elección en la empresa y en la plataforma",
+      "Trabajar con la sesión filtrada a esa empresa (identidad propia)",
+      "Registrar lecturas agregadas por franja (SUPERADMIN_READ)",
+      "Salir, cambiar o caducar (auditado)",
+      "Revisión por la administración de la empresa (auditoría e informe de cumplimiento)"
+    ]
+  },
+  "metric_certification": {
+    "name": "Certificación de métricas",
+    "description": "Una métrica del catálogo analítico pasa de propuesta a certificada: ensayo contra los datos, revisión de negocio y certificación por un administrador distinto del autor (separación de funciones). Solo las certificadas responden en las preguntas, los informes y las alertas; se revisan cada cierto tiempo y se retiran si dejan de valer.",
+    "steps": [
+      "Propuesta (autor)",
+      "Ensayo y validación contra los datos",
+      "Revisión de negocio",
+      "Certificación (administrador distinto del autor)",
+      "Publicada en el catálogo",
+      "Revisión periódica",
+      "Retirada (auditada)"
+    ]
+  },
+  "analytics_question_review": {
+    "name": "Revisión de preguntas analíticas",
+    "description": "Una pregunta valorada en negativo, o respondida con confianza frágil, se revisa: se corrige la capa semántica o el catálogo, o se valida como ejemplo del banco de preguntas; después se vigila la deriva de la confianza.",
+    "steps": [
+      "Valoración negativa o confianza frágil",
+      "Triaje",
+      "Corrección del catálogo o ejemplo validado",
+      "Publicado en el banco de ejemplos",
+      "Deriva vigilada"
+    ]
+  },
+  "document_periodic_review": {
+    "name": "Revisión periódica de documento",
+    "description": "Los documentos vigentes cuyo tipo fija una revisión cada N meses se revisan a tiempo: la tarea diaria avisa a su autor cuando vence, quien lo revisa lo marca como revisado (auditado) o sube una versión nueva, que vuelve a pasar por la aprobación del tipo.",
+    "steps": [
+      "Versión vigente con revisión del tipo (meses)",
+      "Aviso al autor al vencer (tarea diaria)",
+      "Revisar el contenido",
+      "Marcar revisado o subir versión nueva",
+      "Aprobación de la versión nueva si el tipo la pide",
+      "Siguiente plazo de revisión"
+    ]
+  },
+  "document_retention_disposition": {
+    "name": "Disposición al fin de la retención",
+    "description": "Cuando vence la retención de un documento (la mayor de su tipo y su carpeta), según el tipo va a la papelera, queda pendiente de decisión de la dirección (eliminar o conservar más días) o se conserva. Lo que coincide con un bloqueo legal no se toca; la papelera se purga pasados los días de la empresa, salvo lo bloqueado.",
+    "steps": [
+      "Retención vencida (tipo y carpeta)",
+      "Comprobar bloqueo legal (también por carpeta)",
+      "Disposición del tipo: papelera, decisión o conservar",
+      "Decisión de la dirección (eliminar o conservar)",
+      "Papelera con restauración",
+      "Purga pasados los días de la empresa (salvo bloqueo)",
+      "Auditoría encadenada de cada paso"
+    ]
+  },
+  "audit_execution": {
+    "name": "Ciclo de una auditoría",
+    "description": "Una auditoría de cualquier tipo (5S, LPA, ISO, proveedor, inspección, certificación…) desde que se planifica hasta que se cierra: se asigna a un auditor independiente del ámbito si el tipo lo exige, se ejecuta con la versión congelada del formulario (en el móvil, también sin conexión), se envía, la revisa otra persona y se cierra con nota y semáforo; nunca como favorable con una no conformidad mayor abierta.",
+    "steps": [
+      "Planificada (plan, programa o a mano)",
+      "Asignada (auditor independiente si el tipo lo exige)",
+      "En curso con la versión congelada del formulario",
+      "Respuestas y evidencias (fotos, firma, ubicación solo si el tipo la pide)",
+      "Enviada (obligatorias y evidencias completas)",
+      "Revisión (otra persona)",
+      "Hallazgos propuestos de cada respuesta que falla",
+      "Cerrada con nota y semáforo (no favorable con NC mayor abierta)"
+    ]
+  },
+  "audit_nonconformity_capa": {
+    "name": "Hallazgo, no conformidad y acción",
+    "description": "Del hallazgo al cierre en cualquier auditoría (generaliza el de Certificaciones): clasificación, contención inmediata, análisis de causa con el método elegido (simple, 5 porqués, Ishikawa, 8D), acción correctiva o preventiva que nace como tarea, verificación de eficacia por otra persona pasado el plazo y cierre por quien no corrigió; o destino a riesgo o idea de mejora.",
+    "steps": [
+      "Hallazgo registrado y clasificado",
+      "Contención o corrección en el sitio",
+      "Análisis de causa (simple, 5 porqués, Ishikawa, 8D)",
+      "Acción correctiva o preventiva (tarea)",
+      "Acción hecha",
+      "Verificación de eficacia (otra persona, pasado el plazo)",
+      "Destino: acción, riesgo o mejora",
+      "Cierre (no quien corrigió)"
+    ]
+  },
+  "audit_template_publication": {
+    "name": "Publicación de una plantilla de formulario",
+    "description": "Una plantilla de formulario (auditorías y, más adelante, el resto de formularios) pasa de borrador a publicada: se diseña en el constructor, se traduce, se valida entera y la publica una persona (otra distinta si la empresa separa diseño y publicación). La versión publicada queda congelada con su huella y es la que usan las auditorías nuevas; para cambiarla se abre una versión nueva y se compara con la anterior, que se conserva.",
+    "steps": [
+      "Borrador (nuevo, duplicado, importado o generado desde una norma)",
+      "Constructor: secciones, preguntas, lógica, pesos y evidencias",
+      "Traducción de los textos a los idiomas de la versión (la revisa una persona)",
+      "Validación completa (tipos, lógica sin ciclos, pesos, textos)",
+      "Publicación (otra persona si la empresa separa diseño y publicación)",
+      "Versión congelada con huella SHA-256 y vigente",
+      "Cambios en una versión nueva, con diferencias; la anterior se conserva"
     ]
   }
 }

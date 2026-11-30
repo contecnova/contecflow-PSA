@@ -13,7 +13,7 @@
 
 .pcl-row {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -21,7 +21,7 @@
 .pcl-row-2 {
   width: 64px;
   height: 64px;
-  border-radius: 16px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(135deg, var(--accent), var(--purple));
   display: flex;
   align-items: center;
@@ -39,9 +39,9 @@
 
 .pcl-row-3 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   border-bottom: 1px solid var(--surface-4);
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
 }
 
@@ -49,42 +49,39 @@
 .pcl-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .pcl-box {
-  margin-top: 22px;
-  padding-top: 18px;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
   border-top: 1px solid var(--surface-4);
 }
 
 .pcl-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .pcl-row-4 {
   display: flex;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 14px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
 }
 
 .pcl-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .pcl-btn {
   text-align: left;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   border: var(--pcl-btn-border);
   background: var(--pcl-btn-background);
@@ -96,27 +93,27 @@
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--pcl-text-sm-strong-color);
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 
 .pcl-text {
-  margin-right: 6px;
+  margin-right: var(--space-1-5);
   display: inline-flex;
   vertical-align: -2px;
 }
 
 .pcl-text-2 {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .pcl-row-5 {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .pcl-text-muted-xs {
-  margin-top: 14px;
+  margin-top: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-3);
   line-height: 1.6;
@@ -124,5 +121,5 @@
 
 /* ── Estilos estaticos extraidos de PortalClientePage.tsx (#17) ── */
 .portalcl-sx4 {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-5);
 }

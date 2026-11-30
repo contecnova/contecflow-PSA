@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Card, IconButton, Input, Spinner } from '../../components/ui'
+import { AvisoDeConfiguracion, Button, Card, IconButton, Input, Spinner, EmptyState } from '../../components/ui'
 import SeccionDeAjustes from '../settings-sections/SeccionDeAjustes'
 import { Catalogo } from '../settings/CatalogosDeClave'
 import { confirmar } from '../../context/ConfirmContext'
@@ -53,9 +53,9 @@ function PlantillasDeContrato() {
     <SeccionDeAjustes icon={<FileText size={18} />} title={t('proveedores.plantillas')} description={t('proveedores.plantillas_d')}>
       <div className="prv-barra">
         <span />
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('proveedores.nueva_plantilla')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setEditando('nueva')}>{t('proveedores.nueva_plantilla')}</Button>
       </div>
-      {isLoading ? <Spinner /> : plantillas.length === 0 ? <p className="u-text2-sm">{t('proveedores.sin_plantillas')}</p> : (
+      {isLoading ? <Spinner /> : plantillas.length === 0 ? <EmptyState compacto title={t('proveedores.sin_plantillas')} /> : (
         <div className="u-stack-8">
           {plantillas.map(p => (
             <Card key={p.id} className="prv-bloque">
@@ -65,10 +65,10 @@ function PlantillasDeContrato() {
                   <div className="prv-sub">{[etiquetaDe(t, 'contrato_tipo_', p.contract_type), p.modes.map(m => etiquetaDe(t, 'modo_', m)).join(', ')].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="u-row-6">
-                  <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={() => setLinea({ contrato: p.id, linea: null })}>{t('proveedores.nueva_linea')}</Button>
-                  <IconButton variante="caja" onClick={() => setEditando(p)} ariaLabel={t('proveedores.editar_plantilla')} title={t('proveedores.editar_plantilla')}><Pencil size={14} aria-hidden /></IconButton>
+                  <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setLinea({ contrato: p.id, linea: null })}>{t('proveedores.nueva_linea')}</Button>
+                  <IconButton variante="caja" onClick={() => setEditando(p)} ariaLabel={t('proveedores.editar_plantilla')} title={t('proveedores.editar_plantilla')}><Pencil aria-hidden /></IconButton>
                   <IconButton variante="caja" tono="peligro" onClick={async () => { if (await confirmar({ message: t('proveedores.borrar_plantilla_confirmar', { titulo: p.title }), danger: true })) borrar.mutate(p.id) }}
-                    ariaLabel={t('proveedores.borrar_plantilla')} title={t('proveedores.borrar_plantilla')}><Trash2 size={14} aria-hidden /></IconButton>
+                    ariaLabel={t('proveedores.borrar_plantilla')} title={t('proveedores.borrar_plantilla')}><Trash2 aria-hidden /></IconButton>
                 </div>
               </div>
               <ListaDeLineas contrato={p} editable onEditar={l => setLinea({ contrato: p.id, linea: l })} />

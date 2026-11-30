@@ -23,7 +23,7 @@ import {
   FileDown,
 } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
-import { extractErr } from '../../utils/helpers'
+import { downloadBlob, extractErr } from '../../utils/helpers'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import {
   type Campaign,
@@ -141,8 +141,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
       title={<span className="performance-reviews-page-e7">
         <Target size={16} /> {traducir('performancereviews.nueva_campana_360')}
       </span>}
-      subtitle={t('pagina_perf.ciclo', { name: cycle.name })}
-      width={680}>
+      subtitle={t('pagina_perf.ciclo', { name: cycle.name })}>
       <div className="ds-stack perf-box-2">
         {/* Subject */}
         <Select label={t('pagina_perf.persona_evaluada')} placeholder={false} id={`${idCampo}-1`} value={subjectId}
@@ -169,7 +168,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Manager */}
             <div className="ds-field">
               <label id={`${idCampo}-manager-et`} htmlFor={`${idCampo}-manager`} className="ds-field__label">
-                <Crown size={11} className="perf-box-38" />{' '}{t('pagina_perf.manager')}
+                <Crown size={12} className="perf-box-38" />{' '}{t('pagina_perf.manager')}
               </label>
               {managerData?.reason_blocked ? (
                 <div className="performance-reviews-page-e11">
@@ -188,7 +187,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Peers */}
             <div className="ds-field">
               <label className="ds-field__label">
-                <UsersIcon size={11} className="perf-box-38" />{' '}{t('pagina_perf.pares')}
+                <UsersIcon size={12} className="perf-box-38" />{' '}{t('pagina_perf.pares')}
                 <span className="ds-muted perf-label-4">
                   {t('pagina_perf.pares_seleccionados', { n: peerIds.length, total: peerOptions.length })}
                 </span>
@@ -197,11 +196,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                 <div className="performance-reviews-page-e11">
                   <AlertCircle size={12} /> {t(claveDeBloqueo('peer'))}
                 </div>
-              ) : peerOptions.length === 0 ? (
-                <div className="ds-muted u-xs">
-                  {traducir('performancereviews.sin_pares_elegibles')}
-                </div>
-              ) : (
+              ) : peerOptions.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_pares_elegibles')} /> : (
                 <div className="ds-row-wrap perf-box-8">
                   {peerOptions.map(u => {
                     const sel = peerIds.includes(u.id)
@@ -220,7 +215,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Upward */}
             <div className="ds-field">
               <label className="ds-field__label">
-                <ArrowUp size={11} className="perf-box-38" />{' '}{t('pagina_perf.reportes_directos_upward')}
+                <ArrowUp size={12} className="perf-box-38" />{' '}{t('pagina_perf.reportes_directos_upward')}
                 <span className="ds-muted perf-label-4">
                   ({upwardIds.length}/{upwardOptions.length})
                 </span>
@@ -229,11 +224,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                 <div className="perf-row-5">
                   <AlertCircle size={12} /> {t(claveDeBloqueo('upward'))}
                 </div>
-              ) : upwardOptions.length === 0 ? (
-                <div className="ds-muted u-xs">
-                  {traducir('performancereviews.sin_reportes_directos')}
-                </div>
-              ) : (
+              ) : upwardOptions.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_reportes_directos')} /> : (
                 <div className="ds-row-wrap perf-box-8">
                   {upwardOptions.map(u => {
                     const sel = upwardIds.includes(u.id)
@@ -250,7 +241,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
 
             {/* Anonimización */}
             <div className="ds-field">
-              <Input label={<><Lock size={11} className="perf-box-38" />{traducir('performancereviews.umbral_de_anonimizacion')}</>} id={`${idCampo}-2`} type="number" min={1} max={20} value={threshold} onChange={e => setThreshold(e.target.value)} />
+              <Input label={<><Lock size={12} className="perf-box-38" />{traducir('performancereviews.umbral_de_anonimizacion')}</>} id={`${idCampo}-2`} type="number" min={1} max={20} value={threshold} onChange={e => setThreshold(e.target.value)} />
               <div className="ds-field__hint">
                 {traducir('performancereviews.cuando_un_grupo_pares_upward_tenga_menos')}
               </div>
@@ -265,7 +256,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
           <div className="perf-row-6">
             <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
             <Button onClick={() => create()} disabled={!canCreate} loading={isPending}>
-              <Target size={13} /> {traducir('performancereviews.crear_campana_360')}
+              <Target /> {traducir('performancereviews.crear_campana_360')}
             </Button>
           </div>
         </div>
@@ -290,15 +281,8 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
     try {
       const res = await performanceApi.campaignDashboardPdf(campaignId)
       const blob = new Blob([res.data], { type: 'application/pdf' })
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
       const name = data?.campaign?.subject_name?.replace(/\s+/g, '_') || 'subject'
-      a.download = `360_${name}_${campaignId.slice(0, 8)}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      downloadBlob(blob, `360_${name}_${campaignId.slice(0, 8)}.pdf`)
     } catch (e) {
       toast.error(extractErr(e, t('pagina_perf.error_al_descargar_pdf')))
     }
@@ -306,7 +290,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
 
   if (isLoading || !data) {
     return (
-      <Modal open onClose={onClose} title={t('pagina_perf.dashboard_360')} width={760}>
+      <Modal open onClose={onClose} title={t('pagina_perf.dashboard_360')} size="lg">
         <Spinner />
       </Modal>
     )
@@ -329,8 +313,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
       title={<span className="performance-reviews-page-e7">
         <BarChart3 size={16} />{' '}{t('pagina_perf.dashboard_360_2')}{' '}{c.subject_name}
       </span>}
-      subtitle={t('pagina_perf.respuestas_umbral', { enviadas: data.total_submitted, total: data.total_assigned, umbral: data.anonymity_threshold })}
-      width={760}>
+      subtitle={t('pagina_perf.respuestas_umbral', { enviadas: data.total_submitted, total: data.total_assigned, umbral: data.anonymity_threshold })} size="lg">
       <div className="ds-stack perf-box-2">
         {/* Resumen por grupo */}
         <div className="ds-grid-cards perf-box-10">
@@ -346,7 +329,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
                 </div>
                 {g.anonymized && (
                   <div className="perf-row-7">
-                    <Lock size={9} />{' '}{t('pagina_perf.anonimizado')}
+                    <Lock size={12} />{' '}{t('pagina_perf.anonimizado')}
                   </div>
                 )}
               </div>
@@ -436,15 +419,11 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
                         <Icon size={11} /> {label}
                         {g.anonymized && (
                           <span className="perf-row-8">
-                            <Lock size={9} />{' '}{t('pagina_perf.oculto_umbral', { n: g.count, umbral: data.anonymity_threshold })}
+                            <Lock size={12} />{' '}{t('pagina_perf.oculto_umbral', { n: g.count, umbral: data.anonymity_threshold })}
                           </span>
                         )}
                       </div>
-                      {!g.anonymized && items.length === 0 && (
-                        <div className="ds-muted perf-box-18">
-                          {traducir('performancereviews.sin_respuestas')}
-                        </div>
-                      )}
+                      {!g.anonymized && items.length === 0 && <EmptyState compacto title={traducir('performancereviews.sin_respuestas')} />}
                       {!g.anonymized && items.map((it, idx: number) => (
                         <div key={idx} className="perf-box-19">
                           {String(it.text)}
@@ -462,14 +441,14 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
           <div className="perf-row-6">
             <Button variant="secondary"
               onClick={() => onOpenHistory?.(c.subject_id, c.subject_name)}>
-              <TrendingUp size={13} /> {traducir('performancereviews.ver_evolucion_historica')}
+              <TrendingUp /> {traducir('performancereviews.ver_evolucion_historica')}
             </Button>
             <Button variant="secondary" onClick={downloadPdf}>
-              <FileDown size={13} />{' '}{t('pagina_perf.descargar_pdf')}
+              <FileDown />{' '}{t('pagina_perf.descargar_pdf')}
             </Button>
           </div>
           <Button variant="secondary" onClick={onClose}>
-            <X size={13} />{' '}{t('pagina_perf.cerrar')}
+            <X />{' '}{t('pagina_perf.cerrar')}
           </Button>
         </div>
       </div>
@@ -508,10 +487,9 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
       title={<span className="performance-reviews-page-e7">
         <TrendingUp size={16} /> {traducir('performancereviews.evolucion_360')} {subjectName || data?.subject_name}
       </span>}
-      subtitle={t('pagina_perf.campanas_con_respuestas', { length: series.length })}
-      width={780}>
+      subtitle={t('pagina_perf.campanas_con_respuestas', { length: series.length })} size="lg">
       {isLoading ? <Spinner /> : series.length === 0 ? (
-        <EmptyState icon={<History size={28} />}
+        <EmptyState icon={<History />}
           title={traducir('performancereviews.sin_historico_aun')}
           description={t('pagina_perf.cuando_se_cierren_campanas_con_respuestas')} />
       ) : (
@@ -572,7 +550,7 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
       )}
       <div className="perf-row-11">
         <Button variant="secondary" onClick={onClose}>
-          <X size={13} />{' '}{t('pagina_perf.cerrar')}
+          <X />{' '}{t('pagina_perf.cerrar')}
         </Button>
       </div>
     </Modal>
@@ -599,16 +577,12 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
         {cycle.status !== 'closed' && (
           <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
             <Button size="sm" onClick={() => onCreate(cycle)} disabled={!isManager}>
-              <Plus size={11} /> {traducir('performancereviews.nueva_campana')}
+              <Plus /> {traducir('performancereviews.nueva_campana')}
             </Button>
           </span>
         )}
       </div>
-      {isLoading ? <Spinner /> : campaigns.length === 0 ? (
-        <div className="ds-muted u-sm">
-          {traducir('performancereviews.sin_campanas_una_campana_agrupa_autoevaluacion_manager')}
-        </div>
-      ) : (
+      {isLoading ? <Spinner /> : campaigns.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_campanas_una_campana_agrupa_autoevaluacion_manager')} /> : (
         <div className="ds-stack-sm">
           {campaigns.map(camp => {
             const total = camp.total_reviewers || 0
@@ -616,7 +590,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
             const pct = total ? Math.round((submitted / total) * 100) : 0
             return (
               // Auditoría 2026-08 (P1-6): fila clicable sin vía de teclado.
-              <div key={camp.id} className="ds-row-between performance-reviews-page-e6"
+              <div key={camp.id} className="ds-row-between ds-card ds-card--inset performance-reviews-page-e6"
                 role="button"
                 tabIndex={0}
                 aria-label={t('pagina_perf.abrir_campana_de', { subject_name: camp.subject_name })}
@@ -637,7 +611,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                   </div>
                 </div>
                 <div className="perf-row-12">
-                  <BarChart3 size={13} />
+                  <BarChart3 size={14} />
                   <span className="perf-label-9">{t('pagina_perf.dashboard')}</span>
                 </div>
               </div>

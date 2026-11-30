@@ -1,18 +1,18 @@
 /* PortalAdvancedSections.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 .poadse-row-1 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   align-items: center;
 }
 .poadse-row-2 {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   background: var(--accent-muted);
   border: 1px solid var(--accent-border, color-mix(in srgb, var(--accent) 25%, transparent));
-  border-radius: 8px;
-  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
   color: var(--accent);
   text-decoration: none;
   font-size: var(--text-sm);
@@ -21,28 +21,28 @@
 .poadse-row-3 {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 .poadse-box-1 {
   font-size: var(--text-md-em);
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 .poadse-box-2 {
   font-size: var(--text-sm);
   font-weight: 700;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .poadse-box-3 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .poadse-txt-1 {
   font-size: var(--text-sm);
@@ -52,30 +52,25 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .poadse-box-4 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin: 4px 0 0;
-}
-.poadse-box-5 {
-  color: var(--text-3);
-  padding: 40px;
-  text-align: center;
+  margin: var(--space-1) 0 0;
 }
 .poadse-row-5 {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .poadse-row-6 {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1-5);
 }
 .poadse-txt-2 {
   font-size: var(--text-md-em);
@@ -84,48 +79,44 @@
 .poadse-box-6 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .poadse-row-7 {
   font-size: var(--text-xs);
   color: var(--text-3);
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .poadse-row-8 {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 8px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
   flex-wrap: wrap;
 }
 .poadse-row-9 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   flex-wrap: wrap;
 }
 .poadse-row-10 {
   display: flex;
-  gap: 14px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .poadse-box-7 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   line-height: 1.55;
 }
 .poadse-box-8 {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 .poadse-box-9 {
   font-size: var(--text-xs);
@@ -133,15 +124,15 @@
   color: var(--text-2);
 
   letter-spacing: 0.06em;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .poadse-box-10 {
   font-size: var(--text-sm);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 .poadse-row-11 {
   display: flex;
-  gap: 14px;
+  gap: var(--space-4);
   font-size: var(--text-xs);
   flex-wrap: wrap;
 }
@@ -150,91 +141,73 @@
   font-weight: 700;
 }
 .poadse-row-12 {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .poadse-box-11 {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--text-xs);
   color: var(--success);
 }
 .poadse-box-12 {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--text-xs);
   color: var(--danger);
 }
 .poadse-row-13 {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .poadse-stack-1 {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .poadse-row-14 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   border-bottom: 1px solid var(--surface-4);
-  margin-bottom: 16px;
-}
-.poadse-box-13 {
-  padding: 30px;
-  color: var(--text-3);
-  text-align: center;
+  margin-bottom: var(--space-4);
 }
 .poadse-grid-1 {
   display: grid;
   grid-template-columns: 260px 1fr;
-  gap: 14px;
+  gap: var(--space-4);
   height: 60vh;
   min-height: 420px;
 }
 .poadse-box-14 {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 18px;
+  padding: var(--space-4) var(--space-5);
 }
 .poadse-txt-4 {
   font-size: var(--text-sm);
   white-space: pre-wrap;
 }
 .poadse-row-15 {
-  padding: 12px;
+  padding: var(--space-3);
   border-top: 1px solid var(--surface-4);
   display: flex;
-  gap: 8px;
-}
-.poadse-box-15 {
-  flex: 1;
-  resize: none;
-  min-width: 0;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 8px 10px;
-  color: var(--text-1);
-  font-size: var(--text-sm);
-  outline: none;
-  font-family: inherit;
+  gap: var(--space-2);
 }
 .poadse-row-16 {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .poadse-row-17 {
   font-size: var(--text-xs);
   color: var(--text-3);
   display: flex;
-  gap: 12px;
-  margin-top: 4px;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
 }
 .poadse-txt-5 {
   text-align: right;
@@ -247,22 +220,22 @@
 .poadse-box-16 {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 .poadse-row-18 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   justify-content: flex-end;
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 .poadse-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 .poadse-row-19 {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-start;
 }
 .poadse-stack-2 {
@@ -272,7 +245,7 @@
   flex-shrink: 0;
 }
 .poadse-box-17 {
-  padding-top: 4px;
+  padding-top: var(--space-1);
   flex: 1;
   min-width: 0;
 }
@@ -280,17 +253,14 @@
   font-size: var(--text-xs);
   color: var(--text-3);
   display: flex;
-  gap: 10px;
-  margin-top: 2px;
+  gap: var(--space-3);
+  margin-top: var(--space-0-5);
 }
 .poadse-row-21 {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
+  gap: var(--space-3);
 }
 .poadse-box-18 {
   font-size: var(--text-sm);
@@ -302,12 +272,12 @@
 .poadse-row-22 {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-4);
 }
 .poadse-row-23 {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   background: var(--accent-muted);
   color: var(--accent);
@@ -317,7 +287,7 @@
 }
 .poadse-row-24 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -325,11 +295,11 @@
 .poadse-row-25 {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-1-5) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -343,64 +313,60 @@
 .poadse-box-19 {
   font-size: var(--text-xl-em);
   font-weight: 800;
-  margin: 20px 0 10px;
+  margin: var(--space-5) 0 var(--space-3);
 }
 .poadse-box-20 {
   font-size: var(--text-lg-em);
   font-weight: 700;
-  margin: 18px 0 8px;
+  margin: var(--space-5) 0 var(--space-2);
   color: var(--accent);
 }
 .poadse-box-21 {
   font-size: var(--text-md-em);
   font-weight: 700;
-  margin: 14px 0 6px;
+  margin: var(--space-4) 0 var(--space-1-5);
 }
 .poadse-sp-1 {
-  margin-left: 20px;
-  margin-bottom: 4px;
+  margin-left: var(--space-5);
+  margin-bottom: var(--space-1);
 }
 .poadse-box-22 {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 12px 16px;
   font-size: var(--text-sm);
   overflow: auto;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .poadse-box-23 {
   background: var(--accent-muted);
   border: 1px solid var(--accent-border, color-mix(in srgb, var(--accent) 25%, transparent));
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .poadse-box-24 {
   border: none;
   border-top: 1px solid var(--surface-4);
-  margin: 16px 0;
+  margin: var(--space-4) 0;
 }
 .poadse-box-25 {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 .poadse-row-26 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   border-bottom: 1px solid var(--surface-4);
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 .poadse-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .poadse-row-27 {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--accent-muted);
   color: var(--accent);
   display: flex;
@@ -409,24 +375,24 @@
   flex-shrink: 0;
 }
 .poadse-box-26 {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
   position: relative;
 }
 .poadse-row-28 {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1-5);
 }
 .poadse-box-27 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .poadse-row-29 {
   flex: 1;
-  padding: 10px;
+  padding: var(--space-3);
   font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
@@ -434,17 +400,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .poadse-row-30 {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
 }
 .poadse-box-28 {
   background: transparent;
   border: none;
-  padding: 9px 14px;
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-sm);
@@ -453,13 +419,13 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   border: none;
   font-family: inherit;
   cursor: pointer;
   font-size: var(--text-sm);
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 .poadse-row-31 {
   width: 28px;
@@ -475,7 +441,7 @@
   width: 2px;
   flex: 1;
   min-height: 18px;
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 .poadse-txt-8 {
   font-size: var(--text-sm);
@@ -484,10 +450,10 @@
 
 /* ── Estilos estaticos extraidos de PortalAdvancedSections.tsx (#17) ── */
 .portalad-sx1 {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .portalad-sx2.portalad-sx2 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .portalad-sx3 {
   color: var(--accent);
@@ -561,7 +527,7 @@
 .poadse-con-icono {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 .poadse-con-icono > svg {
@@ -576,5 +542,5 @@ div.poadse-con-icono {
   align-items: flex-start;
 }
 div.poadse-con-icono > svg {
-  margin-top: 3px;
+  margin-top: var(--space-1);
 }

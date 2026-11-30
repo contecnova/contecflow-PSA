@@ -18,7 +18,7 @@ import type {
   DestinatarioDeAviso, ModoDePeticion, PeriodoDeSaldo, PlazoDesde, ReglasDeBolsa, RequisitoDocumental, Saldo, TipoDeAusencia,
   TipoDeAusenciaIn, TipoDeDocumento,
 } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, Pulsable, IconButton , useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Select, Pulsable, IconButton, useErroresDeCampo, Input, StatusBadge } from '../../ui'
 import { confirmar } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
 import { SelectorDeEntidad, useOpciones } from '../../politicas/comun'
@@ -58,30 +58,30 @@ export default function EditorDeTipos() {
     <section aria-labelledby="ausadm-tipos-titulo">
       <div className="ausadm-cabecera">
         <h2 id="ausadm-tipos-titulo" className="ausadm-titulo">{ta('tipos_titulo')}</h2>
-        <Button icon={<Plus size={14} />} onClick={() => setAbierto({ id: null, datos: tipoNuevo() })}>{ta('nuevo_tipo')}</Button>
+        <Button icon={<Plus />} onClick={() => setAbierto({ id: null, datos: tipoNuevo() })}>{ta('nuevo_tipo')}</Button>
       </div>
       <p className="ausadm-ayuda">{ta('tipos_ayuda')}</p>
       {tipos.length === 0
-        ? <EmptyState svgIcon={<Umbrella size={26} />} title={ta('sin_tipos')} ctaLabel={ta('nuevo_tipo')}
+        ? <EmptyState svgIcon={<Umbrella />} title={ta('sin_tipos')} ctaLabel={ta('nuevo_tipo')}
             onCta={() => setAbierto({ id: null, datos: tipoNuevo() })} />
         : (
           <ul className="ausadm-lista">
             {tipos.map(t => (
               <li key={t.id}>
-                <Pulsable className={`ausadm-item${t.activo ? '' : ' ausadm-item--inactivo'}`}
+                <Pulsable className={`ds-card ds-card--compacto ausadm-item${t.activo ? '' : ' ausadm-item--inactivo'}`}
                   onClick={() => setAbierto({ id: t.id, datos: aEntrada(t) })}>
                   <Muestra color={t.color} className="ausadm-muestra--icono"><IconoDeAusencia icono={t.icono} /></Muestra>
                   <span className="ausadm-item-nombre">{nombreEn(t, lang)} <span className="ausadm-ayuda">({t.clave})</span></span>
                   <span className="ausadm-chips">
-                    {t.descuenta_saldo && <span className="ausadm-chip">{ta(`saldo_${t.saldo}`)}</span>}
-                    <span className="ausadm-chip">{ta(`unidad_${t.unidad}`)}</span>
-                    {(t.modos ?? []).map(m => <span key={m} className="ausadm-chip">{ta(`modo_${m}`)}</span>)}
-                    {t.retribuido === false && <span className="ausadm-chip">{ta('no_retribuido')}</span>}
-                    <span className="ausadm-chip">{ta(`visibilidad_${t.visibilidad}`)}</span>
-                    {t.datos_especiales && <span className="ausadm-chip ausadm-chip--aviso">{ta('datos_especiales_corto')}</span>}
-                    {t.requisitos.length > 0 && <span className="ausadm-chip">{ta('n_documentos', { n: t.requisitos.length })}</span>}
-                    {t.de_sistema && <span className="ausadm-chip">{ta('de_sistema')}</span>}
-                    {!t.activo && <span className="ausadm-chip">{ta('inactivo')}</span>}
+                    {t.descuenta_saldo && <StatusBadge caps={false}>{ta(`saldo_${t.saldo}`)}</StatusBadge>}
+                    <StatusBadge caps={false}>{ta(`unidad_${t.unidad}`)}</StatusBadge>
+                    {(t.modos ?? []).map(m => <StatusBadge key={m} caps={false}>{ta(`modo_${m}`)}</StatusBadge>)}
+                    {t.retribuido === false && <StatusBadge caps={false}>{ta('no_retribuido')}</StatusBadge>}
+                    <StatusBadge caps={false}>{ta(`visibilidad_${t.visibilidad}`)}</StatusBadge>
+                    {t.datos_especiales && <StatusBadge kind="warning" caps={false}>{ta('datos_especiales_corto')}</StatusBadge>}
+                    {t.requisitos.length > 0 && <StatusBadge caps={false}>{ta('n_documentos', { n: t.requisitos.length })}</StatusBadge>}
+                    {t.de_sistema && <StatusBadge caps={false}>{ta('de_sistema')}</StatusBadge>}
+                    {!t.activo && <StatusBadge caps={false}>{ta('inactivo')}</StatusBadge>}
                   </span>
                 </Pulsable>
               </li>
@@ -260,13 +260,13 @@ function FormularioDeTipo({ id, inicial, deSistema, onCerrar }: {
         </fieldset>
         <Requisitos valor={d.requisitos} documentos={documentos.data ?? []} onChange={requisitos => cambiar({ requisitos })} />
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
-        <div className="ausadm-acciones">
-          {id && <Button variant="danger" icon={<Trash2 size={14} />} loading={borrar.isPending}
+        <PieDeModal>
+          {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
             onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_tipo_confirmar') })) borrar.mutate() }}>
             {ta('borrar')}</Button>}
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )
@@ -283,7 +283,7 @@ function ReglasDeLaBolsa({ valor, onChange }: { valor: ReglasDeBolsa; onChange: 
     <Input label={ta(`bolsa_${clave}`)} aria-label={ta(`bolsa_${clave}`)} type="number" min={0} step="0.5" value={valor[clave] ?? ''} placeholder={ta('sin_tope')} onChange={e => poner({ [clave]: numOpcional(e.target.value) } as Partial<ReglasDeBolsa>)} />
   )
   return (
-    <div className="ausadm-tarjeta" role="group" aria-label={ta('bolsa_reglas')}>
+    <div className="ds-card ds-card--compacto ausadm-tarjeta" role="group" aria-label={ta('bolsa_reglas')}>
       <span className="ausadm-etiqueta">{ta('bolsa_reglas')}</span>
       <span className="ausadm-ayuda">{ta('bolsa_reglas_ayuda')}</span>
       <div className="ausadm-grid-3">
@@ -314,16 +314,16 @@ function Requisitos({ valor, documentos, onChange }: {
   return (
     <fieldset className="ds-grupo-opciones ausadm-fieldset">
       <legend className="ausadm-etiqueta">{ta('documentos_que_pide')}</legend>
-      {valor.length === 0 && <p className="ausadm-ayuda">{ta('sin_requisitos')}</p>}
+      {valor.length === 0 && <EmptyState compacto title={ta('sin_requisitos')} />}
       {valor.map((r, i) => (
-        <div key={i} className="ausadm-tarjeta" role="group" aria-label={ta('requisito_n', { n: i + 1 })}>
+        <div key={i} className="ds-card ds-card--compacto ausadm-tarjeta" role="group" aria-label={ta('requisito_n', { n: i + 1 })}>
           <div className="ausadm-fila">
             <Select suelto className="ausadm-campo" aria-label={ta('tipo_de_documento')} value={r.tipo_de_documento_id}
               onChange={e => cambiar(i, { tipo_de_documento_id: e.target.value })} placeholder={ta('elige')}>
               {documentos.map(dd => <option key={dd.id} value={dd.id}>{nombreEn(dd, lang)}</option>)}
             </Select>
             <Casilla etiqueta={ta('obligatorio')} valor={r.obligatorio} onChange={v => cambiar(i, { obligatorio: v })} />
-            <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} title={ta('quitar')}
+            <Button size="sm" variant="ghost" icon={<Trash2 />} title={ta('quitar')}
               onClick={() => onChange(valor.filter((_, j) => j !== i))}><span className="u-sr-only">{ta('quitar')}</span></Button>
           </div>
           <div className="ausadm-fila">
@@ -355,9 +355,9 @@ function Requisitos({ valor, documentos, onChange }: {
           </div>
         </div>
       ))}
-      <Button size="xs" variant="secondary" icon={<Plus size={13} />} disabled={!documentos.length}
+      <Button size="sm" variant="secondary" icon={<Plus />} disabled={!documentos.length}
         onClick={() => onChange([...valor, nuevo()])}>{ta('anadir_documento')}</Button>
-      {!documentos.length && <p className="ausadm-ayuda">{ta('crea_tipos_de_documento')}</p>}
+      {!documentos.length && <EmptyState compacto title={ta('crea_tipos_de_documento')} />}
     </fieldset>
   )
 }
@@ -377,11 +377,11 @@ export function Destinatarios({ valor, onChange }: { valor: DestinatarioDeAviso[
           </Select>
           {d.tipo in CLASE && <SelectorDeEntidad clase={CLASE[d.tipo as keyof typeof CLASE]} valor={d.valor} opciones={opciones}
             onChange={v => cambiar(i, { ...d, valor: v })} etiqueta={t(`pol.dest_${d.tipo}`)} />}
-          <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} title={ta('quitar')}
+          <Button size="sm" variant="ghost" icon={<Trash2 />} title={ta('quitar')}
             onClick={() => onChange(valor.filter((_, j) => j !== i))}><span className="u-sr-only">{ta('quitar')}</span></Button>
         </span>
       ))}
-      <Button size="xs" variant="ghost" icon={<Plus size={13} />} onClick={() => onChange([...valor, { tipo: 'rol', valor: 'hr' }])}>
+      <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => onChange([...valor, { tipo: 'rol', valor: 'hr' }])}>
         {ta('anadir_destinatario')}</Button>
     </div>
   )

@@ -6,7 +6,7 @@ import { useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Button, IconButton, Input, Select, Spinner, Switch } from '../../components/ui'
 import { Check, Settings, Lock } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -67,7 +67,7 @@ export function GeneralSection() {
       </div>
       <div className="set-acciones">
         <span className="u-text2-sm">{t('ajustes.general_nombre_en_marca')} <Link to="/settings/branding" className="set-enlace">{t('settings_page.tab_branding')}</Link></span>
-        <Button icon={<Check size={14} />} disabled={cambiados.length === 0} loading={isPending} onClick={() => guardar()}>{t('common.save')}</Button>
+        <Button icon={<Check />} disabled={cambiados.length === 0} loading={isPending} onClick={() => guardar()}>{t('common.save')}</Button>
       </div>
     </SeccionDeAjustes>
   )
@@ -100,7 +100,7 @@ export function SessionSecuritySection() {
       <div className="set-session">
 
         {/* Toggle idle timeout */}
-        <div className="set-panel set-panel--row">
+        <div className="ds-card set-panel set-panel--row">
           <div>
             <div className="set-panel-title">
               {t('settings.cierre_de_sesion_por_inactividad')}
@@ -114,7 +114,7 @@ export function SessionSecuritySection() {
         </div>
 
         {/* Timeout duration selector */}
-        <div className={`set-panel${idleEnabled ? '' : ' set-panel--off'}`} role="group" aria-labelledby="set-idle-minutes" aria-disabled={!idleEnabled || undefined}>
+        <div className={`ds-card set-panel${idleEnabled ? '' : ' set-panel--off'}`} role="group" aria-labelledby="set-idle-minutes" aria-disabled={!idleEnabled || undefined}>
           <span id="set-idle-minutes" className="set-label">{t('settings.minutos_de_inactividad_antes_de_cerrar_sesion')}</span>
           <div className="set-options">
             {IDLE_TIMEOUT_OPTIONS.map(m => (

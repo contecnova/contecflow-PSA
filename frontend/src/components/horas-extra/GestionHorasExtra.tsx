@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
+import { downloadBlob } from '../../utils/helpers'
 import { aCsv } from './logica'
 import { AvisoDeError, EstadoHeBadge, fecha, fechaHora, franja, horas, useTh } from './comun'
 
@@ -87,7 +88,7 @@ function Peticiones({ onAbrir }: { onAbrir: (id: string) => void }) {
       {q.isError && <AvisoDeError error={q.error} />}
       <Tabla etiqueta={th('tab_gestion')} filas={q.data?.items ?? []} columnas={columnas} claveDeFila={p => p.id}
         ordenable ordenInicial={{ col: 'fecha', dir: 'desc' }} cargando={q.isLoading} onFila={p => onAbrir(p.id)} cabeceraFija
-        vacio={{ icono: <AlarmClockPlus size={28} />, titulo: th('sin_resultados'), descripcion: th('sin_resultados_texto') }} />
+        vacio={{ icono: <AlarmClockPlus />, titulo: th('sin_resultados'), descripcion: th('sin_resultados_texto') }} />
     </>
   )
 }
@@ -118,16 +119,11 @@ function ParaNomina() {
       filas.map(l => [l.persona, l.fecha, th(`tipo_${l.tipo}`), l.horas_autorizadas, l.horas_reales, l.factor, l.horas_ponderadas,
         l.liquidacion?.referencia ?? '', l.liquidacion?.en ?? '']),
     )
-    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `horas_extra_nomina_${periodo.fechas.desde}_${periodo.fechas.hasta}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }), `horas_extra_nomina_${periodo.fechas.desde}_${periodo.fechas.hasta}.csv`)
   }
   return (
     <>
-      <BarraDeFiltros acciones={<Button variant="secondary" icon={<Download size={14} />} disabled={!filas.length} onClick={exportar}>{th('exportar_csv')}</Button>}>
+      <BarraDeFiltros acciones={<Button variant="secondary" icon={<Download />} disabled={!filas.length} onClick={exportar}>{th('exportar_csv')}</Button>}>
         <SelectorDePeriodo {...periodo.selector} sinGranularidad />
         <Select suelto aria-label={th('liquidacion')} value={liquidadas} placeholder={false} onChange={e => setLiquidadas(e.target.value)}
           options={[{ value: '', label: th('todas') }, { value: 'no', label: th('sin_liquidar') }, { value: 'si', label: th('liquidadas') }]} />
@@ -136,7 +132,7 @@ function ParaNomina() {
       {q.isError && <AvisoDeError error={q.error} />}
       <Tabla etiqueta={th('vista_nomina')} filas={filas} columnas={columnas} claveDeFila={l => l.id} ordenable
         ordenInicial={{ col: 'fecha', dir: 'asc' }} cargando={q.isLoading}
-        vacio={{ icono: <Wallet size={28} />, titulo: th('nomina_vacia') }} />
+        vacio={{ icono: <Wallet />, titulo: th('nomina_vacia') }} />
     </>
   )
 }

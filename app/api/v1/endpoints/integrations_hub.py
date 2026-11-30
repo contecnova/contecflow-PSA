@@ -500,6 +500,11 @@ async def slack_inbound_command(
     from urllib.parse import parse_qs
     params = {k: v[0] for k, v in parse_qs(body_bytes.decode()).items()}
 
+    # 29-11-2026 (multitenant §6.1): `verificar <código>` no necesita usuario.
+    verificacion = await _orden_de_verificacion_de_slack(db, params.get("text", "").strip(), params.get("team_id"))
+    if verificacion is not None:
+        return verificacion
+
     # Audit #C7: async webhook (await request.body() for HMAC). DB work via
     # threadpool — the slack_* helpers below are sync internally.
     from app.core.async_db import run_db
@@ -637,6 +642,48 @@ async def _ejecutar_comando_del_bot(texto: str, usuario, db, *, canal: str) -> d
         return {"response_type": "ephemeral", "text": f"❌ Error: {exc}"}
 
 
+# ── Identidad en el bot: vincular y verificar (29-11-2026, multitenant §6.1-§6.2) ──
+
+_TEXTO_SIN_VINCULO_DE_TEAMS = (
+    f"❌ Aún no sé quién eres en {NOMBRE_DEL_PRODUCTO}. Pide un código en tu perfil "
+    f"({NOMBRE_DEL_PRODUCTO} › Perfil › Seguridad › Teams) y escríbeme `vincular <código>`.")
+_TEXTOS_DEL_VINCULO = {
+    "hecho": f"✅ Listo: a partir de ahora te reconozco como tu usuario de {NOMBRE_DEL_PRODUCTO}.",
+    "codigo": "❌ El código no es válido o ha caducado. Pide uno nuevo en tu perfil.",
+    "tenant": "❌ Este tenant de Microsoft 365 no es el de tu empresa: no se ha vinculado.",
+    "sin_identidad": "❌ Teams no ha enviado tu identidad de Entra ID: escríbeme desde una cuenta de tu organización.",
+}
+
+
+async def _orden_de_identidad_de_teams(db, texto: str, tenant_id, aad: str, nombre) -> Optional[str]:
+    """La respuesta a `vincular <código>` o `verificar <código>`; None si no es una de ellas."""
+    from app.core.async_db import run_db
+    partes = (texto or "").split()
+    if len(partes) != 2 or partes[0].lower() not in ("vincular", "link", "verificar", "verify"):
+        return None
+    if partes[0].lower() in ("vincular", "link"):
+        from app.services import vinculos_de_bot
+        _, motivo = await run_db(vinculos_de_bot.vincular_desde_teams, db, tenant_id, aad, nombre, partes[1])
+        return _TEXTOS_DEL_VINCULO[motivo]
+    from app.services.identificadores_reclamables import confirmar_desde_el_bot
+    org = await run_db(confirmar_desde_el_bot, db, "teams_tenant", tenant_id, partes[1])
+    return ("✅ Tenant verificado para tu empresa." if org
+            else "❌ El código no es válido, ha caducado o no es de este tenant.")
+
+
+async def _orden_de_verificacion_de_slack(db, texto: str, team_id) -> Optional[dict]:
+    """`/contecflow verificar <código>`: prueba que el workspace (firmado por Slack) es de la empresa."""
+    partes = (texto or "").split()
+    if len(partes) != 2 or partes[0].lower() not in ("verificar", "verify"):
+        return None
+    from app.core.async_db import run_db
+    from app.services.identificadores_reclamables import confirmar_desde_el_bot
+    org = await run_db(confirmar_desde_el_bot, db, "slack_workspace", team_id, partes[1])
+    return {"response_type": "ephemeral",
+            "text": "✅ Workspace verificado para tu empresa." if org
+            else "❌ El código no es válido, ha caducado o no es de este workspace."}
+
+
 # ── Inbound bot — MS Teams adaptive card actions ──────────────────────────────
 @router.post("/teams/commands", summary="Receptor de acciones de MS Teams", include_in_schema=False)
 async def teams_inbound_command(
@@ -657,22 +704,31 @@ async def teams_inbound_command(
     body = await request.json()
     original = (body.get("text") or "").strip()
     text = original.lower()
-    # Extract user info from Teams payload
-    teams_name = body.get("from", {}).get("name", "").strip()
+    remitente = body.get("from") or {}
 
     # Audit #C7: DB lookup offloaded to threadpool.
     from app.core.async_db import run_db
-    from app.services.integrations import find_user_by_teams_name
     # El tenant lo pone el Bot Framework de Microsoft (peticion con token verificado).
     tenant_id = ((body.get("channelData") or {}).get("tenant") or {}).get("id")         or (body.get("conversation") or {}).get("tenantId")
-    contecflow_user = (await run_db(find_user_by_teams_name, db, teams_name, tenant_id)) if teams_name else None
+    # 29-11-2026 (multitenant §6.2): se identifica SOLO por el vínculo de la persona
+    # (`tenant` + `from.aadObjectId`, firmados por Microsoft), nunca por el nombre
+    # visible, que pone quien escribe. `vincular <código>` crea el vínculo y
+    # `verificar <código>` prueba que el tenant es de la empresa.
+    aad = (remitente.get("aadObjectId") or "").strip()
+    especial = await _orden_de_identidad_de_teams(db, original, tenant_id, aad, remitente.get("name"))
+    from app.services import vinculos_de_bot
+    contecflow_user = None if especial else await run_db(vinculos_de_bot.usuario_de_teams, db, tenant_id, aad)
 
     # Revisión 2026-11: lo que no es un comando se contesta con la base de
     # conocimiento de la empresa de quien escribe (app/services/teams_bot.py).
     from app.services import teams_bot
     from app.services.settings_service import get_runtime_bool
     verbo = (text.split(None, 1) or [""])[0]
-    if (verbo not in _COMANDOS and contecflow_user is not None and original
+    if especial:
+        texto = especial
+    elif contecflow_user is None and original:
+        texto = _TEXTO_SIN_VINCULO_DE_TEAMS
+    elif (verbo not in _COMANDOS and contecflow_user is not None and original
             and (await run_db(get_runtime_bool, db, "TEAMS_KB_ANSWERS_ENABLED",
                               contecflow_user.organization_id)) is not False):
         from app.db.session import publicar_contexto_de_tenant

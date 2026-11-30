@@ -7,6 +7,7 @@ otherwise falls back to local disk storage under ``<project_root>/uploads/``.
 Both backends expose the same interface so the rest of the codebase never
 needs to know which backend is active.
 """
+import re
 import uuid
 import logging
 from datetime import datetime, timezone, timedelta
@@ -22,6 +23,36 @@ logger = logging.getLogger(__name__)
 
 # Root for local file uploads (sibling of app/)
 _LOCAL_UPLOAD_ROOT = Path(__file__).resolve().parent.parent.parent / "uploads"
+
+_EXTENSION_SEGURA = re.compile(r"[a-z0-9]{1,10}")
+_SEGMENTO_SEGURO = re.compile(r"[A-Za-z0-9_.-]{1,80}")
+
+
+def clave_de_documento(file_name: str, document_id: str, version_num: int,
+                       organization_id: Optional[str] = None) -> str:
+    """La clave de almacenamiento de un fichero: `documents/[<empresa>/]<doc>/v<n>/<uuid>.<ext>`.
+
+    29-11-2026 (revisión multitenant):
+
+    - La extensión salía del nombre del fichero sin limpiar: con el nombre
+      `a./../../../../x` la validación de subida (que mira `splitext`) no veía
+      extensión y la clave acababa en `/../../../../x`, escribiendo FUERA de
+      `uploads/` (o sobre las carpetas de otra empresa). Ahora solo `[a-z0-9]{1,10}`.
+    - El identificador era `uuid4()[:8]` (32 bits) en carpetas comunes a todas las
+      empresas (`documents/pending/...`): dos subidas podían caer en la misma clave
+      y la segunda pisaba el fichero de la primera, de otra empresa. Ahora el UUID
+      completo y, si se conoce, la empresa en la ruta.
+    """
+    ext = file_name.rsplit(".", 1)[-1].lower() if file_name and "." in file_name else ""
+    if not _EXTENSION_SEGURA.fullmatch(ext):
+        ext = "bin"
+    partes = ["documents"]
+    for segmento in ([str(organization_id)] if organization_id else []) + [str(document_id), f"v{int(version_num)}"]:
+        if not _SEGMENTO_SEGURO.fullmatch(segmento) or segmento in (".", ".."):
+            raise ValueError(f"segmento de clave no válido: {segmento!r}")
+        partes.append(segmento)
+    partes.append(f"{uuid.uuid4().hex}.{ext}")
+    return "/".join(partes)
 
 
 # ── Local storage backend ──────────────────────────────────────────────────────
@@ -39,14 +70,17 @@ class LocalFileStorage:
         document_id: str,
         version_num: int,
         content_type: str = "application/octet-stream",
+        organization_id: Optional[str] = None,
     ) -> Tuple[str, int]:
-        ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
-        unique_id = str(uuid.uuid4())[:8]
         # Key mirrors the S3 path convention so switching backends is painless
-        relative_key = f"documents/{document_id}/v{version_num}/{unique_id}.{ext}"
-        full_path = _LOCAL_UPLOAD_ROOT / relative_key
+        relative_key = clave_de_documento(file_name, document_id, version_num, organization_id)
+        raiz = _LOCAL_UPLOAD_ROOT.resolve()
+        full_path = (raiz / relative_key).resolve()
+        if not full_path.is_relative_to(raiz):   # 29-11-2026: nunca fuera de uploads/
+            raise PermissionError("Access denied: path outside upload root")
         full_path.parent.mkdir(parents=True, exist_ok=True)
-        full_path.write_bytes(file_content)
+        with open(full_path, "xb") as destino:   # 29-11-2026: nunca pisa un fichero existente
+            destino.write(file_content)
         logger.info(f"File saved locally: {full_path}")
         return relative_key, len(file_content)
 
@@ -171,13 +205,13 @@ class S3Service:
         document_id: str,
         version_num: int,
         content_type: str = "application/octet-stream",
+        organization_id: Optional[str] = None,
     ) -> Tuple[str, int]:
         if not self.is_available():
             raise ErrorConCodigo("integracion_no_configurada", detail="S3 not configured. Check AWS credentials in settings.", nombre="S3")
 
-        ext = file_name.rsplit(".", 1)[-1] if "." in file_name else "bin"
-        unique_id = str(uuid.uuid4())[:8]
-        s3_key = f"documents/{document_id}/v{version_num}/{unique_id}.{ext}"
+        # 29-11-2026 (revisión multitenant): misma clave segura que en local.
+        s3_key = clave_de_documento(file_name, document_id, version_num, organization_id)
 
         try:
             self.client.put_object(

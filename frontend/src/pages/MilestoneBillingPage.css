@@ -6,7 +6,7 @@
 .mbill-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 /* Barra de filtros */
@@ -20,12 +20,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .mbill-flujo__paso {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .mbill-flujo__vacio { opacity: 0.45; }
 .mbill-flujo__flecha { color: var(--text-3); flex-shrink: 0; }
@@ -39,7 +39,7 @@
 .mbill-lista {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .mbill-hito__fila {
@@ -47,32 +47,32 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .mbill-hito__estado {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .mbill-hito__nombre {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--text-1);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   overflow-wrap: anywhere;
 }
 .mbill-hito__datos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: var(--space-1) var(--space-4);
 }
 .mbill-meta {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -92,9 +92,9 @@
 .mbill-aviso {
   display: inline-flex;
   align-items: flex-start;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 6px 10px;
+  gap: var(--space-1-5);
+  margin-top: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
 }
@@ -110,23 +110,20 @@
 
 .mbill-hito__acciones {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 /* Modales */
 .mbill-ref {
-  margin-bottom: 14px;
-  padding: 8px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  display: block;
+  margin-bottom: var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 .mbill-ref__importe {
-  margin-left: 8px;
+  margin-left: var(--space-2);
   color: var(--text-3);
 }
 .mbill-textarea {
@@ -136,17 +133,10 @@
 .mbill-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .mbill-form__dos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 12px;
-}
-.mbill-acciones-modal {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--space-3);
 }

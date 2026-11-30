@@ -13,8 +13,8 @@ import { PieChart, Plus, Target, CalendarCheck, Wallet, TrendingUp } from 'lucid
 import { presupuestosApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { AmbitoDePresupuesto } from '../services/api'
-import { settingsApi } from '../services/settingsApi'
-import { Button, EmptyState, KpiCard, Modal, Spinner, Tabs, UserSelect, Pulsable, Select, Radio, Input } from '../components/ui'
+import { settingsApi } from '../services/api/settings'
+import { Button, EmptyState, KpiCard, Modal, PieDeModal, Spinner, Tabs, UserSelect, Pulsable, Select, Radio, Input, Aviso } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { useAppT } from '../i18n/AppLangContext'
@@ -57,8 +57,8 @@ export default function BudgetsPage() {
   const r = resumen.data
   return (
     <PageShell>
-      <PageHeader icon={<PieChart size={18} />} title={t('nav.budgets')} subtitle={t('pres.subtitulo')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('pres.nuevo')}</Button>} />
+      <PageHeader icon={<PieChart />} title={t('nav.budgets')} subtitle={t('pres.subtitulo')}
+        actions={<Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('pres.nuevo')}</Button>} />
       <Tabs active={vista} onChange={setVista} items={[
         { id: 'presupuestos', label: t('pres.tab_presupuestos') }, { id: 'cuadro', label: t('pres.tab_cuadro') },
         { id: 'campanas', label: t('pres.tab_campanas') },
@@ -86,10 +86,10 @@ export default function BudgetsPage() {
       </div>
       {r && (
         <div className="ds-grid-stats bud-kpis">
-          <KpiCard icon={<Target size={16} />} label={t('pres.kpi_plan')} value={dinero(r.total_plan)} sub={t('pres.kpi_presupuestos', { n: r.presupuestos, a: r.aprobados })} />
-          <KpiCard icon={<CalendarCheck size={16} />} label={t('pres.kpi_plan_hoy')} value={dinero(r.plan_hasta_hoy)} />
-          <KpiCard icon={<Wallet size={16} />} label={t('pres.kpi_real')} value={dinero(r.total_real)} danger={r.total_real > r.plan_hasta_hoy} />
-          <KpiCard icon={<TrendingUp size={16} />} label={t('pres.kpi_prevision')} value={dinero(r.prevision_cierre)} warning={r.prevision_cierre > r.total_plan} />
+          <KpiCard icon={<Target />} label={t('pres.kpi_plan')} value={dinero(r.total_plan)} sub={t('pres.kpi_presupuestos', { n: r.presupuestos, a: r.aprobados })} />
+          <KpiCard icon={<CalendarCheck />} label={t('pres.kpi_plan_hoy')} value={dinero(r.plan_hasta_hoy)} />
+          <KpiCard icon={<Wallet />} label={t('pres.kpi_real')} value={dinero(r.total_real)} danger={r.total_real > r.plan_hasta_hoy} />
+          <KpiCard icon={<TrendingUp />} label={t('pres.kpi_prevision')} value={dinero(r.prevision_cierre)} warning={r.prevision_cierre > r.total_plan} />
         </div>
       )}
       {r && r.por_mes.length > 0 && (
@@ -110,8 +110,8 @@ export default function BudgetsPage() {
       {lista.isLoading ? <Spinner /> : lista.isError ? <div role="alert" className="u-danger">{extractErr(lista.error, GENERIC_ERROR_FALLBACK)}</div>
         : (lista.data ?? []).length === 0 ? (
           <div className="ds-card">
-            <EmptyState icon={<PieChart size={28} />} title={t('pres.vacio')} description={t('pres.vacio_texto')}
-              action={<Button icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('pres.nuevo')}</Button>} />
+            <EmptyState icon={<PieChart />} title={t('pres.vacio')} description={t('pres.vacio_texto')}
+              action={<Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('pres.nuevo')}</Button>} />
           </div>
         )
         : (
@@ -224,7 +224,7 @@ function NuevoPresupuesto({ onClose, onCreado }: { onClose: () => void; onCreado
           )}
         </div>
         <div className="u-text3-xs">{t(`pres.ambito_${f.ambito}_ayuda`)}</div>
-        {f.ambito === 'area' && (areas.data ?? []).length === 0 && <div role="status" className="bud-aviso">{t('pres.sin_areas')}</div>}
+        {f.ambito === 'area' && (areas.data ?? []).length === 0 && <Aviso tono="aviso">{t('pres.sin_areas')}</Aviso>}
         <div className="bud-rejilla">
           <Input label={t('pres.desde')} type="month" value={f.desde} onChange={set('desde')} />
           <Input label={t('pres.hasta')} type="month" value={f.hasta} onChange={set('hasta')} />
@@ -266,10 +266,10 @@ function NuevoPresupuesto({ onClose, onCreado }: { onClose: () => void; onCreado
             </div>
           )}
         </fieldset>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pres.cancelar')}</Button>
           <Button loading={guardando} disabled={!f.name.trim() || !f.desde || !f.hasta || (f.ambito === 'area' && !f.area_id)} onClick={crear}>{t('pres.crear')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

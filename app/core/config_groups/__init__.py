@@ -28,8 +28,10 @@ from app.core.config_groups.umbrales_config import UmbralesSettingsMixin
 from app.core.config_groups.valores_de_negocio_config import ValoresDeNegocioSettingsMixin
 from app.core.config_groups.seguridad_salida_config import SeguridadSalidaSettingsMixin
 from app.core.config_groups.seguridad_de_cuentas_config import SeguridadDeCuentasSettingsMixin
+from app.core.config_groups.analitica_config import AnaliticaSettingsMixin
 
 __all__ = [
+    "AnaliticaSettingsMixin",
     "SeguridadSalidaSettingsMixin",
     "SeguridadDeCuentasSettingsMixin",
     "ValoresDeNegocioSettingsMixin",

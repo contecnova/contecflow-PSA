@@ -1,0 +1,29 @@
+# Plantilla sembrada: recorrido Gemba (observación en el sitio).
+clave: gemba
+uso: auditoria
+familia: gemba
+nombres: {es: Recorrido Gemba, en: Gemba walk, zh: 现场巡视}
+descripciones:
+  es: Ir al sitio, observar el trabajo real, preguntar y registrar desviaciones y mejoras.
+  en: Go to the place, watch the real work, ask and record deviations and improvements.
+  zh: 到现场观察实际工作、提问并记录偏差和改进点。
+secciones:
+- clave: observacion
+  titulos: {es: Observación, en: Observation, zh: 观察}
+  preguntas:
+  - clave: flujo
+    tipo: escala
+    escala: {min: 1, max: 5, paso: 1}
+    textos: {es: El trabajo fluye sin esperas, en: Work flows smoothly without waiting, zh: 工作流顺畅无等待}
+  - clave: desviacion
+    tipo: texto_largo
+    obligatoria: false
+    textos: {es: Desviaciones observadas respecto al estándar, en: Deviations observed against the standard, zh: 与标准相比观察到的偏差}
+    evidencia: foto
+- clave: personas
+  titulos: {es: Personas, en: People, zh: 人员}
+  preguntas:
+  - clave: sugerencias
+    tipo: texto_largo
+    obligatoria: false
+    textos: {es: Ideas de mejora del equipo, en: Improvement ideas from the team, zh: 团队的改进建议}

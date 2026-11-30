@@ -53,7 +53,7 @@
   box-sizing: border-box;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 var(--space-1-5);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   font-size: var(--text-2xs);

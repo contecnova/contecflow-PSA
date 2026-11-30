@@ -27,7 +27,13 @@ WORKDIR /app
 
 # Instala dependencias primero para aprovechar la caché de capas.
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# CAs del equipo (secreto de build, puede venir vacío): se suman a las de pip, nunca las sustituyen.
+RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    if [ -s /run/secrets/ca_equipo ]; then \
+      cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
+      export PIP_CERT=/tmp/ca.pem; \
+    fi; \
+    pip install --no-cache-dir -r requirements.txt; rm -f /tmp/ca.pem
 # Dependencias ML opcionales (forecasting/anomalías): descomenta si el despliegue las usa.
 # COPY requirements-ml.txt ./
 # RUN pip install --no-cache-dir -r requirements-ml.txt
@@ -36,6 +42,8 @@ COPY . .
 
 # Ejecuta como usuario no-root.
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
+# Almacén analítico por empresa (docker-compose: volumen contecflow_analitica_data; docs/DESPLIEGUE.md §E).
+RUN mkdir -p /var/contecflow/analitica && chown -R appuser:appuser /var/contecflow
 USER appuser
 
 EXPOSE 8000

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Send, Siren } from 'lucide-react'
-import { Button, Card, Checkbox, Input, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, Card, Checkbox, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -40,9 +40,9 @@ export default function Nis2Cert({ programaId }: PropsDePestana) {
   return (
     <div className="u-stack-12">
       <p className="cert-apagado">{t('cert.nis2_ayuda')}</p>
-      {gestionar && <div className="cert-acciones"><Button icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('cert.incidente_nuevo')}</Button></div>}
+      {gestionar && <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('cert.incidente_nuevo')}</Button></div>}
       <Tabla<Incidente> etiqueta={t('cert.incidentes')} filas={data} cargando={isLoading} onFila={i => setAbierto(i.id)}
-        vacio={{ icono: <Siren size={28} />, titulo: t('cert.sin_incidentes') }}
+        vacio={{ icono: <Siren />, titulo: t('cert.sin_incidentes') }}
         columnas={[
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
           { key: 'titulo', label: t('cert.titulo'), render: (_v, i) => (
@@ -85,10 +85,10 @@ function NuevoIncidente({ programaId, onClose }: { programaId: string; onClose: 
         <Textarea label={t('cert.impacto')} value={d.impacto} onChange={e => setD({ ...d, impacto: e.target.value })} />
         <Checkbox checked={d.significativo} label={t('cert.significativo')} onChange={v => setD({ ...d, significativo: v })} />
         <Checkbox checked={d.transfronterizo} label={t('cert.transfronterizo')} onChange={v => setD({ ...d, transfronterizo: v })} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!d.titulo.trim() && !d.ticket.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -144,10 +144,10 @@ function FichaIncidente({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
             <Input label={t('cert.asunto')} value={c.asunto} onChange={e => setC({ ...c, asunto: e.target.value })} />
             <Textarea label={t('cert.contenido')} value={c.contenido} rows={10} onChange={e => setC({ ...c, contenido: e.target.value })} />
-            <div className="cert-acciones">
+            <PieDeModal>
               <Button variant="secondary" loading={cargarPlantilla.isPending} onClick={() => cargarPlantilla.mutate()}>{t('cert.usar_plantilla')}</Button>
-              <Button icon={<Send size={14} />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('cert.registrar_envio')}</Button>
-            </div>
+              <Button icon={<Send />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('cert.registrar_envio')}</Button>
+            </PieDeModal>
           </Card>
         )}
       </div>

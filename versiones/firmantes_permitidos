@@ -1,0 +1,8 @@
+# Firmantes permitidos (formato allowed_signers de OpenSSH) para las revisiones y etiquetas de versión.
+# Una línea por persona: «correo clave-pública». Con
+#   git config gpg.ssh.allowedSignersFile versiones/firmantes_permitidos
+# `git verify-commit` y `git tag -v` comprueban que la firma es de esa persona, y scripts/release.py
+# exige que el firmante del commit de revisión sea el revisor declarado.
+# Cambiar este fichero es un cambio más: entra en la revisión independiente de la versión.
+# Ejemplo:
+# revisora@empresa.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... revisora

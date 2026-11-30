@@ -12,7 +12,7 @@ import {
   type AvisoDelPortal,
 } from './CampanaDelPortal'
 import { ListaDeAvisos, type AvisoDeLaBandeja } from '../../components/avisos/BandejaDesplegable'
-import { Spinner } from '../../components/ui'
+import { Cargando } from '../../components/ui'
 import { STALE_LIVE_MS } from '../../constants/timings'
 
 export function PortalNotificaciones({ onSection, enVivo = false }: { onSection: (s: string) => void; enVivo?: boolean }) {
@@ -38,7 +38,7 @@ export function PortalNotificaciones({ onSection, enVivo = false }: { onSection:
         subtitle={t('portal_avisos.subtitulo')}
         icon={Bell}
         actions={contador > 0 ? (
-          <PortalButton variant="secondary" icon={<CheckCheck size={14} />} loading={marcarTodos.isPending}
+          <PortalButton variant="secondary" icon={<CheckCheck />} loading={marcarTodos.isPending}
             onClick={() => marcarTodos.mutate()}>
             {t('portal_avisos.marcar_todas')}
           </PortalButton>
@@ -53,9 +53,9 @@ export function PortalNotificaciones({ onSection, enVivo = false }: { onSection:
           { id: 'sin_leer', label: t('portal_avisos.no_leido'), badge: contador },
         ]}
       />
-      <PortalCard padding={0}>
+      <PortalCard tamano="plano">
         {isLoading ? (
-          <div className="bandeja-desplegable__estado"><Spinner size={20} label={t('portal_avisos.cargando')} /></div>
+          <Cargando compacto texto={t('portal_avisos.cargando')} />
         ) : avisos.length === 0 ? (
           <PortalEmpty icon={Bell} title={filtro === 'sin_leer' ? t('portal_avisos.vacio_sin_leer') : t('portal_avisos.vacio')} />
         ) : (

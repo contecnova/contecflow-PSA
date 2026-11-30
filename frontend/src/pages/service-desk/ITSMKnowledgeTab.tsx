@@ -8,9 +8,9 @@
  * e icono (antes texto gris suelto); textos sin anglicismos («solución
  * temporal», «error conocido»). Sin estilos en línea con valores fijos.
  */
-import DocumentosDeFicha from '../../components/conectores/DocumentosDeFicha'
 import SeguimientoDeHueco from '../../components/servicedesk/SeguimientoDeHueco'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAppLang, useAppT as useAppTSimple } from '../../i18n/AppLangContext'
 import type { ChangeEvent } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -30,7 +30,7 @@ import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { sdKbApi, problemsApi } from '../../services/api'
 import type { SdArticuloKb, SdArticuloKbDetalle, SdCalidadKb, SdErrorConocido, SdTicketDeErrorConocido } from '../../services/api/tipos-sd'
-import { Buscador, Button, Checkbox, Spinner, EmptyState, Modal, Select, StatusBadge, Tabs, IconButton, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Buscador, Button, Checkbox, Spinner, EmptyState, Modal, PieDeModal, Select, StatusBadge, Tabs, IconButton, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui/StatusBadge'
 import MarkdownText from '../../components/ui/MarkdownText'
 import { etiquetaSd, PBadge, PRIORITY_LABEL, SBadge } from './sdUtils'
@@ -77,7 +77,7 @@ function KELinkedTickets({ kedbId }: { kedbId: string | number }) {
     queryFn: () => sdKbApi.knownErrorTickets(kedbId).then(r => r.data),
     staleTime: STALE_SHORT_MS,
   })
-  if (isLoading) return <div className="itk-linked-loading"><Spinner /></div>
+  if (isLoading) return <Cargando compacto />
   if (!tickets?.length) return (
     <div className="itk-linked-empty">
       {t('itsmknowledge.no_hay_tickets_vinculados_a_este_error')}
@@ -116,7 +116,7 @@ function KnownErrors() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sd-kedb'] }); setEditing(null); toast.success(t('itsmknowledge.ke_actualizado')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
-  const nuevo = <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_error_conocido')}</Button>
+  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_error_conocido')}</Button>
 
   return (
     <div>
@@ -127,10 +127,10 @@ function KnownErrors() {
         {nuevo}
       </div>
       {isLoading ? <Spinner /> :
-       kedb.length === 0 ? <EmptyState icon={<ShieldCheck size={28} />} title={t('itsmknowledge.sin_errores_conocidos')} description={t('itsmknowledge.sin_errores_desc')} action={nuevo} /> :
+       kedb.length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('itsmknowledge.sin_errores_conocidos')} description={t('itsmknowledge.sin_errores_desc')} action={nuevo} /> :
       <div className="u-stack-12">
         {kedb.map((ke) => (
-          <div key={ke.id} className="itk-card">
+          <div key={ke.id} className="ds-card itk-card">
             <div className="itk-card__head">
               <div className="itk-card__titlebox">
                 <span className="itk-number itk-number--spaced">{ke.number}</span>
@@ -138,14 +138,14 @@ function KnownErrors() {
               </div>
               <div className="itk-card__actions">
                 <Button
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   onClick={() => setExpandedKE(expandedKE === ke.id ? null : ke.id)}
-                  icon={expandedKE === ke.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  icon={expandedKE === ke.id ? <ChevronUp /> : <ChevronDown />}
                 >
                   {t('itsmknowledge.n_tickets', { n: ke.affected_tickets || 0 })}
                 </Button>
-                <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditing(ke)}>{t('itsmknowledge.editar')}</Button>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(ke)}>{t('itsmknowledge.editar')}</Button>
               </div>
             </div>
             {ke.ci && <div className="itk-ci">{t('itsmknowledge.ci_afectado', { ci: ke.ci })}</div>}
@@ -227,10 +227,10 @@ function KEDBModal({ item, onClose, onSaved }: KEDBModalProps) {
           <Select label={t('itsmknowledge.prioridad')} placeholder={false} id={`${idPrefix}-priority`} value={form.priority} onChange={set('priority')}>{PRIORIDADES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</Select>
           <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved'].map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('itsmknowledge.cancelar')}</Button>
           <Button onClick={() => onSaved(form)} disabled={!form.title.trim()}>{isEdit ? t('itsmknowledge.guardar_cambios') : t('itsmknowledge.crear_ke')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -278,7 +278,7 @@ function Problems() {
     onError: e => toast.error(extractErr(e, t('itsmknowledge.error_promover'))),
   })
 
-  const nuevo = <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowModal(true) }}>{t('itsmknowledge.nuevo_problema')}</Button>
+  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowModal(true) }}>{t('itsmknowledge.nuevo_problema')}</Button>
 
   return (
     <div>
@@ -287,17 +287,17 @@ function Problems() {
           {t('itsmknowledge.registro_de_problemas_causas_raiz_de_incidentes')}
         </div>
         <div className="u-actions-8">
-          {puede('sd.administrar') && <Button variant="secondary" icon={<ListChecks size={14} />} onClick={() => setVerPlantillas(true)}>{ts('sd_mercado.plantillas_rca')}</Button>}
+          {puede('sd.administrar') && <Button variant="secondary" icon={<ListChecks />} onClick={() => setVerPlantillas(true)}>{ts('sd_mercado.plantillas_rca')}</Button>}
           {nuevo}
         </div>
       </div>
 
       {isLoading ? <Spinner /> :
        problems.length === 0
-        ? <EmptyState icon={<Search size={28} />} title={t('itsmknowledge.sin_problemas_registrados')} description={t('itsmknowledge.sin_problemas_desc')} action={nuevo} />
+        ? <EmptyState icon={<Search />} title={t('itsmknowledge.sin_problemas_registrados')} description={t('itsmknowledge.sin_problemas_desc')} action={nuevo} />
         : <div className="u-stack-10">
             {problems.map((p) => (
-                <div key={p.id} className="itk-card itk-card--problem">
+                <div key={p.id} className="ds-card itk-card itk-card--problem">
                   <div className="itk-card__head itk-card__head--tight">
                     <div className="itk-card__titlebox">
                       <div className="itk-card__meta">
@@ -313,21 +313,21 @@ function Problems() {
                       <div className="itk-card__title">{p.title}</div>
                     </div>
                     <div className="itk-card__actions">
-                      <Button size="xs" variant="secondary" icon={<Wrench size={12} />} onClick={() => setGestionando(p)}>{ts('sd_mercado.gestionar')}</Button>
-                      <Button size="xs" variant="secondary" icon={<Search size={12} />} onClick={() => setRcaWizardProblem(p)}>{t('itsmknowledge.rca')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => setGestionando(p)}>{ts('sd_mercado.gestionar')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Search />} onClick={() => setRcaWizardProblem(p)}>{t('itsmknowledge.rca')}</Button>
                       {p.status !== 'known_error' && (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant="secondary"
-                          icon={<ShieldCheck size={12} />}
+                          icon={<ShieldCheck />}
                           onClick={() => openConfirmGlobal({ message: t('itsmknowledge.confirmar_promover', { title: p.title }), onConfirm: () => promoteToKE(p.id), danger: false })}
                           disabled={promotingId === p.id}
                         >
                           {t('itsmknowledge.promover_ke')}
                         </Button>
                       )}
-                      <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => { setEditing(p); setShowModal(true) }}>{t('itsmknowledge.editar')}</Button>
-                      <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: p.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_problema', { title: p.title }), onConfirm: () => deleteProblem(p.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(p); setShowModal(true) }}>{t('itsmknowledge.editar')}</Button>
+                      <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: p.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_problema', { title: p.title }), onConfirm: () => deleteProblem(p.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
                     </div>
                   </div>
                   {p.root_cause && (
@@ -405,10 +405,10 @@ function ProblemModal({ item, onClose, onSaved, isPending }: ProblemModalProps) 
           <Select label={t('itsmknowledge.prioridad')} placeholder={false} id={`${idPrefix}-priority`} value={form.priority} onChange={set('priority')}>{PRIORIDADES.map(v => <option key={v} value={v}>{PRIORITY_LABEL[v]}</option>)}</Select>
           <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved', 'closed'].map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('itsmknowledge.cancelar')}</Button>
           <Button onClick={() => onSaved(form)} disabled={isPending || !form.title.trim()} loading={isPending}>{isEdit ? t('itsmknowledge.guardar_cambios') : t('itsmknowledge.crear_problema')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -423,7 +423,11 @@ function KB() {
   const [editing, setEditing] = useState<KbArticle | null>(null)
   const ts = useAppTSimple()
   // Revisión 2026-11: un artículo sólo se podía abrir editándolo.
-  const [leyendo, setLeyendo] = useState<string | number | null>(null)
+  // `?kb=<id>` abre ese artículo (citas del índice de conocimiento, F4 del gestor documental).
+  const [params] = useSearchParams()
+  const kbPedido = params.get('kb')
+  const [leyendo, setLeyendo] = useState<string | number | null>(kbPedido)
+  useEffect(() => { if (kbPedido) setLeyendo(kbPedido) }, [kbPedido])
   const [devolviendo, setDevolviendo] = useState<KbArticle | null>(null)
   const [nota, setNota] = useState('')
   const [vista, setVista] = useState<'articulos' | 'calidad'>('articulos')
@@ -456,7 +460,7 @@ function KB() {
 
   if (vista === 'calidad') return <div className="u-stack-16"><SelectorDeVista vista={vista} setVista={setVista} /><CalidadKB /></div>
 
-  const nuevo = <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_articulo')}</Button>
+  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_articulo')}</Button>
 
   return (
     <div className="u-stack-16">
@@ -466,10 +470,10 @@ function KB() {
         {nuevo}
       </div>
       {isLoading ? <Spinner /> :
-      articles.length === 0 ? <EmptyState icon={<BookOpen size={28} />} title={t('itsmknowledge.sin_articulos')} description={t(search ? 'itsmknowledge.sin_articulos_busqueda' : 'itsmknowledge.sin_articulos_desc')} action={search ? undefined : nuevo} /> :
+      articles.length === 0 ? <EmptyState icon={<BookOpen />} title={t('itsmknowledge.sin_articulos')} description={t(search ? 'itsmknowledge.sin_articulos_busqueda' : 'itsmknowledge.sin_articulos_desc')} action={search ? undefined : nuevo} /> :
       <div className="itk-grid">
         {articles.map((a) => (
-          <div key={a.id} className="itk-article">
+          <div key={a.id} className="ds-card">
             <div className="itk-article__head">
               <div className="itk-article__title">{a.title}</div>
               {a.status && <StatusBadge kind={KIND_KB[a.status] ?? 'neutral'} caps={false} className="itk-nowrap">{ts(`sd_cfg.kb_status_${a.status}`)}</StatusBadge>}
@@ -483,16 +487,16 @@ function KB() {
               {a.tags && <span className="itk-stat"><Tag size={12} aria-hidden /> {a.tags.split(',').slice(0, 2).join(', ')}</span>}
             </div>
             <div className="itk-article__actions">
-              <Button size="xs" variant="secondary" icon={<BookOpen size={12} />} onClick={() => setLeyendo(a.id)}>{ts('itsmknowledge.leer')}</Button>
-              <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => { setEditing(a); setShowNew(true) }}>{t('itsmknowledge.editar')}</Button>
+              <Button size="sm" variant="secondary" icon={<BookOpen />} onClick={() => setLeyendo(a.id)}>{ts('itsmknowledge.leer')}</Button>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(a); setShowNew(true) }}>{t('itsmknowledge.editar')}</Button>
               {a.status === 'in_review' ? <>
-                <Button size="xs" variant="secondary" icon={<Play size={12} />} onClick={() => revisar({ id: a.id, publish: true })}>{ts('sd_cfg.kb_publish')}</Button>
-                <Button size="xs" variant="secondary" icon={<Undo2 size={12} />} onClick={() => setDevolviendo(a)}>{ts('sd_cfg.kb_return')}</Button>
+                <Button size="sm" variant="secondary" icon={<Play />} onClick={() => revisar({ id: a.id, publish: true })}>{ts('sd_cfg.kb_publish')}</Button>
+                <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => setDevolviendo(a)}>{ts('sd_cfg.kb_return')}</Button>
               </> : <>
-                <Button size="xs" variant="secondary" icon={a.status === 'published' ? <Pause size={12} /> : <Play size={12} />} onClick={() => toggleStatus({ id: a.id, status: a.status === 'published' ? 'draft' : 'published' })}>{a.status === 'published' ? ts('sd_cfg.kb_unpublish') : ts('sd_cfg.kb_publish')}</Button>
-                {a.status === 'draft' && <Button size="xs" variant="secondary" icon={<Send size={12} />} onClick={() => enviarARevision(a.id)}>{ts('sd_cfg.kb_submit')}</Button>}
+                <Button size="sm" variant="secondary" icon={a.status === 'published' ? <Pause /> : <Play />} onClick={() => toggleStatus({ id: a.id, status: a.status === 'published' ? 'draft' : 'published' })}>{a.status === 'published' ? ts('sd_cfg.kb_unpublish') : ts('sd_cfg.kb_publish')}</Button>
+                {a.status === 'draft' && <Button size="sm" variant="secondary" icon={<Send />} onClick={() => enviarARevision(a.id)}>{ts('sd_cfg.kb_submit')}</Button>}
               </>}
-              <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_articulo'), onConfirm: () => deleteArticle(a.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+              <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_articulo'), onConfirm: () => deleteArticle(a.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
             </div>
           </div>
         ))}
@@ -502,10 +506,10 @@ function KB() {
         <Modal open title={`${ts('sd_cfg.kb_return')} · ${devolviendo.title}`} onClose={() => setDevolviendo(null)}>
           <div className="u-stack-10">
             <Textarea aria-label={ts('sd_cfg.kb_return_note')} placeholder={ts('sd_cfg.kb_return_note')} rows={4} value={nota} onChange={e => setNota(e.target.value)} inputClassName="itk-textarea" />
-            <div className="u-actions-8">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setDevolviendo(null)}>{ts('common.cancel')}</Button>
               <Button disabled={!nota.trim()} onClick={() => revisar({ id: devolviendo.id, publish: false, comment: nota.trim() })}>{ts('sd_cfg.kb_return')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -638,14 +642,14 @@ function CalidadKB() {
     <div>
       <div className="itk-toolbar">
         <div className="u-text2-sm">{t('itsmknowledge.calidad_intro')}</div>
-        {esAdmin && <Button variant="secondary" icon={<RefreshCw size={14} />} loading={pasando} disabled={pasando} onClick={() => pasar()}>{t('itsmknowledge.revisar_ahora')}</Button>}
+        {esAdmin && <Button variant="secondary" icon={<RefreshCw />} loading={pasando} disabled={pasando} onClick={() => pasar()}>{t('itsmknowledge.revisar_ahora')}</Button>}
       </div>
 
       <h3 className="itk-q-title"><HelpCircle size={16} aria-hidden className="itk-q-title__icon" />{t('itsmknowledge.sin_respuesta')} ({data.gaps.length})</h3>
-      {data.gaps.length === 0 ? <EmptyState icon={<HelpCircle size={28} />} title={t('itsmknowledge.sin_respuesta_titulo')} description={t('itsmknowledge.sin_respuesta_vacio')} /> : (
+      {data.gaps.length === 0 ? <EmptyState icon={<HelpCircle />} title={t('itsmknowledge.sin_respuesta_titulo')} description={t('itsmknowledge.sin_respuesta_vacio')} /> : (
         <div className="u-stack-8">
           {data.gaps.map(h => (
-            <div key={h.id} className="itk-q-card">
+            <div key={h.id} className="ds-card ds-card--compacto itk-q-card">
               <div className="u-flex1-min0">
                 <div className="itk-q-text">{h.question}</div>
                 <div className="itk-q-meta">
@@ -655,9 +659,9 @@ function CalidadKB() {
                 <SeguimientoDeHueco h={h} onCambio={refrescar} />
               </div>
               <div className="itk-q-actions">
-                <Button size="xs" onClick={() => { setRespondiendo(h); setRespuesta('') }}>{t('itsmknowledge.responder')}</Button>
-                <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={() => setArticuloDe(h)}>{t('itsmknowledge.crear_articulo')}</Button>
-                <Button size="xs" variant="ghost" onClick={() => estado({ tipo: 'gap', id: h.id, status: 'dismissed' })}>{t('itsmknowledge.descartar')}</Button>
+                <Button size="sm" onClick={() => { setRespondiendo(h); setRespuesta('') }}>{t('itsmknowledge.responder')}</Button>
+                <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setArticuloDe(h)}>{t('itsmknowledge.crear_articulo')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => estado({ tipo: 'gap', id: h.id, status: 'dismissed' })}>{t('itsmknowledge.descartar')}</Button>
               </div>
             </div>
           ))}
@@ -665,10 +669,10 @@ function CalidadKB() {
       )}
 
       <h3 className="itk-q-title"><AlertTriangle size={16} aria-hidden className="itk-q-title__icon" />{t('itsmknowledge.avisos')} ({data.findings.length})</h3>
-      {data.findings.length === 0 ? <EmptyState icon={<AlertTriangle size={28} />} title={t('itsmknowledge.avisos_titulo')} description={t('itsmknowledge.avisos_vacio')} /> : (
+      {data.findings.length === 0 ? <EmptyState icon={<AlertTriangle />} title={t('itsmknowledge.avisos_titulo')} description={t('itsmknowledge.avisos_vacio')} /> : (
         <div className="u-stack-8">
           {data.findings.map(f => (
-            <div key={f.id} className="itk-q-card">
+            <div key={f.id} className="ds-card ds-card--compacto itk-q-card">
               <div className="u-flex1-min0">
                 <div className="itk-q-text itk-q-text--icon">
                   {f.kind === 'stale'
@@ -678,8 +682,8 @@ function CalidadKB() {
                 {f.detail && <div className="itk-q-detail">{f.detail}</div>}
               </div>
               <div className="itk-q-actions">
-                <Button size="xs" variant="secondary" icon={<CheckCircle2 size={12} />} onClick={() => estado({ tipo: 'finding', id: f.id, status: 'resolved' })}>{t('itsmknowledge.resuelto')}</Button>
-                <Button size="xs" variant="ghost" onClick={() => estado({ tipo: 'finding', id: f.id, status: 'dismissed' })}>{t('itsmknowledge.descartar')}</Button>
+                <Button size="sm" variant="secondary" icon={<CheckCircle2 />} onClick={() => estado({ tipo: 'finding', id: f.id, status: 'resolved' })}>{t('itsmknowledge.resuelto')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => estado({ tipo: 'finding', id: f.id, status: 'dismissed' })}>{t('itsmknowledge.descartar')}</Button>
               </div>
             </div>
           ))}
@@ -687,10 +691,10 @@ function CalidadKB() {
       )}
 
       <h3 className="itk-q-title"><CheckCircle2 size={16} aria-hidden className="itk-q-title__icon" />{t('itsmknowledge.correcciones')} ({data.corrections.length})</h3>
-      {data.corrections.length === 0 ? <EmptyState icon={<CheckCircle2 size={28} />} title={t('itsmknowledge.correcciones_titulo')} description={t('itsmknowledge.correcciones_vacio')} /> : (
+      {data.corrections.length === 0 ? <EmptyState icon={<CheckCircle2 />} title={t('itsmknowledge.correcciones_titulo')} description={t('itsmknowledge.correcciones_vacio')} /> : (
         <div className="u-stack-8">
           {data.corrections.map(c => (
-            <div key={c.id} className="itk-q-card">
+            <div key={c.id} className="ds-card ds-card--compacto itk-q-card">
               <div className="u-flex1-min0">
                 <div className="u-text2-sm">{c.question}</div>
                 <div className="itk-q-text itk-q-text--answer">{c.answer}</div>
@@ -698,7 +702,7 @@ function CalidadKB() {
                   {c.is_public ? t('itsmknowledge.tambien_clientes') : t('itsmknowledge.solo_interna')} · {t('itsmknowledge.usada', { n: c.usage_count })}
                 </div>
               </div>
-              <Button size="xs" variant="ghost" onClick={() => estado({ tipo: 'correction', id: c.id, status: 'archived' })}>{t('itsmknowledge.archivar')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => estado({ tipo: 'correction', id: c.id, status: 'archived' })}>{t('itsmknowledge.archivar')}</Button>
             </div>
           ))}
         </div>
@@ -711,10 +715,10 @@ function CalidadKB() {
             <Textarea aria-label={t('itsmknowledge.respuesta')} placeholder={t('itsmknowledge.respuesta')} rows={6} value={respuesta} onChange={e => setRespuesta(e.target.value)} inputClassName="itk-textarea" />
             <Checkbox className="itk-check-sm" aria-label={t('itsmknowledge.tambien_clientes')} checked={!!publica} onChange={setPublica} label={t('itsmknowledge.tambien_clientes')} />
             <div className="u-text2-xs">{t('itsmknowledge.responder_ayuda')}</div>
-            <div className="u-actions-8">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setRespondiendo(null)}>{t('common.cancel')}</Button>
               <Button disabled={isPending || !respuesta.trim()} loading={isPending} onClick={() => responder(respondiendo)}>{t('itsmknowledge.guardar_respuesta')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -755,8 +759,6 @@ export function LecturaDeArticulo({ id, publico, onClose }: { id: string | numbe
             {data.tags && <span className="itk-stat"><Tag size={12} aria-hidden /> {data.tags}</span>}
             {publico !== undefined && <span>{publico ? ts('itsmknowledge.publico') : ts('itsmknowledge.interno')}</span>}
           </div>
-          {/* Revisión 2026-11: los documentos de origen del artículo, en contecmind. El portal no los ve. */}
-          <div className="itk-read-docs"><DocumentosDeFicha ficha="kb_article" id={String(id)} /></div>
         </div>
       ) : <Spinner />}
     </Modal>

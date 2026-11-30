@@ -19,7 +19,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useListaDeUsuarios } from '../../hooks/useListas'
-import { Button, Spinner, EmptyState, Modal, StatusBadge, Pulsable, Select, TablaSimple, Checkbox, Input, Textarea } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, TablaSimple, Checkbox, Input, Textarea, Chip } from '../../components/ui'
 import { sdEscalationApi, sdNotificationTemplatesApi, sdGroupsApi, type UserListItem } from '../../services/api'
 import type { SdAviso, SdReglaDeEscalado, SdTextoDeAviso, SdVistaPreviaDeAviso } from '../../services/api/tipos-sd'
 import { PRIORITY_LABEL } from './sdUtils'
@@ -41,12 +41,6 @@ type Persona = UserListItem
 function lista(raw?: string | null): string[] {
   if (!raw) return []
   try { const v = JSON.parse(raw); return Array.isArray(v) ? v.map(String) : [] } catch { /* accesorio: lista mal formada en el servidor; se trata como vacía */ return [] }
-}
-
-function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Pulsable className="coesya-chip" onClick={onClick} aria-pressed={activo}>{children}</Pulsable>
-  )
 }
 
 // ── Escalado ─────────────────────────────────────────────────────────────────
@@ -104,11 +98,11 @@ export function EscalationConfig() {
     <div className="u-stack-20">
       <div className="coesya-row-1">
         <div className="coesya-intro">{t('sd_cfg.esc_intro')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('sd_cfg.esc_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.esc_new')}</Button>
       </div>
 
       {isLoading ? <Spinner /> : reglas.length === 0 ? (
-        <EmptyState icon={<TrendingUp size={28} />} title={t('sd_cfg.esc_empty')} description={t('sd_cfg.esc_empty_desc')} />
+        <EmptyState icon={<TrendingUp />} title={t('sd_cfg.esc_empty')} description={t('sd_cfg.esc_empty_desc')} />
       ) : (
         <div className="u-stack-10">
           {reglas.map(r => (
@@ -126,8 +120,8 @@ export function EscalationConfig() {
                 </div>
               </div>
               <div className="u-row-8">
-                <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => openConfirmGlobal({
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({
                   message: t('sd_cfg.esc_delete_confirm'), onConfirm: () => borrar(r.id), danger: true,
                 })}>{t('common.delete')}</Button>
               </div>
@@ -139,7 +133,7 @@ export function EscalationConfig() {
       <div>
         <div className="coesya-ls2">{t('sd_cfg.esc_log')}</div>
         {disparos.length === 0 ? (
-          <EmptyState icon={<History size={28} />} title={t('sd_cfg.esc_log_empty')} />
+          <EmptyState icon={<History />} title={t('sd_cfg.esc_log_empty')} />
         ) : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table-sm">
@@ -321,7 +315,7 @@ export function NotificationsConfig() {
                     <span className="coesya-aviso-fila__origen">
                       {txt?.customized ? t('sd_cfg.ntf_customized') : t('sd_cfg.ntf_default')}
                     </span>
-                    <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditando(a)}>{t('common.edit')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(a)}>{t('common.edit')}</Button>
                   </div>
                 )
               })}

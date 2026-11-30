@@ -27,19 +27,19 @@ export default function PirDelCab() {
     <section className="pir-bloque" aria-label={t('pir.cab_titulo')}>
       <h3 className="pir-bloque__titulo"><ClipboardCheck size={16} aria-hidden />{t('pir.cab_titulo')}</h3>
       <div className="ds-grid-stats">
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('pir.cab_cerrados_del_todo')}
+        <KpiCard icon={<CheckCircle2 />} label={t('pir.cab_cerrados_del_todo')}
           value={`${data.cerrados_del_todo} / ${data.cambios_cerrados}`} sub={t('pir.cab_cerrados_sub')} />
-        <KpiCard icon={<Clock size={16} />} label={t('pir.cab_con_pir_pendiente')} value={data.cerrados_con_pir_pendiente}
+        <KpiCard icon={<Clock />} label={t('pir.cab_con_pir_pendiente')} value={data.cerrados_con_pir_pendiente}
           warning={data.cerrados_con_pir_pendiente > 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('pir.cab_vencidas')} value={data.pir_vencidas} danger={data.pir_vencidas > 0} />
-        <KpiCard icon={<ClipboardCheck size={16} />} label={t('pir.cab_por_aprobar')} value={data.pir_por_aprobar} />
+        <KpiCard icon={<AlertTriangle />} label={t('pir.cab_vencidas')} value={data.pir_vencidas} danger={data.pir_vencidas > 0} />
+        <KpiCard icon={<ClipboardCheck />} label={t('pir.cab_por_aprobar')} value={data.pir_por_aprobar} />
       </div>
       <Tabla<Pir>
         etiqueta={t('pir.cab_pendientes')}
         filas={data.pendientes}
         onFila={p => setAbierta(p.id)}
         claseDeFila={p => (p.vencida ? 'pir-fila--vencida' : undefined)}
-        vacio={{ icono: <ClipboardCheck size={28} />, titulo: t('pir.cab_sin_pendientes') }}
+        vacio={{ icono: <ClipboardCheck />, titulo: t('pir.cab_sin_pendientes') }}
         columnas={[
           { key: 'codigo', label: t('pir.codigo'), cabeceraDeFila: true },
           { key: 'origen_ref', label: t('pir.cambio'), render: (_v, p) => <OrigenDePir pir={p} /> },

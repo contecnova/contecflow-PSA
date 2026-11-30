@@ -3,7 +3,7 @@
 .cambplan-nav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .cambplan-box-1 {
   font-weight: 700;
@@ -15,13 +15,10 @@
 /* Avisos del mes: congelaciones y versiones */
 .cambplan-aviso {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  padding: 8px 12px;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
   color: var(--text-1);
   font-size: var(--text-sm);
 }
@@ -54,7 +51,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .cambplan-box-6 {
@@ -62,14 +59,13 @@
   min-width: 0;
 }
 .cambplan-stack-1 {
-  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cambplan-row-2 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -81,7 +77,7 @@
 .cambplan-box-7 {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-full);
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-3);
   background: transparent;
   cursor: pointer;
   font-family: inherit;
@@ -92,18 +88,17 @@
 .cambplan-grid-1 {
   display: grid;
   grid-template-columns: 2fr 1fr;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .cambplan-stack-2 {
-  padding: 14px;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cambplan-row-3 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
   font-size: var(--text-sm);
@@ -116,18 +111,18 @@
 .cambplan-stack-3 {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--space-2);
+  margin-top: var(--space-1-5);
 }
 
 /* Filas del calendario y de congelaciones */
 .cambplan-row-4 {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   text-align: left;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   border: none;
   border-top: 1px solid var(--surface-4);
   cursor: pointer;
@@ -140,9 +135,9 @@
 .cambplan-row-4:hover { background: var(--surface-2); }
 .cambplan-row-5 {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   flex-wrap: wrap;
   border-top: 1px solid var(--surface-4);
 }
@@ -153,7 +148,7 @@
   font-weight: 600;
   color: var(--text-2);
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
   letter-spacing: 0.06em;
 }
 .cambplan-ls2 {
@@ -162,7 +157,7 @@
   color: var(--text-2);
   display: block;
   letter-spacing: 0.06em;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .cambplan-ls3 {
   font-size: var(--text-xs);

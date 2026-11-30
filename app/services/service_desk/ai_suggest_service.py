@@ -8,10 +8,33 @@ from app.models.user import User
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 
 
-def _compute_kb_matches(db: Session, query_text: str):
-    """Articulos parecidos, con el vector guardado de cada uno (ver `kb_sugerencias`)."""
+def _compute_kb_matches(db: Session, query_text: str, current_user=None):
+    """Articulos parecidos desde el índice común (F4 del gestor documental), con el permiso de quien pide."""
     from app.services.service_desk.kb_sugerencias import sugerir
-    return sugerir(db, query_text, solo_publico=False, limite=5)
+    return sugerir(db, query_text, solo_publico=False, limite=5, user=current_user)
+
+
+def _compute_doc_matches(db: Session, current_user, query_text: str) -> list:
+    """Documentos que pueden resolverlo, desde el índice común (F2 del gestor documental, 30-11-2026).
+
+    Con los permisos de quien pide la sugerencia (los de la pantalla Documentos, en SQL antes de
+    ordenar) y auditado con canal `service_desk`. Un fallo del índice no deja sin sugerencia.
+    """
+    try:
+        from app.services.conocimiento.buscar import buscar_auditado
+        return buscar_auditado(db, current_user, (query_text or "")[:1000], canal="service_desk", limite=5)["items"]
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logging.getLogger(__name__).debug("sugerencia: sin documentos del índice", exc_info=True)
+        return []
+
+
+def _para_el_prompt(db: Session, doc_matches: list) -> list:
+    """D6: al proveedor de IA (que puede ser externo) solo van los extractos hasta el tope de la empresa."""
+    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+    tope = tope_ia_externa(db, (getattr(db, "info", None) or {}).get("organization_id"))
+    return [d for d in doc_matches if d.get("extracto") and not (
+        d.get("clasificacion") in CLASIFICACIONES and por_encima(d["clasificacion"], tope))]
 
 
 def _compute_canned_matches(db: Session, query_text: str):
@@ -46,19 +69,14 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
     user_content = (req.get("content") or "").strip()
     query_text = user_content or f"{ticket.title}\n{ticket.description}"
 
-    kb_matches = _compute_kb_matches(db, query_text)
+    kb_matches = _compute_kb_matches(db, query_text, current_user)
     canned_matches = _compute_canned_matches(db, query_text)
-    # Revisión 2026-11: el cliente común de los conectores (antes uno propio en
-    # service_desk/contecmind.py). Sin contecmind, o si falla, se redacta sin documentos.
-    from app.services.conectores import contecmind as _cm
-    from app.services.conectores.anfitrion import ErrorDeConector
-    documentos, docs_configurado, docs_error = [], True, None
-    try:
-        documentos = _cm.buscar(db, current_user, query_text)
-    except ErrorDeConector as e:
-        docs_configurado, docs_error = e.codigo != "no_configurado", (None if e.codigo == "no_configurado" else e.detalle)
-    doc_context = "\n\n".join(f"[{d['title']}] {d['snippet']}" for d in documentos) or "(sin documentos)"
-
+    doc_matches = _compute_doc_matches(db, current_user, query_text)
+    doc_context = "\n\n".join(
+        f"[{d['titulo']}, v{d.get('version') or '-'}" + (f", p. {d['pagina']}" if d.get("pagina") else "")
+        + f"] {d['extracto']}"
+        for d in _para_el_prompt(db, doc_matches)
+    ) or "(sin documentos relevantes)"
     kb_context = "\n\n".join(
         [f"[{k['number']}] {k['title']}\n{k.get('summary') or ''}" for k in kb_matches]
     ) or "(sin artículos KB relevantes)"
@@ -93,8 +111,8 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
                 f"Descripción: {ticket.description}\n\n"
                 f"Contenido adicional del agente: {user_content or '(ninguno)'}\n\n"
                 f"Artículos KB similares:\n{kb_context}\n\n"
-                f"Documentos (contecmind):\n{doc_context}\n\n"
                 f"Canned responses sugeridas:\n{canned_context}\n\n"
+                f"Documentos de la empresa (cítalos por su título y página si los usas):\n{doc_context}\n\n"
                 "Devuélveme SOLO un borrador de respuesta listo para enviar al cliente."
             ),
         }
@@ -120,7 +138,7 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
     except Exception as exc:
         # Auditoria 2026-11: aqui se devolvia un texto generico («Estamos
         # revisando tu incidencia...») como si lo hubiera redactado la IA. Si la
-        # IA no responde se dice; los articulos y documentos siguen sirviendo.
+        # IA no responde se dice; los articulos siguen sirviendo.
         logging.getLogger(__name__).warning("AI suggest no disponible para %s: %s", ticket_id, exc)
         draft, ai_error = None, "La IA no está disponible: revisa el proveedor en IA & Conectores."
 
@@ -131,7 +149,5 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
         "ai_error": ai_error,
         "kb_matches": kb_matches,
         "canned_matches": canned_matches,
-        "documents": documentos,
-        "documents_configured": docs_configurado,
-        "documents_error": docs_error,
+        "doc_matches": doc_matches,
     }

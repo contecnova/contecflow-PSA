@@ -1,0 +1,61 @@
+{
+ "codigos": {
+  "identificador_ya_reclamado": {
+   "es": "Ese identificador ({valor}) ya lo declara otra empresa. Si es vuestro, verifica la propiedad para reclamarlo",
+   "en": "That identifier ({valor}) is already declared by another company. If it is yours, verify ownership to claim it",
+   "zh": "该标识（{valor}）已被另一家公司声明。如果属于你们，请验证所有权后再认领"
+  },
+  "identificador_desconocido": {
+   "es": "Identificador desconocido: {espacio}",
+   "en": "Unknown identifier: {espacio}",
+   "zh": "未知标识：{espacio}"
+  },
+  "identificador_vacio": {
+   "es": "Indica el valor que quieres verificar",
+   "en": "Enter the value you want to verify",
+   "zh": "请输入要验证的值"
+  },
+  "identificador_correo_no_valido": {
+   "es": "La dirección de correo no es válida",
+   "en": "The email address is not valid",
+   "zh": "电子邮件地址无效"
+  },
+  "identificador_correo_no_enviado": {
+   "es": "No se ha podido enviar el código de verificación: revisa el correo saliente (SMTP)",
+   "en": "The verification code could not be sent: check outgoing mail (SMTP)",
+   "zh": "无法发送验证码：请检查发件服务器（SMTP）"
+  },
+  "identificador_no_es_de_la_cuenta": {
+   "es": "La cuenta del proveedor configurada en esta empresa no tiene ese identificador",
+   "en": "The provider account configured for this company does not own that identifier",
+   "zh": "本公司配置的服务商账户不拥有该标识"
+  },
+  "identificador_dns_no_encontrado": {
+   "es": "No se encuentra el registro TXT {registro} con el valor indicado (los cambios de DNS pueden tardar en verse)",
+   "en": "TXT record {registro} with the given value was not found (DNS changes can take a while to show)",
+   "zh": "未找到值正确的 TXT 记录 {registro}（DNS 更改可能需要一段时间生效）"
+  },
+  "codigo_de_verificacion_caducado": {
+   "es": "El código de verificación ha caducado o ya se usó: pide otro",
+   "en": "The verification code has expired or was already used: request a new one",
+   "zh": "验证码已过期或已被使用：请重新获取"
+  },
+  "codigo_de_verificacion_incorrecto": {
+   "es": "El código de verificación no es correcto",
+   "en": "The verification code is not correct",
+   "zh": "验证码不正确"
+  },
+  "enlace_no_encontrado": {
+   "es": "Enlace no encontrado",
+   "en": "Link not found",
+   "zh": "未找到链接"
+  }
+ },
+ "que": {
+  "vinculo_de_bot": {
+   "es": "Vínculo con el bot",
+   "en": "Bot link",
+   "zh": "机器人关联"
+  }
+ }
+}

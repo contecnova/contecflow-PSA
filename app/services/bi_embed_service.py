@@ -6,8 +6,8 @@ y el flujo SSO para aplicaciones externas.
 
 Diseño:
 - Tokens firmados con PyJWT (HS256, TTL configurable)
-- Metadatos en AppSetting JSON blob keyed by org_id
-- Sin migraciones: todo el estado en sd_app_settings / bi_app_settings
+- Configuración (CSP, orígenes, SSO) en AppSetting JSON por empresa
+- Tokens emitidos y su revocación en `bi_embed_tokens` (migración 217, 29-11-2026)
 """
 from __future__ import annotations
 
@@ -32,8 +32,9 @@ _EMBED_ALGO = "HS256"
 # ── AppSetting helpers ────────────────────────────────────────────────────────
 
 def _get_json(db: Session, key: str) -> dict:
-    from app.models.settings import AppSetting  # local import — avoids circular
-    row = db.query(AppSetting).filter(AppSetting.key == key).first()
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
+    row = fila_de_ajuste_para_leer(db, key)
     if not row or not row.value:
         return {}
     try:
@@ -43,27 +44,13 @@ def _get_json(db: Session, key: str) -> dict:
 
 
 def _set_json(db: Session, key: str, data: dict) -> None:
-    from app.models.settings import AppSetting
-    row = db.query(AppSetting).filter(AppSetting.key == key).first()
-    serialized = json.dumps(data)
-    if row:
-        row.value = serialized
-    else:
-        row = AppSetting(key=key, value=serialized)
-        db.add(row)
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import guardar_ajuste_propio
+    guardar_ajuste_propio(db, key, json.dumps(data))
     # Revisión 2026-11: antes sólo hacía `flush` y ningún endpoint confirmaba:
     # la lista de tokens, las revocaciones y la configuración no se guardaban
     # nunca (revocar un token no servía de nada).
     db.commit()
-
-
-def _bloquear(db: Session, key: str) -> None:
-    """M60: bloquea la fila del blob en PostgreSQL hasta el commit (dos altas a
-    la vez ya no se pisan la lista de tokens)."""
-    from app.db.session import is_postgres
-    if is_postgres():
-        from app.models.settings import AppSetting
-        db.query(AppSetting.id).filter(AppSetting.key == key).with_for_update().first()
 
 
 def _embed_secret(org_id: str, secreto: str | None = None) -> str:
@@ -96,6 +83,9 @@ def create_embed_token(
     Returns:
         {"token": str, "expires_at": iso8601, "dashboard_id": str}
     """
+    if not org_id or org_id == "global":
+        # 29-11-2026 (multitenant §6.5): el token y su revocación son de una empresa.
+        raise error(409, "empresa_requerida")
     if ttl_minutes < 1 or ttl_minutes > 10080:  # max 1 week
         raise error(400, "bi_ttl_fuera_de_rango", detail="ttl_minutes debe estar entre 1 y 10080")
 
@@ -115,18 +105,16 @@ def create_embed_token(
     }
     token = jwt.encode(payload, _embed_secret(org_id), algorithm=_EMBED_ALGO)
 
-    # Store token metadata for revocation support
-    meta_key = f"bi.embed.tokens.{org_id}"
-    _bloquear(db, meta_key)   # M60: leer-modificar-escribir del blob sin perder escrituras
-    meta = _get_json(db, meta_key)
-    tokens: list = meta.get("tokens", [])
-    # Prune expired tokens to avoid unbounded growth
-    tokens = [t for t in tokens if t.get("exp", 0) > int(now.timestamp())]
-    tokens.append({"jti": jti, "exp": int(exp.timestamp()), "dash": dashboard_id, "revoked": False})
-    meta["tokens"] = tokens[-200:]  # cap at 200
-    _set_json(db, meta_key, meta)
+    # 29-11-2026 (multitenant §6.5): cada token tiene su fila en `bi_embed_tokens`.
+    # Antes iba a un JSON de `app_settings` recortado a 200: con más de 200 vigentes,
+    # revocar uno que ya había salido de la lista no hacía nada y seguía valiendo.
+    # Las filas caducadas las borra la limpieza diaria (`caducados_de_seguridad`).
+    from app.models.cierres_multitenant import BiEmbedToken
+    db.add(BiEmbedToken(id=jti, organization_id=org_id, dashboard_id=str(dashboard_id)[:120],
+                        subject=str(user_id or "anonymous")[:64], issued_at=now, expires_at=exp))
+    db.commit()
 
-    return {"token": token, "expires_at": exp.isoformat(), "dashboard_id": dashboard_id}
+    return {"token": token, "expires_at": exp.isoformat(), "dashboard_id": dashboard_id, "jti": jti}
 
 
 def validate_embed_token(db: Session, org_id: str, token: str) -> dict:
@@ -148,24 +136,54 @@ def validate_embed_token(db: Session, org_id: str, token: str) -> dict:
     if claims.get("type") != "embed":
         raise error(401, "token_no_valido", detail="Token no es de tipo embed")
 
-    # Check revocation list
-    meta_key = f"bi.embed.tokens.{org_id}"
-    meta = _get_json(db, meta_key)
-    jti = claims.get("jti")
-    for t in meta.get("tokens", []):
-        if t["jti"] == jti and t.get("revoked"):
-            raise error(401, "oauth_token_revocado", detail="Token de embed revocado")
+    # 29-11-2026 (multitenant §6.5): el token tiene que tener su fila (de la empresa
+    # del token) y no estar revocado. Un token sin fila no lo emitió este servidor
+    # con revocación posible: se rechaza.
+    fila = _fila_del_token(db, org_id, claims.get("jti"))
+    if fila is None:
+        raise error(401, "token_no_valido", detail="Token de embed desconocido")
+    if fila.revoked_at is not None:
+        raise error(401, "oauth_token_revocado", detail="Token de embed revocado")
 
     return claims
 
 
-def revoke_embed_token(db: Session, org_id: str, jti: str) -> None:
-    meta_key = f"bi.embed.tokens.{org_id}"
-    meta = _get_json(db, meta_key)
-    for t in meta.get("tokens", []):
-        if t["jti"] == jti:
-            t["revoked"] = True
-    _set_json(db, meta_key, meta)
+def _fila_del_token(db: Session, org_id: str, jti):
+    from app.models.cierres_multitenant import BiEmbedToken
+    if not jti:
+        return None
+    return db.query(BiEmbedToken).filter(BiEmbedToken.id == str(jti),
+                                         BiEmbedToken.organization_id == org_id).first()
+
+
+def revoke_embed_token(db: Session, org_id: str, jti: str, usuario=None) -> bool:
+    """Revoca el token `jti` de la empresa. Devuelve si existía (y queda en la auditoría)."""
+    from app.services.audit import audit_log
+    fila = _fila_del_token(db, org_id, jti)
+    if fila is None:
+        return False
+    if fila.revoked_at is None:
+        fila.revoked_at = datetime.now(tz=timezone.utc)
+        fila.revoked_by = getattr(usuario, "id", None)
+        audit_log(db, usuario, "BI_EMBED_TOKEN_REVOKED", "bi_embed_token", fila.id, fila.dashboard_id)
+    db.commit()
+    return True
+
+
+def list_embed_tokens(db: Session, org_id: str, incluir_inactivos: bool = False) -> list[dict]:
+    """Los tokens de la empresa (por defecto, solo los vigentes y sin revocar)."""
+    from app.models.cierres_multitenant import BiEmbedToken
+    ahora = datetime.now(tz=timezone.utc)
+    q = db.query(BiEmbedToken).filter(BiEmbedToken.organization_id == org_id)
+    salida = []
+    for t in q.order_by(BiEmbedToken.issued_at.desc()).limit(1000).all():
+        exp = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)
+        vigente = t.revoked_at is None and exp > ahora
+        if vigente or incluir_inactivos:
+            salida.append({"jti": t.id, "dashboard_id": t.dashboard_id, "subject": t.subject,
+                           "issued_at": t.issued_at, "expires_at": t.expires_at,
+                           "revoked_at": t.revoked_at, "active": vigente})
+    return salida
 
 
 # ── Embed configuration (CSP, allowed origins) ────────────────────────────────
@@ -349,10 +367,13 @@ def pagina(db: Session, org_id: str, dashboard_id: str, token: str, get_dashboar
     import html
     from app.services.settings_service import get_runtime_str
     claims = validate_embed_token(db, org_id, token)
-    if claims.get("org") != org_id or claims.get("dash") != dashboard_id:
+    if not org_id or claims.get("org") != org_id or claims.get("dash") != dashboard_id:
         raise error(401, "bi_token_otro_panel")
     # Petición sin usuario: la sesión se acota a la empresa del token.
-    db.info.update(organization_id=org_id, is_superadmin=False)
+    # 29-11-2026 (revisión multitenant): `publicar_empresa` en vez de tocar `info` a
+    # mano: además del filtro, corta si la empresa está desactivada.
+    from app.db.session import publicar_empresa
+    publicar_empresa(db, org_id)
     foto = get_dashboard_snapshot(db, organization_id=org_id, dashboard_id=dashboard_id)
     idioma = (get_runtime_str(db, "DEFAULT_LANGUAGE", org_id) or IDIOMA_DE_RESPALDO)[:2]
     tx = _TEXTOS.get(idioma, _TEXTOS[IDIOMA_DE_RESPALDO])

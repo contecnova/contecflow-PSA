@@ -61,8 +61,9 @@ def plan_guardado(db: Session, tipo: str, change_id: str, idioma: Optional[str] 
 
 
 def _get_json_setting(db: Session, key: str) -> dict:
-    from app.models.settings import AppSetting
-    row = db.query(AppSetting).filter(AppSetting.key == key).first()
+    # 29-11-2026 (revisión multitenant): la propia antes que la global.
+    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
+    row = fila_de_ajuste_para_leer(db, key)
     if not row or not row.value:
         return {}
     try:
@@ -72,14 +73,9 @@ def _get_json_setting(db: Session, key: str) -> dict:
 
 
 def _set_json_setting(db: Session, key: str, data: dict) -> None:
-    from app.models.settings import AppSetting
-    row = db.query(AppSetting).filter(AppSetting.key == key).first()
-    serialized = json.dumps(data, ensure_ascii=False)
-    if row:
-        row.value = serialized
-    else:
-        row = AppSetting(key=key, value=serialized, description=f"Change impact: {key}")
-        db.add(row)
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import guardar_ajuste_propio
+    guardar_ajuste_propio(db, key, json.dumps(data, ensure_ascii=False), f"Change impact: {key}")
     db.flush()
 
 

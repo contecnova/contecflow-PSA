@@ -287,9 +287,16 @@ class ReportDefinition(Base):
     chart_x     = Column(String(100), nullable=True)
     chart_y     = Column(String(100), nullable=True)
 
-    # Schedule
+    # Schedule (sin uso desde la migración 221: los envíos son filas de `scheduled_reports`)
     schedule_cron   = Column(String(50), nullable=True)    # cron expression
     schedule_emails = Column(Text, nullable=True)          # JSON array of emails
+
+    # Generador único de informes (24-11-2026, migración 221; docs/MOTOR_ANALITICO.md §15.1):
+    # `data_source = "analitica"`, `clave` (la de sistema si es la personalización de la empresa,
+    # si no el id) y `definicion` = JSON `{bloques: [{metrica, dimensiones, periodo, grano, limite}],
+    # diseno?, origen?, revisar?}`.
+    clave       = Column(String(120), nullable=True, index=True)
+    definicion  = Column(Text, nullable=True)
 
     created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
@@ -325,6 +332,21 @@ class ScheduledReport(Base):
     slack_webhook     = Column(String(500), nullable=True)  # Slack incoming webhook URL
     last_status       = Column(String(20), nullable=True)   # success | error
     last_error        = Column(Text, nullable=True)          # last error message
+    # ── Programa de un informe del generador único (24-11-2026, migración 221) ──
+    # `report_type = "informe"`: el informe `informe_clave` (`analitica/informes.py`) exportado en
+    # `export_format` y repartido por `channels`. Antes estas entregas eran JSON en `app_settings`
+    # (`bi.delivery.schedules`): ahora todos los programas son filas de esta tabla.
+    informe_clave     = Column(String(120), nullable=True, index=True)
+    export_format     = Column(String(10), nullable=True)    # xlsx | csv | pdf | json
+    channels          = Column(Text, nullable=True)           # JSON: ["email", "slack", "teams"]
+    teams_webhook     = Column(String(500), nullable=True)
+    cron_expression   = Column(String(100), nullable=True)   # 5 campos, UTC (prevalece sobre frequency)
+    send_only_on_change = Column(Boolean, default=False)
+    ultima_foto       = Column(Text, nullable=True)           # JSON: huella y filas del último envío
+    last_diff         = Column(Text, nullable=True)           # JSON: cambios frente al envío anterior
+    last_change_detected_at = Column(DateTime(timezone=True), nullable=True)
+    error_count       = Column(Integer, default=0)
+    updated_at        = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
 
 
 # ── Approval Workflows — Multi-nivel configurables ─────────────────────────────

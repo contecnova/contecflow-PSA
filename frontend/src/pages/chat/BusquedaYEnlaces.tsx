@@ -8,7 +8,7 @@ import { Search, FileText, AlertCircle, X, Headphones, ListChecks, type LucideIc
 import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
-import { useDialogo, Pulsable, Input, IconButton } from '../../components/ui'
+import { useDialogo, Pulsable, Input, IconButton, EmptyState } from '../../components/ui'
 import { CHAT_SEARCH_LIMIT } from '../../constants/pagination'
 import { type LinkCandidate, type Msg, type SearchHit } from './compartido'
 
@@ -44,9 +44,7 @@ export function SearchModal({ onClose, onJump }: { onClose: () => void; onJump: 
             </div>
           )}
           {isFetching && <div className="chat-search-msg">{traducir('chat.searching')}</div>}
-          {!isFetching && q.trim().length >= 2 && hits.length === 0 && (
-            <div className="chat-search-msg">{traducir('chat.sin_resultados')}</div>
-          )}
+          {!isFetching && q.trim().length >= 2 && hits.length === 0 && <EmptyState compacto title={traducir('chat.sin_resultados')} />}
           {hits.map((h) => (
             <Pulsable type="button" key={h.id} onClick={() => onJump(h.conversation_id)} className="chat-search-hit">
               <div className="chat-search-hit__snippet">{h.snippet}</div>
@@ -110,13 +108,13 @@ export function LinkPickerModal({ messageId, kind, onClose, onPicked }: {
             {traducir('chat.link_to', { entity: traducir(`chat.entity_${kind}_lower`, kind) })}
           </h2>
           <IconButton variante="caja" onClick={onClose} ariaLabel={traducir('chat.close')}>
-            <X size={14} aria-hidden="true" />
+            <X aria-hidden="true" />
           </IconButton>
         </div>
         <Input type="search" aria-label={traducir('chat.search_placeholder')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={traducir('chat.search_placeholder')} autoFocus
           inputClassName="chat-input chat-input--lg" />
         <div className="chat-linkpick__list">
-          {items.length === 0 && <div className="chat-linkpick__empty">{traducir('chat.sin_resultados')}</div>}
+          {items.length === 0 && <EmptyState compacto title={traducir('chat.sin_resultados')} />}
           {items.map((it) => (
             <Pulsable type="button" key={it.id} onClick={() => link.mutate(it.id)} className="chat-linkpick__item">
               {it.label}

@@ -16,7 +16,7 @@ import type { ConfigDelAgenteDeVoz } from '../../services/api/tipos-analitica'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Button, IconButton, Select, Spinner, Textarea, Input } from '../ui'
+import { Button, IconButton, Select, Textarea, Input, Chip, Cargando, EmptyState } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
@@ -86,7 +86,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
     if (config && !draft) setDraft(desdeGuardado(config))
   }, [config]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!draft) return <div className="vap-cargando"><Spinner /></div>
+  if (!draft) return <Cargando />
 
   const setField = (k: string, v: unknown) => setDraft(d => ({ ...(d as VoiceAgentConfig), [k]: v }))
 
@@ -138,9 +138,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
       {/* Menú de teclas */}
       <div className="u-stack-8">
         <div className="campo-etiqueta">{t('sd.voice.dtmf_menu')}</div>
-        {Object.entries(draft.dtmf_menu || {}).length === 0 && (
-          <div className="u-text3-xs">{t('voiceagent.sin_opciones_dtmf_configuradas')}</div>
-        )}
+        {Object.entries(draft.dtmf_menu || {}).length === 0 && <EmptyState compacto title={t('voiceagent.sin_opciones_dtmf_configuradas')} />}
         {Object.entries(draft.dtmf_menu || {}).map(([key, val]) => (
           <div key={key} className="vap-tecla">
             <span className="vap-tecla__num">{key}</span>
@@ -151,7 +149,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
               {opcionesIntent}
             </Select>
             <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} title={t('common.delete')} onClick={() => removeDtmf(key)}>
-              <Trash2 size={14} aria-hidden="true" />
+              <Trash2 aria-hidden="true" />
             </IconButton>
           </div>
         ))}
@@ -161,7 +159,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
           <Select suelto placeholder={false} aria-label={t('voiceagent.motivo')} value={newIntent} onChange={e => setNewIntent(e.target.value)} className="vap-select">
             {opcionesIntent}
           </Select>
-          <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={addDtmf} disabled={!newKey.trim() || !newLabel.trim()}>{t('voiceagent.anadir_tecla')}</Button>
+          <Button size="sm" variant="secondary" icon={<Plus />} onClick={addDtmf} disabled={!newKey.trim() || !newLabel.trim()}>{t('voiceagent.anadir_tecla')}</Button>
         </div>
       </div>
 
@@ -178,28 +176,21 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
                 <StatusBadge kind={INTENT_KIND[intent]} caps={false}>{etiquetaCodigo(t, 'voiceagent.intent', intent)}</StatusBadge>
                 <span className="u-text3-xs">{t('voiceagent.n_palabras', { n: kws.length })}</span>
                 <span className="ds-toolbar__spacer" />
-                <Button size="xs" variant="ghost" icon={isEditing ? <X size={12} /> : <Pencil size={12} />}
+                <Button size="sm" variant="ghost" icon={isEditing ? <X /> : <Pencil />}
                   onClick={() => { setEditingIntent(isEditing ? null : intent); setNewKw('') }}>
                   {isEditing ? t('voiceagent.terminar') : t('common.edit')}
                 </Button>
               </div>
               <div className="u-wrap-6">
                 {kws.map(kw => (
-                  <span key={kw} className="vap-palabra">
-                    {kw}
-                    {isEditing && (
-                      <IconButton onClick={() => removeKeyword(intent, kw)} className="vap-palabra__quitar"
-                        ariaLabel={t('voiceagent.quitar_palabra', { p: kw })} title={t('voiceagent.quitar_palabra', { p: kw })}>
-                        <X size={11} aria-hidden="true" />
-                      </IconButton>
-                    )}
-                  </span>
+                  <Chip key={kw} onQuitar={isEditing ? () => removeKeyword(intent, kw) : undefined}
+                    etiquetaQuitar={t('voiceagent.quitar_palabra', { p: kw })}>{kw}</Chip>
                 ))}
               </div>
               {isEditing && (
                 <div className="vap-fila">
                   <Input aria-label={t('voiceagent.nueva_keyword')} type="text" placeholder={t('voiceagent.nueva_keyword')} value={newKw} onChange={e => setNewKw(e.target.value)} onKeyDown={e => e.key === 'Enter' && addKeyword(intent)} className="vap-fila__campo" />
-                  <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={() => addKeyword(intent)} disabled={!newKw.trim()}>{t('voiceagent.anadir')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => addKeyword(intent)} disabled={!newKw.trim()}>{t('voiceagent.anadir')}</Button>
                 </div>
               )}
             </div>

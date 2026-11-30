@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { almExtApi } from '../../services/api'
 import type { AlmKpis } from '../../services/api/tipos-alm'
-import { Button, Spinner, EmptyState, Pulsable } from '../../components/ui'
+import { Button, EmptyState, Pulsable, Cargando } from '../../components/ui'
 import {
   Building2,
   FileText,
@@ -42,7 +42,7 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
   const kpis: Partial<AlmKpis> = dash?.kpis || {}
   const renewals = dash?.upcoming_renewals || []
 
-  if (isLoading) return <div className="alm-loading"><Spinner size={32} /></div>
+  if (isLoading) return <Cargando />
 
   return (
     <div>
@@ -69,13 +69,13 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
 
       {/* Renovaciones próximas */}
       <div className="alm-dash-grid">
-        <div className="alm-card">
+        <div className="ds-card ds-card--plano">
           <div className="alm-dash-panel">
             <SectionTitle action={<Button onClick={() => onNavigate('renewals')} variant="secondary">{t('alm.dashboard_view_renewals')}</Button>}>
               <span className="u-row-center-8"><CalendarClock size={16} aria-hidden="true" />{t('alm.dashboard_upcoming_renewals')}</span>
             </SectionTitle>
             {renewals.length === 0 ? (
-              <EmptyState icon={<CheckCircle2 size={28} />} title={t('alm.dashboard_no_urgent_renewals')} description={t('alm.dashboard_no_urgent_renewals_desc')} />
+              <EmptyState icon={<CheckCircle2 />} title={t('alm.dashboard_no_urgent_renewals')} description={t('alm.dashboard_no_urgent_renewals_desc')} />
             ) : (
               renewals.map(c => (
                 <div key={c.id} className="alm-renewal">
@@ -95,7 +95,7 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
           </div>
         </div>
 
-        <div className="alm-card">
+        <div className="ds-card ds-card--plano">
           <div className="alm-dash-panel">
             <SectionTitle><span className="u-row-center-8"><Lightbulb size={16} aria-hidden="true" />{t('alm.dashboard_quick_actions')}</span></SectionTitle>
             {[

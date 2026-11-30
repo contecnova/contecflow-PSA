@@ -263,11 +263,9 @@ app/services/ai_chat/tool_execution/tickets.py:to_user = db.query(User).filter(U
 app/services/ai_copilot_service.py:cerrados = db.query(Project).filter(
 app/services/ai_copilot_service.py:entries = db.query(Imputation).filter(
 app/services/ai_copilot_service.py:objetivo = db.query(_User).filter(_User.id == user_id).first()
-app/services/ai_modules/_base.py:art = db.query(_Art).filter(_Art.id == article_id).first()
 app/services/ai_modules/_base.py:for fila in db.query(UserCostProfile).filter(
 app/services/ai_modules/_base.py:imps = db.query(Imputation).filter(Imputation.project_id == project_id).all()
 app/services/ai_modules/_base.py:p = db.query(AIProvider).filter(
-app/services/ai_modules/_base.py:q = db.query(AIKBArticle).filter(AIKBArticle.embedding.isnot(None))
 app/services/ai_modules/client_portal.py:db.query(Imputation.date, Imputation.hours)
 app/services/ai_modules/client_portal.py:db.query(Invoice.issue_date, Invoice.total)
 app/services/ai_modules/client_portal.py:history = db.query(AIClientChatMessage).filter(
@@ -276,10 +274,9 @@ app/services/ai_modules/client_portal.py:projects = db.query(Project).filter(Pro
 app/services/ai_modules/client_portal.py:session = db.query(AIClientChatSession).filter(
 app/services/ai_modules/client_portal.py:session = db.query(AIClientChatSession).filter(
 app/services/ai_modules/client_portal.py:tasks = db.query(Task).filter(Task.project_id == p.id).all()
-app/services/ai_modules/kb.py:article = db.query(AIKBArticle).filter(AIKBArticle.id == article_id).first()
-app/services/ai_modules/kb.py:articles = db.query(AIKBArticle).all()
-app/services/ai_modules/kb.py:articles = db.query(AIKBArticle).filter(
-app/services/ai_modules/kb.py:q = db.query(AIKBArticle)
+app/services/ai_modules/kb.py:article = db.query(KBArticle).filter(KBArticle.id == article_id, KBArticle.is_ai_generated.is_(True)).first()
+app/services/ai_modules/kb.py:por_id = {a.id: a for a in db.query(KBArticle).filter(KBArticle.id.in_([e["id"] for e in encontrados] or [""]))}
+app/services/ai_modules/kb.py:q = db.query(KBArticle).filter(KBArticle.is_ai_generated.is_(True))
 app/services/ai_modules/kb.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/ai_modules/meetings.py:m = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(
 app/services/ai_modules/meetings.py:meeting = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(
@@ -449,6 +446,8 @@ app/services/approval_engine/workflows.py:u = db.query(User).filter(User.role ==
 app/services/approval_engine/workflows.py:w = db.query(ApprovalWorkflow).filter(
 app/services/approval_engine/workflows.py:w = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == workflow_id).first()
 app/services/approval_workflows.py:return db.query(ApprovalWorkflow).filter(
+app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.auditor_usuario_id == user.id).all():
+app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
 app/services/auth_service/mfa.py:db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id).delete(synchronize_session=False)
 app/services/auth_service/mfa.py:db.query(MFAChallenge).filter(
 app/services/auth_service/mfa.py:for fila in db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id,
@@ -571,7 +570,6 @@ app/services/bi_tokens_service.py:total_budget = db.query(func.sum(Project.budge
 app/services/bi_tokens_service.py:total_users = db.query(func.count(User.id)).filter(User.is_active == True).scalar()
 app/services/billing_reports/history_service.py:q = db.query(ImportJob).order_by(ImportJob.started_at.desc())
 app/services/billing_reports/history_service.py:q = db.query(WorkflowExecution).filter(
-app/services/billing_reports/report_catalog_service.py:saved = db.query(ReportDefinition).filter(
 app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.id.in_(imp_ids)).update(
 app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id).update(
 app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id).update(
@@ -1032,13 +1030,10 @@ app/services/collaboration/workspaces/presencia_y_avisos.py:db.query(Collaborati
 app/services/collaboration/workspaces/presencia_y_avisos.py:db.query(CollaborationPresenceState)
 app/services/collaboration/workspaces/presencia_y_avisos.py:n = db.query(CollaborationNotification).filter(
 app/services/collaboration/workspaces/presencia_y_avisos.py:q = db.query(CollaborationNotification).filter(
-app/services/conectores/contecmind.py:e = (db.query(EnlaceDocumental)
-app/services/conectores/contecmind.py:e = (db.query(EnlaceDocumental)
-app/services/conectores/contecmind.py:existente = (db.query(EnlaceDocumental)
-app/services/conectores/contecmind.py:fila = db.query(CarpetaDocumental).filter(CarpetaDocumental.entidad == entidad,
-app/services/conectores/contecmind.py:fila = db.query(CarpetaDocumental).filter(CarpetaDocumental.entidad == entidad,
-app/services/conectores/contecmind.py:filas = (db.query(EnlaceDocumental)
-app/services/conectores/estado.py:filas = (db.query(ConectorLlamada)
+app/services/conocimiento/fuentes/kb.py:return {a.id: clasificacion_de(a) for a in db.query(KBArticle).filter(KBArticle.id.in_(list(ids)))}
+app/services/conocimiento/fuentes/leccion.py:return {l.id: clasificacion_de(l) for l in db.query(Leccion).filter(Leccion.id.in_(list(ids)))}
+app/services/conocimiento/fuentes/wiki.py:return db.query(WikiSpace.id).filter(WikiSpace.id == p.space_id, WikiSpace.is_active.isnot(False)).first() is not None
+app/services/conocimiento/fuentes/wiki.py:return {p.id: clasificacion_de(p) for p in db.query(WikiPage).filter(WikiPage.id.in_(list(ids)))}
 app/services/contract_service.py:active_work_orders = db.query(WorkOrder).filter(WorkOrder.contract_id == c.id).count()
 app/services/contract_service.py:filas = (db.query(Imputation.project_id, Imputation.date, _f.sum(Imputation.hours))
 app/services/contract_service.py:linked_clients = db.query(ClientContractLink).filter(
@@ -1133,6 +1128,9 @@ app/services/developer_portal_service.py:return db.query(OAuthToken).filter(
 app/services/developer_portal_service.py:return db.query(OAuthToken).filter(OAuthToken.access_token_hash == token_hash).first()
 app/services/developer_portal_service.py:return db.query(User).filter(User.id == user_id).first()
 app/services/developer_portal_service.py:return db.query(sa_func.count(OAuthApp.id)).filter(
+app/services/documentos/papelera.py:carpetas_por_lote = dict(db.query(DocumentoCarpeta.eliminado_lote, func.count(DocumentoCarpeta.id))
+app/services/documentos/papelera.py:docs_por_lote = dict(db.query(Document.eliminado_lote, func.count(Document.id))
+app/services/documentos/papelera.py:q = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_en.isnot(None))
 app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
 app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
 app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
@@ -1642,17 +1640,6 @@ app/services/okr_service.py:db.query(Objective)
 app/services/okr_service.py:return db.query(KeyResult).filter(
 app/services/okr_service.py:return db.query(Objective).filter(
 app/services/okr_service.py:tasks = db.query(Task).filter(Task.project_id == project_id).all()
-app/services/olap/etl.py:[[o.id, o.name, o.plan] for o in db.query(Organization).all()])
-app/services/olap/etl.py:_ensure_dim_date(conn, [d for p in db.query(Project.start_date, Project.end_date_real, Project.end_date_planned)
-app/services/olap/etl.py:for imp in db.query(Imputation).all():
-app/services/olap/etl.py:for p in db.query(Project).all():
-app/services/olap/etl.py:for u in db.query(User).filter(User.is_active.is_(True)).all()]
-app/services/olap/etl.py:hitos = {p: (n, h) for p, n, h in db.query(
-app/services/olap/etl.py:q = db.query(Imputation)
-app/services/olap/etl.py:rows = db.query(Opportunity).all()
-app/services/olap/etl.py:rows = db.query(Ticket).all()
-app/services/olap/etl.py:tareas = {p: (n, h) for p, n, h in db.query(
-app/services/olap/etl.py:tarifa = {i: r for i, r in db.query(User.id, User.hourly_rate)}
 app/services/olap/query_engine.py:db.query(
 app/services/olap/query_engine.py:db.query(Imputation.date, Imputation.cost_amount, Imputation.project_id)
 app/services/olap/query_engine.py:db.query(func.count(Task.id))
@@ -1859,8 +1846,6 @@ app/services/raci_service.py:sprint = db.query(_Sprint).filter(
 app/services/raci_service.py:user = db.query(_User).filter(_User.id == entry_in.user_id).first()
 app/services/raci_service.py:users = db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active).all()
 app/services/rate_card_service.py:excepciones = db.query(RateOverride).filter(
-app/services/report_builder_service.py:row = db.query(AppSetting).filter(
-app/services/report_builder_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
 app/services/resource_analytics.py:absences = db.query(AbsenceModel).filter(
 app/services/resource_analytics.py:alert = db.query(ResourceAlert).filter(ResourceAlert.id == alert_id).first()
 app/services/resource_analytics.py:available_skills = db.query(UserSkill).filter(

@@ -9,7 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Minus, Receipt, X } from 'lucide-react'
 import { horasExtraApi, type DetalleHe, type EvaluacionHe } from '../../services/api/horas-extra'
-import { Button, Drawer, IconButton, Spinner, StatusBadge, Tabla, type ColumnaTabla } from '../ui'
+import { Button, Drawer, IconButton, Spinner, StatusBadge, Tabla, type ColumnaTabla, EmptyState } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -24,7 +24,7 @@ export default function CicloHorasExtra({ id, onCerrar }: { id: string | null; o
   const q = useQuery({ queryKey: ['horas-extra', 'detalle', id], queryFn: () => horasExtraApi.detalle(id as string), enabled: Boolean(id) })
   if (!id) return null
   return (
-    <Drawer open onClose={onCerrar} ariaLabel={th('ciclo_completo')} width={640} variant="borde">
+    <Drawer open onClose={onCerrar} ariaLabel={th('ciclo_completo')} variant="borde" size="lg">
       <div className="hext-ciclo">
         <div className="hext-ciclo-cabecera">
           <h2 className="hext-ciclo-titulo">{th('ciclo_completo')}</h2>
@@ -92,7 +92,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
 
       <section>
         <h3 className="hext-subtitulo">{th('linea_de_tiempo')}</h3>
-        {d.linea_de_tiempo.length === 0 ? <p className="hext-ayuda">{th('sin_eventos')}</p> : (
+        {d.linea_de_tiempo.length === 0 ? <EmptyState compacto title={th('sin_eventos')} /> : (
           <ol className="hext-linea">
             {lineaPorDia(d.linea_de_tiempo).map(g => (
               <li key={g.dia}>
@@ -114,8 +114,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
 
       <section>
         <h3 className="hext-subtitulo">{th('evaluaciones')}</h3>
-        {d.evaluaciones.length === 0 ? <p className="hext-ayuda">{th('sin_evaluaciones')}</p>
-          : d.evaluaciones.map((ev, i) => <Evaluacion key={i} ev={ev} th={th} />)}
+        {d.evaluaciones.length === 0 ? <EmptyState compacto title={th('sin_evaluaciones')} /> : d.evaluaciones.map((ev, i) => <Evaluacion key={i} ev={ev} th={th} />)}
       </section>
 
       <section>
@@ -179,7 +178,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
             `${d.compensacion.liquidacion.referencia} · ${fechaHora(d.compensacion.liquidacion.en)}${d.compensacion.liquidacion.por ? ` · ${d.compensacion.liquidacion.por}` : ''}`],
         ]} />
         {puedeLiquidar && (
-          <Button icon={<Receipt size={14} />} loading={liquidar.isPending} onClick={pedirLiquidar}>{th('liquidar')}</Button>
+          <Button icon={<Receipt />} loading={liquidar.isPending} onClick={pedirLiquidar}>{th('liquidar')}</Button>
         )}
       </section>
     </>
@@ -189,15 +188,15 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
 function Evaluacion({ ev, th }: { ev: EvaluacionHe; th: Th }) {
   const politicas = ev.explicacion ?? []
   return (
-    <details className="hext-tarjeta">
+    <details className="ds-card ds-card--compacto">
       <summary>
         {th('momento', { momento: th(`momento_${ev.momento}`) })} · {th(`decision_${ev.decision}`)} · {fechaHora(ev.created_at)}
       </summary>
-      {politicas.length === 0 && <p className="hext-ayuda">{th('sin_politicas')}</p>}
+      {politicas.length === 0 && <EmptyState compacto title={th('sin_politicas')} />}
       {politicas.map((pol, i) => (
         <div key={i}>
           <p className={`hext-regla ${pol.aplica ? 'hext-regla--cumple' : 'hext-regla--no'}`}>
-            {pol.aplica ? <Check size={13} aria-hidden /> : <Minus size={13} aria-hidden />}
+            {pol.aplica ? <Check size={14} aria-hidden /> : <Minus size={14} aria-hidden />}
             <strong>{pol.politica}</strong> · {pol.aplica ? th('aplica') : th('no_aplica')}
           </p>
           <ul className="hext-lista">
@@ -205,7 +204,7 @@ function Evaluacion({ ev, th }: { ev: EvaluacionHe; th: Th }) {
               const extra = paresDeDatos(Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'regla' && k !== 'cumple')))
               return (
                 <li key={j} className={`hext-regla ${r.cumple ? 'hext-regla--cumple' : 'hext-regla--no'}`}>
-                  {r.cumple ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}
+                  {r.cumple ? <Check size={14} aria-hidden /> : <X size={14} aria-hidden />}
                   <span>{r.regla} · {r.cumple ? th('encaja') : th('no_encaja')}
                     {extra.length > 0 && <span className="hext-evento-meta"> · {extra.map(([k, v]) => `${k}: ${v}`).join(' · ')}</span>}
                   </span>

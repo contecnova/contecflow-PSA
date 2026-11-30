@@ -55,7 +55,7 @@ export function EditorDeChat({
   return (
     <div className="chat-composer">
       {encima}
-      <div className="chat-composer__box">
+      <div className="ds-card ds-card--inset chat-composer__box">
         <div className="chat-composer__fila">
           <Textarea
             ref={campoRef}
@@ -116,7 +116,7 @@ export function AvisoDelEditor({ icono, texto, etiquetaCancelar, onCancelar }: {
     <div className="chat-hint-bar" role="status">
       {icono} {texto}
       <IconButton variante="caja" onClick={onCancelar} className="chat-icon-close--end" ariaLabel={etiquetaCancelar}>
-        <X size={12} aria-hidden="true" />
+        <X aria-hidden="true" />
       </IconButton>
     </div>
   )

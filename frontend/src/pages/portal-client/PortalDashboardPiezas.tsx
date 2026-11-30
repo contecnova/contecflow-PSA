@@ -25,7 +25,7 @@ export function DataRow({ label, value, tone = 'default', hint }: { label: React
 export function MetricBlock({ icon: Icon, label, value, tone }: { icon: PortalIcon; label: ReactNode; value: ReactNode; tone?: string }) {
   const color = tone === 'success' ? 'var(--success)' : tone === 'accent' ? 'var(--accent)' : 'var(--text-1)'
   return (
-    <div className="portdash-box-9">
+    <div className="ds-card ds-card--inset">
       <div className="portdash-row-10">
         <Icon size={12} /> {label}
       </div>
@@ -36,7 +36,7 @@ export function MetricBlock({ icon: Icon, label, value, tone }: { icon: PortalIc
 
 export function QuickLink({ icon: Icon, label, hint, onClick }: { icon: PortalIcon; label: ReactNode; hint?: ReactNode; onClick?: () => void }) {
   return (
-    <Pulsable onClick={onClick} className="portdash-row-11">
+    <Pulsable onClick={onClick} className="ds-card ds-card--inset portdash-row-11">
       <div className="portdash-row-12"><Icon size={16} /></div>
       <div className="u-flex1-min0">
         <div className="u-sm-700">{label}</div>

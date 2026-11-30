@@ -1,66 +1,60 @@
 /* ScenariosPage — clases propias (prefijo scn-). Solo tokens de index.css. */
-.scn-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; }
+.scn-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-5); }
 .scn-layout--narrow { grid-template-columns: minmax(0, 1fr); }
 
-.scn-card { background: var(--surface-1); border: .5px solid var(--surface-4); border-radius: 12px; }
-.scn-card--pad { padding: 16px 20px; margin-bottom: 16px; }
-.scn-card--mt { margin-bottom: 0; margin-top: 16px; }
+.scn-card--pad { margin-bottom: var(--space-4); }
+.scn-card--mt { margin-bottom: 0; margin-top: var(--space-4); }
 
 .scn-item {
-  padding: 14px 18px; margin-bottom: 10px; cursor: pointer; width: 100%; text-align: left;
-  font-family: inherit; color: inherit;
+  margin-bottom: var(--space-3);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
 }
 .scn-item--selected { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .scn-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.scn-item-name { font-size: var(--text-base); font-weight: 500; margin-bottom: 4px; }
-.scn-item-meta { font-size: var(--text-xs); color: var(--text-2); margin-bottom: 6px; }
-.scn-status { font-size: var(--text-xs); padding: 1px 6px; border-radius: 4px; background: var(--surface-2); color: var(--text-2); }
+.scn-item-name { font-size: var(--text-base); font-weight: 500; margin-bottom: var(--space-1); }
+.scn-item-meta { font-size: var(--text-xs); color: var(--text-2); margin-bottom: var(--space-1-5); }
+.scn-status { font-size: var(--text-xs); padding: 1px var(--space-1-5); border-radius: var(--radius-xs); background: var(--surface-2); color: var(--text-2); }
 .scn-status--computed { background: var(--success-bg); color: var(--success); }
 
-.scn-placeholder { padding: 48px; text-align: center; color: var(--text-3); }
-.scn-placeholder--narrow { padding: 32px 16px; }
-.scn-placeholder-icon { font-size: var(--text-5xl); margin-bottom: 12px; }
-.scn-placeholder-title { font-size: var(--text-md); font-weight: 500; margin-bottom: 6px; }
+.scn-placeholder { padding: var(--space-12); text-align: center; color: var(--text-3); }
+.scn-placeholder--narrow { padding: var(--space-8) var(--space-4); }
+.scn-placeholder-icon { font-size: var(--text-5xl); margin-bottom: var(--space-3); }
+.scn-placeholder-title { font-size: var(--text-md); font-weight: 500; margin-bottom: var(--space-1-5); }
 
-.scn-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.scn-head { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; align-items: center; }
 .scn-head-title { font-size: var(--text-md-em); font-weight: 500; }
-.scn-btn-danger {
-  background: transparent; border: .5px solid color-mix(in srgb, var(--danger) 25%, transparent); border-radius: 8px;
-  padding: 7px 12px; color: var(--danger); cursor: pointer; font-size: var(--text-sm); font-family: inherit;
-}
-.scn-btn-danger:focus-visible, .scn-btn-secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 16-11-2026: KPIs con .ds-grid-stats + KpiCard; aquí solo el margen. */
-.scn-kpis { margin-bottom: 16px; }
-.scn-section-title { font-size: var(--text-base); font-weight: 500; margin-bottom: 12px; }
+.scn-kpis { margin-bottom: var(--space-4); }
+.scn-section-title { font-size: var(--text-base); font-weight: 500; margin-bottom: var(--space-3); }
 
-.scn-reco { padding: 14px 18px; }
 .scn-reco--ok { background: var(--success-bg); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
 .scn-reco--ko { background: var(--danger-bg); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
-.scn-reco-text { font-size: var(--text-base); display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.scn-reco-text svg { flex-shrink: 0; margin-top: 2px; }
+.scn-reco-text { font-size: var(--text-base); display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.scn-reco-text svg { flex-shrink: 0; margin-top: var(--space-0-5); }
 .scn-reco--ok .scn-reco-text { color: var(--success); }
 .scn-reco--ko .scn-reco-text { color: var(--danger); }
 
 .scn-project-row {
-  display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding: 8px 0;
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); justify-content: space-between; padding: var(--space-2) 0;
   border-bottom: .5px solid var(--surface-4); font-size: var(--text-sm);
 }
-.scn-project-name { font-weight: 500; margin-right: 8px; }
-.scn-tag { font-size: var(--text-2xs); padding: 1px 5px; border-radius: 4px; background: var(--accent-muted); color: var(--accent); }
+.scn-project-name { font-weight: 500; margin-right: var(--space-2); }
+.scn-tag { font-size: var(--text-2xs); padding: 1px var(--space-1-5); border-radius: var(--radius-xs); background: var(--accent-muted); color: var(--accent); }
 
 /* Formulario del modal */
 .scn-input {
-  width: 100%; background: var(--surface-3); border: 1px solid var(--surface-4); border-radius: 8px; padding: 9px 13px;
+  width: 100%; background: var(--surface-3); border: 1px solid var(--surface-4); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
   color: var(--text-1); font-size: var(--text-base); outline: none; font-family: inherit; box-sizing: border-box;
 }
 .scn-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-.scn-form-block { border-top: .5px solid var(--surface-4); padding-top: 14px; }
-.scn-form-title { font-size: var(--text-base); font-weight: 500; margin-bottom: 10px; }
-.scn-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; align-items: end; }
-.scn-btn-secondary {
-  background: var(--surface-3); border: 1px solid var(--surface-4); border-radius: 8px; padding: 6px 14px;
-  color: var(--text-1); cursor: pointer; font-size: var(--text-base); font-family: inherit;
-}
-.scn-added { margin-top: 10px; }
-.scn-added-row { display: flex; justify-content: space-between; font-size: var(--text-sm); padding: 4px 0; }
+.scn-form-block { border-top: .5px solid var(--surface-4); padding-top: var(--space-4); }
+.scn-form-title { font-size: var(--text-base); font-weight: 500; margin-bottom: var(--space-3); }
+.scn-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-bottom: var(--space-2); align-items: end; }
+
+.scn-added { margin-top: var(--space-3); }
+.scn-added-row { display: flex; justify-content: space-between; font-size: var(--text-sm); padding: var(--space-1) 0; }

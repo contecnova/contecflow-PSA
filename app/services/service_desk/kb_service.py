@@ -128,14 +128,15 @@ def serialize_kb_article_detail(article: KBArticle) -> dict:
 
 
 def build_kb_article(db: Session, payload, author_id: str) -> KBArticle:
-    from app.services.service_desk.kb_sugerencias import refrescar_vector
+    from app.services.service_desk.kb_sugerencias import al_indice
 
     article = KBArticle(number=_next_kb_number(db), author_id=author_id, **payload.model_dump())
     db.add(article)
     db.flush()
     if payload.status == "published":
         article.published_at = datetime.now(timezone.utc)
-        refrescar_vector(article, db=db)
+    # Gestor documental F4: el índice común (fuente `kb`) lo indexa tras confirmar.
+    al_indice(db, article)
     _snapshot_kb_version(db, article, author_id, change_note="initial version")
     return article
 
@@ -149,6 +150,8 @@ def get_scoped_kb_article_or_404(db: Session, current_user: User, article_id: st
 
 def delete_kb_article(db: Session, current_user, article_id: str) -> None:
     a = get_scoped_kb_article_or_404(db, current_user, article_id)
+    from app.services.service_desk.kb_sugerencias import al_indice
+    al_indice(db, a)        # al confirmar, `cargar` no lo encuentra y lo retira del índice
     db.delete(a)
 
 
@@ -181,9 +184,9 @@ def apply_kb_article_update(
         "tags": article.tags,
         "status": article.status,
     }
-    if before != after and getattr(article.status, "value", article.status) == KBStatus.published.value:
-        from app.services.service_desk.kb_sugerencias import refrescar_vector
-        refrescar_vector(article, db=db)
+    if before != after:
+        from app.services.service_desk.kb_sugerencias import al_indice
+        al_indice(db, article)
     if (getattr(before["status"], "value", before["status"]) != KBStatus.published.value
             and getattr(article.status, "value", article.status) == KBStatus.published.value):
         # 23-11-2026: cierra las preguntas sin respuesta enlazadas (y sus tareas).
@@ -226,6 +229,8 @@ def create_kb_from_ticket(db: Session, ticket_id: str, title: str, author_id: st
     db.flush()
     _snapshot_kb_version(db, article, author_id, change_note="created from ticket")
     ticket.kb_article_id = article.id
+    from app.services.service_desk.kb_sugerencias import al_indice
+    al_indice(db, article)
     return article
 
 
@@ -317,6 +322,8 @@ def rollback_kb_to_version(
         changed_by_user_id,
         change_note=f"rollback to v{version}",
     )
+    from app.services.service_desk.kb_sugerencias import al_indice
+    al_indice(db, article)
 
 
 # ── Revision y publicacion ───────────────────────────────────────────────────
@@ -371,7 +378,7 @@ def enviar_a_revision(db: Session, article: KBArticle, user: User) -> None:
 
 def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comentario: Optional[str]) -> None:
     from app.services.notifications import notify_user
-    from app.services.service_desk.kb_sugerencias import refrescar_vector
+    from app.services.service_desk.kb_sugerencias import al_indice
 
     if article.status not in (KBStatus.in_review, KBStatus.in_review.value):
         raise error(409, "kb_no_en_revision")
@@ -384,12 +391,12 @@ def revisar(db: Session, article: KBArticle, user: User, publicar: bool, comenta
     if publicar:
         article.status = KBStatus.published
         article.published_at = article.published_at or datetime.now(timezone.utc)
-        refrescar_vector(article, db=db)
         # 23-11-2026: cierra las preguntas sin respuesta enlazadas (y sus tareas).
         from app.services.service_desk.kb_calidad import cerrar_al_publicar
         cerrar_al_publicar(db, article, user.id)
     else:
         article.status = KBStatus.draft
+    al_indice(db, article)
     if article.author_id and article.author_id != user.id:
         notify_user(db, article.author_id, "system",
                     f"{article.number} {'publicado' if publicar else 'devuelto'}: {article.title}"[:255],

@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Eye, FilePlus2, Lock, RefreshCw } from 'lucide-react'
 import { ausenciasApi } from '../../services/api/ausencias'
 import type { DetalleDeAusencia as Detalle, DocumentoDeAusencia } from '../../services/api/tipos-ausencias'
-import { Button, Drawer, Spinner, Select, cambiosGuardados } from '../ui'
+import { Button, Drawer, Spinner, Select, cambiosGuardados, StatusBadge, EmptyState } from '../ui'
 import DateInput from '../ui/DateInput'
 import { AvisoDeError } from './admin/comun'
 import { EstadoDeAusenciaChip, TipoChip, cantidad, fecha, useTa, useTiposDeDocumento } from './comun'
@@ -24,7 +24,7 @@ export default function DetalleDeAusencia({ id, onCerrar }: { id: string | null;
       <div className="aus-drawer">
       <header className="aus-fila aus-drawer-cabecera">
         <h2 className="aus-titulo">{ta('detalle')}</h2>
-        <Button size="xs" variant="ghost" onClick={onCerrar} data-cierra-dialogo="">{ta('cerrar')}</Button>
+        <Button size="sm" variant="ghost" onClick={onCerrar} data-cierra-dialogo="">{ta('cerrar')}</Button>
       </header>
       {q.isLoading && <Spinner label={ta('cargando')} />}
       {q.isError && <AvisoDeError error={q.error} defecto={ta('error_cargar')} />}
@@ -59,7 +59,7 @@ function Contenido({ d }: { d: Detalle }) {
                 <li key={`${p.orden}-${i}`} className={`aus-paso aus-paso--${p.tipo}${actual ? ' aus-paso--actual' : ''}`}
                   aria-current={actual ? 'step' : undefined}>
                   {p.nombre}{p.tipo === 'inform' ? ` · ${ta('informa')}` : ''}
-                  {decs.map((x, j) => <span key={j} className="aus-chip">{ta(`voto_${x.decision}`)} · {x.quien}</span>)}
+                  {decs.map((x, j) => <StatusBadge key={j} caps={false}>{ta(`voto_${x.decision}`)} · {x.quien}</StatusBadge>)}
                 </li>
               )
             })}
@@ -121,7 +121,7 @@ function Documentos({ d }: { d: Detalle }) {
           ))}
         </ul>
       )}
-      {d.documentos.length === 0 ? <p className="aus-ayuda">{ta('sin_documentos')}</p> : (
+      {d.documentos.length === 0 ? <EmptyState compacto title={ta('sin_documentos')} /> : (
         <ul className="aus-lista-simple">
           {d.documentos.map(doc => (
             <li key={doc.id} className={`aus-documento${doc.estado === 'sustituido' ? ' aus-documento--viejo' : ''}`}>
@@ -129,10 +129,10 @@ function Documentos({ d }: { d: Detalle }) {
               {doc.estado === 'sustituido' ? ` · ${ta('sustituido')}` : ''} · {fecha(doc.subido_en)}
               {doc.puede_ver ? (
                 <>
-                  <Button size="xs" variant="ghost" icon={<Eye size={12} />} onClick={() => abrir.mutate({ doc, accion: 'view' })}>{ta('ver')}</Button>
-                  <Button size="xs" variant="ghost" icon={<Download size={12} />} onClick={() => abrir.mutate({ doc, accion: 'download' })}>{ta('descargar')}</Button>
+                  <Button size="sm" variant="ghost" icon={<Eye />} onClick={() => abrir.mutate({ doc, accion: 'view' })}>{ta('ver')}</Button>
+                  <Button size="sm" variant="ghost" icon={<Download />} onClick={() => abrir.mutate({ doc, accion: 'download' })}>{ta('descargar')}</Button>
                   {d.puede_subir && doc.estado === 'vigente' && (
-                    <Button size="xs" variant="ghost" icon={<RefreshCw size={12} />} onClick={() => setSustituye(doc)}>{ta('sustituir')}</Button>
+                    <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => setSustituye(doc)}>{ta('sustituir')}</Button>
                   )}
                 </>
               ) : <span className="aus-ayuda"> · {ta('acceso_restringido')}</span>}
@@ -143,17 +143,17 @@ function Documentos({ d }: { d: Detalle }) {
       {abrir.isError && <AvisoDeError error={abrir.error} defecto={ta('error_documento')} />}
       {d.puede_subir && (
         <div className="aus-fila">
-          {sustituye ? <span className="aus-chip">{ta('sustituyendo', { tipo: sustituye.tipo ?? '', v: sustituye.version })}</span> : (
+          {sustituye ? <StatusBadge caps={false}>{ta('sustituyendo', { tipo: sustituye.tipo ?? '', v: sustituye.version })}</StatusBadge> : (
             <Select suelto className="aus-campo" aria-label={ta('tipo_de_documento')} value={tipoId} onChange={e => setTipoId(e.target.value)} placeholder={ta('elige_tipo_de_documento')}>
               {tipos.map(t => <option key={t.id} value={t.id}>{t.nombres?.[lang as 'es'] || t.nombre}</option>)}
             </Select>
           )}
           <label className="aus-boton-fichero">
-            <FilePlus2 size={13} aria-hidden /> {ta('adjuntar')}
+            <FilePlus2 size={14} aria-hidden /> {ta('adjuntar')}
             <input type="file" className="u-sr-only" aria-label={ta('adjuntar')} disabled={!sustituye && !tipoId}
               onChange={e => { const f = e.target.files?.[0]; if (f) subir.mutate(f); e.target.value = '' }} />
           </label>
-          {sustituye && <Button size="xs" variant="ghost" onClick={() => setSustituye(null)}>{ta('cancelar')}</Button>}
+          {sustituye && <Button size="sm" variant="ghost" onClick={() => setSustituye(null)}>{ta('cancelar')}</Button>}
           {subir.isPending && <Spinner size={14} label={ta('subiendo')} />}
         </div>
       )}
@@ -167,7 +167,7 @@ function Dispensar({ d, requisitoId }: { d: Detalle; requisitoId: string }) {
   const qc = useQueryClient()
   const m = useMutation({ mutationFn: () => ausenciasApi.dispensar(d.ausencia.id, requisitoId), onSuccess: () => qc.invalidateQueries({ queryKey: ['ausencias'] }) })
   if (!d.puede_gestionar) return null
-  return <Button size="xs" variant="ghost" loading={m.isPending} onClick={() => m.mutate()}>{ta('dispensar')}</Button>
+  return <Button size="sm" variant="ghost" loading={m.isPending} onClick={() => m.mutate()}>{ta('dispensar')}</Button>
 }
 
 function Gestion({ d }: { d: Detalle }) {

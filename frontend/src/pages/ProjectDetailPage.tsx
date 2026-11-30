@@ -3,15 +3,18 @@ import type { CSSProperties } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, risksApi, plantillasApi, type ProjectDetail, type ProjectUpdatePayload } from '../services/api'
-import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, MarcaExterno, Pulsable, Select, Input, Textarea } from '../components/ui'
+import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, MarcaExterno, Select, Input, Textarea, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
+import PageShell from '../components/layout/PageShell'
+import PageHeader from '../components/layout/PageHeader'
+import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
 import { extractErr, fmtDate, fmtCurrency } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 // 16-11-2026 (pasada de diseño): vacíos de miembros/riesgos y «proyecto no
 // encontrado» con EmptyState e icono lucide (antes emojis); enlace de IA sin emoji.
-import { ChevronLeft, FolderOpen, Users, CheckSquare, AlertTriangle, BarChart2, ExternalLink, Edit2, X, Check, Sparkles, FileText, Lightbulb, Laptop, RefreshCw, Wallet, Gauge, Flag, Shield, ClipboardCheck, Brain, Copy, ShieldCheck, SearchX } from 'lucide-react'
+import { FolderOpen, Users, CheckSquare, AlertTriangle, BarChart2, Edit2, X, Check, Sparkles, FileText, Lightbulb, Laptop, RefreshCw, Wallet, Gauge, Flag, Shield, ClipboardCheck, Brain, Copy, ShieldCheck, SearchX } from 'lucide-react'
 
-import DocumentosDeFicha from '../components/conectores/DocumentosDeFicha'
+import { DocumentosDeFicha } from '../components/documentos/ExploradorDeDocumentos'
 import LeccionesDelProyecto from '../components/lecciones/LeccionesDeOrigen'
 import RecursosTecnicosDelProyecto from '../components/alm/RecursosTecnicosDelProyecto'
 import SmartScheduleModal from '../components/SmartScheduleModal'
@@ -85,7 +88,7 @@ function OverviewTab({ project }: { project: Project }) {
   return (
     <div className="u-stack-20">
       {/* Progress */}
-      <div className="pd-card">
+      <div className="ds-card pd-card">
         <div className="pd-row">
           <span className="pd-text">{t('project_detail.project_progress')}</span>
           <span className="pd-text-accent-strong-mono">{(project.progress_pct ?? 0).toFixed(0)}%</span>
@@ -94,7 +97,7 @@ function OverviewTab({ project }: { project: Project }) {
       </div>
 
       {/* Metadata grid */}
-      <div className="pd-grid">
+      <div className="ds-card pd-grid">
         <MetaItem label={t('project_detail.meta_type')} value={etiquetaCodigo(t, 'tipo_proyecto', project.project_type)} />
         <MetaItem label={t('project_detail.meta_pm')} value={project.pm_name} />
         <MetaItem label={t('project_detail.meta_client')} value={project.client_name} />
@@ -109,7 +112,7 @@ function OverviewTab({ project }: { project: Project }) {
 
       {/* Budget bar */}
       {project.budget_amount && (
-        <div className="pd-card">
+        <div className="ds-card pd-card">
           <div className="pd-row">
             <span className="pd-text">{t('project_detail.budget_execution')}</span>
             <span className="pd-text-strong-mono pd-text-3" style={{ '--pd-text-3-color': budgetColor } as CSSProperties}>{budgetPct.toFixed(0)}%</span>
@@ -123,7 +126,7 @@ function OverviewTab({ project }: { project: Project }) {
 
       {/* Description */}
       {project.description && (
-        <div className="pd-card">
+        <div className="ds-card pd-card">
           <div className="pd-text-muted-xs-strong">{t('project_detail.description')}</div>
           <p className="pd-text-base-2">{project.description}</p>
         </div>
@@ -135,9 +138,7 @@ function OverviewTab({ project }: { project: Project }) {
           { label: t('project_detail.view_gantt'), to: `/gantt?project=${project.id}`, icon: BarChart2 },
           { label: t('project_detail.view_full_tasks'), to: `/tasks?project_id=${project.id}`, icon: CheckSquare },
         ].map(({ label, to, icon: Icon }) => (
-          <Link key={to} to={to} className="pd-enlace-rapido">
-            <Icon size={12} />{label} <ExternalLink size={10} />
-          </Link>
+          <EnlaceBoton key={to} to={to} icon={<Icon />}>{label}</EnlaceBoton>
         ))}
       </div>
     </div>
@@ -157,21 +158,17 @@ function TeamTab({ projectId }: { projectId?: string }) {
     staleTime: STALE_DEFAULT_MS,
   })
 
-  if (isLoading) return <div className="pd-row-2"><Spinner /></div>
+  if (isLoading) return <Cargando />
 
   if (members.length === 0) return (
-    <div className="pd-state-muted">
-      <EstadoVacio icon={<Users size={28} />} title={t('project_detail.no_members')} />
-      <Link to="/resources" className="pd-enlace-accion">
-        {t('project_detail.manage_resources')}
-      </Link>
-    </div>
+    <EstadoVacio icon={<Users size={28} />} title={t('project_detail.no_members')}
+      action={<Link to="/resources" className="pd-enlace-accion">{t('project_detail.manage_resources')}</Link>} />
   )
 
   return (
     <div className="u-stack-8">
       {members.map((m, i) => (
-        <div className="pd-row-3" key={m.id || m.user_id || i}>
+        <div className="ds-card ds-card--compacto pd-row-3" key={m.id || m.user_id || i}>
           <div className="pd-row-accent">
             {(m.full_name || m.name || '?').charAt(0).toUpperCase()}
           </div>
@@ -202,15 +199,11 @@ function RisksTab({ projectId }: { projectId?: string }) {
     staleTime: STALE_DEFAULT_MS,
   })
 
-  if (isLoading) return <div className="pd-row-2"><Spinner /></div>
+  if (isLoading) return <Cargando />
 
   if (risks.length === 0) return (
-    <div className="pd-state-muted">
-      <EstadoVacio icon={<ShieldCheck size={28} />} title={t('project_detail.no_risks')} />
-      <Link to="/risks" className="pd-enlace-accion">
-        {t('project_detail.view_risk_mgmt')}
-      </Link>
-    </div>
+    <EstadoVacio icon={<ShieldCheck size={28} />} title={t('project_detail.no_risks')}
+      action={<Link to="/risks" className="pd-enlace-accion">{t('project_detail.view_risk_mgmt')}</Link>} />
   )
 
   const IMPACT_COLOR: Record<string, string> = { low: 'var(--success)', medium: 'var(--warning)', high: 'var(--danger)', critical: 'var(--danger)' }
@@ -291,13 +284,10 @@ function EditProjectForm({ project, onSave, onCancel, isPending }: {
       <Input label={t('project_detail.budget_label')} id={`${idCampo}-4`} type="number" value={form.budget_amount} onChange={e => set('budget_amount', e.target.value)} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
       <Textarea label={t('project_detail.description_label')} id={`${idCampo}-5`} value={form.description} onChange={e => set('description', e.target.value)} rows={4} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
       <div className="u-row-8">
-        <Pulsable className="pd-btn-sm" onClick={() => onSave(form)} disabled={isPending || !form.name.trim()}
-          style={{ '--pd-btn-sm-cursor': isPending || !form.name.trim() ? 'not-allowed' : 'pointer', '--pd-btn-sm-opacity': !form.name.trim() ? '0.5' : '1' } as CSSProperties}>
-          <Check size={13} />{isPending ? t('project_detail.saving') : t('project_detail.save_changes')}
-        </Pulsable>
-        <Pulsable className="pd-btn-ghost-sm" onClick={onCancel}>
-          <X size={13} /> {t('project_detail.cancel')}
-        </Pulsable>
+        <Button variant="secondary" icon={<X />} onClick={onCancel}>{t('project_detail.cancel')}</Button>
+        <Button icon={<Check />} onClick={() => onSave(form)} disabled={!form.name.trim()} loading={isPending}>
+          {isPending ? t('project_detail.saving') : t('project_detail.save_changes')}
+        </Button>
       </div>
     </div>
   )
@@ -387,115 +377,81 @@ export default function ProjectDetailPage() {
   })
 
   if (isLoading) return (
-    <div className="pd-row-6">
-      <Spinner size={28} />
-    </div>
+    <Cargando />
   )
 
   if (!project) return (
-    <div className="pd-state-muted-2">
-      <EstadoVacio icon={<SearchX size={28} />} title={t('project_detail.project_not_found')} />
-    </div>
+    <EstadoVacio icon={<SearchX size={28} />} title={t('project_detail.project_not_found')} />
   )
 
   const statusCfg = STATUS_CFG[project.status || ''] || STATUS_CFG.planning
   const riskColor = RISK_COLOR[project.risk_level || ''] || 'var(--text-3)'
 
   return (
-    <div className="pd-stack-2">
-      {/* Header — sticky para mantener contexto al scroll */}
-      <div className="pd-card-3">
-        {/* Back + code */}
-        <div className="pd-row-7">
-          <Pulsable className="pd-btn-sm-2" onClick={() => navigate('/projects')}>
-            <ChevronLeft size={14} /> {t('project_detail.back_projects')}
-          </Pulsable>
-          {project.code && (
-            <>
-              <span className="pd-text-2">/</span>
-              <span className="u-text3-mono-xs">{project.code}</span>
-            </>
+    // 24-11-2026 (paso 1 de estabilidad de diseño): PageShell + PageHeader + Tabs del kit como el
+    // resto (antes cabecera, h1 y barra de pestañas a mano). Las pestañas que son pantallas
+    // globales (Gantt, Sprints, Hitos, RACI, UAT) van en PaginaIncrustada: solo su barra de acciones.
+    <PageShell>
+      <PageHeader
+        icon={<FolderOpen />}
+        breadcrumb={[
+          { label: t('project_detail.back_projects'), onClick: () => navigate('/projects') },
+          ...(project.code ? [{ label: project.code }] : []),
+        ]}
+        title={project.name}
+        showListExport={false}
+        meta={[
+          { value: (
+            <span className="pd-box-5" style={{ '--pd-box-5-border': `1px solid ${alpha(statusCfg.color, '40')}`, '--pd-box-5-background': alpha(statusCfg.color, '18'), '--pd-box-5-color': statusCfg.color } as CSSProperties}>
+              {statusCfg.label}
+            </span>
+          ) },
+          ...(project.risk_level ? [{ value: (
+            <span className="pd-box-6" style={{ '--pd-box-6-border': `1px solid ${alpha(riskColor, '35')}`, '--pd-box-6-background': alpha(riskColor, '15'), '--pd-box-6-color': riskColor } as CSSProperties}>
+              {t('project_detail.risk_label')} {project.risk_level}
+            </span>
+          ) }] : []),
+          ...(project.pm_name ? [{ value: `${t('project_detail.pm_label')}: ${project.pm_name}` }] : []),
+          ...(project.client_name ? [{ value: project.client_name }] : []),
+        ]}
+        actions={<>
+          {tab === 'overview' && !editing && (
+            <Button variant="secondary" icon={<Edit2 />} onClick={() => setEditing(true)}>{t('project_detail.edit_button')}</Button>
           )}
-        </div>
+          {/* Paso 4 (24-11-2026): botones y enlaces del kit (antes pd-btn-* y pd-enlace-cabecera). */}
+          <EnlaceBoton to={`/tasks?project_id=${project.id}`} icon={<CheckSquare />}>{t('project_detail.tab_tasks')}</EnlaceBoton>
+          <EnlaceBoton to={`/gantt?project=${project.id}`} icon={<BarChart2 />}>Gantt</EnlaceBoton>
+          {/* H22: shortcut a /contracts-ai con project_id pre-rellenado */}
+          <EnlaceBoton to={`/contracts-ai?project_id=${project.id}`} icon={<Brain />}>{t('project_detail.analyze_contract_ai')}</EnlaceBoton>
+          {/* Rev. 173: plantilla desde el proyecto (fases, tareas, dependencias, roles, documentos) */}
+          {gestiona && (
+            <Button variant="secondary" icon={<Copy />} loading={guardandoPlantilla}
+              onClick={() => guardarComoPlantilla()} title={t('planificador.guardar_como_plantilla_ayuda')}>
+              {t('planificador.guardar_como_plantilla')}
+            </Button>
+          )}
+          {/* I27: Auto-planificar tareas del proyecto */}
+          <Button variant="secondary" icon={<Sparkles />}
+            onClick={() => setSmartScheduleOpen(true)}
+            title={t('project_detail.auto_schedule_tooltip')}
+          >
+            {t('project_detail.auto_schedule')}
+          </Button>
+        </>}
+      />
 
-        {/* Title row */}
-        <div className="pd-row-8">
-          <div>
-            <h1 className="pd-title-xl-em-strong">{project.name}</h1>
-            <div className="pd-row-9">
-              <span className="pd-box-5" style={{ '--pd-box-5-border': `1px solid ${alpha(statusCfg.color, '40')}`, '--pd-box-5-background': alpha(statusCfg.color, '18'), '--pd-box-5-color': statusCfg.color } as CSSProperties}>
-                {statusCfg.label}
-              </span>
-              {project.risk_level && (
-                <span className="pd-box-6" style={{ '--pd-box-6-border': `1px solid ${alpha(riskColor, '35')}`, '--pd-box-6-background': alpha(riskColor, '15'), '--pd-box-6-color': riskColor } as CSSProperties}>
-                  {t('project_detail.risk_label')} {project.risk_level}
-                </span>
-              )}
-              {project.pm_name && (
-                <span className="u-text2-sm">{t('project_detail.pm_label')}: {project.pm_name}</span>
-              )}
-              {project.client_name && (
-                <span className="u-text2-sm">· {project.client_name}</span>
-              )}
-            </div>
-          </div>
-          <div className="pd-row-10">
-            {tab === 'overview' && !editing && (
-              <Pulsable className="pd-btn-sm-3" onClick={() => setEditing(true)}>
-                <Edit2 size={12} /> {t('project_detail.edit_button')}
-              </Pulsable>
-            )}
-            <Link to={`/tasks?project_id=${project.id}`} className="pd-enlace-cabecera">
-              <CheckSquare size={12} /> {t('project_detail.tab_tasks')}
-            </Link>
-            <Link to={`/gantt?project=${project.id}`} className="pd-enlace-cabecera pd-enlace-cabecera--acento">
-              <BarChart2 size={12} /> Gantt
-            </Link>
-            {/* H22: shortcut a /contracts-ai con project_id pre-rellenado */}
-            <Link to={`/contracts-ai?project_id=${project.id}`} className="pd-enlace-cabecera">
-              <Brain size={12} /> {t('project_detail.analyze_contract_ai')}
-            </Link>
-            {/* Rev. 173: plantilla desde el proyecto (fases, tareas, dependencias, roles, documentos) */}
-            {gestiona && (
-              <Pulsable className="pd-btn-sm-4" disabled={guardandoPlantilla}
-                onClick={() => guardarComoPlantilla()} title={t('planificador.guardar_como_plantilla_ayuda')}>
-                <Copy size={12} /> {t('planificador.guardar_como_plantilla')}
-              </Pulsable>
-            )}
-            {/* I27: Auto-planificar tareas del proyecto */}
-            <Pulsable className="pd-btn-sm-4"
-              onClick={() => setSmartScheduleOpen(true)}
-              title={t('project_detail.auto_schedule_tooltip')}
-            >
-              <Sparkles size={12} /> {t('project_detail.auto_schedule')}
-            </Pulsable>
-          </div>
-        </div>
-
-        {/* Tab bar */}
-        <div className="pd-row-11">
-          {TABS.map(({ id: tid, label, icon: Icon }) => (
-            <Pulsable className="pd-btn-ghost-base"
-              key={tid}
-              onClick={() => setTab(tid)}
-              data-activa={tab === tid ? 'true' : undefined}
-              style={{ '--pd-btn-ghost-base-border-bottom': `2px solid ${tab === tid ? 'var(--accent)' : 'transparent'}`, '--pd-btn-ghost-base-color': tab === tid ? 'var(--accent)' : 'var(--text-2)', '--pd-btn-ghost-base-font-weight': tab === tid ? '700' : '500' } as CSSProperties}
-            >
-              <Icon size={13} />{label}
-            </Pulsable>
-          ))}
-        </div>
-      </div>
+      <Tabs ariaLabel={project.name} active={tab} onChange={setTab}
+        items={TABS.map(({ id: tid, label, icon: Icon }) => ({ id: tid, label, icon: <Icon size={14} aria-hidden /> }))} />
 
       {/* Content */}
-      <div className="pd-box-7">
+      <PaginaIncrustada.Provider value={EN_PESTANA}>
         {tab === 'overview' && editing
           ? <EditProjectForm project={project} onSave={updateProject} onCancel={() => setEditing(false)} isPending={saving} />
           : tab === 'overview'  ? <OverviewTab project={project} />
           : tab === 'tasks' && id ? <Suspense fallback={<Spinner />}><VistasDeTrabajo projectId={id} /></Suspense>
           : tab === 'team'      ? <TeamTab projectId={id} />
           : tab === 'risks'     ? <RisksTab projectId={id} />
-          : tab === 'documents' && id ? <DocumentosDeFicha ficha="project" id={id} preguntar />
+          : tab === 'documents' && id ? <DocumentosDeFicha entidad="project" id={id} />
           : tab === 'lessons' && id ? <LeccionesDelProyecto id={id} cerrado={['completed', 'closed'].includes(String(project?.status))} />
           : tab === 'tech' && id ? <RecursosTecnicosDelProyecto projectId={id} />
           : (() => {
@@ -505,13 +461,13 @@ export default function ProjectDetailPage() {
                 : null
             })()
         }
-      </div>
+      </PaginaIncrustada.Provider>
       <SmartScheduleModal
         open={smartScheduleOpen}
         onClose={() => setSmartScheduleOpen(false)}
         projectId={id}
         projectName={project?.name}
       />
-    </div>
+    </PageShell>
   )
 }

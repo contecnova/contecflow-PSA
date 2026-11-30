@@ -8,10 +8,10 @@
 .ui-tabla tbody th { text-align: left; font-weight: 600; color: var(--text-1); text-transform: none; letter-spacing: normal; font-size: inherit; }
 
 /* Densidad: `normal` es la de contecflow-table. */
-.ui-tabla--compacta th { padding: 6px 10px; }
-.ui-tabla--compacta td, .ui-tabla--compacta tbody th { padding: 5px 10px; }
-.ui-tabla--comoda th { padding: 12px 16px; }
-.ui-tabla--comoda td, .ui-tabla--comoda tbody th { padding: 14px 16px; }
+.ui-tabla--compacta th { padding: var(--space-1-5) var(--space-3); }
+.ui-tabla--compacta td, .ui-tabla--compacta tbody th { padding: var(--space-1-5) var(--space-3); }
+.ui-tabla--comoda th { padding: var(--space-3) var(--space-4); }
+.ui-tabla--comoda td, .ui-tabla--comoda tbody th { padding: var(--space-4) var(--space-4); }
 
 .ui-tabla__ancho { width: var(--tabla-ancho-col); }
 .ui-tabla .ui-tabla__num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -20,7 +20,7 @@
 
 /* Cabecera ordenable: botón con el mismo texto que la cabecera. */
 .ui-tabla__orden {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: var(--space-1);
   background: none; border: 0; padding: 0; margin: 0;
   font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit;
   cursor: pointer;
@@ -48,6 +48,8 @@
 }
 .ui-tabla__vacio { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
 .ui-tabla__vacio-icono { color: var(--text-3); display: inline-flex; }
+/* Icono del vacío de la tabla: 28 px como el de EmptyState (paso 4, GUIA §11). */
+.ui-tabla__vacio-icono svg { width: 28px; height: 28px; }
 .ui-tabla__vacio-titulo { font-weight: 600; color: var(--text-1); }
 .ui-tabla__vacio-desc { font-size: var(--text-sm); color: var(--text-3); }
 
@@ -56,7 +58,7 @@
 .ui-celda-ed__ver {
   display: flex; align-items: center; width: 100%; min-height: var(--tabla-alto-editor);
   background: none; border: 1px solid transparent; border-radius: var(--radius-md);
-  padding: 0 6px; margin: 0 -7px; box-sizing: content-box;
+  padding: 0 var(--space-1-5); margin: 0 -7px; box-sizing: content-box;
   color: inherit; font: inherit; text-align: inherit; cursor: pointer;
 }
 .ui-tabla__num .ui-celda-ed__ver { justify-content: flex-end; }

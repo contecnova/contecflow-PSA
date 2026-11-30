@@ -4,6 +4,7 @@
 import { StatusBadge } from '../ui'
 import type { StatusBadgeKind } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
+import { downloadBlob } from '../../utils/helpers'
 import type { EstadoMatriz } from '../../services/api/certificaciones'
 import './Certificaciones.css'
 
@@ -41,12 +42,7 @@ export function etiquetaNivel(t: (clave: string, respaldo?: string) => string, n
 /** Descarga un objeto como JSON (paquete del auditor, copia RGPD). */
 export function descargarJson(nombre: string, datos: unknown) {
   const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, nombre)
 }
 
 export interface PropsDePestana {

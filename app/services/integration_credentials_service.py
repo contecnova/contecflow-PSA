@@ -65,24 +65,6 @@ PROVIDER_REGISTRY: dict[str, dict[str, Any]] = {
             ("mailbox",  "str",  False, "Microsoft 365 mailbox (graph)", None),
         ],
     },
-    "contecmind": {
-        "label": "contecmind (document management)",
-        "fields": [
-            ("base_url",      "str", False, "Base URL",      None),
-            ("client_id",     "str", False, "Client ID",     None),
-            ("client_secret", "str", True,  "Client secret", None),
-            ("area_id",       "str", False, "Area for documents uploaded from contecflow", None),
-        ],
-    },
-    "contecintelligence": {
-        "label": "contecintelligence (conversational analytics)",
-        "fields": [
-            ("base_url",      "str", False, "Base URL",      None),
-            ("client_id",     "str", False, "Client ID",     None),
-            ("client_secret", "str", True,  "Client secret", None),
-            ("source_id",     "str", False, "Default source", None),
-        ],
-    },
     "monitoring": {
         "label": "Monitoring alerts (inbound)",
         "fields": [
@@ -311,7 +293,10 @@ def invalidate_cache(provider: Optional[str] = None) -> None:
 #: respaldo de la fila global» (cada empresa usa SOLO sus credenciales:
 #: traducción y uso de licencias). `_read_row` caía igualmente a la fila global
 #: y una empresa podía usar las claves (y el gasto) de la plataforma.
-_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr")
+#: 29-11-2026 (revisión multitenant): también el buzón del Service Desk. Campo a campo,
+#: una empresa que guardara solo `protocol = imap` heredaba host, usuario y contraseña
+#: del buzón GLOBAL, lo leía y convertía sus correos en tickets suyos.
+_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr", "sd_mailbox")
 _PREFIJOS_SIN_RESPALDO = ("alm_",)
 
 
@@ -544,6 +529,11 @@ def set_credential(
             validar_host_saliente(str(value), field=f"{provider}.{key}")
         else:
             validate_outbound_url(str(value).strip(), field=f"{provider}.{key}")
+
+    # 29-11-2026 (multitenant §6.1): el número de WhatsApp o de Twilio que enruta
+    # mensajes hacia una empresa no puede declararlo otra (409 `identificador_ya_reclamado`).
+    from app.services.identificadores_reclamables import comprobar_credencial
+    comprobar_credencial(db, provider, key, value, org_id)
 
     # Capture old value pre-write (raw — encrypted form for secrets).
     pre_row = _read_row(db, provider, key, org_id)

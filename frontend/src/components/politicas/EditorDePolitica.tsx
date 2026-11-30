@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle, Copy, History, Play, Plus, Power, Save, Trash2 } from 'lucide-react'
 import { politicasApi, usersApi } from '../../services/api'
 import type { AmbitoDePolitica, DocumentoDePolitica, ErrorDeValidacion, Politica, Regla } from '../../services/api/tipos-politicas'
-import { Button, EmptyState, Spinner, Tabs, Pulsable, Checkbox, Input } from '../ui'
+import { Button, EmptyState, Spinner, Tabs, Pulsable, Checkbox, Input, StatusBadge, Chip, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -21,7 +21,7 @@ import ConstructorDeCondiciones, { grupoVacio } from './ConstructorDeCondiciones
 import EditorDeResultados from './EditorDeResultados'
 import EditorDeExceso from './EditorDeExceso'
 import Simulador from './Simulador'
-import { ListaDeValores, SelectorDeEntidad, useCatalogo, useOpciones, useTextos } from './comun'
+import { ListaDeValores, SelectorDeEntidad, useCatalogo, useOpciones, useTextos, tonoDePolitica } from './comun'
 import { Textarea } from '../ui'
 
 const AMBITO_VACIO: AmbitoDePolitica = {
@@ -80,7 +80,7 @@ export default function EditorDePolitica({ id, nuevoDominio, onVolver, onAbrir }
   const borrar = useMutation({ mutationFn: () => politicasApi.borrar(id as string), onSuccess: () => { refrescar(); onVolver() }, onError: alFallar })
 
   if ((id && detalle.isLoading) || catalogo.isLoading || !doc) return <Spinner label={t('pol.cargando')} />
-  if (detalle.isError || catalogo.isError) return <div role="alert" className="pol-error">{extractErr(detalle.error ?? catalogo.error, t('pol.error_cargar'))}</div>
+  if (detalle.isError || catalogo.isError) return <Aviso tono="peligro">{extractErr(detalle.error ?? catalogo.error, t('pol.error_cargar'))}</Aviso>
   if (!dominio) return <EmptyState title={t('pol.dominio_desconocido')} />
 
   const set = <K extends keyof DocumentoDePolitica>(k: K, v: DocumentoDePolitica[K]) => setDoc({ ...doc, [k]: v })
@@ -95,33 +95,32 @@ export default function EditorDePolitica({ id, nuevoDominio, onVolver, onAbrir }
   return (
     <div className="u-stack-14">
       <div className="pol-fila">
-        <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={onVolver}>{t('pol.volver')}</Button>
+        <Button variant="ghost" icon={<ArrowLeft />} onClick={onVolver}>{t('pol.volver')}</Button>
         <span className="pol-titulo">{doc.nombre || t('pol.politica_nueva')}</span>
-        {politica && <span className={`pol-chip pol-chip--${politica.estado}`}>{t(`pol.estado_${politica.estado}`)} · v{politica.version}</span>}
-        {politica && !politica.activa && <span className="pol-chip">{t('pol.desactivada')}</span>}
+        {politica && <StatusBadge kind={tonoDePolitica(politica.estado)} caps={false}>{t(`pol.estado_${politica.estado}`)} · v{politica.version}</StatusBadge>}
+        {politica && !politica.activa && <StatusBadge caps={false}>{t('pol.desactivada')}</StatusBadge>}
         <span className="u-flex1" />
-        {editable && <Button variant="secondary" icon={<CheckCircle size={14} />} onClick={() => validar.mutate()} loading={validar.isPending}>{t('pol.validar')}</Button>}
-        {editable && <Button icon={<Save size={14} />} onClick={() => guardar.mutate()} loading={guardar.isPending}>{t('pol.guardar_borrador')}</Button>}
+        {editable && <Button variant="secondary" icon={<CheckCircle />} onClick={() => validar.mutate()} loading={validar.isPending}>{t('pol.validar')}</Button>}
+        {editable && <Button icon={<Save />} onClick={() => guardar.mutate()} loading={guardar.isPending}>{t('pol.guardar_borrador')}</Button>}
         {politica?.estado === 'borrador' && (
-          <Button icon={<CheckCircle size={14} />} loading={publicar.isPending}
+          <Button icon={<CheckCircle />} loading={publicar.isPending}
             onClick={async () => { if (await confirmar({ title: t('pol.publicar'), message: t('pol.publicar_confirmar') })) publicar.mutate() }}>{t('pol.publicar')}</Button>
         )}
-        {politica && politica.estado !== 'borrador' && <Button variant="secondary" icon={<Copy size={14} />} onClick={() => nuevaVersion.mutate()} loading={nuevaVersion.isPending}>{t('pol.nueva_version')}</Button>}
+        {politica && politica.estado !== 'borrador' && <Button variant="secondary" icon={<Copy />} onClick={() => nuevaVersion.mutate()} loading={nuevaVersion.isPending}>{t('pol.nueva_version')}</Button>}
         {politica?.estado === 'publicada' && (
-          <Button variant="secondary" icon={<Power size={14} />} onClick={() => activar.mutate(!politica.activa)}>{politica.activa ? t('pol.desactivar') : t('pol.activar')}</Button>
+          <Button variant="secondary" icon={<Power />} onClick={() => activar.mutate(!politica.activa)}>{politica.activa ? t('pol.desactivar') : t('pol.activar')}</Button>
         )}
         {politica && politica.estado !== 'retirada' && (
-          <Button variant="danger" icon={<Trash2 size={14} />}
+          <Button variant="danger" icon={<Trash2 />}
             onClick={async () => { if (await confirmar({ title: t('pol.borrar'), danger: true, message: politica.estado === 'borrador' ? t('pol.borrar_borrador') : t('pol.retirar_publicada') })) borrar.mutate() }}>
             {politica.estado === 'borrador' ? t('pol.borrar') : t('pol.retirar')}
           </Button>
         )}
       </div>
       {errores.length > 0 && (
-        <div className="pol-errores" role="alert">
-          <strong>{t('pol.hay_errores', { n: errores.length })}</strong>
+        <Aviso tono="peligro" titulo={t('pol.hay_errores', { n: errores.length })}>
           <ul>{errores.map((e, i) => <li key={i}>{e.mensaje} <span className="pol-ayuda">({e.ruta})</span></li>)}</ul>
-        </div>
+        </Aviso>
       )}
       <Tabs active={tab} onChange={setTab} items={[
         { id: 'definicion', label: t('pol.tab_definicion') },
@@ -135,16 +134,16 @@ export default function EditorDePolitica({ id, nuevoDominio, onVolver, onAbrir }
           <div>
             {doc.reglas.length === 0 && <EmptyState title={t('pol.sin_reglas')} description={t('pol.sin_reglas_texto')} />}
             {doc.reglas.map((r, i) => (
-              <section key={i} className={`pol-tarjeta${r.activa ? '' : ' pol-tarjeta--inactiva'}`} aria-label={t('pol.regla_n', { n: i + 1 })}>
+              <section key={i} className={`ds-card ds-card--compacto pol-tarjeta${r.activa ? '' : ' pol-tarjeta--inactiva'}`} aria-label={t('pol.regla_n', { n: i + 1 })}>
                 <div className="pol-fila">
                   <Input label={t('pol.regla_n', { n: i + 1 })} aria-label={t('pol.nombre_de_la_regla')} placeholder={t('pol.nombre_de_la_regla')} value={r.nombre} onChange={e => setRegla(i, { ...r, nombre: e.target.value })} />
                   <Checkbox className="pol-chip" label={t('pol.activa')} checked={r.activa} onChange={m => setRegla(i, { ...r, activa: m })} />
                   <span title={t('pol.detener_ayuda')}><Checkbox className="pol-chip" label={t('pol.detener')} checked={r.detener} onChange={m => setRegla(i, { ...r, detener: m })} /></span>
-                  <Button size="xs" variant="ghost" icon={<ArrowUp size={13} />} disabled={i === 0} onClick={() => mover(i, -1)} title={t('pol.subir')}><span className="u-sr-only">{t('pol.subir')}</span></Button>
-                  <Button size="xs" variant="ghost" icon={<ArrowDown size={13} />} disabled={i === doc.reglas.length - 1} onClick={() => mover(i, 1)} title={t('pol.bajar')}><span className="u-sr-only">{t('pol.bajar')}</span></Button>
-                  <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} onClick={() => set('reglas', doc.reglas.filter((_, j) => j !== i))} title={t('pol.quitar_regla')}><span className="u-sr-only">{t('pol.quitar_regla')}</span></Button>
+                  <Button size="sm" variant="ghost" icon={<ArrowUp />} disabled={i === 0} onClick={() => mover(i, -1)} title={t('pol.subir')}><span className="u-sr-only">{t('pol.subir')}</span></Button>
+                  <Button size="sm" variant="ghost" icon={<ArrowDown />} disabled={i === doc.reglas.length - 1} onClick={() => mover(i, 1)} title={t('pol.bajar')}><span className="u-sr-only">{t('pol.bajar')}</span></Button>
+                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => set('reglas', doc.reglas.filter((_, j) => j !== i))} title={t('pol.quitar_regla')}><span className="u-sr-only">{t('pol.quitar_regla')}</span></Button>
                 </div>
-                {errorDe(`reglas[${i}]`).map((e, k) => <p key={k} className="pol-error">{e.mensaje}</p>)}
+                {errorDe(`reglas[${i}]`).map((e, k) => <p key={k} className="u-field-error" role="alert">{e.mensaje}</p>)}
                 <h4 className="pol-subtitulo">{t('pol.si_se_cumple')}</h4>
                 <ConstructorDeCondiciones dominio={dominio} valor={r.condicion} onChange={c => setRegla(i, { ...r, condicion: c })} />
                 <h4 className="pol-subtitulo">{t('pol.entonces')}</h4>
@@ -155,7 +154,7 @@ export default function EditorDePolitica({ id, nuevoDominio, onVolver, onAbrir }
               </section>
             ))}
             <div className="pol-fila pol-mt">
-              <Button icon={<Plus size={14} />} onClick={() => set('reglas', [...doc.reglas, reglaNueva(doc.reglas.length + 1)])}>{t('pol.anadir_regla')}</Button>
+              <Button icon={<Plus />} onClick={() => set('reglas', [...doc.reglas, reglaNueva(doc.reglas.length + 1)])}>{t('pol.anadir_regla')}</Button>
             </div>
           </div>
         )}
@@ -187,10 +186,10 @@ function Definicion({ doc, set, errorDe }: {
         <DateInput label={t('pol.vigente_desde')} value={doc.vigente_desde ?? ''} onChange={e => set('vigente_desde', e.target.value || null)} />
         <DateInput label={t('pol.vigente_hasta')} value={doc.vigente_hasta ?? ''} onChange={e => set('vigente_hasta', e.target.value || null)} />
       </div>
-      {errorDe('vigente_hasta').map((e, i) => <p key={i} className="pol-error">{e.mensaje}</p>)}
+      {errorDe('vigente_hasta').map((e, i) => <p key={i} className="u-field-error" role="alert">{e.mensaje}</p>)}
       <Textarea label={t('pol.descripcion')} rows={2} value={doc.descripcion ?? ''} onChange={e => set('descripcion', e.target.value)} />
       <Input label={t('pol.nota_de_version')} value={doc.nota_de_version ?? ''} onChange={e => set('nota_de_version', e.target.value)} />
-      <section className="pol-tarjeta" aria-labelledby="pol-ambito">
+      <section className="ds-card ds-card--compacto pol-tarjeta" aria-labelledby="pol-ambito">
         <h3 id="pol-ambito" className="pol-titulo">{t('pol.ambito')}</h3>
         <p className="pol-ayuda">{t('pol.ambito_ayuda')}</p>
         <div className="pol-grid-2">
@@ -231,8 +230,7 @@ function ListaDePersonas({ etiqueta, anadir, valores, onChange }: {
     <div className="pol-mt">
       <span className="pol-etiqueta">{etiqueta}</span>
       <div className="pol-fila">
-        {valores.map(p => <span key={p} className="pol-chip">{nombre(p)}
-          <Pulsable aria-label={t('pol.quitar_valor', { valor: nombre(p) })} onClick={() => onChange(valores.filter(x => x !== p))}>×</Pulsable></span>)}
+        {valores.map(p => <Chip key={p} onQuitar={() => onChange(valores.filter(x => x !== p))}>{nombre(p)}</Chip>)}
         <SelectorDeEntidad clase="usuario" valor="" opciones={opciones} etiqueta={anadir}
           onChange={v => { if (v && !valores.includes(v)) onChange([...valores, v]) }} />
       </div>
@@ -244,17 +242,17 @@ function Historial({ id, onAbrir }: { id: string; onAbrir: (id: string) => void 
   const { t } = useTextos()
   const q = useQuery({ queryKey: ['politicas', 'historial', id], queryFn: () => politicasApi.historial(id) })
   if (q.isLoading) return <Spinner label={t('pol.cargando')} />
-  if (q.isError) return <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
+  if (q.isError) return <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
   return (
     <ol className="pol-linea-tiempo" aria-label={t('pol.tab_historial')}>
       {(q.data ?? []).map(v => (
         <li key={v.id} data-estado={v.estado}>
-          <Pulsable className="pol-item" onClick={() => onAbrir(v.id)} aria-current={v.id === id ? 'true' : undefined}>
+          <Pulsable className="ds-card ds-card--compacto pol-item" onClick={() => onAbrir(v.id)} aria-current={v.id === id ? 'true' : undefined}>
             <span><strong>v{v.version}</strong> · {v.nota_de_version || t('pol.sin_nota')}
               <span className="pol-ayuda"> — {t('pol.creada_por', { quien: v.creada_por_nombre ?? '—', cuando: (v.created_at ?? '').slice(0, 16).replace('T', ' ') })}
                 {v.publicada_en && ` · ${t('pol.publicada_por', { quien: v.publicada_por_nombre ?? '—', cuando: v.publicada_en.slice(0, 16).replace('T', ' ') })}`}</span></span>
-            <span className={`pol-chip pol-chip--${v.estado}`}>{t(`pol.estado_${v.estado}`)}</span>
-            <span className="pol-chip">{t('pol.n_reglas', { n: v.n_reglas })}</span>
+            <StatusBadge kind={tonoDePolitica(v.estado)} caps={false}>{t(`pol.estado_${v.estado}`)}</StatusBadge>
+            <StatusBadge caps={false}>{t('pol.n_reglas', { n: v.n_reglas })}</StatusBadge>
             <span />
           </Pulsable>
         </li>

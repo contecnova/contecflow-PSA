@@ -82,7 +82,7 @@ function Incidentes({ problema, esAdmin }: { problema: SdProblema; esAdmin: bool
   const yaVinculados = new Set(data.map(d => d.id))
   return (
     <div className="u-stack-12">
-      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<Link2 size={28} />} title={t('sd_mercado.sin_incidentes')} /> : (
+      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<Link2 />} title={t('sd_mercado.sin_incidentes')} /> : (
         <ul className="sdm-list">
           {data.map(i => (
             <li key={i.id} className="sdm-list__item">
@@ -100,7 +100,7 @@ function Incidentes({ problema, esAdmin }: { problema: SdProblema; esAdmin: bool
         </ul>
       )}
       {esAdmin && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <Input label={t('sd_mercado.buscar_incidentes')} value={busqueda} onChange={e => setBusqueda(e.target.value)} />
           {(resultados.data ?? []).filter(r => !yaVinculados.has(r.id)).map(r => (
             <Checkbox key={r.id} className="u-row-center-8 sdm-wrap" checked={elegidos.includes(r.id)}
@@ -135,7 +135,7 @@ function Rca({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean }) 
       </dl>
       <div><Button variant="secondary" onClick={() => setAsistente(true)}>{t('sd_mercado.rca_asistente')}</Button></div>
       {esAdmin && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><CheckCircle2 size={14} aria-hidden="true" />{t('sd_mercado.rca_aprobar')}</div>
           <Textarea label={t('sd_mercado.evidencia')} rows={3} value={evidencia} onChange={e => setEvidencia(e.target.value)} />
           <div className="u-text2-xs">{t('sd_mercado.rca_aprobar_hint')}</div>
@@ -164,7 +164,7 @@ function CrearCambio({ problema, esAdmin }: { problema: SdProblema; esAdmin: boo
     onSuccess: d => { setCreado(d.number || d.id); toast.success(t('sd_mercado.cambio_creado')) },
     onError: err,
   })
-  if (!esAdmin) return <EmptyState icon={<Lock size={28} />} title={t('sd_mercado.solo_admin')} />
+  if (!esAdmin) return <EmptyState icon={<Lock />} title={t('sd_mercado.solo_admin')} />
   return (
     <div className="u-stack-12">
       <div className="u-text2-xs">{t('sd_mercado.cambio_desde_problema_desc')}</div>
@@ -204,7 +204,7 @@ function Kedb({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean })
   const ef = efectividad.data?.effectiveness_score
   return (
     <div className="u-stack-12">
-      <div className="ds-card sdm-card">
+      <div className="ds-card ds-card--compacto sdm-card">
         <div className="sdm-card__head">{t('sd_mercado.efectividad')}</div>
         {efectividad.isLoading ? <Spinner size={16} /> : ef == null
           ? <div className="u-text2-xs">{t('sd_mercado.efectividad_sin_datos')}</div>
@@ -222,7 +222,7 @@ function Kedb({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean })
             <Button onClick={() => promover.mutate()} loading={promover.isPending} disabled={!workaround.trim()}>{t('sd_mercado.publicar_kedb')}</Button>
           </div>
         </>
-      ) : <EmptyState icon={<Lock size={28} />} title={t('sd_mercado.solo_admin')} />}
+      ) : <EmptyState icon={<Lock />} title={t('sd_mercado.solo_admin')} />}
     </div>
   )
 }

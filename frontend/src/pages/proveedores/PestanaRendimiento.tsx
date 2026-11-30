@@ -41,7 +41,7 @@ export default function PestanaRendimiento({ sub }: { sub: Subcontratista }) {
         <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
       </div>
       {isLoading ? <Spinner /> : !data || data.score == null ? (
-        <EmptyState icon={<Gauge size={28} />} title={t('proveedores.sin_puntuacion')} description={t('proveedores.sin_puntuacion_d')} />
+        <EmptyState icon={<Gauge />} title={t('proveedores.sin_puntuacion')} description={t('proveedores.sin_puntuacion_d')} />
       ) : (
         <Card className="prv-bloque">
           <div className="u-row-center-8 u-mb-12">

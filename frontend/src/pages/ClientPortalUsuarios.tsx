@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { portalClientsApi, projectsApi } from '../services/api'
-import { Button, Checkbox, Modal, Spinner, EmptyState, EstadoDeError, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Checkbox, Modal, PieDeModal, Spinner, EmptyState, EstadoDeError, useErroresDeCampo, Input } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import { Users, Plus, Check, Pencil, Pause, Play, Archive } from 'lucide-react'
 import { AccionesDeUsuarioDelPortal, SeccionContrasenaInicial, contrasenaInicialPorDefecto, datosDeContrasenaInicial, type ContrasenaInicial } from './clients/AccionesUsuarioPortal'
@@ -51,15 +51,15 @@ export function ClientUsersTab({ projectId }: { projectId: string }) {
         <div className="u-text2-base">{total} {t('client_portal.contacts_count')}</div>
         <div className="u-row-8">
           <Checkbox checked={verArchivados} onChange={m => setVerArchivados(m)} label={t('portalacc.ver_archivados')} />
-          <Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('client_portal.add_contact')}</Button>
+          <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('client_portal.add_contact')}</Button>
         </div>
       </div>
       {isLoading ? <Spinner /> : isError ? <EstadoDeError error={error} onReintentar={() => { void refetch() }} /> : clients.length === 0 ? (
-        <EmptyState svgIcon={<Users size={36} />} title={t('client_portal.empty_contacts_title')} description={t('client_portal.empty_contacts_desc')} />
+        <EmptyState svgIcon={<Users />} title={t('client_portal.empty_contacts_title')} description={t('client_portal.empty_contacts_desc')} />
       ) : (
         <div className="u-stack-10">
           {clients.map(c => (
-            <div key={c.id} className={c.is_active ? 'cpp-user' : 'cpp-user is-inactive'}>
+            <div key={c.id} className={c.is_active ? 'ds-card ds-card--compacto cpp-user' : 'ds-card ds-card--compacto cpp-user is-inactive'}>
               <div className="cpp-avatar" aria-hidden="true">
                 {c.full_name.split(' ').map(w => w[0]).join('').slice(0, 2)}
               </div>
@@ -77,10 +77,10 @@ export function ClientUsersTab({ projectId }: { projectId: string }) {
               {c.last_login && <div className="u-text2-xs">{`${t('client_portal.last_access')}: ${fmtDate(c.last_login)}`}</div>}
               <div className="u-row-8">
                 {!c.archived_at && <>
-                <Button variant="secondary" size="sm" icon={<Pencil size={13} />} onClick={() => setEditingClient(c)}>
+                <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => setEditingClient(c)}>
                   {t('client_portal.edit')}
                 </Button>
-                <Button variant="secondary" size="sm" icon={c.is_active ? <Pause size={13} /> : <Play size={13} />}
+                <Button variant="secondary" size="sm" icon={c.is_active ? <Pause /> : <Play />}
                   onClick={() => toggleActive({ id: c.id, active: !c.is_active })}>
                   {c.is_active ? t('client_portal.suspend') : t('client_portal.activate')}
                 </Button>
@@ -148,7 +148,7 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
   }
 
   return (
-    <Modal open title={t('client_portal.create_contact_title')} onClose={onClose} width={560}>
+    <Modal open title={t('client_portal.create_contact_title')} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} {...err('full_name')} />{msgC('full_name')}
@@ -183,12 +183,12 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
             ))}
           </div>
         </fieldset>
-        <div className="cpp-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={handleSubmit} disabled={isPending || (inicial.modo === 'manual' && !inicial.password)} loading={isPending}>
             {isPending ? t('client_portal.creating') : t('client_portal.create_access')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -241,7 +241,7 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
   }
 
   return (
-    <Modal open title={`${t('client_portal.edit')} — ${client.full_name}`} onClose={onClose} width={560}>
+    <Modal open title={`${t('client_portal.edit')} — ${client.full_name}`} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} {...err('full_name')} />{msgB('full_name')}
@@ -277,12 +277,12 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
             ))}
           </div>
         </fieldset>
-        <div className="cpp-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.full_name || !form.email}>
             {isPending ? t('common.saving') : t('common.save')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

@@ -68,7 +68,7 @@ export default function BpmPropiedades({ modelador }: { modelador: unknown }): J
   }, [m])
 
   const sel = m && selId ? m.get<{ get: (id: string) => Elemento | undefined }>('elementRegistry').get(selId) ?? null : null
-  if (!m || !sel) return <div className="bpm-propiedades u-text2-sm">{t('bpm.props_selecciona')}</div>
+  if (!m || !sel) return <div className="ds-card ds-card--compacto bpm-propiedades u-text2-sm">{t('bpm.props_selecciona')}</div>
   const bo = sel.businessObject
   const refrescar = () => setVersion(v => v + 1)
   const attr = (k: string) => bo.$attrs[`contecflow:${k}`] ?? ''
@@ -104,7 +104,7 @@ export default function BpmPropiedades({ modelador }: { modelador: unknown }): J
   }
 
   return (
-    <div className="bpm-propiedades" aria-label={t('bpm.props_titulo')} role="group">
+    <div className="ds-card ds-card--compacto bpm-propiedades" aria-label={t('bpm.props_titulo')} role="group">
       <div className="u-md-700">{t('bpm.props_titulo')} · {sel.businessObject.name || sel.id}</div>
       {(esHumana || esServicio || tipo === 'bpmn:ExclusiveGateway' || tipo === 'bpmn:InclusiveGateway') && (
         <>

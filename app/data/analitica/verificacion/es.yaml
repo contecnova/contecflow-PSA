@@ -1,0 +1,29 @@
+# Patrones de intención de la verificación (castellano). docs/MOTOR_ANALITICO.md §11.8.
+# Expresiones regulares (Python, sin distinguir mayúsculas) sobre la pregunta. Un idioma nuevo
+# es un fichero nuevo con las claves que pueda cubrir: lo que aporta suma.
+idioma: es
+patrones:
+  ventana_temporal:
+    - '\b(en|de|durante|desde|hasta)\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b'
+    - '\b(primer|segundo|tercer|cuarto)\s+trimestre\b'
+    - '\b(hoy|ayer|anteayer)\b'
+    - '\b(este|esta|último|última|ultimo|ultima|pasado|pasada|anterior)\s+(año|ano|mes|semana|trimestre|día|dia|semestre)\b'
+    - '\búltim[oa]s?\s+\d+\s+(días|dias|semanas|meses|años|anos)\b'
+    - '\b(ytd|acumulado del año|en lo que va de año|desde enero)\b'
+    - '\b(19|20)\d{2}\b'
+  serie_temporal:
+    - '\b(evolución|evolucion|tendencia|serie|histórico|historico|mes a mes|por mes|por día|por dia|por semana|por trimestre|por año|por ano|mensual|diari[oa]|semanal|anual|trimestral)\b'
+  desglose:
+    - '\b(por(?!\s+(qu[eé]|favor|ciento)\b)|para\s+cada|cada|desglos\w*|segmentad\w*|agrupad\w*|distribución|distribucion|reparto)\s+\w+'
+  escalar:
+    - '^\s*¿?\s*(cuánt|cuant|qué\s+total|que\s+total|cuál\s+es\s+el\s+total|cual\s+es\s+el\s+total|total\s+de|suma\s+de)'
+  porcentaje:
+    - '(porcentaje|%|por\s+ciento|\btasa\b|\bratio\b|proporción|proporcion|cuota)'
+  ranking:
+    - '\b(top\s*\d*|ranking|mejores|peores|los\s+\d+\s+(más|mas|mayores|menores)|el\s+que\s+(más|mas|menos)|primer[oa]s?\s+\d+)\b'
+  distintos:
+    - '\b(distint[oa]s|únic[oa]s?|unic[oa]s?|diferentes)\b'
+  media:
+    - '\b(media|promedio|medio|medias)\b'
+  cambio:
+    - '\b(por\s*qu[ée]|a\s+qu[ée]\s+se\s+debe|qu[ée]\s+explica)\b.*\b(sub|baj|cambi|ca[íi]d|aument|crec|disminu)\w*'

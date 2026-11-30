@@ -86,19 +86,8 @@ def test_respaldo_pg_embudo_y_kpis(db, opps, sesion_de_prueba):
     assert (k["cancelled_count"], k["cancelled_value"], k["win_rate"]) == (1, CANCELADO, TASA)
 
 
-def test_olap_duckdb_embudo_y_kpis(db, opps, tmp_path, monkeypatch):
-    pytest.importorskip("duckdb", reason="falta el paquete opcional duckdb (motor OLAP)")
-    from app.services.olap import etl, query_engine as qe
-    ruta = str(tmp_path / "olap.duckdb")
-    monkeypatch.setattr(etl, "DUCKDB_PATH", ruta)
-    monkeypatch.setattr(qe, "_DUCKDB_PATH", ruta)
-    assert etl.run_full_etl(db)["status"] == "ok"
-    embudo = qe.get_pipeline_funnel(None)
-    assert {f["stage"] for f in embudo} == {"lead", "negotiation"}  # antes entraba «cancelled»
-    k = qe.get_kpi_summary(None)
-    assert k["source"] == "olap"
-    assert (k["open_opps"], k["pipeline_weighted"]) == (2, PONDERADO)
-    assert (k["cancelled_count"], k["cancelled_value"], k["win_rate"]) == (1, CANCELADO, TASA)
+# (F4 del motor analítico: `test_olap_duckdb_embudo_y_kpis` se retiró con el OLAP compartido;
+# las funciones públicas van siempre a PostgreSQL, que cubre el test de arriba.)
 
 
 def _rango():
@@ -120,8 +109,6 @@ def test_metricas_bi(db, opps):
     assert sum(f["value"] for f in filas) == PONDERADO + 8000  # ganadas al 100 %, sin perdidas ni canceladas
 
 
-def test_informe_de_pipeline(db, opps):
-    from app.services.billing_reports.data_source_service import run_pipeline_report
-    t = run_pipeline_report(db, {}, None)["totals"]
-    assert (t["weighted_amount"], t["open_amount"], t["count"]) == (PONDERADO, ABIERTO, 6)
-    assert (t["cancelled_count"], t["cancelled_amount"], t["win_rate"]) == (1, CANCELADO, TASA)
+# (24-11-2026) `run_pipeline_report` se retiró con el catálogo de informes de facturación; el
+# informe `pipeline_health` del generador único usa la métrica `pipeline_by_stage` (arriba).
+

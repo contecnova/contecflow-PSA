@@ -11,7 +11,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, Pulsable, StatusBadge } from '../ui'
+import { Button, StatusBadge } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { catalogoInteligenteApi } from '../../services/api/serviceDeskMercado'
 import type { RellenoSugerido } from '../../services/api/serviceDeskMercado'
@@ -39,11 +39,11 @@ export default function CatalogoInteligente({ texto, servicioId, onElegir, onRel
   const chips = [...(recomendados.data ?? []), ...(populares.data ?? [])]
     .filter((s, i, a) => s.service_id && a.findIndex(x => x.service_id === s.service_id) === i).slice(0, 8)
   return (
-    <div className="ds-card sdm-card">
+    <div className="ds-card ds-card--compacto sdm-card">
       <div className="sdm-card__head"><Sparkles size={14} aria-hidden="true" />{t('sd_mercado.smart_titulo')}
         <span className="ds-toolbar__spacer" />
-        <Button size="xs" variant="secondary" icon={<Wand2 size={12} />} onClick={() => sugerir.mutate()} loading={sugerir.isPending} disabled={texto.trim().length < 3}>{t('sd_mercado.smart_sugerir')}</Button>
-        <Button size="xs" variant="ghost" onClick={() => rellenar.mutate()} loading={rellenar.isPending} disabled={texto.trim().length < 3}>{t('sd_mercado.smart_rellenar')}</Button>
+        <Button size="sm" variant="secondary" icon={<Wand2 />} onClick={() => sugerir.mutate()} loading={sugerir.isPending} disabled={texto.trim().length < 3}>{t('sd_mercado.smart_sugerir')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => rellenar.mutate()} loading={rellenar.isPending} disabled={texto.trim().length < 3}>{t('sd_mercado.smart_rellenar')}</Button>
       </div>
       {sugerir.data?.service_id && (
         <div className="u-text2-xs">{t('sd_mercado.smart_sugerido', { n: sugerir.data.service_name || '' })} · {etiquetaCodigo(t, 'sd_mercado.confianza_nivel', sugerir.data.confidence)}</div>
@@ -52,9 +52,9 @@ export default function CatalogoInteligente({ texto, servicioId, onElegir, onRel
         <div className="u-wrap-6">
           <TrendingUp size={12} aria-hidden="true" />
           {chips.map(s => (
-            <Pulsable key={s.service_id} className="u-btn-outline-sm sdm-chip" aria-pressed={servicioId === s.service_id} onClick={() => onElegir(s.service_id)}>
+            <Button key={s.service_id} variant="secondary" size="sm" className="sdm-chip" aria-pressed={servicioId === s.service_id} onClick={() => onElegir(s.service_id)}>
               {s.service_name}{s.ticket_count ? <StatusBadge caps={false}>{s.ticket_count}</StatusBadge> : null}
-            </Pulsable>
+            </Button>
           ))}
         </div>
       )}

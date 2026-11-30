@@ -2,32 +2,18 @@
    16-11-2026: rehecho; fuera los campos grises, los botones propios, las
    filas cebreadas en línea y las cifras monoespaciadas. */
 
-.rc-cargando { display: flex; justify-content: center; padding: 40px 0; }
 .rc-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 @media (width <= 520px) {
   .rc-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.rc-acciones { display: flex; justify-content: flex-end; gap: 8px; }
-.rc-aviso-margen {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-sm);
-  background: var(--success-bg);
-  color: var(--success);
-  font-size: var(--text-sm);
-}
-.rc-aviso-margen svg { flex-shrink: 0; }
 .rc-check {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-1);
   cursor: pointer;
@@ -44,7 +30,7 @@
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .rc-tarjeta__nombre {
   font-weight: 700;
@@ -57,15 +43,15 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
 .rc-tarjeta__dato {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -75,7 +61,7 @@
 .rc-tabla-scroll { overflow-x: auto; }
 .rc-tabla { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .rc-th {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   background: var(--surface-3);
   color: var(--text-3);
@@ -86,7 +72,7 @@
 }
 .rc-tr + .rc-tr { border-top: 1px solid var(--border); }
 .rc-tr:hover { background: var(--surface-3); }
-.rc-td { padding: 10px 14px; color: var(--text-1); vertical-align: middle; }
+.rc-td { padding: var(--space-3) var(--space-4); color: var(--text-1); vertical-align: middle; }
 .rc-td--nombre { font-weight: 600; }
 .rc-td--cifra { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-td--fuerte { font-weight: 700; color: var(--accent); }

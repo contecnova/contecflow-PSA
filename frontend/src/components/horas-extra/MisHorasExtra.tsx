@@ -53,7 +53,7 @@ export default function MisHorasExtra() {
   if (config.isLoading) return <Spinner label={th('cargando')} />
   if (config.isError) return <AvisoDeError error={config.error} />
   if (!config.data?.activo) {
-    return <EmptyState svgIcon={<AlarmClockPlus size={26} />} title={th('desactivadas')} description={th('desactivadas_texto')} />
+    return <EmptyState svgIcon={<AlarmClockPlus />} title={th('desactivadas')} description={th('desactivadas_texto')} />
   }
   return (
     <div className="hext-panel">
@@ -154,13 +154,13 @@ function Formulario({ editar, onHecho }: { editar: PeticionHe | null; onHecho: (
         <AvisoDeError error={guardar.error} />
         <div className="hext-acciones">
           {editar && <Button variant="ghost" onClick={onHecho}>{th('cancelar_edicion')}</Button>}
-          <Button type="submit" icon={<Send size={14} />} loading={guardar.isPending}
+          <Button type="submit" icon={<Send />} loading={guardar.isPending}
             disabled={!completa || bloqueada || faltaMotivo || horasMal}>
             {editar ? th('guardar_cambios') : th('enviar_peticion')}
           </Button>
         </div>
       </div>
-      <aside className="hext-previa" aria-live="polite" aria-label={th('vista_previa')}>
+      <aside className="ds-card ds-card--compacto hext-previa" aria-live="polite" aria-label={th('vista_previa')}>
         <h3 className="hext-subtitulo">{th('vista_previa')}</h3>
         {!completa && <p className="hext-ayuda">{th('vista_previa_ayuda')}</p>}
         {completa && previa.isFetching && !v && <Spinner label={th('calculando')} />}
@@ -248,8 +248,8 @@ function MisPeticiones({ onEditar }: { onEditar: (p: PeticionHe) => void }) {
     {
       key: 'acciones', label: <span className="u-sr-only">{th('acciones')}</span>, sortable: false, render: (_, p) => (
         <span className="hext-acciones">
-          {p.puede_editar && <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => onEditar(p)}>{th('editar')}</Button>}
-          {p.puede_cancelar && <Button size="xs" variant="ghost" icon={<X size={12} />} onClick={() => pedirCancelar(p)}>{th('cancelar')}</Button>}
+          {p.puede_editar && <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onEditar(p)}>{th('editar')}</Button>}
+          {p.puede_cancelar && <Button size="sm" variant="ghost" icon={<X />} onClick={() => pedirCancelar(p)}>{th('cancelar')}</Button>}
         </span>
       ),
     },
@@ -264,7 +264,7 @@ function MisPeticiones({ onEditar }: { onEditar: (p: PeticionHe) => void }) {
       {q.isError && <AvisoDeError error={q.error} />}
       <Tabla etiqueta={th('mis_peticiones')} filas={q.data ?? []} columnas={columnas} claveDeFila={p => p.id}
         ordenable ordenInicial={{ col: 'fecha', dir: 'desc' }} cargando={q.isLoading}
-        vacio={{ icono: <AlarmClockPlus size={28} />, titulo: th('sin_peticiones'), descripcion: th('sin_peticiones_texto') }} />
+        vacio={{ icono: <AlarmClockPlus />, titulo: th('sin_peticiones'), descripcion: th('sin_peticiones_texto') }} />
     </Section>
   )
 }

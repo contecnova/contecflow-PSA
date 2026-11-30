@@ -1,13 +1,10 @@
-const CACHE_NAME = 'contecflow-pwa-v25';
-const API_CACHE  = 'contecflow-bi-api-v1';
+// 29-11-2026 (revisión multitenant): v26. El SW ya NO guarda respuestas de la API.
+// Guardaba las de BI con la URL como única clave (sin usuario ni empresa) y las
+// servía sin red a quien entrara después en el mismo navegador, de otra empresa.
+// La copia offline de BI vive en IndexedDB, separada por empresa y usuario
+// (`src/services/biOfflineDb.ts`). Al activarse se borra la caché antigua.
+const CACHE_NAME = 'contecflow-pwa-v26';
 const APP_SHELL  = ['/', '/index.html', '/manifest.json', '/contecflow-icon.svg', '/icon-192.png', '/icon-512.png'];
-
-// BI API paths that benefit from stale-while-revalidate offline caching
-const BI_CACHE_PATTERNS = [
-  '/api/v1/analytics/olap/',
-  '/api/v1/dashboard/projects-health',
-  '/api/v1/bi/',
-];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,7 +16,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== API_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -30,31 +27,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = request.url;
 
-  // BI API endpoints: network-first with cache fallback for offline resilience.
-  const isBiApi = BI_CACHE_PATTERNS.some((p) => url.includes(p));
-  if (isBiApi) {
-    event.respondWith(
-      caches.open(API_CACHE).then((cache) =>
-        fetch(request)
-          .then((response) => {
-            if (response && response.status === 200) {
-              cache.put(request, response.clone());
-            }
-            return response;
-          })
-          .catch(async () => {
-            const cached = await cache.match(request);
-            return cached || new Response(JSON.stringify({ error: 'Sin conexion' }), {
-              headers: { 'Content-Type': 'application/json' },
-              status: 503,
-            });
-          })
-      )
-    );
-    return;
-  }
-
-  // Non-BI API: network-first; if offline return JSON fallback.
+  // API: siempre red; sin red, un JSON de error. Nunca se guarda una respuesta.
   if (url.includes('/api/')) {
     event.respondWith(
       fetch(request).catch(

@@ -1,0 +1,121 @@
+# Tipos de auditoría sembrados por empresa (migración 225, docs/AUDITORIAS.md §4).
+# La empresa los edita o desactiva; la siembra solo pone al día los que nadie ha editado.
+# Campos: clave (única por empresa, inmutable), familia (app/models/auditorias.FAMILIAS),
+# nombres/descripciones es/en/zh, escala y umbrales del semáforo, clasificaciones de hallazgo
+# permitidas, independencia del auditor (D14), firma del auditado, ubicación (D8: apagada por
+# defecto), proceso BPM, tipo de retención y plantilla por defecto.
+#
+# Los 7 de familia `certificacion` son los tipos que Certificaciones tenía fijos en el código
+# (misma clave: las auditorías migradas los siguen usando, D2).
+
+- clave: interna
+  familia: certificacion
+  nombres: {es: Auditoría interna (certificación), en: Internal audit (certification), zh: 内部审核（认证）}
+  plantilla: iso9001_interna
+  proceso_bpm: audit_execution
+- clave: certificacion_f1
+  familia: certificacion
+  nombres: {es: Certificación fase 1, en: Certification stage 1, zh: 认证第一阶段}
+  proceso_bpm: audit_execution
+- clave: certificacion_f2
+  familia: certificacion
+  nombres: {es: Certificación fase 2, en: Certification stage 2, zh: 认证第二阶段}
+  proceso_bpm: audit_execution
+- clave: seguimiento
+  familia: certificacion
+  nombres: {es: Auditoría de seguimiento, en: Surveillance audit, zh: 监督审核}
+  proceso_bpm: audit_execution
+- clave: renovacion
+  familia: certificacion
+  nombres: {es: Auditoría de renovación, en: Recertification audit, zh: 再认证审核}
+  proceso_bpm: audit_execution
+- clave: cliente
+  familia: certificacion
+  nombres: {es: Auditoría de cliente (certificación), en: Customer audit (certification), zh: 客户审核（认证）}
+  proceso_bpm: audit_execution
+- clave: regulatoria
+  familia: certificacion
+  nombres: {es: Auditoría regulatoria (certificación), en: Regulatory audit (certification), zh: 监管审核（认证）}
+  proceso_bpm: audit_execution
+
+- clave: sistema
+  familia: sistema
+  nombres: {es: Auditoría de sistema de gestión, en: Management system audit, zh: 管理体系审核}
+  plantilla: iso9001_interna
+  proceso_bpm: audit_execution
+- clave: proceso
+  familia: proceso
+  nombres: {es: Auditoría de proceso, en: Process audit, zh: 过程审核}
+  proceso_bpm: audit_execution
+- clave: producto
+  familia: producto
+  nombres: {es: Auditoría de producto, en: Product audit, zh: 产品审核}
+  proceso_bpm: audit_execution
+- clave: cinco_s
+  familia: cinco_s
+  nombres: {es: Auditoría 5S, en: 5S audit, zh: 5S 审核}
+  independencia: false
+  plantilla: cinco_s
+  proceso_bpm: audit_execution
+- clave: sst
+  familia: sst
+  nombres: {es: Seguridad y salud en el trabajo, en: Occupational health and safety, zh: 职业健康安全}
+  plantilla: iso45001
+  proceso_bpm: audit_execution
+- clave: medio_ambiente
+  familia: medio_ambiente
+  nombres: {es: Medio ambiente, en: Environment, zh: 环境}
+  plantilla: iso14001
+  proceso_bpm: audit_execution
+- clave: calidad
+  familia: calidad
+  nombres: {es: Calidad, en: Quality, zh: 质量}
+  plantilla: iso9001_interna
+  proceso_bpm: audit_execution
+- clave: seguridad_informacion
+  familia: seguridad_informacion
+  nombres: {es: Seguridad de la información, en: Information security, zh: 信息安全}
+  proceso_bpm: audit_execution
+- clave: proveedor
+  familia: proveedor
+  nombres: {es: Auditoría de proveedor, en: Supplier audit, zh: 供应商审核}
+  firma_auditado: true
+  plantilla: proveedor
+  proceso_bpm: audit_execution  # F5: supplier_audit
+- clave: auditoria_de_cliente
+  familia: cliente
+  nombres: {es: Auditoría de cliente, en: Customer audit, zh: 客户审核}
+  firma_auditado: true
+  proceso_bpm: audit_execution
+- clave: lpa
+  familia: lpa
+  nombres: {es: Auditoría de procesos por capas (LPA), en: Layered process audit (LPA), zh: 分层过程审核（LPA）}
+  independencia: false
+  clasificaciones: [nc_menor, observacion, corregido_en_sitio]
+  plantilla: lpa
+  proceso_bpm: audit_execution
+- clave: gemba
+  familia: gemba
+  nombres: {es: Gemba walk, en: Gemba walk, zh: 现场巡视（Gemba）}
+  independencia: false
+  clasificaciones: [observacion, oportunidad, buena_practica, corregido_en_sitio]
+  plantilla: gemba
+  proceso_bpm: audit_execution
+- clave: inspeccion
+  familia: inspeccion
+  nombres: {es: Inspección, en: Inspection, zh: 检查}
+  plantilla: inspeccion_seguridad
+  proceso_bpm: audit_execution
+- clave: autoevaluacion
+  familia: autoevaluacion
+  nombres: {es: Autoevaluación, en: Self-assessment, zh: 自我评估}
+  independencia: false
+  proceso_bpm: audit_execution
+- clave: inspeccion_regulatoria
+  familia: regulatoria
+  nombres: {es: Inspección regulatoria, en: Regulatory inspection, zh: 监管检查}
+  proceso_bpm: audit_execution
+- clave: otra
+  familia: otra
+  nombres: {es: Otra auditoría, en: Other audit, zh: 其他审核}
+  proceso_bpm: audit_execution

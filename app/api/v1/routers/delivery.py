@@ -14,15 +14,15 @@ from app.api.v1.endpoints import (
     alm, clients, rate_cards, milestones, resource_forecast, approvals,
     accounting_hub, okrs, performance, training, documents, resources,
     invoices, documents_collab, analytics_extended, portfolio,
-    git_integration, esign, report_builder, nps, m365, m365_bi,
+    git_integration, esign, nps, m365, m365_bi,
     backlog, export_template, events,
     gantt_suggestions, templates, revenue, predictions,
     bi_collaboration, bi_intelligence, bi_platform,
-    bi_smart_alerts, bi_bookmarks, bi_report_builder_v2,
+    bi_smart_alerts, bi_bookmarks,
     bi_embed, bi_export, bi_data_versioning, bi_governance,
     predictive_observability,
-    bi_forecasting, bi_anomaly, bi_gdpr, bi_dashboard_collab,
-    bi_query_builder, bi_conditional_delivery, bi_etl, bi_o365,
+    bi_forecasting, bi_anomaly, bi_gdpr,
+    bi_etl, bi_o365,
 )
 # Auditoría 2026-08 (hallazgo 22): antes venían de `endpoints/v239/`, un
 # directorio nombrado por número de versión. Las rutas no han cambiado.
@@ -92,6 +92,10 @@ router.include_router(accounting_hub.router,   tags=["Accounting Hub"])
 router.include_router(okrs.router,             prefix="/okrs",             tags=["OKRs"])
 router.include_router(performance.router,      prefix="/performance",      tags=["Performance"])
 router.include_router(training.router,         prefix="/training",         tags=["Training"])
+# Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): mismo prefijo /documents y ANTES que
+# `documents.router`, cuyo `GET /documents/{doc_id}` se tragaría `/documents/carpetas`.
+from app.api.v1.endpoints import documentos_gestor  # noqa: E402
+router.include_router(documentos_gestor.router,                            tags=["Documentos (gestor)"])
 router.include_router(documents.router,        tags=["Documents"])
 router.include_router(resources.router,        prefix="/resources",        tags=["Resources"])
 router.include_router(invoices.router,         prefix="/invoices",         tags=["Invoices"])
@@ -100,13 +104,11 @@ router.include_router(analytics_extended.router,                           tags=
 router.include_router(portfolio.router,        prefix="/portfolios",       tags=["Portfolio"])
 router.include_router(git_integration.router,  prefix="/git",              tags=["Git Integration"])
 router.include_router(esign.router,            prefix="/esign",            tags=["E-Firma"])
-router.include_router(report_builder.router,   prefix="/reports",          tags=["Report Builder"])
 router.include_router(bi_collaboration.router,                              tags=["BI Collaboration"])
 router.include_router(bi_intelligence.router,                               tags=["BI Intelligence"])
 router.include_router(bi_platform.router,                                   tags=["BI Platform"])
 router.include_router(bi_smart_alerts.router,                               tags=["BI Smart Alerts"])
 router.include_router(bi_bookmarks.router,                                  tags=["BI Bookmarks"])
-router.include_router(bi_report_builder_v2.router,                          tags=["BI Report Builder v2"])
 router.include_router(bi_embed.router,                                      tags=["BI Embedded SDK"])
 router.include_router(bi_export.router,                                     tags=["BI Export"])
 router.include_router(bi_data_versioning.router,                            tags=["BI Data Versioning"])
@@ -132,8 +134,24 @@ router.include_router(predictions.router,      prefix="/predictions",         ta
 router.include_router(bi_forecasting.router,                                tags=["BI Forecasting"])
 router.include_router(bi_anomaly.router,                                    tags=["BI Anomaly & Churn"])
 router.include_router(bi_gdpr.router,                                       tags=["BI GDPR"])
-router.include_router(bi_dashboard_collab.router,                           tags=["BI Dashboard Collab"])
-router.include_router(bi_query_builder.router,                              tags=["BI Query Builder"])
-router.include_router(bi_conditional_delivery.router,                       tags=["BI Conditional Delivery"])
+# 30-11-2026 (D4): retirada la colaboración duplicada `/bi/collab/*` (`bi_dashboard_collab`); queda
+# `/bi/collaboration/*` (`bi_collaboration`), que ya tenía comentarios, vistas, versiones, accesos y avisos
+# y ahora también las reacciones.
+# (29-11-2026, F4 del motor analítico) Retirado el constructor visual `bi_query_builder`: lo sustituye
+# la consulta de métricas del motor (`/analitica/metricas/{clave}/consultar`).
+# F5 del motor analítico (29-11-2026): la «entrega condicional» (`/bi/delivery/rules*`) se retiró; «enviar
+# solo si cambia» es `send_only_on_change` de las entregas programadas de BI.
 router.include_router(bi_etl.router,                                        tags=["BI ETL Connectors"])
 router.include_router(bi_o365.router,                                       tags=["BI Office 365"])
+# Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §9): API base de F1 (métricas, SQL libre validado,
+# capa semántica, recibos, auditoría y almacén). Las pantallas y la pregunta en lenguaje natural, en F2/F3.
+from app.api.v1.endpoints import analitica  # noqa: E402
+router.include_router(analitica.router,        prefix="/analitica",        tags=["Motor analítico"])
+# Cierre de F5 (24-11-2026, docs/MOTOR_ANALITICO.md §15.1): el generador ÚNICO de informes sustituye a
+# `/reports/*` (entidades), `/bi/reports/v2/*`, `/bi/intelligence/reports/*` y `/billing-reports/report-catalog/*`.
+from app.api.v1.endpoints import analitica_informes  # noqa: E402
+router.include_router(analitica_informes.router, prefix="/analitica",      tags=["Motor analítico"])
+# Índice de conocimiento F2 del gestor documental (30-11-2026, docs/DOCUMENTOS.md §19): búsqueda híbrida y
+# preguntas con cita sobre lo que cada uno puede leer (permisos de F1 en SQL antes de ordenar).
+from app.api.v1.endpoints import conocimiento  # noqa: E402
+router.include_router(conocimiento.router,                                  tags=["Documentos (índice y preguntas)"])

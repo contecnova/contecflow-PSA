@@ -18,7 +18,7 @@
 | §3.9 Panel y paquete del auditor firmado | ✅ Hecho |
 | §3.10 GRC del módulo (auditoría, RGPD, retención, capacidades, SoD, Configuración) | ✅ Hecho |
 | §4 Plantillas y generación automática con parámetros de alcance | ✅ Hecho (contenido: fase 3; generación: `generacion.py`) |
-| §5 Certificar contecflow (fase 4) | ⏳ Pendiente |
+| §5 Certificar contecflow (fase 4) | ✅ Hecho (29-11-2026): proceso de versión `release`, programa «contecflow como proveedor» con SOC 1, carencias medidas; SIEM, registro del superadmin y aviso a clientes implementados ([seguridad/ciclo_de_desarrollo_seguro.md](../seguridad/ciclo_de_desarrollo_seguro.md)) |
 
 Manual técnico: [docs/CERTIFICACIONES.md](../CERTIFICACIONES.md) (§13: lo que queda fuera y por qué). Manual de uso: README §15.9.
 
@@ -230,6 +230,15 @@ Se crea un programa «contecflow como proveedor» con el propio módulo:
   - 62443-4-1: ISASecure o TÜV;
   - SOC 1: auditor independiente;
   - NIS2 no tiene certificado; se demuestra ante la autoridad.
+
+---
+
+**Hecho el 29-11-2026:** proceso de versión manual con revisión independiente, SBOM y etiqueta firmada
+(`setup.bat|setup.sh release`, `make release`); programa «contecflow como proveedor» con el marco SOC 1; medición de
+carencias con la tabla cubierta / implementada / pendiente en
+[docs/seguridad/ciclo_de_desarrollo_seguro.md](../seguridad/ciclo_de_desarrollo_seguro.md) §8. Las carencias grandes
+(elevación temporal, clasificación, cifrado en reposo con KMS, cierre de periodos común, zonas y conductos, modelado
+de amenazas, pruebas de intrusión) quedan como tareas del programa.
 
 ---
 

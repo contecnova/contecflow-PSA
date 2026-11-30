@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bot } from 'lucide-react'
-import { Button, FormField, Input, Modal, ProjectSelect } from '../ui'
+import { Button, FormField, Input, Modal, PieDeModal, ProjectSelect } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -54,12 +54,12 @@ export default function ModalInvitarBot({ onClose, onCreada }: Props) {
           <ProjectSelect value={proyecto} onChange={id => setProyecto(id)} />
         </FormField>
         <p className="u-text3-xs">{t('reuniones.bot.aviso_legal')}</p>
-        <div className="reu-botonera">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Bot size={14} />} loading={invitar.isPending} disabled={!url.trim()} onClick={() => invitar.mutate()}>
+          <Button icon={<Bot />} loading={invitar.isPending} disabled={!url.trim()} onClick={() => invitar.mutate()}>
             {t('reuniones.bot.invitar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

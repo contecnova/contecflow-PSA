@@ -9,7 +9,7 @@
  */
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Modal, Button, GrupoDeOpciones, Select, Input, Textarea } from '../ui'
+import { Modal, PieDeModal, Button, GrupoDeOpciones, Select, Input, Textarea, Aviso } from '../ui'
 import { ProjectSelect, ClientSelect } from '../ui/EntitySelect'
 import DateInput from '../ui/DateInput'
 import { useToast } from '../../context/ToastContext'
@@ -120,12 +120,12 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
       : t('alm.assign_title', { name: recurso.nombre })
 
   return (
-    <Modal open onClose={onClose} title={titulo} width={680}>
+    <Modal open onClose={onClose} title={titulo}>
       <div className="u-stack-14">
         {libres !== null && (
-          <div className={`almf-aviso${libres > 0 ? ' almf-aviso--info' : ' almf-aviso--peligro'}`} role="status">
+          <Aviso tono={libres > 0 ? 'info' : 'peligro'}>
             {libres > 0 ? t('alm.seats_free', { n: libres }) : t('alm.err_sin_asientos')}
-          </div>
+          </Aviso>
         )}
         {recurso.tipo === 'asset' && (
           <GrupoDeOpciones forma="fila" className="almf-titular__tipos" aria-label={t('alm.assign_mode')}
@@ -181,12 +181,12 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
 
         {error && <p className="u-field-error" role="alert">{error}</p>}
       </div>
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={enviar} loading={isPending} disabled={isPending}>
           {modo === 'loan' ? t('alm.lend_confirm') : t('alm.assign_confirm')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

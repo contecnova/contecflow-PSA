@@ -16,7 +16,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, risksApi } from '../services/api'
 import type { RiesgosDelProyecto } from '../services/api/tipos'
 import type { RiesgoSerializado } from '../services/api/tipos-proyectos'
-import { Button, KpiCard, Modal, Spinner, EmptyState, useSort, ViewToggle, Tabs, Select, IconButton, TablaSimple, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { Button, KpiCard, Modal, PieDeModal, Spinner, EmptyState, useSort, ViewToggle, Tabs, Select, IconButton, TablaSimple, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertOctagon, AlertTriangle, CircleDot, Folder, Grid3x3, List, Pencil, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
@@ -161,7 +161,7 @@ function RiskFormModal({ risk, projectId, onClose }: { risk?: RiskItem | null; p
   })
 
   return (
-    <Modal open title={isEdit ? t('risks.edit_title') : t('risks.new_title')} onClose={onClose} width={660}>
+    <Modal open title={isEdit ? t('risks.edit_title') : t('risks.new_title')} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('risks.form.title')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('risks.form.title_ph')} required aria-required="true" />{msg('title')}
@@ -218,12 +218,12 @@ function RiskFormModal({ risk, projectId, onClose }: { risk?: RiskItem | null; p
         <div className="u-col-full">
           <Textarea label={t('risks.form.contingency_plan')} id={`${idCampo}-14`} value={form.contingency_plan} onChange={set('contingency_plan')} rows={2} placeholder={t('risks.form.contingency_plan_ph')} />{msg('contingency_plan')}
         </div>
-        <div className="rsk-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('risks.form.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>
             {isPending ? t('risks.form.saving') : isEdit ? t('risks.form.save') : t('risks.form.create')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -274,11 +274,11 @@ export default function RisksPage() {
     <>
       <IconButton variante="caja" type="button" onClick={() => setEditing(r)}
         ariaLabel={t('risks_page.editar_riesgo', { titulo: r.title })} title={t('risks_page.editar')}>
-        <Pencil size={14} aria-hidden />
+        <Pencil aria-hidden />
       </IconButton>
       <IconButton variante="caja" tono="peligro" type="button" onClick={() => confirmarBorrado(r)}
         ariaLabel={t('risks_page.eliminar_riesgo', { titulo: r.title })} title={t('risks_page.eliminar')}>
-        <Trash2 size={14} aria-hidden />
+        <Trash2 aria-hidden />
       </IconButton>
     </>
   )
@@ -291,11 +291,11 @@ export default function RisksPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<AlertTriangle size={18} />}
+        icon={<AlertTriangle />}
         title={t('risks.title')}
         subtitle={t('risks.subtitle')}
         actions={
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)} disabled={!selectedProject}
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)} disabled={!selectedProject}
             title={selectedProject ? undefined : t('risks_page.elige_proyecto_crear')}>
             {t('risks.new_risk')}
           </Button>
@@ -312,10 +312,10 @@ export default function RisksPage() {
 
       {/* Summary */}
       <div className="ds-grid-stats rsk-summary">
-        <KpiCard icon={<ShieldCheck size={16} />} label={t('risks.summary.total')} value={total} />
-        <KpiCard icon={<CircleDot size={16} />} label={t('risks.summary.open')} value={abiertos} warning={abiertos > 0} />
-        <KpiCard icon={<AlertOctagon size={16} />} label={t('risks.summary.critical')} value={criticos} danger={criticos > 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('risks.summary.high')} value={altos} warning={altos > 0} />
+        <KpiCard icon={<ShieldCheck />} label={t('risks.summary.total')} value={total} />
+        <KpiCard icon={<CircleDot />} label={t('risks.summary.open')} value={abiertos} warning={abiertos > 0} />
+        <KpiCard icon={<AlertOctagon />} label={t('risks.summary.critical')} value={criticos} danger={criticos > 0} />
+        <KpiCard icon={<AlertTriangle />} label={t('risks.summary.high')} value={altos} warning={altos > 0} />
       </div>
 
       <Tabs
@@ -330,8 +330,8 @@ export default function RisksPage() {
       />
 
       {isLoading ? <Spinner /> : risks.length === 0 ? (
-        <EmptyState icon={<ShieldCheck size={28} />} title={t('risks.empty.title')} description={selectedProject ? t('risks.empty.no_risks_project') : t('risks.empty.no_risks_portfolio')}
-          action={selectedProject ? <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('risks.new_risk')}</Button> : undefined} />
+        <EmptyState icon={<ShieldCheck />} title={t('risks.empty.title')} description={selectedProject ? t('risks.empty.no_risks_project') : t('risks.empty.no_risks_portfolio')}
+          action={selectedProject ? <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('risks.new_risk')}</Button> : undefined} />
       ) : tab === 'matrix' ? (
         <div className="ds-card">
           <h3 className="rsk-matrix-title">{t('risks.matrix.title')}</h3>
@@ -365,7 +365,7 @@ export default function RisksPage() {
           {sortedRisks.map((r: RiskItem) => {
             const lvl = nivel(r.risk_level)
             return (
-              <div key={r.id} className={`rsk-item rsk-lvl--${lvl}`}>
+              <div key={r.id} className={`ds-card rsk-item rsk-lvl--${lvl}`}>
                 <div className="rsk-item__row">
                   <div className="rsk-dot" aria-hidden="true" />
                   <div className="u-flex1">
@@ -391,7 +391,7 @@ export default function RisksPage() {
                     </div>
                     {r.mitigation_plan && (
                       <div className="rsk-mitigation">
-                        <ShieldCheck size={13} aria-hidden /> <span className="u-text1">{r.mitigation_plan}</span>
+                        <ShieldCheck size={14} aria-hidden /> <span className="u-text1">{r.mitigation_plan}</span>
                       </div>
                     )}
                   </div>
@@ -405,7 +405,7 @@ export default function RisksPage() {
             {sortedRisks.map((r: RiskItem) => {
               const lvl = nivel(r.risk_level)
               return (
-                <div key={r.id} className={`rsk-card rsk-lvl--${lvl}`}>
+                <div key={r.id} className={`ds-card ds-card--compacto rsk-card rsk-lvl--${lvl}`}>
                   <div className="rsk-card__head">
                     <div className="u-row-center-8">
                       <div className="rsk-dot" aria-hidden="true" />
@@ -418,7 +418,7 @@ export default function RisksPage() {
                   <div className="rsk-card__tags">
                     <span className="rsk-tag">{t('risks_page.prob_corta')} {r.probability_label}</span>
                     <span className="rsk-tag">{t('risks_page.impacto_corto')} {r.impact_label}</span>
-                    {r.owner_name && <span className="rsk-tag"><User size={11} aria-hidden /> {r.owner_name}</span>}
+                    {r.owner_name && <span className="rsk-tag"><User size={12} aria-hidden /> {r.owner_name}</span>}
                   </div>
                   {r.mitigation_plan && (
                     <div className="rsk-card__mitigation">

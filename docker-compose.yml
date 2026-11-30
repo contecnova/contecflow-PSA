@@ -10,7 +10,7 @@
 # TODO EN DOCKER (app + observabilidad + métricas de máquina), con migraciones,
 # espera de salud y URLs:   ./setup.sh docker   ·   setup.bat docker
 #
-# Misma estrategia que contecmind y contecweb:
+# Misma estrategia que contecweb:
 #   · Todos los puertos se publican en 127.0.0.1, nunca en 0.0.0.0.
 #   · Las variables obligatorias usan `${VAR:?}` para fallar al arrancar en vez
 #     de caer a un valor por defecto silencioso.
@@ -57,6 +57,8 @@ x-app: &app
   build:
     context: .
     dockerfile: deploy/Dockerfile.backend
+    # CAs del equipo (proxy corporativo) solo para construir; no quedan en la imagen.
+    secrets: [ca_equipo]
   env_file: [.env]
   environment: &app-env
     # Estas ganan sobre el .env: dentro de la red de compose los servicios se
@@ -92,7 +94,12 @@ x-app: &app
 services:
   # ── Base de datos transaccional ─────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    # D3 del gestor documental (30-11-2026, docs/DOCUMENTOS.md §22 y docs/DESPLIEGUE.md): PostgreSQL 16
+    # con la extensión pgvector para el índice de documentos (vectores con el mismo RLS). Es Debian, no
+    # Alpine: el volumen de antes sirve (misma versión mayor), pero reindexa las columnas de texto tras
+    # el cambio (`REINDEX DATABASE`, la colación de glibc no es la de musl). Sin pgvector la aplicación
+    # busca por texto completo y no se rompe.
+    image: pgvector/pgvector:pg16
     container_name: contecflow-postgres
     restart: unless-stopped
     environment:
@@ -177,7 +184,7 @@ services:
   # No hay digest ni tag que valga: ya no hay imagen pública.
   #
   # versitygw (Versity S3 Gateway, Apache-2.0) es un servidor S3 de verdad, el
-  # mismo que usan contecmind y contecweb: el S3 compatible de la casa es uno. Con
+  # mismo que usa contecweb: el S3 compatible de la casa es uno. Con
   # el backend `posix` cada objeto es un fichero normal en el volumen y cada
   # bucket una carpeta, así que el bucket se crea con un `mkdir` al arrancar y el
   # servicio `minio-init` desaparece. Se baja de ghcr.io, sin el límite de
@@ -209,7 +216,7 @@ services:
       - s3_data:/data
     ports:
       # 9003 y no 9000: en esta máquina conviven los productos de la casa y
-      # contecweb ya publica el 9000 (contecmind, el 9002).
+      # contecweb ya publica el 9000.
       - "${MINIO_PORT:-127.0.0.1:9003}:9000"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9000/health >/dev/null || exit 1"]
@@ -240,8 +247,12 @@ services:
     <<: *app
     profiles: ["app"]
     container_name: contecflow-api
+    volumes:
+      # Almacén analítico DuckDB por empresa (motor analítico, F6): la API lo lee y el worker lo carga.
+      - analitica_data:/var/contecflow/analitica
     environment:
       <<: *app-env
+      ANALITICA_ALMACEN_DIR: /var/contecflow/analitica
       # Segunda auditoría 2026-11: con varios workers, sin este directorio cada
       # proceso tenía su propio registro y /metrics devolvía solo el del worker
       # que atendía el scrape. app/core/metrics.py usa MultiProcessCollector
@@ -304,8 +315,11 @@ services:
     <<: *app
     profiles: ["app"]
     container_name: contecflow-worker
+    volumes:
+      - analitica_data:/var/contecflow/analitica
     environment:
       <<: *app-env
+      ANALITICA_ALMACEN_DIR: /var/contecflow/analitica
       # Observabilidad (22-11-2026): /metrics propio del worker en el 9808, solo
       # en la red interna (sin puerto publicado). Con prefork, cada proceso hijo
       # escribe en el directorio multiproceso y el padre los suma.
@@ -362,6 +376,7 @@ services:
     build:
       context: ./frontend
       dockerfile: ../deploy/Dockerfile.frontend
+      secrets: [ca_equipo]
     container_name: contecflow-web
     restart: unless-stopped
     depends_on:
@@ -575,6 +590,13 @@ services:
     devices:
       - /dev/kmsg
 
+# Raíces de confianza del equipo que construye (las exporta scripts/docker_stack.py a
+# deploy/ca/equipo.pem, fuera de git). Sirven para que npm/pip funcionen detrás de un proxy
+# corporativo que inspecciona TLS. docs/DESPLIEGUE.md §Docker detrás de un proxy.
+secrets:
+  ca_equipo:
+    file: ./deploy/ca/equipo.pem
+
 volumes:
   # ── Datos irremplazables: PROTEGIDOS de `docker compose down -v` ────────────
   # `external: true` hace que compose no los cree ni los borre nunca, así que un
@@ -597,6 +619,10 @@ volumes:
   # ── Regenerables: se pueden perder sin consecuencias ───────────────────────
   redis_data:
     name: contecflow_redis_data
+  # Almacén analítico DuckDB por empresa: regenerable (la tarea `analitica-carga-almacen` lo recarga
+  # desde PostgreSQL), pero conviene copiarlo para no esperar la carga completa (docs/DESPLIEGUE.md §E).
+  analitica_data:
+    name: contecflow_analitica_data
   prometheus_data:
     name: contecflow_prometheus_data
   alertmanager_data:

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useDialogoEditable } from './useDialogo'
 import { SinGuardarContext } from './useCambiosSinGuardar'
+import { ZonaDeBotones } from './tamanoDeBoton'
 import './Drawer.css'
 import type { CSSProperties } from 'react'
 
@@ -30,7 +31,9 @@ interface DrawerProps {
   /** Nombre accesible del dialogo. */
   ariaLabel?: string
   ariaLabelledby?: string
-  /** Ancho maximo del panel (px o medida CSS). */
+  /** Ancho estandar (24-11-2026, paso 3): `sm` 480 (defecto) o `lg` 640 (tablas o fichas largas). */
+  size?: 'sm' | 'lg'
+  /** OBSOLETO: usa `size`. El vigilante `modales` impide meter uno nuevo. Gana sobre `size`. */
   width?: number | string
   variant?: 'flotante' | 'borde'
   /** z-index del fondo y del panel. */
@@ -49,7 +52,7 @@ interface DrawerProps {
 }
 
 export function Drawer({
-  open = true, onClose, ariaLabel, ariaLabelledby, width = 480,
+  open = true, onClose, ariaLabel, ariaLabelledby, size = 'sm', width,
   variant = 'flotante', zIndex = 'var(--z-drawer)', backdrop = 'var(--overlay-scrim-soft)',
   className, style, children, avisarSinGuardar = true, cambiosSinGuardar,
 }: DrawerProps) {
@@ -71,9 +74,10 @@ export function Drawer({
         aria-labelledby={ariaLabelledby}
         tabIndex={-1}
         className={`drawer drawer--${variant}${className ? ` ${className}` : ''}`}
-        style={{ '--drawer-width': typeof width === 'number' ? `${width}px` : width, '--drawer-z-index': zIndex, ...style } as CSSProperties}
+        style={{ '--drawer-width': width === undefined ? `var(--ancho-drawer-${size})` : typeof width === 'number' ? `${width}px` : width, '--drawer-z-index': zIndex, ...style } as CSSProperties}
       >
-        <SinGuardarContext.Provider value={sinGuardar}>{children}</SinGuardarContext.Provider>
+        {/* Paso 4: el panel vuelve al tamaño de botón por defecto (md). */}
+        <ZonaDeBotones tamano={null}><SinGuardarContext.Provider value={sinGuardar}>{children}</SinGuardarContext.Provider></ZonaDeBotones>
       </div>
     </>
   )

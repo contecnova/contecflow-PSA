@@ -46,7 +46,7 @@ export default function ConfigCartera() {
       <div className="ds-card plan-stack">
         <div className="plan-row plan-row--between">
           <h3 className="plan-card__titulo">{t('cartera.criterios')}</h3>
-          <Button size="xs" icon={<Plus size={12} />} onClick={async () => { const n = await nuevo('cartera.nombre_criterio'); if (n) guardarCriterio.mutate({ b: { name: n, weight: 1 } }) }}>{t('cartera.anadir_criterio')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={async () => { const n = await nuevo('cartera.nombre_criterio'); if (n) guardarCriterio.mutate({ b: { name: n, weight: 1 } }) }}>{t('cartera.anadir_criterio')}</Button>
         </div>
         <TablaSimple claseTabla="plan-tabla">
           <thead><tr><th>{t('cartera.col_nombre')}</th><th className="plan-num">{t('cartera.col_peso')}</th><th>{t('cartera.inverso')}</th><th>{t('cartera.activo')}</th></tr></thead>
@@ -65,7 +65,7 @@ export default function ConfigCartera() {
       <div className="ds-card plan-stack">
         <div className="plan-row plan-row--between">
           <h3 className="plan-card__titulo">{t('cartera.fases')}</h3>
-          <Button size="xs" icon={<Plus size={12} />} onClick={async () => { const n = await nuevo('cartera.nombre_fase'); if (n) guardarFase.mutate({ b: { name: n, sort_order: fases.length + 1 } }) }}>{t('cartera.anadir_fase')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={async () => { const n = await nuevo('cartera.nombre_fase'); if (n) guardarFase.mutate({ b: { name: n, sort_order: fases.length + 1 } }) }}>{t('cartera.anadir_fase')}</Button>
         </div>
         <p className="plan-muted">{t('cartera.fases_ayuda')}</p>
         <TablaSimple claseTabla="plan-tabla">

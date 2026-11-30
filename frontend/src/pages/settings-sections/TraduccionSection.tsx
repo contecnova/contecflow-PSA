@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BookA, CheckCircle2, Coins, FileClock, KeyRound, Languages, Lock, Pencil, Plus, Save, Sparkles, Trash2, Trash, XCircle, FlaskConical, Gauge } from 'lucide-react'
-import { Button, Checkbox, DataTable, IconButton, KpiCard, Modal, Section, Select, StatusBadge, Switch, Tabs, Spinner, EmptyState, type ColumnaDeTabla, useErroresDeCampo, Textarea, Input } from '../../components/ui'
+import { Button, Checkbox, DataTable, IconButton, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabs, Spinner, EmptyState, type ColumnaDeTabla, useErroresDeCampo, Textarea, Input } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -25,7 +25,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { aiProvidersApi, settingsApi, type RuntimeSetting } from '../../services/api'
 import { traduccionApi, type PruebaDeTraduccion, type TerminoDeGlosario } from '../../services/api/traduccion'
 import { errorDeTraduccion, motivoDeTraduccion, nombreDeIdioma, useConfigDeTraduccion } from '../../hooks/useTraduccion'
-import { extractErr } from '../../utils/helpers'
+import { extractErr, formatearMoneda } from '../../utils/helpers'
 import { IntegrationProviderEditor } from './SettingsAdvancedSections'
 import './TraduccionSection.css'
 
@@ -48,7 +48,7 @@ function useErrorDeTraduccion() {
 export default function TraduccionSection() {
   const { t } = useAppLang()
   const esAdmin = useAuth().puede('org.administrar')
-  if (!esAdmin) return <EmptyState icon={<Lock size={28} strokeWidth={1.5} aria-hidden="true" />} title={t('traduccion_admin.solo_admin')} />
+  if (!esAdmin) return <EmptyState icon={<Lock strokeWidth={1.5} aria-hidden="true" />} title={t('traduccion_admin.solo_admin')} />
   return (
     <div className="trad-admin">
       <UsoDeTraduccion />
@@ -125,7 +125,7 @@ function IaQueTraduce() {
       </div>
       {elegibles.length === 0 && <p className="ds-field__hint">{t('traduccion_admin.ia_sin_proveedores')}</p>}
       <div>
-        <Button icon={<Save size={14} />} onClick={() => guardar.mutate()} disabled={!cambiado} loading={guardar.isPending}>
+        <Button icon={<Save />} onClick={() => guardar.mutate()} disabled={!cambiado} loading={guardar.isPending}>
           {t('traduccion_admin.guardar')}
         </Button>
       </div>
@@ -140,22 +140,22 @@ function UsoDeTraduccion() {
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['traduccion-uso'], queryFn: traduccionApi.uso })
   const mensajeDeError = useErrorDeTraduccion()
   const num = (n: number) => new Intl.NumberFormat(lang).format(n)
-  const usd = (n: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(n)
+  const usd = (n: number) => formatearMoneda(n, 'USD', { decimales: 4 })
   return (
     <Section title={t('traduccion_admin.uso_titulo')} subtitle={t('traduccion_admin.uso_desc')}>
       {isLoading ? <Spinner /> : isError || !data ? <p className="trad-admin__error" role="alert">{mensajeDeError(error)}</p> : (
         <div className="ds-grid-stats">
-          <KpiCard icon={<Languages size={14} />} label={t('traduccion_admin.kpi_mensajes')} value={num(data.messages_translated)} />
-          <KpiCard icon={<Gauge size={14} />} label={t('traduccion_admin.kpi_cache')} value={num(data.cache.entries)}
+          <KpiCard icon={<Languages />} label={t('traduccion_admin.kpi_mensajes')} value={num(data.messages_translated)} />
+          <KpiCard icon={<Gauge />} label={t('traduccion_admin.kpi_cache')} value={num(data.cache.entries)}
             sub={t('traduccion_admin.kpi_cache_sub', { aciertos: num(data.cache.hits), caracteres: num(data.cache.characters) })} />
-          <KpiCard icon={<Coins size={14} />} label={t('traduccion_admin.kpi_coste_hoy')} value={usd(data.today_cost_usd)}
+          <KpiCard icon={<Coins />} label={t('traduccion_admin.kpi_coste_hoy')} value={usd(data.today_cost_usd)}
             sub={t('traduccion_admin.kpi_llamadas_sub', { n: num(data.today_calls) })} />
-          <KpiCard icon={<AlertTriangle size={14} />} label={t('traduccion_admin.kpi_fallos_hoy')} value={num(data.today_failures)} danger={data.today_failures > 0} />
-          <KpiCard icon={<Sparkles size={14} />} label={t('traduccion_admin.kpi_ia_hoy')} value={usd(data.ai_spend_today_usd)}
+          <KpiCard icon={<AlertTriangle />} label={t('traduccion_admin.kpi_fallos_hoy')} value={num(data.today_failures)} danger={data.today_failures > 0} />
+          <KpiCard icon={<Sparkles />} label={t('traduccion_admin.kpi_ia_hoy')} value={usd(data.ai_spend_today_usd)}
             sub={t('traduccion_admin.kpi_ia_sub', { tope: usd(data.ai_daily_budget_usd) })}
             warning={data.ai_daily_budget_usd > 0 && data.ai_spend_today_usd >= data.ai_daily_budget_usd * 0.8} />
-          <KpiCard icon={<BookA size={14} />} label={t('traduccion_admin.kpi_glosario')} value={num(data.glossary_terms)} />
-          <KpiCard icon={<FileClock size={14} />} label={t('traduccion_admin.kpi_kb_revision')} value={num(data.kb_versions_in_review)} accent={data.kb_versions_in_review > 0} />
+          <KpiCard icon={<BookA />} label={t('traduccion_admin.kpi_glosario')} value={num(data.glossary_terms)} />
+          <KpiCard icon={<FileClock />} label={t('traduccion_admin.kpi_kb_revision')} value={num(data.kb_versions_in_review)} accent={data.kb_versions_in_review > 0} />
         </div>
       )}
     </Section>
@@ -221,7 +221,7 @@ function AjustesDeTraduccion() {
       title={t('traduccion_admin.ajustes_titulo')}
       subtitle={t('traduccion_admin.ajustes_desc')}
       actions={
-        <Button icon={<Save size={14} />} onClick={() => guardar.mutate()} disabled={cambiados.length === 0} loading={guardar.isPending}>
+        <Button icon={<Save />} onClick={() => guardar.mutate()} disabled={cambiados.length === 0} loading={guardar.isPending}>
           {cambiados.length ? t('traduccion_admin.guardar_n', { n: cambiados.length }) : t('traduccion_admin.guardar')}
         </Button>
       }
@@ -346,12 +346,12 @@ function ProbarProveedor() {
         </div>
         <Textarea label={t('traduccion_admin.texto_de_prueba')} id="trad-admin-probar-texto" rows={3} value={texto} onChange={e => setTexto(e.target.value)} />
         <div className="u-row-end">
-          <Button icon={<FlaskConical size={14} />} onClick={() => probar.mutate()} disabled={!texto.trim() || !destino} loading={probar.isPending}>
+          <Button icon={<FlaskConical />} onClick={() => probar.mutate()} disabled={!texto.trim() || !destino} loading={probar.isPending}>
             {t('traduccion_admin.probar')}
           </Button>
         </div>
         {resultado && (
-          <div className={`trad-admin__resultado ${resultado.ok ? 'trad-admin__resultado--ok' : 'trad-admin__resultado--error'}`} role="status">
+          <div className={`ds-card ds-card--compacto trad-admin__resultado ${resultado.ok ? 'trad-admin__resultado--ok' : 'trad-admin__resultado--error'}`} role="status">
             {resultado.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
             <div className="u-min0">
               <div className="u-text1-sm-600">
@@ -421,10 +421,10 @@ function Glosario() {
       key: 'acciones', label: <span className="u-sr-only">{t('traduccion_admin.acciones')}</span>, sortable: false,
       render: (_v, f) => (
         <div className="u-row-6">
-          <IconButton variante="caja" ariaLabel={t('traduccion_admin.editar_x', { termino: f.term })} title={t('traduccion_admin.editar')} onClick={() => setEditando(f)}><Pencil size={14} aria-hidden="true" /></IconButton>
+          <IconButton variante="caja" ariaLabel={t('traduccion_admin.editar_x', { termino: f.term })} title={t('traduccion_admin.editar')} onClick={() => setEditando(f)}><Pencil aria-hidden="true" /></IconButton>
           <IconButton variante="caja" tono="peligro" ariaLabel={t('traduccion_admin.borrar_x', { termino: f.term })} title={t('traduccion_admin.borrar')} onClick={async () => {
             if (await confirmar({ title: t('traduccion_admin.borrar_termino_titulo'), message: t('traduccion_admin.borrar_termino_desc', { termino: f.term ?? '' }), danger: true })) borrar.mutate(f.id)
-          }}><Trash2 size={14} aria-hidden="true" /></IconButton>
+          }}><Trash2 aria-hidden="true" /></IconButton>
         </div>
       ),
     },
@@ -434,10 +434,10 @@ function Glosario() {
     <Section
       title={t('traduccion_admin.glosario_titulo')}
       subtitle={t('traduccion_admin.glosario_desc')}
-      actions={<Button icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('traduccion_admin.nuevo_termino')}</Button>}
+      actions={<Button icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('traduccion_admin.nuevo_termino')}</Button>}
     >
       <div className="ds-card trad-admin__tarjeta">
-        <DataTable columns={columnas} data={data?.items ?? []} loading={isLoading} emptyIcon={<BookA size={28} />} emptyTitle={t('traduccion_admin.glosario_vacio')} />
+        <DataTable columns={columnas} data={data?.items ?? []} loading={isLoading} emptyIcon={<BookA />} emptyTitle={t('traduccion_admin.glosario_vacio')} />
       </div>
       {editando && (
         <ModalDeTermino
@@ -503,12 +503,12 @@ export function ModalDeTermino({ termino, onClose, onGuardado }: { termino: Term
               </Select>
               <Input aria-label={t('traduccion_admin.texto_en', { idioma: nombreDeIdioma(fila.idioma, lang) })} value={fila.texto} onChange={e => cambiarFila(i, { texto: e.target.value })} />
               <IconButton variante="caja" tono="peligro" ariaLabel={t('traduccion_admin.quitar_idioma', { idioma: nombreDeIdioma(fila.idioma, lang) })} onClick={() => quitarFila(i)}>
-                <Trash size={14} aria-hidden="true" />
+                <Trash aria-hidden="true" />
               </IconButton>
             </div>
           ))}
           <div>
-            <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={anadirFila} disabled={libres.length === 0}>
+            <Button variant="secondary" size="sm" icon={<Plus />} onClick={anadirFila} disabled={libres.length === 0}>
               {t('traduccion_admin.anadir_idioma')}
             </Button>
           </div>
@@ -521,12 +521,12 @@ export function ModalDeTermino({ termino, onClose, onGuardado }: { termino: Term
         <div className="ds-field">
           <Textarea label={t('traduccion_admin.col_notas')} id="trad-notas" rows={2} value={form.notes} onChange={e => { campos.limpiar('notes'); setForm(f => ({ ...f, notes: e.target.value })) }} />{msg('notes')}
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Save size={14} />} onClick={() => guardar.mutate()} disabled={!form.term.trim()} loading={guardar.isPending}>
+          <Button icon={<Save />} onClick={() => guardar.mutate()} disabled={!form.term.trim()} loading={guardar.isPending}>
             {t('traduccion_admin.guardar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

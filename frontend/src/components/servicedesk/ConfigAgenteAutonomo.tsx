@@ -61,7 +61,7 @@ export default function ConfigAgenteAutonomo() {
         onChange={activos => set({ disabled_playbooks: [...form.disabled_playbooks.filter(x => !form.builtin_playbooks.includes(x)), ...form.builtin_playbooks.filter(id => !activos.includes(id))] })}
         opciones={form.builtin_playbooks.map(id => ({ valor: id, titulo: etiquetaCodigo(t, 'sd_mercado.pb', id) }))} />
       <div className="u-actions-8">
-        <Button variant="secondary" icon={<Play size={14} />} onClick={() => pasar.mutate()} loading={pasar.isPending} disabled={!data?.enabled}>{t('sd_mercado.pasar_ahora')}</Button>
+        <Button variant="secondary" icon={<Play />} onClick={() => pasar.mutate()} loading={pasar.isPending} disabled={!data?.enabled}>{t('sd_mercado.pasar_ahora')}</Button>
         <Button onClick={() => guardar.mutate(form)} loading={guardar.isPending}>{t('common.save')}</Button>
       </div>
     </div>

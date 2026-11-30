@@ -69,7 +69,7 @@ export function RejillaDeHorario({ datos, titulo }: { datos: HorarioEfectivo; ti
     ]
   }, [datos, ta, nombreDeAusencia])
 
-  if (!datos.personas.length) return <EmptyState svgIcon={<CalendarDays size={26} />} title={ta('horario_sin_personas')} description="" />
+  if (!datos.personas.length) return <EmptyState svgIcon={<CalendarDays />} title={ta('horario_sin_personas')} description="" />
 
   const textoDeAusencia = (a: AusenciaEnHorario) => {
     const franja = !a.completa && a.tramos.length ? ` ${textoDeTramos(a.tramos)}` : ''
@@ -99,7 +99,7 @@ export function RejillaDeHorario({ datos, titulo }: { datos: HorarioEfectivo; ti
         contenido: <span className="aus-horario-celda" aria-hidden>{nombreDeAusencia(completa).slice(0, 1)}</span>,
       }
     }
-    if (c.festivo && !c.trabaja_festivo) return { tono: 'neutral', detalle, contenido: <Star size={10} aria-hidden /> }
+    if (c.festivo && !c.trabaja_festivo) return { tono: 'neutral', detalle, contenido: <Star size={12} aria-hidden /> }
     if (!c.laborable) return { detalle }
     const parciales = c.ausencias.filter(a => !a.completa)
     const horasParciales = parciales.reduce((s, a) => s + (a.horas || 0), 0)
@@ -155,7 +155,7 @@ export default function PanelDeHorario({ userIds, titulo }: { userIds?: string[]
         <div className="ds-toolbar__spacer" />
         <NavegadorDeMes mes={mes} onCambiar={setMes} />
       </div>
-      {ids && ids.length === 0 ? <EmptyState svgIcon={<CalendarDays size={26} />} title={ta('horario_sin_personas')} description="" />
+      {ids && ids.length === 0 ? <EmptyState svgIcon={<CalendarDays />} title={ta('horario_sin_personas')} description="" />
         : q.isLoading ? <Spinner label={ta('cargando')} />
         : q.isError ? <AvisoDeError error={q.error} defecto={ta('error_cargar')} />
         : q.data && <RejillaDeHorario datos={q.data} titulo={titulo} />}

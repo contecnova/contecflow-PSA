@@ -1,14 +1,21 @@
 """
-BI Data Versioning Service — DuckDB Temporal Tables
-=====================================================
+BI Data Versioning Service — el ÚNICO versionado de conjuntos de datos de BI
+==============================================================================
 Permite capturar snapshots versionados de datasets analíticos, consultarlos
 en el tiempo y hacer diff entre versiones.
+
+30-11-2026 (D4): el duplicado de `bi_platform_service` (`bi.phase3.versioning.*`, instantáneas
+de un JSON que mandaba el cliente) se retiró; la pantalla de Plataforma de datos usa este. Son
+instantáneas de DATOS (lo sincronizado por un conector ETL), no de definiciones: el versionado de
+métricas es la huella e historial del catálogo del motor (`analitica/metricas/version.py`).
 
 Diseño:
 - Metadatos de versiones en AppSetting JSON blob (key: ``bi.versioning.<dataset>.<org>``)
 - Datos del snapshot en AppSetting blob separado (key: ``bi.versioning.data.<dataset>.<v>.<org>``)
 - DuckDB AS OF query para temporal queries dentro de la misma sesión
 - Sin migraciones DB — todo en AppSetting
+- Retención (30-11-2026, F5b): tipo `bi_instantaneas_de_datos` (`app/db/bloqueo_legal.py`) sobre los datos
+  de las instantáneas y los datos ETL sin sincronizar; respeta el bloqueo legal
 
 Uso típico:
     snap = create_version_snapshot(db, org_id="abc", dataset_key="revenue_monthly")
@@ -41,8 +48,9 @@ def _utcnow() -> str:
 # ── AppSetting helpers ────────────────────────────────────────────────────────
 
 def _get_row(db: Session, key: str):
-    from app.models.settings import AppSetting
-    return db.query(AppSetting).filter(AppSetting.key == key).first()
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
+    return fila_de_ajuste_para_leer(db, key)
 
 
 def _get_json(db: Session, key: str, default: Any = None) -> Any:
@@ -56,14 +64,9 @@ def _get_json(db: Session, key: str, default: Any = None) -> Any:
 
 
 def _set_json(db: Session, key: str, value: Any, description: str = "") -> None:
-    from app.models.settings import AppSetting
-    row = _get_row(db, key)
-    serialized = json.dumps(value, ensure_ascii=False)
-    if row:
-        row.value = serialized
-    else:
-        row = AppSetting(key=key, value=serialized, description=description)
-        db.add(row)
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import guardar_ajuste_propio
+    guardar_ajuste_propio(db, key, json.dumps(value, ensure_ascii=False), description)
     db.flush()
 
 
@@ -155,7 +158,16 @@ def list_versions(db: Session, org_id: str, dataset_key: str) -> list[dict]:
     """Return version history for a dataset, newest first."""
     meta_k = _meta_key(dataset_key, org_id)
     meta = _get_json(db, meta_k, default={"versions": []})
-    return list(reversed(meta.get("versions", [])))
+    versiones = meta.get("versions", [])
+    # 30-11-2026 (F5b): la retención `bi_instantaneas_de_datos` borra los datos de las instantáneas
+    # caducadas (docs/MOTOR_ANALITICO.md §17.6); su entrada se marca `purgada` en vez de ofrecer una
+    # versión que ya no se puede leer ni comparar. Como mucho `_MAX_VERSIONS` lecturas.
+    if versiones:
+        from app.models.settings import AppSetting
+        claves = {_data_key(dataset_key, v["version_id"], org_id): v for v in versiones if v.get("version_id")}
+        vivas = {k for (k,) in db.query(AppSetting.key).filter(AppSetting.key.in_(list(claves))).all()}
+        versiones = [{**v, "purgada": True} if k not in vivas else v for k, v in claves.items()]
+    return list(reversed(versiones))
 
 
 def get_version_data(db: Session, org_id: str, dataset_key: str, version_id: str) -> dict:

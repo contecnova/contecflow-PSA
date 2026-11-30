@@ -70,6 +70,12 @@ class CachePolicyIn(BaseModel):
     critical_refresh_seconds: int = Field(..., ge=5, le=10)
 
 
+class ReactionIn(BaseModel):
+    target_id: str = Field(..., min_length=1, max_length=120)
+    target_type: str = Field("comment", pattern="^(comment|widget|dashboard)$")
+    emoji: str = Field(..., min_length=1, max_length=10)
+
+
 @router.get("/bi/collaboration/comments", summary="Listar comentarios BI por dashboard/widget")
 def list_bi_comments(
     dashboard_key: Optional[str] = Query(None),
@@ -86,6 +92,11 @@ def list_bi_comments(
         widget_id=widget_id,
         include_resolved=include_resolved,
     )
+    # 30-11-2026 (D4): cada comentario lleva sus reacciones (una sola lectura del JSON).
+    reacciones = svc.resumen_por_objetivo(db, organization_id=org_id, target_type="comment",
+                                          user_id=current_user.id)
+    for item in items:
+        item["reactions"] = reacciones.get(str(item.get("id")), [])
     return APIListResponse.ok(items=items)
 
 
@@ -126,6 +137,39 @@ def resolve_bi_comment(
         return APIResponse.ok(data={"ok": True, "comment": comment})
     except ValueError:
         raise error_http(404, "no_encontrado", detail="Comentario no encontrado", que="comentario")
+
+
+# ── Reacciones (30-11-2026, D4: venían de las rutas duplicadas /bi/collab/*) ─────
+
+@router.post("/bi/collaboration/reactions", summary="Poner o quitar una reacción en un comentario, elemento o panel BI")
+def toggle_bi_reaction(
+    payload: ReactionIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _rol: User = Depends(requiere_capacidad("bi.usar")),
+):
+    org_id = getattr(current_user, "organization_id", None)
+    return APIResponse.ok(data=svc.toggle_reaction(
+        db,
+        organization_id=org_id,
+        target_id=payload.target_id,
+        target_type=payload.target_type,
+        user_id=current_user.id,
+        emoji=payload.emoji,
+    ))
+
+
+@router.get("/bi/collaboration/reactions", summary="Reacciones de un comentario, elemento o panel BI")
+def list_bi_reactions(
+    target_id: str = Query(..., min_length=1, max_length=120),
+    target_type: str = Query("comment", pattern="^(comment|widget|dashboard)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    org_id = getattr(current_user, "organization_id", None)
+    return APIListResponse.ok(items=svc.list_reactions(
+        db, organization_id=org_id, target_id=target_id, target_type=target_type,
+    ))
 
 
 @router.get("/bi/governance/overview", summary="Overview de governance BI Collaboration")
@@ -465,15 +509,21 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
         interval = int(policy.get('critical_refresh_seconds', 10))
         interval = max(5, min(10, interval))
 
-        while True:
-            # Offload the per-tick ORM snapshot to the threadpool so the WS
-            # poll never blocks the event loop.
-            snapshot = await run_db(
-                svc.dashboard_update_snapshot,
-                db, organization_id=org_id, dashboard_key=dashboard_key,
-            )
-            await websocket.send_text(json.dumps(snapshot, ensure_ascii=False))
-            await asyncio.sleep(interval)
+        async def _bucle():
+            while True:
+                # Offload the per-tick ORM snapshot to the threadpool so the WS
+                # poll never blocks the event loop.
+                snapshot = await run_db(
+                    svc.dashboard_update_snapshot,
+                    db, organization_id=org_id, dashboard_key=dashboard_key,
+                )
+                await websocket.send_text(json.dumps(snapshot, ensure_ascii=False))
+                await asyncio.sleep(interval)
+
+        # 29-11-2026 (multitenant §6.3): revalidar cada 30 s que sigue activo y en la
+        # empresa del canal; si no, se cierra (4403).
+        from app.services.conexiones_vivas import correr_vigilado, usuario_sigue_dentro
+        await correr_vigilado(websocket, _bucle(), lambda: run_db(usuario_sigue_dentro, user_id, org_id))
     except WebSocketDisconnect:
         return
     finally:

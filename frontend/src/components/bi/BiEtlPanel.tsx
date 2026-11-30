@@ -11,7 +11,7 @@ import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, Database, FlaskConica
 import { biEtlApi } from '../../services/api'
 import type { ConectorEtl, FichaDeConectorEtl } from '../../services/api/tipos-bi'
 import { useAppT } from '../../i18n/AppLangContext'
-import { Button, Card, EmptyState, IconButton, Modal, Spinner, Select, Input } from '../ui'
+import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Input, Cargando } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -63,10 +63,10 @@ function Configurar({ conector, onClose }: { conector: Conector; onClose: () => 
             </Select>
         )}
         <Campos ficha={conector} valores={valores} puestos={conector.secretos_puestos} onChange={(k, v) => setValores(x => ({ ...x, [k]: v }))} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardando} onClick={guardar}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -93,10 +93,10 @@ function NuevaFuente({ ficha, onClose }: { ficha: Ficha; onClose: () => void }) 
       <div className="bietpa-grid-3">
         <Input label={t('etl.nombre')} aria-label={t('etl.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
         <Campos ficha={ficha} valores={valores} puestos={[]} onChange={(k, v) => setValores(x => ({ ...x, [k]: v }))} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardando} disabled={!nombre.trim() || !valores.endpoint_url} onClick={crear}>{t('etl.crear')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -139,7 +139,7 @@ function Tarjeta({ c, onConfigurar }: { c: Conector; onConfigurar: () => void })
   }
   const Icono = c.status === 'error' ? AlertCircle : CheckCircle
   return (
-    <div className="bietpa-grid-4">
+    <div className="ds-card ds-card--inset bietpa-grid-4">
       <div className="bietpa-row-1">
         <Icono size={16} className="u-dato-color u-shrink0" style={{ '--dato-color': COLOR[c.status] } as React.CSSProperties} />
         <div className="u-flex1-min0">
@@ -155,23 +155,22 @@ function Tarjeta({ c, onConfigurar }: { c: Conector; onConfigurar: () => void })
         <span>{t('etl.registros')}: <span className="bietpa-txt-3">{fmtNumber(c.last_records ?? 0, 0)}</span></span>
       </div>
       <div className="u-wrap-6">
-        <Button size="xs" variant={c.enabled ? 'secondary' : 'primary'} loading={ocupado === 'toggle'} disabled={!c.enabled && !!c.falta} onClick={() => accion('toggle')}>{t(c.enabled ? 'etl.desactivar' : 'etl.activar')}</Button>
-        <Button size="xs" variant="secondary" icon={<Settings2 size={12} />} onClick={onConfigurar}>{t('etl.configurar')}</Button>
-        <Button size="xs" variant="secondary" icon={<FlaskConical size={12} />} loading={ocupado === 'test'} onClick={() => accion('test')}>{t('etl.probar')}</Button>
-        <Button size="xs" variant="secondary" icon={<RefreshCw size={12} />} loading={ocupado === 'sync'} disabled={!c.enabled} title={c.enabled ? undefined : t('etl.activalo_antes')} onClick={() => accion('sync')}>{t('etl.sincronizar')}</Button>
+        <Button size="sm" variant={c.enabled ? 'secondary' : 'primary'} loading={ocupado === 'toggle'} disabled={!c.enabled && !!c.falta} onClick={() => accion('toggle')}>{t(c.enabled ? 'etl.desactivar' : 'etl.activar')}</Button>
+        <Button size="sm" variant="secondary" icon={<Settings2 />} onClick={onConfigurar}>{t('etl.configurar')}</Button>
+        <Button size="sm" variant="secondary" icon={<FlaskConical />} loading={ocupado === 'test'} onClick={() => accion('test')}>{t('etl.probar')}</Button>
+        <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={ocupado === 'sync'} disabled={!c.enabled} title={c.enabled ? undefined : t('etl.activalo_antes')} onClick={() => accion('sync')}>{t('etl.sincronizar')}</Button>
         {c.personalizado && <IconButton variante="caja" tono="peligro" ariaLabel={t('etl.quitar')} onClick={async () => {
           // 23-11-2026: confirmación única (ConfirmContext), antes `ui/Confirm`.
           if (await confirmar({ title: t('etl.quitar_x', { x: c.nombre }), message: t('etl.quitar_ayuda'), danger: true })) quitar()
-        }}><Trash2 size={13} /></IconButton>}
-        <Button size="xs" variant="ghost" icon={verLog ? <ChevronUp size={12} /> : <ChevronDown size={12} />} onClick={() => setVerLog(v => !v)}>
+        }}><Trash2 /></IconButton>}
+        <Button size="sm" variant="ghost" icon={verLog ? <ChevronUp /> : <ChevronDown />} onClick={() => setVerLog(v => !v)}>
           {t(verLog ? 'etl.ocultar_registro' : 'etl.ver_registro')}
         </Button>
       </div>
       {verLog && (
-        <div className="bietpa-grid-5">
+        <div className="ds-card ds-card--compacto bietpa-grid-5">
           {log.isLoading ? <Spinner size={16} /> : (log.data?.entries ?? []).length === 0
-            ? <div className="bietpa-txt-4">{t('etl.registro_vacio')}</div>
-            : log.data!.entries.map((e, i) => (
+            ? <EmptyState compacto title={t('etl.registro_vacio')} /> : log.data!.entries.map((e, i) => (
               <div key={i} className="bietpa-row-4">
                 <span className="chip-dato" style={chipColor(e.ok ? 'var(--success)' : 'var(--danger)')}>{t(e.ok ? 'etl.ok' : 'etl.error')}</span>
                 <span className="bietpa-box-1">{e.finished_at ? fmtDateTime(e.finished_at) : ''}</span>
@@ -209,12 +208,12 @@ export default function BiEtlPanel() {
         <div className="bietpa-row-6">
           <span className="chip-dato" style={chipColor('var(--success)')}>{t('etl.n_activos', { n: activos })}</span>
           {conError > 0 && <span className="chip-dato" style={chipColor('var(--danger)')}>{t('etl.n_con_error', { n: conError })}</span>}
-          <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} onClick={() => qc.invalidateQueries({ queryKey: ['bi-etl-connectors'] })}>{t('etl.refrescar')}</Button>
-          {data?.generico && <Button size="sm" icon={<Plus size={13} />} onClick={() => setNueva(true)}>{t('etl.nueva_fuente')}</Button>}
+          <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => qc.invalidateQueries({ queryKey: ['bi-etl-connectors'] })}>{t('etl.refrescar')}</Button>
+          {data?.generico && <Button size="sm" icon={<Plus />} onClick={() => setNueva(true)}>{t('etl.nueva_fuente')}</Button>}
         </div>
       </div>
-      {isLoading ? <div className="bietpa-row-7"><Spinner /></div>
-        : conectores.length === 0 ? <EmptyState icon={<Plug size={28} />} title={t('etl.sin_conectores')} />
+      {isLoading ? <Cargando />
+        : conectores.length === 0 ? <EmptyState icon={<Plug />} title={t('etl.sin_conectores')} />
         : (
           <div className="bietpa-grid-6">
             {orden.map(c => <Tarjeta key={c.connector_id} c={c} onConfigurar={() => setConfigurando(c)} />)}

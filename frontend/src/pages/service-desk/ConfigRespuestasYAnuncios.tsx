@@ -7,7 +7,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Eye, Languages, Megaphone, MessageSquareText, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, Checkbox, Input, FormField, useErroresDeCampo, Textarea, IconButton } from '../../components/ui'
+import { Button, EmptyState, Modal, PieDeModal, StatusBadge, Select, Checkbox, Input, FormField, useErroresDeCampo, Textarea, IconButton, Cargando } from '../../components/ui'
 import { DialogoDeVersionesDeContenido } from '../../components/traduccion/VersionesDeContenidoPanel'
 import type { StatusBadgeKind } from '../../components/ui/StatusBadge'
 import { sdCannedApi, sdAnnouncementsApi } from '../../services/api'
@@ -51,10 +51,10 @@ export function CannedResponsesManager() {
         <div className="sdcfg-head__desc">{t('config.respuestas_predefinidas_reutilizables_por_los_agentes_al')}</div>
       </div>
 
-      {isLoading ? <div className="sdcfg-loading"><Spinner /></div> : (
+      {isLoading ? <Cargando compacto /> : (
         <div className="sdcfg-canned-list">
           {responses.map((r: Canned) => editing === r.id ? (
-            <div key={r.id} className="sdcfg-canned-edit">
+            <div key={r.id} className="ds-card ds-card--compacto sdcfg-canned-edit">
               <div className="sdcfg-grid2-8 sdcfg-grid2-8--mb">
           <div><Input label={<>{t('common.name')} *</>} id={`${idCampo}-${r.id}-edit895`} value={editForm.title||''} onChange={e=>setEditForm(f=>({...f,title:e.target.value}))} /></div>
           <div><Input label={t('sd_cfg.cfg_category')} id={`${idCampo}-${r.id}-edit897`} value={editForm.category||''} onChange={e=>setEditForm(f=>({...f,category:e.target.value}))} /></div>
@@ -67,7 +67,7 @@ export function CannedResponsesManager() {
               </div>
             </div>
           ) : (
-            <div key={r.id} className="sdcfg-canned-row">
+            <div key={r.id} className="ds-card ds-card--compacto sdcfg-canned-row">
               <div className="u-flex1-min0">
                 <div className="u-base-700">{r.title}
                   {r.shortcut && <span className="ds-codigo sdcfg-shortcut">{r.shortcut}</span>}
@@ -76,13 +76,13 @@ export function CannedResponsesManager() {
                 <div className="sdcfg-canned-body">{r.body?.slice(0,100)}</div>
               </div>
               <div className="sdcfg-row-actions">
-                <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${r.title}`} onClick={() => { setEditing(r.id); setEditForm({title:r.title,body:r.body,category:r.category||'',shortcut:r.shortcut||''}) }}><Pencil size={12} /></IconButton>
-                <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${r.title}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_x', { title: r.title }), onConfirm: () => del(r.id), danger: true }) }}><Trash2 size={12} /></IconButton>
+                <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${r.title}`} onClick={() => { setEditing(r.id); setEditForm({title:r.title,body:r.body,category:r.category||'',shortcut:r.shortcut||''}) }}><Pencil /></IconButton>
+                <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${r.title}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_x', { title: r.title }), onConfirm: () => del(r.id), danger: true }) }}><Trash2 /></IconButton>
               </div>
             </div>
           ))}
           {responses.length === 0 && !isLoading && (
-            <EmptyState icon={<MessageSquareText size={28} />} title={t('service_desk.canned_empty')} description={t('sd_cfg.cfg_canned_empty_desc')} />
+            <EmptyState icon={<MessageSquareText />} title={t('service_desk.canned_empty')} description={t('sd_cfg.cfg_canned_empty_desc')} />
           )}
         </div>
       )}
@@ -95,7 +95,7 @@ export function CannedResponsesManager() {
         </div>
         <div className="sdcfg-mb-8"><Input label={t('sd_cfg.cfg_shortcut')} id={`${idCampo}-3`} value={form.shortcut} onChange={e=>setForm(f=>({...f,shortcut:e.target.value}))} /></div>
         <div className="u-mb-12"><Textarea label={<>{t('service_desk.canned_body_lbl')} *</>} id={`${idCampo}-4`} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))} rows={4} placeholder={t('config.texto_de_la_respuesta_enlatada')} /></div>
-        <div><Button icon={<Plus size={14} />} onClick={() => create(form)} disabled={!form.title || !form.body}>{t('sd_cfg.cfg_canned_add')}</Button></div>
+        <div><Button icon={<Plus />} onClick={() => create(form)} disabled={!form.title || !form.body}>{t('sd_cfg.cfg_canned_add')}</Button></div>
       </div>
     </div>
   )
@@ -150,11 +150,11 @@ export function AnnouncementsConfig() {
     <div>
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{anns.length > 0 && t('sd_cfg.cfg_ann_desc')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('sd_cfg.cfg_ann_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('sd_cfg.cfg_ann_new')}</Button>
       </div>
-      {isLoading ? <div className="sdcfg-loading sdcfg-loading--30"><Spinner /></div>
+      {isLoading ? <Cargando />
         : anns.length === 0
-          ? <EmptyState icon={<Megaphone size={28} />} title={t('service_desk.ann_empty')} description={t('sd_cfg.cfg_ann_empty_desc')} />
+          ? <EmptyState icon={<Megaphone />} title={t('service_desk.ann_empty')} description={t('sd_cfg.cfg_ann_empty_desc')} />
           : (
             <div className="u-stack-10">
               {anns.map((a: Ann) => (
@@ -173,10 +173,10 @@ export function AnnouncementsConfig() {
                       </div>
                     )}
                   </div>
-                  <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${a.title}`} onClick={() => editar(a)}><Pencil size={12} /></IconButton>
+                  <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${a.title}`} onClick={() => editar(a)}><Pencil /></IconButton>
                   <IconButton variante="caja" ariaLabel={t('traduccion_admin.portal_versiones_de', { nombre: a.title })}
-                    onClick={() => setTraduciendo({ tipo: 'announcement', id: a.id, etiqueta: a.title })}><Languages size={12} /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('config.desactivar_anuncio_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_desactivar_anuncio'), onConfirm: () => del(a.id) }) }}><Trash2 size={12} /></IconButton>
+                    onClick={() => setTraduciendo({ tipo: 'announcement', id: a.id, etiqueta: a.title })}><Languages /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('config.desactivar_anuncio_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_desactivar_anuncio'), onConfirm: () => del(a.id) }) }}><Trash2 /></IconButton>
                 </div>
               ))}
             </div>
@@ -196,12 +196,12 @@ export function AnnouncementsConfig() {
             <DateInput label={t('service_desk.ann_ends')} id={`${idCampo}-4`} withTime value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} />
             <div className="u-col-full"><FormField label={t('service_desk.ann_message')} required error={campos.de('body')}><Textarea id={`${idCampo}-5`} value={form.body} onChange={e=>{ campos.limpiar('body'); setForm(f=>({...f,body:e.target.value})) }} rows={4} /></FormField></div>
           </div>
-          <div className="u-actions-10">
+          <PieDeModal>
             <Button variant="secondary" onClick={cerrar}>{t('common.cancel')}</Button>
             {editando
               ? <Button onClick={()=>update({ id: editando, ...form, starts_at: form.starts_at || null, ends_at: form.ends_at || null })} loading={updating} disabled={!form.title||!form.body||updating}>{t('common.save')}</Button>
               : <Button onClick={()=>create(form)} loading={creating} disabled={!form.title||!form.body||creating}>{t('sd_cfg.cfg_ann_publish')}</Button>}
-          </div>
+          </PieDeModal>
         </Modal>
       )}
       {traduciendo && (

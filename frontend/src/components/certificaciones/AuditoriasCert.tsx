@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCheck, ClipboardList, Plus, Search, Wrench } from 'lucide-react'
-import { Button, Card, DateInput, Input, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, Card, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -48,9 +48,9 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
   return (
     <div className="u-stack-16">
       {auditar && programaId && (
-        <div className="cert-acciones"><Button icon={<Plus size={14} />} onClick={() => setNueva(true)}>{t('cert.auditoria_nueva')}</Button></div>)}
+        <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setNueva(true)}>{t('cert.auditoria_nueva')}</Button></div>)}
       <Tabla<Auditoria> etiqueta={t('cert.auditorias')} filas={auditorias} cargando={isLoading} ordenable
-        vacio={{ icono: <Search size={28} />, titulo: t('cert.sin_auditorias') }}
+        vacio={{ icono: <Search />, titulo: t('cert.sin_auditorias') }}
         columnas={[
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
           { key: 'tipo', label: t('cert.tipo'), render: (_v, a) => t(`cert.auditoria_${a.tipo}`) },
@@ -64,13 +64,13 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
             : <Estado valor={a.estado} />) },
           { key: 'hallazgos_abiertos', label: t('cert.hallazgos_abiertos'), alinear: 'derecha' },
           { key: 'acciones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (auditar
-            ? <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setHallazgoDe(a)}>{t('cert.hallazgo_nuevo')}</Button>
+            ? <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setHallazgoDe(a)}>{t('cert.hallazgo_nuevo')}</Button>
             : null) },
         ]} />
       <Card>
         <h3 className="cert-bloque__titulo"><ClipboardList size={16} aria-hidden />{t('cert.hallazgos_y_capa')}</h3>
         <div className="u-stack-12">
-          {hallazgos.length === 0 && <p className="cert-apagado">{t('cert.sin_hallazgos')}</p>}
+          {hallazgos.length === 0 && <EmptyState compacto title={t('cert.sin_hallazgos')} />}
           {hallazgos.map(h => (
             <Card key={h.id}>
               <div className="cert-acciones">
@@ -92,21 +92,21 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
                   { key: 'botones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (
                     <div className="cert-acciones">
                       {gestionar && ['abierta', 'en_curso', 'no_eficaz'].includes(a.estado) && (
-                        <Button size="xs" variant="secondary" onClick={() => accion.mutate(() => certApi.accionHecha(a.id))}>
+                        <Button size="sm" variant="secondary" onClick={() => accion.mutate(() => certApi.accionHecha(a.id))}>
                           {t('cert.marcar_hecha')}</Button>)}
                       {auditar && a.estado === 'hecha' && (<>
-                        <Button size="xs" variant="secondary" onClick={() => verificar(a, true)}>{t('cert.eficaz')}</Button>
-                        <Button size="xs" variant="secondary" onClick={() => verificar(a, false)}>{t('cert.no_eficaz')}</Button>
+                        <Button size="sm" variant="secondary" onClick={() => verificar(a, true)}>{t('cert.eficaz')}</Button>
+                        <Button size="sm" variant="secondary" onClick={() => verificar(a, false)}>{t('cert.no_eficaz')}</Button>
                       </>)}
                     </div>) },
                 ]} />
               <div className="cert-acciones">
                 {gestionar && h.estado !== 'cerrado' && (
-                  <Button size="sm" variant="secondary" icon={<Wrench size={14} />} onClick={() => setAccionDe(h)}>{t('cert.accion_nueva')}</Button>)}
+                  <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => setAccionDe(h)}>{t('cert.accion_nueva')}</Button>)}
                 {gestionar && ['abierto', 'en_correccion'].includes(h.estado) && (
                   <Button size="sm" variant="secondary" onClick={() => accion.mutate(() => certApi.corregido(h.id))}>{t('cert.marcar_corregido')}</Button>)}
                 {auditar && h.estado === 'corregido' && (
-                  <Button size="sm" icon={<CheckCheck size={14} />} onClick={() => accion.mutate(() => certApi.cerrarHallazgo(h.id))}>
+                  <Button size="sm" icon={<CheckCheck />} onClick={() => accion.mutate(() => certApi.cerrarHallazgo(h.id))}>
                     {t('cert.cerrar_hallazgo')}</Button>)}
               </div>
             </Card>
@@ -152,10 +152,10 @@ function NuevaAuditoria({ programaId, onClose }: { programaId: string; onClose: 
             { valor: '', etiqueta: t('cert.ninguno') }, ...auditores.filter(x => x.activo).map(x => ({ valor: x.id, etiqueta: x.nombre }))]} />
         </div>
         <Textarea label={t('cert.plan_de_auditoria')} value={a.plan} onChange={e => set('plan', e.target.value)} rows={5} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -188,10 +188,10 @@ function NuevoHallazgo({ auditoria, onClose }: { auditoria: Auditoria; onClose: 
         </div>
         <Input label={t('cert.titulo')} value={h.titulo} onChange={e => set('titulo', e.target.value)} required />
         <Textarea label={t('cert.descripcion')} value={h.descripcion} onChange={e => set('descripcion', e.target.value)} rows={4} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!h.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -222,10 +222,10 @@ function NuevaAccion({ hallazgo, onClose }: { hallazgo: Hallazgo; onClose: () =>
             { valor: '', etiqueta: t('cert.sin_asignar') }, ...usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name }))]} />
           <DateInput label={t('cert.fecha_limite')} value={a.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
         </div>
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!a.plan.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

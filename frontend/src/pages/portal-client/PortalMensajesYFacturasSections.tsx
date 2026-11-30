@@ -9,6 +9,7 @@ import ChatColaboracionDelPortal from '../../components/portal/ChatColaboracionD
 import { CLIENT_API, useErrorDelPortal, useLang, useClientAuth } from './portalClientContext'
 import { PortalPageHeader, PortalCard, PortalEmpty, PortalButton, PortalField, PortalTextarea, PortalTabs, formatMoney, metaItems, MONEDA_PORTAL_POR_DEFECTO } from './PortalUI'
 import { type ClientInvoice, type ClientProject, StatusBadge } from './PortalAdvancedComun'
+import { Cargando } from '../../components/ui'
 
 // ════════════════════════════════════════════════════════════════════════════
 // PortalMessages — usa el nuevo dominio collaboration via /portal/collaboration/*
@@ -118,7 +119,7 @@ export function PortalInvoices() {
       />
 
       {isLoading ? (
-        <div className="poadse-box-5">{traducir('common.loading')}</div>
+        <Cargando />
       ) : invoices.length === 0 ? (
         <PortalEmpty icon={Receipt} title={traducir('portaladvanced.sin_facturas')} description={traducir('portaladvanced.cuando_se_emitan_facturas_en_este_proyecto')} />
       ) : (
@@ -157,7 +158,7 @@ export function PortalInvoices() {
                     <div className="poadse-row-18">
                       <PortalButton variant="danger" size="sm" loading={isPending}
                         onClick={() => approveInvoice({ invoiceId: inv.id, approved: false, reason })}>{traducir('aus.rechazar')}</PortalButton>
-                      <PortalButton size="sm" icon={<CheckCircle2 size={13} />} loading={isPending}
+                      <PortalButton size="sm" icon={<CheckCircle2 />} loading={isPending}
                         onClick={() => approveInvoice({ invoiceId: inv.id, approved: true, reason })}>{traducir('aus.aprobar')}</PortalButton>
                     </div>
                   </>

@@ -423,7 +423,7 @@ export default function TasksPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<CheckSquare size={18} />}
+        icon={<CheckSquare />}
         title={t('tasks.title')}
         subtitle={t('tasks.subtitle')}
         exportTargetSelector='[data-export-table="tasks-list"]'
@@ -434,7 +434,7 @@ export default function TasksPage() {
             {puede('tareas.gestionar') && (
               <Button
                 variant="secondary"
-                icon={<Sparkles size={14} />}
+                icon={<Sparkles />}
                 onClick={() => setSmartScheduleOpen(true)}
                 title={traducir('tasks.sugerir_fechas_para_tareas_sin_planificar_usando')}
               >
@@ -442,7 +442,7 @@ export default function TasksPage() {
               </Button>
             )}
             {puede('tareas.crear') && (
-              <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
+              <Button icon={<Plus />} onClick={() => setShowCreate(true)}>
                 {t('tasks.new_task')}
               </Button>
             )}
@@ -513,10 +513,10 @@ export default function TasksPage() {
       ) : view === 'kanban' ? (
         flatTasks.length === 0 && !projectFilter ? (
           <EmptyState
-            icon={<CheckSquare size={28} />}
+            icon={<CheckSquare />}
             title={t('tasks.no_tasks')}
             description={puede('tareas.crear') ? t('tasks.vacio_desc_crear') : t('tasks.vacio_desc')}
-            action={puede('tareas.crear') ? <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('tasks.new_task')}</Button> : undefined}
+            action={puede('tareas.crear') ? <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('tasks.new_task')}</Button> : undefined}
           />
         ) : (
           <div className="tsk-board">

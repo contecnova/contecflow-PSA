@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as EventoDePuntero } from 'react'
 import { Eraser, Trash2, Undo2 } from 'lucide-react'
-import { Button, IconButton, Modal, Segmentado } from '../ui'
+import { Button, IconButton, Modal, PieDeModal, Segmentado } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import type { Dibujo, Trazo } from '../../services/api/cuaderno'
 
@@ -86,12 +86,12 @@ export default function ModalDibujo({ inicial, onClose, onGuardar, guardando }: 
         </div>
         <canvas ref={lienzo} width={ANCHO} height={ALTO} className="cdn-dibujo__lienzo" role="img" aria-label={t('cuaderno.dibujo_lienzo')}
           onPointerDown={empezar} onPointerMove={mover} onPointerUp={terminar} onPointerCancel={terminar} onPointerLeave={terminar} />
-        <div className="cdn-form__acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => onGuardar({ width: ANCHO, height: ALTO, strokes: trazos })} loading={guardando} disabled={!trazos.length}>
             {t('common.save')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

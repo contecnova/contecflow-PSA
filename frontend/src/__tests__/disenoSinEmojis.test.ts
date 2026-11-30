@@ -24,13 +24,15 @@ const ALCANCE = [
   'components/invoices', 'components/lecciones', 'components/ausencias', 'components/cmdb', 'components/bi',
   'pages/alm', 'pages/bpm', 'pages/clients',
   // Troceado de ChatPage, ApprovalsPage y DocumentsPage (23-11-2026, auditoría M12).
-  'pages/chat', 'pages/aprobaciones', 'pages/documentos',
+  'pages/chat', 'pages/aprobaciones',
+  // Gestor documental F3 (30-11-2026): las pantallas de Documentos viven en components/documentos.
+  'components/documentos',
   ...[
     'AbsencesPage', 'AgentDashboardPage', 'AIHubPage', 'AlertsPage', 'ALMPage', 'ALMAltasBajasPage',
-    'ApprovalsPage', 'AprobacionPorCorreoPage', 'PreguntarALaEmpresaPage', 'AutomationsPage', 'BPMPage',
+    'ApprovalsPage', 'AprobacionPorCorreoPage', 'AutomationsPage', 'BPMPage',
     'BudgetsPage', 'CalendarPage', 'CapacityPage', 'ChangelogPage', 'ChangesPage', 'ChatPage', 'ClientsPage',
     'CMDBPage', 'ContractsPage', 'ContractsAIPage', 'CumulativeFlowPage', 'CustomFieldsPage',
-    'DataExplorerPage', 'DataGovernancePage', 'DataPlatformPage', 'DeliverablesPage', 'DependenciesPage',
+    'DataGovernancePage', 'DataPlatformPage', 'DeliverablesPage', 'DependenciesPage',
     'DeveloperPortalPage', 'DocumentsPage', 'EnterprisePage', 'EpicGanttPage', 'EpicsPage', 'ESignPage',
     'EVMPage', 'BIPage', 'BIProjectDetailPage', 'ExpensesPage', 'ExportsPage', 'FinanceDashboardPage',
     'GanttPage', 'GitPage', 'GovernancePage', 'GrcPage', 'ImportPage', 'ImputarPage', 'InboxPage',

@@ -70,10 +70,12 @@ def _embed_text(text: str) -> list[float]:
     is not available (avoids hard dependency).
     """
     try:
-        from app.services.semantic_classifier import _get_model
-        model, _ = _get_model()
-        emb = model.encode([text], show_progress_bar=False)[0]
-        return emb.tolist() if hasattr(emb, "tolist") else list(emb)
+        # F2 del gestor documental (30-11-2026, D5): el servicio único de vectores.
+        from app.services.conocimiento.vectores import codificar_uno
+        emb = codificar_uno(text)
+        if emb is None:
+            raise LookupError("sin modelo de frases")
+        return emb
     except Exception:
         # Lightweight fallback: character 3-gram frequency vector (dim=256)
         logger.debug("_embed_text: excepcion ignorada", exc_info=True)

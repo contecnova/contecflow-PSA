@@ -1,0 +1,100 @@
+/* Motor de formularios de Auditorías, F1 (docs/AUDITORIAS.md §10). Solo tokens del diseño estándar. */
+
+.frm-constructor {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .frm-constructor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.frm-arbol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.frm-nodo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text-1);
+}
+
+.frm-nodo--pregunta {
+  padding-left: var(--space-6);
+}
+
+.frm-nodo--activo {
+  background: var(--accent-muted);
+}
+
+.frm-nodo__texto {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frm-nodo__tipo {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.frm-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.frm-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.frm-regla {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 2fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.frm-previa__pregunta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--surface-4);
+}
+
+.frm-previa__fallo {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.frm-apagado {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.frm-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}

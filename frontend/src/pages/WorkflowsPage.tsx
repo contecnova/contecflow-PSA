@@ -17,7 +17,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectWorkflowsApi } from '../services/api'
 import type { EstadoDelFlujoDeProyecto, FlujoDelProyecto } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, Select, IconButton, Pulsable, Checkbox, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Select, IconButton, Pulsable, Checkbox, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { FolderOpen, GitBranch, MessageSquare, Pencil, Plus, RotateCcw, Trash2, Workflow, X, Zap } from 'lucide-react'
@@ -116,12 +116,12 @@ function StateForm({ projectId, state, onClose }: { projectId: string; state: Wo
           <Checkbox className="u-row-center-8-pointer" checked={!!form.is_final} onChange={v => set('is_final')(v)}
             label={t('workflows.estado_final_cuenta_como_completado')} />
         </div>
-        <div className="wf-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('workflows.cancelar')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || !form.value} loading={isPending}>
             {isPending ? t('workflows.guardando') : isEdit ? t('workflows.guardar') : t('workflows.crear_estado')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -182,12 +182,12 @@ function TransitionForm({ projectId, states, onClose }: { projectId: string; sta
         </div>
         <Checkbox className="u-row-center-8-pointer" checked={!!form.requires_comment} onChange={v => set('requires_comment')(v)}
           label={t('workflows.requiere_comentario_obligatorio_al_ejecutar')} />
-        <div className="wf-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('workflows.cancelar')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.from_state_id || !form.to_state_id} loading={isPending}>
             {isPending ? t('workflows.creando') : t('workflows.crear_transicion')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -252,12 +252,12 @@ export default function WorkflowsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Workflow size={18} />}
+        icon={<Workflow />}
         title={t('project_workflows.page_title')}
         subtitle={t('project_workflows.page_subtitle')}
         actions={selectedProject && states.length > 0 && (
           <div className="u-row-8">
-            <Button variant="ghost" icon={<RotateCcw size={14} />} loading={isResetting}
+            <Button variant="ghost" icon={<RotateCcw />} loading={isResetting}
               onClick={() => openConfirmGlobal({
                 message: t('workflows.confirmar_restablecer', { proyecto: _selectedProj?.name ?? '' }),
                 onConfirm: () => resetWorkflow(),
@@ -265,8 +265,8 @@ export default function WorkflowsPage() {
               })}>
               {t('workflows.restablecer')}
             </Button>
-            <Button variant="secondary" icon={<GitBranch size={14} />} onClick={() => setShowTransitionForm(true)}>{t('workflows.nueva_transicion')}</Button>
-            <Button icon={<Plus size={14} />} onClick={() => { setEditingState(null); setShowStateForm(true) }}>{t('workflows.nuevo_estado')}</Button>
+            <Button variant="secondary" icon={<GitBranch />} onClick={() => setShowTransitionForm(true)}>{t('workflows.nueva_transicion')}</Button>
+            <Button icon={<Plus />} onClick={() => { setEditingState(null); setShowStateForm(true) }}>{t('workflows.nuevo_estado')}</Button>
           </div>
         )}
       showListExport={false}
@@ -281,20 +281,20 @@ export default function WorkflowsPage() {
       </SelectorDeContexto>
 
       {!selectedProject && (
-        <EmptyState icon={<FolderOpen size={28} />} title={t('workflows.selecciona_un_proyecto_2')} description={t('workflows.elige_proyecto_desc')} />
+        <EmptyState icon={<FolderOpen />} title={t('workflows.selecciona_un_proyecto_2')} description={t('workflows.elige_proyecto_desc')} />
       )}
 
       {selectedProject && isLoading && <Spinner />}
 
       {selectedProject && !isLoading && states.length === 0 && (
-        <EmptyState icon={<Workflow size={28} />} title={t('workflows.sin_workflow_definido')}
+        <EmptyState icon={<Workflow />} title={t('workflows.sin_workflow_definido')}
           description={<>{t('workflows.puedes_inicializar_un_workflow_scrum_estandar_o')}<br />{t('workflows.el_workflow_scrum_incluye_pendiente_en_progreso')}</>}
           action={
             <div className="wf-empty-actions">
-              <Button icon={<Zap size={14} />} onClick={() => initWorkflow()} loading={isIniting}>
+              <Button icon={<Zap />} onClick={() => initWorkflow()} loading={isIniting}>
                 {isIniting ? t('workflows.inicializando') : t('workflows.workflow_scrum_estandar')}
               </Button>
-              <Button variant="secondary" icon={<Plus size={14} />} onClick={() => { setEditingState(null); setShowStateForm(true) }}>
+              <Button variant="secondary" icon={<Plus />} onClick={() => { setEditingState(null); setShowStateForm(true) }}>
                 {t('workflows.crear_estado_manual')}
               </Button>
             </div>
@@ -304,13 +304,13 @@ export default function WorkflowsPage() {
       {selectedProject && states.length > 0 && (
         <div className="wf-grid">
           {/* Panel de estados */}
-          <div className="wf-panel">
+          <div className="ds-card">
             <div className="u-row-between-mb16">
               <div className="u-md-600">{t('workflows.estados_n', { n: states.length })}</div>
             </div>
             <div className="u-stack-8">
               {states.map(s => (
-                <div key={s.id} className="wf-state">
+                <div key={s.id} className="ds-card ds-card--compacto wf-state">
                   <div className="wf-dot" style={colorVars(s.color)} aria-hidden="true" />
                   <span className="wf-state-icon" aria-hidden="true">{s.icon}</span>
                   <div className="u-flex1">
@@ -323,9 +323,9 @@ export default function WorkflowsPage() {
                   </div>
                   <div className="u-row-6">
                     <IconButton variante="caja" type="button" onClick={() => { setEditingState(s); setShowStateForm(true) }}
-                      ariaLabel={t('workflows.editar_estado_n', { nombre: s.name })} title={t('workflows.editar_estado')}><Pencil size={14} aria-hidden /></IconButton>
+                      ariaLabel={t('workflows.editar_estado_n', { nombre: s.name })} title={t('workflows.editar_estado')}><Pencil aria-hidden /></IconButton>
                     <IconButton variante="caja" tono="peligro" type="button" onClick={() => { openConfirmGlobal({ message: t('workflows.confirmar_eliminar_estado', { nombre: s.name }), onConfirm: () => deleteState(s.id), danger: true }) }}
-                      ariaLabel={t('workflows.eliminar_estado_n', { nombre: s.name })} title={t('workflows.eliminar_estado')}><Trash2 size={14} aria-hidden /></IconButton>
+                      ariaLabel={t('workflows.eliminar_estado_n', { nombre: s.name })} title={t('workflows.eliminar_estado')}><Trash2 aria-hidden /></IconButton>
                   </div>
                 </div>
               ))}
@@ -333,7 +333,7 @@ export default function WorkflowsPage() {
           </div>
 
           {/* Panel de transiciones */}
-          <div className="wf-panel">
+          <div className="ds-card">
             <div className="u-row-between-mb16">
               <div className="u-md-600">{t('workflows.transiciones_n', { n: totalTransitions })}</div>
             </div>
@@ -347,7 +347,7 @@ export default function WorkflowsPage() {
                 (s.transitions_from || []).map(tr => {
                   const toState = states.find(ss => String(ss.id) === String(tr.to_state_id))
                   return (
-                    <div key={tr.id} className="wf-transition">
+                    <div key={tr.id} className="ds-card ds-card--compacto wf-transition">
                       <div className="wf-transition-path">
                         <span className="wf-dot wf-dot--sm" style={colorVars(s.color)} aria-hidden="true" />
                         <span className="u-text1">{s.icon} {s.name}</span>
@@ -375,7 +375,7 @@ export default function WorkflowsPage() {
           </div>
 
           {/* Diagrama visual */}
-          <div className="wf-panel wf-panel--full">
+          <div className="ds-card wf-panel--full">
             <div className="wf-diagram-title">{t('workflows.diagrama_del_workflow')}</div>
             <div className="wf-diagram">
               {[...states].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map((s, i) => (

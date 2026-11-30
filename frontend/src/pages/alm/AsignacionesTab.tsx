@@ -81,7 +81,7 @@ export default function AsignacionesTab({ soloPrestamos = false, onAbrir }: {
         </label>
       </div>
       {isLoading ? <Spinner /> : filas.length === 0 ? (
-        <EmptyState svgIcon={<ArrowLeftRight size={32} />} title={soloPrestamos ? t('alm.loans_empty') : t('alm.assignments_empty')} />
+        <EmptyState svgIcon={<ArrowLeftRight />} title={soloPrestamos ? t('alm.loans_empty') : t('alm.assignments_empty')} />
       ) : (
         <div className="almf-tabla-scroll"><DataTable columns={columnas} data={filas} pageSize={POR_PAGINA} /></div>
       )}
@@ -99,12 +99,12 @@ export function HistorialPorTitularTab() {
   const [titular, setTitular] = useState('')
   return (
     <div className="u-stack-14">
-      <div className="alm-card almf-ficha__cuerpo">
+      <div className="ds-card">
         <SelectorDeTitular t={t} tipo={tipo} id={titular} idBase={id} onChange={(k, v) => { setTipo(k); setTitular(v) }} />
       </div>
       {titular
         ? <HistorialAlm filtro={{ holder_type: tipo, holder_id: titular }} vacio={t('alm.history_holder_empty')} />
-        : <EmptyState svgIcon={<History size={32} />} title={t('alm.history_pick_holder')} description={t('alm.history_pick_holder_desc')} />}
+        : <EmptyState svgIcon={<History />} title={t('alm.history_pick_holder')} description={t('alm.history_pick_holder_desc')} />}
     </div>
   )
 }

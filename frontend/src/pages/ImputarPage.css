@@ -10,20 +10,20 @@
   background: var(--warning-bg);
   border: 1px solid var(--warning);
   color: var(--warning);
-  border-radius: 8px;
-  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .imput-row {
   display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .imput-box {
@@ -35,7 +35,7 @@
 .imput-box-2 {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 
 .imput-row-2 {
@@ -46,7 +46,7 @@
   height: 18px;
   border-radius: 50%;
   background: var(--warning);
-  color: white;
+  color: var(--on-accent);
   font-size: var(--text-xs);
   font-weight: 700;
   display: flex;
@@ -86,42 +86,37 @@
 }
 
 .imput-box-3 {
-  padding: 20px;
+  padding: var(--space-5);
   text-align: center;
   color: var(--text-3);
 }
 
-.imput-card {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 14px;
-}
+
 
 .imput-box-4 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   color: var(--warning);
 }
 
 .imput-box-5 {
   font-size: var(--text-sm);
   color: var(--text-1);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 
 .imput-row-4 {
   background: var(--accent-glow);
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
-  padding: 10px 16px;
-  margin-bottom: 16px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   font-size: var(--text-base);
   color: var(--accent);
   font-weight: 600;
@@ -134,7 +129,7 @@
 
 .imput-label-4 {
   font-variant-numeric: tabular-nums;
-  margin-left: 4px;
+  margin-left: var(--space-1);
 }
 
 .imput-link {
@@ -150,7 +145,7 @@
   color: var(--text-2);
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .imput-input {
@@ -208,7 +203,7 @@
 .imput-label-7 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   cursor: pointer;
   user-select: none;
 }
@@ -223,7 +218,7 @@
 .imput-box-8 {
   width: 42px;
   height: 24px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   flex-shrink: 0;
   position: relative;
   transition: background 0.2s;
@@ -249,7 +244,7 @@
   background: var(--accent-glow);
   color: var(--accent);
   border-radius: var(--radius-sm);
-  padding: 2px 8px;
+  padding: var(--space-0-5) var(--space-2);
   font-weight: 700;
 }
 
@@ -257,24 +252,24 @@
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   border: 1px solid var(--warning);
   border-radius: var(--radius-md);
-  padding: 12px 16px;
-  margin-bottom: 16px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .imput-box-9 {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--warning);
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .imput-label-9 {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--space-3);
   cursor: pointer;
   font-size: var(--text-base);
   color: var(--text-2);
@@ -286,13 +281,13 @@
   min-height: 16px;
   accent-color: var(--warning);
   cursor: pointer;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   flex-shrink: 0;
 }
 
 .imput-btn-4 {
   width: 100%;
-  padding: 14px;
+  padding: var(--space-4);
   border-radius: var(--radius-md);
   border: none;
   font-weight: 800;
@@ -304,19 +299,19 @@
 .imput-title-3 {
   font-size: var(--text-md);
   font-weight: 700;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .imput-card-5 {
   background: var(--surface-3);
-  border-radius: 8px;
-  margin-bottom: 6px;
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-1-5);
 }
 
 .imput-row-6 {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-end;
   flex-wrap: wrap;
 }
@@ -332,13 +327,13 @@
 
 .imput-box-12 {
   align-self: flex-end;
-  padding-bottom: 4px;
+  padding-bottom: var(--space-1);
 }
 
 .imput-label-11 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   cursor: pointer;
   font-size: var(--text-xs);
   user-select: none;
@@ -355,28 +350,28 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   font-size: var(--text-base);
 }
 
 .imput-label-12 {
   color: var(--text-3);
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   font-size: var(--text-xs);
 }
 
 .imput-label-13 {
   color: var(--text-2);
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }
 
 .imput-card-6 {
-  margin-left: 8px;
+  margin-left: var(--space-2);
   font-size: var(--text-xs);
   background: var(--accent-glow);
   color: var(--accent);
-  border-radius: 4px;
-  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  padding: 1px var(--space-1-5);
   font-weight: 700;
 }
 
@@ -392,7 +387,7 @@
   color: var(--text-2);
   cursor: pointer;
   font-size: var(--text-md);
-  padding: 2px 4px;
+  padding: var(--space-0-5) var(--space-1);
 }
 
 .imput-btn-6 {
@@ -401,13 +396,13 @@
   color: var(--danger);
   cursor: pointer;
   font-size: var(--text-md);
-  padding: 2px 4px;
+  padding: var(--space-0-5) var(--space-1);
 }
 
 .imput-row-8 {
   border-top: 1px solid var(--surface-4);
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   display: flex;
   justify-content: flex-end;
   font-size: var(--text-md);
@@ -417,12 +412,12 @@
 .imput-label-15 {
   font-variant-numeric: tabular-nums;
   color: var(--accent);
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }
 
 /* ── Estilos estaticos extraidos de ImputarPage.tsx (#17) ── */
 .imputarp-sx1 {
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 
 /* ── Estilos en linea extraidos de ImputarPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
@@ -475,8 +470,8 @@
 
 /* Celda de un dia del calendario de imputacion. */
 .imputar-dia {
-  border-radius: 8px;
-  padding: 12px 4px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-1);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-base);
   font-weight: 700;
@@ -507,9 +502,9 @@
 .imputar-page-e2 {
   max-width: 92vw;
   box-shadow: none;
-  padding: 20px 22px;
+  padding: var(--space-5) var(--space-6);
   overflow-y: auto;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* <<< estilos-en-linea */
@@ -517,8 +512,8 @@
 /* 16-11-2026 (pasada de diseño): envío con Button, sugerencias con icono. */
 .imput-enviar { display: flex; }
 .imput-enviar > * { flex: 1; justify-content: center; }
-.imput-sugerencia { display: flex; align-items: flex-start; gap: 6px; }
-.imput-sugerencia svg { flex-shrink: 0; margin-top: 2px; color: var(--warning); }
+.imput-sugerencia { display: flex; align-items: flex-start; gap: var(--space-1-5); }
+.imput-sugerencia svg { flex-shrink: 0; margin-top: var(--space-0-5); color: var(--warning); }
 
 /* Horas escritas a mano, junto a los atajos (16-11-2026). */
 .imput-horas-a-mano {
@@ -529,7 +524,7 @@
   border-color: var(--danger);
 }
 .imput-horas-error {
-  margin-top: 6px;
+  margin-top: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--danger);
 }

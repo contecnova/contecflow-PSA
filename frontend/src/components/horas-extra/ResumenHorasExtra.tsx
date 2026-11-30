@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, BarChart3, CheckCircle2, Clock, Hourglass, ShieldAlert, Wallet } from 'lucide-react'
 import { horasExtraApi, type AgruparPor, type FilaResumenHe, type SinAutorizarHe } from '../../services/api/horas-extra'
-import { BarraDeFiltros, KpiCard, LoadBar, Section, Segmentado, SelectorDePeriodo, StatusBadge, Tabla, type ColumnaTabla } from '../ui'
+import { BarraDeFiltros, KpiCard, LoadBar, Section, Segmentado, SelectorDePeriodo, StatusBadge, Tabla, type ColumnaTabla, EmptyState } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
 import { fmtNumber } from '../../utils/helpers'
@@ -57,19 +57,19 @@ export default function ResumenHorasExtra({ onAbrir }: { onAbrir: (id: string) =
       </BarraDeFiltros>
       {q.isError && <AvisoDeError error={q.error} />}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Clock size={16} />} label={th('horas_pedidas')} value={horas(tot.pedidas)} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={th('aprobadas')} value={horas(tot.aprobadas)} accent />
-        <KpiCard icon={<Hourglass size={16} />} label={th('pendientes')} value={horas(tot.pendientes)} warning={tot.pendientes > 0} />
-        <KpiCard icon={<BarChart3 size={16} />} label={th('reales')} value={horas(tot.reales)} />
-        <KpiCard icon={<ShieldAlert size={16} />} label={th('sin_autorizar')} value={horas(tot.sin_autorizar)} danger={tot.sin_autorizar > 0} />
-        <KpiCard icon={<Wallet size={16} />} label={th('a_pagar')} value={horas(tot.a_pagar)} sub={th('a_pagar_ayuda')} />
+        <KpiCard icon={<Clock />} label={th('horas_pedidas')} value={horas(tot.pedidas)} />
+        <KpiCard icon={<CheckCircle2 />} label={th('aprobadas')} value={horas(tot.aprobadas)} accent />
+        <KpiCard icon={<Hourglass />} label={th('pendientes')} value={horas(tot.pendientes)} warning={tot.pendientes > 0} />
+        <KpiCard icon={<BarChart3 />} label={th('reales')} value={horas(tot.reales)} />
+        <KpiCard icon={<ShieldAlert />} label={th('sin_autorizar')} value={horas(tot.sin_autorizar)} danger={tot.sin_autorizar > 0} />
+        <KpiCard icon={<Wallet />} label={th('a_pagar')} value={horas(tot.a_pagar)} sub={th('a_pagar_ayuda')} />
       </div>
       <Tabla etiqueta={th('tab_resumen')} filas={filas} columnas={columnas} claveDeFila={f => f.clave} ordenable
         ordenInicial={{ col: 'horas_pedidas', dir: 'desc' }} cargando={q.isLoading}
-        vacio={{ icono: <BarChart3 size={28} />, titulo: th('resumen_vacio') }} />
+        vacio={{ icono: <BarChart3 />, titulo: th('resumen_vacio') }} />
       {q.data && (
         <Section title={th('limites_publicados')} subtitle={th('limites_publicados_ayuda')}>
-          {q.data.limites_publicados.length === 0 ? <p className="hext-ayuda">{th('sin_limites')}</p> : (
+          {q.data.limites_publicados.length === 0 ? <EmptyState compacto title={th('sin_limites')} /> : (
             <ul className="hext-lista">
               {q.data.limites_publicados.map((l, i) => (
                 <li key={i}>
@@ -143,7 +143,7 @@ function SinAutorizar({ desde, hasta, onAbrir }: { desde: string; hasta: string;
       <Tabla etiqueta={th('sin_autorizar_titulo')} filas={filas} columnas={columnas} claveDeFila={x => `${x.user_id}-${x.fecha}`}
         ordenable ordenInicial={{ col: 'fecha', dir: 'desc' }} cargando={q.isLoading}
         onFila={x => { if (x.peticion_id) onAbrir(x.peticion_id) }}
-        vacio={{ icono: <CheckCircle2 size={28} />, titulo: th('sin_autorizar_vacio') }} />
+        vacio={{ icono: <CheckCircle2 />, titulo: th('sin_autorizar_vacio') }} />
     </Section>
   )
 }

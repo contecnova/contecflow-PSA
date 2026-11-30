@@ -1,33 +1,26 @@
 /* ChangesPage — control de cambios y CAB (#17: estilos en línea → clases) */
 
-.chg-form-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
-}
 
 /* Modal de revisión */
-.chg-review-title { font-size: var(--text-lg); font-weight: 700; margin-bottom: 8px; }
-.chg-review-desc { font-size: var(--text-base); color: var(--text-2); margin-bottom: 12px; }
+.chg-review-title { font-size: var(--text-lg); font-weight: 700; margin-bottom: var(--space-2); }
+.chg-review-desc { font-size: var(--text-base); color: var(--text-2); margin-bottom: var(--space-3); }
 .chg-review-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
-.chg-review-cell { background: var(--surface-3); border-radius: 8px; padding: 10px 14px; }
-.chg-review-cell__label { font-size: var(--text-xs); color: var(--text-2); margin-bottom: 3px; }
+.chg-review-cell { background: var(--surface-3); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.chg-review-cell__label { font-size: var(--text-xs); color: var(--text-2); margin-bottom: var(--space-1); }
 .chg-review-scope {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
   background: var(--surface-3);
-  border-radius: 8px;
-  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
 }
 
 /* Color dinámico (impacto / estado) */
@@ -35,67 +28,59 @@
 .chg-tone--500 { font-weight: 500; }
 
 /* CAB */
-.chg-cab-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
-.chg-section-title { font-size: var(--text-base); font-weight: 500; margin-bottom: 14px; }
-.chg-card {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-}
-.chg-card--cr { padding: 16px 20px; margin-bottom: 12px; }
-.chg-card--window { padding: 12px 14px; margin-bottom: 10px; }
+.chg-cab-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-5); }
+.chg-section-title { font-size: var(--text-base); font-weight: 500; margin-bottom: var(--space-4); }
+.chg-card--cr { margin-bottom: var(--space-3); }
+.chg-card--window { margin-bottom: var(--space-3); }
 .chg-cab-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
-.chg-meta { font-size: var(--text-xs); color: var(--text-2); margin-bottom: 2px; }
-.chg-cab-title { font-size: var(--text-md); font-weight: 500; margin-bottom: 6px; overflow-wrap: anywhere; }
-.chg-facts { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm); }
-.chg-facts--wide { gap: 14px; }
+.chg-meta { font-size: var(--text-xs); color: var(--text-2); margin-bottom: var(--space-0-5); }
+.chg-cab-title { font-size: var(--text-md); font-weight: 500; margin-bottom: var(--space-1-5); overflow-wrap: anywhere; }
+.chg-facts { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-sm); }
+.chg-facts--wide { gap: var(--space-4); }
 .chg-votes { text-align: right; font-size: var(--text-sm); color: var(--text-2); }
-.chg-votes__count { margin-bottom: 4px; display: inline-flex; gap: 10px; }
-.chg-vote-n { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.chg-votes__count { margin-bottom: var(--space-1); display: inline-flex; gap: var(--space-3); }
+.chg-vote-n { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 600; }
 .chg-vote-n--ok { color: var(--success); }
 .chg-vote-n--ko { color: var(--danger); }
 .chg-my-vote { font-size: var(--text-sm); color: var(--text-2); font-style: italic; }
-.chg-cab-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.chg-admin-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.chg-cab-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chg-admin-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 
-.chg-window-name { font-size: var(--text-base); font-weight: 500; margin-bottom: 4px; }
+.chg-window-name { font-size: var(--text-base); font-weight: 500; margin-bottom: var(--space-1); }
 .chg-env {
   font-size: var(--text-xs);
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-xs);
   background: var(--surface-3);
   color: var(--text-2);
   display: inline-block;
 }
 
 .chg-cr {
-  padding: 16px 20px;
-  background: var(--surface-2);
-  border: 1px solid var(--chg-border, var(--surface-4));
-  border-radius: 12px;
+  border-color: var(--chg-border, var(--surface-4));
 }
 .chg-cr--pending { --chg-border: var(--warning-border); }
-.chg-cr__row { display: flex; align-items: flex-start; gap: 16px; }
-.chg-cr__head { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
-.chg-cr__title { font-size: var(--text-md); font-weight: 700; margin-bottom: 6px; }
-.chg-cr__desc { font-size: var(--text-base); color: var(--text-2); margin-bottom: 8px; overflow-wrap: anywhere; }
-.chg-fact { display: inline-flex; align-items: center; gap: 4px; }
+.chg-cr__row { display: flex; align-items: flex-start; gap: var(--space-4); }
+.chg-cr__head { display: flex; gap: var(--space-3); align-items: center; margin-bottom: var(--space-1-5); }
+.chg-cr__title { font-size: var(--text-md); font-weight: 700; margin-bottom: var(--space-1-5); }
+.chg-cr__desc { font-size: var(--text-base); color: var(--text-2); margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+.chg-fact { display: inline-flex; align-items: center; gap: var(--space-1); }
 .chg-cr__notes.chg-fact { display: flex; align-items: flex-start; }
 .chg-cr__notes {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-2);
   background: var(--surface-3);
   border-radius: var(--radius-sm);
-  padding: 6px 10px;
+  padding: var(--space-1-5) var(--space-3);
 }
-.chg-cr__side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.chg-cr__side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); flex-shrink: 0; }
 
 @media (width <= 768px) {
   .chg-cab-grid { grid-template-columns: 1fr; }

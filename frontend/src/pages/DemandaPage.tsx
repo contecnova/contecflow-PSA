@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardList, Plus } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, Tabs, Input, Modal, ProjectSelect, Pulsable, Select, Spinner, TablaSimple } from '../components/ui'
+import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, Tabs, Input, Modal, PieDeModal, ProjectSelect, Pulsable, Select, Spinner, TablaSimple } from '../components/ui'
 import DetalleDemanda from '../components/demanda/DetalleDemanda'
 import { EstadoDeDemandaBadge, SlaBadge, etiquetaDe, opcionesDe, useCatalogoDemanda } from '../components/demanda/comunes'
 import { EntradaDeCampo } from '../components/demanda/PestanasDemanda'
@@ -59,7 +59,7 @@ function Metricas() {
         const texto = t(clave)
         const etiqueta = texto === clave ? legible(k) : texto
         return (
-          <div key={k} className="ds-card dem-metrica">
+          <div key={k} className="ds-card ds-card--compacto dem-metrica">
             <span className="ds-eyebrow dem-metrica__etiqueta">{etiqueta}</span>
             {pares ? (
               pares.length === 0 ? <span className="dem-metrica__valor">0</span>
@@ -143,11 +143,11 @@ export function NuevaSolicitud({ onClose, onCreada, mia }: { onClose: () => void
             {faltantes.length > 0 && <p className="plan-muted">{t('demanda.faltan_para_enviar')}</p>}
           </>
         )}
-        <div className="dem-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="secondary" loading={crear.isPending} disabled={falta} onClick={() => crear.mutate(false)}>{t('demanda.guardar_borrador')}</Button>
           <Button loading={crear.isPending} disabled={falta || faltantes.length > 0} onClick={() => crear.mutate(true)}>{t('demanda.enviar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -184,7 +184,7 @@ export function ListaDeDemandas({ onAbrir, mias }: { onAbrir: (id: string) => vo
         </form>
       </div>}
       {isLoading ? <Spinner /> : filas.length === 0 ? (
-        <EmptyState icon={<ClipboardList size={28} />} title={t('demanda.sin_solicitudes')} description={t('demanda.sin_solicitudes_desc')} />
+        <EmptyState icon={<ClipboardList />} title={t('demanda.sin_solicitudes')} description={t('demanda.sin_solicitudes_desc')} />
       ) : (
         <div className="ds-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
@@ -234,7 +234,7 @@ export default function DemandaPage() {
     <Page icon={<ClipboardList size={18} />} title={t('demanda.titulo')} subtitle={t('demanda.subtitulo')}
       actions={(
         <span className="dem-fila">
-          <Button icon={<Plus size={13} />} onClick={() => setNueva(true)}>{t('demanda.nueva_solicitud')}</Button>
+          <Button icon={<Plus />} onClick={() => setNueva(true)}>{t('demanda.nueva_solicitud')}</Button>
         </span>
       )}>
       {sinTipos && (

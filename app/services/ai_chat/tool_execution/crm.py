@@ -25,12 +25,25 @@ def _get_pipeline(tool_input, db, user, now, is_financial_role):
     else:
         q = q.filter(Opportunity.stage.notin_(ETAPAS_CERRADAS))
     opps = q.order_by(Opportunity.expected_close_date.asc().nullslast()).limit(tool_input.get("limit", 20)).all()
-    # Auditoria 04b M9: el ponderado es solo de abiertas (perdidas/canceladas no suman).
-    weighted_total = sum((o.expected_revenue or 0) * (o.probability or 0) / 100
-                         for o in opps if etapa_de(o.stage) in ETAPAS_ABIERTAS)
+    # F4 del motor analítico (29-11-2026): el ponderado es la métrica `pipeline_ponderado` del
+    # catálogo (la misma cifra que BI, auditada y con recibo), de TODAS las oportunidades de las
+    # etapas pedidas (abiertas por defecto) y no solo de las listadas. Si el catálogo no la sirve,
+    # el cálculo operativo de siempre (auditoría 04b M9: solo abiertas) y `origen` dice por qué.
+    from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de, valor_unico
+    etapas = [stage] if stage and stage != "all" else list(ETAPAS_ABIERTAS)
+    r, sin_catalogo = cifra_del_catalogo(db, user, "pipeline_ponderado",
+                                         filtros=[{"columna": "etapa", "op": "in", "valores": etapas}],
+                                         pregunta="nexus: get_pipeline")
+    if r is not None:
+        weighted_total, origen = valor_unico(r) or 0.0, origen_de(r)
+    else:
+        weighted_total = sum((o.expected_revenue or 0) * (o.probability or 0) / 100
+                             for o in opps if etapa_de(o.stage) in ETAPAS_ABIERTAS)
+        origen = sin_catalogo
     return {
         "total_opportunities": len(opps),
         "weighted_pipeline": round(weighted_total, 2),
+        "weighted_pipeline_origen": origen,
         "opportunities": [{
             "id": o.id, "code": o.code, "name": o.name,
             "client": o.client_name, "stage": str(o.stage),

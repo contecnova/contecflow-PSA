@@ -205,7 +205,7 @@ def _http_del_error_de_proveedor(mensaje: str) -> HTTPException:
 
 @router.post("/test-config", summary="Probar una configuración sin guardarla")
 def test_unsaved(data: dict = Body(...), _=Depends(requiere_capacidad("ia.administrar"))):
-    """Revision 2026-11 (de contecmind): probar la clave escrita antes de guardarla."""
+    """Revision 2026-11 (del producto de origen): probar la clave escrita antes de guardarla."""
     try:
         p = _ia.proveedor_sin_guardar(data)
     except ValueError as e:

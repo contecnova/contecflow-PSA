@@ -21,7 +21,7 @@ export default function PestanaSolicitudes() {
   return (
     <div className="u-stack-16">
       <div className="dem-fila">
-        <Button icon={<Plus size={13} />} onClick={() => setNueva(true)}>{t('demanda.nueva_solicitud')}</Button>
+        <Button icon={<Plus />} onClick={() => setNueva(true)}>{t('demanda.nueva_solicitud')}</Button>
       </div>
       <ListaDeDemandas mias onAbrir={setAbierta} />
       {nueva && <NuevaSolicitud mia onClose={() => setNueva(false)} onCreada={id => { setNueva(false); setAbierta(id) }} />}

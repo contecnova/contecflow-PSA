@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitBranch, Plus, Trash2, Copy } from 'lucide-react'
 import { sdWorkflowDesignerApi, type ApiError } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
-import { Buscador, Button, Spinner, StatusBadge, Modal, EmptyState, Pulsable, Select, Input, Textarea } from '../../components/ui'
+import { Buscador, Button, Spinner, StatusBadge, Modal, PieDeModal, EmptyState, Pulsable, Select, Input, Textarea, Cargando } from '../../components/ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { type Blueprint, type ErrorDeFlujo, PROCESOS, type PlantillaFlujo, mensajeDelDetalle, nombreDeNodo, nombreDeProceso } from './WorkflowDesignerComun'
@@ -66,13 +66,13 @@ export function BlueprintList({ onOpen, onNew }: { onOpen: (id: string) => void;
 
       {/* Grid */}
       {isLoading ? (
-        <div className="wfd-loading-flex"><Spinner /></div>
+        <Cargando />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={<GitBranch size={28} />}
+        <EmptyState icon={<GitBranch />}
           title={search || filter ? traducir('workflowdesigner.no_coinciden') : traducir('workflowdesigner.aun_no_hay')}
           description={search || filter ? traducir('workflowdesigner.prueba_otros') : traducir('workflowdesigner.crea_uno')}
           action={search || filter ? undefined : (
-            <Button icon={<Plus size={14} />} onClick={onNew}>{traducir('workflowdesigner.nuevo_blueprint')}</Button>
+            <Button icon={<Plus />} onClick={onNew}>{traducir('workflowdesigner.nuevo_blueprint')}</Button>
           )} />
       ) : (
         <div className="ds-grid-cards">
@@ -140,8 +140,8 @@ function BlueprintCard({ bp, onOpen, onClone, onArchive }: { bp: Blueprint; onOp
         role="presentation"
         onClick={e => e.stopPropagation()}
         onKeyDown={e => e.stopPropagation()}>
-        <Button size="sm" variant="secondary" icon={<Copy size={12} />} onClick={onClone}>{traducir('workflowdesigner.clonar')}</Button>
-        <Button size="sm" variant="secondary" icon={<Trash2 size={12} />} onClick={onArchive}>{traducir('workflowdesigner.archivar')}</Button>
+        <Button size="sm" variant="secondary" icon={<Copy />} onClick={onClone}>{traducir('workflowdesigner.clonar')}</Button>
+        <Button size="sm" variant="secondary" icon={<Trash2 />} onClick={onArchive}>{traducir('workflowdesigner.archivar')}</Button>
       </div>
     </div>
   )
@@ -152,13 +152,13 @@ function CloneBlueprintModal({ bp, onClose, onConfirm }: { bp: { name: string };
   const { t: traducir } = useAppLang()
   const [name, setName] = useState(traducir('workflowdesigner.copia', { name: bp.name }))
   return (
-    <Modal open width={480} title={traducir('workflowdesigner.clonar_titulo')} onClose={onClose}>
+    <Modal open title={traducir('workflowdesigner.clonar_titulo')} onClose={onClose} size="sm">
       <div className="u-stack-12">
         <Input label={traducir('workflowdesigner.nombre_de_la_copia')} id={`${idCampo}-1`} autoFocus value={name} onChange={e => setName(e.target.value)} />
-        <div className="wfd-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('workflowdesigner.cancelar')}</Button>
           <Button onClick={() => onConfirm(name.trim())} disabled={!name.trim()}>{traducir('workflowdesigner.clonar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -167,13 +167,13 @@ function CloneBlueprintModal({ bp, onClose, onConfirm }: { bp: { name: string };
 function ConfirmModal({ title, message, confirmLabel, onClose, onConfirm }: { title: string; message: string; confirmLabel?: string; onClose: () => void; onConfirm: () => void }) {
   const { t: traducir } = useAppLang()
   return (
-    <Modal open width={480} title={title} onClose={onClose}>
+    <Modal open title={title} onClose={onClose} size="sm">
       <div className="u-stack-16">
         <p className="wfd-confirm-text">{message}</p>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('workflowdesigner.cancelar')}</Button>
           <Button onClick={onConfirm}>{confirmLabel ?? traducir('workflowdesigner.confirmar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -207,19 +207,19 @@ export function CreateBlueprintModal({ onClose, onCreated }: { onClose: () => vo
   })
 
   return (
-    <Modal open width={480} title={traducir('workflowdesigner.nuevo_blueprint')} onClose={onClose}>
+    <Modal open title={traducir('workflowdesigner.nuevo_blueprint')} onClose={onClose} size="sm">
       <div className="u-stack-12">
         <Input label={traducir('workflowdesigner.nombre')} id={`${idCampo}-1`} autoFocus value={name} onChange={e => setName(e.target.value)} placeholder={traducir('workflowdesigner.p_ej_triaje_de_incidentes')} />
         <Select label={traducir('workflowdesigner.tipo_de_proceso')} placeholder={false} id={`${idCampo}-2`} value={processType} onChange={e => setProcessType(e.target.value)}>
             {PROCESOS.map(p => <option key={p} value={p}>{nombreDeProceso(p, traducir)}</option>)}
           </Select>
         <Textarea label={traducir('workflowdesigner.descripcion_opcional')} id={`${idCampo}-3`} rows={3} value={description} onChange={e => setDescription(e.target.value)} />
-        <div className="wfd-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('workflowdesigner.cancelar')}</Button>
           <Button onClick={() => create.mutate()} disabled={!name.trim()} loading={create.isPending}>
             {traducir('workflowdesigner.crear_y_abrir')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -248,12 +248,12 @@ export function TemplatePickerModal({ onClose, onPicked }: { onClose: () => void
   })
 
   return (
-    <Modal open title={traducir('workflowdesigner.elegir_plantilla')} onClose={onClose} width={620}>
+    <Modal open title={traducir('workflowdesigner.elegir_plantilla')} onClose={onClose}>
       {isLoading ? <Spinner /> : (
         <div className="u-stack-8">
           {templates.map(tpl => (
             <Pulsable key={tpl.id} onClick={() => useTemplate.mutate(tpl)}
-              className="wfd-tpl"
+              className="ds-card ds-card--inset wfd-tpl"
             >
               <div className="wfd-tpl__head">
                 <span className="wfd-bold">{tpl.name}</span>

@@ -2,7 +2,7 @@
 .uiper {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
   max-width: 100%;
 }
@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .uiper-icono { color: var(--text-3); flex-shrink: 0; }
@@ -21,7 +21,7 @@
 .uiper-comparar {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
   cursor: pointer;

@@ -89,7 +89,13 @@ Barridos (recuentos comentados en cada test):
 | `alm.consultar` | admin, pm, team_lead, hr, employee | 11 |
 | `alm.gestionar` | admin, pm, team_lead, hr | 91 |
 | `alm.personas` | admin, pm, hr | 3 |
+| `analitica.auditar` | admin | 1 (migración 215, docs/MOTOR_ANALITICO.md §5) |
+| `analitica.catalogo` | admin, pm | 16 (F2: +1 guardar ejemplo validado) |
+| `analitica.certificar` | admin | 2 (D9: nunca quien creó la métrica) |
+| `analitica.datos_personales` | admin, hr | 0 (decide columnas `personal` en la política del SQL) |
 | `analitica.gestionar` | admin, pm | 6 |
+| `analitica.metricas` | admin, pm, team_lead, hr, employee | 7 (F2: +1 explicar cambio) |
+| `analitica.preguntar` | admin, pm, team_lead, hr, employee | 9 (F2: preguntar, SSE, conversaciones, historial, valorar) |
 | `analitica.responsables` | admin, pm, team_lead, hr | 7 |
 | `analitica.usar` | admin, pm, team_lead, hr, employee | 3 |
 | `analitica.ver` | admin, pm | 9 |

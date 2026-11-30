@@ -106,11 +106,11 @@ export default function OraclePage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Eye size={18} />}
+        icon={<Eye />}
         title={t('nav.oracle')}
         subtitle={t('pagina_orcl.detecta_riesgos_y_anomalias_en_tus')}
         actions={
-          <Button icon={<Sparkles size={14} />} onClick={() => runOracle()} loading={running}>
+          <Button icon={<Sparkles />} onClick={() => runOracle()} loading={running}>
             {running ? t('pagina_orcl.analizando') : t('pagina_orcl.ejecutar_analisis')}
           </Button>
         }
@@ -146,11 +146,11 @@ export default function OraclePage() {
 
         {/* KPIs */}
         <div className="ds-grid-stats">
-          <KpiCard icon={<Layers size={16} />} label={t('pagina_orcl.total')} value={preds.length} />
-          <KpiCard icon={<AlertOctagon size={16} />} label={t('pagina_orcl.critico')} value={cuenta('critical')} danger={cuenta('critical') > 0} />
-          <KpiCard icon={<AlertTriangle size={16} />} label={t('pagina_orcl.alto')} value={cuenta('high')} warning={cuenta('high') > 0} />
-          <KpiCard icon={<Gauge size={16} />} label={t('pagina_orcl.medio')} value={cuenta('medium')} />
-          <KpiCard icon={<ShieldCheck size={16} />} label={t('pagina_orcl.reconocidas')} value={preds.filter(p => p.is_acknowledged).length} />
+          <KpiCard icon={<Layers />} label={t('pagina_orcl.total')} value={preds.length} />
+          <KpiCard icon={<AlertOctagon />} label={t('pagina_orcl.critico')} value={cuenta('critical')} danger={cuenta('critical') > 0} />
+          <KpiCard icon={<AlertTriangle />} label={t('pagina_orcl.alto')} value={cuenta('high')} warning={cuenta('high') > 0} />
+          <KpiCard icon={<Gauge />} label={t('pagina_orcl.medio')} value={cuenta('medium')} />
+          <KpiCard icon={<ShieldCheck />} label={t('pagina_orcl.reconocidas')} value={preds.filter(p => p.is_acknowledged).length} />
         </div>
 
         {/* Gráficos */}
@@ -198,9 +198,9 @@ export default function OraclePage() {
         {/* Lista de predicciones */}
         {isLoading ? <Spinner /> : filtered.length === 0 ? (
           <Card>
-            <EmptyState icon={<Eye size={28} />} title={t('oracle.sin_predicciones_disponibles')}
+            <EmptyState icon={<Eye />} title={t('oracle.sin_predicciones_disponibles')}
               description={preds.length ? t('pagina_orcl.no_hay_predicciones_con_este_filtro') : t('pagina_orcl.ejecuta_el_analisis_para_detectar_riesgos')}
-              action={preds.length ? undefined : <Button icon={<Sparkles size={14} />} onClick={() => runOracle()} loading={running}>{t('pagina_orcl.ejecutar_analisis')}</Button>} />
+              action={preds.length ? undefined : <Button icon={<Sparkles />} onClick={() => runOracle()} loading={running}>{t('pagina_orcl.ejecutar_analisis')}</Button>} />
           </Card>
         ) : (
           <div className="u-stack-10">
@@ -227,7 +227,7 @@ export default function OraclePage() {
                         <span className="orcl-pred__prob">{Math.round(p.probability * 100)}{t('pagina_orcl.prob')}</span>
                       ) : null}
                       {!p.is_acknowledged && (
-                        <Button size="sm" variant="secondary" icon={<CheckCircle2 size={13} />} onClick={() => p.id && ack(p.id)}>
+                        <Button size="sm" variant="secondary" icon={<CheckCircle2 />} onClick={() => p.id && ack(p.id)}>
                           {t('pagina_orcl.reconocer')}
                         </Button>
                       )}

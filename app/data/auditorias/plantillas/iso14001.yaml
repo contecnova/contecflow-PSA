@@ -1,0 +1,35 @@
+# Plantilla sembrada: medio ambiente (ISO 14001). Redacción propia.
+clave: iso14001
+uso: auditoria
+familia: medio_ambiente
+nombres: {es: Auditoría ambiental ISO 14001, en: ISO 14001 environmental audit, zh: ISO 14001 环境审核}
+descripciones:
+  es: Aspectos ambientales, residuos, emergencias y requisitos legales.
+  en: Environmental aspects, waste, emergencies and legal requirements.
+  zh: 环境因素、废弃物、应急和法律要求。
+secciones:
+- clave: aspectos
+  titulos: {es: Aspectos ambientales, en: Environmental aspects, zh: 环境因素}
+  preguntas:
+  - clave: registro_aspectos
+    tipo: si_no_na
+    textos: {es: Los aspectos ambientales significativos están identificados, en: Significant environmental aspects are identified, zh: 已识别重要环境因素}
+- clave: residuos
+  titulos: {es: Residuos, en: Waste, zh: 废弃物}
+  preguntas:
+  - clave: segregacion
+    tipo: ok_nok_na
+    textos: {es: Los residuos están separados y etiquetados, en: Waste is segregated and labelled, zh: 废弃物已分类并贴标签}
+    evidencia: foto
+  - clave: derrames
+    tipo: ok_nok_na
+    textos: {es: Hay cubetos y kit antiderrames donde hace falta, en: Bunds and spill kits are in place where needed, zh: 需要处设有围堰和防泄漏工具包}
+    critica: true
+    clasificacion: nc_mayor
+- clave: legal
+  titulos: {es: Requisitos legales, en: Legal requirements, zh: 法律要求}
+  preguntas:
+  - clave: autorizaciones
+    tipo: si_no_na
+    textos: {es: Las autorizaciones ambientales están vigentes, en: Environmental permits are valid, zh: 环境许可在有效期内}
+    evidencia: adjunto

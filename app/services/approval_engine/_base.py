@@ -600,16 +600,15 @@ def _apply_entity_final_decision(req, final_decision: str, actor, db: Session) -
     if req.entity_type != "document":
         return
     try:
-        from app.models.documents import Document, ApprovalStatus
+        from app.models.documents import Document
         doc = db.query(Document).filter(Document.id == req.entity_id).first()
         if not doc:
             return
-        if final_decision == "approved":
-            doc.approval_status = ApprovalStatus.approved
-            doc.approved_by = actor.id
-            doc.approved_at = datetime.now(timezone.utc)
-        elif final_decision == "rejected":
-            doc.approval_status = ApprovalStatus.rejected
+        if final_decision in ("approved", "rejected"):
+            # Gestor documental F1 (docs/DOCUMENTOS.md §5): además del estado del documento,
+            # la versión en aprobación pasa a vigente (la anterior, obsoleta) o vuelve a borrador.
+            from app.services.documentos.versiones import aplicar_decision
+            aplicar_decision(db, doc, final_decision, actor)
         db.add(doc)
         db.commit()
     except Exception:

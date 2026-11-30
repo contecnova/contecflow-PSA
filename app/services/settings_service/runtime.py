@@ -216,6 +216,9 @@ AJUSTES_DE_PLATAFORMA = frozenset({
     # Empresas y suplantación
     "TENANT_DELETION_QUARANTINE_DAYS", "IMPERSONATION_ENABLED", "IMPERSONATION_MAX_MINUTES",
     "ORG_DEFAULT_MAX_USERS", "ORG_DEFAULT_MAX_PROJECTS",
+    # Superadmin con empresa elegida y registro agregado de sus lecturas (30-11-2026)
+    "SUPERADMIN_ACCESS_DEFAULT_MINUTES", "SUPERADMIN_ACCESS_MAX_MINUTES", "SUPERADMIN_ACCESS_RETENTION_DAYS",
+    "SUPERADMIN_READS_WINDOW_MINUTES", "SUPERADMIN_READS_GROUP_DEPTH", "SUPERADMIN_READS_EXCLUDED_PREFIXES",
     # Colas de eventos de los trabajos de fondo
     "SD_EVENT_BATCH_SIZE", "SD_EVENT_MAX_ATTEMPTS", "AUTOMATIONS_EVENT_BATCH_SIZE",
     # Proveedores de IA y motor semántico (una configuración para toda la instalación)
@@ -330,6 +333,15 @@ def set_runtime_value(
     from app.services.settings_service import valores_de_negocio as _vn
     if key in _vn.VALIDADOS:
         stored = _vn.validar(db, key, stored, org_id)
+    # 30-11-2026: franja, grupo y exclusiones del registro de lecturas del superadmin.
+    from app.services import lecturas_de_superadmin as _lecturas_sa
+    if key in _lecturas_sa.AJUSTES:
+        stored = _lecturas_sa.validar_ajuste(key, stored)
+
+    # 29-11-2026 (multitenant §6.1): un identificador que enruta datos hacia una
+    # empresa (dirección de soporte, workspace, tenant, números) no puede ser de otra.
+    from app.services.identificadores_reclamables import comprobar_ajuste
+    comprobar_ajuste(db, key, stored, org_id)
 
     # Capture old value pre-write for the audit trail. Runtime flags are
     # plaintext (no secrets), so is_secret=False always.

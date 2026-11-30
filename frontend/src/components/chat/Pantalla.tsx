@@ -63,7 +63,7 @@ export function GrupoDeChats({ titulo, n, children, plegado, onToggle }: {
     <div className="u-mb-12">
       {onToggle ? (
         <Pulsable type="button" onClick={onToggle} aria-expanded={!plegado} className="chat-section-btn chat-section-btn--toggle">
-          {plegado ? <ChevronRight size={11} aria-hidden="true" /> : <ChevronDown size={11} aria-hidden="true" />}
+          {plegado ? <ChevronRight size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
           {titulo} {n != null && <span className="chat-section-btn__count">({n})</span>}
         </Pulsable>
       ) : (

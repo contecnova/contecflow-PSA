@@ -56,11 +56,11 @@ export function CambioDeContrasenaObligatorio() {
             </PortalField>
             {aviso && <PortalBanner tone="danger" title={aviso} />}
             <div className="pcl-row-5">
-              <PortalButton type="submit" icon={<KeyRound size={13} />} loading={isPending}
+              <PortalButton type="submit" icon={<KeyRound />} loading={isPending}
                 disabled={!form.actual || !form.nueva || !form.repetida}>
                 {traducir('portal_cambio_obligatorio.guardar')}
               </PortalButton>
-              <PortalButton variant="ghost" icon={<LogOut size={13} />} onClick={() => { void sesion?.logout() }}>
+              <PortalButton variant="ghost" icon={<LogOut />} onClick={() => { void sesion?.logout() }}>
                 {traducir('portalclientcontext.cerrar_sesion')}
               </PortalButton>
             </div>

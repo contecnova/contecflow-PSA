@@ -92,11 +92,11 @@ export default function WebhookLogPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Webhook size={18} />}
+        icon={<Webhook />}
         title={t('nav.webhook_log')}
         subtitle={t('webhooks.subtitle')}
         actions={
-          <Button variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetch()}>
+          <Button variant="secondary" icon={<RefreshCw />} onClick={() => refetch()}>
             {t('common.refresh')}
           </Button>
         }
@@ -104,10 +104,10 @@ export default function WebhookLogPage() {
 
       <div className="ds-page">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Webhook size={16} />} label={t('webhook_log_page.kpi_configurados')} value={fmtEntero(webhooks.length)} />
-        <KpiCard icon={<Activity size={16} />} label={t('webhook_log_page.kpi_totales')} value={fmtEntero(total)} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('webhook_log_page.kpi_exitosas')} value={fmtEntero(successCount)} />
-        <KpiCard icon={<XCircle size={16} />} label={t('webhook_log_page.kpi_fallidas')} value={fmtEntero(failCount)} danger={failCount > 0} />
+        <KpiCard icon={<Webhook />} label={t('webhook_log_page.kpi_configurados')} value={fmtEntero(webhooks.length)} />
+        <KpiCard icon={<Activity />} label={t('webhook_log_page.kpi_totales')} value={fmtEntero(total)} />
+        <KpiCard icon={<CheckCircle2 />} label={t('webhook_log_page.kpi_exitosas')} value={fmtEntero(successCount)} />
+        <KpiCard icon={<XCircle />} label={t('webhook_log_page.kpi_fallidas')} value={fmtEntero(failCount)} danger={failCount > 0} />
       </div>
 
       {suspendidos.length > 0 && (
@@ -142,7 +142,7 @@ export default function WebhookLogPage() {
       </div>
 
       {isLoading ? <Spinner /> : logs.length === 0 ? (
-        <EmptyState icon={<Webhook size={28} />} title={t('webhooklog.sin_actividad_webhook')}
+        <EmptyState icon={<Webhook />} title={t('webhooklog.sin_actividad_webhook')}
           description={webhooks.length === 0
             ? t('webhook_log_page.vacio_sin_webhooks')
             : t('webhook_log_page.vacio_sin_llamadas')} />
@@ -195,7 +195,7 @@ export default function WebhookLogPage() {
       {/* Modal de detalle */}
       {selectedLog && (
         <Modal open onClose={() => setSelectedLog(null)}
-          title={t('webhook_log_page.detalle', { nombre: selectedLog.webhook_name || t('webhook_log_page.col_webhook') })} width={640}>
+          title={t('webhook_log_page.detalle', { nombre: selectedLog.webhook_name || t('webhook_log_page.col_webhook') })}>
           <div className="u-stack-14">
             {[
               [t('webhook_log_page.col_fecha'), fmtFechaHora(selectedLog.created_at)],

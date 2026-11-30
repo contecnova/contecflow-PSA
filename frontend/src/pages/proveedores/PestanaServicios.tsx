@@ -15,7 +15,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, FileBarChart, Gauge, Layers, Pencil, Plus, RefreshCw, Square, Upload, X } from 'lucide-react'
-import { Button, Card, Checkbox, EmptyState, IconButton, Input, KpiCard, Modal, Select, Spinner, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Card, Checkbox, EmptyState, IconButton, Input, KpiCard, Modal, PieDeModal, Select, Spinner, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { etiquetaDePersona } from '../../components/ui/MarcaExterno'
@@ -46,7 +46,7 @@ function Filas({ titulo, ayuda, filas, columnas, nueva, onChange }: {
     <div className="u-stack-8">
       <div className="prv-cabecera-item">
         <span className="uiinde-estiloetiqueta">{titulo}</span>
-        <Button size="xs" variant="ghost" icon={<Plus size={13} />} onClick={() => onChange([...filas, { ...nueva }])}>{t('proveedores.anadir')}</Button>
+        <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => onChange([...filas, { ...nueva }])}>{t('proveedores.anadir')}</Button>
       </div>
       {ayuda && <p className="u-text3-xs">{ayuda}</p>}
       {filas.map((f, i) => (
@@ -82,7 +82,7 @@ function FuenteDeMedicionCampos({ fuente, config, unidad, onFuente, onConfig }: 
   const cambiar = (k: keyof ConfigDeMedicion, v: unknown) => { setPrueba(null); onConfig({ ...config, [k]: v }) }
   const habilitada = admiteMedicion(unidad)
   return (
-    <div className="u-stack-8 prv-bloque">
+    <div className="ds-card ds-card--inset">
       <span className="uiinde-estiloetiqueta">{t('proveedores.medicion')}</span>
       <p className="u-text3-xs">{t('proveedores.medicion_d')}</p>
       <Select label={t('proveedores.fuente_de_medicion')} value={habilitada ? fuente : 'manual'} placeholder={false} disabled={!habilitada}
@@ -123,7 +123,7 @@ function FuenteDeMedicionCampos({ fuente, config, unidad, onFuente, onConfig }: 
             onChange={e => cambiar('aggregation', e.target.value)} options={AGREGACIONES.map(x => ({ value: x, label: etiquetaDe(t, 'agregacion_', x) }))} />
         </div>
         <div className="u-row-center-8">
-          <Button size="xs" variant="secondary" icon={<Gauge size={13} />} loading={probar.isPending} onClick={() => probar.mutate()}>{t('proveedores.medicion_probar')}</Button>
+          <Button size="sm" variant="secondary" icon={<Gauge />} loading={probar.isPending} onClick={() => probar.mutate()}>{t('proveedores.medicion_probar')}</Button>
           {prueba && (
             <span className="u-text2-sm">
               {t('proveedores.medicion_contaria', { n: fmtNumber(prueba.quantity, 0) })}
@@ -169,20 +169,20 @@ function ImportarRecuentos({ sub, servicios, onClose }: { sub: Subcontratista; s
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('proveedores.importar_recuentos')} onClose={onClose} width={620}>
+    <Modal open title={t('proveedores.importar_recuentos')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.importar_recuentos_d')}</p>
-        {externos.length === 0 ? <p className="u-text3-xs">{t('proveedores.sin_servicios_externos')}</p> : (
+        {externos.length === 0 ? <EmptyState compacto title={t('proveedores.sin_servicios_externos')} /> : (
           <p className="u-text3-xs">{t('proveedores.servicios_externos_n', { lista: externos.map(s => s.name).join(', ') })}</p>
         )}
         <Textarea label={t('proveedores.recuentos')} id="prv-recuentos" value={pegado} onChange={e => setPegado(e.target.value)} placeholder={'service;2026-11-30;250;SIEM'} />
-        {malas.length > 0 && <div className="prv-aviso prv-aviso--peligro">{t('proveedores.lineas_no_validas', { lineas: malas.join(', ') })}</div>}
-        <div className="u-actions-8">
+        {malas.length > 0 && <Aviso tono="peligro">{t('proveedores.lineas_no_validas', { lineas: malas.join(', ') })}</Aviso>}
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Upload size={14} />} disabled={!filas.length || importar.isPending} loading={importar.isPending} onClick={() => importar.mutate()}>
+          <Button icon={<Upload />} disabled={!filas.length || importar.isPending} loading={importar.isPending} onClick={() => importar.mutate()}>
             {t('proveedores.importar_n', { n: filas.length })}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -242,7 +242,7 @@ function FormularioDeServicio({ sub, servicio, onClose }: { sub: Subcontratista;
   })
 
   return (
-    <Modal open title={s ? t('proveedores.editar_servicio') : t('proveedores.nuevo_servicio')} onClose={onClose} width={720}>
+    <Modal open title={s ? t('proveedores.editar_servicio') : t('proveedores.nuevo_servicio')} onClose={onClose} size="lg">
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Select label={t('proveedores.tipo_de_servicio')} required value={f.service_type} onChange={set('service_type')} error={campos.de('service_type')} placeholder={t('proveedores.elegir')} options={tipos.opciones} />
@@ -282,10 +282,10 @@ function FormularioDeServicio({ sub, servicio, onClose }: { sub: Subcontratista;
           columnas={[{ k: 'below_pct', etiqueta: t('proveedores.por_debajo_pct'), tipo: 'number' }, { k: 'credit_pct', etiqueta: t('proveedores.credito_pct'), tipo: 'number' }]} />
         <Filas titulo={t('proveedores.bonus')} ayuda={t('proveedores.bonus_d')} filas={bonus} onChange={setBonus} nueva={{ above_pct: '', bonus_pct: '' }}
           columnas={[{ k: 'above_pct', etiqueta: t('proveedores.por_encima_pct'), tipo: 'number' }, { k: 'bonus_pct', etiqueta: t('proveedores.bonus_pct'), tipo: 'number' }]} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.name.trim() || !f.service_type || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -304,7 +304,7 @@ function SlaDelPeriodo({ servicio, onClose }: { servicio: ServicioDeProveedor; o
   })
   const pct = (v: number | null | undefined) => (v == null ? '—' : `${fmtNumber(v, 1)}%`)
   return (
-    <Modal open title={t('proveedores.sla_del_periodo')} subtitle={servicio.name} onClose={onClose} width={620}>
+    <Modal open title={t('proveedores.sla_del_periodo')} subtitle={servicio.name} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />
@@ -313,8 +313,8 @@ function SlaDelPeriodo({ servicio, onClose }: { servicio: ServicioDeProveedor; o
         {isLoading ? <Spinner /> : data && (
           <>
             <div className="ds-grid-stats">
-              <KpiCard icon={<Activity size={16} />} label={t('proveedores.tickets_resueltos')} value={`${data.tickets_resolved} / ${data.tickets_total}`} />
-              <KpiCard icon={<Gauge size={16} />} label={t('proveedores.cumplimiento_sla')} value={pct(data.compliance_pct)}
+              <KpiCard icon={<Activity />} label={t('proveedores.tickets_resueltos')} value={`${data.tickets_resolved} / ${data.tickets_total}`} />
+              <KpiCard icon={<Gauge />} label={t('proveedores.cumplimiento_sla')} value={pct(data.compliance_pct)}
                 sub={data.target_pct != null ? t('proveedores.objetivo_n', { pct: fmtNumber(data.target_pct, 1) }) : undefined}
                 danger={data.met === false} />
               <KpiCard label={t('proveedores.respuesta_en_plazo')} value={pct(data.response_met_pct)} sub={t('proveedores.incumplimientos_n', { n: data.breaches_response })} />
@@ -364,17 +364,17 @@ export default function PestanaServicios({ sub }: { sub: Subcontratista }) {
       {gestionar && (
         <div className="sub-toolbar-end">
           {servicios.some(s => s.metering_source === 'external') && (
-            <Button size="sm" variant="secondary" icon={<Upload size={14} />} onClick={() => setImportando(true)}>{t('proveedores.importar_recuentos')}</Button>
+            <Button size="sm" variant="secondary" icon={<Upload />} onClick={() => setImportando(true)}>{t('proveedores.importar_recuentos')}</Button>
           )}
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_servicio')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_servicio')}</Button>
         </div>
       )}
       {servicios.length === 0 ? (
-        <EmptyState icon={<Layers size={28} />} title={t('proveedores.sin_servicios')} description={t('proveedores.sin_servicios_d')} />
+        <EmptyState icon={<Layers />} title={t('proveedores.sin_servicios')} description={t('proveedores.sin_servicios_d')} />
       ) : (
         <div className="u-stack-8">
           {servicios.map(s => (
-            <Card key={s.id} className="sub-item">
+            <Card tamano="compacto" key={s.id} className="sub-item">
               <div className="prv-cabecera-item">
                 <div className="u-min0">
                   <div className="u-row-center-8">
@@ -401,20 +401,20 @@ export default function PestanaServicios({ sub }: { sub: Subcontratista }) {
                         t('proveedores.medido_con', { fuente: etiquetaDe(t, 'fuente_', s.metering_source) }),
                         s.metering_last_quantity != null && t('proveedores.ultimo_recuento', { n: fmtNumber(s.metering_last_quantity, 0), fecha: fmtDate(s.metering_last_at) }),
                       ].filter(Boolean).join(' · ')}
-                      {s.metering_last_error && <div className="prv-aviso prv-aviso--peligro">{t('proveedores.medicion_error', { error: s.metering_last_error })}</div>}
+                      {s.metering_last_error && <Aviso tono="peligro">{t('proveedores.medicion_error', { error: s.metering_last_error })}</Aviso>}
                     </div>
                   )}
                 </div>
                 <div className="u-row-6">
-                  <Button size="xs" variant="secondary" icon={<Gauge size={13} />} onClick={() => setSla(s)}>{t('proveedores.ver_sla')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Gauge />} onClick={() => setSla(s)}>{t('proveedores.ver_sla')}</Button>
                   {gestionar && s.metering_source === 'cmdb' && s.status === 'active' && (
-                    <Button size="xs" variant="secondary" icon={<RefreshCw size={13} />} loading={medir.isPending && medir.variables === s.id}
+                    <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={medir.isPending && medir.variables === s.id}
                       onClick={() => medir.mutate(s.id)}>{t('proveedores.medir_ahora')}</Button>
                   )}
-                  {gestionar && <Button size="xs" variant="secondary" icon={<FileBarChart size={13} />} onClick={() => setInforme(s)}>{t('proveedores.informe')}</Button>}
-                  {gestionar && <Button size="xs" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditando(s)}>{t('subcontractors.edit')}</Button>}
+                  {gestionar && <Button size="sm" variant="secondary" icon={<FileBarChart />} onClick={() => setInforme(s)}>{t('proveedores.informe')}</Button>}
+                  {gestionar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(s)}>{t('subcontractors.edit')}</Button>}
                   {gestionar && s.status !== 'ended' && (
-                    <Button size="xs" variant="ghost" className="sub-borrar" icon={<Square size={13} />}
+                    <Button size="sm" variant="ghost" className="sub-borrar" icon={<Square />}
                       onClick={() => openConfirmGlobal({ message: t('proveedores.terminar_servicio_confirmar', { nombre: s.name }), danger: true, onConfirm: () => terminar.mutate(s.id) })}>
                       {t('proveedores.terminar')}
                     </Button>

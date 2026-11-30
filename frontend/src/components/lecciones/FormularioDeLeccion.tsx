@@ -87,7 +87,7 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
   const listo = form.titulo.trim() && form.que_paso.trim() && form.recomendacion.trim() && form.categoria
 
   return (
-    <Modal open onClose={onClose} size="xl" title={leccion ? `${leccion.codigo} — ${t('lec.editar')}` : t('lec.nueva')}
+    <Modal open onClose={onClose} size="lg" title={leccion ? `${leccion.codigo} — ${t('lec.editar')}` : t('lec.nueva')}
       subtitle={origen ? (borrador.data?.origen_ref ?? '…') : leccion?.origen_ref ?? undefined}>
       {origen && borrador.isLoading ? <Spinner /> : borrador.isError ? (
         <div role="alert" className="fodele-txt-1">{extractErr(borrador.error, GENERIC_ERROR_FALLBACK)}</div>
@@ -96,7 +96,7 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
           <div className="u-stack-12">
             {borrador.data && (
               <div className={`fodele-row-2 ${borrador.data.ia ? 'formulario-de-leccion-m3' : 'formulario-de-leccion-m4'}`}>
-                <Sparkles size={13} />{borrador.data.ia ? t('lec.propuesta_ia') : (borrador.data.aviso || t('lec.propuesta_hechos'))}
+                <Sparkles size={14} />{borrador.data.ia ? t('lec.propuesta_ia') : (borrador.data.aviso || t('lec.propuesta_hechos'))}
               </div>
             )}
             <Input label={t('lec.titulo')} aria-label={t('lec.titulo')} value={form.titulo} onChange={set('titulo')} maxLength={300} />

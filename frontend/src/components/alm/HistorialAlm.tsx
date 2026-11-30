@@ -40,7 +40,7 @@ export default function HistorialAlm({ filtro, vacio }: { filtro: Record<string,
   })
   if (isLoading) return <Spinner />
   const filas = data?.items ?? []
-  if (!filas.length) return <EmptyState svgIcon={<History size={28} />} title={vacio ?? t('alm.history_empty')} />
+  if (!filas.length) return <EmptyState svgIcon={<History />} title={vacio ?? t('alm.history_empty')} />
   const paginas = Math.max(1, Math.ceil((data?.total ?? 0) / POR_PAGINA))
   return (
     <div className="almf-bloque">

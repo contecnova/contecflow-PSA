@@ -11,12 +11,13 @@ import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useEffect, useRef, useState, useId } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useToast } from '../context/ToastContext'
 import { useDocCollab } from '../hooks/useDocCollab'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { nexusAgentApi, wikiApi } from '../services/api'
 import type { VisibilidadDeWiki, WikiBloque, WikiEspacio, WikiEtiqueta, WikiPagina, WikiPaginaEnArbol, WikiResultadoDeBusqueda } from '../services/api/tipos-alm'
-import { Buscador, Button, Spinner, EmptyState, IconButton, Modal, StatusBadge, Tabs, useDialogo, Select, Pulsable, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Buscador, Button, Spinner, EmptyState, IconButton, Modal, PieDeModal, StatusBadge, Tabs, useDialogo, Select, Pulsable, Segmentado, Checkbox, useErroresDeCampo, Input, Textarea, Cargando } from '../components/ui'
 import { useListaDeProyectos } from '../hooks/useListas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -187,7 +188,7 @@ function BlockEditor({ blocks, onChange }: { blocks: Block[]; onChange: (b: Bloc
         </div>
       ))}
       <div className="wk-add-block">
-        <Button size="sm" variant="secondary" icon={<Plus size={13} />} onClick={()=>add(blocks.length-1)}>
+        <Button size="sm" variant="secondary" icon={<Plus />} onClick={()=>add(blocks.length-1)}>
           {traducir('wiki.anadir_bloque')}
         </Button>
       </div>
@@ -282,7 +283,7 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
                     if(!title){ const n = traducir(tpl.nameKey); setTitle(n); setSlug(autoSlug(n)) }
                     setTplStep(false)
                   }}
-                  className="wk-template">
+                  className="ds-card ds-card--inset wk-template">
                   <tpl.icon size={15} aria-hidden="true" /> {traducir(tpl.nameKey)}
                 </Pulsable>
               ))}
@@ -292,7 +293,7 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
         )}
         {!tplStep && <>
           {isEdit && (
-            <div className={`wk-collab${collabConnected ? ' wk-collab--on' : ''}`} role="status">
+            <div className={`ds-card ds-card--inset wk-collab${collabConnected ? ' wk-collab--on' : ''}`} role="status">
               <span className="wk-collab-dot" aria-hidden="true" />
               <span className="wk-collab-text">
                 {collabConnected ? traducir('wiki.colaboracion_activa', { n: collabPeers }) : traducir('wiki.reconectando_colaboracion')}
@@ -307,27 +308,23 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
           </div>
           <div>
             <div id={`${idCampo}-contenido-et`} className="wk-label">{traducir('wiki.content')}</div>
-            <div role="group" aria-labelledby={`${idCampo}-contenido-et`} className="wk-content-box">
+            <div role="group" aria-labelledby={`${idCampo}-contenido-et`} className="ds-card wk-content-box">
               <BlockEditor blocks={blocks} onChange={setBlocks}/>
             </div>
           </div>
           <div>
             <div id={`${idCampo}-visibilidad-et`} className="wk-label">{traducir('wiki.visibility')}</div>
-            <div className="u-row-8" role="group" aria-labelledby={`${idCampo}-visibilidad-et`}>
-              {VIS_OPTS.map(o=>(
-                <Pulsable key={o.value} type="button" onClick={()=>setVisibility(o.value)} aria-pressed={visibility===o.value}
-                  className={`wk-vis-btn${visibility===o.value ? ' wk-vis-btn--active' : ''}`}>
-                  {o.label}
-                </Pulsable>
-              ))}
-            </div>
+            {/* Paso 4 (24-11-2026): selector del kit (antes botones propios wk-vis-btn). */}
+            <Segmentado aria-label={traducir('wiki.visibility')} valor={visibility}
+              onChange={v => setVisibility(v as VisibilidadDeWiki)}
+              opciones={VIS_OPTS.map(o => ({ valor: o.value, etiqueta: o.label }))} />
           </div>
-          <div className="wk-actions">
+          <PieDeModal>
             <Button variant="secondary" onClick={onClose}>{traducir('wiki.cancelar')}</Button>
             <Button onClick={()=>mutate({title,slug,content:blocks,parent_id:isEdit?editPage!.parent_id:parentId,sort_order:isEdit?(editPage!.sort_order ?? 0):0,is_published:isEdit?editPage!.is_published:true})} disabled={isPending||!title||!slug} loading={isPending}>
               {isPending?traducir('wiki.guardando'):(isEdit?traducir('wiki.guardar'):traducir('wiki.crear_pagina'))}
             </Button>
-          </div>
+          </PieDeModal>
         </>}
       </div>
     </Modal>
@@ -347,13 +344,13 @@ function PageTree({ pages, selectedId, onSelect, onNew, level=0 }: { pages: Wiki
             onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => onSelect(p)) }}
             className={`wk-tree-item${selectedId===p.id ? ' wk-tree-item--active' : ''}`}
             style={{ '--wk-level': level } as CSSProperties}>
-            <FileText size={13} aria-hidden="true" className="wk-tree-icon" />
+            <FileText size={14} aria-hidden="true" className="wk-tree-icon" />
             <span className="wk-tree-title">{p.title}</span>
             {p.visibility === 'portal' && <span title={traducir('wiki.visible_portal')} aria-label={traducir('wiki.visible_portal')} className="wk-vis-icon"><Building2 size={12} aria-hidden="true" /></span>}
             {p.visibility === 'public' && <span title={traducir('wiki.visible_publico')} aria-label={traducir('wiki.visible_publico')} className="wk-vis-icon wk-vis-icon--public"><Globe size={12} aria-hidden="true" /></span>}
             <IconButton type="button" onClick={e=>{e.stopPropagation();onNew(p.id)}}
               ariaLabel={traducir('wiki.nueva_subpagina_de', { titulo: p.title })} title={traducir('wiki.nueva_subpagina')}
-              className="wk-tree-add"><Plus size={13} aria-hidden="true" /></IconButton>
+              className="wk-tree-add"><Plus size={14} aria-hidden="true" /></IconButton>
           </div>
           {(p.children?.length ?? 0)>0 && <PageTree pages={p.children || []} selectedId={selectedId} onSelect={onSelect} onNew={onNew} level={level+1}/>}
         </div>
@@ -424,11 +421,11 @@ function WikiTagsInline() {
           <option value="">{traducir('wiki.seleccionar_espacio')}</option>
           {spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
-        {space && <Button icon={<Plus size={14} />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>}
+        {space && <Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>}
       </div>
 
       {showForm && (
-        <div className="wk-panel wk-tag-form">
+        <div className="ds-card wk-panel wk-tag-form">
           <div className="wk-tag-form-title">{editing ? traducir('wiki.editar_etiqueta') : traducir('wiki.nueva_etiqueta_titulo')}</div>
           <div className="wk-tag-form-row">
             <div className="wk-tag-form-name">
@@ -455,13 +452,13 @@ function WikiTagsInline() {
       )}
 
       {!space ? (
-        <EmptyState icon={<Tag size={28} />} title={traducir('wiki.selecciona_un_espacio')}
+        <EmptyState icon={<Tag />} title={traducir('wiki.selecciona_un_espacio')}
           description={traducir('wiki.selecciona_un_espacio_wiki_para_ver_sus')} />
-      ) : isLoading ? <div className="wk-center-pad"><Spinner /></div>
+      ) : isLoading ? <Cargando />
       : tags.length === 0 ? (
-        <EmptyState icon={<Tag size={28} />} title={traducir('wiki.sin_etiquetas_en_este_espacio')}
+        <EmptyState icon={<Tag />} title={traducir('wiki.sin_etiquetas_en_este_espacio')}
           description={traducir('wiki.sin_etiquetas_desc')}
-          action={<Button icon={<Plus size={14} />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>} />
+          action={<Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>} />
       ) : (
         <div className="u-wrap-10">
           {tags.map(tag=>(
@@ -470,9 +467,9 @@ function WikiTagsInline() {
               <span className="u-text1-base-600">{tag.name}</span>
               <span className="u-text2-xs">{tag.page_count} {traducir('wiki.paginas')}</span>
               <IconButton variante="caja" onClick={()=>{setEditing(tag);setForm({name:tag.name||'',color:tag.color||'var(--accent)'});setShowForm(true)}}
-                ariaLabel={traducir('wiki.editar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.editar_etiqueta')}><Pencil size={13} /></IconButton>
+                ariaLabel={traducir('wiki.editar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.editar_etiqueta')}><Pencil /></IconButton>
               <IconButton variante="caja" tono="peligro" onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_etiqueta'), onConfirm: () => del(tag.id), danger: true }) }}
-                ariaLabel={traducir('wiki.eliminar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.eliminar_etiqueta')}><Trash2 size={13} /></IconButton>
+                ariaLabel={traducir('wiki.eliminar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.eliminar_etiqueta')}><Trash2 /></IconButton>
             </div>
           ))}
         </div>
@@ -544,6 +541,23 @@ export default function WikiPage() {
     catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
   }
 
+  // `?page=<id>` abre esa página (citas del índice de conocimiento, F4 del gestor documental) y su espacio.
+  const [params] = useSearchParams()
+  const paginaPedida = params.get('page')
+  useEffect(() => {
+    if (!paginaPedida) return
+    let viva = true
+    wikiApi.getPage(paginaPedida)
+      .then(r => { if (viva) { setWikiMode('wiki'); setPage(r.data) } })
+      .catch((e: unknown) => { if (viva) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) })
+    return () => { viva = false }
+  }, [paginaPedida, toast])
+  useEffect(() => {
+    if (!page || space?.id === page.space_id) return
+    const suyo = spaces.find(x => x.id === page.space_id)
+    if (suyo) setSpace(suyo)
+  }, [page, space?.id, spaces])
+
   const doSearch = async () => {
     if(!searchQ.trim()) return
     const r = await wikiApi.search(searchQ, space?.id)
@@ -554,8 +568,8 @@ export default function WikiPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<BookOpen size={18} />} title={t('nav.wiki')} subtitle={t('wiki.subtitle')}
-        actions={wikiMode==='wiki' ? <Button icon={<Plus size={14} />} onClick={()=>setSpaceModal(true)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
+      <PageHeader icon={<BookOpen />} title={t('nav.wiki')} subtitle={t('wiki.subtitle')}
+        actions={wikiMode==='wiki' ? <Button icon={<Plus />} onClick={()=>setSpaceModal(true)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
         showListExport={false}/>
 
       <div className="ds-page">
@@ -570,15 +584,15 @@ export default function WikiPage() {
         <Buscador value={searchQ} onChange={v => {setSearchQ(v);if(!v)setSearchRes(null)}}
           onKeyDown={e=>{ if (e.key==='Enter') doSearch() }}
           placeholder={traducir('wiki.buscar_placeholder')} aria-label={traducir('wiki.buscar_placeholder')} inputClassName="wk-input wk-input--search"/>
-        <Button variant="secondary" icon={<Search size={14} />} onClick={doSearch}>{traducir('wiki.buscar')}</Button>
+        <Button variant="secondary" icon={<Search />} onClick={doSearch}>{traducir('wiki.buscar')}</Button>
         {searchRes&&<IconButton onClick={()=>{setSearchRes(null);setSearchQ('')}} ariaLabel={traducir('wiki.limpiar_busqueda')}><X size={14} /></IconButton>}
       </div>}
 
       {searchRes&&(
-        <div className="wk-panel wk-panel--results">
+        <div className="ds-card wk-panel wk-panel--results">
           <div className="wk-results-title">{searchRes.length} {traducir('wiki.resultados_para')}{searchQ}&quot;</div>
           {searchRes.length===0
-            ? <EmptyState icon={<SearchX size={28} />} title={traducir('wiki.sin_resultados')} description={traducir('wiki.sin_resultados_desc')}/>
+            ? <EmptyState icon={<SearchX />} title={traducir('wiki.sin_resultados')} description={traducir('wiki.sin_resultados_desc')}/>
             : searchRes.map(p=>(
               <div key={p.id} onClick={()=>openPage(p)}
                 role="button"
@@ -595,10 +609,10 @@ export default function WikiPage() {
 
       {wikiMode === 'wiki' && <div className="wk-layout">
         <div className="u-stack-12">
-          <div className="wk-panel wk-panel--side">
+          <div className="ds-card wk-panel ds-card--compacto wk-panel--side">
             <div className="wk-side-title">{traducir('wiki.espacios')}</div>
             {lSpaces?<Spinner/>:spaces.length===0
-              ?<EmptyState icon={<FolderOpen size={28} />} title={traducir('wiki.sin_espacios_aun')} description={traducir('wiki.sin_espacios_desc')}/>
+              ?<EmptyState icon={<FolderOpen />} title={traducir('wiki.sin_espacios_aun')} description={traducir('wiki.sin_espacios_desc')}/>
               :spaces.map(s=>(
                 <div key={s.id} onClick={()=>{setSpace(s);setPage(null)}}
                   role="button"
@@ -606,51 +620,49 @@ export default function WikiPage() {
                   aria-pressed={space?.id===s.id}
                   onKeyDown={e => onKeyboardActivate(e, () => { setSpace(s); setPage(null) })}
                   className={`wk-space${space?.id===s.id ? ' wk-space--active' : ''}`}>
-                  <div className="wk-space-name"><Folder size={13} aria-hidden="true" /> <span className="wk-space-label">{s.name}</span></div>
+                  <div className="wk-space-name"><Folder size={14} aria-hidden="true" /> <span className="wk-space-label">{s.name}</span></div>
                   <div className="u-text3-xs">{s.page_count} {traducir('wiki.paginas')}</div>
                 </div>
               ))
             }
           </div>
           {space&&(
-            <div className="wk-panel wk-panel--side">
+            <div className="ds-card wk-panel ds-card--compacto wk-panel--side">
               <div className="wk-side-head">
                 <div className="wk-side-title">{traducir('wiki.paginas_2')}</div>
                 <IconButton onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}
                   ariaLabel={traducir('wiki.nueva_pagina')} title={traducir('wiki.nueva_pagina')}><Plus size={14} /></IconButton>
               </div>
               {lPages?<Spinner/>:pages.length===0
-                ?<p className="wk-side-empty">{traducir('wiki.no_pages')}</p>
-                :<PageTree pages={pages} selectedId={page?.id} onSelect={openPage}
+                ?<EmptyState compacto title={traducir('wiki.no_pages')} /> :<PageTree pages={pages} selectedId={page?.id} onSelect={openPage}
                     onNew={pid=>{setParentId(pid);setEditPage(null);setPageModal(true)}}/>
               }
             </div>
           )}
         </div>
 
-        <div className="wk-panel">
+        <div className="ds-card wk-panel">
           {!space
-            ? <EmptyState icon={<BookOpen size={28} />} title={traducir('wiki.selecciona_un_espacio')} description={traducir('wiki.selecciona_espacio_desc')}/>
+            ? <EmptyState icon={<BookOpen />} title={traducir('wiki.selecciona_un_espacio')} description={traducir('wiki.selecciona_espacio_desc')}/>
             : !page
-              ? <EmptyState icon={<FileText size={28} />} title={space.name}
+              ? <EmptyState icon={<FileText />} title={space.name}
                   description={space.description||traducir('wiki.sin_descripcion')}
-                  action={<Button icon={<Plus size={14} />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button>} />
+                  action={<Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button>} />
               : <div>
                   <div className="wk-page-head">
-                    <h1 className="wk-page-title">{page.title}</h1>
+                    <h2 className="wk-page-title">{page.title}</h2>
                     <div className="wk-page-actions">
                       <CollabIndicator docId={page.id} />
-                      <Button variant="secondary" icon={<Pencil size={14} />} onClick={()=>{setEditPage(page);setPageModal(true)}}>{traducir('wiki.editar')}</Button>
-                      <Button variant="secondary" icon={<Play size={14} />} onClick={()=>setPresentMode(true)}>{traducir('wiki.presentar')}</Button>
-                      <Button variant="secondary" icon={<History size={14} />} onClick={()=>setShowHistory(true)}>{traducir('wiki.historial')}</Button>
+                      <Button variant="secondary" icon={<Pencil />} onClick={()=>{setEditPage(page);setPageModal(true)}}>{traducir('wiki.editar')}</Button>
+                      <Button variant="secondary" icon={<Play />} onClick={()=>setPresentMode(true)}>{traducir('wiki.presentar')}</Button>
+                      <Button variant="secondary" icon={<History />} onClick={()=>setShowHistory(true)}>{traducir('wiki.historial')}</Button>
                       <IconButton variante="caja" tono="peligro" onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_pagina', { titulo: page.title }), onConfirm: () => deletePage(page.id), danger: true }) }}
-                        ariaLabel={traducir('wiki.delete_page')}><Trash2 size={15} /></IconButton>
+                        ariaLabel={traducir('wiki.delete_page')}><Trash2 /></IconButton>
                     </div>
                   </div>
                   <div className="wk-page-body">
                     {(page.content||[]).length===0
-                      ?<p className="wk-page-empty">{traducir('wiki.pagina_vacia_pulsa_editar_para_anadir_contenido')}</p>
-                      :renderBlocks(Array.isArray(page.content)?page.content:[], traducir)
+                      ?<EmptyState compacto title={traducir('wiki.pagina_vacia_pulsa_editar_para_anadir_contenido')} /> :renderBlocks(Array.isArray(page.content)?page.content:[], traducir)
                     }
                   </div>
                   <div className="wk-page-meta">
@@ -672,12 +684,12 @@ export default function WikiPage() {
                 <option value="">{traducir('wiki.sin_proyecto')}</option>
                 {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
-            <div className="wk-actions">
+            <PieDeModal>
               <Button variant="secondary" onClick={()=>setSpaceModal(false)}>{traducir('wiki.cancelar')}</Button>
               <Button onClick={()=>createSpace(spaceForm)} disabled={cSpace||!spaceForm.name||!spaceForm.slug} loading={cSpace}>
                 {cSpace?traducir('wiki.creando'):traducir('wiki.crear_espacio')}
               </Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -688,9 +700,9 @@ export default function WikiPage() {
             <div className="wk-history-intro">
               {traducir('wiki.cada_vez_que_guardas_una_pagina_se')}
             </div>
-            {lVer && <div className="wk-history-msg" role="status" aria-label={traducir('wiki.cargando_versiones')}><Spinner /></div>}
+            {lVer && <Cargando compacto />}
             {!lVer && versions.length===0 && (
-              <EmptyState icon={<History size={28} />} title={traducir('wiki.sin_versiones_registradas')} description={traducir('wiki.sin_versiones_desc')} />
+              <EmptyState icon={<History />} title={traducir('wiki.sin_versiones_registradas')} description={traducir('wiki.sin_versiones_desc')} />
             )}
             {!lVer && versions.map((v,i)=>(
               <div key={v.id} className="wk-version">
@@ -705,7 +717,7 @@ export default function WikiPage() {
                 </div>
                 {i===0
                   ? <StatusBadge kind="accent" caps={false}>{traducir('wiki.actual')}</StatusBadge>
-                  : <Button size="sm" variant="secondary" icon={<RotateCcw size={13} />} loading={restoring}
+                  : <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={restoring}
                       onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_restaurar', { version: v.version_num }), onConfirm: () => restoreVersion(v.version_num), danger: true }) }}>
                       {traducir('wiki.restaurar')}
                     </Button>
@@ -729,7 +741,7 @@ export default function WikiPage() {
         <div ref={presentRef} role="dialog" aria-modal="true" aria-label={page.title} tabIndex={-1} className="wk-present">
           <div className="wk-present-bar">
             <div className="wk-present-name">{page.title}</div>
-            <Button variant="secondary" icon={<X size={14} />} onClick={() => setPresentMode(false)}>
+            <Button variant="secondary" icon={<X />} onClick={() => setPresentMode(false)}>
               {traducir('wiki.salir_presentacion')}
             </Button>
           </div>

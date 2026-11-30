@@ -18,7 +18,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { FileText, Lock, Plus, ShieldAlert, Tag, Trash2, UserMinus } from 'lucide-react'
 import {
-  Button, FormField, IconButton, Input, Modal, Section, Select, Spinner, Switch, Textarea, UserSelect,
+  Button, FormField, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, Switch, Textarea, UserSelect,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -58,7 +58,7 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
     onError: e => toast.error(extractErr(e)),
   })
   return (
-    <Modal open onClose={onClose} title={nueva ? t('cuaderno.nueva_plantilla') : t('cuaderno.editar_plantilla')} size="xl">
+    <Modal open onClose={onClose} title={nueva ? t('cuaderno.nueva_plantilla') : t('cuaderno.editar_plantilla')} size="lg">
       <div className="cdn-form">
         <div className="cdn-form__fila">
           <Input label={t('cuaderno.plantilla_clave')} value={clave} onChange={e => setClave(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
@@ -70,10 +70,10 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
         <FormField label={t('cuaderno.plantilla_contenido')}>
           <div><EditorDePlantilla inicial={plantilla?.content} onCambio={setContenido} /></div>
         </FormField>
-        <div className="cdn-form__acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} disabled={!/^[a-z][a-z0-9_]{0,59}$/.test(clave) || !nombre.trim()} loading={guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -104,7 +104,7 @@ function AccesoExcepcional() {
       <div className="cdn-form__acciones">
         <Select suelto tamano="sm" value={formato} onChange={e => setFormato(e.target.value as 'md' | 'pdf')} placeholder={false} aria-label={t('cuaderno.formato')}
           options={[{ value: 'md', label: 'Markdown' }, { value: 'pdf', label: 'PDF' }]} />
-        <Button variant="danger" icon={<Lock size={14} />} disabled={!persona || (!bloqueo && !rgpd) || justificacion.trim().length < 10} loading={pedir.isPending}
+        <Button variant="danger" icon={<Lock />} disabled={!persona || (!bloqueo && !rgpd) || justificacion.trim().length < 10} loading={pedir.isPending}
           onClick={async () => { if (await confirmar({ message: t('cuaderno.excepcional_confirmar'), danger: true })) pedir.mutate() }}>
           {t('cuaderno.excepcional_pedir')}
         </Button>
@@ -138,7 +138,7 @@ export default function ConfigCuaderno() {
 
   return (
     <div className="cdn-config">
-      <Section title={<span className="cdn-seccion"><UserMinus size={15} />{t('cuaderno.config_general')}</span>} subtitle={t('cuaderno.config_general_d')}>
+      <Section title={<span className="cdn-seccion"><UserMinus size={16} />{t('cuaderno.config_general')}</span>} subtitle={t('cuaderno.config_general_d')}>
         <div className="cdn-form">
           <div className="cdn-form__fila">
             <Select label={t('cuaderno.config_baja')} value={b.offboarding} placeholder={false}
@@ -156,8 +156,8 @@ export default function ConfigCuaderno() {
         </div>
       </Section>
 
-      <Section title={<span className="cdn-seccion"><Tag size={15} />{t('cuaderno.config_etiquetas')}</span>} subtitle={t('cuaderno.config_etiquetas_d')}
-        actions={<Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setB({ ...b, tags: [...b.tags, { key: `tag_${b.tags.length + 1}`, label: '', color: 'gray', icon: 'bookmark' }] })}>{t('cuaderno.anadir_etiqueta')}</Button>}>
+      <Section title={<span className="cdn-seccion"><Tag size={16} />{t('cuaderno.config_etiquetas')}</span>} subtitle={t('cuaderno.config_etiquetas_d')}
+        actions={<Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setB({ ...b, tags: [...b.tags, { key: `tag_${b.tags.length + 1}`, label: '', color: 'gray', icon: 'bookmark' }] })}>{t('cuaderno.anadir_etiqueta')}</Button>}>
         <ul className="cdn-lista">
           {b.tags.map((e, i) => (
             <li key={i} className="cdn-lista__fila cdn-config__etiqueta">
@@ -177,8 +177,8 @@ export default function ConfigCuaderno() {
         <Button onClick={() => guardar.mutate(b)} loading={guardar.isPending}>{t('common.save')}</Button>
       </div>
 
-      <Section title={<span className="cdn-seccion"><FileText size={15} />{t('cuaderno.config_plantillas')}</span>} subtitle={t('cuaderno.config_plantillas_d')}
-        actions={<Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('cuaderno.nueva_plantilla')}</Button>}>
+      <Section title={<span className="cdn-seccion"><FileText size={16} />{t('cuaderno.config_plantillas')}</span>} subtitle={t('cuaderno.config_plantillas_d')}
+        actions={<Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setEditando('nueva')}>{t('cuaderno.nueva_plantilla')}</Button>}>
         <ul className="cdn-lista">
           {plantillas.map(p => (
             <li key={p.key} className="cdn-lista__fila">
@@ -197,7 +197,7 @@ export default function ConfigCuaderno() {
       </Section>
 
       {puede('cuaderno.acceso_excepcional') && (
-        <Section title={<span className="cdn-seccion"><ShieldAlert size={15} />{t('cuaderno.excepcional')}</span>} subtitle={t('cuaderno.excepcional_d')}>
+        <Section title={<span className="cdn-seccion"><ShieldAlert size={16} />{t('cuaderno.excepcional')}</span>} subtitle={t('cuaderno.excepcional_d')}>
           <AccesoExcepcional />
         </Section>
       )}

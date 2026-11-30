@@ -6,8 +6,8 @@
 .orgs-nota {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--accent-muted);
   border: 1px solid var(--accent-border);
@@ -15,12 +15,12 @@
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.orgs-nota svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.orgs-nota svg { color: var(--accent); flex-shrink: 0; margin-top: var(--space-0-5); }
 
 .orgs-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 .orgs-layout--detalle { grid-template-columns: minmax(0, 1fr) 380px; }
@@ -39,14 +39,14 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px 16px;
+  gap: var(--space-3) var(--space-4);
 }
 .orgs-item__cab {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin-bottom: 4px;
+  gap: var(--space-1-5) var(--space-3);
+  margin-bottom: var(--space-1);
 }
 .orgs-item__nombre {
   font-size: var(--text-md);
@@ -62,8 +62,8 @@
 .orgs-item__uso {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 4px;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-1);
   font-size: var(--text-sm);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -72,12 +72,12 @@
 .orgs-item__motivo {
   font-size: var(--text-sm);
   color: var(--danger);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .orgs-item__acciones {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   flex-shrink: 0;
 }
 .orgs-item__fecha {
@@ -94,37 +94,34 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 .orgs-detalle__acciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .orgs-detalle__aviso {
   font-size: var(--text-sm);
   color: var(--danger);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .orgs-datos {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
 }
 .orgs-dato {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  display: block;
   min-width: 0;
 }
 .orgs-dato dt {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 .orgs-dato dd {
   margin: 0;
@@ -137,8 +134,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .orgs-detalle__subtitulo {
   font-size: var(--text-base);
@@ -153,8 +150,8 @@
 .orgs-usuario {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 0;
+  gap: var(--space-1);
+  padding: var(--space-1-5) 0;
   border-bottom: 1px solid var(--border);
 }
 .orgs-usuario:last-child { border-bottom: none; }
@@ -165,12 +162,12 @@
 .orgs-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .orgs-stack-2 {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-1);
 }
@@ -182,7 +179,7 @@
 .orgs-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .orgs-pista {
   font-size: var(--text-xs);
@@ -192,12 +189,12 @@
 .orgs-check {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-1);
   cursor: pointer;
 }
-.orgs-check__input { margin-top: 3px; accent-color: var(--accent); }
+.orgs-check__input { margin-top: var(--space-1); accent-color: var(--accent); }
 .orgs-check__ayuda {
   display: block;
   color: var(--text-2);
@@ -206,10 +203,6 @@
 .orgs-clave {
   display: block;
   width: 100%;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 9px 13px;
   color: var(--text-1);
   font-size: var(--text-base);
   box-sizing: border-box;

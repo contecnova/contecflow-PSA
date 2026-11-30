@@ -1,0 +1,24 @@
+# Contexto de build de la imagen web (deploy/Dockerfile.frontend), 30-11-2026.
+# Sin este fichero el `COPY . .` metía el node_modules local (con la caché de Vite en uso,
+# que rompía el build: «invalid file request node_modules/.vite/deps/...»), dist y cualquier .env.
+# Las dependencias se instalan dentro con `npm ci`; el build se hace dentro con `npm run build`.
+
+# Dependencias y salidas locales
+node_modules
+dist
+coverage
+playwright-report
+test-results
+*.log
+
+# Secretos: nunca
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Metadatos
+.git
+.vscode
+.idea

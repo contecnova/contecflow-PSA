@@ -74,6 +74,8 @@ export interface ChipProps {
   onClick?: () => void
   /** Pinta una X para quitar el filtro. */
   onQuitar?: () => void
+  /** Nombre accesible de la X cuando el chip no es un filtro (un valor, una persona…); por defecto «Quitar filtro». */
+  etiquetaQuitar?: string
   icon?: ReactNode
   /** Contador a la derecha. */
   cuenta?: number
@@ -85,7 +87,7 @@ export interface ChipProps {
 }
 
 /** Chip de filtro o etiqueta de texto libre (sin mayúsculas). */
-export function Chip({ children, activo = false, onClick, onQuitar, icon, cuenta, color, disabled, title, className }: ChipProps) {
+export function Chip({ children, activo = false, onClick, onQuitar, etiquetaQuitar, icon, cuenta, color, disabled, title, className }: ChipProps) {
   const t = useTextoUi()
   const clases = `ui-chip${activo ? ' ui-chip--activo' : ''}${color ? ' ui-chip--color' : ''}${className ? ` ${className}` : ''}`
   const estilo = color ? ({ '--chip-color': color } as CSSProperties) : undefined
@@ -99,7 +101,7 @@ export function Chip({ children, activo = false, onClick, onQuitar, icon, cuenta
         : <span className="ui-chip__boton" title={title}>{interior}</span>}
       {onQuitar && (
         <button type="button" className="ui-chip__quitar" onClick={onQuitar} disabled={disabled}
-          aria-label={conParametros(t('uikit.quitar_filtro', { valor: textoChip }), { valor: textoChip })}>
+          aria-label={etiquetaQuitar ?? conParametros(t('uikit.quitar_filtro', { valor: textoChip }), { valor: textoChip })}>
           <X size={12} aria-hidden />
         </button>
       )}

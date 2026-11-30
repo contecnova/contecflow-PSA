@@ -21,17 +21,17 @@ export default function PanelCert({ programaId }: PropsDePestana) {
   return (
     <div className="u-stack-16">
       <div className="cert-kpis">
-        <KpiCard icon={<FileCheck2 size={16} />} label={t('cert.cobertura')}
+        <KpiCard icon={<FileCheck2 />} label={t('cert.cobertura')}
           value={data.cobertura_evidencias.porcentaje == null ? '—' : `${data.cobertura_evidencias.porcentaje} %`}
           sub={t('cert.cobertura_sub', { n: data.cobertura_evidencias.con_evidencia_valida, total: data.cobertura_evidencias.filas })} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('cert.hallazgos_abiertos')} value={data.hallazgos_abiertos}
+        <KpiCard icon={<AlertTriangle />} label={t('cert.hallazgos_abiertos')} value={data.hallazgos_abiertos}
           danger={(data.hallazgos_por_tipo.nc_mayor ?? 0) > 0}
           sub={t('cert.nc_mayores', { n: data.hallazgos_por_tipo.nc_mayor ?? 0 })} />
-        <KpiCard icon={<ShieldAlert size={16} />} label={t('cert.acciones_vencidas')} value={data.acciones_vencidas.length}
+        <KpiCard icon={<ShieldAlert />} label={t('cert.acciones_vencidas')} value={data.acciones_vencidas.length}
           warning={data.acciones_vencidas.length > 0} />
-        <KpiCard icon={<Award size={16} />} label={t('cert.certificados_por_vencer')} value={data.certificados_por_vencer.length}
+        <KpiCard icon={<Award />} label={t('cert.certificados_por_vencer')} value={data.certificados_por_vencer.length}
           warning={data.certificados_por_vencer.length > 0} />
-        <KpiCard icon={<Siren size={16} />} label={t('cert.incidentes_abiertos')} value={data.incidentes_nis2_abiertos.length}
+        <KpiCard icon={<Siren />} label={t('cert.incidentes_abiertos')} value={data.incidentes_nis2_abiertos.length}
           danger={data.incidentes_nis2_abiertos.some(i => Object.values(i.relojes).some(r => r.estado === 'vencido'))} />
       </div>
       <Card>

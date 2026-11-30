@@ -10,9 +10,9 @@ import zh from './textosLineales/zh'
 const CATEGORIAS_DE_LA_PAGINA = ['proyectos', 'finanzas', 'rrhh', 'servicedesk', 'crm', 'admin']
 const t = (k: string) => k
 
-describe('procesos lineales del catálogo (los 43 sembrados por el backend; 24-11-2026: + portal_conversation y 3 de Certificaciones)', () => {
-  it('son 43, sin colisión con los procesos de diagrama propio', () => {
-    expect(ESTRUCTURA_LINEAL).toHaveLength(43)
+describe('procesos lineales del catálogo (los 44 sembrados por el backend; 24-11-2026: + portal_conversation y 3 de Certificaciones; 29-11-2026: + product_release)', () => {
+  it('son 44, sin colisión con los procesos de diagrama propio', () => {
+    expect(ESTRUCTURA_LINEAL).toHaveLength(53)  // 29-11-2026: + bot_identity_link; 30-11-2026: + superadmin_company_access; + metric_certification y analytics_question_review (motor analítico F6); + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
     const propios = new Set(ESTRUCTURA_CATALOGO.map((e) => e.id))
     const ids = ESTRUCTURA_LINEAL.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
@@ -56,7 +56,7 @@ describe('procesos lineales del catálogo (los 43 sembrados por el backend; 24-1
     const sin = construirCatalogo(zhPropio, t)
     expect(sin.some((p) => p.id === 'invoice_workflow')).toBe(false)
     const con = construirCatalogo(zhPropio, t, zh)
-    expect(con.length).toBe(sin.length + 43)  // 24-11-2026: + portal_conversation; + 3 de Certificaciones (migración 212)
+    expect(con.length).toBe(sin.length + 53)  // 24-11-2026: + portal_conversation; + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link; 30-11-2026: + superadmin_company_access; + 2 del motor analítico F6; + 2 del gestor documental F1 + audit_execution y audit_nonconformity_capa (auditorías F0, faltaba aquí); + audit_template_publication (auditorías F1)
   })
 
   it('no inventa responsable ni SLA que el origen no tiene', () => {

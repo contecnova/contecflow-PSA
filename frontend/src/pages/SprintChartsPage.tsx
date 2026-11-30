@@ -81,7 +81,7 @@ export default function SprintChartsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Activity size={18} />}
+        icon={<Activity />}
         title={t('nav.sprint_charts')}
         subtitle={t('sprint_charts.subtitle')}
         showListExport={false}
@@ -107,7 +107,7 @@ export default function SprintChartsPage() {
       </SelectorDeContexto>
 
       {!projectId && (
-        <EmptyState icon={<FolderKanban size={28} />} title={t('sprintcharts.selecciona_un_proyecto_2')} description={t('sprint_charts_page.vacio_proyecto')} />
+        <EmptyState icon={<FolderKanban />} title={t('sprintcharts.selecciona_un_proyecto_2')} description={t('sprint_charts_page.vacio_proyecto')} />
       )}
 
       {/* Velocity chart */}
@@ -122,7 +122,7 @@ export default function SprintChartsPage() {
             ) : undefined}
           >
           {loadVel ? <Spinner /> : velocity.length === 0 ? (
-            <EmptyState icon={<BarChart2 size={28} />} title={t('sprintcharts.sin_datos_de_velocidad')} description={t('sprint_charts_page.vacio_velocidad')} />
+            <EmptyState icon={<BarChart2 />} title={t('sprintcharts.sin_datos_de_velocidad')} description={t('sprint_charts_page.vacio_velocidad')} />
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <ComposedChart data={velocity} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
@@ -161,7 +161,7 @@ export default function SprintChartsPage() {
             ) : undefined}
           >
           {loadBU ? <Spinner /> : burnup.length === 0 ? (
-            <EmptyState icon={<TrendingUp size={28} />} title={t('sprintcharts.sin_datos_de_burnup')} description={t('sprint_charts_page.vacio_burnup')} />
+            <EmptyState icon={<TrendingUp />} title={t('sprintcharts.sin_datos_de_burnup')} description={t('sprint_charts_page.vacio_burnup')} />
           ) : (
             <>
               <p className="spc-note">
@@ -213,9 +213,9 @@ export default function SprintChartsPage() {
                 const pct  = last.scope > 0 ? Math.round(last.completed / last.scope * 100) : 0
                 return (
                   <div className="ds-grid-stats spc-kpis">
-                    <KpiCard icon={<CheckCircle2 size={16} />} label={t('sprint_charts_page.completado')} value={t('sprint_charts_page.n_pts', { n: fmtNum(last.completed) })} />
-                    <KpiCard icon={<Target size={16} />} label={t('sprint_charts_page.scope_total')} value={t('sprint_charts_page.n_pts', { n: fmtNum(last.scope) })} />
-                    <KpiCard icon={<Gauge size={16} />} label={t('sprint_charts_page.progreso')} value={`${fmtNum(pct)}%`}
+                    <KpiCard icon={<CheckCircle2 />} label={t('sprint_charts_page.completado')} value={t('sprint_charts_page.n_pts', { n: fmtNum(last.completed) })} />
+                    <KpiCard icon={<Target />} label={t('sprint_charts_page.scope_total')} value={t('sprint_charts_page.n_pts', { n: fmtNum(last.scope) })} />
+                    <KpiCard icon={<Gauge />} label={t('sprint_charts_page.progreso')} value={`${fmtNum(pct)}%`}
                       danger={pct < 50} warning={pct >= 50 && pct < 80} />
                   </div>
                 )

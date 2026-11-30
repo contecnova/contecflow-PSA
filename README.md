@@ -15,7 +15,7 @@ Todo lo que aquí se describe está comprobado en el código. Las referencias la
 | Backend | Python, FastAPI, SQLAlchemy, Alembic, Celery + Redis |
 | Frontend | React + TypeScript + Vite |
 | Base de datos | PostgreSQL (producción, con RLS) o SQLite (desarrollo) |
-| Migraciones | 157 revisiones en una sola cadena; cabeza `205_portal_usuarios` |
+| Migraciones | 176 revisiones en una sola cadena; cabeza `224_indice_de_conocimiento` (medida el 30-11-2026 leyendo `alembic/versions`) |
 | Idiomas | Aplicación: español, inglés y chino. Portal de clientes: más idiomas (ver [§17](#17-primeros-pasos-entrar-navegar-menú-e-idiomas)) |
 | Arranque | `setup.bat` (Windows) y `setup.sh` (Linux/macOS), también todo en Docker con observabilidad |
 
@@ -45,6 +45,7 @@ Convenciones: las pantallas se nombran como aparecen en español y con su ruta (
   - [10. Copias de seguridad y restauración](#10-copias-de-seguridad-y-restauración)
   - [11. Actualizar a una versión nueva](#11-actualizar-a-una-versión-nueva)
   - [12. Despliegue en producción](#12-despliegue-en-producción)
+    - [12.5 Versiones del producto: revisión independiente, SBOM y firma](#125-versiones-del-producto-revisión-independiente-sbom-y-firma)
   - [13. Monitorización y tareas programadas](#13-monitorización-y-tareas-programadas)
   - [14. Resolución de problemas](#14-resolución-de-problemas)
   - [15. GRC: auditoría, retención, RGPD y cumplimiento](#15-grc-auditoría-retención-rgpd-y-cumplimiento)
@@ -52,6 +53,7 @@ Convenciones: las pantallas se nombran como aparecen en español y con su ruta (
 - **Parte B — Uso de la aplicación**
   - [17. Primeros pasos: entrar, navegar, menú e idiomas](#17-primeros-pasos-entrar-navegar-menú-e-idiomas)
   - [18. Mi trabajo y Mi día](#18-mi-trabajo-y-mi-día)
+    - [18.5 Documentos (gestor documental: explorador, ficha, papelera, preguntar con cita)](#185-documentos)
   - [19. Mi cuaderno](#19-mi-cuaderno)
   - [20. Proyectos y planificación](#20-proyectos-y-planificación)
   - [21. Imputaciones y partes de horas](#21-imputaciones-y-partes-de-horas)
@@ -67,7 +69,9 @@ Convenciones: las pantallas se nombran como aparecen en español y con su ruta (
   - [31. Flujo de demanda](#31-flujo-de-demanda)
   - [32. Finanzas: facturación, gastos, rentabilidad y presupuestos](#32-finanzas-facturación-gastos-rentabilidad-y-presupuestos)
   - [33. BI y analítica](#33-bi-y-analítica)
+    - [33.10 Motor analítico: preguntar a los datos, métricas y capa semántica](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)
   - [34. BPM: procesos](#34-bpm-procesos)
+    - [34.1 Flujos de otros editores en el BPM](#341-flujos-de-otros-editores-en-el-bpm)
   - [35. Automatizaciones](#35-automatizaciones)
   - [36. Aprobaciones](#36-aprobaciones)
   - [37. Colaboración: chat, llamadas y reuniones](#37-colaboración-chat-llamadas-y-reuniones)
@@ -151,14 +155,14 @@ contecflow es una plataforma **PSA + ITSM multiempresa**: una sola instalación 
       │             ▲
   ┌───┴─────────────┴──────────┐    Observabilidad (perfil observability):
   │ Celery worker (app.worker) │    Prometheus ← /metrics (API, worker :9808,
-  │ Celery beat (57 entradas)  │    beat :9809, exportadores) → Alertmanager
+  │ Celery beat (62 entradas)  │    beat :9809, exportadores) → Alertmanager
   └────────────────────────────┘    → Grafana (6 paneles)
 ```
 
 - **Planificador**: Celery beat (recomendado y el que usan los scripts y Docker) o APScheduler dentro del proceso de la API (`ENABLE_APSCHEDULER=1`, valor por defecto del código), que replica el mismo calendario. Nunca los dos ([13.3](#133-planificador-celery-beat-o-apscheduler)).
 - **Ficheros**: con `AWS_ACCESS_KEY` y `AWS_SECRET_KEY` van a S3 (en Docker, el servicio `s3`, versitygw); si no, a `uploads/` (`UPLOAD_DIR`).
 - **IA**: `PROVIDER_CATALOG` (`app/services/ai_provider_service/catalogo.py`) declara 8 proveedores: `anthropic`, `openai`, `gemini`, `deepseek`, `groq`, `mistral`, `ollama` y `azure`.
-- **OLAP**: fichero DuckDB (`DUCKDB_PATH`) que carga la tarea nocturna `olap_nightly_etl`.
+- **Almacén analítico**: un fichero DuckDB por empresa (`ANALITICA_ALMACEN_DIR`) que carga cada hora la tarea `analitica-carga-almacen` del motor analítico; el OLAP compartido entre empresas y su carga nocturna se retiraron el 29-11-2026 ([§33.10](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)).
 
 ### 1.3 Componentes y versiones
 
@@ -170,13 +174,13 @@ Versiones fijadas en `requirements.txt` y declaradas en `frontend/package.json`:
 | FastAPI / Pydantic / pydantic-settings | 0.135.3 / 2.12.5 / 2.14.2 |
 | Uvicorn | 0.54.0 (`[standard]` fuera de Windows) |
 | SQLAlchemy / Alembic | 2.0.36 / 1.13.0 |
-| psycopg2-binary | 2.9.11 (imagen `postgres:16-alpine`) |
+| psycopg2-binary | 2.9.11 (imagen `pgvector/pgvector:pg16`: PostgreSQL 16 con pgvector, D3 del gestor documental) |
 | Celery / redis-py / APScheduler | 5.6.3 / 6.4.0 / 3.11.2 (imagen `redis:7-alpine`) |
 | PyJWT / bcrypt / slowapi | 2.15.0 / 4.0.1 / 0.1.9 |
 | prometheus-client / instrumentator / sentry-sdk | 0.21.1 / 8.1.0 / 2.57.0 |
 | boto3 / duckdb / pandas / scikit-learn | 1.42.83 / 1.3.0 / 2.2.3 / 1.5.0 |
 | ML opcional (`requirements-ml.txt`) | torch, sentence-transformers, prophet, lightgbm… (lo instala el setup si existe el fichero) |
-| React / TypeScript / Vite | ^18.3.1 / ^6.0.3 / ^7.1.12 (imagen `node:20-alpine`) |
+| React / TypeScript / Vite | ^18.3.1 / ^6.0.3 / ^7.1.12 (imagen `node:24-alpine`, npm 11) |
 | TanStack Query / react-router-dom / axios | ^5.45.0 / ^7.18.3 / ^1.21.1 |
 | Tailwind / zod / Vitest / recharts | ^3.4.4 / ^4.6.7 / ^4.1.5 / ^2.12.7 |
 
@@ -435,7 +439,7 @@ Lo llaman `setup.sh docker` y `setup.bat docker` (`arrancar [demo|clean]`, `esta
 ### 4.4 Imágenes y nginx
 
 - `deploy/Dockerfile.backend`: `python:3.12-slim`, `pip install -r requirements.txt` (sin el stack ML), usuario sin privilegios `appuser` (uid 10001), puerto 8000. Imagen `CONTECFLOW_APP_IMAGE` (por defecto `contecflow-api:local`).
-- `deploy/Dockerfile.frontend`: `node:20-alpine` (`npm ci && npm run build`) + `nginx:1.27-alpine`. Imagen `CONTECFLOW_WEB_IMAGE`.
+- `deploy/Dockerfile.frontend`: `node:24-alpine` (`npm ci && npm run build`) + `nginx:1.27-alpine`. Imagen `CONTECFLOW_WEB_IMAGE`.
 - `frontend/nginx.frontend.conf`: sirve la SPA y hace de proxy a la API por el mismo origen (sin CORS, cookies httpOnly). Pasa `/api/`, los WebSocket (`/api/v1/ws/…`, colaboración y tiempo real de BI) con `Upgrade`, `/health`, `/ready`, `/status`, `/widget/ticket.js`. **No pasa `/metrics`**: Prometheus lo lee en `api:8000`. Límite de cuerpo 110 MB, CSP, `X-Frame-Options: DENY`, `nosniff`, caché larga para estáticos y `no-store` para `index.html`. Propaga `X-Forwarded-For/-Proto/-Host` y `X-Real-IP`.
 - TLS y dominio público los pone un proxy por delante de `WEB_PORT` (no está en el compose).
 
@@ -500,7 +504,7 @@ Con PostgreSQL, la aplicación no debe conectar como dueño ni superusuario (se 
 
 Alembic es el único camino del esquema. La API **no migra al arrancar**; solo comprueba ([5.5](#55-comprobación-del-esquema)).
 
-- Cadena lineal de 157 revisiones; cabeza actual **`205_portal_usuarios`**. La fuente de verdad es `python -m alembic heads`.
+- Cadena lineal de 176 revisiones; cabeza actual **`224_indice_de_conocimiento`** (30-11-2026). La fuente de verdad es `python -m alembic heads`.
 - **`scripts/migrar.py`** (lo usan `setup.sh`, `setup.bat` y `update`): se niega si hay dos cabezas (y dice cómo arreglarlo), hace la copia previa si toca y aplica `upgrade head`. Sale siempre con 0 o 1.
 - Docker: servicio `migrate` (`alembic upgrade head` + RLS). `make migrate` ejecuta lo mismo que los lanzadores: `scripts/migrar.py` (con copia previa) y `scripts/comprobar_esquema.py`.
 
@@ -552,7 +556,7 @@ Crea las tablas desde los modelos (`create_all`), copia los datos tabla a tabla 
 
 | Orden | Qué hace |
 |---|---|
-| `python -m app.db.seed` | Datos demo (`setup demo`): organización «Consultora Contecflow SL», usuarios de `seed_users_data.json`, clientes de `seed_clients_data.json`, plantillas de correo y datos de proyectos, Service Desk, ITSM, ALM… Idempotente por registro |
+| `python -m app.db.seed` | Datos demo (`setup demo`): organización «Consultora Contecflow SL», usuarios de `seed_users_data.json`, clientes de `seed_clients_data.json`, plantillas de correo y datos de proyectos, Service Desk, ITSM, ALM… Conversaciones de ejemplo en el chat interno y los tres chats del portal (imagen, reacciones, cita, edición, conversación formal con supervisión y chat en vivo con ticket; `seed_parts/chats_demo.py`). Idempotente por registro |
 | `python scripts/reset_to_admin_only.py` | **Borra todos los datos** y deja la organización por defecto y `admin` con `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` (`setup clean`) |
 | `python scripts/seed_full_data.py` | Generador más pesado (`make seed-full`; `make seed` es `python -m app.db.seed`) |
 
@@ -627,7 +631,7 @@ marca → General** (`/settings/general`).
 
 **Credenciales de integración.** Cada proveedor (SMTP, buzón del service desk, S3, Microsoft Graph, Slack, Twilio,
 WhatsApp, Stripe, DocuSign, Adobe Sign, proveedores de IA, DeepL, Azure Translator, secretos de webhooks,
-OpenExchangeRates, fuentes de uso de licencias, contecmind, contecintelligence, Del ticket al PR) declara sus
+OpenExchangeRates, fuentes de uso de licencias, Del ticket al PR) declara sus
 campos en `app/services/integration_credentials_service.py`. Los secretos se cifran antes de guardarse y la pantalla
 solo muestra si están puestos, nunca el valor. Si una empresa no tiene fila, la mayoría de proveedores cae a la
 variable de entorno equivalente; vaciar el campo vuelve a ella. Excepción: Microsoft 365 / Graph no cae a los
@@ -672,6 +676,7 @@ Lo mínimo que hay que revisar en cada despliegue. Los defectos son los del cód
 |---|---|---|
 | `DATABASE_URL` | obligatoria | SQLite (`sqlite:///./contecflow.db`, desarrollo) o `postgresql+psycopg2://…` (producción). En producción, con el rol de aplicación sin privilegios ([§7.3](#73-aislamiento-en-la-base-rls-de-postgresql-database-isolation)) |
 | `DATABASE_MIGRATIONS_URL` | vacía | Conexión del dueño del esquema para migraciones y RLS. Vacía: `DATABASE_URL` |
+| (imagen de PostgreSQL) | `pgvector/pgvector:pg16` | D3 (30-11-2026): la del compose trae pgvector para el índice de documentos; la activa `python -m app.db.rls` y `scripts/estado_pgvector.py` (que llaman los `setup`) dice si está. Sin ella, búsqueda por texto completo. Al pasar de `postgres:16-alpine`: `REINDEX DATABASE` ([docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)) |
 | `APP_DB_USER`, `APP_DB_PASSWORD` | vacías | Rol de aplicación sin BYPASSRLS. Los rellena `scripts/rol_de_aplicacion.py` (lo llaman los `setup`) |
 | `RLS_REQUIRED` | sin fijar | Sin fijar: exigido en staging/production. `0` solo en una emergencia documentada |
 | `REDIS_URL` | vacía | Broker y resultados de Celery, límite de peticiones, tickets de WebSocket, invalidación de ajustes. **Obligatoria en producción** |
@@ -781,7 +786,9 @@ Proveedores de IA** (`/settings/ai-hub`). El `.env` basta para una instalación 
 
 Una instalación sirve a varias empresas (*organizaciones*). Los datos de una empresa no son visibles para otra.
 El aislamiento tiene dos capas que se cubren entre sí: el filtro del ORM y la seguridad por filas (RLS) de
-PostgreSQL. Además, toda sesión sin empresa conocida está cerrada por defecto.
+PostgreSQL. Además, toda sesión sin empresa conocida está cerrada por defecto. El modelo completo (filtro, sellado,
+guarda de escrituras, NOT NULL, RLS, cachés, ficheros, tiempo real, fondo, portales y navegador) y la revisión de
+punta a punta del 29-11-2026 están en [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md).
 
 ### 7.1 Modelo multiempresa
 
@@ -811,7 +818,13 @@ PostgreSQL. Además, toda sesión sin empresa conocida está cerrada por defecto
 
 - **Cambiar de empresa.** Quien pertenece a varias cambia desde la cabecera (`POST /api/v1/auth/switch-organization`).
   El cambio revoca el refresco anterior y emite tokens nuevos para la empresa elegida.
-- **Superadmin de plataforma** (`is_superadmin`). No es un rol de empresa: no lleva empresa en su sesión y ve todas.
+- **Superadmin de plataforma** (`is_superadmin`). No es un rol de empresa. Sin filtro de empresa solo en las rutas
+  de plataforma (`/auth`, `/plataforma`, `/organizations`, `/ws/notifications/stats`). Para ver o cambiar datos de
+  una empresa **la elige** en la cabecera (motivo obligatorio y caducidad, `SUPERADMIN_ACCESS_*`; auditado en la
+  empresa y en la plataforma) y su sesión queda filtrada a ella, con su identidad; sin empresa, la API responde 409
+  `empresa_requerida` y se abre la elección. Sus lecturas quedan agregadas por franja en la auditoría de la empresa
+  leída (`SUPERADMIN_READ`, `SUPERADMIN_READS_*`). Detalle en
+  [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §7 (30-11-2026, migración 220).
   Gestiona las empresas en **Configuración → Empresa y marca → Empresas de la plataforma** (`/settings/organizations`,
   capacidad `plataforma.empresas`, que nadie más tiene): alta, plan, cupos, suspensión con motivo, token SCIM de la
   empresa, baja y exportación.
@@ -824,7 +837,12 @@ PostgreSQL. Además, toda sesión sin empresa conocida está cerrada por defecto
   añade `organization_id = <empresa de la sesión>` a toda SELECT del ORM. Es **cerrado ante el fallo**: un modelo
   que no sabe acotar lanza `TenantIsolationError`.
 - **Sella las inserciones.** Un `before_flush` rellena `organization_id` en las filas nuevas que no lo traen, con
-  la empresa de la sesión.
+  la empresa de la sesión. Desde el 29-11-2026 también en los catálogos y ajustes que admiten filas globales: una
+  empresa ya no crea valores comunes a todas.
+- **Vigila las escrituras** (29-11-2026). En una sesión de empresa, una fila nueva con la empresa de otra o una fila
+  movida de empresa corta el guardado (`TenantIsolationError`), y cambiar o borrar un valor global de un catálogo
+  da 403 `valor_sistema_no_editable`. Los UPDATE/DELETE masivos de una empresa no alcanzan las filas globales.
+  Para escribir en otra empresa a propósito: `con_empresa(db, otra)`.
 - **Quién pone la empresa.** `get_current_user` (y sus equivalentes del portal) publica en la sesión la empresa
   activa, si es superadmin y quién es el usuario.
 - **Sin filtro, a propósito.** El superadmin y los trabajos de sistema declarados (ver [§7.4](#74-sesiones-sin-contexto-de-empresa-cerradas))
@@ -919,6 +937,8 @@ El superadmin puede entrar como un usuario de una empresa para dar soporte
 - **Rastro.** El token lleva el superadmin real (`actor_real`) y el motivo. Queda en la auditoría **de la propia
   empresa** (`IMPERSONATION_START`): su administrador ve quién entró y por qué.
 - La cookie de refresco sigue siendo la del superadmin: al refrescar, recupera su propia sesión.
+- «Entrar como» es distinto de **elegir empresa** (§7.1): elegir empresa no suplanta a nadie (el superadmin trabaja
+  con su identidad en la empresa elegida); «entrar como» ve la aplicación como esa persona.
 
 ### 7.6 Baja de una empresa con cuarentena
 
@@ -949,6 +969,13 @@ cambia los cupos en la ficha de la empresa.
 
 Resumen de los controles de seguridad y de lo que hay que configurar. El detalle de cada área está en
 `docs/seguridad/`.
+
+Aislamiento entre empresas (todas las capas y la revisión del 29-11-2026):
+[`docs/seguridad/multitenant.md`](docs/seguridad/multitenant.md) y [§7](#7-multiempresa-y-aislamiento-de-datos).
+
+Ciclo de desarrollo seguro y versiones firmadas (IEC 62443-4-1, ISO 27001 A.8.25-A.8.32, cambios SOX):
+[`docs/seguridad/ciclo_de_desarrollo_seguro.md`](docs/seguridad/ciclo_de_desarrollo_seguro.md) (§12.5). Notificar una
+vulnerabilidad y avisos a clientes: [`SECURITY.md`](SECURITY.md).
 
 ### 8.1 Autenticación y sesiones
 
@@ -1072,7 +1099,8 @@ huella SHA-256.
 
 ### 8.5 MCP para agentes de código
 
-Servidor MCP (`POST /api/v1/mcp`) para que OpenCode o Claude Code trabajen con tareas, tickets, horas y cambios.
+Servidor MCP (`POST /api/v1/mcp`) para que OpenCode o Claude Code trabajen con tareas, tickets, horas y cambios,
+y consulten las métricas y pregunten a los datos con el motor analítico (canal `mcp`, con recibo).
 Se enciende por empresa en **Configuración → Integraciones → Agentes de código (MCP)** (`/settings/mcp`; ajustes,
 `gobierno.administrar`). Cada herramienta pide la capacidad de su ruta REST equivalente, respeta módulos cerrados,
 matriz GRC y ABAC, y queda en la auditoría (`MCP_CONNECT`, `MCP_TOOL_CALL`…). Límite por credencial:
@@ -1264,7 +1292,6 @@ Casi todas se configuran **por empresa** y guardan sus secretos cifrados. Rutas 
 | Proveedores de IA (8) | Proveedores de IA (`/settings/ai-hub`); respaldo `AI_*` | Sí, por proveedor y «probar sin guardar» |
 | DeepL y Azure Translator | Traducción (`/settings/traduccion`) | Sí: traduce una palabra |
 | OpenExchangeRates | Credenciales | Sí |
-| contecmind y contecintelligence | Credenciales (`contecmind`, `contecintelligence`) | Sí: credencial y salud |
 | Fuentes de uso de licencias (M365, Google Workspace, Okta, Jamf) | Fuentes de uso de licencias (`/settings/alm-fuentes`) | Sí |
 | Fuentes de vulnerabilidades y escáneres de la CMDB | Software y vulnerabilidades (`/settings/cmdb-software`) | Sí, por fuente y por escáner |
 | Reuniones: Teams, Zoom, Meet y bot | Asistente de reuniones (`/settings/reuniones`) | Sí, por conector |
@@ -1323,120 +1350,26 @@ credencial propia y solo con `M365_PLATFORM_CREDENTIALS_ENABLED=true` (instalaci
   `JIRA_WEBHOOK_SECRET` ya no autentica nada; déjala vacía.
 - **Slack y Teams.** El vínculo workspace → empresa es el ajuste en vivo `SLACK_TEAM_ID` (y `TEAMS_TENANT_ID`), no
   una variable de entorno. Sin signing secret (de la empresa o global), los eventos de Slack responden 503.
+  Desde el 29-11-2026 (migración 217) estos identificadores, la dirección de soporte, los números de Twilio y
+  WhatsApp y el dominio propio son únicos entre empresas y se verifican (`verificar <código>` al bot, código por
+  correo, cuenta propia del proveedor o TXT); el bot de Teams solo reconoce a quien se ha vinculado con
+  `vincular <código>` (código del perfil), nunca por su nombre ([docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §6).
 - **Stripe.** El secreto de firma del endpoint `https://<dominio>/api/v1/invoices/stripe/webhook`; sin él, 503.
 - **Salientes.** Cada webhook saliente lleva `X-Contecflow-Event` y `X-Contecflow-Signature: sha256=<HMAC>`. Se
   entrega por Celery con reintentos y un cortacircuitos (`WEBHOOK_CB_THRESHOLD`, 5 fallos seguidos).
 - Los secretos de los disparadores entrantes del CAB se guardan cifrados. Toda credencial cambiada queda en la
   auditoría de ajustes con la huella del valor cifrado, nunca con el secreto.
 
-### 9.5 Conectores con contecmind y contecintelligence
+### 9.5 Gestor documental externo (retirado)
 
-contecflow **se conecta** a los otros dos productos de la casa en vez de duplicarlos: **contecmind** guarda los
-documentos (versiones, permisos, OCR, aprobación) y **contecintelligence** pregunta a todas las fuentes de la
-empresa (ERP, CRM, contecflow…) con métricas certificadas y un recibo firmado por respuesta. Sin configurarlos,
-contecflow funciona igual y cada panel dice que no están configurados. Todo se hace con la **identidad de quien usa
-contecflow**: lo que cada persona ve y puede hacer dentro del otro producto lo decide **ese producto**. Pantallas:
-cualquier usuario interno (no subcontratados); configuración y estado: administración.
-
-**Qué se trajo y qué se conecta.** Se **trajo** a contecflow lo que es trabajo diario del PSA y tiene que funcionar
-sin los otros productos: base de conocimiento del portal y su bucle de calidad (citas, correcciones de experto,
-preguntas sin respuesta, artículos caducados o contradictorios), Pregunta a los datos sobre el almacén propio (con
-verificación, valores reales y banco de preguntas validadas), proveedor de IA por función con respaldo, tope diario
-de gasto en IA, servidor MCP con gobierno, RLS en Postgres, cadena de auditoría firmada, explicador de accesos,
-informe de cumplimiento, retención y bloqueo legal, reserva de documentos, lista de puesta en marcha y bot de Teams.
-Se **conecta** lo que es del otro producto. Se descartó (no es de un PSA/ITSM): ingesta masiva de documentos,
-recuperación avanzada sobre corpus grandes, «Studio», grafos de conocimiento, conectores a fuentes externas de
-datos, ejecución de código, complemento de Excel. **SAML no se da por hecho** en esta comparativa (la antigua lo
-marcaba «ya está» por existir `auth_saml.py`): su estado real está en la sección de seguridad.
-
-**Dónde aparece (lo que ve el usuario).**
-
-| Pantalla | Qué | Producto |
-|---|---|---|
-| Service Desk → ticket | Panel **Documentos**: enlazados, subir a la carpeta del ticket, buscar y enlazar, y **«Documentos que pueden resolverlo»** (por el asunto). Distinto de los adjuntos del ticket (lo que mandó el cliente) | contecmind |
-| Proyectos → proyecto → **Documentos** | El mismo panel y **preguntar a los documentos del proyecto** (respuesta con citas numeradas y página) | contecmind |
-| Contratos → contrato | El mismo panel con preguntas («¿cuándo vence?») | contecmind |
-| Base de conocimiento (operador) → artículo | Documentos de origen del artículo. El portal de clientes **no** los muestra | contecmind |
-| **Lecciones aprendidas** → lección; **Gastos** → gasto; **Presupuestos** → presupuesto → pestaña **Documentos** | El mismo panel (23-11-2026; antes el servidor respondía 404 `tipo_desconocido`) | contecmind |
-| Búsqueda (`/search`) | Grupo **Documentos · contecmind** debajo de los resultados propios | contecmind |
-| Ventana de documento | Tipo, tamaño, estado, revisión, bloqueo, extracto, **versiones con su estado**, **pedir aprobación** de una versión, descargar el original | contecmind |
-| Analítica → **Preguntar a la empresa** (`/ask-company`) | Pregunta → progreso en vivo → respuesta con gráfico y tabla, la consulta usada y el **recibo firmado** (verificable). Pestaña **Métricas certificadas**: consultar con desglose, **«¿Por qué cambió?»** entre dos periodos y (23-11-2026) **Anomalías**: los puntos del periodo que se apartan de la historia de la métrica, con lo esperado y la desviación | contecintelligence |
-| **Panel BI** (`/bi`) | (23-11-2026) **Métricas de toda la empresa**: cada analista añade métricas certificadas que se consultan directamente a contecintelligence con un token de lectura de pocos minutos. Solo aparece si el origen está permitido en la CSP (abajo) | contecintelligence |
-| Data Explorer → Pregunta a los datos | Tras una respuesta, **«Preguntar en contecintelligence»** lleva la misma pregunta a `/ask-company` (`CONTECINTELLIGENCE_HANDOFF_ENABLED`) | contecintelligence |
-| Configuración → Credenciales → **Conectores propios** | Por producto: configurado o no, llamadas, fallos, latencia p50/p95, último error, tabla por operación y **Probar** | los dos |
-
-**Cómo se configura.**
-1. **En contecmind** (su administración, `/api/v1/admin/apps`): crear una aplicación con `documents:read`,
-   `documents:search` y, para subir, `documents:write`; asociar el *tenant* externo = **id de la empresa en
-   contecflow** con su *tenant*.
-2. **En contecintelligence** (`/api/admin/apps`): aplicación con `chat:ask`, `sources:read`, `metrics:read` y
-   `receipts:read`; el mismo *tenant* externo.
-3. **En contecflow**: Configuración → Credenciales → `contecmind` (URL base, client id, secreto, área opcional) y
-   `contecintelligence` (URL base, client id, secreto, fuente por defecto). Cambiar una credencial olvida los
-   tokens guardados. Comportamiento: Configuración → Config. dinámica → Conectores (`CONECTOR_*`, `CONTECMIND_*`,
-   `CONTECINTELLIGENCE_*`, ver [`docs/REFERENCIA_DE_AJUSTES.md`](docs/REFERENCIA_DE_AJUSTES.md)).
-4. **Métricas incrustadas** (opcional): `CONTECINTELLIGENCE_EMBED_ORIGINS=https://ci.miempresa.com` (CSV de
-   orígenes). Solo esos orígenes se añaden al `connect-src` de la CSP que manda `app/main.py` (y la de desarrollo
-   de `vite.config.js`, que lee la misma variable); con el nginx del frontend (`frontend/nginx.frontend.conf`) hay
-   que añadirlos a mano en su `connect-src`. Un valor con ruta, espacios o `;` se descarta. Sin la variable, el
-   token ni se pide (`incrustable: false`) y todo pasa por contecflow.
-
-**Cómo se prueba.** Botón **Probar** del panel de conectores: «¿vivo?» y «¿listo?» por separado (contecmind
-`/health` y `/health/ready`; contecintelligence `/livez` y `/readyz`), después la credencial de aplicación y luego el
-canje con la identidad del administrador (empresa dada de alta). Después: abrir un ticket con el conector
-configurado (panel de documentos y sugerencias), una lección / un gasto / un presupuesto (panel de documentos), y
-en `/ask-company` una métrica → **Anomalías**.
-
-**Cómo funciona (técnico).**
-- contecflow es una *aplicación anfitriona* de cada producto: credencial de aplicación → token de aplicación
-  (`POST {api}/oauth/token`, en caché hasta poco antes de caducar) → canje por un **token delegado de la persona**
-  (`POST {api}/tokens/exchange` con `tenant` = empresa, `subject` = correo, `role`, `scopes`, `ttl_s`). El
-  navegador nunca ve la credencial de aplicación.
-- **Rol.** contecmind: `reader` siempre; `writer` solo para escribir y solo para `CONTECMIND_WRITER_ROLES`.
-  contecintelligence: `analyst` para `CONTECINTELLIGENCE_ANALYST_ROLES`, `viewer` el resto (las métricas le dan
-  403 y la pantalla lo explica).
-- **Fichas.** Cada tipo de ficha se carga con **el mismo cargador que su pantalla**, en
-  `app/services/conectores/fichas.py`: ticket (`get_scoped_ticket_or_404`), proyecto
-  (`get_project_scoped_or_404`), contrato (solo responsables), artículo (`get_scoped_kb_article_or_404`) y, desde el
-  23-11-2026, **lección** (`proyectos.usar` + la visibilidad por origen de `lecciones._puede_ver`), **gasto**
-  (`gastos.trabajar` + `gastos_avanzados._gasto`: el dueño o quien lo gestiona) y **presupuesto**
-  (`presupuestos.gestionar`). Quien no puede abrir la ficha no ve ni toca sus documentos.
-- **Carpetas** (`carpetas_documentales`): `CONTECMIND_ROOT_FOLDER / <tipo> / <código — nombre>`, creada al primer
-  subir. **Enlaces** (`enlaces_documentales`): quitar un enlace no borra el documento; todo enlace y desenlace se
-  audita. **Subida**: tope `CONTECMIND_UPLOAD_MAX_MB` y `Idempotency-Key`.
-- **Errores con nombre** en la cabecera `X-Conector-Codigo`: `no_configurado` (409), `no_alta` (403), `sin_permiso`
-  (403), `no_encontrado` (404), `rechazado` (502), `no_responde` / `no_listo` (503).
-- **Registro** (`conector_llamadas`): operación, resultado, HTTP y ms de cada llamada, incluidos los tokens
-  incrustables; `purgar_registro_de_conectores` (03:05) borra lo anterior a `CONECTOR_LOG_RETENTION_DAYS`.
-- **Endpoints** (`/api/v1/conectores`): `GET /estado`, `POST /{producto}/probar`; contecmind `GET /contecmind/disponible`,
-  `…/buscar`, `…/documentos/{id}[/original|/aprobacion]`, `GET|POST …/fichas/{ficha}/{id}/documentos`,
-  `DELETE …/documentos/{enlace}`, `GET …/sugerencias`, `POST …/subir`, `GET …/carpeta`, `POST …/preguntar`
-  (`ficha`: `ticket`, `contract`, `project`, `kb_article`, `lesson`, `expense`, `budget`); contecintelligence
-  `GET …/disponible`, `…/fuentes`, `POST …/preguntar[/directo]` (SSE), `GET …/metricas`,
-  `POST …/metricas/consultar|explicar|anomalias`, `GET …/recibos/{id}[/verificar]`, `POST …/token` (devuelve
-  `incrustable`, `origen`, `access_token`, `expires_in`, `base_url`).
-- **Código**: `app/services/conectores/` (`anfitrion.py`, `contecmind.py`, `contecintelligence.py`, `fichas.py`,
-  `estado.py`), `app/api/v1/endpoints/conectores.py`; pantallas `frontend/src/components/conectores/*`
-  (`DocumentosDeFicha`, `AnomaliasDeMetrica`, `MetricasIncrustadas`) y `pages/PreguntarALaEmpresaPage.tsx`;
-  `conectoresApi` en `frontend/src/services/api/conectores.ts`.
-- **GRC.** Tablas con `organization_id` y RLS (migración `141_conectores_contec`). Sin datos personales nuevos: el
-  token incrustable dura `CONECTOR_TOKEN_TTL_SECONDS` (300 s), solo lleva alcances de lectura y no se guarda.
-
-**Qué está verificado y qué no (medido, no supuesto).**
-- **Verificado contra un doble que sigue el contrato** de cada producto (canje con rol y alcances, escrituras que
-  exigen `writer`, subida idempotente, el SSE real): `tests/test_conectores_contec_2026_11.py`. Contra los productos
-  en marcha (05-11-2026): rutas de vida y disponibilidad, la ruta de token y su rechazo de una credencial mala.
-- **No verificado de extremo a extremo** con una aplicación registrada en los productos reales: no se ha dado de
-  alta ninguna desde aquí. Tampoco las fichas nuevas, las anomalías y las métricas incrustadas contra
-  contecintelligence real (sus tests, `tests/test_conectores_y_semantico_2026_11_23.py`, usan dobles); la forma
-  de la respuesta de anomalías sale de su código (`POST /metrics/anomalies`: `metrica`, `metodo`, `sql`, `puntos`,
-  `anomalias`).
-- **Límites en los otros productos** (no se cambian desde aquí): en contecmind, subir una **versión nueva** solo
-  existe en `/admin/documents/{id}/control/versions` (cerrada a integraciones), y `/qa` y `/ask` sobre todo el
-  corpus también están cerradas (se pregunta a la carpeta de la ficha). contecintelligence manda
-  `frame-ancestors 'none'`: no se puede incrustar en un `<iframe>`, por eso el panel BI pinta sus propias tarjetas
-  con el token acotado (mismo contrato que su `<ci-metric>`, que no se distribuye empaquetado). Ninguno de los dos
-  analiza cláusulas de contratos.
+El conector con el gestor documental externo (panel de documentos en las fichas, búsqueda, preguntas, credencial y
+prueba de conexión) **se retiró el 30-11-2026** (F0 del gestor documental, opción B, decisiones D1–D15 en
+[`docs/propuestas/GESTOR_DOCUMENTAL.md`](docs/propuestas/GESTOR_DOCUMENTAL.md)): nunca se dio de alta una aplicación
+real, así que no se pierde ningún dato. Fuera sus 15 rutas `/api/v1/conectores/*`, su servicio, sus 8 ajustes
+(`CONECTOR_*` y los del producto externo), la credencial, la tarea diaria de purga y su registro de llamadas; la migración
+`223_retira_gestor_externo` borra las credenciales y los ajustes guardados y la tabla del registro, sin tocar la auditoría
+encadenada. Documentos pasa a ser el gestor documental de contecflow (carpetas, tipos, papelera, permisos heredados e
+índice con preguntas con cita): ver §18.5 y la propuesta.
 
 ---
 
@@ -1621,6 +1554,25 @@ Para **crear o restablecer** el admin sin borrar nada (también en producción):
 4. `python scripts/smoke_check.py`: entra como `admin` (contraseña en `SMOKE_ADMIN_PASS` o `DEFAULT_USER_PASSWORD`) y crea un ticket sin cliente. Apunta a `http://127.0.0.1:8000`: en Docker, la API no publica ese puerto; ejecútalo dentro del contenedor `api` o en local.
 5. Resto (correo entrante, Stripe, Jira, Slack/Teams, Twilio, passkeys): `docs/DESPLIEGUE.md`, «C».
 
+### 12.5 Versiones del producto: revisión independiente, SBOM y firma
+
+A producción (SaaS) y a casa del cliente solo va una **versión etiquetada** `vX.Y.Z`, revisada por otra persona,
+con SBOM, análisis de dependencias y etiqueta firmada. En el día a día se sigue en `main` sin ramas; nada corre
+solo (ni hooks ni CI). Detalle: `docs/DESPLIEGUE.md` «D» y `docs/seguridad/ciclo_de_desarrollo_seguro.md`.
+
+| Paso | Quién | Comando (Windows · Linux/macOS · make) |
+|---|---|---|
+| Estado y quién puede revisar | cualquiera | `setup.bat release estado` · `./setup.sh release estado` · `make release-estado` |
+| Revisión independiente | otra persona (ni autora, ni coautora, ni quien confirmó commits de la versión) | `setup.bat release revisar v1.4.0 --resultado aprobada --notas "..."` · `./setup.sh release revisar ...` · `make release-revisar VERSION=v1.4.0` |
+| Publicar (SBOM, pip-audit, npm audit, manifiesto, etiqueta) | quien publica | `setup.bat release v1.4.0` · `./setup.sh release v1.4.0` · `make release VERSION=v1.4.0` |
+| Verificar firma y SHA-256 | cualquiera, también el cliente | `setup.bat release verificar v1.4.0` · `./setup.sh release verificar v1.4.0` |
+
+Sin revisión aprobada, con cambios posteriores a lo revisado o con el revisor entre los autores, no hay versión.
+Con vulnerabilidades (pip-audit, o críticas/altas en npm audit) tampoco, salvo `--aceptar-riesgo "motivo"`, que
+queda en el manifiesto y en la etiqueta. Firmas: `git config gpg.format ssh` y `user.signingkey`; para la auditoría
+externa, `--exigir-firmas`. Las evidencias quedan en `versiones/<v>/` y se suben como evidencia al programa
+«contecflow como proveedor» (README §15.9). Vulnerabilidades y avisos a clientes: `SECURITY.md`.
+
 ---
 
 ## 13. Monitorización y tareas programadas
@@ -1650,14 +1602,14 @@ El compose usa Celery beat (`ENABLE_APSCHEDULER=0`, `ENABLE_CELERY_BEAT=1`). `se
 
 ### 13.4 Calendario
 
-`beat_schedule` (`app/worker.py`) tiene **57 entradas**. Resumen por área:
+`beat_schedule` (`app/worker.py`) tiene **61 entradas** (medido el 30-11-2026, tras retirar `purgar-registro-de-conectores`; la fila de BI se volvió a contar ese día, las demás son del recuento anterior de 57). Resumen por área:
 
 | Área | Entradas | Ejemplos (frecuencia) |
 |---|---|---|
 | Service Desk e ITSM | 13 | SLA/OLA (cada 5 min), lectura de buzones (2 min), eventos de ticket: avisos, correos, webhooks (cada minuto), detección de problemas, impacto de cambios, enrutado, predicción, KEDB, calidad de la KB, correlación de alertas, agente autónomo |
 | Proyectos, tiempo y personas | 10 | Recordatorios de evaluación e imputaciones (15 min), ausencias, caducidad de externos, curva S de EVM, plazos de demanda, avisos y papelera del cuaderno, sondeo y retención de reuniones |
-| BI, analítica y ML | 8 | Informes programados (cada hora), ETL OLAP nocturno, instantáneas, envíos y KPI de BI, conectores ETL, reentrenos (mensual y semanal) |
-| Seguridad, GRC y plataforma | 7 | Rotación de claves, seguridad de cuentas, cumplimiento (semanal), purga de empresas caducadas, retención de datos, purga de registros de conectores y caché de traducciones |
+| BI, analítica y ML | 8 | Informes y entregas programados (un solo envío cada hora y, desde el 24-11-2026, una sola tabla de programas), carga del almacén analítico por empresa (sustituye al ETL OLAP nocturno, F4), instantáneas, KPI de BI, conectores ETL, reentrenos (mensual y semanal). Medido el 30-11-2026: `run-scheduled-reports`, `analitica-carga-almacen`, `analytics-snapshot`, `bi-kpi-push`, `bi-connector-sync`, `bi-ml-retrain`, `ml-model-retrain`, `semantic-retrain-profiles` |
+| Seguridad, GRC y plataforma | 6 | Rotación de claves, seguridad de cuentas, cumplimiento (semanal), purga de empresas caducadas, retención de datos y caché de traducciones |
 | CMDB, licencias y activos | 7 | Descubrimiento CMDB (15 min), software diario, ALM diario, caducidad de activos, uso de licencias, altas y bajas |
 | Finanzas | 4 | Facturas de iguala, reconocimiento de ingresos (diario), recordatorio de presupuestos, tipos de cambio del BCE |
 | Automatizaciones y aprobaciones | 4 | Eventos y escaneo de automatizaciones, temporizadores BPMN (cada minuto), vencimiento de aprobaciones (cada hora) |
@@ -1760,13 +1712,14 @@ Dónde se consulta:
 - Tipos: los 57 de `TIPOS` en `app/db/bloqueo_legal.py` (medido el 24-11-2026, con la 211; entre ellos, del chat del portal,
   `portal_conversation_attachments`, `portal_conversation_message_versions` y `portal_conversation_calls`, y del
   chat en vivo de Soporte (migración 211) `sd_channel_attachments`, `sd_channel_message_versions` y `sd_channel_calls`,
-  ver [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md)):
+  y de la grabación con consentimiento (migración 214) `portal_call_recording_consents`, `collaboration_recordings` y
+  `collaboration_transcripts`, ver [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md)):
   - Trabajo y clientes: `tickets` (cerrados), `documents` (archivados), `client_contacts` (desactivados),
     `overtime_requests` (cerradas), `demand_requests` (cerrados), `public_form_submissions`, `meetings`,
     `bpmn_instances` (BPM), `pir_reviews`.
   - IA y comunicación: `ai_conversations`, `ai_usage_logs`, `ai_voice_commands`, `ai_client_chats`,
     `ai_action_logs`, `notifications`, `email_logs`, `collaboration_audit_events`, `sd_voice_sessions`, `sd_kb_gaps`.
-  - Integraciones: `connector_calls`, `webhook_deliveries`, `jira_sync_logs`, `ticket_pr_runs` (Del ticket al PR).
+  - Integraciones: `webhook_deliveries`, `jira_sync_logs`, `ticket_pr_runs` (Del ticket al PR).
   - Personas: `absence_documents`, `expense_attachments`, `activity_events`, `internal_satisfaction`,
     `internal_client_roles`, `internal_charges`.
   - Seguridad de cuentas: `user_sessions`, `security_events`, `security_detections`, `login_anomalies`,
@@ -1784,7 +1737,7 @@ cliente de un litigio) **no se borra ni por retención ni a mano**: un `before_f
 devuelve 409. Se crean y se levantan en la misma pestaña; quedan auditados.
 
 **Otras purgas del worker** (ver [`docs/WORKER_TASKS.md`](docs/WORKER_TASKS.md)): `purgar-empresas-caducadas`,
-`purgar-registro-de-conectores` (`CONECTOR_LOG_RETENTION_DAYS`, 30), `purgar-cache-de-traducciones`
+`purgar-cache-de-traducciones`
 (`TRANSLATION_CACHE_RETENTION_DAYS`, 180) y `reuniones-retencion` (audio y transcripciones, respeta el bloqueo
 legal). El chat de colaboración tiene su propia retención en **Administración del chat** (`/settings/chat-admin`).
 
@@ -1833,7 +1786,9 @@ auditoría queda fuera a propósito.
   ediciones, sus adjuntos (metadatos y huella), reacciones y llamadas; la supresión deja «[ERASED]» en sus mensajes
   y borra versiones, adjuntos (con el fichero) y reacciones. Bajo bloqueo legal de un adjunto, 409 antes de tocar
   nada. Lo mismo para la pestaña «Chat» del portal (chat de colaboración: `portal_collaboration_chat`).
-  Detalle en [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md).
+  24-11-2026 (migración 214): también sus consentimientos de grabación (`portal_call_recordings`); la supresión
+  borra esos consentimientos y las grabaciones y transcripciones de las llamadas en que consintió, salvo bloqueo
+  legal (409). Detalle en [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md).
 - **BPM:** la copia y la supresión incluyen las variables de las instancias marcadas como dato personal.
 - **Mi cuaderno:** la copia y la supresión incluyen los cuadernos; el acceso excepcional exige un bloqueo legal o
   una solicitud RGPD en curso, y queda auditado con el motivo ([19.4](#194-privacidad-baja-y-acceso-excepcional)).
@@ -1941,13 +1896,67 @@ Paso a paso:
     propone el texto para la autoridad y registra cada comunicación.
 11. **Panel y paquete del auditor**: avance por norma, carencias, hallazgos, CAPA vencidas, certificados por
     vencer, cobertura de evidencias; «Paquete del auditor» descarga todo firmado (Ed25519).
+12. **contecflow como proveedor** (Programas › «contecflow como proveedor»): crea o completa nuestro propio
+    programa (ISO 27001, TISAX AL2/AL3, NIS2, IEC 62443-4-1 y SOC 1 tipo II con objetivos de control propios), con
+    la declaración de aplicabilidad inicial justificada, la evidencia automática de lo que el producto ya cubre
+    (enlace al código o al documento con su huella) y una tarea por carencia pendiente. Se puede repetir: no
+    duplica. Las versiones del producto aportan su manifiesto y SBOM (§12.5).
 
 Configuración › Seguridad y GRC › **Certificaciones**: días de aviso, caducidad de evidencias, exigir aprobación,
 duración máxima del acceso de auditores, autoridad y plazos NIS2, proyecto de las CAPA. La biblioteca (pestaña
 Biblioteca) permite a la dirección importar el **texto oficial con licencia** de su empresa y corregir
 identificadores sin perder los enlaces. GRC: todo queda en la auditoría; retención y bloqueo legal de evidencias,
 auditorías, programas, incidentes y auditores; RGPD de auditores externos. Procesos BPM: «Programa de
-certificación», «Auditoría, hallazgo y acción correctiva» e «Incidente notificable NIS2».
+certificación», «Auditoría, hallazgo y acción correctiva», «Incidente notificable NIS2» y «Versión del producto».
+Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit-log/siem?formato=ecs|cef`
+(administración de la empresa; incremental por `seq`).
+
+### 15.10 Auditorías de todo tipo (en construcción)
+
+**Estado (30-11-2026):** fases F0 y F1 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
+capacidades, GRC y BPM base. F1: **formularios de auditoría** en `/auditorias/formularios` (de momento solo por
+dirección; el menú «Auditorías» llega en F2 con la ejecución). Las auditorías se siguen haciendo desde
+Certificaciones como siempre hasta F2. Manual técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md); propuesta y decisiones:
+[docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md).
+
+Qué cambia ya:
+
+- **Un solo sitio para todas las auditorías.** Las auditorías, hallazgos, acciones correctivas y accesos de
+  auditores de Certificaciones pasaron al módulo Auditorías con los **mismos identificadores y códigos**; la
+  pestaña Auditorías de Certificaciones y el enlace del auditor funcionan igual. Los códigos `AUD-` y `HAL-` son
+  únicos en la empresa para todos los tipos de auditoría.
+- **Tipos de auditoría por empresa**: 5S, LPA, Gemba, calidad, medio ambiente, seguridad y salud, proveedor,
+  cliente, inspección, autoevaluación, sistema, proceso, producto, seguridad de la información, regulatoria y los 7
+  de certificación, sembrados en es/en/zh y editables. La ubicación (GPS) está apagada en todos (se activa por tipo).
+- **Biblioteca de plantillas** sembrada (5S, LPA genérica con banco de preguntas, ISO 9001 interna, ISO 14001,
+  ISO 45001, Gemba, proveedor, inspección de seguridad), cada una con su versión publicada y congelada.
+- **Permisos nuevos**: `auditorias.ver`, `auditorias.ejecutar`, `auditorias.gestionar`, `auditorias.plantillas` y
+  `auditorias.administrar` (§42).
+- **GRC**: retención y bloqueo legal de auditorías, evidencias (fotos, firmas, ubicación) y consultas de externos;
+  la copia RGPD incluye los papeles de la persona en auditorías y la supresión quita su ubicación.
+- **BPM**: «Ciclo de una auditoría» y «Hallazgo, no conformidad y acción».
+
+Formularios de auditoría (F1, `/auditorias/formularios`; ver `auditorias.ver`, editar `auditorias.plantillas`):
+
+- **Biblioteca**: las plantillas de la empresa y las sembradas, con buscador y filtros. **Nueva**, **Duplicar**,
+  **Exportar JSON** e **Importar** (el mismo formato que las semillas), **Retirar**/**Reactivar**, y **Borrar** solo si
+  nunca se publicó.
+- **Constructor**: secciones y preguntas de 17 tipos (OK/NOK/N/A, Sí/No/N/A, escala, una o varias opciones con
+  puntos, número con unidad y tolerancias, textos, fecha, foto, adjunto, firma, ubicación, código, persona,
+  muestreo e instrucción), con peso, obligatoria, **crítica** (si falla, semáforo rojo), N/A, evidencia exigida (y
+  «solo si falla»), clasificación del hallazgo, control común, niveles LPA y **lógica** «se ve si…» / «además
+  obligatoria si…». Los textos se escriben por idioma (es/en/zh).
+- **Vista previa**: se rellena como lo haría el auditor y da al momento nota, semáforo, lo que falta y los
+  hallazgos propuestos; «Comprobar en el servidor» confirma que el servidor calcula lo mismo.
+- **Versiones**: el borrador se **publica** (queda congelado con su huella y pasa a ser el vigente); para cambiarlo
+  se abre una **nueva versión** y se **comparan**. Si la empresa lo pide, quien diseña no publica.
+- **Generar desde norma**: un borrador con una pregunta por control de una norma de Certificaciones, por dominios
+  (sin IA; nada sale de la aplicación).
+- **Traducir**: rellena los textos que faltan en inglés y chino desde el castellano con el catálogo de
+  Certificaciones y, si se marca y la empresa lo tiene activo, con su servicio de traducción. Lo revisa una persona
+  antes de publicar.
+- **Bancos de preguntas** (pestaña): conjuntos de preguntas para las LPA o para insertar en un formulario.
+- **BPM**: «Publicación de una plantilla de formulario». Detalle técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §10.
 
 ---
 
@@ -2016,7 +2025,7 @@ Tres comandos que **solo se ejecutan a mano**: no hay hooks de commit o push ni 
 | … solo una parte | `make cobertura PARTE=backend T=tests/test_okrs.py` o `./setup.sh cobertura --solo backend tests/test_okrs.py` | `setup.bat cobertura --solo backend tests/test_okrs.py` |
 | stylelint | `make lint-css`, `./setup.sh lint-css` o `cd frontend && npm run lint:css` | `setup.bat lint-css` o `cd frontend && npm.cmd run lint:css` |
 
-**`test-postgres`.** La suite corre sobre SQLite en memoria (`tests/conftest.py`, una base por worker de xdist) y las pruebas que solo tienen sentido en PostgreSQL se saltan si no reciben una base: RLS (`tests/test_rls_postgres.py`, `RLS_TEST_OWNER_URL` y `RLS_TEST_APP_URL`), pgvector (`tests/test_kb_vectores_pgvector.py`, `KB_PGVECTOR_URL`) y paridad de Alembic (`tests/test_alembic_schema_parity.py`, `PARITY_POSTGRES_URL`). El comando:
+**`test-postgres`.** La suite corre sobre SQLite en memoria (`tests/conftest.py`, una base por worker de xdist) y las pruebas que solo tienen sentido en PostgreSQL se saltan si no reciben una base: RLS (`tests/test_rls_postgres.py`, `RLS_TEST_OWNER_URL` y `RLS_TEST_APP_URL`), pgvector del índice común (`tests/test_conocimiento_pgvector.py`, `KB_PGVECTOR_URL`) y paridad de Alembic (`tests/test_alembic_schema_parity.py`, `PARITY_POSTGRES_URL`). El comando:
 
 1. comprueba que Docker responde; si no, lo dice y sale con 2 sin ejecutar nada;
 2. arranca `pgvector/pgvector:pg16` (cambiable con `--imagen` o `CONTECFLOW_TEST_PG_IMAGE`) con nombre único `contecflow-test-pg-<hex>`, solo en `127.0.0.1` y en un puerto libre, con los datos en `tmpfs`. **No usa `docker compose` ni volúmenes con nombre**: los `contecflow_*` del usuario no se tocan;
@@ -2338,21 +2347,47 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 
 ### 18.5 Documentos
 
-**Qué es.** El repositorio de documentos (`/documents`): categorías, etiquetas, versiones, permisos por documento, aprobación opcional, resumen con IA y reserva para editar.
+**Qué es.** El gestor documental (`/documents`, nombre visible «Documentos»): árbol de carpetas con permisos que se heredan (y excepciones), tipos documentales con metadatos propios de la empresa, versiones con estado (borrador, en aprobación, vigente, obsoleta), clasificación de la información, papelera, retención y bloqueo legal, enlaces con fichas, aprobación, reserva para editar y resumen con IA. Desde el 30-11-2026 el backend está hecho (F1, migración `222_gestor_documental`) con su **índice y las preguntas con cita** (F2, migración `224_indice_de_conocimiento`) y sus **pantallas** (F3, sin migración). Manual técnico: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) (pantallas: §25).
 
-**Para quién.** Personal interno (`colaboracion.ver`). Lo que puedes hacer con cada documento depende de tu permiso en él: lector, editor o administrador.
+**Para quién.** Personal interno (`documentos.ver`). Dirección y PM gestionan los tipos documentales y crean carpetas en cualquier sitio (`documentos.gestionar`); la dirección pone permisos en cualquier carpeta, ve y purga la papelera de la empresa y decide qué se hace con lo que vence (`documentos.administrar`). Dentro de cada carpeta y documento manda tu nivel: lector, editor o administrador.
 
-**Cómo se usa.**
+**Cómo funciona.**
 
-1. **Subir**: título, descripción, categoría (contrato, entregable, propuesta, procedimiento, requisitos, acta de reunión, legal, otro), etiquetas, proyecto opcional y «requiere aprobación».
-2. Abre un documento: **Vista previa** (eliges versión), **Versiones** (subir una nueva) y **Metadatos**.
-3. **Permisos**: da a una persona acceso de lector, editor o administrador.
-4. **Aprobación**: si el documento la requiere y hay un flujo para su categoría, la solicitud se abre sola al subirlo; si no, **Enviar a aprobación** (editor). Tras un rechazo se puede reenviar.
-5. **Reservar** bloquea el documento para ti: nadie más puede subir versión, editar sus datos ni archivarlo hasta que lo **Liberes** o caduque la reserva (24 h por defecto, `DOCUMENT_CHECKOUT_HOURS`). Quien administra el documento puede **Forzar liberación**.
-6. **Resumen con IA**: solo con texto extraíble (PDF con texto, `.txt`, `.md`) y un proveedor de IA configurado.
-7. **Borrar** archiva el documento (no se pierde).
+1. **Carpetas.** Cada empresa tiene su carpeta raíz y, dentro, «Proyectos» y «Clientes» con una carpeta por ficha. Un documento que subes sin carpeta va a la de su proyecto, a la de su cliente o a la raíz. Para subir a una carpeta concreta tienes que poder editarla.
+2. **Permisos que se heredan.** Lo que se concede en una carpeta vale para todo lo que cuelga de ella (subcarpetas y documentos), a una persona, un rol, un departamento o un equipo. La carpeta más cercana manda. **Excepciones**: denegar a alguien en una subcarpeta, o cortar la herencia («no heredar»: desde ahí solo cuenta lo suyo). Lo que se concede o deniega en un documento gana a lo heredado. El autor de un documento siempre lo administra. La dirección y los miembros del proyecto lo ven sin concesión, salvo que sea **restringido**.
+3. **Tipos documentales** (Contrato, Entregable, Propuesta, Procedimiento, Requisitos, Acta de reunión, Legal, Otro, y los que cree la empresa): nombre en castellano, inglés y chino, campos propios (texto, número, fecha, sí/no, lista, persona, enlace) con obligatorios, clasificación mínima, retención, qué hacer al vencer, si requieren aprobación (y con qué flujo) y cada cuántos meses se revisan.
+4. **Versiones.** Si el documento o su tipo no piden aprobación, la versión que subes es la vigente y la anterior queda obsoleta. Si la piden, nace en borrador y va a aprobación (al flujo del tipo, o a quien administra el documento si no hay flujo); **quien la subió o la envió no la aprueba**. Aprobada, pasa a vigente; rechazada, vuelve a borrador. Cada versión guarda su huella SHA-256.
+5. **Clasificación**: público, interno (por defecto), confidencial o restringido. Vale la más alta de la del documento, la de su carpeta y la mínima de su tipo. Lo que está por encima de «interno» no se manda a un proveedor de IA externo (el resumen con IA lo rechaza). Restringido: solo el autor y quien tenga concesión expresa.
+6. **Papelera.** Borrar a la papelera (también una carpeta entera) no pierde nada: se restaura con lo que se tiró junto. Pasados 30 días (`DOCUMENTOS_PAPELERA_DIAS`) se purga sola, **salvo lo que tenga un bloqueo legal** (también por carpeta, que cubre toda su rama). **Archivar** sigue siendo otra cosa: el documento se conserva fuera de la lista.
+7. **Retención y revisión.** Al vencer la retención (la mayor de la de su tipo y su carpeta), según el tipo el documento va a la papelera, queda pendiente de que la dirección decida (eliminar o conservar más días) o se conserva. Si el tipo pide revisión periódica, el autor recibe un aviso al vencer y marca «Revisado».
+8. **Enlaces**: un documento se enlaza con proyectos, clientes, hitos, tareas, tickets, contratos, lecciones, gastos, presupuestos o artículos.
+9. **Reservar** bloquea el documento para ti: nadie más puede subir versión, cambiar sus datos, moverlo, mandarlo a la papelera ni archivarlo hasta que lo **Liberes** o caduque la reserva (24 h por defecto, `DOCUMENT_CHECKOUT_HOURS`). Quien administra el documento puede **Forzar liberación**.
+10. **Resumen con IA**: solo con texto extraíble y un proveedor configurado, y si la clasificación lo permite.
+11. **Buscar y preguntar a los documentos (F2, 30-11-2026).** Cada versión vigente (o la última) se indexa sola al subirla: texto de PDF (y OCR de páginas escaneadas), Word, Excel, PowerPoint, OpenDocument, HTML y texto, en fragmentos que saben su página, párrafo u hoja. `GET /api/v1/conocimiento/buscar` busca por palabras y por significado **solo en lo que puedes leer** (el permiso se aplica antes de ordenar); `POST /api/v1/conocimiento/preguntar` responde **con cita exacta** (documento, versión, página o párrafo) o dice que no tiene información suficiente. Lo **confidencial o restringido nunca va a un proveedor de IA externo**: se responde con una IA local (Ollama) o se dan solo los extractos con su cita. Capacidad `conocimiento.preguntar` (personal interno). Sin pgvector la búsqueda sigue funcionando por texto completo. Detalle: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §15-§24.
 
-**Consejos.** Los justificantes de ausencias no aparecen aquí: viven en la propia ausencia, con su acceso restringido (ver [22](#22-ausencias)).
+**F4 (30-11-2026): una sola búsqueda para todo el conocimiento.**
+
+- **Qué entra en «Buscar y preguntar»**: además de los documentos, los artículos de la base de conocimiento del Service Desk, las páginas de la wiki, las lecciones aprendidas y, **solo si tú lo activas en cada cuaderno**, tus páginas de «Mi cuaderno». Cada resultado respeta el permiso de su pantalla: si no puedes abrir un artículo, una página o una lección, tampoco aparece ni se cita.
+- **Papelera de carpetas**: la papelera tiene ahora *Documentos* y *Carpetas*. Si restauras un documento cuya carpeta sigue en la papelera, eliges **restaurar también la carpeta** o **dejarlo en la raíz**.
+- **Valorar respuestas**: bajo cada respuesta, *Útil* / *No útil* (con un comentario si quieres). Una respuesta no útil, o una pregunta sin respuesta, queda como pregunta pendiente en la calidad de la base de conocimiento ([24.10](#2410-base-de-conocimiento-y-su-bucle-de-calidad)).
+- **Marca de agua**: lo confidencial o superior (ajuste *Marca de agua desde* en Configuración › Documentos) se ve con tu nombre, correo, fecha y clasificación encima de la vista previa y se descarga en PDF con esa marca en cada página.
+- **Configuración › Documentos** (dirección): *Salud del índice* (qué hay indexado, pendiente o fallido) y *Reindexar todo*.
+- **Búsqueda general** (`/search`): grupo *Documentos* con lo del índice común; **Nexus Agent**: las citas se pulsan y abren el documento, el artículo, la página o la lección.
+- Las fichas (proyecto, cliente, ticket, tarea) leen sus documentos por los **enlaces** del documento: un documento puede estar enlazado con varias fichas.
+
+**Pantallas (F3, 30-11-2026).**
+
+- **Explorador** (pestaña por defecto de `/documents`): árbol de carpetas a la izquierda («Todos los documentos» arriba; el candado marca una carpeta que corta la herencia). Sobre la lista: la ruta de la carpeta, su clasificación y sus acciones (**Nueva carpeta**; con nivel de administrador, **Ajustes** —nombre, tipo por defecto, clasificación, retención, heredar o no—, **Permisos**, **Mover** y **A la papelera**; las carpetas del sistema no se mueven ni se tiran). «Vinculado con» enseña los documentos de un proyecto o de un cliente. Filtros: buscador (título y etiquetas; con 3 letras o más, también **en el contenido** con la búsqueda híbrida, y cada resultado abre el documento en la página citada), tipo, clasificación, estado de la versión, etiquetas y vista lista o rejilla. Con documentos marcados: **Mover**, **Clasificar** y **A la papelera** (dice cuántos fueron bien y cuántos no).
+- **Subir** (botón de la cabecera): fichero, título, carpeta, tipo (los campos de metadatos salen del tipo, con sus obligatorios), clasificación, etiquetas y aprobación. Si eliges confidencial o estrictamente confidencial, avisa de que no irá a una IA externa.
+- **Ficha del documento** (panel lateral al pulsar uno): tipo, carpeta, clasificación efectiva, estado y reserva; **Descargar**, **Reservar/Liberar** (forzar, quien lo administra), **Resumen con IA** (desactivado si la clasificación no lo permite, con el aviso), **Mover** y **A la papelera**. Pestañas: **Vista previa** (un PDF abre la página citada), **Versiones** (estados; **Enviar a aprobación**, **Aprobar/Rechazar** —desactivado para quien subió la versión: separación de funciones— o el paso del flujo, **Retirar** la vigente, subir versión con nota), **Metadatos** (título, descripción, tipo y su formulario, clasificación propia frente a la efectiva, etiquetas, resumen con IA), **Acceso** («quién puede ver esto y por qué»: tu nivel y su motivo, el autor, las concesiones del documento —se dan y quitan aquí, con «denegar» y caducidad—, las de cada carpeta del camino hasta la que corta la herencia y los accesos implícitos), **Enlaces** (proyecto, cliente, ticket, tarea…), **Ciclo de vida** (revisión periódica y «Marcar como revisado», retención y, para la dirección, la disposición: eliminar o conservar N días; estado en el índice y **Reindexar**), **Historial** (la auditoría del documento; con `empresa.administrar`) y **Preguntar** (solo sobre ese documento).
+- **Papelera**: la mía y, con `documentos.administrar`, la de la empresa (con **Vaciar**), de documentos y (F4) de carpetas. **Restaurar** devuelve el documento a su carpeta; si la carpeta sigue en la papelera, preguntas si se restaura con ella o va a la raíz. **Borrar del todo** respeta el bloqueo legal.
+- **Preguntar** (capacidad `conocimiento.preguntar`): un chat como los demás (tus preguntas a la derecha); cada respuesta lleva sus citas (documento, versión, página, párrafo, clasificación y extracto) y al pulsarlas se abre el documento en ese sitio. Si no hay información suficiente lo dice; si lo encontrado pasa del tope de IA externa y no hay IA local, da solo los extractos con su aviso. A la izquierda, tus preguntas anteriores.
+- **Pestaña Documentos de proyecto, cliente, ticket y tarea**: el mismo explorador, sin árbol, con los documentos de la ficha (la carpeta del cliente; los del proyecto, ticket o tarea), y **Subir** los deja en su carpeta.
+- **Configuración › Empresa y marca › Documentos** (`documentos.gestionar`): días en la papelera, clasificación por defecto y tope para la IA externa (los cambia quien administra la empresa); **tipos documentales** (nombres y descripciones en castellano, inglés y chino, campos de metadatos con sus etiquetas en los tres idiomas, clasificación mínima, retención, disposición, aprobación con su flujo y revisión periódica; borrar uno con documentos lo desactiva) y el **tipo por defecto de cada carpeta**.
+
+**GRC.** Todo queda en la auditoría encadenada (altas, cambios, permisos, clasificación, estados de versión, papelera, purga, disposición, revisión y, desde F2, cada búsqueda y cada pregunta con sus citas, sin el texto). La copia RGPD de una persona incluye los documentos que creó, las versiones que subió, sus permisos, sus accesos y sus preguntas a los documentos; la supresión quita sus permisos personales y sus preguntas. Retención y bloqueo legal también para fragmentos del índice y preguntas. Procesos BPM: «Aprobación de documento», «Revisión periódica de documento» y «Disposición al fin de la retención» ([docs/BPM.md](docs/BPM.md) §10).
+
+**Consejos.** Los justificantes de ausencias no aparecen aquí: viven en la propia ausencia, con su acceso restringido (ver [22](#22-ausencias)). Tras actualizar, nadie ve más que antes: los permisos por carpeta los decide la empresa.
 
 ---
 
@@ -2402,6 +2437,7 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 ### 19.4 Privacidad, baja y acceso excepcional
 
 - **Nadie más** ve un cuaderno: ni la dirección, ni el superadministrador. Lo que no puedes ver responde como si no existiera.
+- **Índice de búsqueda** (F4 del gestor documental, 30-11-2026): en el menú de cada cuaderno tuyo, *Índice de búsqueda* → *Incluir en el índice de búsqueda*. Está **apagado** por defecto. Encendido, sus páginas salen en la búsqueda común de Documentos y en sus preguntas, **solo para quien ya puede leerlas** (tú y con quien lo compartas). Al apagarlo salen del índice. Solo lo cambia el dueño y queda en la auditoría.
 - **Sin conexión**: el navegador guarda las últimas páginas abiertas y los cambios pendientes, en una base propia de cada persona y empresa. Si al volver la red la página cambió, lo escrito sin red se guarda como página nueva «(copia sin conexión)»: no se pierde nada.
 - **Baja de una persona** (política en **Configuración › Personas y jornada › Mi cuaderno**, `/settings/cuaderno`): `transfer` (por defecto, pasan a su responsable con la marca «transferido de»), `trash` (a la papelera) o `keep` (se conservan). Lo compartido con ella se quita siempre.
 - **Acceso excepcional** (administración, `cuaderno.acceso_excepcional`): descargar los cuadernos de una persona solo con un bloqueo legal activo que la identifique o una solicitud RGPD suya en curso, más una justificación. Queda auditado con el motivo.
@@ -2516,6 +2552,7 @@ El calendario de cada persona sale de su horario efectivo (turnos, jornadas, fes
 - **UAT — Aceptación de usuario** (`/uat`): casos de prueba por proyecto (pasos, resultado esperado, prioridad, tarea, persona) y su ejecución (pendiente, superado, fallido, bloqueado, omitido). **Exportar para el cliente** genera el informe.
 - **Registro de cambios** (`/changelog`): notas de versión por proyecto, a mano o **Generar** desde las tareas terminadas en un periodo.
 - **Wiki** (`/wiki`): espacios y páginas por bloques, versiones (restaurables), etiquetas, búsqueda y edición simultánea. Leer y buscar: personal interno; crear y editar espacios y páginas: administración y PM.
+  Desde el 30-11-2026 sus páginas están en la búsqueda común de Documentos (con el permiso del espacio) y `/wiki?page=<id>` abre una página.
 - **Integración Git** (`/git`): pull/merge requests y despliegues que llegan de GitHub y GitLab por webhook. Un PR se enlaza a la tarea cuyo código (`PROY-123`) lleva en la rama o el título; al fusionarse, la tarea pasa a hecha si su estado lo permite. Webhooks y secreto: **Configuración › Integraciones › Git** (`/settings/git`). El flujo completo de ticket a PR está en [40. Del ticket al PR](#40-del-ticket-al-pr).
 - **Firma electrónica** (`/esign`): ver [9. Integraciones](#9-integraciones-y-pruebas-de-conexión).
 
@@ -2987,6 +3024,8 @@ gestionan desde la misma pestaña (administrador).
 
 ### 24.10 Base de conocimiento y su bucle de calidad
 
+- **Una sola base** (30-11-2026, migración 226): los artículos que generaba la IA desde tickets resueltos están aquí (marcados como generados por IA; nacen en borrador y se publican con la revisión de siempre). La búsqueda por significado de la base (sugerencias al agente y al portal, contexto de Nexus) sale del índice común de Documentos con el permiso de quien pregunta; sin modelo de frases busca por palabras. Las preguntas a Documentos sin respuesta y las respuestas valoradas como no útiles se suman a las **preguntas sin respuesta**.
+
 - **Artículos** (pestaña **Base de conocimiento**): borrador, en revisión, publicado y archivado. Con la revisión
   activada (`SD_KB_REQUIRE_REVIEW`), el autor *envía a revisión* y un revisor publica o devuelve con comentarios.
   Cada artículo guarda versiones y se puede volver a una anterior. Un ticket se puede convertir en artículo.
@@ -3444,6 +3483,9 @@ Los usuarios del portal no son usuarios de la aplicación.
 | Entrega | Solicitudes | Pestaña *Demandas* (el [31. Flujo de demanda](#31-flujo-de-demanda)) y las peticiones de cambio clásicas (crear, decidir el presupuesto, retirar) |
 | Soporte | Autoservicio | Sus tickets, nuevo ticket desde el catálogo público o formularios, comentarios, valoración CSAT, base de conocimiento y *Asistente y chat* |
 | Soporte | Mensajes | Chat con el equipo y conversaciones formales. Las formales (24-11-2026) tienen imágenes y adjuntos, emojis y reacciones, responder citando, editar y borrar el propio mensaje (con rastro), enlaces, «escribiendo…», leído, tiempo real y llamadas/videollamadas que **solo inicia el equipo** (el cliente acepta, rechaza o cuelga). La pestaña «Chat» (conversaciones del chat interno con el cliente, migración 210) tiene lo mismo. Ver [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md) |
+
+> **Grabación de llamadas con clientes** (24-11-2026, migración 214): si la empresa lo activa (Configuración › Portal › Chat del portal, apagado por defecto), el operador puede proponer grabar una llamada; el cliente ve un aviso y decide; solo se graba si todos los clientes consienten, todos ven «Grabando» y el cliente puede retirar el consentimiento en cualquier momento (la grabación se para). Cada consentimiento queda como evidencia (quién, cuándo, texto, IP). Los tres chats del portal tienen además conversaciones de ejemplo en los datos demo. [docs/portal/CHAT_DEL_PORTAL.md §12–13](docs/portal/CHAT_DEL_PORTAL.md)
+
 | Documentación | Documentos | Ver y firmar con un clic (registro de firma, no firma electrónica cualificada) |
 | Documentación | Wiki | Páginas publicadas para el portal |
 | Documentación | Facturas | Facturas emitidas (solo con permiso de ver presupuesto); aprobar o rechazar |
@@ -3907,7 +3949,7 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
 
 **Qué es IA y qué no aquí.** La narrativa del panel y «Preguntar a los datos» usan un modelo de lenguaje; las predicciones, anomalías y riesgo ML son estadística o aprendizaje automático local; alertas, Oracle y semáforos son reglas. Detalle en [§38.1](#381-qué-es-ia-real-y-qué-funciona-sin-ia).
 
-**Almacén analítico.** Varias vistas leen un almacén DuckDB (`DUCKDB_PATH`) que se recarga cada noche (tarea `olap_nightly_etl`, 01:00). Hasta la primera carga, «Preguntar a los datos» falla; los KPI caen a la base de datos principal. El Explorador de datos enseña cuándo se cargó por última vez.
+**Almacén analítico.** Los KPI de los paneles van en directo a la base de datos. El motor analítico decide en cada pregunta si lee en directo o del almacén DuckDB **de la empresa** (cada empresa el suyo, cargado cada hora) y lo dice en la respuesta; la frescura se ve en `/metricas/catalogo`. El almacén compartido entre empresas y su carga nocturna se retiraron el 29-11-2026.
 
 **Periodos libres.** Los informes que lo admiten tienen un selector de periodo común: accesos rápidos (hoy, 24 h, 7, 30 y 90 días, mes, trimestre, año) o un rango libre, con granularidad automática (hora, día, semana, mes) y comparación con el periodo anterior. Las fechas se pintan en la zona horaria del navegador.
 
@@ -3919,24 +3961,14 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
 
 1. Lee las tarjetas: **coste del mes**, **horas del mes** (con % facturable), **margen medio** de los proyectos activos, **pipeline ponderado** y **proyectos activos** (con los de riesgo alto).
 2. Despliega la narrativa; el icono de refresco la regenera.
-3. Escribe una pregunta en «Preguntar a los datos» o abre las preguntas de ejemplo. El resultado tiene un interruptor para ver el SQL.
+3. Escribe una pregunta en «Preguntar a los datos» (responde el motor analítico, con métrica, motor, frescura y recibo) o abre las preguntas de ejemplo.
 4. Baja a la tabla de proyectos (estado, riesgo, presupuesto consumido, progreso).
 
 **Consejos.** No hay KPI de ingresos aquí: están en el [Panel financiero](#321-panel-financiero). Sin proveedor de IA, la narrativa se escribe con una plantilla a partir de los KPI.
 
-### 33.2 Explorador de datos (`/data-explorer`)
+### 33.2 Explorador de datos (retirado)
 
-**Qué es.** Exploración libre: preguntar a los datos en lenguaje natural y dos constructores de consultas.
-
-**Cómo se usa.**
-
-- **Preguntar a los datos.** Escribe la pregunta. La IA genera una consulta de solo lectura, el servidor la valida (solo `SELECT`, tablas permitidas, filtro de empresa, máximo 200 filas) y la ejecuta. La respuesta dice si **responde a lo preguntado** (periodo, desglose, ranking, unidades) o si quedó sin comprobar. Si un filtro no encuentra nada, enseña los valores que sí existen y puede reintentar con ellos.
-- **Banco de preguntas validadas.** Dirección o PM pueden marcar una respuesta como correcta: la misma pregunta reutiliza la consulta sin llamar a la IA, y las parecidas la usan de ejemplo.
-- **Conversación (23-11-2026).** Las preguntas se encadenan: después de «¿cuántas horas imputó el equipo en septiembre?» basta «¿y en octubre?». El modelo recibe las últimas `ASK_DATA_CONTEXT_TURNS` preguntas de la conversación con su consulta (4; 0 la apaga). Debajo de la pregunta: cuántas lleva la conversación, **Nueva conversación**, **Retomar** una anterior, **Borrar conversación** y **Borrar todas**. Cada persona ve solo las suyas en su empresa. Se guarda la pregunta, la consulta, el número de filas y el error, **nunca las filas**. Retención: tipo `ask_data_conversations` (desde la última pregunta), bloqueable por conversación o persona; la supresión RGPD de la persona las borra; cada borrado se audita sin el texto. Una pregunta de seguimiento no reutiliza la validada idéntica (depende del contexto). API: `POST /analytics/ask` con `conversation_id`; `GET /analytics/ask/conversations[/{id}]`, `DELETE /analytics/ask/conversations[/{id}]` (`analitica.usar`).
-- **Constructor visual de consultas**: entidad, columnas, filtros, orden, **Previsualizar** y **Guardar** como plantilla.
-- **Constructor de consultas BI**: conjunto de datos, campos, filtros, agrupación y agregados, **Ejecutar** o **Guardar**.
-
-**Consejos.** «Preguntar a los datos» necesita proveedor de IA y el almacén cargado. Los totales agrupados leen hasta `BI_EXPLORER_MAX_ROWS` filas (100 000) y avisan si el resultado es parcial. Con contecintelligence conectado, la respuesta ofrece llevar la pregunta a **Preguntar a la empresa** (`/ask-company`).
+**Retirado el 29-11-2026 (F4 del motor analítico).** «Preguntar a los datos» del explorador (Ask-the-Data), su banco de preguntas, sus conversaciones y los dos constructores visuales de consultas se sustituyen por el motor analítico ([§33.10](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)): preguntar en `/preguntar` (las conversaciones de antes siguen ahí), consultar métricas con dimensiones y filtros en `/metricas` y la frescura del almacén en `/metricas/catalogo`. `/data-explorer` lleva a `/preguntar`. Para integraciones, `POST /api/v1/analytics/ask` sigue una versión más como alias (responde el motor, con la cabecera `Deprecation`). Las consultas y plantillas guardadas en los constructores retirados se borran con la migración 218.
 
 ### 33.3 Informes y constructor de informes
 
@@ -3947,30 +3979,32 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
 3. **Plantillas**: informes predefinidos. **Guardados**: los tuyos (se guardan en el servidor y te siguen a otro equipo).
 4. **Programados** (solo responsables, `informes.programar`): nombre, métrica, frecuencia (diaria, semanal, mensual), destinatarios y «adjuntar PDF». Cada fila: **Pausar/Activar**, **Enviar ahora**, **PDF** y borrar. Se envían por correo; sin SMTP configurado el envío falla y lo dice.
 
-**Constructor de informes** (`/report-builder`; `analitica.ver`). Informes tabulares sobre unas 20 entidades (proyectos, tareas, imputaciones, gastos, tickets, oportunidades, contratos, riesgos, ausencias, clientes, subcontratistas…).
+**Constructor de informes** (`/informes`; `informes.usar` y `analitica.metricas`; `/report-builder` lleva aquí durante una versión). Desde el 24-11-2026 es el **único generador de informes**: sustituye al constructor de entidades, a los presets de BI («Report Builder v2» y «avanzado») y al catálogo de informes de facturación. Un informe es una lista de **métricas del catálogo** del motor analítico ([§33.10](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)), así que sus cifras son las mismas que en BI, Nexus, alertas y paneles.
 
-1. Elige la entidad, marca columnas (ninguna = todas), añade filtros y el orden.
-2. **Previsualizar** y **Exportar CSV** (hasta `REPORT_EXPORT_MAX_ROWS`, 100 000 filas; avisa si el fichero es parcial).
-3. **Guardar plantilla** para reutilizarlo.
+1. Elige un informe de la lista (de sistema, personalizados por la empresa, propios o compartidos). Los que vienen de un constructor retirado llevan la marca **Revisar**: su forma original (entidad y columnas) no tiene equivalente exacto en métricas.
+2. **Ejecutar**: cada métrica sale con su tabla o gráfico, la versión de la métrica, el motor y el recibo. Una métrica que no puedes ver (sin certificar, datos salariales o personales) dice por qué y el resto del informe sale igual.
+3. **Exportar** CSV, XLSX o PDF (`exportar.usar`).
+4. Con `informes.gestionar` (dirección y PM): **Nuevo**, **Editar** (métrica, dimensiones, periodo, grano y límite; hasta 12 métricas), **Personalizar** un informe de sistema para toda la empresa y **Borrar** (o volver al de serie).
 
-**Consejos.** Las máscaras de datos de Gobierno del dato se aplican en el constructor, el explorador y el CSV. Los informes del constructor no se programan; para un resumen semanal por correo usa un informe programado. La pestaña de presets BI del constructor apunta a tablas que no existen y no devuelve datos (pendiente).
+**Programarlo**: las entregas de BI (`/api/v1/bi/delivery/schedules`) envían un informe de esta lista por correo, Slack o Teams, en XLSX, CSV, JSON o PDF, con «enviar solo si cambia». Todos los programas (estos y los de **Programados**) se guardan en la misma tabla y los envía el mismo proceso cada hora.
+
+**Consejos.** Cada ejecución queda en la auditoría del motor (canal `informe`) con su recibo. Un envío programado lo ejecuta la **identidad de sistema** de la empresa: solo métricas certificadas y nunca datos salariales ni personales.
 
 ### 33.4 Predicciones (`/predictions`)
 
-**Qué es.** Previsión estadística de métricas, detección de anomalías, una calculadora de abandono (churn) y reglas de envío condicional de informes. **No usa modelos de lenguaje.**
+**Qué es.** Previsión estadística de métricas, detección de anomalías y una calculadora de abandono (churn). **No usa modelos de lenguaje.** El «envío condicional de informes» se retiró el 29-11-2026 (F5 del motor analítico): guardaba reglas que ningún proceso enviaba; «enviar solo si cambia» es una opción de las entregas programadas de BI.
 
 **Cómo se usa.**
 
 - **Previsión**: métrica, método (tendencia lineal, Holt, ARIMA, Prophet), periodos (1-24) y **Calcular**. Se dibujan bandas de confianza.
 - **Anomalías**: elige la métrica y **Detectar** (IsolationForest o, sin la librería, z-score).
 - **Predicción de churn**: escribe las siete cifras del cliente y **Predecir**. No lee datos de la base: usa lo que tecleas.
-- **Envío condicional de informes**: nombre, informe, umbral % y destinatarios.
 
-**Consejos.** Prophet y ARIMA necesitan las dependencias de `requirements-ml.txt`; sin ellas el cálculo cae a Holt. El envío condicional **guarda reglas pero ningún proceso las envía** todavía. La imagen Docker no incluye las librerías de ML opcionales.
+**Consejos.** Prophet y ARIMA necesitan las dependencias de `requirements-ml.txt`; sin ellas el cálculo cae a Holt. La imagen Docker no incluye las librerías de ML opcionales.
 
 ### 33.5 Alertas (`/alerts`)
 
-**Qué es.** Alertas operativas de un motor de reglas, más alertas «inteligentes» sobre métricas de BI. Sin IA.
+**Qué es.** Alertas operativas de un motor de reglas, más alertas «inteligentes» sobre métricas de BI. Sin IA. Desde el 24-11-2026 una regla inteligente puede vigilar también una **métrica declarativa certificada** del catálogo (p. ej. horas imputadas): la evalúa el motor analítico con la identidad de sistema de la empresa, y cada evaluación queda en su auditoría (canal `alertas`).
 
 **Para quién.** `alertas.ver` (Dirección, PM y RRHH). Ejecutar el motor a mano, Dirección.
 
@@ -3986,7 +4020,7 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
   | Sin imputar | una persona lleva N días sin imputar |
   | Riesgo de plazo | un proyecto activo vence en N días |
 
-- **Inteligentes**: crea reglas sobre una métrica (umbral, tendencia, anomalía) y pulsa **Evaluar ahora**. Revisa el historial y reconoce entradas.
+- **Inteligentes**: crea reglas sobre una métrica (umbral, tendencia, anomalía) y pulsa **Evaluar ahora**. Revisa el historial y reconoce entradas. Desde el 29-11-2026 las 133 métricas de alerta son métricas de serie del **catálogo único** del motor analítico (`serie_<clave>` en `/metricas`, misma cifra que la alerta): si tu empresa **retira** una en el catálogo, deja de poder elegirse y sus reglas dejan de evaluarse; las de costes por persona solo las ve quien tiene `costes.ver`.
 
 **Consejos.** Cada alerta se activa, se le pone umbral y gravedad en Configuración › **Alertas** (`/settings/alert-config`). Las alertas inteligentes **solo se evalúan al pulsar** «Evaluar ahora». El motor crea las alertas en la aplicación; no manda correo.
 
@@ -4016,6 +4050,8 @@ Los pesos y niveles se ajustan en Config. dinámica, grupo «Riesgo del proyecto
 1. **Imputaciones**: desde, hasta, XLSX o CSV, **Descargar**. Dirección y RRHH exportan las de todos (`exportar.todo`); el resto, las suyas.
 2. **Proyectos**: XLSX o CSV; «incluir costes» solo Dirección y RRHH, importes de proyecto solo Dirección.
 3. **Jira**: elige proyecto y **Sincronizar** (importa incidencias como tareas).
+
+**Un solo exportador** (29-11-2026): todas las descargas de tablas (Exportación de datos, Constructor de informes, recursos, entregas programadas de BI y la nueva exportación de una métrica del motor) salen del mismo generador: CSV con BOM para que Excel abra bien los acentos, XLSX con números como números y cabecera fija, PDF con la marca de la empresa, y fórmulas neutralizadas siempre.
 
 **Botón Exportar Excel.** En la cabecera de casi todas las listas. Descarga lo que se ve en pantalla (la tabla visible) como fichero `.xls`. Ojo: es una tabla HTML con extensión `.xls`, Excel avisa del formato y solo incluye las filas visibles (no las de otras páginas). Para datos completos usa Exportación de datos, el CSV del Constructor de informes o la exportación de cada módulo.
 
@@ -4054,6 +4090,58 @@ Cada métrica con semáforo (verde, ámbar, rojo) tiene **una sola definición p
 
 Los cambios de umbral quedan en el registro de cambios de ajustes (quién, cuándo, antes y después).
 
+### 33.10 Motor analítico: preguntar a los datos, métricas y capa semántica
+
+**Qué es.** El motor analítico propio de contecflow (29-11-2026). Contesta con **cifras gobernadas**: salen de la capa semántica de tu empresa (qué tablas y columnas existen, qué significan y quién puede verlas), de métricas certificadas que compila el sistema (el modelo de lenguaje nunca escribe el SQL de una métrica) y de una consulta de solo lectura. Cada respuesta dice **de dónde sale el dato** (PostgreSQL en directo o el almacén analítico de tu empresa, por qué ese motor y hasta cuándo está al día) y trae un **recibo verificable** firmado. Manual técnico: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) (§12, pantallas).
+
+Tres pantallas en la categoría **Analítica y BI**:
+
+| Pantalla | Ruta | Capacidad | Para qué |
+|---|---|---|---|
+| Preguntar a los datos | `/preguntar` | `analitica.preguntar` (internos) | Conversación en lenguaje natural con el motor |
+| Métricas | `/metricas` | `analitica.metricas` (internos) | Catálogo de métricas, ficha y consulta gobernada; crear, certificar y retirar con más permisos |
+| Capa semántica | `/metricas/catalogo` | `analitica.catalogo` (Dirección y PM) | Entidades, columnas y su sensibilidad, relaciones, glosario, frescura del almacén y ejemplos validados |
+
+`/ask-company` y `/data-explorer` llevan a `/preguntar` (el explorador antiguo se retiró en la fase F4). Nexus (asistente y agente) y MCP responden las cifras con este mismo motor: ver [§38.2](#382-nexusassist-el-asistente), [§38.3](#383-nexusagent-el-agente-con-aprobación-humana) y [§39](#39-mcp-agentes-de-código-externos).
+
+**Preguntar a los datos (`/preguntar`).** Es un chat como el resto: tus preguntas a la derecha, las respuestas del motor a la izquierda; a la izquierda de la pantalla, tus conversaciones (buscar, abrir, **Nueva conversación**, borrar desde la cabecera).
+
+1. Escribe la pregunta (Intro envía; Mayús+Intro, nueva línea) o pulsa un ejemplo. Mientras responde verás la fase (entendiendo, consultando, verificando, dibujando, redactando); **Detener** la corta.
+2. Si la pregunta se puede entender de varias formas (año natural o fiscal, con o sin IVA…), el motor **pregunta antes de dar un número**: pulsa las opciones que apliquen (puedes contestar solo una) y **Preguntar con esto**, o **Contesta igual** para que use la interpretación más probable y la diga.
+3. La respuesta trae: el texto, el **gráfico** (barras, líneas, áreas, tarta, dispersión, embudo, combinado o cifra; si los datos no encajan en ninguno, solo tabla), la **tabla** (ordenable; en la burbuja, las primeras 200 filas), **de dónde sale el dato** y la **confianza** (alta, media o baja, con «este número es frágil» cuando tiene poco respaldo). La confianza mide cuánto respaldo tiene la cifra (métrica certificada, comprobaciones superadas, correcciones), no si es correcta.
+4. **Cómo se ha calculado** despliega el modo (métrica compilada o SQL validado), la métrica y su versión, las uniones, el alcance de datos aplicado, el tiempo y la **verificación** (ventana temporal, serie, desglose, ranking, frescura, resultado vacío o recortado…). El **SQL ejecutado** solo se ve con `analitica.catalogo` o `analitica.auditar`.
+5. **Recibo** abre el recibo: firmado o no, clave (`kid`), contenido; **Verificar firma** lo comprueba contra la clave del despliegue y **Descargar JSON** lo guarda para verificarlo fuera. El recibo acredita **cómo** se obtuvo la cifra, no que sea correcta.
+6. Pulgar arriba o abajo para **valorar** (abajo pide un comentario opcional): alimenta la corrección del motor.
+   - **¿Por qué ha cambiado?** (`analitica.metricas`, también en la ficha de una métrica certificada): elige el periodo anterior y el reciente (por defecto, 30 días y los 30 anteriores) y, si quieres, una dimensión; sale el total de cada periodo, la diferencia y la variación, un gráfico de barras con la diferencia por valor y la tabla con el **aporte** de cada valor al cambio. En medias y ratios el cambio no se puede repartir: se avisa y no hay aporte. Cada periodo queda auditado y con recibo.
+   - **Guardar como ejemplo** (`analitica.catalogo`): confirma y el motor reutilizará esa pregunta y su plan como ejemplo validado en preguntas parecidas (auditado).
+7. **Motor de consulta** (arriba): Automático (recomendado), PostgreSQL en directo o Almacén analítico.
+
+**Métricas (`/metricas`).** Lista con métrica, categoría, tipo (declarativa o calculada), entidad base, estado (borrador, certificada, retirada) y versión (huella de lo que se calcula). Quien solo tiene `analitica.metricas` ve las **certificadas**; con `analitica.catalogo`, todas y el filtro de estado.
+
+1. Pulsa una fila para abrir su **ficha** (definición, versión, certificación, propietario; con `analitica.catalogo`, también la expresión, quién la creó y el último ensayo).
+2. **Consultar**: marca dimensiones, añade filtros (columna, condición, valor; varios valores separados por comas), acota el periodo con el selector de periodo común (y, si quieres, **Serie temporal** por día, semana o mes) y elige motor. El resultado es una respuesta completa (gráfico, tabla, origen del dato, recibo). Nunca se escribe SQL: la pantalla arma la intención y el servidor compila.
+3. **Nueva métrica** / **Editar** (`analitica.catalogo`): clave, categoría, tipo, etiqueta y descripción en castellano, inglés y chino, entidad base y expresión (`SUM(horas)`) o implementación del registro (calculada), dimensiones, grano y gráfico por defecto. Se guarda en **borrador**; editar la definición de una certificada la devuelve a borrador.
+4. **Ensayar** compila y ejecuta la métrica sin leer datos (obligatorio antes de certificar).
+5. **Certificar** (`analitica.certificar`, administración) la convierte en la cifra oficial. **Nunca la certifica quien la creó** (lo hace otro administrador) y la versión actual tiene que estar ensayada; la ficha explica por qué el botón está desactivado.
+6. **Retirar** (`analitica.certificar`): deja de poder consultarse y de usarse en respuestas.
+7. Pestaña **Auditoría** (`analitica.auditar`): todas las preguntas y consultas de la empresa con fecha, canal, métrica, motor, estado (respondida, sin filas, pidió aclaración, con error, rechazada), filas y tiempo; pulsar una fila abre su recibo.
+
+**Capa semántica (`/metricas/catalogo`).**
+
+- **Entidades**: etiqueta, vista, columna de fecha, columnas y origen (producto o empresa); el interruptor oculta o muestra la entidad al motor. Pulsa una para ver sus **columnas** con su **sensibilidad** (pública, interna, personal, salarial), capacidad requerida, unidad, sinónimos y visibilidad. Editar una columna: etiquetas en tres idiomas, sensibilidad, capacidad, unidad, sinónimos y visible. **Bajar la sensibilidad o quitar la capacidad es desclasificar**: solo lo hace quien certifica (`analitica.certificar`).
+- **Relaciones**: n:1 entre entidades (de claves ajenas, medidas o manuales); activar o desactivar y **Nueva relación**.
+- **Glosario**: término, definición en tres idiomas, alias y la entidad o métrica a la que apunta; el motor lo usa para entender las preguntas.
+- **Frescura del almacén**: si el almacén está activado, su tamaño, si falta el motor del almacén o el rol de solo lectura, y por entidad el estado, filas, última carga, última carga completa, antigüedad y error. **Cargar cambios** (incremental) y **Carga completa** se hacen en segundo plano.
+- **Ejemplos validados** (30-11-2026): el banco de ejemplos que el motor reutiliza sin preguntar al modelo y que le enseña en preguntas parecidas. Busca por texto y filtra por estado (activos por defecto), tipo (validada, corrección, certificada) y origen (motor o banco anterior migrado). Cada fila dice el plan (la métrica o «SQL»), los usos, quién lo validó y cuándo. Pulsa una fila para ver el plan completo. **Retirar ejemplo** (con confirmación) hace que el motor deje de usarlo, sin borrarlo; **Volver a activar** lo recupera. Los del banco anterior sin plan no se reactivan: guarda la pregunta otra vez como ejemplo. Todo queda en la auditoría.
+
+**Catálogo único de métricas (29-11-2026, F5).** Las cifras de BI, de las alertas, del motor y de Nexus salen de **un solo catálogo por empresa** (`/metricas`): las declarativas del motor, las **110 métricas** del explorador de Informes (tipo calculada, con su ficha en castellano, inglés y chino) y las **133 series** de las alertas inteligentes (`serie_<clave>`). Todas llegan en borrador y se certifican igual; si la empresa retira una, desaparece también del explorador de Informes y de las alertas. Las de datos salariales (coste por persona, perfiles de coste) exigen `costes.ver` y las de datos personales (ausencias por persona, sobrecarga, evaluaciones) `analitica.datos_personales`. **Exportar** en una consulta (`POST /api/v1/analitica/metricas/{clave}/exportar?formato=csv|xlsx|pdf`, con `exportar.usar`) descarga el mismo resultado con su recibo (cabecera `X-Recibo`) y deja la exportación en la auditoría. La **sensibilidad de campo** de Gobierno del dato es la de la capa semántica (`/metricas/catalogo`). Manual: [docs/MOTOR_ANALITICO.md §14](docs/MOTOR_ANALITICO.md).
+
+**Paneles que leen del catálogo (30-11-2026).** Las teselas de los paneles de Finanzas (ingresos, costes, margen bruto, clientes activos, pipeline sin ponderar, facturas pendientes), Métricas del service desk (abiertos, resueltos, MTTR, brechas e indicador de cumplimiento del SLA) y Equipo (tamaño, OKR, ausencias de hoy y pendientes) muestran la cifra del catálogo —la misma que BI, «Preguntar a los datos» y Nexus— con su origen debajo («Catálogo: clave vX · motor · frescura»); si la métrica aún no está certificada o no tienes permiso, la tesela enseña el dato del panel y el motivo. Cada lectura queda en la auditoría del motor con el canal **Panel**. El pipeline y las oportunidades abiertas del panel de Finanzas ya no cuentan las canceladas. En NexusAssist, al volver a una conversación de «Preguntar a los datos» se recuperan también las respuestas del motor (tablas, gráficos y recibos) y se sigue en la misma conversación. El Excel y el PowerPoint del panel de BI salen en tu idioma, y la narrativa ejecutiva vuelve a hablar de margen medio, oportunidades abiertas y proyectos en riesgo alto. Manual: [docs/MOTOR_ANALITICO.md §17](docs/MOTOR_ANALITICO.md).
+
+**Consejos.** Pregunta por una cosa cada vez y di el periodo («el mes pasado», «en 2026»). Si la cifra se usará fuera, abre el recibo y descárgalo. Sin proveedor de IA configurado, «Preguntar a los datos» lo dice y las métricas se siguen consultando. Las columnas personales y salariales solo salen a quien tiene su capacidad; el resto ve lo de sus proyectos si no tiene `analitica.ver`. GRC: cada pregunta y consulta queda auditada con su recibo; retención y bloqueo legal de preguntas, conversaciones y valoraciones; la copia y la supresión RGPD las incluyen ([docs/MOTOR_ANALITICO.md §7](docs/MOTOR_ANALITICO.md)). Desde el 30-11-2026 la copia y la supresión RGPD también recorren los comentarios y reacciones en paneles de BI, y las instantáneas de datos de BI tienen su tipo de retención («Instantáneas de datos de BI», con bloqueo legal).
+
+**Procesos, cumplimiento y despliegue (30-11-2026, cierre del motor).** En BPM hay dos procesos del motor: «Certificación de métricas» (propuesta, ensayo, revisión de negocio, certificación por un administrador distinto del autor, publicación, revisión periódica y retirada) y «Revisión de preguntas analíticas» (una pregunta valorada en negativo o con confianza frágil se corrige en el catálogo o se valida como ejemplo). El informe de cumplimiento de GRC mide la analítica conversacional con tres controles (`analytics_signed_receipts`, `analytics_metric_certification_sod` y `analytics_question_audit_and_spend`: recibos firmados, certificación con separación de funciones, auditoría de preguntas, columnas sensibles y tope de gasto de IA) y Certificaciones los usa para medir «Enmascaramiento de datos». Para implantarlo: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) §E (rol de solo lectura `contecflow_analitica`, clave de firma de los recibos `ANALITICA_CLAVE_FIRMA` y su rotación, almacén DuckDB por empresa y su copia); `setup.sh`, `setup.bat` y `setup docker` generan la clave si falta. Manual técnico: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md).
+
 ---
 
 ## 34. BPM: procesos
@@ -4078,6 +4166,16 @@ Los cambios de umbral quedan en el registro de cambios de ajustes (quién, cuán
 **Ajustes** (Configuración → Config. dinámica → Automatizaciones, por empresa): `BPMN_MAX_AUTOMATIC_STEPS` (500), `BPMN_MAX_XML_BYTES` (2.000.000), `BPMN_MAX_VARIABLES_BYTES` (65.536), `BPMN_SERVICE_RETRIES` (3), `BPMN_STUCK_HOURS` (72) y `BPMN_SEGREGACION_DE_FUNCIONES` (apagado). Migración `204_bpm`.
 
 **Consejo.** Para reacciones automáticas a eventos (crear tareas, avisar, cambiar estados) usa [Automatizaciones](#35-automatizaciones); el BPM ordena el trabajo de las personas de principio a fin.
+
+### 34.1 Flujos de otros editores en el BPM
+
+**Qué es (30-11-2026, migración `227_flujos_en_bpm`).** Todo flujo definido en otro editor aparece solo en el BPM como proceso, siempre sincronizado: flujos de aprobación, reglas y flujos de automatización, flujos de demanda, estados de proyecto, flujos del diseñador del service desk, políticas y ciclos de vida de ticket. Cada uno sigue ejecutándose en su motor; el BPM los documenta. Manual: [docs/BPM.md](docs/BPM.md) §12.
+
+**Cómo se ve.** En el catálogo, cada uno lleva la etiqueta de su origen y se filtra con **Origen** (barra lateral). El detalle es de solo lectura: el botón **Abrir en su editor** lleva a donde se cambia (si tienes permiso), y al guardar allí el BPM crea una versión nueva sola. Muestra el responsable y las **cifras de uso medidas** de los últimos 90 días: ejecuciones, duración media y p90 y el paso donde más se atasca; lo que su motor no registra sale como «Sin datos», nunca como 0. Se puede duplicar para modelar una variante propia.
+
+**Sincronización.** Al guardar en el editor (tras confirmar), al arrancar la aplicación (todas las empresas) y cada noche (`bpm_flujos_reconciliar`). Con huella: sin cambios no hay versiones nuevas. Si el origen se borra o se desactiva, el proceso se archiva con sus versiones. Quien tiene `bpm.gestionar` puede forzarlo: `POST /api/v1/bpmn-processes/flujos/sincronizar`.
+
+**GRC.** Auditoría encadenada de cada alta, versión, archivado y reactivación; las versiones y el responsable son evidencia de la medida `procesos_documentados` de Certificaciones (control «Procedimientos de operación documentados»). No entran en la retención (son documentación de procesos). Excluido a propósito y por qué: [docs/BPM.md](docs/BPM.md) §12.1.
 
 ---
 
@@ -4332,6 +4430,8 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 
 **Qué es.** Un chat con los datos de tu empresa como contexto (lo que hay en pantalla, la base de conocimiento y tus últimos mensajes), y botones «mejorar este texto» en campos de tareas y tickets.
 
+**Base de conocimiento en Nexus (30-11-2026).** Los artículos que Nexus usa y cita (`[KB-0001]`) salen del índice común de Documentos con **tus** permisos (no ve borradores que tú no verías); en Nexus Agent las citas de documentos, artículos, páginas de wiki, lecciones y cuaderno se pulsan y abren su sitio.
+
 **Para quién.** Cualquier persona con sesión. El editor en línea, el personal interno.
 
 **Cómo se usa.**
@@ -4339,6 +4439,7 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 1. Abre el panel con **Cmd+I** (Mac) o **Ctrl+I** (Windows/Linux), o con el botón del asistente.
 2. Escribe la pregunta. Las conversaciones anteriores se pueden reabrir o borrar.
 3. **Editor en línea**: en la descripción de una tarea o un ticket, usa las acciones de IA (mejorar, resumir…). Tras un cambio aparece **Deshacer**.
+4. **Preguntar a los datos desde el asistente (29-11-2026)**: un chat abierto en modo analítico (`context_type: "analitica"`) responde con el motor analítico, igual que `/preguntar`: la cifra es la de BI y el texto acaba con la fuente (métrica y versión, motor y recibo). Pide `analitica.preguntar`.
 
 **Consejos.** Lo que ve el asistente depende de tu rol: los datos financieros solo para Dirección y RRHH; los de toda la empresa, capacidad y personas, para los responsables; el resto, solo los proyectos en los que imputa o tiene tareas. Las políticas de entrada se aplican antes de guardar: se guarda el mensaje ya redactado. NexusAssist no ejecuta acciones.
 
@@ -4359,6 +4460,8 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 
 - Cada herramienta exige la **misma capacidad** que su pantalla o su ruta, la matriz GRC y el alcance de datos de quien la usa: el agente nunca hace lo que tú no podrías.
 - Se corta a los 20 pasos y comprueba el tope de gasto antes de cada turno.
+- **Documentos (30-11-2026, F2 del gestor documental)**: `buscar_documentos` y `preguntar_documentos` responden sobre los documentos que la persona puede leer, con cita exacta (documento, versión, página) y los mismos permisos que la pantalla (canal `nexus`, auditado). Lo que pasa del tope de clasificación para la IA externa no se le devuelve en claro al agente: solo las citas, y se abre en Documentos. El agente puede combinar en una respuesta la cifra del motor analítico (con su recibo) y lo que dice un documento (con su cita). Por MCP: `search_documents` y `ask_documents`.
+- **Cifras de BI (29-11-2026)**: para totales, rankings, evoluciones y márgenes usa el motor analítico (`consultar_metrica`, `preguntar_datos`, `explicar_cambio`), y el resumen operativo, el presupuesto, la rentabilidad y el pipeline leen las métricas del catálogo: **la misma cifra que BI**, auditada (canal `nexus`) y con recibo, que el agente cita. Si una métrica no está certificada o retirada, lo dice y usa el cálculo operativo. Detalle: `docs/MOTOR_ANALITICO.md` §13.
 - Necesita un proveedor con herramientas (Anthropic, familia OpenAI o Gemini).
 
 ### 38.4 NexusOracle y otras funciones
@@ -4446,7 +4549,7 @@ Un módulo apagado responde 403 con el motivo; al pasar su límite diario, 429.
    **OpenCode** (`opencode.jsonc`): servidor `remote` con `"url": "https://<tu-servidor>/api/v1/mcp"` y cabecera `"Authorization": "Bearer {env:CONTECFLOW_MCP_TOKEN}"`.
 4. Comprueba con `claude mcp list` u `opencode mcp list` y pide, por ejemplo, «enséñame mis tickets abiertos».
 
-**Herramientas expuestas.** Mis tareas, buscar y ver tareas, comentar y cambiar su estado; mis tickets, buscar y ver tickets, comentar y cambiar su estado; buscar proyectos; **imputar horas** y el cronómetro (ver, arrancar, parar); catálogo de cambios estándar, **abrir un cambio**, ver cambios; buscar y leer notas de Mi cuaderno compartidas con los agentes. Además, las herramientas de NexusAgent (que piden también `ia.usar`). La sección enseña la tabla «Herramientas disponibles» de cada persona.
+**Herramientas expuestas.** Analítica (29-11-2026, de lectura): catálogo de métricas (`list_metrics`), consultar una métrica (`query_metric`), preguntar a los datos (`ask_data`) y explicar un cambio (`explain_metric_change`), con la capacidad de su ruta (`analitica.metricas` o `analitica.preguntar`), auditadas con canal `mcp` y con recibo. Mis tareas, buscar y ver tareas, comentar y cambiar su estado; mis tickets, buscar y ver tickets, comentar y cambiar su estado; buscar proyectos; **imputar horas** y el cronómetro (ver, arrancar, parar); catálogo de cambios estándar, **abrir un cambio**, ver cambios; buscar y leer notas de Mi cuaderno compartidas con los agentes. Además, las herramientas de NexusAgent (que piden también `ia.usar`). La sección enseña la tabla «Herramientas disponibles» de cada persona.
 
 **Reglas.** Cada herramienta exige la **misma capacidad** que su ruta de la API y aplica las mismas reglas que la pantalla (transiciones de estado, cierre de periodo y topes de imputación, CAB). Un empleado o un externo ve solo lo suyo; la empresa es la de la credencial.
 
@@ -4772,6 +4875,7 @@ Este README es la guía principal. Los documentos siguientes amplían una parte 
 |---|---|
 | [docs/seguridad/politicas_de_cuenta.md](docs/seguridad/politicas_de_cuenta.md) | Contraseñas, bloqueo, MFA, sesiones, restricciones por IP, restablecimiento. |
 | [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md) | Subidas de ficheros, salidas de red (SSRF), correo con IP fijada. |
+| [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) | Aislamiento entre empresas: las 16 capas, guardianes, tabla de lo revisado el 29-11-2026, lo que queda abierto (decisiones de producto) y los cierres de la migración 217. |
 | [docs/seguridad/rutas_anonimas.md](docs/seguridad/rutas_anonimas.md) | Rutas sin sesión y cómo fijan el contexto de empresa. |
 | [docs/seguridad/empresa_obligatoria.md](docs/seguridad/empresa_obligatoria.md) | Empresa obligatoria en todas las filas: excepciones, deducción, migración 208 y procesos de fondo. |
 | [docs/seguridad/guardas_por_capacidad.md](docs/seguridad/guardas_por_capacidad.md) | Qué capacidad exige cada ruta de la API. |
@@ -4797,6 +4901,10 @@ Este README es la guía principal. Los documentos siguientes amplían una parte 
 | [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md) | Certificaciones y cumplimiento continuo: manual técnico (modelo, API, capacidades, SoD, GRC, migraciones 212 y 213). |
 | [docs/CERTIFICACIONES_CONTENIDO.md](docs/CERTIFICACIONES_CONTENIDO.md) | Contenido de Certificaciones: controles, correspondencias entre normas y plantillas. |
 | [docs/propuestas/CERTIFICACIONES.md](docs/propuestas/CERTIFICACIONES.md) | Diseño y decisiones del módulo de Certificaciones. |
+| [docs/AUDITORIAS.md](docs/AUDITORIAS.md) | Auditorías de todo tipo y motor de formularios común: manual técnico (modelo de datos, migración 225 desde Certificaciones, semillas, capacidades, GRC, BPM, F1: constructor de formularios, versiones, paridad Python/TS, biblioteca, bancos, norma y traducción; fases pendientes). |
+| [docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md) | Diseño, inventario medido, decisiones D1–D14 y plan por fases del módulo de Auditorías. |
+| [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) | Motor analítico: manual técnico (capa semántica, métricas certificadas, política del SQL, enrutado PostgreSQL y almacén DuckDB, recibos firmados, pregunta en lenguaje natural, pantallas, Nexus y MCP, BI consolidado, GRC y cierre F6). |
+| [docs/propuestas/MOTOR_ANALITICO.md](docs/propuestas/MOTOR_ANALITICO.md) | Diseño, inventario medido, decisiones D1–D9 y estado final del motor analítico. |
 
 **Desarrollo**
 

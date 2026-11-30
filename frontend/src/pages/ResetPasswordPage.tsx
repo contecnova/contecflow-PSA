@@ -8,7 +8,7 @@ import { extractErr } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
 import LangSelector from '../components/LangSelector'
 import { REDIRECT_AFTER_SUCCESS_MS } from '../constants/timings'
-import { Pulsable, Input } from '../components/ui'
+import { Button, Pulsable, Input, Aviso } from '../components/ui'
 import './ResetPasswordPage.css'
 
 function strengthScore(password: string): number {
@@ -167,25 +167,17 @@ export default function ResetPasswordPage() {
           <Input label={t('reset_password.confirm_password_placeholder')} id={`${idCampo}-1`} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" onFocus={e => { e.target.style.borderColor = 'var(--accent)' }} onBlur={e => { e.target.style.borderColor = 'var(--surface-4)' }} />
 
           {error && (
-            <div className="rpw-row-danger" role="alert">
-              <span>⚠</span><span>{error}</span>
-            </div>
+            <Aviso tono="peligro">{error}</Aviso>
           )}
 
           {success && (
-            <div className="rpw-row-success" role="status">
-              <span>✓</span><span>{success}</span>
-            </div>
+            <Aviso tono="exito">{success}</Aviso>
           )}
 
-          <Pulsable className="rpw-btn-2"
-            type="button"
-            onClick={submit}
-            disabled={loading}
-            style={{ '--rpw-btn-2-cursor': loading ? 'not-allowed' : 'pointer', '--rpw-btn-2-opacity': loading ? '0.6' : '1' } as CSSProperties}
-          >
+          {/* Paso 4: botón principal del kit, `lg` por ser pantalla suelta (antes rpw-btn-2). */}
+          <Button size="lg" className="rpw-enviar" onClick={submit} loading={loading}>
             {loading ? t('reset_password.updating') : t('reset_password.submit_button')}
-          </Pulsable>
+          </Button>
 
           <Link
             to="/login"

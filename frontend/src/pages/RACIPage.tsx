@@ -15,7 +15,7 @@ import type { ChangeEvent, CSSProperties, ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { raciApi, usersApi } from '../services/api'
 import type { PersonaVisible } from '../services/api'
-import { Avatar, Spinner, EmptyState, Button, Modal, Pulsable, Select, TablaSimple, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Avatar, EmptyState, Button, Modal, Pulsable, Select, TablaSimple, useErroresDeCampo, Input, SelectorDeContexto, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -160,7 +160,7 @@ function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdTy
       </div>
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button icon={<Plus size={14} />} onClick={() => save()} disabled={!form.item_label || !form.user_id} loading={isPending}>
+        <Button icon={<Plus />} onClick={() => save()} disabled={!form.item_label || !form.user_id} loading={isPending}>
           {isPending ? t('common.saving') : t('raci_ui.anadir_entrada')}
         </Button>
       </div>
@@ -206,7 +206,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
   const uniqueUsers = [...new Map(allAssignments.map((a) => [a.user_id, a.user])).values()].filter(Boolean) as UserSlim[]
 
   const botonAnadir = selectedProject ? (
-    <Button icon={<Plus size={14} />} onClick={() => setShowAdd(true)}>{traducir('raci.anadir_entrada')}</Button>
+    <Button icon={<Plus />} onClick={() => setShowAdd(true)}>{traducir('raci.anadir_entrada')}</Button>
   ) : undefined
 
   const contenido: ReactNode = (
@@ -235,11 +235,11 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
       </div>
 
       {!selectedProject ? (
-        <EmptyState icon={<FolderSearch size={28} />} title={traducir('raci.selecciona_un_proyecto_2')} description={t('raci_ui.selecciona_desc')} />
+        <EmptyState icon={<FolderSearch />} title={traducir('raci.selecciona_un_proyecto_2')} description={t('raci_ui.selecciona_desc')} />
       ) : isLoading ? (
-        <div className="raci-cargando"><Spinner label={t('common.loading')} /></div>
+        <Cargando texto={t('common.loading')} />
       ) : items.length === 0 ? (
-        <EmptyState icon={<Grid3x3 size={28} />} title={t('raci_ui.matriz_vacia')} description={t('raci_ui.matriz_vacia_desc')}
+        <EmptyState icon={<Grid3x3 />} title={t('raci_ui.matriz_vacia')} description={t('raci_ui.matriz_vacia_desc')}
           ctaLabel={traducir('raci.anadir_primera_entrada')} onCta={() => setShowAdd(true)} />
       ) : (
         <div className="ds-card raci-tabla-card u-scroll-x">
@@ -280,7 +280,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                                 <RoleCell role={a.role} editable={false} />
                                 <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de una celda densa de la matriz RACI */ className="raci-btn-3xs" aria-label={t('raci_ui.quitar')} onClick={() => { openConfirmGlobal({ message: t('raci_ui.quitar_confirm'), onConfirm: () => deleteEntry(a.entry_id), danger: true }) }}
                                   title={t('raci_ui.quitar')}>
-                                  <X size={9} aria-hidden />
+                                  <X size={12} aria-hidden />
                                 </Pulsable>
                               </div>
                             </div>
@@ -302,7 +302,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
   )
 
   const modal = showAdd && (
-        <Modal open title={t('raci_ui.anadir_entrada_raci')} onClose={() => setShowAdd(false)} width={560}>
+        <Modal open title={t('raci_ui.anadir_entrada_raci')} onClose={() => setShowAdd(false)}>
           <AddEntryModal
             projectId={selectedProject}
             users={usersData}
@@ -317,7 +317,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
 
   return (
     <PageShell>
-      <PageHeader title={t('nav.raci')} subtitle={t('raci.subtitle')} icon={<Shield size={18} />} actions={botonAnadir} />
+      <PageHeader title={t('nav.raci')} subtitle={t('raci.subtitle')} icon={<Shield />} actions={botonAnadir} />
       {contenido}
       {modal}
     </PageShell>

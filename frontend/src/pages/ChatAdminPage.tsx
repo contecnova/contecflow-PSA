@@ -7,19 +7,21 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, RefreshCcw, X, Download, ClipboardCopy,
+  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, RefreshCcw, X, Download, ClipboardCopy, MessagesSquare,
   type LucideIcon,
 } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { apiUrl } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
-import { Table, Pulsable, Select, Tabs, Input, Textarea, Spinner, EstadoDeError } from '../components/ui'
+import { Table, Button, Select, Tabs, Input, Textarea, Spinner, EstadoDeError } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
+import PageShell from '../components/layout/PageShell'
+import PageHeader from '../components/layout/PageHeader'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { POLL_FREQUENT_MS } from '../constants/timings'
 import { CHAT_AUDIT_LIMIT } from '../constants/pagination'
-import { fmtDate, fmtDateTime } from '../utils/helpers'
+import { downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { usePropuestas } from '../hooks/useOrgSettings'
 import { RuntimeGroupEditor, CLAVE_RETENCION_PROPUESTA_CHAT } from './settings-sections/SettingsAdvancedSections'
 import './ChatAdminPage.css'
@@ -137,11 +139,12 @@ export default function ChatAdminPage(): JSX.Element {
   ]
 
   return (
-    <div className="cadm-page">
-      <h1 className="cadm-title">{t('chat_admin.title')}</h1>
-      <p className="cadm-subtitle">{t('chat_admin.subtitle')}</p>
+    // 24-11-2026 (paso 1): PageShell + PageHeader como todas (antes h1 a mano); en Configuración
+    // la cabecera toma el título de la sección (GUIA §7.1).
+    <PageShell>
+      <PageHeader icon={<MessagesSquare />} title={t('chat_admin.title')} subtitle={t('chat_admin.subtitle')} showListExport={false} />
 
-      <Tabs ariaLabel={t('chat_admin.title')} className="cadm-tabs" active={tab} onChange={id => setTab(id as TabId)}
+      <Tabs ariaLabel={t('chat_admin.title')} active={tab} onChange={id => setTab(id as TabId)}
         items={TABS.map(x => { const Icon = x.icon; return { id: x.id, label: x.label, icon: <Icon size={13} aria-hidden="true" /> } })} />
 
       {tab === 'retention' && <RetentionTab />}
@@ -150,12 +153,12 @@ export default function ChatAdminPage(): JSX.Element {
       {tab === 'webhooks' && <WebhooksTab />}
       {tab === 'audit' && <AuditTab />}
       {tab === 'ediscovery' && <EdiscoveryTab />}
-    </div>
+    </PageShell>
   )
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="cadm-card">{children}</div>
+  return <div className="ds-card cadm-card">{children}</div>
 }
 
 function Btn({
@@ -172,9 +175,10 @@ function Btn({
   disabled?: boolean
 }) {
   return (
-    <Pulsable type="button" onClick={onClick} disabled={disabled} className={`cadm-btn cadm-btn--${variant}`}>
-      {Icon && <Icon size={13} aria-hidden="true" />} {children}
-    </Pulsable>
+    // Paso 4 (24-11-2026): el botón del kit (antes cadm-btn, que imitaba sus variantes).
+    <Button variant={variant} icon={Icon ? <Icon aria-hidden="true" /> : undefined} onClick={onClick} disabled={disabled}>
+      {children}
+    </Button>
   )
 }
 
@@ -313,7 +317,7 @@ function LegalHoldTab() {
         {q.isLoading || q.isError ? <EstadoDeConsulta q={q} /> : data.length === 0 ? <Empty text={t('chat_admin.no_holds')} /> : (
           <div className="u-stack-10">
             {data.map((h) => (
-              <div key={h.id} className="cadm-item">
+              <div key={h.id} className="ds-card ds-card--inset cadm-item">
                 <div className="u-row-between">
                   <div>
                     <div className="cadm-item__name">{h.case_reference}</div>
@@ -375,7 +379,7 @@ function IntegrationsTab() {
         {q.isLoading || q.isError ? <EstadoDeConsulta q={q} /> : data.length === 0 ? <Empty text={t('chat_admin.no_integrations')} /> : (
           <div className="u-stack-10">
             {data.map((it) => (
-              <div key={it.id} className="cadm-item cadm-item--row">
+              <div key={it.id} className="ds-card ds-card--inset cadm-item cadm-item--row">
                 <div>
                   <div className="cadm-item__name">{it.name}</div>
                   <div className="u-text3-xs">{it.kind}{!it.is_enabled && ` · ${t('chat_admin.disabled')}`}</div>
@@ -449,14 +453,14 @@ function WebhooksTab() {
             <code className="cadm-item__url">{`POST ${apiUrl(`/collaboration/webhooks/incoming/${recienCreado.secret_token}`)}`}</code>
             <div className="u-row-center-6">
               <Btn icon={ClipboardCopy} onClick={() => copiar(apiUrl(`/collaboration/webhooks/incoming/${recienCreado.secret_token}`))}>{t('chat_admin.webhook_copiar_url')}</Btn>
-              <Btn icon={X} onClick={() => setRecienCreado(null)}>{t('chat_admin.webhook_ya_lo_guarde')}</Btn>
+              <Btn variant="secondary" icon={X} onClick={() => setRecienCreado(null)}>{t('chat_admin.webhook_ya_lo_guarde')}</Btn>
             </div>
           </div>
         )}
         {q.isLoading || q.isError ? <EstadoDeConsulta q={q} /> : data.length === 0 ? <Empty text={t('chat_admin.no_webhooks')} /> : (
           <div className="u-stack-10">
             {data.map((w) => (
-              <div key={w.id} className="cadm-item">
+              <div key={w.id} className="ds-card ds-card--inset cadm-item">
                 <div className="cadm-item__name">{w.name} <span className="u-text3-xs">({w.direction === 'incoming' ? t('chat_admin.direction_in_short') : w.direction === 'outgoing' ? t('chat_admin.direction_out_short') : w.direction})</span></div>
                 <div className="cadm-item__url">
                   {w.direction === 'incoming'
@@ -541,11 +545,7 @@ function EdiscoveryTab() {
     }) as Promise<EdiscoveryExportResult>,
     onSuccess: (data) => {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `ediscovery_${form.case_reference || 'export'}_${Date.now()}.json`
-      a.click()
-      URL.revokeObjectURL(a.href)
+      downloadBlob(blob, `ediscovery_${form.case_reference || 'export'}_${Date.now()}.json`)
       toast.success(t('chat_admin.exported_messages', { total: data.total || 0 }))
     },
   })

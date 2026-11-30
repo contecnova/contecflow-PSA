@@ -52,7 +52,7 @@ export default function TodasMisTareas({ compacto = false, limite }: { compacto?
         </div>
       )}
       {isLoading ? <Spinner /> : lista.length === 0 ? (
-        <EmptyState icon={vista === 'tag' ? <NotebookPen size={28} /> : <CheckSquare size={28} />}
+        <EmptyState icon={vista === 'tag' ? <NotebookPen /> : <CheckSquare />}
           title={vista === 'tag' ? t('cuaderno.sin_etiquetas') : t('cuaderno.sin_tareas')} description={t('cuaderno.sin_tareas_ayuda')} />
       ) : (
         <ul className="cdn-lista">

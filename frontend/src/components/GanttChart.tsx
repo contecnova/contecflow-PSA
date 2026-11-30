@@ -367,7 +367,7 @@ export default function GanttChart({
   // Check if we have any items with valid dates
   if (!allItems || allItems.length === 0) {
     const emptyMsg = mode === 'portfolio' ? traducir('ganttchart.sin_proyectos') : traducir('ganttchart.sin_tareas')
-    return <EmptyState icon={<BarChart3 size={28} />} title={emptyMsg} />
+    return <EmptyState icon={<BarChart3 />} title={emptyMsg} />
   }
 
   return (
@@ -402,7 +402,7 @@ export default function GanttChart({
       </div>
 
       {/* Main: 2-column CSS grid */}
-      <div className="gantchar-grid-1 gantt-chart-e7" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
+      <div className="ds-card ds-card--plano gantchar-grid-1 gantt-chart-e7" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
 
         {/* Left: label column */}
         <div className="gantchar-stack-1">

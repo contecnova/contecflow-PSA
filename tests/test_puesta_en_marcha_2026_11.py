@@ -1,4 +1,4 @@
-"""Lista de puesta en marcha de una empresa (revisión 2026-11, lo que contecmind tenía).
+"""Lista de puesta en marcha de una empresa (revisión 2026-11, lo que traía el producto de origen).
 
 Cada punto se mide sobre los datos de la empresa, no se marca a mano: estas
 pruebas crean el dato y comprueban que el punto cambia, y que el dato de OTRA

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Input, Modal, Segmentado } from '../ui'
+import { AvisoDeConfiguracion, Button, Input, Modal, PieDeModal, Segmentado } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -56,12 +56,12 @@ export default function ModalImportar({ onClose, onCreada, disponibles }: Props)
         )}
         <Input label={t('reuniones.importar.referencia')} required value={referencia} onChange={e => setReferencia(e.target.value)}
           hint={t(`reuniones.importar.ayuda_${plataforma}`)} />
-        <div className="reu-botonera">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Download size={14} />} loading={importar.isPending} disabled={!referencia.trim()} onClick={() => importar.mutate()}>
+          <Button icon={<Download />} loading={importar.isPending} disabled={!referencia.trim()} onClick={() => importar.mutate()}>
             {t('reuniones.importar.traer')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

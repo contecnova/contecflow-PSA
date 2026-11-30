@@ -181,6 +181,10 @@ def es_automatico(correo: CorreoEntrante) -> Optional[str]:
         return "envío masivo"
     if _REMITENTES_AUTOMATICOS.match(correo.remitente or ""):
         return "remitente automático"
+    if c.get("x-contecflow-verificacion"):
+        # 29-11-2026 (multitenant §6.1): el código de verificación de una dirección
+        # de soporte nunca se convierte en ticket (lo leería quien la ocupa).
+        return "verificación de identificador"
     return None
 
 
@@ -279,10 +283,25 @@ def organizacion_por_direccion(db: Session, direcciones: list[str]) -> Optional[
         return None
     with sin_filtro_de_tenant(db):
         filas = db.query(AppSetting).filter(AppSetting.key == "SD_INBOUND_ADDRESS").all()
-    for fila in filas:
-        if (fila.value or "").strip().lower() in buscadas and fila.organization_id:
-            return fila.organization_id
-    return None
+    # 29-11-2026 (revisión multitenant): se quedaba con la PRIMERA fila que casara, sin
+    # orden. El administrador de A podía declarar la dirección de soporte de B y
+    # recibir sus correos como tickets de A (y B perderlos). Una dirección declarada
+    # por más de una organización no es de ninguna: se rechaza, como WhatsApp y SMS.
+    orgs = {fila.organization_id for fila in filas
+            if fila.organization_id and (fila.value or "").strip().lower() in buscadas}
+    if len(orgs) > 1:
+        # 29-11-2026 (multitenant §6.1): la ÚNICA que ha verificado la dirección por
+        # correo se la queda; si ninguna (o varias), ninguna.
+        from app.services.identificadores_reclamables import organizacion_unica
+        for direccion in sorted(buscadas):
+            declarantes = {f.organization_id for f in filas
+                           if f.organization_id and (f.value or "").strip().lower() == direccion}
+            elegida = organizacion_unica(db, "correo_soporte", direccion, declarantes) if declarantes else None
+            if elegida:
+                return elegida
+        logger.error("correo entrante: %s declarada por %d organizaciones; se rechaza", sorted(buscadas), len(orgs))
+        return None
+    return orgs.pop() if orgs else None
 
 
 @dataclass
@@ -376,8 +395,10 @@ def _comentar(db: Session, ticket: Ticket, contacto: Contacto, texto: str, cambi
 
 def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> list[str]:
     """Los adjuntos como documentos del ticket. Devuelve los que no caben."""
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
     from app.core.errores import ErrorDeDominio
+    from app.services.documentos.enlaces import asegurar as enlazar_ficha
+    from app.services.documentos.tipos import tipo_de_clave
     from app.core.uploads import UploadProfile, max_bytes_for, safe_filename, validate_upload
     from app.services.s3_service import file_storage
 
@@ -412,11 +433,13 @@ def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> li
             file_content=adj.contenido, file_name=adj.nombre, document_id=ticket.id,
             version_num=1, content_type=adj.tipo,
         )
+        # F5 (docs/DOCUMENTOS.md §27.6): tipo «other» de la empresa del ticket y enlace al ticket.
         doc = Document(title=adj.nombre, description=f"Adjunto del correo de {correo.remitente}",
-                       category=DocumentCategory.other, ticket_id=ticket.id,
+                       tipo_id=tipo_de_clave(db, ticket.organization_id, "other"),
                        organization_id=ticket.organization_id, created_by=dueño)
         db.add(doc)
         db.flush()
+        enlazar_ficha(db, doc, "ticket", ticket.id)
         db.add(DocumentVersion(document_id=doc.id, version_num=1, file_key=clave, file_name=adj.nombre,
                                file_size=tamaño, file_mime_type=adj.tipo, change_note="Correo entrante",
                                created_by=dueño, organization_id=ticket.organization_id))

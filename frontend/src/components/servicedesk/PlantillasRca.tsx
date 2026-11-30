@@ -55,7 +55,7 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
                 {!p.is_system && p.is_active && (
-                  <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => {
+                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => {
                     if (await confirmar({ message: t('sd_mercado.plantilla_desactivar', { n: p.name }), danger: true })) borrar.mutate(p.uuid || p.id)
                   }}>{t('sd_mercado.desactivar')}</Button>
                 )}
@@ -63,7 +63,7 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
         )}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head">{t('sd_mercado.plantilla_nueva')}</div>
           <div className="sdm-form">
             <Input label={t('sd_mercado.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
@@ -74,12 +74,12 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
               <div key={i} className="sdm-step">
                 <Input aria-label={t('sd_mercado.paso_titulo')} placeholder={t('sd_mercado.paso_titulo')} value={p.label} onChange={e => setPasos(pasos.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
                 <Input aria-label={t('sd_mercado.paso_pregunta')} placeholder={t('sd_mercado.paso_pregunta')} value={p.prompt} onChange={e => setPasos(pasos.map((x, j) => j === i ? { ...x, prompt: e.target.value } : x))} />
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => setPasos(pasos.filter((_, j) => j !== i))}>{t('sd_mercado.quitar')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setPasos(pasos.filter((_, j) => j !== i))}>{t('sd_mercado.quitar')}</Button>
               </div>
             ))}
           </div>
           <div className="u-row-between">
-            <Button size="sm" variant="secondary" icon={<Plus size={12} />} onClick={() => setPasos([...pasos, { label: '', prompt: '' }])}>{t('sd_mercado.anadir_paso')}</Button>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setPasos([...pasos, { label: '', prompt: '' }])}>{t('sd_mercado.anadir_paso')}</Button>
             <Button size="sm" onClick={() => crear.mutate()} loading={crear.isPending} disabled={!validos}>{t('sd_mercado.crear_plantilla')}</Button>
           </div>
         </div>

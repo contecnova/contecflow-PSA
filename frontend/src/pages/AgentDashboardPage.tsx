@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { cmdbApi } from '../services/api'
 import { useListaDeUsuarios } from '../hooks/useListas'
-import { Spinner, Page, KpiCard, EmptyState, EstadoDeError, SelectorDePeriodo, Select } from '../components/ui'
+import { Page, KpiCard, EmptyState, EstadoDeError, SelectorDePeriodo, Select, Cargando } from '../components/ui'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -77,17 +77,17 @@ export default function AgentDashboardPage(): JSX.Element {
       {!agentId && (
         <div className="ds-card">
           <EmptyState
-            icon={<User size={28} />}
+            icon={<User />}
             title={t('agent_dashboard.empty_title')}
             description={t('agent_dashboard.empty_desc')}
           />
         </div>
       )}
-      {agentId && isLoading && <div className="agd-loading"><Spinner /></div>}
+      {agentId && isLoading && <Cargando />}
 
       {agentId && errorDePeriodo && (
         <div className="ds-card">
-          <EmptyState icon={<BarChart2 size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+          <EmptyState icon={<BarChart2 />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
         </div>
       )}
 
@@ -96,7 +96,7 @@ export default function AgentDashboardPage(): JSX.Element {
       {agentId && !isLoading && !dash && !error && (
         <div className="ds-card">
           <EmptyState
-            icon={<BarChart2 size={28} />}
+            icon={<BarChart2 />}
             title={t('agent_dashboard.no_history')}
             description={t('agent_dashboard.no_history_desc')}
           />
@@ -107,17 +107,17 @@ export default function AgentDashboardPage(): JSX.Element {
         <>
           {/* KPI row */}
           <div className="ds-grid-stats">
-            <KpiCard icon={<Inbox size={16} />} label={t('agent_dashboard.kpi_open_tickets')} value={dash.current?.open_tickets || 0} />
-            <KpiCard icon={<CheckCircle2 size={16} />} label={t('agent_dashboard.kpi_resolved_period')} value={kpis.total_resolved || 0} accent />
-            <KpiCard icon={<Clock size={16} />} label={t('agent_dashboard.kpi_avg_time_hours')} value={kpis.avg_resolution_hours || 0} />
+            <KpiCard icon={<Inbox />} label={t('agent_dashboard.kpi_open_tickets')} value={dash.current?.open_tickets || 0} />
+            <KpiCard icon={<CheckCircle2 />} label={t('agent_dashboard.kpi_resolved_period')} value={kpis.total_resolved || 0} accent />
+            <KpiCard icon={<Clock />} label={t('agent_dashboard.kpi_avg_time_hours')} value={kpis.avg_resolution_hours || 0} />
             <KpiCard
-              icon={<ShieldCheck size={16} />}
+              icon={<ShieldCheck />}
               label={t('agent_dashboard.kpi_sla_compliance')}
               value={`${kpis.sla_compliance_pct || 0}%`}
               danger={tono('sla', kpis.sla_compliance_pct || 0) === 'danger'}
               warning={tono('sla', kpis.sla_compliance_pct || 0) === 'warning'}
             />
-            <KpiCard icon={<Star size={16} />} label={t('agent_dashboard.kpi_avg_csat')} value={kpis.avg_csat ? fmtNumber(kpis.avg_csat, 1) + '/5' : t('agent_dashboard.no_data')} />
+            <KpiCard icon={<Star />} label={t('agent_dashboard.kpi_avg_csat')} value={kpis.avg_csat ? fmtNumber(kpis.avg_csat, 1) + '/5' : t('agent_dashboard.no_data')} />
           </div>
 
           {/* Charts row */}
@@ -159,7 +159,7 @@ export default function AgentDashboardPage(): JSX.Element {
               </ChartCard>
             ) : (
               <div className="ds-card">
-                <EmptyState icon={<Star size={28} />} title={t('agent_dashboard.chart_daily_csat')} description={t('agent_dashboard.trend_no_data')} />
+                <EmptyState icon={<Star />} title={t('agent_dashboard.chart_daily_csat')} description={t('agent_dashboard.trend_no_data')} />
               </div>
             )}
           </div>

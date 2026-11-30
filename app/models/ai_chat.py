@@ -7,7 +7,7 @@ NexusOracle  : AIPrediction
 AI Governance: AIGovernanceConfig, AIActionLog
 Meeting Asst : AIMeeting, AIMeetingAction
 Contract IA  : AIContract, AIContractClause
-Knowledge IA : AIKBArticleGenerated
+Knowledge IA : (fusionada en sd_kb_articles, F4 del gestor documental)
 Voice        : AIVoiceCommand
 Resource AI  : AIResourceInsight
 Financial AI : AIFinancialInsight
@@ -328,43 +328,8 @@ class AIContractClause(Base):
 
 
 # ── AI Knowledge Base ─────────────────────────────────────────────────────────
-
-class AIKBArticle(Base):
-    """An AI-generated or AI-enriched knowledge base article.
-
-    **Item #62 — Duplicidad con ``KBArticle`` (service_desk):**
-    Existen DOS sistemas KB en paralelo:
-    - ``KBArticle`` (service_desk) — KB humano del módulo SD, sin embedding precalculado.
-    - ``AIKBArticle`` (este) — KB generado/curado por IA, con ``embedding`` JSON.
-
-    Razón histórica: cada flow (humano vs. AI auto-gen) creció separado. La
-    consecuencia es que la UI de KB del Service Desk solo edita ``KBArticle``
-    mientras que ``ai_auto_resolution_service._search_kb`` consulta ambos.
-
-    Migración futura: unificar en ``KBArticle`` añadiendo ``is_ai_generated``,
-    ``embedding`` y mover la lógica de embedding background a un job común.
-    No urgente; tracked como deuda P2.
-    """
-    __tablename__ = "ai_kb_articles"
-
-    id             = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    source_ticket_id = Column(String(36), ForeignKey("sd_tickets.id", ondelete="SET NULL"), nullable=True, index=True)
-    title          = Column(String(255), nullable=False)
-    content        = Column(Text, nullable=False)
-    tags           = Column(Text, nullable=True)               # JSON: list of tags
-    category       = Column(String(100), nullable=True)
-    embedding_text = Column(Text, nullable=True)               # text used for semantic search
-    embedding      = Column(Text, nullable=True)               # JSON float[] — pre-computed vector
-    view_count     = Column(Integer, default=0)
-    helpful_votes  = Column(Integer, default=0)
-    is_published   = Column(Boolean, default=False)
-    is_ai_generated = Column(Boolean, default=True)
-    reviewed_by    = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at     = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at     = Column(DateTime(timezone=True), onupdate=func.now())
-
-    reviewer = relationship("User", foreign_keys=[reviewed_by])
+# Gestor documental F4 (30-11-2026, deuda #62 cerrada): `AIKBArticle` / `ai_kb_articles` se fusionó en
+# `KBArticle` (`sd_kb_articles`, `is_ai_generated = True`) con la migración 226, mismos ids.
 
 
 # ── AI Voice Commands ─────────────────────────────────────────────────────────
@@ -468,7 +433,7 @@ class MCPPendingAction(Base):
 class AIAnswerFeedback(Base):
     """👍 / 👎 de una respuesta de IA (asistente interno o chat del portal).
 
-    Revisión 2026-11 (lo que contecmind tenía): un 👎 lleva la pregunta a la
+    Revisión 2026-11 (lo que traía el producto de origen): un 👎 lleva la pregunta a la
     lista de «preguntas sin respuesta» de la base de conocimiento.
     """
     __tablename__ = "ai_answer_feedback"
@@ -486,69 +451,7 @@ class AIAnswerFeedback(Base):
     created_at      = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class AskDataExample(Base):
-    """Pregunta → consulta validada de Ask-the-Data, de una empresa.
-
-    Revisión 2026-11 (lo que contecintelligence tenía): una respuesta que alguien
-    marca como correcta se guarda; la misma pregunta la reutiliza sin llamar al
-    modelo, y las parecidas se le dan al modelo como ejemplos. La consulta se
-    guarda como la escribió el modelo (sin el filtro de empresa ni el LIMIT, que
-    se añaden siempre al ejecutar).
-    """
-    __tablename__ = "ask_data_examples"
-    __table_args__ = (Index("uq_ask_data_examples_org_q", "organization_id", "question_norm", unique=True),)
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    question        = Column(Text, nullable=False)
-    question_norm   = Column(String(500), nullable=False)
-    sql             = Column(Text, nullable=False)
-    created_by      = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at      = Column(DateTime(timezone=True), server_default=func.now())
-    times_used      = Column(Integer, nullable=False, default=0, server_default="0")
-    last_used_at    = Column(DateTime(timezone=True), nullable=True)
-
-
-class AskDataConversation(Base):
-    """Conversación de Ask-the-Data de una persona en una empresa (23-11-2026, migración 207).
-
-    Da memoria a las preguntas de seguimiento («¿y en octubre?»): al modelo se le
-    pasan las últimas `ASK_DATA_CONTEXT_TURNS` preguntas de la conversación con
-    su consulta. Es de quien la abrió (nadie más la lee, ni un administrador por
-    la API); se borra a mano, por retención (`ask_data_conversations`, desde la
-    última pregunta) y con la supresión RGPD de la persona. Bloqueable por
-    persona o conversación.
-    """
-    __tablename__ = "ask_data_conversations"
-    __table_args__ = (Index("ix_ask_data_conversations_org_user", "organization_id", "user_id", "updated_at"),)
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id         = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    title           = Column(String(200), nullable=False, default="")
-    created_at      = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at      = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    turns = relationship("AskDataTurn", back_populates="conversation", cascade="all, delete-orphan",
-                         passive_deletes=True, order_by="AskDataTurn.created_at")
-
-
-class AskDataTurn(Base):
-    """Una pregunta de una conversación de Ask-the-Data y la consulta con la que se respondió (migración 207).
-
-    No se guardan las filas del resultado (pueden traer datos personales): solo
-    la pregunta, la consulta, cuántas filas salieron y el error si lo hubo.
-    """
-    __tablename__ = "ask_data_turns"
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    conversation_id = Column(String(36), ForeignKey("ask_data_conversations.id", ondelete="CASCADE"),
-                             nullable=False, index=True)
-    question        = Column(Text, nullable=False)
-    sql             = Column(Text, nullable=True)
-    row_count       = Column(Integer, nullable=True)
-    error           = Column(Text, nullable=True)
-    created_at      = Column(DateTime(timezone=True), server_default=func.now())
-
-    conversation = relationship("AskDataConversation", back_populates="turns")
+# (F4 del motor analítico, 29-11-2026) `AskDataExample`, `AskDataConversation` y `AskDataTurn`
+# (tablas `ask_data_examples`, `ask_data_conversations` y `ask_data_turns`) se retiraron: sus
+# datos pasaron a `analitica_ejemplos`, `analitica_conversaciones` y `analitica_preguntas`
+# (migración 215, mismo id) y la migración 218 borra las tablas.

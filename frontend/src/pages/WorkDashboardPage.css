@@ -13,7 +13,7 @@
 .wd-shortcuts { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .wd-kpi-sub { display: flex; flex-direction: column; gap: var(--space-1); }
 .wd-kpi-link {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: var(--space-1);
   color: var(--accent); font-weight: 600; text-decoration: none;
 }
 .wd-kpi-link:hover, .wd-kpi-link:focus-visible { text-decoration: underline; }
@@ -32,15 +32,15 @@
 .wd-footer-link:hover, .wd-footer-link:focus-visible { text-decoration: underline; }
 .wd-inline-icon { display: inline-block; vertical-align: middle; }
 
-.wd-trend-head { margin-bottom: 6px; }
+.wd-trend-head { margin-bottom: var(--space-1-5); }
 .wd-trend-label { font-size: var(--text-sm); color: var(--text-2); font-weight: 600; }
 .wd-trend-right { text-align: right; }
 .wd-trend-delta {
   font-size: var(--text-xs); font-weight: 700; color: var(--wd-color);
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: var(--space-1);
 }
-.wd-bar { height: 6px; background: var(--surface-4); border-radius: 3px; overflow: hidden; }
+.wd-bar { height: 6px; background: var(--surface-4); border-radius: var(--radius-xs); overflow: hidden; }
 .wd-bar-fill {
-  width: var(--wd-pct); height: 100%; background: var(--accent); border-radius: 3px;
+  width: var(--wd-pct); height: 100%; background: var(--accent); border-radius: var(--radius-xs);
   transition: width 0.6s var(--easing);
 }

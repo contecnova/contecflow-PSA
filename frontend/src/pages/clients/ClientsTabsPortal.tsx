@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { portalApi, wsApi, apiWsUrl } from '../../services/api'
-import { Button, Spinner, EmptyState, Modal, Tabs, Select, Input, Textarea, SelectorDeContexto } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Tabs, Select, Input, Textarea, SelectorDeContexto } from '../../components/ui'
 import { BadgeWithTooltip } from '../../components/ui/BadgeWithTooltip'
 import { IconFR, IconCR } from '../../components/ui/FRCRIcons'
 import { fmtDate, fmtDateTime, extractErr } from '../../utils/helpers'
@@ -72,7 +72,7 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
   return (
     <div>
       {projects.length === 0 ? (
-        <EmptyState icon={<FlaskConical size={28} />} title={traducir('clients.sin_proyectos_para_uat')} description={traducir('clientstabs.asocia_proyecto_uat')} />
+        <EmptyState icon={<FlaskConical />} title={traducir('clients.sin_proyectos_para_uat')} description={traducir('clientstabs.asocia_proyecto_uat')} />
       ) : (
         <>
           {projects.length > 1 && (
@@ -84,12 +84,12 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
           )}
 
           {!selectedProject ? (
-            <EmptyState icon={<FolderOpen size={28} />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_uat')} />
+            <EmptyState icon={<FolderOpen />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_uat')} />
           ) : isLoading ? <Spinner /> : sessions.length === 0 ? (
-            <EmptyState icon={<FlaskConical size={28} />} title={traducir('clients.sin_sesiones_uat')} description={traducir('clientstabs.sin_sesiones_uat_proyecto')} />
+            <EmptyState icon={<FlaskConical />} title={traducir('clients.sin_sesiones_uat')} description={traducir('clientstabs.sin_sesiones_uat_proyecto')} />
           ) : (
             sessions.map(s => (
-              <div key={s.id} className="clpata-panel2">
+              <div key={s.id} className="ds-card ds-card--compacto clpata-panel2">
                 <div className="clpata-row-7">
                   <div>
                     <div className="clpata-row-8">
@@ -116,7 +116,7 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
                 )}
                 {s.issues_count > 0 && (
                   <div className="clpata-box-12 clpata-ico">
-                    <TriangleAlert size={13} aria-hidden="true" />{traducir('clientstabs.n_incidencias', { n: s.issues_count })}
+                    <TriangleAlert size={14} aria-hidden="true" />{traducir('clientstabs.n_incidencias', { n: s.issues_count })}
                   </div>
                 )}
               </div>
@@ -238,9 +238,9 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
         </Select>
       </div>
       {filteredFrs.length === 0 ? (
-        <EmptyState icon={<Lightbulb size={28} />} title={traducir('clients.sin_solicitudes')} description={traducir('clientstabs.sin_solicitudes_cliente')} />
+        <EmptyState icon={<Lightbulb />} title={traducir('clients.sin_solicitudes')} description={traducir('clientstabs.sin_solicitudes_cliente')} />
       ) : filteredFrs.map(fr => (
-        <div className={`clpata-panel4 clients-page-tabs-e5 ${fr.cr_status ? 'clients-page-tabs-m6' : ''}`} key={fr.id} style={{ '--clients-page-tabs-border-left': fr.cr_status_color ? `6px solid ${fr.cr_status_color}` : '6px solid var(--text-3)' } as CSSProperties}>
+        <div className={`ds-card ds-card--compacto clpata-panel4 clients-page-tabs-e5 ${fr.cr_status ? 'clients-page-tabs-m6' : ''}`} key={fr.id} style={{ '--clients-page-tabs-border-left': fr.cr_status_color ? `6px solid ${fr.cr_status_color}` : '6px solid var(--text-3)' } as CSSProperties}>
           <div className="clpata-row-7">
             <div className="u-flex1">
               <div className="clpata-row-8">
@@ -248,7 +248,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
                 <span className="u-text2-mono-xs">{fr.code}</span>
                 <span className="u-md-700">{fr.title}</span>
               </div>
-              {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={13} aria-hidden="true" />{fr.project_name}</div>}
+              {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={14} aria-hidden="true" />{fr.project_name}</div>}
             </div>
             <div className="clpata-row-10">
               <span className="clpata-box-33 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
@@ -283,17 +283,17 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
           {fr.client_approved === false && <div className="clpata-box-18">{traducir('clients.cliente_rechazo')}</div>}
           <div className="clpata-row-11">
             {['new', 'reviewing'].includes(fr.status) && (
-              <Button size="sm" icon={<MessageSquare size={14} />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
+              <Button size="sm" icon={<MessageSquare />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
                 {traducir('clientstabs.responder')}
               </Button>
             )}
             {fr.status === 'approved' && (
-              <Button size="sm" variant="secondary" icon={<Rocket size={14} />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
+              <Button size="sm" variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
                 {traducir('clientstabs.iniciar_desarrollo')}
               </Button>
             )}
             {fr.status === 'in_development' && (
-              <Button size="sm" variant="secondary" icon={<Check size={14} />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
+              <Button size="sm" variant="secondary" icon={<Check />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
                 {traducir('clientstabs.marcar_completada')}
               </Button>
             )}
@@ -303,7 +303,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
       ))}
 
       {responding && (
-        <Modal open title={traducir('clientstabs.responder_a', { titulo: responding.title })} onClose={() => setResponding(null)} width={520}>
+        <Modal open title={traducir('clientstabs.responder_a', { titulo: responding.title })} onClose={() => setResponding(null)}>
           <div className="u-stack-14">
             <Textarea label={traducir('clients.respuesta_analisis')} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={traducir('clients.respuesta_del_equipo_2')} aria-label={traducir('clients.respuesta_del_equipo_2')} />
             <div className="clpata-grid-2">
@@ -315,16 +315,16 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
                 <option value="estimated">{traducir('clients.presupuestada_pendiente_aprobacion_cliente')}</option>
                 <option value="rejected">{traducir('clients.rechazada_no_factible')}</option>
               </Select>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setResponding(null)}>{traducir('common.cancel')}</Button>
               <Button onClick={() => respond({ id: responding.id, data: responseForm })} disabled={isPending || !responseForm.pm_response}>{traducir('clientstabs.enviar_respuesta')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
 
       {crDetail && (
-        <Modal open title={traducir('clientstabs.detalle_cr')} onClose={() => setCrDetail(null)} width={520}>
+        <Modal open title={traducir('clientstabs.detalle_cr')} onClose={() => setCrDetail(null)}>
           {crDetail.cr_status ? (
             <div className="u-stack-12">
               <div className="clpata-txt-5 clients-page-tabs-e7" style={{ '--clients-page-tabs-color': crDetail.cr_status_color } as CSSProperties}>
@@ -386,12 +386,12 @@ export function PortalDocumentosTab({ cid, projects }: { cid: string; projects: 
         </SelectorDeContexto>
       )}
       {!selectedProject
-        ? <EmptyState icon={<FolderOpen size={28} />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_docs')} />
+        ? <EmptyState icon={<FolderOpen />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_docs')} />
         : <div className="clpata-box-20">{traducir('clientstabs.n_documentos', { n: docs.length })}</div>}
       {docs.length === 0
-        ? <EmptyState icon={<FileText size={28} />} title={traducir('clients.sin_documentos')} description={traducir('clientstabs.sin_docs_proyecto')} />
+        ? <EmptyState icon={<FileText />} title={traducir('clients.sin_documentos')} description={traducir('clientstabs.sin_docs_proyecto')} />
         : docs.map(d => (
-          <div key={d.id} className="clpata-panel3">
+          <div key={d.id} className="ds-card ds-card--compacto clpata-panel3">
             <div className="u-row-center-12">
               {(() => { const DocIcon = DOC_ICON[d.category] ?? FileText; return <span className="clpata-txt-3" aria-hidden="true"><DocIcon size={18} /></span> })()}
               <div>

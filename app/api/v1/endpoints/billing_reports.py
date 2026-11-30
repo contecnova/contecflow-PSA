@@ -17,15 +17,6 @@ from app.services.billing_reports.history_service import (
     get_import_jobs,
     get_workflow_executions,
 )
-from app.services.billing_reports.report_catalog_service import (
-    build_report_catalog,
-    dispatch_report,
-    get_data_sources,
-)
-from app.services.billing_reports.data_source_service import (
-    run_skills_report,
-    run_pipeline_report,
-)
 from app.core.constantes import NOMBRE_COMPLETO_DEL_PRODUCTO
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
@@ -66,14 +57,12 @@ def _marca_del_documento(db, current_user, *, base):
 from app.services.psa_flows import build_invoice_preview_from_timesheets_flow
 from app.services import bookings_service as _bookings_svc
 from app.schemas.billing_reports import (
-    ReportSave,
     InvoiceCreate,
     InvoiceOut,
     WorkflowCreate,
     TemplateCreate,
     ScheduledReportCreate,
     InvoiceSummaryOut,
-    ReportSaveOut,
     ImportTemplateOut,
     ImportValidateOut,
     ImportExecuteOut,
@@ -97,99 +86,13 @@ from app.core.responses import APIListResponse, APIResponse
 
 router = APIRouter()
 
-# Local aliases — pass `db` into lambdas used by dispatch_report runners
-def _run_projects_report(db, filters, group_by, date_from, date_to, org_id=None):
-    return _svc.run_projects_report(db, filters, group_by, date_from, date_to, org_id=org_id)
-
-def _run_imputations_report(db, filters, group_by, date_from, date_to, project_id, org_id=None):
-    return _svc.run_imputations_report(db, filters, group_by, date_from, date_to, project_id, org_id=org_id)
-
-def _run_tickets_report(db, filters, group_by, date_from, date_to, org_id=None):
-    return _svc.run_tickets_report(db, filters, group_by, date_from, date_to, org_id=org_id)
-
-def _run_expenses_report(db, filters, group_by, date_from, date_to, project_id, org_id=None):
-    return _svc.run_expenses_report(db, filters, group_by, date_from, date_to, project_id, org_id=org_id)
-
-def _run_capacity_report(db, filters, date_from, date_to, org_id=None):
-    return _svc.run_capacity_report(db, filters, date_from, date_to, org_id=org_id)
-
-def _run_system_report(db, report_id, filters, date_from, date_to):
-    return _svc.run_system_report(db, report_id, filters, date_from, date_to)
-
 IMPORT_TEMPLATES = _svc.IMPORT_TEMPLATES
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# REPORT BUILDER
-# ═══════════════════════════════════════════════════════════════════════════════
-
-@router.get("/report-catalog/catalog", response_model=APIResponse[Dict[str, Any]], summary="Catálogo de informes disponibles")
-def report_catalog(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
-):
-    return APIResponse.ok(data=build_report_catalog(db, current_user))
-
-
-@router.get("/report-catalog/data-sources", response_model=APIResponse[Dict[str, Any]], summary="Fuentes de datos disponibles")
-def report_data_sources(current_user: User = Depends(requiere_capacidad("facturacion.gestionar")), db: Session = Depends(get_db)):
-    return APIResponse.ok(data=get_data_sources(db, current_user.organization_id))
-
-
-@router.post("/report-catalog/run", response_model=APIResponse[Dict[str, Any]], summary="Ejecutar un informe con filtros")
-def run_report(
-    payload: dict = Body(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
-):
-    report_id = payload.get("report_id")
-    data_source = payload.get("data_source", "projects")
-    filters = payload.get("filters", {})
-    group_by = payload.get("group_by")
-    date_from = payload.get("date_from")
-    date_to = payload.get("date_to")
-    project_id = payload.get("project_id")
-
-    org_id = current_user.organization_id
-    return APIResponse.ok(data=dispatch_report(
-        data_source=data_source,
-        report_id=report_id,
-        filters=filters,
-        group_by=group_by,
-        date_from=date_from,
-        date_to=date_to,
-        project_id=project_id,
-        org_id=org_id,
-        runners={
-            "projects": lambda f, g, d1, d2, org_id=None: _run_projects_report(db, f, g, d1, d2, org_id=org_id),
-            "imputations": lambda f, g, d1, d2, p, org_id=None: _run_imputations_report(db, f, g, d1, d2, p, org_id=org_id),
-            "tickets": lambda f, g, d1, d2, org_id=None: _run_tickets_report(db, f, g, d1, d2, org_id=org_id),
-            "expenses": lambda f, g, d1, d2, p, org_id=None: _run_expenses_report(db, f, g, d1, d2, p, org_id=org_id),
-            "capacity": lambda f, d1, d2, org_id=None: _run_capacity_report(db, f, d1, d2, org_id=org_id),
-            "skills": lambda f, org_id=None: run_skills_report(db, f, org_id=org_id),
-            "pipeline": lambda f, org_id=None: run_pipeline_report(db, f, org_id=org_id),
-            "system": lambda rid, f, d1, d2: _run_system_report(db, rid, f, d1, d2),
-        },
-    ))
-
-
-@router.post("/report-catalog/save", response_model=APIResponse[ReportSaveOut], summary="Guardar informe personalizado")
-def save_report(
-    payload: ReportSave,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
-):
-    return APIResponse.ok(data=_svc.save_report_definition(payload, current_user, db))
-
-
-@router.delete("/report-catalog/{report_id}", response_model=APIResponse[OkResponse], summary="Eliminar informe guardado")
-def delete_report(
-    report_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
-):
-    enforce_abac(db, current_user, "billing_report_definition", report_id, action="delete")
-    return APIResponse.ok(data=_svc.delete_report_definition(report_id, current_user.id, db))
+# (24-11-2026, cierre de F5) Retirado el catálogo de informes de facturación (5 rutas
+# `/report-catalog/*`: catálogo, fuentes, ejecutar, guardar y borrar): lo sustituye el generador
+# único de informes sobre el catálogo del motor (`/api/v1/analitica/informes*`). Las definiciones
+# guardadas pasaron a informes del generador en la migración 221.
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

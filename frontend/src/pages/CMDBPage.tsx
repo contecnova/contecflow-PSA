@@ -127,12 +127,12 @@ export default function CMDBPage(): JSX.Element {
 
   const columnas: [string, string][] = [['name','ci_name'],['ci_type','ci_type'],['status','status'],['environment','environment'],['hostname','network'],['version','f_version']]
   const newCiButton = (
-    <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('cmdb.new_ci')}</Button>
+    <Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('cmdb.new_ci')}</Button>
   )
 
   return (
     <PageShell>
-      <PageHeader icon={<Database size={18} />} title={t('nav.cmdb')} subtitle={t('cmdb.subtitle')}
+      <PageHeader icon={<Database />} title={t('nav.cmdb')} subtitle={t('cmdb.subtitle')}
         actions={newCiButton} />
       <div className="ds-page">
 
@@ -161,7 +161,7 @@ export default function CMDBPage(): JSX.Element {
       {/* ─── TOPOLOGÍA ─────────────────────────────────────────────── */}
       {tab === 'topology' && (
         <div className="cmdb-topo">
-          <div className="cmdb-panel cmdb-panel--topo">
+          <div className="ds-card cmdb-panel cmdb-panel--topo">
             <div className="cmdb-topo__filters">
               <div className="cmdb-topo__ci">
                 <Select label={t('cmdb.central_ci')} placeholder={false} id="topo-ci" value={topoCI?.id || ''} onChange={e => {
@@ -193,7 +193,7 @@ export default function CMDBPage(): JSX.Element {
           </div>
 
           {drillCI && (
-            <section className="cmdb-drill" aria-label={drillCI.name ?? ''}>
+            <section className="ds-card cmdb-drill" aria-label={drillCI.name ?? ''}>
               <div className="cmdb-drill__head">
                 <div className="u-row-center-8">
                   <span className="cmdb-drill__icon"><IconoCi tipo={drillCI.ci_type} size={20} /></span>
@@ -263,7 +263,7 @@ export default function CMDBPage(): JSX.Element {
       {/* ─── INVENTARIO ─────────────────────────────────────────────── */}
       {tab === 'list' && <>
       <div className="ds-grid-stats">
-        <KpiCard label={t('cmdb.kpi_total')} value={todos.length} icon={<Database size={14} />} />
+        <KpiCard label={t('cmdb.kpi_total')} value={todos.length} icon={<Database />} />
         {Object.keys(STATUS_COLOR).map(s => {
           const n = todos.filter(i => i.status === s).length
           return <KpiCard key={s} label={etiqueta('st_', s)} value={n}
@@ -271,7 +271,7 @@ export default function CMDBPage(): JSX.Element {
         })}
       </div>
 
-      <div className="cmdb-panel cmdb-panel--mb">
+      <div className="ds-card cmdb-panel cmdb-panel--mb">
         <div className="cmdb-filters">
           <div className="cmdb-filters__q">
             <Buscador label={t('cmdb.search')} id="cmdb-q" value={searchQ} onChange={setSearchQ} placeholder={t('cmdb.search_ph')} />
@@ -293,11 +293,11 @@ export default function CMDBPage(): JSX.Element {
       {isLoading ? <Spinner /> : itemsFailed ? (
         <div role="alert" className="u-danger">{extractErr(itemsError, t('toast.load_error'))}</div>
       ) : items.length === 0 ? (
-        <EmptyState icon={<Database size={28} />} title={todos.length ? t('cmdb.no_match') : t('cmdb.no_cis')}
+        <EmptyState icon={<Database />} title={todos.length ? t('cmdb.no_match') : t('cmdb.no_cis')}
           description={todos.length ? undefined : t('cmdb.registra_servidores_aplicaciones_bases_de_datos_y')}
           action={todos.length ? undefined : newCiButton} />
       ) : (
-        <div className="cmdb-panel cmdb-panel--scroll">
+        <div className="ds-card cmdb-panel cmdb-panel--scroll">
           <TablaSimple claseTabla="cmdb-table">
             <thead>
               <tr className="u-border-b">
@@ -341,8 +341,8 @@ export default function CMDBPage(): JSX.Element {
                       <div className="u-row-6">
                         <IconButton onClick={() => setHistoryItem(item)} ariaLabel={t('cmdb.ver_historial_de_cambios')}><History size={14} /></IconButton>
                         <IconButton onClick={() => setRelItem(item)} ariaLabel={t('cmdb.relationships')}><Link2 size={14} /></IconButton>
-                        <IconButton variante="caja" onClick={() => { setEditing(item); setShowForm(true) }} ariaLabel={t('cmdb.edit_ci')}><Pencil size={14} /></IconButton>
-                        <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('cmdb.delete_ci_q', { name: item.name ?? '' }), onConfirm: () => deleteItem(item.id), danger: true })} ariaLabel={t('cmdb.delete_ci')}><Trash2 size={14} /></IconButton>
+                        <IconButton variante="caja" onClick={() => { setEditing(item); setShowForm(true) }} ariaLabel={t('cmdb.edit_ci')}><Pencil /></IconButton>
+                        <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('cmdb.delete_ci_q', { name: item.name ?? '' }), onConfirm: () => deleteItem(item.id), danger: true })} ariaLabel={t('cmdb.delete_ci')}><Trash2 /></IconButton>
                       </div>
                     </td>
                   </tr>

@@ -18,11 +18,11 @@ from app.api.v1.endpoints import (
 )
 # Auditoría 2026-08 (hallazgo 22): antes venía de `endpoints/v239/`.
 from app.api.v1.endpoints import branding
-from app.api.v1.endpoints import conectores
 from app.api.v1.endpoints import lecciones
 from app.api.v1.endpoints import politicas
 from app.api.v1.endpoints import errores_del_frontend
 from app.api.v1.endpoints import seguridad_de_cuentas
+from app.api.v1.endpoints import acceso_de_superadmin
 
 router = APIRouter()
 
@@ -45,6 +45,8 @@ router.include_router(abac_admin.router,                                        
 router.include_router(security_observability.router, prefix="/security-observability", tags=["Security Observability"])
 # 23-11-2026: políticas de cuenta (docs/seguridad/politicas_de_cuenta.md).
 router.include_router(seguridad_de_cuentas.router, prefix="/security",          tags=["Seguridad de cuentas"])
+# 30-11-2026: empresa elegida del superadmin (docs/seguridad/multitenant.md §5.1). Ruta de plataforma.
+router.include_router(acceso_de_superadmin.router, prefix="/plataforma",       tags=["Plataforma"])
 
 # ── Public-facing & developer surfaces ────────────────────────────────────────
 router.include_router(public_forms.router,                                          tags=["Public Forms"])
@@ -58,7 +60,6 @@ router.include_router(translations.router,         prefix="/translations",      
 # relleno con textos fijos que no usaba nadie (ni el frontend ni otro servicio):
 # retirado. Las etiquetas de la interfaz viven en `frontend/src/i18n`.
 router.include_router(resource_demand.router,      prefix="/resource-demand",       tags=["Resource Demand"])
-router.include_router(conectores.router,           prefix="/conectores",            tags=["Conectores contecmind y contecintelligence"])
 router.include_router(lecciones.router,            prefix="/lessons",               tags=["Lecciones aprendidas"])
 router.include_router(politicas.router,            prefix="/policies",              tags=["Políticas y reglas"])
 router.include_router(errores_del_frontend.router, prefix="/client-errors",         tags=["Errores del frontend"])
@@ -68,3 +69,11 @@ router.include_router(pir.router,                  prefix="/pir",               
 # Certificaciones y cumplimiento continuo (migración 212, docs/CERTIFICACIONES.md)
 from app.api.v1.endpoints import certificaciones  # noqa: E402
 router.include_router(certificaciones.router,      prefix="/certificaciones",       tags=["Certificaciones"])
+# Motor de formularios común de Auditorías, F1: constructor, versiones, biblioteca, bancos, norma y
+# traducción (migración 225, 30-11-2026, docs/AUDITORIAS.md §10)
+from app.api.v1.endpoints import formularios  # noqa: E402
+router.include_router(formularios.router,          prefix="/formularios",           tags=["Formularios (auditorías)"])
+# Identidad externa: vínculo con el bot de Teams e identificadores reclamables
+# (migración 217, 29-11-2026, docs/seguridad/multitenant.md §6.1-§6.2)
+from app.api.v1.endpoints import identidad_externa  # noqa: E402
+router.include_router(identidad_externa.router,    prefix="/identidad-externa",     tags=["Identidad externa"])

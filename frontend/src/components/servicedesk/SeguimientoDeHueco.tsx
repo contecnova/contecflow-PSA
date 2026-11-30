@@ -1,7 +1,7 @@
 /**
  * Seguimiento de una pregunta sin respuesta de la base de conocimiento (23-11-2026).
  *
- * Lo que contecmind ya tenía: la pregunta es trabajo con dueño y fecha.
+ * Lo que ya traía el producto de origen: la pregunta es trabajo con dueño y fecha.
  *  - responsable, plazo y estado (pendiente, en curso, hecho), con aviso al responsable;
  *  - «Convertir en tarea»: una tarea en el proyecto elegido, asignada al responsable;
  *  - el artículo que la responderá: al PUBLICARLO, la pregunta y su tarea se cierran solas.
@@ -12,7 +12,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { CalendarClock, ClipboardList, Link2, UserRound } from 'lucide-react'
 import { sdKbApi } from '../../services/api'
 import type { SdCalidadKb } from '../../services/api/tipos-sd'
-import { Button, Modal, Select, UserSelect } from '../ui'
+import { Button, Modal, PieDeModal, Select, UserSelect } from '../ui'
 import DateInput from '../ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -56,9 +56,9 @@ export default function SeguimientoDeHueco({ h, onCambio }: { h: Hueco; onCambio
         {h.article_number && <> · <Link2 size={12} aria-hidden /> {h.article_number}</>}
       </div>
       <div className="itk-q-actions">
-        <Button size="xs" variant="ghost" onClick={() => setAbierto('seguimiento')}>{t('kb_hueco.seguimiento')}</Button>
-        {!h.task_id && <Button size="xs" variant="ghost" icon={<ClipboardList size={12} />} onClick={() => setAbierto('tarea')}>{t('kb_hueco.convertir_en_tarea')}</Button>}
-        <Button size="xs" variant="ghost" icon={<Link2 size={12} />} onClick={() => setAbierto('articulo')}>{t('kb_hueco.enlazar_articulo')}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setAbierto('seguimiento')}>{t('kb_hueco.seguimiento')}</Button>
+        {!h.task_id && <Button size="sm" variant="ghost" icon={<ClipboardList />} onClick={() => setAbierto('tarea')}>{t('kb_hueco.convertir_en_tarea')}</Button>}
+        <Button size="sm" variant="ghost" icon={<Link2 />} onClick={() => setAbierto('articulo')}>{t('kb_hueco.enlazar_articulo')}</Button>
       </div>
       {abierto && (
         <Modal open onClose={() => setAbierto(null)} size="sm" title={t(`kb_hueco.titulo_${abierto}`)} subtitle={h.question.slice(0, 160)}>
@@ -94,12 +94,12 @@ export default function SeguimientoDeHueco({ h, onCambio }: { h: Hueco; onCambio
                 </Select>
               </>
             )}
-            <div className="u-row-8">
+            <PieDeModal>
               <Button type="submit" loading={guardar.isPending || tarea.isPending || enlazar.isPending} disabled={abierto === 'tarea' && !proyecto}>
                 {t(abierto === 'tarea' ? 'kb_hueco.crear_tarea' : 'kb_hueco.guardar')}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setAbierto(null)}>{t('common.cancel')}</Button>
-            </div>
+            </PieDeModal>
           </form>
         </Modal>
       )}

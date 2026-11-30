@@ -25,7 +25,7 @@ import { enterpriseSubsApi, subcontractorsApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Building2, CalendarClock, Clock, Coins, Handshake, HardHat, Mail, Pencil, Plus, Receipt, Scale, ShieldCheck, Trash2, UserRound, Users } from 'lucide-react'
-import { Button, EmptyState, IconButton, KpiCard, Modal, Spinner, useSort, SortableTH, ViewToggle, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Spinner, useSort, SortableTH, ViewToggle, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -107,32 +107,32 @@ export default function SubcontractorsPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<HardHat size={18} />} title={t('subcontractors.title')} subtitle={t('subcontractors.subtitle')}
+      <PageHeader icon={<HardHat />} title={t('subcontractors.title')} subtitle={t('subcontractors.subtitle')}
         actions={<>
-          {gestionar && <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('subcontractors.nuevo_subcontratista')}</Button>}
+          {gestionar && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('subcontractors.nuevo_subcontratista')}</Button>}
         </>} />
 
       <div className="u-stack-16">
       {/* KPIs */}
       {dashboard && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<Handshake size={16} />} label={t('subcontractors.kpi_activos')} value={dashboard.total_active_subs} />
-          <KpiCard icon={<Clock size={16} />} label={t('subcontractors.hours_logged')} value={fmtHours(dashboard.total_hours_logged)} />
-          <KpiCard icon={<Receipt size={16} />} label={t('subcontractors.kpi_facturas_pendientes')} value={dashboard.pending_invoices} warning={dashboard.pending_invoices > 0} />
+          <KpiCard icon={<Handshake />} label={t('subcontractors.kpi_activos')} value={dashboard.total_active_subs} />
+          <KpiCard icon={<Clock />} label={t('subcontractors.hours_logged')} value={fmtHours(dashboard.total_hours_logged)} />
+          <KpiCard icon={<Receipt />} label={t('subcontractors.kpi_facturas_pendientes')} value={dashboard.pending_invoices} warning={dashboard.pending_invoices > 0} />
         </div>
       )}
       {panorama && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<UserRound size={16} />} label={t('proveedores.kpi_freelance')} value={panorama.by_kind.freelance ?? 0} />
-          <KpiCard icon={<Building2 size={16} />} label={t('proveedores.kpi_empresas')} value={panorama.by_kind.company ?? 0}
+          <KpiCard icon={<UserRound />} label={t('proveedores.kpi_freelance')} value={panorama.by_kind.freelance ?? 0} />
+          <KpiCard icon={<Building2 />} label={t('proveedores.kpi_empresas')} value={panorama.by_kind.company ?? 0}
             sub={t('proveedores.kpi_modos', { personas: panorama.by_mode.staff_augmentation ?? 0, outsourcing: panorama.by_mode.outsourcing ?? 0, servicios: panorama.by_mode.managed_services ?? 0 })} />
-          <KpiCard icon={<ShieldCheck size={16} />} label={t('proveedores.kpi_documentos')} value={panorama.documents_expired + panorama.documents_expiring}
+          <KpiCard icon={<ShieldCheck />} label={t('proveedores.kpi_documentos')} value={panorama.documents_expired + panorama.documents_expiring}
             sub={t('proveedores.kpi_documentos_sub', { caducados: panorama.documents_expired, por_caducar: panorama.documents_expiring })}
             danger={panorama.documents_expired > 0} warning={panorama.documents_expiring > 0} />
-          <KpiCard icon={<CalendarClock size={16} />} label={t('proveedores.kpi_revisiones')} value={panorama.reviews_overdue} warning={panorama.reviews_overdue > 0} />
-          <KpiCard icon={<Scale size={16} />} label={t('proveedores.kpi_estados')} value={panorama.statements_pending_approval}
+          <KpiCard icon={<CalendarClock />} label={t('proveedores.kpi_revisiones')} value={panorama.reviews_overdue} warning={panorama.reviews_overdue > 0} />
+          <KpiCard icon={<Scale />} label={t('proveedores.kpi_estados')} value={panorama.statements_pending_approval}
             sub={t('proveedores.kpi_disputados', { n: panorama.statements_disputed })} danger={panorama.statements_disputed > 0} />
-          <KpiCard icon={<Coins size={16} />} label={t('proveedores.kpi_prevision_mes')} value={fmtMoneda(panorama.forecast_month, { moneda: panorama.currency })} />
+          <KpiCard icon={<Coins />} label={t('proveedores.kpi_prevision_mes')} value={fmtMoneda(panorama.forecast_month, { moneda: panorama.currency })} />
         </div>
       )}
 
@@ -146,10 +146,10 @@ export default function SubcontractorsPage() {
         <Spinner />
       ) : subs.length === 0 ? (
         <EmptyState
-          icon={<Handshake size={28} />}
+          icon={<Handshake />}
           title={t('subcontractors.sin_subcontratistas')}
           description={t('subcontractors.vacio_descripcion')}
-          action={gestionar ? <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('subcontractors.nuevo_subcontratista')}</Button> : undefined}
+          action={gestionar ? <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('subcontractors.nuevo_subcontratista')}</Button> : undefined}
         />
       ) : view === 'grid' ? (
         <div className="sub-grid">
@@ -158,7 +158,7 @@ export default function SubcontractorsPage() {
               role="button"
               tabIndex={0}
               onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => setSelected(s)) }}
-              className="sub-card"
+              className="ds-card sub-card"
             >
               <div className="sub-card-head">
                 <div className="u-min0">
@@ -173,10 +173,10 @@ export default function SubcontractorsPage() {
               </div>
               {gestionar && (
               <div className="sub-card-actions">
-                <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={e => { e.stopPropagation(); abrirEdicion(s) }}>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={e => { e.stopPropagation(); abrirEdicion(s) }}>
                   {t('subcontractors.edit')}
                 </Button>
-                <Button size="sm" variant="ghost" className="sub-borrar" icon={<Trash2 size={14} />} onClick={e => { e.stopPropagation(); confirmarEliminar(s) }}>
+                <Button size="sm" variant="ghost" className="sub-borrar" icon={<Trash2 />} onClick={e => { e.stopPropagation(); confirmarEliminar(s) }}>
                   {t('subcontractors.delete')}
                 </Button>
               </div>
@@ -218,9 +218,9 @@ export default function SubcontractorsPage() {
               <div className="sub-row-actions">
                 {gestionar && <>
                 <IconButton variante="caja" onClick={e => { e.stopPropagation(); abrirEdicion(s) }}
-                  ariaLabel={t('subcontractors.editar_a', { name: s.name })} title={t('subcontractors.editar_a', { name: s.name })}><Pencil size={14} aria-hidden /></IconButton>
+                  ariaLabel={t('subcontractors.editar_a', { name: s.name })} title={t('subcontractors.editar_a', { name: s.name })}><Pencil aria-hidden /></IconButton>
                 <IconButton variante="caja" tono="peligro" onClick={e => { e.stopPropagation(); confirmarEliminar(s) }}
-                  ariaLabel={t('subcontractors.eliminar_a', { name: s.name })} title={t('subcontractors.eliminar_a', { name: s.name })}><Trash2 size={14} aria-hidden /></IconButton>
+                  ariaLabel={t('subcontractors.eliminar_a', { name: s.name })} title={t('subcontractors.eliminar_a', { name: s.name })}><Trash2 aria-hidden /></IconButton>
                 </>}
               </div>
             </div>
@@ -231,7 +231,7 @@ export default function SubcontractorsPage() {
       {showCreate && <AltaDeProveedor onClose={() => setShowCreate(false)} onCreado={setSelected} />}
 
       {showEdit && editTarget && (
-        <Modal open title={t('subcontractors.editar_subcontratista')} onClose={() => { setShowEdit(false); setEditTarget(null) }} width={520}>
+        <Modal open title={t('subcontractors.editar_subcontratista')} onClose={() => { setShowEdit(false); setEditTarget(null) }}>
           <div className="sub-form-grid sub-form-grid--mb16">
             <div>
               <Input label={t('subcontractors.nombre_razon_social')} id={`${idCampo}-7`} value={editForm.name} onChange={e => setEditForm(f=>({...f,name:e.target.value}))} />{msgEdit('name')}
@@ -257,10 +257,10 @@ export default function SubcontractorsPage() {
           <div className="u-mb-16">
             <Textarea label={t('subcontractors.notes')} id={`${idCampo}-13`} value={editForm.notes} onChange={e => setEditForm(f=>({...f,notes:e.target.value}))} />{msgEdit('notes')}
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => { setShowEdit(false); setEditTarget(null) }}>{t('common.cancel')}</Button>
             <Button onClick={() => update({id: editTarget.id, ...editForm})} loading={updating} disabled={!editForm.name || updating}>{t('subcontractors.save_changes')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
       </div>

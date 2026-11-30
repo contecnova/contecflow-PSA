@@ -65,38 +65,16 @@
 .trad-kb__casilla input {
   accent-color: var(--accent);
 }
-.trad-kb__acciones,
-.trad-kb__pie {
+.trad-kb__acciones {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.trad-kb__pie {
-  justify-content: flex-end;
-}
-.trad-kb__fallos {
-  list-style: none;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--warning-border);
-  background: var(--warning-bg);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--text-sm);
-  color: var(--text-1);
-}
-.trad-kb__fallos li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.trad-kb__fallos svg,
+
 .trad-kb__aviso svg {
   color: var(--warning);
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .trad-kb__aviso {
   display: flex;
@@ -117,13 +95,10 @@
 }
 .trad-kb__version {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
   min-width: 0;
 }
 .trad-kb__version-info {

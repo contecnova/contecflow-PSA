@@ -6,7 +6,7 @@ import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { cmdbApi } from '../services/api'
-import { Button, Spinner, Modal, EmptyState, IconButton, Select } from '../components/ui'
+import { Button, Spinner, Modal, PieDeModal, EmptyState, IconButton, Select } from '../components/ui'
 import { History, Link2, Trash2 } from 'lucide-react'
 import { IconoCi } from '../components/cmdb/iconosCi'
 import { useAppT } from '../i18n/AppLangContext'
@@ -63,14 +63,14 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
     <Modal open onClose={onClose} title={t('cmdb.relations_of', { name: item.name ?? '' })}>
       <div className="u-stack-16">
         {isLoading ? <Spinner /> : rels.length === 0 ? (
-          <EmptyState icon={<Link2 size={28} />} title={t('cmdb.sin_relaciones_definidas')} />
+          <EmptyState icon={<Link2 />} title={t('cmdb.sin_relaciones_definidas')} />
         ) : (
           <div className="cmdb-rel-list">
             {rels.map(r => (
               <div key={r.id} className="cmdb-rel-row">
                 <RelLinea r={r} ciId={item.id} />
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('cmdb.delete_relation')}
-                  onClick={() => openConfirmGlobal({ message: t('cmdb.delete_relation_q'), onConfirm: () => deleteRel(r.id), danger: true })}><Trash2 size={14} /></IconButton>
+                  onClick={() => openConfirmGlobal({ message: t('cmdb.delete_relation_q'), onConfirm: () => deleteRel(r.id), danger: true })}><Trash2 /></IconButton>
               </div>
             ))}
           </div>
@@ -92,9 +92,9 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
             <Button onClick={() => createRel()} disabled={isPending || !toId} loading={isPending}>{t('cmdb.add_relation')}</Button>
           </div>
         </div>
-        <div className="u-row-end">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('cmdb.close')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -112,15 +112,15 @@ export function ChangelogModal({ item, onClose }: { item: CI; onClose: () => voi
   const ACTION_COLOR: Record<string, string> = { created: 'var(--success)', updated: 'var(--accent)', deleted: 'var(--danger)' }
 
   return (
-    <Modal open onClose={onClose} title={t('cmdb.history_of', { name: item.name ?? '' })} width={580}>
+    <Modal open onClose={onClose} title={t('cmdb.history_of', { name: item.name ?? '' })}>
       {isLoading ? <Spinner /> : entries.length === 0 ? (
-        <EmptyState icon={<History size={28} />} title={t('cmdb.sin_cambios_registrados')} />
+        <EmptyState icon={<History />} title={t('cmdb.sin_cambios_registrados')} />
       ) : (
         <div className="cmdb-log">
           {entries.map(e => {
             const color = ACTION_COLOR[e.action ?? ''] || 'var(--text-2)'
             return (
-              <div key={e.id} className="cmdb-log__entry">
+              <div key={e.id} className="ds-card ds-card--compacto">
                 <div className="cmdb-log__head">
                   <span className="cmdb-chip cmdb-chip--bold" style={chip(color)}>{etiqueta('action_', e.action)}</span>
                   <span className="u-text2-xs">
@@ -162,9 +162,7 @@ export function CILinkedAssets({ ciId }: { ciId: string }) {
       <div className="cmdb-section-title">
         {t('cmdb.linked_assets', { n: assets.length })}
       </div>
-      {assets.length === 0 ? (
-        <div className="u-text2-sm">{t('cmdb.ningun_activo_vinculado_a_este_ci')}</div>
-      ) : (
+      {assets.length === 0 ? <EmptyState compacto title={t('cmdb.ningun_activo_vinculado_a_este_ci')} /> : (
         <div className="u-stack-6">
           {assets.map(a => (
             <div key={a.id} className="cmdb-asset">

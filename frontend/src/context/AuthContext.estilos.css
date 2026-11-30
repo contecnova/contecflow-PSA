@@ -11,8 +11,8 @@
 .auth-context-e2 {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 32px 36px;
+  border-radius: var(--radius-xl);
+  padding: var(--space-8) var(--space-10);
   max-width: 400px;
   width: 90%;
   box-shadow: var(--shadow-sheet);
@@ -20,31 +20,31 @@
 }
 .auth-context-e3 {
   font-size: var(--text-5xl);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .auth-context-e4 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--text-1);
   font-size: var(--text-lg);
   font-weight: 700;
 }
 .auth-context-e5 {
   color: var(--text-2);
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-6);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
 .auth-context-e8 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   justify-content: center;
 }
 .auth-context-e9 {
   background: var(--accent);
   color: var(--surface-0);
   border: none;
-  border-radius: 8px;
-  padding: 10px 24px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-6);
   font-weight: 700;
   cursor: pointer;
   font-size: var(--text-sm);
@@ -53,8 +53,8 @@
   background: transparent;
   color: var(--text-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
   cursor: pointer;
   font-size: var(--text-sm);
 }

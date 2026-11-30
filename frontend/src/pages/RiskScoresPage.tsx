@@ -15,7 +15,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { predictionsApi, puntuacionesDeRiesgoApi } from '../services/api'
 import type { ModeloDePrediccion, RegistroDePrediccion, RiesgoDeLaCartera } from '../services/api/tipos-analitica'
-import { Spinner, EmptyState, Button, KpiCard, Tabs, Select, Pulsable, IconButton } from '../components/ui'
+import { Spinner, EmptyState, Button, KpiCard, Tabs, Select, Pulsable, IconButton, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertCircle, AlertOctagon, AlertTriangle, Brain, CheckCircle2, Lightbulb, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from 'lucide-react'
@@ -149,10 +149,10 @@ function MLPredictionsTab() {
     <div>
       {/* Portfolio KPIs */}
       <div className="ds-grid-stats rsc-kpis">
-        <KpiCard icon={<Search size={16} />} label={t('risk_scores_page.kpi_analizados')} value={summary.total || 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('risk_scores_page.kpi_alto_critico')} value={(summary.high || 0) + (summary.critical || 0)} danger={(summary.high || 0) + (summary.critical || 0) > 0} />
-        <KpiCard icon={<AlertCircle size={16} />} label={t('risk_scores_page.kpi_moderado')} value={summary.medium || 0} warning={(summary.medium || 0) > 0} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('risk_scores_page.kpi_bajo')} value={summary.low || 0} />
+        <KpiCard icon={<Search />} label={t('risk_scores_page.kpi_analizados')} value={summary.total || 0} />
+        <KpiCard icon={<AlertTriangle />} label={t('risk_scores_page.kpi_alto_critico')} value={(summary.high || 0) + (summary.critical || 0)} danger={(summary.high || 0) + (summary.critical || 0) > 0} />
+        <KpiCard icon={<AlertCircle />} label={t('risk_scores_page.kpi_moderado')} value={summary.medium || 0} warning={(summary.medium || 0) > 0} />
+        <KpiCard icon={<CheckCircle2 />} label={t('risk_scores_page.kpi_bajo')} value={summary.low || 0} />
       </div>
 
       {(portfolio?.without_data || 0) > 0 && (
@@ -167,8 +167,8 @@ function MLPredictionsTab() {
           <div className="rsc-card-head">
             {t('riskscores.cartera_de_proyectos_ml')}
           </div>
-          {lPortfolio ? <div className="rsc-pad"><Spinner /></div> : projects.length === 0 ? (
-            <EmptyState icon={<Brain size={28} />} title={t('riskscores.sin_predicciones_ml')} description={t('risk_scores_page.sin_predicciones_desc')} />
+          {lPortfolio ? <Cargando compacto /> : projects.length === 0 ? (
+            <EmptyState icon={<Brain />} title={t('riskscores.sin_predicciones_ml')} description={t('risk_scores_page.sin_predicciones_desc')} />
           ) : (
             <div className="rsc-scroll">
               {projects.map((p) => {
@@ -197,13 +197,13 @@ function MLPredictionsTab() {
         {/* Right panel: models + training + logs */}
         <div className="u-stack-12">
           {/* Train */}
-          <div className="rsc-panel">
+          <div className="ds-card">
             <div className="rsc-panel__title">{t('risk_scores_page.entrenar_modelo')}</div>
             <div className="rsc-panel__text">
               {t('riskscores.usa_el_historial_de_proyectos_cerrados_para')}
             </div>
             <div className="rsc-full">
-              <Button icon={<Brain size={14} />} onClick={() => train()} loading={training}>
+              <Button icon={<Brain />} onClick={() => train()} loading={training}>
                 {training ? t('risk_scores_page.entrenando') : t('risk_scores_page.entrenar_ahora')}
               </Button>
             </div>
@@ -215,9 +215,7 @@ function MLPredictionsTab() {
               {t('riskscores.versiones_del_modelo')}
             </div>
             <div className="rsc-scroll rsc-scroll--models">
-              {lModels ? <div className="rsc-pad--sm"><Spinner /></div> : models.length === 0 ? (
-                <div className="rsc-empty-mini">{t('riskscores.sin_modelos_entrenados')}</div>
-              ) : models.map((m, i) => (
+              {lModels ? <Cargando compacto /> : models.length === 0 ? <EmptyState compacto title={t('riskscores.sin_modelos_entrenados')} /> : models.map((m, i) => (
                 <div key={m.id || i} className="rsc-mini-row">
                   <div className="u-row-between">
                     <span className="rsc-strong">v{m.version || i + 1}</span>
@@ -238,9 +236,7 @@ function MLPredictionsTab() {
               {t('riskscores.historial_de_predicciones')}
             </div>
             <div className="rsc-scroll rsc-scroll--logs">
-              {lLogs ? <div className="rsc-pad--sm"><Spinner /></div> : logs.length === 0 ? (
-                <div className="rsc-empty-mini">{t('riskscores.sin_predicciones_registradas')}</div>
-              ) : logs.map((l, i) => {
+              {lLogs ? <Cargando compacto /> : logs.length === 0 ? <EmptyState compacto title={t('riskscores.sin_predicciones_registradas')} /> : logs.map((l, i) => {
                 const level = l.risk_level || 'low'
                 return (
                   <div key={l.id || i} className={`rsc-mini-row rsc-mini-row--xs rsc-lvl--${level}`}>
@@ -306,14 +302,14 @@ export default function RiskScoresPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<AlertOctagon size={18} />}
+        icon={<AlertOctagon />}
         title={t('risk_scores.title')}
         subtitle={t('risk_scores.subtitle')}
         showListExport={tab === 'rules' && filtered.length > 0}
         exportTargetSelector='[data-export-table="risk-scores-list"]'
         exportFilePrefix='risk_scores'
         actions={tab === 'rules' ? (
-          <Button variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refresh()} loading={refreshing || isFetching}>
+          <Button variant="secondary" icon={<RefreshCw />} onClick={() => refresh()} loading={refreshing || isFetching}>
             {refreshing || isFetching ? t('risk_scores_page.recalculando') : t('risk_scores_page.recalcular_todo')}
           </Button>
         ) : undefined}
@@ -349,7 +345,7 @@ export default function RiskScoresPage() {
           {NIVELES.map(level => <option key={level} value={level}>{t(`risk_scores_page.riesgo_${level}`)}</option>)}
         </Select>
         {filterLevel !== 'all' && (
-          <Button variant="ghost" icon={<X size={14} />} onClick={() => setFilterLevel('all')}>
+          <Button variant="ghost" icon={<X />} onClick={() => setFilterLevel('all')}>
             {t('risk_scores_page.quitar_filtro')}
           </Button>
         )}
@@ -359,7 +355,7 @@ export default function RiskScoresPage() {
         {/* Lista de proyectos */}
         <div>
           {isLoading ? <Spinner /> : filtered.length === 0 ? (
-            <EmptyState icon={<ShieldCheck size={28} />} title={t('riskscores.sin_datos_de_riesgo')} description={t('risk_scores_page.sin_datos_desc')} />
+            <EmptyState icon={<ShieldCheck />} title={t('riskscores.sin_datos_de_riesgo')} description={t('risk_scores_page.sin_datos_desc')} />
           ) : (
             <div data-export-table="risk-scores-list" className="u-stack-8">
               {filtered.map((p) => {
@@ -368,7 +364,7 @@ export default function RiskScoresPage() {
                 return (
                   <Pulsable key={p.project_id} type="button" aria-pressed={isSelected}
                     onClick={() => setSelected(isSelected ? null : p.project_id)}
-                    className={`rsc-project rsc-lvl--${level}`}>
+                    className={`ds-card ds-card--compacto rsc-project rsc-lvl--${level}`}>
                     <div className="u-row-center-12">
                       <span className="rsc-project__icon" aria-hidden="true">{LEVEL_ICON[level]}</span>
                       <div className="u-flex1">
@@ -420,7 +416,7 @@ export default function RiskScoresPage() {
 
         {/* Panel detalle */}
         {selected && detail && (
-          <aside className="rsc-detail" aria-label={detail.project_name}>
+          <aside className="ds-card rsc-detail" aria-label={detail.project_name}>
             <div className="u-row-between-mb16">
               <div className="rsc-detail__title">{detail.project_name}</div>
               <IconButton type="button" onClick={() => setSelected(null)} className="rsc-close"

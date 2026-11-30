@@ -1,0 +1,257 @@
+"""Guardianes estructurales del aislamiento entre empresas (revisión multitenant 29-11-2026).
+
+Docs: docs/seguridad/multitenant.md («Lo que no puede volver»).
+
+El filtro de empresa vive en la sesión ORM (`app/db/session.py`). Tres puertas de
+atrás que el filtro no ve, y que aquí no pueden crecer sin una decisión escrita:
+
+1. **SQL a mano** (`sqlalchemy.text`): no pasa por el filtro ORM. Debajo queda RLS en
+   Postgres, pero en SQLite nada. Cada fichero que lo usa está en la lista con su motivo.
+2. **`sin_filtro_de_tenant`**: la lectura declarada entre empresas. Cada fichero tiene
+   su cuota (cuántos bloques) y su motivo; una más, o un fichero nuevo, falla aquí.
+3. **Ficheros**: el nombre que manda el usuario nunca llega en bruto a la clave de
+   almacenamiento, y la clave lleva la empresa.
+
+Y dos del navegador: el service worker no guarda respuestas de la API, y el portal de
+clientes vacía la caché al salir.
+"""
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+APP = RAIZ / "app"
+
+_ESQUEMA = "DDL, índices o metadatos del esquema; no lee filas de empresa"
+_CERROJO = "solo `pg_advisory_xact_lock` (cerrojo transaccional); no lee filas"
+
+#: Fichero (relativo a app/) -> por qué usa SQL a mano. Revisado el 29-11-2026.
+SQL_A_MANO_PERMITIDO: dict[str, str] = {
+    "db/rls.py": "crea las políticas RLS y el rol de aplicación (dueño del esquema)",
+    "db/auditoria_inmutable.py": "disparadores del registro inmutable y permisos de purga POR empresa (`:o`)",
+    "db/cadena_auditoria.py": "cabeza de la cadena de hash de auditoría, por empresa (`:org`), con `app.tenant` vacío a propósito",
+    "db/migrate_to_pg.py": "migración SQLite→Postgres de un despliegue entero (script de operador)",
+    "db/seed_parts/service_desk.py": "siembra de demostración: fija `created_at` de un ticket por id",
+    "main.py": "`SELECT 1` de salud de la base",
+    "models/bpmn_process.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    "models/revenue.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    "services/abac.py": "`order_by(text('deny_count DESC'))` sobre una consulta ORM ya filtrada",
+    "services/security_observability/analitica.py": "`order_by(text('total DESC'))` sobre una consulta ORM ya filtrada",
+    "services/collaboration/_search.py": "`to_tsvector @@ plainto_tsquery` como filtro de una consulta ORM ya filtrada por empresa",
+    "services/collaboration/_audit.py": _CERROJO,
+    "services/imputation_service/alta.py": _CERROJO,
+    "services/imputation_service/cronometro.py": _CERROJO,
+    "services/key_management.py": _CERROJO + " (llavero JWT global)",
+    "services/scheduled_reports_compat.py": "resumen tolerante a desfases de esquema; añade `WHERE organization_id = :org` "
+                                            "salvo en contexto libre (estado del ORM)",
+    "services/service_desk/status_compat.py": "reparación de estados antiguos; con `org_id` acota `AND organization_id = :org` "
+                                              "(sin llamadas en producción)",
+    # Motor analítico en construcción por otro encargo (29-11-2026). Diseñado con
+    # `app.tenant` (vistas `ana_v_*` + RLS): revisar su aislamiento al cerrarlo.
+    "services/analitica/": "motor analítico (docs/MOTOR_ANALITICO.md): vistas `ana_v_*` filtradas por `app.tenant`, "
+                           "transacción de solo lectura; en construcción, revisar al cerrarlo",
+}
+
+def _usa_text(fuente: str) -> bool:
+    """¿Importa `text` de SQLAlchemy o llama a `sqlalchemy.text`/`sa.text`? (por AST)."""
+    try:
+        arbol = ast.parse(fuente)
+    except SyntaxError:
+        return False
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.ImportFrom) and (nodo.module or "").startswith("sqlalchemy"):
+            if any(a.name == "text" for a in nodo.names):
+                return True
+        if (isinstance(nodo, ast.Attribute) and nodo.attr == "text" and isinstance(nodo.value, ast.Name)
+                and nodo.value.id in ("sa", "sqlalchemy")):
+            return True
+    return False
+
+
+def _rel(ruta: Path) -> str:
+    return ruta.relative_to(APP).as_posix()
+
+
+def _permitido(rel: str, lista: dict) -> bool:
+    return rel in lista or any(k.endswith("/") and rel.startswith(k) for k in lista)
+
+
+def test_el_sql_a_mano_solo_donde_hay_motivo_escrito():
+    nuevos = sorted(_rel(p) for p in APP.rglob("*.py")
+                    if _usa_text(p.read_text(encoding="utf-8", errors="ignore"))
+                    and not _permitido(_rel(p), SQL_A_MANO_PERMITIDO))
+    assert not nuevos, (
+        "SQL a mano (`sqlalchemy.text`) fuera de la lista blanca: no pasa por el filtro de empresa. "
+        "Usa el ORM o, si de verdad hace falta, acota por `organization_id` y añade el fichero a "
+        f"SQL_A_MANO_PERMITIDO con su motivo: {nuevos}")
+
+
+def test_la_lista_de_sql_a_mano_no_tiene_entradas_muertas():
+    muertas = [k for k in SQL_A_MANO_PERMITIDO
+               if not k.endswith("/") and not (APP / k).exists()]
+    assert not muertas, f"Entradas de SQL_A_MANO_PERMITIDO sin fichero: {muertas}"
+
+
+# ── sin_filtro_de_tenant: cuota por fichero ─────────────────────────────────
+
+_PERSONA = "filas de UNA persona (sus sesiones, dispositivos, contraseñas) que puede pertenecer a varias empresas"
+_RECORRE = "recorre empresas para trabajar después en cada una con `con_empresa` o acotando por `organization_id`"
+_ACOTADO = "lectura entre empresas acotada en la misma consulta por `organization_id == org` explícito"
+_ENTRADA = "resolver la empresa ANTES de publicarla (webhook, token, enlace firmado)"
+_GLOBAL = "valores globales (NULL) junto a los de la empresa, que el filtro esconde en esa tabla"
+_RGPD = "supresión, exportación o baja de una persona o empresa (RGPD, baja de empresa)"
+_PLATAFORMA = "métrica o tarea de plataforma (superadmin o arranque), sin datos de empresa en la salida"
+
+#: Fichero -> (bloques permitidos, motivo). Revisado uno a uno el 29-11-2026.
+SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
+    "api/v1/endpoints/analytics.py": (1, "carga OLAP de todas las empresas; los totales solo los ve el superadmin"),
+    "core/metricas_empresa.py": (1, _PLATAFORMA),
+    "core/metricas_negocio.py": (1, _PLATAFORMA),
+    "core/modulos.py": (1, "rol personalizado del usuario acotado por `organization_id == org` activa"),
+    "db/bloqueo_legal.py": (1, _RGPD),
+    "db/cadena_auditoria.py": (2, "cadena de hash por empresa (`organization_id` explícito)"),
+    "db/cuaderno_baja.py": (2, _RGPD),
+    "db/cuaderno_borrado.py": (1, _RGPD),
+    "db/revocar_al_desactivar.py": (1, "al desactivar una empresa, revoca sus sesiones (acotado a esa empresa)"),
+    "db/session.py": (2, "definición y documentación de `sin_filtro_de_tenant`"),
+    "services/advanced_config_service/semillas.py": (2, _RECORRE),
+    "services/ai_provider_service/gasto.py": (2, _ACOTADO),
+    "services/alm_uso/conexiones.py": (1, _ACOTADO),
+    "services/analitica/": (99, "motor analítico en construcción por otro encargo (29-11-2026): revisar al cerrarlo"),
+    "services/approval_engine/por_correo.py": (1, _ENTRADA),
+    "services/ask_banco.py": (1, _ACOTADO),
+    "services/ask_memoria.py": (1, _RGPD + " (conversaciones de la persona)"),
+    "services/auth_service/sesiones_y_usuarios.py": (1, _PERSONA),
+    "services/baja_de_empresa_service.py": (3, _RGPD),
+    "services/bpmn_process_service.py": (1, _RECORRE),
+    "services/certificaciones/catalogo.py": (1, _RECORRE),
+    "services/certificaciones/rgpd.py": (1, _RGPD),
+    "services/client_portal_service/autenticacion.py": (1, _ENTRADA + " (login del portal)"),
+    "services/client_portal_service/usuarios.py": (2, "historial del usuario del portal por su id, ya validado en la empresa"),
+    "services/clientes_internos/unidades.py": (1, "nombres de las empresas a las que pertenece el usuario"),
+    "services/collaboration/admin.py": (2, "suscripción push por endpoint del navegador (único por dispositivo)"),
+    "services/collaboration/messages.py": (1, "comprueba que lo enlazado es de la empresa (`org`), si no 422"),
+    "services/conectores/estado.py": (1, _RECORRE + " (retención por empresa)"),
+    "services/entrada_service.py": (1, "empresas a las que pertenece quien entra"),
+    "services/explicar_acceso.py": (1, "usuario a explicar; se comprueba después que es de la empresa"),
+    "services/exchange_rate_service.py": (1, "refrescar los tipos de cambio PÚBLICOS (BCE, OpenExchangeRates): solo "
+                                             "filas globales `organization_id IS NULL`, comunes a todas"),
+    "services/governance_service.py": (2, _ACOTADO + " (globales y de la empresa)"),
+    # 29-11-2026 (cierres multitenant, §6.1-§6.2): comparar lo que declaran TODAS las empresas
+    # es el objetivo (unicidad, «verificado gana»); el vínculo de Teams dice la empresa.
+    "services/identificadores_reclamables.py": (1, "unicidad de identificadores reclamables entre empresas y "
+                                                   "códigos que tecleados en el bot dicen la empresa"),
+    "services/grc_service.py": (7, _GLOBAL + " (matriz GRC y reglas SoD)"),
+    "services/grc_sod.py": (1, _GLOBAL),
+    "services/informe_de_cumplimiento.py": (1, _ACOTADO),
+    "services/integration_credentials_service.py": (1, _ACOTADO),
+    "services/integrations.py": (2, _ENTRADA + " (workspace de Slack / tenant de Teams)"),
+    "services/jira_service.py": (1, _ENTRADA + " (secreto del webhook por empresa)"),
+    "services/key_management.py": (2, "rotación de claves de cifrado de todas las empresas (trabajo de sistema)"),
+    "services/numbering.py": (1, _ACOTADO + " (secuencia de la empresa o la global)"),
+    "services/organizations_service.py": (1, "cuotas de la empresa (`organization_id` explícito)"),
+    "services/payments_service.py": (1, _ENTRADA + " (webhook de Stripe: empresa de la factura)"),
+    "services/pir/rgpd.py": (3, _RGPD),
+    "services/puesta_en_marcha.py": (1, _PLATAFORMA),
+    "services/reuniones/webhooks.py": (1, _ENTRADA),
+    "services/seguridad_de_cuentas/administracion.py": (3, "miembros de la empresa (`_miembros_de(User, org)`)"),
+    "services/seguridad_de_cuentas/alertas.py": (2, _PERSONA + "; los eventos acotados por `org_id`"),
+    "services/seguridad_de_cuentas/contrasenas.py": (2, _PERSONA),
+    "services/seguridad_de_cuentas/mfa.py": (3, _PERSONA),
+    "services/seguridad_de_cuentas/politica.py": (2, _ACOTADO),
+    "services/seguridad_de_cuentas/rgpd.py": (1, _RGPD),
+    "services/seguridad_de_cuentas/sesiones.py": (4, _PERSONA),
+    "services/service_desk/analytics_service.py": (2, _RECORRE),
+    "services/service_desk/buzones.py": (1, _RECORRE + " (buzones de empresas activas)"),
+    "services/service_desk/canal_slack.py": (1, _ENTRADA),
+    "services/service_desk/canal_whatsapp.py": (1, _ENTRADA),
+    "services/service_desk/inbound_mail.py": (1, _ENTRADA + " (dirección de soporte; ambigua = ninguna)"),
+    "services/service_desk/kb_calidad.py": (1, _RECORRE),
+    "services/service_desk/monitoring_ingest.py": (1, _ENTRADA + " (token de monitorización)"),
+    "services/service_desk/sms_service.py": (1, _ENTRADA),
+    "services/service_desk/ticket_event_processor.py": (1, _RECORRE),
+    "services/sla_service.py": (1, _GLOBAL + " (calendario de respaldo)"),
+    "services/supresion_service.py": (1, _RGPD),
+    "services/trabajos_de_fondo.py": (1, _RECORRE),
+    "services/traduccion/proveedores/base.py": (1, _ACOTADO),
+    "services/vinculos_de_bot.py": (1, _ENTRADA + " (vínculo tenant + aadObjectId del bot de Teams)"),
+    "services/user_service.py": (3, "releer el usuario que uno mismo acaba de mover de empresa; FK al borrar"),
+    "worker.py": (1, _RECORRE),
+}
+
+
+def _cuota(rel: str):
+    if rel in SIN_FILTRO_PERMITIDO:
+        return SIN_FILTRO_PERMITIDO[rel][0]
+    for k, (n, _m) in SIN_FILTRO_PERMITIDO.items():
+        if k.endswith("/") and rel.startswith(k):
+            return n
+    return 0
+
+
+def test_sin_filtro_de_tenant_no_crece_sin_motivo():
+    pasados = []
+    for p in APP.rglob("*.py"):
+        n = p.read_text(encoding="utf-8", errors="ignore").count("sin_filtro_de_tenant(")
+        if n and n > _cuota(_rel(p)):
+            pasados.append(f"{_rel(p)}: {n} (cuota {_cuota(_rel(p))})")
+    assert not pasados, (
+        "`sin_filtro_de_tenant` es leer entre empresas: cada bloque nuevo necesita motivo escrito en "
+        f"SIN_FILTRO_PERMITIDO (y casi siempre lo que falta es acotar mejor): {pasados}")
+
+
+def test_toda_exencion_de_sin_filtro_lleva_motivo():
+    sin_motivo = [k for k, (_n, m) in SIN_FILTRO_PERMITIDO.items() if len(m.strip()) < 15]
+    assert not sin_motivo
+
+
+# ── Ficheros ─────────────────────────────────────────────────────────────────
+
+def test_el_nombre_del_usuario_no_llega_en_bruto_a_la_clave_de_almacenamiento():
+    """`file.filename` directo a `upload_file` abría el path traversal (29-11-2026)."""
+    en_bruto = []
+    for p in APP.rglob("*.py"):
+        texto = p.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(r"upload_file\((?:[^()]|\([^()]*\))*\)", texto, re.DOTALL):
+            if re.search(r"file_name\s*=\s*file\.filename|upload_file\(\s*\w+\s*,\s*file\.filename", m.group(0)):
+                en_bruto.append(_rel(p))
+    assert not en_bruto, f"Pasa el nombre por `safe_filename`: {en_bruto}"
+
+
+def test_la_clave_de_documento_sale_de_un_solo_sitio_y_limpia():
+    fuente = (APP / "services" / "s3_service.py").read_text(encoding="utf-8")
+    assert "uuid.uuid4())[:8]" not in fuente, "32 bits de azar en carpetas comunes: claves que chocan entre empresas"
+    assert fuente.count("= clave_de_documento(file_name") == 2, "local y S3 usan la misma clave segura"
+    assert '"xb"' in fuente, "el almacén local nunca pisa un fichero existente"
+
+
+# ── Sesión ───────────────────────────────────────────────────────────────────
+
+def test_la_guarda_de_escrituras_va_en_la_clase_de_sesion():
+    fuente = (APP / "db" / "session.py").read_text(encoding="utf-8")
+    assert '@_sa_event.listens_for(TenantSession, "before_flush")\ndef _vigilar_escrituras_al_guardar' in fuente
+    assert set(__import__("app.db.session", fromlist=["x"]).ESCRITURA_ENTRE_EMPRESAS_PERMITIDA) == {
+        "users", "user_organization_memberships"}, "una tabla nueva aquí es una decisión: escríbela en multitenant.md"
+
+
+# ── Navegador ────────────────────────────────────────────────────────────────
+
+def test_el_service_worker_no_guarda_respuestas_de_la_api():
+    sw = (RAIZ / "frontend" / "public" / "sw.js").read_text(encoding="utf-8")
+    assert "contecflow-bi-api-v1" not in sw and "BI_CACHE_PATTERNS" not in sw
+    # Lo único que se guarda con `cache.put` es la carcasa y los estáticos (CACHE_NAME).
+    assert "caches.open(API_CACHE)" not in sw
+
+
+def test_salir_limpia_la_cache_en_la_app_y_en_el_portal():
+    portal = (RAIZ / "frontend" / "src" / "pages" / "portal-client" / "portalClientContext.tsx").read_text(encoding="utf-8")
+    cuerpo = portal.split("const logout = async () => {", 1)[1].split("\n  }\n", 1)[0]
+    assert "vaciarCacheDeConsultas()" in cuerpo and "CLAVES_DE_SESION_DEL_PORTAL" in cuerpo
+    auth = (RAIZ / "frontend" / "src" / "context" / "AuthContext.tsx").read_text(encoding="utf-8")
+    cuerpo = auth.split("function limpiarDatosDeSesion(): void {", 1)[1].split("\n}\n", 1)[0]
+    for llamada in ("borrarCachesDeApi()", "borrarCopiasDelCuaderno()", "vaciarCacheDeConsultas()"):
+        assert llamada in cuerpo, llamada

@@ -94,7 +94,7 @@ export default function SmartAlertsPanel() {
       <div className="ds-card smalpa-card">
         <div className="smalpa-head">
           <span className="smalpa-title">{t('smartalerts.reglas_de_alerta')}</span>
-          <Button variant="secondary" size="sm" icon={<Play size={14} />} onClick={() => { void evaluateNow() }}>
+          <Button variant="secondary" size="sm" icon={<Play />} onClick={() => { void evaluateNow() }}>
             {t('biconditionaldelivery.evaluar_ahora')}
           </Button>
         </div>
@@ -111,7 +111,7 @@ export default function SmartAlertsPanel() {
             <Select suelto aria-label={t('smartalerts.severidad')} value={severity} onChange={e => setSeverity(e.target.value)} className="ds-input smalpa-form-select" placeholder={false}>
               {SEVERIDADES.map(s => <option key={s} value={s}>{etiquetaSeveridad(s)}</option>)}
             </Select>
-            <Button icon={<Plus size={14} />} onClick={() => { void createRule() }} disabled={!name.trim()}>{t('smartalerts.crear')}</Button>
+            <Button icon={<Plus />} onClick={() => { void createRule() }} disabled={!name.trim()}>{t('smartalerts.crear')}</Button>
           </div>
           {reglas.map(rule => (
             <div key={rule.id} className="smalpa-row">
@@ -124,13 +124,13 @@ export default function SmartAlertsPanel() {
                 {rule.enabled ? t('smartalerts.activa') : t('smartalerts.pausada')}
               </StatusBadge>
               <IconButton variante="caja" tono="peligro" ariaLabel={t('smartalerts.eliminar_regla', { name: rule.name })} onClick={() => { void deleteRule(rule.id) }}>
-                <Trash2 size={14} aria-hidden="true" />
+                <Trash2 aria-hidden="true" />
               </IconButton>
             </div>
           ))}
           {!reglas.length && (
             <EmptyState
-              icon={<ListChecks size={28} />}
+              icon={<ListChecks />}
               title={t('smartalerts.sin_reglas')}
               description={t('smartalerts.sin_reglas_desc')}
               action={<Button variant="secondary" onClick={() => { void seedDefaults() }}>{t('smartalerts.cargar_por_defecto')}</Button>}
@@ -146,7 +146,7 @@ export default function SmartAlertsPanel() {
         </div>
         <div className="smalpa-body smalpa-body--scroll">
           {!historial.length && (
-            <EmptyState icon={<Bell size={28} />} title={t('smartalerts.sin_alertas_disparadas')} description={t('smartalerts.sin_alertas_desc')} />
+            <EmptyState icon={<Bell />} title={t('smartalerts.sin_alertas_disparadas')} description={t('smartalerts.sin_alertas_desc')} />
           )}
           {historial.map(entry => (
             <div key={entry.id} className="smalpa-row smalpa-row--top">
@@ -163,8 +163,8 @@ export default function SmartAlertsPanel() {
                 )}
               </div>
               {!entry.acknowledged
-                ? <Button variant="secondary" size="xs" onClick={() => { void ack(entry.id) }}>{t('smartalerts.reconocer')}</Button>
-                : <StatusBadge kind="success"><Check size={11} aria-hidden="true" /> {t('smartalerts.reconocida')}</StatusBadge>}
+                ? <Button variant="secondary" size="sm" onClick={() => { void ack(entry.id) }}>{t('smartalerts.reconocer')}</Button>
+                : <StatusBadge kind="success"><Check size={12} aria-hidden="true" /> {t('smartalerts.reconocida')}</StatusBadge>}
             </div>
           ))}
         </div>

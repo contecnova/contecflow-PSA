@@ -16,7 +16,7 @@ import { confirmar } from '../../../../context/ConfirmContext'
 import { fmtDateTime } from '../../../../utils/helpers'
 import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { Ambito, Frecuencia, InformeDeRiesgo, InformeDeRiesgoIn, TipoDeInforme } from '../../../../services/api/cmdbRiesgo'
-import { Button, Checkbox, EmptyState, IconButton, Input, Modal, Section, Select, Spinner, StatusBadge } from '../../../ui'
+import { Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, StatusBadge } from '../../../ui'
 import { useErr } from '../comun'
 import SelectorDeAmbito from './SelectorDeAmbito'
 import { useEtiquetaSwr, useMetaRiesgo } from './comunRiesgo'
@@ -58,8 +58,8 @@ export default function Informes() {
   }
   return (
     <Section title={t('swr.informes')} subtitle={t('swr.informes_desc')}
-      actions={gestiona && <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('swr.nuevo_informe')}</Button>}>
-      {isLoading ? <Spinner /> : lista.length === 0 ? <EmptyState icon={<FileText size={28} />} title={t('swr.sin_informes')} /> : (
+      actions={gestiona && <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('swr.nuevo_informe')}</Button>}>
+      {isLoading ? <Spinner /> : lista.length === 0 ? <EmptyState icon={<FileText />} title={t('swr.sin_informes')} /> : (
         <ul className="sdm-list">
           {lista.map(x => (
             <li key={x.id} className="sdm-list__item">
@@ -77,10 +77,10 @@ export default function Informes() {
               </div>
               {gestiona && (
                 <div className="u-actions-8">
-                  <Button size="xs" variant="secondary" icon={<Send size={12} />} loading={enviar.isPending && enviar.variables === x.id} disabled={enviar.isPending} onClick={() => enviar.mutate(x.id)}>{t('swr.enviar_ahora')}</Button>
-                  <Button size="xs" variant="ghost" onClick={() => activar.mutate({ id: x.id, si: !x.is_active })}>{t(x.is_active ? 'swr.desactivar' : 'swr.activar')}</Button>
-                  <Button size="xs" variant="ghost" onClick={() => setEditando(x)}>{t('swr.editar')}</Button>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('swr.borrar')} onClick={async () => { if (await confirmar({ message: t('swr.borrar_informe_confirmar', { nombre: x.name }), danger: true })) borrar.mutate(x.id) }}><Trash2 size={14} /></IconButton>
+                  <Button size="sm" variant="secondary" icon={<Send />} loading={enviar.isPending && enviar.variables === x.id} disabled={enviar.isPending} onClick={() => enviar.mutate(x.id)}>{t('swr.enviar_ahora')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => activar.mutate({ id: x.id, si: !x.is_active })}>{t(x.is_active ? 'swr.desactivar' : 'swr.activar')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditando(x)}>{t('swr.editar')}</Button>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('swr.borrar')} onClick={async () => { if (await confirmar({ message: t('swr.borrar_informe_confirmar', { nombre: x.name }), danger: true })) borrar.mutate(x.id) }}><Trash2 /></IconButton>
                 </div>
               )}
             </li>
@@ -149,10 +149,10 @@ function InformeModal({ inicial, onClose, onSaved }: { inicial: InformeDeRiesgo 
         <Input label={t('swr.destinatarios')} value={destinatarios} placeholder={t('swr.destinatarios_ph')} onChange={ev => setDestinatarios(ev.target.value)}
           error={malos.length ? t('swr.correos_malos', { lista: malos.join(', ') }) : undefined} hint={t('swr.destinatarios_ayuda')} />
         <Checkbox checked={activo} onChange={setActivo} label={t('swr.activo')} />
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button disabled={!listo} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

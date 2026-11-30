@@ -194,9 +194,10 @@ mismo que las conversaciones formales. Servicio: `app/services/collaboration/por
 **Llamadas.** Iniciar en una conversación con clientes exige `clientes.llamar` (403 `portal_llamada_sin_capacidad`)
 y los ajustes `PORTAL_CHAT_CALLS_ENABLED` / `PORTAL_CHAT_VIDEO_ENABLED`. El cliente ve la llamada sonar durante
 `PORTAL_CHAT_CALL_RING_SECONDS` desde su inicio; al aceptar recibe su token de LiveKit (identidad `client:<id>`),
-al rechazar queda como participante `declined`. **Sin grabación con clientes:** grabar, activar el asistente de
-reuniones o transcribir trozos de audio en una llamada de una conversación con clientes da 409
-`portal_llamada_no_se_graba`.
+al rechazar queda como participante `declined`. **Grabación solo con consentimiento** (24-11-2026, §12): grabar,
+activar el asistente de reuniones o transcribir trozos de audio en una llamada con clientes da 409
+`portal_grabacion_desactivada` si la empresa no lo permite y `portal_grabacion_sin_consentimiento` si no han
+consentido todos los clientes de la llamada.
 
 **GRC.**
 - Auditoría en `collaboration_audit_events`: `attachment.uploaded` / `quarantined` / `downloaded` / `deleted`,
@@ -230,7 +231,7 @@ Teams siguen con lo suyo: 422 con código).
 | Escribiendo / Leído | como antes, y «Leído» en cada mensaje propio | igual |
 | Tiempo real | `sd_channel`: `message` (con `change` = `edited`/`deleted`), `reaction`, `call` | `livechat`: los mismos eventos |
 | Llamar / videollamar | `POST …/calls` con `clientes.llamar` (y `sd.completo`), `…/join`, `…/end` | **nunca**: `POST /livechat/{id}/calls` siempre 403 `portal_llamada_solo_operador` (auditado); `GET /livechat/calls/ringing`, `…/accept`, `…/decline`, `…/end` |
-| Grabar / transcribir | `POST …/calls/{c}/recording` → siempre 409 `portal_llamada_no_se_graba` | igual |
+| Grabar / transcribir | con consentimiento (§12); `POST …/calls/{c}/recording` devuelve el estado o 409 `portal_grabacion_desactivada` / `portal_grabacion_sin_consentimiento` | igual |
 | Ajustes | `GET /sd/channels/chat-settings` (`can_call` según capacidad y empresa) | `GET /sd/channels/livechat/settings` (`can_call` siempre `false`) |
 
 Reutiliza, sin duplicar: ajustes `portal_chat`, `adjuntos.validar_fichero` (contenido por bytes, catálogo de la
@@ -331,10 +332,84 @@ su inicial y su nombre):
 
 Regla de diseño: `docs/GUIA_DE_DISENO.md` §17.1.
 
-## 12. Pendiente
+## 12. Grabación con aviso y consentimiento (24-11-2026, migración 214)
 
-- Las llamadas con clientes no se graban (decisión); si se quisiera, consentimiento previo del cliente y retención
-  como `meetings`.
+Decisión del 24-11-2026: las llamadas y videollamadas con clientes **se pueden grabar**, con aviso y
+consentimiento, si la empresa lo activa. Sustituye a la regla anterior (409 `portal_llamada_no_se_graba`, retirado).
+Servicio único para los tres chats: `app/services/portal_conversation_service/grabacion.py`; rutas
+`app/api/v1/endpoints/grabacion_con_clientes.py`; interfaz `components/chat/GrabacionDeLlamada.tsx` (en
+`LlamadaDelPortal` y en `CallPage` cuando la conversación tiene clientes).
 
-Tests (escritos, sin ejecutar): `tests/test_chat_del_portal_2026_11_24.py` y
-`tests/test_chat_del_portal_colaboracion_2026_11_24.py`; frontend `src/__tests__/chatDelPortal.test.ts`.
+**Ajustes** (grupo `portal_chat`, Configuración › Portal › Chat del portal, `org.administrar`, auditados):
+
+| Clave | Por defecto | Qué hace |
+|---|---|---|
+| `PORTAL_CHAT_RECORDING_ENABLED` | `false` | El operador puede proponer grabar. Apagado → 409 `portal_grabacion_desactivada` |
+| `PORTAL_CHAT_TRANSCRIPTION_ENABLED` | `false` | Se puede proponer «grabar y transcribir». Apagado → 409 `portal_transcripcion_desactivada` |
+| `PORTAL_CHAT_RECORDING_RETENTION_DAYS` | `90` | Días que se guardan las grabaciones (desde que acaban) |
+| `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS` | `365` | Días que se guardan las transcripciones |
+| `PORTAL_CHAT_RECORDING_NOTICE` | vacío | Texto del aviso que acepta el cliente (vacío: el texto por defecto en su idioma) |
+
+**Flujo** (`{canal}` = `colaboracion` | `conversacion` | `en_vivo`):
+
+1. El **operador** (`clientes.llamar`, participante de la conversación, misma empresa) pulsa «Grabar»:
+   `POST /portal-call-recording/{canal}/{call}/propose` (`{transcribe}`). Nace una **ronda** con una fila
+   pendiente por cada cliente de la llamada. El cliente **no** tiene ninguna vía para iniciar una grabación.
+2. El **cliente** ve el diálogo de consentimiento con el aviso (Acepto / No acepto):
+   `POST /portal-call-recording/portal/{canal}/{call}/consent` (`{accept, lang}`). Si no consiente, no se graba
+   (la ronda se cancela). Cuando han consentido **todos**, empieza la grabación.
+3. Mientras se graba, operador y cliente ven el indicador **«Grabando»** (`GET …/{call}` cada 5 s y aviso en
+   tiempo real `call.recording` / `call_recording`).
+4. El cliente puede **retirar** el consentimiento (`POST …/portal/{canal}/{call}/withdraw`): la grabación se para
+   al momento. El operador puede pararla o retirar la propuesta (`POST …/{call}/stop`). Al colgar se para sola.
+
+**Evidencia** (`portal_call_recording_consents`, una fila por cliente y ronda): quién (cliente y operador que
+propone), cuándo (propuesta, respuesta, retirada, inicio y fin de la grabación), para qué llamada y finalidad
+(`recording` / `recording_transcript`), texto aceptado y su SHA-256, idioma en que se mostró, IP (proxy de
+confianza, `ip_del_cliente`) y navegador. `GET …/{call}/evidence` (`clientes.gestionar`).
+
+**Reutiliza** la grabación y la transcripción del chat interno: en `colaboracion` la ronda abre una
+`collaboration_recordings` (y `call.is_recorded`) y los subtítulos/el asistente de reuniones escriben en
+`collaboration_transcripts` / reuniones, solo con consentimiento de «grabar y transcribir». En `conversacion` y
+`en_vivo` la ronda guarda inicio y fin; no hay transcripción en el servidor para esos dos canales (limitación
+conocida). `GET …/{call}/transcript` descarga la transcripción (`clientes.gestionar`, misma empresa, auditada).
+
+**GRC.**
+- Auditoría (`audit_logs`, recurso `portal_call_recording`, acción `portal_recording.*`): `proposed`,
+  `proposal_cancelled`, `consent_granted`, `consent_denied`, `consent_withdrawn`, `recording_started`,
+  `recording_stopped` (motivo: `operator_stopped`, `consent_withdrawn`, `call_ended`), `transcript_downloaded`,
+  `evidence_viewed`, `retention_purge`; la ruta antigua del chat en vivo deja `livechat.call_recording_denied`.
+- Retención: `grabacion.purgar_caducadas` en la pasada diaria (`retencion.pasada_diaria`) con los días del grupo
+  `portal_chat`; los consentimientos se guardan lo que dure la mayor de las dos. Tipos de retención y bloqueo legal
+  nuevos (`app/db/bloqueo_legal.py`): `portal_call_recording_consents`, `collaboration_recordings`,
+  `collaboration_transcripts`. Lo bloqueado no se borra ni por retención ni a mano.
+- RGPD (`cab_service/gdpr.py`): la copia del usuario del portal incluye `portal_call_recordings.consents`; la
+  supresión borra sus consentimientos y las grabaciones y transcripciones de las llamadas en que consintió, y
+  responde 409 `bloqueo_legal_no_suprimible` si algo está bajo bloqueo legal.
+- Aislamiento: todo se busca por la empresa de la llamada; el cliente, además, tiene que ser cliente de esa llamada
+  (si no, 404).
+- Migración `214_grabacion_con_consentimiento` (padre `213_certificaciones_id_semilla`): idempotente, SQLite y
+  Postgres, `organization_id` NOT NULL, único `uq_portal_rec_consent_round` con la empresa delante, downgrade real.
+- BPM: el proceso sembrado `portal_conversation` tiene el paso «Consentimiento de grabación del cliente (opcional;
+  retirable)» en es/en/zh.
+
+## 13. Conversaciones de ejemplo de la demo
+
+`app/db/seed_parts/chats_demo.py` (lo llama `python -m app.db.seed`, el modo demo de `setup.bat`/`setup.sh`, sin
+pasos extra). Para la empresa demo: un grupo del **chat interno** («Demo · Equipo de entrega»), un grupo de la
+**pestaña Chat** con un cliente («Demo · Seguimiento con el cliente»), una **conversación formal con supervisión**
+(«Demo · Cambio de alcance (con supervisión)», política `governance` que exige aprobar lo del cliente, con un
+mensaje pendiente de aprobación) y un **chat en vivo** con traspaso a agente y su ticket enlazado. En todos:
+mensajes en los dos sentidos de los últimos días, una imagen (PNG válido generado), reacciones, una cita y un
+mensaje editado con su versión. Idempotente (marca fija por conversación). Si la empresa no tiene usuarios del
+portal crea `marta.ruiz@cliente-demo.example.com` y `jorge.lima@cliente-demo.example.com` con
+`DEFAULT_USER_PASSWORD`, que también alinea `scripts/sincronizar_contrasenas_demo.py`.
+
+## 14. Pendiente
+
+- Grabación de medios en el servidor (egress de LiveKit) y transcripción en `conversacion` / `en_vivo`: hoy la
+  ronda registra el consentimiento y el periodo grabado; el fichero de `collaboration_recordings` sigue siendo la
+  implementación local de siempre.
+
+Tests (escritos, sin ejecutar): `tests/test_chat_del_portal_2026_11_24.py`,
+`tests/test_chat_del_portal_colaboracion_2026_11_24.py`, `tests/test_grabacion_con_consentimiento_2026_11_24.py`; frontend `src/__tests__/chatDelPortal.test.ts`.

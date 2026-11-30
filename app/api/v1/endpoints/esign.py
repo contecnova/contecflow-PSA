@@ -448,6 +448,11 @@ async def docusign_webhook(
         if not env:
             _logger.warning(f"[eSign] DocuSign webhook: envelope {provider_id} no encontrado")
             raise error_http(404, "no_encontrado", detail=f"Envelope {provider_id} no encontrado", que="sobre_de_firma")
+        # 29-11-2026 (revisión multitenant): a partir de aquí, en la empresa del sobre
+        # (como ya hace Adobe Sign); antes seguía en contexto de sistema y lo que
+        # creaban los escuchadores quedaba sin empresa o leía entre empresas.
+        from app.db.session import publicar_empresa
+        publicar_empresa(db, env.organization_id)
         await run_db(esign_service.update_envelope_from_webhook, db, env, new_status)
         _logger.info(f"[eSign] DocuSign webhook: envelope {provider_id} → {new_status}")
     # intentional: chained re-raise preserves context

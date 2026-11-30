@@ -7,8 +7,8 @@ pruebas de humo. Todo sale del código (`app/core/config.py`,
 `scripts/deploy.sh`, `scripts/backup.sh`, `alembic/versions/`). Rutas de la API
 con el prefijo `/api/v1`. Lo que no se ha podido comprobar en ejecución lo dice.
 
-Cabeza de migraciones al revisar esta guía (2026-11-23):
-`205_portal_usuarios` (157 revisiones, una sola cadena; `scripts/migrar.py` se
+Cabeza de migraciones al revisar esta guía (2026-11-30):
+`224_indice_de_conocimiento` (176 revisiones, una sola cadena; `scripts/migrar.py` se
 para si hay dos cabezas). La fuente de verdad es siempre `python -m alembic heads`.
 
 Desarrollo en local (`./setup.sh demo|clean|start`, SQLite o Postgres en
@@ -19,7 +19,7 @@ de `docker-compose.yml` con el perfil `app`.
 
 ### A.1 Qué levanta el compose
 
-`docker compose --profile app up -d` levanta `postgres` (16), `redis` (7), `s3`
+`docker compose --profile app up -d` levanta `postgres` (16 con pgvector, imagen `pgvector/pgvector:pg16`; ver §F), `redis` (7), `s3`
 (versitygw), `migrate`, `api` (uvicorn con `API_WORKERS` procesos, 4 por
 defecto), `worker` (Celery), `beat` (Celery beat, único planificador: el
 compose fija `ENABLE_APSCHEDULER=0` y `ENABLE_CELERY_BEAT=1`) y `web` (nginx con
@@ -393,6 +393,7 @@ dueño del esquema (`DATABASE_MIGRATIONS_URL`, o `DATABASE_URL` si no está).
 | 198 `cambios_estandar_y_portal` | (1) Tabla nueva `sd_standard_change_models` (catálogo de cambios estándar por empresa, A-SD19) y `sd_change_requests.standard_model_id` (clave a ella, `ON DELETE SET NULL`, con índice). Los cambios existentes quedan sin modelo: un `standard` aún sin aprobar irá al CAB al enviarse. (2) `client_users.must_change_password` (`NOT NULL DEFAULT false`): el portal obliga a cambiar la contraseña generada por el sistema (alta y «Reenviar acceso»); las filas existentes quedan en `false`. (3) `ai_meeting_user_prefs`: el único `uq_ai_meeting_user_prefs_user` (user_id) pasa a `uq_ai_meeting_user_prefs_org_user` (organization_id, user_id). El `downgrade` lo deshace todo (vuelve al único por persona: falla si alguien tiene preferencias en dos empresas). Medido en una copia de la base local (23-11-2026): 195→198 sin errores, mismas 2 747 filas; bajada a 197 y subida de nuevo, mismos conteos en las 534 tablas; `alembic heads`: una cabeza. | Rápida: tabla nueva, columnas con valor por defecto constante e índices. SQLite recrea `sd_change_requests`, `client_users` y `ai_meeting_user_prefs` (`batch_alter_table`). PostgreSQL: el único nuevo de `ai_meeting_user_prefs` bloquea esa tabla (pequeña) mientras se crea. |
 | 200 `esquema_pendiente_auditoria` | Lo que la auditoría 2026-11-22 dejó como «migración necesaria» (informes 01-03). (1) Columnas nuevas, todas NULL: `subcontractor_invoices.approved_by` (FK `users`, `SET NULL`) y `approved_at`; `contracts.currency` (vacía = moneda de la empresa); pares clave/datos de textos (`texto_clave`/`texto_params` en `grc_sod_rules`, `issue_types`, `workflow_states`, `workflow_transitions`, `approval_groups`; `*_key`/`*_params` en `sd_sla_events.note`, `alerts.title`/`description`, `invoices.notes`, `rev_entries.description`, `timesheets.review_notes`; `sprint_plans.ai_reasoning_params`). (2) `notificationtype` + `milestone_approved`/`milestone_rejected` (PostgreSQL: `ALTER TYPE … ADD VALUE` en bloque autocommit, antes de la transacción). (3) Tablas nuevas `sd_voice_sessions`, `sd_ticket_hold_snapshots`, `sd_dynamic_form_rules`, `sd_dynamic_form_rule_history`, y **movimiento de datos** desde `app_settings` (`sd.voice_agent.sessions`, `sd.ticket.pending_snapshot.*`, `sd.dynamic_forms.*`): número y transcripción de voz se **cifran** con `SECRET_KEY` (haz la copia y no cambies la clave a la vez); cada clave se borra solo tras copiarla; lo que no se puede copiar (sin empresa, ticket inexistente) se queda y sale en el log `alembic.200`. (4) `invoices.tax_rate`, `recurring_invoices.tax_rate` → `NUMERIC(18,6)`, `rev_obligations.standalone_price` → `NUMERIC(18,2)`. (5) `org_id` → `organization_id` en 11 tablas (ABAC, guardarraíles de IA, seguridad) con sus índices `ix_*`. (6) `integration_connectors`: únicos de `name`/`slug` sustituidos por `UNIQUE (organization_id, slug)` + único parcial de `slug` con `organization_id IS NULL`. (7) Relleno de `organization_id` NULL desde `project_id`/`ticket_id`. (8) **440 FK** con `ON DELETE` explícito (hacia `organizations` `CASCADE`; columna nullable `SET NULL`; si no, `RESTRICT`). El `downgrade` lo deshace todo y devuelve los datos a `app_settings` (la voz, descifrada); no deshace el relleno (7) ni el redondeo (4). Medido en una copia de la base local (23-11-2026): 195→199 en 22,5 s y 199→200 en 5,3 s (sembrando blobs de prueba, 11,6 s); 540→544 tablas, 2 766 filas antes y después (una clave de `app_settings` pasa a `sd_dynamic_form_rules`); 440 FK cambiadas, `integrity_check` y `foreign_key_check` limpios; bajada a 199 con los mismos conteos en las 540 tablas y los blobs de vuelta; subida otra vez y `scripts/comprobar_esquema.py` en verde; `alembic heads`: una cabeza. | SQLite: las FK se cambian reescribiendo la cláusula en `sqlite_master` (`writable_schema`, sin recrear tablas) y se comprueba con `integrity_check`; recrea solo `integration_connectors`, `invoices`, `recurring_invoices` y `rev_obligations` (`batch_alter_table`). PostgreSQL: cada FK es `DROP CONSTRAINT` + `ADD … NOT VALID` (bloqueo breve `SHARE ROW EXCLUSIVE` en hija y padre) + `VALIDATE` (recorre la hija con `SHARE UPDATE EXCLUSIVE`: no para escrituras); 440 FK sobre ~350 tablas: en bases grandes, lánzala en hora de poca carga. Los `ALTER COLUMN … TYPE` de (4) reescriben `invoices`, `recurring_invoices` y `rev_obligations` con bloqueo exclusivo (tablas medianas). Si una FK no valida (filas huérfanas), queda `NOT VALID` y lo avisa el log; límpialas y lanza `VALIDATE CONSTRAINT`. Tras el upgrade, `python -m app.db.rls` rehace las políticas (las 11 tablas renombradas ya usan `organization_id`). |
 | 201 `cadena_colaboracion_y_cronometro` | (1) C5 del informe 02 (auditoría 2026-11-22): `collaboration_audit_events.hmac` y `key_id` (VARCHAR(64), NULL). Las filas nuevas de la cadena de colaboración guardan el HMAC con la clave activa del llavero (`key_management`) y su `kid`; la verificación usa la clave de ese `kid` (si el llavero ya la podó, la fila sale en `unverifiable`, no como rotura). Las filas anteriores se quedan con NULL y se verifican por `integrity_hash` (v1/v2) como antes. (2) M31: índice único parcial `uq_timer_sessions_un_activo_por_usuario` en `timer_sessions(user_id) WHERE ended_at IS NULL` (un cronómetro abierto por persona). Antes de crearlo **cierra los duplicados** (deja abierto el más reciente de cada persona; al resto `ended_at` = ahora, sin imputación) y lo cuenta en el log `alembic.201`. El `downgrade` quita el índice y las columnas (no reabre los cronómetros cerrados). Medido en una copia de la base local (23-11-2026): 195→201 sin errores; 2 filas en `collaboration_audit_events` y 0 en `timer_sessions` (0 duplicados abiertos), mismos conteos tras subir, bajar a 200 y volver a subir; `integrity_check` limpio y `scripts/comprobar_esquema.py` en verde; con 3 cronómetros abiertos sembrados para una persona, cierra 2 y el índice rechaza un cuarto; `alembic heads`: una cabeza. | Rápida. SQLite: `ADD COLUMN` (el `downgrade` recrea `collaboration_audit_events`). PostgreSQL: `ADD COLUMN` NULL sin reescritura; el `CREATE UNIQUE INDEX` bloquea escrituras en `timer_sessions` mientras se crea (tabla pequeña). |
+| 225 `auditorias` | Crea las 20 tablas del módulo Auditorías (`frm_*`, `aud_*`). Copia `cert_auditorias`, `cert_hallazgos`, `cert_acciones`, `cert_accesos` y `cert_accesos_registro` a `aud_*` con los mismos ids, **comprueba fila a fila (para sin borrar si no cuadra)**, mueve la FK de `cert_paquetes.acceso_id` a `aud_accesos` y **borra las 5 tablas de origen**. Deshacer: devuelve las filas, salvo que el módulo ya tenga datos propios (`AUDITORIAS_DESHACER_DESCARTANDO=1` para descartarlos). [docs/AUDITORIAS.md](AUDITORIAS.md) §3. | Rápida (copia fila a fila; pocas filas). Los `DROP TABLE` y el cambio de FK de `cert_paquetes` toman un bloqueo exclusivo breve. Hace copia previa (`scripts/copia_antes_de_migrar.py`: es destructiva). |
 
 Sobre los índices `CONCURRENTLY` (163 y 164):
 
@@ -451,3 +452,159 @@ devuelve el estado anterior en todas las revisiones: la 160 no recupera
 10. GeoIP (activada por defecto; sáltalo si pusiste `GEOIP_LOOKUP_ENABLED=false`):
     tras un inicio de sesión desde una IP pública, esa sesión queda con
     `country_code` y `city` rellenos.
+
+## D. Versiones del producto (29-11-2026)
+
+A producción (SaaS) y a casa del cliente (instalado) solo va una **versión etiquetada**, revisada por
+otra persona y con su SBOM y su análisis de dependencias. En el día a día se sigue en `main` sin ramas;
+la revisión es **por versión**, no por commit. Nada corre solo (ni hooks ni CI): lo lanza una persona.
+Proceso completo, normas que cubre y riesgos: [seguridad/ciclo_de_desarrollo_seguro.md](seguridad/ciclo_de_desarrollo_seguro.md).
+
+| Paso | Quién | Windows | Linux/macOS | make |
+|---|---|---|---|---|
+| Ver qué entra y quién puede revisar | cualquiera | `setup.bat release estado` | `./setup.sh release estado` | `make release-estado` |
+| Revisión independiente | **otra persona** (ni autora, ni coautora, ni quien confirmó ningún commit) | `setup.bat release revisar v1.4.0 --resultado aprobada --notas "..."` | `./setup.sh release revisar v1.4.0 --resultado aprobada --notas "..."` | `make release-revisar VERSION=v1.4.0 NOTAS="..."` |
+| Publicar: SBOM, análisis, manifiesto, etiqueta | quien publica | `setup.bat release v1.4.0` | `./setup.sh release v1.4.0` | `make release VERSION=v1.4.0` |
+| Comprobar una versión | cualquiera (también el cliente) | `setup.bat release verificar v1.4.0` | `./setup.sh release verificar v1.4.0` | `make release-verificar VERSION=v1.4.0` |
+
+1. La revisión deja `versiones/revisiones/<v>.json` confirmado por quien revisa (firmado si tiene clave).
+   Súbelo (`git push`).
+2. `release <v>` no publica si falta la revisión aprobada, si hay cambios posteriores a lo revisado
+   (salvo la propia revisión), si el revisor aparece en los commits o si el análisis no está limpio
+   (pip-audit con vulnerabilidades, npm audit con críticas o altas, o una herramienta que no corrió);
+   esto último se puede aceptar con `--aceptar-riesgo "motivo"`, que queda en el manifiesto y en la
+   etiqueta. Con `--exigir-firmas` falla también si la revisión o la etiqueta no van firmadas.
+3. Deja en `versiones/<v>/`: `sbom-backend.cdx.json`, `sbom-frontend.cdx.json` (CycloneDX JSON),
+   `auditoria-pip.json`, `auditoria-npm.json`, `sast-ruff.json` (informativo), `contecflow-<v>.tar.gz`
+   (`git archive` de la etiqueta; no se sube a git), `MANIFIESTO.json` y `SHA256SUMS`. La etiqueta
+   (`git tag -s` si hay `user.signingkey`; si no, anotada y con aviso) lleva la huella del manifiesto.
+4. A mano: `git push origin <v>`; `git add versiones/<v> && git commit -m "Evidencias de la versión <v>"`;
+   sube `MANIFIESTO.json` y los SBOM como evidencia del control `sbom-y-versiones-firmadas` del programa
+   «contecflow como proveedor» (Certificaciones); despliega **la etiqueta** (`git checkout <v>`) con A o B.
+5. Instalado en cliente: se entrega el `.tar.gz`, `SHA256SUMS`, `MANIFIESTO.json` y los SBOM; el cliente
+   comprueba la huella (`sha256sum -c SHA256SUMS`) y, con el repositorio, la firma (`git tag -v <v>`).
+
+Herramientas (`requirements-release.txt`, se instalan solas la primera vez): `cyclonedx-bom`
+(SBOM del backend), `pip-audit` y `ruff`; el SBOM del frontend usa `npx @cyclonedx/cyclonedx-npm@1.19.3`
+(versión fija, cambiable con `CYCLONEDX_NPM_VERSION`; no entra en `package.json` para no tocar el
+`package-lock.json` que describe). `pip-audit` y `npx` necesitan red.
+
+
+## E. Motor analítico: rol de solo lectura, clave de recibos y almacén (30-11-2026)
+
+Manual técnico: [MOTOR_ANALITICO.md](MOTOR_ANALITICO.md) (§6 enrutado y almacén, §7 recibos y GRC, §8 ajustes).
+
+**1. Rol de solo lectura `contecflow_analitica`.** Lo crea la migración `215_motor_analitico` en PostgreSQL
+(rol **sin login**, `SELECT` solo sobre las vistas `ana_v_*`, que son `security_barrier` y filtran por la empresa
+de la transacción, `app.tenant`); la sesión de ejecución del motor hace `SET LOCAL ROLE contecflow_analitica`.
+Por eso `DATABASE_MIGRATIONS_URL` (el dueño del esquema) tiene que poder crear roles; si no puede, la migración
+sigue sin el rol y el motor ejecuta igual con la política del SQL y el filtro de las vistas, pero el motor lo registra
+(«falta el rol contecflow_analitica»). Comprobación: `SELECT rolname, rolcanlogin FROM pg_roles WHERE rolname='contecflow_analitica'`
+debe dar una fila con `rolcanlogin = f`. Si el rol existe pero el usuario de la aplicación no puede asumirlo,
+concédelo: `GRANT contecflow_analitica TO <APP_DB_USER>;`. En SQLite (desarrollo) no hay rol: la política del SQL
+se aplica siempre y la sesión va en `PRAGMA query_only`.
+
+**2. Clave de firma de los recibos (D8).** Una clave Ed25519 **por despliegue** en `ANALITICA_CLAVE_FIRMA`
+(base64 de la semilla de 32 bytes, o PEM). `setup.sh`, `setup.bat` y `setup docker` la generan en `.env` si falta
+(`scripts/clave_de_recibos.py`; nunca sustituyen una existente ni la imprimen). En producción con el `.env` a mano:
+`python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`. Sin clave los recibos salen con
+`firma: null` y el informe de cumplimiento lo marca (`analytics_signed_receipts`). La clave pública sale en
+`GET /api/v1/analitica/recibos/clave-publica`; cada recibo lleva el `kid` (SHA-256 de la pública, 16 hex).
+- **Copia:** la clave vive solo en el `.env` (o en tu gestor de secretos): inclúyela en la copia del `.env`; no se
+  puede regenerar.
+- **Rotación:** pon la clave nueva en `ANALITICA_CLAVE_FIRMA` y añade la **pública anterior** a
+  `ANALITICA_CLAVES_ANTERIORES` como `kid:base64` (varias, separadas por comas) para que los recibos viejos se
+  sigan verificando. Reinicia `api` y `worker`. No borres una anterior mientras haya recibos que verificar
+  (los recibos se conservan según la retención de `analitica_preguntas`).
+
+**3. Almacén DuckDB por empresa (D1).** Un fichero por empresa, `<ANALITICA_ALMACEN_DIR>/<organization_id>.duckdb`.
+- **Ruta:** `ANALITICA_ALMACEN_DIR`; si está vacía, `analitica` junto a `DUCKDB_PATH`; y si tampoco, `/var/contecflow/analitica`
+  (y, si no se puede escribir, una carpeta **temporal** con un error en el registro: en producción fíjala).
+  En el compose, `api` y `worker` montan el volumen `contecflow_analitica_data` en `/var/contecflow/analitica`
+  (compose lo crea; la imagen deja la carpeta a `appuser`) y fijan `ANALITICA_ALMACEN_DIR` ahí. El almacén **se
+  comparte**: la API lee y el worker carga, así que ambos deben ver el mismo directorio.
+- **Carga:** la tarea `analitica-carga-almacen` (cada hora, `app.worker.analitica_cargar_almacenes`) la hace desde
+  PostgreSQL, incremental con solape (`ANALITICA_CARGA_SOLAPE_DIAS`) y completa cada `ANALITICA_CARGA_COMPLETA_HORAS`.
+  Una carga manual: `POST /api/v1/analitica/almacen/cargar` (`analitica.catalogo`; en la pantalla Capa semántica). Sin Redis, la ejecuta el
+  planificador integrado. El motor solo usa el almacén si la carga es reciente (`ANALITICA_FRESCURA_*`); si no, PostgreSQL.
+- **Copia de seguridad:** el almacén es **regenerable** (se recarga entero desde PostgreSQL), por eso `scripts/backup.sh`
+  no lo incluye; para no esperar la carga completa tras una restauración, copia el volumen
+  (`docker run --rm -v contecflow_analitica_data:/d -v "$PWD":/b alpine tar czf /b/analitica.tgz -C /d .`) con la API y
+  el worker parados, o el directorio configurado si no usas compose. Restaura igual al revés.
+- **Dependencias:** `duckdb` y `sqlglot` están en `requirements.txt`; `setup.sh` y `setup.bat` las instalan cuando
+  cambia ese fichero. Sin `duckdb`, el motor responde solo desde PostgreSQL.
+
+**4. Qué comprobar tras desplegar:** la frescura del almacén (`GET /api/v1/analitica/almacen/estado`, cargado y al día), la clave pública (`GET /api/v1/analitica/recibos/clave-publica`), `/preguntar` con una
+pregunta y su recibo (firmado, con `kid`), y el informe de cumplimiento (controles `analytics_*` en `pass`).
+
+
+## F. Gestor documental: pgvector e índice de documentos (30-11-2026)
+
+Detalle técnico: [docs/DOCUMENTOS.md](DOCUMENTOS.md) §15-§24 (F2 del gestor documental, migración
+`224_indice_de_conocimiento`).
+
+**1. Imagen de PostgreSQL (D3).** El compose usa `pgvector/pgvector:pg16` (PostgreSQL 16 con la extensión `vector`)
+en lugar de `postgres:16-alpine`. `setup.sh` y `setup.bat` arrancan esa imagen y, tras migrar, dicen el estado con
+`scripts/estado_pgvector.py` (`OK`, `WARN` o `SKIP`; nunca paran la instalación).
+
+- **Entorno nuevo:** nada que hacer. La migración 224 crea la extensión, la columna `embedding_vec`, el tsvector
+  generado con su índice GIN; los índices HNSW los crea el dueño del esquema (`python -m app.db.rls`, servicio
+  `migrate`) en cuanto hay vectores.
+- **Entorno existente con `postgres:16-alpine`:** misma versión mayor, el volumen `contecflow_postgres_data` sirve, y
+  **`setup docker` lo hace todo solo** (30-11-2026, `scripts/docker_stack.py::preparar_base`), sin borrar datos:
+  1. Levanta la base con la imagen nueva y espera a que esté sana.
+  2. Compara la versión de intercalación guardada (`datcollversion`) con la real: Alpine (musl) y Debian (glibc)
+     ordenan el texto distinto. Si no casan, `REINDEX DATABASE` y `ALTER DATABASE … REFRESH COLLATION VERSION`.
+     Con versiones iguales no hace nada (idempotente).
+  3. `CREATE EXTENSION IF NOT EXISTS vector` si la imagen la trae.
+  4. Solo entonces migra (`migrate`: 224 y `python -m app.db.rls`, que rellena `embedding_vec` y crea los HNSW) y
+     levanta el resto.
+  Recomendado antes, como siempre: copia de seguridad (`setup backup`). Fuera de Docker, los mismos pasos a mano con
+  el dueño de la base.
+- **Almacén del motor analítico** (`contecflow_analitica_data`): no es externo como la base; si un `down -v` lo
+  borra, se regenera solo desde la base en la siguiente carga (`analitica-carga-almacen`, cada hora).
+- **PostgreSQL gestionado sin pgvector** (o si no se puede cambiar la imagen): funciona igual con **texto completo**
+  (y similitud en Python si hay modelo de vectores); `GET /api/v1/conocimiento/buscar` devuelve `motivo:
+  "sin_pgvector"`. Para activarlo después: instalar la extensión y ejecutar `python -m app.db.rls`.
+
+**2. Vectores (D5).** Por defecto, **locales** con el modelo de frases de siempre (`EMBEDDING_MODEL_NAME`, backend
+`transformer`, `requirements-ml.txt`); sin él, no hay vectores y la búsqueda es de texto completo. Por empresa se
+puede usar el endpoint de vectores de un proveedor de IA (Configuración → Índice de documentos:
+`CONOCIMIENTO_VECTORES_PROVEEDOR=ia`, `CONOCIMIENTO_VECTORES_PROVEEDOR_ID`, `CONOCIMIENTO_VECTORES_MODELO`). Al
+cambiar de modelo, «Reindexar» (`POST /api/v1/conocimiento/reindexar`) o la tarea diaria `conocimiento-salud` los
+pone a reindexar por lotes.
+
+**3. IA local para lo confidencial (D6).** Las preguntas cuyas fuentes son «confidencial» o «restringido» (por encima
+de `CONOCIMIENTO_MAX_CLASIF_EXTERNA`) solo se responden con un proveedor **local** (tipo Ollama, o con dirección
+local o privada; `CONOCIMIENTO_PROVEEDORES_LOCALES`), sin respaldo a otro. Sin proveedor local, la respuesta son los
+extractos con su cita. Da de alta Ollama en el Hub de IA si se quiere respuesta redactada para esos documentos.
+
+**4. Dependencias.** `python-docx` entra en `requirements.txt` (Word con párrafos y tablas); el OCR de páginas
+escaneadas usa `pytesseract` y necesita el binario `tesseract` en la imagen o el servidor (sin él, esas páginas no se
+indexan).
+
+**5. Primera indexación.** Los documentos que ya existían se indexan solos con la tarea `conocimiento-reintentar`
+(cada 15 min, `CONOCIMIENTO_LOTE_REINDEXADO` por pasada y empresa). Sin Redis, la ejecuta el planificador integrado.
+
+**6. Qué comprobar tras desplegar:** `GET /api/v1/conocimiento/estado` (con `documentos.administrar`: `pgvector`,
+`texto_completo`, fuentes por estado, fallidos), una búsqueda (`modo: "hibrida"` si hay vectores) y una pregunta con
+cita.
+
+## G. Docker detrás de un proxy y saltos de línea de los lanzadores (30-11-2026)
+
+**Proxy corporativo que inspecciona TLS.** Dentro del build, `npm ci` y `pip install` fallaban con
+`SELF_SIGNED_CERT_IN_CHAIN`: el contenedor no confía en la CA de la empresa, que el equipo sí tiene instalada.
+`setup docker` (`scripts/docker_stack.py`) ahora:
+1. exporta las raíces de confianza **de este equipo** a `deploy/ca/equipo.pem` (fuera de git): en Windows, los almacenes
+   ROOT y CA del sistema válidos para TLS; en Linux/macOS, el paquete de CAs del sistema;
+2. las pasa a los dos builds como **secreto de build** `ca_equipo` (`docker-compose.yml`): `npm` las añade con
+   `NODE_EXTRA_CA_CERTS` y `pip` las suma a las suyas (`PIP_CERT`). No quedan en ninguna capa de la imagen;
+3. construye primero (`compose build`) y levanta después: si falla la construcción lo dice así, con la pista del
+   proxy, en vez de culpar a las migraciones.
+
+Para un `docker compose build` a mano, crea antes el fichero (vacío vale): `python scripts/docker_stack.py` lo hace al
+arrancar. Instalar la CA de la empresa en el equipo es requisito: lo que el equipo no confía, el build tampoco.
+
+**Saltos de línea.** `setup.bat` y cualquier `.bat`/`.cmd` deben ir en CRLF: con LF, `cmd.exe` deja de encontrar sus
+etiquetas («El sistema no encuentra la etiqueta por lotes especificada: wait_backend»). Los `.sh`, en LF.
+`.gitattributes` lo fija al hacer checkout, y `tests/test_finales_de_linea_setup.py` lo vigila en la copia de trabajo.

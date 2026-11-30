@@ -18,7 +18,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, ClipboardList, FileBarChart, Gauge, Globe, Layers, Plus, Receipt, Scale } from 'lucide-react'
-import { Button, Card, EmptyState, Input, KpiCard, Modal, Select, Spinner, TablaSimple, Tabs, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Spinner, TablaSimple, Tabs, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import PageHeader from '../../components/layout/PageHeader'
 import PageShell from '../../components/layout/PageShell'
@@ -76,7 +76,7 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
     onError: (e: unknown) => { qc.invalidateQueries({ queryKey: ['supplier-portal'] }); if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.portal_subir_informe')} onClose={onClose} width={600}>
+    <Modal open title={t('proveedores.portal_subir_informe')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Select label={t('proveedores.tipo_de_informe')} value={f.report_type} placeholder={false}
@@ -102,12 +102,12 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
           <label htmlFor="prv-portal-ficheros" className="uiinde-estiloetiqueta">{t('proveedores.evidencias')}</label>
           <input id="prv-portal-ficheros" type="file" multiple className="ds-input" onChange={e => setFicheros(Array.from(e.target.files || []))} />
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => subir.mutate()} loading={subir.isPending} disabled={!f.summary.trim() || !f.destino || subir.isPending}>
             {t('proveedores.portal_enviar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -123,13 +123,13 @@ function Informes({ puedeEscribir, paquetes, servicios }: { puedeEscribir: boole
     <div className="u-stack-8">
       {puedeEscribir && (
         <div className="sub-toolbar-end">
-          <Button size="sm" icon={<Plus size={14} />} disabled={!paquetes.length && !servicios.length} onClick={() => setSubiendo(true)}>{t('proveedores.portal_subir_informe')}</Button>
+          <Button size="sm" icon={<Plus />} disabled={!paquetes.length && !servicios.length} onClick={() => setSubiendo(true)}>{t('proveedores.portal_subir_informe')}</Button>
         </div>
       )}
       {informes.length === 0 ? (
-        <EmptyState icon={<FileBarChart size={28} />} title={t('proveedores.portal_sin_informes')} description={t('proveedores.portal_sin_informes_d')} />
+        <EmptyState icon={<FileBarChart />} title={t('proveedores.portal_sin_informes')} description={t('proveedores.portal_sin_informes_d')} />
       ) : informes.map(r => (
-        <Card key={r.id} className="sub-item">
+        <Card tamano="compacto" key={r.id} className="sub-item">
           <div className="u-row-center-8">
             <strong>{nombres[r.work_package_id || r.service_id || ''] || '—'}</strong>
             <StatusBadge kind="neutral" caps={false}>{etiquetaDe(t, 'informe_tipo_', r.report_type)}</StatusBadge>
@@ -149,11 +149,11 @@ function Informes({ puedeEscribir, paquetes, servicios }: { puedeEscribir: boole
 function Paquetes({ paquetes }: { paquetes: PaqueteDeTrabajo[] }) {
   const t = useT()
   const fmtMoneda = useFormatoMoneda()
-  if (!paquetes.length) return <EmptyState icon={<Briefcase size={28} />} title={t('proveedores.sin_paquetes')} description={t('proveedores.portal_sin_paquetes_d')} />
+  if (!paquetes.length) return <EmptyState icon={<Briefcase />} title={t('proveedores.sin_paquetes')} description={t('proveedores.portal_sin_paquetes_d')} />
   return (
     <div className="u-stack-8">
       {paquetes.map(w => (
-        <Card key={w.id} className="sub-item">
+        <Card tamano="compacto" key={w.id} className="sub-item">
           <div className="u-row-center-8">
             <span className="prv-titulo-item">{w.title}</span>
             <StatusBadge kind={TONO_PAQUETE[w.status] || 'neutral'} caps={false}>{etiquetaDe(t, 'paquete_estado_', w.status)}</StatusBadge>
@@ -169,7 +169,7 @@ function Paquetes({ paquetes }: { paquetes: PaqueteDeTrabajo[] }) {
             ].filter(Boolean).join(' · ')}
           </div>
           {w.acceptance_criteria && <div className="u-text3-xs">{t('proveedores.criterios_aceptacion')}: {w.acceptance_criteria}</div>}
-          {w.status === 'rejected' && w.rejection_reason && <div className="prv-aviso prv-aviso--peligro prv-mt">{w.rejection_reason}</div>}
+          {w.status === 'rejected' && w.rejection_reason && <Aviso tono="peligro" className="prv-mt">{w.rejection_reason}</Aviso>}
         </Card>
       ))}
     </div>
@@ -186,12 +186,12 @@ function Servicios({ servicios }: { servicios: ServicioDeProveedor[] }) {
     queryFn: () => portalProveedorApi.sla(elegido, { desde: mes.desde, hasta: mes.hasta }).then(r => r.data),
     enabled: !!elegido,
   })
-  if (!servicios.length) return <EmptyState icon={<Layers size={28} />} title={t('proveedores.sin_servicios')} description={t('proveedores.portal_sin_servicios_d')} />
+  if (!servicios.length) return <EmptyState icon={<Layers />} title={t('proveedores.sin_servicios')} description={t('proveedores.portal_sin_servicios_d')} />
   const pct = (v: number | null | undefined) => (v == null ? '—' : `${fmtNumber(v, 1)}%`)
   return (
     <div className="u-stack-8">
       {servicios.map(s => (
-        <Card key={s.id} className="sub-item">
+        <Card tamano="compacto" key={s.id} className="sub-item">
           <div className="prv-cabecera-item">
             <div className="u-min0">
               <div className="u-row-center-8">
@@ -207,7 +207,7 @@ function Servicios({ servicios }: { servicios: ServicioDeProveedor[] }) {
                 ].filter(Boolean).join(' · ')}
               </div>
             </div>
-            <Button size="xs" variant="secondary" icon={<Gauge size={13} />} onClick={() => setElegido(s.id)}>{t('proveedores.ver_sla')}</Button>
+            <Button size="sm" variant="secondary" icon={<Gauge />} onClick={() => setElegido(s.id)}>{t('proveedores.ver_sla')}</Button>
           </div>
           {elegido === s.id && sla && (
             <div className="ds-grid-stats prv-mt">
@@ -241,7 +241,7 @@ function Consumo() {
         <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />
         <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
       </div>
-      {isLoading ? <Spinner /> : !data?.contracts.length ? <p className="u-text2-sm">{t('proveedores.portal_sin_consumo')}</p> : data.contracts.map(c => (
+      {isLoading ? <Spinner /> : !data?.contracts.length ? <EmptyState compacto title={t('proveedores.portal_sin_consumo')} /> : data.contracts.map(c => (
         <Card key={c.contract_id} className="prv-bloque">
           <div className="prv-bloque-titulo">{c.title}</div>
           <div className="u-scroll-x">
@@ -282,7 +282,7 @@ function Estados() {
   const fmtMoneda = useFormatoMoneda()
   const { data: estados = [], isLoading } = useQuery({ queryKey: ['supplier-portal', 'statements'], queryFn: () => portalProveedorApi.estadosDeCuenta().then(r => r.data) })
   if (isLoading) return <Spinner />
-  if (!estados.length) return <EmptyState icon={<Scale size={28} />} title={t('proveedores.sin_estados')} description={t('proveedores.portal_sin_estados_d')} />
+  if (!estados.length) return <EmptyState icon={<Scale />} title={t('proveedores.sin_estados')} description={t('proveedores.portal_sin_estados_d')} />
   return (
     <div className="u-scroll-x">
       <TablaSimple claseTabla="u-table">
@@ -325,8 +325,8 @@ export default function PortalDelProveedor() {
   if (!habilitado || !yo?.supplier) {
     return (
       <PageShell>
-        <PageHeader icon={<Globe size={18} />} title={t('proveedores.portal_del_proveedor')} />
-        <EmptyState icon={<Globe size={28} />} title={t('proveedores.portal_sin_acceso')} description={t('proveedores.portal_sin_acceso_d')} />
+        <PageHeader icon={<Globe />} title={t('proveedores.portal_del_proveedor')} />
+        <EmptyState icon={<Globe />} title={t('proveedores.portal_sin_acceso')} description={t('proveedores.portal_sin_acceso_d')} />
       </PageShell>
     )
   }
@@ -341,10 +341,10 @@ export default function PortalDelProveedor() {
   ]
   return (
     <PageShell>
-      <PageHeader icon={<Globe size={18} />} title={t('proveedores.portal_del_proveedor')}
+      <PageHeader icon={<Globe />} title={t('proveedores.portal_del_proveedor')}
         subtitle={[yo.supplier.name, yo.person?.access_until ? t('proveedores.acceso_hasta', { fecha: fmtDate(yo.person.access_until) }) : null].filter(Boolean).join(' · ')}
         showListExport={false} />
-      {!yo.can_write && <div className="prv-aviso">{t('proveedores.portal_solo_lectura')}</div>}
+      {!yo.can_write && <Aviso tono="aviso">{t('proveedores.portal_solo_lectura')}</Aviso>}
       <Tabs items={pestanas} active={tab} onChange={v => setTab(v as Pestana)} ariaLabel={t('proveedores.portal_del_proveedor')} />
       <div className="prv-mt">
         {tab === 'reports' && <Informes puedeEscribir={!!yo.can_write} paquetes={paquetes} servicios={servicios} />}

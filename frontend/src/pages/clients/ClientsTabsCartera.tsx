@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { clientExtApi, clientsApi, contractsApi, type ClientContact, type Contract, licensesApi } from '../../services/api'
-import { Button, Spinner, EmptyState, Modal, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
 import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -65,19 +65,17 @@ export function ProjectsTab({ cid }: { cid: string }) {
 
       <div className="u-row-between-mb16">
         <div className="u-text2-base">{traducir('clientstabs.n_proyectos_vinculados', { n: linked.length })}</div>
-        <Button onClick={() => { setShowLink(s => !s); refetchAvailable() }} size="sm" variant={showLink ? 'secondary' : 'primary'} icon={showLink ? undefined : <Link2 size={14} />}>
+        <Button onClick={() => { setShowLink(s => !s); refetchAvailable() }} size="sm" variant={showLink ? 'secondary' : 'primary'} icon={showLink ? undefined : <Link2 />}>
           {showLink ? traducir('clientstabs.cerrar') : traducir('clientstabs.vincular_proyecto')}
         </Button>
       </div>
 
       {showLink && (
-        <div className="clpata-panel">
+        <div className="ds-card clpata-panel">
           <div className="clpata-box-2">{traducir('clients.proyectos_disponibles_para_vincular')}</div>
-          {loadingAvail ? <Spinner /> : unlinked.length === 0 ? (
-            <div className="clpata-box-3">{traducir('clients.no_hay_proyectos_disponibles_sin_cliente_asignado')}</div>
-          ) : (
+          {loadingAvail ? <Spinner /> : unlinked.length === 0 ? <EmptyState compacto title={traducir('clients.no_hay_proyectos_disponibles_sin_cliente_asignado')} /> : (
             unlinked.map(p => (
-              <div key={p.id} className="clpata-row-1">
+              <div key={p.id} className="ds-card ds-card--compacto clpata-row-1">
                 <div>
                   <span className="clpata-box-4">{p.code}</span>
                   <span className="u-base-600">{p.name}</span>
@@ -85,7 +83,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
                     {statusLabel[p.status] || p.status}
                   </span>
                 </div>
-                <Button size="sm" variant="secondary" icon={<Link2 size={14} />} onClick={() => link(p.id)}>
+                <Button size="sm" variant="secondary" icon={<Link2 />} onClick={() => link(p.id)}>
                   {traducir('clientstabs.mas_vincular')}
                 </Button>
               </div>
@@ -95,10 +93,10 @@ export function ProjectsTab({ cid }: { cid: string }) {
       )}
 
       {loadingLinked ? <Spinner /> : linked.length === 0 ? (
-        <EmptyState icon={<FolderKanban size={28} />} title={traducir('clients.sin_proyectos_vinculados')} description={traducir('clientstabs.vincula_primer_proyecto')} />
+        <EmptyState icon={<FolderKanban />} title={traducir('clients.sin_proyectos_vinculados')} description={traducir('clientstabs.vincula_primer_proyecto')} />
       ) : (
         linked.map(p => (
-          <div key={p.id} className="clpata-panel2">
+          <div key={p.id} className="ds-card ds-card--compacto clpata-panel2">
             <div className="clpata-row-2">
               <div>
                 <div className="clpata-row-3">
@@ -112,7 +110,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
                   {p.start_date && `${fmtDate(p.start_date)} – ${p.end_date ? fmtDate(p.end_date) : traducir('clientstabs.en_curso')}`}
                 </div>
               </div>
-              <Button size="sm" variant="ghost" icon={<Unlink size={14} />} onClick={() => { openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: p.name }), onConfirm: () => unlink(p.id), danger: true }) }}>
+              <Button size="sm" variant="ghost" icon={<Unlink />} onClick={() => { openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: p.name }), onConfirm: () => unlink(p.id), danger: true }) }}>
                 {traducir('clientstabs.desvincular')}
               </Button>
             </div>
@@ -183,13 +181,13 @@ export function ContactsTab({ cid }: { cid: string }) {
     <div>
       <div className="u-row-between-mb16">
         <div className="u-text2-base">{traducir('clientstabs.n_contactos', { n: contacts.length })}</div>
-        <Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus size={14} />}>{traducir('clients.anadir_contacto')}</Button>
+        <Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus />}>{traducir('clients.anadir_contacto')}</Button>
       </div>
       {contacts.length === 0 ? (
-        <EmptyState icon={<User size={28} />} title={traducir('clients.sin_contactos')} description={traducir('clientstabs.anade_contacto')}
-          action={<Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus size={14} />}>{traducir('clients.anadir_contacto')}</Button>} />
+        <EmptyState icon={<User />} title={traducir('clients.sin_contactos')} description={traducir('clientstabs.anade_contacto')}
+          action={<Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus />}>{traducir('clients.anadir_contacto')}</Button>} />
       ) : ordenados.map(ct => (
-        <div key={ct.id} className="clpata-panel3">
+        <div key={ct.id} className="ds-card ds-card--compacto clpata-panel3">
           <div className="u-row-center-12">
             <div className="clpata-row-14 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {ct.full_name?.charAt(0) || '?'}
@@ -207,14 +205,14 @@ export function ContactsTab({ cid }: { cid: string }) {
             <span className="clpata-box-30 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {roles.find(r => r.id === ct.role)?.label || ct.role}
             </span>
-            {ct.phone && <span className="u-text2-sm clpata-ico"><Phone size={13} aria-hidden="true" />{ct.phone}</span>}
-            <IconButton variante="caja" onClick={() => setEditando(ct)} ariaLabel={traducir('clicontactos.editar_contacto_de', { nombre: ct.full_name || '' })}><Pencil size={14} /></IconButton>
+            {ct.phone && <span className="u-text2-sm clpata-ico"><Phone size={14} aria-hidden="true" />{ct.phone}</span>}
+            <IconButton variante="caja" onClick={() => setEditando(ct)} ariaLabel={traducir('clicontactos.editar_contacto_de', { nombre: ct.full_name || '' })}><Pencil /></IconButton>
             {!ct.is_primary && (
               <IconButton variante="caja" onClick={() => marcarPrincipal(ct)} ariaLabel={traducir('clicontactos.marcar_principal_de', { nombre: ct.full_name || '' })}
-                title={traducir('clicontactos.marcar_principal')}><Star size={14} /></IconButton>
+                title={traducir('clicontactos.marcar_principal')}><Star /></IconButton>
             )}
             {!ct.portal_user_id && ct.email && (
-              <Button size="sm" variant="secondary" icon={<Globe size={14} />} onClick={() => { camposAcceso.limpiar(); setInicialAcceso(contrasenaInicialPorDefecto()); setAccesoPara(ct) }}>
+              <Button size="sm" variant="secondary" icon={<Globe />} onClick={() => { camposAcceso.limpiar(); setInicialAcceso(contrasenaInicialPorDefecto()); setAccesoPara(ct) }}>
                 {traducir('clicontactos.dar_acceso_portal')}
               </Button>
             )}
@@ -225,33 +223,33 @@ export function ContactsTab({ cid }: { cid: string }) {
             )}
             <IconButton variante="caja" tono="peligro" ariaLabel={traducir('clicontactos.desactivar_contacto', { nombre: ct.full_name || '' })}
               onClick={() => openConfirmGlobal({ message: traducir('clicontactos.confirmar_desactivar', { nombre: ct.full_name || '' }), onConfirm: () => remove(ct.id), danger: true })}>
-              <UserX size={14} />
+              <UserX />
             </IconButton>
           </div>
         </div>
       ))}
       {editando && <ModalEditarContacto cid={cid} contacto={editando} onClose={() => setEditando(null)} />}
       {accesoPara && (
-        <Modal open title={traducir('clicontactos.dar_acceso_titulo', { nombre: accesoPara.full_name })} onClose={() => setAccesoPara(null)} width={460}>
+        <Modal open title={traducir('clicontactos.dar_acceso_titulo', { nombre: accesoPara.full_name })} onClose={() => setAccesoPara(null)} size="sm">
           <form onSubmit={e => { e.preventDefault(); darAcceso({ ct: accesoPara }) }}>
             {inicialAcceso.modo === 'generar' && <div className="u-text2-sm u-mb-16">{traducir('clicontactos.dar_acceso_ayuda_envio', { email: accesoPara.email || '' })}</div>}
             {camposAcceso.de('email') && <div className="u-field-error u-mb-16">{camposAcceso.de('email')}</div>}
             <div className="u-mb-16">
               <SeccionContrasenaInicial valor={inicialAcceso} onChange={c => { camposAcceso.limpiar('password'); setInicialAcceso(c) }} email={accesoPara.email || ''} error={camposAcceso.de('password')} />
             </div>
-            <div className="u-actions-8">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setAccesoPara(null)}>{traducir('clicontactos.cancelar')}</Button>
               <Button type="submit" loading={dandoAcceso}
                 disabled={dandoAcceso || (inicialAcceso.modo === 'manual' && !inicialAcceso.password)}>
                 {dandoAcceso ? traducir('clicontactos.creando') : traducir('clicontactos.crear_acceso')}
               </Button>
-            </div>
+            </PieDeModal>
           </form>
         </Modal>
       )}
       {credenciales && <CredencialesDelPortal acceso={credenciales} onClose={() => setCredenciales(null)} />}
       {showAdd && (
-        <Modal open title={traducir('clients.nuevo_contacto')} onClose={() => setShowAdd(false)} width={500}>
+        <Modal open title={traducir('clients.nuevo_contacto')} onClose={() => setShowAdd(false)} size="sm">
           <div className="clpata-grid-1">
             <div><Input label={<>{traducir('clientstabs.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={e => { camposB.limpiar('full_name'); setForm(f => ({ ...f, full_name: e.target.value })) }} />{msgB('full_name')}</div>
             <div><Input label={traducir('clicontactos.email_contacto')} id={`${idCampo}-2`} type="email" value={form.email} onChange={e => { camposB.limpiar('email'); setForm(f => ({ ...f, email: e.target.value })) }} />{msgB('email')}</div>
@@ -269,10 +267,10 @@ export function ContactsTab({ cid }: { cid: string }) {
               </label>
             </div>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowAdd(false)}>{traducir('common.cancel')}</Button>
             <Button onClick={() => add(form)} disabled={!form.full_name}>{traducir('clients.anadir')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </div>
@@ -310,13 +308,13 @@ export function LicensesTab({ cid }: { cid: string }) {
     <div>
       <div className="clpata-row-5">
         <div className="u-text2-base">{traducir('clientstabs.n_licencias_vinculadas', { n: linked.length })}</div>
-        <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 size={14} />}>{traducir('clientstabs.mas_vincular_licencia')}</Button>
+        <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_licencia')}</Button>
       </div>
       {linked.length === 0 ? (
-        <EmptyState icon={<KeyRound size={28} />} title={traducir('clients.sin_licencias_vinculadas')} description={traducir('clientstabs.vincula_licencia')}
-          action={<Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 size={14} />}>{traducir('clientstabs.mas_vincular_licencia')}</Button>} />
+        <EmptyState icon={<KeyRound />} title={traducir('clients.sin_licencias_vinculadas')} description={traducir('clientstabs.vincula_licencia')}
+          action={<Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_licencia')}</Button>} />
       ) : linked.map(l => (
-        <div key={l.link_id} className="clpata-panel3">
+        <div key={l.link_id} className="ds-card ds-card--compacto clpata-panel3">
           <div>
             <div className="u-md-700">{l.name}</div>
             <div className="u-text2-sm">
@@ -333,7 +331,7 @@ export function LicensesTab({ cid }: { cid: string }) {
         </div>
       ))}
       {showLink && (
-        <Modal open title={traducir('clientstabs.vincular_licencia')} onClose={() => setShowLink(false)} width={440}>
+        <Modal open title={traducir('clientstabs.vincular_licencia')} onClose={() => setShowLink(false)} size="sm">
           <div className="u-mb-14">
             <Select label={traducir('clientstabs.licencia')} placeholder={false} id={`${idCampo}-1`} value={selectedLic} onChange={e => setSelectedLic(e.target.value)}>
               <option value="">{traducir('clientstabs.seleccionar')}</option>
@@ -343,10 +341,10 @@ export function LicensesTab({ cid }: { cid: string }) {
           <div className="u-mb-16">
             <Input label={traducir('clientstabs.notas_opcional')} id={`${idCampo}-notas`} value={licNote} onChange={e => setLicNote(e.target.value)} placeholder={traducir('clients.notas_de_la_licencia')} aria-label={traducir('clients.notas_de_la_licencia')} />
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowLink(false)}>{traducir('common.cancel')}</Button>
             <Button onClick={() => link({ license_id: selectedLic, notes: licNote })} disabled={!selectedLic}>{traducir('clientstabs.vincular')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </div>
@@ -383,13 +381,13 @@ export function ContractsTab({ cid }: { cid: string }) {
     <div>
       <div className="clpata-row-5">
         <div className="u-text2-base">{traducir('clientstabs.n_contratos_vinculados', { n: linked.length })}</div>
-        <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 size={14} />}>{traducir('clientstabs.mas_vincular_contrato')}</Button>
+        <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_contrato')}</Button>
       </div>
       {linked.length === 0 ? (
-        <EmptyState icon={<ScrollText size={28} />} title={traducir('clients.sin_contratos_vinculados')} description={traducir('clientstabs.asocia_contrato')}
-          action={<Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 size={14} />}>{traducir('clientstabs.mas_vincular_contrato')}</Button>} />
+        <EmptyState icon={<ScrollText />} title={traducir('clients.sin_contratos_vinculados')} description={traducir('clientstabs.asocia_contrato')}
+          action={<Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_contrato')}</Button>} />
       ) : linked.map(c => (
-        <div key={c.link_id ?? c.contract_id} className="clpata-panel3">
+        <div key={c.link_id ?? c.contract_id} className="ds-card ds-card--compacto clpata-panel3">
           <div>
             <div className="u-md-700">{c.title}</div>
             <div className="u-text2-sm">
@@ -405,17 +403,17 @@ export function ContractsTab({ cid }: { cid: string }) {
         </div>
       ))}
       {showLink && (
-        <Modal open title={traducir('clientstabs.vincular_contrato')} onClose={() => setShowLink(false)} width={440}>
+        <Modal open title={traducir('clientstabs.vincular_contrato')} onClose={() => setShowLink(false)} size="sm">
           <div className="u-mb-16">
             <Select label={traducir('clientstabs.contrato')} placeholder={false} id={`${idCampo}-1`} value={selectedCon} onChange={e => setSelectedCon(e.target.value)}>
               <option value="">{traducir('clientstabs.seleccionar')}</option>
               {available.map(c => <option key={c.id} value={c.id}>{c.name || c.client_name} — {etiquetaCodigo(traducir, 'estado', c.status)}</option>)}
             </Select>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowLink(false)}>{traducir('common.cancel')}</Button>
             <Button onClick={() => link({ contract_id: selectedCon })} disabled={!selectedCon}>{traducir('clientstabs.vincular')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </div>

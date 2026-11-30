@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Coins, FlaskConical, Hourglass, ListChecks, Recycle, ShieldCheck, Undo2, XCircle } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, DataTable, EmptyState, KpiCard, Section, Spinner, Tabs } from '../../../components/ui'
+import { AvisoDeConfiguracion, Button, DataTable, EmptyState, KpiCard, Section, Spinner, Tabs, StatusBadge } from '../../../components/ui'
 import type { ColumnaDeTabla } from '../../../components/ui'
 import { confirmar, pedirTexto } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
@@ -35,15 +35,15 @@ function Simulador() {
   ]
   return (
     <Section title={t('alm_uso.sim_titulo')} subtitle={t('alm_uso.sim_desc')}
-      actions={<Button size="sm" variant="secondary" icon={<FlaskConical size={14} />} loading={simular.isPending}
+      actions={<Button size="sm" variant="secondary" icon={<FlaskConical />} loading={simular.isPending}
         onClick={() => simular.mutate()}>{t('alm_uso.sim_boton')}</Button>}>
       {datos && (
         <div className="u-stack-12">
           <div className="almu-chips">
             {(['iniciaria', 'avanzaria', 'cerraria_por_uso', 'protegida', 'sin_politica'] as const).map(k => (
-              <span key={k} className="almu-chip">{etiquetaCodigo(t, 'alm_uso.accion_sim', k)}: <strong>{datos.resumen[k]}</strong></span>
+              <StatusBadge key={k} caps={false}>{etiquetaCodigo(t, 'alm_uso.accion_sim', k)}: <strong>{datos.resumen[k]}</strong></StatusBadge>
             ))}
-            <span className="almu-chip">{t('alm_uso.ahorro_potencial')}: <strong>{fmtCurrency(datos.resumen.ahorro_anual_potencial, moneda)}</strong></span>
+            <StatusBadge caps={false}>{t('alm_uso.ahorro_potencial')}: <strong>{fmtCurrency(datos.resumen.ahorro_anual_potencial, moneda)}</strong></StatusBadge>
           </div>
           {datos.resumen.sin_politica > 0 && datos.resumen.iniciaria === 0 && (
             <p className="u-text2-sm">{t('alm_uso.sim_sin_politica')}</p>
@@ -110,14 +110,14 @@ export default function RecuperacionPanel() {
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, r) => abierta(r) ? (
       <div className="almu-acciones">
         {r.estado === 'pendiente_aprobacion' && <>
-          <Button size="xs" icon={<CheckCircle2 size={12} />} onClick={() => decidir(r, true)}>{t('alm_uso.aprobar')}</Button>
-          <Button size="xs" variant="secondary" icon={<XCircle size={12} />} onClick={() => decidir(r, false)}>{t('alm_uso.rechazar')}</Button>
+          <Button size="sm" icon={<CheckCircle2 />} onClick={() => decidir(r, true)}>{t('alm_uso.aprobar')}</Button>
+          <Button size="sm" variant="secondary" icon={<XCircle />} onClick={() => decidir(r, false)}>{t('alm_uso.rechazar')}</Button>
         </>}
         {r.estado !== 'pendiente_aprobacion' && (
-          <Button size="xs" variant="danger" icon={<Recycle size={12} />} onClick={() => liberar(r)}>{t('alm_uso.liberar')}</Button>
+          <Button size="sm" variant="danger" icon={<Recycle />} onClick={() => liberar(r)}>{t('alm_uso.liberar')}</Button>
         )}
-        <Button size="xs" variant="ghost" icon={<ShieldCheck size={12} />} onClick={() => conservar(r)}>{t('alm_uso.conservar')}</Button>
-        <Button size="xs" variant="ghost" icon={<Undo2 size={12} />} onClick={() => cancelar(r)}>{t('alm_uso.cancelar')}</Button>
+        <Button size="sm" variant="ghost" icon={<ShieldCheck />} onClick={() => conservar(r)}>{t('alm_uso.conservar')}</Button>
+        <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => cancelar(r)}>{t('alm_uso.cancelar')}</Button>
       </div>
     ) : null },
   ]
@@ -127,11 +127,11 @@ export default function RecuperacionPanel() {
       <p className="u-text2-sm">{t('alm_uso.recuperacion_intro')}</p>
       {k && (
         <div className="ds-grid-stats almu-kpis">
-          <KpiCard icon={<ListChecks size={16} />} label={t('alm_uso.kpi_abiertas')} value={k.abiertas} accent />
-          <KpiCard icon={<Hourglass size={16} />} label={t('alm_uso.kpi_pendientes')} value={k.pendientes_de_aprobacion}
+          <KpiCard icon={<ListChecks />} label={t('alm_uso.kpi_abiertas')} value={k.abiertas} accent />
+          <KpiCard icon={<Hourglass />} label={t('alm_uso.kpi_pendientes')} value={k.pendientes_de_aprobacion}
             warning={k.pendientes_de_aprobacion > 0} />
-          <KpiCard icon={<Recycle size={16} />} label={t('alm_uso.kpi_liberadas')} value={k.liberadas} />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_ahorro_liberado')} value={fmtCurrency(k.ahorro_anual_liberado, moneda)} />
+          <KpiCard icon={<Recycle />} label={t('alm_uso.kpi_liberadas')} value={k.liberadas} />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_ahorro_liberado')} value={fmtCurrency(k.ahorro_anual_liberado, moneda)} />
         </div>
       )}
       <div className="u-row-between almu-barra">
@@ -140,7 +140,7 @@ export default function RecuperacionPanel() {
         <AvisoDeConfiguracion seccion="policies" consulta="dominio=licencias" variante="enlace" texto={t('alm_uso.ir_a_politicas')} />
       </div>
       {isLoading ? <Spinner /> : (data?.items.length ?? 0) === 0 ? (
-        <EmptyState svgIcon={<Recycle size={28} aria-hidden="true" />} title={t('alm_uso.sin_recuperaciones')}
+        <EmptyState svgIcon={<Recycle aria-hidden="true" />} title={t('alm_uso.sin_recuperaciones')}
           description={t('alm_uso.sin_recuperaciones_desc')} />
       ) : <DataTable columns={columnas} data={data?.items ?? []} />}
       <Simulador />

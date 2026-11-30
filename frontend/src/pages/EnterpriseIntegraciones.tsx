@@ -120,7 +120,7 @@ export function IntegrationsTab() {
             const cat = CATALOG.find((c) => c.type === integ.integration_type) || { label: integ.integration_type }
             const Icono = iconoIntegracion(integ.integration_type)
             return (
-              <div key={integ.id} className="ent-row-6">
+              <div key={integ.id} className="ds-card ds-card--compacto ent-row-6">
                 <div className="ent-row-7">
                   <span className="ent-label-6" aria-hidden><Icono size={20} /></span>
                   <div>
@@ -135,11 +135,11 @@ export function IntegrationsTab() {
                   <Button size="sm" variant="secondary" onClick={() => testIntegration(integ)} loading={testing === integ.id}>
                     {t('pagina_ent.probar')}
                   </Button>
-                  <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => sync(integ.id)}>
+                  <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => sync(integ.id)}>
                     {t('pagina_ent.sync')}
                   </Button>
                   <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_ent.eliminar', { name: integ.name || cat.label })}
-                    onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar', { name: integ.name }), onConfirm: () => del(integ.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+                    onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar', { name: integ.name }), onConfirm: () => del(integ.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
                 </div>
               </div>
             )
@@ -180,7 +180,7 @@ export function IntegrationsTab() {
 
       {/* Formulario de configuración */}
       {configuring && (
-        <div className="ent-card-7">
+        <div className="ds-card ent-card-7">
           <div className="ent-box-11">
             {t('pagina_ent.configurar')}{' '}{configuring.label}
           </div>

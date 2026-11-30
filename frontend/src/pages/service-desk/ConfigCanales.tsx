@@ -20,7 +20,7 @@ export default function ConfigCanales() {
   const { puede } = useAuth()
   const esAdmin = puede('sd.administrar')
   const { data, isLoading } = useQuery({ queryKey: ['sdm-canales'], queryFn: canalesApi.estado, enabled: esAdmin })
-  if (!esAdmin) return <EmptyState icon={<Lock size={28} />} title={t('sd_mercado.solo_admin')} />
+  if (!esAdmin) return <EmptyState icon={<Lock />} title={t('sd_mercado.solo_admin')} />
   if (isLoading || !data) return <Spinner />
   const canales: [string, boolean, string[]][] = [
     ['slack', data.slack, [data.endpoints.slack_commands, data.endpoints.slack_interactions, data.endpoints.slack_events].filter(Boolean)],

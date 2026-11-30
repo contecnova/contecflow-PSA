@@ -80,11 +80,6 @@ class InvoiceSummaryOut(BaseModel):
 
 # ── Report / Import / ITSM output schemas ─────────────────────────────────────
 
-class ReportSaveOut(BaseModel):
-    ok: bool
-    id: str
-
-
 class ImportTemplateOut(BaseModel):
     entity_type: str
     columns: List[str]
@@ -336,23 +331,6 @@ class SmartMatchOut(BaseModel):
 
 
 # ── Report ─────────────────────────────────────────────────────────────────────
-
-class ReportSave(BaseModel):
-    name: str = Field(..., description="Nombre del informe")
-    description: Optional[str] = Field(default=None, description="Descripción del informe")
-    category: Optional[str] = Field(default="custom", description="Categoría del informe")
-    icon: str = Field(default="📊", description="Icono representativo del informe")
-    is_public: bool = Field(default=False, description="Indica si el informe es público para toda la organización")
-    data_source: str = Field(..., description="Origen de datos del informe")
-    filters: Optional[dict] = Field(default=None, description="Filtros aplicados al informe")
-    columns: Optional[list] = Field(default=None, description="Columnas a mostrar en el informe")
-    group_by: Optional[str] = Field(default=None, description="Campo por el que se agrupan los resultados")
-    chart_type: Optional[str] = Field(default="table", description="Tipo de visualización (table, bar, line...)")
-    chart_x: Optional[str] = Field(default=None, description="Campo usado como eje X del gráfico")
-    chart_y: Optional[str] = Field(default=None, description="Campo usado como eje Y del gráfico")
-    schedule_cron: Optional[str] = Field(default=None, description="Expresión cron para envío programado del informe")
-    schedule_emails: Optional[list] = Field(default=None, description="Lista de emails destinatarios del envío programado")
-
 
 class InvoiceCreate(BaseModel):
     project_id: Optional[str] = Field(default=None, description="ID del proyecto a facturar")

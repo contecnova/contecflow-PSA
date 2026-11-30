@@ -46,17 +46,17 @@ function Avisos({ avisos, onChange, catalogo }: { avisos: AvisoDeFlujo[]; onChan
   const destinos = catalogo.notify_targets?.length ? catalogo.notify_targets : ['requester', 'assignees', 'role', 'group', 'user']
   const poner = (i: number, a: AvisoDeFlujo) => onChange(avisos.map((x, j) => j === i ? a : x))
   return (
-    <div className="dem-bloque">
+    <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_avisos')}</div>
       {avisos.map((a, i) => (
         <div key={i} className="dem-rejilla">
           <Select label={t('demanda.cfg_evento')} placeholder={false} value={a.event} onChange={e => poner(i, { ...a, event: e.target.value })} options={opcionesDe(t, 'evento', eventos)} />
           <Select label={t('demanda.cfg_destinatario')} placeholder={false} value={a.to.type} onChange={e => poner(i, { ...a, to: { type: e.target.value } })} options={opcionesDe(t, 'destino', destinos)} />
           <ValorPorTipo tipo={a.to.type} valor={a.to.value} catalogo={catalogo} etiqueta={t('demanda.cfg_valor')} onChange={v => poner(i, { ...a, to: { ...a.to, value: v } })} />
-          <div><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => onChange(avisos.filter((_, j) => j !== i))}>{t('demanda.cfg_quitar')}</Button></div>
+          <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange(avisos.filter((_, j) => j !== i))}>{t('demanda.cfg_quitar')}</Button></div>
         </div>
       ))}
-      <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => onChange([...avisos, { event: eventos[0], to: { type: 'requester' } }])}>{t('demanda.cfg_anadir_aviso')}</Button></div>
+      <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => onChange([...avisos, { event: eventos[0], to: { type: 'requester' } }])}>{t('demanda.cfg_anadir_aviso')}</Button></div>
     </div>
   )
 }
@@ -68,10 +68,10 @@ function Pasos({ fase, onChange, catalogo }: { fase: FaseDeFlujo; onChange: (f: 
   const quorums = catalogo.quorums?.length ? catalogo.quorums : ['any', 'all', 'majority']
   const poner = (i: number, p: PasoDeFlujo) => onChange({ ...fase, steps: fase.steps.map((x, j) => j === i ? p : x) })
   return (
-    <div className="dem-bloque">
+    <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_pasos')}</div>
       {fase.steps.map((p, i) => (
-        <div key={i} className="dem-bloque">
+        <div key={i} className="ds-card ds-card--compacto">
           <div className="dem-rejilla">
             <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" value={p.key} onChange={e => poner(i, { ...p, key: e.target.value })} />
             <Select label={t('demanda.cfg_modo_paso')} placeholder={false} value={p.mode} onChange={e => poner(i, { ...p, mode: e.target.value })} options={opcionesDe(t, 'paso_modo', modos)} />
@@ -87,11 +87,11 @@ function Pasos({ fase, onChange, catalogo }: { fase: FaseDeFlujo; onChange: (f: 
           <CamposI18n etiqueta={t('demanda.cfg_nombre')} valor={p.name} requeridoEs onChange={v => poner(i, { ...p, name: v })} />
           <div className="dem-fila dem-fila--entre">
             <Checkbox label={t('demanda.cfg_paso_opcional')} checked={!!p.optional} onChange={ok => poner(i, { ...p, optional: ok })} />
-            <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => onChange({ ...fase, steps: fase.steps.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar_paso')}</Button>
+            <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange({ ...fase, steps: fase.steps.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar_paso')}</Button>
           </div>
         </div>
       ))}
-      <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => onChange({ ...fase, steps: [...fase.steps, pasoNuevo(siguienteClave('paso', fase.steps.map(s => s.key)))] })}>{t('demanda.cfg_anadir_paso')}</Button></div>
+      <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => onChange({ ...fase, steps: [...fase.steps, pasoNuevo(siguienteClave('paso', fase.steps.map(s => s.key)))] })}>{t('demanda.cfg_anadir_paso')}</Button></div>
     </div>
   )
 }
@@ -108,17 +108,17 @@ function Puerta({ fase, onChange, def, catalogo, destinos }: {
   const valorTexto = (v: unknown) => v === null || v === undefined ? '' : String(v)
   const aValor = (s: string): unknown => s.trim() !== '' && !Number.isNaN(Number(s)) ? Number(s) : s === 'true' ? true : s === 'false' ? false : s
   return (
-    <div className="dem-bloque">
+    <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_puerta')}</div>
       {g.conditions.map((c, i) => (
         <div key={i} className="dem-rejilla">
           <Select label={t('demanda.cfg_condicion_campo')} value={c.field} onChange={e => ponerCond(i, { ...c, field: e.target.value })} options={camposOpc} />
           <Select label={t('demanda.cfg_condicion_op')} placeholder={false} value={c.op} onChange={e => ponerCond(i, { ...c, op: e.target.value })} options={opcionesDe(t, 'op', ops)} />
           <Input label={t('demanda.cfg_condicion_valor')} value={valorTexto(c.value)} onChange={e => ponerCond(i, { ...c, value: aValor(e.target.value) })} />
-          <div><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => poner({ conditions: g.conditions.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar')}</Button></div>
+          <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => poner({ conditions: g.conditions.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar')}</Button></div>
         </div>
       ))}
-      <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => poner({ conditions: [...g.conditions, { field: def.fields[0]?.key ?? '', op: ops[0], value: '' }] })}>{t('demanda.cfg_anadir_condicion')}</Button></div>
+      <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => poner({ conditions: [...g.conditions, { field: def.fields[0]?.key ?? '', op: ops[0], value: '' }] })}>{t('demanda.cfg_anadir_condicion')}</Button></div>
       <div className="dem-rejilla">
         <Select label={t('demanda.cfg_match')} placeholder={false} value={g.match} onChange={e => poner({ match: e.target.value })} options={opcionesDe(t, 'match', ['any', 'all'])} />
         <Select label={t('demanda.cfg_si_cumple')} placeholder={false} value={g.if_true} onChange={e => poner({ if_true: e.target.value })} options={destinos} />
@@ -161,15 +161,15 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
   const seg = fase.segregation ?? {}
   const numero = (v: string) => v === '' ? null : Number(v)
   return (
-    <div className="dem-bloque">
+    <div className="ds-card ds-card--compacto">
       <div className="dem-fila dem-fila--entre">
-        <Button size="sm" variant="subtle" icon={abierta ? <ChevronDown size={13} /> : <ChevronRight size={13} />} onClick={() => setAbierta(a => !a)}>
+        <Button size="sm" variant="subtle" icon={abierta ? <ChevronDown /> : <ChevronRight />} onClick={() => setAbierta(a => !a)}>
           {indice + 1}. {fase.name.es || fase.key} <span className="u-mono dem-mono">({fase.key})</span> · {etiquetaDe(t, 'kind', fase.kind)}
         </Button>
         <span className="dem-fila">
-          <IconButton variante="caja" ariaLabel={t('demanda.cfg_subir')} disabled={indice === 0} onClick={() => onMover(-1)}><ArrowUp size={12} /></IconButton>
-          <IconButton variante="caja" ariaLabel={t('demanda.cfg_bajar')} disabled={indice === total - 1} onClick={() => onMover(1)}><ArrowDown size={12} /></IconButton>
-          <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={onBorrar}>{t('demanda.cfg_quitar_fase')}</Button>
+          <IconButton variante="caja" ariaLabel={t('demanda.cfg_subir')} disabled={indice === 0} onClick={() => onMover(-1)}><ArrowUp /></IconButton>
+          <IconButton variante="caja" ariaLabel={t('demanda.cfg_bajar')} disabled={indice === total - 1} onClick={() => onMover(1)}><ArrowDown /></IconButton>
+          <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={onBorrar}>{t('demanda.cfg_quitar_fase')}</Button>
         </span>
       </div>
       {abierta && (
@@ -210,7 +210,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
             <Input label={t('demanda.cfg_sla_horas')} type="number" min={0} value={fase.sla_hours ?? ''} onChange={e => poner({ sla_hours: numero(e.target.value) })} />
             <Input label={t('demanda.cfg_sla_aviso')} type="number" min={0} max={100} value={fase.sla_warn_pct ?? ''} onChange={e => poner({ sla_warn_pct: numero(e.target.value) })} />
           </div>
-          <div className="dem-bloque">
+          <div className="ds-card ds-card--compacto">
             <div className="dem-bloque__titulo">{t('demanda.cfg_segregacion')}</div>
             <Checkbox label={t('demanda.cfg_no_solicitante')} checked={seg.not_requester !== false} onChange={ok => poner({ segregation: { ...seg, not_requester: ok } })} />
             {otras.length > 0 && (
@@ -222,7 +222,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
             <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={t('demanda.cfg_locked_fields')} valor={fase.locked_fields || []} onChange={v => poner({ locked_fields: v })}
               opciones={def.fields.map(c => ({ valor: c.key, titulo: c.label.es || c.key }))} />
           )}
-          <div className="dem-bloque">
+          <div className="ds-card ds-card--compacto">
             <div className="dem-bloque__titulo">{t('demanda.cfg_destinos_por_decision')}</div>
             <p className="plan-muted">{t('demanda.cfg_destinos_ayuda')}</p>
             <div className="dem-rejilla">
@@ -232,19 +232,19 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
               ))}
             </div>
           </div>
-          <div className="dem-bloque">
+          <div className="ds-card ds-card--compacto">
             <div className="dem-bloque__titulo">{t('demanda.cfg_fase_condicional')}</div>
             <p className="plan-muted">{t('demanda.cfg_fase_condicional_ayuda')}</p>
             {fase.condition ? (
               <>
                 <EditorDeCondiciones valor={fase.condition} def={def} catalogo={catalogo} onChange={v => poner({ condition: v })} />
-                <div><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => poner({ condition: undefined })}>{t('demanda.cfg_quitar_condicion_fase')}</Button></div>
+                <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => poner({ condition: undefined })}>{t('demanda.cfg_quitar_condicion_fase')}</Button></div>
               </>
             ) : (
-              <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => poner({ condition: { conditions: [], match: 'any', use_policies: false } })}>{t('demanda.cfg_hacer_condicional')}</Button></div>
+              <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => poner({ condition: { conditions: [], match: 'any', use_policies: false } })}>{t('demanda.cfg_hacer_condicional')}</Button></div>
             )}
           </div>
-          <div className="dem-bloque">
+          <div className="ds-card ds-card--compacto">
             <div className="dem-bloque__titulo">{t('demanda.cfg_escalado')}</div>
             <p className="plan-muted">{t('demanda.cfg_escalado_ayuda')}</p>
             {fase.escalation ? (
@@ -256,16 +256,16 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
                     onEtiqueta={l => poner({ escalation: { to: { ...fase.escalation!.to, label: fase.escalation!.to.label || l } } })} />
                   <Input label={t('demanda.cfg_asignado_etiqueta')} value={fase.escalation.to.label ?? ''} onChange={e => poner({ escalation: { to: { ...fase.escalation!.to, label: e.target.value } } })} />
                 </div>
-                <div><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => poner({ escalation: undefined })}>{t('demanda.cfg_quitar_escalado')}</Button></div>
+                <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => poner({ escalation: undefined })}>{t('demanda.cfg_quitar_escalado')}</Button></div>
               </>
             ) : (
-              <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => poner({ escalation: { to: { type: 'role', value: '', label: '' } } })}>{t('demanda.cfg_anadir_escalado')}</Button></div>
+              <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => poner({ escalation: { to: { type: 'role', value: '', label: '' } } })}>{t('demanda.cfg_anadir_escalado')}</Button></div>
             )}
           </div>
           <Avisos avisos={fase.notify || []} onChange={n => poner({ notify: n })} catalogo={catalogo} />
           {fase.kind === 'gate' && <Puerta fase={fase} onChange={onChange} def={def} catalogo={catalogo} destinos={destinos} />}
           {fase.kind === 'committee' && (
-            <div className="dem-bloque">
+            <div className="ds-card ds-card--compacto">
               <Checkbox label={t('demanda.cfg_resumen_ejecutivo')} ayuda={t('demanda.cfg_resumen_ejecutivo_ayuda')} checked={!!fase.committee?.executive_summary}
                 onChange={ok => poner({ committee: { ...fase.committee, executive_summary: ok } })} />
               {!!fase.committee?.executive_summary && (

@@ -26,8 +26,9 @@ Piezas:
 | Métricas y RGPD | `app/services/bpmn_gobierno.py` |
 | Registro de procesos y versiones | `app/services/bpmn_process_service.py` |
 | API | `/api/v1/bpmn-processes`, `/api/v1/bpmn-instances` |
-| Worker | `app.worker.bpmn_vencer_temporizadores` (cada minuto) |
-| Modelos | `app/models/bpmn_process.py` (4 tablas) |
+| Worker | `app.worker.bpmn_vencer_temporizadores` (cada minuto); `app.worker.bpm_flujos_reconciliar` (diario, §12) |
+| Modelos | `app/models/bpmn_process.py` (5 tablas; `bpm_flujos_origen` desde la migración 227) |
+| Flujos de otros editores como procesos (§12) | `app/services/bpm/flujos/`, enganche `app/db/flujos_en_bpm.py`, pantalla `pages/bpm/BpmOrigenFlujo.tsx` y `pages/bpm/flujos.ts` |
 
 ## 2. Modelar
 
@@ -294,7 +295,9 @@ encuentra procesos de la misma empresa.
   tipos y tamaño por empresa) → política GRC y aprobación → respuesta del
   operador → **el operador** inicia llamada o videollamada → el cliente acepta o
   rechaza (nunca inicia: el servidor responde 403 `portal_llamada_solo_operador`)
-  → llamada sin grabación y cierre. Documenta el flujo real de
+  → consentimiento de grabación del cliente (opcional: solo si la empresa lo
+  permite y el operador lo propone; el cliente puede negarse o retirarlo y la
+  grabación se para; migración 214) → llamada y cierre. Documenta el flujo real de
   [docs/portal/CHAT_DEL_PORTAL.md](portal/CHAT_DEL_PORTAL.md); se resiembra con
   `seed_catalogue(force=True)` (los procesos personalizados no se tocan). Cubre
   las conversaciones formales y la pestaña «Chat» del portal (chat de colaboración).
@@ -306,10 +309,63 @@ encuentra procesos de la misma empresa.
   hecha → verificación por otra persona → corregido → cierre por quien no corrigió) e **Incidente notificable NIS2**
   (`nis2_incident`: ticket → significatividad → alerta 24 h → notificación 72 h → intermedios → informe final 1 mes →
   cierre). Textos en `textosLineales/{es,en,zh}.ts`.
+- 29-11-2026 (certificar contecflow, [docs/seguridad/ciclo_de_desarrollo_seguro.md](seguridad/ciclo_de_desarrollo_seguro.md)):
+  un proceso lineal más (60 sembrados, 44 lineales; categoría `admin`): **Versión del producto: revisión
+  independiente → SBOM → firma → despliegue** (`product_release`: cambios en main con prueba general → estado de la
+  versión → revisión independiente por otra persona → SBOM y análisis de dependencias → manifiesto y etiqueta
+  firmada → despliegue de la etiqueta → evidencias en Certificaciones). Sin migración: lo siembra
+  `sincronizar_catalogo_sembrado` al arrancar.
 - 24-11-2026 (migración 208): **Intake Multi-Canal** (`multichannel_intake`) gana el paso «Identificar
   empresa destinataria (sin ella, se ignora)»: un correo o SMS que no es de ninguna empresa (con varias) no
   abre ticket ([docs/seguridad/empresa_obligatoria.md](seguridad/empresa_obligatoria.md) §6). Se resiembra con
   `seed_catalogue(force=True)`.
+- 29-11-2026 (migración 217, [docs/seguridad/multitenant.md](seguridad/multitenant.md) §6.1-§6.2): un proceso
+  lineal más (61 sembrados, 45 lineales; categoría `admin`): **Vincular persona con el bot de Teams**
+  (`bot_identity_link`: pedir código en el perfil → escribir «vincular <código>» al bot → comprobar firma de
+  Microsoft, código y tenant de la empresa → guardar vínculo tenant + aadObjectId, auditado → el bot reconoce por
+  el vínculo, sin él pide vincular → quitar vínculo). Y la descripción de **Intake Multi-Canal** añade que una
+  dirección o número declarado por varias empresas va a la única que ha verificado su propiedad (si ninguna, se
+  ignora). Textos en `textosLineales/{es,en,zh}.ts`; lo siembra `sincronizar_catalogo_sembrado` al arrancar (la
+  descripción cambiada, con `seed_catalogue(force=True)`).
+- 30-11-2026 (migración 220, [docs/seguridad/multitenant.md](seguridad/multitenant.md) §5.1 y §7): un proceso
+  lineal más (62 sembrados, 46 lineales; categoría `admin`): **Acceso del superadmin a los datos de una empresa**
+  (`superadmin_company_access`: elegir empresa en el selector → motivo y duración con tope → auditar la elección
+  en la empresa y en la plataforma → trabajar con la sesión filtrada a esa empresa, con identidad propia →
+  lecturas agregadas por franja `SUPERADMIN_READ` → salir, cambiar o caducar, auditado → revisión por la
+  administración de la empresa en su auditoría y en el informe de cumplimiento). Textos en
+  `textosLineales/{es,en,zh}.ts`; lo siembra `sincronizar_catalogo_sembrado` al arrancar.
+- 30-11-2026 (motor analítico, fase F6 de cierre; [docs/MOTOR_ANALITICO.md](MOTOR_ANALITICO.md) y decisión D9): dos procesos
+  lineales más (64 sembrados, 48 lineales; categoría `admin`) y un proceso ajustado. **Certificación de métricas**
+  (`metric_certification`: propuesta del autor → ensayo y validación contra los datos → revisión de negocio →
+  certificación por un administrador distinto del autor, separación de funciones → publicada en el catálogo → revisión
+  periódica → retirada auditada). **Revisión de preguntas analíticas** (`analytics_question_review`: valoración negativa
+  o confianza frágil → triaje → corrección del catálogo o ejemplo validado → publicado en el banco de ejemplos → deriva
+  vigilada; desde el 30-11-2026 el banco se revisa y un ejemplo que deriva se retira en `/metricas/catalogo` → «Ejemplos
+  validados», sin cambio del proceso, docs/MOTOR_ANALITICO.md §17.1). **Revisión Data Governance** (`data_governance_review`): su descripción añade que catalogar y clasificar
+  incluye la sensibilidad de las columnas de la capa semántica. No hay proceso propio para informes programados y
+  alertas: hoy son un único programa (`scheduled_reports`) y las alertas leen el catálogo único, sin flujo de
+  aprobación que modelar. Textos en `textosLineales/{es,en,zh}.ts`; los siembra `sincronizar_catalogo_sembrado`.
+- 30-11-2026 (gestor documental F1, migración 222, [docs/DOCUMENTOS.md](DOCUMENTOS.md) §5-§7): dos procesos lineales
+  más (66 sembrados, 50 lineales; categoría `admin`) y uno revisado. **Aprobación de documento** (`document_approval`,
+  con diagrama propio): ahora sobre los estados de versión (borrador → enviar al flujo del tipo → aprobar o rechazar,
+  nunca quien la subió o la envió → vigente, la anterior obsoleta → próxima revisión según el tipo). **Revisión
+  periódica de documento** (`document_periodic_review`: vigente con revisión del tipo → aviso al autor al vencer, tarea
+  diaria → revisar → marcar revisado o subir versión nueva → aprobación si el tipo la pide → siguiente plazo).
+  **Disposición al fin de la retención** (`document_retention_disposition`: retención vencida por tipo y carpeta →
+  comprobar bloqueo legal, también por carpeta → disposición del tipo: papelera, decisión o conservar → decisión de la
+  dirección → papelera con restauración → purga pasados los días de la empresa, salvo bloqueo → auditoría encadenada).
+  Auditorías F0 (30-11-2026, migración 225, [AUDITORIAS.md](AUDITORIAS.md) §8): **Ciclo de una auditoría**
+  (`audit_execution`: planificada → asignada con independencia si el tipo la exige → en curso con la versión congelada
+  → respuestas y evidencias → enviada → revisión por otra persona → hallazgos propuestos → cerrada con nota y semáforo,
+  nunca favorable con NC mayor abierta) y **Hallazgo, no conformidad y acción** (`audit_nonconformity_capa`: hallazgo
+  clasificado → contención → análisis de causa → acción como tarea → hecha → eficacia verificada por otra persona →
+  destino acción, riesgo o mejora → cierre por quien no corrigió; generaliza `cert_audit_capa`, que se conserva).
+  Auditorías F1 (30-11-2026, [AUDITORIAS.md](AUDITORIAS.md) §10.5): **Publicación de una plantilla de formulario**
+  (`audit_template_publication`: borrador → constructor → traducción revisada → validación completa → publicación,
+  por otra persona si la empresa separa diseño y publicación → versión congelada con huella y vigente → cambios en
+  una versión nueva con diferencias).
+  Textos en `textosLineales/{es,en,zh}.ts` y `textos/{es,en,zh}.ts`; los siembra `sincronizar_catalogo_sembrado` (la
+  descripción cambiada de `document_approval`, con `seed_catalogue(force=True)`).
 
 ## 11. Pruebas
 
@@ -327,3 +383,152 @@ Al arrancar, la aplicación pone al día con el catálogo los procesos sembrados
 no tiene autor): crea una versión nueva con la nota «actualizado desde el catálogo». Si alguien editó el proceso,
 no se toca. Antes un cambio del catálogo solo llegaba a una base existente sembrando con `force`.
 Código: `bpmn_process_service.sincronizar_catalogo_sembrado` y `app/main.py::_sincronizar_catalogo_bpm`.
+
+## 12. Flujos de otros editores en el BPM (30-11-2026, migración 227)
+
+Paso 1 de 2 aprobado por el usuario: **todo flujo de trabajo definido en cualquier editor del sistema
+aparece solo en el BPM como proceso, siempre sincronizado**. No cambia cómo se ejecuta cada flujo
+(cada uno sigue en su motor). El paso 2 —unificar motores— está propuesto, sin implementar, en
+[propuestas/FLUJOS_EN_BPM.md](propuestas/FLUJOS_EN_BPM.md).
+
+### 12.1 Qué se registra y qué no (medido el 30-11-2026)
+
+| Tipo (`origen.tipo`) | Definición | Editor (botón «Abrir en su editor») | Ejecuciones medidas |
+|---|---|---|---|
+| `aprobacion` | `approval_workflows` + `approval_steps` | Configuración → Flujos de aprobación | `approval_requests` + `approval_decisions` |
+| `automatizacion_regla` | `automation_rules` | `/automations` | `automation_executions` (cuántas y fallidas) |
+| `automatizacion_flujo` | `automation_workflows` + `workflow_steps` | `/automations` | `workflow_executions` (cuántas) y `workflow_queue` (atasco) |
+| `demanda` | `demand_flows` (fases, pasos, puertas) | Configuración → Flujos de demanda | `demand_requests` + `demand_transitions` |
+| `estados_proyecto` | `workflow_states` + `workflow_transitions` (un flujo por proyecto) | Configuración → Flujos de proyecto | `tasks` del proyecto |
+| `disenador_sd` | `sd_workflow_blueprints` + versiones (la publicada o la última) | `/sd/workflow-designer?id=…` | `sd_workflow_runs` + `sd_workflow_run_steps` |
+| `politica` | `politicas` + `politica_reglas` (una familia; la versión publicada o la última) | Configuración → Políticas (con su dominio) | `politica_evaluaciones` (cuántas) |
+| `ciclo_ticket` | `sd_ticket_lifecycles` + estados + transiciones | Configuración → Service desk | `sd_tickets` del tipo |
+
+`ciclo_ticket` no estaba en la lista inicial: al medir apareció como máquina de estados editable
+(estados y transiciones por tipo de ticket), igual que los estados de proyecto.
+
+**Excluido, y por qué** (no son definiciones de flujo: no tienen secuencia de pasos; son parámetros
+que un flujo consulta en un punto):
+
+| Tabla | Por qué no |
+|---|---|
+| `sd_escalation_rules` | Regla suelta «si pasa X (tiempo, SLA) → haz Y» que evalúa el barrido de SLA sobre un ticket; dibujada sería un nodo y una flecha. La consulta el ciclo del ticket. |
+| `sd_routing_rules` | Tabla de decisión de asignación (gana la primera que casa); un paso del alta del ticket, no un flujo. |
+| `sd_sla_rules` | Objetivos de plazo por condición; no tienen pasos. |
+| `sd_dynamic_form_rules` | Reglas de visibilidad de campos de un formulario (una fila por empresa). |
+| `aud_reglas_escalado` | Regla «evento + horas → destino» del módulo de Auditorías; si el destino es un proceso, ya apunta a uno del BPM (`proceso_bpm`). |
+| `collaboration_notification_rules` | Preferencias de avisos de **cada persona** (dato personal), no un flujo de la empresa. |
+| `approval_groups` | Grupos de aprobadores (quién), no un flujo. |
+| `automation_events`, `automation_executions`, `workflow_executions`, `sd_workflow_runs`… | Son ejecuciones, no definiciones: alimentan las cifras de uso (§12.4). |
+
+### 12.2 Cómo se ve en la pantalla
+
+- Cada proceso que viene de un flujo lleva la etiqueta de su origen (en la tarjeta y en el detalle).
+- En la barra lateral, el filtro **Origen**: todos, «Catálogo y propios del BPM» o un tipo de flujo
+  (con cuántos hay).
+- El detalle es de **solo lectura**: no hay editar, importar, archivar, borrar ni iniciar; un aviso del
+  kit dice de dónde viene y lleva a su editor (`AvisoDeConfiguracion` para las secciones de
+  Configuración, que respeta el permiso de la sección; `EnlaceBoton` para `/automations` y el
+  diseñador). Se pueden ver las versiones, probar el diagrama, exportarlo y **duplicarlo** (la copia es
+  un proceso propio, editable).
+- Responsable: la persona que mantiene la definición en su editor; si el origen no lo guarda (flujos de
+  aprobación, ciclos de ticket), «sin responsable en su editor».
+- El diagrama lo genera el backend; los textos de estructura («Inicio», «¿Aprobado?», el disparador de
+  una automatización…) viajan como fichas `⟦clave|param=valor|_=alternativa⟧` y el frontend las
+  traduce al idioma de quien mira (`pages/bpm/flujos.ts`; claves `bpm_flujos.*` en es/en/zh). Los
+  nombres que escribió alguien (pasos, estados, reglas) van tal cual; los de las fases de demanda, que
+  el origen guarda en varios idiomas, en el de quien mira.
+
+### 12.3 Cómo se sincroniza
+
+Orquestación de servicios: `app/services/bpm/flujos/` con **un adaptador por tipo** (`adaptadores.py`:
+definición → grafo de nodos y aristas, responsable, editor y uso), un generador común grafo → BPMN 2.0
+con dibujo (`grafo.py`: colocación por capas, vueltas atrás por debajo, `isExecutable="false"`) y el
+registro (`registro.py`), que usa las piezas de siempre del catálogo (`create_process`,
+`save_new_version`). No hay un segundo catálogo: el proceso es un `bpmn_processes` con
+`source_kind = "flujo"` y `source_ref = "<tipo>:<id>"`, y su vínculo en `bpm_flujos_origen`.
+
+Tres disparadores, del más inmediato a la red de seguridad:
+
+1. **Enganche tras confirmar** (`app/db/flujos_en_bpm.py`, eventos de SQLAlchemy): en `after_flush` se
+   apunta (empresa, tipo, origen) de cada fila nueva, cambiada o borrada de los modelos de cada
+   adaptador (también los hijos: pasos, estados, transiciones, versiones, reglas); en `after_commit` se
+   encola `registro.sincronizar_en_fondo` (`segundo_plano.encolar`, con la empresa; sin Redis, en línea
+   en una sesión propia). Un cambio deshecho no llega al BPM. Se eligió el evento y no una llamada en
+   cada servicio porque, medido, las definiciones se crean en 115 sitios de 16 ficheros (servicios,
+   plantillas, bibliotecas, siembras, herramientas del asistente y MCP), sin contar cambios y borrados:
+   una llamada a mano se olvidaría en el siguiente.
+2. **Arranque** (`app/main.py::_sincronizar_catalogo_bpm` → `sincronizar_todas`): todas las empresas
+   activas, cada una con `con_empresa`; lo que ya existía también aparece.
+3. **Reconciliación diaria** (`app.worker.bpm_flujos_reconciliar`, 03:40, `en_cada_organizacion`): lo
+   que el enganche no ve (`query().update()` masivos, SQL a mano, restauraciones). A mano:
+   `POST /api/v1/bpmn-processes/flujos/sincronizar` (`bpm.gestionar`, auditado como `SYNC`).
+
+Reglas del registro (idempotente):
+
+- **Huella** SHA-256 del nombre, la descripción y el grafo normalizado. Sin cambio de huella no hay
+  versión nueva: arrancar o reconciliar mil veces no crea versiones.
+- Cambia la definición → **versión nueva** del proceso con la nota «sincronizado desde <tipo> vN»; las
+  anteriores se conservan.
+- Se borra o se desactiva el origen → el proceso se **archiva** (no se borra). Si vuelve a estar activo,
+  se reactiva. Un origen inactivo que nunca tuvo proceso no lo crea.
+- Responsable y versión del origen se ponen al día sin versión nueva (no cambian el diagrama).
+
+### 12.4 Cifras de uso (medidas, nunca inventadas)
+
+`GET /api/v1/bpmn-processes/{id}/uso-de-flujo?dias=90` (1-365; `bpm.usar`), en el detalle del proceso:
+ejecuciones del periodo, duración media y p90 de las terminadas, y **dónde más se atasca** (el paso con
+más espera media, con cuántos casos). Se leen como mucho 5 000 ejecuciones (las más recientes), como las
+métricas del motor. Lo que no se puede medir es `null` y la pantalla dice **«Sin datos»**, nunca un 0:
+
+| Tipo | Ejecuciones | Duración | Atasco |
+|---|---|---|---|
+| `aprobacion` | solicitudes | alta → decisión final | paso con más espera entre decisiones (y las pendientes en su paso) |
+| `automatizacion_regla` | ejecuciones (y fallidas) | sin datos (instantánea) | sin datos |
+| `automatizacion_flujo` | ejecuciones | **sin datos**: medido, el motor (`bookings_service/cola_de_flujos.py`) escribe la ejecución al terminar con inicio = fin y siempre `completed`, también si queda en espera | paso con elementos pendientes o fallidos más antiguos en `workflow_queue` |
+| `demanda` | expedientes | envío → cierre | fase con más tiempo (entre transiciones, y la fase actual de los abiertos) |
+| `estados_proyecto` | tareas creadas | alta → completada | estado con las tareas abiertas más antiguas (no hay historial de cambios de estado de tareas) |
+| `disenador_sd` | ejecuciones | inicio → fin | nodo con más espera (pasos en espera incluidos) |
+| `politica` | evaluaciones de la familia | sin datos (instantánea) | sin datos |
+| `ciclo_ticket` | tickets del tipo | alta → resuelto | estado con los tickets abiertos más antiguos |
+
+### 12.5 Solo lectura y ejecución
+
+Un proceso de flujo se edita en su editor. La API responde 409 `bpm_proceso_de_flujo_solo_lectura` a
+editar, versionar, publicar, retirar, archivar, borrar e **iniciar** (`POST …/instances`): documenta un
+flujo que ejecuta su propio motor, y arrancarlo en el motor BPM lo ejecutaría dos veces. Duplicar sí se
+puede. Límite conocido: una llamada a proceso (`callActivity`) de otro diagrama con la clave de un
+proceso de flujo (`flujo_<tipo>_<id>`) no está bloqueada; esas claves no se ofrecen en ningún sitio.
+
+### 12.6 Multitenant, permisos y GRC
+
+- `bpm_flujos_origen`: `organization_id` NOT NULL, únicos `(organization_id, tipo, origen_id)` y
+  `(organization_id, process_id)`, RLS (la aplica `env.py`). Cada consulta del registro y de los
+  adaptadores filtra por la empresa además del filtro de la sesión; el enganche toma la empresa de la
+  fila. Los procesos de flujo se crean siempre con empresa (nunca globales).
+- Permisos: los del BPM (`bpm.usar` para ver el proceso y su uso; `bpm.gestionar` para sincronizar a
+  mano). Abrir el editor de origen exige el permiso de ese editor (el aviso lo comprueba).
+- **Auditoría encadenada** (`audit_log`, recurso `bpmn_process`): `SYNC_CREATE`, `SYNC_VERSION`,
+  `ARCHIVE` (motivo `origen_borrado` u `origen_inactivo`), `RESTORE` y `SYNC` (a mano), cada una con el
+  origen, la versión, la huella y la versión del origen.
+- **Retención**: ni los procesos de flujo ni sus versiones ni `bpm_flujos_origen` entran en la retención:
+  son la documentación de los procesos y su historial es evidencia (como el registro de auditoría). Se
+  borran solo con la empresa (`ON DELETE CASCADE`). Las instancias del motor BPM siguen con su retención
+  (`bpmn_instances`, §8).
+- **RGPD**: el responsable se guarda como id (`responsable_user_id`, `SET NULL` al borrar la persona) y su
+  nombre se lee al mostrarlo; no hay copias del nombre.
+- **Evidencia para Certificaciones y Auditorías**: medida nueva `procesos_documentados` en el control común
+  `procedimientos-operacion` (ISO 27001 A.5.37, IEC 62443 SG-5; `app/data/certificaciones/controles.yaml`):
+  procesos activos de la empresa, cuántos vienen de flujos (por tipo), cuántos sin responsable y cuántos
+  con varias versiones (`registro.resumen_de_procesos`); `pass` si todos tienen responsable, `info` si
+  no, `attention` si no hay ninguno. La aporta el cumplimiento continuo
+  ([CERTIFICACIONES.md](CERTIFICACIONES.md) §4).
+
+### 12.7 Pruebas
+
+`tests/test_flujos_en_bpm.py` (grafo → BPMN válido y determinista; cada tipo da su proceso con
+responsable y editor; huella, versión, archivado y reactivación con auditoría; uso medido y «sin datos»;
+API de solo lectura con su código, duplicar y uso; empresas aisladas; enganche al confirmar y al
+deshacer; evidencia de Certificaciones; una sola cabeza de Alembic) y
+`frontend/src/pages/bpm/flujos.test.ts` (fichas traducidas y escapadas, nombres en varios idiomas,
+«Sin datos», textos en es/en/zh).

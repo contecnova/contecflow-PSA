@@ -101,7 +101,7 @@ export default function PortalQuickCreateMenu({ onClose, onAction, badges = {} }
           <span>{t('portalquickcreatemenu.crear_nuevo')}</span>
           <IconButton onClick={onClose} ariaLabel={t('common.close')}
             className="poqucrme-row-2">
-            <X size={13} />
+            <X size={14} />
           </IconButton>
         </div>
         <div className="poqucrme-stack-1">

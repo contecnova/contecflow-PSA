@@ -3,12 +3,6 @@
    con fondo gris y los botones hechos a mano; quedan las tarjetas de cartera
    y el panel de una cartera (capa a pantalla completa con su tabla). */
 
-.pf-cargando {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-8, 40px) 0;
-}
-
 /* ── Tarjetas de cartera ─────────────────────────────────────────────────── */
 .pf-tarjeta {
   cursor: pointer;
@@ -27,7 +21,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .pf-tarjeta__nombre {
   font-weight: 700;
@@ -48,7 +42,7 @@
 .pf-tarjeta__dato {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   color: var(--text-3);
 }
@@ -57,41 +51,35 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
 .pf-ver-panel {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--accent);
 }
 
 /* ── Modales ─────────────────────────────────────────────────────────────── */
-.pf-acciones-modal {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
-}
 .pf-lista-proyectos {
   max-height: 50vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .pf-opcion-proyecto {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
@@ -118,27 +106,27 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 24px;
+  padding: var(--space-10) var(--space-6);
   overflow-y: auto;
 }
 .pf-panel {
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: var(--space-6);
   width: 960px;
   max-width: 100%;
   box-shadow: var(--shadow-dialog);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .pf-panel-cabecera {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .pf-panel-titulo {
   font-size: var(--text-xl);
@@ -150,7 +138,7 @@
 .pf-panel-sub {
   font-size: var(--text-sm);
   color: var(--text-3);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .pf-tabla-card { padding: 0; overflow: hidden; }
@@ -161,7 +149,7 @@
   font-size: var(--text-sm);
 }
 .pf-th {
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   font-size: var(--text-2xs);
   color: var(--text-3);
@@ -176,14 +164,14 @@
 .pf-fila:hover,
 .pf-fila:focus-visible { background: var(--surface-3); }
 .pf-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pf-td { padding: 10px 14px; color: var(--text-1); }
+.pf-td { padding: var(--space-3) var(--space-4); color: var(--text-1); }
 .pf-td--nombre { font-weight: 600; }
 .pf-td--muted { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pf-td--indice { font-weight: 600; color: var(--pf-color); font-variant-numeric: tabular-nums; }
 .pf-barra {
   width: 56px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--surface-4);
   overflow: hidden;
 }
@@ -195,18 +183,18 @@
 .pf-hito {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
 .pf-fila-detalle { background: var(--surface-2); }
-.pf-td-detalle { padding: 8px 28px 14px; }
-.pf-detalle-titulo { margin-bottom: 8px; }
+.pf-td-detalle { padding: var(--space-2) var(--space-8) var(--space-4); }
+.pf-detalle-titulo { margin-bottom: var(--space-2); }
 .pf-hito-fila {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 0;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
   font-size: var(--text-sm);
   color: var(--text-1);
 }

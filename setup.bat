@@ -73,6 +73,7 @@ if /I "%CMD%"=="restore"       goto :restore_local
 if /I "%CMD%"=="test-postgres" goto :calidad
 if /I "%CMD%"=="cobertura"     goto :calidad
 if /I "%CMD%"=="lint-css"      goto :lint_css
+if /I "%CMD%"=="release"       goto :release
 
 if /I "%CMD%"=="install" set "REQUESTED_MODE="& goto :full_install
 if /I "%CMD%"=="demo"  set "REQUESTED_MODE=demo"
@@ -108,6 +109,7 @@ echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la re
 echo   setup.bat test-postgres [args de pytest] -^> tests contra un PostgreSQL efimero en Docker
 echo   setup.bat cobertura [--solo backend^|frontend] [args de pytest] -^> informes en la carpeta cobertura
 echo   setup.bat lint-css           -^> stylelint sobre frontend\src
+echo   setup.bat release estado^|revisar^|verificar ^<v^> o release ^<v^> -^> version: revision independiente, SBOM, analisis y etiqueta firmada
 echo.
 echo   Alias: seed = demo; zero / cero / admin-only = clean
 echo   CI/CD: set SETUP_INIT_MODE=demo^|clean ^&^& setup.bat start
@@ -138,6 +140,29 @@ cd /d "%SCRIPT_DIR%"
 set "CALIDAD_SCRIPT=scripts\cobertura.py"
 if /I "%CMD%"=="test-postgres" set "CALIDAD_SCRIPT=scripts\test_postgres.py"
 .venv\Scripts\python !CALIDAD_SCRIPT! !CALIDAD_ARGS!
+set "CALIDAD_RC=!errorlevel!"
+endlocal & exit /b %CALIDAD_RC%
+
+:: Proceso de version (29-11-2026, docs\seguridad\ciclo_de_desarrollo_seguro.md): a mano,
+:: nunca en hooks ni CI. Toda la logica esta en scripts\release.py (la misma que setup.sh y
+:: make). Instala las herramientas (requirements-release.txt) si faltan.
+:release
+if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
+    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat install
+    endlocal
+    exit /b 1
+)
+cd /d "%SCRIPT_DIR%"
+.venv\Scripts\python -c "import cyclonedx_py, pip_audit" >nul 2>&1
+if errorlevel 1 .venv\Scripts\python -m pip install -q -r requirements-release.txt
+set "RELEASE_ARGS="
+:release_args
+shift
+if "%~1"=="" goto :release_run
+set RELEASE_ARGS=!RELEASE_ARGS! %1
+goto :release_args
+:release_run
+.venv\Scripts\python scripts\release.py !RELEASE_ARGS!
 set "CALIDAD_RC=!errorlevel!"
 endlocal & exit /b %CALIDAD_RC%
 
@@ -406,6 +431,25 @@ if errorlevel 1 (
 if errorlevel 1 exit /b 1
 echo [OK] Esquema al dia
 call :prepare_app_role
+call :pgvector_status
+exit /b 0
+
+:: -----------------------------------------------------------------------
+:pgvector_status
+:: D3 del gestor documental (30-11-2026): pgvector para el indice de documentos. La imagen del
+:: compose (pgvector/pgvector:pg16) lo trae y lo activa `python -m app.db.rls` (rol de aplicacion);
+:: sin el, la busqueda queda en texto completo. Igual que setup.sh: solo informa.
+cd /d "%SCRIPT_DIR%"
+set "PGVECTOR_OUT="
+for /f "delims=" %%P in ('.venv\Scripts\python scripts\estado_pgvector.py') do set "PGVECTOR_OUT=%%P"
+if not defined PGVECTOR_OUT exit /b 0
+if /I "!PGVECTOR_OUT:~0,3!"=="OK " (
+    echo [OK] Documentos: !PGVECTOR_OUT:~3!
+) else if /I "!PGVECTOR_OUT:~0,5!"=="WARN " (
+    echo [WARN] Documentos: !PGVECTOR_OUT:~5!
+) else (
+    echo [INFO] Documentos: !PGVECTOR_OUT:~5!
+)
 exit /b 0
 
 :: -----------------------------------------------------------------------
@@ -696,6 +740,13 @@ set "SECRET_STATUS="
 for /f "delims=" %%S in ('.venv\Scripts\python scripts\rotar_secret_key.py') do set "SECRET_STATUS=%%S"
 if /I "!SECRET_STATUS!"=="ROTATED" (
     echo [WARN] SECRET_KEY insegura detectada en .env - regenerada automaticamente
+)
+
+:: Clave de firma de los recibos del motor analitico (D8): una por despliegue; solo se crea si falta.
+set "CLAVE_RECIBOS="
+for /f "delims=" %%S in ('.venv\Scripts\python scripts\clave_de_recibos.py') do set "CLAVE_RECIBOS=%%S"
+if /I "!CLAVE_RECIBOS!"=="CREATED" (
+    echo [WARN] ANALITICA_CLAVE_FIRMA generada en .env ^(firma los recibos del motor analitico^): incluyela en tus copias del .env
 )
 
 :: Esquema. BD con usuarios: `alembic upgrade head` (conserva los datos).

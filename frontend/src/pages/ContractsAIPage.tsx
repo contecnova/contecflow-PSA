@@ -85,11 +85,11 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
   const nivel = (r: string) => (RISK_COLOR[r] ? t(`contractsaipage.riesgo_${r}`) : r)
 
   return (
-    <Drawer onClose={onClose} variant="borde" width={720} zIndex="var(--z-modal)"
+    <Drawer onClose={onClose} variant="borde" zIndex="var(--z-modal)"
       backdrop="var(--overlay-light)"
-      ariaLabelledby={data ? idTitulo : undefined} ariaLabel={data ? undefined : t('contractsaipage.analisis_de_contrato')}>
+      ariaLabelledby={data ? idTitulo : undefined} ariaLabel={data ? undefined : t('contractsaipage.analisis_de_contrato')} size="lg">
       <div className="cai-panel">
-        {isLoading ? <Spinner /> : !data ? <EmptyState icon={<FileText size={28} />} title={t('contractsai.no_encontrado')} /> : (
+        {isLoading ? <Spinner /> : !data ? <EmptyState icon={<FileText />} title={t('contractsai.no_encontrado')} /> : (
           <>
             <div className="cai-panel__head">
               <div className="u-min0">
@@ -146,9 +146,9 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
                   {CLAUSE_TYPES.includes(type) ? t(`contractsaipage.clausula_${type}`) : type} ({list.length})
                 </h4>
                 {list.map((cl) => (
-                  <div key={cl.id} className={cl.is_at_risk ? 'cai-clause is-at-risk' : 'cai-clause'}>
+                  <div key={cl.id} className={cl.is_at_risk ? 'ds-card cai-clause is-at-risk' : 'ds-card cai-clause'}>
                     <div className="cai-clause__title">
-                      {cl.is_at_risk && <span className="u-danger cai-ico" title={t('contractsaipage.en_riesgo')}><TriangleAlert size={13} aria-label={t('contractsaipage.en_riesgo')} /></span>}
+                      {cl.is_at_risk && <span className="u-danger cai-ico" title={t('contractsaipage.en_riesgo')}><TriangleAlert size={14} aria-label={t('contractsaipage.en_riesgo')} /></span>}
                       {cl.title}
                     </div>
                     {cl.description && (
@@ -158,7 +158,7 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
                     )}
                     {cl.is_at_risk && cl.risk_reason && (
                       <div className="cai-clause__risk cai-ico">
-                        <ShieldAlert size={13} aria-hidden="true" />{cl.risk_reason}
+                        <ShieldAlert size={14} aria-hidden="true" />{cl.risk_reason}
                       </div>
                     )}
                     {(cl.impact_amount != null || cl.due_date) && (
@@ -252,7 +252,7 @@ export default function ContractsAIPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<FileText size={18} />}
+        icon={<FileText />}
         title={t('contractsaipage.titulo')}
         subtitle={t('contractsaipage.subtitulo')}
         showListExport={false}
@@ -311,12 +311,12 @@ export default function ContractsAIPage(): JSX.Element {
               aria-describedby={`${idCampo}-pdf-hint`}
               onChange={e => setPdfFile(e.target.files?.[0] || null)}
             />
-            <Button variant="secondary" icon={<Upload size={14} />} onClick={() => selectorPdf.current?.click()}>
+            <Button variant="secondary" icon={<Upload />} onClick={() => selectorPdf.current?.click()}>
               {t('contractsaipage.elegir_pdf')}
             </Button>
             {pdfFile && (
               <div className="cai-file cai-ico">
-                <Paperclip size={13} aria-hidden="true" />{t('contractsaipage.archivo_kb', { name: pdfFile.name, kb: fmtNumber(Math.round(pdfFile.size / 1024), 0) })}
+                <Paperclip size={14} aria-hidden="true" />{t('contractsaipage.archivo_kb', { name: pdfFile.name, kb: fmtNumber(Math.round(pdfFile.size / 1024), 0) })}
               </div>
             )}
             <div id={`${idCampo}-pdf-hint`} className="cai-file-hint">
@@ -328,7 +328,7 @@ export default function ContractsAIPage(): JSX.Element {
         <div className="cai-submit">
           <Button
             variant="primary"
-            icon={<Sparkles size={14} />}
+            icon={<Sparkles />}
             loading={isAnalyzing}
             disabled={!canSubmit || isAnalyzing}
             onClick={() => (mode === 'text' ? analyzeText() : analyzePdf())}
@@ -346,7 +346,7 @@ export default function ContractsAIPage(): JSX.Element {
       {isLoading ? (
         <Spinner />
       ) : contracts.length === 0 ? (
-        <EmptyState icon={<FileText size={28} />} title={t('contractsai.aun_no_hay_contratos_analizados')} description={t('contractsaipage.vacio_desc')} />
+        <EmptyState icon={<FileText />} title={t('contractsai.aun_no_hay_contratos_analizados')} description={t('contractsaipage.vacio_desc')} />
       ) : (
         <div className="u-stack-8">
           {contracts.map((c) => (

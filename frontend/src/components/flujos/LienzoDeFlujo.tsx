@@ -4,7 +4,7 @@
  * lienzo con rejilla, controles y minimapa. Cada diseñador pone su paleta, su
  * panel de propiedades y su catálogo de tipos de nodo.
  */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Background, Controls, Handle, MiniMap, Position, ReactFlow } from '@xyflow/react'
 import type { Edge, Node, OnConnect, OnEdgesChange, OnNodesChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -18,7 +18,7 @@ export function NodoDeFlujo({ color, icono, tipo, nombre, seleccionado, entrada 
   salidas?: SalidaDeNodo[]; error?: string | null
 }) {
   return (
-    <div className={`flujo-nodo${seleccionado ? ' flujo-nodo--seleccionado' : ''}${error ? ' flujo-nodo--error' : ''}`}
+    <div className={`ds-card ds-card--compacto flujo-nodo${seleccionado ? ' flujo-nodo--seleccionado' : ''}${error ? ' flujo-nodo--error' : ''}`}
       style={{ ['--flujo-color' as string]: color }} title={error ?? undefined}>
       {entrada && <Handle type="target" position={Position.Left} className="flujo-asa" />}
       <div className="flujo-nodo-tipo"><span aria-hidden>{icono}</span>{tipo}</div>
@@ -26,7 +26,7 @@ export function NodoDeFlujo({ color, icono, tipo, nombre, seleccionado, entrada 
       {error && <div className="flujo-nodo-error" role="alert">{error}</div>}
       {salidas.map((s, i) => (
         <Handle key={s.id || i} id={s.id || undefined} type="source" position={Position.Right} className="flujo-asa"
-          style={salidas.length > 1 ? { top: `${((i + 1) * 100) / (salidas.length + 1)}%` } : undefined}>
+          style={salidas.length > 1 ? { '--flujo-asa-top': `${((i + 1) * 100) / (salidas.length + 1)}%` } as CSSProperties : undefined}>
           {s.etiqueta && <span className="flujo-asa-etiqueta">{s.etiqueta}</span>}
         </Handle>
       ))}

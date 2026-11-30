@@ -15,7 +15,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Pause, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { Button, Checkbox, EmptyState, IconButton, Input, Modal, Select, Spinner, StatusBadge, TablaSimple, Textarea } from '../ui'
+import { Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, TablaSimple, Textarea } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -127,12 +127,12 @@ function FormularioDeModelo({ inicial, onClose }: { inicial: ModeloDeCambioEstan
             ))}
           </div>
         </section>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('cambios_estandar.cancelar')}</Button>
           <Button onClick={() => mutate()} loading={isPending} disabled={isPending || form.name.trim().length < 3 || form.procedure.trim().length < 3}>
             {t(inicial ? 'cambios_estandar.guardar' : 'cambios_estandar.proponer')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -166,7 +166,7 @@ export default function CatalogoDeCambiosEstandar() {
     <div className="u-stack-16">
       <div className="cce-barra">
         <Checkbox label={t('cambios_estandar.ver_bajas')} checked={verBajas} onChange={setVerBajas} />
-        <Button icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('cambios_estandar.proponer')}</Button>
+        <Button icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('cambios_estandar.proponer')}</Button>
       </div>
       {modelos.length === 0 ? (
         <EmptyState title={t('cambios_estandar.vacio')} description={t('cambios_estandar.vacio_d')} />
@@ -236,13 +236,13 @@ export default function CatalogoDeCambiosEstandar() {
           <div className="u-stack-12">
             <div>{t('cambios_estandar.suspender_d')}</div>
             <Textarea label={t('cambios_estandar.motivo')} required value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} />
-            <div className="u-actions-8">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setSuspendiendo(null)}>{t('cambios_estandar.cancelar')}</Button>
               <Button variant="danger" loading={accion.isPending} disabled={motivo.trim().length < 5}
                 onClick={() => accion.mutate(() => cambiosEstandarApi.suspender(suspendiendo.id, motivo.trim()))}>
                 {t('cambios_estandar.suspender')}
               </Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

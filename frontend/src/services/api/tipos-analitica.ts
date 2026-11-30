@@ -10,6 +10,7 @@
  * también: `res.data` es el payload.
  */
 import type { SugerenciaDeAsignacion } from './tipos-rendimiento'
+import type { Cita } from './documentosGestor'
 
 /** Escrituras que solo confirman. */
 export type ConfirmacionAnalitica = { ok: boolean; message?: string }
@@ -151,62 +152,6 @@ export type NarrativaEjecutiva = {
   cached: boolean
   source: string
 }
-
-/** ask_verificacion.verificar. */
-export type VerificacionDeConsulta = {
-  verdict: 'verified' | 'warning' | 'not_checked'
-  checks: Array<{ name: string; status: 'ok' | 'warning' | 'skipped'; detail: string }>
-  detail?: string
-}
-
-/** ask_valores_reales.pistas: un valor buscado que no está, con los que sí hay. */
-export type PistaSinFilas = {
-  table: string
-  column: string
-  op: string
-  searched: string
-  exists: boolean
-  closest: string[]
-  sample: string[]
-  distinct_values_read: number
-}
-
-/** ask_the_data.ask (POST /analytics/ask). Los campos opcionales dependen del camino. */
-export type RespuestaDeAskTheData = {
-  question: string
-  /** 23-11-2026: conversación a la que pertenece (memoria para las preguntas de seguimiento). */
-  conversation_id?: string | null
-  /** 23-11-2026: el modelo recibió preguntas anteriores de la conversación. */
-  with_context?: boolean
-  sql: string
-  columns: string[]
-  rows: Array<Record<string, unknown>>
-  row_count: number
-  truncated: boolean
-  error: string | null
-  verification?: VerificacionDeConsulta
-  model_sql?: string
-  examples_used?: string[]
-  zero_result_hints?: PistaSinFilas[] | null
-  retried_with_real_values?: { first_sql: string }
-  from_validated_example?: { id: string; question: string }
-}
-
-/** POST /analytics/ask/examples. */
-export type EjemploDeAskGuardado = { id: string; question: string }
-
-/** olap/etl.estado: `detail` sin totales salvo para un superadmin. */
-export type CargaDelAlmacen = { run_at: string; status: string; detail: Record<string, unknown> | null } | null
-
-/** GET /analytics/olap/status. */
-export type EstadoDelAlmacenOlap = {
-  last_run: CargaDelAlmacen
-  last_ok: CargaDelAlmacen
-  company_rows: Record<'fact_imputations' | 'fact_projects' | 'fact_pipeline' | 'fact_tickets', number>
-}
-
-/** olap/etl.resumen_de_carga (POST /analytics/olap/refresh): completo solo para superadmin. */
-export type CargaOlapRealizada = { status: string; since?: string; seconds?: number; error?: string; [k: string]: unknown }
 
 /** get_pipeline_funnel (GET /analytics/olap/pipeline-funnel). */
 export type EtapaDelEmbudoOlap = {
@@ -535,8 +480,12 @@ export type EjecucionDelAgente = {
   created_at: string
 }
 
-/** Artículo de la base citado (service_desk/kb_calidad.contexto). */
-export type FuenteDeRespuesta = { id: string; number: string; title: string }
+/** Artículo de la base citado (service_desk/kb_calidad.contexto). F5 (gestor documental): `fuente: 'kb'` y
+ *  `enlace` (`/service-desk?kb=…`) para abrir el artículo. */
+export type FuenteDeRespuesta = { id: string; number: string; title: string; fuente?: 'kb'; enlace?: string | null }
+
+/** F5: cita del índice común en NexusAssist (documentos, wiki, lecciones, cuaderno), con `n` y `enlace`. */
+export type CitaDelAsistente = Cita
 
 /** POST /ai/chat. */
 export type RespuestaDelAsistente = {
@@ -546,7 +495,37 @@ export type RespuestaDelAsistente = {
   latency_ms: number
   message_id: string | null
   sources: FuenteDeRespuesta[]
+  /** F5: citas del índice común (sin las de la KB, que van en `sources`); `[n]` del texto lleva a la cita n. */
+  citas?: CitaDelAsistente[]
   correction_applied: boolean
+  /** Solo con `context_type: "analitica"` (respondió el motor; docs/MOTOR_ANALITICO.md §13.1). */
+  analitica?: AnaliticaDelChat | null
+}
+
+/**
+ * `data.analitica` de `POST /ai/chat` con `context_type: "analitica"`
+ * (`respuesta_para_el_chat` de app/services/ai_chat/tool_execution/analitica.py). La conversación del
+ * motor es `conversacion_id` y se manda como `context_id` en el turno siguiente. El texto (con la
+ * línea de fuente) va en `message`. `metrica` y `motor` llegan como `{}` si no aplican.
+ */
+export type AnaliticaDelChat = {
+  tipo: 'respuesta' | 'aclaracion'
+  conversacion_id: string | null
+  pregunta_id: string | null
+  titulo?: string | null
+  columnas?: string[]
+  /** Como mucho 200 filas. */
+  filas?: unknown[][]
+  truncado?: boolean | null
+  /** Gráfico de F2 (`{tipo, x, y, z, titulo}`); lo valida `normalizarRespuesta`. */
+  grafico?: Record<string, unknown> | null
+  metrica?: { clave?: string; version?: string | null; estado?: string }
+  motor?: { motor?: string; motivo?: string; frescura?: string | null; en_directo?: boolean }
+  confianza?: Record<string, unknown> | null
+  recibo?: { id: string; firmado?: boolean } | null
+  avisos?: string[]
+  /** Solo con `tipo: "aclaracion"`. */
+  aclaracion?: { motivo?: string | null; preguntas: { texto: string; opciones?: string[] }[] } | null
 }
 
 /** POST /ai/texto. */
@@ -566,6 +545,8 @@ export type Conversacion = {
   id: string
   title: string | null
   context_type: string | null
+  /** Conversación del motor analítico cuando `context_type` es `analitica` (30-11-2026). */
+  context_id?: string | null
   messages: Array<{ id: string; role: 'user' | 'assistant' | 'tool'; content: string; created_at: string }>
 }
 
@@ -1034,6 +1015,3 @@ export type PanelDeCartera = {
     milestones: Array<{ id: string; title: string; due_date: string | null; is_completed: boolean }>
   }>
 }
-
-/** 23-11-2026: una conversación de Ask-the-Data (GET /analytics/ask/conversations). */
-export type ConversacionDeAsk = { id: string; title: string; updated_at: string | null; turns: number }

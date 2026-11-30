@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Check, CornerUpLeft, FastForward, HelpCircle, Pause, SkipForward, Users, X, Send } from 'lucide-react'
-import { Button, Modal, Select, Spinner, Tabs, Textarea } from '../ui'
+import { Button, Modal, PieDeModal, Select, Spinner, Tabs, Textarea, EmptyState } from '../ui'
 import { demandaApi, type DetalleDeDemanda, type FaseDeExpediente, type PasoDeExpediente } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -61,19 +61,19 @@ function DialogoDeDecision({ d, en, onClose }: { d: DetalleDeDemanda; en: Decisi
   return (
     <Modal open onClose={onClose} title={`${etiquetaDe(t, 'dec', en.decision)} · ${en.paso.name}`} subtitle={en.fase.name}>
       <div className="u-stack-16">
-        {esBypass && <div className="dem-aviso">{t('demanda.aviso_bypass')}{d.committee.reasons.length > 0 && `: ${d.committee.reasons.join('; ')}`}</div>}
+        {esBypass && <div className="ds-card ds-card--compacto dem-aviso">{t('demanda.aviso_bypass')}{d.committee.reasons.length > 0 && `: ${d.committee.reasons.join('; ')}`}</div>}
         {decisionConDestino(en.decision) && (
-          destinos.length === 0 ? <p className="plan-muted">{t('demanda.sin_destinos')}</p> : (
+          destinos.length === 0 ? <EmptyState compacto title={t('demanda.sin_destinos')} /> : (
             <Select label={t('demanda.devolver_a')} placeholder={false} value={destino} onChange={e => setDestino(e.target.value)} options={destinos.map(f => ({ value: f.key, label: f.name }))} />
           )
         )}
         <Textarea label={t('demanda.justificacion')} required={obligatoria} rows={4} value={justificacion}
           hint={obligatoria ? t('demanda.justificacion_obligatoria') : t('demanda.justificacion_opcional')}
           onChange={e => setJustificacion(e.target.value)} />
-        <div className="dem-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant={en.decision === 'reject' ? 'danger' : 'primary'} loading={decidir.isPending} disabled={falta} onClick={() => decidir.mutate()}>{etiquetaDe(t, 'dec', en.decision)}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -84,7 +84,7 @@ function LineaDeFases({ d, onDecidir }: { d: DetalleDeDemanda; onDecidir: (e: De
   return (
     <div className="dem-lineafases" role="list" aria-label={t('demanda.fases')}>
       {d.phases.map(f => (
-        <div key={f.key} role="listitem" className={`dem-fase dem-fase--${f.status}`}>
+        <div key={f.key} role="listitem" className={`ds-card ds-card--compacto dem-fase dem-fase--${f.status}`}>
           <div className="dem-fase__nombre">{f.name}</div>
           <div className="dem-fase__meta">{etiquetaDe(t, 'fase_estado', f.status)} · {etiquetaDe(t, 'kind', f.kind)}</div>
           {f.sla_due_at && f.status === 'current' && <div className="dem-fase__meta">{t('demanda.vence')}: {fmtDateTime(f.sla_due_at)}</div>}
@@ -101,7 +101,7 @@ function LineaDeFases({ d, onDecidir }: { d: DetalleDeDemanda; onDecidir: (e: De
               {p.can_decide && p.decisions.length > 0 && (
                 <div className="dem-paso__acciones">
                   {p.decisions.map(dec => (
-                    <Button key={dec} size="xs" variant={VARIANTE[dec] ?? 'subtle'} icon={ICONO_DECISION[dec]} onClick={() => onDecidir({ fase: f, paso: p, decision: dec })}>
+                    <Button key={dec} size="sm" variant={VARIANTE[dec] ?? 'subtle'} icon={ICONO_DECISION[dec]} onClick={() => onDecidir({ fase: f, paso: p, decision: dec })}>
                       {etiquetaDe(t, 'dec', dec)}
                     </Button>
                   ))}
@@ -137,14 +137,14 @@ export default function DetalleDemanda({ id, onVolver }: { id: string; onVolver:
     onError: (e: unknown) => toast.error(extractErr(e, t('demanda.error'))),
   })
   if (isLoading) return <Spinner />
-  if (isError || !d) return <div className="u-stack-16"><Button variant="subtle" icon={<ArrowLeft size={13} />} onClick={onVolver}>{t('demanda.volver')}</Button><p className="plan-muted">{t('demanda.error')}</p></div>
+  if (isError || !d) return <div className="u-stack-16"><Button variant="subtle" icon={<ArrowLeft />} onClick={onVolver}>{t('demanda.volver')}</Button><p className="plan-muted">{t('demanda.error')}</p></div>
   const items = PESTANAS.map(p => ({
     id: p, label: t(`demanda.tab_${p}`),
     count: p === 'documentos' ? d.documents.length : p === 'comentarios' ? d.comments.length : p === 'historial' ? d.transitions.length : undefined,
   }))
   return (
     <div className="u-stack-16">
-      <div><Button variant="subtle" icon={<ArrowLeft size={13} />} onClick={onVolver}>{t('demanda.volver')}</Button></div>
+      <div><Button variant="subtle" icon={<ArrowLeft />} onClick={onVolver}>{t('demanda.volver')}</Button></div>
       <div className="ds-card u-stack-12">
         <div className="dem-cabecera">
           <div className="dem-cabecera__titulo">
@@ -161,10 +161,10 @@ export default function DetalleDemanda({ id, onVolver }: { id: string; onVolver:
             {d.current_phase_name && <span className="plan-muted">{t('demanda.fase_actual')}: {d.current_phase_name}</span>}
             {d.sla_due_at && <span className="plan-muted">{t('demanda.vence')}: {fmtDateTime(d.sla_due_at)}</span>}
             {d.actions.can_withdraw && <Button variant="danger" size="sm" onClick={async () => { const m = await pedirTexto({ message: t('demanda.motivo_retirada') }); if (m !== null) retirar.mutate(m.trim()) }}>{t('demanda.retirar')}</Button>}
-            {d.actions.can_submit && <Button icon={<Send size={13} />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('demanda.enviar')}</Button>}
+            {d.actions.can_submit && <Button icon={<Send />} loading={enviar.isPending} onClick={() => enviar.mutate()}>{t('demanda.enviar')}</Button>}
           </div>
         </div>
-        {d.status === 'pending_info' && <div className="dem-aviso">{t('demanda.pendiente_info_aviso')}</div>}
+        {d.status === 'pending_info' && <div className="ds-card ds-card--compacto dem-aviso">{t('demanda.pendiente_info_aviso')}</div>}
         {d.metrics && (d.metrics.effective_hours != null || d.metrics.paused_hours != null) && (
           <span className="plan-muted">
             {t('demanda.horas_efectivas')}: {d.metrics.effective_hours ?? '—'} · {t('demanda.horas_pausadas')}: {d.metrics.paused_hours ?? '—'}

@@ -82,14 +82,14 @@ export default function EvolucionDelMargen() {
         {elegido && (
           <div className="prof-evo__filtro" role="status">
             <span>{t(por === 'proyecto' ? 'rentabilidad_ui.evo_filtrado_proyecto' : 'rentabilidad_ui.evo_filtrado_cliente', { nombre: nombreDeFila(elegido) })}</span>
-            <Button size="xs" variant="secondary" icon={<X size={12} />} onClick={() => setElegido(null)}>{t('rentabilidad_ui.evo_quitar_filtro')}</Button>
+            <Button size="sm" variant="secondary" icon={<X />} onClick={() => setElegido(null)}>{t('rentabilidad_ui.evo_quitar_filtro')}</Button>
           </div>
         )}
 
         {serie.isLoading ? <Spinner /> : serie.isError ? (
-          <EmptyState icon={<BarChart3 size={28} />} title={textoDeError(serie.error)} />
+          <EmptyState icon={<BarChart3 />} title={textoDeError(serie.error)} />
         ) : !hayDatos ? (
-          <EmptyState icon={<BarChart3 size={28} />} title={t('rentabilidad_ui.evo_vacio')} description={t('rentabilidad_ui.evo_vacio_desc')} />
+          <EmptyState icon={<BarChart3 />} title={t('rentabilidad_ui.evo_vacio')} description={t('rentabilidad_ui.evo_vacio_desc')} />
         ) : (
           <>
             <div className="ds-grid-stats">
@@ -124,12 +124,12 @@ export default function EvolucionDelMargen() {
         <div className="prof-seccion__cabecera">
           <h4 className="prof-seccion__titulo">{t('rentabilidad_ui.evo_desglose')}</h4>
           <Segmentado aria-label={t('rentabilidad_ui.evo_desglose')} valor={por} onChange={cambiarPor} opciones={[
-            { valor: 'proyecto', etiqueta: t('rentabilidad_ui.evo_por_proyecto'), icon: <FolderOpen size={13} /> },
-            { valor: 'cliente', etiqueta: t('rentabilidad_ui.evo_por_cliente'), icon: <Users size={13} /> },
+            { valor: 'proyecto', etiqueta: t('rentabilidad_ui.evo_por_proyecto'), icon: <FolderOpen size={14} /> },
+            { valor: 'cliente', etiqueta: t('rentabilidad_ui.evo_por_cliente'), icon: <Users size={14} /> },
           ]} />
         </div>
         {desglose.isError ? (
-          <EmptyState icon={<BarChart3 size={28} />} title={textoDeError(desglose.error)} />
+          <EmptyState icon={<BarChart3 />} title={textoDeError(desglose.error)} />
         ) : (
           <Tabla<DesgloseDeMargen>
             etiqueta={t('rentabilidad_ui.evo_desglose')}
@@ -141,7 +141,7 @@ export default function EvolucionDelMargen() {
             claveDeFila={(f, i) => f.id ?? `sin-${i}`}
             filaActiva={elegido ? (elegido.id ?? null) : null}
             onFila={f => { if (f.id) setElegido(elegido?.id === f.id ? null : f) }}
-            vacio={{ icono: <BarChart3 size={24} />, titulo: t('rentabilidad_ui.evo_vacio') }}
+            vacio={{ icono: <BarChart3 />, titulo: t('rentabilidad_ui.evo_vacio') }}
           />
         )}
         <p className="prof-nota">{t('rentabilidad_ui.evo_nota')}</p>

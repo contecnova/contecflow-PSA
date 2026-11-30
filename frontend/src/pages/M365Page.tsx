@@ -41,7 +41,7 @@ function EstadoConexion({ ok, label }: { ok?: boolean; label: string }) {
 function Aviso({ tipo, children }: { tipo: 'ok' | 'error'; children: ReactNode }) {
   return (
     <div className={`m365-aviso m365-aviso--${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>
-      {tipo === 'ok' ? <CheckCircle2 size={15} aria-hidden /> : <AlertTriangle size={15} aria-hidden />}
+      {tipo === 'ok' ? <CheckCircle2 size={16} aria-hidden /> : <AlertTriangle size={16} aria-hidden />}
       <span>{children}</span>
     </div>
   )
@@ -94,7 +94,7 @@ function CalendarTab() {
             <Input label={t('m365.upn_del_usuario_usuario_empresa_com')} value={upn}
               onChange={e => setUpn(e.target.value)} placeholder={t('pagina_m365.usuario_empresa_com')} />
             <Input label={t('m365.dias')} type="number" value={days} onChange={e => setDays(Number(e.target.value))} />
-            <Button icon={<RefreshCw size={14} />} onClick={pullCalendar} disabled={!upn} loading={syncLoading}>
+            <Button icon={<RefreshCw />} onClick={pullCalendar} disabled={!upn} loading={syncLoading}>
               {syncLoading ? t('pagina_m365.sincronizando') : t('pagina_m365.pull_eventos')}
             </Button>
           </div>
@@ -103,7 +103,7 @@ function CalendarTab() {
               <Aviso tipo="ok">{synced.pulled} {t('pagina_m365.evento_s_encontrados')}</Aviso>
               <ul className="m365-eventos">
                 {(synced.events || []).map((ev, i) => (
-                  <li key={i} className="m365-evento">
+                  <li key={i} className="ds-card ds-card--compacto m365-evento">
                     <span className="m365-evento__asunto">{ev.subject}</span>
                     <span className="m365-evento__cuando">{fechaHora(ev.start?.dateTime)} – {fechaHora(ev.end?.dateTime)}</span>
                   </li>
@@ -121,7 +121,7 @@ function CalendarTab() {
             <Input label={t('pagina_m365.calendario_destino_upn')} value={msUpn}
               onChange={e => setMsUpn(e.target.value)} placeholder={t('pagina_m365.usuario_empresa_com')} />
             <Input label={t('m365.dias')} type="number" value={msDays} onChange={e => setMsDays(Number(e.target.value))} />
-            <Button icon={<Send size={14} />} onClick={pushMilestones} disabled={!msUpn} loading={msLoading}>
+            <Button icon={<Send />} onClick={pushMilestones} disabled={!msUpn} loading={msLoading}>
               {msLoading ? t('pagina_m365.creando_eventos') : t('pagina_m365.push_milestones')}
             </Button>
           </div>
@@ -184,7 +184,7 @@ function TeamsTab() {
               </div>
             </div>
             <div>
-              <Button icon={<Send size={14} />} onClick={sendNotif} disabled={!title || !text} loading={sending}>
+              <Button icon={<Send />} onClick={sendNotif} disabled={!title || !text} loading={sending}>
                 {sending ? t('pagina_m365.enviando') : t('pagina_m365.enviar_a_teams')}
               </Button>
             </div>
@@ -247,7 +247,7 @@ function ConfigTab({ status }: { status?: EstadoM365 | null }) {
                 <div className="u-stack-6 u-min0">
                   <span className="m365-paso__titulo">{s.title}</span>
                   <span className="m365-paso__desc">{s.desc}</span>
-                  {s.code && <pre className="ds-codigo m365-codigo">{s.code}</pre>}
+                  {s.code && <pre className="ds-codigo ds-card ds-card--compacto m365-codigo">{s.code}</pre>}
                 </div>
               </li>
             ))}
@@ -292,7 +292,7 @@ export default function M365Page() {
   return (
     <PageShell>
       <PageHeader
-        icon={<LayoutGrid size={18} />}
+        icon={<LayoutGrid />}
         title={t('pagina_m365.microsoft_365')}
         subtitle={t('pagina_m365.integracion_con_graph_api_y_microsoft')}
       />

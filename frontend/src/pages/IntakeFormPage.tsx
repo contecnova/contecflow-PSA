@@ -10,7 +10,7 @@ import { CheckCircle2 } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { apiPublica } from '../services/api/clienteBase'
 import './IntakeFormPage.css'
-import { Pulsable, Select, Textarea, Input } from '../components/ui'
+import { Pulsable, Select, Textarea, Input, Cargando } from '../components/ui'
 import { extractErr } from '../utils/helpers'
 
 // axios directo y no el cliente de la app: formulario público, sin sesión que
@@ -72,7 +72,7 @@ export default function IntakeFormPage(): JSX.Element {
   if (isLoading) return (
     <div style={pageStyle}>
       <div style={cardStyle}>
-        <p className="intake-text">{t('intake_form.loading_message')}</p>
+        <Cargando texto={t('intake_form.loading_message')} />
       </div>
     </div>
   )
@@ -89,7 +89,7 @@ export default function IntakeFormPage(): JSX.Element {
   if (submitted) return (
     <div style={pageStyle}>
       <div style={cardStyle}>
-        <div className="intake-box"><CheckCircle2 size={48} aria-hidden /></div>
+        <div className="intake-box"><CheckCircle2 size={40} aria-hidden /></div>
         <h2 className="intake-title-2">
           {t('intake_form.success_title')}
         </h2>

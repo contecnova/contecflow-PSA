@@ -1,4 +1,4 @@
-"""Reserva de documentos para editar: check-out / check-in (revisión 2026-11, lo que contecmind tenía).
+"""Reserva de documentos para editar: check-out / check-in (revisión 2026-11, lo que traía el producto de origen).
 
 Mientras una persona tiene un documento reservado, nadie más puede subir una
 versión nueva, cambiar sus datos, archivarlo ni guardar la edición

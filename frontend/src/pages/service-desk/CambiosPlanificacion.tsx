@@ -69,19 +69,19 @@ export function CalendarioCambios({ onOpen }: { onOpen: (id: string) => void }) 
       </div>
       {isLoading ? <Spinner /> : <>
         {(data?.blackouts ?? []).map(b => (
-          <div className="cambplan-aviso cambplan-aviso--danger" key={b.id} role="note">
+          <div className="ds-card ds-card--compacto cambplan-aviso cambplan-aviso--danger" key={b.id} role="note">
             <Snowflake size={14} aria-hidden className="cambplan-aviso__icono" />
             <span><strong>{b.name}</strong> · {fecha(b.start_at)} → {fecha(b.end_at)}</span>
           </div>
         ))}
         {(data?.releases ?? []).map(r => (
-          <div key={r.id} className="cambplan-aviso">
+          <div key={r.id} className="ds-card ds-card--compacto cambplan-aviso">
             <Package size={14} aria-hidden className="cambplan-aviso__icono cambplan-aviso__icono--accent" />
             <span><strong>{r.name}{r.version ? ` ${r.version}` : ''}</strong> · {fecha(r.planned_date)}</span>
             <StatusBadge kind={KIND_VERSION[r.status] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_rel_${r.status}`)}</StatusBadge>
           </div>
         ))}
-        {dias.length === 0 ? <EmptyState icon={<CalendarDays size={28} />} title={t('sd_cfg.chg_empty_month')} /> : dias.map(([dia, cambios]) => (
+        {dias.length === 0 ? <EmptyState icon={<CalendarDays />} title={t('sd_cfg.chg_empty_month')} /> : dias.map(([dia, cambios]) => (
           <div key={dia}>
             <div className="cambplan-ls2">{formateadorDeFecha(FORMATO_DIA).format(new Date(dia))}</div>
             <div className="ds-card cambplan-box-3">
@@ -94,10 +94,10 @@ export function CalendarioCambios({ onOpen }: { onOpen: (id: string) => void }) 
                   <span className="cambplan-txt-1">{c.number}</span>
                   <span className="cambplan-box-5">{c.title}</span>
                   <StatusBadge caps={false}>{etiquetaSd('chg_st', c.status)}</StatusBadge>
-                  {c.in_blackout && <StatusBadge kind="danger" caps={false}><Snowflake size={11} aria-hidden /> {t('sd_cfg.chg_in_blackout')}</StatusBadge>}
+                  {c.in_blackout && <StatusBadge kind="danger" caps={false}><Snowflake size={12} aria-hidden /> {t('sd_cfg.chg_in_blackout')}</StatusBadge>}
                   {c.conflicts.length > 0 && (
                     <StatusBadge kind="warning" caps={false}>
-                      <AlertTriangle size={11} aria-hidden /> {t('sd_cfg.chg_conflict', { list: c.conflicts.map(x => `${x.number} (${x.cis.join(', ')})`).join(' · ') })}
+                      <AlertTriangle size={12} aria-hidden /> {t('sd_cfg.chg_conflict', { list: c.conflicts.map(x => `${x.number} (${x.cis.join(', ')})`).join(' · ') })}
                     </StatusBadge>
                   )}
                 </Pulsable>
@@ -126,21 +126,21 @@ export function Congelaciones() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const borrar = useMutation({ mutationFn: (id: string) => sdChangePlanningApi.deleteBlackout(id), onSuccess: refrescar })
-  const nueva = <Button icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_blackout_new')}</Button>
+  const nueva = <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_blackout_new')}</Button>
   return (
     <div className="u-stack-14">
       <div className="cambplan-row-1">
         <div className="u-text2-sm">{t('sd_cfg.chg_blackout_help')}</div>
         {nueva}
       </div>
-      {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Snowflake size={28} />} title={t('sd_cfg.chg_blackout_empty')} description={t('changemanagement.congelaciones_vacio_desc')} action={nueva} /> : (
+      {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Snowflake />} title={t('sd_cfg.chg_blackout_empty')} description={t('changemanagement.congelaciones_vacio_desc')} action={nueva} /> : (
         <div className="ds-card cambplan-box-3">
           {filas.map(b => (
             <div className="cambplan-row-5" key={b.id}>
               <strong className="cambplan-box-6">{b.name}</strong>
               <span className="u-text2-sm">{fecha(b.start_at)} → {fecha(b.end_at)}</span>
-              <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditando(b)}>{t('common.edit')}</Button>
-              <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(b.id), danger: true })}>{t('common.delete')}</Button>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(b)}>{t('common.edit')}</Button>
+              <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(b.id), danger: true })}>{t('common.delete')}</Button>
             </div>
           ))}
         </div>
@@ -194,18 +194,18 @@ export function Versiones({ onOpen }: { onOpen: (id: string) => void }) {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const borrar = useMutation({ mutationFn: (id: string) => sdChangePlanningApi.deleteRelease(id), onSuccess: refrescar })
-  const nueva = <Button icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_release_new')}</Button>
+  const nueva = <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_release_new')}</Button>
   return (
     <div className="u-stack-14">
       {filas.length > 0 && <div className="u-row-end">{nueva}</div>}
-      {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Package size={28} />} title={t('sd_cfg.chg_release_empty')} description={t('changemanagement.versiones_vacio_desc')} action={nueva} /> : filas.map(r => (
-        <div key={r.id} className="ds-card cambplan-stack-1">
+      {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Package />} title={t('sd_cfg.chg_release_empty')} description={t('changemanagement.versiones_vacio_desc')} action={nueva} /> : filas.map(r => (
+        <div key={r.id} className="ds-card ds-card--compacto cambplan-stack-1">
           <div className="cambplan-row-2">
             <strong className="cambplan-version-nombre">{r.name}{r.version ? ` · ${r.version}` : ''}</strong>
             <StatusBadge kind={KIND_VERSION[r.status] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_rel_${r.status}`)}</StatusBadge>
             <span className="u-text2-sm">{fmtDateTime(r.planned_date)}</span>
-            <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
-            <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(r.id), danger: true })}>{t('common.delete')}</Button>
+            <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
+            <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(r.id), danger: true })}>{t('common.delete')}</Button>
           </div>
           <div className="u-wrap-6">
             {(r.changes ?? []).length === 0 ? <span className="u-text2-sm">{t('sd_cfg.chg_no_changes')}</span>
@@ -278,7 +278,7 @@ export function PanelCab({ changeId }: { changeId: string | number }) {
   const mio = cab.votes.find(v => v.user_id === user?.id)
   const puedeVotar = mio?.decision === 'pending' && (cab.status === 'requester' || cab.status === 'cab')
   return (
-    <div className="ds-card cambplan-stack-2">
+    <div className="ds-card ds-card--compacto cambplan-stack-2">
       <div className="cambplan-ls3">{t('sd_cfg.chg_cab')}{cab.quorum ? ` · ${t('sd_cfg.chg_cab_quorum', { n: cab.quorum })}` : ''}</div>
       {cab.meeting && <div className="u-text2-sm">{t('sd_cfg.chg_meeting', { when: fecha(cab.meeting.scheduled_at) })}</div>}
       {cab.votes.map(v => (

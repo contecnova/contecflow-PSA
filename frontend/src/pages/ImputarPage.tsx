@@ -69,7 +69,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, t }:
         {/* Item #48: badge global de anomalías detectadas en los últimos 30 días.
             Click → abre drawer con detalle de high_hours/gaps/closed_project. */}
         {hasAnyAnomaly && (
-          <Button size="sm" variant="secondary" icon={<AlertTriangle size={14} />} onClick={onOpenDrawer}
+          <Button size="sm" variant="secondary" icon={<AlertTriangle />} onClick={onOpenDrawer}
             title={traducir('imputar.ver_anomalias_detectadas_en_tus_imputaciones')}>
             {traducir('imputar.anomalias_detectadas')}
           </Button>
@@ -155,7 +155,6 @@ function AnomaliesDrawer({ open, onClose, anomaliesData }: AnomaliesDrawerProps)
       onClose={onClose}
       ariaLabel={traducir('imputar.anomalias_en_imputaciones')}
       variant="borde"
-      width={420}
       zIndex={1000}
       backdrop="var(--overlay-soft)"
       className="imputar-page-e2"
@@ -172,9 +171,9 @@ function AnomaliesDrawer({ open, onClose, anomaliesData }: AnomaliesDrawerProps)
           {t('pagina_imput.periodo_resumen', { desde: anomaliesData?.period?.from ? fmtDate(anomaliesData.period.from) : '', hasta: anomaliesData?.period?.to ? fmtDate(anomaliesData.period.to) : '', n: anomaliesData?.total_entries ?? 0 })}
         </div>
         {items.length === 0 ? (
-          <EmptyState icon={<CheckCircle2 size={28} />} title={traducir('imputar.sin_anomalias_detectadas')} />
+          <EmptyState icon={<CheckCircle2 />} title={traducir('imputar.sin_anomalias_detectadas')} />
         ) : items.map((a: Anomaly, idx: number) => (
-          <div key={idx} className="imput-card">
+          <div key={idx} className="ds-card ds-card--compacto">
             <div className="imput-box-4">
               {a.type === 'high_hours' ? <CalendarClock size={14} aria-hidden /> : a.type === 'gap' ? <TrendingDown size={14} aria-hidden /> : <FolderX size={14} aria-hidden />}
               {a.type === 'high_hours'
@@ -529,7 +528,7 @@ export default function ImputarPage(): JSX.Element {
             onClick={handleSubmit}
             disabled={!canSubmit || (!!duplicateError && !forceDuplicate)}
             loading={isPending}
-            icon={saved ? <Check size={16} /> : <Clock size={16} />}
+            icon={saved ? <Check /> : <Clock />}
           >
             {saved ? t('imputa_page.saved') : isPending ? t('imputa_page.saving') : navigator.onLine ? t('imputa_page.submit') : t('imputa_page.submit_offline')}
           </Button>
@@ -590,10 +589,10 @@ export default function ImputarPage(): JSX.Element {
                     <span className="imput-label-14">{imp.hours}h</span>
                     <IconButton variante="caja"
                       onClick={() => { setEditingId(imp.id); setEditForm({ hours: imp.hours, description: imp.description || '', is_billable: imp.is_billable ?? false }) }}
-                      ariaLabel={t('imputa_page.edit_aria')}><Pencil size={14} /></IconButton>
+                      ariaLabel={t('imputa_page.edit_aria')}><Pencil /></IconButton>
                     <IconButton variante="caja" tono="peligro"
                       onClick={() => { openConfirmGlobal({ message: t('imputa_page.confirm_delete'), onConfirm: () => deleteImp(imp.id), danger: true }) }}
-                      ariaLabel={t('imputa_page.delete_aria')}><Trash2 size={14} /></IconButton>
+                      ariaLabel={t('imputa_page.delete_aria')}><Trash2 /></IconButton>
                   </div>
                 </div>
               )}

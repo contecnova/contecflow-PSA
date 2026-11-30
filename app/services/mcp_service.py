@@ -1,6 +1,6 @@
 """Servidor MCP: herramientas de Contecflow para agentes externos y de código, con gobierno.
 
-Revisión 2026-11 (lo que contecintelligence ya tenía): un agente externo
+Revisión 2026-11 (buena práctica): un agente externo
 —Claude, un copiloto propio, otro producto— se conecta por MCP (JSON-RPC 2.0
 sobre HTTP) y usa las herramientas de NexusAgent (`AGENT_TOOLS`), ejecutadas
 como el dueño de la credencial: ve lo que él ve y nada más.
@@ -13,7 +13,7 @@ la MISMA capacidad que su ruta REST y pasa por el módulo del rol, la matriz
 GRC, el ABAC y el aislamiento por empresa. Las del asistente, además, piden
 `ia.usar` (antes era la puerta del endpoint, que ahora es `mcp.usar`).
 
-Sin SDK, como en contecintelligence: `initialize`, `ping`, `tools/list`
+Sin SDK: `initialize`, `ping`, `tools/list`
 (paginado con `cursor`), `tools/call`; `resources/list`,
 `resources/templates/list` y `prompts/list` vacíos. Un despacho que se prueba
 sin HTTP. El transporte (Streamable HTTP, una respuesta JSON por POST) y las
@@ -68,8 +68,16 @@ ALCANCES_DE_ESCRITURA = frozenset({"write", "admin", "mcp:write"})
 
 
 def _herramientas() -> list[dict]:
+    """Las del asistente que se ofrecen por MCP. F4 del motor analítico (29-11-2026): sin las
+    tres del motor (`consultar_metrica`, `preguntar_datos`, `explicar_cambio`), que auditan con
+    canal `nexus`; por MCP están sus equivalentes con canal `mcp` (`mcp_herramientas`)."""
+    from app.services.ai_chat.tool_execution.analitica import HERRAMIENTAS_DEL_MOTOR
+    from app.services.ai_chat.tool_execution.documentos import HERRAMIENTAS_DE_DOCUMENTOS
     from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
-    return AGENT_TOOLS
+    # F2 del gestor documental (30-11-2026): tampoco las de documentos (canal `nexus`); por MCP van
+    # `search_documents` y `ask_documents` (`mcp_herramientas`, canal `mcp`).
+    fuera = HERRAMIENTAS_DEL_MOTOR | HERRAMIENTAS_DE_DOCUMENTOS
+    return [h for h in AGENT_TOOLS if h["name"] not in fuera]
 
 
 def _clasificar() -> None:

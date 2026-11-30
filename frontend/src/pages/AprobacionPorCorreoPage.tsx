@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { aprobacionPorCorreoApi } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
-import { Button, Textarea } from '../components/ui'
+import { Button, Textarea, Cargando } from '../components/ui'
 import { extractErr } from '../utils/helpers'
 import { Check, X } from 'lucide-react'
 import './AprobacionPorCorreoPage.css'
@@ -42,7 +42,7 @@ export default function AprobacionPorCorreoPage() {
   }
 
   return (
-    <main className="apc-box">
+    <main className="ds-card apc-box">
       <h1 className="apc-title">{t('aprob_correo.titulo')}</h1>
       {hecho ? <p role="status">{hecho}</p> : resumen ? (
         <>
@@ -52,11 +52,11 @@ export default function AprobacionPorCorreoPage() {
           </p>
           <Textarea label={t('aprob_correo.nota')} id="nota" rows={3} value={nota} onChange={e => setNota(e.target.value)} />
           <div className="u-row-10">
-            <Button icon={<Check size={14} />} disabled={enviando} onClick={() => { void decidir('approved') }}>{t('aprob_correo.aprobar')}</Button>
-            <Button variant="secondary" icon={<X size={14} />} disabled={enviando} onClick={() => { void decidir('rejected') }}>{t('aprob_correo.rechazar')}</Button>
+            <Button icon={<Check />} disabled={enviando} onClick={() => { void decidir('approved') }}>{t('aprob_correo.aprobar')}</Button>
+            <Button variant="secondary" icon={<X />} disabled={enviando} onClick={() => { void decidir('rejected') }}>{t('aprob_correo.rechazar')}</Button>
           </div>
         </>
-      ) : !error && <p role="status">{t('aprob_correo.cargando')}</p>}
+      ) : !error && <Cargando texto={t('aprob_correo.cargando')} />}
       {error && <p role="alert" className="apc-error">{error}</p>}
     </main>
   )

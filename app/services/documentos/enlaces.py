@@ -1,0 +1,149 @@
+"""Enlaces documento ↔ ficha (D13): la ÚNICA forma de unir un documento con una ficha.
+
+Manual: docs/DOCUMENTOS.md §9. F4 (30-11-2026, migración 226): se retiraron las 5 FK de
+`documents` (`project_id`, `client_id`, `milestone_id`, `task_id`, `ticket_id`); lo que quedaba en
+ellas pasó aquí. Las lecturas por ficha (`/by-project`, `/by-task`, `/by-ticket`, la carpeta del
+cliente, el permiso implícito del proyecto) van por esta tabla (`de_la_ficha`).
+
+F5 (30-11-2026, §27.6): se retiraron los atributos de compatibilidad del modelo
+(`Document.project_id`, …). Crear: `asegurar`/`asegurar_fichas`; leer: `ficha_de`/`fichas_de`;
+consultar: `de_la_ficha`. La API sigue aceptando y devolviendo los nombres antiguos
+(`FK_A_ENTIDAD`), convertidos aquí.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from app.core.codigos_de_error import error
+from app.services.documentos.comun import RECURSO, auditar
+
+#: Entidades que se pueden enlazar: entidad -> (módulo, clase). Se comprueba que la ficha existe
+#: en la empresa (la sesión filtra por empresa).
+ENTIDADES = {
+    "project": ("app.models.project", "Project"),
+    "client": ("app.models.clients", "Client"),
+    "milestone": ("app.models.financial", "ProjectMilestone"),
+    "task": ("app.models.task", "Task"),
+    "ticket": ("app.models.service_desk.tickets", "Ticket"),
+    "contract": ("app.models.pipeline", "Contract"),
+    "lesson": ("app.models.lecciones", "Leccion"),
+    "expense": ("app.models.expenses", "Expense"),
+    "budget": ("app.models.mfa", "Budget"),
+    "kb_article": ("app.models.service_desk.knowledge", "KBArticle"),
+}
+
+#: Nombres antiguos (las FK retiradas en F4) -> entidad del enlace.
+FK_A_ENTIDAD = {"project_id": "project", "client_id": "client", "milestone_id": "milestone",
+                "task_id": "task", "ticket_id": "ticket"}
+
+
+def de_la_ficha(entidad: str, entidad_id: str):
+    """Predicado SQL sobre `Document`: está enlazado con esa ficha (lecturas por ficha, D13)."""
+    from sqlalchemy import select
+    from app.models.documents import Document, DocumentoEnlace
+    return Document.id.in_(select(DocumentoEnlace.documento_id).where(
+        DocumentoEnlace.entidad == entidad, DocumentoEnlace.entidad_id == entidad_id,
+        DocumentoEnlace.organization_id == Document.organization_id))
+
+
+def _modelo(entidad: str):
+    import importlib
+    if entidad not in ENTIDADES:
+        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
+    modulo, clase = ENTIDADES[entidad]
+    try:
+        return getattr(importlib.import_module(modulo), clase)
+    except (ImportError, AttributeError):
+        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
+
+
+#: Nombre de la entidad en los errores (`no_encontrado`, `que=`), ya traducido en la interfaz.
+QUE = {"project": "proyecto", "client": "cliente", "milestone": "hito", "task": "tarea", "ticket": "ticket",
+       "contract": "contrato", "lesson": "leccion", "expense": "gasto", "budget": "presupuesto",
+       "kb_article": "articulo"}
+
+
+def validar_ficha(db, entidad: str, entidad_id: str) -> None:
+    M = _modelo(entidad)
+    if db.query(M.id).filter(M.id == entidad_id).first() is None:
+        raise error(404, "no_encontrado", que=QUE.get(entidad, entidad))
+
+
+def asegurar(db, doc, entidad: str, entidad_id: str, usuario=None):
+    """El enlace (lo crea si falta). No audita: lo usa el alta del documento, ya auditada.
+
+    El enlace es SIEMPRE de la empresa del documento (si aún no la tiene, se guarda antes para que
+    la sesión la selle) y entra en `doc.enlaces`, así que se lee al momento (`ficha_de`)."""
+    from app.models.documents import DocumentoEnlace
+    if entidad not in ENTIDADES:
+        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
+    entidad_id = str(entidad_id)
+    for e in list(doc.enlaces or []):
+        if e.entidad == entidad and e.entidad_id == entidad_id:
+            return e
+    if doc.id is not None:
+        fila = (db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id,
+                                                 DocumentoEnlace.entidad == entidad,
+                                                 DocumentoEnlace.entidad_id == entidad_id).first())
+        if fila is not None:
+            return fila
+    if not doc.organization_id:
+        db.flush()
+    fila = DocumentoEnlace(organization_id=doc.organization_id, entidad=entidad, entidad_id=entidad_id,
+                           created_by=getattr(usuario, "id", None))
+    doc.enlaces.append(fila)        # documento_id lo pone la relación al guardar
+    return fila
+
+
+def asegurar_fichas(db, doc, usuario=None, **ids) -> None:
+    """Los enlaces de los nombres antiguos (`project_id=…`, `client_id=…`, …) que traigan valor."""
+    for campo, valor in ids.items():
+        if campo not in FK_A_ENTIDAD:
+            raise error(422, "documentos_entidad_no_valida", entidad=campo, validas=sorted(FK_A_ENTIDAD))
+        if valor:
+            asegurar(db, doc, FK_A_ENTIDAD[campo], valor, usuario)
+
+
+def ficha_de(doc, entidad: str) -> Optional[str]:
+    """El id de la ficha de esa clase enlazada con el documento (la del enlace más antiguo)."""
+    enlaces = [e for e in (getattr(doc, "enlaces", None) or []) if e.entidad == entidad]
+    if not enlaces:
+        return None
+    return sorted(enlaces, key=lambda e: (e.created_at is None, str(e.created_at or "")))[0].entidad_id
+
+
+def fichas_de(doc) -> dict:
+    """{nombre antiguo: id} de las 5 fichas de siempre (lo que devuelve la API, D13)."""
+    return {campo: ficha_de(doc, entidad) for campo, entidad in FK_A_ENTIDAD.items()}
+
+
+def listar(db, doc) -> list[dict]:
+    from app.models.documents import DocumentoEnlace
+    return [{"id": e.id, "entidad": e.entidad, "entidad_id": e.entidad_id,
+             "created_at": e.created_at.isoformat() if e.created_at else None}
+            for e in db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id)]
+
+
+def enlazar(db, usuario, doc, entidad: str, entidad_id: str) -> dict:
+    from app.models.documents import DocumentoEnlace
+    validar_ficha(db, entidad, entidad_id)
+    if db.query(DocumentoEnlace.id).filter(DocumentoEnlace.documento_id == doc.id, DocumentoEnlace.entidad == entidad,
+                                           DocumentoEnlace.entidad_id == entidad_id).first() is not None:
+        raise error(409, "documento_enlace_ya_existe")
+    e = asegurar(db, doc, entidad, entidad_id, usuario)
+    db.flush()
+    auditar(db, usuario, "LINK", RECURSO, doc.id, doc.title, despues={"entidad": entidad, "entidad_id": entidad_id})
+    db.commit()
+    return {"id": e.id, "entidad": entidad, "entidad_id": entidad_id}
+
+
+def desenlazar(db, usuario, doc, enlace_id: str) -> None:
+    from app.models.documents import DocumentoEnlace
+    e = db.query(DocumentoEnlace).filter(DocumentoEnlace.id == enlace_id, DocumentoEnlace.documento_id == doc.id).first()
+    if e is None:
+        raise error(404, "no_encontrado", que="enlace")
+    auditar(db, usuario, "UNLINK", RECURSO, doc.id, doc.title, antes={"entidad": e.entidad, "entidad_id": e.entidad_id})
+    if e in (doc.enlaces or []):
+        doc.enlaces.remove(e)
+    db.delete(e)
+    db.commit()

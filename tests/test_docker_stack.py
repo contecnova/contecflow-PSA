@@ -113,7 +113,7 @@ def test_las_variables_criticas_usan_fallo_temprano(variable):
 def test_los_datos_irremplazables_estan_en_volumenes_externos(compose):
     """`external: true` hace que `docker compose down -v` no los borre.
 
-    Es la lección del incidente de contecmind: un `down -v` recreó los volúmenes
+    Es la lección del incidente del gestor documental externo (retirado): un `down -v` recreó los volúmenes
     y se perdieron los metadatos y el índice de golpe.
     """
     volumenes = compose.get("volumes", {})

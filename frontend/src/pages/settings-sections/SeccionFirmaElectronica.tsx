@@ -71,14 +71,14 @@ function ProviderCard({ provider, config, form, onChange, onSave, isSaving }: Pr
     onSave(provider)
   }
   return (
-    <div className={`set-provider${isConfigured ? ' set-provider--ok' : ''}`}>
+    <div className={`ds-card set-provider${isConfigured ? ' set-provider--ok' : ''}`}>
       <div className="u-row-between u-mb-14">
         <div className="u-row-center-8">
           <span className="set-provider-icon" aria-hidden="true">{provider.icon}</span>
           <span className="u-md-700">{provider.label}</span>
         </div>
         <span className={`set-status${isConfigured ? ' set-status--ok' : ''}`}>
-          {isConfigured ? <><CheckCircle2 size={13} aria-hidden /> {t('settings_sections.configurado')}</> : t('settings_sections.no_configurado')}
+          {isConfigured ? <><CheckCircle2 size={14} aria-hidden /> {t('settings_sections.configurado')}</> : t('settings_sections.no_configurado')}
         </span>
       </div>
 
@@ -147,7 +147,7 @@ export function ESignSettingsSection() {
         <Spinner />
       ) : (
         <>
-          <div className="set-note">
+          <div className="ds-card ds-card--inset set-note">
             <div className="set-note-title">{t('settings_sections.modo_manual')}</div>
             <div className="u-text2-sm">
               {t('settings.sin_credenciales_las_solicitudes_se_gestionan_en')}

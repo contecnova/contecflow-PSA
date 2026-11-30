@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Layers, Link2, Search, Ticket, Timer } from 'lucide-react'
 import { alertClustersApi } from '../../services/api'
 import type { ClusterDeAlertas } from '../../services/api/tipos-analitica'
-import { Card, Button, Pulsable, Spinner, EmptyState, KpiCard, StatusBadge } from '../ui'
+import { Card, Button, Pulsable, Spinner, EmptyState, KpiCard, StatusBadge, Cargando } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -51,7 +51,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
   const ticketIds = cluster.ticket_ids || []
 
   return (
-    <div className="alcopa-box-2">
+    <div className="ds-card ds-card--inset">
       <div className="alcopa-row-1">
         <div className="u-flex1-min0">
           <div className="alcopa-row-2">
@@ -82,7 +82,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
             loading={merging === cluster.cluster_id}
             variant="secondary"
             size="sm" className="alertcor-sx2"
-            icon={<Link2 size={13} />}
+            icon={<Link2 />}
           >
             {t('alertcorrelation.crear_problema')}
           </Button>
@@ -188,17 +188,17 @@ export default function AlertCorrelationPanel() {
               {t('alertcorrelation.ventana_horas', { n: windowHours })}
             </span>
           </div>
-          <Button onClick={() => runScan()} loading={scanning} variant="secondary" size="sm" icon={<Search size={13} />}>
+          <Button onClick={() => runScan()} loading={scanning} variant="secondary" size="sm" icon={<Search />}>
             {t('alertcorrelation.escanear_ahora')}
           </Button>
         </div>
 
         {statsLoading ? <Spinner /> : (
           <div className="ds-grid-stats">
-            <KpiCard icon={<Layers size={16} />} label={t('alertcorrelation.clusters_detectados')} value={stats?.clusters_detected ?? '—'} warning={(stats?.clusters_detected ?? 0) > 0} />
-            <KpiCard icon={<Ticket size={16} />} label={t('alertcorrelation.tickets_correlados')} value={stats?.tickets_in_clusters ?? '—'} />
-            <KpiCard icon={<AlertTriangle size={16} />} label={t('alertcorrelation.necesitan_problema')} value={stats?.tickets_needing_problem ?? '—'} danger={(stats?.tickets_needing_problem ?? 0) > 0} />
-            <KpiCard icon={<Timer size={16} />} label={t('alertcorrelation.tickets_en_ventana')} value={stats?.open_tickets_in_window ?? '—'} />
+            <KpiCard icon={<Layers />} label={t('alertcorrelation.clusters_detectados')} value={stats?.clusters_detected ?? '—'} warning={(stats?.clusters_detected ?? 0) > 0} />
+            <KpiCard icon={<Ticket />} label={t('alertcorrelation.tickets_correlados')} value={stats?.tickets_in_clusters ?? '—'} />
+            <KpiCard icon={<AlertTriangle />} label={t('alertcorrelation.necesitan_problema')} value={stats?.tickets_needing_problem ?? '—'} danger={(stats?.tickets_needing_problem ?? 0) > 0} />
+            <KpiCard icon={<Timer />} label={t('alertcorrelation.tickets_en_ventana')} value={stats?.open_tickets_in_window ?? '—'} />
           </div>
         )}
       </Card>
@@ -209,13 +209,13 @@ export default function AlertCorrelationPanel() {
         </div>
 
         {clustersLoading ? (
-          <div className="alcopa-row-6"><Spinner /></div>
+          <Cargando />
         ) : clusters.length === 0 ? (
           <EmptyState
-            icon={<Layers size={28} />}
+            icon={<Layers />}
             title={t('alertcorrelation.sin_clusters_detectados')}
             description={t('alertcorrelation.no_hay_grupos_de_alertas_correladas_en')}
-            action={<Button variant="secondary" icon={<Search size={14} />} loading={scanning} onClick={() => runScan()}>{t('alertcorrelation.escanear_ahora')}</Button>}
+            action={<Button variant="secondary" icon={<Search />} loading={scanning} onClick={() => runScan()}>{t('alertcorrelation.escanear_ahora')}</Button>}
           />
         ) : (
           <div className="u-stack-10">

@@ -1,5 +1,5 @@
 .frcr-icono {
   display: inline-flex;
   vertical-align: -2px;
-  margin-right: 2px;
+  margin-right: var(--space-0-5);
 }

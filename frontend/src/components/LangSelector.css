@@ -1,7 +1,7 @@
 /* LangSelector.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 .langsele-box-1 {
   position: relative;
-  padding: 5px 9px;
+  padding: var(--space-1-5) var(--space-2);
   cursor: pointer;
   font-size: var(--text-lg);
   line-height: 1;
@@ -11,7 +11,7 @@
 
 /* ── Estilos estaticos extraidos de LangSelector.tsx (#17) ── */
 .langsele-sx1.langsele-sx1 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
@@ -21,7 +21,7 @@
 }
 .lang-selector-e4 {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
 }
 .lang-selector-m2 {

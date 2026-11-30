@@ -5,15 +5,27 @@
  * despliegue entra con «correo + selector»: en los modos subdominio y código de
  * empresa, la empresa la fija el acceso. Cambiar emite una sesión nueva y
  * recarga la página, para que nada de la empresa anterior quede en caché.
+ *
+ * 30-11-2026 (multitenant §5.1): el superadmin no pertenece a empresas; elige la empresa
+ * cuyos datos ve con motivo y caducidad en `SelectorDeEmpresaDePlataforma`.
  */
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authApi } from '../../services/api'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Select } from '../ui'
+import { useAuth } from '../../context/AuthContext'
+import SelectorDeEmpresaDePlataforma from './SelectorDeEmpresaDePlataforma'
 import './SelectorDeEmpresa.css'
 
 export default function SelectorDeEmpresa() {
+  const { puede } = useAuth()
+  // `plataforma.empresas` solo la tiene el superadmin (app/core/capacidades.py).
+  if (puede('plataforma.empresas')) return <SelectorDeEmpresaDePlataforma />
+  return <SelectorDeEmpresaDeMiembro />
+}
+
+function SelectorDeEmpresaDeMiembro() {
   const t = useAppT()
   const [cambiando, setCambiando] = useState(false)
   const { data: entrada } = useQuery({

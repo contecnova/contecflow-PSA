@@ -10,7 +10,7 @@ import { CamposDeExterno, CredencialesDeExterno, cargaDeExterno, estadoDeAcceso,
 import type { FormDeExterno } from '../components/externos/FormularioDeExterno'
 import type { SubTrabajador } from '../services/api/tipos-alm'
 import { Award, Mail, Pencil, Plus, Trash2, UserRound, X } from 'lucide-react'
-import { Button, Card, EmptyState, IconButton, Modal, Spinner, Select, Checkbox, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Checkbox, useErroresDeCampo, Input } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -84,7 +84,7 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
   if (credsInfo) return <CredencialesDeExterno usuario={credsInfo.username} contrasena={credsInfo.password} onClose={onClose} />
 
   return (
-    <Modal open title={isEdit ? `${t('subcontractors.edit_person', { name: worker?.name })}` : t('subcontractors.new_person')} onClose={onClose} width={560}>
+    <Modal open title={isEdit ? `${t('subcontractors.edit_person', { name: worker?.name })}` : t('subcontractors.new_person')} onClose={onClose}>
       <CamposDeExterno form={form} errores={campos.de} onChange={c => { Object.keys(c).forEach(k => campos.limpiar(k)); setForm(f => ({ ...f, ...c })) }} />
 
       {/* Skills section — only shown in edit mode */}
@@ -92,7 +92,7 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
         <div className="sub-skills-block">
           <div className="sub-skills-head">
             <div className="u-text1-sm-600">{t('subcontractors.skills')}</div>
-            <Button size="sm" variant="ghost" icon={showSkillForm ? <X size={14} /> : <Plus size={14} />} onClick={() => setShowSkillForm(s => !s)}>
+            <Button size="sm" variant="ghost" icon={showSkillForm ? <X /> : <Plus />} onClick={() => setShowSkillForm(s => !s)}>
               {showSkillForm ? t('subcontractors.cancel_skill') : t('subcontractors.add_skill')}
             </Button>
           </div>
@@ -145,12 +145,12 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
         </div>
       )}
 
-      <div className="u-actions-8">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>
           {isEdit ? t('subcontractors.close') : t('subcontractors.cancel')}
         </Button>
         <Button onClick={() => save(cargaDeExterno(form))} loading={saving} disabled={!externoCompleto(form) || saving}>{isEdit ? t('subcontractors.save_changes') : t('subcontractors.add_person')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -187,16 +187,16 @@ export function WorkersPanel({ subId, permitirAlta = true }: { subId: string; pe
     <div>
       {permitirAlta && (
         <div className="sub-toolbar-end">
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('subcontractors.add_person')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setShowCreate(true)}>{t('subcontractors.add_person')}</Button>
         </div>
       )}
 
       {workers.length === 0 ? (
-        <EmptyState icon={<UserRound size={28} />} title={t('subcontractors.empty_people_title')} description={t('subcontractors.empty_people_desc')} />
+        <EmptyState icon={<UserRound />} title={t('subcontractors.empty_people_title')} description={t('subcontractors.empty_people_desc')} />
       ) : (
         <div className="u-stack-10">
           {workers.map(w => (
-            <Card key={w.id} className="sub-item">
+            <Card tamano="compacto" key={w.id} className="sub-item">
               <div className="sub-worker">
                 <div className="u-flex1-min0">
                   <div className="sub-worker-head">
@@ -231,7 +231,7 @@ export function WorkersPanel({ subId, permitirAlta = true }: { subId: string; pe
                     {(w.skills || []).map(s => (
                       <span key={s.skill_id} className={`sub-skill sub-skill--chip${claseNivel(s.level)}`}>
                         {s.skill_name}
-                        {s.certified && <Award size={11} aria-hidden className="sub-skill-cert" />}
+                        {s.certified && <Award size={12} aria-hidden className="sub-skill-cert" />}
                       </span>
                     ))}
                     {(w.skills || []).length === 0 && <span className="sub-no-skills">{t('subcontractors.no_skills_short')}</span>}
@@ -244,13 +244,13 @@ export function WorkersPanel({ subId, permitirAlta = true }: { subId: string; pe
                       {w.available_until && <div>{t('subcontractors.hasta_fecha', { fecha: fmtDate(w.available_until) })}</div>}
                     </div>
                   )}
-                  <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => setEditWorker(w)}>
+                  <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditWorker(w)}>
                     {t('subcontractors.edit')}
                   </Button>
                   {w.is_active && (
                     <IconButton variante="caja" tono="peligro" onClick={() => setDeactivateTarget(w)}
                       ariaLabel={t('subcontractors.desactivar_a', { name: w.name })} title={t('subcontractors.desactivar_a', { name: w.name })}>
-                      <Trash2 size={15} aria-hidden />
+                      <Trash2 aria-hidden />
                     </IconButton>
                   )}
                 </div>
@@ -263,14 +263,14 @@ export function WorkersPanel({ subId, permitirAlta = true }: { subId: string; pe
       {showCreate && <WorkerModal subId={subId} onClose={() => setShowCreate(false)} onSaved={() => qc.invalidateQueries({ queryKey: ['subcontractors'] })} />}
       {editWorker && <WorkerModal subId={subId} worker={editWorker} onClose={() => setEditWorker(null)} onSaved={() => qc.invalidateQueries({ queryKey: ['subcontractors'] })} />}
       {deactivateTarget && (
-        <Modal open title={t('subcontractors.desactivar_trabajador')} onClose={() => setDeactivateTarget(null)} width={380}>
+        <Modal open title={t('subcontractors.desactivar_trabajador')} onClose={() => setDeactivateTarget(null)} size="sm">
           <p className="sub-confirm-text">
             {t('subcontractors.se_desactivara_a')} <strong>{deactivateTarget.name}</strong> {t('subcontractors.y_no_podra_iniciar_sesion_ni_ser')}
           </p>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="ghost" onClick={() => setDeactivateTarget(null)}>{t('subcontractors.cancel')}</Button>
             <Button variant="danger" onClick={() => { deactivate(deactivateTarget.id); setDeactivateTarget(null) }}>{t('subcontractors.deactivate')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </div>

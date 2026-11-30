@@ -1,6 +1,6 @@
 """El `.env` manda sobre la contraseña del superadmin.
 
-Reportado en `contecmind` el 2026-09-17 —«uso las credenciales que aparecen en
+Reportado en el producto de origen el 2026-09-17 —«uso las credenciales que aparecen en
 .env y no funcionan»— y encontrado aquí al revisar el resto de soluciones.
 
 Aquí era peor que allí. `SUPERADMIN_PASSWORD`:

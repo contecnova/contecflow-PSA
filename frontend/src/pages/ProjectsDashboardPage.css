@@ -2,14 +2,6 @@
    16-11-2026: fuera los colores con alpha en línea; los proyectos críticos
    usan StatusBadge y un modificador de clase para el borde. */
 
-.pdash-cargando {
-  padding: 32px;
-  display: flex;
-  justify-content: center;
-  min-height: 300px;
-  align-items: center;
-}
-
 .pdash-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -40,7 +32,7 @@
   white-space: nowrap;
 }
 .pdash-critico__codigo {
-  margin-right: 6px;
+  margin-right: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--text-3);
 }

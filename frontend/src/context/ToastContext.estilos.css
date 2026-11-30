@@ -3,12 +3,12 @@
   pointer-events: all;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   background: var(--surface-1);
   border: var(--toast-context-border);
   border-left: var(--toast-context-border-left);
   border-radius: var(--radius-md);
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   min-width: 280px;
   max-width: 420px;
   box-shadow: 0 8px 32px var(--overlay-light);
@@ -18,7 +18,7 @@
 .toast-context-e2 {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   background: var(--toast-context-background);
   border: var(--toast-context-border);
@@ -41,7 +41,7 @@
   color: var(--text-2);
   cursor: pointer;
   font-size: var(--text-lg);
-  padding: 0 2px;
+  padding: 0 var(--space-0-5);
   line-height: 1;
   flex-shrink: 0;
 }
@@ -51,7 +51,7 @@
   right: 24px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   z-index: var(--z-toast);
   pointer-events: none;
 }

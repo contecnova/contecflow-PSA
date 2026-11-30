@@ -14,7 +14,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Eye, Languages, RefreshCw, Trash2, Undo2 } from 'lucide-react'
-import { Button, FormField, IconButton, Input, Modal, Spinner, StatusBadge, Checkbox, Textarea } from '../ui'
+import { Button, FormField, IconButton, Input, Modal, PieDeModal, Spinner, StatusBadge, Checkbox, Textarea, EmptyState, Aviso } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -130,7 +130,7 @@ export default function VersionesPanel({ adaptador }: { adaptador: AdaptadorDeVe
     <section className="trad-kb" aria-labelledby={idTitulo}>
       <div className="trad-kb__cabecera">
         <h3 id={idTitulo} className="trad-kb__titulo">
-          <Languages size={15} aria-hidden="true" /> {texto('titulo')}
+          <Languages size={16} aria-hidden="true" /> {texto('titulo')}
         </h3>
         {data.source_language && (
           <span className="trad-kb__origen">{t('traduccion_admin.kb_original_en', { idioma: nombreDeIdioma(data.source_language, lang) })}</span>
@@ -150,7 +150,7 @@ export default function VersionesPanel({ adaptador }: { adaptador: AdaptadorDeVe
                 ))}
               </div>
               <div className="trad-kb__acciones">
-                <Button size="sm" icon={<RefreshCw size={13} />} loading={generar.isPending} onClick={() => generar.mutate(undefined)}>
+                <Button size="sm" icon={<RefreshCw />} loading={generar.isPending} onClick={() => generar.mutate(undefined)}>
                   {t('traduccion_admin.kb_generar_todos')}
                 </Button>
                 <Button size="sm" variant="secondary" disabled={elegidos.length === 0 || generar.isPending} onClick={() => generar.mutate(elegidos)}>
@@ -161,24 +161,21 @@ export default function VersionesPanel({ adaptador }: { adaptador: AdaptadorDeVe
           )}
 
           {fallos.length > 0 && (
-            <ul className="trad-kb__fallos" role="alert">
-              {fallos.map(f => (
-                <li key={f.language}>
-                  <AlertTriangle size={13} aria-hidden="true" />
-                  <span>{t('traduccion_admin.kb_fallo', { idioma: nombreDeIdioma(f.language, lang), motivo: motivoDeTraduccion(t, f.reason) })}</span>
-                </li>
-              ))}
-            </ul>
+            <Aviso tono="peligro">
+              <ul>
+                {fallos.map(f => (
+                  <li key={f.language}>{t('traduccion_admin.kb_fallo', { idioma: nombreDeIdioma(f.language, lang), motivo: motivoDeTraduccion(t, f.reason) })}</li>
+                ))}
+              </ul>
+            </Aviso>
           )}
         </>
       )}
 
-      {data.items.length === 0 ? (
-        <p className="trad-kb__nota">{texto('sin_versiones')}</p>
-      ) : (
+      {data.items.length === 0 ? <EmptyState compacto title={texto('sin_versiones')} /> : (
         <ul className="trad-kb__lista">
           {data.items.map(v => (
-            <li key={v.id} className="trad-kb__version">
+            <li key={v.id} className="ds-card ds-card--compacto trad-kb__version">
               <div className="trad-kb__version-info">
                 <span className="trad-kb__idioma">{nombreDeIdioma(v.language, lang)}</span>
                 <StatusBadge kind={TIPO_DE_ESTADO[v.status] ?? 'neutral'}>{t(`traduccion_admin.kb_estado.${v.status}`)}</StatusBadge>
@@ -196,7 +193,7 @@ export default function VersionesPanel({ adaptador }: { adaptador: AdaptadorDeVe
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('traduccion_admin.kb_borrar_x', { idioma: nombreDeIdioma(v.language, lang) })} title={t('traduccion_admin.borrar')} onClick={async () => {
                   if (await confirmar({ title: t('traduccion_admin.kb_borrar_titulo'), message: t('traduccion_admin.kb_borrar_desc', { idioma: nombreDeIdioma(v.language, lang) }), danger: true })) borrar.mutate(v.language)
                 }}>
-                  <Trash2 size={14} aria-hidden="true" />
+                  <Trash2 aria-hidden="true" />
                 </IconButton>
               </div>
             </li>
@@ -256,7 +253,7 @@ export function ModalDeVersion({ adaptador, version, original, puedeRevisar = tr
       subtitle={<StatusBadge kind={TIPO_DE_ESTADO[version.status] ?? 'neutral'}>{t(`traduccion_admin.kb_estado.${version.status}`)}</StatusBadge>}>
       <div className="u-stack-14">
         {version.outdated && (
-          <p className="trad-kb__aviso" role="note"><AlertTriangle size={13} aria-hidden="true" /> {ayudaDesfasada}</p>
+          <p className="trad-kb__aviso" role="note"><AlertTriangle size={14} aria-hidden="true" /> {ayudaDesfasada}</p>
         )}
         {version.status === 'rejected' && version.review_comment && (
           <p className="trad-kb__aviso" role="note">{t('traduccion_admin.kb_comentario_rechazo', { comentario: version.review_comment })}</p>
@@ -290,27 +287,27 @@ export function ModalDeVersion({ adaptador, version, original, puedeRevisar = tr
           <p className="trad-kb__nota">{t('traduccion_admin.portal_solo_revisores')}</p>
         )}
 
-        <div className="trad-kb__pie">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           {cambiado ? (
             <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={faltaObligatorio}>
               {t('traduccion_admin.guardar')}
             </Button>
           ) : !puedeRevisar ? null : rechazando ? (
-            <Button variant="danger" icon={<Undo2 size={14} />} disabled={!comentario.trim()} loading={revisar.isPending} onClick={() => revisar.mutate(false)}>
+            <Button variant="danger" icon={<Undo2 />} disabled={!comentario.trim()} loading={revisar.isPending} onClick={() => revisar.mutate(false)}>
               {t('traduccion_admin.kb_confirmar_rechazo')}
             </Button>
           ) : (
             <>
               {version.status !== 'rejected' && version.status !== 'published' && (
-                <Button variant="secondary" icon={<Undo2 size={14} />} onClick={() => setRechazando(true)}>{t('traduccion_admin.kb_rechazar')}</Button>
+                <Button variant="secondary" icon={<Undo2 />} onClick={() => setRechazando(true)}>{t('traduccion_admin.kb_rechazar')}</Button>
               )}
               {version.status !== 'published' && version.status !== 'rejected' && (
-                <Button icon={<CheckCircle2 size={14} />} loading={revisar.isPending} onClick={() => revisar.mutate(true)}>{t('traduccion_admin.kb_publicar')}</Button>
+                <Button icon={<CheckCircle2 />} loading={revisar.isPending} onClick={() => revisar.mutate(true)}>{t('traduccion_admin.kb_publicar')}</Button>
               )}
             </>
           )}
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

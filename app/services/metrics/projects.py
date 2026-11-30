@@ -27,29 +27,6 @@ def _etiqueta(db, org_id, grupo: str, valor, defecto=None) -> str:
     return texto_para(db, clave, org_id=org_id)
 
 
-@register_metric("tasks_by_status")
-def metric_tasks_by_status(
-    db: Session,
-    d_from: date,
-    d_to: date,
-    top_n: int,
-    project_id: Optional[str] = None,
-    user_id: Optional[str] = None,
-    project_ids: Optional[list[str]] = None,
-    **kwargs
-) -> tuple[list[dict], dict]:
-    """Número de tareas por estado."""
-    q = db.query(Task.status, func.count(Task.id).label("count"))
-    if project_ids:
-        q = q.filter(Task.project_id.in_(project_ids))
-
-    rows = [
-        {"label": _etiqueta(db, kwargs.get("organization_id"), "tarea", r.status), "value": r.count}
-        for r in q.group_by(Task.status).all()
-    ]
-    return rows, {}
-
-
 @register_metric("tasks_by_project")
 def metric_tasks_by_project(
     db: Session,

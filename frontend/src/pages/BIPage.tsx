@@ -4,13 +4,11 @@ import { analyticsApi, dashboardApi } from '../services/api'
 import { cacheBiKpis, getCachedBiKpis, cacheBiProjects, getCachedBiProjects, purgeExpiredBiCache } from '../services/biOfflineDb'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Spinner, KpiCard, EmptyState, TablaSimple } from '../components/ui'
+import { KpiCard, EmptyState, TablaSimple, Cargando } from '../components/ui'
 import { BarChart3, Briefcase, Clock, FolderKanban, Percent, PieChart as PieChartIcon, Wallet } from 'lucide-react'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT, useAppLang } from '../i18n/AppLangContext'
 import NarrativeCard from '../components/bi/NarrativeCard'
-import AskDataWidget from '../components/bi/AskDataWidget'
-import MetricasIncrustadas from '../components/conectores/MetricasIncrustadas'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { localeActivo } from '../utils/helpers'
 
@@ -39,7 +37,7 @@ function fmtPct(v: unknown, lang = 'es') {
 function EmptyDash() {
   const t = useAppT()
   return (
-    <EmptyState icon={<BarChart3 size={28} />} title={t('bi.no_hay_datos_para_el_periodo_seleccionado')} />
+    <EmptyState icon={<BarChart3 />} title={t('bi.no_hay_datos_para_el_periodo_seleccionado')} />
   )
 }
 
@@ -82,14 +80,12 @@ export default function BIPage(): JSX.Element {
   })
 
   const isLoading = loadingKpis || loadingHealth
-  const cabecera = <PageHeader icon={<PieChartIcon size={18} />} title={t('nav.executive')} subtitle={t('bi.kpi_dashboard_subtitle')} />
+  const cabecera = <PageHeader icon={<PieChartIcon />} title={t('nav.executive')} subtitle={t('bi.kpi_dashboard_subtitle')} />
   if (isLoading) {
     return (
       <PageShell dense className="bi-page">
         {cabecera}
-        <div className="bi-loading" role="status" aria-label={t('bi.loading')}>
-          <Spinner size={28} />
-        </div>
+        <Cargando />
       </PageShell>
     )
   }
@@ -106,32 +102,29 @@ export default function BIPage(): JSX.Element {
       ) : (
         <>
           <div className="ds-grid-stats bi-kpi-grid">
-            <KpiCard icon={<Wallet size={16} />} label={`${t('bi.kpi_coste')} · ${t('bi.kpi_mes')}`} value={fmtMoneda(kpis?.cost_mtd, { decimales: 0 })} />
-            <KpiCard icon={<Clock size={16} />} label={`${t('bi.kpi_horas')} · ${t('bi.kpi_mes')}`} value={fmtNum(kpis?.hours_mtd, lang)}
+            <KpiCard icon={<Wallet />} label={`${t('bi.kpi_coste')} · ${t('bi.kpi_mes')}`} value={fmtMoneda(kpis?.cost_mtd, { decimales: 0 })} />
+            <KpiCard icon={<Clock />} label={`${t('bi.kpi_horas')} · ${t('bi.kpi_mes')}`} value={fmtNum(kpis?.hours_mtd, lang)}
               sub={`${t('bi.kpi_facturables')}: ${fmtPct(kpis?.billability_pct, lang)}`} />
-            <KpiCard icon={<Percent size={16} />} label={t('bi.kpi_margen')} value={fmtPct(kpis?.avg_margin_pct, lang)} sub={t('bi.kpi_margen_nota')} />
-            <KpiCard icon={<Briefcase size={16} />} label={t('bi.kpi_pipeline')} value={fmtMoneda(kpis?.pipeline_weighted, { decimales: 0 })}
+            <KpiCard icon={<Percent />} label={t('bi.kpi_margen')} value={fmtPct(kpis?.avg_margin_pct, lang)} sub={t('bi.kpi_margen_nota')} />
+            <KpiCard icon={<Briefcase />} label={t('bi.kpi_pipeline')} value={fmtMoneda(kpis?.pipeline_weighted, { decimales: 0 })}
               sub={`${t('bi.kpi_abiertas')}: ${kpis?.open_opps ?? 0} · ${t('bi.kpi_ganado')}: ${fmtMoneda(kpis?.won_revenue, { decimales: 0 })}`} />
-            <KpiCard icon={<FolderKanban size={16} />} label={t('bi.kpi_proyectos')} value={activeProjects}
+            <KpiCard icon={<FolderKanban />} label={t('bi.kpi_proyectos')} value={activeProjects}
               sub={`${t('bi.kpi_riesgo_alto')}: ${kpis?.high_risk_projects ?? 0}`} danger={Number(kpis?.high_risk_projects ?? 0) > 0} />
           </div>
 
           <div className="bi-widget-grid">
+            {/* F5 (29-11-2026): «preguntar a los datos» vive en /preguntar (el widget de Ask-the-Data se retiró). */}
             <NarrativeCard lang={lang} />
-            <AskDataWidget />
           </div>
 
-          {/* 23-11-2026: métricas certificadas de contecintelligence (token acotado; solo si su origen está en la CSP). */}
-          <MetricasIncrustadas />
-
-          <section className="bi-panel" aria-labelledby="bi-estado-proyectos">
+          <section className="ds-card ds-card--plano bi-panel" aria-labelledby="bi-estado-proyectos">
             <h2 id="bi-estado-proyectos" className="bi-panel__title">
               {t('bi.estado_de_proyectos')}
             </h2>
             {isMobile ? (
               <div className="bi-cards">
                 {(projectsHealth || []).slice(0, 12).map((p) => (
-                  <div key={p.project_id} className="bi-card">
+                  <div key={p.project_id} className="ds-card ds-card--compacto">
                     <div className="bi-card__name">
                       {p.project_name || p.project_code || '—'}
                     </div>

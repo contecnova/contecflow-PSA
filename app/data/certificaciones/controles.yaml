@@ -1543,7 +1543,8 @@
   evidencia_sugerida:
   - Manuales de operación
   - Guía de operación segura del producto
-  medible_por_plataforma: null
+  - Procesos del BPM con responsable y versiones (incluidos los flujos de los editores)
+  medible_por_plataforma: procesos_documentados
   correspondencias:
   - marco: iso27001
     id_control: A.5.37
@@ -2053,7 +2054,7 @@
   evidencia_sugerida:
   - Reglas de enmascaramiento
   - Muestras de datos enmascarados
-  medible_por_plataforma: null
+  medible_por_plataforma: analitica_gobernada
   correspondencias:
   - marco: iso27001
     id_control: A.8.11

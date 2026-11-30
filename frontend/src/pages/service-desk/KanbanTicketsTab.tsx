@@ -12,7 +12,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
-import { Spinner } from '../../components/ui'
+import { Cargando, EmptyState } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { ticketsApi } from '../../services/api'
 import { STALE_SHORT_MS } from '../../constants/timings'
@@ -105,7 +105,7 @@ export default function KanbanTicketsTab({ onSelect }: { onSelect: (ticket: Kanb
     setDragging(null)
   }
 
-  if (isLoading) return <div className="kt-loading"><Spinner /></div>
+  if (isLoading) return <Cargando />
 
   return (
     <>
@@ -135,7 +135,7 @@ export default function KanbanTicketsTab({ onSelect }: { onSelect: (ticket: Kanb
             </div>
             <div className="kt-col__list">
               {tickets.map(ticket => (
-                <div className={`kt-card${dragging?.ticket?.id === ticket.id ? ' kt-card--dragging' : ''}`}
+                <div className={`ds-card ds-card--compacto kt-card${dragging?.ticket?.id === ticket.id ? ' kt-card--dragging' : ''}`}
                   key={ticket.id}
                   draggable
                   onDragStart={e => onDragStart(e, ticket, col.id)}
@@ -167,9 +167,7 @@ export default function KanbanTicketsTab({ onSelect }: { onSelect: (ticket: Kanb
                   </div>
                 </div>
               ))}
-              {tickets.length === 0 && (
-                <div className="kt-col__empty">{t('service_desk.kanban_no_tickets')}</div>
-              )}
+              {tickets.length === 0 && <EmptyState compacto title={t('service_desk.kanban_no_tickets')} />}
             </div>
           </div>
         )

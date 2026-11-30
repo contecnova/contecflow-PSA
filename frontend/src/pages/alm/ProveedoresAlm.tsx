@@ -7,7 +7,7 @@ import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { vendorsApi } from '../../services/api'
-import { Buscador, Button, Spinner, EmptyState, Modal, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import { Building2, Plus, Pencil, Trash2, User, Mail, Link as LinkIcon } from 'lucide-react'
 import { extractErr } from '../../utils/helpers'
@@ -52,7 +52,7 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
     onError: (e: unknown) => { if (!camposD.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('alm.vendor_modal_edit') : t('alm.vendor_modal_new')} width={640}>
+    <Modal open onClose={onClose} title={isEdit ? t('alm.vendor_modal_edit') : t('alm.vendor_modal_new')}>
       <div className="u-grid2-14">
         <div className="u-col-full"><Input label={<>{t('alm.vendor_label_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={t('alm.vendor_placeholder_name')} />{msgD('name')}</div>
         <div>
@@ -69,12 +69,12 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
         <div><Input label={t('alm.vendor_label_tax_id')} id={`${idPrefix}-tax-id`} value={form.tax_id} onChange={s('tax_id')} />{msgD('tax_id')}</div>
         <div className="u-col-full"><Textarea label={t('alm.vendor_label_notes')} id={`${idPrefix}-notes`} value={form.notes} onChange={s('notes')} rows={3} />{msgD('notes')}</div>
       </div>
-      <div className="alm-modal-actions">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={() => mutate(form)} disabled={isPending || !form.name} loading={isPending}>
           {isPending ? t('common.saving') : isEdit ? t('common.save') : t('alm.vendor_create')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -113,18 +113,18 @@ export function VendorsTab() {
           <option value="">{t('alm.vendors_filter_all_categories')}</option>
           {Object.keys(VENDOR_CATS).map(k => <option key={k} value={k}>{t(`alm.vendor_cat_${k}`)}</option>)}
         </Select>
-        <Button onClick={() => setModal({})} icon={<Plus size={14} />}>{t('alm.vendors_new')}</Button>
+        <Button onClick={() => setModal({})} icon={<Plus />}>{t('alm.vendors_new')}</Button>
       </div>
 
       {isLoading ? <Spinner /> : vendors.length === 0 ? (
-        <EmptyState svgIcon={<Building2 size={36} />} title={t('alm.vendors_empty_title')} description={t('alm.vendors_empty_desc')} />
+        <EmptyState svgIcon={<Building2 />} title={t('alm.vendors_empty_title')} description={t('alm.vendors_empty_desc')} />
       ) : (
         <div className="alm-vendor-grid">
           {vendors.map(v => {
             const catKey = v.category in VENDOR_CATS ? v.category : 'other'
             const cat = VENDOR_CATS[catKey]
             return (
-              <div key={v.id} className="alm-card alm-vendor" style={{ '--cat-color': cat.color } as CSSProperties}>
+              <div key={v.id} className="ds-card ds-card--plano alm-vendor" style={{ '--cat-color': cat.color } as CSSProperties}>
                 <div className="alm-vendor__head">
                   <div className="u-row-center-10">
                     <div className="alm-vendor__icon" aria-hidden="true">
@@ -136,14 +136,14 @@ export function VendorsTab() {
                     </div>
                   </div>
                   <div className="ui-acciones">
-                    <IconButton variante="caja" ariaLabel={t('alm.aria_edit_vendor', { name: v.name })} onClick={() => setModal(v)}><Pencil size={14} aria-hidden="true" /></IconButton>
-                    <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${v.name}`} onClick={() => { openConfirmGlobal({ message: `${t('alm.vendors_delete_confirm')} "${v.name}"?`, onConfirm: () => del(v.id), danger: true }) }}><Trash2 size={14} aria-hidden="true" /></IconButton>
+                    <IconButton variante="caja" ariaLabel={t('alm.aria_edit_vendor', { name: v.name })} onClick={() => setModal(v)}><Pencil aria-hidden="true" /></IconButton>
+                    <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${v.name}`} onClick={() => { openConfirmGlobal({ message: `${t('alm.vendors_delete_confirm')} "${v.name}"?`, onConfirm: () => del(v.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                   </div>
                 </div>
                 <div className="alm-vendor__info">
-                  {v.account_manager && <span className="alm-meta-ico"><User size={13} aria-hidden="true" />{v.account_manager}</span>}
-                  {v.support_email   && <span className="alm-meta-ico"><Mail size={13} aria-hidden="true" />{v.support_email}</span>}
-                  {v.website         && <a href={sanitizeUrl(v.website)} target="_blank" rel="noopener noreferrer" className="alm-vendor__link alm-meta-ico"><LinkIcon size={13} aria-hidden="true" />{v.website}</a>}
+                  {v.account_manager && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{v.account_manager}</span>}
+                  {v.support_email   && <span className="alm-meta-ico"><Mail size={14} aria-hidden="true" />{v.support_email}</span>}
+                  {v.website         && <a href={sanitizeUrl(v.website)} target="_blank" rel="noopener noreferrer" className="alm-vendor__link alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{v.website}</a>}
                 </div>
                 <div className="alm-vendor__foot">
                   {v.contracts_count} {t('alm.vendors_contracts_count')}

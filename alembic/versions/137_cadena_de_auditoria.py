@@ -1,6 +1,6 @@
 """Cadena a prueba de manipulación en `audit_logs` (seq, prev_hash, entry_hash, chain_key_id).
 
-Revisión 2026-11 (lo que contecmind y contecintelligence tenían). Las filas que
+Revisión 2026-11 (lo que ya tenía el gestor documental). Las filas que
 ya existían se encadenan aquí, por empresa y en orden de creación: la cadena
 garantiza que nada cambió DESDE este momento, no antes.
 """

@@ -171,6 +171,9 @@ def update_setting(key: str, value: str, org_id: Optional[str], db: Session) -> 
         hecho = set_runtime_value(db, GRUPO_DE_LOS_ALIAS, ALIAS_DE_EJECUCION[key], value, org_id)
         return AppSetting(key=key, value=hecho["value"], organization_id=org_id,
                           description=DEFAULT_SETTINGS[key][1])
+    # 29-11-2026 (multitenant §6.1): identificadores reclamables, únicos entre empresas.
+    from app.services.identificadores_reclamables import comprobar_ajuste
+    comprobar_ajuste(db, key, value, org_id)
     setting = db.query(AppSetting).filter(
         AppSetting.key == key,
         AppSetting.organization_id == org_id if org_id else AppSetting.organization_id.is_(None),

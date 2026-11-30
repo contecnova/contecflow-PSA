@@ -16,7 +16,7 @@ import { ausenciasApi } from '../../../services/api/ausencias'
 import type {
   AmbitoDeJornada, AsignacionDeJornada, AsignacionDeJornadaIn, DiaDeSemana, Jornada, JornadaIn, Tramo,
 } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, Pulsable , useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, Spinner, Select, Pulsable, useErroresDeCampo, Input, StatusBadge } from '../../ui'
 import DateInput from '../../ui/DateInput'
 import { UserSelect } from '../../ui/EntitySelect'
 import { confirmar } from '../../../context/ConfirmContext'
@@ -54,26 +54,26 @@ export default function EditorDeJornadas({ puedeEditar }: { puedeEditar: boolean
     <section aria-labelledby="ausadm-jornadas-titulo">
       <div className="ausadm-cabecera">
         <h2 id="ausadm-jornadas-titulo" className="ausadm-titulo">{ta('jornadas_titulo')}</h2>
-        {puedeEditar && <Button icon={<Plus size={14} />} onClick={() => setAbierta({ id: null, datos: nueva() })}>{ta('nueva_jornada')}</Button>}
+        {puedeEditar && <Button icon={<Plus />} onClick={() => setAbierta({ id: null, datos: nueva() })}>{ta('nueva_jornada')}</Button>}
       </div>
       <p className="ausadm-ayuda">{ta('jornadas_ayuda')}</p>
       {jornadas.length === 0
-        ? <EmptyState svgIcon={<CalendarRange size={26} />} title={ta('sin_jornadas')} description={ta('sin_jornadas_texto')}
+        ? <EmptyState svgIcon={<CalendarRange />} title={ta('sin_jornadas')} description={ta('sin_jornadas_texto')}
             ctaLabel={puedeEditar ? ta('nueva_jornada') : undefined} onCta={puedeEditar ? () => setAbierta({ id: null, datos: nueva() }) : undefined} />
         : (
           <ul className="ausadm-lista">
             {jornadas.map(j => (
               <li key={j.id}>
-                <Pulsable className={`ausadm-item${j.activo ? '' : ' ausadm-item--inactivo'}`} onClick={() => abrir(j)}>
+                <Pulsable className={`ds-card ds-card--compacto ausadm-item${j.activo ? '' : ' ausadm-item--inactivo'}`} onClick={() => abrir(j)}>
                   <Muestra color={j.color} className="ausadm-muestra--punto" />
                   <span className="ausadm-item-nombre">{nombreEn(j, lang)}
                     <span className="ausadm-ayuda"> {ta('horas_semana', { n: num(j.horas_semana) })}</span></span>
                   <span className="ausadm-chips">
                     {DIAS.filter(d => (j.horas_por_dia?.[d] ?? 0) > 0).map(d => (
-                      <span key={d} className="ausadm-chip">{ta(`dia_corto_${d}`)} {num(j.horas_por_dia[d])}</span>
+                      <StatusBadge key={d} caps={false}>{ta(`dia_corto_${d}`)} {num(j.horas_por_dia[d])}</StatusBadge>
                     ))}
-                    <span className="ausadm-chip">{ta('n_asignaciones', { n: j.asignaciones.length })}</span>
-                    {!j.activo && <span className="ausadm-chip">{ta('inactivo')}</span>}
+                    <StatusBadge caps={false}>{ta('n_asignaciones', { n: j.asignaciones.length })}</StatusBadge>
+                    {!j.activo && <StatusBadge caps={false}>{ta('inactivo')}</StatusBadge>}
                   </span>
                 </Pulsable>
               </li>
@@ -137,11 +137,11 @@ function FormularioDeJornada({ id, inicial, asignaciones, puedeEditar, onGuardad
           <NombresPorIdioma valor={d.nombres} onChange={nombres => cambiar({ nombres })} />
           <div className="ausadm-cabecera">
             <span className="ausadm-etiqueta">{ta('horario_por_dia')}</span>
-            <Button size="xs" variant="ghost" icon={<Copy size={13} />} onClick={copiarLunes} disabled={!d.semana['1'].length}>{ta('copiar_lunes')}</Button>
+            <Button size="sm" variant="ghost" icon={<Copy />} onClick={copiarLunes} disabled={!d.semana['1'].length}>{ta('copiar_lunes')}</Button>
           </div>
           <div className="ausadm-semana">
             {DIAS.map(dia => (
-              <div key={dia} className="ausadm-semana-dia">
+              <div key={dia} className="ds-card ds-card--compacto">
                 <span className="ausadm-etiqueta">{ta(`dia_${dia}`)}
                   <span className="ausadm-ayuda"> {d.semana[dia].length ? ta('n_horas', { n: num(horasDia(dia)) }) : ta('no_se_trabaja')}</span></span>
                 <EditorDeTramos compacto minimo={0} tramos={d.semana[dia]} onChange={t => ponerDia(dia, t)} leyenda={ta(`dia_${dia}`)} />
@@ -161,7 +161,7 @@ function FormularioDeJornada({ id, inicial, asignaciones, puedeEditar, onGuardad
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
         {puedeEditar && (
           <div className="ausadm-acciones">
-            {id && <Button variant="danger" icon={<Trash2 size={14} />} loading={borrar.isPending}
+            {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
               onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_jornada_confirmar') })) borrar.mutate() }}>
               {ta('borrar')}</Button>}
             <Button variant="secondary" onClick={onCerrar}>{ta('cerrar')}</Button>
@@ -183,7 +183,7 @@ function Asignaciones({ jornadaId, asignaciones, puedeEditar }: { jornadaId: str
     <section className="ausadm-fieldset u-stack-10" aria-labelledby="ausadm-asig-titulo">
       <h3 id="ausadm-asig-titulo" className="ausadm-subtitulo">{ta('asignaciones')}</h3>
       <p className="ausadm-ayuda">{ta('asignaciones_ayuda')}</p>
-      {asignaciones.length === 0 && nuevas.length === 0 && <p className="ausadm-ayuda">{ta('sin_asignaciones')}</p>}
+      {asignaciones.length === 0 && nuevas.length === 0 && <EmptyState compacto title={ta('sin_asignaciones')} />}
       {asignaciones.map(a => {
         const { id: _id, ...datos } = a
         return <FilaDeAsignacion key={a.id} id={a.id} inicial={datos} puedeEditar={puedeEditar} />
@@ -193,7 +193,7 @@ function Asignaciones({ jornadaId, asignaciones, puedeEditar }: { jornadaId: str
           onHecha={() => setNuevas(x => x.filter(y => y !== n))} />
       ))}
       {puedeEditar && (
-        <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={() => setNuevas(x => [...x, Date.now()])}>{ta('anadir_asignacion')}</Button>
+        <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setNuevas(x => [...x, Date.now()])}>{ta('anadir_asignacion')}</Button>
       )}
     </section>
   )
@@ -222,7 +222,7 @@ function FilaDeAsignacion({ id, inicial, puedeEditar, onHecha }: {
   })
   const falta = a.ambito !== 'empresa' && !a.valor
   return (
-    <form className="ausadm-tarjeta" aria-label={ta('asignacion')} onSubmit={e => { e.preventDefault(); if (!falta) guardar.mutate() }}>
+    <form className="ds-card ds-card--compacto ausadm-tarjeta" aria-label={ta('asignacion')} onSubmit={e => { e.preventDefault(); if (!falta) guardar.mutate() }}>
       <fieldset className="ds-grupo-opciones ausadm-fieldset" disabled={!puedeEditar}>
         <legend className="u-sr-only">{ta('asignacion')}</legend>
         <div className="ausadm-fila">
@@ -252,10 +252,10 @@ function FilaDeAsignacion({ id, inicial, puedeEditar, onHecha }: {
       <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
       {puedeEditar && (
         <div className="ausadm-acciones">
-          {id ? <Button size="xs" variant="danger" icon={<Trash2 size={13} />} loading={quitar.isPending}
+          {id ? <Button size="sm" variant="danger" icon={<Trash2 />} loading={quitar.isPending}
             onClick={async () => { if (await confirmar({ title: ta('quitar'), danger: true, message: ta('quitar_asignacion_confirmar') })) quitar.mutate() }}>{ta('quitar')}</Button>
-            : <Button size="xs" variant="ghost" onClick={onHecha}>{ta('cancelar')}</Button>}
-          <Button size="xs" type="submit" icon={<Save size={13} />} disabled={falta} loading={guardar.isPending}>{ta('guardar')}</Button>
+            : <Button size="sm" variant="ghost" onClick={onHecha}>{ta('cancelar')}</Button>}
+          <Button size="sm" type="submit" icon={<Save />} disabled={falta} loading={guardar.isPending}>{ta('guardar')}</Button>
         </div>
       )}
     </form>

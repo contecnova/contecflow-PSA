@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { CalendarClock } from 'lucide-react'
 import type { SaldoDeAusencia } from '../../services/api/tipos-ausencias'
 import { fecha, nombreDeTipo, num, useTa, useTipos } from './comun'
+import { StatusBadge } from '../ui'
 
 type Ta = (k: string, p?: Record<string, unknown>) => string
 
@@ -37,7 +38,7 @@ export function TarjetaDeSaldo({ s, acciones }: { s: SaldoDeAusencia; acciones?:
   const { ta } = useTa()
   const nombre = useNombreDeSaldo()
   return (
-    <li className="aus-saldo">
+    <li className="ds-card ds-card--compacto aus-saldo">
       <span className="aus-ayuda">{nombre(s)}{s.periodo?.etiqueta ? ` · ${s.periodo.etiqueta}` : ''}</span>
       <strong className={s.restante < 0 ? 'aus-negativo' : undefined}>{cantidadDeSaldo(ta, s.unidad, s.restante)}</strong>
       {s.equivalente && (
@@ -56,7 +57,7 @@ export function TarjetaDeSaldo({ s, acciones }: { s: SaldoDeAusencia; acciones?:
       {s.restante_al_cierre !== s.restante && s.periodo?.hasta && (
         <span className="aus-ayuda">{ta('al_cierre', { n: cantidadDeSaldo(ta, s.unidad, s.restante_al_cierre), fecha: fecha(s.periodo.hasta) })}</span>
       )}
-      {!s.retribuido && <span className="aus-chip">{ta('no_retribuido')}</span>}
+      {!s.retribuido && <StatusBadge caps={false}>{ta('no_retribuido')}</StatusBadge>}
       {(s.proximas_caducidades ?? []).length > 0 && (
         <ul className="aus-lista-simple" aria-label={ta('proximas_caducidades')}>
           {s.proximas_caducidades.slice(0, 3).map((c, i) => (

@@ -175,9 +175,9 @@ export default function IssueTypesPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<Tag size={18} />} title={t('issue_types.title')} subtitle={t('issue_types.subtitle')}
+      <PageHeader icon={<Tag />} title={t('issue_types.title')} subtitle={t('issue_types.subtitle')}
         actions={project ? (
-          <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('issue_types.new_type')}</Button>
+          <Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('issue_types.new_type')}</Button>
         ) : undefined} />
 
       <SelectorDeContexto>
@@ -187,19 +187,19 @@ export default function IssueTypesPage(): JSX.Element {
         </Select>
       </SelectorDeContexto>
 
-      {!project && <EmptyState icon={<Tag size={28} />} title={t('issue_types.select_project_title')} description={t('issue_types.select_project_desc')} />}
+      {!project && <EmptyState icon={<Tag />} title={t('issue_types.select_project_title')} description={t('issue_types.select_project_desc')} />}
       {project && isLoading && <Spinner />}
 
       {project && errorTipos && <EstadoDeError error={errorTipos} onReintentar={() => { void refetchTipos() }} />}
 
       {project && !isLoading && !errorTipos && types.length === 0 && (
-        <EmptyState icon={<Tag size={28} />} title={t('issue_types.no_types')} description={t('issue_types.no_types_desc')}
+        <EmptyState icon={<Tag />} title={t('issue_types.no_types')} description={t('issue_types.no_types_desc')}
           action={
             <div className="ityp-row-3">
-              <Button icon={<Wand2 size={14} />} onClick={() => initTypes()} loading={initing}>
+              <Button icon={<Wand2 />} onClick={() => initTypes()} loading={initing}>
                 {initing ? t('issue_types.initializing') : t('issue_types.init_standard')}
               </Button>
-              <Button variant="secondary" icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }}>
+              <Button variant="secondary" icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>
                 {t('issue_types.new_type')}
               </Button>
             </div>
@@ -220,7 +220,7 @@ export default function IssueTypesPage(): JSX.Element {
             ))}
           </div>
           {/* Tabla detallada */}
-          <div className="issue-types-page-e11">
+          <div className="ds-card issue-types-page-e11">
             <div className="u-row-between-mb16">
               <div className="u-md-600">{t('issue_types.types_count').replace('{n}', String(types.length))}</div>
             </div>
@@ -259,10 +259,10 @@ export default function IssueTypesPage(): JSX.Element {
                     </td>
                     <td className="u-pad-10-12" aria-label={t('issue_types.actions')}>
                       <div className="u-row-8">
-                        <Button size="xs" variant="secondary" icon={<Pencil size={13} />} onClick={() => { setEditing(typeItem); setShowForm(true) }}>
+                        <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(typeItem); setShowForm(true) }}>
                           {t('issue_types.edit')}
                         </Button>
-                        <Button size="xs" variant="danger" icon={<Trash2 size={13} />} onClick={() => { openConfirmGlobal({ message: t('issue_types.confirm_delete').replace('{name}', typeItem.name), onConfirm: () => deleteType(typeItem.id), danger: true }) }}>
+                        <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('issue_types.confirm_delete').replace('{name}', typeItem.name), onConfirm: () => deleteType(typeItem.id), danger: true }) }}>
                           {t('issue_types.delete')}
                         </Button>
                       </div>
@@ -271,7 +271,7 @@ export default function IssueTypesPage(): JSX.Element {
                 ))}
               </tbody>
             </TablaSimple>
-            <div className="ityp-card">
+            <div className="ds-card ds-card--compacto ityp-card">
               <strong className="u-text2">{t('issue_types.how_to_use')}</strong> {t('issue_types.how_to_use_desc')}
             </div>
           </div>

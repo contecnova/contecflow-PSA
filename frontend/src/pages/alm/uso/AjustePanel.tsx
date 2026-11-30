@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownRight, Check, Coins, Layers3, Plus, Trash2, X } from 'lucide-react'
-import { Button, DataTable, EmptyState, KpiCard, Modal, Section, Spinner, Select, Checkbox, Input } from '../../../components/ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Section, Spinner, Select, Checkbox, Input } from '../../../components/ui'
 import type { ColumnaDeTabla } from '../../../components/ui'
 import { confirmar, pedirTexto } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
@@ -64,11 +64,11 @@ function EditorDeRegla({ borrador, onClose }: { borrador: Borrador; onClose: () 
         <label className="almu-check">
           <Checkbox checked={b.activa} onChange={(_, e) => setB({ ...b, activa: e.target.checked })} />{t('alm_uso.regla_activa')}
         </label>
-        <div className="u-row-end almu-acciones">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} disabled={!b.license_superior_id || !b.license_inferior_id || !b.servicios.length}
             onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -117,8 +117,8 @@ export default function AjustePanel() {
       render: (_v, p) => p.ahorro_anual == null ? t('alm_uso.sin_coste') : fmtCurrency(p.ahorro_anual, p.moneda) },
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, p) => (
       <div className="almu-acciones">
-        <Button size="xs" icon={<Check size={12} />} onClick={() => aceptar(p)}>{t('alm_uso.aceptar')}</Button>
-        <Button size="xs" variant="ghost" icon={<X size={12} />} onClick={() => descartar(p)}>{t('alm_uso.descartar')}</Button>
+        <Button size="sm" icon={<Check />} onClick={() => aceptar(p)}>{t('alm_uso.aceptar')}</Button>
+        <Button size="sm" variant="ghost" icon={<X />} onClick={() => descartar(p)}>{t('alm_uso.descartar')}</Button>
       </div>
     ) },
   ]
@@ -130,9 +130,9 @@ export default function AjustePanel() {
     { key: 'activa', label: t('alm_uso.estado_col'), render: (_v, r) => r.activa ? t('alm_uso.activa') : t('alm_uso.inactiva') },
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, r) => (
       <div className="almu-acciones">
-        <Button size="xs" variant="ghost" onClick={() => setEditando({ id: r.id, license_superior_id: r.license_superior_id,
+        <Button size="sm" variant="ghost" onClick={() => setEditando({ id: r.id, license_superior_id: r.license_superior_id,
           license_inferior_id: r.license_inferior_id, servicios: r.servicios, notas: r.notas ?? '', activa: r.activa })}>{t('common.edit')}</Button>
-        <Button size="xs" variant="ghost" icon={<Trash2 size={12} />}
+        <Button size="sm" variant="ghost" icon={<Trash2 />}
           onClick={async () => { if (await confirmar({ message: t('alm_uso.borrar_regla_msg'), danger: true })) borrar.mutate(r.id) }}>
           {t('common.delete')}
         </Button>
@@ -145,17 +145,17 @@ export default function AjustePanel() {
       <p className="u-text2-sm">{t('alm_uso.ajuste_intro')}</p>
       {datos && (
         <div className="ds-grid-stats almu-kpis">
-          <KpiCard icon={<Layers3 size={16} />} label={t('alm_uso.kpi_propuestas')} value={datos.items.length} accent />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_ahorro_propuesto')} value={fmtCurrency(datos.ahorro_anual_total, moneda)}
+          <KpiCard icon={<Layers3 />} label={t('alm_uso.kpi_propuestas')} value={datos.items.length} accent />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_ahorro_propuesto')} value={fmtCurrency(datos.ahorro_anual_total, moneda)}
             sub={t('alm_uso.ventana_dias', { n: datos.ventana_dias })} />
         </div>
       )}
       {propuestas.isLoading ? <Spinner /> : (datos?.items.length ?? 0) === 0 ? (
-        <EmptyState svgIcon={<Layers3 size={28} aria-hidden="true" />} title={t('alm_uso.sin_propuestas')}
+        <EmptyState svgIcon={<Layers3 aria-hidden="true" />} title={t('alm_uso.sin_propuestas')}
           description={(reglas.data?.reglas.length ?? 0) === 0 ? t('alm_uso.sin_reglas_desc') : t('alm_uso.sin_propuestas_desc')} />
       ) : <DataTable columns={columnas} data={datos?.items ?? []} />}
       <Section title={t('alm_uso.reglas_titulo')} subtitle={t('alm_uso.reglas_desc')}
-        actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando({ license_superior_id: '', license_inferior_id: '',
+        actions={<Button size="sm" icon={<Plus />} onClick={() => setEditando({ license_superior_id: '', license_inferior_id: '',
           servicios: [], notas: '', activa: true })}>{t('alm_uso.nueva_regla')}</Button>}>
         {reglas.isLoading ? <Spinner /> : (
           <div className="u-stack-12">
@@ -165,7 +165,7 @@ export default function AjustePanel() {
                 <span className="u-text2-sm">{t('alm_uso.sugerencias_de_reglas')}</span>
                 <div className="almu-chips">
                   {reglas.data?.sugerencias.map(s => (
-                    <Button key={`${s.license_superior_id}-${s.license_inferior_id}`} size="xs" variant="secondary"
+                    <Button key={`${s.license_superior_id}-${s.license_inferior_id}`} size="sm" variant="secondary"
                       onClick={() => setEditando({ license_superior_id: s.license_superior_id, license_inferior_id: s.license_inferior_id,
                         servicios: [], notas: '', activa: true })}>
                       {t('alm_uso.sugerencia', { superior: s.superior, inferior: s.inferior })}

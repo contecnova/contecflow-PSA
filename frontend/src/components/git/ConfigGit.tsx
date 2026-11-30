@@ -90,8 +90,8 @@ function ProveedorGit({ title, icon, webhook, clave, events, steps }: { title: s
       <div className="u-mb-12">
         <div className="ds-eyebrow gitp-box-5">{t('git_integration.webhook_url_label')}</div>
         <div className="u-row-center-8">
-          <code className="gitp-card-5">{url}</code>
-          <Button size="sm" variant="secondary" onClick={copy} icon={copied ? <Check size={14} /> : <Copy size={14} />}>
+          <code className="ds-card ds-card--compacto gitp-card-5">{url}</code>
+          <Button size="sm" variant="secondary" onClick={copy} icon={copied ? <Check /> : <Copy />}>
             {copied ? t('git_integration.copied') : t('git_integration.copy')}
           </Button>
         </div>

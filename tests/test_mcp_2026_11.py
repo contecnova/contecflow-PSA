@@ -1,4 +1,4 @@
-"""Servidor MCP (revisión 2026-11, lo que contecintelligence ya tenía).
+"""Servidor MCP (revisión 2026-11, buena práctica).
 
 Las herramientas de NexusAgent para agentes externos, con el gobierno que ya
 existía: módulo de Gobernanza IA (apagado sin configurar), solo lectura salvo

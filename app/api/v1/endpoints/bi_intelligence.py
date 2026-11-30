@@ -11,7 +11,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -24,43 +24,13 @@ from app.services.ws_service import (
 from app.db.session import get_db, SessionLocal, publicar_contexto_de_tenant
 from app.models.user import User
 from app.services import bi_intelligence_service as svc
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
-from app.core.codigos_de_error import desde_valor, error_http
+from app.core.codigos_de_error import desde_valor
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-
-
-class AdvancedPreviewIn(BaseModel):
-    preset_id: str = Field(..., min_length=3, max_length=120)
-    limit: int = Field(50, ge=1, le=MAX_TAMANO_DE_PAGINA)
-
-
-class QueryBuilderFilterIn(BaseModel):
-    column: str = Field(..., min_length=1, max_length=120)
-    operator: str = Field(..., min_length=1, max_length=40)
-    value: Optional[object] = None
-
-
-class QueryBuilderSortIn(BaseModel):
-    column: str = Field(..., min_length=1, max_length=120)
-    direction: str = Field("asc", pattern="^(asc|desc)$")
-
-
-class VisualQueryPreviewIn(BaseModel):
-    entity: str = Field(..., min_length=1, max_length=120)
-    columns: list[str] = Field(default_factory=list)
-    filters: list[QueryBuilderFilterIn] = Field(default_factory=list)
-    sort: Optional[QueryBuilderSortIn] = None
-    limit: int = Field(100, ge=1, le=500)
-
-
-class VisualQueryTemplateIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=120)
-    query: VisualQueryPreviewIn
 
 
 @router.get("/bi/intelligence/ml/forecast/revenue", summary="Forecast de revenue BI Intelligence")
@@ -93,139 +63,14 @@ def phase2_revenue_anomalies(
 
 
 
-@router.get("/bi/intelligence/reports/presets", summary="Presets de Report Builder avanzado BI Intelligence")
-def phase2_report_presets(current_user: User = Depends(requiere_capacidad("bi.administrar"))):
-    _ = current_user
-    return APIListResponse.ok(items=svc.list_advanced_report_presets())
+# (24-11-2026, cierre de F5) Retirados los presets de «Report Builder avanzado»
+# (`/bi/intelligence/reports/presets` y `/preview`): son informes del generador único
+# (`/analitica/informes`, claves `ops_delivery_mix`, `finance_margin_watch`, `service_capacity_view`).
 
 
-@router.post("/bi/intelligence/reports/preview", summary="Preview de preset avanzado BI Intelligence")
-def phase2_report_preview(
-    payload: AdvancedPreviewIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("bi.administrar")),
-    _rol: User = Depends(requiere_capacidad("bi.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
-):
-    org_id = getattr(current_user, "organization_id", None)
-    try:
-        return APIResponse.ok(data=svc.preview_advanced_report(
-            db,
-            organization_id=org_id,
-            current_user=current_user,
-            preset_id=payload.preset_id,
-            limit=payload.limit,
-        ))
-    except ValueError:
-        raise error_http(404, "no_encontrado", detail="Preset no encontrado", que="preajuste")
-
-
-@router.get(
-    "/bi/intelligence/query-builder/schema",
-    summary="Schema del Query Builder visual (sin SQL)",
-)
-def phase2_visual_query_builder_schema(current_user: User = Depends(get_current_user),
-                                       db: Session = Depends(get_db)):
-    return APIResponse.ok(data=svc.get_visual_query_builder_schema(db, current_user.organization_id))
-
-
-@router.post(
-    "/bi/intelligence/query-builder/preview",
-    summary="Preview de consulta visual (sin SQL)",
-)
-def phase2_visual_query_builder_preview(
-    payload: VisualQueryPreviewIn,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("bi.gestionar")),
-    _rol: User = Depends(requiere_capacidad("bi.usar")),  # auditoria 2026-09: trabajo diario: la forma de la ruta manda sobre el fichero
-):
-    from app.services.bi_governance_service import registrar_acceso
-    registrar_acceso(db, request, current_user, "entity", payload.entity, "view", {"columns": list(payload.columns or [])})
-    try:
-        return APIResponse.ok(data=svc.preview_visual_query(
-            db,
-            current_user=current_user,
-            entity=payload.entity,
-            columns=payload.columns,
-            filters=[f.model_dump() for f in payload.filters],
-            sort_column=payload.sort.column if payload.sort else None,
-            sort_direction=payload.sort.direction if payload.sort else "asc",
-            limit=payload.limit,
-        ))
-    except ValueError as exc:
-        if str(exc) == "entity_not_found":
-            raise error_http(404, "entidad_no_soportada", detail="Entidad no soportada") from exc
-        raise desde_valor(422, exc) from exc
-
-
-@router.get(
-    "/bi/intelligence/query-builder/templates",
-    summary="Listar plantillas del Query Builder visual",
-)
-def phase2_visual_query_builder_templates(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    templates = svc.list_visual_query_templates(
-        db,
-        organization_id=org_id,
-        user_id=str(current_user.id),
-    )
-    return APIListResponse.ok(items=templates)
-
-
-@router.post(
-    "/bi/intelligence/query-builder/templates",
-    summary="Guardar plantilla del Query Builder visual",
-)
-def phase2_save_visual_query_builder_template(
-    payload: VisualQueryTemplateIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    _rol: User = Depends(requiere_capacidad("bi.usar")),  # auditoria 2026-09: dominio: analitica interna
-):
-    org_id = getattr(current_user, "organization_id", None)
-    try:
-        item = svc.save_visual_query_template(
-            db,
-            organization_id=org_id,
-            user_id=str(current_user.id),
-            name=payload.name,
-            query=payload.query.model_dump(exclude_none=True),
-        )
-    except ValueError as exc:
-        if str(exc) == "entity_not_found":
-            raise error_http(404, "entidad_no_soportada", detail="Entidad no soportada") from exc
-        raise desde_valor(422, exc) from exc
-    return APIResponse.ok(data={"ok": True, "item": item})
-
-
-@router.delete(
-    "/bi/intelligence/query-builder/templates/{template_id}",
-    summary="Eliminar plantilla del Query Builder visual",
-)
-def phase2_delete_visual_query_builder_template(
-    template_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    _rol: User = Depends(requiere_capacidad("bi.usar")),  # auditoria 2026-09: dominio: analitica interna
-):
-    enforce_abac(db, current_user, "bi_visual_query_template", template_id, action="delete")
-    org_id = getattr(current_user, "organization_id", None)
-    try:
-        svc.delete_visual_query_template(
-            db,
-            organization_id=org_id,
-            user_id=str(current_user.id),
-            template_id=template_id,
-        )
-    except ValueError as exc:
-        if str(exc) == "template_not_found":
-            raise error_http(404, "no_encontrado", detail="Plantilla no encontrada", que="plantilla") from exc
-        raise desde_valor(422, exc) from exc
-    return APIResponse.ok(data={"ok": True, "template_id": template_id})
-
+# (29-11-2026, F4 del motor analítico) Retirado el constructor visual de consultas de BI
+# (`/bi/intelligence/query-builder/*`: esquema, vista previa y plantillas). Lo sustituye la
+# consulta gobernada de métricas del motor (`/analitica/metricas/{clave}/consultar`).
 
 @router.get("/bi/intelligence/delivery/overview", summary="Overview de scheduled delivery BI Intelligence")
 def phase2_delivery_overview(
@@ -418,6 +263,11 @@ async def _emitir_por_sondeo(websocket: WebSocket, user_id: str, org_activa: Opt
             # Segunda auditoría 2026-11 (#7): la empresa activa del ticket,
             # revalidada en cada tic.
             await run_db(usuario_en_su_organizacion_activa, db, user, org_activa)
+            if org_activa and getattr(user, "organization_id", None) != org_activa:
+                # 29-11-2026 (multitenant §6.3): le han quitado la empresa del canal;
+                # antes seguía emitiendo los KPI de su empresa de ficha.
+                await websocket.close(code=4403, reason="Acceso retirado")
+                return
             # Se republica en cada tic: el bucle llama a tres servicios que leen
             # datos de negocio, y la sesión es de larga vida.
             publicar_contexto_de_tenant(db, user)
@@ -453,9 +303,24 @@ async def phase2_realtime_stream(websocket: WebSocket, ticket: Optional[str] = Q
     await websocket.accept()
     org_id = await _organizacion_del_usuario(user_id, org_activa)
 
-    if await _emitir_desde_redis(websocket, org_id):
+    # 29-11-2026 (multitenant §6.3): sin acceso vigente no se abre (antes, sin usuario
+    # activo se suscribía al canal `global`) y, abierto, se revalida cada 30 s.
+    from app.core.async_db import run_db
+    from app.services.conexiones_vivas import CIERRE_SIN_ACCESO, correr_vigilado, usuario_sigue_dentro
+
+    def comprobar():
+        return run_db(usuario_sigue_dentro, user_id, org_id)
+
+    if not await comprobar():
+        await websocket.close(code=CIERRE_SIN_ACCESO, reason="Acceso retirado")
         return
-    await _emitir_por_sondeo(websocket, user_id, org_activa)
+
+    async def _emitir():
+        if await _emitir_desde_redis(websocket, org_id):
+            return
+        await _emitir_por_sondeo(websocket, user_id, org_activa)
+
+    await correr_vigilado(websocket, _emitir(), comprobar)
 
 
 # ── BI Phase 2: Scheduled delivery management ──────────────────────────────────
@@ -479,6 +344,8 @@ class DeliveryScheduleCreateIn(BaseModel):
 
 class DeliveryScheduleUpdateIn(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=200)
+    report_preset_id: Optional[str] = Field(None, min_length=1, max_length=120)
+    cron_expression: Optional[str] = Field(None, max_length=100)
     channels: Optional[list[str]] = None
     recipients: Optional[list[str]] = None
     frequency: Optional[str] = Field(None, pattern="^(hourly|daily|weekly|monthly)$")
@@ -534,6 +401,7 @@ def create_delivery_schedule(
             teams_webhook_url=body.teams_webhook_url,
             is_active=body.is_active,
             send_only_on_change=body.send_only_on_change,
+            usuario=current_user,
         ))
     except ValueError as exc:
         raise desde_valor(422, exc) from exc
@@ -554,6 +422,7 @@ def update_delivery_schedule(
             organization_id=org_id,
             schedule_id=schedule_id,
             payload=body.model_dump(exclude_none=True),
+            usuario=current_user,
         ))
     except ValueError as exc:
         code = 404 if "not_found" in str(exc) else 422
@@ -570,7 +439,7 @@ def delete_delivery_schedule(
     enforce_abac(db, current_user, "bi_delivery_schedule", schedule_id, action="delete")
     org_id = getattr(current_user, "organization_id", None)
     try:
-        delivery_svc.delete_schedule(db, organization_id=org_id, schedule_id=schedule_id)
+        delivery_svc.delete_schedule(db, organization_id=org_id, schedule_id=schedule_id, usuario=current_user)
         return APIResponse.ok(data={"ok": True, "schedule_id": schedule_id})
     except ValueError as exc:
         raise desde_valor(404, exc) from exc

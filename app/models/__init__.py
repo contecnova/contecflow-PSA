@@ -59,7 +59,7 @@ from app.models.ai_chat import (  # noqa: F401
     AIConversation, AIMessage, AIAgentExecution, AIAgentStep,
     AIPrediction, AIGovernanceConfig, AIActionLog,
     AIMeeting, AIMeetingAction, AIContract, AIContractClause,
-    AIKBArticle, AIVoiceCommand, AIClientChatSession, AIClientChatMessage,
+    AIVoiceCommand, AIClientChatSession, AIClientChatMessage,  # AIKBArticle: fusionada en KBArticle (F4)
 )
 from app.models.custom_fields import (  # noqa: F401
     WorkflowState, WorkflowTransition, ProjectCustomField, ProjectCustomFieldValue,
@@ -95,6 +95,8 @@ from app.models.training import Course, CourseEnrollment, Certification  # noqa:
 from app.models.documents import (  # noqa: F401
     Document, DocumentVersion, DocumentPermission, DocumentTag,
     DocumentCategory, DocumentAccessLevel, ApprovalStatus,
+    # Gestor documental F1 (rev. 222, 30-11-2026, docs/DOCUMENTOS.md)
+    DocumentoTipo, DocumentoCarpeta, DocumentoPermisoCarpeta, DocumentoEnlace,
 )
 from app.models.portfolio import (  # noqa: F401
     Portfolio, PortfolioProject, PortfolioStatus,
@@ -116,7 +118,7 @@ from app.models.raci import (  # noqa: F401
 )
 from app.models.sessions import UserSession  # noqa: F401
 from app.models.governance import TenantPolicyPack, ComplianceEvidence, RetentionPolicy, LegalHold  # noqa: F401
-from app.models.conectores import ConectorLlamada, EnlaceDocumental, CarpetaDocumental  # noqa: F401
+# `app.models.conectores` (enlaces y carpetas del conector antiguo) retirado en la F4 del gestor documental.
 from app.models.lecciones import Leccion, LeccionUso, LeccionAccion  # noqa: F401
 from app.models.expenses import ExpenseAttachment, ExpenseAllocation  # noqa: F401
 from app.models.politicas import (  # noqa: F401
@@ -171,6 +173,7 @@ from app.models.workflow_designer import (  # noqa: F401
 from app.models.bpmn_process import (  # noqa: F401
     BPMNInstance, BPMNInstanceStep,
     BPMNProcess, BPMNProcessVersion, BPMNProcessStatus,
+    BPMFlujoOrigen,  # migración 227: flujos de otros editores en el BPM
 )
 from app.models.user_cost import (  # noqa: F401
     CountryEmployerCost, UserCostProfile,
@@ -272,6 +275,15 @@ from app.models.cuaderno import (  # noqa: F401,E402
 from app.models.ticket_a_pr import TicketPrRepo, TicketPrRun  # noqa: F401,E402
 # Revisión posterior a la implantación (PIR) de cambios y proyectos (rev. 206, 23-11-2026, docs/PIR.md)
 from app.models.pir import PirRevision, PirAccion, PirPlantilla, PirConfiguracion  # noqa: F401,E402
+# Motor de formularios común y auditorías de todo tipo (rev. 225, 30-11-2026, docs/AUDITORIAS.md).
+# Antes que Certificaciones: sus auditorías, hallazgos, CAPA y accesos son subclases de las `aud_*`.
+from app.models.formularios import (  # noqa: F401,E402
+    FrmPlantilla, FrmVersion, FrmBanco, FrmSeccion, FrmPregunta,
+)
+from app.models.auditorias import (  # noqa: F401,E402
+    AudTipo, AudNivelLpa, AudConfiguracion, AudReglaEscalado, AudAmbito, AudPrograma, AudPlan, AudAuditoria,
+    AudRespuesta, AudEvidencia, AudHallazgo, AudAccion, AudEscalado, AudAcceso, AudAccesoRegistro,
+)
 # Certificaciones y cumplimiento continuo (rev. 212, 24-11-2026, docs/CERTIFICACIONES.md)
 from app.models.certificaciones import (  # noqa: F401,E402
     CertMarco, CertControl, CertCorrespondencia, CertConfiguracion, CertPrograma, CertAplicabilidad,
@@ -282,6 +294,25 @@ from app.models.certificaciones import (  # noqa: F401,E402
 # Grabación con consentimiento de las llamadas con clientes del portal (rev. 214, 24-11-2026,
 # docs/portal/CHAT_DEL_PORTAL.md §11)
 from app.models.grabacion_con_clientes import PortalCallRecordingConsent  # noqa: F401,E402
+# Motor analítico: capa semántica, métricas, preguntas y recibos (rev. 215, 29-11-2026, docs/MOTOR_ANALITICO.md)
+from app.models.analitica import (  # noqa: F401,E402
+    AnaliticaEntidad, AnaliticaColumna, AnaliticaRelacion, AnaliticaGlosario, AnaliticaMetrica,
+    AnaliticaConversacion, AnaliticaPregunta, AnaliticaRecibo, AnaliticaEjemplo, AnaliticaValoracion,
+)
+
+# Cierres del aislamiento entre empresas: vínculos de bot, verificación de identificadores,
+# enlaces de estado y tokens de BI embebido (rev. 217, 29-11-2026, docs/seguridad/multitenant.md §6)
+from app.models.cierres_multitenant import (  # noqa: F401,E402
+    VinculoDeBot, CodigoDeVerificacion, IdentificadorVerificado, EnlaceDeEstadoDeProyecto, BiEmbedToken,
+)
+# Superadmin con empresa elegida y registro agregado de sus lecturas (rev. 220, 30-11-2026,
+# docs/seguridad/multitenant.md §5.1)
+from app.models.acceso_de_superadmin import AccesoDeSuperadmin, LecturaDeSuperadmin  # noqa: F401,E402
+# Índice de conocimiento común y preguntas con cita (F2 del gestor documental, rev. 224,
+# 30-11-2026, docs/DOCUMENTOS.md §15-§24)
+from app.models.conocimiento import (  # noqa: F401,E402
+    ConocimientoFragmento, ConocimientoIndexado, ConocimientoPregunta,
+)
 
 # Listeners de sesión que dependen de modelos (viven en app/db). Se registran aquí,
 # con todos los modelos ya cargados, y no desde el propio modelo: un modelo no
@@ -294,8 +325,16 @@ from app.db import cuaderno_baja as _cuaderno_baja  # noqa: E402
 from app.db import cuaderno_borrado as _cuaderno_borrado  # noqa: E402
 from app.db import portal_chat_borrado as _portal_chat_borrado  # noqa: E402
 from app.db import revocar_al_desactivar as _revocar_al_desactivar  # noqa: E402
+# - Migración 227: al confirmar un cambio en una definición de flujo (aprobaciones, automatizaciones,
+#   demanda, estados, diseñador, políticas, ciclos de ticket) se sincroniza su proceso en el BPM.
+from app.db import flujos_en_bpm as _flujos_en_bpm  # noqa: E402
+# - Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10.4): una versión de formulario publicada no se
+#   toca (filas de secciones y preguntas, huella, número), venga de donde venga el cambio.
+from app.db import formularios_congelados as _formularios_congelados  # noqa: E402
 
 _revocar_al_desactivar.registrar()
 _cuaderno_baja.registrar()
 _cuaderno_borrado.registrar()
 _portal_chat_borrado.registrar()
+_flujos_en_bpm.registrar()
+_formularios_congelados.registrar()

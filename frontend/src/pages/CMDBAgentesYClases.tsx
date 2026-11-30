@@ -48,7 +48,7 @@ export function CMDBAgentsTab({ items }: { items: CI[] }) {
 
   return (
     <div className="cmdb-agents">
-      <div className="cmdb-panel">
+      <div className="ds-card cmdb-panel">
         <div className="cmdb-card-title">
           {t('cmdb.registrar_nuevo_agente_on_prem')}
         </div>
@@ -79,12 +79,12 @@ export function CMDBAgentsTab({ items }: { items: CI[] }) {
 
       {/* `cmdb-panel--scroll` lleva `position: relative`: el texto oculto de la
           cabecera es absoluto y, sin eso, ensanchaba la página en móvil. */}
-      <div className="cmdb-panel cmdb-panel--scroll">
+      <div className="ds-card cmdb-panel cmdb-panel--scroll">
         <div className="cmdb-card-title">
           {t('cmdb.registered_agents', { n: agents.length })}
         </div>
         {isLoading ? <Spinner /> : agents.length === 0 ? (
-          <EmptyState icon={<Bot size={28} />} title={t('cmdb.no_hay_agentes_registrados_registra_el_primero')} />
+          <EmptyState icon={<Bot />} title={t('cmdb.no_hay_agentes_registrados_registra_el_primero')} />
         ) : (
           <TablaSimple claseTabla="cmdb-table">
             <thead>
@@ -114,7 +114,7 @@ export function CMDBAgentsTab({ items }: { items: CI[] }) {
                   <td className="cmdb-td">
                     {ag.is_active && (
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('cmdb.revoke_agent')}
-                        onClick={() => openConfirmGlobal({ message: t('cmdb.revoke_agent_q', { name: ag.name }), onConfirm: () => revokeAgent(ag.id), danger: true })}><Trash2 size={14} /></IconButton>
+                        onClick={() => openConfirmGlobal({ message: t('cmdb.revoke_agent_q', { name: ag.name }), onConfirm: () => revokeAgent(ag.id), danger: true })}><Trash2 /></IconButton>
                     )}
                   </td>
                 </tr>
@@ -150,14 +150,14 @@ export function ClasesTab() {
   })
 
   return (
-    <div className="cmdb-panel cmdb-panel--stack">
+    <div className="ds-card cmdb-panel cmdb-panel--stack">
       <p className="cmdb-help">
         {t('cmdb.classes_help')} {data?.por_defecto ? t('cmdb.classes_factory') : ''}
       </p>
       <Select label={t('cmdb.ci_type')} placeholder={false} id="clase-ci" value={clase} onChange={e => { setClase(e.target.value); setFilas(null) }}>
           {CI_TYPES.map(c => <option key={c} value={c}>{etiqueta('type_', c)}</option>)}
         </Select>
-      {actuales.length === 0 && <div className="u-text2-sm">{t('cmdb.classes_empty')}</div>}
+      {actuales.length === 0 && <EmptyState compacto title={t('cmdb.classes_empty')} />}
       {actuales.map((f, i) => (
         <div key={i} className="cmdb-class-row">
           <Input aria-label={t('cmdb.classes_key')} value={f.key} onChange={e => cambiar(i, { key: e.target.value })} inputClassName="ds-codigo cmdb-input cmdb-input--mono ds-campo-codigo" />
@@ -169,12 +169,12 @@ export function ClasesTab() {
             <IconButton disabled={i === 0} onClick={() => mover(i, -1)} ariaLabel={t('cmdb.classes_up')}><ArrowUp size={14} /></IconButton>
             <IconButton disabled={i === actuales.length - 1} onClick={() => mover(i, 1)} ariaLabel={t('cmdb.classes_down')}><ArrowDown size={14} /></IconButton>
             <IconButton variante="caja" tono="peligro"
-              onClick={() => setFilas(actuales.filter((_, j) => j !== i))} ariaLabel={t('cmdb.classes_remove')}><Trash2 size={14} /></IconButton>
+              onClick={() => setFilas(actuales.filter((_, j) => j !== i))} ariaLabel={t('cmdb.classes_remove')}><Trash2 /></IconButton>
           </div>
         </div>
       ))}
       <div className="u-wrap-10">
-        <Button variant="secondary" icon={<Plus size={14} />} onClick={() => setFilas([...actuales, { key: '', label: '', field_type: 'text' }])}>{t('cmdb.classes_add')}</Button>
+        <Button variant="secondary" icon={<Plus />} onClick={() => setFilas([...actuales, { key: '', label: '', field_type: 'text' }])}>{t('cmdb.classes_add')}</Button>
         <Button onClick={() => guardar()} loading={isPending} disabled={filas === null || isPending}>{t('cmdb.save')}</Button>
       </div>
     </div>

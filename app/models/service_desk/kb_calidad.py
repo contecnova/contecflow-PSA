@@ -1,4 +1,4 @@
-"""Calidad de la base de conocimiento (revisión 2026-11, lo que contecmind ya tenía).
+"""Calidad de la base de conocimiento (revisión 2026-11, lo que ya traía el producto de origen).
 
 - `KBCorrection`: la respuesta buena que un experto deja para una pregunta. Se
   aplica al momento a las preguntas parecidas, por delante de los artículos.

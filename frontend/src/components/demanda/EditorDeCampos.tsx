@@ -18,16 +18,16 @@ function Opciones({ campo, onChange }: { campo: CampoDeFlujo; onChange: (c: Camp
   const ops = campo.options || []
   const poner = (i: number, o: OpcionDeCampo) => onChange({ ...campo, options: ops.map((x, j) => j === i ? o : x) })
   return (
-    <div className="dem-bloque">
+    <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_opciones')}</div>
       {ops.map((o, i) => (
         <div key={i} className="dem-rejilla">
           <Input label={t('demanda.cfg_valor')} inputClassName="u-mono dem-mono" value={o.value} onChange={e => poner(i, { ...o, value: e.target.value })} />
           <div className="dem-rejilla__doble"><CamposI18n etiqueta={t('demanda.cfg_etiqueta')} valor={o.label} onChange={l => poner(i, { ...o, label: l })} /></div>
-          <div><Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => onChange({ ...campo, options: ops.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar')}</Button></div>
+          <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange({ ...campo, options: ops.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar')}</Button></div>
         </div>
       ))}
-      <div><Button size="xs" variant="subtle" icon={<Plus size={12} />} onClick={() => onChange({ ...campo, options: [...ops, { value: '', label: { es: '', en: '', zh: '' } }] })}>{t('demanda.cfg_anadir_opcion')}</Button></div>
+      <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => onChange({ ...campo, options: [...ops, { value: '', label: { es: '', en: '', zh: '' } }] })}>{t('demanda.cfg_anadir_opcion')}</Button></div>
     </div>
   )
 }
@@ -49,13 +49,13 @@ export default function EditorDeCampos({ def, catalogo, onChange }: { def: Defin
   return (
     <div className="dem-editor">
       {def.fields.map((c, i) => (
-        <div key={i} className="dem-bloque">
+        <div key={i} className="ds-card ds-card--compacto">
           <div className="dem-fila dem-fila--entre">
             <span className="u-mono dem-mono">{c.key || '—'}</span>
             <span className="dem-fila">
-              <IconButton variante="caja" ariaLabel={t('demanda.cfg_subir')} disabled={i === 0} onClick={() => onChange({ ...def, fields: mover(def.fields, i, -1) })}><ArrowUp size={12} /></IconButton>
-              <IconButton variante="caja" ariaLabel={t('demanda.cfg_bajar')} disabled={i === def.fields.length - 1} onClick={() => onChange({ ...def, fields: mover(def.fields, i, 1) })}><ArrowDown size={12} /></IconButton>
-              <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => quitar(i)}>{t('demanda.cfg_quitar_campo')}</Button>
+              <IconButton variante="caja" ariaLabel={t('demanda.cfg_subir')} disabled={i === 0} onClick={() => onChange({ ...def, fields: mover(def.fields, i, -1) })}><ArrowUp /></IconButton>
+              <IconButton variante="caja" ariaLabel={t('demanda.cfg_bajar')} disabled={i === def.fields.length - 1} onClick={() => onChange({ ...def, fields: mover(def.fields, i, 1) })}><ArrowDown /></IconButton>
+              <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => quitar(i)}>{t('demanda.cfg_quitar_campo')}</Button>
             </span>
           </div>
           <div className="dem-rejilla">
@@ -72,7 +72,7 @@ export default function EditorDeCampos({ def, catalogo, onChange }: { def: Defin
           </div>
         </div>
       ))}
-      <div><Button size="sm" variant="subtle" icon={<Plus size={13} />} onClick={() => onChange({ ...def, fields: [...def.fields, campoNuevo(siguienteClave('campo', def.fields.map(f => f.key)))] })}>{t('demanda.cfg_anadir_campo')}</Button></div>
+      <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => onChange({ ...def, fields: [...def.fields, campoNuevo(siguienteClave('campo', def.fields.map(f => f.key)))] })}>{t('demanda.cfg_anadir_campo')}</Button></div>
       {def.fields.length > 0 && (
         <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={t('demanda.cfg_submit_required')} valor={def.submit_required} onChange={v => onChange({ ...def, submit_required: v })}
           opciones={def.fields.map(c => ({ valor: c.key, titulo: c.label.es || c.key }))} />

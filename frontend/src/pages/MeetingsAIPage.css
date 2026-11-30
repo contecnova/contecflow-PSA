@@ -6,14 +6,14 @@
 .meet-cabecera {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
 }
 
 .meet-filtros {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 .meet-filtros__buscar {
@@ -25,12 +25,12 @@
 .meet-busqueda {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .meet-busqueda__cab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -40,15 +40,15 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .meet-resultado {
   width: 100%;
   text-align: left;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  padding: 8px 10px;
+  gap: var(--space-0-5) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   color: var(--text-1);
 }
@@ -69,7 +69,7 @@
 .meet-layout {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 .meet-layout--estrecho { grid-template-columns: minmax(0, 1fr); }
@@ -80,21 +80,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .meet-item {
   width: 100%;
   text-align: left;
   color: var(--text-1);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.15s var(--easing), background 0.15s var(--easing);
 }
 .meet-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .meet-item--activa {
@@ -116,7 +108,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: var(--space-1-5) var(--space-2);
 }
 .meet-item__dato {
   font-size: var(--text-xs);

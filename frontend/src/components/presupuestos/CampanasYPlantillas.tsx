@@ -51,7 +51,7 @@ export function CampanasDePresupuesto() {
           onClick={() => guardar({ nombre: f.nombre, year: Number(f.year), fecha_limite: f.fecha_limite, instrucciones: f.instrucciones || null })}>{t('pres.abrir_campana')}</Button></div>
       </div>
       {q.isLoading ? <Spinner /> : q.isError ? <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
-        : (q.data ?? []).length === 0 ? <EmptyState icon={<CalendarRange size={28} />} title={t('pres.sin_campanas')} description={t('pres.campanas_ayuda')} />
+        : (q.data ?? []).length === 0 ? <EmptyState icon={<CalendarRange />} title={t('pres.sin_campanas')} description={t('pres.campanas_ayuda')} />
         : (q.data ?? []).map(c => (
           <div key={c.id} className="campypla-caja">
             <div className="campypla-box-1">
@@ -101,7 +101,7 @@ export function PlantillasDePresupuesto() {
           </Select>
         <div><Button loading={ocupado} disabled={!nombre.trim() || !desde} onClick={crear}>{t('pres.guardar_como_plantilla')}</Button></div>
       </div>
-      {q.isLoading ? <Spinner /> : (q.data ?? []).length === 0 ? <EmptyState icon={<LayoutTemplate size={28} />} title={t('pres.sin_plantillas')} description={t('pres.plantillas_ayuda')} />
+      {q.isLoading ? <Spinner /> : (q.data ?? []).length === 0 ? <EmptyState icon={<LayoutTemplate />} title={t('pres.sin_plantillas')} description={t('pres.plantillas_ayuda')} />
         : (q.data ?? []).map(pl => (
           <div key={pl.id} className="campypla-caja">
             <div className="campypla-box-1">

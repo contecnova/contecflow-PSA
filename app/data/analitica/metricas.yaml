@@ -1,0 +1,434 @@
+# Métricas de la semilla de producto del motor analítico (docs/MOTOR_ANALITICO.md §4).
+#
+# Dos tipos:
+#   - declarativa: `expresion` SQL de agregado sobre las columnas de `entidad_base` (sin
+#     cualificar). Las dimensiones pueden ser de la propia entidad (`proyecto_id`) o de una
+#     entidad alcanzable por una relación n:1 (`proyectos.nombre`). El SQL lo COMPONE el
+#     compilador; el modelo de lenguaje nunca lo escribe.
+#   - calculada: `handler` es el id de una métrica del registro Python existente
+#     (`app.services.metrics`), para las que no caben en una expresión. La fila la gobierna
+#     (estado, propietario, certificación) y el handler la calcula.
+#
+# Llegan a cada empresa en estado `borrador`: un administrador las certifica (D9, con SoD;
+# las de semilla no tienen autor, así que cualquier administrador puede certificarlas).
+# Subir `version` cuando cambie algo.
+version: 3
+
+metricas:
+  - clave: horas_imputadas
+    tipo: declarativa
+    categoria: horas
+    entidad_base: imputaciones
+    expresion: "SUM(horas)"
+    dimensiones: [proyecto_id, tipo_trabajo, facturable, proyectos.nombre, proyectos.cliente_id, clientes.nombre, personas.departamento]
+    grano: day
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Horas imputadas", en: "Logged hours", zh: "已记录工时"}
+    descripcion:
+      es: "Suma de las horas registradas en el periodo."
+      en: "Total hours logged in the period."
+      zh: "期间内记录的工时总和。"
+
+  - clave: horas_facturables
+    tipo: declarativa
+    categoria: horas
+    entidad_base: imputaciones
+    expresion: "SUM(CASE WHEN facturable THEN horas ELSE 0 END)"
+    dimensiones: [proyecto_id, proyectos.nombre, clientes.nombre, personas.departamento]
+    grano: day
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Horas facturables", en: "Billable hours", zh: "可计费工时"}
+    descripcion:
+      es: "Horas registradas marcadas como facturables."
+      en: "Logged hours marked as billable."
+      zh: "标记为可计费的已记录工时。"
+
+  - clave: porcentaje_facturable
+    tipo: declarativa
+    categoria: horas
+    entidad_base: imputaciones
+    expresion: "100.0 * SUM(CASE WHEN facturable THEN horas ELSE 0 END) / NULLIF(SUM(horas), 0)"
+    dimensiones: [proyecto_id, proyectos.nombre, personas.departamento]
+    grano: month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Porcentaje facturable", en: "Billable ratio", zh: "可计费比例"}
+    descripcion:
+      es: "Horas facturables sobre el total de horas, en porcentaje."
+      en: "Billable hours over total hours, as a percentage."
+      zh: "可计费工时占总工时的百分比。"
+
+  - clave: coste_imputado
+    tipo: declarativa
+    categoria: costes
+    entidad_base: imputaciones
+    expresion: "SUM(coste)"
+    dimensiones: [proyecto_id, proyectos.nombre, clientes.nombre, personas.departamento]
+    grano: month
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Coste imputado", en: "Logged cost", zh: "已记录成本"}
+    descripcion:
+      es: "Coste interno de las horas registradas (dato salarial: solo con permiso de costes)."
+      en: "Internal cost of logged hours (salary data: cost permission required)."
+      zh: "已记录工时的内部成本（薪资数据：需成本权限）。"
+
+  - clave: proyectos_activos
+    tipo: declarativa
+    categoria: proyectos
+    entidad_base: proyectos
+    expresion: "COUNT(*)"
+    filtros_defecto: {estado: active}
+    dimensiones: [tipo, riesgo, departamento, clientes.nombre]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Proyectos activos", en: "Active projects", zh: "进行中的项目"}
+    descripcion:
+      es: "Número de proyectos en estado activo."
+      en: "Number of projects in active status."
+      zh: "处于进行中状态的项目数量。"
+
+  - clave: importe_contratado
+    tipo: declarativa
+    categoria: finanzas
+    entidad_base: proyectos
+    expresion: "SUM(importe_contrato)"
+    dimensiones: [estado, tipo, tipo_facturacion, clientes.nombre]
+    grano: month
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Importe contratado", en: "Contracted amount", zh: "合同金额"}
+    descripcion:
+      es: "Suma de los importes de contrato de los proyectos."
+      en: "Total contract amount of projects."
+      zh: "项目合同金额总和。"
+
+  - clave: tareas_completadas
+    tipo: declarativa
+    categoria: trabajo
+    entidad_base: tareas
+    expresion: "SUM(CASE WHEN estado = 'done' THEN 1 ELSE 0 END)"
+    dimensiones: [proyecto_id, prioridad, tipo, proyectos.nombre]
+    grano: week
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Tareas completadas", en: "Completed tasks", zh: "已完成任务"}
+    descripcion:
+      es: "Tareas en estado terminado."
+      en: "Tasks in done status."
+      zh: "处于完成状态的任务。"
+
+  - clave: tickets_creados
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "COUNT(*)"
+    dimensiones: [tipo, prioridad, estado, clientes.nombre, proyectos.nombre]
+    grano: day
+    grafico_defecto: timeseries_line
+    etiqueta: {es: "Tickets creados", en: "Tickets created", zh: "新建工单"}
+    descripcion:
+      es: "Tickets abiertos en el periodo."
+      en: "Tickets opened in the period."
+      zh: "期间内新建的工单。"
+
+  - clave: tickets_abiertos
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "SUM(CASE WHEN cerrado_en IS NULL THEN 1 ELSE 0 END)"
+    dimensiones: [tipo, prioridad, clientes.nombre]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Tickets sin cerrar", en: "Open tickets", zh: "未关闭工单"}
+    descripcion:
+      es: "Tickets que todavía no se han cerrado."
+      en: "Tickets not yet closed."
+      zh: "尚未关闭的工单。"
+
+  - clave: porcentaje_sla_incumplido
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "100.0 * SUM(CASE WHEN sla_incumplido THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)"
+    dimensiones: [prioridad, tipo, clientes.nombre]
+    grano: month
+    grafico_defecto: line_chart
+    etiqueta: {es: "SLA incumplido (%)", en: "SLA breached (%)", zh: "SLA 违约率（%）"}
+    descripcion:
+      es: "Tickets con el SLA de respuesta o de resolución incumplido, en porcentaje."
+      en: "Tickets with the response or resolution SLA breached, as a percentage."
+      zh: "响应或解决 SLA 违约的工单百分比。"
+
+  - clave: satisfaccion_media
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "AVG(satisfaccion)"
+    dimensiones: [prioridad, tipo, clientes.nombre]
+    grano: month
+    grafico_defecto: line_chart
+    etiqueta: {es: "Satisfacción media", en: "Average satisfaction", zh: "平均满意度"}
+    descripcion:
+      es: "Media de la valoración de satisfacción de los tickets valorados."
+      en: "Average satisfaction score of rated tickets."
+      zh: "已评价工单的平均满意度。"
+
+  - clave: pipeline_ponderado
+    tipo: declarativa
+    categoria: comercial
+    entidad_base: oportunidades
+    expresion: "SUM(ingreso_esperado * probabilidad / 100.0)"
+    dimensiones: [etapa, clientes.nombre]
+    grano: month
+    grafico_defecto: funnel_chart
+    etiqueta: {es: "Pipeline ponderado", en: "Weighted pipeline", zh: "加权销售管道"}
+    descripcion:
+      es: "Ingreso esperado por la probabilidad de cada oportunidad."
+      en: "Expected revenue times each opportunity's probability."
+      zh: "预期收入乘以各机会的概率。"
+
+  - clave: margen_por_proyecto
+    tipo: calculada
+    categoria: finanzas
+    handler: margin_by_project
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Margen por proyecto", en: "Margin by project", zh: "项目毛利"}
+    descripcion:
+      es: "Margen de cada proyecto (cálculo de dominio existente)."
+      en: "Margin of each project (existing domain calculation)."
+      zh: "各项目毛利（现有领域计算）。"
+    # F5: ficha del explorador de informes para su id del registro (`margin_by_project`).
+    informe: {etiqueta: "Margen por proyecto", descripcion: "Ingresos, costes y margen bruto por proyecto", categoria: "Rentabilidad", eje_x: "Proyecto", eje_y: "¤", grafico: bar_grouped}
+
+  - clave: indice_de_sobrecarga
+    tipo: calculada
+    categoria: personas
+    handler: burnout_index
+    grafico_defecto: bar_chart
+    etiqueta: {es: "Índice de sobrecarga", en: "Burnout index", zh: "过劳指数"}
+    descripcion:
+      es: "Riesgo de sobrecarga por persona (cálculo de dominio existente)."
+      en: "Overload risk per person (existing domain calculation)."
+      zh: "每人过劳风险（现有领域计算）。"
+    # F5: ficha del explorador de informes para su id del registro (`burnout_index`).
+    informe: {etiqueta: "Índice de riesgo de burnout por persona", descripcion: "Score 0-100 por persona: utilización + trend + ausencias pendientes + tareas bloqueadas", categoria: "Bienestar", eje_x: "Persona", eje_y: "Score", grafico: bar}
+    capacidad_requerida: analitica.datos_personales
+
+  # ── F5b (30-11-2026, docs/MOTOR_ANALITICO.md §17.2): teselas de los paneles sin equivalente y KPI de la
+  # narrativa. Las calculadas `panel_*`/`equipo_*`/`margen_medio_proyectos` usan el MISMO código que el
+  # panel (`app/services/metrics/paneles.py`); son cifras de empresa (con alcance por proyecto no dan filas).
+
+  - clave: ingresos_cartera
+    tipo: calculada
+    categoria: finanzas
+    handler: panel_ingresos
+    grafico_defecto: kpi_card
+    capacidad_requerida: finanzas.gestionar
+    etiqueta: {es: "Ingresos de la cartera", en: "Portfolio revenue", zh: "项目组合收入"}
+    descripcion:
+      es: "Ingresos facturables de los proyectos activos y cerrados en el periodo (el cálculo del panel de finanzas)."
+      en: "Billable revenue of active and closed projects in the period (the finance dashboard calculation)."
+      zh: "期间内进行中和已关闭项目的可计费收入（财务面板的计算方式）。"
+
+  - clave: costes_cartera
+    tipo: calculada
+    categoria: finanzas
+    handler: panel_costes
+    grafico_defecto: kpi_card
+    capacidad_requerida: finanzas.gestionar
+    etiqueta: {es: "Costes de la cartera", en: "Portfolio costs", zh: "项目组合成本"}
+    descripcion:
+      es: "Costes de los proyectos activos y cerrados en el periodo (el cálculo del panel de finanzas)."
+      en: "Costs of active and closed projects in the period (the finance dashboard calculation)."
+      zh: "期间内进行中和已关闭项目的成本（财务面板的计算方式）。"
+
+  - clave: margen_bruto_cartera
+    tipo: calculada
+    categoria: finanzas
+    handler: panel_margen_bruto
+    grafico_defecto: kpi_card
+    capacidad_requerida: finanzas.gestionar
+    etiqueta: {es: "Margen bruto de la cartera", en: "Portfolio gross margin", zh: "项目组合毛利"}
+    descripcion:
+      es: "Ingresos menos costes de la cartera en el periodo."
+      en: "Portfolio revenue minus costs in the period."
+      zh: "期间内项目组合收入减去成本。"
+
+  - clave: margen_medio_proyectos
+    tipo: calculada
+    categoria: finanzas
+    handler: margen_medio_proyectos
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Margen medio de los proyectos (%)", en: "Average project margin (%)", zh: "项目平均利润率（%）"}
+    descripcion:
+      es: "Media del porcentaje de margen de los proyectos activos con ingresos (cálculo único de margen)."
+      en: "Average margin percentage of active projects with revenue (single margin calculation)."
+      zh: "有收入的进行中项目的平均利润率（统一的利润计算）。"
+
+  - clave: facturas_pendientes_importe
+    tipo: calculada
+    categoria: finanzas
+    handler: panel_facturas_pendientes
+    grafico_defecto: kpi_card
+    capacidad_requerida: facturacion.gestionar
+    etiqueta: {es: "Facturas pendientes de cobro", en: "Invoices pending collection", zh: "待收款发票"}
+    descripcion:
+      es: "Importe de las facturas enviadas o vencidas, hoy (no depende del periodo)."
+      en: "Amount of sent or overdue invoices, today (does not depend on the period)."
+      zh: "今日已发送或逾期发票的金额（与期间无关）。"
+
+  - clave: clientes_activos
+    tipo: declarativa
+    categoria: comercial
+    entidad_base: clientes
+    expresion: "COUNT(*)"
+    filtros_defecto: {estado: active}
+    dimensiones: [sector]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Clientes activos", en: "Active clients", zh: "活跃客户"}
+    descripcion:
+      es: "Clientes en estado activo."
+      en: "Clients in active status."
+      zh: "处于活跃状态的客户。"
+
+  - clave: pipeline_abierto
+    tipo: declarativa
+    categoria: comercial
+    entidad_base: oportunidades
+    expresion: "SUM(CASE WHEN etapa NOT IN ('won', 'lost', 'cancelled') THEN COALESCE(ingreso_esperado, 0) ELSE 0 END)"
+    dimensiones: [etapa, clientes.nombre]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Pipeline abierto (sin ponderar)", en: "Open pipeline (unweighted)", zh: "未结销售管道（未加权）"}
+    descripcion:
+      es: "Ingreso esperado de las oportunidades abiertas (ni ganadas, ni perdidas, ni canceladas), sin aplicar la probabilidad."
+      en: "Expected revenue of open opportunities (not won, lost or cancelled), without applying the probability."
+      zh: "未结机会（未赢单、未丢单、未取消）的预期收入，不乘以概率。"
+
+  - clave: oportunidades_abiertas
+    tipo: declarativa
+    categoria: comercial
+    entidad_base: oportunidades
+    expresion: "SUM(CASE WHEN etapa NOT IN ('won', 'lost', 'cancelled') THEN 1 ELSE 0 END)"
+    dimensiones: [etapa, clientes.nombre]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Oportunidades abiertas", en: "Open opportunities", zh: "未结商机"}
+    descripcion:
+      es: "Oportunidades que no están ganadas, perdidas ni canceladas."
+      en: "Opportunities that are not won, lost or cancelled."
+      zh: "未赢单、未丢单且未取消的商机。"
+
+  - clave: proyectos_riesgo_alto
+    tipo: declarativa
+    categoria: proyectos
+    entidad_base: proyectos
+    expresion: "COUNT(*)"
+    filtros_defecto: {estado: active, riesgo: high}
+    dimensiones: [tipo, departamento, clientes.nombre]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Proyectos activos con riesgo alto", en: "Active high-risk projects", zh: "高风险进行中项目"}
+    descripcion:
+      es: "Proyectos activos con el nivel de riesgo alto."
+      en: "Active projects with a high risk level."
+      zh: "风险等级为高的进行中项目。"
+
+  - clave: tickets_en_curso
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "SUM(CASE WHEN estado NOT IN ('resolved', 'closed', 'cancelled') THEN 1 ELSE 0 END)"
+    dimensiones: [estado, tipo, prioridad, clientes.nombre]
+    grano: day
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Tickets abiertos (por estado)", en: "Open tickets (by status)", zh: "未结工单（按状态）"}
+    descripcion:
+      es: "Tickets creados en el periodo que siguen abiertos (ni resueltos, ni cerrados, ni cancelados); se desglosa por estado."
+      en: "Tickets created in the period that are still open (not resolved, closed or cancelled); can be broken down by status."
+      zh: "期间内创建且仍未结的工单（未解决、未关闭、未取消），可按状态细分。"
+
+  - clave: tickets_resueltos
+    tipo: declarativa
+    categoria: soporte
+    entidad_base: tickets
+    expresion: "SUM(CASE WHEN resuelto_en IS NOT NULL THEN 1 ELSE 0 END)"
+    dimensiones: [tipo, prioridad, clientes.nombre]
+    grano: day
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Tickets resueltos", en: "Resolved tickets", zh: "已解决工单"}
+    descripcion:
+      es: "Tickets creados en el periodo que tienen fecha de resolución."
+      en: "Tickets created in the period that have a resolution date."
+      zh: "期间内创建且已有解决时间的工单。"
+
+  - clave: mttr_minutos
+    tipo: calculada
+    categoria: soporte
+    handler: panel_mttr_minutos
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Tiempo medio de resolución (min)", en: "Mean time to resolve (min)", zh: "平均解决时间（分钟）"}
+    descripcion:
+      es: "Minutos de media entre la creación y la resolución de los tickets creados en el periodo y ya resueltos."
+      en: "Average minutes between creation and resolution of tickets created in the period and already resolved."
+      zh: "期间内创建且已解决的工单从创建到解决的平均分钟数。"
+
+  - clave: sla_cumplimiento_resueltos
+    tipo: calculada
+    categoria: soporte
+    handler: panel_sla_cumplimiento
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Cumplimiento del SLA de resolución (%)", en: "Resolution SLA compliance (%)", zh: "解决 SLA 达成率（%）"}
+    descripcion:
+      es: "Tickets resueltos del periodo con el SLA de resolución cumplido sobre los resueltos (la base del panel del service desk)."
+      en: "Resolved tickets of the period that met the resolution SLA over resolved tickets (the service desk dashboard base)."
+      zh: "期间内已解决工单中达成解决 SLA 的比例（服务台面板的口径）。"
+
+  - clave: sla_brechas_resolucion
+    tipo: calculada
+    categoria: soporte
+    handler: panel_sla_brechas
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Brechas del SLA de resolución", en: "Resolution SLA breaches", zh: "解决 SLA 违约数"}
+    descripcion:
+      es: "Tickets creados en el periodo con el SLA de resolución incumplido."
+      en: "Tickets created in the period with the resolution SLA breached."
+      zh: "期间内创建且解决 SLA 违约的工单数。"
+
+  - clave: personas_activas
+    tipo: declarativa
+    categoria: personas
+    entidad_base: personas
+    expresion: "COUNT(*)"
+    dimensiones: [departamento, equipo, rol]
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Personas activas", en: "Active people", zh: "在职人员"}
+    descripcion:
+      es: "Personas activas de la empresa (el tamaño del equipo)."
+      en: "Active people of the company (team size)."
+      zh: "公司在职人员数（团队规模）。"
+
+  - clave: ausencias_hoy
+    tipo: calculada
+    categoria: personas
+    handler: equipo_ausencias_hoy
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Ausencias hoy", en: "Absences today", zh: "今日缺勤"}
+    descripcion:
+      es: "Ausencias aprobadas que incluyen el día de hoy (solo el número, nunca quién)."
+      en: "Approved absences that include today (only the count, never who)."
+      zh: "包含今天的已批准缺勤数（仅数量，不含人员）。"
+
+  - clave: ausencias_pendientes
+    tipo: calculada
+    categoria: personas
+    handler: equipo_ausencias_pendientes
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Ausencias pendientes de aprobar", en: "Absences pending approval", zh: "待审批缺勤"}
+    descripcion:
+      es: "Solicitudes de ausencia pendientes de aprobar, hoy."
+      en: "Absence requests pending approval, today."
+      zh: "今日待审批的缺勤申请。"
+
+  - clave: objetivos_okr
+    tipo: calculada
+    categoria: personas
+    handler: equipo_objetivos_okr
+    grafico_defecto: kpi_card
+    etiqueta: {es: "Objetivos OKR", en: "OKR objectives", zh: "OKR 目标"}
+    descripcion:
+      es: "Objetivos OKR vigentes (sin borrar), hoy."
+      en: "Current OKR objectives (not deleted), today."
+      zh: "今日现行（未删除）的 OKR 目标。"

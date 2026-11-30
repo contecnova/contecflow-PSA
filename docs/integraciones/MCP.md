@@ -33,13 +33,30 @@ está en la aplicación: **Configuración → Integraciones → Agentes de códi
 | Abrir un cambio | `open_change` ✎ | `POST /sd/changes` (`sd.administrar`) |
 | Estado de un cambio | `get_change`, `list_changes` | `GET /sd/changes[/{id}]` |
 | Mis notas compartidas | `search_notebook`, `get_notebook_page` | `/notebook/*` (`cuaderno.usar`) |
+| Catálogo de métricas (29-11-2026) | `list_metrics` | `GET /analitica/metricas` (`analitica.metricas`) |
+| Consultar una métrica | `query_metric` | `POST /analitica/metricas/{clave}/consultar` (`analitica.metricas`) |
+| Preguntar a los datos | `ask_data` | `POST /analitica/preguntar` (`analitica.preguntar`) |
+| Explicar el cambio de una métrica | `explain_metric_change` | `POST /analitica/metricas/{clave}/explicar` (`analitica.metricas`) |
+| Buscar en los documentos (30-11-2026) | `search_documents` | `GET /conocimiento/buscar` (`documentos.ver`) |
+| Preguntar a los documentos, con cita | `ask_documents` | `POST /conocimiento/preguntar` (`conocimiento.preguntar`) |
 
 ✎ = escribe. Las tareas y los tickets se pueden nombrar por id o por código/número
 (`TSK-042`, `INC-00123`); los proyectos, por id, código o nombre; los cambios, por id o
 número (`CHG00042`).
 
 Además siguen las herramientas de NexusAgent (`get_*`, `search_*` y sus escrituras;
-README, «External agents (MCP)»), que piden **además** `ia.usar`.
+README, «External agents (MCP)»), que piden **además** `ia.usar`. Las tres de NexusAgent sobre
+el motor analítico (`consultar_metrica`, `preguntar_datos`, `explicar_cambio`) **no** se
+ofrecen por MCP: sus equivalentes son las cuatro de analítica de arriba, que auditan con canal
+`mcp`.
+
+**Analítica (motor analítico, `docs/MOTOR_ANALITICO.md` §13.3).** Las cuatro son de lectura (se
+ven con una credencial `mcp:read` y con `MCP_WRITE_MODE=off`). Devuelven las mismas cifras que
+BI: columnas, hasta 50 filas, la métrica con su versión, el motor y la frescura del dato y el
+recibo firmado (`recibo.id`, verificable en `POST /analitica/recibos/{id}/verificar`). Cada
+llamada deja su fila en la auditoría del motor (`analitica_preguntas`, canal `mcp`). `ask_data`
+puede devolver `tipo: "aclaracion"` con dudas concretas: pregúntaselas a la persona y repite con
+`clarifications` y el mismo `conversation_id`.
 
 **Mismas reglas que la aplicación.** Cada herramienta llama al mismo servicio que su
 ruta REST: transiciones de estado de tareas, tickets y cambios; la puerta de alta de
@@ -157,8 +174,21 @@ aparecen como `mcp__contecflow__<herramienta>`.
   `list_standard_changes`, `open_change` (`standard_model_id`, `submit: true`), `get_change`.
 - «Busca en mis notas lo que apunté sobre la caché» → `search_notebook`, `get_notebook_page`
   (solo cuadernos que hayas compartido con tus agentes).
+- «¿Cuántas horas imputó el equipo el mes pasado, por proyecto?» → `list_metrics`, `query_metric`
+  (`horas_imputadas`, `dimensions: ["proyectos.nombre"]`, `start`/`end`), o `ask_data` con la pregunta.
+- «¿Por qué han subido los tickets en noviembre?» → `explain_metric_change` (`tickets_creados`,
+  octubre frente a noviembre, `dimension: "prioridad"`).
+- «¿Qué dice el contrato marco sobre la garantía?» → `ask_documents` (respuesta con cita: documento, versión y
+  página) o `search_documents` para localizar los pasajes.
 
 ## 7. Permisos
+
+- **Documentos (30-11-2026, F2 del gestor documental, docs/DOCUMENTOS.md §20).** `search_documents` y
+  `ask_documents` usan el índice con los permisos de la pantalla (el predicado de F1 en SQL antes de ordenar),
+  quedan en la auditoría encadenada con canal `mcp` (huella de la consulta y citas, sin texto) y la pregunta en
+  `conocimiento_preguntas`. **D6**: el agente de código es otro modelo de IA, así que lo que pase del tope de
+  clasificación (`CONOCIMIENTO_MAX_CLASIF_EXTERNA`) no se le devuelve en claro (`extracto_retenido`,
+  `respuesta_retenida`): solo las citas.
 
 - **Capacidad.** Cada herramienta exige la MISMA capacidad que su ruta REST (tabla del
   §1; `Politica` en `mcp_herramientas.py`). Además: módulo cerrado por el rol
@@ -169,7 +199,8 @@ aparecen como `mcp__contecflow__<herramienta>`.
   `mcp_herramienta_grc`, `mcp_herramienta_ia`, `mcp_escritura_no_permitida`).
 - **Alcance de datos.** El del listado de cada entidad (`task_query_for_user`,
   `scope_ticket_query`, `scope_projects_query`, `scope_change_query`): un empleado o un
-  externo ve lo suyo.
+  externo ve lo suyo. En analítica, el alcance y la sensibilidad de columnas del motor (las
+  columnas `personal` o `salarial` solo con su capacidad).
 - **Empresa.** La de la credencial (`TenantSession`, `TENANT_SESION_SIN_CONTEXTO=cerrar`):
   un ticket de otra empresa no existe (404) para el agente.
 - **Escritura.** Solo con `MCP_WRITE_MODE` distinto de `off` **y** una credencial que
@@ -182,6 +213,12 @@ aparecen como `mcp__contecflow__<herramienta>`.
   (`mcp.usar`).
 
 ## 8. Seguridad y GRC
+
+- **Analítica (29-11-2026).** Además de lo de abajo, cada consulta de `list_metrics`,
+  `query_metric`, `ask_data` y `explain_metric_change` queda en `analitica_preguntas` (canal
+  `mcp`, sin filas de datos: la huella del resultado va en el recibo) y en el registro
+  encadenado con la huella de la pregunta. Retención y bloqueo legal: los tipos del motor
+  (`analitica_preguntas`, `analitica_conversaciones`); RGPD: la copia y la supresión del motor.
 
 - **Auditoría** (`audit_log`, canal `mcp`, con credencial —tipo e id—, empresa, IP y
   agente de usuario):

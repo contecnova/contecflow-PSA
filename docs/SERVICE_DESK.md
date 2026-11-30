@@ -206,9 +206,23 @@ Arriba se ve quién está de guardia ahora.
   podrían resolvérsela. Si uno le sirve, pulsa *Me lo ha resuelto*: no abre la
   petición y el artículo cuenta un ticket evitado.
 - **Sugerencia al agente.** *Sugerir respuesta* propone un borrador con IA y
-  enseña los artículos relacionados y, si contecmind está configurado, los
-  documentos relacionados (con los permisos del agente en contecmind). Si la IA
+  enseña los artículos relacionados y, desde el 30-11-2026 (F2 del gestor
+  documental), los **documentos que pueden resolverlo** (`doc_matches`, del
+  índice de documentos, con los permisos de quien la pide y su cita: documento,
+  versión y página). Al borrador solo llegan los extractos hasta el tope de
+  clasificación para la IA externa (D6; docs/DOCUMENTOS.md §20). Si la IA
   no está disponible, lo dice; no inventa un borrador.
+- **Una sola base e índice común (30-11-2026, F4 del gestor documental,
+  migración 226).** La «KB de IA» (`ai_kb_articles`) se fusionó aquí con los
+  mismos ids (`is_ai_generated`, `categoria_ia`); lo generado por IA nace en
+  borrador interno y pasa por la revisión de siempre. Los artículos no tienen
+  ya vector propio (`embedding`/`embedding_vec` retirados): las sugerencias al
+  agente y al portal, el contexto de Nexus y el bot del portal buscan en el
+  índice común (fuente `kb`) con el permiso de quien pregunta (interno: lo no
+  archivado; externo: lo publicado; portal: lo publicado y público) y, si el
+  índice aún no tiene un artículo, por palabras. Las abstenciones de las
+  preguntas a Documentos y las respuestas valoradas como no útiles se suman a
+  las **preguntas sin respuesta** (origen `indice_*`). docs/DOCUMENTOS.md §26.
 
 ### 9. Tiempo y facturación
 
@@ -354,7 +368,6 @@ con su último error en `sd_ticket_events.last_error`.
 | Inbound webhooks | `inbound_email_secret`: el secreto de la pasarela de correo, el de la organización de la dirección que recibe (`SD_INBOUND_ADDRESS`) o, si no tiene, `INBOUND_EMAIL_SECRET` del `.env` (obligatorio en staging y producción, 24 caracteres como mínimo). Dos entradas: `POST /api/v1/sd/inbound-email` (cabecera `X-Contecflow-Email-Secret`) y `POST /api/v1/sd/multichannel/inbound/email` (cabecera `X-Inbound-Secret` o `token`/`signature` en el cuerpo). Sin secreto, 403. |
 | Monitoring alerts | `ingest_token`: el token de `POST /api/v1/sd/events/{origen}` (cabecera `X-Contecflow-Event-Token`). |
 | Twilio | SMS: la firma de Twilio es **obligatoria**; sin `auth_token` no entra ningún SMS. La organización sale del número que lo recibe: el ajuste `TWILIO_PHONE_NUMBERS` o la credencial `from_number`; un número que declaran dos organizaciones no es de ninguna. |
-| contecmind | `base_url`, `client_id`, `client_secret`. La organización de Contecflow tiene que estar dada de alta como tenant de esta aplicación en contecmind. |
 
 ### 17. Ajustes (Ajustes → Config. dinámica)
 
@@ -520,8 +533,8 @@ vectores no se pueden guardar.
 - El Kanban carga como mucho 200 tickets vivos y avisa si hay más; para el resto, la lista *Todos* (paginada, con búsqueda en el servidor).
   *Mi cola* (los asignados a quien mira) se pagina de 50 en 50.
 
-- Sin probar contra un IMAP, un Microsoft 365, un Alertmanager, un Twilio o un
-  contecmind reales: las pruebas los sustituyen.
+- Sin probar contra un IMAP, un Microsoft 365, un Alertmanager o un Twilio
+  reales: las pruebas los sustituyen.
 - Las clases **base** de CI (servidor, base de datos, contenedor…) siguen
   siendo fijas (`CIType`): el descubrimiento y el impacto dependen de ellas.
   Encima, cada empresa crea sus clases propias (*CMDB → Clases propias*,

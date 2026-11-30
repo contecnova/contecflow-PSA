@@ -94,7 +94,7 @@ export function InformeEjecuciones({ datos }: { datos: unknown }) {
   const t = useAppT()
   const { tokens } = useChartTheme()
   const filas = listaDe<EjecucionDeDescubrimiento>(datos)
-  if (filas.length === 0) return <EmptyState icon={<Activity size={28} />} title={t('sd_informes.ejecuciones_vacio')} description={t('sd_informes.ejecuciones_vacio_desc')} />
+  if (filas.length === 0) return <EmptyState icon={<Activity />} title={t('sd_informes.ejecuciones_vacio')} description={t('sd_informes.ejecuciones_vacio_desc')} />
   // Gráfico en orden cronológico (la lista llega de la más reciente a la más antigua).
   const grafico = [...filas].reverse().map(j => ({
     cuando: fmtDate(j.started_at), creados: n0(j.cis_created), actualizados: n0(j.cis_updated), desactivados: n0(j.cis_deactivated),
@@ -155,7 +155,7 @@ export function InformeSaludReconciliacion({ datos }: { datos: SaludDeReconcilia
   const t = useAppT()
   const tono = useTono()
   const proveedor = useProveedor()
-  if (!datos.total_discovered) return <EmptyState icon={<Radar size={28} />} title={t('sd_informes.salud_vacia')} description={t('sd_informes.salud_vacia_desc')} />
+  if (!datos.total_discovered) return <EmptyState icon={<Radar />} title={t('sd_informes.salud_vacia')} description={t('sd_informes.salud_vacia_desc')} />
   // La puntuación es salud (más es mejor): el semáforo es el de riesgo sobre lo que falta.
   const tonoSalud = tono('riesgo', 100 - datos.reconciliation_score)
   const proveedores = Object.entries(datos.by_provider ?? {}).sort((a, b) => b[1].total - a[1].total)
@@ -165,10 +165,10 @@ export function InformeSaludReconciliacion({ datos }: { datos: SaludDeReconcilia
         <GaugeCard label={t('sd_informes.puntuacion_reconciliacion')} value={datos.reconciliation_score} suffix="" color={colorDeTono(tonoSalud)}
           sub={t('sd_informes.puntuacion_reconciliacion_desc')} />
         <div className="sdp-kpis">
-          <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.descubiertos')} value={datos.total_discovered}
+          <KpiCard icon={<Boxes />} label={t('sd_informes.descubiertos')} value={datos.total_discovered}
             sub={t('sd_informes.n_activos', { n: datos.active_discovered })} />
-          <KpiCard icon={<Layers size={16} />} label={t('sd_informes.retirados')} value={datos.stale_discovered} warning={datos.stale_discovered > 0} />
-          <KpiCard icon={<Copy size={16} />} label={t('sd_informes.ids_duplicados')} value={datos.duplicate_external_ids}
+          <KpiCard icon={<Layers />} label={t('sd_informes.retirados')} value={datos.stale_discovered} warning={datos.stale_discovered > 0} />
+          <KpiCard icon={<Copy />} label={t('sd_informes.ids_duplicados')} value={datos.duplicate_external_ids}
             danger={datos.duplicate_external_ids > 0} sub={t('sd_informes.ids_duplicados_desc')} />
         </div>
       </div>
@@ -237,7 +237,7 @@ export function InformeDeriva({ datos }: { datos: InformeDeDeriva }) {
   const t = useAppT()
   const proveedor = useProveedor()
   const items = datos.items ?? []
-  if (items.length === 0) return <EmptyState icon={<CheckCircle2 size={28} />} title={t('sd_informes.deriva_vacia')} description={t('sd_informes.deriva_vacia_desc')} />
+  if (items.length === 0) return <EmptyState icon={<CheckCircle2 />} title={t('sd_informes.deriva_vacia')} description={t('sd_informes.deriva_vacia_desc')} />
   const porProveedor = new Map<string, number>()
   for (const it of items) porProveedor.set(it.provider || 'unknown', (porProveedor.get(it.provider || 'unknown') ?? 0) + 1)
   const cambios = items.reduce((s, it) => s + (it.recent_changelog?.length ?? 0), 0)
@@ -245,8 +245,8 @@ export function InformeDeriva({ datos }: { datos: InformeDeDeriva }) {
     <div className="u-stack-14">
       <div className="sdp-columnas">
         <div className="sdp-kpis">
-          <KpiCard icon={<GitCompare size={16} />} label={t('sd_informes.cis_con_deriva')} value={datos.total_drifted ?? items.length} warning />
-          <KpiCard icon={<Activity size={16} />} label={t('sd_informes.cambios_registrados')} value={cambios} sub={t('sd_informes.cambios_registrados_desc')} />
+          <KpiCard icon={<GitCompare />} label={t('sd_informes.cis_con_deriva')} value={datos.total_drifted ?? items.length} warning />
+          <KpiCard icon={<Activity />} label={t('sd_informes.cambios_registrados')} value={cambios} sub={t('sd_informes.cambios_registrados_desc')} />
         </div>
         <div>
           <Subtitulo>{t('sd_informes.por_proveedor')}</Subtitulo>
@@ -308,9 +308,9 @@ export function InformeRadioDeImpacto({ datos }: { datos: RadioDeImpacto }) {
   return (
     <div className="u-stack-12">
       <div className="sdp-kpis">
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_afectados')} value={total}
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_afectados')} value={total}
           sub={t('sd_informes.hasta_n_saltos', { n: datos.max_depth })} warning={total > 0} />
-        <KpiCard icon={<Users size={16} />} label={t('sd_informes.usuarios_estimados')} value={fmtNumber(datos.estimated_affected_users ?? 0, 0)}
+        <KpiCard icon={<Users />} label={t('sd_informes.usuarios_estimados')} value={fmtNumber(datos.estimated_affected_users ?? 0, 0)}
           sub={t('sd_informes.usuarios_estimados_desc')} />
       </div>
       {total === 0 ? <p className="u-hint">{t('sd_informes.radio_sin_dependientes')}</p> : (
@@ -349,10 +349,10 @@ export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
         {datos.ci.status && <StatusBadge caps={false} kind="neutral">{etiquetaCodigo(t, 'sd_informes.estado_ci', codigo(datos.ci.status))}</StatusBadge>}
       </div>
       <div className="sdp-kpis">
-        <KpiCard icon={<ShieldAlert size={16} />} label={t('sd_informes.riesgo_retirada')} value={<Nivel nivel={r.risk_level} />} />
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_afectados')} value={r.impacted_ci_count}
+        <KpiCard icon={<ShieldAlert />} label={t('sd_informes.riesgo_retirada')} value={<Nivel nivel={r.risk_level} />} />
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_afectados')} value={r.impacted_ci_count}
           sub={t('sd_informes.n_directos', { n: r.direct_impacted_ci_count })} />
-        <KpiCard icon={<Package size={16} />} label={t('sd_informes.activos_afectados')} value={r.impacted_asset_count}
+        <KpiCard icon={<Package />} label={t('sd_informes.activos_afectados')} value={r.impacted_asset_count}
           warning={r.impacted_asset_count > 0} />
       </div>
       {porEstado.length > 0 && (

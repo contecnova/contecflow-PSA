@@ -1,5 +1,5 @@
 """Hub de IA: proveedor y modelo por función, respaldo ordenado, pausa tras error
-y probar/descubrir sin guardar (revisión 2026-11, lo que contecmind tenía)."""
+y probar/descubrir sin guardar (revisión 2026-11, lo que traía el producto de origen)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -41,9 +41,9 @@ def test_EL_HALLAZGO_cada_funcion_usa_su_proveedor_y_modelo(client, admin_token,
     _proveedor(db, "General", is_default=True)
     barato = _proveedor(db, "Barato")
     r = client.put("/api/v1/ai-providers/routing", headers=auth(admin_token),
-                   json={"routes": {"ask_the_data": {"provider_id": barato.id, "model": "gpt-4.1-nano"}}})
+                   json={"routes": {"analitica": {"provider_id": barato.id, "model": "gpt-4.1-nano"}}})
     assert r.status_code == 200, r.text
-    _llamar(db, "ask_the_data")
+    _llamar(db, "analitica")
     _llamar(db, "nexusassist")
     assert llamadas == [("Barato", "gpt-4.1-nano"), ("General", "gpt-4o-mini")]
 
@@ -53,7 +53,7 @@ def test_la_ruta_no_acepta_un_proveedor_de_otra_empresa(client, admin_token, db)
     db.add(otro)
     db.commit()
     r = client.put("/api/v1/ai-providers/routing", headers=auth(admin_token),
-                   json={"routes": {"ask_the_data": {"provider_id": otro.id}}})
+                   json={"routes": {"analitica": {"provider_id": otro.id}}})
     assert r.status_code == 400
 
 

@@ -162,9 +162,13 @@ def _gdpr_erase_user(db: Session, user) -> dict:
     # Migracion 189: su ficha de persona externa (y la de proveedor si es freelance).
     from app.services.proveedores.grc import suprimir as suprimir_ficha_de_proveedor
     detalle["tablas"]["proveedor"] = suprimir_ficha_de_proveedor(db, user)
+    # Gestor documental F1 (docs/DOCUMENTOS.md §11): fuera sus concesiones personales de documento
+    # y de carpeta (los documentos son de la empresa y se conservan).
+    from app.services.documentos.rgpd import suprimir_concesiones
+    detalle["tablas"]["concesiones_documentales"] = suprimir_concesiones(db, user.id)
     return {"anonymised": True, "tablas": detalle["tablas"], "credenciales": detalle["credenciales"],
             "almacen": detalle["almacen"], "meetings": detalle.get("reuniones"),
-            "notebooks": detalle.get("cuadernos"), "pir_reviews": detalle.get("pir"), "records_kept": ["imputations", "timesheets", "expenses", "overtime_requests"]}
+            "notebooks": detalle.get("cuadernos"), "pir_reviews": detalle.get("pir"), "analytics": detalle.get("analitica"), "knowledge": detalle.get("conocimiento"), "dashboards": detalle.get("paneles_bi"), "records_kept": ["imputations", "timesheets", "expenses", "overtime_requests"]}
 
 
 def _gdpr_portability_export(db: Session, user) -> dict:
@@ -197,7 +201,28 @@ def _gdpr_portability_export(db: Session, user) -> dict:
     # Migracion 212: sus papeles en Certificaciones (responsable, implanta, evalúa, prueba, corrige, cierra).
     from app.services.certificaciones import rgpd as rgpd_cert
     certificaciones = rgpd_cert.copia_de_usuario(db, user.id)
+    # Migracion 215: sus conversaciones, preguntas y valoraciones del motor analitico (docs/MOTOR_ANALITICO.md §7).
+    from app.services.analitica.gobierno import rgpd as rgpd_analitica
+    analitica = rgpd_analitica.copia(db, user.id)
+    # Migracion 222: gestor documental (documentos que creó, versiones que subió, concesiones y accesos).
+    from app.services.documentos import rgpd as rgpd_documentos
+    documentos = rgpd_documentos.copia(db, user.id)
+    # Migracion 224: sus preguntas a los documentos con sus citas y dónde están indexados sus documentos.
+    from app.services.conocimiento import rgpd as rgpd_conocimiento
+    conocimiento = rgpd_conocimiento.copia(db, user.id)
+    # Migracion 225: sus papeles en el modulo Auditorias (auditor, auditado, respuestas, evidencias,
+    # hallazgos y acciones; lo de Certificaciones va en `certificaciones`) (docs/AUDITORIAS.md §6).
+    from app.services.auditorias import rgpd as rgpd_auditorias
+    auditorias = rgpd_auditorias.copia(db, user.id)
+    # 30-11-2026 (F5b): sus comentarios y reacciones en paneles de BI (docs/MOTOR_ANALITICO.md §17.6).
+    from app.services.bi_collaboration_service import rgpd as rgpd_paneles
+    paneles = rgpd_paneles.copia(db, user.id)
     return {
+        **analitica,
+        **documentos,
+        **conocimiento,
+        **auditorias,
+        **paneles,
         "bpm_instances": procesos["bpm_instances"],
         "bpm_steps": procesos["bpm_steps"],
         "pir_reviews": pir["pir_reviews"],

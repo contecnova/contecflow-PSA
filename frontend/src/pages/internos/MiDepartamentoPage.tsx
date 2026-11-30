@@ -33,8 +33,8 @@ export default function MiDepartamentoPage() {
   if (!yo?.enabled || !yo.units.length) {
     return (
       <PageShell>
-        <PageHeader icon={<Building size={18} />} title={t('internos.titulo_portal')} showListExport={false} />
-        <EmptyState icon={<Building size={28} />} title={t('internos.portal_sin_unidad')} description={t('internos.portal_sin_unidad_d')} />
+        <PageHeader icon={<Building />} title={t('internos.titulo_portal')} showListExport={false} />
+        <EmptyState icon={<Building />} title={t('internos.portal_sin_unidad')} description={t('internos.portal_sin_unidad_d')} />
       </PageShell>
     )
   }
@@ -52,7 +52,7 @@ export default function MiDepartamentoPage() {
   const activa: Pestana = tab === 'costs' && !unidad.can_see_costs ? 'summary' : tab
   return (
     <PageShell>
-      <PageHeader icon={<Building size={18} />} title={t('internos.titulo_portal')}
+      <PageHeader icon={<Building />} title={t('internos.titulo_portal')}
         subtitle={[unidad.name, etiquetaInterna(t, 'subtipo_', unidad.internal_type)].filter(Boolean).join(' · ')} showListExport={false} />
       <SelectorDeContexto>
           {yo.units.length > 1 && (

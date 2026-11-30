@@ -6,7 +6,7 @@
 .nps-layout {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 .nps-layout--estrecho { grid-template-columns: minmax(0, 1fr); }
@@ -18,14 +18,14 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   max-height: 560px;
   overflow-y: auto;
 }
 .nps-fila {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   width: 100%;
   text-align: left;
   font-family: inherit;
@@ -34,7 +34,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
 .nps-fila:hover { background: var(--surface-2); }
@@ -70,7 +70,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: var(--space-3) var(--space-5);
 }
 .nps-cliente__nombre {
   font-size: var(--text-lg);
@@ -81,7 +81,7 @@
 .nps-cliente__email {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .nps-cliente__salud { text-align: center; }
 .nps-cliente__salud-valor {
@@ -99,8 +99,8 @@
 .nps-componentes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px 16px;
-  margin: 12px 0 0;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
 }
 .nps-componentes__item dt {
   font-size: var(--text-xs);
@@ -117,15 +117,15 @@
 .nps-resumen {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--space-5);
   align-items: center;
 }
 .nps-resumen--estrecho { grid-template-columns: minmax(0, 1fr); }
-.nps-gauge { text-align: center; margin-bottom: 12px; }
+.nps-gauge { text-align: center; margin-bottom: var(--space-3); }
 .nps-gauge--vacio {
   font-size: var(--text-sm);
   color: var(--text-3);
-  padding: 16px 0;
+  padding: var(--space-4) 0;
 }
 .nps-gauge__valor {
   font-size: var(--text-3xl);
@@ -142,7 +142,7 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .nps-reparto__fila {
   display: flex;
@@ -163,12 +163,12 @@
   font-weight: 600;
   color: var(--text-2);
   letter-spacing: 0.07em;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .nps-puntos {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .nps-punto {
   width: 36px;

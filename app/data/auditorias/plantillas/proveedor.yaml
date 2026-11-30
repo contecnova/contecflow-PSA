@@ -1,0 +1,39 @@
+# Plantilla sembrada: auditoría de proveedor (su nota alimentará la evaluación de riesgo, F5).
+clave: proveedor
+uso: auditoria
+familia: proveedor
+nombres: {es: Auditoría de proveedor, en: Supplier audit, zh: 供应商审核}
+descripciones:
+  es: Calidad, entregas, trazabilidad y cumplimiento del proveedor.
+  en: Supplier quality, delivery, traceability and compliance.
+  zh: 供应商的质量、交付、可追溯性和合规性。
+secciones:
+- clave: calidad
+  titulos: {es: Calidad, en: Quality, zh: 质量}
+  preguntas:
+  - clave: certificado
+    tipo: si_no_na
+    textos: {es: Tiene un sistema de calidad certificado y vigente, en: Has a valid certified quality system, zh: 拥有有效的质量体系认证}
+    evidencia: adjunto
+  - clave: control_entrada
+    tipo: ok_nok_na
+    textos: {es: Controla el material que recibe, en: Inspects incoming material, zh: 对来料进行检验}
+- clave: entregas
+  titulos: {es: Entregas, en: Delivery, zh: 交付}
+  preguntas:
+  - clave: puntualidad
+    tipo: numero
+    unidad: "%"
+    tolerancia_min: 95
+    textos: {es: Entregas a tiempo en los últimos 12 meses, en: On-time deliveries in the last 12 months, zh: 过去12个月准时交付率}
+- clave: cumplimiento
+  titulos: {es: Cumplimiento, en: Compliance, zh: 合规}
+  preguntas:
+  - clave: trazabilidad
+    tipo: ok_nok_na
+    textos: {es: Puede trazar un lote de principio a fin, en: Can trace a batch end to end, zh: 能够全程追溯一个批次}
+    critica: true
+    clasificacion: nc_mayor
+  - clave: firma_proveedor
+    tipo: firma
+    textos: {es: Firma del responsable del proveedor, en: Signature of the supplier representative, zh: 供应商负责人签名}

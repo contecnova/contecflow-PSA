@@ -39,7 +39,7 @@ export default function Importar() {
     },
     onError: err,
   })
-  if (!puede('software.gestionar')) return <EmptyState icon={<FileUp size={28} />} title={t('swr.importar_sin_permiso')} />
+  if (!puede('software.gestionar')) return <EmptyState icon={<FileUp />} title={t('swr.importar_sin_permiso')} />
   return (
     <div className="u-stack-20">
       <Section title={t('swr.importar')} subtitle={t('swr.importar_desc')}>

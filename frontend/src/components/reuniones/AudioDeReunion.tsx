@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Headphones, Play, Trash2 } from 'lucide-react'
-import { Button, Card, Section, Spinner } from '../ui'
+import { Button, Card, Section, Spinner, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -80,7 +80,7 @@ export default function AudioDeReunion({ reunion }: { reunion: ReunionDetalle })
         title={<span className="reu-seccion"><Headphones size={16} aria-hidden />{t('reuniones.audio.titulo')}</span>}
         subtitle={reunion.audio?.expires_at ? t('reuniones.audio.caduca', { fecha: fmtDate(reunion.audio.expires_at) }) : undefined}
         actions={reunion.permissions.manage && trozos.length > 0 ? (
-          <Button size="sm" variant="danger" icon={<Trash2 size={14} />} disabled={reunion.legal_hold} loading={borrar.isPending}
+          <Button size="sm" variant="danger" icon={<Trash2 />} disabled={reunion.legal_hold} loading={borrar.isPending}
             onClick={async () => { if (await confirmar({ title: t('reuniones.audio.borrar_titulo'), message: t('reuniones.audio.borrar_desc'), danger: true })) borrar.mutate() }}>
             {t('reuniones.audio.borrar')}
           </Button>
@@ -92,16 +92,16 @@ export default function AudioDeReunion({ reunion }: { reunion: ReunionDetalle })
             <track kind="captions" />
           </audio>
         )}
-        {isLoading ? <Spinner /> : trozos.length === 0 ? <p className="u-text3-xs">{t('reuniones.audio.vacio')}</p> : (
+        {isLoading ? <Spinner /> : trozos.length === 0 ? <EmptyState compacto title={t('reuniones.audio.vacio')} /> : (
           <ul className="reu-lista">
             {trozos.map(tr => (
               <li key={tr.id} className={`reu-trozo${sonando?.id === tr.id ? ' reu-trozo--activo' : ''}`}>
                 <span className="reu-turno__marca">{mmss(tr.offset_ms)}</span>
                 <span className="u-flex1-min0 u-text3-xs">{t('reuniones.audio.trozo', { n: tr.seq + 1 })} · {tamano(tr.bytes)}</span>
-                <Button size="xs" variant="secondary" icon={<Play size={12} />} loading={cargando === tr.id} onClick={() => { void escuchar(tr) }}>
+                <Button size="sm" variant="secondary" icon={<Play />} loading={cargando === tr.id} onClick={() => { void escuchar(tr) }}>
                   {t('reuniones.audio.escuchar')}
                 </Button>
-                <Button size="xs" variant="ghost" icon={<Download size={12} />} disabled={cargando === tr.id} onClick={() => { void descargar(tr) }}>
+                <Button size="sm" variant="ghost" icon={<Download />} disabled={cargando === tr.id} onClick={() => { void descargar(tr) }}>
                   {t('reuniones.audio.descargar')}
                 </Button>
               </li>

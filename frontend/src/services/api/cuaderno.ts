@@ -19,6 +19,8 @@ export interface Seccion { id: string; notebook_id: string; title: string; color
 export interface Cuaderno {
   id: string; title: string; color: string | null; sort_order: number; is_quick: boolean; permission: Permiso
   owner_id: string; owner_name: string | null; shared: boolean; transferred_from: string | null; sections: Seccion[]
+  /** F4 del gestor documental: sus páginas entran en el índice de búsqueda común (falso por defecto; solo el dueño). */
+  en_indice?: boolean
 }
 export interface Etiqueta { key: string; label: string; color: string | null; icon: string | null; scope: 'org' | 'mine'; id?: string }
 export interface Arbol {
@@ -67,7 +69,8 @@ const B = '/notebook'
 export const cuadernoApi = {
   arbol: () => D<Arbol>(api.get(`${B}/tree`)),
   crearCuaderno: (c: { title: string; color?: string; section_title?: string }) => D<{ id: string; title: string }>(api.post(`${B}/notebooks`, c)),
-  editarCuaderno: (id: string, c: { title?: string; color?: string }) => D<unknown>(api.patch(`${B}/notebooks/${id}`, c)),
+  editarCuaderno: (id: string, c: { title?: string; color?: string; en_indice?: boolean }) =>
+    D<{ id: string; title: string; color: string | null; en_indice: boolean }>(api.patch(`${B}/notebooks/${id}`, c)),
   borrarCuaderno: (id: string) => D<unknown>(api.delete(`${B}/notebooks/${id}`)),
   crearSeccion: (nb: string, c: { title: string; color?: string }) => D<{ id: string }>(api.post(`${B}/notebooks/${nb}/sections`, c)),
   editarSeccion: (id: string, c: { title?: string; color?: string; notebook_id?: string }) => D<unknown>(api.patch(`${B}/sections/${id}`, c)),

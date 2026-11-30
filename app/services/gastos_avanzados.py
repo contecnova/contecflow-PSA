@@ -144,7 +144,10 @@ def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombr
         raise error(400, "fichero_vacio")
     if len(contenido) > maximo:
         raise error(413, "fichero_demasiado_grande", detail=f"El fichero pasa del máximo ({maximo // (1024 * 1024)} MB)", max=maximo // (1024 * 1024))
-    clave, tamano = file_storage.upload_file(contenido, nombre, f"expense-{e.id}", 1, tipo or "application/octet-stream")
+    # 29-11-2026 (revisión multitenant): nombre limpio y la empresa del gasto en la ruta.
+    from app.core.uploads import safe_filename
+    clave, tamano = file_storage.upload_file(contenido, safe_filename(nombre), f"expense-{e.id}", 1,
+                                             tipo or "application/octet-stream", organization_id=e.organization_id)
     a = ExpenseAttachment(organization_id=e.organization_id, expense_id=e.id, filename=nombre[:255],
                           content_type=tipo, size_bytes=tamano, storage_key=clave, uploaded_by=usuario.id,
                           document_type=tipo_de_documento)

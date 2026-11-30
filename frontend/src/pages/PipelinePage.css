@@ -3,14 +3,14 @@
 .pipe-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .pipe-box {
   font-size: var(--text-xs);
   color: var(--text-2);
   letter-spacing: 0.08em;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 
 .pipe-box-2 {
@@ -21,28 +21,28 @@
 
 .pipe-grid-2 {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
 }
 
 .pipe-grid-3 {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .pipe-grid-4 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   background: var(--surface-2);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .pipe-box-3 {
   font-size: var(--text-2xs);
   color: var(--text-3);
   letter-spacing: 0.07em;
-  margin-bottom: 3px;
+  margin-bottom: var(--space-1);
 }
 
 .pipe-card {
@@ -51,68 +51,62 @@
   line-height: 1.5;
   background: var(--surface-2);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
 }
 
 .pipe-grid-5 {
   border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .pipe-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .pipe-row-2 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-base);
   color: var(--success);
   background: var(--success-bg);
-  border-radius: 8px;
-  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
 }
 
 .pipe-box-4 {
-  margin-left: 4px;
+  margin-left: var(--space-1);
 }
 
 .pipe-card-2 {
   font-size: var(--text-base);
   color: var(--success);
   background: var(--success-bg);
-  border-radius: 8px;
-  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
 }
 
 .pipe-box-5 {
   font-weight: 700;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .pipe-box-6 {
   font-size: var(--text-sm);
   color: var(--accent);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .pipe-box-7 {
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.5;
-}
-
-.pipe-row-3 {
-  display: flex;
-  justify-content: center;
-  padding: 32px;
 }
 
 .pipe-card-3 {
@@ -123,8 +117,8 @@
   line-height: 1.7;
   color: var(--text-1);
   background: var(--surface-2);
-  border-radius: 8px;
-  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
   max-height: 60vh;
   overflow-y: auto;
   margin: 0;
@@ -132,25 +126,25 @@
 
 .pipe-row-4 {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .pipe-box-8 {
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .pipe-box-9 {
   font-size: var(--text-base);
   color: var(--text-2);
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 
 .pipe-grid-6 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -158,8 +152,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
-  gap: 12px;
+  margin-bottom: var(--space-4);
+  gap: var(--space-3);
 }
 
 .pipe-box-10 {
@@ -170,13 +164,13 @@
 
 .pipe-grid-7 {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .pipe-card-4 {
   border: 1px dashed var(--surface-4);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-3);
   text-align: center;
@@ -185,14 +179,14 @@
 .pipe-row-6 {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: start;
 }
 
 .pipe-box-11 {
   font-size: var(--text-md);
   font-weight: 700;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -200,7 +194,7 @@
 
 .pipe-row-7 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 
@@ -209,7 +203,7 @@
   border: none;
   color: var(--accent);
   cursor: pointer;
-  padding: 4px 6px;
+  padding: var(--space-1) var(--space-1-5);
   border-radius: var(--radius-sm);
 }
 
@@ -218,12 +212,12 @@
   border: none;
   color: var(--danger);
   cursor: pointer;
-  padding: 2px;
+  padding: var(--space-0-5);
 }
 
 .pipe-grid-8 {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -231,12 +225,12 @@
 .pipe-row-8 {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .pipe-box-12 {
   font-size: var(--text-xs);
-  padding: 3px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   font-weight: 600;
   width: fit-content;
@@ -244,12 +238,12 @@
 
 .pipe-grid-9 {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .pipe-label {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .pipe-label-2 {
@@ -263,90 +257,38 @@
   color: var(--text-3);
   line-height: 1.45;
   border-top: 1px solid var(--surface-4);
-  padding-top: 10px;
+  padding-top: var(--space-3);
 }
 
 .pipe-grid-10 {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .pipe-grid-11 {
   display: grid;
-  gap: 18px;
+  gap: var(--space-5);
 }
 
 /* ── Estilos estaticos extraidos de PipelinePage.tsx (#17) ── */
 .pipeline-sx1 {
   min-width: 180px;
-  padding: 18px;
+  padding: var(--space-5);
 }
 .pipeline-sx2 {
-  padding: 14px;
+  padding: var(--space-4);
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 /* ── Estilos en linea extraidos de PipelinePage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
 .pipeline-sx3.pipeline-sx3 {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .pipeline-sx4.pipeline-sx4 {
   margin-bottom: 0;
 }
 
-/* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.pipeline-page-e2 {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  color: var(--text-1);
-  font-size: var(--text-base);
-  font-family: inherit;
-  outline: none;
-  resize: vertical;
-}
-.pipeline-page-e3 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  align-items: end;
-}
-.pipeline-page-e4 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 24px;
-  display: flex;
-  justify-content: center;
-}
-.pipeline-page-e5 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 20px;
-  color: var(--danger);
-}
-.pipeline-page-e6 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 28px;
-}
-.pipeline-page-e7 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 16px;
-  padding: 14px;
-  min-height: 180px;
-}
 .pipeline-page-e9 {
   flex: 1 1 260px;
 }
@@ -358,20 +300,8 @@
   font-weight: 700;
   color: var(--text-2);
   letter-spacing: 0.07em;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   display: block;
-}
-.pipeline-page-e12 {
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  color: var(--text-1);
-  font-size: var(--text-base);
-  font-family: inherit;
-  outline: none;
 }
 
 /* <<< estilos-en-linea */
@@ -380,7 +310,7 @@
 .pipe-filtros {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-end;
 }
 .pipe-filtros__buscar { flex: 1 1 260px; }
@@ -389,23 +319,19 @@
 .pipe-tablero {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
   align-items: start;
 }
 .pipe-columna {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   border-top: 3px solid var(--pipe-color);
-  border-radius: var(--radius-lg);
-  padding: 12px;
   min-width: 0;
 }
 .pipe-columna__cab {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .pipe-columna__titulo {
   font-size: var(--text-sm);
@@ -415,31 +341,24 @@
 .pipe-columna__meta {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .pipe-columna__lista {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-.pipe-columna__vacia {
-  padding: 12px 4px;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  text-align: center;
+  gap: var(--space-3);
 }
 
 .ui-card.pipe-op {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--space-3);
 }
 .pipe-op__cab {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .pipe-op__nombre {
   font-size: var(--text-sm);
@@ -449,17 +368,17 @@
 }
 .pipe-op__cliente { font-size: var(--text-sm); color: var(--text-2); }
 .pipe-op__codigo { font-size: var(--text-xs); color: var(--text-3); }
-.pipe-op__iconos { display: flex; gap: 2px; flex-shrink: 0; }
+.pipe-op__iconos { display: flex; gap: var(--space-0-5); flex-shrink: 0; }
 .pipe-op__datos {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .pipe-op__datos > div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
 }
 .pipe-op__datos dt { color: var(--text-2); }
@@ -472,7 +391,7 @@
 .pipe-op__pie {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .pipe-op__responsable { font-size: var(--text-xs); color: var(--text-2); }
 .pipe-op__descripcion {

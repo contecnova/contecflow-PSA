@@ -80,8 +80,8 @@ def _post_slack(client, secreto, **campos):
 
 def test_8_workspace_en_varias_organizaciones_se_rechaza(client, db, seed_multitenant, monkeypatch):
     from app.services.integrations import (
-        VinculoAmbiguo, find_user_by_slack_name, find_user_by_teams_name,
-        organizacion_del_workspace_de_slack)
+        VinculoAmbiguo, find_user_by_slack_name, organizacion_del_workspace_de_slack)
+    from app.services.vinculos_de_bot import usuario_de_teams
     monkeypatch.setattr(settings, "SLACK_SIGNING_SECRET", "sec-global", raising=False)
     for org in (ORG_A, ORG_B):
         _ajuste(db, org, "SLACK_TEAM_ID", "T-DOBLE")
@@ -90,8 +90,11 @@ def test_8_workspace_en_varias_organizaciones_se_rechaza(client, db, seed_multit
         organizacion_del_workspace_de_slack(db, "T-DOBLE")
     # Sin caer a la búsqueda global: el usuario existe, pero no se devuelve.
     assert find_user_by_slack_name(db, "outsider", "T-DOBLE") is None
-    assert find_user_by_teams_name(db, "outsider user", "TEN-DOBLE") is None
-    assert find_user_by_slack_name(db, "outsider") is not None  # sin vínculo: como antes
+    # 29-11-2026 (multitenant §6.2): Teams identifica por vínculo; tenant ambiguo = nadie.
+    assert usuario_de_teams(db, "TEN-DOBLE", "aad-outsider") is None
+    # 29-11-2026 (revisión multitenant): sin vínculo y con varias organizaciones, nadie
+    # (antes se buscaba en todas por el nombre que pone quien escribe).
+    assert find_user_by_slack_name(db, "outsider") is None
     assert _post_slack(client, "sec-global", team_id="T-DOBLE").status_code == 403
 
 
@@ -138,8 +141,11 @@ def test_10_alertas_de_monitorizacion_de_una_organizacion_desactivada(client, db
 
 
 def test_10_vista_publica_del_portal_de_una_organizacion_desactivada(client, db, seed_multitenant):
-    from app.services.client_portal_service.autenticacion import create_portal_share_token
-    token = create_portal_share_token("project-b-test")
+    # 29-11-2026 (multitenant §6.4): el enlace necesita su fila; se crea por el servicio.
+    from app.db.session import con_empresa
+    from app.services.client_portal_service.facturas import create_public_share_link
+    with con_empresa(db, ORG_B):
+        token = create_public_share_link("project-b-test", db)["token"]
     assert client.get(f"/api/v1/portal/view/{token}").status_code == 200
     _desactivar(db, ORG_B)
     assert client.get(f"/api/v1/portal/view/{token}").status_code == 403
@@ -187,8 +193,10 @@ def test_11_perfil_semantico_por_usuario_y_organizacion(db, seed_multitenant):
         db.info.pop("organization_id", None)
 
 
-def test_11_recarga_olap_solo_superadmin(client, admin_token):
-    assert client.post("/api/v1/analytics/olap/refresh", headers=auth(admin_token)).status_code == 403
+def test_11_recarga_olap_retirada(client, admin_token):
+    # F4 del motor analítico (29-11-2026): el OLAP compartido y su recarga global ya no existen; la
+    # carga es por empresa (`POST /analitica/almacen/cargar`, `analitica.catalogo`).
+    assert client.post("/api/v1/analytics/olap/refresh", headers=auth(admin_token)).status_code in (404, 405)
 
 
 # ── #19 Funciones sin llamadas, borradas ─────────────────────────────────────

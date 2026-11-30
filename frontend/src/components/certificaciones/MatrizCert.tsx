@@ -40,7 +40,7 @@ export default function MatrizCert({ programaId }: PropsDePestana) {
       </Card>
       <div className="cert-matriz">
         <Tabla<FilaMatriz> etiqueta={t('cert.matriz')} filas={data.controles} claveDeFila={c => c.control_id} cabeceraFija
-          densidad="compacta" vacio={{ icono: <Grid3x3 size={28} />, titulo: t('cert.sin_filas') }} columnas={columnas} />
+          densidad="compacta" vacio={{ icono: <Grid3x3 />, titulo: t('cert.sin_filas') }} columnas={columnas} />
       </div>
     </div>
   )

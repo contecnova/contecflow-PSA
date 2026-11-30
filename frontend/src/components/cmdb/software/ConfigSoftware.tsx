@@ -99,9 +99,9 @@ export default function ConfigSoftware() {
                   </div>
                 </div>
                 <div className="u-actions-8">
-                  {f === 'nvd' && config.nvd_api_key_set && <Button size="xs" variant="ghost" onClick={() => quitarSecreto('nvd_api_key')}>{t('sw.cfg_quitar')}</Button>}
-                  {f === 'ghsa' && config.ghsa_token_set && <Button size="xs" variant="ghost" onClick={() => quitarSecreto('ghsa_token')}>{t('sw.cfg_quitar')}</Button>}
-                  <Button size="xs" variant="secondary" icon={<PlugZap size={12} />} disabled={!activa} loading={probar.isPending && probar.variables === f} onClick={() => probar.mutate(f)}>{t('sw.cfg_probar')}</Button>
+                  {f === 'nvd' && config.nvd_api_key_set && <Button size="sm" variant="ghost" onClick={() => quitarSecreto('nvd_api_key')}>{t('sw.cfg_quitar')}</Button>}
+                  {f === 'ghsa' && config.ghsa_token_set && <Button size="sm" variant="ghost" onClick={() => quitarSecreto('ghsa_token')}>{t('sw.cfg_quitar')}</Button>}
+                  <Button size="sm" variant="secondary" icon={<PlugZap />} disabled={!activa} loading={probar.isPending && probar.variables === f} onClick={() => probar.mutate(f)}>{t('sw.cfg_probar')}</Button>
                 </div>
               </li>
             )

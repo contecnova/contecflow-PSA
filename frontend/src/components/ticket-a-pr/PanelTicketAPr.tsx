@@ -14,7 +14,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, ExternalLink, FileText, GitPullRequest, RefreshCw, X } from 'lucide-react'
-import { Button, Card, Input, Modal, Select, Spinner, StatusBadge, Textarea } from '../ui'
+import { Button, Card, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Textarea, EmptyState } from '../ui'
 import type { StatusBadgeKind } from '../ui'
 import MarkdownText from '../ui/MarkdownText'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -78,11 +78,11 @@ function Lanzar({ tipo, id, panel, onClose }: { tipo: OrigenTicketAPr; id: strin
             onChange={e => setInstruccion(e.target.value)} hint={t('ticket_pr.instruccion_ayuda')} />
         )}
         <p className="u-text2-xs">{t('ticket_pr.aviso_aislamiento')}</p>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('ticket_pr.cerrar')}</Button>
-          <Button icon={<Bot size={14} />} onClick={() => lanzar.mutate()} loading={lanzar.isPending}
+          <Button icon={<Bot />} onClick={() => lanzar.mutate()} loading={lanzar.isPending}
             disabled={!repoId || !instruccion.trim()}>{t('ticket_pr.lanzar_plan')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -92,7 +92,7 @@ function Log({ runId, onClose }: { runId: string; onClose: () => void }) {
   const t = useAppT()
   const { data, isLoading } = useQuery({ queryKey: CLAVES_TICKET_A_PR.log(runId), queryFn: () => ticketAPrApi.log(runId) })
   return (
-    <Modal open onClose={onClose} title={t('ticket_pr.log')} size="xl" avisarSinGuardar={false}>
+    <Modal open onClose={onClose} title={t('ticket_pr.log')} size="lg" avisarSinGuardar={false}>
       {isLoading ? <Spinner /> : <pre className="ds-codigo ds-codigo--bloque">{data?.log || t('ticket_pr.log_vacio')}</pre>}
     </Modal>
   )
@@ -178,13 +178,13 @@ function Ejecucion({ run, tipo, id }: { run: EjecucionTicketAPr; tipo: OrigenTic
       <p className="u-text3-xs">{t('ticket_pr.consumo', { horas: fmtNumber(run.agent_hours, 2), coste: fmtNumber(run.cost_usd, 4), tokens: fmtNumber(run.tokens_in + run.tokens_out, 0) })}
         {run.model ? ` · ${run.model}` : ''}</p>
       <div className="u-actions-8">
-        <Button size="sm" variant="secondary" icon={<FileText size={14} />} onClick={() => setVerLog(true)}>{t('ticket_pr.ver_log')}</Button>
+        <Button size="sm" variant="secondary" icon={<FileText />} onClick={() => setVerLog(true)}>{t('ticket_pr.ver_log')}</Button>
         {(run.status === 'awaiting_cab' || run.status === 'cab_approved') && (
-          <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => sincronizar.mutate()}
+          <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => sincronizar.mutate()}
             loading={sincronizar.isPending}>{t('ticket_pr.sincronizar')}</Button>
         )}
         {run.can_cancel && (
-          <Button size="sm" variant="secondary" icon={<X size={14} />} loading={cancelar.isPending}
+          <Button size="sm" variant="secondary" icon={<X />} loading={cancelar.isPending}
             onClick={async () => { if (await confirmar({ message: t('ticket_pr.cancelar_confirmar'), danger: true })) cancelar.mutate() }}>
             {t('ticket_pr.cancelar')}</Button>
         )}
@@ -210,7 +210,7 @@ export default function PanelTicketAPr({ tipo, id }: { tipo: OrigenTicketAPr; id
       <div className="u-row-center-8">
         <h3 className="u-row-center-8 u-flex1"><GitPullRequest size={16} aria-hidden />{t('ticket_pr.titulo')}</h3>
         {panel.can_launch && (
-          <Button size="sm" icon={<Bot size={14} />} onClick={() => setAbierto(true)}>{t('ticket_pr.proponer')}</Button>
+          <Button size="sm" icon={<Bot />} onClick={() => setAbierto(true)}>{t('ticket_pr.proponer')}</Button>
         )}
       </div>
       {panel.enabled && !panel.can_launch && panel.reason && panel.reason !== 'ticket_pr_sin_capacidad' && (
@@ -218,8 +218,7 @@ export default function PanelTicketAPr({ tipo, id }: { tipo: OrigenTicketAPr; id
       )}
       <div className="u-stack-14">
         {panel.runs.length === 0
-          ? <p className="u-text2-sm">{t('ticket_pr.sin_ejecuciones')}</p>
-          : panel.runs.map(r => <Ejecucion key={r.id} run={r} tipo={tipo} id={id} />)}
+          ? <EmptyState compacto title={t('ticket_pr.sin_ejecuciones')} /> : panel.runs.map(r => <Ejecucion key={r.id} run={r} tipo={tipo} id={id} />)}
       </div>
       {abierto && <Lanzar tipo={tipo} id={id} panel={panel} onClose={() => setAbierto(false)} />}
     </Card>

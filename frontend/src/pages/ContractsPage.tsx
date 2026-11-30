@@ -6,8 +6,7 @@ import { z } from 'zod'
 import { contractsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { ContratoDeServicio } from '../services/api/tipos-finanzas'
-import DocumentosDeFicha from '../components/conectores/DocumentosDeFicha'
-import { Button, Modal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Building2, CalendarClock, ClipboardList, Coins, LayoutGrid, List, Pencil, Plus, ScrollText, Wrench } from 'lucide-react'
@@ -167,7 +166,7 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
   )
 
   return (
-    <Modal open title={isEdit ? t('contractspage.editar_contrato') : t('contractspage.nuevo_contrato')} onClose={onClose} width={620}>
+    <Modal open title={isEdit ? t('contractspage.editar_contrato') : t('contractspage.nuevo_contrato')} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('contractspage.campo_nombre')} id={`${idCampo}-a186`} value={form.name} onChange={set('name')} placeholder={t('contracts.nombre_del_contrato')} error={errs.name} />
@@ -239,12 +238,12 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
           <Textarea label={t('contractspage.notas')} id={`${idCampo}-7`} value={form.notes} onChange={set('notes')} rows={2} />
           {msg('notes')}
         </div>
-        <div className="ctr-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={submit} disabled={isPending} loading={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('contractspage.crear_contrato')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -301,7 +300,7 @@ function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onC
   ]
 
   return (
-    <Modal open title={`${contract.code} — ${contract.name}`} onClose={onClose} width={760}>
+    <Modal open title={`${contract.code} — ${contract.name}`} onClose={onClose} size="lg">
       <div className="ctr-detail-head">
         <span className="ctr-status-pill" style={colorVar(STATUS_COLOR[estado])}>{t(`contractspage.estado_${estado}`)}</span>
         <span className="u-text2-sm">{contract.contract_type_label}</span>
@@ -319,16 +318,16 @@ function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onC
       <div className="u-mb-16">
         <div className="ctr-section-head">
           <h4 className="ctr-section-title">{t('contractspage.ordenes_n', { count: contract.work_orders?.length || 0 })}</h4>
-          <Button size="sm" onClick={() => setShowWO(true)} icon={<Plus size={14} />}>{t('contracts.nueva_ot')}</Button>
+          <Button size="sm" onClick={() => setShowWO(true)} icon={<Plus />}>{t('contracts.nueva_ot')}</Button>
         </div>
         {contract.work_orders?.length === 0 ? (
-          <EmptyState icon={<Wrench size={28} />} title={t('contracts.sin_ordenes_de_trabajo')} />
+          <EmptyState icon={<Wrench />} title={t('contracts.sin_ordenes_de_trabajo')} />
         ) : (
           <div className="u-stack-8">
             {contract.work_orders!.map(wo => {
               const woEstado = WO_COLOR[wo.status || ''] ? wo.status! : 'open'
               return (
-                <div key={wo.id} className="ctr-wo">
+                <div key={wo.id} className="ds-card ds-card--compacto ctr-wo">
                   <div className="u-flex1">
                     <div className="u-base-600">{wo.code} — {wo.name}</div>
                     <div className="u-text2-xs">
@@ -373,13 +372,10 @@ function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onC
         )}
       </div>
 
-      {/* Revisión 2026-11: el contrato firmado y sus anexos viven en contecmind, con versiones y aprobación. */}
-      <div className="u-mb-20"><DocumentosDeFicha ficha="contract" id={contract.id} preguntar /></div>
-
-      <div className="u-actions-10">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-        <Button icon={<Pencil size={14} />} onClick={() => { onClose(); onEdit(contract) }}>{t('common.edit')}</Button>
-      </div>
+        <Button icon={<Pencil />} onClick={() => { onClose(); onEdit(contract) }}>{t('common.edit')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -428,13 +424,13 @@ export default function ContractsPage(): JSX.Element {
 
   const otsAbiertas = contracts.reduce((s, c) => s + (c.work_orders?.filter(w => w.status === 'open').length || 0), 0)
   const newContractButton = (
-    <Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('contracts.new_contract')}</Button>
+    <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('contracts.new_contract')}</Button>
   )
 
   return (
     <PageShell>
       <PageHeader
-        icon={<ScrollText size={18} />}
+        icon={<ScrollText />}
         title={t('nav.contracts')}
         subtitle={t('contracts.subtitle')}
         actions={newContractButton}
@@ -489,14 +485,14 @@ export default function ContractsPage(): JSX.Element {
 
       {/* Stats */}
       <div className="ds-grid-stats">
-        <KpiCard label={t('contractspage.kpi_total')} value={contracts.length} icon={<ScrollText size={14} />} />
-        <KpiCard label={t('contractspage.kpi_activos')} value={active} accent icon={<ClipboardList size={14} />} />
-        <KpiCard label={t('contractspage.kpi_valor')} value={dinero(totalValue)} icon={<Coins size={14} />} />
-        <KpiCard label={t('contractspage.kpi_ots_abiertas')} value={otsAbiertas} warning={otsAbiertas > 0} icon={<Wrench size={14} />} />
+        <KpiCard label={t('contractspage.kpi_total')} value={contracts.length} icon={<ScrollText />} />
+        <KpiCard label={t('contractspage.kpi_activos')} value={active} accent icon={<ClipboardList />} />
+        <KpiCard label={t('contractspage.kpi_valor')} value={dinero(totalValue)} icon={<Coins />} />
+        <KpiCard label={t('contractspage.kpi_ots_abiertas')} value={otsAbiertas} warning={otsAbiertas > 0} icon={<Wrench />} />
       </div>
 
       {isLoading ? <Spinner /> : contracts.length === 0 ? (
-        <EmptyState icon={<ScrollText size={28} />} title={t('contracts.no_contracts')} description={t('contractspage.crea_primer_contrato')} action={newContractButton} />
+        <EmptyState icon={<ScrollText />} title={t('contracts.no_contracts')} description={t('contractspage.crea_primer_contrato')} action={newContractButton} />
       ) : view === 'list' ? (
         <div className="ctr-table">
           <div className="ctr-table__inner">
@@ -536,7 +532,7 @@ export default function ContractsPage(): JSX.Element {
             const nOts = c.work_orders?.length ?? 0
             return (
               <Pulsable key={c.id} type="button" onClick={() => setDetail(c)}
-                className="ctr-card" style={colorVar(STATUS_COLOR[estado])}>
+                className="ds-card ctr-card" style={colorVar(STATUS_COLOR[estado])}>
                 <div className="ctr-card__head">
                   <div className="u-min0">
                     <div className="ctr-card__code">{c.code}</div>

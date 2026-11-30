@@ -1,4 +1,4 @@
-"""Conectores con contecmind y contecintelligence: llamadas, enlaces y carpetas.
+"""Conectores con el gestor documental externo (retirado): llamadas, enlaces y carpetas.
 
 Revisión 2026-11. Ver app/models/conectores.py.
 """

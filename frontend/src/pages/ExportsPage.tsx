@@ -120,7 +120,7 @@ export default function ExportsPage(): JSX.Element {
             {puede('exportar.todo') ? t('pagina_exps.incluye_las_horas_de_todas_las') : t('pagina_exps.incluye_tus_horas')}
           </p>
           <div>
-            <Button onClick={exportImputations} loading={loading.imput} icon={<Download size={14} />}>
+            <Button onClick={exportImputations} loading={loading.imput} icon={<Download />}>
               {loading.imput ? t('pagina_exps.generando') : t('pagina_exps.descargar', { v1: imputForm.format.toUpperCase() })}
             </Button>
           </div>
@@ -144,7 +144,7 @@ export default function ExportsPage(): JSX.Element {
             )}
           </div>
           <div>
-            <Button onClick={exportProjects} loading={loading.proj} icon={<Download size={14} />}>
+            <Button onClick={exportProjects} loading={loading.proj} icon={<Download />}>
               {loading.proj ? t('pagina_exps.generando') : t('pagina_exps.descargar_de_proyectos', { v1: projForm.format.toUpperCase() })}
             </Button>
           </div>
@@ -158,7 +158,7 @@ export default function ExportsPage(): JSX.Element {
             subtitle={t('exports.importa_issues_de_jira_como_tareas_en')}
           >
             <SelectorDeContexto acciones={
-              <Button onClick={syncJira} disabled={!jiraProject} loading={jiraSyncing} icon={<RefreshCw size={14} />}>
+              <Button onClick={syncJira} disabled={!jiraProject} loading={jiraSyncing} icon={<RefreshCw />}>
                 {jiraSyncing ? t('pagina_exps.sincronizando') : t('pagina_exps.sincronizar')}
               </Button>
             }>

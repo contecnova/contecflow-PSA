@@ -1,7 +1,7 @@
 r"""Códigos que manda el backend y la pantalla traduce con `t(\`prefijo_${código}\`)`.
 
 Verificación 16-11-2026: la consola mostraba `[i18n-missing]` en GRC para
-`retencion_tipo_{connector_calls,webhook_deliveries,email_logs,activity_events}`
+`retencion_tipo_{webhook_deliveries,email_logs,activity_events}`
 e `informe_control_{sso_policy,session_revocation}`, y en el menú para
 `nav.epic_gantt`. Se añadieron tipos de retención, controles y una entrada de
 menú sin su texto, y ningún test lo cruzaba: la clave se construye en tiempo de

@@ -18,7 +18,7 @@ import { useToast } from '../../context/ToastContext'
 import { sdRoutingApi, sdGroupsApi, sdSlaPoliciesApi, ticketsApi } from '../../services/api'
 import type { SdIncidenteMayor, SdReglaDeEnrutado, SdTicket } from '../../services/api/tipos-sd'
 import type { AxiosResponse } from 'axios'
-import { Buscador, Button, IconButton, Pulsable, Select, TablaSimple, Spinner, EmptyState, Modal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Buscador, Button, IconButton, Pulsable, Select, TablaSimple, EmptyState, Modal, PieDeModal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -155,9 +155,9 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
         </Select>
       </div>
 
-      {isLoading ? <div className="sdqr-loading"><Spinner /></div> :
+      {isLoading ? <Cargando /> :
        filtered.length === 0 ? (
-        <EmptyState icon={<Ticket size={28} />} title={t('service_desk.no_tickets')}
+        <EmptyState icon={<Ticket />} title={t('service_desk.no_tickets')}
           description={hayFiltro ? t('service_desk.no_matching') : queueOnly ? t('sd_mercado.cola_vacia') : t('queueandrouting.sin_tickets_desc')} />
        ) :
       <div data-export-table="service-desk-export" className="ds-card sdqr-card">
@@ -203,7 +203,7 @@ export function MajorIncidents() {
 
   const activeMis = mis.filter(m => m.status === 'active')
   const { sort: miSort, setSort: setMiSort, sortedData: sortedMis } = useSort<MI>(mis, 'declared_at', 'desc')
-  const declarar = <Button icon={<Plus size={14} />} onClick={() => setShowDeclare(true)}>{t('service_desk.mi_declare_btn')}</Button>
+  const declarar = <Button icon={<Plus />} onClick={() => setShowDeclare(true)}>{t('service_desk.mi_declare_btn')}</Button>
 
   return (
     <div className="u-stack-16">
@@ -224,8 +224,8 @@ export function MajorIncidents() {
         </div>
       )}
 
-      {isLoading ? <div className="sdqr-loading"><Spinner /></div> : mis.length === 0 ? (
-        <EmptyState icon={<AlertOctagon size={28} />} title={t('queueandrouting.mi_vacio')}
+      {isLoading ? <Cargando /> : mis.length === 0 ? (
+        <EmptyState icon={<AlertOctagon />} title={t('queueandrouting.mi_vacio')}
           description={t('queueandrouting.mi_vacio_desc')} action={declarar} />
       ) : (
         <>
@@ -308,12 +308,12 @@ function DeclareMIModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
         <div>
           <Textarea label={t('service_desk.mi_impact_lbl')} id={`${idPrefix}-impact`} value={form.impact_statement} onChange={set('impact_statement')} rows={3} />{msg('impact_statement')}
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>
             {t('service_desk.mi_declare_btn')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -402,12 +402,12 @@ export function RoutingRules() {
   }
   const etiquetaCond = (k: string) => COND_TYPES.find(c => c.key === k)?.label ?? k
   const etiquetaAcc = (k: string) => ACT_TYPES.find(c => c.key === k)?.label ?? k
-  const nueva = <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('service_desk.routing_new_title')}</Button>
+  const nueva = <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('service_desk.routing_new_title')}</Button>
 
   return (
     <div className="u-stack-16">
-      {isLoading ? <div className="sdqr-loading"><Spinner /></div> :
-       rules.length === 0 ? <EmptyState icon={<Route size={28} />} title={t('service_desk.routing_no_rules')} description={t('service_desk.routing_no_rules_desc')} action={nueva} /> :
+      {isLoading ? <Cargando /> :
+       rules.length === 0 ? <EmptyState icon={<Route />} title={t('service_desk.routing_no_rules')} description={t('service_desk.routing_no_rules_desc')} action={nueva} /> :
       <>
         <div className="ds-toolbar">
           <div className="u-text3-sm sdqr-flex">{t('service_desk.routing_no_rules_desc')}</div>
@@ -417,7 +417,7 @@ export function RoutingRules() {
           {rules.map(rule => {
             const conds = rule.conditions ?? {}, acts = rule.actions ?? {}
             return (
-              <div key={rule.id} className={rule.is_active ? 'ds-card sdqr-rule' : 'ds-card sdqr-rule sdqr-rule--off'}>
+              <div key={rule.id} className={rule.is_active ? 'ds-card ds-card--compacto sdqr-rule' : 'ds-card ds-card--compacto sdqr-rule sdqr-rule--off'}>
                 <div className="sdqr-rule__head">
                   <div className="sdqr-rule__name-wrap">
                     <span className="sdqr-rule__prio">{t('queueandrouting.orden_n', { n: rule.priority })}</span>
@@ -432,8 +432,8 @@ export function RoutingRules() {
                         {rule.is_active ? t('service_desk.routing_active') : t('service_desk.routing_inactive')}
                       </StatusBadge>
                     </Pulsable>
-                    <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditingRule(rule)}>{t('common.edit')}</Button>
-                    <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => borrarRegla(rule)}>{t('common.delete')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditingRule(rule)}>{t('common.edit')}</Button>
+                    <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => borrarRegla(rule)}>{t('common.delete')}</Button>
                   </div>
                 </div>
                 <div className="sdqr-rule__body">
@@ -650,13 +650,11 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
         <div className="sdqr-box">
           <div className="sdqr-box__head">
             <span className="sdqr-box__title">{t('queueandrouting.condiciones')}</span>
-            <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={addCondition} disabled={availCondTypes.length === 0}>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={addCondition} disabled={availCondTypes.length === 0}>
               {t('queueandrouting.condicion')}
             </Button>
           </div>
-          {conditions.length === 0 && (
-            <div className="sdqr-empty">{t('queueandrouting.sin_condiciones')}</div>
-          )}
+          {conditions.length === 0 && <EmptyState compacto title={t('queueandrouting.sin_condiciones')} />}
           {conditions.map((cond, i) => (
             <div key={i} className="sdqr-entry">
               <Select label={t('service_desk.cond_field')} placeholder={false} id={`${idCampo}-ck-${i}`} value={cond.key}
@@ -682,7 +680,7 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
         <div className="sdqr-box">
           <div className="sdqr-box__head">
             <span className="sdqr-box__title">{t('queueandrouting.acciones')}</span>
-            <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={addAction} disabled={actions.length >= ACT_TYPES.length}>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={addAction} disabled={actions.length >= ACT_TYPES.length}>
               {t('queueandrouting.accion')}
             </Button>
           </div>
@@ -708,10 +706,10 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
           ))}
         </div>
 
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={handleSave} disabled={isPending || !form.name} loading={isPending}>{isEdit ? t('common.save') : t('queueandrouting.crear_regla')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

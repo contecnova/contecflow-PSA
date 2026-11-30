@@ -195,13 +195,45 @@ def track_data_lineage(
     return item
 
 
+# ── F5 del motor analítico (29-11-2026): la sensibilidad de campo vive en el catálogo ────────────
+# Un campo que es una columna de la capa semántica (`dataset_id` = entidad, `field_name` = columna)
+# se lee y se escribe en `analitica_columnas.sensibilidad`, la que aplica de verdad el motor al
+# enmascarar o rechazar. La migración 219 movió allí lo guardado antes; en `app_settings` solo
+# quedan campos que no son del catálogo. Niveles: public↔publica, internal↔interna,
+# confidential↔personal, restricted↔salarial.
+NIVEL_A_CATALOGO = {"public": "publica", "internal": "interna", "confidential": "personal", "restricted": "salarial"}
+CATALOGO_A_NIVEL = {v: k for k, v in NIVEL_A_CATALOGO.items()}
+
+
+def _columnas_del_catalogo(db: Session, organization_id: Optional[str]) -> dict[tuple[str, str], Any]:
+    if not organization_id:
+        return {}
+    from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
+    filas = (db.query(AnaliticaEntidad.clave, AnaliticaColumna)
+             .join(AnaliticaColumna, AnaliticaColumna.entidad_id == AnaliticaEntidad.id)
+             .filter(AnaliticaEntidad.organization_id == organization_id,
+                     AnaliticaColumna.organization_id == organization_id).all())
+    return {(e, c.columna): c for e, c in filas}
+
+
+def _fila_de_columna(entidad: str, c) -> dict[str, Any]:
+    return {"id": c.id, "dataset_id": entidad, "field_name": c.columna,
+            "sensitivity_level": CATALOGO_A_NIVEL.get(c.sensibilidad, "internal"),
+            "pii_fields": [c.columna] if c.sensibilidad in ("personal", "salarial") else [],
+            "requires_approval": bool(c.capacidad_requerida), "fuente": "catalogo",
+            "updated_at": c.updated_at.isoformat() if getattr(c, "updated_at", None) else None}
+
+
 def list_field_sensitivity(
     db: Session,
     *,
     organization_id: Optional[str],
     dataset_id: Optional[str] = None,
 ) -> list[dict[str, Any]]:
-    rows = _get_json(db, FIELD_SENSITIVITY_KEY, organization_id, default=[])
+    catalogo = _columnas_del_catalogo(db, organization_id)
+    rows = [_fila_de_columna(e, c) for (e, _), c in catalogo.items()]
+    rows += [r for r in _get_json(db, FIELD_SENSITIVITY_KEY, organization_id, default=[])
+             if (r.get("dataset_id"), r.get("field_name")) not in catalogo]
     if dataset_id:
         rows = [r for r in rows if r.get("dataset_id") == dataset_id]
     rows.sort(key=lambda x: (x.get("dataset_id", ""), x.get("field_name", "")))
@@ -222,6 +254,17 @@ def upsert_field_sensitivity(
     levels = {"public", "internal", "confidential", "restricted"}
     if sensitivity_level not in levels:
         raise ValueError("invalid_sensitivity_level")
+
+    columna = _columnas_del_catalogo(db, organization_id).get((dataset_id, field_name))
+    if columna is not None:
+        # F5: campo del catálogo → la sensibilidad la gobierna la capa semántica (bajarla exige
+        # `analitica.certificar`; queda auditado como cambio del catálogo).
+        from app.core.capacidades import capacidades_de
+        from app.services.analitica.catalogo.repositorio import editar_columna
+        editar_columna(db, current_user, organization_id, dataset_id, field_name,
+                       {"sensibilidad": NIVEL_A_CATALOGO[sensitivity_level]}, set(capacidades_de(db, current_user)))
+        db.refresh(columna)
+        return _fila_de_columna(dataset_id, columna)
 
     rows = _get_json(db, FIELD_SENSITIVITY_KEY, organization_id, default=[])
     now = _iso_now()

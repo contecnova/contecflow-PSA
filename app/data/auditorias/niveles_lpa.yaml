@@ -1,0 +1,21 @@
+# Niveles LPA por defecto (práctica del sector, docs/propuestas/AUDITORIAS.md §1.3). La empresa
+# los cambia; la siembra solo crea los que falten.
+- nivel: 1
+  nombres: {es: Jefe de equipo, en: Team leader, zh: 班组长}
+  rol: team_lead
+  frecuencia: FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR
+  escala_a_nivel: 2
+- nivel: 2
+  nombres: {es: Supervisión, en: Supervisor, zh: 主管}
+  rol: pm
+  frecuencia: FREQ=WEEKLY
+  escala_a_nivel: 3
+- nivel: 3
+  nombres: {es: Jefatura de planta, en: Plant manager, zh: 工厂经理}
+  rol: admin
+  frecuencia: FREQ=MONTHLY
+  escala_a_nivel: 4
+- nivel: 4
+  nombres: {es: Dirección, en: Management, zh: 管理层}
+  rol: admin
+  frecuencia: FREQ=MONTHLY;INTERVAL=3

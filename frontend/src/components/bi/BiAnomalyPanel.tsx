@@ -19,7 +19,7 @@ import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { localeActivo } from '../../utils/helpers'
 import { AlertTriangle, Calculator, Search, TrendingDown } from 'lucide-react'
-import { Button, Card, ClientSelect, Input, Section, Select } from '../ui'
+import { Button, Card, ClientSelect, Input, Section, Select, EmptyState } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import './BiAnomalyPanel.css'
@@ -102,7 +102,7 @@ export default function BiAnomalyPanel() {
           <div className="bianpa-controles">
             <Select label={t('prediccion_bi.metrica')} value={anomalyMetric} onChange={e => setAnomalyMetric(e.target.value)}
               options={ANOMALY_METRICS.map(m => ({ value: m, label: etiquetaMetricaBi(t, m, m, fmtMoneda.simbolo) }))} />
-            <Button icon={<Search size={14} />} onClick={() => anomalyMutation.mutate({ metric: anomalyMetric })} loading={anomalyMutation.isPending}>
+            <Button icon={<Search />} onClick={() => anomalyMutation.mutate({ metric: anomalyMetric })} loading={anomalyMutation.isPending}>
               {anomalyMutation.isPending ? t('prediccion_bi.analizando') : t('prediccion_bi.detectar')}
             </Button>
           </div>
@@ -112,12 +112,10 @@ export default function BiAnomalyPanel() {
               <p className="bi-nota">
                 {t('prediccion_bi.anomalias_encontradas', { n: anomalyResult.anomaly_count, total: anomalyResult.total_points })}
               </p>
-              {anomalyResult.anomalies.length === 0 ? (
-                <p className="bi-nota">{t('prediccion_bi.sin_anomalias')}</p>
-              ) : (
+              {anomalyResult.anomalies.length === 0 ? <EmptyState compacto title={t('prediccion_bi.sin_anomalias')} /> : (
                 <ul className="bianpa-lista">
                   {anomalyResult.anomalies.slice(0, 5).map((a, i) => (
-                    <li key={i} className="bianpa-anomalia">
+                    <li key={i} className="ds-card ds-card--compacto bianpa-anomalia">
                       <AlertTriangle size={14} className="bianpa-icono-aviso" aria-hidden />
                       <span className="bianpa-anomalia__valor">{a.period ?? t('prediccion_bi.punto_n', { n: a.index + 1 })}: {num(a.value, 2)}</span>
                       <span className="bianpa-anomalia__puntos">{t('prediccion_bi.puntuacion', { v: num(a.score, 3) })}</span>
@@ -140,7 +138,7 @@ export default function BiAnomalyPanel() {
         >
           <div className="bianpa-controles">
             <ClientSelect label={t('prediccion_bi.cliente')} id={idCliente} value={churnClientId} onChange={id => setChurnClientId(id)} />
-            <Button icon={<Calculator size={14} />}
+            <Button icon={<Calculator />}
               onClick={() => churnMutation.mutate({ client_id: churnClientId || 'demo-client', features: churnFeatures })}
               loading={churnMutation.isPending}>
               {churnMutation.isPending ? t('prediccion_bi.calculando') : t('prediccion_bi.calcular_riesgo')}
@@ -155,7 +153,7 @@ export default function BiAnomalyPanel() {
           </div>
 
           {churnResult && (
-            <div className="bianpa-resultado">
+            <div className="ds-card ds-card--compacto">
               <div className="bianpa-resultado__fila">
                 <span className="bi-nota">{t('prediccion_bi.probabilidad')}</span>
                 <strong className="bianpa-resultado__cifra">{num(churnResult.churn_probability * 100, 1)}%</strong>

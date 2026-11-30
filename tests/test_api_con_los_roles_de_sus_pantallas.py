@@ -12,9 +12,9 @@ from app.core.security import create_access_token
 from tests.conftest import auth
 
 SOLO_ADMIN_O_PM = [
-    ("POST", "/api/v1/reports/preview", {"entity": "users", "fields": ["hourly_rate"]}),
-    ("GET", "/api/v1/reports/schema", None),
-    ("POST", "/api/v1/bi/query-builder/preview", {}),
+    # 24-11-2026: el generador único de informes sustituye a `/reports/*`; guardar es de dirección y PM.
+    ("POST", "/api/v1/analitica/informes", {"nombre": "x", "bloques": [{"metrica": "horas_imputadas"}]}),
+    ("GET", "/api/v1/analytics/olap/portfolio-health", None),
     ("GET", "/api/v1/analytics/narrative?force_refresh=true", None),
 ]
 SOLO_ADMIN = [
@@ -39,7 +39,7 @@ def test_un_pm_no_lee_las_de_administracion(client, pm_token, metodo, ruta, cuer
 
 
 def test_el_pm_si_entra_en_las_suyas(client, pm_token):
-    assert client.get("/api/v1/reports/schema", headers=auth(pm_token)).status_code == 200
+    assert client.get("/api/v1/analytics/olap/portfolio-health", headers=auth(pm_token)).status_code == 200
 
 
 @pytest.mark.parametrize("claim", ["bi_embed", "bi_intelligence_stream", "ws"])

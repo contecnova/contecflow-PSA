@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Target, Trash2 } from 'lucide-react'
-import { Button, EmptyState, IconButton, Input, Modal, Select, Spinner, TablaSimple, Textarea, SelectorDeContexto } from '../../components/ui'
+import { Button, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, Textarea, SelectorDeContexto } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -57,8 +57,8 @@ export function ListaDeBeneficios({ items, conProyecto = false, onEditar, onBorr
               {(onEditar || onBorrar) && (
                 <td className="int-td">
                   <div className="u-row-6">
-                    {onEditar && <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => onEditar(b)}><Pencil size={14} aria-hidden /></IconButton>}
-                    {onBorrar && <IconButton variante="caja" tono="peligro" ariaLabel={t('internos.borrar')} title={t('internos.borrar')} onClick={() => onBorrar(b)}><Trash2 size={14} aria-hidden /></IconButton>}
+                    {onEditar && <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => onEditar(b)}><Pencil aria-hidden /></IconButton>}
+                    {onBorrar && <IconButton variante="caja" tono="peligro" ariaLabel={t('internos.borrar')} title={t('internos.borrar')} onClick={() => onBorrar(b)}><Trash2 aria-hidden /></IconButton>}
                   </div>
                 </td>
               )}
@@ -93,7 +93,7 @@ function FormularioDeBeneficio({ pid, item, onClose }: { pid: string; item: Bene
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open onClose={onClose} width={640} title={item ? t('internos.editar_beneficio') : t('internos.nuevo_beneficio')}>
+    <Modal open onClose={onClose} title={item ? t('internos.editar_beneficio') : t('internos.nuevo_beneficio')}>
       <div className="u-stack-8">
         <Input label={t('internos.beneficio')} required value={f.name} onChange={set('name')} />
         <div className="int-rejilla">
@@ -109,10 +109,10 @@ function FormularioDeBeneficio({ pid, item, onClose }: { pid: string; item: Bene
             options={op.users.map(u => ({ value: u.id, label: u.full_name }))} />
         </div>
         <Textarea label={t('internos.notas')} value={f.notes} onChange={set('notes')} rows={2} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.name.trim() || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -141,12 +141,12 @@ export default function BeneficiosDeProyecto() {
   })
   return (
     <div className="u-stack-8">
-      <SelectorDeContexto acciones={pid ? <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('internos.nuevo_beneficio')}</Button> : undefined}>
+      <SelectorDeContexto acciones={pid ? <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('internos.nuevo_beneficio')}</Button> : undefined}>
           <Select label={t('internos.col_proyecto')} value={pid} onChange={e => setPid(e.target.value)} placeholder={t('internos.elegir')}
             options={proyectos.map(p => ({ value: String(p.id), label: p.code ? `${p.code} · ${p.name}` : String(p.name) }))} />
       </SelectorDeContexto>
       {!pid ? (
-        <EmptyState icon={<Target size={28} />} title={t('internos.elige_proyecto')} description={t('internos.beneficios_d')} />
+        <EmptyState icon={<Target />} title={t('internos.elige_proyecto')} description={t('internos.beneficios_d')} />
       ) : isLoading ? <Spinner /> : (
         <ListaDeBeneficios items={items} onEditar={setEditando}
           onBorrar={async b => { if (await confirmar({ message: t('internos.borrar_confirmar', { titulo: b.name }), danger: true })) borrar.mutate(b.id) }} />

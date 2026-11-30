@@ -24,8 +24,9 @@ import { useAuth } from '../context/AuthContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
 import {
   COLOR, KpiCardSkeleton, GaugeCard, GaugeCardSkeleton, BarRow,
-  dateRange,
+  dateRange, OrigenDeLaCifra,
 } from '../components/dashboard/DashKit'
+import { useCifraDelCatalogo } from '../hooks/useCifraDelCatalogo'
 import { Button, Card, EmptyState, KpiCard, Section } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -117,7 +118,7 @@ function Hero({ navigate, userName, t }: HeroProps) {
             {greeting}{userName ? `, ${userName.split(' ')[0]}` : ''}
           </div>
         </div>
-        <Button icon={<Clock size={14} aria-hidden="true" />} onClick={() => navigate('/imputar')}>
+        <Button icon={<Clock aria-hidden="true" />} onClick={() => navigate('/imputar')}>
           {t('work_dashboard.shortcut_log_hours')}
         </Button>
       </div>
@@ -141,7 +142,7 @@ function KpiSub({ texto, to, label }: { texto?: ReactNode; to?: string; label?: 
       {texto && <span>{texto}</span>}
       {to && (
         <Link to={to} className="wd-kpi-link">
-          {label} <ArrowRight size={11} aria-hidden="true" />
+          {label} <ArrowRight size={12} aria-hidden="true" />
         </Link>
       )}
     </span>
@@ -233,7 +234,15 @@ export default function WorkDashboardPage(): JSX.Element {
   const tasksOpen    = taskStats?.open ?? 0
   const tasksOverdue = taskStats?.overdue ?? 0
   const tasksDone    = taskStats?.done ?? 0
-  const hoursWeek    = (myWeekHours ?? 0) as number
+  // D4 (docs/MOTOR_ANALITICO.md §14): las horas de la semana y del mes salen del catálogo
+  // (`horas_imputadas` de la persona), la misma cifra que BI y Nexus; si no la sirve, la del panel.
+  const hoy = new Date().toISOString().slice(0, 10)
+  const mias = userId ? [{ column: 'usuario_id', op: 'eq' as const, values: [userId] }] : []
+  const cifraSemana = useCifraDelCatalogo({ clave: 'horas_imputadas', origen: 'mi_trabajo/horas_semana',
+    desde: startOfWeekIso(), hasta: hoy, filtros: mias, activa: !!userId }, myWeekHours)
+  const cifraMes = useCifraDelCatalogo({ clave: 'horas_imputadas', origen: 'mi_trabajo/horas_mes',
+    desde: startOfMonthIso(), hasta: hoy, filtros: mias, activa: !!userId }, myMonthHours)
+  const hoursWeek    = (cifraSemana.valor ?? 0) as number
   const pendingApprv = approvals.length
   const pendingExp   = expenses.length
   const pendingAbsences = absences.filter((absence) => absence.status === 'pending').length
@@ -247,7 +256,7 @@ export default function WorkDashboardPage(): JSX.Element {
 
   const last  = hoursData[hoursData.length - 1]?.value || 0
   const prev  = hoursData[hoursData.length - 2]?.value || 0
-  const totalHoursMonth = myMonthHours !== null ? myMonthHours : last
+  const totalHoursMonth = cifraMes.valor !== null ? cifraMes.valor : last
 
   const hoursTrendRows: DashboardTrendRow[] = hoursData.slice(-6).map((row, index, rows) => {
     const previousValue = index > 0 ? (rows[index - 1]?.value || 0) : null
@@ -283,7 +292,7 @@ export default function WorkDashboardPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<LayoutGrid size={18} />}
+        icon={<LayoutGrid />}
         title={t('nav.work_dashboard')}
         subtitle={t('work_dashboard.subtitle')}
         showListExport={false}
@@ -294,35 +303,37 @@ export default function WorkDashboardPage(): JSX.Element {
         <div className="ds-grid-stats">
           {isLoading ? Array.from({ length: 6 }).map((_, i) => <KpiCardSkeleton key={i} />) : <>
             <KpiCard
-              icon={<CheckCircle2 size={16} />} label={t('work_dashboard.kpi_open_tasks')}
+              icon={<CheckCircle2 />} label={t('work_dashboard.kpi_open_tasks')}
               value={tasksOpen} warning={tasksOpen > 10}
               sub={<KpiSub to="/tasks?view=list&mine=1&status=open" label={t('work_dashboard.action_view_tasks')} />} />
             <KpiCard
-              icon={<AlertTriangle size={16} />} label={t('work_dashboard.kpi_overdue_tasks')}
+              icon={<AlertTriangle />} label={t('work_dashboard.kpi_overdue_tasks')}
               value={tasksOverdue} danger={tasksOverdue > 0}
               sub={<KpiSub
                 texto={tasksOverdue > 0 ? t('work_dashboard.needs_attention') : t('work_dashboard.all_up_to_date')}
                 to={tasksOverdue > 0 ? '/tasks?view=list&mine=1&status=open&overdue=1' : undefined}
                 label={t('work_dashboard.action_review_overdue')} />} />
             <KpiCard
-              icon={<Clock size={16} />} label={t('work_dashboard.kpi_hours_week')}
+              icon={<Clock />} label={t('work_dashboard.kpi_hours_week')}
               value={hoursWeek.toFixed(1)}
               warning={hoursWeekPct >= 50 && hoursWeekPct < 80} danger={hoursWeekPct < 50}
-              sub={<KpiSub texto={semana ? `${semana} · ${t('work_dashboard.target_short')}: ${hoursTarget}h` : `${t('work_dashboard.target_word')}: ${hoursTarget}h`} />} />
+              sub={<KpiSub texto={semana ? `${semana} · ${t('work_dashboard.target_short')}: ${hoursTarget}h` : `${t('work_dashboard.target_word')}: ${hoursTarget}h`} />}
+              origen={<OrigenDeLaCifra cifra={cifraSemana} />} />
             <KpiCard
-              icon={<Calendar size={16} />} label={t('work_dashboard.kpi_hours_month')}
+              icon={<Calendar />} label={t('work_dashboard.kpi_hours_month')}
               value={totalHoursMonth.toFixed(1)}
               sub={<KpiSub
                 texto={prev > 0 ? `${t('work_dashboard.previous_month')}: ${prev.toFixed(1)}h` : undefined}
-                to="/timesheets" label={t('work_dashboard.action_view_timesheets')} />} />
+                to="/timesheets" label={t('work_dashboard.action_view_timesheets')} />}
+              origen={cifraMes.valor !== null ? <OrigenDeLaCifra cifra={cifraMes} /> : undefined} />
             <KpiCard
-              icon={<Bell size={16} />} label={t('work_dashboard.kpi_approvals')}
+              icon={<Bell />} label={t('work_dashboard.kpi_approvals')}
               value={pendingApprv} warning={pendingApprv > 0}
               sub={<KpiSub
                 texto={pendingApprv > 0 ? t('work_dashboard.pending_my_action') : t('work_dashboard.no_pending')}
                 to={pendingApprv > 0 ? '/approvals' : undefined} label={t('work_dashboard.action_review')} />} />
             <KpiCard
-              icon={<Wallet size={16} />} label={t('work_dashboard.kpi_pending_expenses')}
+              icon={<Wallet />} label={t('work_dashboard.kpi_pending_expenses')}
               value={pendingExp} warning={pendingExp > 0}
               sub={<KpiSub
                 texto={pendingExp > 0 ? t('work_dashboard.my_expenses_to_approve') : t('work_dashboard.no_pending_expenses')}
@@ -345,7 +356,7 @@ export default function WorkDashboardPage(): JSX.Element {
           <Card>
             <Section title={t('work_dashboard.section_activity_summary')}>
               {totalActivity === 0 ? (
-                <EmptyState icon={<CheckCircle2 size={28} />}
+                <EmptyState icon={<CheckCircle2 />}
                   title={t('work_dashboard.all_in_order_title')}
                   description={t('work_dashboard.all_in_order_desc')} />
               ) : activityRows.map(row => (
@@ -359,7 +370,7 @@ export default function WorkDashboardPage(): JSX.Element {
           <Card>
             <Section title={t('work_dashboard.section_hours_trend')}>
               {hoursTrendRows.length === 0 ? (
-                <EmptyState icon={<BarChart3 size={28} />}
+                <EmptyState icon={<BarChart3 />}
                   title={t('work_dashboard.no_hours_data')}
                   description={t('work_dashboard.no_hours_data_desc')} />
               ) : (
@@ -390,10 +401,10 @@ function ActivityFooter({ pendingAbsences, t }: ActivityFooterProps) {
   if (pendingAbsences === 0) return null
   return (
     <div className="wd-footer">
-      <Plane size={13} aria-hidden="true" />
+      <Plane size={14} aria-hidden="true" />
       <span>{pendingAbsences} {pendingAbsences !== 1 ? t('work_dashboard.absences_waiting_plural') : t('work_dashboard.absences_waiting_singular')}</span>
       <Link to="/absences" className="wd-footer-link">
-        {t('work_dashboard.see')} <ArrowRight size={11} className="wd-inline-icon" aria-hidden="true" />
+        {t('work_dashboard.see')} <ArrowRight size={12} className="wd-inline-icon" aria-hidden="true" />
       </Link>
     </div>
   )

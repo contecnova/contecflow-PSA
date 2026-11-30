@@ -277,6 +277,11 @@ def get_bookmark_by_share_token(db: Session, token: str) -> dict[str, Any]:
             break
         org_id = entry.get("organization_id")
         bookmark_id = entry.get("bookmark_id")
+        # 29-11-2026 (revisión multitenant): lo que sigue, en la empresa del token
+        # (y una empresa desactivada deja de servir sus enlaces).
+        if org_id:
+            from app.db.session import publicar_empresa
+            publicar_empresa(db, org_id)
         bookmarks = _get_json(db, BOOKMARKS_KEY, org_id, default=[])
         bm = next((b for b in bookmarks if b.get("id") == bookmark_id), None)
         if bm and bm.get("shared"):

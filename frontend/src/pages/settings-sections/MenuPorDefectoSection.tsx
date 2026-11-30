@@ -81,10 +81,10 @@ export default function MenuPorDefectoSection() {
       <EditorDeMenu key={rol} grupos={NAV_GROUPS} valor={actual[rol] ?? null} onChange={cambiar} idBase={`menu-defecto-${rol}`} />
       <p className="menu-defecto__nota">{t('menu_personal.defecto_permisos')}</p>
       <div className="menu-defecto__acciones">
-        <Button variant="ghost" icon={<RotateCcw size={14} />} disabled={!actual[rol]} onClick={() => cambiar(null)}>
+        <Button variant="ghost" icon={<RotateCcw />} disabled={!actual[rol]} onClick={() => cambiar(null)}>
           {t('menu_personal.defecto_restablecer')}
         </Button>
-        <Button icon={<Save size={14} />} disabled={!cambiado} loading={guardando} onClick={() => { void guardar() }}>
+        <Button icon={<Save />} disabled={!cambiado} loading={guardando} onClick={() => { void guardar() }}>
           {t('menu_personal.guardar')}
         </Button>
       </div>

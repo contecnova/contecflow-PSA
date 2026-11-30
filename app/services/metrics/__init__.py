@@ -42,6 +42,11 @@ from . import portfolio_performance
 from . import invoices_alerts
 from . import automations_cmdb
 from . import user_costs
+# F5 (29-11-2026): las 133 series de las alertas (`serie_<clave>`) son métricas del catálogo
+# único; aquí se registran sus handlers (mismo resolutor que las alertas).
+from . import series_de_alertas
+# F5b (30-11-2026): cifras de las teselas de los paneles y margen medio de la narrativa.
+from . import paneles
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -70,7 +75,7 @@ METRICS_OWNERSHIP: dict[str, str] = {
     "revenue_by_client":           "metrics.costs",
 
     # === PROJECTS & TASKS (projects.py) ===
-    "tasks_by_status":             "metrics.projects",
+    "tasks_by_status":             "metrics.sprints_tasks",
     "tasks_by_project":            "metrics.projects",
     "projects_by_status":          "metrics.projects",
     "projects_by_type":            "metrics.projects",
@@ -96,8 +101,8 @@ METRICS_OWNERSHIP: dict[str, str] = {
     "ticket_csat":                 "metrics.service_desk",
 
     # === RRHH ===
-    "absences_by_type":            "metrics.rrhh",
-    "absences_by_person":          "metrics.rrhh",
+    "absences_by_type":            "metrics.portfolio_performance",
+    "absences_by_person":          "metrics.portfolio_performance",
     "absences_by_month":           "metrics.rrhh",
 
     # === BUSINESS / PIPELINE ===
@@ -115,7 +120,7 @@ METRICS_OWNERSHIP: dict[str, str] = {
 
     # === REMAINING (sprints, semantic, load profiles) ===
     "sprint_velocity":             "metrics.remaining",
-    "sprint_completion_rate":      "metrics.remaining",
+    "sprint_completion_rate":      "metrics.sprints_tasks",
     "semantic_accuracy_trend":     "metrics.remaining",
     "semantic_assignments_by_mode": "metrics.remaining",
     "load_by_person":              "metrics.remaining",
@@ -152,8 +157,8 @@ METRICS_OWNERSHIP: dict[str, str] = {
 
     # === SPRINTS & TASKS (sprints_tasks.py — higher-fidelity sprint metrics) ===
     "sprint_velocity_trend":       "metrics.sprints_tasks",
-    # sprint_completion_rate also appears in sprints_tasks; last writer wins in
-    # the REGISTRY but ownership doc points to the newer module.
+    # F5 (29-11-2026): los 4 ids registrados dos veces se quedan en un solo módulo
+    # (el que ganaba en el registro, para no cambiar ninguna cifra).
     "tasks_by_priority":           "metrics.sprints_tasks",
     "tasks_overdue_by_assignee":   "metrics.sprints_tasks",
     "task_completion_trend":       "metrics.sprints_tasks",
@@ -167,8 +172,6 @@ METRICS_OWNERSHIP: dict[str, str] = {
     "performance_cycle_completion_rate": "metrics.portfolio_performance",
     "timesheets_approval_rate":          "metrics.portfolio_performance",
     "timesheets_billable_hours_trend":   "metrics.portfolio_performance",
-    # absences_by_type / absences_by_person also in portfolio_performance
-    # (duplicate registration; sprints_tasks wins in REGISTRY for these).
 
     # === INVOICES, ALERTS & SLA ===
     "invoices_by_status":          "metrics.invoices_alerts",
@@ -403,7 +406,6 @@ from .costs import (
 
 # === PROJECTS & TASKS ===
 from .projects import (
-    metric_tasks_by_status,
     metric_tasks_by_project,
     metric_projects_by_status,
     metric_projects_by_type,
@@ -434,8 +436,6 @@ from .service_desk import (
 
 # === RRHH ===
 from .rrhh import (
-    metric_absences_by_type,
-    metric_absences_by_person,
     metric_absences_by_month,
 )
 
@@ -459,7 +459,6 @@ from .alm import (
 # === REMAINING ===
 from .remaining import (
     metric_sprint_velocity,
-    metric_sprint_completion_rate,
     metric_semantic_accuracy_trend,
     metric_semantic_assignments_by_mode,
     metric_load_by_person,
@@ -506,8 +505,8 @@ from .revenue_expenses import (
 # === SPRINTS & TASKS (sprints_tasks.py) ===
 from .sprints_tasks import (
     metric_sprint_velocity_trend,
-    metric_sprint_completion_rate as metric_sprint_completion_rate_v2,
-    metric_tasks_by_status as metric_tasks_by_status_v2,
+    metric_sprint_completion_rate,
+    metric_tasks_by_status,
     metric_tasks_by_priority,
     metric_tasks_overdue_by_assignee,
     metric_task_completion_trend,
@@ -523,6 +522,8 @@ from .portfolio_performance import (
     metric_performance_cycle_completion_rate,
     metric_timesheets_approval_rate,
     metric_timesheets_billable_hours_trend,
+    metric_absences_by_type,
+    metric_absences_by_person,
 )
 
 # === INVOICES, ALERTS & SLA ===

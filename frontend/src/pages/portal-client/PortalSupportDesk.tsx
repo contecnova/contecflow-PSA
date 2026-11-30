@@ -29,7 +29,7 @@ import { DYNAMIC_FORM_OPTIONS_LIMIT } from '../../constants/pagination'
 import './PortalSupportDesk.css'
 import { CampoFecha } from '../../components/ui/SelectorDeFecha'
 import { textosDeFechaDelPortal } from '../../i18n/fechaPortal'
-import { Buscador, useErroresDeCampo } from '../../components/ui'
+import { Buscador, useErroresDeCampo, Cargando } from '../../components/ui'
 import { type Announcement, type CatalogGroup, type ContextItem, type ContextOptions, type DynamicField, type DynamicRules, type KbArticle, PRIORITY_COLORS, PRIORITY_TONE, STATUS_TONE, TYPE_ICON, type Ticket, type TicketDetail } from './PortalSupportDeskComun'
 import { SugerenciasDeLaKb } from './PortalSugerenciasDeLaKb'
 
@@ -259,11 +259,11 @@ export function PortalSupportDesk() {
             ticketDetail.assigned_to_name && { value: ticketDetail.assigned_to_name, label: _t('support_agent') },
             ticketDetail.sla_resolution_due && { value: fmtDateTime(ticketDetail.sla_resolution_due), label: _t('support_sla') },
           ].filter(Boolean) : []}
-          actions={<PortalButton variant="secondary" size="sm" icon={<ArrowLeft size={13} />} onClick={() => setSelectedId(null)}>{traducir('chat.back')}</PortalButton>}
+          actions={<PortalButton variant="secondary" size="sm" icon={<ArrowLeft />} onClick={() => setSelectedId(null)}>{traducir('chat.back')}</PortalButton>}
         />
 
         {!ticketDetail ? (
-          <div className="posude-box-1">{traducir('portalsupportdesk.cargando_ticket')}</div>
+          <Cargando texto={traducir('portalsupportdesk.cargando_ticket')} />
         ) : (
           <>
             <div className="posude-row-1">
@@ -274,15 +274,15 @@ export function PortalSupportDesk() {
             <PortalCard className="portalsu-sx1">
               <div className="posude-box-2">{traducir('portalsupportdesk.objetos_vinculados')}</div>
               <div className="posude-grid-1">
-                <div className="posude-box-3">
+                <div className="ds-card ds-card--inset">
                   <div className="posude-txt-1">{traducir('chat.client')}</div>
                   <div className="posude-box-4">{ticketDetail.client_name || '—'}</div>
                 </div>
-                <div className="posude-box-3">
+                <div className="ds-card ds-card--inset">
                   <div className="posude-txt-1">{traducir('cmdb.type_service')}</div>
                   <div className="posude-box-4">{ticketDetail.service_item_name || '—'}</div>
                 </div>
-                <div className="posude-box-5">
+                <div className="ds-card ds-card--inset posude-box-5">
                   <div className="posude-txt-1">{traducir('portalsupportdesk.ci_vinculado')}</div>
                   <div className="posude-box-4">{ticketDetail.ci_name || '—'}</div>
                 </div>
@@ -301,7 +301,7 @@ export function PortalSupportDesk() {
                 </div>
                 <div className="posude-grid-1">
                   {Object.entries(ticketDetail.dynamic_fields).map(([k, v]) => (
-                    <div key={k} className="posude-box-3">
+                    <div key={k} className="ds-card ds-card--inset">
                       <div className="posude-txt-1">{nombreDeCampo(k)}</div>
                       <div className="posude-box-7">{String(v ?? '—')}</div>
                     </div>
@@ -313,7 +313,7 @@ export function PortalSupportDesk() {
             {ticketDetail.resolution && (
               <PortalCard className="portalsu-sx2">
                 <div className="posude-row-2">
-                  <CheckCircle2 size={13} /> {traducir('portalsupportdesk.resolucion_del_equipo')}
+                  <CheckCircle2 size={14} /> {traducir('portalsupportdesk.resolucion_del_equipo')}
                 </div>
                 <p className="posude-box-8">{ticketDetail.resolution}</p>
               </PortalCard>
@@ -326,7 +326,7 @@ export function PortalSupportDesk() {
                 </div>
                 <div className="u-row-8">
                   {[1, 2, 3, 4, 5].map(n => (
-                    <PortalButton key={n} variant="secondary" size="sm" icon={<Star size={14} />}
+                    <PortalButton key={n} variant="secondary" size="sm" icon={<Star />}
                       onClick={() => submitCSAT({ score: n })}>{n}</PortalButton>
                   ))}
                 </div>
@@ -341,7 +341,7 @@ export function PortalSupportDesk() {
                 <div className="posude-box-2">{traducir('portalsupportdesk.actividad_del_ticket')}</div>
                 <div className="u-stack-8">
                   {ticketDetail.history.slice(-8).reverse().map((h, idx) => (
-                    <div key={`${h.changed_at}-${idx}`} className="posude-box-3">
+                    <div key={`${h.changed_at}-${idx}`} className="ds-card ds-card--inset">
                       <div className="u-text3-2xs">{fmtDateTime(h.changed_at)} · {h.changed_by || _t('psd_system')}</div>
                       <div className="posude-box-4 posude-cambio">
                         <span>{nombreDeCampo(h.field)}:</span> <span>{valorDeCampo(h.field, h.old_value)}</span>
@@ -359,7 +359,7 @@ export function PortalSupportDesk() {
                 <div className="posude-box-2">{traducir('portalsupportdesk.calendario_de_eventos')}</div>
                 <div className="u-stack-8">
                   {upcomingEvents.map((ev) => (
-                    <div key={ev.id} className="posude-box-3">
+                    <div key={ev.id} className="ds-card ds-card--inset">
                       <div className="posude-txt-2">{ev.title}</div>
                       <div className="u-text3-xs-mt2">{fmtDateTime(ev.starts_at)}{ev.ends_at ? ` – ${fmtDateTime(ev.ends_at)}` : ''}</div>
                     </div>
@@ -398,7 +398,7 @@ export function PortalSupportDesk() {
                   <PortalTextarea rows={4} value={newComment} onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setNewComment(e.target.value)} placeholder={traducir('portalsupportdesk.escribe_tu_respuesta')} />
                 </PortalField>
                 <div className="posude-row-6">
-                  <PortalButton icon={<Send size={13} />} disabled={!newComment.trim()}
+                  <PortalButton icon={<Send />} disabled={!newComment.trim()}
                     onClick={() => { addComment({ body: newComment, is_public: true }); setNewComment('') }}>
                     {traducir('clientstabs.enviar_respuesta')}
                   </PortalButton>
@@ -424,7 +424,7 @@ export function PortalSupportDesk() {
           { value: announcements.length, label: _t('psd_meta_announcements') },
         ]}
         actions={
-          <PortalButton icon={<Plus size={14} />} onClick={() => { setDynamicValues({}); setShowCreate(true) }}>{traducir('portaldashboard.abrir_ticket')}</PortalButton>
+          <PortalButton icon={<Plus />} onClick={() => { setDynamicValues({}); setShowCreate(true) }}>{traducir('portaldashboard.abrir_ticket')}</PortalButton>
         }
       />
 
@@ -456,7 +456,7 @@ export function PortalSupportDesk() {
         tickets.length === 0 ? (
           <PortalEmpty icon={Headphones} title={traducir('portalsupportdesk.no_tienes_tickets')}
             description={traducir('portalsupportdesk.necesitas_ayuda_abre_un_ticket_y_el')}
-            action={<PortalButton icon={<Plus size={14} />} onClick={() => { setDynamicValues({}); setShowCreate(true) }}>{traducir('portaldashboard.abrir_ticket')}</PortalButton>}
+            action={<PortalButton icon={<Plus />} onClick={() => { setDynamicValues({}); setShowCreate(true) }}>{traducir('portaldashboard.abrir_ticket')}</PortalButton>}
           />
         ) : (
           <div className="u-stack-10">
@@ -560,7 +560,6 @@ export function PortalSupportDesk() {
         onClose={() => { setDynamicValues({}); setShowCreate(false) }}
         title={traducir('portalsupportdesk.abrir_nuevo_ticket')}
         subtitle={traducir('portalsupportdesk.cuentanos_que_necesitas_sigue_las_plantillas_si')}
-        width={620}
         footer={
           <>
             <PortalButton variant="secondary" onClick={() => { setDynamicValues({}); setShowCreate(false) }}>{traducir('common.cancel')}</PortalButton>

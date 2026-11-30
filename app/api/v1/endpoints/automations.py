@@ -102,7 +102,8 @@ def run_scheduled(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("automatizacion.administrar")),
 ):
-    org = None if current_user.is_superadmin else current_user.organization_id
+    # 30-11-2026 (multitenant.md §5.1): el superadmin, con su empresa elegida (no todas).
+    org = None if (current_user.is_superadmin and not getattr(current_user, "_empresa_elegida", None))         else current_user.organization_id
     return APIResponse.ok(data=_svc.run_scheduled_automations(db, org))
 
 

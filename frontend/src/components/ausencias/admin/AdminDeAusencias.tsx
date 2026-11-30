@@ -57,10 +57,10 @@ export default function AdminDeAusencias({ subInicial }: { subInicial?: string }
     <div className="ausadm">
       {puedePoliticas || puedeFlujos ? (
         <nav className="ausadm-enlaces" aria-label={ta('mas_configuracion')}>
-          {puedePoliticas && <Link to={rutaDeConfiguracion('policies', 'dominio=ausencias')} className="ausadm-enlace-tarjeta">
+          {puedePoliticas && <Link to={rutaDeConfiguracion('policies', 'dominio=ausencias')} className="ds-card ds-card--compacto ausadm-enlace-tarjeta">
             <Scale size={16} aria-hidden /><span><strong>{ta('ir_a_politicas')}</strong><span className="ausadm-ayuda">{ta('ir_a_politicas_texto')}</span></span>
           </Link>}
-          {puedeFlujos && <Link to={rutaDeConfiguracion('approval-workflows')} className="ausadm-enlace-tarjeta">
+          {puedeFlujos && <Link to={rutaDeConfiguracion('approval-workflows')} className="ds-card ds-card--compacto ausadm-enlace-tarjeta">
             <Workflow size={16} aria-hidden /><span><strong>{ta('ir_a_flujos')}</strong><span className="ausadm-ayuda">{ta('ir_a_flujos_texto')}</span></span>
           </Link>}
         </nav>

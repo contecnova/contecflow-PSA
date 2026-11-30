@@ -56,6 +56,13 @@ TEXTOS_SERVICIOS_A_L: dict[str, dict[str, str]] = {
     "ia_tool.maquina_no_encontrada": {"es": "Máquina no encontrada: {nombre}", "en": "Machine not found: {nombre}", "zh": "未找到机器：{nombre}"},
     "ia_tool.aviso_no_registrado": {"es": "Aviso no registrado: {nombre}. Sincroniza las fuentes o impórtalo.", "en": "Advisory not registered: {nombre}. Sync the sources or import it.", "zh": "未登记的公告：{nombre}。请同步数据源或导入。"},
     "ia_tool.modo_desconocido": {"es": "Modo desconocido: {modo}", "en": "Unknown mode: {modo}", "zh": "未知模式：{modo}"},
+    # Motor analítico en Nexus (F4, 29-11-2026)
+    "ia_tool.analitica_elige_metrica": {"es": "Elige una métrica por su clave y vuelve a llamar a consultar_metrica con ella.", "en": "Pick a metric by its key and call consultar_metrica again with it.", "zh": "请按键选择一个指标，然后用它再次调用 consultar_metrica。"},
+    "ia_tool.analitica_pide_aclaracion": {"es": "La pregunta es ambigua: pregunta al usuario estas dudas y vuelve a llamar a preguntar_datos con sus respuestas en aclaraciones y el mismo conversacion_id.", "en": "The question is ambiguous: ask the user these points and call preguntar_datos again with the answers in aclaraciones and the same conversacion_id.", "zh": "问题不明确：请向用户询问这些问题，然后将回答放入 aclaraciones 并使用相同的 conversacion_id 再次调用 preguntar_datos。"},
+    "ia_tool.analitica_pregunta_vacia": {"es": "Escribe la pregunta sobre los datos.", "en": "Write the question about the data.", "zh": "请填写关于数据的问题。"},
+    "nexus.analitica.fuente_metrica": {"es": "Fuente: métrica {clave} (versión {version}) · motor {motor} · recibo {recibo}", "en": "Source: metric {clave} (version {version}) · engine {motor} · receipt {recibo}", "zh": "来源：指标 {clave}（版本 {version}）· 引擎 {motor} · 凭证 {recibo}"},
+    "nexus.analitica.fuente_consulta": {"es": "Fuente: consulta validada · motor {motor} · recibo {recibo}", "en": "Source: validated query · engine {motor} · receipt {recibo}", "zh": "来源：已验证查询 · 引擎 {motor} · 凭证 {recibo}"},
+    "ia_tool.analitica_falta_metrica": {"es": "Indica la clave de la métrica (consultar_metrica sin clave da el catálogo).", "en": "Give the metric key (consultar_metrica without a key lists the catalogue).", "zh": "请提供指标键（不带键调用 consultar_metrica 可列出目录）。"},
     # ── voz ──
     "voz.registradas": {"es": "✓ Registradas {horas}h en {proyecto}", "en": "✓ Logged {horas}h on {proyecto}", "zh": "✓ 已在 {proyecto} 登记 {horas} 小时"},
     "voz.tarea_creada_en": {"es": "✓ Tarea creada: {titulo} en {proyecto}", "en": "✓ Task created: {titulo} in {proyecto}", "zh": "✓ 已创建任务：{titulo}（{proyecto}）"},

@@ -193,7 +193,7 @@ def get_stats(db: Session, *, is_superadmin: bool, organization_id) -> dict:
     }
 
 
-# ── Probar y descubrir modelos ANTES de guardar (revision 2026-11, de contecmind)
+# ── Probar y descubrir modelos ANTES de guardar (revision 2026-11, del producto de origen)
 
 def proveedor_sin_guardar(datos: dict):
     """Un proveedor en memoria con lo escrito en el formulario (nada se guarda)."""

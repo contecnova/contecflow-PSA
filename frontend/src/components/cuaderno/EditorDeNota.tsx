@@ -19,7 +19,7 @@ import {
   Bold, Brain, CalendarClock, CheckSquare, CloudOff, Download, Heading1, Heading2, Heading3, Highlighter, Italic, Link2,
   List, ListOrdered, Mic, Paperclip, PenTool, Redo2, Square, Strikethrough, Table2, Tag, Trash2, Underline, Undo2, Users, Zap,
 } from 'lucide-react'
-import { Button, CampoFecha, IconButton, Input, Modal, Spinner } from '../ui'
+import { Button, CampoFecha, IconButton, Input, Modal, PieDeModal, Spinner } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
@@ -369,7 +369,7 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
     try { await cuadernoApi.borrarPagina(pageId); onBorrada?.(); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.arbol }) } catch (e) { toast.error(extractErr(e)) }
   }
 
-  if (!editor || estado === 'cargando') return <div className="cdn-editor cdn-editor--cargando"><Spinner /></div>
+  if (!editor || estado === 'cargando') return <div className="ds-card cdn-editor cdn-editor--cargando"><Spinner /></div>
 
   const B = BotonDeBarra
   const apagado = !editable
@@ -380,7 +380,7 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
   }[estado]
 
   return (
-    <div className={`cdn-editor${compacto ? ' cdn-editor--compacto' : ''}`}>
+    <div className={`ds-card cdn-editor${compacto ? ' cdn-editor--compacto' : ''}`}>
       <div className="cdn-editor__cabecera">
         {!compacto && pagina && (
           <div className="cdn-editor__ruta">
@@ -448,7 +448,7 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
 
       {tareaActiva && editable && (
         <div className="cdn-tarea-activa">
-          <CalendarClock size={13} aria-hidden />
+          <CalendarClock size={14} aria-hidden />
           <CampoFecha label={t('cuaderno.casilla_actual')} value={tareaActiva.due || ''} onChange={v => fechaDeTarea('due', v)} aria-label={t('cuaderno.fecha')} placeholder={t('cuaderno.fecha')} />
           <CampoFecha modo="fechaHora" value={tareaActiva.remind ? tareaActiva.remind.slice(0, 16) : ''} onChange={v => fechaDeTarea('remind', v)}
             aria-label={t('cuaderno.aviso')} placeholder={t('cuaderno.aviso')} />
@@ -472,7 +472,7 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
                     try { const d = await cuadernoApi.dibujo(a.id); setDibujo({ id: a.id, inicial: d.drawing }) } catch (e) { toast.error(extractErr(e)) }
                   }}>{t('cuaderno.editar_dibujo')}</Button>
                 )}
-                {editable && <IconButton ariaLabel={t('cuaderno.borrar_adjunto')} className="cdn-boton" onClick={() => { void borrarAdjunto(a) }}><Trash2 size={13} /></IconButton>}
+                {editable && <IconButton ariaLabel={t('cuaderno.borrar_adjunto')} className="cdn-boton" onClick={() => { void borrarAdjunto(a) }}><Trash2 size={14} /></IconButton>}
               </li>
             ))}
           </ul>
@@ -489,10 +489,10 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
                 : <p className="cdn-ayuda">{t('cuaderno.ia_sin_tareas')}</p>)
               : <pre className="cdn-ia__texto">{ia.texto}</pre>}
             <p className="cdn-ayuda">{t('cuaderno.ia_aviso')}</p>
-            <div className="cdn-form__acciones">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setIa(null)}>{t('common.close')}</Button>
               {editable && (ia.texto || ia.tareas.length > 0) && <Button onClick={insertarIa}>{t('cuaderno.ia_insertar')}</Button>}
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

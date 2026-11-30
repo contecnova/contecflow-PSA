@@ -1,6 +1,6 @@
 """Calidad de la base de conocimiento: correcciones, preguntas sin respuesta y avisos.
 
-Revisión 2026-11 (lo que contecmind ya tenía): la respuesta que deja un experto
+Revisión 2026-11 (lo que ya traía el producto de origen): la respuesta que deja un experto
 se aplica a las preguntas parecidas; las preguntas sin artículo forman una lista
 de trabajo; y una pasada diaria avisa de artículos caducados y contradictorios.
 """

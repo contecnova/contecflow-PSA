@@ -359,7 +359,7 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
         subtitulo={conv.channel_type ? traducir('chat.channel_type', { type: traducir(`chat.channel_type_${conv.channel_type}`, conv.channel_type) }) : null}
         acciones={<>
           <BotonesDeLlamada onLlamar={onCallStart} etiquetaVoz={traducir('chat.llamada_de_voz')} etiquetaVideo={traducir('chat.video_call')} />
-          <IconBtn onClick={() => setPanelUi({ headerMenuOpen: !headerMenuOpen })} title={traducir('chat.mas_acciones')} expanded={headerMenuOpen}><MoreVertical size={15} aria-hidden="true" /></IconBtn>
+          <IconBtn onClick={() => setPanelUi({ headerMenuOpen: !headerMenuOpen })} title={traducir('chat.mas_acciones')} expanded={headerMenuOpen}><MoreVertical size={16} aria-hidden="true" /></IconBtn>
           {headerMenuOpen && (
             <ConvHeaderMenu
               conv={conv}
@@ -388,7 +388,7 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
       <ZonaDeMensajes etiqueta={traducir('chat.messages')}>
         {isLoading && <Loader />}
         {!isLoading && messages.length === 0 && (
-          <EmptyState icon={<MessageSquare size={28} />}
+          <EmptyState icon={<MessageSquare />}
             title={traducir('chat.sin_mensajes')}
             description={traducir('chat.sin_mensajes_desc', { title: tituloConv(conv) })} />
         )}

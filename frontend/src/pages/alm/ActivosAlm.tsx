@@ -12,7 +12,7 @@ import { Buscador,
   Button,
   Spinner,
   EmptyState,
-  Modal,
+  Modal, PieDeModal,
   SelectorDePeriodo,
   Pulsable,
   Select,
@@ -157,7 +157,7 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
   }
 
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('alm.assets_modal_edit') : t('alm.assets_modal_new')} width={720}>
+    <Modal open onClose={onClose} title={isEdit ? t('alm.assets_modal_edit') : t('alm.assets_modal_new')} size="lg">
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={<>{t('alm.assets_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} aria-invalid={!!validation.errors.name} placeholder={t('alm.assets_placeholder_name')} />{msg('name')}
@@ -255,12 +255,12 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
         <div><Input label={t('alm.assets_label_maintenance_contract')} id="asset-maint-c" value={form.maintenance_contract} onChange={s('maintenance_contract')} />{msg('maintenance_contract')}</div>
         <div className="u-col-full"><Textarea label={t('alm.assets_label_notes')} id={`${idCampo}-22`} value={form.notes} onChange={s('notes')} rows={3} />{msg('notes')}</div>
       </div>
-      <div className="alm-modal-actions">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={submit} disabled={isPending} loading={isPending}>
           {isPending ? t('common.saving') : isEdit ? t('alm.licenses_save') : t('alm.assets_create')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -281,7 +281,7 @@ function ExpiringPanel({ assets, onRenew }: { assets: Asset[]; onRenew: (a: Pick
     queryFn: () => assetsApi.expiring({ ...periodo.params }).then(r => r.data),
   })
   return (
-    <div className="alm-card alm-expiring">
+    <div className="ds-card ds-card--compacto alm-expiring">
       <div className={`alm-expiring__head${filas.length ? ' alm-expiring__head--spaced' : ''}`}>
         <strong className="alm-expiring__title">{t('alm.expiring_title', { n: filas.length })}</strong>
         <SelectorDePeriodo {...periodo.selector} sinGranularidad />
@@ -360,28 +360,28 @@ export function AssetsTab() {
           <option value="">{t('alm.assets_filter_all_statuses')}</option>
           {Object.keys(ASSET_STATUS_CFG).map(k => <option key={k} value={k}>{t(`alm.asset_status_${k}`)}</option>)}
         </Select>
-        <Button onClick={() => setModal({})} icon={<Plus size={14} />}>{t('alm.action_add_asset')}</Button>
+        <Button onClick={() => setModal({})} icon={<Plus />}>{t('alm.action_add_asset')}</Button>
       </div>
 
       <ExpiringPanel assets={assets} onRenew={a => renovar(a)} />
 
       {assets.length > 0 && (
-        <div className="alm-summary alm-summary--row">
+        <div className="ds-card ds-card--compacto alm-summary alm-summary--row">
           <span>{t('alm.assets_count', { n: total })}</span>
-          {totalValue > 0 && <span className="alm-meta-ico"><Coins size={13} aria-hidden="true" />{t('alm.assets_purchase_value')} <strong className="u-accent">{fmtCurrency(totalValue)}</strong></span>}
-          {totalBookValue > 0 && <span className="alm-meta-ico"><BarChart3 size={13} aria-hidden="true" />{t('alm.assets_book_value')} <strong className="u-success">{fmtCurrency(totalBookValue)}</strong></span>}
+          {totalValue > 0 && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{t('alm.assets_purchase_value')} <strong className="u-accent">{fmtCurrency(totalValue)}</strong></span>}
+          {totalBookValue > 0 && <span className="alm-meta-ico"><BarChart3 size={14} aria-hidden="true" />{t('alm.assets_book_value')} <strong className="u-success">{fmtCurrency(totalBookValue)}</strong></span>}
           {totalPages > 1 && (totalValue > 0 || totalBookValue > 0) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
         </div>
       )}
 
       {isLoading ? <Spinner /> : assets.length === 0 ? (
-        <EmptyState svgIcon={<Monitor size={36} />} title={t('alm.no_assets')} description={t('alm.assets_empty_desc')} />
+        <EmptyState svgIcon={<Monitor />} title={t('alm.no_assets')} description={t('alm.assets_empty_desc')} />
       ) : (
         <div className="alm-asset-grid">
           {assets.map(a => {
             const at = ASSET_TYPES[a.type] || ASSET_TYPES.other
             return (
-              <div key={a.id} className="alm-card alm-asset">
+              <div key={a.id} className="ds-card alm-asset">
                 <div className="alm-asset__head">
                   <div className="u-row-center-10">
                     <span className="alm-asset__icon" aria-hidden="true">{at.icon}</span>
@@ -396,24 +396,24 @@ export function AssetsTab() {
                   </span>
                 </div>
                 <div className="alm-asset__info">
-                  {a.holder_name      && <span className="alm-meta-ico"><User size={13} aria-hidden="true" />{a.holder_name}{a.holder_type !== 'user' ? ` (${t(`alm.holder_${a.holder_type}`)})` : ''}</span>}
-                  {a.loan_due         && <span className="alm-meta-ico"><HandCoins size={13} aria-hidden="true" />{t('alm.loan_due_on', { date: fmtDate(a.loan_due) })}</span>}
-                  {a.location         && <span className="alm-meta-ico"><MapPin size={13} aria-hidden="true" />{a.location}</span>}
-                  {a.serial_number    && <span className="alm-meta-ico"><Hash size={13} aria-hidden="true" />{t('alm.assets_serial_short')} {a.serial_number}</span>}
-                  {a.asset_tag        && <span className="alm-meta-ico"><Tag size={13} aria-hidden="true" />{t('alm.assets_tag_short')} {a.asset_tag}</span>}
-                  {a.warranty_expiry  && <span className={`alm-meta-ico${a.warranty_expired ? ' alm-tone--danger' : ''}`}>{a.warranty_expired && <AlertTriangle size={13} aria-hidden="true" />}{t('alm.garantia')} {fmtDate(a.warranty_expiry)}</span>}
-                  {a.purchase_price   && <span className="alm-meta-ico"><Coins size={13} aria-hidden="true" />{fmtCurrency(a.purchase_price)} · {t('alm.assets_book_short')} {fmtCurrency(a.book_value || 0)}</span>}
-                  {a.installed_licenses > 0 && <span className="alm-meta-ico"><Package size={13} aria-hidden="true" />{t('alm.assets_installed_licenses', { n: a.installed_licenses })}</span>}
-                  {a.ci_id && <span className="alm-meta-ico"><LinkIcon size={13} aria-hidden="true" />{t('alm.assets_label_ci')}: {a.ci_code} · {a.ci_name}</span>}
+                  {a.holder_name      && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{a.holder_name}{a.holder_type !== 'user' ? ` (${t(`alm.holder_${a.holder_type}`)})` : ''}</span>}
+                  {a.loan_due         && <span className="alm-meta-ico"><HandCoins size={14} aria-hidden="true" />{t('alm.loan_due_on', { date: fmtDate(a.loan_due) })}</span>}
+                  {a.location         && <span className="alm-meta-ico"><MapPin size={14} aria-hidden="true" />{a.location}</span>}
+                  {a.serial_number    && <span className="alm-meta-ico"><Hash size={14} aria-hidden="true" />{t('alm.assets_serial_short')} {a.serial_number}</span>}
+                  {a.asset_tag        && <span className="alm-meta-ico"><Tag size={14} aria-hidden="true" />{t('alm.assets_tag_short')} {a.asset_tag}</span>}
+                  {a.warranty_expiry  && <span className={`alm-meta-ico${a.warranty_expired ? ' alm-tone--danger' : ''}`}>{a.warranty_expired && <AlertTriangle size={14} aria-hidden="true" />}{t('alm.garantia')} {fmtDate(a.warranty_expiry)}</span>}
+                  {a.purchase_price   && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(a.purchase_price)} · {t('alm.assets_book_short')} {fmtCurrency(a.book_value || 0)}</span>}
+                  {a.installed_licenses > 0 && <span className="alm-meta-ico"><Package size={14} aria-hidden="true" />{t('alm.assets_installed_licenses', { n: a.installed_licenses })}</span>}
+                  {a.ci_id && <span className="alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{t('alm.assets_label_ci')}: {a.ci_code} · {a.ci_name}</span>}
                   {a.eol_date && <span>{t('alm.expiry_eol')}: {fmtDate(a.eol_date)}</span>}
                   {a.lease_expiry && <span>{t('alm.expiry_lease')}: {fmtDate(a.lease_expiry)}</span>}
                   {a.next_maintenance_date && <span>{t('alm.expiry_maintenance')}: {fmtDate(a.next_maintenance_date)}</span>}
                 </div>
                 <div className="ui-acciones">
-                  <IconButton variante="caja" ariaLabel={t('alm.aria_detail', { name: a.name })} title={t('alm.asset_detail')} onClick={() => setFicha(a.id)}><History size={15} aria-hidden="true" /></IconButton>
-                  <IconButton variante="caja" ariaLabel={`${t('alm.renewal_open_ticket')} — ${a.name}`} title={t('alm.renewal_open_ticket')} onClick={() => renovar(a)}><RefreshCw size={15} aria-hidden="true" /></IconButton>
-                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_asset', { name: a.name })} onClick={() => setModal(a)}><Pencil size={15} aria-hidden="true" /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_asset', { name: a.name })} onClick={() => { openConfirmGlobal({ message: t('alm.assets_delete_confirm', { name: a.name }), onConfirm: () => del(a.id), danger: true }) }}><Trash2 size={15} aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('alm.aria_detail', { name: a.name })} title={t('alm.asset_detail')} onClick={() => setFicha(a.id)}><History aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" ariaLabel={`${t('alm.renewal_open_ticket')} — ${a.name}`} title={t('alm.renewal_open_ticket')} onClick={() => renovar(a)}><RefreshCw aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_asset', { name: a.name })} onClick={() => setModal(a)}><Pencil aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_asset', { name: a.name })} onClick={() => { openConfirmGlobal({ message: t('alm.assets_delete_confirm', { name: a.name }), onConfirm: () => del(a.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                 </div>
               </div>
             )

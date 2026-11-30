@@ -23,6 +23,7 @@ import { CampoFecha } from './SelectorDeFecha'
 import { Checkbox } from './Opciones'
 import { conParametros, useTextoUi } from './useTextoUi'
 import './Tabla.css'
+import { ZonaDeBotones } from './tamanoDeBoton'
 
 export type ClaveDeFila = string | number
 export type DensidadDeTabla = 'compacta' | 'normal' | 'comoda'
@@ -176,6 +177,8 @@ export function Tabla<T>({
     .filter(Boolean).join(' ')
 
   return (
+    // Paso 4 (24-11-2026): los botones de las filas, `sm` como IconButton caja (GUIA §8.1).
+    <ZonaDeBotones tamano="sm">
     <div className={`ui-tabla-marco${className ? ` ${className}` : ''}`}>
       <table className={clases} aria-label={etiqueta} aria-busy={cargando || undefined}>
         <thead>
@@ -217,7 +220,7 @@ export function Tabla<T>({
                 {vacio?.icono && <span className="ui-tabla__vacio-icono" aria-hidden>{vacio.icono}</span>}
                 <span className="ui-tabla__vacio-titulo">{vacio?.titulo ?? t('uikit.sin_datos')}</span>
                 {vacio?.descripcion && <span className="ui-tabla__vacio-desc">{vacio.descripcion}</span>}
-                {vacio?.accion}
+                <ZonaDeBotones tamano={null}>{vacio?.accion}</ZonaDeBotones>
               </div>
             </td></tr>
           ) : filasOrdenadas.map((f, i) => {
@@ -271,6 +274,7 @@ export function Tabla<T>({
         )}
       </table>
     </div>
+    </ZonaDeBotones>
   )
 }
 
@@ -303,9 +307,11 @@ export function TablaSimple({ children, etiqueta, densidad = 'normal', cabeceraF
   const clases = ['contecflow-table', 'ui-tabla', `ui-tabla--${densidad}`, cabeceraFija ? 'ui-tabla--cabecera-fija' : '', claseTabla ?? '']
     .filter(Boolean).join(' ')
   return (
-    <div className={`ui-tabla-marco${className ? ` ${className}` : ''}`}>
-      <table className={clases} aria-label={etiqueta}>{children}</table>
-    </div>
+    <ZonaDeBotones tamano="sm">
+      <div className={`ui-tabla-marco${className ? ` ${className}` : ''}`}>
+        <table className={clases} aria-label={etiqueta}>{children}</table>
+      </div>
+    </ZonaDeBotones>
   )
 }
 

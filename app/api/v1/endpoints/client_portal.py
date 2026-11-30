@@ -391,10 +391,33 @@ def approve_client_invoice(
 def create_public_share_link(
     project_id: str,
     db: Session = Depends(get_db),
-    _: User = Depends(requiere_capacidad("clientes.gestionar")),
+    usuario: User = Depends(requiere_capacidad("clientes.gestionar")),
 ):
     try:
-        return APIResponse.ok(data=_svc.create_public_share_link(project_id, db))
+        return APIResponse.ok(data=_svc.create_public_share_link(project_id, db, usuario))
+    except ValueError as e:
+        raise desde_valor(404, e)
+
+
+# 29-11-2026 (multitenant §6.4): listar los enlaces públicos vigentes y revocar uno solo.
+@router.get("/share-links", summary="Enlaces públicos de estado de proyecto (vigentes o todos)")
+def list_public_share_links(
+    project_id: Optional[str] = Query(None),
+    incluir_inactivos: bool = Query(False),
+    db: Session = Depends(get_db),
+    _: User = Depends(requiere_capacidad("clientes.gestionar")),
+):
+    return APIListResponse.ok(items=_svc.list_public_share_links(db, project_id, incluir_inactivos))
+
+
+@router.delete("/share-links/{enlace_id}", summary="Revocar un enlace público de estado de proyecto")
+def revoke_public_share_link(
+    enlace_id: str,
+    db: Session = Depends(get_db),
+    usuario: User = Depends(requiere_capacidad("clientes.gestionar")),
+):
+    try:
+        return APIResponse.ok(data=_svc.revoke_public_share_link(db, usuario, enlace_id))
     except ValueError as e:
         raise desde_valor(404, e)
 

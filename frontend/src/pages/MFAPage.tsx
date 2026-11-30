@@ -18,7 +18,7 @@ import { pedirReautenticacion, esFalloDeReautenticacion } from '../components/se
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { mfaApi } from '../services/api'
 import type { AltaMfa, EstadoMfa } from '../services/api/tipos-plataforma'
-import { Button, Card, Section, Spinner, Modal, Input } from '../components/ui'
+import { Button, Card, Section, Spinner, Modal, PieDeModal, Input } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { CheckCircle2, KeyRound, LifeBuoy, Lock, ShieldCheck, ShieldOff, Smartphone, Timer } from 'lucide-react'
@@ -74,7 +74,7 @@ export default function MFAPage() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const header = <PageHeader icon={<Lock size={18} />} title={t('nav.mfa')} subtitle={t('mfa.subtitle')} showListExport={false} />
+  const header = <PageHeader icon={<Lock />} title={t('nav.mfa')} subtitle={t('mfa.subtitle')} showListExport={false} />
 
   if (isLoading) return <PageShell>{header}<Spinner /></PageShell>
 
@@ -107,9 +107,9 @@ export default function MFAPage() {
               </div>
             </div>
             {status?.enabled ? (
-              <Button variant="danger" icon={<ShieldOff size={14} />} onClick={() => setShowDisable(true)}>{t('mfa.deactivate')}</Button>
+              <Button variant="danger" icon={<ShieldOff />} onClick={() => setShowDisable(true)}>{t('mfa.deactivate')}</Button>
             ) : (
-              <Button icon={<ShieldCheck size={14} />} onClick={() => setup()} loading={setting}>{setting ? t('mfa.generating') : t('mfa.activate')}</Button>
+              <Button icon={<ShieldCheck />} onClick={() => setup()} loading={setting}>{setting ? t('mfa.generating') : t('mfa.activate')}</Button>
             )}
           </div>
         </Card>
@@ -122,7 +122,7 @@ export default function MFAPage() {
                 <img src={setupData.qr_url} alt={t('pagina_mfa.qr_mfa')} className="mfa-qr__img" />
                 <div className="mfa-qr__texto">
                   <div className="mfa-texto">{t('mfa.scan_qr')}</div>
-                  <code className="mfa-secreto">{setupData.secret}</code>
+                  <code className="ds-card ds-card--compacto mfa-secreto">{setupData.secret}</code>
                 </div>
               </div>
             </Section>
@@ -147,7 +147,7 @@ export default function MFAPage() {
               <div className="mfa-texto">{t('mfa.backup_codes_info')}</div>
               <div className="mfa-codigos">
                 {backupCodes.map((c, i) => (
-                  <code key={i} className="mfa-codigos__item">{c}</code>
+                  <code key={i} className="ds-card ds-card--compacto mfa-codigos__item">{c}</code>
                 ))}
               </div>
               <div>
@@ -184,12 +184,12 @@ export default function MFAPage() {
       <Modal open={showDisable} onClose={() => setShowDisable(false)} title={t('mfa.disable_title')} size="sm">
         <div className="mfa-texto mfa-texto--mb">{t('mfa.disable_desc')}</div>
         <Input aria-label={t('mfa.code_placeholder')} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('mfa.code_placeholder')} inputMode="numeric" maxLength={6} autoFocus inputClassName="mfa-codigo" />
-        <div className="mfa-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={() => setShowDisable(false)}>{t('mfa.cancel')}</Button>
           <Button variant="danger" onClick={() => disable(disableCode)} disabled={disableCode.length !== 6} loading={disabling}>
             {disabling ? t('mfa.disabling') : t('mfa.confirm_disable')}
           </Button>
-        </div>
+        </PieDeModal>
       </Modal>
     </PageShell>
   )

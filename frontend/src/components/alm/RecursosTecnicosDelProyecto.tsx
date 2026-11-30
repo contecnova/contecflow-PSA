@@ -12,7 +12,7 @@ import { Boxes, Euro, KeyRound, Laptop, Plus, Users } from 'lucide-react'
 import { almIntegracionApi } from '../../services/api/almIntegracion'
 import type { AsignacionAlm, CosteAgrupado, RecursosDelProyecto } from '../../services/api/almIntegracion'
 import { assetsApi, licensesApi } from '../../services/api'
-import { Button, DataTable, EmptyState, KpiCard, Modal, Section, Select, SelectorDePeriodo, Spinner, useErroresDeCampo, Input, Textarea } from '../ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Section, Select, SelectorDePeriodo, Spinner, useErroresDeCampo, Input, Textarea } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -48,15 +48,15 @@ export default function RecursosTecnicosDelProyecto({ projectId }: { projectId: 
     <div className="almint-lista">
       <div className="almint-filtros">
         {selector}
-        {d.puedo_gestionar && <Button icon={<Plus size={14} />} onClick={() => setAsignar(true)}>{t('almint.asignar')}</Button>}
+        {d.puedo_gestionar && <Button icon={<Plus />} onClick={() => setAsignar(true)}>{t('almint.asignar')}</Button>}
       </div>
       {d.coste && <div className="almint-kpis">
-        <KpiCard icon={<Euro size={16} />} label={t('almint.coste_imputado')} value={fmtCurrency(d.coste.imputado, moneda)} accent />
-        <KpiCard icon={<Users size={16} />} label={t('almint.coste_equipo_fuera')} value={fmtCurrency(d.coste.del_equipo_fuera, moneda)} />
-        <KpiCard icon={<Boxes size={16} />} label={t('almint.coste_ocioso')} value={fmtCurrency(d.coste.ocioso, moneda)} warning={d.coste.ocioso > 0} />
-        <KpiCard icon={<Euro size={16} />} label={t('almint.coste_refacturable')} value={fmtCurrency(d.coste.rebillable, moneda)} />
+        <KpiCard icon={<Euro />} label={t('almint.coste_imputado')} value={fmtCurrency(d.coste.imputado, moneda)} accent />
+        <KpiCard icon={<Users />} label={t('almint.coste_equipo_fuera')} value={fmtCurrency(d.coste.del_equipo_fuera, moneda)} />
+        <KpiCard icon={<Boxes />} label={t('almint.coste_ocioso')} value={fmtCurrency(d.coste.ocioso, moneda)} warning={d.coste.ocioso > 0} />
+        <KpiCard icon={<Euro />} label={t('almint.coste_refacturable')} value={fmtCurrency(d.coste.rebillable, moneda)} />
       </div>}
-      {vacio && <EmptyState icon={<Laptop size={28} />} title={t('almint.proyecto_sin_recursos')} description={t('almint.proyecto_sin_recursos_desc')} />}
+      {vacio && <EmptyState icon={<Laptop />} title={t('almint.proyecto_sin_recursos')} description={t('almint.proyecto_sin_recursos_desc')} />}
       {d.bolsas.map(b => (
         <Section key={b.id} title={t('almint.bolsa_de', { nombre: b.resource_name ?? '' })}
           subtitle={t('almint.bolsa_uso', { usados: b.used_in_pool ?? 0, total: b.quantity })}
@@ -118,7 +118,7 @@ function Liberar({ projectId, a }: { projectId: string; a: AsignacionAlm }) {
     onError: e => toast.error(mensajeDeError(t, e)),
   })
   if (a.status !== 'active' && a.status !== 'pending') return null
-  return <Button size="xs" variant="ghost" loading={m.isPending} onClick={() => m.mutate()}>{t('almint.liberar')}</Button>
+  return <Button size="sm" variant="ghost" loading={m.isPending} onClick={() => m.mutate()}>{t('almint.liberar')}</Button>
 }
 
 function AsignarModal({ projectId, datos, onClose }: { projectId: string; datos: RecursosDelProyecto; onClose: () => void }) {
@@ -170,10 +170,10 @@ function AsignarModal({ projectId, datos, onClose }: { projectId: string; datos:
           <div className="almint-campo"><DateInput label={f.recurso === 'asset' ? t('almint.devolver_antes_de') : t('almint.hasta')} value={f.valid_to} onChange={e => setF({ ...f, valid_to: e.target.value })} />{msg('valid_to')}</div>
         </div>
         <div className="almint-campo"><Textarea label={t('almint.motivo')} rows={2} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} />{msg('reason')}</div>
-        <div className="almint-acciones almint-acciones--fin">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button disabled={!listo} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.asignar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

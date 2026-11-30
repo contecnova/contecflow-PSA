@@ -17,8 +17,8 @@ import {
   Trash2, Undo2, Users, X, XCircle,
 } from 'lucide-react'
 import {
-  Button, Buscador, Checkbox, DateInput, IconButton, Input, Modal, Segmentado, SelectRico, Spinner, StatusBadge,
-  Switch, Textarea,
+  Button, Buscador, Checkbox, DateInput, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge,
+  Switch, Textarea, EmptyState
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -146,7 +146,7 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
             <div className="u-stack-6"><span className="pir-apagado">{t('pir.fecha_real')}</span><span>{fmtDate(pir.fecha_real)}</span></div>
           </div>
           <div className="u-stack-6">
-            <span className="pir-apagado"><Users size={13} aria-hidden /> {t('pir.participantes')}</span>
+            <span className="pir-apagado"><Users size={14} aria-hidden /> {t('pir.participantes')}</span>
             <ul className="pir-lista-simple">
               {form.participantes.map(u => (
                 <li key={u}>{nombreDe(u)}{editable && (
@@ -236,9 +236,9 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
           </p>
         )}
 
-        <div className="pir-acciones-pie">
+        <PieDeModal>
           {p?.borrar && (
-            <Button variant="danger" icon={<Trash2 size={14} />} disabled={accion.isPending}
+            <Button variant="danger" icon={<Trash2 />} disabled={accion.isPending}
               onClick={async () => {
                 if (await confirmar({ message: t('pir.borrar_confirmar', { codigo: pir.codigo }), danger: true })) {
                   accion.mutate(() => pirApi.borrar(id), { onSuccess: onClose })
@@ -246,28 +246,28 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
               }}>{t('pir.borrar')}</Button>
           )}
           {p?.descartar && (
-            <Button variant="secondary" icon={<XCircle size={14} />} disabled={accion.isPending}
+            <Button variant="secondary" icon={<XCircle />} disabled={accion.isPending}
               onClick={() => conMotivo(t('pir.descartar'), m => pirApi.descartar(id, m))}>{t('pir.descartar')}</Button>
           )}
           {p?.reabrir && (
-            <Button variant="secondary" icon={<RotateCcw size={14} />} disabled={accion.isPending}
+            <Button variant="secondary" icon={<RotateCcw />} disabled={accion.isPending}
               onClick={() => conMotivo(t('pir.reabrir'), m => pirApi.reabrir(id, m))}>{t('pir.reabrir')}</Button>
           )}
           {p?.devolver && (
-            <Button variant="secondary" icon={<Undo2 size={14} />} disabled={accion.isPending}
+            <Button variant="secondary" icon={<Undo2 />} disabled={accion.isPending}
               onClick={() => conMotivo(t('pir.devolver'), m => pirApi.devolver(id, m))}>{t('pir.devolver')}</Button>
           )}
           {editable && <Button variant="secondary" onClick={guardar} loading={accion.isPending} disabled={!cambiado}>{t('pir.guardar')}</Button>}
-          {p?.enviar && <Button icon={<Send size={14} />} onClick={enviar} loading={accion.isPending}>{t('pir.enviar')}</Button>}
+          {p?.enviar && <Button icon={<Send />} onClick={enviar} loading={accion.isPending}>{t('pir.enviar')}</Button>}
           {p?.aprobar && (
-            <Button icon={<CheckCircle2 size={14} />} disabled={accion.isPending}
+            <Button icon={<CheckCircle2 />} disabled={accion.isPending}
               onClick={async () => {
                 const c = await pedirTexto({ title: t('pir.aprobar'), message: t('pir.aprobar_confirmar', { codigo: pir.codigo }), label: t('pir.comentario'), multiline: true })
                 if (c !== null) accion.mutate(() => pirApi.aprobar(id, c || undefined))
               }}>{t('pir.aprobar')}</Button>
           )}
-          {p?.cerrar && <Button icon={<CheckCircle2 size={14} />} onClick={() => accion.mutate(() => pirApi.cerrar(id))} loading={accion.isPending}>{t('pir.cerrar')}</Button>}
-        </div>
+          {p?.cerrar && <Button icon={<CheckCircle2 />} onClick={() => accion.mutate(() => pirApi.cerrar(id))} loading={accion.isPending}>{t('pir.cerrar')}</Button>}
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -302,7 +302,7 @@ function Incidencias({ pir, ids, editable, onChange }: { pir: PirDetalle; ids: s
   return (
     <section className="pir-bloque" aria-label={t('pir.incidencias')}>
       <h3 className="pir-bloque__titulo"><AlertTriangle size={16} aria-hidden />{t('pir.incidencias')}</h3>
-      {ids.length === 0 ? <p className="pir-apagado">{t('pir.sin_incidencias')}</p> : (
+      {ids.length === 0 ? <EmptyState compacto title={t('pir.sin_incidencias')} /> : (
         <ul className="pir-lista-simple">
           {ids.map(tid => (
             <li key={tid}>{etiqueta(tid)}{editable && (
@@ -315,7 +315,7 @@ function Incidencias({ pir, ids, editable, onChange }: { pir: PirDetalle; ids: s
         <div className="u-stack-6">
           <Buscador value={q} onChange={setQ} retardo={300} placeholder={t('pir.buscar_ticket')} />
           {encontrados.filter(tk => !ids.includes(String(tk.id))).map(tk => (
-            <Button key={tk.id} variant="ghost" size="sm" icon={<Plus size={12} />}
+            <Button key={tk.id} variant="ghost" size="sm" icon={<Plus />}
               onClick={() => { setVistos(v => ({ ...v, [String(tk.id)]: { number: tk.number, title: tk.title } })); onChange([...ids, String(tk.id)]) }}>
               {[tk.number, tk.title].filter(Boolean).join(' · ')}
             </Button>
@@ -332,7 +332,7 @@ function Kpis({ kpis, editable, onChange, idBase }: { kpis: KpiPir[]; editable: 
   return (
     <section className="pir-bloque" aria-labelledby={`${idBase}-kpi`}>
       <h3 id={`${idBase}-kpi`} className="pir-bloque__titulo"><BarChart3 size={16} aria-hidden />{t('pir.kpis')}</h3>
-      {kpis.length === 0 && <p className="pir-apagado">{t('pir.sin_kpis')}</p>}
+      {kpis.length === 0 && <EmptyState compacto title={t('pir.sin_kpis')} />}
       {kpis.map((k, i) => (
         <div key={i} className="pir-fila-editable">
           <Input label={t('pir.kpi_nombre')} value={k.nombre} disabled={!editable} onChange={e => fila(i, { nombre: e.target.value })} />
@@ -344,7 +344,7 @@ function Kpis({ kpis, editable, onChange, idBase }: { kpis: KpiPir[]; editable: 
             onClick={() => onChange(kpis.filter((_x, j) => j !== i))}><Trash2 /></IconButton>}
         </div>
       ))}
-      {editable && <div><Button variant="ghost" size="sm" icon={<Plus size={12} />}
+      {editable && <div><Button variant="ghost" size="sm" icon={<Plus />}
         onClick={() => onChange([...kpis, { nombre: '', unidad: '', antes: null, despues: null, objetivo: null }])}>{t('pir.anadir_kpi')}</Button></div>}
     </section>
   )
@@ -357,7 +357,7 @@ function Beneficios({ beneficios, editable, onChange, idBase }: { beneficios: Be
     <section className="pir-bloque" aria-labelledby={`${idBase}-ben`}>
       <h3 id={`${idBase}-ben`} className="pir-bloque__titulo"><BarChart3 size={16} aria-hidden />{t('pir.beneficios')}</h3>
       <p className="pir-apagado">{t('pir.beneficios_ayuda')}</p>
-      {beneficios.length === 0 && <p className="pir-apagado">{t('pir.sin_beneficios')}</p>}
+      {beneficios.length === 0 && <EmptyState compacto title={t('pir.sin_beneficios')} />}
       {beneficios.map((b, i) => (
         <div key={b.benefit_id ?? i} className="u-stack-6">
           <div className="pir-fila-editable">
@@ -375,7 +375,7 @@ function Beneficios({ beneficios, editable, onChange, idBase }: { beneficios: Be
           )}
         </div>
       ))}
-      {editable && <div><Button variant="ghost" size="sm" icon={<Plus size={12} />}
+      {editable && <div><Button variant="ghost" size="sm" icon={<Plus />}
         onClick={() => onChange([...beneficios, { benefit_id: null, nombre: '', previsto: null, conseguido: null, comentario: '' }])}>{t('pir.anadir_beneficio')}</Button></div>}
     </section>
   )
@@ -388,7 +388,7 @@ function Satisfaccion({ filas, media, editable, onChange, idBase }: { filas: Sat
     <section className="pir-bloque" aria-labelledby={`${idBase}-sat`}>
       <h3 id={`${idBase}-sat`} className="pir-bloque__titulo"><Users size={16} aria-hidden />{t('pir.satisfaccion')}
         {media !== null && <StatusBadge kind="info">{t('pir.media', { media })}</StatusBadge>}</h3>
-      {filas.length === 0 && <p className="pir-apagado">{t('pir.sin_satisfaccion')}</p>}
+      {filas.length === 0 && <EmptyState compacto title={t('pir.sin_satisfaccion')} />}
       {filas.map((s, i) => (
         <div key={i} className="pir-fila-editable">
           <Input label={t('pir.interesado')} value={s.interesado} disabled={!editable} onChange={e => fila(i, { interesado: e.target.value })} />
@@ -400,7 +400,7 @@ function Satisfaccion({ filas, media, editable, onChange, idBase }: { filas: Sat
             onClick={() => onChange(filas.filter((_x, j) => j !== i))}><Trash2 /></IconButton>}
         </div>
       ))}
-      {editable && <div><Button variant="ghost" size="sm" icon={<Plus size={12} />}
+      {editable && <div><Button variant="ghost" size="sm" icon={<Plus />}
         onClick={() => onChange([...filas, { interesado: '', rol: '', puntuacion: null, comentario: '' }])}>{t('pir.anadir_interesado')}</Button></div>}
     </section>
   )
@@ -430,7 +430,7 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
   return (
     <section className="pir-bloque" aria-label={t('pir.acciones')}>
       <h3 className="pir-bloque__titulo"><ListChecks size={16} aria-hidden />{t('pir.acciones')}</h3>
-      {pir.acciones.length === 0 ? <p className="pir-apagado">{t('pir.sin_acciones')}</p> : (
+      {pir.acciones.length === 0 ? <EmptyState compacto title={t('pir.sin_acciones')} /> : (
         <ul className="pir-lista-simple">
           {pir.acciones.map(a => (
             <li key={a.id}>
@@ -438,7 +438,7 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
               <span>{a.descripcion}</span>
               <span className="pir-apagado">{[a.responsable, a.fecha_limite && fmtDate(a.fecha_limite), a.task_code].filter(Boolean).join(' · ')}</span>
               {puede && a.estado === 'abierta' && (
-                <Button size="xs" variant="ghost" onClick={() => editar.mutate({ aid: a.id, estado: 'hecha' })}>{t('pir.marcar_hecha')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => editar.mutate({ aid: a.id, estado: 'hecha' })}>{t('pir.marcar_hecha')}</Button>
               )}
             </li>
           ))}
@@ -451,7 +451,7 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
             opciones={[{ valor: '', etiqueta: t('pir.sin_responsable') }, ...opcionesUsuario]} />
           <div className="u-stack-6">
             <DateInput label={t('pir.fecha_limite')} value={nueva.fecha_limite} onChange={e => setNueva(n => ({ ...n, fecha_limite: e.target.value }))} /></div>
-          <Button icon={<Plus size={14} />} disabled={nueva.descripcion.trim().length < 3} loading={crear.isPending}
+          <Button icon={<Plus />} disabled={nueva.descripcion.trim().length < 3} loading={crear.isPending}
             onClick={() => crear.mutate()}>{t('pir.anadir_accion')}</Button>
         </div>
       )}
@@ -474,13 +474,13 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
   return (
     <section className="pir-bloque" aria-label={t('pir.lecciones')}>
       <h3 className="pir-bloque__titulo"><Lightbulb size={16} aria-hidden />{t('pir.lecciones')}</h3>
-      {pir.lecciones.length === 0 ? <p className="pir-apagado">{t('pir.sin_lecciones')}</p> : (
+      {pir.lecciones.length === 0 ? <EmptyState compacto title={t('pir.sin_lecciones')} /> : (
         <ul className="pir-lista-simple">
           {pir.lecciones.map(l => <li key={l.id}><span>{l.codigo}</span><span>{l.titulo}</span><StatusBadge kind="neutral">{l.estado}</StatusBadge></li>)}
         </ul>
       )}
       {!abierta ? (
-        <div><Button variant="ghost" size="sm" icon={<Plus size={12} />} onClick={() => setAbierta(true)}>{t('pir.anadir_leccion')}</Button></div>
+        <div><Button variant="ghost" size="sm" icon={<Plus />} onClick={() => setAbierta(true)}>{t('pir.anadir_leccion')}</Button></div>
       ) : (
         <div className="u-stack-8">
           <div className="pir-rejilla">
@@ -495,7 +495,7 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
           <Textarea label={t('pir.leccion_recomendacion')} value={f.recomendacion} rows={2} onChange={e => setF(x => ({ ...x, recomendacion: e.target.value }))} />
           <div className="pir-acciones-pie">
             <Button variant="secondary" onClick={() => setAbierta(false)}>{t('pir.cancelar')}</Button>
-            <Button icon={<Lightbulb size={14} />} loading={crear.isPending}
+            <Button icon={<Lightbulb />} loading={crear.isPending}
               disabled={!f.titulo.trim() || !f.que_paso.trim() || !f.recomendacion.trim() || !(f.categoria || categorias[0])}
               onClick={() => crear.mutate()}>{t('pir.crear_leccion')}</Button>
           </div>

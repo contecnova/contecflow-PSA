@@ -61,12 +61,12 @@ export default function AbsencesPage(): JSX.Element {
   if (pedida === 'config') return <Navigate to="/settings/ausencias" replace />
   return (
     <Page title={ta('titulo')} subtitle={ta('subtitulo')} icon={<Umbrella size={18} />}
-      actions={<Button icon={<Plus size={14} />} onClick={() => setPidiendo(true)}>{ta('pedir_ausencia')}</Button>}>
+      actions={<Button icon={<Plus />} onClick={() => setPidiendo(true)}>{ta('pedir_ausencia')}</Button>}>
       <Tabs items={items} active={tab} onChange={setTab} ariaLabel={ta('secciones')} />
       <div className="aus-panel" role="tabpanel">
         {tab === 'mias' && <MisAusencias onAbrir={setAbierta} onEditar={setEditando} onPedir={() => setPidiendo(true)} />}
         {tab === 'equipo' && (gestiona ? <CalendarioDeEquipo onAbrir={setAbierta} />
-          : <EmptyState svgIcon={<CalendarDays size={26} />} title={ta('solo_responsables')} description={ta('solo_responsables_texto')} />)}
+          : <EmptyState svgIcon={<CalendarDays />} title={ta('solo_responsables')} description={ta('solo_responsables_texto')} />)}
         {tab === 'aprobar' && <BandejaDeAusencias onAbrir={setAbierta} />}
         {tab === 'cuadrante' && planifica && <CuadranteDeTurnos />}
         {tab === 'cobertura' && planifica && <PanelDeCobertura />}
@@ -100,7 +100,7 @@ function MisAusencias({ onAbrir, onEditar, onPedir }: {
       {mias.isLoading && <Spinner label={ta('cargando')} />}
       {mias.isError && <AvisoDeError error={mias.error} defecto={ta('error_cargar')} />}
       {mias.data && mias.data.length === 0 && (
-        <EmptyState svgIcon={<Umbrella size={26} />} title={ta('sin_ausencias')} description={ta('sin_ausencias_texto')}
+        <EmptyState svgIcon={<Umbrella />} title={ta('sin_ausencias')} description={ta('sin_ausencias_texto')}
           ctaLabel={ta('pedir_ausencia')} onCta={onPedir} />
       )}
       {mias.data && mias.data.length > 0 && (
@@ -116,14 +116,14 @@ function MisAusencias({ onAbrir, onEditar, onPedir }: {
                 <td><TipoChip a={a} /></td>
                 <td><Pulsable type="button" className="aus-enlace" onClick={() => onAbrir(a.id)}>{fecha(a.start_date)} → {fecha(a.end_date)}</Pulsable></td>
                 <td>{cantidad(a, ta)}</td>
-                <td><EstadoDeAusenciaChip estado={a.status} />{a.status === 'waitlisted' && <ListOrdered size={13} aria-hidden />}</td>
+                <td><EstadoDeAusenciaChip estado={a.status} />{a.status === 'waitlisted' && <ListOrdered size={14} aria-hidden />}</td>
                 <td className="aus-acciones-fila">
-                  <Button size="xs" variant="ghost" onClick={() => onAbrir(a.id)}>{ta('ver_detalle')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => onAbrir(a.id)}>{ta('ver_detalle')}</Button>
                   {(a.status === 'pending' || a.status === 'waitlisted') && (
-                    <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => onEditar(a)}>{ta('editar')}</Button>
+                    <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onEditar(a)}>{ta('editar')}</Button>
                   )}
                   {a.status !== 'rejected' && a.status !== 'cancelled' && (
-                    <Button size="xs" variant="ghost" icon={<X size={12} />} onClick={() => pedirCancelar(a)}>{ta('cancelar')}</Button>
+                    <Button size="sm" variant="ghost" icon={<X />} onClick={() => pedirCancelar(a)}>{ta('cancelar')}</Button>
                   )}
                 </td>
               </tr>

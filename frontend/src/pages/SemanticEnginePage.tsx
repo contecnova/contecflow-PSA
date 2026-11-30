@@ -25,7 +25,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { semanticApi } from '../services/api'
 import type { EstadisticasDelMotorSemantico, PerfilSemantico, SugerenciaDeAsignacionDeTicket } from '../services/api/tipos-analitica'
-import { Button, EmptyState, KpiCard, Modal, Tabs, Input, Textarea } from '../components/ui'
+import { Button, EmptyState, KpiCard, Modal, PieDeModal, Tabs, Input, Textarea } from '../components/ui'
 import { ENGINE_MODES } from '../components/asignacion-ia/ConfigMotorSemantico'
 import ColaDeRevision from '../components/asignacion-ia/ColaDeRevision'
 import PageHeader from '../components/layout/PageHeader'
@@ -62,7 +62,7 @@ function ProfileModal({ user, onClose }: { user: ProfileRow; onClose: () => void
   })
 
   return (
-    <Modal open onClose={onClose} title={traducir('semanticengine.perfil_titulo', { name: user?.user_name || traducir('semanticengine.usuario') })} width={600}>
+    <Modal open onClose={onClose} title={traducir('semanticengine.perfil_titulo', { name: user?.user_name || traducir('semanticengine.usuario') })}>
       <p className="sem-intro">
         {traducir('semanticengine.describe_las_capacidades_rol_tecnologias_y_area')}
       </p>
@@ -73,13 +73,13 @@ function ProfileModal({ user, onClose }: { user: ProfileRow; onClose: () => void
       <div className="u-mb-20">
         <Input label={traducir('semanticengine.carga_maxima_simultanea_tickets_tareas')} id={`${idCampo}-2`} type="number" value={maxLoad} onChange={e => setMaxLoad(parseInt(e.target.value))} min={1} max={50} />
       </div>
-      <div className="u-actions-10">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{traducir('common.cancel')}</Button>
         <Button onClick={() => mutate({ user_id: user.user_id, profile_text: text, max_load: maxLoad })}
           disabled={isPending || !text.trim()} loading={isPending}>
           {isPending ? traducir('semanticengine.guardando') : traducir('semanticengine.guardar_perfil')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -109,7 +109,7 @@ function TestPanel() {
   const conf = result?.confidence ?? 0
 
   return (
-    <div className="sem-card sem-card--pad">
+    <div className="ds-card ds-card--plano sem-card--pad">
       <div className="sem-h sem-h--600">{traducir('semanticengine.probar_asignacion')}</div>
       <Tabs
         className="sem-tipo"
@@ -125,14 +125,14 @@ function TestPanel() {
         <Input label={traducir('semanticengine.titulo')} id={`${idCampo}-1`} value={title} onChange={e => setTitle(e.target.value)} placeholder={type === 'ticket' ? traducir('semanticengine.ejemplo_ticket') : traducir('semanticengine.ejemplo_tarea')} />
         <Textarea label={traducir('semanticengine.descripcion_opcional')} id={`${idCampo}-2`} value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder={traducir('semanticengine.descripcion_opcional_del_ticket_o_tarea')} />
       </div>
-      <Button icon={<Wand2 size={14} />} onClick={runTest} disabled={!title.trim()} loading={testing}>
+      <Button icon={<Wand2 />} onClick={runTest} disabled={!title.trim()} loading={testing}>
         {testing ? traducir('semanticengine.analizando') : traducir('semanticengine.sugerir_asignacion')}
       </Button>
 
       {result && (
         <div className="sem-result" aria-live="polite">
           {result.error ? (
-            <div className="u-danger sem-con-icono" role="alert"><XCircle size={15} aria-hidden /> {result.error}</div>
+            <div className="u-danger sem-con-icono" role="alert"><XCircle size={16} aria-hidden /> {result.error}</div>
           ) : (
             <>
               <div className="sem-result__head">
@@ -151,7 +151,7 @@ function TestPanel() {
               </div>
               <div className="sem-muted-sm sem-muted-sm--mb10">
                 <span className="sem-mr12">{traducir('semanticengine.motor')} <strong className="u-text1">{result.engine_mode && ENGINE_MODES[result.engine_mode] ? traducir(ENGINE_MODES[result.engine_mode].label) : result.engine_mode}</strong></span>
-                {result.needs_review && <span className="u-warning sem-con-icono"><AlertTriangle size={13} aria-hidden /> {traducir('semanticengine.revisar_manualmente')}</span>}
+                {result.needs_review && <span className="u-warning sem-con-icono"><AlertTriangle size={14} aria-hidden /> {traducir('semanticengine.revisar_manualmente')}</span>}
               </div>
               {result.reasoning && (
                 <div className="sem-reasoning">
@@ -251,7 +251,7 @@ export default function SemanticEnginePage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Brain size={18} />}
+        icon={<Brain />}
         title={traducir('semantic_engine.title')}
         subtitle={traducir('semantic_engine.subtitle')}
         actions={
@@ -264,10 +264,10 @@ export default function SemanticEnginePage() {
               </div>
             )}
             {puedeEditar && <>
-            <Button variant="secondary" icon={<RefreshCw size={14} />} onClick={() => rebuildEmb()} loading={rebuilding}>
+            <Button variant="secondary" icon={<RefreshCw />} onClick={() => rebuildEmb()} loading={rebuilding}>
               {rebuilding ? traducir('semanticengine.reconstruyendo') : traducir('semanticengine.reconstruir_embeddings')}
             </Button>
-            <Button icon={<Sparkles size={14} />} onClick={() => autoGenerate()} loading={generating}>
+            <Button icon={<Sparkles />} onClick={() => autoGenerate()} loading={generating}>
               {generating ? traducir('semanticengine.generando') : traducir('semanticengine.auto_generar_perfiles')}
             </Button>
             </>}
@@ -278,11 +278,11 @@ export default function SemanticEnginePage() {
 
       {/* KPIs */}
       <div className="ds-grid-stats sem-kpis">
-        <KpiCard icon={<Target size={16} />} label={traducir('semanticengine.kpi_sugerencias')} value={stats.total_suggestions || 0} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={traducir('semanticengine.kpi_aceptadas')} value={stats.accepted || 0} />
-        <KpiCard icon={<XCircle size={16} />} label={traducir('semanticengine.kpi_rechazadas')} value={stats.rejected || 0} danger={(stats.rejected || 0) > 0} />
-        <KpiCard icon={<BarChart3 size={16} />} label={traducir('semanticengine.kpi_precision')} value={stats.accuracy_pct != null ? `${stats.accuracy_pct}%` : '—'} />
-        <KpiCard icon={<Brain size={16} />} label={traducir('semanticengine.kpi_perfiles')} value={stats.profiles || 0} />
+        <KpiCard icon={<Target />} label={traducir('semanticengine.kpi_sugerencias')} value={stats.total_suggestions || 0} />
+        <KpiCard icon={<CheckCircle2 />} label={traducir('semanticengine.kpi_aceptadas')} value={stats.accepted || 0} />
+        <KpiCard icon={<XCircle />} label={traducir('semanticengine.kpi_rechazadas')} value={stats.rejected || 0} danger={(stats.rejected || 0) > 0} />
+        <KpiCard icon={<BarChart3 />} label={traducir('semanticengine.kpi_precision')} value={stats.accuracy_pct != null ? `${stats.accuracy_pct}%` : '—'} />
+        <KpiCard icon={<Brain />} label={traducir('semanticengine.kpi_perfiles')} value={stats.profiles || 0} />
       </div>
 
       <Tabs
@@ -302,7 +302,7 @@ export default function SemanticEnginePage() {
       {/* PROFILES TAB */}
       {tab === 'profiles' && (
         <div>
-          <div className="sem-card sem-card--clip">
+          <div className="ds-card ds-card--plano sem-card--clip">
             <div className="u-scroll-x">
             <div className="sem-table" role="table" aria-label={traducir('semanticengine.tab_perfiles')}>
             <div className="sem-row sem-row--head" role="row">
@@ -310,7 +310,7 @@ export default function SemanticEnginePage() {
             </div>
             {profilesWithUsers.length === 0 ? (
               <div className="sem-empty">
-                <EmptyState icon={<Users size={28} />} title={traducir('semanticengine.sin_perfiles_semanticos')} description={traducir('semanticengine.sin_perfiles_desc')} />
+                <EmptyState icon={<Users />} title={traducir('semanticengine.sin_perfiles_semanticos')} description={traducir('semanticengine.sin_perfiles_desc')} />
               </div>
             ) : profilesWithUsers.map(u => (
               <div key={u.user_id} className="sem-row" role="row">
@@ -329,7 +329,7 @@ export default function SemanticEnginePage() {
                 <span role="cell"><span className={`sem-avail${u.is_available !== false ? '' : ' sem-avail--no'}`}>
                   {u.is_available !== false ? traducir('semanticengine.disponible') : traducir('semanticengine.no_disponible')}
                 </span></span>
-                <span role="cell">{puedeEditar && <Button variant="secondary" size="sm" icon={<Pencil size={13} />} onClick={() => setEditProfile(u)}>
+                <span role="cell">{puedeEditar && <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => setEditProfile(u)}>
                   {traducir('semanticengine.editar')}
                 </Button>}</span>
               </div>
@@ -352,7 +352,7 @@ export default function SemanticEnginePage() {
           {/* Top row: acceptance gauge + pipeline bar */}
           <div className="sem-grid12">
             {/* Acceptance gauge */}
-            <div className="sem-card sem-card--pad sem-card--center">
+            <div className="ds-card ds-card--plano sem-card--pad sem-card--center">
               <div className="sem-h sem-h--base sem-h--start">{traducir('semanticengine.tasa_de_aceptacion')}</div>
               {(() => {
                 const acc = stats.accepted || 0
@@ -393,7 +393,7 @@ export default function SemanticEnginePage() {
             </div>
 
             {/* Stacked breakdown */}
-            <div className="sem-card sem-card--pad">
+            <div className="ds-card ds-card--plano sem-card--pad">
               <div className="sem-h sem-h--base">{traducir('semanticengine.distribucion_de_sugerencias')}</div>
               {(() => {
                 const tot = (stats.accepted||0) + (stats.rejected||0) + (stats.pending||0)
@@ -449,7 +449,7 @@ export default function SemanticEnginePage() {
           </div>
 
           {/* Bottom row: system status */}
-          <div className="sem-card sem-card--pad">
+          <div className="ds-card ds-card--plano sem-card--pad">
             <div className="sem-h sem-h--base">{traducir('semanticengine.estado_del_sistema')}</div>
             <div className="sem-sys">
               {[
@@ -467,7 +467,7 @@ export default function SemanticEnginePage() {
                 </div>
               ))}
             </div>
-            <div className="sem-box sem-box--info sem-con-icono">
+            <div className="ds-card ds-card--compacto sem-box sem-box--info sem-con-icono">
               <Info size={14} aria-hidden />
               <span>{traducir('semanticengine.para_mejorar_la_precision_genera_perfiles_automaticos')}</span>
             </div>

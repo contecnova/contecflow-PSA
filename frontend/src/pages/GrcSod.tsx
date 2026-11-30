@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext'
 import { grcApi, approvalsApi } from '../services/api'
 import type { ReglaSod as SodRule, ConflictoSod as SodViolation, ViolacionSod as ViolationRecord } from '../services/api/tipos-grc'
 import { AlertOctagon, Check, CheckCircle2, Pause, Pencil, Play, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, KpiCard, StatusBadge, IconButton, Select, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, StatusBadge, IconButton, Select, useErroresDeCampo, Input } from '../components/ui'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { alpha } from '../constants/theme'
@@ -69,7 +69,7 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
   }))
 
   return (
-    <Modal open title={isEdit ? t('grc.edit_sod_rule') : t('grc.new_sod_rule')} onClose={onClose} width={580}>
+    <Modal open title={isEdit ? t('grc.edit_sod_rule') : t('grc.new_sod_rule')} onClose={onClose}>
       <div className="u-stack-14">
         <div className="grc-card">
           {t('grc.sod_rule_desc1')} <strong className="u-text1">{t('grc.sod_rule_desc2')}</strong>. {t('grc.sod_rule_desc3')}
@@ -124,19 +124,19 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
           <div className="grc-row-6">
             {rolesDeLaMatriz.map(r => (
               <Button key={r.id} size="sm" variant={form.roles_conflict.includes(r.id) ? 'primary' : 'secondary'}
-                icon={form.roles_conflict.includes(r.id) ? <Check size={13} /> : undefined} onClick={() => toggleRole(r.id)}>
+                icon={form.roles_conflict.includes(r.id) ? <Check /> : undefined} onClick={() => toggleRole(r.id)}>
                 {r.label}
               </Button>
             ))}
           </div>
         </div>
 
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('grc.cancel')}</Button>
           <Button onClick={() => mutate({ ...form, mitigated_by_workflow_id: form.mitigated_by_workflow_id || null })} loading={isPending} disabled={isPending || !form.description}>
             {isPending ? t('grc.saving') : isEdit ? t('grc.save_changes') : t('grc.create_rule')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -181,14 +181,14 @@ export function SodTab({ roles }: { roles: Role[] }) {
   return (
     <div>
       <div className="ds-grid-stats grc-mb">
-        <KpiCard icon={<ShieldCheck size={14} />} label={t('grc.active_sod_rules')} value={rules.filter((r: SodRule) => r.is_active).length} />
-        <KpiCard icon={<Search size={14} />} label={t('grc.detected_conflicts')} value={violations.length} warning={violations.length > 0} />
-        <KpiCard icon={<ShieldAlert size={14} />} label={t('grc.critical_conflicts')} value={criticalCount} danger={criticalCount > 0} />
+        <KpiCard icon={<ShieldCheck />} label={t('grc.active_sod_rules')} value={rules.filter((r: SodRule) => r.is_active).length} />
+        <KpiCard icon={<Search />} label={t('grc.detected_conflicts')} value={violations.length} warning={violations.length > 0} />
+        <KpiCard icon={<ShieldAlert />} label={t('grc.critical_conflicts')} value={criticalCount} danger={criticalCount > 0} />
       </div>
 
       {violations.length > 0 && (
         <div className="grc-card-2">
-          <div className="grc-box-5"><AlertOctagon size={15} aria-hidden /> {t('grc.sod_conflicts_detected')}</div>
+          <div className="grc-box-5"><AlertOctagon size={16} aria-hidden /> {t('grc.sod_conflicts_detected')}</div>
           <div className="u-stack-6">
             {violations.map((v: SodViolation, i: number) => (
               <div key={i} className="grc-row-7">
@@ -206,12 +206,12 @@ export function SodTab({ roles }: { roles: Role[] }) {
       )}
 
       <div className="grc-row-8">
-        <Button icon={<Plus size={14} />} onClick={() => setShowModal(true)}>{t('grc.new_sod_rule')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowModal(true)}>{t('grc.new_sod_rule')}</Button>
       </div>
 
       {isLoading ? <Spinner /> : rules.length === 0 ? (
-        <EmptyState icon={<ShieldCheck size={28} />} title={traducir('grc.sin_reglas_sod')} description={t('pagina_grc.crea_reglas_para_detectar_conflictos_de')}
-          action={<Button icon={<Plus size={14} />} onClick={() => setShowModal(true)}>{t('grc.new_sod_rule')}</Button>} />
+        <EmptyState icon={<ShieldCheck />} title={traducir('grc.sin_reglas_sod')} description={t('pagina_grc.crea_reglas_para_detectar_conflictos_de')}
+          action={<Button icon={<Plus />} onClick={() => setShowModal(true)}>{t('grc.new_sod_rule')}</Button>} />
       ) : (
         <div className="u-stack-10">
           {rules.map((rule: SodRule) => {
@@ -219,7 +219,7 @@ export function SodTab({ roles }: { roles: Role[] }) {
             const modA = moduleInfo(t)(rule.module_a)
             const modB = moduleInfo(t)(rule.module_b)
             return (
-              <div key={rule.id} className={`grc-page-e7 ${rule.is_active ? 'grc-page-m8' : 'grc-page-m9'}`} style={{ '--grc-page-border-left': `4px solid ${rc}` } as CSSProperties}>
+              <div key={rule.id} className={`ds-card ds-card--compacto grc-page-e7 ${rule.is_active ? 'grc-page-m8' : 'grc-page-m9'}`} style={{ '--grc-page-border-left': `4px solid ${rc}` } as CSSProperties}>
                 <div className="grc-row-9">
                   <div className="u-wrap-center-8">
                     <span className="grc-label-6 grc-page-e6" style={{ '--grc-page-background': alpha(rc, '20'), '--grc-page-color': rc } as CSSProperties}>{t(`grc.riesgo_${rule.risk}`)}</span>
@@ -236,11 +236,11 @@ export function SodTab({ roles }: { roles: Role[] }) {
                       {rule.is_active ? <Pause size={14} /> : <Play size={14} />}
                     </IconButton>
                     <IconButton variante="caja" onClick={() => setEditingRule(rule)} ariaLabel={t('pagina_grc.editar_regla_sod')}>
-                      <Pencil size={14} />
+                      <Pencil />
                     </IconButton>
                     <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('pagina_grc.eliminar_esta_regla_sod'), onConfirm: () => del(rule.id), danger: true }) }}
                       ariaLabel={t('pagina_grc.eliminar_regla_sod')}>
-                      <Trash2 size={14} />
+                      <Trash2 />
                     </IconButton>
                   </div>
                 </div>
@@ -305,11 +305,11 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
       </div>
 
       {isLoading ? <Spinner /> : violations.length === 0 ? (
-        <EmptyState icon={filter === false ? <CheckCircle2 size={28} /> : <Search size={28} />} title={filter === false ? t('pagina_grc.sin_violaciones_pendientes') : t('pagina_grc.sin_violaciones_registradas')} description={filter === false ? t('pagina_grc.no_hay_violaciones_sod_pendientes_de') : t('pagina_grc.no_hay_violaciones_registradas')} />
+        <EmptyState icon={filter === false ? <CheckCircle2 /> : <Search />} title={filter === false ? t('pagina_grc.sin_violaciones_pendientes') : t('pagina_grc.sin_violaciones_registradas')} description={filter === false ? t('pagina_grc.no_hay_violaciones_sod_pendientes_de') : t('pagina_grc.no_hay_violaciones_registradas')} />
       ) : (
         <div className="u-stack-10">
           {violations.map(v => (
-            <div key={v.id} className="grc-page-e10" style={{ '--grc-page-border-left': `3px solid ${v.resolved ? 'var(--success)' : 'var(--danger)'}` } as CSSProperties}>
+            <div key={v.id} className="ds-card ds-card--compacto grc-page-e10" style={{ '--grc-page-border-left': `3px solid ${v.resolved ? 'var(--success)' : 'var(--danger)'}` } as CSSProperties}>
               <div className="grc-row-12">
                 <div>
                   <div className="grc-row-13">
@@ -323,7 +323,7 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
                   {v.resolution_note && <div className="grc-box-7">{traducir('grc.resolucion')} {v.resolution_note}</div>}
                 </div>
                 {!v.resolved && (
-                  <Button size="sm" variant="secondary" icon={<Check size={14} />} onClick={async () => {
+                  <Button size="sm" variant="secondary" icon={<Check />} onClick={async () => {
                     const note = await pedirTexto({ title: t('pagina_grc.resolver_violacion'), message: t('pagina_grc.puedes_anadir_una_nota_de_resolucion'), label: t('pagina_grc.nota_de_resolucion_opcional'), multiline: true, confirmLabel: t('pagina_grc.resolver') })
                     if (note === null) return
                     resolve({ id: v.id, note })

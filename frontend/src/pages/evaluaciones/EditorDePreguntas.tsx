@@ -57,7 +57,7 @@ export function QuestionsEditor({ cycleId, cycleStatus }: { cycleId: string; cyc
         </div>
         {editable && (
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-            <Plus size={11} /> {traducir('performancereviews.anadir')}
+            <Plus /> {traducir('performancereviews.anadir')}
           </Button>
         )}
       </div>
@@ -68,7 +68,7 @@ export function QuestionsEditor({ cycleId, cycleStatus }: { cycleId: string; cyc
       ) : (
         <div className="ds-stack-sm">
           {questions.map(q => (
-            <div key={q.id} className="ds-row-between performance-reviews-page-e14">
+            <div key={q.id} className="ds-row-between ds-card ds-card--inset">
               <div className="performance-reviews-page-e8">
                 <div className="performance-reviews-page-e9">
                   {q.label}{q.required && <span className="performance-reviews-page-e10"> *</span>}
@@ -80,12 +80,12 @@ export function QuestionsEditor({ cycleId, cycleStatus }: { cycleId: string; cyc
               {editable && (
                 <div className="ui-acciones">
                   <IconButton variante="caja" onClick={() => setEditing(q)} ariaLabel={t('pagina_perf.editar')}>
-                    <Pencil size={11} />
+                    <Pencil />
                   </IconButton>
                   <IconButton variante="caja" tono="peligro" onClick={async () => {
                     if (await confirmar({ message: t('pagina_perf.eliminar_pregunta', { label: q.label }), danger: true, confirmLabel: t('pagina_perf.eliminar') })) removeQ(q.id)
                   }} ariaLabel={t('pagina_perf.eliminar')}>
-                    <Trash2 size={11} />
+                    <Trash2 />
                   </IconButton>
                 </div>
               )}
@@ -148,7 +148,7 @@ function QuestionEditModal({ question, onClose, onSave }: {
   }
 
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('pagina_perf.editar_pregunta') : t('pagina_perf.nueva_pregunta')} width={520}>
+    <Modal open onClose={onClose} title={isEdit ? t('pagina_perf.editar_pregunta') : t('pagina_perf.nueva_pregunta')}>
       <div className="ds-stack">
         {!isEdit && (
           <Input label={t('pagina_perf.identificador_opcional')} id={`${idCampo}-1`} value={form.key} onChange={e => setForm(f => ({ ...f, key: e.target.value }))} placeholder={traducir('performancereviews.se_genera_del_titulo_si_lo_dejas')} />
@@ -173,7 +173,7 @@ function QuestionEditModal({ question, onClose, onSave }: {
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={submit} disabled={!form.label.trim()}>
-            <Save size={13} />{' '}{t('pagina_perf.guardar')}
+            <Save />{' '}{t('pagina_perf.guardar')}
           </Button>
         </div>
       </div>

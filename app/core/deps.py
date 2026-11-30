@@ -96,8 +96,12 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # is_superadmin=False → enforce tenant filter; if org_id is also None the user has
     #                       no assigned organisation and must see zero rows (not all rows).
     if getattr(user, "is_superadmin", False):
-        db.info["organization_id"] = None
-        db.info["is_superadmin"] = True
+        # 30-11-2026 (multitenant.md §5.1, B2): sin filtro solo en las rutas de plataforma;
+        # en las de datos, la empresa elegida de esta sesión (motivo y caducidad) o 409
+        # `empresa_requerida`. Con ella, la sesión filtra como la de cualquier usuario de
+        # esa empresa y sus lecturas van al registro agregado (A3).
+        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
+        aplicar_a_la_peticion(db, user, request, payload.get("sid"))
     else:
         # La empresa activa es la del token (claim `org`), validada: pertenencia
         # vigente y, en modo subdominio, la del host. Tokens antiguos sin claim:
@@ -119,6 +123,10 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # Make the authenticated user available to the service layer so events
     # can be emitted without passing actor as an explicit parameter.
     db.info["current_user"] = user
+    # 29-11-2026 (Certificaciones §5, PAM): cada petición que modifica del superadmin queda en la
+    # auditoría aunque el servicio no la audite (app/services/accion_superadmin.py).
+    from app.services.accion_superadmin import registrar as _registrar_superadmin
+    _registrar_superadmin(request, user)
 
     # Auditoria 2026-11: el acceso por modulo del rol y los permisos por
     # proyecto se aplican; 22-11-2026: también GRC y ABAC (`_aplicar_politicas`).
@@ -148,8 +156,12 @@ def _usuario_de_credencial_delegada(db: Session, request: Request, user_id: str,
     _delegadas.comprobar_alcance(request.method, request.url.path, alcances)
     db.commit()  # contadores de uso de la clave
     if getattr(user, "is_superadmin", False):
-        db.info["organization_id"] = None
-        db.info["is_superadmin"] = True
+        # 30-11-2026 (multitenant.md §5.1): la clave de un superadmin no tiene sesión en la
+        # que elegir empresa: trabaja en la empresa en la que se creó (registro agregado de
+        # lecturas incluido) y, sin ella, solo en las rutas de plataforma.
+        request.state.credencial_delegada = {"tipo": tipo, "alcances": alcances, "id": credencial_id}
+        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
+        aplicar_a_la_peticion(db, user, request, None, empresa_fija=empresa)
     else:
         # Revision multitenant 2026-11b: la credencial trabaja en la empresa en
         # la que se creo, no en la de la ficha de su dueño (con pertenencias en
@@ -167,6 +179,8 @@ def _usuario_de_credencial_delegada(db: Session, request: Request, user_id: str,
     db.info["current_user"] = user
     # 23-11-2026: también el id de la credencial (auditoría y límite de uso de MCP).
     request.state.credencial_delegada = {"tipo": tipo, "alcances": alcances, "id": credencial_id}
+    from app.services.accion_superadmin import registrar as _registrar_superadmin
+    _registrar_superadmin(request, user)
     # Auditoría 22-11-2026 (A2): la clave de API y el token OAuth pasan por la
     # matriz GRC y la ABAC igual que la sesión.
     _aplicar_politicas(db, user, request)
@@ -288,8 +302,11 @@ def get_current_org_id(current_user: User = Depends(get_current_user)) -> Option
     Returns the organisation ID of the current user so endpoints can
     filter queries to the user's tenant.  Superadmins return ``None``
     which signals 'no restriction' (they can see everything).
+
+    30-11-2026 (multitenant.md §5.1): un superadmin con empresa elegida devuelve esa
+    empresa (en memoria en `organization_id`); `None` solo en las rutas de plataforma.
     """
-    if current_user.is_superadmin:
+    if current_user.is_superadmin and not getattr(current_user, "_empresa_elegida", None):
         return None
     return current_user.organization_id
 

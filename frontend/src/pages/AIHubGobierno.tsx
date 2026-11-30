@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { aiProvidersApi, aiGovernanceApi } from '../services/api'
 import type { ProveedorIa as AiProvider } from '../services/api/tipos-grc'
-import { Button, Spinner, KpiCard, EmptyState, EstadoDeError, StatusBadge, SelectorDePeriodo, Select, Input } from '../components/ui'
+import { Button, KpiCard, EmptyState, EstadoDeError, StatusBadge, SelectorDePeriodo, Select, Input, Cargando } from '../components/ui'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -55,13 +55,13 @@ export function GovernanceTab() {
     </div>
   )
 
-  if (loading) return <div className="u-stack-20">{selector}<div className="aih-pad24"><Spinner /></div></div>
+  if (loading) return <div className="u-stack-20">{selector}<Cargando compacto /></div>
 
   return (
     <div id="aihub-panel-governance" role="tabpanel" className="u-stack-20">
       {selector}
       {errorDePeriodo && (
-        <EmptyState icon={<AlertTriangle size={28} />} title={traducir(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+        <EmptyState icon={<AlertTriangle />} title={traducir(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
       )}
       {errorDeCarga && (
         <EstadoDeError error={errorDeCarga} onReintentar={() => { void qcGobierno.invalidateQueries({ queryKey: ['ai-governance'] }) }} />
@@ -71,10 +71,10 @@ export function GovernanceTab() {
         <div className="ds-grid-stats">
           {/* Auditoría 2026-11: leía blocked/redacted/pii_total, que la API no
               devuelve; las tarjetas salían siempre a 0. */}
-          <KpiCard icon={<ScanSearch size={16} />} label={traducir('aihub.kpi_evaluations')} value={fmtNumber(stats.total_evaluations || 0, 0)} />
-          <KpiCard icon={<Ban size={16} />} label={traducir('aihub.kpi_blocked')} value={fmtNumber(stats.total_blocked || 0, 0)} danger={(stats.total_blocked || 0) > 0} />
-          <KpiCard icon={<EyeOff size={16} />} label={traducir('aihub.kpi_redacted')} value={fmtNumber(stats.total_redacted || 0, 0)} warning={(stats.total_redacted || 0) > 0} />
-          <KpiCard icon={<Shield size={16} />} label={traducir('aihub.kpi_pii')} value={fmtNumber((stats.top_pii_types || []).reduce((n: number, x: { count?: number }) => n + (x.count || 0), 0), 0)} />
+          <KpiCard icon={<ScanSearch />} label={traducir('aihub.kpi_evaluations')} value={fmtNumber(stats.total_evaluations || 0, 0)} />
+          <KpiCard icon={<Ban />} label={traducir('aihub.kpi_blocked')} value={fmtNumber(stats.total_blocked || 0, 0)} danger={(stats.total_blocked || 0) > 0} />
+          <KpiCard icon={<EyeOff />} label={traducir('aihub.kpi_redacted')} value={fmtNumber(stats.total_redacted || 0, 0)} warning={(stats.total_redacted || 0) > 0} />
+          <KpiCard icon={<Shield />} label={traducir('aihub.kpi_pii')} value={fmtNumber((stats.top_pii_types || []).reduce((n: number, x: { count?: number }) => n + (x.count || 0), 0), 0)} />
         </div>
       )}
 
@@ -88,7 +88,7 @@ export function GovernanceTab() {
         </div>
         {policies.length === 0 ? (
           <EmptyState
-            icon={<Shield size={28} />}
+            icon={<Shield />}
             title={traducir('aihub.policies_empty_title')}
             description={traducir('aihub.sin_policies_activas_los_guardrails_deteccion_pii')}
           />
@@ -121,7 +121,7 @@ export function GovernanceTab() {
           <div className="aih-panel-title"><ClipboardList size={14} aria-hidden="true" /> {traducir('aihub.audit_log_ultimas_50_evaluaciones')}</div>
         </div>
         {auditLog.length === 0 ? (
-          <EmptyState icon={<ClipboardList size={28} />} title={traducir('aihub.sin_actividad_reciente')} description={traducir('aihub.audit_empty_desc')} />
+          <EmptyState icon={<ClipboardList />} title={traducir('aihub.sin_actividad_reciente')} description={traducir('aihub.audit_empty_desc')} />
         ) : (
           <div className="aih-scroll aih-scroll--360">
             {auditLog.map(l => (
@@ -144,7 +144,7 @@ export function GovernanceTab() {
   )
 }
 
-/** Proveedor y modelo por función (revisión 2026-11, de contecmind). Vacío = el proveedor por defecto. */
+/** Proveedor y modelo por función (revisión 2026-11, del producto de origen). Vacío = el proveedor por defecto. */
 export function RoutingTab({ providers }: { providers: AiProvider[] }) {
   const t = useAppT()
   const qc = useQueryClient()

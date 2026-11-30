@@ -6,7 +6,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
-import { Button, Modal, Pulsable, Select, Spinner, EmptyState, useErroresDeCampo, Textarea, Input, IconButton } from '../../components/ui'
+import { Button, Modal, PieDeModal, Pulsable, Select, Spinner, EmptyState, useErroresDeCampo, Textarea, Input, IconButton } from '../../components/ui'
 import { Plus, Save, Trash2, X, Map as MapIcon, Flag } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -50,12 +50,12 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
           <MapIcon size={12} /> {traducir('performancereviews.planes_de_desarrollo_de')} {subjectName}
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>
-          <Plus size={11} /> {traducir('performancereviews.nuevo_plan')}
+          <Plus /> {traducir('performancereviews.nuevo_plan')}
         </Button>
       </div>
 
       {isLoading ? <Spinner /> : plans.length === 0 ? (
-        <EmptyState icon={<MapIcon size={28} />}
+        <EmptyState icon={<MapIcon />}
           title={traducir('performancereviews.sin_planes_aun')}
           description={t('pagina_perf.tras_una_campana_360_crea_un')} />
       ) : (
@@ -165,8 +165,7 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
     <Modal open onClose={onClose}
       title={<span className="performance-reviews-page-e7">
         <MapIcon size={16} /> {traducir('performancereviews.nuevo_plan_de_desarrollo')}
-      </span>}
-      width={560}>
+      </span>}>
       <div className="ds-stack">
         <div className="ds-field">
           <Input label={traducir('performancereviews.titulo')} id={`${idCampo}-1`} value={form.title} onChange={e => { campos.limpiar('title'); setForm(f => ({ ...f, title: e.target.value })) }} placeholder={traducir('performancereviews.ej_mejora_comunicacion_2026')} autoFocus />{msg('title')}
@@ -186,7 +185,7 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
         </div>
         <div className="ds-field" role="group" aria-labelledby={`${idCampo}-objetivos-et`}>
           <div id={`${idCampo}-objetivos-et`} className="ds-field__label">
-            <Flag size={11} className="perf-box-38" />{' '}{t('pagina_perf.objetivos_iniciales')}
+            <Flag size={12} className="perf-box-38" />{' '}{t('pagina_perf.objetivos_iniciales')}
           </div>
           {form.goals.map((g, idx) => (
             <div key={idx} className="perf-row-15">
@@ -200,20 +199,20 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
               {form.goals.length > 1 && (
                 <IconButton variante="caja" tono="peligro" onClick={() => removeRow(idx)}
                   ariaLabel={t('pagina_perf.quitar')}>
-                  <X size={12} />
+                  <X />
                 </IconButton>
               )}
             </div>
           ))}
           <Button size="sm" variant="ghost" onClick={addRow}>
-            <Plus size={11} /> {traducir('performancereviews.anadir_objetivo')}
+            <Plus /> {traducir('performancereviews.anadir_objetivo')}
           </Button>
         </div>
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={!form.title.trim() || isPending}
             loading={isPending}>
-            <Save size={13} />{' '}{t('pagina_perf.crear_plan')}
+            <Save />{' '}{t('pagina_perf.crear_plan')}
           </Button>
         </div>
       </div>
@@ -260,7 +259,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
   })
 
   if (isLoading || !plan) return (
-    <Modal open onClose={onClose} title={t('pagina_perf.plan')} width={640}><Spinner /></Modal>
+    <Modal open onClose={onClose} title={t('pagina_perf.plan')}><Spinner /></Modal>
   )
 
   return (
@@ -268,8 +267,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
       title={<span className="performance-reviews-page-e7">
         <MapIcon size={16} /> {plan.title}
       </span>}
-      subtitle={t('pagina_perf.completado_2', { subject_name: plan.subject_name, progress_pct: plan.progress_pct })}
-      width={680}>
+      subtitle={t('pagina_perf.completado_2', { subject_name: plan.subject_name, progress_pct: plan.progress_pct })}>
       <div className="ds-stack perf-box-3">
         <div className="ds-row-wrap">
           {Object.entries(PLAN_STATUS_CFG).map(([k, v]) => (
@@ -291,13 +289,11 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
 
         <div className="ds-card--inset perf-box-14">
           <div className="ds-eyebrow">{t('pagina_perf.objetivos')}</div>
-          {plan.goals.length === 0 ? (
-            <div className="ds-muted u-sm">{traducir('performancereviews.sin_objetivos_aun')}</div>
-          ) : (
+          {plan.goals.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_objetivos_aun')} /> : (
             <div className="ds-stack-sm">
               {plan.goals.map(g => {
                 return (
-                  <div key={g.id} className="ds-row-between perf-card-3">
+                  <div key={g.id} className="ds-row-between ds-card ds-card--inset perf-card-3">
                     <div className="performance-reviews-page-e8">
                       <div className="performance-reviews-page-e9">
                         {g.title}
@@ -316,7 +312,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
                     <IconButton variante="caja" tono="peligro"
                       onClick={async () => { if (await confirmar({ message: t('pagina_perf.eliminar_objetivo'), danger: true, confirmLabel: t('pagina_perf.eliminar') })) removeG(g.id) }}
                       ariaLabel={t('pagina_perf.eliminar')}>
-                      <Trash2 size={11} />
+                      <Trash2 />
                     </IconButton>
                   </div>
                 )
@@ -331,16 +327,16 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
               placeholder={traducir('performancereviews.anadir_nuevo_objetivo_y_pulsar_enter')} />
             <Button size="sm" onClick={() => newGoal.trim() && addG(newGoal.trim())}
               disabled={!newGoal.trim()}>
-              <Plus size={11} /> {traducir('performancereviews.anadir')}
+              <Plus /> {traducir('performancereviews.anadir')}
             </Button>
           </div>
         </div>
 
-        <div className="u-row-end">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>
-            <X size={13} />{' '}{t('pagina_perf.cerrar')}
+            <X />{' '}{t('pagina_perf.cerrar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

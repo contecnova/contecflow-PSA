@@ -172,3 +172,39 @@ class BPMNInstanceStep(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     instance = relationship("BPMNInstance", back_populates="steps")
+
+
+# ── Flujos de otros editores en el BPM (migración 227, docs/BPM.md §12) ──────
+# Cada definición de flujo de un editor del sistema (aprobaciones, automatizaciones,
+# demanda, estados de proyecto, diseñador del service desk, políticas, ciclos de
+# ticket) tiene aquí su vínculo con el proceso BPM que la documenta. El proceso es
+# de solo lectura en el BPM (`source_kind = "flujo"`): se edita en su editor y se
+# vuelve a sincronizar (`app/services/bpm/flujos`).
+
+class BPMFlujoOrigen(Base):
+    __tablename__ = "bpm_flujos_origen"
+    __table_args__ = (
+        Index("uq_bpm_flujos_origen_org_tipo_origen", "organization_id", "tipo", "origen_id", unique=True),
+        Index("uq_bpm_flujos_origen_org_proceso", "organization_id", "process_id", unique=True),
+        Index("ix_bpm_flujos_origen_org_estado", "organization_id", "estado"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    process_id = Column(String(36), ForeignKey("bpmn_processes.id", ondelete="CASCADE"), nullable=False, index=True)
+    #: aprobacion | automatizacion_regla | automatizacion_flujo | demanda | estados_proyecto |
+    #: disenador_sd | politica | ciclo_ticket (`app/services/bpm/flujos/adaptadores.TIPOS`)
+    tipo = Column(String(30), nullable=False)
+    origen_id = Column(String(64), nullable=False)
+    nombre = Column(String(255), nullable=False)
+    #: Huella SHA-256 de la definición normalizada: sin cambio de huella no hay versión nueva.
+    huella = Column(String(64), nullable=False)
+    #: Versión propia del origen, si la tiene (demanda, diseñador, política); evidencia.
+    version_origen = Column(Integer, nullable=True)
+    #: Persona responsable de la definición (la que la creó o la mantiene); NULL si el origen no lo guarda.
+    responsable_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    estado = Column(String(12), nullable=False, default="activo", server_default="activo")   # activo | archivado
+    archivado_at = Column(DateTime(timezone=True), nullable=True)
+    sincronizado_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())

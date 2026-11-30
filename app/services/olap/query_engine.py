@@ -1,77 +1,32 @@
-"""OLAP query engine — executes analytical queries on DuckDB.
+"""KPIs operativos (margen, utilización, salud de cartera, embudo y resumen) en PostgreSQL.
 
-All public functions accept an optional `org_id` for tenant isolation
-and fall back to PostgreSQL when the DuckDB file is unavailable.
+F4 del motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §13): el almacén OLAP COMPARTIDO
+entre empresas (un fichero DuckDB con todas, cargado por un ETL nocturno global) se ha
+retirado. Estas funciones van siempre a la base, con el filtro de empresa (la sesión de la
+petición o `org_id`), sin el desfase de hasta 24 h de la carga nocturna. El almacén DuckDB
+que queda es el del motor, un fichero POR EMPRESA (`app/services/analitica/motor/almacen.py`,
+decisión D1). En F5 sus consumidores (informes PDF, narrativa, panel ejecutivo) pasan a leer
+las métricas del catálogo.
+
+El nombre del paquete (`olap`) se conserva por compatibilidad de importaciones.
 """
 from __future__ import annotations
 
 import logging
-import os
-import re
 from typing import Optional
-from app.services.olap.etl import DUCKDB_PATH as _DUCKDB_PATH
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
 from app.models.pipeline import (
-    ETAPA_CANCELADA, ETAPA_GANADA, ETAPA_PERDIDA, ETAPAS_ABIERTAS, ETAPAS_CERRADAS,
+    ETAPA_CANCELADA, ETAPA_GANADA, ETAPA_PERDIDA, ETAPAS_CERRADAS,
 )
 
 logger = logging.getLogger(__name__)
-
-def _olap_available() -> bool:
-    return os.path.exists(_DUCKDB_PATH)
-
-
-def _try_olap():
-    """Return an open DuckDB connection or None if unavailable."""
-    if not _olap_available():
-        return None
-    try:
-        from app.services.olap.etl import get_duckdb_conn
-        return get_duckdb_conn()
-    except Exception as exc:
-        logger.warning("DuckDB unavailable, falling back to PostgreSQL: %s", exc)
-        return None
-
-
-def _sql_etapas(etapas) -> str:
-    """Lista SQL literal de etapas (constantes del modelo, no entrada de usuario)."""
-    return ", ".join(f"'{e}'" for e in etapas)
 
 
 def _win_rate(ganadas, perdidas) -> float:
     """Auditoria 04b M9: ganadas / (ganadas + perdidas); las canceladas fuera."""
     decididas = int(ganadas or 0) + int(perdidas or 0)
     return round(int(ganadas or 0) * 100.0 / decididas, 1) if decididas else 0.0
-
-
-def _rows_to_dicts(cursor) -> list[dict]:
-    cols = [d[0] for d in cursor.description]
-    return [dict(zip(cols, row)) for row in cursor.fetchall()]  # noqa: B905
-
-
-_SAFE_ORG_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-
-
-def _safe_org_id(org_id: str) -> str:
-    """Valida el org_id antes de interpolarlo en SQL.
-
-    Estas consultas se construyen por interpolación de cadena (DuckDB), y el org_id
-    va justo en el filtro de aislamiento multi-tenant. Una comilla aquí no sería un
-    bug cualquiera: rompería el filtro y expondría datos de otras organizaciones en
-    el almacén analítico. Los ids son slugs/UUID, así que exigimos ese formato y
-    fallamos en vez de generar SQL con contenido arbitrario.
-    """
-    if not _SAFE_ORG_ID.match(org_id):
-        raise ErrorConCodigo("error_interno", detail=f"organization_id con formato no admitido para OLAP: {org_id!r}")
-    return org_id
-
-
-def _org_filter(org_id: Optional[str], table_alias: str = "") -> str:
-    prefix = f"{table_alias}." if table_alias else ""
-    if org_id:
-        return f"AND {prefix}organization_id = '{_safe_org_id(org_id)}'"
-    return ""
 
 
 # ── Public query functions ────────────────────────────────────────────────────
@@ -111,14 +66,13 @@ def _serie_de_margen(p, filas) -> list[dict]:
 def get_margin_evolution(org_id: Optional[str] = None, months: int = 12, p=None, db=None) -> list[dict]:
     """Evolución del coste imputado y proyectos activos por tramo del periodo.
 
-    Periodo libre (16-11-2026): ``p`` es un ``app.core.periodo.Periodo``. La
-    tabla de hechos (``fact_imputations``) es diaria, así que admite mes, semana
-    y día, nunca hora. La clave del tramo es la común (``YYYY-MM-DDTHH:MI``,
-    semana = lunes ISO): ``date_trunc`` en DuckDB, ``expresion_de_bucket`` en el
-    respaldo; ambas sobre una fecha de calendario, sin conversión de zona.
+    Periodo libre (16-11-2026): ``p`` es un ``app.core.periodo.Periodo``. Las
+    imputaciones son diarias, así que admite mes, semana y día, nunca hora. La
+    clave del tramo es la común (``YYYY-MM-DDTHH:MI``, semana = lunes ISO,
+    ``expresion_de_bucket``), sobre una fecha de calendario, sin conversión de zona.
     Sin ``p``, ``months`` (los últimos N meses naturales, por mes).
-    ``db``: la sesión de la petición para el respaldo (lleva el filtro
-    automático por empresa); sin ella se abre una y se filtra por ``org_id``.
+    ``db``: la sesión de la petición (lleva el filtro automático por empresa);
+    sin ella se abre una y se filtra por ``org_id``.
     """
     from app.core.periodo import HORA, SIN_HORA
 
@@ -126,27 +80,7 @@ def get_margin_evolution(org_id: Optional[str] = None, months: int = 12, p=None,
         p = periodo_de_meses(months)
     if p.granularidad not in SIN_HORA or p.granularidad == HORA:
         raise ErrorConCodigo("granularidad_no_admitida", detail=f"margin_evolution no admite la granularidad {p.granularidad!r}", granularidad=p.granularidad)
-    conn = _try_olap()
-    if conn is None:
-        return _pg_margin_evolution(org_id, p, db)
-    try:
-        # La granularidad sale de una lista cerrada (SIN_HORA): se puede interpolar.
-        sql = f"""
-        SELECT
-            strftime(CAST(date_trunc('{p.granularidad}', d.date) AS TIMESTAMP), '%Y-%m-%dT%H:%M') AS clave,
-            SUM(fi.cost)                    AS total_cost,
-            COUNT(DISTINCT fi.project_id)   AS active_projects
-        FROM fact_imputations fi
-        JOIN dim_date d ON d.date_key = fi.date_key
-        WHERE d.date >= ? AND d.date <= ?
-        {_org_filter(org_id, 'fi')}
-        GROUP BY 1
-        ORDER BY 1
-        """  # noqa: S608
-        cur = conn.execute(sql, [p.fecha_desde, p.fecha_hasta])
-        return _serie_de_margen(p, cur.fetchall())
-    finally:
-        conn.close()
+    return _pg_margin_evolution(org_id, p, db)
 
 
 def get_utilization_by_user(
@@ -155,162 +89,22 @@ def get_utilization_by_user(
     until_key: Optional[int] = None,
 ) -> list[dict]:
     """Actual vs capacity utilisation per user."""
-    conn = _try_olap()
-    if conn is None:
-        return _pg_utilization_by_user(org_id)
-    try:
-        date_filter = ""
-        if since_key:
-            date_filter += f" AND fi.date_key >= {since_key}"
-        if until_key:
-            date_filter += f" AND fi.date_key <= {until_key}"
-
-        sql = f"""
-        SELECT
-            u.user_id,
-            u.full_name,
-            u.department,
-            ROUND(SUM(fi.hours), 1)                     AS logged_hours,
-            ROUND(u.weekly_capacity * 52 / 12, 1)       AS monthly_capacity,
-            ROUND(SUM(fi.hours) / NULLIF(u.weekly_capacity * 52 / 12, 0) * 100, 1) AS utilization_pct
-        FROM fact_imputations fi
-        JOIN dim_user u ON u.user_id = fi.user_id
-        WHERE 1=1
-        {date_filter}
-        {_org_filter(org_id, 'fi')}
-        GROUP BY u.user_id, u.full_name, u.department, u.weekly_capacity
-        ORDER BY utilization_pct DESC
-        """  # noqa: S608
-        cur = conn.execute(sql)
-        return _rows_to_dicts(cur)
-    finally:
-        conn.close()
+    return _pg_utilization_by_user(org_id)
 
 
 def get_portfolio_health(org_id: Optional[str] = None) -> list[dict]:
     """Project health snapshot: margin%, task completion%, risk level."""
-    conn = _try_olap()
-    if conn is None:
-        return _pg_portfolio_health(org_id)
-    try:
-        # Con alias: fact_projects y dim_project tienen organization_id y DuckDB
-        # daba «Ambiguous reference» (500 en /analytics/olap/portfolio-health, 22-11-2026).
-        org_f = _org_filter(org_id, "fp")
-        sql = f"""
-        SELECT
-            fp.project_id,
-            dp.code,
-            dp.name,
-            dp.status,
-            fp.budget,
-            fp.total_cost,
-            fp.margin_pct,
-            fp.tasks_total,
-            fp.tasks_done,
-            ROUND(fp.tasks_done * 100.0 / NULLIF(fp.tasks_total, 0), 1) AS completion_pct,
-            fp.milestones_done,
-            fp.milestones_total,
-            fp.risk_level
-        FROM fact_projects fp
-        JOIN dim_project dp ON dp.project_id = fp.project_id
-        WHERE dp.status NOT IN ('cancelled', 'archived')
-        {org_f}
-        ORDER BY fp.margin_pct ASC
-        """  # noqa: S608
-        cur = conn.execute(sql)
-        return _rows_to_dicts(cur)
-    finally:
-        conn.close()
+    return _pg_portfolio_health(org_id)
 
 
 def get_pipeline_funnel(org_id: Optional[str] = None) -> list[dict]:
     """Pipeline funnel: count and weighted revenue by stage."""
-    conn = _try_olap()
-    if conn is None:
-        return _pg_pipeline_funnel(org_id)
-    try:
-        org_f = _org_filter(org_id)
-        sql = f"""
-        SELECT
-            stage,
-            COUNT(*)                            AS count,
-            ROUND(SUM(expected_revenue), 0)     AS total_revenue,
-            ROUND(SUM(weighted_revenue), 0)     AS weighted_revenue,
-            ROUND(AVG(probability), 1)          AS avg_probability,
-            ROUND(AVG(days_in_pipeline), 0)     AS avg_days
-        FROM fact_pipeline
-        WHERE stage IN ({_sql_etapas(ETAPAS_ABIERTAS)})
-        {org_f}
-        GROUP BY stage
-        ORDER BY
-            CASE stage
-                WHEN 'lead' THEN 1
-                WHEN 'qualification' THEN 2
-                WHEN 'proposal' THEN 3
-                WHEN 'negotiation' THEN 4
-                ELSE 5
-            END
-        """  # noqa: S608
-        cur = conn.execute(sql)
-        return _rows_to_dicts(cur)
-    finally:
-        conn.close()
+    return _pg_pipeline_funnel(org_id)
 
 
 def get_kpi_summary(org_id: Optional[str] = None) -> dict:
     """Top-level KPIs for storytelling and dashboard summary."""
-    conn = _try_olap()
-    if conn is None:
-        return _pg_kpi_summary(org_id)
-    try:
-        org_f_bare = f"organization_id = '{_safe_org_id(org_id)}'" if org_id else "1=1"
-
-        # Current month
-        imp_sql = f"""
-        SELECT
-            ROUND(SUM(hours), 1)            AS hours_mtd,
-            ROUND(SUM(cost), 0)             AS cost_mtd,
-            COUNT(DISTINCT project_id)      AS active_projects_mtd,
-            ROUND(SUM(billable_hours) * 100.0 / NULLIF(SUM(hours),0), 1) AS billability_pct
-        FROM fact_imputations fi
-        JOIN dim_date d ON d.date_key = fi.date_key
-        WHERE d.yyyymm = strftime(CURRENT_DATE, '%Y-%m')
-        AND {org_f_bare.replace('organization_id', 'fi.organization_id')}
-        """  # noqa: S608
-        cur = conn.execute(imp_sql)
-        imp = (_rows_to_dicts(cur) or [{}])[0]
-
-        abiertas = _sql_etapas(ETAPAS_ABIERTAS)
-        pipe_sql = f"""
-        SELECT
-            COUNT(*) FILTER (WHERE stage IN ({abiertas})) AS open_opps,
-            ROUND(SUM(weighted_revenue) FILTER (WHERE stage IN ({abiertas})), 0) AS pipeline_weighted,
-            ROUND(SUM(expected_revenue) FILTER (WHERE stage = '{ETAPA_GANADA}'), 0) AS won_revenue,
-            COUNT(*) FILTER (WHERE stage = '{ETAPA_GANADA}') AS won_count,
-            COUNT(*) FILTER (WHERE stage = '{ETAPA_PERDIDA}') AS lost_count,
-            COUNT(*) FILTER (WHERE stage = '{ETAPA_CANCELADA}') AS cancelled_count,
-            ROUND(COALESCE(SUM(expected_revenue) FILTER (WHERE stage = '{ETAPA_CANCELADA}'), 0), 0) AS cancelled_value
-        FROM fact_pipeline
-        WHERE {org_f_bare}
-        """  # noqa: S608
-        cur2 = conn.execute(pipe_sql)
-        pipe = (_rows_to_dicts(cur2) or [{}])[0]
-        pipe["win_rate"] = _win_rate(pipe.get("won_count"), pipe.get("lost_count"))
-
-        proj_sql = f"""
-        SELECT
-            COUNT(*) FILTER (WHERE status = 'active')      AS active_projects,
-            ROUND(AVG(margin_pct) FILTER (WHERE status = 'active'), 1) AS avg_margin_pct,
-            COUNT(*) FILTER (WHERE risk_level = 'high')    AS high_risk_projects
-        FROM fact_projects
-        WHERE {org_f_bare}
-        """  # noqa: S608
-        cur3 = conn.execute(proj_sql)
-        proj = (_rows_to_dicts(cur3) or [{}])[0]
-
-        return {**imp, **pipe, **proj, "source": "olap"}
-    finally:
-        conn.close()
+    return _pg_kpi_summary(org_id)
 
 
 def _round(expr, digits: int):
@@ -325,7 +119,7 @@ def _round(expr, digits: int):
     return cast(func.round(cast(expr, Numeric), digits), Float)
 
 
-# ── PostgreSQL fallbacks ──────────────────────────────────────────────────────
+# ── Consultas en PostgreSQL ──────────────────────────────────────────────────────
 
 def _pg_margin_evolution(org_id: Optional[str], p, db=None) -> list[dict]:
     """Coste y proyectos activos por tramo desde la base transaccional cuando

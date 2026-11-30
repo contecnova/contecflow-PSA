@@ -1,0 +1,124 @@
+{
+ "codigos": {
+  "documento_clasificacion_no_valida": {
+   "es": "Clasificación no válida: «{nivel}». Valores: {validos}",
+   "en": "Invalid classification: «{nivel}». Values: {validos}",
+   "zh": "无效的密级：「{nivel}」。可选值：{validos}"
+  },
+  "documento_clasificacion_impide_ia": {
+   "es": "Este documento es «{nivel}» y la empresa solo permite enviar a un proveedor de IA externo hasta «{tope}»",
+   "en": "This document is «{nivel}» and the company only allows sending up to «{tope}» to an external AI provider",
+   "zh": "该文档密级为「{nivel}」，公司只允许将不高于「{tope}」的内容发送给外部 AI 提供商"
+  },
+  "documentos_nombre_no_valido": {
+   "es": "El nombre no puede llevar «/» ni «\\»",
+   "en": "The name cannot contain «/» or «\\»",
+   "zh": "名称不能包含「/」或「\\」"
+  },
+  "carpeta_acceso_insuficiente": {
+   "es": "No tienes permiso suficiente en esta carpeta",
+   "en": "You do not have enough permission on this folder",
+   "zh": "你在此文件夹中的权限不足"
+  },
+  "carpeta_nombre_repetido": {
+   "es": "Ya hay una carpeta «{nombre}» en el mismo sitio",
+   "en": "There is already a folder «{nombre}» in the same place",
+   "zh": "同一位置已存在文件夹「{nombre}」"
+  },
+  "carpeta_protegida": {
+   "es": "Esta carpeta la crea el sistema (empresa, proyectos, clientes o una ficha): se puede renombrar, no borrar ni mover",
+   "en": "This folder is created by the system (company, projects, clients or a record): it can be renamed, not deleted or moved",
+   "zh": "此文件夹由系统创建（公司、项目、客户或记录）：可以重命名，但不能删除或移动"
+  },
+  "carpeta_mover_dentro_de_si": {
+   "es": "Una carpeta no se puede mover dentro de sí misma ni de una de sus subcarpetas",
+   "en": "A folder cannot be moved into itself or one of its subfolders",
+   "zh": "文件夹不能移动到其自身或其子文件夹中"
+  },
+  "carpeta_padre_en_papelera": {
+   "es": "La carpeta que la contenía está en la papelera: restaura primero esa",
+   "en": "The folder that contained it is in the recycle bin: restore that one first",
+   "zh": "包含它的文件夹在回收站中：请先恢复该文件夹"
+  },
+  "documentos_retencion_no_valida": {
+   "es": "Los días y meses tienen que ser 1 o más",
+   "en": "Days and months must be 1 or more",
+   "zh": "天数和月数必须大于或等于 1"
+  },
+  "documentos_textos_es_en_zh": {
+   "es": "«{campo}» necesita texto en castellano, inglés y chino",
+   "en": "«{campo}» needs text in Spanish, English and Chinese",
+   "zh": "「{campo}」需要西班牙语、英语和中文文本"
+  },
+  "documentos_campo_no_valido": {
+   "es": "Definición de campo no válida: «{campo}»",
+   "en": "Invalid field definition: «{campo}»",
+   "zh": "字段定义无效：「{campo}」"
+  },
+  "documentos_tipo_inactivo": {
+   "es": "Ese tipo documental está desactivado",
+   "en": "That document type is deactivated",
+   "zh": "该文档类型已停用"
+  },
+  "documento_metadato_desconocido": {
+   "es": "El tipo documental no tiene el campo «{campo}»",
+   "en": "The document type has no field «{campo}»",
+   "zh": "该文档类型没有字段「{campo}」"
+  },
+  "documento_metadato_obligatorio": {
+   "es": "Falta el campo obligatorio «{campo}»",
+   "en": "The required field «{campo}» is missing",
+   "zh": "缺少必填字段「{campo}」"
+  },
+  "documento_metadato_no_valido": {
+   "es": "Valor no válido en «{campo}»",
+   "en": "Invalid value in «{campo}»",
+   "zh": "「{campo}」中的值无效"
+  },
+  "version_estado_no_valido": {
+   "es": "La versión está «{estado}»: no se puede hacer eso ahora",
+   "en": "The version is «{estado}»: that cannot be done now",
+   "zh": "该版本状态为「{estado}」：现在无法执行此操作"
+  },
+  "documento_aprobacion_por_flujo": {
+   "es": "Esta versión tiene una solicitud en la bandeja de aprobaciones: se decide allí",
+   "en": "This version has a request in the approvals inbox: it is decided there",
+   "zh": "此版本在审批收件箱中有申请：请在那里决定"
+  },
+  "documento_sin_revision_periodica": {
+   "es": "El documento no tiene versión vigente o su tipo no pide revisión periódica",
+   "en": "The document has no current version or its type does not require periodic review",
+   "zh": "该文档没有现行版本，或其类型不要求定期审核"
+  },
+  "documento_ya_en_papelera": {
+   "es": "Ya está en la papelera",
+   "en": "It is already in the recycle bin",
+   "zh": "已在回收站中"
+  },
+  "documento_no_en_papelera": {
+   "es": "No está en la papelera",
+   "en": "It is not in the recycle bin",
+   "zh": "不在回收站中"
+  },
+  "documento_bajo_bloqueo_legal": {
+   "es": "Está bajo un bloqueo legal: se queda en la papelera hasta que se levante",
+   "en": "It is under a legal hold: it stays in the recycle bin until the hold is released",
+   "zh": "处于法律保全中：在解除保全前保留在回收站"
+  },
+  "documentos_entidad_no_valida": {
+   "es": "No se puede enlazar con «{entidad}». Valores: {validas}",
+   "en": "Cannot link to «{entidad}». Values: {validas}",
+   "zh": "无法关联到「{entidad}」。可选值：{validas}"
+  },
+  "documento_enlace_ya_existe": {
+   "es": "El documento ya está enlazado con esa ficha",
+   "en": "The document is already linked to that record",
+   "zh": "该文档已关联到此记录"
+  }
+ },
+ "que": {
+  "carpeta": {"es": "Carpeta", "en": "Folder", "zh": "文件夹"},
+  "tipo_documental": {"es": "Tipo documental", "en": "Document type", "zh": "文档类型"},
+  "flujo_de_aprobacion": {"es": "Flujo de aprobación", "en": "Approval workflow", "zh": "审批流程"}
+ }
+}

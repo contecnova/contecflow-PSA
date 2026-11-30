@@ -24,7 +24,7 @@ _SECRETO = re.compile(r"(SECRET|PASSWORD|_PASS|_TOKEN|_KEY|_KEY_ID|DSN)$")
 _FAMILIAS_FUERA = (
     "HEALTH_", "PROJECT_HEALTH_", "EVM_", "RISK_", "SEM_", "SLA_", "AUTOMATIONS_",
     "NOTIFICATIONS_", "BPMN_", "LESSONS_", "BUDGET_", "COMPLIANCE_", "SD_", "KEDB_",
-    "ASK_DATA_", "AI_", "BI_", "CONECTOR_", "CONTECMIND_", "CONTECINTELLIGENCE_",
+    "ASK_DATA_", "AI_", "BI_",
     "COLLAB_", "LOGIN_", "PASSWORD_REQUIRE_", "ALERT_CORRELATION_", "ORG_DEFAULT_",
     "SEED_", "WHISPER_", "POLICY_",
     # Licencias y hardware (fases 1-3, 16-11-2026): umbrales y plazos por empresa (grupo `licencias_uso`…).
@@ -34,6 +34,9 @@ _FAMILIAS_FUERA = (
     # Umbrales por métrica (19-11-2026, `app/core/umbrales.py`, grupo `semaforos`): por
     # empresa en Configuración, con defecto; documentados en docs/REFERENCIA_DE_AJUSTES.md.
     "UMBRAL_",
+    # Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): papelera y clasificación por empresa
+    # en Configuración (grupo `storage`), con defecto; documentados en docs/REFERENCIA_DE_AJUSTES.md.
+    "DOCUMENTOS_", "CONOCIMIENTO_",
 )
 
 #: Fuera a propósito, uno a uno.

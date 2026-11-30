@@ -10,7 +10,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
-import { Buscador, useDialogoEditable, Button, Tabs, Pulsable, Select, Input, IconButton } from '../../components/ui'
+import { Buscador, useDialogoEditable, Button, Tabs, Pulsable, Select, Input, IconButton, Chip } from '../../components/ui'
 import { MENTION_SUGGESTIONS_LIMIT, MENTION_SUGGESTIONS_MEMBERS_LIMIT } from '../../constants/pagination'
 import { type Conv, type Member, type MentionSuggestions, type NotificationRule, type Team, type UserLike } from './compartido'
 
@@ -107,7 +107,7 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
         className="chat-modal">
         <div className="chat-modal__head">
           <h2 id={tituloId} className="u-md-700 chat-reset-h">{traducir('chat.nueva_conversacion')}</h2>
-          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('chat.close')}><X size={14} aria-hidden="true" /></IconButton>
+          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('chat.close')}><X aria-hidden="true" /></IconButton>
         </div>
         <div className="chat-modal-tabs">
           <Tabs
@@ -156,9 +156,8 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
           {selectedUsers.length > 0 && (
             <div className="chat-chips">
               {selectedUsers.map(u => (
-                <span key={u.id} className="chat-chip">
-                  {u.full_name || u.username} <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de un chip */ type="button" onClick={() => toggleUser(u)} className="chat-chip__remove" aria-label={traducir('chat.remove_name', { name: u.full_name || u.username || '' })}><X size={11} aria-hidden="true" /></Pulsable>
-                </span>
+                <Chip key={u.id} activo onQuitar={() => toggleUser(u)}
+                  etiquetaQuitar={traducir('chat.remove_name', { name: u.full_name || u.username || '' })}>{u.full_name || u.username}</Chip>
               ))}
             </div>
           )}
@@ -239,7 +238,7 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
         <div className="u-row-between">
           <h2 id={tituloId} className="u-md-700 chat-reset-h">{traducir('chat.anadir_miembros_a')} {conv.title || traducir('chat.group_fallback')}</h2>
           <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('chat.close')}>
-            <X size={16} aria-hidden="true" />
+            <X aria-hidden="true" />
           </IconButton>
         </div>
         <Buscador
@@ -256,7 +255,7 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
               <span key={u.id} className="chat-addm__chip">
                 {u.full_name || u.username}
                 <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de un chip */ type="button" onClick={() => togglePick(u)} className="chat-addm__chip-x" aria-label={traducir('chat.remove_name', { name: u.full_name || u.username || '' })}>
-                  <X size={11} aria-hidden="true" />
+                  <X size={12} aria-hidden="true" />
                 </Pulsable>
               </span>
             ))}
@@ -285,7 +284,7 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
           <Button variant="secondary" size="sm" onClick={onClose}>{traducir('chat.cancel')}</Button>
           <Button
             size="sm"
-            icon={<UserPlus size={14} />}
+            icon={<UserPlus />}
             disabled={!picked.length}
             loading={submit.isPending}
             onClick={() => submit.mutate()}>

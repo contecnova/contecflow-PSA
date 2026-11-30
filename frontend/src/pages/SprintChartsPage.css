@@ -2,8 +2,8 @@
    16-11-2026: fuera el ancho máximo centrado, el select gris propio y las
    tarjetas/KPIs a mano (ahora Card, Section, KpiCard y ds-input). */
 
-.spc-titulo { display: inline-flex; align-items: center; gap: 8px; }
+.spc-titulo { display: inline-flex; align-items: center; gap: var(--space-2); }
 .spc-dato { color: var(--text-1); }
-.spc-note { font-size: var(--text-sm); color: var(--text-2); margin: 0 0 16px; }
+.spc-note { font-size: var(--text-sm); color: var(--text-2); margin: 0 0 var(--space-4); }
 
-.spc-kpis { margin-top: 18px; }
+.spc-kpis { margin-top: var(--space-5); }

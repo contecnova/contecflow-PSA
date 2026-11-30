@@ -1,4 +1,4 @@
-"""👍/👎 de las respuestas de IA (revisión 2026-11, lo que contecmind tenía).
+"""👍/👎 de las respuestas de IA (revisión 2026-11, lo que traía el producto de origen).
 
 Antes no se podía valorar ninguna respuesta; las preguntas internas nunca
 llegaban a «Preguntas sin respuesta». Ahora un 👎 las lleva.

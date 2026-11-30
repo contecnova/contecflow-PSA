@@ -2,8 +2,8 @@
 .campypla-stack-1 {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-top: 14px;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
 }
 .campypla-box-1 {
   flex: 1 1 220px;
@@ -12,11 +12,11 @@
 .campypla-box-2 {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .campypla-row-1 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--text-xs);
 }
@@ -34,9 +34,9 @@
 .campypla-caja {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: var(--space-3);
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   align-items: center;
 }
@@ -45,10 +45,10 @@
 .campanas-yplantillas-e1 {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: var(--space-3);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  gap: 10px;
+  gap: var(--space-3);
   align-items: end;
 }
 .campanas-yplantillas-m2 {

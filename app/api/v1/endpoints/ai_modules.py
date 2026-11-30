@@ -240,7 +240,7 @@ def search_kb(
 ):
     query = payload.get("query", "")
     if not query: raise error_http(400, "consulta_vacia", detail="query required")
-    return APIListResponse.ok(items=_svc.search_kb(db, query))
+    return APIListResponse.ok(items=_svc.search_kb(db, query, current_user))
 
 
 @router.post("/kb/rebuild-embeddings", summary="Reconstruir embeddings de todos los artículos KB")

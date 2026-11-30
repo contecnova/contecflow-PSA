@@ -1,4 +1,3 @@
-import { NavLink } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { alertsApi } from '../../services/api'
 import type { Alerta } from '../../services/api/tipos-documentos'
@@ -6,7 +5,7 @@ import { X, Bell, ExternalLink } from 'lucide-react'
 import { fmtRelative } from '../../utils/helpers'
 import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Drawer, Pulsable, IconButton } from '../ui'
+import { Drawer, Pulsable, IconButton, EnlaceBoton } from '../ui'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import './AlertsDrawer.css'
 import type { CSSProperties } from 'react'
@@ -70,7 +69,7 @@ export default function AlertsDrawer({ onClose }: Props) {
 
   return (
     // Fondo, Esc, trampa de foco y devolucion del foco: los pone <Drawer>.
-    <Drawer onClose={onClose} ariaLabel={t('layoutshell.alertas_activas')} variant="borde" width={400} zIndex={200}>
+    <Drawer onClose={onClose} ariaLabel={t('layoutshell.alertas_activas')} variant="borde" zIndex={200}>
         {/* Header */}
         <div className="alerdraw-row-1">
           <div className="u-row-center-10">
@@ -81,7 +80,7 @@ export default function AlertsDrawer({ onClose }: Props) {
             )}
           </div>
           <IconButton variante="caja" onClick={onClose} ariaLabel={t('common.close')} data-cierra-dialogo="">
-            <X size={16} />
+            <X />
           </IconButton>
         </div>
 
@@ -160,15 +159,10 @@ export default function AlertsDrawer({ onClose }: Props) {
 
         {/* Footer */}
         <div className="alerdraw-box-11">
-          <NavLink
-            to="/alerts"
-            onClick={onClose} className="alertsdr-sx2"
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--accent-glow)'; e.currentTarget.style.color = 'var(--accent)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--surface-4)'; e.currentTarget.style.color = 'var(--text-2)' }}
-          >
-            <ExternalLink size={13} />
+          {/* Paso 4 (24-11-2026): enlace del kit con aspecto de botón secundario (antes una tarjeta a mano). */}
+          <EnlaceBoton to="/alerts" onClick={onClose} icon={<ExternalLink />} className="alertsdr-ver-todas">
             {t('alertsdrawer.ver_todas_las_alertas')}
-          </NavLink>
+          </EnlaceBoton>
         </div>
     </Drawer>
   )

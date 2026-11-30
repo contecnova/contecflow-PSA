@@ -78,7 +78,6 @@ describe('un solo chat', () => {
     'components/layout/NexusAssistPanel.tsx',
     'pages/portal-client/PortalAIChatWidget.tsx',
     'pages/NexusAgentPage.tsx',
-    'pages/PreguntarALaEmpresaPage.tsx',
     'pages/CallPage.tsx',
   ]
   it.each(chats)('%s usa las piezas de components/chat', (rel) => {

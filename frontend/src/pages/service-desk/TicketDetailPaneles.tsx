@@ -63,29 +63,16 @@ export function AprobacionDelTicket({ ticket, yo, rechazando, motivo, setRechaza
   )
 }
 
-/** Lo que acompaña al borrador: artículos y documentos en que apoyarse. */
+/** Lo que acompaña al borrador: artículos en que apoyarse. */
 export function ApoyoDeLaSugerencia({ s }: { s: Sugerencia }) {
   const t = useAppT()
   return (
-    <div className="ds-card tkd-card-stack">
+    <div className="ds-card ds-card--compacto tkd-card-stack">
       {s.ai_error && <div role="status" className="tkd-warning">{s.ai_error}</div>}
       {(s.kb_matches ?? []).length > 0 && (
         <div>
           <div className="tkd-ai-title">{t('sd_cfg.ai_related')}</div>
           {(s.kb_matches ?? []).map(k => <div key={k.id}><strong>{k.number}</strong> {k.title}</div>)}
-        </div>
-      )}
-      {s.documents_configured && (
-        <div>
-          <div className="tkd-ai-title">{t('sd_cfg.ai_documents')}</div>
-          {s.documents_error ? <div className="tkd-warning">{s.documents_error}</div>
-            : (s.documents ?? []).length === 0 ? <div className="u-text3">{t('sd_cfg.ai_no_documents')}</div>
-            : (s.documents ?? []).map(d => (
-              <div key={d.document_id} className="tkd-mb-4">
-                <strong>{d.title}</strong>
-                <div className="u-text2">{d.snippet}</div>
-              </div>
-            ))}
         </div>
       )}
     </div>
@@ -130,7 +117,7 @@ export function SeguirYFusionar({ ticketId }: { ticketId: string }) {
     onConfirm: () => fusionar.mutate(),
   })
   return (
-    <div className="ds-card tkd-card-stack tkd-card-stack--16">
+    <div className="ds-card ds-card--compacto tkd-card-stack tkd-card-stack--16">
       <div className="tkd-watch-row">
         <span className="tkd-watchers">
           <strong>{t('sd_cfg.w_followers')}:</strong> {seguidores.length ? seguidores.map(s => s.user_name).join(', ') : t('sd_cfg.w_nobody')}

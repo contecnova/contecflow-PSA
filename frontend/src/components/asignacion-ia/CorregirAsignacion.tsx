@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { UserCog } from 'lucide-react'
 import { semanticApi } from '../../services/api'
-import { Button, Modal, UserSelect } from '../ui'
+import { Button, Modal, PieDeModal, UserSelect } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -42,7 +42,7 @@ export default function CorregirAsignacion({ itemType, itemId, asignadoActual, o
   if (!puede('ia.asignacion') || !asignadoActual) return null
   return (
     <>
-      <Button size="sm" variant="ghost" icon={<UserCog size={14} />} onClick={() => setAbierto(true)} title={t('bucle_ia.corregir_ayuda')}>
+      <Button size="sm" variant="ghost" icon={<UserCog />} onClick={() => setAbierto(true)} title={t('bucle_ia.corregir_ayuda')}>
         {t('bucle_ia.corregir')}
       </Button>
       {abierto && (
@@ -50,10 +50,10 @@ export default function CorregirAsignacion({ itemType, itemId, asignadoActual, o
           <form className="u-stack-12" onSubmit={e => { e.preventDefault(); if (persona && persona !== asignadoActual) corregir.mutate() }}>
             <UserSelect value={persona} onChange={(uid: string) => setPersona(uid)} placeholder={t('bucle_ia.persona_correcta')} required />
             {persona && persona === asignadoActual && <div className="u-text3-xs" role="status">{t('bucle_ia.misma_persona')}</div>}
-            <div className="u-row-8">
+            <PieDeModal>
               <Button type="submit" loading={corregir.isPending} disabled={!persona || persona === asignadoActual}>{t('bucle_ia.guardar')}</Button>
               <Button type="button" variant="ghost" onClick={() => setAbierto(false)}>{t('common.cancel')}</Button>
-            </div>
+            </PieDeModal>
           </form>
         </Modal>
       )}

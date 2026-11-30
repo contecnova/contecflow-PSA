@@ -11,7 +11,7 @@ Cada prueba fija un hallazgo medido (ver DOCS.md, «Aislamiento entre tenants»)
 - claves de API y agente en segundo plano corrían en la empresa de ficha del
   dueño, no en la suya;
 - `in:` en la búsqueda de colaboración saltaba las conversaciones visibles;
-- cachés (analítica, token de conector) sin el ámbito correcto;
+- cachés (analítica) sin el ámbito correcto;
 - trabajos de fondo sobre empresas desactivadas; purga que fallaba en silencio;
 - la tercera capa del filtro y el export RGPD olvidaban los modelos `org_id`;
 - «entrar como» no dejaba al suplantador en la auditoría.
@@ -80,12 +80,7 @@ def test_EL_HALLAZGO_el_informe_programado_usa_su_empresa_y_sin_ella_no_se_envia
         sr._execute_report(huerfano, db)
 
 
-def test_EL_HALLAZGO_la_carga_olap_no_ensena_totales_de_plataforma():
-    from app.services.olap.etl import resumen_de_carga
-    detalle = {"status": "ok", "since": "full", "seconds": 1.2, "organizations": 7, "users": 900, "tickets": 5}
-    assert resumen_de_carga(detalle, plataforma=False) == {"status": "ok", "since": "full", "seconds": 1.2}
-    assert resumen_de_carga(detalle, plataforma=True) == detalle
-    assert resumen_de_carga({"error": "x"}, plataforma=False) == {"error": "x"}
+# (F4 del motor analítico, 29-11-2026: la carga OLAP global y su `resumen_de_carga` se retiraron.)
 
 
 def test_EL_HALLAZGO_el_resumen_predictivo_solo_ensena_la_empresa_propia():
@@ -298,13 +293,6 @@ def test_EL_HALLAZGO_la_cache_de_analitica_separa_superadmin_y_empresa():
     sa = SimpleNamespace(id="s", is_superadmin=True, organization_id="1")
     admin = SimpleNamespace(id="a", is_superadmin=False, organization_id="1")
     assert build_cache_key("m", sa, {}) != build_cache_key("m", admin, {})
-
-
-def test_EL_HALLAZGO_el_token_de_conector_depende_del_secreto():
-    from app.services.conectores.anfitrion import _clave_de_aplicacion
-    producto = SimpleNamespace(clave="contecmind")
-    a = {"base_url": "https://x", "client_id": "id", "client_secret": "bueno"}
-    assert _clave_de_aplicacion(producto, a) != _clave_de_aplicacion(producto, {**a, "client_secret": "otro"})
 
 
 # ── Trabajos de fondo ────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { profitabilityApi } from '../services/api'
 import type { HitoDeRentabilidad, RentabilidadDetallada, ResumenDeRentabilidad } from '../services/api/tipos-finanzas'
-import { Card, Button, Modal, Spinner, EmptyState, Input, KpiCard, Checkbox, Select, IconButton } from '../components/ui'
+import { Card, Button, Modal, PieDeModal, Spinner, EmptyState, Input, KpiCard, Checkbox, Select, IconButton } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -94,7 +94,7 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
   })
 
   return (
-    <div className={`prof-hito${m.is_completed ? ' prof-hito--hecho' : ''}`}>
+    <div className={`ds-card ds-card--compacto prof-hito${m.is_completed ? ' prof-hito--hecho' : ''}`}>
       <Checkbox aria-label={m.name} checked={!!m.is_completed} onChange={v => update({ is_completed: v, completed_date: v ? new Date().toISOString().split('T')[0] : null })} />
       <div className="u-flex1-min0">
         <div className="prof-hito__nombre">{m.name}</div>
@@ -112,7 +112,7 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
           <Link to="/milestone-billing" className="prof-enlace">{t('rentabilidad_ui.facturar_en_hitos')} <ArrowRight size={12} aria-hidden /></Link>
         )}
         {m.is_billed && <StatusBadge kind="success" caps={false}>{t('rentabilidad_ui.facturado')}</StatusBadge>}
-        <IconButton variante="caja" tono="peligro" ariaLabel={t('rentabilidad_ui.eliminar_hito')} title={t('rentabilidad_ui.eliminar_hito')} onClick={() => { openConfirmGlobal({ message: t('rentabilidad_ui.eliminar_hito_confirm'), onConfirm: () => del(), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+        <IconButton variante="caja" tono="peligro" ariaLabel={t('rentabilidad_ui.eliminar_hito')} title={t('rentabilidad_ui.eliminar_hito')} onClick={() => { openConfirmGlobal({ message: t('rentabilidad_ui.eliminar_hito_confirm'), onConfirm: () => del(), danger: true }) }}><Trash2 aria-hidden /></IconButton>
       </div>
     </div>
   )
@@ -148,14 +148,14 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
     : { kind: 'success' as const, label: t('rentabilidad_ui.ok') }
 
   return (
-    <Modal open title={`${data.project_code} — ${data.project_name}`} onClose={onClose} width={720}>
+    <Modal open title={`${data.project_code} — ${data.project_name}`} onClose={onClose} size="lg">
       {/* KPIs */}
       <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Wallet size={16} />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue)} />
-        <KpiCard icon={<Receipt size={16} />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost)} />
-        <KpiCard icon={<Coins size={16} />} label={t('rentabilidad_ui.margen_bruto')} value={fmtCurrency(data.gross_margin)} danger={margenMalo} warning={margenFlojo} />
-        <KpiCard icon={<Percent size={16} />} label={t('rentabilidad_ui.pct_margen')} value={`${data.margin_pct.toFixed(1)}%`} danger={margenMalo} warning={margenFlojo} />
+        <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue)} />
+        <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost)} />
+        <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_bruto')} value={fmtCurrency(data.gross_margin)} danger={margenMalo} warning={margenFlojo} />
+        <KpiCard icon={<Percent />} label={t('rentabilidad_ui.pct_margen')} value={`${data.margin_pct.toFixed(1)}%`} danger={margenMalo} warning={margenFlojo} />
       </div>
       {/* El coste: personal (imputaciones) + gastos del proyecto (su parte del reparto) + subcontrata. */}
       <div className="prof-desglose">
@@ -208,7 +208,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
         {/* By person */}
         <Card className="prof-seccion">
           <h4 className="prof-seccion__titulo">{t('profitability.por_persona')}</h4>
-          {!data.by_person?.length ? <EmptyState icon={<Users size={28} />} title={t('profitability.sin_detalle_por_persona')} description={t('rentabilidad_ui.sin_personas_desc')} /> : (
+          {!data.by_person?.length ? <EmptyState icon={<Users />} title={t('profitability.sin_detalle_por_persona')} description={t('rentabilidad_ui.sin_personas_desc')} /> : (
             data.by_person?.slice(0, 6).map(p => (
               <div className="prof-dato" key={p.user_id}>
                 <span className="u-min0">{p.user_name}</span>
@@ -242,10 +242,10 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
       <Card className="prof-seccion">
         <div className="prof-seccion__cabecera">
           <h4 className="prof-seccion__titulo">{t('profitability.hitos_de_facturacion')}</h4>
-          <Button size="sm" onClick={() => setShowAddMilestone(true)} icon={<Plus size={13} />}>{t('profitability.anadir_hito')}</Button>
+          <Button size="sm" onClick={() => setShowAddMilestone(true)} icon={<Plus />}>{t('profitability.anadir_hito')}</Button>
         </div>
         {!data.milestones?.length ? (
-          <EmptyState icon={<Flag size={28} />} title={t('profitability.sin_hitos_de_facturacion')} description={t('rentabilidad_ui.sin_hitos_desc')} />
+          <EmptyState icon={<Flag />} title={t('profitability.sin_hitos_de_facturacion')} description={t('rentabilidad_ui.sin_hitos_desc')} />
         ) : (
           <div className="u-stack-8">
             {(data.milestones ?? []).map(m => (
@@ -261,17 +261,17 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
         )}
 
         {showAddMilestone && (
-          <div className="prof-nuevo-hito">
+          <div className="ds-card ds-card--compacto">
             <div className="prof-nuevo-hito__campos">
               <Input label={t('rentabilidad_ui.nombre')} value={msForm.name} onChange={e => setMsForm(f => ({ ...f, name: e.target.value }))} placeholder={t('profitability.nombre_del_hito')} />
               <DateInput label={t('rentabilidad_ui.fecha')} id={`${idCampo}-1`} value={msForm.due_date} onChange={e => setMsForm(f => ({ ...f, due_date: e.target.value }))} />
               <Input label={t('rentabilidad_ui.importe_moneda', { moneda: fmtMoneda.simbolo })} type="number" value={msForm.billing_amount} onChange={e => setMsForm(f => ({ ...f, billing_amount: e.target.value }))} placeholder={t('profitability.importe_del_hito')} />
               <Input label={t('rentabilidad_ui.pct_contrato_label')} type="number" value={msForm.billing_pct} onChange={e => setMsForm(f => ({ ...f, billing_pct: e.target.value }))} placeholder={t('profitability.porcentaje_del_contrato')} />
             </div>
-            <div className="u-row-8">
-              <Button size="sm" icon={<Plus size={13} />} onClick={() => addMilestone(msForm)} disabled={!msForm.name}>{t('profitability.anadir')}</Button>
-              <Button size="sm" variant="secondary" onClick={() => setShowAddMilestone(false)}>{t('common.cancel')}</Button>
-            </div>
+            <PieDeModal>
+              <Button variant="secondary" onClick={() => setShowAddMilestone(false)}>{t('common.cancel')}</Button>
+              <Button icon={<Plus />} onClick={() => addMilestone(msForm)} disabled={!msForm.name}>{t('profitability.anadir')}</Button>
+            </PieDeModal>
           </div>
         )}
       </Card>
@@ -298,7 +298,7 @@ export default function ProfitabilityPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<TrendingUp size={18} />}
+        icon={<TrendingUp />}
         title={t('profitability.title')}
         subtitle={t('profitability.subtitle')}
         showListExport={false}
@@ -316,12 +316,12 @@ export default function ProfitabilityPage() {
       {/* Portfolio KPIs */}
       {(portfolio.project_count ?? 0) > 0 && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<Wallet size={16} />} label={t('rentabilidad_ui.ingresos_cartera')} value={fmtCurrency(portfolio.total_revenue)} />
-          <KpiCard icon={<Receipt size={16} />} label={t('rentabilidad_ui.coste_total')} value={fmtCurrency(portfolio.total_cost)} />
-          <KpiCard icon={<Coins size={16} />} label={t('rentabilidad_ui.margen_total')} value={fmtCurrency(portfolio.total_margin)} danger={portfolio.total_margin != null && portfolio.total_margin < 0} />
-          <KpiCard icon={<PieChart size={16} />} label={t('rentabilidad_ui.margen_medio')} value={portfolio.margin_pct == null ? '—' : `${portfolio.margin_pct.toFixed(1)}%`}
+          <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos_cartera')} value={fmtCurrency(portfolio.total_revenue)} />
+          <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste_total')} value={fmtCurrency(portfolio.total_cost)} />
+          <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_total')} value={fmtCurrency(portfolio.total_margin)} danger={portfolio.total_margin != null && portfolio.total_margin < 0} />
+          <KpiCard icon={<PieChart />} label={t('rentabilidad_ui.margen_medio')} value={portfolio.margin_pct == null ? '—' : `${portfolio.margin_pct.toFixed(1)}%`}
             danger={portfolio.margin_pct != null && portfolio.margin_pct < 10} warning={portfolio.margin_pct != null && portfolio.margin_pct >= 10 && portfolio.margin_pct < 20} />
-          <KpiCard icon={<FolderOpen size={16} />} label={t('rentabilidad_ui.proyectos')} value={portfolio.project_count} />
+          <KpiCard icon={<FolderOpen />} label={t('rentabilidad_ui.proyectos')} value={portfolio.project_count} />
         </div>
       )}
 
@@ -329,7 +329,7 @@ export default function ProfitabilityPage() {
       <EvolucionDelMargen />
 
       {isLoading ? <Spinner /> : projects.length === 0 ? (
-        <EmptyState icon={<TrendingUp size={28} />} title={t('profitability.sin_datos_de_rentabilidad')} description={t('rentabilidad_ui.sin_datos_desc')} />
+        <EmptyState icon={<TrendingUp />} title={t('profitability.sin_datos_de_rentabilidad')} description={t('rentabilidad_ui.sin_datos_desc')} />
       ) : (
         <>
           {/* Chart */}
@@ -373,7 +373,7 @@ export default function ProfitabilityPage() {
                   <MarginBar margin_pct={p.margin_pct ?? 0} />
                 </div>
                 <span className="u-text2-sm">{fmtHours(p.total_hours)}</span>
-                <Button size="xs" variant="secondary" onClick={e => { e.stopPropagation(); if (p.project_id != null) setSelectedProject(p.project_id) }}>{t('rentabilidad_ui.detalle')}</Button>
+                <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); if (p.project_id != null) setSelectedProject(p.project_id) }}>{t('rentabilidad_ui.detalle')}</Button>
               </div>
             ))}
             </div>

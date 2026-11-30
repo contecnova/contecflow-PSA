@@ -1,0 +1,418 @@
+# Programa «contecflow como proveedor» (docs/propuestas/CERTIFICACIONES.md §5, fase 4; 29-11-2026).
+# Lo crea app/services/certificaciones/contecflow_proveedor.py (botón en Certificaciones › Programas o
+# POST /api/v1/certificaciones/programas/contecflow). Texto redactado por contecflow: solo identificadores
+# y descripciones propias (ver §6 de la propuesta). Este fichero NO lo valida catalogo.cargar: lo lee
+# solo el servicio del programa. Medición de carencias del 29-11-2026: docs/seguridad/ciclo_de_desarrollo_seguro.md §8.
+
+programa:
+  nombre: contecflow como proveedor
+  descripcion: >-
+    Certificación de contecflow como producto y como proveedor (SaaS e instalado en casa del cliente):
+    ISO/IEC 27001, TISAX AL3 (información; sin prototipos físicos), NIS2 como proveedor de la cadena de
+    suministro, IEC 62443-4-1 (ciclo de desarrollo seguro) y un informe SOC 1 tipo II para clientes sujetos a SOX.
+  alcance:
+    entidades: [contecnova]
+    sistemas: [contecflow SaaS, contecflow instalado en cliente, repositorio y proceso de versión]
+    procesos: [desarrollo y versión del producto, operación del SaaS, soporte, gestión de vulnerabilidades]
+  objetivos:
+  - {marco: iso27001}
+  - {marco: tisax, nivel: AL3, niveles: [AL2, AL3]}
+  - {marco: nis2, niveles: [gobernanza, medidas, notificacion, registro]}
+  - {marco: iec62443, nivel: 4-1, niveles: [4-1]}
+  - {marco: soc1, nivel: tipo_ii}
+
+# SOC 1 no es un catálogo de controles: es un informe de auditor (SSAE 18 / ISAE 3402) sobre los
+# objetivos de control que define la propia organización de servicios. Se crea como marco de la empresa
+# con objetivos propios mínimos que cuelgan de controles comunes de la biblioteca.
+soc1:
+  marco:
+    clave: soc1
+    nombre: SOC 1 tipo II (SSAE 18 / ISAE 3402)
+    version: objetivos de control contecflow 2026
+    publico: false
+    niveles: [tipo_i, tipo_ii]
+    descripcion: >-
+      Informe de un auditor independiente sobre los controles de contecflow relevantes para la información
+      financiera de sus clientes (SOX). Tipo II: diseño y eficacia operativa durante un periodo (6-12 meses).
+      Los objetivos de control los define contecflow; los controles complementarios de la entidad usuaria
+      (CUEC) van en las guías del producto.
+  objetivos_de_control:
+  - id: CO-1
+    titulo: Accesos lógicos autorizados, revisados y con privilegios controlados
+    controles: [alta-modificacion-accesos, baja-accesos, revision-periodica-accesos, accesos-privilegiados,
+                autenticacion-segura, informacion-autenticacion, segregacion-funciones]
+  - id: CO-2
+    titulo: Cambios del producto autorizados, probados, revisados por otra persona y trazables
+    controles: [gestion-cambios, pruebas-cambios, aprobacion-independiente-paso-produccion, cambios-emergencia,
+                separacion-entornos, sbom-y-versiones-firmadas]
+  - id: CO-3
+    titulo: Procesos programados e incidencias de operación supervisados
+    controles: [planificacion-supervision-procesos-lote, incidencias-operacion-ti, monitorizacion]
+  - id: CO-4
+    titulo: Copias de seguridad y recuperación probadas
+    controles: [copias-seguridad, preparacion-tic-continuidad]
+  - id: CO-5
+    titulo: Registros completos, íntegros y conservados
+    controles: [registro-eventos, integridad-registros-auditoria, proteccion-registros]
+  - id: CO-6
+    titulo: Integridad de los datos financieros procesados y cierre de periodos sin cambios posteriores
+    controles: [cierre-periodos-contables, controles-aplicacion, informacion-generada-por-entidad,
+                migracion-conversion-datos]
+  - id: CO-7
+    titulo: Proveedores subcontratados supervisados (método carve-out del proveedor de nube)
+    controles: [seguimiento-proveedores, servicios-nube]
+  - id: CO-8
+    titulo: Controles complementarios de la entidad usuaria documentados (CUEC)
+    controles: [guias-seguridad-producto]
+
+# Justificación por defecto de la declaración de aplicabilidad, por dominio del control.
+justificacion_por_dominio:
+  gobierno: Aplica. Requisito del sistema de gestión de contecnova; el módulo de Certificaciones, Documentos y Auditorías dan la herramienta y la evidencia.
+  riesgos: Aplica. Riesgos de seguridad del producto y del servicio; se gestionan en Riesgos y en este programa.
+  activos: Aplica. Activos del servicio (infraestructura, código, datos de clientes); inventario en la CMDB.
+  accesos: Aplica. Accesos de personal y de clientes al SaaS y al repositorio; la plataforma aporta MFA, capacidades, recertificación y auditoría.
+  proveedores: Aplica. Proveedor de nube, subencargados y dependencias de software (SBOM por versión).
+  incidentes: Aplica. contecflow notifica a sus clientes y, si entra en el ámbito de NIS2, a la autoridad.
+  continuidad: Aplica. Disponibilidad del SaaS y recuperación de los datos de clientes.
+  cumplimiento: Aplica. Obligaciones legales y contractuales (RGPD como encargado, NIS2, contratos con clientes).
+  personas: Aplica. Personal propio y externos con acceso a datos de clientes o al código.
+  fisica: Aplica a las oficinas y equipos propios; el CPD es del proveedor de nube (herencia, evidencia su certificación).
+  operaciones: Aplica. Operación del SaaS y del producto instalado.
+  comunicaciones: Aplica. Redes del SaaS, comunicaciones con clientes y transferencias de datos.
+  criptografia: Aplica. Cifrado en tránsito, secretos cifrados y firma de registros y versiones.
+  desarrollo: Aplica. contecflow desarrolla el producto (IEC 62443-4-1, ISO A.8.25-A.8.33).
+  producto: Aplica. contecflow es fabricante del producto (IEC 62443-4-1).
+  prototipos: Aplica solo a información de prototipos de clientes guardada en la plataforma (clasificación y cifrado).
+
+# Exclusiones de la declaración inicial, con su motivo. Revisarlas cada año (revisión por la dirección).
+no_aplica:
+  seguridad-cableado: >-
+    No hay CPD ni sala de comunicaciones propia: el cableado del CPD es responsabilidad del proveedor de nube
+    (herencia; evidencia su certificación ISO 27001/SOC 2). En instalado, el del cliente.
+  suministros-apoyo: >-
+    Sin CPD propio: energía y climatización del servicio son del proveedor de nube (herencia, ver su informe SOC 2).
+    Los equipos de oficina no procesan datos de clientes de forma persistente.
+
+# Cobertura medida por el producto (29-11-2026). estado: cubierto | parcial | implementado
+# (implementado = carencia cerrada en esta fase). evidencia: rutas del repositorio (código o documentación).
+cobertura:
+  registro-eventos:
+    estado: cubierto
+    nota: Registro de auditoría central de cada cambio, con exportación a SIEM (ECS/CEF).
+    evidencia: [app/services/audit.py, app/services/auditoria_siem.py, docs/seguridad/ciclo_de_desarrollo_seguro.md]
+  integridad-registros-auditoria:
+    estado: cubierto
+    nota: Cadena HMAC por empresa y exportación firmada Ed25519 verificable sin acceso al sistema.
+    evidencia: [app/db/cadena_auditoria.py, app/api/v1/endpoints/enterprise.py]
+  monitorizacion:
+    estado: implementado
+    nota: Métricas Prometheus/Grafana y, desde el 29-11-2026, exportación incremental del registro de auditoría a SIEM.
+    evidencia: [docs/OBSERVABILIDAD.md, app/services/auditoria_siem.py]
+  autenticacion-segura:
+    estado: cubierto
+    nota: MFA por política, passkeys, SSO SAML/OIDC, bloqueo por intentos.
+    evidencia: [app/api/v1/routers/auth_mfa.py, docs/seguridad/politicas_de_cuenta.md]
+  informacion-autenticacion:
+    estado: cubierto
+    nota: Política de contraseñas y caducidad por empresa; secretos con fuerza mínima en producción.
+    evidencia: [docs/seguridad/politicas_de_cuenta.md, app/core/config.py]
+  accesos-privilegiados:
+    estado: parcial
+    nota: Capacidades mínimas por rol y registro de cada acción del superadmin (29-11-2026); falta la elevación temporal (JIT).
+    evidencia: [app/core/capacidades.py, app/services/accion_superadmin.py]
+  utilidades-privilegiadas:
+    estado: implementado
+    nota: Las peticiones que modifican del superadmin quedan en la auditoría aunque el servicio no las audite.
+    evidencia: [app/services/accion_superadmin.py, app/core/deps.py]
+  revision-periodica-accesos:
+    estado: cubierto
+    nota: Campañas de recertificación de accesos con evidencia y medida automática.
+    evidencia: [app/models/seguridad_de_cuentas.py, README.md]
+  gestion-identidades:
+    estado: cubierto
+    nota: Usuarios por empresa, SSO y SCIM; altas y bajas auditadas.
+    evidencia: [app/api/v1/endpoints/scim.py, docs/seguridad/entrada_y_salida.md]
+  alta-modificacion-accesos:
+    estado: cubierto
+    nota: Altas y cambios de rol auditados; aprovisionamiento por SCIM.
+    evidencia: [app/api/v1/endpoints/scim.py, docs/seguridad/entrada_y_salida.md]
+  baja-accesos:
+    estado: cubierto
+    nota: Baja que revoca sesiones y credenciales delegadas; externos con caducidad.
+    evidencia: [docs/seguridad/entrada_y_salida.md, app/core/deps.py]
+  restriccion-acceso-informacion:
+    estado: cubierto
+    nota: Aislamiento por empresa (filtro y RLS), capacidades por ruta y ABAC.
+    evidencia: [docs/seguridad/empresa_obligatoria.md, docs/seguridad/guardas_por_capacidad.md, app/core/abac_enforce.py]
+  segregacion-funciones:
+    estado: cubierto
+    nota: Matriz SoD con bloqueo y registro de infracciones; SoD propia de Certificaciones.
+    evidencia: [app/services/grc_sod.py, docs/CERTIFICACIONES.md]
+  separacion-entornos:
+    estado: cubierto
+    nota: Configuración que se niega a arrancar en producción con secretos de desarrollo.
+    evidencia: [app/core/comprobacion_de_produccion.py, app/core/config.py]
+  gestion-cambios:
+    estado: implementado
+    nota: Proceso de versión manual con revisión independiente, SBOM, análisis y etiqueta firmada (CAB para los clientes).
+    evidencia: [scripts/release.py, docs/seguridad/ciclo_de_desarrollo_seguro.md, docs/DESPLIEGUE.md]
+  aprobacion-independiente-paso-produccion:
+    estado: implementado
+    nota: Sin revisión aprobada de otra persona (comprobada con git log) no hay etiqueta de versión.
+    evidencia: [scripts/release.py, versiones/revisiones/LEEME.md]
+  pruebas-cambios:
+    estado: parcial
+    nota: Prueba general manual antes de subir; la revisión de versión la declara. Sin evidencia automática por versión.
+    evidencia: [docs/seguridad/ciclo_de_desarrollo_seguro.md]
+  revision-codigo-seguridad:
+    estado: implementado
+    nota: Revisión por versión (no por commit) registrada y firmada.
+    evidencia: [scripts/release.py]
+  independencia-probadores:
+    estado: implementado
+    nota: Quien revisa no puede ser autor, coautor ni quien confirmó commits de la versión.
+    evidencia: [scripts/release.py]
+  sbom-y-versiones-firmadas:
+    estado: implementado
+    nota: SBOM CycloneDX JSON de backend y frontend por versión, manifiesto SHA-256 y etiqueta firmada.
+    evidencia: [scripts/release.py, requirements-release.txt]
+  integridad-artefactos-desarrollo:
+    estado: implementado
+    nota: Manifiesto con SHA-256 de cada artefacto cuya huella va en la etiqueta firmada; release verificar.
+    evidencia: [scripts/release.py]
+  ciclo-desarrollo-seguro:
+    estado: implementado
+    nota: Ciclo documentado (62443-4-1 SM a SG, ISO A.8.25-A.8.32, cambios SOX por versión).
+    evidencia: [docs/seguridad/ciclo_de_desarrollo_seguro.md]
+  alcance-proceso-desarrollo-seguro:
+    estado: implementado
+    nota: Alcance del proceso (SaaS e instalado) y responsabilidades.
+    evidencia: [docs/seguridad/ciclo_de_desarrollo_seguro.md]
+  gestion-vulnerabilidades-tecnicas:
+    estado: implementado
+    nota: pip-audit y npm audit obligatorios por versión; vulnerabilidades de la CMDB para la infraestructura.
+    evidencia: [scripts/release.py, docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md]
+  recepcion-notificaciones-vulnerabilidades:
+    estado: implementado
+    nota: Política de divulgación y canal de notificación.
+    evidencia: [SECURITY.md]
+  divulgacion-vulnerabilidades:
+    estado: implementado
+    nota: Divulgación coordinada y aviso a los administradores de cada empresa cliente desde la plataforma.
+    evidencia: [SECURITY.md, docs/seguridad/avisos_de_seguridad.md, app/services/certificaciones/contecflow_proveedor.py]
+  comunicacion-destinatarios-servicio:
+    estado: implementado
+    nota: Aviso de seguridad a los administradores de todas las empresas (superadmin, auditado).
+    evidencia: [app/services/certificaciones/contecflow_proveedor.py]
+  actualizaciones-seguridad-producto:
+    estado: parcial
+    nota: Versiones firmadas con manifiesto; falta la distribución firmada automática al instalado en cliente.
+    evidencia: [scripts/release.py, docs/DESPLIEGUE.md]
+  guias-seguridad-producto:
+    estado: cubierto
+    nota: Guía de despliegue, configuración y seguridad para quien instala y opera.
+    evidencia: [docs/DESPLIEGUE.md, docs/CONFIGURACION.md, docs/seguridad/rutas_anonimas.md]
+  pruebas-seguridad:
+    estado: parcial
+    nota: Tests de aislamiento, rutas anónimas y guardas; SAST informativo por versión. Sin DAST.
+    evidencia: [scripts/audit_tenant_isolation.py, scripts/release.py]
+  codificacion-segura:
+    estado: parcial
+    nota: Reglas ruff, errores con código, sin eval; SAST (ruff S) informativo por versión.
+    evidencia: [ruff.toml, scripts/release.py]
+  copias-seguridad:
+    estado: cubierto
+    nota: Copias con verificación SHA-256 y restauración comprobada antes de restaurar.
+    evidencia: [scripts/copia_local.py, scripts/backup.sh, scripts/restore.sh]
+  preparacion-tic-continuidad:
+    estado: parcial
+    nota: Copias y despliegue reproducible; falta la prueba de recuperación ante desastres registrada.
+    evidencia: [docs/DESPLIEGUE.md]
+  uso-criptografia:
+    estado: parcial
+    nota: Secretos cifrados y rotación de clave; TLS en el proxy. Falta el cifrado en reposo demostrable de base y ficheros.
+    evidencia: [app/core/encryption.py, scripts/rotar_secret_key.py]
+  proteccion-claves-firma:
+    estado: parcial
+    nota: Firmantes permitidos de versiones (SSH) y claves de la cadena derivadas de SECRET_KEY; sin KMS/HSM.
+    evidencia: [versiones/firmantes_permitidos, app/db/cadena_auditoria.py]
+  borrado-informacion:
+    estado: cubierto
+    nota: Retención por tipo con purga y bloqueo legal.
+    evidencia: [app/services/retencion.py, app/db/bloqueo_legal.py]
+  proteccion-registros:
+    estado: cubierto
+    nota: Retención, bloqueo legal y cadena de auditoría.
+    evidencia: [app/services/retencion.py, app/db/bloqueo_legal.py]
+  privacidad-datos-personales:
+    estado: cubierto
+    nota: Copia y supresión RGPD por módulo; minimización en exportaciones.
+    evidencia: [app/services/certificaciones/rgpd.py, app/services/retencion.py]
+  inventario-activos:
+    estado: cubierto
+    nota: CMDB con elementos y relaciones (medida automática).
+    evidencia: [docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md]
+  preparacion-gestion-incidentes:
+    estado: cubierto
+    nota: Service Desk con SLA y módulo NIS2.
+    evidencia: [docs/SERVICE_DESK.md, app/services/certificaciones/nis2.py]
+  notificacion-incidentes-significativos:
+    estado: cubierto
+    nota: Relojes NIS2 de 24 h, 72 h y 1 mes con plantillas y registro.
+    evidencia: [app/services/certificaciones/nis2.py]
+  alerta-temprana-24h:
+    estado: cubierto
+    nota: Reloj de alerta temprana con avisos.
+    evidencia: [app/services/certificaciones/nis2.py]
+  notificacion-incidente-72h:
+    estado: cubierto
+    nota: Reloj de notificación con avisos.
+    evidencia: [app/services/certificaciones/nis2.py]
+  informe-final-incidente:
+    estado: cubierto
+    nota: Reloj del informe final.
+    evidencia: [app/services/certificaciones/nis2.py]
+  seguridad-proveedores:
+    estado: cubierto
+    nota: Evaluación de proveedores críticos y riesgos de proveedor.
+    evidencia: [app/services/certificaciones/proveedores.py, docs/PROVEEDORES_Y_EXTERNALIZACION.md]
+  cadena-suministro-tic:
+    estado: implementado
+    nota: SBOM por versión y análisis de dependencias; evaluación de proveedores.
+    evidencia: [scripts/release.py, app/services/certificaciones/proveedores.py]
+  informacion-documentada:
+    estado: cubierto
+    nota: Documentos con versiones y flujo de aprobación obligatorio.
+    evidencia: [docs/CERTIFICACIONES.md]
+  tratamiento-riesgos-declaracion-aplicabilidad:
+    estado: cubierto
+    nota: Este programa y su declaración de aplicabilidad.
+    evidencia: [app/services/certificaciones/programas.py]
+  auditoria-interna:
+    estado: cubierto
+    nota: Auditorías, hallazgos y CAPA del módulo de Certificaciones.
+    evidencia: [app/services/certificaciones/auditorias.py]
+  no-conformidades-acciones-correctivas:
+    estado: cubierto
+    nota: CAPA como tareas con verificación de eficacia y SoD.
+    evidencia: [app/services/certificaciones/auditorias.py]
+  cierre-periodos-contables:
+    estado: parcial
+    nota: Periodos cerrados en el reconocimiento de ingresos; imputaciones, gastos y facturación sin cierre.
+    evidencia: [app/services/revenue_service.py]
+  prevencion-fuga-datos:
+    estado: parcial
+    nota: Detección y bloqueo de datos personales hacia la IA; sin DLP general.
+    evidencia: [app/services/ai_governance.py]
+  segmentacion-redes:
+    estado: parcial
+    nota: Redes separadas en docker-compose; sin zonas y conductos en la CMDB.
+    evidencia: [docker-compose.yml]
+
+# Carencias del producto frente a la matriz (lista de partida de §5). estado: cubierta | implementada |
+# pendiente. Las pendientes se crean como tareas del proyecto del programa con su descripción.
+carencias:
+- clave: revision-accesos
+  titulo: Campañas periódicas de revisión de accesos con evidencia
+  estado: cubierta
+  controles: [revision-periodica-accesos]
+  descripcion: Recertificación de accesos con campañas, cierre y medida automática (recertificacion_accesos).
+- clave: pam-registro-superadmin
+  titulo: Registro de lo que hace el superadmin
+  estado: implementada
+  controles: [accesos-privilegiados, utilidades-privilegiadas]
+  descripcion: Cada petición que modifica del superadmin queda en la auditoría (SUPERADMIN_ACTION), aunque falle.
+- clave: pam-elevacion-temporal
+  titulo: Acceso privilegiado con elevación temporal (JIT)
+  estado: pendiente
+  tamano: grande
+  controles: [accesos-privilegiados, utilidades-privilegiadas]
+  descripcion: >-
+    Que nadie tenga privilegios de administración permanentes: solicitud con motivo, aprobación de otra
+    persona, ventana de tiempo, caducidad automática y registro de lo hecho durante la elevación (incluidas
+    las lecturas). Afecta a capacidades, sesiones y auditoría; necesita modelo y migración propios.
+- clave: nis2-incidentes
+  titulo: Flujo de incidentes NIS2 con plazos y notificación
+  estado: cubierta
+  controles: [alerta-temprana-24h, notificacion-incidente-72h, informe-final-incidente]
+  descripcion: Módulo NIS2 de Certificaciones (relojes, plantillas, comunicaciones).
+- clave: clasificacion-informacion
+  titulo: Clasificación de la información y protección de información de prototipos
+  estado: pendiente
+  tamano: grande
+  controles: [clasificacion-informacion, etiquetado-informacion]
+  descripcion: >-
+    Niveles de clasificación por empresa (p. ej. pública, interna, confidencial, estrictamente confidencial,
+    prototipo) en documentos, proyectos, tickets y ficheros; marcas en vistas y exportaciones; reglas de
+    acceso y de compartición por nivel (ABAC) y registro de accesos a lo clasificado como prototipo (TISAX).
+- clave: cifrado-claves
+  titulo: Gestión de claves y cifrado en reposo demostrable
+  estado: pendiente
+  tamano: grande
+  controles: [uso-criptografia, proteccion-claves-firma]
+  descripcion: >-
+    Hoy se cifran los secretos guardados y hay rotación de SECRET_KEY. Falta: cifrado en reposo de la base y
+    del almacenamiento S3 con evidencia (configuración verificable y medida automática), claves en KMS/HSM
+    con rotación registrada e inventario de claves (para qué, quién, caducidad).
+- clave: siem
+  titulo: Exportación de registros a un SIEM
+  estado: implementada
+  controles: [registro-eventos, monitorizacion]
+  descripcion: GET /api/v1/enterprise/audit-log/siem en ECS NDJSON o CEF, incremental por seq y auditada.
+- clave: cierre-periodos
+  titulo: Cierre de periodos financieros sin modificación posterior
+  estado: pendiente
+  tamano: grande
+  controles: [cierre-periodos-contables, controles-aplicacion]
+  descripcion: >-
+    Existe en el reconocimiento de ingresos. Falta un cierre de periodo común (imputaciones, gastos,
+    facturación, presupuestos) con bloqueo de escritura, reapertura con aprobación de otra persona y
+    auditoría, y su medida automática para SOX/SOC 1.
+- clave: vulnerabilidades-aviso
+  titulo: Gestión de vulnerabilidades del producto y aviso a clientes
+  estado: implementada
+  controles: [gestion-vulnerabilidades-tecnicas, divulgacion-vulnerabilidades, comunicacion-destinatarios-servicio]
+  descripcion: >-
+    pip-audit y npm audit obligatorios por versión (bloquean salvo riesgo aceptado con motivo), SECURITY.md,
+    registro de avisos y aviso a los administradores de todas las empresas desde la plataforma.
+- clave: avisos-npm-abiertos
+  titulo: Revisar los avisos de npm abiertos y cerrar o aceptar cada uno
+  estado: pendiente
+  tamano: pequena
+  controles: [gestion-vulnerabilidades-tecnicas]
+  descripcion: >-
+    La propuesta medía 7 avisos de npm sin revisar. Revisarlos con `npm audit` en frontend/, actualizar lo
+    que tenga arreglo y documentar la aceptación del resto (la próxima versión lo exige).
+- clave: zonas-conductos
+  titulo: Zonas y conductos en la CMDB (IEC 62443-3-2)
+  estado: pendiente
+  tamano: grande
+  controles: [segmentacion-redes, seguridad-redes]
+  descripcion: >-
+    Modelar zonas y conductos en la CMDB (elementos por zona, conductos entre zonas con su protocolo, SL
+    objetivo y alcanzado) y enlazarlos con las zonas del alcance de los programas; diagrama y evidencia.
+- clave: desarrollo-seguro
+  titulo: Revisión independiente por versión, SBOM y versiones firmadas
+  estado: implementada
+  controles: [aprobacion-independiente-paso-produccion, sbom-y-versiones-firmadas, integridad-artefactos-desarrollo]
+  descripcion: setup.bat/setup.sh release y make release (scripts/release.py), sin hooks ni CI.
+- clave: modelado-amenazas
+  titulo: Modelado de amenazas y revisión de diseño de seguridad del producto
+  estado: pendiente
+  tamano: grande
+  controles: [modelado-amenazas, revision-diseno-seguridad, contexto-seguridad-producto]
+  descripcion: >-
+    Documento de contexto de seguridad del producto (uso previsto, entorno SaaS e instalado), modelo de
+    amenazas por módulo con mitigaciones y revisión de diseño en los cambios grandes (62443-4-1 SR y SD).
+- clave: pruebas-intrusion
+  titulo: Pruebas de intrusión anuales por un tercero
+  estado: pendiente
+  tamano: grande
+  controles: [pruebas-intrusion, pruebas-seguridad]
+  descripcion: Contratar una prueba de intrusión anual (SaaS y paquete instalado) y gestionar sus hallazgos como CAPA.
+- clave: recuperacion-desastres
+  titulo: Prueba de recuperación ante desastres registrada
+  estado: pendiente
+  tamano: pequena
+  controles: [preparacion-tic-continuidad, copias-seguridad]
+  descripcion: Restaurar una copia en un entorno limpio una vez al año, medir RTO/RPO y guardar el acta como evidencia.

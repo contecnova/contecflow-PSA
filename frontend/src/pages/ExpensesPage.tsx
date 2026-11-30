@@ -18,7 +18,7 @@ import { expensesApi, gastosApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { sanitizeUrl } from '../utils/security'
 import type { FiltrosDeGastos, GastoConPoliticas } from '../services/api/gastos'
-import { AvisoDeConfiguracion, Button, Modal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { AvisoDeConfiguracion, Button, Modal, PieDeModal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -239,10 +239,10 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
   const id = (k: string) => `${idCampo}-${k}`
 
   return (
-    <Modal open title={isEdit ? t('expenses.editar_gasto') : t('expenses.new_expense')} onClose={onClose} width={580}>
+    <Modal open title={isEdit ? t('expenses.editar_gasto') : t('expenses.new_expense')} onClose={onClose}>
       {!isEdit && (
         <div className="exp-ocr">
-          <span className="exp-ocr__icono" aria-hidden><ScanLine size={22} /></span>
+          <span className="exp-ocr__icono" aria-hidden><ScanLine size={20} /></span>
           <div className="exp-ocr__texto">
             <div className="exp-ocr__titulo">{t('expenses.escanear_recibo_con_ia')}</div>
             <div className="u-text2-xs">{t('expenses.sube_una_foto_o_pdf_y_el')}</div>
@@ -272,7 +272,7 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
                 e.target.value = ''
               }
             }} />
-            <Button variant="secondary" icon={<Paperclip size={14} />} loading={ocrLoading} onClick={() => ficheroOcr.current?.click()}>
+            <Button variant="secondary" icon={<Paperclip />} loading={ocrLoading} onClick={() => ficheroOcr.current?.click()}>
               {ocrLoading ? t('expenses.analizando') : t('expenses.subir_recibo')}
             </Button>
           </div>
@@ -348,7 +348,7 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
           {msg('notes')}
         </div>
         <div className="exp-nota">{t('gas.justificantes_en_el_detalle')}</div>
-        <div className="exp-pie">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('expenses.cancelar')}</Button>
           <Button onClick={() => {
             const { km, attendees, ...resto } = form
@@ -358,7 +358,7 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
             disabled={isPending || !form.description || (!form.amount && !form.km) || !form.expense_date} loading={isPending}>
             {isPending ? t('expenses.guardando') : isEdit ? t('expenses.guardar_cambios') : t('expenses.crear_gasto')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -381,11 +381,11 @@ function ReviewModal({ expense, onClose }: { expense: Expense; onClose: () => vo
     onError: (e: unknown) => toast.error(extractErr(e, t('expenses.error_revisar'))),
   })
   return (
-    <Modal open title={t('expenses.revisar_gasto', { code: expense.code ?? '' })} onClose={onClose} width={480}>
+    <Modal open title={t('expenses.revisar_gasto', { code: expense.code ?? '' })} onClose={onClose} size="sm">
       <div className="exp-revision">
         <div className="exp-revision__titulo">{expense.description}</div>
         <div className="exp-revision__datos">
-          <span className="exp-dato"><User size={13} aria-hidden /> {expense.user_name}</span>
+          <span className="exp-dato"><User size={14} aria-hidden /> {expense.user_name}</span>
           <span><CatBadge cat={expense.category || ''} /></span>
           <span className="exp-revision__importe">{fmt(expense.amount, expense.currency)}</span>
         </div>
@@ -399,13 +399,13 @@ function ReviewModal({ expense, onClose }: { expense: Expense; onClose: () => vo
       <div className="u-mb-16 ds-field">
         <Input label={t('expenses.motivo_de_rechazo_si_aplica')} id={`${idCampo}-motivo`} value={reason} onChange={e => setReason(e.target.value)} placeholder={t('expenses.motivo_de_rechazo')} />
       </div>
-      <div className="u-actions-10">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('expenses.cancelar')}</Button>
-        <Button variant="danger" icon={<XCircle size={14} />} onClick={() => mutate({ approved: false, rejection_reason: reason })} disabled={isPending || !reason}>
+        <Button variant="danger" icon={<XCircle />} onClick={() => mutate({ approved: false, rejection_reason: reason })} disabled={isPending || !reason}>
           {t('expenses.rechazar')}</Button>
-        <Button icon={<CheckCircle2 size={14} />} onClick={() => mutate({ approved: true })} disabled={isPending}>
+        <Button icon={<CheckCircle2 />} onClick={() => mutate({ approved: true })} disabled={isPending}>
           {t('expenses.approve')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -457,8 +457,8 @@ function MyExpenses({ showCreate, setShowCreate }: { showCreate: boolean; setSho
   return (
     <div>
       <div className="ds-grid-stats exp-kpis">
-        <KpiCard icon={<Receipt size={16} />} label={t('expenses.total')} value={totales.data ? fmt(totales.data.total_amount) : '—'} />
-        <KpiCard icon={<Clock size={16} />} label={t('expenses.pendientes_kpi')} value={totales.data ? pendientes : '—'} warning={pendientes > 0} />
+        <KpiCard icon={<Receipt />} label={t('expenses.total')} value={totales.data ? fmt(totales.data.total_amount) : '—'} />
+        <KpiCard icon={<Clock />} label={t('expenses.pendientes_kpi')} value={totales.data ? pendientes : '—'} warning={pendientes > 0} />
       </div>
       <div className="exp-filtros">
         <div className="exp-busqueda"><Buscador value={search} onChange={lista.conFiltro(setSearch)} placeholder={t('expenses.buscar_codigo_o_descripcion')} /></div>
@@ -480,9 +480,9 @@ function MyExpenses({ showCreate, setShowCreate }: { showCreate: boolean; setSho
         <div role="alert" className="u-danger">{extractErr(q.error, t('expenses.error_cargar'))}</div>
       ) : expenses.length === 0 ? (
         hasFilter
-          ? <EmptyState icon={<Search size={28} />} title={t('expenses.sin_resultados')} description={t('expenses.ningun_gasto_coincide')} />
-          : <EmptyState icon={<Receipt size={28} />} title={t('expenses.sin_gastos')} description={t('expenses.crea_primer_gasto')}
-              action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('expenses.nuevo_gasto')}</Button>} />
+          ? <EmptyState icon={<Search />} title={t('expenses.sin_resultados')} description={t('expenses.ningun_gasto_coincide')} />
+          : <EmptyState icon={<Receipt />} title={t('expenses.sin_gastos')} description={t('expenses.crea_primer_gasto')}
+              action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('expenses.nuevo_gasto')}</Button>} />
       ) : (
         <>
           <div className="ds-card exp-tabla" role="table" aria-label={t('expenses.tab_mis')}>
@@ -491,18 +491,18 @@ function MyExpenses({ showCreate, setShowCreate }: { showCreate: boolean; setSho
               <ExpenseRow key={e.id} expense={e} isManager={false} onAction={(exp) => (
                 <div className="exp-acciones">
                   {exp.status === 'draft' && <>
-                    <IconButton variante="caja" onClick={() => setEditing(exp)} ariaLabel={t('expenses.editar_gasto')}><Pencil size={14} aria-hidden /></IconButton>
-                    <Button size="xs" variant="secondary" icon={<Send size={12} />} onClick={() => setConfirmando(exp)} title={t('expenses.enviar_gasto')}
+                    <IconButton variante="caja" onClick={() => setEditing(exp)} ariaLabel={t('expenses.editar_gasto')}><Pencil aria-hidden /></IconButton>
+                    <Button size="sm" variant="secondary" icon={<Send />} onClick={() => setConfirmando(exp)} title={t('expenses.enviar_gasto')}
                       disabled={saving}>{t('expenses.enviar')}</Button>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('expenses.eliminar_gasto')}
-                      onClick={() => openConfirmGlobal({ message: t('expenses.eliminar_confirmar'), onConfirm: () => del(exp.id), danger: true })}><Trash2 size={14} aria-hidden /></IconButton>
+                      onClick={() => openConfirmGlobal({ message: t('expenses.eliminar_confirmar'), onConfirm: () => del(exp.id), danger: true })}><Trash2 aria-hidden /></IconButton>
                   </>}
                   {exp.status === 'submitted' && (
-                    <Button size="xs" variant="secondary" icon={<Undo2 size={12} />} onClick={() => recall(exp.id)} title={t('expenses.retirar_gasto')}>
+                    <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => recall(exp.id)} title={t('expenses.retirar_gasto')}>
                       {t('expenses.retirar')}</Button>
                   )}
                   {exp.status === 'rejected' && (
-                    <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditing(exp)}
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(exp)}
                       title={t('expenses.editar_rechazado')}>{t('expenses.editar')}</Button>
                   )}
                 </div>
@@ -571,8 +571,8 @@ function PendingApproval() {
         <div role="alert" className="u-danger">{extractErr(q.error, t('expenses.error_cargar'))}</div>
       ) : expenses.length === 0 ? (
         hasFilter
-          ? <EmptyState icon={<Search size={28} />} title={t('expenses.sin_resultados')} description={t('expenses.ningun_pendiente_coincide')} />
-          : <EmptyState icon={<CheckCircle2 size={28} />} title={t('expenses.sin_pendientes')} description={t('expenses.no_hay_pendientes_texto')} />
+          ? <EmptyState icon={<Search />} title={t('expenses.sin_resultados')} description={t('expenses.ningun_pendiente_coincide')} />
+          : <EmptyState icon={<CheckCircle2 />} title={t('expenses.sin_pendientes')} description={t('expenses.no_hay_pendientes_texto')} />
       ) : (
         <>
           <div className="ds-card exp-tabla" role="table" aria-label={t('expenses.tab_pendientes')}>
@@ -580,7 +580,7 @@ function PendingApproval() {
             {expenses.map(e => (
               <ExpenseRow key={e.id} expense={e} isManager onAction={(exp) => (
                 <div className="exp-acciones">
-                  <Button size="xs" onClick={() => setReviewing(exp)}>{t('expenses.revisar')}</Button>
+                  <Button size="sm" onClick={() => setReviewing(exp)}>{t('expenses.revisar')}</Button>
                 </div>
               )} />
             ))}
@@ -640,10 +640,10 @@ function TeamExpenses() {
       </div>
 
       <div className="ds-grid-stats exp-kpis-equipo">
-        <KpiCard icon={<Receipt size={16} />} label={t('expenses.total_gastos')} value={fmt(total)} />
-        <KpiCard icon={<FileText size={16} />} label={t('expenses.billable')} value={fmt(billable)} accent />
-        <KpiCard icon={<Lock size={16} />} label={t('expenses.no_facturable')} value={fmt(total - billable)} />
-        <KpiCard icon={<FileSpreadsheet size={16} />} label={t('expenses.n_gastos')} value={q.data?.total ?? 0} />
+        <KpiCard icon={<Receipt />} label={t('expenses.total_gastos')} value={fmt(total)} />
+        <KpiCard icon={<FileText />} label={t('expenses.billable')} value={fmt(billable)} accent />
+        <KpiCard icon={<Lock />} label={t('expenses.no_facturable')} value={fmt(total - billable)} />
+        <KpiCard icon={<FileSpreadsheet />} label={t('expenses.n_gastos')} value={q.data?.total ?? 0} />
       </div>
 
       {catChartData.length > 0 && (
@@ -685,7 +685,7 @@ function TeamExpenses() {
       {q.isLoading ? <Spinner /> : q.isError ? (
         <div role="alert" className="u-danger">{extractErr(q.error, t('expenses.error_cargar'))}</div>
       ) : expenses.length === 0 ? (
-        <EmptyState icon={<Users size={28} />} title={t('expenses.sin_gastos_del_equipo')} description={t('expenses.sin_gastos_filtros')} />
+        <EmptyState icon={<Users />} title={t('expenses.sin_gastos_del_equipo')} description={t('expenses.sin_gastos_filtros')} />
       ) : (
         <>
           <div className="ds-card exp-tabla" role="table" aria-label={t('expenses.tab_equipo')}>
@@ -694,7 +694,7 @@ function TeamExpenses() {
               <ExpenseRow key={e.id} expense={e} isManager onAction={(exp) => (
                 <div>
                   {exp.status === 'approved' && (
-                    <Button size="xs" variant="secondary" icon={<Wallet size={12} />} onClick={() => reimburse(exp.id)}>{t('expenses.reembolsar')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Wallet />} onClick={() => reimburse(exp.id)}>{t('expenses.reembolsar')}</Button>
                   )}
                 </div>
               )} />
@@ -727,13 +727,13 @@ export default function ExpensesPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<Receipt size={18} />}
+        icon={<Receipt />}
         title={t('nav.expenses')}
         subtitle={t('expenses.subtitle')}
         showListExport={false}
         actions={<>
           <AvisoDeConfiguracion seccion="policies" variante="enlace" texto={t('gas.politicas_de_gasto')} />
-          <Button variant="secondary" icon={<FileSpreadsheet size={14} />}
+          <Button variant="secondary" icon={<FileSpreadsheet />}
             onClick={async () => {
               // Por el cliente (refresco de sesión y errores); antes abría la URL en otra pestaña.
               try {
@@ -746,7 +746,7 @@ export default function ExpensesPage(): JSX.Element {
             }}>
             {t('expenses.exportar_excel')}
           </Button>
-          <Button icon={<Plus size={14} />} onClick={() => { setTab('my'); setCreando(true) }}>{t('expenses.nuevo_gasto')}</Button>
+          <Button icon={<Plus />} onClick={() => { setTab('my'); setCreando(true) }}>{t('expenses.nuevo_gasto')}</Button>
         </>}
       />
       {TABS.length > 1 && <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={t('nav.expenses')} className="exp-tabs" />}

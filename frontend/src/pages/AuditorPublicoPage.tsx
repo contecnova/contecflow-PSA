@@ -27,12 +27,12 @@ export default function AuditorPublicoPage(): JSX.Element {
   const paquete = useMutation({ mutationFn: () => certPublicoApi.paquete(token),
     onSuccess: d => descargarJson(`${data?.programa.codigo ?? 'programa'}-paquete-auditor.json`, d) })
   if (isLoading) return <Spinner />
-  if (isError || !data) return <EmptyState icon={<ShieldCheck size={28} />} title={t('cert.auditor_enlace_no_valido')}
+  if (isError || !data) return <EmptyState icon={<ShieldCheck />} title={t('cert.auditor_enlace_no_valido')}
     description={t('cert.auditor_enlace_no_valido_desc')} />
   return (
     <Page icon={<ShieldCheck size={18} />} title={`${data.programa.codigo} · ${data.programa.nombre}`}
       subtitle={t('cert.auditor_subtitulo', { auditor: data.acceso.auditor ?? '', hasta: fmtDateTime(data.acceso.hasta) })}
-      rightActions={<Button icon={<FileDown size={14} />} loading={paquete.isPending} onClick={() => paquete.mutate()}>{t('cert.paquete')}</Button>}>
+      rightActions={<Button icon={<FileDown />} loading={paquete.isPending} onClick={() => paquete.mutate()}>{t('cert.paquete')}</Button>}>
       <Card><p className="cert-apagado">{t('cert.auditor_aviso_registro')}</p></Card>
       <Tabs ariaLabel={t('cert.auditor_vista')} active={tab} onChange={id => setTab(id as Pestana)} items={[
         { id: 'aplicabilidad', label: t('cert.tab_aplicabilidad') },

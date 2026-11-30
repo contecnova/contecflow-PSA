@@ -53,6 +53,10 @@ def _resolve_org_id(current_user: User, override: Optional[str], db: Session) ->
     is_superadmin = bool(getattr(current_user, "is_superadmin", False))
     if not is_superadmin and override != user_org:
         raise error_http(403, "sin_permiso")
+    if is_superadmin and override != user_org:
+        # 30-11-2026 (multitenant.md §5.1): el superadmin ve los datos de la empresa ELEGIDA;
+        # para otra, la elige (con motivo) en vez de pasarla por parámetro.
+        raise error_http(409, "empresa_requerida", detail="Elige esa empresa para ver sus datos")
     # Validar que la organización existe para evitar enumeración de IDs.
     # `Organization` vive en `app.models.mfa`, no en `enterprise`. Con la ruta
     # mal, esta comprobacion —que existe para evitar enumeracion de IDs—
@@ -174,5 +178,9 @@ def predictive_trigger_retrain(
         from app.services.predictive_retraining_service import evaluar_y_reentrenar_organizacion_y_confirmar
         result = evaluar_y_reentrenar_organizacion_y_confirmar(db, getattr(current_user, "organization_id", None))
         return APIResponse.ok(data=result)
-    result = run_periodic_evaluation_and_retraining(db)
+    # 30-11-2026 (multitenant.md §5.1): el superadmin llega con una empresa elegida; el ciclo
+    # de TODAS las empresas es una acción de plataforma y corre fuera de esa empresa.
+    from app.services.acceso_de_superadmin import modo_plataforma
+    with modo_plataforma(db):
+        result = run_periodic_evaluation_and_retraining(db)
     return APIResponse.ok(data=result)

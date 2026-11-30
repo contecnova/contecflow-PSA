@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom'
 import { LangContext, TextosDeInterfazDelPortal, useLang, useEtiquetaEstado } from './portal-client/portalClientContext'
 import { idiomaInicialDelPortal } from '../i18n/portalTranslations'
 import { fmtDate, fijarIdiomaDeFormato } from '../utils/helpers'
-import { EmptyState } from '../components/ui'
+import { EmptyState, Cargando } from '../components/ui'
 import { Flag, Package } from 'lucide-react'
 import { apiPublica } from '../services/api/clienteBase'
 import './PortalPublicViewPage.css'
@@ -54,16 +54,14 @@ function VistaPublica(): JSX.Element {
 
   if (isLoading) {
     return (
-      <div className="ppv-grid">
-        {t('portal_public.loading')}
-      </div>
+      <Cargando texto={t('portal_public.loading')} />
     )
   }
 
   if (error || !data) {
     return (
       <div className="ppv-grid">
-        <div className="ppv-card">
+        <div className="ds-card ppv-card">
           <h1 className="ppv-title">{t('portal_public.invalid_link_title')}</h1>
           <p className="u-text2">{t('portal_public.invalid_link_message')}</p>
         </div>
@@ -85,10 +83,10 @@ function VistaPublica(): JSX.Element {
         </div>
 
         <div className="ppv-grid-2">
-          <div className="ppv-card-3">
+          <div className="ds-card">
             <div className="ppv-text-lg-strong">{t('portal_public.milestones')}</div>
             {milestones.length === 0 ? (
-              <EmptyState icon={<Flag size={28} />} title={t('portal_public.no_milestones')} />
+              <EmptyState icon={<Flag />} title={t('portal_public.no_milestones')} />
             ) : (
               milestones.map(m => (
                 <div className="ppv-row" key={m.id}>
@@ -99,10 +97,10 @@ function VistaPublica(): JSX.Element {
             )}
           </div>
 
-          <div className="ppv-card-3">
+          <div className="ds-card">
             <div className="ppv-text-lg-strong">{t('portal_public.deliverables')}</div>
             {deliverables.length === 0 ? (
-              <EmptyState icon={<Package size={28} />} title={t('portal_public.no_deliverables')} />
+              <EmptyState icon={<Package />} title={t('portal_public.no_deliverables')} />
             ) : (
               deliverables.map(d => (
                 <div className="ppv-row" key={d.id}>

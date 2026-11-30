@@ -79,7 +79,7 @@ Fecha: 2026-11-23 · Alcance: 82 páginas raíz de `frontend/src/pages` de la F 
 | `PortalPublicViewPage.tsx` | /portal/view/:token | Vista pública del estado de un proyecto por enlace con token (sin sesión). | GET /portal/view/${token} | completa; TODO de tipado (ya en B9) → ✅ cerrado 23-11-2026 |
 | `PortfolioPage.tsx` | /portfolio | PortfolioPage — Gestión de carteras de proyectos | projectsApi, portfolioApi | completa |
 | `PredictionsPage.tsx` | /predictions | PredictionsPage — Inteligencia predictiva. | — | completa |
-| `PreguntarALaEmpresaPage.tsx` | /ask-company | Preguntar a la empresa — analítica conversacional con contecintelligence (revisión 2026-11). | conectoresApi | completa |
+| `PreguntarALaEmpresaPage.tsx` | /ask-company | Preguntar a la empresa — analítica conversacional con conector externo de analítica (retirado) (revisión 2026-11). | conectoresApi | completa |
 | `ProfitabilityPage.tsx` | /profitability | ProfitabilityPage — rentabilidad por proyecto (/profitability). | profitabilityApi | completa |
 | `ProjectDetailPage.tsx` | /projects/:id | Ficha de proyecto con pestañas (resumen, Gantt, sprints, hitos, RACI, UAT, riesgos). | projectsApi, plantillasApi | completa |
 | `ProjectPermissionsPage.tsx` | /settings/project-permissions | ProjectPermissionsPage — permisos de acceso por proyecto (/project-permissions). | permissionsApi, projectsApi, usersApi | colisión `['users']` (M5) → ✅ arreglado 23-11-2026 |
@@ -216,7 +216,7 @@ Fecha: 2026-11-23 · Alcance: 82 páginas raíz de `frontend/src/pages` de la F 
 | `service-desk/WorkflowDesignerPage.tsx` | /sd/workflow-designer | WorkflowDesignerPage — diseñador visual de workflows para Service Desk. | sdWorkflowDesignerApi | cancelar ejecución sin `onError` (M1); errores crudos (M2) → ✅ arreglado 23-11-2026 |
 | `service-desk/sdUtils.tsx` | dentro de service-desk/* y components/servicedesk/* | Shared constants, styles, and tiny presentational components | — | completa |
 | `settings-sections/MarcaSection.tsx` | /settings/branding | Marca de la empresa en los documentos (revisión 2026-11). | settingsApi | completa |
-| `settings-sections/PuestaEnMarchaSection.tsx` | /settings/setup | Puesta en marcha de la empresa (revisión 2026-11, lo que contecmind tenía). | settingsApi | completa |
+| `settings-sections/PuestaEnMarchaSection.tsx` | /settings/setup | Puesta en marcha de la empresa (revisión 2026-11, lo que gestor documental externo (retirado) tenía). | settingsApi | completa |
 | `settings-sections/SeccionDeAjustes.tsx` | dentro de internos/ConfigClientesInternos.tsx, proveedores/ConfigProveedores.tsx | Bloque de una pantalla de Ajustes: tarjeta con icono, titulo y descripcion. | — | completa |
 | `settings-sections/SettingsAdvancedSections.tsx` | /settings/idiomas, /settings/integrations, /settings/runtime-flags, /settings/log-level, /settings/system-state | Secciones avanzadas de /settings (idiomas, registro, estado del sistema, | portalClientsApi, settingsApi, ajustesGeneralesApi | completa |
 | `settings-sections/TraduccionSection.tsx` | /settings/traduccion | TraduccionSection — administración de la traducción en tiempo real operador ↔ cliente | aiProvidersApi, settingsApi, traduccionApi | completa |

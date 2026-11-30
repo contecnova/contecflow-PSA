@@ -123,18 +123,32 @@ def test_un_valor_explicito_no_se_sobreescribe(db, sesion_de_produccion):
     db.rollback()
 
 
-def test_un_ajuste_global_no_se_sella(db, sesion_de_produccion):
+def test_un_ajuste_creado_por_una_empresa_es_suyo(db, sesion_de_produccion):
     """En `AppSetting` un NULL significa «valor global del despliegue».
 
-    Sellarlo lo convertiría en un ajuste de un solo cliente, y los demás
-    perderían el valor por defecto. Por eso los modelos con
-    `_tenant_filter_include_global` quedan fuera.
+    29-11-2026 (revisión multitenant, comportamiento nuevo deliberado): antes los
+    modelos con `_tenant_filter_include_global` no se sellaban NUNCA, y lo que una
+    empresa creaba sin poner la empresa quedaba global y lo leían todas. Ahora, en
+    una sesión de empresa, se sella; una fila global la crea el superadmin (sin
+    empresa en la sesión) o quien lo declara (`fila_global`).
     """
     from app.models.settings import AppSetting
 
-    a = AppSetting(key="ajuste.global.de.prueba", value="1")
+    a = AppSetting(key="ajuste.de.la.empresa", value="1")
     db.add(a)
     db.flush()
+    assert a.organization_id == ORG
+    db.rollback()
+
+
+def test_un_ajuste_global_se_declara(db, sesion_de_produccion):
+    from app.models.settings import AppSetting
+    from tests.conftest import fila_global
+
+    with fila_global(db):
+        a = AppSetting(key="ajuste.global.de.prueba", value="1")
+        db.add(a)
+        db.flush()
     assert a.organization_id is None
     db.rollback()
 

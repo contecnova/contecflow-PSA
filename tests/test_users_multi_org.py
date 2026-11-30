@@ -50,12 +50,18 @@ def test_create_user_with_multiple_organizations_from_profile(client, superadmin
         "organization_ids": ["org-extra-2", "org-extra-3"],
     }
 
+    # 30-11-2026 (multitenant.md §5.1): el superadmin trabaja en la empresa ELEGIDA; para dar
+    # de alta en org-extra-2 la elige. La respuesta enseña lo visible desde esa empresa (su
+    # ficha y su pertenencia ahí); las dos pertenencias se comprueban en la base, abajo.
+    eleccion = client.post("/api/v1/plataforma/acceso-empresa", headers=auth(superadmin_token),
+                           json={"organization_id": "org-extra-2", "motivo": "pruebas: alta multiempresa"})
+    assert eleccion.status_code == 200, eleccion.text
     res = client.post("/api/v1/users", json=payload, headers=auth(superadmin_token))
     assert res.status_code == 200, res.text
     data = res.json()["data"]
 
     assert data["organization_id"] == "org-extra-2"
-    assert set(data["organization_ids"]) == {"org-extra-2", "org-extra-3"}
+    assert "org-extra-2" in set(data["organization_ids"])
 
     created = db.query(User).filter(User.username == "multi_org_user").first()
     assert created is not None

@@ -22,7 +22,7 @@ import type { CSSProperties, ReactNode, MouseEvent as ReactMouseEvent, KeyboardE
 import { X, Inbox } from 'lucide-react'
 import { useLang } from './portalClientContext'
 import Tabs from '../../components/ui/Tabs'
-import { Button, EmptyState, Pulsable, Select, Input, Textarea, useDialogoEditable, IconButton } from '../../components/ui'
+import { Button, EmptyState, Pulsable, Select, Input, Textarea, useDialogoEditable, IconButton, PieDeModal, ZonaDeBotones } from '../../components/ui'
 import { SinGuardarContext } from '../../components/ui/useCambiosSinGuardar'
 import { tonoDe, UMBRALES_POR_DEFECTO } from '../../utils/umbrales'
 import type { Umbrales } from '../../utils/umbrales'
@@ -90,7 +90,7 @@ export function PortalPageHeader({ title, subtitle, icon: Icon, actions, meta, b
       )}
       <div className="portui-row-9">
         <div className="u-min0">
-          <div className="u-row-center-12">
+          <div className="u-row-center-10">
             {Icon && (
               <div className="portui-row-10"><Icon size={18} /></div>
             )}
@@ -127,13 +127,15 @@ interface PortalCardProps {
   className?: string
   style?: CSSProperties
   accent?: boolean
-  padding?: CSSProperties['padding']
+  /** 24-11-2026 (paso 2): la misma tarjeta que el operador (`.ds-card`); relleno por tamaño como `Card` del kit,
+   *  nunca un número (antes `padding`). */
+  tamano?: 'normal' | 'compacto' | 'plano'
   onClick?: (e: ReactMouseEvent<HTMLDivElement> | ReactKeyboardEvent<HTMLDivElement>) => void
 }
 
-export function PortalCard({ children, className, style, accent, padding, onClick }: PortalCardProps) {
-  const cls = `portal-card${accent ? ' portal-card--accent' : ''}${onClick ? ' portal-card--click' : ''}${className ? ` ${className}` : ''}`
-  const st = padding === undefined ? style : ({ '--portal-card-pad': typeof padding === 'number' ? `${padding}px` : padding, ...style } as CSSProperties)
+export function PortalCard({ children, className, style, accent, tamano = 'normal', onClick }: PortalCardProps) {
+  const cls = `portal-card ds-card${tamano !== 'normal' ? ` ds-card--${tamano}` : ''}${accent ? ' ds-card--accent portal-card--accent' : ''}${onClick ? ' ds-card--clickable portal-card--click' : ''}${className ? ` ${className}` : ''}`
+  const st = style
   if (onClick) {
     return (
       <div
@@ -269,7 +271,7 @@ interface PortalEmptyProps {
 export function PortalEmpty({ icon: Icon, title, description, action }: PortalEmptyProps) {
   return (
     <EmptyState
-      icon={Icon ? <Icon size={28} /> : <Inbox size={28} />}
+      icon={Icon ? <Icon size={28} /> : <Inbox />}
       title={title}
       description={description}
       action={action}
@@ -342,9 +344,10 @@ interface PortalButtonProps {
 
 /** 16-11-2026 (pasada de diseño): el botón de la aplicación (`Button`), con
  *  la misma API de siempre. */
-export function PortalButton({ children, onClick, variant = 'primary', size = 'md', disabled, loading, icon, type = 'button', style }: PortalButtonProps) {
+export function PortalButton({ children, onClick, variant = 'primary', size, disabled, loading, icon, type = 'button', style }: PortalButtonProps) {
   const v = (['primary', 'secondary', 'danger', 'ghost', 'subtle'].includes(variant) ? variant : 'primary') as 'primary' | 'secondary' | 'danger' | 'ghost' | 'subtle'
-  const sz = (['xs', 'sm', 'md', 'lg'].includes(size) ? size : 'md') as 'xs' | 'sm' | 'md' | 'lg'
+  // Paso 4 (24-11-2026): sin `size`, el de la zona (como Button); `xs` se pinta como `sm`.
+  const sz = (size && ['xs', 'sm', 'md', 'lg'].includes(size) ? size : undefined) as 'xs' | 'sm' | 'md' | 'lg' | undefined
   return (
     <Button type={type} onClick={onClick} variant={v} size={sz} disabled={disabled} loading={loading} icon={icon} style={style}>
       {children}
@@ -408,7 +411,8 @@ interface PortalModalProps {
   onClose: () => void
   title?: ReactNode
   subtitle?: ReactNode
-  width?: CSSProperties['maxWidth']
+  /** Mismos tamaños que `Modal` del kit (480 / 620 / 760 / 1040); no hay anchos sueltos. */
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   children?: ReactNode
   footer?: ReactNode
   /** false en modales de solo lectura: no preguntan por cambios sin guardar. */
@@ -424,27 +428,28 @@ interface PortalModalProps {
  * (textos `sin_guardar.*` del portal, 8 idiomas). Cerrar tras guardar
  * (`onClose` desde la pantalla o `open=false`) no pregunta.
  */
-export function PortalModal({ open, onClose, title, subtitle, width = 560, children, footer, avisarSinGuardar = true, cambiosSinGuardar }: PortalModalProps) {
+export function PortalModal({ open, onClose, title, subtitle, size = 'md', children, footer, avisarSinGuardar = true, cambiosSinGuardar }: PortalModalProps) {
   const traducir = useLang()
   const { ref, pedirCierre, sinGuardar } = useDialogoEditable<HTMLDivElement>(open, onClose, { avisarSinGuardar, cambiosSinGuardar })
   if (!open) return null
   return (
     <div role="presentation" onMouseDown={e => { e.preventDefault(); pedirCierre() }} className="portalui-sx5">
       <SinGuardarContext.Provider value={sinGuardar}>
-      <div ref={ref} className="portui-box-32 portalui-sx6 portal-ui-e29" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} onMouseDown={e => e.stopPropagation()} style={{ '--portal-ui-max-width': px(width) } as CSSProperties}>
+      <div ref={ref} className="portui-box-32 portalui-sx6 portal-ui-e29" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} onMouseDown={e => e.stopPropagation()} style={{ '--portal-ui-max-width': `var(--ancho-modal-${size})` } as CSSProperties}>
         <div className="portui-row-18">
           <div>
             <h2 className="portui-box-22">{title}</h2>
             {subtitle && <p className="portui-box-23">{subtitle}</p>}
           </div>
-          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('common.close')}><X size={14} /></IconButton>
+          <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('common.close')}><X /></IconButton>
         </div>
-        {children}
-        {footer && (
-          <div className="portui-row-20">
-            {footer}
-          </div>
-        )}
+        {/* Paso 4: el diálogo vuelve al tamaño de botón por defecto (md). */}
+        <ZonaDeBotones tamano={null}>
+          {children}
+          {footer && (
+            <PieDeModal>{footer}</PieDeModal>
+          )}
+        </ZonaDeBotones>
       </div>
       </SinGuardarContext.Provider>
     </div>

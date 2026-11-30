@@ -55,7 +55,7 @@ export default function ClientPortalPage(): JSX.Element {
       <Tabs className="cpp-tabs" items={TABS} active={tab} onChange={setTab} ariaLabel={traducir('clientportal.secciones_del_portal_cliente')} />
 
       {!selectedProject ? (
-        <EmptyState svgIcon={<Globe size={36} />} title={t('client_portal.empty_select_title')} description={t('client_portal.empty_select_desc')} />
+        <EmptyState svgIcon={<Globe />} title={t('client_portal.empty_select_title')} description={t('client_portal.empty_select_desc')} />
       ) : (
         <>
           {tab === 'clients'   && <ClientUsersTab projectId={selectedProject} />}

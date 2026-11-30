@@ -107,8 +107,10 @@ def prepare_chat(db: Session, conversation_id, user_id: str, context_type=None, 
     ctx = build_tenant_context(db, user)
     # Revisión 2026-11: la base del Service Desk (antes `ai_kb_articles`, vacía),
     # con la corrección del experto delante y los artículos para citar.
+    # Gestor documental F4 (30-11-2026): los artículos salen del índice común con el permiso de la
+    # persona (la KB de IA ya está fusionada en la del Service Desk).
     from app.services.service_desk.kb_calidad import contexto as contexto_kb
-    kb = contexto_kb(db, effective_message, solo_publico=False)
+    kb = contexto_kb(db, effective_message, solo_publico=False, user=user)
     conv.fuentes_kb = {"sources": kb["sources"], "correction": kb["correction"]}
     system = get_prompt(db, "contecflowassist", system_template).format(
         context=json.dumps(ctx, ensure_ascii=False)

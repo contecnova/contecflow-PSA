@@ -9,7 +9,7 @@ import type { CSSProperties, DragEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, FilePlus, FolderPlus, IndentDecrease, IndentIncrease,
-  MoreHorizontal, Palette, Pencil, Share2, Trash2,
+  FileSearch, MoreHorizontal, Palette, Pencil, Share2, Trash2,
 } from 'lucide-react'
 import { Pulsable } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -22,6 +22,7 @@ import { COLORES, descargarExportacion, puedeEscribir } from './comun'
 import Menu from './Menu'
 import type { OpcionDeMenu } from './Menu'
 import ModalCompartir from './ModalCompartir'
+import ModalIndice from './ModalIndice'
 
 interface Props {
   arbol: Arbol
@@ -45,6 +46,8 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
   const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set(arbol.notebooks.map(n => n.id)))
   const [compartiendo, setCompartiendo] = useState<{ nb: Cuaderno; seccion?: string | null } | null>(null)
   const [arrastrando, setArrastrando] = useState<string | null>(null)
+  // F4 del gestor documental: «Incluir en el índice de búsqueda» (solo el dueño).
+  const [indexando, setIndexando] = useState<Cuaderno | null>(null)
   const { data: plantillas = [] } = useQuery({ queryKey: CLAVES_CUADERNO.plantillas, queryFn: cuadernoApi.plantillas, staleTime: 300_000 })
   const refrescar = () => qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.arbol })
   const hacer = async (f: () => Promise<unknown>, ok?: string) => {
@@ -101,14 +104,14 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
     const i = hs.findIndex(x => x.id === p.id)
     const padre = p.parent_id ? s.pages.find(x => x.id === p.parent_id) : null
     return [
-      { id: 'sub', label: t('cuaderno.nueva_subpagina'), icon: <FilePlus size={13} />, onSelect: () => { void nuevaPagina(s, p.id) } },
-      { id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={13} />, disabled: i <= 0, onSelect: () => { void mover('page', hs, p.id, -1) } },
-      { id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={13} />, disabled: i >= hs.length - 1, onSelect: () => { void mover('page', hs, p.id, 1) } },
-      { id: 'in', label: t('cuaderno.hacer_subpagina'), icon: <IndentIncrease size={13} />, disabled: i <= 0,
+      { id: 'sub', label: t('cuaderno.nueva_subpagina'), icon: <FilePlus size={14} />, onSelect: () => { void nuevaPagina(s, p.id) } },
+      { id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={14} />, disabled: i <= 0, onSelect: () => { void mover('page', hs, p.id, -1) } },
+      { id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={14} />, disabled: i >= hs.length - 1, onSelect: () => { void mover('page', hs, p.id, 1) } },
+      { id: 'in', label: t('cuaderno.hacer_subpagina'), icon: <IndentIncrease size={14} />, disabled: i <= 0,
         onSelect: () => { void hacer(() => cuadernoApi.moverPagina(p.id, { parent_id: hs[i - 1].id })) } },
-      { id: 'out', label: t('cuaderno.sacar_de_subpagina'), icon: <IndentDecrease size={13} />, disabled: !padre,
+      { id: 'out', label: t('cuaderno.sacar_de_subpagina'), icon: <IndentDecrease size={14} />, disabled: !padre,
         onSelect: () => { void hacer(() => cuadernoApi.moverPagina(p.id, padre?.parent_id ? { parent_id: padre.parent_id } : { detach: true })) } },
-      { id: 'del', label: t('cuaderno.borrar_pagina'), icon: <Trash2 size={13} />, peligro: true, onSelect: async () => {
+      { id: 'del', label: t('cuaderno.borrar_pagina'), icon: <Trash2 size={14} />, peligro: true, onSelect: async () => {
         if (await confirmar({ message: t('cuaderno.borrar_pagina_confirmar'), danger: true })) await hacer(() => cuadernoApi.borrarPagina(p.id), t('cuaderno.a_la_papelera'))
       } },
     ]
@@ -124,7 +127,7 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
         <Pulsable className="cdn-arbol__nombre" aria-current={p.id === paginaActiva ? 'page' : undefined} onClick={() => onPagina(p.id, s.id)}>
           {p.title || t('cuaderno.sin_titulo')}
         </Pulsable>
-        {puedeEscribir(s.permission) && <Menu etiqueta={t('cuaderno.acciones_de', { nombre: p.title || t('cuaderno.sin_titulo') })} icono={<MoreHorizontal size={13} />} opciones={opcionesDePagina(s, p)} alinear="derecha" />}
+        {puedeEscribir(s.permission) && <Menu etiqueta={t('cuaderno.acciones_de', { nombre: p.title || t('cuaderno.sin_titulo') })} icono={<MoreHorizontal size={14} />} opciones={opcionesDePagina(s, p)} alinear="derecha" />}
       </div>
       {s.pages.some(x => x.parent_id === p.id) && <ul className="cdn-arbol__lista">{pintarPaginas(s, p.id, nivel + 1)}</ul>}
     </li>
@@ -134,22 +137,22 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
     const escribe = puedeEscribir(s.permission)
     const op: OpcionDeMenu[] = []
     if (escribe) {
-      op.push({ id: 'new', label: t('cuaderno.nueva_pagina'), icon: <FilePlus size={13} />, onSelect: () => { void nuevaPagina(s) } })
-      for (const pl of plantillas) op.push({ id: `tpl-${pl.key}`, label: t('cuaderno.desde_plantilla', { plantilla: pl.name }), icon: <FilePlus size={13} />, onSelect: () => { void nuevaPagina(s, undefined, pl.key) } })
-      op.push({ id: 'ren', label: t('cuaderno.renombrar'), icon: <Pencil size={13} />, onSelect: () => { void renombrar(s.title, v => cuadernoApi.editarSeccion(s.id, { title: v })) } })
-      for (const c of COLORES) op.push({ id: `c-${c}`, label: t('cuaderno.color_de', { color: t(`cuaderno.color_${c}`) }), icon: <Palette size={13} className={`cdn-color--${c}`} />, onSelect: () => { void hacer(() => cuadernoApi.editarSeccion(s.id, { color: c })) } })
-      op.push({ id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={13} />, onSelect: () => { void mover('section', secs, s.id, -1) } })
-      op.push({ id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={13} />, onSelect: () => { void mover('section', secs, s.id, 1) } })
+      op.push({ id: 'new', label: t('cuaderno.nueva_pagina'), icon: <FilePlus size={14} />, onSelect: () => { void nuevaPagina(s) } })
+      for (const pl of plantillas) op.push({ id: `tpl-${pl.key}`, label: t('cuaderno.desde_plantilla', { plantilla: pl.name }), icon: <FilePlus size={14} />, onSelect: () => { void nuevaPagina(s, undefined, pl.key) } })
+      op.push({ id: 'ren', label: t('cuaderno.renombrar'), icon: <Pencil size={14} />, onSelect: () => { void renombrar(s.title, v => cuadernoApi.editarSeccion(s.id, { title: v })) } })
+      for (const c of COLORES) op.push({ id: `c-${c}`, label: t('cuaderno.color_de', { color: t(`cuaderno.color_${c}`) }), icon: <Palette size={14} className={`cdn-color--${c}`} />, onSelect: () => { void hacer(() => cuadernoApi.editarSeccion(s.id, { color: c })) } })
+      op.push({ id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={14} />, onSelect: () => { void mover('section', secs, s.id, -1) } })
+      op.push({ id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={14} />, onSelect: () => { void mover('section', secs, s.id, 1) } })
     }
     if (nb.permission === 'owner') {
-      op.push({ id: 'share', label: t('cuaderno.compartir_seccion'), icon: <Share2 size={13} />, onSelect: () => setCompartiendo({ nb, seccion: s.id }) })
+      op.push({ id: 'share', label: t('cuaderno.compartir_seccion'), icon: <Share2 size={14} />, onSelect: () => setCompartiendo({ nb, seccion: s.id }) })
       for (const otro of propios.filter(x => x.id !== nb.id && !x.is_quick)) {
-        op.push({ id: `mv-${otro.id}`, label: t('cuaderno.mover_a', { cuaderno: otro.title }), icon: <FolderPlus size={13} />, onSelect: () => { void hacer(() => cuadernoApi.editarSeccion(s.id, { notebook_id: otro.id })) } })
+        op.push({ id: `mv-${otro.id}`, label: t('cuaderno.mover_a', { cuaderno: otro.title }), icon: <FolderPlus size={14} />, onSelect: () => { void hacer(() => cuadernoApi.editarSeccion(s.id, { notebook_id: otro.id })) } })
       }
     }
-    op.push({ id: 'md', label: t('cuaderno.exportar_md'), icon: <Download size={13} />, onSelect: () => { void exportar('section', s.id, s.title, 'md') } })
-    op.push({ id: 'pdf', label: t('cuaderno.exportar_pdf'), icon: <Download size={13} />, onSelect: () => { void exportar('section', s.id, s.title, 'pdf') } })
-    if (escribe) op.push({ id: 'del', label: t('cuaderno.borrar_seccion'), icon: <Trash2 size={13} />, peligro: true, onSelect: async () => {
+    op.push({ id: 'md', label: t('cuaderno.exportar_md'), icon: <Download size={14} />, onSelect: () => { void exportar('section', s.id, s.title, 'md') } })
+    op.push({ id: 'pdf', label: t('cuaderno.exportar_pdf'), icon: <Download size={14} />, onSelect: () => { void exportar('section', s.id, s.title, 'pdf') } })
+    if (escribe) op.push({ id: 'del', label: t('cuaderno.borrar_seccion'), icon: <Trash2 size={14} />, peligro: true, onSelect: async () => {
       if (await confirmar({ message: t('cuaderno.borrar_seccion_confirmar', { nombre: s.title }), danger: true })) await hacer(() => cuadernoApi.borrarSeccion(s.id), t('cuaderno.a_la_papelera'))
     } })
     return op
@@ -157,19 +160,20 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
 
   const opcionesDeCuaderno = (nb: Cuaderno): OpcionDeMenu[] => {
     const op: OpcionDeMenu[] = []
-    if (puedeEscribir(nb.permission)) op.push({ id: 'sec', label: t('cuaderno.nueva_seccion'), icon: <FolderPlus size={13} />, onSelect: async () => {
+    if (puedeEscribir(nb.permission)) op.push({ id: 'sec', label: t('cuaderno.nueva_seccion'), icon: <FolderPlus size={14} />, onSelect: async () => {
       const v = await pedirTexto({ message: t('cuaderno.nombre_de_seccion'), required: true })
       if (v?.trim()) await hacer(() => cuadernoApi.crearSeccion(nb.id, { title: v.trim(), color: COLORES[nb.sections.length % COLORES.length] }))
     } })
     if (nb.permission === 'owner') {
-      op.push({ id: 'ren', label: t('cuaderno.renombrar'), icon: <Pencil size={13} />, onSelect: () => { void renombrar(nb.title, v => cuadernoApi.editarCuaderno(nb.id, { title: v })) } })
-      if (!nb.is_quick) op.push({ id: 'share', label: t('cuaderno.compartir_cuaderno'), icon: <Share2 size={13} />, onSelect: () => setCompartiendo({ nb }) })
-      op.push({ id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={13} />, onSelect: () => { void mover('notebook', propios, nb.id, -1) } })
-      op.push({ id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={13} />, onSelect: () => { void mover('notebook', propios, nb.id, 1) } })
+      op.push({ id: 'ren', label: t('cuaderno.renombrar'), icon: <Pencil size={14} />, onSelect: () => { void renombrar(nb.title, v => cuadernoApi.editarCuaderno(nb.id, { title: v })) } })
+      if (!nb.is_quick) op.push({ id: 'share', label: t('cuaderno.compartir_cuaderno'), icon: <Share2 size={14} />, onSelect: () => setCompartiendo({ nb }) })
+      op.push({ id: 'indice', label: t('cuaderno.indice_de_busqueda'), icon: <FileSearch size={14} />, onSelect: () => setIndexando(nb) })
+      op.push({ id: 'up', label: t('cuaderno.subir'), icon: <ArrowUp size={14} />, onSelect: () => { void mover('notebook', propios, nb.id, -1) } })
+      op.push({ id: 'down', label: t('cuaderno.bajar'), icon: <ArrowDown size={14} />, onSelect: () => { void mover('notebook', propios, nb.id, 1) } })
     }
-    op.push({ id: 'md', label: t('cuaderno.exportar_md'), icon: <Download size={13} />, onSelect: () => { void exportar('notebook', nb.id, nb.title, 'md') } })
-    op.push({ id: 'pdf', label: t('cuaderno.exportar_pdf'), icon: <Download size={13} />, onSelect: () => { void exportar('notebook', nb.id, nb.title, 'pdf') } })
-    if (nb.permission === 'owner') op.push({ id: 'del', label: t('cuaderno.borrar_cuaderno'), icon: <Trash2 size={13} />, peligro: true, onSelect: async () => {
+    op.push({ id: 'md', label: t('cuaderno.exportar_md'), icon: <Download size={14} />, onSelect: () => { void exportar('notebook', nb.id, nb.title, 'md') } })
+    op.push({ id: 'pdf', label: t('cuaderno.exportar_pdf'), icon: <Download size={14} />, onSelect: () => { void exportar('notebook', nb.id, nb.title, 'pdf') } })
+    if (nb.permission === 'owner') op.push({ id: 'del', label: t('cuaderno.borrar_cuaderno'), icon: <Trash2 size={14} />, peligro: true, onSelect: async () => {
       if (await confirmar({ message: t('cuaderno.borrar_cuaderno_confirmar', { nombre: nb.title }), danger: true })) await hacer(() => cuadernoApi.borrarCuaderno(nb.id), t('cuaderno.a_la_papelera'))
     } })
     return op
@@ -186,13 +190,14 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
               <div className="cdn-arbol__fila cdn-arbol__fila--cuaderno">
                 <Pulsable className="cdn-arbol__nombre" aria-expanded={abierto}
                   onClick={() => setAbiertos(a => { const n = new Set(a); if (n.has(nb.id)) n.delete(nb.id); else n.add(nb.id); return n })}>
-                  {abierto ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+                  {abierto ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
                   <span className={`cdn-punto cdn-color--${nb.color || 'blue'}`} aria-hidden />
                   <span className="cdn-arbol__titulo">{nb.title}</span>
                   {nb.permission !== 'owner' && <span className="cdn-arbol__dueno">{nb.owner_name}</span>}
-                  {nb.shared && nb.permission === 'owner' && <Share2 size={11} aria-label={t('cuaderno.compartido')} />}
+                  {nb.shared && nb.permission === 'owner' && <Share2 size={12} aria-label={t('cuaderno.compartido')} />}
+                  {nb.en_indice && nb.permission === 'owner' && <FileSearch size={12} aria-label={t('cuaderno.en_el_indice')} />}
                 </Pulsable>
-                <Menu etiqueta={t('cuaderno.acciones_de', { nombre: nb.title })} icono={<MoreHorizontal size={13} />} opciones={opcionesDeCuaderno(nb)} alinear="derecha" />
+                <Menu etiqueta={t('cuaderno.acciones_de', { nombre: nb.title })} icono={<MoreHorizontal size={14} />} opciones={opcionesDeCuaderno(nb)} alinear="derecha" />
               </div>
               {abierto && (
                 <ul className="cdn-arbol__lista">
@@ -204,7 +209,7 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
                           <span className="cdn-arbol__titulo">{s.title}</span>
                           <span className="cdn-arbol__cuenta">{s.pages.length}</span>
                         </Pulsable>
-                        <Menu etiqueta={t('cuaderno.acciones_de', { nombre: s.title })} icono={<MoreHorizontal size={13} />} opciones={opcionesDeSeccion(nb, s, secs)} alinear="derecha" />
+                        <Menu etiqueta={t('cuaderno.acciones_de', { nombre: s.title })} icono={<MoreHorizontal size={14} />} opciones={opcionesDeSeccion(nb, s, secs)} alinear="derecha" />
                       </div>
                       {s.id === seccionActiva && (
                         <ul className="cdn-arbol__lista">
@@ -223,6 +228,7 @@ export default function ArbolDeCuadernos({ arbol, paginaActiva, seccionActiva, o
         })}
       </ul>
       {compartiendo && <ModalCompartir cuaderno={compartiendo.nb} seccionId={compartiendo.seccion} permitido={arbol.features.sharing} onClose={() => setCompartiendo(null)} />}
+      {indexando && <ModalIndice cuaderno={indexando} onClose={() => setIndexando(null)} />}
     </nav>
   )
 }

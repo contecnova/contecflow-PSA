@@ -13,7 +13,7 @@ import { useId, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { uatApi, tasksApi } from '../services/api'
 import type { CasoUat, InformeUat } from '../services/api/tipos-proyectos'
-import { Spinner, EmptyState, Button, Modal, KpiCard, IconButton, StatusBadge, Select, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, StatusBadge, Select, Input, Textarea, SelectorDeContexto } from '../components/ui'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -88,7 +88,7 @@ function CaseFormModal({ open, onClose, onSave, initial, tasks = [] }: { open: b
   const isEdit = !!initial?.id
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? traducir('uat.editar_caso') : traducir('uat.nuevo_caso_titulo')} width={640}>
+    <Modal open={open} onClose={onClose} title={isEdit ? traducir('uat.editar_caso') : traducir('uat.nuevo_caso_titulo')}>
       <div className="u-stack-14">
         <Input label={traducir('uat.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={s('title')} placeholder={traducir('uat.titulo_del_caso_uat')} />
 
@@ -119,12 +119,12 @@ function CaseFormModal({ open, onClose, onSave, initial, tasks = [] }: { open: b
 
         <Textarea label={traducir('uat.notas_internas')} id={`${idPrefix}-notes`} value={form.notes} onChange={s('notes')} rows={2} placeholder={traducir('uat.notas_internas')} />
 
-        <div className="uat-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('common.cancel')}</Button>
           <Button onClick={() => onSave(form)} disabled={!form.title || !form.expected_result}>
             {isEdit ? traducir('uat.guardar_cambios') : traducir('uat.crear_caso')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -141,9 +141,9 @@ function ExportModal({ open, onClose, report }: { open: boolean; onClose: () => 
     }, () => toast.error(traducir('uat.error_copiar')))
   }
   return (
-    <Modal open={open} onClose={onClose} title={traducir('uat.exportar_plan')} width={700}>
+    <Modal open={open} onClose={onClose} title={traducir('uat.exportar_plan')} size="lg">
       <div className="uat-export-bar">
-        <Button variant="secondary" icon={copied ? <Check size={14} /> : <Copy size={14} />} onClick={handleCopy}>
+        <Button variant="secondary" icon={copied ? <Check /> : <Copy />} onClick={handleCopy}>
           <span aria-live="polite">{copied ? traducir('uat.copiado') : traducir('uat.copiar_texto')}</span>
         </Button>
       </div>
@@ -232,12 +232,12 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
       <PageHeader
         title={t('nav.uat')}
         subtitle={t('uat.subtitle')}
-        icon={<ClipboardCheck size={18} />}
+        icon={<ClipboardCheck />}
         actions={
           selectedProject ? (
             <>
-              <Button variant="secondary" icon={<Download size={14} />} onClick={handleExport}>{traducir('uat.exportar_para_cliente')}</Button>
-              <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>
+              <Button variant="secondary" icon={<Download />} onClick={handleExport}>{traducir('uat.exportar_para_cliente')}</Button>
+              <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>
             </>
           ) : null
         }
@@ -270,17 +270,17 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
 
       {selectedProject && stats.total > 0 && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<ListChecks size={16} />} label={t('uat.kpi_total')} value={stats.total} />
-          <KpiCard icon={<Clock size={16} />} label={t('uat.kpi_pendientes')} value={stats.pending} />
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('uat.kpi_pasados')} value={stats.passed} />
-          <KpiCard icon={<XCircle size={16} />} label={t('uat.kpi_fallidos')} value={stats.failed} danger={stats.failed > 0} />
-          <KpiCard icon={<Ban size={16} />} label={t('uat.kpi_bloqueados')} value={stats.blocked} warning={stats.blocked > 0} />
+          <KpiCard icon={<ListChecks />} label={t('uat.kpi_total')} value={stats.total} />
+          <KpiCard icon={<Clock />} label={t('uat.kpi_pendientes')} value={stats.pending} />
+          <KpiCard icon={<CheckCircle2 />} label={t('uat.kpi_pasados')} value={stats.passed} />
+          <KpiCard icon={<XCircle />} label={t('uat.kpi_fallidos')} value={stats.failed} danger={stats.failed > 0} />
+          <KpiCard icon={<Ban />} label={t('uat.kpi_bloqueados')} value={stats.blocked} warning={stats.blocked > 0} />
         </div>
       )}
 
       {!selectedProject ? (
         <EmptyState
-          icon={<ClipboardCheck size={28} />}
+          icon={<ClipboardCheck />}
           title={traducir('uat.selecciona_un_proyecto_2')}
           description={traducir('uat.selecciona_proyecto_desc')}
         />
@@ -288,10 +288,10 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
         <Spinner />
       ) : cases.length === 0 ? (
         <EmptyState
-          icon={<ClipboardCheck size={28} />}
+          icon={<ClipboardCheck />}
           title={statusFilter ? traducir('uat.sin_casos_filtro') : traducir('uat.sin_casos_uat')}
           description={statusFilter ? traducir('uat.sin_casos_filtro_desc') : traducir('uat.sin_casos_desc')}
-          action={statusFilter ? undefined : <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>}
+          action={statusFilter ? undefined : <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>}
         />
       ) : (
         <div data-export-table="uat-list" className="u-stack-8">
@@ -300,7 +300,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
             const pr = PRIORITY_META[c.priority] || PRIORITY_META.medium
             const StIcon = st.icon
             return (
-              <div key={c.id} className={`uat-case${c.status === 'failed' ? ' uat-case--failed' : c.status === 'passed' ? ' uat-case--passed' : ''}`}>
+              <div key={c.id} className={`ds-card ds-card--compacto${c.status === 'failed' ? ' uat-case--failed' : c.status === 'passed' ? ' uat-case--passed' : ''}`}>
                 <div className="uat-case__row">
                   <div className="uat-case__main">
                     <div className="uat-case__head">
@@ -329,17 +329,17 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
 
                   <div className="uat-case__actions">
                     {c.status !== 'passed' && (
-                      <Button size="sm" variant="secondary" icon={<Check size={13} />} onClick={() => quickStatus(c, 'passed')}>
+                      <Button size="sm" variant="secondary" icon={<Check />} onClick={() => quickStatus(c, 'passed')}>
                         {traducir('uat.pasar')}
                       </Button>
                     )}
                     {c.status !== 'failed' && (
-                      <Button size="sm" variant="secondary" icon={<X size={13} />} onClick={() => quickStatus(c, 'failed')}>
+                      <Button size="sm" variant="secondary" icon={<X />} onClick={() => quickStatus(c, 'failed')}>
                         {traducir('uat.fallar')}
                       </Button>
                     )}
-                    <IconButton variante="caja" ariaLabel={traducir('uat.editar_caso')} onClick={() => setEditCase(c)}><Pencil size={14} /></IconButton>
-                    <IconButton variante="caja" tono="peligro" ariaLabel={traducir('uat.eliminar_caso')} onClick={() => setDeleteTarget(c)}><Trash2 size={14} /></IconButton>
+                    <IconButton variante="caja" ariaLabel={traducir('uat.editar_caso')} onClick={() => setEditCase(c)}><Pencil /></IconButton>
+                    <IconButton variante="caja" tono="peligro" ariaLabel={traducir('uat.eliminar_caso')} onClick={() => setDeleteTarget(c)}><Trash2 /></IconButton>
                   </div>
                 </div>
               </div>
@@ -372,17 +372,17 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
       )}
       {/* Delete confirmation modal (no browser confirm()) */}
       {deleteTarget && (
-        <Modal open onClose={() => setDeleteTarget(null)} title={traducir('uat.eliminar_caso')} width={420}>
+        <Modal open onClose={() => setDeleteTarget(null)} title={traducir('uat.eliminar_caso')} size="sm">
           <p className="u-text2-base-mb20">
             {traducir('uat.eliminar_el_caso')} <strong className="u-text1">&quot;{deleteTarget.title}&quot;</strong>{traducir('uat.esta_accion_no_se_puede_deshacer')}
           </p>
-          <div className="u-actions-10">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setDeleteTarget(null)}>{traducir('common.cancel')}</Button>
             <Button
               variant="danger"
               onClick={() => { deleteCase(deleteTarget.id); setDeleteTarget(null) }}
             >{traducir('common.delete')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
     </PageShell>

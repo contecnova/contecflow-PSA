@@ -350,21 +350,7 @@ _VERIFICA: dict[str, str] = {
     "slack": "alcance", "twilio": "credencial", "stripe": "credencial", "deepl": "credencial_y_uso",
     "azure_translator": "credencial_y_uso", "ai_providers": "credencial",
     "open_exchange_rates": "credencial_y_uso", "webhooks": "pasivo",
-    "contecmind": "credencial", "contecintelligence": "credencial",
 }
-
-
-def _probar_conector(clave: str):
-    """contecmind y contecintelligence: credencial de aplicación y salud (revisión 2026-11).
-
-    El alta de la EMPRESA necesita un usuario; la prueba completa está en
-    `POST /conectores/{producto}/probar`, que es la que usa la pantalla.
-    """
-    def probe(cfg: dict, db: Session) -> dict:
-        from app.services.conectores import anfitrion
-        r = anfitrion.probar(db, anfitrion.PRODUCTOS[clave], _org_de_la_prueba.get())
-        return {"ok": r["ok"], "detail": r["detail"]}
-    return probe
 
 
 def _probar_traductor(nombre: str):
@@ -380,8 +366,6 @@ def _probar_traductor(nombre: str):
 _PROBES: dict[str, Callable[[dict, Session], dict]] = {
     "deepl":                _probar_traductor("deepl"),
     "azure_translator":     _probar_traductor("azure"),
-    "contecmind":           _probar_conector("contecmind"),
-    "contecintelligence":   _probar_conector("contecintelligence"),
     "smtp":                 _test_smtp,
     "aws_s3":               _test_aws_s3,
     "ms_graph":             _test_ms_graph,

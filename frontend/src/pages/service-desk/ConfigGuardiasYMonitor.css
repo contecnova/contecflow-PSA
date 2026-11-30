@@ -3,13 +3,13 @@
 .coguym-stack-1 {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-5);
 }
 .coguym-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px 16px;
+  gap: var(--space-3) var(--space-4);
   flex-wrap: wrap;
 }
 .coguym-intro {
@@ -21,18 +21,18 @@
 .coguym-row-1 {
   font-size: var(--text-sm);
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .coguym-row-2 {
   display: flex;
-  gap: 8px 10px;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
   flex-wrap: wrap;
 }
 .coguym-row-3 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
   font-size: var(--text-sm);
@@ -48,7 +48,7 @@
 }
 .coguym-copy {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -58,12 +58,12 @@
   font-variant-numeric: tabular-nums;
 }
 .coguym-fecha {
-  padding: 7px 8px;
+  padding: var(--space-2) var(--space-2);
   color: var(--text-2);
   white-space: nowrap;
 }
 .coguym-celda {
-  padding: 7px 8px;
+  padding: var(--space-2) var(--space-2);
 }
 .coguym-enlace {
   color: var(--accent);
@@ -74,6 +74,6 @@
   font-weight: 600;
   color: var(--text-2);
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
   letter-spacing: 0.06em;
 }

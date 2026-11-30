@@ -17,7 +17,7 @@
 }
 
 .findash-th {
-  padding: 10px 16px;
+  padding: var(--space-3) var(--space-4);
   font-size: var(--text-2xs);
   font-weight: 700;
   color: var(--text-3);
@@ -25,7 +25,7 @@
 }
 
 .findash-td {
-  padding: 11px 16px;
+  padding: var(--space-3) var(--space-4);
 }
 
 .findash-box {
@@ -35,7 +35,7 @@
 }
 
 .findash-td-2 {
-  padding: 11px 16px;
+  padding: var(--space-3) var(--space-4);
   text-align: center;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -43,7 +43,7 @@
 }
 
 .findash-td-3 {
-  padding: 11px 16px;
+  padding: var(--space-3) var(--space-4);
   text-align: center;
 }
 
@@ -51,12 +51,12 @@
   font-size: var(--text-sm);
   color: var(--text-2);
   background: var(--surface-4);
-  padding: 3px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
 }
 
 .findash-td-4 {
-  padding: 11px 16px;
+  padding: var(--space-3) var(--space-4);
   text-align: center;
   font-size: var(--text-sm);
   font-weight: 700;
@@ -65,7 +65,7 @@
 .findash-label {
   font-size: var(--text-sm);
   font-weight: 700;
-  padding: 3px 9px;
+  padding: var(--space-1) var(--space-2);
 }
 
 
@@ -82,7 +82,7 @@
 }
 
 .findash-box-3 {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .findash-box-4 {
@@ -97,11 +97,11 @@
 }
 
 .findash-row-4 {
-  padding: 8px 14px;
+  padding: var(--space-2) var(--space-4);
   font-size: var(--text-base);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .findash-label-2 {
@@ -110,13 +110,13 @@
 }
 
 .findash-label-3 {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   font-weight: 600;
   color: var(--accent);
 }
 
 .findash-label-4 {
-  margin-left: 4px;
+  margin-left: var(--space-1);
 }
 
 /* ── Estilos en linea extraidos de FinanceDashboardPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */

@@ -18,7 +18,7 @@ import {
   type PresupuestoHeIn,
 } from '../../services/api/horas-extra'
 import {
-  AvisoDeConfiguracion, Button, Checkbox, GrupoDeOpciones, Input, LoadBar, Modal, ProjectSelect, FormField, Section, Select, Spinner, StatusBadge, Switch,
+  AvisoDeConfiguracion, Button, Checkbox, GrupoDeOpciones, Input, LoadBar, Modal, PieDeModal, ProjectSelect, FormField, Section, Select, Spinner, StatusBadge, Switch,
   Tabla, type ColumnaTabla,
 } from '../ui'
 import { confirmar } from '../../context/ConfirmContext'
@@ -92,7 +92,7 @@ function Ajustes({ c }: { c: ConfigHe }) {
       <AvisoDeError error={guardar.error} />
       {!soloLectura && (
         <div className="hext-acciones">
-          <Button icon={<Save size={14} />} loading={guardar.isPending} disabled={!v.compensaciones.length || !defectoValido}
+          <Button icon={<Save />} loading={guardar.isPending} disabled={!v.compensaciones.length || !defectoValido}
             onClick={() => guardar.mutate()}>{th('guardar')}</Button>
         </div>
       )}
@@ -137,16 +137,16 @@ function Presupuestos() {
     { key: 'activo', label: th('activo'), render: (_, p) => (p.activo ? th('si') : th('no')) },
     { key: 'acciones', label: <span className="u-sr-only">{th('acciones')}</span>, sortable: false, render: (_, p) => (
       <span className="hext-acciones">
-        <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => setEditando({ id: p.id, v: {
+        <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditando({ id: p.id, v: {
           ambito: p.ambito, valor: p.valor, periodo: p.periodo, anio: p.anio, horas: p.horas, nota: p.nota, activo: p.activo,
         } })}>{th('editar')}</Button>
-        <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => pedirBorrar(p)}>{th('borrar')}</Button>
+        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => pedirBorrar(p)}>{th('borrar')}</Button>
       </span>
     ) },
   ]
   return (
     <Section title={th('presupuestos')} subtitle={th('presupuestos_ayuda')}
-      actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando({ id: null, v: presupuestoNuevo() })}>{th('nuevo_presupuesto')}</Button>}>
+      actions={<Button size="sm" icon={<Plus />} onClick={() => setEditando({ id: null, v: presupuestoNuevo() })}>{th('nuevo_presupuesto')}</Button>}>
       {q.isError && <AvisoDeError error={q.error} />}
       <Tabla etiqueta={th('presupuestos')} filas={q.data ?? []} columnas={columnas} claveDeFila={p => p.id} cargando={q.isLoading}
         vacio={{ titulo: th('sin_presupuestos') }} />
@@ -190,10 +190,10 @@ function EditorDePresupuesto({ id, inicial, onCerrar }: { id: string | null; ini
         <Checkbox label={th('activo')} checked={v.activo} onChange={m => poner({ activo: m })} />
       </div>
       <AvisoDeError error={guardar.error} />
-      <div className="hext-acciones">
+      <PieDeModal>
         <Button variant="ghost" onClick={onCerrar}>{th('cancelar')}</Button>
-        <Button icon={<Save size={14} />} loading={guardar.isPending} disabled={!valido} onClick={() => guardar.mutate()}>{th('guardar')}</Button>
-      </div>
+        <Button icon={<Save />} loading={guardar.isPending} disabled={!valido} onClick={() => guardar.mutate()}>{th('guardar')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -214,7 +214,7 @@ function Regularizar() {
       <div className="hext-decidir">
         <Input type="date" label={th('desde')} value={desde} max={hasta} onChange={e => setDesde(e.target.value)} />
         <Input type="date" label={th('hasta')} value={hasta} min={desde} onChange={e => setHasta(e.target.value)} />
-        <Button variant="secondary" icon={<RefreshCw size={14} />} loading={m.isPending} disabled={!desde || !hasta || hasta < desde}
+        <Button variant="secondary" icon={<RefreshCw />} loading={m.isPending} disabled={!desde || !hasta || hasta < desde}
           onClick={() => m.mutate()}>{th('regularizar_periodo')}</Button>
       </div>
       <AvisoDeError error={m.error} />
@@ -243,7 +243,7 @@ function Reglas() {
         <>
           <div className="hext-fila">
             <AvisoDeConfiguracion seccion="policies" consulta="dominio=horas_extra" variante="enlace" icono={<Scale size={14} aria-hidden />} texto={th('ir_a_politicas')} />
-            <Button variant="secondary" icon={<Sparkles size={14} />} loading={m.isPending} onClick={() => m.mutate()}>{th('cargar_ejemplos')}</Button>
+            <Button variant="secondary" icon={<Sparkles />} loading={m.isPending} onClick={() => m.mutate()}>{th('cargar_ejemplos')}</Button>
           </div>
           <p className="hext-ayuda">{th('cargar_ejemplos_ayuda')}</p>
         </>

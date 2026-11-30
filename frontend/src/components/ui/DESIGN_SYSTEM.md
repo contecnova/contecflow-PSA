@@ -22,6 +22,7 @@ Lo que todas las pantallas cumplen (referencia: /projects, /absences, /cmdb, /m3
 - **Formularios**: `Input` acepta `maxLength`, `autoFocus`, `inputMode`, `disabled`, `min/max/step`. `Select` acepta `disabled`, `required`, `aria-label` y `placeholder` (`false` quita la opción vacía inicial). `FormField` marca el error con el icono `AlertTriangle`.
 - **Iconos**: lucide siempre; nunca emojis (código ni diccionarios). `ViewToggle`, `Buscador` y `IconFR`/`IconCR` ya usan lucide.
 - **Colores**: solo tokens de `index.css`; activo/seleccionado = `--accent` / `--accent-muted`; nada de `--surface-*` como color de texto.
+- **Tokens de valores (24-11-2026, paso 5; regla completa en `docs/GUIA_DE_DISENO.md` §2.6 y §5)**: radios `--radius-xs` 4 (nuevo) / `sm` 6 / `md` 10 / `lg` 14 / `xl` 18 / `full` (círculo `50%`); espacios `--space-0-5` 2 (nuevo) / `1` 4 / `1-5` 6 (nuevo) / `2` 8 / `3` 12 / `4` 16 / `5` 20 / `6` 24 / `8` 32 / `10` 40 / `12` 48 (permitidos `0`, `1px` y negativos); altos de control `--alto-control-xs|sm|lg` y `--alto-control`; texto sobre relleno de color `--on-accent` (nunca `white`). Lo que no está en la escala se redondea al más cercano y, en empate, al de arriba. En `style={…}` solo variables CSS calculadas en ejecución (`style={{ '--x': valor }}`); lo fijo, en una clase. Lo vigila `scripts/kit/comprobarValores.mjs` (sección `valores`: `radioLiteral`, `espacioLiteral`, `colorSinToken`, `altoDeControlAMano`, `estiloEnLineaNoVariable`) y stylelint lo avisa al escribir.
 - **Fechas**: `fmtDate`, `fmtDateTime`, `fmtMonth`, `formateadorDeFecha` (utils/helpers). Para editarlas, `CampoFecha`/`DateInput` (nunca el input nativo); para el periodo de un informe, `SelectorDePeriodo` + `usePeriodo`. El campo de fecha mide lo mismo que `Input`/`Select`/`Button md` (38 px) con cualquier clase; en una tabla densa se baja con `--uifecha-alto`.
 - **Personas × días/semanas**: siempre `RejillaPersonaDia` + `NavegadorDeMes` (ver abajo).
 
@@ -156,7 +157,7 @@ Editar, borrar, más, copiar, historial o cerrar en una **tarjeta, fila o cabece
 - **Caja:** cuadrado de tamaño fijo (ancho = alto), borde fino `--surface-4`, radio `--radius-md`, fondo transparente, icono `--text-2` centrado. Hover `--surface-3`; foco visible (anillo `--accent`); deshabilitado a opacidad 0,45. `aria-pressed="true"` lo pinta en acento.
 - **Tono:** `neutro` (por defecto) · `peligro` (icono `--danger`, borde `--danger-border`; borrar, quitar, revocar) · `acento` (icono y borde de acento; guardar en línea, IA, asignar).
 - **Tamaño:** `xs` 26 px con icono 12 · **`sm` 32 px con icono 16 (por defecto)** · `md` 38 px con icono 16 (`--alto-control-*`). El icono lo fija el CSS: el `size` del icono de lucide no cambia nada.
-- **Por qué `sm`:** el título de una tarjeta (`--text-md`, ~20 px por línea) más su línea secundaria mide ~36 px; un botón de 32 px queda alineado arriba con el título sin dominar la tarjeta y coincide con `Button size="sm"`. `md` (38 px) solo junto a controles de 38 px (barras de herramientas); `xs` no se usa en tarjetas ni filas.
+- **Por qué `sm`:** el título de una tarjeta (`--text-md`, ~20 px por línea) más su línea secundaria mide ~36 px; un botón de 32 px queda alineado arriba con el título sin dominar la tarjeta y coincide con `Button size="sm"`. `md` (38 px) solo junto a controles de 38 px (barras de herramientas); `xs` no se usa en tarjetas ni filas. Un `Button` con texto al lado va en `sm` (en `Tabla` y en las acciones de `Section` lo pone el kit).
 - **No se estira nunca:** `flex: none` y `align-self: flex-start`; las clases propias que se le sumen pueden colocarlo (`margin-left: auto`), no cambiar su tamaño.
 - **Contenedor:** `.ui-acciones` (en `IconButton.css`): `display: flex`, `align-items: flex-start`, separación de 6 px, arriba a la derecha (`margin-left: auto` en un padre flex; `justify-content: flex-end` en un bloque o celda). La cabecera de la tarjeta lleva `align-items: flex-start`.
 - `ariaLabel` es obligatorio (nombre accesible y tooltip).
@@ -165,17 +166,37 @@ Editar, borrar, más, copiar, historial o cerrar en una **tarjeta, fila o cabece
 
 **Lo vigilan:** la regla `contec/sin-boton-de-icono-propio` (`<button>`, `<Pulsable>` o `<Button>` con un icono de lucide como único hijo, o `<Button icon>` sin texto) y la comprobación CSS `botonDeIcono` (clases propias `*-icon-btn`, `*-btn-icon`, `*-boton-icono`… o retoques de `.icon-button--caja` fuera del kit). Cupo 0 en `kit-pendientes.json`.
 
+### Botones e iconos: tamaño por zona (24-11-2026, paso 4)
+
+Regla completa: `docs/GUIA_DE_DISENO.md` §8.1.1 y §11.
+
+- **`Button` sin `size`**: el tamaño lo da la zona (`ZonaDeBotones`, `tamanoDeBoton.tsx`). `Section` (acciones) y `Tabla`/`TablaSimple` ponen `sm` (32 px, como `IconButton` caja); `Modal`, `PortalModal`, `Drawer`, `EmptyState` y el vacío de `Tabla` vuelven a `md`. Cabecera de página, formularios, filtros y pies de diálogo: `md` (defecto). `lg` solo en pantallas sueltas. `xs` retirado (se pinta `sm`). Un `size` explícito es una excepción vigilada.
+- **Icono del botón sin `size`**: el CSS lo pone por tamaño de botón: `sm` 14 · `md` 16 · `lg` 18 (`link` 14), tanto en `icon` como si va de hijo directo.
+- **`EnlaceBoton`** (`EnlaceBoton.tsx`): `<Link>`/`<a>` con el aspecto de `Button` (`to` o `href` + `externo`, `variant`, `size`, `icon`, `onClick`). Para navegar con aspecto de botón; nunca una clase propia que lo imite.
+- **Escala de iconos**: 12 · 14 · 16 · 18 · 20 · 28 · 40. Sin `size` donde el kit lo fija: `Button`/`EnlaceBoton`, `IconButton` caja, `EmptyState` (28), vacío de `Tabla` (28), `PageHeader` (18), `KpiCard` (16).
+- **Vigilante** `iconosYBotones` (`scripts/kit/comprobarIconosYBotones.mjs`): `tamanoDeIconoFueraDeEscala` 0, `tamanoDeIconoEnBoton` 0, `tamanoDeBotonSuelto` 4 (Imputar y cronómetro, `lg`), `botonQueImitaVariante` 0.
+
 ### Novedades del 24-11-2026
 
 - **Campos con etiqueta**: siempre la prop `label` del componente (`Select`, `Input`, `Textarea`, `DateInput`, `CampoFecha`, `ClientSelect`, `UserSelect`, `ProjectSelect`). Nunca `<label>` + control sueltos. Lo vigila `scripts/kit/comprobarCampos.mjs`.
 - **`SelectorDeContexto`**: tarjeta con los campos de contexto de la pantalla (proyecto, cliente, unidad, sprint, periodo) y hueco `acciones`. Fija el ancho de sus desplegables en `--ancho-min-desplegable` (320 px, sin pasar del hueco). Fuera de él, los desplegables solo tienen ese mínimo.
 - **`AvisoDeConfiguracion`** (paso 0 de estabilidad de diseño): el ÚNICO enlace a Configuración desde fuera de ella. `seccion` (id de `/settings/<id>`), `consulta` (`dominio=…`, `sub=…`), `children` (lo que pasa), `tono` `aviso`/`peligro`/`info`, `texto` del enlace (por defecto «Ir a Configuración › <sección>»), `icono`, `alPulsar`. Variantes: `caja` (aviso con fondo y borde del tono; con permiso, el enlace; sin permiso, «Pídeselo a tu administrador.» sin enlace), `enlace` (solo el enlace en línea; sin permiso no pinta nada) y `boton` (botón secundario; sin permiso no pinta nada). El permiso es el del menú de Configuración (`puedeVerSeccion`: capacidad + bloqueo por ruta). Para tarjetas o pasos de una lista: `usePuedeConfigurar(seccion)` + `rutaDeConfiguracion(seccion, consulta)`. Clases `ui-aviso-config*`. Lo vigila `scripts/kit/comprobarAvisosYContadores.mjs` (`enlaceAConfiguracionAMano`).
 - **`BotonConContador`** y **`Contador`**: el contador de pendientes estándar (el de la bandeja). `BotonConContador` (`icono`, `contador`, `ariaLabel` CON el número, `tono` `aviso`/`peligro`/`acento`, `activo`, `to` para navegar, `texto` opcional): 32 px (`--alto-control-sm`; 34 en móvil en la barra superior), neutro sin pendientes; con pendientes, fondo, borde e icono del tono y el número AL LADO del icono («99+» desde 100, `aria-hidden`). Lo usan la campana (operador y portal, vía `BandejaDesplegable`), la bandeja y el chat de la barra superior. `Contador` (`n`, `tono`, `punto`, `ariaLabel`): la misma cifra como pastilla en menús laterales y listas (menú del operador y del portal, lista y raíl del chat, panel flotante del chat); `punto` es la marca del menú plegado (la clase propia solo lo coloca). Tonos: `peligro` alertas, `aviso` pendientes de hacer, `acento` mensajes sin leer. Lo vigila `contadorAMano` (literal «99+» fuera del kit).
+- **Cabeceras de página** (paso 1 de estabilidad de diseño; regla completa en `docs/GUIA_DE_DISENO.md` §7.1): toda pantalla del operador es `PageShell` + `PageHeader` (o `<Page>`); ningún `<h1>` propio. Separación por token: cabecera → contenido `--space-6` + raya; pestañas → contenido `--space-5` (la de `Tabs`, sin clases que la cambien; en `.ds-page`, el `gap`). **Página incrustada** (un patrón): el contenedor envuelve en `PaginaIncrustada.Provider` (`components/layout/incrustacion.ts`): en Configuración, `{ titulo, descripcion }` de la sección → cabecera de sección (`h2`, `--text-lg`, icono sin caja) con sus acciones y su «Exportar Excel»; en una pestaña, `EN_PESTANA` → solo la barra de acciones. El contenedor no pone su «Exportar Excel» (`<Page showListExport={false}>`, prop nueva de `Page`). Portal: `PortalPageHeader` en todas las secciones, mismas medidas. Lo vigila `scripts/kit/comprobarCabeceras.mjs` (`paginaSinCabecera`, `h1AMano`).
 - **`Input type="month"`**: el campo de mes del kit (AAAA-MM, `min`/`max`), con etiqueta y alto del kit (presupuestos, cargos internos). `<input type="month">` suelto lo marca ESLint (`contec/sin-input-nativo`).
 - **Campo sin rellenar**: un solo color, `--texto-campo-vacio`, para el texto de ejemplo (`::placeholder`), el desplegable sin elegir y `SelectRico`.
 - **Campo erróneo**: `aria-invalid` pinta el borde rojo en `Input`, `Textarea`, `DateInput` y `Select` (este último también con `error`).
 - **Chat único** (`src/components/chat/`): `PantallaDeChat`, `ListaDeChats`, `PanelDeChat`, `CabeceraDeConversacion`, `ZonaDeMensajes`, `FilaDeMensaje`, `EditorDeChat` y `BotonesDeLlamada`. Los usan el chat interno y todos los chats del portal; ningún chat pinta su propia lista, burbuja o editor (lo vigila `comprobarChatUnico`). La barra de acciones de un mensaje es siempre horizontal.
   - **Burbujas** (tarde del 24-11-2026, «como WhatsApp o Teams»): `FilaDeMensaje` recibe `propio` (derecha, acento suave `color-mix(--accent 18 %, --surface-2)`, sin avatar) o no (izquierda, `--surface-2`, avatar y nombre; `mostrarNombre={false}` en 1:1); `esBot` para asistentes. Dentro de la burbuja: nombre, cita, cuerpo, `extras` y el pie (`insignias`, `fijado`, «editado», hora y `pie` = `EstadoDeEntrega` con ✓/✓✓). Reacciones en pastillas debajo. Columna máx. 70 %. Barra de acciones al lado de la burbuja (izquierda en las propias, derecha en las ajenas) o encima si no cabe. Piezas nuevas: `MensajeDeSistema` (pastilla centrada), `SeparadorDeDia` + `cambiaDeDia` + `etiquetaDeDia` (Hoy/Ayer/fecha). `reaccion`, `reaccionarCon` y `acciones` de `TextosDeFila` pasan a opcionales (los asistentes sin acciones solo dan `mensajeDe`). Clases: `chat-msg--propio`/`--ajeno`, `chat-msg__columna`, `__burbuja`, `__autor`, `__pie`, `__estado--leido`, `__pensando`, `chat-sistema`, `chat-dia` (se fueron `chat-msg__meta`, `__ancla`, `__contenido`). La usan también el panel flotante, el hilo del interno, el chat de la llamada (tokens redefinidos a la paleta `--call-*` en `.call-side`) y los asistentes de IA.
+
+### Novedades del 29-11-2026 (paso 6 de estabilidad de diseño: pastillas, cargas, vacíos y avisos)
+
+- **`Cargando`** (nuevo, `index.tsx`): bloque de carga estándar. `Spinner` de 22 px centrado, `texto` opcional debajo (también es el nombre accesible) y el aire de `EmptyState` (`--space-12`); `compacto` dentro de tarjetas, secciones y listas pequeñas (`--space-4`). Clases `ds-cargando*`. Sustituye a los «Cargando…» escritos a mano y a las cajas propias alrededor de `<Spinner />`. `Spinner` a secas, solo en línea. Listas largas: `SkeletonRows`/`SkeletonTable`.
+- **`EmptyState compacto`** (prop nueva): el vacío de una lista o panel dentro de una tarjeta, sección o pestaña (`--space-5`, mismo icono de 28 px). Nunca un `<p>{t('…sin_…')}</p>` suelto.
+- **`Aviso`** (nuevo, `Aviso.tsx`): aviso o error en línea. `tono` `info` (def) / `aviso` / `peligro` (`role="alert"`) / `exito`, `titulo`, `icono` (14 px), `accion`. Es la caja de `AvisoDeConfiguracion`, que ahora la usa por dentro (fuera las clases `ui-aviso-config`/`--tono`/`__texto`; quedan `__enlace` y `__pedir`). Clases `ui-aviso*`. No sustituye a `useToast`, a la prop `error` de los campos ni a `EstadoDeError`.
+- **`Chip etiquetaQuitar`** (prop nueva): nombre accesible de la aspa cuando el chip no es un filtro (un valor, una persona, una palabra clave); por defecto «Quitar filtro».
+- **Pastillas**: toda pastilla de estado es `StatusBadge` (`kind`, `color` para el color de un dato, `outline`, `caps={false}` para etiquetas de texto); filtro o etiqueta con aspa, `Chip`; contador, `Contador`.
+- Lo vigila `scripts/kit/comprobarEstados.mjs` (sección `estados`: `pastillaPropia`, `cargaAMano`, `vacioAMano`, `avisoPropio`). Regla completa: `docs/GUIA_DE_DISENO.md` §8.4 y §8.6.
 
 ### Hojas de estilo de las pantallas
 
@@ -251,6 +272,26 @@ por:
 `<Card>` con `accent`, `onClick`, `style` props.  Para listas grandes prefiere
 la clase `.ds-card` directamente — mismo aspecto, sin overhead de componente.
 
+24-11-2026 (paso 2 de estabilidad de diseño): **una sola tarjeta**. `<Card>`,
+`<PortalCard>` y `.ds-card` son lo mismo (fondo `surface-2`, borde `surface-4`,
+radio `--radius-lg`, columna flex con `--card-gap` entre hijos). El relleno va
+por tamaño, nunca por la clase de la pantalla:
+
+| Tamaño | Componente | Clase | Relleno | Separación |
+|---|---|---|---|---|
+| normal | `<Card>` | `.ds-card` | `--card-pad` (20) | `--card-gap` (12) |
+| compacto | `<Card tamano="compacto">` | `.ds-card--compacto` | `--card-pad-compacto` (12 × 16) | `--card-gap-compacto` (8) |
+| plano | `<Card tamano="plano">` | `.ds-card--plano` | 0 (lista o tabla dentro) | — (bloque) |
+| dentro de otra | `<Card inset>` | `.ds-card--inset` | compacto, fondo `surface-3` | 8 |
+
+Las reglas van con `:where()` (especificidad 0): la clase propia gana siempre,
+pero solo para lo que no es aspecto (rejilla, fila, ancho, color de un borde de
+estado). Si el contenido es una fila, `display: flex; flex-direction: row`; si es
+texto corrido, `display: block`. Modales, menús flotantes, lienzos, chips y
+botones no son tarjetas. Vigilante: sección `tarjetas` de
+`scripts/kit_pendientes.mjs` (`tarjetaAMano`, `rellenoDeTarjeta`, `gapSinFlex`).
+Detalle: `docs/GUIA_DE_DISENO.md` §8.5.
+
 ### `<StatusBadge>` — pill semántica
 
 ```jsx
@@ -259,22 +300,33 @@ la clase `.ds-card` directamente — mismo aspecto, sin overhead de componente.
 <StatusBadge kind="accent">Premium</StatusBadge>
 ```
 
-Kinds: `neutral` (def), `success`, `warning`, `danger`, `info`, `accent`, `purple`.
+Kinds: `neutral` (def), `success`, `warning`, `danger`, `info`, `accent`, `purple`, `orange`. `color` libre (color de un dato), `outline`, `dot`, `caps={false}` (etiquetas de texto). Es la única pastilla: nada de clases propias con `--radius-full` y fondo.
 
 ### `<EmptyState>` — vacío
 
 ```jsx
 <EmptyState
-  icon={<GitBranch size={28} />}
+  icon={<GitBranch />}
   title="No hay datos"
   description="Crea uno desde cero o parte de una plantilla."
   action={<Button>Crear</Button>}
 />
+{/* dentro de una tarjeta, sección o pestaña */}
+<EmptyState compacto title={t('x.sin_documentos')} />
+```
+
+### `<Cargando>` y `<Aviso>` — carga y aviso en línea (29-11-2026)
+
+```jsx
+{isLoading ? <Cargando texto={t('x.cargando_facturas')} /> : …}
+<Cargando compacto />                       {/* dentro de una tarjeta */}
+<Aviso tono="aviso">{t('x.sin_linea_base')}</Aviso>
+<Aviso tono="peligro" titulo={mensaje} accion={<Button size="sm">Reintentar</Button>}>…</Aviso>
 ```
 
 ### `<Modal>` — diálogo
 
-Cierra con Esc + click-outside.  Soporta `width`, `subtitle`, header/footer.
+Cierra con Esc + click-outside. Ancho por `size` (24-11-2026, paso 3): `sm` 480 · `md` 620 (defecto) · `lg` 760 · `xl` 1040 solo excepcional (tokens `--ancho-modal-*`); `width=` está obsoleto y vigilado (cupo 0). `PortalModal` usa los mismos tamaños y `Drawer` `size` `sm` 480 (defecto) / `lg` 640 (`--ancho-drawer-*`). Pie con `PieDeModal` o la prop `footer` (secundario a la izquierda del principal, todo a la derecha); no se hace a mano con `u-actions-*`. Vigilante `modales` en `scripts/kit/comprobarModales.mjs`. Guía: `docs/GUIA_DE_DISENO.md` §8.2.
 
 ### Modal / Drawer / PortalModal — cambios sin guardar (23-11-2026)
 
@@ -414,8 +466,8 @@ ajustado al sistema de tokens.
 
 ### Estados
 
-- `.ds-empty` — empty state centrado
-- `.ds-empty__icon` / `.ds-empty__title` / `.ds-empty__desc`
+- Vacío: `<EmptyState>` (clases `.empty-state*`; `.ds-empty` retirada el 29-11-2026, no tenía usos)
+- Carga: `<Cargando>` (`.ds-cargando`, `.ds-cargando--compacto`)
 - `.ds-pill` + `.ds-pill--success/warning/danger/info/accent/purple`
 - `.ds-status-dot` + variantes de color
 
@@ -507,8 +559,8 @@ sólo con teclado. No hay que quitarlo con `outline: none`.
   </BarraDeFiltros>
 
   {/* Grid o tabla */}
-  {loading ? <Spinner /> : items.length === 0 ? (
-    <div className="ds-empty">...</div>
+  {loading ? <Cargando /> : items.length === 0 ? (
+    <EmptyState icon={<Folder />} title="Aún no hay elementos" />
   ) : (
     <div className="ds-grid-cards">
       {items.map(it => <Card key={it.id}>...</Card>)}
@@ -531,14 +583,10 @@ sólo con teclado. No hay que quitarlo con `outline: none`.
 </Page>
 ```
 
-### Empty state inline
+### Empty state dentro de una tarjeta
 
 ```jsx
-<div className="ds-empty">
-  <Icon size={36} className="ds-empty__icon" />
-  <div className="ds-empty__title">Sin resultados</div>
-  <div className="ds-empty__desc">Prueba con otros términos.</div>
-</div>
+<EmptyState compacto icon={<Search />} title="Sin resultados" description="Prueba con otros términos." />
 ```
 
 ---
@@ -574,7 +622,7 @@ Las siguientes páginas usan el sistema completo y son intercambiables como
 | 5 Dashboards (Projects/Team/Finance/Agent/Support) | Dashboard | Mismo patrón vía DashKit + KpiIcon Lucide |
 | `TasksPage` | Listado grande | .ds-segmented, .ds-toolbar, .ds-pill (filter chips), bulk bar |
 | `ProjectsPage` | Listado + cards | .ds-grid-cards, ProjectCard con .ds-card |
-| `ApprovalsPage` | Inbox + workflows | .ds-grid-stats, .ds-pill (entity types), .ds-empty |
+| `ApprovalsPage` | Inbox + workflows | .ds-grid-stats, .ds-pill (entity types), EmptyState |
 | `DocumentsPage` | Listado + grid/list toggle | .ds-segmented, .ds-toolbar, .ds-pill toggle (tags) |
 | `TicketListTab` | Listado interno | .ds-toolbar, .ds-card padding 0 (tabla) |
 | `SettingsPage` + 17 secciones | Configuración | .ds-card vía Section, .ds-eyebrow para grupos de tabs |

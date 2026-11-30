@@ -25,7 +25,7 @@ import { reservasApi, unwrapList, type ProjectListItem } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { CalendarDays, Trash2, Users, X } from 'lucide-react'
-import { Button, Spinner, EmptyState, Tabs, useDialogo, Select, Pulsable, Input, confirmarDescarte, hayCambiosSinGuardar, IconButton } from '../components/ui'
+import { Button, EmptyState, Tabs, useDialogo, Select, Pulsable, Input, confirmarDescarte, hayCambiosSinGuardar, IconButton, Cargando } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import useMediaQuery from '../hooks/useMediaQuery'
@@ -226,10 +226,10 @@ function BookingPanel({ booking, position, projects, onSave, onDelete, onClose, 
         </Button>
         {!isNew && (
           <IconButton variante="caja" tono="peligro" onClick={onDelete}
-            ariaLabel={t('agenda_recursos_ui.eliminar')}><Trash2 size={14} /></IconButton>
+            ariaLabel={t('agenda_recursos_ui.eliminar')}><Trash2 /></IconButton>
         )}
         <IconButton variante="caja" onClick={onClose}
-          ariaLabel={t('agenda_recursos_ui.cerrar')} data-cierra-dialogo=""><X size={14} /></IconButton>
+          ariaLabel={t('agenda_recursos_ui.cerrar')} data-cierra-dialogo=""><X /></IconButton>
       </div>
     </div>
   )
@@ -500,7 +500,7 @@ export default function ResourceSchedulerPage() {
   return (
     <PageShell className="rsch-stack">
       <PageHeader
-        icon={<CalendarDays size={18} />}
+        icon={<CalendarDays />}
         title={t('resource_scheduler.title')}
         subtitle={viewMode === 'assign' ? t('resource_scheduler.subtitle_assign') : t('resource_scheduler.subtitle_scheduler')}
       />
@@ -547,23 +547,21 @@ export default function ResourceSchedulerPage() {
       )}
 
       {isLoading ? (
-        <div className="rsch-row-4">
-          <Spinner size={32} />
-        </div>
+        <Cargando />
       ) : forecastFailed ? null : users.length === 0 ? (
         <div className="rsch-row-4">
-          <EmptyState icon={<Users size={28} />} title={t('resource_scheduler.no_active_users')} description={t('resource_scheduler.no_active_users_desc')} />
+          <EmptyState icon={<Users />} title={t('resource_scheduler.no_active_users')} description={t('resource_scheduler.no_active_users_desc')} />
         </div>
       ) : viewMode === 'assign' ? (
         /* ── Assign view: drag person chip → project row ───────────────────── */
         <div className="rsch-row-5" style={{ '--rsch-row-5-flex-direction': narrow ? 'column' : 'row' } as CSSProperties}>
           {/* People panel */}
-          <div className={narrow ? 'rsch-personas rsch-personas--estrecho' : 'rsch-personas'}>
+          <div className={narrow ? 'ds-card ds-card--compacto rsch-personas rsch-personas--estrecho' : 'ds-card ds-card--compacto rsch-personas'}>
             <div className="rsch-text-muted-2xs-strong">
               {t('resource_scheduler.people')}
             </div>
             {users.map(u => (
-              <div className="rsch-row-6"
+              <div className="ds-card ds-card--compacto rsch-row-6"
                 key={u.user_id}
                 onMouseDown={e => handlePersonDragStart(e, u)}
                 title={t('resource_scheduler.person_tooltip', { nombre: u.user_name, pct: u.avg_load_pct })}
@@ -587,7 +585,7 @@ export default function ResourceSchedulerPage() {
 
           {/* Project rows grid */}
           <div className="rsch-box-7" ref={gridRef}>
-            <div className="rsch-grid resource-scheduler-page-e3" style={{ '--rsch-grid-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
+            <div className="ds-card ds-card--plano rsch-grid resource-scheduler-page-e3" style={{ '--rsch-grid-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
               {/* Corner */}
               <div className="rsch-row-7 resource-scheduler-page-e4" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
                 <span className="rsch-text-muted-2xs-strong-2">{t('resource_scheduler.project')}</span>
@@ -657,7 +655,7 @@ export default function ResourceSchedulerPage() {
         </div>
       ) : (
         <div className="rsch-box-11" ref={gridRef}>
-          <div className="rsch-grid-2 resource-scheduler-page-e3" style={{ '--rsch-grid-2-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
+          <div className="ds-card ds-card--plano rsch-grid-2 resource-scheduler-page-e3" style={{ '--rsch-grid-2-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
 
             {/* Label column header */}
             <div className="rsch-row-7 resource-scheduler-page-e4" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>

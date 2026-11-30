@@ -531,4 +531,104 @@ AGENT_TOOLS = [
             }
         }
     },
+    # ── Motor analítico (F4, 29-11-2026; docs/MOTOR_ANALITICO.md §13) ─────────
+    # Para CUALQUIER cifra agregada (totales, rankings, evolución, márgenes): la misma
+    # cifra que BI, auditada (canal nexus) y con recibo firmado.
+    {
+        "name": "consultar_metrica",
+        "description": "Query a governed metric of the company's analytics catalogue (the same number BI shows), "
+                       "optionally broken down by dimensions, filtered and over a time window. Returns columns, rows, "
+                       "the metric key and version, the engine and data freshness, and a signed receipt id to cite. "
+                       "Call it WITHOUT clave to list the certified metrics with their dimensions.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "clave": {"type": "string", "description": "Metric key from the catalogue (empty = list the catalogue)"},
+                "dimensiones": {"type": "array", "items": {"type": "string"},
+                                "description": "Dimensions allowed by the metric (e.g. proyectos.nombre)"},
+                "filtros": {"type": "array", "items": {"type": "object", "properties": {
+                    "columna": {"type": "string"},
+                    "op": {"type": "string", "enum": ["eq", "ne", "lt", "lte", "gt", "gte", "in", "not_in",
+                                                      "between", "is_null"]},
+                    "valores": {"type": "array", "items": {"type": "string"}}}}},
+                "desde": {"type": "string", "description": "Start date (ISO, inclusive) or 'CURRENT_DATE - INTERVAL 30 days'"},
+                "hasta": {"type": "string", "description": "End date (ISO, inclusive)"},
+                "granularidad": {"type": "string", "enum": ["day", "week", "month", "quarter", "year"]},
+                "limite": {"type": "integer", "description": "Max rows (0 = company maximum)"},
+                "pregunta": {"type": "string", "description": "The user's question, for the audit trail"},
+            }
+        }
+    },
+    {
+        "name": "preguntar_datos",
+        "description": "Answer a business question about the company's data in natural language with the analytics "
+                       "engine: it picks a certified metric or a validated read-only query, verifies the result and "
+                       "returns text, rows, chart hint, confidence and a signed receipt. If the question is ambiguous "
+                       "it returns tipo=aclaracion with questions to ask the user; ask them and call again with "
+                       "aclaraciones and the same conversacion_id.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "pregunta": {"type": "string", "description": "The question, in the user's words"},
+                "conversacion_id": {"type": "string", "description": "From a previous answer, for follow-ups"},
+                "aclaraciones": {"type": "array", "items": {"type": "string"},
+                                 "description": "The user's answers to a clarification"},
+            },
+            "required": ["pregunta"]
+        }
+    },
+    {
+        "name": "explicar_cambio",
+        "description": "Explain why a certified metric changed between two periods: totals, difference, % change "
+                       "and the contribution of each value of a dimension (e.g. which clients drove the increase). "
+                       "Deterministic, audited and with receipts.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "clave": {"type": "string", "description": "Metric key"},
+                "periodo_a": {"type": "object", "description": "Earlier period",
+                              "properties": {"desde": {"type": "string"}, "hasta": {"type": "string"}}},
+                "periodo_b": {"type": "object", "description": "Later period",
+                              "properties": {"desde": {"type": "string"}, "hasta": {"type": "string"}}},
+                "dimension": {"type": "string", "description": "One dimension of the metric to break the change down"},
+            },
+            "required": ["clave", "periodo_a", "periodo_b"]
+        }
+    },
+    # ── Documentos (F2 del gestor documental, 30-11-2026; docs/DOCUMENTOS.md §20) ─────
+    # Lo que DICEN los documentos de la empresa, con cita exacta y los permisos de la pantalla.
+    {
+        "name": "buscar_documentos",
+        "description": "Search the company documents the user can read (hybrid full-text + semantic search). Returns "
+                       "passages with their exact citation: document, version, page/paragraph, link, and an excerpt "
+                       "(withheld for documents classified above what may reach an external AI).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "consulta": {"type": "string", "description": "What to look for, in the user's words"},
+                "limite": {"type": "integer", "description": "Max passages (1-10)"},
+                "carpeta_id": {"type": "string", "description": "Only inside this folder (and its subfolders)"},
+                "documento_ids": {"type": "array", "items": {"type": "string"},
+                                  "description": "Only these documents"},
+            },
+            "required": ["consulta"]
+        }
+    },
+    {
+        "name": "preguntar_documentos",
+        "description": "Answer a question from the company documents the user can read, citing each fact [n] with "
+                       "document, version and page. If the documents do not contain the answer it abstains "
+                       "(abstencion=true). Confidential sources are answered only with a local AI or as excerpts, "
+                       "and never returned in clear here (respuesta_retenida=true).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "pregunta": {"type": "string", "description": "The question, in the user's words"},
+                "carpeta_id": {"type": "string", "description": "Only documents inside this folder"},
+                "documento_ids": {"type": "array", "items": {"type": "string"},
+                                  "description": "Only these documents"},
+            },
+            "required": ["pregunta"]
+        }
+    },
 ]

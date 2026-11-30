@@ -3,15 +3,11 @@
 .apc-box {
   max-width: 460px;
   margin: 10vh auto;
-  padding: 28px;
-  border-radius: var(--radius-lg);
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
   color: var(--text-1);
   font-family: inherit;
 }
-.apc-title { font-size: var(--text-lg); margin: 0 0 12px; }
-.apc-summary { margin: 0 0 6px; }
-.apc-step { margin: 0 0 16px; color: var(--text-2); font-size: var(--text-sm); }
+.apc-title { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
+.apc-summary { margin: 0 0 var(--space-1-5); }
+.apc-step { margin: 0 0 var(--space-4); color: var(--text-2); font-size: var(--text-sm); }
 
-.apc-error { color: var(--danger); margin-top: 12px; }
+.apc-error { color: var(--danger); margin-top: var(--space-3); }

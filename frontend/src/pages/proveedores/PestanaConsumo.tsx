@@ -21,8 +21,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, CheckCircle2, Gauge, Lock, Plus, Scale, Trash2, AlertTriangle } from 'lucide-react'
-import { Button, Card, EmptyState, IconButton, Input, Modal, Select, Spinner, TablaSimple, useErroresDeCampo } from '../../components/ui'
+import { Calculator, CheckCircle2, Gauge, Lock, Plus, Scale, Trash2 } from 'lucide-react'
+import { Button, Card, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, useErroresDeCampo, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { openConfirmGlobal, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -63,7 +63,7 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.registrar_consumo')} onClose={onClose} width={620}>
+    <Modal open title={t('proveedores.registrar_consumo')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.registrar_consumo_d')}</p>
         <div className="prv-rejilla">
@@ -80,11 +80,11 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
             options={proyectos.map(p => ({ value: p.id, label: `${p.code} — ${p.name}` }))} />
           <Input className="prv-completo" label={t('subcontractors.descripcion')} value={f.description} onChange={set('description')} error={campos.de('description')} />
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending}
             disabled={guardar.isPending || !f.period_start || !f.period_end || (!f.quantity && !f.amount)}>{t('proveedores.registrar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -107,15 +107,15 @@ function Conciliar({ estado, facturas, onClose }: { estado: EstadoDeCuenta; fact
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('proveedores.conciliar')} subtitle={`${estado.contract_title || ''} · ${fmtDate(estado.period_start)} – ${fmtDate(estado.period_end)}`} onClose={onClose} width={520}>
+    <Modal open title={t('proveedores.conciliar')} subtitle={`${estado.contract_title || ''} · ${fmtDate(estado.period_start)} – ${fmtDate(estado.period_end)}`} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.conciliar_d', { importe: fmtMoneda(estado.expected_amount, { moneda: estado.currency }) })}</p>
         <Select label={t('proveedores.factura')} value={factura} onChange={e => setFactura(e.target.value)} placeholder={facturas.length ? t('proveedores.elegir') : t('proveedores.sin_facturas')}
           options={facturas.map(f => ({ value: f.id, label: `${f.invoice_number} · ${fmtDate(f.issue_date)} · ${fmtMoneda(f.amount)}` }))} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => conciliar.mutate()} disabled={!factura || conciliar.isPending} loading={conciliar.isPending}>{t('proveedores.conciliar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -175,7 +175,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
       {/* Previsión del periodo */}
       <Card className="prv-bloque">
         <div className="prv-bloque-titulo"><Calculator size={16} aria-hidden />{t('proveedores.prevision')}</div>
-        {contratos.length === 0 ? <p className="u-text2-sm">{t('proveedores.prevision_sin_contrato')}</p> : (
+        {contratos.length === 0 ? <EmptyState compacto title={t('proveedores.prevision_sin_contrato')} /> : (
           <>
             <div className="prv-barra">
               <div className="prv-rejilla--3 prv-rejilla u-flex1">
@@ -185,7 +185,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
                 <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
               </div>
               {gestionar && (
-                <Button icon={<Lock size={14} />} disabled={!prevision || cerrar.isPending} loading={cerrar.isPending}
+                <Button icon={<Lock />} disabled={!prevision || cerrar.isPending} loading={cerrar.isPending}
                   onClick={() => openConfirmGlobal({ message: t('proveedores.cerrar_periodo_confirmar', { desde: fmtDate(desde), hasta: fmtDate(hasta) }), onConfirm: () => cerrar.mutate() })}>
                   {t('proveedores.cerrar_periodo')}
                 </Button>
@@ -194,9 +194,9 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
             {calculando && !prevision ? <Spinner /> : prevision && (
               <div className="u-stack-8">
                 {prevision.warnings.map((w, i) => (
-                  <div key={i} className="prv-aviso"><AlertTriangle size={13} aria-hidden /> {conRespaldo(t, `proveedores.aviso_${w.code}`, w.code)}</div>
+                  <Aviso key={i} tono="aviso">{conRespaldo(t, `proveedores.aviso_${w.code}`, w.code)}</Aviso>
                 ))}
-                {prevision.lines.length === 0 ? <p className="u-text2-sm">{t('proveedores.prevision_vacia')}</p> : (
+                {prevision.lines.length === 0 ? <EmptyState compacto title={t('proveedores.prevision_vacia')} /> : (
                   <div className="u-scroll-x">
                     <TablaSimple claseTabla="u-table">
                       <thead>
@@ -238,9 +238,9 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
       <Card className="prv-bloque">
         <div className="prv-cabecera-item">
           <div className="prv-bloque-titulo"><Gauge size={16} aria-hidden />{t('proveedores.consumo')}</div>
-          {gestionar && <Button size="sm" icon={<Plus size={14} />} onClick={() => setRegistrando(true)}>{t('proveedores.registrar_consumo')}</Button>}
+          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setRegistrando(true)}>{t('proveedores.registrar_consumo')}</Button>}
         </div>
-        {consumos.length === 0 ? <p className="u-text2-sm">{t('proveedores.sin_consumo')}</p> : (
+        {consumos.length === 0 ? <EmptyState compacto title={t('proveedores.sin_consumo')} /> : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table">
               <thead>
@@ -271,7 +271,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
                     <td className="sub-td">
                       {gestionar && !u.statement_id && (
                         <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('proveedores.borrar_consumo_confirmar'), danger: true, onConfirm: () => borrarConsumo.mutate(u.id) })}
-                          ariaLabel={t('proveedores.borrar_consumo')} title={t('proveedores.borrar_consumo')}><Trash2 size={14} aria-hidden /></IconButton>
+                          ariaLabel={t('proveedores.borrar_consumo')} title={t('proveedores.borrar_consumo')}><Trash2 aria-hidden /></IconButton>
                       )}
                     </td>
                   </tr>
@@ -287,7 +287,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
         <div className="prv-bloque-titulo"><Scale size={16} aria-hidden />{t('proveedores.estados_de_cuenta')}</div>
         <p className="u-text3-xs">{t('proveedores.estados_de_cuenta_d')}</p>
         {estados.length === 0 ? (
-          <EmptyState icon={<Scale size={28} />} title={t('proveedores.sin_estados')} description={t('proveedores.sin_estados_d')} />
+          <EmptyState icon={<Scale />} title={t('proveedores.sin_estados')} description={t('proveedores.sin_estados_d')} />
         ) : (
           <div className="u-scroll-x prv-mt">
             <TablaSimple claseTabla="u-table">
@@ -321,16 +321,16 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
                         {gestionar && accionesDeEstado(s.status, !!s.invoice_id).length > 0 && (
                           <div className="u-row-6">
                             {accionesDeEstado(s.status, !!s.invoice_id).includes('reconcile') && (
-                              <Button size="xs" variant="secondary" onClick={() => setConciliando(s)}>{t('proveedores.conciliar')}</Button>
+                              <Button size="sm" variant="secondary" onClick={() => setConciliando(s)}>{t('proveedores.conciliar')}</Button>
                             )}
                             {accionesDeEstado(s.status, !!s.invoice_id).includes('approve') && (
-                              <Button size="xs" icon={<CheckCircle2 size={13} />}
+                              <Button size="sm" icon={<CheckCircle2 />}
                                 onClick={() => openConfirmGlobal({ message: t('proveedores.aprobar_estado_confirmar'), onConfirm: () => aprobar.mutate(s.id) })}>
                                 {t('subcontractors.approve')}
                               </Button>
                             )}
                             {accionesDeEstado(s.status, !!s.invoice_id).includes('dispute') && (
-                              <Button size="xs" variant="ghost" className="sub-borrar"
+                              <Button size="sm" variant="ghost" className="sub-borrar"
                                 onClick={async () => {
                                   const motivo = await pedirTexto({ message: t('proveedores.disputar_estado'), label: t('proveedores.motivo'), required: true, multiline: true, danger: true })
                                   if (motivo) disputar.mutate({ id: s.id, motivo })

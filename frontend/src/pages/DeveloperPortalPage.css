@@ -4,21 +4,21 @@
   background: var(--warning-bg);
   border: 1px solid var(--warning-border);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .devp-text {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--warning);
   font-size: var(--text-base);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   font-weight: 600;
 }
 
 .devp-btn {
-  padding: 5px 12px;
+  padding: var(--space-1-5) var(--space-3);
   font-size: var(--text-sm);
   cursor: pointer;
   font-family: inherit;
@@ -27,26 +27,26 @@
 .devp-row {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
 }
 
 .devp-text-2 {
   font-size: var(--text-sm);
   color: var(--text-3);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .devp-card-2 {
   background: var(--surface-3);
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
 
 .devp-box {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--text-xs);
   white-space: pre-wrap;
   word-break: break-all;
@@ -56,23 +56,17 @@
 .devp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
-  margin-top: 8px;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
 }
 
-.devp-card-3 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px;
-}
 
 .devp-row-2 {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 
 .devp-box-2 {
@@ -85,34 +79,34 @@
 .devp-label {
   font-size: var(--text-2xs);
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 20px;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-xl);
 }
 
 .devp-text-3 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
   line-height: 1.4;
 }
 
 .devp-box-3 {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .devp-row-3 {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
 }
 
 .devp-card-4 {
   font-size: var(--text-2xs);
-  padding: 2px 8px;
-  border-radius: 20px;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-xl);
   background: var(--surface-3);
   color: var(--text-2);
   border: 1px solid var(--surface-4);
@@ -122,16 +116,16 @@
   background: var(--warning-bg);
   border: 1px solid var(--warning-border);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: var(--space-4);
 }
 
 .devp-text-4 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--warning);
   font-size: var(--text-base);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
   font-weight: 600;
 }
 
@@ -147,7 +141,7 @@
 
 /* ── Estilos en linea extraidos de DeveloperPortalPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
 .develope-sx3.develope-sx3 {
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 .develope-sx4.develope-sx4 {
   background: var(--accent-muted);
@@ -172,7 +166,7 @@
   font-weight: 700;
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
   color: var(--text-2);
 }
 .developer-portal-page-e4 {
@@ -180,24 +174,16 @@
 }
 .developer-portal-page-e5 {
   font-variant-numeric: tabular-nums;
-  background: var(--surface-3);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
   font-size: var(--text-sm);
   color: var(--text-1);
-  border: 1px solid var(--surface-4);
   word-break: break-all;
   display: block;
   flex: 1;
 }
 .developer-portal-page-e6 {
   font-variant-numeric: tabular-nums;
-  background: var(--surface-3);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
   font-size: var(--text-sm);
   color: var(--text-1);
-  border: 1px solid var(--surface-4);
   word-break: break-all;
   display: block;
 }
@@ -207,7 +193,7 @@
   color: var(--text-2);
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
 }
 
 /* <<< estilos-en-linea */

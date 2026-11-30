@@ -20,11 +20,11 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **735 campos de `Settings`**.
+Total medido: **743 campos de `Settings`** (30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
-**Núcleo (`app/core/config.py`) — 159 variables**
+**Núcleo (`app/core/config.py`) — 151 variables**
 
 | Nombre | Defecto | Significado |
 |---|---|---|
@@ -206,6 +206,11 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `PORTAL_CHAT_MAX_FILE_MB` | `20` | Chat del portal: tamaño máximo de un adjunto (MB); nunca más que `MAX_FILE_SIZE_MB`. |
 | `PORTAL_CHAT_EDIT_WINDOW_MINUTES` | `60` | Chat del portal: minutos para editar o borrar el propio mensaje (0 = sin límite). |
 | `PORTAL_CHAT_CALL_RING_SECONDS` | `60` | Chat del portal: segundos que suena una llamada antes de darla por perdida. |
+| `PORTAL_CHAT_RECORDING_ENABLED` | `False` | Chat del portal: se pueden grabar llamadas con clientes (lo propone el operador, el cliente consiente; migración 214). |
+| `PORTAL_CHAT_TRANSCRIPTION_ENABLED` | `False` | Chat del portal: se pueden transcribir las llamadas grabadas (con el mismo consentimiento). |
+| `PORTAL_CHAT_RECORDING_RETENTION_DAYS` | `90` | Chat del portal: días que se guardan las grabaciones (prevalece el bloqueo legal). |
+| `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS` | `365` | Chat del portal: días que se guardan las transcripciones (prevalece el bloqueo legal). |
+| `PORTAL_CHAT_RECORDING_NOTICE` | `''` | Chat del portal: texto del aviso de grabación que acepta el cliente (vacío: texto por defecto en su idioma). |
 | `STT_PROVIDER` | `'openai'` | Proveedor de voz a texto. |
 | `STT_FALLBACK_PROVIDERS` | `''` | Lista separada por comas de alternativas. |
 | `AZURE_SPEECH_KEY` | `''` | Clave de STT de Azure. |
@@ -514,13 +519,6 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `MCP_NOTEBOOK_ENABLED` | `False` | MCP — herramientas de «Mi cuaderno» para agentes de programación (cada persona sigue eligiendo qué cuadernos comparte) |
 | `AI_DAILY_BUDGET_USD` | `0.0` | IA — tope de gasto diario por empresa en USD; las llamadas se detienen hasta las 00:00 UTC (0: sin tope) |
 | `AI_DAILY_BUDGET_WARN_PCT` | `80.0` | IA — % del tope diario desde el que avisa el AI Hub |
-| `ASK_DATA_HINT_MAX_VALUES` | `10` | Ask the Data — valores reales mostrados cuando un filtro no encuentra nada |
-| `ASK_DATA_HINT_MIN_SIMILARITY` | `0.5` | Ask the Data — similitud mínima (0-1) para que un valor real cuente como cercano |
-| `ASK_DATA_RETRY_WITH_REAL_VALUES` | `True` | Ask the Data — con cero filas y un valor real cercano, vuelve a preguntar al modelo una vez con los valores reales |
-| `ASK_DATA_REUSE_EXACT_EXAMPLE` | `True` | Ask the Data — la misma pregunta que una validada reutiliza su consulta sin llamar al modelo |
-| `ASK_DATA_EXAMPLES_IN_PROMPT` | `3` | Ask the Data — ejemplos validados que se dan al modelo (0: ninguno) |
-| `ASK_DATA_EXAMPLE_MIN_SIMILARITY` | `0.3` | Ask the Data — solapamiento mínimo de palabras (0-1) para dar un ejemplo validado |
-| `ASK_DATA_CONTEXT_TURNS` | `4` | Ask the Data — preguntas anteriores de la misma conversación (con su consulta) que se dan al modelo para entender las de seguimiento («¿y en octubre?»); 0: sin memoria. Las conversaciones se guardan por persona y empresa (sin filas de resultado), se borran desde el widget, por retención (`ask_data_conversations`) y con la supresión RGPD (23-11-2026). |
 | `AI_TEST_MAX_TOKENS` | `256` | Tope de tokens de la llamada «Probar» del proveedor; los modelos de razonamiento (Gemini 2.5, serie o) gastaban un tope de 10 tokens en pensar y no devolvían nada. |
 | `AI_SHORT_ANSWER_MAX_TOKENS` | `256` | Tope de tokens de las llamadas de IA de respuesta corta (clasificar, elegir un id); los modelos de razonamiento necesitan margen para pensar antes de responder. |
 | `AI_BRIEF_ANSWER_MAX_TOKENS` | `500` | Tope de tokens de las respuestas breves de IA (un JSON, una clasificación con motivo) (19-11-2026). |
@@ -564,6 +562,32 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `SSO_RATE_LIMIT` | `'20/minute'` | Límite de tasa de los endpoints de inicio de sesión SSO (sintaxis de slowapi). |
 | `PASSKEY_PASSWORDLESS_ENABLED` | `True` | Permite iniciar sesión solo con una passkey (sin contraseña) |
 | `DOCUMENT_CHECKOUT_HOURS` | `24` | Check-out de documentos — la reserva caduca por sí sola tras (h) |
+| `DOCUMENTOS_PAPELERA_DIAS` | `30` | Gestor documental — días en la papelera antes de la purga diaria; lo que coincide con un bloqueo legal se queda (docs/DOCUMENTOS.md §6) |
+| `DOCUMENTOS_CLASIFICACION_POR_DEFECTO` | `interno` | Gestor documental — clasificación de lo que no la indica (`publico`, `interno`, `confidencial`, `restringido`; D6) |
+| `CONOCIMIENTO_MAX_CLASIF_EXTERNA` | `interno` | Gestor documental — clasificación más alta que puede salir a un proveedor de IA externo (resumen con IA; el índice de F2) |
+| `DOCUMENTOS_MARCA_DESDE` | `confidencial` | Gestor documental — desde qué clasificación efectiva sale la marca de agua en la vista previa y en las descargas PDF (docs/DOCUMENTOS.md §26.7) |
+| `CONOCIMIENTO_VECTORES_PROVEEDOR` | `local` | Índice de documentos — vectores: `local` (modelo de frases) o `ia` (endpoint de vectores del proveedor) (D5) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_VECTORES_PROVEEDOR_ID` | `''` | Índice de documentos — proveedor de IA para vectores (vacío: el de la empresa) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_VECTORES_MODELO` | `''` | Índice de documentos — modelo de vectores del proveedor (p. ej. `text-embedding-3-small`) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_PROVEEDORES_LOCALES` | `ollama` | Índice de documentos — tipos de proveedor que cuentan como locales (CSV); lo confidencial solo va a estos (D6) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_INDEXAR_AL_SUBIR` | `true` | Índice de documentos — indexar cada versión al subirla (si no, solo la tarea periódica) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_FRAGMENTO_CARACTERES` | `1200` | Índice de documentos — caracteres por fragmento (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_FRAGMENTO_SOLAPE` | `150` | Índice de documentos — solape entre fragmentos (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_FRAGMENTOS_MAX` | `3000` | Índice de documentos — fragmentos máximos por documento (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_PAGINAS_MAX` | `500` | Índice de documentos — páginas de PDF leídas como máximo (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_OCR_PAGINAS_MAX` | `50` | Índice de documentos — páginas escaneadas por OCR como máximo (0: sin OCR) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_FICHERO_MB_MAX` | `50` | Índice de documentos — no se indexan ficheros más grandes (MB) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_REINTENTOS_MAX` | `5` | Índice de documentos — intentos antes de «fallido» (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_LOTE_REINDEXADO` | `200` | Índice de documentos — documentos por pasada de `conocimiento-reintentar` (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_TOP_K` | `8` | Preguntas a documentos — fragmentos usados para responder (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_CANDIDATOS_MAX` | `2000` | Búsqueda — candidatos puntuados en Python sin texto completo ni pgvector (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_RRF_K` | `60` | Búsqueda — constante de la fusión por rango (texto y vectores) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_UMBRAL_SIMILITUD` | `0.35` | Preguntas — similitud mínima de un acierto solo por vector; por debajo, abstención (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_EXTRACTO_CARACTERES` | `400` | Búsqueda — caracteres del extracto de cada cita (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_PREGUNTAS_POR_MINUTO` | `10` | Preguntas — por persona y minuto (0: sin límite) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_GASTO_DIARIO_USD` | `0` | Preguntas — tope de gasto diario de IA de la empresa (USD; 0: sin tope propio) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_TOKENS_MAX` | `1200` | Preguntas — tokens máximos de la respuesta (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_TEMPERATURA` | `0` | Preguntas — temperatura del modelo (0: lo más literal) (docs/DOCUMENTOS.md §23) |
 | `SCENARIO_CAPACITY_ROLES` | `'pm,team_lead,employee,subcontractor'` | Escenarios — roles cuya capacidad cuenta (separados por comas) |
 | `RISK_WEIGHT_SCHEDULE` | `0.4` | Puntuación de riesgo — peso del calendario (0-1) |
 | `RISK_WEIGHT_BUDGET` | `0.3` | Puntuación de riesgo — peso del presupuesto (0-1) |
@@ -588,18 +612,6 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `TEAMS_BOT_TOKEN_SCOPE` | `'https://api.botframework.com/.default'` | Ámbito (scope) de ese token. |
 | `TEAMS_BOT_ALLOWED_SERVICE_HOSTS` | `'smba.trafficmanager.net,*.botframework.com,*.botframework.azure.us'` | Hosts a los que puede responder el bot (CSV, comodines `*`). El `serviceUrl` también debe coincidir con el del token firmado. |
 | `TEAMS_KB_ANSWERS_ENABLED` | `True` | Bot de Teams — un mensaje que no es un comando se responde desde la base de conocimiento |
-| `CONECTOR_TIMEOUT_SECONDS` | `15.0` | Conectores — timeout de una llamada a contecmind o contecintelligence (s) |
-| `CONECTOR_TOKEN_TTL_SECONDS` | `300` | Conectores — vida solicitada del token delegado de un usuario (s) |
-| `CONECTOR_LOG_RETENTION_DAYS` | `30` | Conectores — días que se conserva el registro de llamadas |
-| `CONECTOR_STATUS_WINDOW_HOURS` | `24` | Conectores — horas que resume el panel de estado |
-| `CONTECMIND_WRITER_ROLES` | `'admin,pm,team_lead'` | contecmind — roles que pueden subir documentos y solicitar aprobaciones (CSV) |
-| `CONTECMIND_SUGGEST_LIMIT` | `5` | contecmind — documentos sugeridos en un ticket |
-| `CONTECMIND_UPLOAD_MAX_MB` | `50` | contecmind — tamaño máximo de subida (MB) |
-| `CONTECMIND_ROOT_FOLDER` | `'contecflow'` | contecmind — carpeta raíz de las carpetas de los registros |
-| `CONTECINTELLIGENCE_ANALYST_ROLES` | `'admin,pm'` | contecintelligence — roles que entran como analista (CSV) |
-| `CONTECINTELLIGENCE_ASK_TIMEOUT_SECONDS` | `120.0` | contecintelligence — timeout de una pregunta (s) |
-| `CONTECINTELLIGENCE_HANDOFF_ENABLED` | `True` | contecintelligence — Ask the Data ofrece pasar una pregunta |
-| `CONTECINTELLIGENCE_EMBED_ORIGINS` | `''` | contecintelligence — orígenes (CSV, `https://host[:puerto]`) a los que la pantalla puede llamar directamente con un token acotado (métricas incrustadas en el panel BI). Solo estos se añaden al `connect-src` de la CSP (`app/main.py`; en desarrollo, `vite.config.js` lee la misma variable; con el nginx del frontend hay que añadirlos a mano en `nginx.frontend.conf`). Vacío: sin incrustación (23-11-2026). |
 | `LIST_MAX_ROWS` | `5000` | **Tope de filas de un listado de la API (`app/core/paginacion.py`): `limit` máximo aceptado y tope aplicado cuando no se envía `limit`; si se alcanza sin `limit`, se marca `X-Truncated: true` / `meta.has_more` y se registra un aviso.** |
 | `BI_ETL_PAGE_SIZE` | `100` | Conectores ETL de BI — registros pedidos por petición |
 | `BI_ETL_HTTP_TIMEOUT_S` | `20.0` | Conectores ETL de BI — timeout de una petición a la fuente (s) |
@@ -720,7 +732,7 @@ Hasta la segunda auditoría de 2026-11 (hallazgo 16) estas variables se leían c
 | `REDIS_RECONNECT_BACKOFF_SECONDS` | `30.0` | Espera antes de reintentar Redis tras un fallo. |
 | `PREDICTIVE_STATS_MAX_TICKETS` | `200` | Tickets analizados por petición de estadísticas predictivas. |
 | `CHANGE_BATCH_SCORE_MAX` | `100` | Cambios puntuados por pasada de lote del CAB. |
-| `DUCKDB_PATH` | `''` | Fichero DuckDB de OLAP; vacío = /var/contecflow/olap.duckdb o un directorio temporal. |
+| `DUCKDB_PATH` | `''` | Heredado (el OLAP compartido se retiró el 29-11-2026): solo da la carpeta base del almacén por empresa del motor si `ANALITICA_ALMACEN_DIR` está vacío. |
 | `AI_MODELS_CATALOG_PATH` | `''` | JSON del catálogo de modelos y precios de IA; vacío = app/core/ai_models.json. |
 | `APP_DB_USER` | `''` | Rol de BD que no es propietario, creado por `python -m app.db.rls`. |
 | `APP_DB_PASSWORD` | `''` | Contraseña de APP_DB_USER. |
@@ -804,6 +816,27 @@ Todo lo demás del cuaderno (etiquetas por defecto, plantillas, política de baj
 | `CUADERNO_PAGE_MAX_BYTES` | `2097152` | Tamaño máximo del contenido de una página (JSON del editor, bytes); el estado de colaboración acepta el doble. |
 | `CUADERNO_COLLAB_HISTORY_MAX` | `20` | Instantáneas de colaboración (Yjs) conservadas por página (0 = sin límite). |
 | `CUADERNO_VOICE_MAX_BYTES` | `26214400` | Tamaño máximo de una nota de voz enviada a transcripción (bytes). |
+| `ANALITICA_SQL_LIBRE` | `true` | Motor analítico: permite SQL libre escrito por el modelo, siempre por la política de solo lectura (D3; por empresa). |
+| `ANALITICA_FILAS_MAX` | `5000` | Motor analítico: filas máximas por consulta (LIMIT forzado; por empresa). |
+| `ANALITICA_TIEMPO_MAX_MS` | `15000` | Motor analítico: tiempo máximo de ejecución por consulta en ms (por empresa). |
+| `ANALITICA_COSTE_MAX` | `5000000.0` | Motor analítico: coste máximo del planificador de PostgreSQL (EXPLAIN) antes de rechazar (por empresa). |
+| `ANALITICA_PREGUNTAS_POR_MINUTO` | `20` | Motor analítico: preguntas en lenguaje natural por persona y minuto (por empresa; F2). |
+| `ANALITICA_GASTO_DIARIO_USD` | `0.0` | Motor analítico: tope diario de gasto en IA (USD) de la empresa para preguntas; 0 = sin tope propio (sigue valiendo `AI_DAILY_BUDGET_USD`). |
+| `ANALITICA_REINTENTOS` | `2` | Motor analítico: intentos de corrección cuando el plan o el SQL del modelo se rechaza, falla o no responde a la pregunta. |
+| `ANALITICA_UMBRAL_CLARIDAD` | `6` | Motor analítico: claridad (0-10) por debajo de la que se pregunta antes de contestar; 0 = nunca. |
+| `ANALITICA_MEMORIA_TURNOS` | `6` | Motor analítico: turnos anteriores de la conversación que ve el modelo (preguntas de seguimiento). |
+| `ANALITICA_FILAS_A_LA_IA` | `20` | Motor analítico: filas del resultado que ve el modelo para redactar; 0 = texto determinista sin enviar datos al modelo. |
+| `ANALITICA_TOKENS_MAX` | `1500` | Motor analítico: tokens máximos de salida por llamada al modelo. |
+| `ANALITICA_ALMACEN_ACTIVO` | `true` | Motor analítico: usar el almacén DuckDB de la empresa para preguntas pesadas de histórico (D1; por empresa). |
+| `ANALITICA_FRESCURA_RECIENTE_MIN` | `60` | Motor analítico: antigüedad máxima (min) de la carga del almacén para responder datos recientes desde él. |
+| `ANALITICA_FRESCURA_HISTORICO_HORAS` | `26` | Motor analítico: antigüedad máxima (h) de la última carga COMPLETA para preguntas de histórico. |
+| `ANALITICA_UMBRAL_FILAS_ALMACEN` | `200000` | Motor analítico: filas de las entidades consultadas a partir de las que se va al almacén. |
+| `ANALITICA_UMBRAL_DIAS_ALMACEN` | `365` | Motor analítico: ventana temporal (días) a partir de la que se va al almacén. |
+| `ANALITICA_CARGA_SOLAPE_DIAS` | `7` | Motor analítico: días que relee cada carga incremental del almacén (ediciones tardías). |
+| `ANALITICA_CARGA_COMPLETA_HORAS` | `24` | Motor analítico: horas tras las que la carga del almacén es completa. |
+| `ANALITICA_ALMACEN_DIR` | `''` | Motor analítico (despliegue): carpeta de los ficheros DuckDB por empresa; vacío = «analitica» junto a `DUCKDB_PATH`. |
+| `ANALITICA_CLAVE_FIRMA` | `''` | Motor analítico (despliegue, secreto): clave privada Ed25519 de firma de recibos (base64 de 32 bytes o PEM); vacío = recibos con firma null (D8). |
+| `ANALITICA_CLAVES_ANTERIORES` | `''` | Motor analítico (despliegue): claves públicas anteriores aceptadas al verificar tras una rotación (CSV `kid:base64`). |
 
 **Ticket a PR (`app/core/config.py`, migración 203, docs/integraciones/TICKET_A_PR.md) — 17 variables**
 
@@ -832,7 +865,7 @@ Valores por defecto de la plataforma. Cada empresa activa el módulo (desactivad
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 grupos, 452 claves**. «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 grupos, 464 claves**. «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -841,6 +874,24 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 
 | Grupo | Clave | Tipo | Defecto | Significado | Uso |
 |---|---|---|---|---|---|
+| analitica | ANALITICA_SQL_LIBRE | bool | True | Motor analítico — SQL libre del modelo (siempre por la política) | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_FILAS_MAX | int | 5000 | Motor analítico — filas máximas por consulta | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_TIEMPO_MAX_MS | int | 15000 | Motor analítico — tiempo máximo por consulta (ms) | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_COSTE_MAX | float | 5000000.0 | Motor analítico — coste máximo del planificador | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_PREGUNTAS_POR_MINUTO | int | 20 | Motor analítico — preguntas por persona y minuto | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_GASTO_DIARIO_USD | float | 0.0 | Motor analítico — tope diario de gasto en IA de las preguntas (USD; 0 = sin tope propio) | en vivo, por empresa (`app/services/analitica/pregunta/limites.py`) |
+| analitica | ANALITICA_REINTENTOS | int | 2 | Motor analítico — intentos de corrección del plan o del SQL del modelo | en vivo, por empresa (`app/services/analitica/pregunta/flujo.py`) |
+| analitica | ANALITICA_UMBRAL_CLARIDAD | int | 6 | Motor analítico — claridad por debajo de la que se pregunta antes (0 = nunca) | en vivo, por empresa (`app/services/analitica/pregunta/aclarar.py`) |
+| analitica | ANALITICA_MEMORIA_TURNOS | int | 6 | Motor analítico — turnos anteriores que ve el modelo | en vivo, por empresa (`app/services/analitica/pregunta/conversaciones.py`) |
+| analitica | ANALITICA_FILAS_A_LA_IA | int | 20 | Motor analítico — filas del resultado que ve el modelo para redactar (0 = ninguna) | en vivo, por empresa (`app/services/analitica/salida/narrativa.py`) |
+| analitica | ANALITICA_TOKENS_MAX | int | 1500 | Motor analítico — tokens máximos de salida por llamada al modelo | en vivo, por empresa (`app/services/analitica/pregunta/ia.py`) |
+| analitica | ANALITICA_ALMACEN_ACTIVO | bool | True | Motor analítico — usar el almacén DuckDB de la empresa | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_FRESCURA_RECIENTE_MIN | int | 60 | Motor analítico — antigüedad máxima del almacén para datos recientes (min) | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_FRESCURA_HISTORICO_HORAS | int | 26 | Motor analítico — antigüedad máxima de la carga completa para histórico (h) | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_UMBRAL_FILAS_ALMACEN | int | 200000 | Motor analítico — filas a partir de las que se va al almacén | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_UMBRAL_DIAS_ALMACEN | int | 365 | Motor analítico — días de ventana a partir de los que se va al almacén | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_CARGA_SOLAPE_DIAS | int | 7 | Motor analítico — días que relee cada carga incremental | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
+| analitica | ANALITICA_CARGA_COMPLETA_HORAS | int | 24 | Motor analítico — horas tras las que la carga es completa | en vivo, por empresa (`app/services/analitica/ajustes.py`) |
 | sla | SLA_P1_RESPONSE_HOURS | float | 1.0 | P1 Crítica, horas de respuesta | en vivo (`sla_service`); además, valor por defecto de columna de las políticas de SLA al importar |
 | sla | SLA_P1_RESOLUTION_HOURS | float | 4.0 | P1, horas de resolución | en vivo (igual) |
 | sla | SLA_P2_RESPONSE_HOURS | float | 4.0 | P2 Alta, horas de respuesta | en vivo |
@@ -865,8 +916,8 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | service_desk | SD_NOTIFY_REQUESTER_ON_REPLY | bool | true | Envía un correo al solicitante en las respuestas públicas del agente | en vivo |
 | service_desk | SD_NOTIFY_REQUESTER_ON_RESOLVE | bool | true | Envía un correo al solicitante al resolverse | en vivo |
 | service_desk | SD_NOTIFY_AGENTS_BY_EMAIL | bool | true | Envía también correo a los agentes (las alertas en la aplicación siempre se generan) | en vivo |
-| service_desk | SD_INBOUND_ADDRESS | str | `''` | Dirección de soporte; identifica la organización y es el Reply-To | en vivo |
-| service_desk | TWILIO_PHONE_NUMBERS | str | `''` | Números de Twilio de la empresa (E.164, CSV); una llamada o SMS entrante a uno de ellos le pertenece, y se rechaza una llamada a un número que ninguna empresa declara | fila por organización (`sms_service.organizacion_del_numero_de_twilio`) |
+| service_desk | SD_INBOUND_ADDRESS | str | `''` | Dirección de soporte; identifica la organización y es el Reply-To. Único entre empresas (409 `identificador_ya_reclamado`) y verificable (docs/seguridad/multitenant.md §6.1) | en vivo |
+| service_desk | TWILIO_PHONE_NUMBERS | str | `''` | Números de Twilio de la empresa (E.164, CSV); una llamada o SMS entrante a uno de ellos le pertenece, y se rechaza una llamada a un número que ninguna empresa declara. Único entre empresas (409 `identificador_ya_reclamado`) y verificable (docs/seguridad/multitenant.md §6.1) | fila por organización (`sms_service.organizacion_del_numero_de_twilio`) |
 | service_desk | SD_REOPEN_ON_REPLY | bool | true | Una respuesta entrante reabre un ticket resuelto | en vivo |
 | service_desk | SD_INBOUND_REQUIRE_SENDER_AUTH | bool | true | Un correo entrante actúa como su remitente solo si pasan SPF/DKIM/DMARC (`Authentication-Results`) | en vivo (`inbound_mail.remitente_fiable`) |
 | service_desk | SD_INBOUND_AUTHSERV_ID | str | `''` | authserv-id del servidor de correo cuyo `Authentication-Results` es de confianza (vacío: la cabecera superior) | en vivo |
@@ -1060,6 +1111,32 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | feature_flags | EXCHANGE_RATES_AUTO_UPDATE | bool | false | «Actualizar automáticamente los tipos de cambio» | en vivo, ajuste de plataforma (fila global): el trabajo beat `actualizar-tipos-de-cambio` (16:30) descarga los tipos del BCE solo cuando está activado |
 | storage | S3_URL_EXPIRATION_HOURS | int | 24 | TTL de las URL prefirmadas (h) | en vivo (`s3_service`, ficheros de colaboración) |
 | storage | DOCUMENT_CHECKOUT_HOURS | int | 24 | Check-out de documentos — la reserva caduca por sí sola tras (h) | en vivo |
+| storage | DOCUMENTOS_PAPELERA_DIAS | int | 30 | Gestor documental — días en la papelera antes de la purga (respeta el bloqueo legal) | en vivo |
+| storage | DOCUMENTOS_CLASIFICACION_POR_DEFECTO | str | interno | Gestor documental — clasificación por defecto (D6) | en vivo |
+| storage | CONOCIMIENTO_MAX_CLASIF_EXTERNA | str | interno | Gestor documental — tope de clasificación para la IA externa (D6) | en vivo |
+| storage | DOCUMENTOS_MARCA_DESDE | str | confidencial | Gestor documental — marca de agua desde esta clasificación (F4) | en vivo, por empresa (`app/services/documentos/marca_de_agua.py`) |
+| conocimiento | CONOCIMIENTO_VECTORES_PROVEEDOR | str | local | Índice de documentos — vectores: `local` (modelo de frases) o `ia` (endpoint de vectores del proveedor) (D5) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_VECTORES_PROVEEDOR_ID | str | (vacío) | Índice de documentos — proveedor de IA para vectores (vacío: el de la empresa) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_VECTORES_MODELO | str | (vacío) | Índice de documentos — modelo de vectores del proveedor (p. ej. `text-embedding-3-small`) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_PROVEEDORES_LOCALES | str | ollama | Índice de documentos — tipos de proveedor que cuentan como locales (CSV); lo confidencial solo va a estos (D6) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_INDEXAR_AL_SUBIR | bool | true | Índice de documentos — indexar cada versión al subirla (si no, solo la tarea periódica) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_FRAGMENTO_CARACTERES | int | 1200 | Índice de documentos — caracteres por fragmento | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_FRAGMENTO_SOLAPE | int | 150 | Índice de documentos — solape entre fragmentos | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_FRAGMENTOS_MAX | int | 3000 | Índice de documentos — fragmentos máximos por documento | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_PAGINAS_MAX | int | 500 | Índice de documentos — páginas de PDF leídas como máximo | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_OCR_PAGINAS_MAX | int | 50 | Índice de documentos — páginas escaneadas por OCR como máximo (0: sin OCR) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_FICHERO_MB_MAX | int | 50 | Índice de documentos — no se indexan ficheros más grandes (MB) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_REINTENTOS_MAX | int | 5 | Índice de documentos — intentos antes de «fallido» | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_LOTE_REINDEXADO | int | 200 | Índice de documentos — documentos por pasada de `conocimiento-reintentar` | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_TOP_K | int | 8 | Preguntas a documentos — fragmentos usados para responder | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_CANDIDATOS_MAX | int | 2000 | Búsqueda — candidatos puntuados en Python sin texto completo ni pgvector | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_RRF_K | int | 60 | Búsqueda — constante de la fusión por rango (texto y vectores) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_UMBRAL_SIMILITUD | float | 0.35 | Preguntas — similitud mínima de un acierto solo por vector; por debajo, abstención | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_EXTRACTO_CARACTERES | int | 400 | Búsqueda — caracteres del extracto de cada cita | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_PREGUNTAS_POR_MINUTO | int | 10 | Preguntas — por persona y minuto (0: sin límite) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_GASTO_DIARIO_USD | float | 0 | Preguntas — tope de gasto diario de IA de la empresa (USD; 0: sin tope propio) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_TOKENS_MAX | int | 1200 | Preguntas — tokens máximos de la respuesta | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
+| conocimiento | CONOCIMIENTO_TEMPERATURA | float | 0 | Preguntas — temperatura del modelo (0: lo más literal) | en vivo, por empresa (`app/services/conocimiento/ajustes.py`) |
 | storage | MAX_FILE_SIZE_MB | int | 100 | Tamaño máximo de subida de documentos (MB) | en vivo en `documents.py`; `core/uploads.py` lee `settings` (estático) |
 | portal_chat | PORTAL_CHAT_CALLS_ENABLED | bool | true | El equipo puede llamar a clientes desde el chat del portal (el cliente nunca inicia) | en vivo (`portal_conversation_service/ajustes.py`) |
 | portal_chat | PORTAL_CHAT_VIDEO_ENABLED | bool | true | El equipo puede hacer videollamadas | en vivo |
@@ -1068,6 +1145,11 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | portal_chat | PORTAL_CHAT_MAX_FILE_MB | int | 20 | Tamaño máximo de un adjunto (MB; tope: `MAX_FILE_SIZE_MB`) | en vivo |
 | portal_chat | PORTAL_CHAT_EDIT_WINDOW_MINUTES | int | 60 | Minutos para editar o borrar el propio mensaje (0: sin límite) | en vivo |
 | portal_chat | PORTAL_CHAT_CALL_RING_SECONDS | int | 60 | Segundos de tono antes de dar la llamada por perdida | en vivo |
+| portal_chat | PORTAL_CHAT_RECORDING_ENABLED | bool | false | Grabar llamadas con clientes con su consentimiento (docs/portal/CHAT_DEL_PORTAL.md §12) | en vivo (`portal_conversation_service/grabacion.py`) |
+| portal_chat | PORTAL_CHAT_TRANSCRIPTION_ENABLED | bool | false | Transcribir las llamadas grabadas (mismo consentimiento) | en vivo |
+| portal_chat | PORTAL_CHAT_RECORDING_RETENTION_DAYS | int | 90 | Días que se guardan las grabaciones | en vivo (pasada diaria de retención) |
+| portal_chat | PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS | int | 365 | Días que se guardan las transcripciones | en vivo (pasada diaria de retención) |
+| portal_chat | PORTAL_CHAT_RECORDING_NOTICE | str | vacío | Texto del aviso de grabación | en vivo |
 | security_network | TRUST_PROXY_HEADERS | bool | false | Confiar en `X-Forwarded-*` para la IP del cliente | en vivo (solo global) |
 | security_network | TRUSTED_PROXY_CIDRS | str | `127.0.0.1/32,::1/128` | Proxies cuyas `X-Forwarded-*` son de confianza | en vivo (solo global) |
 | ui_branding | WEBAUTHN_RP_NAME | str | `Contecflow PSA` | Nombre visible de la parte confiante (relying party) de WebAuthn | en vivo (`auth_mfa`) |
@@ -1080,17 +1162,10 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | ai | AI_PROVIDER_ERROR_COOLDOWN_SECONDS | int | 300 | Un proveedor que falla se aparta durante (s) y luego se reintenta | en vivo |
 | ai | AI_DAILY_BUDGET_USD | float | 0.0 | IA — tope de gasto diario por empresa en USD; las llamadas se detienen hasta las 00:00 UTC (0: sin tope) | en vivo |
 | ai | AI_DAILY_BUDGET_WARN_PCT | float | 80.0 | IA — % del tope diario desde el que avisa el AI Hub | en vivo |
-| ai | ASK_DATA_EXAMPLE_MIN_SIMILARITY | float | 0.3 | Ask the Data — solapamiento mínimo de palabras (0-1) para dar un ejemplo validado | en vivo |
-| ai | ASK_DATA_CONTEXT_TURNS | int | 4 | Ask the Data — preguntas anteriores de la conversación dadas al modelo para las de seguimiento (0: sin memoria) | en vivo |
 | ai | SEMANTIC_RETRAIN_INTERVAL_HOURS | int | 24 | Asignación por IA — horas entre reconstrucciones automáticas de los perfiles (0: nunca) | en vivo (se aplica en la siguiente pasada horaria) |
-| ai | ASK_DATA_EXAMPLES_IN_PROMPT | int | 3 | Ask the Data — ejemplos validados que se dan al modelo (0: ninguno) | en vivo |
-| ai | ASK_DATA_HINT_MAX_VALUES | int | 10 | Ask the Data — valores reales mostrados cuando un filtro no encuentra nada | en vivo |
-| ai | ASK_DATA_HINT_MIN_SIMILARITY | float | 0.5 | Ask the Data — similitud mínima (0-1) para que un valor real cuente como cercano | en vivo |
-| ai | ASK_DATA_RETRY_WITH_REAL_VALUES | bool | true | Ask the Data — con cero filas y un valor real cercano, vuelve a preguntar al modelo una vez con los valores reales | en vivo |
-| ai | ASK_DATA_REUSE_EXACT_EXAMPLE | bool | true | Ask the Data — la misma pregunta que una validada reutiliza su consulta sin llamar al modelo | en vivo |
 | ai | TEAMS_KB_ANSWERS_ENABLED | bool | true | Bot de Teams — un mensaje que no es un comando se responde desde la base de conocimiento | en vivo |
-| ai | SLACK_TEAM_ID | str | — | Bot de Slack — espacio de trabajo (team_id) de esta empresa; el usuario se busca solo aquí | en vivo |
-| ai | TEAMS_TENANT_ID | str | — | Bot de Teams — id del tenant de Microsoft de esta empresa; el usuario se busca solo aquí | en vivo |
+| ai | SLACK_TEAM_ID | str | — | Bot de Slack — espacio de trabajo (team_id) de esta empresa; el usuario se busca solo aquí. Único entre empresas (409 `identificador_ya_reclamado`) y verificable (docs/seguridad/multitenant.md §6.1) | en vivo |
+| ai | TEAMS_TENANT_ID | str | — | Bot de Teams — id del tenant de Microsoft de esta empresa; solo se reconoce a quien se ha vinculado desde este tenant. Único entre empresas (409 `identificador_ya_reclamado`) y verificable con `verificar <código>` (docs/seguridad/multitenant.md §6) | en vivo |
 | ai | MCP_WRITE_MODE | str | `off` | MCP — herramientas que escriben: off (ocultas), approval (una persona aprueba cada llamada) o direct | en vivo |
 | ai | MCP_RATE_LIMIT_PER_MINUTE | int | 60 | MCP — llamadas por minuto de cada credencial (o sesión); por encima, 429 con Retry-After (0: sin límite propio) | en vivo (`mcp_service.consumir_limite`) |
 | ai | MCP_NOTEBOOK_ENABLED | bool | false | MCP — herramientas de «Mi cuaderno» para agentes de programación (cada persona sigue eligiendo qué cuadernos comparte) | en vivo |
@@ -1100,21 +1175,11 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | audit | COMPLIANCE_MFA_MIN_COVERAGE_PCT | float | 100.0 | Informe de cumplimiento — % mínimo de usuarios activos con segundo factor | en vivo |
 | audit | COMPLIANCE_MIN_PASSWORD_LENGTH | int | 12 | Informe de cumplimiento — longitud mínima de contraseña que debe exigir la política | en vivo |
 | audit | COMPLIANCE_STALE_ACCOUNT_DAYS | int | 90 | Informe de cumplimiento — se señala una cuenta activa sin inicio de sesión durante más de estos días | en vivo |
-| conectores | CONECTOR_TIMEOUT_SECONDS | float | 15.0 | Conectores — timeout de una llamada a contecmind o contecintelligence (s) | en vivo |
-| conectores | CONECTOR_TOKEN_TTL_SECONDS | int | 300 | Conectores — vida solicitada del token delegado de un usuario (s) | en vivo |
-| conectores | CONECTOR_LOG_RETENTION_DAYS | int | 30 | Conectores — días que se conserva el registro de llamadas | en vivo |
-| conectores | CONECTOR_STATUS_WINDOW_HOURS | int | 24 | Conectores — horas que resume el panel de estado | en vivo |
-| conectores | CONTECMIND_WRITER_ROLES | str | `admin,pm,team_lead` | contecmind — roles que pueden subir documentos y solicitar aprobaciones (CSV); el resto lee | en vivo |
-| conectores | CONTECMIND_SUGGEST_LIMIT | int | 5 | contecmind — documentos sugeridos en un ticket | en vivo |
-| conectores | CONTECMIND_UPLOAD_MAX_MB | int | 50 | contecmind — tamaño máximo de un documento subido desde contecflow (MB) | en vivo |
-| conectores | CONTECMIND_ROOT_FOLDER | str | `contecflow` | contecmind — carpeta raíz donde cada registro tiene su propia carpeta | en vivo |
-| conectores | CONTECINTELLIGENCE_ANALYST_ROLES | str | `admin,pm` | contecintelligence — roles que entran como analista (CSV); el resto como visor | en vivo |
-| conectores | CONTECINTELLIGENCE_ASK_TIMEOUT_SECONDS | float | 120.0 | contecintelligence — timeout de una pregunta (s) | en vivo |
 | conectores | BI_ETL_PAGE_SIZE | int | 100 | Conectores ETL de BI — registros pedidos por petición | en vivo (`bi_etl_service`) |
 | conectores | BI_ETL_HTTP_TIMEOUT_S | float | 20.0 | Conectores ETL de BI — timeout de una petición a la fuente (s) | en vivo (`bi_etl_service`) |
 | conectores | BI_ETL_LOG_MAX_ENTRIES | int | 100 | Conectores ETL de BI — entradas del registro de sincronización conservadas por conector | en vivo (`bi_etl_service`, `bi_o365_service`) |
 | conectores | BI_EXPLORER_MAX_ROWS | int | 100000 | Data Explorer — filas leídas para agrupar y totalizar (por encima, el resultado indica que es parcial) | en vivo (`bi_query_builder_service`) |
-| conectores | REPORT_EXPORT_MAX_ROWS | int | 100000 | Generador de informes — filas de una exportación CSV (X-Total-Count indica cuántas existen) | en vivo (`report_builder_service`) |
+| conectores | REPORT_EXPORT_MAX_ROWS | int | 100000 | Generador de informes — filas de una exportación CSV (X-Total-Count indica cuántas existen) | en vivo (`analitica/informes.py`, exportar un informe) |
 | informes | PERIODO_MAX_DIAS | int | 1830 | Informes — periodo más largo que se puede solicitar (días) | en vivo (`app/core/periodo.py`, todo informe con periodo) |
 | informes | PERIODO_MAX_PUNTOS_HORA | int | 744 | Informes — máximo de puntos de una serie horaria | en vivo (`app/core/periodo.py`, todo informe con periodo) |
 | informes | PERIODO_MAX_PUNTOS_DIA | int | 1100 | Informes — máximo de puntos de una serie diaria | en vivo (`app/core/periodo.py`, todo informe con periodo) |
@@ -1123,7 +1188,6 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | informes | PERIODO_AUTO_MAX_PUNTOS | int | 120 | Informes — granularidad automática: la más fina que se mantenga dentro de estos puntos | en vivo (`app/core/periodo.py`, todo informe con periodo) |
 | informes | BI_DELIVERY_ALLOWED_DOMAINS | str | '' | Informes BI programados — dominios externos admitidos como destinatarios (CSV; vacío = solo la empresa) | en vivo |
 | informes | BI_DELIVERY_MAX_ROWS | int | 5000 | Informes BI programados — filas por informe entregado | en vivo |
-| conectores | CONTECINTELLIGENCE_HANDOFF_ENABLED | bool | true | contecintelligence — Ask the Data ofrece pasar una pregunta que no sabe responder | en vivo |
 | lecciones | LESSONS_CATEGORIES | str | `alcance,planificacion,estimacion,tecnica,calidad,comunicacion,cliente,proveedor,equipo,seguridad,operacion,coste` | Lecciones — categorías (CSV) | en vivo |
 | lecciones | LESSONS_VALIDATOR_ROLES | str | `admin,pm,team_lead` | Lecciones — roles que validan o archivan una lección (CSV) | en vivo |
 | lecciones | LESSONS_ONLY_VALIDATED | bool | true | Lecciones — solo se recomiendan las lecciones validadas | en vivo |
@@ -1279,6 +1343,12 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **33 gru
 | tenants | ORG_DEFAULT_MAX_USERS | int | 25 | Empresa nueva: límite de usuarios por defecto (cuando la petición de creación no indica ninguno) | en vivo (plataforma) |
 | tenants | ORG_DEFAULT_MAX_PROJECTS | int | 100 | Empresa nueva: límite de proyectos por defecto (cuando la petición de creación no indica ninguno) | en vivo (plataforma) |
 | tenants | TENANT_DELETION_QUARANTINE_DAYS | int | 30 | Eliminación de empresa — cuarentena antes de borrar sus datos (días) | en vivo |
+| tenants | SUPERADMIN_ACCESS_DEFAULT_MINUTES | int | 60 | Superadmin — duración por defecto del acceso a una empresa elegida (minutos, 5-1440; docs/seguridad/multitenant.md §7) | en vivo (plataforma) |
+| tenants | SUPERADMIN_ACCESS_MAX_MINUTES | int | 480 | Superadmin — duración máxima del acceso a una empresa elegida (minutos, 5-1440) | en vivo (plataforma) |
+| tenants | SUPERADMIN_ACCESS_RETENTION_DAYS | int | 365 | Superadmin — días que se conservan los accesos cerrados (30-3650; el rastro queda en la auditoría) | en vivo (plataforma) |
+| tenants | SUPERADMIN_READS_WINDOW_MINUTES | int | 60 | Lecturas del superadmin — franja de cada entrada agregada `SUPERADMIN_READ` (5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 o 1440) | en vivo (plataforma) |
+| tenants | SUPERADMIN_READS_GROUP_DEPTH | int | 1 | Lecturas del superadmin — segmentos de ruta (sin ids) que forman el grupo (1-3) | en vivo (plataforma) |
+| tenants | SUPERADMIN_READS_EXCLUDED_PREFIXES | str | `/ws,/notifications,/client-errors,/settings/app-translations,/settings/general,/settings/org-defaults,/imputations/timer` | Lecturas del superadmin — rutas de sondeo que no cuentan (CSV, bajo /api/v1) | en vivo (plataforma) |
 | timeouts | AI_AGENT_TURN_TIMEOUT_SECONDS | int | 90 | NexusAgent — timeout por turno del modelo (s) | en vivo |
 | timeouts | AI_LOCAL_HTTP_TIMEOUT_SECONDS | int | 120 | Llamada a Ollama (modelo local) — timeout (s) | en vivo |
 | timeouts | AI_MODELS_LIST_TIMEOUT_SECONDS | int | 30 | IA «Sincronizar modelos» — timeout (s) | en vivo |

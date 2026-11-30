@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { dashboardApi, analyticsApi, risksApi } from '../services/api'
 import { useAllProjects } from '../hooks/useProjects'
-import { EmptyState, KpiCard, SelectorDePeriodo, Spinner } from '../components/ui'
+import { EmptyState, KpiCard, SelectorDePeriodo, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -21,7 +21,7 @@ import {
   AlertCircle, PieChart, BarChart3,
 } from 'lucide-react'
 import {
-  COLOR, GaugeCard, BarRow, SectionCard, typePalette,
+  COLOR, GaugeCard, BarRow, SectionCard, typePalette, KpiDelCatalogo,
 } from '../components/dashboard/DashKit'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { useTono } from '../hooks/useOrgSettings'
@@ -81,7 +81,7 @@ export default function ProjectsDashboardPage() {
 
   const cabecera = (
     <PageHeader
-      icon={<LayoutDashboard size={18} />}
+      icon={<LayoutDashboard />}
       title={t('nav.projects_dashboard')}
       subtitle={t('projects_dashboard.subtitle')}
       showListExport={false}
@@ -91,7 +91,7 @@ export default function ProjectsDashboardPage() {
   if (lh || lt) return (
     <PageShell>
       {cabecera}
-      <div className="pdash-cargando"><Spinner /></div>
+      <Cargando />
     </PageShell>
   )
 
@@ -140,21 +140,23 @@ export default function ProjectsDashboardPage() {
           <FiltroTipoDeCliente value={tipoCliente} onChange={setTipoCliente} />
         </div>
         {errorDePeriodo && (
-          <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+          <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
         )}
 
         {/* KPI row */}
         <div className="ds-grid-stats">
-          <KpiCard icon={<Hexagon size={16} />} label={t('projects_dashboard.kpi_total')} value={total} />
-          <KpiCard icon={<Activity size={16} />} label={t('projects_dashboard.kpi_active')} value={active} accent />
-          <KpiCard icon={<AlertOctagon size={16} />} label={t('projects_dashboard.kpi_critical')} value={crit} danger={crit > 0}
+          <KpiCard icon={<Hexagon />} label={t('projects_dashboard.kpi_total')} value={total} />
+          {/* D4: la cifra del catálogo (`proyectos_activos`), la misma que BI y Nexus; si no la sirve, la del panel. */}
+          <KpiDelCatalogo icon={<Activity />} label={t('projects_dashboard.kpi_active')} respaldo={active}
+            metrica={{ clave: 'proyectos_activos', origen: 'proyectos/activos' }} tono={() => ({ accent: true })} />
+          <KpiCard icon={<AlertOctagon />} label={t('projects_dashboard.kpi_critical')} value={crit} danger={crit > 0}
             sub={crit > 0 ? t('projects_dashboard.critical_sub_active') : t('projects_dashboard.critical_sub_none')} />
-          <KpiCard icon={<Zap size={16} />} label={t('projects_dashboard.kpi_at_risk')} value={warn} warning={warn > 0}
+          <KpiCard icon={<Zap />} label={t('projects_dashboard.kpi_at_risk')} value={warn} warning={warn > 0}
             sub={t('projects_dashboard.at_risk_sub')} />
-          <KpiCard icon={<AlertTriangle size={16} />} label={t('projects_dashboard.kpi_open_risks')} value={risks.length}
+          <KpiCard icon={<AlertTriangle />} label={t('projects_dashboard.kpi_open_risks')} value={risks.length}
             danger={highRisks > 0} warning={highRisks === 0 && risks.length > 0}
             sub={highRisks > 0 ? `${highRisks} ${t('projects_dashboard.high_severity_sub')}` : undefined} />
-          <KpiCard icon={<ListTodo size={16} />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} />
+          <KpiCard icon={<ListTodo />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} />
         </div>
 
         {/* Gauges */}
@@ -173,7 +175,7 @@ export default function ProjectsDashboardPage() {
         <div className="pdash-grid-2">
           <SectionCard title={t('projects_dashboard.section_by_type')}>
             {byType.length === 0
-              ? <EmptyState icon={<PieChart size={28} />} title={t('projects_dashboard.no_type_data')} description={t('projects_dashboard.no_type_data_desc')} />
+              ? <EmptyState icon={<PieChart />} title={t('projects_dashboard.no_type_data')} description={t('projects_dashboard.no_type_data_desc')} />
               : byType.map((row, i) => (
                   <BarRow key={row.label || i}
                     label={row.label || t('projects_dashboard.no_type')}
@@ -185,7 +187,7 @@ export default function ProjectsDashboardPage() {
 
           <SectionCard title={t('projects_dashboard.section_by_status')}>
             {statusRows.length === 0
-              ? <EmptyState icon={<BarChart3 size={28} />} title={t('projects_dashboard.no_status_data')} description={t('projects_dashboard.no_status_data_desc')} />
+              ? <EmptyState icon={<BarChart3 />} title={t('projects_dashboard.no_status_data')} description={t('projects_dashboard.no_status_data_desc')} />
               : statusRows.map(row => (
                   <BarRow key={row.label}
                     label={row.label} count={row.count}

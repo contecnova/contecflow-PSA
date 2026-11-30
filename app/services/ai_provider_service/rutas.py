@@ -25,7 +25,9 @@ MODULOS_DE_IA = {
     "notebook": "Mi cuaderno: resumir, extraer tareas y ordenar ideas",
     "ticket_pr": "Del ticket al PR: agente de código (plan y build)",
     "bi_storytelling": "Narrativa de BI",
-    "ask_the_data": "Preguntas sobre los datos (SQL)",
+    "analitica": "Motor analítico: preguntar a los datos (métricas certificadas y SQL validado)",
+    # F2 del gestor documental (30-11-2026): lo confidencial nunca sale a un proveedor externo (D6).
+    "conocimiento": "Documentos: preguntas con cita (lo confidencial solo con IA local)",
     "semantic_assign": "Asignación semántica (desempate)",
     "client_portal": "Chat del portal de cliente",
     "portal_assistant": "Asistente del portal: entender y actuar (tickets, KB, catálogo)",

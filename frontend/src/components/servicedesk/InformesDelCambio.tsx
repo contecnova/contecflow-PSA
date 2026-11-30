@@ -155,13 +155,13 @@ export function InformeImpacto({ datos }: { datos: AnalisisDeImpacto }) {
   return (
     <div className="u-stack-14">
       <div className="sdp-kpis sdp-kpis--anchos">
-        <KpiCard icon={<Gauge size={16} />} label={t('sd_informes.riesgo')} value={`${datos.risk_score}/100`}
+        <KpiCard icon={<Gauge />} label={t('sd_informes.riesgo')} value={`${datos.risk_score}/100`}
           danger={tonoRiesgo === 'danger'} warning={tonoRiesgo === 'warning'} sub={etiquetaCodigo(t, 'sd_informes.nivel', datos.risk_label)} />
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_afectados')} value={cis?.expanded_count ?? 0}
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_afectados')} value={cis?.expanded_count ?? 0}
           sub={t('sd_informes.n_directos', { n: cis?.direct_count ?? 0 })} />
-        <KpiCard icon={<Ticket size={16} />} label={t('sd_informes.tickets_abiertos_cis')} value={datos.open_incidents_on_cis ?? 0}
+        <KpiCard icon={<Ticket />} label={t('sd_informes.tickets_abiertos_cis')} value={datos.open_incidents_on_cis ?? 0}
           warning={(datos.open_incidents_on_cis ?? 0) > 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('sd_informes.incidentes_30d')} value={datos.incidents_last_30d ?? 0} />
+        <KpiCard icon={<AlertTriangle />} label={t('sd_informes.incidentes_30d')} value={datos.incidents_last_30d ?? 0} />
       </div>
       <div className="sdp-columnas">
         <ComponentesDeLaPuntuacion componentes={datos.risk_components} />
@@ -205,9 +205,9 @@ export function InformeImpacto({ datos }: { datos: AnalisisDeImpacto }) {
         <div className="u-stack-10">
           <Subtitulo>{t('sd_informes.software_en_cis')}</Subtitulo>
           <div className="sdp-kpis">
-            <KpiCard icon={<ShieldAlert size={16} />} label={t('sd_informes.vulnerabilidades_abiertas')} value={sw.open_findings}
+            <KpiCard icon={<ShieldAlert />} label={t('sd_informes.vulnerabilidades_abiertas')} value={sw.open_findings}
               sub={t('sd_informes.n_criticas_altas', { n: sw.critical_findings })} danger={sw.critical_findings > 0} warning={sw.open_findings > 0} />
-            <KpiCard icon={<Clock size={16} />} label={t('sd_informes.sin_soporte')} value={sw.eol_instances} warning={sw.eol_instances > 0} />
+            <KpiCard icon={<Clock />} label={t('sd_informes.sin_soporte')} value={sw.eol_instances} warning={sw.eol_instances > 0} />
           </div>
           <TablaSimple densidad="compacta" etiqueta={t('sd_informes.software_en_cis')} claseTabla="sdp-tabla">
             <thead>
@@ -253,9 +253,9 @@ export function InformeMatrizDeRiesgo({ datos }: { datos: FilaDeMatriz[] }) {
   return (
     <div className="u-stack-14">
       <div className="sdp-kpis">
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_evaluados')} value={datos.length} />
-        <KpiCard icon={<ShieldAlert size={16} />} label={t('sd_informes.cis_riesgo_alto')} value={altos} danger={altos > 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('sd_informes.incidentes_30d')} value={incidentes} />
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_evaluados')} value={datos.length} />
+        <KpiCard icon={<ShieldAlert />} label={t('sd_informes.cis_riesgo_alto')} value={altos} danger={altos > 0} />
+        <KpiCard icon={<AlertTriangle />} label={t('sd_informes.incidentes_30d')} value={incidentes} />
       </div>
       <div className="sdp-grafico" role="img" aria-label={t('sd_informes.matriz_grafico')}>
         <ResponsiveContainer width="100%" height={Math.max(120, grafico.length * 28 + 30)}>
@@ -313,10 +313,10 @@ export function InformeVueltaAtras({ datos }: { datos: PlanDeVueltaAtras }) {
   return (
     <div className="u-stack-14">
       <div className="sdp-kpis">
-        <KpiCard icon={<Clock size={16} />} label={t('sd_informes.duracion_total')} value={fmtMinutos(datos.total_estimated_minutes)} />
-        <KpiCard icon={<ListChecks size={16} />} label={t('sd_informes.pasos')} value={pasos.length} />
-        <KpiCard icon={<Gauge size={16} />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.overall_risk} />} />
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_afectados')} value={datos.affected_ci_count ?? 0} />
+        <KpiCard icon={<Clock />} label={t('sd_informes.duracion_total')} value={fmtMinutos(datos.total_estimated_minutes)} />
+        <KpiCard icon={<ListChecks />} label={t('sd_informes.pasos')} value={pasos.length} />
+        <KpiCard icon={<Gauge />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.overall_risk} />} />
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_afectados')} value={datos.affected_ci_count ?? 0} />
       </div>
       <TablaSimple densidad="compacta" etiqueta={t('sd_mercado.chg_vuelta')} claseTabla="sdp-tabla">
         <thead>
@@ -361,11 +361,11 @@ export function InformePruebas({ datos }: { datos: PlanDePruebas }) {
     <div className="u-stack-14">
       <div className="sdp-columnas">
         <div className="sdp-kpis">
-          <KpiCard icon={<ListChecks size={16} />} label={t('sd_informes.pasos')} value={datos.total_steps ?? pasos.length} />
-          <KpiCard icon={<Clock size={16} />} label={t('sd_informes.duracion_total')} value={fmtMinutos(datos.estimated_total_minutes)} />
-          <KpiCard icon={<Bot size={16} />} label={t('sd_informes.automaticas')} value={automaticos}
+          <KpiCard icon={<ListChecks />} label={t('sd_informes.pasos')} value={datos.total_steps ?? pasos.length} />
+          <KpiCard icon={<Clock />} label={t('sd_informes.duracion_total')} value={fmtMinutos(datos.estimated_total_minutes)} />
+          <KpiCard icon={<Bot />} label={t('sd_informes.automaticas')} value={automaticos}
             sub={t('sd_informes.de_n', { n: pasos.length })} />
-          <KpiCard icon={<Gauge size={16} />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.risk_label} />} />
+          <KpiCard icon={<Gauge />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.risk_label} />} />
         </div>
         <div>
           <Subtitulo>{t('sd_informes.minutos_por_fase')}</Subtitulo>
@@ -431,10 +431,10 @@ export function InformeComunicaciones({ datos }: { datos: PlanDeComunicaciones }
     <div className="u-stack-14">
       <div className="sdp-columnas">
         <div className="sdp-kpis">
-          <KpiCard icon={<Megaphone size={16} />} label={t('sd_informes.avisos')} value={datos.total_notifications ?? avisos.length} />
-          <KpiCard icon={<Users size={16} />} label={t('sd_informes.publicos')} value={porPublico.size} />
-          <KpiCard icon={<Gauge size={16} />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.risk_label} />} />
-          <KpiCard icon={<CalendarClock size={16} />} label={t('sd_informes.ventana_sugerida')} value={ventana(null, null, datos.suggested_window)} />
+          <KpiCard icon={<Megaphone />} label={t('sd_informes.avisos')} value={datos.total_notifications ?? avisos.length} />
+          <KpiCard icon={<Users />} label={t('sd_informes.publicos')} value={porPublico.size} />
+          <KpiCard icon={<Gauge />} label={t('sd_informes.riesgo')} value={<Nivel nivel={datos.risk_label} />} />
+          <KpiCard icon={<CalendarClock />} label={t('sd_informes.ventana_sugerida')} value={ventana(null, null, datos.suggested_window)} />
         </div>
         <div>
           <Subtitulo>{t('sd_informes.avisos_por_publico')}</Subtitulo>
@@ -503,13 +503,13 @@ export function InformeSimulacion({ datos }: { datos: Simulacion }) {
   return (
     <div className="u-stack-14">
       <div className="sdp-kpis">
-        <KpiCard icon={<Gauge size={16} />} label={t('sd_informes.riesgo_simulado')} value={`${s.score}/100`}
+        <KpiCard icon={<Gauge />} label={t('sd_informes.riesgo_simulado')} value={`${s.score}/100`}
           danger={tonoSim === 'danger'} warning={tonoSim === 'warning'}
           sub={t('sd_informes.vs_original', { v: conSigno(d.score_diff), n: o.score })} />
-        <KpiCard icon={<ShieldAlert size={16} />} label={t('sd_informes.nivel_de_riesgo')}
+        <KpiCard icon={<ShieldAlert />} label={t('sd_informes.nivel_de_riesgo')}
           value={<StatusBadge caps={false} kind={kindCambio}>{etiquetaCodigo(t, 'sd_informes.cambio_riesgo', d.risk_change)}</StatusBadge>}
           sub={`${etiquetaCodigo(t, 'sd_informes.nivel', o.risk_label)} → ${etiquetaCodigo(t, 'sd_informes.nivel', s.risk_label)}`} />
-        <KpiCard icon={<Boxes size={16} />} label={t('sd_informes.cis_afectados')} value={s.ci_count_expanded}
+        <KpiCard icon={<Boxes />} label={t('sd_informes.cis_afectados')} value={s.ci_count_expanded}
           sub={t('sd_informes.vs_original', { v: conSigno(d.ci_count_diff), n: o.ci_count_expanded })} />
       </div>
       <TablaSimple densidad="compacta" etiqueta={t('sd_mercado.chg_simulacion')} claseTabla="sdp-tabla">
@@ -557,7 +557,7 @@ export function InformeSimulacion({ datos }: { datos: Simulacion }) {
         </ResponsiveContainer>
       </div>
       {p && (
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head">
             {p.is_optimal ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
             {t('sd_informes.ventana_propuesta')}: {ventana(p.day_of_week, p.hour_utc, p.window_label)}
@@ -591,10 +591,10 @@ export function InformeFlujoCab({ datos }: { datos: FlujoDelCab }) {
         <StatusBadge caps={false} kind={datos.status === 'rejected' ? 'danger' : 'info'} dot>{estado}</StatusBadge>
       </div>
       <div className="sdp-kpis">
-        <KpiCard icon={<ThumbsUp size={16} />} label={t('sd_informes.a_favor')} value={aFavor}
+        <KpiCard icon={<ThumbsUp />} label={t('sd_informes.a_favor')} value={aFavor}
           sub={quorum ? t('sd_informes.quorum_n', { n: quorum }) : undefined} accent={quorum > 0 && aFavor >= quorum} />
-        <KpiCard icon={<ThumbsDown size={16} />} label={t('sd_informes.en_contra')} value={enContra} danger={enContra > 0} />
-        <KpiCard icon={<Hash size={16} />} label={t('sd_informes.pendientes')} value={pendientes} warning={pendientes > 0} />
+        <KpiCard icon={<ThumbsDown />} label={t('sd_informes.en_contra')} value={enContra} danger={enContra > 0} />
+        <KpiCard icon={<Hash />} label={t('sd_informes.pendientes')} value={pendientes} warning={pendientes > 0} />
       </div>
       {quorum > 0 && (
         <Barra pct={Math.min(100, (aFavor / quorum) * 100)} color={aFavor >= quorum ? 'var(--success)' : 'var(--accent)'}

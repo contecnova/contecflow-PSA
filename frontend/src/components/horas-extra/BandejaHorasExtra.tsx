@@ -17,7 +17,7 @@ export default function BandejaHorasExtra({ onAbrir }: { onAbrir: (id: string) =
   const q = useQuery({ queryKey: ['horas-extra', 'bandeja'], queryFn: horasExtraApi.bandeja })
   if (q.isLoading) return <Spinner label={th('cargando')} />
   if (q.isError) return <AvisoDeError error={q.error} />
-  if (!q.data?.length) return <EmptyState svgIcon={<Inbox size={26} />} title={th('bandeja_vacia')} description={th('bandeja_vacia_texto')} />
+  if (!q.data?.length) return <EmptyState svgIcon={<Inbox />} title={th('bandeja_vacia')} description={th('bandeja_vacia_texto')} />
   return <ul className="hext-bandeja hext-panel">{q.data.map(x => <Elemento key={x.peticion.id} x={x} onAbrir={onAbrir} />)}</ul>
 }
 
@@ -39,7 +39,7 @@ function Elemento({ x, onAbrir }: { x: ElementoBandejaHe; onAbrir: (id: string) 
   })
   const c = x.contexto
   return (
-    <li className="hext-tarjeta">
+    <li className="ds-card ds-card--compacto">
       <header className="hext-tarjeta-cabecera">
         <Pulsable className="hext-enlace" onClick={() => onAbrir(p.id)}>{p.persona}</Pulsable>
         <span>{fecha(p.fecha)} · {franja(p)} · {horas(p.horas)}</span>
@@ -71,9 +71,9 @@ function Elemento({ x, onAbrir }: { x: ElementoBandejaHe; onAbrir: (id: string) 
           error={autorizadasValidas ? undefined : th('autorizadas_rango', { n: horas(p.horas) })} />
         <Input className="hext-decidir-nota" label={th('nota')} placeholder={th('nota_ayuda')} value={nota} maxLength={1000}
           onChange={e => setNota(e.target.value)} />
-        <Button size="md" icon={<Check size={14} />} disabled={!autorizadasValidas || !p.puede_revisar}
+        <Button icon={<Check />} disabled={!autorizadasValidas || !p.puede_revisar}
           loading={decidir.isPending && decidir.variables === true} onClick={() => decidir.mutate(true)}>{th('aprobar')}</Button>
-        <Button size="md" variant="danger" icon={<X size={14} />} disabled={!p.puede_revisar}
+        <Button variant="danger" icon={<X />} disabled={!p.puede_revisar}
           loading={decidir.isPending && decidir.variables === false} onClick={() => decidir.mutate(false)}>{th('rechazar')}</Button>
       </div>
       {!p.puede_revisar && <p className="hext-ayuda">{th('no_puedes_revisar')}</p>}

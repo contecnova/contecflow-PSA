@@ -225,14 +225,22 @@ def es_aviso_de_ia(texto) -> bool:
 
 
 def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_tokens,
-                         is_superadmin: bool, organization_id):
+                         is_superadmin: bool, organization_id, con_respaldo: bool = True, temperature=None):
     """Llama al primario y, si falla, a cualquier otro disponible.
 
     Devuelve `(proveedor_que_respondio, resultado, error)`. El proveedor
     devuelto es el que DE VERDAD atendio la llamada, que es lo que hace que el
     registro de uso quede atribuido — ver la nota de cabecera.
+
+    `con_respaldo=False` (F2 del gestor documental, D6): si el primario falla o no
+    existe, NO se prueba otro (lo confidencial solo puede ir al proveedor local
+    elegido; el respaldo podría ser externo).
     """
     vacio = {"text": "", "tokens_in": 0, "tokens_out": 0, "model": "unknown"}
+
+    if not p and not con_respaldo:
+        vacio["text"] = AVISO_SIN_PROVEEDOR
+        return None, vacio, SIN_PROVEEDOR
 
     if p:
         # El `try` cubre SOLO la llamada. Antes cubria tambien el `commit()` de
@@ -241,9 +249,11 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
         # lo excluye de futuras selecciones— y volviese a hacer `commit()` sobre
         # la sesion ya abortada. Auditoria 2026-08, hallazgo 22.
         try:
+            # La temperatura solo si se pide (los dobles de prueba de `call_provider` no la esperan).
+            extra = {"temperature": temperature} if temperature is not None else {}
             result = call_provider(p, messages, system=system,
                                    model=model or p.default_model,
-                                   max_tokens=max_tokens)
+                                   max_tokens=max_tokens, **extra)
         except Exception as e:
             error_msg = str(e)
             _marcar_proveedor_en_error(p, error_msg)
@@ -255,6 +265,8 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
                 db.rollback()
                 _logger.warning("no se pudo marcar el proveedor %s en error",
                                 p.name, exc_info=True)
+            if not con_respaldo:
+                return None, vacio, error_msg
             respaldo, result = _try_fallback_providers(
                 db, messages, system, max_tokens, is_superadmin, organization_id
             )
@@ -300,9 +312,16 @@ def call_ai(
     is_superadmin: bool = False,
     organization_id=None,
     skip_guardrails: bool = False,
+    respaldo: bool = True,
+    temperature: float = None,
 ) -> str:
     """
     Main AI dispatch function (provider-agnostic).
+
+    F2 del gestor documental (30-11-2026, D6): `respaldo=False` con `provider_id`
+    llama SOLO a ese proveedor (sin probar otros si falla): lo usa la pregunta
+    con cita para que lo confidencial vaya únicamente al proveedor local.
+    `temperature` fija la del proveedor en esta llamada (por defecto, la suya).
 
     Resolution order:
     1. Explicit provider_id (if provided)
@@ -359,7 +378,8 @@ def call_ai(
 
     t0 = time.time()
     p, result, error_msg = _llamar_con_respaldo(
-        db, p, messages, system, model, max_tokens, is_superadmin, organization_id
+        db, p, messages, system, model, max_tokens, is_superadmin, organization_id,
+        con_respaldo=respaldo, temperature=temperature,
     )
     latency = int((time.time() - t0) * 1000)
 

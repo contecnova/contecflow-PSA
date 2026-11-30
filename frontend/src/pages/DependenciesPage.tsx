@@ -125,7 +125,7 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
         </div>
 
         {form.predecessor_id && form.successor_id && (
-          <div className="deps-card">
+          <div className="ds-card ds-card--compacto deps-card">
             <span className="u-600 dependencies-page-e3" style={{ '--dependencies-page-color': selType?.color } as CSSProperties}>
               &quot;{tasks.find(task=>String(task.id)===form.predecessor_id)?.title?.slice(0,30)}&quot;
             </span>
@@ -150,9 +150,9 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
 
 function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] }) {
   const t = useAppT()
-  if (!nodes.length) return <EmptyState icon={<GitMerge size={28} />} title={t('dependencies.sin_tareas')} description={t('pagina_deps.este_proyecto_no_tiene_tareas_para')} />
+  if (!nodes.length) return <EmptyState icon={<GitMerge />} title={t('dependencies.sin_tareas')} description={t('pagina_deps.este_proyecto_no_tiene_tareas_para')} />
   if (!edges.length) return (
-    <EmptyState icon={<GitMerge size={28} />} title={t('dependencies.sin_dependencias_2')} description={t('dependencies.sin_dependencias_definidas_crea_dependencias_entre_tareas')} />
+    <EmptyState icon={<GitMerge />} title={t('dependencies.sin_dependencias_2')} description={t('dependencies.sin_dependencias_definidas_crea_dependencias_entre_tareas')} />
   )
 
   const nodeMap: Record<string, TaskItem> = Object.fromEntries(nodes.map(n => [String(n.id), n]))
@@ -278,9 +278,9 @@ export default function DependenciesPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<GitMerge size={18} />} title={t('nav.dependencies')} subtitle={t('dependencies.subtitle')}
+      <PageHeader icon={<GitMerge />} title={t('nav.dependencies')} subtitle={t('dependencies.subtitle')}
         actions={project ? (
-          <Button icon={<Plus size={14} />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>
         ) : undefined} />
 
       <SelectorDeContexto>
@@ -302,7 +302,7 @@ export default function DependenciesPage(): JSX.Element {
         />
       )}
 
-      {!project && <EmptyState icon={<FolderKanban size={28} />} title={t('dependencies.selecciona_un_proyecto_2')} description={t('pagina_deps.elige_un_proyecto_para_ver_o')} />}
+      {!project && <EmptyState icon={<FolderKanban />} title={t('dependencies.selecciona_un_proyecto_2')} description={t('pagina_deps.elige_un_proyecto_para_ver_o')} />}
       {project && isLoading && <Spinner />}
 
       {project && errorDeCarga && <EstadoDeError error={errorDeCarga} onReintentar={() => { void refetchDeps(); void refetchTareas() }} />}
@@ -319,15 +319,15 @@ export default function DependenciesPage(): JSX.Element {
             </div>
           )}
 
-          {view === 'visual' && <div className="dependencies-page-e9"><GanttDepsView nodes={nodes} edges={edges} /></div>}
+          {view === 'visual' && <div className="ds-card dependencies-page-e9"><GanttDepsView nodes={nodes} edges={edges} /></div>}
 
           {view === 'list' && edges.length === 0 && (
-            <EmptyState icon={<GitMerge size={28} />} title={t('dependencies.sin_dependencias_2')}
+            <EmptyState icon={<GitMerge />} title={t('dependencies.sin_dependencias_2')}
               description={t('dependencies.define_que_tareas_bloquean_a_otras_para')}
-              action={<Button icon={<Plus size={14} />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>} />
+              action={<Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>} />
           )}
           {view === 'list' && edges.length > 0 && (
-            <div className="dependencies-page-e9">
+            <div className="ds-card dependencies-page-e9">
               {(
                 <TablaSimple claseTabla="deps-table">
                   <thead>
@@ -369,7 +369,7 @@ export default function DependenciesPage(): JSX.Element {
                           <td className="u-pad-10-12">
                             <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_deps.eliminar_esta_dependencia')}
                               onClick={() => { openConfirmGlobal({ message: t('pagina_deps.eliminar_esta_dependencia'), onConfirm: () => deleteEdge(e.id), danger: true }) }}>
-                              <Trash2 size={14} aria-hidden />
+                              <Trash2 aria-hidden />
                             </IconButton>
                           </td>
                         </tr>

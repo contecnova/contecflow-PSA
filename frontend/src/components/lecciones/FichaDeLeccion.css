@@ -2,40 +2,40 @@
 .fidele-grid-1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 22px;
+  gap: var(--space-6);
 }
 .fidele-row-1 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  padding: 6px 0;
+  padding: var(--space-1-5) 0;
   border-top: 1px solid var(--surface-3);
   font-size: var(--text-sm);
 }
 .fidele-grid-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 200px 150px auto;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--space-1-5);
+  margin-top: var(--space-2);
 }
 .fidele-row-2 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   border-top: 1px solid var(--surface-3);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 .fidele-stack-1 {
   border-left: 1px solid var(--surface-3);
-  padding-left: 16px;
+  padding-left: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .fidele-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: var(--space-1-5);
   text-align: center;
 }
 .fidele-txt-1 {
@@ -46,8 +46,8 @@
 
 .fidele-box-1 {
   border: 1px solid currentcolor;
-  border-radius: 99px;
-  padding: 1px 10px;
+  border-radius: var(--radius-full);
+  padding: 1px var(--space-3);
   font-size: var(--text-xs);
   font-weight: 600;
 }
@@ -64,7 +64,7 @@
 
   letter-spacing: .04em;
   color: var(--text-2);
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1-5);
 }
 .fidele-texto {
   font-size: var(--text-sm);
@@ -76,8 +76,8 @@
 .fidele-campo {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-sm);
   font-family: inherit;
@@ -91,13 +91,6 @@
   margin: 0;
   font-weight: 600;
 }
-.fidele-texto3 {
-  font-size: var(--text-sm);
-  white-space: pre-wrap;
-  line-height: 1.55;
-  margin: 0;
-  color: var(--text-3);
-}
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .ficha-de-leccion-e1 {
@@ -106,8 +99,8 @@
 .ficha-de-leccion-e6 {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-sm);
   font-family: inherit;

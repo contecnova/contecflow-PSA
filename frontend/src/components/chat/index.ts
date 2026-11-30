@@ -12,3 +12,6 @@ export { EditorDeChat, AvisoDelEditor } from './EditorDeChat'
 export type { EditorDeChatProps, AdjuntarDelEditor } from './EditorDeChat'
 export { BotonDeChat, BotonesDeLlamada, fmtHora } from './BotonDeChat'
 export { PantallaDeChat, ListaDeChats, GrupoDeChats, FilaDeConversacion, PanelDeChat, PanelVacio, CabeceraDeConversacion, ZonaDeMensajes, IndicadorDeCabecera } from './Pantalla'
+// 24-11-2026 (migración 214): grabación con aviso y consentimiento del cliente (CHAT_DEL_PORTAL §11).
+export { default as GrabacionDeLlamada, IndicadorGrabando, useGrabacionDeLlamada } from './GrabacionDeLlamada'
+export type { CanalDeGrabacion, ClienteHttpDeGrabacion, EstadoDeGrabacion, GrabacionDeLlamadaProps } from './GrabacionDeLlamada'

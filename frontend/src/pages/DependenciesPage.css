@@ -3,8 +3,8 @@
 .deps-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   cursor: pointer;
   font-family: inherit;
   text-align: left;
@@ -22,10 +22,7 @@
 }
 
 .deps-card {
-  padding: 10px 14px;
-  background: var(--surface-1);
-  border-radius: 8px;
-  border: 1px solid var(--surface-4);
+  display: block;
   font-size: var(--text-sm);
 }
 
@@ -37,13 +34,13 @@
 .deps-row {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .deps-box-3 {
   text-align: center;
-  padding: 32px;
+  padding: var(--space-8);
   color: var(--text-2);
   font-size: var(--text-base);
 }
@@ -56,7 +53,7 @@
   display: grid;
   grid-template-columns: 200px 60px 1fr 80px;
   gap: 0;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   background: var(--surface-1);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
@@ -68,7 +65,7 @@
 .deps-grid-2 {
   display: grid;
   grid-template-columns: 200px 60px 1fr 80px;
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
 }
 
@@ -82,20 +79,20 @@
 
 .deps-label-2 {
   font-size: var(--text-2xs);
-  padding: 2px 6px;
+  padding: var(--space-0-5) var(--space-1-5);
   border-radius: var(--radius-md);
 }
 
 .deps-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .deps-row-2 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-xs);
 }
 
@@ -110,7 +107,7 @@
 .deps-row-3 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
@@ -130,13 +127,13 @@
 .deps-grid-3 {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-end;
 }
 
 .deps-btn-2 {
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
   border: 1px solid var(--surface-4);
   cursor: pointer;
   font-family: inherit;
@@ -146,8 +143,8 @@
 .deps-grid-4 {
   display: grid;
   grid-template-columns: repeat(4,1fr);
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .deps-box-6 {
@@ -163,13 +160,13 @@
 
 .deps-box-8 {
   text-align: center;
-  padding: 48px 24px;
+  padding: var(--space-12) var(--space-6);
 }
 
 .deps-box-9 {
   font-size: var(--text-md-em);
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .deps-table {
@@ -180,14 +177,14 @@
 
 .deps-th {
   text-align: left;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   letter-spacing: .06em;
 }
 
 .deps-td {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   font-weight: 500;
   max-width: 180px;
 }
@@ -200,24 +197,24 @@
 
 .deps-label-6 {
   font-size: var(--text-xs);
-  padding: 3px 8px;
-  border-radius: 20px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xl);
   font-weight: 600;
 }
 
 .deps-td-2 {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   color: var(--text-2);
   font-size: var(--text-sm);
 }
 
 .deps-flecha { display: inline-flex; align-items: center; }
-.deps-tabs { margin-bottom: 16px; }
-.deps-kpis { margin-bottom: 20px; }
+.deps-tabs { margin-bottom: var(--space-4); }
+.deps-kpis { margin-bottom: var(--space-5); }
 
 /* ── Estilos en linea extraidos de DependenciesPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
 .dependen-sx1.dependen-sx1 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .dependen-sx2.dependen-sx2 {
   font-weight: 600;
@@ -265,32 +262,16 @@
   background: var(--dependencies-page-background);
   color: var(--dependencies-page-color);
 }
-.dependencies-page-e5 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px 24px;
-  margin-bottom: 20px;
-}
-.dependencies-page-e6 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 14px 16px;
-}
 .dependencies-page-e7 {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-2);
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
 }
 .dependencies-page-e9 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 20px 24px;
+  display: block;
 }
 
 /* <<< estilos-en-linea */

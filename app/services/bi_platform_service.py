@@ -4,7 +4,7 @@ Platform-scale capabilities:
 - Embedded analytics SDK settings + token payload support
 - 20+ connector catalog and custom connector framework
 - Data lineage + access audit metadata
-- Dataset versioning snapshots + diffs
+- (Dataset versioning: retirado el 30-11-2026; vive en `bi_data_versioning_service`.)
 
 State is persisted in AppSetting JSON by organization.
 """
@@ -170,76 +170,9 @@ def log_access_event(
     return row
 
 
-def _version_key(dataset_key: str) -> str:
-    return f"bi.phase3.versioning.{dataset_key}"
-
-
-def list_dataset_snapshots(db: Session, *, organization_id: Optional[str], dataset_key: str) -> list[dict[str, Any]]:
-    return _get_json(db, _version_key(dataset_key), organization_id, default=[])
-
-
-def create_dataset_snapshot(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    dataset_key: str,
-    payload: dict[str, Any],
-    current_user: User,
-) -> dict[str, Any]:
-    snapshots = list_dataset_snapshots(db, organization_id=organization_id, dataset_key=dataset_key)
-    row = {
-        "id": str(uuid.uuid4()),
-        "dataset_key": dataset_key,
-        "created_at": _iso_now(),
-        "created_by": current_user.id,
-        "payload": payload,
-    }
-    snapshots.append(row)
-    snapshots = snapshots[-100:]
-    _set_json(
-        db,
-        _version_key(dataset_key),
-        organization_id,
-        snapshots,
-        description=f"BI Platform dataset versioning snapshots for {dataset_key}",
-    )
-    return row
-
-
-def diff_snapshots(
-    db: Session,
-    *,
-    organization_id: Optional[str],
-    dataset_key: str,
-    from_id: str,
-    to_id: str,
-) -> dict[str, Any]:
-    snapshots = list_dataset_snapshots(db, organization_id=organization_id, dataset_key=dataset_key)
-    from_snap = next((x for x in snapshots if x.get("id") == from_id), None)
-    to_snap = next((x for x in snapshots if x.get("id") == to_id), None)
-    if not from_snap or not to_snap:
-        raise ValueError("snapshot_not_found")
-
-    a = from_snap.get("payload") or {}
-    b = to_snap.get("payload") or {}
-    keys = sorted(set(a.keys()) | set(b.keys()))
-
-    changes = []
-    for key in keys:
-        if a.get(key) != b.get(key):
-            changes.append({
-                "field": key,
-                "from": a.get(key),
-                "to": b.get(key),
-            })
-
-    return {
-        "dataset_key": dataset_key,
-        "from_id": from_id,
-        "to_id": to_id,
-        "changes": changes,
-        "change_count": len(changes),
-    }
+# 30-11-2026 (D4): el versionado de datasets de aquí (`bi.phase3.versioning.<dataset>`, instantáneas de un
+# JSON que mandaba el cliente) se retiró: era el mismo «instantánea + diff» que `bi_data_versioning_service`,
+# que sí copia los datos sincronizados del conjunto. Queda ese (rutas `/bi/versioning/*`).
 
 
 # ── Field-level sensitivity classification ────────────────────────────────────

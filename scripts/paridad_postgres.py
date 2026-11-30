@@ -18,8 +18,10 @@ con su motivo:
   revision lo puso para rellenar las filas que ya existian al anadir una
   columna NOT NULL. El ORM siempre envia el valor, asi que no cambia nada. Si
   el valor no coincide, es real.
-* `remove_column` de `sd_kb_articles.embedding_vec` (pgvector, fuera del modelo
-  a proposito: ver app/services/service_desk/kb_vectores.py).
+* `remove_column` de `conocimiento_fragmentos.tsv` y `.embedding_vec` (texto
+  completo y pgvector, fuera del modelo a proposito: ver
+  app/services/conocimiento/vectores_pg.py). La columna de la KB
+  (`sd_kb_articles.embedding_vec`) se retiro en la migracion 226 (F4).
 * Tablas de modelos de test (prefijo `_test_`).
 
 Uso (lo rapido es comparar una base ya migrada, ~35 s; migrar desde cero son
@@ -71,10 +73,15 @@ INDICES_SOLO_POSTGRES = {
     "uq_task_status_value_active": "unico parcial WHERE is_active",
     # 137: unico de expresion COALESCE(organization_id, ''), seq
     "ux_audit_logs_cadena": "137 cadena de auditoria",
+    # 224: texto completo del indice de conocimiento (GIN sobre el tsvector generado)
+    "ix_conocimiento_fragmentos_tsv": "224 texto completo (tsvector)",
 }
 
 #: Columnas que existen en la base y no en el modelo, a proposito.
-COLUMNAS_FUERA_DEL_MODELO = {("sd_kb_articles", "embedding_vec")}
+#: 224 (indice de conocimiento): tsvector generado y vector de pgvector (app/services/conocimiento/vectores_pg.py).
+#: Indices HNSW de pgvector, uno por dimension de los vectores guardados (nombre con la dimension).
+PREFIJOS_HNSW_POR_DIMENSION = ("ix_conocimiento_embedding_vec_",)
+COLUMNAS_FUERA_DEL_MODELO = {("conocimiento_fragmentos", "tsv"), ("conocimiento_fragmentos", "embedding_vec")}
 
 #: `'pending'::character varying`, `'draft'::review360campaignstatus`, `'0'::double precision`
 _CAST = re.compile(r"^\(?(.*?)\)?::[\w ]+(\[\])?$")
@@ -122,6 +129,8 @@ def _es_ruido(d, metadata) -> str | None:
         return "modelo de test"
     if tipo == "remove_index" and x[1].name in INDICES_SOLO_POSTGRES:
         return INDICES_SOLO_POSTGRES[x[1].name]
+    if tipo == "remove_index" and (x[1].name or "").startswith(PREFIJOS_HNSW_POR_DIMENSION):
+        return "HNSW por dimension creado al guardar el primer vector (pgvector)"
     if tipo == "remove_column" and (x[2], x[3].name) in COLUMNAS_FUERA_DEL_MODELO:
         return "columna fuera del modelo a proposito"
     if tipo == "modify_default":

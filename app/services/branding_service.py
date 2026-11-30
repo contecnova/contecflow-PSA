@@ -210,6 +210,12 @@ def guardar_marca(db: Session, user, org_id: str, cambios: dict):
         db.add(fila)
 
     columnas = {c.key for c in OrgBranding.__table__.columns} - _NO_EDITABLES
+    if "custom_domain" in cambios:
+        # 29-11-2026 (multitenant §6.1): el dominio propio enruta el portal y el login
+        # hacia una empresa; el de otra se rechaza (409 `identificador_ya_reclamado`).
+        from app.services.identificadores_reclamables import comprobar_dominio
+        cambios["custom_domain"] = (cambios["custom_domain"] or "").strip().lower().rstrip(".") or None
+        comprobar_dominio(db, cambios["custom_domain"], org_id)
     for campo, valor in cambios.items():
         if campo not in columnas:
             continue

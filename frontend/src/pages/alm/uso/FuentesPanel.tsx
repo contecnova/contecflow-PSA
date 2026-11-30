@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, EyeOff, History, KeyRound, Link2, PlugZap, RefreshCw, Settings2 } from 'lucide-react'
-import { Button, DataTable, EmptyState, Modal, Section, Spinner, Select, Checkbox, Textarea, Input } from '../../../components/ui'
+import { Button, DataTable, EmptyState, Modal, PieDeModal, Section, Spinner, Select, Checkbox, Textarea, Input } from '../../../components/ui'
 import type { ColumnaDeTabla } from '../../../components/ui'
 import { useToast } from '../../../context/ToastContext'
 import { useAppT } from '../../../i18n/AppLangContext'
@@ -82,10 +82,10 @@ function Configurar({ c, onClose }: { c: Conexion; onClose: () => void }) {
             <ul>{c.permisos.map(p => <li key={p}>{p}</li>)}</ul>
           </div>
         )}
-        <div className="u-row-end almu-acciones">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -140,13 +140,13 @@ function Productos() {
       </Select>
     ) },
     { key: 'sugerencia', label: t('alm_uso.sugerida'), sortable: false, render: (_v, p) => p.sugerencia ? (
-      <Button size="xs" variant="secondary" icon={<Link2 size={12} />}
+      <Button size="sm" variant="secondary" icon={<Link2 />}
         onClick={() => mapear.mutate({ fuente: p.fuente, producto: p.producto, license_id: p.sugerencia!.license_id, ignorar: false })}>
         {p.sugerencia.nombre}
       </Button>
     ) : '—' },
     { key: 'mapeo', label: t('alm_uso.acciones'), sortable: false, render: (_v, p) => p.mapeo !== 'ignorado' ? (
-      <Button size="xs" variant="ghost" icon={<EyeOff size={12} />}
+      <Button size="sm" variant="ghost" icon={<EyeOff />}
         onClick={() => mapear.mutate({ fuente: p.fuente, producto: p.producto, license_id: null, ignorar: true })}>{t('alm_uso.no_controlar')}</Button>
     ) : etiquetaCodigo(t, 'alm_uso.mapeo', 'ignorado') },
   ]
@@ -180,10 +180,10 @@ export default function FuentesPanel() {
   return (
     <div className="u-stack-16">
       <p className="u-text2-sm">{t('alm_uso.fuentes_intro')}</p>
-      {data.length === 0 && <EmptyState svgIcon={<PlugZap size={28} aria-hidden="true" />} title={t('alm_uso.sin_fuentes_titulo')} />}
+      {data.length === 0 && <EmptyState svgIcon={<PlugZap aria-hidden="true" />} title={t('alm_uso.sin_fuentes_titulo')} />}
       <div className="almu-fuentes">
         {data.map(c => (
-          <article key={c.clave} className="alm-card almu-fuente" aria-label={nombreDeFuente(t, c.clave)}>
+          <article key={c.clave} className="ds-card ds-card--plano almu-fuente" aria-label={nombreDeFuente(t, c.clave)}>
             <header className="u-row-between">
               <div className="u-stack-6 u-min0">
                 <h4 className="almu-fuente__titulo">{nombreDeFuente(t, c.clave)}</h4>
@@ -204,22 +204,22 @@ export default function FuentesPanel() {
               <ul className="almu-avisos">{c.ultima?.avisos.map((a, i) => <li key={i}>{etiquetaCodigo(t, 'alm_uso.err_fuente', a.codigo, a.mensaje)}</li>)}</ul>
             )}
             <div className="almu-acciones">
-              <Button size="xs" variant={c.activa ? 'secondary' : 'primary'} icon={<CheckCircle2 size={12} />}
+              <Button size="sm" variant={c.activa ? 'secondary' : 'primary'} icon={<CheckCircle2 />}
                 disabled={!c.activa && !c.lista} title={!c.activa && !c.lista ? t('alm_uso.configura_primero') : undefined}
                 onClick={() => activar.mutate(c)}>{c.activa ? t('alm_uso.desactivar') : t('alm_uso.activar')}</Button>
-              <Button size="xs" variant="ghost" icon={c.credencial ? <KeyRound size={12} /> : <Settings2 size={12} />}
+              <Button size="sm" variant="ghost" icon={c.credencial ? <KeyRound /> : <Settings2 />}
                 onClick={() => setConfigurando(c)}>{t('alm_uso.configurar')}</Button>
               {c.tipo !== 'interno' && c.lista && (
-                <Button size="xs" variant="ghost" icon={<PlugZap size={12} />} loading={probar.isPending && probar.variables?.clave === c.clave}
+                <Button size="sm" variant="ghost" icon={<PlugZap />} loading={probar.isPending && probar.variables?.clave === c.clave}
                   onClick={() => probar.mutate(c)}>{t('alm_uso.probar')}</Button>
               )}
               {c.activa && c.tipo !== 'agente' && c.conexion_id && (
-                <Button size="xs" variant="ghost" icon={<RefreshCw size={12} />}
+                <Button size="sm" variant="ghost" icon={<RefreshCw />}
                   loading={sincronizar.isPending && sincronizar.variables?.clave === c.clave}
                   onClick={() => sincronizar.mutate(c)}>{t('alm_uso.sincronizar')}</Button>
               )}
               {c.conexion_id && (
-                <Button size="xs" variant="ghost" icon={<History size={12} />} aria-expanded={historial === c.conexion_id}
+                <Button size="sm" variant="ghost" icon={<History />} aria-expanded={historial === c.conexion_id}
                   onClick={() => setHistorial(historial === c.conexion_id ? null : c.conexion_id)}>{t('alm_uso.historial')}</Button>
               )}
             </div>

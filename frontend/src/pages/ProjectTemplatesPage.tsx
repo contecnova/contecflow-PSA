@@ -15,12 +15,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { templatesApi } from '../services/api'
 import { extractErr } from '../utils/helpers'
 import type { PlantillaDeProyecto, ProyectoDesdePlantilla } from '../services/api/tipos-proyectos'
-import { Button, Card, ClientSelect, EmptyState, Input, Modal, Select, Spinner, Textarea, IconButton } from '../components/ui'
+import { Button, Card, ClientSelect, EmptyState, Input, Modal, PieDeModal, Select, Textarea, IconButton, Cargando, Aviso } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { useCatalogo } from '../hooks/useCatalogo'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { LayoutTemplate, Plus, ChevronDown, ChevronUp, FolderPlus, CheckCircle2, X } from 'lucide-react'
+import { LayoutTemplate, Plus, ChevronDown, ChevronUp, FolderPlus, X } from 'lucide-react'
 import StatusBadge from '../components/ui/StatusBadge'
 import DateInput from '../components/ui/DateInput'
 import { SUCCESS_MESSAGE_LONG_MS, SUCCESS_MESSAGE_MS } from '../constants/timings'
@@ -78,10 +78,10 @@ function TemplateCard({ tpl, onInstantiate, t }: { tpl: Tpl; onInstantiate: (tpl
       </div>
 
       <div className="u-wrap-8">
-        <Button size="sm" variant="secondary" icon={expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />} onClick={() => setExpanded(v => !v)}>
+        <Button size="sm" variant="secondary" icon={expanded ? <ChevronUp /> : <ChevronDown />} onClick={() => setExpanded(v => !v)}>
           {expanded ? t('project_templates.hide_detail') : t('project_templates.view_detail')}
         </Button>
-        <Button size="sm" icon={<FolderPlus size={13} />} onClick={() => onInstantiate(tpl)}>
+        <Button size="sm" icon={<FolderPlus />} onClick={() => onInstantiate(tpl)}>
           {t('project_templates.create_from_template')}
         </Button>
       </div>
@@ -231,7 +231,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
         </div>
         <Textarea label={t('projecttemplates.descripcion')} id="ptpl-descripcion" value={form.description} onChange={set('description')} rows={2} />
 
-        <section className="ptpl-bloque">
+        <section className="ds-card ds-card--compacto">
           <h3 className="ptpl-bloque__titulo">{t('plantillas_ui.fases_n', { n: form.phases.length })}</h3>
           {form.phases.length > 0 && (
             <div className="u-wrap-8">
@@ -248,7 +248,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
             <Input label={t('projecttemplates.titulo_tarea')} value={task.title} onChange={e => setTask(f => ({ ...f, title: e.target.value }))} />
             <Input label={t('plantillas_ui.horas')} type="number" value={task.estimated_hours} onChange={e => setTask(f => ({ ...f, estimated_hours: e.target.value }))} />
             <Input label={t('plantillas_ui.skill')} value={task.skill_required} onChange={e => setTask(f => ({ ...f, skill_required: e.target.value }))} />
-            <Button variant="secondary" icon={<Plus size={14} />} onClick={addTaskToPhase} disabled={!task.title.trim()}>{t('plantillas_ui.anadir_tarea')}</Button>
+            <Button variant="secondary" icon={<Plus />} onClick={addTaskToPhase} disabled={!task.title.trim()}>{t('plantillas_ui.anadir_tarea')}</Button>
           </div>
           {phase.tasks.length > 0 && (
             <div className="u-wrap-8">
@@ -256,11 +256,11 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
             </div>
           )}
           <div>
-            <Button variant="secondary" icon={<Plus size={14} />} onClick={addPhase} disabled={!phase.name.trim()}>{t('plantillas_ui.anadir_fase')}</Button>
+            <Button variant="secondary" icon={<Plus />} onClick={addPhase} disabled={!phase.name.trim()}>{t('plantillas_ui.anadir_fase')}</Button>
           </div>
         </section>
 
-        <section className="ptpl-bloque">
+        <section className="ds-card ds-card--compacto">
           <h3 className="ptpl-bloque__titulo">{t('plantillas_ui.riesgos_n', { n: form.risks.length })}</h3>
           {form.risks.length > 0 && (
             <div className="u-wrap-8">
@@ -284,11 +284,11 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
           </div>
           <Textarea label={t('projecttemplates.mitigacion_opcional')} id="ptpl-mitigacion" value={risk.mitigation_plan} onChange={e => setRisk(f => ({ ...f, mitigation_plan: e.target.value }))} rows={2} />
           <div>
-            <Button variant="secondary" icon={<Plus size={14} />} onClick={addRisk} disabled={!risk.title.trim()}>{t('plantillas_ui.anadir_riesgo')}</Button>
+            <Button variant="secondary" icon={<Plus />} onClick={addRisk} disabled={!risk.title.trim()}>{t('plantillas_ui.anadir_riesgo')}</Button>
           </div>
         </section>
 
-        <section className="ptpl-bloque">
+        <section className="ds-card ds-card--compacto">
           <h3 className="ptpl-bloque__titulo">{t('plantillas_ui.entregables_n', { n: form.deliverables.length })}</h3>
           {form.deliverables.length > 0 && (
             <div className="u-wrap-8">
@@ -303,16 +303,16 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
           </div>
           <Textarea label={t('projecttemplates.criterio_aceptacion_opcional')} id="ptpl-aceptacion" value={deliverable.acceptance_criteria} onChange={e => setDeliverable(f => ({ ...f, acceptance_criteria: e.target.value }))} rows={2} />
           <div>
-            <Button variant="secondary" icon={<Plus size={14} />} onClick={addDeliverable} disabled={!deliverable.name.trim()}>{t('plantillas_ui.anadir_entregable')}</Button>
+            <Button variant="secondary" icon={<Plus />} onClick={addDeliverable} disabled={!deliverable.name.trim()}>{t('plantillas_ui.anadir_entregable')}</Button>
           </div>
         </section>
 
-        {error && <div className="ptpl-error" role="alert">{error}</div>}
+        {error && <Aviso tono="peligro">{error}</Aviso>}
 
-        <div className="ptpl-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Plus size={14} />} onClick={submit} loading={mutation.isPending}>{mutation.isPending ? t('plantillas_ui.creando') : t('plantillas_ui.crear_plantilla')}</Button>
-        </div>
+          <Button icon={<Plus />} onClick={submit} loading={mutation.isPending}>{mutation.isPending ? t('plantillas_ui.creando') : t('plantillas_ui.crear_plantilla')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -355,14 +355,14 @@ function InstantiateModal({ tpl, onClose, onDone, t }: { tpl: Tpl; onClose: () =
             onChange={(id, client) => { setClientId(id); setClientName(client?.name ?? '') }} />
         <DateInput label={t('project_templates.start_date_label')} id="ptpl-inicio" value={startDate} onChange={e => setStartDate(e.target.value)} />
 
-        {error && <div className="ptpl-error" role="alert">{error}</div>}
+        {error && <Aviso tono="peligro">{error}</Aviso>}
 
-        <div className="ptpl-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('project_templates.cancel')}</Button>
-          <Button icon={<FolderPlus size={14} />} onClick={submit} loading={mutation.isPending}>
+          <Button icon={<FolderPlus />} onClick={submit} loading={mutation.isPending}>
             {mutation.isPending ? t('project_templates.creating') : t('project_templates.create_project')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -396,31 +396,29 @@ export default function ProjectTemplatesPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<LayoutTemplate size={18} />}
+        icon={<LayoutTemplate />}
         title={t('nav.project_templates')}
         subtitle={t('project_templates.subtitle')}
         showListExport={templates.length > 0}
         exportTargetSelector='[data-export-table="project-templates-list"]'
         exportFilePrefix='project_templates'
         actions={
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('plantillas_ui.crear_desde_cero')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('plantillas_ui.crear_desde_cero')}</Button>
         }
       />
 
       <div className="u-stack-16">
       {/* Success banner */}
       {successMsg && (
-        <div className="ptpl-aviso" role="status">
-          <CheckCircle2 size={15} aria-hidden />
-          <span className="u-flex1-min0">{successMsg}</span>
-          <IconButton variante="caja" ariaLabel={t('common.close')} onClick={() => setSuccessMsg(null)}><X size={14} aria-hidden /></IconButton>
-        </div>
+        <Aviso tono="exito" accion={<IconButton variante="caja" ariaLabel={t('common.close')} onClick={() => setSuccessMsg(null)}><X aria-hidden /></IconButton>}>
+          {successMsg}
+        </Aviso>
       )}
 
       {isLoading ? (
-        <div className="ptpl-cargando"><Spinner /></div>
+        <Cargando />
       ) : templates.length === 0 ? (
-        <EmptyState icon={<LayoutTemplate size={28} />} title={t('project_templates.empty_title')}
+        <EmptyState icon={<LayoutTemplate />} title={t('project_templates.empty_title')}
           description={t('project_templates.empty_subtitle')}
           ctaLabel={t('plantillas_ui.crear_desde_cero')} onCta={() => setShowCreate(true)} />
       ) : (

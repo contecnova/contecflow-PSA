@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Modal, Select, Spinner, Switch } from '../ui'
+import { Button, Modal, PieDeModal, Select, Spinner, Switch } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -60,10 +60,10 @@ export default function ModalPreferencias({ onClose }: { onClose: () => void }) 
             value={borrador.language ?? ''} onChange={e => cambiar('language', e.target.value || null)}
             placeholder={t('reuniones.preferencias.idioma_interfaz')}
             options={LANGUAGES.map(l => ({ value: l.code, label: l.label }))} />
-          <div className="reu-botonera">
+          <PieDeModal>
             <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
             <Button loading={guardar.isPending} onClick={() => guardar.mutate(borrador)}>{t('common.save')}</Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </Modal>

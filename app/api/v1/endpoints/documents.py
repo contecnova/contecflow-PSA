@@ -125,18 +125,24 @@ def list_documents(
     search: Optional[str] = None,
     project_id: Optional[str] = None,
     is_archived: bool = False,
+    carpeta_id: Optional[str] = Query(None, description="Gestor documental: solo los de esta carpeta"),
+    tipo_id: Optional[str] = Query(None, description="Gestor documental: solo los de este tipo"),
+    clasificacion: Optional[str] = Query(None, description="Gestor documental: clasificación propia"),
     response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """List documents with optional filters and paginación obligatoria."""
-    docs_q, total = doc_svc.query_documents(db, current_user, category, tags, search, project_id, is_archived)
+    docs_q, total = doc_svc.query_documents(db, current_user, category, tags, search, project_id, is_archived,
+                                            carpeta_id=carpeta_id, tipo_id=tipo_id, clasificacion=clasificacion)
     docs = docs_q.offset((page - 1) * page_size).limit(page_size).all()
     if response is not None:
         response.headers["X-Total-Count"] = str(total)
         response.headers["X-Page"] = str(page)
         response.headers["X-Page-Size"] = str(page_size)
-    items = [doc_svc.serialize_doc_list_item(doc) for doc in docs]
+    from app.services.documentos.permisos import mapa as _mapa
+    m = _mapa(db, current_user)
+    items = [doc_svc.serialize_doc_list_item(doc, m) for doc in docs]
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 
 
@@ -229,12 +235,15 @@ def upload_version(
 
     # Upload file (S3 when configured, local filesystem otherwise)
     try:
+        # 29-11-2026 (revisión multitenant): nombre limpio y la empresa del documento en la ruta.
+        from app.core.uploads import safe_filename
         s3_key, file_size = file_storage.upload_file(
             file_content=content,
-            file_name=file.filename,
+            file_name=safe_filename(file.filename, fallback="document"),
             document_id=doc_id,
             version_num=len(doc.versions) + 1,
             content_type=file.content_type or "application/octet-stream",
+            organization_id=doc.organization_id,
         )
     except ValueError as exc:
         # ValueError aquí indica rechazo del backend de almacenamiento por la
@@ -243,9 +252,11 @@ def upload_version(
         logger.warning("Storage rejected upload for doc=%s: %s", doc_id, exc)
         raise error_http(400, "almacenamiento_rechaza_archivo", detail=f"Archivo rechazado por el sistema de almacenamiento: {exc}")
 
-    # Create version record
+    # Create version record (gestor documental F1: con su huella SHA-256 y su estado)
+    import hashlib
     try:
-        version = doc_svc.create_document_version(db, doc, doc_id, file, change_note, current_user, s3_key, file_size)
+        version = doc_svc.create_document_version(db, doc, doc_id, file, change_note, current_user, s3_key, file_size,
+                                                  huella=hashlib.sha256(content).hexdigest())
     except Exception:
         logger.exception("DB write failed for new version of doc=%s; rolling back storage upload", doc_id)
         # Prevent storage/DB split-brain when upload succeeds but DB fails.
@@ -267,6 +278,7 @@ def upload_version(
         created_at=version.created_at,
         download_url=file_storage.generate_presigned_url(s3_key) if s3_key else None,
         s3_url=file_storage.generate_presigned_url(s3_key) if s3_key else None,
+        estado=version.estado, vigente_desde=version.vigente_desde, huella=version.huella,
     )
 
 
@@ -292,6 +304,7 @@ def get_versions(
         created_at=v.created_at,
         download_url=file_storage.generate_presigned_url(v.file_key) if v.file_key else None,
         s3_url=file_storage.generate_presigned_url(v.file_key) if v.file_key else None,
+        estado=v.estado, vigente_desde=v.vigente_desde, huella=v.huella,
     ) for v in doc.versions]
     return APIListResponse.ok(items=items, total=len(items))
 
@@ -316,6 +329,7 @@ def add_permission(
         user_name=user.full_name if user else None,
         role=perm.role,
         department=perm.department,
+        team=perm.team, denegar=bool(perm.denegar),
         access_level=perm.access_level,
         granted_by_name=current_user.full_name,
         granted_at=perm.granted_at,
@@ -393,9 +407,15 @@ def create_and_upload(
     client_id: Optional[str] = Form(None),
     task_id: Optional[str] = Form(None),
     ticket_id: Optional[str] = Form(None),
+    # F5 (docs/DOCUMENTOS.md §27.6): el hito también se enlaza al subir (pantalla de hito).
+    milestone_id: Optional[str] = Form(None),
     requires_approval: bool = Form(False),
     tags: Optional[str] = Form(None),
     change_note: Optional[str] = Form(None),
+    carpeta_id: Optional[str] = Form(None),
+    tipo_id: Optional[str] = Form(None),
+    metadatos: Optional[str] = Form(None, description="JSON con los metadatos del tipo"),
+    clasificacion: Optional[str] = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -416,15 +436,29 @@ def create_and_upload(
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except ValueError:
         pass
+    # Gestor documental F1: los metadatos llegan como JSON en el formulario.
+    metadatos_dict = None
+    if metadatos:
+        import json as _json
+        try:
+            metadatos_dict = _json.loads(metadatos)
+        except ValueError:
+            raise error_http(422, "documento_metadato_no_valido", campo="metadatos")
+        if not isinstance(metadatos_dict, dict):
+            raise error_http(422, "documento_metadato_no_valido", campo="metadatos")
 
     # Upload file
     try:
+        # 29-11-2026 (revisión multitenant): nombre limpio y la empresa en la ruta; antes
+        # todas las empresas compartían `documents/pending/v1/` con 32 bits de azar.
+        from app.core.uploads import safe_filename
         file_key, file_size = file_storage.upload_file(
             file_content=content,
-            file_name=file.filename or "document",
+            file_name=safe_filename(file.filename, fallback="document"),
             document_id="pending",
             version_num=1,
             content_type=file.content_type or "application/octet-stream",
+            organization_id=db.info.get("organization_id") or getattr(current_user, "organization_id", None),
         )
     except Exception:
         # Fallo upstream del backend de almacenamiento (S3 / FS) — no es un
@@ -436,6 +470,8 @@ def create_and_upload(
         db, current_user, file, content, title, description, category,
         project_id, client_id, task_id, ticket_id, requires_approval,
         tags, change_note, file_key, file_size,
+        carpeta_id=carpeta_id, tipo_id=tipo_id, metadatos=metadatos_dict, clasificacion=clasificacion,
+        milestone_id=milestone_id,
     )
 
 
@@ -483,6 +519,14 @@ def serve_local_file(
     except FileNotFoundError:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
 
+    # Gestor documental F4 (§26): lo confidencial o superior sale con marca de agua (los PDF).
+    from app.services.documentos import marca_de_agua
+    from app.models.documents import Document as _Documento
+    doc_de_la_version = doc if current_user is not None else db.get(_Documento, version.document_id)
+    estado_marca = "no-necesaria"
+    if doc_de_la_version is not None:
+        content, estado_marca = marca_de_agua.preparar(db, current_user, doc_de_la_version, version, content)
+
     mime_type, _ = mimetypes.guess_type(file_key)
     mime_type = mime_type or "application/octet-stream"
     filename = file_key.split("/")[-1]
@@ -495,7 +539,7 @@ def serve_local_file(
     return StreamingResponse(
         iter([content]),
         media_type=mime_type,
-        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+        headers={"Content-Disposition": f'{disposition}; filename="{filename}"', "X-Marca-De-Agua": estado_marca},
     )
 
 
@@ -562,6 +606,44 @@ def docs_by_project(
     items = [doc_svc.serialize_doc_list_item(doc) for doc in docs]
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 
+
+
+def _por_ficha(db, current_user, response, page: int, page_size: int, **ficha):
+    """F4 (D13): documentos enlazados con una ficha (`documentos_enlaces`), con el permiso único."""
+    docs_q, total = doc_svc.query_documents(db, current_user, **ficha)
+    docs = docs_q.offset((page - 1) * page_size).limit(page_size).all()
+    if response is not None:
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Page"] = str(page)
+        response.headers["X-Page-Size"] = str(page_size)
+    return APIListResponse.ok(items=[doc_svc.serialize_doc_list_item(doc) for doc in docs], total=total, page=page,
+                              page_size=page_size)
+
+
+@router.get("/by-client/{client_id}", response_model=APIListResponse[DocumentListOut],
+            summary="Documentos enlazados con un cliente (F4, D13)")
+def docs_by_client(
+    client_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    response: Response = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _por_ficha(db, current_user, response, page, page_size, client_id=client_id)
+
+
+@router.get("/by-milestone/{milestone_id}", response_model=APIListResponse[DocumentListOut],
+            summary="Documentos enlazados con un hito (F4, D13)")
+def docs_by_milestone(
+    milestone_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    response: Response = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _por_ficha(db, current_user, response, page, page_size, milestone_id=milestone_id)
 
 
 @router.get("/by-task/{task_id}", response_model=APIListResponse[DocumentListOut], summary="List documents linked to a task")
@@ -667,6 +749,9 @@ def ai_summary(
     latest = doc.versions[0]
     if not latest.file_key:
         raise error_con_codigo(400, "documento_sin_archivo")
+    # Gestor documental F1 (D6): por encima del tope de clasificación no sale a un proveedor externo.
+    from app.services.documentos.servicio import exigir_ia_externa
+    exigir_ia_externa(db, doc)
 
     text_content = doc_svc.extract_document_text(latest.file_key, latest.file_name or "", latest.file_mime_type or "")
 

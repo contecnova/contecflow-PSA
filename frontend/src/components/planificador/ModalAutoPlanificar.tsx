@@ -12,9 +12,9 @@
  */
 import { useMemo } from 'react'
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarCheck, Sparkles } from 'lucide-react'
+import { CalendarCheck, Sparkles } from 'lucide-react'
 import { planificacionApi, type NodoDelPlan, type PlanDelProyecto } from '../../services/api'
-import { Button, Modal, Spinner, TablaSimple } from '../ui'
+import { Button, Modal, PieDeModal, Spinner, TablaSimple, EmptyState, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr as extraerError, fmtDate } from '../../utils/helpers'
@@ -105,9 +105,7 @@ export default function ModalAutoPlanificar({ open, onClose, projectIds, project
                     {proyecto ? `${proyecto.code ?? ''} — ${proyecto.name ?? ''}` : pid}
                   </h3>
                 )}
-                {!plan || plan.nodes.length === 0 ? (
-                  <p className="autoplan-muted">{t('pagina_gantt.sin_plan')}</p>
-                ) : (
+                {!plan || plan.nodes.length === 0 ? <EmptyState compacto title={t('pagina_gantt.sin_plan')} /> : (
                   <>
                     <div className="autoplan-kpis">
                       <span>{t('planificador.fin_previsto')}: <strong>{fmtDate(plan.project_finish)}</strong></span>
@@ -121,13 +119,9 @@ export default function ModalAutoPlanificar({ open, onClose, projectIds, project
                       </span>
                     </div>
                     {plan.cycle.length > 0 && (
-                      <div className="autoplan-aviso" role="alert">
-                        <AlertTriangle size={14} aria-hidden /> {t('planificador.ciclo_detectado', { n: plan.cycle.length })}
-                      </div>
+                      <Aviso tono="aviso">{t('planificador.ciclo_detectado', { n: plan.cycle.length })}</Aviso>
                     )}
-                    {cambios.length === 0 ? (
-                      <p className="autoplan-muted">{t('pagina_gantt.sin_cambios')}</p>
-                    ) : (
+                    {cambios.length === 0 ? <EmptyState compacto title={t('pagina_gantt.sin_cambios')} /> : (
                       <div className="autoplan-scroll">
                         <TablaSimple claseTabla="contecflow-table">
                           <thead>
@@ -162,21 +156,19 @@ export default function ModalAutoPlanificar({ open, onClose, projectIds, project
             )
           })}
 
-          <div className="autoplan-pie">
+          <PieDeModal>
             {onSugerenciasIa ? (
-              <Button variant="ghost" size="sm" icon={<Sparkles size={13} />} onClick={onSugerenciasIa}
+              <Button variant="ghost" icon={<Sparkles />} onClick={onSugerenciasIa}
                 title={t('pagina_gantt.sugerencias_ia_ayuda')}>
                 {t('pagina_gantt.sugerencias_ia')}
               </Button>
-            ) : <span />}
-            <div className="autoplan-pie__acciones">
+            ) : null}
               <Button variant="secondary" onClick={onClose}>{t('pagina_gantt.cancelar')}</Button>
-              <Button icon={<CalendarCheck size={14} />} loading={aplicar.isPending}
+              <Button icon={<CalendarCheck />} loading={aplicar.isPending}
                 disabled={totalCambios === 0} onClick={() => aplicar.mutate()}>
                 {t('pagina_gantt.aplicar', { n: totalCambios })}
               </Button>
-            </div>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </Modal>

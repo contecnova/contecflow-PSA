@@ -1,21 +1,18 @@
-"""Lo traído de contecmind y contecintelligence (23-11-2026, migración 207).
+"""Lo traído del producto de origen (23-11-2026, migración 207).
 
 Cubre lo crítico de cada punto del encargo:
 - motor semántico: corregir una asignación (sin el `manager_confirm:<uuid>` en una
   columna de 36), rechazo al reasignar (también si ya estaba confirmada), caché del
   historial al cerrar, veredicto decidido por el servidor, cola de casos dudosos y
   aislamiento por empresa;
-- fichas del conector de contecmind para lecciones, gastos y presupuestos;
-- anomalías de una métrica certificada y el token incrustable (solo con origen permitido);
+- la CSP de la SPA sin orígenes incrustables;
 - preguntas sin respuesta → tarea → cierre al publicar el artículo;
 - memoria de conversación de Ask-the-Data, borrado, aislamiento y supresión RGPD.
 """
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 
-import httpx
 import pytest
 
 from app.db.contexto_de_tenant import con_empresa
@@ -241,98 +238,12 @@ def test_no_queda_el_nombre_del_cliente_en_el_codigo():
         assert "ficosa" not in (raiz / ruta).read_text(encoding="utf-8").lower(), ruta
 
 
-# ── Fichas del conector de contecmind ────────────────────────────────────────
+# ── CSP sin orígenes incrustables ────────────────────────────────────────────
 
-def test_lecciones_gastos_y_presupuestos_son_fichas_con_su_control_de_acceso(db):
-    from app.core.errores import ErrorDeDominio
-    from app.models.expenses import Expense
-    from app.services.conectores import fichas
-    assert {"lesson", "expense", "budget"} <= set(fichas.FICHAS)
-    gasto = Expense(id="g-207", code="EXP-0207", user_id="dev-test-id", description="Taxi", amount=12,
-                    currency="EUR", category="travel", organization_id=ORG,
-                    expense_date=datetime(2026, 11, 20).date())
-    db.add(gasto)
-    db.commit()
-    dev = db.get(User, "dev-test-id")
-    otro = _usuario(db, "otro-207", ORG)
-    f, g = fichas.cargar(db, dev, "expense", "g-207")
-    assert f.nombre(g) == "EXP-0207 — Taxi"
-    # Un empleado que no es el dueño ni gestiona gastos: 404, como en la pantalla del gasto.
-    with pytest.raises(ErrorDeDominio):
-        fichas.cargar(db, otro, "expense", "g-207")
-    # Presupuestos: solo quien los gestiona.
-    with pytest.raises(ErrorDeDominio):
-        fichas.cargar(db, dev, "budget", "cualquiera")
-
-
-def test_la_ficha_desconocida_sigue_siendo_404():
-    from app.core.errores import ErrorDeDominio
-    from app.services.conectores import fichas
-    with pytest.raises(ErrorDeDominio):
-        fichas.ficha("factura")
-
-
-# ── contecintelligence: anomalías y token incrustable ────────────────────────
-
-@pytest.fixture
-def doble_ci(db, monkeypatch):
-    from tests import test_conectores_contec_2026_11 as base
-
-    class Doble(base._Doble):
-        def _ci(self, req, ruta, rol, alcances, cuerpo):
-            if ruta == "/metrics/anomalies":
-                return httpx.Response(200, json={
-                    "metrica": cuerpo["metric"], "metodo": "mad", "sql": "SELECT 1",
-                    "puntos": [{"etiqueta": "2026-11-01", "valor": 10, "esperado": 10, "desviacion": 0,
-                                "es_anomalia": False},
-                               {"etiqueta": "2026-11-02", "valor": 90, "esperado": 11, "desviacion": 7.2,
-                                "es_anomalia": True}],
-                    "anomalias": ["2026-11-02"]})
-            return super()._ci(req, ruta, rol, alcances, cuerpo)
-
-    d = Doble()
-    monkeypatch.setattr(base.anfitrion, "httpx", base._Shim(d))
-    base.anfitrion.olvidar_tokens()
-    for clave, valor in (("base_url", base.BASE_CI), ("client_id", "cid"), ("client_secret", "secreto"),
-                         ("source_id", "s-erp")):
-        base.creds.set_credential(db, "contecintelligence", clave, valor, ORG)
-    db.commit()
-    yield d
-    base.anfitrion.olvidar_tokens()
-
-
-def test_anomalias_de_una_metrica_certificada(client, doble_ci, pm_token):
-    r = client.post("/api/v1/conectores/contecintelligence/metricas/anomalias", headers=auth(pm_token),
-                    json={"source_id": "s-erp", "metric": "ventas_netas", "time_column": "fecha",
-                          "start": "2026-11-01", "end": "2026-11-30", "granularity": "day"})
-    assert r.status_code == 200, r.text
-    d = r.json()["data"]
-    assert d["anomalias"] == ["2026-11-02"] and [p["es_anomalia"] for p in d["puntos"]] == [False, True]
-    pedido = [c for _, ruta, c in doble_ci.llamadas if ruta.endswith("/metrics/anomalies")][-1]
-    assert pedido["time_column"] == "fecha" and pedido["granularity"] == "day"
-
-
-def test_sin_origen_permitido_no_se_emite_token(client, doble_ci, pm_token, monkeypatch):
-    from app.core.config import settings
-    monkeypatch.setattr(settings, "CONTECINTELLIGENCE_EMBED_ORIGINS", "")
-    d = client.post("/api/v1/conectores/contecintelligence/token", headers=auth(pm_token), json={}).json()["data"]
-    assert d["incrustable"] is False and d["access_token"] is None
-    assert not [1 for _, ruta, _ in doble_ci.llamadas if ruta.endswith("/tokens/exchange")]
-
-
-def test_la_csp_solo_abre_los_origenes_bien_formados(monkeypatch):
-    from app.core.config import settings
-    from app.services.conectores.contecintelligence import origenes_incrustables
-    monkeypatch.setattr(settings, "CONTECINTELLIGENCE_EMBED_ORIGINS",
-                        "https://ci.test, https://malo.test/ruta, https://x.test; script-src *,http://ci2.test:8443/")
-    assert origenes_incrustables() == ["https://ci.test", "http://ci2.test:8443"]
-
-
-def test_la_csp_de_la_spa_lleva_el_origen_configurado(client, monkeypatch):
-    from app.core.config import settings
-    monkeypatch.setattr(settings, "CONTECINTELLIGENCE_EMBED_ORIGINS", "https://ci.test")
+def test_la_csp_de_la_spa_solo_conecta_consigo_misma(client):
+    # F0 del motor analítico (29-11-2026): se retiró el origen incrustable del conector externo.
     csp = client.get("/health").headers.get("content-security-policy", "")
-    assert "connect-src 'self' https://ci.test ws: wss:" in csp
+    assert "connect-src 'self' ws: wss:" in csp
 
 
 # ── Preguntas sin respuesta como tareas ──────────────────────────────────────
@@ -405,101 +316,13 @@ def test_las_preguntas_de_otra_empresa_no_se_tocan(db):
         kb_calidad.actualizar_seguimiento(db, db.get(User, "admin-test-id"), "g-207c", {"follow_status": "hecho"})
 
 
-# ── Ask-the-Data con memoria ─────────────────────────────────────────────────
-
-@pytest.fixture
-def ask_falso(monkeypatch):
-    from app.services import ask_the_data as atd
-    prompts: list = []
-
-    def generar(question, db, **kw):
-        prompts.append(atd._CONTEXTO_DE_CONVERSACION.get())
-        return f"SELECT horas FROM fact_timesheets -- {question}"
-
-    monkeypatch.setattr(atd, "_generate_sql", generar)
-    monkeypatch.setattr(atd, "validate_sql", lambda sql, org=None: (sql, {}))
-    monkeypatch.setattr(atd, "_execute_on_olap", lambda sql, params=None: [{"horas": 40}])
-    monkeypatch.setattr(atd, "_verificar", lambda p, s: {"verdict": "not_checked", "checks": []})
-    return prompts
-
-
-def test_la_pregunta_de_seguimiento_lleva_el_contexto_y_se_guarda(db, ask_falso):
-    from app.models.ai_chat import AskDataTurn
-    from app.services.ask_the_data import ask
-    r1 = ask("¿Cuántas horas imputó el equipo en septiembre?", db, org_id=ORG, user_id="pm-test-id")
-    r2 = ask("¿y en octubre?", db, org_id=ORG, user_id="pm-test-id", conversation_id=r1["conversation_id"])
-    assert r1["conversation_id"] == r2["conversation_id"] and r2["with_context"] is True
-    assert ask_falso[0] == "" and "septiembre" in ask_falso[1] and "SQL usada" in ask_falso[1]
-    turnos = db.query(AskDataTurn).filter(AskDataTurn.conversation_id == r1["conversation_id"]).all()
-    assert [t.question for t in turnos] == ["¿Cuántas horas imputó el equipo en septiembre?", "¿y en octubre?"]
-    assert all(t.row_count == 1 for t in turnos)
-    # Las filas del resultado no se guardan en ningún sitio de la conversación.
-    assert "40" not in json.dumps([(t.question, t.sql, t.error) for t in turnos])
-
-
-def test_el_contexto_se_acota_con_el_ajuste(db, ask_falso, monkeypatch):
-    from app.core.config import settings
-    from app.services.ask_the_data import ask
-    monkeypatch.setattr(settings, "ASK_DATA_CONTEXT_TURNS", 1)
-    c = ask("primera pregunta", db, org_id=ORG, user_id="pm-test-id")["conversation_id"]
-    ask("segunda pregunta", db, org_id=ORG, user_id="pm-test-id", conversation_id=c)
-    ask("tercera pregunta", db, org_id=ORG, user_id="pm-test-id", conversation_id=c)
-    assert "segunda" in ask_falso[2] and "primera" not in ask_falso[2]
-    monkeypatch.setattr(settings, "ASK_DATA_CONTEXT_TURNS", 0)
-    ask("cuarta", db, org_id=ORG, user_id="pm-test-id", conversation_id=c)
-    assert ask_falso[3] == ""
-
-
-def test_la_conversacion_de_otra_persona_o_empresa_no_se_abre(db, ask_falso):
-    from app.core.errores import ErrorDeDominio
-    from app.services import ask_memoria
-    from app.services.ask_the_data import ask
-    _otra_empresa(db)
-    c = ask("mi pregunta privada", db, org_id=ORG, user_id="pm-test-id")["conversation_id"]
-    with pytest.raises(ErrorDeDominio):
-        ask("¿y en octubre?", db, org_id=ORG, user_id="dev-test-id", conversation_id=c)
-    with pytest.raises(ErrorDeDominio):
-        ask("¿y en octubre?", db, org_id=OTRA, user_id="pm-test-id", conversation_id=c)
-    assert ask_memoria.listar(db, ORG, "dev-test-id") == []
-    assert ask_memoria.listar(db, OTRA, "pm-test-id") == []
-    assert [x["id"] for x in ask_memoria.listar(db, ORG, "pm-test-id")] == [c]
-
-
-def test_api_de_conversaciones_borrar_una_y_todas_auditado(client, db, ask_falso, pm_token, dev_token):
-    from app.models.ai_chat import AskDataConversation, AskDataTurn
-    from app.models.enterprise import AuditLog
-    url = "/api/v1/analytics/ask"
-    c1 = client.post(url, headers=auth(pm_token), json={"question": "horas de septiembre"}).json()["data"]
-    client.post(url, headers=auth(pm_token), json={"question": "¿y octubre?", "conversation_id": c1["conversation_id"]})
-    client.post(url, headers=auth(pm_token), json={"question": "otra cosa"})
-    items = client.get(f"{url}/conversations", headers=auth(pm_token)).json()["data"]["items"]
-    assert len(items) == 2
-    assert client.get(f"{url}/conversations", headers=auth(dev_token)).json()["data"]["items"] == []
-    assert client.get(f"{url}/conversations/{c1['conversation_id']}", headers=auth(dev_token)).status_code == 404
-    assert client.delete(f"{url}/conversations/{c1['conversation_id']}", headers=auth(dev_token)).status_code == 404
-    r = client.delete(f"{url}/conversations/{c1['conversation_id']}", headers=auth(pm_token))
-    assert r.json()["data"]["deleted"] == 1
-    assert db.query(AskDataTurn).filter(AskDataTurn.conversation_id == c1["conversation_id"]).count() == 0
-    assert client.delete(f"{url}/conversations", headers=auth(pm_token)).json()["data"]["deleted"] == 1
-    assert db.query(AskDataConversation).count() == 0
-    borrados = db.query(AuditLog).filter(AuditLog.resource == "ask_data_conversation").all()
-    assert len(borrados) == 2 and all("horas" not in (b.metadata_ or "") for b in borrados)
-
-
-def test_supresion_rgpd_borra_sus_conversaciones(db, ask_falso):
-    from app.models.ai_chat import AskDataConversation
-    from app.services.ask_the_data import ask
-    from app.services.supresion_service import suprimir_persona
-    ask("pregunta de dev", db, org_id=ORG, user_id="dev-test-id")
-    ask("pregunta de pm", db, org_id=ORG, user_id="pm-test-id")
-    informe = suprimir_persona(db, db.get(User, "dev-test-id"))
-    db.commit()
-    assert informe["conversaciones_ask"] == 1
-    assert {c.user_id for c in db.query(AskDataConversation).all()} == {"pm-test-id"}
-
+# ── Ask-the-Data con memoria: retirado en la F4 del motor analítico (29-11-2026) ──
+# Las conversaciones y su memoria son ahora del motor (`tests/test_motor_analitico_f2.py`) y la
+# compatibilidad de `POST /analytics/ask`, de `tests/test_motor_analitico_f4.py`.
 
 def test_las_conversaciones_tienen_retencion_y_bloqueo_legal():
     import app.db.bloqueo_legal as bl
-    tipo = bl.TIPOS["ask_data_conversations"]
-    assert tipo.modelo().__tablename__ == "ask_data_conversations" and set(tipo.campos) == {"id", "user_id"}
+    assert "ask_data_conversations" not in bl.TIPOS
+    tipo = bl.TIPOS["analitica_conversaciones"]
+    assert tipo.modelo().__tablename__ == "analitica_conversaciones" and set(tipo.campos) == {"id", "user_id"}
     assert {"owner_id", "task_id"} <= set(bl.TIPOS["sd_kb_gaps"].campos)

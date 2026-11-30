@@ -8,7 +8,7 @@
   color: var(--text-2);
   line-height: 1.6;
 }
-.mfa-texto--mb { margin-bottom: 16px; }
+.mfa-texto--mb { margin-bottom: var(--space-4); }
 
 /* Estado */
 .mfa-estado {
@@ -16,19 +16,19 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--space-3) var(--space-6);
 }
 .mfa-estado__texto {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
   flex: 1 1 280px;
 }
 .mfa-estado__titulo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--text-1);
@@ -43,7 +43,7 @@
 .mfa-qr {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: var(--space-6);
   align-items: flex-start;
 }
 .mfa-qr__img {
@@ -57,17 +57,13 @@
 .mfa-qr__texto {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   flex: 1 1 260px;
   min-width: 0;
 }
 .mfa-secreto {
   display: block;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
   color: var(--text-1);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
   font-size: var(--text-base);
   letter-spacing: 2px;
   overflow-wrap: anywhere;
@@ -84,27 +80,27 @@ input.mfa-codigo {
 .mfa-error {
   color: var(--danger);
   font-size: var(--text-sm);
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .mfa-acciones {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 /* Hecho */
 .mfa-hecho {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .mfa-hecho__titulo {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--success);
@@ -112,16 +108,13 @@ input.mfa-codigo {
 .mfa-codigos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 .mfa-codigos__item {
-  background: var(--surface-2);
   color: var(--text-1);
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
   font-size: var(--text-base);
   text-align: center;
-  border: 1px solid var(--success-border);
+  border-color: var(--success-border);
 }
 
 /* Cómo funciona */
@@ -131,11 +124,11 @@ input.mfa-codigo {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 .mfa-paso {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-start;
 }
 .mfa-paso__icono {
@@ -153,5 +146,5 @@ input.mfa-codigo {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-1);
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }

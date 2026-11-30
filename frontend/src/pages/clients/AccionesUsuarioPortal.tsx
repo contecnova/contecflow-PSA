@@ -19,7 +19,7 @@
 import { useId, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArchiveRestore, ClipboardCopy, Eye, EyeOff, KeyRound, Send, ShieldX, Trash2, Dices } from 'lucide-react'
-import { Button, Checkbox, GrupoDeOpciones, IconButton, Input, Modal } from '../../components/ui'
+import { Button, Checkbox, GrupoDeOpciones, IconButton, Input, Modal, PieDeModal } from '../../components/ui'
 import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { gdprApi, portalClientsApi } from '../../services/api'
@@ -75,14 +75,14 @@ export function CampoDeContrasenaManual({ valor, onChange, error }: { valor: str
           value={valor} onChange={e => onChange(e.target.value)} autoComplete="new-password" spellCheck={false}
           error={error || undefined} />
         <IconButton variante="caja" ariaLabel={visible ? t('portalacc.ocultar') : t('portalacc.mostrar')} onClick={() => setVisible(v => !v)}>
-          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+          {visible ? <EyeOff /> : <Eye size={16} />}
         </IconButton>
         <IconButton variante="caja" ariaLabel={t('portalacc.generar')} onClick={() => { onChange(generarContrasenaAleatoria()); setVisible(true) }}>
-          <Dices size={16} />
+          <Dices />
         </IconButton>
         <IconButton variante="caja" ariaLabel={t('portalacc.copiar')} disabled={!valor}
           onClick={() => navigator.clipboard.writeText(valor).then(() => toast.info(t('portalacc.copiada')), () => toast.error(t('portaluserstab.error_copiar')))}>
-          <ClipboardCopy size={16} />
+          <ClipboardCopy />
         </IconButton>
       </div>
       <div className="u-hint">{t('portalacc.ayuda_politica')}</div>
@@ -141,17 +141,17 @@ export function ModalEstablecerContrasena({ usuario, onClose, onHecho }: { usuar
     onError: (e: unknown) => setErrorCampo(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('portalacc.establecer_de', { nombre: usuario.full_name })} onClose={onClose} width={520} cambiosSinGuardar={!!clave}>
+    <Modal open title={t('portalacc.establecer_de', { nombre: usuario.full_name })} onClose={onClose} cambiosSinGuardar={!!clave}>
       <form onSubmit={e => { e.preventDefault(); if (clave) mutate() }} className="u-stack-8">
         <CampoDeContrasenaManual valor={clave} onChange={v => { setClave(v); setErrorCampo(null) }} error={errorCampo} />
         <Checkbox checked={obligar} onChange={m => setObligar(m)} label={t('portalacc.obligar_cambio')} />
         <Checkbox checked={enviar} onChange={m => setEnviar(m)} label={t('portalacc.enviar_correo', { email: usuario.email })} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" loading={isPending} disabled={!clave || isPending}>
             {isPending ? t('portalacc.guardando') : t('portalacc.guardar')}
           </Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )
@@ -210,29 +210,29 @@ export function AccionesDeUsuarioDelPortal({ usuario, onCambio, onAcceso, conRee
     <>
       {!archivado && (
         <IconButton variante="caja" ariaLabel={t('portalacc.establecer_de', { nombre })} title={t('portalacc.titulo_establecer')} onClick={() => setEstablecer(true)}>
-          <KeyRound size={16} />
+          <KeyRound />
         </IconButton>
       )}
       {!archivado && conReenviar && (
         <IconButton variante="caja" ariaLabel={t('portalacc.reenviar')} onClick={() => { void preguntar(() => reenviar(), { title: t('portaluserstab.reenviar_acceso'), message: t('portaluserstab.confirmar_reenviar_acceso', { email: usuario.email }), confirmLabel: t('portaluserstab.reenviar_acceso') }) }}>
-          <Send size={16} />
+          <Send />
         </IconButton>
       )}
       {archivado ? (
         <IconButton variante="caja" tono="acento" ariaLabel={t('portalacc.restaurar_de', { nombre })} title={t('portalacc.restaurar')}
           onClick={() => { void preguntar(() => restaurar(), { title: t('portalacc.restaurar'), message: t('portalacc.confirmar_restaurar', { nombre }), confirmLabel: t('portalacc.restaurar') }) }}>
-          <ArchiveRestore size={16} />
+          <ArchiveRestore />
         </IconButton>
       ) : (
         <IconButton variante="caja" tono="peligro" ariaLabel={t('portalacc.eliminar_de', { nombre })} title={t('portalacc.eliminar')}
           onClick={() => { void preguntar(() => eliminar(), { title: t('portalacc.eliminar'), message: t('portalacc.confirmar_eliminar', { nombre }), confirmLabel: t('portalacc.eliminar'), danger: true }) }}>
-          <Trash2 size={16} />
+          <Trash2 />
         </IconButton>
       )}
       {puedeRgpd && (
         <IconButton variante="caja" tono="peligro" ariaLabel={t('portalacc.rgpd_de', { nombre })} title={t('portalacc.rgpd')}
           onClick={() => { void preguntar(() => pedirRgpd(), { title: t('portalacc.rgpd'), message: t('portalacc.confirmar_rgpd', { email: usuario.email }), confirmLabel: t('portalacc.rgpd'), danger: true }) }}>
-          <ShieldX size={16} />
+          <ShieldX />
         </IconButton>
       )}
       {establecer && <ModalEstablecerContrasena usuario={usuario} onClose={() => setEstablecer(false)} onHecho={onCambio} />}

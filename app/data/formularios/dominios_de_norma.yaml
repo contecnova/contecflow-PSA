@@ -1,0 +1,23 @@
+# Títulos de sección de «Generar desde norma» (Auditorías F1, docs/AUDITORIAS.md §10.7): un dominio de
+# control de Certificaciones (`cert_controles.dominio`) = una sección del formulario generado.
+# Son los mismos textos que la interfaz muestra como `cert.dominio_<clave>` (frontend/src/i18n/langs):
+# tests/test_formularios_f1.py comprueba que coinciden en es/en/zh y que no falta ningún dominio de
+# app/data/certificaciones/controles.yaml. Un dominio que no esté aquí sale con su clave.
+gobierno: {es: Gobierno, en: Governance, zh: 治理}
+riesgos: {es: Riesgos, en: Risks, zh: 风险}
+activos: {es: Activos, en: Assets, zh: 资产}
+accesos: {es: Accesos, en: Access, zh: 访问}
+criptografia: {es: Criptografía, en: Cryptography, zh: 密码学}
+personas: {es: Personas, en: People, zh: 人员}
+fisica: {es: Seguridad física, en: Physical security, zh: 物理安全}
+operaciones: {es: Operaciones, en: Operations, zh: 运营}
+comunicaciones: {es: Comunicaciones, en: Communications, zh: 通信}
+desarrollo: {es: Desarrollo, en: Development, zh: 开发}
+producto: {es: Producto, en: Product, zh: 产品}
+proveedores: {es: Proveedores, en: Suppliers, zh: 供应商}
+incidentes: {es: Incidentes, en: Incidents, zh: 事件}
+continuidad: {es: Continuidad, en: Continuity, zh: 连续性}
+cumplimiento: {es: Cumplimiento, en: Compliance, zh: 合规}
+informacion_financiera: {es: Información financiera, en: Financial reporting, zh: 财务报告}
+ot: {es: OT industrial, en: Industrial OT, zh: 工业 OT}
+prototipos: {es: Prototipos, en: Prototypes, zh: 原型}

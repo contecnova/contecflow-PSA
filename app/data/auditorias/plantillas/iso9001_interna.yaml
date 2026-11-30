@@ -1,0 +1,43 @@
+# Plantilla sembrada: auditoría interna de calidad (ISO 9001). Redacción propia; las preguntas
+# no reproducen el texto de la norma.
+clave: iso9001_interna
+uso: auditoria
+familia: calidad
+nombres: {es: Auditoría interna ISO 9001, en: ISO 9001 internal audit, zh: ISO 9001 内部审核}
+descripciones:
+  es: Comprobaciones básicas del sistema de gestión de la calidad.
+  en: Basic checks of the quality management system.
+  zh: 质量管理体系的基本检查。
+secciones:
+- clave: contexto
+  titulos: {es: Contexto y liderazgo, en: Context and leadership, zh: 组织环境与领导作用}
+  preguntas:
+  - clave: politica
+    tipo: si_no_na
+    textos: {es: La política de calidad está aprobada y comunicada, en: The quality policy is approved and communicated, zh: 质量方针已批准并传达}
+    evidencia: adjunto
+  - clave: objetivos
+    tipo: si_no_na
+    textos: {es: Hay objetivos de calidad medibles con seguimiento, en: There are measurable quality objectives being tracked, zh: 有可测量并跟踪的质量目标}
+- clave: operacion
+  titulos: {es: Operación, en: Operation, zh: 运行}
+  preguntas:
+  - clave: control_documental
+    tipo: ok_nok_na
+    textos: {es: Los documentos en uso son la versión vigente, en: Documents in use are the current version, zh: 使用中的文件为现行版本}
+    clasificacion: nc_menor
+  - clave: no_conformidades
+    tipo: ok_nok_na
+    textos: {es: Las no conformidades se registran y analizan, en: Nonconformities are recorded and analysed, zh: 不合格已记录并分析}
+    critica: true
+    clasificacion: nc_mayor
+- clave: mejora
+  titulos: {es: Evaluación y mejora, en: Evaluation and improvement, zh: 绩效评价与改进}
+  preguntas:
+  - clave: revision_direccion
+    tipo: si_no_na
+    textos: {es: Hubo revisión por la dirección en el último año, en: There was a management review in the last year, zh: 过去一年内进行了管理评审}
+  - clave: observaciones
+    tipo: texto_largo
+    obligatoria: false
+    textos: {es: Observaciones del auditor, en: Auditor remarks, zh: 审核员备注}

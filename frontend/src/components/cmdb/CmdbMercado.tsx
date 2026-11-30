@@ -15,7 +15,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, Checkbox, EmptyState, Modal, Section, SelectorDePeriodo, Select, Spinner, StatusBadge, Input } from '../ui'
+import { Button, Checkbox, EmptyState, Modal, PieDeModal, Section, SelectorDePeriodo, Select, Spinner, StatusBadge, Input } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -63,10 +63,10 @@ export function DescubrimientoTab() {
     <div className="u-stack-20">
       <Section title={t('sd_mercado.proveedores')} subtitle={t('sd_mercado.proveedores_desc')}
         actions={<>
-          <Button size="sm" variant="secondary" icon={<Play size={14} />} onClick={() => lanzarTodos.mutate()} loading={lanzarTodos.isPending}>{t('sd_mercado.lanzar_todos')}</Button>
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('sd_mercado.proveedor_nuevo')}</Button>
+          <Button size="sm" variant="secondary" icon={<Play />} onClick={() => lanzarTodos.mutate()} loading={lanzarTodos.isPending}>{t('sd_mercado.lanzar_todos')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('sd_mercado.proveedor_nuevo')}</Button>
         </>}>
-        {proveedores.isLoading ? <Spinner /> : (proveedores.data ?? []).length === 0 ? <EmptyState icon={<Radar size={28} />} title={t('sd_mercado.sin_proveedores')} /> : (
+        {proveedores.isLoading ? <Spinner /> : (proveedores.data ?? []).length === 0 ? <EmptyState icon={<Radar />} title={t('sd_mercado.sin_proveedores')} /> : (
           <ul className="sdm-list">
             {(proveedores.data ?? []).map(p => (
               <li key={p.id} className="sdm-list__item">
@@ -79,11 +79,11 @@ export function DescubrimientoTab() {
                   <div className="u-text3-xs">{t('sd_mercado.cada_min', { n: p.scan_interval_minutes })} · {t('sd_mercado.ultima_vez')}: {p.last_run_at ? fmtDate(p.last_run_at) : '—'}</div>
                 </div>
                 <div className="u-actions-8">
-                  <Button size="xs" variant="secondary" onClick={() => lanzar.mutate(p.id)} disabled={lanzar.isPending || !p.is_active}>{t('sd_mercado.lanzar')}</Button>
-                  <Button size="xs" variant="ghost" onClick={() => setVerJobs(verJobs === p.id ? null : p.id)}>{t('sd_mercado.ejecuciones')}</Button>
-                  <Button size="xs" variant="ghost" onClick={async () => { if (await confirmar({ message: t('sd_mercado.linea_base_confirmar') })) lineaBase.mutate(p.id) }}>{t('sd_mercado.aprobar_linea_base')}</Button>
-                  <Button size="xs" variant="ghost" onClick={() => setEditando(p)}>{t('sd_mercado.editar')}</Button>
-                  <Button size="xs" variant="ghost" onClick={() => activar.mutate(p)}>{t(p.is_active ? 'sd_mercado.desactivar' : 'sd_mercado.activar')}</Button>
+                  <Button size="sm" variant="secondary" onClick={() => lanzar.mutate(p.id)} disabled={lanzar.isPending || !p.is_active}>{t('sd_mercado.lanzar')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setVerJobs(verJobs === p.id ? null : p.id)}>{t('sd_mercado.ejecuciones')}</Button>
+                  <Button size="sm" variant="ghost" onClick={async () => { if (await confirmar({ message: t('sd_mercado.linea_base_confirmar') })) lineaBase.mutate(p.id) }}>{t('sd_mercado.aprobar_linea_base')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditando(p)}>{t('sd_mercado.editar')}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => activar.mutate(p)}>{t(p.is_active ? 'sd_mercado.desactivar' : 'sd_mercado.activar')}</Button>
                 </div>
               </li>
             ))}
@@ -136,10 +136,10 @@ function ProveedorModal({ inicial, onClose, onSaved }: { inicial: ProveedorDeDes
           ))}
         </div>
         <div className="u-text3-xs">{t('sd_mercado.secretos_cifrados')}</div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={nombre.trim().length < 2}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -167,8 +167,7 @@ function Reconciliacion() {
         {salud.data && <InformeSaludReconciliacion datos={salud.data as unknown as SaludDeReconciliacion} />}
         <Input label={t('sd_mercado.confianza_minima')} type="number" min={0.5} max={1} step={0.05} value={minimo} onChange={e => setMinimo(Math.min(1, Math.max(0.5, Number(e.target.value) || 0.9)))} />
         {candidatos.isLoading ? <Spinner size={16} /> : (candidatos.data?.items ?? []).length === 0
-          ? <div className="u-text3-xs">{t('sd_mercado.sin_duplicados_ci')}</div>
-          : <InformeCandidatos datos={(candidatos.data?.items ?? []) as unknown as CandidatoADuplicado[]} />}
+          ? <EmptyState compacto title={t('sd_mercado.sin_duplicados_ci')} /> : <InformeCandidatos datos={(candidatos.data?.items ?? []) as unknown as CandidatoADuplicado[]} />}
       </div>
     </Section>
   )
@@ -214,11 +213,11 @@ export function ImpactoTab() {
         ))}</div>
         {ci && (
           <div className="u-stack-12">
-            <div className="ds-card sdm-card"><div className="sdm-card__head">{t('sd_mercado.radio_impacto')}</div>
+            <div className="ds-card ds-card--compacto sdm-card"><div className="sdm-card__head">{t('sd_mercado.radio_impacto')}</div>
               {radio.isLoading ? <Spinner size={16} />
                 : radio.data ? <InformeRadioDeImpacto datos={radio.data as unknown as RadioDeImpacto} />
                 : <div className="u-text2-xs">{t('sd_mercado.error_carga')}</div>}</div>
-            <div className="ds-card sdm-card"><div className="sdm-card__head">{t('sd_mercado.si_se_retira')}</div>
+            <div className="ds-card ds-card--compacto sdm-card"><div className="sdm-card__head">{t('sd_mercado.si_se_retira')}</div>
               {retirada.isLoading ? <Spinner size={16} />
                 : retirada.data ? <InformeRetirada datos={retirada.data as unknown as ImpactoDeRetirada} />
                 : <div className="u-text2-xs">{t('sd_mercado.error_carga')}</div>}</div>
@@ -250,8 +249,8 @@ export function ClasesPropiasTab() {
   const borrar = useMutation({ mutationFn: cmdbMercadoApi.borrarClase, onSuccess: refrescar, onError: err })
   return (
     <Section title={t('sd_mercado.clases_ci')} subtitle={t('sd_mercado.clases_ci_desc')}
-      actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando({ ...VACIA })}>{t('sd_mercado.clase_nueva')}</Button>}>
-      {isLoading ? <Spinner /> : (data?.classes ?? []).length === 0 ? <EmptyState icon={<Shapes size={28} />} title={t('sd_mercado.sin_clases')} /> : (
+      actions={<Button size="sm" icon={<Plus />} onClick={() => setEditando({ ...VACIA })}>{t('sd_mercado.clase_nueva')}</Button>}>
+      {isLoading ? <Spinner /> : (data?.classes ?? []).length === 0 ? <EmptyState icon={<Shapes />} title={t('sd_mercado.sin_clases')} /> : (
         <ul className="sdm-list">
           {(data?.classes ?? []).map(c => (
             <li key={c.id} className="sdm-list__item">
@@ -262,8 +261,8 @@ export function ClasesPropiasTab() {
                 <div className="u-text3-xs">{t('sd_mercado.n_cis', { n: c.ci_count })}</div>
               </div>
               <div className="u-actions-8">
-                <Button size="xs" variant="secondary" onClick={() => setEditando(c)}>{t('sd_mercado.editar')}</Button>
-                {c.is_active && <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.clase_desactivar', { n: c.label }), danger: true })) borrar.mutate(c.id) }}>{t('sd_mercado.desactivar')}</Button>}
+                <Button size="sm" variant="secondary" onClick={() => setEditando(c)}>{t('sd_mercado.editar')}</Button>
+                {c.is_active && <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('sd_mercado.clase_desactivar', { n: c.label }), danger: true })) borrar.mutate(c.id) }}>{t('sd_mercado.desactivar')}</Button>}
               </div>
             </li>
           ))}
@@ -283,10 +282,10 @@ export function ClasesPropiasTab() {
             <Input label={t('sd_mercado.descripcion')} value={editando.description ?? ''} onChange={e => setEditando({ ...editando, description: e.target.value || null })} />
             <Checkbox className="u-row-center-8" checked={!!editando.is_active} onChange={v => setEditando({ ...editando, is_active: v })} label={t('sd_mercado.activo')} />
             <div className="u-text3-xs">{t('sd_mercado.clase_hint')}</div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setEditando(null)}>{t('common.cancel')}</Button>
               <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!/^[a-z0-9_]{2,50}$/.test(editando.key) || !editando.label.trim()}>{t('common.save')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

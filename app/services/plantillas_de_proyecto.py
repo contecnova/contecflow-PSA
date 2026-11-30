@@ -331,6 +331,7 @@ def crear_desde_proyecto(db: Session, user, project_id: str, nombre: Optional[st
     riesgos, entregables, documentos y los roles del equipo."""
     from app.models.bookings import TaskDependency
     from app.models.documents import Document
+    from app.services.documentos.enlaces import de_la_ficha as _de_la_ficha   # F4 (D13)
     from app.models.pipeline import Risk
     from app.models.project import ProjectMember, ProjectPhase
     from app.models.resources import Deliverable
@@ -389,7 +390,7 @@ def crear_desde_proyecto(db: Session, user, project_id: str, nombre: Optional[st
                           "week_offset": ((d.planned_date - inicio).days // 7) if d.planned_date else None}
                          for d in db.query(Deliverable).filter(Deliverable.project_id == project_id).all()],
         "documents": [{"name": d.title, "document_type": "other", "is_required": False}
-                      for d in db.query(Document).filter(Document.project_id == project_id).all()],
+                      for d in db.query(Document).filter(_de_la_ficha("project", project_id)).all()],
         "roles": [{"role_name": rol, "estimated_hours": round(h, 1)} for rol, h in sorted(horas_por_rol.items())],
     })
     return {"template_id": plantilla.id, "name": plantilla.name, "tasks_exported": len(tareas),

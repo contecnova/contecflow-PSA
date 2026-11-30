@@ -538,6 +538,12 @@ async def ws_notifications(
             # Iniciar el loop de polling en background
             cerrojo = asyncio.Lock()
             poll_task = asyncio.create_task(_poll_and_send(websocket, user_id, db, cerrojo))
+            # 29-11-2026 (multitenant §6.3): cada 30 s, ¿sigue activo y en la empresa
+            # activa del canal? Si no, se cierra (4403) y el bucle de abajo termina.
+            from app.services.conexiones_vivas import usuario_sigue_dentro, vigilar
+            org_del_canal = getattr(usuario, "organization_id", None)
+            vigia = asyncio.create_task(vigilar(
+                websocket, lambda: run_db(usuario_sigue_dentro, user_id, org_del_canal)))
 
             try:
                 while True:
@@ -574,6 +580,7 @@ async def ws_notifications(
                 pass
             finally:
                 poll_task.cancel()
+                vigia.cancel()
         finally:
             manager.disconnect(websocket, user_id if user_id else 'unknown')
 
@@ -626,6 +633,11 @@ async def ws_portal_notifications(
             sus_conversaciones = list(await _en_sesion(cerrojo, conversaciones_del_cliente, db, cliente))
             bus_task = asyncio.create_task(
                 chat_colaboracion.reenviar_al_portal(websocket, client_id, sus_conversaciones))
+            # 29-11-2026 (multitenant §6.3): el cliente sigue activo y en su empresa (activa).
+            from app.services.conexiones_vivas import cliente_sigue_dentro, vigilar
+            org_del_cliente = getattr(cliente, "organization_id", None)
+            vigia = asyncio.create_task(vigilar(
+                websocket, lambda: run_db(cliente_sigue_dentro, client_id, org_del_cliente)))
 
             try:
                 while True:
@@ -647,10 +659,12 @@ async def ws_portal_notifications(
                                     await chat_colaboracion.mensaje_del_portal(en_sesion, db, cliente, msg)
                     except Exception:
                         log.debug("Portal WS received non-JSON or malformed message", exc_info=True)
-            except WebSocketDisconnect:
-                poll_task.cancel()
+            except (WebSocketDisconnect, RuntimeError):
+                pass
             finally:
+                poll_task.cancel()
                 bus_task.cancel()
+                vigia.cancel()
         finally:
             if client_id:
                 manager.disconnect(websocket, f"client:{client_id}")
@@ -658,7 +672,15 @@ async def ws_portal_notifications(
 
 @router.get("/notifications/stats", summary="Estadísticas de conexiones WebSocket activas")
 async def ws_stats(current_user=Depends(get_current_user)):
-    """Requiere sesión autenticada (header/cookie), no token en query string."""
+    """Requiere sesión autenticada (header/cookie), no token en query string.
+
+    29-11-2026 (revisión multitenant): devolvía a CUALQUIER usuario los ids de los
+    usuarios y clientes del portal conectados de TODAS las empresas, y el total de
+    la plataforma. Son datos de plataforma: solo el superadmin.
+    """
+    if not getattr(current_user, "is_superadmin", False):
+        from app.core.codigos_de_error import error_http
+        raise error_http(403, "solo_superadmin")
     return {
         "connected_users":   manager.connected_users(),
         "total_connections": manager.total_connections(),
@@ -670,9 +692,12 @@ def get_ws_token(current_user=Depends(get_current_user)):
     """Returns a short-lived JWT (5 min) to authenticate WebSocket connections."""
     from datetime import timedelta
     from app.core.security import create_access_token
+    # 29-11-2026 (revisión multitenant): con la empresa ACTIVA (`org`). Sin ella, el
+    # WebSocket caía en la empresa de la ficha del usuario, no en la de su sesión.
+    org = getattr(current_user, "organization_id", None)
     token = create_access_token(
         subject=current_user.id,
-        extra={"ws": True},
+        extra={"ws": True, **({"org": org} if org and not getattr(current_user, "is_superadmin", False) else {})},
         expires_delta=timedelta(minutes=5),
     )
     return {"token": token}
@@ -857,7 +882,11 @@ async def ws_doc_collab(
             # Notify others
             await _broadcast_doc(doc_id, {"type": "joined", "user_id": user_id, "peers": peer_count}, exclude=websocket)
 
-            await _bucle_de_documento(websocket, doc_id, user_id)
+            # 29-11-2026 (multitenant §6.3): revalidar la pertenencia cada 30 s.
+            from app.services.conexiones_vivas import correr_vigilado, usuario_sigue_dentro
+            org_del_canal = getattr(user, "organization_id", None)
+            await correr_vigilado(websocket, _bucle_de_documento(websocket, doc_id, user_id),
+                                  lambda: run_db(usuario_sigue_dentro, user_id, org_del_canal))
         finally:
             async with _doc_rooms_lock:
                 room = _doc_rooms.get(doc_id, [])
@@ -945,7 +974,11 @@ async def ws_notebook_collab(
             await websocket.send_text(json.dumps({"type": "joined", "user_id": user_id, "peers": peers,
                                                   "can_edit": permiso in ("owner", "edit")}))
             await _broadcast_doc(sala, {"type": "joined", "user_id": user_id, "peers": peers}, exclude=websocket)
-            await _bucle_de_cuaderno(websocket, sala, user_id, permiso in ("owner", "edit"))
+            # 29-11-2026 (multitenant §6.3): revalidar la pertenencia cada 30 s.
+            from app.services.conexiones_vivas import correr_vigilado, usuario_sigue_dentro
+            org_del_canal = getattr(user, "organization_id", None)
+            await correr_vigilado(websocket, _bucle_de_cuaderno(websocket, sala, user_id, permiso in ("owner", "edit")),
+                                  lambda: run_db(usuario_sigue_dentro, user_id, org_del_canal))
         finally:
             if unido:
                 async with _doc_rooms_lock:

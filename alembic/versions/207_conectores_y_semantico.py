@@ -1,7 +1,7 @@
 """Bucle de aprendizaje del motor semántico, preguntas sin respuesta como tareas y memoria de Ask-the-Data (23-11-2026).
 
-Lo traído de contecmind y contecintelligence (README, «Conectores con contecmind
-y contecintelligence» y «Motor semántico»):
+Lo traído del producto de origen (README, «Conectores con el gestor documental externo»
+y «Motor semántico»):
 
 1. `sem_feedback.correction_kind` (String(30), nulo): el tipo de corrección
    (`correccion` | `confirmacion_responsable`). Antes `POST /semantic/feedback`

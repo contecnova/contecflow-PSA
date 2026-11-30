@@ -153,6 +153,10 @@ chain; `downgrade: pass` (irreversible) marked with ⚠:
 | `173_proyectos_planificador_y_hub` | |
 | `185_ajustes_generales_una_fuente` | ⚠ |
 | `196_auditoria_2026_11_22` | |
+| `216_retira_conector_ext` | ⚠ |
+| `218_retira_ask_data` | |
+| `223_retira_gestor_externo` | ⚠ |
+| `225_auditorias` | |
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

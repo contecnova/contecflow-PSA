@@ -16,7 +16,8 @@ Python 3.8+ (el del sistema o el de .venv), sin instalar dependencias.
      en .env; nunca se escriben en el repositorio. Lo que ya tiene valor no se toca.
   3. Crea los volúmenes persistentes si faltan (contecflow_postgres_data,
      contecflow_s3_data). NUNCA los borra ni los recrea.
-  4. Construye y levanta infraestructura + perfil `app` + perfil
+  4. Exporta las CAs del equipo para los builds (proxy corporativo; DESPLIEGUE §G),
+     construye las imágenes y levanta infraestructura + perfil `app` + perfil
      `observability` (el servicio `migrate` aplica las migraciones antes de la
      API; si fallan, la API no arranca y se enseña su log).
   5. Intenta el perfil `host-metrics` (node-exporter, cAdvisor) aparte: si en
@@ -30,6 +31,7 @@ conservan. Documentación: docs/OBSERVABILIDAD.md.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import platform
@@ -197,7 +199,9 @@ def asegurar_env() -> Env:
         info("No hay .env: se crea uno mínimo con secretos aleatorios.")
         for clave, valor in (("SECRET_KEY", secrets.token_hex(32)), ("CLIENT_PORTAL_SECRET", secrets.token_hex(32)),
                              ("ENVIRONMENT", "development"), ("SUPERADMIN_EMAIL", "admin@company.com"),
-                             ("SUPERADMIN_PASSWORD", _contrasena()), ("DEFAULT_USER_PASSWORD", _contrasena())):
+                             ("SUPERADMIN_PASSWORD", _contrasena()), ("DEFAULT_USER_PASSWORD", _contrasena()),
+                             # Motor analítico (D8): clave de firma de recibos, una por despliegue.
+                             ("ANALITICA_CLAVE_FIRMA", base64.b64encode(os.urandom(32)).decode())):
             env.poner(clave, valor)
 
     for clave in ("POSTGRES_USER", "POSTGRES_DB", "MINIO_ROOT_USER"):
@@ -351,16 +355,139 @@ def urls(env: Env) -> None:
     print("")
 
 
+def _psql(env: "Env", sql: str):
+    """Ejecuta SQL dentro del contenedor de la base con el usuario propietario."""
+    usuario = env.leer("POSTGRES_USER") or "postgres"
+    base = env.leer("POSTGRES_DB") or usuario
+    return subprocess.run(["docker", "exec", "contecflow-postgres", "psql", "-v", "ON_ERROR_STOP=1", "-tA",
+                           "-U", usuario, "-d", base, "-c", sql], capture_output=True, text=True)
+
+
+def preparar_base(env: "Env") -> None:
+    """Deja la base lista ANTES de migrar, sin borrar nunca datos (30-11-2026).
+
+    - Intercalación: al pasar de la imagen `postgres:16-alpine` (musl) a `pgvector/pgvector:pg16`
+      (glibc) las reglas de ordenación de texto cambian y los índices de texto quedan desordenados.
+      Se compara la versión guardada (`datcollversion`) con la real; si no casan, `REINDEX DATABASE`
+      y `REFRESH COLLATION VERSION`. Idempotente: con versiones iguales no hace nada.
+    - pgvector: `CREATE EXTENSION IF NOT EXISTS vector` si la imagen la trae (si no, el índice de
+      documentos busca por texto completo y la instalación sigue).
+    """
+    info("Preparando la base de datos (intercalación y pgvector)...")
+    r = compose("up", "-d", "postgres", capturar=True)
+    if r.returncode != 0 or not esperar_sano("contecflow-postgres", 180):
+        fallo("La base de datos no arranca. Últimas líneas de su log:")
+        compose("logs", "--tail", "40", "postgres")
+        raise SystemExit(1)
+    base = env.leer("POSTGRES_DB") or (env.leer("POSTGRES_USER") or "postgres")
+    q = _psql(env, "SELECT coalesce(datcollversion,''), coalesce(pg_database_collation_actual_version(oid),''), "
+                   "coalesce(shobj_description(oid, 'pg_database'),'') FROM pg_database WHERE datname = current_database()")
+    if q.returncode == 0 and q.stdout.count("|") >= 2:
+        guardada, real, comentario = q.stdout.strip().split("|", 2)
+        # Alpine (musl) no guarda versión (`datcollversion` NULL) y PostgreSQL no deja «refrescar» desde
+        # NULL; la versión ya reindexada se anota en el comentario de la base (`contecflow:intercalacion=`).
+        anotada = ""
+        for trozo in comentario.split(";"):
+            if trozo.strip().startswith("contecflow:intercalacion="):
+                anotada = trozo.strip().split("=", 1)[1]
+        hecha = guardada or anotada
+        if real and hecha != real:
+            aviso(f"La intercalación de la base ha cambiado ({hecha or 'sin versión'} -> {real}): reindexando (puede tardar)...")
+            r1 = _psql(env, f'REINDEX DATABASE "{base}"')
+            if r1.returncode != 0:
+                fallo("No se pudo reindexar la base: " + r1.stderr.strip()[:300])
+                raise SystemExit(1)
+            if guardada:
+                _psql(env, f'ALTER DATABASE "{base}" REFRESH COLLATION VERSION')
+            otras = [t.strip() for t in comentario.split(";") if t.strip() and not t.strip().startswith("contecflow:intercalacion=")]
+            nuevo_comentario = "; ".join(otras + [f"contecflow:intercalacion={real}"]).replace("'", "''")
+            _psql(env, f"COMMENT ON DATABASE \"{base}\" IS '{nuevo_comentario}'")
+            ok("Base reindexada y versión de intercalación anotada")
+        else:
+            ok("Intercalación de la base al día")
+    else:
+        aviso("No se pudo comprobar la intercalación de la base: " + (q.stderr or "").strip()[:200])
+    v = _psql(env, "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")
+    if v.returncode == 0 and v.stdout.strip() == "1":
+        a = _psql(env, "CREATE EXTENSION IF NOT EXISTS vector")
+        if a.returncode == 0:
+            ok("pgvector activo (búsqueda por significado en el índice de documentos)")
+        else:
+            aviso("pgvector disponible pero no se pudo activar: " + a.stderr.strip()[:200])
+    else:
+        aviso("La imagen de la base no trae pgvector: el índice de documentos buscará por texto completo")
+
+
+CERTIFICADOS_DEL_EQUIPO = RAIZ / "deploy" / "ca" / "equipo.pem"
+
+
+def _pem(der: bytes) -> str:
+    cuerpo = base64.encodebytes(der).decode("ascii").replace("\n", "")
+    lineas = [cuerpo[i:i + 64] for i in range(0, len(cuerpo), 64)]
+    return "-----BEGIN CERTIFICATE-----\n" + "\n".join(lineas) + "\n-----END CERTIFICATE-----\n"
+
+
+def exportar_certificados_del_equipo() -> int:
+    """30-11-2026: detrás de un proxy corporativo que inspecciona TLS, `npm ci` y `pip install`
+    dentro del build fallan con SELF_SIGNED_CERT_IN_CHAIN: el contenedor no confía en la CA de la
+    empresa, que el equipo sí tiene. Se exportan las raíces en las que confía ESTE equipo a
+    deploy/ca/equipo.pem (fuera de git) y el compose las pasa a los builds como secreto de build
+    (no quedan en la imagen). Windows: almacenes ROOT y CA del sistema; resto: el paquete de CAs
+    del sistema. Siempre deja el fichero (vacío si no hay nada): el compose lo exige."""
+    CERTIFICADOS_DEL_EQUIPO.parent.mkdir(parents=True, exist_ok=True)
+    vistos, pems = set(), []
+    if sys.platform == "win32":
+        import ssl
+        for almacen in ("ROOT", "CA"):
+            try:
+                certs = ssl.enum_certificates(almacen)
+            except OSError:
+                continue
+            for der, codificacion, uso in certs:
+                if codificacion != "x509_asn" or der in vistos:
+                    continue
+                if uso is not True and "1.3.6.1.5.5.7.3.1" not in uso:   # solo los válidos para servidor TLS
+                    continue
+                vistos.add(der)
+                pems.append(_pem(der))
+        texto = "".join(pems)
+    else:
+        import ssl
+        candidatos = [ssl.get_default_verify_paths().cafile, "/etc/ssl/certs/ca-certificates.crt",
+                      "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/cert.pem"]
+        texto = ""
+        for c in candidatos:
+            if c and Path(c).is_file():
+                texto = Path(c).read_text(encoding="utf-8", errors="ignore")
+                break
+        pems = [None] * texto.count("BEGIN CERTIFICATE")
+    if not CERTIFICADOS_DEL_EQUIPO.exists() or CERTIFICADOS_DEL_EQUIPO.read_text(encoding="utf-8", errors="ignore") != texto:
+        CERTIFICADOS_DEL_EQUIPO.write_text(texto, encoding="utf-8", newline="\n")
+    return len(pems)
+
+
 def arrancar(modo: str = "") -> None:
     asegurar_docker()
     env = asegurar_env()
     asegurar_volumenes_persistentes()
+    preparar_base(env)
 
-    info("Construyendo imágenes y levantando todo (infraestructura + app + observabilidad)...")
-    info("La primera vez tarda varios minutos (imagen de la API y build del frontend).")
-    r = compose(*PERFILES, "up", "-d", "--build")
+    n = exportar_certificados_del_equipo()
+    info(f"Certificados de confianza del equipo para construir las imágenes: {n}")
+    info("Construyendo imágenes (la primera vez tarda varios minutos: API y frontend)...")
+    # api, worker, beat y migrate comparten la imagen contecflow-api:local: se construye una vez
+    # (con migrate) y no cuatro (cada exportación cuesta más de un minuto). Más la web.
+    r = compose(*PERFILES, "build", "migrate", "web")
     if r.returncode != 0:
-        if not _migraciones_ok():
+        fallo("No se han podido construir las imágenes; revisa el mensaje de arriba.")
+        fallo("Si dice SELF_SIGNED_CERT_IN_CHAIN o CERTIFICATE_VERIFY_FAILED: la red usa un proxy con su "
+              "propia CA y este equipo no la tiene instalada. docs/DESPLIEGUE.md §Docker detrás de un proxy.")
+        raise SystemExit(1)
+
+    info("Levantando todo (infraestructura + app + observabilidad)...")
+    r = compose(*PERFILES, "up", "-d")
+    if r.returncode != 0:
+        if _estado_contenedor("contecflow-migrate")[0] != "ausente" and not _migraciones_ok():
             fallo("Las migraciones (servicio migrate) han fallado; la API no arranca con un esquema a medias:")
             compose("logs", "--tail", "60", "migrate")
         else:

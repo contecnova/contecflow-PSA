@@ -901,10 +901,10 @@ class SemanticAssigner(ServiceBase):
     def _encode_single(self, text: str) -> list:
         """Genera embedding para un texto."""
         try:
-            emb = self.model.encode([text], show_progress_bar=False)
-            if hasattr(emb, 'tolist'):
-                return emb[0].tolist()
-            return emb[0] if isinstance(emb[0], list) else list(emb[0])
+            # F2 del gestor documental (30-11-2026, D5): la llamada `encode` vive en el servicio único
+            # de vectores; aquí con el modelo de la asignación (transformer o TF-IDF de la empresa).
+            from app.services.conocimiento.vectores import codificar_con
+            return codificar_con(self.model, [text])[0]
         except Exception:
             logger.error(f"Embedding encoding failed for text: {text[:50]}...", exc_info=True)
             return []

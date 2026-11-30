@@ -7,7 +7,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Plus, Split, X, UserMinus, Activity } from 'lucide-react'
-import { Button, Drawer, Spinner, Tabs, Input, IconButton } from '../ui'
+import { Button, Drawer, Spinner, Tabs, Input, IconButton, EmptyState, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { licensesApi } from '../../services/api'
@@ -25,7 +25,7 @@ function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
 }) {
   const t = useAppT()
   return (
-    <li className={`almf-fila${hija ? ' almf-fila--hija' : ''}`}>
+    <li className={`ds-card ds-card--inset almf-fila${hija ? ' almf-fila--hija' : ''}`}>
       <div className="almf-fila__principal">
         <span className="almf-fila__nombre">
           {ICONO_TITULAR[a.holder_type]}
@@ -45,9 +45,9 @@ function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
       </div>
       <div className="almf-fila__acciones">
         {onRepartir && a.status === 'active' && (
-          <Button size="sm" variant="secondary" icon={<Split size={14} />} onClick={onRepartir}>{t('alm.pool_split')}</Button>
+          <Button size="sm" variant="secondary" icon={<Split />} onClick={onRepartir}>{t('alm.pool_split')}</Button>
         )}
-        <Button size="sm" variant="ghost" icon={<UserMinus size={14} />} onClick={onCerrar}>
+        <Button size="sm" variant="ghost" icon={<UserMinus />} onClick={onCerrar}>
           {a.status === 'pending' ? t('alm.cancel_request') : t('alm.end_action')}
         </Button>
       </div>
@@ -93,7 +93,7 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
   const tono = pct > 100 || (lic?.total_seats && ocupados > lic.total_seats) ? ' almf-barra__relleno--peligro' : pct > 85 ? ' almf-barra__relleno--aviso' : ''
 
   return (
-    <Drawer onClose={onClose} ariaLabel={lic?.name ?? t('alm.license')} width={640} variant="borde">
+    <Drawer onClose={onClose} ariaLabel={lic?.name ?? t('alm.license')} variant="borde" size="lg">
       <div className="almf-ficha">
         <div className="almf-ficha__cabecera">
           <div className="almf-ficha__titulo">
@@ -105,22 +105,22 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               </div>
             </div>
           </div>
-          <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden="true" /></IconButton>
+          <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose} data-cierra-dialogo=""><X aria-hidden="true" /></IconButton>
         </div>
         {isLoading || !lic ? <Spinner /> : (
           <div className="almf-ficha__cuerpo">
             <div className="almf-ficha__acciones">
-              <Button icon={<Plus size={14} />} onClick={() => setAsignar({ bolsa: null })}>{t('alm.assign_action')}</Button>
+              <Button icon={<Plus />} onClick={() => setAsignar({ bolsa: null })}>{t('alm.assign_action')}</Button>
               {lic.has_key && (
-                <Button variant="secondary" icon={<Eye size={14} />} onClick={() => verClave.mutate()} loading={verClave.isPending}>
+                <Button variant="secondary" icon={<Eye />} onClick={() => verClave.mutate()} loading={verClave.isPending}>
                   {t('alm.key_show')}
                 </Button>
               )}
             </div>
             {clave !== null && (
-              <div className="almf-aviso almf-aviso--info" role="status">
+              <Aviso tono="info">
                 <span className="ds-codigo almf-mono">{clave || '—'}</span>
-              </div>
+              </Aviso>
             )}
 
             <div className="almf-bloque">
@@ -156,7 +156,7 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               { id: 'history', label: t('alm.history') },
             ]} />
 
-            {tab === 'holders' && (primeras.length === 0 ? <p className="almf-vacio">{t('alm.holders_empty')}</p> : (
+            {tab === 'holders' && (primeras.length === 0 ? <EmptyState compacto title={t('alm.holders_empty')} /> : (
               <ul className="almf-lista">
                 {primeras.map(a => (
                   <FilaDeAsignacionConHijas key={a.id} a={a} hijas={hijas(a.id)}
@@ -186,10 +186,10 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
                       <Button variant="secondary" disabled={pico === '' || anotarPico.isPending} loading={anotarPico.isPending}
                         onClick={() => anotarPico.mutate()}>{t('common.save')}</Button>
                     </div>
-                    {(picos.data ?? []).length === 0 ? <p className="almf-vacio">{t('alm.peaks_empty')}</p> : (
+                    {(picos.data ?? []).length === 0 ? <EmptyState compacto title={t('alm.peaks_empty')} /> : (
                       <ul className="almf-lista">
                         {(picos.data ?? []).slice(0, 20).map(p => (
-                          <li key={p.id} className="almf-fila">
+                          <li key={p.id} className="ds-card ds-card--inset almf-fila">
                             <span>{t('alm.peak_n', { n: p.peak })}</span>
                             <span className="almf-fila__meta">{fmtDateTime(p.measured_at)} · {t(`alm.usage_source_${p.source}`, p.source)}</span>
                           </li>
@@ -201,10 +201,10 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               </div>
             )}
 
-            {tab === 'installs' && (lic.installs.length === 0 ? <p className="almf-vacio">{t('alm.installs_empty')}</p> : (
+            {tab === 'installs' && (lic.installs.length === 0 ? <EmptyState compacto title={t('alm.installs_empty')} /> : (
               <ul className="almf-lista">
                 {lic.installs.map(i => (
-                  <li key={i.id} className="almf-fila">
+                  <li key={i.id} className="ds-card ds-card--inset almf-fila">
                     <span className="almf-fila__nombre">{i.asset_name ?? '—'}</span>
                     <span className="almf-fila__meta">{i.version ?? ''} {i.installed_at ? fmtDate(i.installed_at) : ''}</span>
                   </li>

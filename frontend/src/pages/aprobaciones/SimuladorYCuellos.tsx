@@ -3,14 +3,14 @@
  * Troceado de ApprovalsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
 import { type CSSProperties, useId, useState } from 'react'
-import { extractErr } from '../../utils/helpers'
+import { downloadBlob, extractErr } from '../../utils/helpers'
 import { useTono } from '../../hooks/useOrgSettings'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Clock as ClockIcon, BarChart3, Layers, RefreshCw, AlertTriangle, Download } from 'lucide-react'
-import { Button, EmptyState, KpiCard, SelectorDePeriodo, Select, Input } from '../../components/ui'
+import { Button, EmptyState, KpiCard, SelectorDePeriodo, Select, Input, Cargando } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -56,7 +56,7 @@ export function WorkflowSimulatorTab() {
 
   return (
     <div className="apv-simulador">
-      <div className="ds-card apv-tarjeta">
+      <div className="ds-card ds-card--compacto apv-tarjeta">
         <div className="apv-tarjeta__texto">{t('approvals.simula_antes_de_publicar_para_validar_ruta')}</div>
         <div className="apv-simulador__rejilla">
           <Select label={t('approvals.entity_type')} placeholder={false} id={id('tipo')} value={entityType} onChange={e => setEntityType(e.target.value)}>
@@ -79,7 +79,7 @@ export function WorkflowSimulatorTab() {
       </div>
 
       {result && (
-        <div className="ds-card apv-tarjeta" aria-live="polite">
+        <div className="ds-card ds-card--compacto apv-tarjeta" aria-live="polite">
           {!result.matched ? (
             <div className="apv-aviso">{t('approvals.sin_coincidencia')} {result.reason}</div>
           ) : (
@@ -88,7 +88,7 @@ export function WorkflowSimulatorTab() {
               <div className="apv-tarjeta__nota">{t('approvals.sla_estimado', { h: result.estimated_total_timeout_hours })}</div>
               <div className="u-stack-8">
                 {(result.route || []).map(step => (
-                  <div key={step.step_order} className="apv-ruta">
+                  <div key={step.step_order} className="ds-card ds-card--inset">
                     <div className="u-sm-700">{t('approvals.step_n', { order: step.step_order })}: {step.step_name}</div>
                     <div className="u-text2-xs">{t('approvals.ruta_paso', { aprobador: step.resolved_approver || t('approvals.no_resoluble'), h: step.timeout_hours, accion: accion(step.on_timeout) })}</div>
                   </div>
@@ -128,12 +128,7 @@ function exportBottlenecksCSV(t: T, items: BottleneckItem[], recommendations: Re
   ].join('\n')
 
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `bottlenecks_${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, `bottlenecks_${new Date().toISOString().slice(0, 10)}.csv`)
 }
 
 export function WorkflowBottlenecksTab() {
@@ -175,47 +170,47 @@ export function WorkflowBottlenecksTab() {
 
   return (
     <div className="u-stack-12">
-      <div className="ds-card apv-barra">
+      <div className="ds-card ds-card--compacto apv-barra">
         <span className="u-text2-sm">{t('approvals.ventana')}</span>
         <SelectorDePeriodo {...periodo.selector} />
         <Select label={t('approvals.flujo')} placeholder={false} id={`${idCampo}-flujo`} value={workflowFilter} onChange={e => setWorkflowFilter(e.target.value)}>
           <option value="">{t('approvals.todos_los_flujos')}</option>
           {workflowsData.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
         </Select>
-        <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetch()} loading={isFetching}>{t('approvals.actualizar')}</Button>
+        <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetch()} loading={isFetching}>{t('approvals.actualizar')}</Button>
         {items.length > 0 && (
-          <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => exportBottlenecksCSV(t, items, recommendations, textoDelPeriodo, selectedWorkflowName)}>
+          <Button size="sm" variant="ghost" icon={<Download />} onClick={() => exportBottlenecksCSV(t, items, recommendations, textoDelPeriodo, selectedWorkflowName)}>
             {t('approvals.exportar_csv')}
           </Button>
         )}
       </div>
 
       {isLoading ? (
-        <div className="apv-cargando apv-cargando--compacto" role="status">{t('approvals.cargando_cuellos_de_botella')}</div>
+        <Cargando compacto texto={t('approvals.cargando_cuellos_de_botella')} />
       ) : errorDePeriodo ? (
         <div className="ds-card">
-          <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+          <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
         </div>
       ) : items.length === 0 ? (
         <div className="ds-card">
-          <EmptyState icon={<BarChart3 size={28} />} title={t('approvals.sin_datos_suficientes')} description={t('approvals.sin_decisiones_historicas')} />
+          <EmptyState icon={<BarChart3 />} title={t('approvals.sin_datos_suficientes')} description={t('approvals.sin_decisiones_historicas')} />
         </div>
       ) : (
         <>
           <div className="ds-grid-stats">
-            <KpiCard icon={<Layers size={16} />} label={t('approvals.cb_pasos_analizados')} value={summary.steps_analyzed} />
-            <KpiCard icon={<AlertTriangle size={16} />} label={t('approvals.cb_pasos_criticos')} value={summary.critical_steps} danger={summary.critical_steps > 0} />
-            <KpiCard icon={<ClockIcon size={16} />} label={t('approvals.cb_pendientes_total')} value={summary.pending_total} warning={summary.pending_total > 0} />
-            <KpiCard icon={<BarChart3 size={16} />} label={t('approvals.cb_decision_media')} value={summary.avg_decision_time_hours} />
+            <KpiCard icon={<Layers />} label={t('approvals.cb_pasos_analizados')} value={summary.steps_analyzed} />
+            <KpiCard icon={<AlertTriangle />} label={t('approvals.cb_pasos_criticos')} value={summary.critical_steps} danger={summary.critical_steps > 0} />
+            <KpiCard icon={<ClockIcon />} label={t('approvals.cb_pendientes_total')} value={summary.pending_total} warning={summary.pending_total > 0} />
+            <KpiCard icon={<BarChart3 />} label={t('approvals.cb_decision_media')} value={summary.avg_decision_time_hours} />
           </div>
 
           {(topWorkflows.length > 0 || weeklyTrend.length > 0) && (
             <div className="apv-dos-columnas">
-              <div className="ds-card apv-kpi">
+              <div className="ds-card ds-card--compacto apv-kpi">
                 <div className="apv-eyebrow">{t('approvals.cb_flujos_en_riesgo')}</div>
                 <div className="u-stack-8">
                   {topWorkflows.map((wf, idx) => (
-                    <div key={wf.workflow_id || idx} className="apv-riesgo">
+                    <div key={wf.workflow_id || idx} className="ds-card ds-card--inset apv-riesgo">
                       <span className="u-sm-700">{wf.workflow_name}</span>
                       <span className="u-text2-xs">{t('approvals.cb_puntuacion_n', { n: wf.avg_bottleneck_score })}</span>
                       <span className={`apv-xs ${nivel(tono('aprobacion_riesgo_sla', wf.max_sla_risk_pct))}`}>{t('approvals.cb_sla_n', { n: wf.max_sla_risk_pct })}</span>
@@ -225,11 +220,9 @@ export function WorkflowBottlenecksTab() {
                 </div>
               </div>
 
-              <div className="ds-card apv-kpi">
+              <div className="ds-card ds-card--compacto apv-kpi">
                 <div className="apv-eyebrow">{t('approvals.cb_tendencia_rechazo')}</div>
-                {weeklyTrend.length === 0 ? (
-                  <div className="u-text2-sm">{t('approvals.sin_tendencia_semanal_disponible')}</div>
-                ) : (
+                {weeklyTrend.length === 0 ? <EmptyState compacto title={t('approvals.sin_tendencia_semanal_disponible')} /> : (
                   <div className="u-stack-6">
                     {weeklyTrend.slice(-8).map(row => (
                       <div key={row.t} className="apv-tendencia">
@@ -248,11 +241,11 @@ export function WorkflowBottlenecksTab() {
           )}
 
           {recommendations.length > 0 && (
-            <div className="ds-card apv-kpi">
+            <div className="ds-card ds-card--compacto apv-kpi">
               <div className="apv-eyebrow">{t('approvals.cb_acciones_recomendadas')}</div>
               <div className="u-stack-8">
                 {recommendations.map((rec, idx) => (
-                  <div key={`${rec.title}-${idx}`} className="apv-recomendacion">
+                  <div key={`${rec.title}-${idx}`} className="ds-card ds-card--inset">
                     <div className="u-row-center-8">
                       <span className={`apv-prioridad ${rec.priority === 'high' ? 'apv-nivel--alto' : 'apv-nivel--medio'}`}>{t(`approvals.prioridad_${rec.priority}`, rec.priority)}</span>
                       <span className="u-sm-700">{rec.title}</span>

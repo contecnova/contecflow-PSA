@@ -5,7 +5,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { Scissors } from 'lucide-react'
-import { Buscador, Button, Modal, Pulsable, Select, Input, Textarea } from '../../components/ui'
+import { Buscador, Button, Modal, PieDeModal, Pulsable, Select, Input, Textarea } from '../../components/ui'
 import AIInlineEditor from '../../components/AIInlineEditor'
 import { sdCannedApi, ticketsApi } from '../../services/api'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
@@ -89,7 +89,7 @@ export function SplitTicketModal({ ticket, onClose, onCreated }: { ticket: Ticke
   return (
     <Modal open title={t('ticketdetail.dividir_ticket', { number: ticket?.number ?? '' })} onClose={onClose}>
       <div className="u-stack-16">
-        <div className="tkd-note">
+        <div className="ds-card ds-card--compacto tkd-note">
           {t('service_desk.split_desc_original')} <strong className="u-text1">{ticket?.number}</strong>.
         </div>
         <div className="u-grid2-14">
@@ -98,10 +98,10 @@ export function SplitTicketModal({ ticket, onClose, onCreated }: { ticket: Ticke
         </div>
         <Textarea label={t('service_desk.split_desc_child')} id={`${idCampo}-3`} value={form.new_description} onChange={e => setForm(f => ({ ...f, new_description: e.target.value }))} rows={4} />
         <Textarea label={t('service_desk.split_desc_original')} id={`${idCampo}-4`} value={form.keep_original_description} onChange={e => setForm(f => ({ ...f, keep_original_description: e.target.value }))} rows={4} />
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Scissors size={14} />} onClick={handleSave} disabled={isPending || !form.new_title.trim()} loading={isPending}>{t('service_desk.split_create_btn')}</Button>
-        </div>
+          <Button icon={<Scissors />} onClick={handleSave} disabled={isPending || !form.new_title.trim()} loading={isPending}>{t('service_desk.split_create_btn')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )

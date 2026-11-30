@@ -8,8 +8,8 @@ import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
-import { FileText, Pencil, Plus, Star, Trash2, Users, X } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, StatusBadge, Pulsable, Select, Input, Textarea, IconButton } from '../../components/ui'
+import { FileText, Pencil, Plus, Star, Trash2, Users } from 'lucide-react'
+import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, Input, Textarea, IconButton, Chip } from '../../components/ui'
 import { sdGroupsApi, sdTemplatesApi } from '../../services/api'
 import { PBadge, etiquetaSd } from './sdUtils'
 import { type Group, LS_BASE, type Member, PRIORITY_LABEL_MAP, type Template, type User } from './ConfigTabComun'
@@ -66,11 +66,11 @@ export function GroupsConfig() {
     <div>
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{groups.length > 0 && t('service_desk.groups_empty_desc')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_group_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_group_new')}</Button>
       </div>
 
       {isLoading ? <Spinner /> :
-       groups.length === 0 ? <EmptyState icon={<Users size={28} />} title={t('service_desk.groups_empty')} description={t('sd_cfg.cfg_groups_empty_desc')} /> :
+       groups.length === 0 ? <EmptyState icon={<Users />} title={t('service_desk.groups_empty')} description={t('sd_cfg.cfg_groups_empty_desc')} /> :
       <div className="u-stack-12">
         {groups.map((g: Group) => {
           const memberIds = new Set((g.members || []).map((m: Member) => m.id))
@@ -91,19 +91,17 @@ export function GroupsConfig() {
                       {available.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
                     </Select>
                   )}
-                  <Button size="xs" variant="secondary" icon={<Pencil size={12} />} onClick={() => setEditing(g)}>{t('common.edit')}</Button>
-                  <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_grupo', { name: g.name }), onConfirm: () => deleteGroup(g.id), danger: true }) }}>{t('common.delete')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(g)}>{t('common.edit')}</Button>
+                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_grupo', { name: g.name }), onConfirm: () => deleteGroup(g.id), danger: true }) }}>{t('common.delete')}</Button>
                 </div>
               </div>
               {g.description && <div className="sdcfg-desc">{g.description}</div>}
               <div className="u-wrap-8">
                 {(g.members || []).map((m: Member) => (
-                  <div key={m.id} className="sdcfg-member">
-                    <span className="sdcfg-member__name">{m.full_name}</span>
-                    {m.is_lead && <span className="sdcfg-member__lead" role="img" aria-label={t('config.responsable')} title={t('config.responsable')}><Star size={12} aria-hidden="true" /></span>}
-                    <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de un chip de miembro */ onClick={() => quitarMiembro(g.id, m.id, m.full_name ?? '')} aria-label={t('config.quitar_miembro', { name: m.full_name ?? '' })}
-                      title={t('config.quitar_miembro', { name: m.full_name ?? '' })} className="sdcfg-member__remove"><X size={12} aria-hidden="true" /></Pulsable>
-                  </div>
+                  <Chip key={m.id} activo={!!m.is_lead} icon={m.is_lead ? <Star size={12} aria-hidden="true" /> : undefined}
+                    title={m.is_lead ? t('config.responsable') : undefined}
+                    onQuitar={() => quitarMiembro(g.id, m.id, m.full_name ?? '')}
+                    etiquetaQuitar={t('config.quitar_miembro', { name: m.full_name ?? '' })}>{m.full_name}</Chip>
                 ))}
                 {(!g.members || g.members.length === 0) &&
                   <span className="sdcfg-no-members">{t('service_desk.groups_no_members')}</span>}
@@ -201,11 +199,11 @@ export function TemplatesConfig() {
     <div>
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{templates.length > 0 && t('service_desk.templates_empty_desc')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_tmpl_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_tmpl_new')}</Button>
       </div>
 
       {isLoading ? <Spinner /> :
-       templates.length === 0 ? <EmptyState icon={<FileText size={28} />} title={t('service_desk.templates_empty')} description={t('sd_cfg.cfg_tmpl_empty_desc')} /> :
+       templates.length === 0 ? <EmptyState icon={<FileText />} title={t('service_desk.templates_empty')} description={t('sd_cfg.cfg_tmpl_empty_desc')} /> :
       <div className="sdcfg-tmpl-grid">
         {templates.map((tmpl: Template) => (
           <div key={tmpl.id} className="ds-card">
@@ -218,8 +216,8 @@ export function TemplatesConfig() {
                 </div>
               </div>
               <div className="sdcfg-row-actions">
-                <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${tmpl.name}`} onClick={() => setEditing(tmpl)}><Pencil size={12} /></IconButton>
-                <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${tmpl.name}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_plantilla'), onConfirm: () => remove(tmpl.id), danger: true }) }}><Trash2 size={12} /></IconButton>
+                <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${tmpl.name}`} onClick={() => setEditing(tmpl)}><Pencil /></IconButton>
+                <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${tmpl.name}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_plantilla'), onConfirm: () => remove(tmpl.id), danger: true }) }}><Trash2 /></IconButton>
               </div>
             </div>
             {tmpl.default_priority && <div className="sdcfg-tmpl-prio">
@@ -230,7 +228,7 @@ export function TemplatesConfig() {
                 {tmpl.description_template.slice(0, 80)}{tmpl.description_template.length > 80 ? '…' : ''}
               </div>
             )}
-            <div><Button size="xs" variant="secondary" onClick={() => toggle({id:tmpl.id, is_active:false})}>{t('sd_cfg.cfg_deactivate')}</Button></div>
+            <div><Button size="sm" variant="secondary" onClick={() => toggle({id:tmpl.id, is_active:false})}>{t('sd_cfg.cfg_deactivate')}</Button></div>
           </div>
         ))}
       </div>}

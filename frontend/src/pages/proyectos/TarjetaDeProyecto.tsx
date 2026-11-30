@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, LoadBar, Pulsable } from '../../components/ui'
+import { Badge, Button, LoadBar, Pulsable } from '../../components/ui'
 import ProjectRiskBadge from '../../components/ui/ProjectRiskBadge'
 import { Pencil, ArrowRight, ChevronDown } from 'lucide-react'
 import { EtiquetaDeCatalogo } from '../../components/catalogos/Catalogo'
@@ -37,7 +37,7 @@ export function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSum
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
         style={{ '--prj-btn-xs-border': `1px solid ${alpha(c.color, '40')}`, '--prj-btn-xs-background': alpha(c.color, '15'), '--prj-btn-xs-color': c.color } as CSSProperties}
       >
-        {etiqueta ? traducir(etiqueta.label) : project.status} <ChevronDown size={11} aria-hidden />
+        {etiqueta ? traducir(etiqueta.label) : project.status} <ChevronDown size={12} aria-hidden />
       </Pulsable>
       {open && (
         <>
@@ -97,11 +97,11 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
         </Pulsable>
         <div className="u-row-6">
           <Link to={`/projects/${project.id}`} onClick={e => e.stopPropagation()} className="prj-enlace-ver">
-            {traducir('proyectos_ui.ver')} <ArrowRight size={11} />
+            {traducir('proyectos_ui.ver')} <ArrowRight size={12} />
           </Link>
-          <Pulsable className="prj-btn-ghost-xs" onClick={e => { e.stopPropagation(); onEdit(project) }}>
-            <Pencil size={11} /> {traducir('common.edit')}
-          </Pulsable>
+          <Button variant="secondary" size="sm" icon={<Pencil />} onClick={e => { e.stopPropagation(); onEdit(project) }}>
+            {traducir('common.edit')}
+          </Button>
         </div>
       </div>
     </div>

@@ -1,0 +1,9 @@
+{
+ "codigos": {
+  "acceso_superadmin_sin_sesion": {
+   "es": "Para elegir empresa hace falta una sesión iniciada en el navegador (una clave de API trabaja en la empresa en la que se creó)",
+   "en": "Choosing a company requires a browser session (an API key works in the company where it was created)",
+   "zh": "选择公司需要浏览器会话（API 密钥只能在创建它的公司中使用）"
+  }
+ }
+}

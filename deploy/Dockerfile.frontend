@@ -1,13 +1,17 @@
 # Frontend (Vite/React → nginx) — Contecflow PSA
 # Build context: frontend/.  Build: docker build -f deploy/Dockerfile.frontend -t contecflow-frontend ./frontend
 #
-# NOTA: build-no-verificada en el entorno de auditoría (sin Docker). Revisar en un host con Docker.
-FROM node:20-alpine AS build
+# node:24 trae npm 11, el mismo que usan los equipos para generar package-lock.json.
+FROM node:24-alpine AS build
 
 WORKDIR /app
 # Lockfile presente (package-lock.json) → npm ci reproducible.
-COPY package.json package-lock.json ./
-RUN npm ci
+# .npmrc: legacy-peer-deps, la misma regla con la que se genera el lockfile.
+COPY package.json package-lock.json .npmrc ./
+# CAs del equipo (secreto de build, puede venir vacío): npm las añade a las suyas.
+RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    if [ -s /run/secrets/ca_equipo ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca_equipo; fi; \
+    npm ci
 COPY . .
 RUN npm run build
 

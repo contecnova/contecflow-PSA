@@ -60,9 +60,7 @@ export const SEARCH_RESULTS_PER_ENTITY = 8
 export const TICKET_LINK_SEARCH_LIMIT = 5
 
 // ── Consultas / informes / lotes ────────────────────────────────────────
-export const DATA_PREVIEW_ROWS = 20
 export const VISUAL_QUERY_ROW_LIMIT = 100
-export const REPORT_BUILDER_ROW_LIMIT = 500
 export const INVOICES_BATCH_SIZE = 500
 export const ACCOUNTING_PUSH_BATCH_SIZE = 100
 /** Opciones de contexto (clientes/servicios/CIs) en formularios dinámicos. */

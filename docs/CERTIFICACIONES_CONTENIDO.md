@@ -49,8 +49,8 @@ cobertura y las decisiones. Test de forma y coherencia: `tests/test_contenido_ce
 - `clave_comun`: kebab-case, **estable** (no se renombra; si un control se retira, se marca en el código, no se reutiliza la clave).
 - `dominio` (18): gobierno, riesgos, activos, accesos, criptografia, personas, fisica, operaciones, comunicaciones,
   desarrollo, producto, proveedores, incidentes, continuidad, cumplimiento, informacion_financiera, ot, prototipos.
-- `medible_por_plataforma`: **46 controles** se pueden medir solos (MFA, recertificación, registro inmutable, CAB,
-  copias, contraseñas, SoD, retención, CMDB, vulnerabilidades, incidentes, proveedores).
+- `medible_por_plataforma`: **47 controles** se pueden medir solos (MFA, recertificación, registro inmutable, CAB,
+  copias, contraseñas, SoD, retención, CMDB, vulnerabilidades, incidentes, proveedores; desde el 30-11-2026 «Enmascaramiento de datos» mide la analítica conversacional con los controles `analytics_*` del informe de cumplimiento).
 
 ### 2.3 `plantillas/*.yaml`
 `{clave, nombre, marcos, parametros, fases, riesgos, documentos}`.
@@ -75,6 +75,12 @@ cobertura y las decisiones. Test de forma y coherencia: `tests/test_contenido_ce
 - **Regla de generación:** si una tarea no aplica, no se crea y **sus sucesoras heredan sus dependencias**
   (transitivamente). Ejemplo: en J-SOX, `js_tres_documentos` depende de `sx_rcm`; si no se cotiza en EE. UU., hereda
   las dependencias de `sx_rcm`. Las dependencias a tareas que no están en la plantilla se han quitado al generar.
+
+### 2.x `contecflow_proveedor.yaml` (29-11-2026)
+Datos del programa «contecflow como proveedor» (docs/CERTIFICACIONES.md §14): objetivos, el marco **SOC 1** con sus
+8 objetivos de control propios (no está en `marcos.yaml`: lo crea el servicio solo en la empresa que abre el
+programa), justificación por dominio, exclusiones, cobertura medida del producto y carencias. No lo valida
+`catalogo.cargar` ni entra en la traducción de la biblioteca; lo comprueba `tests/test_certificar_contecflow_2026_11.py`.
 
 ## 3. Cobertura por marco
 

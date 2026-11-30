@@ -56,7 +56,7 @@ export default function RevisionDeContenidoDelPortal() {
       </div>
 
       {filas.length === 0 ? (
-        <EmptyState icon={<Languages size={28} />} title={t('traduccion_admin.portal_revision_vacia')}
+        <EmptyState icon={<Languages />} title={t('traduccion_admin.portal_revision_vacia')}
           description={t('traduccion_admin.portal_revision_vacia_desc')} />
       ) : (
         <TablaSimple etiqueta={t('traduccion_admin.portal_revision_titulo')}>
@@ -89,7 +89,7 @@ export default function RevisionDeContenidoDelPortal() {
                     </div>
                   </td>
                   <td>
-                    <Button size="xs" variant="secondary" icon={<Languages size={12} />} onClick={() => setAbierta(f)}
+                    <Button size="sm" variant="secondary" icon={<Languages />} onClick={() => setAbierta(f)}
                       title={t('traduccion_admin.portal_revisar_x', { nombre: f.label })}>
                       {t('traduccion_admin.portal_revisar')}
                     </Button>

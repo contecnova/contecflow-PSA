@@ -7,10 +7,10 @@ import { Link } from 'react-router-dom'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { settingsApi, advancedConfigApi } from '../../services/settingsApi'
+import { settingsApi, advancedConfigApi } from '../../services/api/settings'
 import { useAuth } from '../../context/AuthContext'
 import { presupuestosApi } from '../../services/api'
-import { Button, Checkbox, Input, Pulsable, Select, Spinner, EmptyState, IconButton } from '../../components/ui'
+import { Button, Checkbox, Input, Select, Spinner, EmptyState, IconButton } from '../../components/ui'
 import { Building2, Pencil, Trash2, Check, X, Palmtree, Hash, Compass } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
@@ -92,7 +92,7 @@ export function NumberingSection() {
       {isLoading ? <Spinner /> : (
         <div className="u-stack-10">
           {seqs.map(s => (
-            <div key={s.entity} className="set-item set-seq">
+            <div key={s.entity} className="ds-card ds-card--compacto set-item set-seq">
               <div className="set-seq-name">
                 <div className="set-seq-title">{entityLabel(s.entity)}</div>
                 <div className="set-seq-preview">{s.next_preview}</div>
@@ -105,7 +105,7 @@ export function NumberingSection() {
               </div>
               <div className="set-shrink0">
                 <div className="u-text2-xs-mb4">{t('settings_sections.contador', { valor: s.current_value })}</div>
-                <Pulsable onClick={() => { openConfirmGlobal({ message: t('settings_sections.confirmar_resetear', { entidad: entityLabel(s.entity) }), onConfirm: () => reset(s.entity), danger: true }) }} className="set-btn-delete set-btn-delete--md">{t('settings_sections.resetear')}</Pulsable>
+                <Button variant="danger" size="sm" onClick={() => { openConfirmGlobal({ message: t('settings_sections.confirmar_resetear', { entidad: entityLabel(s.entity) }), onConfirm: () => reset(s.entity), danger: true }) }}>{t('settings_sections.resetear')}</Button>
               </div>
             </div>
           ))}
@@ -154,24 +154,24 @@ export function OfficesSection() {
                     {timezoneOptions(editForm.timezone).map(tz => <option key={tz} value={tz}>{tz}</option>)}
                   </Select></div>
                 <div className="set-actions-inline">
-                  <Pulsable onClick={() => update({ id: o.id, data: editForm })} disabled={!editForm.name} className="set-btn-save"><Check size={13} aria-hidden /> {t('common.save')}</Pulsable>
-                  <Pulsable onClick={() => setEditingId(null)} className="set-btn-cancel">{t('common.cancel')}</Pulsable>
+                  <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>{t('common.cancel')}</Button>
+                  <Button size="sm" icon={<Check aria-hidden />} onClick={() => update({ id: o.id, data: editForm })} disabled={!editForm.name}>{t('common.save')}</Button>
                 </div>
               </div>
             ) : (
-              <div className="set-item">
-                <span className="set-icon-xl" aria-hidden="true"><Building2 size={22} /></span>
+              <div className="ds-card ds-card--compacto set-item">
+                <span className="set-icon-xl" aria-hidden="true"><Building2 size={20} /></span>
                 <div className="u-flex1">
                   <div className="u-base-700">{o.name}</div>
                   <div className="u-text2-xs">{o.city}{o.country ? `, ${o.country}` : ''} · {o.timezone}</div>
                 </div>
-                <IconButton variante="caja" onClick={() => { setEditingId(o.id); setEditForm({ name:o.name, country:o.country||'', city:o.city||'', timezone:o.timezone||defaultTimezone }) }} ariaLabel={t('settings_sections.editar_x', { nombre: o.name })} title={t('common.edit')}><Pencil size={14} aria-hidden /></IconButton>
-                <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: o.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: o.name }), danger: true, onConfirm: () => del(o.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: o.name })} title={t('common.delete')}><Trash2 size={14} aria-hidden /></IconButton>
+                <IconButton variante="caja" onClick={() => { setEditingId(o.id); setEditForm({ name:o.name, country:o.country||'', city:o.city||'', timezone:o.timezone||defaultTimezone }) }} ariaLabel={t('settings_sections.editar_x', { nombre: o.name })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: o.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: o.name }), danger: true, onConfirm: () => del(o.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: o.name })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
               </div>
             )}
           </div>
         ))}
-        {offices.length === 0 && <EmptyState svgIcon={<Building2 size={36} />} title={t('settings.sin_sedes_registradas')} description={t('settings_sections.sedes_vacio_desc')} />}
+        {offices.length === 0 && <EmptyState svgIcon={<Building2 />} title={t('settings.sin_sedes_registradas')} description={t('settings_sections.sedes_vacio_desc')} />}
       </div>
       <div className="set-add-panel">
         <div className="set-flex2"><Input label={<>{t('common.name')}*</>} aria-label={t('common.name')} id={`${idCampo}-c1491`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('settings.nombre_de_la_sede')} /></div>
@@ -226,21 +226,21 @@ export function DepartmentsSection() {
                   <Input value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
                     className="set-input--f3" inputClassName="set-input set-input--compact" placeholder={t('common.description')} aria-label={t('settings.descripcion_del_departamento')} />
                   {selectorDeArea(editForm.area_id, v => setEditForm(f => ({ ...f, area_id: v })))}
-                  <IconButton variante="caja" tono="acento" onClick={() => update({ id: d.id, data: { ...editForm, area_id: editForm.area_id || null } })} disabled={!editForm.name} ariaLabel={t('common.save')} title={t('common.save')}><Check size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" onClick={() => setEditingId(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="acento" onClick={() => update({ id: d.id, data: { ...editForm, area_id: editForm.area_id || null } })} disabled={!editForm.name} ariaLabel={t('common.save')} title={t('common.save')}><Check aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => setEditingId(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X aria-hidden /></IconButton>
                 </div>
               ) : (
-                <div className="set-item set-item--wrap">
+                <div className="ds-card ds-card--compacto set-item set-item--wrap">
                   <span className="set-dept-name">{d.name}</span>
                   {nombreDeArea(d.area_id) && <span className="set-area-tag">{nombreDeArea(d.area_id)}</span>}
                   {d.description && <span className="u-text2-sm">{d.description}</span>}
-                  <IconButton variante="caja" onClick={() => { setEditingId(d.id); setEditForm({ name: d.name, description: d.description || '', area_id: d.area_id || '' }) }} ariaLabel={t('settings_sections.editar_x', { nombre: d.name })} title={t('common.edit')}><Pencil size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: d.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: d.name }), danger: true, onConfirm: () => del(d.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: d.name })} title={t('common.delete')}><Trash2 size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => { setEditingId(d.id); setEditForm({ name: d.name, description: d.description || '', area_id: d.area_id || '' }) }} ariaLabel={t('settings_sections.editar_x', { nombre: d.name })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: d.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: d.name }), danger: true, onConfirm: () => del(d.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: d.name })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
                 </div>
               )}
             </div>
           ))}
-          {data.length === 0 && <div className="set-empty-base">{t('settings.sin_departamentos')}</div>}
+          {data.length === 0 && <EmptyState compacto title={t('settings.sin_departamentos')} />}
         </div>
       )}
       <div className="set-add-inline">
@@ -271,24 +271,24 @@ function AreasSection() {
       {isLoading ? <Spinner /> : (
         <div className="set-stack-mb12">
           {areas.map(a => (
-            <div key={a.id} className="set-item set-item--wrap">
+            <div key={a.id} className="ds-card ds-card--compacto set-item set-item--wrap">
               {editando?.id === a.id ? (
                 <>
                   <Input value={editando.name} onChange={e => setEditando({ id: a.id, name: e.target.value })} aria-label={t('settings.nombre_del_area')} className="set-input--f2" inputClassName="set-input set-input--compact" autoFocus />
-                  <IconButton variante="caja" tono="acento" onClick={() => ejecutar(() => presupuestosApi.guardarArea({ name: editando.name }, a.id)).then(ok => { if (ok) setEditando(null) })} disabled={!editando.name.trim()} ariaLabel={t('common.save')} title={t('common.save')}><Check size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" onClick={() => setEditando(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="acento" onClick={() => ejecutar(() => presupuestosApi.guardarArea({ name: editando.name }, a.id)).then(ok => { if (ok) setEditando(null) })} disabled={!editando.name.trim()} ariaLabel={t('common.save')} title={t('common.save')}><Check aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => setEditando(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X aria-hidden /></IconButton>
                 </>
               ) : (
                 <>
                   <span className="u-base-600">{a.name}</span>
                   <span className="set-area-depts">{a.departamentos.length ? a.departamentos.join(', ') : t('settings.area_sin_departamentos')}</span>
-                  <IconButton variante="caja" onClick={() => setEditando({ id: a.id, name: a.name })} ariaLabel={t('settings_sections.editar_x', { nombre: a.name })} title={t('common.edit')}><Pencil size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: a.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: a.name }), danger: true, onConfirm: () => { void ejecutar(() => presupuestosApi.borrarArea(a.id)) } })} ariaLabel={t('settings_sections.eliminar_x', { nombre: a.name })} title={t('common.delete')}><Trash2 size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => setEditando({ id: a.id, name: a.name })} ariaLabel={t('settings_sections.editar_x', { nombre: a.name })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: a.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: a.name }), danger: true, onConfirm: () => { void ejecutar(() => presupuestosApi.borrarArea(a.id)) } })} ariaLabel={t('settings_sections.eliminar_x', { nombre: a.name })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
                 </>
               )}
             </div>
           ))}
-          {areas.length === 0 && <div className="set-empty-base">{t('settings.sin_areas')}</div>}
+          {areas.length === 0 && <EmptyState compacto title={t('settings.sin_areas')} />}
         </div>
       )}
       <div className="set-add-inline">

@@ -10,7 +10,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Lock, Trash2 } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Card, IconButton, Input, Section, Spinner } from '../ui'
+import { AvisoDeConfiguracion, Button, Card, IconButton, Input, Section, Spinner, Aviso } from '../ui'
 import { seguridadApi } from '../../services/api/seguridadDeCuentas'
 import { useAuth, type User } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -104,7 +104,7 @@ function MfaObligatorio() {
   return (
     <main className="segc-obligatorio">
       <div className="segc-obligatorio__caja">
-        <p className="segc-aviso segc-aviso--peligro" role="alert">{t('seguridad_cuentas.mfa_obligatorio_d')}</p>
+        <Aviso tono="peligro">{t('seguridad_cuentas.mfa_obligatorio_d')}</Aviso>
         <Suspense fallback={<Spinner />}><MFAPage /></Suspense>
         <div className="segc-acciones">
           <Button onClick={comprobar}>{t('seguridad_cuentas.ya_configurado')}</Button>
@@ -129,7 +129,7 @@ function BandaDeAviso({ e }: { e: EstadoDeSeguridad }) {
     <div className="segc-banda" role="status">
       <span>{textos.join(' ')}</span>
       {e.mfa_required && e.mfa_grace_until && <AvisoDeConfiguracion seccion="mfa" variante="enlace" texto={t('seguridad_cuentas.configurar_mfa')} />}
-      <Button size="xs" variant="ghost" onClick={() => setOculta(true)}>{t('seguridad_cuentas.ocultar')}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOculta(true)}>{t('seguridad_cuentas.ocultar')}</Button>
     </div>
   )
 }
@@ -160,7 +160,7 @@ export function DispositivosDeConfianza() {
           {q.data.map(d => (
             <li key={d.id}>
               {d.device_name ?? '—'} · {d.ip_address ?? '—'} · {t('seguridad_cuentas.hasta', { fecha: fmtDateTime(d.expires_at) })}
-              {' '}<IconButton variante="caja" tono="peligro" ariaLabel={t('seguridad_cuentas.olvidar')} onClick={() => olvidar(d.id)}><Trash2 size={14} /></IconButton>
+              {' '}<IconButton variante="caja" tono="peligro" ariaLabel={t('seguridad_cuentas.olvidar')} onClick={() => olvidar(d.id)}><Trash2 /></IconButton>
             </li>
           ))}
         </ul>

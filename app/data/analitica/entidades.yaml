@@ -1,0 +1,303 @@
+# Capa semántica del motor analítico: SEMILLA DE PRODUCTO (docs/MOTOR_ANALITICO.md §3).
+#
+# Cada entidad es una vista de solo lectura `ana_v_<clave>` sobre una tabla de contecflow,
+# con nombres de negocio estables. De aquí salen:
+#   - el DDL de las vistas (`app/services/analitica/catalogo/vistas.py`, migración 215 y
+#     `python -m app.services.analitica.catalogo.vistas` cuando cambie esta semilla);
+#   - las filas `analitica_entidades` y `analitica_columnas` de cada empresa
+#     (`catalogo/semilla.py`; lo que la empresa cambia, `origen: empresa`, se respeta);
+#   - el esquema de las tablas del almacén DuckDB por empresa (mismas columnas, misma cifra).
+#
+# Campos de entidad: clave, tabla (base), filtro (SQL sobre la tabla base, alias `t`),
+# columna_fecha, columna_proyecto / columna_usuario (alcance por persona), etiqueta y
+# descripcion (es/en/zh). Campos de columna: columna (nombre en la vista), expr (SQL sobre
+# `t`; por defecto `t.<columna>`), tipo (texto, numero, entero, fecha, fecha_hora,
+# booleano), sensibilidad (publica, interna, personal, salarial), unidad, sinonimos,
+# value_map y etiqueta (es/en/zh).
+#
+# Los ids de persona son `interna` (seudónimos: permiten unir y agrupar); lo que identifica
+# (nombre, fecha de alta) es `personal` y los costes son `salarial`.
+#
+# `organization_id` va SIEMPRE (no se declara: lo añade el generador) y no se ofrece como
+# columna de negocio. Subir `version` cuando cambie algo: las empresas atrasadas se ponen
+# al día en el arranque.
+version: 1
+
+entidades:
+  - clave: imputaciones
+    tabla: imputations
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_fecha: fecha
+    columna_proyecto: proyecto_id
+    columna_usuario: usuario_id
+    etiqueta: {es: "Imputaciones de horas", en: "Time entries", zh: "工时记录"}
+    descripcion:
+      es: "Cada fila es un registro de horas de una persona en un proyecto y un día."
+      en: "Each row is a time entry of a person on a project and day."
+      zh: "每一行是某人在某项目某一天的工时记录。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: fecha, expr: "t.date", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fecha", en: "Date", zh: "日期"}, sinonimos: [día, dia, jornada]}
+      - {columna: horas, expr: "t.hours", tipo: numero, unidad: h, sensibilidad: interna,
+         etiqueta: {es: "Horas", en: "Hours", zh: "小时"}, sinonimos: [tiempo, esfuerzo, dedicación]}
+      - {columna: coste, expr: "t.cost_amount", tipo: numero, unidad: moneda, sensibilidad: salarial,
+         etiqueta: {es: "Coste", en: "Cost", zh: "成本"}, sinonimos: [coste interno]}
+      - {columna: facturable, expr: "t.is_billable", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Facturable", en: "Billable", zh: "可计费"}}
+      - {columna: aprobada, expr: "t.is_approved", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Aprobada", en: "Approved", zh: "已批准"}}
+      - {columna: facturada, expr: "t.is_invoiced", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Facturada", en: "Invoiced", zh: "已开票"}}
+      - {columna: tipo_trabajo, expr: "t.work_type", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tipo de trabajo", en: "Work type", zh: "工作类型"}}
+      - {columna: proyecto_id, expr: "t.project_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Proyecto", en: "Project", zh: "项目"}}
+      - {columna: tarea_id, expr: "t.task_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tarea", en: "Task", zh: "任务"}}
+      - {columna: usuario_id, expr: "t.user_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Persona", en: "Person", zh: "人员"}}
+
+  - clave: proyectos
+    tabla: projects
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_fecha: fecha_inicio
+    columna_proyecto: id
+    etiqueta: {es: "Proyectos", en: "Projects", zh: "项目"}
+    descripcion:
+      es: "Cada fila es un proyecto con su estado, presupuesto y contrato."
+      en: "Each row is a project with its status, budget and contract."
+      zh: "每一行是一个项目及其状态、预算和合同。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, expr: "t.code", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: nombre, expr: "t.name", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Nombre", en: "Name", zh: "名称"}}
+      - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Estado", en: "Status", zh: "状态"},
+         value_map: {planning: {es: "En planificación", en: "Planning", zh: "规划中"},
+                     active: {es: "Activo", en: "Active", zh: "进行中"},
+                     on_hold: {es: "En pausa", en: "On hold", zh: "暂停"},
+                     completed: {es: "Terminado", en: "Completed", zh: "已完成"},
+                     cancelled: {es: "Cancelado", en: "Cancelled", zh: "已取消"}}}
+      - {columna: tipo, expr: "t.project_type", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tipo", en: "Type", zh: "类型"}}
+      - {columna: riesgo, expr: "CAST(t.risk_level AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Riesgo", en: "Risk", zh: "风险"}}
+      - {columna: facturable, expr: "t.is_billable", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Facturable", en: "Billable", zh: "可计费"}}
+      - {columna: tipo_facturacion, expr: "t.billing_type", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tipo de facturación", en: "Billing type", zh: "计费类型"}}
+      - {columna: importe_contrato, expr: "t.contract_amount", tipo: numero, unidad: moneda, sensibilidad: interna,
+         etiqueta: {es: "Importe del contrato", en: "Contract amount", zh: "合同金额"}, sinonimos: [ingresos, venta]}
+      - {columna: presupuesto_importe, expr: "t.budget_amount", tipo: numero, unidad: moneda, sensibilidad: interna,
+         etiqueta: {es: "Presupuesto", en: "Budget", zh: "预算"}}
+      - {columna: presupuesto_horas, expr: "t.budget_hours", tipo: numero, unidad: h, sensibilidad: interna,
+         etiqueta: {es: "Horas presupuestadas", en: "Budgeted hours", zh: "预算工时"}}
+      - {columna: moneda, expr: "t.currency", tipo: texto, sensibilidad: publica,
+         etiqueta: {es: "Moneda", en: "Currency", zh: "币种"}}
+      - {columna: fecha_inicio, expr: "t.start_date", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fecha de inicio", en: "Start date", zh: "开始日期"}}
+      - {columna: fecha_fin_prevista, expr: "t.end_date_planned", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fin previsto", en: "Planned end", zh: "计划结束"}}
+      - {columna: fecha_fin_real, expr: "t.end_date_real", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fin real", en: "Actual end", zh: "实际结束"}}
+      - {columna: cliente_id, expr: "t.client_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Cliente", en: "Client", zh: "客户"}}
+      - {columna: responsable_id, expr: "t.pm_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Responsable", en: "Project manager", zh: "项目经理"}}
+      - {columna: departamento, expr: "t.department", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Departamento", en: "Department", zh: "部门"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Creado el", en: "Created at", zh: "创建时间"}}
+
+  - clave: tareas
+    tabla: tasks
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_fecha: creado_en
+    columna_proyecto: proyecto_id
+    columna_usuario: asignado_id
+    etiqueta: {es: "Tareas", en: "Tasks", zh: "任务"}
+    descripcion:
+      es: "Cada fila es una tarea de un proyecto."
+      en: "Each row is a project task."
+      zh: "每一行是项目中的一个任务。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, expr: "t.code", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: titulo, expr: "t.title", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Título", en: "Title", zh: "标题"}}
+      - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Estado", en: "Status", zh: "状态"}}
+      - {columna: prioridad, expr: "CAST(t.priority AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Prioridad", en: "Priority", zh: "优先级"}}
+      - {columna: tipo, expr: "t.issue_type", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tipo", en: "Type", zh: "类型"}}
+      - {columna: horas_estimadas, expr: "t.estimated_hours", tipo: numero, unidad: h, sensibilidad: interna,
+         etiqueta: {es: "Horas estimadas", en: "Estimated hours", zh: "预估工时"}}
+      - {columna: puntos, expr: "t.story_points", tipo: entero, sensibilidad: interna,
+         etiqueta: {es: "Puntos", en: "Story points", zh: "故事点"}}
+      - {columna: fecha_limite, expr: "t.due_date", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fecha límite", en: "Due date", zh: "截止日期"}}
+      - {columna: completada_en, expr: "t.completed_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Completada el", en: "Completed at", zh: "完成时间"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Creada el", en: "Created at", zh: "创建时间"}}
+      - {columna: proyecto_id, expr: "t.project_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Proyecto", en: "Project", zh: "项目"}}
+      - {columna: asignado_id, expr: "t.assignee_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Asignada a", en: "Assignee", zh: "负责人"}}
+
+  - clave: tickets
+    tabla: sd_tickets
+    columna_fecha: creado_en
+    columna_proyecto: proyecto_id
+    columna_usuario: asignado_id
+    etiqueta: {es: "Tickets de soporte", en: "Support tickets", zh: "支持工单"}
+    descripcion:
+      es: "Cada fila es un ticket del service desk."
+      en: "Each row is a service desk ticket."
+      zh: "每一行是一个服务台工单。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: numero, expr: "t.number", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Número", en: "Number", zh: "编号"}}
+      - {columna: tipo, expr: "CAST(t.ticket_type AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tipo", en: "Type", zh: "类型"}}
+      - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Estado", en: "Status", zh: "状态"}}
+      - {columna: prioridad, expr: "CAST(t.priority AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Prioridad", en: "Priority", zh: "优先级"}}
+      - {columna: cliente_id, expr: "t.client_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Cliente", en: "Client", zh: "客户"}}
+      - {columna: proyecto_id, expr: "t.project_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Proyecto", en: "Project", zh: "项目"}}
+      - {columna: asignado_id, expr: "t.assigned_to_user_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Agente", en: "Agent", zh: "处理人"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Abierto el", en: "Opened at", zh: "创建时间"}}
+      - {columna: resuelto_en, expr: "t.resolved_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Resuelto el", en: "Resolved at", zh: "解决时间"}}
+      - {columna: cerrado_en, expr: "t.closed_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Cerrado el", en: "Closed at", zh: "关闭时间"}}
+      - {columna: sla_incumplido, expr: "(COALESCE(t.sla_response_breached, FALSE) OR COALESCE(t.sla_resolution_breached, FALSE))",
+         tipo: booleano, sensibilidad: interna, etiqueta: {es: "SLA incumplido", en: "SLA breached", zh: "违反 SLA"}}
+      - {columna: satisfaccion, expr: "t.csat_score", tipo: entero, sensibilidad: interna,
+         etiqueta: {es: "Satisfacción", en: "Satisfaction", zh: "满意度"}, sinonimos: [csat]}
+
+  - clave: oportunidades
+    tabla: opportunities
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_fecha: creado_en
+    columna_usuario: propietario_id
+    etiqueta: {es: "Oportunidades comerciales", en: "Sales opportunities", zh: "销售机会"}
+    descripcion:
+      es: "Cada fila es una oportunidad del pipeline comercial."
+      en: "Each row is a sales pipeline opportunity."
+      zh: "每一行是销售管道中的一个机会。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, expr: "t.code", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: nombre, expr: "t.name", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Nombre", en: "Name", zh: "名称"}}
+      - {columna: etapa, expr: "CAST(t.stage AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Etapa", en: "Stage", zh: "阶段"},
+         value_map: {lead: {es: "Contacto", en: "Lead", zh: "线索"},
+                     qualification: {es: "Cualificación", en: "Qualification", zh: "资格审核"},
+                     proposal: {es: "Propuesta", en: "Proposal", zh: "提案"},
+                     negotiation: {es: "Negociación", en: "Negotiation", zh: "谈判"},
+                     won: {es: "Ganada", en: "Won", zh: "赢单"},
+                     lost: {es: "Perdida", en: "Lost", zh: "丢单"},
+                     cancelled: {es: "Cancelada", en: "Cancelled", zh: "已取消"}}}
+      - {columna: probabilidad, expr: "t.probability", tipo: numero, unidad: "%", sensibilidad: interna,
+         etiqueta: {es: "Probabilidad", en: "Probability", zh: "概率"}}
+      - {columna: ingreso_esperado, expr: "t.expected_revenue", tipo: numero, unidad: moneda, sensibilidad: interna,
+         etiqueta: {es: "Ingreso esperado", en: "Expected revenue", zh: "预期收入"}}
+      - {columna: margen_esperado_pct, expr: "t.expected_margin_pct", tipo: numero, unidad: "%", sensibilidad: interna,
+         etiqueta: {es: "Margen esperado (%)", en: "Expected margin (%)", zh: "预期毛利率（%）"}}
+      - {columna: horas_esperadas, expr: "t.expected_hours", tipo: numero, unidad: h, sensibilidad: interna,
+         etiqueta: {es: "Horas esperadas", en: "Expected hours", zh: "预期工时"}}
+      - {columna: fecha_cierre_prevista, expr: "t.expected_close_date", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Cierre previsto", en: "Expected close", zh: "预计成交日期"}}
+      - {columna: cliente_id, expr: "t.client_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Cliente", en: "Client", zh: "客户"}}
+      - {columna: proyecto_id, expr: "t.project_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Proyecto", en: "Project", zh: "项目"}}
+      - {columna: propietario_id, expr: "t.owner_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Comercial", en: "Owner", zh: "负责人"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Creada el", en: "Created at", zh: "创建时间"}}
+
+  - clave: clientes
+    tabla: clients
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_fecha: creado_en
+    etiqueta: {es: "Clientes", en: "Clients", zh: "客户"}
+    descripcion:
+      es: "Cada fila es un cliente (sin datos de contacto)."
+      en: "Each row is a client (no contact details)."
+      zh: "每一行是一个客户（不含联系方式）。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: nombre, expr: "t.name", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Nombre", en: "Name", zh: "名称"}}
+      - {columna: sector, expr: "t.industry", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Sector", en: "Industry", zh: "行业"}}
+      - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Estado", en: "Status", zh: "状态"}}
+      - {columna: gestor_id, expr: "t.account_manager_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Gestor de cuenta", en: "Account manager", zh: "客户经理"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Alta", en: "Created at", zh: "创建时间"}}
+
+  - clave: personas
+    tabla: users
+    filtro: "COALESCE(t.is_active, TRUE) = TRUE"
+    columna_usuario: id
+    etiqueta: {es: "Personas", en: "People", zh: "人员"}
+    descripcion:
+      es: "Cada fila es una persona de la empresa (sin correo ni teléfono)."
+      en: "Each row is a person of the company (no e-mail or phone)."
+      zh: "每一行是公司的一名人员（不含邮箱和电话）。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: nombre, expr: "t.full_name", tipo: texto, sensibilidad: personal,
+         etiqueta: {es: "Nombre", en: "Name", zh: "姓名"}}
+      - {columna: departamento, expr: "t.department", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Departamento", en: "Department", zh: "部门"}}
+      - {columna: equipo, expr: "t.team", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Equipo", en: "Team", zh: "团队"}}
+      - {columna: puesto, expr: "t.job_title", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Puesto", en: "Job title", zh: "职位"}}
+      - {columna: rol, expr: "t.role", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Rol", en: "Role", zh: "角色"}}
+      - {columna: estado, expr: "CAST(t.status AS VARCHAR(40))", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Estado", en: "Status", zh: "状态"}}
+      - {columna: capacidad_semanal, expr: "t.weekly_capacity_hours", tipo: numero, unidad: h, sensibilidad: interna,
+         etiqueta: {es: "Capacidad semanal", en: "Weekly capacity", zh: "每周产能"}}
+      - {columna: tarifa_coste, expr: "t.hourly_rate", tipo: numero, unidad: moneda_hora, sensibilidad: salarial,
+         etiqueta: {es: "Coste por hora", en: "Hourly cost", zh: "每小时成本"}}
+      - {columna: fecha_alta, expr: "t.hire_date", tipo: fecha, sensibilidad: personal,
+         etiqueta: {es: "Fecha de incorporación", en: "Hire date", zh: "入职日期"}}
+      - {columna: responsable_id, expr: "t.manager_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Responsable", en: "Manager", zh: "上级"}}
+
+# Relaciones n:1 (de la tabla que se mide a la que apunta). Salen de las claves ajenas de
+# los modelos; unir en la dirección contraria duplicaría filas y el compilador lo rechaza.
+relaciones:
+  - {origen: imputaciones, columna_origen: proyecto_id, destino: proyectos, columna_destino: id, admite_nulos: false}
+  - {origen: imputaciones, columna_origen: usuario_id, destino: personas, columna_destino: id, admite_nulos: false}
+  - {origen: imputaciones, columna_origen: tarea_id, destino: tareas, columna_destino: id, admite_nulos: true}
+  - {origen: tareas, columna_origen: proyecto_id, destino: proyectos, columna_destino: id, admite_nulos: false}
+  - {origen: tareas, columna_origen: asignado_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: proyectos, columna_origen: cliente_id, destino: clientes, columna_destino: id, admite_nulos: true}
+  - {origen: proyectos, columna_origen: responsable_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: tickets, columna_origen: cliente_id, destino: clientes, columna_destino: id, admite_nulos: true}
+  - {origen: tickets, columna_origen: proyecto_id, destino: proyectos, columna_destino: id, admite_nulos: true}
+  - {origen: tickets, columna_origen: asignado_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: oportunidades, columna_origen: cliente_id, destino: clientes, columna_destino: id, admite_nulos: true}
+  - {origen: oportunidades, columna_origen: propietario_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: clientes, columna_origen: gestor_id, destino: personas, columna_destino: id, admite_nulos: true}

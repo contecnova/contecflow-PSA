@@ -25,7 +25,10 @@ empresa. Grupos:
   cada una con su tarea), `cert_entidades` (empresas colaboradoras),
   `cert_auditores` (personas: dato personal, RGPD propio), `cert_accesos`
   (acceso temporal de solo lectura por enlace del portal) y
-  `cert_accesos_registro` (todo lo que consultan).
+  `cert_accesos_registro` (todo lo que consultan). **Desde la migración 225**
+  (30-11-2026, D2) auditorías, hallazgos, acciones, accesos y registro viven en
+  las tablas `aud_*` del módulo Auditorías con los mismos ids; aquí quedan como
+  subclases que solo ven las filas de Certificaciones (docs/AUDITORIAS.md §3).
 - **Ciclo de vida y obligaciones**: `cert_certificados` (como una licencia, con
   avisos), `cert_incidentes` (NIS2, relojes de 24 h / 72 h / 1 mes),
   `cert_comunicaciones` (registro de lo enviado a la autoridad),
@@ -35,9 +38,13 @@ empresa. Grupos:
 import uuid
 
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import synonym
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.auditorias import (
+    ORIGEN_CERTIFICACION, AudAcceso, AudAccesoRegistro, AudAccion, AudAuditoria, AudHallazgo,
+)
 
 
 def _id() -> str:
@@ -295,112 +302,36 @@ class CertAuditor(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
 
-class CertAcceso(Base):
+# Migración 225 (D2, docs/AUDITORIAS.md §3): auditorías, hallazgos, CAPA, accesos y su
+# registro viven ahora en las tablas `aud_*` del módulo Auditorías, con los mismos ids y
+# códigos. Estas clases son subclases de herencia de tabla única (discriminador `origen =
+# 'certificacion'`): solo ven las filas nacidas en Certificaciones y conservan los nombres
+# de atributo de siempre, así que el servicio y las rutas de Certificaciones no cambian.
+
+class CertAcceso(AudAcceso):
     """Acceso temporal de solo lectura de un auditor a un programa (enlace del portal)."""
-    __tablename__ = "cert_accesos"
-    __table_args__ = (Index("uq_cert_accesos_org_token", "organization_id", "token_hash", unique=True),)
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    auditor_id = Column(String(36), ForeignKey("cert_auditores.id", ondelete="CASCADE"), nullable=False, index=True)
-    programa_id = Column(String(36), ForeignKey("cert_programas.id", ondelete="CASCADE"), nullable=False, index=True)
-    token_hash = Column(String(64), nullable=False, index=True)
-    desde = Column(DateTime(timezone=True), nullable=False)
-    hasta = Column(DateTime(timezone=True), nullable=False)
-    revocado_en = Column(DateTime(timezone=True), nullable=True)
-    revocado_por = _usuario()
-    creado_por = _usuario()
-    ultimo_uso_en = Column(DateTime(timezone=True), nullable=True)
-    usos = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
+    programa_id = synonym("programa_cert_id")
 
 
-class CertAccesoRegistro(Base):
-    __tablename__ = "cert_accesos_registro"
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    acceso_id = Column(String(36), ForeignKey("cert_accesos.id", ondelete="CASCADE"), nullable=False, index=True)
-    recurso = Column(String(60), nullable=False)
-    detalle = Column(String(300), nullable=True)
-    ip = Column(String(64), nullable=True)
-    en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+class CertAccesoRegistro(AudAccesoRegistro):
+    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
 
 
-class CertAuditoria(Base):
-    __tablename__ = "cert_auditorias"
-    __table_args__ = (Index("uq_cert_auditorias_org_codigo", "organization_id", "codigo", unique=True),)
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    programa_id = Column(String(36), ForeignKey("cert_programas.id", ondelete="CASCADE"), nullable=False, index=True)
-    codigo = Column(String(30), nullable=False)                # AUD-0001
-    tipo = Column(String(25), nullable=False)
-    marco_id = Column(String(36), ForeignKey("cert_marcos.id", ondelete="SET NULL"), nullable=True)
-    estado = Column(String(15), nullable=False, default="planificada", index=True)
-    fecha_inicio = Column(Date, nullable=True)
-    fecha_fin = Column(Date, nullable=True)
-    entidad_id = Column(String(36), ForeignKey("cert_entidades.id", ondelete="SET NULL"), nullable=True)
-    auditor_id = Column(String(36), ForeignKey("cert_auditores.id", ondelete="SET NULL"), nullable=True)
-    responsable_id = _usuario()
-    plan = Column(Text, nullable=True)
-    agenda = Column(Text, nullable=True)                       # JSON [{fecha, hora, tema, asistentes}]
-    muestras = Column(Text, nullable=True)                     # JSON [{descripcion, control, entregada}]
-    resultado = Column(Text, nullable=True)
-    conclusion = Column(String(20), nullable=True)             # favorable | con_condiciones | desfavorable
-    creado_por = _usuario()
-    cerrada_en = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+class CertAuditoria(AudAuditoria):
+    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
+    programa_id = synonym("programa_cert_id")
+    auditor_id = synonym("auditor_externo_id")
 
 
-class CertHallazgo(Base):
-    __tablename__ = "cert_hallazgos"
-    __table_args__ = (Index("uq_cert_hallazgos_org_codigo", "organization_id", "codigo", unique=True),)
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    auditoria_id = Column(String(36), ForeignKey("cert_auditorias.id", ondelete="CASCADE"), nullable=False, index=True)
-    programa_id = Column(String(36), ForeignKey("cert_programas.id", ondelete="CASCADE"), nullable=False, index=True)
-    codigo = Column(String(30), nullable=False)                # HAL-0001
-    tipo = Column(String(15), nullable=False)                  # nc_mayor | nc_menor | observacion | oportunidad
-    control_id = Column(String(36), ForeignKey("cert_controles.id", ondelete="SET NULL"), nullable=True)
-    titulo = Column(String(300), nullable=False)
-    descripcion = Column(Text, nullable=True)
-    estado = Column(String(15), nullable=False, default="abierto", index=True)  # abierto | en_correccion | corregido | cerrado
-    fecha_limite = Column(Date, nullable=True)
-    corregido_por = _usuario()
-    corregido_en = Column(DateTime(timezone=True), nullable=True)
-    cerrado_por = _usuario()
-    cerrado_en = Column(DateTime(timezone=True), nullable=True)
-    creado_por = _usuario()
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+class CertHallazgo(AudHallazgo):
+    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
+    programa_id = synonym("programa_cert_id")
 
 
-class CertAccion(Base):
+class CertAccion(AudAccion):
     """Acción correctiva (CAPA): causa, plan, plazo, responsable, verificación de eficacia y cierre."""
-    __tablename__ = "cert_acciones"
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    hallazgo_id = Column(String(36), ForeignKey("cert_hallazgos.id", ondelete="CASCADE"), nullable=False, index=True)
-    analisis_causa = Column(Text, nullable=True)
-    plan = Column(Text, nullable=False)
-    responsable_id = _usuario()
-    fecha_limite = Column(Date, nullable=True)
-    estado = Column(String(15), nullable=False, default="abierta")  # abierta | en_curso | hecha | verificada | no_eficaz
-    task_id = Column(String(36), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)
-    project_id = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
-    hecho_por = _usuario()
-    hecho_en = Column(DateTime(timezone=True), nullable=True)
-    verificacion = Column(Text, nullable=True)
-    verificado_por = _usuario()
-    verificado_en = Column(DateTime(timezone=True), nullable=True)
-    aviso_vencida_en = Column(DateTime(timezone=True), nullable=True)
-    creado_por = _usuario()
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
 
 
 # ── Certificados, NIS2, proveedores críticos y paquetes ──────────────────────
@@ -507,13 +438,14 @@ class CertPaquete(Base):
     organization_id = _org()
     programa_id = Column(String(36), ForeignKey("cert_programas.id", ondelete="CASCADE"), nullable=False, index=True)
     generado_por = _usuario()
-    acceso_id = Column(String(36), ForeignKey("cert_accesos.id", ondelete="SET NULL"), nullable=True)
+    acceso_id = Column(String(36), ForeignKey("aud_accesos.id", ondelete="SET NULL"), nullable=True)  # 225
     sha256 = Column(String(64), nullable=False)
     resumen = Column(Text, nullable=True)                      # JSON
     generado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
-#: Orden de creación (padres antes); el borrado va al revés. Lo usa la migración 212.
+#: Las 21 tablas que creó la migración 212 (orden de creación; el borrado va al revés). Las 5 de
+#: `TABLAS_EN_AUDITORIAS` las migró la 225 a `aud_*` y ya no existen con este nombre.
 TABLAS = (
     "cert_marcos", "cert_controles", "cert_correspondencias", "cert_configuracion", "cert_programas",
     "cert_aplicabilidad", "cert_control_tareas", "cert_pruebas", "cert_evidencias", "cert_entidades",
@@ -521,3 +453,7 @@ TABLAS = (
     "cert_acciones", "cert_certificados", "cert_incidentes", "cert_comunicaciones", "cert_proveedores",
     "cert_paquetes",
 )
+
+#: Migración 225 (D2): pasaron a `aud_auditorias`, `aud_hallazgos`, `aud_acciones`, `aud_accesos` y
+#: `aud_accesos_registro` con los mismos ids (docs/AUDITORIAS.md §3).
+TABLAS_EN_AUDITORIAS = ("cert_accesos", "cert_accesos_registro", "cert_auditorias", "cert_hallazgos", "cert_acciones")

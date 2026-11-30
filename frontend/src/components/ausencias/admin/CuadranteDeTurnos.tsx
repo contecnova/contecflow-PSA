@@ -100,8 +100,8 @@ function Rejilla({ datos, ausencias }: { datos: Cuadrante; ausencias: Map<string
     window.addEventListener('mouseup', soltar)
     return () => window.removeEventListener('mouseup', soltar)
   })
-  if (!datos.personas.length) return <EmptyState svgIcon={<Users size={26} />} title={ta('sin_personas')} />
-  if (!datos.turnos.length) return <EmptyState svgIcon={<CalendarDays size={26} />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')} />
+  if (!datos.personas.length) return <EmptyState svgIcon={<Users />} title={ta('sin_personas')} />
+  if (!datos.turnos.length) return <EmptyState svgIcon={<CalendarDays />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')} />
 
   const nombreDePincel = (p: Pincel) => p.tipo === 'turno' ? (turnos.get(p.id)?.nombre ?? '') : ta(p.tipo === 'libre' ? 'libre' : 'quitar_cambio')
   const soltarEn = (e: DragEvent<HTMLButtonElement>, clave: string) => {
@@ -154,13 +154,13 @@ function Rejilla({ datos, ausencias }: { datos: Cuadrante; ausencias: Map<string
           const t = c?.turno_id ? turnos.get(c.turno_id) : undefined
           const detalle = textoDeCelda(p.id, p.nombre, d, c, t)
           const aus = ausencias.get(clave) ?? []
-          const marca = aus.some(a => a.completa) ? <UserX size={9} aria-hidden /> : aus.length ? <Clock size={9} aria-hidden /> : null
+          const marca = aus.some(a => a.completa) ? <UserX size={12} aria-hidden /> : aus.length ? <Clock size={12} aria-hidden /> : null
           return {
             color: t?.color, tono: t ? undefined : c ? 'neutral' : undefined,
             tentativa: c?.origen === 'cambio', marcada: seleccion.has(clave), detalle,
             contenido: (
               <>
-                {t ? t.nombre.slice(0, 1) : c ? (c.origen === 'festivo' ? <Star size={10} aria-hidden /> : <Moon size={10} aria-hidden />) : null}
+                {t ? t.nombre.slice(0, 1) : c ? (c.origen === 'festivo' ? <Star size={12} aria-hidden /> : <Moon size={12} aria-hidden />) : null}
                 {marca}
               </>
             ),

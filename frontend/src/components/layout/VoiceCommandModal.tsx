@@ -213,7 +213,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
             {traducir('voicecommandmodal.comando_de_voz')}
           </h3>
           <IconButton variante="caja" ariaLabel={traducir('common.close')} onClick={onClose}>
-            <X size={18} />
+            <X />
           </IconButton>
         </div>
 
@@ -228,7 +228,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
         {!audioBlob && !transcribeResult && (
           <div className="vocomo-box-3">
             <div className={`vocomo-row-4 voicecom-sx4 voice-command-modal-e1 ${recording ? 'voice-command-modal-m2' : 'voice-command-modal-m3'}`} style={{ '--voice-command-modal-border': `2px solid ${recording ? 'var(--danger)' : 'var(--accent)'}` } as CSSProperties}>
-              <Mic size={42} color={recording ? 'var(--danger)' : 'var(--accent)'} />
+              <Mic size={40} color={recording ? 'var(--danger)' : 'var(--accent)'} />
             </div>
             <div className="vocomo-box-4">
               {recording
@@ -256,7 +256,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
             <audio src={URL.createObjectURL(audioBlob)} controls aria-label={traducir('voicecommand.audio_grabado_2')}
               className="vocomo-box-7" />
             <div className="vocomo-row-3">
-              <Pulsable onClick={() => { setAudioBlob(null); chunksRef.current = [] }} disabled={isTranscribing} className="vocomo-box-8">
+              <Pulsable onClick={() => { setAudioBlob(null); chunksRef.current = [] }} disabled={isTranscribing} className="ds-card ds-card--inset vocomo-box-8">
                 {traducir('voicecommand.re_grabar')}
               </Pulsable>
               <Pulsable className={`vocomo-box-13 ${isTranscribing ? 'voice-command-modal-m4' : 'voice-command-modal-m5'}`} onClick={() => transcribe()} disabled={isTranscribing}>
@@ -273,7 +273,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
               <div className="vocomo-box-9">
                 {traducir('voicecommand.tu_comando')}
               </div>
-              <div className="vocomo-box-10">
+              <div className="ds-card ds-card--inset vocomo-box-10">
                 "{transcribeResult.whisper_transcript}"
               </div>
             </div>
@@ -282,7 +282,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
               <div className="vocomo-box-9">
                 {traducir('voicecommandmodal.interpretacion')}
               </div>
-              <div className="vocomo-box-11">
+              <div className="ds-card ds-card--compacto vocomo-box-11">
                 <div><strong>{traducir('voicecommand.intencion')}</strong> {transcribeResult.intent || traducir('voicecommand.intencion_desconocida')}</div>
                 <div className="vocomo-sp-1">{transcribeResult.action}</div>
               </div>
@@ -295,7 +295,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
                   <div className="vocomo-sp-1">{pendingLabel}</div>
                 </div>
                 <div className="u-actions-8">
-                  <Pulsable onClick={onClose} disabled={isConfirming} className="vocomo-box-8">
+                  <Pulsable onClick={onClose} disabled={isConfirming} className="ds-card ds-card--inset vocomo-box-8">
                     {traducir('voicecommand.cancelar')}
                   </Pulsable>
                   <Pulsable className={`vocomo-box-14 ${isConfirming ? 'voice-command-modal-m4' : 'voice-command-modal-m5'}`} onClick={() => confirm()} disabled={isConfirming}>

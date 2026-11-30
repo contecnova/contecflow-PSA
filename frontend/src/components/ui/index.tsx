@@ -12,10 +12,13 @@ import { CampoFecha } from './SelectorDeFecha'
 import { eventoDeCambio } from './DateInput'
 import StatusBadge, { type StatusBadgeKind } from './StatusBadge'
 import { Tabla } from './Tabla'
+import { useTamanoDeBoton, ZonaDeBotones } from './tamanoDeBoton'
 
 // 23-11-2026: `Confirm` retirado; la única confirmación es `context/ConfirmContext` (confirmar/openConfirmGlobal).
 export { default as EstadoDeError } from './EstadoDeError'
 export type { EstadoDeErrorProps } from './EstadoDeError'
+export { default as Aviso } from './Aviso'
+export type { AvisoProps, TonoDeAviso } from './Aviso'
 export { default as IconButton } from './IconButton'
 // 24-11-2026 (chat del portal completo): selector de emoji y texto con enlaces seguros.
 export { SelectorDeEmoji, REACCIONES_RAPIDAS, EMOJIS_DEL_SELECTOR } from './SelectorDeEmoji'
@@ -38,6 +41,11 @@ export { default as StatusBadge } from './StatusBadge'
 export type { StatusBadgeKind, StatusBadgeProps } from './StatusBadge'
 // Migración al kit, fase 1 (16-11-2026): tabla común, casillas y controles.
 export { Tabla, TablaSimple, CeldaEditable, EditorTexto, EditorLista, EditorFecha } from './Tabla'
+// 24-11-2026 (paso 4): tamaño de botón por zona (GUIA §8.1).
+export { ZonaDeBotones, useTamanoDeBoton } from './tamanoDeBoton'
+export { default as EnlaceBoton } from './EnlaceBoton'
+export type { EnlaceBotonProps } from './EnlaceBoton'
+export type { TamanoDeBoton } from './tamanoDeBoton'
 export type { TablaProps, TablaSimpleProps, ColumnaTabla, EdicionDeCelda, OrdenDeTabla, ClaveDeFila, DensidadDeTabla, VacioDeTabla, CerrarEditor } from './Tabla'
 export { SelectRico } from './SelectRico'
 export type { SelectRicoProps, OpcionRica } from './SelectRico'
@@ -211,10 +219,17 @@ interface CardProps {
   accent?: boolean
   /** Si se pasa, la tarjeta pasa a ser pulsable **y navegable con teclado**. */
   onClick?: (e: React.MouseEvent | React.KeyboardEvent) => void
+  /** Relleno (24-11-2026, paso 2 de estabilidad de diseño): `normal` (`--card-pad`, 20 px), `compacto`
+   *  (`--card-pad-compacto`, 12 × 16 px: filas, avisos, cifras pequeñas) o `plano` (sin relleno: lista o tabla
+   *  dentro). Nunca un relleno propio en la clase de la pantalla. */
+  tamano?: 'normal' | 'compacto' | 'plano'
+  /** Dentro de otra tarjeta o panel: fondo `surface-3` y radio de campo. */
+  inset?: boolean
 }
 
-export function Card({ children, className, style, accent = false, onClick = undefined }: CardProps) {
-  const cls = `ui-card${accent ? ' ui-card--accent' : ''}${onClick ? ' ui-card--click' : ''}${className ? ` ${className}` : ''}`
+/** Tarjeta del kit: `.ds-card` (fondo, borde, radio, relleno por tamaño y columna con `--card-gap` entre hijos). */
+export function Card({ children, className, style, accent = false, onClick = undefined, tamano = 'normal', inset = false }: CardProps) {
+  const cls = `ui-card ds-card${tamano !== 'normal' ? ` ds-card--${tamano}` : ''}${inset ? ' ds-card--inset' : ''}${accent ? ' ds-card--accent ui-card--accent' : ''}${onClick ? ' ds-card--clickable ui-card--click' : ''}${className ? ` ${className}` : ''}`
   if (onClick) {
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -247,6 +262,8 @@ interface KpiCardProps {
   onClick?: () => void
   /** Nombre accesible del botón cuando hay `onClick`. */
   ariaLabel?: string
+  /** De dónde sale la cifra (catálogo del motor o dato del panel, `OrigenDeLaCifra` de DashKit). */
+  origen?: React.ReactNode
 }
 
 /**
@@ -259,7 +276,7 @@ interface KpiCardProps {
  * `danger` y `warning` sólo colorean la cifra: la tarjeta no lleva borde ni
  * fondo de color (eran las variantes que hacían cada pantalla distinta).
  */
-export function KpiCard({ icon, label, value, sub, accent, danger, warning, trend, onClick, ariaLabel }: KpiCardProps) {
+export function KpiCard({ icon, label, value, sub, accent, danger, warning, trend, onClick, ariaLabel, origen }: KpiCardProps) {
   const valueColor = danger ? 'var(--danger)' : warning ? 'var(--warning)' : accent ? 'var(--accent)' : 'var(--text-1)'
   const trendColor = (trend ?? 0) > 0 ? 'var(--success)' : (trend ?? 0) < 0 ? 'var(--danger)' : 'var(--text-3)'
   const icono = icon && typeof icon !== 'string' && typeof icon !== 'number' ? icon : null
@@ -283,6 +300,7 @@ export function KpiCard({ icon, label, value, sub, accent, danger, warning, tren
       </div>
       <div className="ds-eyebrow">{label}</div>
       {sub && <div className="ui-kpi__sub">{sub}</div>}
+      {origen && <div className="ui-kpi__origen">{origen}</div>}
     </Raiz>
   )
 }
@@ -296,6 +314,9 @@ interface ButtonProps {
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void
   /** `link`: boton con aspecto de enlace (texto en acento, sin caja). */
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'subtle' | 'link'
+  /** Tamaño por contexto (24-11-2026, paso 4; GUIA §8.1): sin `size`, el de la zona
+   *  (`sm` en cabeceras de sección y filas de tabla; `md` en el resto). Un `size` explícito es una
+   *  excepción. `xs` está retirado: se pinta como `sm` (una sola altura compacta, la de IconButton). */
   size?: 'xs' | 'sm' | 'md' | 'lg'
   disabled?: boolean
   /** Deshabilita ademas de mostrar el spinner: un boton cargando no se pulsa. */
@@ -313,11 +334,14 @@ interface ButtonProps {
   [atributoData: `data-${string}`]: string | undefined
 }
 
-export function Button({ children, onClick, variant = 'primary', size = 'md', disabled = false, loading = false, icon = null, className, style, type = 'button', title = undefined, ...resto }: ButtonProps) {
+export function Button({ children, onClick, variant = 'primary', size, disabled = false, loading = false, icon = null, className, style, type = 'button', title = undefined, ...resto }: ButtonProps) {
   // 16-11-2026: `subtle` (azul claro) ya no es una variante del estándar; se
   // pinta como `secondary`. Las variantes son primary/secondary/ghost/danger.
   const v = variant === 'subtle' ? 'secondary' : ['primary', 'secondary', 'danger', 'ghost', 'link'].includes(variant) ? variant : 'primary'
-  const sz = ['xs', 'sm', 'md', 'lg'].includes(size) ? size : 'md'
+  // 24-11-2026 (paso 4): el tamaño lo da la zona (ZonaDeBotones) si no se pasa; `xs` → `sm`.
+  const tamanoDeZona = useTamanoDeBoton()
+  const pedido = size ?? tamanoDeZona ?? 'md'
+  const sz = pedido === 'xs' ? 'sm' : ['sm', 'md', 'lg'].includes(pedido) ? pedido : 'md'
   const isDisabled = disabled || loading
   // 16-11-2026 (pasada de diseño): red de seguridad para textos heredados. Un
   // "+ Nuevo…" pasa a icono Plus + "Nuevo…" y los emojis del texto se quitan
@@ -329,13 +353,13 @@ export function Button({ children, onClick, variant = 'primary', size = 'md', di
     const conMas = /^\+\s*/.exec(texto as string)
     if (conMas) {
       texto = (texto as string).slice(conMas[0].length)
-      if (!iconoFinal) iconoFinal = <Plus size={14} aria-hidden />
+      if (!iconoFinal) iconoFinal = <Plus aria-hidden />
     }
   } else if (Array.isArray(texto) && typeof texto[0] === 'string' && /^\s*\+/.test(texto[0])) {
     // `+ {t('…')}` llega como ['+ ', '…']
     const resto = texto[0].replace(/^\s*\+\s*/, '')
     texto = <>{resto}{React.Children.toArray(texto.slice(1))}</>
-    if (!iconoFinal) iconoFinal = <Plus size={14} aria-hidden />
+    if (!iconoFinal) iconoFinal = <Plus aria-hidden />
   }
 
   return (
@@ -692,6 +716,28 @@ export function Spinner({ size = 22, color = 'var(--accent)', label }: SpinnerPr
   )
 }
 
+// ── Cargando ──────────────────────────────────────────────────────────────────
+interface CargandoProps {
+  /** Texto debajo del spinner («Cargando facturas…»); también es su nombre accesible. */
+  texto?: string
+  /** Dentro de una tarjeta, sección o lista pequeña: menos aire (`--space-4`). */
+  compacto?: boolean
+}
+
+/** Bloque de carga estándar (29-11-2026, paso 6 de estabilidad de diseño): el `Spinner` de 22 px
+ *  centrado, con texto opcional debajo, y el mismo aire que `EmptyState` (`--space-12`; compacto
+ *  `--space-4`). Sustituye a los «Cargando…» escritos a mano y a las cajas propias alrededor del
+ *  spinner (`*-loading`, `*-cargando`, 60 px de relleno…). Para listas y tablas largas, los
+ *  esqueletos (`SkeletonRows`, `SkeletonTable`). */
+export function Cargando({ texto, compacto = false }: CargandoProps) {
+  return (
+    <div className={`ds-cargando${compacto ? ' ds-cargando--compacto' : ''}`}>
+      <Spinner label={texto} />
+      {texto && <span className="ds-cargando__texto" aria-hidden="true">{texto}</span>}
+    </div>
+  )
+}
+
 // ── Empty state ───────────────────────────────────────────────────────────────
 // ── Iconos de los estados vacíos ─────────────────────────────────────────────
 // 16-11-2026 (pasada de diseño): los vacíos se pintan SIEMPRE con un icono
@@ -731,7 +777,7 @@ function iconoDeVacio(icon: React.ReactNode): React.ReactNode {
 }
 
 interface EmptyStateProps {
-  /** Un icono lucide (`<Folder size={28} />`) o una clave de `EMPTY_ICONS`.
+  /** Un icono lucide sin `size` (`<Folder />`; el kit lo pinta a 28 px) o una clave de `EMPTY_ICONS`.
    *  Los emojis/textos ya no se pintan: salen como el icono neutro. */
   icon?: React.ReactNode
   /** Un SVG explicito, que gana sobre `icon`. */
@@ -742,21 +788,27 @@ interface EmptyStateProps {
   action?: React.ReactNode
   ctaLabel?: React.ReactNode
   onCta?: () => void
+  /** Vacío de una lista o panel dentro de una tarjeta, sección o pestaña: menos aire
+   *  (`--space-5` arriba y abajo en vez de `--space-12`). El icono sigue a 28 px. (29-11-2026, paso 6) */
+  compacto?: boolean
 }
 
-export function EmptyState({ icon = null, svgIcon = null, title = '', description = '', action = null, ctaLabel = '', onCta = undefined }: EmptyStateProps) {
+export function EmptyState({ icon = null, svgIcon = null, title = '', description = '', action = null, ctaLabel = '', onCta = undefined, compacto = false }: EmptyStateProps) {
   const resolvedIcon = svgIcon || iconoDeVacio(icon)
 
   return (
-    <div className="empty-state">
+    <div className={compacto ? 'empty-state empty-state--compacto' : 'empty-state'}>
       <div className="empty-state-icon" aria-hidden>{resolvedIcon}</div>
       <div className="empty-state-title">{title}</div>
       {description && <div className="empty-state-desc">{description}</div>}
       {(action || (ctaLabel && onCta)) && (
         <div className="uiinde-sp-1">
-          {action || (
-            <Button icon={<Plus size={15} aria-hidden />} onClick={onCta}>{ctaLabel}</Button>
-          )}
+          {/* El estado vacío siempre con botones md, aunque esté dentro de una fila o sección (paso 4). */}
+          <ZonaDeBotones tamano={null}>
+            {action || (
+              <Button icon={<Plus aria-hidden />} onClick={onCta}>{ctaLabel}</Button>
+            )}
+          </ZonaDeBotones>
         </div>
       )}
     </div>
@@ -766,8 +818,15 @@ export function EmptyState({ icon = null, svgIcon = null, title = '', descriptio
 // ── Modal ─────────────────────────────────────────────────────────────────────
 /** Los anchos con nombre. `size` gana sobre el defecto y pierde contra un
  *  `width` explicito, que es el orden que uno espera: lo mas concreto manda. */
-const ANCHOS_DE_MODAL: Record<'sm' | 'md' | 'lg' | 'xl', number> = {
-  sm: 400, md: 520, lg: 760, xl: 1040,
+const ANCHOS_DE_MODAL: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+  sm: 'var(--ancho-modal-sm)', md: 'var(--ancho-modal-md)', lg: 'var(--ancho-modal-lg)', xl: 'var(--ancho-modal-xl)',
+}
+
+/** Pie de un diálogo (24-11-2026, paso 3): los botones siempre en el mismo sitio y
+ *  orden, el secundario («Cancelar») a la izquierda del principal y todo a la
+ *  derecha. Se pasa como `footer` de Modal/PortalModal o va al final del contenido. */
+export function PieDeModal({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={`modal-pie${className ? ` ${className}` : ''}`}>{children}</div>
 }
 
 interface ModalProps {
@@ -775,7 +834,8 @@ interface ModalProps {
   onClose: () => void
   title?: React.ReactNode
   children?: React.ReactNode
-  /** Ancho maximo en pixeles, o cualquier medida CSS. Gana sobre `size`. */
+  /** OBSOLETO (24-11-2026, paso 3): usa `size`. Los anchos sueltos se fueron (17
+   *  distintos); el vigilante `modales` impide meter uno nuevo. Gana sobre `size`. */
   width?: number | string
   /** Ancho con nombre. Auditoria 2026-09: ocho llamadas ya lo pasaban y el
    *  componente **no tenia esta prop**, asi que React la descartaba sin avisar
@@ -783,6 +843,8 @@ interface ModalProps {
    *  props del kit; antes no habia nada que pudiera destaparlo. */
   size?: 'sm' | 'md' | 'lg' | 'xl'
   subtitle?: React.ReactNode
+  /** Botones del pie (`Cancelar` + principal): los pinta `PieDeModal`, siempre igual. */
+  footer?: React.ReactNode
   /** 23-11-2026: false en modales de solo lectura o de confirmacion (no
    *  preguntan por cambios sin guardar al cerrar). Por defecto, true. */
   avisarSinGuardar?: boolean
@@ -791,7 +853,7 @@ interface ModalProps {
   cambiosSinGuardar?: boolean
 }
 
-export function Modal({ open, onClose, title, children, width, size, subtitle, avisarSinGuardar = true, cambiosSinGuardar }: ModalProps) {
+export function Modal({ open, onClose, title, children, width, size, subtitle, footer, avisarSinGuardar = true, cambiosSinGuardar }: ModalProps) {
   const t = useTextoUi()
   const anchoFinal = width ?? ANCHOS_DE_MODAL[size ?? 'md']
   // Trampa de foco, Esc, devolucion del foco y aviso de cambios sin guardar
@@ -824,7 +886,10 @@ export function Modal({ open, onClose, title, children, width, size, subtitle, a
             className="uiinde-row-4"
           ><X size={14} aria-hidden="true" /></button>
         </div>
-        <SinGuardarContext.Provider value={sinGuardar}>{children}</SinGuardarContext.Provider>
+        {/* Un diálogo vuelve al tamaño de botón por defecto (md) aunque se abra desde una fila o sección (paso 4). */}
+        <ZonaDeBotones tamano={null}>
+          <SinGuardarContext.Provider value={sinGuardar}>{children}{footer && <PieDeModal>{footer}</PieDeModal>}</SinGuardarContext.Provider>
+        </ZonaDeBotones>
       </div>
     </div>
   )

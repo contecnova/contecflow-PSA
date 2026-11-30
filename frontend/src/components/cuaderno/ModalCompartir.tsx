@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect } from '../ui'
+import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -95,7 +95,7 @@ export default function ModalCompartir({ cuaderno, seccionId, permitido, onClose
             onChange={v => agentes.mutate(v)} label={t('cuaderno.agentes_compartir')} ayuda={t('cuaderno.agentes_ayuda')} />
         )}
         <h3 className="ds-eyebrow">{t('cuaderno.compartido_con')}</h3>
-        {isLoading ? <Spinner /> : lista.length === 0 ? <p className="cdn-ayuda">{t('cuaderno.sin_compartir')}</p> : (
+        {isLoading ? <Spinner /> : lista.length === 0 ? <EmptyState compacto title={t('cuaderno.sin_compartir')} /> : (
           <ul className="cdn-lista">
             {lista.map(s => (
               <li key={s.id} className="cdn-lista__fila">

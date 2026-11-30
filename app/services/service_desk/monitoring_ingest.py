@@ -63,7 +63,12 @@ def organizacion_del_token(db: Session, token: Optional[str]) -> Optional[str]:
         filas = db.query(IntegrationCredential).filter(
             IntegrationCredential.provider == "monitoring", IntegrationCredential.key == "ingest_token").all()
     for fila in filas:
-        valor = _resolve_value(fila, campo)
+        # 29-11-2026 (revisión multitenant): solo el valor de la PROPIA fila.
+        # `_resolve_value` cae al token del entorno cuando la fila está vacía: el
+        # token global autenticaba como la empresa B si B tenía la fila sin valor. El
+        # del entorno solo vale en la fila global (y esa exige una sola empresa).
+        propio = bool(fila.value_encrypted or fila.value)
+        valor = _resolve_value(fila, campo) if (propio or fila.organization_id is None) else None
         if valor and hmac.compare_digest(str(valor), token):
             return _empresa_de_la_alerta(db, fila.organization_id)
     raise error(403, "token_no_valido", detail="Token de monitorización inválido")

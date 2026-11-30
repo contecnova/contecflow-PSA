@@ -373,6 +373,34 @@ def desde_plantilla(payload: DesdePlantillaIn, request: Request, db: Session = D
     return _ok(generacion.generar(db, current_user, _d(payload), idioma=idioma_de_peticion(request)))
 
 
+# Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026). Antes de /programas/{id}.
+@router.get("/programas/contecflow", summary="¿Existe el programa «contecflow como proveedor»? y tabla de carencias")
+def estado_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(VER))):
+    from app.services.certificaciones import contecflow_proveedor
+    return _ok(contecflow_proveedor.estado(db, current_user))
+
+
+@router.post("/programas/contecflow", summary="Crear o completar el programa «contecflow como proveedor» (idempotente)")
+def crear_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(GESTIONAR))):
+    from app.services.certificaciones import contecflow_proveedor
+    return _ok(contecflow_proveedor.crear(db, current_user))
+
+
+class AvisoSeguridadIn(BaseModel):
+    titulo: str = Field(..., min_length=1, max_length=200)
+    gravedad: str = Field("media", pattern="^(baja|media|alta|critica)$")
+    descripcion: Optional[str] = Field(None, max_length=4000)
+    version_corregida: Optional[str] = Field(None, max_length=40)
+    referencia: Optional[str] = Field(None, max_length=60)
+
+
+@router.post("/contecflow/avisos-seguridad", summary="Aviso de seguridad a los administradores de todas las empresas (superadmin)")
+def aviso_seguridad(payload: AvisoSeguridadIn, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad(ADMINISTRAR))):
+    from app.services.certificaciones import contecflow_proveedor
+    return _ok(contecflow_proveedor.avisar_vulnerabilidad(db, current_user, payload.model_dump()))
+
+
 @router.get("/programas/{programa_id}", summary="Un programa")
 def ver_programa(programa_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
     from app.models.certificaciones import CertPrograma

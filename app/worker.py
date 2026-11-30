@@ -77,7 +77,8 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.generate_retainer_invoices",
         "schedule": crontab(hour=7, minute=0),
     },
-    # Scheduled reports — check every hour
+    # Informes programados — cada hora. F5 del motor analítico (29-11-2026): es el ÚNICO motor de
+    # envíos programados; también despacha las entregas de BI (antes `bi-scheduled-delivery`, :45).
     "run-scheduled-reports": {
         "task": "app.worker.run_scheduled_reports",
         "schedule": crontab(minute=0),  # every hour at :00
@@ -126,10 +127,13 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.semantic_reentrenar",
         "schedule": crontab(minute=23),
     },
-    # OLAP nightly ETL — incremental load PostgreSQL → DuckDB every night at 01:00
-    "olap-nightly-etl": {
-        "task": "app.worker.olap_nightly_etl",
-        "schedule": crontab(hour=1, minute=0),
+    # (29-11-2026, F4 del motor analítico) Retirado `olap-nightly-etl`: el almacén OLAP
+    # compartido entre empresas ya no existe; lo sustituye la carga por empresa de abajo.
+    # Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §6): carga incremental del almacén
+    # DuckDB de cada empresa (fichero por empresa); completa cuando toca (ANALITICA_CARGA_COMPLETA_HORAS).
+    "analitica-carga-almacen": {
+        "task": "app.worker.analitica_cargar_almacenes",
+        "schedule": crontab(minute=7),
     },
     # ── Fase 1 ITSM tasks ──────────────────────────────────────────────────────
     # SLA: estado, avisos y escalado — cada 5 minutos. Con 15, un P1 de una
@@ -162,6 +166,12 @@ celery_app.conf.beat_schedule = {
     "bpmn-timers": {
         "task": "app.worker.bpmn_vencer_temporizadores",
         "schedule": crontab(minute="*"),
+    },
+    # BPM (migración 227): reconciliación diaria de los flujos de los editores con sus procesos
+    # (lo que el enganche tras confirmar no ve: UPDATE masivos, SQL a mano, restauraciones).
+    "bpm-flujos-reconciliar": {
+        "task": "app.worker.bpm_flujos_reconciliar",
+        "schedule": crontab(hour=3, minute=40),
     },
     # Problem auto-detection — every hour at :05
     "problem-auto-detect": {
@@ -215,11 +225,6 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=6, minute=0, day_of_week=1),
     },
     # ── BI Phase 2 tasks ──────────────────────────────────────────────────────
-    # BI scheduled delivery — check every hour at :45
-    "bi-scheduled-delivery": {
-        "task": "app.worker.bi_scheduled_delivery_run",
-        "schedule": crontab(minute=45),
-    },
     # BI KPI snapshot push via Redis — every 5 minutes
     "bi-kpi-push": {
         "task": "app.worker.bi_kpi_push",
@@ -268,16 +273,24 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.alm_altas_y_bajas",
         "schedule": crontab(hour=6, minute=50),
     },
-    # Registro de llamadas de los conectores contecmind/contecintelligence (revisión 2026-11).
-    "purgar-registro-de-conectores": {
-        "task": "app.worker.purgar_registro_de_conectores",
-        "schedule": crontab(hour=3, minute=5),
-    },
     # Traduccion en tiempo real (16-11-2026): borra la cache sin usar mas de
     # TRANSLATION_CACHE_RETENTION_DAYS (por empresa; 0: nunca).
     "purgar-cache-de-traducciones": {
         "task": "app.worker.purgar_cache_de_traducciones",
         "schedule": crontab(hour=3, minute=25),
+    },
+    # Cierres multitenant (29-11-2026): tokens de BI embebido, enlaces públicos de estado
+    # y códigos de verificación caducados hace más de 30 días (por empresa).
+    "purgar-caducados-de-seguridad": {
+        "task": "app.worker.purgar_caducados_de_seguridad",
+        "schedule": crontab(hour=3, minute=45),
+    },
+    # Superadmin (30-11-2026, multitenant.md §5.1): vuelca en la auditoría de cada empresa las
+    # franjas cerradas del registro agregado de lecturas, cierra los accesos caducados y purga
+    # los cerrados antiguos (por empresa).
+    "volcar-lecturas-de-superadmin": {
+        "task": "app.worker.volcar_lecturas_de_superadmin",
+        "schedule": crontab(minute="*/15"),
     },
     # Resumen diario de avisos: corre cada hora; cada usuario lo recibe una vez
     # al día a partir de NOTIFICATIONS_DIGEST_HOUR en su zona (revisión 2026-11).
@@ -372,6 +385,30 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.cert_nis2_relojes",
         "schedule": crontab(minute="*/15"),
     },
+    # Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md §7): disposición al fin de la retención
+    # (por tipo y carpeta), purga de la papelera y revisión periódica; todo respeta el bloqueo legal.
+    "documentos-disposicion": {
+        "task": "app.worker.documentos_disposicion",
+        "schedule": crontab(hour=2, minute=45),
+    },
+    "documentos-purgar-papelera": {
+        "task": "app.worker.documentos_purgar_papelera",
+        "schedule": crontab(hour=3, minute=15),
+    },
+    "documentos-revision-periodica": {
+        "task": "app.worker.documentos_revision_periodica",
+        "schedule": crontab(hour=7, minute=25),
+    },
+    # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §16): lo pendiente y lo fallido por lotes
+    # (también la primera indexación de los documentos existentes) y la salud diaria del índice.
+    "conocimiento-reintentar": {
+        "task": "app.worker.conocimiento_reintentar",
+        "schedule": crontab(minute="*/15"),
+    },
+    "conocimiento-salud": {
+        "task": "app.worker.conocimiento_salud",
+        "schedule": crontab(hour=4, minute=40),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -414,13 +451,10 @@ import app.services.proveedores.asignabilidad  # noqa: F401,E402  (quien recibe 
 #: Mantenimiento de plataforma: no hay una organizacion a la que pertenezca.
 TAREAS_GLOBALES = {
     "app.worker.run_scheduled_rotation": "rota el material de claves de la plataforma",
-    "app.worker.olap_nightly_etl": "reconstruye el almacen OLAP de todas las organizaciones "
-                                   "(cada hecho lleva su organizacion como dimension)",
     "app.worker.sincronizar_conectores_etl": "solo reparte: lee los pares (organizacion, conector) "
                                              "activos y encola `sync_connector_data` con su organizacion",
     "app.worker.purgar_empresas_caducadas": "borra organizaciones enteras cuya baja vencio",
     "app.worker.actualizar_tipos_de_cambio": "tipos del BCE: filas globales (sin organizacion) que ven todas",
-    "app.worker.purgar_registro_de_conectores": "retencion tecnica del registro de llamadas, por antiguedad",
 }
 
 #: El contexto lo da el argumento de la tarea.
@@ -493,6 +527,11 @@ def sync_connector_data(connector_id: str, org_id: str | None = None):
     from app.services import bi_etl_service
     from app.services.service_desk.ticket_events import como_organizacion
 
+    # 29-11-2026 (revisión multitenant): un conector siempre es de una empresa. Sin
+    # ella, `como_organizacion(None)` no fijaba nada y la tarea corría sin filtro.
+    if not org_id:
+        _worker_logger.warning("Conector %s sin organización: no se sincroniza", connector_id)
+        return {"connector_id": connector_id, "org_id": None, "ok": False, "error": "sin_organizacion"}
     with worker_db_session() as db, como_organizacion(db, org_id):
         try:
             r = bi_etl_service.sincronizar(db, org_id, connector_id)
@@ -563,9 +602,9 @@ def generate_retainer_invoices():
 
 @celery_app.task(name="app.worker.run_scheduled_reports")
 def run_scheduled_reports():
-    """Informes programados vencidos. Cada hora."""
-    from app.services.scheduled_reports import ejecutar_informes_vencidos
-    return _por_organizacion("run_scheduled_reports", lambda db, org: ejecutar_informes_vencidos(db))
+    """Informes programados vencidos (los de la tabla y las entregas de BI). Cada hora."""
+    from app.services.scheduled_reports import ejecutar_programados_vencidos
+    return _por_organizacion("run_scheduled_reports", lambda db, org: ejecutar_programados_vencidos(db))
 
 
 @celery_app.task(name="app.worker.jira_periodic_sync")
@@ -740,9 +779,9 @@ def compliance_check():
 
 @celery_app.task(name="app.worker.bi_scheduled_delivery_run")
 def bi_scheduled_delivery_run():
-    """Entregas programadas de BI vencidas (Slack / Teams / correo / PDF / Excel)."""
-    from app.services.bi_report_delivery_service import run_due_deliveries
-    return _por_organizacion("bi_scheduled_delivery_run", lambda db, org: run_due_deliveries(db))
+    """[Retirada en F5, alias UNA versión] Ya no tiene entrada en el beat: `run_scheduled_reports` despacha
+    las entregas de BI. Se conserva por si quedan mensajes en cola con este nombre."""
+    return run_scheduled_reports()
 
 
 @celery_app.task(name="app.worker.bi_kpi_push")
@@ -853,6 +892,13 @@ def bpmn_vencer_temporizadores():
     return _en_sesion(vencer_temporizadores)
 
 
+@celery_app.task(name="app.worker.bpm_flujos_reconciliar")
+def bpm_flujos_reconciliar():
+    """Flujos de los editores en el BPM: crea, versiona o archiva lo que cambió (huella; docs/BPM.md §12)."""
+    from app.services.bpm.flujos import sincronizar_empresa
+    return _por_organizacion("bpm_flujos_reconciliar", sincronizar_empresa)
+
+
 @celery_app.task(name="app.worker.kb_pasada_de_calidad")
 def kb_pasada_de_calidad():
     """Avisa de articulos sin revisar y de pares que se contradicen."""
@@ -870,11 +916,11 @@ def run_scheduled_rotation():
     return {"ok": True}
 
 
-@celery_app.task(name="app.worker.olap_nightly_etl")
-def olap_nightly_etl():
-    """ETL nocturno PostgreSQL -> DuckDB (01:00). Ultimos 2 dias de imputaciones y dimensiones."""
-    from app.services.olap.etl import run_full_etl
-    return _en_sesion(run_full_etl)
+@celery_app.task(name="app.worker.analitica_cargar_almacenes")
+def analitica_cargar_almacenes():
+    """Motor analítico: carga (incremental o completa) del almacén DuckDB de cada empresa."""
+    from app.services.analitica.motor.almacen import cargar_todas
+    return _en_sesion(cargar_todas)
 
 
 @celery_app.task(name="app.worker.sincronizar_conectores_etl")
@@ -912,15 +958,6 @@ def actualizar_tipos_de_cambio():
         return resultado
 
 
-@celery_app.task(name="app.worker.purgar_registro_de_conectores")
-def purgar_registro_de_conectores():
-    """Borra las llamadas a los conectores más antiguas que CONECTOR_LOG_RETENTION_DAYS."""
-    from app.services.conectores.estado import purgar
-    borradas = _en_sesion(purgar)
-    _worker_logger.info("conectores: %s llamadas antiguas borradas", borradas)
-    return {"borradas": borradas}
-
-
 @celery_app.task(name="app.worker.purgar_cache_de_traducciones")
 def purgar_cache_de_traducciones():
     """Borra las traducciones en cache sin usar mas de TRANSLATION_CACHE_RETENTION_DAYS, empresa a empresa."""
@@ -929,6 +966,20 @@ def purgar_cache_de_traducciones():
     _worker_logger.info("traduccion: %s entradas de cache borradas",
                         sum((resultado.get("por_organizacion") or {}).values()))
     return resultado
+
+
+@celery_app.task(name="app.worker.purgar_caducados_de_seguridad")
+def purgar_caducados_de_seguridad():
+    """Borra tokens de BI embebido, enlaces de estado y códigos caducados hace más de 30 días, empresa a empresa."""
+    from app.services.caducados_de_seguridad import purgar
+    return _por_organizacion("purgar_caducados_de_seguridad", purgar)
+
+
+@celery_app.task(name="app.worker.volcar_lecturas_de_superadmin")
+def volcar_lecturas_de_superadmin():
+    """Registro agregado de lecturas del superadmin y accesos caducados, empresa a empresa."""
+    from app.services.lecturas_de_superadmin import tarea_por_empresa
+    return _por_organizacion("volcar_lecturas_de_superadmin", tarea_por_empresa)
 
 
 @celery_app.task(name="app.worker.reuniones_sondeo")
@@ -999,3 +1050,48 @@ def cert_nis2_relojes():
     """Certificaciones (migración 212): avisos de los relojes NIS2 (24 h, 72 h, 1 mes), una vez cada uno."""
     from app.services.certificaciones.trabajos import relojes_nis2
     return _por_organizacion("cert_nis2_relojes", relojes_nis2)
+
+
+# ── Gestor documental F1 (30-11-2026, migración 222, docs/DOCUMENTOS.md §7) ──
+
+@celery_app.task(name="app.worker.documentos_disposicion")
+def documentos_disposicion():
+    """Documentos: retención vencida (tipo y carpeta) → papelera, decisión pendiente o conservar; respeta el bloqueo legal."""
+    from app.services.documentos.trabajos import disposicion
+    return _por_organizacion("documentos_disposicion", disposicion)
+
+
+@celery_app.task(name="app.worker.documentos_purgar_papelera")
+def documentos_purgar_papelera():
+    """Documentos: purga lo que lleva más de DOCUMENTOS_PAPELERA_DIAS en la papelera (salvo bloqueo legal)."""
+    from app.services.documentos.trabajos import purgar_papelera
+    return _por_organizacion("documentos_purgar_papelera", purgar_papelera)
+
+
+@celery_app.task(name="app.worker.documentos_revision_periodica")
+def documentos_revision_periodica():
+    """Documentos: avisa al autor de los vigentes con la revisión periódica vencida (una vez por plazo)."""
+    from app.services.documentos.trabajos import revision_periodica
+    return _por_organizacion("documentos_revision_periodica", revision_periodica)
+
+
+# ── Índice de conocimiento F2 (30-11-2026, migración 224, docs/DOCUMENTOS.md §16) ──
+
+@celery_app.task(name="app.worker.conocimiento_reintentar")
+def conocimiento_reintentar():
+    """Índice de documentos: indexa lo pendiente (nuevo o marcado) y reintenta lo fallido, por lotes y por empresa."""
+    from app.services.conocimiento.indice import reintentar
+    return _por_organizacion("conocimiento_reintentar", reintentar)
+
+
+@celery_app.task(name="app.worker.conocimiento_salud")
+def conocimiento_salud():
+    """Índice de documentos: fuentes sin fragmentos, fragmentos huérfanos y vectores de otro modelo → a reindexar."""
+    from app.services.conocimiento.salud import revisar
+    return _por_organizacion("conocimiento_salud", revisar)
+
+
+# El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).
+from app.services.conocimiento import eventos as _eventos_del_indice  # noqa: E402
+
+_eventos_del_indice.registrar()

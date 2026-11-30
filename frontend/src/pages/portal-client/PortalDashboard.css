@@ -2,18 +2,18 @@
 .portdash-grid-1 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 .portdash-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 .portdash-box-1 {
   font-size: var(--text-xs);
   color: var(--accent);
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 
   letter-spacing: 0.07em;
   font-variant-numeric: tabular-nums;
@@ -21,14 +21,14 @@
 .portdash-box-2 {
   font-size: var(--text-md-em);
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .portdash-row-1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
 .portdash-row-2 {
@@ -49,25 +49,21 @@
 .portdash-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
+  gap: var(--space-3);
 }
 .portdash-row-3 {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 12px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
+  gap: var(--space-3);
   cursor: pointer;
   font-family: inherit;
   text-align: left;
   color: var(--text-1);
-  transition: border-color 0.15s;
 }
 .portdash-row-4 {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -78,7 +74,7 @@
 .portdash-box-4 {
   font-size: var(--text-sm);
   color: var(--text-3);
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 .portdash-box-5 {
   font-size: var(--text-sm);
@@ -90,7 +86,7 @@
 .portdash-row-5 {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--space-5);
   flex-wrap: wrap;
 }
 .portdash-box-6 {
@@ -100,32 +96,32 @@
 .portdash-box-7 {
   font-size: var(--text-sm);
   color: var(--text-3);
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .portdash-grid-4 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .portdash-grid-5 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 .portdash-row-6 {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 14px;
-  margin-top: 6px;
+  gap: var(--space-4);
+  margin-top: var(--space-1-5);
 }
 .portdash-row-7 {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .portdash-box-8 {
   min-width: 120px;
@@ -133,7 +129,7 @@
 .portdash-grid-6 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 .portdash-stack-1 {
   display: flex;
@@ -142,7 +138,7 @@
 .portdash-row-8 {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   background: var(--accent-muted);
   color: var(--accent);
@@ -158,43 +154,33 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 5px 0;
+  padding: var(--space-1-5) 0;
   border-bottom: 1px dashed var(--surface-4);
-}
-.portdash-box-9 {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
 }
 .portdash-row-10 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--text-2);
 
   letter-spacing: 0.06em;
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 .portdash-row-11 {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 12px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
+  gap: var(--space-3);
   cursor: pointer;
   font-family: inherit;
   text-align: left;
   color: var(--text-1);
-  transition: border-color 0.15s;
 }
 .portdash-row-12 {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   background: var(--accent-muted);
   color: var(--accent);
@@ -206,7 +192,7 @@
 .portdash-row-13 {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -218,17 +204,17 @@
 .portdash-grid-7 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .portdash-grid-8 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 .portdash-row-14 {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -248,8 +234,8 @@
 }
 .portdash-row-16 {
   display: flex;
-  gap: 12px;
-  padding: 10px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
 }
 .portdash-txt-4 {
   font-size: var(--text-sm);

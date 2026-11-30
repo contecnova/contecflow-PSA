@@ -36,7 +36,6 @@ El guardia:
 | Automatizaciones y flujos de reservas | Regla o flujo de empresa | Guardia central con HTTPS obligatorio y `abrir`/`cliente_httpx`. |
 | Probar conexión (`integration_test_service.py`) | Empresa | Todas las sondas con `cliente_httpx`; el host SMTP con `validar_host_saliente`. |
 | Credenciales de integración (`integration_credentials_service.set_credential`) | Empresa | Todo campo `*url*` o `host` se valida al guardar (02 M94). |
-| Conectores contecmind y contecintelligence (`conectores/anfitrion.py`) | Empresa | `base_url` validada. Todas las llamadas, que llevan `client_secret` y tokens delegados, salen por `_SalidaSegura` (`cliente_httpx`). |
 | Salesforce | `instance_url` de empresa | HTTPS, guardia e IP conectada. |
 | CMDB de software: escaneos, fuentes, riesgo de terceros, escáneres | Empresa | `peticion`/`cliente_httpx`, paginación con el mismo origen y redirecciones solo sin credenciales. Las credenciales SSH/WinRM solo se usan contra los hosts que configuró el admin: un `hosts` de la petición fuera de esa lista se rechaza (`cmdb_host_no_configurado`, 02 A21). Esos hosts sí pueden ser privados, porque escanear la red propia es la función del módulo. |
 | CMDB discovery (`cmdb/discovery.py`) | Empresa | Sin credenciales propias no se usan las del servidor: cadena por defecto de boto3, kubeconfig local o in-cluster, `DefaultAzureCredential`, ADC de GCP o un fichero de cuenta de servicio (02 A18). Se admite `kubeconfig` (YAML) y `service_account_json` dentro de la configuración cifrada. Se reactiva con `CMDB_DISCOVERY_ALLOW_PLATFORM_CREDENTIALS=1`. SNMP y vSphere apuntan a los hosts que configuró el admin con su propia credencial. |
@@ -71,7 +70,7 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 ## 2. Subidas y tamaño del cuerpo
 
 - **Límite global:** `app/core/limite_de_cuerpo.py` es un middleware ASGI puro y el más externo. Si `Content-Length` supera `MAX_REQUEST_BODY_MB` (110 por defecto), responde 413 sin leer nada. Sin cabecera, o si la cabecera miente, cuenta los bytes según llegan y corta con 413 (`cuerpo_demasiado_grande`). nginx mantiene su `client_max_body_size`.
-- **Todos los endpoints con `UploadFile`** leen con tope y validan tipo, bytes mágicos y nombre con `app/core/uploads.py` *antes* de procesar. Esto incluye el portal de demanda, el portal de proveedores (usuarios externos, perfil DOCUMENT), ausencias, demanda, proveedores, conectores (antes de reenviar a contecmind), las importaciones de CMDB (perfil nuevo `DATA_IMPORT`, 25 MB), políticas, documentos y audio (`validate_audio_upload`). Un test estático con `ast` impide un `.read()` sin tope.
+- **Todos los endpoints con `UploadFile`** leen con tope y validan tipo, bytes mágicos y nombre con `app/core/uploads.py` *antes* de procesar. Esto incluye el portal de demanda, el portal de proveedores (usuarios externos, perfil DOCUMENT), ausencias, demanda, proveedores, las importaciones de CMDB (perfil nuevo `DATA_IMPORT`, 25 MB), políticas, documentos y audio (`validate_audio_upload`). Un test estático con `ast` impide un `.read()` sin tope.
 - **Adjuntos del correo entrante del SD:** cada adjunto pasa por `safe_filename`, el tope `min(SD_MAIL_MAX_ATTACHMENT_MB, CHANNEL)` y `validate_upload(..., CHANNEL)`. Uno rechazado se anota en la nota de «no guardados» y el correo sigue; en el log solo quedan el id del ticket y el código.
 
 ## 3. Secretos en reposo
@@ -110,7 +109,7 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 
 `app/core/celdas_seguras.py` antepone `'` a los textos que empiezan por `= + - @`, tabulador o salto de línea (también sus formas de ancho completo). Se aplica en:
 
-- el exportador común (`exportador_tabular.py`, CSV y XLSX);
+- el exportador único (`app/services/analitica/salida/exportar.py`, CSV, XLSX y PDF; F5 del motor analítico, 29-11-2026: sustituye a `exportador_tabular.py` y a los CSV/Excel propios del constructor de informes, `analytics_extended` y las entregas de BI);
 - el Excel de gastos;
 - el CSV del constructor de informes.
 

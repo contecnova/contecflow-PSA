@@ -146,6 +146,8 @@ ABAC_COVERED_PREFIXES: dict[str, tuple[str, str]] = {
 
     # ── Documentos y comunicación ──────────────────────────────────────────────
     "/api/v1/documents":             ("document",         "read"),
+    # Índice de conocimiento F2 (30-11-2026): búsqueda y preguntas sobre documentos, mismo recurso.
+    "/api/v1/conocimiento":          ("document",         "read"),
     "/api/v1/pdf":                   ("document",         "read"),
     "/api/v1/esign":                 ("document",         "read"),
     "/api/v1/meetings":              ("meeting",          "read"),
@@ -193,10 +195,6 @@ ABAC_COVERED_PREFIXES: dict[str, tuple[str, str]] = {
 ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # Auditoria 2026-11: informe de error de render del frontend; solo escribe en el log.
     "/api/v1/client-errors": "Publico: solo registra el error en el log; tamaño y frecuencia limitados",
-    # Revisión 2026-11. Conectores con contecmind y contecintelligence: la
-    # configuración es de la empresa y sólo la toca admin; las consultas corren
-    # con las credenciales de la empresa. No hay recurso ABAC por fila.
-    "/api/v1/conectores": "Configuración de la empresa (require_admin); consultas acotadas a su organización",
     # Lecciones aprendidas: conocimiento compartido de la empresa, acotado por
     # organización (TenantSession); configurar exige admin.
     "/api/v1/lessons": "Conocimiento compartido de la empresa, acotado por organización; configurar exige admin",
@@ -222,6 +220,13 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # pir.* por ruta; el servicio acota a la empresa y, con sólo `pir.ver`, a las
     # revisiones propias (responsable o participante). No hay recurso ABAC por fila.
     "/api/v1/pir": "Capacidades pir.* por ruta; el servicio acota a la empresa y, sin pir.gestionar, a las revisiones propias",
+    # Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): plantillas de formulario, versiones y bancos.
+    # Configuración de la empresa: capacidades auditorias.ver / auditorias.plantillas por ruta; el
+    # servicio acota a la empresa (404 fuera). No hay recurso ABAC por fila.
+    "/api/v1/formularios": "Capacidades auditorias.ver y auditorias.plantillas por ruta; el servicio acota a la empresa (404 fuera)",
+    # 29-11-2026 (migración 217, docs/seguridad/multitenant.md §6.1-§6.2).
+    "/api/v1/identidad-externa": "Capacidad integraciones.usar (lo propio) o integraciones.administrar (la empresa) por ruta; "
+                                 "el servicio acota a la empresa de la sesión y, sin administrar, a la propia persona",
     # 23-11-2026: seguridad de cuentas (docs/seguridad/politicas_de_cuenta.md).
     # Configuración de la empresa activa con `seguridad.administrar` (o
     # `seguridad.recertificar` / dispositivos propios), auditada en audit_log.

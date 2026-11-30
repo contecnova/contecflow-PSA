@@ -1,6 +1,6 @@
 """Banco de preguntas validadas de Ask-the-Data.
 
-Revisión 2026-11 (lo que contecintelligence tenía).
+Revisión 2026-11 (buena práctica).
 """
 from typing import Union
 

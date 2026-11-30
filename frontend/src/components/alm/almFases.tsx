@@ -14,7 +14,7 @@ import {
 import { StatusBadge, GrupoDeOpciones, Select, Checkbox, Input } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { UserSelect, ProjectSelect, ClientSelect, AssetSelect } from '../ui/EntitySelect'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { extractErr } from '../../utils/helpers'
 import { STALE_REFERENCE_DATA_MS } from '../../constants/timings'
 import type { FilaDeChecklist, TipoDeTitular } from '../../services/api/alm'

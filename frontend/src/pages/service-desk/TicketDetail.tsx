@@ -20,10 +20,9 @@ import { extractErr } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { ArrowUpCircle, CheckCircle2, ChevronDown, ChevronRight, Pause, Pencil, Play, Scissors, Sparkles, Undo2, X, Zap } from 'lucide-react'
-import { Button, Spinner, Modal, Pulsable, Select, Checkbox, Input, Textarea, IconButton } from '../../components/ui'
+import { Button, Spinner, Modal, PieDeModal, Pulsable, Select, Checkbox, Input, Textarea, IconButton, Cargando } from '../../components/ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import DocumentsPanel from '../../components/DocumentsPanel'
-import DocumentosDeFicha from '../../components/conectores/DocumentosDeFicha'
+import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import LeccionesDeOrigen from '../../components/lecciones/LeccionesDeOrigen'
 import PanelIaDelTicket from '../../components/servicedesk/PanelIaDelTicket'
 import CorregirAsignacion from '../../components/asignacion-ia/CorregirAsignacion'
@@ -202,7 +201,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
   const slaColor = colorSla(ticket?.sla_resolution_status)
 
   return (
-    <div className={embedded ? 'tkd-panel tkd-panel--embedded' : 'tkd-panel tkd-panel--floating'}>
+    <div className={embedded ? 'ds-card ds-card--plano tkd-panel tkd-panel--embedded' : 'ds-card ds-card--plano tkd-panel tkd-panel--floating'}>
       {/* Header */}
       <div className="tkd-head">
         <div className="tkd-head__top">
@@ -219,29 +218,29 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           </div>
           <div className="tkd-head__tools">
             {ticket && (
-              <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setShowEdit(true)}>{t('common.edit')}</Button>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setShowEdit(true)}>{t('common.edit')}</Button>
             )}
-            <IconButton variante="caja" onClick={onClose} ariaLabel={t('ticketdetail.cerrar_detalle')} title={t('ticketdetail.cerrar_detalle')}><X size={18} aria-hidden="true" /></IconButton>
+            <IconButton variante="caja" onClick={onClose} ariaLabel={t('ticketdetail.cerrar_detalle')} title={t('ticketdetail.cerrar_detalle')}><X aria-hidden="true" /></IconButton>
           </div>
         </div>
         {ticket && (
           <div className="tkd-qa-row">
             {!ESTADOS_TICKET_TERMINADOS.includes(ticket.status) && <>
               {ticket.status !== ESTADO_TICKET.enCurso && (
-                <Button size="sm" variant="secondary" icon={<Play size={13} />} onClick={() => updateTicket({ status: ESTADO_TICKET.enCurso })}>{t('sd_cfg.qa_start')}</Button>
+                <Button size="sm" variant="secondary" icon={<Play />} onClick={() => updateTicket({ status: ESTADO_TICKET.enCurso })}>{t('sd_cfg.qa_start')}</Button>
               )}
-              <Button size="sm" icon={<CheckCircle2 size={13} />} onClick={() => { setTextoResolucion(ticket.resolution || ''); setResolviendo(true) }}>{t('sd_cfg.qa_resolve')}</Button>
-              <Button size="sm" variant="secondary" icon={<ArrowUpCircle size={13} />} onClick={() => escalate()}>{t('sd_cfg.qa_escalate')}</Button>
+              <Button size="sm" icon={<CheckCircle2 />} onClick={() => { setTextoResolucion(ticket.resolution || ''); setResolviendo(true) }}>{t('sd_cfg.qa_resolve')}</Button>
+              <Button size="sm" variant="secondary" icon={<ArrowUpCircle />} onClick={() => escalate()}>{t('sd_cfg.qa_escalate')}</Button>
               {(ticket.status === 'pending_client' || ticket.status === 'pending_third') && (
-                <Button size="sm" variant="secondary" icon={<Undo2 size={13} />} onClick={() => restorePending()} disabled={restoringPending}>{t('service_desk.qa_back_to_previous')}</Button>
+                <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => restorePending()} disabled={restoringPending}>{t('service_desk.qa_back_to_previous')}</Button>
               )}
               {(ticket.sla_resolution_status === 'paused' || ticket.sla_response_status === 'paused')
-                ? <Button size="sm" variant="secondary" icon={<Play size={13} />} onClick={() => resumeSLA()}>{t('service_desk.qa_resume_sla')}</Button>
-                : <Button size="sm" variant="secondary" icon={<Pause size={13} />} onClick={() => pauseSLA()}>{t('service_desk.qa_pause_sla')}</Button>}
-              <Button size="sm" variant="secondary" icon={<Scissors size={13} />} onClick={() => setShowSplit(true)}>{t('service_desk.qa_split')}</Button>
+                ? <Button size="sm" variant="secondary" icon={<Play />} onClick={() => resumeSLA()}>{t('service_desk.qa_resume_sla')}</Button>
+                : <Button size="sm" variant="secondary" icon={<Pause />} onClick={() => pauseSLA()}>{t('service_desk.qa_pause_sla')}</Button>}
+              <Button size="sm" variant="secondary" icon={<Scissors />} onClick={() => setShowSplit(true)}>{t('service_desk.qa_split')}</Button>
             </>}
             {ticket.status === 'resolved' && (
-              <Button size="sm" variant="secondary" icon={<X size={13} />} onClick={() => updateTicket({ status: ESTADO_TICKET.cerrado })}>{t('ticketdetail.cerrar')}</Button>
+              <Button size="sm" variant="secondary" icon={<X />} onClick={() => updateTicket({ status: ESTADO_TICKET.cerrado })}>{t('ticketdetail.cerrar')}</Button>
             )}
           </div>
         )}
@@ -249,7 +248,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
 
       {/* Body */}
       <div className="tkd-body">
-        {isLoading ? <div className="tkd-loading"><Spinner /></div> : ticket && <>
+        {isLoading ? <Cargando /> : ticket && <>
           {/* Petición madre y tareas de cumplimiento */}
           {ticket.parent && (
             <div className="tkd-parent">
@@ -257,7 +256,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
             </div>
           )}
           {(ticket.fulfillment_tasks ?? []).length > 0 && (
-            <div className="ds-card tkd-ff">
+            <div className="ds-card ds-card--compacto tkd-ff">
               <div className="tkd-ff__title">{t('sd_cfg.ff_tasks')}</div>
               {ticket.fulfillment_tasks.map(ft => (
                 <div key={ft.id} className="tkd-ff__row">
@@ -283,7 +282,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
               setRechazando={setRechazando} setMotivo={setMotivo} />
           )}
           {/* SLA status */}
-          <div className="tkd-sla" style={colorVar(slaColor)}>
+          <div className="ds-card ds-card--compacto tkd-sla" style={colorVar(slaColor)}>
             <div>
               <div className="tkd-eyebrow">{t('service_desk.detail_sla_response')}</div>
               <div className="tkd-sla__value" style={colorVar(colorSla(ticket.sla_response_status))}>
@@ -316,7 +315,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
                       ? t('sd_cfg.uc_responded_at', { fecha: fmtDate(ticket.uc_vendor_responded_at) })
                       : `${textoSla(ticket.uc_response_breached ? 'breached' : 'ok')} · ${fmtDate(ticket.uc_response_due)}`}</span>
                     {!ticket.uc_vendor_responded_at && ticket.status === 'pending_third' && (
-                      <Button size="xs" variant="secondary" onClick={() => anotarRespuesta()} disabled={anotando}>{t('sd_cfg.uc_vendor_responded')}</Button>
+                      <Button size="sm" variant="secondary" onClick={() => anotarRespuesta()} disabled={anotando}>{t('sd_cfg.uc_vendor_responded')}</Button>
                     )}
                   </div>
                 )}
@@ -481,11 +480,11 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
             <div className="tkd-tools">
               <Pulsable aria-pressed={showCanned} onClick={() => setShowCanned(s => !s)}
                 className="tkd-tool">
-                <Zap size={13} aria-hidden="true" />{t('ticketdetail.respuestas_rapidas')}
+                <Zap size={14} aria-hidden="true" />{t('ticketdetail.respuestas_rapidas')}
               </Pulsable>
               <Pulsable onClick={() => suggestReply()} disabled={suggestingReply}
                 className="tkd-tool">
-                <Sparkles size={13} aria-hidden="true" />{suggestingReply ? t('service_desk.detail_ai_generating') : t('sd_cfg.ai_suggest')}
+                <Sparkles size={14} aria-hidden="true" />{suggestingReply ? t('service_desk.detail_ai_generating') : t('sd_cfg.ai_suggest')}
               </Pulsable>
             </div>
             {sugerencia && <ApoyoDeLaSugerencia s={sugerencia} />}
@@ -501,9 +500,8 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           </div>
 
           <SeguirYFusionar ticketId={ticketId} />
-          <div className="u-mb-20"><DocumentsPanel ticketId={ticketId} /></div>
+          {ticketId && <div className="u-mb-20"><DocumentosDeFicha entidad="ticket" id={ticketId} /></div>}
           <div className="u-mb-20"><AdjuntosPorCanalDelTicket ticketId={ticketId} /></div>
-          <div className="u-mb-20"><DocumentosDeFicha ficha="ticket" id={ticketId} sugerir /></div>
           <div className="u-mb-20"><LeccionesDeOrigen origen="ticket" id={ticketId} cerrado={ESTADOS_TICKET_RESUELTOS.includes(String(ticket?.status))} /></div>
 
           {(ticket.history || []).length > 0 && (
@@ -534,13 +532,13 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           <div className="u-stack-12">
             <Textarea label={t('sd_cfg.qa_resolution')} id="sd-resolucion" aria-label={t('sd_cfg.qa_resolution')} value={textoResolucion} onChange={e => setTextoResolucion(e.target.value)} rows={5} autoFocus />
             <div className="u-text3-xs">{t('sd_cfg.qa_resolution_hint')}</div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setResolviendo(false)}>{t('common.cancel')}</Button>
               <Button disabled={!textoResolucion.trim()} onClick={() => {
                 updateTicket({ status: 'resolved', resolution: textoResolucion.trim() })
                 setResolviendo(false)
-              }} icon={<CheckCircle2 size={14} />}>{t('sd_cfg.qa_resolve')}</Button>
-            </div>
+              }} icon={<CheckCircle2 />}>{t('sd_cfg.qa_resolve')}</Button>
+            </PieDeModal>
           </div>
         </Modal>
       )}

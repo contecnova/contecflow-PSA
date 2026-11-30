@@ -27,7 +27,7 @@ export default function BandejaPir() {
         cargando={isLoading}
         onFila={p => setAbierta(p.id)}
         claseDeFila={p => (p.vencida ? 'pir-fila--vencida' : undefined)}
-        vacio={{ icono: <ClipboardCheck size={28} />, titulo: t('pir.bandeja_vacia'), descripcion: t('pir.bandeja_vacia_desc') }}
+        vacio={{ icono: <ClipboardCheck />, titulo: t('pir.bandeja_vacia'), descripcion: t('pir.bandeja_vacia_desc') }}
         columnas={[
           { key: 'codigo', label: t('pir.codigo'), cabeceraDeFila: true },
           { key: 'titulo', label: t('pir.titulo'), render: (_v, p) => (

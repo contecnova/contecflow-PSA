@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Lock, Play, Presentation, Send, Upload } from 'lucide-react'
-import { Button, Checkbox, Input, Select, StatusBadge, TablaSimple, Textarea } from '../ui'
+import { Button, Checkbox, Input, Select, StatusBadge, TablaSimple, Textarea, EmptyState } from '../ui'
 import { useQuery } from '@tanstack/react-query'
 import { demandaApi, type DetalleDeDemanda, type DocumentoDeExpediente, type CampoDeExpediente } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -84,7 +84,7 @@ export function FichaDemanda({ d }: { d: DetalleDeDemanda }) {
   })
   return (
     <div className="u-stack-16">
-      {d.client_locked && <div className="dem-aviso"><Lock size={13} /> {t('demanda.ficha_bloqueada_cliente')}</div>}
+      {d.client_locked && <div className="ds-card ds-card--compacto dem-aviso"><Lock size={14} /> {t('demanda.ficha_bloqueada_cliente')}</div>}
       <div className="dem-campos">
         {puedeEditar && <Input label={t('demanda.campo_titulo')} value={titulo} onChange={e => setTitulo(e.target.value)} className="dem-campo--ancho" />}
         {d.fields.map(c => {
@@ -144,7 +144,7 @@ export function VersionesDemanda({ d }: { d: DetalleDeDemanda }) {
     <div className="u-stack-16">
       <p className="plan-muted">{t('demanda.versiones_ayuda')}</p>
       {porCampo.map(([campo, versiones]) => (
-        <div key={campo} className="dem-bloque">
+        <div key={campo} className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{etiquetaCampo(campo)}</div>
           <TablaSimple claseTabla="plan-tabla">
             <thead><tr><th>{t('demanda.col_origen')}</th><th>{t('demanda.col_valor')}</th><th>{t('demanda.col_fase')}</th><th>{t('demanda.col_autor')}</th><th>{t('demanda.col_fecha')}</th></tr></thead>
@@ -194,17 +194,17 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
   return (
     <div className="u-stack-16">
       {d.actions.can_upload && (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.subir_documento')}</div>
           <div className="dem-rejilla">
             <Input key={claveInput} label={t('demanda.archivo')} type="file" onChange={e => setArchivo(e.target.files?.[0] ?? null)} />
             <Select label={t('demanda.etiqueta')} placeholder={false} value={etiqueta} onChange={e => setEtiqueta(e.target.value)} options={opcionesDe(t, 'tag', etiquetas)} />
           </div>
           <Checkbox label={t('demanda.datos_personales')} ayuda={t('demanda.datos_personales_ayuda')} checked={personales} onChange={setPersonales} />
-          <div className="dem-acciones"><Button icon={<Upload size={13} />} loading={subir.isPending} disabled={!archivo} onClick={() => subir.mutate()}>{t('demanda.subir')}</Button></div>
+          <div className="dem-acciones"><Button icon={<Upload />} loading={subir.isPending} disabled={!archivo} onClick={() => subir.mutate()}>{t('demanda.subir')}</Button></div>
         </div>
       )}
-      {d.documents.length === 0 ? <p className="plan-muted">{t('demanda.sin_documentos')}</p> : (
+      {d.documents.length === 0 ? <EmptyState compacto title={t('demanda.sin_documentos')} /> : (
         <TablaSimple claseTabla="plan-tabla">
           <thead><tr><th>{t('demanda.col_archivo')}</th><th>{t('demanda.etiqueta')}</th><th>{t('demanda.col_fase')}</th><th>{t('demanda.col_autor')}</th><th>{t('demanda.col_fecha')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
           <tbody>
@@ -213,7 +213,7 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
                 <td>{x.file_name} <span className="plan-muted">{fmtTamano(x.size)}</span></td>
                 <td>{etiquetaDe(t, 'tag', x.tag)}{x.is_annex && <> <StatusBadge kind="info">{t('demanda.anexo')}</StatusBadge></>}{x.internal && <> <StatusBadge kind="neutral">{t('demanda.interno')}</StatusBadge></>}{x.personal_data && <> <StatusBadge kind="warning">{t('demanda.datos_personales_corta')}</StatusBadge></>}</td>
                 <td>{x.phase_key ?? '—'}</td><td>{x.uploaded_by_name ?? '—'}</td><td>{fmtDate(x.created_at)}</td>
-                <td><Button size="xs" variant="subtle" icon={<Download size={12} />} onClick={() => descargar(x)}>{t('demanda.descargar')}</Button></td>
+                <td><Button size="sm" variant="subtle" icon={<Download />} onClick={() => descargar(x)}>{t('demanda.descargar')}</Button></td>
               </tr>
             ))}
           </tbody>
@@ -237,7 +237,7 @@ export function ComentariosDemanda({ d }: { d: DetalleDeDemanda }) {
   })
   return (
     <div className="u-stack-16">
-      {d.comments.length === 0 ? <p className="plan-muted">{t('demanda.sin_comentarios')}</p> : d.comments.map(c => (
+      {d.comments.length === 0 ? <EmptyState compacto title={t('demanda.sin_comentarios')} /> : d.comments.map(c => (
         <div key={c.id} className="dem-linea">
           <div className="dem-justificacion">{c.body}</div>
           <div className="dem-linea__meta">
@@ -246,10 +246,10 @@ export function ComentariosDemanda({ d }: { d: DetalleDeDemanda }) {
         </div>
       ))}
       {d.actions.can_comment && (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <Textarea label={t('demanda.nuevo_comentario')} rows={3} value={texto} onChange={e => setTexto(e.target.value)} />
           <Checkbox label={t('demanda.comentario_interno')} ayuda={t('demanda.comentario_interno_ayuda')} checked={interno} onChange={setInterno} />
-          <div className="dem-acciones"><Button icon={<Send size={13} />} loading={enviar.isPending} disabled={!texto.trim()} onClick={() => enviar.mutate()}>{t('demanda.enviar_comentario')}</Button></div>
+          <div className="dem-acciones"><Button icon={<Send />} loading={enviar.isPending} disabled={!texto.trim()} onClick={() => enviar.mutate()}>{t('demanda.enviar_comentario')}</Button></div>
         </div>
       )}
     </div>
@@ -276,7 +276,7 @@ export function ComiteDemanda({ d }: { d: DetalleDeDemanda }) {
   const icono = (x: DocumentoDeExpediente) => x.file_name.toLowerCase().endsWith('.pptx') ? <Presentation size={12} /> : <FileText size={12} />
   return (
     <div className="u-stack-16">
-      <div className="dem-bloque">
+      <div className="ds-card ds-card--compacto">
         <div className="dem-bloque__titulo">{t('demanda.comite')}</div>
         <div>{d.committee.required ? <StatusBadge kind="warning">{t('demanda.comite_requerido')}</StatusBadge> : <StatusBadge kind="neutral">{t('demanda.comite_no_requerido')}</StatusBadge>}</div>
         {d.committee.reasons.length > 0 && (
@@ -288,12 +288,12 @@ export function ComiteDemanda({ d }: { d: DetalleDeDemanda }) {
         </div>
         <p className="plan-muted">{t('demanda.agendar_ayuda')}</p>
       </div>
-      <div className="dem-bloque">
+      <div className="ds-card ds-card--compacto">
         <div className="dem-fila dem-fila--entre">
           <div className="dem-bloque__titulo">{t('demanda.resumen_ejecutivo')}</div>
           {d.actions.can_generate_summary && <Button variant="secondary" loading={regenerar.isPending} onClick={() => regenerar.mutate()}>{t('demanda.regenerar_resumen')}</Button>}
         </div>
-        {resumenes.length === 0 ? <p className="plan-muted">{t('demanda.sin_resumen')}</p> : (
+        {resumenes.length === 0 ? <EmptyState compacto title={t('demanda.sin_resumen')} /> : (
           <div className="dem-fila">
             {resumenes.map(x => <Button key={x.id} size="sm" variant="subtle" icon={icono(x)} onClick={() => descargar(x)}>{x.file_name}</Button>)}
           </div>
@@ -322,7 +322,7 @@ export function EjecutarDemanda({ d }: { d: DetalleDeDemanda }) {
   return (
     <div className="u-stack-16">
       {r?.kind && (
-        <div className="dem-aviso">
+        <div className="ds-card ds-card--compacto dem-aviso">
           {t('demanda.resultado')}: <strong>{etiquetaDe(t, 'modo', r.kind)}</strong>
           {r.project_id && <> · {t('demanda.proyecto')}: <span className="u-mono dem-mono">{r.project_id}</span></>}
           {r.change_request_id && <> · CR: <span className="u-mono dem-mono">{r.change_request_id}</span></>}
@@ -340,7 +340,7 @@ export function EjecutarDemanda({ d }: { d: DetalleDeDemanda }) {
         </div>
       )}
       {!d.actions.can_execute ? <p className="plan-muted">{t('demanda.no_ejecutable')}</p> : (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.ejecutar_titulo')}</div>
           <p className="plan-muted">{t('demanda.ejecutar_ayuda')}</p>
           <div className="dem-rejilla">
@@ -350,7 +350,7 @@ export function EjecutarDemanda({ d }: { d: DetalleDeDemanda }) {
               <Select label={t('demanda.responsable_pm')} value={pm} onChange={e => setPm(e.target.value)} options={catalogo.users} />
             </>}
           </div>
-          <div className="dem-acciones"><Button icon={<Play size={13} />} loading={ejecutar.isPending} onClick={() => ejecutar.mutate()}>{t('demanda.ejecutar')}</Button></div>
+          <div className="dem-acciones"><Button icon={<Play />} loading={ejecutar.isPending} onClick={() => ejecutar.mutate()}>{t('demanda.ejecutar')}</Button></div>
         </div>
       )}
     </div>

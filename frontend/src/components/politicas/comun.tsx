@@ -6,7 +6,6 @@
 import { useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { politicasApi } from '../../services/api'
 import type {
   CampoDeDominio, ClaseDeEntidad, Importe, Operador, OpcionesDePoliticas, ValorDeCondicion,
@@ -18,7 +17,17 @@ import { CampoFecha } from '../ui/SelectorDeFecha'
 import { CODIGOS_DE_PAIS, nombreDePais } from '../../constants/paises'
 import { STALE_5_MIN_MS } from '../../constants/timings'
 import './politicas.css'
-import { Select, Pulsable, Checkbox, Input } from '../ui'
+import { Select, Checkbox, Input, Chip, type StatusBadgeKind } from '../ui'
+
+/** Tono del kit para el estado de una política o su decisión (29-11-2026, paso 6: antes `.pol-chip--*`). */
+export function tonoDePolitica(x?: string | null): StatusBadgeKind {
+  switch (x) {
+    case 'publicada': case 'auto_approve': case 'allow': return 'success'
+    case 'borrador': case 'review': return 'warning'
+    case 'block': return 'danger'
+    default: return 'neutral'
+  }
+}
 
 export function useCatalogo() {
   return useQuery({ queryKey: ['politicas', 'catalogo'], queryFn: politicasApi.catalogo, staleTime: STALE_5_MIN_MS })
@@ -68,12 +77,7 @@ export function ListaDeValores({ valores, onChange, opciones, etiqueta, placehol
       <label className="uiinde-estiloetiqueta" htmlFor={id}>{etiqueta}</label>
       <div className="pol-fila">
         {valores.map(v => (
-          <span key={v} className="pol-chip">
-            {ver(v)}
-            <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de un chip */ onClick={() => onChange(valores.filter(x => x !== v))} aria-label={t('pol.quitar_valor', { valor: ver(v) })}>
-              <X size={12} aria-hidden />
-            </Pulsable>
-          </span>
+          <Chip key={v} onQuitar={() => onChange(valores.filter(x => x !== v))}>{ver(v)}</Chip>
         ))}
         <Input id={id} list={`${id}-l`} value={texto} placeholder={placeholder ?? t('pol.anadir')} onChange={e => { setTexto(e.target.value); if (opciones.includes(e.target.value)) anadir(e.target.value) }} onKeyDown={tecla} onBlur={() => libre && anadir(texto)} className="pol-campo--medio" />
         <datalist id={`${id}-l`}>

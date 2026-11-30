@@ -17,7 +17,7 @@ import {
 } from './PortalUI'
 import { alpha } from '../../constants/theme'
 import './PortalSurveys.css'
-import { Pulsable } from '../../components/ui'
+import { Pulsable, StatusBadge, Cargando } from '../../components/ui'
 
 type ScoreKey = 'overall_satisfaction' | 'communication_score' | 'quality_score' | 'deadline_score'
 
@@ -126,7 +126,7 @@ export function PortalSurveys() {
             { label: active.title || tp('psv_default_title') },
           ]}
           actions={
-            <PortalButton variant="secondary" size="sm" icon={<ArrowLeft size={13} />}
+            <PortalButton variant="secondary" size="sm" icon={<ArrowLeft />}
               disabled={false}
               loading={false}
               onClick={() => { setActive(null); resetForm() }}>{t('chat.back')}</PortalButton>
@@ -188,7 +188,7 @@ export function PortalSurveys() {
 
         <div className="u-actions-10">
           <PortalButton variant="secondary" disabled={false} loading={false} icon={undefined} onClick={() => { setActive(null); resetForm() }}>{t('common.cancel')}</PortalButton>
-          <PortalButton icon={<Send size={13} />} disabled={false} loading={isPending} onClick={submit}>
+          <PortalButton icon={<Send />} disabled={false} loading={isPending} onClick={submit}>
             {t('clientstabs.enviar_respuesta')}
           </PortalButton>
         </div>
@@ -220,7 +220,7 @@ export function PortalSurveys() {
       )}
 
       {isLoading ? (
-        <div className="portsurv-box-2">{t('common.loading')}</div>
+        <Cargando />
       ) : surveys.length === 0 ? (
         <PortalEmpty icon={Sparkles}
           title={t('portalsurveys.no_tienes_encuestas')}
@@ -269,14 +269,14 @@ export function PortalSurveys() {
                         </div>
                         <div className="portsurv-row-3">
                           {s.overall_satisfaction != null && (
-                            <Pill icon={<Star size={11} />} label={t('portalsurveys.satisfaccion')} value={`${s.overall_satisfaction}/5`} />
+                            <Pill icon={<Star size={12} />} label={t('portalsurveys.satisfaccion')} value={`${s.overall_satisfaction}/5`} />
                           )}
                           {s.nps_score != null && (
-                            <Pill icon={<MessageCircle size={11} />} label="NPS" value={`${s.nps_score}/10`} />
+                            <Pill icon={<MessageCircle size={12} />} label="NPS" value={`${s.nps_score}/10`} />
                           )}
                           {s.would_recommend !== undefined && (
                             <Pill
-                              icon={s.would_recommend ? <ThumbsUp size={11} /> : <ThumbsDown size={11} />}
+                              icon={s.would_recommend ? <ThumbsUp size={12} /> : <ThumbsDown size={12} />}
                               label={t('portalsurveys.recomendaria')}
                               value={s.would_recommend ? tp('yes') : tp('no')}
                               color={s.would_recommend ? 'var(--success)' : 'var(--danger)'}
@@ -284,7 +284,7 @@ export function PortalSurveys() {
                           )}
                         </div>
                         {s.comments && (
-                          <div className="portsurv-box-4">“{s.comments}”</div>
+                          <div className="ds-card ds-card--inset portsurv-box-4">“{s.comments}”</div>
                         )}
                       </div>
                       <PortalBadge tone="success" icon={undefined}>{t('portalsurveys.respondida')}</PortalBadge>
@@ -354,11 +354,11 @@ function NpsScale({ value, onChange }: { value: number; onChange: (value: number
 
 function Pill({ icon, label, value, color }: { icon: ReactNode; label: string; value: string; color?: string }) {
   return (
-    <span className="portsurv-row-7">
+    <StatusBadge caps={false}>
       <span className="portsurv-row-10 portal-surveys-e5" style={{ '--portal-surveys-color': color || 'var(--text-3)' } as CSSProperties}>{icon}</span>
       <span className="u-text3">{label}:</span>
       <span className="portsurv-txt-2 portal-surveys-e5" style={{ '--portal-surveys-color': color || 'var(--text-1)' } as CSSProperties}>{value}</span>
-    </span>
+    </StatusBadge>
   )
 }
 

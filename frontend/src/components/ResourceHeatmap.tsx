@@ -19,7 +19,7 @@ import { useMemo, useState, type CSSProperties, useId } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { reservasApi } from '../services/api'
-import { Button, Card, KpiCard, Modal, Select, Spinner, EmptyState, SelectorDePeriodo, RejillaPersonaDia, columnasDeSemanas, useErroresDeCampo, Input, IconButton } from './ui'
+import { Button, Card, KpiCard, Modal, PieDeModal, Select, Spinner, EmptyState, SelectorDePeriodo, RejillaPersonaDia, columnasDeSemanas, useErroresDeCampo, Input, IconButton } from './ui'
 import type { TonoDeRejilla } from './ui'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { AlertTriangle, ArrowLeft, BatteryLow, CalendarDays, Flame, List, Plus, Trash2, Users } from 'lucide-react'
@@ -172,7 +172,7 @@ function BookingModal({ onClose, prefill }: { onClose: () => void; prefill?: Boo
   }
 
   return (
-    <Modal open title={t('resource_heatmap.new_booking_title')} onClose={onClose} width={480}>
+    <Modal open title={t('resource_heatmap.new_booking_title')} onClose={onClose} size="sm">
       <div className="u-stack-14">
         <div>
           <Select label={t('capacity.persona_obligatoria')} id={`${idCampo}-1`} value={form.user_id} onChange={setField('user_id')} placeholder={t('invoices.select')} aria-invalid={!!validation.errors.user_id}>
@@ -207,12 +207,12 @@ function BookingModal({ onClose, prefill }: { onClose: () => void; prefill?: Boo
         <div>
           <Input label={t('aus.nota')} id={`${idCampo}-7`} value={form.note} onChange={setField('note')} placeholder={t('resourceheatmap.motivo_de_la_reserva')} />{msg('note')}
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={submit} loading={isPending}>
             {isPending ? t('resourceheatmap.guardando') : t('resourceheatmap.crear_reserva')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -263,10 +263,10 @@ export default function ResourceHeatmap() {
     <div>
       {/* Summary KPIs */}
       <div className="ds-grid-stats resoheat-grid-1">
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('resourceheatmap.kpi_sobrecargados')} value={overloadedCount} danger={overloadedCount > 0} />
-        <KpiCard icon={<Flame size={16} />} label={t('resourceheatmap.kpi_alta_carga')} value={highCount} warning={highCount > 0} />
-        <KpiCard icon={<BatteryLow size={16} />} label={t('resourceheatmap.kpi_infrautilizados')} value={freeCount} />
-        <KpiCard icon={<Users size={16} />} label={t('resourceheatmap.kpi_personas')} value={users.length} />
+        <KpiCard icon={<AlertTriangle />} label={t('resourceheatmap.kpi_sobrecargados')} value={overloadedCount} danger={overloadedCount > 0} />
+        <KpiCard icon={<Flame />} label={t('resourceheatmap.kpi_alta_carga')} value={highCount} warning={highCount > 0} />
+        <KpiCard icon={<BatteryLow />} label={t('resourceheatmap.kpi_infrautilizados')} value={freeCount} />
+        <KpiCard icon={<Users />} label={t('resourceheatmap.kpi_personas')} value={users.length} />
       </div>
 
       {/* Controls */}
@@ -281,11 +281,11 @@ export default function ResourceHeatmap() {
         </Select>
 
         <div className="ds-toolbar__spacer" />
-        <Button variant="secondary" icon={showBookingsPanel ? <ArrowLeft size={14} /> : <List size={14} />}
+        <Button variant="secondary" icon={showBookingsPanel ? <ArrowLeft /> : <List />}
           onClick={() => setShowBookingsPanel(p => !p)}>
           {showBookingsPanel ? t('resourceheatmap.volver_mapa') : t('resourceheatmap.ver_reservas')}
         </Button>
-        <Button icon={<Plus size={14} />} onClick={() => { setBookingPrefill(null); setShowBooking(true) }}>
+        <Button icon={<Plus />} onClick={() => { setBookingPrefill(null); setShowBooking(true) }}>
           {t('resourceheatmap.nueva_reserva')}
         </Button>
       </div>
@@ -295,7 +295,7 @@ export default function ResourceHeatmap() {
         <Card className="resoheat-box-4">
           <div className="resoheat-box-5">{t('resource_heatmap.active_bookings')}</div>
           {bookings.length === 0 ? (
-            <EmptyState icon={<CalendarDays size={28} />} title={t('resource_heatmap.empty_bookings_title')} description={t('resource_heatmap.empty_bookings_desc')} />
+            <EmptyState icon={<CalendarDays />} title={t('resource_heatmap.empty_bookings_title')} description={t('resource_heatmap.empty_bookings_desc')} />
           ) : (
             <div className="u-stack-6">
               {bookings.map(b => {
@@ -309,7 +309,7 @@ export default function ResourceHeatmap() {
                     <span>{b.hours_per_day}{t('resourceheatmap.h_dia_2')}</span>
                     <span className="resoheat-txt-1">{b.total_hours}{t('resourceheatmap.h_total')}</span>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('resourceheatmap.eliminar_reserva')}
-                      onClick={() => { openConfirmGlobal({ message: t('resource_heatmap.delete_booking_confirm'), onConfirm: () => deleteBooking(b.id), danger: true }) }}><Trash2 size={14} /></IconButton>
+                      onClick={() => { openConfirmGlobal({ message: t('resource_heatmap.delete_booking_confirm'), onConfirm: () => deleteBooking(b.id), danger: true }) }}><Trash2 /></IconButton>
                   </div>
                 )
               })}
@@ -320,7 +320,7 @@ export default function ResourceHeatmap() {
 
       {/* Heatmap grid */}
       {isLoading ? <Spinner /> : filteredUsers.length === 0 ? (
-        <EmptyState icon={<Users size={28} />} title={t('resource_heatmap.empty_data_title')} description={t('resource_heatmap.empty_data_desc')} />
+        <EmptyState icon={<Users />} title={t('resource_heatmap.empty_data_title')} description={t('resource_heatmap.empty_data_desc')} />
       ) : (
         <RejillaPersonaDia
           titulo={t('resource_heatmap.person')}

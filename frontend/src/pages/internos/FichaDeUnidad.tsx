@@ -11,7 +11,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Button, Card, IconButton, Input, KpiCard, Modal, Select, Spinner, TablaSimple } from '../../components/ui'
+import { Button, Card, IconButton, Input, KpiCard, Modal, PieDeModal, Select, Spinner, TablaSimple, EmptyState } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -47,7 +47,7 @@ function Personas({ cid }: { cid: string }) {
     onError: err,
   })
   return (
-    <Card className="int-bloque">
+    <Card tamano="compacto" className="int-bloque">
       <div className="int-bloque__titulo">{t('internos.personas')}</div>
       <p className="int-nota">{t('internos.personas_d')}</p>
       <div className="int-barra__filtros int-mt">
@@ -55,11 +55,11 @@ function Personas({ cid }: { cid: string }) {
           placeholder={t('internos.elegir')} options={op.users.map(u => ({ value: u.id, label: u.full_name }))} />
         <Select label={t('internos.designacion')} value={nuevo.role} placeholder={false} onChange={e => setNuevo(n => ({ ...n, role: e.target.value as RolDesignable }))}
           options={ROLES_DESIGNABLES.map(r => ({ value: r, label: etiquetaInterna(t, 'rol_', r) }))} />
-        <Button size="sm" icon={<Plus size={14} />} disabled={!nuevo.user_id || designar.isPending} loading={designar.isPending} onClick={() => designar.mutate()}>
+        <Button size="sm" icon={<Plus />} disabled={!nuevo.user_id || designar.isPending} loading={designar.isPending} onClick={() => designar.mutate()}>
           {t('internos.designar')}
         </Button>
       </div>
-      {isLoading ? <Spinner /> : miembros.length === 0 ? <p className="u-text2-sm int-mt">{t('internos.sin_personas')}</p> : (
+      {isLoading ? <Spinner /> : miembros.length === 0 ? <EmptyState compacto title={t('internos.sin_personas')} /> : (
         <div className="u-scroll-x int-mt">
           <TablaSimple claseTabla="u-table" etiqueta={t('internos.personas')}>
             <thead>
@@ -110,7 +110,7 @@ function CosteYPresupuesto({ cid, year }: { cid: string; year: number }) {
   const { data: tco } = useQuery({ queryKey: ['internal-clients', 'tco', cid, year], queryFn: () => clientesInternosApi.tco(cid, year), retry: false })
   const m = (n: number | null | undefined, moneda?: string) => (n == null ? '—' : fmtMoneda(n, { moneda: moneda || coste?.currency }))
   return (
-    <Card className="int-bloque">
+    <Card tamano="compacto" className="int-bloque">
       <div className="int-bloque__titulo">{t('internos.coste_y_presupuesto')}</div>
       {presupuesto && (
         <div className="ds-grid-stats">
@@ -189,7 +189,7 @@ function SlaYSatisfaccion({ cid }: { cid: string }) {
   const { data: sla } = useQuery({ queryKey: ['internal-clients', 'sla', cid], queryFn: () => clientesInternosApi.sla(cid), retry: false })
   const { data: sat } = useQuery({ queryKey: ['internal-clients', 'satisfaction', cid], queryFn: () => clientesInternosApi.satisfaccion(cid), retry: false })
   return (
-    <Card className="int-bloque">
+    <Card tamano="compacto" className="int-bloque">
       <div className="int-bloque__titulo">{t('internos.sla_y_satisfaccion')}</div>
       <div className="ds-grid-stats">
         <KpiCard label={t('internos.sla_en_plazo')} value={<Semaforo pct={sla?.pct} tono={sla?.tone} />}
@@ -249,7 +249,7 @@ function FormularioDeAdopcion({ cid, item, onClose }: { cid: string; item: Eleme
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open onClose={onClose} width={560} title={item ? t('internos.editar_adopcion') : t('internos.nueva_adopcion')}>
+    <Modal open onClose={onClose} title={item ? t('internos.editar_adopcion') : t('internos.nueva_adopcion')}>
       <div className="u-stack-8">
         <div className="int-rejilla">
           <Select label={t('internos.col_tipo')} value={f.kind} placeholder={false} onChange={set('kind')}
@@ -261,10 +261,10 @@ function FormularioDeAdopcion({ cid, item, onClose }: { cid: string; item: Eleme
           <Input label={t('internos.usuarios_alcanzados')} type="number" min={0} value={f.reached_users} onChange={set('reached_users')} />
         </div>
         <Input label={t('internos.titulo')} required value={f.title} onChange={set('title')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.title.trim() || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -277,7 +277,7 @@ export function ListaDeAdopcion({ items, onEditar, onBorrar }: { items: Elemento
   return (
     <div className="u-stack-8">
       {items.map(i => (
-        <div key={i.id} className="int-item ds-card">
+        <div key={i.id} className="ds-card--compacto int-item ds-card">
           <div className="u-min0">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{i.title}</span>
@@ -294,8 +294,8 @@ export function ListaDeAdopcion({ items, onEditar, onBorrar }: { items: Elemento
           </div>
           {(onEditar || onBorrar) && (
             <div className="u-row-6">
-              {onEditar && <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => onEditar(i)}><Pencil size={14} aria-hidden /></IconButton>}
-              {onBorrar && <IconButton variante="caja" tono="peligro" ariaLabel={t('internos.borrar')} title={t('internos.borrar')} onClick={() => onBorrar(i)}><Trash2 size={14} aria-hidden /></IconButton>}
+              {onEditar && <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => onEditar(i)}><Pencil aria-hidden /></IconButton>}
+              {onBorrar && <IconButton variante="caja" tono="peligro" ariaLabel={t('internos.borrar')} title={t('internos.borrar')} onClick={() => onBorrar(i)}><Trash2 aria-hidden /></IconButton>}
             </div>
           )}
         </div>
@@ -316,10 +316,10 @@ function Adopcion({ cid }: { cid: string }) {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Card className="int-bloque">
+    <Card tamano="compacto" className="int-bloque">
       <div className="int-barra">
         <div className="int-bloque__titulo">{t('internos.adopcion')}</div>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('internos.nueva_adopcion')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('internos.nueva_adopcion')}</Button>
       </div>
       {isLoading ? <Spinner /> : (
         <ListaDeAdopcion items={items} onEditar={setEditando}

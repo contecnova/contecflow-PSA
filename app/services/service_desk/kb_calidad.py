@@ -1,4 +1,4 @@
-"""Calidad de la base de conocimiento (revisión 2026-11, lo que contecmind ya tenía).
+"""Calidad de la base de conocimiento (revisión 2026-11, lo que ya traía el producto de origen).
 
 Un solo sitio para preguntar a la base de conocimiento desde la IA:
 
@@ -70,17 +70,15 @@ def clave_de(pregunta: str) -> str:
 
 
 def _vector(texto: str) -> Optional[list]:
-    from app.services.service_desk.kb_sugerencias import _a_lista, _modelo
-    modelo = _modelo()
-    if modelo is None or not texto:
-        return None
-    return _a_lista(modelo.encode([texto], show_progress_bar=False)[0])
+    # F2 del gestor documental (30-11-2026, D5): el servicio único de vectores (modelo local guardable).
+    from app.services.conocimiento.vectores import codificar_uno
+    return codificar_uno(texto)
 
 
 def _parecido(vec_a: Optional[list], palabras_a: set, corr: KBCorrection) -> float:
     if vec_a and corr.question_vec:
-        from app.services.semantic_classifier import _cosine
-        return float(_cosine(vec_a, json.loads(corr.question_vec)))
+        from app.services.conocimiento.vectores import coseno
+        return float(coseno(vec_a, json.loads(corr.question_vec)))
     palabras_b = _palabras(corr.question)
     if not palabras_a or not palabras_b:
         return 0.0
@@ -125,13 +123,20 @@ def crear_correccion(db: Session, autor, pregunta: str, respuesta: str, *, es_pu
 
 # ── Huecos ──────────────────────────────────────────────────────────────────
 
-def registrar_hueco(db: Session, pregunta: str, origen: str) -> Optional[KBGap]:
-    """Suma una pregunta sin respuesta (agrupa las repetidas). No confirma."""
+def registrar_hueco(db: Session, pregunta: str, origen: str, org: Optional[str] = None) -> Optional[KBGap]:
+    """Suma una pregunta sin respuesta (agrupa las repetidas). No confirma.
+
+    Orígenes: `portal_chat`, `portal_bot`, `assistant` y, desde el gestor documental F4, las
+    abstenciones y las valoraciones negativas del índice común (`indice_<canal>`, `indice_valoracion`)."""
     pregunta = (pregunta or "").strip()
     if len(pregunta) < 8:
         return None
     clave = clave_de(pregunta)
-    hueco = db.query(KBGap).filter(KBGap.question_key == clave).first()
+    org = org or _org(db)
+    q = db.query(KBGap).filter(KBGap.question_key == clave)
+    if org:
+        q = q.filter(KBGap.organization_id == org)
+    hueco = q.first()
     ahora = datetime.now(timezone.utc)
     if hueco:
         hueco.times_asked = (hueco.times_asked or 0) + 1
@@ -140,7 +145,7 @@ def registrar_hueco(db: Session, pregunta: str, origen: str) -> Optional[KBGap]:
             return hueco                     # descartada: se cuenta, pero no vuelve a la lista
         hueco.status = "open"
         return hueco
-    hueco = KBGap(question_key=clave, question=pregunta[:4000], source=origen, organization_id=_org(db),
+    hueco = KBGap(question_key=clave, question=pregunta[:4000], source=origen[:30], organization_id=org,
                   first_asked_at=ahora, last_asked_at=ahora)
     db.add(hueco)
     return hueco
@@ -148,21 +153,26 @@ def registrar_hueco(db: Session, pregunta: str, origen: str) -> Optional[KBGap]:
 
 # ── Contexto para la IA ─────────────────────────────────────────────────────
 
-def fuentes(db: Session, pregunta: str, *, solo_publico: bool) -> list[dict]:
-    """Artículos lo bastante relevantes para citarlos (umbral según cómo se buscó)."""
+def fuentes(db: Session, pregunta: str, *, solo_publico: bool, user=None) -> list[dict]:
+    """Artículos lo bastante relevantes para citarlos (umbral según cómo se buscó).
+
+    Gestor documental F4: salen del índice común (fuente `kb`) con el permiso de `user`."""
     from app.services.service_desk.kb_sugerencias import sugerir
     org = _org(db)
     maximo = max(1, _i(db, "SD_KB_RAG_MAX_SOURCES", org))
     umbral = {"vector": _f(db, "SD_KB_RAG_MIN_SCORE_VECTOR", org),
               "words": _f(db, "SD_KB_RAG_MIN_SCORE_WORDS", org)}
-    candidatos = sugerir(db, pregunta, solo_publico=solo_publico, limite=maximo)
+    candidatos = sugerir(db, pregunta, solo_publico=solo_publico, limite=maximo, user=user)
     return [c for c in candidatos if c["score"] >= umbral.get(c.get("method"), 1.0)]
 
 
-def contexto(db: Session, pregunta: str, *, solo_publico: bool, origen: Optional[str] = None) -> dict:
-    """{prompt, sources, correction}. Con `origen`, una pregunta sin nada se apunta como hueco."""
+def contexto(db: Session, pregunta: str, *, solo_publico: bool, origen: Optional[str] = None, user=None) -> dict:
+    """{prompt, sources, correction}. Con `origen`, una pregunta sin nada se apunta como hueco.
+
+    Gestor documental F4 (30-11-2026): los artículos salen del índice común con el permiso de
+    `user` (Nexus pasa la persona; el portal, ninguna: solo lo publicado y público)."""
     correccion = buscar_correccion(db, pregunta, solo_publica=solo_publico)
-    citas = fuentes(db, pregunta, solo_publico=solo_publico)
+    citas = fuentes(db, pregunta, solo_publico=solo_publico, user=user)
     partes = []
     if correccion:
         correccion.usage_count = (correccion.usage_count or 0) + 1
@@ -251,11 +261,13 @@ def _contradicciones(db: Session, org: str) -> dict:
     from app.services.ai_provider_service import get_default_provider
     if not get_default_provider(db, organization_id=org):
         return {"checked": 0, "found": 0, "skipped": "sin proveedor de IA"}
-    from app.services.semantic_classifier import _cosine
+    from app.services.conocimiento.vectores import coseno as _cosine
     umbral = _f(db, "SD_KB_CONTRADICTION_SIMILARITY", org)
+    # Gestor documental F4: el vector de cada artículo es el de su primer fragmento en el índice
+    # común (antes, `sd_kb_articles.embedding`, retirado en la migración 226).
+    vectores = vectores_de_articulos(db, org)
     articulos = [a for a in db.query(KBArticle).filter(KBArticle.status == KBStatus.published,
-                                                       KBArticle.embedding.isnot(None))]
-    vectores = {a.id: json.loads(a.embedding) for a in articulos}
+                                                       KBArticle.id.in_(list(vectores) or [""]))]
     pares = []
     for i, a in enumerate(articulos):
         for b in articulos[i + 1:]:
@@ -285,6 +297,27 @@ def _contradicciones(db: Session, org: str) -> dict:
             for art, otro in ((a, b), (b, a)):
                 _avisar(db, art, f"{art.number} contradice a {otro.number}", veredicto["explanation"])
     return {"checked": comprobados, "found": encontrados}
+
+
+def vectores_de_articulos(db: Session, org: str) -> dict:
+    """`{article_id: vector}` del primer fragmento de cada artículo en el índice común, todos con
+    la MISMA firma (la más frecuente): vectores de modelos distintos no se comparan."""
+    from collections import Counter
+    from app.models.conocimiento import ConocimientoFragmento as F
+    filas = (db.query(F.fuente_id, F.embedding, F.modelo_vector)
+             .filter(F.organization_id == org, F.fuente == "kb", F.retirado_en.is_(None), F.orden == 0,
+                     F.embedding.isnot(None)).all())
+    if not filas:
+        return {}
+    firma = Counter(m for _, _, m in filas).most_common(1)[0][0]
+    salida = {}
+    for i, emb, m in filas:
+        if m == firma:
+            try:
+                salida[i] = json.loads(emb)
+            except (TypeError, ValueError):
+                continue
+    return salida
 
 
 def pasada(db: Session, org: str) -> dict:
@@ -368,7 +401,7 @@ def cerrar(db: Session, modelo, fila_id: str, estado: str, usuario) -> None:
 
 # ── Preguntas sin respuesta como tareas (23-11-2026, migración 207) ──────────
 #
-# Lo que contecmind ya tenía: la pregunta sin respuesta no es solo una lista,
+# Lo que ya traía el producto de origen: la pregunta sin respuesta no es solo una lista,
 # es trabajo con dueño y fecha. Se le pone responsable, plazo y estado de
 # seguimiento (pendiente | en_curso | hecho); se puede convertir en una tarea
 # de un proyecto (aviso al responsable) y se le enlaza el artículo que la va a

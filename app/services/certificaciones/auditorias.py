@@ -10,6 +10,14 @@
 
 Segregación (§3.10): quien corrigió un hallazgo (o hizo alguna de sus acciones)
 no lo cierra; quien hizo una acción no verifica su eficacia.
+
+Migración 225 (30-11-2026, D2, docs/AUDITORIAS.md §3): fachada sobre el módulo
+Auditorías. Las filas viven en `aud_auditorias`, `aud_hallazgos` y `aud_acciones`
+(mismos ids y códigos); `CertAuditoria`, `CertHallazgo` y `CertAccion` son las
+subclases que solo ven las de Certificaciones, así que las 14 rutas responden
+igual. Los códigos `AUD-`/`HAL-` se cuentan sobre TODA la tabla (también las
+auditorías del módulo) y el tipo debe existir en `aud_tipos` (se siembra solo).
+Las rutas son alias durante una fase y se retiran en F6.
 """
 from __future__ import annotations
 
@@ -21,9 +29,12 @@ from app.core.codigos_de_error import error
 from app.models.certificaciones import (
     CertAccion, CertAuditor, CertAuditoria, CertControl, CertEntidad, CertHallazgo, CertMarco, CertPrograma,
 )
+from app.models.auditorias import AudAuditoria, AudHallazgo
+from app.services.auditorias.catalogo import asegurar_tipos
+from app.services.auditorias.datos import siguiente_codigo
 from app.services.certificaciones.comun import (
     ahora, auditar, avisar, config, dump, elegir, exigir_segregacion, fecha, hoy, iso, json_de, nombre_de, org_de,
-    propio, siguiente_codigo, usuario_de_la_empresa,
+    propio, usuario_de_la_empresa,
 )
 
 TIPOS = ("interna", "certificacion_f1", "certificacion_f2", "seguimiento", "renovacion", "cliente", "regulatoria")
@@ -97,7 +108,9 @@ def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> N
 def crear(db: Session, usuario, datos: dict) -> dict:
     org = org_de(usuario)
     p = propio(db, CertPrograma, datos.get("programa_id"), usuario, "programa_de_certificacion")
-    a = CertAuditoria(organization_id=org, programa_id=p.id, codigo=siguiente_codigo(db, CertAuditoria, org, "AUD"),
+    # Migración 225: el tipo es una fila de `aud_tipos` (familia `certificacion`, misma clave).
+    asegurar_tipos(db, org)
+    a = CertAuditoria(organization_id=org, programa_id=p.id, codigo=siguiente_codigo(db, AudAuditoria, org, "AUD"),
                       tipo=elegir(datos.get("tipo"), TIPOS, "tipo"), estado="planificada", creado_por=usuario.id,
                       responsable_id=usuario.id)
     _aplicar(db, a, org, {k: v for k, v in datos.items() if k not in ("tipo", "programa_id")}, usuario)
@@ -167,7 +180,7 @@ def crear_hallazgo(db: Session, usuario, auditoria_id: str, datos: dict) -> dict
     if not titulo:
         raise error(422, "cert_campo_no_valido", campo="titulo")
     h = CertHallazgo(organization_id=org, auditoria_id=a.id, programa_id=a.programa_id,
-                     codigo=siguiente_codigo(db, CertHallazgo, org, "HAL"),
+                     codigo=siguiente_codigo(db, AudHallazgo, org, "HAL"),
                      tipo=elegir(datos.get("tipo"), TIPOS_HALLAZGO, "tipo"), control_id=control_id,
                      titulo=titulo[:300], descripcion=datos.get("descripcion"),
                      fecha_limite=fecha(datos.get("fecha_limite"), "fecha_limite"), creado_por=usuario.id)

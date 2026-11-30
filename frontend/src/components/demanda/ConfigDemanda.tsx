@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Sparkles } from 'lucide-react'
-import { Button, Checkbox, GrupoDeOpciones, Input, Modal, Select, Spinner, StatusBadge, Tabs, TablaSimple } from '../ui'
+import { Button, Checkbox, GrupoDeOpciones, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Tabs, TablaSimple, EmptyState } from '../ui'
 import { demandaApi, type TipoDeDemanda, type TextoI18n } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -70,10 +70,10 @@ function FormularioDeTipo({ tipo, onClose }: { tipo: TipoDeDemanda | null; onClo
         <Checkbox label={t('demanda.cfg_permite_independiente')} ayuda={t('demanda.cfg_permite_independiente_ayuda')} disabled={exigeProyecto} checked={independiente && !exigeProyecto} onChange={setIndependiente} />
         <Select label={t('demanda.cfg_flujo')} value={flujo} onChange={e => setFlujo(e.target.value)} options={flujos.map(f => ({ value: f.id, label: `${f.name} (v${f.version})` }))} />
         <Checkbox label={t('demanda.cfg_activo')} checked={activo} onChange={setActivo} />
-        <div className="dem-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} disabled={falta} onClick={() => guardar.mutate()}>{t('demanda.cfg_guardar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -87,10 +87,10 @@ function TiposDeSolicitud() {
     <div className="ds-card u-stack-16">
       <div className="dem-fila dem-fila--entre">
         <h3 className="plan-card__titulo">{t('demanda.cfg_tipos')}</h3>
-        <Button size="xs" icon={<Plus size={12} />} onClick={() => setEditando('nuevo')}>{t('demanda.cfg_nuevo_tipo')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('demanda.cfg_nuevo_tipo')}</Button>
       </div>
       <p className="plan-muted">{t('demanda.cfg_tipos_ayuda')}</p>
-      {isLoading ? <Spinner /> : tipos.length === 0 ? <p className="plan-muted">{t('demanda.cfg_sin_tipos')}</p> : (
+      {isLoading ? <Spinner /> : tipos.length === 0 ? <EmptyState compacto title={t('demanda.cfg_sin_tipos')} /> : (
         <TablaSimple claseTabla="plan-tabla">
           <thead><tr><th>{t('demanda.cfg_clave')}</th><th>{t('demanda.cfg_nombre')}</th><th>{t('demanda.cfg_canales')}</th><th>{t('demanda.proyecto')}</th><th>{t('demanda.cfg_flujo')}</th><th>{t('demanda.cfg_activo')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
           <tbody>
@@ -102,7 +102,7 @@ function TiposDeSolicitud() {
                 <td>{x.requires_project ? t('demanda.cfg_exige_proyecto_corta') : x.allows_standalone ? t('demanda.cfg_proyecto_o_independiente') : t('demanda.cfg_proyecto_opcional')}</td>
                 <td>{x.flow_name ?? (x.flow_id ? x.flow_id : '—')}</td>
                 <td><StatusBadge kind={x.is_active ? 'success' : 'neutral'}>{x.is_active ? t('demanda.cfg_si') : t('demanda.cfg_no')}</StatusBadge></td>
-                <td><Button size="xs" variant="subtle" onClick={() => setEditando(x)}>{t('demanda.cfg_editar')}</Button></td>
+                <td><Button size="sm" variant="subtle" onClick={() => setEditando(x)}>{t('demanda.cfg_editar')}</Button></td>
               </tr>
             ))}
           </tbody>
@@ -137,17 +137,17 @@ function ListaDeFlujos({ onEditar }: { onEditar: (id: string | null) => void }) 
   })
   return (
     <div className="ds-card u-stack-16">
-      <div className="dem-bloque">
+      <div className="ds-card ds-card--compacto">
         <div className="dem-bloque__titulo">{t('demanda.cfg_biblioteca')}</div>
         <p className="plan-muted">{t('demanda.cfg_biblioteca_ayuda')}</p>
-        {plantillas.length === 0 ? <p className="plan-muted">{t('demanda.cfg_sin_plantillas')}</p> : (
+        {plantillas.length === 0 ? <EmptyState compacto title={t('demanda.cfg_sin_plantillas')} /> : (
           <TablaSimple claseTabla="plan-tabla">
             <thead><tr><th>{t('demanda.cfg_nombre')}</th><th>{t('demanda.cfg_descripcion')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
             <tbody>
               {plantillas.map(x => (
                 <tr key={x.key}>
                   <td>{x.name}</td><td>{x.description}</td>
-                  <td><Button size="xs" variant="subtle" icon={<Download size={12} />} loading={instalar.isPending && instalar.variables === x.key} onClick={() => instalar.mutate(x.key)}>{t('demanda.cfg_instalar')}</Button></td>
+                  <td><Button size="sm" variant="subtle" icon={<Download />} loading={instalar.isPending && instalar.variables === x.key} onClick={() => instalar.mutate(x.key)}>{t('demanda.cfg_instalar')}</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -160,12 +160,12 @@ function ListaDeFlujos({ onEditar }: { onEditar: (id: string | null) => void }) 
       <div className="dem-fila dem-fila--entre">
         <h3 className="plan-card__titulo">{t('demanda.cfg_flujos')}</h3>
         <span className="dem-fila">
-          <Button size="xs" variant="secondary" icon={<Sparkles size={12} />} loading={piloto.isPending} onClick={() => piloto.mutate()}>{t('demanda.cfg_cargar_piloto')}</Button>
-          <Button size="xs" icon={<Plus size={12} />} onClick={() => onEditar(null)}>{t('demanda.cfg_nuevo_flujo')}</Button>
+          <Button size="sm" variant="secondary" icon={<Sparkles />} loading={piloto.isPending} onClick={() => piloto.mutate()}>{t('demanda.cfg_cargar_piloto')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => onEditar(null)}>{t('demanda.cfg_nuevo_flujo')}</Button>
         </span>
       </div>
       <p className="plan-muted">{t('demanda.cfg_piloto_ayuda')}</p>
-      {isLoading ? <Spinner /> : flujos.length === 0 ? <p className="plan-muted">{t('demanda.cfg_sin_flujos')}</p> : (
+      {isLoading ? <Spinner /> : flujos.length === 0 ? <EmptyState compacto title={t('demanda.cfg_sin_flujos')} /> : (
         <TablaSimple claseTabla="plan-tabla">
           <thead><tr><th>{t('demanda.cfg_nombre')}</th><th className="plan-num">{t('demanda.cfg_version_corta')}</th><th>{t('demanda.cfg_activo')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
           <tbody>
@@ -173,7 +173,7 @@ function ListaDeFlujos({ onEditar }: { onEditar: (id: string | null) => void }) 
               <tr key={f.id}>
                 <td>{f.name}</td><td className="plan-num">{f.version}</td>
                 <td><StatusBadge kind={f.is_active ? 'success' : 'neutral'}>{f.is_active ? t('demanda.cfg_si') : t('demanda.cfg_no')}</StatusBadge></td>
-                <td><Button size="xs" variant="subtle" onClick={() => onEditar(f.id)}>{t('demanda.cfg_editar')}</Button></td>
+                <td><Button size="sm" variant="subtle" onClick={() => onEditar(f.id)}>{t('demanda.cfg_editar')}</Button></td>
               </tr>
             ))}
           </tbody>

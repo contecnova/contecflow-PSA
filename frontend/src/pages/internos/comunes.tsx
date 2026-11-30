@@ -55,7 +55,7 @@ export function AvisosInternos({ avisos }: { avisos: AvisoInterno[] | null | und
           )
         }
         return (
-          <div key={a} className="int-aviso">
+          <div key={a} className="ds-card ds-card--compacto int-aviso">
             <AlertTriangle size={14} aria-hidden />
             <span className="u-flex1">{t(`internos.aviso_${a}`)}</span>
             <Link to={destino}>{t('internos.aviso_arreglar')}</Link>

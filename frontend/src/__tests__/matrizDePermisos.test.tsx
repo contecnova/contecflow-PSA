@@ -161,11 +161,12 @@ describe('hook único', () => {
         'EnterpriseSso'].map(n => `pages/${n}.tsx`),
       // Troceado de ApprovalsPage, DocumentsPage y SettingsPageSections (23-11-2026, auditoría M12).
       ...['aprobaciones/compartido', 'aprobaciones/PasosYDetalle', 'aprobaciones/MisPendientes', 'aprobaciones/Plantillas',
-        'aprobaciones/SimuladorYCuellos', 'aprobaciones/GruposYCarga', 'documentos/compartido', 'documentos/TarjetasDeDocumento',
-        'documentos/SubidaYCompartir', 'documentos/CajonDeDocumento', 'settings-sections/SeccionGeneral',
+        'aprobaciones/SimuladorYCuellos', 'aprobaciones/GruposYCarga', 'settings-sections/SeccionGeneral',
         'settings-sections/SeccionUsuariosYRoles', 'settings-sections/SeccionAlertasYMetricas',
         'settings-sections/SeccionOrganizacion', 'settings-sections/SeccionCamposDeEntidad',
         'settings-sections/SeccionFirmaElectronica'].map(n => `pages/${n}.tsx`), 'pages/settings-sections/tiposDeAjustes.ts',
+      // Gestor documental F3 (30-11-2026): el selector de rol de las concesiones (roles reales de `/auth/roles`).
+      'components/documentos/DialogosDeCarpeta.tsx',
       'components/servicedesk/AnalisisDelCambio.tsx', 'context/AuthContext.tsx', 'constants/api.ts', 'utils/helpers.ts',
     ]
     for (const rel of conSelector) {

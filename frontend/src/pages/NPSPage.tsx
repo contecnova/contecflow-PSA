@@ -68,10 +68,10 @@ function HealthBadge({ score }: { score: number }) {
 
 function NpsTrendChart({ trend, granularidad, error }: { trend?: NpsTrendPoint[]; granularidad: Granularidad; error?: string | null }) {
   const t = useAppT()
-  if (error) return <EmptyState icon={<IconoLinea size={28} />} title={error} />
+  if (error) return <EmptyState icon={<IconoLinea />} title={error} />
   // La serie trae todos los tramos del periodo: vacía = ningún tramo con respuestas.
   if (!trend || !trend.some(p => p.count > 0)) {
-    return <EmptyState icon={<IconoLinea size={28} />} title={t('nps.no_trend')} />
+    return <EmptyState icon={<IconoLinea />} title={t('nps.no_trend')} />
   }
   return (
     <ResponsiveContainer width="100%" height={180}>
@@ -91,7 +91,7 @@ function NpsTrendChart({ trend, granularidad, error }: { trend?: NpsTrendPoint[]
 function HealthChart({ data }: { data?: HealthSnapshot[] }) {
   const t = useAppT()
   if (!data || data.length === 0) {
-    return <EmptyState icon={<Activity size={28} />} title={t('nps.no_health_snapshots')} />
+    return <EmptyState icon={<Activity />} title={t('nps.no_health_snapshots')} />
   }
   const fmt = formateadorDeFecha({ day: '2-digit', month: 'short' })
   const chartData = [...data].reverse().map(d => ({
@@ -202,7 +202,7 @@ export default function NPSPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<ThumbsUp size={18} />}
+        icon={<ThumbsUp />}
         title={t('nav.nps')}
         subtitle={t('nps.subtitle')}
         showListExport={false}
@@ -212,7 +212,7 @@ export default function NPSPage() {
         <Card>
           <Section title={t('nps.ranking')}>
             {leaderboard.length === 0 && clients.length === 0 ? (
-              <EmptyState icon={<Users size={28} />} title={t('nps.no_clients')} />
+              <EmptyState icon={<Users />} title={t('nps.no_clients')} />
             ) : (
               <ul className="nps-ranking">
                 {/* 24-11-2026: antes los clientes sin salud calculada solo salían si NINGUNO
@@ -245,7 +245,7 @@ export default function NPSPage() {
         {/* Panel del cliente */}
         {!clientId ? (
           <Card>
-            <EmptyState icon={<MousePointerClick size={28} />} title={t('nps.select_client')} />
+            <EmptyState icon={<MousePointerClick />} title={t('nps.select_client')} />
           </Card>
         ) : (
           <div className="u-stack-16 u-min0">
@@ -264,7 +264,7 @@ export default function NPSPage() {
                     <div className="nps-cliente__salud-etiqueta">{t('nps.current_health')}</div>
                   </div>
                 )}
-                <Button variant="secondary" icon={<Calculator size={14} />} onClick={() => computeHealth()} loading={computing}>
+                <Button variant="secondary" icon={<Calculator />} onClick={() => computeHealth()} loading={computing}>
                   {computing ? t('nps.calculating') : t('nps.calc_health')}
                 </Button>
               </div>
@@ -341,7 +341,7 @@ export default function NPSPage() {
                     <Textarea value={comment} onChange={e => setComment(e.target.value)} rows={2} placeholder={t('nps.comment')} inputClassName="nps-textarea" />
                   </FormField>
                   <div>
-                    <Button icon={<Send size={14} />} onClick={submitNPS} loading={submitting}>
+                    <Button icon={<Send />} onClick={submitNPS} loading={submitting}>
                       {submitting ? t('nps.sending') : t('nps.submit_nps')}
                     </Button>
                   </div>

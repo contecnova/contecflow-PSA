@@ -159,12 +159,11 @@ function EpicDetail({ epic, projectId, canEdit, onClose }: { epic: EpicItem; pro
       <div className="u-stack-12">
         <div className="u-text2-sm">{t('epics.avance_de_tareas', { hechas, total: enlazadas.length })}</div>
         {ficha.isLoading ? <Spinner /> : enlazadas.length === 0
-          ? <div className="u-text3-sm">{t('epics.sin_tareas')}</div>
-          : enlazadas.map(x => (
+          ? <EmptyState compacto title={t('epics.sin_tareas')} /> : enlazadas.map(x => (
             <div key={x.id} className="epics-row-2">
               <span className="epics-label">{x.title}</span>
               <span className={`u-xs ${x.status === 'done' ? 'epicspag-sx4' : 'epicspag-sx5'}`}>{etiquetaCodigo(t, 'estado', x.status)}</span>
-              {canEdit && <Button size="xs" variant="ghost" onClick={() => openConfirmGlobal({
+              {canEdit && <Button size="sm" variant="ghost" onClick={() => openConfirmGlobal({
                 // 23-11-2026: desvincular una tarea de la épica cambia su avance: pide confirmación.
                 title: t('epics.confirmar_quitar_titulo'), message: t('epics.confirmar_quitar_msg', { tarea: x.title ?? '' }),
                 confirmLabel: t('epics.quitar'), danger: true, onConfirm: () => { void enlazar(x.id, true) },
@@ -186,10 +185,10 @@ function EpicDetail({ epic, projectId, canEdit, onClose }: { epic: EpicItem; pro
 }
 
 function RoadmapView({ epics, t }: { epics: EpicItem[]; t: (key: string, params?: Record<string, string | number>) => string }) {
-  if(!epics.length) return <EmptyState icon={<MapIcon size={28} />} title={t('epics.no_epics')} description={t('epics.no_epics_desc')}/>
+  if(!epics.length) return <EmptyState icon={<MapIcon />} title={t('epics.no_epics')} description={t('epics.no_epics_desc')}/>
 
   const datesWithValues = epics.flatMap((e) => [e.start_date, e.end_date].filter((v): v is string => Boolean(v)))
-  if(!datesWithValues.length) return <EmptyState icon={<CalendarRange size={28} />} title={t('epics.no_epics_desc')}/>
+  if(!datesWithValues.length) return <EmptyState icon={<CalendarRange />} title={t('epics.no_epics_desc')}/>
 
   const minDate = new Date(Math.min(...datesWithValues.map((d) => new Date(d).getTime())))
   const maxDate = new Date(Math.max(...datesWithValues.map((d) => new Date(d).getTime())))
@@ -290,9 +289,9 @@ export default function EpicsPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<Layers size={18} />} title={t('nav.epics')} subtitle={t('epics.subtitle')}
+      <PageHeader icon={<Layers />} title={t('nav.epics')} subtitle={t('epics.subtitle')}
         actions={project && canEdit ? (
-          <Button icon={<Plus size={14} />} onClick={()=>{setEditEpic(null);setShowForm(true)}}>{t('epics.new_epic')}</Button>
+          <Button icon={<Plus />} onClick={()=>{setEditEpic(null);setShowForm(true)}}>{t('epics.new_epic')}</Button>
         ) : undefined}
         showListExport={view==='list' && epics.length > 0}
         exportTargetSelector='[data-export-table="epics-list"]'
@@ -319,18 +318,18 @@ export default function EpicsPage(): JSX.Element {
         />
       )}
 
-      {!project && <EmptyState icon={<FolderKanban size={28} />} title={t('epics.no_project_title')} description={t('epics.no_project_desc')}/>}
+      {!project && <EmptyState icon={<FolderKanban />} title={t('epics.no_project_title')} description={t('epics.no_project_desc')}/>}
       {project&&isLoading&&<Spinner/>}
 
       {project&&errorEpicas&&<EstadoDeError error={errorEpicas} onReintentar={()=>{ void refetchEpicas() }}/>}
 
       {project&&!isLoading&&!errorEpicas&&epics.length===0&&(
-        <EmptyState icon={<Target size={28} />} title={t('epics.no_epics')} description={t('epics.no_epics_desc')}
-          action={canEdit ? <Button icon={<Plus size={14} />} onClick={()=>{setEditEpic(null);setShowForm(true)}}>{t('epics.new_epic')}</Button> : undefined} />
+        <EmptyState icon={<Target />} title={t('epics.no_epics')} description={t('epics.no_epics_desc')}
+          action={canEdit ? <Button icon={<Plus />} onClick={()=>{setEditEpic(null);setShowForm(true)}}>{t('epics.new_epic')}</Button> : undefined} />
       )}
 
       {project&&epics.length>0&&view==='roadmap'&&(
-        <div className="epics-page-e15">
+        <div className="ds-card epics-page-e15">
           <div className="epics-box-7">{t('epics.roadmap_title')} — {projects.find(p=>p.id===project)?.name}</div>
           <RoadmapView epics={roadmapEpics} t={t}/>
         </div>
@@ -369,8 +368,8 @@ export default function EpicsPage(): JSX.Element {
                       </div>
                       {epic.description&&<div className="epics-box-10">{epic.description}</div>}
                       <div className="epics-row-8">
-                        {epic.start_date&&<span className="epics-dato"><CalendarDays size={13} aria-hidden /> {fmtDate(epic.start_date)} – {epic.end_date ? fmtDate(epic.end_date) : t('epics.no_end_date')}</span>}
-                        <span className="epics-dato"><ListChecks size={13} aria-hidden /> {epic.task_count||0} {t('epics.tasks_count')}</span>
+                        {epic.start_date&&<span className="epics-dato"><CalendarDays size={14} aria-hidden /> {fmtDate(epic.start_date)} – {epic.end_date ? fmtDate(epic.end_date) : t('epics.no_end_date')}</span>}
+                        <span className="epics-dato"><ListChecks size={14} aria-hidden /> {epic.task_count||0} {t('epics.tasks_count')}</span>
                         {(epic.task_count ?? 0)>0&&<span className="u-success">{progress}% {t('epics.completed_label')}</span>}
                       </div>
                       {(epic.task_count ?? 0)>0&&(
@@ -380,8 +379,8 @@ export default function EpicsPage(): JSX.Element {
                       )}
                     </div>
                     {canEdit && <div className="epics-row-9">
-                      <IconButton variante="caja" ariaLabel={t('common.edit')} onClick={e=>{e.stopPropagation();setEditEpic(epic);setShowForm(true)}}><Pencil size={14} aria-hidden /></IconButton>
-                      <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={e=>{e.stopPropagation();openConfirmGlobal({message:`${t('common.are_you_sure')} "${epic.title}"?`,onConfirm:()=>deleteEpic(epic.id),danger:true})}}><Trash2 size={14} aria-hidden /></IconButton>
+                      <IconButton variante="caja" ariaLabel={t('common.edit')} onClick={e=>{e.stopPropagation();setEditEpic(epic);setShowForm(true)}}><Pencil aria-hidden /></IconButton>
+                      <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={e=>{e.stopPropagation();openConfirmGlobal({message:`${t('common.are_you_sure')} "${epic.title}"?`,onConfirm:()=>deleteEpic(epic.id),danger:true})}}><Trash2 aria-hidden /></IconButton>
                     </div>}
                   </div>
                 </div>

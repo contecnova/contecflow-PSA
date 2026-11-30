@@ -6,7 +6,8 @@
  * y unos pocos indicadores que dicen si la base sirve (cuántas recomendaciones
  * resultaron útiles o aplicadas).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpenCheck, ClipboardList, Inbox, Lightbulb, Plus, Star, Target } from 'lucide-react'
@@ -25,13 +26,17 @@ import './LeccionesPage.css'
 export default function LeccionesPage() {
   const t = useAppT()
   const [tab, setTab] = useState('lecciones')
-  const [abierta, setAbierta] = useState<string | null>(null)
+  // `?leccion=<id>` abre esa lección (citas del índice de conocimiento, F4 del gestor documental).
+  const [params] = useSearchParams()
+  const leccionPedida = params.get('leccion')
+  const [abierta, setAbierta] = useState<string | null>(leccionPedida)
+  useEffect(() => { if (leccionPedida) setAbierta(leccionPedida) }, [leccionPedida])
   const [nueva, setNueva] = useState<{ tipo: string; id: string } | 'manual' | null>(null)
   const qc = useQueryClient()
   const ind = useQuery({ queryKey: ['lecciones', 'indicadores'], queryFn: leccionesApi.indicadores })
   return (
     <Page icon={<Lightbulb size={18} />} title={t('nav.lessons')} subtitle={t('lec.modulo_sub')}
-      actions={<Button icon={<Plus size={14} />} onClick={() => setNueva('manual')}>{t('lec.nueva')}</Button>}>
+      actions={<Button icon={<Plus />} onClick={() => setNueva('manual')}>{t('lec.nueva')}</Button>}>
       <Tabs active={tab} onChange={setTab} items={[
         { id: 'lecciones', label: t('lec.tab_lecciones'), icon: <BookOpenCheck size={14} /> },
         { id: 'pendientes', label: t('lec.tab_pendientes'), count: ind.data?.pendientes_de_capturar, icon: <Inbox size={14} /> },
@@ -75,7 +80,7 @@ function Lista({ onAbrir }: { onAbrir: (id: string) => void }) {
         </Select>
       </div>
       {q.isLoading ? <Spinner /> : q.isError ? <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
-        : (q.data?.items ?? []).length === 0 ? <EmptyState svgIcon={<BookOpenCheck size={26} />} title={t('lec.vacio')} description={t('lec.vacio_texto')} />
+        : (q.data?.items ?? []).length === 0 ? <EmptyState svgIcon={<BookOpenCheck />} title={t('lec.vacio')} description={t('lec.vacio_texto')} />
         : (
           <div className="lecc-card">
             <div className="lecciones-page-e2">
@@ -105,7 +110,7 @@ function Pendientes({ onCapturar }: { onCapturar: (tipo: string, id: string) => 
   if (q.isLoading) return <Spinner />
   if (q.isError) return <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
   const items = q.data?.items ?? []
-  if (!items.length) return <EmptyState svgIcon={<Inbox size={26} />} title={t('lec.sin_pendientes')} description={t('lec.sin_pendientes_texto')} />
+  if (!items.length) return <EmptyState svgIcon={<Inbox />} title={t('lec.sin_pendientes')} description={t('lec.sin_pendientes_texto')} />
   return (
     <div className="lecc-card">
       <div className="lecc-box-2">{t('lec.pendientes_texto')}</div>
@@ -132,7 +137,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
         <Checkbox aria-label={t('lec.solo_mias')} checked={mias} onChange={(_, e) => setMias(e.target.checked)} />{t('lec.solo_mias')}
       </label>
       {q.isLoading ? <Spinner /> : (q.data?.items ?? []).length === 0
-        ? <EmptyState svgIcon={<ClipboardList size={26} />} title={t('lec.sin_acciones_abiertas')} description="" />
+        ? <EmptyState svgIcon={<ClipboardList />} title={t('lec.sin_acciones_abiertas')} description="" />
         : (
           <div className="lecc-card">
             {q.data!.items.map(a => (
@@ -179,7 +184,7 @@ function Indicadores({ onAbrir }: { onAbrir: (id: string) => void }) {
         </section>
         <section className="lecc-card-3">
           <h3 className="lecc-title">{t('lec.mas_utiles')}</h3>
-          {d.mas_utiles.length === 0 ? <EmptyState icon={<Star size={28} />} title={t('lec.sin_valoraciones')} />
+          {d.mas_utiles.length === 0 ? <EmptyState icon={<Star />} title={t('lec.sin_valoraciones')} />
             : d.mas_utiles.map(l => (
               <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecc-btn-2">
                 <span className="lecc-label">{l.codigo}</span><span className="u-flex1">{l.titulo}</span><span className="u-mono">{l.valoraciones_utiles}</span>

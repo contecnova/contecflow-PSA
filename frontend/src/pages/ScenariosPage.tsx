@@ -15,7 +15,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { scenariosApi } from '../services/api'
 import type { EscenarioDetalle, EscenarioResumen, ResultadoDeEscenario } from '../services/api/tipos-finanzas'
-import { Button, Card, KpiCard, Modal, Spinner, EmptyState, Pulsable, Input } from '../components/ui'
+import { Button, Card, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Pulsable, Input } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, Clock, Gauge, GitBranch, Lightbulb, MousePointerClick, Play, Plus, Trash2, XCircle } from 'lucide-react'
@@ -87,19 +87,19 @@ export default function ScenariosPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<GitBranch size={18} />} title={t('scenarios.title')} subtitle={t('scenarios.subtitle')} showListExport={false}
-        actions={<Button icon={<Plus size={14} />} onClick={()=>setShowCreate(true)}>{t('scenarios.nuevo_escenario')}</Button>} />
+      <PageHeader icon={<GitBranch />} title={t('scenarios.title')} subtitle={t('scenarios.subtitle')} showListExport={false}
+        actions={<Button icon={<Plus />} onClick={()=>setShowCreate(true)}>{t('scenarios.nuevo_escenario')}</Button>} />
 
       <div className={`scn-layout${narrow ? ' scn-layout--narrow' : ''}`}>
         <div>
           {isLoading ? <Spinner /> : scenarios.length === 0 ? (
             <Card>
-              <EmptyState icon={<GitBranch size={28} />} title={t('scenarios.no_scenarios')} description={t('scenarios.vacio_descripcion')}
-                action={<Button icon={<Plus size={14} />} onClick={()=>setShowCreate(true)}>{t('scenarios.nuevo_escenario')}</Button>} />
+              <EmptyState icon={<GitBranch />} title={t('scenarios.no_scenarios')} description={t('scenarios.vacio_descripcion')}
+                action={<Button icon={<Plus />} onClick={()=>setShowCreate(true)}>{t('scenarios.nuevo_escenario')}</Button>} />
             </Card>
           ) : scenarios.map(s => (
             <Pulsable key={s.id} type="button" onClick={()=>setSelected(s.id)} aria-pressed={selected===s.id}
-              className={`scn-card scn-item${selected===s.id ? ' scn-item--selected' : ''}`}>
+              className={`ds-card ds-card--compacto scn-item${selected===s.id ? ' scn-item--selected' : ''}`}>
               <div className="scn-item-name">{s.name}</div>
               <div className="scn-item-meta">{t('scenarios.resumen_proyectos_semanas', { proyectos: s.project_count, semanas: s.horizon_weeks })}</div>
               <div className="u-row-center-8">
@@ -113,19 +113,19 @@ export default function ScenariosPage() {
         <div>
           {!selected ? (
             <Card>
-              <EmptyState icon={<MousePointerClick size={28} />} title={t('scenarios.selecciona_un_escenario')}
+              <EmptyState icon={<MousePointerClick />} title={t('scenarios.selecciona_un_escenario')}
                 description={t('scenarios.o_crea_uno_nuevo_para_simular_el')} />
             </Card>
           ) : !detail ? <Spinner /> : (
             <div>
-              <div className="scn-card scn-card--pad scn-head">
+              <div className="ds-card ds-card--plano scn-card--pad scn-head">
                 <div className="u-min0">
                   <div className="scn-head-title">{detail.name}</div>
                   <div className="u-text2-sm">{t('scenarios.descripcion_y_horizonte', { descripcion: detail.description || '—', semanas: detail.horizon_weeks })}</div>
                 </div>
                 <div className="u-row-8">
-                  <Button icon={<Play size={14} />} onClick={()=>compute(selected)} loading={computing}>{computing ? t('scenarios.calculando') : t('scenarios.calcular')}</Button>
-                  <Button variant="danger" icon={<Trash2 size={14} />} onClick={()=>{ openConfirmGlobal({ message: t('scenarios.confirmar_eliminar'), onConfirm: () => del(selected), danger: true }) }}>{t('common.delete')}</Button>
+                  <Button icon={<Play />} onClick={()=>compute(selected)} loading={computing}>{computing ? t('scenarios.calculando') : t('scenarios.calcular')}</Button>
+                  <Button variant="danger" icon={<Trash2 />} onClick={()=>{ openConfirmGlobal({ message: t('scenarios.confirmar_eliminar'), onConfirm: () => del(selected), danger: true }) }}>{t('common.delete')}</Button>
                 </div>
               </div>
 
@@ -133,17 +133,17 @@ export default function ScenariosPage() {
                 <div>
                   {/* KPIs */}
                   <div className="ds-grid-stats scn-kpis">
-                    <KpiCard icon={results.feasible ? <CheckCircle2 size={16} /> : <XCircle size={16} />} label={t('scenarios.kpi_resultado')}
+                    <KpiCard icon={results.feasible ? <CheckCircle2 /> : <XCircle />} label={t('scenarios.kpi_resultado')}
                       value={results.feasible ? t('scenarios.viable') : t('scenarios.inviable')} danger={!results.feasible} />
-                    <KpiCard icon={<AlertTriangle size={16} />} label={t('scenarios.kpi_semanas_sobrecargadas')}
+                    <KpiCard icon={<AlertTriangle />} label={t('scenarios.kpi_semanas_sobrecargadas')}
                       value={results.overloaded_weeks_count ?? 0} danger={(results.overloaded_weeks_count ?? 0) > 0} />
-                    <KpiCard icon={<Gauge size={16} />} label={t('scenarios.kpi_utilizacion_media')} value={fmtPct(results.avg_utilization_pct)} />
-                    <KpiCard icon={<Clock size={16} />} label={t('scenarios.kpi_demanda_total')} value={fmtHours(results.total_demand_hours)} />
+                    <KpiCard icon={<Gauge />} label={t('scenarios.kpi_utilizacion_media')} value={fmtPct(results.avg_utilization_pct)} />
+                    <KpiCard icon={<Clock />} label={t('scenarios.kpi_demanda_total')} value={fmtHours(results.total_demand_hours)} />
                   </div>
 
                   {/* Timeline chart */}
                   {(results.capacity_timeline?.length ?? 0) > 0 && (
-                    <div className="scn-card scn-card--pad">
+                    <div className="ds-card ds-card--plano scn-card--pad">
                       <div className="scn-section-title">{t('scenarios.utilizacion_semanal')}</div>
                       <ResponsiveContainer width="100%" height={180}>
                         <BarChart data={(results.capacity_timeline ?? []).slice(0,16)}>
@@ -161,7 +161,7 @@ export default function ScenariosPage() {
                   )}
 
                   {/* Recommendation */}
-                  <div className={`scn-card scn-reco ${results.feasible ? 'scn-reco--ok' : 'scn-reco--ko'}`}>
+                  <div className={`ds-card ds-card--compacto scn-reco ${results.feasible ? 'scn-reco--ok' : 'scn-reco--ko'}`}>
                     <div className="scn-reco-text"><Lightbulb size={16} aria-hidden /><span>{results.recommendation}</span></div>
                   </div>
                 </div>
@@ -169,7 +169,7 @@ export default function ScenariosPage() {
 
               {/* Projects list */}
               {(detail.projects?.length ?? 0) > 0 && (
-                <div className="scn-card scn-card--pad scn-card--mt">
+                <div className="ds-card ds-card--plano scn-card--pad scn-card--mt">
                   <div className="scn-section-title">{t('scenarios.proyectos_en_el_escenario')}</div>
                   {(detail.projects ?? []).map(p => (
                     <div key={p.id} className="scn-project-row">
@@ -188,7 +188,7 @@ export default function ScenariosPage() {
       </div>
 
       {showCreate && (
-        <Modal open title={t('scenarios.nuevo_escenario_2')} onClose={()=>setShowCreate(false)} width={560}>
+        <Modal open title={t('scenarios.nuevo_escenario_2')} onClose={()=>setShowCreate(false)}>
           <div className="u-stack-14">
             <Input label={t('common.name')} id={`${idCampo}-1`} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} />
             <Input label={t('scenarios.descripcion')} id={`${idCampo}-2`} value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} />
@@ -202,7 +202,7 @@ export default function ScenariosPage() {
                 <DateInput label={t('scenarios.inicio')} id={`${idCampo}-4`} value={newProject.start_date} onChange={e=>setNewProject(p=>({...p,start_date:e.target.value}))} />
                 <DateInput label={t('scenarios.fin')} id={`${idCampo}-5`} value={newProject.end_date} onChange={e=>setNewProject(p=>({...p,end_date:e.target.value}))} />
               </div>
-              <Button variant="secondary" icon={<Plus size={14} />} disabled={!newProject.name}
+              <Button variant="secondary" icon={<Plus />} disabled={!newProject.name}
                 onClick={()=>{ if(newProject.name){ setForm(f=>({...f,projects:[...f.projects,{...newProject}]})); setNewProject({name:'',start_date:'',end_date:'',total_hours:0}) }}}>
                 {t('scenarios.anadir_proyecto')}
               </Button>
@@ -218,10 +218,10 @@ export default function ScenariosPage() {
               )}
             </div>
 
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={()=>setShowCreate(false)}>{t('common.cancel')}</Button>
               <Button onClick={()=>create(form)} disabled={!form.name} loading={creating}>{creating ? t('scenarios.creando') : t('scenarios.crear_escenario')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

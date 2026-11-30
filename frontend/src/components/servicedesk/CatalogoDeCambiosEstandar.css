@@ -3,30 +3,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .cce-dos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .cce-alcance {
   border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md, 8px);
-  padding: 12px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cce-subtitulo {
   font-weight: 600;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .cce-casillas {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: var(--space-1-5) var(--space-4);
 }
 .cce-casillas--lista {
   max-height: 200px;
@@ -34,6 +34,6 @@
 }
 .cce-acciones {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   white-space: nowrap;
 }

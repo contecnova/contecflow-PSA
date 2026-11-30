@@ -18,6 +18,9 @@ MEDIBLES = {
     "mfa_cobertura", "recertificacion_accesos", "registro_auditoria_inmutable", "gestion_cambios_cab",
     "copias_seguridad", "politica_contrasenas", "sod_conflictos", "retencion_datos",
     "inventario_activos_cmdb", "gestion_vulnerabilidades", "gestion_incidentes", "revision_proveedores",
+    # analitica_gobernada (motor analítico, 30-11-2026) ya estaba en controles.yaml y faltaba aquí;
+    # procesos_documentados: migración 227 (docs/BPM.md §12.6).
+    "analitica_gobernada", "procesos_documentados",
 }
 ROLES = {
     "direccion", "responsable_seguridad", "responsable_cumplimiento", "ti", "ot", "rrhh", "finanzas",

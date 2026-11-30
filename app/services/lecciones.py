@@ -79,8 +79,9 @@ def _palabras(texto: str) -> set[str]:
 
 def _vector(texto: str) -> Optional[list]:
     try:
-        from app.services.service_desk.kb_calidad import _vector as v
-        return v(texto)
+        # F2 del gestor documental (30-11-2026, D5): el servicio único de vectores.
+        from app.services.conocimiento.vectores import codificar_uno
+        return codificar_uno(texto)
     except Exception:   # sin modelo de embeddings: se compara por palabras
         logger.debug("lecciones: sin vector", exc_info=True)
         return None
@@ -96,9 +97,9 @@ def _etiquetas(s: Optional[str]) -> set[str]:
 
 def _parecido_texto(vec: Optional[list], palabras: set, l: Leccion) -> float:
     if vec and l.vector:
-        from app.services.semantic_classifier import _cosine
+        from app.services.conocimiento.vectores import coseno
         try:
-            return max(0.0, float(_cosine(vec, json.loads(l.vector))))
+            return max(0.0, float(coseno(vec, json.loads(l.vector))))
         except (ValueError, TypeError):
             pass
     otras = _palabras(_texto_de(l))
@@ -477,6 +478,7 @@ def crear(db: Session, usuario, datos: dict) -> dict:
     db.add(l)
     db.flush()
     audit_log(db, usuario, "CREATE", "lecciones", l.id, l.codigo, new_values={"titulo": l.titulo, "origen": origen_tipo})
+    _al_indice(db, l)
     db.commit()
     return _dict(db, l, usuario, detalle=True)
 
@@ -496,6 +498,7 @@ def editar(db: Session, usuario, id_: str, datos: dict) -> dict:
     vec = _vector(_texto_de(l))
     l.vector = json.dumps(vec) if vec else l.vector
     audit_log(db, usuario, "UPDATE", "lecciones", l.id, l.codigo, old_values=antes, new_values=cambios)
+    _al_indice(db, l)
     db.commit()
     return _dict(db, l, usuario, detalle=True)
 
@@ -519,8 +522,15 @@ def cambiar_estado(db: Session, usuario, id_: str, estado: str) -> dict:
     if estado == "validada":
         l.validada_por, l.validada_en = usuario.id, datetime.now(timezone.utc)
     audit_log(db, usuario, "UPDATE", "lecciones", l.id, l.codigo, old_values={"estado": antes}, new_values={"estado": estado})
+    _al_indice(db, l)
     db.commit()
     return _dict(db, l, usuario, detalle=True)
+
+
+def _al_indice(db: Session, l: Leccion) -> None:
+    """Gestor documental F4 (30-11-2026): el índice común (fuente `leccion`) la indexa o la retira tras confirmar."""
+    from app.services.conocimiento.eventos import fuente_cambiada
+    fuente_cambiada(db, "leccion", l.id, l.organization_id)
 
 
 def borrar(db: Session, usuario, id_: str) -> None:
@@ -529,6 +539,7 @@ def borrar(db: Session, usuario, id_: str) -> None:
         raise error(403, "leccion_borrar_solo_admin")
     l = _cargar(db, id_)
     audit_log(db, usuario, "DELETE", "lecciones", l.id, l.codigo, old_values={"titulo": l.titulo})
+    _al_indice(db, l)
     db.delete(l)
     db.commit()
 
@@ -555,17 +566,24 @@ def detalle(db: Session, usuario, id_: str) -> dict:
 _ROLES_SIN_SERVICE_DESK = ("employee", "subcontractor")
 
 
-def _filtro_visibles(qry, db: Session, usuario):
+def predicado_visibles(db: Session, usuario):
+    """La regla de arriba como expresión SQL (None = todas). La usan la pantalla y el índice de
+    conocimiento (F4 del gestor documental: `conocimiento/fuentes/leccion.py`), así dicen lo mismo."""
     from sqlalchemy import and_, or_
     if getattr(usuario, "is_superadmin", False):
-        return qry
+        return None
     rol = _rol(usuario)
     if rol == "admin":
-        return qry
+        return None
     no_seguridad = Leccion.origen_tipo != "security_incident"
     if puede_validar(db, usuario) or rol not in _ROLES_SIN_SERVICE_DESK:
-        return qry.filter(no_seguridad)
-    return qry.filter(or_(and_(Leccion.estado == "validada", no_seguridad), Leccion.autor_id == usuario.id))
+        return no_seguridad
+    return or_(and_(Leccion.estado == "validada", no_seguridad), Leccion.autor_id == usuario.id)
+
+
+def _filtro_visibles(qry, db: Session, usuario):
+    predicado = predicado_visibles(db, usuario)
+    return qry if predicado is None else qry.filter(predicado)
 
 
 def _puede_ver(db: Session, usuario, l: Leccion) -> bool:

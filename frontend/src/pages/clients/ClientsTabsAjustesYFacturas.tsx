@@ -4,7 +4,7 @@ import { Globe, Receipt, Ticket } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../context/ToastContext'
 import { clientExtApi, clientsApi } from '../../services/api'
-import { Button, Spinner, EmptyState, Select, TablaSimple, Checkbox, Input } from '../../components/ui'
+import { Button, Spinner, EmptyState, Select, TablaSimple, Checkbox, Input, StatusBadge, Aviso } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import { fmtDate, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -59,7 +59,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
   return (
     <div className="clpata-grid-3">
       <div className="u-stack-16">
-        <div className="clpata-panel5">
+        <div className="ds-card clpata-panel5">
           <div className="clpata-box-22">{traducir('clients.modulos_del_portal')}</div>
           <div className="clpata-box-23">{traducir('clients.que_secciones_puede_ver_el_cliente_en')}</div>
           {MODULES.map(m => (
@@ -71,8 +71,8 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
           ))}
         </div>
 
-        <div className="clpata-panel5">
-          <div className="clpata-box-22 clpata-ico"><Ticket size={15} aria-hidden="true" />{traducir('clientstabs.mod_support')}</div>
+        <div className="ds-card clpata-panel5">
+          <div className="clpata-box-22 clpata-ico"><Ticket size={16} aria-hidden="true" />{traducir('clientstabs.mod_support')}</div>
           <label className="clpata-row-13">
             <Checkbox aria-label={traducir('clients.acceso_sin_proyecto_vinculado')} checked={sdWithout} onChange={(_, e) => setSdWithout(e.target.checked)} className="clpata-box-25" />
             <div>
@@ -84,8 +84,8 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
       </div>
 
       <div className="u-stack-16">
-        <div className="clpata-panel5">
-          <div className="clpata-box-22 clpata-ico"><Globe size={15} aria-hidden="true" />{traducir('clientstabs.idioma_y_sla')}</div>
+        <div className="ds-card clpata-panel5">
+          <div className="clpata-box-22 clpata-ico"><Globe size={16} aria-hidden="true" />{traducir('clientstabs.idioma_y_sla')}</div>
           <div className="u-mb-14">
             <Select label={traducir('clients.idioma_por_defecto_del_portal')} placeholder={false} id={`${idCampo}-1`} value={defaultLang} onChange={e => setDefaultLang(e.target.value)}>
               {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
@@ -106,7 +106,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
           </div>
         </div>
 
-        <div className="clpata-panel5">
+        <div className="ds-card clpata-panel5">
           <div className="clpata-box-22">{traducir('clients.perfil_del_cliente')}</div>
           <div className="clpata-box-23">{traducir('clients.define_que_puede_modificar_el_cliente_desde')}</div>
           {[
@@ -166,15 +166,14 @@ export function InvoicesTab({ cid }: { cid: string }) {
   if (isLoading) return <Spinner />
   if (isError) {
     return (
-      <div className="clifac-error" role="alert">
+      <Aviso tono="peligro" accion={<Button variant="secondary" size="sm" onClick={() => refetch()}>{traducir('clientstabs.fact_reintentar')}</Button>}>
         <span>{traducir('clientstabs.fact_error')}</span>
-        <Button variant="secondary" size="sm" onClick={() => refetch()}>{traducir('clientstabs.fact_reintentar')}</Button>
-      </div>
+      </Aviso>
     )
   }
   const facturas: FacturaDeCliente[] = data?.items ?? []
   if (facturas.length === 0) {
-    return <EmptyState icon={<Receipt size={28} />} title={traducir('clientstabs.fact_vacio_titulo')} description={traducir('clientstabs.fact_vacio_desc')} />
+    return <EmptyState icon={<Receipt />} title={traducir('clientstabs.fact_vacio_titulo')} description={traducir('clientstabs.fact_vacio_desc')} />
   }
   return (
     <div className="clifac" aria-busy={isFetching || undefined}>
@@ -198,7 +197,7 @@ export function InvoicesTab({ cid }: { cid: string }) {
                 <td>{f.issue_date ? fmtDate(f.issue_date) : '—'}</td>
                 <td>{f.due_date ? fmtDate(f.due_date) : '—'}</td>
                 <td className="clifac-num">{f.total_amount == null ? '—' : dinero(f.total_amount)}</td>
-                <td><span className={`clifac-estado clifac-estado--${f.status}`}>{etiquetaEstado(f.status)}</span></td>
+                <td><StatusBadge kind={f.status === 'paid' ? 'success' : f.status === 'overdue' ? 'danger' : f.status === 'sent' ? 'accent' : 'neutral'}>{etiquetaEstado(f.status)}</StatusBadge></td>
               </tr>
             ))}
           </tbody>

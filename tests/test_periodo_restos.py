@@ -46,8 +46,9 @@ def _imputar(db, p, dia: date, horas: float, coste: float, org="1", billable=Tru
 
 # ── 1. margin-evolution ───────────────────────────────────────────────────────
 @pytest.fixture
-def sin_duckdb(monkeypatch):
-    monkeypatch.setattr("app.services.olap.query_engine._try_olap", lambda: None)
+def sin_duckdb():
+    # F4 del motor analítico (29-11-2026): ya no hay OLAP compartido; siempre PostgreSQL.
+    yield
 
 
 def test_margen_por_semana_con_desde_hasta_y_tramos_vacios(client, admin_token, db, sin_duckdb):
@@ -85,28 +86,7 @@ def test_margen_no_admite_hora(client, admin_token, sin_duckdb):
     assert _codigo(r) == "periodo.hora_no_admitida"
 
 
-def test_margen_duckdb_misma_clave_que_python(monkeypatch):
-    """La consulta OLAP agrupa con ``date_trunc`` y da la misma clave que ``Periodo.clave``."""
-    duckdb = pytest.importorskip("duckdb", reason="falta el paquete opcional duckdb (motor OLAP)")
-    from app.services.olap import query_engine as qe
-
-    conn = duckdb.connect(":memory:")
-    conn.execute("CREATE TABLE dim_date (date_key INTEGER, date DATE)")
-    conn.execute("CREATE TABLE fact_imputations (date_key INTEGER, project_id VARCHAR, cost DOUBLE, organization_id VARCHAR)")
-    # Domingo 04-10 (semana del lunes 28-09); lunes 05-10 y miércoles 07-10 (semana del 05-10).
-    # Antes con fechas del calendario de 2025, que en 2026 caían en otra semana.
-    filas = [(date(2026, 10, 4), "a", 100.0, "1"), (date(2026, 10, 5), "a", 150.0, "1"),
-             (date(2026, 10, 7), "b", 50.0, "1"), (date(2026, 10, 6), "a", 777.0, "otra")]
-    for d, proj, coste, org in filas:
-        k = int(d.strftime("%Y%m%d"))
-        conn.execute("INSERT INTO dim_date VALUES (?, ?)", [k, d])
-        conn.execute("INSERT INTO fact_imputations VALUES (?, ?, ?, ?)", [k, proj, coste, org])
-    monkeypatch.setattr(qe, "_try_olap", lambda: conn)
-    p = resolver_periodo(desde="2026-09-28", hasta="2026-10-12", granularidad="week", tz="UTC", admitidas=SIN_HORA)
-    puntos = qe.get_margin_evolution("1", p=p)
-    assert [x["clave"] for x in puntos] == [p.clave(date(2026, 10, 4)), p.clave(date(2026, 10, 5))]
-    assert [x["total_cost"] for x in puntos] == [100.0, 200.0]
-    assert [x["active_projects"] for x in puntos] == [1, 2]
+# (F4: `test_margen_duckdb_misma_clave_que_python` se retiró con el OLAP compartido.)
 
 
 # ── 2. Horizontes de previsión ────────────────────────────────────────────────
@@ -236,11 +216,12 @@ def _facturas_y_tickets(db):
 
 
 def test_kpis_de_la_exportacion_son_los_del_periodo(db):
-    from app.services.bi_export_service import _get_kpi_data
+    # 30-11-2026 (D4): el exportador de paneles se fundió en el único; las cifras viven en su fachada.
+    from app.api.v1.endpoints.bi_export import cifras_del_periodo
 
     _facturas_y_tickets(db)
     p = resolver_periodo(desde="2026-01-01", hasta="2026-03-01", tz="UTC", admitidas=("month",), serie=False)
-    datos = _get_kpi_data(db, "1", periodo=p)
+    datos = cifras_del_periodo(db, p)
     assert datos["labels"] == ["01/2026", "02/2026"]
     assert datos["revenue"] == [1000.0, 500.0]
     assert datos["total_revenue_period"] == 1500.0

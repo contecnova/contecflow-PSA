@@ -13,10 +13,13 @@ import { Network, Plus, X, ChevronLeft, ChevronRight, Edit3, Download, Upload, P
 import BpmRunPanel from './bpm/BpmRunPanel'
 import BpmVersionsModal, { BpmProblemsModal } from './bpm/BpmVersionsModal'
 import BpmPropiedades from './bpm/BpmPropiedades'
+import BpmOrigenFlujo from './bpm/BpmOrigenFlujo'
+import { TIPOS_DE_FLUJO, traducirDiagramaDeFlujo } from './bpm/flujos'
+import type { FiltroDeOrigen } from './bpm/flujos'
 import { BpmSimulacionModal, BpmVariablesModal } from './bpm/BpmHerramientas'
 import { bpmnProcessesApi, apiErrorMsg } from '../services/api'
-import { extractErr } from '../utils/helpers'
-import type { ProblemaBpmn, ProcesoBpmn } from '../services/api/tipos-documentos'
+import { downloadBlob, extractErr } from '../utils/helpers'
+import type { OrigenDeFlujoBpmn, ProblemaBpmn, ProcesoBpmn } from '../services/api/tipos-documentos'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../context/ConfirmContext'
@@ -38,6 +41,10 @@ import './BPMPage.css'
 // - versiones y publicación, borrar y archivar, con los permisos de la API
 //   (admin y PM editan; team lead ve y sigue la ejecución);
 // - un diagrama que no se puede abrir lo dice, en vez de quedarse en blanco.
+// Migración 227 (30-11-2026, docs/BPM.md §12): los flujos de otros editores (aprobaciones,
+// automatizaciones, demanda, estados, diseñador, políticas, ciclos de ticket) llegan como procesos con
+// `origen`: se ven con su etiqueta, son de solo lectura (se editan en su editor: `BpmOrigenFlujo`),
+// muestran sus cifras de uso medidas y se filtran por origen.
 
 // NOTE: bpmn-js (JS + CSS) is loaded dynamically inside useBpmnViewer so it
 // stays out of the initial bundle (~400 KB JS + assets). See audit #43, #81.
@@ -223,6 +230,8 @@ type Process = {
   _status?: ProcesoBpmn['status']
   /** Registro sembrado por el backend sin editar: su diagrama es un esqueleto lineal, no el que se muestra. */
   _esqueleto?: boolean
+  /** Migración 227: viene de un flujo de otro editor (solo lectura aquí). */
+  _origen?: OrigenDeFlujoBpmn | null
 }
 type NewProcess = { name: string; category: string; description: string; owner: string; sla: string }
 
@@ -261,6 +270,7 @@ export default function BPMPage(): JSX.Element {
   const { processes: backendProcesses, xmlByKey: versionXmlByKey } = backend
   const [newProcess, setNewProcess]           = useState<NewProcess>({ name: '', category: 'proyectos', description: '', owner: '', sla: '' })
   const [search, setSearch]                   = useState('')
+  const [filtroOrigen, setFiltroOrigen]       = useState<FiltroDeOrigen>('todos')
   const [saving, setSaving]                   = useState(false)
   const [errorCarga, setErrorCarga]           = useState(false)
   const [verVersiones, setVerVersiones]       = useState(false)
@@ -322,15 +332,19 @@ export default function BPMPage(): JSX.Element {
         name: b.name,
         description: b.description || '',
         owner: b.owner || '', sla: b.sla || '', steps: [],
-        bpmn: versionXmlByKey[b.key] || blankBpmn(traducir, b.name),
-        isCustom: true,
+        // Migración 227: el diagrama de un flujo trae sus textos de estructura como fichas traducibles.
+        bpmn: b.origen && versionXmlByKey[b.key]
+          ? traducirDiagramaDeFlujo(versionXmlByKey[b.key], traducir, lang)
+          : (versionXmlByKey[b.key] || blankBpmn(traducir, b.name)),
+        isCustom: !b.origen,
+        _origen: b.origen ?? null,
         _backendId: b.id,
         _version: b.latest_version || 1,
         _published: b.published_version ?? null,
         _status: b.status,
       }))
     return [...overriddenCatalog, ...customs]
-  }, [catalogo, PROCESS_CATALOG, backendProcesses, versionXmlByKey, traducir])
+  }, [catalogo, PROCESS_CATALOG, backendProcesses, versionXmlByKey, traducir, lang])
 
   // Keep selectedProcess fresh when data reloads.
   // Solo queremos reaccionar cuando se recarga la lista del backend
@@ -351,7 +365,8 @@ export default function BPMPage(): JSX.Element {
     const catOk = selectedCat === 'all' || p.category === selectedCat
     const q = search.toLowerCase()
     const searchOk = !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
-    return catOk && searchOk
+    const origenOk = filtroOrigen === 'todos' || (filtroOrigen === 'bpm' ? !p._origen : p._origen?.tipo === filtroOrigen)
+    return catOk && searchOk && origenOk
   })
 
   // Al cambiar de proceso o entrar a editar se vuelve a la versión vigente.
@@ -406,12 +421,7 @@ export default function BPMPage(): JSX.Element {
     const xml = await getXml()
     if (!xml) return
     const blob = new Blob([xml], { type: 'application/xml' })
-    const url  = URL.createObjectURL(blob)
-    const a    = document.createElement('a')
-    a.href     = url
-    a.download = `${selectedProcess?.id ?? 'process'}.bpmn`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, `${selectedProcess?.id ?? 'process'}.bpmn`)
   }
 
   /** Importa un .bpmn como versión nueva. El servidor lo valida (defusedxml, sin DTD) y dice si se puede ejecutar. */
@@ -546,7 +556,7 @@ export default function BPMPage(): JSX.Element {
       })}
       rightActions={
         puedeEditar ? (
-          <Button icon={<Plus size={14} />} onClick={() => { setShowAddForm(true); setSelectedProcess(null); setView('catalog') }}>
+          <Button icon={<Plus />} onClick={() => { setShowAddForm(true); setSelectedProcess(null); setView('catalog') }}>
             {traducir('bpm.nuevo_proceso')}
           </Button>
         ) : undefined
@@ -568,6 +578,16 @@ export default function BPMPage(): JSX.Element {
         {/* ── SIDEBAR ─────────────────────────────────────────────── */}
         <nav className="ds-card bpmp-sidebar" aria-label={traducir('bpm.categoria')}>
           <Buscador className="bpmp-search" aria-label={traducir('bpm.buscar_proceso')} value={search} onChange={setSearch} placeholder={traducir('bpm.buscar_proceso')} />
+          <Select className="bpmp-search" label={traducir('bpm_flujos.filtro_origen')} placeholder={false} value={filtroOrigen}
+            onChange={e => { setFiltroOrigen(e.target.value as FiltroDeOrigen); setSelectedProcess(null); setEditMode(false) }}>
+            <option value="todos">{traducir('bpm_flujos.origen_todos')}</option>
+            <option value="bpm">{traducir('bpm_flujos.origen_bpm')}</option>
+            {TIPOS_DE_FLUJO.map(tipo => (
+              <option key={tipo} value={tipo}>
+                {traducir(`bpm_flujos.tipo_${tipo}`)} ({allProcesses.filter(p => p._origen?.tipo === tipo).length})
+              </option>
+            ))}
+          </Select>
           <div className="bpmp-cats">
             {CATEGORIES.map(cat => {
               const count = cat.id === 'all' ? allProcesses.length : allProcesses.filter(p => p.category === cat.id).length
@@ -595,7 +615,7 @@ export default function BPMPage(): JSX.Element {
 
           {/* ── ADD FORM ── */}
           {showAddForm && (
-            <div className="bpmp-card bpmp-card--form">
+            <div className="ds-card bpmp-card--form">
               <div className="bpmp-form-head">
                 <div className="u-md-700">{traducir('bpm.nuevo_proceso_personalizado')}</div>
                 <IconButton onClick={() => setShowAddForm(false)} ariaLabel={traducir('bpm.cerrar_formulario')}>
@@ -625,25 +645,29 @@ export default function BPMPage(): JSX.Element {
             <div className="bpmp-detail" style={catVar('--bpmp-tag', catColor)}>
               {/* Header */}
               <div className="bpmp-detail__head">
-                <Button variant="ghost" size="sm" icon={<ChevronLeft size={14} />} onClick={() => { setSelectedProcess(null); setEditMode(false) }}>
+                <Button variant="ghost" size="sm" icon={<ChevronLeft />} onClick={() => { setSelectedProcess(null); setEditMode(false) }}>
                   {traducir('bpm.volver')}
                 </Button>
                 <div className="bpmp-tag">{catLabel(selectedProcess.category)}</div>
                 <div className="bpmp-detail__title">{selectedProcess.name}</div>
                 {selectedProcess.isCustom && <div className="bpmp-tag bpmp-tag--custom">{traducir('bpm.personalizado')}</div>}
+                {selectedProcess._origen && <div className="bpmp-tag bpmp-tag--custom">{traducir(`bpm_flujos.tipo_${selectedProcess._origen.tipo}`)}</div>}
                 {selectedProcess._status === 'archived' && <div className="bpmp-tag">{traducir('bpm.archivado')}</div>}
-                {selectedProcess._backendId && (
+                {selectedProcess._backendId && selectedProcess._origen && (
+                  <div className="bpmp-tag">{traducir('bpm_flujos.version_n', { n: selectedProcess._version ?? 1 })}</div>
+                )}
+                {selectedProcess._backendId && !selectedProcess._origen && (
                   <div className="bpmp-tag">
                     {selectedProcess._published ? traducir('bpm.publicada_vn', { n: selectedProcess._published }) : traducir('bpm.borrador_vn', { n: selectedProcess._version ?? 1 })}
                   </div>
                 )}
                 <div className="u-flex1" />
-                <Button variant="ghost" size="sm" icon={<Download size={14} />} onClick={handleExport}>
+                <Button variant="ghost" size="sm" icon={<Download />} onClick={handleExport}>
                   {traducir('bpm.exportar_bpmn')}
                 </Button>
-                {puedeEditar && !versionAbierta && (
+                {puedeEditar && !versionAbierta && !selectedProcess._origen && (
                   <>
-                    <Button variant="ghost" size="sm" icon={<Upload size={14} />} onClick={() => ficheroRef.current?.click()} disabled={saving}>
+                    <Button variant="ghost" size="sm" icon={<Upload />} onClick={() => ficheroRef.current?.click()} disabled={saving}>
                       {traducir('bpm.importar_bpmn')}
                     </Button>
                     <input ref={ficheroRef} type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden
@@ -651,41 +675,41 @@ export default function BPMPage(): JSX.Element {
                   </>
                 )}
                 {!editMode && selectedProcess._backendId && (
-                  <Button variant="ghost" size="sm" icon={<History size={14} />} onClick={() => setVerVersiones(true)}>
+                  <Button variant="ghost" size="sm" icon={<History />} onClick={() => setVerVersiones(true)}>
                     {traducir('bpm.versiones')}
                   </Button>
                 )}
                 {!editMode && selectedProcess._backendId && (
-                  <Button variant="ghost" size="sm" icon={<Braces size={14} />} onClick={() => setVerVariables(true)}>
+                  <Button variant="ghost" size="sm" icon={<Braces />} onClick={() => setVerVariables(true)}>
                     {traducir('bpm.variables')}
                   </Button>
                 )}
                 {!editMode && selectedProcess._backendId && !versionAbierta && (
-                  <Button variant="ghost" size="sm" icon={<FlaskConical size={14} />} onClick={() => setProbando(true)}>
+                  <Button variant="ghost" size="sm" icon={<FlaskConical />} onClick={() => setProbando(true)}>
                     {traducir('bpm.probar')}
                   </Button>
                 )}
-                {!editMode && puedeEditar && selectedProcess._backendId && (
-                  <Button variant="ghost" size="sm" icon={<Archive size={14} />} onClick={handleArchive}>
+                {!editMode && puedeEditar && selectedProcess._backendId && !selectedProcess._origen && (
+                  <Button variant="ghost" size="sm" icon={<Archive />} onClick={handleArchive}>
                     {traducir(selectedProcess._status === 'archived' ? 'bpm.reactivar' : 'bpm.archivar')}
                   </Button>
                 )}
                 {!editMode && puedeEditar && selectedProcess.isCustom && selectedProcess._backendId && (
-                  <Button variant="danger" size="sm" icon={<Trash2 size={14} />} onClick={handleDelete}>
+                  <Button variant="danger" size="sm" icon={<Trash2 />} onClick={handleDelete}>
                     {traducir('common.delete')}
                   </Button>
                 )}
-                {puedeEditar && (editMode ? (
-                  <Button icon={<Save size={14} />} onClick={handleSaveCustom} disabled={saving} loading={saving}>
+                {puedeEditar && !selectedProcess._origen && (editMode ? (
+                  <Button icon={<Save />} onClick={handleSaveCustom} disabled={saving} loading={saving}>
                     {saving ? traducir('common.saving') : traducir('bpm.guardar_diseno')}
                   </Button>
                 ) : (
-                  <Button variant="secondary" icon={<Edit3 size={14} />} onClick={() => setEditMode(true)}>
+                  <Button variant="secondary" icon={<Edit3 />} onClick={() => setEditMode(true)}>
                     {traducir('bpm.editar')}
                   </Button>
                 ))}
-                {!editMode && puedeEditar && selectedProcess._status !== 'archived' && !versionAbierta && (
-                  <Button icon={<Play size={14} />} onClick={handleStart} loading={iniciando} disabled={iniciando}>{traducir('bpm.iniciar')}</Button>
+                {!editMode && puedeEditar && selectedProcess._status !== 'archived' && !versionAbierta && !selectedProcess._origen && (
+                  <Button icon={<Play />} onClick={handleStart} loading={iniciando} disabled={iniciando}>{traducir('bpm.iniciar')}</Button>
                 )}
               </div>
 
@@ -694,6 +718,21 @@ export default function BPMPage(): JSX.Element {
                 {selectedProcess.owner && (
                   <div className="bpmp-meta__item">
                     <User size={12} aria-hidden="true" /><strong>{traducir('bpm.responsable_dp')}</strong> {selectedProcess.owner}
+                  </div>
+                )}
+                {selectedProcess._origen?.responsable?.nombre && (
+                  <div className="bpmp-meta__item">
+                    <User size={12} aria-hidden="true" /><strong>{traducir('bpm.responsable_dp')}</strong> {selectedProcess._origen.responsable.nombre}
+                  </div>
+                )}
+                {selectedProcess._origen && !selectedProcess._origen.responsable && (
+                  <div className="bpmp-meta__item">
+                    <User size={12} aria-hidden="true" /><strong>{traducir('bpm.responsable_dp')}</strong> {traducir('bpm_flujos.sin_responsable')}
+                  </div>
+                )}
+                {selectedProcess._origen?.version_origen && (
+                  <div className="bpmp-meta__item">
+                    <History size={12} aria-hidden="true" />{traducir('bpm_flujos.version_origen', { n: selectedProcess._origen.version_origen })}
                   </div>
                 )}
                 {selectedProcess.sla && (
@@ -707,6 +746,10 @@ export default function BPMPage(): JSX.Element {
                   </div>
                 )}
               </div>
+
+              {selectedProcess._origen && selectedProcess._backendId && !editMode && (
+                <BpmOrigenFlujo procesoId={selectedProcess._backendId} origen={selectedProcess._origen} />
+              )}
 
               {/* Steps summary */}
               {nPasos > 0 && (
@@ -729,13 +772,13 @@ export default function BPMPage(): JSX.Element {
               <div className="bpmp-diagram-wrap">
                 {editMode && (
                   <div className="bpmp-edit-badge" role="status">
-                    <Edit3 size={11} aria-hidden /> {traducir('bpm.modo_edicion_arrastra_nodos_anade_elementos_desde')}
+                    <Edit3 size={12} aria-hidden /> {traducir('bpm.modo_edicion_arrastra_nodos_anade_elementos_desde')}
                   </div>
                 )}
                 {versionAbierta && !editMode && (
                   <div className="bpmp-edit-badge" role="status">
                     {traducir('bpm.viendo_version', { n: versionAbierta.version })}{' '}
-                    <Button variant="ghost" size="xs" onClick={() => setVersionAbierta(null)}>{traducir('bpm.volver_a_la_vigente')}</Button>
+                    <Button variant="ghost" size="sm" onClick={() => setVersionAbierta(null)}>{traducir('bpm.volver_a_la_vigente')}</Button>
                   </div>
                 )}
                 {errorImport && <div role="alert" className="bprupa-box-2">{traducir('bpm.error_diagrama')}</div>}
@@ -749,11 +792,11 @@ export default function BPMPage(): JSX.Element {
               {filtered.length === 0 ? (
                 <div className="ds-card">
                   <EmptyState
-                    icon={search ? <SearchX size={28} /> : <Workflow size={28} />}
+                    icon={search ? <SearchX /> : <Workflow />}
                     title={search ? traducir('bpm.sin_resultados_para', { q: search }) : traducir('bpm.sin_procesos_categoria')}
                     description={search ? traducir('bpm.prueba_otro_termino') : traducir('bpm.crea_el_primero')}
                     action={!search && puedeEditar
-                      ? <Button icon={<Plus size={14} />} onClick={() => setShowAddForm(true)}>{traducir('bpm.nuevo_proceso')}</Button>
+                      ? <Button icon={<Plus />} onClick={() => setShowAddForm(true)}>{traducir('bpm.nuevo_proceso')}</Button>
                       : undefined}
                   />
                 </div>
@@ -765,13 +808,14 @@ export default function BPMPage(): JSX.Element {
                       <Pulsable
                         type="button"
                         key={proc.id}
-                        className="bpmp-card bpmp-proc"
+                        className="ds-card bpmp-proc"
                         style={catVar('--bpmp-tag', color)}
                         onClick={() => { setSelectedProcess(proc); setEditMode(false); setShowAddForm(false) }}
                       >
                         <div className="bpmp-proc__head">
                           <div className="bpmp-proc__name">{proc.name}</div>
                           {proc.isCustom && <div className="bpmp-tag bpmp-tag--custom bpmp-tag--aside">{traducir('bpm.custom')}</div>}
+                          {proc._origen && <div className="bpmp-tag bpmp-tag--custom bpmp-tag--aside">{traducir(`bpm_flujos.tipo_${proc._origen.tipo}`)}</div>}
                         </div>
                         <div className="bpmp-proc__cat">
                           <span className="bpmp-tag">{catLabel(proc.category)}</span>
@@ -802,15 +846,19 @@ export default function BPMPage(): JSX.Element {
       {verVersiones && selectedProcess?._backendId && (
         <BpmVersionsModal
           processId={selectedProcess._backendId}
-          puedePublicar={puedeEditar}
-          onAbrir={(version, xml) => { setEditMode(false); setVersionAbierta({ version, xml }); setVerVersiones(false) }}
+          puedePublicar={puedeEditar && !selectedProcess._origen}
+          onAbrir={(version, xml) => {
+            setEditMode(false)
+            setVersionAbierta({ version, xml: selectedProcess._origen ? traducirDiagramaDeFlujo(xml, traducir, lang) : xml })
+            setVerVersiones(false)
+          }}
           onPublicada={() => { reloadBackend() }}
           onClose={() => setVerVersiones(false)}
         />
       )}
       {problemas && <BpmProblemsModal problemas={problemas} avisos={avisos} onClose={() => { setProblemas(null); setAvisos([]) }} />}
       {verVariables && selectedProcess?._backendId && (
-        <BpmVariablesModal processId={selectedProcess._backendId} puedeEditar={puedeEditar}
+        <BpmVariablesModal processId={selectedProcess._backendId} puedeEditar={puedeEditar && !selectedProcess._origen}
           iniciales={backendProcesses.find(b => b.id === selectedProcess._backendId)?.variables_schema ?? []}
           onGuardado={() => { reloadBackend() }} onClose={() => setVerVariables(false)} />
       )}

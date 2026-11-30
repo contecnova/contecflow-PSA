@@ -132,7 +132,7 @@ API FastAPI síncrona (SQLAlchemy ORM, `def` en el threadpool) con multiempresa 
 - **Dónde.**
   - `ausencias.py:340` y `demanda.py:356` (`file.file.read()`);
   - `portal_demanda.py:146` y `proveedores_portal.py:81` (**usuarios externos**);
-  - `proveedores.py:320`, `collaboration/calls.py:110` y `conectores.py:143` (`await file.read()`, que reenvía a contecmind sin validar el tipo);
+  - `proveedores.py:320`, `collaboration/calls.py:110` y `conectores.py:143` (`await file.read()`, que reenvía a gestor documental externo (retirado) sin validar el tipo);
   - `cmdb_riesgo.py:212-228` y `cmdb_software.py:460/636` (importaciones);
   - `politicas.py:148` y `reuniones.py:207` (estos dos sí acotan la lectura).
 - **Evidencia.** Los servicios de ausencias, demanda y proveedores validan después (`validate_upload`), con el fichero ya entero en memoria. En la app no hay límite global de cuerpo: solo nginx en Docker (`client_max_body_size 110m`, `frontend/nginx.frontend.conf:54`). En local, uvicorn se expone en `0.0.0.0` sin límite (ver B2).

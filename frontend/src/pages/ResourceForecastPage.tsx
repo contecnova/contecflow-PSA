@@ -20,7 +20,7 @@ import { forecastApi } from '../services/api'
 import type { MapaDeCarga, ProyeccionDePersona, ResumenDeCapacidad } from '../services/api/tipos-personas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Card, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input } from '../components/ui'
+import { Card, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input, Cargando } from '../components/ui'
 import type { TonoDeRejilla } from '../components/ui'
 import { fmtNumber } from '../utils/helpers'
 import { usePeriodo } from '../hooks/usePeriodo'
@@ -102,9 +102,7 @@ function UserDetailPanel({ userId, weeks, periodo }: { userId: string | number; 
   })
 
   if (isLoading) return (
-    <div className="rfc-state-muted">
-      {t('prevision_recursos_ui.cargando_detalle')}
-    </div>
+    <Cargando texto={t('prevision_recursos_ui.cargando_detalle')} />
   )
   if (!data) return null
 
@@ -193,21 +191,21 @@ export default function ResourceForecastPage() {
       <PageHeader
         title={t('resource_forecast.title')}
         subtitle={t('resource_forecast.subtitle', { weeks })}
-        icon={<LineChart size={18} />}
+        icon={<LineChart />}
       />
 
       {/* KPIs de resumen */}
       {summaryData && (
         <div className="ds-grid-stats rfc-grid">
-          <KpiCard icon={<Gauge size={16} />} label={t('prevision_recursos_ui.kpi_carga_media')}
+          <KpiCard icon={<Gauge />} label={t('prevision_recursos_ui.kpi_carga_media')}
             value={`${summary.avg_team_load_pct}%`} danger={tonoDe('carga', summary.avg_team_load_pct, umbrales) !== 'success'} />
-          <KpiCard icon={<Clock size={16} />} label={t('prevision_recursos_ui.kpi_horas_disponibles')}
+          <KpiCard icon={<Clock />} label={t('prevision_recursos_ui.kpi_horas_disponibles')}
             value={`${summary.total_available_hrs}h`} />
-          <KpiCard icon={<Briefcase size={16} />} label={t('prevision_recursos_ui.kpi_horas_comprometidas')}
+          <KpiCard icon={<Briefcase />} label={t('prevision_recursos_ui.kpi_horas_comprometidas')}
             value={`${summary.total_committed_hrs}h`} />
-          <KpiCard icon={<CalendarClock size={16} />} label={t('prevision_recursos_ui.kpi_semanas_riesgo')}
+          <KpiCard icon={<CalendarClock />} label={t('prevision_recursos_ui.kpi_semanas_riesgo')}
             value={summary.risk_weeks_count} warning={summary.risk_weeks_count > 0} />
-          <KpiCard icon={<UserX size={16} />} label={t('prevision_recursos_ui.kpi_personas_saturadas')}
+          <KpiCard icon={<UserX />} label={t('prevision_recursos_ui.kpi_personas_saturadas')}
             value={summary.overloaded_users_count} danger={summary.overloaded_users_count > 0} />
         </div>
       )}
@@ -238,7 +236,7 @@ export default function ResourceForecastPage() {
         loadingHeatmap ? (
           <div className="rfc-state-muted-2">{t('resourceforecast.calculando_proyeccion')}</div>
         ) : users.length === 0 ? (
-          <EmptyState icon={<LineChart size={28} />} title={t('resourceforecast.sin_datos_de_prevision')}
+          <EmptyState icon={<LineChart />} title={t('resourceforecast.sin_datos_de_prevision')}
             description={t('prevision_recursos_ui.sin_datos_desc')} />
         ) : (
           <RejillaPersonaDia
@@ -252,7 +250,7 @@ export default function ResourceForecastPage() {
                   {t('prevision_recursos_ui.media_pct', { pct: fmtNumber(u.avg_load_pct, 0) })}
                   {(u.overloaded_weeks ?? 0) > 0 && (
                     <span className="rfc-card-danger" title={t('prevision_recursos_ui.semanas_saturadas_titulo', { n: u.overloaded_weeks ?? 0 })}>
-                      <AlertTriangle size={11} aria-hidden />
+                      <AlertTriangle size={12} aria-hidden />
                       {t('prevision_recursos_ui.semanas_saturadas', { n: u.overloaded_weeks ?? 0 })}
                     </span>
                   )}
@@ -291,15 +289,13 @@ export default function ResourceForecastPage() {
             {t('prevision_recursos_ui.tendencia_semanas', { n: weeks })}
           </div>
           {loadingSummary ? (
-            <div className="rfc-state-muted-3">
-              {t('prevision_recursos_ui.cargando_resumen')}
-            </div>
+            <Cargando compacto texto={t('prevision_recursos_ui.cargando_resumen')} />
           ) : summaryError ? (
             <div className="rfc-state-danger" role="alert">
               {t('resourceforecast.no_se_pudo_cargar_el_resumen_de')}
             </div>
           ) : summary.week_trend.length === 0 ? (
-            <EmptyState icon={<BarChart3 size={28} />} title={t('resourceforecast.sin_datos_de_prevision')}
+            <EmptyState icon={<BarChart3 />} title={t('resourceforecast.sin_datos_de_prevision')}
               description={t('resourceforecast.sin_datos_de_carga_disponibles_configura_usuarios')} />
           ) : (
           <div className="u-stack-6">
@@ -319,7 +315,7 @@ export default function ResourceForecastPage() {
                     {pct}%
                   </div>
                   <span className="rfc-text-danger-2xs" title={enRiesgo ? t('prevision_recursos_ui.semana_en_riesgo') : undefined}>
-                    {enRiesgo && <AlertTriangle size={13} aria-label={t('prevision_recursos_ui.semana_en_riesgo')} />}
+                    {enRiesgo && <AlertTriangle size={14} aria-label={t('prevision_recursos_ui.semana_en_riesgo')} />}
                   </span>
                 </div>
               )

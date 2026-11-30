@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CheckCircle2, ListChecks, ListPlus, Ticket, User } from 'lucide-react'
-import { Button, Card, FormField, Input, ProjectSelect, Section, StatusBadge, UserSelect } from '../ui'
+import { Button, Card, FormField, Input, ProjectSelect, Section, StatusBadge, UserSelect, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
@@ -57,12 +57,12 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
       <Section
         title={<span className="reu-seccion"><ListChecks size={16} aria-hidden />{t('reuniones.acciones.titulo', { n: acciones.length })}</span>}
         actions={gestor && pendientes.length > 0 ? (
-          <Button size="sm" icon={<ListPlus size={14} />} loading={todas.isPending} onClick={() => todas.mutate()}>
+          <Button size="sm" icon={<ListPlus />} loading={todas.isPending} onClick={() => todas.mutate()}>
             {t('reuniones.acciones.crear_todas')}
           </Button>
         ) : undefined}
       >
-        {acciones.length === 0 ? <p className="u-text3-xs">{t('reuniones.acciones.vacio')}</p> : (
+        {acciones.length === 0 ? <EmptyState compacto title={t('reuniones.acciones.vacio')} /> : (
           <>
             {gestor && pendientes.length > 0 && (
               <div className="reu-acciones__proyecto">
@@ -88,9 +88,9 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                         </div>
                       ) : (
                         <div className="reu-accion__meta">
-                          {a.assignee_name && <span className="reu-meta"><User size={13} aria-hidden />{a.assignee_name}</span>}
+                          {a.assignee_name && <span className="reu-meta"><User size={14} aria-hidden />{a.assignee_name}</span>}
                           {(a.due_date || a.due_date_text) && (
-                            <span className="reu-meta"><CalendarDays size={13} aria-hidden />{a.due_date ? fmtDate(a.due_date) : a.due_date_text}</span>
+                            <span className="reu-meta"><CalendarDays size={14} aria-hidden />{a.due_date ? fmtDate(a.due_date) : a.due_date_text}</span>
                           )}
                         </div>
                       )}
@@ -99,13 +99,13 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                       {hecha && <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden /> {t('reuniones.acciones.tarea')}</StatusBadge>}
                       {a.ticket_id && <StatusBadge kind="info" caps={false}><Ticket size={12} aria-hidden /> {t('reuniones.acciones.ticket')}</StatusBadge>}
                       {gestor && !hecha && (
-                        <Button size="xs" variant="secondary" icon={<ListPlus size={12} />} loading={tarea.isPending && tarea.variables === a.id}
+                        <Button size="sm" variant="secondary" icon={<ListPlus />} loading={tarea.isPending && tarea.variables === a.id}
                           onClick={() => tarea.mutate(a.id)}>
                           {t('reuniones.acciones.crear_tarea')}
                         </Button>
                       )}
                       {gestor && !a.ticket_id && (
-                        <Button size="xs" variant="ghost" icon={<Ticket size={12} />} loading={ticket.isPending && ticket.variables === a.id}
+                        <Button size="sm" variant="ghost" icon={<Ticket />} loading={ticket.isPending && ticket.variables === a.id}
                           onClick={() => ticket.mutate(a.id)}>
                           {t('reuniones.acciones.crear_ticket')}
                         </Button>

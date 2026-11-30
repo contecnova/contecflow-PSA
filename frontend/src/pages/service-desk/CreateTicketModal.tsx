@@ -382,7 +382,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
             <span className="u-text2-sm">{traducir('createticket.prioridad_sugerida')}</span>
             <PBadge v={suggestedPrio} />
             {form.priority !== suggestedPrio && (
-              <Button size="xs" variant="secondary" icon={<Sparkles size={12} />} onClick={() => setForm(f => ({ ...f, priority: suggestedPrio }))}>
+              <Button size="sm" variant="secondary" icon={<Sparkles />} onClick={() => setForm(f => ({ ...f, priority: suggestedPrio }))}>
                 {traducir('createticket.aplicar_sugerida')}
               </Button>
             )}

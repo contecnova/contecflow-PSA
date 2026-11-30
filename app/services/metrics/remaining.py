@@ -62,58 +62,6 @@ def metric_sprint_velocity(
     return rows, {}
 
 
-@register_metric("sprint_completion_rate")
-def metric_sprint_completion_rate(
-    db: Session,
-    d_from: date,
-    d_to: date,
-    top_n: int,
-    project_id: Optional[str] = None,
-    user_id: Optional[str] = None,
-    project_ids: Optional[list[str]] = None,
-    **kwargs
-) -> tuple[list[dict], dict]:
-    """Tasa de completitud de sprint."""
-    try:
-        from app.models.sprints import Sprint, SprintTask
-        from app.models.task import Task, TaskStatus
-
-        sprints_q = db.query(Sprint)
-        if project_ids:
-            sprints_q = sprints_q.filter(Sprint.project_id.in_(project_ids))
-        if project_id:
-            sprints_q = sprints_q.filter(Sprint.project_id == project_id)
-
-        sprints = sprints_q.order_by(Sprint.start_date).limit(20).all()
-        sprint_ids = [sp.id for sp in sprints]
-        {sp.id: sp for sp in sprints}
-
-        pts = db.query(
-            SprintTask.sprint_id,
-            func.sum(case([(Task.status == TaskStatus.done, Task.story_points)], else_=0)).label("done_pts"),
-            func.sum(Task.story_points).label("total_pts")
-        ).join(Task, SprintTask.task_id == Task.id)
-        if sprint_ids:
-            pts = pts.filter(SprintTask.sprint_id.in_(sprint_ids))
-        pts = pts.group_by(SprintTask.sprint_id).all()
-        pts_map = {r[0]: (r[1] or 0, r[2] or 0) for r in pts}
-
-        rows = []
-        for sp in sprints:
-            done_pts, total_pts = pts_map.get(sp.id, (0, 0))
-            pct = round(done_pts / total_pts * 100, 1) if total_pts > 0 else 0
-            rows.append({
-                "label": sp.name[:20],
-                "value": pct,
-                "done": done_pts,
-                "total": total_pts
-            })
-    except (ImportError, Exception):
-        rows = []
-
-    return rows, {}
-
-
 @register_metric("semantic_accuracy_trend")
 def metric_semantic_accuracy_trend(
     db: Session,

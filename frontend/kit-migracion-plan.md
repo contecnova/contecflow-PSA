@@ -22,10 +22,10 @@ Objetivo: dejar cada fichero a 0 y que salga de la lista. Piezas y cuándo usarl
 | CSS `monoespaciada` | 0 | 0 |
 | CSS `colorLiteral` | 0 | 0 |
 | CSS `altoFijoControl` | 0 | 0 |
-| CSS `minAltoCampo` | 9 | 7 |
+| CSS `minAltoCampo` | 3 | 2 |
 | CSS `selectorDsInput` | 8 | 3 |
 | CSS `botonDeIcono` | 0 | 0 |
-| **Total** | **17** | **10** |
+| **Total** | **11** | **5** |
 
 ## Campos con etiqueta del kit (vigilante `campos`)
 
@@ -47,35 +47,102 @@ contadores de pendientes son `BotonConContador` (barras) o `Contador` (menús y 
 | `enlaceAConfiguracionAMano` | 0 | 0 |
 | `contadorAMano` | 0 | 0 |
 
+## Cabeceras de página (vigilante `cabeceras`)
+
+Toda pantalla es `PageShell` + `PageHeader` (portal: `PortalPageHeader`); dentro de Configuración o de una pestaña la cabecera
+se adapta sola con `PaginaIncrustada`. Ningún `<h1>` fuera de la cabecera del kit. Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `paginaSinCabecera` | 0 | 0 |
+| `h1AMano` | 1 | 1 |
+
+## Diálogos (vigilante `modales`)
+
+Ancho por `size` (Modal y PortalModal `sm` 480 / `md` 620 / `lg` 760, `xl` excepcional; Drawer `sm` 480 / `lg` 640), nunca `width=`.
+Pie de botones con `PieDeModal` o la prop `footer`. Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `anchoSuelto` |0 | 0 |
+| `pieDeModalAMano` |0 | 0 |
+| `modalXl` |13 | 12 |
+
+## Tarjetas y separaciones (vigilante `tarjetas`)
+
+Una tarjeta es SIEMPRE `<Card>` del kit (o `.ds-card` donde no haya componente): mismo fondo, borde y radio; relleno por tamaño
+(`tamano` normal/compacto/plano, nunca un `padding` propio) y columna con `--card-gap` entre hijos. Un `gap` va siempre con
+`display: flex|grid`. Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `tarjetaAMano` | 6 | 6 |
+| `rellenoDeTarjeta` | 0 | 0 |
+| `gapSinFlex` | 0 | 0 |
+
+## Iconos y botones (vigilante `iconosYBotones`)
+
+Icono en la escala 12 · 14 · 16 · 18 · 20 · 28 · 40 y sin `size` donde el kit lo fija (botones, IconButton caja, vacíos, cabecera,
+KPI). Botón sin `size`: lo da la zona (`sm` en cabeceras de sección y filas de tabla, `md` en el resto; `lg` solo en pantallas
+sueltas). Nada de clases de botón propias que copien una variante: `Button` o `EnlaceBoton`. Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `tamanoDeIconoFueraDeEscala` | 0 | 0 |
+| `tamanoDeIconoEnBoton` | 0 | 0 |
+| `tamanoDeBotonSuelto` | 4 | 2 |
+| `botonQueImitaVariante` | 0 | 0 |
+
+## Valores de diseño (vigilante `valores`)
+
+Radios por `--radius-*`, gap/padding/margin por la escala `--space-*` (1px y negativos permitidos), colores por token del tema,
+altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados. Mira todo src (kit incluido).
+Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `radioLiteral` | 0 | 0 |
+| `espacioLiteral` | 8 | 6 |
+| `colorSinToken` | 2 | 1 |
+| `altoDeControlAMano` | 8 | 6 |
+| `estiloEnLineaNoVariable` | 0 | 0 |
+
+## Pastillas, cargas, vacíos y avisos (vigilante `estados`)
+
+Pastilla de estado = `StatusBadge` (filtro o etiqueta con aspa = `Chip`, contador = `Contador`); carga = `<Cargando />` (o esqueletos);
+vacío = `<EmptyState />` (`compacto` dentro de tarjetas y paneles); aviso o error en línea = `<Aviso tono>`. Cupo que solo puede bajar:
+
+| Regla | Incumplimientos | Ficheros |
+|---|---:|---:|
+| `pastillaPropia` | 12 | 8 |
+| `cargaAMano` | 2 | 2 |
+| `vacioAMano` | 7 | 7 |
+| `avisoPropio` | 1 | 1 |
+
 ## Reparto
 
 | Bloque | Ficheros | Incumplimientos |
 |---|---:|---:|
-| A. Operador A–L | 5 | 8 |
-| B. Operador M–Z (incluido service desk) | 4 | 4 |
+| A. Operador A–L | 2 | 4 |
+| B. Operador M–Z (incluido service desk) | 2 | 2 |
 | C. Portal de clientes, componentes compartidos y Ajustes | 1 | 5 |
 
 Columnas: botón = `<button>`, tabla = `<table>`, select = `<select>`, casilla = checkbox/radio suelto,
 fieldset = `<fieldset>` propio, MAYÚS = text-transform, mono = letra monoespaciada, color = hex/rgb literal,
 alto px = `height` fijo en un control.
 
-## Bloque A. Operador A–L — 5 ficheros, 8 incumplimientos
+## Bloque A. Operador A–L — 2 ficheros, 4 incumplimientos
 
 | Área | Fichero | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | components/alm | `components/alm/almIntegracion.css` |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  | 2 |
-| pages/Documents | `pages/DocumentsPage.css` |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  | 2 |
-| pages/Epics | `pages/EpicsPage.css` |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
 | pages/Imputar | `pages/ImputarPage.css` |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  | 2 |
-| pages/IssueTypes | `pages/IssueTypesPage.css` |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
 
-## Bloque B. Operador M–Z (incluido service desk) — 4 ficheros, 4 incumplimientos
+## Bloque B. Operador M–Z (incluido service desk) — 2 ficheros, 2 incumplimientos
 
 | Área | Fichero | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | pages/Profitability | `pages/ProfitabilityPage.css` |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
-| pages/Reports | `pages/ReportsPage.css` |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
-| pages/ResetPassword | `pages/ResetPasswordPage.css` |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
 | pages/Timesheets | `pages/TimesheetsPage.css` |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  | 1 |
 
 ## Bloque C. Portal de clientes, componentes compartidos y Ajustes — 1 ficheros, 5 incumplimientos

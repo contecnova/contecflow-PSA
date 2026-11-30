@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lightbulb, ThumbsUp, Check, X } from 'lucide-react'
 import { leccionesApi } from '../../services/api'
 import type { Recomendacion } from '../../services/api'
-import { Button, Spinner, Pulsable } from '../ui'
+import { Button, Spinner, Pulsable, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -48,16 +48,15 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
   }
   const items = q.data?.items ?? []
   return (
-    <section aria-label={t('lec.que_aplican')} className="lequap-caja">
+    <section aria-label={t('lec.que_aplican')} className="ds-card ds-card--compacto">
       <div className="u-row-center-8">
-        <Lightbulb size={15} color="var(--warning)" aria-hidden />
+        <Lightbulb size={16} color="var(--warning)" aria-hidden />
         <strong className="lequap-txt-1">{t('lec.que_aplican')}</strong>
         {q.data && <span className="u-text3-xs">{t('lec.de_evaluadas', { n: items.length, total: q.data.evaluadas })}</span>}
       </div>
       {q.isLoading ? <Spinner size={16} />
         : q.isError ? <div role="alert" className="lequap-txt-2">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
-        : items.length === 0 ? <div className="u-text3-sm">{t('lec.ninguna_aplica')}</div>
-        : items.map(r => (
+        : items.length === 0 ? <EmptyState compacto title={t('lec.ninguna_aplica')} /> : items.map(r => (
           <article className="lequap-sp-1 lecciones-que-aplican-e1" key={r.id} style={{ '--lecciones-que-aplican-border-left': `3px solid ${r.tipo === 'evitar' ? 'var(--danger)' : 'var(--success)'}` } as CSSProperties}>
             <Pulsable onClick={() => setAbierta(r.id)} className="lequap-box-1">
               {r.frase}
@@ -67,7 +66,7 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
               {r.motivos.map(m => <span key={m.clave} className="lequap-chip">{t(`lec.motivo_${m.clave}`)}{m.detalle?.length ? `: ${m.detalle.join(', ')}` : ''}</span>)}
               <span className="lequap-row-2">
                 {([['util', ThumbsUp], ['aplicada', Check], ['no_aplica', X]] as const).map(([v, Icono]) => (
-                  <Button key={v} size="xs" variant={r.mi_valoracion === v ? 'primary' : 'secondary'} icon={<Icono size={12} />}
+                  <Button key={v} size="sm" variant={r.mi_valoracion === v ? 'primary' : 'secondary'} icon={<Icono size={12} />}
                     title={t(`lec.uso_${v}`)} onClick={() => valorar(r, v)}>
                     {t(`lec.uso_${v}`)}
                   </Button>

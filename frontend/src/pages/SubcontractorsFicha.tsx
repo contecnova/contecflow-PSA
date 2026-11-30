@@ -11,7 +11,7 @@ import type { SubAsignacion, SubConciliacion } from '../services/api/tipos-alm'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, ArrowLeft, Briefcase, Building2, Clock, Coins, FileText, Gauge, HardHat, Layers, LayoutDashboard, Plus, Receipt, Scale, ShieldCheck, Square, Users } from 'lucide-react'
-import { Button, Card, EmptyState, KpiCard, Modal, Spinner, Tabs, Table, Select, TablaSimple, Input } from '../components/ui'
+import { Button, Card, EmptyState, KpiCard, Modal, PieDeModal, Spinner, Tabs, Table, Select, TablaSimple, Input } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -148,12 +148,12 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
   return (
     <PageShell>
       <PageHeader
-        icon={<HardHat size={18} />}
+        icon={<HardHat />}
         title={sub.name}
         subtitle={subtitulo || undefined}
         breadcrumb={[{ label: t('subcontractors.title'), onClick: onBack }, { label: sub.name || '' }]}
         actions={<>
-          <Button variant="secondary" icon={<ArrowLeft size={14} />} onClick={onBack}>{t('subcontractors.volver')}</Button>
+          <Button variant="secondary" icon={<ArrowLeft />} onClick={onBack}>{t('subcontractors.volver')}</Button>
         </>}
         showListExport={false}
       />
@@ -162,11 +162,11 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       <div className="u-stack-16">
       {/* KPIs */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Users size={16} />} label={t('subcontractors.kpi_personas')} value={sub.worker_count ?? '—'} />
-        <KpiCard icon={<Briefcase size={16} />} label={t('subcontractors.kpi_asignaciones')} value={assignments.length} />
-        <KpiCard icon={<Clock size={16} />} label={t('subcontractors.hours_logged')} value={`${fmtNumber(totalHours, 1)}h`} />
-        <KpiCard icon={<Coins size={16} />} label={t('subcontractors.kpi_coste_acumulado')} value={fmtMoneda(totalCost)} />
-        <KpiCard icon={<Receipt size={16} />} label={t('subcontractors.kpi_facturas_pendientes')} value={fmtMoneda(pendingAmount)} warning={pendingAmount > 0} />
+        <KpiCard icon={<Users />} label={t('subcontractors.kpi_personas')} value={sub.worker_count ?? '—'} />
+        <KpiCard icon={<Briefcase />} label={t('subcontractors.kpi_asignaciones')} value={assignments.length} />
+        <KpiCard icon={<Clock />} label={t('subcontractors.hours_logged')} value={`${fmtNumber(totalHours, 1)}h`} />
+        <KpiCard icon={<Coins />} label={t('subcontractors.kpi_coste_acumulado')} value={fmtMoneda(totalCost)} />
+        <KpiCard icon={<Receipt />} label={t('subcontractors.kpi_facturas_pendientes')} value={fmtMoneda(pendingAmount)} warning={pendingAmount > 0} />
       </div>
 
       <Tabs
@@ -203,18 +203,18 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         <div>
           {gestionar && (
             <div className="sub-toolbar-end">
-              <Button size="sm" icon={<Plus size={14} />} onClick={() => setShowAssign(true)} disabled={trabajadoresActivos.length === 0}
+              <Button size="sm" icon={<Plus />} onClick={() => setShowAssign(true)} disabled={trabajadoresActivos.length === 0}
                 title={trabajadoresActivos.length === 0 ? t('proveedores.asignacion_exige_persona') : undefined}>{t('subcontractors.nueva_asignacion')}</Button>
             </div>
           )}
           {assignments.length === 0 ? (
-            <EmptyState icon={<Briefcase size={28} />} title={t('subcontractors.empty_assignments_title')} description={t('subcontractors.empty_assignments_desc')} />
+            <EmptyState icon={<Briefcase />} title={t('subcontractors.empty_assignments_title')} description={t('subcontractors.empty_assignments_desc')} />
           ) : <div className="u-stack-8">{assignments.map(a => {
             const consumo = a.consumption_pct ?? a.budget_used_pct ?? 0
             const activa = a.is_active !== false && !a.ended_at
             const umbral = fmtNumber(a.threshold_pct ?? 0, 0)
             return (
-            <Card key={a.id} className="sub-item">
+            <Card tamano="compacto" key={a.id} className="sub-item">
               <div className="sub-asignacion">
                 <div className="u-min0">
                   <div className="sub-worker-head">
@@ -224,7 +224,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                     </StatusBadge>
                     {a.alert && (
                       <StatusBadge kind="danger" caps={false}>
-                        <AlertTriangle size={11} aria-hidden /> {t('externos.aviso_consumo', { umbral })}
+                        <AlertTriangle size={12} aria-hidden /> {t('externos.aviso_consumo', { umbral })}
                       </StatusBadge>
                     )}
                   </div>
@@ -257,9 +257,9 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                   )}
                 </div>
                 <div className="sub-worker-actions">
-                  <Button size="sm" variant="secondary" icon={<Clock size={14} />} onClick={() => { setTlForm(f => ({...f, assignment_id: a.id, worker_id: sinAcceso.some(w => w.id === a.worker_id) ? (a.worker_id || '') : ''})); setShowTimelog(true) }}>{t('subcontractors.registrar_horas')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Clock />} onClick={() => { setTlForm(f => ({...f, assignment_id: a.id, worker_id: sinAcceso.some(w => w.id === a.worker_id) ? (a.worker_id || '') : ''})); setShowTimelog(true) }}>{t('subcontractors.registrar_horas')}</Button>
                   {activa && (
-                    <Button size="sm" variant="ghost" className="sub-borrar" icon={<Square size={14} />} onClick={() => terminarAsignacion(a)}>{t('externos.terminar_asignacion')}</Button>
+                    <Button size="sm" variant="ghost" className="sub-borrar" icon={<Square />} onClick={() => terminarAsignacion(a)}>{t('externos.terminar_asignacion')}</Button>
                   )}
                 </div>
               </div>
@@ -273,12 +273,12 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       {tab === 'timelogs' && (
         <div>
           <div className="sub-toolbar-end">
-            <Button size="sm" icon={<Plus size={14} />} onClick={() => setShowTimelog(true)}>{t('subcontractors.registrar_horas')}</Button>
+            <Button size="sm" icon={<Plus />} onClick={() => setShowTimelog(true)}>{t('subcontractors.registrar_horas')}</Button>
           </div>
           {timelogs.length === 0 ? (
-            <EmptyState icon={<Clock size={28} />} title={t('subcontractors.empty_hours_title')} description={t('subcontractors.empty_hours_desc')} />
+            <EmptyState icon={<Clock />} title={t('subcontractors.empty_hours_title')} description={t('subcontractors.empty_hours_desc')} />
           ) : (
-            <div className="sub-panel sub-panel--clip">
+            <div className="ds-card ds-card--plano sub-panel--clip">
               <Table
                 data={timelogs}
                 columns={[
@@ -306,12 +306,12 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
           <PestanaConsumo sub={sub} facturas={invoices} />
           <div>
           <div className="sub-toolbar-end">
-            <Button size="sm" icon={<Plus size={14} />} onClick={() => setShowInvoice(true)}>{t('subcontractors.registrar_factura')}</Button>
+            <Button size="sm" icon={<Plus />} onClick={() => setShowInvoice(true)}>{t('subcontractors.registrar_factura')}</Button>
           </div>
           {invoices.length === 0 ? (
-            <EmptyState icon={<Receipt size={28} />} title={t('subcontractors.empty_invoices_title')} description={t('subcontractors.empty_invoices_desc')} />
+            <EmptyState icon={<Receipt />} title={t('subcontractors.empty_invoices_title')} description={t('subcontractors.empty_invoices_desc')} />
           ) : (
-            <div className="sub-panel sub-panel--clip u-scroll-x">
+            <div className="ds-card ds-card--plano sub-panel--clip u-scroll-x">
               <TablaSimple claseTabla="u-table">
                 <thead>
                   <tr className="u-border-b">
@@ -335,10 +335,10 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                       <td className="sub-td">
                         <div className="u-row-6">
                           {inv.status === 'received' && (
-                            <Button size="xs" variant="secondary" onClick={() => updateInvStatus({ id: inv.id, status: 'approved' })}>{t('subcontractors.approve')}</Button>
+                            <Button size="sm" variant="secondary" onClick={() => updateInvStatus({ id: inv.id, status: 'approved' })}>{t('subcontractors.approve')}</Button>
                           )}
                           {inv.status === 'approved' && (
-                            <Button size="xs" variant="secondary" onClick={() => updateInvStatus({ id: inv.id, status: 'paid' })}>{t('subcontractors.marcar_pagada')}</Button>
+                            <Button size="sm" variant="secondary" onClick={() => updateInvStatus({ id: inv.id, status: 'paid' })}>{t('subcontractors.marcar_pagada')}</Button>
                           )}
                         </div>
                       </td>
@@ -352,14 +352,14 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
           {/* Conciliación: factura frente a horas imputadas y de parte manual */}
           <div className="sub-conc">
             <div className="sub-conc-head">
-              <Scale size={15} aria-hidden />
+              <Scale size={16} aria-hidden />
               <span className="u-text1-sm-600">{t('externos.conciliacion')}</span>
             </div>
             <p className="u-text2-sm">{t('externos.conciliacion_ayuda')}</p>
             {cargandoConciliacion ? <Spinner /> : conciliacion.length === 0 ? (
-              <EmptyState icon={<Scale size={28} />} title={t('externos.conciliacion_vacia')} description={t('externos.conciliacion_vacia_desc')} />
+              <EmptyState icon={<Scale />} title={t('externos.conciliacion_vacia')} description={t('externos.conciliacion_vacia_desc')} />
             ) : (
-              <div className="sub-panel sub-panel--clip u-scroll-x">
+              <div className="ds-card ds-card--plano sub-panel--clip u-scroll-x">
                 <TablaSimple claseTabla="u-table">
                   <thead>
                     <tr className="u-border-b">
@@ -400,7 +400,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
 
       {/* Modal registrar horas */}
       {showTimelog && (
-        <Modal open title={t('subcontractors.registrar_horas')} onClose={() => setShowTimelog(false)} width={480}>
+        <Modal open title={t('subcontractors.registrar_horas')} onClose={() => setShowTimelog(false)} size="sm">
           {/* Parte manual: solo de personas sin acceso; las que tienen login imputan ellas mismas. */}
           <p className="u-text2-sm">{t('externos.parte_manual_ayuda')}</p>
           <div className="sub-form-grid">
@@ -421,16 +421,16 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
               <Input label={t('subcontractors.descripcion')} id={`${idCampo}-tl-desc`} value={tlForm.description} onChange={e => setTlForm(f=>({...f,description:e.target.value}))} placeholder={t('subcontractors.descripcion_del_parte')} />
             </div>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowTimelog(false)}>{t('common.cancel')}</Button>
             <Button onClick={() => logHours({ ...tlForm, assignment_id: tlForm.assignment_id || null })} loading={logging} disabled={!tlForm.worker_id || !tlForm.hours || logging}>{t('subcontractors.registrar_horas')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
 
       {/* Modal registrar factura */}
       {showInvoice && (
-        <Modal open title={t('subcontractors.registrar_factura')} onClose={() => setShowInvoice(false)} width={480}>
+        <Modal open title={t('subcontractors.registrar_factura')} onClose={() => setShowInvoice(false)} size="sm">
           <div className="sub-form-grid">
             <Input label={t('subcontractors.n_factura_obligatorio')} id={`${idCampo}-a619`} value={invForm.invoice_number} onChange={e => setInvForm(f=>({...f,invoice_number:e.target.value}))} placeholder={t('subcontractors.numero_de_factura')} />
             <DateInput label={t('subcontractors.fecha_emision')} id={`${idCampo}-4`} value={invForm.issue_date} onChange={e => setInvForm(f=>({...f,issue_date:e.target.value}))} />
@@ -445,16 +445,16 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
               <Input label={t('subcontractors.descripcion')} id={`${idCampo}-7`} value={invForm.description} onChange={e => setInvForm(f=>({...f,description:e.target.value}))} />
             </div>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowInvoice(false)}>{t('common.cancel')}</Button>
             <Button onClick={() => createInv(invForm)} loading={invoicing} disabled={!invForm.invoice_number || !invForm.amount || invoicing}>{t('subcontractors.registrar_factura')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
 
       {/* Modal nueva asignación */}
       {showAssign && (
-        <Modal open title={t('subcontractors.nueva_asignacion_2')} onClose={() => setShowAssign(false)} width={500}>
+        <Modal open title={t('subcontractors.nueva_asignacion_2')} onClose={() => setShowAssign(false)} size="sm">
           <div className="sub-form-grid">
             <div className="u-col-full">
               <Select label={t('subcontractors.proyecto_obligatorio')} placeholder={false} id={`${idCampo}-8`} value={asgForm.project_id} onChange={e => setAsgForm(f=>({...f,project_id:e.target.value}))}>
@@ -480,10 +480,10 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
             <Input label={t('subcontractors.horas_contratadas')} id={`${idCampo}-10`} type="number" value={asgForm.hours_contracted} onChange={e => setAsgForm(f=>({...f,hours_contracted:e.target.value}))} />
             <DateInput label={t('subcontractors.fecha_inicio')} id={`${idCampo}-11`} value={asgForm.start_date} onChange={e => setAsgForm(f=>({...f,start_date:e.target.value}))} />
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowAssign(false)}>{t('common.cancel')}</Button>
             <Button onClick={enviarAsignacion} loading={assigning} disabled={!asgForm.project_id || !asgForm.worker_id || assigning}>{t('subcontractors.crear_asignacion')}</Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
       </div>

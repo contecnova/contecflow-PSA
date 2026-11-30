@@ -20,7 +20,7 @@ export default function SupportDashboardPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<LayoutGrid size={18} />}
+        icon={<LayoutGrid />}
         title={t('nav.support_dashboard')}
         subtitle={t('support_dashboard_page.subtitulo')}
         showListExport={false}

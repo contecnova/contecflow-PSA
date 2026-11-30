@@ -2,27 +2,27 @@
 .crtimo-grid-1 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .crtimo-row-1 {
   grid-column: 1/-1;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
 }
-.crtimo-sugerida { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; }
+.crtimo-sugerida { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-height: 36px; }
 .crtimo-prioridad { flex: 0 1 220px; min-width: 180px; }
 .crtimo-box-2 {
   grid-column: 1/-1;
   background: var(--info-bg);
   border: 1px solid var(--info-border);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--info);
 }
 .crtimo-box-3 {
@@ -34,55 +34,55 @@
   grid-column: 1/-1;
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 .crtimo-grid-2 {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .crtimo-row-3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .crtimo-grid-3 {
   border-top: 1px solid var(--surface-4);
-  padding-top: 10px;
+  padding-top: var(--space-3);
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .crtimo-row-4 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
 }
 .crtimo-grid-4 {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .crtimo-box-4 {
   max-height: 280px;
   overflow-y: auto;
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .crtimo-grid-5 {
   display: grid;
   grid-template-columns: 1fr 120px 1fr;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
 }
 .crtimo-row-5 {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .create-ticket-modal-vertical { resize: vertical; }

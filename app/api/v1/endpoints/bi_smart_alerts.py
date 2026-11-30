@@ -63,11 +63,25 @@ def get_supported_metrics(
     org_id = getattr(current_user, "organization_id", None)
     customs = svc.list_custom_metrics(db, organization_id=org_id)
     from app.services.formato_regional import con_moneda, simbolo_de_moneda
-    builtin = con_moneda([{"key": k, "label": v, "is_custom": False} for k, v in svc.SUPPORTED_METRICS.items()],
+    # F5: las métricas de alerta son las de serie del catálogo único (`serie_<clave>`): se ocultan las
+    # retiradas por la empresa y las que exigen una capacidad que la persona no tiene.
+    from app.core.capacidades import capacidades_de
+    from app.services.analitica.catalogo.fichas import PREFIJO_SERIE, etiquetas_i18n
+    from app.services.bi_smart_alerts.catalogo import retiradas, visible_para
+    fuera = retiradas(db, org_id)
+    caps = None if getattr(current_user, "is_superadmin", False) else set(capacidades_de(db, current_user))
+    builtin = con_moneda([{"key": k, "label": v, "is_custom": False, "catalogo": f"{PREFIJO_SERIE}{k}",
+                           "etiqueta_i18n": etiquetas_i18n(f"{PREFIJO_SERIE}{k}")}
+                          for k, v in svc.SUPPORTED_METRICS.items() if k not in fuera and visible_para(k, caps)],
                          simbolo_de_moneda(db, org_id))
     custom_items = [{"key": c["key"], "label": c["label"], "is_custom": True} for c in customs]
+    # 24-11-2026: métricas declarativas certificadas del catálogo (las evalúa la identidad de sistema).
+    from app.services.bi_smart_alerts.catalogo import declarativas_de_alerta
+    declarativas = [{"key": k, "label": (v["etiqueta_i18n"] or {}).get("es") or k, "is_custom": False,
+                     "catalogo": k, "etiqueta_i18n": v["etiqueta_i18n"], "declarativa": True}
+                    for k, v in declarativas_de_alerta(db, org_id).items()]
     return APIResponse.ok(data={
-        "metrics": builtin + custom_items,
+        "metrics": builtin + declarativas + custom_items,
         "conditions": svc.SUPPORTED_CONDITIONS,
     })
 

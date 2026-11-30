@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { useAppLang } from '../../../i18n/AppLangContext'
 import type { Idioma } from '../../../services/api/tipos-ausencias'
 import { COLOR_DATO_POR_DEFECTO } from '../../../constants/theme'
-import { Checkbox, Input } from '../../ui'
+import { Checkbox, Input, Aviso } from '../../ui'
 import './ausencias-admin.css'
 
 export const IDIOMAS: Idioma[] = ['es', 'en', 'zh']
@@ -64,10 +64,9 @@ export function AvisoDeError({ error, defecto }: { error: unknown; defecto: stri
   if (!error) return null
   const { mensaje, errores } = errorDe(error, defecto)
   return (
-    <div role="alert" className="ausadm-error">
-      <strong>{mensaje}</strong>
+    <Aviso tono="peligro" titulo={mensaje}>
       {errores.length > 0 && <ul>{errores.map(x => <li key={x}>{x}</li>)}</ul>}
-    </div>
+    </Aviso>
   )
 }
 

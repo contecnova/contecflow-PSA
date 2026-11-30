@@ -335,6 +335,24 @@ export interface ComentarioBi {
   resolved_at: string | null
   resolved_by: string | null
   created_at: string | null
+  /** Solo en el listado (30-11-2026): `reacciones.resumen_por_objetivo`. */
+  reactions?: ResumenDeReaccionBi[]
+}
+
+/** reacciones.resumen_por_objetivo: una reacción de un comentario, con si es mía. */
+export interface ResumenDeReaccionBi {
+  emoji: string
+  count: number
+  mine: boolean
+}
+
+/** reacciones.toggle_reaction. */
+export interface CambioDeReaccionBi {
+  key: string
+  emoji: string
+  count: number
+  action: 'added' | 'removed'
+  users: string[]
 }
 
 /** vistas_y_versiones.create_shared_view. */

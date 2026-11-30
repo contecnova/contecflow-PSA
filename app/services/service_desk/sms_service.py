@@ -124,6 +124,11 @@ def organizacion_del_numero_de_twilio(db, numero: Optional[str]) -> Optional[str
             if buscado in {_normalizar_numero(n) for n in (valor or "").split(",")}}
     orgs |= {org for org, valor in credenciales if _normalizar_numero(valor) == buscado}
     if len(orgs) > 1:
+        # 29-11-2026 (multitenant §6.1): la ÚNICA que lo ha verificado con su cuenta de Twilio.
+        from app.services.identificadores_reclamables import organizacion_unica
+        elegida = organizacion_unica(db, "twilio_numero", buscado, orgs)
+        if elegida:
+            return elegida
         logger.error("Twilio: el numero %s esta declarado en varias organizaciones; se rechaza", buscado)
         return None
     return orgs.pop() if orgs else None

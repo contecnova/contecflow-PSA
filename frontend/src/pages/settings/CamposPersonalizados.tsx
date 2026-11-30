@@ -14,6 +14,7 @@ import { Spinner, Tabs } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import type { PropsDeSeccion } from './catalogoDeAjustes'
+import { PaginaIncrustada, EN_PESTANA } from '../../components/layout/incrustacion'
 
 const PorProyecto = lazy(() => import('../CustomFieldsPage'))
 const Globales = lazy(() => import('../SettingsPageSections').then(m => ({ default: m.CustomFieldsSection })))
@@ -30,7 +31,11 @@ export default function CamposPersonalizados({ subInicial }: PropsDeSeccion) {
     <div className="u-stack-14">
       {pestanas.length > 1 && <Tabs items={pestanas} active={activa} onChange={setActiva} ariaLabel={t('ajustes.s_custom_fields')} />}
       <Suspense fallback={<Spinner />}>
-        {activa === 'globales' ? <Globales /> : <PorProyecto />}
+        {/* 24-11-2026 (GUIA §7.1): con pestañas, la de campos por proyecto solo deja su barra de acciones;
+            sin pestañas, su cabecera es la de la sección (título del catálogo). */}
+        {activa === 'globales' ? <Globales />
+          : pestanas.length > 1 ? <PaginaIncrustada.Provider value={EN_PESTANA}><PorProyecto /></PaginaIncrustada.Provider>
+          : <PorProyecto />}
       </Suspense>
     </div>
   )

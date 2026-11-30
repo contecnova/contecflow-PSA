@@ -374,7 +374,8 @@ def test_generar_crea_programa_proyecto_declaracion_enlaces_y_documentos(db, con
     # iso (2 controles) + tisax AL2/AL3/prototipos (política y prototipos): 3 controles únicos.
     assert len(filas) == 3
     assert db.query(CertControlTarea).filter(CertControlTarea.aplicabilidad_id.in_([f.id for f in filas])).count() == 4
-    docs = db.query(Document).filter(Document.project_id == r["project_id"]).all()
+    from app.services.documentos.enlaces import de_la_ficha   # F5 (§27.6): sin `Document.project_id`
+    docs = db.query(Document).filter(de_la_ficha("project", r["project_id"])).all()
     assert len(docs) == 1 and docs[0].requires_approval and "ACME" in (docs[0].description or "")
     ev = db.query(CertEvidencia).filter(CertEvidencia.programa_id == pid, CertEvidencia.origen == "plantilla").one()
     assert ev.document_id == docs[0].id
@@ -655,6 +656,10 @@ def test_migracion_212_y_213_encadenadas_con_empresa_obligatoria():
     from app.db.base import Base
     for tabla in m212.TABLAS:
         cols = {c.name: c for c in definicion[tabla]}
+        if tabla in modelos.TABLAS_EN_AUDITORIAS:
+            # Migración 225 (D2): pasaron a `aud_*` con los mismos ids (tests/test_auditorias_f0.py).
+            assert tabla not in Base.metadata.tables, tabla
+            continue
         assert cols["organization_id"].nullable is False, tabla
         assert set(cols) == set(Base.metadata.tables[tabla].c.keys()), tabla
 

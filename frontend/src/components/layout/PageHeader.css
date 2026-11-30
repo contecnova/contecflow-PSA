@@ -1,23 +1,9 @@
 /* PageHeader.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.pagehead-row-1 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 8px 14px;
-  color: var(--text-1);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-  font-weight: 600;
-}
 .pagehead-row-2 {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 .pagehead-txt-1 {
   color: var(--text-4);
@@ -27,7 +13,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 .pagehead-box-1 {
@@ -46,6 +32,8 @@
   color: var(--accent);
   flex-shrink: 0;
 }
+/* Icono de la cabecera de página: 18 px en la caja de 36 (paso 4, GUIA §7.1 y §11); va sin `size`. */
+.pagehead-row-4 svg { width: 18px; height: 18px; }
 .pagehead-box-2 {
   font-size: var(--text-xl-em);
   font-weight: 700;
@@ -56,7 +44,7 @@
 }
 .pagehead-row-5 {
   display: flex;
-  gap: 5px;
+  gap: var(--space-1-5);
   align-items: center;
   font-size: var(--text-sm);
   color: var(--text-2);
@@ -66,7 +54,7 @@
 }
 .pagehead-row-6 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   max-width: 100%;
@@ -92,13 +80,13 @@
 .pagehead-box-5 {
   font-size: var(--text-base);
   color: var(--text-2);
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-weight: 400;
 }
 .pagehead-row-7 {
   display: flex;
-  gap: 12px;
-  margin-top: 10px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -116,7 +104,7 @@
   color: var(--page-header-color);
 }
 .page-header-m1 {
-  padding-top: 16px;
+  padding-top: var(--space-4);
 }
 .page-header-m2 {
   padding-top: 0;
@@ -128,7 +116,7 @@
   color: var(--accent);
 }
 .page-header-m5 {
-  padding-left: 46px;
+  padding-left: var(--space-12);
 }
 .page-header-m6 {
   padding-left: 0;

@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { clientsApi, unwrapList, type ClientContact } from '../services/api'
 import type { MetaDeLista } from '../services/api/tipos-plataforma'
-import { Buscador, FiltrosDeLista, Button, Spinner, EmptyState, Modal, Tabs, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Textarea, Input, Segmentado, SelectRico } from '../components/ui'
+import { Buscador, FiltrosDeLista, Button, Spinner, EmptyState, Modal, PieDeModal, Tabs, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Textarea, Input, Segmentado, SelectRico } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -13,7 +13,7 @@ import { extractErr, fmtDate } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useFormValidation } from '../hooks/useFormValidation'
 import { useAppT } from '../i18n/AppLangContext'
-import { Award, Briefcase, Building2, FileText, FolderKanban, Globe, KeyRound, LayoutGrid, List, Mail, MapPin, Pencil, Phone, Plus, Receipt, Ticket, User, Users } from 'lucide-react'
+import { Award, Briefcase, Building2, FileText, Files, FolderKanban, Globe, KeyRound, LayoutGrid, List, Mail, MapPin, Pencil, Phone, Plus, Receipt, Ticket, User, Users } from 'lucide-react'
 import {
   ProjectsTab,
   ContactsTab,
@@ -26,6 +26,7 @@ import { ModalEditarContacto } from './clients/ModalEditarContacto'
 import { SelectorContactoPrincipal, datosDeContactoPrincipal, NUEVO_CONTACTO_VACIO, type NuevoContacto } from './clients/SelectorContactoPrincipal'
 import { useCatalogo } from '../hooks/useCatalogo'
 import { CamposInternos } from './clients/CamposInternos'
+import { DocumentosDeFicha } from '../components/documentos/ExploradorDeDocumentos'
 import { FORM_INTERNO_VACIO, datosInternos, formInternoDe, sinCamposInternos } from './internos/logica'
 import './ClientsPage.css'
 
@@ -304,13 +305,15 @@ export default function ClientsPage(): JSX.Element {
     { id: 'contacts', label: t('clientspage.tab_contactos'), icon: <Users size={14} /> },
     { id: 'projects', label: t('clientspage.tab_proyectos'), icon: <FolderKanban size={14} /> },
     { id: 'contracts', label: t('clientspage.tab_contratos'), icon: <FileText size={14} /> },
+    // Gestor documental F3 (30-11-2026): la carpeta del cliente con el explorador común.
+    { id: 'documents', label: t('documentos.pestana_documentos'), icon: <Files size={14} /> },
     { id: 'licenses', label: t('clientspage.tab_licencias'), icon: <KeyRound size={14} /> },
     { id: 'invoices', label: esInterno ? t('internos.tab_coste') : t('clientspage.tab_facturas'), icon: <Receipt size={14} /> },
     { id: 'tickets', label: t('clientspage.tab_tickets'), icon: <Ticket size={14} /> },
     { id: 'portal', label: t('clientspage.tab_portal'), icon: <Globe size={14} /> },
   ]
   const newClientButton = (
-    <Button data-tour="btn-new-client" icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('clients.new_client')}</Button>
+    <Button data-tour="btn-new-client" icon={<Plus />} onClick={() => setShowCreate(true)}>{t('clients.new_client')}</Button>
   )
 
   const selectClient = (c: Client) => { setSelected(c); setActiveTab('contacts') }
@@ -320,7 +323,7 @@ export default function ClientsPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<Briefcase size={18} />}
+        icon={<Briefcase />}
         title={t('nav.clients')}
         subtitle={t('clients.subtitle')}
         actions={
@@ -372,11 +375,11 @@ export default function ClientsPage(): JSX.Element {
             ]} />
         </FiltrosDeLista>
         {isLoading ? <Spinner /> : clients.length === 0
-          ? <EmptyState icon={<Building2 size={28} />} title={t('clients.no_clients')} description={t('clientspage.crea_primer_cliente')} action={newClientButton} />
+          ? <EmptyState icon={<Building2 />} title={t('clients.no_clients')} description={t('clientspage.crea_primer_cliente')} action={newClientButton} />
           : clientView === 'grid' ? (sortedClients as Client[]).map(c => (
             <Pulsable key={c.id} type="button" onClick={() => selectClient(c)}
               aria-pressed={selected?.id === c.id}
-              className={selected?.id === c.id ? 'cli-card is-selected' : 'cli-card'}>
+              className={selected?.id === c.id ? 'ds-card ds-card--compacto cli-card is-selected' : 'ds-card ds-card--compacto cli-card'}>
               <div className="cli-card__head">
                 <div title={c.name} className="cli-card__name">{c.name}</div>
                 {c.kind === 'interno' && <span className="cli-tag cli-tag--accent">{t('internos.unidad_interna')}</span>}
@@ -439,7 +442,7 @@ export default function ClientsPage(): JSX.Element {
       {/* Detalle del cliente */}
       <div className="cli-detail">
         {!selected ? (
-          <EmptyState icon={<Building2 size={28} />} title={t('clients.selecciona_un_cliente_para_ver_su_perfil')} />
+          <EmptyState icon={<Building2 />} title={t('clients.selecciona_un_cliente_para_ver_su_perfil')} />
         ) : (
           <div>
             {/* Header del cliente */}
@@ -456,7 +459,7 @@ export default function ClientsPage(): JSX.Element {
                   </div>
                 </div>
                 <div className="cli-detail__actions">
-                  <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={openEditClient}>
+                  <Button size="sm" variant="secondary" icon={<Pencil />} onClick={openEditClient}>
                     {t('clientspage.editar')}
                   </Button>
                   <span className="cli-status cli-status--head" style={colorVar(STATUS_COLOR[detail?.status || ''])}>
@@ -472,22 +475,22 @@ export default function ClientsPage(): JSX.Element {
               {/* Datos generales de la EMPRESA */}
               {(detail?.phone || detail?.email || detail?.website || detail?.address) && (
                 <div className="cli-empresa-datos">
-                  {detail?.phone && <span title={t('clicontactos.telefono_empresa')}><Phone size={13} aria-hidden="true" />{detail.phone}</span>}
-                  {detail?.email && <span title={t('clicontactos.email_empresa')}><Mail size={13} aria-hidden="true" />{detail.email}</span>}
-                  {detail?.website && <span title={t('clientspage.campo_web')}><Globe size={13} aria-hidden="true" />{detail.website}</span>}
-                  {detail?.address && <span title={t('clicontactos.direccion')}><MapPin size={13} aria-hidden="true" />{detail.address}</span>}
+                  {detail?.phone && <span title={t('clicontactos.telefono_empresa')}><Phone size={14} aria-hidden="true" />{detail.phone}</span>}
+                  {detail?.email && <span title={t('clicontactos.email_empresa')}><Mail size={14} aria-hidden="true" />{detail.email}</span>}
+                  {detail?.website && <span title={t('clientspage.campo_web')}><Globe size={14} aria-hidden="true" />{detail.website}</span>}
+                  {detail?.address && <span title={t('clicontactos.direccion')}><MapPin size={14} aria-hidden="true" />{detail.address}</span>}
                 </div>
               )}
               {/* Contacto principal (persona) */}
-              <div className="cli-contacto-principal" role="group" aria-label={t('clicontactos.seccion_contacto_principal')}>
+              <div className="ds-card ds-card--compacto cli-contacto-principal" role="group" aria-label={t('clicontactos.seccion_contacto_principal')}>
                 <div className="u-min0">
                   <div className="cli-contacto-principal__titulo">{t('clicontactos.seccion_contacto_principal')}</div>
                   {principal ? (
                     <>
                       <div className="cli-contacto-principal__nombre">{principal.full_name}{principal.job_title && <span className="u-text2-sm"> · {principal.job_title}</span>}</div>
                       <div className="cli-empresa-datos">
-                        {principal.email && <span title={t('clicontactos.email_contacto')}><Mail size={13} aria-hidden="true" />{principal.email}</span>}
-                        {principal.phone && <span title={t('clicontactos.telefono_contacto')}><Phone size={13} aria-hidden="true" />{principal.phone}</span>}
+                        {principal.email && <span title={t('clicontactos.email_contacto')}><Mail size={14} aria-hidden="true" />{principal.email}</span>}
+                        {principal.phone && <span title={t('clicontactos.telefono_contacto')}><Phone size={14} aria-hidden="true" />{principal.phone}</span>}
                       </div>
                     </>
                   ) : (
@@ -495,7 +498,7 @@ export default function ClientsPage(): JSX.Element {
                   )}
                 </div>
                 {principal && (
-                  <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => setContactoAEditar(principal)}>
+                  <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setContactoAEditar(principal)}>
                     {t('clicontactos.editar_contacto')}
                   </Button>
                 )}
@@ -517,13 +520,14 @@ export default function ClientsPage(): JSX.Element {
             {activeTab === 'projects' && <ProjectsTab cid={selected.id} />}
             {activeTab === 'contracts' && <ContractsTab cid={selected.id} />}
             {activeTab === 'licenses'  && <LicensesTab cid={selected.id} />}
+            {activeTab === 'documents' && <DocumentosDeFicha entidad="client" id={selected.id} />}
             {activeTab === 'invoices'  && <InvoicesTab cid={selected.id} />}
             {activeTab === 'tickets' && (
               <div>
                 {detail?.tickets?.length === 0
-                  ? <EmptyState icon={<Ticket size={28} />} title={t('clients.sin_tickets')} description={t('clientspage.sin_tickets_desc')} />
+                  ? <EmptyState icon={<Ticket />} title={t('clients.sin_tickets')} description={t('clientspage.sin_tickets_desc')} />
                   : detail?.tickets?.map(tk => (
-                    <div key={tk.id} className="cli-ticket">
+                    <div key={tk.id} className="ds-card ds-card--compacto cli-ticket">
                       <div className="u-min0">
                         <div className="u-base-600">{tk.title}</div>
                         <div className="u-text2-xs">
@@ -547,7 +551,7 @@ export default function ClientsPage(): JSX.Element {
 
       {/* Modal editar cliente */}
       {showEdit && (
-        <Modal open title={t('clientspage.editar_titulo', { name: editClientForm.name })} onClose={() => setShowEdit(false)} width={640}>
+        <Modal open title={t('clientspage.editar_titulo', { name: editClientForm.name })} onClose={() => setShowEdit(false)}>
           <CamposEmpresa idBase={`${idCampo}-edit`} t={t} form={editClientForm}
             onCampo={(k, v) => { camposEdit.limpiar(k); setEditClientForm(f => ({ ...f, [k]: v })) }}
             errorDe={k => camposEdit.de(k)} opcionesSector={industryOptions} opcionesEstado={statusOptions} />
@@ -562,7 +566,7 @@ export default function ClientsPage(): JSX.Element {
             <Textarea label={t('clientspage.campo_notas')} id={`${idCampo}-9`} value={editClientForm.notes} onChange={e => { camposEdit.limpiar('notes'); setEditClientForm(f => ({ ...f, notes: e.target.value })) }} />
               {camposEdit.de('notes') && <div className="u-field-error">{camposEdit.de('notes')}</div>}
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowEdit(false)}>
               {t('clientspage.cancelar')}
             </Button>
@@ -576,7 +580,7 @@ export default function ClientsPage(): JSX.Element {
               } })}>
               {updatingClient ? t('clientspage.guardando') : t('clientspage.guardar_cambios')}
             </Button>
-          </div>
+          </PieDeModal>
         </Modal>
       )}
 
@@ -597,7 +601,7 @@ export default function ClientsPage(): JSX.Element {
         const limpiarError = (key: string) => { createValidation.clearFieldError(key); camposNuevo.limpiar(key) }
         const cerrar = () => { setShowCreate(false); createValidation.setErrors({}) }
         return (
-        <Modal open title={newForm.kind === 'interno' ? t('internos.nueva_unidad') : t('clients.new_client')} onClose={cerrar} width={640}>
+        <Modal open title={newForm.kind === 'interno' ? t('internos.nueva_unidad') : t('clients.new_client')} onClose={cerrar}>
           <CamposEmpresa idBase={`${idCampo}-nuevo`} t={t} form={newForm}
             onCampo={(k, v) => { setNewForm(f => ({ ...f, [k]: v })); limpiarError(k) }}
             errorDe={errTxt} opcionesSector={industryOptions} opcionesEstado={statusOptions} />
@@ -612,12 +616,12 @@ export default function ClientsPage(): JSX.Element {
             <Textarea label={t('clientspage.campo_notas')} id={`${idCampo}-nuevo-notas`} value={newForm.notes} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { const v = e.target.value; setNewForm(f => ({ ...f, notes: v })); limpiarError('notes') }} aria-invalid={errTxt('notes') ? true : undefined} />
             {errTxt('notes') && <div className="u-field-error">{errTxt('notes')}</div>}
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={cerrar}>{t('clientspage.cancelar')}</Button>
             <Button onClick={submitCreate} disabled={creating} loading={creating}>
               {creating ? t('clientspage.creando') : newForm.kind === 'interno' ? t('internos.crear_unidad') : t('clientspage.crear_cliente')}
             </Button>
-          </div>
+          </PieDeModal>
         </Modal>
         )
       })()}

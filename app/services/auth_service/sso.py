@@ -155,8 +155,7 @@ def get_sso_config_or_404(db: Session, config_id: str):
 def rol_desde_grupos(config, claims: dict):
     """Rol por los grupos del IdP (`role_mapping` {grupo: rol}) o None si no casa.
 
-    Si varios grupos casan, gana el rol con mas privilegios. Portado de
-    contecintelligence (`security/sso.py: map_role`), adaptado a `UserRole`.
+    Si varios grupos casan, gana el rol con mas privilegios. Adaptado a `UserRole`.
     """
     import json as _json
     try:
@@ -181,7 +180,7 @@ def _dominio_permitido(config, email: str) -> bool:
 def create_or_update_sso_user(db: Session, config, email: str, name, claims: dict):
     """Busca o crea al usuario del SSO. Returns User.
 
-    Auditoria 2026-11 (comparado con contecintelligence):
+    Auditoria 2026-11 (revisión):
       - la busqueda se acota a la organizacion del proveedor: un correo de otra
         organizacion no se puede usar para entrar en ella (409);
       - `allowed_domains` se aplica; la organizacion tiene que estar activa

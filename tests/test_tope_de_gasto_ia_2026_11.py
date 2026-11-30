@@ -1,4 +1,4 @@
-"""Tope diario de gasto en IA por empresa (revisión 2026-11, lo que contecintelligence tenía).
+"""Tope diario de gasto en IA por empresa (revisión 2026-11, buena práctica).
 
 Antes solo había un aviso en el log, que además sumaba el gasto de TODAS las
 empresas. Ahora cada empresa decide un tope (AI_DAILY_BUDGET_USD, 0 = sin tope)

@@ -78,14 +78,14 @@ export default function CumulativeFlowPage(): JSX.Element {
   const doneLast   = Number(lastDay?.done || 0)
 
   const snapshotButton = (
-    <Button icon={<Camera size={14} />} onClick={()=>snapshot()} disabled={!project||snapping} loading={snapping}>
+    <Button icon={<Camera />} onClick={()=>snapshot()} disabled={!project||snapping} loading={snapping}>
       {snapping ? t('cumulative_flow.saving') : t('cumulative_flow.snapshot_today')}
     </Button>
   )
 
   return (
     <PageShell>
-      <PageHeader icon={<TrendingUp size={18} />} title={t('nav.cumulative_flow')} subtitle={t('cumulative_flow.subtitle')}
+      <PageHeader icon={<TrendingUp />} title={t('nav.cumulative_flow')} subtitle={t('cumulative_flow.subtitle')}
         showListExport={Boolean(project && data.length > 0)} actions={snapshotButton}/>
       <div className="ds-page">
 
@@ -102,17 +102,17 @@ export default function CumulativeFlowPage(): JSX.Element {
       </SelectorDeContexto>
       <div className="cfd-help">{t('cumulative_flow.snapshot_help')}</div>
 
-      {!project && <EmptyState icon={<TrendingUp size={28} />} title={t('cumulative_flow.empty_title')} description={t('cumulative_flow.empty_desc')}/>}
+      {!project && <EmptyState icon={<TrendingUp />} title={t('cumulative_flow.empty_title')} description={t('cumulative_flow.empty_desc')}/>}
       {project&&isLoading&&<Spinner/>}
 
       {project&&errorDePeriodo&&(
-        <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+        <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
       )}
 
       {project&&error&&!errorDePeriodo&&<EstadoDeError error={error} onReintentar={()=>{ void refetch() }}/>}
 
       {project&&!isLoading&&!error&&data.length===0&&(
-        <EmptyState icon={<Camera size={28} />} title={t('cumulative_flow.no_history')}
+        <EmptyState icon={<Camera />} title={t('cumulative_flow.no_history')}
           description={t('cumulative_flow.no_history_desc')} action={snapshotButton} />
       )}
 
@@ -120,14 +120,14 @@ export default function CumulativeFlowPage(): JSX.Element {
         <div>
           {/* KPIs */}
           <div className="ds-grid-stats cfd-kpis">
-            <KpiCard label={t('cumulative_flow.kpi_completed_today')} value={fmtNumber(doneLast, 0)} icon={<CheckCircle2 size={14} />} />
-            <KpiCard label={t('cumulative_flow.kpi_total_tasks')} value={fmtNumber(totalLast, 0)} icon={<ListChecks size={14} />} />
-            <KpiCard label={t('cumulative_flow.kpi_days_with_data')} value={fmtNumber(data.length, 0)} icon={<CalendarDays size={14} />} />
-            <KpiCard label={t('cumulative_flow.kpi_completed_pct')} value={`${fmtNumber(totalLast>0?Math.round(doneLast/totalLast*100):0, 0)}%`} accent={totalLast>0} icon={<Percent size={14} />} />
+            <KpiCard label={t('cumulative_flow.kpi_completed_today')} value={fmtNumber(doneLast, 0)} icon={<CheckCircle2 />} />
+            <KpiCard label={t('cumulative_flow.kpi_total_tasks')} value={fmtNumber(totalLast, 0)} icon={<ListChecks />} />
+            <KpiCard label={t('cumulative_flow.kpi_days_with_data')} value={fmtNumber(data.length, 0)} icon={<CalendarDays />} />
+            <KpiCard label={t('cumulative_flow.kpi_completed_pct')} value={`${fmtNumber(totalLast>0?Math.round(doneLast/totalLast*100):0, 0)}%`} accent={totalLast>0} icon={<Percent />} />
           </div>
 
           {/* Gráfico CFD */}
-          <div className="cfd-panel">
+          <div className="ds-card">
             <h2 className="cfd-title">{t('cumulative_flow.title')}</h2>
             <div role="img" aria-label={t('cumulative_flow.subtitle')}>
               <ResponsiveContainer width="100%" height={350}>
@@ -159,7 +159,7 @@ export default function CumulativeFlowPage(): JSX.Element {
           </div>
 
           {/* Tabla de datos */}
-          <div className="cfd-panel cfd-panel--table">
+          <div className="ds-card cfd-panel--table">
             <h2 className="cfd-title cfd-title--table">{t('cumulative_flow.table_title')}</h2>
             <div className="u-scroll-x">
               <TablaSimple claseTabla="u-table-sm cfd-table">

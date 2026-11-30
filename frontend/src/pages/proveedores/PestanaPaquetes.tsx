@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, CheckCircle2, ClipboardCheck, FileBarChart, Globe, Link2, ListPlus, Paperclip, Pencil, Play, Plus, Send, X } from 'lucide-react'
-import { Button, Card, Checkbox, EmptyState, Input, Modal, Select, Spinner, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Card, Checkbox, EmptyState, Input, Modal, PieDeModal, Select, Spinner, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { etiquetaDePersona } from '../../components/ui/MarcaExterno'
@@ -94,7 +94,7 @@ function FormularioDePaquete({ sub, paquete, onClose }: { sub: Subcontratista; p
   const alcanceOk = f.scope_type === 'project' || f.scope_type === 'tasks'
     || (f.scope_type === 'phase' && !!f.phase_id) || (f.scope_type === 'milestone' && !!f.milestone_id) || (f.scope_type === 'deliverable' && !!f.deliverable_id)
   return (
-    <Modal open title={w ? t('proveedores.editar_paquete') : t('proveedores.nuevo_paquete')} onClose={onClose} width={680}>
+    <Modal open title={w ? t('proveedores.editar_paquete') : t('proveedores.nuevo_paquete')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Input className="prv-completo" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
@@ -132,10 +132,10 @@ function FormularioDePaquete({ sub, paquete, onClose }: { sub: Subcontratista; p
         </div>
         <Textarea label={t('subcontractors.descripcion')} id="prv-paquete-desc" value={f.description} onChange={set('description')} />
         <Textarea label={t('proveedores.criterios_aceptacion')} id="prv-paquete-criterios" value={f.acceptance_criteria} onChange={set('acceptance_criteria')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.title.trim() || !f.project_id || !alcanceOk || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -163,10 +163,10 @@ function ExternalizarTareas({ paquete, onClose }: { paquete: PaqueteDeTrabajo; o
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('proveedores.externalizar_tareas')} subtitle={paquete.title} onClose={onClose} width={560}>
+    <Modal open title={t('proveedores.externalizar_tareas')} subtitle={paquete.title} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.externalizar_tareas_d')}</p>
-        {isLoading ? <Spinner /> : libres.length === 0 ? <p className="u-text3-xs">{t('proveedores.sin_tareas_abiertas')}</p> : (
+        {isLoading ? <Spinner /> : libres.length === 0 ? <EmptyState compacto title={t('proveedores.sin_tareas_abiertas')} /> : (
           <div className="prv-tareas-seleccion">
             {libres.map(x => (
               <Checkbox key={x.id} checked={elegidas.includes(x.id)}
@@ -176,10 +176,10 @@ function ExternalizarTareas({ paquete, onClose }: { paquete: PaqueteDeTrabajo; o
             ))}
           </div>
         )}
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => enviar.mutate()} disabled={!elegidas.length || enviar.isPending} loading={enviar.isPending}>{t('proveedores.externalizar_n', { n: elegidas.length })}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -210,7 +210,7 @@ export function FormularioDeInforme({ sub, paqueteId, servicioId, onClose }: { s
     onError: (e: unknown) => { qc.invalidateQueries({ queryKey: ['suppliers'] }); if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.nuevo_informe')} onClose={onClose} width={560}>
+    <Modal open title={t('proveedores.nuevo_informe')} onClose={onClose}>
       <div className="u-stack-8">
         {servicioId && (
           <Select label={t('proveedores.tipo_de_informe')} value={f.report_type} placeholder={false} onChange={set('report_type')}
@@ -231,10 +231,10 @@ export function FormularioDeInforme({ sub, paqueteId, servicioId, onClose }: { s
           <label htmlFor="prv-informe-ficheros" className="uiinde-estiloetiqueta">{t('proveedores.evidencias')}</label>
           <input id="prv-informe-ficheros" type="file" multiple className="ds-input" onChange={e => setFicheros(Array.from(e.target.files || []))} />
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} disabled={!f.summary.trim() || guardar.isPending} loading={guardar.isPending}>{t('proveedores.registrar_informe')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -262,7 +262,7 @@ export function AdjuntosDeInforme({ informe, abrir }: { informe: InformeDeProvee
       {adjuntos.map((a, i) => a.kind === 'link' ? (
         <a key={i} href={sanitizeUrl(a.url)} target="_blank" rel="noopener noreferrer" className="u-text2-sm"><Link2 size={12} aria-hidden /> {a.name}</a>
       ) : (
-        <Button key={i} size="xs" variant="ghost" icon={<Paperclip size={12} />} onClick={() => abrirFichero(a)} title={t('proveedores.abrir_evidencia')}>{a.name}</Button>
+        <Button key={i} size="sm" variant="ghost" icon={<Paperclip />} onClick={() => abrirFichero(a)} title={t('proveedores.abrir_evidencia')}>{a.name}</Button>
       ))}
     </div>
   )
@@ -289,14 +289,14 @@ export function InformesDeProveedor({ sub, de, nombres }: { sub: Subcontratista;
     <div className="u-stack-8 prv-mt">
       <div className="prv-bloque-titulo"><FileBarChart size={16} aria-hidden />{t('proveedores.informes')}</div>
       {lista.map(r => (
-        <Card key={r.id} className="sub-item">
+        <Card tamano="compacto" key={r.id} className="sub-item">
           <div className="prv-cabecera-item">
             <div className="u-min0">
               <div className="u-row-center-8">
                 <strong>{nombres[(de === 'service' ? r.service_id : r.work_package_id) || ''] || '—'}</strong>
                 <StatusBadge kind={r.status === 'reviewed' ? 'success' : 'warning'} caps={false}>{etiquetaDe(t, 'informe_estado_', r.status)}</StatusBadge>
                 <StatusBadge kind="neutral" caps={false}>{etiquetaDe(t, 'informe_tipo_', r.report_type || 'progress')}</StatusBadge>
-                {r.submitted_via === 'portal' && <StatusBadge kind="info" caps={false}><Globe size={11} aria-hidden /> {t('proveedores.desde_el_portal')}</StatusBadge>}
+                {r.submitted_via === 'portal' && <StatusBadge kind="info" caps={false}><Globe size={12} aria-hidden /> {t('proveedores.desde_el_portal')}</StatusBadge>}
                 {r.progress_pct != null && <span className="u-text2-sm">{fmtNumber(r.progress_pct, 0)}%</span>}
               </div>
               <div className="prv-sub">{(r.period_start || r.period_end) ? `${fmtDate(r.period_start)} – ${fmtDate(r.period_end)} · ` : ''}{r.summary}</div>
@@ -305,7 +305,7 @@ export function InformesDeProveedor({ sub, de, nombres }: { sub: Subcontratista;
               <AdjuntosDeInforme informe={r} abrir={proveedoresApi.abrirAdjunto} />
             </div>
             {gestionar && r.status === 'submitted' && (
-              <Button size="xs" variant="secondary" icon={<ClipboardCheck size={13} />}
+              <Button size="sm" variant="secondary" icon={<ClipboardCheck />}
                 onClick={async () => {
                   const notas = await pedirTexto({ message: t('proveedores.revisar_informe'), label: t('proveedores.notas_revision'), multiline: true })
                   if (notas !== null) revisar.mutate({ id: r.id, notas })
@@ -318,7 +318,7 @@ export function InformesDeProveedor({ sub, de, nombres }: { sub: Subcontratista;
   )
 }
 
-const ICONO_DEL_PASO = { start: <Play size={13} />, deliver: <Send size={13} />, accept: <CheckCircle2 size={13} />, reject: <X size={13} />, cancel: <X size={13} /> }
+const ICONO_DEL_PASO = { start: <Play size={14} />, deliver: <Send size={14} />, accept: <CheckCircle2 size={14} />, reject: <X size={14} />, cancel: <X size={14} /> }
 
 export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
   const t = useT()
@@ -364,15 +364,15 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
     <div>
       {gestionar && (
         <div className="sub-toolbar-end">
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_paquete')}</Button>
+          <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('proveedores.nuevo_paquete')}</Button>
         </div>
       )}
       {paquetes.length === 0 ? (
-        <EmptyState icon={<Briefcase size={28} />} title={t('proveedores.sin_paquetes')} description={t('proveedores.sin_paquetes_d')} />
+        <EmptyState icon={<Briefcase />} title={t('proveedores.sin_paquetes')} description={t('proveedores.sin_paquetes_d')} />
       ) : (
         <div className="u-stack-8">
           {paquetes.map(w => (
-            <Card key={w.id} className="sub-item">
+            <Card tamano="compacto" key={w.id} className="sub-item">
               <div className="prv-cabecera-item">
                 <div className="u-min0">
                   <div className="u-row-center-8">
@@ -391,21 +391,21 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
                       w.rejections > 0 && t('proveedores.n_rechazos', { n: w.rejections }),
                     ].filter(Boolean).join(' · ')}
                   </div>
-                  {w.status === 'rejected' && w.rejection_reason && <div className="prv-aviso prv-aviso--peligro prv-mt">{w.rejection_reason}</div>}
+                  {w.status === 'rejected' && w.rejection_reason && <Aviso tono="peligro" className="prv-mt">{w.rejection_reason}</Aviso>}
                 </div>
                 {gestionar && (
                   <div className="prv-barra-acciones">
                     {pasosDePaquete(w.status).map(p => (
-                      <Button key={p} size="xs" variant={p === 'accept' ? 'primary' : p === 'reject' || p === 'cancel' ? 'ghost' : 'secondary'}
+                      <Button key={p} size="sm" variant={p === 'accept' ? 'primary' : p === 'reject' || p === 'cancel' ? 'ghost' : 'secondary'}
                         className={p === 'reject' || p === 'cancel' ? 'sub-borrar' : undefined} icon={ICONO_DEL_PASO[p]} onClick={() => ejecutar(w, p)}>
                         {t(`proveedores.paso_${p}`)}
                       </Button>
                     ))}
                     {w.status !== 'accepted' && w.status !== 'cancelled' && (
-                      <Button size="xs" variant="secondary" icon={<ListPlus size={13} />} onClick={() => setTareas(w)}>{t('proveedores.externalizar_tareas')}</Button>
+                      <Button size="sm" variant="secondary" icon={<ListPlus />} onClick={() => setTareas(w)}>{t('proveedores.externalizar_tareas')}</Button>
                     )}
-                    <Button size="xs" variant="secondary" icon={<FileBarChart size={13} />} onClick={() => setInforme(w)}>{t('proveedores.informe')}</Button>
-                    <Button size="xs" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditando(w)}>{t('subcontractors.edit')}</Button>
+                    <Button size="sm" variant="secondary" icon={<FileBarChart />} onClick={() => setInforme(w)}>{t('proveedores.informe')}</Button>
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(w)}>{t('subcontractors.edit')}</Button>
                   </div>
                 )}
               </div>

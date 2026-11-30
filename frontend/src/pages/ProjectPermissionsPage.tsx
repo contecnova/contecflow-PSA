@@ -16,7 +16,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { permissionsApi } from '../services/api'
 import type { PermisoDeProyecto } from '../services/api/tipos-plataforma'
-import { Avatar, Button, Card, Spinner, EmptyState, KpiCard, Modal, Checkbox, Pulsable, Select, TablaSimple, SelectorDeContexto } from '../components/ui'
+import { Avatar, Button, Card, Spinner, EmptyState, KpiCard, Modal, PieDeModal, Checkbox, Pulsable, Select, TablaSimple, SelectorDeContexto } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
@@ -121,7 +121,7 @@ function PermissionForm({ projectId, users, perm, onClose }: { projectId: string
         </div>
 
         {['member','manager','owner'].includes(form.level) && (
-          <div className="pperm-extra">
+          <div className="ds-card ds-card--compacto pperm-extra">
             <div className="ds-eyebrow">{t('permisos_proyecto_ui.permisos_adicionales')}</div>
             <div className="u-stack-8">
               <Checkbox className="u-row-center-8-pointer" checked={!!form.can_see_financials} onChange={set('can_see_financials')}
@@ -134,12 +134,12 @@ function PermissionForm({ projectId, users, perm, onClose }: { projectId: string
           </div>
         )}
 
-        <div className="pperm-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={isEdit ? <Check size={14} /> : <Plus size={14} />} onClick={() => mutate(form)} disabled={!isEdit && !form.user_id} loading={isPending}>
+          <Button icon={isEdit ? <Check /> : <Plus />} onClick={() => mutate(form)} disabled={!isEdit && !form.user_id} loading={isPending}>
             {isPending ? t('permisos_proyecto_ui.guardando') : isEdit ? t('permisos_proyecto_ui.actualizar_permiso') : t('permisos_proyecto_ui.conceder_acceso')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -149,7 +149,7 @@ function SiNo({ v }: { v?: boolean }) {
   const t = useAppT()
   return (
     <span className={`pperm-sino${v ? ' pperm-sino--si' : ''}`}>
-      {v ? <Check size={15} aria-hidden /> : <X size={15} aria-hidden />}
+      {v ? <Check size={16} aria-hidden /> : <X size={16} aria-hidden />}
       <span className="u-sr-only">{v ? t('common.yes') : t('common.no')}</span>
     </span>
   )
@@ -192,11 +192,11 @@ export default function ProjectPermissionsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<ShieldCheck size={18} />}
+        icon={<ShieldCheck />}
         title={t('nav.project_permissions')}
         subtitle={t('project_permissions.subtitle')}
         actions={selectedProject ? (
-          <Button icon={<Plus size={14} />} onClick={nuevo}>{t('projectpermissions.anadir_acceso')}</Button>
+          <Button icon={<Plus />} onClick={nuevo}>{t('projectpermissions.anadir_acceso')}</Button>
         ) : undefined}
       />
 
@@ -216,13 +216,13 @@ export default function ProjectPermissionsPage() {
       )}
 
       {!selectedProject && (
-        <EmptyState icon={<FolderLock size={28} />} title={t('projectpermissions.selecciona_un_proyecto_2')} description={t('permisos_proyecto_ui.selecciona_desc')} />
+        <EmptyState icon={<FolderLock />} title={t('projectpermissions.selecciona_un_proyecto_2')} description={t('permisos_proyecto_ui.selecciona_desc')} />
       )}
 
       {selectedProject && isLoading && <Spinner />}
 
       {selectedProject && !isLoading && perms.length === 0 && (
-        <EmptyState icon={<Users size={28} />} title={t('projectpermissions.sin_permisos_especificos')}
+        <EmptyState icon={<Users />} title={t('projectpermissions.sin_permisos_especificos')}
           description={`${t('projectpermissions.todos_los_usuarios_con_rol_pm_o')} ${t('projectpermissions.anade_permisos_especificos_para_restringir_o_ampliar')}`}
           ctaLabel={t('projectpermissions.anadir_primer_permiso')} onCta={nuevo} />
       )}
@@ -272,10 +272,10 @@ export default function ProjectPermissionsPage() {
                       <td className="pperm-td"><SiNo v={perm.can_export} /></td>
                       <td className="pperm-td">
                         <div className="u-row-center-6">
-                          <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => { setEditingPerm(perm); setShowForm(true) }}>
+                          <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => { setEditingPerm(perm); setShowForm(true) }}>
                             {t('common.edit')}
                           </Button>
-                          <Button size="xs" variant="danger" onClick={() => { openConfirmGlobal({ message: t('permisos_proyecto_ui.revocar_confirm', { nombre: perm.user?.full_name ?? '' }), onConfirm: () => revoke(perm.id), danger: true }) }}>
+                          <Button size="sm" variant="danger" onClick={() => { openConfirmGlobal({ message: t('permisos_proyecto_ui.revocar_confirm', { nombre: perm.user?.full_name ?? '' }), onConfirm: () => revoke(perm.id), danger: true }) }}>
                             {t('permisos_proyecto_ui.revocar')}
                           </Button>
                         </div>

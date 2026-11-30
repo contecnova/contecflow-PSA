@@ -80,7 +80,7 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
             <>
               <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
                 <Button size="sm" onClick={() => onAssign(cycle)} disabled={!isManager}>
-                  <UserPlus size={12} />{' '}{t('pagina_perf.asignar')}
+                  <UserPlus />{' '}{t('pagina_perf.asignar')}
                 </Button>
               </span>
               <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
@@ -133,8 +133,8 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
                         </div>
                         <span className={`perf-row-14 ${submitted ? 'performa-sx7' : 'performa-sx8'}`}>
                           {submitted
-                            ? <><CheckCircle2 size={10} /> {t('pagina_perf.enviado')}</>
-                            : <><Clock size={10} /> {t('pagina_perf.pendiente')}</>}
+                            ? <><CheckCircle2 size={12} /> {t('pagina_perf.enviado')}</>
+                            : <><Clock size={12} /> {t('pagina_perf.pendiente')}</>}
                         </span>
                       </div>
                       {r.score_overall != null && <ScoreBar value={r.score_overall} />}
@@ -197,7 +197,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
     (form.template_mode !== 'clone' || !!form.clone_from)
 
   return (
-    <Modal open onClose={onClose} title={traducir('performancereviews.nuevo_ciclo_de_evaluacion')} width={520}>
+    <Modal open onClose={onClose} title={traducir('performancereviews.nuevo_ciclo_de_evaluacion')}>
       <div className="ds-stack">
         <div className="ds-field">
           <Input label={t('pagina_perf.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={traducir('performancereviews.ej_evaluacion_q1_2026')} autoFocus />{msgB('name')}
@@ -244,7 +244,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !canCreate} loading={isPending}>
-            <Plus size={13} />{' '}{t('pagina_perf.crear_ciclo')}
+            <Plus />{' '}{t('pagina_perf.crear_ciclo')}
           </Button>
         </div>
       </div>
@@ -283,22 +283,22 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
         <div className="ds-eyebrow performance-reviews-page-e13">
           <Activity size={12} />{' '}{t('pagina_perf.panel_operativo')}
         </div>
-        <Button size="sm" variant="secondary" icon={<Bell size={13} />} onClick={() => runReminders()} loading={running}>
+        <Button size="sm" variant="secondary" icon={<Bell />} onClick={() => runReminders()} loading={running}>
           {t('pagina_perf.disparar_recordatorios_ahora')}
         </Button>
       </div>
 
       {/* 16-11-2026: KpiCard del kit (antes una tarjeta propia con la etiqueta encima). */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Activity size={16} />} label={t('pagina_perf.ciclos_activos')} value={kpis.active_cycles} />
-        <KpiCard icon={<Lock size={16} />} label={t('pagina_perf.ciclos_cerrados')} value={kpis.closed_cycles} />
-        <KpiCard icon={<Clock size={16} />} label={t('pagina_perf.reviews_pendientes')} value={kpis.pending_reviews_active}
+        <KpiCard icon={<Activity />} label={t('pagina_perf.ciclos_activos')} value={kpis.active_cycles} />
+        <KpiCard icon={<Lock />} label={t('pagina_perf.ciclos_cerrados')} value={kpis.closed_cycles} />
+        <KpiCard icon={<Clock />} label={t('pagina_perf.reviews_pendientes')} value={kpis.pending_reviews_active}
           sub={t('pagina_perf.de_en_ciclos_activos', { total_reviews_active: kpis.total_reviews_active })}
           warning={kpis.pending_reviews_active > 0} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('pagina_perf.completion_rate_global')} value={`${kpis.global_completion_rate}%`}
+        <KpiCard icon={<CheckCircle2 />} label={t('pagina_perf.completion_rate_global')} value={`${kpis.global_completion_rate}%`}
           sub={t('pagina_perf.sobre_todos_los_ciclos_activos')}
           warning={kpis.global_completion_rate < 40} />
-        <KpiCard icon={<History size={16} />} label={t('pagina_perf.tiempo_medio_de_envio')}
+        <KpiCard icon={<History />} label={t('pagina_perf.tiempo_medio_de_envio')}
           value={kpis.avg_days_to_submit_closed != null ? t('pagina_perf.d', { avg_days_to_submit_closed: kpis.avg_days_to_submit_closed }) : '—'}
           sub={t('pagina_perf.en_ciclos_ya_cerrados')} />
       </div>
@@ -312,7 +312,7 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
           </div>
           <div className="ds-stack-sm">
             {kpis.stalled_cycles.map(s => (
-              <div key={s.cycle_id} className="ds-row-between performance-reviews-page-e14">
+              <div key={s.cycle_id} className="ds-row-between ds-card ds-card--inset">
                 <div className="performance-reviews-page-e8">
                   <div className="performance-reviews-page-e16">
                     {s.cycle_name}
@@ -356,7 +356,7 @@ function CycleKpiRow({ cycle }: { cycle: Cycle }) {
   const color = rate >= 70 ? 'var(--success)' : rate >= 40 ? 'var(--accent)' : 'var(--warning)'
 
   return (
-    <div className="ds-row-between performance-reviews-page-e14">
+    <div className="ds-row-between ds-card ds-card--inset">
       <div className="performance-reviews-page-e8">
         <div className="performance-reviews-page-e16">
           {k.cycle_name}

@@ -12,4 +12,6 @@
 - `auditorias`: auditorías, hallazgos y acciones correctivas (CAPA → tareas).
 - `externos`: empresas colaboradoras, auditores y acceso temporal de solo lectura.
 - `certificados`, `nis2`, `panel` (panel y paquete firmado), `trabajos` (avisos) y `rgpd`.
+- `contecflow_proveedor`: programa «contecflow como proveedor» (propuesta §5, fase 4): marco SOC 1,
+  declaración inicial, evidencias de cobertura del producto, tareas de carencias y avisos de seguridad.
 """

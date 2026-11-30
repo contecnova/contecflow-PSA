@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react'
 // TODO type: ToastContext still JS — useToast() returns an untyped shape with `.error(msg: string)`.
 import { useToast } from '../../context/ToastContext'
+import { downloadBlob } from '../../utils/helpers'
 import { FileSpreadsheet } from 'lucide-react'
 import './PageHeader.css'
 import { useTextoUi } from '../ui/useTextoUi'
-import { Pulsable } from '../ui'
+import { Button, Pulsable } from '../ui'
 import { usePaginaIncrustada } from './incrustacion'
 
 interface ExtractedTable {
@@ -47,14 +48,7 @@ function buildXlsFromMatrix(headers: string[], rows: string[][], sheetName: stri
 
 function downloadXlsFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'application/vnd.ms-excel;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, filename)
 }
 
 function extractFromHtmlTable(root: Element): ExtractedTable | null {
@@ -174,17 +168,18 @@ function AutoListExportButton({ exportTargetSelector, exportFilePrefix }: AutoLi
   const toast = useToast() as { error: (msg: string) => void }
   const t = useTextoUi()
   return (
-    <Pulsable
+    // Paso 4 (24-11-2026): botón secundario del kit, del tamaño de la cabecera (antes un Pulsable con clase propia).
+    <Button
+      variant="secondary"
+      icon={<FileSpreadsheet aria-hidden />}
       onClick={() => {
         const ok = exportVisibleListToExcel({ targetSelector: exportTargetSelector, filePrefix: exportFilePrefix })
         if (!ok) toast.error(t('layoutshell.nada_que_exportar'))
       }}
-      className="pagehead-row-1"
       title={t('layoutshell.exportar_lista_excel')}
     >
-      <FileSpreadsheet size={14} aria-hidden />
       {t('layoutshell.exportar_excel')}
-    </Pulsable>
+    </Button>
   )
 }
 

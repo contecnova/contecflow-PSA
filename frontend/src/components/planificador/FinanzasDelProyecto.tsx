@@ -39,17 +39,17 @@ export default function FinanzasDelProyecto({ projectId }: { projectId: string }
   return (
     <div className="plan-stack">
       <div className="plan-kpis">
-        <KpiCard icon={<TrendingUp size={16} />} label={t('planificador.ingreso')} value={dinero(pnl.billing_revenue)} />
-        <KpiCard icon={<TrendingDown size={16} />} label={t('planificador.coste_total')} value={dinero(pnl.total_cost)}
+        <KpiCard icon={<TrendingUp />} label={t('planificador.ingreso')} value={dinero(pnl.billing_revenue)} />
+        <KpiCard icon={<TrendingDown />} label={t('planificador.coste_total')} value={dinero(pnl.total_cost)}
           sub={t('planificador.coste_desglose', { personal: dinero(pnl.internal_cost), gastos: dinero(pnl.expenses_cost), sub: dinero(pnl.subcontract_cost) })} />
-        <KpiCard icon={<Receipt size={16} />} label={t('planificador.margen')} value={dinero(pnl.gross_margin)}
+        <KpiCard icon={<Receipt />} label={t('planificador.margen')} value={dinero(pnl.gross_margin)}
           sub={`${pnl.margin_pct} %`} danger={pnl.gross_margin < 0} />
-        <KpiCard icon={<PiggyBank size={16} />} label={t('planificador.presupuesto_consumido')} value={`${pnl.budget_used_pct} %`}
+        <KpiCard icon={<PiggyBank />} label={t('planificador.presupuesto_consumido')} value={`${pnl.budget_used_pct} %`}
           sub={pnl.budget_amount ? dinero(pnl.budget_amount) : t('planificador.sin_presupuesto')} warning={pnl.budget_used_pct > 90} />
         <KpiCard label={t('planificador.coste_previsto')} value={dinero(pnl.forecast_cost)} />
         <KpiCard label={t('planificador.margen_al_cierre')} value={`${pnl.margin_at_completion} %`} danger={pnl.margin_at_completion < 0} />
       </div>
-      <div className="plan-card">
+      <div className="ds-card plan-card">
         <h3 className="plan-card__titulo">{t('planificador.presupuestos_del_proyecto')}</h3>
         {propios.length === 0 ? (
           <p className="plan-muted">{t('planificador.sin_presupuestos')} <Link to="/budgets">{t('planificador.ir_a_presupuestos')}</Link></p>

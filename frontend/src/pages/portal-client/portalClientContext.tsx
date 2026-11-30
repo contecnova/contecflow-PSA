@@ -17,6 +17,7 @@ import { mensajeDeError } from '../../utils/mensajeDeError'
 import { Button, Pulsable, Input } from '../../components/ui'
 import { Timer, Map as MapIcon, Headphones, FlaskConical, Receipt } from 'lucide-react'
 import { OlvideMiContrasena } from './RecuperarContrasena'  // 23-11-2026: «¿Olvidaste tu contraseña?»
+import { borrarCachesDeApi, CLAVES_DE_SESION_DEL_PORTAL, vaciarCacheDeConsultas } from '../../utils/limpiezaDeSesion'
 import './portalClientContext.css'
 
 // ── API client ────────────────────────────────────────────────────────────────
@@ -305,6 +306,8 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
       return { elegirEmpresa: (res.data.organizations || []) as EmpresaDelPortal[] } satisfies EleccionDeEmpresa
     }
     const clientData = _pickClientUiFields(res.data.client)
+    // 29-11-2026 (revisión multitenant): nada de la sesión anterior en la caché.
+    vaciarCacheDeConsultas()
     guardarAlmacen('client_user', JSON.stringify(clientData))
     if (res.data.client?.language) {
       guardarAlmacen('portal_lang', res.data.client.language)
@@ -322,7 +325,12 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
   }
   const logout = async () => {
     try { await CLIENT_API.post('/portal/auth/logout') } catch { /* accesorio: si el servidor no responde, la sesión local se cierra igualmente */ }
-    borrarAlmacen('client_user')
+    // 29-11-2026 (revisión multitenant): antes solo se borraba `client_user` y la caché
+    // de react-query (claves sin el id del cliente) seguía enseñando al siguiente
+    // cliente de la misma pestaña las facturas y tickets del anterior.
+    CLAVES_DE_SESION_DEL_PORTAL.forEach(borrarAlmacen)
+    vaciarCacheDeConsultas()
+    void borrarCachesDeApi()
     setClient(null)
   }
 
@@ -489,7 +497,7 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
               { n: 3, Icono: FlaskConical },
               { n: 4, Icono: Receipt },
             ].map(({ n, Icono }) => (
-              <div key={n} className="poclco-box-8">
+              <div key={n} className="ds-card ds-card--compacto">
                 <div className="u-sm-700 poclco-feat"><Icono size={14} aria-hidden="true" />{t(`login_feat_${n}_title`)}</div>
                 <div className="u-text3-xs-mt2">{t(`login_feat_${n}_desc`)}</div>
               </div>

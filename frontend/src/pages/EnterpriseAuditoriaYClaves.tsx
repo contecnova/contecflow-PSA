@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { enterpriseApi, apiKeysApi } from '../services/api'
 import type { ClaveDeApi, ClaveDeApiCreada, EventoDeAuditoria, VerificacionDeCadena } from '../services/api/tipos'
-import { Button, Modal, EmptyState, KpiCard, Input } from '../components/ui'
+import { Button, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
 import { CheckCircle2, FileUp, Key, KeyRound, Plus, ScrollText, ShieldCheck } from 'lucide-react'
 import { AUDIT_LOG_PAGE_SIZE, AUDIT_LOG_SMALL_PAGE_SIZE } from '../constants/pagination'
 import { type AltaProps, type ApiKeyForm, etiq } from './EnterpriseComun'
@@ -46,15 +46,15 @@ function CadenaDeAuditoria() {
   }
   const color = resultado ? (resultado.ok ? 'var(--success)' : 'var(--danger)') : 'var(--text-3)'
   return (
-    <div className="enterprise-page-e8">
+    <div className="ds-card ds-card--compacto">
       <div className="ent-row-9">
         <div className="ent-box-12">
           <div className="u-md-700">{t('enterprise.cadena_titulo')}</div>
           <div className="u-text2-sm-mt2">{t('enterprise.cadena_ayuda')}</div>
         </div>
-        <Button size="sm" icon={<ShieldCheck size={14} />} onClick={() => verificar()} disabled={!!ocupado && ocupado !== 'verificar'} loading={ocupado === 'verificar'}>{t('enterprise.cadena_verificar')}</Button>
+        <Button size="sm" icon={<ShieldCheck />} onClick={() => verificar()} disabled={!!ocupado && ocupado !== 'verificar'} loading={ocupado === 'verificar'}>{t('enterprise.cadena_verificar')}</Button>
         <Button size="sm" variant="secondary" onClick={exportar} disabled={!!ocupado && ocupado !== 'exportar'} loading={ocupado === 'exportar'}>{t('enterprise.cadena_exportar')}</Button>
-        <Button size="sm" variant="ghost" icon={<FileUp size={14} />} onClick={() => ficheroRef.current?.click()} disabled={!!ocupado}>{t('enterprise.cadena_comparar')}</Button>
+        <Button size="sm" variant="ghost" icon={<FileUp />} onClick={() => ficheroRef.current?.click()} disabled={!!ocupado}>{t('enterprise.cadena_comparar')}</Button>
         <input ref={ficheroRef} type="file" accept="application/json,.json" className="ent-input" aria-label={t('enterprise.cadena_comparar')}
           onChange={e => { comparar(e.target.files?.[0]); e.target.value = '' }} />
       </div>
@@ -109,16 +109,16 @@ export function AuditTab() {
     <div className="ent-grid-6">
       <CadenaDeAuditoria />
       <div className="ds-grid-stats">
-        <KpiCard icon={<ScrollText size={16} />} label={t('pagina_ent.total_eventos')} value={logs.length} />
-        <KpiCard icon={<KeyRound size={16} />} label={t('pagina_ent.reset_solicitados')} value={resetRequestLogs.length} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('pagina_ent.reset_completados')} value={resetCompleteLogs.length} />
+        <KpiCard icon={<ScrollText />} label={t('pagina_ent.total_eventos')} value={logs.length} />
+        <KpiCard icon={<KeyRound />} label={t('pagina_ent.reset_solicitados')} value={resetRequestLogs.length} />
+        <KpiCard icon={<CheckCircle2 />} label={t('pagina_ent.reset_completados')} value={resetCompleteLogs.length} />
       </div>
 
-      <div className="enterprise-page-e2">
+      <div className="ds-card ds-card--plano enterprise-page-e2">
         <div className="ent-box-20">
           {traducir('enterprise.eventos_de_recuperacion_de_contrasena')}
         </div>
-        {passwordResetLogs.length === 0 ? <EmptyState icon={<KeyRound size={28} />} title={traducir('enterprise.sin_eventos_de_recuperacion')} /> :
+        {passwordResetLogs.length === 0 ? <EmptyState icon={<KeyRound />} title={traducir('enterprise.sin_eventos_de_recuperacion')} /> :
           passwordResetLogs.map((l, i) => (
             <div key={l.id||i} className="ent-grid-8">
               <span className="ent-label-8">{fmtDateTime(l.created_at)}</span>
@@ -130,11 +130,11 @@ export function AuditTab() {
         }
       </div>
 
-      <div className="enterprise-page-e2">
+      <div className="ds-card ds-card--plano enterprise-page-e2">
         <div className="ent-box-20">
           {t('pagina_ent.audit_log_general_ultimos_30')}
         </div>
-      {logs.length === 0 ? <EmptyState icon={<ScrollText size={28} />} title={traducir('enterprise.sin_entradas_en_el_audit_log')} /> :
+      {logs.length === 0 ? <EmptyState icon={<ScrollText />} title={traducir('enterprise.sin_entradas_en_el_audit_log')} /> :
         logs.slice(0,30).map((l, i) => (
           <div key={l.id||i} className="ent-grid-8">
             <span className="ent-label-8">{fmtDateTime(l.created_at)}</span>
@@ -179,9 +179,9 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
           <div className="ent-cerrar-clave"><Button size="sm" variant="secondary" onClick={() => setNewKey(null)}>{t('pagina_ent.cerrar')}</Button></div>
         </div>
       )}
-      {keys.length === 0 ? <EmptyState icon={<Key size={28} />} title={traducir('enterprise.sin_api_keys')} description={t('pagina_ent.genera_una_clave_para_integraciones_externas')}
-        action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_api_key')}</Button>} /> : (
-        <div className="enterprise-page-e2">
+      {keys.length === 0 ? <EmptyState icon={<Key />} title={traducir('enterprise.sin_api_keys')} description={t('pagina_ent.genera_una_clave_para_integraciones_externas')}
+        action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_api_key')}</Button>} /> : (
+        <div className="ds-card ds-card--plano enterprise-page-e2">
           {keys.map(k => (
             <div key={k.id} className="ent-grid-9">
               <div>
@@ -197,14 +197,14 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
         </div>
       )}
       {showCreate && (
-        <Modal open title={traducir('enterprise.nueva_api_key_2')} onClose={() => setShowCreate(false)} width={420}>
+        <Modal open title={traducir('enterprise.nueva_api_key_2')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">
             <Input label={t('pagina_ent.nombre')} id={`${idCampo}-2`} value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} placeholder={traducir('enterprise.nombre_de_la_clave')} />
             <Input label={traducir('enterprise.limite_por_hora')} id={`${idCampo}-1`} type="number" value={form.rate_limit_per_hour} onChange={e => setForm(f => ({...f, rate_limit_per_hour:+e.target.value}))} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
               <Button onClick={() => create(form)} disabled={!form.name}>{t('pagina_ent.crear')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext'
 import { pedirTexto } from '../../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalClientsApi, clientsApi } from '../../services/api'
-import { Button, EmptyState, EstadoDeError, Modal, Checkbox, GrupoDeOpciones, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, EmptyState, EstadoDeError, Modal, PieDeModal, Checkbox, GrupoDeOpciones, useErroresDeCampo, Input } from '../../components/ui'
 import { Archive, Check, ClipboardCopy, Coins, FolderOpen, Globe, Lock, LockOpen, Mail, Pause, Pencil, Play, Plus, TriangleAlert, Users } from 'lucide-react'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { invalidarContactosDelCliente } from './contactosCliente'
@@ -90,7 +90,7 @@ export function CredencialesDelPortal({ acceso, onClose }: { acceso: AccesoEnvia
   const { t } = useAppLang()
   const portalUrl = `${window.location.origin}/portal`
   return (
-    <Modal open title={t('portaluserstab.acceso_creado')} onClose={onClose} width={480}>
+    <Modal open title={t('portaluserstab.acceso_creado')} onClose={onClose} size="sm">
       <div className="pousta-box-10">
         <div className="u-stack-8">
           <div className="u-row-between">
@@ -108,9 +108,9 @@ export function CredencialesDelPortal({ acceso, onClose }: { acceso: AccesoEnvia
           ? <><TriangleAlert size={14} aria-hidden="true" />{t('portaluserstab.acceso_no_enviado')}</>
           : <><Mail size={14} aria-hidden="true" />{t('portaluserstab.acceso_enviado')}</>}
       </div>
-      <div className="u-actions-8">
+      <PieDeModal>
         <Button onClick={onClose}>{t('portaluserstab.entendido')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -210,14 +210,14 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
   return (
     <div>
       <div className="pousta-box-1">
-        <div className="pousta-box-2 pousta-ico"><Globe size={15} aria-hidden="true" />{t('portalusers.como_accede_el_cliente_al_portal')}</div>
+        <div className="pousta-box-2 pousta-ico"><Globe size={16} aria-hidden="true" />{t('portalusers.como_accede_el_cliente_al_portal')}</div>
         <div className="pousta-txt-1">
           {t('portalusers.1_crea_un_usuario_con_email_y')}<br/>
           {t('portalusers.2_comparte_las_credenciales_con_el_cliente')}<br/>
           {t('portalusers.3_el_cliente_accede_en')} <strong className="u-text1">{portalUrl}</strong><br/>
           {t('portalusers.4_desde_el_portal_puede_ver_proyectos')}
         </div>
-        <Button size="sm" variant="secondary" icon={<ClipboardCopy size={14} />} onClick={() => navigator.clipboard.writeText(portalUrl).then(() => toast.success(t('portaluserstab.copiado')), () => toast.error(t('portaluserstab.error_copiar')))}>
+        <Button size="sm" variant="secondary" icon={<ClipboardCopy />} onClick={() => navigator.clipboard.writeText(portalUrl).then(() => toast.success(t('portaluserstab.copiado')), () => toast.error(t('portaluserstab.error_copiar')))}>
           {t('portalusers.copiar_url_del_portal')}
         </Button>
       </div>
@@ -226,20 +226,20 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
         <div className="u-text2-base">{users.filter(u => !u.archived_at).length} {t('portalusers.usuario_s_de_portal_activos')}</div>
         <div className="u-row-center-12">
           <Checkbox checked={verArchivados} onChange={m => setVerArchivados(m)} label={t('portalacc.ver_archivados')} />
-          <Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus size={14} />}>{t('portalusers.crear_usuario_de_portal')}</Button>
+          <Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus />}>{t('portalusers.crear_usuario_de_portal')}</Button>
         </div>
       </div>
 
       {isError
         ? <EstadoDeError error={errorUsuarios} onReintentar={() => { void refetch() }} />
         : users.length === 0
-        ? <EmptyState icon={<Lock size={28} />} title={t('portalusers.sin_usuarios_de_portal')} description={t('portaluserstab.crea_primer_acceso')}
-          action={<Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus size={14} />}>{t('portalusers.crear_usuario_de_portal')}</Button>} />
+        ? <EmptyState icon={<Lock />} title={t('portalusers.sin_usuarios_de_portal')} description={t('portaluserstab.crea_primer_acceso')}
+          action={<Button onClick={() => setShowAdd(true)} size="sm" icon={<Plus />}>{t('portalusers.crear_usuario_de_portal')}</Button>} />
         : users.map(u => {
           const assignedProjects = (u.project_ids || []).map(pid => projectLabelById.get(pid)).filter((label): label is string => Boolean(label))
           const archivado = !!u.archived_at
           return (
-          <div className={`pousta-panel ${u.is_active ? 'portal-users-tab-m1' : 'portal-users-tab-m2'}`} key={u.id}>
+          <div className={`ds-card ds-card--compacto pousta-panel ${u.is_active ? 'portal-users-tab-m1' : 'portal-users-tab-m2'}`} key={u.id}>
             <div className="pousta-row-2">
               <div className="u-row-center-12">
                 <div className={`pousta-row-5 ${u.is_active ? 'portal-users-tab-m3' : 'portal-users-tab-m4'}`}>
@@ -252,7 +252,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
                       : !u.is_active && <span className="pousta-box-4">{t('portaluserstab.inactivo')}</span>}
                   </div>
                   <div className="u-text2-sm pousta-ico">
-                    <Mail size={13} aria-hidden="true" />{u.email}{u.job_title && ` · ${u.job_title}`}
+                    <Mail size={14} aria-hidden="true" />{u.email}{u.job_title && ` · ${u.job_title}`}
                   </div>
                   <div className="u-text3-xs-mt2">
                     <span className="pousta-ico">{assignedProjects.length > 0
@@ -271,16 +271,16 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             </div>
             <div className="pousta-row-4">
               {!archivado && <>
-              <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => openEdit(u)}>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => openEdit(u)}>
                 {t('portaluserstab.editar')}
               </Button>
-              <Button size="sm" variant="secondary" icon={<Lock size={14} />} onClick={() => { void forzarRestablecimiento(u) }}>
+              <Button size="sm" variant="secondary" icon={<Lock />} onClick={() => { void forzarRestablecimiento(u) }}>
                 {t('portaluserstab.forzar_restablecimiento')}
               </Button>
-              <Button size="sm" variant="secondary" icon={u.is_active ? <Pause size={14} /> : <Play size={14} />} onClick={() => toggle({ id: u.id, active: !u.is_active })}>
+              <Button size="sm" variant="secondary" icon={u.is_active ? <Pause /> : <Play />} onClick={() => toggle({ id: u.id, active: !u.is_active })}>
                 {u.is_active ? t('portaluserstab.suspender') : t('portaluserstab.reactivar')}
               </Button>
-              <Button size="sm" variant="ghost" icon={<ClipboardCopy size={14} />} onClick={() => {
+              <Button size="sm" variant="ghost" icon={<ClipboardCopy />} onClick={() => {
                 const text = [t('portaluserstab.acceso_titulo', { cliente: clientName || PRODUCT_NAME }), '', `URL: ${portalUrl}`, `${t('portaluserstab.email_dos_puntos')} ${u.email}`, '', t('portaluserstab.acceso_contacta')].join('\n')
                 navigator.clipboard.writeText(text).then(() => toast.info(t('portaluserstab.info_copiada')), () => toast.error(t('portaluserstab.error_copiar')))
               }}>
@@ -297,7 +297,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
       {createdCreds && <CredencialesDelPortal acceso={createdCreds} onClose={() => setCreatedCreds(null)} />}
 
       {editUser && (
-        <Modal open title={t('portaluserstab.editar_nombre', { nombre: editUser.full_name })} onClose={() => setEditUser(null)} width={560}>
+        <Modal open title={t('portaluserstab.editar_nombre', { nombre: editUser.full_name })} onClose={() => setEditUser(null)}>
           {editForm && (
             <>
           <div className="pousta-grid-1">
@@ -326,7 +326,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             </div>
           </div>
 
-          <div className="pousta-panel2">
+          <div className="ds-card ds-card--compacto pousta-panel2">
             <div className="pousta-box-16">{t('portalusers.permisos_en_el_portal')}</div>
             <div className="pousta-grid-2">
               {/* El tipo se declara en el ARRAY, no en el callback (auditoría 2026-08,
@@ -349,7 +349,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             </div>
           </div>
 
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setEditUser(null)}>
               {t('common.cancel')}
             </Button>
@@ -369,14 +369,14 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
               }})}>
               {updating ? t('common.saving') : t('portaluserstab.guardar_cambios')}
             </Button>
-          </div>
+          </PieDeModal>
             </>
           )}
         </Modal>
       )}
 
       {showAdd && (
-        <Modal open title={t('portalusers.nuevo_usuario_de_portal')} onClose={() => setShowAdd(false)} width={560}>
+        <Modal open title={t('portalusers.nuevo_usuario_de_portal')} onClose={() => setShowAdd(false)}>
           <form onSubmit={e => { e.preventDefault(); add({ ...form, client_org_id: cid, project_ids: form.project_ids ?? [] }) }}>
           {inicial.modo === 'generar' && <div className="pousta-aviso">
             {t('portaluserstab.acceso_se_envia_por_correo')} <strong className="u-text1">{portalUrl}</strong>
@@ -393,7 +393,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             </div>
             <SeccionContrasenaInicial valor={inicial} onChange={c => { campos.limpiar('password'); setInicial(c) }} email={form.email} error={campos.de('password')} />
           </div>
-          <div className="pousta-panel2">
+          <div className="ds-card ds-card--compacto pousta-panel2">
             <div className="pousta-box-16">{t('portalusers.permisos_en_el_portal')}</div>
             <div className="pousta-grid-2">
               {PORTAL_PERMISSIONS.map(p => (
@@ -408,13 +408,13 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
               ))}
             </div>
           </div>
-          <div className="u-actions-8">
+          <PieDeModal>
             <Button variant="secondary" onClick={() => setShowAdd(false)}>{t('common.cancel')}</Button>
             <Button type="submit"
               disabled={!form.full_name || !form.email || isPending || (inicial.modo === 'manual' && !inicial.password)}>
               {isPending ? t('portaluserstab.creando') : t('portaluserstab.crear_acceso')}
             </Button>
-          </div>
+          </PieDeModal>
           </form>
         </Modal>
       )}

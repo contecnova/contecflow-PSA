@@ -17,7 +17,7 @@ import { fmtDate, fmtDateTime } from '../../../utils/helpers'
 import { projectsApi } from '../../../services/api'
 import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { EstadoHallazgo } from '../../../services/api/cmdbSoftware'
-import { Button, DateInput, EmptyState, Modal, Section, Select, Spinner, StatusBadge, Tabs, Textarea } from '../../ui'
+import { Button, DateInput, EmptyState, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, Textarea } from '../../ui'
 import { ESTADO_KIND, EXCEPCION_KIND, ListaKv, PosibleBadge, Semaforo, SeveridadBadge, TRANSICIONES, VersionTexto, useErr, useEtiquetaSw } from './comun'
 
 type Remedio = 'ticket' | 'problem' | 'change' | 'task'
@@ -136,7 +136,7 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
             <div className="u-stack-12">
               <div className="ds-grid-stats">
                 {(['software', 'instances', 'machines', 'services', 'clients', 'findings'] as const).map(k => (
-                  <div key={k} className="ds-card sdm-card"><div className="u-text3-xs">{t(`sw.imp_${k}`)}</div><div className="u-text1-sm-600">{imp.summary[k]}</div></div>
+                  <div key={k} className="ds-card ds-card--compacto sdm-card"><div className="u-text3-xs">{t(`sw.imp_${k}`)}</div><div className="u-text1-sm-600">{imp.summary[k]}</div></div>
                 ))}
               </div>
               <div className="sdm-grid">
@@ -209,9 +209,9 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
                 <Textarea label={t('sw.motivo')} rows={3} value={motivo} onChange={ev => setMotivo(ev.target.value)} />
                 <Textarea label={t('sw.controles')} rows={3} value={controles} onChange={ev => setControles(ev.target.value)} />
                 <DateInput label={t('sw.caduca')} value={caduca} min={enDias(1)} onChange={ev => setCaduca(ev.target.value)} />
-                <div className="u-actions-10">
-                  <Button icon={<ShieldAlert size={14} />} disabled={motivo.trim().length < 10 || !caduca} loading={excepcion.isPending} onClick={() => excepcion.mutate()}>{t('sw.pedir_excepcion')}</Button>
-                </div>
+                <PieDeModal>
+                  <Button icon={<ShieldAlert />} disabled={motivo.trim().length < 10 || !caduca} loading={excepcion.isPending} onClick={() => excepcion.mutate()}>{t('sw.pedir_excepcion')}</Button>
+                </PieDeModal>
               </>}
             </div>
           )}

@@ -15,7 +15,7 @@ import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { analyticsApi, usersApi } from '../services/api'
-import { Buscador, Card, Button, Spinner, EmptyState, Tabs, Pulsable, IconButton, Page } from '../components/ui'
+import { Buscador, Card, Button, EmptyState, Tabs, Pulsable, IconButton, Page, Chip, Cargando } from '../components/ui'
 import { BarChart2, Grid3X3, Search, Zap, Pin, Calendar, Pencil, Trash2, ArrowRight, BarChart3 } from 'lucide-react'
 import { extractErr, localeActivo } from '../utils/helpers'
 import { alpha } from '../constants/theme'
@@ -54,8 +54,8 @@ function ReportsDashboard({ saved, onRemove, onOpen }: { saved: SavedReport[]; o
           <div className="rep-row-12">
             <div className="u-md-700">{r.name}</div>
             <div className="u-row-6">
-              <Button size="xs" variant="ghost" icon={<Pencil size={12} />} onClick={() => onOpen(r)}>{traducir('reportes_ui.editar')}</Button>
-              <IconButton variante="caja" tono="peligro" ariaLabel={traducir('reportes_ui.eliminar_informe')} title={traducir('reportes_ui.eliminar_informe')} onClick={() => openConfirmGlobal({ message: traducir('reportes_ui.eliminar_informe_confirm', { nombre: r.name || '' }), danger: true, onConfirm: () => onRemove?.(r.id) })}><Trash2 size={14} aria-hidden /></IconButton>
+              <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onOpen(r)}>{traducir('reportes_ui.editar')}</Button>
+              <IconButton variante="caja" tono="peligro" ariaLabel={traducir('reportes_ui.eliminar_informe')} title={traducir('reportes_ui.eliminar_informe')} onClick={() => openConfirmGlobal({ message: traducir('reportes_ui.eliminar_informe_confirm', { nombre: r.name || '' }), danger: true, onConfirm: () => onRemove?.(r.id) })}><Trash2 aria-hidden /></IconButton>
             </div>
           </div>
           <MiniPanel config={r} />
@@ -74,7 +74,7 @@ function MiniPanel({ config }: { config: SavedReport }) {
     enabled: !!config.metric,
     retry: false,
   })
-  if (isLoading) return <div className="rep-row-13"><Spinner /></div>
+  if (isLoading) return <Cargando compacto />
   if (!result) return null
   return (
     <div>
@@ -115,10 +115,9 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
       </div>
       <div className="rep-row-17">
         {cats.map(c => (
-          <Pulsable className={`rep-chip${filterCat === c ? ' rep-chip--activo' : ''}`} type="button" aria-pressed={filterCat === c} key={c} onClick={() => setFilterCat(c)}>
-            {c !== 'all' && <IconoCategoria cat={c} size={12} />}
+          <Chip key={c} activo={filterCat === c} onClick={() => setFilterCat(c)} icon={c !== 'all' ? <IconoCategoria cat={c} size={12} /> : undefined}>
             {c === 'all' ? traducir('reportes_ui.todas_n', { n: enabledPresets.length }) : etiquetaCategoria(c, traducir)}
-          </Pulsable>
+          </Chip>
         ))}
       </div>
       {searchQ.trim().length >= 2 && (
@@ -227,10 +226,10 @@ export default function ReportsPage() {
               </div>
               <div className="u-wrap-8">
                 {items.map(item => (
-                  <Pulsable className="rep-btn-sm-3" key={item.id} onClick={() => { setEditingReport({ metric: item.id, chartType: item.default_chart }); setMode('explorer') }}>
-                    {(() => { const IconoGrafico = ICONO_GRAFICO[item.default_chart] || BarChart3; return <IconoGrafico size={12} className="rep-text-muted-2xs-4" aria-hidden /> })()}
+                  <Button variant="secondary" size="sm" key={item.id} onClick={() => { setEditingReport({ metric: item.id, chartType: item.default_chart }); setMode('explorer') }}
+                    icon={(() => { const IconoGrafico = ICONO_GRAFICO[item.default_chart] || BarChart3; return <IconoGrafico aria-hidden /> })()}>
                     {etiquetaMetrica(traducir, item.id, item.label)}
-                  </Pulsable>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -253,7 +252,7 @@ export default function ReportsPage() {
       {/* Dashboard */}
       {mode === 'dashboard' && (
         saved.length === 0 ? (
-          <EmptyState svgIcon={<Pin size={36} />} title={traducir('reports.sin_informes_guardados')} description={traducir('reportes_ui.sin_guardados_desc')} />
+          <EmptyState svgIcon={<Pin />} title={traducir('reports.sin_informes_guardados')} description={traducir('reportes_ui.sin_guardados_desc')} />
         ) : (
           <ReportsDashboard saved={saved} onRemove={removeReport} onOpen={openReport} />
         )

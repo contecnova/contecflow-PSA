@@ -52,4 +52,14 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'cert_program', category: 'admin', pasos: 9 },
   { id: 'cert_audit_capa', category: 'admin', pasos: 8 },
   { id: 'nis2_incident', category: 'admin', pasos: 7 },
+  { id: 'product_release', category: 'admin', pasos: 7 },  // 29-11-2026: proceso de versión (Certificaciones §5)
+  { id: 'bot_identity_link', category: 'admin', pasos: 6 },  // 29-11-2026: vínculo con el bot de Teams (multitenant §6.2)
+  { id: 'superadmin_company_access', category: 'admin', pasos: 7 },  // 30-11-2026: superadmin con empresa elegida (multitenant §5.1)
+  { id: 'metric_certification', category: 'admin', pasos: 7 },  // 30-11-2026: motor analítico F6 (D9)
+  { id: 'analytics_question_review', category: 'admin', pasos: 5 },  // 30-11-2026: motor analítico F6
+  { id: 'document_periodic_review', category: 'admin', pasos: 6 },  // 30-11-2026: gestor documental F1 (docs/DOCUMENTOS.md §7)
+  { id: 'document_retention_disposition', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F1 (docs/DOCUMENTOS.md §7)
+  { id: 'audit_execution', category: 'admin', pasos: 8 },  // 30-11-2026: auditorías F0 (docs/AUDITORIAS.md §8)
+  { id: 'audit_nonconformity_capa', category: 'admin', pasos: 8 },  // 30-11-2026: auditorías F0 (docs/AUDITORIAS.md §8)
+  { id: 'audit_template_publication', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F1 (docs/AUDITORIAS.md §10.5)
 ]

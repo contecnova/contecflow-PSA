@@ -38,21 +38,21 @@ export default function AccesoEspecial({ puedeEditar }: { puedeEditar: boolean }
       {puedeEditar && (
         <div className="ausadm-fila">
           <span className="ausadm-selector-persona"><UserSelect value={persona} onChange={(v: string) => setPersona(v)} /></span>
-          <Button icon={<UserPlus size={14} />} disabled={!persona} loading={conceder.isPending} onClick={() => conceder.mutate()}>
+          <Button icon={<UserPlus />} disabled={!persona} loading={conceder.isPending} onClick={() => conceder.mutate()}>
             {ta('conceder')}</Button>
         </div>
       )}
       {q.isLoading ? <Spinner label={ta('cargando')} />
         : q.isError ? <AvisoDeError error={q.error} defecto={ta('error_cargar')} />
-        : !(q.data ?? []).length ? <EmptyState svgIcon={<ShieldCheck size={26} />} title={ta('sin_accesos')} description={ta('sin_accesos_texto')} />
+        : !(q.data ?? []).length ? <EmptyState svgIcon={<ShieldCheck />} title={ta('sin_accesos')} description={ta('sin_accesos_texto')} />
         : (
           <ul className="ausadm-lista">
             {(q.data ?? []).map(a => (
-              <li key={a.id} className="ausadm-item ausadm-item--estatico">
+              <li key={a.id} className="ds-card ds-card--compacto ausadm-item ausadm-item--estatico">
                 <ShieldCheck size={16} aria-hidden />
                 <span className="ausadm-item-nombre">{a.nombre}
                   {a.created_at && <span className="ausadm-ayuda"> · {ta('desde_fecha', { fecha: fmtDate(a.created_at) })}</span>}</span>
-                {puedeEditar && <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} title={ta('retirar')}
+                {puedeEditar && <Button size="sm" variant="ghost" icon={<Trash2 />} title={ta('retirar')}
                   onClick={async () => { if (await confirmar({ title: ta('retirar'), danger: true, message: ta('retirar_confirmar', { nombre: a.nombre }) })) retirar.mutate(a.user_id) }}>
                   <span className="u-sr-only">{ta('retirar')}</span></Button>}
               </li>

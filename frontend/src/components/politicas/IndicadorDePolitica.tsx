@@ -6,6 +6,7 @@
 import { ShieldAlert } from 'lucide-react'
 import type { ResumenDePolitica } from '../../services/api/tipos-politicas'
 import { useTextos } from './comun'
+import { StatusBadge } from '../ui'
 
 export default function IndicadorDePolitica({ resumen }: { resumen: ResumenDePolitica | null | undefined }) {
   const { t } = useTextos()
@@ -24,10 +25,10 @@ export default function IndicadorDePolitica({ resumen }: { resumen: ResumenDePol
     <span className="pol-indicador" title={titulo} aria-label={t('pol.ind_aria', { detalle: titulo })} role="note">
       <ShieldAlert size={12} aria-hidden />
       {exceso !== null && exceso !== undefined && exceso > 0 && (
-        <span className="pol-chip pol-chip--review">+{exceso.toLocaleString(undefined, { maximumFractionDigits: 1 })} %</span>
+        <StatusBadge kind="warning" caps={false}>+{exceso.toLocaleString(undefined, { maximumFractionDigits: 1 })} %</StatusBadge>
       )}
-      {niveles > 0 && <span className="pol-chip pol-chip--review">{t('pol.n_niveles', { n: niveles })}</span>}
-      {avisos > 0 && !niveles && <span className="pol-chip">{t('pol.n_avisos', { n: avisos })}</span>}
+      {niveles > 0 && <StatusBadge kind="warning" caps={false}>{t('pol.n_niveles', { n: niveles })}</StatusBadge>}
+      {avisos > 0 && !niveles && <StatusBadge caps={false}>{t('pol.n_avisos', { n: avisos })}</StatusBadge>}
     </span>
   )
 }

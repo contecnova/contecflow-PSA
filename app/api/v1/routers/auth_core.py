@@ -421,10 +421,20 @@ def switch_organization(request: Request, response: Response, payload: CambioIn,
     # Va a la empresa de destino; lo confirma `_abrir_sesion`.
     from app.services.audit import audit_log
     destino = getattr(org, "id", org)
-    entrada = audit_log(db, current_user, "ORG_SWITCH", "users", current_user.id, current_user.email,
-                        new_values={"organization_id": destino})
     if destino:
-        entrada.organization_id = destino
+        # 29-11-2026 (revisión multitenant): la fila es de la empresa de DESTINO y se
+        # guarda dentro de ella (`con_empresa` + flush). Antes se escribía desde la
+        # sesión de la empresa de origen: RLS (WITH CHECK) la rechazaba en Postgres y
+        # la guarda de escrituras entre empresas (`app/db/session.py`) también.
+        from app.db.contexto_de_tenant import con_empresa
+        with con_empresa(db, destino):
+            entrada = audit_log(db, current_user, "ORG_SWITCH", "users", current_user.id, current_user.email,
+                                new_values={"organization_id": destino})
+            entrada.organization_id = destino
+            db.flush()
+    else:
+        audit_log(db, current_user, "ORG_SWITCH", "users", current_user.id, current_user.email,
+                  new_values={"organization_id": destino})
     return _abrir_sesion(db, current_user, request, response, org)
 
 
@@ -507,6 +517,10 @@ def logout(
         reason="logout",
     )
     _svc.commit_db(db)
+    if getattr(current_user, "is_superadmin", False):
+        # 30-11-2026 (multitenant.md §5.1): salir cierra también la empresa elegida (auditado).
+        from app.services import acceso_de_superadmin as _acceso
+        _acceso.salir(db, current_user, _acceso.sid_de_la_peticion(request), "salida")
     response.delete_cookie("access_token", **_COOKIE_OPTS)
     from app.api.cookies_de_sesion import quitar_fin_de_sesion
     quitar_fin_de_sesion(response)

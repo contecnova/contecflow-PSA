@@ -14,7 +14,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { slaCalendarsApi, type SlaCalendar } from '../services/api'
 import type { SdComprobacionDeDia } from '../services/api/tipos-sd'
-import { Button, Card, EmptyState, IconButton, Spinner, Modal, Select, Pulsable, Checkbox, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Card, EmptyState, IconButton, Spinner, Modal, PieDeModal, Select, Pulsable, Checkbox, useErroresDeCampo, Input } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { CalendarClock, CalendarDays, Check, CheckCircle2, Clock, Globe, Pencil, Plus, Trash2, X, XCircle } from 'lucide-react'
@@ -114,12 +114,12 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
         <Checkbox className="u-row-center-8" checked={!!general} onChange={setGeneral}
           label={t('sd_mercado.festivos_generales')} />
         <div className="u-text3-xs">{t('sd_mercado.festivos_generales_hint')}</div>
-        <div className="slac-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.name.trim()} loading={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('sla_calendars_page.crear_calendario')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -186,7 +186,7 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
           <div>
             <Input label={t('sla_calendars_page.nombre_opcional')} id={`${idCampo}-2`} value={name} onChange={e => setName(e.target.value)} placeholder={t('sla_calendars_page.festivo_ph')} />{msg('name')}
           </div>
-          <Button icon={<Plus size={14} />} onClick={() => addH()} disabled={isPending || !date} loading={isPending}>
+          <Button icon={<Plus />} onClick={() => addH()} disabled={isPending || !date} loading={isPending}>
             {t('sla_calendars_page.anadir')}
           </Button>
         </div>
@@ -194,7 +194,7 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
         {/* Lista de festivos */}
         <div className="slac-list">
           {holidays.length === 0 ? (
-            <EmptyState icon={<CalendarDays size={28} />} title={t('slacalendars.sin_festivos_registrados')} description={t('sla_calendars_page.sin_festivos_desc')} />
+            <EmptyState icon={<CalendarDays />} title={t('slacalendars.sin_festivos_registrados')} description={t('sla_calendars_page.sin_festivos_desc')} />
           ) : holidays.map(h => (
             <div key={h.id} className="slac-list__item">
               {editingId === h.id ? (
@@ -208,11 +208,11 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
                     inputClassName="slac-input slac-input--sm slac-input--grow" />{msgB('name')}
                   <IconButton onClick={() => updateH(h.id)}
                     ariaLabel={t('sla_calendars_page.guardar_festivo')} title={t('sla_calendars_page.guardar_festivo')}>
-                    <Check size={15} aria-hidden />
+                    <Check size={16} aria-hidden />
                   </IconButton>
                   <IconButton onClick={() => setEditingId(null)}
                     ariaLabel={t('sla_calendars_page.cancelar_edicion')} title={t('sla_calendars_page.cancelar_edicion')}>
-                    <X size={15} aria-hidden />
+                    <X size={16} aria-hidden />
                   </IconButton>
                 </div>
               ) : (
@@ -221,11 +221,11 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
                   <span className="slac-row__name">{h.name || sinNombre}</span>
                   <IconButton variante="caja" onClick={() => { setEditingId(h.id); setEditForm({ holiday_date: h.holiday_date, name: h.name || '' }) }}
                     ariaLabel={t('sla_calendars_page.editar_festivo', { nombre: h.name || fmtDate(h.holiday_date) })} title={t('sla_calendars_page.editar')}>
-                    <Pencil size={14} aria-hidden />
+                    <Pencil aria-hidden />
                   </IconButton>
                   <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('sla_calendars_page.confirmar_eliminar_festivo'), onConfirm: () => delH(h.id), danger: true }) }}
                     ariaLabel={t('sla_calendars_page.eliminar_festivo', { nombre: h.name || fmtDate(h.holiday_date) })} title={t('sla_calendars_page.eliminar')}>
-                    <Trash2 size={14} aria-hidden />
+                    <Trash2 aria-hidden />
                   </IconButton>
                 </div>
               )}
@@ -243,7 +243,7 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
           {checkResult && (
             <div className={`slac-result${checkResult.is_business_day ? ' slac-result--ok' : ''}`} role="status">
               <strong className="slac-result__title">
-                {checkResult.is_business_day ? <CheckCircle2 size={15} aria-hidden /> : <XCircle size={15} aria-hidden />}
+                {checkResult.is_business_day ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
                 <span>
                   {fmtDate(checkResult.date)}{nombreDelDia(checkResult.date) ? ` (${nombreDelDia(checkResult.date)})` : ''} —{' '}
                   {checkResult.is_business_day ? t('sla_calendars_page.dia_laborable') : t('sla_calendars_page.no_laborable')}
@@ -255,9 +255,9 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
           )}
         </div>
 
-        <div className="u-row-end">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('sla_calendars_page.cerrar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -287,15 +287,15 @@ export default function SLACalendarsPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<CalendarClock size={18} />} title={t('sla_calendars.title')} subtitle={t('sla_calendars.subtitle')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('slacalendars.nuevo_calendario')}</Button>} />
+      <PageHeader icon={<CalendarClock />} title={t('sla_calendars.title')} subtitle={t('sla_calendars.subtitle')}
+        actions={<Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('slacalendars.nuevo_calendario')}</Button>} />
 
       {isLoading ? <Spinner /> : calendars.length === 0 ? (
         <EmptyState
-          icon={<CalendarDays size={28} />}
+          icon={<CalendarDays />}
           title={t('slacalendars.sin_calendarios_sla')}
           description={t('slacalendars.los_calendarios_definen_cuando_se_cuenta_el')}
-          action={<Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('sla_calendars_page.crear_primero')}</Button>}
+          action={<Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('sla_calendars_page.crear_primero')}</Button>}
         />
       ) : (
         <div className="u-stack-12">
@@ -305,22 +305,22 @@ export default function SLACalendarsPage() {
                 <div className="u-flex1-min0">
                   <div className="slac-cal__name">{cal.name}</div>
                   <div className="slac-cal__meta">
-                    <span><Globe size={13} aria-hidden />{cal.timezone}</span>
-                    <span><Clock size={13} aria-hidden />{cal.work_start} — {cal.work_end}</span>
-                    <span><CalendarDays size={13} aria-hidden />{formatDays(cal.work_days)}</span>
-                    <span><CalendarClock size={13} aria-hidden />{t('sla_calendars_page.n_festivos', { n: cal.holiday_count })}</span>
+                    <span><Globe size={14} aria-hidden />{cal.timezone}</span>
+                    <span><Clock size={14} aria-hidden />{cal.work_start} — {cal.work_end}</span>
+                    <span><CalendarDays size={14} aria-hidden />{formatDays(cal.work_days)}</span>
+                    <span><CalendarClock size={14} aria-hidden />{t('sla_calendars_page.n_festivos', { n: cal.holiday_count })}</span>
                   </div>
                 </div>
                 <div className="u-row-8">
-                  <Button variant="secondary" size="sm" icon={<CalendarDays size={14} />} onClick={() => setHolidaysCal(cal)}>
+                  <Button variant="secondary" size="sm" icon={<CalendarDays />} onClick={() => setHolidaysCal(cal)}>
                     {t('sla_calendars_page.festivos')}
                   </Button>
-                  <Button variant="secondary" size="sm" icon={<Pencil size={14} />} onClick={() => { setEditing(cal); setShowForm(true) }}>
+                  <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => { setEditing(cal); setShowForm(true) }}>
                     {t('sla_calendars_page.editar')}
                   </Button>
                   <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('sla_calendars_page.confirmar_eliminar', { nombre: cal.name }), onConfirm: () => deleteCal(cal.id), danger: true }) }}
                     ariaLabel={t('sla_calendars_page.eliminar_calendario', { nombre: cal.name })} title={t('sla_calendars_page.eliminar')}>
-                    <Trash2 size={15} aria-hidden />
+                    <Trash2 aria-hidden />
                   </IconButton>
                 </div>
               </div>

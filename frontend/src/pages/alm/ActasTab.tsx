@@ -29,7 +29,7 @@ export default function ActasTab() {
       </div>
       <p className="alm-hint">{t('alm.acts_hint')}</p>
       {isLoading ? <Spinner /> : data.length === 0
-        ? <EmptyState svgIcon={<FileSignature size={32} />} title={t('alm.acts_empty')} />
+        ? <EmptyState svgIcon={<FileSignature />} title={t('alm.acts_empty')} />
         : <ul className="almf-lista">{data.map(a => <TarjetaDeActa key={a.id} acta={a} />)}</ul>}
     </div>
   )

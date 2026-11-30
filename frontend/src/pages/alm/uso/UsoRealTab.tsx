@@ -43,7 +43,7 @@ function MisRecuperaciones() {
     { key: 'estado', label: t('alm_uso.estado_col'), render: (_v, r) => <Estado codigo={r.estado} catalogo="alm_uso.recuperacion" /> },
     { key: 'siguiente_paso_at', label: t('alm_uso.siguiente_paso'), render: (_v, r) => fmtDate(r.siguiente_paso_at) },
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, r) => (
-      <Button size="xs" icon={<ShieldCheck size={12} />} onClick={async () => {
+      <Button size="sm" icon={<ShieldCheck />} onClick={async () => {
         const motivo = await pedirTexto({ title: t('alm_uso.conservar_titulo'), message: t('alm_uso.conservar_msg'),
           label: t('alm_uso.motivo_col'), required: true, multiline: true })
         if (motivo) conservar.mutate({ id: r.id, motivo })
@@ -52,7 +52,7 @@ function MisRecuperaciones() {
   ]
   if (isLoading) return <Spinner />
   return (data?.items.length ?? 0) === 0
-    ? <EmptyState svgIcon={<ShieldCheck size={28} aria-hidden="true" />} title={t('alm_uso.mias_vacio')} description={t('alm_uso.mias_vacio_desc')} />
+    ? <EmptyState svgIcon={<ShieldCheck aria-hidden="true" />} title={t('alm_uso.mias_vacio')} description={t('alm_uso.mias_vacio_desc')} />
     : <DataTable columns={columnas} data={data?.items ?? []} />
 }
 

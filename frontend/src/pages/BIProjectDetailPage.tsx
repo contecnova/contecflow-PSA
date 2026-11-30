@@ -22,7 +22,7 @@ import { Button, EmptyState, EstadoDeError, KpiCard, SelectorDePeriodo, Spinner,
 import { useAppT } from '../i18n/AppLangContext'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo, type ParamsPeriodoApi } from '../utils/periodo'
-import { fmtNumber, fmtPct } from '../utils/helpers'
+import { downloadBlob, fmtNumber, fmtPct } from '../utils/helpers'
 import './BIProjectDetailPage.css'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -67,14 +67,7 @@ function toCsv(rows: Array<Record<string, unknown>>): string {
 function downloadCsv(content: string, filename: string): void {
   if (!content) return
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, filename)
 }
 
 /**
@@ -245,15 +238,15 @@ export default function BIProjectDetailPage(): JSX.Element {
     <PageShell>
       <div id="bi-project-detail-root">
       <PageHeader
-        icon={<BarChart2 size={18} />}
+        icon={<BarChart2 />}
         title={t('bi.detail_title')}
         subtitle={t('bi_project_detail.subtitle', { projectName })}
         actions={
           <>
-            <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => navigate('/executive')}>{t('bi.back_dashboard')}</Button>
-            <Button variant="secondary" icon={<Download size={14} />} onClick={handleExportMembersCsv}>{t('bi.csv_members')}</Button>
-            <Button variant="secondary" icon={<Download size={14} />} onClick={handleExportTrendCsv}>{t('bi.csv_trend')}</Button>
-            <Button variant="secondary" icon={<FileText size={14} />} onClick={handleExportPdf}>{t('bi.dashboard_pdf')}</Button>
+            <Button variant="ghost" icon={<ArrowLeft />} onClick={() => navigate('/executive')}>{t('bi.back_dashboard')}</Button>
+            <Button variant="secondary" icon={<Download />} onClick={handleExportMembersCsv}>{t('bi.csv_members')}</Button>
+            <Button variant="secondary" icon={<Download />} onClick={handleExportTrendCsv}>{t('bi.csv_trend')}</Button>
+            <Button variant="secondary" icon={<FileText />} onClick={handleExportPdf}>{t('bi.dashboard_pdf')}</Button>
           </>
         }
       />
@@ -270,14 +263,14 @@ export default function BIProjectDetailPage(): JSX.Element {
       )}
 
       <div className="ds-grid-stats bipd-kpis">
-        <KpiCard icon={<Percent size={16} />} label={t('bi.current_margin')} value={fmtPct(marginPct)}
+        <KpiCard icon={<Percent />} label={t('bi.current_margin')} value={fmtPct(marginPct)}
           danger={marginPct < 0} warning={marginPct >= 0 && marginPct < 20} />
-        <KpiCard icon={<TrendingUp size={16} />} label={t('bi.revenues')} value={fmtMoneda(Number(marginCard?.revenue || 0), { decimales: 0 })} accent />
-        <KpiCard icon={<TrendingDown size={16} />} label={t('bi.cost')} value={fmtMoneda(Number(marginCard?.cost || 0), { decimales: 0 })} />
+        <KpiCard icon={<TrendingUp />} label={t('bi.revenues')} value={fmtMoneda(Number(marginCard?.revenue || 0), { decimales: 0 })} accent />
+        <KpiCard icon={<TrendingDown />} label={t('bi.cost')} value={fmtMoneda(Number(marginCard?.cost || 0), { decimales: 0 })} />
       </div>
 
       <div className="bipd-grid2">
-        <div className="bipd-panel">
+        <div className="ds-card bipd-panel">
           <h2 className="bipd-title">{t('bi.hours_by_week')}</h2>
           <div className="bipd-chart">
             {hoursLoading ? (
@@ -296,7 +289,7 @@ export default function BIProjectDetailPage(): JSX.Element {
           </div>
         </div>
 
-        <div className="bipd-panel">
+        <div className="ds-card bipd-panel">
           <h2 className="bipd-title">{t('bi.cost_by_month')}</h2>
           <div className="bipd-chart">
             {costLoading ? (
@@ -316,7 +309,7 @@ export default function BIProjectDetailPage(): JSX.Element {
         </div>
       </div>
 
-      <div className="bipd-panel bipd-panel--mt">
+      <div className="ds-card bipd-panel bipd-panel--mt">
         <h2 className="bipd-title">{t('bi.revenue_vs_cost')}</h2>
         <div className="bipd-chart bipd-chart--lg">
           {marginLoading ? (
@@ -338,12 +331,12 @@ export default function BIProjectDetailPage(): JSX.Element {
       </div>
 
       <div className="bipd-grid2 bipd-grid2--mt">
-        <div className="bipd-panel">
+        <div className="ds-card bipd-panel">
           <h2 className="bipd-title">{t('bi.project_members')}</h2>
           {membersLoading ? (
             <Spinner label={t('bi.loading')} />
           ) : !membersWithUserId.length ? (
-            <EmptyState icon={<Users size={28} />} title={t('bi.no_member_data')} />
+            <EmptyState icon={<Users />} title={t('bi.no_member_data')} />
           ) : (
             <div className="bipd-members">
               <TablaSimple claseTabla="u-table-sm">
@@ -379,10 +372,10 @@ export default function BIProjectDetailPage(): JSX.Element {
           )}
         </div>
 
-        <div className="bipd-panel">
+        <div className="ds-card bipd-panel">
           <h2 className="bipd-title">{t('bi.weekly_trend')}</h2>
           {!selectedUserId ? (
-            <EmptyState icon={<Users size={28} />} title={t('bi.select_person')} />
+            <EmptyState icon={<Users />} title={t('bi.select_person')} />
           ) : weeklyByPersonLoading || weeklyTeamLoading ? (
             <Spinner label={t('bi.loading')} />
           ) : (

@@ -81,10 +81,10 @@ export function SoftwareTab() {
     <div className="u-stack-20">
       {cuadro.isLoading ? <Spinner /> : c && (
         <div className="ds-grid-stats">
-          <KpiCard label={t('sw.kpi_productos')} value={c.products} icon={<Package size={14} />} sub={t('sw.kpi_aplicaciones', { n: c.applications })} />
-          <KpiCard label={t('sw.kpi_instancias')} value={c.instances} icon={<Boxes size={14} />} sub={t('sw.kpi_componentes', { n: c.components })} />
-          <KpiCard label={t('sw.kpi_maquinas')} value={c.machines} icon={<Server size={14} />} />
-          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert size={14} />} danger={c.findings_live > 0}
+          <KpiCard label={t('sw.kpi_productos')} value={c.products} icon={<Package />} sub={t('sw.kpi_aplicaciones', { n: c.applications })} />
+          <KpiCard label={t('sw.kpi_instancias')} value={c.instances} icon={<Boxes />} sub={t('sw.kpi_componentes', { n: c.components })} />
+          <KpiCard label={t('sw.kpi_maquinas')} value={c.machines} icon={<Server />} />
+          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert />} danger={c.findings_live > 0}
             sub={t('sw.kpi_criticos', { n: (c.findings_by_severity.critical ?? 0) + (c.findings_by_severity.high ?? 0) })} />
           <KpiCard label={t('sw.kpi_fuera_sla')} value={c.findings_out_of_sla} danger={c.findings_out_of_sla > 0} />
           <KpiCard label={t('sw.kpi_kev')} value={c.findings_kev} danger={c.findings_kev > 0} />
@@ -99,11 +99,11 @@ export function SoftwareTab() {
 
       <Section title={t('sw.catalogo')} subtitle={t('sw.catalogo_desc')}
         actions={<div className="u-wrap-8">
-          {gestiona && <Button size="sm" icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('sw.nuevo_software')}</Button>}
+          {gestiona && <Button size="sm" icon={<Plus />} onClick={() => setNuevo(true)}>{t('sw.nuevo_software')}</Button>}
           {gestiona && <BotonFichero accept=".csv,text/csv" icon={<Upload size={14} />} loading={importarCsv.isPending} onFichero={f => importarCsv.mutate(f)}>{t('sw.importar_csv')}</BotonFichero>}
-          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={conciliar.isPending} onClick={() => conciliar.mutate()}>{t('sw.conciliar_activos')}</Button>}
-          {gestiona && <Button size="sm" variant="secondary" icon={<GitMerge size={14} />} onClick={() => setVerDuplicados(true)}>{t('sw.duplicados')}</Button>}
-          <Button size="sm" variant="ghost" icon={<Download size={14} />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('sw.exportar_inventario')}</Button>
+          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={conciliar.isPending} onClick={() => conciliar.mutate()}>{t('sw.conciliar_activos')}</Button>}
+          {gestiona && <Button size="sm" variant="secondary" icon={<GitMerge />} onClick={() => setVerDuplicados(true)}>{t('sw.duplicados')}</Button>}
+          <Button size="sm" variant="ghost" icon={<Download />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('sw.exportar_inventario')}</Button>
         </div>}>
         <div className="u-stack-12">
           <div className="sdm-form">
@@ -117,7 +117,7 @@ export function SoftwareTab() {
           </div>
           {gestiona && meta.data && <div className="u-text3-xs">{t('sw.csv_columnas')}: <span className="u-mono">{meta.data.csv_columns.join(', ')}</span></div>}
           {productos.isLoading ? <Spinner /> : items.length === 0 ? (
-            <EmptyState icon={<Package size={28} />} title={hayFiltro ? t('sw.sin_coincidencias') : t('sw.sin_software')}
+            <EmptyState icon={<Package />} title={hayFiltro ? t('sw.sin_coincidencias') : t('sw.sin_software')}
               description={hayFiltro ? undefined : t('sw.sin_software_desc')} />
           ) : (
             <TablaSimple etiqueta={t('sw.catalogo')}>
@@ -175,7 +175,7 @@ function DuplicadosModal({ onClose }: { onClose: () => void }) {
   })
   return (
     <Modal open size="lg" onClose={onClose} title={t('sw.duplicados')} subtitle={t('sw.duplicados_desc')}>
-      {isLoading ? <Spinner /> : (data ?? []).length === 0 ? <EmptyState icon={<CheckCircle2 size={28} />} title={t('sw.sin_duplicados')} /> : (
+      {isLoading ? <Spinner /> : (data ?? []).length === 0 ? <EmptyState icon={<CheckCircle2 />} title={t('sw.sin_duplicados')} /> : (
         <ul className="sdm-list">
           {(data ?? []).map((g, i) => {
             const dest = destino[i] ?? g.products[0]?.id
@@ -189,7 +189,7 @@ function DuplicadosModal({ onClose }: { onClose: () => void }) {
                     </Select>
                   <div className="u-wrap-6">
                     {g.products.filter(p => p.id !== dest).map(p => (
-                      <Button key={p.id} size="xs" variant="secondary" icon={<GitMerge size={12} />} disabled={fusionar.isPending}
+                      <Button key={p.id} size="sm" variant="secondary" icon={<GitMerge />} disabled={fusionar.isPending}
                         onClick={async () => { if (await confirmar({ message: t('sw.fusionar_confirmar', { origen: p.name, destino: nombreDestino }), danger: true })) fusionar.mutate({ origen: p.id, dest }) }}>
                         {t('sw.fusionar_en', { origen: p.name })}
                       </Button>
@@ -229,13 +229,13 @@ export function DondeSeUsaTab() {
           <Input label={t('sw.buscar')} value={texto} placeholder={t('sw.donde_ph')} onChange={ev => setTexto(ev.target.value)} />
           <Select label={t('sw.entorno')} placeholder={false} value={entorno} onChange={ev => setEntorno(ev.target.value)}>
               <Opciones valores={meta.data?.environments} catalogo="entorno" todos={t('sw.todos')} /></Select>
-          <div><Button type="submit" icon={<Search size={14} />} disabled={texto.trim().length < 2} loading={isFetching}>{t('sw.buscar')}</Button></div>
+          <div><Button type="submit" icon={<Search />} disabled={texto.trim().length < 2} loading={isFetching}>{t('sw.buscar')}</Button></div>
         </form>
       </Section>
-      {!consulta ? <EmptyState icon={<Search size={28} />} title={t('sw.donde_vacio')} description={t('sw.donde_ejemplos')} />
+      {!consulta ? <EmptyState icon={<Search />} title={t('sw.donde_vacio')} description={t('sw.donde_ejemplos')} />
         : isFetching && !data ? <Spinner />
         : data && (data.summary.instances + data.summary.components === 0
-          ? <EmptyState icon={<Search size={28} />} title={t('sw.donde_nada', { q: consulta })} />
+          ? <EmptyState icon={<Search />} title={t('sw.donde_nada', { q: consulta })} />
           : <>
             <div className="ds-grid-stats">
               <KpiCard label={t('sw.kpi_instancias')} value={data.summary.instances} />
@@ -245,11 +245,11 @@ export function DondeSeUsaTab() {
             </div>
             {data.products.length > 0 && (
               <div className="u-wrap-6">
-                {data.products.map(p => <Button key={p.id} size="xs" variant="secondary" onClick={() => setAbierto(p.id)}>{p.name} · {e('cat', p.category)}</Button>)}
+                {data.products.map(p => <Button key={p.id} size="sm" variant="secondary" onClick={() => setAbierto(p.id)}>{p.name} · {e('cat', p.category)}</Button>)}
               </div>
             )}
             <div className="sdm-grid">
-              <div className="ds-card sdm-card">
+              <div className="ds-card ds-card--compacto sdm-card">
                 <div className="sdm-card__head">{t('sw.distribucion_versiones')}</div>
                 <ul className="sw-barras">
                   {Object.entries(data.versions).map(([v, n]) => (
@@ -341,13 +341,13 @@ export function PorMaquinaTab() {
             </Select>
         </div>
       </Section>
-      {!ciId ? <EmptyState icon={<Server size={28} />} title={t('sw.elige_ci')} />
+      {!ciId ? <EmptyState icon={<Server />} title={t('sw.elige_ci')} />
         : maquina.isLoading ? <Spinner />
         : m && <>
           <Section title={m.ci.name} subtitle={[m.ci.code, m.ci.hostname, m.ci.ip_address, m.ci.environment].filter(Boolean).join(' · ')}
             actions={<div className="u-wrap-8">
-              {puede('software.gestionar') && <Button size="sm" icon={<Plus size={14} />} onClick={() => setAlta(true)}>{t('sw.instancia_nueva')}</Button>}
-              <Button size="sm" variant="secondary" icon={<Network size={14} />} onClick={() => setVerGrafo(!verGrafo)}>{t(verGrafo ? 'sw.ocultar_grafo' : 'sw.ver_grafo')}</Button>
+              {puede('software.gestionar') && <Button size="sm" icon={<Plus />} onClick={() => setAlta(true)}>{t('sw.instancia_nueva')}</Button>}
+              <Button size="sm" variant="secondary" icon={<Network />} onClick={() => setVerGrafo(!verGrafo)}>{t(verGrafo ? 'sw.ocultar_grafo' : 'sw.ver_grafo')}</Button>
             </div>}>
             <div className="ds-grid-stats">
               <KpiCard label={t('sw.software_instalado')} value={m.instances.length} />
@@ -365,7 +365,7 @@ export function PorMaquinaTab() {
             </Section>
           )}
           <Section title={t('sw.software_instalado')}>
-            {m.instances.length === 0 ? <EmptyState icon={<Package size={28} />} title={t('sw.sin_instancias')} /> : (
+            {m.instances.length === 0 ? <EmptyState icon={<Package />} title={t('sw.sin_instancias')} /> : (
               <ul className="sdm-list">
                 {m.instances.map(i => (
                   <li key={i.id} className="sdm-list__item">
@@ -398,8 +398,8 @@ export function PorMaquinaTab() {
                       )}
                     </div>
                     <div className="u-actions-8">
-                      {puede('software.gestionar') && <Button size="xs" variant="ghost" onClick={() => setEditando(i)}>{t('sw.editar')}</Button>}
-                      {puede('software.aprobar') && i.config && <Button size="xs" variant="secondary" icon={<ShieldCheck size={12} />} loading={aprobar.isPending}
+                      {puede('software.gestionar') && <Button size="sm" variant="ghost" onClick={() => setEditando(i)}>{t('sw.editar')}</Button>}
+                      {puede('software.aprobar') && i.config && <Button size="sm" variant="secondary" icon={<ShieldCheck />} loading={aprobar.isPending}
                         onClick={async () => { if (await confirmar({ message: t('sw.aprobar_config_confirmar') })) aprobar.mutate(i.id) }}>{t('sw.aprobar_config')}</Button>}
                     </div>
                   </li>
@@ -408,9 +408,9 @@ export function PorMaquinaTab() {
             )}
           </Section>
           <div className="sdm-grid">
-            <div className="ds-card sdm-card">
+            <div className="ds-card ds-card--compacto sdm-card">
               <div className="sdm-card__head">{t('sw.activos')}</div>
-              {m.assets.length === 0 ? <div className="u-text3-xs">{t('sw.sin_activos')}</div> : (
+              {m.assets.length === 0 ? <EmptyState compacto title={t('sw.sin_activos')} /> : (
                 <ul className="sdm-list">{m.assets.map(a => (
                   <li key={a.id} className="sdm-list__item"><div className="u-flex1-min0">
                     <div className="u-text1-sm-600">{a.name}</div>
@@ -420,9 +420,9 @@ export function PorMaquinaTab() {
                 ))}</ul>
               )}
             </div>
-            <div className="ds-card sdm-card">
+            <div className="ds-card ds-card--compacto sdm-card">
               <div className="sdm-card__head">{t('sw.licencias')}</div>
-              {m.licenses.length === 0 ? <div className="u-text3-xs">{t('sw.sin_licencias')}</div> : (
+              {m.licenses.length === 0 ? <EmptyState compacto title={t('sw.sin_licencias')} /> : (
                 <ul className="sdm-list">{m.licenses.map(l => (
                   <li key={l.id} className="sdm-list__item"><div className="u-flex1-min0">
                     <div className="u-text1-sm-600">{l.name}</div>
@@ -431,9 +431,9 @@ export function PorMaquinaTab() {
                 ))}</ul>
               )}
             </div>
-            <div className="ds-card sdm-card">
+            <div className="ds-card ds-card--compacto sdm-card">
               <div className="sdm-card__head">{t('sw.historial_software')}</div>
-              {m.software_history.length === 0 ? <div className="u-text3-xs">{t('sw.sin_historial')}</div> : (
+              {m.software_history.length === 0 ? <EmptyState compacto title={t('sw.sin_historial')} /> : (
                 <ul className="sdm-list">{m.software_history.map((h, k) => (
                   <li key={k} className="sdm-list__item"><div className="u-flex1-min0">
                     <div className="u-text2-sm">{h.summary ?? h.field}</div>
@@ -505,7 +505,7 @@ export function VulnerabilidadesTab() {
     <div className="u-stack-20">
       {c && (
         <div className="ds-grid-stats">
-          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert size={14} />} danger={c.findings_live > 0} />
+          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert />} danger={c.findings_live > 0} />
           {(['critical', 'high', 'medium', 'low'] as Severidad[]).map(s => (
             <KpiCard key={s} label={e('sev', s)} value={c.findings_by_severity[s] ?? 0} danger={s === 'critical' && (c.findings_by_severity[s] ?? 0) > 0}
               warning={s === 'high' && (c.findings_by_severity[s] ?? 0) > 0} onClick={() => setSeveridad(severidad === s ? '' : s)} ariaLabel={t('sw.filtrar_por', { valor: e('sev', s) })} />
@@ -522,9 +522,9 @@ export function VulnerabilidadesTab() {
       <Section title={t('sw.hallazgos')} subtitle={t('sw.hallazgos_desc')}
         actions={<div className="u-wrap-8">
           {gestiona && <BotonFichero accept=".json,.csv,.xml,application/json,text/csv" icon={<FileUp size={14} />} loading={importar.isPending} onFichero={f => importar.mutate(f)}>{t('sw.importar_avisos')}</BotonFichero>}
-          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={sincronizar.isPending} onClick={() => sincronizar.mutate()}>{t('sw.sincronizar')}</Button>}
-          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={reevaluar.isPending} onClick={() => reevaluar.mutate()}>{t('sw.reevaluar')}</Button>}
-          <Button size="sm" variant="ghost" icon={<Download size={14} />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('sw.exportar_hallazgos')}</Button>
+          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={sincronizar.isPending} onClick={() => sincronizar.mutate()}>{t('sw.sincronizar')}</Button>}
+          {gestiona && <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={reevaluar.isPending} onClick={() => reevaluar.mutate()}>{t('sw.reevaluar')}</Button>}
+          <Button size="sm" variant="ghost" icon={<Download />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('sw.exportar_hallazgos')}</Button>
         </div>}>
         <div className="u-stack-12">
           {gestiona && <div className="u-text3-xs">{t('sw.importar_avisos_ayuda')}</div>}
@@ -547,7 +547,7 @@ export function VulnerabilidadesTab() {
               <Checkbox checked={fueraSla} onChange={setFueraSla} label={t('sw.solo_fuera_sla')} />
             </div>
           </div>
-          {hallazgos.isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<ShieldCheck size={28} />} title={t('sw.sin_hallazgos')} /> : (
+          {hallazgos.isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('sw.sin_hallazgos')} /> : (
             <TablaHallazgos hallazgos={items} onAbrir={h => setAbierto(h.id)} />
           )}
           {(hallazgos.data?.total ?? 0) > items.length && <div className="u-text3-xs">{t('sw.mostrando', { n: items.length, total: hallazgos.data?.total ?? 0 })}</div>}
@@ -558,7 +558,7 @@ export function VulnerabilidadesTab() {
       <Analisis />
 
       <Section title={t('sw.ejecuciones')} subtitle={t('sw.ejecuciones_desc')}>
-        {ejecuciones.isLoading ? <Spinner size={16} /> : (ejecuciones.data ?? []).length === 0 ? <div className="u-text3-xs">{t('sw.sin_ejecuciones')}</div> : (
+        {ejecuciones.isLoading ? <Spinner size={16} /> : (ejecuciones.data ?? []).length === 0 ? <EmptyState compacto title={t('sw.sin_ejecuciones')} /> : (
           <TablaSimple etiqueta={t('sw.ejecuciones')} densidad="compacta">
             <thead><tr><th>{t('sw.fuente')}</th><th>{t('sw.estado')}</th><th>{t('sw.inicio')}</th><th className="sw-num">{t('sw.consultas')}</th>
               <th className="sw-num">{t('sw.avisos')}</th><th className="sw-num">{t('sw.nuevos')}</th><th className="sw-num">{t('sw.resueltos')}</th><th>{t('sw.error')}</th></tr></thead>
@@ -603,7 +603,7 @@ function Excepciones() {
         <option value="">{t('sw.todas')}</option>
         {['pending', 'approved', 'rejected', 'expired', 'revoked'].map(s => <option key={s} value={s}>{e('exc', s)}</option>)}
       </Select>}>
-      {isLoading ? <Spinner size={16} /> : (data ?? []).length === 0 ? <div className="u-text3-xs">{t('sw.sin_excepciones')}</div> : (
+      {isLoading ? <Spinner size={16} /> : (data ?? []).length === 0 ? <EmptyState compacto title={t('sw.sin_excepciones')} /> : (
         <ul className="sdm-list">
           {(data ?? []).map(x => (
             <li key={x.id} className="sdm-list__item">
@@ -622,10 +622,10 @@ function Excepciones() {
               {aprueba && (
                 <div className="u-actions-8">
                   {x.status === 'pending' && <>
-                    <Button size="xs" variant="secondary" onClick={async () => { const n = await nota(t('sw.aprobar')); if (n !== null) aprobar.mutate({ id: x.id, nota: n || undefined }) }}>{t('sw.aprobar')}</Button>
-                    <Button size="xs" variant="ghost" onClick={async () => { const n = await nota(t('sw.rechazar')); if (n !== null) rechazar.mutate({ id: x.id, nota: n || undefined }) }}>{t('sw.rechazar')}</Button>
+                    <Button size="sm" variant="secondary" onClick={async () => { const n = await nota(t('sw.aprobar')); if (n !== null) aprobar.mutate({ id: x.id, nota: n || undefined }) }}>{t('sw.aprobar')}</Button>
+                    <Button size="sm" variant="ghost" onClick={async () => { const n = await nota(t('sw.rechazar')); if (n !== null) rechazar.mutate({ id: x.id, nota: n || undefined }) }}>{t('sw.rechazar')}</Button>
                   </>}
-                  {x.status === 'approved' && <Button size="xs" variant="ghost"
+                  {x.status === 'approved' && <Button size="sm" variant="ghost"
                     onClick={async () => { if (await confirmar({ message: t('sw.revocar_confirmar'), danger: true })) revocar.mutate(x.id) }}>{t('sw.revocar')}</Button>}
                 </div>
               )}
@@ -651,7 +651,7 @@ function Analisis() {
     <Section title={t('sw.analisis')} subtitle={t('sw.analisis_desc')}
       actions={<div className="u-wrap-6">
         {(['eol', 'deriva', 'licencias'] as const).map(v => (
-          <Button key={v} size="xs" variant={vista === v ? 'primary' : 'secondary'} onClick={() => setVista(v)}>{t(`sw.analisis_${v}`)}</Button>
+          <Button key={v} size="sm" variant={vista === v ? 'primary' : 'secondary'} onClick={() => setVista(v)}>{t(`sw.analisis_${v}`)}</Button>
         ))}
       </div>}>
       {vista === 'eol' && (eol.isLoading ? <Spinner size={16} /> : eol.data && (
@@ -673,12 +673,12 @@ function Analisis() {
               ))}</tbody>
             </TablaSimple>
           )}
-          {eol.data.instances.length + eol.data.components.length === 0 && <div className="u-text3-xs">{t('sw.sin_eol')}</div>}
+          {eol.data.instances.length + eol.data.components.length === 0 && <EmptyState compacto title={t('sw.sin_eol')} />}
         </div>
       ))}
       {vista === 'deriva' && (deriva.isLoading ? <Spinner size={16} /> : deriva.data && (
         <div className="u-stack-12">
-          {deriva.data.drift.length + deriva.data.violations.length === 0 && <div className="u-text3-xs">{t('sw.sin_deriva')}</div>}
+          {deriva.data.drift.length + deriva.data.violations.length === 0 && <EmptyState compacto title={t('sw.sin_deriva')} />}
           {deriva.data.drift.length > 0 && (
             <ul className="sdm-list">{deriva.data.drift.map(i => (
               <li key={i.id} className="sdm-list__item"><div className="u-flex1-min0">
@@ -706,7 +706,7 @@ function Analisis() {
           <div className="u-wrap-8">
             {Object.entries(licencias.data.by_family).map(([f, n]) => <StatusBadge key={f} caps={false}>{e('familia', f)}: {n}</StatusBadge>)}
           </div>
-          {licencias.data.issues.length === 0 ? <div className="u-text3-xs">{t('sw.sin_problemas_licencia')}</div> : (
+          {licencias.data.issues.length === 0 ? <EmptyState compacto title={t('sw.sin_problemas_licencia')} /> : (
             <TablaSimple etiqueta={t('sw.analisis_licencias')} densidad="compacta">
               <thead><tr><th>{t('sw.componente')}</th><th>{t('sw.licencia')}</th><th>{t('sw.nivel')}</th><th>{t('sw.motivo')}</th><th>{t('sw.dentro_de_col')}</th></tr></thead>
               <tbody>{licencias.data.issues.map(x => (

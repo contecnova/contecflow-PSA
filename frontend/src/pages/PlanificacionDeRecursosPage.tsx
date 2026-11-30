@@ -48,11 +48,11 @@ export default function PlanificacionDeRecursosPage() {
     <Page icon={<CalendarRange size={18} />} title={t('planificador.recursos_titulo')} subtitle={t('planificador.recursos_subtitulo')}>
       <Tabs
         items={[
-          { id: 'availability', label: t('planificador.recursos_disponibilidad'), icon: <CalendarRange size={13} /> },
-          { id: 'skills', label: t('planificador.recursos_skills'), icon: <Sparkles size={13} /> },
-          { id: 'alerts', label: t('planificador.recursos_alertas'), icon: <BellRing size={13} /> },
-          { id: 'history', label: t('planificador.recursos_historico'), icon: <History size={13} /> },
-          { id: 'leveling', label: t('planificador.pestana_nivelacion'), icon: <Scale size={13} /> },
+          { id: 'availability', label: t('planificador.recursos_disponibilidad'), icon: <CalendarRange size={14} /> },
+          { id: 'skills', label: t('planificador.recursos_skills'), icon: <Sparkles size={14} /> },
+          { id: 'alerts', label: t('planificador.recursos_alertas'), icon: <BellRing size={14} /> },
+          { id: 'history', label: t('planificador.recursos_historico'), icon: <History size={14} /> },
+          { id: 'leveling', label: t('planificador.pestana_nivelacion'), icon: <Scale size={14} /> },
         ]}
         active={tab} onChange={setTab} ariaLabel={t('planificador.recursos_titulo')}
       />
@@ -64,7 +64,7 @@ export default function PlanificacionDeRecursosPage() {
         <div className="plan-stack">
           {selector}
           {proyecto ? <PanelDeNivelacion projectId={proyecto} /> : (
-            <EmptyState icon={<FolderOpen size={28} />} title={t('planificador.elige_proyecto')}
+            <EmptyState icon={<FolderOpen />} title={t('planificador.elige_proyecto')}
               description={t('planificador.elige_proyecto_nivelacion')} />
           )}
         </div>
@@ -91,14 +91,14 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
     <div className="plan-stack">
       {selector}
       {proyecto && (isLoading ? <Spinner /> : (
-        <div className="plan-card">
+        <div className="ds-card plan-card">
           <h3 className="plan-card__titulo">{t('planificador.skills_del_equipo')}</h3>
-          {equipo.length === 0 ? <p className="plan-muted">{t('planificador.sin_skills_equipo')}</p> : (
+          {equipo.length === 0 ? <EmptyState compacto title={t('planificador.sin_skills_equipo')} /> : (
             <ul className="plan-lista">
               {equipo.map(e => (
                 <li key={e.user_id}>
                   <span>{nombre[e.user_id] ?? e.user_id}</span>
-                  <span className="plan-row">{e.skills.map(s => <span key={s.skill_id} className="plan-chip">{s.skill_name} · {t(`planificador.nivel_${s.level}`)}</span>)}</span>
+                  <span className="plan-row">{e.skills.map(s => <StatusBadge key={s.skill_id} caps={false}>{s.skill_name} · {t(`planificador.nivel_${s.level}`)}</StatusBadge>)}</span>
                 </li>
               ))}
             </ul>
@@ -111,12 +111,12 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
           )}
         </div>
       ))}
-      <div className="plan-card plan-stack">
+      <div className="ds-card plan-card">
         <Select label={t('planificador.buscar_por_skill')} placeholder={false} value={skill} onChange={e => setSkill(e.target.value)}>
             <option value="">{t('planificador.elige_skill')}</option>
             {catalogo.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-        {skill && (isFetching ? <Spinner /> : libres.length === 0 ? <p className="plan-muted">{t('planificador.nadie_con_skill')}</p> : (
+        {skill && (isFetching ? <Spinner /> : libres.length === 0 ? <EmptyState compacto title={t('planificador.nadie_con_skill')} /> : (
           <TablaSimple claseTabla="plan-tabla">
             <thead><tr><th>{t('planificador.col_persona')}</th><th>{t('planificador.col_nivel')}</th><th className="plan-num">{t('planificador.col_libres')}</th><th className="plan-num">{t('planificador.col_carga')}</th></tr></thead>
             <tbody>
@@ -146,8 +146,8 @@ function PanelDeAlertas() {
   return (
     <div className="plan-stack">
       <Checkbox className="plan-row plan-muted" checked={!!vistas} onChange={setVistas} label={t('planificador.ver_alertas_vistas')} />
-      {isLoading ? <Spinner /> : alertas.length === 0 ? <EmptyState icon={<BellRing size={28} />} title={t('planificador.sin_alertas')} description={t('planificador.sin_alertas_desc')} /> : (
-        <div className="plan-card plan-tabla-scroll">
+      {isLoading ? <Spinner /> : alertas.length === 0 ? <EmptyState icon={<BellRing />} title={t('planificador.sin_alertas')} description={t('planificador.sin_alertas_desc')} /> : (
+        <div className="ds-card plan-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
             <thead><tr><th>{t('planificador.col_persona')}</th><th>{t('planificador.col_alerta')}</th><th>{t('planificador.col_severidad')}</th><th>{t('planificador.col_fecha')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
             <tbody>
@@ -157,7 +157,7 @@ function PanelDeAlertas() {
                   <td>{t(`planificador.alerta_${a.alert_type}`)}</td>
                   <td><StatusBadge kind={SEVERIDAD[a.severity] ?? 'neutral'}>{t(`planificador.severidad_${a.severity}`)}</StatusBadge></td>
                   <td>{fmtDateTime(a.triggered_at)}</td>
-                  <td>{!a.acknowledged_at && <Button size="xs" variant="subtle" onClick={() => reconocer.mutate(a.id)}>{t('planificador.marcar_vista')}</Button>}</td>
+                  <td>{!a.acknowledged_at && <Button size="sm" variant="subtle" onClick={() => reconocer.mutate(a.id)}>{t('planificador.marcar_vista')}</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -175,8 +175,8 @@ function PanelHistorico() {
   return (
     <div className="plan-stack">
       <Input label={t('planificador.semanas_atras')} type="number" min={1} max={52} value={semanas} onChange={e => setSemanas(Math.min(52, Math.max(1, Number(e.target.value) || 1)))} />
-      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<History size={28} />} title={t('planificador.sin_historico')} description={t('planificador.sin_historico_desc')} /> : (
-        <div className="plan-card plan-tabla-scroll">
+      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState icon={<History />} title={t('planificador.sin_historico')} description={t('planificador.sin_historico_desc')} /> : (
+        <div className="ds-card plan-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
             <thead><tr><th>{t('planificador.col_persona')}</th><th>{t('planificador.col_semana')}</th><th className="plan-num">{t('planificador.col_planificadas')}</th><th className="plan-num">{t('planificador.col_reales')}</th><th className="plan-num">{t('planificador.col_utilizacion')}</th><th className="plan-num">{t('planificador.col_facturable')}</th></tr></thead>
             <tbody>

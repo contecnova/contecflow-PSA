@@ -290,6 +290,8 @@ def _create_kb_article_from_problem(db: Session, problem: Problem) -> Optional[K
         )
         db.add(article)
         db.flush()
+        from app.services.service_desk.kb_sugerencias import al_indice
+        al_indice(db, article)   # gestor documental F4: índice común
         _logger.info("KB article %s auto-created from Problem %s", number, problem.number)
         return article
     except Exception as exc:

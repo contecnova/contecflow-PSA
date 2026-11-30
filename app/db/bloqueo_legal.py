@@ -57,11 +57,6 @@ def _aviso():
 
 # Segunda auditoría 2026-11: registros técnicos con datos personales que
 # también tienen que poder retenerse (y bloquearse).
-def _llamada_conector():
-    from app.models.conectores import ConectorLlamada
-    return ConectorLlamada
-
-
 def _entrega_webhook():
     from app.models.enterprise import WebhookDelivery
     return WebhookDelivery
@@ -295,11 +290,6 @@ def _revision_pir():
     from app.models.pir import PirRevision
     return PirRevision
 
-# Migracion 207 (Ask-the-Data con memoria): definida ANTES de TIPOS, como las anteriores.
-def _conversacion_ask():
-    from app.models.ai_chat import AskDataConversation
-    return AskDataConversation
-
 
 # Migracion 209 (chat del portal completo, docs/portal/CHAT_DEL_PORTAL.md):
 # definidas ANTES de TIPOS, como las anteriores.
@@ -358,18 +348,50 @@ def _cert_modelo(nombre: str):
     return _m
 
 
+# Migración 215 (motor analítico, docs/MOTOR_ANALITICO.md §7): definidas ANTES de TIPOS.
+def _analitica_modelo(nombre: str):
+    def _m():
+        from app.models import analitica
+        return getattr(analitica, nombre)
+    return _m
+
+
+def _ajuste():
+    from app.models.settings import AppSetting
+    return AppSetting
+
+
+# Migración 225 (auditorías, docs/AUDITORIAS.md §6): ANTES de TIPOS.
+def _auditorias_modelo(nombre: str):
+    def _m():
+        from app.models import auditorias
+        return getattr(auditorias, nombre)
+    return _m
+
+
+# Migración 224 (índice de conocimiento, F2 del gestor documental, docs/DOCUMENTOS.md §21): ANTES de TIPOS.
+def _conocimiento_modelo(nombre: str):
+    def _m():
+        from app.models import conocimiento
+        return getattr(conocimiento, nombre)
+    return _m
+
+
 TIPOS: dict[str, Tipo] = {
     # Sólo tickets cerrados, contando desde el cierre.
     "tickets": Tipo(_ticket, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                     ("id", "client_id", "project_id", "requester_user_id", "created_by_user_id")),
-    # Sólo documentos archivados, desde su último cambio.
-    "documents": Tipo(_documento, lambda M: func.coalesce(M.updated_at, M.created_at), lambda M: M.is_archived.is_(True),
-                      ("id", "client_id", "project_id", "created_by")),
+    # Sólo documentos archivados o en la papelera, desde que se tiraron o su último cambio.
+    # Gestor documental F1 (migración 222, docs/DOCUMENTOS.md §6): el bloqueo cubre la papelera y
+    # se puede poner por carpeta o por tipo documental. La purga de la papelera y la disposición
+    # al fin de la retención por tipo/carpeta (`app/services/documentos/`) lo consultan antes.
+    "documents": Tipo(_documento, lambda M: func.coalesce(M.eliminado_en, M.updated_at, M.created_at),
+                      lambda M: M.is_archived.is_(True) | M.eliminado_en.isnot(None),
+                      ("id", "client_id", "project_id", "created_by", "carpeta_id", "tipo_id")),
     "ai_conversations": Tipo(_conversacion, lambda M: func.coalesce(M.updated_at, M.created_at), None, ("id", "user_id")),
     "ai_usage_logs": Tipo(_uso_ia, lambda M: M.created_at, None, ("id", "user_id")),
     "notifications": Tipo(_aviso, lambda M: M.created_at, None, ("id", "user_id")),
     # Segunda auditoría 2026-11.
-    "connector_calls": Tipo(_llamada_conector, lambda M: M.created_at, None, ("id", "user_id", "producto")),
     "webhook_deliveries": Tipo(_entrega_webhook, lambda M: M.created_at, None, ("id", "webhook_id", "event")),
     # Desde el envío; si no llegó a enviarse, desde que se encoló.
     "email_logs": Tipo(_correo, lambda M: func.coalesce(M.sent_at, M.created_at), None,
@@ -486,11 +508,8 @@ TIPOS: dict[str, Tipo] = {
     # la ultima vez que se pregunto, solo los cerrados.
     "sd_kb_gaps": Tipo(_hueco_de_conocimiento, lambda M: M.last_asked_at,
                        lambda M: M.status.in_(("answered", "dismissed")), ("id", "article_id", "owner_id", "task_id")),
-    # Migracion 207: conversaciones de Ask-the-Data (preguntas y consultas de una
-    # persona; sin filas de resultado). Desde la ultima pregunta; sus preguntas se
-    # van en cascada. Se bloquean por conversacion o por persona.
-    "ask_data_conversations": Tipo(_conversacion_ask, lambda M: func.coalesce(M.updated_at, M.created_at), None,
-                                   ("id", "user_id")),
+    # (Migracion 207: `ask_data_conversations` se retiro en la F4 del motor analitico; la
+    # migracion 218 pasa sus politicas y bloqueos a `analitica_conversaciones`.)
     # Migracion 202: «Mi cuaderno». Notas personales: la retención solo alcanza lo
     # que está en la papelera (desde que se tiró); el bloqueo legal por persona
     # (`owner_id`), cuaderno o página impide borrarlo venga de donde venga
@@ -571,6 +590,45 @@ TIPOS: dict[str, Tipo] = {
                                                                                 M.created_at),
                            lambda M: M.activo.is_(False), ("id", "entidad_id", "email")),
     "cert_accesos_registro": Tipo(_cert_modelo("CertAccesoRegistro"), lambda M: M.en, None, ("id", "acceso_id")),
+    # Migracion 215 (motor analitico): conversaciones (desde la ultima pregunta; sus preguntas y
+    # recibos en cascada), preguntas sueltas o de Nexus, MCP e informes (con su recibo en cascada;
+    # desde que se hicieron) y valoraciones. Se bloquean por persona, conversacion, pregunta o
+    # metrica. La capa semantica y las metricas son configuracion: no se retienen.
+    "analitica_conversaciones": Tipo(_analitica_modelo("AnaliticaConversacion"),
+                                     lambda M: func.coalesce(M.updated_at, M.created_at), None, ("id", "user_id")),
+    "analitica_preguntas": Tipo(_analitica_modelo("AnaliticaPregunta"), lambda M: M.created_at, None,
+                                ("id", "user_id", "conversacion_id", "metrica_clave")),
+    "analitica_valoraciones": Tipo(_analitica_modelo("AnaliticaValoracion"), lambda M: M.created_at, None,
+                                   ("id", "user_id", "pregunta_id")),
+    # 30-11-2026 (F5b del motor analitico, docs/MOTOR_ANALITICO.md §17.6): las instantaneas de datos ETL
+    # que viven en ajustes (`bi.versioning.data.*`, copias inmutables del versionado de datasets) y los
+    # datos de conectores que dejaron de sincronizarse (`bi.etl.sync_data.*`), desde su ultima escritura.
+    # Pueden llevar datos personales de la fuente. Se bloquean por fila o por clave.
+    "bi_instantaneas_de_datos": Tipo(_ajuste, lambda M: M.updated_at,
+                                     lambda M: M.key.like("bi.versioning.data.%") | M.key.like("bi.etl.sync_data.%"),
+                                     ("id", "key")),
+    # Migracion 224 (indice de conocimiento): los fragmentos vigentes viven con su documento (se
+    # rehacen al reindexar); se retienen los RETIRADOS, que se quedaron por un bloqueo legal al
+    # sustituirse, desde que se retiraron. Se bloquean por fragmento, fuente (documento) o version:
+    # entonces el reindexado los retira sin borrarlos. Preguntas con cita: desde que se hicieron,
+    # por pregunta, persona o canal.
+    "conocimiento_fragmentos": Tipo(_conocimiento_modelo("ConocimientoFragmento"), lambda M: M.retirado_en,
+                                    lambda M: M.retirado_en.isnot(None), ("id", "fuente_id", "version_id")),
+    "conocimiento_preguntas": Tipo(_conocimiento_modelo("ConocimientoPregunta"), lambda M: M.created_at, None,
+                                   ("id", "user_id", "canal")),
+    # Migracion 225 (auditorias): auditorias del modulo cerradas o anuladas (con respuestas,
+    # evidencias, hallazgos y acciones en cascada; desde el cierre). Las nacidas en Certificaciones
+    # siguen en `cert_auditorias` (mismo registro, sin contarlas dos veces). Evidencias (fotos,
+    # firmas, ubicacion: dato personal; desde que se tomaron) y lo que consultan los externos.
+    # Se bloquean por auditoria, tipo, ambito, persona o documento.
+    "auditorias": Tipo(_auditorias_modelo("AudAuditoria"), lambda M: func.coalesce(M.cerrada_en, M.created_at),
+                       lambda M: (M.origen == "auditorias") & M.estado.in_(("cerrada", "anulada")),
+                       ("id", "tipo", "ambito_id", "auditor_usuario_id", "auditor_externo_id", "auditado_id",
+                        "responsable_id")),
+    "auditoria_evidencias": Tipo(_auditorias_modelo("AudEvidencia"), lambda M: M.created_at, None,
+                                 ("id", "auditoria_id", "hallazgo_id", "document_id", "subida_por", "tipo")),
+    "auditoria_accesos_registro": Tipo(_auditorias_modelo("AudAccesoRegistro"), lambda M: M.en,
+                                       lambda M: M.origen == "auditorias", ("id", "acceso_id")),
 }
 
 
@@ -604,9 +662,18 @@ def _condicion_bloqueada(clave: str, M, bloqueos: list):
     tipo = TIPOS[clave]
     # COALESCE: con un campo vacío (NULL) la comparación da NULL, y su negación
     # también; sin él, «no bloqueado» excluía todo lo que no tenía ese campo.
-    partes = [func.coalesce(getattr(M, b.field) == b.value, false()) for b in bloqueos
+    partes = [func.coalesce(_campo_igual(clave, M, b.field, b.value), false()) for b in bloqueos
               if b.entity in ("*", clave) and b.field in tipo.campos]
     return or_(*partes) if partes else false()
+
+
+def _campo_igual(clave: str, M, campo: str, valor):
+    """`M.<campo> == valor`; en documentos, el proyecto y el cliente son enlaces (D13; F5,
+    docs/DOCUMENTOS.md §27.6: ya no hay atributo `project_id`/`client_id` en `Document`)."""
+    if clave == "documents" and campo in ("project_id", "client_id"):
+        from app.services.documentos.enlaces import de_la_ficha
+        return de_la_ficha("project" if campo == "project_id" else "client", valor)
+    return getattr(M, campo) == valor
 
 
 def _bloqueo_de(clave: str, objeto, bloqueos: list):
@@ -614,6 +681,12 @@ def _bloqueo_de(clave: str, objeto, bloqueos: list):
     for b in bloqueos:
         if b.entity in ("*", clave) and b.field in tipo.campos and str(getattr(objeto, b.field, None)) == b.value:
             return b
+        if clave == "documents" and b.entity in ("*", clave) and b.field in ("project_id", "client_id"):
+            # Gestor documental F4 (D13): el proyecto o cliente de un documento son sus enlaces; un
+            # bloqueo por cualquiera de ellos lo retiene (no solo el primero).
+            entidad = "project" if b.field == "project_id" else "client"
+            if any(e.entidad == entidad and e.entidad_id == b.value for e in (getattr(objeto, "enlaces", None) or [])):
+                return b
     return None
 
 
@@ -633,5 +706,24 @@ def comprobar_borrados(session) -> None:
         if org not in por_org:
             por_org[org] = bloqueos_activos(session, org)
         b = _bloqueo_de(clave, obj, por_org[org])
+        if b is None and clave == "documents":
+            b = _bloqueo_por_rama(session, obj, por_org[org])
         if b is not None:
             raise BloqueoLegalActivo(b.case_reference)
+
+
+def _bloqueo_por_rama(session, doc, bloqueos):
+    """Gestor documental F1: un bloqueo por `carpeta_id` retiene también las subcarpetas.
+
+    Lo mismo que `app/services/documentos/papelera.bloqueo_de`, aquí para el borrado venga de
+    donde venga (también la política general de retención de `documents`).
+    """
+    por_carpeta = [b for b in bloqueos if b.entity in ("*", "documents") and b.field == "carpeta_id"]
+    carpeta_id = getattr(doc, "carpeta_id", None)
+    if not por_carpeta or not carpeta_id:
+        return None
+    from app.models.documents import DocumentoCarpeta
+    with session.no_autoflush:
+        carpeta = session.get(DocumentoCarpeta, carpeta_id)
+    ruta = getattr(carpeta, "ruta", "") or ""
+    return next((b for b in por_carpeta if f"/{b.value}/" in ruta), None)

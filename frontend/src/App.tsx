@@ -20,6 +20,7 @@ import {
 } from './components/ui/Skeletons'
 import './App.estilos.css'
 import { guardarDestinoTrasLogin, tomarDestinoTrasLogin } from './utils/destinoTrasLogin'
+import { DATA_EXPLORER_RETIRADO, REDIRECCIONES_D7, REPORT_BUILDER_RETIRADO } from './pages/analitica/rutas'
 
 // ── Lazy page imports (code-splitting) ────────────────────────────────────────
 const LoginPage              = lazy(() => import('./pages/LoginPage'))
@@ -103,6 +104,9 @@ const CuadernoPage           = lazy(() => import('./pages/CuadernoPage'))
 const PirPage                = lazy(() => import('./pages/PirPage'))
 // Certificaciones (migración 212, docs/CERTIFICACIONES.md) y la vista pública del auditor externo.
 const CertificacionesPage    = lazy(() => import('./pages/CertificacionesPage'))
+// Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): formularios (constructor, versiones, biblioteca, bancos).
+// Solo por ruta hasta F2, que añade el menú «Auditorías» (D1).
+const FormulariosPage        = lazy(() => import('./pages/auditorias/FormulariosPage'))
 const AuditorPublicoPage     = lazy(() => import('./pages/AuditorPublicoPage'))
 const PlanificacionDeRecursosPage = lazy(() => import('./pages/PlanificacionDeRecursosPage'))
 const GitPage                = lazy(() => import('./pages/GitPage'))
@@ -121,8 +125,10 @@ const UATPage                = lazy(() => import('./pages/UATPage'))
 const IntakeFormPage         = lazy(() => import('./pages/IntakeFormPage'))
 const BIPage                 = lazy(() => import('./pages/BIPage'))
 const BIProjectDetailPage    = lazy(() => import('./pages/BIProjectDetailPage'))
-const DataExplorerPage       = lazy(() => import('./pages/DataExplorerPage'))
-const PreguntarALaEmpresaPage = lazy(() => import('./pages/PreguntarALaEmpresaPage'))
+// Motor analítico, F3 (29-11-2026; docs/MOTOR_ANALITICO.md §12): preguntar, métricas y capa semántica.
+const PreguntarPage          = lazy(() => import('./pages/analitica/PreguntarPage'))
+const MetricasPage           = lazy(() => import('./pages/analitica/MetricasPage'))
+const CatalogoSemanticoPage  = lazy(() => import('./pages/analitica/CatalogoSemanticoPage'))
 const LeccionesPage = lazy(() => import('./pages/LeccionesPage'))
 const PredictionsPage        = lazy(() => import('./pages/PredictionsPage'))
 const DataPlatformPage       = lazy(() => import('./pages/DataPlatformPage'))
@@ -146,8 +152,9 @@ const CallPage               = lazy(() => import('./pages/CallPage'))
 // a crash in one section never derails the rest of the app.
 const SafeBIPage              = withRouteBoundary(BIPage, 'BI')
 const SafeBIProjectDetail     = withRouteBoundary(BIProjectDetailPage, 'BI')
-const SafeDataExplorer        = withRouteBoundary(DataExplorerPage, 'BI')
-const SafePreguntarALaEmpresa = withRouteBoundary(PreguntarALaEmpresaPage, 'BI')
+const SafePreguntar           = withRouteBoundary(PreguntarPage, 'BI')
+const SafeMetricas            = withRouteBoundary(MetricasPage, 'BI')
+const SafeCatalogoSemantico   = withRouteBoundary(CatalogoSemanticoPage, 'BI')
 const SafePredictions         = withRouteBoundary(PredictionsPage, 'BI')
 const SafeDataPlatform        = withRouteBoundary(DataPlatformPage, 'BI')
 const SafeDataGovernance      = withRouteBoundary(DataGovernancePage, 'BI')
@@ -180,8 +187,8 @@ const TABLE_ROUTES = new Set([
 ])
 const FINANCE_ROUTES = new Set([
   '/profitability','/revenue','/budgets','/pipeline','/evm','/portfolio','/portfolio/intake',
-  '/scenarios','/nps','/report-builder','/milestone-billing',
-  '/data-explorer','/ask-company','/predictions','/data-platform','/data-governance',
+  '/scenarios','/nps','/informes','/milestone-billing',
+  '/data-explorer','/predictions','/data-platform','/data-governance',
 ])
 
 function SmartPageLoader() {
@@ -309,8 +316,9 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
 
 // ── Redirects para rutas /bi/* legacy ─────────────────────────────────────
 const BI_LEGACY_TARGETS: Record<string, string> = {
-  explore:        '/data-explorer',
-  analytics:      '/data-explorer',
+  // F5 (29-11-2026): el explorador se retiró; lo que hacía está en `/preguntar` (D7).
+  explore:        '/preguntar',
+  analytics:      '/preguntar',
   intelligence:   '/predictions',
   data:           '/data-platform',
   'data-sources': '/data-platform',
@@ -557,11 +565,16 @@ function AppRoutes() {
       <Route path="/notebook" element={<ProtectedRoute><Layout><CuadernoPage /></Layout></ProtectedRoute>} />
       <Route path="/pir" element={<ProtectedRoute><Layout><PirPage /></Layout></ProtectedRoute>} />
       <Route path="/certificaciones" element={<ProtectedRoute><Layout><CertificacionesPage /></Layout></ProtectedRoute>} />
+      <Route path="/auditorias/formularios" element={<ProtectedRoute><Layout><FormulariosPage /></Layout></ProtectedRoute>} />
       <Route path="/resources/planning" element={<ProtectedRoute><Layout><PlanificacionDeRecursosPage /></Layout></ProtectedRoute>} />
       <Route path="/git" element={<ProtectedRoute><Layout><GitPage /></Layout></ProtectedRoute>} />
       <Route path="/sprint-charts" element={<ProtectedRoute><Layout><SprintChartsPage /></Layout></ProtectedRoute>} />
       <Route path="/esign" element={<ProtectedRoute><Layout><ESignPage /></Layout></ProtectedRoute>} />
-      <Route path="/report-builder" element={<ProtectedRoute><Layout><SafeReportBuilder /></Layout></ProtectedRoute>} />
+      {/* D4 (30-11-2026): el generador único de informes vive en /informes; /report-builder redirige UNA versión (pages/analitica/rutas.ts). */}
+      <Route path="/informes" element={<ProtectedRoute><Layout><SafeReportBuilder /></Layout></ProtectedRoute>} />
+      {REPORT_BUILDER_RETIRADO && (
+        <Route path="/report-builder" element={<ProtectedRoute><Navigate to={REDIRECCIONES_D7['/report-builder']} replace /></ProtectedRoute>} />
+      )}
       <Route path="/nps" element={<ProtectedRoute><Layout><NPSPage /></Layout></ProtectedRoute>} />
       <Route path="/automations" element={<ProtectedRoute><Layout><AutomationsPage /></Layout></ProtectedRoute>} />
 
@@ -602,8 +615,16 @@ function AppRoutes() {
       <Route path="/timer" element={<ProtectedRoute><Layout><TimerPage /></Layout></ProtectedRoute>} />
       <Route path="/gantt" element={<ProtectedRoute><Layout><SafeGantt /></Layout></ProtectedRoute>} />
       {/* Nuevas rutas top-level (sustituyen al antiguo /bi) */}
-      <Route path="/data-explorer"   element={<ProtectedRoute><Layout><SafeDataExplorer   /></Layout></ProtectedRoute>} />
-      <Route path="/ask-company"     element={<ProtectedRoute><Layout><SafePreguntarALaEmpresa /></Layout></ProtectedRoute>} />
+      {/* D7: /data-explorer redirige a /preguntar desde F5 (29-11-2026), UNA versión (pages/analitica/rutas.ts). */}
+      {DATA_EXPLORER_RETIRADO && (
+        <Route path="/data-explorer" element={<ProtectedRoute><Navigate to={REDIRECCIONES_D7['/data-explorer']} replace /></ProtectedRoute>} />
+      )}
+      {/* Motor analítico, F3 (29-11-2026): «Preguntar a los datos», «Métricas» y «Capa semántica». */}
+      <Route path="/preguntar"       element={<ProtectedRoute><Layout><SafePreguntar /></Layout></ProtectedRoute>} />
+      <Route path="/metricas"        element={<ProtectedRoute><Layout><SafeMetricas /></Layout></ProtectedRoute>} />
+      <Route path="/metricas/catalogo" element={<ProtectedRoute><Layout><SafeCatalogoSemantico /></Layout></ProtectedRoute>} />
+      {/* D7: la antigua pantalla externa (retirada en F0) va a la pantalla nativa del motor. */}
+      <Route path="/ask-company"     element={<Navigate to={REDIRECCIONES_D7['/ask-company']} replace />} />
       <Route path="/lessons"         element={<ProtectedRoute><Layout><LeccionesPage /></Layout></ProtectedRoute>} />
       <Route path="/predictions"     element={<ProtectedRoute><Layout><SafePredictions    /></Layout></ProtectedRoute>} />
       <Route path="/data-platform"   element={<ProtectedRoute>     <Layout><SafeDataPlatform   /></Layout></ProtectedRoute>} />

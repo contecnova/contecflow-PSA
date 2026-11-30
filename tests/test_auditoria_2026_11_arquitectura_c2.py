@@ -146,7 +146,7 @@ def test_36_descarga_se_sirve_igual_que_el_streamingresponse_de_antes():
     import asyncio
 
     from app.api.descargas import respuesta_de_descarga
-    from app.services.exportador_tabular import respuesta_tabular
+    from app.services.analitica.salida.exportar import respuesta_tabular
 
     r = respuesta_de_descarga(respuesta_tabular("csv", nombre="x", cabecera=["a"], filas=[[1]]))
     assert r.media_type == "text/csv"

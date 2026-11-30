@@ -78,7 +78,7 @@ export function OlvideMiContrasena({ onVolver }: { onVolver: () => void }) {
               placeholder={traducir('login_email_placeholder')} />
           </PortalField>
           {aviso && <PortalBanner tone="danger" title={aviso} />}
-          <PortalButton type="submit" icon={<Mail size={13} />} loading={enviando} disabled={!email.trim()}>
+          <PortalButton type="submit" icon={<Mail />} loading={enviando} disabled={!email.trim()}>
             {traducir('portal_recuperar.enviar')}
           </PortalButton>
         </>
@@ -192,7 +192,7 @@ function NuevaContrasena() {
           </PortalField>
           {aviso && <PortalBanner tone="danger" title={aviso} />}
           <div className="pcl-row-5">
-            <PortalButton type="submit" icon={<KeyRound size={13} />} loading={enviando} disabled={!form.nueva || !form.repetida}>
+            <PortalButton type="submit" icon={<KeyRound />} loading={enviando} disabled={!form.nueva || !form.repetida}>
               {traducir('portal_restablecer.guardar')}
             </PortalButton>
             <PortalButton variant="ghost" onClick={irAlAcceso}>{traducir('portal_restablecer.ir_al_acceso')}</PortalButton>

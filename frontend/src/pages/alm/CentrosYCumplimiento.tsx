@@ -7,7 +7,7 @@ import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { almExtApi } from '../../services/api'
-import { Button, Spinner, EmptyState, KpiCard, Input, IconButton } from '../../components/ui'
+import { Button, Spinner, EmptyState, KpiCard, Input, IconButton, StatusBadge } from '../../components/ui'
 import { Briefcase, Plus, Pencil, Trash2, CheckCircle2, XCircle, RefreshCw, ShieldAlert } from 'lucide-react'
 import { fmtCurrency, extractErr } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -44,10 +44,10 @@ export function CostCentersTab() {
   return (
     <div>
       <div className="u-row-end u-mb-16">
-        <Button onClick={() => { setEditing(null); setShowForm(true) }} icon={<Plus size={14} />}>{t('alm.cost_centers_new')}</Button>
+        <Button onClick={() => { setEditing(null); setShowForm(true) }} icon={<Plus />}>{t('alm.cost_centers_new')}</Button>
       </div>
       {showForm && (
-        <div className="alm-card alm-cc-form">
+        <div className="ds-card ds-card--plano alm-cc-form">
           <h4 className="alm-cc-form__title">{editing ? t('alm.cost_centers_edit') : t('alm.cost_centers_new')}</h4>
           <div className="alm-cc-form__grid">
             <Input label={<>{t('alm.cost_centers_label_code')}*</>} id={`${idCampo}-1`} value={form.code} onChange={s('code')} placeholder={t('alm.cost_centers_placeholder_code')} />
@@ -63,19 +63,19 @@ export function CostCentersTab() {
         </div>
       )}
       {isLoading ? <Spinner /> : centers.length === 0 ? (
-        <EmptyState svgIcon={<Briefcase size={36} />} title={t('alm.no_cost_centers')} description={t('alm.cost_centers_empty_desc')} />
+        <EmptyState svgIcon={<Briefcase />} title={t('alm.no_cost_centers')} description={t('alm.cost_centers_empty_desc')} />
       ) : (
         <div className="alm-cc-grid">
           {centers.map(c => (
-            <div key={c.id} className="alm-card alm-cc">
+            <div key={c.id} className="ds-card ds-card--plano alm-cc">
               <div className="alm-cc__head">
                 <div>
                   <span className="alm-cc__code">{c.code}</span>
                   <div className="alm-cc__name">{c.name}</div>
                 </div>
                 <div className="ui-acciones">
-                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_cost_center', { name: c.name })} onClick={() => openEdit(c)}><Pencil size={13} aria-hidden="true" /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_cost_center', { name: c.name })} onClick={() => { openConfirmGlobal({ message: t('alm.cost_centers_delete_confirm', { name: c.name }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 size={13} aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_cost_center', { name: c.name })} onClick={() => openEdit(c)}><Pencil aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_cost_center', { name: c.name })} onClick={() => { openConfirmGlobal({ message: t('alm.cost_centers_delete_confirm', { name: c.name }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                 </div>
               </div>
               {c.budget_annual && <div className="alm-cc__budget">{fmtCurrency(c.budget_annual)}{t('alm.ano')}</div>}
@@ -105,36 +105,36 @@ export function ComplianceTab() {
             {t('alm.compliance_intro')}
           </p>
         </div>
-        <Button onClick={() => refetch()} variant="secondary" icon={<RefreshCw size={14} />}>{t('common.refresh')}</Button>
+        <Button onClick={() => refetch()} variant="secondary" icon={<RefreshCw />}>{t('common.refresh')}</Button>
       </div>
 
       {isLoading ? <Spinner /> : (
         <>
           <div className="ds-grid-stats alm-compliance-stats">
-            <KpiCard icon={issues.length === 0 ? <CheckCircle2 size={16} /> : <XCircle size={16} />} label={t('alm.compliance_issues')} value={issues.length} warning={issues.length > 0} />
-            <KpiCard icon={<ShieldAlert size={16} />} label={t('alm.compliance_critical')} value={report?.critical || 0} danger={(report?.critical || 0) > 0} />
+            <KpiCard icon={issues.length === 0 ? <CheckCircle2 /> : <XCircle />} label={t('alm.compliance_issues')} value={issues.length} warning={issues.length > 0} />
+            <KpiCard icon={<ShieldAlert />} label={t('alm.compliance_critical')} value={report?.critical || 0} danger={(report?.critical || 0) > 0} />
           </div>
 
           {issues.length === 0 ? (
             <div className="ds-card">
-              <EmptyState icon={<CheckCircle2 size={28} />} title={t('alm.compliance_ok')} description={t('alm.compliance_ok_desc')} />
+              <EmptyState icon={<CheckCircle2 />} title={t('alm.compliance_ok')} description={t('alm.compliance_ok_desc')} />
             </div>
           ) : (
             <div className="u-stack-10">
               {issues.map((iss, idx) => (
-                <div key={idx} className={`alm-card alm-issue${iss.severity === 'critical' ? ' alm-issue--critical' : ''}`}>
+                <div key={idx} className={`ds-card ds-card--compacto alm-issue${iss.severity === 'critical' ? ' alm-issue--critical' : ''}`}>
                   <div className="u-row-between">
                     <div>
                       <div className="alm-issue__name">{iss.name}</div>
                       <div className="u-text2-sm">{t(`alm.compliance_issue_${iss.issue}`, iss.params ?? {})}</div>
                     </div>
                     <div className="u-row-center-8">
-                      <span className="alm-issue-pill">
+                      <StatusBadge kind="danger" caps={false}>
                         {t(`alm.compliance_code_${iss.issue}`, iss.issue)}
-                      </span>
-                      <span className={`alm-issue-pill ${iss.severity === 'critical' ? 'alm-issue-pill--critical' : 'alm-issue-pill--warning'}`}>
+                      </StatusBadge>
+                      <StatusBadge kind={iss.severity === 'critical' ? 'danger' : 'warning'}>
                         {iss.severity === 'critical' ? t('alm.compliance_severity_critical') : t('alm.compliance_severity_warning')}
-                      </span>
+                      </StatusBadge>
                     </div>
                   </div>
                 </div>

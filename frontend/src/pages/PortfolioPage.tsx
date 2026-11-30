@@ -12,7 +12,7 @@ import React, { useState } from 'react';
 import type { CSSProperties } from 'react';
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
-import { Buscador, useDialogo, Button, Card, EmptyState, Input, KpiCard, Modal, Select, Spinner, Pulsable, TablaSimple, Textarea, IconButton } from '../components/ui'
+import { Buscador, useDialogo, Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Pulsable, TablaSimple, Textarea, IconButton, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -132,12 +132,12 @@ function PortfolioModal({ initial, onClose, onSave }: { initial?: PortfolioItem 
           <DateInput label={t('portfolio_ui.fecha_fin')} id={`${idCampo}-fin`} value={form.end_date || ''} onChange={set('end_date')} />
         </div>
       </div>
-      <div className="pf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button icon={initial ? <Check size={14} /> : <Plus size={14} />} onClick={() => onSave(form)} disabled={!form.name}>
+        <Button icon={initial ? <Check /> : <Plus />} onClick={() => onSave(form)} disabled={!form.name}>
           {initial ? t('common.save') : t('portfolio_ui.crear_cartera')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   );
 }
@@ -178,12 +178,12 @@ function AddProjectModal({ portfolioId, existingIds, onClose, onAdded }: { portf
             </Pulsable>
           ))}
           {available.length === 0 && (
-            <EmptyState icon={<FolderSearch size={28} />} title={t('portfolio.sin_resultados')} />
+            <EmptyState icon={<FolderSearch />} title={t('portfolio.sin_resultados')} />
           )}
         </div>
-        <div className="pf-acciones-modal">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   );
@@ -222,7 +222,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
     <>
     <div className="pf-capa" role="presentation" onMouseDown={onClose}>
       <div className="pf-panel" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-dashboard-title" onMouseDown={e => e.stopPropagation()}>
-        {isLoading && <div className="pf-cargando"><Spinner label={t('portfolio_ui.cargando_panel')} /></div>}
+        {isLoading && <Cargando texto={t('portfolio_ui.cargando_panel')} />}
         {dash && <>
           {/* Header */}
           <div className="pf-panel-cabecera">
@@ -234,29 +234,29 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
             </div>
             <div className="u-row-center-8">
               <FiltroTipoDeCliente value={tipoCliente} onChange={setTipoCliente} />
-              <Button icon={<Plus size={14} />} onClick={() => setShowAddProject(true)}>
+              <Button icon={<Plus />} onClick={() => setShowAddProject(true)}>
                 {t('portfolio.anadir_proyecto')}
               </Button>
-              <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose}><X size={16} aria-hidden /></IconButton>
+              <IconButton variante="caja" ariaLabel={t('common.close')} onClick={onClose}><X aria-hidden /></IconButton>
             </div>
           </div>
 
           {/* KPIs */}
           <div className="ds-grid-stats">
-            <KpiCard icon={<DollarSign size={16} />} label={t('portfolio_ui.presupuesto_total')} value={fmtMoneda(dash.budget_envelope, { decimales: 0 })}
+            <KpiCard icon={<DollarSign />} label={t('portfolio_ui.presupuesto_total')} value={fmtMoneda(dash.budget_envelope, { decimales: 0 })}
               sub={t('portfolio_ui.gastado_importe', { importe: fmtMoneda(dash.budget_spent, { decimales: 0 }) })} danger={dash.budget_pct > 100} />
-            <KpiCard icon={<BarChart2 size={16} />} label={t('portfolio_ui.pct_gastado')} value={`${dash.budget_pct}%`}
+            <KpiCard icon={<BarChart2 />} label={t('portfolio_ui.pct_gastado')} value={`${dash.budget_pct}%`}
               sub={tono('presupuesto', dash.budget_pct) === 'success' ? t('portfolio_ui.dentro_presupuesto') : t('portfolio_ui.cerca_limite')}
               danger={tono('presupuesto', dash.budget_pct) === 'danger'} warning={tono('presupuesto', dash.budget_pct) === 'warning'} />
-            <KpiCard icon={<AlertTriangle size={16} />} label={t('portfolio_ui.rag_red')} value={dash.health_counts.red || 0}
+            <KpiCard icon={<AlertTriangle />} label={t('portfolio_ui.rag_red')} value={dash.health_counts.red || 0}
               sub={t('portfolio_ui.n_en_atencion', { n: dash.health_counts.yellow || 0 })} danger={(dash.health_counts.red || 0) > 0} />
-            <KpiCard icon={<CheckCircle size={16} />} label={t('portfolio_ui.rag_green')} value={dash.health_counts.green || 0}
+            <KpiCard icon={<CheckCircle />} label={t('portfolio_ui.rag_green')} value={dash.health_counts.green || 0}
               sub={t('portfolio_ui.n_total', { n: dash.project_count })} />
           </div>
 
           {/* Projects table */}
           {dash.projects.length === 0 ? (
-            <EmptyState icon={<Briefcase size={28} />} title={t('portfolio.no_projects')}
+            <EmptyState icon={<Briefcase />} title={t('portfolio.no_projects')}
               description={t('portfolio_ui.sin_proyectos_desc')} />
           ) : (
           <Card className="pf-tabla-card">
@@ -308,14 +308,14 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                         <td className="pf-td">
                           {nextMs ? (
                             <span className="pf-hito">
-                              <Calendar size={11} aria-hidden />
+                              <Calendar size={12} aria-hidden />
                               {nextMs.title} · {fmtDate(nextMs.due_date)}
-                              {nextMs.is_completed && <Check size={11} className="pf-icono-ok" aria-hidden />}
+                              {nextMs.is_completed && <Check size={12} className="pf-icono-ok" aria-hidden />}
                             </span>
                           ) : <span className="u-text3-xs">—</span>}
                         </td>
                         <td className="pf-td">
-                          <IconButton variante="caja" tono="peligro" ariaLabel={t('portfolio_ui.quitar')} title={t('portfolio_ui.quitar')} onClick={ev => { ev.stopPropagation(); openConfirmGlobal({message:t('portfolio_ui.quitar_confirm'),onConfirm:()=>removeProject(p.project_id),danger:true}) }}><X size={13} aria-hidden /></IconButton>
+                          <IconButton variante="caja" tono="peligro" ariaLabel={t('portfolio_ui.quitar')} title={t('portfolio_ui.quitar')} onClick={ev => { ev.stopPropagation(); openConfirmGlobal({message:t('portfolio_ui.quitar_confirm'),onConfirm:()=>removeProject(p.project_id),danger:true}) }}><X aria-hidden /></IconButton>
                         </td>
                       </tr>
                       {isExpanded && (
@@ -394,11 +394,11 @@ export default function PortfolioPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Briefcase size={18} />}
+        icon={<Briefcase />}
         title={t('nav.portfolio')}
         subtitle={t('portfolio.subtitle')}
         actions={
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>
             {t('portfolio.new_portfolio')}
           </Button>
         }
@@ -406,9 +406,9 @@ export default function PortfolioPage() {
 
       {/* Portfolio cards */}
       {isLoading ? (
-        <div className="pf-cargando"><Spinner label={t('common.loading')} /></div>
+        <Cargando texto={t('common.loading')} />
       ) : portfolios.length === 0 ? (
-        <EmptyState icon={<Briefcase size={28} />} title={t('portfolio.sin_carteras')}
+        <EmptyState icon={<Briefcase />} title={t('portfolio.sin_carteras')}
           description={t('portfolio.crea_tu_primera_cartera_para_agrupar_proyectos')}
           ctaLabel={t('portfolio.new_portfolio')} onCta={() => setShowCreate(true)} />
       ) : (
@@ -445,15 +445,15 @@ export default function PortfolioPage() {
 
               <div className="pf-tarjeta__pie">
                 <div className="u-row-center-6">
-                  <Button variant="ghost" size="sm" icon={<Pencil size={13} />} onClick={ev => { ev.stopPropagation(); setEditing(p); }}>
+                  <Button variant="ghost" size="sm" icon={<Pencil />} onClick={ev => { ev.stopPropagation(); setEditing(p); }}>
                     {t('common.edit')}
                   </Button>
-                  <Button variant="ghost" size="sm" icon={<Trash2 size={13} />} onClick={ev => { ev.stopPropagation(); openConfirmGlobal({message:t('portfolio_ui.eliminar_confirm', { nombre: p.name }),onConfirm:()=>deletePortfolio(p.id),danger:true}) }}>
+                  <Button variant="ghost" size="sm" icon={<Trash2 />} onClick={ev => { ev.stopPropagation(); openConfirmGlobal({message:t('portfolio_ui.eliminar_confirm', { nombre: p.name }),onConfirm:()=>deletePortfolio(p.id),danger:true}) }}>
                     {t('common.delete')}
                   </Button>
                 </div>
                 <span className="pf-ver-panel">
-                  {t('portfolio_ui.ver_panel')} <ChevronRight size={13} aria-hidden />
+                  {t('portfolio_ui.ver_panel')} <ChevronRight size={14} aria-hidden />
                 </span>
               </div>
             </div>

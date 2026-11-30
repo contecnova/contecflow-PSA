@@ -38,7 +38,7 @@ function GanttWithDeps({ epics, deps }: { epics: EpicItem[]; deps: EpicDependenc
   const t = useAppT()
   const dates = epics.flatMap((e) => [e.start_date, e.end_date].filter((v): v is string => Boolean(v)))
   if (!dates.length) return (
-    <EmptyState icon={<CalendarRange size={28} />} title={t('epicgantt.asigna_fechas_de_inicio_y_fin_a')} />
+    <EmptyState icon={<CalendarRange />} title={t('epicgantt.asigna_fechas_de_inicio_y_fin_a')} />
   )
 
   const minDate   = new Date(Math.min(...dates.map((d) => new Date(d).getTime())))
@@ -234,9 +234,9 @@ export default function EpicGanttPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<BarChart2 size={18} />} title={t('nav.epic_gantt')} subtitle={t('epics.subtitle')}
+      <PageHeader icon={<BarChart2 />} title={t('nav.epic_gantt')} subtitle={t('epics.subtitle')}
         actions={project && epics.length > 0 ? (
-          <Button icon={<Plus size={14} />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>
         ) : undefined} showListExport={false} />
 
       <SelectorDeContexto>
@@ -246,20 +246,20 @@ export default function EpicGanttPage(): JSX.Element {
         </Select>
       </SelectorDeContexto>
 
-      {!project && <EmptyState icon={<FolderKanban size={28} />} title={t('epicgantt.selecciona_un_proyecto_2')} description={t('pagina_egantt.elige_un_proyecto_para_ver_el')} />}
+      {!project && <EmptyState icon={<FolderKanban />} title={t('epicgantt.selecciona_un_proyecto_2')} description={t('pagina_egantt.elige_un_proyecto_para_ver_el')} />}
       {project && isLoading && <Spinner />}
 
       {project && errorDeCarga && <EstadoDeError error={errorDeCarga} onReintentar={() => { void refetchRoadmap(); void refetchDeps() }} />}
 
       {project && !isLoading && !errorDeCarga && epics.length === 0 && (
-        <EmptyState icon={<Target size={28} />} title={t('epicgantt.sin_epicas')}
+        <EmptyState icon={<Target />} title={t('epicgantt.sin_epicas')}
           description={<>{t('epicgantt.crea_epicas_con_fechas_en_la_seccion')} <strong>{t('epicgantt.epicas')}</strong> {t('epicgantt.para_verlas_en_el_gantt_con_dependencias')}</>} />
       )}
 
       {project && !isLoading && epics.length > 0 && (
         <div>
           {/* Gantt visual */}
-          <div className="epic-gantt-page-e15">
+          <div className="ds-card epic-gantt-page-e15">
             <div className="egantt-box-8">
               {t('epicgantt.roadmap_con_dependencias')} {projects.find(p => p.id === project)?.name}
             </div>
@@ -267,21 +267,21 @@ export default function EpicGanttPage(): JSX.Element {
           </div>
 
           {/* Lista de dependencias */}
-          <div className="epic-gantt-page-e12">
+          <div className="ds-card epic-gantt-page-e12">
             <div className="u-row-between-mb16">
               <div className="u-md-600">
                 {t('pagina_egantt.dependencias')}{epicDeps.length})
               </div>
             </div>
             {epicDeps.length === 0 ? (
-              <EmptyState icon={<GitMerge size={28} />} title={t('epicgantt.sin_dependencias_entre_epicas_las_dependencias_aparecen')}
-                action={<Button icon={<Plus size={14} />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>} />
+              <EmptyState icon={<GitMerge />} title={t('epicgantt.sin_dependencias_entre_epicas_las_dependencias_aparecen')}
+                action={<Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>} />
             ) : (
               <div className="u-stack-8">
                 {epicDeps.map(dep => {
                   const dt = DEP_TYPES.find(d => d.value === dep.dep_type)
                   return (
-                    <div key={dep.id} className="egantt-row-6">
+                    <div key={dep.id} className="ds-card ds-card--compacto egantt-row-6">
                       <span className="egantt-label-3 epic-gantt-page-e6" style={{ '--epic-gantt-page-background': alpha(dt?.color, '30'), '--epic-gantt-page-color': dt?.color } as CSSProperties}>
                         {dt?.symbol}
                       </span>
@@ -293,7 +293,7 @@ export default function EpicGanttPage(): JSX.Element {
                         {dep.lag_days > 0 && <span className="egantt-label-8">+{dep.lag_days}d</span>}
                       </div>
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_egantt.eliminar_dependencia')}
-                        onClick={() => { openConfirmGlobal({ message: t('pagina_egantt.eliminar_dependencia'), onConfirm: () => deleteDep(dep.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+                        onClick={() => { openConfirmGlobal({ message: t('pagina_egantt.eliminar_dependencia'), onConfirm: () => deleteDep(dep.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
                     </div>
                   )
                 })}
@@ -301,7 +301,7 @@ export default function EpicGanttPage(): JSX.Element {
             )}
 
             {/* Leyenda tipos */}
-            <div className="egantt-row-7">
+            <div className="ds-card ds-card--compacto egantt-row-7">
               {DEP_TYPES.map(dt => (
                 <div key={dt.value} className="egantt-row-8">
                   <span className="egantt-label-9 epic-gantt-page-e6" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>

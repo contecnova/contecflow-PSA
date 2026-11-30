@@ -13,7 +13,7 @@ import zipfile
 
 import pytest
 
-from app.services.exportador_tabular import FORMATOS, respuesta_tabular
+from app.services.analitica.salida.exportar import FORMATOS, respuesta_tabular
 from app.core.errores import ErrorDeDominio
 
 

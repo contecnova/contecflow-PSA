@@ -34,109 +34,26 @@ def test_phase2_anomalies_endpoint(client, admin_token):
 
 
 def test_phase2_reports_and_delivery_endpoints(client, admin_token):
-    presets = client.get("/api/v1/bi/intelligence/reports/presets", headers=auth(admin_token))
-    assert presets.status_code == 200
-    items = presets.json().get("items", [])
-    assert len(items) >= 1
-
-    preview = client.post(
-        "/api/v1/bi/intelligence/reports/preview",
-        json={"preset_id": items[0]["id"], "limit": 5},
-        headers=auth(admin_token),
-    )
-    assert preview.status_code == 200
-    assert "rows" in preview.json()["data"]
+    """24-11-2026: los presets de «Report Builder avanzado» son informes del generador único."""
+    for metodo, ruta in (("get", "/api/v1/bi/intelligence/reports/presets"),
+                         ("post", "/api/v1/bi/intelligence/reports/preview")):
+        assert getattr(client, metodo)(ruta, headers=auth(admin_token)).status_code in (404, 405), ruta
 
     delivery = client.get("/api/v1/bi/intelligence/delivery/overview", headers=auth(admin_token))
     assert delivery.status_code == 200
     assert "active" in delivery.json()["data"]
 
 
-
-
-
-def test_phase2_visual_query_builder_schema_and_preview(client, admin_token):
-    schema = client.get("/api/v1/bi/intelligence/query-builder/schema", headers=auth(admin_token))
-    assert schema.status_code == 200
-    payload = schema.json()["data"]
-    assert "entities" in payload
-    assert "operators" in payload
-    assert "groups" in payload
-    assert "projects" in payload["entities"]
-
-    preview = client.post(
-        "/api/v1/bi/intelligence/query-builder/preview",
-        json={
-            "entity": "projects",
-            "columns": ["code", "name", "status"],
-            "filters": [{"column": "status", "operator": "contains", "value": "active"}],
-            "sort": {"column": "name", "direction": "asc"},
-            "limit": 25,
-        },
-        headers=auth(admin_token),
-    )
-    assert preview.status_code == 200
-    data = preview.json()["data"]
-    assert data["entity"] == "projects"
-    assert data["columns"] == ["code", "name", "status"]
-    assert "rows" in data
-
-
-def test_phase2_visual_query_builder_preview_rejects_unknown_entity(client, admin_token):
-    res = client.post(
-        "/api/v1/bi/intelligence/query-builder/preview",
-        json={"entity": "unknown_entity", "columns": ["foo"], "filters": [], "limit": 10},
-        headers=auth(admin_token),
-    )
-    assert res.status_code == 404
-
-
-def test_phase2_visual_query_builder_templates_crud(client, admin_token):
-    create = client.post(
-        "/api/v1/bi/intelligence/query-builder/templates",
-        json={
-            "name": "Proyectos activos",
-            "query": {
-                "entity": "projects",
-                "columns": ["code", "name", "status"],
-                "filters": [{"column": "status", "operator": "contains", "value": "active"}],
-                "sort": {"column": "name", "direction": "asc"},
-                "limit": 100,
-            },
-        },
-        headers=auth(admin_token),
-    )
-    assert create.status_code == 200
-    item = create.json()["data"]["item"]
-    assert item["name"] == "Proyectos activos"
-    template_id = item["id"]
-
-    listed = client.get(
-        "/api/v1/bi/intelligence/query-builder/templates",
-        headers=auth(admin_token),
-    )
-    assert listed.status_code == 200
-    data = listed.json()
-    assert data["meta"]["total"] >= 1
-    assert any(t["id"] == template_id for t in data["items"])
-
-    deleted = client.delete(
-        f"/api/v1/bi/intelligence/query-builder/templates/{template_id}",
-        headers=auth(admin_token),
-    )
-    assert deleted.status_code == 200
-
-
-def test_phase2_visual_query_builder_templates_delete_unknown_returns_404(client, admin_token):
-    res = client.delete(
-        "/api/v1/bi/intelligence/query-builder/templates/999999",
-        headers=auth(admin_token),
-    )
-    assert res.status_code == 404
+def test_el_constructor_visual_de_consultas_se_retiro_en_la_f4(client, admin_token):
+    """F4 del motor analítico (29-11-2026): lo sustituye `/analitica/metricas/{clave}/consultar`."""
+    for metodo, ruta in (("get", "/api/v1/bi/intelligence/query-builder/schema"),
+                         ("post", "/api/v1/bi/intelligence/query-builder/preview"),
+                         ("get", "/api/v1/bi/intelligence/query-builder/templates"),
+                         ("get", "/api/v1/bi/query-builder/schema")):
+        assert getattr(client, metodo)(ruta, headers=auth(admin_token)).status_code in (404, 405), ruta
 
 
 def test_bi_delivery_send_only_on_change_and_diff(client, admin_token, monkeypatch):
-    import app.services.bi_report_builder_v2_service as rbv2
     import app.services.bi_report_delivery_service as delivery_svc
 
     report_state = {
@@ -146,16 +63,16 @@ def test_bi_delivery_send_only_on_change_and_diff(client, admin_token, monkeypat
 
     send_calls = {"email": 0}
 
-    def _fake_preview_preset(db, organization_id, preset_id, limit=5000):
-        _ = (db, organization_id, preset_id, limit)
-        return {"columns": report_state["columns"], "rows": report_state["rows"]}
+    def _fake_generar_informe(db, organization_id, clave, errores):
+        _ = (db, organization_id, clave, errores)
+        return report_state["columns"], report_state["rows"]
 
     def _fake_send_email(recipients, subject, body_html, attachment_bytes=None, attachment_filename=None):
         _ = (recipients, subject, body_html, attachment_bytes, attachment_filename)
         send_calls["email"] += 1
         return True
 
-    monkeypatch.setattr(rbv2, "preview_preset", _fake_preview_preset)
+    monkeypatch.setattr(delivery_svc, "_generar_informe", _fake_generar_informe)
     monkeypatch.setattr(delivery_svc, "_send_email", _fake_send_email)
 
     create = client.post(

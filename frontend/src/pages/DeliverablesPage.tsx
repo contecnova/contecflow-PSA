@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { deliverablesApi } from '../services/api'
 import { useListaDeProyectos, useListaDeUsuarios } from '../hooks/useListas'
 import type { Entregable } from '../services/api/tipos-alm'
-import { Button, Modal, Spinner, EmptyState, KpiCard, IconButton, useSort, SortableTH, Tabs, Pulsable, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, KpiCard, IconButton, useSort, SortableTH, Tabs, Pulsable, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, Building2, CalendarDays, Check, CheckCircle2, ChevronDown, ClipboardList, Eye, FolderKanban, Globe, MessageSquare, Package, Pencil, Plus, RefreshCw, Send, Trash2, User, XCircle } from 'lucide-react'
@@ -104,7 +104,7 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
   })
 
   return (
-    <Modal open title={isEdit ? t('deliverables.editar_entregable') : t('deliverables.nuevo_entregable')} onClose={onClose} width={560}>
+    <Modal open title={isEdit ? t('deliverables.editar_entregable') : t('deliverables.nuevo_entregable')} onClose={onClose}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('deliverables.nombre_obligatorio')} id={`${idCampo}-a139`} value={form.name} onChange={set('name')} placeholder={t('deliverables.nombre_del_entregable')} />{msg('name')}
@@ -130,12 +130,12 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
         <div className="u-col-full">
           <Textarea label={t('deliverables.criterios_de_aceptacion')} id={`${idCampo}-4`} value={form.acceptance_criteria} onChange={set('acceptance_criteria')} rows={2} placeholder={t('deliverables.criterios_de_aceptacion')} />{msg('acceptance_criteria')}
         </div>
-        <div className="dlv-form-footer">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('deliverables.cancelar')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name} loading={isPending}>
             {isPending ? t('deliverables.guardando') : isEdit ? t('deliverables.guardar') : t('deliverables.crear_entregable')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -192,9 +192,9 @@ export default function DeliverablesPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<Package size={18} />} title={t('nav.deliverables')} subtitle={t('deliverables.subtitle')}
+      <PageHeader icon={<Package />} title={t('nav.deliverables')} subtitle={t('deliverables.subtitle')}
         actions={tab === 'project' && selectedProject && puede('proyectos.gestionar')
-          ? <Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('deliverables.new_deliverable')}</Button>
+          ? <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('deliverables.new_deliverable')}</Button>
           : undefined} />
 
       <Tabs
@@ -218,25 +218,25 @@ export default function DeliverablesPage(): JSX.Element {
 
           {selectedProject && (summary?.total ?? 0) > 0 && (
             <div className="ds-grid-stats dlv-kpis">
-              <KpiCard icon={<Package size={16} />} label={t('deliverables.kpi_total')} value={fmtNumber(summary.total, 0)} />
-              <KpiCard icon={<CheckCircle2 size={16} />} label={t('deliverables.kpi_aceptados')} value={fmtNumber(summary.accepted, 0)} />
-              <KpiCard icon={<Send size={16} />} label={t('deliverables.kpi_entregados')} value={fmtNumber(summary.delivered, 0)} />
-              <KpiCard icon={<AlertTriangle size={16} />} label={t('deliverables.kpi_en_retraso')} value={fmtNumber(summary.overdue, 0)} danger={(summary.overdue ?? 0) > 0} />
+              <KpiCard icon={<Package />} label={t('deliverables.kpi_total')} value={fmtNumber(summary.total, 0)} />
+              <KpiCard icon={<CheckCircle2 />} label={t('deliverables.kpi_aceptados')} value={fmtNumber(summary.accepted, 0)} />
+              <KpiCard icon={<Send />} label={t('deliverables.kpi_entregados')} value={fmtNumber(summary.delivered, 0)} />
+              <KpiCard icon={<AlertTriangle />} label={t('deliverables.kpi_en_retraso')} value={fmtNumber(summary.overdue, 0)} danger={(summary.overdue ?? 0) > 0} />
               <KpiCard label={t('deliverables.kpi_completado')} value={`${fmtNumber(summary.completion_pct, 0)}%`} accent />
             </div>
           )}
 
           {!selectedProject ? (
-            <EmptyState icon={<FolderKanban size={28} />} title={t('deliverables.selecciona_un_proyecto')} description={t('deliverables.elige_proyecto_desc')} />
+            <EmptyState icon={<FolderKanban />} title={t('deliverables.selecciona_un_proyecto')} description={t('deliverables.elige_proyecto_desc')} />
           ) : isLoading ? <Spinner /> : deliverables.length === 0 ? (
-            <EmptyState icon={<Package size={28} />} title={t('deliverables.no_deliverables')} description={t('deliverables.sin_entregables_desc')}
-              action={puede('proyectos.gestionar') ? <Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('deliverables.new_deliverable')}</Button> : undefined} />
+            <EmptyState icon={<Package />} title={t('deliverables.no_deliverables')} description={t('deliverables.sin_entregables_desc')}
+              action={puede('proyectos.gestionar') ? <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('deliverables.new_deliverable')}</Button> : undefined} />
           ) : (
             <div className="u-stack-10">
               {deliverables.map(d => {
                 const cfg = STATUS_CFG[estadoDe(d.status)]
                 return (
-                  <div key={d.id} className={d.overdue ? 'dlv-card dlv-card--overdue' : 'dlv-card'} style={colorVar(cfg.color)}>
+                  <div key={d.id} className={d.overdue ? 'ds-card dlv-card dlv-card--overdue' : 'ds-card dlv-card'} style={colorVar(cfg.color)}>
                     <div className="dlv-card__body">
                       <div className="u-flex1">
                         <div className="dlv-card__head">
@@ -247,14 +247,14 @@ export default function DeliverablesPage(): JSX.Element {
                         </div>
                         {d.description && <p className="dlv-card__desc">{d.description}</p>}
                         <div className="dlv-card__dates">
-                          {d.planned_date && <span className={d.overdue ? 'dlv-date--overdue' : undefined}><CalendarDays size={13} aria-hidden />{t('deliverables.planificado_el', { fecha: fmtDate(d.planned_date) })}</span>}
-                          {d.delivered_date && <span className="dlv-date--delivered"><Send size={13} aria-hidden />{t('deliverables.entregado_el', { fecha: fmtDate(d.delivered_date) })}</span>}
-                          {d.accepted_date && <span className="u-success"><CheckCircle2 size={13} aria-hidden />{t('deliverables.aceptado_el', { fecha: fmtDate(d.accepted_date) })}</span>}
-                          {d.owner_name && <span className="u-text2"><User size={13} aria-hidden />{d.owner_name}</span>}
-                          {d.client_contact && <span className="u-text2"><Building2 size={13} aria-hidden />{d.client_contact}</span>}
+                          {d.planned_date && <span className={d.overdue ? 'dlv-date--overdue' : undefined}><CalendarDays size={14} aria-hidden />{t('deliverables.planificado_el', { fecha: fmtDate(d.planned_date) })}</span>}
+                          {d.delivered_date && <span className="dlv-date--delivered"><Send size={14} aria-hidden />{t('deliverables.entregado_el', { fecha: fmtDate(d.delivered_date) })}</span>}
+                          {d.accepted_date && <span className="u-success"><CheckCircle2 size={14} aria-hidden />{t('deliverables.aceptado_el', { fecha: fmtDate(d.accepted_date) })}</span>}
+                          {d.owner_name && <span className="u-text2"><User size={14} aria-hidden />{d.owner_name}</span>}
+                          {d.client_contact && <span className="u-text2"><Building2 size={14} aria-hidden />{d.client_contact}</span>}
                         </div>
-                        {d.rejection_reason && <div className="dlv-card__rejection"><MessageSquare size={13} aria-hidden />{d.rejection_reason}</div>}
-                        {d.acceptance_criteria && <div className="dlv-card__criteria"><Check size={13} aria-hidden />{d.acceptance_criteria}</div>}
+                        {d.rejection_reason && <div className="dlv-card__rejection"><MessageSquare size={14} aria-hidden />{d.rejection_reason}</div>}
+                        {d.acceptance_criteria && <div className="dlv-card__criteria"><Check size={14} aria-hidden />{d.acceptance_criteria}</div>}
                       </div>
                       <div className="dlv-card__actions">
                         <StatusDropdown del={d} onUpdate={(status) => updateStatus({ id: d.id, status })} />
@@ -266,9 +266,9 @@ export default function DeliverablesPage(): JSX.Element {
                             </>
                           )}
                           {puede('proyectos.gestionar') && <IconButton variante="caja" onClick={() => setEditing(d)}
-                            ariaLabel={t('deliverables.editar_n', { nombre: d.name })}><Pencil size={14} aria-hidden /></IconButton>}
+                            ariaLabel={t('deliverables.editar_n', { nombre: d.name })}><Pencil aria-hidden /></IconButton>}
                           {puede('proyectos.gestionar') && <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('deliverables.confirmar_eliminar'), onConfirm: () => del(d.id), danger: true }) }}
-                            ariaLabel={t('deliverables.eliminar_n', { nombre: d.name })}><Trash2 size={14} aria-hidden /></IconButton>}
+                            ariaLabel={t('deliverables.eliminar_n', { nombre: d.name })}><Trash2 aria-hidden /></IconButton>}
                         </div>
                       </div>
                     </div>
@@ -282,7 +282,7 @@ export default function DeliverablesPage(): JSX.Element {
 
       {tab === 'overview' && (
         overview.length === 0 ? (
-          <EmptyState icon={<Package size={28} />} title={t('deliverables.sin_entregables_en_la_vista_global')} description={t('deliverables.sin_entregables_global_desc')} />
+          <EmptyState icon={<Package />} title={t('deliverables.sin_entregables_en_la_vista_global')} description={t('deliverables.sin_entregables_global_desc')} />
         ) : (
           <div className="ds-card ds-card--plano u-scroll-x">
             <div className="dlv-ov">
@@ -302,7 +302,7 @@ export default function DeliverablesPage(): JSX.Element {
                   <div key={d.id} className="dlv-ov__row">
                     <div>
                       <div className="u-base-600">{d.name}</div>
-                      {d.overdue && <span className="dlv-overdue dlv-overdue--sm"><AlertTriangle size={11} aria-hidden />{t('deliverables.en_retraso')}</span>}
+                      {d.overdue && <span className="dlv-overdue dlv-overdue--sm"><AlertTriangle size={12} aria-hidden />{t('deliverables.en_retraso')}</span>}
                     </div>
                     <span className="u-text2-sm">{d.project_code}</span>
                     <span className="u-sm">{d.owner_name || '—'}</span>

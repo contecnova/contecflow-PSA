@@ -40,8 +40,9 @@ import { extractErr } from '../utils/helpers'
 import StatusBadge from '../components/ui/StatusBadge'
 import { CLOCK_TICK_MS } from '../constants/timings'
 import './CallPage.css'
-import { Pulsable } from '../components/ui'
-import { EditorDeChat, FilaDeMensaje, MensajeDeSistema } from '../components/chat'
+import { Pulsable, EmptyState } from '../components/ui'
+import { EditorDeChat, FilaDeMensaje, GrabacionDeLlamada, MensajeDeSistema } from '../components/chat'
+import apiHttp from '../services/api'
 import { useGrabacionPorTrozos } from '../components/reuniones/grabacionPorTrozos'
 import { BannerDelAsistente, ModalActivarAsistente, useAsistenteEnLlamada } from '../components/reuniones/AsistenteEnLlamada'
 
@@ -407,6 +408,10 @@ export default function CallPage(): JSX.Element {
       </header>
       {errorDeCredenciales && <div role="alert" className="call-error">{errorDeCredenciales}</div>}
 
+      {/* 24-11-2026 (migración 214): con clientes del portal en la conversación, grabar
+          solo con su consentimiento (no pinta nada si no hay clientes). */}
+      {callId && <GrabacionDeLlamada http={apiHttp} canal="colaboracion" lado="operador" callId={callId} t={t} />}
+
       {estadoAsistente?.active && (
         <BannerDelAsistente
           estado={estadoAsistente}
@@ -577,7 +582,7 @@ function ChatLateral({ items, value, onChange, onSend, onClose, t }: {
       {/* 24-11-2026 (burbujas «como WhatsApp»): la fila y el editor de todos los chats; lo
           tuyo a la derecha, lo de los demás a la izquierda y las reacciones en pastilla. */}
       <div className="call-side__body" role="log" aria-live="polite" aria-label={t('call.meeting_chat')}>
-        {items.length === 0 && <div className="call-side__empty">{t('call.no_messages_yet')}</div>}
+        {items.length === 0 && <EmptyState compacto title={t('call.no_messages_yet')} />}
         {items.map((m, i) => {
           if (m.reaction) return <MensajeDeSistema key={i}>{m.name}: {m.body}</MensajeDeSistema>
           const previo = items[i - 1]
@@ -621,7 +626,7 @@ function ParticipantsPanel({ onClose, participants, t }: {
               <span className="call-avatar call-avatar--sm" aria-hidden="true">{(p.name||'?').charAt(0).toUpperCase()}</span>
               <span className="u-flex1">{p.name}{p.local ? ` (${t('call.you_lower')})` : ''}</span>
               {p.raised && <span role="img" aria-label={t('call.raised_hand')}>✋</span>}
-              {p.audioOnly && <Mic size={11} className="call-person__audio" aria-label={t('call.solo_audio')} />}
+              {p.audioOnly && <Mic size={12} className="call-person__audio" aria-label={t('call.solo_audio')} />}
             </li>
           ))}
         </ul>

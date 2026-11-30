@@ -2,7 +2,10 @@
 # El .env va versionado a proposito: el repositorio es privado y asi una
 # maquina nueva clona y arranca con la misma configuracion. Lo de cada
 # maquina y lo de cada despliegue (.env.local, .env.produccion) sigue fuera.
+# 29-11-2026: el .env tiene secretos y vive SOLO en local, nunca en GitHub.
+.env
 .env.*
+!.env.example
 !.env.example
 .claude/settings.local.json
 
@@ -89,3 +92,10 @@ frontend/ts_errors*.txt
 
 # Informes de cobertura (scripts/cobertura.py)
 cobertura/
+
+# Proceso de versión (scripts/release.py): el paquete de código no se sube; el resto de versiones/<v>/ sí (evidencias)
+versiones/*/*.tar.gz
+versiones/*/.mensaje-etiqueta.txt
+
+# Certificados de confianza del equipo para los builds de Docker (scripts/docker_stack.py)
+deploy/ca/

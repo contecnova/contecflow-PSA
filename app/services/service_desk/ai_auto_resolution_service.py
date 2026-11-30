@@ -119,13 +119,14 @@ def _leer_json_de_ajuste(db: Session, clave: str, respaldo: str | None = None):
     Devuelve `None` cuando no hay nada legible, para que quien llama distinga
     «no hay fila» de «hay fila con un valor vacio».
     """
-    from app.models.settings import AppSetting
 
     for k in (clave, respaldo):
         if not k:
             continue
         try:
-            fila = db.query(AppSetting).filter(AppSetting.key == k).first()
+            # 29-11-2026 (revisión multitenant): la propia antes que la global.
+            from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
+            fila = fila_de_ajuste_para_leer(db, k)
             if fila and fila.value:
                 return json.loads(fila.value)
         except Exception:
@@ -135,14 +136,10 @@ def _leer_json_de_ajuste(db: Session, clave: str, respaldo: str | None = None):
 
 
 def _escribir_json_de_ajuste(db: Session, clave: str, valor, descripcion: str = "") -> None:
-    from app.models.settings import AppSetting
 
-    serializado = json.dumps(valor)
-    fila = db.query(AppSetting).filter(AppSetting.key == clave).first()
-    if fila:
-        fila.value = serializado
-    else:
-        db.add(AppSetting(key=clave, value=serializado, description=descripcion))
+    # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+    from app.services.settings_service.por_empresa import guardar_ajuste_propio
+    guardar_ajuste_propio(db, clave, json.dumps(valor), descripcion)
     db.flush()
 
 
@@ -299,12 +296,9 @@ def _load_feedback_stats(db: Session, key: str = FEEDBACK_SETTING_KEY) -> dict:
 def _save_feedback_stats(db: Session, stats: dict, key: str = FEEDBACK_SETTING_KEY) -> None:
     """Persist feedback counters to AppSetting."""
     try:
-        from app.models.settings import AppSetting
-        row = db.query(AppSetting).filter(AppSetting.key == key).first()
-        if row:
-            row.value = json.dumps(stats)
-        else:
-            db.add(AppSetting(key=key, value=json.dumps(stats)))
+        # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión.
+        from app.services.settings_service.por_empresa import guardar_ajuste_propio
+        guardar_ajuste_propio(db, key, json.dumps(stats))
         db.flush()
     except Exception as exc:
         _logger.debug("Could not save feedback stats: %s", exc)

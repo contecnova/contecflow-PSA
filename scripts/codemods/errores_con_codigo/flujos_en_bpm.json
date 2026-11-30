@@ -1,0 +1,9 @@
+{
+ "codigos": {
+  "bpm_proceso_de_flujo_solo_lectura": {
+   "es": "Este proceso viene de un flujo de otro editor ({origen}): se edita y se ejecuta allí, y el BPM se pone al día solo",
+   "en": "This process comes from a flow in another editor ({origen}): it is edited and run there, and the BPM updates itself",
+   "zh": "此流程来自其他编辑器中的流程（{origen}）：请在那里编辑和执行，BPM 会自动同步"
+  }
+ }
+}

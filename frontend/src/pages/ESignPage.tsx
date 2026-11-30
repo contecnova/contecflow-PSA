@@ -11,7 +11,7 @@ import { documentsApi, solicitudesDeFirmaApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileSignature, PenLine, Plus, X, XCircle } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, KpiCard, IconButton, Pulsable, Select, TablaSimple, Input, Textarea, EstadoDeError } from '../components/ui'
+import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, IconButton, Pulsable, Select, TablaSimple, Input, Textarea, EstadoDeError } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { sanitizeUrl } from '../utils/security'
@@ -143,7 +143,7 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
   }
 
   return (
-    <Modal open title={t('esign.create_title')} onClose={onClose} width={560}>
+    <Modal open title={t('esign.create_title')} onClose={onClose}>
       <div className="u-stack-14">
         <Select label={t('esign.document')} placeholder={false} id={`${idCampo}-1`} value={form.document_id} onChange={setField('document_id')}>
             <option value="">{t('esign.select_document')}</option>
@@ -167,7 +167,7 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
         <div>
           <div className="esign-row">
             <label className="esign-page-e10">{t('esign.signers')}</label>
-            <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={addSigner}>{t('esign.add_signer')}</Button>
+            <Button size="sm" variant="ghost" icon={<Plus />} onClick={addSigner}>{t('esign.add_signer')}</Button>
           </div>
           {signers.map((s, i: number) => (
             <div key={i} className="esign-row-2">
@@ -186,10 +186,10 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
 
         {error && <div className="esign-box-3 esign-aviso"><AlertTriangle size={14} aria-hidden /> {error}</div>}
 
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('esign.cancel')}</Button>
           <Button onClick={submit} loading={saving}>{saving ? t('esign.creating') : t('esign.request_signature')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -231,10 +231,10 @@ export default function ESignPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<PenLine size={18} />}
+        icon={<PenLine />}
         title={t('nav.esign')}
         subtitle={t('esign.subtitle')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>}
+        actions={<Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>}
       />
 
       {/* Provider status */}
@@ -250,19 +250,19 @@ export default function ESignPage(): JSX.Element {
       {/* KPI row */}
       {stats && (
         <div className="ds-grid-stats esign-kpis">
-          <KpiCard icon={<FileSignature size={16} />} label={t('pagina_esign.total')} value={stats.total} />
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('pagina_esign.completadas')} value={stats.completed} />
-          <KpiCard icon={<Clock size={16} />} label={t('pagina_esign.pendientes')} value={stats.pending} warning={stats.pending > 0} />
-          <KpiCard icon={<XCircle size={16} />} label={t('pagina_esign.rechazadas')} value={stats.declined} danger={stats.declined > 0} />
+          <KpiCard icon={<FileSignature />} label={t('pagina_esign.total')} value={stats.total} />
+          <KpiCard icon={<CheckCircle2 />} label={t('pagina_esign.completadas')} value={stats.completed} />
+          <KpiCard icon={<Clock />} label={t('pagina_esign.pendientes')} value={stats.pending} warning={stats.pending > 0} />
+          <KpiCard icon={<XCircle />} label={t('pagina_esign.rechazadas')} value={stats.declined} danger={stats.declined > 0} />
         </div>
       )}
 
       {isLoading ? <Spinner /> : isError ? <EstadoDeError error={error} onReintentar={() => refetch()} /> : envelopes.length === 0 ? (
-        <EmptyState icon={<PenLine size={28} />} title={t('esign.empty_title')}
+        <EmptyState icon={<PenLine />} title={t('esign.empty_title')}
           description={t('esign.empty_desc')}
-          action={<Button icon={<Plus size={14} />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>} />
+          action={<Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>} />
       ) : (
-        <div className="esign-card-2">
+        <div className="ds-card ds-card--plano esign-card-2">
           <TablaSimple claseTabla="u-table">
             <thead>
               <tr>
@@ -323,7 +323,7 @@ export default function ESignPage(): JSX.Element {
 
       {/* Detail modal */}
       {detail && (
-        <Modal open title={detail.subject || t('pagina_esign.detalles_de_firma')} onClose={() => setDetail(null)} width={500}>
+        <Modal open title={detail.subject || t('pagina_esign.detalles_de_firma')} onClose={() => setDetail(null)} size="sm">
           <div className="u-stack-14">
             <div className="u-row-center-10">
               <StatusPill status={detail.status} />
@@ -345,7 +345,7 @@ export default function ESignPage(): JSX.Element {
                   {s.signed ? (
                     <span className="esign-label-3">{t('pagina_esign.firmado')}{' '}{fmtDate(s.signed_at)}</span>
                   ) : detail.provider === 'manual' ? (
-                    <Button size="sm" variant="secondary" icon={<CheckCircle2 size={14} />}
+                    <Button size="sm" variant="secondary" icon={<CheckCircle2 />}
                       onClick={() => markSigned({ envelopeId: detail.id, signerId: s.id })}>
                       {t('pagina_esign.marcar_firmado')}
                     </Button>

@@ -93,7 +93,7 @@ export default function ProjectsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<FolderOpen size={18} />}
+        icon={<FolderOpen />}
         title={t('nav.projects')}
         subtitle={t('projects.subtitle', { total: stats.total, active: stats.active, atRisk: stats.atRisk })}
         exportTargetSelector='[data-export-table="projects-list"]'
@@ -115,7 +115,7 @@ export default function ProjectsPage() {
             </div>
             {puede('proyectos.gestionar') && (
               <Button onClick={() => setShowCreate(true)}>
-                <Plus size={13} /> {traducir('projects.nuevo_proyecto')}
+                <Plus /> {traducir('projects.nuevo_proyecto')}
               </Button>
             )}
           </div>
@@ -130,7 +130,7 @@ export default function ProjectsPage() {
           { label: traducir('proyectos_ui.stat_en_riesgo'), value: stats.atRisk, color: 'var(--warning)' },
           { label: traducir('proyectos_ui.stat_sobre_presupuesto'), value: stats.overBudget, color: 'var(--danger)' },
         ].map(s => (
-          <div key={s.label} className="ds-card prj-box-9">
+          <div key={s.label} className="ds-card ds-card--compacto prj-box-9">
             <div className="prj-text-2xl-strong prj-text-4" style={{ '--prj-text-4-color': s.color } as CSSProperties}>{s.value}</div>
             <div className="ds-eyebrow">{s.label}</div>
           </div>
@@ -242,7 +242,7 @@ export default function ProjectsPage() {
             />
           )}
           {ganttMode === 'project' && !selected && (
-            <EmptyState icon={<GanttChartSquare size={28} />} title={traducir('projects.selecciona_un_proyecto_para_ver_su_gantt')} />
+            <EmptyState icon={<GanttChartSquare />} title={traducir('projects.selecciona_un_proyecto_para_ver_su_gantt')} />
           )}
         </div>
       )}

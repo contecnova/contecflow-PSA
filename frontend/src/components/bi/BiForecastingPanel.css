@@ -6,7 +6,7 @@
 .bi-titulo {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .bi-titulo svg {
   color: var(--accent);
@@ -28,7 +28,7 @@
 .bifopa-controles {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 110px auto;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: end;
 }
 @media (width <= 760px) {

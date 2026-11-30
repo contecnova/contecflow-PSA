@@ -1,13 +1,25 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useContext, lazy, Suspense } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { nexusAgentApi, sdKbApi } from '../../services/api'
-import type { Conversacion, FuenteDeRespuesta } from '../../services/api/tipos-analitica'
+import type { CitaDelAsistente, Conversacion, FuenteDeRespuesta } from '../../services/api/tipos-analitica'
+import { analiticaApi, emparejarTurnosDelMotor, respuestaDelChat } from '../../services/api/analitica'
+import type { RespuestaAnalitica as RespuestaDelMotor } from '../../services/api/analitica'
+import type { OpcionesDePregunta } from '../analitica/RespuestaAnalitica'
+import { AuthContext } from '../../context/AuthContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Plus, Trash2, X } from 'lucide-react'
-import { Checkbox, Pulsable, Textarea, IconButton } from '../ui'
+import { extractErr } from '../../utils/helpers'
+import { BookOpen, Plus, Trash2, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Cargando, Checkbox, Chip, Pulsable, Switch, Textarea, IconButton } from '../ui'
+import MarkdownText from '../ui/MarkdownText'
 import { EditorDeChat, FilaDeMensaje } from '../chat'
+import { CitaConEnlace } from '../documentos/comun'
 import './NexusAssistPanel.css'
+
+// «Preguntar a los datos» (D4, docs/MOTOR_ANALITICO.md §13.1 y §14.6): la respuesta del motor se pinta con la
+// pieza de la pantalla /preguntar; se carga al usarla (lleva los gráficos).
+const RespuestaAnalitica = lazy(() => import('../analitica/RespuestaAnalitica'))
 
 const LAST_CONV_KEY = 'nexusassist_last_conversation_id'
 
@@ -29,8 +41,14 @@ interface ChatMessage {
   content: string
   // Revisión 2026-11: artículos citados y si se aplicó la corrección de un experto.
   sources?: FuenteDeRespuesta[]
+  /** F5 (gestor documental): citas del índice común (documentos, wiki, lecciones, cuaderno) con `n` y `enlace`. */
+  citas?: CitaDelAsistente[]
   correction?: boolean
   created_at?: string | null
+  /** Respuesta del motor analítico (modo «Preguntar a los datos»). */
+  analitica?: RespuestaDelMotor
+  /** Pregunta que la originó (base de la aclaración). */
+  pregunta?: string
 }
 
 /** Los mensajes guardados de una conversación, sin los de herramientas (no se pintan). */
@@ -59,6 +77,13 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [restoredOnce, setRestoredOnce] = useState<boolean>(false)
+  // «Preguntar a los datos»: responde el motor (`context_type: "analitica"`); su conversación viaja en
+  // `context_id` y se guarda de `data.analitica.conversacion_id` para los turnos siguientes.
+  const auth = useContext(AuthContext)
+  const puedePreguntarDatos = !!auth?.puede?.('analitica.preguntar')
+  const verSql = !!(auth?.puede?.('analitica.catalogo') || auth?.puede?.('analitica.auditar'))
+  const [preguntarDatos, setPreguntarDatos] = useState<boolean>(false)
+  const [convMotor, setConvMotor] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
@@ -84,6 +109,21 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
       localStorage.setItem(LAST_CONV_KEY, convId)
     }
   }, [convId])
+
+  // 30-11-2026 (F5b): una conversación guardada de «Preguntar a los datos» recupera también la del motor: los
+  // turnos siguientes siguen en ella y cada respuesta vuelve con su tabla, gráfico y recibo.
+  const conLaDelMotor = async (data: Conversacion): Promise<ChatMessage[]> => {
+    const mensajes = mensajesDe(data)
+    const motor = data.context_type === 'analitica' ? data.context_id ?? null : null
+    setConvMotor(motor && puedePreguntarDatos ? motor : null)
+    if (!motor || !puedePreguntarDatos) return mensajes
+    setPreguntarDatos(true)
+    try {
+      return emparejarTurnosDelMotor(mensajes, (await analiticaApi.conversacion(motor)).turnos)
+    } catch {
+      return mensajes   // la del motor pudo borrarse (retención o RGPD): quedan los textos guardados
+    }
+  }
 
   useEffect(() => {
     if (!open) {
@@ -111,7 +151,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
       try {
         const { data } = await nexusAgentApi.getConversation(storedId)
         setConvId(storedId)
-        setMessages(mensajesDe(data))
+        setMessages(await conLaDelMotor(data))
       } catch {
         localStorage.removeItem(LAST_CONV_KEY)
       } finally {
@@ -120,7 +160,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
     }
 
     restore()
-  }, [open, restoredOnce, convId, messages.length, conversations])
+  }, [open, restoredOnce, convId, messages.length, conversations]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Detección de contexto entity-level desde la URL (project_id, ticket_id, etc.)
   // Cableando A2 que estaba muerto: el backend soporta context_type/context_id
@@ -137,28 +177,42 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
     return {}
   })()
 
+  const nuevaConversacion = () => {
+    localStorage.removeItem(LAST_CONV_KEY); setConvId(null); setMessages([]); setConvMotor(null)
+  }
+
   const sendMessage = async (text: string) => {
     if (!text.trim() || loading) return
     const userText = text.trim(); setInput(''); setLoading(true)
+    const conMotor = preguntarDatos && puedePreguntarDatos
     setMessages(prev => [...prev, { role: 'user', content: userText, created_at: new Date().toISOString() }])
     try {
       const { data } = await nexusAgentApi.chat({
         message: userText,
         conversation_id: convId,
-        ..._entityCtx,
+        ...(conMotor ? { context_type: 'analitica', context_id: convMotor } : _entityCtx),
       })
       setConvId(data.conversation_id)
-      setMessages(prev => [...prev, { id: data.message_id || undefined, role: 'assistant', content: data.message, sources: data.sources || [], correction: !!data.correction_applied, created_at: new Date().toISOString() }])
+      if (conMotor && data.analitica?.conversacion_id) setConvMotor(data.analitica.conversacion_id)
+      const analitica = conMotor && data.analitica ? respuestaDelChat(data.analitica, data.message, userText) : undefined
+      setMessages(prev => [...prev, { id: data.message_id || undefined, role: 'assistant', content: data.message, sources: data.sources || [], citas: data.citas || [], correction: !!data.correction_applied, created_at: new Date().toISOString(), analitica, pregunta: userText }])
       qc.invalidateQueries({ queryKey: ['ai-conversations'] })
-    } catch {
-      setMessages(prev => [...prev, { role: 'assistant', content: t('nexusassist.error_conexion') }])
+    } catch (e) {
+      // Con el motor, el fallo trae su código (`err_srv.*`: sin permiso, métrica no certificada…).
+      setMessages(prev => [...prev, { role: 'assistant', content: conMotor ? extractErr(e, t('nexusassist.error_conexion')) : t('nexusassist.error_conexion') }])
     }
     setLoading(false)
   }
 
+  // Aclaración del motor: la pregunta con las respuestas elegidas (o «Contesta igual»), en la misma conversación.
+  const repreguntar = (pregunta: string, opciones?: OpcionesDePregunta) => {
+    const extra = [...(opciones?.aclaraciones ?? []), ...(opciones?.sinAclarar ? [t('analitica.aclarar_sin_precisar')] : [])]
+    void sendMessage([pregunta, ...extra].join('\n'))
+  }
+
   const loadConv = async (id: string) => {
     const { data } = await nexusAgentApi.getConversation(id)
-    setConvId(id); setMessages(mensajesDe(data))
+    setConvId(id); setMessages(await conLaDelMotor(data))
   }
 
   if (!open) return null
@@ -176,8 +230,8 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
           </div>
         </div>
         <div className="neaspa-row-2">
-          <IconButton variante="caja" title={t('nexusassist.nueva')} ariaLabel={t('nexusassist.nueva')} onClick={() => { localStorage.removeItem(LAST_CONV_KEY); setConvId(null); setMessages([]) }}>
-            <Plus size={16} />
+          <IconButton variante="caja" title={t('nexusassist.nueva')} ariaLabel={t('nexusassist.nueva')} onClick={nuevaConversacion}>
+            <Plus />
           </IconButton>
           <IconButton variante="caja" tono="peligro" title={t(isClearingHistory ? 'nexusassist.borrando' : 'nexusassist.borrar_historial')} ariaLabel={t('nexusassist.borrar_historial')} disabled={conversations.length === 0 || isClearingHistory} onClick={() => openConfirm({
               title: t('nexusassist.borrar_historial'),
@@ -185,13 +239,21 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
               danger: true,
               onConfirm: () => clearHistory(),
             })}>
-            <Trash2 size={16} />
+            <Trash2 />
           </IconButton>
           <IconButton variante="caja" title={t('nexusassist.cerrar')} ariaLabel={t('nexusassist.cerrar')} onClick={onClose}>
-            <X size={16} />
+            <X />
           </IconButton>
         </div>
       </div>
+      {puedePreguntarDatos && (
+        <div className="neaspa-box-3">
+          {/* Cambiar de modo abre una conversación nueva: no se mezclan respuestas del motor y del asistente. */}
+          <Switch checked={preguntarDatos} label={t('nexusassist.preguntar_datos')} ayuda={t('nexusassist.preguntar_datos_ayuda')}
+            data-testid="nexus-preguntar-datos"
+            onChange={marcado => { setPreguntarDatos(marcado); nuevaConversacion() }} />
+        </div>
+      )}
       {!convId && messages.length === 0 && conversations.length > 0 && (
         <div className="neaspa-box-3">
           <div className="neaspa-box-4">{t('layoutshell.recientes')}</div>
@@ -207,7 +269,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
           <div>
             <div className="neaspa-box-6">{t('nexusassist.en_que_puedo_ayudarte_hoy')}</div>
             {SUGGESTIONS.map((s, i) => (
-              <Pulsable key={i} onClick={() => sendMessage(s)} className="neaspa-box-7">
+              <Pulsable key={i} onClick={() => sendMessage(s)} className="ds-card ds-card--compacto neaspa-box-7">
                 {s}
               </Pulsable>
             ))}
@@ -222,9 +284,18 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
             <FilaDeMensaje key={m.id || i} propio={propio} esBot={!propio} autor={autor} fecha={m.created_at}
               compacto={i > 0 && messages[i - 1].role === m.role}
               textos={{ mensajeDe: t('chat.message_from', { author: autor }) }}
-              cuerpo={<div className="chat-msg__body">{m.content}</div>}
-              extras={m.role === 'assistant' && i > 0 && messages[i - 1]?.role === 'user'
-                ? <PieDeRespuesta mensaje={m} pregunta={messages[i - 1].content} />
+              cuerpo={m.analitica
+                ? (
+                  <Suspense fallback={<Cargando compacto />}>
+                    <RespuestaAnalitica respuesta={m.analitica} pregunta={m.pregunta} onPreguntar={repreguntar}
+                      verSql={verSql} valorable />
+                  </Suspense>
+                )
+                : !propio && (m.citas?.length || m.sources?.length)
+                  ? <TextoConCitas mensaje={m} prefijo={`nexusassist-${i}`} />
+                  : <div className="chat-msg__body">{m.content}</div>}
+              extras={m.role === 'assistant' && !m.analitica && i > 0 && messages[i - 1]?.role === 'user'
+                ? <PieDeRespuesta mensaje={m} pregunta={messages[i - 1].content} prefijo={`nexusassist-${i}`} />
                 : null} />
           )
         })}
@@ -239,8 +310,8 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
         valor={input}
         onCambiar={setInput}
         onEnviar={() => { void sendMessage(input) }}
-        etiquetaCampo={t('nexusassist.escribe_aqui')}
-        placeholder={t('nexusassist.escribe_aqui')}
+        etiquetaCampo={t(preguntarDatos ? 'nexusassist.preguntar_datos' : 'nexusassist.escribe_aqui')}
+        placeholder={t(preguntarDatos ? 'nexusassist.preguntar_datos_placeholder' : 'nexusassist.escribe_aqui')}
         etiquetaEnviar={t('chat.send')}
         etiquetaEmoji={t('governedconversations.insertar_emoji')}
         desactivado={loading}
@@ -250,11 +321,46 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
 }
 
 
+/** Lleva el foco a la cita del pie (por su id) y la deja a la vista. */
+function irAlElemento(id: string) {
+  const el = document.getElementById(id)
+  el?.scrollIntoView?.({ block: 'nearest' })
+  el?.querySelector<HTMLElement>('button')?.focus()
+}
+
+/** Ruta interna del artículo de la KB citado (`enlace` del servidor; si no lo trae, la de la KB con el artículo). */
+function enlaceDeFuenteKb(s: FuenteDeRespuesta): string {
+  return s.enlace && s.enlace.startsWith('/') ? s.enlace : `/service-desk?kb=${encodeURIComponent(s.id)}`
+}
+
+// F5 (gestor documental): el texto de la respuesta con `[n]` (cita del índice) y `[KB-n]` (artículo) pulsables:
+// llevan a su cita en el pie.
+function TextoConCitas({ mensaje, prefijo }: { mensaje: ChatMessage; prefijo: string }) {
+  const { t } = useAppLang()
+  const citas = mensaje.citas ?? []
+  const kb = mensaje.sources ?? []
+  return (
+    <MarkdownText className="chat-msg__body" text={mensaje.content} citas={{
+      citas: new Set(citas.map(c => c.n)),
+      onCita: n => irAlElemento(`${prefijo}-cita-${n}`),
+      etiqueta: n => t('documentos.ir_a_cita', { n }),
+      kb: {
+        numeros: new Set(kb.map(s => s.number)),
+        onKb: numero => irAlElemento(`${prefijo}-kb-${numero}`),
+        etiqueta: numero => t('nexusassist.ir_a_articulo', { numero }),
+      },
+    }} />
+  )
+}
+
 // Revisión 2026-11: fuentes citadas, aviso de respuesta validada y «Corregir»:
 // quien puede publicar en la base deja la respuesta buena y se aplica al momento
 // a las preguntas parecidas (también a los clientes si lo marca).
-function PieDeRespuesta({ mensaje, pregunta }: { mensaje: ChatMessage; pregunta: string }) {
+// F5 (gestor documental): los artículos de la KB abren su artículo (`enlace`) y debajo van las citas del índice
+// común (documentos, wiki, lecciones, cuaderno), pulsables, con la pieza común de cita.
+function PieDeRespuesta({ mensaje, pregunta, prefijo }: { mensaje: ChatMessage; pregunta: string; prefijo: string }) {
   const { t } = useAppLang()
+  const navegar = useNavigate()
   const [abierto, setAbierto] = useState(false)
   const [respuesta, setRespuesta] = useState(mensaje.content)
   const [publica, setPublica] = useState(false)
@@ -275,7 +381,9 @@ function PieDeRespuesta({ mensaje, pregunta }: { mensaje: ChatMessage; pregunta:
       <div className="neaspa-row-5">
         {mensaje.correction && <span className="neaspa-chip2">✓ {t('nexusassist.respuesta_validada')}</span>}
         {(mensaje.sources || []).map(s => (
-          <a key={s.id} href="/service-desk?tab=kb" title={s.title} className="neaspa-chip">📖 {s.number} · {s.title.slice(0, 40)}</a>
+          <span key={s.id} id={`${prefijo}-kb-${s.number}`}>
+            <Chip icon={<BookOpen />} title={s.title} onClick={() => navegar(enlaceDeFuenteKb(s))}>{`${s.number} · ${s.title.slice(0, 40)}`}</Chip>
+          </span>
         ))}
         {mensaje.id && (['up', 'down'] as const).map(d => (
           <Pulsable key={d} aria-pressed={voto === (d === 'up')} aria-label={t('nexusassist.voto_' + d)} title={t('nexusassist.voto_' + d)} onClick={() => votar(d === 'up')} className={`nexus-assist-panel-e11 ${voto === (d === 'up') ? 'nexus-assist-panel-m12' : ''}`}>
@@ -288,8 +396,15 @@ function PieDeRespuesta({ mensaje, pregunta }: { mensaje: ChatMessage; pregunta:
         )}
         {estado === 'ok' && <span className="neaspa-chip5">✓ {t('nexusassist.correccion_guardada')}</span>}
       </div>
+      {(mensaje.citas?.length ?? 0) > 0 && (
+        <div className="u-stack-6" role="list" aria-label={t('documentos.citas')}>
+          {(mensaje.citas ?? []).map(c => (
+            <CitaConEnlace key={`${c.n}-${c.fragmento_id ?? c.fuente_id}`} id={`${prefijo}-cita-${c.n}`} cita={c} onIr={enlace => navegar(enlace)} />
+          ))}
+        </div>
+      )}
       {abierto && (
-        <div className="neaspa-stack-3">
+        <div className="ds-card ds-card--compacto">
           <div className="u-text3-xs">{t('nexusassist.corregir_ayuda')}</div>
           <Textarea aria-label={t('nexusassist.corregir')} value={respuesta} onChange={e => setRespuesta(e.target.value)} rows={4} inputClassName="neaspa-box-11" />
           <Checkbox className="neaspa-row-6" label={t('nexusassist.tambien_clientes')} checked={publica} onChange={m => setPublica(m)} />

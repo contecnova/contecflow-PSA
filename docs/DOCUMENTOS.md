@@ -1,0 +1,826 @@
+# Documentos: el gestor documental (manual técnico)
+
+**Estado:** F1 (backend) hecha el 30-11-2026, sin probar (tests escritos en
+`tests/test_gestor_documental_f1.py`; se ejecutan en la prueba general). Pantallas en F3. **F2 (índice de
+conocimiento y preguntas con cita, backend) hecha el 30-11-2026, sin probar: §15-§24.** **F3 (pantallas) hecha el 30-11-2026, sin
+probar (tests escritos en `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx`): §25.** **F4 (fusión y retirada
+de duplicados: KB, wiki, lecciones y cuaderno en el índice común; una sola KB; D13; papelera de carpetas; valoración;
+marca de agua) hecha el 30-11-2026, sin probar (tests en `tests/test_fusion_de_conocimiento_f4.py`): §26.** Propuesta, decisiones y plan:
+[docs/propuestas/GESTOR_DOCUMENTAL.md](propuestas/GESTOR_DOCUMENTAL.md) (opción B, decisiones del usuario del
+30-11-2026). Manual de uso: README §18.5.
+
+Nombre visible: **«Documentos»**, ruta `/documents` (D15). Es el módulo Documentos de siempre (`documents`,
+`document_versions`, `document_permissions`, reserva, aprobación, resumen con IA) ampliado; no hay un segundo
+repositorio.
+
+| Pieza | Dónde |
+|---|---|
+| Modelos | `app/models/documents.py` (`DocumentoTipo`, `DocumentoCarpeta`, `DocumentoPermisoCarpeta`, `DocumentoEnlace` y columnas nuevas) |
+| Migración | `alembic/versions/222_gestor_documental.py` (padre `221_informes_y_programas_unicos`; detrás va la `223_retira_gestor_externo` de F0) |
+| Servicios | `app/services/documentos/` (`carpetas`, `permisos`, `concesiones`, `tipos`, `versiones`, `papelera`, `enlaces`, `servicio`, `eventos`, `trabajos`, `rgpd`, `comun`) |
+| Lo de siempre | `app/services/documents_service.py` (crear, subir, permisos del documento, aprobación) y `app/services/reserva_de_documentos.py` (reserva), que llaman al paquete |
+| API | `app/api/v1/endpoints/documentos_gestor.py` (nueva) y `app/api/v1/endpoints/documents.py` (ampliada) |
+| Esquemas | `app/schemas/documentos.py`, `app/schemas/documents.py` |
+| Tareas | `app/worker.py` (bloque «Gestor documental F1»), docs/WORKER_TASKS.md |
+| Tests | `tests/test_gestor_documental_f1.py` |
+
+## 1. Modelo de datos
+
+Todas las tablas nuevas llevan `organization_id` NOT NULL con clave ajena a `organizations`, RLS (la aplica `env.py`
+tras el `upgrade`) y los únicos encabezados por la empresa (`tests/test_unicos_por_organizacion.py`).
+
+| Tabla | Columnas clave | Único |
+|---|---|---|
+| `documentos_tipos` | `clave`, `nombres` {es,en,zh}, `descripciones`, `campos` (metadatos), `clasificacion_minima`, `retencion_dias`, `disposicion` (papelera, aprobar, conservar), `requiere_aprobacion`, `flujo_aprobacion_id`, `revision_meses`, `activo`, `orden` | (empresa, clave) |
+| `documentos_carpetas` | `padre_id`, `nombre`, `ruta` (`/id/…/id/`), `profundidad`, `tipo_por_defecto_id`, `clasificacion`, `retencion_dias`, `hereda_permisos`, `entidad`/`entidad_id`, papelera (`eliminado_en`, `eliminado_por`, `eliminado_lote`) | (empresa, entidad, entidad_id) |
+| `documentos_permisos` | `carpeta_id`, sujeto (`user_id`, `role`, `department` o `team`), `access_level`, `denegar`, `expires_at` | — (lo impide el servicio: 409) |
+| `documentos_enlaces` | `documento_id`, `entidad`, `entidad_id` | (empresa, documento, entidad, entidad_id) |
+| `documents` (+) | `carpeta_id`, `tipo_id`, `metadatos`, `clasificacion`, papelera, `estado_indice` (F2), `proxima_revision`, `revision_avisada_en`, `disposicion_pendiente_desde`, `conservar_hasta` | |
+| `document_versions` (+) | `estado`, `vigente_desde`, `obsoleto_desde`, `huella` (SHA-256), `enviada_por`, `aprobada_por`, `aprobada_en` | |
+| `document_permissions` (+) | `team`, `denegar` | |
+
+Decisiones de diseño (con motivo):
+
+- **Las concesiones del documento siguen en `document_permissions`** (su API, sus pruebas y la semilla no cambian) y
+  las de carpeta van a `documentos_permisos`, con los mismos sujetos y niveles. Una sola regla las resuelve
+  (`permisos.py`). **F4 decidió no fusionarlas** (motivo en §26.6).
+- **`category` ya no es columna (F4, migración 226)**: es la clave del tipo documental (`tipo_id`); el atributo
+  `Document.category` se conserva para la API de siempre (§26.4).
+- **`documents_service.py` no se ha movido al paquete**: lo importan endpoints, WebSocket, ausencias, actas de ALM y
+  6 ficheros de tests. Llama al paquete para carpeta, tipo, permisos, versiones y enlaces.
+- **D13**: las 5 FK de ficha (proyecto, cliente, hito, tarea, ticket) **se retiraron en F4** (migración 226): la
+  única unión documento–ficha es `documentos_enlaces` (§9, §26.4).
+
+## 2. Árbol de carpetas
+
+- **Raíz por empresa** (`entidad = organizacion`), contenedores **«Proyectos»** y **«Clientes»** y una **carpeta por
+  ficha** (`project`, `client`) dentro de su contenedor. Nombres sembrados en el idioma de la empresa
+  (`organizations.locale`); se renombran, no se borran ni se mueven (409 `carpeta_protegida`).
+- Un documento que no dice carpeta va a la de su proyecto, si no a la de su cliente, si no a la raíz (sin pedir
+  permiso de carpeta: el autor es administrador de su documento). Con carpeta, hay que poder **editarla**.
+- Sin tipo: el por defecto de la carpeta (si la categoría es la de por defecto, «otro») o el de su categoría.
+- Crear carpeta: `documentos.gestionar` o ser editor de la carpeta padre. Cambiarla (nombre, tipo por defecto,
+  clasificación, retención, herencia): administrador de la carpeta o `documentos.administrar`. Mover una rama:
+  administrar la carpeta y editar el destino; se reescribe la `ruta` de toda la rama. Nombres únicos entre hermanas
+  (409 `carpeta_nombre_repetido`).
+- Árbol visible (`GET /documents/carpetas`): las carpetas que puedo leer, las que llevan a un documento que puedo
+  leer (solo el nombre del camino) y, con `documentos.administrar`, todas. Una carpeta denegada no sale salvo como
+  camino.
+
+## 3. Permisos heredados (y excepciones)
+
+Una sola regla (`app/services/documentos/permisos.py`), en este orden:
+
+1. **El autor** de un documento es su administrador.
+2. **Denegación sobre el documento** para alguno de mis sujetos → nada (gana a la dirección y al proyecto).
+3. **Concesión sobre el documento** → ese nivel (gana a una denegación heredada).
+4. **La carpeta más cercana con concesiones para mí** decide, subiendo hasta la raíz o hasta una carpeta con
+   `hereda_permisos = False` (la excepción: desde ahí solo cuenta lo suyo). En un mismo objeto la denegación gana; si
+   no, el nivel más alto. Denegada → nada (salvo la regla 3).
+5. **Accesos implícitos**, que no valen si la clasificación efectiva es **restringido**: dirección (rol `admin` o
+   superadmin con empresa elegida) → administrador; miembro del proyecto del documento, o de la carpeta de un
+   proyecto sin corte de herencia por medio → lector.
+6. Si nada concede, no hay acceso (como antes del gestor).
+
+Sujetos: persona (`user_id`), rol, departamento y equipo (`users.team`), los dos últimos sin distinguir mayúsculas.
+Niveles: lector (ver, descargar), editor (subir versión, metadatos, mover, enlazar, subcarpetas), administrador
+(permisos, clasificación, papelera, decidir aprobaciones sin flujo). Las concesiones pueden caducar.
+
+**`legibles(db, user)`** es el predicado SQL único de lectura (lista, carpeta, árbol y, en F2, índice y Nexus: filtrar
+ANTES de ordenar por similitud). `tests/test_gestor_documental_f1.py::test_la_lista_y_la_ficha_dicen_lo_mismo`
+comprueba que coincide documento a documento con `nivel_en_documento`. Cambio de comportamiento: antes la lista de
+un no-administrador solo traía lo suyo y lo concedido a su persona (ni rol, ni departamento, ni proyecto), aunque la
+ficha sí se abría; ahora las dos dicen lo mismo.
+
+La migración **no crea concesiones**: tras ella nadie ve más que antes. Dar acceso por carpeta es una decisión de
+la empresa.
+
+## 4. Tipos documentales y metadatos
+
+Por empresa, sin nada fijo salvo la semilla (los 8 valores de la categoría de siempre, con la misma `clave`, para
+que los flujos de aprobación por categoría sigan casando) y los tipos de campo que se saben validar: `texto`,
+`texto_largo`, `numero`, `fecha`, `booleano`, `lista` (con `opciones`), `persona` (de la empresa) y `url`.
+
+- Nombre obligatorio en **es, en y zh** (422 `documentos_textos_es_en_zh`), igual que la etiqueta de cada campo.
+- Los metadatos de un documento se validan contra su tipo: obligatorios (`documento_metadato_obligatorio`), valor
+  (`documento_metadato_no_valido`) y claves que el tipo no declara (`documento_metadato_desconocido`).
+- Borrar un tipo con documentos lo **desactiva** (no se pierde de qué tipo eran); sin documentos, se borra.
+- Gestión: `documentos.gestionar` (dirección y PM). Todo cambio, en la auditoría con el antes y el después.
+
+## 5. Estados de versión y aprobación
+
+`borrador` → `en_aprobacion` → `vigente` → `obsoleto`. Una sola vigente y una sola en aprobación por documento.
+
+- Sin aprobación (ni el documento ni su tipo la piden): la versión subida es **vigente** al momento; la anterior,
+  **obsoleta**.
+- Con aprobación: nace en **borrador** y se **envía sola** si hay flujo (el del tipo, `flujo_aprobacion_id`, o el de
+  su clave en Configuración › Flujos de aprobación). La solicitud del motor de aprobaciones de siempre
+  (`entity_type = document`) lleva como solicitante a **quien subió la versión**: el motor no le deja aprobarla
+  (SoD, infracción registrada). Al aprobar, `_apply_entity_final_decision` llama a `versiones.aplicar_decision`:
+  vigente (la anterior, obsoleta) o, si se rechaza, de vuelta a borrador.
+- Sin flujo: `POST …/versiones/{id}/enviar` y la decide quien administra el documento con
+  `POST …/versiones/{id}/decidir`; nunca quien la subió ni quien la envió (403 `sod_no_puedes_aprobar_lo_tuyo`, con
+  la infracción en GRC).
+- La API de siempre (`/approve`, `/submit-approval`) sigue funcionando y mueve también la versión.
+- **Retirar** (`…/retirar`) deja la vigente obsoleta sin sustituta.
+- **Revisión periódica**: al pasar a vigente se fija `proxima_revision` con los `revision_meses` del tipo; la tarea
+  diaria avisa al autor al vencer y `POST /documents/{id}/revisado` cuenta el siguiente plazo (auditado).
+- **Reserva** (check-out, `reserva_de_documentos.py`): sigue igual e integrada: con el documento reservado por otro,
+  ni versión, ni metadatos, ni mover, ni papelera (423).
+- Cada versión guarda su **huella SHA-256**.
+
+## 6. Papelera, retención y bloqueo legal
+
+- **Tirar** (`POST /documents/{id}/papelera`, administrador del documento; una carpeta, con toda su rama) no borra:
+  marca `eliminado_en` y un **lote**. **Restaurar** devuelve lo del mismo lote; un documento suelto vuelve a su
+  carpeta si sigue viva, si no a la raíz. Lo que está en la papelera no sale en la lista ni en la ficha (404).
+- **Archivar** (`DELETE /documents/{id}`) sigue como antes: no es la papelera.
+- **Purga**: la tarea diaria borra lo que lleva más de `DOCUMENTOS_PAPELERA_DIAS` (30) y la dirección puede purgar uno o
+  vaciar (`documentos.administrar`). Filas y ficheros (los ficheros, tras confirmar).
+- **Bloqueo legal**: el tipo de retención `documents` cubre ahora archivados **y papelera** y se puede bloquear también
+  por `carpeta_id` y `tipo_id` (Configuración › GRC › Retención). Un bloqueo por carpeta retiene **toda su rama**
+  (`papelera.bloqueo_de` y, para cualquier borrado, `app/db/bloqueo_legal._bloqueo_por_rama` en el `before_flush`).
+  Lo bloqueado se queda en la papelera (409 `documento_bajo_bloqueo_legal`; en la tarea, `PURGE_HELD`).
+- **Retención por tipo y carpeta**: la efectiva de un documento es la **mayor** de la de su tipo y la de su carpeta
+  (propia o heredada): nunca se dispone antes de lo que pide cualquiera de las dos. Cuenta desde su último cambio.
+  La disposición del tipo decide: `papelera` (va a la papelera; la purga llega después), `aprobar` (queda pendiente y
+  se avisa; la dirección decide eliminar o conservar N días más, `POST /documents/{id}/disposicion`) o `conservar`.
+
+## 7. Clasificación de la información (D6)
+
+Cuatro niveles: **publico, interno, confidencial, restringido**. Efectiva = la más alta de: la propia del documento,
+la de su carpeta (propia o heredada), la mínima de su tipo y la de la empresa (`DOCUMENTOS_CLASIFICACION_POR_DEFECTO`,
+«interno»). Bajar la propia no baja la efectiva.
+
+- **Restringido** quita los accesos implícitos (dirección y proyecto): solo autor y concesiones expresas.
+- **IA externa**: un documento por encima de `CONOCIMIENTO_MAX_CLASIF_EXTERNA` («interno») no sale a un proveedor de
+  IA externo: el resumen con IA responde 409 `documento_clasificacion_impide_ia`. En F1 todo proveedor cuenta como
+  externo; F2 distingue el local (§18: la pregunta con cita usa solo IA local o da extractos).
+- Cambiarla: administrador del documento (o de la carpeta); queda en la auditoría (`CLASSIFY`) con la efectiva.
+- Pendiente: marca de agua en vista previa y descarga para ≥ confidencial (F3/F5).
+
+## 8. Enganches para el índice de conocimiento (contrato con F2)
+
+- **Permisos**: `app.services.documentos.permisos.legibles(db, user) -> expresión SQL sobre Document` y
+  `mapa(db, user)` (carpetas con su herencia, clasificación y retención). Ningún otro sitio decide la lectura.
+- **Eventos** (`app/services/documentos/eventos.py`): `suscribir(f)`; `f(Evento)` se llama **tras confirmar** la
+  transacción (nunca con un cambio deshecho). Tipos: `version_alta`, `version_estado`, `version_baja`,
+  `documento_papelera`, `documento_restaurado`, `documento_purgado`, `documento_movido`, `permisos`, `clasificacion`.
+  `Evento(tipo, organization_id, documento_id, version_id, carpeta_id, datos)`.
+- **Marca**: `documents.estado_indice = 'pendiente'` cuando hay algo que indexar (versión nueva, cambio de vigente,
+  retirada), para que la tarea de reintento de F2 no dependa de estar suscrita.
+- **Clasificación efectiva**: `servicio.clasificacion_efectiva(db, doc)` y `comun.tope_ia_externa(db, org)`.
+
+## 9. Enlaces con fichas (D13)
+
+Desde F4 es la única unión: las lecturas por ficha (`/by-project`, `/by-task`, `/by-ticket`, `/by-client`,
+`/by-milestone`, el permiso implícito del proyecto y los adjuntos del ticket) van por esta tabla
+(`enlaces.de_la_ficha`). §26.4.
+
+`GET/POST /documents/{id}/enlaces`, `DELETE /documents/{id}/enlaces/{enlace}`. Entidades: `project`, `client`,
+`milestone`, `task`, `ticket`, `contract`, `lesson`, `expense`, `budget`, `kb_article` (se comprueba que la ficha
+existe en la empresa). Editar el documento para enlazar.
+
+## 10. API
+
+Capacidades: `documentos.ver` (personal interno), `documentos.gestionar` (dirección y PM), `documentos.administrar`
+(dirección). ABAC por el prefijo `/api/v1/documents` y por objeto en lo que toca un documento. Todo bajo
+`/api/v1/documents`; el router del gestor va antes que el de siempre.
+
+| Método y ruta | Capacidad | Qué |
+|---|---|---|
+| `GET /clasificaciones` | ver | Niveles, el de la empresa y el tope para IA externa |
+| `GET/POST /carpetas` | ver | Árbol visible / crear carpeta |
+| `GET/PATCH /carpetas/{id}` | ver | Detalle (camino, políticas efectivas, mi nivel) / cambiar |
+| `POST /carpetas/{id}/mover`, `/papelera`, `/restaurar` | ver | Mover la rama, tirarla, restaurarla |
+| `GET/POST /carpetas/{id}/permisos`, `DELETE …/{permiso}` | ver (+ admin de la carpeta o administrar) | Concesiones de carpeta |
+| `GET /tipos`; `POST/PATCH/DELETE /tipos[/{id}]` | ver; gestionar | Tipos documentales |
+| `GET /papelera`; `GET /papelera/empresa` | ver; administrar | Mi papelera / la de la empresa |
+| `POST /papelera/{id}/purgar`, `POST /papelera/vaciar` | administrar | Purga (salvo bloqueo) |
+| `GET /{id}/acceso` | ver | Mi nivel y su motivo, clasificación, IA externa, retención, vigente |
+| `POST /{id}/papelera`, `/restaurar`, `/mover` | ver | Papelera y mover |
+| `PUT /{id}/clasificacion`, `PUT /{id}/metadatos` | ver | Clasificación; tipo y metadatos |
+| `GET/POST /{id}/enlaces`, `DELETE /{id}/enlaces/{enlace}` | ver | Enlaces (D13) |
+| `POST /{id}/versiones/{v}/enviar`, `/decidir`, `/retirar` | ver | Estados de versión |
+| `POST /{id}/revisado` | ver | Revisión periódica hecha |
+| `POST /{id}/disposicion` | administrar | Eliminar o conservar al vencer la retención |
+
+Ampliadas: `GET /documents` (filtros `carpeta_id`, `tipo_id`, `clasificacion`), `POST /documents` y
+`POST /documents/upload` (`carpeta_id`, `tipo_id`, `metadatos` —JSON en el formulario—, `clasificacion`),
+`POST /documents/{id}/permissions` (`team`, `denegar`); las respuestas llevan `carpeta_id`, `tipo_id`,
+`clasificacion`, `clasificacion_efectiva`, `metadatos`, `version_vigente`, `estado_indice`, `proxima_revision` y,
+por versión, `estado`, `vigente_desde` y `huella`. Códigos de error: `scripts/codemods/errores_con_codigo/documentos.json`.
+Las rutas de siempre conservan su guarda (sesión + permiso del documento); que `documentos.ver` las cierre a
+externos es una decisión pendiente (hoy un externo con concesión abre su documento).
+
+## 11. GRC
+
+- **Auditoría encadenada** (`audit_logs`, cadena HMAC): `CREATE`, `UPDATE`, `MOVE`, `CLASSIFY`, `GRANT`, `REVOKE`,
+  `TRASH`, `RESTORE`, `PURGE`, `PURGE_HELD`, `VERSION`, `VERSION_STATE`, `APPROVE`, `REJECT`, `LINK`, `UNLINK`,
+  `REVIEWED`, `REVIEW_DUE`, `DISPOSITION_PENDING`, `DISPOSITION`, `DEACTIVATE`/`DELETE` de tipos, más lo de siempre
+  (reserva, vistas y descargas en `document_access_logs`).
+- **Retención y bloqueo legal**: §6. **Privilegios**: §10 (mínimo privilegio; gestionar y administrar separados).
+- **SoD**: quien sube o envía una versión no la aprueba (§5).
+- **RGPD**: la copia de acceso y portabilidad incluye documentos creados, versiones subidas, concesiones y accesos
+  (`documentos/rgpd.copia`); la supresión quita sus concesiones personales (los documentos son de la empresa y se
+  conservan, art. 17.3.b/e). Un bloqueo legal sobre la persona lo impide antes, como siempre.
+- **Multitenant**: `organization_id` NOT NULL, filtro del ORM, sellado, guarda de escrituras y RLS en las 4 tablas;
+  únicos por empresa; carpetas y tipos de otra empresa responden 404.
+- **Informe de cumplimiento** (`app/services/documentos/cumplimiento.py`): `document_control` (revisiones periódicas
+  vencidas y disposiciones pendientes más de 30 días → `attention`), `information_classification` (reparto por
+  clasificación propia, documentos sin tipo, carpetas restringidas) y `document_retention_holds` (papelera e índice
+  fallido de F2).
+- **BPM** (docs/BPM.md §10): «Aprobación de documento» (`document_approval`, sobre los estados), «Revisión periódica de
+  documento» (`document_periodic_review`) y «Disposición al fin de la retención» (`document_retention_disposition`).
+
+## 12. Ajustes (Config. dinámica, grupo `storage`)
+
+| Ajuste | Defecto | Qué |
+|---|---|---|
+| `DOCUMENTOS_PAPELERA_DIAS` | 30 | Días en la papelera antes de la purga diaria |
+| `DOCUMENTOS_CLASIFICACION_POR_DEFECTO` | interno | Clasificación de lo que no la dice |
+| `CONOCIMIENTO_MAX_CLASIF_EXTERNA` | interno | La más alta que puede salir a un proveedor de IA externo |
+| `DOCUMENT_CHECKOUT_HOURS` | 24 | Reserva (de siempre) |
+
+## 13. Migración `222_gestor_documental`
+
+Idempotente, SQLite y Postgres, con vuelta atrás real (quita columnas, índices y tablas nuevas). Por empresa siembra
+los 8 tipos y la raíz; cada documento sin carpeta va a la de su proyecto (dentro de «Proyectos»), a la de su cliente
+(dentro de «Clientes») o a la raíz; su tipo, el de su categoría; versiones: la última vigente (en aprobación o
+borrador si la aprobación estaba pendiente o rechazada; la anterior queda vigente) y las demás obsoletas; las 5 FK a
+`documentos_enlaces`. No crea concesiones ni toca `document_permissions` (solo dos columnas nuevas con defecto).
+Probada sin ejecutar: `test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_arbol_sin_perder_nada` (dos pasadas).
+
+## 14. Lo que queda (F2–F5)
+
+- **F2** (índice y preguntas): hecha el 30-11-2026 (§15-§24).
+- **F3** (pantallas): hecha el 30-11-2026 (§25); queda la marca de agua y lo de §25.7.
+- **F4** (fusión): hecha el 30-11-2026 (§26).
+- **F5**: portal y medios.
+- **Abierto**: `documentos.ver` en las rutas de siempre (hoy sin capacidad, como antes); favoritos (no entran en F1).
+
+---
+
+# Índice de conocimiento y preguntas con cita (F2)
+
+**Estado:** F2 (backend) hecha el 30-11-2026, sin probar (tests escritos en
+`tests/test_indice_de_conocimiento_f2.py`; se ejecutan en la prueba general). Decisiones: D3 (pgvector), D4
+(extracción con lo que hay + `python-docx`), D5 (un único servicio de vectores, local por defecto), D6 (nada por
+encima de «interno» a una IA externa), D8 (índice común), D9 (no se fusiona con el motor analítico).
+
+| Pieza | Dónde |
+|---|---|
+| Modelos | `app/models/conocimiento.py` (`ConocimientoFragmento`, `ConocimientoIndexado`, `ConocimientoPregunta`) |
+| Migración | `alembic/versions/224_indice_de_conocimiento.py` (padre `223_retira_gestor_externo`) |
+| Servicios | `app/services/conocimiento/` (`vectores`, `vectores_pg`, `extraer`, `trocear`, `fuentes/`, `indice`, `eventos`, `buscar`, `preguntar`, `salud`, `rgpd`, `ajustes`, `proveedores`) |
+| API | `app/api/v1/endpoints/conocimiento.py` (`/api/v1/conocimiento`) |
+| Nexus y MCP | `app/services/ai_chat/tool_execution/documentos.py`; `app/services/mcp_herramientas.py` (`search_documents`, `ask_documents`) |
+| Service Desk | `app/services/service_desk/ai_suggest_service.py` (`doc_matches`) |
+| Tareas | `app/worker.py` (bloque «Índice de conocimiento F2»), docs/WORKER_TASKS.md |
+| Textos | `app/services/textos_de_salida_conocimiento.py`; errores en `scripts/codemods/errores_con_codigo/conocimiento.json` |
+
+## 15. Modelo de datos y fuentes (D8)
+
+| Tabla | Qué |
+|---|---|
+| `conocimiento_fragmentos` | Trozo de texto de una fuente: `fuente` (`documento`; `kb`, `wiki`, `leccion`, `cuaderno` en F4), `fuente_id`, `version_id`/`version_num`, `orden`, `titulo`, `texto`, `pagina`, `parrafo` (o fila), `hoja`, `segundo_ini/fin` (F5), `clasificacion` (copia informativa), `huella`, `embedding` (JSON), `modelo_vector` (firma), `retirado_en` (sustituido pero bajo bloqueo legal) |
+| `conocimiento_indexados` | Estado por fuente (`pendiente`, `indexado`, `sin_texto`, `fallido`), intentos, error, fragmentos, extractor, huella, firma de vectores. Único (empresa, fuente, fuente_id) |
+| `conocimiento_preguntas` | Pregunta (ya redactada por la gobernanza de IA) y su huella, respuesta, citas, modo, abstención, búsqueda (`hibrida`/`texto`), proveedor, clasificación máxima, ms, canal |
+
+Todas con `organization_id` NOT NULL y RLS. Solo en PostgreSQL y **fuera del modelo a propósito**:
+`conocimiento_fragmentos.tsv` (tsvector generado `to_tsvector('simple', título + texto)`, índice GIN
+`ix_conocimiento_fragmentos_tsv`) y `embedding_vec` (pgvector, si la extensión existe; HNSW parcial por dimensión
+`ix_conocimiento_embedding_vec_<d>`). `scripts/paridad_postgres.py` los declara como ruido admitido.
+
+**Fuentes**: un adaptador por fuente en `fuentes/` con `cargar`, `filtro` (predicado de lectura, el MISMO que su
+pantalla), `clasificaciones`, `al_indexar`, `pendientes`, `todos` y `enlace`. Hoy `documento`: la versión **vigente**
+(o la última si no hay vigente), una por documento; papelera y archivados fuera de la búsqueda. La clasificación
+efectiva sale de `documentos.servicio.clasificacion_efectiva` (F1).
+
+## 16. Indexado: extracción, troceado, eventos y cola
+
+1. **Extracción** (`extraer.py`, D4): PDF por página con `pypdf` y OCR de las páginas sin texto (`pypdfium2` +
+   `pytesseract`, si está el binario `tesseract`; `CONOCIMIENTO_OCR_PAGINAS_MAX`); Word con `python-docx` (párrafos y
+   filas de tabla numerados; sin la librería, el lector XML de ofimática); Excel con `openpyxl` (hoja y fila);
+   PowerPoint con `python-pptx` (diapositiva = página, más notas); OpenDocument con el lector XML; HTML con
+   `html.parser` (sin `script`/`style`); texto; imágenes por OCR. Nunca lanza: aviso `formato_no_soportado`,
+   `extraccion_fallida`, `fichero_demasiado_grande`, `paginas_truncadas`. **Pendiente (D4)**: medir con 20
+   documentos reales si las tablas complejas de PDF piden docling como extra opcional.
+2. **Troceado** (`trocear.py`): párrafos juntos hasta `CONOCIMIENTO_FRAGMENTO_CARACTERES`, con solape; **un
+   fragmento no cruza página ni hoja**; un párrafo largo se parte por frases. Tope `CONOCIMIENTO_FRAGMENTOS_MAX`.
+3. **Vectores** (§22) y **reemplazo atómico**: en la misma transacción se borran los fragmentos viejos de la fuente
+   (los bloqueados se marcan `retirado_en`) y se escriben los nuevos; pgvector se rellena después del `flush`.
+4. **Incremental**: misma versión, misma huella (SHA-256 del fichero, F1) y misma firma de vectores → `sin_cambios`.
+5. **Eventos de F1** (`eventos.py`, suscrito en la API y en el worker):
+
+| Evento | Índice |
+|---|---|
+| `version_alta`, `version_estado`, `version_baja`, `documento_restaurado` | Indexar (si no queda versión, retirar) |
+| `documento_purgado` | Retirar (siempre, aunque el indexado al subir esté apagado) |
+| `documento_papelera` | Nada (la búsqueda excluye la papelera) |
+| `documento_movido`, `clasificacion`, `permisos` | Refrescar la copia de la clasificación; si pasa del tope y el vector era de un proveedor externo, a reindexar |
+
+   El suscriptor solo encola (`segundo_plano.encolar(atender_en_fondo, …)`, con ids y la empresa del evento): con
+   Redis va al worker; sin él, en línea en una sesión propia. `CONOCIMIENTO_INDEXAR_AL_SUBIR = false` lo deja a la
+   tarea periódica.
+6. **Cola y tareas**: `conocimiento-reintentar` (cada 15 min, por empresa y por lotes `CONOCIMIENTO_LOTE_REINDEXADO`):
+   documentos con `estado_indice` vacío o `pendiente` (la primera indexación de lo existente sale de aquí) y fuentes
+   `pendiente` con intentos por debajo de `CONOCIMIENTO_REINTENTOS_MAX`; tras el tope, `fallido`.
+   `conocimiento-salud` (diaria): fuentes «indexadas» sin fragmentos, fragmentos huérfanos y vectores de otra firma.
+   Funciones encolables: `conocimiento.eventos:atender_en_fondo`, `conocimiento.indice:indexar_en_fondo` y
+   `:reindexar_empresa`. Pendiente: cola propia `documentos` en Celery (hoy la general).
+
+## 17. Búsqueda híbrida y permisos (el filtro va ANTES de ordenar)
+
+`buscar.buscar(db, user, consulta)`:
+
+1. **Lo legible, primero y en SQL**: `organization_id` de la empresa (más RLS), `retirado_en IS NULL` y, por cada
+   fuente, `EXISTS (SELECT 1 FROM <fuente> WHERE unión AND predicado)` correlacionado. Para documentos, unión por id
+   **y por empresa en los dos lados** (un fragmento no puede apuntar a un documento de otra empresa) y predicado
+   `documentos.permisos.legibles(db, user, mapa)` de F1, sin papelera ni archivados.
+2. **Después, ordenar**, en la MISMA consulta con esas condiciones:
+   - Texto: PostgreSQL `tsv @@ to_tsquery('simple', 't1:* | t2:*')` con `ts_rank_cd` (los términos se limpian a
+     letras y cifras); sin texto completo (SQLite), `LIKE` por términos y puntuación tipo BM25 en Python sobre los
+     candidatos ya filtrados (tope `CONOCIMIENTO_CANDIDATOS_MAX`).
+   - Vectores: pgvector `embedding_vec::vector(n) <=> CAST(:q AS vector(n))` con `vector_dims = n` y la misma firma;
+     sin pgvector, coseno en Python sobre los candidatos ya filtrados. La consulta se codifica con el proveedor de la
+     empresa **y** con el local (lo clasificado por encima del tope se codificó en local, D6).
+3. **Fusión RRF** (`CONOCIMIENTO_RRF_K`). Aciertos solo por vector por debajo de `CONOCIMIENTO_UMBRAL_SIMILITUD`,
+   fuera. Sin nada → abstención.
+4. **Clasificación efectiva** de cada resultado con la regla de F1 (`Mapa.clasificacion_de`), no con la copia.
+
+Respuesta: `items` con la cita (`documento_id`, `titulo`, `version_id`, `version`, `pagina`, `parrafo`, `hoja`,
+`fragmento_id`, `clasificacion`, `puntuacion`, `similitud`, `enlace`, `extracto`), `modo` (`hibrida` o `texto`) y
+`motivo` (`sin_vectores`: no hay modelo; `sin_pgvector`: similitud en Python). **Degradación medida, no rota.**
+
+## 18. Preguntas con cita, abstención y D6
+
+`preguntar.preguntar(db, user, pregunta, canal=…)`:
+
+1. **Límites**: `CONOCIMIENTO_PREGUNTAS_POR_MINUTO` por persona (429 `conocimiento_limite_por_minuto`),
+   `CONOCIMIENTO_GASTO_DIARIO_USD` por empresa sobre `AIUsageLog` del módulo `conocimiento` (429
+   `conocimiento_tope_de_gasto`), interruptor y tope del Gobierno de IA (`modulos_ia.comprobar_modulo`) y el tope
+   general de `call_ai`.
+2. **Recuperar** con §17 (`CONOCIMIENTO_TOP_K`). Sin fuentes → **abstención** («no tengo información suficiente»),
+   sin llamar a la IA.
+3. **D6**: clasificación máxima de lo recuperado frente a `CONOCIMIENTO_MAX_CLASIF_EXTERNA` («interno»):
+
+| Situación | Modo | Qué pasa |
+|---|---|---|
+| ≤ tope | `generada` | `call_ai(module="conocimiento")`: proveedor de la función, con respaldo |
+| > tope y hay proveedor **local** | `local` | `call_ai(provider_id=<local>, respaldo=False)`: solo ese; si falla, extractos |
+| > tope y sin local | `extractos` | No se llama a la IA: extractos con su cita (aviso `conocimiento_sin_ia_local`) |
+| La IA no responde | `extractos` | Aviso `conocimiento_ia_no_disponible` |
+
+   Local (`proveedores.es_local`): tipo en `CONOCIMIENTO_PROVEEDORES_LOCALES` (`ollama`) o dirección `localhost`,
+   de bucle, privada o de enlace local (literal; no se resuelven nombres: falla cerrado). `call_ai` gana `respaldo`
+   y `temperature` (`CONOCIMIENTO_TEMPERATURA`, 0 por defecto).
+4. **Citas**: fuentes numeradas `[n]` con título, versión y página/párrafo; el modelo cita `[n]` y solo vale un `n`
+   de las fuentes dadas (los inventados se descartan); la marca `SIN_INFORMACION_SUFICIENTE` es abstención. En el
+   idioma de la persona (`formato_regional.instruccion_de_idioma`).
+5. **Registro**: fila en `conocimiento_preguntas` y `CONOCIMIENTO_PREGUNTA` en la auditoría encadenada.
+6. **Canales hacia otra IA** (`nexus`, `mcp`): lo que pasa del tope no se devuelve en claro (extracto `None` y
+   `extracto_retenido`; respuesta sustituida y `respuesta_retenida`): el modelo de Nexus o el agente MCP es otro
+   proveedor. La persona lo abre en Documentos (canal `pantalla`).
+
+## 19. API (`/api/v1/conocimiento`)
+
+| Ruta | Capacidad | Qué |
+|---|---|---|
+| `GET /buscar?q=&limite=&carpeta_id=&documento_id=` | `documentos.ver` | Búsqueda con cita (§17), auditada |
+| `POST /preguntar` `{pregunta, documento_ids?, carpeta_id?}` | `conocimiento.preguntar` | Respuesta con cita (§18) |
+| `GET /preguntas` | `conocimiento.preguntar` | Mis preguntas |
+| `GET /documentos/{id}/estado` | `documentos.ver` + lector | Estado del índice del documento |
+| `POST /documentos/{id}/reindexar` | `documentos.ver` + editor | Reindexar ese documento (en cola) |
+| `GET /estado` | `documentos.administrar` | Salud del índice (§16) |
+| `POST /reindexar` `{documento_id?, forzar}` | `documentos.administrar` | Reindexar la empresa (en cola; el primer lote al momento) |
+
+Capacidad nueva `conocimiento.preguntar` (internos). ABAC por el prefijo (`document`, lectura). +3 rutas de
+escritura con guarda en `tests/test_guardas_deniegan.py`.
+
+## 20. Nexus, MCP y Service Desk
+
+- **Nexus**: `buscar_documentos` y `preguntar_documentos` (política: las rutas de §19 y sus capacidades; canal
+  `nexus`). El prompt del agente dice cuándo usarlas y que se cita `[n]` con documento, versión y página; las
+  cifras siguen con el motor analítico (D9: puede usar los dos en el mismo mensaje).
+- **MCP**: `search_documents` y `ask_documents` (canal `mcp`, misma política y capacidades). Las de Nexus no se
+  exponen por MCP.
+- **Service Desk**: la sugerencia de respuesta vuelve a traer documentos (`doc_matches`) desde el índice, con los
+  permisos de quien la pide y auditada (canal `service_desk`). Al prompt solo van los extractos hasta el tope (D6).
+- F4: el contexto de KB de NexusAssist (`core_service`) y las sugerencias de la KB del Service Desk salen del índice
+  común con el permiso de la persona (§26.3).
+
+## 21. GRC
+
+- **Auditoría encadenada**: `CONOCIMIENTO_BUSQUEDA` (huella de la consulta, canal, modo y lo devuelto: fuente,
+  versión, página, clasificación) y `CONOCIMIENTO_PREGUNTA` (huella, modo, proveedor, clasificación máxima, tope y
+  las citas: fuente, versión, página, párrafo). **Nunca el texto** de la consulta ni de los fragmentos.
+  `CONOCIMIENTO_REINDEXAR` al reindexar.
+- **Retención y bloqueo legal** (`app/db/bloqueo_legal.py`): tipo `conocimiento_fragmentos` (los **retirados**,
+  desde `retirado_en`; bloqueables por fragmento, fuente o versión: el reindexado los retira sin borrarlos) y
+  `conocimiento_preguntas` (desde que se hicieron; por pregunta, persona o canal). Etiquetas en es/en/zh.
+- **RGPD** (`conocimiento/rgpd.py`): la copia incluye sus preguntas con citas y dónde están indexados los
+  documentos que creó (ubicación, no contenido); la supresión borra sus preguntas (las bloqueadas quedan
+  anonimizadas: sin persona ni texto). Los fragmentos de documentos se conservan con el documento (registro de la
+  empresa, art. 17.3.b/e); los de fuentes personales (cuaderno) se borrarán con su página (F4).
+- **Privilegios**: buscar con `documentos.ver`, preguntar con `conocimiento.preguntar`, salud y reindexar la empresa
+  con `documentos.administrar`, reindexar un documento con nivel editor en él. Los datos, siempre por el predicado
+  de F1.
+- **BPM**: ningún proceso cambia en F2 (indexar y preguntar no son procesos con pasos humanos).
+
+## 22. Vectores: el servicio único (D5) y pgvector (D3)
+
+- `conocimiento/vectores.py` es **el único** sitio que llama a `encode` (`codificar_con`) y carga el modelo de
+  frases (`modelo_local`, sobre el cargador del motor de asignación). Los 6 sitios que lo hacían por su cuenta pasan
+  por él: `kb_sugerencias` (vector del artículo y consulta), `kb_calidad._vector`, `lecciones._vector`,
+  `ai_modules/_base` (KB de IA y su búsqueda), `incident_intelligence_service._embed_text` y
+  `semantic_classifier._encode_single`. Test: `test_ESTRUCTURAL_un_solo_servicio_de_vectores`.
+- Proveedor por empresa: `local` (defecto; `EMBEDDING_MODEL_NAME` con `SEMANTIC_EMBEDDINGS_BACKEND=transformer`) o
+  `ia` (OpenAI/Azure/Mistral `/embeddings`, Ollama `/api/embed`; `CONOCIMIENTO_VECTORES_PROVEEDOR_ID` y
+  `CONOCIMIENTO_VECTORES_MODELO`). D6: lo que pasa del tope nunca va a un proveedor de vectores externo. La firma se
+  guarda con cada vector y solo se comparan vectores de la misma firma.
+- **pgvector**: imagen `pgvector/pgvector:pg16` en `docker-compose.yml` (setup.bat y setup.sh la usan e informan
+  del estado con `scripts/estado_pgvector.py`). La migración 224 crea la extensión si está disponible;
+  `python -m app.db.rls` (cada instalación y despliegue) la activa si la base pasó después a esa imagen, rellena
+  desde el JSON y crea los HNSW. Sin pgvector: texto completo y similitud en Python.
+
+## 23. Ajustes (Config. dinámica, grupo `conocimiento`)
+
+| Ajuste | Defecto | Qué |
+|---|---|---|
+| `CONOCIMIENTO_VECTORES_PROVEEDOR` | local | `local` o `ia` |
+| `CONOCIMIENTO_VECTORES_PROVEEDOR_ID` | (vacío) | Proveedor de IA para vectores (vacío: el de la empresa) |
+| `CONOCIMIENTO_VECTORES_MODELO` | (vacío) | Modelo de vectores del proveedor |
+| `CONOCIMIENTO_PROVEEDORES_LOCALES` | ollama | Tipos que cuentan como locales (CSV) |
+| `CONOCIMIENTO_INDEXAR_AL_SUBIR` | true | Indexar al subir (si no, la tarea periódica) |
+| `CONOCIMIENTO_FRAGMENTO_CARACTERES` / `_SOLAPE` | 1200 / 150 | Troceado |
+| `CONOCIMIENTO_FRAGMENTOS_MAX` | 3000 | Fragmentos por documento |
+| `CONOCIMIENTO_PAGINAS_MAX` / `_OCR_PAGINAS_MAX` | 500 / 50 | Páginas leídas y por OCR |
+| `CONOCIMIENTO_FICHERO_MB_MAX` | 50 | Tamaño máximo indexado |
+| `CONOCIMIENTO_REINTENTOS_MAX` / `_LOTE_REINDEXADO` | 5 / 200 | Reintento y lote |
+| `CONOCIMIENTO_TOP_K` / `_CANDIDATOS_MAX` / `_RRF_K` | 8 / 2000 / 60 | Búsqueda |
+| `CONOCIMIENTO_UMBRAL_SIMILITUD` | 0.35 | Abstención por vector |
+| `CONOCIMIENTO_EXTRACTO_CARACTERES` | 400 | Extracto de cada cita |
+| `CONOCIMIENTO_PREGUNTAS_POR_MINUTO` / `_GASTO_DIARIO_USD` | 10 / 0 | Límites |
+| `CONOCIMIENTO_TOKENS_MAX` / `_TEMPERATURA` | 1200 / 0 | Respuesta |
+| `CONOCIMIENTO_MAX_CLASIF_EXTERNA` | interno | (F1, grupo `storage`) tope de la IA externa |
+
+## 24. Lo que queda para F3–F5
+
+- **F3** (pantallas): hecha el 30-11-2026 (§25): «Preguntar» en `/documents` y en el cajón, con citas que abren la
+  página; búsqueda en el contenido en el explorador; textos es/en/zh de modos, avisos y motivos. Pasan a F4 (§25.7):
+  grupo «Documentos» de `/search`, citas en Nexus, salud del índice en Configuración y valoración de respuestas.
+- **F4** (fusión): hecha el 30-11-2026 (§26).
+- **F5**: preguntas en el portal (solo lo publicado, acotado a empresa y cliente; canal `portal`); medios transcritos
+  con cita por segundo (`segundo_ini/fin` ya existen).
+- **Abierto**: cola Celery propia `documentos`; medir docling (D4); texto completo con configuración por idioma
+  (hoy `simple`, sin raíces); coste de los vectores por proveedor en `AIUsageLog`.
+
+## 25. Pantallas (F3, 30-11-2026)
+
+Sin migración ni rutas nuevas: las pantallas consumen la API de §10 (F1), `/documents` de siempre ampliada y
+`/conocimiento` (§19, F2). Manual de uso: README §18.5. Kit y diseño estándar (`PageShell` + `PageHeader`, `Tabs`,
+`Tabla`, `Drawer`, `Modal` + `PieDeModal`, campos con `label`, `StatusBadge`, `EmptyState`, `Cargando`, `Aviso`,
+`SelectorDeContexto`, `BarraDeFiltros`, `IconButton variante="caja"`); textos en el bloque `documentos` de
+`frontend/src/i18n/langs/{es,en,zh}.mjs` (438 claves) y `ajustes.s_documentos(_d)`.
+
+### 25.1 Piezas
+
+| Pieza | Fichero (`frontend/src/…`) | Qué |
+|---|---|---|
+| Página | `pages/DocumentsPage.tsx` | `/documents`: pestañas Explorador, Papelera y Preguntar (`?vista=`); abre `?doc=…&pagina=…&parrafo=…` (los enlaces de cita que arma el índice, §18) |
+| API | `services/api/documentosGestor.ts` | `documentosApi` (F1 + lo de siempre), `conocimientoApi` (F2), tipos y claves de React Query |
+| Explorador | `components/documentos/ExploradorDeDocumentos.tsx` | Árbol, contexto «Vinculado con» (proyecto o cliente), filtros, lista/rejilla, búsqueda en el contenido, acciones de carpeta y masivas. Exporta `DocumentosDeFicha` |
+| Árbol | `components/documentos/ArbolDeCarpetas.tsx` | `GET /documents/carpetas` (solo lo visible, §2) |
+| Diálogos | `components/documentos/DialogosDeCarpeta.tsx` | Crear/ajustar carpeta, mover (sin la propia rama), permisos de carpeta y `ListaDeConcesiones` (carpeta y documento: persona, rol real de `/auth/roles`, departamento o equipo; nivel, denegar, caducidad) |
+| Subida | `components/documentos/SubidaDeDocumento.tsx` | `POST /documents/upload` con `carpeta_id`, `tipo_id`, `metadatos` (JSON), `clasificacion` y la ficha de origen (`project_id`, `client_id`, `ticket_id`, `task_id`) |
+| Ficha | `components/documentos/FichaDeDocumento.tsx`, `PestanaVersiones.tsx`, `PestanasDeFicha.tsx` | Cajón con vista previa, versiones, metadatos, acceso, enlaces, ciclo de vida, historial y preguntar |
+| Metadatos | `components/documentos/FormularioDeMetadatos.tsx` | Formulario generado desde `tipo.campos` (nada fijo): `texto`, `texto_largo`, `numero`, `fecha`, `booleano`, `lista`, `persona`, `url` |
+| Papelera | `components/documentos/PapeleraDeDocumentos.tsx` | Mía / de la empresa, restaurar, purgar, vaciar |
+| Preguntar | `components/documentos/PreguntarALosDocumentos.tsx` | Chat con las piezas comunes (`components/chat`); citas pulsables (`CitaPulsable`) |
+| Configuración | `components/documentos/ConfigDocumentos.tsx` | `/settings/documentos` (grupo Empresa, `documentos.gestionar`) |
+| Comunes | `components/documentos/comun.tsx`, `Documentos.css` | Datos compartidos, árbol, rutas legibles, etiquetas, pastillas de clasificación y estado, selector de fichero |
+
+### 25.2 Decisiones (con motivo)
+
+- **Un solo explorador**: la pestaña Documentos de proyecto, cliente (nueva), ticket y tarea es el mismo componente
+  sin árbol (`DocumentosDeFicha`). Proyecto, ticket, tarea y (desde F4) cliente leen `/by-project`, `/by-ticket`,
+  `/by-task` y `/by-client`, todas sobre `documentos_enlaces` (§26.4). Se retiraron `components/DocumentsPanel.tsx` y la
+  página antigua (`pages/documentos/*`, `DocumentsPage.css`).
+- **Filtros en pantalla** (tipo, clasificación **efectiva**, estado de la última versión, etiquetas) sobre la página
+  de hasta 200 de la lista; el servidor filtra carpeta y título. El filtro de clasificación es la efectiva (la que se
+  ve), no la propia (`?clasificacion=` del servidor).
+- **Búsqueda**: el título va por `GET /documents?search=`; con 3 letras o más, además, `GET /conocimiento/buscar`
+  (híbrida, permiso aplicado antes de ordenar, §17). Si el índice no responde, la pantalla lo dice y la lista sigue.
+- **«Quién puede ver esto y por qué»** se arma con lo que ya da la API, en el orden de la regla única (§3): `GET
+  /{id}/acceso` (mi nivel y motivo), el autor, `GET /{id}/permissions` (concesiones del documento), `GET
+  /carpetas/{id}/permisos` de cada carpeta del camino hasta la que corta la herencia (solo quien administra la carpeta
+  las ve; al resto se le dice) y los implícitos (dirección y proyecto; ninguno si es restringido).
+- **SoD en la pantalla**: Aprobar/Rechazar se desactivan para quien subió la versión (`uploader_id`); el servidor lo
+  impide igual (403 `sod_no_puedes_aprobar_lo_tuyo`). Con flujo del motor se decide el paso con `/approve` de siempre
+  (el motor aplica su SoD).
+- **D6 en la pantalla**: con `ia_externa_permitida = false` el resumen con IA se desactiva y se explica; al subir algo
+  confidencial o restringido se avisa; en Preguntar se traducen los avisos `conocimiento_sin_ia_local` y
+  `conocimiento_ia_no_disponible` y el extracto retenido.
+- **Historial**: la auditoría encadenada del documento por `GET /enterprise/audit-log?resource=documents&resource_id=`
+  (capacidad `empresa.administrar`); la pestaña solo sale a quien la tiene.
+- **Capacidades**: `/documents` pasa de `colaboracion.ver` a `documentos.ver` (la de su API;
+  `permisos/navegacion.ts`). Preguntar: `conocimiento.preguntar`. Configuración: `documentos.gestionar`; los ajustes de
+  Config. dinámica (grupo `storage`) los escribe `org.administrar`.
+
+### 25.3 Configuración › Documentos
+
+Ajustes `DOCUMENTOS_PAPELERA_DIAS`, `DOCUMENTOS_CLASIFICACION_POR_DEFECTO` y `CONOCIMIENTO_MAX_CLASIF_EXTERNA` (§12);
+tipos documentales (nombres y descripciones es/en/zh, campos con etiquetas es/en/zh, clasificación mínima, retención,
+disposición, aprobación con flujo de `entity_type = document`, revisión periódica, orden, activo); tipo por defecto de
+cada carpeta (lo cambia quien administra la carpeta o tiene `documentos.administrar`).
+
+### 25.4 GRC
+
+Ninguna escritura nueva: cada acción de pantalla es una ruta de F1/F2 con su auditoría, su ABAC y su SoD. La
+pantalla no guarda nada en el navegador. RGPD, retención y bloqueo legal: sin cambios (§11, §21). BPM: sin procesos
+nuevos (los de §11 se ejercen desde la ficha).
+
+### 25.5 Vigilantes y tests
+
+- `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx` (escrito sin ejecutar): ruta y sección por capacidad,
+  árbol, rutas, filtros, metadatos, citas, chat común, un solo explorador en las fichas, kit sin marcado propio, SoD e
+  i18n (mismas claves y variables en es/en/zh; cada clave usada existe).
+- `comprobarChatUnico` (`scripts/kit_pendientes.mjs`) vigila también `PreguntarALosDocumentos.tsx`.
+- `disenoSinEmojis` recorre `components/documentos`; `matrizDePermisos` mira el selector de rol de las concesiones.
+- `kit-pendientes.json`: fuera las entradas de los ficheros retirados (`DocumentsPage.css`, `SubidaYCompartir.tsx`);
+  `kit-migracion-plan.md` se rehace al ejecutar el script en la prueba general.
+
+### 25.6 Limitaciones conocidas
+
+- ~~Papelera solo de documentos~~: resuelto en F4 (`GET /documents/papelera/carpetas` y restaurar con destino, §26.5).
+- Enlaces: se elige la ficha para proyecto y cliente; el resto (ticket, tarea, contrato…) se enlaza por
+  identificador. Solo el proyecto abre su ficha desde el enlace.
+- El filtro «Vinculado con» del explorador cubre proyecto y cliente; los documentos de un ticket o tarea están en su
+  ficha.
+- ~~Valoración sin ruta~~: resuelto en F4 (`POST /conocimiento/preguntas/{id}/valorar`, §26.5).
+
+### 25.7 Lo que queda para F4–F5
+
+- **F4**: hecho el 30-11-2026 (§26.8).
+- **F5**: preguntas en el portal (mismo panel, canal `portal`) y medios con cita por segundo (la vista previa saltará
+  al segundo citado).
+
+---
+
+# Fusión y retirada de duplicados (F4)
+
+**Estado:** hecha el 30-11-2026, sin probar (tests escritos en `tests/test_fusion_de_conocimiento_f4.py` y
+`tests/test_conocimiento_pgvector.py`; se ejecutan en la prueba general). Decisiones: D8 (fuentes del índice común;
+cuaderno solo si su dueño lo activa), D13 (enlaces), deuda #62 (dos KB).
+
+| Pieza | Dónde |
+|---|---|
+| Migración | `alembic/versions/226_fusion_de_conocimiento.py` (padre `225_auditorias`, de Auditorías F0 en paralelo) |
+| Fuentes nuevas | `app/services/conocimiento/fuentes/{kb,wiki,leccion,cuaderno,_texto}.py` |
+| Eventos de las fuentes | `conocimiento/eventos.fuente_cambiada` (tras confirmar), llamado desde KB, wiki, lecciones y cuaderno |
+| KB única | `app/models/service_desk/knowledge.py` (`is_ai_generated`, `categoria_ia`), `services/ai_modules/kb.py`, `services/service_desk/kb_sugerencias.py` |
+| D13 | `services/documentos/enlaces.py` (`de_la_ficha`, `asegurar`, `ficha_de`), `services/documentos/tipos.py` (`tipo_de_clave`, `categoria_de`); los atributos de compatibilidad del modelo se retiraron en F5 (§27.6) |
+| Papelera de carpetas y restaurar con destino | `services/documentos/papelera.py`, `endpoints/documentos_gestor.py` |
+| Valoración | `services/conocimiento/preguntar.valorar`, `endpoints/conocimiento.py` |
+| Marca de agua | `services/documentos/marca_de_agua.py` |
+| Pantallas | `components/documentos/*` (papelera de carpetas, valorar, salud del índice, marca de agua), `pages/SearchPage.tsx`, `pages/NexusAgentPage.tsx`, `components/cuaderno/ModalIndice.tsx`, aperturas por URL en wiki, lecciones y KB |
+| Errores | `scripts/codemods/errores_con_codigo/fusion_de_conocimiento.json` |
+
+## 26.1 Fuentes del índice común (D8)
+
+| Fuente | Qué se indexa | Permiso (el MISMO predicado SQL que su pantalla) | Clasificación (D6) | Cita abre |
+|---|---|---|---|---|
+| `documento` | Versión vigente (F2) | `documentos.permisos.legibles` | Efectiva de F1 | `/documents?doc=…&pagina=…` |
+| `kb` | Artículo no archivado: `[KB-n] título`, resumen y cuerpo | Interno: lo no archivado de su empresa; externo: lo publicado; sin persona (portal, sistema): lo publicado y, con `solo_publico`, lo público. `alcance.solo_publicado` (sugerencias, contexto de la IA) acota a lo publicado | Publicado y público → `publico`; si no, `interno` | `/service-desk?kb=…` |
+| `wiki` | Página activa de un espacio activo (título y `content_text`) | `epics_service.acotar_espacios` (proyecto visible; espacio de empresa al interno, al externo solo si es público) | Visibilidad `portal`/`public` → `publico`; `team` → `interno` | `/wiki?page=…` |
+| `leccion` | Código, título; qué pasó, causa, impacto y recomendación | `lecciones.predicado_visibles` (extraído de su `_filtro_visibles`: la pantalla y el índice usan la misma expresión) | De un incidente de seguridad → `confidencial`; resto `interno` | `/lessons?leccion=…` |
+| `cuaderno` | Página viva de un cuaderno con `en_indice` | `cuaderno.acceso.filtro_paginas_legibles` (dueño y compartido expreso) **y** cuaderno con `en_indice` | `interno` | `/notebook?page=…` |
+
+- **El cuaderno solo entra si su DUEÑO lo activa** (`notebooks.en_indice`, falso por defecto; `PATCH
+  /notebook/notebooks/{id}` `{en_indice}`, solo el dueño, auditado `INDEX_ON`/`INDEX_OFF`). Es el ajuste de cada persona
+  sobre cada uno de sus cuadernos; nadie más (ni dirección ni superadministrador) lo cambia. Activarlo **no amplía quién
+  lo lee**: solo hace buscable lo que ya podía leer quien lo lee. Desactivarlo retira sus fragmentos.
+- **Sin persona** (`user=None`: portal de clientes o trabajo de sistema) solo responde la KB publicada (y pública para el
+  portal); el resto de fuentes da `false()`. La wiki publicada al portal entra con F5 (D10).
+- La búsqueda acepta `fuentes_solo` (p. ej. solo `kb`) y `alcance` (`solo_publico`, `solo_publicado`), que se pasan al
+  predicado de cada fuente: siguen aplicándose ANTES de ordenar (§17).
+- **Indexado por eventos**: los servicios llaman a `fuente_cambiada(db, fuente, id)` al crear, cambiar, publicar,
+  devolver, restaurar versión, mandar a la papelera, restaurar o borrar (KB: `kb_service`, `known_error_service`,
+  `ai_modules/kb`; wiki: `epics_service`; lecciones: `lecciones`; cuaderno: `cuaderno/servicio`). Se apunta en la sesión
+  y se encola **tras confirmar** (`after_commit`; un cambio deshecho no llega) con `indice.indexar_en_fondo`.
+- **Reindexado inicial y red de seguridad**: `pendientes()` de cada fuente de texto devuelve lo que no está en
+  `conocimiento_indexados` o cambió después de indexarse (`updated_at`/`created_at` > `indexado_en`). La tarea
+  `conocimiento-reintentar` (cada 15 min, por lotes) indexa así todo lo existente tras la migración y lo que un evento
+  perdido dejara atrás. `POST /conocimiento/reindexar` sigue reindexando todas las fuentes de la empresa.
+- Fragmentos de texto: un párrafo por bloque (cita por párrafo, sin página); huella = clasificación + título + texto.
+
+## 26.2 Una sola base de conocimiento (deuda #62)
+
+- `ai_kb_articles` **se fusiona en `sd_kb_articles` con los mismos ids** (no hace falta tabla de correspondencia):
+  número `KB-xxxx` siguiente de su empresa, `is_ai_generated = True`, categoría libre en `categoria_ia`, etiquetas
+  (lista JSON → texto con comas), visitas, votos útiles, revisor, ticket de origen y fechas; publicada → `published`,
+  si no → `draft`; **nunca pública** (no estaba en el portal); con su versión 1. Lo único que no se copia es su vector,
+  que se rehace en el índice. Si quedara alguna sin fusionar, la tabla no se borra (aviso en el registro).
+- Se retiran `ai_kb_articles`, `sd_kb_articles.embedding` (JSON) y `sd_kb_articles.embedding_vec` (pgvector, migración
+  116) con sus HNSW, `services/service_desk/kb_vectores.py`, `ai_modules._base.compute_kb_embedding` y
+  `kb_vector_search`. La búsqueda por significado de la KB es la del índice común.
+- **Rutas `/ai-modules/kb*` iguales** (misma forma de respuesta) sobre la KB única: listar los generados por IA,
+  generar desde un ticket (nace **borrador interno**, con número y versión, y lo publica quien revisa: mismo ciclo
+  editorial, BPM `kb_authoring`), buscar (el buscador de la KB, con el permiso de quien busca), reindexar (la KB de la
+  empresa en el índice) y editar (solo los generados por IA, con versión).
+- **Regresión de F2 arreglada**: sin modelo de frases, `kb_vector_search` devolvía vacío. Ahora el índice busca por
+  texto completo (o palabras en SQLite) y, si aún no tiene el artículo, `kb_sugerencias` cae a palabras sobre la tabla.
+- Contradicciones de la pasada diaria (`kb_calidad._contradicciones`): el vector de cada artículo es el de su primer
+  fragmento en el índice, con la firma más frecuente (vectores de modelos distintos no se comparan).
+
+## 26.3 Nexus, Service Desk y huecos de conocimiento
+
+- `kb_sugerencias.sugerir(db, texto, solo_publico, user=)` va al índice (`fuentes_solo=("kb",)`,
+  `alcance.solo_publicado`). `score` según `method`: `vector` (coseno del mejor fragmento) o `words` (fracción de
+  palabras de la consulta presentes en el artículo), las mismas escalas que los umbrales `SD_KB_RAG_MIN_SCORE_*`.
+- **Nexus** (`ai_chat/core_service`): `kb_calidad.contexto(..., user=user)` → artículos del índice con el permiso de la
+  persona, corrección del experto delante y citas `[KB-n]`.
+- **Service Desk**: la sugerencia de respuesta (`ai_suggest_service`) pasa la persona; el portal y el bot del portal
+  (sin persona) ven lo publicado y público.
+- **Huecos** (`sd_kb_gaps`): una abstención del índice (`preguntar`) se apunta como pregunta sin respuesta con origen
+  `indice_<canal>` (pantalla, nexus, mcp, service_desk) y una valoración negativa con `indice_valoracion`; se agrupan
+  con las repetidas y siguen su flujo de siempre (responsable, plazo, tarea, cierre al publicar). Con la pregunta ya
+  redactada por la gobernanza de IA. Nunca tumba la respuesta (punto de guardado).
+
+## 26.4 D13: enlaces en lugar de FK
+
+- Migración 226: lo que quede en `documents.project_id/client_id/milestone_id/task_id/ticket_id` pasa a
+  `documentos_enlaces` (si falta) y la `category` de un documento sin tipo pasa al tipo de su clave; después se borran
+  las 6 columnas, sus índices y, en PostgreSQL, el tipo `documentcategory`.
+- **Sin compatibilidad en el modelo (F5, §27.6)**: en F4 `Document.project_id` (y los otros 4) y `Document.category`
+  quedaron como atributos híbridos que leían y escribían enlaces y el tipo; en F5 se **retiraron** (con el
+  `before_flush` `_resolver_categorias` y `FK_DE_FICHA`). Ahora cada módulo lo dice explícito:
+  - **Crear**: `Document(..., tipo_id=tipos.tipo_de_clave(db, org, "<clave>"))` o, si el documento aún no tiene
+    empresa, `tipos.asignar(db, doc, "<clave>")` tras guardarlo; y `enlaces.asegurar(db, doc, "project", id)` o
+    `enlaces.asegurar_fichas(db, doc, usuario, project_id=…, client_id=…)`. El enlace y el tipo son SIEMPRE de la
+    empresa del documento.
+  - **Leer**: `enlaces.ficha_de(doc, "project")` (la del enlace más antiguo), `enlaces.fichas_de(doc)` (los 5 nombres
+    de siempre) y `tipos.categoria_de(doc)` (la clave del tipo; un tipo propio de la empresa sale como `other`).
+  - **Consultar**: `enlaces.de_la_ficha("project", id)` y `tipos.de_la_categoria("legal")` («other» incluye sin tipo).
+  - **API de siempre, igual**: `POST /documents` y `POST /documents/upload` aceptan `project_id`, `client_id`,
+    `milestone_id` (en la subida, nuevo en F5), `task_id`, `ticket_id` y `category` y los convierten en enlaces y tipo
+    (`_ubicar`); `PATCH /documents/{id}` con `category` cambia el tipo; `?project_id=` y `?category=` filtran por enlace
+    y por tipo; la ficha devuelve los 5 identificadores y `category` calculados.
+- Lecturas por ficha explícitas sobre enlaces (`enlaces.de_la_ficha`): `/by-project`, `/by-task`, `/by-ticket` y las
+  nuevas `/by-client/{id}` y `/by-milestone/{id}`; el permiso implícito «miembro del proyecto» (§3) mira los enlaces de
+  proyecto (todos, no solo el primero); adjuntos del ticket (`adjuntos_de_canal`) y plantilla desde proyecto.
+- Se retiraron `enlaces.reflejar_fk` y el vaciado de la FK al desenlazar (ya no hay dos copias que mantener iguales).
+- Se borran `enlaces_documentales` y `carpetas_documentales` (conector antiguo, F0; sin filas: si tuvieran, no se
+  borran y se avisa) y su modelo `app/models/conectores.py`.
+
+## 26.5 Rutas nuevas
+
+| Método y ruta | Capacidad | Qué |
+|---|---|---|
+| `GET /documents/papelera/carpetas[?empresa=true]` | `documentos.ver` (`empresa=true`: `documentos.administrar`) | Carpetas en la papelera (las que tiré; o todas): raíz del lote, padre en la papelera, carpetas y documentos que volverían |
+| `POST /documents/{id}/restaurar` `{destino?}` | `documentos.ver` + admin del documento | Si su carpeta está en la papelera: sin `destino` → 409 `documento_carpeta_en_papelera`; `carpeta` restaura la carpeta (desde la más alta del camino en la papelera, con su lote); `raiz` lo deja en la raíz |
+| `GET /documents/{id}/descarga-marcada[?version_id=]` | `documentos.ver` + lector | Descarga con marca de agua (§26.7); auditada (`DOWNLOAD`) y en `document_access_logs` |
+| `GET /documents/by-client/{id}`, `/by-milestone/{id}` | sesión + permiso único | Documentos enlazados con la ficha (D13) |
+| `POST /conocimiento/preguntas/{id}/valorar` `{valor: 1/-1, comentario?}` | `conocimiento.preguntar` + quien preguntó | Valoración (la última vale); −1 apunta un hueco; auditada `CONOCIMIENTO_VALORACION` sin el texto del comentario (solo si lo hay y su huella) |
+| `PATCH /notebook/notebooks/{id}` `{en_indice}` | `cuaderno.usar` + dueño | Incluir el cuaderno en el índice común |
+
+`GET /conocimiento/preguntas` trae `valoracion` y `valoracion_comentario`. +1 ruta de escritura con guarda en
+`tests/test_guardas_deniegan.py` (1496). CORS expone `X-Marca-De-Agua`.
+
+## 26.6 Concesiones de documento y de carpeta: no se fusionan (justificación)
+
+Se estudió fusionar `document_permissions` (documento) y `documentos_permisos` (carpeta) en una tabla con
+`documento_id` o `carpeta_id`. **No se hace**:
+
+1. No duplican lógica: una sola regla (`permisos.py`, §3) las lee a las dos con los mismos sujetos y niveles, y un solo
+   predicado SQL (`legibles`) decide la lectura en lista, árbol, índice y Nexus. No hay dos verdades que reconciliar.
+2. Romperían la API pública de siempre: `/documents/{id}/permissions` devuelve y borra por id de `document_permissions`
+   (pantalla, semilla, ABAC por objeto, 6 ficheros de tests) y la de carpeta tiene su propio contrato (409 por repetida,
+   caducidad, `denegar`).
+3. Semántica distinta que una tabla única obligaría a vigilar con `CHECK`: la concesión de carpeta **hereda** por la
+   rama y puede cortarse (`hereda_permisos`); la de documento no hereda y gana a una denegación heredada (regla 3).
+4. RGPD y retención ya las tratan juntas (`documentos/rgpd.py`: copia y supresión de las dos).
+
+Si un día se quiere una tabla, la vía es una vista `documentos_concesiones` (UNION) para informes, sin tocar la API.
+
+## 26.7 Marca de agua (confidencial o superior)
+
+- Umbral `DOCUMENTOS_MARCA_DESDE` (Config. dinámica, grupo `storage`, defecto `confidencial`; Configuración ›
+  Documentos). Sobre la clasificación EFECTIVA (§7).
+- **Descarga**: los PDF salen con «CLASIFICACIÓN · nombre y correo · fecha UTC» en diagonal en cada página
+  (`pypdf` + `reportlab`, ya en requirements). Por `GET …/descarga-marcada` y también en la entrega local
+  (`/documents/file/...`). Otros formatos salen tal cual con `X-Marca-De-Agua: no-aplicable` (la pantalla lo avisa).
+  Un PDF que no se puede marcar (cifrado, roto) **no se entrega**: 409 `documento_sin_marca`.
+- **Vista previa**: capa semitransparente con el mismo texto (no bloquea la interacción).
+- Pendiente (F5): marcar imágenes y ofimática (convertir a PDF) y la descarga directa presignada de S3 (hoy la
+  pantalla usa la ruta marcada para lo confidencial; el enlace presignado de la lista sigue existiendo).
+
+## 26.8 Pantallas (F4)
+
+- **Papelera**: Documentos / Carpetas y mía / de la empresa; restaurar carpeta (desactivado si su padre está en la
+  papelera); restaurar documento con carpeta en la papelera pregunta en un `Modal` («Restaurar también su carpeta» /
+  «Dejarlo en la raíz»).
+- **Preguntar**: «Útil» / «No útil» bajo cada respuesta; «No útil» pide comentario opcional y avisa de que se apunta
+  como hueco.
+- **Configuración › Documentos**: salud del índice (fuentes por estado, sin indexar, fragmentos, con vector, retenidos
+  por bloqueo, texto completo, pgvector, firma, fallidos) y «Reindexar todo», con `documentos.administrar`; ajuste de
+  la marca de agua.
+- **Búsqueda** (`/search`): grupo «Documentos» desde `GET /conocimiento/buscar` (3 letras o más; si falla, el resto
+  sigue), con la fuente (documento, artículo, página de wiki, lección, página del cuaderno) y la cita.
+- **Nexus Agent**: las citas de `buscar_documentos` / `preguntar_documentos` son pulsables y `[n]` lleva a la cita.
+- **Marca de agua** en la vista previa y descarga marcada en la ficha.
+- **Mi cuaderno**: «Índice de búsqueda» (solo el dueño) con la explicación de activar y desactivar.
+- **Ficha de cliente**: lee `GET /documents/by-client/{id}` (enlaces).
+- Las citas abren su elemento: `/wiki?page=`, `/lessons?leccion=`, `/service-desk?kb=` (nuevos), `/documents?doc=` y
+  `/notebook?page=` (ya estaban).
+- Textos es/en/zh: 64 claves nuevas en `documentos` y 9 en `cuaderno`; `ajuste_DOCUMENTOS_MARCA_DESDE`.
+
+## 26.9 GRC
+
+- **Auditoría encadenada**: `INDEX_ON`/`INDEX_OFF` (cuaderno), `CONOCIMIENTO_VALORACION`, `DOWNLOAD` (marca),
+  `RESTORE` de carpeta al restaurar con destino; lo de siempre en KB (versiones), wiki (versiones), lecciones.
+- **Retención y bloqueo legal**: los fragmentos de las fuentes nuevas son del tipo `conocimiento_fragmentos` (§21: el
+  reindexado y la retirada los retiran sin borrar si están bloqueados). Los artículos fusionados son filas de
+  `sd_kb_articles` con su retención de siempre. La papelera de carpetas respeta el bloqueo por rama (§6).
+- **RGPD**: la copia incluye la valoración y su comentario; la supresión borra pregunta y valoración (anonimiza si
+  está bloqueada) y **los fragmentos del cuaderno de la persona** y los que quedaron sin página (el RGPD del cuaderno
+  corre antes; lo bloqueado se retira sin borrar). KB, wiki y lecciones son de la empresa: sus fragmentos siguen a su
+  artículo, página o lección (art. 17.3.b/e).
+- **Privilegios**: mínimo privilegio sin cambios: valorar solo lo propio; papelera de la empresa con
+  `documentos.administrar`; el índice del cuaderno solo lo cambia el dueño; cada fuente con su predicado.
+- **Multitenant**: sin tablas nuevas; las fuentes unen por id **y empresa** en los dos lados (un fragmento no puede
+  apuntar a una fila de otra empresa); `sin_filtro_de_tenant` solo con la empresa explícita al cargar.
+- **BPM**: «Creación de Artículos KB» (`kb_authoring`) no cambia de pasos (contadores iguales); su descripción dice que
+  los generados por IA nacen en borrador y que lo publicado se indexa (es/en/zh).
+
+## 26.10 Lo que queda para F5
+
+- Portal: preguntas sobre lo publicado (canal `portal`), incluida la wiki publicada al portal (D10).
+- Medios transcritos con cita por segundo (D11).
+- Marca de agua de imágenes y ofimática, y retirar la descarga presignada directa para lo confidencial.
+- Nexus: numerar las citas de varias llamadas a las herramientas de documentos en una sola serie (hoy cada llamada
+  empieza en [1]); citas también en el panel lateral NexusAssist (no usa herramientas).
+- Ficha de hito con pestaña de documentos (la ruta `/by-client`/`/by-milestone` ya existe).
+- ~~Retirar los atributos de compatibilidad `Document.project_id`/`category`~~: hecho en F5 (§27.6).
+- Cola Celery propia `documentos`; docling (D4); texto completo por idioma.
+
+## 27.6 Retirada de los atributos de compatibilidad (F5)
+
+**Estado:** hecha el 30-11-2026, sin probar (test en `tests/test_retirada_compatibilidad_documentos_f5.py`; se ejecuta
+en la prueba general). Sin migración: las columnas ya se borraron en la 226; esto solo quita código.
+
+**Qué se retiró** de `app/models/documents.py`: los híbridos `Document.project_id`, `client_id`, `milestone_id`,
+`task_id`, `ticket_id` (con `_FichaComparator`: `== x` era un `EXISTS` sobre enlaces) y `Document.category` (con
+`_CategoriaComparator`), el `before_flush` `_resolver_categorias` (convertía una categoría escrita en el tipo de su
+clave) y `FK_DE_FICHA` (la migración 226 tiene su propia copia; `enlaces.FK_A_ENTIDAD` es la del código). §26.4 dice
+cómo se hace ahora.
+
+**Ayudantes nuevos**:
+
+| Dónde | Ayudante | Qué |
+|---|---|---|
+| `documentos/tipos.py` | `tipo_de_clave(db, org, clave)` | Id del tipo de esa clave **en esa empresa** (filtro explícito por empresa; siembra los de fábrica si faltan; clave desconocida → `other`; sin empresa → `None`, nunca el de otra) |
+| | `asignar(db, doc, clave)` | El tipo de la empresa del documento (si aún no la tiene, guarda antes para que la sesión la selle) |
+| | `categoria_de(doc)` / `de_la_categoria(c)` / `clave_de(c)` | Leer la categoría de siempre / predicado SQL / normalizar |
+| `documentos/enlaces.py` | `asegurar(db, doc, entidad, id)` | Ahora entra en `doc.enlaces` (se lee al momento), valida la entidad y usa la empresa del documento |
+| | `asegurar_fichas(db, doc, usuario, project_id=…, …)` | Los enlaces de los 5 nombres antiguos que traigan valor |
+| | `ficha_de(doc, entidad)` / `fichas_de(doc)` | Leer la ficha (enlace más antiguo) / los 5 nombres de siempre |
+
+`tipos.sembrar` filtra ahora por empresa de forma explícita (antes dependía del filtro de la sesión) y `por_categoria`
+delega en `tipo_de_clave`.
+
+**Medición** (búsqueda en `app/`, `scripts/` y `tests/`; los usos de `ClientDocument.project_id` son una columna real de
+otra tabla y no cuentan):
+
+| Fichero | Usos antes | Qué eran | Después |
+|---|---|---|---|
+| `app/services/documents_service.py` | 20 | alta JSON (4 argumentos) y subida (5), `_ubicar` (lee `doc.project_id`, `client_id` y `category` ×2), filtro `Document.category ==`, serializadores (lista 1, ficha 5), pop de `_categoria_pendiente` | 0 (`_ubicar` recibe `categoria` y `fichas` y crea los enlaces; `update_document` traduce `category` a tipo) |
+| `app/services/alm_actas.py` | 1 | `Document(category=…)` | 0 (`tipos.asignar`) |
+| `app/services/ausencias/documentos.py` | 1 | `category=other` | 0 (`tipo_id=tipo_de_clave`) |
+| `app/services/certificaciones/generacion.py` | 2 | `category=`, `project_id=` | 0 (`tipo_id` + `enlaces.asegurar(project)`) |
+| `app/services/proveedores/portal.py` | 1 | `category=other` | 0 |
+| `app/services/reuniones/servicio.py` | 3 | `category=meeting_notes`, `project_id=`, `client_id=` | 0 (`asignar` + `asegurar_fichas`) |
+| `app/services/service_desk/adjuntos_de_canal.py` | 2 | `category=other`, `ticket_id=` | 0 (`tipo_id` + enlace al ticket) |
+| `app/services/service_desk/inbound_mail.py` | 2 | `category=other`, `ticket_id=` | 0 |
+| `app/services/documentos/versiones.py` | 1 | `doc.category` sin tipo (flujo de aprobación) | 0 (sin tipo → `other`) |
+| `app/api/v1/endpoints/analytics_extended.py` | 1 | `doc.category.value` (estadística por categoría) | 0 (`categoria_de`) |
+| `app/db/bloqueo_legal.py` | 1 (dinámico) | `getattr(Document, "project_id"/"client_id") == valor` al buscar retenidos por bloqueo legal | 0 (`_campo_igual` → `de_la_ficha`) |
+| `scripts/seed_full_data.py` | 7 | consulta `Document.project_id ==` y alta con 6 argumentos | 0 |
+| `tests/` (4 ficheros) | 7 | `Document.ticket_id ==` ×3, `Document.project_id ==` ×2, `doc.project_id` y `doc.category` | 0 |
+| **Total** | **49** (más el propio bloque del modelo) | | **0** |
+
+No queda ningún uso: el test estructural recorre el árbol de sintaxis de `app/` y de la semilla buscando
+`Document.<retirado>` y `Document(<retirado>=…)`. `abac_recursos` lee solo columnas de la tabla, así que desde F4 ya no
+ofrecía `recurso.project_id` de un documento (no es regresión de F5; si se quiere, añadir los enlaces como atributos).
+
+**API**: misma forma. Novedades compatibles: `POST /documents/upload` acepta `milestone_id` (enlace al hito, para la
+ficha de hito); `POST /documents` ya lo aceptaba y ahora valida que el hito existe en la empresa (404
+`no_encontrado`, `que=hito`); la ficha (`DocumentOut`) devuelve también `task_id` y `ticket_id`. El 404 de una ficha
+que no existe dice ahora `que=proyecto/cliente/tarea/ticket/hito` (antes `project`, `client`…, que la interfaz no
+traducía).
+
+**GRC**: el alta auditada (`CREATE documents`) lleva ahora las fichas enlazadas en `despues`. Multitenant: el tipo y el
+enlace son siempre de la empresa del documento (antes `por_categoria` buscaba el tipo sin filtro explícito de
+empresa). Retención y bloqueo legal: el bloqueo por proyecto o cliente de un documento consulta sus enlaces también
+en SQL (antes funcionaba solo gracias al híbrido). RGPD y privilegios: sin cambios. BPM: sin cambios.

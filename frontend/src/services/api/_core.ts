@@ -3,15 +3,15 @@ import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, Client, ClientCont
 import type { SdActivoDeCi, SdAgenteCmdb, SdAgenteRegistrado, SdAlertaDeMonitor, SdAnuncio, SdAprobacionDeTicket, SdAprobacionPendiente, SdArticuloCreado, SdArticuloKb, SdArticuloKbDetalle, SdAsignacionSla, SdAviso, SdAvisoGuardado, SdBlueprint, SdBlueprintArchivado, SdBlueprintPublicado, SdCalendarioDeCambios, SdCalendarioDeGuardia, SdCalidadKb, SdCambioDeCi, SdCamposDeClase, SdCategoriaDeCatalogo, SdCi, SdCiCreado, SdComentarioCreado, SdComiteDeCambio, SdComponenteDeEstado, SdComprobacionDeDia, SdCongelacion, SdCorreoEntrante, SdDeGuardiaAhora, SdDetalleDeBlueprint, SdDetalleDeEjecucion, SdDisparoDeEscalado, SdDivision, SdEjecucionCancelada, SdEjecucionDeFlujo, SdEnlaceDePaginaDeEstado, SdErrorConocido, SdEscalado, SdEstadisticasDeAsignacion, SdEstadoRca, SdEstadoRcaGuardado, SdFestivoSla, SdFusion, SdGrafo3d, SdGrupo, SdIdCreado, SdIdNombre, SdIncidenteMayor, SdInstantaneaDinamica, SdLecturaDeBuzon, SdMetricasItil, SdOk, SdOkConId, SdOkConMensaje, SdOpcionesDeContexto, SdPanelDeAgente, SdPasadaKb, SdPausaSla, SdPistaRca, SdPlantillaDeFlujo, SdPlantillaDeTicket, SdPoliticaSla, SdProblema, SdProblemaCerrado, SdProblemaCreado, SdPruebaDeBuzon, SdRadioDeImpacto, SdRcaCompletado, SdRecomendacionDeAsignacion, SdReglaDeEnrutado, SdReglaDeEscalado, SdReglasDinamicas, SdReglasDinamicasGuardadas, SdRelacionDeCi, SdRendimientoDeAgente, SdRespuestaRapida, SdRespuestaRapidaCompacta, SdRestauracion, SdRevisionKb, SdSeguir, SdSugerenciaIA, SdTicket, SdTicketDeErrorConocido, SdTicketDetalle, SdTicketEnlace, SdTicketSeguidor, SdTiempoRegistrado, SdTopologiaDeCi, SdValidacionDeFlujo, SdValoracionDeAutorresolucion, SdVersionDeBlueprint, SdVersionDeCambios, SdVistaPreviaDeAviso, SdVistaPreviaDeImportacion, SdVotoDeComite } from './tipos-sd'
 import type { AlmActivo, AlmActivoDetalle, AlmAsignacionDeLicencia, AlmCambioDeActivo, AlmCentroDeCoste, AlmCentroDeCosteGuardado, AlmContrato, AlmCumplimiento, AlmLicencia, AlmLicenciaDetalle, AlmPanel, AlmProveedor, AlmTicketDeRenovacion, AlmVencimiento, ClienteContactoCreado, ClienteContrato, ClienteContratoVinculado, ClienteDetalle, FacturaDeCliente, ClienteLicencia, ClienteLicenciaVinculada, ClientePortalConfig, ClientePortalConfigGuardada, ClienteProyecto, ClienteProyectoVinculado, ClienteResumen, ConfirmacionOk, Entregable, EntregablesDelProyecto, PortalCasoCreado, PortalDocumento, PortalEstadisticas, PortalMensajeDeConversacion, PortalPeticion, PortalPoliticaDeConversacion, PortalSesionUat, PortalTraducciones, PortalUsuario, PortalUsuarioActualizado, PortalUsuarioCreado, PortalContrasenaEstablecida, PortalUsuarioEliminado, SkillDelCatalogo, SubAltaOk, SubAsignacion, SubConciliacion, SubFactura, SubPanel, SubParteDeHoras, SubTrabajador, SubTrabajadorCreado, Subcontratista, TicketDeWebSocket, VisibilidadDeWiki, WikiEspacio, WikiEspacioCreado, WikiEtiqueta, WikiEtiquetaGuardada, WikiPagina, WikiPaginaEnArbol, WikiPaginaResumen, WikiRestauracion, WikiResultadoDeBusqueda, WikiVersion } from './tipos-alm'
 import type { Campana360, CampoPersonalizado, CamposPersonalizadosGuardados, CargaDeAprobadores, CicloDeEvaluacion, ColumnaDelTablero, ConfigDelTablero, ConfigDelTableroGuardada, ConfirmacionDeAprobaciones, CuellosDeBotella, EjecucionDeRecordatorios, EstadisticasDeAprobacion, EstadoDelFlujoDeProyecto, EstimacionDeEsfuerzo, EvaluacionDeDesempeno, EvaluadoresElegibles, FlujoDeAprobacion, FlujoDelProyecto, FueraDeLaOficina, GrupoDeAprobadores, Historico360, KpisDeCiclo, KpisDeDesempeno, ObjetivoDeDesarrollo, PanelDeCampana360, PasoDeAprobacion, PlanDeDesarrollo, PlantillaDeFlujo, PreguntaDeEvaluacion, SimulacionDeFlujo, SolicitudDeAprobacion, SolicitudPendienteDeMi, SugerenciaDeAsignacion, TipoDeIncidencia, ValidacionDeFlujo, ValorDeCampoPersonalizado } from './tipos-rendimiento'
-import type { AccesoBi, BloqueoLegal, CatalogoIa, ComentarioBi, ComprobacionSod, DiagnosticoIa, EjecucionDeGobiernoBi, EnrutadoIa, EstadisticasIa, EstadoDeControlesDelMarco, EventoDeAuditoriaGrc, EvidenciaDeCumplimiento, ExplicacionDeAcceso, GastoIaDeHoy, InformeDeCumplimiento, LinajeBi, ListaConCuenta, MarcadorBi, MarcosDeCumplimiento, ModelosSincronizadosIa, PermisoGrcActualizado, PermisosGrc, PoliticaDeRetencion, PoliticasDeRetencion, ProveedorIa, PruebaDeProveedorIa, ReglaSod, ReglasDeGobiernoBi, ResultadoDeRetencion, ResumenDeGobiernoBi, RutaExplicable, RutasIa, SaludPredictiva, SensibilidadDeCampoBi, SincronizacionIa, ViolacionSod, VistaCompartidaBi, VistaPreviaDeRetencion } from './tipos-grc'
+import type { AccesoBi, BloqueoLegal, CambioDeReaccionBi, CatalogoIa, ComentarioBi, ComprobacionSod, DiagnosticoIa, EjecucionDeGobiernoBi, EnrutadoIa, EstadisticasIa, EstadoDeControlesDelMarco, EventoDeAuditoriaGrc, EvidenciaDeCumplimiento, ExplicacionDeAcceso, GastoIaDeHoy, InformeDeCumplimiento, LinajeBi, ListaConCuenta, MarcadorBi, MarcosDeCumplimiento, ModelosSincronizadosIa, PermisoGrcActualizado, PermisosGrc, PoliticaDeRetencion, PoliticasDeRetencion, ProveedorIa, PruebaDeProveedorIa, ReglaSod, ReglasDeGobiernoBi, ResultadoDeRetencion, ResumenDeGobiernoBi, RutaExplicable, RutasIa, SaludPredictiva, SensibilidadDeCampoBi, SincronizacionIa, ViolacionSod, VistaCompartidaBi, VistaPreviaDeRetencion } from './tipos-grc'
 import type { Absence, AusenciaRevisada, CalendarioDeAusencias, CambioDeNivelDeSkill, Certificacion, CertificacionBorrada, ComentarioEnHilo, ComentarioEnHiloCreado, ComentarioResuelto, Curso, CursoCreado, DisponibilidadDeRecursos, FotoDeSalud, FotoDeSaludCreada, IdCreado, Imputacion, Inscripcion, LineaDeTimesheet, MapaDeCarga, MatrizDeSkills, Mencion, MencionLeida, MencionesLeidas, Oportunidad, OportunidadConvertida, PersonaPorSkills, PlanDeCapacidad, PlanDeCapacidadCreado, PlanDeCapacidadMovido, Propuesta, PropuestaEnviada, PropuestaGenerada, ProyeccionDePersona, RespuestaNpsCreada, ResumenDeCapacidad, ResumenNps, ResumenSemanal, SaldoDeVacaciones, SaludDeClienteEnRanking, SesionDeCronometro, SkillAsignada, SkillCreada, SkillDePersona, SoloMensaje, Timesheet, TimesheetCambiado } from './tipos-personas'
 import type { CambioAprobado, CambioCancelado, CambioEnCab, CambioItsm, CambioItsmDetalle, PlanDeDespliegue, SimulacionDePlan, VentanaDeMantenimiento, VotacionDeCabCerrada, VotoDeCab, VueltaAtrasDeCambio } from './tipos-cambios'
 import type { AnalisisDeContratoIa, AnalisisDelOraculo, BorradorDeFacturaDesdePartes, CargaDePresetsDePais, CierreAsc606, ConfigDeFirma, ContratoAsc606, ContratoDeServicio, ContratoIa, ContratoIaDetalle, EntradaAsc606, EntradaAsc606DelDiario, EscenarioCreado, EscenarioDetalle, EscenarioResumen, EstadoDeSincronizacionContable, Factura, FinOk, FinOkConMensaje, Gasto, GastosDelEquipo, HitoConMensaje, HitoDeFacturacion, HitoDeRentabilidad, HitoFacturado, HitoPendiente, ObligacionAsc606, OrdenDeTrabajoCreada, PanelAsc606, PerfilDeCoste, PrediccionDelOraculo, PresetDePais, ReciboEscaneado, ReconocimientoMensual, RentabilidadCalculada, RentabilidadDetallada, ResultadoDeEscenario, ResultadoSmartMatch, ResumenDeCostes, ResumenDeFacturas, ResumenDeRentabilidad, RevisionDeGasto, SincronizacionContableEnLote, TablaDeTarifas, TarifaEfectiva, TarifaEntrada, TipoDeCambio, TipoDeCambioGuardado } from './tipos-finanzas'
 import type { AltaMfa, AplicacionOAuth, AvisoDeTeams, CalendarioM365Leido, CambioDeMiembro, CatalogoDeAutomatizaciones, ConfigJira, DetalleDeOrganizacion, EjecucionDeRegla, EntradaComo, EntregaDeWebhook, EnvioAJira, EstadoM365, EstadoMfa, EventoDeWebhook, HitosEnCalendarioM365, IssuesDeJira, LlamadaDeModuloDeIa, MetaDeLista, MfaActivado, ModuloDeIaActualizado, ModuloDeIaGobernado, OkConMensaje, Organizacion, OrganizacionCreada, PermisoDeProyecto, PlantillaDeImportacion, PlantillaDeRegla, PruebaDeConexionJira, ReglaDeAutomatizacion, ResultadoDeImportacion, SecretoDeWebhookJira, SecretoRotado, SimulacionDeRegla, SincronizacionDesdeJira, TareaVinculadaAJira, TrabajoDeImportacion, TrabajoEnCola, UsoDeModulosDeIa, ValidacionDeImportacion, WebhookSaliente } from './tipos-plataforma'
 import type { Borrado, Burndown, Burnup, BusquedaNql, CambioDeFechas, CambioImplementado, CambiosDelProyecto, CasoUat, CasosUat, CheckinDeResultadoClave, DependenciaDeEpica, DependenciaDeTarea, Despliegue, EntregableDeLaCartera, EpicaDetalle, EpicaSerializada, FechasMasivas, FlujoAcumulado, FlujoInicializado, FotoDeFlujoAcumulado, InformeUat, Objetivo, ObjetivoBorrado, ObjetivoCreado, PlanDeSprint, PlanDeSprintActualizado, PlanDeSprintGenerado, PlantillaCreada, PlantillaDeProyecto, ProyectoDesdePlantilla, PullRequest, ResultadoClave, Retrospectiva, RetrospectivaGuardada, RiesgoAbiertoDeLaCartera, RiesgoSerializado, RoadmapDeEpicas, SolicitudDeCambio, SprintCerrado, SprintDelProyecto, SprintIniciado, TareaDeSprint, TareaEnlazada, TareasAnadidasAlSprint, TiposDeIncidenciaInicializados, TransicionDeCambio, TransicionDelFlujo, Velocidad, WebhooksGit } from './tipos-proyectos'
-import type { Alerta, Documento, DocumentoArchivado, DocumentoEnLista, DocumentoLiberado, EjecucionDeAlertas, EnvioDeFormulario, FormularioPublico, InstanciaBpmn, MetricasBpmn, PasoDeBandejaBpmn, PermisoDeDocumento, PermisoRevocado, ProcesoBpmn, ProcesoBpmnDetalle, ReservaDeDocumento, ResumenIaDeDocumento, SimulacionBpmn, ValidacionBpmn, VersionDeDocumento, VersionDeProcesoBpmn } from './tipos-documentos'
-import type { AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, ConsultaGuardadaBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EsquemaDeInformes, EsquemaDelQueryBuilder, EstadisticasRgpd, EvaluacionDeAlertasBi, EvaluacionDeEntregaBi, ExportacionDePresetBiV2, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PlantillaDeConsultaVisual, PlantillaDeInforme, PortabilidadDeDsr, PresetAvanzadoBi, PresetBiV2, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ReglaDeEntregaBi, ResultadoDeAbandonoBi, ResultadoDeConsultaBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi, VistaPreviaDeConsultaVisual, VistaPreviaDeInforme, VistaPreviaDePresetAvanzado, VistaPreviaDePresetBiV2 } from './tipos-bi'
-import type { AlertasDeMetricas, AnomaliasDeImputacion, DesgloseDeMargen, FiltroDeMargen, BusquedaGlobal, CargaDeRecurso, CargaOlapRealizada, Cartera, CatalogoDeMetricas, CierreAutomatico, ClusterFusionado, ClustersDeAlertas, ComandoDeVoz, ComandoDeVozTranscrito, ConfigDeAutoResolucion, ConfigDelAgenteDeVoz, ConfigDelMotorSemantico, ConfigDelMotorSemanticoGuardada, ConfirmacionAnalitica, ConsultaDeMetrica, Conversacion, CorreccionDeAsignacion, CasoDudoso, ConversacionDeAsk, ConversacionResumen, ConversacionesArchivadas, DecisionDePasoDelAgente, EjecucionDelAgente, EjecucionDelAgenteEnCola, EjecucionDelAgenteResumen, EjemploDeAskGuardado, EmbeddingsReconstruidos, EntrenamientoDelModelo, EscaneoDeCorrelacion, EstadisticasDeAutoResolucion, EstadisticasDeCorrelacion, EstadisticasDelMotorSemantico, EstadoDelAgente, EstadoDelAlmacenOlap, EstimacionDelBacklog, EtapaDelEmbudoOlap, HorasPorSemana, InstantaneasDeAgotamiento, KpisDelCuadroDeMando, KpisOlap, MargenMensualOlap, ModeloDePrediccion, MonitorDeAgotamiento, NarrativaEjecutiva, OpcionesDeFiltroAnalitico, PanelDeCartera, PerfilSemantico, PerfilSemanticoGuardado, PerfilesSemanticosGenerados, PlanificacionSugerida, PrediccionDeDesvio, PrediccionImposible, ProductividadDelEquipo, RegistroDePrediccion, RentabilidadDeProyecto, RespuestaDeAskTheData, RespuestaDelAsistente, RiesgoDeLaCartera, SaludDeProyecto, SaludDeProyectoOlap, SesionDeVoz, SesionDeVozCreada, SesionesDeVoz, SugerenciaDeAsignacionDeTicket, SugerenciasDelGantt, TextoTransformado, TicketDeSesionDeVoz, TrabajoDeAutoResolucion, UtilizacionAvanzada, UtilizacionOlap, ValoracionDeRespuesta } from './tipos-analitica'
+import type { Alerta, Documento, DocumentoArchivado, DocumentoEnLista, DocumentoLiberado, EjecucionDeAlertas, EnvioDeFormulario, FormularioPublico, InstanciaBpmn, MetricasBpmn, UsoDeFlujoBpmn, PasoDeBandejaBpmn, PermisoDeDocumento, PermisoRevocado, ProcesoBpmn, ProcesoBpmnDetalle, ReservaDeDocumento, ResumenIaDeDocumento, SimulacionBpmn, ValidacionBpmn, VersionDeDocumento, VersionDeProcesoBpmn } from './tipos-documentos'
+import type { AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EstadisticasRgpd, EvaluacionDeAlertasBi, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, VersionesDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PortabilidadDeDsr, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ResultadoDeAbandonoBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi } from './tipos-bi'
+import type { AlertasDeMetricas, AnomaliasDeImputacion, DesgloseDeMargen, FiltroDeMargen, BusquedaGlobal, CargaDeRecurso, Cartera, CatalogoDeMetricas, CierreAutomatico, ClusterFusionado, ClustersDeAlertas, ComandoDeVoz, ComandoDeVozTranscrito, ConfigDeAutoResolucion, ConfigDelAgenteDeVoz, ConfigDelMotorSemantico, ConfigDelMotorSemanticoGuardada, ConfirmacionAnalitica, ConsultaDeMetrica, Conversacion, CorreccionDeAsignacion, CasoDudoso, ConversacionResumen, ConversacionesArchivadas, DecisionDePasoDelAgente, EjecucionDelAgente, EjecucionDelAgenteEnCola, EjecucionDelAgenteResumen, EmbeddingsReconstruidos, EntrenamientoDelModelo, EscaneoDeCorrelacion, EstadisticasDeAutoResolucion, EstadisticasDeCorrelacion, EstadisticasDelMotorSemantico, EstadoDelAgente, EstimacionDelBacklog, EtapaDelEmbudoOlap, HorasPorSemana, InstantaneasDeAgotamiento, KpisDelCuadroDeMando, KpisOlap, MargenMensualOlap, ModeloDePrediccion, MonitorDeAgotamiento, NarrativaEjecutiva, OpcionesDeFiltroAnalitico, PanelDeCartera, PerfilSemantico, PerfilSemanticoGuardado, PerfilesSemanticosGenerados, PlanificacionSugerida, PrediccionDeDesvio, PrediccionImposible, ProductividadDelEquipo, RegistroDePrediccion, RentabilidadDeProyecto, RespuestaDelAsistente, RiesgoDeLaCartera, SaludDeProyecto, SaludDeProyectoOlap, SesionDeVoz, SesionDeVozCreada, SesionesDeVoz, SugerenciaDeAsignacionDeTicket, SugerenciasDelGantt, TextoTransformado, TicketDeSesionDeVoz, TrabajoDeAutoResolucion, UtilizacionAvanzada, UtilizacionOlap, ValoracionDeRespuesta } from './tipos-analitica'
 import type { ParamsPeriodoApi } from '../../utils/periodo'
 import { API_BASE_URL } from './urls'
 import { TIMEOUT_API_MS, desenvolverSobre, idiomaDeLaInterfaz } from './clienteBase'
@@ -35,7 +35,8 @@ const api = axios.create({
 })
 
 /** Rutas que esperan a un modelo de IA y su límite de espera. */
-const RUTAS_DE_IA = /^\/?(ai-modules|ai|ai-providers|contecintelligence)\//
+// 29-11-2026: también la pregunta del motor analítico (`/analitica/preguntar`), que espera al modelo.
+const RUTAS_DE_IA = /^\/?((ai-modules|ai|ai-providers)\/|analitica\/preguntar)/
 const TIMEOUT_DE_IA_MS = 150000
 
 // Helper: read a non-httpOnly cookie by name (used for CSRF double-submit token).
@@ -195,6 +196,12 @@ api.interceptors.response.use(
       }
     }
 
+    // 409 `empresa_requerida` (30-11-2026, multitenant §5.1): el superadmin sin empresa elegida
+    // pide datos de empresa; el selector de empresa de la cabecera abre la elección.
+    if (status === 409 && err.response?.data?.code === 'empresa_requerida') {
+      window.dispatchEvent(new CustomEvent('contecflow:empresa-requerida', { detail: { path: requestPath } }))
+    }
+
     // 429 — Rate limit: dispatch event so the UI can show a user-facing warning
     if (status === 429) {
       const retryAfter = err.response?.headers?.['retry-after']
@@ -224,7 +231,8 @@ export async function apiStream(
 ): Promise<Response> {
   const method = (init.method || 'POST').toUpperCase()
   const pedir = () => {
-    const headers: Record<string, string> = {}
+    // 29-11-2026 (motor analítico, F3): el flujo también lleva el idioma de la interfaz.
+    const headers: Record<string, string> = { 'X-Idioma': idiomaDeLaInterfaz() }
     let body: BodyInit | undefined
     if (init.body instanceof FormData) body = init.body
     else if (init.body !== undefined) {
@@ -385,16 +393,6 @@ export const analyticsApi = {
   metricBreaches: (params?: QueryParams): Promise<AxiosResponse<AlertasDeMetricas>> => api.get('/analytics/alerts/metric-breaches', { params }),
   // BI / OLAP
   narrative:       (params?: QueryParams): Promise<AxiosResponse<NarrativaEjecutiva>> => api.get('/analytics/narrative', { params }),
-  ask:             (question: string, conversationId?: string | null): Promise<AxiosResponse<RespuestaDeAskTheData>> => api.post('/analytics/ask', { question, conversation_id: conversationId || undefined }),
-  // 23-11-2026: memoria de conversación de Ask-the-Data (solo las propias).
-  askConversations:      (): Promise<AxiosResponse<{ items: ConversacionDeAsk[] }>> => api.get('/analytics/ask/conversations'),
-  askConversation:       (id: string): Promise<AxiosResponse<{ id: string; title: string; turns: { id: string; question: string; sql: string | null; row_count: number | null; error: string | null; created_at: string | null }[] }>> => api.get(`/analytics/ask/conversations/${id}`),
-  deleteAskConversation: (id: string): Promise<AxiosResponse<{ deleted: number }>> => api.delete(`/analytics/ask/conversations/${id}`),
-  deleteAskConversations: (): Promise<AxiosResponse<{ deleted: number }>> => api.delete('/analytics/ask/conversations'),
-  // Revisión 2026-11: estado y carga del almacén analítico.
-  olapStatus:      (): Promise<AxiosResponse<EstadoDelAlmacenOlap>> => api.get('/analytics/olap/status'),
-  olapRefresh:     (): Promise<AxiosResponse<CargaOlapRealizada>> => api.post('/analytics/olap/refresh'),
-  saveAskExample:  (question: string, sql: string): Promise<AxiosResponse<EjemploDeAskGuardado>> => api.post('/analytics/ask/examples', { question, sql }),
   olapKpis:        (params?: QueryParams): Promise<AxiosResponse<KpisOlap>> => api.get('/analytics/olap/kpis', { params }),
   olapFunnel:      (): Promise<AxiosResponse<EtapaDelEmbudoOlap[]>> => api.get('/analytics/olap/pipeline-funnel'),
   olapPortfolio:   (): Promise<AxiosResponse<SaludDeProyectoOlap[]>> => api.get('/analytics/olap/portfolio-health'),
@@ -427,24 +425,21 @@ export const biCollaborationApi = {
   // Notifications
   listNotifications:      (params?: QueryParams): Promise<AxiosResponse<AvisoDePanelBi[]>> => api.get('/bi/collaboration/notifications', { params }),
   patchNotification:      (id: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean; notification: AvisoDePanelBi }>> => api.patch(`/bi/collaboration/notifications/${id}`, data),
+  // Reacciones (30-11-2026, D4: venían de la colaboración duplicada /bi/collab/*)
+  toggleReaction:         (data: { target_id: string; target_type?: 'comment' | 'widget' | 'dashboard'; emoji: string }): Promise<AxiosResponse<CambioDeReaccionBi>> => api.post('/bi/collaboration/reactions', data),
 }
 
 export const biIntelligenceApi = {
-  reportPresets: (): Promise<AxiosResponse<PresetAvanzadoBi[]>> => api.get('/bi/intelligence/reports/presets'),
-  previewPreset: (payload: unknown): Promise<AxiosResponse<VistaPreviaDePresetAvanzado>> => api.post('/bi/intelligence/reports/preview', payload),
-  queryBuilderSchema: (): Promise<AxiosResponse<EsquemaDeInformes>> => api.get('/bi/intelligence/query-builder/schema'),
-  queryBuilderPreview: (payload: unknown): Promise<AxiosResponse<VistaPreviaDeConsultaVisual>> => api.post('/bi/intelligence/query-builder/preview', payload),
-  queryBuilderTemplates: (): Promise<AxiosResponse<PlantillaDeConsultaVisual[]>> => api.get('/bi/intelligence/query-builder/templates'),
-  saveQueryBuilderTemplate: (payload: unknown): Promise<AxiosResponse<{ ok: boolean; item: PlantillaDeConsultaVisual }>> => api.post('/bi/intelligence/query-builder/templates', payload),
-  deleteQueryBuilderTemplate: (id: PathId): Promise<AxiosResponse<{ ok: boolean; template_id: number }>> => api.delete(`/bi/intelligence/query-builder/templates/${id}`),
   deliveryOverview: (): Promise<AxiosResponse<ResumenDeEnviosBi>> => api.get('/bi/intelligence/delivery/overview'),
 }
 
 export const biPlatformApi = {
   lineage: (): Promise<AxiosResponse<LinajeDePlataformaBi>> => api.get('/bi/platform/governance/lineage'),
-  createSnapshot: (datasetKey: PathId, p: unknown): Promise<AxiosResponse<InstantaneaDeDatasetBi>> => api.post(`/bi/platform/versioning/${datasetKey}/snapshots`, p),
-  listSnapshots: (datasetKey: PathId): Promise<AxiosResponse<InstantaneaDeDatasetBi[]>> => api.get(`/bi/platform/versioning/${datasetKey}/snapshots`),
-  diffSnapshots: (datasetKey: PathId, fromId: PathId, toId: PathId): Promise<AxiosResponse<DiferenciaDeInstantaneasBi>> => api.get(`/bi/platform/versioning/${datasetKey}/diff`, { params: { from_id: fromId, to_id: toId } }),
+  // 30-11-2026 (D4): un solo versionado de datasets, `/bi/versioning/*` (instantáneas de lo sincronizado por
+  // un conector ETL). Las rutas `/bi/platform/versioning/*` se retiraron.
+  createSnapshot: (datasetKey: string, description = ''): Promise<AxiosResponse<InstantaneaDeDatasetBi>> => api.post('/bi/versioning/snapshots', { dataset_key: datasetKey, description }),
+  listSnapshots: (datasetKey: string): Promise<AxiosResponse<VersionesDeDatasetBi>> => api.get('/bi/versioning/snapshots', { params: { dataset_key: datasetKey } }),
+  diffSnapshots: (datasetKey: string, v1: string, v2: string): Promise<AxiosResponse<DiferenciaDeInstantaneasBi>> => api.get('/bi/versioning/diff', { params: { dataset_key: datasetKey, v1, v2 } }),
 }
 
 export const biSmartAlertsApi = {
@@ -475,13 +470,6 @@ export const biGovernanceAuditApi = {
   trackLineage: (payload: unknown): Promise<AxiosResponse<{ ok: boolean; edge: LinajeBi }>>              => api.post('/bi/governance/lineage', payload),
   listFieldSensitivity: (dataset_id?: string): Promise<AxiosResponse<ListaConCuenta<SensibilidadDeCampoBi>>>   => api.get('/bi/governance/field-sensitivity', { params: dataset_id ? { dataset_id } : undefined }),
   upsertFieldSensitivity: (payload: unknown): Promise<AxiosResponse<{ ok: boolean; field: SensibilidadDeCampoBi }>>    => api.put('/bi/governance/field-sensitivity', payload),
-}
-
-export const biReportBuilderV2Api = {
-  // Sin `grouped`: con él la respuesta es `{categories}`, que la interfaz no usa.
-  listPresets: (category?: string): Promise<AxiosResponse<PresetBiV2[]>> => api.get('/bi/reports/v2/presets', { params: { category } }),
-  preview: (presetId: PathId, limit: number = 50): Promise<AxiosResponse<VistaPreviaDePresetBiV2>> => api.get(`/bi/reports/v2/presets/${presetId}/preview`, { params: { limit } }),
-  export: (presetId: PathId, format: string = 'json'): Promise<AxiosResponse<ExportacionDePresetBiV2>> => api.get(`/bi/reports/v2/presets/${presetId}/export`, { params: { format } }),
 }
 
 export const dashboardApi = {
@@ -1128,24 +1116,6 @@ export const biGdprApi = {
   getStats:            (): Promise<AxiosResponse<EstadisticasRgpd>> => api.get('/bi/gdpr/stats'),
 }
 
-// ── BI Query Builder ──────────────────────────────────────────────────────────
-export const biQueryBuilderApi = {
-  getSchema:      (params?: QueryParams): Promise<AxiosResponse<EsquemaDelQueryBuilder>> => api.get('/bi/query-builder/schema', { params }),
-  previewQuery:   (data: unknown): Promise<AxiosResponse<ResultadoDeConsultaBi>> => api.post('/bi/query-builder/preview', data),
-  saveQuery:      (data: unknown): Promise<AxiosResponse<ConsultaGuardadaBi>> => api.post('/bi/query-builder/queries', data),
-  listQueries:    (): Promise<AxiosResponse<ListaConCuenta<ConsultaGuardadaBi>>> => api.get('/bi/query-builder/queries'),
-  executeQuery:   (id: PathId): Promise<AxiosResponse<ResultadoDeConsultaBi>> => api.post(`/bi/query-builder/queries/${id}/execute`),
-  deleteQuery:    (id: PathId): Promise<AxiosResponse<void>> => api.delete(`/bi/query-builder/queries/${id}`),
-}
-
-// ── BI Conditional Delivery ───────────────────────────────────────────────────
-export const biConditionalDeliveryApi = {
-  createRule:     (data: unknown): Promise<AxiosResponse<ReglaDeEntregaBi>> => api.post('/bi/delivery/rules', data),
-  listRules:      (): Promise<AxiosResponse<ListaConCuenta<ReglaDeEntregaBi>>> => api.get('/bi/delivery/rules'),
-  updateRule:     (id: PathId, data: unknown): Promise<AxiosResponse<ReglaDeEntregaBi>> => api.patch(`/bi/delivery/rules/${id}`, data),
-  evaluate:       (id: PathId, data: unknown = {}): Promise<AxiosResponse<EvaluacionDeEntregaBi>> => api.post(`/bi/delivery/rules/${id}/evaluate`, data),
-}
-
 // ── BI ETL Connectors ─────────────────────────────────────────────────────────
 export const biEtlApi = {
   listConnectors: (): Promise<AxiosResponse<ConectoresEtl>> => api.get('/bi/etl/connectors'),
@@ -1320,7 +1290,7 @@ export const aiProvidersApi = {
   syncModels:  (id: PathId): Promise<AxiosResponse<ModelosSincronizadosIa>>       => api.post(`/ai-providers/${id}/sync-models`),
   setDefault:  (id: PathId): Promise<AxiosResponse<{ ok: boolean }>>       => api.post(`/ai-providers/${id}/set-default`),
   syncAll:     (): Promise<AxiosResponse<SincronizacionIa>>         => api.post('/ai-providers/sync-models/all'),
-  // Revisión 2026-11 (de contecmind): probar y descubrir sin guardar, y por función.
+  // Revisión 2026-11 (del producto de origen): probar y descubrir sin guardar, y por función.
   testConfig:     (data: unknown): Promise<AxiosResponse<PruebaDeProveedorIa>> => api.post('/ai-providers/test-config', data),
   discoverModels: (data: unknown): Promise<AxiosResponse<{ models: string[] }>> => api.post('/ai-providers/discover-models', data),
   getRouting:     (): Promise<AxiosResponse<EnrutadoIa>>              => api.get('/ai-providers/routing'),
@@ -1847,15 +1817,9 @@ export const importApi = {
   execute:  (entityType: PathId, fd: FormData): Promise<AxiosResponse<ResultadoDeImportacion>> => api.post('/billing-reports/import/execute', fd, { params: { entity_type: entityType }, headers: { 'Content-Type': 'multipart/form-data' } }),
 }
 
-// ── Report Builder ────────────────────────────────────────────────────────────
-export const reportBuilderApi = {
-  schema:         (): Promise<AxiosResponse<EsquemaDeInformes>> => api.get('/reports/schema'),
-  preview:        (data: unknown): Promise<AxiosResponse<VistaPreviaDeInforme>> => api.post('/reports/preview', data),
-  export:         (data: unknown, config: AxiosRequestConfig): Promise<AxiosResponse<Blob>> => api.post('/reports/export', data, config),
-  templates:      (): Promise<AxiosResponse<PlantillaDeInforme[]>> => api.get('/reports/templates'),
-  saveTemplate:   (data: unknown): Promise<AxiosResponse<PlantillaDeInforme>> => api.post('/reports/templates', data),
-  deleteTemplate: (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/reports/templates/${id}`),
-}
+// ── Informes ──────────────────────────────────────────────────────────────────
+// 30-11-2026 (D4): `reportBuilderApi` (`/reports/*`), `biReportBuilderV2Api` (`/bi/reports/v2/*`) y los
+// presets de `biIntelligenceApi` se retiraron: el generador único es `informesApi` (services/api/analitica.ts).
 
 // ── Burnout Risk / Resources ──────────────────────────────────────────────────
 export const burnoutRiskApi = {
@@ -1906,6 +1870,9 @@ export const bpmnProcessesApi = {
   simulate:    (id: PathId, data: { version?: number; variables?: Record<string, unknown>; decisions?: Record<string, string | string[]> }): Promise<AxiosResponse<SimulacionBpmn>> => api.post(`/bpmn-processes/${id}/simulate`, data),
   validate:    (id: PathId, version?: number): Promise<AxiosResponse<ValidacionBpmn>> => api.get(`/bpmn-processes/${id}/validation`, { params: version ? { version } : {} }),
   start:       (id: PathId, variables: Record<string, unknown> = {}, businessKey?: string): Promise<AxiosResponse<InstanciaBpmn>> => api.post(`/bpmn-processes/${id}/instances`, { variables, business_key: businessKey || null }),
+  // Migración 227 (docs/BPM.md §12): cifras medidas del flujo de origen y sincronizar ya los flujos de los editores.
+  usoDeFlujo:  (id: PathId, dias?: number): Promise<AxiosResponse<UsoDeFlujoBpmn | null>> => api.get(`/bpmn-processes/${id}/uso-de-flujo`, { params: dias ? { dias } : {} }),
+  sincronizarFlujos: (): Promise<AxiosResponse<Record<string, number>>> => api.post('/bpmn-processes/flujos/sincronizar'),
 }
 
 // Auditoría 2026-11: motor BPMN (instancias y bandeja de pasos humanos).

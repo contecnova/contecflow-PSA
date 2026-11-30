@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersApi, templatesApi } from '../../services/api'
 import type { PlantillaDeProyecto } from '../../services/api/tipos-proyectos'
-import { Button, Modal, Spinner, EmptyState, ClientSelect, Pulsable, Select, Input, Textarea } from '../../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, Select, Input, Textarea } from '../../components/ui'
 import { Plus, ClipboardList, Clock, CalendarDays, Building2, Code2, Wrench, FlaskConical, Home, Layers } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { extractErr } from '../../utils/helpers'
@@ -58,15 +58,15 @@ export function TemplatesTab() {
   return (
     <div>
       <div className="prj-row-12">
-        <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('projects.nueva_plantilla')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('projects.nueva_plantilla')}</Button>
       </div>
 
       {isLoading ? <Spinner /> : templates.length === 0 ? (
-        <EmptyState svgIcon={<ClipboardList size={36} />} title={traducir('projects.sin_plantillas')} description={traducir('proyectos_ui.sin_plantillas_desc')} />
+        <EmptyState svgIcon={<ClipboardList />} title={traducir('projects.sin_plantillas')} description={traducir('proyectos_ui.sin_plantillas_desc')} />
       ) : (
         <div className="prj-grid-4">
           {templates.map(t => (
-            <div className="prj-card prj-box-7" key={t.id}>
+            <div className="ds-card ds-card--plano prj-box-7" key={t.id}>
               <div className="prj-row-13">
                 {(() => { const IconoTipo = TPL_ICONS[t.project_type] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
                 <div className="u-flex1">
@@ -89,16 +89,16 @@ export function TemplatesTab() {
               ))}
               {(t.phases?.length||0) > 3 && <div className="u-hint">+{t.phases.length-3} {traducir('projects.fases_mas')}</div>}
 
-              <Pulsable className="prj-btn-base-2" onClick={() => { setInstantiating(t); setInstForm({ name:`${t.name} — ${new Date().getFullYear()}`, client_id:'', client_name:'', start_date:new Date().toISOString().slice(0,10), budget_amount:'', pm_id:'' }) }}>
+              <Button className="prj-plantilla-crear" onClick={() => { setInstantiating(t); setInstForm({ name:`${t.name} — ${new Date().getFullYear()}`, client_id:'', client_name:'', start_date:new Date().toISOString().slice(0,10), budget_amount:'', pm_id:'' }) }}>
                 {traducir('projects.crear_proyecto_desde_esta_plantilla')}
-              </Pulsable>
+              </Button>
             </div>
           ))}
         </div>
       )}
 
       {instantiating && (
-        <Modal open title={traducir('proyectos_ui.crear_proyecto_titulo', { nombre: instantiating.name })} onClose={() => setInstantiating(null)} width={520}>
+        <Modal open title={traducir('proyectos_ui.crear_proyecto_titulo', { nombre: instantiating.name })} onClose={() => setInstantiating(null)}>
           <div className="u-stack-14">
             <div className="prj-card-muted-2">
               {traducir('projects.esta_plantilla_creara')} <strong className="u-text1">{traducir('proyectos_ui.n_fases', { n: instantiating.phases?.length || 0 })}</strong> {traducir('proyectos_ui.y_aproximadamente')} <strong className="u-text1">{traducir('proyectos_ui.n_tareas', { n: instantiating.phases?.reduce((s: number, p) => s + (p.tasks?.length || 0), 0) || 0 })}</strong> {traducir('projects.automaticamente')}
@@ -113,18 +113,18 @@ export function TemplatesTab() {
                   {pms.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
                 </Select>
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setInstantiating(null)}>{traducir('common.cancel')}</Button>
               <Button onClick={() => instantiate({ tplId: instantiating.id, data: { ...instForm, budget_amount: instForm.budget_amount ? +instForm.budget_amount : undefined } })} disabled={creating || !instForm.name}>
                 {creating ? traducir('proyectos_ui.creando') : traducir('proyectos_ui.crear_proyecto_btn')}
               </Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
 
       {showCreate && (
-        <Modal open title={traducir('projects.nueva_plantilla_2')} onClose={() => setShowCreate(false)} width={580}>
+        <Modal open title={traducir('projects.nueva_plantilla_2')} onClose={() => setShowCreate(false)}>
           <div className="u-stack-14">
             <Input label={traducir('proyectos_ui.nombre_req')} id={`${idCampo}-nombre`} value={newTpl.name} onChange={e => setNewTpl(f=>({...f,name:e.target.value}))} placeholder={traducir('projects.nombre_de_la_plantilla')} aria-label={traducir('projects.nombre_de_la_plantilla')} />
             <Textarea label={traducir('projects.label_description')} id={`${idCampo}-5`} value={newTpl.description||''} onChange={e => setNewTpl(f=>({...f,description:e.target.value}))} rows={2} />
@@ -135,10 +135,10 @@ export function TemplatesTab() {
               <Input label={traducir('proyectos_ui.semanas_estimadas')} id={`${idCampo}-7`} type="number" value={newTpl.estimated_weeks} onChange={e => setNewTpl(f=>({...f,estimated_weeks:+e.target.value}))} />
               <Input label={traducir('proyectos_ui.horas_estimadas')} id={`${idCampo}-8`} type="number" value={newTpl.estimated_hours||''} onChange={e => setNewTpl(f=>({...f,estimated_hours:+e.target.value}))} />
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{traducir('common.cancel')}</Button>
               <Button onClick={() => createTpl(newTpl)} disabled={creatingTpl || !newTpl.name}>{traducir('proyectos_ui.crear_plantilla')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

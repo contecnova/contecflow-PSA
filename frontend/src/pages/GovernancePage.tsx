@@ -95,12 +95,12 @@ export default function GovernancePage(): JSX.Element {
   return (
     <Page icon={<Shield size={18} />} title={t('nav.governance')} subtitle={t('governance.subtitle')}>
       <div className="ds-grid-stats">
-        <KpiCard icon={<Bot size={14} />} label={t('governance.kpi_active_modules')}
+        <KpiCard icon={<Bot />} label={t('governance.kpi_active_modules')}
           value={`${activeCount}/${configs.length || Object.keys(MODULE_CFG).length}`} />
-        <KpiCard icon={<MessageSquare size={14} />} label={t('governance.kpi_total_calls')}
+        <KpiCard icon={<MessageSquare />} label={t('governance.kpi_total_calls')}
           value={(stats?.total_calls || 0).toLocaleString(localeActivo())} />
-        <KpiCard icon={<Type size={14} />} label={t('governance.kpi_tokens')} value={tokensLegibles} />
-        <KpiCard icon={<Cpu size={14} />} label={t('governance.kpi_active_provider')}
+        <KpiCard icon={<Type />} label={t('governance.kpi_tokens')} value={tokensLegibles} />
+        <KpiCard icon={<Cpu />} label={t('governance.kpi_active_provider')}
           value={defaultProv?.name || t('governance.kpi_not_configured')} danger={!defaultProv} />
       </div>
 
@@ -138,7 +138,7 @@ export default function GovernancePage(): JSX.Element {
       {/* USAGE TAB */}
       {tab === 'usage' && (
         chartData.length === 0 ? (
-          <EmptyState icon={<BarChart3 size={28} />} title={t('governance.no_usage_data')} />
+          <EmptyState icon={<BarChart3 />} title={t('governance.no_usage_data')} />
         ) : (
           <>
             <Card>
@@ -173,7 +173,7 @@ export default function GovernancePage(): JSX.Element {
       {/* AUDIT TAB */}
       {tab === 'audit' && (
         logs.length === 0 ? (
-          <EmptyState icon={<ClipboardList size={28} />} title={t('governance.no_audit_logs')} />
+          <EmptyState icon={<ClipboardList />} title={t('governance.no_audit_logs')} />
         ) : (
           <div className="gov-tabla">
             <div className="u-scroll-x">

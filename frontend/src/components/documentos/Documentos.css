@@ -1,0 +1,362 @@
+/* Gestor documental (F3, 30-11-2026; docs/DOCUMENTOS.md §25). Solo tokens de index.css.
+   Tarjetas, pastillas, avisos, vacíos y botones son del kit: aquí solo la colocación. */
+
+/* ── Explorador: árbol a la izquierda y contenido ─────────────────────────── */
+.doc-explorador {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.doc-explorador--ficha {
+  grid-template-columns: minmax(0, 1fr);
+}
+.doc-explorador__arbol {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--surface-4);
+}
+.doc-explorador__principal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.doc-explorador__carpeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+@media (max-width: 900px) {
+  .doc-explorador {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doc-explorador__arbol {
+    position: static;
+    max-height: none;
+    border-right: 0;
+    padding-right: 0;
+  }
+}
+
+/* ── Árbol ────────────────────────────────────────────────────────────────── */
+.doc-arbol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.doc-arbol__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.doc-arbol__lista--hija {
+  padding-left: var(--space-4);
+}
+.doc-arbol__nodo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.doc-arbol__hueco {
+  display: inline-block;
+  width: var(--alto-control-sm);
+  flex: none;
+}
+.doc-arbol__fila {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  text-align: left;
+}
+.doc-arbol__fila:hover {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.doc-arbol__fila--activa {
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 600;
+}
+.doc-arbol__nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Camino y acciones masivas ────────────────────────────────────────────── */
+.doc-camino {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.doc-camino__paso {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.doc-masiva {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* ── Lista y rejilla ──────────────────────────────────────────────────────── */
+.doc-celda-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.doc-pila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.doc-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+.doc-tarjeta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.doc-tarjeta__titulo {
+  overflow-wrap: anywhere;
+}
+
+/* Icono de fichero: el color sale del tipo (tokens). */
+.doc-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--text-3);
+}
+.doc-icono svg {
+  width: 20px;
+  height: 20px;
+}
+.doc-icono--pdf { color: var(--danger); }
+.doc-icono--imagen { color: var(--accent); }
+.doc-icono--hoja { color: var(--success); }
+.doc-icono--texto { color: var(--accent); }
+.doc-icono--comprimido { color: var(--purple); }
+
+/* ── Formularios ──────────────────────────────────────────────────────────── */
+.doc-rejilla-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+.doc-rejilla-2__ancho {
+  grid-column: 1 / -1;
+}
+.doc-fila-campo {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.doc-fichero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.doc-fichero__nombre {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.doc-campo-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ── Textos ───────────────────────────────────────────────────────────────── */
+.doc-ayuda {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.doc-subtitulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.doc-texto {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text-1);
+}
+.doc-lista {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.doc-huella {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+/* ── Ficha (cajón) ────────────────────────────────────────────────────────── */
+.doc-ficha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  overflow-y: auto;
+  height: 100%;
+}
+.doc-ficha__cabecera {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.doc-ficha__titulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+.doc-ficha__titulo {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+.doc-ficha__acciones {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.doc-ficha__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.doc-visor {
+  width: 100%;
+  height: 65vh;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.doc-visor--imagen {
+  height: auto;
+  max-height: 65vh;
+  object-fit: contain;
+}
+
+/* Marca de agua (F4, §26): confidencial o superior. No recibe el ratón: el visor sigue usable. */
+.doc-visor-marco {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.doc-marca-agua {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.doc-marca-agua__rejilla {
+  position: absolute;
+  inset: -50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-10) var(--space-8);
+  transform: rotate(-30deg);
+}
+.doc-marca-agua__texto {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-2);
+  opacity: 0.22;
+}
+
+/* ── Preguntar y citas ────────────────────────────────────────────────────── */
+.doc-preguntar {
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  height: calc(100vh - 260px);
+}
+.doc-preguntar--compacto {
+  min-height: 420px;
+  height: 60vh;
+}
+.doc-respuesta {
+  white-space: pre-wrap;
+}
+.doc-cita {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  text-align: left;
+}
+.doc-cita:hover {
+  background: var(--surface-4);
+}
+.doc-cita__titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.doc-cita__extracto {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* Valorar una respuesta (F4): «Útil» / «No útil». */
+.doc-valorar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

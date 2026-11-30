@@ -13,6 +13,7 @@ import { CLIENT_API, useIdiomaDelPortal, useLang } from './portalClientContext'
 import { PortalButton, PortalCard, PortalPageHeader } from './PortalUI'
 import MarkdownText from '../../components/ui/MarkdownText'
 import './PortalKbArticulo.css'
+import { Cargando } from '../../components/ui'
 
 type Articulo = { id: string; number?: string; title: string; body?: string; summary?: string; tags?: string; view_count?: number; helpful_count?: number }
 
@@ -29,8 +30,8 @@ export default function PortalKbArticulo({ id, onVolver, migas }: { id: string; 
     mutationFn: (util: boolean) => CLIENT_API.post(`/sd/kb/${id}/helpful`, null, { params: { helpful: util } }),
     onSuccess: (_r, util) => { setVotado(util); qc.invalidateQueries({ queryKey: ['portal-kb'] }); qc.invalidateQueries({ queryKey: ['portal-wiki-kb'] }) },
   })
-  const volver = <PortalButton variant="secondary" size="sm" icon={<ArrowLeft size={13} />} onClick={onVolver}>{t('portalkb.volver')}</PortalButton>
-  if (isLoading) return <div className="pokbar-box-1">{t('common.loading')}</div>
+  const volver = <PortalButton variant="secondary" size="sm" icon={<ArrowLeft />} onClick={onVolver}>{t('portalkb.volver')}</PortalButton>
+  if (isLoading) return <Cargando />
   if (isError || !data) return <div>{volver}<p className="u-text2">{t('portalkb.no_disponible')}</p></div>
   return (
     <div>
@@ -45,8 +46,8 @@ export default function PortalKbArticulo({ id, onVolver, migas }: { id: string; 
         {votado === null ? (
           <>
             {t('portalkb.util_pregunta')}
-            <PortalButton size="sm" variant="secondary" onClick={() => votar.mutate(true)} loading={votar.isPending} icon={<ThumbsUp size={13} />}>{t('portalkb.si')}</PortalButton>
-            <PortalButton size="sm" variant="secondary" onClick={() => votar.mutate(false)} loading={votar.isPending} icon={<ThumbsDown size={13} />}>{t('portalkb.no')}</PortalButton>
+            <PortalButton size="sm" variant="secondary" onClick={() => votar.mutate(true)} loading={votar.isPending} icon={<ThumbsUp />}>{t('portalkb.si')}</PortalButton>
+            <PortalButton size="sm" variant="secondary" onClick={() => votar.mutate(false)} loading={votar.isPending} icon={<ThumbsDown />}>{t('portalkb.no')}</PortalButton>
           </>
         ) : t(votado ? 'portalkb.gracias_si' : 'portalkb.gracias_no')}
       </div>

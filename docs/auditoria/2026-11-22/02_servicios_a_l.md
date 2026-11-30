@@ -174,7 +174,7 @@ Leyenda de estado: **C** completo · **C*** completo con defectos · **P** parci
 | Módulo | Qué hace | Qué no hace / deja a medias | Usado por | Estado |
 |---|---|---|---|---|
 | `collaboration/` (36) | Chat, canales, llamadas, adjuntos, retención, búsqueda, bots | Retención ignora el ámbito; cadena de auditoría rota; AV fail-open; webhooks salientes sin emisor; `livekit_room="placeholder"`; refresh OAuth sin usar | Endpoints | C*/SV |
-| `conectores/` (5) | OAuth hacia contecmind y contecintelligence | `base_url` sin SSRF; caché de tokens sin tope | Endpoints | C* |
+| `conectores/` (5) | OAuth hacia gestor documental externo (retirado) y conector externo de analítica (retirado) | `base_url` sin SSRF; caché de tokens sin tope | Endpoints | C* |
 | `contract_service.py` | Contratos, órdenes de trabajo, bolsa de horas | Sin empresa → sin filtro; horas sin `is_active` | Endpoints | C* |
 | `cost_service.py` | Coste/hora y perfiles | Sin moneda; perfiles solapados | Baselines, costes | C* |
 | `costes_de_proyecto.py` | Gastos, subcontrata y ALM en moneda del proyecto | FX cae a 1,0 | EVM, rentabilidad | C* |

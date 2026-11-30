@@ -99,10 +99,10 @@ export default function GitPage(): JSX.Element {
       subtitle={t('git_integration.subtitle')}
     >
       <div className="ds-grid-stats">
-        <KpiCard icon={<GitPullRequest size={14} />} label={t('git_integration.kpi_prs_open')} value={openPRs} />
-        <KpiCard icon={<GitMerge size={14} />} label={t('git_integration.kpi_prs_merged')} value={mergedPRs} />
-        <KpiCard icon={<CheckCircle2 size={14} />} label={t('git_integration.kpi_deploys_ok')} value={okDeploys} />
-        <KpiCard icon={<XCircle size={14} />} label={t('git_integration.kpi_deploys_ko')} value={failDeps} danger={failDeps > 0} />
+        <KpiCard icon={<GitPullRequest />} label={t('git_integration.kpi_prs_open')} value={openPRs} />
+        <KpiCard icon={<GitMerge />} label={t('git_integration.kpi_prs_merged')} value={mergedPRs} />
+        <KpiCard icon={<CheckCircle2 />} label={t('git_integration.kpi_deploys_ok')} value={okDeploys} />
+        <KpiCard icon={<XCircle />} label={t('git_integration.kpi_deploys_ko')} value={failDeps} danger={failDeps > 0} />
       </div>
 
       <Tabs items={pestanas} active={tab} onChange={setTab} ariaLabel={t('git_integration.title')} />
@@ -110,11 +110,11 @@ export default function GitPage(): JSX.Element {
       {/* PR table */}
       {tab === 'prs' && (
         loadPR ? <Spinner /> : prs.length === 0 ? (
-          <EmptyState icon={<GitPullRequest size={28} />} title={t('git_integration.empty_prs_title')}
+          <EmptyState icon={<GitPullRequest />} title={t('git_integration.empty_prs_title')}
             description={sinNada ? t(configura ? 'git_integration.sin_conectar_desc' : 'git_integration.sin_conectar_pide') : t('git_integration.empty_prs_desc')}
             action={conectar} />
         ) : (
-          <div className="gitp-card-2">
+          <div className="ds-card ds-card--plano gitp-card-2">
             <Table
               data={prs}
               columns={[
@@ -152,11 +152,11 @@ export default function GitPage(): JSX.Element {
       {/* Deployments table */}
       {tab === 'deps' && (
         loadDep ? <Spinner /> : deploys.length === 0 ? (
-          <EmptyState icon={<Rocket size={28} />} title={t('git_integration.empty_deploys_title')}
+          <EmptyState icon={<Rocket />} title={t('git_integration.empty_deploys_title')}
             description={sinNada ? t(configura ? 'git_integration.sin_conectar_desc' : 'git_integration.sin_conectar_pide') : t('git_integration.empty_deploys_desc')}
             action={conectar} />
         ) : (
-          <div className="gitp-card-2">
+          <div className="ds-card ds-card--plano gitp-card-2">
             <Table
               data={deploys}
               columns={[

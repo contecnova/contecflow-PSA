@@ -98,25 +98,9 @@ def _parse_llm_json(raw: str, pattern: str = r"\{.*\}"):
         return __json.loads(cleaned)
 
 
-def compute_kb_embedding(db, article_id: str, text: str):
-    """Compute and persist the vector embedding for a KB article (best-effort)."""
-    try:
-        from app.services.semantic_classifier import _get_model
-        model, _ = _get_model()
-        if hasattr(model, "encode"):
-            emb = _a_lista(model.encode([text], show_progress_bar=False)[0])
-        else:
-            emb = _a_lista(model.encode([text])[0])
-        from app.models.ai_chat import AIKBArticle as _Art
-        art = db.query(_Art).filter(_Art.id == article_id).first()
-        if art:
-            art.embedding = json.dumps(emb)
-            db.commit()
-            return True
-        return False
-    except Exception:
-        _log.warning("Failed to compute KB embedding for article=%s", article_id, exc_info=True)
-        return False
+# Gestor documental F4 (30-11-2026): `compute_kb_embedding` y `kb_vector_search` (vector propio de la
+# KB de IA, `ai_kb_articles`) se retiraron: la KB es una sola (`sd_kb_articles`) y sus vectores
+# viven en el índice común de conocimiento (`app/services/conocimiento`, fuente `kb`).
 
 
 def log_action(db, user_id, module, action_type, input_s=None, output_s=None,
@@ -363,44 +347,6 @@ def _severity_from_probability(probability: float, db=None, org_id=None) -> str:
     """
     from app.core.escalas import nivel_por_probabilidad
     return nivel_por_probabilidad(probability, db=db, org_id=org_id, suelo="medium")
-
-
-def kb_vector_search(db, query_text: str, limit: int = 5, only_published: bool = True) -> list:
-    """
-    Vector similarity search over KB articles.
-    Falls back to empty list if no embeddings exist.
-    """
-    try:
-        from app.services.semantic_classifier import _get_model, _cosine
-        from app.models.ai_chat import AIKBArticle
-        model, _ = _get_model()
-        if hasattr(model, "encode"):
-            q_emb = _a_lista(model.encode([query_text], show_progress_bar=False)[0])
-        else:
-            q_emb = model.encode([query_text])[0]
-
-        q = db.query(AIKBArticle).filter(AIKBArticle.embedding.isnot(None))
-        if only_published:
-            q = q.filter(AIKBArticle.is_published == True)
-        articles = q.all()
-        if not articles:
-            return []
-
-        scored = []
-        for a in articles:
-            try:
-                a_emb = json.loads(a.embedding)
-                sim = _cosine(q_emb, a_emb)
-                scored.append((sim, a))
-            except Exception:
-                _log.debug("Skipping KB article %s due to embedding decode failure", getattr(a, "id", None), exc_info=True)
-                continue
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-        return [a for _, a in scored[:limit]]
-    except Exception:
-        _log.warning("KB semantic search failed", exc_info=True)
-        return []
 
 
 def openai_key_from_db(db) -> Optional[str]:

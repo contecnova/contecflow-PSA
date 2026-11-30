@@ -4,7 +4,7 @@ La suite corre sobre SQLite en memoria (`tests/conftest.py`), y las pruebas que
 solo tienen sentido en Postgres se saltan si no se les da una base:
 
     tests/test_rls_postgres.py            RLS_TEST_OWNER_URL + RLS_TEST_APP_URL
-    tests/test_kb_vectores_pgvector.py    KB_PGVECTOR_URL
+    tests/test_conocimiento_pgvector.py   KB_PGVECTOR_URL (índice común; la KB ya no tiene vectores propios, F4)
     tests/test_alembic_schema_parity.py   PARITY_POSTGRES_URL
 
 Este script les da una de usar y tirar, sin tocar nada del usuario:

@@ -15,7 +15,7 @@ import type { PlanDeCapacidad } from '../services/api/tipos-personas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { TrendingUp, Plus, X, Users, Building2, ClipboardList, CalendarRange, Info } from 'lucide-react'
-import { Button, Modal, EmptyState, KpiCard, RejillaPersonaDia, columnasDeSemanas, Pulsable, Select, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Modal, PieDeModal, EmptyState, KpiCard, RejillaPersonaDia, columnasDeSemanas, Pulsable, Select, useErroresDeCampo, Input, Cargando } from '../components/ui'
 import type { TonoDeRejilla } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -148,7 +148,7 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
   }
 
   return (
-    <Modal open title={t('capacity.nueva_asignacion')} onClose={onClose} width={460}>
+    <Modal open title={t('capacity.nueva_asignacion')} onClose={onClose} size="sm">
       <div className="cap-form">
         <div>
           <Select label={t('capacity.persona_obligatoria')} placeholder={false} id={`${idCampo}-1`} value={form.user_id} onChange={setField('user_id')} aria-invalid={!!validation.errors.user_id}>
@@ -181,12 +181,12 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
           <Input label={t('capacity.notas')} id={`${idCampo}-a183`} value={form.notes} onChange={setField('notes')} placeholder={t('capacity.notas_de_la_asignacion')} />{msg('notes')}
         </div>
       </div>
-      <div className="u-actions-8">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('capacity.cancelar')}</Button>
         <Button onClick={submit} loading={isPending} disabled={isPending}>
           {t('capacity.asignar')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -271,7 +271,7 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
               aria-label={t('capacity.eliminar_plan', { proyecto: plan.project_name || t('capacity.libre'), horas: fmtHours(plan.planned_hours) })}
               onClick={e => { e.stopPropagation(); openConfirmGlobal({ message: t('capacity.confirmar_eliminar', { horas: fmtHours(plan.planned_hours), proyecto: plan.project_name || t('capacity.libre') }), onConfirm: () => deletePlan(plan.id), danger: true }) }}
               onKeyDown={e => e.stopPropagation()}>
-              <X size={10} aria-hidden="true" />
+              <X size={12} aria-hidden="true" />
             </Pulsable>
           </div>
         ))}
@@ -346,18 +346,18 @@ export default function CapacityPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<TrendingUp size={18} />}
+        icon={<TrendingUp />}
         title={t('nav.capacity')}
         subtitle={t('capacity.subtitle')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => { setAssignPrefill(null); setShowAssign(true) }}>{t('capacity.nueva_asignacion')}</Button>}
+        actions={<Button icon={<Plus />} onClick={() => { setAssignPrefill(null); setShowAssign(true) }}>{t('capacity.nueva_asignacion')}</Button>}
       />
 
       {/* KPI bar */}
       <div className="ds-grid-stats cap-kpis">
-        <KpiCard icon={<Users size={16} />} label={t('capacity.kpi_personas')} value={fmtNumber(users.length, 0)} />
-        <KpiCard icon={<Building2 size={16} />} label={t('capacity.kpi_departamentos')} value={fmtNumber(departments.length, 0)} />
-        <KpiCard icon={<ClipboardList size={16} />} label={t('capacity.kpi_asignaciones')} value={fmtNumber(totalAssignments, 0)} />
-        <KpiCard icon={<CalendarRange size={16} />} label={t('capacity.kpi_semanas')} value={fmtNumber(uniqueWeeksWithLoad, 0)} />
+        <KpiCard icon={<Users />} label={t('capacity.kpi_personas')} value={fmtNumber(users.length, 0)} />
+        <KpiCard icon={<Building2 />} label={t('capacity.kpi_departamentos')} value={fmtNumber(departments.length, 0)} />
+        <KpiCard icon={<ClipboardList />} label={t('capacity.kpi_asignaciones')} value={fmtNumber(totalAssignments, 0)} />
+        <KpiCard icon={<CalendarRange />} label={t('capacity.kpi_semanas')} value={fmtNumber(uniqueWeeksWithLoad, 0)} />
       </div>
 
       {/* Controles */}
@@ -370,16 +370,16 @@ export default function CapacityPage(): JSX.Element {
           {departments.map(d => <option key={d} value={d}>{d}</option>)}
         </Select>
         <div className="cap-controls__hint">
-          <Info size={13} aria-hidden="true" /> {t('capacity.arrastra_para_mover_clic_en_para_anadir')}
+          <Info size={14} aria-hidden="true" /> {t('capacity.arrastra_para_mover_clic_en_para_anadir')}
         </div>
       </div>
 
       {/* Tabla drag-and-drop */}
       {isLoading ? (
-        <div className="cap-loading" role="status">{t('capacity.cargando')}</div>
+        <Cargando texto={t('capacity.cargando')} />
       ) : displayUsers.length === 0 ? (
         <div className="ds-card">
-          <EmptyState icon={<Users size={28} />} title={t('capacity.sin_personas_disponibles')} description={t('capacity.sin_personas_desc')} />
+          <EmptyState icon={<Users />} title={t('capacity.sin_personas_disponibles')} description={t('capacity.sin_personas_desc')} />
         </div>
       ) : (
         <RejillaPersonaDia

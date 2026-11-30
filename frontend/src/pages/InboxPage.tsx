@@ -12,7 +12,7 @@ import { lazy, Suspense } from 'react'
 import type { ComponentType } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AtSign, Bell, CheckCircle, ClipboardCheck, Inbox, NotebookPen, Workflow } from 'lucide-react'
-import { Page, Tabs, Spinner } from '../components/ui'
+import { Page, Tabs, Cargando } from '../components/ui'
 import useNotificationBadges from '../hooks/useNotificationBadges'
 import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
@@ -31,11 +31,7 @@ const NotificationsEmbedded = NotificationsPage as ComponentType<{ embedded?: bo
 const MentionsEmbedded = MentionsPage as ComponentType<{ embedded?: boolean }>
 const ApprovalsEmbedded = ApprovalsPage as ComponentType<{ embedded?: boolean }>
 
-const Loading = () => (
-  <div className="inbox-row">
-    <Spinner />
-  </div>
-)
+const Loading = () => <Cargando />
 
 const VALID_TABS = new Set(['notifications', 'mentions', 'approvals', 'processes', 'notebook', 'pir'])
 

@@ -78,8 +78,10 @@ def guardar(db: Session, ticket, *, nombre: str, tipo: Optional[str], contenido:
             descripcion: Optional[str] = None) -> Resultado:
     """Valida, escanea y guarda `contenido` como documento del ticket. No confirma."""
     from app.core.uploads import UploadProfile, validate_upload
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
     from app.services.audit import audit_log
+    from app.services.documentos.enlaces import asegurar as enlazar_ficha
+    from app.services.documentos.tipos import tipo_de_clave
     from app.services.collaboration._storage import scan_with_av
     from app.services.s3_service import file_storage
 
@@ -99,11 +101,13 @@ def guardar(db: Session, ticket, *, nombre: str, tipo: Optional[str], contenido:
     dueño = _dueño(db, ticket)
     if dueño is None:
         return Resultado(nombre=nombre, motivo="owner")
+    # F5 (docs/DOCUMENTOS.md §27.6): tipo «other» de la empresa del ticket y enlace al ticket.
     doc = Document(title=nombre[:255], description=(descripcion or f"Adjunto recibido por {origen}")[:1000],
-                   category=DocumentCategory.other, ticket_id=ticket.id,
+                   tipo_id=tipo_de_clave(db, ticket.organization_id, "other"),
                    organization_id=ticket.organization_id, created_by=dueño)
     db.add(doc)
     db.flush()
+    enlazar_ficha(db, doc, "ticket", ticket.id)
     clave, tamaño = file_storage.upload_file(file_content=contenido, file_name=nombre, document_id=doc.id,
                                              version_num=1, content_type=tipo)
     db.add(DocumentVersion(document_id=doc.id, version_num=1, file_key=clave, file_name=nombre[:255],
@@ -126,7 +130,8 @@ def documento_del_ticket(db: Session, ticket, document_id: str):
     """El documento (y su ultima version) del ticket; 404 si no es de ese ticket."""
     from app.core.codigos_de_error import error as error_con_codigo
     from app.models.documents import Document, DocumentVersion
-    doc = db.query(Document).filter(Document.id == document_id, Document.ticket_id == ticket.id,
+    from app.services.documentos.enlaces import de_la_ficha   # F4 (D13): enlaces, no FK
+    doc = db.query(Document).filter(Document.id == document_id, de_la_ficha("ticket", ticket.id),
                                     Document.organization_id == ticket.organization_id).first()
     if doc is None:
         raise error_con_codigo(404, "adjunto_no_encontrado")
@@ -155,7 +160,8 @@ def listar(db: Session, ticket) -> list[dict]:
     if ticket is None:
         return []
     from app.models.documents import Document, DocumentVersion
-    filas = (db.query(Document).filter(Document.ticket_id == ticket.id,
+    from app.services.documentos.enlaces import de_la_ficha   # F4 (D13): enlaces, no FK
+    filas = (db.query(Document).filter(de_la_ficha("ticket", ticket.id),
                                        Document.organization_id == ticket.organization_id,
                                        Document.is_archived.isnot(True))
              .order_by(Document.created_at.desc()).limit(50).all())

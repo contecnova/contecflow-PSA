@@ -1,17 +1,25 @@
-"""Sugerencias de la base de conocimiento: al agente y al cliente del portal.
+"""Sugerencias de la base de conocimiento: al agente, al cliente del portal y a la IA.
 
-Auditoria 2026-11 (medido): la sugerencia al agente volvia a calcular el
-vector de CADA articulo publicado en CADA peticion — con mil articulos, mil
-codificaciones por clic. Ahora el vector se guarda con el articulo
-(`embedding`) y solo se calcula el de los que aun no lo tienen.
+Gestor documental F4 (30-11-2026): la búsqueda va al **índice común de conocimiento**
+(`app/services/conocimiento`, fuente `kb`), con el permiso aplicado ANTES de ordenar y la búsqueda
+híbrida (texto completo + vectores) de §17 de docs/DOCUMENTOS.md. Se retiraron el vector propio
+del artículo (`sd_kb_articles.embedding`), su copia en pgvector (`embedding_vec`, migración 116) y
+`kb_vectores.py`: un solo sitio guarda y compara vectores.
 
-El mismo buscador sirve al portal mientras el cliente escribe su peticion:
-si un articulo le resuelve el problema, no hace falta abrir el ticket (y se
-cuenta en `deflection_count`).
+- `al_indice(db, articulo)`: lo llaman los servicios de la KB al crear, cambiar, publicar,
+  devolver, restaurar una versión o borrar; el índice lo (re)indexa tras confirmar.
+- `sugerir(db, texto, solo_publico=…, user=…)`: los artículos publicados más parecidos (para un
+  cliente, solo los públicos). `method` dice la escala de `score`: `vector` (coseno del mejor
+  fragmento) o `words` (fracción de palabras de la consulta que están en el artículo).
+- **Degradación**: sin modelo de vectores el índice busca por texto (antes, la KB de IA sin modelo
+  de frases devolvía vacío: regresión de F2 arreglada). Si el índice aún no tiene un artículo (se
+  indexa en segundo plano) o no responde, se busca por palabras en la tabla, como antes.
+
+El mismo buscador sirve al portal mientras el cliente escribe su petición: si un artículo le
+resuelve el problema, no hace falta abrir el ticket (y se cuenta en `deflection_count`).
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import Optional
@@ -24,74 +32,14 @@ from app.models.service_desk import KBArticle, KBStatus
 logger = logging.getLogger(__name__)
 
 
-def _modelo():
-    """El modelo de frases, o None: entonces se busca por palabras.
-
-    Solo el modelo de frases (`SEMANTIC_EMBEDDINGS_BACKEND=transformer`) da
-    vectores que se pueden guardar. El TF-IDF de respaldo fija su vocabulario
-    con los primeros textos que ve CADA proceso: un vector guardado por un
-    worker no se puede comparar con el de otro (medido: la consulta salia
-    vacia cuando otro uso habia fijado antes el vocabulario).
-    """
-    try:
-        from app.services.semantic_classifier import _get_model
-        modelo, es_transformer = _get_model()
-    except Exception:
-        logger.debug("sin modelo de vectores: se busca por palabras", exc_info=True)
-        return None
-    return modelo if es_transformer else None
-
-
-def _a_lista(v) -> list:
-    return v.tolist() if hasattr(v, "tolist") else list(v)
-
-
 def texto_de(article: KBArticle) -> str:
     return f"{article.title or ''}\n{article.summary or ''}\n{article.body or ''}".strip()
 
 
-def refrescar_vector(article: KBArticle, modelo=None, db: Optional[Session] = None) -> None:
-    """Guarda el vector del articulo; sin modelo lo deja vacio (busqueda por palabras).
-
-    Con `db`, lo copia tambien a la columna de pgvector si la hay.
-    """
-    from app.services.service_desk import kb_vectores
-
-    modelo = modelo or _modelo()
-    if modelo is None or not texto_de(article):
-        article.embedding = None
-        if db is not None and article.id:
-            kb_vectores.guardar(db, article.id, None)
-        return
-    vector = _a_lista(modelo.encode([texto_de(article)], show_progress_bar=False)[0])
-    article.embedding = json.dumps(vector)
-    if db is not None and article.id:
-        kb_vectores.guardar(db, article.id, vector)
-
-
-def _por_vector(db: Session, q, texto: str, limite: int) -> Optional[list[tuple[float, KBArticle]]]:
-    from app.services.semantic_classifier import _cosine
-
-    modelo = _modelo()
-    if modelo is None:
-        return None
-    from app.services.service_desk import kb_vectores
-
-    consulta = _a_lista(modelo.encode([texto], show_progress_bar=False)[0])
-    for a in q.filter(KBArticle.embedding.is_(None)).all():
-        refrescar_vector(a, modelo, db)
-    if kb_vectores.disponible(db):
-        # La base ordena (pgvector): solo viajan ids, no vectores.
-        ids = [i for (i,) in q.with_entities(KBArticle.id).all()]
-        encontrados = kb_vectores.buscar(db, ids, consulta, limite)
-        por_id = {a.id: a for a in q.filter(KBArticle.id.in_([i for _, i in encontrados])).all()}
-        return [(s, por_id[i]) for s, i in encontrados if s > 0 and i in por_id]
-    puntuados = []
-    for a in q.all():
-        if a.embedding:
-            puntuados.append((float(_cosine(consulta, json.loads(a.embedding))), a))
-    puntuados.sort(key=lambda x: x[0], reverse=True)
-    return [p for p in puntuados if p[0] > 0][:limite]
+def al_indice(db: Session, article: KBArticle) -> None:
+    """El índice común (re)indexa el artículo tras confirmar (o lo retira si se archivó o borró)."""
+    from app.services.conocimiento.eventos import fuente_cambiada
+    fuente_cambiada(db, "kb", getattr(article, "id", None), getattr(article, "organization_id", None))
 
 
 #: Palabras que no distinguen nada. Las de tres letras si cuentan: en soporte
@@ -118,37 +66,79 @@ def _raiz(palabra: str) -> str:
     return palabra if len(palabra) <= 5 else palabra[:6]
 
 
-def _por_palabras(q, texto: str, limite: int) -> list[tuple[float, KBArticle]]:
+def _raices(texto: str) -> list[str]:
     palabras = list(dict.fromkeys(p for p in re.findall(r"\w{3,}", _sin_tildes(texto)) if p not in _VACIAS))[:8]
-    if not palabras:
+    return [_raiz(p) for p in palabras]
+
+
+def _fraccion(raices: list[str], a: KBArticle) -> float:
+    if not raices:
+        return 0.0
+    contenido = _sin_tildes(texto_de(a))
+    return sum(1 for r in raices if r in contenido) / len(raices)
+
+
+def _por_palabras(q, texto: str, limite: int) -> list[tuple[float, KBArticle]]:
+    raices = _raices(texto)
+    if not raices:
         return []
-    raices = [_raiz(p) for p in palabras]
     candidatos = q.filter(or_(*[KBArticle.title.ilike(f"%{r}%") for r in raices],
                               *[KBArticle.body.ilike(f"%{r}%") for r in raices])).limit(50).all()
-    puntuados = []
-    for a in candidatos:
-        contenido = _sin_tildes(texto_de(a))
-        puntuados.append((sum(1 for r in raices if r in contenido) / len(raices), a))
+    puntuados = [(_fraccion(raices, a), a) for a in candidatos]
     puntuados.sort(key=lambda x: x[0], reverse=True)
     return puntuados[:limite]
 
 
-def sugerir(db: Session, texto: str, *, solo_publico: bool, limite: int = 5) -> list[dict]:
-    """Los articulos publicados mas parecidos a `texto` (para un cliente, solo los publicos)."""
+def _por_indice(db: Session, q, texto: str, *, solo_publico: bool, limite: int, user=None
+                ) -> Optional[tuple[list[tuple[float, KBArticle]], str]]:
+    """`(puntuados, método)` desde el índice común, o None si el índice no da nada."""
+    from app.services.conocimiento.buscar import buscar
+    org = getattr(user, "organization_id", None) or db.info.get("organization_id")
+    if not org:
+        return None
+    b = buscar(db, user, texto, limite=limite * 3, org=org, fuentes_solo=("kb",),
+               alcance={"solo_publicado": True, "solo_publico": solo_publico})
+    if b.abstencion or not b.resultados:
+        return None
+    mejor: dict[str, Optional[float]] = {}
+    for r in b.resultados:
+        if r.fuente_id not in mejor or (r.similitud or 0) > (mejor[r.fuente_id] or 0):
+            mejor[r.fuente_id] = r.similitud
+    articulos = {a.id: a for a in q.filter(KBArticle.id.in_(list(mejor))).all()}
+    con_vector = any(s is not None for s in mejor.values())
+    raices = _raices(texto)
+    puntuados = []
+    for i in mejor:                                    # el orden de la fusión RRF del índice
+        a = articulos.get(i)
+        if a is None:
+            continue
+        puntuados.append((float(mejor[i]) if con_vector and mejor[i] is not None else _fraccion(raices, a), a))
+    if not puntuados:
+        return None
+    return puntuados[:limite], ("vector" if con_vector else "words")
+
+
+def sugerir(db: Session, texto: str, *, solo_publico: bool, limite: int = 5, user=None) -> list[dict]:
+    """Los articulos publicados mas parecidos a `texto` (para un cliente, solo los publicos).
+
+    `user`: la persona que pregunta (su permiso decide en el índice); sin ella, el permiso es el
+    de un lector sin sesión de personal (lo publicado y, para el portal, lo público).
+    """
     texto = (texto or "").strip()
     if len(texto) < 4:
         return []
     q = db.query(KBArticle).filter(KBArticle.status == KBStatus.published)
     if solo_publico:
         q = q.filter(KBArticle.is_public == True)  # noqa: E712
+    resultado = None
     try:
-        puntuados = _por_vector(db, q, texto, limite)
+        resultado = _por_indice(db, q, texto, solo_publico=solo_publico, limite=limite, user=user)
     except Exception:
-        logger.warning("busqueda por vectores fallida; se busca por palabras", exc_info=True)
-        puntuados = None
-    metodo = "vector"
-    if puntuados is None:
+        logger.warning("kb: el índice común no respondió; se busca por palabras", exc_info=True)
+    if resultado is None:
         puntuados, metodo = _por_palabras(q, texto, limite), "words"
+    else:
+        puntuados, metodo = resultado
     # `method`: la escala de `score` depende de él (coseno o fracción de palabras).
     return [{"id": a.id, "number": a.number, "title": a.title, "summary": a.summary,
              "score": round(s, 4), "method": metodo} for s, a in puntuados]

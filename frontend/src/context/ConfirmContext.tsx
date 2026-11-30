@@ -34,7 +34,7 @@ import {
   useRef,
 } from 'react'
 import type { ReactNode } from 'react'
-import { Button, Input, Modal, Textarea } from '../components/ui'
+import { Button, Input, Modal, PieDeModal, Textarea } from '../components/ui'
 import { fijarPreguntaDeDescarte } from '../components/ui/useCambiosSinGuardar'
 import { useAppLang } from '../i18n/AppLangContext'
 import './ConfirmContext.estilos.css'
@@ -253,12 +253,12 @@ function DialogoConfirmacion({ peticion, onResultado }: {
             )}
           </div>
         )}
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={cancelar}>{opts.cancelLabel || t('common.cancel')}</Button>
           <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={!puedeAceptar}>
             {opts.confirmLabel || t('confirm_modal.default_title')}
           </Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

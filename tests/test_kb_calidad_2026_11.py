@@ -1,4 +1,4 @@
-"""Calidad de la base de conocimiento (revisión 2026-11, lo que contecmind ya tenía).
+"""Calidad de la base de conocimiento (revisión 2026-11, lo que ya traía el producto de origen).
 
 Medido antes: el asistente buscaba contexto en `ai_kb_articles` (0 filas) y no
 en la base del Service Desk; el chat de IA del portal no miraba la base; el bot
@@ -155,12 +155,20 @@ def con_ia(monkeypatch):
     return preguntas
 
 
+def _en_el_indice(db, a, vector):
+    """Gestor documental F4: el vector del artículo vive en el índice común (fuente `kb`), no en la tabla."""
+    from app.models.conocimiento import ConocimientoFragmento
+    db.add(ConocimientoFragmento(organization_id="1", fuente="kb", fuente_id=a.id, orden=0, titulo=a.title,
+                                 texto=a.body, embedding=json.dumps(vector), modelo_vector="local:prueba"))
+    db.commit()
+
+
 def test_EL_HALLAZGO_detecta_contradicciones_y_no_repite_el_par(db, con_ia):
-    _articulo(db, embedding=json.dumps([1.0, 0.0, 0.1]))
-    _articulo(db, titulo="VPN: puerto", cuerpo="Usa el puerto 8443.", numero="KB-0903",
-              embedding=json.dumps([0.98, 0.05, 0.1]))
-    _articulo(db, titulo="Vacaciones", cuerpo="Pídelas en Ausencias.", numero="KB-0904",
-              embedding=json.dumps([0.0, 1.0, 0.0]))
+    _en_el_indice(db, _articulo(db), [1.0, 0.0, 0.1])
+    _en_el_indice(db, _articulo(db, titulo="VPN: puerto", cuerpo="Usa el puerto 8443.", numero="KB-0903"),
+                  [0.98, 0.05, 0.1])
+    _en_el_indice(db, _articulo(db, titulo="Vacaciones", cuerpo="Pídelas en Ausencias.", numero="KB-0904"),
+                  [0.0, 1.0, 0.0])
     r = kb_calidad.pasada(db, "1")["contradictions"]
     assert r == {"checked": 1, "found": 1}, "solo el par parecido va a la IA"
     assert kb_calidad.pasada(db, "1")["contradictions"]["checked"] == 0, "el mismo par no se vuelve a preguntar"

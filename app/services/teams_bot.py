@@ -1,6 +1,6 @@
 """Bot de Microsoft Teams: contestar con la base de conocimiento, y contestar de verdad (revisión 2026-11).
 
-Lo que contecmind tenía. Dos piezas:
+Lo que traía el producto de origen. Dos piezas:
 
 1. **Responder con la base de conocimiento.** Un mensaje que no es un comando
    (`tarea`, `ticket`…) se contesta con los artículos de la base del Service

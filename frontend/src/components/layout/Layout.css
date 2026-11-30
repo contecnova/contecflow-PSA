@@ -4,10 +4,10 @@
 }
 .layo-row-1 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .layo-box-2 {
-  margin-top: 16px;
+  margin-top: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-3);
   text-align: center;
@@ -38,8 +38,8 @@
 .nav-enlace {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px 5px 14px;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2) var(--space-1-5) var(--space-4);
   min-height: 28px;
   border-radius: var(--radius-sm);
   text-decoration: none;
@@ -51,7 +51,7 @@
   transition: background 0.1s, color 0.1s;
 }
 .nav-enlace--plegado {
-  padding: 7px 9px;
+  padding: var(--space-2) var(--space-2);
 }
 .nav-enlace--activo {
   background: var(--accent-muted);
@@ -59,7 +59,7 @@
   border-color: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 .layo-sp-1 {
-  margin-bottom: 3px;
+  margin-bottom: var(--space-1);
 }
 .layo-stack-1 {
   display: flex;
@@ -75,7 +75,7 @@
 .layo-box-5 {
   height: 1px;
   background: var(--surface-4);
-  margin: 3px 0;
+  margin: var(--space-1) 0;
 }
 .layo-sp-2 {
   margin-bottom: 1px;
@@ -89,8 +89,8 @@
   font-size: var(--text-3xs);
   background: var(--surface-4);
   color: var(--text-4);
-  border-radius: 8px;
-  padding: 1px 5px;
+  border-radius: var(--radius-md);
+  padding: 1px var(--space-1-5);
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -102,21 +102,21 @@
   flex-direction: column;
   gap: 1px;
   padding-top: 1px;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 .layo-box-8 {
   height: 1px;
   background: var(--surface-4);
-  margin: 4px 8px 5px;
+  margin: var(--space-1) var(--space-2) var(--space-1-5);
 }
 .layo-row-6 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   color: var(--text-3);
   cursor: pointer;
   font-family: inherit;
@@ -126,8 +126,8 @@
 .layo-box-9 {
   font-size: var(--text-2xs);
   background: var(--surface-4);
-  border-radius: 4px;
-  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  padding: 1px var(--space-1);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
@@ -139,7 +139,7 @@
   height: 30px;
   background: var(--accent);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--on-accent-light);
   cursor: pointer;
   font-weight: 700;
@@ -154,7 +154,7 @@
   height: 30px;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-2);
   cursor: pointer;
 }
@@ -178,11 +178,11 @@
 .layo-row-9 {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 4px 3px 8px;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .layo-row-10 {
   background: none;
@@ -191,7 +191,7 @@
   padding: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
 }
 .layo-box-12 {
   font-size: var(--text-sm);
@@ -216,8 +216,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
-  padding: 6px 12px;
+  gap: var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
   background: var(--warning);
   color: var(--on-accent-dark);
   font-size: var(--text-sm);
@@ -228,7 +228,7 @@
   color: var(--on-accent-light);
   border: none;
   border-radius: var(--radius-sm);
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-3);
   cursor: pointer;
   font-family: inherit;
 }
@@ -236,7 +236,7 @@
   width: 27px;
   height: 27px;
   flex-shrink: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   display: flex;
   align-items: center;
@@ -252,18 +252,18 @@
   user-select: none;
 }
 .layo-sp-4 {
-  padding: 4px 6px 3px;
+  padding: var(--space-1) var(--space-1-5) var(--space-1);
 }
 .layo-box-19 {
   font-size: var(--text-3xs-h);
   color: var(--text-3);
 
   letter-spacing: 0.08em;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .layo-row-15 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   flex-wrap: wrap;
 }
 .layo-row-16 {
@@ -275,8 +275,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 2px;
+  gap: var(--space-1);
+  padding: var(--space-0-5);
   font-family: inherit;
   transition: color 0.1s;
 }
@@ -297,10 +297,10 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-2);
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-family: inherit;
   background: transparent;
@@ -318,8 +318,8 @@
 .layo-row-18 {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-3);
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -328,8 +328,8 @@
 .layo-row-19 {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-3);
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -341,8 +341,8 @@
 }
 .layo-box-25 {
   background: color-mix(in srgb, var(--warning) 15%, transparent);
-  border-radius: 9px;
-  padding: 1px 5px;
+  border-radius: var(--radius-md);
+  padding: 1px var(--space-1-5);
   font-size: var(--text-3xs-h);
   font-weight: 700;
 }
@@ -350,7 +350,7 @@
   border-bottom: 1px solid var(--surface-4);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   flex-shrink: 0;
   min-height: 48px;
 }
@@ -367,7 +367,7 @@
 .layo-box-26 {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-full);
-  padding: 2px 7px;
+  padding: var(--space-0-5) var(--space-2);
   font-size: var(--text-2xs-h);
   cursor: pointer;
 }
@@ -375,14 +375,14 @@
   border-top: 1px solid var(--surface-4);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 
 /* ── Estilos estaticos extraidos de Layout.tsx (#17) ── */
 .layout-sx1 {
   display: inline;
-  margin-right: 8px;
+  margin-right: var(--space-2);
   vertical-align: middle;
 }
 .layout-sx2 {
@@ -391,16 +391,16 @@
   flex-shrink: 0;
 }
 .layout-sx3.layout-sx3 {
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .layout-sx4 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
   background: var(--success-bg);
   border: 1px solid var(--success-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--success);
   text-decoration: none;
   font-size: var(--text-sm);
@@ -450,17 +450,17 @@
 .layout-e34 {
   color: var(--text-3);
   cursor: pointer;
-  padding: 3px 4px;
+  padding: var(--space-1) var(--space-1);
   display: flex;
   align-items: center;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   transition: color 0.1s;
 }
 .layout-e35 {
   margin-left: auto;
   background: transparent;
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   width: 32px;
   height: 32px;
   display: flex;
@@ -472,7 +472,7 @@
   background: transparent;
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);
-  padding: 5px;
+  padding: var(--space-1-5);
   cursor: pointer;
   color: var(--text-3);
   display: flex;
@@ -488,7 +488,7 @@
   z-index: var(--z-mobile-nav);
   background: var(--surface-2);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   width: 36px;
   height: 36px;
   align-items: center;
@@ -538,16 +538,16 @@
   box-shadow: none;
 }
 .layout-m24 {
-  padding: 11px 8px;
+  padding: var(--space-3) var(--space-2);
 }
 .layout-m25 {
-  padding: 11px 13px;
+  padding: var(--space-3) var(--space-3);
 }
 .layout-m26 {
-  padding: 5px 3px;
+  padding: var(--space-1-5) var(--space-1);
 }
 .layout-m27 {
-  padding: 5px 4px;
+  padding: var(--space-1-5) var(--space-1);
 }
 .layout-m28 {
   color: var(--accent);
@@ -558,10 +558,10 @@
   background: transparent;
 }
 .layout-m32 {
-  padding: 6px 3px;
+  padding: var(--space-1-5) var(--space-1);
 }
 .layout-m33 {
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
 }
 /* <<< estilos-en-linea */
 
@@ -574,8 +574,8 @@
 .nav-cat {
   display: flex;
   align-items: center;
-  gap: 2px;
-  border-radius: 5px;
+  gap: var(--space-0-5);
+  border-radius: var(--radius-sm);
   color: var(--text-3);
 }
 .nav-cat--activa { color: var(--accent); }
@@ -584,9 +584,9 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 4px 6px 8px;
-  border-radius: 5px;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-1) var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
   font-size: var(--text-2xs);
@@ -596,11 +596,11 @@
 }
 .nav-cat__enlace:hover { color: var(--text-1); background: var(--surface-3); }
 .nav-cat__enlace.active { color: var(--accent); }
-.icon-button.nav-cat__flecha { color: inherit; padding: 6px 8px; }
+.icon-button.nav-cat__flecha { color: inherit; padding: var(--space-1-5) var(--space-2); }
 .icon-button.nav-cat__flecha:hover { color: var(--text-1); background: var(--surface-3); }
 /* Plegado: un icono por categoría. */
 .nav-cat-plegada__icono { justify-content: center; }
-.icon-button.nav-cat-plegada__icono { width: 100%; padding: 7px 9px; line-height: inherit; color: var(--text-2); }
+.icon-button.nav-cat-plegada__icono { width: 100%; padding: var(--space-2) var(--space-2); line-height: inherit; color: var(--text-2); }
 .nav-cat-plegada__icono svg { width: 15px; height: 15px; }
 /* Modo «Personalizar menú» dentro de la barra lateral. */
 .nav-personalizar {

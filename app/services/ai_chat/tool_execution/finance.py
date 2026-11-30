@@ -117,8 +117,26 @@ def _get_profitability(tool_input, db, user, now, is_financial_role):
     # único en bloque (`margen_de_proyectos`), el mismo de rentabilidad, panel,
     # EVM y BI. Antes era otro más: contrato o facturado contra horas + gastos,
     # con borradas y monedas mezcladas, y cuatro consultas por proyecto.
+    # F4 del motor analítico (29-11-2026): el margen es el de la métrica `margen_por_proyecto`
+    # del catálogo (calculada sobre `margen_en_bloque`), con su periodo (el de BI: los
+    # últimos 12 meses), auditada y con recibo. El desglose sale del MISMO cálculo y periodo,
+    # así que cuadra con la métrica. Si el catálogo no la sirve: el cálculo de siempre (toda
+    # la vida del proyecto) y `origen` dice por qué.
+    from datetime import date as _date
+    from app.services.ai_chat.tool_execution.analitica import cifra_del_catalogo, origen_de
     from app.services.margen_de_proyectos import margen_en_bloque
-    cifras = margen_en_bloque(db, list(projects))
+    r, sin_catalogo = cifra_del_catalogo(db, user, "margen_por_proyecto", pregunta="nexus: get_profitability")
+    desde = hasta = None
+    if r is not None:
+        meta = r.get("metrica") or {}
+        try:
+            desde, hasta = _date.fromisoformat(meta["desde"][:10]), _date.fromisoformat(meta["hasta"][:10])
+        except (KeyError, TypeError, ValueError):
+            desde = hasta = None
+    origen = origen_de(r) if r is not None else sin_catalogo
+    if r is not None:
+        origen["periodo"] = {"desde": desde.isoformat() if desde else None, "hasta": hasta.isoformat() if hasta else None}
+    cifras = margen_en_bloque(db, list(projects), desde, hasta)
     facturado = dict(db.query(Invoice.project_id, func.sum(Invoice.total)).filter(
         Invoice.project_id.in_([p.id for p in projects] or [""]), Invoice.status.in_(["sent", "paid"]),
     ).group_by(Invoice.project_id).all())
@@ -136,7 +154,7 @@ def _get_profitability(tool_input, db, user, now, is_financial_role):
             "currency": c["currency"], "fx_warnings": c["fx_warnings"],
         })
     result.sort(key=lambda x: (x["margin_pct"] or 0))
-    return {"profitability": result}
+    return {"profitability": result, "origen": origen}
 
 
 def _get_approvals(tool_input, db, user, now, is_financial_role):

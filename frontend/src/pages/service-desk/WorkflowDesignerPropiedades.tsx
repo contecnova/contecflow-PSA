@@ -23,7 +23,7 @@ export function PropertiesPanel({ node, onChange, onDelete }: { node: NodoFlujo 
   const { t: traducir } = useAppLang()
   if (!node) {
     return (
-      <div className="wfd-props wfd-props--empty">
+      <div className="ds-card ds-card--compacto wfd-props wfd-props--empty">
         <MousePointerClick size={20} aria-hidden="true" />
         <span>{traducir('workflowdesigner.selecciona_un_nodo_para_editar_sus_propiedades')}</span>
       </div>
@@ -34,13 +34,13 @@ export function PropertiesPanel({ node, onChange, onDelete }: { node: NodoFlujo 
   const setConfig = (k: string, v: ValorConfig) => onChange({ config: { ...config, [k]: v } })
 
   return (
-    <div className="wfd-props">
+    <div className="ds-card ds-card--compacto wfd-props">
       <div className="u-row-between">
         <div className="wfd-bold wfd-c" style={colorVar(NODE_VISUAL[t]?.color ?? 'inherit')}>
           {nombreDeNodo(t, traducir)} <span className="u-text3-xs">· {node.id.slice(0, 10)}</span>
         </div>
         <IconButton variante="caja" tono="peligro" ariaLabel={traducir('workflowdesigner.eliminar_nodo')} onClick={onDelete}>
-          <Trash2 size={14} aria-hidden="true" />
+          <Trash2 aria-hidden="true" />
         </IconButton>
       </div>
       <Input label={traducir('workflowdesigner.etiqueta')} id={`${idCampo}-1`} value={node.data.label || ''} onChange={e => onChange({ label: e.target.value })} />

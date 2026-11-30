@@ -17,7 +17,7 @@ import {
   History, Languages, Lock, NotebookPen, Pencil, RefreshCw, Send, ShieldAlert, Sparkles, Trash2,
 } from 'lucide-react'
 import {
-  Button, Card, ClientSelect, FormField, Input, Modal, ProjectSelect, Section, Select, Spinner,
+  Button, Card, ClientSelect, FormField, Input, Modal, PieDeModal, ProjectSelect, Section, Select, Spinner,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -77,10 +77,10 @@ function ModalEditar({ reunion, onClose }: { reunion: ReunionDetalle; onClose: (
         <Input label={t('reuniones.campo.titulo')} required value={titulo} onChange={e => setTitulo(e.target.value)} />
         <FormField label={t('reuniones.campo.proyecto')}><ProjectSelect value={proyecto} onChange={id => setProyecto(id)} /></FormField>
         <FormField label={t('reuniones.campo.cliente')}><ClientSelect value={cliente} onChange={id => setCliente(id)} /></FormField>
-        <div className="reu-botonera">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} disabled={!titulo.trim()} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -100,7 +100,7 @@ function PreguntarALaIA({ id }: { id: string }) {
         <div className="reu-preguntar">
           <Input aria-label={t('reuniones.preguntar.titulo')} placeholder={t('reuniones.preguntar.placeholder')} value={pregunta}
             onChange={e => setPregunta(e.target.value)} />
-          <Button icon={<Send size={14} />} loading={preguntar.isPending} disabled={!pregunta.trim()} onClick={() => preguntar.mutate()}>
+          <Button icon={<Send />} loading={preguntar.isPending} disabled={!pregunta.trim()} onClick={() => preguntar.mutate()}>
             {t('reuniones.preguntar.enviar')}
           </Button>
         </div>
@@ -189,36 +189,36 @@ export default function DetalleDeReunion({ id, segmentoResaltado, onBorrada }: P
         </div>
         <div className="reu-cab__botones">
           {puede('cuaderno.usar') && (
-            <Button size="sm" variant="secondary" icon={<NotebookPen size={14} />} loading={aCuaderno.isPending} onClick={() => aCuaderno.mutate()}
+            <Button size="sm" variant="secondary" icon={<NotebookPen />} loading={aCuaderno.isPending} onClick={() => aCuaderno.mutate()}
               disabled={r.status !== 'lista'}>
               {t('reuniones.detalle.enviar_al_cuaderno')}
             </Button>
           )}
-          {gestor && <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => setEditar(true)}>{t('reuniones.detalle.editar')}</Button>}
+          {gestor && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditar(true)}>{t('reuniones.detalle.editar')}</Button>}
           {gestor && (
-            <Button size="sm" variant="secondary" icon={<FileText size={14} />} loading={acta.isPending} onClick={() => acta.mutate()}
+            <Button size="sm" variant="secondary" icon={<FileText />} loading={acta.isPending} onClick={() => acta.mutate()}
               disabled={r.status !== 'lista'}>
               {r.minutes_document_id ? t('reuniones.detalle.regenerar_acta') : t('reuniones.detalle.generar_acta')}
             </Button>
           )}
           {gestor && !enCurso(r.status) && (
-            <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={reprocesar.isPending} onClick={() => reprocesar.mutate()}>
+            <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={reprocesar.isPending} onClick={() => reprocesar.mutate()}>
               {t('reuniones.detalle.reprocesar')}
             </Button>
           )}
           {gestor && botActivo && (
-            <Button size="sm" variant="secondary" icon={<Bot size={14} />} loading={sacarBot.isPending} onClick={() => sacarBot.mutate()}>
+            <Button size="sm" variant="secondary" icon={<Bot />} loading={sacarBot.isPending} onClick={() => sacarBot.mutate()}>
               {t('reuniones.detalle.sacar_bot')}
             </Button>
           )}
           {!r.transcript_purged && r.segments.length > 0 && (
             <>
-              <Button size="sm" variant="ghost" icon={<FileDown size={14} />} onClick={() => descargar.mutate('txt')}>{t('reuniones.detalle.descargar_txt')}</Button>
-              <Button size="sm" variant="ghost" icon={<FileDown size={14} />} onClick={() => descargar.mutate('vtt')}>{t('reuniones.detalle.descargar_vtt')}</Button>
+              <Button size="sm" variant="ghost" icon={<FileDown />} onClick={() => descargar.mutate('txt')}>{t('reuniones.detalle.descargar_txt')}</Button>
+              <Button size="sm" variant="ghost" icon={<FileDown />} onClick={() => descargar.mutate('vtt')}>{t('reuniones.detalle.descargar_vtt')}</Button>
             </>
           )}
           {gestor && (
-            <Button size="sm" variant="danger" icon={<Trash2 size={14} />} disabled={r.legal_hold} loading={eliminar.isPending}
+            <Button size="sm" variant="danger" icon={<Trash2 />} disabled={r.legal_hold} loading={eliminar.isPending}
               onClick={async () => { if (await confirmar({ title: t('reuniones.detalle.borrar_titulo'), message: t('reuniones.detalle.borrar_desc', { titulo: r.title }), danger: true })) eliminar.mutate() }}
               title={r.legal_hold ? t('reuniones.detalle.bloqueo_legal') : undefined}>
               {t('reuniones.detalle.borrar')}
@@ -228,19 +228,19 @@ export default function DetalleDeReunion({ id, segmentoResaltado, onBorrada }: P
       </Card>
 
       {r.legal_hold && (
-        <div className="reu-aviso reu-aviso--info" role="note"><Lock size={16} aria-hidden /><span>{t('reuniones.detalle.bloqueo_legal')}</span></div>
+        <div className="ds-card ds-card--compacto reu-aviso reu-aviso--info" role="note"><Lock size={16} aria-hidden /><span>{t('reuniones.detalle.bloqueo_legal')}</span></div>
       )}
       {r.status === 'esperando_consentimiento' && (
-        <div className="reu-aviso reu-aviso--warning" role="status"><ShieldAlert size={16} aria-hidden /><span>{t('reuniones.detalle.esperando_consentimiento')}</span></div>
+        <div className="ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="status"><ShieldAlert size={16} aria-hidden /><span>{t('reuniones.detalle.esperando_consentimiento')}</span></div>
       )}
       {r.status === 'error' && (
-        <div className="reu-aviso reu-aviso--danger" role="alert">
+        <div className="ds-card ds-card--compacto reu-aviso reu-aviso--danger" role="alert">
           <AlertTriangle size={16} aria-hidden />
           <span>{r.error_code ? t(`err_srv.${r.error_code}`, t('reuniones.detalle.error_generico')) : t('reuniones.detalle.error_generico')}</span>
         </div>
       )}
       {enCurso(r.status) && (
-        <div className="reu-aviso reu-aviso--info" role="status"><Spinner size={14} /><span>{t(`reuniones.detalle.en_curso_${r.status}`)}</span></div>
+        <div className="ds-card ds-card--compacto reu-aviso reu-aviso--info" role="status"><Spinner size={14} /><span>{t(`reuniones.detalle.en_curso_${r.status}`)}</span></div>
       )}
 
       {r.summary && (

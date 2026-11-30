@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from datetime import date
 from typing import Optional
+from contextlib import contextmanager
 
 import httpx
 from app.core import timeutil
@@ -52,6 +53,21 @@ def solo_de(q, org):
 PROPIOS_PRIMERO = ExchangeRate.organization_id.is_(None)
 
 
+@contextmanager
+def _escritura_de_tipos_publicos(db: Session):
+    """Los tipos públicos (BCE, OpenExchangeRates) son filas GLOBALES, comunes a todas las empresas.
+
+    29-11-2026 (revisión multitenant): desde una sesión de empresa, la guarda de
+    escrituras corta el cambio de una fila global (`valor_sistema_no_editable`) y el
+    sellado haría propias las nuevas. Refrescar los tipos públicos es la excepción
+    declarada (el administrador de divisas lo hace para todas, como antes): se
+    escribe sin filtro, y lo que se escribe es solo `organization_id IS NULL`.
+    """
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        yield
+
+
 def sync_ecb_rates(db: Session, force: bool = False) -> dict:
     """
     Fetch the ECB daily reference rates and upsert into the exchange_rates table.
@@ -88,31 +104,32 @@ def sync_ecb_rates(db: Session, force: bool = False) -> dict:
                 return {"ok": True, "date": str(rate_date), "upserted": 0,
                         "skipped": 1, "source": "ecb", "note": "already up to date"}
 
-        upserted = 0
-        # Always upsert EUR→EUR = 1.0 as anchor
-        _upsert_pair(db, "EUR", "EUR", 1.0, rate_date)
-        upserted += 1
+        with _escritura_de_tipos_publicos(db):
+            upserted = 0
+            # Always upsert EUR→EUR = 1.0 as anchor
+            _upsert_pair(db, "EUR", "EUR", 1.0, rate_date)
+            upserted += 1
 
-        for cube in cube_time.findall(f"{{{ECB_NS}}}Cube"):
-            currency = cube.attrib.get("currency", "").upper()
-            rate_str = cube.attrib.get("rate")
-            if not currency or not rate_str:
-                continue
-            try:
-                rate_val = float(rate_str)
-            except ValueError:
-                continue
-            if rate_val <= 0:   # M5: una cotización 0 ya no deshace todo el sync
-                logger.warning("ECB: cotización no válida para %s: %s", currency, rate_str)
-                continue
+            for cube in cube_time.findall(f"{{{ECB_NS}}}Cube"):
+                currency = cube.attrib.get("currency", "").upper()
+                rate_str = cube.attrib.get("rate")
+                if not currency or not rate_str:
+                    continue
+                try:
+                    rate_val = float(rate_str)
+                except ValueError:
+                    continue
+                if rate_val <= 0:   # M5: una cotización 0 ya no deshace todo el sync
+                    logger.warning("ECB: cotización no válida para %s: %s", currency, rate_str)
+                    continue
 
-            # EUR → CURRENCY
-            _upsert_pair(db, "EUR", currency, rate_val, rate_date)
-            # CURRENCY → EUR (inverse)
-            _upsert_pair(db, currency, "EUR", 1.0 / rate_val, rate_date)
-            upserted += 2
+                # EUR → CURRENCY
+                _upsert_pair(db, "EUR", currency, rate_val, rate_date)
+                # CURRENCY → EUR (inverse)
+                _upsert_pair(db, currency, "EUR", 1.0 / rate_val, rate_date)
+                upserted += 2
 
-        db.commit()
+            db.commit()
         logger.info("ECB rates synced: %d pairs for %s", upserted, rate_date)
         return {"ok": True, "date": str(rate_date), "upserted": upserted,
                 "skipped": 0, "source": "ecb"}
@@ -179,16 +196,17 @@ def sync_openexchangerates(db: Session, app_id: str,
     rate_date = timeutil.today()
     upserted = 0
 
-    for currency, rate_val in rates_dict.items():
-        if not isinstance(rate_val, (int, float)) or rate_val <= 0:
-            continue
-        _upsert_pair(db, base.upper(), currency.upper(), float(rate_val), rate_date)
-        if float(rate_val) > 0:
-            _upsert_pair(db, currency.upper(), base.upper(),
-                         1.0 / float(rate_val), rate_date)
-        upserted += 2
+    with _escritura_de_tipos_publicos(db):
+        for currency, rate_val in rates_dict.items():
+            if not isinstance(rate_val, (int, float)) or rate_val <= 0:
+                continue
+            _upsert_pair(db, base.upper(), currency.upper(), float(rate_val), rate_date)
+            if float(rate_val) > 0:
+                _upsert_pair(db, currency.upper(), base.upper(),
+                             1.0 / float(rate_val), rate_date)
+            upserted += 2
 
-    db.commit()
+        db.commit()
     return {"ok": True, "date": str(rate_date), "upserted": upserted,
             "skipped": 0, "source": "openexchangerates"}
 

@@ -102,7 +102,7 @@ export default function PerformanceReviewsPage() {
       rightActions={
         tab === 'cycles' && (
           <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-            <Button icon={<Plus size={14} />} onClick={() => setShowNewCycle(true)} disabled={!isManager}>
+            <Button icon={<Plus />} onClick={() => setShowNewCycle(true)} disabled={!isManager}>
               {traducir('performancereviews.nuevo_ciclo')}
             </Button>
           </span>
@@ -132,7 +132,7 @@ export default function PerformanceReviewsPage() {
       {/* Ciclos */}
       {tab === 'cycles' && (
         loadingCycles ? <Spinner /> : cycles.length === 0 ? (
-          <EmptyState icon={<Star size={28} />}
+          <EmptyState icon={<Star />}
             title={traducir('performancereviews.sin_ciclos_de_evaluacion')}
             description={isManager
               ? t('pagina_perf.crea_el_primer_ciclo_para_iniciar')
@@ -167,12 +167,12 @@ export default function PerformanceReviewsPage() {
             </div>
             <Button variant="secondary" size="sm"
               onClick={() => setHistorySubject({ id: user?.id, name: user?.full_name ?? undefined })}>
-              <TrendingUp size={12} /> {traducir('performancereviews.ver_evolucion')}
+              <TrendingUp /> {traducir('performancereviews.ver_evolucion')}
             </Button>
           </div>
 
           {loadingMine ? <Spinner /> : myReviews.length === 0 ? (
-            <EmptyState icon={<CheckCircle2 size={28} />}
+            <EmptyState icon={<CheckCircle2 />}
               title={traducir('performancereviews.sin_evaluaciones_pendientes')}
               description={t('pagina_perf.cuando_alguien_te_asigne_una_evaluacion')} />
           ) : (
@@ -181,7 +181,7 @@ export default function PerformanceReviewsPage() {
               const tipo = TYPE_BY_ID[r.review_type] || TYPE_BY_ID.peer
               const TypeIcon = tipo.Icon
               return (
-                <div key={r.id} className="ds-card perf-box-36">
+                <div key={r.id} className="ds-card ds-card--compacto perf-box-36">
                   <div className="perf-row-18">
                     <TypeIcon size={16} />
                   </div>

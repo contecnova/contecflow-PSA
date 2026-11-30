@@ -292,7 +292,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
               {wsConnected ? t('pagina_notif.tiempo_real_activo') : t('pagina_notif.desconectado')}
             </div>
             {unreadCount > 0 && (
-              <Button variant="secondary" icon={<Check size={14} aria-hidden />} onClick={() => markAll()}>
+              <Button variant="secondary" icon={<Check aria-hidden />} onClick={() => markAll()}>
                 {t('notifications.mark_all_read')}
               </Button>
             )}
@@ -314,7 +314,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
       <Tabs items={FILTERS} active={filter} onChange={id => setFilter(id as FilterType)} ariaLabel={t('notifications.title')} />
 
       {(isLoading && alertsLoading) ? <Spinner /> : filtered.length === 0 ? (
-        <EmptyState icon={<Bell size={28} strokeWidth={1.5} aria-hidden />} title={t('notifications.sin_notificaciones')}
+        <EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={t('notifications.sin_notificaciones')}
           description={filter === 'unread' ? t('pagina_notif.todo_al_dia_no_tienes_notificaciones') : t('pagina_notif.sin_notificaciones_en_este_filtro')} />
       ) : (
         <GroupedNotifList notifications={filtered} onMarkRead={handleMarkRead} />
@@ -334,7 +334,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
   return (
     <PageShell>
       <PageHeader
-        icon={<Bell size={18} />}
+        icon={<Bell />}
         title={t('notifications.title')}
         subtitle={t('notifications.subtitle')}
         actions={acciones}

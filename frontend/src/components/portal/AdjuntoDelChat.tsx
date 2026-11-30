@@ -10,7 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Download, FileText } from 'lucide-react'
-import { Button, IconButton, Modal, Pulsable } from '../ui'
+import { Button, IconButton, Modal, PieDeModal, Pulsable } from '../ui'
 import { downloadBlob } from '../../utils/helpers'
 import type { PortalAdjuntoDeMensaje } from '../../services/api/tipos-alm'
 import { tamanoLegible } from './chatDelPortalApi'
@@ -69,8 +69,8 @@ export default function AdjuntoDelChat({ adjunto, cargar, t, onError }: Props) {
 
   if (adjunto.is_quarantined) {
     return (
-      <div className="chat-att chat-att--quarantine" role="note">
-        <AlertTriangle size={13} aria-hidden="true" /> {adjunto.name} · {t('governedconversations.adjunto_cuarentena')}
+      <div className="ds-card ds-card--inset chat-att chat-att--quarantine" role="note">
+        <AlertTriangle size={14} aria-hidden="true" /> {adjunto.name} · {t('governedconversations.adjunto_cuarentena')}
       </div>
     )
   }
@@ -86,25 +86,25 @@ export default function AdjuntoDelChat({ adjunto, cargar, t, onError }: Props) {
           <div className="chat-portal-adjunto__ampliada">
             <img src={url} alt={adjunto.name} />
           </div>
-          <div className="chat-portal-adjunto__acciones">
-            <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={descargar} loading={bajando}>
+          <PieDeModal>
+            <Button variant="secondary" icon={<Download />} onClick={descargar} loading={bajando}>
               {t('governedconversations.descargar')}
             </Button>
-          </div>
+          </PieDeModal>
         </Modal>
       </>
     )
   }
 
   return (
-    <div className="chat-att">
-      <FileText size={15} className="u-accent" aria-hidden="true" />
+    <div className="ds-card ds-card--inset chat-att">
+      <FileText size={16} className="u-accent" aria-hidden="true" />
       <div className="u-flex1-min0">
         <div className="chat-att__name" title={adjunto.name}>{adjunto.name}</div>
         <div className="u-text3">{tamanoLegible(adjunto.size_bytes)}{adjunto.mime_type ? ` · ${adjunto.mime_type.split('/')[1] || adjunto.mime_type}` : ''}</div>
       </div>
       <IconButton variante="caja" tamano="xs" ariaLabel={t('governedconversations.descargar')} onClick={descargar} disabled={bajando}>
-        <Download size={13} aria-hidden="true" />
+        <Download aria-hidden="true" />
       </IconButton>
     </div>
   )

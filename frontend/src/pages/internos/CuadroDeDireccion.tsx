@@ -47,7 +47,7 @@ export default function CuadroDeDireccion({ onAbrirUnidad }: { onAbrirUnidad: (i
             </div>
           )}
           {data.units.length === 0 ? (
-            <EmptyState icon={<Building2 size={28} />} title={t('internos.sin_unidades')} description={t('internos.sin_unidades_d')} />
+            <EmptyState icon={<Building2 />} title={t('internos.sin_unidades')} description={t('internos.sin_unidades_d')} />
           ) : (
             <div className="u-scroll-x">
               <TablaSimple claseTabla="u-table" etiqueta={t('internos.tab_cuadro')}>

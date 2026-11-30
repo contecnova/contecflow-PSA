@@ -129,11 +129,11 @@ export default function ConfigReuniones() {
   const urlWebhook = (url: string) => (
     <div className="reu-config__copiar">
       <Input label={t('reuniones.config.webhook_url')} value={url} onChange={() => undefined} disabled />
-      <Button variant="secondary" size="sm" icon={<Copy size={14} />} onClick={() => { void copiar(url) }} disabled={!url}>{t('reuniones.config.copiar')}</Button>
+      <Button variant="secondary" size="sm" icon={<Copy />} onClick={() => { void copiar(url) }} disabled={!url}>{t('reuniones.config.copiar')}</Button>
     </div>
   )
   const botonProbar = (c: ConectorReuniones, activo: boolean) => (
-    <Button size="sm" variant="secondary" icon={<PlugZap size={14} />} disabled={!activo}
+    <Button size="sm" variant="secondary" icon={<PlugZap />} disabled={!activo}
       loading={probar.isPending && probar.variables === c} onClick={() => probar.mutate(c)}>
       {t('reuniones.config.probar')}
     </Button>
@@ -330,10 +330,10 @@ function RgpdPorPersona() {
           ? <Input type="email" label={t('reuniones.campo.correo')} value={correo} onChange={e => setCorreo(e.target.value)} />
           : <FormField label={t('reuniones.rgpd.persona')}><UserSelect value={usuario} onChange={id => setUsuario(id)} /></FormField>}
         <div className="u-col-full reu-botonera">
-          <Button variant="secondary" icon={<Download size={14} />} disabled={!hayQuien} loading={copia.isPending} onClick={() => copia.mutate()}>
+          <Button variant="secondary" icon={<Download />} disabled={!hayQuien} loading={copia.isPending} onClick={() => copia.mutate()}>
             {t('reuniones.rgpd.descargar_copia')}
           </Button>
-          <Button variant="danger" icon={<Trash2 size={14} />} disabled={!hayQuien} loading={suprimir.isPending}
+          <Button variant="danger" icon={<Trash2 />} disabled={!hayQuien} loading={suprimir.isPending}
             onClick={async () => { if (await confirmar({ title: t('reuniones.rgpd.suprimir_titulo'), message: t('reuniones.rgpd.suprimir_desc'), danger: true })) suprimir.mutate() }}>
             {t('reuniones.rgpd.suprimir')}
           </Button>

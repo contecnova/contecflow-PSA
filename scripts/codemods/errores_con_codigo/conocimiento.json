@@ -1,0 +1,50 @@
+{
+ "codigos": {
+  "conocimiento_fuente_no_valida": {
+   "es": "Fuente del índice no válida: «{fuente}». Válidas: {validas}",
+   "en": "Invalid index source: «{fuente}». Valid: {validas}",
+   "zh": "无效的索引来源：「{fuente}」。可选：{validas}"
+  },
+  "conocimiento_consulta_vacia": {
+   "es": "Escribe qué quieres buscar en los documentos",
+   "en": "Type what you want to search for in the documents",
+   "zh": "请输入要在文档中搜索的内容"
+  },
+  "conocimiento_pregunta_vacia": {
+   "es": "Escribe la pregunta sobre los documentos",
+   "en": "Type the question about the documents",
+   "zh": "请输入关于文档的问题"
+  },
+  "conocimiento_canal_no_valido": {
+   "es": "Canal de la pregunta no válido: «{canal}»",
+   "en": "Invalid question channel: «{canal}»",
+   "zh": "无效的提问渠道：「{canal}」"
+  },
+  "conocimiento_limite_por_minuto": {
+   "es": "Has llegado a {n} preguntas a los documentos por minuto. Espera un momento",
+   "en": "You have reached {n} document questions per minute. Wait a moment",
+   "zh": "你已达到每分钟 {n} 个文档问题的上限，请稍候"
+  },
+  "conocimiento_tope_de_gasto": {
+   "es": "La empresa ha llegado hoy a su tope de gasto de IA para preguntas a documentos ({tope} USD)",
+   "en": "The company has reached today's AI spend cap for document questions ({tope} USD)",
+   "zh": "公司今天的文档问答 AI 支出已达上限（{tope} 美元）"
+  },
+  "conocimiento_pregunta_bloqueada": {
+   "es": "La pregunta no cumple las políticas de IA de la empresa",
+   "en": "The question does not comply with the company's AI policies",
+   "zh": "该问题不符合公司的 AI 政策"
+  },
+  "conocimiento_sin_ia_local": {
+   "es": "Las fuentes están por encima del nivel que puede ir a un proveedor de IA externo y no hay uno local: solo se dan los extractos",
+   "en": "The sources are above the level allowed for an external AI provider and there is no local one: only excerpts are given",
+   "zh": "来源高于允许发送给外部 AI 提供商的级别，且没有本地提供商：仅提供摘录"
+  },
+  "conocimiento_ia_no_disponible": {
+   "es": "La IA no ha respondido: se dan los extractos con su cita",
+   "en": "The AI did not answer: the excerpts are given with their citation",
+   "zh": "AI 未响应：提供带引用的摘录"
+  }
+ },
+ "que": {}
+}

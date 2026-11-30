@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, KeyRound, Plug, ShieldCheck, Trash2, Wrench } from 'lucide-react'
-import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple } from '../ui'
+import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -76,7 +76,7 @@ function BotonCopiar({ texto }: { texto: string }) {
     )
   }
   return (
-    <Button size="sm" variant="secondary" onClick={copiar} icon={copiado ? <Check size={14} /> : <Copy size={14} />}>
+    <Button size="sm" variant="secondary" onClick={copiar} icon={copiado ? <Check /> : <Copy />}>
       {copiado ? t('mcp.copiado') : t('mcp.copiar')}
     </Button>
   )
@@ -196,7 +196,7 @@ function Credenciales() {
             <p className="u-text2-sm">{t('mcp.generada_variable', { variable: VARIABLE })}</p>
           </div>
         )}
-        {isLoading ? <Spinner /> : lista.length === 0 ? <p className="u-text2-sm">{t('mcp.sin_credenciales')}</p> : (
+        {isLoading ? <Spinner /> : lista.length === 0 ? <EmptyState compacto title={t('mcp.sin_credenciales')} /> : (
           <TablaSimple etiqueta={t('mcp.credenciales_titulo')} densidad="compacta">
             <thead>
               <tr>
@@ -216,7 +216,7 @@ function Credenciales() {
                     {c.is_active && (
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('mcp.revocar')}
                         onClick={async () => { if (await confirmar({ message: t('mcp.revocar_confirmar', { nombre: c.name }), danger: true })) revocar.mutate(c.id) }}>
-                        <Trash2 size={14} />
+                        <Trash2 />
                       </IconButton>
                     )}
                   </td>

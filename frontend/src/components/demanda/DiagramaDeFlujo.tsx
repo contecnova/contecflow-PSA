@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Spinner } from '../ui'
+import { Button, Spinner, EmptyState } from '../ui'
 import { demandaApi, type AristaDeDiagrama, type DefinicionDeFlujo, type DiagramaDeFlujo, type NodoDeDiagrama } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -60,7 +60,7 @@ export default function DiagramaDeFlujoVista({ def, onAbrirFase }: { def: Defini
         <p className="plan-muted">{t('demanda.cfg_diagrama_ayuda')}</p>
         <Button size="sm" variant="secondary" loading={pedir.isPending} onClick={() => pedir.mutate()}>{t('demanda.cfg_actualizar_diagrama')}</Button>
       </div>
-      {nodos.length === 0 ? <p className="plan-muted">{t('demanda.cfg_sin_fases')}</p> : (
+      {nodos.length === 0 ? <EmptyState compacto title={t('demanda.cfg_sin_fases')} /> : (
         <div className="dem-diagrama">
           <svg role="img" aria-label={t('demanda.cfg_diagrama')} width={X0 + ANCHO + 220} height={alto} viewBox={`0 0 ${X0 + ANCHO + 220} ${alto}`}>
             <defs><marker id="dem-flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" className="dem-dg__flecha" /></marker></defs>

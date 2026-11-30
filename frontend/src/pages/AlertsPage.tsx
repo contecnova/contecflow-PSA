@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '../context/ToastContext'
 import { alertsApi, type PathId } from '../services/api'
 import type { Alerta } from '../services/api/tipos-documentos'
-import { Button, Spinner, EmptyState, Tabs, KpiCard } from '../components/ui'
+import { Button, EmptyState, Tabs, KpiCard, Cargando } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import SmartAlertsPanel from '../components/bi/SmartAlertsPanel'
@@ -94,14 +94,14 @@ export default function AlertsPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<Bell size={18} />}
+        icon={<Bell />}
         title={t('alerts.title')}
         subtitle={tab === 'operational'
           ? t('alerts.subtitle_active_unread', { active: alerts.length, unread })
           : t('alerts.subtitle_smart')}
         actions={
           tab === 'operational' && puede('org.administrar') && (
-            <Button onClick={() => runEngine()} disabled={running} loading={running} icon={<Zap size={14} />}>
+            <Button onClick={() => runEngine()} disabled={running} loading={running} icon={<Zap />}>
               {running ? t('alerts.running_engine') : t('alerts.run_engine')}
             </Button>
           )
@@ -126,15 +126,15 @@ export default function AlertsPage(): JSX.Element {
       {tab === 'operational' && <>
       {/* Summary cards */}
       <div className="ds-grid-stats alr-summary">
-        <KpiCard icon={<AlertOctagon size={16} />} label={t(SEVERITY_CONFIG.critical.label)} value={bySeverity.critical.length} danger={bySeverity.critical.length > 0} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t(SEVERITY_CONFIG.warning.label)} value={bySeverity.warning.length} warning={bySeverity.warning.length > 0} />
-        <KpiCard icon={<Info size={16} />} label={t(SEVERITY_CONFIG.info.label)} value={bySeverity.info.length} />
+        <KpiCard icon={<AlertOctagon />} label={t(SEVERITY_CONFIG.critical.label)} value={bySeverity.critical.length} danger={bySeverity.critical.length > 0} />
+        <KpiCard icon={<AlertTriangle />} label={t(SEVERITY_CONFIG.warning.label)} value={bySeverity.warning.length} warning={bySeverity.warning.length > 0} />
+        <KpiCard icon={<Info />} label={t(SEVERITY_CONFIG.info.label)} value={bySeverity.info.length} />
       </div>
 
       {isLoading ? (
-        <div className="u-row-center-12"><Spinner /><span className="u-text2">{t('alerts.loading')}</span></div>
+        <Cargando texto={t('alerts.loading')} />
       ) : alerts.length === 0 ? (
-        <div className="ds-card"><EmptyState icon={<CheckCircle2 size={28} />} title={t('alerts.no_alerts')} description={t('alerts.empty_description')} /></div>
+        <div className="ds-card"><EmptyState icon={<CheckCircle2 />} title={t('alerts.no_alerts')} description={t('alerts.empty_description')} /></div>
       ) : (
         <div data-export-table="alerts-list" className="u-stack-10">
           {alerts.map((alert) => {
@@ -162,7 +162,7 @@ export default function AlertsPage(): JSX.Element {
                     </div>
                     <div className="alr-actions">
                       {sourceUrl && (
-                        <Button variant="ghost" size="sm" icon={<ExternalLink size={14} />} onClick={() => navigate(sourceUrl)}>
+                        <Button variant="ghost" size="sm" icon={<ExternalLink />} onClick={() => navigate(sourceUrl)}>
                           {t('alerts.view_source')}
                         </Button>
                       )}
@@ -172,7 +172,7 @@ export default function AlertsPage(): JSX.Element {
                         </Button>
                       )}
                       {puede('alertas.ver') && (
-                        <Button variant="secondary" size="sm" icon={<Check size={14} />} onClick={() => resolve(alert.id)}>
+                        <Button variant="secondary" size="sm" icon={<Check />} onClick={() => resolve(alert.id)}>
                           {t('alerts.resolve')}
                         </Button>
                       )}

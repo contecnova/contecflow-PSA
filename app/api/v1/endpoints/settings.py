@@ -146,13 +146,18 @@ def update_runtime_setting(group: str, key: str, payload: SettingUpdate, request
     if plataforma and not current_user.is_superadmin:
         raise error_http(403, "ajuste_solo_superadmin", detail="Es un ajuste de la plataforma: sólo lo cambia el superadmin")
     try:
+        from contextlib import nullcontext
         from app.core.network import extract_client_ip
-        return APIResponse.ok(data=_svc.set_runtime_value(
-            db, group, key, payload.value, None if plataforma else current_user.organization_id,
-            actor_id=str(current_user.id),
-            actor_ip=extract_client_ip(request),
-            actor_ua=request.headers.get("user-agent"),
-        ))
+        # 30-11-2026 (multitenant.md §5.1): el superadmin llega aquí con una empresa elegida;
+        # un ajuste de plataforma se escribe en la fila global, fuera de esa empresa.
+        from app.services.acceso_de_superadmin import modo_plataforma
+        with (modo_plataforma(db) if plataforma else nullcontext()):
+            return APIResponse.ok(data=_svc.set_runtime_value(
+                db, group, key, payload.value, None if plataforma else current_user.organization_id,
+                actor_id=str(current_user.id),
+                actor_ip=extract_client_ip(request),
+                actor_ua=request.headers.get("user-agent"),
+            ))
     except ValueError as e:
         raise desde_valor(400, e)
 
@@ -214,10 +219,6 @@ def update_integration(provider: str, key: str, payload: SettingUpdate, request:
             actor_ip=extract_client_ip(request),
             actor_ua=request.headers.get("user-agent"),
         )
-        # Revisión 2026-11: los tokens guardados de un conector son de la credencial anterior.
-        from app.services.conectores.anfitrion import PRODUCTOS, olvidar_tokens
-        if provider in PRODUCTOS:
-            olvidar_tokens(PRODUCTOS[provider])
         return APIResponse.ok(data=resultado)
     except ValueError as e:
         raise desde_valor(400, e)

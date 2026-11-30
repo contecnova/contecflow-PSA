@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitPullRequest, KeyRound, ListChecks, PlugZap, Shield, Trash2, Wallet } from 'lucide-react'
-import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, Textarea } from '../ui'
+import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, Textarea, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -163,7 +163,7 @@ function Repositorios() {
         <div className="u-actions-8">
           <Button onClick={() => crear.mutate()} loading={crear.isPending} disabled={!nuevo.project_id || !nuevo.repo_full_name.trim()}>{t('ticket_pr.anadir_repo')}</Button>
         </div>
-        {isLoading ? <Spinner /> : repos.filter(r => r.is_active).length === 0 ? <p className="u-text2-sm">{t('ticket_pr.sin_repos')}</p> : (
+        {isLoading ? <Spinner /> : repos.filter(r => r.is_active).length === 0 ? <EmptyState compacto title={t('ticket_pr.sin_repos')} /> : (
           <TablaSimple etiqueta={t('ticket_pr.repos_titulo')} densidad="compacta">
             <thead>
               <tr><th>{t('ticket_pr.proyecto')}</th><th>{t('ticket_pr.repositorio')}</th><th>{t('ticket_pr.rama_base')}</th>
@@ -179,7 +179,7 @@ function Repositorios() {
                   <td>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('ticket_pr.quitar')}
                       onClick={async () => { if (await confirmar({ message: t('ticket_pr.quitar_confirmar', { repo: r.repo_full_name }), danger: true })) quitar.mutate(r.id) }}>
-                      <Trash2 size={14} />
+                      <Trash2 />
                     </IconButton>
                   </td>
                 </tr>
@@ -295,7 +295,7 @@ function Costes() {
   return (
     <Card>
       <h3 className="u-row-center-8"><Wallet size={16} aria-hidden />{t('ticket_pr.costes_titulo')}</h3>
-      {isLoading ? <Spinner /> : filas.length === 0 ? <p className="u-text2-sm">{t('ticket_pr.sin_costes')}</p> : (
+      {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState compacto title={t('ticket_pr.sin_costes')} /> : (
         <TablaSimple etiqueta={t('ticket_pr.costes_titulo')} densidad="compacta">
           <thead><tr><th>{t('ticket_pr.proyecto')}</th><th>{t('ticket_pr.ejecuciones')}</th><th>{t('ticket_pr.coste')}</th><th>{t('ticket_pr.horas')}</th></tr></thead>
           <tbody>

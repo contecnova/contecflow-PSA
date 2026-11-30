@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AudioLines, Square } from 'lucide-react'
-import { Button, Checkbox, Modal } from '../ui'
+import { Button, Checkbox, Modal, PieDeModal } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -77,17 +77,17 @@ export function ModalActivarAsistente({ textoAviso, cargando, onActivar, onClose
   return (
     <Modal open title={t('reuniones.llamada.activar_titulo')} subtitle={t('reuniones.llamada.activar_subtitulo')} onClose={onClose}>
       <div className="reu-form reu-form--una">
-        <div className="reu-aviso reu-aviso--warning" role="note">
+        <div className="ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="note">
           <p className="reu-aviso__texto">{textoAviso || t('reuniones.grabador.aviso_texto')}</p>
           <Checkbox checked={avisado} onChange={setAvisado} label={t('reuniones.grabador.he_avisado')} />
         </div>
         <p className="u-text3-xs">{t('reuniones.llamada.como_funciona')}</p>
-        <div className="reu-botonera">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<AudioLines size={14} />} disabled={!avisado} loading={cargando} onClick={onActivar}>
+          <Button icon={<AudioLines />} disabled={!avisado} loading={cargando} onClick={onActivar}>
             {t('reuniones.llamada.activar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -110,12 +110,12 @@ export function BannerDelAsistente({ estado, onConsentir, onParar, consintiendo,
       {pideConsentimiento && (
         <span className="reu-banner-llamada__botones">
           <span>{t('reuniones.llamada.pide_consentimiento')}</span>
-          <Button size="xs" disabled={consintiendo} onClick={() => onConsentir(true)}>{t('reuniones.llamada.consiento')}</Button>
-          <Button size="xs" variant="secondary" disabled={consintiendo} onClick={() => onConsentir(false)}>{t('reuniones.llamada.no_consiento')}</Button>
+          <Button size="sm" disabled={consintiendo} onClick={() => onConsentir(true)}>{t('reuniones.llamada.consiento')}</Button>
+          <Button size="sm" variant="secondary" disabled={consintiendo} onClick={() => onConsentir(false)}>{t('reuniones.llamada.no_consiento')}</Button>
         </span>
       )}
       {estado.can_stop !== false && (
-        <Button size="xs" variant="danger" icon={<Square size={12} />} loading={parando} onClick={onParar}>
+        <Button size="sm" variant="danger" icon={<Square />} loading={parando} onClick={onParar}>
           {t('reuniones.llamada.parar')}
         </Button>
       )}

@@ -122,7 +122,7 @@ CABECERA = ("Licencia", "Producto", "Edición", "SKU", "Métrica", "Derechos (AL
 
 def exportar(db: Session, organization_id: str, formato: str = "csv", producto: Optional[str] = None):
     """La posición para la auditoría del fabricante (`producto`: filtra por nombre de producto o proveedor)."""
-    from app.services.exportador_tabular import respuesta_tabular
+    from app.services.analitica.salida.exportar import respuesta_tabular
     filas = posicion(db, organization_id)["items"]
     if producto:
         p = producto.strip().lower()

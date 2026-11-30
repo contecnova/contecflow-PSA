@@ -185,6 +185,31 @@ def transformar_texto(
     return APIResponse.ok(data={"texto": texto})
 
 
+def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, mensaje: str, t0: float):
+    """Turno de NexusAssist respondido por el motor analítico (docs/MOTOR_ANALITICO.md §13)."""
+    from app.services.ai_chat.conversation_service import get_or_create_conversation
+    from app.services.ai_chat.tool_execution.analitica import respuesta_para_el_chat
+    from app.models.ai_chat import AIMessage
+    texto, datos = respuesta_para_el_chat(db, current_user, mensaje, conversacion_id=payload.context_id)
+    latency = int((time.time() - t0) * 1000)
+    conv_id, message_id = None, None
+    try:
+        conv = get_or_create_conversation(db, payload.conversation_id, current_user.id,
+                                          context_type="analitica", context_id=datos.get("conversacion_id"))
+        conv.context_id = datos.get("conversacion_id") or conv.context_id   # la del motor, para seguir
+        if not conv.title:
+            conv.title = mensaje[:60] + ("..." if len(mensaje) > 60 else "")
+        db.add(AIMessage(conversation_id=conv.id, role="user", content=mensaje, tokens_used=0))
+        message_id = _svc.persist_chat_response(db, conv.id, current_user.id, payload.message, texto, latency)
+        conv_id = conv.id
+    except Exception as e:  # noqa: BLE001  la respuesta del motor ya está auditada en su tabla
+        db.rollback()
+        _logger.error("chat analitica: no se pudo guardar el turno (no bloquea): %s", e, exc_info=True)
+    return APIResponse.ok(data={"conversation_id": conv_id, "message": texto, "tokens_used": 0,
+                                "latency_ms": latency, "message_id": message_id, "sources": [],
+                                "correction_applied": False, "analitica": datos})
+
+
 @router.post("/ai/chat", summary="NexusAssist — enviar mensaje (respuesta completa)")
 def chat(
     payload: ChatPayload,
@@ -211,6 +236,12 @@ def chat(
     if bloqueo:
         raise error_http(400, "bloqueado_por_politica", detail=str(bloqueo).strip("[]"),
                          motivo=str(bloqueo).strip("[]"))
+
+    # F4 del motor analítico (29-11-2026): «Preguntar a los datos» desde el chat. Responde el
+    # motor (canal `nexus`, auditado y con recibo), con los permisos de quien pregunta; la
+    # conversación del motor viaja en `context_id`.
+    if payload.context_type == "analitica":
+        return _chat_con_el_motor(db, current_user, payload, effective_message, t0)
 
     # Obtener o crear conversación, persistir mensaje y construir historial
     conv = None

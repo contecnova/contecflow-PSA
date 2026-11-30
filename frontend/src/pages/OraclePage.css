@@ -6,9 +6,9 @@
 .orcl-aviso {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
 }
-.orcl-aviso__icono { color: var(--success); flex-shrink: 0; margin-top: 2px; }
+.orcl-aviso__icono { color: var(--success); flex-shrink: 0; margin-top: var(--space-0-5); }
 .orcl-aviso__titulo {
   font-size: var(--text-base);
   font-weight: 600;
@@ -17,16 +17,16 @@
 .orcl-aviso__texto {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .orcl-aviso__lista {
-  margin: 8px 0 0;
-  padding-left: 18px;
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
   font-size: var(--text-sm);
   color: var(--text-2);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .orcl-aviso__mas { list-style: none; color: var(--text-3); }
 
@@ -34,7 +34,7 @@
 .orcl-graficos {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-4);
 }
 .orcl-graficos--estrecho { grid-template-columns: minmax(0, 1fr); }
 
@@ -45,11 +45,11 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px 16px;
+  gap: var(--space-3) var(--space-4);
 }
 .orcl-pred__titulo {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: flex-start;
   flex: 1 1 280px;
   min-width: 0;
@@ -74,13 +74,13 @@
 .orcl-pred__meta {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .orcl-pred__acciones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .orcl-pred__prob {
   font-size: var(--text-sm);
@@ -88,7 +88,7 @@
   font-variant-numeric: tabular-nums;
 }
 .orcl-pred__texto {
-  margin: 10px 0 0;
+  margin: var(--space-3) 0 0;
   font-size: var(--text-sm);
   line-height: 1.6;
   color: var(--text-2);
@@ -96,12 +96,12 @@
 .orcl-pred__accion {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 8px 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--accent-muted);
   color: var(--text-1);
   font-size: var(--text-sm);
 }
-.orcl-pred__accion svg { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+.orcl-pred__accion svg { color: var(--accent); flex-shrink: 0; margin-top: var(--space-0-5); }

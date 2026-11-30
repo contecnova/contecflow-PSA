@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, KeyRound, Plus, UserCheck } from 'lucide-react'
-import { Button, Card, Checkbox, DateInput, Input, Modal, SelectRico, Tabla, Textarea } from '../ui'
+import { Button, Card, Checkbox, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -46,7 +46,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
     <div className="u-stack-16">
       <Card>
         <h3 className="cert-bloque__titulo"><Building2 size={16} aria-hidden />{t('cert.entidades')}</h3>
-        {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus size={14} />} onClick={() => setEntidad('nueva')}>
+        {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus />} onClick={() => setEntidad('nueva')}>
           {t('cert.entidad_nueva')}</Button></div>}
         <Tabla<Entidad> etiqueta={t('cert.entidades')} filas={entidades} onFila={gestionar ? setEntidad : undefined}
           vacio={{ titulo: t('cert.sin_entidades') }}
@@ -59,7 +59,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
       </Card>
       <Card>
         <h3 className="cert-bloque__titulo"><UserCheck size={16} aria-hidden />{t('cert.auditores')}</h3>
-        {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus size={14} />} onClick={() => setAuditor('nuevo')}>
+        {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus />} onClick={() => setAuditor('nuevo')}>
           {t('cert.auditor_nuevo')}</Button></div>}
         <Tabla<Auditor> etiqueta={t('cert.auditores')} filas={auditores} onFila={gestionar ? (a => !a.suprimido && setAuditor(a)) : undefined}
           vacio={{ titulo: t('cert.sin_auditores') }}
@@ -72,8 +72,8 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
             ...(administrar ? [{ key: 'rgpd', label: t('cert.rgpd'), sortable: false, render: (_v: never, a: Auditor) => (a.suprimido
               ? <span className="cert-apagado">{t('cert.suprimido')}</span>
               : <div className="cert-acciones">
-                  <Button size="xs" variant="secondary" onClick={() => copia.mutate(a)}>{t('cert.rgpd_copia')}</Button>
-                  <Button size="xs" variant="danger" onClick={async () => {
+                  <Button size="sm" variant="secondary" onClick={() => copia.mutate(a)}>{t('cert.rgpd_copia')}</Button>
+                  <Button size="sm" variant="danger" onClick={async () => {
                     if (await confirmar({ message: t('cert.confirmar_suprimir_auditor'), danger: true })) suprimir.mutate(a.id) }}>
                     {t('cert.rgpd_suprimir')}</Button>
                 </div>) }] : []),
@@ -83,7 +83,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
         <Card>
           <h3 className="cert-bloque__titulo"><KeyRound size={16} aria-hidden />{t('cert.accesos')}</h3>
           <p className="cert-apagado">{t('cert.accesos_ayuda')}</p>
-          {programaId && <div className="cert-acciones"><Button size="sm" icon={<Plus size={14} />} onClick={() => setConceder(true)}>
+          {programaId && <div className="cert-acciones"><Button size="sm" icon={<Plus />} onClick={() => setConceder(true)}>
             {t('cert.conceder_acceso')}</Button></div>}
           <Tabla<Acceso> etiqueta={t('cert.accesos')} filas={accesos} vacio={{ titulo: t('cert.sin_accesos') }}
             columnas={[
@@ -94,8 +94,8 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
               { key: 'vigente', label: t('cert.estado'), render: (_v, x) => (x.vigente ? t('cert.vigente') : t('cert.no_vigente')) },
               { key: 'botones', label: t('cert.acciones'), sortable: false, render: (_v, x) => (
                 <div className="cert-acciones">
-                  <Button size="xs" variant="secondary" onClick={() => setRegistro(x)}>{t('cert.ver_registro')}</Button>
-                  {x.vigente && <Button size="xs" variant="danger" onClick={() => revocar.mutate(x.id)}>{t('cert.revocar')}</Button>}
+                  <Button size="sm" variant="secondary" onClick={() => setRegistro(x)}>{t('cert.ver_registro')}</Button>
+                  {x.vigente && <Button size="sm" variant="danger" onClick={() => revocar.mutate(x.id)}>{t('cert.revocar')}</Button>}
                 </div>) },
             ]} />
         </Card>
@@ -132,10 +132,10 @@ function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: 
         <Input label={t('cert.correo')} value={e.contacto_email} onChange={x => setE({ ...e, contacto_email: x.target.value })} />
         <Input label={t('cert.web')} value={e.web} onChange={x => setE({ ...e, web: x.target.value })} />
         <Textarea label={t('cert.notas')} value={e.notas} onChange={x => setE({ ...e, notas: x.target.value })} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!e.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -174,10 +174,10 @@ function FichaAuditor({ auditor, entidades, onClose }: { auditor: Auditor | null
           onChange={v => setA({ ...a, independencia_declarada: v })} />
         <Textarea label={t('cert.conflictos_interes')} value={a.conflictos_interes}
           onChange={x => setA({ ...a, conflictos_interes: x.target.value })} />
-        <div className="cert-acciones">
+        <PieDeModal>
           <Button disabled={!a.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -213,10 +213,10 @@ function ConcederAcceso({ programaId, auditores, onClose }: { programaId: string
             { valor: '', etiqueta: t('cert.elige_auditor') },
             ...auditores.filter(a => a.activo && !a.suprimido).map(a => ({ valor: a.id, etiqueta: a.nombre }))]} />
           <Input label={t('cert.dias')} type="number" min={1} max={365} value={dias} onChange={e => setDias(e.target.value)} />
-          <div className="cert-acciones">
+          <PieDeModal>
             <Button disabled={!auditorId} loading={conceder.isPending} onClick={() => conceder.mutate()}>{t('cert.conceder')}</Button>
             <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </Modal>

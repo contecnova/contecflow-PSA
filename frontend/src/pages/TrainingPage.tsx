@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { trainingApi, usersApi } from '../services/api'
 import type { PersonaVisible } from '../services/api'
 import type { Certificacion, Curso, EstadoDeInscripcion } from '../services/api/tipos-personas'
-import { Button, Card, IconButton, Modal, Spinner, EmptyState, StatusBadge, Table, Tabs, Select, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Card, IconButton, Modal, PieDeModal, Spinner, EmptyState, StatusBadge, Table, Tabs, Select, useErroresDeCampo, Input } from '../components/ui'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -65,7 +65,7 @@ function CourseModal({ course, onClose }: { course?: CourseItem | null; onClose:
     onError: (e: unknown) => { if (!camposB.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('training.editar_curso') : t('training.new_course')} width={520}>
+    <Modal open onClose={onClose} title={isEdit ? t('training.editar_curso') : t('training.new_course')}>
       <div className="u-stack-12">
         <div>
           <Input label={t('training.titulo')} id={`${idCampo}-1`} value={form.title} onChange={e => { camposB.limpiar('title'); setForm(f => ({ ...f, title: e.target.value })) }} autoFocus />{msgB('title')}</div>
@@ -81,10 +81,10 @@ function CourseModal({ course, onClose }: { course?: CourseItem | null; onClose:
         </div>
         <div>
           <Input label={t('training.url')} id={`${idCampo}-a114`} value={form.url} onChange={e => { camposB.limpiar('url'); setForm(f => ({ ...f, url: e.target.value })) }} placeholder={t('training.url_del_curso')} />{msgB('url')}</div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>{isEdit ? t('common.save') : t('training.crear_curso')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -120,7 +120,7 @@ function CertModal({ cert, userId, onClose }: { cert?: CertItem | null; userId?:
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('training.editar_certificacion') : t('training.new_cert')} width={500}>
+    <Modal open onClose={onClose} title={isEdit ? t('training.editar_certificacion') : t('training.new_cert')} size="sm">
       <div className="u-stack-12">
         {!userId && <div>
           <Select label={t('training.usuario_req')} placeholder={false} id={`${idCampo}-1`} value={form.user_id} onChange={e => { campos.limpiar('user_id'); setForm(f => ({ ...f, user_id: e.target.value })) }}>
@@ -141,10 +141,10 @@ function CertModal({ cert, userId, onClose }: { cert?: CertItem | null; userId?:
         </div>
         <div>
           <Input label={t('training.url_verificacion')} id={`${idCampo}-vurl`} aria-label={t('training.url_verificacion')} value={form.url} onChange={e => { campos.limpiar('url'); setForm(f => ({ ...f, url: e.target.value })) }} placeholder={t('training.url_de_verificacion')} />{msg('url')}</div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || !form.user_id} loading={isPending}>{isEdit ? t('common.save') : t('training.anadir')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -200,12 +200,12 @@ export default function TrainingPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<GraduationCap size={18} />}
+        icon={<GraduationCap />}
         title={t('nav.training')}
         subtitle={t('training.subtitle')}
         actions={<>
-          {tab === 'courses' && isAdmin && <Button icon={<Plus size={14} />} onClick={nuevoCurso}>{t('training.new_course')}</Button>}
-          {tab === 'certs' && <Button icon={<Plus size={14} />} onClick={nuevaCert}>{t('training.new_cert')}</Button>}
+          {tab === 'courses' && isAdmin && <Button icon={<Plus />} onClick={nuevoCurso}>{t('training.new_course')}</Button>}
+          {tab === 'certs' && <Button icon={<Plus />} onClick={nuevaCert}>{t('training.new_cert')}</Button>}
         </>}
       />
 
@@ -216,14 +216,14 @@ export default function TrainingPage() {
           <div className="u-stack-8">
             {expired.map((c) => (
               <div key={c.id} className="trn-alert trn-alert--danger" role="alert">
-                <AlertTriangle size={15} aria-hidden="true" className="trn-alert__icon" />
+                <AlertTriangle size={16} aria-hidden="true" className="trn-alert__icon" />
                 <div className="trn-alert__text"><span className="u-base-700">{c.name}</span><span className="trn-alert__who">{c.user_name}</span></div>
                 <span className="trn-alert__state">{t('training.expired')}</span>
               </div>
             ))}
             {expiringSoon.map((c) => (
               <div key={c.id} className="trn-alert trn-alert--warning" role="status">
-                <Clock size={15} aria-hidden="true" className="trn-alert__icon" />
+                <Clock size={16} aria-hidden="true" className="trn-alert__icon" />
                 <div className="trn-alert__text"><span className="u-base-700">{c.name}</span><span className="trn-alert__who">{c.user_name}</span></div>
                 <span className="trn-alert__state">{t('training.caduca_en_dias', { n: c.days_until_expiry ?? 0 })}</span>
               </div>
@@ -233,9 +233,9 @@ export default function TrainingPage() {
 
         {tab === 'courses' && (
           loadC ? <Spinner /> : courses.length === 0 ? (
-            <EmptyState icon={<BookOpen size={28} />} title={t('training.sin_cursos')}
+            <EmptyState icon={<BookOpen />} title={t('training.sin_cursos')}
               description={isAdmin ? t('training.sin_cursos_desc') : t('training.sin_cursos_desc_lector')}
-              action={isAdmin ? <Button icon={<Plus size={14} />} onClick={nuevoCurso}>{t('training.new_course')}</Button> : undefined} />
+              action={isAdmin ? <Button icon={<Plus />} onClick={nuevoCurso}>{t('training.new_course')}</Button> : undefined} />
           ) : (
             <div className="trn-courses">
               {courses.map((c) => (
@@ -247,8 +247,8 @@ export default function TrainingPage() {
                     </div>
                     {isAdmin && (
                       <div className="trn-course__actions">
-                        <IconButton variante="caja" ariaLabel={t('training.editar_curso')} onClick={() => { setEditingCourse(c); setShowCourseModal(true) }}><Pencil size={14} /></IconButton>
-                        <IconButton variante="caja" tono="peligro" ariaLabel={t('training.eliminar_curso')} onClick={() => { openConfirmGlobal({ message: t('training.confirm_eliminar_curso'), onConfirm: () => delCourse(c.id), danger: true }) }}><Trash2 size={14} /></IconButton>
+                        <IconButton variante="caja" ariaLabel={t('training.editar_curso')} onClick={() => { setEditingCourse(c); setShowCourseModal(true) }}><Pencil /></IconButton>
+                        <IconButton variante="caja" tono="peligro" ariaLabel={t('training.eliminar_curso')} onClick={() => { openConfirmGlobal({ message: t('training.confirm_eliminar_curso'), onConfirm: () => delCourse(c.id), danger: true }) }}><Trash2 /></IconButton>
                       </div>
                     )}
                   </div>
@@ -268,7 +268,7 @@ export default function TrainingPage() {
 
         {tab === 'enrollments' && (
           enrollments.length === 0 ? (
-            <EmptyState icon={<Users size={28} />} title={t('training.sin_inscripciones')} description={t('training.sin_inscripciones_desc')} />
+            <EmptyState icon={<Users />} title={t('training.sin_inscripciones')} description={t('training.sin_inscripciones_desc')} />
           ) : (
             <div className="ds-card ds-card--plano">
               <Table
@@ -291,12 +291,12 @@ export default function TrainingPage() {
 
         {tab === 'certs' && (
           loadCert ? <Spinner /> : certs.length === 0 ? (
-            <EmptyState icon={<Award size={28} />} title={t('training.sin_certificaciones')} description={t('training.sin_certificaciones_desc')}
-              action={<Button icon={<Plus size={14} />} onClick={nuevaCert}>{t('training.new_cert')}</Button>} />
+            <EmptyState icon={<Award />} title={t('training.sin_certificaciones')} description={t('training.sin_certificaciones_desc')}
+              action={<Button icon={<Plus />} onClick={nuevaCert}>{t('training.new_cert')}</Button>} />
           ) : (
             <div className="u-stack-8">
               {certs.map((c) => (
-                <div key={c.id} className={`trn-cert${c.is_expired ? ' trn-cert--expired' : c.expiring_soon ? ' trn-cert--soon' : ''}`}>
+                <div key={c.id} className={`ds-card ds-card--compacto trn-cert${c.is_expired ? ' trn-cert--expired' : c.expiring_soon ? ' trn-cert--soon' : ''}`}>
                   <div className="trn-cert__icon" aria-hidden="true"><Award size={18} /></div>
                   <div className="u-flex1-min0">
                     <div className="u-base-700">{c.name}{c.issuer && <span className="trn-cert__issuer">{c.issuer}</span>}</div>
@@ -306,8 +306,8 @@ export default function TrainingPage() {
                     {c.expires_at ? <div className="trn-cert__state">{c.is_expired ? t('training.expired') : t('training.caduca_el', { fecha: fmtDate(c.expires_at) })}</div> : <div className="trn-meta">{t('training.no_expiry')}</div>}
                   </div>
                   {c.url && <a href={sanitizeUrl(c.url)} target="_blank" rel="noopener noreferrer" className="trn-link"><ExternalLink size={12} aria-hidden="true" /> {t('training.verify')}</a>}
-                  <IconButton variante="caja" ariaLabel={t('training.editar_certificacion')} onClick={() => { setEditingCert(c); setShowCertModal(true) }}><Pencil size={14} /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('training.eliminar_certificacion')} onClick={() => { openConfirmGlobal({ message: t('training.confirm_eliminar_cert'), onConfirm: () => delCert(c.id), danger: true }) }}><Trash2 size={14} /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('training.editar_certificacion')} onClick={() => { setEditingCert(c); setShowCertModal(true) }}><Pencil /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('training.eliminar_certificacion')} onClick={() => { openConfirmGlobal({ message: t('training.confirm_eliminar_cert'), onConfirm: () => delCert(c.id), danger: true }) }}><Trash2 /></IconButton>
                 </div>
               ))}
             </div>

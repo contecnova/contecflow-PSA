@@ -8,14 +8,14 @@
 .intake-title {
   color: var(--danger);
   font-size: var(--text-xl);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .intake-box {
   display: flex;
   justify-content: center;
   color: var(--success);
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 
 .intake-title-2 {
@@ -23,7 +23,7 @@
   font-weight: 700;
   text-align: center;
   color: var(--text-1);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
 
 .intake-text-2 {
@@ -33,14 +33,14 @@
 }
 
 .intake-box-2 {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
 }
 
 .intake-title-3 {
   font-size: var(--text-xl-em);
   font-weight: 700;
   color: var(--text-1);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 
 .intake-text-3 {
@@ -52,8 +52,8 @@
 .intake-card {
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
-  border-radius: 8px;
-  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
   color: var(--danger);
   font-size: var(--text-base);
 }
@@ -62,7 +62,7 @@
   color: var(--on-accent-light);
   border: none;
   border-radius: var(--radius-md);
-  padding: 12px 24px;
+  padding: var(--space-3) var(--space-6);
   font-size: var(--text-md);
   font-weight: 700;
   font-family: inherit;

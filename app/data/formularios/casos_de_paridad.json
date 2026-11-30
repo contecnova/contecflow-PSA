@@ -1,0 +1,175 @@
+{
+  "_doc": "Casos comunes de la evaluación de formularios (Auditorías F1, docs/AUDITORIAS.md §10). Los pasan IGUAL app/services/formularios/evaluar.py (tests/test_formularios_f1.py) y frontend/src/lib/formularios/evaluar.ts (evaluar.test.ts). En 'espera' solo se comprueba lo que se pone.",
+  "definiciones": {
+    "basica": {
+      "secciones": [
+        {"clave": "s1", "peso": 1, "preguntas": [
+          {"clave": "a", "tipo": "ok_nok_na", "peso": 1},
+          {"clave": "b", "tipo": "ok_nok_na", "peso": 2, "critica": true},
+          {"clave": "c", "tipo": "escala", "escala": {"min": 1, "max": 5, "paso": 1}, "peso": 1}
+        ]},
+        {"clave": "s2", "peso": 1, "preguntas": [
+          {"clave": "d", "tipo": "numero", "unidad": "°C", "tolerancia_min": 180, "tolerancia_max": 220},
+          {"clave": "e", "tipo": "texto_largo", "obligatoria": false},
+          {"clave": "nota_info", "tipo": "instruccion"}
+        ]}
+      ]
+    },
+    "logica": {
+      "secciones": [
+        {"clave": "s1", "preguntas": [
+          {"clave": "hay_carretilla", "tipo": "opcion_unica", "opciones": [
+            {"clave": "si", "puntos": 0}, {"clave": "no", "puntos": 0}]},
+          {"clave": "carretilla_ok", "tipo": "ok_nok_na", "visible_si": {"field": "hay_carretilla", "equals": "si"}},
+          {"clave": "motivo", "tipo": "texto_corto", "obligatoria": false,
+           "obligatoria_si": {"field": "carretilla_ok", "equals": "nok"}}
+        ]},
+        {"clave": "s2", "visible_si": {"field": "hay_carretilla", "equals": "si"}, "preguntas": [
+          {"clave": "frenos", "tipo": "ok_nok_na"}
+        ]}
+      ]
+    },
+    "evidencias": {
+      "secciones": [
+        {"clave": "s1", "preguntas": [
+          {"clave": "orden", "tipo": "ok_nok_na", "evidencia": "foto"},
+          {"clave": "limpieza", "tipo": "ok_nok_na", "evidencia": "comentario", "evidencia_solo_si_falla": false}
+        ]}
+      ]
+    },
+    "opciones": {
+      "secciones": [
+        {"clave": "s1", "peso": 2, "preguntas": [
+          {"clave": "epis", "tipo": "opcion_multiple", "opciones": [
+            {"clave": "casco", "puntos": 1}, {"clave": "guantes", "puntos": 1},
+            {"clave": "ninguno", "puntos": 0, "falla": true}]},
+          {"clave": "piezas", "tipo": "muestreo", "muestras": 4}
+        ]},
+        {"clave": "s2", "peso": 1, "preguntas": [
+          {"clave": "estado", "tipo": "opcion_unica", "clasificacion_hallazgo": "observacion", "opciones": [
+            {"clave": "bueno", "puntos": 2}, {"clave": "regular", "puntos": 1},
+            {"clave": "malo", "puntos": 0, "falla": true}]}
+        ]}
+      ]
+    },
+    "lpa": {
+      "secciones": [
+        {"clave": "s1", "preguntas": [
+          {"clave": "q1", "tipo": "ok_nok_na", "niveles_lpa": [1, 2]},
+          {"clave": "q2", "tipo": "ok_nok_na", "niveles_lpa": [3]},
+          {"clave": "q3", "tipo": "ok_nok_na", "permite_na": false}
+        ]}
+      ]
+    },
+    "escala_tolerancia": {
+      "secciones": [
+        {"clave": "s1", "preguntas": [
+          {"clave": "limpieza", "tipo": "escala", "escala": {"min": 1, "max": 5}, "tolerancia_min": 3},
+          {"clave": "fecha", "tipo": "fecha", "obligatoria": false},
+          {"clave": "sitio", "tipo": "ubicacion", "obligatoria": false},
+          {"clave": "foto", "tipo": "foto", "obligatoria": false}
+        ]}
+      ]
+    }
+  },
+  "condiciones": [
+    {"nombre": "igual", "condicion": {"field": "a", "equals": "ok"}, "valores": {"a": "ok"}, "espera": true},
+    {"nombre": "booleano no es número", "condicion": {"field": "a", "equals": true}, "valores": {"a": 1}, "espera": false},
+    {"nombre": "1 y 1.0 son iguales", "condicion": {"field": "a", "equals": 1.0}, "valores": {"a": 1}, "espera": true},
+    {"nombre": "distinto", "condicion": {"field": "a", "not_equals": "ok"}, "valores": {"a": "nok"}, "espera": true},
+    {"nombre": "en la lista", "condicion": {"field": "a", "in": ["x", "y"]}, "valores": {"a": "y"}, "espera": true},
+    {"nombre": "in sin lista", "condicion": {"field": "a", "in": "y"}, "valores": {"a": "y"}, "espera": false},
+    {"nombre": "fuera de la lista sin responder", "condicion": {"field": "a", "not_in": ["x"]}, "valores": {}, "espera": true},
+    {"nombre": "mayor", "condicion": {"field": "n", "gt": 5}, "valores": {"n": 7}, "espera": true},
+    {"nombre": "mayor con texto", "condicion": {"field": "n", "gt": 5}, "valores": {"n": "7"}, "espera": false},
+    {"nombre": "mayor o igual", "condicion": {"field": "n", "gte": 5}, "valores": {"n": 5}, "espera": true},
+    {"nombre": "menor", "condicion": {"field": "n", "lt": 5}, "valores": {"n": 5}, "espera": false},
+    {"nombre": "menor o igual", "condicion": {"field": "n", "lte": 5.5}, "valores": {"n": 5}, "espera": true},
+    {"nombre": "respondida vacía", "condicion": {"field": "t", "answered": true}, "valores": {"t": "  "}, "espera": false},
+    {"nombre": "no respondida", "condicion": {"field": "t", "answered": false}, "valores": {}, "espera": true},
+    {"nombre": "contiene", "condicion": {"field": "m", "contains": "b"}, "valores": {"m": ["a", "b"]}, "espera": true},
+    {"nombre": "contiene sin lista", "condicion": {"field": "m", "contains": "b"}, "valores": {"m": "b"}, "espera": false},
+    {"nombre": "igual a una lista", "condicion": {"field": "m", "equals": ["a", "b"]}, "valores": {"m": ["a", "b"]}, "espera": true},
+    {"nombre": "todas vacía", "condicion": {"all": []}, "valores": {}, "espera": true},
+    {"nombre": "alguna vacía", "condicion": {"any": []}, "valores": {}, "espera": false},
+    {"nombre": "negación", "condicion": {"not": {"field": "a", "equals": "x"}}, "valores": {"a": "y"}, "espera": true},
+    {"nombre": "anidada", "condicion": {"all": [{"field": "a", "equals": 1}, {"any": [{"field": "b", "equals": 2}, {"field": "c", "equals": 3}]}]},
+     "valores": {"a": 1, "c": 3}, "espera": true},
+    {"nombre": "anidada falla", "condicion": {"all": [{"field": "a", "equals": 1}, {"any": [{"field": "b", "equals": 2}, {"field": "c", "equals": 3}]}]},
+     "valores": {"a": 1, "c": 4}, "espera": false},
+    {"nombre": "operador desconocido", "condicion": {"field": "a", "parecido": 1}, "valores": {"a": 1}, "espera": false},
+    {"nombre": "no es un objeto", "condicion": "a", "valores": {"a": 1}, "espera": false},
+    {"nombre": "nula", "condicion": null, "valores": {}, "espera": true},
+    {"nombre": "vacía", "condicion": {}, "valores": {}, "espera": true}
+  ],
+  "evaluaciones": [
+    {"nombre": "todo bien", "definicion": "basica",
+     "respuestas": {"a": {"valor": "ok"}, "b": {"valor": "ok"}, "c": {"valor": 5}, "d": {"valor": 200}},
+     "espera": {"nota": 100, "semaforo": "verde", "critica_fallada": false, "completa": true, "errores": 0,
+                "secciones": {"s1": 100, "s2": 100}, "hallazgos": [], "progreso": {"respondidas": 4, "total": 5},
+                "puntos": {"a": 1, "b": 1, "c": 1, "d": 1}}},
+    {"nombre": "fallos y tolerancia", "definicion": "basica",
+     "respuestas": {"a": {"valor": "nok"}, "b": {"valor": "ok"}, "c": {"valor": 3}, "d": {"valor": 230}},
+     "espera": {"nota": 50, "semaforo": "rojo", "critica_fallada": false, "completa": true,
+                "secciones": {"s1": 62.5, "s2": 0}, "hallazgos": ["a", "d"], "puntos": {"a": 0, "c": 0.5, "d": 0},
+                "clasificaciones": {"a": "nc_menor", "d": "nc_menor"}}},
+    {"nombre": "umbrales de la empresa", "definicion": "basica",
+     "respuestas": {"a": {"valor": "nok"}, "b": {"valor": "ok"}, "c": {"valor": 3}, "d": {"valor": 230}},
+     "opciones": {"umbral_verde": 95, "umbral_ambar": 50},
+     "espera": {"nota": 50, "semaforo": "ambar"}},
+    {"nombre": "crítica fallada", "definicion": "basica",
+     "respuestas": {"a": {"valor": "ok"}, "b": {"valor": "nok"}, "c": {"valor": 5}, "d": {"valor": 200}},
+     "opciones": {"umbral_verde": 50, "umbral_ambar": 40},
+     "espera": {"nota": 60, "semaforo": "rojo", "critica_fallada": true, "hallazgos": ["b"],
+                "clasificaciones": {"b": "nc_mayor"}}},
+    {"nombre": "N/A fuera de la nota", "definicion": "basica",
+     "respuestas": {"a": "na", "b": {"valor": "ok"}, "c": {"valor": 5}, "d": {"na": true}},
+     "espera": {"nota": 100, "semaforo": "verde", "completa": true, "secciones": {"s1": 100, "s2": null},
+                "na": {"a": true, "d": true, "b": false}}},
+    {"nombre": "sin responder", "definicion": "basica", "respuestas": {},
+     "espera": {"nota": null, "semaforo": null, "completa": false, "errores": 4,
+                "errores_por_pregunta": {"a": ["falta"], "b": ["falta"], "c": ["falta"], "d": ["falta"], "e": []},
+                "progreso": {"respondidas": 0, "total": 5}}},
+    {"nombre": "ocultas por lógica", "definicion": "logica", "respuestas": {"hay_carretilla": "no"},
+     "espera": {"nota": null, "completa": true, "visibles": {"hay_carretilla": true, "carretilla_ok": false,
+                "motivo": true, "frenos": false}, "secciones_visibles": {"s1": true, "s2": false},
+                "progreso": {"respondidas": 1, "total": 2}}},
+    {"nombre": "obligatoria si falla", "definicion": "logica",
+     "respuestas": {"hay_carretilla": {"valor": "si"}, "carretilla_ok": {"valor": "nok"}, "frenos": {"valor": "ok"}},
+     "espera": {"nota": 50, "completa": false, "errores_por_pregunta": {"motivo": ["falta"], "frenos": []},
+                "visibles": {"carretilla_ok": true, "frenos": true}, "secciones": {"s1": 0, "s2": 100},
+                "hallazgos": ["carretilla_ok"]}},
+    {"nombre": "evidencia que falta", "definicion": "evidencias",
+     "respuestas": {"orden": {"valor": "nok", "evidencias": 0}, "limpieza": {"valor": "ok"}},
+     "espera": {"completa": false, "errores_por_pregunta": {"orden": ["evidencia_falta"], "limpieza": ["evidencia_falta"]}}},
+    {"nombre": "evidencia aportada", "definicion": "evidencias",
+     "respuestas": {"orden": {"valor": "nok", "evidencias": 2}, "limpieza": {"valor": "ok", "comentario": "Bien"}},
+     "espera": {"completa": true, "nota": 50, "hallazgos": ["orden"]}},
+    {"nombre": "opciones, muestreo y pesos de sección", "definicion": "opciones",
+     "respuestas": {"epis": {"valor": ["casco"]}, "piezas": {"valor": ["ok", "nok", "ok", "na"]}, "estado": {"valor": "regular"}},
+     "espera": {"nota": 54.17, "semaforo": "rojo", "completa": true, "secciones": {"s1": 55.56, "s2": 50},
+                "hallazgos": ["piezas"], "muestras_falladas": {"piezas": [1]}, "puntos": {"epis": 1, "estado": 1}}},
+    {"nombre": "opción que falla y clasificación propia", "definicion": "opciones",
+     "respuestas": {"epis": {"valor": ["ninguno"]}, "piezas": {"valor": ["na", "na", "na", "na"]}, "estado": {"valor": "malo"}},
+     "espera": {"nota": 0, "hallazgos": ["epis", "estado"], "clasificaciones": {"epis": "nc_menor", "estado": "observacion"},
+                "na": {"piezas": true}}},
+    {"nombre": "valores no válidos", "definicion": "opciones",
+     "respuestas": {"epis": {"valor": ["casco", "casco"]}, "piezas": {"valor": ["ok", "ok"]}, "estado": {"valor": "otro"}},
+     "espera": {"completa": false, "errores": 3, "nota": null,
+                "errores_por_pregunta": {"epis": ["valor_no_valido"], "piezas": ["muestras_incompletas"], "estado": ["opcion_desconocida"]}}},
+    {"nombre": "nivel LPA", "definicion": "lpa", "respuestas": {"q2": "ok", "q3": "ok"}, "opciones": {"nivel_lpa": 3},
+     "espera": {"visibles": {"q1": false, "q2": true, "q3": true}, "nota": 100, "completa": true}},
+    {"nombre": "N/A no permitida", "definicion": "lpa", "respuestas": {"q1": "ok", "q2": "ok", "q3": "na"},
+     "espera": {"errores_por_pregunta": {"q3": ["na_no_permitida"]}, "completa": false}},
+    {"nombre": "escala con tolerancia y tipos sin nota", "definicion": "escala_tolerancia",
+     "respuestas": {"limpieza": {"valor": 2}, "fecha": {"valor": "2026-11-30"}, "sitio": {"valor": {"lat": 40.4, "lon": -3.7}},
+                    "foto": {"valor": ["doc-1"]}},
+     "espera": {"nota": 25, "hallazgos": ["limpieza"], "completa": true, "puntos": {"limpieza": 0.25}}},
+    {"nombre": "escala fuera de rango y tipos mal", "definicion": "escala_tolerancia",
+     "respuestas": {"limpieza": {"valor": 7}, "fecha": {"valor": "30/11/2026"}, "sitio": {"valor": {"lat": 91, "lon": 0}},
+                    "foto": {"valor": 5}},
+     "espera": {"completa": false, "errores": 4,
+                "errores_por_pregunta": {"limpieza": ["fuera_de_rango"], "fecha": ["valor_no_valido"],
+                                         "sitio": ["valor_no_valido"], "foto": ["valor_no_valido"]}}}
+  ]
+}

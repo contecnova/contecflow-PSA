@@ -10,7 +10,7 @@ import type { ComentarioEnHilo, Mencion } from '../services/api/tipos-personas'
 import { Button, Checkbox, Pulsable, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AtSign, Bell } from 'lucide-react'
+import { AtSign, Bell, MessageSquare } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import './MentionsPage.css'
 import { px } from '../utils/estilos'
@@ -54,10 +54,9 @@ function MentionCard({ mention, onRead }: { mention: MentionItem; onRead: (id: s
           </div>
         </div>
         {!mention.is_read&&(
-          <Pulsable onClick={()=>onRead(mention.id)}
-            className="ment-btn">
+          <Button variant="secondary" size="sm" onClick={()=>onRead(mention.id)}>
             {t('mentions.mark_read')}
-          </Pulsable>
+          </Button>
         )}
       </div>
     </div>
@@ -136,8 +135,7 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
       <div className="ment-box-7">💬 {t('mentions.comments_title', { title })}</div>
       {isLoading?<Spinner/>:(
         comments.length===0
-          ?<div className="ment-box-8">{t('mentions.no_comments')}</div>
-            :comments.map((c) => <CommentNode key={c.id} comment={c}/>)
+          ?<EmptyState compacto title={t('mentions.no_comments')} /> :comments.map((c) => <CommentNode key={c.id} comment={c}/>)
       )}
       <div className="ment-box-9">
         <Textarea aria-label={t('mentions.comment_placeholder')} value={newContent} onChange={e=>setNewContent(e.target.value)}
@@ -189,7 +187,7 @@ export default function MentionsPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<AtSign size={18} />}
+        icon={<AtSign />}
         title={t('mentions.title')}
         subtitle={t('mentions.subtitle')}
         showListExport={tab === 'mentions' ? mentions.length > 0 : Boolean(normalizedEntityId && hasValidEntityId)}
@@ -224,7 +222,7 @@ export default function MentionsPage() {
           </div>
 
           {isLoading?<Spinner/>:mentions.length===0
-            ?<EmptyState icon={<Bell size={28} strokeWidth={1.5} aria-hidden />} title={onlyUnread?t('mentions.no_new_mentions'):t('mentions.no_mentions')} description={onlyUnread?t('mentions.no_unread_mentions_desc'):t('mentions.no_mentions_desc')}/>
+            ?<EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={onlyUnread?t('mentions.no_new_mentions'):t('mentions.no_mentions')} description={onlyUnread?t('mentions.no_unread_mentions_desc'):t('mentions.no_mentions_desc')}/>
             :mentions.map((m) => <MentionCard key={m.id} mention={m} onRead={(id)=>markRead(id)}/>)
           }
         </div>
@@ -233,7 +231,7 @@ export default function MentionsPage() {
       {/* TAB: Comentarios threaded */}
       {tab==='comments'&&(
         <div>
-          <div className="mentions-page-e4">
+          <div className="ds-card mentions-page-e4">
             <div className="ment-box-10">
               {t('mentions.threaded_comments_info')}
             </div>
@@ -247,11 +245,11 @@ export default function MentionsPage() {
           </div>
 
           {hasEntityInput && hasValidEntityId?(
-            <div className="mentions-page-e11">
+            <div className="ds-card mentions-page-e11">
               <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${demoType} #${normalizedEntityId.slice(0,8)}`}/>
             </div>
           ):hasEntityInput?(
-            <div className="mentions-page-e6">
+            <div className="ds-card mentions-page-e6">
               <div className="u-text2-sm">
                 {demoType === 'task'
                   ? t('mentions.invalid_entity_id_format_task')
@@ -259,13 +257,12 @@ export default function MentionsPage() {
               </div>
             </div>
           ):(
-            <div className="mentions-page-e7">
-              <div className="u-empty-icon">💬</div>
-              <div className="ment-box-11">{t('mentions.enter_entity_id')}</div>
+            <div className="ds-card mentions-page-e7">
+              <EmptyState compacto icon={<MessageSquare />} title={t('mentions.enter_entity_id')} />
             </div>
           )}
 
-          <div className="mentions-page-e8">
+          <div className="ds-card ds-card--compacto mentions-page-e8">
             <div className="ment-box-12">{t('mentions.how_to_use_title')}</div>
             <div className="ment-box-13">
               {t('mentions.how_to_use_desc')}

@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Bell, CheckCircle, GitBranch, GitMerge, Play, Save, Split, Square, UserCheck } from 'lucide-react'
 import { politicasApi } from '../../services/api'
 import type { DatosDeNodoDeFlujo, GrupoDeCondiciones, TipoDeNodoDeFlujo } from '../../services/api/tipos-politicas'
-import { Button, Spinner, Pulsable, Select, Checkbox } from '../ui'
+import { Button, Spinner, Pulsable, Select, Checkbox, StatusBadge, Aviso } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { LienzoDeFlujo, NodoDeFlujo } from '../flujos/LienzoDeFlujo'
@@ -119,21 +119,21 @@ function Editor({ workflowId, onCerrar }: { workflowId: string; onCerrar: () => 
   const cambiar = (patch: Partial<DatosNodo>) => setNodes(ns => ns.map(n => (n.id === selId ? { ...n, data: { ...n.data, ...patch } } : n)))
 
   if (q.isLoading) return <Spinner label={t('pol.cargando')} />
-  if (q.isError) return <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
+  if (q.isError) return <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
   return (
     <div className="u-stack-10">
       <div className="pol-fila">
-        <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={onCerrar}>{t('pol.volver')}</Button>
+        <Button variant="ghost" icon={<ArrowLeft />} onClick={onCerrar}>{t('pol.volver')}</Button>
         <span className="pol-titulo">{t('pol.disenador')}</span>
-        {q.data?.generado && <span className="pol-chip">{t('pol.generado_de_pasos')}</span>}
-        {!!q.data?.solicitudes_pendientes && <span className="pol-chip pol-chip--review">{t('pol.pendientes_afectadas', { n: q.data.solicitudes_pendientes })}</span>}
+        {q.data?.generado && <StatusBadge caps={false}>{t('pol.generado_de_pasos')}</StatusBadge>}
+        {!!q.data?.solicitudes_pendientes && <StatusBadge kind="warning" caps={false}>{t('pol.pendientes_afectadas', { n: q.data.solicitudes_pendientes })}</StatusBadge>}
         <span className="u-flex1" />
-        <Button variant="secondary" icon={<CheckCircle size={14} />} loading={comprobar.isPending} onClick={() => comprobar.mutate()}>{t('pol.validar')}</Button>
-        <Button icon={<Save size={14} />} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('pol.guardar_diagrama')}</Button>
+        <Button variant="secondary" icon={<CheckCircle />} loading={comprobar.isPending} onClick={() => comprobar.mutate()}>{t('pol.validar')}</Button>
+        <Button icon={<Save />} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('pol.guardar_diagrama')}</Button>
       </div>
       <p className="pol-ayuda">{t('pol.disenador_ayuda')}</p>
       <div className="flujo-editor">
-        <nav className="flujo-paleta" aria-label={t('pol.paleta')}>
+        <nav className="ds-card ds-card--compacto flujo-paleta" aria-label={t('pol.paleta')}>
           {PALETA.map(tipo => (
             <Pulsable key={tipo} type="button" style={{ ['--flujo-color' as string]: VISUAL[tipo].color }} onClick={() => anadir(tipo)}>
               {VISUAL[tipo].icono} {t(`pol.nodo_${tipo}`)}
@@ -150,7 +150,7 @@ function Editor({ workflowId, onCerrar }: { workflowId: string; onCerrar: () => 
             </ul>
           )}
         </LienzoDeFlujo>
-        <aside className="flujo-propiedades" aria-label={t('pol.propiedades')}>
+        <aside className="ds-card ds-card--compacto flujo-propiedades" aria-label={t('pol.propiedades')}>
           {sel ? <Propiedades nodo={sel} dominio={q.data?.dominio ?? null} onChange={cambiar} />
             : <p className="pol-ayuda">{t('pol.elige_un_nodo')}</p>}
         </aside>
@@ -172,7 +172,7 @@ function Propiedades({ nodo, dominio, onChange }: { nodo: NodoAp; dominio: strin
       <Input label={t('pol.nombre')} value={d.nombre ?? ''} onChange={e => onChange({ nombre: e.target.value })} />
       {d.tipo === 'condition' ? (
         dom ? <ConstructorDeCondiciones dominio={dom} valor={d.arbol ?? null} onChange={(g: GrupoDeCondiciones) => onChange({ arbol: g })} />
-          : <p className="pol-error">{t('pol.sin_catalogo')}</p>
+          : <Aviso tono="peligro">{t('pol.sin_catalogo')}</Aviso>
       ) : (
         <>
           <span className="pol-etiqueta">{d.tipo === 'approve' ? t('pol.quien_aprueba') : t('pol.a_quien_se_informa')}</span>

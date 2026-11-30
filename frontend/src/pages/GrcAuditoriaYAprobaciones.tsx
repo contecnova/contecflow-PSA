@@ -49,13 +49,13 @@ export function AuditLogTab() {
       </div>
 
       {isLoading ? <Spinner /> : log.length === 0 ? (
-        <EmptyState icon={<ScrollText size={28} />} title={traducir('grc.sin_eventos_de_auditoria')} description={t('pagina_grc.los_eventos_de_seguridad_apareceran_aqui')} />
+        <EmptyState icon={<ScrollText />} title={traducir('grc.sin_eventos_de_auditoria')} description={t('pagina_grc.los_eventos_de_seguridad_apareceran_aqui')} />
       ) : (
         <div className="grc-stack">
           {log.map((e: AuditEvent) => {
             const sc = SEV_COLOR[e.severity || ''] || 'var(--text-2)'
             return (
-              <div key={e.id} className="grc-page-e11" style={{ '--grc-page-border-left': `3px solid ${sc}` } as CSSProperties}>
+              <div key={e.id} className="ds-card ds-card--compacto grc-page-e11" style={{ '--grc-page-border-left': `3px solid ${sc}` } as CSSProperties}>
                 <div className="grc-row-15">
                   <div className="u-row-center-8">
                     <span className="grc-label-3" aria-hidden>{ACTION_ICONS[e.action_type || ''] || <ClipboardList size={14} />}</span>
@@ -98,12 +98,12 @@ export function ApprovalsTab() {
       </div>
 
       {isLoading ? <Spinner /> : workflows.length === 0 ? (
-        <EmptyState icon={<GitPullRequestArrow size={28} />} title={traducir('grc.sin_flujos_de_aprobacion')}
+        <EmptyState icon={<GitPullRequestArrow />} title={traducir('grc.sin_flujos_de_aprobacion')}
           description={t('pagina_grc.configura_flujos_de_aprobacion_para_mitigar')} />
       ) : (
         <div className="u-stack-10">
           {workflows.map(wf => (
-            <div key={wf.id} className="grc-card-12">
+            <div key={wf.id} className="ds-card ds-card--compacto">
               <div className="grc-row-16">
                 <div>
                   <span className="grc-label-11">

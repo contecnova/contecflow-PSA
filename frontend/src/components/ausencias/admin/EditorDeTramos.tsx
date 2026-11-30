@@ -5,7 +5,7 @@
  */
 import { MoonStar, Plus, Trash2 } from 'lucide-react'
 import type { Tramo } from '../../../services/api/tipos-ausencias'
-import { Button } from '../../ui'
+import { Button, StatusBadge } from '../../ui'
 import { CampoFecha } from '../../ui/SelectorDeFecha'
 import { useT } from './comun'
 
@@ -34,14 +34,14 @@ export default function EditorDeTramos({ tramos, onChange, leyenda, minimo = 1, 
           <span aria-hidden>–</span>
           <CampoFecha modo="hora" aria-label={ta('tramo_fin', { n: i + 1 })} className="ausadm-campo ausadm-campo--corto" required
             value={b} onChange={v => cambiar(i, 1, v)} />
-          {a && b && b <= a && <span className="ausadm-chip"><MoonStar size={12} aria-hidden /> {ta('cruza_medianoche')}</span>}
+          {a && b && b <= a && <StatusBadge caps={false}><MoonStar size={12} aria-hidden /> {ta('cruza_medianoche')}</StatusBadge>}
           {tramos.length > minimo && (
-            <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} title={ta('quitar_tramo')}
+            <Button size="sm" variant="ghost" icon={<Trash2 />} title={ta('quitar_tramo')}
               onClick={() => onChange(tramos.filter((_, k) => k !== i))}><span className="u-sr-only">{ta('quitar_tramo')}</span></Button>
           )}
         </div>
       ))}
-      <Button size="xs" variant="ghost" icon={<Plus size={13} />} onClick={anadir}>{ta('anadir_tramo')}</Button>
+      <Button size="sm" variant="ghost" icon={<Plus />} onClick={anadir}>{ta('anadir_tramo')}</Button>
     </fieldset>
   )
 }

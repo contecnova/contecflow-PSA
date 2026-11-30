@@ -17,7 +17,7 @@ control con trazabilidad completa.
 | Pieza | Código |
 |---|---|
 | Modelo | `app/models/certificaciones.py` (21 tablas `cert_*`) |
-| Servicios | `app/services/certificaciones/` (`catalogo`, `expresiones`, `generacion`, `programas`, `evidencias`, `auditorias`, `externos`, `certificados`, `nis2`, `proveedores`, `panel`, `trabajos`, `rgpd`, `comun`) |
+| Servicios | `app/services/certificaciones/` (`catalogo`, `expresiones`, `generacion`, `programas`, `evidencias`, `auditorias`, `externos`, `certificados`, `nis2`, `proveedores`, `panel`, `trabajos`, `rgpd`, `comun`, `contecflow_proveedor` (§14)) |
 | API | `app/api/v1/endpoints/certificaciones.py`, prefijo `/api/v1/certificaciones` |
 | Textos de salida | `app/services/textos_de_salida_certificaciones.py` (avisos y plantillas NIS2 en es/en/zh) |
 | Errores con código | `cert_*` en `app/core/codigos_de_error.py` (fuente: `scripts/codemods/errores_con_codigo/certificaciones.json`) |
@@ -46,6 +46,8 @@ Todas con `organization_id` NOT NULL y sus únicos con la empresa delante (`test
 | `cert_auditores` | Personas externas: cualificación, independencia, conflictos, NDA, periodo de actuación, supresión RGPD | — |
 | `cert_accesos` | Acceso temporal de solo lectura: auditor, programa, **huella** del token, desde/hasta, revocación, usos | `(org, token_hash)` |
 | `cert_accesos_registro` | Cada consulta del auditor: recurso, detalle, IP, momento | — |
+
+**Desde la migración 225 (30-11-2026, D2 de Auditorías):** `cert_auditorias`, `cert_hallazgos`, `cert_acciones`, `cert_accesos` y `cert_accesos_registro` ya no existen con ese nombre: sus filas están en `aud_auditorias`, `aud_hallazgos`, `aud_acciones`, `aud_accesos` y `aud_accesos_registro` con los mismos ids y `origen = 'certificacion'`; las clases `Cert*` son subclases que solo ven esas filas, así que la API y la pantalla no cambian. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §3.
 | `cert_auditorias` | Interna, certificación F1/F2, seguimiento, renovación, cliente, regulatoria; plan, agenda, muestras, conclusión | `(org, codigo)` AUD-0001 |
 | `cert_hallazgos` | NC mayor/menor, observación, oportunidad; quién corrigió y quién cerró | `(org, codigo)` HAL-0001 |
 | `cert_acciones` | CAPA: causa, plan, plazo, responsable, tarea, hecha/verificada y por quién | — |
@@ -106,7 +108,8 @@ igual: nada se copia fuera ni se pierde.
 - **Cumplimiento continuo** (`POST /programas/{id}/medir` y el trabajo diario): los controles con
   `medible_por_plataforma` se miden solos (MFA, contraseñas, cadena de auditoría, SoD, copias, retención con el
   informe de cumplimiento; recertificación, revisión de proveedores, CMDB, vulnerabilidades, CAB e incidentes con
-  sus tablas), cada medida en su punto de guardado. Aportan una evidencia del sistema por control y día
+  sus tablas; desde el 30-11-2026, procesos documentados en el BPM con responsable y versiones,
+  `procesos_documentados`, docs/BPM.md §12.6), cada medida en su punto de guardado. Aportan una evidencia del sistema por control y día
   (`informe_sistema`, contenido JSON + SHA-256, 31 días en verde). Las tareas enlazadas cerradas aportan la suya.
 
 ## 5. Evidencias (§3.4)
@@ -220,6 +223,8 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
 | `GET /catalogo/marcos`, `GET /catalogo/controles`, `GET /plantillas` | ver |
 | `PATCH /catalogo/controles/{id}`, `POST /catalogo/correspondencias/{id}/revisada`, `POST /catalogo/sembrar`, `GET /catalogo/validacion`, `POST /catalogo/texto-oficial` | administrar |
 | `GET /programas`, `GET /programas/{id}`, `GET /programas/{id}/aplicabilidad`, `GET /programas/{id}/matriz` | ver |
+| `GET /programas/contecflow` · `POST /programas/contecflow` (§14) | ver · gestionar |
+| `POST /contecflow/avisos-seguridad` (§14) | solo superadmin |
 | `POST /programas`, `POST /programas/desde-plantilla`, `PATCH /programas/{id}`, `POST /programas/{id}/medir` | gestionar |
 | `DELETE /programas/{id}` | administrar |
 | `PATCH /aplicabilidad/{id}`, `POST /aplicabilidad/{id}/sedes`, `POST /aplicabilidad/{id}/tareas` | gestionar |
@@ -241,8 +246,43 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
 
 - **Notificación a la autoridad por canal electrónico**: se registra lo enviado y se ofrece el texto; cada país
   tiene su portal (CSIRT nacional) y no hay API común. Se envía fuera y se apunta la referencia.
-- **Registro de lo que hace un superadmin y elevación temporal de privilegios, SBOM y versiones firmadas**: son
-  carencias del producto (§5 de la propuesta, fase 4), no del módulo.
+- **Elevación temporal de privilegios, clasificación de la información, cifrado en reposo con KMS, cierre de
+  periodos común y zonas y conductos en la CMDB**: carencias grandes del producto, medidas el 29-11-2026 y creadas
+  como tareas del programa «contecflow como proveedor» (§14). El registro de lo que hace el superadmin, la
+  exportación a SIEM, el aviso a clientes, el SBOM y las versiones firmadas ya están hechos.
 - **Importación del texto oficial desde fichero**: la pantalla admite CSV o JSON pegado; no hay subida de fichero.
 - **Edición de la agenda y las muestras de una auditoría en la pantalla**: la API las admite (`agenda`, `muestras`);
   la pantalla muestra el plan.
+
+## 14. Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026)
+
+Usamos el módulo con nosotros mismos. Servicio `app/services/certificaciones/contecflow_proveedor.py`, datos en
+`app/data/certificaciones/contecflow_proveedor.yaml` (no los valida `catalogo.cargar`: los lee solo este servicio).
+Proceso de versión y medición completa: [seguridad/ciclo_de_desarrollo_seguro.md](seguridad/ciclo_de_desarrollo_seguro.md).
+
+`crear` (botón «contecflow como proveedor» en Programas, `POST /programas/contecflow`, capacidad `gestionar`) es
+idempotente:
+
+1. **SOC 1** (`soc1`): no es un catálogo sino un informe de auditor (SSAE 18 / ISAE 3402) sobre objetivos de control
+   que define la organización de servicios. Se crea como marco de la empresa (`sembrado = False`, no lo toca la
+   semilla) con 8 objetivos propios (CO-1 accesos … CO-8 controles complementarios del usuario) que cuelgan de
+   controles comunes (correspondencias `sembrado = False`). Niveles `tipo_i`, `tipo_ii`.
+2. **Programa** (`plantilla_clave = contecflow_proveedor`): ISO 27001 entera, TISAX AL2/AL3 (sin los controles
+   físicos de prototipos: no recibimos prototipos; la información de prototipos de clientes va por clasificación y
+   cifrado), NIS2 (gobernanza, medidas, notificación y registro), IEC 62443-4-1 y SOC 1 tipo II.
+3. **Declaración inicial**: justificación por dominio más la cobertura medida; exclusiones motivadas
+   (`no_aplica`: cableado y suministros del CPD, heredados del proveedor de nube). Solo rellena lo vacío.
+4. **Cobertura** (`cobertura`): por cada control que el producto ya cubre (`cubierto`, `parcial` o `implementado` en
+   esta fase), una evidencia `origen = sistema`, `tipo = enlace`, título «Cobertura del producto: …», con la ruta
+   del código o documento y el SHA-256 de cada fichero en ese momento y la versión (`git describe`). La fila pasa a
+   «en curso» (no «implantado»: implantar y evaluar lo hacen personas distintas).
+5. **Carencias** (`carencias`): cubierta | implementada | pendiente. Cada pendiente es una tarea «Carencia
+   contecflow: …» en el proyecto del programa (se crea si no tiene), enlazada a sus controles.
+
+`GET /programas/contecflow` (`ver`) dice si existe y devuelve la tabla de carencias.
+`POST /contecflow/avisos-seguridad` (solo superadmin, aunque la ruta pida `administrar`): aviso de seguridad
+(título, gravedad, descripción, versión corregida, referencia) a los administradores de todas las empresas activas;
+auditado (`NOTIFY`, entidad `aviso_seguridad`). Registro público: `docs/seguridad/avisos_de_seguridad.md`.
+
+GRC: auditoría `GENERATE` del programa con el resumen; las evidencias y tareas siguen la retención del módulo y de
+Tareas; sin datos personales nuevos.

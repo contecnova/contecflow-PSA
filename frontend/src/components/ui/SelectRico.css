@@ -6,10 +6,10 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--alto-control);
-  padding: 6px 10px 6px 12px;
+  padding: var(--space-1-5) var(--space-3) var(--space-1-5) var(--space-3);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -35,14 +35,14 @@
 .sr-flecha--abierta { transform: rotate(180deg); }
 
 /* Marca: icono en su color dentro de una pastilla suave + etiqueta. */
-.sr-marca { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.sr-marca { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .sr-icono {
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 24px;
   height: 24px;
-  border-radius: var(--radius-sm, 6px);
+  border-radius: var(--radius-sm);
   color: var(--sr-color, var(--text-2));
   background: color-mix(in srgb, var(--sr-color, var(--text-2)) 16%, transparent);
 }
@@ -55,30 +55,30 @@
   right: 0;
   top: calc(100% + 4px);
   margin: 0;
-  padding: 4px;
+  padding: var(--space-1);
   list-style: none;
   max-height: 300px;
   overflow-y: auto;
   background: var(--surface-2);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
+  box-shadow: var(--shadow-lg);
 }
 /* Con etiqueta, la lista arranca bajo el control, no bajo la etiqueta. */
-.sr:has(> label) .sr-lista { top: auto; margin-top: 4px; }
+.sr:has(> label) .sr-lista { top: auto; margin-top: var(--space-1); }
 
 .sr-opcion {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: var(--radius-sm, 6px);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--text-1);
   cursor: pointer;
 }
 .sr-opcion--activa { background: var(--surface-3); }
 .sr-opcion--elegida .sr-etiqueta { font-weight: 600; }
 .sr-opcion[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
-.sr-opcion-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.sr-descripcion { padding-left: 33px; font-size: var(--text-sm); color: var(--text-3); }
+.sr-opcion-texto { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; flex: 1; }
+.sr-descripcion { padding-left: var(--space-8); font-size: var(--text-sm); color: var(--text-3); }
 .sr-check { margin-left: auto; flex: none; color: var(--accent); }

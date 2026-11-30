@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, CheckCircle2, GitCompare, Trash2 } from 'lucide-react'
 import { lineasBaseApi } from '../../services/api'
-import { Button, EmptyState, Spinner, Select, TablaSimple, Checkbox } from '../ui'
+import { Button, EmptyState, Spinner, Select, TablaSimple, Checkbox, StatusBadge } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
@@ -66,7 +66,7 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
         <form className="plan-row" onSubmit={e => { e.preventDefault(); if (nombre.trim()) crear.mutate() }}>
           <Input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={100} placeholder={t('planificador.nombre_linea_base')} aria-label={t('planificador.nombre_linea_base')} />
           <Checkbox className="plan-row plan-muted" label={t('planificador.hacer_vigente')} checked={vigente} onChange={m => setVigente(m)} />
-          <Button size="sm" type="submit" icon={<Camera size={13} />} loading={crear.isPending} disabled={!nombre.trim()}>
+          <Button size="sm" type="submit" icon={<Camera />} loading={crear.isPending} disabled={!nombre.trim()}>
             {t('planificador.congelar_plan')}
           </Button>
         </form>
@@ -75,7 +75,7 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
       {lineas.length === 0 ? (
         <EmptyState title={t('planificador.sin_lineas_base')} description={t('planificador.sin_lineas_base_desc')} />
       ) : (
-        <div className="plan-card plan-tabla-scroll">
+        <div className="ds-card plan-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
             <thead>
               <tr>
@@ -91,19 +91,19 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
                   <td>{fmtDate(l.baseline_date)}</td>
                   <td className="plan-num">{l.total_tasks}</td>
                   <td className="plan-num">{Math.round(l.total_hours || 0)}</td>
-                  <td>{l.is_current ? <span className="plan-chip plan-chip--activa">{t('planificador.vigente')}</span> : null}</td>
+                  <td>{l.is_current ? <StatusBadge kind="accent" caps={false}>{t('planificador.vigente')}</StatusBadge> : null}</td>
                   <td>
                     <span className="plan-row">
-                      <Button size="xs" variant="subtle" icon={<GitCompare size={12} />} onClick={() => setComparar({ id: l.id, contra: '' })}>
+                      <Button size="sm" variant="subtle" icon={<GitCompare />} onClick={() => setComparar({ id: l.id, contra: '' })}>
                         {t('planificador.comparar')}
                       </Button>
                       {gestiona && !l.is_current && (
-                        <Button size="xs" variant="subtle" icon={<CheckCircle2 size={12} />} onClick={() => hacerVigente.mutate(l.id)}>
+                        <Button size="sm" variant="subtle" icon={<CheckCircle2 />} onClick={() => hacerVigente.mutate(l.id)}>
                           {t('planificador.usar_como_vigente')}
                         </Button>
                       )}
                       {gestiona && (
-                        <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} title={t('planificador.borrar')}
+                        <Button size="sm" variant="ghost" icon={<Trash2 />} title={t('planificador.borrar')}
                           onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_linea_base', { nombre: l.name }), danger: true })) borrar.mutate(l.id) }}>
                           {t('planificador.borrar')}
                         </Button>
@@ -118,7 +118,7 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
       )}
 
       {comparar.id && (
-        <div className="plan-card plan-stack">
+        <div className="ds-card plan-card">
           <div className="plan-row plan-row--between">
             <h3 className="plan-card__titulo">{t('planificador.comparacion')}</h3>
             <Select label={t('planificador.comparar_contra')} value={comparar.contra} onChange={e => setComparar(c => ({ ...c, contra: e.target.value }))} placeholder={t('planificador.plan_de_hoy')}>
@@ -128,13 +128,13 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
           {comparando || !cmp ? <Spinner /> : (
             <>
               <div className="plan-row">
-                <span className="plan-chip">{t('planificador.cmp_comparadas', { n: cmp.summary.tasks_compared })}</span>
-                <span className="plan-chip">{t('planificador.cmp_retrasadas', { n: cmp.summary.tasks_slipped })}</span>
-                <span className="plan-chip">{t('planificador.cmp_adelantadas', { n: cmp.summary.tasks_ahead })}</span>
-                <span className="plan-chip">{t('planificador.cmp_desvio_medio', { n: cmp.summary.avg_slip_days })}</span>
-                <span className="plan-chip">{t('planificador.cmp_nuevas', { n: cmp.summary.tasks_added })}</span>
-                <span className="plan-chip">{t('planificador.cmp_quitadas', { n: cmp.summary.tasks_removed })}</span>
-                <span className="plan-chip">{t('planificador.cmp_horas', { base: cmp.summary.baseline_hours, hoy: cmp.summary.current_hours })}</span>
+                <StatusBadge caps={false}>{t('planificador.cmp_comparadas', { n: cmp.summary.tasks_compared })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_retrasadas', { n: cmp.summary.tasks_slipped })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_adelantadas', { n: cmp.summary.tasks_ahead })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_desvio_medio', { n: cmp.summary.avg_slip_days })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_nuevas', { n: cmp.summary.tasks_added })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_quitadas', { n: cmp.summary.tasks_removed })}</StatusBadge>
+                <StatusBadge caps={false}>{t('planificador.cmp_horas', { base: cmp.summary.baseline_hours, hoy: cmp.summary.current_hours })}</StatusBadge>
               </div>
               <div className="plan-tabla-scroll">
                 <TablaSimple claseTabla="plan-tabla">
@@ -147,7 +147,7 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
                   <tbody>
                     {cmp.task_deltas.map(d => (
                       <tr key={`${d.task_id}-${d.delta ?? ''}`}>
-                        <td>{d.title ?? d.task_id}{d.delta && <span className="plan-chip">{t(`planificador.delta_${d.delta}`)}</span>}</td>
+                        <td>{d.title ?? d.task_id}{d.delta && <StatusBadge caps={false}>{t(`planificador.delta_${d.delta}`)}</StatusBadge>}</td>
                         <td>{fmtDate(d.baseline_end)}</td>
                         <td>{fmtDate(d.current_end)}</td>
                         <td className={`plan-num ${(d.slip_days ?? 0) > 0 ? 'plan-critica' : (d.slip_days ?? 0) < 0 ? 'plan-ok' : ''}`}>

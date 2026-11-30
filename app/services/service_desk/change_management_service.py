@@ -418,8 +418,9 @@ def _get_rollout_state(db: Session, change_id: str) -> dict | None:
     """Load rollout execution state from AppSetting JSON blob."""
     import json as _json
     try:
-        from app.models.settings import AppSetting
-        row = db.query(AppSetting).filter(AppSetting.key == _rollout_state_key(change_id)).first()
+        # 29-11-2026 (revisión multitenant): la propia antes que la global.
+        from app.services.settings_service.por_empresa import fila_de_ajuste_para_leer
+        row = fila_de_ajuste_para_leer(db, _rollout_state_key(change_id))
         if not row or not row.value:
             return None
         return _json.loads(row.value)
@@ -431,13 +432,10 @@ def _get_rollout_state(db: Session, change_id: str) -> dict | None:
 def _save_rollout_state(db: Session, change_id: str, state: dict) -> None:
     import json as _json
     try:
-        from app.models.settings import AppSetting
-        key = _rollout_state_key(change_id)
-        row = db.query(AppSetting).filter(AppSetting.key == key).first()
-        if row:
-            row.value = _json.dumps(state)
-        else:
-            db.add(AppSetting(key=key, value=_json.dumps(state), description=_t(db, "cambio_rollout.estado_ajuste", cambio=change_id)))
+        # 29-11-2026 (revisión multitenant): la fila de la empresa de la sesión, no la global.
+        from app.services.settings_service.por_empresa import guardar_ajuste_propio
+        guardar_ajuste_propio(db, _rollout_state_key(change_id), _json.dumps(state),
+                              _t(db, "cambio_rollout.estado_ajuste", cambio=change_id))
         db.flush()
     except Exception as exc:
         import logging

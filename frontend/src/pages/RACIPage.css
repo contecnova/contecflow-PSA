@@ -2,24 +2,23 @@
    16-11-2026: fuera los campos grises, el botón crudo y las filas cebreadas
    en línea; leyenda y tabla con tokens del tema. */
 
-.raci-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
-.raci-grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+.raci-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-3); }
+.raci-grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); }
 @media (width <= 560px) {
   .raci-grid, .raci-grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
 .raci-acciones-ficha { display: flex; justify-content: flex-end; }
-.raci-cargando { display: flex; justify-content: center; padding: 40px 0; }
 
 /* ── Leyenda ─────────────────────────────────────────────────────────────── */
 .raci-leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
 }
 .raci-leyenda__item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-size: var(--text-sm);
 }
 .raci-leyenda__letra {
@@ -28,7 +27,7 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 800;
   font-size: var(--text-xs);
   color: var(--raci-color);
@@ -51,17 +50,17 @@
   border-bottom: 1px solid var(--border);
   background: var(--surface-3);
 }
-.raci-th { padding: 10px 16px; text-align: left; white-space: nowrap; min-width: 180px; }
-.raci-th-2 { padding: 10px 12px; text-align: center; min-width: 80px; }
-.raci-th-3 { padding: 10px 8px; text-align: center; min-width: 70px; color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.raci-th { padding: var(--space-3) var(--space-4); text-align: left; white-space: nowrap; min-width: 180px; }
+.raci-th-2 { padding: var(--space-3) var(--space-3); text-align: center; min-width: 80px; }
+.raci-th-3 { padding: var(--space-3) var(--space-2); text-align: center; min-width: 70px; color: var(--text-2); text-transform: none; letter-spacing: 0; }
 .raci-th-4 { width: 40px; }
-.raci-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.raci-stack { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .raci-box { font-size: var(--text-2xs); white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .raci-tr:hover { background: var(--surface-3); }
-.raci-td-base { padding: 10px 16px; font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border); }
-.raci-td { padding: 10px 12px; text-align: center; border-bottom: 1px solid var(--border); }
-.raci-td-2 { padding: 8px; text-align: center; border-bottom: 1px solid var(--border); }
-.raci-td-3 { padding: 8px; border-bottom: 1px solid var(--border); }
+.raci-td-base { padding: var(--space-3) var(--space-4); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border); }
+.raci-td { padding: var(--space-3) var(--space-3); text-align: center; border-bottom: 1px solid var(--border); }
+.raci-td-2 { padding: var(--space-2); text-align: center; border-bottom: 1px solid var(--border); }
+.raci-td-3 { padding: var(--space-2); border-bottom: 1px solid var(--border); }
 .raci-tr:last-child > td { border-bottom: none; }
 .raci-row-5 { display: flex; justify-content: center; }
 .raci-box-2 { position: relative; }
@@ -87,7 +86,7 @@
 .raci-celda {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -255,7 +255,7 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="cmdbgrap-box-1"
+      className="ds-card ds-card--inset ds-card--plano cmdbgrap-box-1"
       aria-label={traducir('cmdbtopologygraph.grafo_2d')}
     >
       <defs>
@@ -348,7 +348,7 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
             {isHov && (
               <foreignObject x={r + 6} y={-r} width="170" height="92">
                 <div
-                  {...{ xmlns: 'http://www.w3.org/1999/xhtml' }} className="cmdbtopo-sx1"
+                  {...{ xmlns: 'http://www.w3.org/1999/xhtml' }} className="ds-card ds-card--compacto cmdbtopo-sx1"
                 >
                   <div className="cmdbgrap-box-4">{n.name}</div>
                   <div className="u-text2">{textoCi(n)}</div>
@@ -443,7 +443,7 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
   return (
     <svg
       viewBox={`0 0 ${W3} ${H3}`}
-      className="cmdbgrap-box-7"
+      className="ds-card ds-card--plano cmdbgrap-box-7"
       aria-label={traducir('cmdbtopologygraph.grafo_3d')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -542,7 +542,7 @@ export default function CMDBTopologyGraph({ nodes: rawNodes = [], edges: rawEdge
 
   if (!nodes.length) {
     return (
-      <EmptyState icon={<Network size={28} />} title={t('cmdbtopologygraph.selecciona_un_ci_para_ver_su_topologia')} />
+      <EmptyState icon={<Network />} title={t('cmdbtopologygraph.selecciona_un_ci_para_ver_su_topologia')} />
     )
   }
 

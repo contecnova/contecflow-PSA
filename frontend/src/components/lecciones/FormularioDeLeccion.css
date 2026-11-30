@@ -3,13 +3,13 @@
   border-top: 1px solid var(--surface-3);
 }
 .fodele-box-2 {
-  padding: 5px 8px 5px 0;
+  padding: var(--space-1-5) var(--space-2) var(--space-1-5) 0;
   color: var(--text-3);
   vertical-align: top;
   white-space: nowrap;
 }
 .fodele-box-3 {
-  padding: 5px 0;
+  padding: var(--space-1-5) 0;
   color: var(--text-1);
 }
 .fodele-txt-1 {
@@ -19,18 +19,18 @@
 .fodele-grid-1 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: var(--space-3);
 }
 .fodele-row-1 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   justify-content: flex-end;
   border-top: 1px solid var(--surface-3);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 .fodele-box-4 {
   border-left: 1px solid var(--surface-3);
-  padding-left: 16px;
+  padding-left: var(--space-4);
 }
 .fodele-box-5 {
   font-size: var(--text-xs);
@@ -38,17 +38,17 @@
 
   letter-spacing: .04em;
   color: var(--text-2);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .fodele-grid-2 {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
 }
 .fodele-row-2 {
   font-size: var(--text-xs);
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: center;
 }
 

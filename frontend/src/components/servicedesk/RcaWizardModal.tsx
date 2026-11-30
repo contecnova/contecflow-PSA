@@ -22,7 +22,7 @@ import { problemsApi } from '../../services/api'
 import { problemasApi } from '../../services/api/serviceDeskMercado'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import type { SdAsistenteRca, SdRcaCompletado } from '../../services/api/tipos-sd'
-import { Button, Radio, Spinner, Modal, Textarea } from '../ui'
+import { Button, Radio, Spinner, Modal, Textarea, Cargando } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { STALE_ALWAYS } from '../../constants/timings'
@@ -63,7 +63,7 @@ function TemplateSelector({ onStart, isPending }: { onStart: (template: string) 
         })}
       </div>
       <div className="u-row-end">
-        <Button onClick={() => onStart(elegida)} loading={isPending} disabled={!elegida} icon={<ChevronRight size={14} />}>
+        <Button onClick={() => onStart(elegida)} loading={isPending} disabled={!elegida} icon={<ChevronRight />}>
           {traducir('rcawizard.iniciar_wizard')}
         </Button>
       </div>
@@ -146,7 +146,7 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
 
       {/* Previous steps summary */}
       {anteriores.length > 0 && (
-        <div className="rcwimo-box-4">
+        <div className="ds-card ds-card--inset rcwimo-box-4">
           <div className="rcwimo-box-5">{traducir('rcawizard.respuestas_anteriores')}</div>
           {anteriores.map(s => (
             <div key={s.step} className="rcwimo-box-6">
@@ -162,7 +162,7 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
           {stepDef?.label || traducir('rcawizard.paso_n', { n: currentStep })}
         </div>
         {stepDef?.prompt && (
-          <div className="rcwimo-pista">
+          <div className="ds-card ds-card--compacto rcwimo-pista">
             <Lightbulb size={14} aria-hidden className="rcwimo-pista__icono" />
             <span>{stepDef.prompt}</span>
           </div>
@@ -181,16 +181,16 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
 
       {/* Actions */}
       <div className="rcwimo-row-2">
-        <Button variant="secondary" onClick={getAiHint} loading={aiLoading} disabled={aiLoading} icon={<Sparkles size={14} />}>
+        <Button variant="secondary" onClick={getAiHint} loading={aiLoading} disabled={aiLoading} icon={<Sparkles />}>
           {traducir('rcawizard.sugerencia_ia')}
         </Button>
         <div className="u-row-10">
           {isLast ? (
-            <Button onClick={() => completeWizard()} loading={completing} disabled={!answer.trim() || submitting} icon={<CheckCircle2 size={14} />}>
+            <Button onClick={() => completeWizard()} loading={completing} disabled={!answer.trim() || submitting} icon={<CheckCircle2 />}>
               {traducir('rcawizard.finalizar_rca')}
             </Button>
           ) : (
-            <Button onClick={() => submitStep()} loading={submitting} disabled={!answer.trim()} icon={<ChevronRight size={14} />}>
+            <Button onClick={() => submitStep()} loading={submitting} disabled={!answer.trim()} icon={<ChevronRight />}>
               {traducir('rcawizard.siguiente')}
             </Button>
           )}
@@ -239,7 +239,7 @@ export default function RcaWizardModal({ problem, onClose, onCompleted }: RcaWiz
   return (
     <Modal open title={traducir('rcawizardmodal.titulo', { numero: problem.number ?? '', titulo: problem.title ?? '' })} onClose={onClose} size="lg">
       {isLoading ? (
-        <div className="rcwimo-box-8"><Spinner /></div>
+        <Cargando />
       ) : hasActiveWizard ? (
         <WizardStep
           problemId={problem.id}

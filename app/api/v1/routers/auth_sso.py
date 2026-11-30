@@ -391,7 +391,7 @@ def _validar_id_token_y_extraer_identidad(
             raise error_http(502, "sso_sin_jwks", detail="No se pudo obtener JWKS URI del proveedor SSO. Imposible verificar la firma del id_token.")
         _validate_https_discovery_url(jwks_uri)
         signing_key = _cliente_jwks(jwks_uri).get_signing_key_from_jwt(id_token)
-        # Auditoria 2026-11 (como contecintelligence, `security/sso.py`): se
+        # Auditoria 2026-11 (buena práctica de SSO): se
         # comprueba el emisor del discovery, se aceptan RS/ES/PS 256-512 y hay
         # tolerancia de reloj. Antes no se miraba `iss`.
         issuer = disc.get("issuer")

@@ -1,12 +1,12 @@
 /* FichaDeFactura.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 .fidefa-grid-1 {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 .fidefa-grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .fidefa-txt-1 {
   font-size: var(--text-sm);
@@ -18,22 +18,22 @@
   font-size: var(--text-xs);
 }
 .fidefa-sp-1 {
-  padding: 6px;
+  padding: var(--space-1-5);
 }
 .fidefa-box-1 {
-  padding: 6px;
+  padding: var(--space-1-5);
   width: 80px;
 }
 .fidefa-box-2 {
-  padding: 6px;
+  padding: var(--space-1-5);
   width: 70px;
 }
 .fidefa-box-3 {
-  padding: 6px;
+  padding: var(--space-1-5);
   width: 110px;
 }
 .fidefa-box-4 {
-  padding: 6px;
+  padding: var(--space-1-5);
   width: 110px;
   text-align: right;
 }
@@ -44,26 +44,26 @@
   border-top: 1px solid var(--surface-4);
 }
 .fidefa-sp-2 {
-  padding: 4px;
+  padding: var(--space-1);
 }
 .fidefa-box-7 {
-  padding: 6px;
+  padding: var(--space-1-5);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .fidefa-box-9 {
-  padding: 6px;
+  padding: var(--space-1-5);
   font-variant-numeric: tabular-nums;
 }
 .fidefa-row-1 {
   justify-self: start;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1-5);
   background: none;
   border: 1px dashed var(--surface-5);
-  border-radius: 7px;
-  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1-5) var(--space-3);
   color: var(--accent);
   cursor: pointer;
   font-family: inherit;
@@ -73,7 +73,7 @@
   justify-self: end;
   display: grid;
   grid-template-columns: auto auto;
-  gap: 4px 18px;
+  gap: var(--space-1) var(--space-5);
   font-size: var(--text-sm);
 }
 .fidefa-txt-3 {
@@ -87,28 +87,28 @@
 }
 .fidefa-row-2 {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   border-top: 1px solid var(--surface-4);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 
 .fidefa-box-10 {
   font-size: var(--text-xs);
   font-weight: 700;
-  padding: 2px 8px;
+  padding: var(--space-0-5) var(--space-2);
 }
 
 .fidefa-etiqueta {
   font-size: var(--text-xs);
   color: var(--text-3);
-  margin-bottom: 3px;
+  margin-bottom: var(--space-1);
 }
 .fidefa-campo {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 7px;
-  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1-5) var(--space-2);
   color: var(--text-1);
   font-family: inherit;
   font-size: var(--text-sm);
@@ -119,8 +119,8 @@
 .fidefa-campo2 {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 7px;
-  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1-5) var(--space-2);
   color: var(--text-1);
   font-family: inherit;
   font-size: var(--text-sm);
@@ -131,7 +131,7 @@
 
 /* ── Estilos estaticos extraidos de FichaDeFactura.tsx (#17) ── */
 .fichadef-sx1.fichadef-sx1 {
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */

@@ -49,7 +49,7 @@ const textos: TextosLineales = {
   },
   "multichannel_intake": {
     "name": "Multi-Channel Intake",
-    "description": "Receiving tickets from email, chat, portal and mobile. With no recipient company (an address or number of no company, with several companies) the message is ignored and no ticket is opened.",
+    "description": "Receiving tickets from email, chat, portal and mobile. With no recipient company (an address or number of no company, with several companies) the message is ignored and no ticket is opened. An address or number declared by several companies goes to the only one that has verified ownership; if none has, it is ignored.",
     "steps": [
       "Incoming message",
       "Identify the recipient company (ignored without one)",
@@ -150,7 +150,7 @@ const textos: TextosLineales = {
   },
   "kb_authoring": {
     "name": "KB Article Authoring",
-    "description": "Editorial cycle of knowledge base articles.",
+    "description": "Editorial cycle of knowledge base articles (including AI-generated ones, which start as drafts); published articles are indexed in the common knowledge index.",
     "steps": [
       "Draft",
       "Review",
@@ -428,7 +428,7 @@ const textos: TextosLineales = {
   },
   "data_governance_review": {
     "name": "Data Governance Review",
-    "description": "Approval of datasets and access policies.",
+    "description": "Approval of datasets and access policies. Cataloguing and classifying includes the sensitivity of the semantic layer columns of the analytics engine (public, internal, personal, salary).",
     "steps": [
       "Catalogue",
       "Classify",
@@ -439,7 +439,7 @@ const textos: TextosLineales = {
   },
   "portal_conversation": {
     "name": "Portal conversation (chat and calls)",
-    "description": "Operator-customer chat (formal conversations, collaboration chat and Support live chat): validated attachments (content, AV/DLP, types and size per company); voice or video call started only by the operator, the customer accepts or declines; not recorded.",
+    "description": "Operator-customer chat (formal conversations, collaboration chat and Support live chat): validated attachments (content, AV/DLP, types and size per company); voice or video call started only by the operator, the customer accepts or declines; recorded only if the company allows it, the operator proposes it and the customer consents (consent can be withdrawn).",
     "steps": [
       "Customer message",
       "Validate attachments (content, AV/DLP)",
@@ -447,7 +447,8 @@ const textos: TextosLineales = {
       "Operator reply",
       "Operator starts voice or video call",
       "Customer accepts or declines",
-      "Call (not recorded) and wrap-up",
+      "Customer recording consent (optional; can be withdrawn)",
+      "Call and wrap-up",
       "Conversation handled"
     ]
   },
@@ -491,6 +492,134 @@ const textos: TextosLineales = {
       "Intermediate reports",
       "Final report (1 month)",
       "Closure and lessons"
+    ]
+  },
+  "product_release": {
+    "name": "Product release: independent review → SBOM → signing → deployment",
+    "description": "contecflow goes to production per release: another person reviews every commit, the SBOM and dependency analysis are generated, the tag is signed with its manifest and the tag is deployed (no hooks or CI).",
+    "steps": [
+      "Changes on main with full test run",
+      "Release status",
+      "Independent review (another person)",
+      "SBOM and dependency analysis",
+      "Manifest and signed tag",
+      "Tag deployment",
+      "Evidence in Certifications"
+    ]
+  },
+  "bot_identity_link": {
+    "name": "Link a person with the Teams bot",
+    "description": "The Teams bot recognises who is writing only through the link to their Entra ID identity (tenant + aadObjectId, signed by Microsoft), never by their display name. The person requests a one-time code in their profile and writes it to the bot; without a link the bot identifies nobody and explains how to link.",
+    "steps": [
+      "Request a code in the profile (30 min; only its hash is stored)",
+      "Write «link <code>» to the bot",
+      "Check Microsoft signature, code and the company's tenant",
+      "Store the tenant + aadObjectId link (audited)",
+      "The bot recognises through the link (without it, asks to link)",
+      "Remove the link (person, administrator or GDPR)"
+    ]
+  },
+  "superadmin_company_access": {
+    "name": "Superadmin access to a company's data",
+    "description": "The platform superadmin only sees or changes a company's data after choosing it with a reason and an expiry; the session is then filtered and watched like any user of that company, under the superadmin's own identity. Choosing, switching and leaving are recorded in the company's audit log and in the platform's, and reads go to an aggregated log per time window that the company's administrators can see.",
+    "steps": [
+      "Choose a company in the selector (superadmin only)",
+      "Give a reason and a duration (capped)",
+      "Audit the choice in the company and on the platform",
+      "Work with the session filtered to that company (own identity)",
+      "Record aggregated reads per time window (SUPERADMIN_READ)",
+      "Leave, switch or expire (audited)",
+      "Review by the company's administrators (audit log and compliance report)"
+    ]
+  },
+  "metric_certification": {
+    "name": "Metric certification",
+    "description": "A metric in the analytics catalogue goes from proposed to certified: trial against the data, business review and certification by an administrator other than the author (segregation of duties). Only certified metrics answer questions, reports and alerts; they are reviewed periodically and retired when they stop being valid.",
+    "steps": [
+      "Proposal (author)",
+      "Trial and validation against the data",
+      "Business review",
+      "Certification (administrator other than the author)",
+      "Published in the catalogue",
+      "Periodic review",
+      "Retirement (audited)"
+    ]
+  },
+  "analytics_question_review": {
+    "name": "Analytics question review",
+    "description": "A question rated negatively, or answered with fragile confidence, is reviewed: the semantic layer or the catalogue is corrected, or it is validated as an example for the question bank; confidence drift is then watched.",
+    "steps": [
+      "Negative rating or fragile confidence",
+      "Triage",
+      "Catalogue correction or validated example",
+      "Published in the example bank",
+      "Drift watched"
+    ]
+  },
+  "document_periodic_review": {
+    "name": "Periodic document review",
+    "description": "Current documents whose type sets a review every N months are reviewed on time: the daily job notifies the author when it is due; whoever reviews it marks it as reviewed (audited) or uploads a new version, which goes through the type's approval again.",
+    "steps": [
+      "Current version with the type's review period (months)",
+      "Notify the author when due (daily job)",
+      "Review the content",
+      "Mark as reviewed or upload a new version",
+      "Approval of the new version if the type requires it",
+      "Next review deadline"
+    ]
+  },
+  "document_retention_disposition": {
+    "name": "Disposition at the end of retention",
+    "description": "When a document's retention expires (the longer of its type's and its folder's), depending on the type it goes to the recycle bin, awaits a management decision (delete or keep for more days) or is kept. Anything matching a legal hold is left untouched; the recycle bin is purged after the company's number of days, except what is on hold.",
+    "steps": [
+      "Retention expired (type and folder)",
+      "Check legal hold (also by folder)",
+      "Type disposition: recycle bin, decision or keep",
+      "Management decision (delete or keep)",
+      "Recycle bin with restore",
+      "Purge after the company's days (except on hold)",
+      "Chained audit of every step"
+    ]
+  },
+  "audit_execution": {
+    "name": "Audit lifecycle",
+    "description": "An audit of any type (5S, LPA, ISO, supplier, inspection, certification…) from planning to closure: it is assigned to an auditor independent of the audited area if the type requires it, carried out on the frozen version of the form (on mobile, also offline), submitted, reviewed by another person and closed with a score and traffic light; never as favourable with an open major nonconformity.",
+    "steps": [
+      "Planned (plan, programme or by hand)",
+      "Assigned (independent auditor if the type requires it)",
+      "In progress on the frozen form version",
+      "Answers and evidence (photos, signature, location only if the type asks for it)",
+      "Submitted (mandatory answers and evidence complete)",
+      "Review (another person)",
+      "Findings proposed from each failed answer",
+      "Closed with score and traffic light (not favourable with an open major NC)"
+    ]
+  },
+  "audit_nonconformity_capa": {
+    "name": "Finding, nonconformity and action",
+    "description": "From finding to closure in any audit (generalises the Certifications one): classification, immediate containment, root-cause analysis with the chosen method (simple, 5 whys, Ishikawa, 8D), corrective or preventive action created as a task, effectiveness check by another person after the due period and closure by someone who did not correct it; or routing to a risk or an improvement idea.",
+    "steps": [
+      "Finding recorded and classified",
+      "Containment or on-the-spot correction",
+      "Root-cause analysis (simple, 5 whys, Ishikawa, 8D)",
+      "Corrective or preventive action (task)",
+      "Action done",
+      "Effectiveness check (another person, after the due period)",
+      "Route: action, risk or improvement",
+      "Closure (not by whoever corrected it)"
+    ]
+  },
+  "audit_template_publication": {
+    "name": "Publishing a form template",
+    "description": "A form template (audits and, later on, the other forms) goes from draft to published: it is designed in the builder, translated, fully validated and published by a person (a different one if the company separates design from publishing). The published version is frozen with its fingerprint and is the one new audits use; to change it a new version is opened and compared with the previous one, which is kept.",
+    "steps": [
+      "Draft (new, duplicated, imported or generated from a standard)",
+      "Builder: sections, questions, logic, weights and evidence",
+      "Translation of the texts into the version languages (reviewed by a person)",
+      "Full validation (types, logic without cycles, weights, texts)",
+      "Publishing (another person if the company separates design and publishing)",
+      "Version frozen with a SHA-256 fingerprint and made current",
+      "Changes in a new version, with differences; the previous one is kept"
     ]
   }
 }

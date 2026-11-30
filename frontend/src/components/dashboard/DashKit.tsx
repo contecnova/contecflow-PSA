@@ -15,8 +15,11 @@ import PageShell from '../layout/PageShell'
 import PageHeader from '../layout/PageHeader'
 import { EmptyState, KpiCard as UiKpiCard, SelectorDePeriodo } from '../ui'
 import type { ResultadoPeriodo } from '../../hooks/usePeriodo'
+import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
+import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
+import { useTextoDelMotor } from '../analitica/comun'
 import { useAppT } from '../../i18n/AppLangContext'
-import { localeActivo } from '../../utils/helpers'
+import { fmtCurrency, fmtDateTime, localeActivo } from '../../utils/helpers'
 import './DashKit.css'
 import { medidasDeEsqueleto } from '../../utils/estilos'
 
@@ -84,6 +87,78 @@ export function KpiCard({ label, value, sub, color, icon, action }: KpiCardProps
   )
 }
 
+/* ── Cifra del catálogo (D4, docs/MOTOR_ANALITICO.md §14) ──────────────────────
+ * La única forma de decir de dónde sale la cifra de una tesela: del catálogo (métrica y versión, motor
+ * y frescura, como la respuesta compacta del motor) o del panel, con el motivo. Va en la línea de origen
+ * del KpiCard del kit (`origen`, `ui-kpi__origen`), sin estilos propios. */
+const MOTIVOS_PROPIOS: Record<string, string> = {
+  [MOTIVO_SIN_CAPACIDAD]: 'dashkit.motivo_sin_capacidad',
+  [MOTIVO_SIN_VENTANA]: 'dashkit.motivo_sin_ventana',
+  [MOTIVO_NO_DISPONIBLE]: 'dashkit.motivo_no_disponible',
+  [MOTIVO_SIN_DATOS]: 'dashkit.motivo_sin_datos',
+}
+
+export function OrigenDeLaCifra({ cifra }: { cifra: CifraDelCatalogo }) {
+  const t = useAppT()
+  const textoDelMotor = useTextoDelMotor()
+  if (cifra.origen === 'cargando') {
+    return <span role="status">{t('dashkit.cifra_consultando')}</span>
+  }
+  if (cifra.origen === 'operativo') {
+    const motivo = cifra.textoMotivo
+      ?? (cifra.motivo && MOTIVOS_PROPIOS[cifra.motivo] ? t(MOTIVOS_PROPIOS[cifra.motivo]) : null)
+      ?? (cifra.motivo ? t(`err_srv.${cifra.motivo}`, cifra.motivo) : t('dashkit.motivo_no_disponible'))
+    return (
+      <span data-origen="operativo" data-motivo={cifra.motivo ?? undefined}>
+        {t('dashkit.cifra_operativa', { motivo })}
+      </span>
+    )
+  }
+  const { motor } = textoDelMotor(cifra.motor)
+  const version = cifra.metrica?.version ? cifra.metrica.version.slice(0, 8) : '—'
+  const partes = [
+    t('dashkit.cifra_catalogo', { metrica: cifra.metrica?.clave ?? '', version }),
+    motor,
+    cifra.motor?.frescura ? t('analitica.frescura', { fecha: fmtDateTime(cifra.motor.frescura) })
+      : cifra.motor && !cifra.motor.en_directo ? t('analitica.frescura_desconocida') : '',
+  ].filter(Boolean)
+  return (
+    <span data-origen="catalogo"
+      title={cifra.recibo ? t('dashkit.cifra_recibo', { id: cifra.recibo.id }) : undefined}>
+      {partes.join(' · ')}
+    </span>
+  )
+}
+
+interface KpiDelCatalogoProps {
+  label: string
+  icon?: React.ReactNode
+  /** Métrica del catálogo que da la cifra (clave, ventana, filtros y tesela que la pide). */
+  metrica: PeticionDeCifra
+  /** El dato del panel: se usa si el catálogo no sirve la métrica. */
+  respaldo: number | null | undefined
+  /** Formato del número (por defecto, el del idioma). */
+  formato?: (v: number) => React.ReactNode
+  /** Línea de detalle propia de la tesela (va encima del origen). */
+  sub?: React.ReactNode
+  /** Tono según la cifra que se muestra (la del catálogo o la del panel). */
+  tono?: (v: number | null) => { danger?: boolean; warning?: boolean; accent?: boolean } | undefined
+  onClick?: () => void
+}
+
+/** Tesela de métrica del catálogo: el KpiCard del kit con la cifra del motor y su origen. */
+export function KpiDelCatalogo({ label, icon, metrica, respaldo, formato, sub, tono, onClick }: KpiDelCatalogoProps) {
+  const cifra = useCifraDelCatalogo(metrica, respaldo)
+  const valor = cifra.valor == null ? '—'
+    : formato ? formato(cifra.valor) : new Intl.NumberFormat(localeActivo(), { maximumFractionDigits: 2 }).format(cifra.valor)
+  const colores = tono?.(cifra.valor) ?? {}
+  return (
+    <UiKpiCard icon={icon} label={label} value={valor} onClick={onClick} ariaLabel={onClick ? label : undefined}
+      danger={colores.danger} warning={colores.warning} accent={colores.accent}
+      sub={sub} origen={<OrigenDeLaCifra cifra={cifra} />} />
+  )
+}
+
 /* ── Gauge (ring SVG + number) ─────────────────────────────────────────────── */
 function RingGauge({ value, color, size = 68 }: { value?: number | null; color: string; size?: number }) {
   const r = (size - 8) / 2
@@ -108,7 +183,7 @@ interface GaugeCardProps {
 
 export function GaugeCard({ label, value, color, suffix = '%', sub }: GaugeCardProps) {
   return (
-    <div className="dash-kit-e4">
+    <div className="ds-card dash-kit-e4">
       <div className="dashkit-box-2">
         <RingGauge value={typeof value === 'number' ? value : 0} color={color} />
         <div className="dashkit-row-3 dash-kit-e3" style={{ '--dash-kit-color': color } as CSSProperties}>
@@ -123,6 +198,24 @@ export function GaugeCard({ label, value, color, suffix = '%', sub }: GaugeCardP
         )}
       </div>
     </div>
+  )
+}
+
+/** Indicador circular del catálogo (F5b, 30-11-2026): `GaugeCard` con la cifra del motor y su origen. Color y
+ *  línea de detalle se calculan sobre la cifra que se muestra (la del catálogo o la del panel). */
+export function GaugeDelCatalogo({ label, metrica, respaldo, color, sub, suffix }: {
+  label: string
+  metrica: PeticionDeCifra
+  respaldo: number | null | undefined
+  color: (v: number | null) => string
+  sub?: (v: number | null) => React.ReactNode
+  suffix?: string
+}) {
+  const cifra = useCifraDelCatalogo(metrica, respaldo)
+  const valor = cifra.valor == null ? null : Math.round(cifra.valor * 10) / 10
+  return (
+    <GaugeCard label={label} value={valor} color={color(valor)} suffix={suffix}
+      sub={<span className="u-stack-6">{sub && <span>{sub(valor)}</span>}<OrigenDeLaCifra cifra={cifra} /></span>} />
   )
 }
 
@@ -160,7 +253,7 @@ export function BarRow({ label, count, total, color, displayValue }: BarRowProps
 /* ── Section card wrapper ──────────────────────────────────────────────────── */
 export function SectionCard({ title, children, badge }: { title: string; children?: React.ReactNode; badge?: React.ReactNode }) {
   return (
-    <div className="dash-kit-e6">
+    <div className="ds-card ds-card--plano dash-kit-e6">
       <div className="dashkit-cardpad2">
         <span className="dash-kit-e7">{title}</span>
         {badge != null && (
@@ -240,7 +333,7 @@ export function KpiCardSkeleton() {
 
 export function GaugeCardSkeleton() {
   return (
-    <div className="dash-kit-e4">
+    <div className="ds-card dash-kit-e4">
       <div className="dashkit-sk u-shrink0" style={medidasDeEsqueleto(68, 68, '50%')} />
       <div className="u-stack-8">
         <div className="dashkit-sk" style={medidasDeEsqueleto(80, 10, 4)} />
@@ -258,7 +351,7 @@ export function DashEmpty({ icon, title, description }: { icon?: React.ReactNode
   const t = useAppT()
   return (
     <EmptyState
-      icon={icon && typeof icon !== 'string' ? icon : <BarChart3 size={28} />}
+      icon={icon && typeof icon !== 'string' ? icon : <BarChart3 />}
       title={title ?? t('dashkit.sin_datos')}
       description={description}
     />
@@ -272,12 +365,9 @@ export function dateRange(days: number): { date_from: string; date_to: string } 
   return { date_from: d_from, date_to: d_to }
 }
 
-export function fmtCur(v: number | null | undefined, lang: string = 'es', currency?: string): string {
+export function fmtCur(v: number | null | undefined, _lang: string = 'es', currency?: string): string {
   if (v == null) return '—'
-  if (!currency) return new Intl.NumberFormat(localeActivo(lang), { maximumFractionDigits: 0 }).format(v)
-  return new Intl.NumberFormat(localeActivo(lang), {
-    style: 'currency', currency, maximumFractionDigits: 0,
-  }).format(v)
+  return fmtCurrency(v, currency)
 }
 
 export const typePalette = [COLOR.accent, COLOR.success, COLOR.warning, COLOR.purple, 'var(--chart-teal)', 'var(--orange)']

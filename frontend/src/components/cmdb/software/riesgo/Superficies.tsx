@@ -16,7 +16,7 @@ import { useAuth } from '../../../../context/AuthContext'
 import { confirmar } from '../../../../context/ConfirmContext'
 import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { Agrupacion, Exposicion, FiltroDeSuperficie, HallazgoDeSuperficie, Superficie, VistaGuardada } from '../../../../services/api/cmdbRiesgo'
-import { Buscador, Button, Checkbox, EmptyState, IconButton, Input, Modal, Section, Segmentado, Select, Spinner, StatusBadge, TablaSimple } from '../../../ui'
+import { Buscador, Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDeModal, Section, Segmentado, Select, Spinner, StatusBadge, TablaSimple } from '../../../ui'
 import Pagination from '../../../ui/Pagination'
 import { ESTADO_KIND, Opciones, Semaforo, SeveridadBadge, VersionTexto, useErr, useEtiquetaSw, useMetaSw } from '../comun'
 import DetalleDeHallazgo from '../DetalleDeHallazgo'
@@ -124,8 +124,8 @@ export default function Superficies() {
 
       <Section title={t('swr.vulnerabilidades')} subtitle={t('swr.vulnerabilidades_desc')}
         actions={<div className="u-wrap-8">
-          {gestiona && <Button size="sm" variant="secondary" icon={<Radar size={14} />} loading={detectar.isPending} onClick={() => detectar.mutate()}>{t('swr.detectar_exposicion')}</Button>}
-          {gestiona && agrupar === 'none' && <Button size="sm" variant="secondary" icon={<ShieldCheck size={14} />} disabled={nElegidos === 0} onClick={() => setControl(true)}>{t('swr.control_sobre', { n: nElegidos })}</Button>}
+          {gestiona && <Button size="sm" variant="secondary" icon={<Radar />} loading={detectar.isPending} onClick={() => detectar.mutate()}>{t('swr.detectar_exposicion')}</Button>}
+          {gestiona && agrupar === 'none' && <Button size="sm" variant="secondary" icon={<ShieldCheck />} disabled={nElegidos === 0} onClick={() => setControl(true)}>{t('swr.control_sobre', { n: nElegidos })}</Button>}
         </div>}>
         <div className="u-stack-12">
           <div className="sdm-form">
@@ -146,14 +146,14 @@ export default function Superficies() {
           <div className="u-wrap-8">
             <Segmentado aria-label={t('swr.agrupar')} valor={agrupar} onChange={v => cambia(setAgrupar)(v as Agrupacion)}
               opciones={(['none', 'cve', 'asset'] as const).map(g => ({ valor: g, etiqueta: t(`swr.agrupar_${g}`) }))} />
-            {agrupar === 'none' && <Button size="sm" variant="ghost" icon={<Columns3 size={14} />} aria-expanded={verColumnas} onClick={() => setVerColumnas(!verColumnas)}>{t('swr.columnas')}</Button>}
+            {agrupar === 'none' && <Button size="sm" variant="ghost" icon={<Columns3 />} aria-expanded={verColumnas} onClick={() => setVerColumnas(!verColumnas)}>{t('swr.columnas')}</Button>}
             <Select suelto placeholder={false} className="sdm-select-accion" aria-label={t('swr.vistas')} value={vistaId}
               onChange={ev => { setVistaId(ev.target.value); const v = (vistas.data ?? []).find(x => x.id === ev.target.value); if (v) aplicarVista(v) }}>
               <option value="">{t('swr.vista_elige')}</option>
               {(vistas.data ?? []).map(v => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('swr.compartida')}` : ''}</option>)}
             </Select>
-            {gestiona && <Button size="sm" variant="secondary" icon={<Save size={14} />} onClick={() => setGuardando(true)}>{t('swr.guardar_vista')}</Button>}
-            {vistaActual?.mine && <IconButton variante="caja" tono="peligro" ariaLabel={t('swr.borrar_vista')} onClick={async () => { if (await confirmar({ message: t('swr.borrar_vista_confirmar', { nombre: vistaActual.name }), danger: true })) borrarVista.mutate(vistaActual.id) }}><Trash2 size={14} /></IconButton>}
+            {gestiona && <Button size="sm" variant="secondary" icon={<Save />} onClick={() => setGuardando(true)}>{t('swr.guardar_vista')}</Button>}
+            {vistaActual?.mine && <IconButton variante="caja" tono="peligro" ariaLabel={t('swr.borrar_vista')} onClick={async () => { if (await confirmar({ message: t('swr.borrar_vista_confirmar', { nombre: vistaActual.name }), danger: true })) borrarVista.mutate(vistaActual.id) }}><Trash2 /></IconButton>}
           </div>
           {verColumnas && agrupar === 'none' && (
             <div className="swr-columnas" role="group" aria-label={t('swr.columnas')}>
@@ -162,7 +162,7 @@ export default function Superficies() {
             </div>
           )}
 
-          {actual.isLoading ? <Spinner /> : total === 0 ? <EmptyState icon={<Globe size={28} />} title={t('swr.sin_vulnerabilidades')} /> : agrupar === 'none' ? (
+          {actual.isLoading ? <Spinner /> : total === 0 ? <EmptyState icon={<Globe />} title={t('swr.sin_vulnerabilidades')} /> : agrupar === 'none' ? (
             <TablaSimple etiqueta={t('swr.vulnerabilidades')} densidad="compacta">
               <thead><tr>
                 {gestiona && <th><span className="u-sr-only">{t('swr.elegir')}</span></th>}
@@ -278,10 +278,10 @@ function GuardarVistaModal({ datos, onClose, onSaved }: {
       <div className="u-stack-12">
         <Input label={t('swr.col_nombre')} value={nombre} autoFocus onChange={ev => setNombre(ev.target.value)} />
         <Checkbox checked={compartida} onChange={setCompartida} label={t('swr.compartir_vista')} ayuda={t('swr.compartir_vista_ayuda')} />
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button disabled={nombre.trim().length < 2} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

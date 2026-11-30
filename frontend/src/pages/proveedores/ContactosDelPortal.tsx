@@ -9,7 +9,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe } from 'lucide-react'
-import { Card, Spinner, Switch } from '../../components/ui'
+import { Card, Spinner, Switch, EmptyState } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { proveedoresApi } from '../../services/api/proveedores'
@@ -45,7 +45,7 @@ export default function ContactosDelPortal({ sub }: { sub: Subcontratista }) {
     <Card className="prv-bloque">
       <div className="prv-bloque-titulo"><Globe size={16} aria-hidden />{t('proveedores.portal_del_proveedor')}</div>
       <p className="u-text3-xs">{t('proveedores.portal_del_proveedor_d')}</p>
-      {isLoading ? <Spinner /> : contactos.length === 0 ? <p className="u-text2-sm">{t('proveedores.portal_sin_personas')}</p> : (
+      {isLoading ? <Spinner /> : contactos.length === 0 ? <EmptyState compacto title={t('proveedores.portal_sin_personas')} /> : (
         <div className="u-stack-8 prv-mt">
           {contactos.map(c => {
             const puede = puedeSerContacto(c)

@@ -169,8 +169,9 @@ def fila_global(sesion):
     un apaño: si mañana el sellado cambia, estos son los sitios que hay que
     mirar, y están marcados.
 
-    Ojo: los modelos con `_tenant_filter_include_global` (como `AppSetting`) ya
-    los salta el sellado, así que esos no lo necesitan.
+    Ojo: los modelos con `_tenant_filter_include_global` (como `AppSetting`) los
+    salta el sellado en esta sesión (superadmin), pero desde el 29-11-2026 una
+    sesión de EMPRESA sí los sella: ahí, una fila global también va con esto.
     """
     previo = sesion.info.pop("organization_id", None)
     # Auditoria 2026-11: sin organizacion en la sesion el sellado la deriva del
@@ -544,6 +545,22 @@ def superadmin_token(client, db):
         "/api/v1/auth/login",
         json={"username": "superadmin_test", "password": _TEST_PASSWORD},
     )
+    assert res.status_code == 200, f"Login superadmin falló: {res.text}"
+    token = res.cookies.get("access_token")
+    assert token
+    # 30-11-2026 (docs/seguridad/multitenant.md §5.1): el superadmin solo ve datos de
+    # empresa con una empresa elegida en su sesión. Esta fixture entra en la empresa de
+    # test «1»; la sesión sin empresa es `superadmin_sin_empresa_token`.
+    eleccion = client.post("/api/v1/plataforma/acceso-empresa", headers=auth(token),
+                           json={"organization_id": "1", "motivo": "pruebas: empresa de test"})
+    assert eleccion.status_code == 200, f"Elegir empresa falló: {eleccion.text}"
+    return token
+
+
+@pytest.fixture(scope="function")
+def superadmin_sin_empresa_token(client, superadmin_token):
+    """Sesión NUEVA del superadmin, sin empresa elegida (solo rutas de plataforma)."""
+    res = client.post("/api/v1/auth/login", json={"username": "superadmin_test", "password": _TEST_PASSWORD})
     assert res.status_code == 200, f"Login superadmin falló: {res.text}"
     token = res.cookies.get("access_token")
     assert token

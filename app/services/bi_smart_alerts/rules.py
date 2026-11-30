@@ -25,10 +25,16 @@ def create_alert_rule(
     current_user: User,
 ) -> dict[str, Any]:
     rules = list_alert_rules(db, organization_id=organization_id)
-    metric = str(payload.get("metric_key", "")).strip()
+    # F5: la métrica es del catálogo único (`serie_<clave>` o la clave de siempre); se guarda sin
+    # prefijo y no vale si la empresa la retiró en el catálogo.
+    # 24-11-2026: también las métricas DECLARATIVAS certificadas del catálogo (las evalúa el motor con
+    # la identidad de sistema de la empresa).
+    from app.services.bi_smart_alerts.catalogo import declarativas_de_alerta, normalizar, retiradas
+    metric = normalizar(payload.get("metric_key", ""))
     condition = str(payload.get("condition", "")).strip()
     customs = list_custom_metrics(db, organization_id=organization_id)
-    valid_metrics = set(SUPPORTED_METRICS) | {c["key"] for c in customs}
+    valid_metrics = ((set(SUPPORTED_METRICS) - retiradas(db, organization_id)) | {c["key"] for c in customs}
+                     | set(declarativas_de_alerta(db, organization_id)))
     if metric not in valid_metrics:
         raise ValueError("unsupported_metric")
     if condition not in SUPPORTED_CONDITIONS:

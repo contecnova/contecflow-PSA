@@ -16,10 +16,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Download, ArrowRight } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { FichaPresupuesto, MetodoPrevision, PedidoDePresupuesto as Pedido, TraspasoDePresupuesto as Traspaso } from '../../services/api'
-import { Button, Spinner, Select, TablaSimple, Pulsable } from '../ui'
+import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
-import { extractErr, localeActivo } from '../../utils/helpers'
+import { downloadBlob, extractErr, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { CLASE_CAMPO } from './FormularioDePartida'
 import DateInput from '../ui/DateInput'
@@ -126,9 +126,7 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado }: { p: FichaP
   const exportar = async () => {
     try {
       const blob = await presupuestosApi.exportarCsv(p.id)
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob); a.download = `${p.name}-v${p.version}.csv`; a.click()
-      URL.revokeObjectURL(a.href)
+      downloadBlob(blob, `${p.name}-v${p.version}.csv`)
     } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
   }
   const clave = (m: string, tp: string) => `${m}|${tp}`
@@ -136,12 +134,12 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado }: { p: FichaP
     <div className="segupres-stack-2">
       <div className="segupres-caja">
         <div className="segupres-box-1">{t('pres.cierre_mensual')}</div>
-        {s.meses_por_cerrar.length === 0 && s.meses_cerrados.length === 0 && <div className="u-text3-sm">{t('pres.nada_que_cerrar')}</div>}
+        {s.meses_por_cerrar.length === 0 && s.meses_cerrados.length === 0 && <EmptyState compacto title={t('pres.nada_que_cerrar')} />}
         <div className="u-wrap-8">
           {s.meses_cerrados.map(m => (
             <span key={m} className="segupres-row-5">
               {m} · {t('pres.cerrado')}
-              {p.puedo_decidir_traspasos && <Button size="xs" variant="ghost" loading={ocupado === `reabrir-${m}`} onClick={() => accion(`reabrir-${m}`, () => presupuestosApi.reabrirMes(p.id, m))}>{t('pres.reabrir')}</Button>}
+              {p.puedo_decidir_traspasos && <Button size="sm" variant="ghost" loading={ocupado === `reabrir-${m}`} onClick={() => accion(`reabrir-${m}`, () => presupuestosApi.reabrirMes(p.id, m))}>{t('pres.reabrir')}</Button>}
             </span>
           ))}
           {p.puedo_gestionar && s.meses_por_cerrar.map(m => (
@@ -179,11 +177,10 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado }: { p: FichaP
           <Select suelto aria-label={t('pres.tipo')} value={tipo} onChange={e => setTipo(e.target.value)} className={`${CLASE_CAMPO} fodepa-campo--auto`} placeholder={t('pres.todos_los_tipos')}>
             {p.tipos.map(tp => <option key={tp} value={tp}>{t(`pres.tipo_${tp}`, tp)}</option>)}
           </Select>
-          <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={exportar}>CSV</Button>
+          <Button size="sm" variant="secondary" icon={<Download />} onClick={exportar}>CSV</Button>
         </div>
         {detalle.isLoading ? <Spinner /> : detalle.isError ? <div role="alert" className="u-danger">{extractErr(detalle.error, GENERIC_ERROR_FALLBACK)}</div>
-          : (detalle.data ?? []).length === 0 ? <div className="u-text3-sm">{t('pres.sin_apuntes')}</div>
-          : (
+          : (detalle.data ?? []).length === 0 ? <EmptyState compacto title={t('pres.sin_apuntes')} /> : (
             // Dos columnas (qué y quién debajo; importe a la derecha): caben a 390 px.
             <TablaSimple claseTabla="cabe segupres-box-6">
               <colgroup><col /><col className="segupres-box-7" /></colgroup>
@@ -247,7 +244,7 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
           </div>
         )}
         <div className="segupres-lista2">
-          {p.pedidos.length === 0 && <div className="u-text3-sm">{t('pres.sin_pedidos')}</div>}
+          {p.pedidos.length === 0 && <EmptyState compacto title={t('pres.sin_pedidos')} />}
           {p.pedidos.map(x => (
             <div key={x.id} className="segupres-row-8">
               <div className="segupres-box-11">
@@ -257,8 +254,8 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
               </div>
               <span className="segupres-cifra3">{dinero(x.estado === 'facturado' ? x.importe_facturado ?? x.importe : x.importe)}</span>
               {p.puedo_gestionar && x.estado === 'comprometido' && factura?.id !== x.id && <span className="segupres-row-9">
-                <Button size="xs" variant="secondary" onClick={() => setFactura({ id: x.id, fecha: new Date().toISOString().slice(0, 10), importe: String(x.importe) })}>{t('pres.facturado')}</Button>
-                <Button size="xs" variant="ghost" loading={ocupado === `anular-${x.id}`} onClick={() => hacer(`anular-${x.id}`, () => presupuestosApi.estadoDePedido(x.id, { estado: 'anulado' }))}>{t('pres.anular')}</Button>
+                <Button size="sm" variant="secondary" onClick={() => setFactura({ id: x.id, fecha: new Date().toISOString().slice(0, 10), importe: String(x.importe) })}>{t('pres.facturado')}</Button>
+                <Button size="sm" variant="ghost" loading={ocupado === `anular-${x.id}`} onClick={() => hacer(`anular-${x.id}`, () => presupuestosApi.estadoDePedido(x.id, { estado: 'anulado' }))}>{t('pres.anular')}</Button>
               </span>}
               {factura?.id === x.id && (
                 <div className="segupres-rejilla3">
@@ -295,7 +292,7 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
           </div>
         )}
         <div className="segupres-lista2">
-          {p.traspasos.length === 0 && <div className="u-text3-sm">{t('pres.sin_traspasos')}</div>}
+          {p.traspasos.length === 0 && <EmptyState compacto title={t('pres.sin_traspasos')} />}
           {p.traspasos.map(x => (
             <div key={x.id} className="segupres-row-8">
               <div className="segupres-box-11">
@@ -305,8 +302,8 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
               <span className="segupres-cifra3">{dinero(x.importe)}</span>
               {p.puedo_decidir_traspasos && x.estado === 'pendiente' && <span className="segupres-row-10">
                 <Input aria-label={`${t('pres.motivo_rechazo')} ${x.id}`} placeholder={t('pres.motivo_rechazo')} value={rechazo[x.id] ?? ''} onChange={e => setRechazo(v => ({ ...v, [x.id]: e.target.value }))} className="fodepa-campo--w160 fodepa-campo--compacto" />
-                <Button size="xs" variant="danger" disabled={!(rechazo[x.id] ?? '').trim()} loading={ocupado === `rech-${x.id}`} onClick={() => hacer(`rech-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, false, rechazo[x.id]))}>{t('pres.rechazar')}</Button>
-                <Button size="xs" loading={ocupado === `apr-${x.id}`} onClick={() => hacer(`apr-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, true))}>{t('pres.aprobar')}</Button>
+                <Button size="sm" variant="danger" disabled={!(rechazo[x.id] ?? '').trim()} loading={ocupado === `rech-${x.id}`} onClick={() => hacer(`rech-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, false, rechazo[x.id]))}>{t('pres.rechazar')}</Button>
+                <Button size="sm" loading={ocupado === `apr-${x.id}`} onClick={() => hacer(`apr-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, true))}>{t('pres.aprobar')}</Button>
               </span>}
             </div>
           ))}
@@ -339,7 +336,7 @@ export function CuadroDeControl({ year, onAbrir }: { year: number; onAbrir: (id:
           </span>
         ))}
       </div>
-      {filas.length === 0 && <div className="u-text3-sm">{t('pres.cuadro_vacio')}</div>}
+      {filas.length === 0 && <EmptyState compacto title={t('pres.cuadro_vacio')} />}
       {filas.map(f => (
         <Pulsable className="segupres-caja2 seguir-presupuesto-e10" key={f.id} onClick={() => onAbrir(f.id)} style={{ '--seguir-presupuesto-border-left': `4px solid ${SEMAFORO[f.semaforo]}` } as CSSProperties}>
           <span className="segupres-row-13">

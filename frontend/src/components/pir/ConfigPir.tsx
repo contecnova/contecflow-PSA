@@ -16,7 +16,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, ListChecks, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
-import { Button, Card, IconButton, Input, Modal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
+import { Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -106,14 +106,14 @@ function Plantillas() {
     <Card>
       <div className="u-row-center-8">
         <h3 className="pir-bloque__titulo"><ListChecks size={16} aria-hidden />{t('pir.cfg_plantillas')}</h3>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nueva')}>{t('pir.cfg_nueva_plantilla')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setEditando('nueva')}>{t('pir.cfg_nueva_plantilla')}</Button>
       </div>
       <p className="pir-apagado">{t('pir.cfg_plantillas_ayuda')}</p>
       <Tabla<PlantillaPir>
         etiqueta={t('pir.cfg_plantillas')}
         filas={data}
         cargando={isLoading}
-        vacio={{ icono: <ListChecks size={28} />, titulo: t('pir.cfg_sin_plantillas'), descripcion: t('pir.cfg_sin_plantillas_desc') }}
+        vacio={{ icono: <ListChecks />, titulo: t('pir.cfg_sin_plantillas'), descripcion: t('pir.cfg_sin_plantillas_desc') }}
         columnas={[
           { key: 'nombre', label: t('pir.cfg_nombre'), cabeceraDeFila: true },
           { key: 'ambito', label: t('pir.ambito'), render: (_v, p) => t(`pir.origen_${p.ambito}`) },
@@ -167,7 +167,7 @@ function EditorDePlantilla({ plantilla, onClose }: { plantilla: PlantillaPir | n
               onClick={() => set(k, items.filter((_x, j) => j !== i))}><X /></IconButton>
           </div>
         ))}
-        <div><Button size="sm" variant="ghost" icon={<Plus size={12} />} onClick={() => set(k, [...items, { clave: '', texto: '' }])}>{t('pir.cfg_anadir')}</Button></div>
+        <div><Button size="sm" variant="ghost" icon={<Plus />} onClick={() => set(k, [...items, { clave: '', texto: '' }])}>{t('pir.cfg_anadir')}</Button></div>
       </div>
     )
   }
@@ -196,10 +196,10 @@ function EditorDePlantilla({ plantilla, onClose }: { plantilla: PlantillaPir | n
         <div><Button size="sm" variant="secondary" loading={fabrica.isPending} onClick={() => fabrica.mutate()}>{t('pir.cfg_cargar_fabrica')}</Button></div>
         {listas('criterios', t('pir.criterios'))}
         {listas('preguntas', t('pir.preguntas'))}
-        <div className="pir-acciones-pie">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pir.cancelar')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.nombre?.trim()}>{t('pir.guardar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

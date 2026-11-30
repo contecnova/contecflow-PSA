@@ -20,7 +20,7 @@ import { apiWsUrl } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { CLIENT_API, useClientAuth, useErrorDelPortal, useLang } from '../../pages/portal-client/portalClientContext'
-import { Button, TextoConEnlaces } from '../ui'
+import { Button, TextoConEnlaces, Cargando } from '../ui'
 import { type AccionDeMensaje, AvisoDelEditor, CabeceraDeConversacion, EditorDeChat, Escribiendo, EstadoDeEntrega, FilaDeConversacion, FilaDeMensaje, ListaDeChats, PanelDeChat, PantallaDeChat, SeparadorDeDia, ZonaDeMensajes, agruparReacciones as agruparReaccionesDelChat, cambiaDeDia } from '../chat'
 import { POLL_ACTIVE_CHAT_MS, POLL_FAST_MS, POLL_FREQUENT_MS, WS_HEARTBEAT_MS } from '../../constants/timings'
 import type { PortalAjustesDelChat, PortalLlamada } from '../../services/api/tipos-alm'
@@ -249,7 +249,7 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
 
   const aceptados = useMemo(() => (ajustes?.allowed_extensions || []).join(','), [ajustes])
 
-  if (isLoading) return <div className="poadse-box-13">{t('common.loading')}</div>
+  if (isLoading) return <Cargando />
 
   return (
     <>
@@ -260,10 +260,10 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
             <div className="u-sm-700">{t(entrante.kind === 'video' ? 'governedconversations.videollamada_entrante' : 'governedconversations.llamada_entrante')}</div>
             <div className="u-text2-sm">{t('governedconversations.llamada_no_se_graba')}</div>
           </div>
-          <Button size="sm" icon={entrante.kind === 'video' ? <Video size={13} /> : <Phone size={13} />} loading={aceptar.isPending} onClick={() => aceptar.mutate(entrante)}>
+          <Button size="sm" icon={entrante.kind === 'video' ? <Video /> : <Phone />} loading={aceptar.isPending} onClick={() => aceptar.mutate(entrante)}>
             {t('governedconversations.aceptar')}
           </Button>
-          <Button size="sm" variant="danger" icon={<PhoneOff size={13} />} loading={rechazar.isPending} onClick={() => rechazar.mutate(entrante)}>
+          <Button size="sm" variant="danger" icon={<PhoneOff />} loading={rechazar.isPending} onClick={() => rechazar.mutate(entrante)}>
             {t('governedconversations.rechazar')}
           </Button>
         </div>
@@ -276,7 +276,7 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
           <ListaDeChats buscar={{ valor: filtro, onCambiar: setFiltro, etiqueta: t('governedconversations.buscar') }}>
             {conversaciones.filter(c => !filtro || (c.title || '').toLowerCase().includes(filtro.toLowerCase())).map(c => (
               <FilaDeConversacion key={c.id} titulo={c.title || ''} activa={activa === c.id} onClick={() => setActiva(c.id)}
-                icono={<MessageSquare size={13} aria-hidden="true" />} />
+                icono={<MessageSquare size={14} aria-hidden="true" />} />
             ))}
           </ListaDeChats>
           <PanelDeChat etiqueta={conversacion?.title || t('governedconversations.mensajes')}>
@@ -294,10 +294,10 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
                 const autor = m.author_name || (mio ? t('pas_you') : t('dashboard_team'))
                 const soloAdjunto = m.type === 'file' && (m.attachments || []).some(a => a.name === m.body)
                 const acciones: AccionDeMensaje[] = [
-                  { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={13} aria-hidden="true" />, onClick: () => { setEditando(null); setRespondiendo(m) } },
+                  { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={14} aria-hidden="true" />, onClick: () => { setEditando(null); setRespondiendo(m) } },
                   ...(mio && (m.type === 'text' || m.type === 'file') ? [
-                    { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={13} aria-hidden="true" />, onClick: () => { setRespondiendo(null); setEditando(m); setBorrador(m.body || '') } },
-                    { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={13} aria-hidden="true" />, onClick: () => { void pedirBorrado(m) }, peligro: true },
+                    { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={14} aria-hidden="true" />, onClick: () => { setRespondiendo(null); setEditando(m); setBorrador(m.body || '') } },
+                    { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={14} aria-hidden="true" />, onClick: () => { void pedirBorrado(m) }, peligro: true },
                   ] : []),
                 ]
                 return (
@@ -370,7 +370,8 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
         </PantallaDeChat>
       )}
       {llamada && (
-        <LlamadaDelPortal llamada={llamada} titulo={conversacion?.title || t('governedconversations.llamada')} onColgar={colgar} t={t} />
+        <LlamadaDelPortal llamada={llamada} titulo={conversacion?.title || t('governedconversations.llamada')} onColgar={colgar} t={t}
+          grabacion={{ http: CLIENT_API, canal: 'colaboracion', lado: 'cliente' }} />
       )}
     </>
   )

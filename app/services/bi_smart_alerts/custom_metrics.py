@@ -27,7 +27,8 @@ def create_custom_metric(
     label = str(payload.get("label", "")).strip()
     if not label:
         raise ValueError("label_required")
-    operand_a = str(payload.get("operand_a", "")).strip()
+    from app.services.bi_smart_alerts.catalogo import normalizar
+    operand_a = normalizar(payload.get("operand_a", ""))
     if operand_a not in SUPPORTED_METRICS:
         raise ValueError("invalid_operand_a")
     operator = str(payload.get("operator", "+"))
@@ -35,6 +36,8 @@ def create_custom_metric(
         raise ValueError("invalid_operator")
     b_type = str(payload.get("operand_b_type", "constant"))
     operand_b = payload.get("operand_b", "0")
+    if b_type == "metric":
+        operand_b = normalizar(operand_b)
     if b_type == "metric" and str(operand_b) not in SUPPORTED_METRICS:
         raise ValueError("invalid_operand_b_metric")
 

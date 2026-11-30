@@ -53,9 +53,9 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
   return (
     <div className="plan-stack">
       <div className="plan-kpis">
-        <KpiCard icon={<Scale size={16} />} label={t('planificador.sobrecarga_antes')} value={`${prop.overallocated_hours_before} h`}
+        <KpiCard icon={<Scale />} label={t('planificador.sobrecarga_antes')} value={`${prop.overallocated_hours_before} h`}
           sub={t('planificador.dias_persona', { n: prop.overallocations_before.length })} danger={prop.overallocations_before.length > 0} />
-        <KpiCard icon={<Scale size={16} />} label={t('planificador.sobrecarga_despues')} value={`${prop.overallocated_hours_after} h`}
+        <KpiCard icon={<Scale />} label={t('planificador.sobrecarga_despues')} value={`${prop.overallocated_hours_after} h`}
           sub={t('planificador.dias_persona', { n: prop.overallocations_after.length })} warning={prop.overallocations_after.length > 0} />
         <KpiCard label={t('planificador.movimientos')} value={prop.moves.length}
           sub={prop.skipped_without_estimate ? t('planificador.sin_estimacion', { n: prop.skipped_without_estimate }) : undefined} />
@@ -64,7 +64,7 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
         <EmptyState title={prop.overallocations_before.length ? t('planificador.nivelacion_sin_margen') : t('planificador.nivelacion_sin_sobrecarga')}
           description={t('planificador.nivelacion_ayuda')} />
       ) : (
-        <div className="plan-card plan-stack">
+        <div className="ds-card plan-card">
           <div className="plan-tabla-scroll">
             <TablaSimple claseTabla="plan-tabla">
               <thead>
@@ -97,7 +97,7 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
         </div>
       )}
       {prop.overallocations_after.length > 0 && (
-        <div className="plan-card">
+        <div className="ds-card plan-card">
           <h3 className="plan-card__titulo">{t('planificador.sobrecarga_que_queda')}</h3>
           <ul className="plan-lista">
             {prop.overallocations_after.slice(0, 50).map(o => (

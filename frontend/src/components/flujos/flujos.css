@@ -1,27 +1,45 @@
 /* Diseñadores de flujos (compartido). El color de cada nodo llega en --flujo-color. */
-.flujo-lienzo { position: relative; height: 100%; min-height: 460px; background: var(--surface-2); border: 1px solid var(--surface-4); border-radius: 12px; overflow: hidden; }
+.flujo-lienzo { position: relative; height: 100%; min-height: 460px; background: var(--surface-2); border: 1px solid var(--surface-4); border-radius: var(--radius-lg); overflow: hidden; }
 .flujo-nodo {
-  background: var(--surface-2); border: 2px solid var(--flujo-color, var(--accent)); border-radius: var(--radius-md, 10px);
-  padding: 8px 12px; min-width: 150px; max-width: 230px; color: var(--text-1); font-size: var(--text-sm); cursor: grab;
-  box-shadow: var(--shadow-sm);
+  display: block;
+  border-color: var(--flujo-color, var(--accent));
+  min-width: 150px;
+  max-width: 230px;
+  color: var(--text-1);
+  font-size: var(--text-sm);
+  cursor: grab;
 }
 .flujo-nodo--seleccionado { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .flujo-nodo--error { border-color: var(--danger); }
-.flujo-nodo-tipo { display: flex; align-items: center; gap: 6px; font-size: var(--text-3xs); font-weight: 700; color: var(--flujo-color, var(--accent));letter-spacing: 0.05em; }
+.flujo-nodo-tipo { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-3xs); font-weight: 700; color: var(--flujo-color, var(--accent));letter-spacing: 0.05em; }
 .flujo-nodo-nombre { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.flujo-nodo-error { color: var(--danger); font-size: var(--text-xs); margin-top: 2px; }
+.flujo-nodo-error { color: var(--danger); font-size: var(--text-xs); margin-top: var(--space-0-5); }
 .flujo-asa { background: var(--flujo-color, var(--accent)) !important; width: 9px !important; height: 9px !important; }
+/* Varias salidas: el reparto vertical lo calcula LienzoDeFlujo (--flujo-asa-top); sin él, el centrado de React Flow. */
+.react-flow__handle.flujo-asa { top: var(--flujo-asa-top, 50%); }
 .flujo-asa-etiqueta { position: absolute; left: 12px; top: -7px; font-size: var(--text-2xs); color: var(--text-2); white-space: nowrap; pointer-events: none; }
 
-.flujo-editor { display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 12px; min-height: 560px; }
-.flujo-paleta, .flujo-propiedades { background: var(--surface-2); border: 1px solid var(--surface-4); border-radius: 12px; padding: 12px; overflow-y: auto; }
+.flujo-editor { display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: var(--space-3); min-height: 560px; }
+.flujo-paleta, .flujo-propiedades { display: block; overflow-y: auto; }
 .flujo-paleta button {
-  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 8px 10px; border-radius: 8px;
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; margin-bottom: var(--space-1-5); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
   border: 1px solid var(--surface-4); border-left: 4px solid var(--flujo-color, var(--accent)); background: var(--surface-1);
   color: var(--text-1); font: inherit; font-size: var(--text-sm); cursor: pointer; text-align: left;
 }
 .flujo-paleta button:hover, .flujo-paleta button:focus-visible { border-color: var(--accent); outline: none; }
-.flujo-aviso { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: calc(var(--z-content) + 4); background: var(--surface-1); border: 1px solid var(--danger);
-  border-radius: 8px; padding: 8px 12px; font-size: var(--text-sm); max-height: 30%; overflow-y: auto; }
+.flujo-aviso {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: calc(var(--z-content) + 4);
+  background: var(--surface-1);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  max-height: 30%;
+  overflow-y: auto;
+}
 .flujo-aviso li { color: var(--danger); }
 @media (width <= 960px) { .flujo-editor { grid-template-columns: 1fr; } }

@@ -36,7 +36,7 @@ export default function SimuladorDeFlujo({ def }: { def: DefinicionDeFlujo }) {
     <div className="dem-editor">
       <p className="plan-muted">{t('demanda.cfg_simulador_ayuda')}</p>
       {def.fields.length > 0 && (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.cfg_datos_prueba')}</div>
           <div className="dem-rejilla">
             {def.fields.map(c => c.type === 'select' ? (
@@ -53,7 +53,7 @@ export default function SimuladorDeFlujo({ def }: { def: DefinicionDeFlujo }) {
         </div>
       )}
       {def.phases.length > 0 && (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.cfg_decision_por_fase')}</div>
           <div className="dem-rejilla">
             {def.phases.filter(f => f.kind !== 'gate').map(f => (
@@ -63,9 +63,9 @@ export default function SimuladorDeFlujo({ def }: { def: DefinicionDeFlujo }) {
           </div>
         </div>
       )}
-      <div className="dem-acciones"><Button icon={<Play size={13} />} loading={simular.isPending} onClick={() => simular.mutate()}>{t('demanda.cfg_simular')}</Button></div>
+      <div className="dem-acciones"><Button icon={<Play />} loading={simular.isPending} onClick={() => simular.mutate()}>{t('demanda.cfg_simular')}</Button></div>
       {res && (
-        <div className="dem-bloque">
+        <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.cfg_recorrido')}</div>
           {res.errors.length > 0 && <ul className="dem-errores">{res.errors.map((e, i) => <li key={i}><span className="u-mono dem-mono">{e.path}</span> — {etiquetaDe(t, 'err', e.code)}</li>)}</ul>}
           {res.path.map((p, i) => (

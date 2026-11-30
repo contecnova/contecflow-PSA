@@ -7,11 +7,6 @@
   align-items: flex-end;
 }
 
-.agd-loading {
-  text-align: center;
-  padding: var(--space-8);
-}
-
 .agd-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));

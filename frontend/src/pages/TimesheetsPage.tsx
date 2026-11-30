@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import { timesheetsApi, imputationsApi } from '../services/api'
 import type { FiltroDeTimesheets, FiltroDeTimesheetsDelEquipo } from '../services/api'
 import type { EstadoDeTimesheet, LineaDeTimesheet, Timesheet } from '../services/api/tipos-personas'
-import { Buscador, Button, IconButton, Modal, Spinner, EmptyState, Tabs, SortableTH, ariaSort, Select, TablaSimple, Textarea, Input } from '../components/ui'
+import { Buscador, Button, IconButton, Modal, PieDeModal, Spinner, EmptyState, Tabs, SortableTH, ariaSort, Select, TablaSimple, Textarea, Input, Aviso } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Clock, Hourglass, ClipboardList, Search, CircleCheck, Users, Pencil, Trash2, Check, X, MessageSquare } from 'lucide-react'
@@ -90,9 +90,9 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
   }, {} as Record<string, TimesheetLine[]>)
 
   return (
-    <Modal open title={t('timesheets.modal_semana', { semana: weekStart })} onClose={onClose} width={660}>
+    <Modal open title={t('timesheets.modal_semana', { semana: weekStart })} onClose={onClose}>
       {isLoading ? <Spinner /> : lines.length === 0 ? (
-        <EmptyState icon={<Clock size={28} />} title={t('timesheets.sin_imputaciones')} description={t('timesheets.sin_lineas_semana')} />
+        <EmptyState icon={<Clock />} title={t('timesheets.sin_imputaciones')} description={t('timesheets.sin_lineas_semana')} />
       ) : (
         <div className="u-stack-12">
           {(Object.entries(byDay) as Array<[string, TimesheetLine[]]>).sort().map(([day, dayLines]) => (
@@ -113,7 +113,7 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
                         onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
                         placeholder={t('timesheets.descripcion_del_trabajo')}
                         aria-label={t('timesheets.descripcion_del_trabajo')} inputClassName="ts-line-input--desc" />
-                      <Button size="sm" icon={<Check size={14} />} onClick={() => updateLine({ id: l.id, data: { hours: editForm.hours, description: editForm.description } })}
+                      <Button size="sm" icon={<Check />} onClick={() => updateLine({ id: l.id, data: { hours: editForm.hours, description: editForm.description } })}
                         loading={updating} disabled={updating || editForm.hours <= 0}>
                         {t('timesheets.guardar')}
                       </Button>
@@ -136,11 +136,11 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
                           <>
                             <IconButton variante="caja" ariaLabel={t('timesheets.editar_linea')}
                               onClick={() => { setEditingId(l.id); setEditForm({ hours: l.hours, description: l.description || '' }) }}>
-                              <Pencil size={14} />
+                              <Pencil />
                             </IconButton>
                             <IconButton variante="caja" tono="peligro" ariaLabel={t('timesheets.eliminar_linea')}
                               onClick={() => { openConfirmGlobal({ message: t('timesheets.confirmar_eliminar'), onConfirm: () => deleteLine(l.id), danger: true }) }}>
-                              <Trash2 size={14} />
+                              <Trash2 />
                             </IconButton>
                           </>
                         )}
@@ -173,7 +173,7 @@ function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('timesheets.modal_revisar', { persona: timesheet.user_name ?? '', semana: timesheet.week_start })} onClose={onClose} width={480}>
+    <Modal open title={t('timesheets.modal_revisar', { persona: timesheet.user_name ?? '', semana: timesheet.week_start })} onClose={onClose} size="sm">
       <div className="u-mb-16">
         <div className="ts-review-kpis">
           {[
@@ -189,11 +189,11 @@ function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose
         </div>
         <Textarea label={t('timesheets.notas_opcional')} id={`${idCampo}-notas`} value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder={t('timesheets.notas_de_revision')} />
       </div>
-      <div className="u-actions-10">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('timesheets.cancelar')}</Button>
-        <Button variant="danger" onClick={() => review({ approved: false })} icon={<X size={14} />} loading={isPending} disabled={isPending}>{t('timesheets.rechazar')}</Button>
-        <Button onClick={() => review({ approved: true })} icon={<Check size={14} />} loading={isPending} disabled={isPending}>{t('timesheets.approve')}</Button>
-      </div>
+        <Button variant="danger" onClick={() => review({ approved: false })} icon={<X />} loading={isPending} disabled={isPending}>{t('timesheets.rechazar')}</Button>
+        <Button onClick={() => review({ approved: true })} icon={<Check />} loading={isPending} disabled={isPending}>{t('timesheets.approve')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -314,7 +314,7 @@ export default function TimesheetsPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<Clock size={18} />} title={t('timesheets.title')} subtitle={t('timesheets.subtitle')} showListExport={true} exportTargetSelector='[data-export-table="timesheets-list"]' exportFilePrefix="timesheets" />
+      <PageHeader icon={<Clock />} title={t('timesheets.title')} subtitle={t('timesheets.subtitle')} showListExport={true} exportTargetSelector='[data-export-table="timesheets-list"]' exportFilePrefix="timesheets" />
 
       <Tabs
         items={tabs}
@@ -326,7 +326,7 @@ export default function TimesheetsPage() {
       {tab === 'mine' && (
         <div>
           {loadingMine ? <Spinner /> : mySheets.length === 0 ? (
-            <EmptyState icon={<ClipboardList size={28} />} title={t('timesheets.no_timesheets')} description={t('timesheets.vacio_mios')} />
+            <EmptyState icon={<ClipboardList />} title={t('timesheets.no_timesheets')} description={t('timesheets.vacio_mios')} />
           ) : (
             <div data-export-table="timesheets-list" className="u-stack-10">
               <div className="ds-toolbar ts-toolbar">
@@ -338,14 +338,14 @@ export default function TimesheetsPage() {
                 <span className="u-text3" aria-hidden="true">—</span>
                 <DateInput value={mineTo} onChange={e => setMineTo(e.target.value)} aria-label={t('timesheets.semana_hasta')} className="ds-input" />
                 {(mineStatusFilter || mineFrom || mineTo) && (
-                  <Button variant="ghost" size="md" onClick={() => { setMineStatusFilter(''); setMineFrom(''); setMineTo('') }}>{t('timesheets.limpiar')}</Button>
+                  <Button variant="ghost" onClick={() => { setMineStatusFilter(''); setMineFrom(''); setMineTo('') }}>{t('timesheets.limpiar')}</Button>
                 )}
                 <span className="ts-count">{filteredMine.length} / {mySheets.length}</span>
               </div>
               {filteredMine.length === 0 ? (
-                <EmptyState icon={<Search size={28} />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_mios')} />
+                <EmptyState icon={<Search />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_mios')} />
               ) : filteredMine.map(ts => (
-                <div key={ts.week_start} className={`ts-sheet ${SHEET_BORDER[ts.status] ?? ''}`}>
+                <div key={ts.week_start} className={`ds-card ts-sheet ${SHEET_BORDER[ts.status] ?? ''}`}>
                   <div className="u-flex1">
                     <div className="ts-sheet-title">
                       {t('timesheets.semana_rango', { desde: fmtDate(ts.week_start), hasta: fmtDate(ts.week_end) })}
@@ -356,9 +356,7 @@ export default function TimesheetsPage() {
                       {(ts.total_cost ?? 0) > 0 && <span>{t('timesheets.coste')}: <span className="ts-strong">{fmtCurrency(ts.total_cost)}</span></span>}
                     </div>
                     {ts.review_notes && ts.status === 'rejected' && (
-                      <div className="ts-reject-note">
-                        <MessageSquare size={14} aria-hidden="true" /> {ts.review_notes}
-                      </div>
+                      <Aviso tono="peligro" icono={<MessageSquare size={14} aria-hidden="true" />}>{ts.review_notes}</Aviso>
                     )}
                   </div>
                   <StatusBadge status={ts.status} />
@@ -378,7 +376,7 @@ export default function TimesheetsPage() {
       {tab === 'pending' && (
         <div>
           {loadingPending ? <Spinner /> : pendingTotal === 0 && !pendingFiltered ? (
-            <EmptyState icon={<CircleCheck size={28} />} title={t('timesheets.sin_pendientes')} description={t('timesheets.vacio_pendientes')} />
+            <EmptyState icon={<CircleCheck />} title={t('timesheets.sin_pendientes')} description={t('timesheets.vacio_pendientes')} />
           ) : (
             <div className="u-stack-10">
               <div className="ds-toolbar ts-toolbar">
@@ -387,12 +385,12 @@ export default function TimesheetsPage() {
                 <span className="u-text3" aria-hidden="true">—</span>
                 <DateInput value={pendingTo} onChange={e => { setPendingTo(e.target.value); setPendingPage(1) }} aria-label={t('timesheets.pendientes_hasta')} className="ds-input" />
                 {(pendingSearch || pendingFrom || pendingTo) && (
-                  <Button variant="ghost" size="md" onClick={() => { setPendingSearch(''); setPendingFrom(''); setPendingTo(''); setPendingPage(1) }}>{t('timesheets.limpiar')}</Button>
+                  <Button variant="ghost" onClick={() => { setPendingSearch(''); setPendingFrom(''); setPendingTo(''); setPendingPage(1) }}>{t('timesheets.limpiar')}</Button>
                 )}
                 <span className="ts-count" role="status">{t('timesheets.n_registros', { n: pendingTotal })}</span>
               </div>
               {pending.length === 0 ? (
-                <EmptyState icon={<Search size={28} />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_pendientes')} />
+                <EmptyState icon={<Search />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_pendientes')} />
               ) : (
                 <div className="ds-card ds-card--plano ts-table-wrap">
                   <TablaSimple claseTabla="ts-table">
@@ -431,7 +429,7 @@ export default function TimesheetsPage() {
       {tab === 'team' && (
         <div>
           {loadingTeam ? <Spinner /> : teamTotal === 0 && !teamFiltered ? (
-            <EmptyState icon={<Users size={28} />} title={t('timesheets.sin_timesheets_de_equipo')} description={t('timesheets.vacio_equipo')} />
+            <EmptyState icon={<Users />} title={t('timesheets.sin_timesheets_de_equipo')} description={t('timesheets.vacio_equipo')} />
           ) : (
             <div className="u-stack-10">
               <div className="ds-toolbar ts-toolbar">
@@ -444,12 +442,12 @@ export default function TimesheetsPage() {
                 <span className="u-text3" aria-hidden="true">—</span>
                 <DateInput value={teamTo} onChange={e => { setTeamTo(e.target.value); setTeamPage(1) }} aria-label={t('timesheets.equipo_hasta')} className="ds-input" />
                 {(teamSearch || teamStatusFilter || teamFrom || teamTo) && (
-                  <Button variant="ghost" size="md" onClick={() => { setTeamSearch(''); setTeamStatusFilter(''); setTeamFrom(''); setTeamTo(''); setTeamPage(1) }}>{t('timesheets.limpiar')}</Button>
+                  <Button variant="ghost" onClick={() => { setTeamSearch(''); setTeamStatusFilter(''); setTeamFrom(''); setTeamTo(''); setTeamPage(1) }}>{t('timesheets.limpiar')}</Button>
                 )}
                 <span className="ts-count" role="status">{t('timesheets.n_registros', { n: teamTotal })}</span>
               </div>
               {teamSheets.length === 0 ? (
-                <EmptyState icon={<Search size={28} />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_equipo')} />
+                <EmptyState icon={<Search />} title={t('timesheets.sin_resultados')} description={t('timesheets.sin_coincidencias_equipo')} />
               ) : (
                 <div className="ds-card ds-card--plano ts-table-wrap">
                   <TablaSimple claseTabla="ts-table">

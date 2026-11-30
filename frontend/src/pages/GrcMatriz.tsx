@@ -77,8 +77,8 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
         <div className="u-row-8">
           <Buscador value={filtro} onChange={setFiltro} placeholder={t('pagina_grc.filtrar_modulos')}
             aria-label={t('pagina_grc.filtrar_modulos_2')} inputClassName="grc-page-e3" />
-          <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={() => refetch()}>{t('grc.refresh')}</Button>
-          <Button size="sm" variant="secondary" icon={<RotateCcw size={14} />} loading={resetting}
+          <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetch()}>{t('grc.refresh')}</Button>
+          <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={resetting}
             onClick={() => { openConfirmGlobal({ message: t('grc.reset_confirm'), onConfirm: () => resetMatrix(), danger: true }) }}>
             {resetting ? t('grc.resetting') : t('grc.reset_to_default')}
           </Button>
@@ -129,8 +129,8 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
                       >
                         <span className={`grc-label-2 ${isSaving ? 'grcpage-sx6' : 'grcpage-sx7'}`}>
                           {isSaving ? <Loader2 size={14} className="grc-girando" aria-hidden />
-                            : allowed ? <Check size={15} className="grc-permitido" aria-label={t('grc.allowed')} />
-                            : <X size={15} className="grc-denegado" aria-label={t('grc.denied')} />}
+                            : allowed ? <Check size={16} className="grc-permitido" aria-label={t('grc.allowed')} />
+                            : <X size={16} className="grc-denegado" aria-label={t('grc.denied')} />}
                         </span>
                       </td>
                     );

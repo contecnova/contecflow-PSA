@@ -9,11 +9,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ShieldCheck } from 'lucide-react'
-import { Button, Input, Section, Spinner, StatusBadge, Tabla, type ColumnaTabla } from '../../components/ui'
+import { Button, Input, Section, Spinner, StatusBadge, Tabla, type ColumnaTabla, EmptyState } from '../../components/ui'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { downloadBlob, extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import {
   seguridadApi, type Campana, type DecisionDeAcceso, type ElementoDeRevision,
 } from '../../services/api/seguridadDeCuentas'
@@ -73,12 +73,7 @@ function TablaDeElementos({ campana, filas, cargando, abierta, alTerminar }: {
 }
 
 function descargar(nombre: string, datos: Blob) {
-  const url = URL.createObjectURL(datos)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(datos, nombre)
 }
 
 /** Campañas (administración). */
@@ -128,8 +123,8 @@ export function Campanas() {
         <div className="segc-acciones">
           <Button size="sm" variant="secondary" onClick={() => setAbierta(c)}>{t('seguridad_cuentas.a_ver')}</Button>
           {c.status === 'open' && <Button size="sm" variant="secondary" onClick={() => cerrar(c)}>{t('seguridad_cuentas.a_cerrar_campana')}</Button>}
-          <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => exportar(c, 'csv')}>CSV</Button>
-          <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => exportar(c, 'json')}>JSON</Button>
+          <Button size="sm" variant="ghost" icon={<Download />} onClick={() => exportar(c, 'csv')}>CSV</Button>
+          <Button size="sm" variant="ghost" icon={<Download />} onClick={() => exportar(c, 'json')}>JSON</Button>
         </div>
       ) },
   ]
@@ -163,7 +158,7 @@ export default function RecertificacionSection() {
     <SeccionDeAjustes icon={<ShieldCheck size={18} />} title={t('seguridad_cuentas.mis_revisiones')}
       description={t('seguridad_cuentas.mis_revisiones_d')}>
       {q.isLoading && <Spinner label={t('seguridad_cuentas.cargando')} />}
-      {!q.isLoading && (q.data ?? []).length === 0 && <p className="segc-tenue">{t('seguridad_cuentas.sin_revisiones')}</p>}
+      {!q.isLoading && (q.data ?? []).length === 0 && <EmptyState compacto title={t('seguridad_cuentas.sin_revisiones')} />}
       {(q.data ?? []).map(g => (
         <Section key={g.campaign.id} title={g.campaign.name}
           subtitle={g.campaign.due_at ? t('seguridad_cuentas.vence_el', { fecha: fmtDate(g.campaign.due_at) }) : undefined}>

@@ -28,12 +28,12 @@ interface SprintItem { id: string | number; start_date?: string; end_date?: stri
 
 /** Tipos de evento: color (token), icono y clave i18n de la etiqueta. */
 const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'contract' | 'license', { color: string; icon: ReactNode; labelKey: string }> = {
-  task:      { color: 'var(--success)', icon: <ListChecks size={11} />, labelKey: 'calendar.type_task' },
-  milestone: { color: 'var(--accent)', icon: <Flag size={11} />, labelKey: 'calendar.type_milestone' },
-  sprint:    { color: 'var(--purple)', icon: <RefreshCw size={11} />, labelKey: 'calendar.type_sprint' },
-  absence:   { color: 'var(--warning)', icon: <Palmtree size={11} />, labelKey: 'calendar.type_absence' },
-  contract:  { color: 'var(--danger)', icon: <FileText size={11} />, labelKey: 'calendar.type_contract' },
-  license:   { color: 'var(--warning)', icon: <KeyRound size={11} />, labelKey: 'calendar.type_license' },
+  task:      { color: 'var(--success)', icon: <ListChecks size={12} />, labelKey: 'calendar.type_task' },
+  milestone: { color: 'var(--accent)', icon: <Flag size={12} />, labelKey: 'calendar.type_milestone' },
+  sprint:    { color: 'var(--purple)', icon: <RefreshCw size={12} />, labelKey: 'calendar.type_sprint' },
+  absence:   { color: 'var(--warning)', icon: <Palmtree size={12} />, labelKey: 'calendar.type_absence' },
+  contract:  { color: 'var(--danger)', icon: <FileText size={12} />, labelKey: 'calendar.type_contract' },
+  license:   { color: 'var(--warning)', icon: <KeyRound size={12} />, labelKey: 'calendar.type_license' },
 }
 type EventType = keyof typeof EVENT_TYPES
 
@@ -155,7 +155,7 @@ export default function CalendarPage(): JSX.Element {
 
   return (
     <PageShell>
-      <PageHeader icon={<Calendar size={18} />} title={t('nav.calendar')} subtitle={t('calendar.subtitle')} showListExport={false} />
+      <PageHeader icon={<Calendar />} title={t('nav.calendar')} subtitle={t('calendar.subtitle')} showListExport={false} />
 
       {errorDeCarga && <EstadoDeError error={errorDeCarga.e} onReintentar={() => { void errorDeCarga.r() }} />}
 
@@ -208,7 +208,7 @@ export default function CalendarPage(): JSX.Element {
           const isToday = isCurrentMonth && day === today
           const dayEvents = eventsByDay[day] || []
           return (
-            <div key={day} className={`cal-day${isToday ? ' cal-day--today' : ''}`} aria-current={isToday ? 'date' : undefined}>
+            <div key={day} className={`ds-card ds-card--compacto cal-day${isToday ? ' cal-day--today' : ''}`} aria-current={isToday ? 'date' : undefined}>
               <div className="cal-day__num">{day}</div>
               <div className="cal-day__events">
                 {dayEvents.slice(0, 3).map((e) => {

@@ -251,7 +251,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         ])}
         actions={
           showProjectSwitcher ? (
-            <PortalButton variant="secondary" size="sm" icon={<FolderOpen size={13} />}
+            <PortalButton variant="secondary" size="sm" icon={<FolderOpen />}
               onClick={() => { setSelectedProjectId(null); proyectoGuardado.borrar() }}>
               {traducir('portaldashboard.cambiar_proyecto')}
             </PortalButton>
@@ -290,7 +290,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
             {actionItems.map((it, i) => {
               const Icon = it.icon
               return (
-                <Pulsable key={i} onClick={() => go(it.target)} className="portdash-row-3">
+                <Pulsable key={i} onClick={() => go(it.target)} className="ds-card ds-card--inset portdash-row-3">
                   <div className={`portdash-row-13 ${it.tone === 'warning' ? 'portal-dashboard-m2' : 'portal-dashboard-m3'}`}><Icon size={15} /></div>
                   <div className="u-flex1-min0">
                     <div className="u-sm-700">
@@ -400,7 +400,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
 
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.proximos_hitos')} hint={t('pdash_next60', { n: horizonteHitos })}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('roadmap')} icon={<ArrowRight size={13} />}>{t('nav_roadmap')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('roadmap')} icon={<ArrowRight />}>{t('nav_roadmap')}</PortalButton>}>
             {upcomingMilestones.length === 0 ? (
               <PortalEmpty icon={CalendarDays} title={traducir('portaldashboard.no_hay_hitos_previstos_a_corto_plazo')} />
             ) : (
@@ -434,7 +434,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.calidad_de_entrega')}
             hint={t('pdash_quality_hint')}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('uat')} icon={<ArrowRight size={13} />}>{t('nav_uat')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('uat')} icon={<ArrowRight />}>{t('nav_uat')}</PortalButton>}>
             <div className="portdash-row-5">
               <PortalDonut
                 size={120} stroke={14}
@@ -459,7 +459,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
 
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.estado_de_entregables')} hint={tf('pdash_deliverables_total', { n: delTotal })}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('roadmap')} icon={<ArrowRight size={13} />}>{traducir('portaldashboard.ver_roadmap')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('roadmap')} icon={<ArrowRight />}>{traducir('portaldashboard.ver_roadmap')}</PortalButton>}>
             {delTotal === 0 ? (
               <PortalEmpty icon={CheckCircle2} title={traducir('portaldashboard.todavia_no_se_han_definido_entregables')} />
             ) : (
@@ -478,7 +478,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       <div className="portdash-grid-8 portal-dashboard-e1" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.service_desk_sla')} hint={t('pdash_sd_hint')}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('support')} icon={<ArrowRight size={13} />}>{traducir('search_page.tickets')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('support')} icon={<ArrowRight />}>{traducir('search_page.tickets')}</PortalButton>}>
             <div className="portdash-grid-4">
               <PortalBars items={[
                 { label: t('pdash_p1'), value: ticketsByPriority.p1_critical, color: 'var(--danger)' },
@@ -533,7 +533,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
 
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.solicitudes_de_cambio_fr')} hint={t('pdash_frs_hint')}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('requests')} icon={<ArrowRight size={13} />}>{traducir('portaldashboard.ver_todas')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('requests')} icon={<ArrowRight />}>{traducir('portaldashboard.ver_todas')}</PortalButton>}>
             <div className="portdash-row-5">
               <PortalDonut
                 size={110} stroke={12}
@@ -563,7 +563,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       <div className="portdash-grid-8 portal-dashboard-e1" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.facturacion')} hint={tf('pdash_invoices_hint', { n: invoices.length, currency })}
-            action={<PortalButton variant="ghost" size="sm" onClick={() => go('invoices')} icon={<ArrowRight size={13} />}>{traducir('portaldashboard.ver_facturas')}</PortalButton>}>
+            action={<PortalButton variant="ghost" size="sm" onClick={() => go('invoices')} icon={<ArrowRight />}>{traducir('portaldashboard.ver_facturas')}</PortalButton>}>
             <div className="portdash-row-4">
               <PortalDonut
                 size={120} stroke={14}
@@ -595,7 +595,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
               <div className="u-stack-10">
                 {milestones.filter(m => m.billing_pct).slice(0, 5).map(m => (
                   <div key={m.id} className="u-row-center-10">
-                    <div className={`portdash-row-15 ${m.is_completed ? 'portal-dashboard-m7' : 'portal-dashboard-m8'}`}>{m.is_completed ? <CheckCircle2 size={14} /> : <Pin size={13} />}</div>
+                    <div className={`portdash-row-15 ${m.is_completed ? 'portal-dashboard-m7' : 'portal-dashboard-m8'}`}>{m.is_completed ? <CheckCircle2 size={14} /> : <Pin size={14} />}</div>
                     <div className="u-flex1-min0">
                       <div className="u-sm-700">{m.name}</div>
                       <div className="u-text3-xs">{fmtDate(m.due_date)}</div>

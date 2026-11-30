@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { settingsApi, advancedConfigApi, type DepartmentOut, type CustomRole, type ModuleOption } from '../../services/settingsApi'
+import { settingsApi, advancedConfigApi, type DepartmentOut, type CustomRole, type ModuleOption } from '../../services/api/settings'
 import { useAuth } from '../../context/AuthContext'
 import { usersApi, organizationsApi, esFichaCompleta, type UserCreatePayload, type UserUpdatePayload } from '../../services/api'
 import type { Organizacion } from '../../services/api/tipos-plataforma'
@@ -17,7 +17,7 @@ import {
   Checkbox,
   GrupoDeOpciones,
   Input,
-  Modal,
+  Modal, PieDeModal,
   Pulsable,
   Select,
   Spinner,
@@ -135,7 +135,7 @@ export function UsersSection() {
             {t('settings_sections.limpiar_filtros')}
           </Button>
         )}
-        {esAdmin && <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('settings.nuevo_usuario')}</Button>}
+        {esAdmin && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('settings.nuevo_usuario')}</Button>}
       </div>
       {isLoading ? <Spinner /> : (
         <div className="u-stack-8">
@@ -146,7 +146,7 @@ export function UsersSection() {
             const primaryOrgId = u.organization_id || ''
             const principal = ` (${t('settings_sections.principal')})`
             return (
-            <div key={u.id} className={`set-item${u.is_active ? '' : ' set-item--inactive'}`} style={{ '--set-color': roleColor } as CSSProperties}>
+            <div key={u.id} className={`ds-card ds-card--compacto set-item${u.is_active ? '' : ' set-item--inactive'}`} style={{ '--set-color': roleColor } as CSSProperties}>
               <div className="set-avatar" aria-hidden="true">
                 {u.full_name?.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
               </div>
@@ -177,10 +177,10 @@ export function UsersSection() {
               )}
               {u.department && <span className="u-text2-xs">{u.department}</span>}
               {!u.is_active && <span className="set-inactive">{t('settings_sections.inactivo')}</span>}
-              <Pulsable onClick={() => setEditUser(u)} className="set-btn-edit"><Pencil size={13} aria-hidden /> {t('common.edit')}</Pulsable>
-              {esAdmin && (u.is_active ? <Pulsable onClick={() => setBajaDe({ id: u.id, nombre: u.full_name })} className="set-btn-warn"><Pause size={13} aria-hidden /> {t('settings_sections.desactivar')}</Pulsable>
-                : <Pulsable onClick={() => openConfirmGlobal({ title: t('settings_sections.activar'), message: t('settings_sections.confirmar_reactivar_usuario', { nombre: u.full_name ?? '' }), confirmLabel: t('settings_sections.activar'), onConfirm: () => reactivate(u.id) })} className="set-btn-ok"><Play size={13} aria-hidden /> {t('settings_sections.activar')}</Pulsable>)}
-              {esAdmin && <Pulsable onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_permanentemente'), message: t('settings_sections.confirmar_eliminar_usuario', { nombre: u.full_name }), onConfirm: () => deletePermanent(u.id), danger: true })} className="set-btn-delete"><Trash2 size={13} aria-hidden /> {t('common.delete')}</Pulsable>}
+              <Button variant="secondary" size="sm" icon={<Pencil aria-hidden />} onClick={() => setEditUser(u)}>{t('common.edit')}</Button>
+              {esAdmin && (u.is_active ? <Button variant="secondary" size="sm" icon={<Pause aria-hidden />} onClick={() => setBajaDe({ id: u.id, nombre: u.full_name })}>{t('settings_sections.desactivar')}</Button>
+                : <Button variant="secondary" size="sm" icon={<Play aria-hidden />} onClick={() => openConfirmGlobal({ title: t('settings_sections.activar'), message: t('settings_sections.confirmar_reactivar_usuario', { nombre: u.full_name ?? '' }), confirmLabel: t('settings_sections.activar'), onConfirm: () => reactivate(u.id) })}>{t('settings_sections.activar')}</Button>)}
+              {esAdmin && <Button variant="danger" size="sm" icon={<Trash2 aria-hidden />} onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_permanentemente'), message: t('settings_sections.confirmar_eliminar_usuario', { nombre: u.full_name }), onConfirm: () => deletePermanent(u.id), danger: true })}>{t('common.delete')}</Button>}
             </div>
           )})}
         </div>
@@ -291,7 +291,7 @@ function UserFormModal({ open, onClose, user, onSave, isPending, roles = [], dep
     onSave(resto)
   }
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? t('settings_sections.editar_usuario', { nombre: user.full_name }) : t('settings_sections.nuevo_usuario_titulo')} width={580}>
+    <Modal open={open} onClose={onClose} title={isEdit ? t('settings_sections.editar_usuario', { nombre: user.full_name }) : t('settings_sections.nuevo_usuario_titulo')}>
       <form onSubmit={handleSubmit}>
         <div className="u-grid2-14">
         <div className="u-col-full"><Input label={<>{t('settings_sections.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} aria-invalid={!!validation.errors.full_name} />{errField('full_name')}</div>
@@ -331,12 +331,12 @@ function UserFormModal({ open, onClose, user, onSave, isPending, roles = [], dep
           </Select>{errField('timezone')}
         </div>
         {!isEdit && <div className="u-col-full"><Input label={t('settings.contrasena')} id={`${idCampo}-13`} type="password" value={form.password} onChange={set('password')} aria-invalid={!!validation.errors.password} />{errField('password')}</div>}
-        <div className="set-form-actions">
+        <PieDeModal>
           <Button variant="secondary" type="button" onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" disabled={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('settings_sections.crear')}
           </Button>
-        </div>
+        </PieDeModal>
         </div>
       </form>
     </Modal>
@@ -362,7 +362,7 @@ export function RolesSection() {
         {isLoading ? <Spinner /> : roles.map(r => {
           const activos = Object.values(r.module_access || {}).filter(Boolean).length
           return (
-          <div key={r.id} className="set-item set-item--lg set-item--tinted" style={{ '--set-color': r.color } as CSSProperties}>
+          <div key={r.id} className="ds-card ds-card--compacto set-item set-item--lg set-item--tinted" style={{ '--set-color': r.color } as CSSProperties}>
             <div className="set-dot" aria-hidden="true" />
             <div className="u-flex1">
               <div className="u-base-700">{r.name}</div>
@@ -375,11 +375,11 @@ export function RolesSection() {
               </div>
             </div>
             {r.is_system && <span className="set-chip">{t('settings_sections.sistema')}</span>}
-            <Pulsable onClick={() => setEditRole(r)} className="set-btn-edit"><Pencil size={13} aria-hidden /> {t('common.edit')}</Pulsable>
-            {!r.is_system && <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: r.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: r.name }), danger: true, onConfirm: () => deleteRole(r.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: r.name })} title={t('common.delete')}><Trash2 size={14} aria-hidden /></IconButton>}
+            <Button variant="secondary" size="sm" icon={<Pencil aria-hidden />} onClick={() => setEditRole(r)}>{t('common.edit')}</Button>
+            {!r.is_system && <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: r.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: r.name }), danger: true, onConfirm: () => deleteRole(r.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: r.name })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>}
           </div>
         )})}
-        <Pulsable onClick={() => setShowCreate(true)} className="set-btn-dashed"><Plus size={13} aria-hidden /> {t('settings_sections.crear_rol')}</Pulsable>
+        <Pulsable onClick={() => setShowCreate(true)} className="set-btn-dashed"><Plus size={14} aria-hidden /> {t('settings_sections.crear_rol')}</Pulsable>
       </div>
       {(showCreate || editRole) && (
         <RoleFormModal role={editRole} modules={modules} onClose={() => { setShowCreate(false); setEditRole(null) }}
@@ -396,7 +396,7 @@ function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | 
   const toggleModule = (m: string) => setForm(f => ({ ...f, module_access: { ...f.module_access, [m]: !f.module_access[m] } }))
   const allOn = modules.every(m => form.module_access[m.id])
   return (
-    <Modal open title={role ? t('settings_sections.editar_rol', { nombre: role.name }) : t('settings_sections.nuevo_rol')} onClose={onClose} width={560}>
+    <Modal open title={role ? t('settings_sections.editar_rol', { nombre: role.name }) : t('settings_sections.nuevo_rol')} onClose={onClose}>
       <div className="u-stack-14">
         <div className="set-grid-2-1">
           <Input label={<>{t('common.name')}*</>} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} disabled={role?.is_system} />
@@ -416,10 +416,10 @@ function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | 
             ))}
           </div>
         </div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => onSave(form)} disabled={!form.name}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

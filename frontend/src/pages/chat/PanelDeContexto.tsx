@@ -100,7 +100,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
                 <span className={`chat-presence-dot chat-presence-dot--${p.status}`} role="img" aria-label={traducir(`chat.presence_${p.status}`, p.status)} />
               </span>
               <span className="chat-ctx__name">{name}</span>
-              {p.is_in_call && <Phone size={10} className="u-accent" role="img" aria-label={traducir('chat.in_call')} />}
+              {p.is_in_call && <Phone size={12} className="u-accent" role="img" aria-label={traducir('chat.in_call')} />}
             </div>
           )
         })}
@@ -109,7 +109,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
         <Section
           title={traducir('chat.members_count', { count: members.length })}
           right={conv.kind === 'group' ? (
-            <Button variant="ghost" size="xs" icon={<UserPlus size={12} />}
+            <Button variant="ghost" size="sm" icon={<UserPlus />}
               onClick={() => setShowAddMember(true)}
               title={traducir('chat.anadir_miembro')}>
               {traducir('chat.anadir')}
@@ -134,7 +134,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
                     onClick={async () => { if (await confirmar({ message: isMe ? traducir('chat.leave_group_q') : traducir('chat.remove_member_q', { name: m.user_name ?? '' }), danger: true, confirmLabel: isMe ? traducir('chat.leave') : traducir('chat.remove') })) removeMember.mutate(m.user_id) }}
                     title={isMe ? traducir('chat.leave_group') : traducir('chat.remove_from_group')}
                   >
-                    <X size={12} aria-hidden="true" />
+                    <X aria-hidden="true" />
                   </IconButton>
                 )}
               </div>
@@ -158,7 +158,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
       <Section title={traducir('chat.pinned_count', { count: pins.length })}>
         {pins.length === 0 ? <Empty>{traducir('chat.ningun_mensaje_anclado')}</Empty> : pins.map(p => (
           <div key={p.id} className="chat-ctx-muted">
-            <Pin size={10} aria-hidden="true" /> {p.preview}
+            <Pin size={12} aria-hidden="true" /> {p.preview}
           </div>
         ))}
       </Section>
@@ -166,9 +166,9 @@ export function ContextPanel({ conv }: { conv: Conv }) {
         {calls.length === 0 ? <Empty>{traducir('chat.sin_llamadas')}</Empty> : calls.slice(0, 5).map(c => (
           <div key={c.id} className="chat-ctx-muted">
             {c.kind === 'video'
-              ? <Video size={11} role="img" aria-label={traducir('chat.video_call')} />
-              : <Phone size={11} role="img" aria-label={traducir('chat.llamada_de_voz')} />} {traducir('chat.seconds', { count: fmtNumber(c.duration_seconds, 0) })} — {traducir(`chat.call_status_${c.status}`, c.status)}
-            {c.has_summary && <Sparkles size={10} className="chat-ctx__summary" role="img" aria-label={traducir('chat.has_summary')} />}
+              ? <Video size={12} role="img" aria-label={traducir('chat.video_call')} />
+              : <Phone size={12} role="img" aria-label={traducir('chat.llamada_de_voz')} />} {traducir('chat.seconds', { count: fmtNumber(c.duration_seconds, 0) })} — {traducir(`chat.call_status_${c.status}`, c.status)}
+            {c.has_summary && <Sparkles size={12} className="chat-ctx__summary" role="img" aria-label={traducir('chat.has_summary')} />}
           </div>
         ))}
       </Section>
@@ -180,7 +180,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
             className="chat-ctx__event">
             <div className="chat-ctx__event-title">{ev.title}</div>
             <div className="chat-ctx__event-meta">
-              <CalendarDays size={11} aria-hidden="true" />
+              <CalendarDays size={12} aria-hidden="true" />
               <span>{ev.start ? fmtDateTime(ev.start) : ''}</span>
               <span className="chat-ctx__event-src">{ev.source === 'google' ? 'Google' : 'Microsoft 365'}</span>
             </div>
@@ -190,7 +190,7 @@ export function ContextPanel({ conv }: { conv: Conv }) {
       <Section title={traducir('chat.decisions_count', { count: decisions.length })}>
         {decisions.length === 0 ? <Empty>{traducir('chat.sin_decisiones_registradas')}</Empty> : decisions.slice(0, 5).map(d => (
           <div key={d.id} className="chat-ctx-muted">
-            <FileSignature size={10} className="chat-ctx__decision-icon" aria-hidden="true" /> {(d.text || '').slice(0, 100)}
+            <FileSignature size={12} className="chat-ctx__decision-icon" aria-hidden="true" /> {(d.text || '').slice(0, 100)}
           </div>
         ))}
       </Section>
@@ -238,14 +238,14 @@ export function ActivityList({ narrow = false }: { narrow?: boolean }) {
       <Section title={traducir('chat.mentions_count', { count: mentions.length })}>
         {mentions.length === 0 ? <Empty>{traducir('chat.sin_menciones')}</Empty> : mentions.slice(0, 20).map(m => (
           <div key={m.id} className="chat-ctx-muted">
-            <AtSign size={10} aria-hidden="true" /> {m.preview}
+            <AtSign size={12} aria-hidden="true" /> {m.preview}
           </div>
         ))}
       </Section>
       <Section title={traducir('chat.saved_count', { count: saved.length })}>
         {saved.length === 0 ? <Empty>{traducir('chat.sin_guardados')}</Empty> : saved.slice(0, 20).map(s => (
           <div key={s.id} className="chat-ctx-muted">
-            <Bookmark size={10} aria-hidden="true" /> {s.preview}
+            <Bookmark size={12} aria-hidden="true" /> {s.preview}
           </div>
         ))}
       </Section>

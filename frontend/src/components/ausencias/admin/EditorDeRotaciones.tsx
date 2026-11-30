@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Repeat, Trash2 } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
 import type { Rotacion, RotacionIn, Turno } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, Pulsable , useErroresDeCampo, Input } from '../../ui'
+import { Button, EmptyState, Modal, PieDeModal, Spinner, Select, Pulsable , useErroresDeCampo, Input } from '../../ui'
 import { UserSelect } from '../../ui/EntitySelect'
 import DateInput from '../../ui/DateInput'
 import { confirmar } from '../../../context/ConfirmContext'
@@ -24,20 +24,20 @@ export default function EditorDeRotaciones() {
   const turnos = useQuery({ queryKey: ['ausencias', 'turnos'], queryFn: () => ausenciasApi.turnos() })
   const porId = new Map((turnos.data ?? []).map(t => [t.id, t]))
   return (
-    <section aria-labelledby="ausadm-rot-titulo" className="ausadm-tarjeta">
+    <section aria-labelledby="ausadm-rot-titulo" className="ds-card ds-card--compacto ausadm-tarjeta">
       <div className="ausadm-cabecera">
         <h3 id="ausadm-rot-titulo" className="ausadm-subtitulo">{ta('rotaciones_titulo')}</h3>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setAbierta({ id: null, datos: NUEVA() })}>{ta('nueva_rotacion')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setAbierta({ id: null, datos: NUEVA() })}>{ta('nueva_rotacion')}</Button>
       </div>
       <p className="ausadm-ayuda">{ta('rotaciones_ayuda')}</p>
       {q.isLoading ? <Spinner label={ta('cargando')} />
         : q.isError ? <AvisoDeError error={q.error} defecto={ta('error_cargar')} />
-        : !(q.data ?? []).length ? <EmptyState svgIcon={<Repeat size={26} />} title={ta('sin_rotaciones')} />
+        : !(q.data ?? []).length ? <EmptyState svgIcon={<Repeat />} title={ta('sin_rotaciones')} />
         : (
           <ul className="ausadm-lista">
             {(q.data ?? []).map((r: Rotacion) => (
               <li key={r.id}>
-                <Pulsable className={`ausadm-item${r.activo ? '' : ' ausadm-item--inactivo'}`}
+                <Pulsable className={`ds-card ds-card--compacto ausadm-item${r.activo ? '' : ' ausadm-item--inactivo'}`}
                   onClick={() => { const { id: _id, ...resto } = r; setAbierta({ id: r.id, datos: resto }) }}>
                   <Repeat size={16} aria-hidden />
                   <span className="ausadm-item-nombre">{r.nombre}
@@ -92,7 +92,7 @@ function Formulario({ id, inicial, turnos, onCerrar }: { id: string | null; inic
           <legend className="ausadm-etiqueta">{ta('ciclo')}</legend>
           <ol className="ausadm-ciclo">
             {d.ciclo.map((x, i) => (
-              <li key={i} className="ausadm-ciclo-dia">
+              <li key={i} className="ds-card ds-card--compacto">
                 <span className="ausadm-ayuda">{ta('dia_n', { n: i + 1 })}</span>
                 <Muestra color={x ? porId.get(x)?.color : null} className={x ? 'ausadm-muestra--barra' : 'ausadm-muestra--barra ausadm-muestra--libre'} />
                 <Select suelto className="ausadm-campo ausadm-campo--mini" aria-label={ta('turno_del_dia', { n: i + 1 })} value={x ?? ''}
@@ -103,8 +103,8 @@ function Formulario({ id, inicial, turnos, onCerrar }: { id: string | null; inic
             ))}
           </ol>
           <div className="ausadm-fila">
-            <Button size="xs" variant="secondary" icon={<Plus size={13} />} onClick={() => setD({ ...d, ciclo: [...d.ciclo, null] })}>{ta('anadir_dia')}</Button>
-            <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} disabled={d.ciclo.length <= 1}
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setD({ ...d, ciclo: [...d.ciclo, null] })}>{ta('anadir_dia')}</Button>
+            <Button size="sm" variant="ghost" icon={<Trash2 />} disabled={d.ciclo.length <= 1}
               onClick={() => setD({ ...d, ciclo: d.ciclo.slice(0, -1) })}>{ta('quitar_ultimo_dia')}</Button>
           </div>
         </fieldset>
@@ -121,23 +121,23 @@ function Formulario({ id, inicial, turnos, onCerrar }: { id: string | null; inic
               <DateInput label={ta('hasta')} aria-label={ta('hasta')} value={m.hasta ?? ''}
                   onChange={e => setD({ ...d, miembros: d.miembros.map((x, j) => (j === i ? { ...x, hasta: e.target.value || null } : x)) })} />
               <Input label={ta('desfase')} aria-label={ta('desfase')} type="number" min={0} max={d.ciclo.length - 1} value={m.desfase} onChange={e => setD({ ...d, miembros: d.miembros.map((x, j) => (j === i ? { ...x, desfase: Number(e.target.value) || 0 } : x)) })} />
-              <Button size="xs" variant="ghost" icon={<Trash2 size={13} />} title={ta('quitar')}
+              <Button size="sm" variant="ghost" icon={<Trash2 />} title={ta('quitar')}
                 onClick={() => setD({ ...d, miembros: d.miembros.filter((_, j) => j !== i) })}><span className="u-sr-only">{ta('quitar')}</span></Button>
             </div>
           ))}
-          <Button size="xs" variant="secondary" icon={<Plus size={13} />}
+          <Button size="sm" variant="secondary" icon={<Plus />}
             onClick={() => setD({ ...d, miembros: [...d.miembros, { user_id: '', desde: d.inicio, hasta: null, desfase: d.miembros.length % d.ciclo.length }] })}>
             {ta('anadir_persona')}</Button>
         </fieldset>
         <Casilla etiqueta={ta('activa')} valor={d.activo} onChange={v => setD({ ...d, activo: v })} />
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
-        <div className="ausadm-acciones">
-          {id && <Button variant="danger" icon={<Trash2 size={14} />} loading={borrar.isPending}
+        <PieDeModal>
+          {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
             onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_rotacion_confirmar') })) borrar.mutate() }}>
             {ta('borrar')}</Button>}
           <Button variant="secondary" onClick={onCerrar}>{ta('cancelar')}</Button>
           <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-        </div>
+        </PieDeModal>
       </form>
     </Modal>
   )

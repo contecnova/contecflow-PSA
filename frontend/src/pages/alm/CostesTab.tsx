@@ -76,20 +76,20 @@ export default function CostesTab() {
       {costes.isLoading ? <Spinner /> : costes.isError ? <EmptyState title={textoDeError(costes.error)} /> : r && (
         <>
           <div className="ds-grid-stats almf-kpis">
-            <KpiCard icon={<Wallet size={16} />} label={t('alm.cost_total')} value={fmtCurrency(r.total, moneda)} accent />
-            <KpiCard icon={<PackageX size={16} />} label={t('alm.cost_idle')} value={fmtCurrency(r.idle, moneda)}
+            <KpiCard icon={<Wallet />} label={t('alm.cost_total')} value={fmtCurrency(r.total, moneda)} accent />
+            <KpiCard icon={<PackageX />} label={t('alm.cost_idle')} value={fmtCurrency(r.idle, moneda)}
               sub={r.total ? t('alm.cost_idle_pct', { pct: Math.round((r.idle / r.total) * 100) }) : undefined} warning={r.idle > 0} />
-            <KpiCard icon={<Receipt size={16} />} label={t('alm.cost_rebillable')} value={fmtCurrency(r.rebillable, moneda)} />
+            <KpiCard icon={<Receipt />} label={t('alm.cost_rebillable')} value={fmtCurrency(r.rebillable, moneda)} />
           </div>
           <Tabs active={vista} onChange={setVista} ariaLabel={t('alm.tab_costs')} items={[
             { id: 'groups', label: t('alm.cost_groups'), count: r.groups.length },
             { id: 'lines', label: t('alm.cost_lines'), count: r.lines.length },
             { id: 'rebill', label: t('alm.cost_rebill_report') },
           ]} />
-          {vista === 'groups' && (r.groups.length === 0 ? <EmptyState svgIcon={<Coins size={32} />} title={t('alm.costs_empty')} /> : (
+          {vista === 'groups' && (r.groups.length === 0 ? <EmptyState svgIcon={<Coins />} title={t('alm.costs_empty')} /> : (
             <div className="almf-grupos">
               {r.groups.map(g => (
-                <div key={g.key} className="almf-grupo">
+                <div key={g.key} className="ds-card ds-card--compacto almf-grupo">
                   <span className="almf-grupo__nombre">{nombreDeGrupo(g.key, g.name)}</span>
                   <strong className="almf-importe">{fmtCurrency(g.amount, moneda)}</strong>
                   <div className="almf-barra" aria-hidden="true">
@@ -106,16 +106,16 @@ export default function CostesTab() {
           {vista === 'rebill' && (refa.isLoading ? <Spinner /> : refa.data && (
             <Section title={t('alm.cost_rebill_report')}
               subtitle={t('alm.cost_rebill_markup', { pct: refa.data.markup_pct })}>
-              {refa.data.clients.length === 0 ? <EmptyState icon={<Receipt size={28} />} title={t('alm.cost_rebill_empty')} /> : (
+              {refa.data.clients.length === 0 ? <EmptyState icon={<Receipt />} title={t('alm.cost_rebill_empty')} /> : (
                 <div className="almf-grupos">
                   {refa.data.clients.map(c => (
-                    <div key={c.client_id} className="almf-grupo">
+                    <div key={c.client_id} className="ds-card ds-card--compacto almf-grupo">
                       <span className="almf-grupo__nombre">{c.client_name ?? c.client_id}</span>
                       <strong className="almf-importe">{fmtCurrency(c.amount_to_bill, refa.data?.currency)}</strong>
                       <span className="almf-grupo__sub">{t('alm.cost_rebill_cost', { amount: fmtCurrency(c.cost, refa.data?.currency), n: c.lines.length })}</span>
                     </div>
                   ))}
-                  <div className="almf-grupo">
+                  <div className="ds-card ds-card--compacto almf-grupo">
                     <span className="almf-grupo__nombre">{t('alm.cost_rebill_total')}</span>
                     <strong className="almf-importe">{fmtCurrency(refa.data.total_to_bill, refa.data.currency)}</strong>
                   </div>

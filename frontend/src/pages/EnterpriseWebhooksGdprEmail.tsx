@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { esFichaCompleta, webhooksApi, autoWorkflowsApi, gdprApi, emailApi, apiUrl } from '../services/api'
 import type { SolicitudRgpd } from '../services/api/tipos'
-import { Button, Modal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import type { AxiosResponse } from 'axios'
 import { History, Mail, Plus, ShieldCheck, Trash2, Webhook } from 'lucide-react'
@@ -46,10 +46,10 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
         {traducir('enterprise.los_webhooks_entrantes_permiten_que_sistemas_externos')}
       </div>
       {isLoading ? <Spinner /> : triggers.length === 0 ? (
-        <EmptyState icon={<Webhook size={28} />} title={traducir('enterprise.sin_webhooks')} description={t('pagina_ent.crea_el_primer_webhook_entrante_para')}
-          action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nuevo_webhook')}</Button>} />
+        <EmptyState icon={<Webhook />} title={traducir('enterprise.sin_webhooks')} description={t('pagina_ent.crea_el_primer_webhook_entrante_para')}
+          action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nuevo_webhook')}</Button>} />
       ) : triggers.map(trg => (
-        <div key={trg.id} className="enterprise-page-e1">
+        <div key={trg.id} className="ds-card ds-card--compacto enterprise-page-e1">
           <div className="ent-row-2">
             <div className="u-min0">
               <div className="ent-box">{trg.name}</div>
@@ -57,15 +57,15 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
               <span className="ent-label">{t('pagina_ent.disparos', { n: trg.fire_count })}</span>
             </div>
             <div className="u-row-8">
-              <Button size="sm" variant="secondary" icon={<History size={14} />} onClick={() => setShowLogs(showLogs === trg.id ? null : trg.id)}>
+              <Button size="sm" variant="secondary" icon={<History />} onClick={() => setShowLogs(showLogs === trg.id ? null : trg.id)}>
                 {showLogs === trg.id ? t('pagina_ent.ocultar') : t('pagina_ent.logs')}
               </Button>
-              <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar_webhook'), confirmLabel: t('pagina_ent.eliminar_boton'), onConfirm: () => del(trg.id), danger: true }) }} ariaLabel={t('pagina_ent.eliminar_webhook_aria', { name: trg.name })}><Trash2 size={14} aria-hidden /></IconButton>
+              <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar_webhook'), confirmLabel: t('pagina_ent.eliminar_boton'), onConfirm: () => del(trg.id), danger: true }) }} ariaLabel={t('pagina_ent.eliminar_webhook_aria', { name: trg.name })}><Trash2 aria-hidden /></IconButton>
             </div>
           </div>
           {showLogs === trg.id && (
             <div className="ent-box-2">
-              {logs.length === 0 ? <div className="u-text3-sm">{traducir('enterprise.sin_llamadas_aun')}</div> :
+              {logs.length === 0 ? <EmptyState compacto title={traducir('enterprise.sin_llamadas_aun')} /> :
                 logs.slice(0,5).map(l => (
                   <div key={l.id} className="ent-row-3">
                     <span className={`${l.status === 'ok' ? 'enterpri-sx1' : 'enterpri-sx2'}`}>{l.status === 'ok' ? t('pagina_ent.llamada_ok') : t('pagina_ent.llamada_error')}</span>
@@ -79,7 +79,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
         </div>
       ))}
       {showCreate && (
-        <Modal open title={traducir('enterprise.nuevo_webhook_2')} onClose={() => setShowCreate(false)} width={480}>
+        <Modal open title={traducir('enterprise.nuevo_webhook_2')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">
             <Input label={t('pagina_ent.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} />
             <Input label={t('pagina_ent.slug_url')} id={`${idCampo}-3`} value={form.slug} onChange={e => setForm(f => ({...f, slug:e.target.value.toLowerCase().replace(/\s+/g,'-')}))} placeholder="mi-webhook" />
@@ -90,10 +90,10 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
             <div className="ent-card-3">
               {t('pagina_ent.url')}{' '}<code className="ds-codigo">POST {apiUrl(`/webhooks/fire/${form.slug || 'tu-slug'}`)}</code>
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
               <Button onClick={() => create(form)} disabled={isPending || !form.name || !form.slug}>{t('pagina_ent.crear')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -156,10 +156,10 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
         {traducir('enterprise.gestion_de_solicitudes_rgpd_plazo_maximo_de')}
       </div>
       {isLoading ? <Spinner /> : requests.length === 0 ? (
-        <EmptyState icon={<ShieldCheck size={28} />} title={traducir('enterprise.sin_solicitudes_rgpd')} description={t('pagina_ent.no_hay_solicitudes_de_privacidad_registradas')}
-          action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_solicitud')}</Button>} />
+        <EmptyState icon={<ShieldCheck />} title={traducir('enterprise.sin_solicitudes_rgpd')} description={t('pagina_ent.no_hay_solicitudes_de_privacidad_registradas')}
+          action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_solicitud')}</Button>} />
       ) : (
-        <div className="enterprise-page-e2">
+        <div className="ds-card ds-card--plano enterprise-page-e2">
           {requests.map(r => (
             <div key={r.id} className="ent-grid">
               <span className="ent-label-3">{TYPE_LABELS[r.request_type] || r.request_type}</span>
@@ -183,7 +183,7 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
       )}
       {paginas > 1 && <Pagination page={page} totalPages={paginas} onChange={setPage} />}
       {showCreate && (
-        <Modal open title={traducir('enterprise.nueva_solicitud_rgpd')} onClose={() => setShowCreate(false)} width={480}>
+        <Modal open title={traducir('enterprise.nueva_solicitud_rgpd')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">
             <Select label={t('pagina_ent.tipo')} placeholder={false} id={`${idCampo}-1`} value={form.request_type} onChange={e => setForm(f => ({...f, request_type:e.target.value}))}>
                 <option value="erasure">{traducir('enterprise.derecho_al_olvido_art_17')}</option>
@@ -197,10 +197,10 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
               </Select>
             <Input label={traducir('enterprise.email_si_ya_no_existe')} id={`${idCampo}-3`} value={form.subject_email} onChange={e => setForm(f => ({...f, subject_email:e.target.value}))} />
             <Textarea label={t('pagina_ent.notas')} id={`${idCampo}-4`} value={form.notes} onChange={e => setForm(f => ({...f, notes:e.target.value}))} rows={3} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
               <Button onClick={() => create(form)} disabled={isPending || (!form.subject_user_id && !form.subject_email)}>{t('pagina_ent.crear')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -239,7 +239,7 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
         <div className="u-min0">
           <div className="ent-box-4">{t('pagina_ent.plantillas')}{allTpl.length})</div>
           {allTpl.map(tpl => (
-            <div key={tpl.id} className="enterprise-page-e5">
+            <div key={tpl.id} className="ds-card ds-card--compacto enterprise-page-e5">
               <div className="ent-row-5">
                 <span className="ent-card-5">{etiq(t, 'pagina_ent.tpl_cat', tpl.category)}</span>
                 {tpl.is_system && <span className="ent-card-6">{t('pagina_ent.sistema')}</span>}
@@ -251,8 +251,8 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
         </div>
         <div>
           <div className="ent-box-4">{traducir('enterprise.historial_de_envios')}</div>
-          {logs.length === 0 ? <EmptyState icon={<Mail size={28} />} title={traducir('enterprise.sin_historial_de_envios')} description={t('pagina_ent.todavia_no_se_han_enviado_correos')} /> : (
-            <div className="enterprise-page-e6">
+          {logs.length === 0 ? <EmptyState icon={<Mail />} title={traducir('enterprise.sin_historial_de_envios')} description={t('pagina_ent.todavia_no_se_han_enviado_correos')} /> : (
+            <div className="ds-card ds-card--plano enterprise-page-e6">
               {logs.slice(0,15).map(l => (
                 <div key={l.id} className="ent-grid-3">
                   <span className={`ent-label-4 ${l.status === 'sent' ? 'enterpri-sx3' : 'enterpri-sx4'}`}>{etiq(t, 'pagina_ent.envio', l.status)}</span>
@@ -268,7 +268,7 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
         </div>
       </div>
       {showSend && (
-        <Modal open title={t('pagina_ent.enviar_email_2')} onClose={() => setShowSend(false)} width={500}>
+        <Modal open title={t('pagina_ent.enviar_email_2')} onClose={() => setShowSend(false)} size="sm">
           <div className="u-stack-14">
             <Input label={traducir('enterprise.para')} id={`${idCampo}-8`} value={sendForm.to} onChange={e => setSendForm(f => ({...f, to:e.target.value}))} placeholder={t('pagina_ent.destinatario_empresa_com')} />
             <Select label={t('pagina_ent.plantilla_2')} placeholder={false} id={`${idCampo}-1`} value={sendForm.template_id} onChange={e => setSendForm(f => ({...f, template_id:e.target.value}))}>
@@ -279,15 +279,15 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
               <Input label={t('pagina_ent.asunto')} id={`${idCampo}-2`} value={sendForm.subject} onChange={e => setSendForm(f => ({...f, subject:e.target.value}))} />
               <Textarea label="HTML" id={`${idCampo}-3`} value={sendForm.body_html} onChange={e => setSendForm(f => ({...f, body_html:e.target.value}))} rows={4} />
             </>}
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowSend(false)}>{t('pagina_ent.cancelar')}</Button>
               <Button onClick={() => send(sendForm)} disabled={sending || !sendForm.to}>{sending ? t('pagina_ent.enviando') : t('pagina_ent.enviar')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
       {showCreate && (
-        <Modal open title={traducir('enterprise.nueva_plantilla_de_email')} onClose={() => setShowCreate(false)} width={560}>
+        <Modal open title={traducir('enterprise.nueva_plantilla_de_email')} onClose={() => setShowCreate(false)}>
           <div className="u-stack-14">
             <Input label={t('pagina_ent.nombre')} id={`${idCampo}-4`} value={newTpl.name} onChange={e => setNewTpl(f => ({...f, name:e.target.value}))} />
             <Input label={<>{t('pagina_ent.asunto_usa')}{' '}{'{{variable}}'})</>} id={`${idCampo}-5`} value={newTpl.subject} onChange={e => setNewTpl(f => ({...f, subject:e.target.value}))} />
@@ -295,10 +295,10 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
                 {['automation','alert','report','invoice'].map((c: string) => <option key={c} value={c}>{t(`pagina_ent.tpl_cat_${c}`)}</option>)}
               </Select>
             <Textarea label={traducir('enterprise.html_del_cuerpo')} id={`${idCampo}-7`} value={newTpl.body_html} onChange={e => setNewTpl(f => ({...f, body_html:e.target.value}))} rows={5} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
               <Button onClick={() => createTpl(newTpl)} disabled={!newTpl.name || !newTpl.subject || !newTpl.body_html}>{t('pagina_ent.crear')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

@@ -18,7 +18,7 @@ import { fmtDate, fmtDateTime } from '../../../../utils/helpers'
 import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { ControlCompensatorio } from '../../../../services/api/cmdbRiesgo'
 import type { StatusBadgeKind } from '../../../ui'
-import { Buscador, Button, Checkbox, EmptyState, Input, Modal, Section, Segmentado, Select, Spinner, StatusBadge, TablaSimple, Textarea } from '../../../ui'
+import { Buscador, Button, Checkbox, EmptyState, Input, Modal, PieDeModal, Section, Segmentado, Select, Spinner, StatusBadge, TablaSimple, Textarea } from '../../../ui'
 import Pagination from '../../../ui/Pagination'
 import { BotonFichero, SeveridadBadge, useErr } from '../comun'
 import DetalleDeHallazgo from '../DetalleDeHallazgo'
@@ -70,9 +70,9 @@ function ListaDeControles() {
           <option value="">{t('swr.todos')}</option>
           {['active', 'expired', 'revoked'].map(s => <option key={s} value={s}>{e('estado_control', s)}</option>)}
         </Select>
-        {puede('software.gestionar') && <Button size="sm" icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('swr.nuevo_control')}</Button>}
+        {puede('software.gestionar') && <Button size="sm" icon={<Plus />} onClick={() => setNuevo(true)}>{t('swr.nuevo_control')}</Button>}
       </div>}>
-      {isLoading ? <Spinner size={16} /> : lista.length === 0 ? <EmptyState icon={<ShieldCheck size={28} />} title={t('swr.sin_controles')} /> : (
+      {isLoading ? <Spinner size={16} /> : lista.length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('swr.sin_controles')} /> : (
         <TablaSimple etiqueta={t('swr.controles')} densidad="compacta">
           <thead><tr>
             <th>{t('sw.aviso')}</th><th>{t('swr.col_donde')}</th><th>{t('swr.tipo_control')}</th><th className="sw-num">{t('swr.reduccion')}</th>
@@ -92,7 +92,7 @@ function ListaDeControles() {
                 {c.revoke_reason && <div className="u-text3-xs sw-recorte" title={c.revoke_reason}>{c.revoke_reason}</div>}</td>
               <td className="u-text3-xs">{c.created_by_name ?? '—'}{c.created_at && <div>{fmtDate(c.created_at)}</div>}</td>
               <td>{puede('software.gestionar') && c.status === 'active' && (
-                <Button size="xs" variant="ghost" loading={revocar.isPending && revocar.variables?.id === c.id} onClick={() => pedirMotivo(c)}>{t('swr.revocar')}</Button>
+                <Button size="sm" variant="ghost" loading={revocar.isPending && revocar.variables?.id === c.id} onClick={() => pedirMotivo(c)}>{t('swr.revocar')}</Button>
               )}</td>
             </tr>
           ))}</tbody>
@@ -168,10 +168,10 @@ export function ControlModal({ inicial, onClose, onSaved }: { inicial: HallazgoB
         </div>
         <Textarea label={t('swr.descripcion_control')} rows={3} value={descripcion} onChange={ev => setDescripcion(ev.target.value)} hint={t('swr.descripcion_control_ayuda')} />
         <Input label={t('swr.evidencia')} value={evidencia} placeholder={t('swr.evidencia_ph')} onChange={ev => setEvidencia(ev.target.value)} />
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<ShieldCheck size={14} />} disabled={!listo} loading={crear.isPending} onClick={() => crear.mutate()}>{t('swr.registrar_control')}</Button>
-        </div>
+          <Button icon={<ShieldCheck />} disabled={!listo} loading={crear.isPending} onClick={() => crear.mutate()}>{t('swr.registrar_control')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -220,7 +220,7 @@ function IntentosDeExplotacion() {
             </div>
           </div>
         )}
-        {isLoading ? <Spinner size={16} /> : items.length === 0 ? <EmptyState icon={<Siren size={28} />} title={t('swr.sin_intentos')} /> : (
+        {isLoading ? <Spinner size={16} /> : items.length === 0 ? <EmptyState icon={<Siren />} title={t('swr.sin_intentos')} /> : (
           <TablaSimple etiqueta={t('swr.intentos')} densidad="compacta">
             <thead><tr>
               <th>{t('swr.col_fecha')}</th><th>{t('swr.fuente')}</th><th>{t('sw.aviso')}</th><th>{t('sw.maquina')}</th>

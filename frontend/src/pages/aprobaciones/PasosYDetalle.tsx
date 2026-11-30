@@ -11,11 +11,11 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { useListaDeUsuarios } from '../../hooks/useListas'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Trash2, Layers, Workflow, ArrowLeft, FolderOpen, Pencil, Check, Plus } from 'lucide-react'
 import {
   Button,
-  Modal,
+  Modal, PieDeModal,
   EmptyState,
   IconButton,
   StatusBadge,
@@ -98,7 +98,7 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
   const id = (k: string) => `${idPrefix}-${k}`
 
   return (
-    <Modal open title={isEdit ? t('approvals.step_modal_edit_title') : t('approvals.step_modal_new_title')} onClose={onClose} width={560}>
+    <Modal open title={isEdit ? t('approvals.step_modal_edit_title') : t('approvals.step_modal_new_title')} onClose={onClose}>
       <div className="apv-rejilla-2">
         <div>
           <Input label={t('approvals.step_name_required')} id={id('name')} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('approvals.step_name_placeholder')} />{msg('name')}
@@ -195,12 +195,12 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
           <p className="apv-ayuda">{t('approvals.si_se_define_este_paso_solo_se')}</p>
         </fieldset>
       </div>
-      <div className="u-actions-8">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={() => mutate(form)} loading={isPending} disabled={!form.name || isPending}>
           {isEdit ? t('approvals.save_step') : t('approvals.add_step')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -260,7 +260,7 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
           onGuardado={() => qc.invalidateQueries({ queryKey: ['approval-workflow', workflowId] })} />
       )}
       <div className="apv-detalle-cabecera">
-        <Button variant="ghost" icon={<ArrowLeft size={14} />} onClick={onBack}>{t('approvals.back')}</Button>
+        <Button variant="ghost" icon={<ArrowLeft />} onClick={onBack}>{t('approvals.back')}</Button>
         <div className="u-flex1-min0">
           <div className="apv-detalle-titulo">{wf.name}</div>
           <div className="u-text2-sm">
@@ -284,24 +284,24 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
                 ) : (
                   <Pulsable type="button" title={t('approvals.cambiar_categoria_del_documento')} onClick={() => setEditingCategory(true)}
                     className={`apv-categoria${configuredCategory ? ' apv-categoria--puesta' : ''}`}>
-                    <FolderOpen size={13} aria-hidden /> {configuredCategory ? categoria(configuredCategory) : t('approvals.todos_los_documentos')} <Pencil size={12} aria-hidden />
+                    <FolderOpen size={14} aria-hidden /> {configuredCategory ? categoria(configuredCategory) : t('approvals.todos_los_documentos')} <Pencil size={12} aria-hidden />
                   </Pulsable>
                 )}
               </span>
             )}
           </div>
         </div>
-        <Button variant="secondary" icon={<Workflow size={14} />} onClick={() => setDisenar(true)}>{t('pol.disenar_graficamente')}</Button>
+        <Button variant="secondary" icon={<Workflow />} onClick={() => setDisenar(true)}>{t('pol.disenar_graficamente')}</Button>
         <Button variant="secondary" onClick={() => toggleActive(!wf.is_active)}>
           {wf.is_active ? t('approvals.deactivate') : t('approvals.activate')}
         </Button>
-        <Button icon={<Plus size={14} />} onClick={() => setShowStep(true)}>{t('approvals.add_step')}</Button>
+        <Button icon={<Plus />} onClick={() => setShowStep(true)}>{t('approvals.add_step')}</Button>
       </div>
 
       {steps.length === 0 ? (
         <div className="ds-card">
-          <EmptyState icon={<Layers size={28} />} title={t('approvals.no_steps_defined')} description={t('approvals.no_steps_description')}
-            action={<Button icon={<Plus size={14} />} onClick={() => setShowStep(true)}>{t('approvals.add_step')}</Button>} />
+          <EmptyState icon={<Layers />} title={t('approvals.no_steps_defined')} description={t('approvals.no_steps_description')}
+            action={<Button icon={<Plus />} onClick={() => setShowStep(true)}>{t('approvals.add_step')}</Button>} />
         </div>
       ) : (
         <ol className="apv-pasos" aria-label={t('approvals.pasos_de_aprobacion')}>
@@ -311,7 +311,7 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
                 <div className="apv-paso__numero">{step.step_order}</div>
                 {i < steps.length - 1 && <div className="apv-paso__linea" />}
               </div>
-              <div className="ds-card apv-paso__tarjeta">
+              <div className="ds-card ds-card--compacto apv-paso__tarjeta">
                 <div className="apv-paso__cabecera">
                   <div>
                     <div className="apv-paso__nombre">{step.name}</div>
@@ -334,9 +334,9 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
                     </div>
                   </div>
                   <div className="u-row-6">
-                    <IconButton variante="caja" ariaLabel={t('approvals.edit_step_aria', { name: step.name })} onClick={() => setEditStep(step)}><Pencil size={14} aria-hidden /></IconButton>
+                    <IconButton variante="caja" ariaLabel={t('approvals.edit_step_aria', { name: step.name })} onClick={() => setEditStep(step)}><Pencil aria-hidden /></IconButton>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('approvals.delete_step_aria', { name: step.name })}
-                      onClick={() => openConfirmGlobal({ message: t('approvals.delete_step_confirm', { name: step.name }), onConfirm: () => delStep(step.id), danger: true })}><Trash2 size={14} aria-hidden /></IconButton>
+                      onClick={() => openConfirmGlobal({ message: t('approvals.delete_step_confirm', { name: step.name }), onConfirm: () => delStep(step.id), danger: true })}><Trash2 aria-hidden /></IconButton>
                   </div>
                 </div>
               </div>
@@ -346,7 +346,7 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
           {/* Resultado final */}
           <li className="apv-paso">
             <div className="apv-paso__eje" aria-hidden><div className="apv-paso__numero apv-paso__numero--fin"><Check size={14} /></div></div>
-            <div className="ds-card apv-paso__tarjeta apv-paso__tarjeta--fin">
+            <div className="ds-card ds-card--compacto apv-paso__tarjeta apv-paso__tarjeta--fin">
               <div className="apv-paso__fin">{t('approvals.approved_auto_title')}</div>
               <div className="u-text2-xs-mt2">{t('approvals.approved_auto_desc')}</div>
             </div>

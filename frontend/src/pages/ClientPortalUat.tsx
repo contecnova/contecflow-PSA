@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalApi, deliverablesApi } from '../services/api'
 import type { Entregable } from '../services/api/tipos-alm'
-import { Button, IconButton, Modal, Pulsable, Select, Spinner, EmptyState, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, IconButton, Modal, PieDeModal, Pulsable, Select, Spinner, EmptyState, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import { FlaskConical, Plus, Check, AlertTriangle, CheckCircle2, XCircle, Bug, X, Link2, Minus } from 'lucide-react'
 import { fmtDate, extractErr } from '../utils/helpers'
 import { STATUS_CFG } from '../constants/sharedStatus'
@@ -36,15 +36,15 @@ export function UATTab({ projectId }: { projectId: string }) {
     <div>
       <div className="cpp-tab-head">
         <div className="u-text2-base">{sessions.length} {t('client_portal.uat_sessions_count')}</div>
-        {projectId && <Button onClick={() => setShowCreate(true)} icon={<Plus size={14} />}>{t('client_portal.uat_new_session')}</Button>}
+        {projectId && <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('client_portal.uat_new_session')}</Button>}
       </div>
       {isLoading ? <Spinner /> : sessions.length === 0 ? (
-        <EmptyState svgIcon={<FlaskConical size={36} />} title={t('client_portal.uat_empty_title')} description={t('client_portal.uat_empty_desc')} />
+        <EmptyState svgIcon={<FlaskConical />} title={t('client_portal.uat_empty_title')} description={t('client_portal.uat_empty_desc')} />
       ) : (
         <div className="u-stack-10">
           {sessions.map(s => (
             <Pulsable key={s.id}
-              className={STATUS_CFG[s.status] ? 'cpp-uat has-color' : 'cpp-uat'}
+              className={STATUS_CFG[s.status] ? 'ds-card cpp-uat has-color' : 'ds-card cpp-uat'}
               style={STATUS_CFG[s.status] ? colorVar(STATUS_CFG[s.status].color) : undefined}
               onClick={() => setSelectedId(s.id)}>
               <div className="cpp-row-top cpp-row-top--mb">
@@ -121,7 +121,7 @@ function CreateUATModal({ projectId, deliverables, onClose }: { projectId: strin
   }
 
   return (
-    <Modal open title={t('client_portal.uat_modal_new_title')} onClose={onClose} width={680}>
+    <Modal open title={t('client_portal.uat_modal_new_title')} onClose={onClose}>
       <div className="u-stack-14">
         <div className="cpp-grid-2-1">
           <div>
@@ -156,17 +156,17 @@ function CreateUATModal({ projectId, deliverables, onClose }: { projectId: strin
                 ariaLabel={t('clientportalpage.quitar_caso', { index: i + 1 })}><X size={14} aria-hidden="true" /></IconButton>
             </div>
           ))}
-          <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setTestCases(tcs => [...tcs, { title: '', steps: '', expected_result: '' }])}>
+          <Button variant="secondary" size="sm" icon={<Plus />} onClick={() => setTestCases(tcs => [...tcs, { title: '', steps: '', expected_result: '' }])}>
             {t('client_portal.uat_add_test_case')}
           </Button>
         </div>
 
-        <div className="cpp-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={submit} disabled={isPending} loading={isPending}>
             {isPending ? t('client_portal.uat_creating_session') : t('client_portal.uat_create_session')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -186,10 +186,10 @@ function UATDetailModal({ session: initialSession, onClose }: { session: SesionU
   const ISSUE_STATUS = ['open', 'fixed', 'deferred', 'wontfix']
 
   return (
-    <Modal open title={`${initialSession.code} — ${initialSession.title}`} onClose={onClose} width={700}>
+    <Modal open title={`${initialSession.code} — ${initialSession.title}`} onClose={onClose} size="lg">
       <div className="cpp-detail-head">
         <StatusBadge status={initialSession.status} cfg={STATUS_CFG} />
-        {initialSession.test_environment && isSafeUrl(initialSession.test_environment) && <a href={sanitizeUrl(initialSession.test_environment)} target="_blank" rel="noopener noreferrer" className="cpp-link cpp-con-icono"><Link2 size={13} aria-hidden="true" />{t('client_portal.uat_detail_test_env')}</a>}
+        {initialSession.test_environment && isSafeUrl(initialSession.test_environment) && <a href={sanitizeUrl(initialSession.test_environment)} target="_blank" rel="noopener noreferrer" className="cpp-link cpp-con-icono"><Link2 size={14} aria-hidden="true" />{t('client_portal.uat_detail_test_env')}</a>}
         {initialSession.deadline && <span className="u-text2-sm">{`${t('client_portal.uat_deadline')}: ${fmtDate(initialSession.deadline)}`}</span>}
       </div>
 
@@ -210,7 +210,7 @@ function UATDetailModal({ session: initialSession, onClose }: { session: SesionU
             {initialSession.test_cases.map(tc => {
               const color = tc.status === 'passed' ? 'var(--success)' : tc.status === 'failed' ? 'var(--danger)' : 'var(--text-2)'
               return (
-                <div key={tc.id} className="cpp-item cpp-item--case" style={colorVar(color)}>
+                <div key={tc.id} className="ds-card ds-card--compacto cpp-item--case" style={colorVar(color)}>
                   <div className="cpp-row-top">
                     <div className="u-flex1">
                       <div className="cpp-item__title">{tc.title}</div>
@@ -240,7 +240,7 @@ function UATDetailModal({ session: initialSession, onClose }: { session: SesionU
             {initialSession.issues.map(issue => {
               const sevColor = SEV_COLORS[issue.severity] || 'var(--text-2)'
               return (
-                <div key={issue.id} className={issue.status === 'open' ? 'cpp-item cpp-item--issue-open' : 'cpp-item'} style={colorVar(sevColor)}>
+                <div key={issue.id} className={issue.status === 'open' ? 'ds-card ds-card--compacto cpp-item--issue-open' : 'ds-card ds-card--compacto'} style={colorVar(sevColor)}>
                   <div className="cpp-row-top cpp-row-top--gap">
                     <div className="u-flex1">
                       <div className="cpp-title-row cpp-title-row--sm">
@@ -268,9 +268,9 @@ function UATDetailModal({ session: initialSession, onClose }: { session: SesionU
         </div>
       )}
 
-      <div className="cpp-footer">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('client_portal.close')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

@@ -9,7 +9,7 @@ import { useInvalidate } from '../../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi } from '../../services/api'
 import type { ProjectCreatePayload } from '../../services/api'
-import { settingsApi } from '../../services/settingsApi'
+import { settingsApi } from '../../services/api/settings'
 import { Button, Modal, ClientSelect, Select, useErroresDeCampo, Input, Textarea } from '../../components/ui'
 import { extractErr } from '../../utils/helpers'
 import { OpcionesDeCatalogo } from '../../components/catalogos/Catalogo'
@@ -135,7 +135,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
     return false
   }
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? t('proyectos_ui.editar_titulo', { nombre: project.name }) : t('proyectos_ui.nuevo_proyecto')} width={600}>
+    <Modal open={open} onClose={onClose} title={isEdit ? t('proyectos_ui.editar_titulo', { nombre: project.name }) : t('proyectos_ui.nuevo_proyecto')}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('proyectos_ui.nombre_req')} id={`${idCampo}-nombre`} value={form.name} onChange={set('name')} placeholder={traducir('projects.nombre_del_proyecto')} aria-label={traducir('projects.nombre_del_proyecto')} />

@@ -476,6 +476,46 @@ from app.services.textos_de_salida_certificaciones import TEXTOS_CERTIFICACIONES
 
 TEXTOS.update(_TEXTOS_CERT)
 
+# 30-11-2026: gestor documental F1 (docs/DOCUMENTOS.md): avisos de disposición y revisión periódica.
+from app.services.textos_de_salida_documentos import TEXTOS_DOCUMENTOS as _TEXTOS_DOC  # noqa: E402
+
+TEXTOS.update(_TEXTOS_DOC)
+
+# 30-11-2026: índice de conocimiento y preguntas con cita (F2 del gestor documental, docs/DOCUMENTOS.md §18).
+from app.services.textos_de_salida_conocimiento import TEXTOS_CONOCIMIENTO as _TEXTOS_CONOC  # noqa: E402
+
+TEXTOS.update(_TEXTOS_CONOC)
+
+# 30-11-2026 (F5b del motor analítico, docs/MOTOR_ANALITICO.md §17.4): rótulos del Excel y del PowerPoint de
+# paneles de BI (`/bi/export/*`, `exportar_panel`), en el idioma de quien descarga.
+TEXTOS.update({
+    "panel_bi.hoja_resumen": {"es": "Resumen", "en": "Summary", "zh": "摘要"},
+    "panel_bi.hoja_datos": {"es": "Datos mensuales", "en": "Monthly data", "zh": "月度数据"},
+    "panel_bi.valor": {"es": "Valor", "en": "Value", "zh": "数值"},
+    "panel_bi.total": {"es": "TOTAL", "en": "TOTAL", "zh": "合计"},
+    "panel_bi.mes": {"es": "Mes", "en": "Month", "zh": "月份"},
+    "panel_bi.kpi": {"es": "KPI", "en": "KPI", "zh": "关键指标"},
+    "panel_bi.kpis_clave": {"es": "KPIs clave", "en": "Key KPIs", "zh": "关键指标"},
+    "panel_bi.subtitulo": {"es": "Período: {periodo}  |  Generado: {hoy}", "en": "Period: {periodo}  |  Generated: {hoy}",
+                           "zh": "期间：{periodo}  |  生成日期：{hoy}"},
+    "panel_bi.ingresos_totales": {"es": "Ingresos totales", "en": "Total revenue", "zh": "总收入"},
+    "panel_bi.ingresos_totales_moneda": {"es": "Ingresos totales ({simbolo})", "en": "Total revenue ({simbolo})",
+                                         "zh": "总收入（{simbolo}）"},
+    "panel_bi.proyectos_activos": {"es": "Proyectos activos", "en": "Active projects", "zh": "进行中的项目"},
+    "panel_bi.resolucion_media": {"es": "Resolución media", "en": "Average resolution", "zh": "平均解决时间"},
+    "panel_bi.resolucion_media_h": {"es": "Resolución media (h)", "en": "Average resolution (h)", "zh": "平均解决时间（小时）"},
+    "panel_bi.sla_promedio_corto": {"es": "Cumpl. SLA prom.", "en": "Avg. SLA compl.", "zh": "平均 SLA 达成率"},
+    "panel_bi.sla_promedio": {"es": "Cumplimiento SLA promedio", "en": "Average SLA compliance", "zh": "平均 SLA 达成率"},
+    "panel_bi.tickets_gestionados": {"es": "Tickets gestionados", "en": "Tickets handled", "zh": "已处理工单"},
+    "panel_bi.sin_dato": {"es": "N/D", "en": "N/A", "zh": "无数据"},
+    "panel_bi.serie_ingresos": {"es": "Ingresos ({simbolo})", "en": "Revenue ({simbolo})", "zh": "收入（{simbolo}）"},
+    "panel_bi.serie_ingresos_titulo": {"es": "Ingresos mensuales", "en": "Monthly revenue", "zh": "月度收入"},
+    "panel_bi.serie_tickets": {"es": "Tickets", "en": "Tickets", "zh": "工单"},
+    "panel_bi.serie_tickets_titulo": {"es": "Volumen de tickets", "en": "Ticket volume", "zh": "工单量"},
+    "panel_bi.serie_sla": {"es": "SLA (%)", "en": "SLA (%)", "zh": "SLA（%）"},
+    "panel_bi.serie_sla_titulo": {"es": "Cumplimiento SLA (%)", "en": "SLA compliance (%)", "zh": "SLA 达成率（%）"},
+})
+
 # 24-11-2026 (barrido de traducciones): preguntas que se siembran en un ciclo de evaluación
 # nuevo (`performance_service.ciclos_y_preguntas.DEFAULT_QUESTIONS`), en el idioma de la empresa.
 _PREGUNTAS_EVALUACION = {

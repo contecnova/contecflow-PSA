@@ -205,3 +205,43 @@ def _registrar() -> None:
 
 
 _registrar()
+
+
+# ── Filas de `app_settings` usadas como almacén por empresa (29-11-2026) ─────
+#
+# Revisión multitenant 29-11-2026. Varios servicios guardan su estado en
+# `app_settings` buscando la fila solo por clave (`filter(key == k).first()`).
+# `AppSetting` lee las filas de la empresa Y las globales, así que esa búsqueda
+# podía devolver la fila GLOBAL y el servicio la sobrescribía para todas las
+# empresas; y al crearla sin empresa escribía una fila global con datos de una.
+# Para escribir, la fila de la empresa de la sesión; para leer, la propia antes
+# que la global.
+
+def fila_de_ajuste_propia(db, clave: str):
+    """La fila de `clave` de la empresa de la sesión (sin empresa: la global). Para escribir."""
+    from app.models.settings import AppSetting
+    org = (getattr(db, "info", None) or {}).get("organization_id")
+    q = db.query(AppSetting).filter(AppSetting.key == clave)
+    q = q.filter(AppSetting.organization_id == org) if org else q.filter(AppSetting.organization_id.is_(None))
+    return q.first()
+
+
+def fila_de_ajuste_para_leer(db, clave: str):
+    """La fila de `clave` de la empresa de la sesión y, si no hay, la global."""
+    from app.models.settings import AppSetting
+    return (db.query(AppSetting).filter(AppSetting.key == clave)
+            .order_by(AppSetting.organization_id.is_(None)).first())
+
+
+def guardar_ajuste_propio(db, clave: str, valor: str, descripcion: Optional[str] = None):
+    """Escribe `valor` en la fila de la empresa de la sesión (la crea si no existe). Devuelve la fila."""
+    from app.models.settings import AppSetting
+    fila = fila_de_ajuste_propia(db, clave)
+    if fila is None:
+        org = (getattr(db, "info", None) or {}).get("organization_id")
+        fila = AppSetting(key=clave, organization_id=org, value=valor,
+                          **({"description": descripcion[:255]} if descripcion else {}))
+        db.add(fila)
+    else:
+        fila.value = valor
+    return fila

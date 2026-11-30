@@ -81,6 +81,8 @@ from app.models.documents import (
     DocumentAccessLevel,
     ApprovalStatus,
 )
+from app.services.documentos.enlaces import asegurar_fichas, de_la_ficha
+from app.services.documentos.tipos import asignar as asignar_tipo
 from app.models.client_portal import (
     ClientUser,
     UATSession,
@@ -2168,7 +2170,8 @@ def main():
 
             for idx in range(1, 4):
                 d_title = f"SEED DOC {proj.code}-{idx:02d}"
-                doc = db.query(Document).filter(Document.project_id == proj.id, Document.title == d_title).first()
+                # F5 (docs/DOCUMENTOS.md §27.6): fichas por `documentos_enlaces` y categoría por tipo.
+                doc = db.query(Document).filter(de_la_ficha("project", proj.id), Document.title == d_title).first()
                 if not doc:
                     creator_id = random.choice(project_member_user_ids) if project_member_user_ids else None
                     if creator_id is None:
@@ -2177,17 +2180,6 @@ def main():
                         id=uid(),
                         title=d_title,
                         description=f"Documento integral del proyecto {proj.code}",
-                        category=random.choice([
-                            DocumentCategory.requirements,
-                            DocumentCategory.deliverable,
-                            DocumentCategory.meeting_notes,
-                            DocumentCategory.contract,
-                        ]),
-                        project_id=proj.id,
-                        client_id=proj.client_id,
-                        milestone_id=random.choice(p_milestones).id if p_milestones else None,
-                        task_id=random.choice(p_tasks).id if p_tasks else None,
-                        ticket_id=random.choice(p_tickets).id if p_tickets else None,
                         requires_approval=bool(random.choice([True, False])),
                         approval_status=random.choice(list(ApprovalStatus)),
                         approved_by=random.choice(project_member_user_ids) if project_member_user_ids and random.random() > 0.4 else None,
@@ -2198,6 +2190,20 @@ def main():
                     )
                     db.add(doc)
                     db.flush()
+                    asignar_tipo(db, doc, random.choice([
+                        DocumentCategory.requirements,
+                        DocumentCategory.deliverable,
+                        DocumentCategory.meeting_notes,
+                        DocumentCategory.contract,
+                    ]))
+                    asegurar_fichas(
+                        db, doc,
+                        project_id=proj.id,
+                        client_id=proj.client_id,
+                        milestone_id=random.choice(p_milestones).id if p_milestones else None,
+                        task_id=random.choice(p_tasks).id if p_tasks else None,
+                        ticket_id=random.choice(p_tickets).id if p_tickets else None,
+                    )
                     created_documents += 1
 
                 # Versions (2 minimum)

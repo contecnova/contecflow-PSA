@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListChecks, ShieldCheck } from 'lucide-react'
 import {
-  Button, Buscador, Card, DateInput, FiltrosDeLista, Input, Modal, SelectRico, Switch, Tabla, Textarea,
+  Button, Buscador, Card, DateInput, FiltrosDeLista, Input, Modal, PieDeModal, SelectRico, Switch, Tabla, Textarea,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -44,7 +44,7 @@ export default function AplicabilidadCert({ programaId }: PropsDePestana) {
           ...marcos.map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
       </FiltrosDeLista>
       <Tabla<FilaSoA> etiqueta={t('cert.aplicabilidad')} filas={filas} cargando={isLoading} ordenable
-        onFila={setAbierta} vacio={{ icono: <ListChecks size={28} />, titulo: t('cert.sin_filas') }}
+        onFila={setAbierta} vacio={{ icono: <ListChecks />, titulo: t('cert.sin_filas') }}
         columnas={[
           { key: 'control', label: t('cert.control'), cabeceraDeFila: true, render: (_v, f) => (
             <div className="cert-celda"><span>{f.titulo}</span>
@@ -154,11 +154,11 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
           <Card>
             <h3 className="cert-bloque__titulo">{t('cert.por_sede')}</h3>
             <p className="cert-apagado">{t('cert.por_sede_ayuda')}</p>
-            <div className="cert-acciones">
+            <PieDeModal>
               <Input label={t('cert.sede')} value={sede} onChange={e => setSede(e.target.value)} />
-              <Button size="sm" variant="secondary" disabled={!sede.trim()} loading={dividir.isPending}
+              <Button variant="secondary" disabled={!sede.trim()} loading={dividir.isPending}
                 onClick={() => dividir.mutate()}>{t('cert.crear_fila_de_sede')}</Button>
-            </div>
+            </PieDeModal>
           </Card>
         )}
       </div>

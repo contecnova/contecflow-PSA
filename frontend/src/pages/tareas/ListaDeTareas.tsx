@@ -29,7 +29,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
   const t = useAppT()
   return (
     tareas.length === 0 ? (
-      <EmptyState icon={<Search size={28} />} title={t('common.no_results')} description={t('tasks.sin_resultados_desc')} />
+      <EmptyState icon={<Search />} title={t('common.no_results')} description={t('tasks.sin_resultados_desc')} />
     ) : compacta ? (
       <div className="u-stack-10">
         {ordenadas.map((task) => {
@@ -40,7 +40,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
               onKeyDown={e => onKeyboardActivate(e, () => onAbrir(task))}
               role="button"
               tabIndex={0}
-              className="tsk-mcard"
+              className="ds-card ds-card--compacto tsk-mcard"
             >
               <div className="tsk-mcard-head">
                 <Checkbox

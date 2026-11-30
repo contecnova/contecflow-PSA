@@ -11,7 +11,7 @@
  * ella siguen. Si se retiran todas, el proceso no arranca hasta publicar otra.
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, Modal, Spinner, EmptyState, TablaSimple } from '../../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, TablaSimple } from '../../components/ui'
 import { History } from 'lucide-react'
 import { bpmnProcessesApi, apiErrorMsg } from '../../services/api'
 import type { ProblemaBpmn, VersionDeProcesoBpmn } from '../../services/api/tipos-documentos'
@@ -71,11 +71,11 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
   })
 
   return (
-    <Modal open title={t('bpm.versiones')} onClose={onClose} width={640}>
+    <Modal open title={t('bpm.versiones')} onClose={onClose}>
       {isLoading ? <Spinner /> : isError ? (
         <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_versiones')}</div>
       ) : versiones.length === 0 ? (
-        <EmptyState icon={<History size={28} />} title={t('bpm.sin_versiones')} />
+        <EmptyState icon={<History />} title={t('bpm.sin_versiones')} />
       ) : (
         <div className="u-stack-10">
           <div className="u-text2-sm">
@@ -95,7 +95,7 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
                     {v.version === seEjecuta ? ` ${t('bpm.se_ejecuta')}` : ''}
                   </td>
                   <td className="bprupa-txt-2">
-                    <div className="u-actions-8">
+                    <PieDeModal>
                       <Button variant="secondary" onClick={() => abrir.mutate(v.version)} disabled={abrir.isPending}>{t('bpm.ver')}</Button>
                       {puedePublicar && !v.is_published && (
                         <Button onClick={() => publicar.mutate(v.version)} loading={publicar.isPending && publicar.variables === v.version} disabled={publicar.isPending}>
@@ -105,7 +105,7 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
                       {puedePublicar && v.state !== 'retired' && (v.is_published || v.state === 'draft') && (
                         <Button variant="danger" onClick={() => pedirRetirar(v.version)} disabled={retirar.isPending}>{t('bpm.retirar')}</Button>
                       )}
-                    </div>
+                    </PieDeModal>
                   </td>
                 </tr>
               ))}
@@ -121,7 +121,7 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
 export function BpmProblemsModal({ problemas, avisos, onClose }: { problemas: ProblemaBpmn[]; avisos?: ProblemaBpmn[]; onClose: () => void }): JSX.Element {
   const { t } = useAppLang()
   return (
-    <Modal open title={t('bpm.no_ejecutable_titulo')} onClose={onClose} width={560}>
+    <Modal open title={t('bpm.no_ejecutable_titulo')} onClose={onClose}>
       <div className="u-stack-10">
         <div className="u-text2-sm">{t('bpm.no_ejecutable_desc')}</div>
         <ul role="alert">
@@ -133,7 +133,7 @@ export function BpmProblemsModal({ problemas, avisos, onClose }: { problemas: Pr
             <ul>{avisos.map((p, i) => <li key={i}>{textoProblema(t, p)}</li>)}</ul>
           </>
         )}
-        <div className="u-row-end"><Button onClick={onClose}>{t('common.close')}</Button></div>
+        <PieDeModal><Button onClick={onClose}>{t('common.close')}</Button></PieDeModal>
       </div>
     </Modal>
   )

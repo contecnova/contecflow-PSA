@@ -57,7 +57,6 @@ def test_ninguna_exencion_de_grc_esta_obsoleta(fastapi_app):
 
 
 @pytest.mark.parametrize("path, modulo", [
-    ("/api/v1/conectores/estado", "conectores"),
     ("/api/v1/lessons", "lessons"),
     ("/api/v1/bpmn-instances/inbox", "bpmn-instances"),
     ("/api/v1/collaboration/teams", "collaboration"),

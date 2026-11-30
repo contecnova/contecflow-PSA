@@ -1,13 +1,10 @@
-/* SLACalendarsPage — calendarios y festivos para el cómputo de SLA */
-
-.slac-tarjeta { padding: 16px 20px; }
 
 .slac-input {
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 9px 13px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-base);
   outline: none;
@@ -17,8 +14,8 @@
 }
 .slac-input--sm {
   width: auto;
-  border-radius: 5px;
-  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-sm);
 }
 .slac-input--grow { flex: 1; min-width: 0; }
@@ -33,14 +30,14 @@
   color: var(--text-2);
   letter-spacing: 0.07em;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: var(--space-1-5);
 }
 fieldset.slac-days { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.slac-days legend { padding: 0; }
 
 .slac-day {
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: var(--space-1-5) var(--space-3);
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
   font-size: var(--text-sm);
@@ -53,13 +50,12 @@ fieldset.slac-days legend { padding: 0; }
   background: var(--accent-muted);
   color: var(--accent);
 }
-.slac-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 
 /* Festivos */
 .slac-add {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-end;
 }
 @media (width <= 520px) {
@@ -69,42 +65,42 @@ fieldset.slac-days legend { padding: 0; }
   max-height: 200px;
   overflow-y: auto;
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .slac-list__item { border-bottom: 1px solid var(--surface-4); }
 .slac-list__item:nth-child(even) { background: color-mix(in srgb, var(--text-1) 2%, transparent); }
-.slac-edit-row { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
-.slac-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: var(--text-sm); }
+.slac-edit-row { display: flex; align-items: center; gap: var(--space-1-5); padding: var(--space-1-5) var(--space-3); }
+.slac-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
 .slac-row__date { color: var(--text-2); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .slac-row__name { flex: 1; min-width: 0; color: var(--text-1); }
 
-.slac-check { border-top: 1px solid var(--surface-4); padding-top: 14px; }
+.slac-check { border-top: 1px solid var(--surface-4); padding-top: var(--space-4); }
 .slac-check__title {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-1);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-3);
 }
-.slac-check__row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.slac-check__row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .slac-check__row > :first-child { flex: 1; min-width: 160px; }
 .slac-result {
-  margin-top: 10px;
-  padding: 10px 14px;
-  border-radius: 8px;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   border: 1px solid var(--surface-4);
   background: var(--danger-bg);
   font-size: var(--text-base);
 }
-.slac-result__title { color: var(--danger); display: flex; align-items: center; gap: 6px; }
+.slac-result__title { color: var(--danger); display: flex; align-items: center; gap: var(--space-1-5); }
 .slac-result--ok { background: var(--success-bg); }
 .slac-result--ok .slac-result__title { color: var(--success); }
 .slac-result__holiday { color: var(--warning); font-size: var(--text-sm); }
 
 /* Lista de calendarios */
-.slac-cal { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.slac-cal__name { font-weight: 600; font-size: var(--text-md); margin-bottom: 4px; }
-.slac-cal__meta { display: flex; gap: 16px; font-size: var(--text-sm); color: var(--text-2); flex-wrap: wrap; }
-.slac-cal__meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.slac-cal { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.slac-cal__name { font-weight: 600; font-size: var(--text-md); margin-bottom: var(--space-1); }
+.slac-cal__meta { display: flex; gap: var(--space-4); font-size: var(--text-sm); color: var(--text-2); flex-wrap: wrap; }
+.slac-cal__meta > span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 
 .slac-day:focus-visible {
   outline: 2px solid var(--accent);

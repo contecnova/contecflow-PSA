@@ -58,6 +58,9 @@ class Notebook(Base):
     color = Column(String(20), nullable=True)
     sort_order = Column(Integer, nullable=False, default=0)
     is_quick = Column(Boolean, nullable=False, default=False)
+    # Gestor documental F4 (30-11-2026, D8): el dueño decide si sus páginas entran en el índice
+    # común de conocimiento. Falso por defecto (privado); migración 226.
+    en_indice = Column(Boolean, nullable=False, default=False, server_default="0")
     transferred_from = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     transferred_at = Column(DateTime(timezone=True), nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)

@@ -56,13 +56,13 @@ export default function MensajeDelChatEnVivo({
   const soloAdjunto = adjuntos.length > 0 && adjuntos.some(a => a.name === m.body)
   const interactivo = activa && !borrado && m.author_type !== 'system'
   const historial: AccionDeMensaje[] = lado === 'team' && onHistorial && (m.edited_at || borrado)
-    ? [{ clave: 'historial', etiqueta: t('governedconversations.ver_historial'), icono: <History size={13} aria-hidden="true" />, onClick: () => onHistorial(m) }]
+    ? [{ clave: 'historial', etiqueta: t('governedconversations.ver_historial'), icono: <History size={14} aria-hidden="true" />, onClick: () => onHistorial(m) }]
     : []
   const acciones: AccionDeMensaje[] = !interactivo ? historial : [
-    { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={13} aria-hidden="true" />, onClick: () => onResponder(m) },
+    { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={14} aria-hidden="true" />, onClick: () => onResponder(m) },
     ...(esMio ? [
-      { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={13} aria-hidden="true" />, onClick: () => onEditar(m) },
-      { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={13} aria-hidden="true" />, onClick: () => onBorrar(m), peligro: true },
+      { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={14} aria-hidden="true" />, onClick: () => onEditar(m) },
+      { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={14} aria-hidden="true" />, onClick: () => onBorrar(m), peligro: true },
     ] : []),
     ...historial,
   ]

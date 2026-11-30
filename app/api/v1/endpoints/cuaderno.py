@@ -66,6 +66,8 @@ class CuadernoIn(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     color: Optional[str] = Field(None, max_length=20)
     section_title: Optional[str] = Field(None, max_length=200)
+    # Gestor documental F4 (D8): solo el dueño; sus páginas entran (o salen) del índice común.
+    en_indice: Optional[bool] = None
 
 
 class SeccionIn(BaseModel):
@@ -199,7 +201,7 @@ def crear_cuaderno(body: CuadernoIn, db: Session = Depends(get_db),
 def editar_cuaderno(nb_id: str, body: CuadernoIn, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("cuaderno.usar"))):
     nb = servicio.editar_cuaderno(db, current_user, nb_id, body.model_dump(exclude_none=True))
-    return _ok(db, {"id": nb.id, "title": nb.title, "color": nb.color})
+    return _ok(db, {"id": nb.id, "title": nb.title, "color": nb.color, "en_indice": bool(nb.en_indice)})
 
 
 @router.delete("/notebooks/{nb_id}", summary="Mandar un cuaderno a la papelera")

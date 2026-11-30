@@ -7,7 +7,7 @@ import { type CSSProperties, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { leccionesApi } from '../../services/api'
-import { Button, Pulsable } from '../ui'
+import { Button, Pulsable, EmptyState, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import FormularioDeLeccion from './FormularioDeLeccion'
 import FichaDeLeccion, { ColorDeEstado } from './FichaDeLeccion'
@@ -26,18 +26,17 @@ export default function LeccionesDeOrigen({ id, origen = 'project', cerrado = fa
   return (
     <div className="u-stack-12">
       <LeccionesQueAplican contexto={origen} id={id} />
-      <section aria-label={t(`lec.de_este_${origen}`)} className="ledeor-box-1">
+      <section aria-label={t(`lec.de_este_${origen}`)} className="ds-card ds-card--compacto ledeor-box-1">
         <div className="ledeor-row-1">
           <strong className="u-sm">{t(`lec.de_este_${origen}`)}</strong>
-          <Button size="sm" variant={cerrado && !lista.length ? 'primary' : 'secondary'} icon={<Plus size={13} />} className="leccione-sx1" onClick={() => setNueva(true)}>
+          <Button size="sm" variant={cerrado && !lista.length ? 'primary' : 'secondary'} icon={<Plus />} className="leccione-sx1" onClick={() => setNueva(true)}>
             {t('lec.registrar')}
           </Button>
         </div>
         {cerrado && !lista.length && !propias.isLoading && (
-          <div role="status" className="ledeor-box-2">{t(`lec.cerrado_sin_leccion_${origen}`)}</div>
+          <Aviso tono="aviso">{t(`lec.cerrado_sin_leccion_${origen}`)}</Aviso>
         )}
-        {lista.length === 0 ? <div className="u-text3-sm">{t('lec.ninguna_registrada')}</div>
-          : lista.map(l => (
+        {lista.length === 0 ? <EmptyState compacto title={t('lec.ninguna_registrada')} /> : lista.map(l => (
             <Pulsable key={l.id} onClick={() => setAbierta(l.id)} className="ledeor-row-2">
               <span className="ledeor-txt-1">{l.codigo}</span>
               <span className="u-flex1">{l.titulo}</span>

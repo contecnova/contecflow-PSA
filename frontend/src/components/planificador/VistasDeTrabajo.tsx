@@ -141,12 +141,12 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
         <Select suelto className="ds-input plan-vbarra__select" aria-label={t('planificador.vistas_guardadas')} value={vistaGuardada} onChange={e => aplicarGuardada(e.target.value)} placeholder={t('planificador.vistas_guardadas')}>
           {guardadas.map((v: VistaGuardada) => <option key={v.id} value={v.id}>{v.name}{v.is_shared ? ` · ${t('planificador.compartida')}` : ''}</option>)}
         </Select>
-        <Button size="md" variant="secondary" icon={<Save size={14} />} loading={guardar.isPending}
+        <Button variant="secondary" icon={<Save />} loading={guardar.isPending}
           onClick={async () => { const n = await pedirTexto({ message: t('planificador.nombre_de_vista'), required: true }); if (n?.trim()) guardar.mutate(n.trim()) }}>
           {t('planificador.guardar_vista')}
         </Button>
         {vistaGuardada && (
-          <Button size="md" variant="ghost" icon={<Trash2 size={14} />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_vista'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(vistaGuardada) }}>
+          <Button variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_vista'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(vistaGuardada) }}>
             {t('planificador.borrar')}
           </Button>
         )}
@@ -209,7 +209,7 @@ function SelectorDeColumnas({ visibles, onCambiar }: { visibles: Columna[]; onCa
 
   return (
     <div ref={raiz} className="plan-columnas">
-      <Button size="md" variant="secondary" icon={<Columns3 size={14} />} aria-expanded={abierto} aria-controls={idPanel}
+      <Button variant="secondary" icon={<Columns3 />} aria-expanded={abierto} aria-controls={idPanel}
         onClick={() => setAbierto(a => !a)}>
         {t('planificador.columnas')}
       </Button>
@@ -241,7 +241,7 @@ function TablaEditable({ tareas, columnas, personas, editable, onCambio }: {
   const opcionesPersona = [{ valor: '', etiqueta: t('planificador.sin_asignar') }, ...personas.map(p => ({ valor: p.id, etiqueta: p.full_name }))]
 
   return (
-    <TablaSimple className="plan-card plan-vtabla-marco" claseTabla="plan-vtabla" etiqueta={t('planificador.vista_table')}>
+    <TablaSimple className="ds-card ds-card--plano plan-vtabla-marco" claseTabla="plan-vtabla" etiqueta={t('planificador.vista_table')}>
         <thead>
           <tr>
             <th scope="col" className="plan-vtabla__tarea">{t('planificador.col_tarea')}</th>
@@ -343,7 +343,7 @@ function LineaTemporal({ tareas }: { tareas: TaskListItem[] }) {
   const pct = (s: string) => ((aFecha(s).getTime() - min) / (max - min)) * 100
   const ancho = (a: string, b: string) => Math.max(((aFecha(b).getTime() + DIA_MS - aFecha(a).getTime()) / (max - min)) * 100, 0.5)
   return (
-    <div className="plan-card plan-stack">
+    <div className="ds-card plan-card">
       <div className="plan-row plan-row--between plan-muted"><span>{fmtDate(new Date(min))}</span><span>{fmtDate(new Date(max - DIA_MS))}</span></div>
       {con.map(x => (
         <div key={x.id} className="plan-stack plan-lt__fila">
@@ -387,7 +387,7 @@ function Calendario({ tareas }: { tareas: TaskListItem[] }) {
   const corto = formateadorDeFecha({ weekday: 'short' })
   const semana = Array.from({ length: 7 }, (_, i) => corto.format(new Date(2024, 0, 1 + i)))
   return (
-    <div className="plan-card plan-stack">
+    <div className="ds-card plan-card">
       <NavegadorDeMes mes={mes} onCambiar={setMes} />
       <div className="plan-cal">
         {semana.map(d => <div key={d} className="plan-cal__cab">{d}</div>)}

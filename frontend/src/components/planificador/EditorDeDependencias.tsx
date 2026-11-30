@@ -87,14 +87,14 @@ export default function EditorDeDependencias({ projectId }: { projectId: string 
             onChange={e => setNueva(n => ({ ...n, successor_id: e.target.value }))} placeholder={t('planificador.sucesora')}>
             {tareas.filter(x => x.id !== nueva.predecessor_id).map(x => <option key={x.id} value={x.id}>{nombre[x.id]}</option>)}
           </Select>
-          <Button size="sm" type="submit" icon={<Plus size={13} />} loading={crear.isPending}
+          <Button size="sm" type="submit" icon={<Plus />} loading={crear.isPending}
             disabled={!nueva.predecessor_id || !nueva.successor_id}>{t('planificador.anadir_dependencia')}</Button>
         </form>
       )}
       {deps.length === 0 ? (
-        <EmptyState icon={<Link2 size={20} />} title={t('planificador.sin_dependencias')} description={t('planificador.sin_dependencias_desc')} />
+        <EmptyState icon={<Link2 />} title={t('planificador.sin_dependencias')} description={t('planificador.sin_dependencias_desc')} />
       ) : (
-        <div className="plan-card plan-tabla-scroll">
+        <div className="ds-card plan-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
             <thead>
               <tr>
@@ -125,7 +125,7 @@ export default function EditorDeDependencias({ projectId }: { projectId: string 
                   <td>{nombre[d.successor_id] ?? d.successor_id}</td>
                   <td>
                     {puedeEditar && (
-                      <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_dependencia'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(d.id) }}>
+                      <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_dependencia'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(d.id) }}>
                         {t('planificador.borrar')}
                       </Button>
                     )}

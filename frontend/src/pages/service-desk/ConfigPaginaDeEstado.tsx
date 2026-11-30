@@ -52,7 +52,7 @@ export default function ConfigPaginaDeEstado() {
     <div className="copadees-stack-1">
       <div className="copadees-head">
         <div className="copadees-intro">{t('sd_cfg.sp_intro')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('sd_cfg.sp_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('sd_cfg.sp_new')}</Button>
       </div>
       {enlace?.url && (
         <div className="ds-card">
@@ -62,7 +62,7 @@ export default function ConfigPaginaDeEstado() {
           <code className="copadees-codigo">{enlace.embed}</code>
         </div>
       )}
-      {isLoading ? <Spinner /> : componentes.length === 0 ? <EmptyState icon={<MonitorCheck size={28} />} title={t('sd_cfg.sp_empty')} description={t('sd_cfg.cfg_sp_empty_desc')} /> : (
+      {isLoading ? <Spinner /> : componentes.length === 0 ? <EmptyState icon={<MonitorCheck />} title={t('sd_cfg.sp_empty')} description={t('sd_cfg.cfg_sp_empty_desc')} /> : (
         <div className="ds-card ds-card--plano">
           {componentes.map(c => (
             <div className="copadees-fila" key={c.id}>
@@ -72,8 +72,8 @@ export default function ConfigPaginaDeEstado() {
               <Select suelto placeholder={false} aria-label={c.name} value={c.status} onChange={e => cambiar.mutate({ c, status: e.target.value })} className="copadees-estado">
                 {ESTADOS.map(s => <option key={s} value={s}>{t(`sd_cfg.sp_st_${s}`)}</option>)}
               </Select>
-              <Button size="xs" variant="secondary" icon={<Megaphone size={12} />} onClick={() => setDeclarando(c)}>{t('sd_cfg.sp_declare')}</Button>
-              <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(c.id), danger: true })}>
+              <Button size="sm" variant="secondary" icon={<Megaphone />} onClick={() => setDeclarando(c)}>{t('sd_cfg.sp_declare')}</Button>
+              <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(c.id), danger: true })}>
                 {t('common.delete')}</Button>
             </div>
           ))}

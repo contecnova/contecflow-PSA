@@ -32,7 +32,7 @@ import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtNumber } from '../../utils/helpers'
 import { sanitizeUrl } from '../../utils/security'
-import { Button, Pulsable, Input, IconButton, TextoConEnlaces } from '../../components/ui'
+import { Button, Pulsable, Input, IconButton, TextoConEnlaces, EmptyState } from '../../components/ui'
 import TextoTraducido from '../../components/traduccion/TextoTraducido'
 import { useTraducirBajoDemanda } from '../../components/traduccion/useTraducirBajoDemanda'
 import { POLL_FREQUENT_MS, STALE_1_HOUR_MS } from '../../constants/timings'
@@ -67,21 +67,21 @@ export function MessageBubble({ msg, compact, isMine, showName = true, onReact, 
   const trad = useTraducirBajoDemanda(msg.id)
   const puedeTraducir = trad.disponible && !deleted && !!msg.body?.trim()
   const acciones: AccionDeMensaje[] = [
-    { clave: 'hilo', etiqueta: traducir('chat.reply_in_thread'), icono: <MessageSquare size={13} aria-hidden="true" />, onClick: onReplyThread },
+    { clave: 'hilo', etiqueta: traducir('chat.reply_in_thread'), icono: <MessageSquare size={14} aria-hidden="true" />, onClick: onReplyThread },
     ...(puedeTraducir ? [{
       clave: 'traducir',
       etiqueta: trad.traduccion ? traducir('traduccion_admin.chat_quitar_traduccion') : traducir('traduccion_admin.chat_traducir'),
-      icono: <Languages size={13} aria-hidden="true" />, onClick: trad.traduccion ? trad.quitar : trad.pedir,
+      icono: <Languages size={14} aria-hidden="true" />, onClick: trad.traduccion ? trad.quitar : trad.pedir,
     }] : []),
-    { clave: 'fijar', etiqueta: traducir('chat.pin'), icono: <Pin size={13} aria-hidden="true" />, onClick: onPin },
-    { clave: 'guardar', etiqueta: traducir('chat.save'), icono: <Bookmark size={13} aria-hidden="true" />, onClick: onSave },
-    { clave: 'tarea', etiqueta: traducir('chat.link_task'), icono: <ListChecks size={13} aria-hidden="true" />, onClick: () => onLink && onLink('task') },
-    { clave: 'ticket', etiqueta: traducir('chat.link_ticket'), icono: <Headphones size={13} aria-hidden="true" />, onClick: () => onLink && onLink('ticket') },
-    { clave: 'entregable', etiqueta: traducir('chat.link_deliverable'), icono: <FileText size={13} aria-hidden="true" />, onClick: () => onLink && onLink('deliverable') },
-    { clave: 'riesgo', etiqueta: traducir('chat.link_risk'), icono: <AlertCircle size={13} aria-hidden="true" />, onClick: () => onLink && onLink('risk') },
+    { clave: 'fijar', etiqueta: traducir('chat.pin'), icono: <Pin size={14} aria-hidden="true" />, onClick: onPin },
+    { clave: 'guardar', etiqueta: traducir('chat.save'), icono: <Bookmark size={14} aria-hidden="true" />, onClick: onSave },
+    { clave: 'tarea', etiqueta: traducir('chat.link_task'), icono: <ListChecks size={14} aria-hidden="true" />, onClick: () => onLink && onLink('task') },
+    { clave: 'ticket', etiqueta: traducir('chat.link_ticket'), icono: <Headphones size={14} aria-hidden="true" />, onClick: () => onLink && onLink('ticket') },
+    { clave: 'entregable', etiqueta: traducir('chat.link_deliverable'), icono: <FileText size={14} aria-hidden="true" />, onClick: () => onLink && onLink('deliverable') },
+    { clave: 'riesgo', etiqueta: traducir('chat.link_risk'), icono: <AlertCircle size={14} aria-hidden="true" />, onClick: () => onLink && onLink('risk') },
     ...(isMine ? [
-      { clave: 'editar', etiqueta: traducir('chat.edit'), icono: <Pencil size={13} aria-hidden="true" />, onClick: onEdit },
-      { clave: 'borrar', etiqueta: traducir('chat.delete'), icono: <Trash2 size={13} aria-hidden="true" />, onClick: onDelete, peligro: true },
+      { clave: 'editar', etiqueta: traducir('chat.edit'), icono: <Pencil size={14} aria-hidden="true" />, onClick: onEdit },
+      { clave: 'borrar', etiqueta: traducir('chat.delete'), icono: <Trash2 size={14} aria-hidden="true" />, onClick: onDelete, peligro: true },
     ] : []),
   ]
 
@@ -95,7 +95,7 @@ export function MessageBubble({ msg, compact, isMine, showName = true, onReact, 
       borrado={deleted}
       esBot={!!msg.bot_id}
       editado={!!msg.edited_at}
-      fijado={msg.is_pinned ? <Pin size={11} className="u-warning" role="img" aria-label={traducir('chat.pinned')} /> : null}
+      fijado={msg.is_pinned ? <Pin size={12} className="u-warning" role="img" aria-label={traducir('chat.pinned')} /> : null}
       textos={{
         mensajeDe: traducir('chat.message_from', { author }),
         acciones: traducir('chat.message_actions'),
@@ -179,12 +179,12 @@ function TarjetaDeActa({ meta }: { meta: BotMeta }) {
   const destino = meta.link || (meta.meeting_id ? `/meetings-ai?meeting=${meta.meeting_id}` : '')
   return (
     <div className="chat-card chat-card--acta">
-      <div className="chat-card__icon" aria-hidden="true"><FileText size={15} /></div>
+      <div className="chat-card__icon" aria-hidden="true"><FileText size={16} /></div>
       <div className="u-min0">
         <div className="chat-card__title">{traducir('chat.card_acta_de_reunion')}</div>
         <div className="u-text2-sm">{traducir('chat.card_actions_detected', { count: meta.actions?.length || 0 })}</div>
         {destino && (
-          <Button size="xs" variant="secondary" icon={<FileText size={12} />} onClick={() => navigate(destino)}>
+          <Button size="sm" variant="secondary" icon={<FileText />} onClick={() => navigate(destino)}>
             {traducir('chat.card_ver_acta')}
           </Button>
         )}
@@ -195,7 +195,7 @@ function TarjetaDeActa({ meta }: { meta: BotMeta }) {
 
 function PollCard({ meta }: { meta: BotMeta }) {
   return (
-    <div className="chat-poll">
+    <div className="ds-card ds-card--inset chat-poll">
       <div className="chat-poll__q"><BarChart3 size={14} aria-hidden="true" /> {meta.question}</div>
       {(meta.options || []).map((o, i) => (
         <Pulsable type="button" key={i} className="chat-poll__opt">{o.label} <span className="u-text3-xs">({o.votes || 0})</span></Pulsable>
@@ -223,8 +223,8 @@ function AttachmentChip({ att }: { att: Attachment }) {
 
   if (meta.is_quarantined) {
     return (
-      <div className="chat-att chat-att--quarantine">
-        <AlertCircle size={13} aria-hidden="true" /> {att.name} · {traducir('chat.quarantine')}
+      <div className="ds-card ds-card--inset chat-att chat-att--quarantine">
+        <AlertCircle size={14} aria-hidden="true" /> {att.name} · {traducir('chat.quarantine')}
       </div>
     )
   }
@@ -239,8 +239,8 @@ function AttachmentChip({ att }: { att: Attachment }) {
   }
 
   return (
-    <a href={downloadUrl || '#'} target="_blank" rel="noopener noreferrer" className="chat-att">
-      <FileText size={15} className="u-accent" aria-hidden="true" />
+    <a href={downloadUrl || '#'} target="_blank" rel="noopener noreferrer" className="ds-card ds-card--inset chat-att">
+      <FileText size={16} className="u-accent" aria-hidden="true" />
       <div className="u-flex1-min0">
         <div className="chat-att__name">{att.name}</div>
         <div className="u-text3">
@@ -297,10 +297,10 @@ export function ThreadPanel({ conv, rootId, onClose }: { conv: Conv; rootId: str
     <aside className="chat-thread" aria-label={traducir('chat.thread')}>
       <div className="chat-thread__head">
         <h2 className="u-sm-700 chat-reset-h">{traducir('chat.thread_replies', { count: thread.length })}</h2>
-        <IconButton variante="caja" onClick={onClose} ariaLabel={traducir('chat.close')}><X size={14} aria-hidden="true" /></IconButton>
+        <IconButton variante="caja" onClick={onClose} ariaLabel={traducir('chat.close')}><X aria-hidden="true" /></IconButton>
       </div>
       <div className="chat-thread__body">
-        {thread.length === 0 && <div className="u-text3-xs">{traducir('chat.sin_respuestas_todavia')}</div>}
+        {thread.length === 0 && <EmptyState compacto title={traducir('chat.sin_respuestas_todavia')} />}
         {/* 24-11-2026 (burbujas): las respuestas del hilo, con la misma fila que el chat. */}
         {thread.map((m, i) => {
           const autor = m.author_name || traducir('chat.user')

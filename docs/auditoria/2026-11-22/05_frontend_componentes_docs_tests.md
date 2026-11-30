@@ -207,7 +207,7 @@ Repo con **147 revisiones de Alembic y una sola cabeza, `195_flujo_de_demanda`**
 | `docs/CLIENTES_INTERNOS`, `CMDB_SOFTWARE_Y_VULNERABILIDADES`, `FLUJO_DE_DEMANDA`, `PROVEEDORES_Y_EXTERNALIZACION` | Módulos recientes | Al día | Las rutas y las migraciones 189-195 coinciden |
 | `docs/SERVICE_DESK.md`, `GUIA_DE_DISENO.md` | Service Desk y diseño | Al día | Las rutas citadas existen |
 | `docs/COLLABORATION_E2E_ENCRYPTION_OPTIONAL.md` | Propuesta E2E | Histórico → ✅ marcado como histórico 23-11-2026 | Declara que no está implementado |
-| `docs/COMPARATIVA_CONTECMIND_CONTECINTELLIGENCE.md` | Comparativa | Parcial → ✅ actualizado 23-11-2026 | :75 «five record types», cuando son 24 |
+| `docs/COMPARATIVA_<producto retirado>.md` | Comparativa | Parcial → ✅ actualizado 23-11-2026 | :75 «five record types», cuando son 24 |
 | `docs/CONFIGURACION.md` | Configuración del operador | Al día | — |
 | `docs/CONFIGURACION_INVENTARIO.md` | Inventario anterior | Histórico → ✅ marcado como histórico 23-11-2026 | :8 `deps.py:188-205`, hoy en 177-195 |
 | `docs/CONFIG_LOCATION_FULL_TABLE.md`, `CONFIG_LOCATION_MAP.md` | Mapa de ajustes | Desfasado → ✅ actualizado 23-11-2026 | El cuerpo describe 191 ajustes. Hasta el aviso (:5-9) está mal: dice «476 campos, 256 claves en 24 grupos» y hay unos 634 campos (288 en `config.py` y 346 en `config_groups`, contados con regex) y 392 claves en 31 grupos |

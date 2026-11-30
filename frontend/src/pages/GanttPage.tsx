@@ -12,7 +12,7 @@ import { tasksApi, taskDependenciesApi, aiCopilotApi, planificacionApi, type Nod
 import type { SugerenciaDelGantt, SugerenciasDelGantt } from '../services/api/tipos-analitica'
 import type { CambioDeFechas, DependenciaDeTarea } from '../services/api/tipos-proyectos'
 import { BarChart2, CalendarDays, CalendarCheck } from 'lucide-react'
-import { Button, Spinner, EmptyState, Tabs, Page, Buscador, FilterSelect } from '../components/ui'
+import { Button, EmptyState, Tabs, Page, Buscador, FilterSelect, Cargando } from '../components/ui'
 import PanelDelPlan from '../components/planificador/PanelDelPlan'
 import PanelDeLineasBase from '../components/planificador/PanelDeLineasBase'
 import EditorDeDependencias from '../components/planificador/EditorDeDependencias'
@@ -221,12 +221,10 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       </div>
 
       {isLoading ? (
-        <div className="gantt-row">
-          <Spinner size={32} />
-        </div>
+        <Cargando />
       ) : !hasTasks ? (
         <EmptyState
-          icon={<CalendarDays size={28} />}
+          icon={<CalendarDays />}
           title={t('gantt.no_tasks')}
           description={t('gantt.no_tasks_desc')}
         />
@@ -283,7 +281,7 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       actions={puedeEditar ? (
         // 16-11-2026: auto-planificar = motor determinista (vista previa → aplicar);
         // la sugerencia por IA queda como opción secundaria dentro de la vista previa.
-        <Button icon={<CalendarCheck size={14} />} onClick={() => setAutoPlanOpen(true)}
+        <Button icon={<CalendarCheck />} onClick={() => setAutoPlanOpen(true)}
           disabled={idsDeProyecto.length === 0}
           title={traducir('pagina_gantt.auto_planificar_ayuda')}>
           {t('pagina_gantt.auto_planificar')}

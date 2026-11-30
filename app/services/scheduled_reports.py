@@ -13,17 +13,17 @@ Canales de distribución:
 
 Invocado por Celery beat cada hora: app.worker.run_scheduled_reports
 
-Auditoria 2026-11 (#35). Hay otro sistema de envios programados,
-`bi_report_delivery_service.py` (beat `bi-scheduled-delivery`), y NO se fusionan
-porque programan cosas distintas: aqui un informe con tipo (KPI OLAP, utilizacion,
-pipeline, portfolio o una metrica de la pantalla de Informes) que se maqueta en
-PDF por `report_pdf_service` y se guarda en la tabla `scheduled_reports`
-(hora/dia de envio, estado del ultimo envio, pantalla de Facturacion/Informes);
-alli una consulta del constructor de informes BI (preset) que se exporta como
-datos (xlsx/csv/json/pdf tabular), con «enviar solo si cambio» y diff entre
-envios, guardada en `app_settings`. Lo que si comparten es la entrega:
-`entrega_saliente` (Slack/Teams con URL validada y correo por
-`notification_service`, un mensaje por destinatario).
+F5 del motor analítico (29-11-2026): un solo motor de envíos programados
+(`ejecutar_programados_vencidos`, beat `run-scheduled-reports`) despacha estos informes y las
+entregas de BI; el beat `bi-scheduled-delivery` y la «entrega condicional» se retiraron.
+
+Auditoria 2026-11 (#35) y cierre de F5 (24-11-2026, migración 221): una sola tabla para todos
+los programas. Los de siempre llevan un tipo (KPI, utilización, pipeline, portfolio o una métrica
+de Informes) y se maquetan en PDF por `report_pdf_service`; los de `report_type = "informe"` son
+programas del generador único (`analitica/informes.py`) que `bi_report_delivery_service` exporta
+como datos (xlsx/csv/json/pdf tabular), con «enviar solo si cambia» y diff entre envíos (antes, JSON
+en `app_settings`). Comparten la entrega (`entrega_saliente`: Slack/Teams con URL validada y correo
+por `notification_service`, un mensaje por destinatario).
 
 18-11-2026 (auditoria de textos fijos): correo, asunto y resumen de Slack en el
 idioma de la empresa (`textos_de_salida`), con su nombre (`OrgBranding`, o el
@@ -40,6 +40,9 @@ from typing import Optional
 from app.models.billing_reports import ScheduledReport
 
 logger = logging.getLogger("contecflow.scheduled_reports")
+
+#: Programas del generador único de informes (`bi_report_delivery_service`, migración 221).
+TIPO_INFORME = "informe"
 
 #: Hora local de envio si el informe no fija `send_hour` (antes un 8 escrito en
 #: `_get_next_run` e interpretado en UTC; ronda 2 auditoria 2026-11-22).
@@ -366,9 +369,12 @@ def ejecutar_informes_vencidos(db, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     reports = db.query(ScheduledReport).filter(
         ScheduledReport.is_active.is_(True),
+        (ScheduledReport.report_type.is_(None)) | (ScheduledReport.report_type != TIPO_INFORME),
         (ScheduledReport.next_run_at.is_(None)) | (ScheduledReport.next_run_at <= now),
     ).all()
     enviados = fallidos = 0
+    e, f = _ejecutar_programas_de_informe(db, now)
+    enviados, fallidos = enviados + e, fallidos + f
     for report in reports:
         try:
             _execute_report(report, db)
@@ -398,6 +404,41 @@ def ejecutar_informes_vencidos(db, now: datetime | None = None) -> dict:
     return {"enviados": enviados, "fallidos": fallidos}
 
 
+def _ejecutar_programas_de_informe(db, now: datetime) -> tuple[int, int]:
+    """Los programas del generador único (`report_type = "informe"`, antes JSON de entregas de BI en
+    `app_settings`): misma tabla y mismo despacho; cada uno decide si toca por su cron o frecuencia."""
+    from app.services import bi_report_delivery_service as entregas
+    enviados = fallidos = 0
+    filas = db.query(ScheduledReport).filter(ScheduledReport.is_active.is_(True),
+                                             ScheduledReport.report_type == TIPO_INFORME).all()
+    for fila in filas:
+        if not entregas.programa_vencido(fila, now):
+            continue
+        try:
+            resultado = entregas.ejecutar_programa(db, fila)
+            if resultado.get("ok"):
+                enviados += 1
+            else:
+                fallidos += 1
+        except Exception:  # noqa: BLE001  un programa no para a los demás
+            fallidos += 1
+            logger.exception("Programa de informe %s: fallo al enviar", fila.id)
+            db.rollback()
+    return enviados, fallidos
+
+
+def ejecutar_programados_vencidos(db, now: datetime | None = None) -> dict:
+    """El ÚNICO motor de envíos programados (F5 del motor analítico, 29-11-2026; un solo
+    almacenamiento desde el 24-11-2026, migración 221).
+
+    Antes había tres motores (informes :00, entregas BI :45 y la «entrega condicional» sin
+    ejecutor) y dos formas de guardar (esta tabla y JSON de entregas en `app_settings`). Ahora un
+    beat (`run-scheduled-reports`) y una tabla: los informes con tipo (PDF maquetado) y los
+    programas del generador único (`report_type = "informe"`).
+    """
+    return {"informes": ejecutar_informes_vencidos(db, now)}
+
+
 # Segunda auditoría 2026-11 (#19): `run_due_reports` (sesión propia SIN
 # contexto de tenant, sin llamadas) se borró; el worker llama a
 # `ejecutar_informes_vencidos` por organización.
@@ -424,6 +465,12 @@ def execute_report_now(report_id: str, db) -> dict:
     report = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
     if not report:
         return {"ok": False, "error": "Informe no encontrado"}
+    if getattr(report, "report_type", None) == TIPO_INFORME:
+        # Programa del generador único: lo envía su despacho (exportación de datos y canales).
+        from app.services import bi_report_delivery_service as entregas
+        r = entregas.ejecutar_programa(db, report)
+        return {"ok": bool(r.get("ok")), "recipients": json.loads(report.recipients or "[]"),
+                "report_type": TIPO_INFORME, **({} if r.get("ok") else {"error": "; ".join(r.get("errors") or [])})}
     try:
         _execute_report(report, db)
         report.last_run_at = datetime.now(timezone.utc)

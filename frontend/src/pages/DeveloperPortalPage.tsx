@@ -73,7 +73,7 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
   })
 
   if (newSecret) return (
-    <Modal open title={t('developer.app_created')} onClose={onClose} width={520}>
+    <Modal open title={t('developer.app_created')} onClose={onClose}>
       <div className="u-stack-16">
         <div className="devp-card">
           <p className="devp-text">
@@ -81,11 +81,11 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
           </p>
           <div className="u-mb-10">
             <label className="developer-portal-page-e1">{t('developer.client_id')}</label>
-            <code className="ds-codigo developer-portal-page-e6">{newSecret.client_id}</code>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{newSecret.client_id}</code>
           </div>
           <div>
             <label className="developer-portal-page-e1">{t('developer.client_secret')}</label>
-            <code className="ds-codigo developer-portal-page-e6">{newSecret.client_secret}</code>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{newSecret.client_secret}</code>
           </div>
         </div>
         <Button onClick={onClose}>{t('developer.got_it')}</Button>
@@ -94,7 +94,7 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
   )
 
   return (
-    <Modal open title={isEdit ? t('developer.edit_app', { name: app.name }) : t('developer.new_oauth_app')} onClose={onClose} width={540}>
+    <Modal open title={isEdit ? t('developer.edit_app', { name: app.name }) : t('developer.new_oauth_app')} onClose={onClose}>
       <div className="u-stack-14">
         <div>
           <Input label={t('developer.app_name_label')} id={`${idCampo}-1`} value={f.name} onChange={set('name')} placeholder={t('developer.app_name_placeholder')} />{msg('name')}
@@ -146,19 +146,19 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
   }
 
   return (
-    <Modal open title={t('developer.credentials_modal_title', { name: app.name })} onClose={onClose} width={540}>
+    <Modal open title={t('developer.credentials_modal_title', { name: app.name })} onClose={onClose}>
       <div className="u-stack-16">
         <div>
           <label className="developer-portal-page-e7">{t('developer.client_id')}</label>
           <div className="u-row-center-8">
-            <code className="ds-codigo developer-portal-page-e5">{app.client_id}</code>
-            <Button variant="secondary" icon={<Copy size={14} />} onClick={() => copy(app.client_id)} className="develope-sx1">{t('developer.copy_btn')}</Button>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e5">{app.client_id}</code>
+            <Button variant="secondary" icon={<Copy />} onClick={() => copy(app.client_id)} className="develope-sx1">{t('developer.copy_btn')}</Button>
           </div>
         </div>
         <div>
           <label className="developer-portal-page-e7">{t('developer.client_secret')}</label>
           <p className="devp-text-2">{t('developer.secret_not_shown')}</p>
-          <Button variant="secondary" icon={<RotateCw size={14} />} onClick={() => openConfirmGlobal({
+          <Button variant="secondary" icon={<RotateCw />} onClick={() => openConfirmGlobal({
             title: t('developer.rotate_confirm_title'),
             message: t('developer.rotate_confirm_message'),
             onConfirm: () => rotate(),
@@ -168,11 +168,11 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
         </div>
         <div>
           <label className="developer-portal-page-e7">{t('developer.token_endpoint')}</label>
-          <code className="ds-codigo developer-portal-page-e6">{apiUrlAbsoluta('/developer/token')}</code>
+          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{apiUrlAbsoluta('/developer/token')}</code>
         </div>
         <div>
           <label className="developer-portal-page-e7">{t('developer.userinfo_endpoint')}</label>
-          <code className="ds-codigo developer-portal-page-e6">{apiUrlAbsoluta('/developer/userinfo')}</code>
+          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{apiUrlAbsoluta('/developer/userinfo')}</code>
         </div>
         <div className="devp-card-2">
           <strong>{t('developer.client_credentials_example')}</strong>
@@ -214,10 +214,10 @@ export default function DeveloperPortalPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader
-        icon={<Code2 size={18} />}
+        icon={<Code2 />}
         title={t('nav.developer_portal')}
         subtitle={t('developer.portal_subtitle')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('developer.new_app_btn')}</Button>}
+        actions={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('developer.new_app_btn')}</Button>}
         showListExport={apps.length > 0}
         exportTargetSelector='[data-export-table="developer-apps-list"]'
         exportFilePrefix='developer_apps'
@@ -225,15 +225,15 @@ export default function DeveloperPortalPage(): JSX.Element {
 
       {isLoading ? <Spinner /> : apps.length === 0 ? (
         <EmptyState
-          icon={<AppWindow size={28} />}
+          icon={<AppWindow />}
           title={t('developer.no_apps')}
           description={t('developer.no_apps_subtitle')}
-          action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('developer.new_app_btn')}</Button>}
+          action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('developer.new_app_btn')}</Button>}
         />
       ) : (
         <div data-export-table="developer-apps-list" className="devp-grid">
           {apps.map(app => (
-            <div key={app.id} className="devp-card-3">
+            <div key={app.id} className="ds-card">
               <div className="devp-row-2">
                 <div className="devp-box-2">{app.name}</div>
                 <StatusBadge kind={app.is_active ? 'success' : 'neutral'}>{app.is_active ? t('developer.app_card_active') : t('developer.app_card_inactive')}</StatusBadge>
@@ -266,14 +266,14 @@ export default function DeveloperPortalPage(): JSX.Element {
         <AppDetail app={viewCreds} onClose={() => setViewCreds(null)} onRotated={(d) => setRotatedSecret(d)} />
       )}
       {rotatedSecret && (
-        <Modal open title={t('developer.new_secret_generated')} onClose={() => { setRotatedSecret(null); setViewCreds(null) }} width={480}>
+        <Modal open title={t('developer.new_secret_generated')} onClose={() => { setRotatedSecret(null); setViewCreds(null) }} size="sm">
           <div className="u-stack-12">
             <div className="devp-card-5">
               <p className="devp-text-4">
                 <AlertTriangle size={14} aria-hidden /> {t('developer.save_new_secret')}
               </p>
               <label className="developer-portal-page-e1">{t('developer.client_secret')}</label>
-              <code className="ds-codigo developer-portal-page-e6">{rotatedSecret.client_secret}</code>
+              <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{rotatedSecret.client_secret}</code>
             </div>
             <Button onClick={() => { setRotatedSecret(null); setViewCreds(null) }}>{t('developer.understood_btn')}</Button>
           </div>

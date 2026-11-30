@@ -703,11 +703,44 @@ def _organizacion_vinculada(db, clave: str, valor: Optional[str], canal: str) ->
         if len(orgs) == 1:
             return orgs.pop()
         if len(orgs) > 1:
+            # 29-11-2026 (multitenant §6.1): entre varias, la ÚNICA que ha probado la
+            # propiedad (`verificar <código>` escrito al bot); si no, ninguna.
+            from app.services.identificadores_reclamables import espacio_de_ajuste, organizacion_unica
+            elegida = organizacion_unica(db, espacio_de_ajuste(clave), valor, orgs)
+            if elegida:
+                return elegida
             logger.error("%s: %s=%s esta vinculado a varias organizaciones; se rechaza", canal, clave, valor)
             raise VinculoAmbiguo(f"{clave}={valor}")
-    logger.warning("%s: %s=%r sin organizacion vinculada; el usuario se busca en todas. "
-                   "Configura %s en la organizacion.", canal, clave, valor, clave)
+    logger.warning("%s: %s=%r sin organizacion vinculada. Configura %s en la organizacion "
+                   "(y verificalo: docs/seguridad/multitenant.md §6.1).", canal, clave, valor, clave)
     return None
+
+
+_NADIE = "__ninguna_organizacion__"
+
+
+def _organizacion_para_buscar_usuario(db, clave: str, valor: Optional[str], canal: str) -> Optional[str]:
+    """La organización en la que se busca al usuario de un bot por su NOMBRE, o `_NADIE`.
+
+    29-11-2026 (revisión multitenant): sin vínculo (`SLACK_TEAM_ID`/`TEAMS_TENANT_ID`)
+    el usuario se buscaba en TODAS las organizaciones por el nombre visible, que pone
+    quien escribe: un tenant de M365 ajeno con un usuario llamado como alguien de la
+    empresa B actuaba como B (ver tickets, comentar, resolver, leer su base de
+    conocimiento). Ahora, sin vínculo, solo si el despliegue tiene UNA organización
+    activa (lo que mantiene los bots de una sola empresa); con varias, nadie.
+    """
+    org = _organizacion_vinculada(db, clave, valor, canal)
+    if org:
+        return org
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.mfa import Organization
+    with sin_filtro_de_tenant(db):
+        activas = [o for (o,) in db.query(Organization.id).filter(Organization.is_active.is_(True)).limit(2).all()]
+    if len(activas) == 1:
+        return activas[0]
+    logger.warning("%s: %s=%r sin organizacion vinculada y hay varias organizaciones: no se identifica "
+                   "a nadie por nombre", canal, clave, valor)
+    return _NADIE
 
 
 def organizacion_del_workspace_de_slack(db, team_id: Optional[str]) -> Optional[str]:
@@ -741,31 +774,19 @@ def find_user_by_slack_name(db, user_name: str, team_id: Optional[str] = None):
         (func.lower(User.username) == nombre) | (func.lower(User.email).like(f"{nombre}@%")),
     )
     try:
-        org = _organizacion_vinculada(db, "SLACK_TEAM_ID", team_id, "Slack")
+        org = _organizacion_para_buscar_usuario(db, "SLACK_TEAM_ID", team_id, "Slack")
     except VinculoAmbiguo:
         return None
-    if org:
-        consulta = consulta.filter(User.organization_id == org)
+    if org == _NADIE:
+        return None
+    consulta = consulta.filter(User.organization_id == org)
     return _uno_solo(consulta.limit(2).all())
 
 
-def find_user_by_teams_name(db, teams_name: str, tenant_id: Optional[str] = None):
-    """Usuario de Teams: nombre completo exacto (sin mayusculas) y sin ambiguedad."""
-    nombre = " ".join((teams_name or "").split()).lower()
-    if not nombre:
-        return None
-    from sqlalchemy import func
-    consulta = db.query(User).filter(
-        User.is_active == True,  # noqa: E712
-        func.lower(User.full_name) == nombre,
-    )
-    try:
-        org = _organizacion_vinculada(db, "TEAMS_TENANT_ID", tenant_id, "Teams")
-    except VinculoAmbiguo:
-        return None
-    if org:
-        consulta = consulta.filter(User.organization_id == org)
-    return _uno_solo(consulta.limit(2).all())
+# 29-11-2026 (multitenant §6.2): `find_user_by_teams_name` se ha retirado. El bot de
+# Teams ya no identifica por el nombre visible (lo pone quien escribe; dos personas
+# pueden llamarse igual): solo por el vínculo `(tenant, aadObjectId)` que la persona
+# crea con un código de un solo uso (`app/services/vinculos_de_bot.py`).
 
 
 def slack_create_task_from_text(db, text: str, user) -> dict:

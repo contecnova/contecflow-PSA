@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, XCircle, Activity, PauseCircle, MousePointerClick } from 'lucide-react'
 import { sdWorkflowDesignerApi, type ApiError } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
-import { Button, Spinner, StatusBadge, Modal, EmptyState, Select, TablaSimple, Input, Textarea } from '../../components/ui'
+import { Button, Spinner, StatusBadge, Modal, PieDeModal, EmptyState, Select, TablaSimple, Input, Textarea, Cargando, Aviso } from '../../components/ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -61,11 +61,11 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
 
   return (
     <div className="wfd-runs">
-      <div className="wfd-panel">
+      <div className="ds-card ds-card--plano wfd-panel">
         {isLoading ? (
-          <div className="wfd-loading"><Spinner /></div>
+          <Cargando />
         ) : runs.length === 0 ? (
-          <EmptyState icon={<Activity size={28} />}
+          <EmptyState icon={<Activity />}
             title={traducir('workflowdesigner.aun_no_hay_ejecuciones')}
             description={traducir('workflowdesigner.pulsa_ejecutar_para_iniciar_una_nueva')} />
         ) : (
@@ -101,9 +101,9 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
         )}
       </div>
       {/* Detail panel */}
-      <div className="wfd-panel wfd-panel--detail">
+      <div className="ds-card wfd-panel ds-card--compacto wfd-panel--detail">
         {!activeRunId ? (
-          <EmptyState icon={<MousePointerClick size={28} />}
+          <EmptyState icon={<MousePointerClick />}
             title={traducir('workflowdesigner.selecciona_una_ejecucion_para_ver_su_historial')} />
         ) : !runDetail ? (
           <Spinner />
@@ -118,16 +118,14 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
                 </div>
               </div>
               {runDetail.run.status === 'running' || runDetail.run.status === 'waiting' ? (
-                <Button size="sm" variant="secondary" icon={<XCircle size={12} />} onClick={() => confirmarCancelar(runDetail.run.id)}>
+                <Button size="sm" variant="secondary" icon={<XCircle />} onClick={() => confirmarCancelar(runDetail.run.id)}>
                   {traducir('workflowdesigner.cancelar')}
                 </Button>
               ) : null}
             </div>
 
             {runDetail.run.last_error && (
-              <div className="wfd-error-box" role="alert">
-                {runDetail.run.last_error}
-              </div>
+              <Aviso tono="peligro">{runDetail.run.last_error}</Aviso>
             )}
 
             {runDetail.run.status === 'waiting' && (
@@ -142,9 +140,7 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
               <div className="wfd-heading">
                 {traducir('workflowdesigner.historial', { n: runDetail.steps.length })}
               </div>
-              {runDetail.steps.length === 0 ? (
-                <div className="u-text3-xs">{traducir('workflowdesigner.sin_pasos_aun')}</div>
-              ) : runDetail.steps.map((s, i) => (
+              {runDetail.steps.length === 0 ? <EmptyState compacto title={traducir('workflowdesigner.sin_pasos_aun')} /> : runDetail.steps.map((s, i) => (
                 <div key={s.id} className="wfd-step" style={colorVar(NODE_VISUAL[s.node_type]?.color || 'var(--text-3)')}>
                   <div className="wfd-step__head">
                     <span className="wfd-step__name">
@@ -225,7 +221,7 @@ export function StartRunModal({ blueprint, onClose, onStarted }: { blueprint: Bl
     onError: (e: ApiError) => toast.error(e?.response ? extractErr(e, traducir('workflowdesigner.error')) : (e?.message || traducir('workflowdesigner.error'))),
   })
   return (
-    <Modal open title={traducir('workflowdesigner.iniciar_ejecucion')} onClose={onClose} width={520}>
+    <Modal open title={traducir('workflowdesigner.iniciar_ejecucion')} onClose={onClose}>
       <div className="u-stack-12">
         <div className="u-row-10">
           <div className="u-flex1">
@@ -243,12 +239,12 @@ export function StartRunModal({ blueprint, onClose, onStarted }: { blueprint: Bl
             {traducir('workflowdesigner.las_decisiones_del_workflow_lo_evaluaran_p')} <code>priority == 'P1'</code>).
           </div>
         </div>
-        <div className="wfd-actions wfd-actions--mt4">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('workflowdesigner.cancelar')}</Button>
-          <Button icon={<Play size={12} />} onClick={() => start.mutate()} loading={start.isPending}>
+          <Button icon={<Play />} onClick={() => start.mutate()} loading={start.isPending}>
             {traducir('workflowdesigner.ejecutar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

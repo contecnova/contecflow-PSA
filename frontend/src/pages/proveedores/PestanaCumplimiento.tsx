@@ -14,7 +14,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, FileCheck2, KeyRound, Pencil, PlayCircle, Plus, ShieldAlert, Trash2, UserX } from 'lucide-react'
-import { Button, Card, Checkbox, IconButton, Input, Modal, Select, Spinner, TablaSimple, useErroresDeCampo, Textarea } from '../../components/ui'
+import { Button, Card, Checkbox, IconButton, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, useErroresDeCampo, Textarea, EmptyState, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -56,7 +56,7 @@ function FormularioDeDocumento({ subId, doc, onClose }: { subId: string; doc: Do
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={doc ? t('proveedores.editar_documento') : t('proveedores.nuevo_documento')} onClose={onClose} width={600}>
+    <Modal open title={doc ? t('proveedores.editar_documento') : t('proveedores.nuevo_documento')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Select className="prv-completo" label={t('proveedores.tipo_de_documento')} value={f.doc_type} placeholder={false} onChange={set('doc_type')} error={campos.de('doc_type')}
@@ -70,10 +70,10 @@ function FormularioDeDocumento({ subId, doc, onClose }: { subId: string; doc: Do
           <Input className="prv-completo" label={t('subcontractors.notes')} value={f.notes} onChange={set('notes')} error={campos.de('notes')} />
         </div>
         <Checkbox checked={f.verified} onChange={v => setF(x => ({ ...x, verified: v }))} label={t('proveedores.verificado')} ayuda={t('proveedores.verificado_d')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -101,7 +101,7 @@ function FormularioDeEvaluacion({ subId, onClose }: { subId: string; onClose: ()
   })
   const opciones = [1, 2, 3, 4, 5].map(n => ({ value: String(n), label: t(`proveedores.puntos_${n}`) }))
   return (
-    <Modal open title={t('proveedores.nueva_evaluacion')} onClose={onClose} width={600}>
+    <Modal open title={t('proveedores.nueva_evaluacion')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.nueva_evaluacion_d')}</p>
         <div className="prv-rejilla">
@@ -112,10 +112,10 @@ function FormularioDeEvaluacion({ subId, onClose }: { subId: string; onClose: ()
         </div>
         <Checkbox checked={diligencia} onChange={setDiligencia} label={t('proveedores.due_diligence')} />
         <Textarea label={t('subcontractors.notes')} id="prv-evaluacion-notas" value={notas} onChange={e => setNotas(e.target.value)} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -143,7 +143,7 @@ function FormularioDeAcceso({ subId, onClose }: { subId: string; onClose: () => 
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.nuevo_acceso')} onClose={onClose} width={600}>
+    <Modal open title={t('proveedores.nuevo_acceso')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="prv-rejilla">
           <Input label={t('proveedores.sistema')} required value={f.system} onChange={set('system')} error={campos.de('system')} />
@@ -157,10 +157,10 @@ function FormularioDeAcceso({ subId, onClose }: { subId: string; onClose: () => 
           <Input className="prv-completo" label={t('proveedores.justificacion')} value={f.justification} onChange={set('justification')} error={campos.de('justification')} />
         </div>
         <Checkbox checked={f.personal_data} onChange={v => setF(x => ({ ...x, personal_data: v }))} label={t('proveedores.datos_personales')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.system.trim() || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -226,24 +226,24 @@ export default function PestanaCumplimiento({ sub, onCambio }: { sub: Subcontrat
           {gestionar && estado !== 'offboarded' && (
             <div className="u-row-6">
               {estado === 'suspended'
-                ? <Button size="sm" variant="secondary" icon={<PlayCircle size={14} />} onClick={() => cambiarCiclo('reactivate')}>{t('proveedores.reactivar')}</Button>
-                : <Button size="sm" variant="secondary" icon={<Ban size={14} />} onClick={() => cambiarCiclo('suspend')}>{t('proveedores.suspender')}</Button>}
-              <Button size="sm" variant="danger" icon={<UserX size={14} />} onClick={() => cambiarCiclo('offboard')}>{t('proveedores.dar_de_baja')}</Button>
+                ? <Button size="sm" variant="secondary" icon={<PlayCircle />} onClick={() => cambiarCiclo('reactivate')}>{t('proveedores.reactivar')}</Button>
+                : <Button size="sm" variant="secondary" icon={<Ban />} onClick={() => cambiarCiclo('suspend')}>{t('proveedores.suspender')}</Button>}
+              <Button size="sm" variant="danger" icon={<UserX />} onClick={() => cambiarCiclo('offboard')}>{t('proveedores.dar_de_baja')}</Button>
             </div>
           )}
         </div>
         {c.required.length > 0 && <p className="u-text2-sm">{t('proveedores.exigidos_n', { docs: c.required.map(d => etiquetaDe(t, 'doc_', d)).join(', ') })}</p>}
-        {c.missing.length > 0 && <div className="prv-aviso prv-aviso--peligro prv-mt">{t('proveedores.faltan_n', { docs: c.missing.map(d => etiquetaDe(t, 'doc_', d)).join(', ') })}</div>}
-        {c.expiring.length > 0 && <div className="prv-aviso prv-mt">{t('proveedores.caducan_n', { docs: c.expiring.map(d => `${etiquetaDe(t, 'doc_', d.doc_type)} (${fmtDate(d.expires_at)})`).join(', ') })}</div>}
+        {c.missing.length > 0 && <Aviso tono="peligro" className="prv-mt">{t('proveedores.faltan_n', { docs: c.missing.map(d => etiquetaDe(t, 'doc_', d)).join(', ') })}</Aviso>}
+        {c.expiring.length > 0 && <Aviso tono="aviso" className="prv-mt">{t('proveedores.caducan_n', { docs: c.expiring.map(d => `${etiquetaDe(t, 'doc_', d.doc_type)} (${fmtDate(d.expires_at)})`).join(', ') })}</Aviso>}
       </Card>
 
       {/* Documentos */}
       <Card className="prv-bloque">
         <div className="prv-cabecera-item">
           <div className="prv-bloque-titulo"><FileCheck2 size={16} aria-hidden />{t('proveedores.documentos')}</div>
-          {gestionar && <Button size="sm" icon={<Plus size={14} />} onClick={() => setDocumento('nuevo')}>{t('proveedores.nuevo_documento')}</Button>}
+          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setDocumento('nuevo')}>{t('proveedores.nuevo_documento')}</Button>}
         </div>
-        {c.documents.length === 0 ? <p className="u-text2-sm">{t('proveedores.sin_documentos')}</p> : (
+        {c.documents.length === 0 ? <EmptyState compacto title={t('proveedores.sin_documentos')} /> : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table">
               <thead>
@@ -270,9 +270,9 @@ export default function PestanaCumplimiento({ sub, onCambio }: { sub: Subcontrat
                     <td className="sub-td">
                       {gestionar && (
                         <div className="u-row-6">
-                          <IconButton variante="caja" onClick={() => setDocumento(d)} ariaLabel={t('proveedores.editar_documento')} title={t('proveedores.editar_documento')}><Pencil size={14} aria-hidden /></IconButton>
+                          <IconButton variante="caja" onClick={() => setDocumento(d)} ariaLabel={t('proveedores.editar_documento')} title={t('proveedores.editar_documento')}><Pencil aria-hidden /></IconButton>
                           <IconButton variante="caja" tono="peligro" onClick={async () => { if (await confirmar({ message: t('proveedores.borrar_documento_confirmar'), danger: true })) borrarDoc.mutate(d.id) }}
-                            ariaLabel={t('proveedores.borrar_documento')} title={t('proveedores.borrar_documento')}><Trash2 size={14} aria-hidden /></IconButton>
+                            ariaLabel={t('proveedores.borrar_documento')} title={t('proveedores.borrar_documento')}><Trash2 aria-hidden /></IconButton>
                         </div>
                       )}
                     </td>
@@ -288,7 +288,7 @@ export default function PestanaCumplimiento({ sub, onCambio }: { sub: Subcontrat
       <Card className="prv-bloque">
         <div className="prv-cabecera-item">
           <div className="prv-bloque-titulo"><ShieldAlert size={16} aria-hidden />{t('proveedores.evaluacion_de_riesgo')}</div>
-          {gestionar && <Button size="sm" icon={<Plus size={14} />} onClick={() => setEvaluando(true)}>{t('proveedores.nueva_evaluacion')}</Button>}
+          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setEvaluando(true)}>{t('proveedores.nueva_evaluacion')}</Button>}
         </div>
         {c.latest_assessment ? (
           <div className="u-stack-8">
@@ -314,9 +314,9 @@ export default function PestanaCumplimiento({ sub, onCambio }: { sub: Subcontrat
       <Card className="prv-bloque">
         <div className="prv-cabecera-item">
           <div className="prv-bloque-titulo"><KeyRound size={16} aria-hidden />{t('proveedores.registro_de_accesos')}</div>
-          {gestionar && <Button size="sm" icon={<Plus size={14} />} onClick={() => setAcceso(true)}>{t('proveedores.nuevo_acceso')}</Button>}
+          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setAcceso(true)}>{t('proveedores.nuevo_acceso')}</Button>}
         </div>
-        {c.access_grants.length === 0 ? <p className="u-text2-sm">{t('proveedores.sin_accesos')}</p> : (
+        {c.access_grants.length === 0 ? <EmptyState compacto title={t('proveedores.sin_accesos')} /> : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table">
               <thead>
@@ -341,7 +341,7 @@ export default function PestanaCumplimiento({ sub, onCambio }: { sub: Subcontrat
                     </td>
                     <td className="sub-td">
                       {gestionar && g.active && (
-                        <Button size="xs" variant="ghost" className="sub-borrar"
+                        <Button size="sm" variant="ghost" className="sub-borrar"
                           onClick={async () => {
                             const motivo = await pedirTexto({ message: t('proveedores.revocar_acceso_confirmar', { sistema: g.system }), label: t('proveedores.motivo'), danger: true })
                             if (motivo !== null) revocar.mutate({ id: g.id, motivo: motivo || null })

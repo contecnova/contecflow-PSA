@@ -72,7 +72,7 @@ export default function CalendarioDeEquipo({ onAbrir }: { onAbrir: (id: string) 
       </div>
       {q.isLoading && <Spinner label={ta('cargando')} />}
       {q.isError && <AvisoDeError error={q.error} defecto={ta('error_cargar')} />}
-      {q.data && personas.length === 0 && <EmptyState svgIcon={<CalendarDays size={26} />} title={ta('equipo_sin_ausencias')} description="" />}
+      {q.data && personas.length === 0 && <EmptyState svgIcon={<CalendarDays />} title={ta('equipo_sin_ausencias')} description="" />}
       {personas.length > 0 && (
         <RejillaPersonaDia
           titulo={ta('calendario_de_equipo')}
@@ -91,7 +91,7 @@ export default function CalendarioDeEquipo({ onAbrir }: { onAbrir: (id: string) 
             return {
               estado: a.private ? CLAVE_PRIVADA : (a.absence_type_id ?? a.type),
               tentativa: a.status !== 'approved',
-              contenido: parcial ? <Clock size={10} aria-hidden /> : undefined,
+              contenido: parcial ? <Clock size={12} aria-hidden /> : undefined,
               detalle: [
                 `${p.nombre} · ${tipo} · ${ta(`estado_${a.status}`)}`,
                 parcial ? ta('parcial_por_horas') : '',

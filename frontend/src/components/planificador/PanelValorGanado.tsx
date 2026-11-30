@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, Camera, Gauge, TrendingUp, Wallet } from 'lucide-react'
 import { planificacionApi } from '../../services/api'
-import { Button, EmptyState, KpiCard, Spinner } from '../ui'
+import { Button, EmptyState, KpiCard, Spinner, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -54,31 +54,29 @@ export default function PanelValorGanado({ projectId }: { projectId: string }) {
   return (
     <div className="plan-stack">
       {d.pv_source !== 'baseline' && (
-        <div className="plan-aviso">{t('planificador.evm_sin_linea_base')}</div>
+        <Aviso tono="aviso">{t('planificador.evm_sin_linea_base')}</Aviso>
       )}
       <div className="plan-kpis">
-        <KpiCard icon={<Wallet size={16} />} label={t('planificador.bac')} value={dinero(d.bac)} />
-        <KpiCard icon={<TrendingUp size={16} />} label={t('planificador.pv')} value={d.pv == null ? '—' : dinero(d.pv)}
+        <KpiCard icon={<Wallet />} label={t('planificador.bac')} value={dinero(d.bac)} />
+        <KpiCard icon={<TrendingUp />} label={t('planificador.pv')} value={d.pv == null ? '—' : dinero(d.pv)}
           sub={d.pct_planned == null ? undefined : t('planificador.pct_planificado', { n: d.pct_planned })} />
-        <KpiCard icon={<Activity size={16} />} label={t('planificador.ev')} value={dinero(d.ev)} sub={t('planificador.pct_avance', { n: d.pct_complete })} />
-        <KpiCard icon={<Wallet size={16} />} label={t('planificador.ac')} value={dinero(d.ac)} />
-        <KpiCard icon={<Gauge size={16} />} label={t('planificador.cpi')} value={indice(d.cpi)} danger={d.cpi != null && d.cpi < 1} />
-        <KpiCard icon={<Gauge size={16} />} label={t('planificador.spi')} value={indice(d.spi)} danger={d.spi != null && d.spi < 1} />
+        <KpiCard icon={<Activity />} label={t('planificador.ev')} value={dinero(d.ev)} sub={t('planificador.pct_avance', { n: d.pct_complete })} />
+        <KpiCard icon={<Wallet />} label={t('planificador.ac')} value={dinero(d.ac)} />
+        <KpiCard icon={<Gauge />} label={t('planificador.cpi')} value={indice(d.cpi)} danger={d.cpi != null && d.cpi < 1} />
+        <KpiCard icon={<Gauge />} label={t('planificador.spi')} value={indice(d.spi)} danger={d.spi != null && d.spi < 1} />
         <KpiCard label={t('planificador.eac')} value={dinero(d.eac)} sub={t('planificador.vac', { v: dinero(d.vac) })} warning={d.vac < 0} />
         <KpiCard label={t('planificador.tcpi')} value={indice(d.tcpi)} />
       </div>
-      <div className="plan-card">
+      <div className="ds-card plan-card">
         <div className="plan-row plan-row--between">
           <h3 className="plan-card__titulo">{t('planificador.curva_s')}</h3>
           {gestiona && (
-            <Button size="xs" variant="subtle" icon={<Camera size={12} />} loading={punto.isPending} onClick={() => punto.mutate()}>
+            <Button size="sm" variant="subtle" icon={<Camera />} loading={punto.isPending} onClick={() => punto.mutate()}>
               {t('planificador.guardar_punto')}
             </Button>
           )}
         </div>
-        {serie.length === 0 ? (
-          <p className="plan-muted">{t('planificador.curva_vacia')}</p>
-        ) : (
+        {serie.length === 0 ? <EmptyState compacto title={t('planificador.curva_vacia')} /> : (
           <div className="plan-grafica">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={serie}>

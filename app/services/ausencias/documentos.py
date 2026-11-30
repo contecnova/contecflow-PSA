@@ -193,8 +193,9 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
           sustituye_a: Optional[str] = None, nota: Optional[str] = None, ip: Optional[str] = None) -> dict:
     from app.core.config import settings
     from app.core.uploads import validate_upload
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
     from app.services.audit import audit_log
+    from app.services.documentos.tipos import tipo_de_clave
     from app.services.collaboration._storage import scan_with_av
     from app.services.s3_service import file_storage
     from app.services.settings_service import get_runtime_int
@@ -222,7 +223,8 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
             raise error(404, "no_encontrado", detail="El documento a sustituir no existe", que="documento")
     version = (previo.version + 1) if previo else 1
     doc = Document(id=str(uuid.uuid4()), organization_id=a.organization_id,
-                   title=f"{tipo.nombre} · {a.start_date}"[:255], category=DocumentCategory.other,
+                   title=f"{tipo.nombre} · {a.start_date}"[:255],
+                   tipo_id=tipo_de_clave(db, a.organization_id, "other"),   # F5 (§27.6)
                    created_by=usuario.id, description=None)
     db.add(doc)
     clave, tamano = file_storage.upload_file(file_content=contenido, file_name=nombre or "documento",

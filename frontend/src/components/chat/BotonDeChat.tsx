@@ -49,8 +49,8 @@ export function BotonesDeLlamada({ onLlamar, etiquetaVoz, etiquetaVideo, video =
 }) {
   return (
     <>
-      <BotonDeChat onClick={() => onLlamar('audio')} title={etiquetaVoz} disabled={desactivado}><Phone size={15} aria-hidden="true" /></BotonDeChat>
-      {video && <BotonDeChat onClick={() => onLlamar('video')} title={etiquetaVideo} disabled={desactivado}><Video size={15} aria-hidden="true" /></BotonDeChat>}
+      <BotonDeChat onClick={() => onLlamar('audio')} title={etiquetaVoz} disabled={desactivado}><Phone size={16} aria-hidden="true" /></BotonDeChat>
+      {video && <BotonDeChat onClick={() => onLlamar('video')} title={etiquetaVideo} disabled={desactivado}><Video size={16} aria-hidden="true" /></BotonDeChat>}
     </>
   )
 }

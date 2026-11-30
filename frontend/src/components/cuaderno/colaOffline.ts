@@ -49,6 +49,17 @@ export function establecerAmbitoCuaderno(userId: string | null | undefined, orgI
   ambito = nuevo
 }
 
+/**
+ * 29-11-2026 (revisión multitenant): al cerrar sesión, fuera las copias de lectura
+ * de la persona que se va (hasta 50 páginas). Lo pendiente de enviar se conserva:
+ * es trabajo suyo sin sincronizar y su base solo se abre con su usuario y empresa.
+ */
+export async function borrarCopiasDelCuaderno(): Promise<void> {
+  const b = bd()
+  try { await b?.paginas.clear() } catch { /* sin IndexedDB (modo privado) */ }
+  establecerAmbitoCuaderno(null, null)
+}
+
 function bd(): BaseDelCuaderno | null {
   if (!ambito || typeof indexedDB === 'undefined') return null
   if (!base) base = new BaseDelCuaderno(`contecflow_cuaderno_${ambito}`)

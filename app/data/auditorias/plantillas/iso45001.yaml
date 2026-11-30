@@ -1,0 +1,34 @@
+# Plantilla sembrada: seguridad y salud en el trabajo (ISO 45001). Redacción propia.
+clave: iso45001
+uso: auditoria
+familia: sst
+nombres: {es: Auditoría de SST ISO 45001, en: ISO 45001 OHS audit, zh: ISO 45001 职业健康安全审核}
+descripciones:
+  es: Evaluación de riesgos, EPI, formación y preparación ante emergencias.
+  en: Risk assessment, PPE, training and emergency preparedness.
+  zh: 风险评估、个人防护装备、培训和应急准备。
+secciones:
+- clave: riesgos
+  titulos: {es: Evaluación de riesgos, en: Risk assessment, zh: 风险评估}
+  preguntas:
+  - clave: evaluacion_vigente
+    tipo: si_no_na
+    textos: {es: La evaluación de riesgos del puesto está al día, en: The workstation risk assessment is up to date, zh: 工位风险评估为最新}
+- clave: epi
+  titulos: {es: Equipos de protección, en: Protective equipment, zh: 防护装备}
+  preguntas:
+  - clave: uso_epi
+    tipo: ok_nok_na
+    textos: {es: Se usan los EPI exigidos, en: Required PPE is worn, zh: 按要求佩戴个人防护装备}
+    critica: true
+    clasificacion: nc_mayor
+    evidencia: foto
+- clave: emergencias
+  titulos: {es: Emergencias, en: Emergencies, zh: 应急}
+  preguntas:
+  - clave: extintores
+    tipo: ok_nok_na
+    textos: {es: Extintores accesibles y revisados, en: Fire extinguishers accessible and inspected, zh: 灭火器可取用且已检查}
+  - clave: simulacro
+    tipo: fecha
+    textos: {es: Fecha del último simulacro, en: Date of the last drill, zh: 最近一次演练日期}

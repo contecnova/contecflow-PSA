@@ -7,10 +7,10 @@ import { useMutation } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
 import { politicasApi } from '../../services/api'
 import type { DocumentoDePolitica, ExplicacionDePolitica, Huella, Simulacion } from '../../services/api/tipos-politicas'
-import { Button, EmptyState, KpiCard, Spinner, Checkbox, Radio } from '../ui'
+import { Button, EmptyState, KpiCard, Spinner, Checkbox, Radio, StatusBadge, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
 import { extractErr } from '../../utils/helpers'
-import { textoDeValor, useTextos } from './comun'
+import { textoDeValor, useTextos, tonoDePolitica } from './comun'
 import { Input } from '../ui'
 
 export default function Simulador({ documento }: { documento: DocumentoDePolitica & { id?: string; familia_id?: string } }) {
@@ -36,10 +36,10 @@ export default function Simulador({ documento }: { documento: DocumentoDePolitic
           <DateInput className="pol-campo" aria-label={t('pol.desde')} value={desde} onChange={e => setDesde(e.target.value)} />
           <DateInput className="pol-campo" aria-label={t('pol.hasta')} value={hasta} onChange={e => setHasta(e.target.value)} />
         </>}
-        <Button icon={<Play size={14} />} onClick={() => sim.mutate()} loading={sim.isPending}>{t('pol.simular')}</Button>
+        <Button icon={<Play />} onClick={() => sim.mutate()} loading={sim.isPending}>{t('pol.simular')}</Button>
       </div>
       {sim.isPending && <Spinner label={t('pol.simulando')} />}
-      {sim.isError && <div role="alert" className="pol-error">{extractErr(sim.error, t('pol.error_simular'))}</div>}
+      {sim.isError && <Aviso tono="peligro">{extractErr(sim.error, t('pol.error_simular'))}</Aviso>}
       {sim.data && <Resultados s={sim.data} soloCambios={soloCambios} setSoloCambios={setSoloCambios} />}
     </div>
   )
@@ -83,11 +83,11 @@ export function HuellaVisible({ h }: { h: Huella }) {
   const { t } = useTextos()
   return (
     <span className="pol-fila">
-      <span className={`pol-chip pol-chip--${h.decision}`}>{t(`pol.decision_${h.decision}`)}</span>
-      {(h.niveles + h.pasos) > 0 && <span className="pol-chip">{t('pol.n_niveles', { n: h.niveles + h.pasos })}</span>}
-      {h.avisos > 0 && <span className="pol-chip">{t('pol.n_avisos', { n: h.avisos })}</span>}
-      {h.requisitos.map(r => <span key={r} className="pol-chip">{t(`pol.res_${r}`)}</span>)}
-      {h.etiquetas.map(e => <span key={e} className="pol-chip">#{e}</span>)}
+      <StatusBadge kind={tonoDePolitica(h.decision)} caps={false}>{t(`pol.decision_${h.decision}`)}</StatusBadge>
+      {(h.niveles + h.pasos) > 0 && <StatusBadge caps={false}>{t('pol.n_niveles', { n: h.niveles + h.pasos })}</StatusBadge>}
+      {h.avisos > 0 && <StatusBadge caps={false}>{t('pol.n_avisos', { n: h.avisos })}</StatusBadge>}
+      {h.requisitos.map(r => <StatusBadge key={r} caps={false}>{t(`pol.res_${r}`)}</StatusBadge>)}
+      {h.etiquetas.map(e => <StatusBadge key={e} caps={false}>#{e}</StatusBadge>)}
     </span>
   )
 }

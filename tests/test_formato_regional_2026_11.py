@@ -37,10 +37,8 @@ def test_EL_ESTRUCTURAL_sin_euro_en_las_etiquetas_servidas():
     ficheros = [
         "app/api/v1/endpoints/analytics.py",
         "app/services/bi_smart_alerts/constants.py",
-        "app/services/report_builder_service.py",
-        "app/services/billing_reports/report_catalog_service.py",
         "app/services/report_pdf_service.py",
-        "app/services/bi_export_service.py",
+        "app/api/v1/endpoints/bi_export.py",
         "app/services/scheduled_reports.py",
         "app/services/alert_service.py",
         "app/services/proposal_service.py",

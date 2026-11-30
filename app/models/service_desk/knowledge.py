@@ -31,10 +31,11 @@ class KBArticle(Base):
     view_count = Column(Integer, default=0)
     # Veces que un cliente dijo «esto me lo resuelve» antes de abrir un ticket.
     deflection_count = Column(Integer, default=0, nullable=False)
-    # Vector del titulo y el texto para la busqueda semantica (JSON). Se
-    # calcula al guardar: antes se recalculaba el de cada articulo en cada
-    # sugerencia.
-    embedding = Column(Text, nullable=True)
+    # Gestor documental F4 (30-11-2026, migración 226): el vector del artículo (`embedding` y su copia
+    # pgvector `embedding_vec`) se retiró: vive en el índice común de conocimiento (fuente `kb`).
+    # La KB de IA (`ai_kb_articles`, deuda #62) se fusionó aquí: `is_ai_generated` y su categoría libre.
+    is_ai_generated = Column(Boolean, nullable=False, default=False, server_default="0")
+    categoria_ia = Column(String(100), nullable=True)
     review_comment = Column(Text, nullable=True)
     helpful_count = Column(Integer, default=0)
     not_helpful_count = Column(Integer, default=0)

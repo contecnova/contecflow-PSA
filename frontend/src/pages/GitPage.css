@@ -7,14 +7,11 @@
 
 
 .gitp-card-2 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
   overflow-x: auto;
 }
 
 .gitp-label-2 {
-  margin-left: 6px;
+  margin-left: var(--space-1-5);
   color: var(--accent);
   font-weight: 600;
 }
@@ -50,8 +47,8 @@
 .gitp-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
   font-size: var(--text-md);
   color: var(--text-1);
 }
@@ -59,13 +56,13 @@
 .gitp-text {
   font-size: var(--text-base);
   color: var(--text-2);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .gitp-box-2 {
   font-size: var(--text-base);
   color: var(--text-2);
-  padding-left: 20px;
+  padding-left: var(--space-5);
   line-height: 1.8;
 }
 
@@ -76,17 +73,13 @@
 .gitp-text-2 {
   font-size: var(--text-sm);
   color: var(--text-2);
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 
 .gitp-card-5 {
   flex: 1;
   min-width: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
   font-size: var(--text-sm);
   color: var(--accent);
   overflow-x: auto;
@@ -101,21 +94,21 @@
 .gitp-box-5 {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1-5);
 }
 
 .gitp-card-6 {
   background: var(--surface-4);
   color: var(--text-1);
   border-radius: var(--radius-sm);
-  padding: 3px 10px;
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .gitp-box-6 {
   padding: 0;
-  padding-left: 18px;
+  padding-left: var(--space-5);
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-2);

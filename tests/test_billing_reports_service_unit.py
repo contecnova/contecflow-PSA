@@ -20,7 +20,6 @@ from app.services.billing_reports_service import (
     create_invoice,
     get_invoice_summary,
     next_invoice_number,
-    run_system_report,
     serialize_workflow,
     serialize_scheduled_report,
     update_invoice_status,
@@ -187,50 +186,8 @@ class TestGetInvoiceSummary:
         assert result["total_invoiced"] == 0.0
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# run_system_report — routing logic
-# ─────────────────────────────────────────────────────────────────────────────
-
-class TestRunSystemReport:
-    """Verify run_system_report delegates to the correct sub-runner."""
-
-    def _db(self):
-        return MagicMock()
-
-    @patch("app.services.billing_reports_service.informes.run_imputations_report", return_value={"rows": []})
-    def test_utilization_by_person_routes_to_imputations(self, mock_fn):
-        run_system_report(self._db(), "utilization_by_person", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_projects_report", return_value={"rows": []})
-    def test_margin_by_project_routes_to_projects(self, mock_fn):
-        run_system_report(self._db(), "margin_by_project", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_tickets_report", return_value={"rows": []})
-    def test_sla_compliance_routes_to_tickets(self, mock_fn):
-        run_system_report(self._db(), "sla_compliance", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_expenses_report", return_value={"rows": []})
-    def test_expense_by_project_routes_to_expenses(self, mock_fn):
-        run_system_report(self._db(), "expense_by_project", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_capacity_report", return_value={"by_user": []})
-    def test_capacity_forecast_routes_to_capacity(self, mock_fn):
-        run_system_report(self._db(), "capacity_forecast_12w", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_projects_report", return_value={"rows": []})
-    def test_unknown_id_falls_back_to_projects(self, mock_fn):
-        run_system_report(self._db(), "nonexistent_report", {}, None, None)
-        mock_fn.assert_called_once()
-
-    @patch("app.services.billing_reports_service.informes.run_skills_report", return_value={})
-    def test_resource_skills_matrix_routes_to_skills(self, mock_fn):
-        run_system_report(self._db(), "resource_skills_matrix", {}, None, None)
-        mock_fn.assert_called_once()
+# (24-11-2026) `run_system_report` se retiró con el catálogo de informes de facturación: los
+# informes salen del generador único (tests/test_informes_unicos.py).
 
 
 class _PgSerializationFailure(Exception):

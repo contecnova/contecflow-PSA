@@ -1,12 +1,7 @@
 /* GanttChart.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.gantchar-box-1 {
-  padding: 60px 20px;
-  text-align: center;
-  color: var(--text-3);
-}
 .gantchar-box-2 {
   font-size: var(--text-md);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .gantchar-box-3 {
   user-select: none;
@@ -14,8 +9,8 @@
 }
 .gantchar-row-1 {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -29,7 +24,7 @@
 .gantchar-row-2 {
   margin-left: auto;
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   align-items: center;
@@ -38,13 +33,13 @@
 .gantchar-row-3 {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .gantchar-box-4 {
   font-size: var(--text-2xs);
   color: var(--text-3);
   border-left: 1px solid var(--surface-4);
-  padding-left: 10px;
+  padding-left: var(--space-3);
 }
 .gantchar-stack-1 {
   border-right: 1px solid var(--surface-4);
@@ -86,8 +81,8 @@
   font-size: var(--text-2xs);
   color: var(--text-3);
   background: var(--surface-4);
-  padding: 1px 4px;
-  border-radius: 4px;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
   flex-shrink: 0;
 }
 .gantchar-row-4 {
@@ -127,7 +122,7 @@
 }
 
 .gantchar-box-15 {
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
   cursor: pointer;
   font-family: inherit;
@@ -138,10 +133,7 @@
 }
 .gantchar-grid-1 {
   display: grid;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--surface-1);
 }
 .gantchar-row-5 {
   flex-shrink: 0;
@@ -149,13 +141,13 @@
   background: var(--surface-0);
   display: flex;
   align-items: flex-end;
-  padding: 0 14px 6px;
+  padding: 0 var(--space-4) var(--space-1-5);
 }
 .gantchar-row-6 {
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 60%, transparent);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
 }
 .gantchar-box-17 {
   width: 7px;
@@ -178,7 +170,7 @@
   width: 10px;
   height: 3px;
   background: var(--on-dark-faint);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .ganttcha-sx3 {
   cursor: ew-resize;
@@ -212,19 +204,19 @@
   font-weight: 400;
 }
 .gantt-chart-m5 {
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   transform: rotate(45deg);
 }
 .gantt-chart-m6 {
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   transform: none;
 }
 .gantt-chart-m10 {
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 .gantt-chart-m11 {
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   background: transparent;
 }
 .gantt-chart-m12 {
@@ -259,7 +251,7 @@
 .gantchar-leyenda-planificada {
   width: 14px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   border: 1px dashed var(--accent);
   background: repeating-linear-gradient(45deg,
     color-mix(in srgb, var(--text-2) 35%, transparent) 0 1.5px,

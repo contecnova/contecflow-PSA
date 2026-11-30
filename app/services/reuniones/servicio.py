@@ -525,7 +525,8 @@ def _html_del_acta(reunion) -> str:
 
 def generar_acta(db: Session, usuario, reunion) -> dict:
     """Documento `meeting_notes` con una versión HTML, vinculado al proyecto y al cliente."""
-    from app.models.documents import Document, DocumentCategory, DocumentVersion
+    from app.models.documents import Document, DocumentVersion
+    from app.services.documentos import enlaces, tipos
     from app.services.s3_service import file_storage
     contenido = _html_del_acta(reunion).encode("utf-8")
     doc = None
@@ -533,10 +534,13 @@ def generar_acta(db: Session, usuario, reunion) -> dict:
         doc = db.get(Document, reunion.minutes_document_id)
     if doc is None:
         doc = Document(title=f"Acta · {reunion.title or ''}"[:255], description=reunion.summary,
-                       category=DocumentCategory.meeting_notes, project_id=reunion.project_id,
-                       client_id=reunion.client_id, created_by=usuario.id)
+                       created_by=usuario.id)
         db.add(doc)
         db.flush()
+        # F5 (docs/DOCUMENTOS.md §27.6): tipo «meeting_notes» de la empresa del documento y
+        # enlaces al proyecto y al cliente de la reunión.
+        tipos.asignar(db, doc, "meeting_notes")
+        enlaces.asegurar_fichas(db, doc, usuario, project_id=reunion.project_id, client_id=reunion.client_id)
     version = (db.query(func.max(DocumentVersion.version_num)).filter(DocumentVersion.document_id == doc.id)
                .scalar() or 0) + 1
     clave, tam = file_storage.upload_file(file_content=contenido, file_name="acta.html", document_id=doc.id,

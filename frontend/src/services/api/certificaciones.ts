@@ -189,6 +189,10 @@ export const certApi = {
   desdePlantilla: (d: Datos) => D<{ programa: Programa; project_code: string; tareas: number; documentos: number
     enlaces_tarea_control: number }>(api.post(`${B}/programas/desde-plantilla`, d)),
   editarPrograma: (id: string, d: Datos) => D<Programa>(api.patch(`${B}/programas/${id}`, d)),
+  // Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026): idempotente.
+  programaContecflow: () => D<{ programa: Programa; nuevo: boolean
+    resumen: { filas: number; evidencias: number; tareas_creadas: number; excluidas: number } }>(
+    api.post(`${B}/programas/contecflow`)),
   aplicabilidad: (id: string, f: Datos = {}) => D<FilaSoA[]>(api.get(`${B}/programas/${id}/aplicabilidad`, { params: f })),
   matriz: (id: string) => D<Matriz>(api.get(`${B}/programas/${id}/matriz`)),
   medir: (id: string) => D<{ medidas: number; evidencias_sistema: number; evidencias_tarea: number }>(

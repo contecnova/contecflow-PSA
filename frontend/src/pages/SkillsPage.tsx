@@ -51,9 +51,9 @@ const LEVEL_CFG: Record<string, { label: string; color: string; score: number }>
   expert:       { label: 'skills.level_expert',       color: 'var(--success)', score: 4 },
 }
 const CAT_ICONS: Record<string, ReactNode> = {
-  technical: <Code2 size={13} aria-hidden />, language: <Languages size={13} aria-hidden />,
-  methodology: <Ruler size={13} aria-hidden />, tool: <Wrench size={13} aria-hidden />,
-  soft: <HeartHandshake size={13} aria-hidden />, certification: <Award size={13} aria-hidden />,
+  technical: <Code2 size={14} aria-hidden />, language: <Languages size={14} aria-hidden />,
+  methodology: <Ruler size={14} aria-hidden />, tool: <Wrench size={14} aria-hidden />,
+  soft: <HeartHandshake size={14} aria-hidden />, certification: <Award size={14} aria-hidden />,
 }
 const CATEGORIES = Object.keys(CAT_ICONS)
 const LEVELS = Object.keys(LEVEL_CFG)
@@ -131,7 +131,7 @@ function SkillsMatrix({ users, skills }: { users: MatrixUser[]; skills: SkillsMa
                       {us?.level ? (
                         <div title={titulo} aria-label={`${s.name}: ${titulo}`} className="skl-level" style={colorVar(levelColor(us.level))}>
                           {nivel?.score}
-                          {us.certified && <Award size={9} aria-hidden className="skl-level__cert" />}
+                          {us.certified && <Award size={12} aria-hidden className="skl-level__cert" />}
                         </div>
                       ) : (
                         <div className="skl-level skl-level--empty" />
@@ -183,7 +183,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
   const nivelDe = (l?: string) => (l && LEVEL_CFG[l] ? t(LEVEL_CFG[l].label) : l)
 
   return (
-    <Modal open title={t('skills.modal_titulo', { name: user.full_name || '' })} onClose={onClose} width={620}>
+    <Modal open title={t('skills.modal_titulo', { name: user.full_name || '' })} onClose={onClose}>
       <div className="skl-modal-tabs">
         <Tabs
           ariaLabel={t('skills.title')}
@@ -199,10 +199,10 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
       {modalTab === 'history' && (
         <div>
           {skillHistory.length === 0 ? (
-            <EmptyState icon={<History size={28} />} title={t('skills.sin_historial_de_evaluaciones_registrado')} />
+            <EmptyState icon={<History />} title={t('skills.sin_historial_de_evaluaciones_registrado')} />
           ) : skillHistory.map(e => {
             return (
-              <div key={e.id} className="skl-history">
+              <div key={e.id} className="ds-card ds-card--compacto skl-history">
                 <div className="u-flex1-min0">
                   <div className="skl-history__name">{e.skill_name}</div>
                   <div className="skl-history__levels">
@@ -227,7 +227,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
       {/* Existing skills */}
       <div className="u-mb-20">
         {Object.keys(byCategory).length === 0 ? (
-          <EmptyState icon={<Sparkles size={28} />} title={t('skills.sin_skills_registrados')} description={t('skills.sin_skills_registrados_desc')} />
+          <EmptyState icon={<Sparkles />} title={t('skills.sin_skills_registrados')} description={t('skills.sin_skills_registrados_desc')} />
         ) : Object.entries(byCategory).map(([cat, skills]) => (
           <div key={cat} className="u-mb-14">
             <CatTitle cat={cat} label={catLabel(cat)} />
@@ -248,7 +248,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
       </div>
 
       {/* Add skill */}
-      <div className="skl-add">
+      <div className="ds-card skl-add">
         <div className="skl-add__title">{t('skills.anadir_nuevo_skill')}</div>
         <div className="skl-add__grid">
           <div>
@@ -279,7 +279,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
           {msg('cert_name')}
         </div>
         <Button
-          icon={<Plus size={14} />}
+          icon={<Plus />}
           onClick={() => form.skill_id && addSkill(form)}
           disabled={!form.skill_id}>
           {form.skill_id ? t('skills.anadir_al_perfil', { name: catalog.find(s => s.id === form.skill_id)?.name || '' }) : t('skills.selecciona_para_anadir')}
@@ -332,7 +332,7 @@ function StaffingSearch() {
           </Select>
         </div>
       </div>
-      <Button icon={<Search size={14} />} onClick={search} disabled={selectedSkills.length === 0 || searching}>
+      <Button icon={<Search />} onClick={search} disabled={selectedSkills.length === 0 || searching}>
         {searching ? t('skills.buscando') : t('skills.buscar_n', { n: selectedSkills.length })}
       </Button>
 
@@ -340,11 +340,11 @@ function StaffingSearch() {
         <div className="skl-results">
           <div className="skl-results__count" role="status">{t('skills.n_recursos', { n: results.length })}</div>
           {results.length === 0 ? (
-            <EmptyState icon={<Search size={28} />} title={t('skills.sin_recursos_para_estos_criterios')} description={t('skills.sin_recursos_desc')} />
+            <EmptyState icon={<Search />} title={t('skills.sin_recursos_para_estos_criterios')} description={t('skills.sin_recursos_desc')} />
           ) : (
             <div className="u-stack-10">
               {results.map(u => (
-                <div key={u.user_id} className="skl-match">
+                <div key={u.user_id} className="ds-card ds-card--compacto">
                   <div className="skl-match__head">
                     <div>
                       <div className="u-base-700">{u.user_name}</div>
@@ -451,20 +451,20 @@ export default function SkillsPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<Award size={18} />} title={t('skills.title')} subtitle={t('skills.subtitle')} />
+      <PageHeader icon={<Award />} title={t('skills.title')} subtitle={t('skills.subtitle')} />
 
       <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard icon={<BookOpen size={16} />} label={t('skills.kpi_catalogo')} value={totalSkillsInCatalog || matrixSkillCount} />
-        <KpiCard icon={<Users size={16} />} label={t('skills.kpi_personas')} value={matrix?.users?.length ?? activeUsers} />
-        <KpiCard icon={<Tags size={16} />} label={t('skills.kpi_categorias')} value={CATEGORIES.length} />
+        <KpiCard icon={<BookOpen />} label={t('skills.kpi_catalogo')} value={totalSkillsInCatalog || matrixSkillCount} />
+        <KpiCard icon={<Users />} label={t('skills.kpi_personas')} value={matrix?.users?.length ?? activeUsers} />
+        <KpiCard icon={<Tags />} label={t('skills.kpi_categorias')} value={CATEGORIES.length} />
       </div>
 
       {tabs.length > 1 && <Tabs items={tabs} active={tab} onChange={setTab} ariaLabel={t('skills.title')} />}
 
       {tab === 'matrix' && (
         loadingMatrix ? <Spinner /> : !matrix ? null : (matrix.users.length === 0 || matrix.skills.length === 0) ? (
-          <EmptyState icon={<Grid3x3 size={28} />} title={t('skills.sin_datos_de_skills')} description={t('skills.sin_datos_desc')} />
+          <EmptyState icon={<Grid3x3 />} title={t('skills.sin_datos_de_skills')} description={t('skills.sin_datos_desc')} />
         ) : (
           <Card>
             <div className="skl-legend">
@@ -482,10 +482,10 @@ export default function SkillsPage() {
 
       {tab === 'profiles' && (
         activos.length === 0 ? (
-          <EmptyState icon={<Users size={28} />} title={t('skills.sin_personas')} description={t('skills.sin_personas_desc')} />
+          <EmptyState icon={<Users />} title={t('skills.sin_personas')} description={t('skills.sin_personas_desc')} />
         ) : (
         <div className="u-stack-16">
-          <div className="skl-tip">
+          <div className="ds-card ds-card--compacto skl-tip">
             <Lightbulb size={16} aria-hidden className="skl-tip__icon" />
             <span>{t('skills.haz_clic_en_cualquier_persona_para_ver')}</span>
           </div>
@@ -493,14 +493,14 @@ export default function SkillsPage() {
             {activos.map(u => (
               <Pulsable key={u.id} type="button"
                 onClick={() => setEditingUser(u)}
-                className="skl-person">
+                className="ds-card skl-person">
                 <div className="skl-person__head">
                   <div className="u-min0">
                     <div className="skl-person__name">{u.full_name}</div>
                     <div className="u-text2-sm-mt2">{u.job_title || u.role} · {u.department || '—'}</div>
                   </div>
                   <span className="skl-person__cta">
-                    <Pencil size={13} aria-hidden />{t('skills.gestionar_skills')}
+                    <Pencil size={14} aria-hidden />{t('skills.gestionar_skills')}
                   </span>
                 </div>
                 <UserSkillPreview userId={u.id} />
@@ -522,12 +522,12 @@ export default function SkillsPage() {
               <Select suelto placeholder={false} aria-label={t('skills.category')} value={newSkill.category} onChange={e => setNewSkill(f => ({ ...f, category: e.target.value }))} className={`${fs} skl-input--grow1`}>
                 {CATEGORIES.map(c => <option key={c} value={c}>{catLabel(c)}</option>)}
               </Select>
-              <Button icon={<Plus size={14} />} onClick={() => { createSkill(newSkill); setNewSkill({ name: '', category: 'technical', description: '' }) }} disabled={!newSkill.name}>{t('skills.anadir')}</Button>
+              <Button icon={<Plus />} onClick={() => { createSkill(newSkill); setNewSkill({ name: '', category: 'technical', description: '' }) }} disabled={!newSkill.name}>{t('skills.anadir')}</Button>
             </div>
             </Section>
           </Card>
           {loadingCatalog ? <Spinner /> : catalog.length === 0 ? (
-            <EmptyState icon={<Layers size={28} />} title={t('skills.no_skills')} description={t('skills.catalogo_vacio_desc')} />
+            <EmptyState icon={<Layers />} title={t('skills.no_skills')} description={t('skills.catalogo_vacio_desc')} />
           ) : (
             <div className="u-stack-8">
               {CATEGORIES.filter(cat => catalog.some(s => s.category === cat)).map(cat => (

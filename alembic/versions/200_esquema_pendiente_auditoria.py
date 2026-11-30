@@ -935,7 +935,15 @@ def _fks_pg(subir: bool) -> dict:
         if tabla not in hay_t:
             continue
         actuales = insp.get_foreign_keys(tabla)
+        # 30-11-2026: una base que sube migración a migración (el Postgres de Docker) puede no
+        # tener la columna (p. ej. ai_kb_articles.organization_id solo existía si la base se creó
+        # desde los modelos). Sin columna no hay FK posible: se salta y se cuenta.
+        cols_tabla = {c["name"] for c in insp.get_columns(tabla)}
         for col, ref, pol in fks:
+            if col not in cols_tabla or ref not in hay_t:
+                cuenta["sin_columna"] = cuenta.get("sin_columna", 0) + 1
+                logger.warning("200: %s.%s no existe (o falta %s): FK omitida", tabla, col, ref)
+                continue
             fk = next((f for f in actuales if f.get("constrained_columns") == [col]
                        and f.get("referred_table") == ref), None)
             objetivo = pol if subir else None

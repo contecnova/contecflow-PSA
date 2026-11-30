@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalApi, wikiApi } from '../services/api'
 import type { VisibilidadDeWiki } from '../services/api/tipos-alm'
-import { Button, Checkbox, Modal, Pulsable, Select, Spinner, EmptyState, KpiCard, Input, Textarea } from '../components/ui'
+import { Button, EnlaceBoton, Checkbox, Modal, PieDeModal, Pulsable, Select, Spinner, EmptyState, KpiCard, Input, Textarea } from '../components/ui'
 import { Users, FlaskConical, Lightbulb, FileText, BookOpen, Plus, Check, CheckCircle2, XCircle, Zap, ClipboardList, User, Wallet, CalendarDays, MessageSquare, Rocket, Package, NotebookPen, BarChart3, Hourglass, Download, Info, MessageCircle, Star, Gauge, FileSignature } from 'lucide-react'
 import { fmtDate, extractErr } from '../utils/helpers'
 import { FR_STATUS_CFG } from '../constants/sharedStatus'
@@ -47,11 +47,11 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
   return (
     <div>
       {isLoading ? <Spinner /> : frs.length === 0 ? (
-        <EmptyState svgIcon={<Lightbulb size={36} />} title={t('client_portal.fr_empty_title')} description={t('client_portal.fr_empty_desc')} />
+        <EmptyState svgIcon={<Lightbulb />} title={t('client_portal.fr_empty_title')} description={t('client_portal.fr_empty_desc')} />
       ) : (
         <div className="u-stack-10">
           {frs.map(fr => (
-            <div key={fr.id} className="cpp-fr" style={colorVar(fr.priority_color)}>
+            <div key={fr.id} className="ds-card cpp-fr" style={colorVar(fr.priority_color)}>
               <div className="cpp-row-top cpp-row-top--mb">
                 <div className="u-flex1">
                   <div className="cpp-title-row cpp-title-row--sm">
@@ -72,23 +72,23 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
                       {fr.estimated_delivery_weeks && <span className="cpp-fr__weeks cpp-con-icono"><CalendarDays size={12} aria-hidden="true" />{t('clientportalpage.n_semanas', { count: fr.estimated_delivery_weeks })}</span>}
                     </div>
                   )}
-                  {fr.client_approved === true && <div className="cpp-fr__approved cpp-con-icono"><CheckCircle2 size={13} aria-hidden="true" />{`${t('client_portal.fr_client_approved')} ${fmtDate(fr.client_approved_at)}`}</div>}
-                  {fr.client_approved === false && <div className="cpp-fr__rejected cpp-con-icono"><XCircle size={13} aria-hidden="true" />{t('client_portal.fr_client_rejected')}</div>}
+                  {fr.client_approved === true && <div className="cpp-fr__approved cpp-con-icono"><CheckCircle2 size={14} aria-hidden="true" />{`${t('client_portal.fr_client_approved')} ${fmtDate(fr.client_approved_at)}`}</div>}
+                  {fr.client_approved === false && <div className="cpp-fr__rejected cpp-con-icono"><XCircle size={14} aria-hidden="true" />{t('client_portal.fr_client_rejected')}</div>}
                 </div>
                 <div className="cpp-fr__side">
                   <StatusBadge status={fr.status} cfg={FR_STATUS_CFG} />
                   {['new', 'reviewing'].includes(fr.status) && (
-                    <Button size="sm" icon={<MessageSquare size={13} />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
+                    <Button size="sm" icon={<MessageSquare />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
                       {t('client_portal.fr_respond')}
                     </Button>
                   )}
                   {fr.status === 'approved' && (
-                    <Button size="sm" variant="secondary" icon={<Rocket size={13} />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
+                    <Button size="sm" variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
                       {t('client_portal.fr_start_dev')}
                     </Button>
                   )}
                   {fr.status === 'in_development' && (
-                    <Button size="sm" variant="secondary" icon={<CheckCircle2 size={13} />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
+                    <Button size="sm" variant="secondary" icon={<CheckCircle2 />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
                       {t('client_portal.fr_completed')}
                     </Button>
                   )}
@@ -100,7 +100,7 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
       )}
 
       {responding && (
-        <Modal open title={`${t('client_portal.fr_modal_title')}: ${responding.title}`} onClose={() => setResponding(null)} width={520}>
+        <Modal open title={`${t('client_portal.fr_modal_title')}: ${responding.title}`} onClose={() => setResponding(null)}>
           <div className="u-stack-14">
             <Textarea label={<>{t('client_portal.fr_label_response')}*</>} id={`${idCampo}-1`} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={t('client_portal.fr_response_placeholder')} />
             <div className="cpp-grid-3">
@@ -113,10 +113,10 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
                 <option value="reviewing">{t('client_portal.fr_status_reviewing')}</option>
                 <option value="rejected">{t('client_portal.fr_status_rejected')}</option>
               </Select>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setResponding(null)}>{t('common.cancel')}</Button>
               <Button onClick={() => respond({ id: responding.id, data: responseForm })} disabled={isPending || !responseForm.pm_response}>{t('client_portal.fr_send_response')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -178,10 +178,10 @@ export function DocumentsTab({ projectId }: { projectId: string }) {
     <div>
       <div className="cpp-tab-head">
         <div className="u-text2-base">{docs.length} {t('client_portal.docs_count')}</div>
-        <Button onClick={() => setShowAdd(true)} icon={<Plus size={14} />}>{t('client_portal.docs_add')}</Button>
+        <Button onClick={() => setShowAdd(true)} icon={<Plus />}>{t('client_portal.docs_add')}</Button>
       </div>
       {isLoading ? <Spinner /> : docs.length === 0 ? (
-        <EmptyState svgIcon={<FileText size={36} />} title={t('client_portal.docs_empty_title')} description={t('client_portal.docs_empty_desc')} />
+        <EmptyState svgIcon={<FileText />} title={t('client_portal.docs_empty_title')} description={t('client_portal.docs_empty_desc')} />
       ) : (
         <div className="ds-card ds-card--plano">
           {docs.map(doc => {
@@ -204,9 +204,7 @@ export function DocumentsTab({ projectId }: { projectId: string }) {
                   </span>
                 )}
                 {doc.file_url && isSafeUrl(doc.file_url) && (
-                  <a href={sanitizeUrl(doc.file_url)} target="_blank" rel="noopener noreferrer" className="cpp-btn cpp-con-icono">
-                    <Download size={13} aria-hidden="true" />{t('client_portal.docs_download')}
-                  </a>
+                  <EnlaceBoton href={sanitizeUrl(doc.file_url)} externo size="sm" icon={<Download aria-hidden="true" />}>{t('client_portal.docs_download')}</EnlaceBoton>
                 )}
               </div>
             )
@@ -215,7 +213,7 @@ export function DocumentsTab({ projectId }: { projectId: string }) {
       )}
 
       {showAdd && (
-        <Modal open title={t('client_portal.docs_modal_title')} onClose={() => setShowAdd(false)} width={480}>
+        <Modal open title={t('client_portal.docs_modal_title')} onClose={() => setShowAdd(false)} size="sm">
           <div className="u-stack-14">
             <Input label={<>{t('client_portal.docs_label_title')}*</>} id={`${idCampo}-1`} value={docForm.title} onChange={e => setDocForm(f => ({ ...f, title: e.target.value }))} />
             <Select label={t('client_portal.docs_label_category')} placeholder={false} id={`${idCampo}-2`} value={docForm.category} onChange={e => setDocForm(f => ({ ...f, category: e.target.value }))}>
@@ -224,10 +222,10 @@ export function DocumentsTab({ projectId }: { projectId: string }) {
             <Input label={t('client_portal.docs_label_file_url')} id={`${idCampo}-3`} type="url" value={docForm.file_url} onChange={e => setDocForm(f => ({ ...f, file_url: e.target.value }))} placeholder="https://..." />
             <Input label={t('client_portal.docs_label_file_name')} id={`${idCampo}-4`} value={docForm.file_name} onChange={e => setDocForm(f => ({ ...f, file_name: e.target.value }))} placeholder={t('client_portal.docs_placeholder_file_name')} />
             <Checkbox label={t('client_portal.docs_requires_signature')} checked={docForm.requires_signature} onChange={marcado => setDocForm(f => ({ ...f, requires_signature: marcado }))} />
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowAdd(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => addDoc(docForm)} disabled={!docForm.title}>{t('client_portal.docs_share')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -278,7 +276,7 @@ export function WikiPortalTab({ projectId }: { projectId: string }) {
       </div>
       {isLoading && <Spinner />}
       {selectedSpace && !isLoading && pages.length === 0 && (
-        <EmptyState svgIcon={<BookOpen size={36} />} title={t('client_portal.wiki_empty_title')} description={t('client_portal.wiki_empty_desc')} />
+        <EmptyState svgIcon={<BookOpen />} title={t('client_portal.wiki_empty_title')} description={t('client_portal.wiki_empty_desc')} />
       )}
       {pages.length > 0 && (
         <div className="ds-card ds-card--plano">
@@ -318,12 +316,12 @@ export function StatsPanel({ projectId }: { projectId: string }) {
   if (!stats) return null
   return (
     <div className="ds-grid-stats cpp-stats-kpi">
-      <KpiCard icon={<Users size={16} />} label={t('client_portal.stat_contacts')} value={stats.client_count} />
-      <KpiCard icon={<MessageCircle size={16} />} label={t('client_portal.stat_unread_messages')} value={stats.unread_messages} warning={stats.unread_messages > 0} />
-      <KpiCard icon={<Lightbulb size={16} />} label={t('client_portal.stat_pending_requests')} value={stats.fr_pending_review} danger={stats.fr_pending_review > 0} />
-      <KpiCard icon={<FlaskConical size={16} />} label={t('client_portal.stat_pending_uat')} value={stats.uat_pending} accent={stats.uat_pending > 0} />
-      <KpiCard icon={<Star size={16} />} label={t('client_portal.stat_avg_satisfaction')} value={stats.avg_satisfaction ? `${stats.avg_satisfaction}/5` : '—'} />
-      <KpiCard icon={<Gauge size={16} />} label={t('client_portal.stat_avg_nps')} value={stats.avg_nps ?? '—'}
+      <KpiCard icon={<Users />} label={t('client_portal.stat_contacts')} value={stats.client_count} />
+      <KpiCard icon={<MessageCircle />} label={t('client_portal.stat_unread_messages')} value={stats.unread_messages} warning={stats.unread_messages > 0} />
+      <KpiCard icon={<Lightbulb />} label={t('client_portal.stat_pending_requests')} value={stats.fr_pending_review} danger={stats.fr_pending_review > 0} />
+      <KpiCard icon={<FlaskConical />} label={t('client_portal.stat_pending_uat')} value={stats.uat_pending} accent={stats.uat_pending > 0} />
+      <KpiCard icon={<Star />} label={t('client_portal.stat_avg_satisfaction')} value={stats.avg_satisfaction ? `${stats.avg_satisfaction}/5` : '—'} />
+      <KpiCard icon={<Gauge />} label={t('client_portal.stat_avg_nps')} value={stats.avg_nps ?? '—'}
         danger={stats.avg_nps != null && stats.avg_nps < 6} warning={stats.avg_nps != null && stats.avg_nps >= 6 && stats.avg_nps < 8} />
     </div>
   )

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { customFieldsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { CampoPersonalizado } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, IconButton, Pulsable, Select, TablaSimple, Checkbox, GrupoDeOpciones, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Pulsable, Select, TablaSimple, Checkbox, GrupoDeOpciones, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Calendar, CheckSquare, Hash, Link2, ListChecks, Pencil, Plus, SlidersHorizontal, Trash2, Type, User, X, type LucideIcon } from 'lucide-react'
@@ -121,7 +121,7 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
                 onChange={e => setOptionInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addOption() } }}
                 placeholder={traducir('customfields.nueva_opcion')} />
-              <Button variant="secondary" icon={<Plus size={14} />} onClick={addOption}>{traducir('customfields.anadir_opcion')}</Button>
+              <Button variant="secondary" icon={<Plus />} onClick={addOption}>{traducir('customfields.anadir_opcion')}</Button>
             </div>
           </div>
         )}
@@ -141,12 +141,12 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
           <Input label={traducir('customfields.orden_de_visualizacion')} id={`${idCampo}-orden`} type="number" value={form.sort_order} onChange={e => set('sort_order')(+e.target.value)} />{msg('sort_order')}
         </div>
 
-        <div className="cfl-footer">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('customfields.cancelar')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || !form.field_key} loading={isPending}>
             {isPending ? traducir('customfields.guardando') : isEdit ? traducir('customfields.guardar_cambios') : traducir('customfields.crear_campo')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -179,13 +179,13 @@ export default function CustomFieldsPage(): JSX.Element {
   const selectedProj = projects.find((p) => String(p.id) === selectedProject)
   const etiquetaTipo = (v: string) => FIELD_TYPES.some(ft => ft.value === v) ? traducir(`customfields.tipo_${v}`) : v
   const newFieldButton = (
-    <Button icon={<Plus size={14} />} onClick={() => { setEditing(null); setShowForm(true) }} disabled={!selectedProject}>{traducir('customfields.nuevo_campo')}</Button>
+    <Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }} disabled={!selectedProject}>{traducir('customfields.nuevo_campo')}</Button>
   )
 
   return (
     <PageShell>
       <PageHeader
-        icon={<SlidersHorizontal size={18} />}
+        icon={<SlidersHorizontal />}
         title={traducir('nav.custom_fields')}
         subtitle={traducir('customfields.subtitulo')}
         actions={newFieldButton}
@@ -201,7 +201,7 @@ export default function CustomFieldsPage(): JSX.Element {
       </SelectorDeContexto>
 
       {!selectedProject && (
-        <EmptyState icon={<SlidersHorizontal size={28} />} title={traducir('customfields.selecciona_un_proyecto_2')} description={traducir('customfields.elige_proyecto_desc')} />
+        <EmptyState icon={<SlidersHorizontal />} title={traducir('customfields.selecciona_un_proyecto_2')} description={traducir('customfields.elige_proyecto_desc')} />
       )}
 
       {selectedProject && isLoading && <Spinner />}
@@ -209,13 +209,13 @@ export default function CustomFieldsPage(): JSX.Element {
       {selectedProject && errorCampos && <EstadoDeError error={errorCampos} onReintentar={() => { void refetch() }} />}
 
       {selectedProject && !isLoading && !errorCampos && fields.length === 0 && (
-        <EmptyState icon={<SlidersHorizontal size={28} />} title={traducir('customfields.sin_campos_personalizados')}
+        <EmptyState icon={<SlidersHorizontal />} title={traducir('customfields.sin_campos_personalizados')}
           description={traducir('customfields.crea_campos_propios_para_este_proyecto_severidad')}
           action={newFieldButton} />
       )}
 
       {selectedProject && fields.length > 0 && (
-        <div className="cfl-panel">
+        <div className="ds-card">
           <div className="u-row-between-mb16 cfl-head">
             <div className="u-md-600">{traducir('customfields.n_campos_proyecto', { count: fmtNumber(fields.length, 0), proyecto: selectedProj?.name ?? '' })}</div>
             <div className="u-text2-sm">{traducir('customfields.estos_campos_aparecen_en_todas_las_tareas')}</div>
@@ -257,11 +257,11 @@ export default function CustomFieldsPage(): JSX.Element {
                         <div className="u-row-8">
                           <IconButton variante="caja" ariaLabel={traducir('customfields.editar_campo_n', { nombre: f.name })}
                             onClick={() => { setEditing(f); setShowForm(true) }}>
-                            <Pencil size={14} />
+                            <Pencil />
                           </IconButton>
                           <IconButton variante="caja" tono="peligro" ariaLabel={traducir('customfields.eliminar_campo_n', { nombre: f.name })}
                             onClick={() => { openConfirmGlobal({ message: traducir('customfields.confirmar_eliminar', { nombre: f.name }), onConfirm: () => deleteField(f.id), danger: true }) }}>
-                            <Trash2 size={14} />
+                            <Trash2 />
                           </IconButton>
                         </div>
                       </td>
@@ -273,7 +273,7 @@ export default function CustomFieldsPage(): JSX.Element {
           </div>
 
           {/* Tipos de campo como referencia */}
-          <div className="cfl-legend">
+          <div className="ds-card ds-card--inset cfl-legend">
             <h2 className="cfl-legend__title">{traducir('customfields.tipos_disponibles')}</h2>
             <ul className="cfl-legend__list">
               {FIELD_TYPES.map(ft => (

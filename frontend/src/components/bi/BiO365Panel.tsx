@@ -72,7 +72,7 @@ export default function BiO365Panel() {
   ]
 
   return (
-    <div className="bi-o365-panel-e12">
+    <div className="ds-card">
       {/* Header */}
       <div className="bio3pa-row-1">
         <div className="u-row-center-10">
@@ -87,7 +87,7 @@ export default function BiO365Panel() {
           </div>
         </div>
         <div className="u-row-center-8">
-        <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />}
+        <Button size="sm" variant="secondary" icon={<RefreshCw />}
           onClick={() => syncMutation.mutate()}
           disabled={syncMutation.isPending || !puedeSincronizar}
           loading={syncMutation.isPending}
@@ -126,7 +126,7 @@ export default function BiO365Panel() {
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <EmptyState icon={<BarChart3 size={28} />} title={t('bio365.sin_datos')} />
+            <EmptyState icon={<BarChart3 />} title={t('bio365.sin_datos')} />
           )}
         </div>
       )}
@@ -141,7 +141,7 @@ export default function BiO365Panel() {
                 ['bio365.activos', adoptionData.active_users.toLocaleString(localeActivo())],
                 ['bio365.adopcion', `${(adoptionData.adoption_rate ?? 0).toLocaleString(localeActivo())} %`],
               ] as const).map(([k, v]) => (
-                <div key={k} className="bio3pa-box-4">
+                <div key={k} className="ds-card ds-card--inset bio3pa-box-4">
                   <div className="bio3pa-box-5">{t(k)}</div>
                   <div className="bio3pa-txt-1">{v}</div>
                 </div>
@@ -160,7 +160,7 @@ export default function BiO365Panel() {
             )}
           </div>
         ) : (
-          <EmptyState icon={<Users size={28} />} title={t('bio365.sin_adopcion')} />
+          <EmptyState icon={<Users />} title={t('bio365.sin_adopcion')} />
         )
       )}
 

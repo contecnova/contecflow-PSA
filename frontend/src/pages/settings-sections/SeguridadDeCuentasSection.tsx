@@ -15,7 +15,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Save } from 'lucide-react'
 import {
-  Button, Input, Section, Spinner, StatusBadge, Switch, Tabla, Tabs, Textarea, type ColumnaTabla,
+  Button, Input, Section, Spinner, StatusBadge, Switch, Tabla, Tabs, Textarea, type ColumnaTabla, Aviso
 } from '../../components/ui'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -106,10 +106,10 @@ function PoliticaPanel() {
   return (
     <div className="segc-politica">
       {d.platform.superadmin_bypass_enabled && (
-        <p className="segc-aviso segc-aviso--peligro" role="alert">{t('seguridad_cuentas.aviso_bypass')}</p>
+        <Aviso tono="peligro">{t('seguridad_cuentas.aviso_bypass')}</Aviso>
       )}
       {d.pending_requests > 0 && (
-        <p className="segc-aviso" role="status">{t('seguridad_cuentas.aviso_pendientes', { n: d.pending_requests })}</p>
+        <Aviso tono="aviso">{t('seguridad_cuentas.aviso_pendientes', { n: d.pending_requests })}</Aviso>
       )}
       {BLOQUES.map(b => (
         <Section key={b.id} title={t(`seguridad_cuentas.b_${b.id}`)} subtitle={t(`seguridad_cuentas.b_${b.id}_d`)}>
@@ -143,7 +143,7 @@ function PoliticaPanel() {
       <div className="segc-guardar">
         <Textarea label={t('seguridad_cuentas.motivo')} value={motivo} rows={2} maxLength={500}
           onChange={e => setMotivo(e.target.value)} />
-        <Button icon={<Save size={15} />} disabled={!sucio} loading={guardar.isPending} onClick={() => guardar.mutate()}>
+        <Button icon={<Save />} disabled={!sucio} loading={guardar.isPending} onClick={() => guardar.mutate()}>
           {t('seguridad_cuentas.guardar', { n: Object.keys(cambios).length })}
         </Button>
       </div>

@@ -15,7 +15,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, Spinner, StatusBadge, Section } from '../ui'
+import { Button, Spinner, StatusBadge, Section, EmptyState } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { iaDelTicketApi } from '../../services/api/serviceDeskMercado'
@@ -76,7 +76,7 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
     <Section title={<span className="u-row-center-6"><Brain size={16} aria-hidden="true" />{t('sd_mercado.ia_titulo')}</span>} className="u-mb-20">
       <div className="u-stack-12">
         {/* Predicción de incumplimiento del SLA */}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><ShieldAlert size={14} aria-hidden="true" />{t('sd_mercado.sla_prediccion')}</div>
           {sla.isLoading ? <Spinner size={16} /> : sla.isError || !s ? (
             <div className="u-text3-xs">{t('sd_mercado.sla_sin_datos')}</div>
@@ -95,10 +95,10 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
         </div>
 
         {/* Triaje */}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><Wand2 size={14} aria-hidden="true" />{t('sd_mercado.triaje')}
             <span className="ds-toolbar__spacer" />
-            <Button size="xs" variant="secondary" onClick={() => pedirTriaje.mutate()} loading={pedirTriaje.isPending}>{t('sd_mercado.triaje_pedir')}</Button>
+            <Button size="sm" variant="secondary" onClick={() => pedirTriaje.mutate()} loading={pedirTriaje.isPending}>{t('sd_mercado.triaje_pedir')}</Button>
           </div>
           {triaje && (
             <div className="u-stack-6">
@@ -118,11 +118,9 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
         </div>
 
         {/* Duplicados */}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><GitMerge size={14} aria-hidden="true" />{t('sd_mercado.duplicados')}</div>
-          {dup.isLoading ? <Spinner size={16} /> : !dup.data || dup.data.candidates.length === 0 ? (
-            <div className="u-text3-xs">{t('sd_mercado.sin_duplicados')}</div>
-          ) : (
+          {dup.isLoading ? <Spinner size={16} /> : !dup.data || dup.data.candidates.length === 0 ? <EmptyState compacto title={t('sd_mercado.sin_duplicados')} /> : (
             <ul className="sdm-list">
               {dup.data.candidates.map(c => (
                 <li key={c.id} className="sdm-list__item">
@@ -134,7 +132,7 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
                       <StatusBadge caps={false}>{etiquetaCodigo(t, 'estado', c.status)}</StatusBadge>
                     </div>
                   </div>
-                  <Button size="xs" variant="secondary" loading={fusionar.isPending && fusionar.variables === c.id}
+                  <Button size="sm" variant="secondary" loading={fusionar.isPending && fusionar.variables === c.id}
                     onClick={async () => {
                       if (await confirmar({ message: t('sd_mercado.fusion_confirmar', { n: c.number }), danger: true })) fusionar.mutate(c.id)
                     }}>{t('sd_mercado.fusionar_en', { n: c.number })}</Button>
@@ -145,11 +143,11 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
         </div>
 
         {/* Análisis y explicación */}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><Sparkles size={14} aria-hidden="true" />{t('sd_mercado.analisis')}
             <span className="ds-toolbar__spacer" />
-            <Button size="xs" variant="secondary" onClick={() => analizar.mutate()} loading={analizar.isPending}>{t('sd_mercado.analizar')}</Button>
-            <Button size="xs" variant="ghost" onClick={() => explicar.mutate()} loading={explicar.isPending}>{t('sd_mercado.explicar')}</Button>
+            <Button size="sm" variant="secondary" onClick={() => analizar.mutate()} loading={analizar.isPending}>{t('sd_mercado.analizar')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => explicar.mutate()} loading={explicar.isPending}>{t('sd_mercado.explicar')}</Button>
           </div>
           {analisis && (
             <div className="u-stack-6">
@@ -174,15 +172,14 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
         </div>
 
         {/* Asignación inteligente */}
-        <div className="ds-card sdm-card">
+        <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><UserCheck size={14} aria-hidden="true" />{t('sd_mercado.asignacion')}
             <span className="ds-toolbar__spacer" />
-            {tieneGrupo && <Button size="xs" onClick={() => asignar.mutate(null)} loading={asignar.isPending && asignar.variables === null}>{t('sd_mercado.asignar_mejor')}</Button>}
+            {tieneGrupo && <Button size="sm" onClick={() => asignar.mutate(null)} loading={asignar.isPending && asignar.variables === null}>{t('sd_mercado.asignar_mejor')}</Button>}
           </div>
           {!tieneGrupo ? <div className="u-text3-xs">{t('sd_mercado.sin_grupo')}</div>
             : cand.isLoading ? <Spinner size={16} />
-            : !cand.data || cand.data.candidates.length === 0 ? <div className="u-text3-xs">{t('sd_mercado.sin_candidatos')}</div>
-            : (
+            : !cand.data || cand.data.candidates.length === 0 ? <EmptyState compacto title={t('sd_mercado.sin_candidatos')} /> : (
               <ul className="sdm-list">
                 {cand.data.candidates.map(c => (
                   <li key={c.user_id} className="sdm-list__item">
@@ -196,7 +193,7 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
                         ))}
                       </div>
                     </div>
-                    <Button size="xs" variant="secondary" onClick={() => asignar.mutate(c.user_id)} loading={asignar.isPending && asignar.variables === c.user_id}>{t('sd_mercado.asignar')}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => asignar.mutate(c.user_id)} loading={asignar.isPending && asignar.variables === c.user_id}>{t('sd_mercado.asignar')}</Button>
                   </li>
                 ))}
               </ul>

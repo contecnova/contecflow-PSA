@@ -6,10 +6,10 @@ import React, { useState, type CSSProperties, type SetStateAction } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { advancedConfigApi } from '../../services/settingsApi'
+import { advancedConfigApi } from '../../services/api/settings'
 import { biSmartAlertsApi } from '../../services/api'
 import type { MetricasDeAlertaBi } from '../../services/api/tipos-bi'
-import { Button, Checkbox, Input, Modal, Select, Spinner } from '../../components/ui'
+import { Button, Checkbox, Input, Modal, PieDeModal, Select, Spinner, EmptyState } from '../../components/ui'
 import { Plus, Bell, BarChart3 } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
@@ -81,7 +81,7 @@ export function AlertConfigSection() {
       {isLoading ? <Spinner /> : (
         <div className="u-stack-10">
           {configs.map(cfg => (
-            <div key={cfg.alert_type} className={`set-alert-card ${cfg.is_enabled ? 'set-alert-card--on' : 'set-alert-card--off'}`} style={{ '--set-color': SEV_CFG[cfg.severity] } as CSSProperties}>
+            <div key={cfg.alert_type} className={`ds-card ds-card--compacto ${cfg.is_enabled ? 'set-alert-card--on' : 'set-alert-card--off'}`} style={{ '--set-color': SEV_CFG[cfg.severity] } as CSSProperties}>
               <div className="set-alert-head">
                 <div>
                   <div className="set-alert-title">
@@ -119,14 +119,12 @@ export function AlertConfigSection() {
             <div className="u-base-700">{t('settings_sections.reglas_personalizadas')}</div>
             <div className="u-text2-sm">{t('settings.alertas_basadas_en_metricas_del_sistema')}</div>
           </div>
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('settings.nueva_alerta')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('settings.nueva_alerta')}</Button>
         </div>
-        {rules.length === 0 ? (
-          <div className="set-empty-row">{t('settings.no_hay_reglas_personalizadas_crea_la_primera')}</div>
-        ) : (
+        {rules.length === 0 ? <EmptyState compacto title={t('settings.no_hay_reglas_personalizadas_crea_la_primera')} /> : (
           <div className="u-stack-8">
             {rules.map(rule => (
-              <div key={rule.id} className={`set-rule ${rule.enabled ? 'set-rule--on' : 'set-rule--off'}`} style={{ '--set-color': SEV_CFG[rule.severity] } as CSSProperties}>
+              <div key={rule.id} className={`ds-card ds-card--compacto set-rule ${rule.enabled ? 'set-rule--on' : 'set-rule--off'}`} style={{ '--set-color': SEV_CFG[rule.severity] } as CSSProperties}>
                 <div className="u-flex1-min0">
                   <div className="set-rule-title">
                     <span className="u-base-600">{rule.name}</span>
@@ -138,7 +136,7 @@ export function AlertConfigSection() {
                 </div>
                 <div className="set-rule-actions">
                   <Checkbox className="set-notify" aria-label={rule.name} label={rule.enabled ? t('settings_sections.activa') : t('settings_sections.inactiva')} checked={!!rule.enabled} onChange={m => toggleRule({ id: rule.id, enabled: m })} />
-                  <Button variant="danger" size="xs" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_regla'), message: t('settings_sections.confirmar_eliminar_x', { nombre: rule.name }), onConfirm: () => deleteRule(rule.id) })}>{t('common.delete')}</Button>
+                  <Button variant="danger" size="sm" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_regla'), message: t('settings_sections.confirmar_eliminar_x', { nombre: rule.name }), onConfirm: () => deleteRule(rule.id) })}>{t('common.delete')}</Button>
                 </div>
               </div>
             ))}
@@ -147,7 +145,7 @@ export function AlertConfigSection() {
       </div>
 
       {showCreate && (
-        <Modal open title={t('settings.nueva_regla_de_alerta')} onClose={() => { setShowCreate(false); setRuleForm(EMPTY_RULE) }} width={480}>
+        <Modal open title={t('settings.nueva_regla_de_alerta')} onClose={() => { setShowCreate(false); setRuleForm(EMPTY_RULE) }} size="sm">
           <div className="u-stack-14">
             <Input label={t('common.name')} id={`${idCampo}-1`} value={ruleForm.name} onChange={setR('name')} placeholder={t('settings.ej_ingresos_por_debajo_del_objetivo')} />
             <Select label={t('settings.metrica')} placeholder={t('settings.selecciona_una_metrica')} id={`${idCampo}-2`} value={ruleForm.metric_key} onChange={setR('metric_key')}>
@@ -169,10 +167,10 @@ export function AlertConfigSection() {
                 </Select>
               <Input label={t('settings_sections.cooldown_minutos')} id={`${idCampo}-6`} type="number" value={ruleForm.cooldown_minutes} onChange={setR('cooldown_minutes')} min={5} />
             </div>
-            <div className="u-actions-10 set-mt4">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => { setShowCreate(false); setRuleForm(EMPTY_RULE) }}>{t('common.cancel')}</Button>
               <Button onClick={submitRule} disabled={isCreating}>{isCreating ? t('settings_sections.creando') : t('settings_sections.crear_alerta')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -236,7 +234,7 @@ export function MetricsSection() {
         <div className="set-section-title set-section-title--mb">{t('settings.metricas_del_sistema')}{builtinMetrics.length})</div>
         <div className="set-metrics-grid">
           {builtinMetrics.map(m => (
-            <div key={m.key} className="set-metric-tile">
+            <div key={m.key} className="ds-card ds-card--compacto">
               <div className="u-text1-sm-600">{etiquetaMetricaBi(t, m.key, m.label)}</div>
               <div className="ds-codigo set-metric-key">{m.key}</div>
             </div>
@@ -248,11 +246,9 @@ export function MetricsSection() {
       <div>
         <div className="u-row-between u-mb-10">
           <div className="set-section-title">{t('settings.metricas_personalizadas')}{customMetrics.length})</div>
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('settings.nueva_metrica')}</Button>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('settings.nueva_metrica')}</Button>
         </div>
-        {customMetrics.length === 0 ? (
-          <div className="set-empty-row set-empty-row--sm">{t('settings.no_hay_metricas_personalizadas_crea_la_primera')}</div>
-        ) : (
+        {customMetrics.length === 0 ? <EmptyState compacto title={t('settings.no_hay_metricas_personalizadas_crea_la_primera')} /> : (
           <div className="u-stack-8">
             {customMetrics.map(cm => {
               const f = cm.formula
@@ -262,7 +258,7 @@ export function MetricsSection() {
                 : f.operand_b
               const scale = f.scale !== 1 ? ` × ${f.scale}` : ''
               return (
-                <div key={cm.key} className="set-rule">
+                <div key={cm.key} className="ds-card ds-card--compacto set-rule">
                   <div className="u-flex1-min0">
                     <div className="set-metric-name">{cm.label}</div>
                     <div className="ds-codigo set-metric-formula">({la} {f.operator} {lb}){scale}</div>
@@ -270,7 +266,7 @@ export function MetricsSection() {
                   </div>
                   <div className="set-rule-actions set-rule-actions--8">
                     <span className="ds-codigo set-metric-id">{cm.key}</span>
-                    <Button variant="danger" size="xs" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_metrica'), message: t('settings_sections.confirmar_eliminar_metrica', { nombre: cm.label }), onConfirm: () => deleteMetric(cm.key) })}>{t('common.delete')}</Button>
+                    <Button variant="danger" size="sm" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_metrica'), message: t('settings_sections.confirmar_eliminar_metrica', { nombre: cm.label }), onConfirm: () => deleteMetric(cm.key) })}>{t('common.delete')}</Button>
                   </div>
                 </div>
               )
@@ -280,11 +276,11 @@ export function MetricsSection() {
       </div>
 
       {showCreate && (
-        <Modal open title={t('settings.nueva_metrica_personalizada')} onClose={() => { setShowCreate(false); setForm(EMPTY_METRIC) }} width={500}>
+        <Modal open title={t('settings.nueva_metrica_personalizada')} onClose={() => { setShowCreate(false); setForm(EMPTY_METRIC) }} size="sm">
           <div className="u-stack-14">
             <Input label={t('common.name')} id={`${idCampo}-1`} value={form.label} onChange={setF('label')} placeholder={t('settings_sections.ej_ratio')} />
             <Input label={t('settings.descripcion_opcional')} id={`${idCampo}-2`} value={form.description} onChange={setF('description')} placeholder={t('settings.para_que_sirve_esta_metrica')} />
-            <div className="set-formula-box">
+            <div className="ds-card ds-card--compacto">
               <div className="set-formula-title">{t('settings.formula_a_operador_b_escala')}</div>
               <div className="set-formula-grid">
                 <Select label={t('settings.metrica_a')} placeholder={t('settings_sections.selecciona')} id={`${idCampo}-3`} value={form.operand_a} onChange={setF('operand_a')}>
@@ -317,10 +313,10 @@ export function MetricsSection() {
                 </div>
               )}
             </div>
-            <div className="u-actions-10">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => { setShowCreate(false); setForm(EMPTY_METRIC) }}>{t('common.cancel')}</Button>
               <Button onClick={submit} disabled={isCreating}>{isCreating ? t('settings_sections.creando') : t('settings_sections.crear_metrica')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

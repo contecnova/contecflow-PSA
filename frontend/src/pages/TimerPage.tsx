@@ -15,7 +15,7 @@ import type { Imputacion, SesionDeCronometro } from '../services/api/tipos-perso
 import { useAuth } from '../context/AuthContext'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Button, Card, EmptyState, FormField, Modal, Section, StatusBadge, Table, Select, Checkbox, Textarea } from '../components/ui'
+import { Button, Card, EmptyState, FormField, Modal, PieDeModal, Section, StatusBadge, Table, Select, Checkbox, Textarea, Aviso } from '../components/ui'
 import { Timer, Play, Pause, Square, Trash2, FolderOpen, History, WifiOff } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { useAppT } from '../i18n/AppLangContext'
@@ -96,13 +96,13 @@ function StartModal({ onClose, onStart, isPending }: {
         </FormField>
         <Checkbox className="tm-check" checked={!!billable} onChange={setBillable}
           label={traducir('timer.tiempo_facturable')} />
-        <div className="tm-modal-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('timer.cancelar')}</Button>
-          <Button icon={<Play size={14} />} disabled={!projectId} loading={isPending}
+          <Button icon={<Play />} disabled={!projectId} loading={isPending}
             onClick={() => onStart({ project_id: projectId, task_id: taskId || null, is_billable: billable })}>
             {isPending ? traducir('timer.iniciando') : traducir('timer.iniciar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -155,18 +155,16 @@ function StopModal({ currentTimer, onClose, onStop, onCancelTimer, pendingAction
           label={traducir('timer.marcar_como_facturable')} />
         <Checkbox className="tm-check tm-check--top" checked={!!forceDuplicate} onChange={setForceDuplicate}
           label={traducir('timer.permitir_imputacion_duplicada_y_avisar_al_manager')} />
-        <div className="tm-modal-actions tm-modal-actions--split">
-          <Button variant="danger" icon={<Trash2 size={14} />} disabled={isBusy && !isCancelling} loading={isCancelling} onClick={onCancelTimer}>
+        <PieDeModal>
+          <Button variant="danger" icon={<Trash2 />} disabled={isBusy && !isCancelling} loading={isCancelling} onClick={onCancelTimer}>
             {isCancelling ? traducir('timer.cancelando') : traducir('timer.cancelar_cronometro')}
           </Button>
-          <div className="tm-modal-actions">
             <Button variant="secondary" onClick={onClose}>{traducir('timer.cancelar')}</Button>
-            <Button icon={<Square size={14} />} disabled={isBusy && !isSaving} loading={isSaving}
+            <Button icon={<Square />} disabled={isBusy && !isSaving} loading={isSaving}
               onClick={() => onStop({ description: description || traducir('timer.sesion_de_trabajo'), is_billable: billable, task_id: taskId || null, force_duplicate: forceDuplicate })}>
               {isSaving ? traducir('timer.guardando') : traducir('timer.guardar_y_cerrar')}
             </Button>
-          </div>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -280,21 +278,18 @@ export default function TimerPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Timer size={18} />}
+        icon={<Timer />}
         title={t('nav.timer')}
         subtitle={t('timer.subtitle')}
         showListExport={false}
         actions={!currentTimer && (
-          <Button icon={<Play size={14} />} onClick={() => setShowStart(true)}>{traducir('timer.nueva_sesion')}</Button>
+          <Button icon={<Play />} onClick={() => setShowStart(true)}>{traducir('timer.nueva_sesion')}</Button>
         )}
       />
 
       <div className="ds-page">
         {!isOnline && (
-          <div className="tm-offline" role="status">
-            <WifiOff size={15} aria-hidden="true" />
-            <span>{traducir('timer.sin_conexion_los_registros_de_tiempo_se')}</span>
-          </div>
+          <Aviso tono="aviso" icono={<WifiOff size={14} aria-hidden="true" />}>{traducir('timer.sin_conexion_los_registros_de_tiempo_se')}</Aviso>
         )}
 
         {currentTimer ? (
@@ -302,7 +297,7 @@ export default function TimerPage() {
             <StatusBadge kind={isRunning ? 'success' : 'warning'} dot>{stateLabel}</StatusBadge>
 
             <div className="tm-session-project">
-              <FolderOpen size={15} aria-hidden="true" />
+              <FolderOpen size={16} aria-hidden="true" />
               <span>{timerProjectLabel}</span>
               {currentTimer.task_id && (
                 <span className="tm-session-task">· {timerTaskLabel}</span>
@@ -322,19 +317,19 @@ export default function TimerPage() {
 
             <div className="tm-controls">
               {isPaused ? (
-                <Button size="lg" icon={<Play size={15} />} onClick={() => resumeMutation.mutate()} disabled={isLoading}>{t('timer.reanudar')}</Button>
+                <Button size="lg" icon={<Play />} onClick={() => resumeMutation.mutate()} disabled={isLoading}>{t('timer.reanudar')}</Button>
               ) : (
-                <Button size="lg" variant="secondary" icon={<Pause size={15} />} onClick={() => pauseMutation.mutate()} disabled={isLoading}>{t('timer.pausar')}</Button>
+                <Button size="lg" variant="secondary" icon={<Pause />} onClick={() => pauseMutation.mutate()} disabled={isLoading}>{t('timer.pausar')}</Button>
               )}
-              <Button size="lg" icon={<Square size={15} />} onClick={() => setShowStop(true)} disabled={isLoading}>{t('timer.detener_y_guardar')}</Button>
+              <Button size="lg" icon={<Square />} onClick={() => setShowStop(true)} disabled={isLoading}>{t('timer.detener_y_guardar')}</Button>
             </div>
           </Card>
         ) : (
           <Card>
-            <EmptyState icon={<Timer size={28} />}
+            <EmptyState icon={<Timer />}
               title={traducir('timer.sin_sesion_activa')}
               description={traducir('timer.inicia_el_cronometro_para_registrar_tiempo_automaticamente')}
-              action={<Button icon={<Play size={14} />} onClick={() => setShowStart(true)}>{traducir('timer.iniciar_cronometro')}</Button>} />
+              action={<Button icon={<Play />} onClick={() => setShowStart(true)}>{traducir('timer.iniciar_cronometro')}</Button>} />
           </Card>
         )}
 
@@ -342,7 +337,7 @@ export default function TimerPage() {
           <Section title={traducir('timer.historial_de_sesiones')}
             actions={<span className="tm-count">{t(timerHistory.length === 1 ? 'timer.n_sesion_una' : 'timer.n_sesiones', { n: timerHistory.length })}</span>}>
             {timerHistory.length === 0 ? (
-              <EmptyState icon={<History size={28} />}
+              <EmptyState icon={<History />}
                 title={traducir('timer.no_hay_sesiones_registradas_todavia')}
                 description={traducir('timer.historial_vacio_desc')} />
             ) : (

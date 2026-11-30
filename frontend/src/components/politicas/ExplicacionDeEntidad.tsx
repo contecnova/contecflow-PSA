@@ -6,9 +6,9 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { politicasApi } from '../../services/api'
-import { Spinner } from '../ui'
+import { Spinner, StatusBadge, Aviso } from '../ui'
 import { extractErr } from '../../utils/helpers'
-import { useTextos } from './comun'
+import { useTextos, tonoDePolitica } from './comun'
 import { Explicacion } from './Simulador'
 
 export default function ExplicacionDeEntidad({ dominio, entidadId }: { dominio: string; entidadId: string }) {
@@ -19,7 +19,7 @@ export default function ExplicacionDeEntidad({ dominio, entidadId }: { dominio: 
     retry: false,
   })
   if (q.isLoading) return <Spinner size={16} label={t('pol.cargando')} />
-  if (q.isError) return <div role="alert" className="pol-error">{extractErr(q.error, t('pol.error_cargar'))}</div>
+  if (q.isError) return <Aviso tono="peligro">{extractErr(q.error, t('pol.error_cargar'))}</Aviso>
   const ev = q.data?.evaluaciones?.[0]
   if (!ev) return <p className="pol-ayuda">{t('pol.sin_evaluaciones')}</p>
   const r = ev.resultado ?? {}
@@ -27,8 +27,8 @@ export default function ExplicacionDeEntidad({ dominio, entidadId }: { dominio: 
   return (
     <div className="pol-explicacion">
       <div className="pol-fila">
-        <span className={`pol-chip pol-chip--${ev.decision}`}>{t(`pol.decision_${ev.decision}`)}</span>
-        {niveles > 0 && <span className="pol-chip pol-chip--review">{t('pol.n_niveles', { n: niveles })}</span>}
+        <StatusBadge kind={tonoDePolitica(ev.decision)} caps={false}>{t(`pol.decision_${ev.decision}`)}</StatusBadge>
+        {niveles > 0 && <StatusBadge kind="warning" caps={false}>{t('pol.n_niveles', { n: niveles })}</StatusBadge>}
         {ev.created_at && <span className="pol-ayuda">{t('pol.evaluado_el', { fecha: ev.created_at.slice(0, 16).replace('T', ' ') })}</span>}
       </div>
       {(r.avisos ?? []).length > 0 && (

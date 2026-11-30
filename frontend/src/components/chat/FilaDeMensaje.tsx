@@ -21,7 +21,7 @@
  * chat en vivo de Soporte, bandeja de canales y los asistentes de IA). Quien la
  * usa decide `propio` (usuario actual frente a autor; ver la guía).
  */
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Bot, Check, CheckCheck } from 'lucide-react'
 import { Pulsable } from '../ui'
 import { fmtDateTime, formateadorDeFecha, localeActivo } from '../../utils/helpers'
@@ -129,7 +129,7 @@ export function FilaDeMensaje({
   const barraDeAcciones = hayBarra ? (
     <div ref={barraRef} className={`chat-msg__actions${arriba ? ' chat-msg__actions--arriba' : ''}`}
       role="toolbar" aria-label={textos.acciones}
-      style={ajuste ? { translate: `${ajuste}px 0` } : undefined}>
+      style={ajuste ? { '--chat-msg-ajuste': `${ajuste}px` } as CSSProperties : undefined}>
       {conReaccionesRapidas && REACCIONES_DE_LA_BARRA.map(e => (
         <Pulsable type="button" key={e} onClick={() => onReaccionar?.(e)} className="chat-msg__emoji"
           aria-label={textos.reaccionarCon?.(e) ?? e}>{e}</Pulsable>

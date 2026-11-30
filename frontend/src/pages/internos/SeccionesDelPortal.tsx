@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, FolderKanban, Plus, Send, Star, X } from 'lucide-react'
-import { Button, Card, EmptyState, Input, KpiCard, LoadBar, Modal, Segmentado, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
+import { Button, Card, EmptyState, Input, KpiCard, LoadBar, Modal, PieDeModal, Segmentado, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { portalInternoApi } from '../../services/api/clientesInternos'
@@ -46,7 +46,7 @@ function Valorar({ cid, onClose }: { cid: string; onClose: () => void }) {
     onError: err(toast),
   })
   return (
-    <Modal open onClose={onClose} width={560} title={t('internos.valorar')}>
+    <Modal open onClose={onClose} title={t('internos.valorar')}>
       <div className="u-stack-8">
         <Segmentado aria-label={t('internos.tipo_encuesta')} valor={tipo} onChange={v => { setTipo(v as TipoDeEncuesta); setNota(null) }}
           opciones={[{ valor: 'nps', etiqueta: t('internos.nps') }, { valor: 'csat', etiqueta: t('internos.csat') }]} />
@@ -58,10 +58,10 @@ function Valorar({ cid, onClose }: { cid: string; onClose: () => void }) {
         </div>
         <Textarea label={t('internos.comentario')} value={comentario} onChange={e => setComentario(e.target.value)} rows={3} />
         <p className="int-nota">{t('internos.valoracion_privacidad')}</p>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Star size={14} />} onClick={() => enviar.mutate()} loading={enviar.isPending} disabled={nota == null || enviar.isPending}>{t('internos.enviar')}</Button>
-        </div>
+          <Button icon={<Star />} onClick={() => enviar.mutate()} loading={enviar.isPending} disabled={nota == null || enviar.isPending}>{t('internos.enviar')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -90,13 +90,13 @@ export function Resumen({ unidad }: { unidad: UnidadDelPortal }) {
             sub={`${fmtMoneda(r.budget.consumed, { moneda: r.budget.currency })} / ${fmtMoneda(r.budget.budget, { moneda: r.budget.currency })}`} />
         )}
       </div>
-      <Card className="int-bloque">
+      <Card tamano="compacto" className="int-bloque">
         <div className="int-barra">
           <div>
             <div className="int-bloque__titulo">{t('internos.tu_opinion')}</div>
             <div className="int-sub">{t('internos.tu_opinion_d')}</div>
           </div>
-          <Button size="sm" icon={<Star size={14} />} onClick={() => setValorando(true)}>{t('internos.valorar')}</Button>
+          <Button size="sm" icon={<Star />} onClick={() => setValorando(true)}>{t('internos.valorar')}</Button>
         </div>
       </Card>
       {valorando && <Valorar cid={unidad.id} onClose={() => setValorando(false)} />}
@@ -109,11 +109,11 @@ export function Proyectos({ cid }: { cid: string }) {
   const estado = useEstado()
   const { data = [], isLoading } = useQuery({ queryKey: clave(cid, 'projects'), queryFn: () => portalInternoApi.proyectos(cid) })
   if (isLoading) return <Spinner />
-  if (!data.length) return <EmptyState icon={<FolderKanban size={28} />} title={t('internos.sin_proyectos')} />
+  if (!data.length) return <EmptyState icon={<FolderKanban />} title={t('internos.sin_proyectos')} />
   return (
     <div className="u-stack-8">
       {data.map(p => (
-        <Card key={p.id} className="int-item">
+        <Card tamano="compacto" key={p.id} className="int-item">
           <div className="u-min0 u-flex1">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{p.code ? `${p.code} · ${p.name}` : p.name}</span>
@@ -136,16 +136,16 @@ function Firma({ titulo, opciones, onFirmar, onClose, cargando }: {
   const t = useT()
   const [nota, setNota] = useState('')
   return (
-    <Modal open onClose={onClose} width={480} title={titulo}>
+    <Modal open onClose={onClose} title={titulo} size="sm">
       <div className="u-stack-8">
         <Textarea label={t('internos.nota')} value={nota} onChange={e => setNota(e.target.value)} rows={3} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           {opciones.map(o => (
-            <Button key={o.valor} variant={o.peligro ? 'secondary' : 'primary'} icon={o.peligro ? <X size={14} /> : <Check size={14} />}
+            <Button key={o.valor} variant={o.peligro ? 'secondary' : 'primary'} icon={o.peligro ? <X /> : <Check />}
               disabled={cargando} onClick={() => onFirmar(o.valor, textoONull(nota))}>{o.etiqueta}</Button>
           ))}
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -168,7 +168,7 @@ export function Hitos({ cid }: { cid: string }) {
   return (
     <div className="u-stack-8">
       {data.map(h => (
-        <Card key={h.id} className="int-item">
+        <Card tamano="compacto" key={h.id} className="int-item">
           <div className="u-min0">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{h.name}</span>
@@ -208,7 +208,7 @@ export function Uat({ cid }: { cid: string }) {
   return (
     <div className="u-stack-8">
       {data.map(s => (
-        <Card key={s.id} className="int-item">
+        <Card tamano="compacto" key={s.id} className="int-item">
           <div className="u-min0">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{s.code ? `${s.code} · ${s.title}` : s.title}</span>
@@ -246,7 +246,7 @@ export function TicketsYSla({ cid }: { cid: string }) {
           <KpiCard label={t('internos.ola_incumplidos')} value={sla.ola_breached} danger={sla.ola_breached > 0} />
         </div>
       )}
-      {isLoading ? <Spinner /> : !tickets.length ? <p className="u-text2-sm">{t('internos.sin_tickets')}</p> : (
+      {isLoading ? <Spinner /> : !tickets.length ? <EmptyState compacto title={t('internos.sin_tickets')} /> : (
         <div className="u-scroll-x">
           <TablaSimple claseTabla="u-table" etiqueta={t('internos.tab_tickets')}>
             <thead>
@@ -302,9 +302,9 @@ export function CosteYCargos({ cid }: { cid: string }) {
           ))}
         </div>
       )}
-      <Card className="int-bloque">
+      <Card tamano="compacto" className="int-bloque">
         <div className="int-bloque__titulo">{t('internos.tab_cargos')}</div>
-        {!cargos.length ? <p className="u-text2-sm">{t('internos.sin_cargos')}</p> : (
+        {!cargos.length ? <EmptyState compacto title={t('internos.sin_cargos')} /> : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table" etiqueta={t('internos.tab_cargos')}>
               <thead><tr>{[t('internos.col_numero'), t('internos.periodo'), t('internos.col_importe'), t('internos.col_estado')].map(h => <th key={h} scope="col" className="int-th">{h}</th>)}</tr></thead>
@@ -344,7 +344,7 @@ function Pedir({ cid, onClose }: { cid: string; onClose: () => void }) {
     onError: err(toast),
   })
   return (
-    <Modal open onClose={onClose} width={600} title={t('internos.pedir')}>
+    <Modal open onClose={onClose} title={t('internos.pedir')}>
       <div className="u-stack-8">
         <Select label={t('internos.col_tipo')} value={f.kind} placeholder={false} onChange={set('kind')}
           options={[{ value: 'proyecto', label: t('internos.pedir_proyecto') }, { value: 'servicio', label: t('internos.pedir_servicio') }]} />
@@ -358,11 +358,11 @@ function Pedir({ cid, onClose }: { cid: string; onClose: () => void }) {
           <Input label={t('internos.inicio_deseado')} type="date" value={f.wanted_start} onChange={set('wanted_start')} />
           <Input label={t('internos.fin_deseado')} type="date" value={f.wanted_end} onChange={set('wanted_end')} />
         </div>
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Send size={14} />} onClick={() => enviar.mutate()} loading={enviar.isPending}
+          <Button icon={<Send />} onClick={() => enviar.mutate()} loading={enviar.isPending}
             disabled={!f.title.trim() || !f.description.trim() || enviar.isPending}>{t('internos.enviar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -377,12 +377,12 @@ export function Peticiones({ cid }: { cid: string }) {
     <div className="u-stack-8">
       <div className="int-barra">
         <span className="int-nota">{data ? t(`internos.peticiones_origen_${data.source}`) : ''}</span>
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setPidiendo(true)}>{t('internos.pedir')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setPidiendo(true)}>{t('internos.pedir')}</Button>
       </div>
-      {isLoading ? <Spinner /> : !data?.items.length ? <p className="u-text2-sm">{t('internos.sin_peticiones')}</p> : (
+      {isLoading ? <Spinner /> : !data?.items.length ? <EmptyState compacto title={t('internos.sin_peticiones')} /> : (
         <div className="u-stack-8">
           {data.items.map(p => (
-            <Card key={p.id} className="int-item">
+            <Card tamano="compacto" key={p.id} className="int-item">
               <div className="u-min0">
                 <span className="int-item__titulo">{p.title}</span>
                 <div className="int-sub">{fmtDate(p.created_at)}</div>
@@ -403,11 +403,11 @@ export function AdopcionYBeneficios({ cid }: { cid: string }) {
   const { data: beneficios = [] } = useQuery({ queryKey: clave(cid, 'benefits'), queryFn: () => portalInternoApi.beneficios(cid) })
   return (
     <div className="u-stack-8">
-      <Card className="int-bloque">
+      <Card tamano="compacto" className="int-bloque">
         <div className="int-bloque__titulo">{t('internos.adopcion')}</div>
         {isLoading ? <Spinner /> : <ListaDeAdopcion items={adopcion} />}
       </Card>
-      <Card className="int-bloque">
+      <Card tamano="compacto" className="int-bloque">
         <div className="int-bloque__titulo">{t('internos.beneficios')}</div>
         <ListaDeBeneficios items={beneficios} conProyecto />
       </Card>

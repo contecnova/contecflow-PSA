@@ -1,4 +1,4 @@
-"""Políticas de retención generales y bloqueo legal (revisión 2026-11, lo que contecmind y contecintelligence tenían).
+"""Políticas de retención generales y bloqueo legal (revisión 2026-11, lo que ya tenía el gestor documental).
 
 Hasta ahora sólo el chat de colaboración tenía retención. Esto la extiende a
 los tipos de registro donde tiene sentido, con la misma regla en todos:

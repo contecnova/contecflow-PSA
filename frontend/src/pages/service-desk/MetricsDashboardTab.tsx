@@ -19,9 +19,10 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, BarChart3, CheckCircle2, FolderOpen, Star, Ticket, Timer, Users } from 'lucide-react'
 import { sdMetricsApi } from '../../services/api'
 import type { SdRendimientoDeAgente } from '../../services/api/tipos-sd'
-import { Avatar, Card, EmptyState, KpiCard, Section, SelectorDePeriodo, Spinner, StatusBadge, TablaSimple, useSort, SortableTH, ariaSort } from '../../components/ui'
-import { BarRow, GaugeCard, typePalette } from '../../components/dashboard/DashKit'
+import { Avatar, Card, EmptyState, Section, SelectorDePeriodo, StatusBadge, TablaSimple, useSort, SortableTH, ariaSort, Cargando } from '../../components/ui'
+import { BarRow, GaugeCard, GaugeDelCatalogo, KpiDelCatalogo, typePalette } from '../../components/dashboard/DashKit'
 import { usePeriodo } from '../../hooks/usePeriodo'
+import { MOTIVO_SIN_DATOS } from '../../hooks/useCifraDelCatalogo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { COLOR } from '../../constants/theme'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -117,7 +118,7 @@ export default function MetricsDashboardTab() {
     return (
       <div className="medata-cuerpo">
         {periodo}
-        <div className="medata-row-5"><Spinner /></div>
+        <Cargando />
       </div>
     )
   }
@@ -127,7 +128,7 @@ export default function MetricsDashboardTab() {
       <div className="medata-cuerpo">
         {periodo}
         <Card>
-          <EmptyState icon={<AlertTriangle size={28} />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
+          <EmptyState icon={<AlertTriangle />} title={t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
         </Card>
       </div>
     )
@@ -138,7 +139,7 @@ export default function MetricsDashboardTab() {
       <div className="medata-cuerpo">
         {periodo}
         <Card>
-          <EmptyState icon={<BarChart3 size={28} />} title={t('metricsdashboard.sin_datos_de_metricas')} description={t('metricsdashboard.crea_y_gestiona_tickets_para_ver_las')} />
+          <EmptyState icon={<BarChart3 />} title={t('metricsdashboard.sin_datos_de_metricas')} description={t('metricsdashboard.crea_y_gestiona_tickets_para_ver_las')} />
         </Card>
       </div>
     )
@@ -151,15 +152,14 @@ export default function MetricsDashboardTab() {
   const fcrPct = sinTickets ? null : (metrics.fcr_percent ?? null)
 
   // 19-11-2026: los cortes de SLA de la empresa (antes 95/80 aquí).
-  const slaTono = tono('sla', slaPct)
-  const slaColor = slaTono == null ? COLOR.text3 : COLOR[slaTono]
-  const slaSub = slaTono == null ? t('metricsdashboard.sin_tickets_periodo')
-    : slaTono === 'success' ? t('metricsdashboard.sla_excelente') : slaTono === 'warning' ? t('metricsdashboard.sla_aceptable') : t('metricsdashboard.sla_bajo_objetivo')
+  // El color y el texto del SLA se calculan en `GaugeDelCatalogo` sobre la cifra que se muestra.
 
   const fcrColor = fcrPct == null ? COLOR.text3
     : fcrPct >= 70 ? COLOR.success : fcrPct >= 50 ? COLOR.warning : COLOR.danger
 
   const open = metrics.volume?.open ?? 0
+  // Ventana de las teselas del catálogo: el mismo `[desde, hasta)` que el panel.
+  const ventana = { desde: periodoSel.rango.desde.toISOString(), hasta: periodoSel.rango.hasta.toISOString() }
   const breached = metrics.volume?.breached_sla ?? 0
   const csat = metrics.avg_csat != null ? Number(metrics.avg_csat) : null
 
@@ -185,19 +185,37 @@ export default function MetricsDashboardTab() {
 
       {/* ── KPIs ── */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Ticket size={16} />} label={t('metricsdashboard.tickets_totales')} value={total} />
-        <KpiCard icon={<FolderOpen size={16} />} label={t('metricsdashboard.abiertos')} value={open} warning={open > 20} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('metricsdashboard.resueltos')} value={metrics.volume?.resolved ?? 0} />
-        <KpiCard icon={<Timer size={16} />} label={t('metricsdashboard.mttr')} value={fmtMinutes(metrics.mttr_minutes)}
-          sub={t('metricsdashboard.tiempo_medio_resolucion')} />
-        <KpiCard icon={<Star size={16} />} label={t('metricsdashboard.csat_medio')} value={csat ? `${csat.toFixed(1)}/5` : '—'}
-          danger={csat != null && csat < 3} warning={csat != null && csat >= 3 && csat < 4} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('metricsdashboard.brechas_sla')} value={breached} danger={breached > 0} />
+        {/* D4: total y CSAT del catálogo (`tickets_creados`, `satisfaccion_media` en el mismo periodo). */}
+        <KpiDelCatalogo icon={<Ticket />} label={t('metricsdashboard.tickets_totales')} respaldo={total}
+          metrica={{ clave: 'tickets_creados', origen: 'service_desk/metricas/tickets', ...ventana }} />
+        {/* F5b (30-11-2026): abiertos, resueltos, MTTR y brechas también del catálogo, mismo `[desde, hasta)`. */}
+        <KpiDelCatalogo icon={<FolderOpen />} label={t('metricsdashboard.abiertos')} respaldo={open}
+          metrica={{ clave: 'tickets_en_curso', origen: 'service_desk/metricas/abiertos', ...ventana }}
+          tono={v => ({ warning: v != null && v > 20 })} />
+        <KpiDelCatalogo icon={<CheckCircle2 />} label={t('metricsdashboard.resueltos')} respaldo={metrics.volume?.resolved ?? 0}
+          metrica={{ clave: 'tickets_resueltos', origen: 'service_desk/metricas/resueltos', ...ventana }} />
+        <KpiDelCatalogo icon={<Timer />} label={t('metricsdashboard.mttr')} respaldo={metrics.mttr_minutes ?? null}
+          metrica={{ clave: 'mttr_minutos', origen: 'service_desk/metricas/mttr', ...ventana }}
+          formato={v => fmtMinutes(v)} sub={t('metricsdashboard.tiempo_medio_resolucion')} />
+        <KpiDelCatalogo icon={<Star />} label={t('metricsdashboard.csat_medio')} respaldo={csat}
+          metrica={{ clave: 'satisfaccion_media', origen: 'service_desk/metricas/csat', ...ventana }}
+          formato={v => (v ? `${v.toFixed(1)}/5` : '—')}
+          tono={v => ({ danger: v != null && v > 0 && v < 3, warning: v != null && v >= 3 && v < 4 })} />
+        <KpiDelCatalogo icon={<AlertTriangle />} label={t('metricsdashboard.brechas_sla')} respaldo={breached}
+          metrica={{ clave: 'sla_brechas_resolucion', origen: 'service_desk/metricas/brechas_sla', ...ventana }}
+          tono={v => ({ danger: v != null && v > 0 })} />
       </div>
 
       {/* ── SLA + FCR ── */}
       <div className="medata-grid-2">
-        <GaugeCard label={t('metricsdashboard.cumplimiento_sla')} value={slaPct} color={slaColor} sub={slaSub} />
+        {/* SLA con la base del panel (resueltos con el SLA de resolución cumplido / resueltos), del catálogo. */}
+        <GaugeDelCatalogo label={t('metricsdashboard.cumplimiento_sla')} respaldo={slaPct}
+          metrica={{ clave: 'sla_cumplimiento_resueltos', origen: 'service_desk/metricas/sla', ...ventana, activa: !sinTickets,
+            motivoInactiva: MOTIVO_SIN_DATOS }}
+          color={v => { const k = sinTickets ? null : tono('sla', v); return k == null ? COLOR.text3 : COLOR[k] }}
+          sub={v => { const k = sinTickets ? null : tono('sla', v)
+            return k == null ? t('metricsdashboard.sin_tickets_periodo') : k === 'success' ? t('metricsdashboard.sla_excelente')
+              : k === 'warning' ? t('metricsdashboard.sla_aceptable') : t('metricsdashboard.sla_bajo_objetivo') }} />
         <GaugeCard label={t('metricsdashboard.fcr_1er_contacto')} value={fcrPct} color={fcrColor}
           sub={fcrPct == null ? t('metricsdashboard.sin_tickets_periodo') : t('metricsdashboard.fcr_desc')} />
       </div>
@@ -207,7 +225,7 @@ export default function MetricsDashboardTab() {
         <Card>
           <Section title={t('metricsdashboard.volumen_por_tipo')}>
             {typeEntries.length === 0 ? (
-              <EmptyState icon={<BarChart3 size={28} />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
+              <EmptyState icon={<BarChart3 />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
             ) : typeEntries.map(([type, count], i) => (
               <BarRow key={type} label={nombreDeTipo(type)} count={count} total={totalTickets} color={typePalette[i % typePalette.length]} />
             ))}
@@ -217,7 +235,7 @@ export default function MetricsDashboardTab() {
         <Card>
           <Section title={t('metricsdashboard.distribucion_por_prioridad')}>
             {priorityEntries.length === 0 ? (
-              <EmptyState icon={<BarChart3 size={28} />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
+              <EmptyState icon={<BarChart3 />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
             ) : priorityEntries.map(([prio, count]) => (
               <BarRow key={prio} label={nombreDePrioridad(prio)} count={count} total={totalTickets} color={PRIORIDADES[prio] ?? COLOR.text3} />
             ))}
@@ -232,7 +250,7 @@ export default function MetricsDashboardTab() {
           actions={sortedAgents.length > 0 ? <StatusBadge caps={false}>{sortedAgents.length}</StatusBadge> : undefined}
         >
           {sortedAgents.length === 0 ? (
-            <EmptyState icon={<Users size={28} />} title={t('metricsdashboard.sin_datos_de_agentes_en_este_periodo')} description={t('metricsdashboard.sin_agentes_desc')} />
+            <EmptyState icon={<Users />} title={t('metricsdashboard.sin_datos_de_agentes_en_este_periodo')} description={t('metricsdashboard.sin_agentes_desc')} />
           ) : (
             <div className="u-scroll-x">
               <TablaSimple claseTabla="u-table">

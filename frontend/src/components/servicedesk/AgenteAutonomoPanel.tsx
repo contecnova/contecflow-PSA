@@ -25,7 +25,7 @@ import { useAuth } from '../../context/AuthContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { AvisoDeConfiguracion, Button, Checkbox, EmptyState, KpiCard, Modal, Section, Select, Spinner, StatusBadge, Tabs, useErroresDeCampo, Input, Textarea } from '../ui'
+import { AvisoDeConfiguracion, Button, Checkbox, EmptyState, KpiCard, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, useErroresDeCampo, Input, Textarea } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import Pagination from '../ui/Pagination'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -101,7 +101,7 @@ function Registro() {
             {Object.keys(ESTADO_KIND).map(k => <option key={k} value={k}>{etiquetaCodigo(t, 'sd_mercado.ejec', k)}</option>)}
           </Select>
       </div>
-      {log.isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<Bot size={28} />} title={t('sd_mercado.registro_vacio')} description={t('sd_mercado.agente_desc')} /> : (
+      {log.isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<Bot />} title={t('sd_mercado.registro_vacio')} description={t('sd_mercado.agente_desc')} /> : (
         <ul className="sdm-list">
           {items.map(e => (
             <li key={e.id} className="sdm-list__item">
@@ -128,8 +128,8 @@ function Registro() {
               </div>
               {e.status === 'suggested' && (
                 <div className="u-actions-8">
-                  <Button size="xs" variant="secondary" icon={<X size={12} />} onClick={() => decidir.mutate({ id: e.id, aplicar: false })} disabled={decidir.isPending}>{t('sd_mercado.descartar')}</Button>
-                  <Button size="xs" icon={<Check size={12} />} onClick={async () => {
+                  <Button size="sm" variant="secondary" icon={<X />} onClick={() => decidir.mutate({ id: e.id, aplicar: false })} disabled={decidir.isPending}>{t('sd_mercado.descartar')}</Button>
+                  <Button size="sm" icon={<Check />} onClick={async () => {
                     if (await confirmar({ message: t('sd_mercado.aplicar_confirmar', { n: e.ticket_number || '' }) })) decidir.mutate({ id: e.id, aplicar: true })
                   }} disabled={decidir.isPending}>{t('sd_mercado.aplicar')}</Button>
                 </div>
@@ -157,7 +157,7 @@ function Playbooks({ esAdmin }: { esAdmin: boolean }) {
   if (isLoading) return <Spinner />
   return (
     <div className="u-stack-12">
-      {esAdmin && <div className="u-row-end"><Button icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('sd_mercado.playbook_nuevo')}</Button></div>}
+      {esAdmin && <div className="u-row-end"><Button icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('sd_mercado.playbook_nuevo')}</Button></div>}
       <ul className="sdm-list">
         {data.map(p => (
           <li key={p.id} className="sdm-list__item">
@@ -173,8 +173,8 @@ function Playbooks({ esAdmin }: { esAdmin: boolean }) {
             </div>
             {esAdmin && p.source === 'custom' && (
               <div className="u-actions-8">
-                <Button size="xs" variant="secondary" onClick={() => setEditando(p)}>{t('sd_mercado.editar')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={async () => {
+                <Button size="sm" variant="secondary" onClick={() => setEditando(p)}>{t('sd_mercado.editar')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => {
                   if (await confirmar({ message: t('sd_mercado.playbook_desactivar_confirmar', { n: p.name }), danger: true })) borrar.mutate(p.id)
                 }}>{t('sd_mercado.desactivar')}</Button>
               </div>
@@ -236,15 +236,15 @@ function PlaybookModal({ inicial, onClose, onSaved }: { inicial: Playbook | null
                 {TIPOS_DE_PASO.map(tp => <option key={tp} value={tp}>{etiquetaCodigo(t, 'sd_mercado.paso', tp)}</option>)}
               </Select>{msg('type')}
               <Textarea rows={2} aria-label={t('sd_mercado.contenido_paso')} value={p.content} onChange={e => setPasos(pasos.map((x, j) => j === i ? { ...x, content: e.target.value } : x))} />{msg('content')}
-              <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => setPasos(pasos.filter((_, j) => j !== i))}>{t('sd_mercado.quitar')}</Button>
+              <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setPasos(pasos.filter((_, j) => j !== i))}>{t('sd_mercado.quitar')}</Button>
             </div>
           ))}
         </div>
-        <div><Button size="sm" variant="secondary" icon={<Plus size={12} />} onClick={() => setPasos([...pasos, { type: 'comment', content: '' }])}>{t('sd_mercado.anadir_paso')}</Button></div>
-        <div className="u-actions-10">
+        <div><Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setPasos([...pasos, { type: 'comment', content: '' }])}>{t('sd_mercado.anadir_paso')}</Button></div>
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={nombre.trim().length < 2 || pasos.length === 0}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

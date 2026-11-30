@@ -8,28 +8,25 @@
   align-items: center;
   justify-content: center;
   font-family: system-ui, sans-serif;
-  padding: 40px;
+  padding: var(--space-10);
   text-align: center;
 }
 .main-e2 {
   font-size: var(--text-56);
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 .main-e3 {
   color: var(--danger);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   font-size: var(--text-xl-em);
 }
 .main-e4 {
   color: var(--text-2);
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
   max-width: 500px;
 }
 .main-e5 {
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 20px;
+  display: block;
   max-width: 700px;
   width: 100%;
   overflow: auto;
@@ -37,13 +34,13 @@
   color: var(--warning);
   line-height: 1.6;
   text-align: left;
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
 }
 .main-e6 {
-  padding: 12px 28px;
+  padding: var(--space-3) var(--space-8);
   background: var(--accent);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--surface-0);
   cursor: pointer;
   font-weight: 700;

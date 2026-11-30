@@ -124,10 +124,23 @@ CAPACIDADES: dict[str, Capacidad] = {
     "certificaciones.administrar": _c(ADMIN, "Certificaciones: configuración, biblioteca, texto oficial con licencia, "
                                       "borrados y RGPD de auditores externos",
                                       sonda=_get("/api/v1/certificaciones/config", True)),
+    # Migración 225 (docs/AUDITORIAS.md §7; propuesta §4.4): auditorías de todo tipo y motor de
+    # formularios común. Privilegio mínimo: ver (todo el personal interno: las suyas y las de su
+    # ámbito, el servicio acota), ejecutar (rellenar las asignadas), gestionar (planes, asignación,
+    # hallazgos y acciones, con SoD en el servicio), plantillas (constructor y publicar) y
+    # administrar (tipos, niveles LPA, configuración, accesos externos). `certificaciones.auditar`
+    # sigue valiendo en las rutas de Certificaciones (alias una fase, D2). Sin rutas propias aún
+    # (F2): sin sonda.
+    "auditorias.ver": _c(INTERNOS, "Auditorías: ver mis auditorías y las de mis ámbitos, hallazgos y acciones"),
+    "auditorias.ejecutar": _c(INTERNOS, "Auditorías: rellenar las auditorías asignadas (respuestas, evidencias, firma)"),
+    "auditorias.gestionar": _c(ADMIN_PM_JEFE, "Auditorías: programas, planes, asignación, revisión y cierre, "
+                               "hallazgos y acciones (con SoD)"),
+    "auditorias.plantillas": _c(ADMIN_PM, "Auditorías: constructor de formularios, versiones y publicación"),
+    "auditorias.administrar": _c(ADMIN, "Auditorías: tipos, ámbitos, niveles LPA, escalado, configuración, "
+                                 "accesos externos y RGPD"),
 
     # ── Trabajo diario ───────────────────────────────────────────────────────
-    "colaboracion.ver": _c(INTERNOS, "Chat, calendario, documentos, wiki, búsqueda, aprobaciones, informes",
-                           sonda=_get("/api/v1/conectores/contecmind/disponible", True)),
+    "colaboracion.ver": _c(INTERNOS, "Chat, calendario, documentos, wiki, búsqueda, aprobaciones, informes"),
     "tareas.editar": _c(("admin", "pm", "team_lead", "employee"), "Editar tareas en las vistas de trabajo", "tasks"),
     "tareas.crear": _c(ADMIN_PM_JEFE, "Crear tareas", "tasks"),
     "tareas.gestionar": _c(ADMIN_PM, "Borrar tareas y configurar el tablero", "tasks"),
@@ -244,7 +257,21 @@ CAPACIDADES: dict[str, Capacidad] = {
 
     # ── Análisis ─────────────────────────────────────────────────────────────
     "analitica.ver": _c(ADMIN_PM, "Panel ejecutivo, explorador, generador de informes, predicciones, EVM",
-                        "reports", _get("/api/v1/reports/schema", True)),
+                        "reports", _get("/api/v1/analytics/olap/portfolio-health", True)),
+    # Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §5): preguntar en lenguaje natural y SQL
+    # libre (con la política), consultar métricas certificadas, editar la capa semántica y crear
+    # métricas en borrador, certificar y retirar (D9: administración y nunca quien la creó), ver
+    # columnas personales y la auditoría de preguntas y recibos de la empresa.
+    "analitica.preguntar": _c(INTERNOS, "Motor analítico: preguntar a los datos (pantalla, Nexus) y SQL libre validado",
+                              "reports"),
+    "analitica.metricas": _c(INTERNOS, "Motor analítico: consultar las métricas certificadas", "reports",
+                             _get("/api/v1/analitica/metricas", True)),
+    "analitica.catalogo": _c(ADMIN_PM, "Motor analítico: editar la capa semántica y crear métricas en borrador",
+                             "reports", _get("/api/v1/analitica/catalogo/entidades", True)),
+    "analitica.certificar": _c(ADMIN, "Motor analítico: certificar y retirar métricas (nunca quien la creó)"),
+    "analitica.datos_personales": _c(ADMIN_RRHH, "Motor analítico: ver columnas con datos personales"),
+    "analitica.auditar": _c(ADMIN, "Motor analítico: ver todas las preguntas y recibos de la empresa",
+                            sonda=_get("/api/v1/analitica/auditoria", True)),
     "informes.programar": _c(GESTORES, "Informes programados", "reports"),
     "alertas.ver": _c(ADMIN_PM_RRHH, "Alertas", "alerts", _get("/api/v1/alerts")),
     "exportar.ver": _c(ADMIN_PM_RRHH, "Exportación de datos", "exports"),
@@ -414,6 +441,22 @@ CAPACIDADES: dict[str, Capacidad] = {
     "traduccion.administrar": _c(ADMIN, "Traducción: administrar (dirección)"),
     "traduccion.usar": _c(INTERNOS, "Traducción: usar (personal interno)"),
     # <<< guardas_a_capacidades
+    # ── Gestor documental F1 (30-11-2026, migración 222, docs/DOCUMENTOS.md) ─
+    # Ver abre el gestor (árbol, tipos, papelera propia; lo que cada uno hace en una carpeta o un
+    # documento lo decide su nivel heredado). Gestionar: tipos documentales y carpetas en
+    # cualquier sitio. Administrar: permisos de cualquier carpeta, papelera de la empresa,
+    # purga y disposición al fin de la retención.
+    "documentos.ver": _c(INTERNOS, "Documentos: árbol de carpetas, tipos y mi papelera (cada carpeta y documento, según su permiso)",
+                         sonda=_get("/api/v1/documents/carpetas", True)),
+    "documentos.gestionar": _c(ADMIN_PM, "Documentos: tipos documentales y metadatos; crear carpetas en cualquier sitio"),
+    "documentos.administrar": _c(ADMIN, "Documentos: permisos de cualquier carpeta, papelera de la empresa, purga y "
+                                 "disposición al fin de la retención",
+                                 sonda=_get("/api/v1/documents/papelera/empresa", True)),
+    # ── Índice de conocimiento F2 (30-11-2026, migración 224, docs/DOCUMENTOS.md §19) ─
+    # Preguntar a los documentos con cita (pantalla, Nexus y MCP). Buscar va con `documentos.ver`;
+    # lo que cada uno ve en la respuesta lo decide su nivel heredado (F1), en SQL antes de ordenar.
+    "conocimiento.preguntar": _c(INTERNOS, "Documentos: preguntar a los documentos que puedo leer (respuesta con cita)",
+                                 sonda=_get("/api/v1/conocimiento/preguntas", True)),
 }
 
 

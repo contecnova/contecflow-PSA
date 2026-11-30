@@ -36,13 +36,15 @@ export const RUTAS: RutaDeclarada[] = [
   ]),
   ...con('proyectos.ver', ['/projects', '/projects/:id']),
   ...con('colaboracion.ver', [
-    '/chat', '/chat/call/:callId', '/calendar', '/documents', '/wiki', '/search', '/ask-company', '/approvals',
+    '/chat', '/chat/call/:callId', '/calendar', '/wiki', '/search', '/approvals',
     '/skills', '/training',
     // M16 (23-11-2026): /reports se queda aquí a propósito: su API (`/analytics/catalogue|query`) la abre
     // cualquiera con sesión y `colaboracion.ver` (internos) dice «…informes». La pestaña de programados
     // se ve solo con `informes.programar` (ReportsPage).
     '/reports',
   ]),
+  // Gestor documental F3 (30-11-2026, docs/DOCUMENTOS.md §25): /documents pide la capacidad de su API (`documentos.ver`).
+  ...con('documentos.ver', ['/documents']),
   // M16: la API del intake de cartera es `cartera.usar` (proponer) / `cartera.gestionar` (decidir).
   ...con('cartera.usar', ['/portfolio/intake']),
   ...con('gastos.ver', ['/expenses']),
@@ -59,6 +61,8 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('pir.ver', ['/pir']),
   // Certificaciones (migración 212, docs/CERTIFICACIONES.md): panel, programas, matriz, auditorías y NIS2.
   ...con('certificaciones.ver', ['/certificaciones']),
+  // Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): formularios de auditoría; sin menú hasta F2 (D1).
+  ...con('auditorias.ver', ['/auditorias/formularios']),
   ...con('proyectos.panel', ['/projects-dashboard']),
   ...con('proyectos.gobierno', ['/deliverables', '/changes', '/risks', '/git', '/esign']),
   ...con('equipo.ver', ['/team-dashboard', '/resources/planning', '/alm/altas-y-bajas']),
@@ -85,9 +89,16 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('cmdb.gestionar', ['/agent-dashboard']),
   ...con('alm.ver', ['/alm']),
   ...con('analitica.ver', [
-    '/executive', '/data-explorer', '/report-builder', '/predictions', '/evm', '/portfolio', '/sprint-charts',
+    '/executive', '/data-explorer', '/predictions', '/evm', '/portfolio', '/sprint-charts',
     '/cumulative-flow', '/risk-scores', '/projects/:id/analytics',
   ]),
+  // Motor analítico, F3 (29-11-2026; docs/MOTOR_ANALITICO.md §8 y §12): cada pantalla pide la capacidad de su API.
+  ...con('analitica.preguntar', ['/preguntar']),
+  ...con('analitica.metricas', ['/metricas']),
+  ...con('analitica.catalogo', ['/metricas/catalogo']),
+  // D4 (30-11-2026): generador único de informes (`/analitica/informes`: `informes.usar` + `analitica.metricas`,
+  // que la pantalla comprueba). `/report-builder` redirige aquí una versión.
+  ...con('informes.usar', ['/informes', '/report-builder']),
   ...con('alertas.ver', ['/alerts']),
   ...con('exportar.ver', ['/exports']),
   ...con('datos.plataforma', ['/data-platform', '/data-governance']),

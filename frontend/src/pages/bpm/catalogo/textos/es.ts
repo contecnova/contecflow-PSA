@@ -179,10 +179,10 @@ const textos: TextosCatalogo = {
   },
   document_approval: {
     name: 'Aprobación y Publicación de Documentos',
-    description: 'Proceso de creación, revisión, aprobación y publicación de documentos corporativos.',
+    description: 'Una versión nueva de un documento cuyo tipo pide aprobación nace en borrador, va al flujo del tipo y, aprobada por alguien que no la subió ni la envió, pasa a vigente; la anterior queda obsoleta.',
     owner: 'Owner del documento',
     diagrama: 'Aprobación de Documentos',
-    steps: ['Crear documento', 'Revisión colaborativa', 'Enviar para aprobación', 'Aprobar/Rechazar', 'Publicar', 'Notificar destinatarios'],
+    steps: ['Subir versión (borrador)', 'Revisión colaborativa', 'Enviar a aprobación (flujo del tipo)', 'Aprobar/Rechazar (nunca quien la subió)', 'Vigente (la anterior, obsoleta)', 'Notificar y fijar la próxima revisión'],
     nodes: { st: 'Crear Documento', t1: 'Revisión Colaborativa', t2: 'Enviar para Aprobación', gw1: '¿Aprobado?', t3: 'Publicar Documento', t4: 'Notificar Destinatarios', en1: 'Documento Publicado', tc: 'Incorporar Cambios' },
     flows: ['Aprobado', 'Revisiones'],
   },

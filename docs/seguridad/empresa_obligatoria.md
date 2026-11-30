@@ -111,7 +111,7 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `abac` | `abac_attribute_definitions`, `abac_policies`, `policy_audit_log` |
 | `activity` | `activity_events` |
 | `advanced_config` | `custom_fields`, `custom_roles`, `numbering_sequences`, `offices`, `project_templates`, `rate_tables`, `task_types`, `vacation_policies` |
-| `ai_chat` | `ai_action_logs`, `ai_answer_feedback`, `ai_contracts`, `ai_governance_configs`, `ai_kb_articles`, `ai_meetings`, `ai_predictions`, `ai_prompt_templates`, `ask_data_examples` |
+| `ai_chat` | `ai_action_logs`, `ai_answer_feedback`, `ai_contracts`, `ai_governance_configs`, `ai_meetings`, `ai_predictions`, `ai_prompt_templates` |
 | `ai_governance` | `ai_guardrail_audit_logs`, `ai_guardrail_policies` |
 | `ai_providers` | `ai_usage_logs` |
 | `alert` | `alerts` |
@@ -131,7 +131,6 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `cmdb_riesgo` | `sw_exploit_events`, `sw_risk_alert_log`, `sw_risk_snapshots`, `sw_saved_views` |
 | `cmdb_software` | `sw_config`, `sw_products`, `sw_sbom_imports`, `sw_sync_runs`, `sw_vulnerabilities` |
 | `collaboration` | `collaboration_audit_events`, `collaboration_legal_holds`, `collaboration_moderation_cases`, `collaboration_notifications`, `collaboration_presence_states`, `collaboration_push_subscriptions`, `collaboration_slash_command_logs`, `collaboration_workspaces` |
-| `conectores` | `carpetas_documentales`, `conector_llamadas`, `enlaces_documentales` |
 | `cuaderno` | `notebook_templates` |
 | `demanda` | `demand_flows`, `demand_request_types`, `demand_requests` |
 | `document_collab` | `document_collab_snapshots` |
@@ -197,7 +196,7 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | Instantánea colaborativa de documento | `document_collab_snapshots` (`document_id` no es clave ajena) | **Arreglado**: la empresa del documento, explícita |
 | Escalado a ticket desde el bot de colaboración | `sd_tickets` | **Arreglado**: la empresa activa de quien escribe, explícita |
 | Caché de embeddings semánticos | `sem_embedding_cache` (`assigned_user_id` no es clave ajena) | **Arreglado**: la de la sesión o la de quien resolvió; sin ninguna, no se guarda |
-| Registros accesorios en la sesión de quien llama | `ai_usage_logs`, `ai_action_logs`, `ai_guardrail_audit_logs`, `conector_llamadas`, `translation_cache` | **Arreglado** (`empresa_para_registro`): la empresa explícita o la de la sesión (en `ai_action_logs`, también la del usuario); sin ninguna, no se registra y queda un `WARNING`. Antes el corte del sellado se llevaba por delante el trabajo de quien llamaba (y la fila se quedaba en `session.new`, cortando cada flush siguiente) |
+| Registros accesorios en la sesión de quien llama | `ai_usage_logs`, `ai_action_logs`, `ai_guardrail_audit_logs`, `translation_cache` | **Arreglado** (`empresa_para_registro`): la empresa explícita o la de la sesión (en `ai_action_logs`, también la del usuario); sin ninguna, no se registra y queda un `WARNING`. Antes el corte del sellado se llevaba por delante el trabajo de quien llamaba (y la fila se quedaba en `session.new`, cortando cada flush siguiente) |
 
 ### 6.3 Superadmin sin empresa
 

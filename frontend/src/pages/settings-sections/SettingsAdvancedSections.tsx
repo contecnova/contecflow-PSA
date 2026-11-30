@@ -9,7 +9,7 @@
  * internas de cada parámetro, rutas de API) en favor de lenguaje llano para
  * administradores; colores fijos (#c0392b, rgba) cambiados por tokens.
  */
-import EstadoDeConectores from '../../components/conectores/EstadoDeConectores'
+import IdentificadoresReclamados from '../../components/security/IdentificadoresReclamados'
 import type { CSSProperties } from 'react'
 import { Fragment, useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../../context/AuthContext'
@@ -21,7 +21,7 @@ import { textoDeResultado } from '../../utils/resultadoConCodigo'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import SeccionDeAjustes from './SeccionDeAjustes'
 import { settingsApi, type IntegrationProvider, type IntegrationTestResult, type RuntimeSetting } from '../../services/api'
-import { Button, Select, Tabs, Input } from '../../components/ui'
+import { Button, Select, Tabs, Input, Cargando } from '../../components/ui'
 import { CheckCircle2, Lock, Plug, Settings2, XCircle } from 'lucide-react'
 import './SettingsAdvancedSections.css'
 
@@ -77,9 +77,11 @@ const RUNTIME_GROUPS = [
   { id: 'lecciones',       label: 'Lecciones aprendidas', description: 'Categorías, quién valida, borrador con IA y cómo se buscan los casos parecidos (pesos y mínimo).' },
   { id: 'licencias_uso', label: 'Licencias y equipos: uso real', description: 'Cuándo una licencia cuenta como sin uso o infrautilizada, cada cuánto se lee el uso, periodo de los informes, plazos de recuperación y qué se analiza como software sin gestionar.' },
   { id: 'licencias_integracion', label: 'Licencias y equipos: altas y bajas', description: 'Cuándo se liberan las licencias de quien se va, qué pasa con el equipo sin devolver, colas de devolución, compras y averías, y el kit de alta.' },
-  { id: 'conectores',      label: 'Conectores contecmind / contecintelligence', description: 'Tiempos de espera, roles que escriben o analizan, tamaño de subida y registro de llamadas.' },
+  { id: 'conectores',      label: 'Conectores de BI', description: 'Paginación, tiempos de espera y registro de los conectores ETL, y límites del explorador y de las exportaciones.' },
   { id: 'informes',        label: 'Informes', description: 'Periodo libre: rango máximo que se puede pedir, puntos máximos de una serie por granularidad y objetivo de la granularidad automática.' },
   { id: 'semaforos',       label: 'Semáforos', description: 'Cortes de aviso y crítico por métrica (presupuesto, carga, SLA, OKR, NPS, margen, sprint, aprobaciones, vencimientos, hitos del portal), los mismos en todas las pantallas e informes. Riesgo, salud y EVM siguen en sus grupos.' },
+  { id: 'analitica',       label: 'Motor analítico', description: 'SQL libre, filas, tiempo y coste máximos por consulta, y cuándo se responde desde el almacén DuckDB de la empresa o en directo desde PostgreSQL (frescura y umbrales).' },
+  { id: 'conocimiento',    label: 'Índice de documentos', description: 'Vectores (modelo local o proveedor de IA), qué proveedores cuentan como locales para lo confidencial, troceado, búsqueda híbrida, umbral de abstención, límites y gasto de las preguntas con cita.' },
 ]
 
 
@@ -116,7 +118,7 @@ export function RuntimeGroupEditor({ groupId, description, ocultar = [], solo }:
     }
   }, [data])
 
-  if (isLoading) return <div className="seadse-box-28">{t('chat.loading')}</div>
+  if (isLoading) return <Cargando />
   if (isError) return <div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
 
   const items = (data?.items || []).filter(it => !ocultar.includes(it.key) && (!solo || solo.includes(it.key)))
@@ -232,7 +234,7 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
     }
   }, [data])
 
-  if (isLoading) return <div className="seadse-box-28">{t('chat.loading')}</div>
+  if (isLoading) return <Cargando />
   if (isError)   return <div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
 
   const items = data?.items || []
@@ -247,13 +249,13 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
         <div className="u-text2-sm">
           {label}{t('settingsadvanced.valores_cifrados_en_reposo_resuelven_org_global')}
         </div>
-        <Button variant="secondary" size="sm" icon={<Plug size={14} />} onClick={() => runTest()} loading={testing}>
+        <Button variant="secondary" size="sm" icon={<Plug />} onClick={() => runTest()} loading={testing}>
           {testing ? t('settingsadvanced.probando') : t('settingsadvanced.probar_conexion')}
         </Button>
       </div>
       {testResult && (
         <div className={`seadse-box-37 settings-sx3 settings-advanced-sections-e1 seadse-con-icono ${testResult.ok ? 'settings-advanced-sections-m23' : 'settings-advanced-sections-m24'}`} role={testResult.ok ? 'status' : 'alert'} style={{ '--settings-advanced-sections-border': '1px solid ' + (testResult.ok ? 'var(--success-border)' : 'var(--danger-border)') } as CSSProperties}>
-          {testResult.ok ? <CheckCircle2 size={15} aria-hidden /> : <XCircle size={15} aria-hidden />}
+          {testResult.ok ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
           <span><strong>{testResult.ok ? t('settingsadvanced.conexion_ok') : t('settingsadvanced.conexion_fallo')}</strong>{textoDeResultado(t, testResult) ? ` — ${textoDeResultado(t, testResult)}` : ''}</span>
         </div>
       )}
@@ -316,7 +318,7 @@ export function IntegrationCredentialsSection({ subInicial }: { subInicial?: str
     }
   }, [providers, active, subInicial])
 
-  if (isLoading) return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><div className="seadse-box-28">{t('chat.loading')}</div></SeccionDeAjustes>
+  if (isLoading) return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><Cargando /></SeccionDeAjustes>
   if (isError)   return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div></SeccionDeAjustes>
 
   const currentProvider = providers.find(p => p.provider === active)
@@ -327,7 +329,8 @@ export function IntegrationCredentialsSection({ subInicial }: { subInicial?: str
       title={t('settingsadvanced.credenciales_de_integracion')}
       description={t('settingsadvanced.smtp_aws_s3_microsoft_graph_slack_stripe')}
     >
-      <EstadoDeConectores />
+      {/* 29-11-2026 (multitenant §6.1): identificadores que enrutan datos hacia la empresa. */}
+      <IdentificadoresReclamados />
       <Tabs
         className="seadse-pestanas"
         ariaLabel={t('settingsadvanced.credenciales_de_integracion')}

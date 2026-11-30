@@ -59,6 +59,23 @@ def export_audit_chain(db: Session = Depends(get_db), current_user: User = Depen
                     headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 
+@router.get("/audit-log/siem", summary="Exportación del registro de auditoría a un SIEM (ECS NDJSON o CEF), incremental por seq")
+def export_audit_siem(
+    formato: str = Query("ecs", pattern="^(ecs|cef)$"),
+    desde_seq: Optional[int] = Query(None, ge=0), desde: Optional[datetime] = None, hasta: Optional[datetime] = None,
+    limite: Optional[int] = Query(None, ge=1), plataforma: bool = False,
+    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
+):
+    """29-11-2026 (Certificaciones §5): el colector guarda `X-Ultimo-Seq` y lo manda como `desde_seq`."""
+    from fastapi.responses import Response
+    from app.services import auditoria_siem
+    cuerpo, ultimo, filas = auditoria_siem.exportar(db, current_user, formato, desde_seq=desde_seq, desde=desde,
+                                                    hasta=hasta, limite=limite, plataforma=plataforma)
+    tipo = "application/x-ndjson" if formato == "ecs" else "text/plain"
+    return Response(cuerpo, media_type=f"{tipo}; charset=utf-8",
+                    headers={"X-Ultimo-Seq": "" if ultimo is None else str(ultimo), "X-Filas": str(filas)})
+
+
 @router.get("/audit-log/chain/public-key", summary="Clave pública (PEM) que firma las exportaciones del registro")
 def audit_chain_public_key(current_user: User = Depends(requiere_capacidad("empresa.administrar"))):
     from app.db import cadena_auditoria

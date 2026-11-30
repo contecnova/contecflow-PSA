@@ -9,7 +9,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileWarning, Link2, Plus, RefreshCw, Trash2, Unlink } from 'lucide-react'
-import { Button, EmptyState, Modal, Section, Spinner, Select, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Button, EmptyState, Modal, PieDeModal, Section, Spinner, Select, useErroresDeCampo, Input, Textarea, StatusBadge } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import DateInput from '../../components/ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -51,7 +51,7 @@ function NuevaFactura({ factura, onClose }: { factura?: FacturaDeProveedor | nul
     onError: (e: unknown) => { if (!campos.recoger(e)) setError(errorAlm(t, e)) },
   })
   return (
-    <Modal open onClose={onClose} width={680} title={factura ? t('alm.invoice_edit') : t('alm.invoice_new')}>
+    <Modal open onClose={onClose} title={factura ? t('alm.invoice_edit') : t('alm.invoice_new')}>
       <div className="almf-rejilla-2">
         <div>
           <Input label={<>{t('alm.invoice_number')}*</>} id={`${id}-n`} value={f.number} onChange={campo('number')} />{msg('number')}</div>
@@ -81,10 +81,10 @@ function NuevaFactura({ factura, onClose }: { factura?: FacturaDeProveedor | nul
           <Textarea label={t('alm.contracts_label_notes')} id={`${id}-no`} rows={2} value={f.notes} onChange={campo('notes')} />{msg('notes')}</div>
       </div>
       {error && <p className="u-field-error" role="alert">{error}</p>}
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={() => mutate()} loading={isPending} disabled={isPending || !f.number || !f.amount || !f.issue_date}>{t('common.save')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -100,12 +100,12 @@ function EnlazarGasto({ factura, onClose }: { factura: FacturaDeProveedor; onClo
     onError: e => toast.error(errorAlm(t, e)),
   })
   return (
-    <Modal open onClose={onClose} width={640} title={t('alm.invoice_link_expense', { number: factura.number })}
+    <Modal open onClose={onClose} title={t('alm.invoice_link_expense', { number: factura.number })}
       subtitle={t('alm.invoice_link_hint')}>
-      {isLoading ? <Spinner /> : data.length === 0 ? <p className="almf-vacio">{t('alm.invoice_no_candidates')}</p> : (
+      {isLoading ? <Spinner /> : data.length === 0 ? <EmptyState compacto title={t('alm.invoice_no_candidates')} /> : (
         <ul className="almf-lista">
           {data.map(g => (
-            <li key={g.id} className="almf-fila">
+            <li key={g.id} className="ds-card ds-card--inset almf-fila">
               <div className="almf-fila__principal">
                 <span className="almf-fila__nombre">{g.code} · {g.description}</span>
                 <span className="almf-fila__meta">
@@ -115,15 +115,15 @@ function EnlazarGasto({ factura, onClose }: { factura: FacturaDeProveedor; onClo
                   <span>{t(`alm.expense_status_${g.status}`, g.status)}</span>
                 </span>
               </div>
-              <Button size="sm" icon={<Link2 size={14} />} disabled={isPending} onClick={() => mutate(g.id)}>{t('alm.invoice_link')}</Button>
+              <Button size="sm" icon={<Link2 />} disabled={isPending} onClick={() => mutate(g.id)}>{t('alm.invoice_link')}</Button>
             </li>
           ))}
         </ul>
       )}
-      <div className="almf-acciones-modal">
-        {factura.expense_id && <Button variant="ghost" icon={<Unlink size={14} />} onClick={() => mutate(null)}>{t('alm.invoice_unlink')}</Button>}
+      <PieDeModal>
+        {factura.expense_id && <Button variant="ghost" icon={<Unlink />} onClick={() => mutate(null)}>{t('alm.invoice_unlink')}</Button>}
         <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -139,13 +139,13 @@ function AceptarDiscrepancia({ factura, onClose }: { factura: FacturaDeProveedor
     onError: e => setError(errorAlm(t, e)),
   })
   return (
-    <Modal open onClose={onClose} width={520} title={t('alm.invoice_accept_title', { number: factura.number })}>
+    <Modal open onClose={onClose} title={t('alm.invoice_accept_title', { number: factura.number })}>
       <Textarea label={<>{t('alm.invoice_accept_note')}*</>} id="almf-nota" rows={3} value={nota} onChange={e => setNota(e.target.value)} />
       {error && <p className="u-field-error" role="alert">{error}</p>}
-      <div className="almf-acciones-modal">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={() => mutate()} loading={isPending} disabled={isPending || !nota.trim()}>{t('alm.invoice_accept')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -188,7 +188,7 @@ export default function ConciliacionTab() {
           <option value="">{t('alm.filter_all')}</option>
           {['pending', 'matched', 'discrepancy', 'accepted'].map(s => <option key={s} value={s}>{t(`alm.st_${s}`)}</option>)}
         </Select>
-        <Button icon={<Plus size={14} />} onClick={() => setEditar(null)}>{t('alm.invoice_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setEditar(null)}>{t('alm.invoice_new')}</Button>
       </div>
       <p className="alm-hint">{t('alm.reconciliation_hint')}</p>
 
@@ -196,7 +196,7 @@ export default function ConciliacionTab() {
         <Section title={t('alm.invoices_missing_title', { n: faltan.data?.length ?? 0 })} subtitle={t('alm.invoices_missing_hint')}>
           <ul className="almf-lista">
             {(faltan.data ?? []).slice(0, 12).map(p => (
-              <li key={`${p.contract_id}-${p.period_from}`} className="almf-fila">
+              <li key={`${p.contract_id}-${p.period_from}`} className="ds-card ds-card--inset almf-fila">
                 <span className="almf-fila__nombre"><FileWarning size={14} aria-hidden="true" />{p.contract_title}</span>
                 <span className="almf-fila__meta">
                   {p.vendor_name && <span>{p.vendor_name}</span>}
@@ -210,11 +210,11 @@ export default function ConciliacionTab() {
       )}
 
       {facturas.isLoading ? <Spinner /> : filas.length === 0 ? (
-        <EmptyState svgIcon={<FileWarning size={32} />} title={t('alm.invoices_empty')} description={t('alm.invoices_empty_desc')} />
+        <EmptyState svgIcon={<FileWarning />} title={t('alm.invoices_empty')} description={t('alm.invoices_empty_desc')} />
       ) : (
         <ul className="almf-lista">
           {filas.map(f => (
-            <li key={f.id} className="almf-fila">
+            <li key={f.id} className="ds-card ds-card--inset almf-fila">
               <div className="almf-fila__principal">
                 <span className="almf-fila__nombre">{f.number}{f.vendor_name ? ` · ${f.vendor_name}` : ''}<EstadoAlm t={t} codigo={f.status} /></span>
                 <span className="almf-fila__meta">
@@ -230,23 +230,23 @@ export default function ConciliacionTab() {
                 </span>
                 {f.issues.length > 0 && (
                   <span className="almf-pills">
-                    {f.issues.map(c => <span key={c} className="alm-issue-pill alm-issue-pill--warning">{t(`alm.rec_${c}`, c)}</span>)}
+                    {f.issues.map(c => <StatusBadge key={c} kind="warning" caps={false}>{t(`alm.rec_${c}`, c)}</StatusBadge>)}
                   </span>
                 )}
                 {f.notes && <span className="almf-evento__motivo">{f.notes}</span>}
               </div>
               <div className="almf-fila__acciones">
-                <Button size="sm" variant="secondary" icon={<Link2 size={14} />} onClick={() => setEnlazar(f)}>
+                <Button size="sm" variant="secondary" icon={<Link2 />} onClick={() => setEnlazar(f)}>
                   {f.expense_id ? t('alm.invoice_change_expense') : t('alm.invoice_link_expense_short')}
                 </Button>
                 {f.status === 'discrepancy' && <Button size="sm" variant="secondary" onClick={() => setAceptar(f)}>{t('alm.invoice_accept')}</Button>}
-                <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={() => reconciliar.mutate(f.id)}>{t('alm.invoice_reconcile')}</Button>
+                <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => reconciliar.mutate(f.id)}>{t('alm.invoice_reconcile')}</Button>
                 <label className="almf-subir">
                   {t('alm.invoice_pdf')}
                   <input type="file" accept="application/pdf,image/*" onChange={e => { const file = e.target.files?.[0]; if (file) subirPdf.mutate({ id: f.id, f: file }); e.target.value = '' }} />
                 </label>
                 <Button size="sm" variant="ghost" onClick={() => setEditar(f)}>{t('common.edit')}</Button>
-                <Button size="sm" variant="ghost" icon={<Trash2 size={14} />}
+                <Button size="sm" variant="ghost" icon={<Trash2 />}
                   onClick={() => openConfirmGlobal({ message: t('alm.invoice_delete_confirm', { number: f.number }), onConfirm: () => borrar.mutate(f.id), danger: true })}>
                   {t('common.delete')}
                 </Button>

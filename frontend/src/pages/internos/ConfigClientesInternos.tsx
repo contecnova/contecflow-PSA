@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Eye, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
-import { Button, Card, Checkbox, IconButton, Input, Modal, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
+import { Button, Card, Checkbox, IconButton, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, Textarea, EmptyState } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import SeccionDeAjustes from '../settings-sections/SeccionDeAjustes'
 import { confirmar } from '../../context/ConfirmContext'
@@ -70,7 +70,7 @@ function FormularioDeServicio({ item, onClose }: { item: ServicioCompartido | nu
   })
   const sumaMal = f.criterion === 'fijo' && Math.abs(suma - 100) > 0.01
   return (
-    <Modal open onClose={onClose} width={620} title={item ? t('internos.editar_servicio') : t('internos.nuevo_servicio')}>
+    <Modal open onClose={onClose} title={item ? t('internos.editar_servicio') : t('internos.nuevo_servicio')}>
       <div className="u-stack-8">
         <Input label={t('internos.nombre')} required value={f.name} onChange={set('name')} />
         <Textarea label={t('internos.descripcion')} value={f.description} onChange={set('description')} rows={2} />
@@ -82,9 +82,9 @@ function FormularioDeServicio({ item, onClose }: { item: ServicioCompartido | nu
         </div>
         <p className="int-nota">{t(`internos.criterio_${f.criterion}_d`)}</p>
         {f.criterion === 'fijo' && (
-          <Card className="int-bloque">
+          <Card tamano="compacto" className="int-bloque">
             <div className="int-bloque__titulo">{t('internos.cuotas_fijas')}</div>
-            {!unidades.length ? <p className="u-text2-sm">{t('internos.sin_unidades')}</p> : (
+            {!unidades.length ? <EmptyState compacto title={t('internos.sin_unidades')} /> : (
               <div className="int-rejilla">
                 {unidades.map(u => (
                   <Input key={u.id} label={u.name} type="number" min={0} max={100} step="any" value={cuotas[u.id] ?? ''}
@@ -99,11 +99,11 @@ function FormularioDeServicio({ item, onClose }: { item: ServicioCompartido | nu
           </Card>
         )}
         <Checkbox checked={f.is_active} onChange={v => setF(x => ({ ...x, is_active: v }))} label={t('internos.activo')} />
-        <div className="u-actions-8">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending}
             disabled={!f.name.trim() || numeroONull(f.monthly_amount) == null || sumaMal || guardar.isPending}>{t('common.save')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -120,13 +120,13 @@ function VistaPrevia({ item, onClose }: { item: ServicioCompartido; onClose: () 
     retry: false,
   })
   return (
-    <Modal open onClose={onClose} width={620} title={t('internos.vista_previa_de', { nombre: item.name })}>
+    <Modal open onClose={onClose} title={t('internos.vista_previa_de', { nombre: item.name })}>
       <div className="u-stack-8">
         <div className="int-barra__filtros">
           <Input label={t('internos.periodo')} type="month" value={periodo} onChange={e => setPeriodo(e.target.value)} />
         </div>
         {isLoading ? <Spinner /> : error ? <p className="u-field-error">{extractErr(error, GENERIC_ERROR_FALLBACK)}</p> : data && (
-          !data.shares.length ? <p className="u-text2-sm">{t('internos.reparto_vacio')}</p> : (
+          !data.shares.length ? <EmptyState compacto title={t('internos.reparto_vacio')} /> : (
             <>
               <div className="u-scroll-x">
                 <TablaSimple claseTabla="u-table" etiqueta={t('internos.reparto')}>
@@ -215,12 +215,12 @@ function ServiciosCompartidos() {
     <SeccionDeAjustes icon={<Share2 size={18} />} title={t('internos.servicios_compartidos')} description={t('internos.servicios_compartidos_d')}>
       <div className="int-barra">
         <span />
-        <Button size="sm" icon={<Plus size={14} />} onClick={() => setEditando('nuevo')}>{t('internos.nuevo_servicio')}</Button>
+        <Button size="sm" icon={<Plus />} onClick={() => setEditando('nuevo')}>{t('internos.nuevo_servicio')}</Button>
       </div>
-      {isLoading ? <Spinner /> : !servicios.length ? <p className="u-text2-sm int-mt">{t('internos.sin_servicios')}</p> : (
+      {isLoading ? <Spinner /> : !servicios.length ? <EmptyState compacto title={t('internos.sin_servicios')} /> : (
         <div className="u-stack-8 int-mt">
           {servicios.map(s => (
-            <Card key={s.id} className="int-item">
+            <Card tamano="compacto" key={s.id} className="int-item">
               <div className="u-min0">
                 <div className="u-row-center-8">
                   <span className="int-item__titulo">{s.name}</span>
@@ -231,10 +231,10 @@ function ServiciosCompartidos() {
               </div>
               <div className="u-row-6">
                 <IconButton ariaLabel={t('internos.vista_previa')} title={t('internos.vista_previa')} onClick={() => setViendo(s)}><Eye size={14} aria-hidden /></IconButton>
-                <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => setEditando(s)}><Pencil size={14} aria-hidden /></IconButton>
+                <IconButton variante="caja" ariaLabel={t('internos.editar')} title={t('internos.editar')} onClick={() => setEditando(s)}><Pencil aria-hidden /></IconButton>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('internos.borrar')} title={t('internos.borrar')}
                   onClick={async () => { if (await confirmar({ message: t('internos.borrar_confirmar', { titulo: s.name }), danger: true })) borrar.mutate(s.id) }}>
-                  <Trash2 size={14} aria-hidden />
+                  <Trash2 aria-hidden />
                 </IconButton>
               </div>
             </Card>

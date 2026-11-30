@@ -124,7 +124,7 @@ function Widget({ id, onAbrir, onIrA }: { id: string } & PropsDeMiPanel) {
         {!o ? null
           : isLoading ? <Spinner size={18} />
             : isError || data == null
-              ? <EmptyState icon={<AlertTriangle size={28} />} title={t('sd_mercado.error_carga')} description={t('sd_mercado.panel.error_desc')} />
+              ? <EmptyState icon={<AlertTriangle />} title={t('sd_mercado.error_carga')} description={t('sd_mercado.panel.error_desc')} />
               : <CuerpoDeWidget id={id} datos={data} previo={previo.data ?? null} onAbrir={onAbrir} onIrA={onIrA} />}
       </div>
     </section>
@@ -169,14 +169,14 @@ export default function MiPanel({ onAbrir, onIrA }: PropsDeMiPanel) {
             {widgets.map((w, i) => (
               <li key={w} className="sdm-list__item">
                 <span className="u-flex1">{etiquetaCodigo(t, 'sd_mercado.widget', w)}</span>
-                <Button size="xs" variant="ghost" icon={<ArrowUp size={12} />} disabled={i === 0} onClick={() => mover(i, -1)}>{t('sd_mercado.subir')}</Button>
-                <Button size="xs" variant="ghost" icon={<ArrowDown size={12} />} disabled={i === widgets.length - 1} onClick={() => mover(i, 1)}>{t('sd_mercado.bajar')}</Button>
-                <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => setWidgets(widgets.filter(x => x !== w))}>{t('sd_mercado.quitar')}</Button>
+                <Button size="sm" variant="ghost" icon={<ArrowUp />} disabled={i === 0} onClick={() => mover(i, -1)}>{t('sd_mercado.subir')}</Button>
+                <Button size="sm" variant="ghost" icon={<ArrowDown />} disabled={i === widgets.length - 1} onClick={() => mover(i, 1)}>{t('sd_mercado.bajar')}</Button>
+                <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => setWidgets(widgets.filter(x => x !== w))}>{t('sd_mercado.quitar')}</Button>
               </li>
             ))}
           </ul>
           {disponibles.length > 0 && <div className="u-wrap-6">{disponibles.map(w => (
-            <Button key={w} size="xs" variant="secondary" icon={<Plus size={12} />} onClick={() => setWidgets([...widgets, w])}>{etiquetaCodigo(t, 'sd_mercado.widget', w)}</Button>
+            <Button key={w} size="sm" variant="secondary" icon={<Plus />} onClick={() => setWidgets([...widgets, w])}>{etiquetaCodigo(t, 'sd_mercado.widget', w)}</Button>
           ))}</div>}
           <div className="u-actions-8">
             <Button variant="secondary" onClick={() => { setEditando(false); if (data) setWidgets(data.layout.widgets) }}>{t('common.cancel')}</Button>
@@ -185,7 +185,7 @@ export default function MiPanel({ onAbrir, onIrA }: PropsDeMiPanel) {
           </div>
         </div>
       ) : widgets.length === 0 ? (
-        <EmptyState icon={<LayoutDashboard size={28} />} title={t('sd_mercado.panel.vacio')} ctaLabel={t('sd_mercado.personalizar')} onCta={() => setEditando(true)} />
+        <EmptyState icon={<LayoutDashboard />} title={t('sd_mercado.panel.vacio')} ctaLabel={t('sd_mercado.personalizar')} onCta={() => setEditando(true)} />
       ) : (
         <div className="sdp-rejilla">{widgets.map(w => <Widget key={w} id={w} onAbrir={onAbrir} onIrA={onIrA} />)}</div>
       )}

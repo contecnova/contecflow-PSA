@@ -41,7 +41,7 @@ export default function ClientesInternosPage() {
   ]
   return (
     <PageShell>
-      <PageHeader icon={<Building2 size={18} />} title={t('internos.titulo_gestion')} subtitle={t('internos.subtitulo_gestion')} showListExport={false} />
+      <PageHeader icon={<Building2 />} title={t('internos.titulo_gestion')} subtitle={t('internos.subtitulo_gestion')} showListExport={false} />
       <Tabs items={pestanas} active={tab} onChange={v => setTab(v as Pestana)} ariaLabel={t('internos.titulo_gestion')} />
       <div className="int-mt">
         {tab === 'overview' && <CuadroDeDireccion onAbrirUnidad={id => { setUnidad(id); setTab('unit') }} />}
@@ -60,7 +60,7 @@ export default function ClientesInternosPage() {
             </SelectorDeContexto>
             {elegida && <AvisosInternos avisos={elegida.warnings} />}
             {unidad ? <FichaDeUnidad key={unidad} cid={unidad} /> : (
-              <EmptyState icon={<Building2 size={28} />} title={t('internos.elige_unidad')} description={t('internos.elige_unidad_d')} />
+              <EmptyState icon={<Building2 />} title={t('internos.elige_unidad')} description={t('internos.elige_unidad_d')} />
             )}
           </div>
         )}

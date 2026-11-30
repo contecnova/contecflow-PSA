@@ -75,7 +75,7 @@ export default function ListaDePir({ origenTipo, origenId, soloMias, onAbrir }: 
         ordenable
         onFila={p => onAbrir(p.id)}
         claseDeFila={p => (p.vencida ? 'pir-fila--vencida' : undefined)}
-        vacio={{ icono: <ClipboardCheck size={28} />, titulo: t('pir.vacio'), descripcion: t('pir.vacio_desc') }}
+        vacio={{ icono: <ClipboardCheck />, titulo: t('pir.vacio'), descripcion: t('pir.vacio_desc') }}
         columnas={[
           { key: 'codigo', label: t('pir.codigo'), cabeceraDeFila: true },
           { key: 'titulo', label: t('pir.titulo'), render: (_v, p) => (

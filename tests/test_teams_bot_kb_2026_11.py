@@ -50,13 +50,23 @@ def teams(monkeypatch, db):
         return "Instala el cliente VPN y usa el puerto 443 [KB-0901]."
     monkeypatch.setattr("app.services.ai_provider_service.call_ai", _ia)
     usuario = db.query(User).filter(User.username == "pm_test").one()
+    # 29-11-2026 (multitenant §6.2): el bot identifica por el vínculo (tenant + aadObjectId).
+    from app.models.cierres_multitenant import VinculoDeBot
+    db.add(VinculoDeBot(organization_id=usuario.organization_id, user_id=usuario.id, canal="teams",
+                        tenant_id=TENANT, external_id=AAD))
+    db.commit()
     return {"claims": claims, "llamadas": llamadas, "ia": preguntas, "usuario": usuario}
+
+
+TENANT = "ten-kb"
+AAD = "aad-pm-test"
 
 
 def _actividad(usuario, texto, service_url=SERVICIO):
     return {"type": "message", "id": "act-1", "text": texto, "serviceUrl": service_url,
-            "from": {"id": "29:usr", "name": usuario.full_name}, "recipient": {"id": "28:bot", "name": "Contecflow"},
-            "conversation": {"id": "a:conv-9"}}
+            "from": {"id": "29:usr", "name": usuario.full_name, "aadObjectId": AAD},
+            "recipient": {"id": "28:bot", "name": "Contecflow"},
+            "channelData": {"tenant": {"id": TENANT}}, "conversation": {"id": "a:conv-9"}}
 
 
 def test_EL_HALLAZGO_contesta_con_la_base_y_envia_la_respuesta_al_conector(client, db, teams):
@@ -100,7 +110,8 @@ def test_los_comandos_siguen_siendo_comandos_y_un_desconocido_no_llega_a_la_base
     r = client.post(URL, json=_actividad(teams["usuario"], "ayuda"))
     assert teams["ia"] == [] and r.json()["text"]
     anonimo = _actividad(teams["usuario"], "VPN de la oficina")
-    anonimo["from"]["name"] = "Nadie Conocido"
+    # 29-11-2026 (multitenant §6.2): sin vínculo (otro aadObjectId) no es nadie, aunque se llame igual.
+    anonimo["from"]["aadObjectId"] = "aad-sin-vinculo"
     _articulo(db)
     client.post(URL, json=anonimo)
     assert teams["ia"] == []

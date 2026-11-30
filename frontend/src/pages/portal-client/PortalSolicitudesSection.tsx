@@ -116,7 +116,7 @@ function PortalPeticionesClasicas() {
         ]}
         actions={
           client?.can_request_changes ? (
-            <PortalButton icon={<Plus size={14} />} onClick={() => { resetForm(); setEditingFr(null); setShowNew(true) }}>
+            <PortalButton icon={<Plus />} onClick={() => { resetForm(); setEditingFr(null); setShowNew(true) }}>
               {traducir('portaladvanced.nueva_solicitud')}
             </PortalButton>
           ) : null
@@ -128,7 +128,7 @@ function PortalPeticionesClasicas() {
           title={traducir('portaladvanced.sin_solicitudes')}
           description={client?.can_request_changes ? t('pas_fr_empty_can') : t('pas_fr_empty_cannot')}
           action={client?.can_request_changes ? (
-            <PortalButton icon={<Plus size={14} />} onClick={() => { resetForm(); setEditingFr(null); setShowNew(true) }}>{traducir('portaladvanced.nueva_solicitud')}</PortalButton>
+            <PortalButton icon={<Plus />} onClick={() => { resetForm(); setEditingFr(null); setShowNew(true) }}>{traducir('portaladvanced.nueva_solicitud')}</PortalButton>
           ) : null}
         />
       ) : (
@@ -148,23 +148,23 @@ function PortalPeticionesClasicas() {
                   </div>
                   <p className="poadse-box-7">{fr.description}</p>
                   {fr.pm_response && (
-                    <div className="poadse-box-8">
+                    <div className="ds-card ds-card--inset poadse-box-8">
                       <div className="poadse-box-9">
                         {traducir('portaladvanced.respuesta_del_pm')}
                       </div>
                       <p className="poadse-box-10">{fr.pm_response}</p>
                       <div className="poadse-row-11">
-                        {fr.estimated_cost && <span className="poadse-txt-3 poadse-con-icono"><Wallet size={13} aria-hidden="true" />{formatMoney(fr.estimated_cost)}</span>}
-                        {fr.estimated_hours && <span className="u-accent poadse-con-icono"><Clock size={13} aria-hidden="true" />{fr.estimated_hours} h</span>}
-                        {fr.estimated_delivery_weeks && <span className="u-text2 poadse-con-icono"><CalendarDays size={13} aria-hidden="true" />~{fr.estimated_delivery_weeks} {traducir('bi.weeks')}</span>}
+                        {fr.estimated_cost && <span className="poadse-txt-3 poadse-con-icono"><Wallet size={14} aria-hidden="true" />{formatMoney(fr.estimated_cost)}</span>}
+                        {fr.estimated_hours && <span className="u-accent poadse-con-icono"><Clock size={14} aria-hidden="true" />{fr.estimated_hours} h</span>}
+                        {fr.estimated_delivery_weeks && <span className="u-text2 poadse-con-icono"><CalendarDays size={14} aria-hidden="true" />~{fr.estimated_delivery_weeks} {traducir('bi.weeks')}</span>}
                       </div>
                     </div>
                   )}
                   {fr.status === 'estimated' && fr.client_approved == null && (
                     <div className="poadse-row-12">
-                      <PortalButton variant="danger" size="sm" icon={<XCircle size={13} />}
+                      <PortalButton variant="danger" size="sm" icon={<XCircle />}
                         onClick={() => decide({ id: fr.id, approved: false })}>{traducir('aus.rechazar')}</PortalButton>
-                      <PortalButton size="sm" icon={<CheckCircle2 size={13} />}
+                      <PortalButton size="sm" icon={<CheckCircle2 />}
                         onClick={() => decide({ id: fr.id, approved: true })}>{traducir('portaladvanced.aprobar_presupuesto')}</PortalButton>
                     </div>
                   )}
@@ -213,7 +213,6 @@ function PortalPeticionesClasicas() {
         onClose={() => { setShowNew(false); setEditingFr(null); resetForm() }}
         title={editingFr ? t('pas_fr_edit_title') : traducir('portaladvanced.nueva_solicitud')}
         subtitle={traducir('portaladvanced.describe_lo_que_necesitas_con_el_mayor')}
-        width={620}
         footer={
           <>
             <PortalButton variant="secondary" onClick={() => { setShowNew(false); setEditingFr(null); resetForm() }}>{traducir('common.cancel')}</PortalButton>

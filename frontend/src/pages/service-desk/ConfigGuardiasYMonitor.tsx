@@ -56,7 +56,7 @@ export function GuardiasConfig() {
     <div className="coguym-stack-1">
       <div className="coguym-head">
         <div className="coguym-intro">{t('sd_cfg.oc_help')}</div>
-        <Button icon={<Plus size={14} />} onClick={() => setNuevo(true)}>{t('sd_cfg.oc_new')}</Button>
+        <Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('sd_cfg.oc_new')}</Button>
       </div>
       <div className="ds-card">
         <div className="coguym-ls">{t('sd_cfg.oc_now')}</div>
@@ -68,21 +68,20 @@ export function GuardiasConfig() {
             </div>
           ))}
       </div>
-      {isLoading ? <Spinner /> : calendarios.length === 0 ? <EmptyState icon={<CalendarClock size={28} />} title={t('sd_cfg.oc_empty')} description={t('sd_cfg.cfg_oc_empty_desc')} /> : calendarios.map(c => (
+      {isLoading ? <Spinner /> : calendarios.length === 0 ? <EmptyState icon={<CalendarClock />} title={t('sd_cfg.oc_empty')} description={t('sd_cfg.cfg_oc_empty_desc')} /> : calendarios.map(c => (
         <div key={c.id} className="ds-card">
           <div className="coguym-row-2">
             <strong className="u-flex1-min0">{c.name}</strong>
             <StatusBadge caps={false}>{c.group_name}</StatusBadge>
-            <Button size="xs" variant="secondary" icon={<Plus size={12} />} onClick={() => setTurnoPara(c)}>{t('sd_cfg.oc_add_shift')}</Button>
-            <Button size="xs" variant="ghost" icon={<Trash2 size={12} />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(c.id), danger: true })}>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setTurnoPara(c)}>{t('sd_cfg.oc_add_shift')}</Button>
+            <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(c.id), danger: true })}>
               {t('common.delete')}</Button>
           </div>
-          {c.entries.length === 0 ? <div className="u-text2-sm">{t('sd_cfg.oc_no_shifts')}</div>
-            : [...c.entries].sort((a, b) => a.start_dt.localeCompare(b.start_dt)).map(e => (
+          {c.entries.length === 0 ? <EmptyState compacto title={t('sd_cfg.oc_no_shifts')} /> : [...c.entries].sort((a, b) => a.start_dt.localeCompare(b.start_dt)).map(e => (
               <div key={e.id} className="coguym-row-3">
                 <span className="coguym-persona">{e.user_name}</span>
                 <span className="coguym-tramo">{fecha(e.start_dt)} – {fecha(e.end_dt)}</span>
-                <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={() => openConfirmGlobal({ message: t('sd_cfg.oc_confirmar_quitar_turno', { name: e.user_name }), confirmLabel: t('common.delete'), onConfirm: () => quitar.mutate(e.id), danger: true })}><X size={12} /></IconButton>
+                <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={() => openConfirmGlobal({ message: t('sd_cfg.oc_confirmar_quitar_turno', { name: e.user_name }), confirmLabel: t('common.delete'), onConfirm: () => quitar.mutate(e.id), danger: true })}><X /></IconButton>
               </div>
             ))}
         </div>
@@ -158,7 +157,7 @@ export function MonitorizacionConfig() {
         <span className="coguym-ls">{t('sd_cfg.mon_url')}</span>
         <div className="coguym-copy">
           <Input readOnly value={url} aria-label={t('sd_cfg.mon_url')} className="coguym-url" inputClassName="ds-campo-codigo" />
-          <Button variant="secondary" icon={<Copy size={14} />} onClick={() => { navigator.clipboard.writeText(url).then(() => toast.success(t('sd_cfg.cfg_copied')), () => toast.error(t('sd_cfg.cfg_copy_failed'))) }}>{t('sd_cfg.mail_copy')}</Button>
+          <Button variant="secondary" icon={<Copy />} onClick={() => { navigator.clipboard.writeText(url).then(() => toast.success(t('sd_cfg.cfg_copied')), () => toast.error(t('sd_cfg.cfg_copy_failed'))) }}>{t('sd_cfg.mail_copy')}</Button>
         </div>
         <div className="u-text2-sm">{t('sd_cfg.mon_url_help')}</div>
         <div className="u-text2-sm">
@@ -167,7 +166,7 @@ export function MonitorizacionConfig() {
       </div>
       <div>
         <span className="coguym-ls">{t('sd_cfg.mon_log')}</span>
-        {isLoading ? <Spinner /> : alertas.length === 0 ? <EmptyState icon={<Activity size={28} />} title={t('sd_cfg.mon_empty')} /> : (
+        {isLoading ? <Spinner /> : alertas.length === 0 ? <EmptyState icon={<Activity />} title={t('sd_cfg.mon_empty')} /> : (
           <div className="u-scroll-x">
             <TablaSimple claseTabla="u-table-sm">
               <tbody>

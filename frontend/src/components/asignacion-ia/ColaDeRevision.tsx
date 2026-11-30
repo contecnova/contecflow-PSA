@@ -41,11 +41,11 @@ export default function ColaDeRevision() {
   })
   if (cola.isLoading) return <Spinner />
   const casos = cola.data ?? []
-  if (!casos.length) return <EmptyState icon={<ListOrdered size={28} />} title={t('bucle_ia.cola_vacia')} description={t('bucle_ia.cola_ayuda')} />
+  if (!casos.length) return <EmptyState icon={<ListOrdered />} title={t('bucle_ia.cola_vacia')} description={t('bucle_ia.cola_ayuda')} />
   return (
     <div className="u-stack-12">
       <p className="u-text2-xs">{t('bucle_ia.cola_ayuda')}</p>
-      <div className="sem-card sem-card--clip">
+      <div className="ds-card ds-card--plano sem-card--clip">
         <div className="u-scroll-x">
           <div className="sem-table" role="table" aria-label={t('bucle_ia.cola')}>
             <div className="sem-row sem-row--head" role="row">
@@ -76,10 +76,10 @@ export default function ColaDeRevision() {
                   ) : (
                     <>
                       {c.suggested_user_id && (
-                        <Button size="sm" variant="secondary" icon={<Check size={13} />} loading={decidir.isPending && decidir.variables?.c.assignment_id === c.assignment_id}
+                        <Button size="sm" variant="secondary" icon={<Check />} loading={decidir.isPending && decidir.variables?.c.assignment_id === c.assignment_id}
                           onClick={() => decidir.mutate({ c, uid: c.suggested_user_id as string })}>{t('bucle_ia.confirmar')}</Button>
                       )}
-                      <Button size="sm" variant="ghost" icon={<UserCog size={13} />} onClick={() => { setCorrigiendo(c.assignment_id); setPersona('') }}>{t('bucle_ia.corregir')}</Button>
+                      <Button size="sm" variant="ghost" icon={<UserCog />} onClick={() => { setCorrigiendo(c.assignment_id); setPersona('') }}>{t('bucle_ia.corregir')}</Button>
                     </>
                   )}
                 </span>

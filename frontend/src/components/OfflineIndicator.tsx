@@ -88,7 +88,7 @@ export default function OfflineIndicator() {
 
       {/* Expanded details */}
       {expanded && (
-        <div className="offlinei-sx2"
+        <div className="ds-card ds-card--compacto offlinei-sx2"
         >
           {/* Stats */}
           <div className="offlindi-box-4">

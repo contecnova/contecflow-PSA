@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { z } from 'zod'
 import { vendorsApi, almExtApi, type UserListItem } from '../../services/api'
-import { Buscador, Button, Spinner, EmptyState, Modal, Pulsable, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import Pagination from '../../components/ui/Pagination'
 import {
@@ -136,7 +136,7 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
     mutate(result.data)
   }
   return (
-    <Modal open onClose={onClose} title={isEdit ? t('alm.contracts_modal_edit') : t('alm.contracts_modal_new')} width={720}>
+    <Modal open onClose={onClose} title={isEdit ? t('alm.contracts_modal_edit') : t('alm.contracts_modal_new')} size="lg">
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={<>{t('alm.contracts_label_title')} *</>} id={`${idCampo}-1`} value={form.title} onChange={s('title')} aria-invalid={!!validation.errors.title} placeholder={t('alm.contracts_placeholder_title')} />{msgC('title')}
@@ -222,12 +222,12 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
         <div className="u-col-full"><Input label={t('alm.contracts_label_document_url')} id={`${idCampo}-16`} value={form.document_url} onChange={s('document_url')} placeholder={t('alm.contracts_placeholder_document_url')} />{msgC('document_url')}</div>
         <div className="u-col-full"><Textarea label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />{msgC('notes')}</div>
       </div>
-      <div className="alm-modal-actions">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={submit} disabled={isPending} loading={isPending}>
           {isPending ? t('common.saving') : isEdit ? t('alm.contracts_save_changes') : t('alm.contracts_create')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -285,23 +285,23 @@ export function ContractsTab() {
           className="alm-urgent">
           <AlertTriangle size={14} aria-hidden="true" /> {t('alm.contracts_urgent_only')}
         </Pulsable>
-        <Button onClick={() => setModal({})} icon={<Plus size={14} />}>{t('alm.action_new_contract')}</Button>
+        <Button onClick={() => setModal({})} icon={<Plus />}>{t('alm.action_new_contract')}</Button>
       </div>
 
       {visibles.length > 0 && (
-        <div className="alm-summary">
+        <div className="ds-card ds-card--compacto alm-summary">
           {t('alm.contracts_count', { n: total })} · {t('alm.contracts_total_annual')} <strong className="u-warning">{fmtCurrency(totalAnnual)}</strong>
           {sumaDePagina && <> <span className="u-text3">{t('alm.summary_this_page')}</span></>}
         </div>
       )}
 
       {isLoading ? <Spinner /> : visibles.length === 0 ? (
-        <EmptyState svgIcon={<FileText size={36} />} title={t('alm.no_contracts')} description={t('alm.contracts_empty_desc')} />
+        <EmptyState svgIcon={<FileText />} title={t('alm.no_contracts')} description={t('alm.contracts_empty_desc')} />
       ) : (
         <div className="u-stack-10">
           {visibles.map(c => {
             return (
-              <div key={c.id} className="alm-card alm-row-item">
+              <div key={c.id} className="ds-card ds-card--plano alm-row-item">
                 <div className="alm-row-item__icon" aria-hidden="true">{CONTRACT_TYPES[c.type]?.icon ?? <FileText size={16} />}</div>
                 <div className="u-flex1-min0">
                   <div className="alm-row-item__title">
@@ -310,11 +310,11 @@ export function ContractsTab() {
                     {c.renewal_urgent && <span className="alm-flag alm-meta-ico"><AlertTriangle size={12} aria-hidden="true" />{t('alm.contracts_renews_in', { n: c.days_to_renewal })}</span>}
                   </div>
                   <div className="alm-row-item__meta">
-                    {c.vendor_name && <span className="alm-meta-ico"><Building2 size={13} aria-hidden="true" />{c.vendor_name}</span>}
-                    {c.annual_value && <span className="alm-meta-ico"><Coins size={13} aria-hidden="true" />{fmtCurrency(c.annual_value)}{t('alm.ano')}</span>}
-                    {c.renewal_date && <span className="alm-meta-ico"><RefreshCw size={13} aria-hidden="true" />{t('alm.contracts_renew_on', { date: fmtDate(c.renewal_date) })}</span>}
+                    {c.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{c.vendor_name}</span>}
+                    {c.annual_value && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(c.annual_value)}{t('alm.ano')}</span>}
+                    {c.renewal_date && <span className="alm-meta-ico"><RefreshCw size={14} aria-hidden="true" />{t('alm.contracts_renew_on', { date: fmtDate(c.renewal_date) })}</span>}
                     {c.auto_renew && <span>{t('alm.auto_renew')}</span>}
-                    {c.owner_name && <span className="alm-meta-ico"><User size={13} aria-hidden="true" />{c.owner_name}</span>}
+                    {c.owner_name && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{c.owner_name}</span>}
                     {c.linked_clients?.map(cl => (
                       <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" />{cl.name}</span>
                     ))}
@@ -323,8 +323,8 @@ export function ContractsTab() {
                   </div>
                 </div>
                 <div className="ui-acciones">
-                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_contract', { name: c.title })} onClick={() => setModal(c)}><Pencil size={15} aria-hidden="true" /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_contract', { name: c.title })} onClick={() => { openConfirmGlobal({ message: t('alm.contracts_delete_confirm_named', { name: c.title }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 size={15} aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('alm.aria_edit_contract', { name: c.title })} onClick={() => setModal(c)}><Pencil aria-hidden="true" /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_contract', { name: c.title })} onClick={() => { openConfirmGlobal({ message: t('alm.contracts_delete_confirm_named', { name: c.title }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                 </div>
               </div>
             )

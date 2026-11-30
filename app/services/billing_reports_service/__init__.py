@@ -1,6 +1,6 @@
 """
 billing_reports_service — business logic extracted from billing_reports.py router.
-Covers: report runners, invoice helpers, SLA helpers, workflow/scheduled-report
+Covers: invoice helpers, SLA helpers, workflow/scheduled-report
 serializers, SmartMatch, template instantiation, bulk import helpers.
 
 Auditoria 2026-11 (#24): eran 1959 lineas en un fichero. Se partio en
@@ -8,7 +8,7 @@ submodulos por responsabilidad, sin cambiar el codigo:
 
 - `_comun`: Ayudantes compartidos: organizacion de la sesion, alcance de facturas y bloqueo de proyecto.
 - `facturas`: Facturas: alta, edicion, estados, resumen y enlace de cobro.
-- `informes`: Informes del sistema, informes programados y definiciones de informe.
+- `informes`: Informes programados (los del sistema y las definiciones pasaron al generador único, 24-11-2026).
 - `sla`: Panel de SLA, rendimiento de agentes y pausa del reloj de SLA.
 - `workflows`: Flujos de automatizacion: alta, edicion, listado y serializacion.
 - `plantillas`: Plantillas de proyecto: alta, listado e instanciacion.
@@ -52,20 +52,11 @@ from app.services.billing_reports_service.facturas import (  # noqa: F401
 )
 
 from app.services.billing_reports_service.informes import (  # noqa: F401
-    run_projects_report,
-    run_imputations_report,
-    run_tickets_report,
-    run_expenses_report,
-    run_capacity_report,
-    _INFORMES_DEL_SISTEMA,
-    run_system_report,
     create_scheduled_report,
     CAMPOS_EDITABLES_INFORME,
     update_scheduled_report,
     delete_scheduled_report,
     list_scheduled_reports,
-    save_report_definition,
-    delete_report_definition,
     get_scheduled_report_by_id,
     serialize_scheduled_report,
 )
@@ -127,6 +118,5 @@ from app.services.audit import audit_log  # noqa: F401
 
 from app.services.numbering import next_numbered_code  # noqa: F401
 
-from app.services.billing_reports.data_source_service import run_skills_report  # noqa: F401
 
 from app.db.session import is_postgres  # noqa: F401

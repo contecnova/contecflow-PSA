@@ -6,10 +6,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import SeccionDeAjustes from './SeccionDeAjustes'
-import { settingsApi, type LogLevel } from '../../services/api'
-import { settingsApi as ajustesGeneralesApi, type SettingOut } from '../../services/settingsApi'
+import { settingsApi, type LogLevel, type SettingOut } from '../../services/api/settings'
 import { alpha } from '../../constants/theme'
-import { Pulsable } from '../../components/ui'
+import { Pulsable, StatusBadge, Cargando, EmptyState } from '../../components/ui'
 import { AlertTriangle, BarChart3, Bot, FileText, Lock, MonitorSmartphone, Package, Phone, Plug, Server, ShieldAlert, Wrench, Zap } from 'lucide-react'
 
 type VentanaConLogger = Window & { __contecflowLogger?: { setLevel: (level: string) => void } }
@@ -64,8 +63,8 @@ export function LogLevelSection() {
   return (
     <SeccionDeAjustes icon={<FileText size={18} />} title={t('settingsadvanced.nivel_de_log')} description={t('settingsadvanced.controla_la_verbosidad_del_backend_y_frontend')}>
       <div className="seadse-grid-3">
-        <div className="seadse-box-13">
-          <div className="seadse-box-14 seadse-con-icono"><Server size={15} aria-hidden />{t('settingsadvanced.servidor_fastapi_uvicorn')}</div>
+        <div className="ds-card">
+          <div className="seadse-box-14 seadse-con-icono"><Server size={16} aria-hidden />{t('settingsadvanced.servidor_fastapi_uvicorn')}</div>
           <div className="seadse-box-15">
             {t('settingsadvanced.cambia_el_nivel_en_tiempo_real_sin')}
           </div>
@@ -83,8 +82,8 @@ export function LogLevelSection() {
           </div>
         </div>
 
-        <div className="seadse-box-13">
-          <div className="seadse-box-14 seadse-con-icono"><MonitorSmartphone size={15} aria-hidden />{t('settingsadvanced.navegador_react_vite')}</div>
+        <div className="ds-card">
+          <div className="seadse-box-14 seadse-con-icono"><MonitorSmartphone size={16} aria-hidden />{t('settingsadvanced.navegador_react_vite')}</div>
           <div className="seadse-box-15">
             {t('settingsadvanced.controla_la_consola_del_navegador_se_guarda')}
           </div>
@@ -108,12 +107,12 @@ export function LogLevelSection() {
 
 // `label` es el identificador del grupo; el texto visible sale de `settingsadvanced.<label>`.
 const SYSTEM_KEY_GROUPS = [
-  { label: 'sys_bi',   icon: <BarChart3 size={15} />, prefixes: ['bi.phase', 'bi.smart_alerts', 'bi.governance', 'bi.collaboration', 'bi.platform'] },
-  { label: 'sys_etl',  icon: <Plug size={15} />,      prefixes: ['bi.etl', 'bi.o365', 'bi.intelligence'] },
-  { label: 'sys_voz',  icon: <Phone size={15} />,     prefixes: ['sd.voice'] },
-  { label: 'sys_ml',   icon: <Bot size={15} />,       prefixes: ['sd.ml_', 'sd.feedback', 'sd.auto_resolution', 'sd.assignment'] },
-  { label: 'sys_sd',   icon: <Wrench size={15} />,    prefixes: ['sd.'] },
-  { label: 'sys_olap', icon: <Zap size={15} />,       prefixes: ['olap.', 'cache_'] },
+  { label: 'sys_bi',   icon: <BarChart3 size={16} />, prefixes: ['bi.phase', 'bi.smart_alerts', 'bi.governance', 'bi.collaboration', 'bi.platform'] },
+  { label: 'sys_etl',  icon: <Plug size={16} />,      prefixes: ['bi.etl', 'bi.o365', 'bi.intelligence'] },
+  { label: 'sys_voz',  icon: <Phone size={16} />,     prefixes: ['sd.voice'] },
+  { label: 'sys_ml',   icon: <Bot size={16} />,       prefixes: ['sd.ml_', 'sd.feedback', 'sd.auto_resolution', 'sd.assignment'] },
+  { label: 'sys_sd',   icon: <Wrench size={16} />,    prefixes: ['sd.'] },
+  { label: 'sys_olap', icon: <Zap size={16} />,       prefixes: ['olap.', 'cache_'] },
 ]
 
 const isInternalKey = (key: string | null | undefined) => {
@@ -192,7 +191,7 @@ function SystemSettingItem({ setting }: { setting: FilaAjuste }) {
     : '—'
 
   return (
-    <div className="seadse-box-19">
+    <div className="ds-card ds-card--compacto seadse-box-19">
       <div className="seadse-row-4">
         <code className="ds-codigo seadse-box-20">{setting.key}</code>
         <Pulsable onClick={() => setExpanded(v => !v)} className="seadse-box-21">{expanded ? t('settingsadvanced.ocultar') : t('settingsadvanced.ver_completo')}</Pulsable>
@@ -202,7 +201,7 @@ function SystemSettingItem({ setting }: { setting: FilaAjuste }) {
           {setting.description}
         </div>
       )}
-      <pre className={`ds-codigo ds-codigo--bloque settings-advanced-sections-e14 ${expanded ? 'settings-advanced-sections-m15' : 'settings-advanced-sections-m16'}`}>{expanded ? (formatted || '—') : preview}</pre>
+      <pre className={`ds-codigo ds-codigo--bloque ds-card ds-card--compacto settings-advanced-sections-e14 ${expanded ? 'settings-advanced-sections-m15' : 'settings-advanced-sections-m16'}`}>{expanded ? (formatted || '—') : preview}</pre>
       <div className="seadse-box-23">
         {isJson ? t('settingsadvanced.n_lineas_json', { n: lineCount }) : t('settingsadvanced.n_caracteres', { n: (setting.value || '').length })}
       </div>
@@ -235,7 +234,7 @@ export function SystemStateSection() {
   const { t } = useAppLang()
   const { data: settings = [], isLoading } = useQuery<FilaAjuste[]>({
     queryKey: ['settings-general'],
-    queryFn: () => ajustesGeneralesApi.getGeneral().then(r => r.data),
+    queryFn: () => settingsApi.general().then(r => r.data),
   })
 
   const internal = dedupeSettingsByKey((settings || []).filter(s => isInternalKey(s.key)))
@@ -254,14 +253,10 @@ export function SystemStateSection() {
     <SeccionDeAjustes icon={<Wrench size={18} />} title={t('settingsadvanced.estado_del_sistema')} description={t('settingsadvanced.lectura_del_estado_interno_persistido_por_servicios')}>
       <AislamientoEnLaBase />
       {isLoading ? (
-        <div className="u-text3-sm">{t('chat.loading')}</div>
-      ) : internal.length === 0 ? (
-        <div className="seadse-box-25">
-          {t('settingsadvanced.sin_estado_interno_registrado')}
-        </div>
-      ) : (
+        <Cargando compacto />
+      ) : internal.length === 0 ? <EmptyState compacto title={t('settingsadvanced.sin_estado_interno_registrado')} /> : (
         <div className="seadse-stack-1">
-          <div className="seadse-box-26">
+          <div className="ds-card ds-card--compacto seadse-box-26">
             <strong className="u-warning seadse-con-icono"><AlertTriangle size={14} aria-hidden />{t('settingsadvanced.vista_de_solo_lectura')}</strong>{' '}
             {t('settingsadvanced.estos_blobs_son_estado_interno_de_servicios')}{' '}
             {t('settingsadvanced.editarlos_directamente_puede_romper_el_modulo_correspondiente')}
@@ -274,14 +269,14 @@ export function SystemStateSection() {
               <div key={label}>
                 <div className="seadse-row-5">
                   <div>
-                    <div className="seadse-txt-1 seadse-con-icono">{meta?.icon || <Package size={15} />} {t(`settingsadvanced.${label}`)}</div>
+                    <div className="seadse-txt-1 seadse-con-icono">{meta?.icon || <Package size={16} />} {t(`settingsadvanced.${label}`)}</div>
                     {meta && (
                       <div className="u-text3-xs-mt2">
                         {t(`settingsadvanced.${label}_desc`)}
                       </div>
                     )}
                   </div>
-                  <span className="seadse-box-27">{items.length}</span>
+                  <StatusBadge>{items.length}</StatusBadge>
                 </div>
                 <div className="seadse-grid-4">
                   {items.map((s, idx) => {

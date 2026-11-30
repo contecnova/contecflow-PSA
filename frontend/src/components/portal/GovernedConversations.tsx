@@ -8,7 +8,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { useAuth } from '../../context/AuthContext'
 import { extractErr } from '../../utils/helpers'
 import { CLIENT_API, S as PORTAL_STYLES, useClientAuth, useErrorDelPortal } from '../../pages/portal-client/portalClientContext'
-import { Button, Modal, Select } from '../ui'
+import { Button, Modal, Select, Cargando, EmptyState } from '../ui'
 import { MessagesSquare, Phone, PhoneIncoming, PhoneOff, Plus, Video } from 'lucide-react'
 import { POLL_ACTIVE_CHAT_MS, POLL_FAST_MS, POLL_FREQUENT_MS, WS_HEARTBEAT_MS } from '../../constants/timings'
 import type { PortalAjustesDelChat, PortalLlamada } from '../../services/api/tipos-alm'
@@ -439,7 +439,7 @@ export function GovernedConversationInbox({
   // mensajes y editor. «Con supervisión» solo lo ve el equipo, como indicador
   // discreto en la cabecera con su explicación.
   const botonNueva = (
-    <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('governedconversations.nueva_conversacion')}</Button>
+    <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('governedconversations.nueva_conversacion')}</Button>
   )
   const politica = selectedConversation?.policy
   const explicacionDeSupervision = [
@@ -471,10 +471,10 @@ export function GovernedConversationInbox({
             <div className="u-sm-700">{t(entrante.kind === 'video' ? 'governedconversations.videollamada_entrante' : 'governedconversations.llamada_entrante')}</div>
             <div className="u-text2-sm">{entrante.conversation_title || ''} · {t('governedconversations.llamada_no_se_graba')}</div>
           </div>
-          <Button size="sm" icon={entrante.kind === 'video' ? <Video size={13} /> : <Phone size={13} />} loading={aceptar.isPending} onClick={() => aceptar.mutate(entrante)}>
+          <Button size="sm" icon={entrante.kind === 'video' ? <Video /> : <Phone />} loading={aceptar.isPending} onClick={() => aceptar.mutate(entrante)}>
             {t('governedconversations.aceptar')}
           </Button>
-          <Button size="sm" variant="danger" icon={<PhoneOff size={13} />} loading={rechazar.isPending} onClick={() => rechazar.mutate(entrante)}>
+          <Button size="sm" variant="danger" icon={<PhoneOff />} loading={rechazar.isPending} onClick={() => rechazar.mutate(entrante)}>
             {t('governedconversations.rechazar')}
           </Button>
         </div>
@@ -511,7 +511,7 @@ export function GovernedConversationInbox({
                 : null}
               subtitulo={(selectedConversation.participants || []).map((participant) => participant.display_name).join(', ') || null}
               acciones={puedeLlamar ? (llamadaEnCurso ? (
-                <Button size="sm" icon={llamadaEnCurso.kind === 'video' ? <Video size={13} /> : <Phone size={13} />} loading={unirse.isPending} onClick={() => unirse.mutate(llamadaEnCurso.id)}>
+                <Button size="sm" icon={llamadaEnCurso.kind === 'video' ? <Video /> : <Phone />} loading={unirse.isPending} onClick={() => unirse.mutate(llamadaEnCurso.id)}>
                   {t('governedconversations.unirse')}
                 </Button>
               ) : (
@@ -521,7 +521,7 @@ export function GovernedConversationInbox({
               )) : null}
             />
             <ZonaDeMensajes etiqueta={t('governedconversations.mensajes')}>
-              {loadingMessages && <div className="u-text3-xs" role="status">{t('governedconversations.cargando_mensajes')}</div>}
+              {loadingMessages && <Cargando compacto texto={t('governedconversations.cargando_mensajes')} />}
               {messages.map((message, i) => (
                 // 24-11-2026 (burbujas): separador de día; lo de quien mira (`esMio`) a la derecha.
                 <Fragment key={message.id}>
@@ -584,9 +584,7 @@ export function GovernedConversationInbox({
 
       {historial && (
         <Modal open onClose={() => setHistorial(null)} title={t('governedconversations.historial_titulo')} avisarSinGuardar={false}>
-          {historial.versiones.length === 0 ? (
-            <div className="u-text2-sm">{t('governedconversations.historial_vacio')}</div>
-          ) : (
+          {historial.versiones.length === 0 ? <EmptyState compacto title={t('governedconversations.historial_vacio')} /> : (
             <ol className="chat-portal-historial">
               {historial.versiones.map(v => (
                 <li key={v.id}>
@@ -608,6 +606,7 @@ export function GovernedConversationInbox({
           esperando={llamada.status === 'ringing' && mode === 'team'}
           onColgar={colgar}
           t={t}
+          grabacion={{ http: apiClient, canal: 'conversacion', lado: mode === 'team' ? 'operador' : 'cliente' }}
         />
       )}
     </div>

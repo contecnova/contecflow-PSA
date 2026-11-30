@@ -26,7 +26,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, History, Lock, MessageSquareText, Play, ShieldCheck, ThumbsDown, ThumbsUp, Activity, Layers, Gauge } from 'lucide-react'
 import { autoResolutionApi, ticketsApi } from '../../services/api'
 import type { ConfigDeAutoResolucion, EstadisticasDeAutoResolucion } from '../../services/api/tipos-analitica'
-import { Card, Button, Pulsable, Spinner, Modal, KpiCard, Input, Section, EmptyState } from '../ui'
+import { Card, Button, Pulsable, Modal, PieDeModal, KpiCard, Input, Section, EmptyState, Cargando } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
@@ -93,10 +93,10 @@ function FeedbackModal({ ticketId, onClose }: { ticketId: string; onClose: () =>
           </div>
         </div>
         <div className="u-text3-xs">{t('autoresolution.feedback_explica')}</div>
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate()} loading={isPending}>{t('autoresolution.enviar_feedback')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -171,16 +171,16 @@ export default function AutoResolutionPanel() {
   return (
     <div className="u-stack-16">
       {/* Resultados */}
-      {statsLoading ? <div className="arp-cargando"><Spinner /></div> : (
+      {statsLoading ? <Cargando compacto /> : (
         <div className="ds-grid-stats">
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('autoresolution.auto_resueltos_total')} value={stats?.total_auto_resolved ?? '—'}
+          <KpiCard icon={<CheckCircle2 />} label={t('autoresolution.auto_resueltos_total')} value={stats?.total_auto_resolved ?? '—'}
             sub={stats?.pct_of_all_tickets != null ? t('autoresolution.pct_de_todos', { p: stats.pct_of_all_tickets }) : undefined} />
-          <KpiCard icon={<MessageSquareText size={16} />} label={t('autoresolution.feedback_validado')} value={stats?.feedback_total_validated ?? '—'}
+          <KpiCard icon={<MessageSquareText />} label={t('autoresolution.feedback_validado')} value={stats?.feedback_total_validated ?? '—'}
             sub={t('autoresolution.feedback_validado_sub')} />
-          <KpiCard icon={<Gauge size={16} />} label={t('autoresolution.tasa_de_exito_global')} value={successRate != null ? `${successRate} %` : '—'}
+          <KpiCard icon={<Gauge />} label={t('autoresolution.tasa_de_exito_global')} value={successRate != null ? `${successRate} %` : '—'}
             sub={tasaSub} accent={successRate != null && successRate >= 85} warning={successRate != null && successRate >= 60 && successRate < 85}
             danger={successRate != null && successRate < 60} />
-          <KpiCard icon={<Layers size={16} />} label={t('autoresolution.buckets_con_datos')} value={buckets.length} />
+          <KpiCard icon={<Layers />} label={t('autoresolution.buckets_con_datos')} value={buckets.length} />
         </div>
       )}
 
@@ -188,9 +188,7 @@ export default function AutoResolutionPanel() {
         {/* Acierto por grupo */}
         <Card>
           <Section title={<Titulo icon={<ShieldCheck size={16} aria-hidden />}>{t('autoresolution.top_buckets')}</Titulo>}>
-            {topBuckets.length === 0 ? (
-              <div className="u-text3-sm">{t('autoresolution.buckets_vacio')}</div>
-            ) : (
+            {topBuckets.length === 0 ? <EmptyState compacto title={t('autoresolution.buckets_vacio')} /> : (
               <ul className="arp-lista">
                 {topBuckets.map((b) => {
                   const pct = b.success_rate == null ? 0 : Math.max(0, Math.min(100, b.success_rate))
@@ -234,8 +232,8 @@ export default function AutoResolutionPanel() {
         <Section title={<Titulo icon={<Play size={16} aria-hidden />}>{t('autoresolution.acciones_manuales')}</Titulo>}
           subtitle={t('autoresolution.los_jobs_tambien_se_ejecutan_de_forma')}>
           <div className="u-wrap-center-8">
-            <Button icon={<Play size={14} />} onClick={() => runJob()} loading={runningJob}>{t('autoresolution.ejecutar_auto_resolucion')}</Button>
-            <Button variant="secondary" icon={<Lock size={14} />} onClick={() => runCloseJob()} loading={runningClose}>{t('autoresolution.ejecutar_auto_cierre')}</Button>
+            <Button icon={<Play />} onClick={() => runJob()} loading={runningJob}>{t('autoresolution.ejecutar_auto_resolucion')}</Button>
+            <Button variant="secondary" icon={<Lock />} onClick={() => runCloseJob()} loading={runningClose}>{t('autoresolution.ejecutar_auto_cierre')}</Button>
           </div>
         </Section>
       </Card>
@@ -244,7 +242,7 @@ export default function AutoResolutionPanel() {
       <Card>
         <Section title={<Titulo icon={<History size={16} aria-hidden />}>{t('autoresolution.historial_de_ejecuciones')}</Titulo>}>
           {jobHistory.length === 0 ? (
-            <EmptyState icon={<History size={28} />} title={t('autoresolution.historial_vacio')} description={t('autoresolution.los_jobs_tambien_se_ejecutan_de_forma')} />
+            <EmptyState icon={<History />} title={t('autoresolution.historial_vacio')} description={t('autoresolution.los_jobs_tambien_se_ejecutan_de_forma')} />
           ) : (
             <ul className="arp-lista">
               {jobHistory.map((run, idx) => (

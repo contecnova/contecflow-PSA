@@ -5,8 +5,10 @@
  * `livekit-client` con el token que da el servidor; sin LiveKit configurado
  * (token `dev:`, solo en desarrollo) se ve la cámara propia y un aviso. Aquí
  * solo lo que necesita una llamada operador-cliente: vídeo propio y remoto,
- * micrófono, cámara y colgar. Sin grabación, subtítulos ni asistente: el aviso
- * «esta llamada no se graba» se enseña siempre.
+ * micrófono, cámara y colgar. 24-11-2026 (migración 214): con `grabacion`, la barra
+ * compartida `GrabacionDeLlamada` (botón «Grabar» del operador si la empresa lo
+ * permite, consentimiento del cliente e indicador «Grabando»); sin ella, el aviso
+ * «esta llamada no se graba».
  *
  * Quién la abre: el equipo al llamar o al entrar en una en curso; el cliente al
  * ACEPTAR (no puede iniciarla: lo impone el servidor).
@@ -15,6 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RemoteTrack, Room } from 'livekit-client'
 import { Mic, MicOff, PhoneOff, ShieldCheck, Video, VideoOff } from 'lucide-react'
 import { Button, IconButton, Modal } from '../ui'
+import { GrabacionDeLlamada, type CanalDeGrabacion, type ClienteHttpDeGrabacion } from '../chat'
 import type { PortalLlamada } from '../../services/api/tipos-alm'
 
 type T = (clave: string, vars?: Record<string, string | number>) => string
@@ -26,11 +29,13 @@ interface Props {
   esperando?: boolean
   onColgar: () => void
   t: T
+  /** Grabación con consentimiento (migración 214): cliente HTTP, chat y lado. */
+  grabacion?: { http: ClienteHttpDeGrabacion; canal: CanalDeGrabacion; lado: 'operador' | 'cliente'; idioma?: string }
 }
 
 interface Remoto { identidad: string; nombre: string }
 
-export default function LlamadaDelPortal({ llamada, titulo, esperando, onColgar, t }: Props) {
+export default function LlamadaDelPortal({ llamada, titulo, esperando, onColgar, t, grabacion }: Props) {
   const video = llamada.kind === 'video'
   const token = llamada.livekit_token || ''
   const real = !!token && !token.startsWith('dev:') && !!llamada.livekit_url
@@ -122,9 +127,13 @@ export default function LlamadaDelPortal({ llamada, titulo, esperando, onColgar,
   return (
     <Modal open onClose={onColgar} title={titulo} subtitle={estado} size="lg" avisarSinGuardar={false}>
       <div className="chat-portal-llamada">
-        <p className="chat-portal-llamada__aviso" role="note">
-          <ShieldCheck size={14} aria-hidden="true" /> {t('governedconversations.llamada_no_se_graba')}
-        </p>
+        {grabacion
+          ? <GrabacionDeLlamada http={grabacion.http} canal={grabacion.canal} lado={grabacion.lado} idioma={grabacion.idioma} callId={llamada.id} t={t} />
+          : (
+            <p className="chat-portal-llamada__aviso" role="note">
+              <ShieldCheck size={14} aria-hidden="true" /> {t('governedconversations.llamada_no_se_graba')}
+            </p>
+          )}
         {!real && <p className="chat-portal-llamada__aviso" role="note">{t('governedconversations.modo_desarrollo_llamada')}</p>}
         <div className={`chat-portal-llamada__rejilla${video ? '' : ' chat-portal-llamada__rejilla--voz'}`}>
           <div className="chat-portal-llamada__tile">
@@ -146,15 +155,15 @@ export default function LlamadaDelPortal({ llamada, titulo, esperando, onColgar,
         <div className="chat-portal-llamada__controles" role="toolbar" aria-label={t('governedconversations.controles_llamada')}>
           <IconButton variante="caja" tamano="md" onClick={() => setMicro(v => !v)}
             ariaLabel={micro ? t('governedconversations.silenciar') : t('governedconversations.activar_micro')} aria-pressed={!micro}>
-            {micro ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
+            {micro ? <Mic aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
           </IconButton>
           {video && (
             <IconButton variante="caja" tamano="md" onClick={() => setCamara(v => !v)}
               ariaLabel={camara ? t('governedconversations.apagar_camara') : t('governedconversations.encender_camara')} aria-pressed={!camara}>
-              {camara ? <Video size={16} aria-hidden="true" /> : <VideoOff size={16} aria-hidden="true" />}
+              {camara ? <Video aria-hidden="true" /> : <VideoOff size={16} aria-hidden="true" />}
             </IconButton>
           )}
-          <Button variant="danger" icon={<PhoneOff size={14} />} onClick={onColgar}>{t('governedconversations.colgar')}</Button>
+          <Button variant="danger" icon={<PhoneOff />} onClick={onColgar}>{t('governedconversations.colgar')}</Button>
         </div>
       </div>
     </Modal>

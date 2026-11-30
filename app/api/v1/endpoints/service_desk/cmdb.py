@@ -53,7 +53,10 @@ def _org(user: User) -> Optional[str]:
 
     Un usuario sin organizacion no ve nada: "-" no casa con ninguna.
     """
-    return None if user.is_superadmin else (user.organization_id or "-")
+    # 30-11-2026 (multitenant.md §5.1): el superadmin acota a su empresa elegida.
+    if user.is_superadmin and not getattr(user, "_empresa_elegida", None):
+        return None
+    return user.organization_id or "-"
 
 
 from app.services.cmdb.parser import config_sin_secretos, load_config as cargar_config_del_proveedor  # noqa: E402

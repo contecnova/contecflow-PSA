@@ -3,7 +3,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-4);
 }
 .smscmo-row-2 {
   margin: 0;
@@ -11,12 +11,12 @@
   font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .smscmo-box-1 {
   font-size: var(--text-sm);
   color: var(--text-3);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .smscmo-box-2 {
   background: transparent;
@@ -26,18 +26,9 @@
 }
 .smscmo-row-3 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
-  margin-bottom: 12px;
-}
-.smscmo-box-3 {
-  width: 70px;
-  padding: 6px 8px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  color: var(--text-1);
-  font-size: var(--text-sm);
+  margin-bottom: var(--space-3);
 }
 .smscmo-box-4 {
   flex: 1;
@@ -46,16 +37,16 @@
 }
 .smscmo-box-5 {
   text-align: center;
-  padding: 40px;
+  padding: var(--space-10);
   color: var(--text-2);
-  display: flex; align-items: center; justify-content: center; gap: 6px;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-1-5);
 }
 .smscmo-grid-1 {
   display: grid;
   grid-template-columns: 24px 1fr 120px 120px;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 8px 4px;
+  padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
 
@@ -65,50 +56,30 @@
 .smscmo-grid-2 {
   display: grid;
   grid-template-columns: 24px 1fr 120px 120px;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 10px 4px;
+  padding: var(--space-3) var(--space-1);
   border-bottom: 1px solid var(--surface-4);
 }
 .smscmo-box-6 {
   font-size: var(--text-xs);
   color: var(--text-2);
-  margin-top: 2px;
-  display: flex; align-items: flex-start; gap: 4px;
+  margin-top: var(--space-0-5);
+  display: flex; align-items: flex-start; gap: var(--space-1);
 }
 .smscmo-row-4 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: 14px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--surface-4);
-  margin-top: 12px;
-}
-.smscmo-box-7 {
-  padding: 8px 16px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  color: var(--text-2);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: var(--text-sm);
+  margin-top: var(--space-3);
 }
 
-.smscmo-row-5 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  color: var(--text-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
 .smscmo-box-8 {
-  padding: 8px 18px;
+  padding: var(--space-2) var(--space-5);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-weight: 600;
   font-size: var(--text-sm);
 }
@@ -129,8 +100,8 @@
   max-height: 88vh;
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
-  border-radius: 12px;
-  padding: 22px 26px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-6);
   box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
@@ -139,15 +110,15 @@
   background: var(--danger-bg-strong);
   border: 1px solid var(--danger);
   color: var(--danger);
-  padding: 10px 14px;
-  border-radius: 8px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .smart-schedule-modal-e3 {
-  padding: 6px 8px;
+  padding: var(--space-1-5) var(--space-2);
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);

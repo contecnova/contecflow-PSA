@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersApi, skillsApi, burnoutRiskApi, billingSmartMatchApi, unwrapList } from '../services/api'
 import type { RiesgoDeAgotamiento } from '../services/api/tipos-analitica'
 import type { ResultadoSmartMatch } from '../services/api/tipos-finanzas'
-import { settingsApi } from '../services/settingsApi'
+import { settingsApi } from '../services/api/settings'
 /*
  * 16-11-2026: pasada de diseño. KPIs con KpiCard (antes cifra monoespaciada
  * propia); pestañas con icono; botones del kit (Recalcular, Editar, Añadir,
@@ -14,7 +14,7 @@ import { settingsApi } from '../services/settingsApi'
  * con .ds-input; vacío de SmartMatch con
  * EmptyState; "skills" y "burnout" en castellano.
  */
-import { Buscador, Avatar, LoadBar, Button, Card, KpiCard, Modal, Input, Select, Spinner, EmptyState, useSort, SortableTH, ViewToggle, Tabs, MarcaExterno, Pulsable, useErroresDeCampo } from '../components/ui'
+import { Buscador, Avatar, LoadBar, Button, Card, KpiCard, Modal, PieDeModal, Input, Select, Spinner, EmptyState, useSort, SortableTH, ViewToggle, Tabs, MarcaExterno, Pulsable, useErroresDeCampo, Cargando } from '../components/ui'
 import AltaDeExternoModal from '../components/externos/AltaDeExternoModal'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -49,7 +49,7 @@ function BurnoutRiskCard({ member }: { member: BurnoutMember }) {
   const tonoDe = useTono()
   const nivel = nivelDeRiesgo(member.risk_level)
   return (
-    <div className={`res-bo-card res-risk--${nivel}`}>
+    <div className={`ds-card res-bo-card res-risk--${nivel}`}>
       <Avatar name={member.full_name} size={38} url={undefined} />
       <div className="u-flex1-min0">
         <div className="res-bo-card__head">
@@ -131,7 +131,7 @@ function BurnoutMonitorTab() {
             </Pulsable>
           ))}
         </div>
-        <Button variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => recompute()} loading={isPending}>
+        <Button variant="secondary" size="sm" icon={<RefreshCw />} onClick={() => recompute()} loading={isPending}>
           {isPending ? t('resources_page.calculando') : t('resources_page.recalcular')}
         </Button>
       </div>
@@ -147,11 +147,9 @@ function BurnoutMonitorTab() {
       </div>
 
       {isLoading ? (
-        <div className="res-loading res-loading--sm" role="status">
-          <Spinner /><span className="u-text2">{t('resources.analyzing_load_patterns')}</span>
-        </div>
+        <Cargando texto={t('resources.analyzing_load_patterns')} />
       ) : members.length === 0 ? (
-        <EmptyState icon={<ShieldCheck size={28} />} title={t('resources.empty_title')} description={t('resources.empty_desc')} />
+        <EmptyState icon={<ShieldCheck />} title={t('resources.empty_title')} description={t('resources.empty_desc')} />
       ) : (
         <div className="res-bo-grid">
           {members.map(m => <BurnoutRiskCard key={m.user_id} member={m} />)}
@@ -196,7 +194,7 @@ function ResourceCard({ resource, onEdit, showRates, canEdit }: { resource: Reso
   const tono = TONO_DE_ESTADO[estadoDeCarga(load, umbrales)]
   const nombre = resource.user?.full_name || resource.full_name
   return (
-    <div className={`res-card${tono === 'danger' ? ' res-card--over' : ''}`}>
+    <div className={`ds-card${tono === 'danger' ? ' res-card--over' : ''}`}>
       <div className="res-card__head">
         <div className="res-card__who">
           <Avatar name={nombre} size={40} url={undefined} />
@@ -305,10 +303,10 @@ function EditUserModal({ user, open, onClose }: { user: Resource; open: boolean;
         <Select error={campos.de('role')} label={t('resources_page.rol')} value={form.role} onChange={set('role')} options={roles} />
         <Input error={campos.de('weekly_capacity_hours')} label={t('resources.weekly_capacity')} type="number" value={form.weekly_capacity_hours} onChange={set('weekly_capacity_hours')} placeholder={undefined} required={undefined} hint={undefined} />
         {puede('org.administrar') && <Input error={campos.de('hourly_rate')} label={t('resources.tarifa_por_hora')} type="number" value={form.hourly_rate} onChange={set('hourly_rate')} placeholder={undefined} required={undefined} hint={undefined} />}
-        <div className="res-form-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('resources_page.cancelar')}</Button>
           <Button onClick={handleSave} disabled={isPending} loading={isPending}>{isPending ? t('resources_page.guardando') : t('resources_page.guardar_cambios')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -358,7 +356,7 @@ function SmartMatchTab() {
   return (
     <div className="res-sm">
       <div>
-        <div className="res-panel">
+        <div className="ds-card">
           <div className="res-sm__title"><Sparkles size={16} aria-hidden /> {t('resources_page.tab_smartmatch')}</div>
           <div className="res-sm__intro">{t('resources.encuentra_los_mejores_recursos_para_tu_proyecto')}</div>
 
@@ -378,7 +376,7 @@ function SmartMatchTab() {
                 <option value="">{t('resources_page.seleccionar_skill')}</option>
                 {allSkills.filter(s => !form.skills.includes(s.name)).map(s => <option key={s.id || s.name} value={s.name}>{s.name}</option>)}
               </Select>
-              <Button variant="secondary" icon={<Plus size={14} />} onClick={() => { if (skillInput) addSkill(skillInput) }} disabled={!skillInput}>{t('resources_page.anadir')}</Button>
+              <Button variant="secondary" icon={<Plus />} onClick={() => { if (skillInput) addSkill(skillInput) }} disabled={!skillInput}>{t('resources_page.anadir')}</Button>
             </div>
             <div className="res-quicks">
               {SKILLS_SUGERIDOS.filter(s => !form.skills.includes(s)).map(s => (
@@ -405,7 +403,7 @@ function SmartMatchTab() {
           </div>
 
           <div className="res-full">
-            <Button icon={<Search size={14} />} onClick={() => search({ ...form, max_hourly_rate: form.max_hourly_rate ? +form.max_hourly_rate : undefined })} loading={isPending} disabled={isPending}>
+            <Button icon={<Search />} onClick={() => search({ ...form, max_hourly_rate: form.max_hourly_rate ? +form.max_hourly_rate : undefined })} loading={isPending} disabled={isPending}>
               {isPending ? t('resources_page.buscando') : t('resources_page.buscar_recursos')}
             </Button>
           </div>
@@ -415,7 +413,7 @@ function SmartMatchTab() {
       <div aria-live="polite">
         {!results && !isPending && (
           <Card>
-            <EmptyState icon={<Target size={28} />} title={t('resources_page.smartmatch_vacio_titulo')}
+            <EmptyState icon={<Target />} title={t('resources_page.smartmatch_vacio_titulo')}
               description={t('resources.configura_los_criterios_y_pulsa_buscar_recursos')} />
           </Card>
         )}
@@ -424,7 +422,7 @@ function SmartMatchTab() {
           <div>
             <div className="res-sm__message">{results.message}</div>
             {(results.candidates || []).map((c, i) => (
-              <div key={c.user_id} className={`res-cand res-tone--${tonoDePuntuacion(c.scores.overall)}`}>
+              <div key={c.user_id} className={`ds-card res-cand res-tone--${tonoDePuntuacion(c.scores.overall)}`}>
                 <div className="res-cand__head">
                   <div className="u-row-center-12">
                     <div className="res-rank" aria-label={t('resources_page.puesto', { n: i + 1 })}>{i + 1}</div>
@@ -452,11 +450,11 @@ function SmartMatchTab() {
                   ))}
                 </div>
                 <div className="res-cand__facts">
-                  {(c.hourly_rate ?? 0) > 0 && <span className="res-fact"><Wallet size={13} aria-hidden /> {t('resources_page.por_hora', { importe: fmtMoneda(c.hourly_rate) })}</span>}
-                  <span className="res-fact"><Clock size={13} aria-hidden /> {t('resources_page.horas_disponibles', { n: c.availability_hours })}</span>
-                  <span className="res-fact"><ClipboardList size={13} aria-hidden /> {t('resources_page.tareas_activas', { n: c.active_tasks })}</span>
-                  {(c.matched_skills?.length ?? 0) > 0 && <span className="res-fact res-fact--ok"><Check size={13} aria-hidden /> {c.matched_skills!.join(', ')}</span>}
-                  {(c.missing_skills?.length ?? 0) > 0 && <span className="res-fact u-danger"><X size={13} aria-hidden /> {t('resources_page.faltan', { skills: c.missing_skills!.join(', ') })}</span>}
+                  {(c.hourly_rate ?? 0) > 0 && <span className="res-fact"><Wallet size={14} aria-hidden /> {t('resources_page.por_hora', { importe: fmtMoneda(c.hourly_rate) })}</span>}
+                  <span className="res-fact"><Clock size={14} aria-hidden /> {t('resources_page.horas_disponibles', { n: c.availability_hours })}</span>
+                  <span className="res-fact"><ClipboardList size={14} aria-hidden /> {t('resources_page.tareas_activas', { n: c.active_tasks })}</span>
+                  {(c.matched_skills?.length ?? 0) > 0 && <span className="res-fact res-fact--ok"><Check size={14} aria-hidden /> {c.matched_skills!.join(', ')}</span>}
+                  {(c.missing_skills?.length ?? 0) > 0 && <span className="res-fact u-danger"><X size={14} aria-hidden /> {t('resources_page.faltan', { skills: c.missing_skills!.join(', ') })}</span>}
                 </div>
               </div>
             ))}
@@ -512,16 +510,16 @@ export default function ResourcesPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<Users size={18} />} title={t('resources.title')} subtitle={t('resources.subtitle')}
-        actions={puedeAltaExterno ? <Button variant="secondary" icon={<HardHat size={14} />} onClick={() => setAltaExterno(true)}>{t('externos.nuevo_externo')}</Button> : undefined} />
+      <PageHeader icon={<Users />} title={t('resources.title')} subtitle={t('resources.subtitle')}
+        actions={puedeAltaExterno ? <Button variant="secondary" icon={<HardHat />} onClick={() => setAltaExterno(true)}>{t('externos.nuevo_externo')}</Button> : undefined} />
       {altaExterno && <AltaDeExternoModal onClose={() => setAltaExterno(false)} />}
 
       {/* KPI bar */}
       <div className="ds-grid-stats res-kpis">
-        <KpiCard icon={<Users size={16} />} label={t('resources_page.kpi_total')} value={loadData.length} />
-        <KpiCard icon={<UserCheck size={16} />} label={t('resources_page.kpi_disponibles')} value={available} />
-        <KpiCard icon={<UserX size={16} />} label={t('resources_page.kpi_sobrecargados')} value={overloaded} danger={overloaded > 0} />
-        <KpiCard icon={<Gauge size={16} />} label={t('resources_page.kpi_carga_media')} value={`${avgLoad}%`} warning={tonoDe('carga', Number(avgLoad)) !== 'success'} />
+        <KpiCard icon={<Users />} label={t('resources_page.kpi_total')} value={loadData.length} />
+        <KpiCard icon={<UserCheck />} label={t('resources_page.kpi_disponibles')} value={available} />
+        <KpiCard icon={<UserX />} label={t('resources_page.kpi_sobrecargados')} value={overloaded} danger={overloaded > 0} />
+        <KpiCard icon={<Gauge />} label={t('resources_page.kpi_carga_media')} value={`${avgLoad}%`} warning={tonoDe('carga', Number(avgLoad)) !== 'success'} />
       </div>
 
       <Tabs items={TABS} active={resTab} onChange={setResTab} ariaLabel={t('resources.title')} />
@@ -544,9 +542,9 @@ export default function ResourcesPage() {
             <ViewToggle view={view} onChange={setView} />
           </div>
           {isLoading ? (
-            <div className="res-loading" role="status"><Spinner /><span className="u-text2">{t('resources_page.cargando')}</span></div>
+            <Cargando texto={t('resources_page.cargando')} />
           ) : filtered.length === 0 ? (
-            <EmptyState icon={<Users size={28} />} title={t('resources.sin_recursos')} description={t('resources_page.sin_coincidencias')} />
+            <EmptyState icon={<Users />} title={t('resources.sin_recursos')} description={t('resources_page.sin_coincidencias')} />
           ) : view === 'grid' ? (
             <div className="res-grid">
               {sortedResources.map(r => <ResourceCard key={r.user?.id} resource={r} onEdit={setEditTarget} showRates={conTarifas} canEdit={puede('org.administrar')} />)}

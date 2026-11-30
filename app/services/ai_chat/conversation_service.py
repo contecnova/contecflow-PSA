@@ -31,6 +31,9 @@ def get_conversation(db: Session, conv_id: str, user_id: str) -> dict:
     return {
         "id": conv.id, "title": conv.title,
         "context_type": conv.context_type,
+        # 30-11-2026 (F5b): con `context_type = "analitica"` es la conversación del motor; NexusAssist la
+        # recupera al restaurar (docs/MOTOR_ANALITICO.md §17.3). Es del mismo usuario (la crea su turno).
+        "context_id": conv.context_id if conv.context_type == "analitica" else None,
         "messages": [{
             "id": m.id, "role": m.role, "content": m.content,
             "created_at": str(m.created_at)[:19],

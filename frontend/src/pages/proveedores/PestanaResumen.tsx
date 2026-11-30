@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Briefcase, FileText, Gauge, Layers, Pencil, Receipt, ShieldCheck, Users } from 'lucide-react'
-import { Button, Card, KpiCard, Spinner } from '../../components/ui'
+import { Button, Card, KpiCard, Spinner, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { proveedoresApi } from '../../services/api/proveedores'
@@ -37,7 +37,7 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
             <div className="prv-titulo-item">{p.legal_name || p.name}</div>
             <InsigniasDeProveedor sub={p} />
           </div>
-          {gestionar && <Button size="sm" variant="secondary" icon={<Pencil size={14} />} onClick={() => setEditando(true)}>{t('proveedores.editar_clasificacion')}</Button>}
+          {gestionar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(true)}>{t('proveedores.editar_clasificacion')}</Button>}
         </div>
         <div className="prv-datos prv-mt">
           <Dato etiqueta={t('subcontractors.codigo')}>{p.code || '—'}</Dato>
@@ -54,7 +54,7 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
           <Dato etiqueta={t('proveedores.proxima_revision')}>{p.next_review_date ? fmtDate(p.next_review_date) : '—'}</Dato>
         </div>
         {p.lifecycle_status === 'offboarded' && p.offboarding_reason && (
-          <div className="prv-aviso prv-mt">{t('proveedores.baja_motivo', { fecha: fmtDate(p.offboarded_at), motivo: p.offboarding_reason })}</div>
+          <Aviso tono="aviso" className="prv-mt">{t('proveedores.baja_motivo', { fecha: fmtDate(p.offboarded_at), motivo: p.offboarding_reason })}</Aviso>
         )}
       </Card>
 
@@ -65,10 +65,10 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
 
       {ficha && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<FileText size={16} />} label={t('proveedores.kpi_contratos_activos')} value={ficha.counts.contracts_active} />
-          <KpiCard icon={<Layers size={16} />} label={t('proveedores.kpi_servicios_activos')} value={ficha.counts.services_active} />
-          <KpiCard icon={<Briefcase size={16} />} label={t('proveedores.kpi_paquetes_abiertos')} value={ficha.counts.work_packages_open} />
-          <KpiCard icon={<Receipt size={16} />} label={t('proveedores.kpi_estados_pendientes')} value={ficha.counts.statements_pending} warning={ficha.counts.statements_pending > 0} />
+          <KpiCard icon={<FileText />} label={t('proveedores.kpi_contratos_activos')} value={ficha.counts.contracts_active} />
+          <KpiCard icon={<Layers />} label={t('proveedores.kpi_servicios_activos')} value={ficha.counts.services_active} />
+          <KpiCard icon={<Briefcase />} label={t('proveedores.kpi_paquetes_abiertos')} value={ficha.counts.work_packages_open} />
+          <KpiCard icon={<Receipt />} label={t('proveedores.kpi_estados_pendientes')} value={ficha.counts.statements_pending} warning={ficha.counts.statements_pending > 0} />
         </div>
       )}
 

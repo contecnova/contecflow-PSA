@@ -128,7 +128,7 @@ export default function PortalAIChatWidget() {
         aria-label={t('portalaichatwidget.abrir_asistente_ia')}
         title={t('portalaichatwidget.asistente_ia_pregunta_sobre_tus_proyectos')} className="portalai-sx1"
       >
-        <MessageCircle size={24} />
+        <MessageCircle size={20} />
       </Pulsable>
     )
   }
@@ -157,7 +157,7 @@ export default function PortalAIChatWidget() {
           )}
           <IconButton variante="caja" onClick={() => setOpen(false)}
             ariaLabel={t('portalaichatwidget.cerrar_asistente')}>
-            <X size={18} />
+            <X />
           </IconButton>
         </div>
       </div>
@@ -175,8 +175,8 @@ export default function PortalAIChatWidget() {
             <div className="u-stack-6">
               {SUGGESTIONS.map(clave => tp(clave)).map(s => (
                 <Pulsable key={s} onClick={() => handleSend(s)}
-                  className="poaiwi-box-5 poaiwi-sugerencia">
-                  <MessageCircle size={13} aria-hidden="true" /> {s}
+                  className="ds-card ds-card--inset poaiwi-box-5 poaiwi-sugerencia">
+                  <MessageCircle size={14} aria-hidden="true" /> {s}
                 </Pulsable>
               ))}
             </div>
@@ -246,7 +246,7 @@ function Voto({ id }: { id: string }) {
         <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: voto pulgar arriba/abajo */ className="poaiwi-box-11 portalai-sx6 portal-aichat-widget-e5" key={String(util)} aria-pressed={voto === util} aria-label={t(util ? 'portalaichatwidget.voto_up' : 'portalaichatwidget.voto_down')}
           onClick={() => votar(util)}
           style={{ '--portal-aichat-widget-border': `1px solid ${voto === util ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
-          {util ? <ThumbsUp size={13} /> : <ThumbsDown size={13} />}
+          {util ? <ThumbsUp size={14} /> : <ThumbsDown size={14} />}
         </Pulsable>
       ))}
       {voto === false && <span className="u-text3">{t('portalaichatwidget.voto_gracias')}</span>}

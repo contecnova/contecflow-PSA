@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { automationsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { AccionDeRegla, CatalogoDeAutomatizaciones, CondicionDeRegla, PlantillaDeRegla, ReglaDeAutomatizacion, SimulacionDeRegla } from '../services/api/tipos-plataforma'
-import { Buscador, Button, Modal, Spinner, EmptyState, Page, Table, KpiCard, IconButton, StatusBadge, Select, Checkbox, Radio, useErroresDeCampo, Input } from '../components/ui'
+import { Buscador, Button, Modal, PieDeModal, Spinner, EmptyState, Page, Table, KpiCard, IconButton, StatusBadge, Select, Checkbox, Radio, useErroresDeCampo, Input } from '../components/ui'
 import {
   Bot, FileStack, Plus, Zap, Pause, Play, Settings as SettingsIcon,
   ListChecks, FolderKanban, Wallet, AlertTriangle, Clock, Palmtree, Ticket, Receipt, TrendingUp, FileText,
@@ -102,7 +102,7 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
   const actions = Array.isArray(rule.actions) ? rule.actions : []
 
   return (
-    <div className={rule.is_active ? 'aut-rule' : 'aut-rule aut-rule--paused'}>
+    <div className={rule.is_active ? 'ds-card' : 'ds-card aut-rule--paused'}>
       <div className="aut-rule-head">
         <div className="u-flex1-min0">
           <div className="aut-rule-title">
@@ -114,21 +114,21 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
           {rule.description && <div className="aut-rule-desc">{highlightText(rule.description, highlightTerm)}</div>}
         </div>
         <div className="aut-rule-actions">
-          <Button size="sm" variant="secondary" icon={rule.is_active ? <Pause size={14} /> : <Play size={14} />}
+          <Button size="sm" variant="secondary" icon={rule.is_active ? <Pause /> : <Play />}
             title={t(rule.is_active ? 'automations.pause_rule_aria' : 'automations.activate_rule_aria', { name: rule.name })} onClick={() => onToggle(rule)}>
             {rule.is_active ? t('automations.pause_btn') : t('automations.activate_btn')}
           </Button>
-          <Button size="sm" variant="secondary" icon={<FlaskConical size={14} />} aria-label={`${t('automations.try_btn')} ${rule.name}`} title={`${t('automations.try_btn')} ${rule.name}`} onClick={() => onTest(rule)}>
+          <Button size="sm" variant="secondary" icon={<FlaskConical />} aria-label={`${t('automations.try_btn')} ${rule.name}`} title={`${t('automations.try_btn')} ${rule.name}`} onClick={() => onTest(rule)}>
             {t('automations.try_btn')}
           </Button>
-          <Button size="sm" variant="ghost" icon={<History size={14} />} aria-label={`${t('automations.history_btn')} ${rule.name}`} title={`${t('automations.history_btn')} ${rule.name}`} onClick={() => onHistory(rule)}>
+          <Button size="sm" variant="ghost" icon={<History />} aria-label={`${t('automations.history_btn')} ${rule.name}`} title={`${t('automations.history_btn')} ${rule.name}`} onClick={() => onHistory(rule)}>
             {t('automations.history_btn')}
           </Button>
           <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${rule.name}`} title={t('common.edit')} onClick={() => onEdit(rule)}>
-            <Pencil size={14} aria-hidden="true" />
+            <Pencil aria-hidden="true" />
           </IconButton>
           <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${rule.name}`} title={t('common.delete')} onClick={() => { openConfirmGlobal({ message: t('common.are_you_sure'), onConfirm: () => onDelete(rule.id), danger: true }) }}>
-            <Trash2 size={14} aria-hidden="true" />
+            <Trash2 aria-hidden="true" />
           </IconButton>
         </div>
       </div>
@@ -235,7 +235,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
   }
 
   return (
-    <Modal open title={isEdit ? t('automations.edit_rule_title') : t('automations.new_rule_title')} onClose={onClose} width={680}>
+    <Modal open title={isEdit ? t('automations.edit_rule_title') : t('automations.new_rule_title')} onClose={onClose}>
       <div className="u-stack-16">
         {/* Basic info */}
         <div className="u-grid2-14">
@@ -321,7 +321,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
                   </div>
                 ))}
                 <div>
-                  <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => setCondiciones(cs => [...cs, { field: '', operator: 'equals', value: '' }])}>
+                  <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setCondiciones(cs => [...cs, { field: '', operator: 'equals', value: '' }])}>
                     {t('automations.add_condition_row')}
                   </Button>
                 </div>
@@ -376,19 +376,19 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
             )
           })}
           <div>
-            <Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={addAction}>
+            <Button size="sm" variant="secondary" icon={<Plus />} onClick={addAction}>
               {t('automations.add_action')}
             </Button>
           </div>
         </div>
 
         {/* Save */}
-        <div className="u-actions-10">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.name || form.actions.length === 0}>
             {isPending ? t('common.saving') : isEdit ? t('automations.save_rule_btn') : t('automations.create_rule_btn')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -403,10 +403,10 @@ function ExecutionsModal({ rule, onClose }: { rule: ReglaDeAutomatizacion; onClo
     enabled: !!rule?.id,
   })
   return (
-    <Modal open title={`${t('automations.executions_title')} — ${rule.name}`} onClose={onClose} width={700}>
+    <Modal open title={`${t('automations.executions_title')} — ${rule.name}`} onClose={onClose} size="lg">
       <div className="aut-exec-body">
         {isLoading ? <Spinner /> : data.length === 0 ? (
-          <EmptyState icon={<History size={28} />} title={t('automations.no_executions')} />
+          <EmptyState icon={<History />} title={t('automations.no_executions')} />
         ) : (
           <Table
             data={data}
@@ -510,10 +510,10 @@ export default function AutomationsPage(): JSX.Element {
       subtitle={t('automations.subtitle')}
       rightActions={
         <div className="aut-header-actions">
-          <Button variant="secondary" icon={<FileStack size={14} />} onClick={() => setShowTemplates(true)}>
+          <Button variant="secondary" icon={<FileStack />} onClick={() => setShowTemplates(true)}>
             {t('automations.templates_btn')}
           </Button>
-          <Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
+          <Button icon={<Plus />} onClick={() => setShowCreate(true)}>
             {t('automations.new_rule_btn')}
           </Button>
         </div>
@@ -522,10 +522,10 @@ export default function AutomationsPage(): JSX.Element {
       <div>
       {/* Stats */}
       <div className="ds-grid-stats aut-mb">
-        <KpiCard icon={<Zap size={16} />} label={t('automations.stats_active')} value={fmtNumber(active, 0)} accent />
-        <KpiCard icon={<Pause size={16} />} label={t('automations.stats_paused')} value={fmtNumber(rules.length - active, 0)} />
-        <KpiCard icon={<Play size={16} />} label={t('automations.stats_total_exec')} value={fmtNumber(rules.reduce((s, r) => s + (r.run_count || 0), 0), 0)} />
-        <KpiCard icon={<SettingsIcon size={16} />} label={t('automations.stats_total_rules')} value={fmtNumber(rules.length, 0)} />
+        <KpiCard icon={<Zap />} label={t('automations.stats_active')} value={fmtNumber(active, 0)} accent />
+        <KpiCard icon={<Pause />} label={t('automations.stats_paused')} value={fmtNumber(rules.length - active, 0)} />
+        <KpiCard icon={<Play />} label={t('automations.stats_total_exec')} value={fmtNumber(rules.reduce((s, r) => s + (r.run_count || 0), 0), 0)} />
+        <KpiCard icon={<SettingsIcon />} label={t('automations.stats_total_rules')} value={fmtNumber(rules.length, 0)} />
       </div>
 
       {/* Filters */}
@@ -544,10 +544,10 @@ export default function AutomationsPage(): JSX.Element {
       {isLoading ? <Spinner /> : searched.length === 0 ? (
         <div className="ds-card">
           <EmptyState
-            icon={<Bot size={28} />}
+            icon={<Bot />}
             title={t('automations.no_rules_title')}
             description={t('automations.no_rules_desc')}
-            action={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('automations.new_rule_btn')}</Button>}
+            action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('automations.new_rule_btn')}</Button>}
           />
         </div>
       ) : (
@@ -572,7 +572,7 @@ export default function AutomationsPage(): JSX.Element {
 
       {/* Test result */}
       {testResult && (
-        <Modal open title={t('automations.test_rule_success')} onClose={() => setTestResult(null)} width={560}>
+        <Modal open title={t('automations.test_rule_success')} onClose={() => setTestResult(null)}>
           <div className="aut-test">
             <div className="aut-test-note">{t('automations.simulation_note')}</div>
             {testResult.enabled === false && <div role="alert" className="aut-test-note aut-test-note--warn">{t('automations.simulation_off')}</div>}
@@ -580,7 +580,7 @@ export default function AutomationsPage(): JSX.Element {
             <div className="aut-test-list">
               {(testResult.results || []).map((r, i) => (
                 <div key={i} className={r.ok ? 'aut-test-row aut-icono-texto' : 'aut-test-row aut-test-row--ko aut-icono-texto'}>
-                  {r.ok ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />} <span>{t('automations.act_' + r.action, r.action)}: {r.ok ? r.would : r.error}</span>
+                  {r.ok ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />} <span>{t('automations.act_' + r.action, r.action)}: {r.ok ? r.would : r.error}</span>
                 </div>
               ))}
             </div>
@@ -593,12 +593,12 @@ export default function AutomationsPage(): JSX.Element {
 
       {/* Templates modal */}
       {showTemplates && (
-        <Modal open title={t('automations.templates_title')} onClose={() => setShowTemplates(false)} width={680}>
+        <Modal open title={t('automations.templates_title')} onClose={() => setShowTemplates(false)}>
           <div className="u-grid2-12">
             {templates.map(tpl => {
               const trigger = { icon: iconoDisparador(tpl.trigger_type), label: tpl.trigger_type }
               return (
-                <div key={tpl.id} className="aut-tpl">
+                <div key={tpl.id} className="ds-card ds-card--inset aut-tpl">
                   <div className="aut-tpl-name">{tpl.name}</div>
                   <div className="aut-tpl-trigger aut-icono-texto">
                     {trigger.icon} {t('automations.trig_' + tpl.trigger_type, trigger.label)}

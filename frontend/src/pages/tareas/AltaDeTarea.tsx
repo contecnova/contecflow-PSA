@@ -6,7 +6,7 @@ import { useState, useId } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { customFieldsApi, semanticApi, usersApi, type ProjectListItem, type PersonaVisible } from '../../services/api'
-import { Button, Modal, Select, Checkbox, IconButton, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, Modal, PieDeModal, Select, Checkbox, IconButton, useErroresDeCampo, Input } from '../../components/ui'
 import { Brain, X } from 'lucide-react'
 import { fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -133,7 +133,7 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={t('tasks.new_task')} width={580}>
+    <Modal open={open} onClose={onClose} title={t('tasks.new_task')}>
       <div className="u-grid2-14">
         <div className="u-col-full">
           <Input label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('tasks.task_title')} />
@@ -167,7 +167,7 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
         <div className="u-col-full">
           <div className="tsk-label-row tsk-label-row--lg">
             <label id={`${idCampo}-asignado-et`} htmlFor={`${idCampo}-asignado`} className="uiinde-estiloetiqueta">{t('tasks.assignee')}</label>
-            <Button size="xs" variant="ghost" icon={<Brain size={13} />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
+            <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
               {t('tasks.ai_analyze')}
             </Button>
           </div>
@@ -213,7 +213,7 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
             </div>
             <div className="u-row-6">
               <Button size="sm" onClick={acceptSuggestion}>{t('tasks.ai_apply')}</Button>
-              <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X size={14} aria-hidden /></IconButton>
+              <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X aria-hidden /></IconButton>
             </div>
           </div>
         )}
@@ -266,12 +266,12 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
             </div>
           </div>
         )}
-        <div className="tsk-modal-actions">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate({ taskData: form, cfValues: customValues, cfFields: customFields })} disabled={isPending || !form.title || !form.project_id} loading={isPending}>
             {isPending ? t('tasks.creating') : t('tasks.create_task_btn')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

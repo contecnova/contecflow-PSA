@@ -88,7 +88,7 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
   // `ancho`: toda la fila. Con `span 2` la rejilla no podía bajar a una columna
   // y a 390 px empujaba los campos fuera del recuadro.
   const entrada = ({ k, label, tipo = 'number', ayuda, ancho }: { k: keyof typeof f; label: string; tipo?: string; ayuda?: string; ancho?: boolean }) => (
-    <div key={k} style={ancho ? { gridColumn: '1 / -1' } : undefined}>
+    <div key={k} className={ancho ? 'u-col-full' : undefined}>
       {tipo === 'date'
         ? <DateInput label={label} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />
         : <Input label={label} type={tipo} min={tipo === 'number' ? 0 : undefined} step={tipo === 'number' ? 'any' : undefined} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />}

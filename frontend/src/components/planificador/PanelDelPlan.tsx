@@ -8,9 +8,9 @@
  * calendario de la empresa y de cada persona).
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarClock, GitBranch, RefreshCw } from 'lucide-react'
+import { CalendarClock, GitBranch, RefreshCw } from 'lucide-react'
 import { planificacionApi, tasksApi, type NodoDelPlan } from '../../services/api'
-import { Button, EmptyState, KpiCard, Spinner, Select, TablaSimple } from '../ui'
+import { Button, EmptyState, KpiCard, Spinner, Select, TablaSimple, StatusBadge, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -70,7 +70,7 @@ export default function PanelDelPlan({ projectId }: { projectId: string }) {
           })}
         </span>
         {puedeEditar && (
-          <Button size="sm" icon={<RefreshCw size={13} />} loading={replanificar.isPending}
+          <Button size="sm" icon={<RefreshCw />} loading={replanificar.isPending}
             onClick={() => replanificar.mutate()} title={t('planificador.replanificar_ayuda')}>
             {t('planificador.replanificar')}
           </Button>
@@ -78,26 +78,24 @@ export default function PanelDelPlan({ projectId }: { projectId: string }) {
       </div>
 
       <div className="plan-kpis">
-        <KpiCard icon={<CalendarClock size={16} />} label={t('planificador.fin_previsto')} value={fmtDate(plan.project_finish)} sub={t('planificador.dias_laborables', { n: plan.project_duration_days })} />
-        <KpiCard icon={<CalendarClock size={16} />} label={t('planificador.plazo')} value={plan.deadline ? fmtDate(plan.deadline) : t('planificador.sin_plazo')}
+        <KpiCard icon={<CalendarClock />} label={t('planificador.fin_previsto')} value={fmtDate(plan.project_finish)} sub={t('planificador.dias_laborables', { n: plan.project_duration_days })} />
+        <KpiCard icon={<CalendarClock />} label={t('planificador.plazo')} value={plan.deadline ? fmtDate(plan.deadline) : t('planificador.sin_plazo')}
           sub={retraso == null ? undefined : retraso > 0 ? t('planificador.dias_tarde', { n: retraso }) : t('planificador.dias_margen', { n: -retraso })}
           danger={retraso != null && retraso > 0} />
-        <KpiCard icon={<GitBranch size={16} />} label={t('planificador.tareas_criticas')} value={criticas} sub={t('planificador.de_total', { n: plan.nodes.length })} warning={criticas > 0} />
+        <KpiCard icon={<GitBranch />} label={t('planificador.tareas_criticas')} value={criticas} sub={t('planificador.de_total', { n: plan.nodes.length })} warning={criticas > 0} />
       </div>
 
       {plan.cycle.length > 0 && (
-        <div className="plan-aviso plan-aviso--peligro" role="alert">
-          <AlertTriangle size={14} /> {t('planificador.ciclo_detectado', { n: plan.cycle.length })}
-        </div>
+        <Aviso tono="peligro">{t('planificador.ciclo_detectado', { n: plan.cycle.length })}</Aviso>
       )}
       {plan.critical_path.length > 0 && (
-        <div className="plan-card">
+        <div className="ds-card plan-card">
           <h3 className="plan-card__titulo">{t('planificador.camino_critico')}</h3>
-          <div className="plan-row">{plan.critical_path.map(c => <span key={c} className="plan-chip plan-chip--activa">{c}</span>)}</div>
+          <div className="plan-row">{plan.critical_path.map(c => <StatusBadge key={c} kind="accent" caps={false}>{c}</StatusBadge>)}</div>
         </div>
       )}
 
-      <div className="plan-card plan-tabla-scroll">
+      <div className="ds-card plan-card plan-tabla-scroll">
         <TablaSimple claseTabla="plan-tabla">
           <thead>
             <tr>
@@ -132,7 +130,7 @@ function FilaDelPlan({ n, editable, onRestriccion }: {
     <tr>
       <td>
         <span className={clase}>{n.code}</span> {n.title}
-        {n.in_cycle && <span className="plan-chip">{t('planificador.en_ciclo')}</span>}
+        {n.in_cycle && <StatusBadge caps={false}>{t('planificador.en_ciclo')}</StatusBadge>}
       </td>
       <td className="plan-num">{n.duration_days}</td>
       <td>{fmtDate(n.early_start)}</td>

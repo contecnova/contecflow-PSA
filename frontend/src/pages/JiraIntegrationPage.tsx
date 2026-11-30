@@ -12,7 +12,7 @@ import { apiUrlAbsoluta, sinPrefijoDelServidor } from '../services/api/urls'
 import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
-import { Card, Button, Spinner, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input } from '../components/ui'
+import { Card, Button, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input, Cargando } from '../components/ui'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -98,9 +98,9 @@ function SecretoDelWebhook() {
       {datos && (
         <div role="status" className="jira-card">
           <div className="u-text2-xs">{t('pagina_jira.url_del_webhook_a_configurar_en')}</div>
-          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.url}</code><Button size="xs" variant="ghost" onClick={() => copiar(datos.url)}>{t('pagina_jira.copiar')}</Button></div>
+          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.url}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.url)}>{t('pagina_jira.copiar')}</Button></div>
           <div className="u-text2-xs jira-box-3">{t('pagina_jira.secreto_cabecera')}{' '}<code>{datos.header}</code>{t('pagina_jira.solo_se_muestra_ahora')}</div>
-          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.secret}</code><Button size="xs" variant="ghost" onClick={() => copiar(datos.secret)}>{t('pagina_jira.copiar')}</Button></div>
+          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.secret}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.secret)}>{t('pagina_jira.copiar')}</Button></div>
         </div>
       )}
     </div>
@@ -232,7 +232,7 @@ export default function JiraIntegrationPage(): JSX.Element {
           <Card>
             <SectionTitle>{t('jira_integration.configuration_section')}</SectionTitle>
             {loadingConfig ? (
-              <div className="jira-row"><Spinner /></div>
+              <Cargando compacto />
             ) : (
               <form onSubmit={handleSave} className="u-stack-12">
                 <Input label={t('jira_integration.url_label')} id={`${idCampo}-1`} type="url" placeholder={t('jira_integration.url_placeholder')} value={form.jira_url} onChange={e => setForm(p => ({ ...p, jira_url: e.target.value }))} />
@@ -263,14 +263,14 @@ export default function JiraIntegrationPage(): JSX.Element {
                 </div>
                 <Input label={t('jira_integration.project_key_label')} id={`${idCampo}-4`} type="text" placeholder={t('jira_integration.project_key_placeholder')} value={form.jira_project_key} onChange={e => setForm(p => ({ ...p, jira_project_key: e.target.value.toUpperCase() }))} />
                 <div className="jira-row-2">
-                  <Button type="submit" loading={saveConfig.isPending} icon={<Settings2 size={13} />} className="jirainte-sx1">
+                  <Button type="submit" loading={saveConfig.isPending} icon={<Settings2 />} className="jirainte-sx1">
                     {t('jira_integration.save_button')}
                   </Button>
                   <Button
                     variant="secondary"
                     loading={testConn.isPending}
                     onClick={() => testConn.mutate()}
-                    icon={<RefreshCw size={13} />} className="jirainte-sx1"
+                    icon={<RefreshCw />} className="jirainte-sx1"
                   >
                     {t('jira_integration.test_button')}
                   </Button>
@@ -287,14 +287,14 @@ export default function JiraIntegrationPage(): JSX.Element {
               {/* 16-11-2026 (pasada de diseño): eran tarjetas-botón propias que,
                   desactivadas, quedaban casi ilegibles. */}
               <div className="jira-accion">
-                <Button variant="secondary" icon={<ArrowDownToLine size={14} />} loading={syncPull.isPending}
+                <Button variant="secondary" icon={<ArrowDownToLine />} loading={syncPull.isPending}
                   disabled={!proyectoPush} onClick={() => syncPull.mutate({ project_id: proyectoPush })}>
                   {t('jira_integration.import_button_title')}
                 </Button>
                 <span className="u-text2-xs">{t('jira_integration.import_button_subtitle')}</span>
               </div>
               <div className="jira-accion">
-                <Button variant="secondary" icon={<ArrowUpFromLine size={14} />} loading={pushToJira.isPending}
+                <Button variant="secondary" icon={<ArrowUpFromLine />} loading={pushToJira.isPending}
                   disabled={!proyectoPush} onClick={() => pushToJira.mutate()}>
                   {t('jira_integration.export_button_title')}
                 </Button>
@@ -320,11 +320,11 @@ export default function JiraIntegrationPage(): JSX.Element {
           <Card>
             <SectionTitle>{t('jira_integration.issues_section_title')} {issueCount > 0 && `(${issueCount})`}</SectionTitle>
             {!connStatus ? (
-              <EmptyState icon={<Unplug size={28} />} title={t('jira_integration.no_connection_title')} description={t('jira_integration.no_connection_message')} />
+              <EmptyState icon={<Unplug />} title={t('jira_integration.no_connection_title')} description={t('jira_integration.no_connection_message')} />
             ) : loadingIssues ? (
-              <div className="jira-row-4"><Spinner /></div>
+              <Cargando />
             ) : issueList.length === 0 ? (
-              <EmptyState icon={<Search size={28} />} title={t('jira_integration.no_issues_title')} description={t('jira_integration.no_issues_message')} />
+              <EmptyState icon={<Search />} title={t('jira_integration.no_issues_title')} description={t('jira_integration.no_issues_message')} />
             ) : (
               <div className="u-scroll-x">
                 <Table
@@ -353,9 +353,9 @@ export default function JiraIntegrationPage(): JSX.Element {
           <Card>
             <SectionTitle>{t('jira_integration.linked_section_title')} {linkedCount > 0 && `(${linkedCount})`}</SectionTitle>
             {loadingLinked ? (
-              <div className="jira-row-4"><Spinner /></div>
+              <Cargando />
             ) : linkedList.length === 0 ? (
-              <EmptyState icon={<ListChecks size={28} />} title={t('jira_integration.no_linked_title')} description={t('jira_integration.no_linked_message')} />
+              <EmptyState icon={<ListChecks />} title={t('jira_integration.no_linked_title')} description={t('jira_integration.no_linked_message')} />
             ) : (
               <div className="u-scroll-x">
                 <Table

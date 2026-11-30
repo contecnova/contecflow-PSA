@@ -705,7 +705,21 @@ def get_integration_rotation_status(db=None) -> dict:
         quedan = int((vence - ahora).total_seconds() // 86400) if vence else None
 
         if vencida:
-            _avisar_de_rotacion_vencida(db, ahora, ultima, vence)
+            from app.db import contexto_de_tenant as _ctx
+            if propia or _ctx.estado(db.info) == _ctx.LIBRE:
+                _avisar_de_rotacion_vencida(db, ahora, ultima, vence)
+            else:
+                # 29-11-2026 (revisión multitenant): la marca del aviso es GLOBAL; la
+                # pantalla que llama es de una empresa (colaboración). Se escribe en una
+                # sesión de sistema propia, no como fila de la empresa ni tocando la
+                # global desde ella (`valor_sistema_no_editable`).
+                aparte = SessionLocal()
+                try:
+                    from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
+                    _declarar_sistema(aparte, "rotación de claves y secretos (global)")
+                    _avisar_de_rotacion_vencida(aparte, ahora, ultima, vence)
+                finally:
+                    aparte.close()
 
         return {
             "interval_days": dias,

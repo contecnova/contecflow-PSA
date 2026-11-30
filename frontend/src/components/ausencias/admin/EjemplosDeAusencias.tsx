@@ -37,11 +37,11 @@ export default function EjemplosDeAusencias({ puedeCargar, onIr }: { puedeCargar
       </ul>
       <p className="ausadm-ayuda">{ta('ejemplos_nunca_solo')}</p>
       {puedeCargar
-        ? <Button icon={<Sparkles size={14} />} loading={cargar.isPending} onClick={() => cargar.mutate()}>{ta('cargar_ejemplo')}</Button>
+        ? <Button icon={<Sparkles />} loading={cargar.isPending} onClick={() => cargar.mutate()}>{ta('cargar_ejemplo')}</Button>
         : <p className="ausadm-ayuda">{ta('solo_admin')}</p>}
       <AvisoDeError error={cargar.error} defecto={ta('error_guardar')} />
       {r && (
-        <div className="ausadm-tarjeta" role="status">
+        <div className="ds-card ds-card--compacto ausadm-tarjeta" role="status">
           <p><CheckCircle2 size={14} aria-hidden /> {ta('ejemplo_cargado')}</p>
           <ul className="ausadm-puntos">
             <li>{r.turnos.length ? ta('turnos_creados', { lista: r.turnos.join(', ') }) : ta('turnos_ya_estaban')}</li>

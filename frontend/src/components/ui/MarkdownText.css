@@ -6,22 +6,30 @@
 
 .markdown-text-vineta {
   display: block;
-  padding-left: 16px;
+  padding-left: var(--space-4);
   text-indent: -12px;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 
 .markdown-text-m1 {
-  margin: 10px 0 0;
+  margin: var(--space-3) 0 0;
 }
 .markdown-text-m2 {
   margin: 0;
 }
 .markdown-text-m3 {
-  margin: 8px 0 2px;
+  margin: var(--space-2) 0 var(--space-0-5);
 }
 .markdown-text-m4 {
-  margin: 0 0 2px;
+  margin: 0 0 var(--space-0-5);
 }
 /* <<< estilos-en-linea */
+
+/* `[n]` pulsable (citas de Nexus, F4 del gestor documental). */
+.markdown-text-cita {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

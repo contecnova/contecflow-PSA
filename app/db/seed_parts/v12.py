@@ -150,16 +150,22 @@ def seed_v12():
         db.add(inv2); db.flush()
         db.add(InvoiceLine(invoice_id=inv2.id, order=0, description="Consultor Senior (100h × 95€/h)", quantity=100, unit="h", unit_price=95, amount=9500, source_type="timesheet"))
 
-    # ── Saved Reports ──────────────────────────────────────────────────────────
+    # ── Saved Reports (24-11-2026: informes del generador único sobre el catálogo del motor) ──
+    import json as _json
     db.add(ReportDefinition(
-        name="Rentabilidad por proyecto (mes actual)", description="Margen y coste de proyectos activos",
-        category="financial", icon="💰", is_public=True, data_source="projects",
-        chart_type="bar_grouped", created_by=admin.id if admin else None,
+        name="Rentabilidad por proyecto", description="Margen de los proyectos en los últimos 12 meses",
+        category="finanzas", icon="", is_public=True, data_source="analitica", chart_type="bar_chart",
+        definicion=_json.dumps({"bloques": [{"metrica": "margen_por_proyecto", "dimensiones": [],
+                                             "periodo": "ultimos_12_meses", "limite": 0}]}),
+        created_by=admin.id if admin else None,
     ))
     db.add(ReportDefinition(
-        name="Utilización equipo (últimas 4 semanas)", description="Horas facturables vs no facturables",
-        category="utilization", icon="👥", is_public=True, data_source="imputations",
-        chart_type="bar_stacked", created_by=admin.id if admin else None,
+        name="Utilización del equipo", description="Horas por persona y porcentaje facturable del mes",
+        category="recursos", icon="", is_public=True, data_source="analitica", chart_type="bar_chart",
+        definicion=_json.dumps({"bloques": [
+            {"metrica": "hours_by_person", "dimensiones": [], "periodo": "mes_en_curso", "limite": 0},
+            {"metrica": "porcentaje_facturable", "dimensiones": [], "periodo": "mes_en_curso", "limite": 0}]}),
+        created_by=admin.id if admin else None,
     ))
 
     db.commit()

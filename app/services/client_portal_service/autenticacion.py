@@ -175,29 +175,43 @@ def empresa_por_codigo_o_host(db: Session, codigo: Optional[str] = None,
                 return org[0], "codigo"
         if host:
             from app.models.white_label import OrgBranding
-            fila = db.query(OrgBranding.organization_id).join(
+            # 29-11-2026 (multitenant §6.1): era `.first()`: con el mismo dominio en dos
+            # empresas, el portal y su login caían en cualquiera. Ahora la única que lo
+            # declara o, entre varias, la única con el TXT verificado; si no, ninguna.
+            filas = db.query(OrgBranding.organization_id).join(
                 Organization, Organization.id == OrgBranding.organization_id).filter(
                 OrgBranding.custom_domain == host, OrgBranding.is_active == True,  # noqa: E712
-                OrgBranding.enable_portal == True, Organization.is_active == True).first()  # noqa: E712
-            if fila:
-                return fila[0], "host"
+                OrgBranding.enable_portal == True, Organization.is_active == True).limit(10).all()  # noqa: E712
+            from app.services.identificadores_reclamables import organizacion_unica
+            elegida = organizacion_unica(db, "dominio_portal", host, {f[0] for f in filas})
+            if elegida:
+                return elegida, "host"
     return None, None
 
 
-def create_portal_share_token(project_id: str) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(hours=PORTAL_SHARE_LINK_EXPIRE_HOURS)
-    return jwt.encode(
-        {"project_id": project_id, "exp": expire, "type": "portal_share"},
-        CLIENT_TOKEN_SECRET,
-        algorithm=ALGORITHM,
-    )
+def create_portal_share_token(project_id: str, jti: Optional[str] = None,
+                              expire: Optional[datetime] = None) -> str:
+    """Token firmado del enlace público de estado.
+
+    29-11-2026 (multitenant §6.4): lleva `jti`, el id de su fila en
+    `enlaces_de_estado_de_proyecto`; sin fila (o revocada) no vale. Lo crea
+    `facturas.create_public_share_link`, que es quien guarda la fila.
+    """
+    expire = expire or (datetime.now(timezone.utc) + timedelta(hours=PORTAL_SHARE_LINK_EXPIRE_HOURS))
+    datos = {"project_id": project_id, "exp": expire, "type": "portal_share"}
+    if jti:
+        datos["jti"] = jti
+    return jwt.encode(datos, CLIENT_TOKEN_SECRET, algorithm=ALGORITHM)
+
+
+def decode_portal_share_claims(token: str) -> Optional[dict]:
+    try:
+        payload = jwt.decode(token, CLIENT_TOKEN_SECRET, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    return payload if payload.get("type") == "portal_share" else None
 
 
 def decode_portal_share_token(token: str) -> Optional[str]:
-    try:
-        payload = jwt.decode(token, CLIENT_TOKEN_SECRET, algorithms=[ALGORITHM])
-        if payload.get("type") != "portal_share":
-            return None
-        return payload.get("project_id")
-    except jwt.PyJWTError:
-        return None
+    payload = decode_portal_share_claims(token)
+    return payload.get("project_id") if payload else None

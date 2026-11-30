@@ -202,11 +202,19 @@ def main() -> int:
             crear_rol(conexion, usuario, clave)
             print(f"rls: rol {usuario} listo (sin superusuario ni BYPASSRLS)")
         print(f"rls: {aplicar(conexion)} tablas con política")
-        # El índice de vectores de la KB solo lo puede crear el dueño (revisión 2026-11).
-        from app.services.service_desk.kb_vectores import asegurar_indices
-        dims = asegurar_indices(conexion)
+        # Gestor documental F4 (30-11-2026): la KB ya no tiene vectores propios (`kb_vectores.py` y
+        # `sd_kb_articles.embedding_vec` retirados, migración 226); van en el índice común, abajo.
+        # Índice de conocimiento (F2 del gestor documental, migración 224, D3): si la base pasó después a
+        # la imagen con pgvector, aquí se activa (extensión, columna y relleno desde el JSON), y los HNSW
+        # parciales por dimensión. Sin la extensión no hace nada (búsqueda por texto completo).
+        from app.services.conocimiento import vectores_pg as _vectores_pg
+        if conexion.execute(text("SELECT to_regclass('conocimiento_fragmentos')")).scalar():
+            _vectores_pg.preparar_texto(conexion)
+            print("rls: pgvector del índice de documentos "
+                  + ("activo" if _vectores_pg.preparar(conexion) else "no disponible (texto completo)"))
+        dims = _vectores_pg.asegurar_indices(conexion)
         if dims:
-            print(f"rls: índice HNSW de la KB para dimensión {', '.join(map(str, dims))}")
+            print(f"rls: índice HNSW de documentos para dimensión {', '.join(map(str, dims))}")
     return 0
 
 

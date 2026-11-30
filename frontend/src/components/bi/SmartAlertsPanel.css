@@ -36,12 +36,12 @@
 }
 .smalpa-row--top { align-items: flex-start; }
 .smalpa-row-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.smalpa-dot-top { margin-top: 6px; flex-shrink: 0; }
+.smalpa-dot-top { margin-top: var(--space-1-5); flex-shrink: 0; }
 .smalpa-correlated {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--text-2xs);
   color: var(--warning);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }

@@ -22,7 +22,7 @@ export function MapaDeCobertura({ datos, resaltar }: { datos: Cobertura; resalta
   const { ta } = useT()
   const festivos = new Map(datos.festivos.map(f => [f.fecha, f.nombre]))
   const celdas = new Map(datos.celdas.map(c => [`${c.fecha}|${c.turno_id}`, c]))
-  if (!datos.turnos.length) return <EmptyState svgIcon={<Grid3x3 size={26} />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')} />
+  if (!datos.turnos.length) return <EmptyState svgIcon={<Grid3x3 />} title={ta('sin_turnos')} description={ta('sin_turnos_texto')} />
   const turnos = new Map(datos.turnos.map(t => [t.id, t]))
   const texto = (c: CeldaDeCobertura, turno: string) => [
     `${turno} · ${c.fecha}`,

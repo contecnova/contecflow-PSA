@@ -185,19 +185,19 @@ export default function ChatPage(): JSX.Element {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   const botonNueva = (
-    <Button icon={<Plus size={14} />} onClick={() => setNewConvOpen(true)}>{traducir('chat.nueva_conversacion')}</Button>
+    <Button icon={<Plus />} onClick={() => setNewConvOpen(true)}>{traducir('chat.nueva_conversacion')}</Button>
   )
 
   return (
     <div className="chat-page">
     <div className="chat-page__head">
       <PageHeader
-        icon={<MessageSquare size={18} />}
+        icon={<MessageSquare />}
         title={traducir('nav.chat')}
         subtitle={traducir('chat.page_subtitle')}
         showListExport={false}
         actions={<>
-          <Button variant="secondary" icon={<Search size={14} />} onClick={() => setSearchModalOpen(true)}>{traducir('chat.search_messages')}</Button>
+          <Button variant="secondary" icon={<Search />} onClick={() => setSearchModalOpen(true)}>{traducir('chat.search_messages')}</Button>
           {botonNueva}
         </>}
       />

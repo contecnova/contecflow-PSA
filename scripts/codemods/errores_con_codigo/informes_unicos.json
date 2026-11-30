@@ -1,0 +1,29 @@
+{
+ "codigos": {
+  "informe_no_encontrado": {
+   "es": "No se encuentra el informe «{clave}»",
+   "en": "Report «{clave}» not found",
+   "zh": "未找到报表「{clave}」"
+  },
+  "informe_sin_bloques": {
+   "es": "El informe necesita al menos una métrica",
+   "en": "The report needs at least one metric",
+   "zh": "报表至少需要一个指标"
+  },
+  "informe_demasiados_bloques": {
+   "es": "Un informe admite como mucho {maximo} métricas",
+   "en": "A report allows at most {maximo} metrics",
+   "zh": "一个报表最多包含 {maximo} 个指标"
+  },
+  "informe_bloque_no_valido": {
+   "es": "El dato «{campo}» del bloque {bloque} del informe no es válido",
+   "en": "The field «{campo}» of report block {bloque} is not valid",
+   "zh": "报表第 {bloque} 个区块的「{campo}」无效"
+  },
+  "informe_bloque_fallido": {
+   "es": "No se pudo calcular esta métrica del informe",
+   "en": "This report metric could not be calculated",
+   "zh": "无法计算该报表指标"
+  }
+ }
+}

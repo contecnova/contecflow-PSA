@@ -81,7 +81,7 @@ export default function ConfigRiesgo() {
   return (
     <div className="u-stack-20">
       <Section title={t('swr.cfg_titulo')} subtitle={t('swr.cfg_desc')}
-        actions={<Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={() => setB(borrador(ajustes.defaults))}>{t('swr.cfg_restaurar')}</Button>}>
+        actions={<Button size="sm" variant="ghost" icon={<RotateCcw />} onClick={() => setB(borrador(ajustes.defaults))}>{t('swr.cfg_restaurar')}</Button>}>
         <div className="u-stack-20">
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_pesos')}</div>

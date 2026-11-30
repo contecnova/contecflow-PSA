@@ -374,12 +374,17 @@ def registrar_descarga_por_token(db: Session, key: str) -> tuple[bytes, Optional
     con `ORG_DESCONOCIDA`: el token lo firmó el servidor y la descarga ocurrió,
     así que tiene que quedar constancia aunque la fila se haya borrado.
     """
-    datos = storage.read(key)
     att = (
         db.query(CollaborationAttachment)
         .filter(CollaborationAttachment.storage_key == key)
         .first()
     )
+    # 29-11-2026 (revisión multitenant): la descarga corre en la empresa del adjunto,
+    # y una empresa desactivada deja de servir sus ficheros.
+    if att is not None and att.organization_id:
+        from app.db.session import publicar_empresa
+        publicar_empresa(db, att.organization_id)
+    datos = storage.read(key)
     audit_log.write(
         db,
         organization_id=att.organization_id if att else ORG_DESCONOCIDA,

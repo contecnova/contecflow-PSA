@@ -35,7 +35,7 @@ export default function SeccionPir({ origen, origenId, compacta }: { origen: Ori
       <div className="u-row-center-8">
         <h3 className="pir-bloque__titulo">{t('pir.seccion')}</h3>
         {puede('pir.gestionar') && (
-          <Button size="sm" variant="secondary" icon={<CalendarPlus size={14} />} loading={programar.isPending}
+          <Button size="sm" variant="secondary" icon={<CalendarPlus />} loading={programar.isPending}
             onClick={() => programar.mutate()}>{t('pir.programar')}</Button>
         )}
       </div>

@@ -40,7 +40,7 @@ import type { SesionDeVoz, TurnoDeVoz } from '../../services/api/tipos-analitica
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Phone, Mic, PhoneOff, Plus, ExternalLink, Mail, Link2, Send, Ticket } from 'lucide-react'
-import { Card, Button, Pulsable, Select, Spinner, EmptyState, Modal, Section, Input } from '../ui'
+import { Card, Button, Pulsable, Select, EmptyState, Modal, Section, Input, Cargando } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
@@ -81,8 +81,8 @@ function Entidades({ entities }: { entities: VoiceEntities }) {
   if (!(entities.email || entities.ticket_ref || entities.urgency_words?.length)) return null
   return (
     <div className="u-wrap-6">
-      {entities.email && <StatusBadge kind="accent" caps={false}><Mail size={11} aria-hidden="true" /> {entities.email}</StatusBadge>}
-      {entities.ticket_ref && <StatusBadge kind="purple" caps={false}><Link2 size={11} aria-hidden="true" /> {entities.ticket_ref}</StatusBadge>}
+      {entities.email && <StatusBadge kind="accent" caps={false}><Mail size={12} aria-hidden="true" /> {entities.email}</StatusBadge>}
+      {entities.ticket_ref && <StatusBadge kind="purple" caps={false}><Link2 size={12} aria-hidden="true" /> {entities.ticket_ref}</StatusBadge>}
       {(entities.urgency_words || []).map((w, i) => <StatusBadge key={i} kind="orange" caps={false}>{w}</StatusBadge>)}
     </div>
   )
@@ -101,7 +101,7 @@ function Transcripcion({ transcript }: { transcript: VoiceTurn[] }) {
             <div className="vap-turno__quien">
               {etiquetaCodigo(t, 'voiceagent.hablante', turn.speaker)}{turn.ts ? ` · ${horaCorta(turn.ts)}` : ''}
             </div>
-            <div className="vap-turno__texto">{turn.text}</div>
+            <div className="ds-card ds-card--compacto vap-turno__texto">{turn.text}</div>
           </div>
         )
       })}
@@ -130,7 +130,7 @@ function ActiveSessionCard({ session, onClose, onCreateTicket, onAddTurn, sendin
   const enviar = () => { if (turnText.trim()) { onAddTurn(turnText.trim()); setTurnText('') } }
 
   return (
-    <div className="ds-card vap-activa">
+    <div className="ds-card ds-card--compacto vap-activa">
       <div className="vap-activa__cab">
         <div className="vap-activa__quien">
           <Mic size={14} aria-hidden="true" className="vap-icono-accent" />
@@ -139,16 +139,16 @@ function ActiveSessionCard({ session, onClose, onCreateTicket, onAddTurn, sendin
         </div>
         <div className="u-wrap-center-8">
           {session.ticket_id ? (
-            <Button size="sm" variant="ghost" icon={<ExternalLink size={13} />} onClick={() => openTicket(session.ticket_id!)}>{t('voiceagent.ver_ticket')}</Button>
+            <Button size="sm" variant="ghost" icon={<ExternalLink />} onClick={() => openTicket(session.ticket_id!)}>{t('voiceagent.ver_ticket')}</Button>
           ) : (
-            <Button size="sm" variant="secondary" icon={<Ticket size={13} />} onClick={onCreateTicket} loading={creatingTicket}>{t('sd.voice.create_ticket')}</Button>
+            <Button size="sm" variant="secondary" icon={<Ticket />} onClick={onCreateTicket} loading={creatingTicket}>{t('sd.voice.create_ticket')}</Button>
           )}
-          <Button size="sm" variant="secondary" icon={<PhoneOff size={13} />} onClick={() => setShowCloseConfirm(v => !v)}>{t('voiceagent.cerrar_sesion')}</Button>
+          <Button size="sm" variant="secondary" icon={<PhoneOff />} onClick={() => setShowCloseConfirm(v => !v)}>{t('voiceagent.cerrar_sesion')}</Button>
         </div>
       </div>
 
       {showCloseConfirm && (
-        <div className="vap-cierre">
+        <div className="ds-card ds-card--compacto vap-cierre">
           <Select label={t('voiceagent.cerrar_como')} placeholder={false} id={`vap-cierre-${session.id}`} value={resolution} onChange={e => setResolution(e.target.value)}>
             {RESOLUCIONES.map(id => <option key={id} value={id}>{etiquetaCodigo(t, 'voiceagent.resolucion', id)}</option>)}
           </Select>
@@ -163,7 +163,7 @@ function ActiveSessionCard({ session, onClose, onCreateTicket, onAddTurn, sendin
       {session.status === 'active' && (
         <div className="vap-fila">
           <Input aria-label={t('voiceagent.anadir_turno_texto_del_usuario')} type="text" placeholder={t('voiceagent.anadir_turno_texto_del_usuario')} value={turnText} onChange={e => setTurnText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') enviar() }} className="vap-fila__campo" />
-          <Button size="sm" icon={<Send size={13} />} onClick={enviar} disabled={!turnText.trim() || sending} loading={sending}>{t('chat.send')}</Button>
+          <Button size="sm" icon={<Send />} onClick={enviar} disabled={!turnText.trim() || sending} loading={sending}>{t('chat.send')}</Button>
         </div>
       )}
     </div>
@@ -177,14 +177,14 @@ function SessionDetailModal({ session, onClose, openTicket }: { session: VoiceSe
   if (!session) return null
   const transcript: VoiceTurn[] = session.transcript || []
   return (
-    <Modal open title={t('voiceagent.sesion_de', { n: session.caller_id })} onClose={onClose} width={620}>
+    <Modal open title={t('voiceagent.sesion_de', { n: session.caller_id })} onClose={onClose}>
       <div className="u-stack-12">
         <div className="u-wrap-center-8"><EtiquetasDeSesion session={session} /></div>
         <div className="vap-meta">
           {session.created_at && <span><span className="u-text3">{t('voiceagent.inicio')}</span> {fmtDateTime(session.created_at)}</span>}
           {session.closed_at && <span><span className="u-text3">{t('voiceagent.cierre')}</span> {fmtDateTime(session.closed_at)}</span>}
           {session.ticket_id && (
-            <Button size="xs" variant="ghost" icon={<ExternalLink size={12} />} onClick={() => openTicket(session.ticket_id!)}>{t('voiceagent.ver_ticket_vinculado')}</Button>
+            <Button size="sm" variant="ghost" icon={<ExternalLink />} onClick={() => openTicket(session.ticket_id!)}>{t('voiceagent.ver_ticket_vinculado')}</Button>
           )}
         </div>
         {(session.entities?.email || session.entities?.ticket_ref || session.entities?.urgency_words?.length) && (
@@ -303,7 +303,7 @@ export default function VoiceAgentPanel() {
                   onClick={() => createSessionMutation.mutate({ caller_id: callerInput.trim(), channel })}
                   disabled={createSessionMutation.isPending || !callerInput.trim()}
                   loading={createSessionMutation.isPending}
-                  icon={<Plus size={14} />}
+                  icon={<Plus />}
                 >{t('voiceagent.iniciar')}</Button>
               </div>
               <div className="u-text3-xs">{t('voiceagent.llamadas_reales')}</div>
@@ -335,14 +335,14 @@ export default function VoiceAgentPanel() {
               </div>
 
               {isLoading ? (
-                <div className="vap-cargando"><Spinner /></div>
+                <Cargando />
               ) : lista.length === 0 ? (
-                <EmptyState icon={<Phone size={28} />} title={t('sd.voice.no_sessions')} description={t('voiceagent.sin_sesiones_desc')} />
+                <EmptyState icon={<Phone />} title={t('sd.voice.no_sessions')} description={t('voiceagent.sin_sesiones_desc')} />
               ) : (
                 <ul className="vap-lista">
                   {lista.map((s: VoiceSession) => (
                     <li key={s.id}>
-                      <Pulsable className="vap-sesion"
+                      <Pulsable className="ds-card ds-card--compacto vap-sesion"
                         onClick={() => { if (s.status === 'active') setActiveSessionId(s.id); else setDetailSession(s) }}>
                         <span className="vap-sesion__datos">
                           <span className="vap-numero">{s.caller_id}</span>
@@ -351,7 +351,7 @@ export default function VoiceAgentPanel() {
                         </span>
                         <span className="u-wrap-center-8">
                           <EtiquetasDeSesion session={s} />
-                          {s.ticket_id && <StatusBadge kind="accent" caps={false}><Ticket size={11} aria-hidden="true" /> {t('voiceagent.ticket')}</StatusBadge>}
+                          {s.ticket_id && <StatusBadge kind="accent" caps={false}><Ticket size={12} aria-hidden="true" /> {t('voiceagent.ticket')}</StatusBadge>}
                         </span>
                       </Pulsable>
                     </li>

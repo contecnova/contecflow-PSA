@@ -1,30 +1,22 @@
 /* LeccionesDeOrigen.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 .ledeor-box-1 {
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  background: var(--surface-1);
+  display: block;
 }
 .ledeor-row-1 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.ledeor-box-2 {
-  font-size: var(--text-sm);
-  color: var(--warning);
-  margin-bottom: 6px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .ledeor-row-2 {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   width: 100%;
   align-items: center;
   background: none;
   border: none;
   border-top: 1px solid var(--surface-3);
-  padding: 7px 0;
+  padding: var(--space-2) 0;
   cursor: pointer;
   text-align: left;
   color: var(--text-1);

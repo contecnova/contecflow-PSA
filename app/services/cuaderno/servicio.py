@@ -143,6 +143,7 @@ def arbol(db: Session, usuario) -> dict:
             secs.append(_seccion_dict(s, permiso, por_sec.get(s.id, [])))
         salida.append({"id": nb.id, "title": nb.title, "color": nb.color, "sort_order": nb.sort_order,
                        "is_quick": bool(nb.is_quick), "permission": permiso_nb or LEER,
+                       "en_indice": bool(nb.en_indice),
                        "owner_id": nb.owner_id, "owner_name": duenos.get(nb.owner_id),
                        "shared": nb.id in compartidos, "transferred_from": nb.transferred_from,
                        "sections": secs})
@@ -174,7 +175,25 @@ def editar_cuaderno(db: Session, usuario, nb_id: str, datos: dict):
         nb.title = _titulo(datos["title"], nb.title)
     if "color" in datos:
         nb.color = _color(datos["color"]) or nb.color
+    if "en_indice" in datos and bool(datos["en_indice"]) != bool(nb.en_indice):
+        # Gestor documental F4 (30-11-2026, D8): el ajuste es del dueño (`acceso.cuaderno(..., DUENO)`
+        # arriba). Activarlo no amplía quién lee: solo hace buscable lo que ya se podía leer.
+        nb.en_indice = bool(datos["en_indice"])
+        audit_log(db, usuario, "INDEX_ON" if nb.en_indice else "INDEX_OFF", "notebook", nb.id, nb.title)
+        _al_indice_todo(db, nb)
     return nb
+
+
+def _al_indice(db: Session, page_id: Optional[str], org: Optional[str] = None) -> None:
+    """Avisa al índice común de que la página cambió (indexa o retira tras confirmar)."""
+    from app.services.conocimiento.eventos import fuente_cambiada
+    fuente_cambiada(db, "cuaderno", page_id, org)
+
+
+def _al_indice_todo(db: Session, nb) -> None:
+    from app.services.conocimiento.fuentes.cuaderno import del_cuaderno
+    for pid in del_cuaderno(db, nb.organization_id, nb.id):
+        _al_indice(db, pid, nb.organization_id)
 
 
 def borrar_cuaderno(db: Session, usuario, nb_id: str) -> None:
@@ -258,6 +277,7 @@ def crear_pagina(db: Session, usuario, sec_id: str, datos: dict):
     db.add(p)
     db.flush()
     reindexar(db, p, doc)
+    _al_indice(db, p.id, p.organization_id)
     audit_log(db, usuario, "CREATE", "notebook_page", p.id, p.title or "—",
               metadata={"section_id": s.id, "template": plantilla})
     return p
@@ -328,6 +348,7 @@ def guardar_contenido(db: Session, usuario, page_id: str, datos: dict) -> dict:
     p.version = int(p.version or 1) + 1
     p.updated_by = usuario.id
     p.updated_at = ahora()
+    _al_indice(db, p.id, p.organization_id)
     if datos.get("yjs_state"):
         from app.services.cuaderno import colaboracion
         colaboracion.guardar(db, usuario, p, datos["yjs_state"])
@@ -413,6 +434,8 @@ def borrar_pagina(db: Session, usuario, page_id: str) -> None:
         cola = hijas
     db.query(NotebookPage).filter(NotebookPage.id.in_(ids)).update(
         {"deleted_at": momento, "deleted_by": usuario.id}, synchronize_session=False)
+    for pid in ids:
+        _al_indice(db, pid, p.organization_id)
     audit_log(db, usuario, "DELETE", "notebook_page", p.id, p.title or "—",
               new_values={"to": "trash", "pages": len(ids)})
 
@@ -458,14 +481,29 @@ def restaurar(db: Session, usuario, tipo: str, oid: str) -> None:
                                       NotebookPage.section_id == o.section_id).update(
             {"deleted_at": None, "deleted_by": None}, synchronize_session=False)
     audit_log(db, usuario, "RESTORE", f"notebook_{tipo}" if tipo != "notebook" else "notebook", o.id, o.title or "—")
+    if tipo == "page":
+        _al_indice(db, o.id, o.organization_id)
+    elif tipo == "notebook":
+        _al_indice_todo(db, o)
 
 
 def purgar(db: Session, usuario, tipo: str, oid: str) -> None:
     """Borrado definitivo (respeta el bloqueo legal: 409)."""
     o = _de_mi_papelera(db, usuario, tipo, oid)
+    _retirar_del_indice(db, tipo, o)
     audit_log(db, usuario, "PURGE", f"notebook_{tipo}" if tipo != "notebook" else "notebook", o.id, o.title or "—")
     db.delete(o)
     db.flush()
+
+
+def _retirar_del_indice(db: Session, tipo: str, o) -> None:
+    """Purga: sus fragmentos del índice común se van con ella (RGPD: contenido personal). Lo
+    bloqueado se retira sin borrar (`conocimiento/indice.retirar`)."""
+    from app.models.cuaderno import NotebookPage
+    from app.services.conocimiento import indice
+    col = {"page": NotebookPage.id, "section": NotebookPage.section_id, "notebook": NotebookPage.notebook_id}[tipo]
+    for (pid,) in db.query(NotebookPage.id).filter(col == o.id):
+        indice.retirar(db, o.organization_id, "cuaderno", pid)
 
 
 def vaciar_papelera(db: Session, usuario) -> int:

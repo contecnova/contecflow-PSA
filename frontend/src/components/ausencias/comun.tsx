@@ -10,8 +10,8 @@ import { ausenciasApi } from '../../services/api/ausencias'
 import type { AusenciaServida, EstadoDeAusencia, ModoDePeticion, TipoDeAusencia, Tramo, Turno } from '../../services/api/tipos-ausencias'
 import { STALE_5_MIN_MS } from '../../constants/timings'
 import IconoDeAusencia from './IconoDeAusencia'
-import { Muestra } from './admin/comun'
 import './ausencias.css'
+import { StatusBadge, type StatusBadgeKind } from '../ui'
 
 export function useTa() {
   const { t, lang } = useAppLang()
@@ -31,9 +31,14 @@ export function nombreDeTipo(t: Pick<TipoDeAusencia, 'nombre' | 'nombres'>, lang
   return t.nombres?.[lang as 'es' | 'en' | 'zh'] || t.nombre
 }
 
+/** Tono del kit por estado (29-11-2026, paso 6: antes `.aus-estado--*` propio). */
+const TONO_DE_ESTADO: Partial<Record<EstadoDeAusencia, StatusBadgeKind>> = {
+  approved: 'success', pending: 'warning', waitlisted: 'accent', rejected: 'danger',
+}
+
 export function EstadoDeAusenciaChip({ estado }: { estado: EstadoDeAusencia }) {
   const { ta } = useTa()
-  return <span className={`aus-estado aus-estado--${estado}`}>{ta(`estado_${estado}`)}</span>
+  return <StatusBadge kind={TONO_DE_ESTADO[estado] ?? 'neutral'}>{ta(`estado_${estado}`)}</StatusBadge>
 }
 
 /** El tipo de una ausencia con su color e icono (o «Ausencia» si es privada para quien mira). */
@@ -43,9 +48,9 @@ export function TipoChip({ a }: { a: Pick<AusenciaServida, 'type_color' | 'type_
   const tipo = tipos.find(x => x.id === a.absence_type_id)
   const nombre = a.private ? ta('privada') : tipo ? nombreDeTipo(tipo, lang) : a.type_label
   return (
-    <Muestra color={a.type_color} className="aus-tipo">
-      <IconoDeAusencia icono={a.type_icon} size={13} />{nombre}
-    </Muestra>
+    <StatusBadge color={a.type_color || 'var(--accent)'} caps={false}>
+      <IconoDeAusencia icono={a.type_icon} size={12} />{nombre}
+    </StatusBadge>
   )
 }
 

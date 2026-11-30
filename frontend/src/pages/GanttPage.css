@@ -11,13 +11,6 @@
   min-width: 0;
 }
 
-.gantt-row {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: var(--space-8) 0;
-}
-
 .gantt-box-2 {
   overflow: auto;
   min-width: 0;
@@ -25,6 +18,6 @@
 
 /* Rev. 173: paneles del planificador bajo el Gantt */
 .gantt-panel {
-  padding-top: 12px;
+  padding-top: var(--space-3);
   min-width: 0;
 }

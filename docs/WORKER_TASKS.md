@@ -2,7 +2,7 @@
 
 Referencia de las tareas de fondo. Fuente de verdad: `app/worker.py`
 (`celery_app`, `beat_schedule` y las tareas `@celery_app.task`). Revisado contra
-el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`); si algo de aquí no coincide con `app/worker.py`, manda
+el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`); si algo de aquí no coincide con `app/worker.py`, manda
 el código.
 
 ## Cómo se ejecutan
@@ -69,20 +69,21 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `budget-campaign-reminder` | `recordar_campana_de_presupuestos` | cada 15 min; cada empresa a su `NOTIFICATIONS_BUDGET_CAMPAIGN_TIME` local (08:30) | organización | Aviso a responsables con presupuestos sin enviar al cerrar la campaña |
 | `check-missing-imputations` | `check_missing_imputations` | cada 15 min; cada empresa a su `NOTIFICATIONS_MISSING_IMPUTATIONS_TIME` local (18:00), a quien ese día trabaja según su horario | organización | Quién no ha imputado horas hoy |
 | `generate-retainer-invoices` | `generate_retainer_invoices` | diaria 07:00 | organización | Facturas de proyectos `recurring_retainer` en su día |
-| `run-scheduled-reports` | `run_scheduled_reports` | cada hora :00 | organización | Informes programados vencidos |
+| `run-scheduled-reports` | `run_scheduled_reports` | cada hora :00 | organización | Único motor de envíos programados (F5, 29-11-2026) y, desde la migración 221 (24-11-2026), una sola tabla: `scheduled_reports` guarda los informes con tipo y los programas del generador único (`report_type = "informe"`, antes entregas de BI en `app_settings`) (`scheduled_reports.ejecutar_programados_vencidos`) |
 | `run-key-rotation` | `run_scheduled_rotation` | diaria `KEY_ROTATION_RUN_HOUR`:17 (por defecto 02:17) | global | Rotación del material de claves |
 | `jira-periodic-sync` | `jira_periodic_sync` | cada 30 min | organización | Trae incidencias de Jira de las organizaciones con Jira configurado |
 | `process-approval-timeouts` | `process_approval_timeouts` | cada hora :00 | fila | Acciones de vencimiento de pasos de aprobación caducados (`app.services.approval_engine`) |
 | `revenue-monthly-recognition` | `revenue_monthly_recognition` | diaria 02:00 | organización | ASC 606: reconoce el mes anterior donde es día 1 en su zona (idempotente) |
 | `ml-model-retrain` | `ml_model_retrain` | día 1, 03:00 | organización | Reentreno del modelo de sobrecoste |
 | `semantic-retrain-profiles` | `semantic_reentrenar` | cada hora :23 | organización | Asignación por IA: reconstruye los perfiles (texto desde el historial + embeddings) cuando la hora UTC es múltiplo de `SEMANTIC_RETRAIN_INTERVAL_HOURS` de la empresa (24 por defecto; 0 lo apaga). 23-11-2026 |
-| `olap-nightly-etl` | `olap_nightly_etl` | diaria 01:00 | global | ETL PostgreSQL → DuckDB |
+| `analitica-carga-almacen` | `analitica_cargar_almacenes` | cada hora, :07 | por empresa | Motor analítico: carga incremental (o completa cuando toca) del almacén DuckDB de cada empresa con el almacén activo (`docs/MOTOR_ANALITICO.md` §6) |
 | `sla-breach-scan` | `sla_breach_scan` | cada 5 min | organización | Estado de SLA, avisos de riesgo/incumplimiento y escalado |
 | `sd-leer-buzones` | `sd_leer_buzones` | cada 2 min | fila | Buzón de soporte de cada organización (IMAP o Microsoft 365) |
 | `sd-ticket-events` | `sd_procesar_eventos_de_ticket` | cada minuto (y al confirmar) | fila | Bandeja de eventos de ticket: avisos, correo, webhooks, flujos |
 | `automations-events` | `automations_procesar_eventos` | cada minuto | fila | Reglas de automatización de los eventos anotados |
 | `automations-scan` | `automations_escanear` | cada `AUTOMATIONS_SCAN_MINUTES` (15) | fila | Disparadores de fecha y umbral |
 | `bpmn-timers` | `bpmn_vencer_temporizadores` | cada minuto | fila | Temporizadores BPMN vencidos |
+| `bpm-flujos-reconciliar` | `bpm_flujos_reconciliar` | diaria 03:40 | organización | Flujos de los editores en el BPM: crea, versiona (huella) o archiva lo que el enganche tras confirmar no vio (migración 227, docs/BPM.md §12) |
 | `problem-auto-detect` | `problem_auto_detect` | cada hora :05 | organización | Crea Problems por incidentes repetidos |
 | `cmdb-discovery` | `cmdb_discovery_run` | cada 15 min | organización | Discovery de CMDB de los proveedores cuya ventana venció |
 | `cmdb-software-diario` | `cmdb_software_diario` | diario 04:20 | organización | CMDB de software: avisos (si `auto_sync`), reevaluación de hallazgos y SLA, caducidad de excepciones, ticket automático (docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md) |
@@ -93,7 +94,7 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `asset-expiry-scan` | `asset_expiry_scan` | diaria 07:05 | organización | Ticket de renovación de activos que vencen (`SD_ASSET_REFRESH_DAYS`) |
 | `analytics-snapshot` | `analytics_snapshot` | cada hora :50 | organización | Instantánea de KPIs ITSM |
 | `compliance-check` | `compliance_check` | lunes 06:00 | organización | Informe ITIL/ISO 20000 |
-| `bi-scheduled-delivery` | `bi_scheduled_delivery_run` | cada hora :45 | organización | Entregas programadas de BI |
+| ~~`bi-scheduled-delivery`~~ | `bi_scheduled_delivery_run` | retirada del beat (F5) | — | Las entregas de BI las despacha `run-scheduled-reports`; la tarea queda UNA versión como alias para mensajes en cola |
 | `bi-kpi-push` | `bi_kpi_push` | cada 5 min | organización | KPIs de BI al canal de Redis |
 | `bi-ml-retrain` | `bi_ml_retrain` | domingo 03:30 | organización | Precalienta modelos de anomalías de BI |
 | `purgar-empresas-caducadas` | `purgar_empresas_caducadas` | diaria 02:40 | global | Borra empresas cuya cuarentena de baja venció |
@@ -101,7 +102,8 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `aplicar-retencion` | `aplicar_retencion` | diaria 02:55 | organización | Políticas de retención (respetan el bloqueo legal) |
 | `ausencias-pasada-diaria` | `ausencias_pasada_diaria` | diaria 07:10 | organización | Ausencias: repetir, recordar, vencer, escalar, lista de espera |
 | `purgar-cache-de-traducciones` | `purgar_cache_de_traducciones` | diaria 03:25 | por empresa | Borra la caché de traducciones sin usar más de `TRANSLATION_CACHE_RETENTION_DAYS` (180; 0: nunca) |
-| `purgar-registro-de-conectores` | `purgar_registro_de_conectores` | diaria 03:05 | global | Borra llamadas a conectores más antiguas que `CONECTOR_LOG_RETENTION_DAYS` (30) |
+| `purgar-caducados-de-seguridad` | `purgar_caducados_de_seguridad` | diaria 03:45 | por empresa | Borra tokens de BI embebido, enlaces públicos de estado de proyecto y códigos de verificación caducados o usados hace más de 30 días (`app/services/caducados_de_seguridad.py`; 29-11-2026, docs/seguridad/multitenant.md §6.5) |
+| `volcar-lecturas-de-superadmin` | `volcar_lecturas_de_superadmin` | cada 15 min | por empresa | Vuelca en la auditoría de la empresa una entrada `SUPERADMIN_READ` por contador de franja cerrada del registro agregado de lecturas del superadmin; cierra (auditado) los accesos a empresa caducados y borra los cerrados hace más de `SUPERADMIN_ACCESS_RETENTION_DAYS` (`app/services/lecturas_de_superadmin.py`; 30-11-2026, docs/seguridad/multitenant.md §7) |
 | `resumen-diario-de-avisos` | `resumen_diario_de_avisos` | cada hora :05 | organización | Resumen diario de avisos (una vez al día por usuario desde `NOTIFICATIONS_DIGEST_HOUR`) |
 | `kb-calidad` | `kb_pasada_de_calidad` | diaria 03:10 | fila | Artículos sin revisar y pares contradictorios de la KB |
 | `autonomous-agent-scan` | `autonomous_agent_scan` | cada 5 min | organización | Agente autónomo sobre tickets nuevos |
@@ -122,6 +124,11 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `cert-vencimientos` | `cert_vencimientos` | diaria 07:35 | organización | Certificaciones (migración 212, docs/CERTIFICACIONES.md): avisos de certificados por vencer y auditoría del ciclo, evidencias que caducan y CAPA vencidas (una vez cada uno); evidencia de las tareas enlazadas cerradas |
 | `cert-nis2-relojes` | `cert_nis2_relojes` | cada 15 min | organización | Certificaciones: avisos de los relojes NIS2 (6 h antes y al vencer la alerta de 24 h, la notificación de 72 h y el informe final), una vez cada uno |
 | `pir-vencidas` | `pir_vencidas` | diaria 07:20 | organización | PIR (migración 206, docs/PIR.md): aviso previo (`aviso_dias_antes`) y aviso de vencida, una vez cada uno, al responsable y al dueño del cambio o PM |
+| `documentos-disposicion` | `documentos_disposicion` | diaria 02:45 | organización | Gestor documental (migración 222, docs/DOCUMENTOS.md §7): documentos con la retención vencida (la mayor de su tipo y su carpeta, desde su último cambio; `conservar_hasta` la aplaza) → a la papelera, decisión pendiente con aviso al autor (tipo con disposición «aprobar») o nada («conservar»). Lo que coincide con un bloqueo legal (también por carpeta y toda su rama) no se toca |
+| `documentos-purgar-papelera` | `documentos_purgar_papelera` | diaria 03:15 | organización | Gestor documental: borra (filas y ficheros) lo que lleva más de `DOCUMENTOS_PAPELERA_DIAS` (30) en la papelera, salvo lo bloqueado (queda auditado `PURGE_HELD`); después, las carpetas de la papelera vencidas y vacías |
+| `documentos-revision-periodica` | `documentos_revision_periodica` | diaria 07:25 | organización | Gestor documental: avisa al autor de cada documento vigente cuya revisión periódica (meses del tipo) ha vencido, una vez por plazo (`REVIEW_DUE` en la auditoría) |
+| `conocimiento-reintentar` | `conocimiento_reintentar` | cada 15 min | organización | Índice de documentos (F2, migración 224, docs/DOCUMENTOS.md §16): indexa lo pendiente (documentos con `estado_indice` vacío o `pendiente`, también la primera vez tras actualizar) y reintenta lo que falló, `CONOCIMIENTO_LOTE_REINDEXADO` por pasada; tras `CONOCIMIENTO_REINTENTOS_MAX` intentos, `fallido` |
+| `conocimiento-salud` | `conocimiento_salud` | diaria 04:40 | organización | Índice de documentos: fuentes «indexadas» sin fragmentos y vectores de otro modelo → pendientes; fragmentos huérfanos → fuera (lo bloqueado se retira sin borrar) |
 
 ## Límites y reintentos
 

@@ -3,8 +3,8 @@
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   background: var(--surface-3);
-  border-radius: 8px;
-  padding: 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
 }
 .bprupa-txt-1 {
   font-size: var(--text-xs);
@@ -13,7 +13,7 @@
 }
 .bprupa-box-2 {
   color: var(--danger);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .bprupa-stack-1 {
   flex: 1;
@@ -22,11 +22,8 @@
   flex-direction: column;
   gap: var(--space-5);
 }
-.bprupa-sp-1 {
-  padding: 16px;
-}
 .bprupa-box-3 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-3);
   font-size: var(--text-md);
 }
 .bprupa-txt-2 {
@@ -37,8 +34,8 @@
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
-  border-radius: 8px;
-  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-sm);
   box-sizing: border-box;
@@ -53,20 +50,20 @@
 /* <<< estilos-en-linea */
 
 /* Revision BPM 23-11-2026: diagrama de la instancia con marcas, metricas y formulario. */
-.bpm-diagrama { display: flex; flex-direction: column; gap: 6px; }
+.bpm-diagrama { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .bpm-diagrama__lienzo { height: 320px; border: 1px solid var(--surface-4); border-radius: var(--radius-md); background: var(--surface-1); }
 .bpm-diagrama__lienzo--bajo { height: 240px; }
-.bpm-diagrama__leyenda { display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--text-xs); color: var(--text-2); }
-.bpm-leyenda::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.bpm-diagrama__leyenda { display: flex; gap: var(--space-3); flex-wrap: wrap; font-size: var(--text-xs); color: var(--text-2); }
+.bpm-leyenda::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-xs); margin-right: var(--space-1); vertical-align: middle; }
 .bpm-leyenda--activo::before { background: var(--warning); }
 .bpm-leyenda--hecho::before { background: var(--success); }
 .bpm-leyenda--incidente::before { background: var(--danger); }
 .bpm-marca-hecho .djs-visual > :nth-child(1) { stroke: var(--success) !important; }
 .bpm-marca-activo .djs-visual > :nth-child(1) { stroke: var(--warning) !important; stroke-width: 3px !important; }
 .bpm-marca-incidente .djs-visual > :nth-child(1) { stroke: var(--danger) !important; stroke-width: 3px !important; }
-.bpm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.bpm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
 .bpm-vencida { color: var(--danger); font-weight: 600; }
-.bpm-acciones-instancia { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.bpm-campos { display: grid; gap: 10px; }
-.bpm-propiedades { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--surface-4); border-radius: var(--radius-md); background: var(--surface-2); }
-.bpm-fila-variable { display: grid; grid-template-columns: 2fr 1.4fr auto auto auto; gap: 8px; align-items: end; }
+.bpm-acciones-instancia { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
+.bpm-campos { display: grid; gap: var(--space-3); }
+.bpm-propiedades { display: grid; gap: var(--space-3); }
+.bpm-fila-variable { display: grid; grid-template-columns: 2fr 1.4fr auto auto auto; gap: var(--space-2); align-items: end; }

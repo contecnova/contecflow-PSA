@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { CLAVES_CUADERNO } from '../../services/api/cuaderno'
@@ -15,7 +16,7 @@ export function useSinRed(): { enLinea: boolean; pendientes: number } {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  const enLinea = useOnlineStatus()
   const [n, setN] = useState(0)
   const userId = user?.id
   const orgId = (user as { organization_id?: string | null } | null)?.organization_id
@@ -34,8 +35,9 @@ export function useSinRed(): { enLinea: boolean; pendientes: number } {
       }
       await contar()
     }
-    const alVolver = () => { setEnLinea(true); void subir() }
-    const alIrse = () => { setEnLinea(false); void contar() }
+    // El estado `enLinea` sale de useOnlineStatus; aquí solo los efectos al cambiar la red.
+    const alVolver = () => { void subir() }
+    const alIrse = () => { void contar() }
     window.addEventListener('online', alVolver)
     window.addEventListener('offline', alIrse)
     void subir()

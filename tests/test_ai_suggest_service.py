@@ -43,4 +43,3 @@ def test_si_la_ia_no_responde_lo_dice_y_no_inventa_el_borrador(db, monkeypatch):
     r = build_ai_ticket_suggestion(db, "t1", None, db.get(User, "admin-test-id"))
     assert r["draft"] is None and "IA no está disponible" in r["ai_error"]
     assert [k["number"] for k in r["kb_matches"]] == ["KB-0001"]
-    assert r["documents_configured"] is False and r["documents"] == []

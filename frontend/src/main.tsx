@@ -95,7 +95,7 @@ class ErrorBoundary extends React.Component<RootErrorBoundaryProps, RootErrorBou
             </p>
           ) : (
             import.meta.env.DEV ? (
-              <pre className="main-e5">
+              <pre className="ds-card main-e5">
                 {err?.message}{'\n\n'}{err?.stack?.split('\n').slice(0, 6).join('\n')}
               </pre>
             ) : (

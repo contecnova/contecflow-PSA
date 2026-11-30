@@ -15,11 +15,12 @@ import {
   GitBranch, BookOpen, Mic, Users, TrendingUp, Award, Network,
   Trophy, Star, UserCheck, Megaphone, CreditCard, DollarSign,
   Briefcase, HardHat, Calculator, ThumbsUp, MessageSquare, Monitor,
-  Key, Bell, Download, Zap, Eye, Brain, Bot, Settings, Search, Activity,
+  Key, Bell, Download, Zap, Eye, Brain, Bot, Settings, Activity,
   Flag, Layers, Shield, BarChart, LayoutGrid,
   Wrench, FolderOpen, ScrollText, ClipboardCheck,
-  CalendarRange, Inbox, Database, MessageSquareText, Lightbulb,
+  CalendarRange, Inbox, Database, Lightbulb,
   Laptop, UserMinus, Globe, ClipboardList, Building, Building2, FileSignature, NotebookPen, ShieldCheck,
+  MessagesSquare, Gauge,
 } from 'lucide-react'
 
 export interface NavItemConfig {
@@ -54,8 +55,8 @@ export const PATH_NAV_KEY: Record<string, string> = {
   '/sprint-planning': 'sprint_planning', '/resource-forecast': 'resource_forecast', '/resource-scheduler': 'resource_scheduler',
   '/org-chart': 'org_chart', '/milestone-billing': 'milestone_billing',
   '/rate-cards': 'rate_cards', '/service-desk': 'service_desk',
-  '/agent-dashboard': 'agent_dashboard', '/report-builder': 'report_builder',
-  '/data-explorer': 'data_explorer', '/ask-company': 'ask_company', '/lessons': 'lessons', '/predictions': 'predictions',
+  '/agent-dashboard': 'agent_dashboard', '/informes': 'report_builder',
+  '/lessons': 'lessons', '/predictions': 'predictions',
   '/data-platform': 'data_platform', '/data-governance': 'data_governance',
   '/sprint-charts': 'sprint_charts', '/cumulative-flow': 'cumulative_flow',
   '/risk-scores': 'risk_scores', '/ai-hub': 'ai_hub', '/nexus-agent': 'nexus_agent',
@@ -73,6 +74,7 @@ export const PATH_NAV_KEY: Record<string, string> = {
   '/client-portal': 'client_portal', '/contracts-ai': 'contracts_ai',
   '/notebook': 'notebook',
   '/certificaciones': 'certificaciones',
+  '/preguntar': 'preguntar', '/metricas': 'metricas', '/metricas/catalogo': 'metricas_catalogo',
 }
 
 export function getNavKeyForPath(path: string): string {
@@ -181,10 +183,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   ]},
   { id: 'analisis', label: 'Analytics & BI', groupKey: 'group_analytics', icon: <BarChart2 size={12} />, items: [
     { to: '/executive',       icon: <LayoutDashboard size={SZ} />, label: 'Executive Dashboard' },
-    { to: '/data-explorer',   icon: <Search size={SZ} />,          label: 'Data Explorer' },
-    { to: '/ask-company',     icon: <MessageSquareText size={SZ} />, label: 'Ask the company' },
+    // Motor analítico, F3 (29-11-2026): preguntar a los datos, métricas certificadas y capa semántica.
+    { to: '/preguntar',       icon: <MessagesSquare size={SZ} />,  label: 'Ask the data' },
+    { to: '/metricas',        icon: <Gauge size={SZ} />,           label: 'Metrics' },
+    { to: '/metricas/catalogo', icon: <BookOpen size={SZ} />,      label: 'Semantic layer' },
     { to: '/reports',         icon: <FileText size={SZ} />,        label: 'Reports' },
-    { to: '/report-builder',  icon: <Wrench size={SZ} />,          label: 'Report Builder' },
+    // D4 (30-11-2026): el generador único de informes sobre las métricas del motor (antes /report-builder).
+    { to: '/informes',        icon: <Wrench size={SZ} />,          label: 'Report Builder' },
     { to: '/predictions',     icon: <Brain size={SZ} />,           label: 'Predictions' },
     { to: '/alerts',          icon: <Bell size={SZ} />,            label: 'Alerts' },
     { to: '/evm',             icon: <BarChart size={SZ} />,        label: 'EVM — Earned Value' },

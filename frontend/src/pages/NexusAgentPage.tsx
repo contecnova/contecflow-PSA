@@ -16,8 +16,16 @@
  * (`POST /ai/agent/{id}/steps/{step_id}/approve|reject`). El servidor ejecuta
  * exactamente la herramienta y los argumentos guardados, con los permisos de
  * quien aprueba, y lo audita.
+ *
+ * 30-11-2026 (F4 del gestor documental): las citas que devuelven `buscar_documentos` y
+ * `preguntar_documentos` salen bajo el resultado; cada una con `enlace` lleva a su sitio
+ * (documento y página, artículo de la KB, página de la wiki, lección o página del cuaderno), y cada
+ * `[n]` del texto lleva a la cita n.
+ * F5: el servidor numera las citas en UNA serie por ejecución; aquí se juntan las de todos los pasos (también los
+ * del directo) en un solo mapa por `n`.
  */
-import React, { useState, useRef, useCallback } from 'react'
+import React, { useState, useRef, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
@@ -25,11 +33,13 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { confirmar } from '../context/ConfirmContext'
 import { aiProvidersApi, nexusAgentApi, apiStream } from '../services/api'
 import type { EjecucionDelAgente, EjecucionDelAgenteResumen, PasoDelAgente } from '../services/api/tipos-analitica'
-import { Button, Card, Checkbox, EmptyState, Pulsable, Section, Spinner, Textarea } from '../components/ui'
+import { Button, Card, Checkbox, EmptyState, Pulsable, Section, Spinner, Textarea, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import MarkdownText from '../components/ui/MarkdownText'
 import { FilaDeMensaje } from '../components/chat'
+import { CitaConEnlace } from '../components/documentos/comun'
+import type { Cita } from '../services/api/documentosGestor'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import {
@@ -129,9 +139,9 @@ function StepBadge({ step, ejecucionId, onDecidido }: { step: PasoDeAgente; ejec
           <div className="nexus-etiqueta">{t('nexusagent.aprobacion_argumentos')}</div>
           <pre className="nexus-paso__datos u-mono">{JSON.stringify(step.input ?? {}, null, 2)}</pre>
           <div className="nexus-paso__acciones">
-            <Button size="sm" icon={<Check size={14} />} loading={decidir.isPending && decidir.variables === true}
+            <Button size="sm" icon={<Check />} loading={decidir.isPending && decidir.variables === true}
               disabled={decidir.isPending} onClick={aprobar}>{t('nexusagent.aprobacion_aprobar')}</Button>
-            <Button size="sm" variant="secondary" icon={<X size={14} />} loading={decidir.isPending && decidir.variables === false}
+            <Button size="sm" variant="secondary" icon={<X />} loading={decidir.isPending && decidir.variables === false}
               disabled={decidir.isPending} onClick={() => decidir.mutate(false)}>{t('nexusagent.aprobacion_rechazar')}</Button>
           </div>
         </div>
@@ -158,6 +168,34 @@ function StepBadge({ step, ejecucionId, onDecidido }: { step: PasoDeAgente; ejec
       </div>
     </div>
   )
+}
+
+type CitaDeNexus = Partial<Cita> & { n: number }
+const HERRAMIENTAS_DE_DOCUMENTOS = new Set(['buscar_documentos', 'preguntar_documentos'])
+
+/** Las citas de los pasos de documentos (`citas` de preguntar, `resultados` de buscar) de TODA la ejecución en un
+ *  solo mapa por número. F5: el servidor numera en una sola serie por ejecución (el mismo fragmento repite número),
+ *  así que `[n]` del texto final es la cita n venga del paso que venga; si un paso trae más datos de la misma
+ *  cita (extracto, enlace…), se completan. Acepta varias listas de pasos (los del resultado y los del directo). */
+function citasDeLosPasos(...listas: (PasoDeAgente[] | undefined)[]): CitaDeNexus[] {
+  const porNumero = new Map<number, CitaDeNexus>()
+  for (const p of listas.flatMap(l => l ?? [])) {
+    if (!p.tool || !HERRAMIENTAS_DE_DOCUMENTOS.has(p.tool)) continue
+    let salida: unknown = p.output
+    if (typeof salida === 'string') { try { salida = JSON.parse(salida) } catch { continue } }
+    const o = (salida && typeof salida === 'object' ? salida : {}) as { citas?: unknown; resultados?: unknown }
+    const lista = Array.isArray(o.citas) ? o.citas : Array.isArray(o.resultados) ? o.resultados : []
+    for (const c of lista as CitaDeNexus[]) {
+      if (!c || typeof c.n !== 'number') continue
+      const previa = porNumero.get(c.n)
+      if (!previa) { porNumero.set(c.n, c); continue }
+      // Completa lo que faltaba sin pisar lo que ya había.
+      const completa: Record<string, unknown> = { ...previa }
+      for (const [k, v] of Object.entries(c)) if ((completa[k] === undefined || completa[k] === null || completa[k] === '') && v != null) completa[k] = v
+      porNumero.set(c.n, completa as CitaDeNexus)
+    }
+  }
+  return [...porNumero.values()].sort((a, b) => a.n - b.n)
 }
 
 /** Quita la marca de markdown para la vista previa de una línea. */
@@ -189,6 +227,7 @@ function FilaDeHistorial({ ejecucion: e, seleccionada, onAbrir }: { ejecucion: E
 
 export default function ContecflowAgentPage() {
   const t = useAppT()
+  const navegar = useNavigate()
   const isNarrow = useMediaQuery('(max-width: 900px)')
   const toast = useToast()
   const [instruction, setInstruction] = useState('')
@@ -203,6 +242,14 @@ export default function ContecflowAgentPage() {
   const [isStreaming, setIsStreaming] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  // Citas de los documentos (F4): `[n]` del texto lleva a la cita n de la lista.
+  // F5: una sola serie por ejecución; con el flujo, también los pasos que llegaron en directo.
+  const citas = useMemo(() => citasDeLosPasos(result?.steps, liveSteps), [result?.steps, liveSteps])
+  const irACita = (n: number) => {
+    const el = document.getElementById(`nexus-cita-${n}`)
+    el?.scrollIntoView?.({ block: 'nearest' })
+    el?.querySelector<HTMLElement>('button')?.focus()
+  }
 
   const { data: providers = [] } = useQuery({
     queryKey: ['ai-providers'],
@@ -343,7 +390,7 @@ export default function ContecflowAgentPage() {
   return (
     <PageShell>
       <PageHeader
-        icon={<Bot size={18} />}
+        icon={<Bot />}
         title={t('nav.nexus_agent')}
         subtitle={t('nexusagent.subtitulo')}
         showListExport={false}
@@ -374,7 +421,7 @@ export default function ContecflowAgentPage() {
                   <Checkbox className="nexus-check" checked={!!streaming} onChange={setStreaming} label={t('nexusagent.streaming')} />
                   <Checkbox className="nexus-check" checked={!!permitirEscritura} onChange={setPermitirEscritura} label={t('nexusagent.permitir_escritura')} />
                 </div>
-                <Button icon={<Play size={14} />} onClick={execute} disabled={!instruction.trim()} loading={isRunning}>
+                <Button icon={<Play />} onClick={execute} disabled={!instruction.trim()} loading={isRunning}>
                   {isRunning ? t('nexusagent.ejecutando') : t('nexusagent.ejecutar')}
                 </Button>
               </div>
@@ -388,9 +435,9 @@ export default function ContecflowAgentPage() {
                   <span>{t('nexusagent.en_tiempo_real')}</span>
                 </div>
                 {liveSteps.length === 0 && !liveText && (
-                  <div className="nexus-pista">{t('nexusagent.analizando_instruccion')}</div>
+                  <Cargando compacto texto={t('nexusagent.analizando_instruccion')} />
                 )}
-                {liveText && <div className="nexus-texto-vivo">{liveText}</div>}
+                {liveText && <div className="ds-card ds-card--compacto nexus-texto-vivo">{liveText}</div>}
                 {liveSteps.map((s, i) => <StepBadge key={i} step={s} />)}
               </Card>
             )}
@@ -424,7 +471,20 @@ export default function ContecflowAgentPage() {
                   )}
                   <FilaDeMensaje autor="Nexus Agent" fecha={null} esBot
                     textos={{ mensajeDe: t('chat.message_from', { author: 'Nexus Agent' }) }}
-                    cuerpo={<div className="nexus-resultado"><MarkdownText text={result.result ?? ''} /></div>} />
+                    cuerpo={(
+                      <div className="nexus-resultado u-stack-8">
+                        <MarkdownText text={result.result ?? ''} citas={citas.length ? {
+                          citas: new Set(citas.map(c => c.n)),
+                          onCita: irACita,
+                          etiqueta: n => t('documentos.ir_a_cita', { n }),
+                        } : undefined} />
+                        {citas.length > 0 && (
+                          <div className="u-stack-6" role="list" aria-label={t('documentos.citas')}>
+                            {citas.map(c => <CitaConEnlace key={c.n} id={`nexus-cita-${c.n}`} cita={c} onIr={enlace => navegar(enlace)} />)}
+                          </div>
+                        )}
+                      </div>
+                    )} />
                   {(result.steps?.length ?? 0) > 0 && (
                     <div className="nexus-pasos">
                       <div className="nexus-etiqueta">{t('nexusagent.pasos_ejecutados', { n: result.steps?.length ?? 0 })}</div>
@@ -459,7 +519,7 @@ export default function ContecflowAgentPage() {
               <Section title={<span className="nexus-titulo"><History size={16} aria-hidden />{t('nexusagent.historial_de_ejecuciones')}
                 {history.length > 0 && <StatusBadge kind="neutral" caps={false}>{history.length}</StatusBadge>}</span>}>
                 {history.length === 0 ? (
-                  <EmptyState icon={<Zap size={28} />} title={t('nexusagent.sin_ejecuciones_recientes')} description={t('nexusagent.historial_vacio_ayuda')} />
+                  <EmptyState icon={<Zap />} title={t('nexusagent.sin_ejecuciones_recientes')} description={t('nexusagent.historial_vacio_ayuda')} />
                 ) : (
                   <div role="list" className="nexus-historial">
                     {history.map(e => (

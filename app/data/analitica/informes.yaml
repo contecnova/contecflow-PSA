@@ -1,0 +1,225 @@
+# Informes de sistema del generador único de informes (24-11-2026, cierre de F5; docs/MOTOR_ANALITICO.md §15.1).
+#
+# Un informe es una lista de BLOQUES; cada bloque es una métrica del catálogo único
+# (`analitica_metricas`) con su consulta (dimensiones, periodo relativo, grano, límite). Se ejecuta
+# siempre por el camino gobernado del motor (`servicio.consultar_metrica`): alcance, capacidad de la
+# métrica, certificación, auditoría y recibo. No hay SQL ni entidades sueltas aquí.
+#
+# Sustituye a los cuatro constructores que había: los 15 presets de `bi_report_builder_v2`, los 3 de
+# `bi_intelligence`, los 12 informes de sistema del catálogo de facturación y el constructor de
+# entidades (`report_builder`). Las claves son los ids de siempre (las entregas programadas que
+# apuntaban a un preset siguen valiendo); los presets que repetían otro quedan como `alias`.
+#
+# Campos del bloque: `metrica` (clave del catálogo), `dimensiones` (lista), `periodo`
+# (sin_periodo | mes_en_curso | ultimos_3_meses | ultimos_12_meses | proximas_12_semanas),
+# `grano` (day|week|month|quarter|year), `limite` (0 = el máximo de la empresa).
+# Subir `version` cuando cambie algo.
+version: 2
+
+informes:
+  - clave: exec_kpi_summary
+    categoria: direccion
+    grafico: kpi_card
+    nombre: {es: "Resumen de indicadores de dirección", en: "Executive KPI summary", zh: "管理层关键指标摘要"}
+    descripcion: {es: "Proyectos activos, horas del mes, % facturable, pipeline ponderado, tickets abiertos, margen medio, oportunidades abiertas y proyectos en riesgo alto.", en: "Active projects, hours this month, billable %, weighted pipeline, open tickets, average margin, open opportunities and high-risk projects.", zh: "进行中项目、本月工时、可计费比例、加权管道、未关闭工单、平均利润率、未结商机和高风险项目。"}
+    bloques:
+      - {metrica: proyectos_activos}
+      - {metrica: horas_imputadas, periodo: mes_en_curso}
+      - {metrica: porcentaje_facturable, periodo: mes_en_curso}
+      - {metrica: pipeline_ponderado}
+      - {metrica: tickets_abiertos}
+      # F5b (30-11-2026): la narrativa vuelve a hablar de margen, oportunidades y riesgo (§17.5).
+      - {metrica: margen_medio_proyectos}
+      - {metrica: oportunidades_abiertas}
+      - {metrica: proyectos_riesgo_alto}
+
+  - clave: finance_revenue_by_client
+    alias: [exec_top_clients]
+    categoria: finanzas
+    grafico: bar_chart
+    nombre: {es: "Ingresos por cliente", en: "Revenue by client", zh: "按客户统计收入"}
+    descripcion: {es: "Ingresos agrupados por cliente en los últimos 12 meses.", en: "Revenue grouped by client over the last 12 months.", zh: "过去12个月按客户汇总的收入。"}
+    bloques:
+      - {metrica: revenue_by_client, periodo: ultimos_12_meses}
+
+  - clave: finance_margin_evolution
+    categoria: finanzas
+    grafico: line_chart
+    nombre: {es: "Evolución del margen", en: "Margin evolution", zh: "毛利趋势"}
+    descripcion: {es: "Margen bruto mes a mes en los últimos 12 meses.", en: "Gross margin month by month over the last 12 months.", zh: "过去12个月的每月毛利。"}
+    bloques:
+      - {metrica: margin_evolution, periodo: ultimos_12_meses}
+
+  - clave: finance_margin_watch
+    alias: [margin_by_project]
+    categoria: finanzas
+    grafico: bar_chart
+    nombre: {es: "Margen por proyecto", en: "Margin by project", zh: "项目毛利"}
+    descripcion: {es: "Ingresos, costes y margen de cada proyecto.", en: "Revenue, cost and margin of each project.", zh: "各项目的收入、成本和毛利。"}
+    bloques:
+      - {metrica: margen_por_proyecto, periodo: ultimos_12_meses}
+
+  - clave: finance_budget_vs_actual
+    categoria: finanzas
+    grafico: bar_chart
+    nombre: {es: "Presupuesto frente a real", en: "Budget vs actual", zh: "预算与实际对比"}
+    descripcion: {es: "Coste real frente a presupuesto por proyecto.", en: "Actual cost against budget by project.", zh: "按项目对比实际成本与预算。"}
+    bloques:
+      - {metrica: cost_vs_budget}
+
+  - clave: wip_report
+    categoria: finanzas
+    grafico: table
+    nombre: {es: "Trabajo en curso", en: "Work in progress", zh: "在制工作"}
+    descripcion: {es: "Consumo del presupuesto de los proyectos activos.", en: "Budget consumption of active projects.", zh: "进行中项目的预算消耗。"}
+    bloques:
+      - {metrica: budget_consumption}
+
+  - clave: aged_wip
+    categoria: finanzas
+    grafico: table
+    nombre: {es: "Importe vencido sin cobrar", en: "Overdue amount", zh: "逾期未收金额"}
+    descripcion: {es: "Facturas vencidas pendientes de cobro (equivalente más cercano del antiguo «WIP aging»).", en: "Overdue invoices pending collection (closest equivalent of the former WIP aging).", zh: "待收的逾期发票（原在制账龄报表的最接近等价项）。"}
+    bloques:
+      - {metrica: invoice_overdue_amount}
+
+  - clave: expense_by_project
+    categoria: finanzas
+    grafico: bar_chart
+    nombre: {es: "Gastos por proyecto", en: "Expenses by project", zh: "按项目统计费用"}
+    descripcion: {es: "Gastos por proyecto en los últimos 12 meses.", en: "Expenses by project over the last 12 months.", zh: "过去12个月按项目统计的费用。"}
+    bloques:
+      - {metrica: expenses_by_project, periodo: ultimos_12_meses}
+
+  - clave: pipeline_health
+    categoria: comercial
+    grafico: bar_chart
+    nombre: {es: "Pipeline por etapa", en: "Pipeline by stage", zh: "按阶段统计销售管道"}
+    descripcion: {es: "Oportunidades por etapa con su importe.", en: "Opportunities by stage with their amount.", zh: "按阶段统计的商机及金额。"}
+    bloques:
+      - {metrica: pipeline_by_stage}
+
+  - clave: delivery_schedule_health
+    alias: [project_health_dashboard]
+    categoria: entrega
+    grafico: bar_chart
+    nombre: {es: "Salud de la cartera", en: "Portfolio health", zh: "项目组合健康度"}
+    descripcion: {es: "Proyectos por estado y riesgos por nivel.", en: "Projects by status and risks by level.", zh: "按状态统计项目及按级别统计风险。"}
+    bloques:
+      - {metrica: projects_by_status}
+      - {metrica: risks_by_level}
+
+  - clave: exec_risk_radar
+    categoria: entrega
+    grafico: bar_chart
+    nombre: {es: "Riesgos por nivel", en: "Risks by level", zh: "按级别统计风险"}
+    descripcion: {es: "Riesgos abiertos por nivel.", en: "Open risks by level.", zh: "按级别统计的未关闭风险。"}
+    bloques:
+      - {metrica: risks_by_level}
+
+  - clave: delivery_milestone_tracker
+    categoria: entrega
+    grafico: line_chart
+    nombre: {es: "Hitos a tiempo", en: "Milestones on time", zh: "按时完成的里程碑"}
+    descripcion: {es: "Porcentaje de hitos cumplidos en plazo.", en: "Share of milestones met on time.", zh: "按时完成的里程碑比例。"}
+    bloques:
+      - {metrica: milestones_on_time_rate, periodo: ultimos_12_meses}
+
+  - clave: ops_delivery_mix
+    categoria: operaciones
+    grafico: bar_chart
+    nombre: {es: "Proyectos por tipo", en: "Projects by type", zh: "按类型统计项目"}
+    descripcion: {es: "Distribución de los proyectos por tipo.", en: "Distribution of projects by type.", zh: "项目按类型的分布。"}
+    bloques:
+      - {metrica: projects_by_type}
+
+  - clave: ops_task_completion_rate
+    categoria: operaciones
+    grafico: bar_chart
+    nombre: {es: "Tareas por proyecto", en: "Tasks by project", zh: "按项目统计任务"}
+    descripcion: {es: "Tareas por proyecto.", en: "Tasks by project.", zh: "按项目统计的任务。"}
+    bloques:
+      - {metrica: tasks_by_project}
+
+  - clave: resources_utilization_team
+    categoria: recursos
+    grafico: bar_chart
+    nombre: {es: "Carga del equipo", en: "Team load", zh: "团队负荷"}
+    descripcion: {es: "Carga por persona en el periodo.", en: "Load per person in the period.", zh: "期间内每人的负荷。"}
+    bloques:
+      - {metrica: load_by_person, periodo: mes_en_curso}
+
+  - clave: utilization_by_person
+    categoria: recursos
+    grafico: bar_chart
+    nombre: {es: "Horas por persona", en: "Hours by person", zh: "按人员统计工时"}
+    descripcion: {es: "Horas imputadas por persona en el mes.", en: "Hours logged per person this month.", zh: "本月每人记录的工时。"}
+    bloques:
+      - {metrica: hours_by_person, periodo: mes_en_curso}
+
+  - clave: timesheet_hours_trend
+    categoria: recursos
+    grafico: line_chart
+    nombre: {es: "Horas por mes", en: "Hours by month", zh: "按月统计工时"}
+    descripcion: {es: "Evolución de las horas imputadas por mes.", en: "Logged hours by month.", zh: "每月记录工时的变化。"}
+    bloques:
+      - {metrica: hours_by_month, periodo: ultimos_12_meses}
+
+  - clave: resources_capacity_forecast
+    alias: [capacity_forecast_12w]
+    categoria: recursos
+    grafico: area_chart
+    nombre: {es: "Carga prevista por semana", en: "Expected load by week", zh: "按周预计负荷"}
+    descripcion: {es: "Carga por semana en las próximas 12 semanas.", en: "Load by week over the next 12 weeks.", zh: "未来12周的每周负荷。"}
+    bloques:
+      - {metrica: load_by_week, periodo: proximas_12_semanas}
+
+  - clave: service_capacity_view
+    categoria: recursos
+    grafico: table
+    nombre: {es: "Capacidad del equipo y tickets", en: "Team capacity and tickets", zh: "团队产能与工单"}
+    descripcion: {es: "Carga por persona y tickets por agente.", en: "Load per person and tickets per agent.", zh: "每人负荷及每位坐席的工单。"}
+    bloques:
+      - {metrica: load_by_person, periodo: mes_en_curso}
+      - {metrica: tickets_by_agent, periodo: mes_en_curso}
+
+  - clave: resource_skills_matrix
+    categoria: recursos
+    grafico: table
+    nombre: {es: "Certificaciones por persona", en: "Certifications by person", zh: "按人员统计认证"}
+    descripcion: {es: "Certificaciones de cada persona del equipo (equivalente de la antigua matriz de skills).", en: "Certifications of each team member (equivalent of the former skills matrix).", zh: "团队每位成员的认证（原技能矩阵的等价项）。"}
+    bloques:
+      - {metrica: certifications_by_user}
+
+  - clave: hr_team_performance
+    categoria: personas
+    grafico: bar_chart
+    nombre: {es: "Evaluaciones por persona", en: "Performance by person", zh: "按人员统计绩效"}
+    descripcion: {es: "Puntuación de las evaluaciones por persona (datos personales).", en: "Review scores by person (personal data).", zh: "按人员统计的评估得分（个人数据）。"}
+    bloques:
+      - {metrica: performance_scores_by_person}
+
+  - clave: sd_ticket_volume_by_type
+    categoria: service_desk
+    grafico: bar_chart
+    nombre: {es: "Tickets por tipo", en: "Tickets by type", zh: "按类型统计工单"}
+    descripcion: {es: "Tickets por tipo en el periodo.", en: "Tickets by type in the period.", zh: "期间内按类型统计的工单。"}
+    bloques:
+      - {metrica: tickets_by_type, periodo: ultimos_3_meses}
+
+  - clave: sd_sla_compliance
+    alias: [sla_compliance]
+    categoria: service_desk
+    grafico: bar_chart
+    nombre: {es: "Cumplimiento del SLA", en: "SLA compliance", zh: "SLA 达成率"}
+    descripcion: {es: "Cumplimiento del SLA de los tickets.", en: "Ticket SLA compliance.", zh: "工单的 SLA 达成情况。"}
+    bloques:
+      - {metrica: ticket_sla_compliance, periodo: ultimos_3_meses}
+
+  - clave: ticket_volume_trend
+    categoria: service_desk
+    grafico: line_chart
+    nombre: {es: "Volumen de tickets", en: "Ticket volume", zh: "工单量"}
+    descripcion: {es: "Tickets creados y resueltos por periodo.", en: "Tickets created and resolved by period.", zh: "按期间统计的新建与已解决工单。"}
+    bloques:
+      - {metrica: ticket_volume_trend, periodo: ultimos_3_meses}

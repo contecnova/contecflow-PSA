@@ -25,7 +25,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
   background: var(--surface-2);
   cursor: pointer;
   min-width: 0;
@@ -37,13 +37,13 @@
 .trad-admin__check input,
 .trad-admin__casilla input {
   accent-color: var(--accent);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   flex-shrink: 0;
 }
 .trad-admin__check > span {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .trad-admin__check-titulo {
@@ -88,12 +88,9 @@
 }
 .trad-admin__resultado {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--surface-4);
-  background: var(--surface-2);
 }
 .trad-admin__resultado--ok {
   border-color: var(--success-border);
@@ -117,7 +114,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   font-size: var(--text-sm);
 }
 .trad-admin__fila-idioma {
@@ -140,7 +137,7 @@
 .trad-admin__fila {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: start;
 }
 .trad-admin__fila > .ds-field {

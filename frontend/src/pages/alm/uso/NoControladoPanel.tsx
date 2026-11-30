@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Coins, PackagePlus, PackageSearch, RefreshCw, RotateCcw, X } from 'lucide-react'
-import { Button, DataTable, EmptyState, KpiCard, Modal, Spinner, Tabs, Select, Input } from '../../../components/ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Spinner, Tabs, Select, Input, StatusBadge } from '../../../components/ui'
 import type { ColumnaDeTabla } from '../../../components/ui'
 import { pedirTexto } from '../../../context/ConfirmContext'
 import { useToast } from '../../../context/ToastContext'
@@ -40,12 +40,12 @@ function Alta({ c, onClose }: { c: CandidatoNoControlado; onClose: () => void })
           <Input label={t('alm_uso.puestos')} type="number" min={0} value={p.total_seats} onChange={e => setP({ ...p, total_seats: e.target.value })} />
           <Input label={t('alm_uso.coste_anual')} type="number" min={0} step="0.01" value={p.annual_cost} onChange={e => setP({ ...p, annual_cost: e.target.value })} />
         </div>
-        <div className="u-row-end almu-acciones">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<PackagePlus size={14} />} loading={alta.isPending} disabled={!p.name.trim()} onClick={() => alta.mutate()}>
+          <Button icon={<PackagePlus />} loading={alta.isPending} disabled={!p.name.trim()} onClick={() => alta.mutate()}>
             {t('alm_uso.dar_de_alta')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -68,7 +68,7 @@ export default function NoControladoPanel() {
     { key: 'nombre', label: t('alm_uso.nombre') },
     { key: 'origenes', label: t('alm_uso.visto_en'), sortable: false, render: (_v, c) => (
       <div className="almu-chips">{Object.keys(c.origenes).map(o => (
-        <span key={o} className="almu-chip">{o === 'gasto' ? t('alm_uso.origen_gasto') : nombreDeFuente(t, o)}</span>
+        <StatusBadge key={o} caps={false}>{o === 'gasto' ? t('alm_uso.origen_gasto') : nombreDeFuente(t, o)}</StatusBadge>
       ))}</div>
     ) },
     { key: 'usuarios', label: t('alm_uso.personas') },
@@ -78,15 +78,15 @@ export default function NoControladoPanel() {
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, c) => (
       <div className="almu-acciones">
         {c.estado === 'nuevo' && <>
-          <Button size="xs" icon={<PackagePlus size={12} />} onClick={() => setAlta(c)}>{t('alm_uso.dar_de_alta')}</Button>
-          <Button size="xs" variant="ghost" icon={<X size={12} />} onClick={async () => {
+          <Button size="sm" icon={<PackagePlus />} onClick={() => setAlta(c)}>{t('alm_uso.dar_de_alta')}</Button>
+          <Button size="sm" variant="ghost" icon={<X />} onClick={async () => {
             const motivo = await pedirTexto({ title: t('alm_uso.descartar'), message: t('alm_uso.descartar_candidato_msg'),
               label: t('alm_uso.motivo_col'), multiline: true })
             if (motivo !== null) accion.mutate(() => almUsoApi.descartar(c.id, motivo))
           }}>{t('alm_uso.descartar')}</Button>
         </>}
         {c.estado === 'descartado' && (
-          <Button size="xs" variant="ghost" icon={<RotateCcw size={12} />} onClick={() => accion.mutate(() => almUsoApi.reabrir(c.id))}>
+          <Button size="sm" variant="ghost" icon={<RotateCcw />} onClick={() => accion.mutate(() => almUsoApi.reabrir(c.id))}>
             {t('alm_uso.reabrir')}
           </Button>
         )}
@@ -98,19 +98,19 @@ export default function NoControladoPanel() {
       <p className="u-text2-sm">{t('alm_uso.no_controlado_intro')}</p>
       {data && estado === 'nuevo' && (
         <div className="ds-grid-stats almu-kpis">
-          <KpiCard icon={<PackageSearch size={16} />} label={t('alm_uso.kpi_candidatos')} value={data.items.length} warning={data.items.length > 0}
+          <KpiCard icon={<PackageSearch />} label={t('alm_uso.kpi_candidatos')} value={data.items.length} warning={data.items.length > 0}
             sub={t('alm_uso.minimo_apariciones', { n: data.minimo })} />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_gasto_no_controlado')} value={fmtCurrency(data.importe_total, data.moneda)} />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_gasto_no_controlado')} value={fmtCurrency(data.importe_total, data.moneda)} />
         </div>
       )}
       <div className="u-row-between almu-barra">
         <Tabs size="sm" ariaLabel={t('alm_uso.filtro_aria')} active={estado} onChange={setEstado}
           items={['nuevo', 'dado_de_alta', 'descartado'].map(e => ({ id: e, label: etiquetaCodigo(t, 'alm_uso.candidato', e) }))} />
-        <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={detectar.isPending}
+        <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={detectar.isPending}
           onClick={() => detectar.mutate()}>{t('alm_uso.analizar_gastos')}</Button>
       </div>
       {isLoading ? <Spinner /> : (data?.items.length ?? 0) === 0
-        ? <EmptyState svgIcon={<PackageSearch size={28} aria-hidden="true" />} title={t('alm_uso.sin_candidatos')}
+        ? <EmptyState svgIcon={<PackageSearch aria-hidden="true" />} title={t('alm_uso.sin_candidatos')}
             description={t('alm_uso.sin_candidatos_desc')} />
         : <DataTable columns={columnas} data={data?.items ?? []} />}
       {alta && <Alta c={alta} onClose={() => setAlta(null)} />}

@@ -14,7 +14,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { AlertTriangle, FileSignature, History, KeyRound, Laptop, PackagePlus, Send, Undo2, Wrench } from 'lucide-react'
 import { almIntegracionApi } from '../services/api/almIntegracion'
 import type { MiEquipo, MiLicencia, Peticion, Devolucion, HistorialPropio, ActaResumen } from '../services/api/almIntegracion'
-import { Button, DataTable, EmptyState, KpiCard, Modal, Page, Select, Spinner, Tabs, useErroresDeCampo, Textarea } from '../components/ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, useErroresDeCampo, Textarea } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
 import { fmtDate } from '../utils/helpers'
@@ -37,18 +37,18 @@ export default function MisEquiposPage() {
   return (
     <Page icon={<Laptop size={18} />} title={t('nav.my_equipment')} subtitle={t('almint.mio_sub')}
       actions={<div className="almint-acciones">
-        {opciones.data?.puede_pedir_licencia && <Button variant="secondary" icon={<KeyRound size={14} />}
+        {opciones.data?.puede_pedir_licencia && <Button variant="secondary" icon={<KeyRound />}
           onClick={() => setAccion({ tipo: 'pedir', que: 'licencia' })}>{t('almint.pedir_licencia')}</Button>}
-        {opciones.data?.puede_pedir_equipo && <Button icon={<PackagePlus size={14} />}
+        {opciones.data?.puede_pedir_equipo && <Button icon={<PackagePlus />}
           onClick={() => setAccion({ tipo: 'pedir', que: 'equipo' })}>{t('almint.pedir_equipo')}</Button>}
       </div>}>
-      {q.isLoading ? <Spinner /> : q.isError ? <EmptyState icon={<AlertTriangle size={28} />} title={mensajeDeError(t, q.error)} /> : d && <>
+      {q.isLoading ? <Spinner /> : q.isError ? <EmptyState icon={<AlertTriangle />} title={mensajeDeError(t, q.error)} /> : d && <>
         <div className="ds-grid-stats">
-          <KpiCard icon={<Laptop size={16} />} label={t('almint.kpi_equipos')} value={d.equipos.length}
+          <KpiCard icon={<Laptop />} label={t('almint.kpi_equipos')} value={d.equipos.length}
             sub={d.equipos.some(e => e.overdue) ? t('almint.kpi_prestamo_vencido') : undefined} danger={d.equipos.some(e => e.overdue)} />
-          <KpiCard icon={<KeyRound size={16} />} label={t('almint.kpi_licencias')} value={d.licencias.length} />
-          <KpiCard icon={<FileSignature size={16} />} label={t('almint.kpi_actas')} value={d.actas_pendientes.length} warning={d.actas_pendientes.length > 0} />
-          <KpiCard icon={<Send size={16} />} label={t('almint.kpi_peticiones')} value={abiertas} />
+          <KpiCard icon={<KeyRound />} label={t('almint.kpi_licencias')} value={d.licencias.length} />
+          <KpiCard icon={<FileSignature />} label={t('almint.kpi_actas')} value={d.actas_pendientes.length} warning={d.actas_pendientes.length > 0} />
+          <KpiCard icon={<Send />} label={t('almint.kpi_peticiones')} value={abiertas} />
         </div>
         <Tabs active={tab} onChange={setTab} ariaLabel={t('almint.mio_titulo')} items={[
           { id: 'equipos', label: t('almint.tab_equipos'), count: d.equipos.length, icon: <Laptop size={14} /> },
@@ -76,11 +76,11 @@ export default function MisEquiposPage() {
 
 function Equipos({ filas, onAccion }: { filas: MiEquipo[]; onAccion: (a: Accion) => void }) {
   const t = useAppT()
-  if (!filas.length) return <EmptyState icon={<Laptop size={28} />} title={t('almint.sin_equipos')} description={t('almint.sin_equipos_desc')} />
+  if (!filas.length) return <EmptyState icon={<Laptop />} title={t('almint.sin_equipos')} description={t('almint.sin_equipos_desc')} />
   return (
     <div className="almint-lista">
       {filas.map(e => (
-        <div key={e.assignment_id} className="ds-card almint-ficha">
+        <div key={e.assignment_id} className="ds-card ds-card--compacto almint-ficha">
           <div className="almint-ficha-cab">
             <div className="almint-ficha-titulo">
               <strong>{e.name}</strong>
@@ -101,9 +101,9 @@ function Equipos({ filas, onAccion }: { filas: MiEquipo[]; onAccion: (a: Accion)
           </dl>
           {e.averias_abiertas.length > 0 && <p className="almint-aviso">{t('almint.averias_abiertas', { n: e.averias_abiertas.length, tickets: e.averias_abiertas.map(a => a.number).join(', ') })}</p>}
           <div className="almint-acciones">
-            {e.acta_entrega?.status === 'pending_signature' && <Button size="sm" icon={<FileSignature size={14} />} onClick={() => onAccion({ tipo: 'acta', id: e.acta_entrega!.id })}>{t('almint.firmar_entrega')}</Button>}
-            <Button size="sm" variant="secondary" icon={<Wrench size={14} />} onClick={() => onAccion({ tipo: 'averia', equipo: e })}>{t('almint.comunicar_averia')}</Button>
-            {!e.devolucion && <Button size="sm" variant="ghost" icon={<Undo2 size={14} />} onClick={() => onAccion({ tipo: 'devolver', equipo: e })}>{t('almint.devolver')}</Button>}
+            {e.acta_entrega?.status === 'pending_signature' && <Button size="sm" icon={<FileSignature />} onClick={() => onAccion({ tipo: 'acta', id: e.acta_entrega!.id })}>{t('almint.firmar_entrega')}</Button>}
+            <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => onAccion({ tipo: 'averia', equipo: e })}>{t('almint.comunicar_averia')}</Button>
+            {!e.devolucion && <Button size="sm" variant="ghost" icon={<Undo2 />} onClick={() => onAccion({ tipo: 'devolver', equipo: e })}>{t('almint.devolver')}</Button>}
           </div>
         </div>
       ))}
@@ -120,7 +120,7 @@ function Licencias({ filas, onAccion }: { filas: MiLicencia[]; onAccion: (a: Acc
     { key: 'valid_from', label: t('almint.desde'), render: (_v, f) => fmtDate(f.valid_from) },
     { key: 'valid_to', label: t('almint.hasta'), render: (_v, f) => fmtDate(f.valid_to) },
     { key: 'acciones', label: '', sortable: false, render: (_v, f) => f.status === 'active'
-      ? <Button size="xs" variant="ghost" onClick={() => onAccion({ tipo: 'dejar', licencia: f })}>{t('almint.ya_no_la_necesito')}</Button> : null },
+      ? <Button size="sm" variant="ghost" onClick={() => onAccion({ tipo: 'dejar', licencia: f })}>{t('almint.ya_no_la_necesito')}</Button> : null },
   ]} />
 }
 
@@ -130,7 +130,7 @@ function Actas({ filas, onAccion }: { filas: ActaResumen[]; onAccion: (a: Accion
     { key: 'kind', label: t('almint.col_acta'), render: (_v, f) => etiqueta(t, 'tipo_acta', f.kind) },
     { key: 'asset_name', label: t('almint.col_equipo') },
     { key: 'created_at', label: t('almint.col_fecha'), render: (_v, f) => fmtDate(f.created_at) },
-    { key: 'acciones', label: '', sortable: false, render: (_v, f) => <Button size="xs" icon={<FileSignature size={12} />} onClick={() => onAccion({ tipo: 'acta', id: f.id })}>{t('almint.ver_y_firmar')}</Button> },
+    { key: 'acciones', label: '', sortable: false, render: (_v, f) => <Button size="sm" icon={<FileSignature />} onClick={() => onAccion({ tipo: 'acta', id: f.id })}>{t('almint.ver_y_firmar')}</Button> },
   ]} />
 }
 
@@ -138,10 +138,10 @@ function Actas({ filas, onAccion }: { filas: ActaResumen[]; onAccion: (a: Accion
 function Peticiones({ filas, onAccion, licencia, equipo }: { filas: Peticion[]; onAccion: (a: Accion) => void; licencia: boolean; equipo: boolean }) {
   const t = useAppT()
   if (filas.length === 0) {
-    return <EmptyState icon={<Send size={28} />} title={t('almint.sin_peticiones')} description={t('almint.sin_peticiones_ayuda')}
+    return <EmptyState icon={<Send />} title={t('almint.sin_peticiones')} description={t('almint.sin_peticiones_ayuda')}
       action={<div className="almint-acciones">
-        {licencia && <Button variant="secondary" icon={<KeyRound size={14} />} onClick={() => onAccion({ tipo: 'pedir', que: 'licencia' })}>{t('almint.pedir_licencia')}</Button>}
-        {equipo && <Button icon={<PackagePlus size={14} />} onClick={() => onAccion({ tipo: 'pedir', que: 'equipo' })}>{t('almint.pedir_equipo')}</Button>}
+        {licencia && <Button variant="secondary" icon={<KeyRound />} onClick={() => onAccion({ tipo: 'pedir', que: 'licencia' })}>{t('almint.pedir_licencia')}</Button>}
+        {equipo && <Button icon={<PackagePlus />} onClick={() => onAccion({ tipo: 'pedir', que: 'equipo' })}>{t('almint.pedir_equipo')}</Button>}
       </div>} />
   }
   return <DataTable<Peticion> data={filas} emptyIcon={<Send size={28} />} emptyTitle={t('almint.sin_peticiones')} columns={[
@@ -206,10 +206,10 @@ function PedirModal({ que, onClose }: { que: 'licencia' | 'equipo'; onClose: () 
           <DateInput label={t('almint.prestamo_hasta')} value={f.hasta} onChange={e => setF({ ...f, hasta: e.target.value })} />{msgB('hasta')}
           <span className="almint-tenue">{t('almint.prestamo_hasta_ayuda')}</span></div>}
         <div className="almint-campo"><Textarea label={t('almint.motivo')} rows={3} value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />{msgB('motivo')}</div>
-        <div className="almint-acciones almint-acciones--fin">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Send size={14} />} disabled={!listo} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.enviar_peticion')}</Button>
-        </div>
+          <Button icon={<Send />} disabled={!listo} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.enviar_peticion')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -234,10 +234,10 @@ function AveriaModal({ equipo, onClose }: { equipo: MiEquipo; onClose: () => voi
         <Textarea label={t('almint.que_le_pasa')} rows={4} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
         <Select label={t('almint.urgencia_label')} value={urgencia} onChange={e => setUrgencia(e.target.value)}
           options={URGENCIAS.map(u => ({ value: u, label: etiqueta(t, 'urgencia', u) }))} />
-        <div className="almint-acciones almint-acciones--fin">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Wrench size={14} />} disabled={!descripcion.trim() || !urgencia} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.abrir_ticket')}</Button>
-        </div>
+          <Button icon={<Wrench />} disabled={!descripcion.trim() || !urgencia} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.abrir_ticket')}</Button>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -264,10 +264,10 @@ function MotivoModal({ accion, onClose }: { accion: Extract<Accion, { tipo: 'dev
       <div className="almint-form">
         <p className="almint-tenue">{devolver ? t('almint.devolver_explicacion') : t('almint.dejar_explicacion')}</p>
         <Textarea label={t('almint.motivo')} rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} />
-        <div className="almint-acciones almint-acciones--fin">
+        <PieDeModal>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant={devolver ? 'primary' : 'danger'} loading={m.isPending} onClick={() => m.mutate()}>{devolver ? t('almint.devolver') : t('almint.liberar')}</Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -295,11 +295,11 @@ function ActaModal({ id, onClose }: { id: string; onClose: () => void }) {
           {a.observations && <p>{a.observations}</p>}
           {a.pdf_url && <a className="almint-enlace" href={sanitizeUrl(a.pdf_url)} target="_blank" rel="noreferrer">{t('almint.ver_pdf')}</a>}
           {a.esign_provider && a.esign_provider !== 'manual' && a.status === 'pending_signature' && <p className="almint-tenue">{t('almint.firma_externa')}</p>}
-          <div className="almint-acciones almint-acciones--fin">
+          <PieDeModal>
             <Button variant="ghost" onClick={onClose}>{t('common.close')}</Button>
             {a.status === 'pending_signature' && (!a.esign_provider || a.esign_provider === 'manual') &&
-              <Button icon={<FileSignature size={14} />} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.firmar')}</Button>}
-          </div>
+              <Button icon={<FileSignature />} loading={m.isPending} onClick={() => m.mutate()}>{t('almint.firmar')}</Button>}
+          </PieDeModal>
         </div>
       )}
     </Modal>

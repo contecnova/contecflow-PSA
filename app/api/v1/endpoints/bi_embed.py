@@ -60,8 +60,22 @@ def revoke_embed_token(
 ):
     enforce_abac(db, current_user, "bi_embed_token", jti, action="delete")
     org_id = str(current_user.organization_id or "global")
-    svc.revoke_embed_token(db, org_id, jti)
+    # 29-11-2026 (multitenant §6.5): un jti que no es de la empresa da 404 (antes, 200 sin efecto).
+    if not svc.revoke_embed_token(db, org_id, jti, current_user):
+        from app.core.codigos_de_error import error_http
+        raise error_http(404, "no_encontrado", que="token")
     return {"revoked": True, "jti": jti}
+
+
+@router.get("/tokens", summary="Tokens de embebido de la empresa (vigentes o todos)")
+def list_embed_tokens(
+    incluir_inactivos: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _rol: User = Depends(requiere_capacidad("bi.administrar")),
+):
+    org_id = str(current_user.organization_id or "global")
+    return {"items": svc.list_embed_tokens(db, org_id, incluir_inactivos)}
 
 
 # ── SSO exchange ──────────────────────────────────────────────────────────────

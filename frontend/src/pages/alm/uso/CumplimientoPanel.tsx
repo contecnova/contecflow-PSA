@@ -59,24 +59,24 @@ export default function CumplimientoPanel() {
       <p className="u-text2-sm">{t('alm_uso.cumplimiento_intro')}</p>
       {k && (
         <div className="ds-grid-stats almu-kpis">
-          <KpiCard icon={<AlertOctagon size={16} />} label={t('alm_uso.posicion_estado.deficit')} value={k.deficit} danger={k.deficit > 0}
+          <KpiCard icon={<AlertOctagon />} label={t('alm_uso.posicion_estado.deficit')} value={k.deficit} danger={k.deficit > 0}
             sub={t('alm_uso.kpi_deficit_sub')} />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_exposicion')} value={fmtCurrency(k.exposicion, moneda)} danger={k.exposicion > 0} />
-          <KpiCard icon={<PiggyBank size={16} />} label={t('alm_uso.posicion_estado.excedente')} value={k.excedente} warning={k.excedente > 0} />
-          <KpiCard icon={<Coins size={16} />} label={t('alm_uso.kpi_coste_ocioso')} value={fmtCurrency(k.coste_ocioso, moneda)} />
-          <KpiCard icon={<CheckCircle2 size={16} />} label={t('alm_uso.posicion_estado.conforme')} value={k.conforme} accent />
-          <KpiCard icon={<ShieldAlert size={16} />} label={t('alm_uso.kpi_incidencias')} value={k.con_incidencias} warning={k.con_incidencias > 0} />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_exposicion')} value={fmtCurrency(k.exposicion, moneda)} danger={k.exposicion > 0} />
+          <KpiCard icon={<PiggyBank />} label={t('alm_uso.posicion_estado.excedente')} value={k.excedente} warning={k.excedente > 0} />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_coste_ocioso')} value={fmtCurrency(k.coste_ocioso, moneda)} />
+          <KpiCard icon={<CheckCircle2 />} label={t('alm_uso.posicion_estado.conforme')} value={k.conforme} accent />
+          <KpiCard icon={<ShieldAlert />} label={t('alm_uso.kpi_incidencias')} value={k.con_incidencias} warning={k.con_incidencias > 0} />
         </div>
       )}
       <div className="almu-barra almu-export">
         <Buscador label={t('alm_uso.filtrar_producto')} value={producto} onChange={setProducto} placeholder={t('alm_uso.filtrar_producto_ph')} />
-        <Button size="sm" variant="secondary" icon={<Download size={14} />} loading={exportando === 'csv'}
+        <Button size="sm" variant="secondary" icon={<Download />} loading={exportando === 'csv'}
           onClick={() => exportar('csv')}>{t('alm_uso.exportar_csv')}</Button>
-        <Button size="sm" variant="secondary" icon={<FileSpreadsheet size={14} />} loading={exportando === 'xlsx'}
+        <Button size="sm" variant="secondary" icon={<FileSpreadsheet />} loading={exportando === 'xlsx'}
           onClick={() => exportar('xlsx')}>{t('alm_uso.exportar_xlsx')}</Button>
       </div>
       {(data?.items.length ?? 0) === 0
-        ? <EmptyState svgIcon={<ShieldAlert size={28} aria-hidden="true" />} title={t('alm_uso.sin_licencias')}
+        ? <EmptyState svgIcon={<ShieldAlert aria-hidden="true" />} title={t('alm_uso.sin_licencias')}
             description={t('alm_uso.sin_licencias_desc')} />
         : <DataTable columns={columnas} data={data?.items ?? []} />}
     </div>

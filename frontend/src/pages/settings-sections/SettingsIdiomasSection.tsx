@@ -6,11 +6,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { APP_LANGUAGES, AVAILABLE_LANGUAGES, loadLanguage, getAllKeys, es } from '../../i18n/appTranslations.ts'
 import { PORTAL_TRANSLATIONS, PORTAL_LANGUAGES, getPortalKeys } from '../../i18n/portalTranslations'
-import { extractErr } from '../../utils/helpers'
+import { downloadBlob, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { portalClientsApi, settingsApi } from '../../services/api'
 import type { PortalDictionary } from '../../i18n/portalTranslations'
-import { Buscador, Button, Pulsable, Select, Tabs, Input } from '../../components/ui'
+import { Buscador, Button, Pulsable, Select, Tabs, Input, Cargando } from '../../components/ui'
 import { Check, Download, Globe, Languages, MonitorSmartphone, Save } from 'lucide-react'
 
 /** Textos por módulo y clave: `{módulo: {clave: texto}}`. */
@@ -48,9 +48,7 @@ type ClaveDeTraduccion = { module: string; key: string; full_key: string; base_e
 const TEXTOS_PORTAL = PORTAL_TRANSLATIONS as Record<string, PortalDictionary>
 
 function descargarJSON(nombre: string, datos: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }))
-  const a = document.createElement('a'); a.href = url; a.download = nombre; a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }), nombre)
 }
 
 export function IdiomasSection() {
@@ -177,7 +175,7 @@ export function IdiomasSection() {
   }
 
 
-  if (loadingAppLang) return <div>{t('settingsadvanced.cargando_traducciones')}</div>
+  if (loadingAppLang) return <Cargando texto={t('settingsadvanced.cargando_traducciones')} />
 
   return (
     <div className="u-stack-20">
@@ -193,7 +191,7 @@ export function IdiomasSection() {
       />
 
       {activeTab === 'operator' && (
-        <div className="seadse-card">
+        <div className="ds-card ds-card--plano">
           <div className="seadse-box-1">
             <div className="seadse-box-2">{t('settingsadvanced.idioma_del_operador_back_office')}</div>
             <div className="u-text2-sm">
@@ -249,7 +247,7 @@ export function IdiomasSection() {
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.exportar_json')}</div>
-              <Button variant="secondary" icon={<Download size={14} />} onClick={exportJSON}>
+              <Button variant="secondary" icon={<Download />} onClick={exportJSON}>
                 {t('settingsadvanced.exportar_json_2')}
               </Button>
             </div>
@@ -289,7 +287,7 @@ export function IdiomasSection() {
               {t('settingsadvanced.claves_de_total', { n: filteredKeys.length, total: allKeys.length })}{hasUnsaved && <> · <span className="u-warning">{t('settingsadvanced.cambios_sin_guardar')}</span></>}
             </div>
             <div className="u-row-8">
-              <Button icon={<Save size={14} />} onClick={() => saveAppTrans()} disabled={!hasUnsaved}>
+              <Button icon={<Save />} onClick={() => saveAppTrans()} disabled={!hasUnsaved}>
                 {t('settingsadvanced.guardar_traduccion')}
               </Button>
             </div>
@@ -347,7 +345,7 @@ export function IdiomasSection() {
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.exportar_json')}</div>
-              <Button variant="secondary" icon={<Download size={14} />} onClick={exportPortalJSON}>
+              <Button variant="secondary" icon={<Download />} onClick={exportPortalJSON}>
                 {t('settingsadvanced.exportar_json_2')}
               </Button>
             </div>
@@ -387,7 +385,7 @@ export function IdiomasSection() {
               {hasUnsaved && <span className="seadse-box-12">{t('settingsadvanced.cambios_sin_guardar')}</span>}
             </div>
             <div className="u-row-8">
-              <Button icon={<Save size={14} />} loading={savingPortal} onClick={() => {
+              <Button icon={<Save />} loading={savingPortal} onClick={() => {
                 // Solo lo editado: el servidor lo fusiona por clave (vacío = quitar).
                 const cambios: Record<string, Record<string, string>> = {}
                 for (const [key, langs] of Object.entries(portalEdits)) {

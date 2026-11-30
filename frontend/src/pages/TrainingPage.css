@@ -1,9 +1,9 @@
 /* Formación y certificaciones. Solo tokens del tema. */
-.trn-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.trn-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
 
 .trn-alert {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 14px;
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
 }
 .trn-alert--danger { background: var(--danger-bg); border: 1px solid var(--danger-border); }
@@ -12,7 +12,7 @@
 .trn-alert--danger .trn-alert__icon { color: var(--danger); }
 .trn-alert--warning .trn-alert__icon { color: var(--warning); }
 .trn-alert__text { flex: 1; min-width: 0; }
-.trn-alert__who { font-size: var(--text-sm); color: var(--text-2); margin-left: 8px; }
+.trn-alert__who { font-size: var(--text-sm); color: var(--text-2); margin-left: var(--space-2); }
 .trn-alert__state { font-size: var(--text-sm); font-weight: 700; }
 .trn-alert--danger .trn-alert__state { color: var(--danger); }
 .trn-alert--warning .trn-alert__state { color: var(--warning); }
@@ -20,12 +20,12 @@
 .trn-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--space-3); }
 .trn-course { display: flex; flex-direction: column; gap: var(--space-2); }
 .trn-course__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); }
-.trn-course__provider { font-size: var(--text-xs); color: var(--text-2); margin-top: 2px; }
+.trn-course__provider { font-size: var(--text-xs); color: var(--text-2); margin-top: var(--space-0-5); }
 .trn-course__desc { font-size: var(--text-sm); color: var(--text-2); line-height: 1.4; }
-.trn-course__actions { display: flex; gap: 4px; flex-shrink: 0; }
+.trn-course__actions { display: flex; gap: var(--space-1); flex-shrink: 0; }
 .trn-course__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.trn-meta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--text-2); }
-.trn-link { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--accent); white-space: nowrap; }
+.trn-meta { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-2); }
+.trn-link { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--accent); white-space: nowrap; }
 .trn-enrolled { font-size: var(--text-xs); color: var(--text-3); margin-left: auto; }
 
 .trn-score { font-size: var(--text-sm); color: var(--text-3); }
@@ -33,8 +33,11 @@
 .trn-score--low { color: var(--warning); }
 
 .trn-cert {
-  display: flex; align-items: center; gap: 12px; padding: 12px 16px; flex-wrap: wrap;
-  background: var(--surface-2); border-radius: var(--radius-md); border: 1px solid var(--surface-4);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 .trn-cert--expired { border-color: var(--danger-border); }
 .trn-cert--soon { border-color: var(--warning-border); }
@@ -43,9 +46,9 @@
   display: flex; align-items: center; justify-content: center;
   background: var(--accent-muted); color: var(--accent);
 }
-.trn-cert__issuer { font-size: var(--text-xs); color: var(--text-2); margin-left: 8px; }
-.trn-cert__id { margin-left: 8px; font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
-.trn-ml8 { margin-left: 8px; }
+.trn-cert__issuer { font-size: var(--text-xs); color: var(--text-2); margin-left: var(--space-2); }
+.trn-cert__id { margin-left: var(--space-2); font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
+.trn-ml8 { margin-left: var(--space-2); }
 .trn-cert__expiry { text-align: right; flex-shrink: 0; }
 .trn-cert__state { font-size: var(--text-sm); font-weight: 700; color: var(--success); }
 .trn-cert--expired .trn-cert__state { color: var(--danger); }

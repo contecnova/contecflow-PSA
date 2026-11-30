@@ -160,7 +160,7 @@ function ShortcutsModal({ onClose, text, puedeIr }: { onClose: () => void; text:
       >
         <div className="modal-header">
           <span className="modal-title">
-            <Keyboard size={15} className="layout-sx1" />
+            <Keyboard size={16} className="layout-sx1" />
             {text.keyboard_shortcuts}
           </span>
           <IconButton className="modal-close" onClick={onClose} ariaLabel={text.close}><X size={14} /></IconButton>
@@ -345,12 +345,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
               const itemLabel = getNavLabel(item.to || '', item.label, t)
               return (
               <NavLink key={item.to} to={item.to || '#'} onClick={() => setHoverOpen(false)} onKeyDown={alTeclado} onBlur={alSalirElFoco}
-                style={({ isActive }) => ({
-                  display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 'var(--radius-sm)',
-                  textDecoration: 'none', fontSize: "var(--text-sm-h)", fontWeight: 500,
-                  color: isActive ? 'var(--accent)' : 'var(--text-2)',
-                  background: isActive ? 'var(--accent-muted)' : 'transparent',
-                })}
+                className={({ isActive }) => `nav-hover-item${isActive ? ' nav-hover-item--activo' : ''}`}
               >
                 <span className="layo-row-3">{item.icon}</span>
                 <span>{itemLabel}</span>
@@ -390,7 +385,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
           {!open && realVisible.length > 0 && (
             <span className="layo-box-6">{realVisible.length}</span>
           )}
-          <ChevronRight size={10} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
+          <ChevronRight size={12} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
         </IconButton>
         {lista}
       </div>
@@ -412,7 +407,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
         {!open && <span className="layo-box-6">{realVisible.length}</span>}
         <IconButton ariaLabel={traducir(open ? 'menu_personal.plegar' : 'menu_personal.desplegar', { nombre: groupLabel })}
           aria-expanded={open} aria-controls={`nav-group-${group.id}`} className="nav-cat__flecha" onClick={onToggle}>
-          <ChevronRight size={10} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
+          <ChevronRight size={12} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
         </IconButton>
       </div>
       {lista}
@@ -577,7 +572,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           <Plus size={16} />
         </IconButton>
         <Pulsable className={`layo-row-18 layout-sx3 layout-e13 ${aiOpen ? 'layout-m14' : 'layout-m15'}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen} style={{ '--layout-border': `1px solid ${aiOpen ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--surface-4)'}` } as CSSProperties}>
-          <Brain size={13} />
+          <Brain size={14} />
           <span className="app-topbar-texto">{text.ai_short}</span>
         </Pulsable>
         {/* I25: Voice command modal — accesible desde cualquier página */}
@@ -602,14 +597,14 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         {user && puedeAbrir('/calendar', puede) && (
           <NavLink to="/calendar" title={traducir('layoutshell.abrir_calendario')} aria-label={traducir('layoutshell.abrir_calendario')}
             className={({ isActive }) => `layo-row-19 layout-sx3 layout-e13 ${isActive ? 'layout-m14' : 'layout-m15'}`}>
-            <Calendar size={13} aria-hidden />
+            <Calendar size={14} aria-hidden />
           </NavLink>
         )}
         {/* «Mi cuaderno» (migración 202): notas rápidas desde cualquier pantalla. */}
         {user && puede('cuaderno.usar') && (
           <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: conmutador del cuaderno en el cromo de la barra superior */ className={`layo-row-19 layout-sx3 layout-e13 ${notebookOpen ? 'layout-m14' : 'layout-m15'}`} onClick={onNotebookToggle}
             title={traducir('layoutshell.abrir_cuaderno')} aria-label={traducir('layoutshell.abrir_cuaderno')} aria-pressed={notebookOpen}>
-            <NotebookPen size={13} aria-hidden />
+            <NotebookPen size={14} aria-hidden />
           </Pulsable>
         )}
         {activeTimer && !activeTimer.paused_at && (
@@ -653,7 +648,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
               onMouseEnter={e => e.currentTarget.style.color = 'var(--danger)'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
             >
-              <LogOut size={13} />
+              <LogOut size={14} />
             </IconButton>
           </div>
         )}
@@ -901,7 +896,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
               <EditorDeMenu grupos={navGroups} valor={menuPersonal.efectivo} onChange={menuPersonal.guardar} idBase="menu-personal" />
               <div className="nav-personalizar__pie">
                 <span>{t(menuPersonal.personalizado ? 'menu_personal.estado_propio' : 'menu_personal.estado_rol')}</span>
-                <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} disabled={!menuPersonal.personalizado}
+                <Button size="sm" variant="ghost" icon={<RotateCcw />} disabled={!menuPersonal.personalizado}
                   onClick={menuPersonal.restablecer}>{t('menu_personal.restablecer')}</Button>
               </div>
             </div>
@@ -965,7 +960,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
               onMouseEnter={e => e.currentTarget.style.color = 'var(--text-2)'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
             >
-              <Keyboard size={11} />
+              <Keyboard size={12} />
               <span>{text.shortcuts}</span>
               <span className="kbd layo-txt-2">?</span>
             </IconButton>
@@ -975,7 +970,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
             aria-pressed={personalizando && !collapsed} className="layo-row-16 nav-personalizar__abrir"
             onClick={() => { if (collapsed) { setCollapsed(false); setPersonalizando(true) } else setPersonalizando(p => !p) }}
           >
-            <SlidersHorizontal size={11} />
+            <SlidersHorizontal size={12} />
             {!collapsed && <span>{t('menu_personal.personalizar')}</span>}
           </IconButton>
         </div>

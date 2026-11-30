@@ -8,13 +8,12 @@ import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { leccionesApi } from '../../services/api'
 import type { Leccion } from '../../services/api'
-import { Button, Modal, Spinner, UserSelect, Select, Input } from '../ui'
+import { Button, Modal, Spinner, UserSelect, Select, Input, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import FormularioDeLeccion, { TablaDeHechos } from './FormularioDeLeccion'
-import DocumentosDeFicha from '../conectores/DocumentosDeFicha'
 import DateInput from '../ui/DateInput'
 import './FichaDeLeccion.css'
 
@@ -58,7 +57,7 @@ export default function FichaDeLeccion({ id, onClose }: { id: string; onClose: (
 
             <section>
               <h4 className="fidele-titulo">{t('lec.acciones')}</h4>
-              {(l.acciones ?? []).length === 0 && <p className="fidele-texto3">{t('lec.sin_acciones')}</p>}
+              {(l.acciones ?? []).length === 0 && <EmptyState compacto title={t('lec.sin_acciones')} />}
               {(l.acciones ?? []).map(a => (
                 <div key={a.id} className="fidele-row-1">
                   <span className={`fidele-box-2 ${a.estado === 'hecha' ? 'ficha-de-leccion-m2' : 'ficha-de-leccion-m3'}`}>{a.descripcion}</span>
@@ -78,9 +77,6 @@ export default function FichaDeLeccion({ id, onClose }: { id: string; onClose: (
                 </form>
               )}
             </section>
-
-            {/* 23-11-2026: documentos de contecmind de la lección (solo si el conector está configurado). */}
-            <section><DocumentosDeFicha ficha="lesson" id={l.id} /></section>
 
             <div className="fidele-row-2">
               {l.puedo_editar && <Button variant="secondary" onClick={() => setEditando(true)}>{t('lec.editar')}</Button>}

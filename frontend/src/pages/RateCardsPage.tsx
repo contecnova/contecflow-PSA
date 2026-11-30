@@ -22,7 +22,7 @@ import type { TablaDeTarifas, TarifaAplicaA, TarifaEntrada } from '../services/a
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Tag, Plus, ArrowLeft, Copy, Pencil, Trash2, Check, Coins, Table2 } from 'lucide-react'
-import { Button, Card, EmptyState, Input, Modal, Select, Spinner, Checkbox, TablaSimple, useErroresDeCampo, IconButton } from '../components/ui'
+import { Button, Card, EmptyState, Input, Modal, PieDeModal, Select, Checkbox, TablaSimple, useErroresDeCampo, IconButton, Cargando, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { z } from 'zod'
@@ -129,7 +129,7 @@ function EntryForm({ tableId, entry, onClose }: { tableId: string | number; entr
   }
 
   return (
-    <Modal open title={isEdit ? t('tarifas_ui.editar_tarifa') : t('tarifas_ui.nueva_tarifa')} onClose={onClose} width={520}>
+    <Modal open title={isEdit ? t('tarifas_ui.editar_tarifa') : t('tarifas_ui.nueva_tarifa')} onClose={onClose}>
       <div className="u-stack-16">
         <div className="rc-grid">
           <div className="u-col-full">
@@ -151,21 +151,20 @@ function EntryForm({ tableId, entry, onClose }: { tableId: string | number; entr
         </div>
 
         {Number(form.billing_rate) > 0 && Number(form.cost_rate) > 0 && (
-          <div className="rc-aviso-margen">
-            <Coins size={14} aria-hidden />
+          <Aviso tono="exito" icono={<Coins size={14} aria-hidden />}>
             <span>
               {t('tarifas_ui.margen')} <strong>{Math.round((1 - Number(form.cost_rate) / Number(form.billing_rate)) * 100)}%</strong>
               {Number(form.escalation_pct) > 0 && t('tarifas_ui.tarifa_en_un_ano', { importe: fmtMoneda(Math.round(Number(form.billing_rate) * (1 + Number(form.escalation_pct)/100))) })}
             </span>
-          </div>
+          </Aviso>
         )}
 
-        <div className="rc-acciones">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={isEdit ? <Check size={14} /> : <Plus size={14} />} onClick={save} loading={isPending} disabled={!form.label}>
+          <Button icon={isEdit ? <Check /> : <Plus />} onClick={save} loading={isPending} disabled={!form.label}>
             {isEdit ? t('tarifas_ui.guardar') : t('tarifas_ui.anadir')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -201,12 +200,12 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const volver = <Button variant="secondary" icon={<ArrowLeft size={14} />} onClick={onBack}>{t('tarifas_ui.volver')}</Button>
+  const volver = <Button variant="secondary" icon={<ArrowLeft />} onClick={onBack}>{t('tarifas_ui.volver')}</Button>
 
   if (isLoading || !table) return (
     <PageShell>
-      <PageHeader icon={<Tag size={18} />} title={t('nav.rate_cards')} actions={volver} showListExport={false} />
-      {isLoading && <div className="rc-cargando"><Spinner /></div>}
+      <PageHeader icon={<Tag />} title={t('nav.rate_cards')} actions={volver} showListExport={false} />
+      {isLoading && <Cargando />}
     </PageShell>
   )
 
@@ -228,15 +227,15 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
   return (
     <PageShell>
       <PageHeader
-        icon={<Tag size={18} />}
+        icon={<Tag />}
         title={table.name}
         subtitle={table.description || etiquetaAmbito(t, table.applies_to)}
         showListExport={false}
         actions={
           <div className="u-wrap-8">
             {volver}
-            <Button variant="secondary" icon={<Copy size={14} />} onClick={() => setShowDupe(true)}>{t('ratecards.duplicar_con_escalado')}</Button>
-            <Button icon={<Plus size={14} />} onClick={() => setShowEntry(true)}>{t('ratecards.nueva_tarifa')}</Button>
+            <Button variant="secondary" icon={<Copy />} onClick={() => setShowDupe(true)}>{t('ratecards.duplicar_con_escalado')}</Button>
+            <Button icon={<Plus />} onClick={() => setShowEntry(true)}>{t('ratecards.nueva_tarifa')}</Button>
           </div>
         }
       />
@@ -249,7 +248,7 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
         </div>
 
         {entries.length === 0 ? (
-          <EmptyState icon={<Coins size={28} />} title={t('ratecards.sin_tarifas')} description={t('tarifas_ui.sin_tarifas_desc')}
+          <EmptyState icon={<Coins />} title={t('ratecards.sin_tarifas')} description={t('tarifas_ui.sin_tarifas_desc')}
             ctaLabel={t('ratecards.nueva_tarifa')} onCta={() => setShowEntry(true)} />
         ) : (
           <Card className="rc-tabla-card">
@@ -288,8 +287,8 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
                       <td className="rc-td rc-td--suave">{vigencia(e)}</td>
                       <td className="rc-td">
                         <div className="ui-acciones">
-                          <IconButton variante="caja" ariaLabel={t('common.edit')} title={t('common.edit')} onClick={() => setEditEntry(e)}><Pencil size={14} aria-hidden /></IconButton>
-                          <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} title={t('common.delete')} onClick={() => { openConfirmGlobal({ message: t('tarifas_ui.eliminar_tarifa_confirm', { nombre: e.label }), onConfirm: () => deleteEntry(e.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+                          <IconButton variante="caja" ariaLabel={t('common.edit')} title={t('common.edit')} onClick={() => setEditEntry(e)}><Pencil aria-hidden /></IconButton>
+                          <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} title={t('common.delete')} onClick={() => { openConfirmGlobal({ message: t('tarifas_ui.eliminar_tarifa_confirm', { nombre: e.label }), onConfirm: () => deleteEntry(e.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
                         </div>
                       </td>
                     </tr>
@@ -307,14 +306,14 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
       )}
 
       {showDupe && (
-        <Modal open title={t('ratecards.duplicar_tabla_con_escalado')} onClose={() => setShowDupe(false)} width={420}>
+        <Modal open title={t('ratecards.duplicar_tabla_con_escalado')} onClose={() => setShowDupe(false)} size="sm">
           <div className="u-stack-16">
             <Input label={t('tarifas_ui.escalado_anual_pct')} type="number" value={dupeEsc} onChange={e => setDupeEsc(+e.target.value)}
               hint={t('ratecards.copia_con_incremento', { nombre: table.name })} />
-            <div className="rc-acciones">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowDupe(false)}>{t('common.cancel')}</Button>
-              <Button icon={<Copy size={14} />} onClick={() => duplicate()} loading={duping}>{t('tarifas_ui.duplicar_pct', { n: dupeEsc })}</Button>
-            </div>
+              <Button icon={<Copy />} onClick={() => duplicate()} loading={duping}>{t('tarifas_ui.duplicar_pct', { n: dupeEsc })}</Button>
+            </PieDeModal>
           </div>
         </Modal>
       )}
@@ -377,13 +376,13 @@ export default function RateCardsPage() {
 
   return (
     <PageShell>
-      <PageHeader icon={<Tag size={18} />} title={t('nav.rate_cards')} subtitle={t('rate_cards.subtitle')}
-        actions={<Button icon={<Plus size={14} />} onClick={() => setShowCreate(true)}>{t('ratecards.nueva_tabla_de_tarifas')}</Button>} />
+      <PageHeader icon={<Tag />} title={t('nav.rate_cards')} subtitle={t('rate_cards.subtitle')}
+        actions={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('ratecards.nueva_tabla_de_tarifas')}</Button>} />
 
       {isLoading ? (
-        <div className="rc-cargando"><Spinner /></div>
+        <Cargando />
       ) : tables.length === 0 ? (
-        <EmptyState icon={<Table2 size={28} />} title={t('ratecards.sin_tablas_de_tarifas')} description={t('tarifas_ui.sin_tablas_desc')}
+        <EmptyState icon={<Table2 />} title={t('ratecards.sin_tablas_de_tarifas')} description={t('tarifas_ui.sin_tablas_desc')}
           ctaLabel={t('ratecards.nueva_tabla_de_tarifas')} onCta={() => setShowCreate(true)} />
       ) : (
         <div className="ds-grid-cards">
@@ -403,12 +402,12 @@ export default function RateCardsPage() {
               {tabla.description && <div className="rc-tarjeta__desc">{tabla.description}</div>}
               <div className="rc-tarjeta__pie">
                 <span className="rc-tarjeta__dato">
-                  <Coins size={13} aria-hidden />
+                  <Coins size={14} aria-hidden />
                   {tabla.entry_count === 1 ? t('tarifas_ui.una_tarifa') : t('tarifas_ui.n_tarifas', { n: tabla.entry_count || 0 })}
                 </span>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('tarifas_ui.eliminar_tabla')} title={t('tarifas_ui.eliminar_tabla')} onClick={e => { e.stopPropagation(); openConfirmGlobal({message: t('tarifas_ui.eliminar_tabla_confirm', { nombre: tabla.name }), onConfirm: () => del(tabla.id),danger:true}) }}
                   onKeyDown={e => e.stopPropagation()}>
-                  <Trash2 size={14} aria-hidden />
+                  <Trash2 aria-hidden />
                 </IconButton>
               </div>
             </div>
@@ -417,7 +416,7 @@ export default function RateCardsPage() {
       )}
 
       {showCreate && (
-        <Modal open title={t('ratecards.nueva_tabla_de_tarifas_2')} onClose={() => setShowCreate(false)} width={480}>
+        <Modal open title={t('ratecards.nueva_tabla_de_tarifas_2')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">
             <Input label={t('tarifas_ui.nombre_req')} value={form.name} onChange={e => setForm(f=>({...f,name:e.target.value}))} placeholder={t('ratecards.nombre_de_la_tabla')} />
             <Input label={t('ratecards.descripcion')} value={form.description} onChange={e => setForm(f=>({...f,description:e.target.value}))} placeholder={t('tarifas_ui.descripcion_opcional')} />
@@ -427,10 +426,10 @@ export default function RateCardsPage() {
               { value: 'client', label: t('ratecards.por_cliente') },
             ]} />
             <Checkbox className="rc-check" checked={!!form.is_default} onChange={v => setForm(f=>({...f,is_default:v}))} label={t('ratecards.tabla_por_defecto_se_usa_cuando_no')} />
-            <div className="rc-acciones">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('common.cancel')}</Button>
-              <Button icon={<Plus size={14} />} onClick={createTable} loading={isPending} disabled={!form.name}>{t('tarifas_ui.crear_tabla')}</Button>
-            </div>
+              <Button icon={<Plus />} onClick={createTable} loading={isPending} disabled={!form.name}>{t('tarifas_ui.crear_tabla')}</Button>
+            </PieDeModal>
           </div>
         </Modal>
       )}

@@ -5,8 +5,6 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-import os
-from datetime import datetime, timezone
 from typing import Any, Optional
 from sqlalchemy.orm import Session
 from app.services.analytics_service import METRIC_CACHE_TTL
@@ -53,18 +51,31 @@ def update_governance_rules(
     return merged
 
 
-def governance_overview(db: Session, *, organization_id: Optional[str]) -> dict[str, Any]:
-    try:
-        from app.services.olap.etl import DUCKDB_PATH
-    except Exception:
-        logger.warning("Error importando DUCKDB_PATH desde olap.etl", exc_info=True)
-        DUCKDB_PATH = ""
+def _estado_del_almacen(db: Session, organization_id: Optional[str]) -> dict[str, Any]:
+    """Frescura del almacén DuckDB DE LA EMPRESA (motor analítico, D1).
 
-    duckdb_exists = bool(DUCKDB_PATH and os.path.exists(DUCKDB_PATH))
-    staleness_hours: Optional[float] = None
-    if duckdb_exists:
-        mtime = datetime.fromtimestamp(os.path.getmtime(DUCKDB_PATH), tz=timezone.utc)
-        staleness_hours = round((datetime.now(timezone.utc) - mtime).total_seconds() / 3600.0, 2)
+    F4 del motor analítico (29-11-2026): antes miraba la fecha del fichero OLAP compartido
+    entre empresas, ya retirado. Con el almacén apagado, las consultas van en directo a
+    PostgreSQL: disponible y sin desfase.
+    """
+    vacio = {"path": None, "available": False, "staleness_hours": None, "almacen_activo": False}
+    if not organization_id:
+        return vacio
+    try:
+        from app.services.analitica.motor.almacen import estado_empresa
+        estado = estado_empresa(db, organization_id)
+    except Exception:  # noqa: BLE001  el resumen de gobierno no se cae por el almacén
+        logger.warning("gobierno de BI: no se pudo leer el almacén de la empresa", exc_info=True)
+        return vacio
+    if not estado.get("activo"):
+        return {**vacio, "available": True, "staleness_hours": 0.0, "en_directo": True}
+    antiguedades = [e["antiguedad_min"] for e in estado.get("entidades") or [] if e.get("antiguedad_min") is not None]
+    return {"path": None, "available": bool(estado.get("fichero")), "almacen_activo": True,
+            "staleness_hours": round(max(antiguedades) / 60.0, 2) if antiguedades else None}
+
+
+def governance_overview(db: Session, *, organization_id: Optional[str]) -> dict[str, Any]:
+    almacen = _estado_del_almacen(db, organization_id)
 
     report_stats = summarize_scheduled_reports(db)
     active_scheduled_reports = int(report_stats.get("active", 0))
@@ -83,11 +94,7 @@ def governance_overview(db: Session, *, organization_id: Optional[str]) -> dict[
 
     return {
         "timestamp": _iso_now(),
-        "olap": {
-            "path": DUCKDB_PATH,
-            "available": duckdb_exists,
-            "staleness_hours": staleness_hours,
-        },
+        "olap": almacen,
         "scheduled_reports": {
             "active": active_scheduled_reports,
             "error": error_scheduled_reports,
@@ -110,7 +117,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
         findings.append({
             "code": "OLAP_UNAVAILABLE",
             "severity": "critical",
-            "message": "DuckDB OLAP no disponible",
+            "message": "Almacén analítico de la empresa no disponible (las consultas van a PostgreSQL)",
         })
     else:
         staleness_hours = olap_info.get("staleness_hours")
@@ -119,7 +126,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
             findings.append({
                 "code": "OLAP_STALE",
                 "severity": "warning",
-                "message": f"OLAP stale ({staleness_hours}h > {max_staleness}h)",
+                "message": f"Almacén analítico desfasado ({staleness_hours}h > {max_staleness}h)",
             })
 
     reports = overview["scheduled_reports"]

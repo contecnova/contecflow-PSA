@@ -23,7 +23,7 @@ import { changeRolloutApi } from '../../services/api'
 import type { FaseDeDespliegue, PlanDeDespliegue, SimulacionDeDespliegue } from '../../services/api/tipos-cambios'
 import { useAppT } from '../../i18n/AppLangContext'
 import { GitBranch, ChevronRight, CheckCircle, AlertTriangle, RotateCcw, Play, Plus, Search, Check, X } from 'lucide-react'
-import { Card, Button, Pulsable, Select, Spinner, EmptyState, StatusBadge, Input } from '../ui'
+import { Card, Button, Pulsable, Select, EmptyState, StatusBadge, Input, Cargando } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { pedirTexto } from '../../context/ConfirmContext'
@@ -226,7 +226,7 @@ export default function ChangeRolloutPanel() {
           <GitBranch size={18} className="changero-sx2" aria-hidden />
           <h2 className="chropa-box-1">{t('changerollout.titulo')}</h2>
         </div>
-        <Button onClick={() => setShowCreate(v => !v)} variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X size={14} /> : <Plus size={14} />}>
+        <Button onClick={() => setShowCreate(v => !v)} variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />}>
           {showCreate ? t('common.close') : t('changerollout.nuevo_plan')}
         </Button>
       </div>
@@ -236,7 +236,7 @@ export default function ChangeRolloutPanel() {
       </div>
 
       {showCreate && (
-        <div className="chropa-box-8">
+        <div className="ds-card ds-card--compacto chropa-box-8">
           <div className="chropa-fieldlabel">{t('changerollout.nuevo_plan_titulo')}</div>
           <div className="chropa-grid-1">
             <Input aria-label={t('changerollout.id_cambio')} type="text" placeholder={t('changerollout.id_cambio')} value={form.change_request_id} onChange={e => setForm(f => ({ ...f, change_request_id: e.target.value }))} className="chropa-col-full" />
@@ -275,11 +275,11 @@ export default function ChangeRolloutPanel() {
         <div>
           <div className="chropa-fieldlabel">{t('changerollout.planes')}</div>
           {!changeRequestFilter.trim() ? (
-            <EmptyState icon={<Search size={28} />} title={t('changerollout.filtra_por_change_request_id')} description={t('changerollout.indica_el_id_del_change_request_para')} />
+            <EmptyState icon={<Search />} title={t('changerollout.filtra_por_change_request_id')} description={t('changerollout.indica_el_id_del_change_request_para')} />
           ) : isLoading ? (
-            <div className="chropa-row-3"><Spinner /></div>
+            <Cargando compacto />
           ) : !plans.length ? (
-            <EmptyState icon={<GitBranch size={28} />} title={t('changerollout.sin_planes')} description={t('changerollout.sin_planes_desc')} action={<Button icon={<Plus size={14} />} onClick={() => { setForm(f => ({ ...f, change_request_id: changeRequestFilter.trim() })); setShowCreate(true) }}>{t('changerollout.nuevo_plan')}</Button>} />
+            <EmptyState icon={<GitBranch />} title={t('changerollout.sin_planes')} description={t('changerollout.sin_planes_desc')} action={<Button icon={<Plus />} onClick={() => { setForm(f => ({ ...f, change_request_id: changeRequestFilter.trim() })); setShowCreate(true) }}>{t('changerollout.nuevo_plan')}</Button>} />
           ) : (
             <div className="u-stack-6">
               {plans.map(plan => {
@@ -287,7 +287,7 @@ export default function ChangeRolloutPanel() {
                 const isSel = selectedId === plan.id
                 const totalPhases = plan.rollout_phases?.length ?? 0
                 return (
-                  <Pulsable className={`chropa-plan${isSel ? ' is-selected' : ''}`}
+                  <Pulsable className={`ds-card ds-card--compacto chropa-plan${isSel ? ' is-selected' : ''}`}
                     key={plan.id}
                     aria-pressed={isSel}
                     onClick={() => { setSelectedId(isSel ? null : plan.id); setSimulate(null) }}
@@ -313,7 +313,7 @@ export default function ChangeRolloutPanel() {
 
         {/* Plan detail */}
         {selectedPlan && (
-          <div className="chropa-box-2">
+          <div className="ds-card ds-card--inset">
             <div className="chropa-box-3">
               {selectedPlan.title || selectedPlan.name || selectedPlan.id}
             </div>
@@ -324,9 +324,7 @@ export default function ChangeRolloutPanel() {
             {/* Phases progress */}
             <div className="u-mb-14">
               <div className="chropa-fieldlabel">{t('changerollout.progreso_fases')}</div>
-              {(selectedPlan.rollout_phases || []).length === 0 ? (
-                <div className="u-text2-xs">{t('changerollout.sin_fases_definidas')}</div>
-              ) : (
+              {(selectedPlan.rollout_phases || []).length === 0 ? <EmptyState compacto title={t('changerollout.sin_fases_definidas')} /> : (
                 <div className="u-stack-6">
                   {(selectedPlan.rollout_phases || []).map((phase, i) => {
                     const cur = selectedPlan.current_phase_index ?? 0
@@ -335,7 +333,7 @@ export default function ChangeRolloutPanel() {
                       : phaseStatus === 'ready' ? 'var(--accent)'
                       : 'var(--text-3)'
                     return (
-                      <div key={phase.id || i} className="chropa-row-6">
+                      <div key={phase.id || i} className="ds-card ds-card--compacto chropa-row-6">
                         <div className="chropa-row-10 change-rollout-panel-e4" style={{ '--change-rollout-panel-color': color } as CSSProperties}>
                           {phaseStatus === 'completed' ? <Check size={12} aria-hidden /> : i + 1}
                         </div>
@@ -368,7 +366,7 @@ export default function ChangeRolloutPanel() {
                   variant="secondary"
                   onClick={() => approveMutation.mutate(selectedPlan.id)}
                   loading={approveMutation.isPending}
-                  icon={<CheckCircle size={13} />}
+                  icon={<CheckCircle />}
                 >{t('changerollout.aprobar')}</Button>
               )}
               {(selectedPlan.status === 'approved' || selectedPlan.status === 'in_progress') && (
@@ -376,7 +374,7 @@ export default function ChangeRolloutPanel() {
                   size="sm"
                   onClick={() => handleAdvance(selectedPlan.id)}
                   loading={advanceMutation.isPending}
-                  icon={<ChevronRight size={13} />}
+                  icon={<ChevronRight />}
                 >{t('changerollout.avanzar_fase')}</Button>
               )}
               {['approved', 'in_progress'].includes(selectedPlan.status || '') && (
@@ -385,20 +383,20 @@ export default function ChangeRolloutPanel() {
                   variant="danger"
                   onClick={() => handleRollback(selectedPlan.change_request_id)}
                   loading={rollbackMutation.isPending}
-                  icon={<RotateCcw size={13} />}
+                  icon={<RotateCcw />}
                 >{t('changerollout.vuelta_atras')}</Button>
               )}
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => handleSimulate(selectedPlan)}
-                icon={<Play size={13} />}
+                icon={<Play />}
               >{t('changerollout.simular')}</Button>
             </div>
 
             {/* Simulation result */}
             {simulate && (
-              <div className="chropa-box-6">
+              <div className="ds-card ds-card--compacto chropa-box-6">
                 <div className="chropa-row-7">
                   <div className="chropa-fieldlabel2">{t('changerollout.simulacion')}</div>
                   {simulate.risk_label && (

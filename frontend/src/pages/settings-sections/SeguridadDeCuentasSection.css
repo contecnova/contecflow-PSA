@@ -39,18 +39,6 @@
   color: var(--text-3);
   font-size: var(--text-sm);
 }
-.segc-aviso {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--warning-border);
-  background: var(--warning-bg);
-  border-radius: var(--radius-md);
-  color: var(--text-1);
-}
-.segc-aviso--peligro {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
-}
 /* Aviso fijo de la cuenta (gracia de MFA, caducidad de la contraseña). */
 .segc-banda {
   display: flex;

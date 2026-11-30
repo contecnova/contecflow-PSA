@@ -4,8 +4,7 @@
 .pred-nota {
   flex-flow: row wrap;
   align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
+  gap: var(--space-3);
 }
 .pred-nota__icono {
   color: var(--accent);
@@ -20,7 +19,7 @@
 .pred-enlace {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--accent);
   font-size: var(--text-sm);
   font-weight: 600;

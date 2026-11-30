@@ -104,12 +104,12 @@ export default function VistaPreviaDeSalida({ contextType, contextId, texto, onC
   return (
     <div className="trad-salida" aria-busy={pedir.isPending}>
       <div className="trad-salida__barra">
-        <Button size="xs" variant="secondary" onClick={() => generar()} disabled={!texto.trim()} loading={pedir.isPending}
-          icon={vista ? <RefreshCw size={14} aria-hidden="true" /> : <Languages size={14} aria-hidden="true" />}>
+        <Button size="sm" variant="secondary" onClick={() => generar()} disabled={!texto.trim()} loading={pedir.isPending}
+          icon={vista ? <RefreshCw aria-hidden="true" /> : <Languages aria-hidden="true" />}>
           {vista ? t('traduccion_ui.regenerar') : t('traduccion_ui.vista_previa')}
         </Button>
         {vista && (
-          <Button size="xs" variant="ghost" onClick={descartar} icon={<X size={14} aria-hidden="true" />}>
+          <Button size="sm" variant="ghost" onClick={descartar} icon={<X aria-hidden="true" />}>
             {t('traduccion_ui.descartar')}
           </Button>
         )}

@@ -118,7 +118,7 @@ Generado de `App.tsx` + `permisos/navegacion.ts` + `NAV_GROUPS` + métricas por 
 | /timer | TimerPage | (sesión) | no | 392 | 0 | Timer Page — Seguimiento de tiempo con cronómetro activo e historial | completa (métricas; detalle sin verificar salvo lote A–E) |
 | /gantt | GanttPage | proyectos.trabajo | sí | 300 | 0 | GanttPage — delegated to GanttChart v2 component. | completa (métricas; detalle sin verificar salvo lote A–E) |
 | /data-explorer | DataExplorerPage | analitica.ver | sí | 42 | 0 | DataExplorerPage — Exploración interactiva de datos. | completa (métricas; detalle sin verificar salvo lote A–E) |
-| /ask-company | PreguntarALaEmpresaPage | colaboracion.ver | sí | 336 | 0 | Preguntar a la empresa — analítica conversacional con contecintelligence (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /ask-company | PreguntarALaEmpresaPage | colaboracion.ver | sí | 336 | 0 | Preguntar a la empresa — analítica conversacional con conector externo de analítica (retirado) (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
 | /lessons | LeccionesPage | proyectos.trabajo | sí | 193 | 0 | Lecciones aprendidas — la base de la mejora continua (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
 | /predictions | PredictionsPage | analitica.ver | sí | 49 | 0 | PredictionsPage — Inteligencia predictiva. | completa (métricas; detalle sin verificar salvo lote A–E) |
 | /data-platform | DataPlatformPage | datos.plataforma | sí | 172 | 8 | DataPlatformPage — Plataforma de datos: ETL, conectores, | parcial (errores tragados) → ✅ arreglado 23-11-2026 |

@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ListOrdered } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
-import { EmptyState, Pulsable, Spinner, StatusBadge, Section, TablaSimple } from '../ui'
+import { Button, EmptyState, Spinner, StatusBadge, Section, TablaSimple } from '../ui'
 import Pagination from '../ui/Pagination'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { iaDelTicketApi } from '../../services/api/serviceDeskMercado'
@@ -38,7 +38,7 @@ export default function ColaPorRiesgo({ onSelect }: { onSelect: (id: string) => 
     <Section title={<span className="u-row-center-6"><ListOrdered size={16} aria-hidden="true" />{t('sd_mercado.cola_riesgo')}</span>}
       subtitle={t('sd_mercado.cola_riesgo_desc')}>
       {isLoading ? <Spinner /> : items.length === 0 ? (
-        <EmptyState icon={<ListOrdered size={28} />} title={t('sd_mercado.cola_vacia')} description={t('sd_mercado.cola_riesgo_desc')} />
+        <EmptyState icon={<ListOrdered />} title={t('sd_mercado.cola_vacia')} description={t('sd_mercado.cola_riesgo_desc')} />
       ) : (
         <div className="sdm-table-wrap">
           <TablaSimple claseTabla="u-table">
@@ -49,8 +49,8 @@ export default function ColaPorRiesgo({ onSelect }: { onSelect: (id: string) => 
             <tbody>
               {items.map(tk => (
                 <tr key={tk.id} className="u-border-b">
-                  <td><Pulsable className="u-btn-outline-sm sdm-wrap" onClick={() => onSelect(tk.id)}>
-                    <span className="u-mono">{tk.number}</span> {tk.title}</Pulsable></td>
+                  <td><Button variant="secondary" className="sdm-wrap" onClick={() => onSelect(tk.id)}>
+                    <span className="u-mono">{tk.number}</span> {tk.title}</Button></td>
                   <td><StatusBadge caps={false}>{etiquetaCodigo(t, 'estado', tk.priority)}</StatusBadge></td>
                   <td className="u-600">{pct(tk.priority_score)}</td>
                   <td><StatusBadge kind={tk.sla_risk_score >= BANDA_ALTA ? 'danger' : tk.sla_risk_score >= BANDA_MEDIA ? 'warning' : 'success'} caps={false}>{pct(tk.sla_risk_score)}</StatusBadge></td>

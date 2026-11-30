@@ -46,27 +46,27 @@ export default function PanelRapido({ onClose }: { onClose: () => void }) {
   )
 
   return (
-    <Drawer onClose={onClose} ariaLabel={t('cuaderno.notas_rapidas')} width={460} variant="borde" avisarSinGuardar={false}>
+    <Drawer onClose={onClose} ariaLabel={t('cuaderno.notas_rapidas')} variant="borde" avisarSinGuardar={false}>
       <div className="cdn-panel">
         <div className="cdn-panel__cabecera">
           {abierta
-            ? <IconButton ariaLabel={t('cuaderno.volver')} onClick={() => { setAbierta(null); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.rapidas }) }} className="cdn-boton"><ArrowLeft size={15} /></IconButton>
+            ? <IconButton ariaLabel={t('cuaderno.volver')} onClick={() => { setAbierta(null); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.rapidas }) }} className="cdn-boton"><ArrowLeft size={16} /></IconButton>
             : <NotebookPen size={16} aria-hidden />}
           <h2 className="cdn-panel__titulo">{t('cuaderno.notas_rapidas')}</h2>
           {abierta && <IconButton ariaLabel={t('cuaderno.abrir_en_cuaderno')} title={t('cuaderno.abrir_en_cuaderno')} className="cdn-boton"
-            onClick={() => { navigate(`/notebook?page=${abierta}`); onClose() }}><ExternalLink size={15} /></IconButton>}
-          <IconButton ariaLabel={t('common.close')} onClick={onClose} className="cdn-boton"><X size={15} /></IconButton>
+            onClick={() => { navigate(`/notebook?page=${abierta}`); onClose() }}><ExternalLink size={16} /></IconButton>}
+          <IconButton ariaLabel={t('common.close')} onClick={onClose} className="cdn-boton"><X size={16} /></IconButton>
         </div>
         {abierta ? (
           <EditorDeNota key={abierta} pageId={abierta} etiquetas={arbol?.tags ?? []} funciones={arbol?.features} compacto
             onBorrada={() => setAbierta(null)} />
         ) : (
           <div className="cdn-panel__cuerpo">
-            <Button icon={<Plus size={14} />} onClick={() => { void nueva() }}>{t('cuaderno.nueva_nota_rapida')}</Button>
+            <Button icon={<Plus />} onClick={() => { void nueva() }}>{t('cuaderno.nueva_nota_rapida')}</Button>
             {isLoading ? <Spinner /> : (
               <>
                 {(data?.quick.length ?? 0) === 0
-                  ? <EmptyState icon={<NotebookPen size={28} />} title={t('cuaderno.sin_rapidas')} description={t('cuaderno.sin_rapidas_ayuda')} />
+                  ? <EmptyState icon={<NotebookPen />} title={t('cuaderno.sin_rapidas')} description={t('cuaderno.sin_rapidas_ayuda')} />
                   : <ul className="cdn-rapidas">{data?.quick.map(fila)}</ul>}
                 {(data?.recent.length ?? 0) > 0 && (
                   <>

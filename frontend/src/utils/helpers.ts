@@ -170,7 +170,8 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // Revocar en la vuelta siguiente: en el mismo tick algunos navegadores cancelan la descarga.
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
 // 19-11-2026: PRIORITY_LABELS, STATUS_LABELS y TYPE_LABELS (etiquetas fijas en

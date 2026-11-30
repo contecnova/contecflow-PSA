@@ -146,7 +146,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Formulario de creación */}
       {showCreate && (
-        <div className="enterprise-page-e11">
+        <div className="ds-card ds-card--compacto enterprise-page-e11">
           <div className="ent-box-25">{editId ? traducir('enterprise.sso_editar') : traducir('enterprise.nuevo_proveedor_sso')}</div>
           <div className={`ent-grid-10 ${isNarrow ? 'enterpri-sx10' : 'enterpri-sx11'}`}>
             <Select label={t('pagina_ent.proveedor')} placeholder={false} id={`${idCampo}-1`} value={form.provider} disabled={!!editId} onChange={e => {
@@ -214,13 +214,13 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Lista de proveedores */}
       {configs.length === 0 && !showCreate ? (
-        <EmptyState icon={<KeyRound size={28} />} title={traducir('enterprise.sin_sso_configurado')} description={traducir('enterprise.anade_azure_ad_okta_o_google_para')}
-          action={<Button icon={<Plus size={14} />} onClick={() => { setEditId(null); setForm(VACIO); setShowCreate(true) }}>{t('pagina_ent.anadir_proveedor')}</Button>} />
+        <EmptyState icon={<KeyRound />} title={traducir('enterprise.sin_sso_configurado')} description={traducir('enterprise.anade_azure_ad_okta_o_google_para')}
+          action={<Button icon={<Plus />} onClick={() => { setEditId(null); setForm(VACIO); setShowCreate(true) }}>{t('pagina_ent.anadir_proveedor')}</Button>} />
       ) : (
         configs.map(c => {
           const info = PROVIDER_INFO[c.provider] || { label: c.provider }
           return (
-            <div key={c.id} className="enterprise-page-e13">
+            <div key={c.id} className="ds-card ds-card--compacto enterprise-page-e13">
               <div className="ent-row-11">
                 <div className="ent-row-7">
                   <span className="ent-label-10" aria-hidden><KeyRound size={20} /></span>
@@ -244,8 +244,8 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
                   <Button size="sm" variant="secondary" onClick={() => testSSO(c.id)}>
                     {t('pagina_ent.verificar_config')}
                   </Button>
-                  <IconButton variante="caja" onClick={() => editar(c)} ariaLabel={`${traducir('enterprise.sso_editar')} ${c.name || c.provider}`}><Pencil size={14} aria-hidden /></IconButton>
-                  <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_ent.eliminar_2', { v1: c.name || c.provider })} onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar_2', { v1: c.name || c.provider }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 size={14} aria-hidden /></IconButton>
+                  <IconButton variante="caja" onClick={() => editar(c)} ariaLabel={`${traducir('enterprise.sso_editar')} ${c.name || c.provider}`}><Pencil aria-hidden /></IconButton>
+                  <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_ent.eliminar_2', { v1: c.name || c.provider })} onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar_2', { v1: c.name || c.provider }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
                 </div>
               </div>
             </div>
@@ -255,7 +255,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Resultado del test */}
       {testResult && (
-        <div className={`enterprise-page-e13 ${testResult.valid ? 'enterprise-page-m14' : 'enterprise-page-m15'}`}>
+        <div className={`ds-card ds-card--compacto enterprise-page-e13 ${testResult.valid ? 'enterprise-page-m14' : 'enterprise-page-m15'}`}>
           <div className={`ent-box-31 ent-resultado ${testResult.valid ? 'enterpri-sx3' : 'enterpri-sx4'}`}>
             {testResult.valid ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />}
             {testResult.valid ? t('pagina_ent.configuracion_valida') : t('pagina_ent.configuracion_incompleta')}

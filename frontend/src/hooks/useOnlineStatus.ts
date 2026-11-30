@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
  * Updates automatically when connectivity changes.
  */
 export function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState<boolean>(() => navigator.onLine)
+  const [online, setOnline] = useState<boolean>(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
 
   useEffect(() => {
     const handleOnline  = () => setOnline(true)

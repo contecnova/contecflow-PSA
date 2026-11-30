@@ -13,16 +13,16 @@
  *   traducidos por IDS_ANTIGUOS).
  * - `?sub=<id>` abre una subpestaña de la sección (Ausencias, Service desk,
  *   Campos personalizados).
- * - Las pantallas de módulo se montan dentro con `IncrustadaEnAjustes`:
+ * - Las pantallas de módulo se montan dentro con `PaginaIncrustada` (GUIA §7.1):
  *   PageShell/PageHeader se pintan como sección (mismo aspecto en todas).
  */
 import { Suspense, useMemo, useState } from 'react'
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ExternalLink, Settings } from 'lucide-react'
-import { Buscador, Button, Page, Select, Spinner } from '../components/ui'
+import { Buscador, Button, Page, Select, Spinner, EmptyState } from '../components/ui'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
-import { IncrustadaEnAjustes } from '../components/layout/incrustacion'
+import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
 import SeccionDeAjustes from './settings-sections/SeccionDeAjustes'
 import {
   GRUPOS_DE_AJUSTES, IDS_ANTIGUOS, SECCIONES_DE_AJUSTES, claveDeSeccion, puedeVerSeccion,
@@ -82,7 +82,7 @@ export default function SettingsPage() {
   if (actual.enlace) {
     panel = (
       <SeccionDeAjustes icon={grupoActual?.icono} title={titulo(actual)} description={descripcion(actual)}>
-        <Button icon={<ExternalLink size={14} />} onClick={() => navigate(actual.enlace as string)}>{t('ajustes.abrir')}</Button>
+        <Button icon={<ExternalLink />} onClick={() => navigate(actual.enlace as string)}>{t('ajustes.abrir')}</Button>
       </SeccionDeAjustes>
     )
   } else if (Componente && actual.envolver) {
@@ -98,7 +98,9 @@ export default function SettingsPage() {
   }
 
   return (
-    <Page icon={<Settings size={18} />} title={t('settings.title')} subtitle={t('ajustes.subtitulo')}>
+    // 24-11-2026 (paso 1): sin «Exportar Excel» propio; el botón es el de la pantalla incrustada
+    // (antes salían dos, p. ej. en Tipos de incidencia).
+    <Page icon={<Settings size={18} />} title={t('settings.title')} subtitle={t('ajustes.subtitulo')} showListExport={false}>
       <div className="ajustes">
         <aside className="ajustes-nav" aria-label={t('ajustes.navegacion')}>
           <Buscador value={consulta} onChange={setConsulta} placeholder={t('ajustes.buscar')} />
@@ -135,16 +137,18 @@ export default function SettingsPage() {
                 </div>
               )
             })}
-            {encontradas.length === 0 && <p className="ajustes-vacio">{t('ajustes.sin_resultados')}</p>}
+            {encontradas.length === 0 && <EmptyState compacto title={t('ajustes.sin_resultados')} />}
           </nav>
         </aside>
         <section className="ajustes-panel" aria-label={titulo(actual)}>
           <div className="ajustes-miga">{nombreDeGrupo(actual.grupo)}</div>
-          <IncrustadaEnAjustes.Provider value={true}>
+          {/* La cabecera de una pantalla incrustada toma el título y la descripción de la sección;
+              si la sección ya pinta su tarjeta con título (`envolver`/`enlace`), solo sus acciones. */}
+          <PaginaIncrustada.Provider value={actual.envolver || actual.enlace ? EN_PESTANA : { titulo: titulo(actual), descripcion: descripcion(actual) }}>
             <Suspense fallback={<Spinner />}>
               <div key={actual.id}>{panel}</div>
             </Suspense>
-          </IncrustadaEnAjustes.Provider>
+          </PaginaIncrustada.Provider>
         </section>
       </div>
     </Page>

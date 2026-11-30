@@ -128,9 +128,9 @@ export default function EditorDeMenu({ grupos, valor, onChange, idBase = 'editor
                             setAnuncio(t(oculta ? 'menu_personal.mostrada' : 'menu_personal.ocultada', { nombre: etiqueta }))
                           }} />
                         <IconButton ariaLabel={t('menu_personal.subir', { nombre: etiqueta })} disabled={j === 0} data-enfoque={`${gid}${ruta}|subir`}
-                          className="editor-menu__mover" onClick={() => moverP(j - 1, 'subir')}><ChevronUp size={13} /></IconButton>
+                          className="editor-menu__mover" onClick={() => moverP(j - 1, 'subir')}><ChevronUp size={14} /></IconButton>
                         <IconButton ariaLabel={t('menu_personal.bajar', { nombre: etiqueta })} disabled={j === pestanas.length - 1} data-enfoque={`${gid}${ruta}|bajar`}
-                          className="editor-menu__mover" onClick={() => moverP(j + 1, 'bajar')}><ChevronDown size={13} /></IconButton>
+                          className="editor-menu__mover" onClick={() => moverP(j + 1, 'bajar')}><ChevronDown size={14} /></IconButton>
                       </li>
                     )
                   })}

@@ -22,7 +22,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Avatar, EmptyState, KpiCard, Pulsable, StatusBadge, TablaSimple } from '../ui'
 import type { StatusBadgeKind } from '../ui'
-import { BarRow, GaugeCard, typePalette } from '../dashboard/DashKit'
+import { BarRow, GaugeCard, KpiDelCatalogo, typePalette } from '../dashboard/DashKit'
 import { COLOR } from '../../constants/theme'
 import { useTono, useUmbrales } from '../../hooks/useOrgSettings'
 import { colorDeTono } from '../../utils/umbrales'
@@ -57,6 +57,8 @@ export interface MetricasItil {
   sla_compliance_pct?: number | null; mttr_minutes?: number | null; fcr_percent?: number | null
   avg_csat?: number | null; by_type?: Record<string, number>; by_priority?: Record<string, number>
   breach_by_priority?: Record<string, number>
+  /** Periodo que ha calculado el servidor (`Periodo.a_dict`, `[desde, hasta)`): ventana de la tesela del catálogo. */
+  periodo?: { desde?: string; hasta?: string } | null
 }
 /** `/sd/metrics/agent-performance` (una fila por agente). */
 export interface RendimientoDeAgente {
@@ -154,7 +156,7 @@ export function WidgetMiCola({ datos, onAbrir, onIrA }: PropsDeWidget<TicketDeCo
   const t = useAppT()
   const tono = useTono()
   if (datos.length === 0) {
-    return <EmptyState icon={<Inbox size={28} />} title={t('sd_mercado.panel.cola_vacia')} description={t('sd_mercado.panel.cola_vacia_desc')} />
+    return <EmptyState icon={<Inbox />} title={t('sd_mercado.panel.cola_vacia')} description={t('sd_mercado.panel.cola_vacia_desc')} />
   }
   return (
     <div className="u-stack-10">
@@ -204,7 +206,7 @@ export function WidgetRiesgoSla({ datos }: PropsDeWidget<EstadisticasDeRiesgo>) 
   const t = useAppT()
   const tono = useTono()
   if (!datos.open_tickets) {
-    return <EmptyState icon={<CheckCircle2 size={28} />} title={t('sd_mercado.panel.sin_abiertos')} description={t('sd_mercado.panel.sin_abiertos_desc')} />
+    return <EmptyState icon={<CheckCircle2 />} title={t('sd_mercado.panel.sin_abiertos')} description={t('sd_mercado.panel.sin_abiertos_desc')} />
   }
   const tonoRiesgo = tono('riesgo', datos.sla_at_risk_pct)
   const dist = datos.severity_distribution ?? {}
@@ -212,10 +214,10 @@ export function WidgetRiesgoSla({ datos }: PropsDeWidget<EstadisticasDeRiesgo>) 
   return (
     <div className="u-stack-12">
       <div className="sdp-kpis">
-        <KpiCard icon={<ShieldAlert size={16} />} label={t('sd_mercado.panel.en_riesgo')} value={datos.sla_at_risk_count}
+        <KpiCard icon={<ShieldAlert />} label={t('sd_mercado.panel.en_riesgo')} value={datos.sla_at_risk_count}
           danger={tonoRiesgo === 'danger'} warning={tonoRiesgo === 'warning'}
           sub={t('sd_mercado.panel.pct_de_analizados', { pct: datos.sla_at_risk_pct })} />
-        <KpiCard icon={<FolderOpen size={16} />} label={t('sd_mercado.panel.abiertos')} value={datos.open_tickets} />
+        <KpiCard icon={<FolderOpen />} label={t('sd_mercado.panel.abiertos')} value={datos.open_tickets} />
       </div>
       <div>
         <div className="ds-eyebrow sdp-subtitulo">{t('sd_mercado.panel.severidad_prevista')}</div>
@@ -234,7 +236,7 @@ export function WidgetRiesgoSla({ datos }: PropsDeWidget<EstadisticasDeRiesgo>) 
 export function WidgetIncidentesMayores({ datos, onIrA }: PropsDeWidget<IncidenteMayor[]>) {
   const t = useAppT()
   if (datos.length === 0) {
-    return <EmptyState icon={<Flame size={28} />} title={t('sd_mercado.panel.sin_incidentes')} description={t('sd_mercado.panel.sin_incidentes_desc')} />
+    return <EmptyState icon={<Flame />} title={t('sd_mercado.panel.sin_incidentes')} description={t('sd_mercado.panel.sin_incidentes_desc')} />
   }
   // Activos primero; dentro, lo más reciente.
   const filas = [...datos].sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active')).slice(0, 6)
@@ -275,7 +277,7 @@ export function WidgetMetricasItil({ datos, previo }: PropsDeWidget<MetricasItil
   const tono = useTono()
   const total = datos.volume?.total ?? 0
   if (total === 0) {
-    return <EmptyState icon={<Ticket size={28} />} title={t('sd_mercado.panel.sin_tickets_periodo')} description={t('sd_mercado.panel.sin_tickets_periodo_desc')} />
+    return <EmptyState icon={<Ticket />} title={t('sd_mercado.panel.sin_tickets_periodo')} description={t('sd_mercado.panel.sin_tickets_periodo_desc')} />
   }
   const vs = (actual?: number | null, antes?: number | null) => {
     const v = variacion(actual, antes)
@@ -294,13 +296,16 @@ export function WidgetMetricasItil({ datos, previo }: PropsDeWidget<MetricasItil
   return (
     <div className="u-stack-14">
       <div className="sdp-kpis sdp-kpis--anchos">
-        <KpiCard icon={<Ticket size={16} />} label={t('sd_mercado.panel.tickets')} value={total} sub={vs(total, previo?.volume?.total)} />
-        <KpiCard icon={<FolderOpen size={16} />} label={t('sd_mercado.panel.abiertos')} value={datos.volume?.open ?? 0} />
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('sd_mercado.panel.resueltos')} value={datos.volume?.resolved ?? 0} sub={vs(datos.volume?.resolved, previo?.volume?.resolved)} />
-        <KpiCard icon={<Timer size={16} />} label={t('sd_mercado.panel.mttr')} value={fmtMinutos(datos.mttr_minutes)} sub={vs(datos.mttr_minutes, previo?.mttr_minutes)} />
-        <KpiCard icon={<Star size={16} />} label={t('sd_mercado.panel.csat')} value={csat != null ? `${csat.toFixed(1)}/5` : '—'}
+        {/* D4: el total sale del catálogo (`tickets_creados` en el periodo del servidor). */}
+        <KpiDelCatalogo icon={<Ticket />} label={t('sd_mercado.panel.tickets')} respaldo={total} sub={vs(total, previo?.volume?.total)}
+          metrica={{ clave: 'tickets_creados', origen: 'service_desk/mi_panel/tickets', desde: datos.periodo?.desde,
+            hasta: datos.periodo?.hasta, activa: !!datos.periodo?.desde }} />
+        <KpiCard icon={<FolderOpen />} label={t('sd_mercado.panel.abiertos')} value={datos.volume?.open ?? 0} />
+        <KpiCard icon={<CheckCircle2 />} label={t('sd_mercado.panel.resueltos')} value={datos.volume?.resolved ?? 0} sub={vs(datos.volume?.resolved, previo?.volume?.resolved)} />
+        <KpiCard icon={<Timer />} label={t('sd_mercado.panel.mttr')} value={fmtMinutos(datos.mttr_minutes)} sub={vs(datos.mttr_minutes, previo?.mttr_minutes)} />
+        <KpiCard icon={<Star />} label={t('sd_mercado.panel.csat')} value={csat != null ? `${csat.toFixed(1)}/5` : '—'}
           danger={csat != null && csat < 3} warning={csat != null && csat >= 3 && csat < 4} />
-        <KpiCard icon={<AlertTriangle size={16} />} label={t('sd_mercado.panel.incumplimientos')} value={incumplidos} danger={incumplidos > 0}
+        <KpiCard icon={<AlertTriangle />} label={t('sd_mercado.panel.incumplimientos')} value={incumplidos} danger={incumplidos > 0}
           sub={vs(incumplidos, previo?.volume?.breached_sla)} />
       </div>
       <div className="sdp-columnas">
@@ -337,7 +342,7 @@ export function WidgetRendimiento({ datos }: PropsDeWidget<RendimientoDeAgente[]
   // El servidor devuelve a todas las personas activas: solo las que tienen tickets.
   const filas = datos.filter(a => a.total > 0).sort((a, b) => b.total - a.total)
   if (filas.length === 0) {
-    return <EmptyState icon={<Users size={28} />} title={t('sd_mercado.panel.sin_agentes')} description={t('sd_mercado.panel.sin_agentes_desc')} />
+    return <EmptyState icon={<Users />} title={t('sd_mercado.panel.sin_agentes')} description={t('sd_mercado.panel.sin_agentes_desc')} />
   }
   const grafico = filas.slice(0, 8).map(a => ({ nombre: a.agent_name, resueltos: a.resolved, abiertos: a.open }))
   return (
@@ -397,16 +402,16 @@ export function WidgetAgenteAutonomo({ datos }: PropsDeWidget<EstadisticasDelAge
   const t = useAppT()
   const tono = useTono()
   if (!datos.total_executions) {
-    return <EmptyState icon={<Bot size={28} />} title={t('sd_mercado.panel.agente_sin_actividad')} description={t('sd_mercado.panel.agente_sin_actividad_desc')} />
+    return <EmptyState icon={<Bot />} title={t('sd_mercado.panel.agente_sin_actividad')} description={t('sd_mercado.panel.agente_sin_actividad_desc')} />
   }
   const tonoExito = tono('sla', datos.success_rate_pct)
   const tipos = Object.entries(datos.by_playbook_type ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 5)
   return (
     <div className="u-stack-12">
       <div className="sdp-kpis">
-        <KpiCard icon={<CheckCircle2 size={16} />} label={t('sd_mercado.panel.tasa_exito')} value={`${datos.success_rate_pct} %`}
+        <KpiCard icon={<CheckCircle2 />} label={t('sd_mercado.panel.tasa_exito')} value={`${datos.success_rate_pct} %`}
           danger={tonoExito === 'danger'} warning={tonoExito === 'warning'} sub={t('sd_mercado.panel.de_n_ejecuciones', { n: datos.total_executions })} />
-        <KpiCard icon={<ClipboardCheck size={16} />} label={t('sd_mercado.panel.por_decidir')} value={datos.suggested} warning={datos.suggested > 0}
+        <KpiCard icon={<ClipboardCheck />} label={t('sd_mercado.panel.por_decidir')} value={datos.suggested} warning={datos.suggested > 0}
           sub={t('sd_mercado.panel.por_decidir_desc')} />
       </div>
       <div>
@@ -436,7 +441,7 @@ export function WidgetCab({ datos, onIrA }: PropsDeWidget<PanelDelCab>) {
   const tono = useTono()
   const items = datos.items ?? []
   if (items.length === 0) {
-    return <EmptyState icon={<GitPullRequestArrow size={28} />} title={t('sd_mercado.panel.cab_vacio')} description={t('sd_mercado.panel.cab_vacio_desc')} />
+    return <EmptyState icon={<GitPullRequestArrow />} title={t('sd_mercado.panel.cab_vacio')} description={t('sd_mercado.panel.cab_vacio_desc')} />
   }
   const abrir = onIrA ? () => onIrA('changes') : undefined
   return (
@@ -485,7 +490,7 @@ export function WidgetMisAprobaciones({ datos, onAbrir }: PropsDeWidget<Aprobaci
   const t = useAppT()
   const umbrales = useUmbrales()
   if (datos.length === 0) {
-    return <EmptyState icon={<ClipboardCheck size={28} />} title={t('sd_mercado.panel.sin_aprobaciones')} description={t('sd_mercado.panel.sin_aprobaciones_desc')} />
+    return <EmptyState icon={<ClipboardCheck />} title={t('sd_mercado.panel.sin_aprobaciones')} description={t('sd_mercado.panel.sin_aprobaciones_desc')} />
   }
   const limiteHoras = umbrales.sueltos.UMBRAL_APROBACION_DECISION_HORAS
   const ahora = Date.now()

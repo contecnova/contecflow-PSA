@@ -54,13 +54,13 @@ export function MessageBubble({ message, mode, compact, onReview, conversationId
   const interactivo = nativo && !borrado && !!api && !!conversationId
   const soloAdjunto = message.message_type === 'attachment' && !!message.body && (message.attachments || []).some(a => a.name === message.body)
   const historial: AccionDeMensaje[] = mode === 'team' && onHistory && (message.edited_at || borrado)
-    ? [{ clave: 'historial', etiqueta: t('governedconversations.ver_historial'), icono: <History size={13} aria-hidden="true" />, onClick: () => onHistory(message) }]
+    ? [{ clave: 'historial', etiqueta: t('governedconversations.ver_historial'), icono: <History size={14} aria-hidden="true" />, onClick: () => onHistory(message) }]
     : []
   const acciones: AccionDeMensaje[] = !interactivo ? [] : [
-    { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={13} aria-hidden="true" />, onClick: () => onReply?.(message) },
+    { clave: 'responder', etiqueta: t('governedconversations.responder'), icono: <Reply size={14} aria-hidden="true" />, onClick: () => onReply?.(message) },
     ...(isMine && (message.message_type === 'text' || message.message_type === 'attachment') ? [
-      { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={13} aria-hidden="true" />, onClick: () => onEdit?.(message) },
-      { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={13} aria-hidden="true" />, onClick: () => onDelete?.(message), peligro: true },
+      { clave: 'editar', etiqueta: t('governedconversations.editar'), icono: <Pencil size={14} aria-hidden="true" />, onClick: () => onEdit?.(message) },
+      { clave: 'borrar', etiqueta: t('governedconversations.borrar'), icono: <Trash2 size={14} aria-hidden="true" />, onClick: () => onDelete?.(message), peligro: true },
     ] : []),
     ...historial,
   ]
@@ -104,10 +104,10 @@ export function MessageBubble({ message, mode, compact, onReview, conversationId
         {message.moderation_notes && mode === 'team' && <div className="u-text3-xs">{t('governedconversations.moderacion')} {message.moderation_notes}</div>}
         {mode === 'team' && message.grc_status === 'pending_review' && (
           <div className="goveconv-row-3">
-            <Button size="sm" icon={<Check size={13} />} onClick={() => onReview(message, 'approved')}>
+            <Button size="sm" icon={<Check />} onClick={() => onReview(message, 'approved')}>
               {t('aus.aprobar')}
             </Button>
-            <Button size="sm" variant="secondary" icon={<X size={13} />} onClick={() => onReview(message, 'rejected')}>
+            <Button size="sm" variant="secondary" icon={<X />} onClick={() => onReview(message, 'rejected')}>
               {t('aus.rechazar')}
             </Button>
           </div>

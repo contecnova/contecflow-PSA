@@ -1,6 +1,6 @@
 """Informe de evidencias de cumplimiento, medido sobre el sistema vivo (revisión 2026-11).
 
-Lo que contecmind y contecintelligence tenían: un documento para entregar a un
+Lo que ya tenía el gestor documental: un documento para entregar a un
 auditor (ISO 27001, SOC 2, ENS) que no se rellena a mano. Cada control se MIDE
 en el momento sobre los datos de la empresa y dice de dónde sale la cifra.
 
@@ -249,6 +249,18 @@ def generar(db, org: str) -> dict:
         # privilegios, recertificación, bypass, inmutabilidad del registro...).
         from app.services.seguridad_de_cuentas.cumplimiento import controles as controles_de_cuentas
         controles.extend(controles_de_cuentas(db, org, _control))
+        # 30-11-2026: acceso privilegiado de la plataforma (superadmin con empresa elegida,
+        # registro agregado de lecturas y «entrar como»; docs/seguridad/multitenant.md §7).
+        from app.services.lecturas_de_superadmin import controles as controles_de_plataforma
+        controles.extend(controles_de_plataforma(db, org, _control))
+        # 30-11-2026: analítica conversacional (recibos firmados, certificación con SoD, auditoría de
+        # preguntas, columnas sensibles y tope de gasto de IA; docs/MOTOR_ANALITICO.md §7).
+        from app.services.analitica.gobierno.cumplimiento import controles as controles_de_analitica
+        controles.extend(controles_de_analitica(db, org, _control))
+        # 30-11-2026: gestor documental F1 (revisión periódica, disposición, clasificación D6, papelera y
+        # bloqueo legal; docs/DOCUMENTOS.md §11).
+        from app.services.documentos.cumplimiento import controles as controles_documentales
+        controles.extend(controles_documentales(db, org, _control))
         controles.append(_control("backups", "not_measurable", {},
                                   "las copias se hacen fuera de la aplicación (base de datos y almacenamiento)",
                                   ("ISO27001 A.8.13", "SOC2 A1.2")))

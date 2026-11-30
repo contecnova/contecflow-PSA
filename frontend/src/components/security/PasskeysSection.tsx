@@ -14,7 +14,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { useConfirm } from '../../context/ConfirmContext'
 import { pedirReautenticacion, esFalloDeReautenticacion } from './reautenticacion'
-import { Button, Pulsable } from '../ui'
+import { Button, Pulsable, EmptyState } from '../ui'
 import './PasskeysSection.css'
 import { Input } from '../ui'
 
@@ -64,7 +64,7 @@ export default function PasskeysSection() {
     <div className="passsect-box-1">
       <div className="passsect-box-2">{t('passkeys.title')}</div>
       <div className="passsect-box-3">{t('passkeys.desc')}</div>
-      {lista.length === 0 && <div className="passsect-box-4">{t('passkeys.none')}</div>}
+      {lista.length === 0 && <EmptyState compacto title={t('passkeys.none')} />}
       <ul className="passsect-stack-1">
         {lista.map(p => (
           <li key={p.id} className="passsect-row-1">

@@ -49,7 +49,7 @@ class ProcesoSettingsMixin:
     REDIS_RECONNECT_BACKOFF_SECONDS: float = Field(default=30.0, description="Wait before retrying Redis after a failure.")
     PREDICTIVE_STATS_MAX_TICKETS: int = Field(default=200, description="Tickets analysed per predictive-stats request.")
     CHANGE_BATCH_SCORE_MAX: int = Field(default=100, description="Changes scored per CAB batch pass.")
-    DUCKDB_PATH: str = Field(default="", description="OLAP DuckDB file; empty = /var/contecflow/olap.duckdb or a temp dir.")
+    DUCKDB_PATH: str = Field(default="", description="Legacy (shared OLAP retired 29-11-2026): base folder for the per-company analytics store when ANALITICA_ALMACEN_DIR is empty.")
     AI_MODELS_CATALOG_PATH: str = Field(default="", description="AI model/price catalogue JSON; empty = app/core/ai_models.json.")
     APP_DB_USER: str = Field(default="", description="Non-owner DB role created by `python -m app.db.rls`.")
     APP_DB_PASSWORD: str = Field(default="", description="Password of APP_DB_USER.")

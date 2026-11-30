@@ -101,7 +101,11 @@ def organizacion_del_numero(db: Session, phone_number_id: Optional[str]) -> Opti
     if not phone_number_id:
         return None
     orgs = {f.organization_id for f in _filas(db, "phone_number_id") if (f.value or "").strip() == str(phone_number_id)}
-    return orgs.pop() if len(orgs) == 1 else None
+    if len(orgs) > 1:
+        # 29-11-2026 (multitenant §6.1): la ÚNICA que lo ha verificado con su token.
+        from app.services.identificadores_reclamables import organizacion_unica
+        return organizacion_unica(db, "whatsapp_numero", str(phone_number_id), orgs)
+    return orgs.pop() if orgs else None
 
 
 def comprobar_alta(db: Session, verify_token: Optional[str]) -> bool:

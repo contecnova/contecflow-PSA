@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
-import { Button, ClientSelect, FormField, Input, Modal, ProjectSelect, Select, Textarea } from '../ui'
+import { Button, ClientSelect, FormField, Input, Modal, PieDeModal, ProjectSelect, Select, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -70,13 +70,13 @@ export default function ModalPegarTranscripcion({ onClose, onCreada }: Props) {
             <Textarea rows={12} value={texto} onChange={e => setTexto(e.target.value)} inputClassName="reu-textarea" />
           </FormField>
         </div>
-        <div className="u-col-full reu-botonera">
+        <PieDeModal className="u-col-full">
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Sparkles size={14} />} loading={crear.isPending} disabled={!titulo.trim() || !texto.trim()}
+          <Button icon={<Sparkles />} loading={crear.isPending} disabled={!titulo.trim() || !texto.trim()}
             onClick={() => crear.mutate()}>
             {t('reuniones.pegar.procesar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
