@@ -23,7 +23,7 @@ export function PortalMessages() {
   const [tab, setTab] = useState('chat')
 
   const projectOptions = Array.isArray(client?.projects)
-    ? (client.projects as ClientProject[]).map(p => ({ id: p.id, name: p.name || p.code || p.id, code: p.code || '' }))
+    ? (client.projects as ClientProject[]).map(p => ({ id: p.id, name: p.name || p.code || '—', code: p.code || '' }))
     : []
   // La sesión tipa `project_id` como `string | number`; el backend lo da como UUID (texto).
   const proyectoDeSesion = client?.project_id as string | null | undefined
@@ -131,7 +131,7 @@ export function PortalInvoices() {
               <PortalCard key={inv.id}>
                 <div className="poadse-row-16">
                   <div className="u-flex1-min0">
-                    <div className="u-text3-mono-xs">#{inv.number || inv.id}</div>
+                    <div className="u-text3-mono-xs">{inv.number ? `#${inv.number}` : '—'}</div>
                     <div className="poadse-txt-2">{inv.client_name || t('pas_invoice')}</div>
                     <div className="poadse-row-17">
                       <span>{traducir('portaladvanced.emitida')} {fmtDate(inv.issue_date)}</span>

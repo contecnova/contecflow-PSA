@@ -6,6 +6,7 @@
  * - Por defecto (sección «Recertificación de accesos», `seguridad.recertificar`):
  *   lo que me toca revisar; cada decisión lleva un comentario obligatorio.
  */
+import { nombreDeFichero } from '../../lib/legible'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ShieldCheck } from 'lucide-react'
@@ -108,7 +109,7 @@ export function Campanas() {
     } catch (e) { toast.error(extractErr(e, t('seguridad_cuentas.err_accion'))) }
   }
   const exportar = async (c: Campana, formato: 'csv' | 'json') => {
-    try { descargar(`access-review-${c.id.slice(0, 8)}.${formato}`, await seguridadApi.exportarCampana(c.id, formato)) }
+    try { descargar(`${nombreDeFichero('access-review', c.name, c.created_at?.slice(0, 10))}.${formato}`, await seguridadApi.exportarCampana(c.id, formato)) }
     catch (e) { toast.error(extractErr(e, t('seguridad_cuentas.err_accion'))) }
   }
   const columnas: ColumnaTabla<Campana>[] = [

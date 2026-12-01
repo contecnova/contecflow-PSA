@@ -120,6 +120,11 @@
    "en": "Segregation of duties: whoever corrected the finding (or performed its actions) cannot close it",
    "zh": "职责分离：纠正发现项（或执行其措施）的人不能关闭该发现项"
   },
+  "aud_sod_proponente_no_aprueba": {
+   "es": "Segregación de funciones: quien propuso el programa de auditorías no puede aprobarlo",
+   "en": "Segregation of duties: whoever proposed the audit programme cannot approve it",
+   "zh": "职责分离：提出审核方案的人不能批准该方案"
+  },
   "aud_sod_ejecutor_no_verifica": {
    "es": "Segregación de funciones: quien hizo la acción no puede verificar su eficacia",
    "en": "Segregation of duties: whoever performed the action cannot verify its effectiveness",
@@ -294,6 +299,91 @@
    "es": "Ya hay una regla de escalado «{clave}»",
    "en": "There is already an escalation rule «{clave}»",
    "zh": "已存在升级规则「{clave}」"
+  },
+  "aud_ejecucion_externa": {
+   "es": "La auditoría la hace alguien de fuera (auditor por enlace, proveedor o cliente): nadie de dentro la puede tomar",
+   "en": "The audit is performed by an external party (auditor by link, supplier or customer): no internal user can take it",
+   "zh": "该审核由外部人员执行（链接审核员、供应商或客户）：内部人员不能接手"
+  },
+  "aud_alcance_unico": {
+   "es": "El acceso es para una auditoría o para un plan: indica uno de los dos",
+   "en": "The access is for one audit or one plan: give exactly one of them",
+   "zh": "访问权限只能针对一个审核或一个计划：请指定其中之一"
+  },
+  "aud_acceso_demasiado_largo": {
+   "es": "El enlace puede durar como mucho {maximo} días",
+   "en": "The link can last at most {maximo} days",
+   "zh": "链接最长有效 {maximo} 天"
+  },
+  "aud_acceso_sin_correo": {
+   "es": "El auditor no tiene correo: no se le puede mandar el enlace ni el código",
+   "en": "The auditor has no email: the link and the code cannot be sent",
+   "zh": "该审核员没有邮箱：无法发送链接或代码"
+  },
+  "aud_externo_con_conflicto": {
+   "es": "El tipo exige independencia y el auditor tiene conflictos de interés declarados",
+   "en": "The audit type requires independence and the auditor has declared conflicts of interest",
+   "zh": "该审核类型要求独立性，而该审核员已申报利益冲突"
+  },
+  "aud_acceso_no_valido": {
+   "es": "El enlace no es válido o ha caducado",
+   "en": "The link is not valid or has expired",
+   "zh": "链接无效或已过期"
+  },
+  "aud_acceso_bloqueado": {
+   "es": "Demasiados intentos: el acceso está bloqueado {minutos} minutos",
+   "en": "Too many attempts: access is blocked for {minutos} minutes",
+   "zh": "尝试次数过多：访问已被锁定 {minutos} 分钟"
+  },
+  "aud_codigo_necesario": {
+   "es": "Para entrar hace falta el código que se manda a tu correo",
+   "en": "You need the code sent to your email to enter",
+   "zh": "需要发送到您邮箱的代码才能进入"
+  },
+  "aud_codigo_no_exigido": {
+   "es": "Este acceso no pide código",
+   "en": "This access does not require a code",
+   "zh": "此访问不需要代码"
+  },
+  "aud_codigo_no_valido": {
+   "es": "El código no es correcto o ha caducado",
+   "en": "The code is wrong or has expired",
+   "zh": "代码错误或已过期"
+  },
+  "aud_acceso_solo_lectura": {
+   "es": "Este acceso es de solo lectura",
+   "en": "This access is read-only",
+   "zh": "此访问为只读"
+  },
+  "aud_sin_responsable": {
+   "es": "La auditoría no tiene responsable en la empresa a cuyo nombre guardar los ficheros",
+   "en": "The audit has no company owner under whose name the files can be stored",
+   "zh": "该审核在公司内没有负责人，无法以其名义保存文件"
+  },
+  "aud_portal_sin_cliente": {
+   "es": "Tu cuenta del portal no está ligada a ninguna empresa cliente",
+   "en": "Your portal account is not linked to any customer company",
+   "zh": "您的门户账户未关联任何客户公司"
+  },
+  "aud_destino_inactivo": {
+   "es": "El proveedor está dado de baja",
+   "en": "The supplier has been offboarded",
+   "zh": "该供应商已终止合作"
+  },
+  "aud_no_es_de_proveedor": {
+   "es": "La auditoría no es de un proveedor (ni la responde uno ni su ámbito apunta a uno)",
+   "en": "The audit is not about a supplier (no supplier answers it and its scope does not point to one)",
+   "zh": "该审核与供应商无关（既不是供应商填写，其范围也未指向供应商）"
+  },
+  "aud_riesgo_ya_evaluado": {
+   "es": "Esta auditoría ya pasó a la evaluación de riesgo del proveedor",
+   "en": "This audit has already been turned into the supplier risk assessment",
+   "zh": "该审核已转为供应商风险评估"
+  },
+  "aud_sin_criterios_de_riesgo": {
+   "es": "Ninguna pregunta lleva criterios de riesgo: indícalos a mano",
+   "en": "No question carries risk criteria: enter them by hand",
+   "zh": "没有问题带有风险标准：请手动填写"
   }
  },
  "que": {
@@ -313,6 +403,10 @@
   "aud_nivel_lpa": {"es": "nivel LPA", "en": "LPA level", "zh": "分层审核级别"},
   "aud_regla_escalado": {"es": "regla de escalado", "en": "escalation rule", "zh": "升级规则"},
   "aud_escalado": {"es": "escalado", "en": "escalation", "zh": "升级记录"},
-  "aud_copia_sin_conexion": {"es": "copia sin conexión", "en": "offline copy", "zh": "离线副本"}
+  "aud_copia_sin_conexion": {"es": "copia sin conexión", "en": "offline copy", "zh": "离线副本"},
+  "aud_acceso": {"es": "enlace de auditor externo", "en": "external auditor link", "zh": "外部审核员链接"},
+  "aud_auditor_externo": {"es": "auditor externo", "en": "external auditor", "zh": "外部审核员"},
+  "aud_proveedor": {"es": "proveedor", "en": "supplier", "zh": "供应商"},
+  "aud_cliente": {"es": "cliente", "en": "customer", "zh": "客户"}
  }
 }

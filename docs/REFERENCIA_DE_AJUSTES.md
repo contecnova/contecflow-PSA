@@ -197,6 +197,8 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `COLLAB_CALL_JOIN_PER_MIN` | `20` | Límite de tasa de la colaboración. |
 | `COLLAB_CALL_HISTORY_LIMIT` | `50` | Tamaño de página del historial de llamadas. |
 | `COLLAB_WEBHOOK_INCOMING_PER_MIN` | `120` | Límite de tasa del webhook entrante de colaboración. |
+| `WEBHOOK_ENTRANTE_REINTENTOS_MAX` | `5` | Reintentos propios de un webhook entrante cuyo proceso falló (D-17). |
+| `WEBHOOK_ENTRANTE_REINTENTO_BASE_SEGUNDOS` | `60` | Espera base entre reintentos de un webhook entrante; se dobla en cada intento. |
 | `COLLAB_CALENDAR_MAX_EVENTS` | `20` | Eventos de calendario devueltos. |
 | `COLLAB_PORTAL_MESSAGE_PER_MIN` | `25` | Límite de tasa de mensajes del portal. |
 | `PORTAL_CHAT_CALLS_ENABLED` | `True` | Chat del portal: el equipo puede llamar a clientes (por empresa, grupo `portal_chat`; docs/portal/CHAT_DEL_PORTAL.md). |
@@ -484,6 +486,8 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `BPMN_SERVICE_RETRIES` | `3` | BPM — reintentos de una acción automática antes de abrir un incidente (0-20; docs/BPM.md). Sobrescribible en vivo por empresa. |
 | `BPMN_STUCK_HOURS` | `72` | BPM — horas que un paso pendiente espera antes de contar su instancia como atascada (métricas de `/bpm`). Sobrescribible en vivo por empresa. |
 | `BPMN_SEGREGACION_DE_FUNCIONES` | `False` | BPM — segregación de funciones: quien diseña o publica una versión no aprueba en sus instancias. Apagado de serie; por empresa en vivo. |
+| `FLUJOS_PLAZOS_EN_HORARIO_LABORAL` | `False` | Flujos (paso 2 de FLUJOS_EN_BPM, P1) — el vencimiento de un paso de aprobación (`timeout_hours`, recordatorios) y el plazo de una fase de demanda cuentan horas laborables del calendario SLA de la empresa (jornada, días y festivos) en vez de horas de reloj. Apagado de serie (como antes); por empresa en vivo. |
+| `FLUJOS_EN_MOTOR_BPMN` | `True` | Flujos (FLUJOS_EN_BPM P4, 30-11-2026) — las ejecuciones nuevas de los flujos de automatización y del diseñador del Service Desk arrancan en el motor BPMN común. Apagado en una empresa, lo nuevo de esa empresa vuelve al motor de antes mientras este no se haya retirado (P6); lo que ya corre termina donde empezó. Por empresa en vivo. |
 | `BI_TOKEN_DAILY_REQUEST_LIMIT` | `10000` | Tokens BI — peticiones al día por token (0 = sin límite). |
 | `BI_BOOKMARK_SHARE_DAYS` | `30` | Marcadores BI — días que vale un enlace compartido (0 = sin caducidad). |
 | `RECURRING_TASKS_MAX_CATCHUP` | `10` | Tareas recurrentes — máximo de ocurrencias atrasadas que se crean al ponerse al día. |
@@ -1318,6 +1322,8 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 gru
 | automations | BPMN_SERVICE_RETRIES | int | 3 | BPM — reintentos de una acción automática antes de que sea un incidente (0-20) | en vivo (`bpmn_engine`) |
 | automations | BPMN_STUCK_HOURS | int | 72 | BPM — horas de un paso pendiente para contar la instancia como atascada | en vivo (`bpmn_gobierno`) |
 | automations | BPMN_SEGREGACION_DE_FUNCIONES | bool | false | BPM — quien diseña o publica una versión no aprueba en sus instancias | en vivo (`bpmn_engine`, `approval_engine`) |
+| automations | FLUJOS_PLAZOS_EN_HORARIO_LABORAL | bool | false | Flujos — plazos de pasos de aprobación y fases de demanda en horario laboral (calendario SLA) | en vivo (`flujos_comunes.reloj`) |
+| automations | FLUJOS_EN_MOTOR_BPMN | bool | true | Flujos — ejecuciones nuevas de automatización y del diseñador del SD en el motor BPMN común | en vivo (`flujos_comunes.en_bpmn`) |
 | locale | SCENARIO_CAPACITY_ROLES | str | `pm,team_lead,employee,subcontractor` | Escenarios — roles cuya capacidad cuenta (separados por comas) | en vivo |
 | locale | OVERTIME_LEGAL_ANNUAL_CAP_HOURS | float | 80.0 | Horas extra — tope legal anual por persona (horas; 80 = art. 35.2 ET; 0 = sin tope) | en vivo |
 | risk | RISK_BUDGET_OVER_FACTOR | float | 2.0 | Presupuesto — puntos por cada % por encima del 100 % | en vivo |

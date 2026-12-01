@@ -1,16 +1,19 @@
 /**
  * Auditorías F3 · Planificación (docs/AUDITORIAS.md §12): programas anuales, planes recurrentes (RRULE, ámbitos,
  * auditores y estrategia, banco LPA), calendario del mes (rejilla común persona × día, con las ocurrencias aún no
- * generadas) y cumplimiento del plan (a tiempo, tarde, vencidas, pendientes). Escribir pide `auditorias.gestionar`;
+ * generadas; F6: también por semana y reprogramar arrastrando) y cumplimiento del plan (a tiempo, tarde, vencidas,
+ * pendientes). Escribir pide `auditorias.gestionar`;
  * el servidor decide el resto. Solo kit; la rejilla de formularios con tokens está en `Auditorias.css`.
  */
 import { useMemo, useState } from 'react'
+import type { DragEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CalendarClock, CalendarDays, CalendarRange, CheckCircle2, Clock, FolderKanban, Play, Plus, Trash2 } from 'lucide-react'
 import {
-  Aviso, BarraDeFiltros, Button, Card, Cargando, GrupoDeOpciones, Input, KpiCard, Modal, NavegadorDeMes, PieDeModal,
-  RejillaPersonaDia, Segmentado, Select, SelectRico, StatusBadge, Switch, Tabla, Textarea, columnasDeDias, rangoDelMes,
+  Aviso, BarraDeFiltros, Button, Card, Cargando, DateInput, GrupoDeOpciones, Input, KpiCard, Modal, NavegadorDeMes,
+  NavegadorDeSemana, PieDeModal, RejillaPersonaDia, Segmentado, Select, SelectRico, StatusBadge, Switch, Tabla, Textarea,
+  columnasDeDias, lunesDe, rangoDeLaSemana, rangoDelMes,
 } from '../ui'
 import type { FilaDeRejilla } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
@@ -18,6 +21,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
+import { audApi } from '../../services/api/auditorias'
 import type { ResumenAud } from '../../services/api/auditorias'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { GrupoCumplimiento, PlanAud, ProgramaAud } from '../../services/api/auditoriasPlanificacion'
@@ -332,11 +336,25 @@ function tonoDe(lista: ResumenAud[]) {
 function Calendario() {
   const t = useAppT()
   const navegar = useNavigate()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { puede } = useAuth()
+  // F6 (docs/AUDITORIAS.md §15.4): vista de mes o de semana y reprogramar arrastrando (o con «Reprogramar» de la
+  // lista del día, la alternativa con teclado). Solo `auditorias.gestionar` y solo las que aún se planifican.
+  const gestiona = puede('auditorias.gestionar')
+  const [unidad, setUnidad] = useState<'mes' | 'semana'>('mes')
   const [mes, setMes] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [lunes, setLunes] = useState(() => lunesDe(new Date()))
   const [dia, setDia] = useState<string | null>(null)
-  const { desde, hasta } = rangoDelMes(mes)
+  const [reprogramar, setReprogramar] = useState<ResumenAud | null>(null)
+  const { desde, hasta } = unidad === 'mes' ? rangoDelMes(mes) : rangoDeLaSemana(lunes)
   const f = { desde, hasta }
   const { data, isLoading } = useQuery({ queryKey: CLAVES_AUD_PLAN.calendario(f), queryFn: () => audPlanApi.calendario(f) })
+  const mover = useMutation({
+    mutationFn: ({ a, fecha }: { a: ResumenAud; fecha: string }) => audApi.editar(a.id, datosDeReprogramacion(a, fecha)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['aud'] }); toast.success(t('aud.pl_reprogramada')); setReprogramar(null) },
+    onError: e => toast.error(extractErr(e)),
+  })
   const filas = useMemo<FilaCal[]>(() => {
     const porAuditor = new Map<string, FilaCal>()
     const fila = (id: string, nombre: string) => {
@@ -356,23 +374,51 @@ function Calendario() {
     return [...porAuditor.values()]
   }, [data, t])
   const delDia = (data?.auditorias ?? []).filter(a => a.fecha_prevista === dia)
+  const movible = (a: ResumenAud) => gestiona && a.origen === 'auditorias' && REPROGRAMABLES.includes(a.estado)
   if (isLoading) return <Cargando />
   return (
     <div className="u-stack-12">
-      <NavegadorDeMes mes={mes} onCambiar={m => { setMes(m); setDia(null) }} />
+      <BarraDeFiltros>
+        <Segmentado aria-label={t('aud.pl_vista_calendario')} valor={unidad} onChange={v => { setUnidad(v as 'mes' | 'semana'); setDia(null) }}
+          opciones={[{ valor: 'mes', etiqueta: t('aud.pl_vista_mes') }, { valor: 'semana', etiqueta: t('aud.pl_vista_semana') }]} />
+        {unidad === 'mes'
+          ? <NavegadorDeMes mes={mes} onCambiar={m => { setMes(m); setDia(null) }} />
+          : <NavegadorDeSemana lunes={lunes} onCambiar={l => { setLunes(l); setDia(null) }} />}
+      </BarraDeFiltros>
       {filas.length === 0
-        ? <Aviso tono="info">{t('aud.pl_mes_vacio')}</Aviso>
+        ? <Aviso tono="info">{t(unidad === 'mes' ? 'aud.pl_mes_vacio' : 'aud.pl_semana_vacia')}</Aviso>
         : <RejillaPersonaDia<FilaCal> titulo={t('aud.pl_calendario')} cabeceraFilas={t('aud.auditor')} filas={filas}
-          columnas={columnasDeDias(desde, hasta)}
+          columnas={columnasDeDias(desde, hasta)} unidad={unidad === 'semana' ? 'semana' : 'dia'}
           leyenda={[{ clave: 'pendiente', etiqueta: t('aud.pl_leyenda_pendiente'), tono: 'info' },
             { clave: 'hecha', etiqueta: t('aud.pl_leyenda_hecha'), tono: 'success' },
             { clave: 'vencida', etiqueta: t('aud.pl_leyenda_vencida'), tono: 'danger' },
             { clave: 'prevista', etiqueta: t('aud.pl_leyenda_prevista'), tono: 'neutral', tentativa: true }]}
+          notaLeyenda={gestiona ? t('aud.pl_arrastrar_ayuda') : undefined}
           celda={(fila, col) => {
             const lista = fila.auditorias.get(col.clave)
-            if (lista?.length) return { tono: tonoDe(lista), contenido: lista.length, detalle: lista.map(a => a.codigo).join(', ') }
+            // Soltar en cualquier día de la rejilla cambia la fecha (el auditor no cambia: se reasigna en la ficha).
+            const soltar = gestiona ? {
+              onDragOver: (e: DragEvent<HTMLButtonElement>) => { if (e.dataTransfer.types.includes(TIPO_DND)) e.preventDefault() },
+              onDrop: (e: DragEvent<HTMLButtonElement>) => {
+                const id = e.dataTransfer.getData(TIPO_DND)
+                const a = (data?.auditorias ?? []).find(x => x.id === id)
+                e.preventDefault()
+                if (a && a.fecha_prevista !== col.clave) mover.mutate({ a, fecha: col.clave })
+              },
+            } : undefined
+            if (lista?.length) {
+              const movibles = lista.filter(movible)
+              // Se arrastra la celda si tiene UNA auditoría reprogramable; con varias, «Reprogramar» en la lista del día.
+              const arrastre = movibles.length === 1 ? {
+                draggable: true,
+                onDragStart: (e: DragEvent<HTMLButtonElement>) => { e.dataTransfer.setData(TIPO_DND, movibles[0].id); e.dataTransfer.effectAllowed = 'move' },
+              } : {}
+              return { tono: tonoDe(lista), contenido: unidad === 'semana' ? lista.map(a => a.codigo).join(' · ') : lista.length,
+                detalle: lista.map(a => a.codigo).join(', '), boton: { ...soltar, ...arrastre } }
+            }
             const n = fila.previstas.get(col.clave)
-            return n ? { tono: 'neutral', tentativa: true, contenido: n, detalle: t('aud.pl_previstas') } : null
+            if (n) return { tono: 'neutral', tentativa: true, contenido: n, detalle: t('aud.pl_previstas'), boton: soltar }
+            return soltar ? { boton: soltar } : null
           }}
           onCelda={(_fila, col) => setDia(col.clave)} />}
       {dia && (
@@ -385,8 +431,50 @@ function Calendario() {
             { key: 'ambito', label: t('aud.ambito'), render: (_v, a) => a.ambito || '—' },
             { key: 'auditor', label: t('aud.auditor'), render: (_v, a) => a.auditor || '—' },
             { key: 'estado', label: t('aud.estado'), render: (_v, a) => <div className="frm-fila"><EstadoAud valor={a.estado} />{a.vencida && <EstadoAud valor="vencida" />}</div> },
+            { key: 'acciones', label: t('aud.pl_col_acciones'), sortable: false, render: (_v, a) => (movible(a)
+              ? <Button size="sm" variant="secondary" icon={<CalendarClock />} onClick={e => { e.stopPropagation(); setReprogramar(a) }}>
+                {t('aud.pl_reprogramar')}</Button>
+              : null) },
           ]} />)}
+      {reprogramar && (
+        <Reprogramar auditoria={reprogramar} cargando={mover.isPending} onClose={() => setReprogramar(null)}
+          onGuardar={fecha => mover.mutate({ a: reprogramar, fecha })} />)}
     </div>
+  )
+}
+
+/** Tipo de arrastre propio (otras zonas de la página no aceptan lo que se suelta aquí). */
+const TIPO_DND = 'application/x-contecflow-auditoria'
+/** Estados en que la auditoría aún se planifica (el servidor solo deja editar la fecha en ellos). */
+const REPROGRAMABLES = ['planificada', 'asignada']
+
+/** La fecha nueva y, si tenía ventana, la ventana desplazada los mismos días. */
+function datosDeReprogramacion(a: ResumenAud, fecha: string): Record<string, string> {
+  const datos: Record<string, string> = { fecha_prevista: fecha }
+  if (a.ventana_hasta && a.fecha_prevista) {
+    const dias = Math.round((Date.parse(`${fecha}T00:00:00Z`) - Date.parse(`${a.fecha_prevista}T00:00:00Z`)) / 86400000)
+    const fin = new Date(Date.parse(`${a.ventana_hasta}T00:00:00Z`) + dias * 86400000)
+    datos.ventana_hasta = fin.toISOString().slice(0, 10)
+  }
+  return datos
+}
+
+function Reprogramar({ auditoria, cargando, onClose, onGuardar }: {
+  auditoria: ResumenAud; cargando: boolean; onClose: () => void; onGuardar: (fecha: string) => void
+}) {
+  const t = useAppT()
+  const [fecha, setFecha] = useState(auditoria.fecha_prevista ?? '')
+  return (
+    <Modal open title={t('aud.pl_reprogramar')} subtitle={auditoria.codigo} onClose={onClose} cambiosSinGuardar={fecha !== auditoria.fecha_prevista}>
+      <div className="u-stack-12">
+        <DateInput label={t('aud.fecha_prevista')} value={fecha} onChange={e => setFecha(e.target.value)} required />
+        {auditoria.ventana_hasta && <Aviso tono="info">{t('aud.pl_reprogramar_ventana')}</Aviso>}
+        <PieDeModal>
+          <Button disabled={!fecha || fecha === auditoria.fecha_prevista} loading={cargando} onClick={() => onGuardar(fecha)}>{t('aud.guardar')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
   )
 }
 

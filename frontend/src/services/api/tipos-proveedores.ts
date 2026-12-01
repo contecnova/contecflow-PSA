@@ -33,13 +33,25 @@ export type EstadoDeCumplimiento = 'ok' | 'attention' | 'blocked'
 export type AQuienSeAsigna = 'person' | 'supplier' | 'person_and_supplier' | 'none'
 export type TonoDePuntuacion = 'ok' | 'warning' | 'critical' | string
 
+/** D-19 (migración 255): roles de la ficha única de tercero (`proveedores.tipos.ROLES`). */
+export type RolDeTercero = 'subcontrata' | 'fabricante' | 'certificacion' | 'proveedor'
+/** Categoría del tercero como fabricante (`tipos.CATEGORIAS_DE_FABRICANTE`). */
+export type CategoriaDeFabricante = 'software' | 'hardware' | 'saas' | 'cloud' | 'telecom' | 'consulting' | 'other'
+
 /** Campos de clasificación que `serializar.clasificacion` añade a la ficha del subcontratista. */
 export interface ClasificacionDeProveedor {
   kind: TipoDeProveedor
   engagement_modes: ModoDeRelacion[]
   lifecycle_status: CicloDeVida
   freelancer_worker_id: string | null
-  alm_vendor_id: string | null
+  /** D-19: roles del tercero y sus datos de fabricante (antes `alm_vendor_id`, enlace a otro maestro). */
+  roles: RolDeTercero[]
+  category: CategoriaDeFabricante | null
+  support_email: string | null
+  support_phone: string | null
+  support_url: string | null
+  account_manager: string | null
+  account_number: string | null
   internal_owner_id: string | null
   legal_name: string | null
   website: string | null
@@ -120,6 +132,16 @@ export type FichaDeProveedor = Subcontratista & {
   compliance: { status: EstadoDeCumplimiento; missing: TipoDeDocumentoProveedor[]; expiring: DocumentoDeProveedor[] }
   scorecard: { score: number | null; tone: TonoDePuntuacion }
   assign_to: AQuienSeAsigna
+  /** D-19 (`terceros.evaluaciones`): las tres evaluaciones del tercero en su ficha. */
+  evaluations?: EvaluacionesDelTercero
+}
+
+/** D-19: riesgo y diligencia debida, alcance en certificación / NIS2 y desempeño como fabricante. */
+export interface EvaluacionesDelTercero {
+  risk: EvaluacionDeRiesgoProveedor[]
+  certification: { id: string; programa_id: string | null; criticidad: string; resultado: string;
+                   evaluado_en: string | null; proxima_evaluacion: string | null }[]
+  performance: { id: string; period: string; composite_score: number | null; evaluated_at: string | null }[]
 }
 
 /** Tramo de escalado por volumen. */
@@ -549,7 +571,13 @@ export interface ClasificacionIn {
   kind?: TipoDeProveedor | null
   engagement_modes?: ModoDeRelacion[] | null
   training_enabled?: boolean | null
-  alm_vendor_id?: string | null
+  roles?: RolDeTercero[] | null
+  category?: CategoriaDeFabricante | null
+  support_email?: string | null
+  support_phone?: string | null
+  support_url?: string | null
+  account_manager?: string | null
+  account_number?: string | null
   internal_owner_id?: string | null
   legal_name?: string | null
   website?: string | null
@@ -614,27 +642,4 @@ export interface ConsumoIn {
 export interface DocumentoIn {
   doc_type?: TipoDeDocumentoProveedor
   reference?: string | null
-  issuer?: string | null
-  issued_at?: string | null
-  expires_at?: string | null
-  coverage_amount?: number | null
-  document_url?: string | null
-  notes?: string | null
-  verified?: boolean | null
-}
-export interface EvaluacionIn {
-  criteria: Partial<Record<CriterioDeRiesgo, number>>
-  due_diligence_done?: boolean
-  notes?: string | null
-  assessed_at?: string | null
-}
-export interface AccesoIn {
-  worker_id?: string | null
-  system: string
-  data_category?: string | null
-  access_level?: NivelDeAcceso
-  personal_data?: boolean
-  justification?: string | null
-  granted_at?: string | null
-  expires_at?: string | null
-}
+  issuer?: string | nu

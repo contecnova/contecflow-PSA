@@ -22,6 +22,15 @@ def _ajuste(db, org, clave, valor):
     db.commit()
 
 
+def _secreto(db, org, proveedor, clave, valor):
+    """D-16 (migración 258): un secreto de la empresa es su credencial cifrada (ya no un ajuste)."""
+    from app.core.encryption import encrypt_value
+    from app.models.settings import IntegrationCredential
+    db.add(IntegrationCredential(organization_id=org, provider=proveedor, key=clave, is_secret=True,
+                                 value_encrypted=encrypt_value(valor)))
+    db.commit()
+
+
 def _desactivar(db, org_id):
     from app.models.mfa import Organization
     db.get(Organization, org_id).is_active = False
@@ -101,7 +110,7 @@ def test_8_workspace_en_varias_organizaciones_se_rechaza(client, db, seed_multit
 def test_8_firma_con_el_secreto_de_la_organizacion_del_workspace(client, db, seed_multitenant, monkeypatch):
     monkeypatch.setattr(settings, "SLACK_SIGNING_SECRET", "sec-global", raising=False)
     _ajuste(db, ORG_B, "SLACK_TEAM_ID", "T-B")
-    _ajuste(db, ORG_B, "SLACK_SIGNING_SECRET", "sec-b")
+    _secreto(db, ORG_B, "slack", "signing_secret", "sec-b")
     assert _post_slack(client, "sec-b", team_id="T-B").status_code == 200
     assert _post_slack(client, "sec-global", team_id="T-B").status_code == 403
     # Workspace sin vínculo: el global, como antes.
@@ -121,13 +130,23 @@ def test_9_sms_se_verifica_con_el_token_de_la_organizacion_del_numero(db, seed_m
     monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", "tok-global", raising=False)
     db.add(IntegrationCredential(organization_id=ORG_B, provider="twilio", key="from_number", value="+34600000002"))
     db.commit()
-    _ajuste(db, ORG_B, "TWILIO_AUTH_TOKEN", "tok-b")
+    _secreto(db, ORG_B, "twilio", "auth_token", "tok-b")
     url = "https://x/api/v1/sd/inbound/sms"
     de_b = {"To": "+34600000002", "From": "+1", "Body": "hola"}
     assert validate_twilio_signature(url, de_b, _firma_twilio("tok-b", url, de_b), db)
     assert not validate_twilio_signature(url, de_b, _firma_twilio("tok-global", url, de_b), db)
     otro = {"To": "+34999", "From": "+1", "Body": "hola"}
     assert validate_twilio_signature(url, otro, _firma_twilio("tok-global", url, otro), db)
+
+
+def test_d16_un_secreto_ya_no_se_lee_de_un_ajuste_y_lo_no_secreto_si(db, seed_multitenant):
+    """D-16 resto completo (migración 258): el respaldo de `app_settings` solo vale para lo NO secreto."""
+    from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
+    _ajuste(db, ORG_B, "SLACK_SIGNING_SECRET", "en-claro-en-un-ajuste")
+    _ajuste(db, ORG_B, "SHAREPOINT_SITE_ID", "sitio-b")
+    assert secreto_propio_de_la_organizacion(db, "slack", "signing_secret", "SLACK_SIGNING_SECRET", ORG_B) is None
+    assert secreto_propio_de_la_organizacion(db, "ms_graph", "sharepoint_site_id", "SHAREPOINT_SITE_ID",
+                                             ORG_B) == "sitio-b"
 
 
 # ── #10 Organización desactivada ─────────────────────────────────────────────

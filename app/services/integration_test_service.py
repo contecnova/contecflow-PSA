@@ -48,6 +48,7 @@ from app.core.config import settings
 # que escribe el admin (webhook de Slack, base de Adobe Sign, host SMTP) ya no
 # sirven para sondear la red interna con el estado HTTP como oráculo.
 from app.core.outbound_url import cliente_httpx, validar_host_saliente
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.integrations.test")
 
@@ -66,7 +67,7 @@ def _test_smtp(cfg: dict, db: Session) -> dict:
     from app.services.notification_service import ServidorSmtp, comprobar_smtp
     host, port = cfg.get("host"), cfg.get("port") or 587
     if not host:
-        return {"ok": False, "detail": "SMTP host no configurado"}
+        return {"ok": False, "detail": texto("int.prueba.smtp_sin_host")}
     try:
         validar_host_saliente(host, field="SMTP host")
         comprobar_smtp(ServidorSmtp(
@@ -74,7 +75,7 @@ def _test_smtp(cfg: dict, db: Session) -> dict:
             password=cfg.get("password") or None,
             timeout=outbound_http_timeout(db, default=10.0),
         ))
-        return {"ok": True, "detail": f"Conexión SMTP OK ({host}:{port})"}
+        return {"ok": True, "detail": texto("int.prueba.smtp_ok", host=host, puerto=port)}
     except Exception as exc:
         logger.warning("_test_smtp: excepcion ignorada", exc_info=True)
         return _err(exc, "SMTP")
@@ -85,12 +86,12 @@ def _test_aws_s3(cfg: dict, db: Session) -> dict:
         import boto3
         bucket = cfg.get("bucket")
         if not bucket:
-            return {"ok": False, "detail": "Bucket no configurado"}
+            return {"ok": False, "detail": texto("int.prueba.s3_sin_bucket")}
         # M101 (auditoría 22-11-2026): sin claves propias la prueba NO usa la
         # cadena de credenciales del servidor (rol de la instancia, variables de
         # entorno): diría «OK» con las de la plataforma, no con las de la empresa.
         if not (cfg.get("access_key") and cfg.get("secret_key")):
-            return {"ok": False, "detail": "Faltan access_key y secret_key", "verificado": "nada"}
+            return {"ok": False, "detail": texto("int.prueba.s3_sin_claves"), "verificado": "nada"}
         client = boto3.client(
             "s3",
             region_name=cfg.get("region") or settings.AWS_REGION,  # 19-11-2026: sin región fija
@@ -98,7 +99,7 @@ def _test_aws_s3(cfg: dict, db: Session) -> dict:
             aws_secret_access_key=cfg.get("secret_key"),
         )
         client.head_bucket(Bucket=bucket)
-        return {"ok": True, "detail": f"head_bucket OK ({bucket})"}
+        return {"ok": True, "detail": texto("int.prueba.s3_ok", bucket=bucket)}
     except Exception as exc:
         logger.warning("_test_aws_s3: excepcion ignorada", exc_info=True)
         return _err(exc, "AWS S3")
@@ -111,10 +112,10 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
     from app.services.m365_service import probar_conexion
     r = probar_conexion(db, _org_de_la_prueba.get())
     if r["ok"]:
-        return {"ok": True, "detail": f"Token y tenant verificados ({r.get('tenant') or '-'}; {r['origen']})",
+        return {"ok": True, "detail": texto("int.prueba.graph_ok", tenant=r.get("tenant") or "-", origen=r["origen"]),
                 "verificado": r["verificado"]}
     if r["verificado"] == "sin_credencial":
-        return {"ok": False, "detail": "tenant_id / client_id / client_secret incompletos", "verificado": "nada"}
+        return {"ok": False, "detail": texto("int.prueba.graph_incompleto"), "verificado": "nada"}
     motivo = r.get("error") or f"HTTP {r.get('status')}"
     # 30-11-2026: «MS Graph: HTTP 403» no decía qué hacer. Con token y 401/403 las credenciales
     # son buenas y falta el permiso de aplicación (consentimiento de administrador).
@@ -131,15 +132,15 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
 def _test_slack(cfg: dict, db: Session) -> dict:
     webhook = cfg.get("webhook_url")
     if not webhook:
-        return {"ok": False, "detail": "webhook_url no configurado"}
+        return {"ok": False, "detail": texto("int.prueba.slack_sin_url")}
     # We don't actually post a message — just verify the URL is reachable.
     # Slack returns 400 for an empty body, which proves the host accepts.
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             r = c.post(webhook, json={})
         if r.status_code in (200, 400):
-            return {"ok": True, "detail": f"Slack webhook responde HTTP {r.status_code}"}
-        return {"ok": False, "detail": f"Slack respondió HTTP {r.status_code}"}
+            return {"ok": True, "detail": texto("int.prueba.slack_ok", estado=r.status_code)}
+        return {"ok": False, "detail": texto("int.prueba.http", servicio="Slack", estado=r.status_code)}
     except Exception as exc:
         logger.warning("_test_slack: excepcion ignorada", exc_info=True)
         return _err(exc, "Slack")
@@ -148,12 +149,12 @@ def _test_slack(cfg: dict, db: Session) -> dict:
 def _test_twilio(cfg: dict, db: Session) -> dict:
     sid, token = cfg.get("account_sid"), cfg.get("auth_token")
     if not (sid and token):
-        return {"ok": False, "detail": "account_sid o auth_token vacíos"}
+        return {"ok": False, "detail": texto("int.prueba.twilio_incompleto")}
     try:
         from twilio.rest import Client as _TwilioClient
         client = _TwilioClient(sid, token)
         acct = client.api.v2010.accounts(sid).fetch()
-        return {"ok": True, "detail": f"Twilio cuenta '{acct.friendly_name}' status={acct.status}"}
+        return {"ok": True, "detail": texto("int.prueba.twilio_ok", cuenta=acct.friendly_name, estado=acct.status)}
     except Exception as exc:
         logger.debug("_test_twilio: excepcion ignorada", exc_info=True)
         return _err(exc, "Twilio")
@@ -162,14 +163,14 @@ def _test_twilio(cfg: dict, db: Session) -> dict:
 def _test_stripe(cfg: dict, db: Session) -> dict:
     key = cfg.get("secret_key")
     if not key:
-        return {"ok": False, "detail": "secret_key vacía"}
+        return {"ok": False, "detail": texto("int.prueba.stripe_sin_clave")}
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             r = c.get("https://api.stripe.com/v1/balance", auth=(key, ""))
         if r.status_code == 200:
             data = r.json()
-            return {"ok": True, "detail": f"Stripe balance OK — {len(data.get('available', []))} currencies"}
-        return {"ok": False, "detail": f"Stripe HTTP {r.status_code}"}
+            return {"ok": True, "detail": texto("int.prueba.stripe_ok", n=len(data.get("available", [])))}
+        return {"ok": False, "detail": texto("int.prueba.http", servicio="Stripe", estado=r.status_code)}
     except Exception as exc:
         logger.warning("_test_stripe: excepcion ignorada", exc_info=True)
         return _err(exc, "Stripe")
@@ -182,25 +183,24 @@ def _test_docusign(cfg: dict, db: Session) -> dict:
     dice que la credencial queda sin verificar (`verificado: configuracion`)."""
     faltan = [k for k in ("integration_key", "secret_key", "account_id") if not cfg.get(k)]
     if faltan:
-        return {"ok": False, "detail": f"Faltan: {', '.join(faltan)}", "verificado": "nada"}
+        return {"ok": False, "detail": texto("int.prueba.faltan", campos=", ".join(faltan)), "verificado": "nada"}
     from app.services.esign_providers import _ds_auth
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             r = c.get(f"{_ds_auth(None).rstrip('/')}/.well-known/openid-configuration")
         if r.status_code != 200:
-            return {"ok": False, "detail": f"DocuSign HTTP {r.status_code}", "verificado": "nada"}
+            return {"ok": False, "detail": texto("int.prueba.http", servicio="DocuSign", estado=r.status_code), "verificado": "nada"}
     except Exception as exc:
         logger.warning("_test_docusign: excepcion ignorada", exc_info=True)
         return {**_err(exc, "DocuSign"), "verificado": "nada"}
     return {"ok": True, "verificado": "configuracion",
-            "detail": "Configuración completa y servidor de DocuSign alcanzable. La clave se verifica al "
-                      "conectar la cuenta (OAuth): la prueba no puede hacerlo sin un usuario."}
+            "detail": texto("int.prueba.docusign_ok")}
 
 
 def _test_adobe_sign(cfg: dict, db: Session) -> dict:
     base = cfg.get("base_url")
     if not base:
-        return {"ok": False, "detail": "base_url vacía"}
+        return {"ok": False, "detail": texto("int.prueba.sin_url_base")}
     # Probe the discovery endpoint (no auth needed) to confirm host is right.
 
     try:
@@ -208,9 +208,8 @@ def _test_adobe_sign(cfg: dict, db: Session) -> dict:
             r = c.get(f"{base.rstrip('/')}/baseUris")
         if r.status_code in (200, 401):
             return {"ok": True, "verificado": "alcance",
-                    "detail": f"Adobe Sign endpoint alcanzable (HTTP {r.status_code}). La credencial se "
-                              "verifica al conectar la cuenta (OAuth)."}
-        return {"ok": False, "detail": f"Adobe Sign HTTP {r.status_code}"}
+                    "detail": texto("int.prueba.adobe_ok", estado=r.status_code)}
+        return {"ok": False, "detail": texto("int.prueba.http", servicio="Adobe Sign", estado=r.status_code)}
     except Exception as exc:
         logger.warning("_test_adobe_sign: excepcion ignorada", exc_info=True)
         return _err(exc, "Adobe Sign")
@@ -233,8 +232,8 @@ def _test_ai_providers(cfg: dict, db: Session) -> dict:
                     json={"model": settings.CONTECFLOW_AI_MODEL, "messages": [{"role": "user", "content": "ping"}]},
                 )
             if r.status_code == 200:
-                return {"ok": True, "detail": "Anthropic API key válida"}
-            return {"ok": False, "detail": f"Anthropic HTTP {r.status_code}"}
+                return {"ok": True, "detail": texto("int.prueba.clave_ia_ok", servicio="Anthropic")}
+            return {"ok": False, "detail": texto("int.prueba.http", servicio="Anthropic", estado=r.status_code)}
         except Exception as exc:
             logger.warning("_test_ai_providers: excepcion ignorada", exc_info=True)
             return _err(exc, "Anthropic")
@@ -243,18 +242,18 @@ def _test_ai_providers(cfg: dict, db: Session) -> dict:
             with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
                 r = c.get(f"{settings.OPENAI_API_URL.rstrip('/')}/models", headers={"Authorization": f"Bearer {oai_key}"})
             if r.status_code == 200:
-                return {"ok": True, "detail": "OpenAI API key válida"}
-            return {"ok": False, "detail": f"OpenAI HTTP {r.status_code}"}
+                return {"ok": True, "detail": texto("int.prueba.clave_ia_ok", servicio="OpenAI")}
+            return {"ok": False, "detail": texto("int.prueba.http", servicio="OpenAI", estado=r.status_code)}
         except Exception as exc:
             logger.warning("_test_ai_providers: excepcion ignorada", exc_info=True)
             return _err(exc, "OpenAI")
-    return {"ok": False, "detail": "Ni Anthropic ni OpenAI key configurada"}
+    return {"ok": False, "detail": texto("int.prueba.ia_sin_clave")}
 
 
 def _test_open_exchange_rates(cfg: dict, db: Session) -> dict:
     app_id = cfg.get("app_id")
     if not app_id:
-        return {"ok": False, "detail": "app_id vacío"}
+        return {"ok": False, "detail": texto("int.prueba.oer_sin_app")}
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             # M5: el App ID en la cabecera, no en la URL.
@@ -262,8 +261,8 @@ def _test_open_exchange_rates(cfg: dict, db: Session) -> dict:
                       headers={"Authorization": f"Token {app_id}"})
         if r.status_code == 200:
             j = r.json()
-            return {"ok": True, "detail": f"OER OK — base={j.get('base')} rates={list(j.get('rates', {}).keys())}"}
-        return {"ok": False, "detail": f"OER HTTP {r.status_code}"}
+            return {"ok": True, "detail": texto("int.prueba.oer_ok", base=j.get("base"), n=len(j.get("rates", {})))}
+        return {"ok": False, "detail": texto("int.prueba.http", servicio="Open Exchange Rates", estado=r.status_code)}
     except Exception as exc:
         logger.warning("_test_open_exchange_rates: excepcion ignorada", exc_info=True)
         return _err(exc, "OpenExchangeRates")
@@ -273,8 +272,8 @@ def _test_webhooks(cfg: dict, db: Session) -> dict:
     # Inbound-only signing secrets — nothing to probe outbound.
     configured = [k for k, v in cfg.items() if v]
     if not configured:
-        return {"ok": False, "detail": "Sin secretos configurados"}
-    return {"ok": True, "detail": f"Secretos cargados: {', '.join(configured)} (verificación pasiva)"}
+        return {"ok": False, "detail": texto("int.prueba.sin_secretos")}
+    return {"ok": True, "detail": texto("int.prueba.secretos_ok", secretos=", ".join(configured))}
 
 
 _org_de_la_prueba: ContextVar[Optional[str]] = ContextVar("org_de_la_prueba", default=None)
@@ -291,9 +290,9 @@ def _test_sd_mailbox(cfg: dict, db: Session) -> dict:
     # pinta el resultado en el idioma del operador (antes, texto fijo en castellano).
     if r.get("ok"):
         return {"ok": True, "verificado": "credencial_y_uso",
-                "detail": f"{r.get('protocol')}: {r.get('unread')} sin leer",
+                "detail": texto("int.prueba.buzon_ok", protocolo=r.get("protocol"), n=r.get("unread") or 0),
                 "code": "buzon_prueba_ok", "params": {"protocolo": r.get("protocol"), "n": r.get("unread") or 0}}
-    return {"ok": False, "verificado": "nada", "detail": str(r.get("error") or "Buzón sin configurar"),
+    return {"ok": False, "verificado": "nada", "detail": str(r.get("error") or texto("int.prueba.buzon_sin_configurar")),
             "code": r.get("code") or "buzon_sin_configurar", "params": r.get("params") or {}}
 
 
@@ -305,18 +304,18 @@ def _test_whatsapp(cfg: dict, db: Session) -> dict:
     from app.services.service_desk.canal_whatsapp import GRAPH, VERSION_POR_DEFECTO
     numero, token = cfg.get("phone_number_id"), cfg.get("access_token")
     if not (numero and token):
-        return {"ok": False, "detail": "phone_number_id o access_token vacíos", "verificado": "nada"}
+        return {"ok": False, "detail": texto("int.prueba.whatsapp_incompleto"), "verificado": "nada"}
     version = str(cfg.get("api_version") or VERSION_POR_DEFECTO)
     if not re.fullmatch(r"v\d{1,3}\.\d{1,2}", version) or not re.fullmatch(r"\d{1,30}", str(numero)):
-        return {"ok": False, "detail": "phone_number_id o api_version no válidos", "verificado": "nada"}
+        return {"ok": False, "detail": texto("int.prueba.whatsapp_no_valido"), "verificado": "nada"}
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             r = c.get(f"{GRAPH}/{version}/{numero}", params={"fields": "display_phone_number"},
                       headers={"Authorization": f"Bearer {token}"})
         if r.status_code == 200:
             return {"ok": True, "verificado": "credencial_y_uso",
-                    "detail": f"Número {r.json().get('display_phone_number') or numero} accesible"}
-        return {"ok": False, "verificado": "alcance", "detail": f"WhatsApp HTTP {r.status_code}"}
+                    "detail": texto("int.prueba.whatsapp_ok", numero=r.json().get("display_phone_number") or numero)}
+        return {"ok": False, "verificado": "alcance", "detail": texto("int.prueba.http", servicio="WhatsApp", estado=r.status_code)}
     except Exception as exc:
         logger.warning("_test_whatsapp: excepcion ignorada", exc_info=True)
         return {**_err(exc, "WhatsApp"), "verificado": "nada"}
@@ -325,9 +324,9 @@ def _test_whatsapp(cfg: dict, db: Session) -> dict:
 def _test_monitoring(cfg: dict, db: Session) -> dict:
     """Alertas de monitorización: solo entrada (token que trae el emisor)."""
     if not cfg.get("ingest_token"):
-        return {"ok": False, "detail": "ingest_token vacío", "verificado": "nada"}
+        return {"ok": False, "detail": texto("int.prueba.sin_token_ingesta"), "verificado": "nada"}
     return {"ok": True, "verificado": "pasivo",
-            "detail": "Token cargado; se verifica con el primer evento recibido"}
+            "detail": texto("int.prueba.token_ingesta_ok")}
 
 
 def _probar_alm(clave: str):
@@ -405,12 +404,12 @@ def test_provider_connection(db: Session, provider: str, org_id: Optional[str] =
     The probe is wrapped in a final try/except so the API endpoint never 500s.
     """
     if provider not in PROVIDER_REGISTRY:
-        return {"ok": False, "detail": f"unknown provider: {provider}", "provider": provider,
+        return {"ok": False, "detail": texto("int.prueba.desconocida", proveedor=provider), "provider": provider,
                 "code": "integracion_desconocida", "params": {"proveedor": provider}}
     probe = _PROBES.get(provider)
     if probe is None:
         # Incidencia 10 (23-11-2026): con código; el aviso salía en inglés.
-        return {"ok": False, "detail": f"no test probe defined for {provider}", "provider": provider,
+        return {"ok": False, "detail": texto("int.prueba.sin_prueba", proveedor=provider), "provider": provider,
                 "code": "integracion_sin_prueba", "params": {"proveedor": provider}}
     marca = _org_de_la_prueba.set(org_id)
     try:

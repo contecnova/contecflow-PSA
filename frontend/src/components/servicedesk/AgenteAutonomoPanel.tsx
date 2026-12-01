@@ -107,7 +107,7 @@ function Registro() {
             <li key={e.id} className="sdm-list__item">
               <div className="u-flex1-min0 u-stack-6">
                 <div className="u-wrap-8">
-                  <span className="u-mono u-600">{e.ticket_number || e.ticket_id}</span>
+                  <span className="u-mono u-600">{e.ticket_number || t('legible.ticket_no_disponible')}</span>
                   <StatusBadge kind={ESTADO_KIND[e.status] || 'neutral'} caps={false}>{etiquetaCodigo(t, 'sd_mercado.ejec', e.status)}</StatusBadge>
                   {e.mode && <StatusBadge kind="info" caps={false}>{etiquetaCodigo(t, 'sd_mercado.modo', e.mode)}</StatusBadge>}
                   <span className="u-text2-xs">{etiquetaCodigo(t, 'sd_mercado.pb', e.playbook_type)}</span>

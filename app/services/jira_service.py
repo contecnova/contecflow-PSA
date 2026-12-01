@@ -38,7 +38,12 @@ from app.core.codigos_de_error import error
 logger = logging.getLogger(__name__)
 
 #: Secreto del webhook entrante de Jira, uno por organizacion (auditoria 2026-11 #14).
+#: D-16 resto completo (01-12-2026, migración 258): ya no es el ajuste `jira_webhook_secret`
+#: de `app_settings`; es un secreto interno de la empresa en el almacén común
+#: (`integration_credentials`, proveedor `interno.jira`, clave `webhook_secret`). El nombre se
+#: queda como el del recurso que se audita al rotarlo.
 JIRA_WEBHOOK_SECRET_KEY = "jira_webhook_secret"  # noqa: S105
+_SECRETO_DEL_WEBHOOK = "webhook_secret"  # noqa: S105
 
 _SENSITIVE_SETTING_KEYS = {JIRA_WEBHOOK_SECRET_KEY}
 
@@ -64,17 +69,15 @@ def verify_jira_webhook(body: bytes, token_header: Optional[str], signature_head
     podia mover tareas de otro. Ahora el secreto es de cada organizacion
     (`organizacion_del_webhook`) y el global ya no autentica nada.
     """
-    import hmac
-    import hashlib
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token
 
     if not secret:
         return False
-    if token_header and hmac.compare_digest(secret.encode(), token_header.strip().encode()):
+    if token_header and verificar_token(secret, token_header):
         return True
     if signature_header and signature_header.startswith("sha256="):
-        expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-        if hmac.compare_digest(expected.encode(), signature_header.strip().encode()):
-            return True
+        return verificar_hmac(secret, body, signature_header, prefijo="sha256=")
     return False
 
 
@@ -102,20 +105,24 @@ def organizacion_del_webhook(db: Session, body: bytes, token_header: Optional[st
 
     if not token_header and not signature_header:
         return None
+    from app.models.settings import IntegrationCredential
+    from app.services.integration_credentials_service import INTERNO_JIRA
     with sin_filtro_de_tenant(db):
-        q = db.query(AppSetting).filter(
-            AppSetting.key == JIRA_WEBHOOK_SECRET_KEY,
-            AppSetting.organization_id.isnot(None),
+        q = db.query(IntegrationCredential).filter(
+            IntegrationCredential.provider == INTERNO_JIRA,
+            IntegrationCredential.key == _SECRETO_DEL_WEBHOOK,
+            IntegrationCredential.conexion_id.is_(None),
+            IntegrationCredential.organization_id.isnot(None),
         )
         if org_hint:
-            q = q.filter(AppSetting.organization_id == org_hint)
+            q = q.filter(IntegrationCredential.organization_id == org_hint)
         filas = q.all()
     for fila in filas:
         # Auditoría 22-11-2026 (baja): sin `?org=` se descifraban (KMS incluido)
         # los secretos de todas las empresas en CADA webhook. Ahora cada valor
         # cifrado se descifra una vez por proceso (`_secreto_descifrado`); la
         # URL que da la pantalla lleva `?org=` y acota a una sola fila.
-        secreto = _secreto_descifrado(fila.value) if fila.value else None
+        secreto = _secreto_descifrado(fila.value_encrypted) if fila.value_encrypted else None
         if secreto and verify_jira_webhook(body, token_header, signature_header, secreto):
             # Una empresa desactivada no recibe webhooks (revision 2026-11b).
             from app.db.session import exigir_organizacion_activa
@@ -131,7 +138,8 @@ def generar_secreto_de_webhook(db: Session, org_id: str) -> str:
     if not org_id:
         raise error(400, "jira_config_de_empresa", detail="El secreto del webhook de Jira es de una organización")
     secreto = _secrets.token_urlsafe(32)
-    set_setting(db, JIRA_WEBHOOK_SECRET_KEY, secreto, org_id)
+    from app.services.integration_credentials_service import INTERNO_JIRA, guardar_secreto_interno
+    guardar_secreto_interno(db, proveedor=INTERNO_JIRA, clave=_SECRETO_DEL_WEBHOOK, valor=secreto, org_id=org_id)
     db.commit()
     return secreto
 
@@ -266,14 +274,16 @@ def get_setting(db: Session, key: str, org_id: Optional[str] = None) -> Optional
     Auditoria 2026-11: la fila de la organizacion se devolvia sin descifrar (el
     token cifrado iba tal cual a Jira). El secreto del webhook no cae al global.
     """
+    if key == JIRA_WEBHOOK_SECRET_KEY:
+        # D-16 (migración 258): en el almacén común; nunca cae al global.
+        from app.services.integration_credentials_service import INTERNO_JIRA, secreto_interno
+        return secreto_interno(db, INTERNO_JIRA, _SECRETO_DEL_WEBHOOK, org_id) if org_id else None
     if org_id:
         row = db.query(AppSetting).filter(
             AppSetting.key == key, AppSetting.organization_id == org_id
         ).first()
         if row:
             return _en_claro(key, row.value)
-    if key == JIRA_WEBHOOK_SECRET_KEY:
-        return None
     row = db.query(AppSetting).filter(
         AppSetting.key == key, AppSetting.organization_id.is_(None)
     ).first()
@@ -282,6 +292,11 @@ def get_setting(db: Session, key: str, org_id: Optional[str] = None) -> Optional
 
 def set_setting(db: Session, key: str, value: str, org_id: Optional[str] = None) -> None:
     """Upsert a setting scoped to *org_id* (or global when None)."""
+    if key == JIRA_WEBHOOK_SECRET_KEY:
+        # D-16 (migración 258): el secreto del webhook va al almacén común, nunca a `app_settings`.
+        from app.services.integration_credentials_service import INTERNO_JIRA, guardar_secreto_interno
+        guardar_secreto_interno(db, proveedor=INTERNO_JIRA, clave=_SECRETO_DEL_WEBHOOK, valor=value, org_id=org_id)
+        return
     q = db.query(AppSetting).filter(AppSetting.key == key)
     if org_id:
         q = q.filter(AppSetting.organization_id == org_id)
@@ -308,9 +323,31 @@ _CONFIG_VACIA = {"jira_url": None, "jira_email": None, "jira_api_token": None, "
 def token_en_claro(config) -> str:
     """El token de la API de Jira de una `JiraConfig`, descifrado.
 
-    Lo guardado antes de cifrarse (no descifra) se usa tal cual.
+    D-16 resto (01-12-2026, migración 253): vive en el almacén común de credenciales
+    (`integration_credentials`, proveedor `conexion.jira`, `conexion_id` = id de la conexión).
     """
-    return _descifrar(config.jira_api_token_enc or "") or ""
+    from sqlalchemy.orm import object_session
+    from app.services.integration_credentials_service import CONEXION_JIRA, secreto_de_conexion
+    db = object_session(config)
+    if db is None or not config.id:
+        return ""
+    return secreto_de_conexion(db, CONEXION_JIRA, config.id, "api_token") or ""
+
+
+def guardar_token(db: Session, config, token: Optional[str], *, actor_id: Optional[str] = None) -> None:
+    """Guarda (o borra, con vacío) el token de la conexión en el almacén común, con auditoría. No confirma."""
+    from app.services.integration_credentials_service import CONEXION_JIRA, guardar_secreto_de_conexion
+    if not config.id:
+        db.flush()
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_JIRA, conexion_id=config.id, clave="api_token",
+                                valor=token or None, organization_id=config.organization_id, actor_id=actor_id)
+
+
+def tiene_token(config) -> bool:
+    from sqlalchemy.orm import object_session
+    from app.services.integration_credentials_service import CONEXION_JIRA, tiene_secreto_de_conexion
+    db = object_session(config)
+    return bool(db is not None and config.id and tiene_secreto_de_conexion(db, CONEXION_JIRA, config.id, "api_token"))
 
 
 def credenciales(config) -> dict:
@@ -382,7 +419,7 @@ def save_jira_config(
     config.jira_email = jira_email
     # M96: sin token nuevo se conserva el guardado (antes, guardar sin teclearlo lo borraba).
     if jira_api_token:
-        config.jira_api_token_enc = encrypt_value(jira_api_token)
+        guardar_token(db, config, jira_api_token)
     config.jira_project_key = jira_project_key
     config.is_active = True
     db.commit()
@@ -401,7 +438,7 @@ def config_del_hub(config: Optional[JiraConfig]) -> dict:
     return {
         "configured": True, "id": config.id, "name": config.name,
         "base_url": config.jira_base_url or "", "email": config.jira_email or "",
-        "project_key": config.jira_project_key or "", "has_token": bool(config.jira_api_token_enc),
+        "project_key": config.jira_project_key or "", "has_token": tiene_token(config),
         "is_active": config.is_active is not False,
         "last_sync_at": str(config.last_full_sync_at)[:16] if config.last_full_sync_at else None,
     }
@@ -439,7 +476,7 @@ def guardar_desde_hub(db: Session, org_id: Optional[str], *, base_url: str, emai
     config.jira_base_url = (base_url or "").rstrip("/")
     config.jira_email = email
     if api_token:
-        config.jira_api_token_enc = encrypt_value(api_token)
+        guardar_token(db, config, api_token, actor_id=user_id)
     if project_key is not None:
         config.jira_project_key = project_key
     config.is_active = True
@@ -453,7 +490,7 @@ def desactivar_desde_hub(db: Session, org_id: Optional[str]) -> bool:
     if config is None:
         return False
     config.is_active = False
-    config.jira_api_token_enc = ""
+    guardar_token(db, config, None)
     db.commit()
     return True
 

@@ -42,7 +42,6 @@ from app.services.collaboration import _audit
 from app.services.collaboration._integrations import (
     PROVIDERS,
     auth_url_for,
-    encrypt,
 )
 from app.services.collaboration._permissions import _org
 from app.core.codigos_de_error import error
@@ -276,8 +275,11 @@ def guardar_tokens_de_oauth(
     if not fila:
         return None
 
-    fila.access_token_enc = encrypt(token_data.get("access_token"))
-    fila.refresh_token_enc = encrypt(token_data.get("refresh_token"))
+    # D-16 resto (migración 253): los tokens van al almacén común de credenciales, con auditoría.
+    from app.services.integration_credentials_service import CONEXION_COLABORACION, guardar_secreto_de_conexion
+    for clave in ("access_token", "refresh_token"):
+        guardar_secreto_de_conexion(db, proveedor=CONEXION_COLABORACION, conexion_id=fila.id, clave=clave,
+                                    valor=token_data.get(clave) or None, organization_id=fila.organization_id)
     caduca_en = token_data.get("expires_in")
     if caduca_en:
         fila.token_expires_at = utcnow() + timedelta(seconds=int(caduca_en))

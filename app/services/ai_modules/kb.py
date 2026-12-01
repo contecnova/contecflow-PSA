@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 from app.models.service_desk import KBArticle, KBStatus, Ticket
 from app.services.ai_modules._base import call_ai_unified, log_action
+from app.services.textos_de_salida import texto
 
 _log = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ def generate_kb_from_ticket(db: Session, ticket_id: str, current_user) -> dict:
     if not ticket:
         raise ValueError("not_found")
 
-    title = f"Cómo resolver: {ticket.title}"
+    title = texto("kb.borrador.titulo", titulo=ticket.title)
     content = ""
     tags: list = []
     category = ticket.ticket_type or "General"

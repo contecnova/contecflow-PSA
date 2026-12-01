@@ -39,6 +39,7 @@ from app.core.asignacion import es_asignable
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -471,7 +472,7 @@ def cancel_project_record(db: Session, project_id: str) -> dict:
     emit(db, EventType.PROJECT_STATUS_CHANGED,
          {"name": project.name, "status": "cancelled", "project_id": project_id},
          resource_type="project", resource_id=project_id, project_id=project_id)
-    return {"ok": True, "message": "Proyecto cancelado correctamente"}
+    return {"ok": True, "message": texto("ok.proyecto_cancelado")}
 
 
 def add_project_phase_record(db: Session, project_id: str, payload):

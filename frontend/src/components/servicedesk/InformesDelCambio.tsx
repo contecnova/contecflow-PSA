@@ -334,7 +334,7 @@ export function InformeVueltaAtras({ datos }: { datos: PlanDeVueltaAtras }) {
             return (
               <tr key={p.step}>
                 <td className="sdp-num">{p.step}</td>
-                <td className="sdp-wrap">{p.action}</td>
+                <td className="sdp-wrap">{p.action}{/* sin-enum-ok: paso ya traducido por el servidor (diferido) */}</td>
                 <td>{p.responsible}</td>
                 <td className="sdp-num">{fmtMinutos(p.estimated_minutes)}</td>
                 <td className="sdp-num">{t('sd_informes.t_mas', { m: empieza })}</td>
@@ -470,7 +470,7 @@ export function InformeComunicaciones({ datos }: { datos: PlanDeComunicaciones }
                         <div className="sdm-pre u-text2-xs">{a.message_template}</div>
                       </details>
                     </td>
-                    <td className="sdp-wrap">{a.channel}</td>
+                    <td className="sdp-wrap">{a.channel}{/* sin-enum-ok: canal ya traducido por el servidor (diferido) */}</td>
                     <td>{a.responsible}</td>
                   </tr>
                 ))}

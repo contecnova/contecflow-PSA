@@ -29,6 +29,7 @@ from app.models.alm import ALMAsignacion, ALMAsset
 from app.models.alm_integracion import ALMBaja, ALMDevolucion
 from app.models.user import User, UserStatus
 from app.services.alm_integracion import _comun as c
+from app.services.textos_de_salida import texto, texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +146,8 @@ def liberar_licencias(db: Session, baja: ALMBaja, actor=None) -> int:
     servicio = c.asignaciones()
     n = 0
     for a in _licencias(db, baja.user_id):
-        servicio.liberar(db, a.id, actor=actor, motivo="Baja de la persona", tipo="released",
+        servicio.liberar(db, a.id, actor=actor, motivo=texto_para(db, "alm.motivo.baja", org_id=baja.organization_id),
+                         tipo="released",
                          origen="offboarding", commit=False)
         n += 1
     baja.licencias_liberadas = (baja.licencias_liberadas or 0) + n
@@ -160,8 +162,9 @@ def _avisar_baja(db: Session, baja: ALMBaja, user: User) -> None:
     if not pendientes:
         return
     from app.services.notifications import notify_role, notify_user
-    titulo = f"Baja de {user.full_name}: {pendientes} equipo(s) por devolver"
-    cuerpo = "Se ha abierto un ticket de devolución por equipo; la baja sigue abierta hasta el acta firmada."
+    # 30-11-2026: el respaldo también del catálogo (antes castellano fijo).
+    titulo = texto("aviso.alm_baja.titulo", persona=user.full_name, n=pendientes)
+    cuerpo = texto("aviso.alm_baja.cuerpo")
     url = "/alm/altas-y-bajas?tab=bajas"
     # 18-11-2026: cada destinatario lo lee en su idioma; el castellano, de respaldo.
     aviso = {"titulo": "aviso.alm_baja.titulo", "cuerpo": "aviso.alm_baja.cuerpo",
@@ -248,26 +251,21 @@ def abrir_devolucion(db: Session, asignacion: ALMAsignacion, *, origen: str, act
     org = asignacion.organization_id
     dias = c.ajuste_int(db, "ALM_RETURN_DUE_DAYS", org)
     limite = (c.hoy() + timedelta(days=dias)) if dias > 0 else None
-    etiqueta = f" ({activo.asset_tag})" if activo.asset_tag else ""
     nombre = persona.full_name if persona else "—"
-    descripcion = (
-        f"Devolución del equipo {activo.name}{etiqueta}.\n"
-        f"Persona: {nombre}\nNúmero de serie: {activo.serial_number or '—'}\n"
-        + (f"Fecha límite: {limite.isoformat()}\n" if limite else "")
-        + (f"Motivo: {motivo}\n" if motivo else "")
-        + ("Baja de la persona.\n" if origen == "baja" else "")
-        + "Se cierra con el acta de devolución firmada."
-    )
+    # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
+    from app.services.traduccion.textos_del_sistema import renderizar
+    datos = {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number,
+             "person": nombre, "due": limite.isoformat() if limite else None,
+             "reason": motivo, "offboarding": "1" if origen == "baja" else None}
+    titulo, descripcion = renderizar("alm_return", datos, None)
     ticket = c.abrir_ticket(
-        db, titulo=f"Devolución de {activo.name}{etiqueta} — {nombre}", descripcion=descripcion,
+        db, titulo=titulo, descripcion=descripcion,
         solicitante_id=getattr(actor, "id", None) or asignacion.holder_user_id,
         grupo_ajuste="ALM_RETURN_GROUP_ID", org_id=org, enlace=(c.ENLACE_ACTIVO, activo.id),
         ci_id=activo.ci_id,
     )
     from app.services.traduccion.textos_del_sistema import aplicar
-    aplicar(db, ticket, "alm_return", {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number,
-                                       "person": nombre, "due": limite.isoformat() if limite else None,
-                                       "reason": motivo, "offboarding": "1" if origen == "baja" else None})
+    aplicar(db, ticket, "alm_return", datos)
     dev = ALMDevolucion(organization_id=org, baja_id=baja.id if baja else None, asset_id=activo.id,
                         user_id=asignacion.holder_user_id, ticket_id=ticket.id, origen=origen,
                         estado="pendiente", fecha_limite=limite, notas=motivo,

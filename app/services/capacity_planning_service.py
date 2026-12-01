@@ -1,4 +1,4 @@
-"""Conflictos de reservas y nivelado de carga en el Gantt.
+"""Conflictos de reservas.
 
 Auditoria 2026-08 (hallazgo 22). Este codigo vivia en `v238_service.py`, un
 fichero de 784 lineas nombrado por NUMERO DE VERSION y con SEIS dominios sin
@@ -18,6 +18,10 @@ grupos ni un solo ciclo. Los cuerpos se movieron verbatim.
 18-11-2026: la jornada (capacidad diaria y horas de una reserva sin
 `hours_per_day`) es la de la empresa de la reserva (`jornada_de_empresa`), no
 `settings.DEFAULT_WORKING_HOURS_PER_DAY` global.
+
+01-12-2026 (DUPLICADOS.md D-11): el nivelado de reservas (`get_gantt_leveling`,
+`/bookings/gantt-leveling`) se retiro: la nivelacion de la herramienta es la del
+planificador (`planificador/nivelacion`). Nota en docs/integraciones/RUTAS_OBSOLETAS.md.
 """
 
 from datetime import date, timedelta
@@ -102,114 +106,3 @@ def _capacidad_por_dia(db: Session, uid, reservas, defecto: float) -> dict:
             d += timedelta(days=1)
         return salida
     return {d: float(x.horas or 0) for d, x in dias.items()}
-
-
-def _dias_de(reserva) -> set:
-    """Los días que ocupa una reserva, los dos extremos incluidos."""
-    dias = set()
-    d = reserva.start_date
-    while d <= reserva.end_date:
-        dias.add(d)
-        d += timedelta(days=1)
-    return dias
-
-
-def _dias_sobrecargados(reservas, capacidad, por_dia_cap: dict | None = None) -> set:
-    """Días en los que la suma de horas reservadas supera la capacidad diaria.
-
-    Se suma **por día y por persona**: dos reservas de media jornada no
-    sobrecargan, dos de jornada completa sí.
-    """
-    por_dia: dict = defaultdict(float)
-    cap = (lambda d: por_dia_cap.get(d, 0.0)) if por_dia_cap is not None else (lambda d: capacidad)
-    for reserva in reservas:
-        for dia in _dias_de(reserva):
-            if cap(dia) > 0:
-                por_dia[dia] += reserva.hours_per_day or cap(dia)
-    return {dia for dia, horas in por_dia.items() if horas > cap(dia)}
-
-
-def _propuestas_para(reservas, sobrecargados: set, uid, nombre: str) -> list[dict]:
-    """Mover cada reserva en conflicto justo después del último día sobrecargado.
-
-    Se conserva la duración: la reserva se desplaza, no se estira. Y se toma el
-    último día de conflicto y no el primero, porque mover hasta el primero
-    dejaría la reserva pisando los demás.
-    """
-    propuestas = []
-    for reserva in reservas:
-        conflictos = _dias_de(reserva) & sobrecargados
-        if not conflictos:
-            continue
-        nuevo_inicio = max(conflictos) + timedelta(days=1)
-        duracion = (reserva.end_date - reserva.start_date).days
-        # M35: el hueco propuesto no puede pisar OTRAS reservas de la persona (antes
-        # la propuesta podía crear otra sobrecarga): se avanza hasta un tramo libre.
-        otras = [r for r in reservas if r is not reserva]
-        for _ in range(366):
-            fin = nuevo_inicio + timedelta(days=duracion)
-            pisa = [r for r in otras if r.start_date <= fin and r.end_date >= nuevo_inicio]
-            if not pisa:
-                break
-            nuevo_inicio = max(r.end_date for r in pisa) + timedelta(days=1)
-        propuestas.append({
-            "booking_id": reserva.id,
-            "user_id": uid,
-            "user_name": nombre,
-            "project_id": reserva.project_id,
-            "current_start": str(reserva.start_date),
-            "current_end": str(reserva.end_date),
-            "suggested_start": str(nuevo_inicio),
-            "suggested_end": str(nuevo_inicio + timedelta(days=duracion)),
-            "conflict_days_count": len(conflictos),
-            "reason": f"Resource overloaded on {len(conflictos)} day(s)",
-        })
-    return propuestas
-
-
-def get_gantt_leveling(
-    project_id: Optional[str],
-    start_date: Optional[date],
-    end_date: Optional[date],
-    db: Session,
-) -> dict:
-    """Propuestas de nivelación: qué reservas mover para quitar sobrecargas.
-
-    **No cambia nada**: devuelve propuestas para que alguien decida.
-    """
-    q = db.query(Booking)
-    if project_id:
-        q = q.filter(Booking.project_id == project_id)
-    # Solape con el periodo, no contención: una reserva que empieza antes y
-    # acaba dentro también carga días del periodo.
-    if start_date:
-        q = q.filter(Booking.end_date >= start_date)
-    if end_date:
-        q = q.filter(Booking.start_date <= end_date)
-
-    por_usuario: dict = defaultdict(list)
-    for reserva in q.order_by(Booking.start_date).all():
-        por_usuario[reserva.user_id].append(reserva)
-
-    propuestas: list[dict] = []
-    for uid, reservas in por_usuario.items():
-        reservas = sorted(reservas, key=lambda r: r.start_date)
-        capacidad = jornada_de_empresa(db, registro=reservas[0])
-        sobrecargados = _dias_sobrecargados(reservas, capacidad,
-                                            _capacidad_por_dia(db, uid, reservas, capacidad))
-        if not sobrecargados:
-            continue
-        usuario = db.query(User).filter(User.id == uid).first()
-        propuestas += _propuestas_para(
-            reservas, sobrecargados, uid, usuario.full_name if usuario else uid,
-        )
-
-    return {
-        "analysis_period": {
-            "start": str(start_date or "all"),
-            "end": str(end_date or "all"),
-        },
-        "overloaded_users": len({p["user_id"] for p in propuestas}),
-        "proposals_count": len(propuestas),
-        "proposals": propuestas,
-    }

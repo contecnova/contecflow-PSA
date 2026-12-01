@@ -62,7 +62,8 @@ def test_entrar_en_una_cola_arranca_el_reloj_y_cambiar_de_cola_lo_reinicia(db, g
 
 
 def test_vencido_el_ola_avisa_una_vez_a_la_cola_que_lo_tenia(db, gente, continua, correos):
-    from app.models.service_desk import SLAEvent
+    # Migracion 256: la linea del SLA se lee de la auditoria comun (el evento del ticket).
+    from app.services.service_desk.historial_del_ticket import lineas_del_sla
     from app.services.service_desk.sla_monitor_service import escanear
     t = _en_cola(db, gente, continua)
     _procesar(db)
@@ -71,11 +72,11 @@ def test_vencido_el_ola_avisa_una_vez_a_la_cola_que_lo_tenia(db, gente, continua
     db.refresh(t)
     assert r["ola_incumplidos"] == 1 and t.ola_breached
     assert t.ola_due.replace(tzinfo=timezone.utc) == AHORA - timedelta(hours=1)
-    assert [e.sla_type for e in db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id)] == ["ola"]
+    assert [e.sla_type for e in lineas_del_sla(db, t.id)] == ["ola"]
     assert "ola_breached" in _eventos(db, t.id)
 
     escanear(db, ahora=AHORA + timedelta(minutes=5))
-    assert db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id).count() == 1, "avisa cada pasada"
+    assert len(lineas_del_sla(db, t.id)) == 1, "avisa cada pasada"
 
     correos.clear()
     _procesar(db)

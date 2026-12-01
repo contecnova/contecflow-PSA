@@ -79,7 +79,7 @@ def o365_save_config(
     from app.services.audit import auditar_y_confirmar
     antes = get_config(db, org)
     try:
-        despues = save_config(db, org, datos)
+        despues = save_config(db, org, datos, actor_id=current_user.id)
     except ValueError as exc:
         raise desde_valor(400, exc)
     auditar_y_confirmar(db, current_user, "UPDATE", "bi_o365_config", org,

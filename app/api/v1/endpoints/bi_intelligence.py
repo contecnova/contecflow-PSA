@@ -95,7 +95,7 @@ def phase2_delivery_run_now(
     from app.services.scheduled_reports import destinatarios_del_informe
     destinatarios = destinatarios_del_informe(report_id, db)
     if destinatarios is None:
-        return APIResponse.ok(data={"ok": False, "error": "Informe no encontrado"})
+        return APIResponse.ok(data={"ok": False, "error": texto("ok.informe_no_encontrado")})
     resultado = encolar(svc.run_scheduled_delivery_now, report_id=report_id, _sesion=db)
     if resultado is EN_COLA:
         return respuesta_en_cola(report_id=report_id, recipients=destinatarios)
@@ -326,6 +326,7 @@ async def phase2_realtime_stream(websocket: WebSocket, ticket: Optional[str] = Q
 # ── BI Phase 2: Scheduled delivery management ──────────────────────────────────
 
 from app.services import bi_report_delivery_service as delivery_svc
+from app.services.textos_de_salida import texto
 
 
 class DeliveryScheduleCreateIn(BaseModel):

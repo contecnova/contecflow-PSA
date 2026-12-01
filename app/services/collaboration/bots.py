@@ -202,11 +202,16 @@ def _slash_task(db: Session, user, conversation_id: str, args: str) -> dict:
     db.commit()
     bot = _bot_for(db, org, "nexus")
     if bot:
+        # Sin ids a la vista (30-11-2026): el proyecto por «código · nombre» y la
+        # tarjeta con el código de la tarea (antes, el UUID del proyecto en el texto).
+        from app.services.etiquetas_legibles import etiqueta_proyecto
+        proyecto = etiqueta_proyecto(db, org, project_id)
         _post_bot_message(
             db, organization_id=org, bot=bot, conversation_id=conversation_id,
-            body=(_t(db, user, "tarea_creada_en", titulo=title, proyecto=project_id) if project_id
+            body=(_t(db, user, "tarea_creada_en", titulo=title, proyecto=proyecto) if proyecto
                   else _t(db, user, "tarea_creada", titulo=title)),
-            metadata={"card": "task", "task_id": task.id, "project_id": project_id},
+            metadata={"card": "task", "task_id": task.id, "task_code": task.code, "task_title": title,
+                      "project_id": project_id, "project_label": proyecto},
         )
     return {"task_id": task.id, "project_id": project_id}
 
@@ -264,7 +269,9 @@ def _slash_imputar(db: Session, user, conversation_id: str, args: str) -> dict:
         _post_bot_message(
             db, organization_id=org, bot=bot, conversation_id=conversation_id,
             body=_t(db, user, "horas_imputadas", horas=f"{duration:.2f}"),
-            metadata={"card": "imputation", "imputation_id": imp.id, "hours": duration, "project_id": project_id},
+            metadata={"card": "imputation", "imputation_id": imp.id, "hours": duration, "project_id": project_id,
+                      "project_label": " · ".join(x for x in (getattr(proyecto, "code", None),
+                                                               getattr(proyecto, "name", None)) if x) or None},
         )
     return {"imputation_id": imp.id, "hours": duration}
 
@@ -335,14 +342,12 @@ def _slash_standup(db: Session, user, conversation_id: str, args: str) -> dict:
 
 def _slash_findfile(db: Session, user, conversation_id: str, args: str) -> dict:
     """Busca documentos del proyecto."""
-    from app.models.collaboration import CollaborationAttachment, CollaborationChannel
+    from app.models.collaboration import CollaborationChannel
+    from app.services.collaboration.adjuntos import buscar
     org = _org(user)
     ch = db.query(CollaborationChannel).filter(CollaborationChannel.conversation_id == conversation_id).first()
     project_id = ch.project_id if ch else None
-    q = db.query(CollaborationAttachment).filter(CollaborationAttachment.organization_id == org)
-    if args:
-        q = q.filter(CollaborationAttachment.name.ilike(f"%{args}%"))
-    rows = q.order_by(CollaborationAttachment.created_at.desc()).limit(8).all()
+    rows = buscar(db, org, args, 8)     # D-27: adjuntos del chat en el gestor (módulo `chat`)
     bot = _bot_for(db, org, "bridge")
     items = [{"id": a.id, "name": a.name, "conversation_id": a.conversation_id} for a in rows]
     if bot:

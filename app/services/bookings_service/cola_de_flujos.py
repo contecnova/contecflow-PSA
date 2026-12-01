@@ -2,6 +2,11 @@
 
 Parte de `app.services.bookings_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
+
+FLUJOS_EN_BPM P4 (30-11-2026): la cola es la ENTRADA de los disparos (con su retraso). Un disparo
+nuevo arranca una instancia del motor BPMN comun (`flujos_comunes.en_bpmn.m4_arrancar`); lo que ya
+corria aqui (continuaciones con `execution_id`) termina aqui. `resultado_del_paso` es la unica
+implementacion de un paso y la usa tambien la accion BPMN `flujo_paso`.
 """
 from __future__ import annotations
 
@@ -16,7 +21,7 @@ from sqlalchemy.orm import joinedload
 from app.services.bookings_service.aprovisionamiento import (
     _execute_step_action,
     _render_step_value,
-    _validate_provision_url,
+    _validate_provision_url,  # noqa: F401  (reexportado; el webhook usa el guardia comun)
 )
 from app.services.bookings_service._comun import logger
 from app.services.settings_service import outbound_http_timeout
@@ -145,15 +150,9 @@ def enqueue_workflow_record(payload: dict, user_id, db) -> dict:
 # condicion son una tabla.
 
 
-# Los cuatro operadores que puede usar un paso de condicion. Un operador
-# desconocido da False —la condicion no se cumple—, que es lo que hacia la
-# cadena de `or` original: ninguna de sus cuatro clausulas coincidia.
-_OPERADORES_DE_CONDICION = {
-    "equals": lambda a, b: str(a) == str(b),
-    "not_equals": lambda a, b: str(a) != str(b),
-    "greater_than": lambda a, b: float(a or 0) > float(b or 0),
-    "less_than": lambda a, b: float(a or 0) < float(b or 0),
-}
+# Los operadores de un paso de condicion (`equals`, `not_equals`, `greater_than`,
+# `less_than`) los lee el adaptador del lenguaje comun (`flujos_comunes.condiciones.
+# desde_paso_de_flujo`, P2 de FLUJOS_EN_BPM). Un operador desconocido no se cumple.
 
 # Cuantos minutos es una unidad de espera.
 _MINUTOS_POR_UNIDAD = {"minutes": 1, "hours": 60, "days": 1440}
@@ -224,6 +223,7 @@ def _encolar_continuacion(db, item, steps: list, step, config: dict,
         execute_at=despertar,
         step_index=steps.index(step) + 1,
         status="pending",
+        execution_id=item.execution_id,
     ))
     item.status = "done"
     step_result["waiting_until"] = despertar.isoformat()
@@ -231,57 +231,60 @@ def _encolar_continuacion(db, item, steps: list, step, config: dict,
 
 
 def _evaluar_condicion(config: dict, context: dict) -> bool:
-    """Compara un campo del contexto con un valor segun el operador del paso."""
-    comparar = _OPERADORES_DE_CONDICION.get(config.get("operator", "equals"))
-    if comparar is None:
-        return False
-    return bool(comparar(context.get(config.get("field")), config.get("value")))
+    """Compara un campo del contexto con un valor segun el operador del paso (lenguaje comun)."""
+    from app.services.flujos_comunes import condiciones as C
+    return C.cumple(C.desde_paso_de_flujo(config), context)
 
 
 def _ejecutar_webhook(config: dict, context: dict, step_result: dict, item) -> None:
     """Llama a un webhook externo, con proteccion contra SSRF.
 
-    `_validate_provision_url` es lo que impide que un flujo configurado por un
+    El guardia central de salida (`flujos_comunes.acciones.llamar_webhook`,
+    HTTPS obligatorio, como `_validate_provision_url`) es lo que impide que un flujo configurado por un
     usuario apunte a la red interna: sin ella, un paso de webhook seria un
     proxy para sondear la infraestructura desde dentro.
     """
+    url = config.get("url")
+    if not url:
+        step_result["ok"] = False
+        step_result["error"] = "webhook step requires 'url'"
+        return
+    # D-01 / FLUJOS_EN_BPM P5: la acción común de webhook (guardia central, HTTPS obligatorio
+    # como antes). Como siempre, una respuesta no 2xx no hace fallar el paso: queda su estado.
+    from app.services.flujos_comunes.acciones import llamar_webhook
     try:
-
-        url = config.get("url")
-        if not url:
-            step_result["ok"] = False
-            step_result["error"] = "webhook step requires 'url'"
-            return
-
-        _validate_provision_url(url)
-        method = str(config.get("method", "POST")).upper()
         headers = _render_step_value(config.get("headers") or {}, context)
         payload_wh = _render_step_value(
             config.get("payload") or {"event": config.get("event"), "context": context},
             context,
         )
-        from app.core.outbound_url import cliente_httpx
-        with cliente_httpx(timeout=outbound_http_timeout(default=5.0)) as client:
-            resp = client.request(method, url, headers=headers, json=payload_wh)
-        step_result["http_status"] = resp.status_code
-        step_result["response"] = resp.text[:1000]
-    except ValueError as _ssrf_exc:
-        step_result["ok"] = False
-        step_result["error"] = f"SSRF protection blocked URL: {_ssrf_exc}"
     except Exception as e:
         logger.exception("Workflow webhook step failed for workflow=%s", item.workflow_id)
         step_result["ok"] = False
         step_result["error"] = str(e)[:100]
+        return
+    r = llamar_webhook(url, metodo=str(config.get("method", "POST")), cabeceras=headers, json=payload_wh,
+                       timeout=outbound_http_timeout(default=5.0), https_obligatorio=True, campo="Provision URL")
+    if r.bloqueada:
+        step_result["ok"] = False
+        step_result["error"] = f"SSRF protection blocked URL: {r.error}"
+    elif r.status is None:
+        step_result["ok"] = False
+        step_result["error"] = (r.error or "")[:100]
+    else:
+        step_result["http_status"] = r.status
+        step_result["response"] = (r.texto or "")[:1000]
 
 
-def _ejecutar_paso(db, item, steps: list, step, context: dict, now):
-    """Ejecuta un paso y devuelve su resultado, o `_ESPERAR` si toca encolar.
+def resultado_del_paso(db, step, config: dict, context: dict, item) -> dict:
+    """Ejecuta un paso que no es de espera y devuelve su resultado (`ok`, tiempos, reintentos…).
 
-    El `raise` de un paso fallido lo hace quien llama: aqui se rellena el
-    resultado y se decide si el recorrido continua.
+    FLUJOS_EN_BPM P4 (30-11-2026): es la UNICA implementacion de un paso de flujo de automatizacion.
+    La llama este motor (cola vieja, mientras conviven) y la accion BPMN `flujo_paso`
+    (`flujos_comunes.en_bpmn.ejecutar_paso_m4`): mismo resultado en los dos motores. `step` basta con
+    que tenga `id`, `name` y `step_type`; `item`, con `workflow_id` (para el registro del webhook).
     """
     step_started_at = datetime.now(timezone.utc)
-    config = json.loads(step.config) if step.config else {}
     retry_policy = _coerce_retry_policy(config)
     step_result = {
         "step": step.name or step.step_type,
@@ -292,9 +295,6 @@ def _ejecutar_paso(db, item, steps: list, step, context: dict, now):
 
     if step.step_type == "action":
         _ejecutar_accion_con_reintentos(config, context, db, retry_policy, step_result, step)
-    elif step.step_type == "wait":
-        _encolar_continuacion(db, item, steps, step, config, now, step_result)
-        return _ESPERAR, step_result
     elif step.step_type == "condition":
         step_result["condition_met"] = _evaluar_condicion(config, context)
     elif step.step_type == "webhook":
@@ -308,7 +308,26 @@ def _ejecutar_paso(db, item, steps: list, step, context: dict, now):
         (step_finished_at - step_started_at).total_seconds() * 1000
     )
     step_result["execution_attempts"] = int(step_result.get("retry_attempts", 0)) + 1
-    return None, step_result
+    return step_result
+
+
+def _ejecutar_paso(db, item, steps: list, step, context: dict, now):
+    """Ejecuta un paso y devuelve su resultado, o `_ESPERAR` si toca encolar.
+
+    El `raise` de un paso fallido lo hace quien llama: aqui se rellena el
+    resultado y se decide si el recorrido continua.
+    """
+    config = json.loads(step.config) if step.config else {}
+    if step.step_type == "wait":
+        step_result = {
+            "step": step.name or step.step_type,
+            "ok": True,
+            "retry_policy": _coerce_retry_policy(config),
+            "retry_attempts": 0,
+        }
+        _encolar_continuacion(db, item, steps, step, config, now, step_result)
+        return _ESPERAR, step_result
+    return None, resultado_del_paso(db, step, config, context, item)
 
 
 def _anotar_metricas_del_flujo(results: list) -> None:
@@ -327,11 +346,52 @@ def _anotar_metricas_del_flujo(results: list) -> None:
         }
 
 
+def _ejecucion_de(db, item, now) -> tuple:
+    """(registro de ejecucion, ¿es nuevo?) del elemento.
+
+    D-01 / FLUJOS_EN_BPM P0 (30-11-2026). Antes el registro se escribia al
+    TERMINAR, con `started_at` = `completed_at` y siempre «completed» (tambien
+    si el flujo quedaba esperando), y las continuaciones tras un `wait` no lo
+    actualizaban: la duracion era un cero falso. Ahora se abre al EMPEZAR
+    («running», con su hora real), se confirma antes de ejecutar ningun paso
+    (asi un fallo no lo borra) y lo comparten todas las continuaciones
+    (`workflow_queue.execution_id`).
+    """
+    ejecucion = db.get(WorkflowExecution, item.execution_id) if item.execution_id else None
+    if ejecucion is not None:
+        return ejecucion, False
+    ejecucion = WorkflowExecution(
+        organization_id=item.organization_id, workflow_id=item.workflow_id,
+        trigger_context=item.trigger_data, status="running", current_step=item.step_index or 0,
+        steps_log="[]", started_at=now,
+    )
+    db.add(ejecucion)
+    db.flush()
+    item.execution_id = ejecucion.id
+    return ejecucion, True
+
+
+def _anotar_en_la_ejecucion(ejecucion, results: list) -> None:
+    """Suma los pasos de este elemento al historial de la ejecucion (con las metricas del total)."""
+    try:
+        previos = json.loads(ejecucion.steps_log or "[]")
+    except ValueError:
+        previos = []
+    historial = (previos if isinstance(previos, list) else []) + results
+    _anotar_metricas_del_flujo(historial)
+    ejecucion.steps_log = json.dumps(historial)
+
+
 def _procesar_un_elemento(db, item, now) -> None:
     """Ejecuta los pasos pendientes de un elemento de la cola.
 
     Lanza si un paso falla: quien llama lo captura y decide si el elemento se
-    reintenta o se marca como fallido definitivo.
+    reintenta o se marca como fallido definitivo (y su ejecucion, `failed`).
+
+    Contadores del flujo (D-01, P0): `run_count` cuenta ejecuciones (una vez,
+    al empezar), `success_count` las que TERMINAN y `error_count` las que fallan
+    del todo. Antes cada elemento sumaba una ejecucion y un exito, tambien el que
+    solo dejaba el flujo esperando: un flujo con un `wait` contaba dos.
     """
     wf = (db.query(AutomationWorkflow)
             .options(joinedload(AutomationWorkflow.steps))
@@ -339,10 +399,24 @@ def _procesar_un_elemento(db, item, now) -> None:
             .first())
     if not wf or wf.status != "active":
         # Un flujo borrado o desactivado despues de encolar: el elemento se
-        # cierra sin ejecutar nada y sin contarlo como error.
+        # cierra sin ejecutar nada y sin contarlo como error. Si continuaba una
+        # ejecucion en espera, esa ejecucion queda cancelada (con su hora).
+        if item.execution_id:
+            previa = db.get(WorkflowExecution, item.execution_id)
+            if previa is not None and previa.status in ("running", "waiting"):
+                previa.status = "cancelled"
+                previa.completed_at = datetime.now(timezone.utc)
+                previa.wait_until = None
         item.status = "done"
         db.commit()
         return
+
+    ejecucion, nueva = _ejecucion_de(db, item, now)
+    if nueva:
+        wf.run_count = (wf.run_count or 0) + 1
+    ejecucion.status = "running"
+    ejecucion.wait_until = None
+    db.commit()
 
     context = json.loads(item.trigger_data) if item.trigger_data else {}
     steps = sorted(wf.steps, key=lambda s: s.order)
@@ -352,34 +426,52 @@ def _procesar_un_elemento(db, item, now) -> None:
         senal, step_result = _ejecutar_paso(db, item, steps, step, context, now)
         results.append(step_result)
         if senal is _ESPERAR:
-            # `break` y NO `return`: el original tambien salia del bucle y
-            # seguia con el bloque de cierre de abajo, asi que un flujo que
-            # queda esperando incrementa `success_count` y escribe un registro
-            # de ejecucion «completed». Es discutible —el flujo esta suspendido,
-            # no terminado— pero es el comportamiento actual y cambiarlo
-            # alteraria las metricas de exito que se muestran.
+            # El flujo queda ESPERANDO (no terminado): la ejecucion se anota
+            # como `waiting` hasta la hora de despertar y la continuacion
+            # encolada la retoma (misma `execution_id`).
+            _anotar_en_la_ejecucion(ejecucion, results)
+            ejecucion.status = "waiting"
+            ejecucion.current_step = steps.index(step) + 1
+            despertar = step_result.get("waiting_until")
+            ejecucion.wait_until = datetime.fromisoformat(despertar) if despertar else None
+            wf.last_run_at = now
+            item.processed_at = now
             db.commit()
-            break
+            return
         if not step_result.get("ok", True):
+            _anotar_en_la_ejecucion(ejecucion, results)
+            ejecucion.error = str(step_result.get("error") or "workflow_step_failed")[:500]
+            db.commit()
             raise RuntimeError(step_result.get("error") or "workflow_step_failed")
 
-    _anotar_metricas_del_flujo(results)
+    _anotar_en_la_ejecucion(ejecucion, results)
+    fin = datetime.now(timezone.utc)
+    ejecucion.status = "completed"
+    ejecucion.current_step = len(steps)
+    ejecucion.completed_at = fin
+    ejecucion.error = None
 
-    # Solo se crea el registro de ejecucion si el elemento no traia uno: los
-    # elementos que continuan una espera comparten el registro del original.
-    if not item.execution_id:
-        db.add(WorkflowExecution(
-            workflow_id=item.workflow_id, trigger_context=item.trigger_data,
-            status="completed", steps_log=json.dumps(results),
-            completed_at=now,
-        ))
-
-    wf.run_count = (wf.run_count or 0) + 1
     wf.success_count = (wf.success_count or 0) + 1
     wf.last_run_at = now
     item.status = "done"
     item.processed_at = now
     db.commit()
+
+
+def _cerrar_ejecucion_fallida(db, item, motivo: str) -> None:
+    """Fallo definitivo del elemento: su ejecucion termina `failed` y el flujo suma un error (D-01, P0)."""
+    try:
+        ejecucion = db.get(WorkflowExecution, item.execution_id) if item.execution_id else None
+        if ejecucion is not None:
+            ejecucion.status = "failed"
+            ejecucion.error = (motivo or "workflow_step_failed")[:500]
+            ejecucion.completed_at = datetime.now(timezone.utc)
+            ejecucion.wait_until = None
+        wf = db.get(AutomationWorkflow, item.workflow_id)
+        if wf is not None:
+            wf.error_count = (wf.error_count or 0) + 1
+    except Exception:
+        logger.warning("no se pudo cerrar la ejecucion del elemento %s", item.id, exc_info=True)
 
 
 def process_workflow_queue_record(db, workflow_id: str | None = None) -> dict:
@@ -408,8 +500,17 @@ def process_workflow_queue_record(db, workflow_id: str | None = None) -> dict:
             # por un superadmin (sesion sin filtro) los pasos corrian sin filtro
             # y lo que creaban quedaba sin empresa.
             from app.services.service_desk.ticket_events import como_organizacion
+            from app.services.flujos_comunes import en_bpmn
             with como_organizacion(db, item.organization_id):
-                _procesar_un_elemento(db, item, now)
+                # FLUJOS_EN_BPM P4 (30-11-2026): la cola es la ENTRADA de los disparos (con su
+                # retraso). Un disparo nuevo arranca una instancia BPMN del proceso del flujo; la
+                # continuacion de una ejecucion del motor viejo (`execution_id`) termina en el viejo.
+                # El interruptor de la empresa (`FLUJOS_EN_MOTOR_BPMN`) devuelve los nuevos al viejo
+                # mientras no se haya retirado (P6).
+                if item.execution_id is None and en_bpmn.usa_bpmn(db, item.organization_id, "M4"):
+                    en_bpmn.m4_arrancar(db, item, now)
+                else:
+                    _procesar_un_elemento(db, item, now)
             if item.status == "done" and item.processed_at:
                 processed += 1
         except Exception as e:
@@ -426,6 +527,8 @@ def process_workflow_queue_record(db, workflow_id: str | None = None) -> dict:
             item.status = "failed" if item.attempts >= _MAX_INTENTOS else "pending"
             item.last_error = str(e)[:500]
             errors += 1
+            if item.status == "failed":
+                _cerrar_ejecucion_fallida(db, item, str(e))
             try:
                 db.commit()
             except Exception:

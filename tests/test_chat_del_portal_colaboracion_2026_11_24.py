@@ -80,13 +80,15 @@ def _mensaje(client, conv, texto="Hola equipo", parent=None):
 # ── Solo el operador llama ───────────────────────────────────────────────────
 
 def test_el_cliente_nunca_inicia_y_queda_auditado(client, admin_token, db):
-    from app.models.collaboration import CollaborationAuditEvent, CollaborationCall
+    from app.models.collaboration import CollaborationCall
+    from app.models.enterprise import AuditLog  # D-15: el registro del chat está en audit_logs
     e = _escenario(client, admin_token, db, "CC1")
     for cuerpo in ({"conversation_id": e.conv, "kind": "video"}, {"conversation_id": e.conv}, None):
         r = client.post(f"{P}/calls", json=cuerpo) if cuerpo else client.post(f"{P}/calls")
         assert r.status_code == 403 and _codigo(r) == "portal_llamada_solo_operador"
     assert db.query(CollaborationCall).filter(CollaborationCall.conversation_id == e.conv).count() == 0
-    assert db.query(CollaborationAuditEvent).filter(CollaborationAuditEvent.action == "call.start_denied").count() >= 2
+    assert db.query(AuditLog).filter(AuditLog.resource == "collaboration",
+                                     AuditLog.action == "call.start_denied").count() >= 2
 
 
 def test_el_equipo_llama_y_el_cliente_acepta_rechaza_y_cuelga(client, admin_token, db, livekit):
@@ -278,8 +280,9 @@ async def test_el_socket_del_portal_solo_atiende_su_tipo():
 # ── RGPD ─────────────────────────────────────────────────────────────────────
 
 def test_rgpd_copia_y_supresion(client, admin_token, db, almacen):
-    from app.models.collaboration import CollaborationAttachment, CollaborationMessage
+    from app.models.collaboration import CollaborationMessage
     from app.services.collaboration import portal_chat
+    from app.services.collaboration.adjuntos import de_clientes
     e = _escenario(client, admin_token, db, "CG1")
     _mensaje(client, e.conv, "Dato personal")
     client.post(f"{P}/conversations/{e.conv}/attachments", files={"file": ("dni.pdf", PDF, "application/pdf")})
@@ -288,7 +291,7 @@ def test_rgpd_copia_y_supresion(client, admin_token, db, almacen):
     informe = portal_chat.suprimir_rgpd(db, [e.cliente.id], e.org)
     db.commit()
     assert informe["attachments"] >= 1
-    assert db.query(CollaborationAttachment).filter(CollaborationAttachment.uploaded_by_client_id == e.cliente.id).count() == 0
+    assert de_clientes(db, e.org, [e.cliente.id]) == []   # D-27: documentos del gestor del módulo `chat`
     cuerpos = {m.body for m in db.query(CollaborationMessage).filter(CollaborationMessage.client_user_id == e.cliente.id)}
     assert cuerpos == {portal_chat.BORRADO}
 

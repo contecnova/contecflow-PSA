@@ -24,6 +24,7 @@ from app.services.alm_uso._comun import (
 )
 from app.services.alm_uso.proveedores import proveedor
 from app.services.alm_uso.proveedores.base import ErrorDeConector
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ def ejecutar(db: Session, sincronizacion_id: str, http=None) -> dict:
     """Lee la fuente y concilia. Siempre deja la sincronización cerrada (ok, parcial o error)."""
     s = db.query(ALMUsoSincronizacion).filter(ALMUsoSincronizacion.id == sincronizacion_id).first()
     if s is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_SYNC_NOT_FOUND", "message": "Sincronización no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_SYNC_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_SYNC_NOT_FOUND")})
     org = exigir_org(s.organization_id)
     c = db.query(ALMUsoConexion).filter(ALMUsoConexion.id == s.conexion_id,
                                         ALMUsoConexion.organization_id == org).one()
@@ -111,11 +112,11 @@ def sincronizar_ahora(db: Session, usuario, conexion_id: str) -> dict:
     c = cx.conexion_o_404(db, org, conexion_id)
     if c.proveedor == "agente_cmdb":
         raise ErrorDeDominio(409, {"code": "ALM_USAGE_PUSH_SOURCE",
-                                   "message": "El agente envía su inventario solo; no se sincroniza a mano"})
+                                   "message": texto("alm_uso.error.ALM_USAGE_PUSH_SOURCE")})
     if not c.activa:
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CONNECTION_INACTIVE", "message": "Activa la conexión primero"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CONNECTION_INACTIVE", "message": texto("alm_uso.error.ALM_USAGE_CONNECTION_INACTIVE")})
     if _en_curso(db, c):
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_SYNC_RUNNING", "message": "Ya hay una sincronización en curso"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_SYNC_RUNNING", "message": texto("alm_uso.error.ALM_USAGE_SYNC_RUNNING")})
     s = iniciar(db, c, "manual", usuario.id)
     audit_log(db, usuario, "SYNC", "alm_uso_conexion", c.id, c.proveedor, new_values={"sincronizacion": s.id})
     db.commit()

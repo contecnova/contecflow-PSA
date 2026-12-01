@@ -112,26 +112,28 @@ def test_EL_HALLAZGO_el_estado_interno_global_no_lo_ve_el_admin_de_una_empresa(d
 # ── Entradas sin usuario ─────────────────────────────────────────────────────
 
 def test_EL_HALLAZGO_el_webhook_cab_registra_en_la_empresa_del_disparador(db):
-    from app.models.cab import WebhookTrigger, WebhookTriggerLog
-    from app.services.cab_service.webhooks_entrantes import log_webhook_fire
+    # D-17 (01-12-2026): disparador = webhook del registro común con destino «flujo»; la llamada se
+    # anota en `webhooks_entrantes_recepciones` con la empresa del webhook.
+    from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion
+    from app.services.webhooks_entrantes import anotar
     _empresa_b(db)
-    db.add(WebhookTrigger(id="wt-b", name="B", slug="slug-b", secret="s", organization_id="org-b"))
+    db.add(WebhookEntrante(id="wt-b", destino="flujo", name="B", slug="slug-b", secret="s", organization_id="org-b"))
     db.commit()
-    trigger = db.get(WebhookTrigger, "wt-b")
+    trigger = db.get(WebhookEntrante, "wt-b")
     db.info["organization_id"], db.info["is_superadmin"] = None, None  # peticion sin usuario
-    log_webhook_fire(trigger, "{}", "{}", db)
+    anotar(db, proveedor="disparador", organization_id=None, webhook=trigger, cuerpo="{}", cabeceras={})
     # M8 (22-11-2026): la sesión sin contexto ya no lee; se mira entre empresas.
     from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
-        assert db.query(WebhookTriggerLog).filter_by(trigger_id="wt-b").one().organization_id == "org-b"
+        assert db.query(WebhookEntranteRecepcion).filter_by(webhook_id="wt-b").one().organization_id == "org-b"
 
 
 def test_el_webhook_cab_de_una_empresa_desactivada_no_entra(db):
     from app.core.errores import ErrorDeDominio
-    from app.models.cab import WebhookTrigger
+    from app.models.webhooks_entrantes import WebhookEntrante
     from app.services.cab_service.webhooks_entrantes import get_active_webhook_trigger_by_slug
     _empresa_b(db, activa=False)
-    db.add(WebhookTrigger(id="wt-off", name="B", slug="slug-off", secret="s", organization_id="org-b"))
+    db.add(WebhookEntrante(id="wt-off", destino="flujo", name="B", slug="slug-off", secret="s", organization_id="org-b"))
     db.commit()
     with pytest.raises(ErrorDeDominio) as e:
         get_active_webhook_trigger_by_slug(db, "slug-off")

@@ -6,6 +6,7 @@
  * Aquí se ve, se verifica contra la clave del despliegue y se descarga en JSON para verificarlo fuera.
  * Lo ve quien preguntó o quien tiene `analitica.auditar` (el servidor responde 404 al resto).
  */
+import { nombreDeFichero } from '../../lib/legible'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Download, ShieldCheck } from 'lucide-react'
 import { Aviso, Button, Cargando, Card, Modal, PieDeModal, StatusBadge } from '../ui'
@@ -71,7 +72,7 @@ export default function ReciboAnalitico({ id, onClose }: { id: string; onClose: 
             {t('analitica.recibo_verificar')}
           </Button>
           <Button variant="secondary" icon={<Download />} disabled={!recibo}
-            onClick={() => recibo && descargar(`recibo-${recibo.id}.json`, { recibo: recibo.recibo, firma: recibo.firma, kid: recibo.kid, formato: recibo.formato })}>
+            onClick={() => recibo && descargar(`${nombreDeFichero('recibo', new Date().toISOString().slice(0, 10))}.json`, { recibo: recibo.recibo, firma: recibo.firma, kid: recibo.kid, formato: recibo.formato })}>
             {t('analitica.recibo_descargar')}
           </Button>
           <Button variant="secondary" onClick={onClose}>{t('analitica.cerrar')}</Button>

@@ -367,7 +367,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                 <div key={s.id} className="ds-card ds-card--inset bidacopa-row-6">
                   <div className="u-flex1-min0">
                     <div className="u-text1-sm-600">
-                      {s.user_name || s.user_id}
+                      {s.user_name || t('legible.persona_no_disponible')}
                     </div>
                   </div>
                   <div className="u-row-center-8">
@@ -377,7 +377,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                     </span>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('bidashboardcollab.revocar_acceso')}
                       onClick={async () => {
-                        if (await confirmar({ message: t('bidashboardcollab.revocar_acceso_de', { nombre: s.user_name || s.user_id }), danger: true, confirmLabel: t('bidashboardcollab.revocar') })) {
+                        if (await confirmar({ message: t('bidashboardcollab.revocar_acceso_de', { nombre: s.user_name || t('legible.persona_no_disponible') }), danger: true, confirmLabel: t('bidashboardcollab.revocar') })) {
                           revokeShareMutation.mutate(s.id)
                         }
                       }}

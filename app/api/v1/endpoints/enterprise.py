@@ -329,10 +329,10 @@ def clear_old_notifications(
 
 @router.get("/subcontractors", summary="Listar subcontratistas")
 def list_subcontractors(
-    is_active: Optional[bool] = None,
+    is_active: Optional[bool] = None, role: Optional[str] = Query(None, max_length=20),
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.gestionar")),
 ):
-    return APIListResponse.ok(items=_svc.list_subcontractors(is_active, db))
+    return APIListResponse.ok(items=_svc.list_subcontractors(is_active, db, role))
 
 
 @router.post("/subcontractors", summary="Crear subcontratista")

@@ -14,6 +14,12 @@ Prefijo `/api/v1/auditorias`. La lógica está en `app/services/auditorias/` (`e
 Todo por empresa (fila de otra empresa = 404). Las filas de Certificaciones (`origen = 'certificacion'`) salen en
 la bandeja, la lista y el panel; sus hallazgos y acciones se tratan con la fachada de Certificaciones (que exige
 además `certificaciones.auditar`).
+
+F6 (docs/AUDITORIAS.md §15.2, D2): la pantalla de Certificaciones usa ya estas rutas y las 14 de
+`/certificaciones/auditorias|hallazgos|acciones` quedan obsoletas (docs/integraciones/RUTAS_OBSOLETAS.md). Para las
+de Certificaciones: `GET ?ficha=certificacion[&programa_cert_id=]` y `GET /hallazgos?ficha=certificacion[&…]`
+devuelven la ficha de Certificaciones (todas o las del programa; con `certificaciones.ver`); `POST` con `programa_cert_id`, `PATCH /{id}` y `POST /{id}/hallazgos`
+de una de Certificaciones van a su fachada (con `certificaciones.auditar`): `services/auditorias/de_certificacion.py`.
 """
 from __future__ import annotations
 
@@ -28,7 +34,7 @@ from app.api.descargas import respuesta_de_descarga
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
-from app.services.auditorias import bandeja, ejecucion, evidencias, hallazgos, informe
+from app.services.auditorias import bandeja, de_certificacion, ejecucion, evidencias, hallazgos, informe
 
 router = APIRouter()
 
@@ -43,6 +49,17 @@ router.include_router(_planificacion.router)
 from app.api.v1.endpoints import auditorias_sin_conexion as _sin_conexion  # noqa: E402
 
 router.include_router(_sin_conexion.router)
+
+# F5 (docs/AUDITORIAS.md §14): accesos del auditor externo, autoevaluaciones de proveedores y clientes, evaluación de
+# riesgo del proveedor y las rutas sin sesión del enlace (`/externo/{token}/...`). También antes de `/{auditoria_id}`.
+from app.api.v1.endpoints import auditorias_externos as _externos  # noqa: E402
+
+router.include_router(_externos.router)
+
+# F7 (docs/AUDITORIAS.md §16.4): IA opcional por empresa, siempre como propuesta. También antes de `/{auditoria_id}`.
+from app.api.v1.endpoints import auditorias_ia as _ia  # noqa: E402
+
+router.include_router(_ia.router)
 
 
 def _ok(data):
@@ -97,6 +114,14 @@ class AuditoriaIn(BaseModel):
     ventana_hasta: Optional[str] = Field(None, max_length=10)
     nivel_lpa: Optional[int] = Field(None, ge=1, le=20)
     idioma: Optional[str] = Field(None, max_length=5)
+    # F6 (§15.2): una auditoría de Certificaciones (la de un programa; va a su fachada).
+    programa_cert_id: Optional[str] = Field(None, max_length=36)
+    marco: Optional[str] = Field(None, max_length=60)
+    entidad_id: Optional[str] = Field(None, max_length=36)
+    auditor_externo_id: Optional[str] = Field(None, max_length=36)
+    fecha_inicio: Optional[str] = Field(None, max_length=10)
+    fecha_fin: Optional[str] = Field(None, max_length=10)
+    plan: Optional[str] = Field(None, max_length=20000)
 
 
 class AuditoriaCambioIn(BaseModel):
@@ -110,6 +135,19 @@ class AuditoriaCambioIn(BaseModel):
     ventana_hasta: Optional[str] = Field(None, max_length=10)
     nivel_lpa: Optional[int] = Field(None, ge=1, le=20)
     idioma: Optional[str] = Field(None, max_length=5)
+    # F6 (§15.2): solo para las de Certificaciones (plan, agenda, muestras, resultado, estado y conclusión).
+    tipo: Optional[str] = Field(None, max_length=60)
+    marco: Optional[str] = Field(None, max_length=60)
+    entidad_id: Optional[str] = Field(None, max_length=36)
+    auditor_externo_id: Optional[str] = Field(None, max_length=36)
+    fecha_inicio: Optional[str] = Field(None, max_length=10)
+    fecha_fin: Optional[str] = Field(None, max_length=10)
+    plan: Optional[str] = Field(None, max_length=20000)
+    agenda: Optional[list[Any]] = Field(None, max_length=500)
+    muestras: Optional[list[Any]] = Field(None, max_length=2000)
+    resultado: Optional[str] = Field(None, max_length=20000)
+    conclusion: Optional[str] = Field(None, max_length=20)
+    estado: Optional[str] = Field(None, max_length=15)
 
 
 class UbicacionIn(BaseModel):
@@ -145,6 +183,7 @@ class HallazgoIn(BaseModel):
     pregunta: Optional[str] = Field(None, max_length=80)
     critica: Optional[bool] = None
     fecha_limite: Optional[str] = Field(None, max_length=10)
+    control_id: Optional[str] = Field(None, max_length=36)     # F6: control común (las de Certificaciones)
 
 
 class HallazgoCambioIn(BaseModel):
@@ -221,8 +260,13 @@ def ver_catalogo(db: Session = Depends(get_db), current_user: User = Depends(req
 def listar(tipo: Optional[str] = Query(None, max_length=60), estado: Optional[str] = Query(None, max_length=15),
            origen: Optional[str] = Query(None, max_length=20), ambito_id: Optional[str] = Query(None, max_length=36),
            semaforo: Optional[str] = Query(None, max_length=10), q: Optional[str] = Query(None, max_length=200),
-           mias: bool = False, limite: int = Query(200, ge=1, le=1000), db: Session = Depends(get_db),
+           mias: bool = False, limite: int = Query(200, ge=1, le=1000),
+           programa_cert_id: Optional[str] = Query(None, max_length=36),
+           ficha: Optional[str] = Query(None, pattern="^certificacion$"), db: Session = Depends(get_db),
            current_user: User = Depends(requiere_capacidad("auditorias.ver"))):
+    if programa_cert_id or ficha:
+        # F6 (§15.2): las de un programa de certificación, con su ficha (antes GET /certificaciones/auditorias).
+        return _ok(de_certificacion.listar(db, current_user, programa_cert_id))
     return _ok(ejecucion.listar(db, current_user, tipo=tipo, estado=estado, origen=origen, ambito_id=ambito_id,
                                 semaforo=semaforo, q=q, solo_mias=mias, limite=limite))
 
@@ -230,8 +274,12 @@ def listar(tipo: Optional[str] = Query(None, max_length=60), estado: Optional[st
 @router.get("/hallazgos", summary="Hallazgos (de los dos orígenes) con sus acciones")
 def listar_hallazgos(auditoria_id: Optional[str] = Query(None, max_length=36),
                      estado: Optional[str] = Query(None, max_length=15), origen: Optional[str] = Query(None, max_length=20),
-                     solo_abiertos: bool = False, db: Session = Depends(get_db),
+                     solo_abiertos: bool = False, programa_cert_id: Optional[str] = Query(None, max_length=36),
+                     ficha: Optional[str] = Query(None, pattern="^certificacion$"), db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("auditorias.ver"))):
+    if programa_cert_id or ficha:
+        # F6 (§15.2): los de un programa de certificación, con su ficha (antes GET /certificaciones/hallazgos).
+        return _ok(de_certificacion.hallazgos(db, current_user, programa_cert_id, solo_abiertos=solo_abiertos))
     return _ok(hallazgos.listar_hallazgos(db, current_user, auditoria_id=auditoria_id, estado=estado, origen=origen,
                                           solo_abiertos=solo_abiertos))
 
@@ -275,13 +323,20 @@ def ver_informe(auditoria_id: str, idioma: Optional[str] = Query(None, max_lengt
 @router.post("", status_code=201, summary="Nueva auditoría con una versión publicada del formulario")
 def crear(payload: AuditoriaIn, db: Session = Depends(get_db),
           current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
-    return _ok(ejecucion.crear(db, current_user, _d(payload)))
+    datos = _d(payload)
+    if datos.get("programa_cert_id"):
+        return _ok(de_certificacion.crear(db, current_user, datos))
+    return _ok(ejecucion.crear(db, current_user, de_certificacion.solo_del_modulo(datos)))
 
 
 @router.patch("/{auditoria_id}", summary="Editar o asignar (mientras se planifica)")
 def editar(auditoria_id: str, payload: AuditoriaCambioIn, db: Session = Depends(get_db),
            current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
-    return _ok(ejecucion.editar(db, current_user, auditoria_id, _d(payload)))
+    datos = _d(payload)
+    if de_certificacion.es_de_certificacion(db, current_user, auditoria_id):
+        return _ok(de_certificacion.editar(db, current_user, auditoria_id, datos))
+    return _ok(ejecucion.editar(db, current_user, auditoria_id,
+                                {k: v for k, v in de_certificacion.solo_del_modulo(datos).items() if k != "tipo"}))
 
 
 @router.post("/{auditoria_id}/revisar", summary="Pasar a revisión: hallazgos propuestos → hallazgos (SoD)")
@@ -293,7 +348,11 @@ def revisar(auditoria_id: str, payload: RevisarIn, db: Session = Depends(get_db)
 @router.post("/{auditoria_id}/hallazgos", status_code=201, summary="Hallazgo a mano")
 def crear_hallazgo(auditoria_id: str, payload: HallazgoIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
-    return _ok(hallazgos.crear_hallazgo(db, current_user, auditoria_id, _d(payload)))
+    datos = _d(payload)
+    if de_certificacion.es_de_certificacion(db, current_user, auditoria_id):
+        return _ok(de_certificacion.crear_hallazgo(db, current_user, auditoria_id, datos))
+    datos.pop("control_id", None)
+    return _ok(hallazgos.crear_hallazgo(db, current_user, auditoria_id, datos))
 
 
 @router.post("/{auditoria_id}/cerrar", summary="Cerrar con conclusión (SoD; no favorable con NC mayor abierta)")

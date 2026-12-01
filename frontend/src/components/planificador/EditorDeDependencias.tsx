@@ -106,7 +106,7 @@ export default function EditorDeDependencias({ projectId }: { projectId: string 
             <tbody>
               {deps.map(d => (
                 <tr key={d.id}>
-                  <td>{nombre[d.predecessor_id] ?? d.predecessor_id}</td>
+                  <td>{nombre[d.predecessor_id] ?? t('legible.tarea_no_disponible')}</td>
                   <td>{t(`planificador.vinculo_${d.link_type ?? 'schedule'}`)}</td>
                   <td>
                     {puedeEditar && d.link_type === 'schedule' ? (
@@ -122,7 +122,7 @@ export default function EditorDeDependencias({ projectId }: { projectId: string 
                           && editar.mutate({ id: d.id, cambios: { lag_days: Number(e.target.value) || 0 } })} inputClassName="plan-input plan-input--num" />
                     ) : d.lag_days}
                   </td>
-                  <td>{nombre[d.successor_id] ?? d.successor_id}</td>
+                  <td>{nombre[d.successor_id] ?? t('legible.tarea_no_disponible')}</td>
                   <td>
                     {puedeEditar && (
                       <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_dependencia'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(d.id) }}>

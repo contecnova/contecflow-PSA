@@ -104,8 +104,9 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 def pendientes(db, org, limite: int) -> list[str]:
     from app.models.documents import Document
+    # D-27 (docs/DOCUMENTOS.md §28): lo que es propiedad de un módulo no entra en el índice del gestor.
     return [i for (i,) in db.query(Document.id).filter(
-        Document.organization_id == org, Document.eliminado_en.is_(None),
+        Document.organization_id == org, Document.eliminado_en.is_(None), Document.modulo.is_(None),
         or_(Document.estado_indice.is_(None), Document.estado_indice == "pendiente"),
     ).order_by(Document.created_at).limit(limite)]
 
@@ -113,7 +114,8 @@ def pendientes(db, org, limite: int) -> list[str]:
 def todos(db, org) -> list[str]:
     from app.models.documents import Document
     return [i for (i,) in db.query(Document.id).filter(Document.organization_id == org,
-                                                       Document.eliminado_en.is_(None))]
+                                                       Document.eliminado_en.is_(None),
+                                                       Document.modulo.is_(None))]
 
 
 def de_la_carpeta(db, org, carpeta_id) -> list[str]:

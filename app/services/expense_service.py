@@ -643,7 +643,7 @@ def delete_my_expense(db: Session, expense_id: str, user_id: str) -> dict:
     # audit #36 soft-delete — preserva el histórico para auditoría financiera.
     expense.is_active = False
     db.commit()
-    return {"ok": True, "message": "Gasto eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.gasto_eliminado")}
 
 
 # ── Label constants + serialization helpers ────────────────────────────────

@@ -441,18 +441,14 @@ def validate_auto_resolution(db: Session, ticket: Ticket) -> dict:
     # 23-11-2026 (A-SD12): la marca se deja en los dos casos; es la que impide
     # validar dos veces el mismo ticket (`run_auto_close_job`).
     try:
-        from app.models.service_desk import TicketHistory
-        db.add(TicketHistory(
-            ticket_id=ticket.id,
-            field_name=CAMPO_DE_VALIDACION,
-            old_value="resolved",
-            new_value="reopened_after_auto_resolve" if is_reopened else "validated_ok",
-            # Migracion 192: el codigo se queda (lo leen las metricas); la
-            # pantalla lo pinta por su clave en el idioma de quien mira.
-            new_value_key=("historial.reabierto_tras_autorresolucion" if is_reopened
-                           else "historial.autorresolucion_validada"),
-            changed_by_user_id=None,
-        ))
+        # Migracion 256: la linea va a la auditoria comun encadenada.
+        from app.services.service_desk.historial_del_ticket import anotar
+        anotar(db, ticket, CAMPO_DE_VALIDACION, "resolved",
+               "reopened_after_auto_resolve" if is_reopened else "validated_ok", None,
+               # Migracion 192: el codigo se queda (lo leen las metricas); la
+               # pantalla lo pinta por su clave en el idioma de quien mira.
+               clave=("historial.reabierto_tras_autorresolucion" if is_reopened
+                      else "historial.autorresolucion_validada"))
         db.flush()
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except Exception:
@@ -539,11 +535,10 @@ def run_auto_close_job(db: Session, organization_id: str | None = None) -> dict:
     # reabierto nunca contaba como fallo. Ahora: primero se valida UNA vez cada
     # ticket auto-resuelto que ya ha pasado su ventana (exito si sigue resuelto
     # o cerrado, fallo si se reabrio) y despues se cierran, sin volver a contar.
-    from sqlalchemy import exists, and_
-    from app.models.service_desk import TicketHistory
+    from app.services.service_desk.historial_del_ticket import anotado_sql
     try:
-        ya_validado = exists().where(and_(TicketHistory.ticket_id == Ticket.id,
-                                          TicketHistory.field_name == CAMPO_DE_VALIDACION))
+        # Migracion 256: la marca de validacion es una linea del historial en la cadena comun.
+        ya_validado = anotado_sql(CAMPO_DE_VALIDACION, Ticket.id)
         por_validar = db.query(Ticket).filter(
             Ticket.auto_resolved == True,  # noqa: E712
             Ticket.auto_resolved_at <= validation_cutoff,

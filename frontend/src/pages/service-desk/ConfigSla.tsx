@@ -137,7 +137,7 @@ function AsignarPolitica({ politica, LS: _LS, onHecho }: { politica: Policy; LS:
         </Select>
       <Select label={tipo === 'client' ? t('sd_cfg.sla_target_client') : t('sd_cfg.sla_target_contract')} placeholder={false} id="sla-asig-destino" aria-label={t('sd_cfg.sla_target_client')} value={destino} onChange={e => setDestino(e.target.value)}>
           <option value="">—</option>
-          {opciones.map(o => <option key={o.id} value={o.id}>{o.name ?? o.title ?? o.id}</option>)}
+          {opciones.map(o => <option key={o.id} value={o.id}>{o.name ?? o.title ?? t('legible.sin_nombre')}</option>)}
         </Select>
       <div className="u-row-end">
         <Button disabled={!destino || asignar.isPending} loading={asignar.isPending} onClick={() => asignar.mutate()}>{t('common.save')}</Button>

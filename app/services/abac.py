@@ -9,7 +9,8 @@ from datetime import datetime, timedelta
 from app.core.timeutil import utcnow
 from typing import Dict, List, Any, Optional, Tuple
 from sqlalchemy.orm import Session
-from app.models.abac import ABACPolicy, UserAttribute, AttributeDefinition, PolicyAudit
+from app.models.abac import ABACPolicy, UserAttribute, AttributeDefinition
+from app.models.enterprise import AuditLog
 from app.models.user import User
 from app.services.abac_recursos import atributos_del_recurso
 import uuid
@@ -19,6 +20,50 @@ import logging
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)
+
+
+# ── Decisiones ABAC en la auditoría común (D-15, 30-11-2026, migración 243) ──────
+# Antes cada decisión iba a `policy_audit_log` (tabla propia, sin cadena ni triggers de
+# solo añadir). Ahora es una entrada de `audit_logs`: `resource` = RECURSO_DECISION,
+# `action` = access_allowed | access_denied (literal), `resource_name` = tipo de recurso,
+# `resource_id` = id del recurso (recortado a 36; entero en `metadata.resource_id`) y en
+# `metadata`: result, matched_policies, evaluation_context. Las estadísticas y el listado
+# leen de ahí con `DecisionABAC` (los mismos atributos que la fila antigua).
+RECURSO_DECISION = "abac.decision"
+ACCION_PERMITIDA = "access_allowed"
+ACCION_DENEGADA = "access_denied"
+
+
+class DecisionABAC:
+    """Una decisión ABAC leída de `audit_logs` con los atributos de la fila antigua."""
+
+    __slots__ = ("id", "org_id", "organization_id", "user_id", "policy_id", "action", "result", "resource_type",
+                 "resource_id", "matched_policies", "evaluation_context", "detail", "created_at")
+
+    def __init__(self, entrada: AuditLog):
+        from app.services.audit import metadatos
+        meta = metadatos(entrada)
+        self.id = entrada.id
+        self.org_id = self.organization_id = entrada.organization_id
+        self.user_id = entrada.user_id
+        self.action = entrada.action
+        self.result = meta.get("result") or ("deny" if entrada.action == ACCION_DENEGADA else "allow")
+        self.resource_type = entrada.resource_name
+        self.resource_id = meta.get("resource_id") or entrada.resource_id
+        self.policy_id = meta.get("policy_id")
+        self.matched_policies = meta.get("matched_policies") or []
+        self.evaluation_context = meta.get("evaluation_context")
+        self.detail = meta.get("detail")
+        self.created_at = entrada.created_at
+
+
+def _decisiones(db: Session, org: str):
+    """Consulta base de las decisiones ABAC de la empresa en la auditoría común."""
+    return db.query(AuditLog).filter(AuditLog.organization_id == org, AuditLog.resource == RECURSO_DECISION)
+
+
+def _denegada():
+    return AuditLog.action == ACCION_DENEGADA
 
 
 class ABACEngine:
@@ -515,20 +560,20 @@ class ABACService:
         resource_type: Optional[str] = None,
         resource_id: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
-    ) -> PolicyAudit:
-        """Create audit log entry for access decision."""
-        audit = PolicyAudit(
-            id=str(uuid.uuid4()),
-            org_id=self.org_id,
-            user_id=user_id,
-            action="access_allowed" if decision else "access_denied",
-            result="allow" if decision else "deny",
-            resource_type=resource_type,
-            resource_id=resource_id,
-            matched_policies=matched_policies,
-            evaluation_context=details,
+    ) -> DecisionABAC:
+        """Registra la decisión en la auditoría común encadenada (D-15) y la devuelve."""
+        from app.services.audit import audit_log
+        rid = str(resource_id) if resource_id is not None else None
+        metadata = {"result": "allow" if decision else "deny", "matched_policies": list(matched_policies or []),
+                    "evaluation_context": details}
+        if rid and len(rid) > 36:
+            metadata["resource_id"] = rid
+        usuario = self.db.get(User, user_id) if user_id else None
+        entrada = audit_log(
+            self.db, usuario, ACCION_PERMITIDA if decision else ACCION_DENEGADA, RECURSO_DECISION,
+            rid[:36] if rid else None, (resource_type or None) and resource_type[:255],
+            metadata=metadata, organization_id=self.org_id, user_id=user_id, action_literal=True,
         )
-        self.db.add(audit)
 
         # Emit a SecurityEvent for denials so the SOC dashboard tracks them
         if not decision:
@@ -546,7 +591,7 @@ class ABACService:
                 logger.debug("audit_access_decision: fallo best-effort ignorado", exc_info=True)
 
         self.db.commit()
-        return audit
+        return DecisionABAC(entrada)
 
     def create_attribute_definition(
         self,
@@ -594,12 +639,12 @@ class ABACService:
 
     def list_audit_log(self, user_id: Optional[str], limit: int, offset: int) -> dict:
         """Return paginated ABAC audit log entries for this org."""
-        query = self.db.query(PolicyAudit).filter(PolicyAudit.org_id == self.org_id)
+        query = _decisiones(self.db, self.org_id)
         if user_id:
-            query = query.filter(PolicyAudit.user_id == user_id)
+            query = query.filter(AuditLog.user_id == user_id)
         total = query.count()
-        logs = query.order_by(PolicyAudit.created_at.desc()).offset(offset).limit(limit).all()
-        return {"total": total, "logs": logs}
+        logs = query.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit).all()
+        return {"total": total, "logs": [DecisionABAC(e) for e in logs]}
 
 
 # ── Admin analytics helpers ───────────────────────────────────────────────────
@@ -627,13 +672,10 @@ def get_admin_overview(db: Session, org: str, since: datetime, days: float,
     total_attr_defs = db.query(func.count(AttributeDefinition.id)).filter(
         AttributeDefinition.org_id == org
     ).scalar() or 0
-    base_audit = db.query(PolicyAudit).filter(
-        PolicyAudit.org_id == org,
-        *_en_ventana(PolicyAudit.created_at, since, until),
-    )
+    base_audit = _decisiones(db, org).filter(*_en_ventana(AuditLog.created_at, since, until))
     total_evaluations = base_audit.count()
-    total_denials = base_audit.filter(PolicyAudit.result == "deny").count()
-    total_allows = base_audit.filter(PolicyAudit.result == "allow").count()
+    total_denials = base_audit.filter(_denegada()).count()
+    total_allows = total_evaluations - total_denials
     deny_rate = round(total_denials / total_evaluations, 4) if total_evaluations else 0.0
     now = utcnow()
     expired_attrs = db.query(func.count(UserAttribute.id)).filter(
@@ -694,14 +736,15 @@ def get_policy_effectiveness(db: Session, org: str, since: datetime, days: float
     # además compara ids exactos (antes `LIKE '%id%'`).
     from collections import Counter
     total, denegadas = Counter(), Counter()
-    for coincidencias, resultado in db.query(PolicyAudit.matched_policies, PolicyAudit.result).filter(
-            PolicyAudit.org_id == org, *_en_ventana(PolicyAudit.created_at, since, until)).yield_per(1000):
-        if isinstance(coincidencias, str):
-            try:
-                import json as _json
-                coincidencias = _json.loads(coincidencias)
-            except ValueError:
-                coincidencias = []
+    import json as _json
+    for meta_txt, accion in db.query(AuditLog.metadata_, AuditLog.action).filter(
+            AuditLog.organization_id == org, AuditLog.resource == RECURSO_DECISION,
+            *_en_ventana(AuditLog.created_at, since, until)).yield_per(1000):
+        try:
+            coincidencias = (_json.loads(meta_txt) or {}).get("matched_policies") if meta_txt else []
+        except (TypeError, ValueError, AttributeError):
+            coincidencias = []
+        resultado = "deny" if accion == ACCION_DENEGADA else "allow"
         for pid in set(coincidencias or []):
             total[str(pid)] += 1
             if resultado == "deny":
@@ -739,30 +782,24 @@ def get_access_patterns(db: Session, org: str, since: datetime, days: float, lim
     """
     if p is not None:
         since, until = p.desde, p.hasta
+    base = (AuditLog.organization_id == org, AuditLog.resource == RECURSO_DECISION,
+            *_en_ventana(AuditLog.created_at, since, until))
     top_denied_users = db.query(
-        PolicyAudit.user_id,
-        func.count(PolicyAudit.id).label("deny_count"),
+        AuditLog.user_id,
+        func.count(AuditLog.id).label("deny_count"),
     ).filter(
-        PolicyAudit.org_id == org,
-        PolicyAudit.result == "deny",
-        *_en_ventana(PolicyAudit.created_at, since, until),
-        PolicyAudit.user_id.isnot(None),
-    ).group_by(PolicyAudit.user_id).order_by(text("deny_count DESC")).limit(limit).all()
+        *base, _denegada(), AuditLog.user_id.isnot(None),
+    ).group_by(AuditLog.user_id).order_by(text("deny_count DESC")).limit(limit).all()
 
     top_denied_resources = db.query(
-        PolicyAudit.resource_type,
-        func.count(PolicyAudit.id).label("deny_count"),
+        AuditLog.resource_name.label("resource_type"),
+        func.count(AuditLog.id).label("deny_count"),
     ).filter(
-        PolicyAudit.org_id == org,
-        PolicyAudit.result == "deny",
-        *_en_ventana(PolicyAudit.created_at, since, until),
-        PolicyAudit.resource_type.isnot(None),
-    ).group_by(PolicyAudit.resource_type).order_by(text("deny_count DESC")).limit(limit).all()
+        *base, _denegada(), AuditLog.resource_name.isnot(None),
+    ).group_by(AuditLog.resource_name).order_by(text("deny_count DESC")).limit(limit).all()
 
-    all_entries = db.query(PolicyAudit.result, PolicyAudit.created_at).filter(
-        PolicyAudit.org_id == org,
-        *_en_ventana(PolicyAudit.created_at, since, until),
-    ).all()
+    all_entries = [("deny" if accion == ACCION_DENEGADA else "allow", ts)
+                   for accion, ts in db.query(AuditLog.action, AuditLog.created_at).filter(*base).all()]
 
     if p is not None:
         tramos: Dict[str, Dict[str, int]] = {}
@@ -796,10 +833,9 @@ def get_user_access_profile(db: Session, org: str, user_id: str, resource_type: 
     svc = ABACService(db=db, org_id=org)
     attributes = svc.get_user_attributes(user_id)
 
-    recent = db.query(PolicyAudit).filter(
-        PolicyAudit.org_id == org,
-        PolicyAudit.user_id == user_id,
-    ).order_by(PolicyAudit.created_at.desc()).limit(20).all()
+    recent = [DecisionABAC(e) for e in _decisiones(db, org).filter(
+        AuditLog.user_id == user_id,
+    ).order_by(AuditLog.created_at.desc()).limit(20).all()]
 
     user_obj = db.query(User).filter(User.id == user_id).first()
     user_role = (user_obj.role.value if hasattr(user_obj.role, "value") else str(user_obj.role)) if user_obj else ""
@@ -855,19 +891,17 @@ def get_audit_log(
     page_size: int,
     until: Optional[datetime] = None,
 ) -> dict:
-    q = db.query(PolicyAudit).filter(
-        PolicyAudit.org_id == org,
-        *_en_ventana(PolicyAudit.created_at, since, until),
-    )
+    q = _decisiones(db, org).filter(*_en_ventana(AuditLog.created_at, since, until))
     if result:
-        q = q.filter(PolicyAudit.result == result)
+        q = q.filter(AuditLog.action == (ACCION_DENEGADA if result == "deny" else ACCION_PERMITIDA))
     if resource_type:
-        q = q.filter(PolicyAudit.resource_type == resource_type)
+        q = q.filter(AuditLog.resource_name == resource_type)
     if user_id:
-        q = q.filter(PolicyAudit.user_id == user_id)
+        q = q.filter(AuditLog.user_id == user_id)
 
     total = q.count()
-    items = q.order_by(PolicyAudit.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    items = [DecisionABAC(e) for e in
+             q.order_by(AuditLog.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()]
 
     return {
         "total": total,
@@ -891,12 +925,10 @@ def get_audit_log(
 
 def get_audit_stats(db: Session, org: str, since: datetime, days: float,
                     until: Optional[datetime] = None) -> dict:
-    total = db.query(func.count(PolicyAudit.id)).filter(
-        PolicyAudit.org_id == org, *_en_ventana(PolicyAudit.created_at, since, until)
-    ).scalar() or 0
-    denials = db.query(func.count(PolicyAudit.id)).filter(
-        PolicyAudit.org_id == org, *_en_ventana(PolicyAudit.created_at, since, until), PolicyAudit.result == "deny"
-    ).scalar() or 0
+    base = (AuditLog.organization_id == org, AuditLog.resource == RECURSO_DECISION,
+            *_en_ventana(AuditLog.created_at, since, until))
+    total = db.query(func.count(AuditLog.id)).filter(*base).scalar() or 0
+    denials = db.query(func.count(AuditLog.id)).filter(*base, _denegada()).scalar() or 0
     allows = total - denials
     return {
         "window_days": days,

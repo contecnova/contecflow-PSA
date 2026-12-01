@@ -5,25 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.models.resources import Absence, AbsenceStatus
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos
 
-
-def _month_label(d) -> str:
-    """Format date to "Ene 2024" format."""
-    months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-    if hasattr(d, "month"):
-        return f"{months[d.month - 1]} {d.year}"
-    return str(d)
-
-
-TYPE_LABELS = {
-    "vacation": "Vacaciones",
-    "sick": "Baja médica",
-    "personal": "Personal",
-    "training": "Formación",
-    "maternity": "Maternidad",
-    "paternity": "Paternidad",
-    "other": "Otro"
-}
+# 01-12-2026 (cierre del 12d): el mes se rotulaba con abreviaturas castellanas fijas («Ene 2024»);
+# ahora es `AAAA-MM`, como el resto de series mensuales (la interfaz lo pinta en su idioma). Los
+# tipos, del catálogo (`ausencia.tipo.*`).
+TYPE_LABELS = Rotulos("ausencia.tipo",
+                      ("vacation", "sick", "personal", "training", "maternity", "paternity", "other"))
 
 
 @register_metric("absences_by_month")
@@ -47,7 +35,7 @@ def metric_absences_by_month(
         monthly[key] = monthly.get(key, 0) + (a.working_days or 0)
 
     rows = [
-        {"label": _month_label(date.fromisoformat(k + "-01")), "value": round(v, 1)}
+        {"label": k, "value": round(v, 1)}
         for k, v in sorted(monthly.items())
     ]
     return rows, {}

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Text, DateTime, Integer, Date, ForeignKey, UniqueConstraint, Index
+from sqlalchemy import Column, String, Boolean, Text, DateTime, Integer, Date, ForeignKey, UniqueConstraint, Index, text
 from sqlalchemy.sql import func
 import uuid
 from app.db.base import Base
@@ -167,32 +167,9 @@ class CustomProjectStatus(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class CustomTaskStatus(Base):
-    # Auditoria 2026-08. Catalogo GLOBAL con personalizacion por organizacion:
-    # las filas con `organization_id = NULL` son los valores que trae el
-    # producto y se siembran perezosamente desde una peticion; las que llevan
-    # organizacion son las que ese cliente ha añadido.
-    #
-    # Sin esta bandera pasaban dos cosas, las dos comprobadas: el filtro de
-    # tenant es `organization_id == org`, asi que una fila global **no la veia
-    # nadie** —el catalogo aparecia vacio—; y con el sellado de la organizacion
-    # en el `flush`, el sembrado perezoso desde la peticion de un cliente
-    # marcaba el catalogo entero como suyo y los demas veian cero.
-    #
-    # Con ella, el filtro lee `org == X OR org IS NULL` y el sellado la deja en
-    # paz. Misma semantica que `AppSetting`.
-    _tenant_filter_include_global = True
-
-    __tablename__ = "custom_task_statuses"
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)  # audit #7
-    value = Column(String(50), nullable=False)
-    label = Column(String(100), nullable=False)
-    color = Column(String(20), default="#7a8aaa")
-    is_active = Column(Boolean, default=True)
-    is_default = Column(Boolean, default=False)
-    sort_order = Column(Integer, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# D-29 (DUPLICADOS.md, 01-12-2026, migración 250): `CustomTaskStatus` (`custom_task_statuses`) se fundió
+# en `app.models.custom_fields.WorkflowState`: el catálogo de estados de tarea de la empresa son las filas
+# con `project_id` NULL (mismos ids).
 
 
 class Area(Base):
@@ -253,14 +230,26 @@ class IntegrationCredential(Base):
     id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
     provider        = Column(String(40), nullable=False, index=True)
-    key             = Column(String(80), nullable=False)
+    # D-16 resto completo (01-12-2026, migración 258): de 80 a 255. Las claves de los secretos de un
+    # ajuste JSON llevan su ruta (`rest.<fuente>.<campo>` en los conectores ETL de BI).
+    key             = Column(String(255), nullable=False)
     value           = Column(Text, nullable=True)
     value_encrypted = Column(Text, nullable=True)
     is_secret       = Column(Boolean, default=False, nullable=False)
     updated_at      = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
     updated_by      = Column(String(36), nullable=True)
+    # D-16 resto (01-12-2026, migración 253): NULL = credencial de la empresa (o global); con valor =
+    # secreto de UNA conexión de una integración con varias por empresa (el id de su fila en
+    # `integration_configs`, `sd_jira_configs`, `collaboration_integrations`, `integration_instances`
+    # o `sw_config`). Ver `integration_credentials_service.secreto_de_conexion`.
+    conexion_id     = Column(String(36), nullable=True, index=True)
 
     __table_args__ = (
-        UniqueConstraint("organization_id", "provider", "key", name="uq_integration_credential"),
+        # Una credencial por (empresa, proveedor, campo) entre las de empresa; una por (proveedor,
+        # campo, conexión) entre las de conexión.
+        Index("uq_integration_credential", "organization_id", "provider", "key", unique=True,
+              postgresql_where=text("conexion_id IS NULL"), sqlite_where=text("conexion_id IS NULL")),
+        Index("uq_integration_credential_conexion", "provider", "key", "conexion_id", unique=True,
+              postgresql_where=text("conexion_id IS NOT NULL"), sqlite_where=text("conexion_id IS NOT NULL")),
         Index("ix_integration_credential_provider", "provider"),
     )

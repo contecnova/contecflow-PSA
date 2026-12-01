@@ -99,6 +99,28 @@ def filtro_de_metadato(clave: str, valor: str):
     return AuditLog.metadata_.like(f"%{bruto}%", escape="!")
 
 
+#: D-15 (30-11-2026, migración 243): marca en `metadata` de las entradas que son un REGISTRO DE
+#: ACCESO (lo que antes iba a una tabla propia: `document_access_logs`, `aud_accesos_registro`). Así
+#: las pantallas del registro leen solo esas entradas y no la otra entrada de auditoría que algunas
+#: rutas escribían a la vez antes de unificar (las dos están en la cadena; solo una lleva la marca).
+MARCA_DE_ACCESO = "registro_de_acceso"
+
+
+def registros_de_acceso(db: Session, *, resources, resource_id: Optional[str] = None, actions=None,
+                        user_id: Optional[str] = None, organization_id: Optional[str] = None):
+    """Consulta de las entradas marcadas como registro de acceso (más recientes primero)."""
+    q = db.query(AuditLog).filter(AuditLog.resource.in_(tuple(resources)), filtro_de_metadato(MARCA_DE_ACCESO, True))
+    if resource_id is not None:
+        q = q.filter(AuditLog.resource_id == resource_id)
+    if actions:
+        q = q.filter(AuditLog.action.in_(tuple(actions)))
+    if user_id is not None:
+        q = q.filter(AuditLog.user_id == user_id)
+    if organization_id is not None:
+        q = q.filter(AuditLog.organization_id == organization_id)
+    return q.order_by(AuditLog.created_at.desc(), AuditLog.seq.desc())
+
+
 def auditar_y_confirmar(db: Session, *args, **kwargs) -> AuditLog:
     """`audit_log` + commit, para cuando el servicio ya confirmó su cambio.
 

@@ -294,7 +294,7 @@ export default function ChangeRolloutPanel() {
                   >
                     <div className="chropa-row-4">
                       <span className="u-text1-sm-600 chropa-wrap">
-                        {plan.title || plan.name || plan.id}
+                        {plan.title || plan.name || t('legible.sin_nombre')}
                       </span>
                       <StatusBadge kind={STATUS_KIND[status] ?? 'neutral'} caps={false}>{etiqueta(t, 'estado', status)}</StatusBadge>
                     </div>
@@ -315,7 +315,7 @@ export default function ChangeRolloutPanel() {
         {selectedPlan && (
           <div className="ds-card ds-card--inset">
             <div className="chropa-box-3">
-              {selectedPlan.title || selectedPlan.name || selectedPlan.id}
+              {selectedPlan.title || selectedPlan.name || t('legible.sin_nombre')}
             </div>
             <div className="chropa-box-4">
               {selectedPlan.id}

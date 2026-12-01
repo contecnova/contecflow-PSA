@@ -1,7 +1,7 @@
 """Módulo de evaluaciones de rendimiento 360°."""
 import uuid
 import enum
-from sqlalchemy import Column, String, Text, Float, Boolean, ForeignKey, Date, Integer, JSON
+from sqlalchemy import Column, String, Text, Float, Boolean, ForeignKey, Date, Integer
 from sqlalchemy import DateTime, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -44,9 +44,6 @@ class ReviewCycle(Base):
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
     reviews     = relationship("PerformanceReview", back_populates="cycle",
                                cascade="all, delete-orphan")
-    questions   = relationship("ReviewQuestion", back_populates="cycle",
-                               cascade="all, delete-orphan",
-                               order_by="ReviewQuestion.order")
 
 
 class QuestionKind(str, enum.Enum):
@@ -58,28 +55,9 @@ class QuestionKind(str, enum.Enum):
     text_long   = "text_long"     # textarea
 
 
-class ReviewQuestion(Base):
-    """Pregunta configurable que vive dentro de un ciclo.
-
-    Cada ciclo posee su propio cuestionario. Al cerrar el ciclo, las preguntas
-    quedan congeladas (porque el ciclo es read-only). Para reutilizar, RR.HH.
-    puede clonar el cuestionario de un ciclo anterior al crear uno nuevo.
-    """
-    __tablename__ = "review_questions"
-    id        = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    cycle_id  = Column(String(36), ForeignKey("review_cycles.id", ondelete="CASCADE"),
-                       nullable=False, index=True)
-    # `key` es el identificador estable (snake_case) usado en answers_json
-    key       = Column(String(80), nullable=False)
-    label     = Column(String(300), nullable=False)
-    hint      = Column(String(500), nullable=True)
-    kind      = Column(Enum(QuestionKind), nullable=False, default=QuestionKind.rating_5)
-    order     = Column(Integer, nullable=False, default=0)
-    required  = Column(Boolean, nullable=False, default=False)
-    scale_min = Column(Integer, nullable=True)   # solo para rating_*
-    scale_max = Column(Integer, nullable=True)
-    cycle     = relationship("ReviewCycle", back_populates="questions")
+# F7 (30-11-2026, migración 242): `review_questions` se retiró. El cuestionario de cada ciclo es una
+# plantilla del motor de formularios común con el mismo id que el ciclo (mismos ids de pregunta):
+# `app/services/performance_service/motor.py`, docs/AUDITORIAS.md §16.
 
 
 class Review360Campaign(Base):
@@ -141,10 +119,8 @@ class PerformanceReview(Base):
     strengths    = Column(Text, nullable=True)
     improvements = Column(Text, nullable=True)
     goals_next   = Column(Text, nullable=True)
-    # Respuestas a las preguntas dinámicas del ciclo: { "<question.key>": value }
-    # Para preguntas tipo rating_* el valor es number; para text_* es string;
-    # para yes_no es boolean.
-    answers_json = Column(JSON, nullable=False, default=dict)
+    # F7 (migración 242): las respuestas a las preguntas del ciclo están en el motor de formularios
+    # común (`frm_envios`, mismo id que la evaluación); antes, `answers_json`.
     submitted_at = Column(DateTime(timezone=True), nullable=True)
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
     cycle        = relationship("ReviewCycle", back_populates="reviews")

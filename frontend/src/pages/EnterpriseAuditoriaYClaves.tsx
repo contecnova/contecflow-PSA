@@ -13,6 +13,7 @@ import { Button, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../compon
 import { CheckCircle2, FileUp, Key, KeyRound, Plus, ScrollText, ShieldCheck } from 'lucide-react'
 import { AUDIT_LOG_PAGE_SIZE, AUDIT_LOG_SMALL_PAGE_SIZE } from '../constants/pagination'
 import { type AltaProps, type ApiKeyForm, etiq } from './EnterpriseComun'
+import { etiquetaDeCodigo, etiquetaDeTipo } from '../lib/legible'
 
 /** Cadena a prueba de manipulación del registro (revisión 2026-11). */
 function CadenaDeAuditoria() {
@@ -138,8 +139,8 @@ export function AuditTab() {
         logs.slice(0,30).map((l, i) => (
           <div key={l.id||i} className="ent-grid-8">
             <span className="ent-label-8">{fmtDateTime(l.created_at)}</span>
-            <span className="ent-label-4">{l.action}</span>
-            <span className="u-text2">{l.resource} {l.resource_name||''}</span>
+            <span className="ent-label-4">{etiquetaDeCodigo(t, 'legible.accion', l.action)}</span>
+            <span className="u-text2">{etiquetaDeTipo(t, l.resource)} {l.resource_name||''}</span>
             <span className="u-text3">{l.user_name||''}</span>
           </div>
         ))

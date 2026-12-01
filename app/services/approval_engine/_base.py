@@ -7,7 +7,6 @@ import uuid
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 from app.models.user import User
-from app.models.billing_reports import FinancialApprovalAuditLog
 from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalWorkflow
 from app.models.billing_reports import ApprovalGroup
@@ -70,6 +69,45 @@ def scope_request_query(q, db: Session, current_user: User):
     ).scalar_subquery()
     return q.filter(ApprovalRequest.requested_by.in_(org_user_ids))
 
+# D-15 (30-11-2026, migración 243): la línea de tiempo de las aprobaciones con impacto financiero
+# (SOX/ISAE 3402) es una serie de entradas de la auditoría común encadenada (`audit_logs`) y no de
+# `financial_approval_audit_logs` (retirada). `resource` = RECURSO_APROBACION_FINANCIERA,
+# `resource_id` = la solicitud, `action` = requested | approved | rejected | delegated | cancelled |
+# timeout (literal), `resource_name` = tipo de entidad y en `metadata`: entity_type, entity_id,
+# decision, step_order, note y el `metadata` propio del evento.
+RECURSO_APROBACION_FINANCIERA = "approval.financial"
+
+
+class EntradaFinanciera:
+    """Un evento de la línea de tiempo leído de `audit_logs` (atributos de la fila antigua)."""
+
+    def __init__(self, entrada):
+        from app.services.audit import metadatos
+        meta = metadatos(entrada)
+        self.id = entrada.id
+        self.organization_id = entrada.organization_id
+        self.request_id = entrada.resource_id
+        self.entity_type = meta.get("entity_type") or entrada.resource_name
+        self.entity_id = meta.get("entity_id")
+        self.action = entrada.action
+        self.decision = meta.get("decision")
+        self.actor_user_id = entrada.user_id
+        self.step_order = meta.get("step_order")
+        self.note = meta.get("note")
+        self.metadata_ = meta.get("metadata")
+        self.created_at = entrada.created_at
+
+
+def entradas_financieras(db: Session, request_id: str, action: Optional[str] = None) -> list:
+    """Línea de tiempo de una solicitud, en orden de creación (y de cadena)."""
+    from app.models.enterprise import AuditLog
+    q = db.query(AuditLog).filter(AuditLog.resource == RECURSO_APROBACION_FINANCIERA,
+                                  AuditLog.resource_id == request_id)
+    if action:
+        q = q.filter(AuditLog.action == action)
+    return [EntradaFinanciera(e) for e in q.order_by(AuditLog.created_at.asc(), AuditLog.seq.asc()).all()]
+
+
 def log_financial_approval_event(
     db: Session,
     request_id: str,
@@ -81,21 +119,19 @@ def log_financial_approval_event(
     decision: Optional[str] = None,
     note: Optional[str] = None,
     metadata_: Optional[str] = None,
+    *,
+    organization_id: Optional[str] = None,
 ) -> None:
     if entity_type not in _FINANCIAL_ENTITY_TYPES:
         return
-    db.add(FinancialApprovalAuditLog(
-        id=str(uuid.uuid4()),
-        request_id=request_id,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        action=action,
-        decision=decision,
-        actor_user_id=actor_user_id,
-        step_order=step_order,
-        note=note,
-        metadata_=metadata_,
-    ))
+    from app.services.audit import audit_log
+    actor = db.get(User, actor_user_id) if actor_user_id else None
+    audit_log(
+        db, actor, action, RECURSO_APROBACION_FINANCIERA, request_id, entity_type,
+        metadata={"entity_type": entity_type, "entity_id": entity_id, "decision": decision,
+                  "step_order": step_order, "note": note, "metadata": metadata_},
+        organization_id=organization_id, user_id=actor_user_id, action_literal=True,
+    )
 
 def notify_approver(
     request,
@@ -116,8 +152,11 @@ def notify_approver(
         for ausente in db.query(User).filter(User.id.in_(ids), User.away_delegate_id.isnot(None)).all():
             if ausente_hoy(ausente):
                 ids = ids | {ausente.away_delegate_id}
-        titulo = f"Aprobación requerida: {request.entity_type}"
-        cuerpo = f"{request.entity_summary or request.entity_id} — Paso {step.step_order}: {step.name}"
+        # 30-11-2026: el respaldo también sale del catálogo (antes castellano fijo).
+        from app.services.textos_de_salida import texto
+        titulo = texto("aviso.aprobacion_requerida.titulo", tipo=request.entity_type)
+        cuerpo = texto("aviso.aprobacion_requerida.cuerpo", resumen=request.entity_summary or request.entity_id,
+                       paso_n=step.step_order, paso=step.name)
         # 18-11-2026: cada aprobador lo lee en su idioma (`textos_de_salida`);
         # `titulo`/`cuerpo` en castellano quedan de respaldo.
         from app.services.notifications import texto_de_aviso
@@ -381,34 +420,22 @@ def _parse_trigger_conditions(raw: Optional[str]) -> dict:
         return {}
 
 def _matches_conditions(conditions: dict, context: dict) -> bool:
+    """¿Encaja la solicitud con las condiciones de activación del flujo?
+
+    Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): las condiciones (`category`, `department`,
+    `policy_exceeded`, `project_id`, `amount_gt/gte/lt/lte`) se leen con su adaptador y
+    se evalúan con el lenguaje común. Como antes, el importe que falta cuenta como 0 y un
+    importe ilegible hace que el flujo no encaje.
+    """
     if not conditions:
         return True
-    category = context.get("category")
-    department = context.get("department")
-    amount = context.get("amount")
-
-    if conditions.get("category") and category != conditions.get("category"):
-        return False
-    if conditions.get("department") and department != conditions.get("department"):
-        return False
-    # Revisión 2026-11: «excede una política de gasto» y «de este proyecto».
-    if conditions.get("policy_exceeded") is not None and bool(context.get("policy_exceeded")) != bool(conditions["policy_exceeded"]):
-        return False
-    if conditions.get("project_id") and context.get("project_id") != conditions.get("project_id"):
-        return False
-    try:
-        if conditions.get("amount_gt") is not None and float(amount or 0) <= float(conditions["amount_gt"]):
-            return False
-        if conditions.get("amount_gte") is not None and float(amount or 0) < float(conditions["amount_gte"]):
-            return False
-        if conditions.get("amount_lt") is not None and float(amount or 0) >= float(conditions["amount_lt"]):
-            return False
-        if conditions.get("amount_lte") is not None and float(amount or 0) > float(conditions["amount_lte"]):
-            return False
-    except Exception:
-        logger.warning("Failed to evaluate amount conditions for approval (amount=%r)", amount, exc_info=True)
-        return False
-    return True
+    from app.services.flujos_comunes import condiciones as C
+    ctx = dict(context or {})
+    ctx["amount"] = ctx.get("amount") or 0
+    resultado, traza = C.evaluar(C.desde_aprobacion(conditions, disparo=True), ctx)
+    if resultado is None:
+        logger.warning("Failed to evaluate amount conditions for approval (amount=%r)", ctx.get("amount"))
+    return resultado is True
 
 def serialize_step(s) -> dict:
     return {

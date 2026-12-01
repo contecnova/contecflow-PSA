@@ -14,8 +14,6 @@ obligatoria, con tolerancia de tiempo contra reenvios, como pide Stripe.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 import logging
 import time
@@ -75,8 +73,9 @@ def verificar_firma(raw_body: bytes, cabecera: Optional[str], secreto: str, ahor
         return False
     if abs((ahora if ahora is not None else time.time()) - int(marca)) > _TOLERANCIA_S:
         return False
-    esperada = hmac.new(secreto.encode(), marca.encode() + b"." + raw_body, hashlib.sha256).hexdigest()
-    return any(hmac.compare_digest(esperada, f) for f in firmas)
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import alguna_igual, hmac_hex
+    return alguna_igual(hmac_hex(secreto, marca.encode() + b"." + raw_body), firmas)
 
 
 def handle_stripe_webhook(raw_body: bytes, stripe_signature: Optional[str], db: Session) -> dict:
@@ -93,6 +92,20 @@ def handle_stripe_webhook(raw_body: bytes, stripe_signature: Optional[str], db: 
     except json.JSONDecodeError:
         raise error(400, "json_no_valido", detail="JSON invalido")
 
+    # D-17: la llamada se anota en el sitio común de webhooks entrantes (recepción + auditoría); un
+    # reenvío de Stripe con el mismo id de evento ya aplicado no se aplica otra vez.
+    from app.services.webhooks_entrantes import procesar_de_proveedor
+    resultado = procesar_de_proveedor(
+        db, proveedor="stripe", organization_id=getattr(factura, "organization_id", None),
+        evento=event.get("type"), id_externo=event.get("id"), cuerpo=raw_body,
+        funcion=lambda: _aplicar_evento(db, event))
+    if resultado is None:
+        return {"received": True, "event_type": event.get("type", ""), "applied": False}
+    return resultado
+
+
+def _aplicar_evento(db: Session, event: dict) -> dict:
+    """Aplica un evento de Stripe ya autenticado (cobro de la factura)."""
     event_type = event.get("type", "")
     data = (event.get("data") or {}).get("object") or {}
 

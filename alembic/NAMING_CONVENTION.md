@@ -160,6 +160,17 @@ chain; `downgrade: pass` (irreversible) marked with ⚠:
 | `229_duplicados_con_migracion` | |
 | `230_bitacoras_en_auditoria_comun` | |
 | `232_duplicados_dudosos` | |
+| `238_flujos_motor_comun` | |
+| `240_flujos_en_motor_bpmn` | |
+| `242_formularios_comunes_datos` | |
+| `243_bitacoras_restantes_en_cadena` | |
+| `244_etiquetas_comunes` | |
+| `250_estados_de_tarea_un_modelo` | |
+| `251_webhooks_entrantes_comunes` | |
+| `252_bandeja_comun_de_avisos` | |
+| `253_secretos_de_conexiones_en_almacen_comun` | |
+| `256_historiales_de_producto_en_cadena` | |
+| `258_secretos_restantes_en_almacen_comun` | |
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

@@ -22,15 +22,15 @@ Tables (per `chat_interno_teams_solucion_final.txt`):
   - collaboration_call_participants
   - collaboration_recordings
   - collaboration_transcripts
-  - collaboration_notifications
+  - (collaboration_notifications: desde la migración 252, filas `canal = "chat"` de `notifications`)
   - collaboration_presence_states
   - collaboration_integrations
-  - collaboration_webhooks
+  - (collaboration_webhooks: desde la migración 251, `webhooks_entrantes` con destino «canal_chat»)
   - collaboration_bot_apps
   - collaboration_moderation_cases
   - collaboration_retention_policies
   - collaboration_legal_holds
-  - collaboration_audit_events
+  - (collaboration_audit_events: retirada el 30-11-2026, D-15; eventos en `audit_logs`)
 
 Plus internal helper table for FK consistency:
   - collaboration_conversations  (parent: kind = channel | direct | group)
@@ -49,11 +49,12 @@ from sqlalchemy import (
     Boolean, Column, DateTime, Enum, ForeignKey, Index,
     Integer, JSON, LargeBinary, String, Text, UniqueConstraint,
 )
-from sqlalchemy.orm import relationship, validates
+from sqlalchemy.orm import relationship, synonym
 from sqlalchemy.sql import func
 
 from app.core.config import settings as _ajustes
 from app.db.base import Base
+from app.models.avisos import Aviso
 
 
 def _uid() -> str:
@@ -499,47 +500,11 @@ class CollaborationRead(Base):
 
 
 # ── 15. Attachments + 16. Versions ───────────────────────────────────────────
-class CollaborationAttachment(Base):
-    __tablename__ = "collaboration_attachments"
-
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    message_id = Column(String(36), ForeignKey("collaboration_messages.id", ondelete="CASCADE"), nullable=True, index=True)
-    conversation_id = Column(String(36), ForeignKey("collaboration_conversations.id", ondelete="CASCADE"), nullable=False, index=True)
-    uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    uploaded_by_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
-    name = Column(String(500), nullable=False)
-    mime_type = Column(String(160), nullable=True)
-    size_bytes = Column(Integer, nullable=False, default=0)
-    storage_provider = Column(String(40), nullable=False, default="local")  # local|s3|minio
-    storage_key = Column(String(800), nullable=False)
-    sha256 = Column(String(64), nullable=True, index=True)
-    av_status = Column(String(40), nullable=False, default="pending")  # pending|clean|infected|skipped
-    av_scanned_at = Column(DateTime(timezone=True), nullable=True)
-    dlp_status = Column(String(40), nullable=False, default="pending")  # pending|allowed|flagged|blocked
-    dlp_findings = Column(JSON, nullable=True)
-    is_quarantined = Column(Boolean, nullable=False, default=False)
-    preview_key = Column(String(800), nullable=True)
-    preview_status = Column(String(40), nullable=False, default="none")  # none|pending|ready|failed|skipped
-    text_index = Column(Text, nullable=True)  # texto extraído para FTS
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-
-class CollaborationAttachmentVersion(Base):
-    __tablename__ = "collaboration_attachment_versions"
-
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    attachment_id = Column(String(36), ForeignKey("collaboration_attachments.id", ondelete="CASCADE"), nullable=False, index=True)
-    version = Column(Integer, nullable=False, default=1)
-    storage_key = Column(String(800), nullable=False)
-    size_bytes = Column(Integer, nullable=False, default=0)
-    sha256 = Column(String(64), nullable=True)
-    uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    notes = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    __table_args__ = (UniqueConstraint("attachment_id", "version", name="uq_attachment_version"),)
+# `CollaborationAttachment` y `CollaborationAttachmentVersion` (`collaboration_attachments`,
+# `collaboration_attachment_versions`) se retiraron el 01-12-2026 (D-27, migración 257): cada adjunto es un
+# documento del gestor propiedad del módulo `chat` (mismo id) con sus versiones en `document_versions` (almacén
+# `chat`) y sus enlaces con la conversación y el mensaje; antivirus, DLP, cuarentena, miniatura y texto para la
+# búsqueda son metadatos. Vista y servicio: `app/services/collaboration/adjuntos.py` (`AdjuntoDelChat`).
 
 
 # ── 17/18/19/20. Calls + Participants + Recordings + Transcripts ─────────────
@@ -609,30 +574,20 @@ class CollaborationTranscript(Base):
 
 
 # ── 21. Notifications + 22. Presence ─────────────────────────────────────────
-class CollaborationNotification(Base):
-    __tablename__ = "collaboration_notifications"
+class CollaborationNotification(Aviso):
+    """Aviso del chat (`canal = "chat"` de la bandeja común `notifications`; D-28 resto, migración 252).
 
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
-    client_user_id = Column(String(36), ForeignKey("client_users.id", ondelete="CASCADE"), nullable=True, index=True)
-    kind = Column(Enum(NotificationKind), nullable=False, default=NotificationKind.message)
-    conversation_id = Column(String(36), ForeignKey("collaboration_conversations.id", ondelete="CASCADE"), nullable=True, index=True)
-    message_id = Column(String(36), ForeignKey("collaboration_messages.id", ondelete="CASCADE"), nullable=True, index=True)
-    title = Column(String(200), nullable=False)
-    body = Column(Text, nullable=True)
-    payload = Column(JSON, nullable=False, default=dict)
-    is_read = Column(Boolean, nullable=False, default=False, index=True)
-    delivered_email = Column(Boolean, nullable=False, default=False)
-    delivered_push = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
-    read_at = Column(DateTime(timezone=True), nullable=True)
+    Destinatario: una persona interna (`user_id`) o un usuario del portal de clientes (`client_user_id`).
+    `kind` es el subtipo común. Antes, tabla propia `collaboration_notifications` (mismos ids).
+    """
+    __mapper_args__ = {"polymorphic_identity": "chat"}
 
-    @validates("title")
-    def _titulo_sin_emojis(self, _clave, valor):
-        """Sin emojis en origen (campana, 16-11-2026): ver `app/core/sin_emojis.py`."""
-        from app.core.sin_emojis import sin_emojis
-        return sin_emojis(valor)
+    kind = synonym("subtipo")
+
+    def __init__(self, **kw):
+        kw.setdefault("kind", NotificationKind.message)
+        kw.setdefault("payload", {})
+        super().__init__(**kw)
 
 
 class CollaborationPresenceState(Base):
@@ -662,32 +617,16 @@ class CollaborationIntegration(Base):
     is_enabled = Column(Boolean, nullable=False, default=True)
     config = Column(JSON, nullable=False, default=dict)
     secret_ref = Column(String(160), nullable=True)  # reference to secret store (KMS)
-    access_token_enc = Column(Text, nullable=True)
-    refresh_token_enc = Column(Text, nullable=True)
+    # D-16 resto (01-12-2026, migración 253): los tokens OAuth viven en el almacén común de credenciales
+    # (`integration_credentials`, proveedor `conexion.colaboracion`, `conexion_id` = id de esta fila).
     token_expires_at = Column(DateTime(timezone=True), nullable=True)
     created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
 
-class CollaborationWebhook(Base):
-    __tablename__ = "collaboration_webhooks"
-
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    workspace_id = Column(String(36), ForeignKey("collaboration_workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
-    direction = Column(String(20), nullable=False)  # incoming | outgoing
-    name = Column(String(120), nullable=False)
-    url = Column(String(800), nullable=True)
-    secret_token = Column(String(160), nullable=False, default=_uid)
-    # Migración 196 (A23): SHA-256 del secreto; la entrega busca por él.
-    secret_token_hash = Column(String(64), nullable=True)
-    target_channel_id = Column(String(36), ForeignKey("collaboration_channels.id", ondelete="SET NULL"), nullable=True, index=True)
-    events = Column(JSON, nullable=False, default=list)  # ['message.created', 'channel.created', ...]
-    is_active = Column(Boolean, nullable=False, default=True)
-    last_called_at = Column(DateTime(timezone=True), nullable=True)
-    failure_count = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+# D-17 (01-12-2026, migración 251): `CollaborationWebhook` pasó al registro común de webhooks
+# entrantes, `app.models.webhooks_entrantes.WebhookEntrante` con destino «canal_chat» (mismos ids).
 
 
 class CollaborationBotApp(Base):
@@ -716,7 +655,8 @@ class CollaborationModerationCase(Base):
     id = Column(String(36), primary_key=True, default=_uid)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     message_id = Column(String(36), ForeignKey("collaboration_messages.id", ondelete="CASCADE"), nullable=True, index=True)
-    attachment_id = Column(String(36), ForeignKey("collaboration_attachments.id", ondelete="CASCADE"), nullable=True, index=True)
+    # D-27 (migración 257): el adjunto es un documento del gestor (mismo id que tenía en `collaboration_attachments`).
+    attachment_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=True, index=True)
     reason = Column(String(40), nullable=False)  # av | dlp | reported | banned_word
     findings = Column(JSON, nullable=False, default=dict)
     verdict = Column(Enum(ModerationVerdict), nullable=False, default=ModerationVerdict.pending)
@@ -757,31 +697,9 @@ class CollaborationLegalHold(Base):
     created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
 
-class CollaborationAuditEvent(Base):
-    """Append-only audit log."""
-    __tablename__ = "collaboration_audit_events"
-
-    id = Column(String(36), primary_key=True, default=_uid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    actor_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    actor_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
-    action = Column(String(80), nullable=False, index=True)
-    entity_type = Column(String(60), nullable=False, index=True)
-    entity_id = Column(String(36), nullable=True, index=True)
-    payload = Column(JSON, nullable=False, default=dict)
-    ip_address = Column(String(60), nullable=True)
-    user_agent = Column(String(500), nullable=True)
-    integrity_hash = Column(String(64), nullable=True)
-    # Migración 196 (23-11-2026, C5): "v1" = sha256 sin clave (filas antiguas);
-    # "v2" = HMAC con clave sobre actor, IP y fecha también (`_audit.write`).
-    hash_version = Column(String(10), nullable=False, server_default="v1")
-    # Migración 201 (23-11-2026, C5): HMAC de la fila con la clave activa del
-    # llavero (`key_management`) y el `kid` de esa clave. NULL en las filas
-    # anteriores a la 201 (se verifican solo por `integrity_hash`).
-    hmac = Column(String(64), nullable=True)
-    key_id = Column(String(64), nullable=True)
-    prev_event_id = Column(String(36), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+# `CollaborationAuditEvent` (`collaboration_audit_events`) se retiró el 30-11-2026 (D-15, migración
+# 242): cada evento del chat es una entrada de la auditoría común encadenada (`audit_logs`,
+# resource `collaboration`; ver `app/services/collaboration/_audit.py`).
 
 
 # ── Extras (functional from the doc, not in the 28-list) ─────────────────────
@@ -906,11 +824,10 @@ __all__ = [
     "CollaborationConversationMember",
     "CollaborationMessage", "CollaborationMessageVersion", "CollaborationThread",
     "CollaborationReaction", "CollaborationMention", "CollaborationRead",
-    "CollaborationAttachment", "CollaborationAttachmentVersion",
     "CollaborationCall", "CollaborationCallParticipant",
     "CollaborationRecording", "CollaborationTranscript",
     "CollaborationNotification", "CollaborationPresenceState",
-    "CollaborationIntegration", "CollaborationWebhook", "CollaborationBotApp",
+    "CollaborationIntegration", "CollaborationBotApp",
     "CollaborationModerationCase", "CollaborationRetentionPolicy",
     "CollaborationLegalHold", "CollaborationAuditEvent",
     "CollaborationPinnedMessage", "CollaborationSavedMessage",

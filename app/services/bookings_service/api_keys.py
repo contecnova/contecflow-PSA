@@ -12,6 +12,7 @@ from app.services.audit import audit_log as _audit
 from app.core.errores import ErrorDeDominio
 
 from app.services.bookings_service._comun import logger
+from app.services.textos_de_salida import texto
 
 
 # ── API key helpers ───────────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ def create_api_key_record(payload, user_id, db) -> dict:
         "name": api_key.name,
         "key": raw_key,
         "key_prefix": key_prefix,
-        "warning": "Copia esta clave ahora. No se mostrará de nuevo.",
+        "warning": texto("token.copiala"),
     }
 
 

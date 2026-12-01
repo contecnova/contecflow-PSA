@@ -88,9 +88,9 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
                   <td className="wfd-td">
                     <StatusBadge kind={ESTADO_KIND[r.status] ?? 'neutral'} caps={false}>{nombreDeEstado(r.status, traducir)}</StatusBadge>
                   </td>
-                  <td className="wfd-td wfd-td--muted">{r.current_node_id || '—'}</td>
+                  <td className="wfd-td wfd-td--muted">{r.current_node_type ? nombreDeNodo(r.current_node_type, traducir) : '—'}</td>
                   <td className="wfd-td wfd-td--muted">
-                    {r.target_entity_type ? `${nombreDeEntidad(r.target_entity_type, traducir)} ${(r.target_entity_id || '').slice(0, 8)}`.trim() : traducir('workflowdesigner.manual')}
+                    {r.target_entity_type ? `${nombreDeEntidad(r.target_entity_type, traducir)} ${r.target_entity_label || ''}`.trim() : traducir('workflowdesigner.manual')}
                   </td>
                   <td className="wfd-td wfd-td--dim wfd-td--xs">{fmtDate(r.started_at)}</td>
                   <td className="wfd-td wfd-td--dim">v{r.blueprint_version}</td>
@@ -111,7 +111,7 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
           <>
             <div className="u-row-between">
               <div>
-                <div className="wfd-bold">{runDetail.run.id.slice(0, 8)}</div>
+                <div className="wfd-bold">{traducir('legible.ejecucion_del', { fecha: fmtDate(runDetail.run.started_at) })}</div>
                 <div className="wfd-run-meta">
                   <StatusBadge kind={ESTADO_KIND[runDetail.run.status] ?? 'neutral'} caps={false}>{nombreDeEstado(runDetail.run.status, traducir)}</StatusBadge>
                   <span className="u-text3-xs">v{runDetail.run.blueprint_version}</span>
@@ -150,7 +150,6 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
                       {nombreDeEstado(s.status, traducir)}{s.branch_taken ? ` · ${nombreDeRama(s.branch_taken, traducir)}` : ''}
                     </StatusBadge>
                   </div>
-                  <div className="u-text3-xs">{s.node_id}</div>
                   {s.error && <div className="wfd-step__error">{s.error}</div>}
                 </div>
               ))}

@@ -8,6 +8,7 @@
  * desenvuelve `{ data, meta }`.
  */
 import api from './_core'
+import type { Definicion, Respuestas } from '../../lib/formularios/evaluar'
 
 export type OrigenPir = 'change' | 'project'
 export type EstadoPir = 'programado' | 'en_curso' | 'enviado' | 'aprobado' | 'cerrado' | 'descartado'
@@ -59,11 +60,14 @@ export interface PirDetalle extends Pir {
   reaperturas: number; cuenta_en_modelo: boolean
   acciones: AccionPir[]; lecciones: LeccionDePir[]
   permisos?: PermisosPir
+  /** F7 (docs/AUDITORIAS.md §16): el cuestionario en el motor común (definición, respuestas y resultado). */
+  formulario?: { version_id: string | null; version: number | null; definicion: Definicion; respuestas: Respuestas;
+    resultado: Record<string, unknown> | null }
 }
 
 export type CambiosPir = Partial<Pick<PirDetalle, 'titulo' | 'fecha_prevista' | 'responsable_id' | 'participantes'
   | 'objetivos_cumplidos' | 'resultado' | 'resumen' | 'criterios' | 'preguntas' | 'kpis' | 'hubo_marcha_atras'
-  | 'marcha_atras_detalle' | 'satisfaccion'>> & { incidencias?: string[]; beneficios?: BeneficioPir[] }
+  | 'marcha_atras_detalle' | 'satisfaccion'>> & { incidencias?: string[]; beneficios?: BeneficioPir[]; respuestas?: Respuestas }
 
 export interface ListaPir { items: Pir[]; total: number; page: number; page_size: number }
 export interface FiltrosPir {
@@ -93,12 +97,21 @@ export interface ConfigPir {
   obligatorio_proyecto: boolean; proyecto_acciones_id: string | null
 }
 export interface ItemDePlantilla { clave: string; texto: string }
+/** Cierre de F7 (docs/AUDITORIAS.md §16.8): el cuestionario de la plantilla en el motor común (versión vigente,
+ *  la que tomarán las PIR nuevas, y su definición con los textos en cada idioma). */
+export interface FormularioDePlantillaPir { version_id: string | null; version: number | null; definicion: Definicion }
 export interface PlantillaPir {
   id: string; nombre: string; ambito: OrigenPir; tipo: string | null; obligatorio: boolean | null
   dias: number | null; criterios: ItemDePlantilla[]; preguntas: ItemDePlantilla[]; activo: boolean
+  formulario?: FormularioDePlantillaPir
   updated_at: string | null
 }
-export type PlantillaPirIn = Partial<Omit<PlantillaPir, 'id' | 'updated_at'>>
+/** `formulario`: la definición del constructor común (gana a `criterios`/`preguntas`). */
+export type PlantillaPirIn = Partial<Omit<PlantillaPir, 'id' | 'updated_at' | 'formulario'>> & { formulario?: Definicion }
+export interface TraduccionDePlantillaPir {
+  definicion: Definicion
+  informe: { origen?: string; servicio: string | null; idiomas: Record<string, { catalogo: number; servicio: number; pendientes: number }> }
+}
 
 export interface LeccionDePirIn {
   titulo: string; categoria: string; que_paso: string; recomendacion: string
@@ -147,7 +160,9 @@ export const pirApi = {
   guardarConfig: (datos: Partial<ConfigPir>) => D<ConfigPir>(api.put(`${B}/config`, datos)),
   plantillas: () => D<PlantillaPir[]>(api.get(`${B}/plantillas`)),
   deFabrica: (ambito: OrigenPir, idioma: string) =>
-    D<{ criterios: ItemDePlantilla[]; preguntas: ItemDePlantilla[] }>(api.get(`${B}/plantillas/fabrica`, { params: { ambito, idioma } })),
+    D<{ criterios: ItemDePlantilla[]; preguntas: ItemDePlantilla[]; formulario?: Definicion }>(api.get(`${B}/plantillas/fabrica`, { params: { ambito, idioma } })),
+  traducirPlantilla: (datos: { formulario: Definicion; origen?: string; idiomas?: string[]; usar_servicio?: boolean }) =>
+    D<TraduccionDePlantillaPir>(api.post(`${B}/plantillas/traducir`, datos)),
   crearPlantilla: (datos: PlantillaPirIn) => D<PlantillaPir>(api.post(`${B}/plantillas`, datos)),
   editarPlantilla: (id: string, datos: PlantillaPirIn) => D<PlantillaPir>(api.put(`${B}/plantillas/${id}`, datos)),
   borrarPlantilla: (id: string) => D<{ ok: boolean }>(api.delete(`${B}/plantillas/${id}`)),

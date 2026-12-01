@@ -34,6 +34,19 @@ def _pct(a: float, b: float) -> Optional[float]:
     return None if a == 0 else round((b - a) / abs(a) * 100, 2)
 
 
+def _etiqueta_comun(etiquetas: list) -> str:
+    """«Proyecto · Código» y «Proyecto · Nombre» → «Proyecto» (lo que tienen en común delante)."""
+    if len(etiquetas) == 1:
+        return etiquetas[0]
+    partes = [str(e).split(" · ") for e in etiquetas]
+    comun = []
+    for trozos in zip(*partes):
+        if len(set(trozos)) != 1:
+            break
+        comun.append(trozos[0])
+    return " · ".join(comun) or " · ".join(etiquetas)
+
+
 def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimension: Optional[str] = None,
              org_id: Optional[str] = None, canal: str = "api", pregunta: Optional[str] = None,
              conversacion_id: Optional[str] = None, idioma: str = "es", preferencia: str = "auto") -> dict:
@@ -58,18 +71,20 @@ def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimen
         resultados.append(servicio.consultar_metrica(
             db, usuario, clave, consulta, org_id=org, canal=canal, preferencia=preferencia,
             pregunta=f"{texto} [periodo {etiqueta}: {p.get('start') or ''}..{p.get('end') or ''}]",
-            idioma=idioma, conversacion_id=conversacion_id))
+            idioma=idioma, conversacion_id=conversacion_id, presentar=False))
     ra, rb = resultados
+    # Columnas de la dimensión tal como las compila el motor (§18.7: el id delante de su código y nombre).
+    dims_cols = list((rb if rb["filas"] else ra)["columnas"][:-1]) if dimension else []
 
     def mapa(r) -> dict:
         if not r["filas"]:
             return {}
         if dimension:
-            # 30-11-2026: una dimensión-id llega como código y nombre (varias columnas, `metricas/compilador.py`):
-            # la clave es la etiqueta entera y las filas con la misma etiqueta se suman (no se pisan).
+            # 30-11-2026: la clave es la fila de la dimensión entera (con el id, si lo hay: dos personas con el
+            # mismo nombre no se mezclan); la persona la ve después por la capa legible, sin el id.
             salida: dict = {}
             for f in r["filas"]:
-                clave_fila = " · ".join(str(x) for x in f[:-1] if x is not None) or "∅"
+                clave_fila = tuple(f[:-1])
                 salida[clave_fila] = salida.get(clave_fila, 0.0) + _valor(f[-1])
             return salida
         return {"total": sum(_valor(f[-1]) for f in r["filas"])}
@@ -83,18 +98,36 @@ def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimen
     for k in set(va) | set(vb):
         a, b = va.get(k, 0.0), vb.get(k, 0.0)
         aporte = round((b - a) / diferencia * 100, 2) if aditiva and diferencia else None
-        filas.append([k, a, b, round(b - a, 6), aporte])
-    filas.sort(key=lambda f: -abs(f[3]))
-    columnas = [dimension or "total", "periodo_a", "periodo_b", "diferencia", "aporte_pct"]
+        filas.append([*(k if isinstance(k, tuple) else (k,)), a, b, round(b - a, 6), aporte])
+    filas.sort(key=lambda f: -abs(f[-2]))
+    columnas = [*(dims_cols or [dimension or "total"]), "periodo_a", "periodo_b", "diferencia", "aporte_pct"]
+    # §18.7: la tabla del cambio pasa UNA vez por la capa legible (seudónimos coherentes entre los dos periodos).
+    presentada = servicio.legible(db, usuario, org, idioma,
+                                  {"columnas": columnas, "filas": filas[:MAX_CONTRIBUCIONES], "avisos": []},
+                                  metrica=m)
+    # Contrato de siempre: UNA columna de dimensión delante (la pantalla y Nexus la leen por posición). Si la
+    # dimensión se enseña con varias (código y nombre), se juntan «código · nombre» ya presentadas.
+    n_dim = max(1, len(presentada["columnas"]) - 4)
+    etiquetas_dim = [presentada["etiquetas"].get(c, c) for c in presentada["columnas"][:n_dim]]
+    dimension_etiqueta = _etiqueta_comun(etiquetas_dim) if dimension else None
+    filas_juntas = [[" · ".join(str(x) for x in f[:n_dim] if x not in (None, "")) or "∅", *f[n_dim:]]
+                    for f in presentada["filas"]]
+    # La clave de la columna no es técnica («dimension», no `usuario_id`): sus valores ya son etiquetas.
+    clave_dim = "dimension" if dimension else "total"
+    etiquetas_salida = {clave_dim: (dimension_etiqueta or etiquetas_dim[0]) if etiquetas_dim else clave_dim,
+                        **{c: presentada["etiquetas"].get(c, c) for c in presentada["columnas"][n_dim:]}}
     return {
         "metrica": {**(rb.get("metrica") or {}), "clave": m.clave},
         "periodo_a": periodo_a, "periodo_b": periodo_b, "dimension": dimension,
         "resumen": {"total_a": total_a, "total_b": total_b, "diferencia": round(diferencia, 6),
                     "variacion_pct": _pct(total_a, total_b), "aditiva": aditiva},
-        "columnas": columnas, "filas": filas[:MAX_CONTRIBUCIONES], "truncado": len(filas) > MAX_CONTRIBUCIONES,
+        "dimension_etiqueta": dimension_etiqueta,
+        "columnas": [clave_dim, *presentada["columnas"][n_dim:]], "filas": filas_juntas, "etiquetas": etiquetas_salida,
+        "unidades": presentada["unidades"], "truncado": len(filas) > MAX_CONTRIBUCIONES,
         "motor": rb["motor"], "alcance": rb["alcance"],
         "recibos": [r["recibo"] for r in resultados if r.get("recibo")],
         "recibo": rb.get("recibo"), "pregunta_ids": [ra["pregunta_id"], rb["pregunta_id"]],
-        "pregunta_id": rb["pregunta_id"], "sql": rb.get("sql"), "avisos": [*avisos, *rb.get("avisos", [])],
+        "pregunta_id": rb["pregunta_id"], "sql": rb.get("sql"),
+        "avisos": list(dict.fromkeys([*avisos, *rb.get("avisos", []), *presentada["avisos"]])),
         "ms": (ra.get("ms") or 0) + (rb.get("ms") or 0),
     }

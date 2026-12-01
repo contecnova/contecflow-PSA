@@ -10,6 +10,8 @@ cliente (`client_user_id`), organización, título, cuerpo, `payload` y estado d
 lectura, y es la que lista `/portal/collaboration/notifications`. El `payload`
 lleva adónde lleva el aviso en el portal (`seccion` y, si hay, `ticket_id`) y
 su `tipo`, con el que el portal pone la etiqueta en el idioma del cliente.
+Desde el 01-12-2026 (D-28 resto, migración 252) esas filas viven en la bandeja común `notifications`
+(`canal = "chat"`, destinatario `client_user_id`); la clase y la ruta son las mismas.
 
 Multi-tenant: cada aviso se crea con la organización del hecho que lo produce y
 sólo para clientes de esa organización.

@@ -93,11 +93,6 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.jira_periodic_sync",
         "schedule": crontab(minute="*/30"),
     },
-    # Approval timeout escalation — check every hour
-    "process-approval-timeouts": {
-        "task": "app.worker.process_approval_timeouts",
-        "schedule": crontab(minute=0),  # every hour at :00
-    },
     # Reconocimiento ASC 606: se COMPRUEBA a diario, no una vez al mes.
     #
     # Auditoría 2026-08. Antes era `crontab(day_of_month=1, hour=2)`, un único
@@ -162,29 +157,24 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.automations_escanear",
         "schedule": crontab(minute=f"*/{max(1, settings.AUTOMATIONS_SCAN_MINUTES)}"),
     },
-    # D-24 (DUPLICADOS.md, 30-11-2026): los relojes de espera que no tenían planificador
-    # común. El diseñador de flujos del SD (`workflow_engine.tick_waiting`) lo
-    # despertaba un bucle en CADA proceso de la API (`collaboration/_scheduler.py`:
-    # con varias réplicas, doble ejecución y fuera de la observabilidad del worker);
-    # los pasos `wait` de los flujos de automatización (`workflow_queue`) solo
-    # avanzaban si alguien pulsaba «procesar cola» (`/bookings/workflow-queue/process`).
-    "sd-flujos-esperas": {
-        "task": "app.worker.sd_flujos_despertar_esperas",
+    # D-01 / FLUJOS_EN_BPM P1 (30-11-2026): UN reloj para todos los flujos. Sustituye a las
+    # cinco entradas sueltas de antes (`bpmn-timers`, `process-approval-timeouts` a las :00,
+    # `sd-flujos-esperas` y `automatizaciones-cola-de-flujos` de D-24, `demanda-plazos` a las :10):
+    # `flujos_comunes.reloj.RELOJES` despierta cada motor en su cadencia de siempre. Las tareas
+    # sueltas siguen registradas para lanzarlas a mano.
+    "flujos-reloj": {
+        "task": "app.worker.flujos_reloj",
         "schedule": crontab(minute="*"),
     },
-    "automatizaciones-cola-de-flujos": {
-        "task": "app.worker.automatizaciones_procesar_cola_de_flujos",
+    # D-17 (01-12-2026): reintentos de los webhooks entrantes cuyo proceso falló.
+    "webhooks-entrantes-reintentar": {
+        "task": "app.worker.webhooks_entrantes_reintentar",
         "schedule": crontab(minute="*"),
     },
     # D-24: mantenimiento diario de colaboración (antes en el bucle de la API).
     "colaboracion-purgar-suscripciones-push": {
         "task": "app.worker.colaboracion_purgar_suscripciones_push",
         "schedule": crontab(hour=4, minute=10),
-    },
-    # BPM: temporizadores vencidos de las instancias de proceso.
-    "bpmn-timers": {
-        "task": "app.worker.bpmn_vencer_temporizadores",
-        "schedule": crontab(minute="*"),
     },
     # BPM (migración 227): reconciliación diaria de los flujos de los editores con sus procesos
     # (lo que el enganche tras confirmar no ve: UPDATE masivos, SQL a mano, restauraciones).
@@ -371,11 +361,6 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.cmdb_software_diario",
         "schedule": crontab(hour=4, minute=20),
     },
-    # Flujo de demanda (migración 195): avisos de plazo y vencimientos por fase, cada hora.
-    "demanda-plazos": {
-        "task": "app.worker.demanda_plazos",
-        "schedule": crontab(minute=10),
-    },
     # «Mi cuaderno» (migración 202): avisos de las casillas y purga de la papelera.
     "cuaderno-avisos": {
         "task": "app.worker.cuaderno_avisos",
@@ -418,6 +403,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.documentos_revision_periodica",
         "schedule": crontab(hour=7, minute=25),
     },
+    # D-27 (01-12-2026, migración 257, docs/DOCUMENTOS.md §28): documentos de módulo cuya ficha dueña ya no
+    # existe (lo que hacían las claves ajenas en cascada de las tablas de adjuntos), salvo bloqueo legal.
+    "documentos-purgar-adjuntos-huerfanos": {
+        "task": "app.worker.documentos_purgar_adjuntos_huerfanos",
+        "schedule": crontab(hour=3, minute=35),
+    },
     # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §16): lo pendiente y lo fallido por lotes
     # (también la primera indexación de los documentos existentes) y la salud diaria del índice.
     "conocimiento-reintentar": {
@@ -454,6 +445,7 @@ celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
 #: (docker-compose); vacío el ajuste, todo va a la cola general como antes.
 TAREAS_DE_DOCUMENTOS = (
     "app.worker.documentos_purgar_papelera", "app.worker.documentos_revision_periodica",
+    "app.worker.documentos_purgar_adjuntos_huerfanos",
     "app.worker.conocimiento_reintentar", "app.worker.conocimiento_salud", "app.worker.documentos_transcribir",
 )
 if (settings.CELERY_COLA_DOCUMENTOS or "").strip():
@@ -530,6 +522,8 @@ TAREAS_POR_FILA = {
     # D-24 (30-11-2026): relojes de espera de flujos, cada fila en su empresa.
     "app.worker.sd_flujos_despertar_esperas": "app.services.service_desk.workflow_engine",
     "app.worker.automatizaciones_procesar_cola_de_flujos": "app.services.bookings_service.cola_de_flujos",
+    # D-17 (01-12-2026): reintentos de webhooks entrantes, cada recepción en su empresa.
+    "app.worker.webhooks_entrantes_reintentar": "app.services.webhooks_entrantes.recepciones",
 }
 
 
@@ -903,6 +897,18 @@ def _en_sesion(funcion):
         return funcion(db)
 
 
+@celery_app.task(name="app.worker.flujos_reloj")
+def flujos_reloj():
+    """UN reloj para todos los flujos (D-01, FLUJOS_EN_BPM P1): despierta las esperas vencidas de
+    BPMN, aprobaciones, flujos de automatización, diseñador del SD y demanda, cada uno en su cadencia.
+
+    Los de fila publican la empresa de cada fila; la demanda va empresa a empresa (`_por_organizacion(`).
+    """
+    from app.services.flujos_comunes.reloj import latido
+    return latido(en_sesion=_en_sesion,
+                  por_organizacion=lambda nombre, trabajo: _por_organizacion(nombre, trabajo))
+
+
 @celery_app.task(name="app.worker.process_approval_timeouts")
 def process_approval_timeouts():
     """Acciones de vencimiento (escalar, aprobar, rechazar) de los pasos de aprobacion caducados."""
@@ -959,6 +965,13 @@ def automatizaciones_procesar_cola_de_flujos():
     """Ejecuta los elementos vencidos de `workflow_queue` (pasos tras un `wait`, reintentos) (D-24)."""
     from app.services.bookings_service.cola_de_flujos import process_workflow_queue_record
     return _en_sesion(process_workflow_queue_record)
+
+
+@celery_app.task(name="app.worker.webhooks_entrantes_reintentar")
+def webhooks_entrantes_reintentar():
+    """Reintenta las llamadas entrantes cuyo proceso falló y ya toca (D-17, sitio común)."""
+    from app.services.webhooks_entrantes import reintentar_pendientes
+    return _en_sesion(reintentar_pendientes)
 
 
 @celery_app.task(name="app.worker.colaboracion_purgar_suscripciones_push")
@@ -1158,6 +1171,13 @@ def documentos_purgar_papelera():
     """Documentos: purga lo que lleva más de DOCUMENTOS_PAPELERA_DIAS en la papelera (salvo bloqueo legal)."""
     from app.services.documentos.trabajos import purgar_papelera
     return _por_organizacion("documentos_purgar_papelera", purgar_papelera)
+
+
+@celery_app.task(name="app.worker.documentos_purgar_adjuntos_huerfanos")
+def documentos_purgar_adjuntos_huerfanos():
+    """Documentos de módulo (D-27): borra los que se quedaron sin su ficha dueña (salvo bloqueo legal)."""
+    from app.services.documentos.adjuntos import purgar_huerfanos
+    return _por_organizacion("documentos_purgar_adjuntos_huerfanos", purgar_huerfanos)
 
 
 @celery_app.task(name="app.worker.documentos_revision_periodica")

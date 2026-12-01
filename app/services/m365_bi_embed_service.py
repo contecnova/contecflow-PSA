@@ -37,6 +37,7 @@ from app.services.bi_embed_service import create_embed_token
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +207,7 @@ def _build_adaptive_card(snapshot: dict[str, Any], dashboard_id: str, deep_link:
     if snapshot.get("latest_hours") is not None:
         facts.append({"title": "Horas", "value": f"{snapshot['latest_hours']:,.0f}"})
     if snapshot.get("anomaly_count") is not None:
-        facts.append({"title": "Anomalías", "value": str(snapshot["anomaly_count"])})
+        facts.append({"title": texto("bi.m365.anomalias"), "value": str(snapshot["anomaly_count"])})
     if facts:
         body.append({"type": "FactSet", "facts": facts})
 
@@ -324,7 +325,7 @@ def post_bi_card_to_teams_channel(
                 {"name": "Revenue", "value": f"{snapshot.get('latest_revenue', 0):,.0f}"},
                 {"name": "Coste", "value": f"{snapshot.get('latest_cost', 0):,.0f}"},
                 {"name": "Horas", "value": f"{snapshot.get('latest_hours', 0):,.0f}"},
-                {"name": "Anomalías", "value": str(snapshot.get("anomaly_count", 0))},
+                {"name": texto("bi.m365.anomalias"), "value": str(snapshot.get("anomaly_count", 0))},
             ],
             "markdown": True,
         })
@@ -511,7 +512,7 @@ def export_dashboard_excel(
     if include_anomalies:
         anomalias = bi_svc.ml_detect_revenue_anomalies(db, organization_id=org_id, z_threshold=2.0)
         hojas.append(HojaDeLibro(
-            "Anomalías", ["Mes", "Revenue", "Z-Score", "Dirección", "Severidad"],
+            texto("bi.m365.anomalias"), ["Mes", "Revenue", "Z-Score", "Dirección", "Severidad"],
             ([a.get("month"), a.get("revenue"), a.get("z_score"), a.get("direction"), a.get("severity")]
              for a in anomalias.get("items") or []),
         ))

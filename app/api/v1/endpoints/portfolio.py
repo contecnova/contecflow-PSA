@@ -28,6 +28,7 @@ router = APIRouter()
 # ── Schemas ───────────────────────────────────────────────────────────────────
 # D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/portfolio.py`.
 from app.schemas.portfolio import PortfolioIn, PortfolioProjectIn  # noqa: E402,F401
+from app.services.textos_de_salida import texto
 
 
 # ── CRUD ──────────────────────────────────────────────────────────────────────
@@ -94,7 +95,7 @@ def delete_portfolio(portfolio_id: str, db: Session = Depends(get_db),
         raise desde_valor(400, e)
     emit_event(db, EventType.PORTFOLIO_DELETED, {"name": name},
                actor=cu, resource_type="portfolio", resource_id=portfolio_id)
-    return APIResponse.ok(data={"ok": True, "message": "Cartera eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.cartera_eliminada")})
 
 
 # ── Projects within portfolio ──────────────────────────────────────────────────
@@ -135,7 +136,7 @@ def remove_project(portfolio_id: str, project_id: str,
     emit_event(db, EventType.PORTFOLIO_PROJECT_REMOVED,
                {"portfolio_id": portfolio_id, "project_id": project_id},
                actor=cu, resource_type="portfolio", resource_id=portfolio_id)
-    return APIResponse.ok(data={"ok": True, "message": "Proyecto eliminado de la cartera correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("cartera.proyecto_quitado")})
 
 
 # ── Portfolio Dashboard ────────────────────────────────────────────────────────

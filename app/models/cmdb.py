@@ -1,6 +1,6 @@
 """
 Contecflow v21 — Modelos:
-  1. Etiquetas wiki (WikiTag, WikiPageTag)
+  1. (Las etiquetas de la wiki viven en `etiquetas` + `etiquetas_enlaces`: D-26, migración 244.)
   2. (Los comentarios internos de ticket viven en sd_ticket_comments con is_public=False.)
   3. CMDB: historial, descubrimiento y agentes (los CIs, en service_desk)
   4. (El panel de agente se calcula desde los tickets: no guarda instantáneas.)
@@ -16,35 +16,15 @@ from sqlalchemy import (Column, String, Boolean, Integer, Text,
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.base import Base
+from app.models._secreto_de_conexion import SecretoDeConexion
 from app.core.config import settings
 
 
 # ─── 1. ETIQUETAS WIKI ────────────────────────────────────────────────────────
 
-class WikiTag(Base):
-    __tablename__ = "wiki_tags"
-    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    space_id   = Column(String(36), ForeignKey("wiki_spaces.id", ondelete="CASCADE"),
-                        nullable=False, index=True)
-    name       = Column(String(80),  nullable=False)
-    color      = Column(String(20),  default="#7a8aaa")
-    is_active  = Column(Boolean, default=True, nullable=False)
-    created_by = Column(String(36),  ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    page_tags  = relationship("WikiPageTag", back_populates="tag",
-                              cascade="all, delete-orphan")
-
-
-class WikiPageTag(Base):
-    __tablename__ = "wiki_page_tags"
-    id      = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    page_id = Column(String(36), ForeignKey("wiki_pages.id", ondelete="CASCADE"),
-                     nullable=False, index=True)
-    tag_id  = Column(String(36), ForeignKey("wiki_tags.id",  ondelete="CASCADE"),
-                     nullable=False, index=True)
-    tag     = relationship("WikiTag", back_populates="page_tags")
+# `WikiTag` (`wiki_tags`) y `WikiPageTag` (`wiki_page_tags`) se retiraron el 01-12-2026 (D-26, migración
+# 244): el catálogo de cada espacio es `Etiqueta` con `ambito = "espacio"` y cada página etiquetada,
+# un `EtiquetaEnlace` (`app/models/etiquetas.py`).
 
 
 # ─── 2. COMENTARIOS INTERNOS EN TICKETS ──────────────────────────────────────
@@ -191,22 +171,9 @@ class V21SLAHoliday(Base):
     country     = Column(String(10), nullable=True)
     calendar    = relationship("SLACalendar", back_populates="holidays")
 
-class CMDBChangelog(Base):
-    """Historial de cambios de un activo CMDB."""
-    __tablename__ = "cmdb_changelog"
-    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    item_id    = Column(String(36), ForeignKey("sd_configuration_items.id", ondelete="CASCADE"),
-                        nullable=False, index=True)
-    user_id    = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    action     = Column(String(30), nullable=False)   # created | updated | deleted
-    field      = Column(String(100), nullable=True)   # campo cambiado
-    old_value  = Column(Text, nullable=True)
-    new_value  = Column(Text, nullable=True)
-    summary    = Column(String(500), nullable=True)   # resumen legible
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    item = relationship("ConfigurationItem", foreign_keys=[item_id])
-    user = relationship("User",     foreign_keys=[user_id])
+# `CMDBChangelog` (`cmdb_changelog`) ya no existe (migracion 256, 01-12-2026): el
+# historial de cada CI vive en la auditoria comun encadenada (`cmdb.ci.history`).
+# Ver `app/services/service_desk/historial_del_ci.py`.
 
 
 # ─── DISCOVERY (Fase 1 ITSM Enhancement) ────────────────────────────────────────────────────────
@@ -219,7 +186,9 @@ class CMDBDiscoveryProvider(Base):
     name            = Column(String(100), nullable=False)               # e.g. “Prod AWS”
     provider_type   = Column(String(30),  nullable=False, index=True)   # aws | kubernetes | vmware
     is_active       = Column(Boolean, default=True)
-    config_json     = Column(Text, nullable=True)  # encrypted JSON with credentials
+    # Configuración con credenciales (JSON entero, cifrado). D-16 resto completo (01-12-2026,
+    # migración 258): en el almacén común (`conexion.cmdb_discovery`/`config`).
+    config_json     = SecretoDeConexion("conexion.cmdb_discovery", "config")
     organization_id = Column(String(36), ForeignKey("organizations.id",
                              ondelete="CASCADE"), nullable=True, index=True)
     last_run_at     = Column(DateTime(timezone=True), nullable=True)

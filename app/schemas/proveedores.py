@@ -10,6 +10,9 @@ from app.schemas._enlaces import EnlaceSeguro  # auditoría 22-11-2026: solo htt
 
 Tipo = Literal["freelance", "company"]
 Modo = Literal["staff_augmentation", "outsourcing", "managed_services"]
+# D-19: mismos valores que `proveedores.tipos.ROLES` y `CATEGORIAS_DE_FABRICANTE`.
+Rol = Literal["subcontrata", "fabricante", "certificacion", "proveedor"]
+CategoriaDeFabricante = Literal["software", "hardware", "saas", "cloud", "telecom", "consulting", "other"]
 ModeloDeCobro = Literal["per_resource", "fixed_price", "per_unit", "subscription", "expense", "bonus"]
 Periodo = Literal["monthly", "quarterly", "annual", "one_time"]
 TipoDeContrato = Literal["msa", "sow", "service", "framework", "freelance"]
@@ -27,7 +30,15 @@ class Clasificacion(BaseModel):
     kind: Optional[Tipo] = Field(None, description="freelance (persona física) o company")
     engagement_modes: Optional[List[Modo]] = Field(None, description="Modos de relación (combinables)")
     training_enabled: Optional[bool] = Field(None, description="Formación y evaluaciones internas para sus personas")
-    alm_vendor_id: Optional[str] = Field(None, description="Mismo proveedor en ALM (licencias, soporte)")
+    # D-19 (migración 255): ficha única de tercero (antes `alm_vendor_id`, enlace a otro maestro).
+    roles: Optional[List[Rol]] = Field(None, description="Roles del tercero: subcontrata, fabricante, "
+                                                         "certificacion, proveedor (combinables)")
+    category: Optional[CategoriaDeFabricante] = Field(None, description="Categoría como fabricante (ALM)")
+    support_email: Optional[str] = Field(None, max_length=200, description="Correo de soporte")
+    support_phone: Optional[str] = Field(None, max_length=50, description="Teléfono de soporte")
+    support_url: Optional[str] = Field(None, max_length=500, description="Web de soporte")
+    account_manager: Optional[str] = Field(None, max_length=200, description="Gestor de la cuenta en el tercero")
+    account_number: Optional[str] = Field(None, max_length=100, description="Nº de cliente en el tercero")
     internal_owner_id: Optional[str] = Field(None, description="Responsable interno del proveedor")
     legal_name: Optional[str] = Field(None, description="Razón social")
     website: Optional[str] = Field(None, description="Web")

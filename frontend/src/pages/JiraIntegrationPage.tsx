@@ -334,13 +334,13 @@ export default function JiraIntegrationPage(): JSX.Element {
                     { key: 'summary', label: t('jira_integration.col_summary'), render: (_v, issue) => <span className="jira-label-2">{issue.summary}</span> },
                     { key: 'status', label: t('jira_integration.col_status'), render: (_v, issue) => (
                       <span className="jira-card-2">
-                        {issue.status}
+                        {issue.status}{/* sin-enum-ok: nombre del estado tal como lo define Jira */}
                       </span>
                     ) },
                     { key: 'priority', label: t('jira_integration.col_priority'), render: (_v, issue) => (
                       <span className="jira-row-5">
                         <span className="jira-label-3 jira-integration-page-e3" style={{ '--jira-integration-page-background': PRIORITY_COLORS[issue.priority?.toLowerCase() as keyof typeof PRIORITY_COLORS] || 'var(--surface-5)' } as CSSProperties} />
-                        {issue.priority}
+                        {issue.priority}{/* sin-enum-ok: nombre de la prioridad tal como lo define Jira */}
                       </span>
                     ) },
                   ]}

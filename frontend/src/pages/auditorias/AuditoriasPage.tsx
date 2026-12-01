@@ -8,11 +8,13 @@
  * cobertura por capa) y Escalado (reglas, registro e interruptores; `auditorias.gestionar`).
  * F4 (docs/AUDITORIAS.md §13): Sin conexión (`auditorias.ejecutar`): instalar la PWA, descargar auditorías para el
  * móvil, lo que queda por subir, copias en conflicto y la política de la copia local.
+ * F5 (docs/AUDITORIAS.md §14): Externos y portales (`auditorias.gestionar` o `auditorias.administrar`):
+ * autoevaluaciones de proveedores y clientes, enlaces de auditores externos y su configuración.
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { BarChart3, BellRing, CalendarClock, ClipboardCheck, ClipboardList, CloudOff, FileStack, Inbox, Layers, Plus } from 'lucide-react'
+import { BarChart3, BellRing, CalendarClock, ClipboardCheck, ClipboardList, CloudOff, FileStack, Inbox, Layers, Plus, Users } from 'lucide-react'
 import { BarraDeFiltros, Button, EnlaceBoton, Page, Segmentado, Tabs } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -25,19 +27,22 @@ import Planificacion from '../../components/auditorias/Planificacion'
 import Lpa from '../../components/auditorias/Lpa'
 import Escalado from '../../components/auditorias/Escalado'
 import SinConexion from '../../components/auditorias/SinConexion'
+import Externos from '../../components/auditorias/Externos'
 
-type Pestana = 'bandeja' | 'lista' | 'hallazgos' | 'planificacion' | 'lpa' | 'sin_conexion' | 'escalado' | 'panel'
+type Pestana = 'bandeja' | 'lista' | 'hallazgos' | 'planificacion' | 'lpa' | 'sin_conexion' | 'externos' | 'escalado' | 'panel'
 
 export default function AuditoriasPage(): JSX.Element {
   const t = useAppT()
   const { puede } = useAuth()
   const gestiona = puede('auditorias.gestionar')
   const ejecuta = puede('auditorias.ejecutar')
+  const externos = gestiona || puede('auditorias.administrar')
   const [params, setParams] = useSearchParams()
   const [nueva, setNueva] = useState(false)
   const pedida = params.get('tab') as Pestana | null
-  const tab: Pestana = pedida && ['bandeja', 'lista', 'hallazgos', 'planificacion', 'lpa', 'sin_conexion', 'escalado', 'panel'].includes(pedida)
-    && (!['panel', 'escalado'].includes(pedida) || gestiona) && (pedida !== 'sin_conexion' || ejecuta) ? pedida : 'bandeja'
+  const tab: Pestana = pedida && ['bandeja', 'lista', 'hallazgos', 'planificacion', 'lpa', 'sin_conexion', 'externos', 'escalado', 'panel'].includes(pedida)
+    && (!['panel', 'escalado'].includes(pedida) || gestiona) && (pedida !== 'sin_conexion' || ejecuta)
+    && (pedida !== 'externos' || externos) ? pedida : 'bandeja'
   const cambiar = (id: string) => {
     const sig = new URLSearchParams(params)
     if (id === 'bandeja') sig.delete('tab')
@@ -58,6 +63,7 @@ export default function AuditoriasPage(): JSX.Element {
         { id: 'planificacion', label: t('aud.planificacion'), icon: <CalendarClock size={14} /> },
         { id: 'lpa', label: t('aud.lpa'), icon: <Layers size={14} /> },
         ...(ejecuta ? [{ id: 'sin_conexion', label: t('aud.sc_titulo'), icon: <CloudOff size={14} /> }] : []),
+        ...(externos ? [{ id: 'externos', label: t('aud.ext_pestana'), icon: <Users size={14} /> }] : []),
         ...(gestiona ? [{ id: 'escalado', label: t('aud.escalado'), icon: <BellRing size={14} /> }] : []),
         ...(gestiona ? [{ id: 'panel', label: t('aud.panel'), icon: <BarChart3 size={14} /> }] : []),
       ]} />
@@ -67,6 +73,7 @@ export default function AuditoriasPage(): JSX.Element {
       {tab === 'planificacion' && <Planificacion />}
       {tab === 'lpa' && <Lpa />}
       {tab === 'sin_conexion' && ejecuta && <SinConexion />}
+      {tab === 'externos' && externos && <Externos />}
       {tab === 'escalado' && gestiona && <Escalado />}
       {tab === 'panel' && gestiona && <PanelDeAuditorias />}
     </Page>

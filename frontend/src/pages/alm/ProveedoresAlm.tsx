@@ -1,6 +1,9 @@
 /**
  * Pestaña de proveedores y su modal.
  * Troceado de ALMPage.tsx sin cambio de comportamiento (23-11-2026).
+ * D-19 (01-12-2026, migración 255): cada proveedor es un tercero de la ficha única de
+ * Proveedores con el rol «fabricante» (misma ficha, mismo NIF, mismos datos); dar de alta
+ * uno con el nombre de un tercero que ya existe le añade el rol, no repite la ficha.
  */
 import { useId, useState, type CSSProperties } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -35,7 +38,8 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
     name: vendor?.name || '', category: vendor?.category || 'software',
     website: vendor?.website || '', support_email: vendor?.support_email || '',
     support_phone: vendor?.support_phone || '', account_manager: vendor?.account_manager || '',
-    account_number: vendor?.account_number || '', tax_id: '',
+    account_number: vendor?.account_number || '', vat_number: vendor?.vat_number || '',
+    support_url: vendor?.support_url || '',
     country: vendor?.country || 'ES', notes: vendor?.notes || '',
   })
   const s = (k: keyof typeof form) => (e: CambioDeCampo) => setForm(f => ({ ...f, [k]: e.target.value }))
@@ -43,12 +47,9 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
   const msgD = (k: string) => camposD.de(k) ? <div className="u-field-error">{camposD.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposD.limpiar(),
-    // VendorSerializer no envía tax_id: en la edición el campo sale vacío y, si no se
-    // escribe, no se manda (antes se mandaba '' y borraba el CIF guardado).
-    mutationFn: ({ tax_id, ...resto }: typeof form) => isEdit
-      ? vendorsApi.update(vendor.id, tax_id ? { ...resto, tax_id } : resto)
-      : vendorsApi.create({ ...resto, tax_id }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alm-vendors'] }); qc.invalidateQueries({ queryKey: ['alm-dashboard'] }); onClose() },
+    // D-19: la ficha del tercero trae el NIF (`vat_number`), así que se edita como los demás campos.
+    mutationFn: (datos: typeof form) => isEdit ? vendorsApi.update(vendor.id, datos) : vendorsApi.create(datos),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alm-vendors'] }); qc.invalidateQueries({ queryKey: ['alm-dashboard'] }); qc.invalidateQueries({ queryKey: ['subcontractors'] }); onClose() },
     onError: (e: unknown) => { if (!camposD.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })
   return (
@@ -66,7 +67,8 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
         <div><Input label={t('alm.vendor_label_support_phone')} id={`${idPrefix}-support-phone`} value={form.support_phone} onChange={s('support_phone')} />{msgD('support_phone')}</div>
         <div><Input label={t('alm.vendor_label_account_manager')} id={`${idPrefix}-account-manager`} value={form.account_manager} onChange={s('account_manager')} />{msgD('account_manager')}</div>
         <div><Input label={t('alm.vendor_label_account_number')} id={`${idPrefix}-account-number`} value={form.account_number} onChange={s('account_number')} />{msgD('account_number')}</div>
-        <div><Input label={t('alm.vendor_label_tax_id')} id={`${idPrefix}-tax-id`} value={form.tax_id} onChange={s('tax_id')} />{msgD('tax_id')}</div>
+        <div><Input label={t('alm.vendor_label_tax_id')} id={`${idPrefix}-tax-id`} value={form.vat_number} onChange={s('vat_number')} />{msgD('vat_number')}</div>
+        <div><Input label={t('alm.vendor_label_support_url')} id={`${idPrefix}-support-url`} value={form.support_url} onChange={s('support_url')} placeholder={t('alm.vendor_placeholder_web')} />{msgD('support_url')}</div>
         <div className="u-col-full"><Textarea label={t('alm.vendor_label_notes')} id={`${idPrefix}-notes`} value={form.notes} onChange={s('notes')} rows={3} />{msgD('notes')}</div>
       </div>
       <PieDeModal>
@@ -121,7 +123,7 @@ export function VendorsTab() {
       ) : (
         <div className="alm-vendor-grid">
           {vendors.map(v => {
-            const catKey = v.category in VENDOR_CATS ? v.category : 'other'
+            const catKey = v.category && v.category in VENDOR_CATS ? v.category : 'other'
             const cat = VENDOR_CATS[catKey]
             return (
               <div key={v.id} className="ds-card ds-card--plano alm-vendor" style={{ '--cat-color': cat.color } as CSSProperties}>

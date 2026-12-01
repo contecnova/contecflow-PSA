@@ -35,6 +35,19 @@ _CONFIG_KEY = "sd.multichannel.config"
 
 # ── AppSetting helpers ────────────────────────────────────────────────────────
 
+def _idioma_del_ticket(db, ticket) -> str:
+    """Idioma del solicitante (o del ticket / la empresa) para lo que se le manda (30-11-2026)."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.traduccion.salida import idioma_del_cliente
+    try:
+        cliente = idioma_del_cliente(db, ticket=ticket)[0]
+    except Exception:
+        logger.debug("_idioma_del_ticket: idioma del cliente no legible", exc_info=True)
+        cliente = None
+    return idioma_de_salida(db, org_id=getattr(ticket, "organization_id", None),
+                            preferido=cliente or getattr(ticket, "language", None))
+
+
 def get_multichannel_config(db: Session, org_id: Optional[str]) -> dict:
     row = (
         db.query(AppSetting)
@@ -122,7 +135,7 @@ def process_inbound_sms(db: Session, from_phone: str, body: str, to_phone: Optio
         # recibe 200: reintentar no lo arreglaría. Sin teléfonos en el log (RGPD).
         logger.warning("SMS entrante sin empresa del número receptor: ignorado")
         return {"ticket_id": None, "ticket_number": None, "source": "sms", "ignored": True,
-                "reason": "sin empresa destinataria"}
+                "reason": texto("sd.sin_empresa_destinataria")}
     with como_organizacion(db, org_id):
         cliente = usuario = None
         if org_id is not None:
@@ -234,6 +247,7 @@ def notify_requester(
                         ticket_number=ticket.number,
                         title=ticket.title or "",
                         status=str(getattr(ticket.status, "value", ticket.status)),
+                        idioma=_idioma_del_ticket(db, ticket),
                     )
                     ok = send_sms(phone, sms_body)
                     results["sms"] = ok

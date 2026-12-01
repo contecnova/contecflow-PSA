@@ -20,7 +20,7 @@ Uso típico::
     async def fire_webhook(slug: str, request: Request, db: Session = Depends(get_db)):
         body = await request.body()         # legítimamente async
         trigger = await run_db(_svc.get_active_webhook_trigger_by_slug, db, slug)
-        await run_db(_svc.log_webhook_fire, trigger, body, dict(request.headers), db)
+        await run_db(lambda: webhooks_entrantes.anotar(db, proveedor="disparador", webhook=trigger, ...))
         return {"ok": True}
 """
 from __future__ import annotations

@@ -16,20 +16,27 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 # ─── Dashboard widget helpers ─────────────────────────────────────────────────
 
+# 30-11-2026: la etiqueta de cada widget sale del catálogo (`widget.<tipo>`): `catalogo_de_widgets()`.
 AVAILABLE_WIDGETS = [
-    {"type": "kpi_hours_week",    "label": "Horas esta semana",          "category": "time",      "default_w": 1, "default_h": 1},
-    {"type": "kpi_projects_active","label": "Proyectos activos",          "category": "projects",  "default_w": 1, "default_h": 1},
-    {"type": "kpi_tickets_open",  "label": "Tickets abiertos",           "category": "itsm",      "default_w": 1, "default_h": 1},
-    {"type": "kpi_budget_health", "label": "Salud presupuesto",          "category": "finance",   "default_w": 1, "default_h": 1},
-    {"type": "chart_hours_trend", "label": "Tendencia horas (14d)",      "category": "time",      "default_w": 2, "default_h": 2},
-    {"type": "chart_pipeline",    "label": "Pipeline por fase",          "category": "sales",     "default_w": 2, "default_h": 2},
-    {"type": "chart_sla",         "label": "SLA compliance (30d)",       "category": "itsm",      "default_w": 2, "default_h": 1},
-    {"type": "list_my_tasks",     "label": "Mis tareas pendientes",      "category": "tasks",     "default_w": 2, "default_h": 2},
-    {"type": "list_alerts",       "label": "Alertas recientes",          "category": "alerts",    "default_w": 2, "default_h": 1},
-    {"type": "list_my_timesheets","label": "Mis imputaciones recientes", "category": "time",      "default_w": 2, "default_h": 1},
-    {"type": "calendar_week",     "label": "Calendario semanal",         "category": "calendar",  "default_w": 4, "default_h": 2},
-    {"type": "chart_budget_gauge","label": "Gauge presupuesto",          "category": "finance",   "default_w": 1, "default_h": 1},
+    {"type": "kpi_hours_week",    "category": "time",      "default_w": 1, "default_h": 1},
+    {"type": "kpi_projects_active","category": "projects",  "default_w": 1, "default_h": 1},
+    {"type": "kpi_tickets_open",  "category": "itsm",      "default_w": 1, "default_h": 1},
+    {"type": "kpi_budget_health", "category": "finance",   "default_w": 1, "default_h": 1},
+    {"type": "chart_hours_trend", "category": "time",      "default_w": 2, "default_h": 2},
+    {"type": "chart_pipeline",    "category": "sales",     "default_w": 2, "default_h": 2},
+    {"type": "chart_sla",         "category": "itsm",      "default_w": 2, "default_h": 1},
+    {"type": "list_my_tasks",     "category": "tasks",     "default_w": 2, "default_h": 2},
+    {"type": "list_alerts",       "category": "alerts",    "default_w": 2, "default_h": 1},
+    {"type": "list_my_timesheets","category": "time",      "default_w": 2, "default_h": 1},
+    {"type": "calendar_week",     "category": "calendar",  "default_w": 4, "default_h": 2},
+    {"type": "chart_budget_gauge","category": "finance",   "default_w": 1, "default_h": 1},
 ]
+
+
+def catalogo_de_widgets() -> list[dict]:
+    """`AVAILABLE_WIDGETS` con la etiqueta en el idioma de la petición."""
+    from app.services.textos_de_salida import rotulo
+    return [{**w, "label": rotulo("widget", w["type"])} for w in AVAILABLE_WIDGETS]
 
 
 def default_widget_layout(role: str) -> list:
@@ -99,13 +106,21 @@ def reset_widgets(current_user_id: str, db: Session) -> dict:
 
 # ─── Onboarding ───────────────────────────────────────────────────────────────
 
+# 30-11-2026: título y descripción de cada paso, del catálogo (`onboarding.<id>.*`): `pasos_de_onboarding()`.
 ONBOARDING_STEPS = [
-    {"id": "create_project",  "title": "Crea tu primer proyecto",      "description": "Configura el nombre, cliente y fechas de tu primer proyecto.",      "action": "/projects", "icon": "⬡"},
-    {"id": "invite_team",     "title": "Invita a tu equipo",           "description": "Añade los miembros del equipo que van a trabajar en el proyecto.",   "action": "/settings", "icon": "👥"},
-    {"id": "configure_sla",   "title": "Configura el SLA",             "description": "Define el horario laboral y los festivos para el cálculo de SLAs.",  "action": "/settings", "icon": "🎯"},
-    {"id": "create_sprint",   "title": "Lanza tu primer sprint",       "description": "Crea un sprint con tareas y fija las fechas de inicio y fin.",       "action": "/sprints",  "icon": "⚡"},
-    {"id": "first_timesheet", "title": "Imputa tus primeras horas",    "description": "Registra las horas trabajadas hoy en el proyecto que acabas de crear.", "action": "/imputar", "icon": "⏱"},
+    {"id": "create_project",  "action": "/projects", "icon": "⬡"},
+    {"id": "invite_team",     "action": "/settings", "icon": "👥"},
+    {"id": "configure_sla",   "action": "/settings", "icon": "🎯"},
+    {"id": "create_sprint",   "action": "/sprints",  "icon": "⚡"},
+    {"id": "first_timesheet", "action": "/imputar", "icon": "⏱"},
 ]
+
+
+def pasos_de_onboarding() -> list[dict]:
+    """Los pasos con su título y descripción en el idioma de la petición."""
+    from app.services.textos_de_salida import texto
+    return [{**p, "title": texto(f"onboarding.{p['id']}.titulo"), "description": texto(f"onboarding.{p['id']}.descripcion")}
+            for p in ONBOARDING_STEPS]
 
 
 def get_onboarding(current_user, db: Session) -> dict:
@@ -123,7 +138,7 @@ def get_onboarding(current_user, db: Session) -> dict:
         "current_step": state.current_step,
         "completed_steps": completed,
         "progress_pct": round(len(completed) / len(ONBOARDING_STEPS) * 100),
-        "steps": [{**step, "completed": step["id"] in completed} for step in ONBOARDING_STEPS],
+        "steps": [{**step, "completed": step["id"] in completed} for step in pasos_de_onboarding()],
     }
 
 

@@ -111,7 +111,7 @@ function FormRegla({ inicial, servicios, clientes, contratos, politicas, onCance
   const lista = (k: keyof ReglaSla, ops: Opcion[], etiqueta: string) => (
     <Select label={etiqueta} placeholder={false} value={(r[k] as string) || ''} onChange={sel(k)}>
         <option value="">{t('sd_mercado.cualquiera')}</option>
-        {ops.map(o => <option key={o.id} value={o.id}>{o.name || o.title || o.full_name || o.id}</option>)}
+        {ops.map(o => <option key={o.id} value={o.id}>{o.name || o.title || o.full_name || t('legible.sin_nombre')}</option>)}
       </Select>
   )
   const valida = r.name.trim().length >= 2 && (r.response_hours != null || r.resolution_hours != null)

@@ -1,9 +1,8 @@
-import uuid
 from typing import Optional, List
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.resources import Skill, UserSkill, SkillHistory
+from app.models.resources import Skill, UserSkill
 from app.models.user import User
 import logging
 
@@ -84,29 +83,14 @@ def upsert_user_skill(
         for k, v in payload.items():
             setattr(existing, k, v)
         if str(old_level) != str(payload["level"]):
-            db.add(SkillHistory(
-                id=str(uuid.uuid4()),
-                user_id=user_id,
-                skill_id=skill_id,
-                old_level=old_level,
-                new_level=payload["level"],
-                notes="Actualizado desde edición de skills",
-                recorded_by=recorded_by,
-            ))
+            anotar_nivel(db, user_id, skill_id, old_level, payload["level"], recorded_by,
+                         clave="historial.competencia_editada")
         db.commit()
         db.refresh(existing)
         return existing, True
     us = UserSkill(user_id=user_id, **payload)
     db.add(us)
-    db.add(SkillHistory(
-        id=str(uuid.uuid4()),
-        user_id=user_id,
-        skill_id=skill_id,
-        old_level=None,
-        new_level=payload["level"],
-        notes="Skill añadido inicialmente",
-        recorded_by=recorded_by,
-    ))
+    anotar_nivel(db, user_id, skill_id, None, payload["level"], recorded_by, clave="historial.competencia_inicial")
     db.commit()
     db.refresh(us)
     return us, False
@@ -188,13 +172,64 @@ def get_skills_matrix(db: Session) -> dict:
 
 # ── Skill history ──────────────────────────────────────────────────────────────
 
+#: Migracion 256 (01-12-2026): el historial de niveles (antes `skill_history`) es una entrada
+#: `skill.level` de la auditoria comun encadenada: `resource_id` = la persona evaluada,
+#: `resource_name` = la competencia, `old_values`/`new_values` = `{"level": ...}`, nota en `metadata`.
+RECURSO_NIVEL = "skill.level"
+ACCION_NIVEL = "level_changed"
+
+
+def _nivel(valor) -> Optional[str]:
+    return None if valor is None else str(getattr(valor, "value", valor))
+
+
+def anotar_nivel(db: Session, user_id: str, skill_id: str, antes, despues, recorded_by: Optional[str], *,
+                 notas: Optional[str] = None, clave: Optional[str] = None):
+    """Un cambio de nivel en el historial (no confirma)."""
+    from app.services import historiales as H
+    persona = db.get(User, user_id)
+    meta = {"user_id": user_id, "skill_id": skill_id, "notes": notas}
+    if clave:
+        meta["notes_key"] = clave
+        if notas is None:
+            from app.services.textos_de_salida import texto
+            meta["notes"] = texto(clave)
+    return H.anotar(db, recurso=RECURSO_NIVEL, ficha_id=user_id, accion=ACCION_NIVEL,
+                    organization_id=getattr(persona, "organization_id", None)
+                    or (getattr(db, "info", None) or {}).get("organization_id"),
+                    actor_id=recorded_by, campo="level", antes=_nivel(antes), despues=_nivel(despues),
+                    nombre=skill_id, metadata=meta)
+
+
+class CambioDeNivel:
+    """Un cambio de nivel con los atributos de la fila antigua de `skill_history`."""
+
+    __slots__ = ("id", "user_id", "skill_id", "old_level", "new_level", "notes", "notes_key", "recorded_by",
+                 "recorded_at")
+
+    def __init__(self, entrada):
+        from app.services import historiales as H
+        meta = H.metadatos(entrada)
+        self.id = H.id_visible(entrada, meta)
+        self.user_id = meta.get("user_id") or entrada.resource_id
+        self.skill_id = meta.get("skill_id") or entrada.resource_name
+        self.old_level = H.valor(entrada, "old", "level")
+        self.new_level = H.valor(entrada, "new", "level")
+        self.notes = meta.get("notes")
+        self.notes_key = meta.get("notes_key")
+        self.recorded_by = H.actor_id(entrada, meta)
+        self.recorded_at = entrada.created_at
+
+
 def get_skill_history(
     db: Session, user_id: str, skill_id: Optional[str] = None
-) -> List[SkillHistory]:
-    q = db.query(SkillHistory).filter(SkillHistory.user_id == user_id)
+) -> List[CambioDeNivel]:
+    from app.models.enterprise import AuditLog
+    from app.services import historiales as H
+    q = H.consulta(db, RECURSO_NIVEL, user_id, organization_id=(getattr(db, "info", None) or {}).get("organization_id"))
     if skill_id:
-        q = q.filter(SkillHistory.skill_id == skill_id)
-    return q.order_by(SkillHistory.recorded_at.desc()).limit(100).all()
+        q = q.filter(AuditLog.resource_name == skill_id)
+    return [CambioDeNivel(e) for e in H.recientes_primero(q).limit(100).all()]
 
 
 def record_skill_assessment(
@@ -204,20 +239,11 @@ def record_skill_assessment(
     new_level: str,
     notes: Optional[str],
     recorded_by: str,
-) -> SkillHistory:
+) -> CambioDeNivel:
     us = get_user_skill_by_skill_id(db, user_id, skill_id)
     old_level = us.level if us else None
-    entry = SkillHistory(
-        id=str(uuid.uuid4()),
-        user_id=user_id,
-        skill_id=skill_id,
-        old_level=old_level,
-        new_level=new_level,
-        notes=notes,
-        recorded_by=recorded_by,
-    )
-    db.add(entry)
+    entrada = anotar_nivel(db, user_id, skill_id, old_level, new_level, recorded_by, notas=notes)
     if us:
         us.level = new_level
     db.commit()
-    return entry
+    return CambioDeNivel(entrada)

@@ -13,6 +13,7 @@ from app.services.sla_service import next_kb_number as _next_kb_number
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto, texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +221,7 @@ def create_kb_from_ticket(db: Session, ticket_id: str, title: str, author_id: st
     article = KBArticle(
         number=_next_kb_number(db),
         title=title,
-        body=f"**Síntoma**\n{ticket.description}\n\n**Solución**\n{ticket.resolution}",
+        body=texto("kb.desde_ticket", sintoma=ticket.description, solucion=ticket.resolution),
         summary=ticket.title[:200],
         author_id=author_id,
         created_from_ticket_id=ticket_id,
@@ -372,8 +373,9 @@ def enviar_a_revision(db: Session, article: KBArticle, user: User) -> None:
     article.review_comment = None
     for uid in revisores(db, user):
         if uid != user.id:
-            notify_user(db, uid, "approval_requested", f"Revisar {article.number}: {article.title}"[:255],
-                        "Un artículo de la base de conocimiento espera tu revisión.",
+            notify_user(db, uid, "approval_requested",
+                        texto_para(db, "kb.revisar", user_id=uid, numero=article.number, titulo=article.title)[:255],
+                        texto_para(db, "kb.revisar_cuerpo", user_id=uid),
                         resource="kb", resource_id=article.id, action_url="/service-desk")
 
 

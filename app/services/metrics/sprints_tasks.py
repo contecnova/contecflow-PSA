@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes, serie_de_cuentas
 from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.core import timeutil
@@ -43,7 +44,7 @@ def metric_sprint_velocity_trend(
         rows = []
         for s in q.all():
             rows.append({
-                "label": s.name or f"Sprint {s.number}",
+                "label": s.name or etiqueta_de_metrica("sprint_n", n=s.number),
                 "value": s.velocity or s.completed_points or 0,
                 "planned": s.planned_points or 0,
                 "completed": s.completed_points or 0,
@@ -86,7 +87,7 @@ def metric_sprint_completion_rate(
             completed = s.completed_points or 0
             rate = round(completed / planned * 100, 1) if planned else 0
             rows.append({
-                "label": s.name or f"Sprint {s.number}",
+                "label": s.name or etiqueta_de_metrica("sprint_n", n=s.number),
                 "value": rate,
                 "planned": planned,
                 "completed": completed,
@@ -119,7 +120,8 @@ def metric_tasks_by_status(
             q = q.filter(Task.project_id.in_(project_ids))
         q = q.group_by(Task.status).order_by(func.count(Task.id).desc())
 
-        rows = [{"label": r.status or "Sin estado", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("metricas.tarea", r.status), "code": r.status, "value": r.cnt}
+                for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_tasks_by_status: excepcion ignorada", exc_info=True)
         rows = []
@@ -149,10 +151,9 @@ def metric_tasks_by_priority(
         q = q.group_by(Task.priority).order_by(func.count(Task.id).desc())
 
         PRIORITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-        rows = sorted(
-            [{"label": r.priority or "Sin prioridad", "value": r.cnt} for r in q.all()],
-            key=lambda x: PRIORITY_ORDER.get(x["label"], 99)
-        )
+        filas = sorted(q.all(), key=lambda r: PRIORITY_ORDER.get(getattr(r.priority, "value", r.priority), 99))
+        rows = [{"label": etiqueta_de_codigo("etiqueta.tarea_prioridad", r.priority, "sin_prioridad"),
+                 "code": getattr(r.priority, "value", r.priority), "value": r.cnt} for r in filas]
     except Exception:
         logging.getLogger(__name__).warning("metric_tasks_by_priority: excepcion ignorada", exc_info=True)
         rows = []
@@ -190,7 +191,7 @@ def metric_tasks_overdue_by_assignee(
         users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 
         rows = [
-            {"label": users_map.get(r.assignee_id, "Sin asignar"), "value": r.cnt}
+            {"label": users_map.get(r.assignee_id, etiqueta_de_metrica("sin_asignar")), "value": r.cnt}
             for r in q.all()
         ]
     except Exception:
@@ -263,7 +264,7 @@ def metric_tasks_by_assignee(
         users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 
         rows = [
-            {"label": users_map.get(r.assignee_id, "Sin asignar"), "value": r.cnt}
+            {"label": users_map.get(r.assignee_id, etiqueta_de_metrica("sin_asignar")), "value": r.cnt}
             for r in q.all()
         ]
     except Exception:
@@ -294,7 +295,8 @@ def metric_epics_by_status(
             q = q.filter(Epic.project_id.in_(project_ids))
         q = q.group_by(Epic.status).order_by(func.count(Epic.id).desc())
 
-        rows = [{"label": r.status or "Sin estado", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.epica_estado", r.status), "code": r.status, "value": r.cnt}
+                for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_epics_by_status: excepcion ignorada", exc_info=True)
         rows = []
@@ -331,8 +333,8 @@ def metric_milestones_on_time_rate(
         late = len(milestones) - on_time
 
         rows = [
-            {"label": "A tiempo", "value": on_time},
-            {"label": "Con retraso", "value": late},
+            {"label": etiqueta_de_metrica("a_tiempo"), "value": on_time},
+            {"label": etiqueta_de_metrica("con_retraso"), "value": late},
         ]
     except Exception:
         logging.getLogger(__name__).warning("metric_milestones_on_time_rate: excepcion ignorada", exc_info=True)

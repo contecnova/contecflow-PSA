@@ -289,7 +289,8 @@ def guardar_patron(db: Session, usuario, datos: dict, patron_id: Optional[str] =
         d0, d1 = _fecha(m.get("desde"), "desde"), _fecha(m["hasta"], "hasta") if m.get("hasta") else None
         for o in otros:
             if o.user_id == m["user_id"] and _solapan(d0, d1, o.desde, o.hasta):
-                raise ErrorDeDominio(422, {"message": "Esa persona ya está en otra rotación en esas fechas",
+                from app.services.textos_de_salida import texto
+                raise ErrorDeDominio(422, {"message": texto("aus.rotacion_solapada"),
                                            "errors": [f"user:{m['user_id']}"]})
     p.nombre, p.ciclo = nombre[:120], json.dumps([x or None for x in ciclo])
     p.inicio = _fecha(datos.get("inicio"), "inicio")

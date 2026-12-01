@@ -123,7 +123,6 @@ def create_review(db: Session, cycle_id: str, reviewee_id: str, reviewer_id: str
         reviewee_id=reviewee_id,
         reviewer_id=reviewer_id,
         review_type=review_type,
-        answers_json={},
     )
     db.add(r)
     db.commit()
@@ -135,12 +134,16 @@ def get_review(db: Session, review_id: str):
 
 
 def save_review(db: Session, r: PerformanceReview, updates: dict) -> PerformanceReview:
-    """Aplica updates a la evaluación. Si llega `answers`, lo merge sobre answers_json
-    en lugar de reemplazar el dict completo (permite guardar parcialmente)."""
+    """Aplica updates a la evaluación. Si llega `answers`, lo mezcla con lo guardado
+    en lugar de reemplazar el dict completo (permite guardar parcialmente).
+
+    F7 (30-11-2026): las respuestas son el envío del motor de formularios común (mismo id que la
+    evaluación), evaluado con la evaluación común (`performance_service/motor.py`)."""
     if "answers" in updates:
-        merged = dict(r.answers_json or {})
-        merged.update(updates.pop("answers") or {})
-        r.answers_json = merged
+        from app.services.performance_service import motor
+        nuevas = updates.pop("answers") or {}
+        motor.guardar_respuestas(db, r, nuevas)
+        merged = motor.respuestas_de(db, r)
         # Mantenemos los score_* legacy en sync por si código viejo los lee
         for k in ("score_quality", "score_delivery", "score_teamwork",
                   "score_leadership", "score_innovation"):
@@ -159,6 +162,10 @@ def save_review(db: Session, r: PerformanceReview, updates: dict) -> Performance
 
 
 def submit_review(db: Session, r: PerformanceReview) -> PerformanceReview:
+    # F7: el envío queda «enviado» con su evaluación común (lo obligatorio lo comprueba la pantalla con la
+    # gemela de `evaluar`, como antes; el servidor no bloquea para no cambiar el comportamiento).
+    from app.services.performance_service import motor
+    motor.guardar_respuestas(db, r, {}, estado="enviado")
     r.status = ReviewStatus.submitted
     r.submitted_at = datetime.now(timezone.utc)
     db.commit()
@@ -186,8 +193,38 @@ def avg_score(*scores) -> object:
     return round(sum(vals) / len(vals), 2) if vals else None
 
 
-def serialize_review(r) -> dict:
-    answers = dict(r.answers_json or {})
+_SIN_LEER = object()
+
+
+def reviews_de_campana(db: Session, campaign_id: str) -> list:
+    """Las evaluaciones de una campaña con quien evalúa y quien es evaluado en la MISMA consulta (sin N+1)."""
+    return (db.query(PerformanceReview)
+            .options(joinedload(PerformanceReview.reviewee), joinedload(PerformanceReview.reviewer))
+            .filter(PerformanceReview.campaign_id == campaign_id)
+            .order_by(PerformanceReview.created_at)
+            .all())
+
+
+def serialize_reviews(reviews) -> list[dict]:
+    """Varias evaluaciones con respuestas y evaluación común leídas EN BLOQUE (cierre de F7, 01-12-2026): antes
+    cada fila leía su envío y su definición una a una (N+1 en las listas del ciclo, «mis evaluaciones», el
+    histórico y las de una campaña)."""
+    from sqlalchemy.orm import object_session
+    from app.services.performance_service import motor
+    reviews = [r for r in reviews or [] if r is not None]
+    if not reviews:
+        return []
+    db = object_session(reviews[0])
+    datos = motor.respuestas_y_resultados(db, reviews) if db is not None else {}
+    return [serialize_review(r, *(datos.get(r.id) or ({}, None))) for r in reviews]
+
+
+def serialize_review(r, respuestas: "dict | None" = None, resultado=_SIN_LEER) -> dict:
+    """`respuestas` y `resultado`: los ya leídos en bloque (`serialize_reviews`); si no, se leen aquí."""
+    from sqlalchemy.orm import object_session
+    from app.services.performance_service import motor
+    db = object_session(r)
+    answers = dict(respuestas if respuestas is not None else (motor.respuestas_de(db, r) if db is not None else {}))
     # Backfill legacy → answers para reviews creadas antes de las preguntas dinámicas
     for k in ("score_quality", "score_delivery", "score_teamwork",
               "score_leadership", "score_innovation",
@@ -203,6 +240,9 @@ def serialize_review(r) -> dict:
         "reviewer_name": r.reviewer.full_name if r.reviewer else None,
         "review_type": r.review_type, "status": r.status,
         "answers": answers,
+        # F7: nota, progreso y lo que falta según la evaluación común.
+        "evaluacion": (resultado if resultado is not _SIN_LEER
+                       else (motor.resultado_de(db, r) if db is not None else None)),
         # Legacy fields conservados para retrocompat de UIs antiguas
         "score_quality": r.score_quality, "score_delivery": r.score_delivery,
         "score_teamwork": r.score_teamwork, "score_leadership": r.score_leadership,

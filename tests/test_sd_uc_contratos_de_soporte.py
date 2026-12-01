@@ -56,7 +56,8 @@ def test_el_reloj_corre_solo_mientras_se_espera_al_tercero(db, gente, proveedor)
 
 
 def test_vencido_el_uc_avisa_una_vez_con_el_contrato_del_proveedor_del_ci(db, gente, proveedor, correos):
-    from app.models.service_desk import SLAEvent
+    # Migracion 256: la linea del SLA se lee de la auditoria comun (el evento del ticket).
+    from app.services.service_desk.historial_del_ticket import lineas_del_sla
     from app.services.service_desk.sla_monitor_service import escanear
     t = _esperando(db, gente)
     _procesar(db)
@@ -66,11 +67,11 @@ def test_vencido_el_uc_avisa_una_vez_con_el_contrato_del_proveedor_del_ci(db, ge
     assert r["uc_incumplidos"] == 1 and t.uc_breached
     assert t.uc_contract_id == "con-1", "no eligio el contrato del proveedor del activo del CI"
     assert t.uc_due.replace(tzinfo=timezone.utc) == AHORA - timedelta(hours=1)
-    assert [e.sla_type for e in db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id)] == ["uc"]
+    assert [e.sla_type for e in lineas_del_sla(db, t.id)] == ["uc"]
     assert "uc_breached" in _eventos(db, t.id)
 
     escanear(db, ahora=AHORA + timedelta(minutes=5))
-    assert db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id).count() == 1, "avisa cada pasada"
+    assert len(lineas_del_sla(db, t.id)) == 1, "avisa cada pasada"
 
     correos.clear()
     _procesar(db)
@@ -134,7 +135,8 @@ def _con_respuesta(db, horas=2):
 
 
 def test_sin_respuesta_del_proveedor_se_incumple_el_plazo_de_respuesta_una_vez(db, gente, proveedor):
-    from app.models.service_desk import SLAEvent
+    # Migracion 256: la linea del SLA se lee de la auditoria comun (el evento del ticket).
+    from app.services.service_desk.historial_del_ticket import lineas_del_sla
     from app.services.service_desk.sla_monitor_service import escanear
     _con_respuesta(db)
     t = _esperando(db, gente)
@@ -143,10 +145,10 @@ def test_sin_respuesta_del_proveedor_se_incumple_el_plazo_de_respuesta_una_vez(d
     # Lleva 5 h: incumple la respuesta (2 h) y la resolucion (4 h).
     assert r["uc_incumplidos"] == 2 and t.uc_response_breached and t.uc_breached
     assert t.uc_response_due.replace(tzinfo=timezone.utc) == AHORA - timedelta(hours=3)
-    tipos = sorted(e.sla_type for e in db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id))
+    tipos = sorted(e.sla_type for e in lineas_del_sla(db, t.id))
     assert tipos == ["uc", "uc_response"]
     escanear(db, ahora=AHORA + timedelta(minutes=5))
-    assert db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id).count() == 2, "avisa cada pasada"
+    assert len(lineas_del_sla(db, t.id)) == 2, "avisa cada pasada"
 
 
 def test_si_el_proveedor_responde_a_tiempo_no_se_incumple(db, client, admin_token, gente, proveedor):

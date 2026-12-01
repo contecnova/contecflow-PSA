@@ -123,6 +123,12 @@ def purgar(db, usuario, docs, *, org) -> dict:
         eventos.emitir(db, "documento_purgado", org, documento_id=doc.id)
         db.delete(doc)
         borrados += 1
+    if borrados:
+        # D-26: los enlaces de etiqueta se van con el documento (clave ajena en cascada); las etiquetas
+        # libres que ya no lleve nadie se borran, como antes desaparecían las filas de `document_tags`.
+        from app.services import etiquetas
+        db.flush()
+        etiquetas.limpiar_libres_sin_uso(db, org)
     db.commit()
     _borrar_ficheros(claves)
     return {"purgados": borrados, "retenidos_por_bloqueo": retenidos}
@@ -141,7 +147,9 @@ def listar(db, usuario, *, de_la_empresa: bool = False) -> list[dict]:
     """Lo que hay en la papelera: lo que puedo administrar o, con `documentos.administrar`, todo."""
     from app.models.documents import Document
     from app.services.documentos.permisos import ADMIN, mapa, nivel_en_documento
-    q = db.query(Document).filter(Document.eliminado_en.isnot(None)).order_by(Document.eliminado_en.desc())
+    # D-27: lo de un módulo (p. ej. un adjunto retirado de un chat) no está en la papelera del gestor.
+    q = (db.query(Document).filter(Document.eliminado_en.isnot(None), Document.modulo.is_(None))
+         .order_by(Document.eliminado_en.desc()))
     filas = q.all()
     if not de_la_empresa:
         m = mapa(db, usuario)
@@ -257,7 +265,9 @@ def purgar_vencidos(db, org) -> dict:
     from app.models.documents import Document, DocumentoCarpeta
     from app.services.documentos.comun import dias_de_papelera
     corte = ahora() - timedelta(days=dias_de_papelera(db, org))
-    vencidos = db.query(Document).filter(Document.eliminado_en.isnot(None), Document.eliminado_en < corte).all()
+    # D-27: los documentos de un módulo siguen la retención de su tipo, no la papelera del gestor.
+    vencidos = db.query(Document).filter(Document.eliminado_en.isnot(None), Document.eliminado_en < corte,
+                                         Document.modulo.is_(None)).all()
     informe = purgar(db, None, vencidos, org=org)
     # Carpetas vencidas y vacías (sin documentos, ni en la papelera, en toda su rama).
     carpetas = 0

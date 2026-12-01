@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models.cab import CABVote
+from app.models.cab import VotoDeComite
 from app.models.resources import ChangeRequest
 from app.models.sprints import Sprint, SprintStatus, SprintTask
 from app.models.task import Task, TaskPriority, TaskStatus
@@ -110,7 +110,10 @@ def _cr(db, pid, status, votos):
     db.add(cr)
     db.commit()
     for i, v in enumerate(votos):
-        db.add(CABVote(change_request_id=cr.id, voter_id="dev-test-id" if i == 0 else "admin-test-id", vote=v))
+        # D-18: los votos del CAB de proyecto van en la tabla común (`comite = "proyecto"`).
+        db.add(VotoDeComite(comite="proyecto", change_request_id=cr.id,
+                            votante_id="dev-test-id" if i == 0 else "admin-test-id",
+                            decision={"approve": "approved", "reject": "rejected"}.get(v, "abstained")))
     db.commit()
     return cr
 

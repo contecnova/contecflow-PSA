@@ -26,6 +26,7 @@ from app.models.bookings import TaskDependency
 from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 def _fila(t: Task, inicio_ant, fin_ant) -> dict:
@@ -53,7 +54,7 @@ def cascade_reschedule(task_id: str, new_end_date: date, db: Session) -> dict:
         raise error(400, "tarea_raiz_sin_fin")
     if new_end_date == raiz.due_date:
         return {"rescheduled": [], "total_shifted": 0,
-                "message": "No hay cambio de fecha — nada que replanificar"}
+                "message": texto("tarea.replanificar.sin_cambio")}
 
     proyecto = db.query(Project).filter(Project.id == raiz.project_id).first()
     tareas = {t.id: t for t in tareas_planificables(db, raiz.project_id)}

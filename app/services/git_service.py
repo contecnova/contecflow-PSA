@@ -13,8 +13,6 @@ Funciones exportadas:
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 import re
 from datetime import datetime
@@ -138,10 +136,9 @@ def verify_github_signature(body: bytes, sig_header: str, secret: Optional[str] 
         return False
     if not sig_header or not sig_header.startswith("sha256="):
         return False
-    expected = "sha256=" + hmac.new(
-        secret.encode(), body, hashlib.sha256
-    ).hexdigest()
-    return hmac.compare_digest(expected, sig_header)
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import verificar_hmac
+    return verificar_hmac(secret, body, sig_header, prefijo="sha256=")
 
 
 def verify_gitlab_token(token_header: str, secret: Optional[str] = None) -> bool:
@@ -152,7 +149,8 @@ def verify_gitlab_token(token_header: str, secret: Optional[str] = None) -> bool
         return False
     if not token_header:
         return False
-    return hmac.compare_digest(secret, token_header)
+    from app.services.webhooks_entrantes.firma import verificar_token
+    return verificar_token(secret, token_header)
 
 
 def handle_github_pr(db: Session, payload: dict) -> None:

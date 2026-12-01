@@ -94,6 +94,7 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("KEDB_DEFAULT_REVIEW_DAYS", "int", "Known errors — days until review when publishing or reviewing one (7-365)"),
         ("SD_EVENT_MAX_ATTEMPTS", "int", "Event delivery — max attempts"),
         ("SD_EVENT_BATCH_SIZE", "int", "Event delivery — events per run"),
+        ("SD_EVENT_KEEP_DAYS", "int", "Event delivery — days a delivered event stays in the outbox"),
         ("ALERT_CORRELATION_PROBLEM_SCORE", "float", "Alert correlation — score (0-1) to suggest/create a problem (with 3+ tickets)"),
         ("ALERT_CORRELATION_REVIEW_SCORE", "float", "Alert correlation — score (0-1) to suggest a review"),
     ],
@@ -123,6 +124,8 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("BPMN_SERVICE_RETRIES", "int", "BPM — retries of an automatic action before it becomes an incident (0-20)"),
         ("BPMN_STUCK_HOURS", "int", "BPM — hours a pending step waits before its instance counts as stuck"),
         ("BPMN_SEGREGACION_DE_FUNCIONES", "bool", "BPM — whoever designed or published a version cannot approve in its instances"),
+        ("FLUJOS_PLAZOS_EN_HORARIO_LABORAL", "bool", "Workflows — approval step and demand phase deadlines count business hours (SLA calendar)"),
+        ("FLUJOS_EN_MOTOR_BPMN", "bool", "Workflows — new automation workflow and Service Desk designer runs start on the common BPMN engine"),
     ],
     "tenants": [
         ("TENANT_DELETION_QUARANTINE_DAYS", "int", "Company deletion — quarantine before its data is erased (days)"),

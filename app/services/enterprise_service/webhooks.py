@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 from sqlalchemy.orm import Session
-from app.core.encryption import encrypt_value
 from app.models.enterprise import Webhook
 from app.models.enterprise import WebhookDelivery
 from app.services.audit import audit_log
@@ -31,6 +30,7 @@ logger = logging.getLogger("app.services.enterprise_service")
 from app.core.outbound_url import es_red_prohibida as _es_red_prohibida
 from app.core.outbound_url import ConexionBloqueada
 from app.core.outbound_url import validar_url_o_valueerror as _validar_url
+from app.services.textos_de_salida import texto
 
 _BLOCKED_NETWORKS: list = []      # obsoleto: la política vive en outbound_url
 _BLOCKED_HOSTNAMES: frozenset[str] = frozenset()
@@ -122,13 +122,13 @@ def test_webhook_delivery(hook, current_user) -> dict:
         }
     except httpx.TimeoutException as exc:
         logger.warning("Webhook delivery timeout: url=%r error=%s", hook.url, exc)
-        return {"ok": False, "error": "Timeout al conectar con el destino del webhook"}
+        return {"ok": False, "error": texto("webhook.timeout")}
     except httpx.RequestError as exc:
         logger.warning("Webhook delivery network error: url=%r error=%s", hook.url, exc)
-        return {"ok": False, "error": "Error de red al conectar con el destino del webhook"}
+        return {"ok": False, "error": texto("webhook.red")}
     except ConexionBloqueada as exc:
         logger.warning("Webhook SSRF blocked at connect: url=%r error=%s", hook.url, exc)
-        return {"ok": False, "blocked": True, "error": "URL no permitida: el destino resuelve a una red interna"}
+        return {"ok": False, "blocked": True, "error": texto("webhook.red_interna")}
 
 
 # ── Webhooks ──────────────────────────────────────────────────────────────────
@@ -166,6 +166,15 @@ def reactivar_webhook(hook_id: str, current_user, db: Session) -> dict:
     return serialize_webhook(hook)
 
 
+def _guardar_secreto(db: Session, hook, secreto, *, actor_id=None) -> None:
+    """El secreto de firma, en el almacén común (D-16 resto completo, migración 258). No confirma."""
+    if not secreto:
+        return
+    from app.services.integration_credentials_service import CONEXION_WEBHOOK, guardar_secreto_de_conexion
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_WEBHOOK, conexion_id=hook.id, clave="secret",
+                                valor=str(secreto), organization_id=hook.organization_id, actor_id=actor_id)
+
+
 def create_webhook(payload, current_user, db: Session) -> dict:
     import json as _json
     # SSRF guard at the source: never persist a webhook pointing at an internal
@@ -173,12 +182,13 @@ def create_webhook(payload, current_user, db: Session) -> dict:
     _validate_webhook_url(payload.url)
     hook = Webhook(
         name=payload.name, url=payload.url,
-        secret=encrypt_value(payload.secret) if payload.secret else None,
         events=_json.dumps(payload.events),
         project_id=payload.project_id,
         created_by=current_user.id,
     )
     db.add(hook)
+    db.flush()   # id y empresa antes de colgarle el secreto
+    _guardar_secreto(db, hook, payload.secret, actor_id=current_user.id)
     audit_log(db, current_user, "CREATE", "webhooks", hook.id, hook.name)
     db.commit()
     return serialize_webhook(hook)
@@ -194,12 +204,15 @@ def update_webhook(hook_id: str, payload, current_user, db: Session) -> dict:
         _validate_webhook_url(data["url"])
     if "events" in data:
         data["events"] = _json.dumps(data["events"])
-    if "secret" in data and data["secret"]:
-        data["secret"] = encrypt_value(data["secret"])
+    secreto = data.pop("secret", None) if "secret" in data else None
+    if secreto:   # vacío = se queda el que hay
+        data["secret"] = "***"
     # M85 (auditoría 22-11-2026): el cambio queda auditado (sin el secreto).
     antes = {k: (getattr(hook, k, None) if k != "secret" else "***") for k in data}
     for k, v in data.items():
-        setattr(hook, k, v)
+        if k != "secret":
+            setattr(hook, k, v)
+    _guardar_secreto(db, hook, secreto, actor_id=getattr(current_user, "id", None))
     audit_log(db, current_user, "UPDATE", "webhooks", hook.id, getattr(hook, "name", None) or hook.url,
               old_values=antes, new_values={k: (v if k != "secret" else "***") for k, v in data.items()})
     db.commit()
@@ -213,8 +226,12 @@ def delete_webhook(hook_id: str, current_user, db: Session) -> dict:
     audit_log(db, current_user, "DELETE", "webhooks", hook.id, hook.name)
     hook.is_active = False
     hook.suspended_at = None   # borrado, no suspendido
+    # D-16 (migración 258): un webhook borrado no vuelve (`_vivo`); su secreto no se guarda más.
+    from app.services.integration_credentials_service import CONEXION_WEBHOOK, borrar_secretos_de_conexion
+    borrar_secretos_de_conexion(db, CONEXION_WEBHOOK, hook.id, organization_id=hook.organization_id,
+                                actor_id=getattr(current_user, "id", None))
     db.commit()
-    return {"ok": True, "message": "Webhook eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.webhook_eliminado")}
 
 
 def get_webhook_deliveries(hook_id: str, limit: int, db: Session) -> list:

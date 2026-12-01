@@ -72,19 +72,28 @@ def _auditar(db: Session, actor, accion: str, p: PeticionDeHorasExtra, antes: Op
                           "compensacion": p.compensacion, "factor": p.factor, "user_id": p.user_id, **extra})
 
 
-def avisar(db: Session, user_ids, titulo: str, cuerpo: str, p: PeticionDeHorasExtra) -> None:
+def avisar(db: Session, user_ids, titulo: str, cuerpo, p: PeticionDeHorasExtra, **datos) -> None:
+    """Aviso a cada persona EN SU IDIOMA (30-11-2026: antes castellano fijo).
+
+    `titulo` es una clave de `textos_de_salida` (con `datos`); `cuerpo` es texto ya hecho
+    (datos de la ficha) o `(clave, datos)` para traducirlo también por destinatario.
+    """
     from app.services.notifications import notify_user
+    from app.services.textos_de_salida import texto_para
     for uid in sorted({u for u in user_ids if u}):
         try:
-            notify_user(db, uid, "system", titulo[:255], cuerpo[:1000], resource="overtime", resource_id=p.id,
+            t = texto_para(db, titulo, user_id=uid, **datos)
+            c = texto_para(db, cuerpo[0], user_id=uid, **cuerpo[1]) if isinstance(cuerpo, tuple) else cuerpo
+            notify_user(db, uid, "system", t[:255], (c or "")[:1000], resource="overtime", resource_id=p.id,
                         action_url="/overtime")
         except Exception:
             logger.warning("no se pudo avisar de las horas extra %s a %s", p.id, uid, exc_info=True)
 
 
-def resumen(p: PeticionDeHorasExtra) -> str:
+def resumen(p: PeticionDeHorasExtra, idioma: Optional[str] = None) -> str:
+    from app.services.textos_de_salida import texto
     franja = f" {p.hora_inicio:%H:%M}–{p.hora_fin:%H:%M}" if p.hora_inicio and p.hora_fin else ""
-    return f"Horas extra {p.fecha}{franja} · {float(p.horas or 0):g} h"
+    return texto("hx.resumen", idioma, fecha=p.fecha, franja=franja, horas=f"{float(p.horas or 0):g}")
 
 
 def instantanea(p: PeticionDeHorasExtra) -> dict:
@@ -254,7 +263,8 @@ def _aplicar_y_exigir(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict,
 def _bloquear_si_politica(ev: dict) -> None:
     if ev["decision"] == "block":
         bloqueos = (ev.get("resultado") or {}).get("bloqueos") or []
-        mensaje = "; ".join(b.get("mensaje") or "" for b in bloqueos) or "Lo impide una política"
+        from app.services.textos_de_salida import texto
+        mensaje = "; ".join(b.get("mensaje") or "" for b in bloqueos) or texto("pol.lo_impide")
         raise error_con_codigo(422, "horas_extra_bloqueada", mensaje=mensaje)
 
 
@@ -400,7 +410,7 @@ def _incumple(db: Session, p: PeticionDeHorasExtra, ev: dict) -> None:
     from app.services.approval_engine._base import responsable_de_nivel
     bloqueos = _mensajes(ev)["bloqueos"]
     evento(db, p, "incumple", None, bloqueos=bloqueos)
-    avisar(db, [p.user_id, responsable_de_nivel(db, p.user_id, 1)], "Horas extra que incumplen una regla",
+    avisar(db, [p.user_id, responsable_de_nivel(db, p.user_id, 1)], "hx.aviso.incumple",
            f"{resumen(p)}: {'; '.join(bloqueos)}", p)
 
 
@@ -422,7 +432,7 @@ def abrir_flujo(db: Session, p: PeticionDeHorasExtra, ev: dict, cfg: dict) -> No
         from app.services.approval_engine._base import responsable_de_nivel
         jefe = responsable_de_nivel(db, p.user_id, 1)
         evento(db, p, "en_revision", None, sin_flujo=True, responsable=jefe)
-        avisar(db, [jefe], "Horas extra por revisar", resumen(p), p)
+        avisar(db, [jefe], "hx.aviso.por_revisar", resumen(p), p)
         db.commit()
     else:
         evento(db, p, "en_aprobacion", None, solicitud=estado)
@@ -455,8 +465,8 @@ def aplicar_decision(db: Session, p: PeticionDeHorasExtra, aprobado: bool, actor
                automatica=actor_id is None or None)
         _auditar(db, actor, "APPROVE", p, antes)
         if actor_id != p.user_id:
-            avisar(db, [p.user_id, p.solicitante_id if p.solicitante_id != actor_id else None], "Horas extra aprobadas",
-                   f"{resumen(p)} · autorizadas {p.horas_autorizadas:g} h", p)
+            avisar(db, [p.user_id, p.solicitante_id if p.solicitante_id != actor_id else None], "hx.aviso.aprobadas",
+                   ("hx.aviso.aprobadas_cuerpo", {"resumen": resumen(p), "autorizadas": f"{p.horas_autorizadas:g}"}), p)
         db.commit()
         compensar(db, p, actor_id)
         return p
@@ -465,7 +475,7 @@ def aplicar_decision(db: Session, p: PeticionDeHorasExtra, aprobado: bool, actor
     fuentes.cerrar(db, TIPO_DE_APROBACION, p.id, "rejected", nota or "Rechazada")
     evento(db, p, "rechazada", actor_id, motivo=nota)
     _auditar(db, actor, "REJECT", p, antes)
-    avisar(db, [p.user_id, p.solicitante_id], "Horas extra rechazadas", f"{resumen(p)}{' — ' + nota if nota else ''}", p)
+    avisar(db, [p.user_id, p.solicitante_id], "hx.aviso.rechazadas", f"{resumen(p)}{' — ' + nota if nota else ''}", p)
     db.commit()
     return p
 

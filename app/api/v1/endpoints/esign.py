@@ -126,6 +126,7 @@ from app.services.esign_service import (
     adobe_configured as _adobe_configured,
     create_provider_envelope as _create_provider_envelope,
 )
+from app.services.textos_de_salida import texto
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -453,7 +454,12 @@ async def docusign_webhook(
         # creaban los escuchadores quedaba sin empresa o leía entre empresas.
         from app.db.session import publicar_empresa
         publicar_empresa(db, env.organization_id)
-        await run_db(esign_service.update_envelope_from_webhook, db, env, new_status)
+        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+        from app.services.webhooks_entrantes import procesar_de_proveedor
+        await run_db(lambda: procesar_de_proveedor(
+            db, proveedor="docusign", organization_id=env.organization_id, evento=raw_status, cuerpo=body,
+            cabeceras=request.headers, ip=request.client.host if request.client else None,
+            funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status)))
         _logger.info(f"[eSign] DocuSign webhook: envelope {provider_id} → {new_status}")
     # intentional: chained re-raise preserves context
     except (HTTPException, ErrorDeDominio):
@@ -543,7 +549,18 @@ async def adobe_webhook(
 
     # Audit #C7: same pattern as DocuSign webhook above — offload DB to threadpool.
     try:
-        await run_db(esign_service.update_envelope_from_webhook, db, env, new_status)
+        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+        from app.services.webhooks_entrantes import procesar_de_proveedor
+
+        def _aplicar():
+            with como_organizacion(db, env.organization_id):
+                return procesar_de_proveedor(
+                    db, proveedor="adobe_sign", organization_id=env.organization_id, evento=raw_status,
+                    id_externo=payload.get("webhookNotificationId") if isinstance(payload, dict) else None,
+                    cuerpo=payload, cabeceras=request.headers, ip=request.client.host if request.client else None,
+                    funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status))
+
+        await run_db(_aplicar)
         _logger.info(f"[eSign] Adobe Sign webhook: agreement {provider_id} → {new_status}")
     # intentional: chained re-raise preserves context
     except (HTTPException, ErrorDeDominio):
@@ -624,7 +641,7 @@ def docusign_oauth_callback(
         _set_esign_setting(db, current_user, "esign.docusign_refresh_token", result["refresh_token"])
 
     _logger.info("[eSign] DocuSign OAuth completed; tokens stored")
-    return APIResponse.ok(data={"ok": True, "message": "DocuSign autorizado correctamente. Tokens almacenados."})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.docusign_autorizado")})
 
 
 @router.get("/auth/adobe/authorize", summary="Iniciar OAuth con Adobe Sign")
@@ -688,7 +705,7 @@ def adobe_oauth_callback(
         _set_esign_setting(db, current_user, "esign.adobe_sign_base_url", result["api_access_point"])
 
     _logger.info("[eSign] Adobe Sign OAuth completed; tokens stored")
-    return APIResponse.ok(data={"ok": True, "message": "Adobe Sign autorizado correctamente. Tokens almacenados."})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.adobe_autorizado")})
 
 
 @router.post("/auth/docusign/store-token", summary="Almacenar token DocuSign manualmente")

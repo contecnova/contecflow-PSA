@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext'
 import { puedeAbrir } from '../../permisos/navegacion'
 import { Calendar, CheckSquare, Clock, FileText, FolderOpen, Megaphone, NotebookPen, Receipt, Search, Settings, Ticket, Timer, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import './GlobalSearch.css'
 
 // 23-11-2026: `note` = páginas de «Mi cuaderno» (solo las propias o compartidas con quien busca).
@@ -214,7 +215,7 @@ export default function GlobalSearch({ onClose }: Props) {
                         {item.subtitle && <div className="globsear-box-10">{item.subtitle}</div>}
                       </div>
                       {item.status && (
-                        <span className="globsear-box-11">{item.status}</span>
+                        <span className="globsear-box-11">{etiquetaDeCodigo(t, 'estado', item.status)}</span>
                       )}
                     </Pulsable>
                   )

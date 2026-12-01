@@ -404,6 +404,14 @@ la empresa; los informes guardan quién los subió (`submitted_by`, se anula si
 se suprime el usuario). Retención: los adjuntos siguen la del repositorio de
 documentos.
 
+**Autoevaluaciones (Auditorías F5, 30-11-2026, migración 236).** Pestaña *Autoevaluaciones*
+(`/supplier-portal?seccion=autoevaluaciones`; API `/api/v1/supplier-portal/autoevaluaciones`, `proveedores.portal`):
+las auditorías que la empresa asigna a SU proveedor desde Auditorías. Cualquier contacto del portal la empieza (queda
+a cargo del proveedor), responde con la misma pantalla y la misma evaluación que dentro, sube evidencias y firma y la
+envía; la empresa la revisa como cualquier auditoría y puede pasarla a la **evaluación de riesgo** del proveedor de
+esta ficha (una sola vez, con `proveedores.gestionar`; la evaluación lleva `auditoria_id`: D-19). Aviso en la campana
+y correo en el idioma de cada contacto. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §14.
+
 ## 14. Aprobación por importe con el motor común (migración 191)
 
 Tipo nuevo `supplier_statement` registrado como los demás:

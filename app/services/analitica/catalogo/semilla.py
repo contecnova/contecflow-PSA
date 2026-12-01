@@ -7,7 +7,9 @@ Certificaciones sembrados:
 - pone al día las filas `origen='semilla'` de una versión anterior;
 - respeta lo que la empresa ha cambiado (`origen='empresa'`): no se toca;
 - una métrica de semilla cuya definición cambia vuelve a `borrador` (su certificación
-  era de la definición anterior: D9), y queda auditado.
+  era de la definición anterior: D9), y queda auditado. Excepción (30-11-2026, §18.7): si
+  el cambio SOLO añade dimensiones (la cifra no cambia) y compila, sigue certificada y se
+  audita como recertificación automática con las dos huellas.
 
 Se llama en el arranque (`sincronizar_todas`) y, de forma perezosa, la primera vez que
 una empresa usa el motor (`asegurar`), así que una empresa nueva no necesita un gancho
@@ -25,6 +27,7 @@ from app.models.analitica import (
 )
 from app.services.analitica.ajustes import volcar
 from app.services.analitica.catalogo.vistas import nombre_de_vista, semilla
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -70,7 +73,8 @@ def _sincronizar_entidades(db: Session, org: str, datos: dict, informe: dict) ->
                           descripcion_i18n=_i18n(c.get("descripcion")), value_map=volcar(c.get("value_map")),
                           unidad=c.get("unidad"), sinonimos=volcar(c.get("sinonimos")),
                           sensibilidad=c.get("sensibilidad", "interna"),
-                          capacidad_requerida=c.get("capacidad_requerida"))
+                          # F6 de Auditorías: la entidad puede fijar la capacidad de todas sus columnas.
+                          capacidad_requerida=c.get("capacidad_requerida") or e.get("capacidad_requerida"))
             actual = cols.get(c["columna"])
             if actual is None:
                 db.add(AnaliticaColumna(organization_id=org, entidad_id=fila.id, columna=c["columna"],
@@ -128,8 +132,8 @@ def _sincronizar_glosario(db: Session, org: str, datos: dict, entidades: dict, i
 
 
 def _sincronizar_metricas(db: Session, org: str, datos: dict, informe: dict) -> None:
-    from app.services.analitica.metricas.modelo import definicion_de_semilla
-    from app.services.analitica.metricas.version import version_de
+    from app.services.analitica.metricas.modelo import definicion_de_fila, definicion_de_semilla
+    from app.services.analitica.metricas.version import campos_versionados, version_de
     version_semilla = int(datos.get("version") or 1)
     filas = {m.clave: m for m in db.query(AnaliticaMetrica).filter(AnaliticaMetrica.organization_id == org)}
     for m in datos.get("metricas") or []:
@@ -149,20 +153,51 @@ def _sincronizar_metricas(db: Session, org: str, datos: dict, informe: dict) -> 
             continue
         if fila.origen != "semilla" or (fila.version_semilla or 0) >= version_semilla:
             continue
+        antes = campos_versionados(definicion_de_fila(fila))
+        version_anterior = fila.version
         for k, v in campos.items():
             setattr(fila, k, v)
         fila.version_semilla = version_semilla
         if fila.version != nueva_version:
             fila.version = nueva_version
             if fila.estado == "certificada":
-                fila.estado, fila.certificada_por, fila.certificada_en = "borrador", None, None
-                informe["descertificadas"].append(fila.clave)
+                if solo_anade_dimensiones(antes, campos_versionados(definicion)) and _compila(definicion):
+                    # §18.7: la cifra no cambia (misma expresión, base, filtros, grano y cálculo; solo cortes
+                    # nuevos): la certificación sigue y queda auditado con las dos huellas.
+                    informe["recertificadas"].append({"clave": fila.clave, "antes": version_anterior,
+                                                      "ahora": nueva_version})
+                else:
+                    fila.estado, fila.certificada_por, fila.certificada_en = "borrador", None, None
+                    informe["descertificadas"].append(fila.clave)
         informe["metricas"] += 1
+
+
+def solo_anade_dimensiones(antes: dict, ahora: dict) -> bool:
+    """¿El cambio de definición solo AÑADE dimensiones? Entonces ninguna cifra ya certificada cambia (§18.7)."""
+    fijos = [k for k in set(antes) | set(ahora) if k != "dimensiones"]
+    if any(antes.get(k) != ahora.get(k) for k in fijos):
+        return False
+    previas, nuevas = set(antes.get("dimensiones") or []), set(ahora.get("dimensiones") or [])
+    return previas < nuevas
+
+
+def _compila(definicion) -> bool:
+    """Las dimensiones nuevas existen y se unen sin duplicar filas (compilación pura con la semilla, sin datos)."""
+    from app.services.analitica.catalogo.esquema import desde_semilla
+    from app.services.analitica.metricas.compilador import compilar
+    from app.services.analitica.metricas.modelo import MetricQuery
+    try:
+        compilar(definicion, MetricQuery(metric=definicion.clave, dimensions=list(definicion.dimensiones)),
+                 desde_semilla(semilla("entidades")), solo_validar=True)
+        return True
+    except Exception:  # noqa: BLE001  si no compila, a borrador como siempre
+        return False
 
 
 def sincronizar_empresa(db: Session, org: str) -> dict:
     """Pone al día la capa semántica de `org` con la semilla. No confirma."""
-    informe = {"entidades": 0, "columnas": 0, "relaciones": 0, "glosario": 0, "metricas": 0, "descertificadas": []}
+    informe = {"entidades": 0, "columnas": 0, "relaciones": 0, "glosario": 0, "metricas": 0, "descertificadas": [],
+               "recertificadas": []}
     datos = semilla("entidades")
     entidades = _sincronizar_entidades(db, org, datos, informe)
     _sincronizar_relaciones(db, org, datos, entidades, informe)
@@ -177,7 +212,15 @@ def sincronizar_empresa(db: Session, org: str) -> dict:
         from app.services.audit import audit_log
         audit_log(db, None, "UPDATE", "analitica_metricas", None, ", ".join(informe["descertificadas"]),
                   new_values={"estado": "borrador"},
-                  metadata={"motivo": "la semilla cambió su definición: hay que volver a certificarlas"})
+                  metadata={"motivo": texto("metrica.semilla_cambio")})
+    if informe["recertificadas"]:
+        from app.services.audit import audit_log
+        audit_log(db, None, "APPROVE", "analitica_metricas", None,
+                  ", ".join(r["clave"] for r in informe["recertificadas"]),
+                  new_values={"estado": "certificada"},
+                  metadata={"evento": "analitica.certificar.automatica", "metricas": informe["recertificadas"],
+                            "motivo": texto("metrica.semilla_dimensiones")},
+                  organization_id=org)
     return informe
 
 

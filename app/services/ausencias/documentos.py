@@ -16,8 +16,9 @@
 - Categoría especial (RGPD art. 9: salud): si el tipo de documento o el tipo de
   ausencia lo es, el contenido solo lo ven la persona, RRHH y quien esté en la
   lista de acceso especial (un administrador, solo si está en ella). Cada
-  vista, descarga o intento denegado queda en `document_access_logs` y en el
-  registro de auditoría. Retención y bloqueo legal: tipo `absence_documents`
+  vista, descarga o intento denegado queda en el registro de auditoría común
+  encadenado (una entrada; D-15, migración 243: ya no además en
+  `document_access_logs`). Retención y bloqueo legal: tipo `absence_documents`
   de `app/db/bloqueo_legal.py`.
 """
 from __future__ import annotations
@@ -35,6 +36,7 @@ from app.models.ausencias import (DocumentoDeAusencia, RequisitoDeAusencia, Requ
                                   TipoDeDocumentoDeAusencia)
 from app.models.resources import Absence, AbsenceStatus
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -112,8 +114,9 @@ def pedir(db: Session, usuario, a: Absence, tipo_id: str, vence, nota: Optional[
     db.add(r)
     _evento(db, a, "documento_pedido", usuario.id, documento=t.nombre, vence=fecha)
     from app.services.ausencias.solicitudes import avisar
-    avisar(db, [a.user_id], "Te piden un documento", f"{t.nombre} antes del {fecha.isoformat()}"
-           + (f" — {nota}" if nota else ""), a)
+    avisar(db, [a.user_id], "aus.aviso.piden_documento",
+           ("aus.aviso.piden_documento_cuerpo", {"documento": t.nombre, "fecha": fecha.isoformat(),
+                                                 "nota": f" — {nota}" if nota else ""}), a)
     db.commit()
     return requisito_dict(r)
 
@@ -262,7 +265,7 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
         raise
     if usuario.id != a.user_id:
         from app.services.ausencias.solicitudes import avisar
-        avisar(db, [a.user_id], "Documento añadido a tu ausencia", f"{tipo.nombre} (v{version})", a)
+        avisar(db, [a.user_id], "aus.aviso.documento_anadido", f"{tipo.nombre} (v{version})", a)
         db.commit()
     return documento_dict(db, usuario, a, fila)
 
@@ -288,7 +291,6 @@ def listar(db: Session, usuario, a: Absence) -> dict:
 
 def abrir(db: Session, usuario, a: Absence, doc_id: str, accion: str, ip: Optional[str]) -> dict:
     """Enlace firmado para ver o descargar. Auditado (también si se deniega)."""
-    from app.models.documents import DocumentAccessLog
     from app.services.audit import audit_log
     from app.services.s3_service import file_storage
     d = db.query(DocumentoDeAusencia).filter(DocumentoDeAusencia.id == doc_id,
@@ -304,11 +306,10 @@ def abrir(db: Session, usuario, a: Absence, doc_id: str, accion: str, ip: Option
     version = (d.documento.versions or [None])[0]
     if version is None or not version.file_key:
         raise error(404, "documento_sin_fichero")
-    db.add(DocumentAccessLog(id=str(uuid.uuid4()), organization_id=a.organization_id, document_id=d.document_id,
-                             user_id=usuario.id, action=accion, ip_address=ip))
     audit_log(db, usuario, "VIEW" if accion == "view" else "DOWNLOAD", "absence_document", d.id,
               d.tipo.nombre if d.tipo else None, ip_address=ip,
-              metadata={"absence_id": a.id, "special_category": especial(a, d), "owner": a.user_id})
+              metadata={"absence_id": a.id, "special_category": especial(a, d), "owner": a.user_id,
+                        "document_id": d.document_id, "registro_de_acceso": True})
     db.commit()
     return {"url": file_storage.generate_presigned_url(version.file_key), "nombre": version.file_name,
             "tipo_mime": version.file_mime_type, "accion": accion}
@@ -367,10 +368,11 @@ def pasada(db: Session, hoy: Optional[date] = None) -> dict:
     for req, a in filas:
         regla = reglas.get(req.regla_id)
         antes = int(regla.recordar_dias_antes) if regla is not None else 1
-        nombre = req.tipo.nombre if req.tipo else "Documento"
+        nombre = req.tipo.nombre if req.tipo else texto_para(db, "aus.aviso.documento", user_id=a.user_id)
         if req.estado == "pendiente" and req.recordado_en is None and hoy >= req.vence - timedelta(days=antes):
-            avisar(db, [a.user_id], "Recuerda entregar un documento",
-                   f"{nombre} de tu ausencia del {a.start_date}: vence el {req.vence.isoformat()}", a)
+            avisar(db, [a.user_id], "aus.aviso.recuerda_documento",
+                   ("aus.aviso.recuerda_documento_cuerpo", {"documento": nombre, "inicio": str(a.start_date),
+                                                            "vence": req.vence.isoformat()}), a)
             req.recordado_en = _ahora()
             _evento(db, a, "recordatorio", None, documento=nombre, vence=req.vence)
             informe["recordados"] += 1
@@ -386,8 +388,9 @@ def pasada(db: Session, hoy: Optional[date] = None) -> dict:
                 destinatarios.append({"tipo": "persona", "valor": req.pedido_por})
             destinatarios = destinatarios or [{"tipo": "responsable"}]
             ejecutar_avisos(db, {"avisar": [{"destinatarios": destinatarios, "canales": ["app", "email"],
-                                             "mensaje": f"Falta {nombre} (venció el {req.vence.isoformat()})",
-                                             "politica": "Documentos de ausencias"}]},
+                                             "mensaje": texto_para(db, "aus.aviso.falta_documento", org_id=a.organization_id,
+                                                                   documento=nombre, vence=req.vence.isoformat()),
+                                             "politica": texto_para(db, "aus.aviso.politica_documentos", org_id=a.organization_id)}]},
                             a.user_id, "absence", a.id, f"{a.type} {a.start_date} → {a.end_date}", a.organization_id)
             req.escalado_en = _ahora()
             _evento(db, a, "escalado", None, documento=nombre, destinatarios=destinatarios)

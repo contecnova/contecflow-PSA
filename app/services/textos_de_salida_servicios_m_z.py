@@ -126,7 +126,7 @@ _bloque({
     "teams.sin_respuesta": {"es": "No encuentro nada sobre eso en la base de conocimiento. He apuntado la pregunta para que alguien la responda.", "en": "I cannot find anything about that in the knowledge base. I have logged the question so someone can answer it.", "zh": "我在知识库中没有找到相关内容。已记录该问题，会有人来回答。"},
     "teams.ia_no_disponible": {"es": "Ahora mismo no puedo consultar la IA. Prueba más tarde.", "en": "I cannot reach the AI right now. Please try again later.", "zh": "目前无法使用 AI，请稍后再试。"},
     "teams.fuentes": {"es": "Fuentes:", "en": "Sources:", "zh": "来源："},
-    "ingresos.reversal": {"es": "Reversal de entrada {entrada}", "en": "Reversal of entry {entrada}", "zh": "冲销分录 {entrada}"},
+    "ingresos.reversal": {"es": "Anulación de la entrada de {entrada}", "en": "Reversal of the {entrada} entry", "zh": "冲销 {entrada} 的分录"},
     "ingresos.hito": {"es": "Hito completado: {nombre}", "en": "Milestone completed: {nombre}", "zh": "里程碑已完成：{nombre}"},
     "ingresos.obligacion": {"es": "Obligación satisfecha: {nombre}", "en": "Obligation satisfied: {nombre}", "zh": "履约义务已完成：{nombre}"},
     "ingresos.tm": {"es": "T&M reconocido hasta {periodo}: {horas}h × {tarifa}", "en": "T&M recognised up to {periodo}: {horas}h × {tarifa}", "zh": "截至 {periodo} 已确认的工时材料收入：{horas} 小时 × {tarifa}"},

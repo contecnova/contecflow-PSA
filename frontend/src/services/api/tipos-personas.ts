@@ -419,6 +419,8 @@ export type Mencion = {
   id: string
   entity_type: string
   entity_id: string
+  /** «código · título» de lo mencionado (30-11-2026, sin ids a la vista). */
+  entity_label?: string | null
   mentioned_by_name: string
   context_text: string | null
   /** @deprecated alias de `context_text`; se conserva para clientes externos. */
@@ -461,6 +463,8 @@ export type Oportunidad = {
   owner_id: string | null
   owner_name: string | null
   project_id: string | null
+  /** «código · nombre» del proyecto vinculado (30-11-2026, sin ids a la vista). */
+  project_label?: string | null
   notes: string | null
   lost_reason: string | null
   description: string | null

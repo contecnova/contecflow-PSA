@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error as error_con_codigo
 from app.models.horas_extra import ConfigDeHorasExtra, PresupuestoDeHorasExtra
 from app.models.project import Project
+from app.services.textos_de_salida import texto
 
 CONTROLES = ("ninguno", "avisar", "regularizar", "bloquear")
 COMPENSACIONES = ("pago", "bolsa", "ninguna")
@@ -93,12 +94,12 @@ def guardar(db: Session, usuario, datos: dict) -> dict:
         from app.models.billing_reports import ApprovalWorkflow
         wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == v["workflow_id"]).first()
         if wf is None or wf.entity_type != "overtime":
-            errores.append("workflow_id (flujo de tipo overtime)")
+            errores.append(texto("hx.config.flujo"))
     if v["tipo_bolsa_id"]:
         from app.models.ausencias import TipoDeAusencia
         t = db.query(TipoDeAusencia).filter(TipoDeAusencia.id == v["tipo_bolsa_id"]).first()
         if t is None or t.saldo != "bolsa":
-            errores.append("tipo_bolsa_id (tipo de ausencia con saldo de bolsa)")
+            errores.append(texto("hx.config.bolsa"))
     if errores:
         raise error_con_codigo(422, "horas_extra_config_no_valida", detalle=", ".join(errores))
     antes = actual(db)

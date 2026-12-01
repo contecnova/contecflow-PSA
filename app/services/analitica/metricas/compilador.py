@@ -21,7 +21,9 @@ el mismo nombre no se mezclan) pero se DEVUELVE por las columnas `legibles` de l
 la que apunta (código y nombre: `proyectos_codigo`, `proyectos_nombre`), unida con LEFT JOIN
 (una etiqueta que falta no quita filas ni horas). Solo las legibles que quien pregunta puede
 ver (`visibles`, de la política); sin ninguna, se devuelve el id y la salida lo trata
-(`salida/legible.py`).
+(`salida/legible.py`). Desde §18.7 el id sale también, delante de sus legibles: lo usan quien
+necesita la clave (Nexus, «¿por qué ha cambiado?») y la salida, que pone un seudónimo si la
+etiqueta llega vacía y después lo esconde. A la persona nunca le llega.
 """
 from __future__ import annotations
 
@@ -252,6 +254,13 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
             seleccionadas.add(_alias(ref))
             continue
         reemplazos[_alias(ref)] = reemplazos[ref.lower()] = _alias(etiquetas[0][0])
+        # 30-11-2026 (§18.7): el id va también, DELANTE de su etiqueta, para quien necesita la clave (Nexus,
+        # «¿por qué ha cambiado?») y para que la salida ponga un seudónimo («Persona 1») cuando la etiqueta
+        # llega vacía (fuera del alcance de quien pregunta). La salida a la persona lo esconde siempre
+        # (`salida/legible.presentar`).
+        if _alias(ref) not in seleccionadas:
+            selects.append(exp.alias_(nodo.copy(), _alias(ref)))
+            seleccionadas.add(_alias(ref))
         for ref_legible, nodo_legible in etiquetas:
             grupos.append(nodo_legible.copy())
             if _alias(ref_legible) not in seleccionadas:

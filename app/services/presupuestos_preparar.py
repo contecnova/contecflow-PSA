@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.mfa import Budget, BudgetCampaign, BudgetLine, BudgetTemplate
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 NIVEL = {"area": 0, "departamento": 1, "proyecto": 2, "proyecto_previsto": 2}
 RECURRENCIAS = ("unica", "mensual", "trimestral", "anual")
@@ -310,8 +311,7 @@ def comprobar_techo_del_padre(db: Session, b: Budget) -> Optional[str]:
     estado = estado_del_techo(db, padre) if padre else None
     if not estado or not estado["excedido"]:
         return None
-    texto = (f"Con este presupuesto, los de «{padre.name}» suman {estado['consumido_por_hijos']} "
-             f"y su techo es {estado['techo']}")
+    texto = texto("presupuesto.supera_techo", padre=padre.name, consumido=estado["consumido_por_hijos"], techo=estado["techo"])
     if _aj(db, "BUDGET_CEILING_POLICY", b.organization_id).strip().lower() == "bloquear":
         raise error(409, "presupuesto_supera_techo", detail=texto, padre=padre.name,
                     consumido=estado["consumido_por_hijos"], techo=estado["techo"])

@@ -21,9 +21,6 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.settings import AppSetting
 from app.core.encryption import decrypt_value, encrypt_value
-from app.models.ai_providers import AIProvider
-from app.models.cab import IntegrationConfig
-from app.models.enterprise import SSOConfig, Webhook
 from app.core.codigos_de_error import ErrorConCodigo
 
 logger = logging.getLogger("contecflow.key_management")
@@ -31,7 +28,9 @@ logger = logging.getLogger("contecflow.key_management")
 JWT_RING_KEY = "security.jwt_keyring"
 INTEGRATION_ROTATION_KEY = "security.integration_rotation"
 INTEGRATION_ROTATION_ALERT_KEY = "security.integration_rotation_alert_sent_at"
-SENSITIVE_APP_SETTING_KEYS = {"jira_api_token"}
+# D-16 resto completo (01-12-2026, migración 258): `SENSITIVE_APP_SETTING_KEYS` (el `jira_api_token`
+# heredado) y los blobs JSON de `app_settings` con secretos anidados ya no existen: todo secreto de
+# integración vive en `integration_credentials` y se recifra con su fila.
 
 
 @dataclass
@@ -386,8 +385,8 @@ class _SecretoARecifrar:
 def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
     """La tabla de lo que hay que recifrar.
 
-    Se construye en una funcion y no como constante de modulo porque
-    `SENSITIVE_APP_SETTING_KEYS` se lee en el momento de la consulta.
+    Se construye en una funcion (y no como constante de modulo) para importar
+    los modelos al consultarla.
 
     Auditoría 22-11-2026 (02 A38): solo había 5 modelos; las credenciales por
     empresa, Jira, los tokens de colaboración, NVD/GHSA, marketplace, Slack,
@@ -398,53 +397,33 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
 
     `modo`: "valor" (columna cifrada con `encrypt_value`; lo heredado en claro
     también se cifra), "prefijo" (solo se recifra lo que ya lleva `v2:`/`kmsv1:`),
-    "json" (texto JSON con valores cifrados anidados) o "colab" (MultiFernet
-    propio de las integraciones de colaboración).
+    El modo "colab" se retiró con la migración 253 (D-16 resto) y el "json" (blobs de
+    `app_settings`) con la 258 (D-16 resto completo).
     """
     from app.models.alm import ALMLicense
-    from app.models.cab import GDPRRequest, WebhookTrigger
-    from app.models.cmdb import CMDBDiscoveryProvider
-    from app.models.cmdb_software import SoftwareConfig
-    from app.models.collaboration import CollaborationIntegration
-    from app.models.jira_integration import JiraConfig
-    from app.models.marketplace import IntegrationInstance
+    from app.models.cab import GDPRRequest
+    from app.models.webhooks_entrantes import WebhookEntrante  # D-17: antes WebhookTrigger
     from app.models.service_desk.datos_propios import VoiceSession
     from app.models.settings import IntegrationCredential
     from app.models.user import User
 
     return (
-        _SecretoARecifrar(AIProvider, ("api_key",)),
-        _SecretoARecifrar(IntegrationConfig, ("access_token", "refresh_token")),
-        _SecretoARecifrar(IntegrationConfig, ("config",), modo="json"),
-        _SecretoARecifrar(SSOConfig, ("oidc_client_secret",)),
-        _SecretoARecifrar(Webhook, ("secret",)),
-        _SecretoARecifrar(
-            AppSetting, ("value",),
-            filtro=lambda q: q.filter(
-                AppSetting.key.in_(list(SENSITIVE_APP_SETTING_KEYS))
-            ),
-        ),
-        # Blobs JSON de ajustes con secretos anidados (BI ETL, BI O365, reuniones...).
-        _SecretoARecifrar(
-            AppSetting, ("value",), modo="json",
-            filtro=lambda q: q.filter(
-                ~AppSetting.key.in_(list(SENSITIVE_APP_SETTING_KEYS)),
-                AppSetting.value.like('%"v2:%') | AppSetting.value.like('%"kmsv1:%'),
-            ),
-        ),
+        # D-16 resto (01-12-2026, migración 253): los tokens y los secretos de `config` de
+        # `IntegrationConfig`, el token de `JiraConfig`, los de `CollaborationIntegration`, la
+        # configuración de `IntegrationInstance` y las claves de `SoftwareConfig` están en
+        # `IntegrationCredential` (con `conexion_id`): los recifra su fila de abajo.
+        # D-16 resto completo (01-12-2026, migración 258): también `AIProvider.api_key`,
+        # `SSOConfig.oidc_client_secret`, `Webhook.secret`, `CMDBDiscoveryProvider.config_json`, los
+        # blobs de `AppSetting` (BI ETL, BI O365, reuniones), los secretos de e-firma, el del webhook de
+        # Jira y los ajustes de respaldo con secretos (`SLACK_BOT_TOKEN`...). Una sola fila: la de abajo.
         _SecretoARecifrar(IntegrationCredential, ("value_encrypted",)),
-        _SecretoARecifrar(JiraConfig, ("jira_api_token_enc",)),
-        _SecretoARecifrar(SoftwareConfig, ("nvd_api_key", "ghsa_token"), modo="prefijo"),
         # D-16 (30-11-2026, migración 232): el token de Slack ya es `IntegrationCredential` (arriba).
-        _SecretoARecifrar(WebhookTrigger, ("secret",)),
+        _SecretoARecifrar(WebhookEntrante, ("secret",)),
         _SecretoARecifrar(ALMLicense, ("_license_key",), modo="prefijo"),
         _SecretoARecifrar(User, ("mfa_secret",), modo="prefijo"),
-        _SecretoARecifrar(CMDBDiscoveryProvider, ("config_json",), modo="prefijo"),
-        _SecretoARecifrar(IntegrationInstance, ("encrypted_config",), modo="prefijo"),
         _SecretoARecifrar(GDPRRequest, ("export_data",), modo="prefijo"),
         # Migracion 200: sesiones de voz (numero, entidades y transcripcion cifrados).
         _SecretoARecifrar(VoiceSession, ("caller_id_enc", "entities_enc", "transcript_enc"), modo="prefijo"),
-        _SecretoARecifrar(CollaborationIntegration, ("access_token_enc", "refresh_token_enc"), modo="colab"),
     )
 
 
@@ -465,29 +444,6 @@ def _todas_las_empresas(db, consulta) -> list:
             return consulta.all()
 
 
-def _recifrar_anidado(valor):
-    """Recorre un JSON y recifra cada cadena cifrada. Devuelve (nuevo, cambios)."""
-    if isinstance(valor, str) and valor.startswith(_PREFIJOS_CIFRADOS):
-        plano = decrypt_value(valor)
-        return (encrypt_value(plano), 1) if plano else (valor, 0)
-    if isinstance(valor, dict):
-        cambios = 0
-        salida = {}
-        for k, v in valor.items():
-            salida[k], n = _recifrar_anidado(v)
-            cambios += n
-        return salida, cambios
-    if isinstance(valor, list):
-        cambios = 0
-        salida = []
-        for v in valor:
-            nuevo, n = _recifrar_anidado(v)
-            salida.append(nuevo)
-            cambios += n
-        return salida, cambios
-    return valor, 0
-
-
 def _recifrar_segun_modo(fila, campo: str, nombre_modelo: str, modo: str) -> bool:
     valor = getattr(fila, campo, None)
     if not valor:
@@ -498,24 +454,9 @@ def _recifrar_segun_modo(fila, campo: str, nombre_modelo: str, modo: str) -> boo
         if not str(valor).startswith(_PREFIJOS_CIFRADOS):
             return False
         return _recifrar_campo(fila, campo, nombre_modelo)
-    if modo == "json":
-        try:
-            datos = json.loads(valor)
-        except (TypeError, ValueError):
-            return False
-        nuevo, cambios = _recifrar_anidado(datos)
-        if cambios:
-            setattr(fila, campo, json.dumps(nuevo))
-        return bool(cambios)
-    if modo == "colab":
-        from app.services.collaboration._integrations import _fernet
-        try:
-            setattr(fila, campo, _fernet().rotate(str(valor).encode()).decode())
-            return True
-        except Exception:  # noqa: BLE001 — ilegible: se deja intacto y se avisa
-            logger.warning("Rotación: %s.%s del registro %s no se puede descifrar; se deja intacto.",
-                           nombre_modelo, campo, getattr(fila, "id", "?"))
-            return False
+    # D-16 resto (01-12-2026, migración 253): el modo «colab» (MultiFernet propio de las integraciones
+    # del chat) se retiró: sus tokens están en `IntegrationCredential`. El «json» (blobs de
+    # `app_settings` con secretos anidados), con la migración 258: también están ahí.
     raise ValueError(f"recifrado_modo_desconocido:{modo}")
 
 

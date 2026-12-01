@@ -5,7 +5,7 @@ Architecture:
   - GradientBoostingClassifier per organization (scikit-learn)
   - Model bytes serialized with joblib and stored in MLModel.model_bytes
   - When scikit-learn is unavailable or there aren't enough samples,
-    falls back to the rule-based heuristic from ai_modules_service.predict_overrun_ml
+    falls back to the rule-based heuristic from ai_modules.predict_overrun_ml
   - Minimum MIN_TRAINING_SAMPLES = 5 completed projects required to train
   - Retraining triggered: (1) manually via /predictions/train endpoint,
     (2) monthly via Celery beat on the 1st
@@ -30,6 +30,7 @@ from app.services.ml_features import (
     FEATURE_COLUMNS, MIN_TRAINING_SAMPLES,
     extract_project_features, extract_training_dataset, feature_vector,
 )
+from app.services.textos_de_salida import texto
 
 _SKLEARN_AVAILABLE = False
 try:
@@ -107,14 +108,14 @@ def train_model(db: Session, organization_id: str) -> dict:
     if n < MIN_TRAINING_SAMPLES:
         return {
             "status": "skipped",
-            "reason": f"Se necesitan al menos {MIN_TRAINING_SAMPLES} proyectos completados (hay {n})",
+            "reason": texto("ml.pocos_proyectos", minimo=MIN_TRAINING_SAMPLES, n=n),
             "samples": n,
         }
 
     if not _SKLEARN_AVAILABLE:
         return {
             "status": "skipped",
-            "reason": "scikit-learn no está instalado",
+            "reason": texto("ml.sin_sklearn"),
             "samples": n,
         }
 
@@ -215,20 +216,20 @@ def predict_project(db: Session, project_id: str, organization_id: str,
     menos que el caller sea superadmin). Sin esta validación un caller con
     el modelo de su org podía aplicarlo a un proyecto de otra org silently.
     """
-    from app.services.ai_modules_service import predict_overrun_ml, get_overrun_prediction_data
+    from app.services.ai_modules import predict_overrun_ml, get_overrun_prediction_data
 
     # Extract EVM features
     try:
         data = get_overrun_prediction_data(db, project_id)
     except ValueError:
-        return {"error": "Datos insuficientes para predicción"}
+        return {"error": texto("ml.sin_datos")}
 
     project = data["project"]
 
     # Ownership check: el proyecto debe pertenecer a la org del caller
     proj_org = getattr(project, "organization_id", None)
     if not is_superadmin and organization_id and proj_org and proj_org != organization_id:
-        return {"error": "Proyecto fuera del ámbito de la organización"}
+        return {"error": texto("ml.fuera_de_ambito")}
 
     # ── Try ML model ──────────────────────────────────────────────────────────
     used_heuristic = True
@@ -370,14 +371,18 @@ def portfolio_risk_summary(db: Session, organization_id: str,
     at_risk = []
     sin_datos = 0
 
+    # D-32 (01-12-2026): la previsión sale de la fuente única del riesgo de proyecto
+    # (`riesgo_de_proyecto.vigente`, la misma fila que la pestaña de señales), no de un cálculo aparte.
+    from app.services.riesgo_de_proyecto import vigente
     for proj in active_projects:
         try:
-            result = predict_project(db, proj.id, organization_id)
-            if result.get("error") or not result.get("risk_level"):
+            riesgo = vigente(db, proj)
+            prevision = riesgo.get("prevision") or {}
+            if not prevision.get("nivel"):
                 # Sin tareas o fuera de ambito: antes contaba como «riesgo bajo».
                 sin_datos += 1
                 continue
-            level = result["risk_level"]
+            level = prevision["nivel"]
             counts[level] = counts.get(level, 0) + 1
             if level in ("critical", "high"):
                 at_risk.append({
@@ -385,11 +390,12 @@ def portfolio_risk_summary(db: Session, organization_id: str,
                     "project_name":  proj.name,
                     "project_code":  proj.code,
                     "risk_level":    level,
-                    "cpi":           result.get("cpi"),
-                    "spi":           result.get("spi"),
-                    "cost_overrun_prob":     result.get("cost_overrun_prob"),
-                    "schedule_overrun_prob": result.get("schedule_overrun_prob"),
-                    "recommendation": result.get("recommendation"),
+                    "nivel":         riesgo.get("nivel"),
+                    "cpi":           prevision.get("cpi"),
+                    "spi":           prevision.get("spi"),
+                    "cost_overrun_prob":     prevision.get("coste_prob"),
+                    "schedule_overrun_prob": prevision.get("plazo_prob"),
+                    "recommendation": prevision.get("recomendacion"),
                 })
         except Exception:
             logger.warning("Fallo prediciendo riesgo para project=%s", proj.id, exc_info=True)

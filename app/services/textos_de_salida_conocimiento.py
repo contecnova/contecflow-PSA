@@ -58,10 +58,10 @@ TEXTOS_CONOCIMIENTO: dict = {
     },
     "conocimiento.retenido_para_ia": {
         "es": "La respuesta sale de documentos «{nivel}», que no pueden enviarse a un proveedor de IA externo. "
-              "Ábrela en Documentos (pregunta {pregunta_id}); aquí solo van las citas.",
+              "Ábrela en Documentos; aquí solo van las citas.",
         "en": "The answer comes from «{nivel}» documents, which cannot be sent to an external AI provider. "
-              "Open it in Documents (question {pregunta_id}); only the citations are given here.",
-        "zh": "回答来自「{nivel}」文档，这些文档不能发送给外部 AI 提供商。请在“文档”中打开（问题 {pregunta_id}）；此处仅提供引用。",
+              "Open it in Documents; only the citations are given here.",
+        "zh": "回答来自「{nivel}」文档，这些文档不能发送给外部 AI 提供商。请在“文档”中打开；此处仅提供引用。",
     },
     "conocimiento.cita": {
         "es": "[{n}] {titulo}, versión {version}{pagina}",

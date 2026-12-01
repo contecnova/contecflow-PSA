@@ -56,8 +56,6 @@ El token del bot es la credencial cifrada `slack.bot_token` de la empresa
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 import logging
 import time
@@ -98,8 +96,9 @@ def firma_valida(secreto: Optional[str], marca: str, cuerpo: bytes, firma: str, 
     except (TypeError, ValueError):
         return False
     base = f"v0:{marca}:{cuerpo.decode(errors='replace')}"
-    esperada = "v0=" + hmac.new(secreto.encode(), base.encode(), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(esperada, firma)
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import verificar_hmac
+    return verificar_hmac(secreto, base, firma, prefijo="v0=")
 
 
 def _idioma(db: Session, usuario=None, org_id: Optional[str] = None) -> str:

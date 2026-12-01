@@ -114,8 +114,9 @@ def test_la_regla_de_escalado_no_acepta_colas_ni_personas_ajenas(db):
 
 
 def test_el_escalado_deja_historial_y_no_mueve_a_colas_ajenas(db):
-    from app.models.service_desk import EscalationRule, TicketHistory
+    from app.models.service_desk import EscalationRule
     from app.services.service_desk.escalation_service import run_escalation_rules_engine
+    from app.services.service_desk.historial_del_ticket import entradas
     propia, ajena = _cola(db, ORG, "propia"), _cola(db, None, "ajena")
     t1 = _ticket(db, number="INC-92001")
     db.add(EscalationRule(organization_id=ORG, name="mover", trigger="priority", action="reassign_group",
@@ -125,8 +126,8 @@ def test_el_escalado_deja_historial_y_no_mueve_a_colas_ajenas(db):
     db.commit()
     db.refresh(t1)
     assert t1.assigned_group_id == propia.id
-    assert db.query(TicketHistory).filter(TicketHistory.ticket_id == t1.id,
-                                          TicketHistory.field_name == "assigned_group_id").count() == 1
+    # Migracion 256: la linea es la entrada del evento de cola en la cadena comun (una, no dos).
+    assert len([h for h in entradas(db, t1.id) if h.field_name == "assigned_group_id"]) == 1
     t2 = _ticket(db, number="INC-92002")
     db.add(EscalationRule(organization_id=ORG, name="ajena", trigger="priority", action="reassign_group",
                           target_group_id=ajena.id, sort_order=0))

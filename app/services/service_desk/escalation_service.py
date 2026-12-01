@@ -15,7 +15,6 @@ from app.models.service_desk import (
     EscalationRule,
     EscalationTrigger,
     Ticket,
-    TicketHistory,
     TicketPriority,
 )
 from app.schemas.service_desk import EscalationRuleIn
@@ -189,13 +188,13 @@ def _fue_reabierto(db: Session, ticket: Ticket) -> bool:
 
     El disparador `reopened` existia en el enum y en la pantalla, y nada lo
     evaluaba: una regla «al reabrir, sube la prioridad» no saltaba nunca.
+
+    Migracion 256: los cambios de estado se leen del historial en la cadena
+    comun (lineas importadas y eventos de estado marcados con su campo).
     """
-    return db.query(TicketHistory.id).filter(
-        TicketHistory.ticket_id == ticket.id,
-        TicketHistory.field_name == "status",
-        TicketHistory.old_value.in_(list(_CERRADOS)),
-        TicketHistory.new_value.notin_(ESTADOS_DE_TICKET_CERRADOS),
-    ).first() is not None
+    from app.services.service_desk.historial_del_ticket import cambios_de_campo
+    return any(antes in _CERRADOS and despues not in ESTADOS_DE_TICKET_CERRADOS
+               for antes, despues in cambios_de_campo(db, ticket.id, "status"))
 
 
 def _ultimo_disparo(db: Session, rule_id: str, ticket_id: str) -> Optional[datetime]:
@@ -306,8 +305,10 @@ def _apply_rule_action(db: Session, rule: EscalationRule, ticket: Ticket) -> str
             log_history(db, ticket.id, "priority", old_priority, rule.target_priority)
         action_desc += f" {old_priority} -> {rule.target_priority}"
     destinatarios = _destinatarios_de_la_regla(db, rule, ticket)
+    # 01-12-2026 (migracion 256): con el id de la regla, la entrada de la cadena comun es el
+    # registro auditable completo del disparo; `sd_escalation_logs` queda como control del motor.
     registrar(db, ticket, "escalated",
-              {"rule": rule.name, "action": action_desc, "recipients": destinatarios},
+              {"rule": rule.name, "rule_id": rule.id, "action": action_desc, "recipients": destinatarios},
               actor_user_id=None)
     return action_desc[:255]
 

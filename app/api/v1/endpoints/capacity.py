@@ -13,6 +13,7 @@ from app.services.psa_flows import create_capacity_plan_flow
 from app.services import capacity_service
 from app.core import timeutil
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -274,7 +275,7 @@ def delete_capacity_plan(
         raise error_http(404, "no_encontrado", que="plan")
     enforce_abac(db, current_user, "capacity_plan", plan_id, action="delete")
     capacity_service.delete_capacity_plan(db, plan)
-    return APIResponse.ok(data={"ok": True, "message": "Plan de capacidad eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.plan_capacidad_eliminado")})
 
 
 def _semanas_del_rango(week_from: date, week_to: date) -> List[date]:

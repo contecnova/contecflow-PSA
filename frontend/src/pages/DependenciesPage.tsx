@@ -267,11 +267,11 @@ export default function DependenciesPage(): JSX.Element {
     from_task_id: d.predecessor_id,
     to_task_id: d.successor_id,
     dep_type: d.dependency_type,
-    from_task_title: taskMap[String(d.predecessor_id)]?.title ?? d.predecessor_id,
+    from_task_title: taskMap[String(d.predecessor_id)]?.title ?? t('legible.tarea_no_disponible'),
     from_task_status: taskMap[String(d.predecessor_id)]?.status,
-    to_task_title: taskMap[String(d.successor_id)]?.title ?? d.successor_id,
+    to_task_title: taskMap[String(d.successor_id)]?.title ?? t('legible.tarea_no_disponible'),
     to_task_status: taskMap[String(d.successor_id)]?.status,
-  })), [deps, taskMap])
+  })), [deps, taskMap, t])
 
   const nodes = tasks
   const blocked = edges.filter(e => DE_ORDEN.has(String(e.dep_type)))

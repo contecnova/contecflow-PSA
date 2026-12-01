@@ -129,3 +129,90 @@ def traducir(db: Session, usuario, version_id: str, *, destinos: Optional[list] 
             despues={"idiomas": informe["idiomas"], "servicio": bool(usar_servicio)}, meta={"plantilla_id": p.id})
     db.commit()
     return informe
+
+
+# ── Cierre de F7 (01-12-2026, docs/AUDITORIAS.md §16.8): traducir el cuestionario de un módulo ─────────
+
+def _huecos_de_definicion(datos: dict) -> list[tuple]:
+    """(objeto, campo) de todo lo traducible de una definición (secciones, preguntas y opciones)."""
+    salida = []
+    for s in datos.get("secciones") or []:
+        if not isinstance(s, dict):
+            continue
+        salida.append((s, "titulos"))
+        salida.append((s, "descripciones"))
+        for p in s.get("preguntas") or []:
+            if not isinstance(p, dict):
+                continue
+            salida.append((p, "textos"))
+            salida.append((p, "ayudas"))
+            for o in p.get("opciones") or []:
+                if isinstance(o, dict):
+                    salida.append((o, "textos"))
+    return salida
+
+
+def traducir_definicion(db: Session, usuario, datos: dict, *, origen: str, destinos: Optional[list] = None,
+                        usar_servicio: bool = False, sobrescribir: bool = False, org: Optional[str] = None,
+                        que: str = "formulario", ident: Optional[str] = None) -> dict:
+    """PROPUESTA de traducción de la definición de un cuestionario de módulo (PIR, ciclo de evaluación,
+    formulario público): rellena los textos que faltan en cada idioma de destino a partir del idioma en que se
+    escribieron (`origen`, el de la empresa). No guarda nada: el constructor común la enseña y la persona la
+    guarda por la ruta de su módulo, con su capacidad y su auditoría.
+
+    Mismas fuentes que `traducir`: el catálogo local (solo cuando el origen es el castellano, que es su idioma de
+    partida) y, si se pide, el servicio de traducción de la empresa (canal `editor`, con su glosario, caché, tope
+    de gasto y registro de uso; si está apagado, nada sale). Queda en la auditoría encadenada con la huella del
+    contenido, nunca el texto. Devuelve `{definicion, informe}`.
+    """
+    import copy
+    import hashlib
+    import json
+    from app.services.audit import audit_log
+    from app.services.certificaciones import traduccion as catalogo
+    if not isinstance(datos, dict) or not isinstance(datos.get("secciones"), list):
+        raise error(422, "frm_contenido_no_valido", motivo="contenido", donde="")
+    origen = (origen or ORIGEN)[:5]
+    org = org if org is not None else getattr(usuario, "organization_id", None)
+    copia = copy.deepcopy(datos)
+    huecos = _huecos_de_definicion(copia)
+    idiomas = [i for i in (destinos or esquema.IDIOMAS) if isinstance(i, str) and i != origen]
+    if len(idiomas) > esquema.LIMITES["idiomas"]:
+        raise error(422, "frm_contenido_no_valido", motivo="idiomas", donde="")
+    informe: dict = {"idiomas": {}, "servicio": None, "origen": origen}
+    for idioma in idiomas:
+        cuenta = {"catalogo": 0, "servicio": 0, "pendientes": 0}
+        pendientes: list[tuple] = []
+        for obj, campo in huecos:
+            textos = obj.get(campo) if isinstance(obj.get(campo), dict) else {}
+            fuente = textos.get(origen)
+            if not fuente or (textos.get(idioma) and not sobrescribir):
+                continue
+            local = catalogo.texto(fuente, idioma) if origen == ORIGEN else None
+            if local and local != fuente:
+                obj[campo] = {**textos, idioma: local}
+                cuenta["catalogo"] += 1
+            else:
+                pendientes.append((obj, campo))
+        if pendientes and usar_servicio:
+            from app.services.traduccion.servicio import TRADUCIDO, traducir as traducir_servicio
+            fuentes = [obj[campo][origen] for obj, campo in pendientes]
+            resultados = traducir_servicio(db, org, fuentes, idioma, canal=CANAL, origen=origen,
+                                           user_id=getattr(usuario, "id", None))
+            quedan = []
+            for (obj, campo), r in zip(pendientes, resultados, strict=False):
+                if r.estado == TRADUCIDO and r.texto:
+                    obj[campo] = {**(obj.get(campo) or {}), idioma: r.texto}
+                    cuenta["servicio"] += 1
+                else:
+                    quedan.append((obj, campo))
+                    informe["servicio"] = r.motivo or r.estado
+            pendientes = quedan
+        cuenta["pendientes"] = len(pendientes)
+        informe["idiomas"][idioma] = cuenta
+    huella = hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+    audit_log(db, usuario, "TRANSLATE", que, ident, None,
+              metadata={"idiomas": informe["idiomas"], "origen": origen, "servicio": bool(usar_servicio),
+                        "huella": huella, "propuesta": True})
+    db.commit()
+    return {"definicion": copia, "informe": informe}

@@ -1018,6 +1018,122 @@ contecflow: `SBadge`, `PBadge`, `PRIORITY_LABEL` y `etiquetaSd(grupo, valor)`
 de `pages/service-desk/sdUtils.tsx`. En una solución nueva: un mapa por
 dominio, una sola copia, y una prueba que falle si se pinta el código.
 
+---
+
+### Nunca ids a la vista (regla permanente, 30-11-2026)
+
+**Ningún identificador llega a una persona.** Nada de lo que se lee —pantallas,
+tablas, títulos y migas, avisos y toasts, correos y notificaciones, mensajes de
+error, exportaciones (CSV/Excel/PDF/PPTX), nombres de fichero de descarga,
+registros de auditoría visibles, respuestas de la IA— muestra un UUID, un id
+interno, un campo `*_id` ni el nombre técnico de una tabla, vista, columna o
+clave. Se muestra siempre **código y nombre** («PRJ-0001 · Rediseño web»,
+«TCK-00042 · No arranca el portátil»), el **nombre de la persona** («Ana
+Torres») o, si quien mira no puede ver ese nombre, un **seudónimo**. Si el
+registro no tiene ni código ni nombre (borrado, de otra empresa), un respaldo
+traducido («Proyecto no disponible»), **nunca** el id ni sus 8 primeros
+caracteres.
+
+- **Dónde nace.** El servidor devuelve la etiqueta junto al id, como campo
+  nuevo (`project_label`, `entity_label`, `task_code`, `actor_name`,
+  `subject_label`…), sin quitar el id: `app/services/etiquetas_legibles.py`
+  (`etiqueta`, `etiquetas` en bloque, `anotar`, `nombre_de_fichero`), siempre
+  filtrado por empresa. Los textos de error y de aviso llevan el nombre o el
+  código, nunca `{id}` (`scripts/codemods/errores_con_codigo/*.json` +
+  `--sincronizar`).
+- **En la pantalla.** `src/lib/legible.ts`: `codigoYNombre`, `legibleO`
+  (respaldo `legible.*`), `etiquetaDeTipo` y `etiquetaDeAccion` (tipos y verbos
+  de auditoría traducidos: «Mensaje · borrado», nunca `message.deleted`),
+  `nombreDeFichero` (descargas con nombre legible). Diccionario `legible` en
+  es/en/zh.
+- **Dónde sí puede ir un id.** URLs, `key`, `value` de un `<option>`,
+  `data-*`, enlaces y atributos internos; nunca en texto, `title` ni
+  `aria-label` (también se lee y se oye).
+- **Identificadores externos** que la persona necesita tal cual sí se pintan:
+  credenciales OAuth/SAML que hay que copiar, CVE, códigos de norma GRC,
+  números de teléfono, n.º de credencial, el contacto de un canal externo.
+- **GRC.** La etiqueta respeta lo que la persona puede ver: el portal de
+  clientes solo recibe la de su proyecto (no la de la CR, la propuesta ni las
+  acciones internas de la demanda); tras una supresión RGPD el sujeto queda
+  como «Persona no disponible», nunca su seudónimo técnico.
+- **IA.** Toda llamada de cara a la persona lleva la prohibición de citar ids
+  y la orden de nombrar por código y nombre
+  (`app/services/ai_provider_service/sin_identificadores.py`, la añaden
+  `call_ai` y los turnos del agente). El motor analítico, además, limpia su
+  salida (docs/MOTOR_ANALITICO.md §18).
+- **Vigilantes.** `frontend/src/__tests__/sinIdsALaVista.test.ts` (recorre
+  `src/`: `id.slice(0, 8)`, `>{x.id}`, `{nombre || x.algo_id}`, columnas
+  `*_id` sin `render`, `title`/`aria-label` con id, `#${x.id}`, props de texto
+  con respaldo de id, y huecos `{id}` en los diccionarios de la app y del
+  portal) y `tests/test_sin_ids_a_la_vista.py` (códigos de error, textos de
+  salida, UUID recortados en el servidor, la regla de la IA, las etiquetas).
+  Cupo medido: 0. Un falso positivo revisado se marca en la línea con
+  `// sin-ids-ok: motivo`.
+- **Enumeraciones traducidas (30-11-2026).** Un código de enumeración
+  (estado, prioridad, severidad, tipo de recurso, acción, canal, origen,
+  intención) tampoco se pinta en crudo («in_review», «UPDATE»,
+  «approval_request»): `etiquetaDeCodigo(t, catálogo, código)` de
+  `src/lib/legible.ts` busca `<catálogo>.<código>` (`estado`, `rol_usuario`,
+  `legible.tipo`, `legible.accion`, `legible.severidad`, `legible.origen` o el
+  del módulo) y, si falta, lo **humaniza** («In review»), nunca el código.
+  `etiquetaDeTipo`/`etiquetaDeAccion` para tipos y verbos de auditoría. Las
+  marcas comerciales se pintan con su nombre («Google Calendar»). Vigilante:
+  `frontend/src/__tests__/sinEnumeracionesEnCrudo.test.ts` (`{x.status}`,
+  `{x.priority}`, `{x.resource_type}`… como texto de un elemento y columnas de
+  `Tabla` con esas claves sin `render`); excepción revisada con
+  `{/* sin-enum-ok: motivo */}` en la línea (frases que el servidor ya traduce,
+  nombres de Jira o Azure tal cual, referencia de una norma).
+- **Elegir a una persona** nunca es escribir su id: selector del kit
+  (`UserSelect`, directorio de la propia empresa, solo personas activas) y, si
+  la persona no tiene cuenta (RGPD), su correo. El rol del selector sale
+  traducido (`rol_usuario`).
+- **Exportaciones**: cabeceras del catálogo de textos de salida en el idioma
+  de quien exporta (inventario y hallazgos de software) y nombre de fichero
+  con el título legible (`nombre_de_fichero`: métrica, informe y panel de BI
+  del motor analítico), nunca la clave interna.
+
+### 10.2 Textos que devuelve el servidor (regla permanente, 30-11-2026)
+
+**Regla.** Todo texto que el servidor devuelve a una persona (mensajes de
+respuesta, motivos, avisos del validador, recomendaciones, avisos de la campana,
+correos, SMS, PDF, Excel/CSV, respuestas de IA de respaldo sin modelo y
+narrativas) sale **en su idioma** de un catálogo, nunca como frase fija en
+castellano:
+
+- **Catálogo de textos de salida**: `app/services/textos_de_salida.py` y sus
+  bloques (`textos_de_salida_*.py`; el de las respuestas es
+  `textos_de_salida_respuestas.py`). Cada clave en es/en/zh; lo que lee un
+  cliente del portal, además fr/de/it/pt/pl. Mismos `{datos}` en todos los
+  idiomas y nunca un identificador interno en el texto.
+- **Errores**: código estable de `app/core/codigos_de_error.py` (`error`,
+  `error_http`, `ErrorConCodigo`) con su `err_srv.<código>` en la interfaz; el
+  `detail` es el texto heredado para clientes antiguos de la API.
+
+**Qué idioma.**
+
+| Situación | Cómo | Idioma |
+|---|---|---|
+| Respuesta a quien hace la petición | `texto(clave, **datos)` | El de la petición: `X-Idioma` (lo manda la aplicación y el portal en cada llamada) → `Accept-Language` → respaldo |
+| Aviso, correo o SMS a OTRA persona | `texto_para(db, clave, user_id=..., **datos)` | El suyo (preferencia → empresa → respaldo) |
+| Dato que queda guardado para la empresa (notas del reloj de aprobaciones, motivos de ALM, comentarios automáticos de un ticket) | `texto_para(db, clave, org_id=..., **datos)` | El de la empresa |
+| Tabla código → etiqueta (estados, tipos, prioridades) | `rotulo(prefijo, código)` | El de la petición; un código fuera del catálogo sale tal cual |
+
+El idioma de la petición lo publica `IdiomaDeLaPeticionMiddleware`
+(`app/core/idioma_de_la_peticion.py`, ASGI puro, también en WebSocket) y
+`texto(clave)` sin idioma lo usa. **Nunca** se llama a `texto()` al cargar un
+módulo (en una tabla de nivel de módulo): se resolvería sin petición, siempre
+en castellano; la tabla guarda solo códigos/colores y una función la traduce al
+servirla (`catalogo_de_widgets`, `pasos_de_onboarding`, `catalogo_de_nodos`).
+
+**Vigilante** (cupo 0): `tests/test_textos_de_salida_sin_frases_fijas.py` lee
+`app/` con `ast` y falla si aparece una frase castellana (acentos, palabras
+gramaticales o vocabulario típico de mensajes) en `detail=`/`message`/`motivo`/
+`reason`/`title`/`label`/`error`... (argumento o clave), en `HTTPException`,
+`notify_user(...)`/`avisar(...)` o en las listas de mensajes (`errores`,
+`issues`, `warnings`, `dependencies`...). Lo que de verdad no llega a nadie
+(prompts del modelo, logs, catálogos YAML del repositorio, avisos con código que
+traduce la interfaz) va en su lista de excepciones con el motivo.
+
 ## 11. Iconos e imagen
 
 - **Iconos:** `lucide-react`. El icono decorativo lleva `aria-hidden`.

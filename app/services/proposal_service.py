@@ -23,12 +23,9 @@ from app.core.codigos_de_error import error
 
 # ── Template variable map ──────────────────────────────────────────────────────
 
-CONTRACT_TYPE_LABELS = {
-    "fixed_price":   "Precio fijo",
-    "time_material": "Tiempo y materiales",
-    "retainer":      "Retainer mensual",
-    "hourly_bag":    "Bolsa de horas",
-}
+# 01-12-2026 (cierre del 12d): la misma tabla que `contract_service` (estaba copiada, con un texto distinto),
+# del catálogo (`etiqueta.contrato_tipo.*`) en el idioma de quien genera la propuesta.
+from app.services.contract_service import CONTRACT_TYPE_LABELS  # noqa: E402,F401
 
 # ASC 606 method mapping for RevenueContract creation on convert
 CONTRACT_TYPE_TO_ASC_METHOD = {

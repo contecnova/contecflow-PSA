@@ -182,6 +182,7 @@ DEFAULT_MATRIX = {
 # (`grc_sod`), que las siembra al crear la empresa y, en las que ya existían,
 # la primera vez que se comprueba una autoaprobación. Se reexportan aquí.
 from app.services.grc_sod import DEFAULT_SOD_RULES  # noqa: E402
+from app.services.textos_de_salida import texto
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -312,7 +313,7 @@ def seed_permissions(
     grc_svc.reset_permission_matrix(db, DEFAULT_MATRIX, _org(current_user))
     _log_grc(db, current_user.id, "permission_matrix_reset", severity="critical")
     grc_svc.commit_db(db)
-    return APIResponse.ok(data={"ok": True, "message": "Matriz de permisos restaurada a valores por defecto"})
+    return APIResponse.ok(data={"ok": True, "message": texto("grc.matriz_restaurada")})
 
 
 # ── SoD Rules ─────────────────────────────────────────────────────────────────

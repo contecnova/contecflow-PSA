@@ -4,7 +4,9 @@ Un recurso (licencia o activo) pasa a un titular —persona, proyecto,
 departamento, cliente o dispositivo— durante un intervalo, con motivo, quién lo
 hizo y, si la empresa tiene un flujo para `alm_assignment`, con aprobación del
 motor común (`approval_engine.fuentes`). Nada se borra: una asignación se
-cierra (``ended``) y cada paso queda en `ALMEvento`, inmutable.
+cierra (``ended``) y cada paso queda, inmutable, en la auditoría común
+encadenada (entrada `alm.event`, `app.services.alm_historial`; hasta la
+migración 256, la tabla `alm_eventos`).
 
 Modelo: `app.models.alm.ALMAsignacion` (ver la cabecera de `app/models/alm.py`).
 
@@ -38,7 +40,6 @@ interfaz lo traduce (`alm.err_<código>`).
 """
 from __future__ import annotations
 
-import json
 import logging
 from datetime import date, datetime
 from typing import Iterable, Optional
@@ -49,7 +50,7 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.alm import (
-    COLUMNA_DE_TITULAR, TIPOS_DE_TITULAR, ALMAsignacion, ALMAsset, ALMEvento, ALMLicense,
+    COLUMNA_DE_TITULAR, TIPOS_DE_TITULAR, ALMAsignacion, ALMAsset, ALMLicense,
     ALMPicoConcurrencia, LicenseMetric,
 )
 
@@ -58,7 +59,8 @@ logger = logging.getLogger(__name__)
 #: Tipo de la solicitud en el motor de aprobaciones.
 TIPO_DE_APROBACION = "alm_assignment"
 
-#: Códigos de paso del historial (`ALMEvento.event`). La interfaz los traduce.
+#: Códigos de paso del historial (`action` de las entradas `alm.event`; antes `alm_eventos.event`).
+#: La interfaz los traduce.
 EVENTOS = (
     "requested", "assigned", "approved", "rejected", "cancelled", "revoked", "released", "returned",
     "expired", "lent", "transferred", "received", "repair_sent", "repair_done", "retired", "disposed",
@@ -149,24 +151,39 @@ def registrar_evento(db: Session, *, evento: str, resource_type: str, license_id
                      asset_id: Optional[str] = None, contract_id: Optional[str] = None,
                      asignacion: Optional[ALMAsignacion] = None, actor_id: Optional[str] = None,
                      motivo: Optional[str] = None, datos: Optional[dict] = None,
-                     holder_type: Optional[str] = None, holder_id: Optional[str] = None) -> ALMEvento:
-    """Una fila del historial inmutable. No confirma."""
+                     holder_type: Optional[str] = None, holder_id: Optional[str] = None):
+    """Un paso del historial inmutable de ALM. No confirma.
+
+    Migración 256: el paso es una entrada `alm.event` de la auditoría común encadenada
+    (`alm_historial`); antes una fila de `alm_eventos`.
+    """
+    from app.services.alm_historial import anotar_evento
     if asignacion is not None:
         holder_type = holder_type or asignacion.holder_type
         holder_id = holder_id or asignacion.holder_id
         license_id = license_id or asignacion.license_id
         asset_id = asset_id or asignacion.asset_id
-    ev = ALMEvento(
-        resource_type=resource_type, license_id=license_id, asset_id=asset_id, contract_id=contract_id,
-        assignment_id=asignacion.id if asignacion is not None else None, event=evento,
+    org = getattr(asignacion, "organization_id", None) if asignacion is not None else None
+    if org is None:
+        from app.models.alm import ALMContract
+        for modelo, ident in ((ALMLicense, license_id), (ALMAsset, asset_id), (ALMContract, contract_id)):
+            if ident:
+                with db.no_autoflush:
+                    fila = db.get(modelo, ident)
+                org = getattr(fila, "organization_id", None)
+                if org:
+                    break
+    if org is None:
+        org = (getattr(db, "info", None) or {}).get("organization_id")
+    return anotar_evento(
+        db, organization_id=org, evento=evento, resource_type=resource_type, license_id=license_id,
+        asset_id=asset_id, contract_id=contract_id,
+        assignment_id=asignacion.id if asignacion is not None else None,
         holder_type=holder_type, holder_id=holder_id,
-        holder_name=(nombre_de_titular(db, holder_type, holder_id) or None),
-        actor_id=actor_id, reason=motivo, data=json.dumps(datos, default=str) if datos else None,
+        # RGPD: el nombre de una persona no entra en la cadena (no se podría suprimir); se pinta al leer.
+        holder_name=(None if holder_type == "user" else (nombre_de_titular(db, holder_type, holder_id) or None)),
+        actor_id=actor_id, motivo=motivo, datos=datos or None,
     )
-    if asignacion is not None and asignacion.organization_id:
-        ev.organization_id = asignacion.organization_id
-    db.add(ev)
-    return ev
 
 
 def _licencia(db: Session, license_id: str) -> ALMLicense:
@@ -720,32 +737,12 @@ def listar(db: Session, *, license_id=None, asset_id=None, holder_type=None, hol
 
 def historial(db: Session, *, license_id=None, asset_id=None, contract_id=None, holder_type=None,
               holder_id=None, pagina=None):
-    """Quién tuvo qué, cuándo y por qué: los eventos, del más reciente al más antiguo."""
-    from app.core.paginacion import paginar
-    q = db.query(ALMEvento)
-    if license_id:
-        q = q.filter(ALMEvento.license_id == license_id)
-    if asset_id:
-        q = q.filter(ALMEvento.asset_id == asset_id)
-    if contract_id:
-        q = q.filter(ALMEvento.contract_id == contract_id)
-    if holder_type:
-        q = q.filter(ALMEvento.holder_type == holder_type)
-        if holder_id:
-            q = q.filter(ALMEvento.holder_id == holder_id)
-    q = q.order_by(ALMEvento.created_at.desc(), ALMEvento.id.desc())
+    """Quién tuvo qué, cuándo y por qué: los eventos, del más reciente al más antiguo.
 
-    def fila(e: ALMEvento) -> dict:
-        try:
-            datos = json.loads(e.data) if e.data else None
-        except ValueError:
-            datos = None
-        return {"id": e.id, "event": e.event, "resource_type": e.resource_type, "license_id": e.license_id,
-                "asset_id": e.asset_id, "contract_id": e.contract_id, "assignment_id": e.assignment_id,
-                "holder_type": e.holder_type, "holder_id": e.holder_id, "holder_name": e.holder_name,
-                "actor_id": e.actor_id, "actor_name": e.actor.full_name if e.actor else None,
-                "reason": e.reason, "data": datos, "created_at": e.created_at.isoformat() if e.created_at else None}
-    return paginar(q, pagina, "alm.history").mapear(fila)
+    Migración 256: leídos de la auditoría común encadenada, con la forma de siempre."""
+    from app.services.alm_historial import historial_de_eventos
+    return historial_de_eventos(db, license_id=license_id, asset_id=asset_id, contract_id=contract_id,
+                                holder_type=holder_type, holder_id=holder_id, pagina=pagina)
 
 
 # ── Barrido diario ────────────────────────────────────────────────────────────

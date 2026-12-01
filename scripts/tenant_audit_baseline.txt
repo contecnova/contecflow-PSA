@@ -2,12 +2,9 @@ app/services/abac.py:user_obj = db.query(User).filter(User.id == user_id).first(
 app/services/abac_recursos.py:fila = db.query(modelo).filter(modelo.id == resource_id).first()
 app/services/absence_service.py:bal = db.query(UserVacationBalance).filter(
 app/services/absence_service.py:db.query(Absence)
-app/services/absence_service.py:db.query(Absence)
-app/services/absence_service.py:db.query(Absence)
 app/services/absence_service.py:pending = db.query(func.sum(Absence.working_days)).filter(
 app/services/absence_service.py:q = db.query(Absence).filter(
 app/services/absence_service.py:q = db.query(Absence).options(joinedload(Absence.user), joinedload(Absence.approver)).filter(Absence.is_active == True)
-app/services/absence_service.py:return db.query(Absence).filter(
 app/services/absence_service.py:return db.query(Absence).filter(
 app/services/absence_service.py:return db.query(Absence).filter(Absence.id == absence_id, Absence.is_active == True).first()
 app/services/absence_service.py:return db.query(Holiday).all()
@@ -28,7 +25,6 @@ app/services/activity_service/actividad.py:db.query(Notification)
 app/services/activity_service/actividad.py:db.query(User).filter(
 app/services/activity_service/actividad.py:m = db.query(Mention).filter(
 app/services/activity_service/actividad.py:q = db.query(ActivityEvent).filter(
-app/services/activity_service/actividad.py:q = db.query(ActivityEvent).filter(
 app/services/activity_service/actividad.py:q = db.query(Mention).filter(Mention.mentioned_user == current_user.id)
 app/services/activity_service/actividad.py:task_ids = [t.id for t in db.query(Task.id).filter(Task.project_id == project_id).all()]
 app/services/activity_service/planificacion.py:active_opps = db.query(Opportunity).filter(
@@ -39,11 +35,9 @@ app/services/activity_service/planificacion.py:lines = db.query(ResourceDemandFo
 app/services/activity_service/planificacion.py:opp = db.query(Opportunity).filter(Opportunity.id == payload.opportunity_id).first()
 app/services/activity_service/planificacion.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/activity_service/planificacion.py:tasks = db.query(Task).filter(
-app/services/activity_service/planificacion.py:tasks = db.query(Task).filter(
 app/services/activity_service/proveedores.py:db.query(VendorScore, ALMVendor)
 app/services/activity_service/proveedores.py:db.query(VendorScore.vendor_id, func.max(VendorScore.evaluated_at).label("last_eval"))
 app/services/activity_service/proveedores.py:scores = db.query(VendorScore).filter(
-app/services/activity_service/proveedores.py:vendor = db.query(ALMVendor).filter(ALMVendor.id == vendor_id).first()
 app/services/activity_service/proveedores.py:vendor = db.query(ALMVendor).filter(ALMVendor.id == vendor_id).first()
 app/services/activity_service/salud.py:actual_cost_q = db.query(func.sum(Imputation.hours)).filter(
 app/services/activity_service/salud.py:budget = db.query(Budget).filter(Budget.project_id == project_id).first()
@@ -51,13 +45,10 @@ app/services/activity_service/salud.py:history = db.query(ProjectHealthSnapshot)
 app/services/activity_service/salud.py:latest_nps = db.query(ClientHealthSnapshot).filter(
 app/services/activity_service/salud.py:open_risks = db.query(func.count(Task.id)).filter(
 app/services/activity_service/salud.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/activity_service/salud.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/activity_service/salud.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/activity_service/salud.py:project_obj = db.query(Project).filter(Project.id == project_id).first()
 app/services/activity_service/salud.py:projects = db.query(Project).filter(
 app/services/activity_service/tareas_recurrentes.py:activas = db.query(RecurringTask).filter(
 app/services/activity_service/tareas_recurrentes.py:q = db.query(RecurringTask)
-app/services/activity_service/tareas_recurrentes.py:rt = db.query(RecurringTask).filter(RecurringTask.id == rt_id).first()
 app/services/activity_service/tareas_recurrentes.py:rt = db.query(RecurringTask).filter(RecurringTask.id == rt_id).first()
 app/services/adhoc_analytics_service.py:q = aplicar(db.query(anio.label("y"), mes.label("m"), agg.label("v")))
 app/services/adhoc_analytics_service.py:q = aplicar(db.query(columna.label("k"), agg.label("v")))
@@ -68,14 +59,11 @@ app/services/adhoc_analytics_service.py:total = aplicar(db.query(agg)).scalar() 
 app/services/advanced_config_service/numeracion_y_campos.py:db.query(CustomFieldValue)
 app/services/advanced_config_service/numeracion_y_campos.py:existing = db.query(CustomFieldValue).filter(
 app/services/advanced_config_service/numeracion_y_campos.py:f = db.query(CustomField).filter(CustomField.id == field_id).first()
-app/services/advanced_config_service/numeracion_y_campos.py:f = db.query(CustomField).filter(CustomField.id == field_id).first()
 app/services/advanced_config_service/numeracion_y_campos.py:field = db.query(CustomField).filter(
 app/services/advanced_config_service/numeracion_y_campos.py:if db.query(CustomField).filter(
 app/services/advanced_config_service/numeracion_y_campos.py:q = db.query(CustomField).filter(CustomField.is_active == True)
 app/services/advanced_config_service/numeracion_y_campos.py:s = db.query(NumberingSequence).filter(NumberingSequence.entity == entity).first()
-app/services/advanced_config_service/numeracion_y_campos.py:s = db.query(NumberingSequence).filter(NumberingSequence.entity == entity).first()
 app/services/advanced_config_service/numeracion_y_campos.py:seqs = db.query(NumberingSequence).order_by(NumberingSequence.entity).all()
-app/services/advanced_config_service/plantillas.py:db.query(ProjectTemplate)
 app/services/advanced_config_service/plantillas.py:db.query(ProjectTemplate)
 app/services/advanced_config_service/plantillas.py:deliverables = db.query(TemplateDeliverable).filter(
 app/services/advanced_config_service/plantillas.py:documents = db.query(TemplateDocument).filter(
@@ -94,23 +82,17 @@ app/services/advanced_config_service/roles_y_tipos.py:db.query(CustomRole)
 app/services/advanced_config_service/roles_y_tipos.py:db.query(TaskType)
 app/services/advanced_config_service/roles_y_tipos.py:if db.query(TaskType).filter(TaskType.value == data["value"]).first():
 app/services/advanced_config_service/roles_y_tipos.py:r = db.query(CustomRole).filter(CustomRole.id == role_id).first()
-app/services/advanced_config_service/roles_y_tipos.py:r = db.query(CustomRole).filter(CustomRole.id == role_id).first()
-app/services/advanced_config_service/roles_y_tipos.py:t = db.query(TaskType).filter(TaskType.id == type_id).first()
 app/services/advanced_config_service/roles_y_tipos.py:t = db.query(TaskType).filter(TaskType.id == type_id).first()
 app/services/advanced_config_service/semillas.py:if db.query(AlertConfig).count() > 0:
 app/services/advanced_config_service/semillas.py:if db.query(NumberingSequence).count() > 0:
 app/services/advanced_config_service/semillas.py:if db.query(TaskType).count() > 0:
 app/services/advanced_config_service/tarifas_y_vacaciones.py:bal = db.query(UserVacationBalance).filter(
-app/services/advanced_config_service/tarifas_y_vacaciones.py:bal = db.query(UserVacationBalance).filter(
 app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(RateTable)
 app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(RateTable).filter(RateTable.is_default == True).update({"is_default": False})
 app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(VacationPolicy).filter(VacationPolicy.is_default == True).update({"is_default": False})
 app/services/advanced_config_service/tarifas_y_vacaciones.py:e = db.query(RateEntry).filter(
-app/services/advanced_config_service/tarifas_y_vacaciones.py:e = db.query(RateEntry).filter(
-app/services/advanced_config_service/tarifas_y_vacaciones.py:o = db.query(Office).filter(Office.id == office_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:o = db.query(Office).filter(Office.id == office_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:offices = db.query(Office).filter(Office.is_active == True).order_by(Office.name).all()
-app/services/advanced_config_service/tarifas_y_vacaciones.py:p = db.query(VacationPolicy).filter(VacationPolicy.id == policy_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:p = db.query(VacationPolicy).filter(VacationPolicy.id == policy_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:pending = db.query(func.sum(Absence.working_days)).filter(
 app/services/advanced_config_service/tarifas_y_vacaciones.py:policies = db.query(VacationPolicy).filter(VacationPolicy.is_active == True).all()
@@ -148,32 +130,21 @@ app/services/ai_chat/context_service.py:task_user_map = {u.id: u.full_name for u
 app/services/ai_chat/context_service.py:ts_user_map = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(ts_user_ids)).all()} if ts_user_ids else {}
 app/services/ai_chat/context_service.py:us_rows = db.query(UserSkill).join(Skill, UserSkill.skill_id == Skill.id).filter(
 app/services/ai_chat/conversation_service.py:conv = db.query(AIConversation).filter(
-app/services/ai_chat/conversation_service.py:conv = db.query(AIConversation).filter(
-app/services/ai_chat/conversation_service.py:conv = db.query(AIConversation).filter(
 app/services/ai_chat/conversation_service.py:conv = db.query(AIConversation).options(joinedload(AIConversation.messages)).filter(
 app/services/ai_chat/conversation_service.py:convs = db.query(AIConversation).filter(
 app/services/ai_chat/conversation_service.py:updated = db.query(AIConversation).filter(
 app/services/ai_chat/core_service.py:fila = db.query(modelo).filter(modelo.id == context_id).first() if modelo else None
 app/services/ai_chat/core_service.py:history = db.query(AIMessage).filter(
 app/services/ai_chat/prompt_service.py:db.query(AIPromptTemplate).filter(
-app/services/ai_chat/prompt_service.py:db.query(AIPromptTemplate).filter(
 app/services/ai_chat/prompt_service.py:max_version = db.query(func.max(AIPromptTemplate.version)).filter(
 app/services/ai_chat/prompt_service.py:q = db.query(AIPromptTemplate)
 app/services/ai_chat/prompt_service.py:tpl = db.query(AIPromptTemplate).filter(
-app/services/ai_chat/prompt_service.py:tpl = db.query(AIPromptTemplate).filter(AIPromptTemplate.id == prompt_id).first()
-app/services/ai_chat/prompt_service.py:tpl = db.query(AIPromptTemplate).filter(AIPromptTemplate.id == prompt_id).first()
 app/services/ai_chat/prompt_service.py:tpl = db.query(AIPromptTemplate).filter(AIPromptTemplate.id == prompt_id).first()
 app/services/ai_chat/rate_limit_service.py:count = db.query(func.count(AIActionLog.id)).filter(
 app/services/ai_chat/tool_execution/crm.py:projects = db.query(Project).filter(Project.client_id == c.id).all()
 app/services/ai_chat/tool_execution/crm.py:q = db.query(Client)
 app/services/ai_chat/tool_execution/crm.py:q = db.query(Opportunity)
 app/services/ai_chat/tool_execution/delivery.py:p = db.query(Project).filter(
-app/services/ai_chat/tool_execution/delivery.py:p = db.query(Project).filter(
-app/services/ai_chat/tool_execution/delivery.py:p = db.query(Project).filter(
-app/services/ai_chat/tool_execution/delivery.py:p = db.query(Project).filter(
-app/services/ai_chat/tool_execution/delivery.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
-app/services/ai_chat/tool_execution/delivery.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
-app/services/ai_chat/tool_execution/delivery.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/delivery.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/delivery.py:q = db.query(ChangeRequest)
 app/services/ai_chat/tool_execution/delivery.py:q = db.query(Contract)
@@ -183,7 +154,6 @@ app/services/ai_chat/tool_execution/delivery.py:q = db.query(Sprint)
 app/services/ai_chat/tool_execution/finance.py:cost = db.query(func.sum(Imputation.cost_amount)).filter(Imputation.project_id == p.id).scalar() or 0
 app/services/ai_chat/tool_execution/finance.py:hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
 app/services/ai_chat/tool_execution/finance.py:invoiced = db.query(func.sum(Invoice.total)).filter(
-app/services/ai_chat/tool_execution/finance.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/finance.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/finance.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/finance.py:projects = db.query(Project).filter(
@@ -195,7 +165,6 @@ app/services/ai_chat/tool_execution/okrs.py:krs = db.query(KeyResult).filter(Key
 app/services/ai_chat/tool_execution/okrs.py:q = db.query(Objective)
 app/services/ai_chat/tool_execution/projects.py:db.query(Imputation.project_id, func.sum(Imputation.hours))
 app/services/ai_chat/tool_execution/projects.py:hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
-app/services/ai_chat/tool_execution/projects.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/projects.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/projects.py:projects = db.query(Project).filter(
 app/services/ai_chat/tool_execution/projects.py:projects = db.query(Project).filter(Project.status.in_(["active","planning"])).limit(30).all()
@@ -217,17 +186,11 @@ app/services/ai_chat/tool_execution/resources.py:q = db.query(User)
 app/services/ai_chat/tool_execution/resources.py:q = db.query(UserSkill).join(Skill, UserSkill.skill_id == Skill.id)
 app/services/ai_chat/tool_execution/resources.py:skill_map = {s.id: s for s in db.query(Skill).filter(Skill.id.in_(skill_ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:u = db.query(User).filter(User.full_name.ilike(f"%{tool_input['user_name']}%")).first()
-app/services/ai_chat/tool_execution/resources.py:u = db.query(User).filter(User.full_name.ilike(f"%{tool_input['user_name']}%")).first()
-app/services/ai_chat/tool_execution/resources.py:u = db.query(User).filter(User.full_name.ilike(f"%{tool_input['user_name']}%")).first()
-app/services/ai_chat/tool_execution/resources.py:u = db.query(User).filter(User.full_name.ilike(f"%{tool_input['user_name']}%")).first()
-app/services/ai_chat/tool_execution/resources.py:umap = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(user_ids)).all()}
-app/services/ai_chat/tool_execution/resources.py:umap = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(user_ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:umap = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(user_ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:user_map = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(user_ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:users = db.query(User).filter(User.is_active == True).limit(30).all()
 app/services/ai_chat/tool_execution/resources.py:usuario = db.query(User).filter(User.full_name.ilike(f"%{nombre}%")).first()
 app/services/ai_chat/tool_execution/risks.py:count = db.query(func.count(Risk.id)).filter(Risk.project_id == p.id).scalar() or 0
-app/services/ai_chat/tool_execution/risks.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/risks.py:p = db.query(Project).filter(
 app/services/ai_chat/tool_execution/risks.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/risks.py:q = db.query(Risk).filter(Risk.project_id == p.id)
@@ -236,8 +199,6 @@ app/services/ai_chat/tool_execution/system.py:clients = db.query(Client).filter(
 app/services/ai_chat/tool_execution/system.py:invoices = db.query(Invoice).filter(
 app/services/ai_chat/tool_execution/system.py:opps = db.query(Opportunity).filter(
 app/services/ai_chat/tool_execution/system.py:p = db.query(Project).filter(
-app/services/ai_chat/tool_execution/system.py:pmap = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
-app/services/ai_chat/tool_execution/system.py:pmap = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/system.py:pmap = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/system.py:proj_map = {p.id: p for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/system.py:projects = db.query(Project).filter(
@@ -272,7 +233,6 @@ app/services/ai_modules/client_portal.py:history = db.query(AIClientChatMessage)
 app/services/ai_modules/client_portal.py:msgs = db.query(AIClientChatMessage).filter(
 app/services/ai_modules/client_portal.py:projects = db.query(Project).filter(Project.id.in_(ids)).limit(5).all() if ids else []
 app/services/ai_modules/client_portal.py:session = db.query(AIClientChatSession).filter(
-app/services/ai_modules/client_portal.py:session = db.query(AIClientChatSession).filter(
 app/services/ai_modules/client_portal.py:tasks = db.query(Task).filter(Task.project_id == p.id).all()
 app/services/ai_modules/kb.py:article = db.query(KBArticle).filter(KBArticle.id == article_id, KBArticle.is_ai_generated.is_(True)).first()
 app/services/ai_modules/kb.py:por_id = {a.id: a for a in db.query(KBArticle).filter(KBArticle.id.in_([e["id"] for e in encontrados] or [""]))}
@@ -281,8 +241,6 @@ app/services/ai_modules/kb.py:ticket = db.query(Ticket).filter(Ticket.id == tick
 app/services/ai_modules/meetings.py:m = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(
 app/services/ai_modules/meetings.py:meeting = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(
 app/services/ai_modules/meetings.py:q = db.query(AIMeeting).options(joinedload(AIMeeting.actions))
-app/services/ai_modules/oracle.py:existing = db.query(AIPrediction).filter(
-app/services/ai_modules/oracle.py:existing = db.query(AIPrediction).filter(
 app/services/ai_modules/oracle.py:existing = db.query(AIPrediction).filter(
 app/services/ai_modules/oracle.py:h = db.query(func.sum(Imputation.hours)).filter(
 app/services/ai_modules/oracle.py:hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
@@ -305,7 +263,6 @@ app/services/ai_planning_service.py:existente = db.query(AITaskEstimate).filter(
 app/services/ai_planning_service.py:existente = db.query(AITicketTriage).filter(AITicketTriage.ticket_id == ticket_id).first()
 app/services/ai_planning_service.py:task = db.query(Task).filter(Task.id == task_id).first()
 app/services/ai_planning_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
-app/services/ai_planning_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/ai_planning_service.py:triage = db.query(AITicketTriage).filter(AITicketTriage.ticket_id == ticket_id).first()
 app/services/ai_provider_service/despacho.py:query = db.query(AIProvider).filter(
 app/services/ai_provider_service/gobernanza.py:return db.query(User).filter(User.id == user_id).first()
@@ -321,33 +278,20 @@ app/services/alert_service.py:q = db.query(Alert).filter(Alert.is_resolved == re
 app/services/alert_service.py:q = self.db.query(Alert).filter(
 app/services/alert_service.py:unidades.update({c.alert_type: c.threshold_unit for c in db.query(AlertConfig).all() if c.threshold_unit})
 app/services/alert_service.py:users = self.db.query(User).filter(
-app/services/alert_service.py:users = self.db.query(User).filter(
 app/services/alm_ciclo_de_vida.py:a = db.query(ALMAsset).filter(ALMAsset.id == activo_id, ALMAsset.is_active.is_(True)).first()
-app/services/alm_ciclo_de_vida.py:filas = (db.query(ALMAssetHistory).filter(ALMAssetHistory.asset_id == activo_id)
 app/services/alm_ciclo_de_vida.py:for a in db.query(ALMAsset).filter(ALMAsset.is_active.is_(True), ALMAsset.status != "retired"):
 app/services/alm_ciclo_de_vida.py:return (db.query(ALMAsset).filter(ALMAsset.ci_id == ci_id, ALMAsset.is_active.is_(True))
-app/services/alm_service.py:a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
-app/services/alm_service.py:a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
-app/services/alm_service.py:a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
 app/services/alm_service.py:a = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
 app/services/alm_service.py:a = db.query(ALMLicenseAssignment).filter(
 app/services/alm_service.py:active_assets = db.query(func.count(ALMAsset.id)).filter(
 app/services/alm_service.py:active_assignments = db.query(func.count(ALMLicenseAssignment.id)).filter(
-app/services/alm_service.py:active_assignments = db.query(func.count(ALMLicenseAssignment.id)).filter(
-app/services/alm_service.py:active_contracts = db.query(func.count(ALMContract.id)).filter(
 app/services/alm_service.py:active_contracts = db.query(func.count(ALMContract.id)).filter(
 app/services/alm_service.py:active_installs = db.query(func.count(ALMSoftwareInstall.id)).filter(
-app/services/alm_service.py:active_installs = db.query(func.count(ALMSoftwareInstall.id)).filter(
-app/services/alm_service.py:active_licenses = db.query(func.count(ALMLicense.id)).filter(
-app/services/alm_service.py:active_licenses = db.query(func.count(ALMLicense.id)).filter(
 app/services/alm_service.py:active_licenses = db.query(func.count(ALMLicense.id)).filter(
 app/services/alm_service.py:annual_cost = db.query(func.sum(ALMLicense.annual_cost)).scalar() or 0
 app/services/alm_service.py:asset = db.query(ALMAsset).filter(ALMAsset.id == aid, ALMAsset.is_active == True).first()
 app/services/alm_service.py:assets_in_use = db.query(ALMAsset).filter(ALMAsset.status == "in_use", ALMAsset.is_active == True).count()
 app/services/alm_service.py:c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
-app/services/alm_service.py:c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
-app/services/alm_service.py:c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
-app/services/alm_service.py:c = db.query(ALMCostCenter).filter(ALMCostCenter.id == cid, ALMCostCenter.is_active == True).first()
 app/services/alm_service.py:c = db.query(ALMCostCenter).filter(ALMCostCenter.id == cid, ALMCostCenter.is_active == True).first()
 app/services/alm_service.py:cl = db.query(Client).filter(Client.id == cl_link.client_id).first()
 app/services/alm_service.py:cl = db.query(Client).filter(Client.id == ll.client_id).first()
@@ -358,9 +302,6 @@ app/services/alm_service.py:expiring_soon = db.query(ALMContract).filter(
 app/services/alm_service.py:for c in db.query(ALMCostCenter).filter(ALMCostCenter.is_active == True).order_by(ALMCostCenter.code).all()
 app/services/alm_service.py:for lic in db.query(ALMLicense).filter(ALMLicense.is_compliance_req == True, ALMLicense.is_active == True).all():
 app/services/alm_service.py:inst = db.query(ALMSoftwareInstall).filter(
-app/services/alm_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.is_active == True).first()
-app/services/alm_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.is_active == True).first()
-app/services/alm_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.is_active == True).first()
 app/services/alm_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.is_active == True).first()
 app/services/alm_service.py:license_obj = db.query(ALMLicense).filter(ALMLicense.id == license_id, ALMLicense.is_active == True).first()
 app/services/alm_service.py:links = db.query(ClientContractLink).filter(ClientContractLink.contract_id == contract_id).all()
@@ -375,12 +316,9 @@ app/services/alm_service.py:total_licenses = db.query(ALMLicense).filter(ALMLice
 app/services/alm_service.py:total_vendors = db.query(ALMVendor).filter(ALMVendor.is_active == True).count()
 app/services/alm_service.py:upcoming = db.query(ALMContract).filter(
 app/services/alm_service.py:v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
-app/services/alm_service.py:v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
-app/services/alm_service.py:v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
 app/services/alm_service.py:warranty_expiring = db.query(ALMAsset).filter(
 app/services/analytics_service.py:db.query(Document)
 app/services/analytics_service.py:db.query(Imputation)
-app/services/analytics_service.py:db.query(ResourceUtilizationSnapshot)
 app/services/analytics_service.py:db.query(ResourceUtilizationSnapshot)
 app/services/analytics_service.py:horas_q = db.query(func.sum(Imputation.hours)).filter(
 app/services/analytics_service.py:q = db.query(Imputation)
@@ -396,14 +334,12 @@ app/services/approval_engine/_base.py:for ausente in db.query(User).filter(User.
 app/services/approval_engine/_base.py:for w in db.query(ApprovalWorkflow).options(joinedload(ApprovalWorkflow.steps)).filter(
 app/services/approval_engine/_base.py:for wf in db.query(ApprovalWorkflow).filter(ApprovalWorkflow.entity_type == entity_type,
 app/services/approval_engine/_base.py:grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
-app/services/approval_engine/_base.py:grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
 app/services/approval_engine/_base.py:return db.query(ApprovalWorkflow).filter(
 app/services/approval_engine/_base.py:solicitante = db.query(User).filter(User.id == requested_by).first()
 app/services/approval_engine/_base.py:solicitante = db.query(User.full_name).filter(User.id == request.requested_by).first()
 app/services/approval_engine/analytics.py:db.query(ApprovalDecision)
 app/services/approval_engine/analytics.py:db.query(ApprovalRequest)
 app/services/approval_engine/analytics.py:db.query(ApprovalRequest), db, current_user
-app/services/approval_engine/analytics.py:db.query(FinancialApprovalAuditLog)
 app/services/approval_engine/analytics.py:g = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
 app/services/approval_engine/analytics.py:q = scope_request_query(db.query(ApprovalRequest), db, current_user)
 app/services/approval_engine/analytics.py:rq = db.query(ApprovalRequest).options(joinedload(ApprovalRequest.decisions)).filter(
@@ -416,7 +352,6 @@ app/services/approval_engine/fuentes.py:inv = db.query(Invoice).filter(Invoice.i
 app/services/approval_engine/fuentes.py:req = db.query(ApprovalRequest).filter(
 app/services/approval_engine/fuentes.py:solicitante = db.query(User).filter(User.id == solicitante_id).first()
 app/services/approval_engine/fuentes.py:t = db.query(BudgetTransfer).filter(BudgetTransfer.id == req.entity_id).first()
-app/services/approval_engine/groups.py:g = db.query(ApprovalGroup).filter(ApprovalGroup.id == group_id).first()
 app/services/approval_engine/groups.py:g = db.query(ApprovalGroup).filter(ApprovalGroup.id == group_id).first()
 app/services/approval_engine/groups.py:return db.query(ApprovalGroup).filter(ApprovalGroup.id == group_id).first()
 app/services/approval_engine/groups.py:return db.query(ApprovalGroup).order_by(ApprovalGroup.name).all()
@@ -433,12 +368,10 @@ app/services/approval_engine/timeouts.py:pasos = db.query(ApprovalStep).filter(A
 app/services/approval_engine/timeouts.py:requests = db.query(ApprovalRequest).filter(ApprovalRequest.status == "pending").all()
 app/services/approval_engine/timeouts.py:u = db.query(User).filter(User.id == uid).first()
 app/services/approval_engine/workflows.py:db.query(ApprovalWorkflow).filter(
-app/services/approval_engine/workflows.py:db.query(ApprovalWorkflow).filter(
 app/services/approval_engine/workflows.py:manager = db.query(User).filter(User.id == req_user.manager_id).first()
 app/services/approval_engine/workflows.py:q = db.query(ApprovalWorkflow)
 app/services/approval_engine/workflows.py:q = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == workflow_id)
 app/services/approval_engine/workflows.py:req_user = db.query(User).filter(User.id == requester_id).first()
-app/services/approval_engine/workflows.py:s = db.query(ApprovalStep).filter(
 app/services/approval_engine/workflows.py:s = db.query(ApprovalStep).filter(
 app/services/approval_engine/workflows.py:u = db.query(User).filter(User.department == step.approver_department, User.is_active == True).first()
 app/services/approval_engine/workflows.py:u = db.query(User).filter(User.id == step.approver_user_id).first()
@@ -447,8 +380,8 @@ app/services/approval_engine/workflows.py:w = db.query(ApprovalWorkflow).filter(
 app/services/approval_engine/workflows.py:w = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == workflow_id).first()
 app/services/approval_workflows.py:return db.query(ApprovalWorkflow).filter(
 app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.auditor_usuario_id == user.id).all():
-app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
 app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.bloqueada_por == user.id,
+app/services/auditorias/rgpd.py:for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
 app/services/auditorias/rgpd.py:for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.user_id == user.id).all():
 app/services/auth_service/mfa.py:db.query(MFABackupCode).filter(MFABackupCode.user_id == user.id).delete(synchronize_session=False)
 app/services/auth_service/mfa.py:db.query(MFAChallenge).filter(
@@ -458,7 +391,6 @@ app/services/auth_service/mfa.py:restantes = db.query(func.count(MFABackupCode.i
 app/services/auth_service/sesiones_y_usuarios.py:db.query(UserSession)
 app/services/auth_service/sesiones_y_usuarios.py:q = db.query(UserSession).filter(
 app/services/auth_service/sesiones_y_usuarios.py:return db.query(User).filter(
-app/services/auth_service/sesiones_y_usuarios.py:return db.query(User).filter(
 app/services/auth_service/sesiones_y_usuarios.py:return db.query(User).filter(User.id == user_id, User.is_active == True).first()
 app/services/auth_service/sesiones_y_usuarios.py:return db.query(UserSession).filter(
 app/services/auth_service/sesiones_y_usuarios.py:session = db.query(UserSession).filter(
@@ -467,9 +399,6 @@ app/services/auth_service/sso.py:configs = db.query(SSOConfig).filter(SSOConfig.
 app/services/auth_service/tokens_y_cookies.py:q = db.query(UserSession).filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
 app/services/auth_service/webauthn.py:db.query(WebAuthnCredential)
 app/services/auth_service/webauthn.py:db.query(WebAuthnCredential.id)
-app/services/auth_service/webauthn.py:db.query(WebAuthnCredential.id)
-app/services/auth_service/webauthn.py:return db.query(WebAuthnCredential).filter(
-app/services/auth_service/webauthn.py:return db.query(WebAuthnCredential).filter(
 app/services/auth_service/webauthn.py:return db.query(WebAuthnCredential).filter(
 app/services/automation_events.py:pendientes = db.query(AutomationEvent).filter(AutomationEvent.status == "pending").order_by(
 app/services/automations_service/acciones.py:carga = dict(db.query(Task.assignee_id, func.count(Task.id)).filter(
@@ -485,22 +414,19 @@ app/services/automations_service/reglas.py:rule = _de_mi_organizacion(db.query(A
 app/services/baja_de_empresa_service.py:vencidas = [o for (o,) in db.query(Organization.id).filter(
 app/services/base.py:return self.db.query(Project).filter(...).all()
 app/services/baselines_service.py:db.query(GanttBaseline)
-app/services/baselines_service.py:db.query(GanttBaseline)
 app/services/baselines_service.py:tareas = db.query(Task).filter(Task.project_id == project_id).all()
 app/services/baselines_service.py:tareas_actuales = db.query(Task).filter(Task.project_id == project_id).all()
 app/services/bi_collaboration_service/compartir.py:q = db.query(DashboardShare).filter(
-app/services/bi_collaboration_service/compartir.py:q = db.query(DashboardShare).filter(
 app/services/bi_data_versioning_service.py:return db.query(AppSetting).filter(AppSetting.key == key).first()
 app/services/bi_embed_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
-app/services/bi_embed_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
 app/services/bi_gdpr_service.py:tickets = db.query(Ticket).filter(
-app/services/bi_gdpr_service.py:tickets = db.query(Ticket).filter(
-app/services/bi_gdpr_service.py:user_q = db.query(User)
 app/services/bi_gdpr_service.py:user_q = db.query(User)
 app/services/bi_governance_service.py:q = db.query(AuditLog).filter(AuditLog.resource.like("bi:%"), AuditLog.created_at >= desde)
 app/services/bi_intelligence_service.py:abiertas = db.query(Task).filter(
 app/services/bi_intelligence_service.py:db.query(
 app/services/bi_intelligence_service.py:db.query(Invoice.issue_date, Invoice.subtotal)
+app/services/bi_intelligence_service.py:q = db.query(AppSetting).filter(AppSetting.key == key)
+app/services/bi_intelligence_service.py:q = db.query(Project).filter(Project.status == "active")
 app/services/bi_report_delivery_service.py:rows = db.query(_AppSetting).filter(
 app/services/bi_smart_alerts/metrics/finanzas.py:active_users = db.query(_User).filter(_User.status == "active").all()
 app/services/bi_smart_alerts/metrics/finanzas.py:country_presets = db.query(CountryEmployerCost).all()
@@ -534,11 +460,6 @@ app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query
 app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ChangeRequest).filter(
 app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(Deliverable).filter(
 app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(Project).filter(
-app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(Project).filter(
-app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ProjectMilestone).filter(
-app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ProjectMilestone).filter(
-app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ProjectMilestone).filter(
-app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ProjectMilestone).filter(
 app/services/bi_smart_alerts/metrics/proyectos.py:return _current(float(db.query(ProjectMilestone).filter(
 app/services/bi_smart_alerts/metrics/proyectos.py:rows = db.query(Task.completed_at).filter(
 app/services/bi_smart_alerts/metrics/proyectos.py:rows = db.query(Task.created_at).filter(Task.created_at >= start_date).all()
@@ -554,10 +475,7 @@ app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(Imputation.date
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(Imputation.date, Imputation.cost_amount).filter(
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(Imputation.date, Imputation.hourly_rate_snapshot).filter(
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(Imputation.date, Imputation.hours).filter(
-app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(Imputation.date, Imputation.hours).filter(
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(ResourceUtilizationSnapshot.week_iso, ResourceUtilizationSnapshot.billable_pct).all()
-app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(ResourceUtilizationSnapshot.week_iso, ResourceUtilizationSnapshot.utilization_pct).all()
-app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(ResourceUtilizationSnapshot.week_iso, ResourceUtilizationSnapshot.utilization_pct).all()
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(ResourceUtilizationSnapshot.week_iso, ResourceUtilizationSnapshot.utilization_pct).all()
 app/services/bi_smart_alerts/metrics/recursos.py:rows = db.query(sqf.strftime("%Y-%m",Imputation.date).label("mo"),
 app/services/bi_tokens_service.py:"total_hours_logged": db.query(func.sum(Imputation.hours)).filter(
@@ -574,7 +492,6 @@ app/services/billing_reports/history_service.py:q = db.query(ImportJob).order_by
 app/services/billing_reports/history_service.py:q = db.query(WorkflowExecution).filter(
 app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.id.in_(imp_ids)).update(
 app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id).update(
-app/services/billing_reports_service/facturas.py:db.query(Imputation).filter(Imputation.invoiced_invoice_id == inv.id).update(
 app/services/billing_reports_service/facturas.py:db.query(ProjectMilestone).filter(ProjectMilestone.invoice_id == inv.id).update(
 app/services/billing_reports_service/facturas.py:inv = db.query(Invoice).filter(Invoice.id == invoice_id).first()
 app/services/billing_reports_service/facturas.py:inv = db.query(Invoice).options(
@@ -585,8 +502,6 @@ app/services/billing_reports_service/importacion.py:project = db.query(Project).
 app/services/billing_reports_service/importacion.py:user = db.query(User).filter(User.email == row.get("user_email")).first()
 app/services/billing_reports_service/informes.py:plans = db.query(CapacityPlan).options(
 app/services/billing_reports_service/informes.py:r = db.query(ReportDefinition).filter(
-app/services/billing_reports_service/informes.py:r = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
-app/services/billing_reports_service/informes.py:r = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
 app/services/billing_reports_service/informes.py:r = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
 app/services/billing_reports_service/informes.py:reports = db.query(ScheduledReport).order_by(ScheduledReport.created_at.desc()).all()
 app/services/billing_reports_service/plantillas.py:code=f"{project.code}-T{db.query(func.count(Task.id)).filter(Task.project_id == project.id).scalar() + 1:03d}",
@@ -601,8 +516,6 @@ app/services/billing_reports_service/smartmatch.py:for fila in db.query(Task.ass
 app/services/billing_reports_service/smartmatch.py:for us in db.query(UserSkill).options(joinedload(UserSkill.skill)).all():
 app/services/billing_reports_service/smartmatch.py:usuarios_q = db.query(User).options(
 app/services/billing_reports_service/workflows.py:wf = db.query(AutomationWorkflow).filter(AutomationWorkflow.id == wf_id).first()
-app/services/billing_reports_service/workflows.py:wf = db.query(AutomationWorkflow).filter(AutomationWorkflow.id == wf_id).first()
-app/services/billing_reports_service/workflows.py:wf = db.query(AutomationWorkflow).options(
 app/services/billing_reports_service/workflows.py:wf = db.query(AutomationWorkflow).options(
 app/services/billing_reports_service/workflows.py:workflows = db.query(AutomationWorkflow).options(
 app/services/bookings_service/api_keys.py:key = db.query(ApiKey).filter(ApiKey.id == key_id, ApiKey.user_id == user_id).first()
@@ -626,7 +539,6 @@ app/services/bookings_service/pipeline_e_informes.py:resolved_today = db.query(T
 app/services/bookings_service/pipeline_e_informes.py:tickets = db.query(Ticket).options(joinedload(Ticket.assigned_to)).filter(Ticket.status.in_(open_statuses)).all()
 app/services/bookings_service/pipeline_e_informes.py:tickets_open = db.query(Ticket).filter(Ticket.status.in_(open_statuses)).all()
 app/services/bookings_service/pipeline_e_informes.py:tickets_today = db.query(Ticket).filter(Ticket.created_at >= today_start, Ticket.created_at < today_end).all()
-app/services/bookings_service/reservas.py:b = db.query(ResourceBooking).filter(
 app/services/bookings_service/reservas.py:b = db.query(ResourceBooking).filter(
 app/services/bookings_service/reservas.py:booking = db.query(ResourceBooking).options(
 app/services/bookings_service/reservas.py:duplicate = db.query(ResourceBooking).filter(
@@ -652,7 +564,6 @@ app/services/bpmn_engine.py:union = db.query(BPMNInstanceStep).filter(
 app/services/bpmn_engine.py:v = db.query(BPMNProcessVersion).filter(BPMNProcessVersion.process_id == inst.process_id,
 app/services/bpmn_engine.py:vencidos = db.query(BPMNInstanceStep).filter(
 app/services/bpmn_process_service.py:return (db.query(BPMNProcessVersion)
-app/services/bpmn_process_service.py:return (db.query(BPMNProcessVersion)
 app/services/bpmn_process_service.py:return db.query(BPMNProcess).filter(
 app/services/budgets_service.py:"area_name": db.query(Area.name).filter(Area.id == b.area_id).scalar() if b.area_id else None,
 app/services/budgets_service.py:"campana_name": db.query(BudgetCampaign.nombre).filter(BudgetCampaign.id == b.campana_id).scalar() if b.campana_id else None,
@@ -676,7 +587,6 @@ app/services/budgets_service.py:return [_campana_dict(db, c) for c in db.query(B
 app/services/budgets_service.py:return [_plantilla_dict(t) for t in db.query(BudgetTemplate).order_by(BudgetTemplate.nombre).all()]
 app/services/budgets_service.py:return [uid for (uid,) in db.query(User.id).filter(User.department.in_(departamentos)).all()]
 app/services/budgets_service.py:t = db.query(BudgetTemplate).filter(BudgetTemplate.id == plantilla_id).first()
-app/services/budgets_service.py:t = db.query(BudgetTemplate).filter(BudgetTemplate.id == plantilla_id).first()
 app/services/budgets_service.py:ultima = max(v for (v,) in db.query(Budget.version).filter(Budget.origen_id == origen).all())
 app/services/budgets_service.py:versiones = (db.query(Budget).filter(Budget.origen_id == (b.origen_id or b.id))
 app/services/cab_service/busqueda.py:invoices = db.query(Inv).filter(
@@ -687,8 +597,6 @@ app/services/cab_service/busqueda.py:tickets = db.query(Ticket).filter(
 app/services/cab_service/busqueda.py:users = db.query(UserModel).filter(
 app/services/cab_service/cab.py:all_votes = db.query(CABVote).filter(CABVote.change_request_id.in_(cr_ids)).all()
 app/services/cab_service/cab.py:all_windows = db.query(ChangeRequestWindow).filter(
-app/services/cab_service/cab.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == cr_id).first()
-app/services/cab_service/cab.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == cr_id).first()
 app/services/cab_service/cab.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == cr_id).first()
 app/services/cab_service/cab.py:crs = db.query(ChangeRequest).options(
 app/services/cab_service/cab.py:existing = db.query(CABVote).filter(
@@ -717,23 +625,16 @@ app/services/cab_service/riesgo.py:cached = db.query(ProjectRiskScore).filter(
 app/services/cab_service/riesgo.py:done_tasks = db.query(func.count(Task.id)).filter(
 app/services/cab_service/riesgo.py:high_risks = db.query(func.count(Risk.id)).filter(
 app/services/cab_service/riesgo.py:open_crs = db.query(func.count(ChangeRequest.id)).filter(
+app/services/cab_service/riesgo.py:previas = db.query(ProjectRiskScore).filter(
 app/services/cab_service/riesgo.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/cab_service/riesgo.py:projects = db.query(Project).filter(
 app/services/cab_service/riesgo.py:total_tasks = db.query(func.count(Task.id)).filter(Task.project_id == project.id).scalar() or 1
-app/services/cab_service/webhooks_entrantes.py:existing = db.query(WebhookTrigger).filter(WebhookTrigger.slug == payload.slug).first()
-app/services/cab_service/webhooks_entrantes.py:logs = db.query(WebhookTriggerLog).filter(
-app/services/cab_service/webhooks_entrantes.py:t = db.query(WebhookTrigger).filter(WebhookTrigger.id == trigger_id).first()
-app/services/cab_service/webhooks_entrantes.py:t = db.query(WebhookTrigger).filter(WebhookTrigger.id == trigger_id).first()
-app/services/cab_service/webhooks_entrantes.py:trigger = db.query(WebhookTrigger).filter(
-app/services/cab_service/webhooks_entrantes.py:triggers = db.query(WebhookTrigger).options(joinedload(WebhookTrigger.workflow)).all()
-app/services/cab_service/webhooks_entrantes.py:while db.query(WebhookTrigger).filter(WebhookTrigger.slug == new_slug).first():
+app/services/cab_service/webhooks_entrantes.py:existing = db.query(WebhookEntrante).filter(WebhookEntrante.slug == payload.slug).first()
+app/services/cab_service/webhooks_entrantes.py:return db.query(WebhookEntrante).filter(WebhookEntrante.destino == DESTINO_FLUJO)
+app/services/cab_service/webhooks_entrantes.py:while db.query(WebhookEntrante).filter(WebhookEntrante.slug == new_slug).first():
 app/services/cab_service/widgets_y_onboarding.py:db.query(DashboardWidget).filter(DashboardWidget.user_id == current_user_id).delete()
-app/services/cab_service/widgets_y_onboarding.py:db.query(DashboardWidget).filter(DashboardWidget.user_id == current_user_id).delete()
-app/services/cab_service/widgets_y_onboarding.py:state = db.query(OnboardingState).filter(
-app/services/cab_service/widgets_y_onboarding.py:state = db.query(OnboardingState).filter(
 app/services/cab_service/widgets_y_onboarding.py:state = db.query(OnboardingState).filter(
 app/services/cab_service/widgets_y_onboarding.py:widgets = db.query(DashboardWidget).filter(
-app/services/capacity_planning_service.py:q = db.query(Booking)
 app/services/capacity_planning_service.py:q = db.query(Booking)
 app/services/capacity_planning_service.py:user_obj = db.query(User).filter(User.id == uid).first()
 app/services/capacity_planning_service.py:usuario = db.query(User).filter(User.id == uid).first()
@@ -742,20 +643,15 @@ app/services/capacity_service.py:q = db.query(CapacityPlan).filter(CapacityPlan.
 app/services/capacity_service.py:q = db.query(CapacityPlan).options(
 app/services/capacity_service.py:return db.query(
 app/services/capacity_service.py:return db.query(CapacityPlan).filter(
-app/services/capacity_service.py:return db.query(CapacityPlan).filter(
 app/services/capacity_service.py:return db.query(CapacityPlan).filter(CapacityPlan.id == plan_id, CapacityPlan.is_active == True).first()
-app/services/change_service.py:db.query(ChangeRequest)
 app/services/change_service.py:db.query(ChangeRequest)
 app/services/change_service.py:q = db.query(ChangeRequest).filter(ChangeRequest.id == cr_id, ChangeRequest.is_active == True)
 app/services/client_portal_service/clientes.py:client = db.query(ClientUser).filter(ClientUser.email == email, ClientUser.is_active == True).first()
 app/services/client_portal_service/clientes.py:client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
-app/services/client_portal_service/clientes.py:client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
 app/services/client_portal_service/clientes.py:for p in db.query(ProjectModel).filter(ProjectModel.id.in_(project_ids)).all()]
-app/services/client_portal_service/clientes.py:proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
 app/services/client_portal_service/clientes.py:proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
 app/services/client_portal_service/clientes.py:projs = db.query(ProjectModel).filter(ProjectModel.id.in_(project_ids)).all()
 app/services/client_portal_service/clientes.py:return db.query(ClientUser).filter(ClientUser.id == client_id, ClientUser.is_active == True).first()
-app/services/client_portal_service/documentos.py:doc = db.query(ClientDocument).filter(
 app/services/client_portal_service/documentos.py:doc = db.query(ClientDocument).filter(
 app/services/client_portal_service/documentos.py:docs = db.query(ClientDocument).filter(
 app/services/client_portal_service/documentos.py:proj = db.query(ProjectModel).filter(ProjectModel.id == doc.project_id).first()
@@ -766,13 +662,10 @@ app/services/client_portal_service/facturas.py:deliverables = db.query(Deliverab
 app/services/client_portal_service/facturas.py:inv = db.query(Invoice).filter(
 app/services/client_portal_service/facturas.py:milestones = db.query(ProjectMilestone).filter(
 app/services/client_portal_service/facturas.py:project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
-app/services/client_portal_service/facturas.py:project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
 app/services/client_portal_service/facturas.py:q = db.query(Invoice).filter(Invoice.project_id.in_(accessible), Invoice.status.in_(_FACTURAS_DEL_CLIENTE))
-app/services/client_portal_service/mensajes.py:db.query(ClientMessage).filter(
 app/services/client_portal_service/mensajes.py:db.query(ClientMessage).filter(
 app/services/client_portal_service/mensajes.py:msgs = db.query(ClientMessage).options(
 app/services/client_portal_service/mensajes.py:q = db.query(ClientMessage).options(
-app/services/client_portal_service/mensajes.py:replies = db.query(ClientMessage).options(
 app/services/client_portal_service/mensajes.py:replies = db.query(ClientMessage).options(
 app/services/client_portal_service/panel.py:avg_first_response_minutes = db.query(func.avg(Ticket.first_response_minutes)).filter(
 app/services/client_portal_service/panel.py:avg_resolution_minutes = db.query(func.avg(Ticket.resolution_minutes)).filter(
@@ -783,24 +676,17 @@ app/services/client_portal_service/panel.py:dels = db.query(Deliverable).filter(
 app/services/client_portal_service/panel.py:fr_open = db.query(FeatureRequest).filter(
 app/services/client_portal_service/panel.py:fr_pending = db.query(FeatureRequest).filter(
 app/services/client_portal_service/panel.py:milestones = db.query(ProjectMilestone).filter(
-app/services/client_portal_service/panel.py:milestones = db.query(ProjectMilestone).filter(
 app/services/client_portal_service/panel.py:msgs = db.query(ClientMessage).filter(
-app/services/client_portal_service/panel.py:project = db.query(ProjectModel).filter(ProjectModel.id == effective_id).first()
 app/services/client_portal_service/panel.py:project = db.query(ProjectModel).filter(ProjectModel.id == effective_id).first()
 app/services/client_portal_service/panel.py:projs = db.query(ProjectModel).filter(ProjectModel.id.in_(accessible_ids)).all()
 app/services/client_portal_service/panel.py:surveys = db.query(ClientSurvey).filter(
 app/services/client_portal_service/panel.py:ticket_query = db.query(Ticket).filter(
-app/services/client_portal_service/panel.py:total_hours = db.query(func.sum(Imputation.hours)).filter(
 app/services/client_portal_service/panel.py:total_hours = db.query(func.sum(Imputation.hours)).filter(
 app/services/client_portal_service/panel.py:uat_pending = db.query(UATSession).filter(
 app/services/client_portal_service/panel.py:uat_sessions = db.query(UATSession).filter(UATSession.project_id == project.id).all()
 app/services/client_portal_service/panel.py:unread = db.query(ClientMessage).filter(
 app/services/client_portal_service/panel.py:unread_from_client = db.query(ClientMessage).filter(
 app/services/client_portal_service/peticiones.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == fr.change_request_id).first()
-app/services/client_portal_service/peticiones.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == fr.change_request_id).first()
-app/services/client_portal_service/peticiones.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == fr.change_request_id).first()
-app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(
-app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(
 app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(
 app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(FeatureRequest.id == fr_id).first()
 app/services/client_portal_service/peticiones.py:max_cr = db.query(func.max(ChangeRequest.code)).filter(
@@ -811,10 +697,8 @@ app/services/client_portal_service/peticiones.py:return {cr.id: cr for cr in db.
 app/services/client_portal_service/uat.py:issue = db.query(UATIssue).filter(UATIssue.id == issue_id).first()
 app/services/client_portal_service/uat.py:max_uat = db.query(func.max(UATSession.code)).filter(UATSession.project_id == project_id).scalar()
 app/services/client_portal_service/uat.py:q = db.query(UATSession).options(
-app/services/client_portal_service/uat.py:q = db.query(UATSession).options(
 app/services/client_portal_service/uat.py:session = db.query(UATSession).filter(
 app/services/client_portal_service/uat.py:session = db.query(UATSession).options(
-app/services/client_portal_service/wiki_y_encuestas.py:db.query(WikiPage)
 app/services/client_portal_service/wiki_y_encuestas.py:db.query(WikiPage)
 app/services/client_portal_service/wiki_y_encuestas.py:survey = db.query(ClientSurvey).filter(
 app/services/client_portal_service/wiki_y_encuestas.py:surveys = db.query(ClientSurvey).filter(
@@ -825,16 +709,13 @@ app/services/client_service.py:all_projects = db.query(Project).order_by(Project
 app/services/client_service.py:c = db.query(Client).filter(
 app/services/client_service.py:c = db.query(Client).filter(Client.id == cid, Client.is_active == True).first()
 app/services/client_service.py:cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == cid).first()
-app/services/client_service.py:cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == cid).first()
 app/services/client_service.py:cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == client.id).first()
 app/services/client_service.py:cl = db.query(ClientContractLink).filter(
 app/services/client_service.py:client = db.query(Client).filter(Client.id == cid, Client.is_active == True).first()
 app/services/client_service.py:client_projects = db.query(Project).filter(Project.client_id == cid).all()
 app/services/client_service.py:con = db.query(Contract).filter(Contract.id == cl.contract_id).first()
-app/services/client_service.py:con = db.query(Contract).filter(Contract.id == cl.contract_id).first()
 app/services/client_service.py:con_links = db.query(ClientContractLink).filter(
 app/services/client_service.py:contrato = db.query(Contract).filter(Contract.id == enlace.contract_id).first()
-app/services/client_service.py:ct = db.query(ClientContact).filter(
 app/services/client_service.py:ct = db.query(ClientContact).filter(
 app/services/client_service.py:direct = db.query(Contract).filter(
 app/services/client_service.py:direct = db.query(Invoice).filter(Invoice.client_id == cid).all()
@@ -843,16 +724,11 @@ app/services/client_service.py:enlaces_licencia = db.query(ClientLicenseLink).fi
 app/services/client_service.py:existing = db.query(ClientContractLink).filter(
 app/services/client_service.py:existing = db.query(ClientLicenseLink).filter(
 app/services/client_service.py:for ct in db.query(ClientContact).filter(
-app/services/client_service.py:for ct in db.query(ClientContact).filter(
 app/services/client_service.py:for p in db.query(Project).filter(Project.client_id == client.id).order_by(Project.name).all()
 app/services/client_service.py:if not con_id or not db.query(Contract).filter(Contract.id == con_id).first():
 app/services/client_service.py:if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
-app/services/client_service.py:if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
-app/services/client_service.py:if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
-app/services/client_service.py:if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
 app/services/client_service.py:if not lic_id or not db.query(ALMLicense).filter(ALMLicense.id == lic_id).first():
 app/services/client_service.py:invoice_count = db.query(func.count(Invoice.id)).filter(Invoice.client_id == cid).scalar() or 0
-app/services/client_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == ll.license_id).first()
 app/services/client_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == ll.license_id).first()
 app/services/client_service.py:lic_links = db.query(ClientLicenseLink).filter(
 app/services/client_service.py:licencia = db.query(ALMLicense).filter(ALMLicense.id == enlace.license_id).first()
@@ -873,8 +749,6 @@ app/services/client_service.py:tickets = db.query(Ticket).filter(Ticket.client_i
 app/services/client_service.py:via_project = db.query(Invoice).filter(
 app/services/cmdb/discovery.py:db.query(CMDBDiscoveryJob)
 app/services/cmdb/discovery.py:db.query(CMDBDiscoveryProvider)
-app/services/cmdb/discovery.py:db.query(CMDBDiscoveryProvider)
-app/services/cmdb/models.py:db.query(CMDBChangelog)
 app/services/cmdb/models.py:db.query(CMDBItem).filter(CMDBItem.discovery_provider == provider_id)
 app/services/cmdb/models.py:db.query(ConfigurationItem).filter(ConfigurationItem.external_id == ext_id)).first()
 app/services/cmdb/models.py:q = db.query(ConfigurationItem).filter(
@@ -883,19 +757,14 @@ app/services/cmdb/parser.py:db.query(CMDBAgentRegistration)
 app/services/cmdb_service.py:abiertos = db.query(func.count(Ticket.id)).filter(
 app/services/cmdb_service.py:backlog_raw = db.query(Task).filter(
 app/services/cmdb_service.py:c = db.query(SLACalendar).filter(SLACalendar.id == cal_id, SLACalendar.is_active == True).first()
-app/services/cmdb_service.py:c = db.query(SLACalendar).filter(SLACalendar.id == cal_id, SLACalendar.is_active == True).first()
-app/services/cmdb_service.py:c = db.query(SLACalendar).filter(SLACalendar.id == cal_id, SLACalendar.is_active == True).first()
 app/services/cmdb_service.py:cals = db.query(SLACalendar).options(joinedload(SLACalendar.holidays)).filter(SLACalendar.is_active == True).all()
-app/services/cmdb_service.py:cfg = db.query(KanbanConfig).filter(KanbanConfig.project_id == project_id).first()
 app/services/cmdb_service.py:cfg = db.query(KanbanConfig).filter(KanbanConfig.project_id == project_id).first()
 app/services/cmdb_service.py:cfg = db.query(KanbanConfig).options(
 app/services/cmdb_service.py:cfg = db.query(KanbanConfig).options(joinedload(KanbanConfig.columns)).filter(
 app/services/cmdb_service.py:col = db.query(KanbanColumn).filter(KanbanColumn.id == column_id, KanbanColumn.is_active == True).first()
-app/services/cmdb_service.py:col = db.query(KanbanColumn).filter(KanbanColumn.id == column_id, KanbanColumn.is_active == True).first()
 app/services/cmdb_service.py:counts = dict(db.query(WikiPageTag.tag_id, func.count(WikiPageTag.id))
 app/services/cmdb_service.py:en_uso = db.query(SLAPolicy.name).filter(
 app/services/cmdb_service.py:existing = db.query(KanbanColumn).filter(
-app/services/cmdb_service.py:h = db.query(V21SLAHoliday).filter(
 app/services/cmdb_service.py:h = db.query(V21SLAHoliday).filter(
 app/services/cmdb_service.py:holiday_count = db.query(func.count(V21SLAHoliday.id)).filter(
 app/services/cmdb_service.py:holiday_obj = db.query(V21SLAHoliday).filter(
@@ -908,7 +777,6 @@ app/services/cmdb_service.py:linked_pages = db.query(func.count(WikiPageTag.id))
 app/services/cmdb_service.py:page = db.query(WikiPage).filter(WikiPage.id == page_id).first()
 app/services/cmdb_service.py:pages = db.query(WikiPage).filter(
 app/services/cmdb_service.py:plan = db.query(SprintPlan).filter(SprintPlan.id == plan_id, SprintPlan.is_active == True).first()
-app/services/cmdb_service.py:plan = db.query(SprintPlan).filter(SprintPlan.id == plan_id, SprintPlan.is_active == True).first()
 app/services/cmdb_service.py:plans = db.query(SprintPlan).filter(
 app/services/cmdb_service.py:pt = db.query(WikiPageTag).filter(
 app/services/cmdb_service.py:pts = db.query(WikiPageTag).filter(WikiPageTag.tag_id == tag_id).all()
@@ -916,7 +784,6 @@ app/services/cmdb_service.py:pts = db.query(WikiPageTag).options(joinedload(Wiki
 app/services/cmdb_service.py:q = db.query(Task).filter(Task.project_id == project_id)
 app/services/cmdb_service.py:resueltos = db.query(Ticket).filter(
 app/services/cmdb_service.py:sids = {st.task_id for st in db.query(SprintTask).filter(
-app/services/cmdb_service.py:t = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
 app/services/cmdb_service.py:t = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
 app/services/cmdb_service.py:tag = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
 app/services/cmdb_service.py:tags = db.query(WikiTag).filter(WikiTag.space_id == space_id, WikiTag.is_active == True).all()
@@ -927,9 +794,6 @@ app/services/collaboration/_email_digest.py:notifs = db.query(CollaborationNotif
 app/services/collaboration/_email_digest.py:u = db.query(User).filter(User.id == uid).first()
 app/services/collaboration/_permissions.py:conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == conversation_id).first()
 app/services/collaboration/_permissions.py:d = db.query(CollaborationDirectConversation).filter(CollaborationDirectConversation.conversation_id == conversation_id).first()
-app/services/collaboration/_permissions.py:d = db.query(CollaborationDirectConversation).filter(CollaborationDirectConversation.conversation_id == conversation_id).first()
-app/services/collaboration/_permissions.py:return db.query(CollaborationConversationMember).filter(
-app/services/collaboration/_permissions.py:return db.query(CollaborationConversationMember).filter(
 app/services/collaboration/_permissions.py:return db.query(CollaborationConversationMember).filter(
 app/services/collaboration/_project_sync.py:existing_chan = db.query(CollaborationChannel).filter(CollaborationChannel.project_id == project.id).first()
 app/services/collaboration/_project_sync.py:existing_team = db.query(CollaborationTeam).filter(CollaborationTeam.project_id == project.id).first()
@@ -943,15 +807,12 @@ app/services/collaboration/_search.py:M.id.in_(db.query(CollaborationMention.mes
 app/services/collaboration/_search.py:M.id.in_(db.query(CollaborationSavedMessage.message_id).distinct()))),
 app/services/collaboration/_search.py:conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == value).first()
 app/services/collaboration/_search.py:m = db.query(M).filter(M.id == message_id).first()
-app/services/collaboration/_search.py:m = db.query(M).filter(M.id == message_id).first()
 app/services/collaboration/_thumbnails.py:att = db.query(CollaborationAttachment).filter(CollaborationAttachment.id == attachment_id).first()
 app/services/collaboration/admin.py:db.query(CollaborationPushSubscription)
 app/services/collaboration/bots.py:call = db.query(CollaborationCall).filter(CollaborationCall.id == call_id).first()
 app/services/collaboration/bots.py:ch = db.query(CollaborationChannel).filter(CollaborationChannel.conversation_id == conversation_id).first()
 app/services/collaboration/bots.py:conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == conversation_id).first()
 app/services/collaboration/calls.py:db.query(CollaborationCall)
-app/services/collaboration/calls.py:db.query(CollaborationCallParticipant)
-app/services/collaboration/calls.py:db.query(CollaborationCallParticipant)
 app/services/collaboration/calls.py:db.query(CollaborationCallParticipant)
 app/services/collaboration/calls.py:db.query(CollaborationTranscript)
 app/services/collaboration/compliance.py:r[0] for r in db.query(CollaborationChannel.conversation_id)
@@ -966,7 +827,6 @@ app/services/collaboration/messages.py:ch = (db.query(CollaborationChannel)
 app/services/collaboration/messages.py:ch = db.query(CollaborationChannel).filter(CollaborationChannel.id == channel_id).first()
 app/services/collaboration/messages.py:d = (db.query(CollaborationDirectConversation)
 app/services/collaboration/messages.py:d = db.query(CollaborationDirectConversation).filter(CollaborationDirectConversation.id == direct_id).first()
-app/services/collaboration/messages.py:db.query(CollaborationChannel)
 app/services/collaboration/messages.py:db.query(CollaborationChannel)
 app/services/collaboration/messages.py:db.query(CollaborationMention)
 app/services/collaboration/messages.py:db.query(CollaborationMessage)
@@ -995,7 +855,6 @@ app/services/collaboration/messages.py:rows = db.query(CollaborationPinnedMessag
 app/services/collaboration/messages.py:u = db.query(User).filter(User.id == msg.user_id).first()
 app/services/collaboration/portal.py:db.query(CollaborationConversation)
 app/services/collaboration/portal.py:db.query(CollaborationMessage)
-app/services/collaboration/portal.py:db.query(CollaborationMessage)
 app/services/collaboration/portal.py:db.query(CollaborationReaction)
 app/services/collaboration/portal.py:db.query(CollaborationRead)
 app/services/collaboration/portal.py:for c in db.query(CollaborationChannel)
@@ -1006,22 +865,19 @@ app/services/collaboration/portal.py:for r in db.query(CollaborationDirectConver
 app/services/collaboration/portal.py:n = db.query(CollaborationNotification).filter(
 app/services/collaboration/portal.py:q = db.query(CollaborationMessage).filter(
 app/services/collaboration/portal.py:q = db.query(CollaborationNotification).filter(
+app/services/collaboration/webhooks.py:db.query(CollaborationBotApp)
 app/services/collaboration/webhooks.py:db.query(CollaborationChannel)
-app/services/collaboration/webhooks.py:db.query(CollaborationWebhook)
+app/services/collaboration/webhooks.py:db.query(CollaborationIntegration)
+app/services/collaboration/webhooks.py:if target_channel_id and not db.query(CollaborationChannel.id).filter(
+app/services/collaboration/webhooks.py:return db.query(WebhookEntrante).filter(WebhookEntrante.destino == DESTINO_CANAL_CHAT)
 app/services/collaboration/workspaces/busquedas_y_menciones.py:db.query(CollaborationChannel)
-app/services/collaboration/workspaces/busquedas_y_menciones.py:db.query(CollaborationSavedSearch)
-app/services/collaboration/workspaces/busquedas_y_menciones.py:db.query(CollaborationSavedSearch)
 app/services/collaboration/workspaces/busquedas_y_menciones.py:db.query(CollaborationSavedSearch)
 app/services/collaboration/workspaces/busquedas_y_menciones.py:r[0] for r in db.query(CollaborationTeamMember.user_id).filter(
 app/services/collaboration/workspaces/conversaciones.py:db.query(CollaborationConversation)
 app/services/collaboration/workspaces/conversaciones.py:db.query(CollaborationConversationMember)
-app/services/collaboration/workspaces/conversaciones.py:db.query(CollaborationConversationMember)
-app/services/collaboration/workspaces/conversaciones.py:db.query(CollaborationConversationMember)
 app/services/collaboration/workspaces/conversaciones.py:db.query(CollaborationGroupConversation)
 app/services/collaboration/workspaces/conversaciones.py:u.id: u for u in db.query(User).filter(User.id.in_([pid for pid in peer_ids if pid])).all()
 app/services/collaboration/workspaces/conversaciones.py:unread_rows = db.query(
-app/services/collaboration/workspaces/equipos_y_canales.py:db.query(
-app/services/collaboration/workspaces/equipos_y_canales.py:db.query(
 app/services/collaboration/workspaces/equipos_y_canales.py:db.query(
 app/services/collaboration/workspaces/equipos_y_canales.py:db.query(CollaborationChannelMember)
 app/services/collaboration/workspaces/equipos_y_canales.py:if db.query(CollaborationBotApp).filter(
@@ -1040,20 +896,16 @@ app/services/contract_service.py:active_work_orders = db.query(WorkOrder).filter
 app/services/contract_service.py:filas = (db.query(Imputation.project_id, Imputation.date, _f.sum(Imputation.hours))
 app/services/contract_service.py:linked_clients = db.query(ClientContractLink).filter(
 app/services/contract_service.py:q = db.query(Contract).options(joinedload(Contract.work_orders)).filter(Contract.is_active == True)
-app/services/contract_service.py:q = db.query(Contract).options(joinedload(Contract.work_orders)).filter(Contract.is_active == True)
 app/services/contract_service.py:scope_contract_query(db.query(Contract), db, current_user)
 app/services/cost_service.py:db.query(CountryEmployerCost)
 app/services/cost_service.py:p = db.query(UserCostProfile).filter(UserCostProfile.id == profile_id).first()
-app/services/cost_service.py:p = db.query(UserCostProfile).filter(UserCostProfile.id == profile_id).first()
 app/services/cost_service.py:prev = (db.query(UserCostProfile)
 app/services/cost_service.py:profiles = (db.query(UserCostProfile)
-app/services/cost_service.py:return (db.query(UserCostProfile)
 app/services/cost_service.py:return (db.query(UserCostProfile)
 app/services/cost_service.py:users = db.query(User).filter(User.id.in_(missing)).all()
 app/services/costes_de_proyecto.py:Expense.id.in_(db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == project_id))))
 app/services/costes_de_proyecto.py:q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
 app/services/costes_de_proyecto.py:t = db.query(SubcontractorTimeLog, Subcontractor.currency).join(
-app/services/currency_rates_service.py:db.query(ExchangeRate)
 app/services/currency_rates_service.py:db.query(ExchangeRate)
 app/services/currency_rates_service.py:existing_q = solo_de(db.query(ExchangeRate), org).filter(
 app/services/currency_rates_service.py:expenses = db.query(Expense).all()
@@ -1070,18 +922,11 @@ app/services/custom_fields_service.py:existing = db.query(ProjectCustomFieldValu
 app/services/custom_fields_service.py:existing = db.query(ProjectPermission).filter(
 app/services/custom_fields_service.py:existing = db.query(ProjectPermission).options(
 app/services/custom_fields_service.py:existing = db.query(WorkflowState).filter(
-app/services/custom_fields_service.py:existing = db.query(WorkflowState).filter(
-app/services/custom_fields_service.py:f = db.query(ProjectCustomField).filter(
 app/services/custom_fields_service.py:f = db.query(ProjectCustomField).filter(
 app/services/custom_fields_service.py:in_use = db.query(Task).filter(
 app/services/custom_fields_service.py:p = db.query(Project).filter(Project.id == project_id).first()
-app/services/custom_fields_service.py:p = db.query(Project).filter(Project.id == project_id).first()
-app/services/custom_fields_service.py:perm = db.query(ProjectPermission).filter(
 app/services/custom_fields_service.py:perm = db.query(ProjectPermission).filter(
 app/services/custom_fields_service.py:perm = db.query(ProjectPermission).options(
-app/services/custom_fields_service.py:perm = db.query(ProjectPermission).options(
-app/services/custom_fields_service.py:s = db.query(WorkflowState).filter(
-app/services/custom_fields_service.py:s = db.query(WorkflowState).filter(
 app/services/custom_fields_service.py:s = db.query(WorkflowState).filter(
 app/services/custom_fields_service.py:t = db.query(WorkflowTransition).filter(
 app/services/custom_fields_service.py:task = db.query(Task).filter(Task.id == task_id, Task.project_id == project_id).first()
@@ -1118,13 +963,9 @@ app/services/dashboard_service.py:total_resources = db.query(func.count(User.id)
 app/services/dashboard_service.py:total_spent = db.query(func.sum(Imputation.cost_amount)).filter(
 app/services/dashboard_service.py:week_hours_q = db.query(
 app/services/deliverable_service.py:db.query(Deliverable)
-app/services/deliverable_service.py:db.query(Deliverable)
 app/services/deliverable_service.py:q = db.query(Deliverable).filter(Deliverable.id == del_id, Deliverable.is_active == True)
 app/services/dev_plan_service.py:db.query(DevelopmentPlan)
-app/services/dev_plan_service.py:db.query(DevelopmentPlan)
 app/services/dev_plan_service.py:subj = db.query(User).filter(User.id == plan.subject_id).first()
-app/services/developer_portal_service.py:return db.query(OAuthApp).filter(
-app/services/developer_portal_service.py:return db.query(OAuthApp).filter(
 app/services/developer_portal_service.py:return db.query(OAuthApp).filter(
 app/services/developer_portal_service.py:return db.query(OAuthToken).filter(
 app/services/developer_portal_service.py:return db.query(OAuthToken).filter(OAuthToken.access_token_hash == token_hash).first()
@@ -1133,8 +974,6 @@ app/services/developer_portal_service.py:return db.query(sa_func.count(OAuthApp.
 app/services/documentos/papelera.py:carpetas_por_lote = dict(db.query(DocumentoCarpeta.eliminado_lote, func.count(DocumentoCarpeta.id))
 app/services/documentos/papelera.py:docs_por_lote = dict(db.query(Document.eliminado_lote, func.count(Document.id))
 app/services/documentos/papelera.py:q = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_en.isnot(None))
-app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
-app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
 app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot)
 app/services/documents_collab_service.py:db.query(DocumentCollabSnapshot).filter_by(
 app/services/documents_collab_service.py:doc = db.query(Document).filter(Document.id == doc_id).first()
@@ -1151,7 +990,6 @@ app/services/documents_service.py:user = db.query(User).filter(User.id == payloa
 app/services/enterprise_service/auditoria_y_permisos.py:existing = db.query(ProjectPermission).filter(
 app/services/enterprise_service/auditoria_y_permisos.py:logs = db.query(AuditLog).filter(AuditLog.created_at >= since).all()
 app/services/enterprise_service/auditoria_y_permisos.py:perm = db.query(ProjectPermission).filter(
-app/services/enterprise_service/auditoria_y_permisos.py:perm = db.query(ProjectPermission).filter(
 app/services/enterprise_service/auditoria_y_permisos.py:perms = db.query(ProjectPermission).options(
 app/services/enterprise_service/auditoria_y_permisos.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/enterprise_service/auditoria_y_permisos.py:q = db.query(AuditLog)
@@ -1165,13 +1003,10 @@ app/services/enterprise_service/prevision.py:existing = db.query(RevenueForecast
 app/services/enterprise_service/prevision.py:forecasts = db.query(RevenueForecast).filter(
 app/services/enterprise_service/prevision.py:forecasts = db.query(RevenueForecast).options(
 app/services/enterprise_service/sso.py:config = db.query(SSOConfig).filter(SSOConfig.id == config_id, SSOConfig.is_deleted == False).first()
-app/services/enterprise_service/sso.py:config = db.query(SSOConfig).filter(SSOConfig.id == config_id, SSOConfig.is_deleted == False).first()
 app/services/enterprise_service/sso.py:return [serialize_sso(c) for c in db.query(SSOConfig).filter(SSOConfig.is_deleted == False).all()]
 app/services/enterprise_service/sso.py:return db.query(SSOConfig).filter(SSOConfig.id == config_id, SSOConfig.is_deleted == False).first()
 app/services/enterprise_service/subcontratas.py:active_assgn = db.query(func.count(SubcontractorAssignment.id)).scalar()
 app/services/enterprise_service/subcontratas.py:assignment = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.id == assignment_id).first()
-app/services/enterprise_service/subcontratas.py:assignment = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.id == assignment_id).first()
-app/services/enterprise_service/subcontratas.py:assignment_count = db.query(_func.count(SubcontractorAssignment.id)).filter(
 app/services/enterprise_service/subcontratas.py:assignment_count = db.query(_func.count(SubcontractorAssignment.id)).filter(
 app/services/enterprise_service/subcontratas.py:assignments = db.query(SubcontractorAssignment).options(
 app/services/enterprise_service/subcontratas.py:assignments_using_rate = db.query(_func.count(SubcontractorAssignment.id)).filter(
@@ -1194,12 +1029,6 @@ app/services/enterprise_service/subcontratas.py:q = db.query(SubcontractorWorker
 app/services/enterprise_service/subcontratas.py:rate = db.query(SubcontractorRate).filter(
 app/services/enterprise_service/subcontratas.py:return db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
 app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
-app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
 app/services/enterprise_service/subcontratas.py:sub = db.query(Subcontractor).options(
 app/services/enterprise_service/subcontratas.py:timelog_count = db.query(_func.count(SubcontractorTimeLog.id)).filter(
 app/services/enterprise_service/subcontratas.py:total_cost = db.query(func.sum(SubcontractorInvoice.total)).filter(SubcontractorInvoice.status.in_(["approved", "paid"])).scalar() or 0
@@ -1208,13 +1037,11 @@ app/services/enterprise_service/subcontratas.py:total_subs = db.query(func.count
 app/services/enterprise_service/subcontratas.py:usuario = db.query(User).filter(User.id == worker.user_id).first()
 app/services/enterprise_service/subcontratas.py:while db.query(User).filter(User.username == username).first():
 app/services/enterprise_service/subcontratas.py:worker = db.query(SubcontractorWorker).filter(
-app/services/enterprise_service/subcontratas.py:worker = db.query(SubcontractorWorker).filter(
 app/services/enterprise_service/subcontratas.py:worker = db.query(SubcontractorWorker).options(
 app/services/enterprise_service/subcontratas.py:worker_count = db.query(_func.count(SubcontractorWorker.id)).filter(
 app/services/enterprise_service/subcontratas.py:workers = db.query(SubcontractorWorker).options(
 app/services/enterprise_service/subcontratas.py:ws = db.query(SubcontractorWorkerSkill).filter(
 app/services/enterprise_service/webhooks.py:deliveries = db.query(WebhookDelivery).filter(
-app/services/enterprise_service/webhooks.py:hook = db.query(Webhook).filter(Webhook.id == hook_id, Webhook.is_active == True).first()
 app/services/enterprise_service/webhooks.py:hook = db.query(Webhook).filter(Webhook.id == hook_id, Webhook.is_active == True).first()
 app/services/enterprise_service/webhooks.py:hooks = db.query(Webhook).options(joinedload(Webhook.project)).filter(
 app/services/enterprise_service/webhooks.py:return db.query(Webhook).filter(Webhook.id == hook_id, Webhook.is_active == True).first()
@@ -1227,7 +1054,6 @@ app/services/epics_service.py:active_deps = db.query(func.count(EpicDependency.i
 app/services/epics_service.py:active_pages = db.query(func.count(WikiPage.id)).filter(
 app/services/epics_service.py:active_tasks = db.query(func.count(EpicTask.id)).filter(EpicTask.epic_id == epic_id, EpicTask.is_active == True).scalar() or 0
 app/services/epics_service.py:c = db.query(ThreadedComment).filter(
-app/services/epics_service.py:c = db.query(ThreadedComment).filter(
 app/services/epics_service.py:c = db.query(ThreadedComment).filter(ThreadedComment.id == comment_id, ThreadedComment.is_active == True).first()
 app/services/epics_service.py:c = db.query(WikiComment).filter(WikiComment.id == comment_id).first()
 app/services/epics_service.py:counts = (db.query(Task.status, func.count(Task.id))
@@ -1236,8 +1062,6 @@ app/services/epics_service.py:db.query(TaskStateSnapshot).filter(
 app/services/epics_service.py:dep = db.query(EpicDependency).filter(
 app/services/epics_service.py:e = (db.query(Epic)
 app/services/epics_service.py:e = db.query(Epic).filter(Epic.id == epic_id, Epic.is_active == True).first()
-app/services/epics_service.py:e = db.query(Epic).filter(Epic.id == epic_id, Epic.is_active == True).first()
-app/services/epics_service.py:epics = (db.query(Epic)
 app/services/epics_service.py:epics = (db.query(Epic)
 app/services/epics_service.py:et = db.query(EpicTask).filter(
 app/services/epics_service.py:f = db.query(SavedFilter).filter(
@@ -1251,10 +1075,7 @@ app/services/epics_service.py:if not db.query(Task).filter(Task.id == task_id).f
 app/services/epics_service.py:if not db.query(WikiSpace).filter(WikiSpace.id == space_id, WikiSpace.is_active == True).first():
 app/services/epics_service.py:kids = db.query(WikiPage).filter(WikiPage.parent_id == page_id, WikiPage.is_active == True).count()
 app/services/epics_service.py:last_v = db.query(func.max(WikiVersion.version_num)).filter(
-app/services/epics_service.py:last_v = db.query(func.max(WikiVersion.version_num)).filter(
 app/services/epics_service.py:page = db.query(WikiPage).filter(WikiPage.id == page_id).first()
-app/services/epics_service.py:page = db.query(WikiPage).filter(WikiPage.id == page_id, WikiPage.is_active == True).first()
-app/services/epics_service.py:page = db.query(WikiPage).filter(WikiPage.id == page_id, WikiPage.is_active == True).first()
 app/services/epics_service.py:page = db.query(WikiPage).filter(WikiPage.id == page_id, WikiPage.is_active == True).first()
 app/services/epics_service.py:pages = (db.query(WikiPage)
 app/services/epics_service.py:q = db.query(Mention).filter(Mention.mentioned_user == user_id)
@@ -1264,7 +1085,6 @@ app/services/epics_service.py:q = db.query(WikiSpace).options(joinedload(WikiSpa
 app/services/epics_service.py:q = db.query(spec["modelo"]())
 app/services/epics_service.py:query = db.query(WikiPage).filter(
 app/services/epics_service.py:root = (db.query(ThreadedComment)
-app/services/epics_service.py:s = db.query(WikiSpace).filter(WikiSpace.id == space_id, WikiSpace.is_active == True).first()
 app/services/epics_service.py:s = db.query(WikiSpace).filter(WikiSpace.id == space_id, WikiSpace.is_active == True).first()
 app/services/epics_service.py:t = db.query(Task).filter(Task.id == et.task_id).first()
 app/services/epics_service.py:task = db.query(Task).filter(or_(Task.id == ref, func.upper(Task.code) == ref.upper())).first()
@@ -1290,10 +1110,6 @@ app/services/exchange_rate_service.py:existing = solo_de(db.query(ExchangeRate),
 app/services/exchange_rate_service.py:row = db.query(ExchangeRate).filter(
 app/services/expense_service.py:e = db.query(Expense).filter(Expense.id == expense_id).first()
 app/services/expense_service.py:expense = db.query(Expense).filter(
-app/services/expense_service.py:expense = db.query(Expense).filter(
-app/services/expense_service.py:expense = db.query(Expense).filter(
-app/services/expense_service.py:expense = db.query(Expense).filter(
-app/services/expense_service.py:expense = db.query(Expense).filter(Expense.id == expense_id).first()
 app/services/expense_service.py:expense = db.query(Expense).filter(Expense.id == expense_id).first()
 app/services/expense_service.py:expense = db.query(Expense).options(joinedload(Expense.project)).filter(
 app/services/expense_service.py:project = db.query(Project).filter(Project.id == e.project_id).first()
@@ -1302,10 +1118,7 @@ app/services/expense_service.py:project = db.query(Project).filter(Project.id ==
 app/services/expense_service.py:q = db.query(Expense).filter(Expense.is_active == True) # audit #36 soft-delete
 app/services/expense_service.py:q = db.query(Expense).join(
 app/services/expense_service.py:q = db.query(Expense).options(
-app/services/expense_service.py:q = db.query(Expense).options(
-app/services/expense_service.py:q = db.query(Expense).options(
 app/services/formato_regional.py:pref = db.query(UserPreference.language).filter(UserPreference.user_id == user_id).scalar()
-app/services/gastos_avanzados.py:a = db.query(ExpenseAttachment).filter(ExpenseAttachment.id == attachment_id).first()
 app/services/gastos_avanzados.py:a = db.query(ExpenseAttachment).filter(ExpenseAttachment.id == attachment_id).first()
 app/services/gastos_avanzados.py:dia = db.query(func.coalesce(func.sum(Expense.amount), 0)).filter(
 app/services/gastos_avanzados.py:e = db.query(Expense).filter(Expense.id == expense_id).first()
@@ -1318,8 +1131,6 @@ app/services/gastos_avanzados.py:gastos = db.query(Expense).filter(
 app/services/gastos_avanzados.py:ids_por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == project_id)
 app/services/gastos_avanzados.py:n_adjuntos = db.query(func.count(ExpenseAttachment.id)).filter(ExpenseAttachment.expense_id == e.id).scalar() or 0
 app/services/gastos_avanzados.py:p = db.query(ExpensePolicy).filter(ExpensePolicy.id == politica_id).first()
-app/services/gastos_avanzados.py:p = db.query(ExpensePolicy).filter(ExpensePolicy.id == politica_id).first()
-app/services/gastos_avanzados.py:por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids))
 app/services/gastos_avanzados.py:por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids))
 app/services/gastos_avanzados.py:q = db.query(Expense).filter(Expense.status.in_(COSTE),
 app/services/gastos_avanzados.py:q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date <= hasta)
@@ -1328,7 +1139,6 @@ app/services/gastos_avanzados.py:return [_adjunto_dict(a) for a in db.query(Expe
 app/services/gastos_avanzados.py:return [_politica_dict(p) for p in db.query(ExpensePolicy).order_by(ExpensePolicy.created_at).all()]
 app/services/git_service.py:db.query(GitDeployment)
 app/services/git_service.py:db.query(GitPullRequest)
-app/services/git_service.py:existing = db.query(GitPullRequest).filter(
 app/services/git_service.py:existing = db.query(GitPullRequest).filter(
 app/services/git_service.py:ids = [r[0] for r in db.query(Organization.id).filter(Organization.is_active == True).limit(2).all()] # noqa: E712
 app/services/git_service.py:linked_task = db.query(Task).filter(Task.id == effective_task_id).first()
@@ -1347,7 +1157,6 @@ app/services/grc_sod.py:q = db.query(SodRule).filter(
 app/services/imputation_service/_comun.py:is_member = db.query(ProjectMember.id).filter(
 app/services/imputation_service/alta.py:existing_hours = db.query(func.sum(Imputation.hours)).filter(
 app/services/imputation_service/alta.py:fila = db.query(Imputation.id).filter(
-app/services/imputation_service/alta.py:fila = db.query(Imputation.id).filter(
 app/services/imputation_service/alta.py:task = db.query(Task).filter(
 app/services/imputation_service/alta.py:ts = db.query(Timesheet).filter(
 app/services/imputation_service/alta.py:weekly_hours = db.query(func.sum(Imputation.hours)).filter(
@@ -1359,7 +1168,6 @@ app/services/imputation_service/consultas_y_edicion.py:q = db.query(ImputationAl
 app/services/imputation_service/consultas_y_edicion.py:user = db.query(UserModel).filter(UserModel.id == imp.user_id).first()
 app/services/imputation_service/consultas_y_edicion.py:weekly_hours = db.query(func.sum(Imputation.hours)).filter(
 app/services/imputation_service/cronometro.py:duplicate = db.query(Imputation.id).filter(
-app/services/imputation_service/cronometro.py:duplicate = db.query(Imputation.id).filter(
 app/services/imputation_service/cronometro.py:existing = db.query(TimerSession).filter(
 app/services/imputation_service/cronometro.py:imputation = db.query(Imputation).options(
 app/services/imputation_service/cronometro.py:project = db.query(Project).filter(Project.id == timer.project_id).first()
@@ -1367,12 +1175,14 @@ app/services/imputation_service/cronometro.py:return db.query(TimerSession).opti
 app/services/imputation_service/cronometro.py:task = db.query(Task).filter(
 app/services/imputation_service/cronometro.py:task = db.query(Task).filter(Task.id == payload.task_id, Task.project_id == payload.project_id).first()
 app/services/imputation_service/cronometro.py:timer = db.query(TimerSession).filter(
-app/services/imputation_service/cronometro.py:timer = db.query(TimerSession).filter(
-app/services/imputation_service/cronometro.py:timer = db.query(TimerSession).filter(
-app/services/imputation_service/cronometro.py:timer = db.query(TimerSession).filter(
 app/services/imputation_service/cronometro.py:ya_registradas = db.query(func.sum(Imputation.hours)).filter(
 app/services/informe_de_cumplimiento.py:con_llave = {u for (u,) in db.query(WebAuthnCredential.user_id).filter(
-app/services/integrations.py:consulta = db.query(User).filter(
+app/services/integration_credentials_service.py:ajuste = db.query(AppSetting).filter(
+app/services/integration_credentials_service.py:db.query(IntegrationCredential)
+app/services/integration_credentials_service.py:fila = db.query(IntegrationCredential).filter(
+app/services/integration_credentials_service.py:filas = (db.query(IntegrationCredential)
+app/services/integration_credentials_service.py:q = db.query(IntegrationCredential).filter(
+app/services/integration_credentials_service.py:return (db.query(IntegrationCredential)
 app/services/integrations.py:consulta = db.query(User).filter(
 app/services/integrations.py:last_num = db.query(
 app/services/integrations.py:proj = db.query(Project).filter(Project.code.ilike(code)).first()
@@ -1382,7 +1192,6 @@ app/services/integrations.py:return db.query(IntegrationConfig).filter(
 app/services/integrations.py:task = db.query(Task).filter(Task.code.ilike(code.upper())).first()
 app/services/integrations.py:task = db.query(Task).filter(Task.id == task_id).first()
 app/services/issue_type_service.py:d = db.query(EpicDependencyMeta).filter(EpicDependencyMeta.id == dep_id).first()
-app/services/issue_type_service.py:d = db.query(TaskDependencyMeta).filter(TaskDependencyMeta.id == dep_id).first()
 app/services/issue_type_service.py:d = db.query(TaskDependencyMeta).filter(TaskDependencyMeta.id == dep_id).first()
 app/services/issue_type_service.py:db.query(IssueType)
 app/services/issue_type_service.py:deps = db.query(EpicDependencyMeta).filter(
@@ -1401,10 +1210,8 @@ app/services/issue_type_service.py:for t in db.query(Task).filter(Task.project_i
 app/services/issue_type_service.py:ft = db.query(Task).filter(Task.id == d.from_task_id).first()
 app/services/issue_type_service.py:if not db.query(Epic).filter(Epic.id == eid).first():
 app/services/issue_type_service.py:if not db.query(Project).filter(Project.id == project_id).first():
-app/services/issue_type_service.py:if not db.query(Project).filter(Project.id == project_id).first():
 app/services/issue_type_service.py:if not db.query(Task).filter(Task.id == tid).first():
 app/services/issue_type_service.py:in_use = db.query(Task).filter(
-app/services/issue_type_service.py:it = db.query(IssueType).filter(
 app/services/issue_type_service.py:it = db.query(IssueType).filter(
 app/services/issue_type_service.py:propios = {v for (v,) in db.query(IssueType.value).filter(
 app/services/issue_type_service.py:query = db.query(FTSEntry)
@@ -1463,9 +1270,7 @@ app/services/metrics/advanced.py:q = db.query(Contract).filter(Contract.status =
 app/services/metrics/advanced.py:q = db.query(Project).filter(Project.status == "active")
 app/services/metrics/alm.py:lics = db.query(ALMLicense).filter(
 app/services/metrics/alm.py:q = db.query(
-app/services/metrics/alm.py:q = db.query(
 app/services/metrics/alm.py:rows_raw = db.query(
-app/services/metrics/automations_cmdb.py:q = db.query(
 app/services/metrics/automations_cmdb.py:q = db.query(
 app/services/metrics/automations_cmdb.py:q = db.query(AutomationWorkflow).filter(
 app/services/metrics/automations_cmdb.py:q = db.query(CI.ci_type, func.count(CI.id).label("cnt")).filter(
@@ -1474,8 +1279,6 @@ app/services/metrics/automations_cmdb.py:q = db.query(CI.status, func.count(CI.i
 app/services/metrics/automations_cmdb.py:q = db.query(Client.industry, func.count(Client.id).label("cnt")).filter(
 app/services/metrics/automations_cmdb.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(owner_ids)).all()} if owner_ids else {}
 app/services/metrics/business.py:for opp in db.query(Opportunity).filter(Opportunity.created_at >= d_from).all():
-app/services/metrics/business.py:for opp in db.query(Opportunity).filter(Opportunity.created_at >= d_from).all():
-app/services/metrics/business.py:q = db.query(
 app/services/metrics/business.py:q = db.query(
 app/services/metrics/business.py:rows_raw = db.query(
 app/services/metrics/capacity.py:imps = db.query(
@@ -1485,34 +1288,20 @@ app/services/metrics/costs.py:client_q = db.query(Client.id, Client.name)
 app/services/metrics/costs.py:cost_q = db.query(
 app/services/metrics/costs.py:monthly_q = db.query(
 app/services/metrics/costs.py:project_costs_q = db.query(
-app/services/metrics/costs.py:project_costs_q = db.query(
-app/services/metrics/costs.py:projects = db.query(Project).filter(
 app/services/metrics/costs.py:projects = db.query(Project).filter(
 app/services/metrics/costs.py:projects = db.query(Project).filter(Project.id.in_(list(revenue_by_proj.keys())))
-app/services/metrics/costs.py:q = db.query(
-app/services/metrics/costs.py:q = db.query(
-app/services/metrics/costs.py:q = db.query(
 app/services/metrics/costs.py:q = db.query(
 app/services/metrics/costs.py:revenue_q = db.query(
 app/services/metrics/hours.py:imps = db.query(
 app/services/metrics/hours.py:q = db.query(
-app/services/metrics/hours.py:q = db.query(
-app/services/metrics/hours.py:q = db.query(
-app/services/metrics/hours.py:q = db.query(
-app/services/metrics/hours.py:q = db.query(
-app/services/metrics/hours.py:q = db.query(
 app/services/metrics/invoices_alerts.py:instantes = db.query(SLABreachLog.breached_at).filter(
 app/services/metrics/invoices_alerts.py:proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()} if proj_ids else {}
-app/services/metrics/invoices_alerts.py:q = db.query(
-app/services/metrics/invoices_alerts.py:q = db.query(
-app/services/metrics/invoices_alerts.py:q = db.query(
 app/services/metrics/invoices_alerts.py:q = db.query(
 app/services/metrics/invoices_alerts.py:q = db.query(Alert.alert_type, func.count(Alert.id).label("cnt")).filter(
 app/services/metrics/invoices_alerts.py:q = db.query(Alert.project_id, func.count(Alert.id).label("cnt")).filter(
 app/services/metrics/invoices_alerts.py:q = db.query(Alert.severity, func.count(Alert.id).label("cnt")).filter(
 app/services/metrics/invoices_alerts.py:q = db.query(Invoice).filter(
 app/services/metrics/okr_nps.py:all_scores = db.query(ClientNPS.score).filter(
-app/services/metrics/okr_nps.py:clients_map = {c.id: c.name for c in db.query(Client).filter(Client.id.in_(client_ids)).all()} if client_ids else {}
 app/services/metrics/okr_nps.py:clients_map = {c.id: c.name for c in db.query(Client).filter(Client.id.in_(client_ids)).all()} if client_ids else {}
 app/services/metrics/okr_nps.py:filas = db.query(ClientNPS.created_at, ClientNPS.score).filter(
 app/services/metrics/okr_nps.py:krs = db.query(
@@ -1525,13 +1314,10 @@ app/services/metrics/portfolio_performance.py:cycles = db.query(ReviewCycle).fil
 app/services/metrics/portfolio_performance.py:done_q = {r[0]: r[1] for r in db.query(
 app/services/metrics/portfolio_performance.py:portfolios = db.query(Portfolio).filter(
 app/services/metrics/portfolio_performance.py:q = db.query(
-app/services/metrics/portfolio_performance.py:q = db.query(
-app/services/metrics/portfolio_performance.py:q = db.query(
 app/services/metrics/portfolio_performance.py:q = db.query(Timesheet.status, func.count(Timesheet.id).label("cnt")).filter(
 app/services/metrics/portfolio_performance.py:reviews = db.query(PerformanceReview).join(
 app/services/metrics/portfolio_performance.py:subq = db.query(
 app/services/metrics/portfolio_performance.py:total_q = {r[0]: r[1] for r in db.query(
-app/services/metrics/portfolio_performance.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 app/services/metrics/portfolio_performance.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 app/services/metrics/projects.py:blocked = db.query(
 app/services/metrics/projects.py:done_tasks = db.query(Task).filter(
@@ -1546,25 +1332,19 @@ app/services/metrics/projects.py:q = db.query(Task.status, func.count(Task.id).l
 app/services/metrics/projects.py:risks_q = db.query(Risk).filter(Risk.status.notin_(["closed"]))
 app/services/metrics/remaining.py:for sa in db.query(SemAssignment).filter(SemAssignment.was_accepted.isnot(None)).all():
 app/services/metrics/remaining.py:pts = db.query(
-app/services/metrics/remaining.py:pts = db.query(
 app/services/metrics/remaining.py:q = db.query(
 app/services/metrics/remaining.py:rows_raw = db.query(
-app/services/metrics/remaining.py:sprints_q = db.query(Sprint)
 app/services/metrics/remaining.py:sprints_q = db.query(Sprint)
 app/services/metrics/revenue_expenses.py:c.id: c.name for c in db.query(RevenueContract).filter(
 app/services/metrics/revenue_expenses.py:candidatos = {pid for (pid,) in db.query(Expense.project_id).filter(
 app/services/metrics/revenue_expenses.py:candidatos |= {pid for (pid,) in db.query(ExpenseAllocation.project_id).join(
 app/services/metrics/revenue_expenses.py:proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_([k for k, _ in orden])).all()} if orden else {}
 app/services/metrics/revenue_expenses.py:q = db.query(
-app/services/metrics/revenue_expenses.py:q = db.query(
-app/services/metrics/revenue_expenses.py:q = db.query(
 app/services/metrics/revenue_expenses.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 app/services/metrics/rrhh.py:for a in db.query(Absence).filter(
 app/services/metrics/rrhh.py:q = db.query(
-app/services/metrics/rrhh.py:q = db.query(
 app/services/metrics/service_desk.py:closed_q = db.query(Ticket.resolved_at).filter(Ticket.resolved_at.isnot(None))
 app/services/metrics/service_desk.py:opened_q = db.query(Ticket.created_at).filter(Ticket.created_at.isnot(None))
-app/services/metrics/service_desk.py:q = db.query(
 app/services/metrics/service_desk.py:q = db.query(
 app/services/metrics/service_desk.py:q = db.query(Ticket.priority, func.count(Ticket.id).label("n")).group_by(Ticket.priority)
 app/services/metrics/service_desk.py:q = db.query(Ticket.status, func.count(Ticket.id).label("n")).group_by(Ticket.status)
@@ -1575,21 +1355,15 @@ app/services/metrics/service_desk.py:users_data = db.query(User).filter(User.is_
 app/services/metrics/sprints_tasks.py:q = db.query(Epic.status, func.count(Epic.id).label("cnt"))
 app/services/metrics/sprints_tasks.py:q = db.query(ProjectMilestone).filter(
 app/services/metrics/sprints_tasks.py:q = db.query(Sprint).filter(
-app/services/metrics/sprints_tasks.py:q = db.query(Sprint).filter(
-app/services/metrics/sprints_tasks.py:q = db.query(Task.assignee_id, func.count(Task.id).label("cnt")).filter(
 app/services/metrics/sprints_tasks.py:q = db.query(Task.assignee_id, func.count(Task.id).label("cnt")).filter(
 app/services/metrics/sprints_tasks.py:q = db.query(Task.completed_at).filter(
 app/services/metrics/sprints_tasks.py:q = db.query(Task.priority, func.count(Task.id).label("cnt"))
 app/services/metrics/sprints_tasks.py:q = db.query(Task.status, func.count(Task.id).label("cnt"))
 app/services/metrics/sprints_tasks.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
-app/services/metrics/sprints_tasks.py:users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 app/services/metrics/training_git.py:completed = {r[0]: r[1] for r in db.query(
 app/services/metrics/training_git.py:courses = db.query(Course).limit(top_n).all()
 app/services/metrics/training_git.py:proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()} if proj_ids else {}
-app/services/metrics/training_git.py:proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()} if proj_ids else {}
 app/services/metrics/training_git.py:prs = db.query(GitPullRequest).filter(
-app/services/metrics/training_git.py:q = db.query(
-app/services/metrics/training_git.py:q = db.query(
 app/services/metrics/training_git.py:q = db.query(
 app/services/metrics/training_git.py:q_base = db.query(
 app/services/metrics/training_git.py:success_q = {r[0]: r[1] for r in db.query(
@@ -1599,20 +1373,13 @@ app/services/metrics/training_git.py:users_map = {u.id: u.full_name or u.email f
 app/services/metrics/user_costs.py:for c in db.query(CountryEmployerCost).order_by(CountryEmployerCost.country_name).all()
 app/services/metrics/user_costs.py:legacy_n = sum(1 for u in db.query(User).filter(User.status == "active").all()
 app/services/metrics/user_costs.py:names = {c.country_code: c.country_name for c in db.query(CountryEmployerCost).all()}
-app/services/metrics/user_costs.py:names = {c.country_code: c.country_name for c in db.query(CountryEmployerCost).all()}
 app/services/metrics/user_costs.py:return (db.query(UserCostProfile)
 app/services/metrics/user_costs.py:total_active = db.query(User).filter(User.status == "active").count()
 app/services/metrics/user_costs.py:users = {u.id: u for u in db.query(User).filter(User.id.in_([p.user_id for p in profiles])).all()}
 app/services/metrics/user_costs.py:users = {u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
-app/services/metrics/user_costs.py:users = {u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 app/services/metrics/user_costs.py:with_n = sum(1 for u in db.query(User).filter(User.status == "active").all()
 app/services/milestone_service.py:db.query(ProjectMilestone)
-app/services/milestone_service.py:db.query(ProjectMilestone)
 app/services/milestone_service.py:db.query(func.sum(Contract.total_amount)).filter(
-app/services/milestone_service.py:m = db.query(ProjectMilestone).filter(
-app/services/milestone_service.py:m = db.query(ProjectMilestone).filter(
-app/services/milestone_service.py:m = db.query(ProjectMilestone).filter(
-app/services/milestone_service.py:m = db.query(ProjectMilestone).filter(
 app/services/milestone_service.py:m = db.query(ProjectMilestone).filter(
 app/services/milestone_service.py:proj = db.query(Proj).filter(Proj.id == m.project_id).first()
 app/services/milestone_service.py:proj = db.query(Project).filter(Project.id == m.project_id).first()
@@ -1631,9 +1398,7 @@ app/services/ml_trainer.py:q = db.query(Project).filter(
 app/services/ml_trainer.py:ultima = db.query(MLPredictionLog).filter(
 app/services/nps_service.py:db.query(
 app/services/nps_service.py:db.query(ClientHealthSnapshot)
-app/services/nps_service.py:db.query(ClientHealthSnapshot)
 app/services/nps_service.py:db.query(ClientHealthSnapshot, Client.name)
-app/services/nps_service.py:db.query(ClientNPS)
 app/services/nps_service.py:db.query(ClientNPS)
 app/services/nps_service.py:return db.query(Client).filter(Client.id == client_id).first() is not None
 app/services/okr_service.py:active_krs = db.query(KeyResult).filter(
@@ -1667,18 +1432,11 @@ app/services/perf_reminder_service.py:db.query(PerformanceReview)
 app/services/perf_reminder_service.py:db.query(ReviewCycle)
 app/services/perf_reminder_service.py:users = db.query(User).filter(User.id.in_(pending_by_user.keys())).all()
 app/services/performance_service/campanas_360.py:db.query(Review360Campaign)
-app/services/performance_service/campanas_360.py:db.query(Review360Campaign)
-app/services/performance_service/campanas_360.py:db.query(ReviewQuestion)
 app/services/performance_service/campanas_360.py:return db.query(Review360Campaign).filter(Review360Campaign.id == campaign_id).first()
 app/services/performance_service/campanas_360.py:subject = db.query(User).filter(User.id == subject_id).first()
-app/services/performance_service/campanas_360.py:subject = db.query(User).filter(User.id == subject_id).first()
-app/services/performance_service/campanas_360.py:subject = db.query(User).filter(User.id == subject_id).first()
 app/services/performance_service/campanas_360.py:u.id: u for u in db.query(User).filter(User.id.in_(reviewer_ids)).all()
-app/services/performance_service/ciclos_y_preguntas.py:db.query(ReviewQuestion)
 app/services/performance_service/ciclos_y_preguntas.py:q = db.query(ReviewCycle).order_by(ReviewCycle.created_at.desc())
 app/services/performance_service/ciclos_y_preguntas.py:return db.query(ReviewCycle).filter(ReviewCycle.id == cycle_id).first()
-app/services/performance_service/evaluaciones.py:db.query(PerformanceReview)
-app/services/performance_service/evaluaciones.py:db.query(PerformanceReview)
 app/services/performance_service/evaluaciones.py:db.query(PerformanceReview)
 app/services/performance_service/evaluaciones.py:manager = db.query(User).filter(User.id == reviewee.manager_id, User.is_active == True).first()
 app/services/performance_service/evaluaciones.py:return db.query(PerformanceReview).filter(PerformanceReview.id == review_id).first()
@@ -1690,9 +1448,7 @@ app/services/pipeline_service.py:db.query(OpportunityActivity)
 app/services/pipeline_service.py:db.query(PipelineStageConfig)
 app/services/pipeline_service.py:existing = db.query(PipelineStageConfig).filter(
 app/services/pipeline_service.py:q = db.query(Opportunity).options(joinedload(Opportunity.owner)).filter(Opportunity.is_active == True)
-app/services/pipeline_service.py:q = db.query(Opportunity).options(joinedload(Opportunity.owner)).filter(Opportunity.is_active == True)
 app/services/pipeline_service.py:return db.query(Opportunity).filter(
-app/services/pipeline_service.py:stage = db.query(PipelineStageConfig).filter(PipelineStageConfig.id == stage_id).first()
 app/services/pipeline_service.py:stage = db.query(PipelineStageConfig).filter(PipelineStageConfig.id == stage_id).first()
 app/services/portal_conversation_service/_comun.py:group = db.query(AgentGroup).options(joinedload(AgentGroup.members).joinedload(AgentGroupMember.user)).filter(
 app/services/portal_conversation_service/_comun.py:project = db.query(Project).filter(Project.id == project_id).first()
@@ -1710,13 +1466,11 @@ app/services/portal_conversation_service/politicas.py:project = db.query(Project
 app/services/portal_conversation_service/politicas.py:user = db.query(User).filter(User.id == policy.approval_user_id).first()
 app/services/portfolio_service.py:active_members = db.query(func.count(PortfolioProject.id)).filter(
 app/services/portfolio_service.py:db.query(PortfolioProject)
-app/services/portfolio_service.py:db.query(PortfolioProject)
 app/services/portfolio_service.py:db.query(ProjectMilestone)
 app/services/portfolio_service.py:return db.query(Portfolio).filter(Portfolio.id == portfolio_id, Portfolio.is_active == True).first()
 app/services/portfolio_service.py:return db.query(Project).filter(Project.id == project_id).first()
 app/services/predictive_retraining_service.py:q = db.query(Ticket).filter(
 app/services/preferencias_de_aviso.py:fila = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
-app/services/preferencias_de_aviso.py:fila = db.query(UserPreference.extra).filter(UserPreference.user_id == user_id).first()
 app/services/preferencias_de_aviso.py:fila = db.query(UserPreference.extra).filter(UserPreference.user_id == user_id).first()
 app/services/presupuestos_preparar.py:b = db.query(Budget).filter(Budget.id == bid).first()
 app/services/presupuestos_preparar.py:dep = db.query(Department).filter(Department.name == d["department"]).first()
@@ -1736,7 +1490,6 @@ app/services/presupuestos_seguir.py:dep = db.query(User.department).filter(User.
 app/services/presupuestos_seguir.py:deps = [i for (i,) in db.query(Department.id).filter(Department.name.in_(nombres)).all()]
 app/services/presupuestos_seguir.py:for b in db.query(Budget).filter(Budget.estado == "aprobado", Budget.escenario == "base").all():
 app/services/presupuestos_seguir.py:for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b),
-app/services/presupuestos_seguir.py:for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b),
 app/services/presupuestos_seguir.py:for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b), BudgetCommitment.estado == "facturado",
 app/services/presupuestos_seguir.py:gq = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date < hasta)
 app/services/presupuestos_seguir.py:licencias = db.query(ALMLicense).filter(ALMLicense.is_active.isnot(False), ALMLicense.status.notin_(
@@ -1755,13 +1508,9 @@ app/services/presupuestos_seguir.py:return {c.mes: json.loads(c.real or "{}") fo
 app/services/presupuestos_seguir.py:t = db.query(BudgetTransfer).filter(BudgetTransfer.id == transfer_id).first()
 app/services/presupuestos_seguir.py:tarifas = dict(db.query(User.id, User.hourly_rate).all())
 app/services/profitability_service.py:db.query(
-app/services/profitability_service.py:db.query(
-app/services/profitability_service.py:db.query(
-app/services/profitability_service.py:db.query(
 app/services/profitability_service.py:db.query(ExchangeRate)
 app/services/profitability_service.py:db.query(Imputation).filter(Imputation.project_id == project_id, Imputation.is_active == True),
 app/services/profitability_service.py:db.query(Project)
-app/services/profitability_service.py:db.query(ProjectMilestone)
 app/services/profitability_service.py:db.query(ProjectMilestone)
 app/services/profitability_service.py:db.query(ProjectMilestone).filter(
 app/services/profitability_service.py:for u in db.query(User).filter(User.id.in_(user_ids)).all()
@@ -1778,7 +1527,6 @@ app/services/project_service.py:member_rows = self.db.query(
 app/services/project_service.py:new_client = db.query(Client).filter(Client.id == data["client_id"]).first()
 app/services/project_service.py:proj = self.db.query(Project).filter(Project.id == project_id).first()
 app/services/project_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/project_service.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/project_service.py:project_ids = db.query(func.distinct(Imputation.project_id)).filter(
 app/services/project_service.py:q = db.query(ProjectMilestone)
 app/services/project_service.py:return db.query(Project).filter(Project.id == project_id).first()
@@ -1794,8 +1542,6 @@ app/services/project_service.py:tasks_total = self.db.query(
 app/services/project_service.py:total_est = self.db.query(func.sum(Task.estimated_hours)).filter(
 app/services/proposal_service.py:db.query(ProposalTemplate)
 app/services/proposal_service.py:opp = db.query(Opportunity).filter(Opportunity.id == opp_id, Opportunity.is_active == True).first()
-app/services/proposal_service.py:opp = db.query(Opportunity).filter(Opportunity.id == opp_id, Opportunity.is_active == True).first()
-app/services/proposal_service.py:opp = db.query(Opportunity).filter(Opportunity.id == opp_id, Opportunity.is_active == True).first()
 app/services/proposal_service.py:opp.owner = db.query(User).filter(User.id == opp.owner_id).first()
 app/services/proposal_service.py:t = db.query(ProposalTemplate).filter(ProposalTemplate.id == template_id).first()
 app/services/psa_flows.py:conflict = db.query(Absence).filter(
@@ -1804,46 +1550,32 @@ app/services/psa_flows.py:db.query(Imputation).filter(
 app/services/psa_flows.py:db.query(Sprint)
 app/services/psa_flows.py:db.query(func.sum(CapacityPlan.planned_hours))
 app/services/psa_flows.py:imp = db.query(Imputation).filter(Imputation.id == imputation_id).first()
-app/services/psa_flows.py:imp = db.query(Imputation).filter(Imputation.id == imputation_id).first()
 app/services/psa_flows.py:imps = db.query(Imputation).filter(
 app/services/psa_flows.py:imps_q = db.query(Imputation).options(joinedload(Imputation.user)).filter(
 app/services/psa_flows.py:project = db.query(Project).filter(Project.id == imp.project_id).first()
 app/services/psa_flows.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/psa_flows.py:ts = db.query(Timesheet).filter(
 app/services/psa_flows.py:ts = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
-app/services/psa_flows.py:ts = db.query(Timesheet).filter(Timesheet.id == timesheet_id).first()
 app/services/psa_flows.py:user_obj = db.query(User).filter(User.id == user_id).first()
 app/services/public_forms_service.py:db.query(PublicFormSubmission)
 app/services/public_forms_service.py:return db.query(PublicForm).filter(
-app/services/public_forms_service.py:return db.query(PublicForm).filter(
 app/services/raci_service.py:1 for st in db.query(SprintTask).filter(SprintTask.sprint_id == sprint.id).all()
 app/services/raci_service.py:case = db.query(UATCase).filter(
-app/services/raci_service.py:case = db.query(UATCase).filter(
 app/services/raci_service.py:cases = db.query(UATCase).filter(
-app/services/raci_service.py:db.query(RACIEntry)
 app/services/raci_service.py:db.query(RACIEntry)
 app/services/raci_service.py:db.query(Task)
 app/services/raci_service.py:db.query(_Task)
 app/services/raci_service.py:entry = db.query(PCE).filter(
-app/services/raci_service.py:entry = db.query(PCE).filter(
-app/services/raci_service.py:entry = db.query(PCE).filter(PCE.id == entry.id).first()
 app/services/raci_service.py:entry = db.query(PCE).filter(PCE.id == entry.id).first()
 app/services/raci_service.py:entry = db.query(RACIEntry).filter(
 app/services/raci_service.py:existing = db.query(BurnoutRiskSnapshot).filter(
 app/services/raci_service.py:existing = db.query(PCE).filter(
 app/services/raci_service.py:horas = db.query(func.sum(Imputation.hours)).filter(
 app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/raci_service.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/raci_service.py:q = db.query(PCE).filter(
 app/services/raci_service.py:q = db.query(UATCase).filter(
 app/services/raci_service.py:q = db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active)
 app/services/raci_service.py:saved = db.query(SprintRetroNote).filter(SprintRetroNote.sprint_id == sprint_id).first()
-app/services/raci_service.py:saved = db.query(SprintRetroNote).filter(SprintRetroNote.sprint_id == sprint_id).first()
-app/services/raci_service.py:sprint = db.query(_Sprint).filter(
 app/services/raci_service.py:sprint = db.query(_Sprint).filter(
 app/services/raci_service.py:user = db.query(_User).filter(_User.id == entry_in.user_id).first()
 app/services/raci_service.py:users = db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active).all()
@@ -1874,10 +1606,8 @@ app/services/revenue_service.py:c = db.query(RevenueContract).filter(RevenueCont
 app/services/revenue_service.py:c.id: c for c in db.query(RevenueContract)
 app/services/revenue_service.py:contracts = db.query(RevenueContract).filter(RevenueContract.is_active == True).all()
 app/services/revenue_service.py:db.query(
-app/services/revenue_service.py:db.query(
 app/services/revenue_service.py:db.query(RevenueContract)
 app/services/revenue_service.py:db.query(RevenueEntry.id)
-app/services/revenue_service.py:db.query(RevenueObligation)
 app/services/revenue_service.py:db.query(RevenueObligation)
 app/services/revenue_service.py:db.query(RevenuePeriodClose)
 app/services/revenue_service.py:db.query(func.sum(Imputation.hours))
@@ -1888,15 +1618,13 @@ app/services/revenue_service.py:if db.query(RevenueEntry.id).filter(RevenueEntry
 app/services/revenue_service.py:imps = db.query(Imputation).filter(
 app/services/revenue_service.py:milestone = db.query(ProjectMilestone).filter(ProjectMilestone.id == milestone_id).first()
 app/services/revenue_service.py:ob = db.query(RevenueObligation).filter(RevenueObligation.id == obligation_id).first()
-app/services/revenue_service.py:ob = db.query(RevenueObligation).filter(RevenueObligation.id == obligation_id).first()
 app/services/revenue_service.py:orig = db.query(RevenueEntry).filter(RevenueEntry.id == entry_id).first()
-app/services/revenue_service.py:proj = db.query(Project).filter(Project.id == contract.project_id).first()
 app/services/revenue_service.py:proj = db.query(Project).filter(Project.id == contract.project_id).first()
 app/services/revenue_service.py:q = db.query(RevenueContract)
 app/services/revenue_service.py:q = db.query(RevenueEntry)
 app/services/revenue_service.py:tareas = db.query(Task.status).filter(Task.project_id == proj.id).all()
 app/services/revenue_service.py:ya = (db.query(func.sum(RevenueEntry.amount)).filter(
-app/services/risk_service.py:db.query(Risk)
+app/services/riesgo_de_proyecto.py:return (db.query(ProjectRiskScore).filter(ProjectRiskScore.project_id == proyecto_id)
 app/services/risk_service.py:db.query(Risk)
 app/services/risk_service.py:q = db.query(Risk).options(joinedload(Risk.owner)).filter(
 app/services/salesforce_service.py:db.query(IntegrationConnector)
@@ -1907,11 +1635,9 @@ app/services/scenarios_service.py:s = db.query(ScenarioModel).options(jl(Scenari
 app/services/scenarios_service.py:scenario = db.query(ScenarioModel).options(
 app/services/scenarios_service.py:scenarios = db.query(ScenarioModel).options(
 app/services/scheduled_reports.py:report = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
-app/services/scheduled_reports.py:report = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
 app/services/scheduled_reports.py:reports = db.query(ScheduledReport).filter(
 app/services/scim_service.py:db.query(Organization)
 app/services/scim_service.py:db.query(Organization.id)
-app/services/scim_service.py:existing = db.query(User).filter(
 app/services/scim_service.py:existing = db.query(User).filter(
 app/services/semantic_classifier.py:c.text_snippet for c in self.db.query(SemEmbeddingCache)
 app/services/semantic_classifier.py:done_tasks = self.db.query(Task).filter(
@@ -1951,20 +1677,16 @@ app/services/service_desk/agent_group_service.py:member = db.query(AgentGroupMem
 app/services/service_desk/agent_group_service.py:user = db.query(User).filter(User.id == user_id).first()
 app/services/service_desk/ai_auto_resolution_service.py:consulta = db.query(Ticket).filter(
 app/services/service_desk/ai_auto_resolution_service.py:db.query(Ticket)
-app/services/service_desk/ai_auto_resolution_service.py:db.query(Ticket)
-app/services/service_desk/ai_auto_resolution_service.py:db.query(sqlfunc.count(Ticket.id))
 app/services/service_desk/ai_auto_resolution_service.py:db.query(sqlfunc.count(Ticket.id))
 app/services/service_desk/ai_auto_resolution_service.py:fila = db.query(AppSetting).filter(AppSetting.key == clave).first()
 app/services/service_desk/ai_auto_resolution_service.py:fila = db.query(AppSetting).filter(AppSetting.key == k).first()
 app/services/service_desk/ai_auto_resolution_service.py:q = db.query(KBArticle).filter(
-app/services/service_desk/ai_auto_resolution_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
 app/services/service_desk/ai_auto_resolution_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
 app/services/service_desk/ai_suggest_service.py:canned = db.query(CannedResponse).filter(CannedResponse.is_active == True).all()
 app/services/service_desk/alert_correlation_service.py:aloja = db.query(CIRelation.source_ci_id).filter(
 app/services/service_desk/alert_correlation_service.py:db.query(Ticket)
 app/services/service_desk/alert_correlation_service.py:db.query(Ticket).filter(Ticket.id.in_(list(ticket_ids))).all()
 app/services/service_desk/alert_correlation_service.py:depende = db.query(CIRelation.target_ci_id).filter(
-app/services/service_desk/alert_correlation_service.py:q = db.query(Ticket).filter(
 app/services/service_desk/alert_correlation_service.py:q = db.query(Ticket).filter(
 app/services/service_desk/alert_correlation_service.py:tickets = db.query(Ticket).filter(Ticket.id.in_(ticket_ids)).all()
 app/services/service_desk/analytics_service.py:agent_tickets = db.query(Ticket).filter(
@@ -1975,18 +1697,15 @@ app/services/service_desk/announcement_service.py:return db.query(Announcement).
 app/services/service_desk/autonomous_agent_service.py:db.query(
 app/services/service_desk/autonomous_agent_service.py:db.query(Ticket)
 app/services/service_desk/autonomous_agent_service.py:db.query(func.count(AutonomousPlaybookExecution.id))
-app/services/service_desk/autonomous_agent_service.py:db.query(func.count(AutonomousPlaybookExecution.id))
 app/services/service_desk/autonomous_agent_service.py:db_rows = db.query(AutonomousPlaybook).filter(AutonomousPlaybook.is_active.is_(True)).all()
 app/services/service_desk/autonomous_agent_service.py:ids += [r[0] for r in db.query(AgentGroupMember.user_id).filter(
 app/services/service_desk/autonomous_agent_service.py:q = db.query(AutonomousPlaybookExecution).order_by(
-app/services/service_desk/autonomous_agent_service.py:row = db.query(AutonomousPlaybook).filter(AutonomousPlaybook.id == playbook_id).first()
 app/services/service_desk/autonomous_agent_service.py:row = db.query(AutonomousPlaybook).filter(AutonomousPlaybook.id == playbook_id).first()
 app/services/service_desk/autonomous_agent_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/service_desk/autonomous_agent_service.py:total = db.query(func.count(AutonomousPlaybookExecution.id)).scalar() or 0
 app/services/service_desk/autonomous_agent_service.py:ya_evaluados = db.query(AutonomousPlaybookExecution.ticket_id)
 app/services/service_desk/buzones.py:filas = (db.query(InboundMessage, Ticket.number)
 app/services/service_desk/cab_workflow_service.py:activos = {r[0] for r in db.query(User.id).filter(User.id.in_(ids), User.is_active == True).all()} # noqa: E712
-app/services/service_desk/cab_workflow_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/cab_workflow_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/cab_workflow_service.py:if not db.query(User.id).filter(User.id == executor_user_id, User.is_active == True).first(): # noqa: E712
 app/services/service_desk/cab_workflow_service.py:return db.query(ChangeApproval).filter(ChangeApproval.change_id == change_id).order_by(
@@ -2013,24 +1732,15 @@ app/services/service_desk/change_calendar_service.py:versiones = db.query(Releas
 app/services/service_desk/change_impact_service/cab.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/comunicacion.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/planes.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
-app/services/service_desk/change_impact_service/planes.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/planes.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
-app/services/service_desk/change_impact_service/planes.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
-app/services/service_desk/change_impact_service/riesgo.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/riesgo.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/riesgo.py:ci = db.query(ConfigurationItem).filter(ConfigurationItem.id == ci_id).first()
 app/services/service_desk/change_impact_service/riesgo.py:db.query(CIRelation)
-app/services/service_desk/change_impact_service/riesgo.py:db.query(CIRelation)
 app/services/service_desk/change_impact_service/riesgo.py:db.query(ConfigurationItem)
-app/services/service_desk/change_impact_service/riesgo.py:db.query(func.count(Ticket.id))
 app/services/service_desk/change_impact_service/riesgo.py:db.query(func.count(Ticket.id))
 app/services/service_desk/change_impact_service/riesgo.py:q = db.query(Ticket.created_at).filter(
 app/services/service_desk/change_impact_service/simulacion.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_impact_service/simulacion.py:q = db.query(Ticket.created_at).filter(
-app/services/service_desk/change_management_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
-app/services/service_desk/change_management_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
-app/services/service_desk/change_management_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
-app/services/service_desk/change_management_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_management_service.py:change = db.query(ITSMChangeRequest).filter(ITSMChangeRequest.id == change_id).first()
 app/services/service_desk/change_management_service.py:row = db.query(AppSetting).filter(AppSetting.key == _rollout_state_key(change_id)).first()
 app/services/service_desk/change_management_service.py:row = db.query(AppSetting).filter(AppSetting.key == key).first()
@@ -2046,7 +1756,6 @@ app/services/service_desk/cmdb_relation_service.py:outgoing = db.query(CIRelatio
 app/services/service_desk/cmdb_relation_service.py:relations = db.query(CIRelation).options(
 app/services/service_desk/cmdb_service.py:consulta = db.query(ConfigurationItem).options(
 app/services/service_desk/cmdb_service.py:db.query(ALMAsset)
-app/services/service_desk/cmdb_service.py:filas = (db.query(CMDBChangelog).filter(CMDBChangelog.item_id == ci.id)
 app/services/service_desk/comment_service.py:db.query(Ticket)
 app/services/service_desk/csat_service.py:db.query(Ticket)
 app/services/service_desk/customer_context_service.py:recent_tickets = db.query(Ticket).filter(
@@ -2055,7 +1764,6 @@ app/services/service_desk/escalation_service.py:open_tickets = db.query(Ticket).
 app/services/service_desk/escalation_service.py:q = db.query(EscalationLog).options(
 app/services/service_desk/escalation_service.py:return [r[0] for r in db.query(AgentGroupMember.user_id).filter(
 app/services/service_desk/escalation_service.py:return db.query(EscalationRule).order_by(EscalationRule.sort_order).all()
-app/services/service_desk/escalation_service.py:return db.query(TicketHistory.id).filter(
 app/services/service_desk/escalation_service.py:return db.query(func.max(EscalationLog.triggered_at)).filter(
 app/services/service_desk/escalation_service.py:rule = db.query(EscalationRule).filter(EscalationRule.id == rule_id).first()
 app/services/service_desk/fulfillment_service.py:hermanas = db.query(Ticket).filter(Ticket.parent_ticket_id == peticion.id, Ticket.source == ORIGEN).all()
@@ -2063,13 +1771,9 @@ app/services/service_desk/fulfillment_service.py:if not tareas or db.query(Ticke
 app/services/service_desk/governance_compliance_service.py:activos = db.query(func.count(CI.id)).filter(CI.is_active.is_(True))
 app/services/service_desk/governance_compliance_service.py:db.query(ITSMChangeRequest)
 app/services/service_desk/governance_compliance_service.py:db.query(Ticket)
-app/services/service_desk/governance_compliance_service.py:db.query(Ticket)
-app/services/service_desk/governance_compliance_service.py:db.query(Ticket)
-app/services/service_desk/governance_compliance_service.py:db.query(Ticket)
 app/services/service_desk/governance_compliance_service.py:db.query(User)
 app/services/service_desk/governance_compliance_service.py:db.query(func.count(ITSMChangeRequest.id))
 app/services/service_desk/governance_compliance_service.py:db.query(func.count(Problem.id))
-app/services/service_desk/governance_compliance_service.py:db.query(func.count(Ticket.id))
 app/services/service_desk/governance_compliance_service.py:db.query(func.count(Ticket.id))
 app/services/service_desk/governance_compliance_service.py:if not db.query(MajorIncident).filter(
 app/services/service_desk/governance_compliance_service.py:problems = db.query(Problem).filter(Problem.created_at >= since).all()
@@ -2090,7 +1794,6 @@ app/services/service_desk/incident_intelligence_service.py:fast_q = db.query(fun
 app/services/service_desk/jira_sync_service.py:config: Optional[JiraConfig] = db.query(JiraConfig).filter(
 app/services/service_desk/jira_sync_service.py:db.query(JiraFieldMap)
 app/services/service_desk/jira_sync_service.py:db.query(JiraSyncMap)
-app/services/service_desk/jira_sync_service.py:db.query(JiraSyncMap)
 app/services/service_desk/jira_sync_service.py:db.query(_JiraSyncLog)
 app/services/service_desk/jira_sync_service.py:ticket: Optional[Ticket] = db.query(Ticket).filter(
 app/services/service_desk/kb_calidad.py:articulos = [a for a in db.query(KBArticle).filter(KBArticle.status == KBStatus.published,
@@ -2106,8 +1809,6 @@ app/services/service_desk/kb_calidad.py:q = db.query(KBCorrection).filter(KBCorr
 app/services/service_desk/kb_calidad.py:titulos = dict(db.query(KBArticle.id, KBArticle.number).all())
 app/services/service_desk/kb_service.py:article = scope_kb_query(db.query(KBArticle), db, current_user).filter(KBArticle.id == article_id).first()
 app/services/service_desk/kb_service.py:db.query(KBArticleVersion)
-app/services/service_desk/kb_service.py:db.query(KBArticleVersion)
-app/services/service_desk/kb_service.py:db.query(KBArticleVersion)
 app/services/service_desk/kb_service.py:q = db.query(KBArticle).filter(KBArticle.id == article_id)
 app/services/service_desk/kb_service.py:q = db.query(KBArticle).options(joinedload(KBArticle.author))
 app/services/service_desk/kb_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
@@ -2116,11 +1817,6 @@ app/services/service_desk/kb_sugerencias.py:q = db.query(KBArticle).filter(KBArt
 app/services/service_desk/known_error_service.py:db.query(IncidentToProblem)
 app/services/service_desk/known_error_service.py:db.query(KBArticle)
 app/services/service_desk/known_error_service.py:db.query(KnownError)
-app/services/service_desk/known_error_service.py:db.query(KnownError)
-app/services/service_desk/known_error_service.py:db.query(KnownError)
-app/services/service_desk/known_error_service.py:db.query(KnownError)
-app/services/service_desk/known_error_service.py:db.query(KnownError)
-app/services/service_desk/known_error_service.py:db.query(KnownErrorTicket)
 app/services/service_desk/known_error_service.py:db.query(KnownErrorTicket)
 app/services/service_desk/known_error_service.py:tickets = db.query(Ticket).filter(Ticket.id.in_(ids)).all()
 app/services/service_desk/link_service.py:existing = db.query(TicketLink).filter(
@@ -2137,16 +1833,11 @@ app/services/service_desk/merge_split_service.py:ticket = db.query(Ticket).filte
 app/services/service_desk/ml_routing_service.py:cat = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
 app/services/service_desk/ml_routing_service.py:db.query(
 app/services/service_desk/ml_routing_service.py:db.query(RoutingFeedback)
-app/services/service_desk/ml_routing_service.py:db.query(RoutingFeedback)
-app/services/service_desk/ml_routing_service.py:db.query(RoutingFeedback)
-app/services/service_desk/ml_routing_service.py:db.query(RoutingFeedback)
 app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.avg(RoutingFeedback.csat_score))
-app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.avg(RoutingFeedback.resolution_minutes))
 app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.avg(RoutingFeedback.resolution_minutes))
 app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.avg(_Ticket.csat_score))
 app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.count(RoutingFeedback.id))
 app/services/service_desk/ml_routing_service.py:db.query(sqlfunc.count(Ticket.id))
-app/services/service_desk/ml_routing_service.py:si = db.query(ServiceItem).filter(ServiceItem.id == ticket.service_item_id).first()
 app/services/service_desk/ml_routing_service.py:si = db.query(ServiceItem).filter(ServiceItem.id == ticket.service_item_id).first()
 app/services/service_desk/ml_routing_service.py:ticket = db.query(Ticket).filter(Ticket.id == row.ticket_id).first()
 app/services/service_desk/ml_routing_service.py:total_routed = db.query(sqlfunc.count(RoutingFeedback.id)).scalar() or 0
@@ -2165,9 +1856,7 @@ app/services/service_desk/predictive_analytics_service.py:db.query(Ticket)
 app/services/service_desk/predictive_analytics_service.py:db.query(Ticket.resolution_minutes)
 app/services/service_desk/predictive_analytics_service.py:db.query(func.count(KBArticle.id))
 app/services/service_desk/predictive_analytics_service.py:db.query(func.count(Ticket.id))
-app/services/service_desk/predictive_analytics_service.py:db.query(func.count(Ticket.id))
 app/services/service_desk/predictive_analytics_service.py:q = db.query(Ticket).filter(
-app/services/service_desk/problem_management_service.py:db.query(IncidentToProblem)
 app/services/service_desk/problem_management_service.py:db.query(IncidentToProblem)
 app/services/service_desk/problem_management_service.py:return db.query(ProblemRcaTemplate).filter(ProblemRcaTemplate.id == template_id).first()
 app/services/service_desk/problem_management_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
@@ -2176,14 +1865,12 @@ app/services/service_desk/problem_service.py:linked_tickets = db.query(Ticket).f
 app/services/service_desk/problem_service.py:q = db.query(Problem).options(
 app/services/service_desk/problem_service.py:tickets = db.query(Ticket).filter(Ticket.id.in_(ticket_ids)).all()
 app/services/service_desk/rca_wizard_service.py:db.query(ProblemRcaTemplate)
-app/services/service_desk/rca_wizard_service.py:db.query(ProblemRcaTemplate)
 app/services/service_desk/routing_rule_service.py:return db.query(RoutingRule).order_by(RoutingRule.priority).all()
 app/services/service_desk/routing_rule_service.py:rule = db.query(RoutingRule).filter(RoutingRule.id == rule_id).first()
 app/services/service_desk/routing_rule_service.py:rules = db.query(RoutingRule).filter(
 app/services/service_desk/scoping.py:cli = db.query(Client).filter(Client.id == client_id).first()
 app/services/service_desk/scoping.py:ctr = db.query(Contract).filter(Contract.id == contract_id).first()
 app/services/service_desk/scoping.py:db.query(ConfigurationItem.id).filter(
-app/services/service_desk/scoping.py:p = db.query(SLAPolicy).filter(
 app/services/service_desk/scoping.py:p = db.query(SLAPolicy).filter(
 app/services/service_desk/scoping.py:por_aprobar = db.query(TicketApproval.ticket_id).filter(
 app/services/service_desk/scoping.py:return db.query(SLAPolicy).filter(
@@ -2194,7 +1881,6 @@ app/services/service_desk/sla_assignment_service.py:client = db.query(Client).fi
 app/services/service_desk/sla_assignment_service.py:contract = db.query(Contract).filter(Contract.id == contract_id).first()
 app/services/service_desk/sla_assignment_service.py:policy = db.query(SLAPolicy).filter(
 app/services/service_desk/sla_del_ticket.py:db.query(SLAPolicy).filter(SLAPolicy.id == ticket.sla_policy_id).first()
-app/services/service_desk/sla_event_service.py:events = db.query(SLAEvent).filter(
 app/services/service_desk/sla_event_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/service_desk/sla_monitor_service.py:candidatos = db.query(ALMContract).filter(
 app/services/service_desk/sla_monitor_service.py:db.query(Ticket)
@@ -2209,7 +1895,6 @@ app/services/service_desk/smart_catalog_service.py:db.query(
 app/services/service_desk/smart_catalog_service.py:db.query(ServiceItem)
 app/services/service_desk/smart_catalog_service.py:db.query(Ticket.service_item_id)
 app/services/service_desk/smart_catalog_service.py:svc = db.query(ServiceItem).filter(ServiceItem.id == service_id).first()
-app/services/service_desk/smart_catalog_service.py:svc = db.query(ServiceItem).filter(ServiceItem.id == service_id).first()
 app/services/service_desk/status_page_service.py:component = db.query(StatusPageComponent).filter(
 app/services/service_desk/status_page_service.py:component = db.query(StatusPageComponent).filter(StatusPageComponent.id == component_id).first()
 app/services/service_desk/status_page_service.py:ids = [r[0] for r in db.query(Organization.id).limit(2).all()]
@@ -2222,7 +1907,6 @@ app/services/service_desk/ticket_creation_service.py:cliente = db.query(ClientUs
 app/services/service_desk/ticket_creation_service.py:db.query(AgentGroupMember)
 app/services/service_desk/ticket_creation_service.py:for m in db.query(AgentGroupMember).all():
 app/services/service_desk/ticket_creation_service.py:service_item = db.query(ServiceItem).filter(ServiceItem.id == payload.service_item_id).first()
-app/services/service_desk/ticket_creation_service.py:service_item = db.query(ServiceItem).filter(ServiceItem.id == payload.service_item_id).first()
 app/services/service_desk/ticket_creation_service.py:usuario = db.query(User).filter(func.lower(User.email) == correo, User.is_active == True).first() # noqa: E712
 app/services/service_desk/ticket_event_processor.py:db.query(TicketEvent)
 app/services/service_desk/ticket_event_processor.py:ids = [r[0] for r in db.query(OnCallEntry.user_id).join(OnCallSchedule).filter(
@@ -2233,11 +1917,7 @@ app/services/service_desk/ticket_query_service.py:q = db.query(Ticket).options(
 app/services/service_desk/ticket_read_service.py:"number": db.query(Ticket.number).filter(Ticket.id == ticket.parent_ticket_id).scalar()}
 app/services/service_desk/ticket_read_service.py:# ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/service_desk/ticket_read_service.py:db.query(AgentGroupMember)
-app/services/service_desk/ticket_read_service.py:db.query(AgentGroupMember)
 app/services/service_desk/ticket_read_service.py:db.query(ThreadedComment)
-app/services/service_desk/ticket_read_service.py:db.query(Ticket)
-app/services/service_desk/ticket_read_service.py:db.query(Ticket)
-app/services/service_desk/ticket_read_service.py:db.query(Ticket)
 app/services/service_desk/ticket_read_service.py:db.query(Ticket)
 app/services/service_desk/ticket_read_service.py:query = db.query(Ticket).options(
 app/services/service_desk/ticket_read_service.py:scope_ticket_query(db.query(Ticket), db, current_user)
@@ -2249,8 +1929,6 @@ app/services/service_desk/watcher_service.py:return db.query(TicketWatcher).filt
 app/services/service_desk/watcher_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/service_desk/workflow_designer_service.py:db.query(WorkflowBlueprintVersion)
 app/services/service_desk/workflow_engine.py:db.query(WorkflowBlueprintVersion)
-app/services/service_desk/workflow_engine.py:db.query(WorkflowBlueprintVersion)
-app/services/service_desk/workflow_engine.py:db.query(WorkflowBlueprintVersion)
 app/services/service_desk/workflow_engine.py:db.query(WorkflowRun)
 app/services/service_desk/workflow_engine.py:db.query(WorkflowRunStep)
 app/services/service_desk/workflow_engine.py:ids += [r[0] for r in n.db.query(AgentGroupMember.user_id)
@@ -2260,13 +1938,8 @@ app/services/service_desk/workload_service.py:db.query(_func.avg(Ticket.csat_sco
 app/services/service_desk/workload_service.py:group = db.query(AgentGroup).options(
 app/services/service_desk/workload_service.py:members = db.query(AgentGroupMember).filter(AgentGroupMember.group_id == group_id).all()
 app/services/service_desk/workload_service.py:return db.query(func.count(Ticket.id)).filter(
-app/services/service_desk/workload_service.py:return db.query(func.count(Ticket.id)).filter(
 app/services/service_desk/workload_service.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/service_desk/workload_service.py:user = db.query(User).filter(User.id == user_id).first()
-app/services/service_desk/workload_service.py:user = db.query(User).filter(User.id == user_id).first()
-app/services/session_security.py:db.query(UserSession)
-app/services/session_security.py:db.query(UserSession)
-app/services/session_security.py:db.query(UserSession)
 app/services/session_security.py:db.query(UserSession)
 app/services/settings_audit_service.py:q = db.query(SettingsAuditLog)
 app/services/settings_service/catalogos.py:a = db.query(Area).filter(Area.id == area_id).first()
@@ -2279,29 +1952,21 @@ app/services/settings_service/catalogos.py:if db.query(CustomProjectStatus).coun
 app/services/settings_service/catalogos.py:if db.query(CustomProjectStatus).filter(
 app/services/settings_service/catalogos.py:if db.query(CustomProjectType).count() == 0:
 app/services/settings_service/catalogos.py:if db.query(CustomProjectType).filter(
-app/services/settings_service/catalogos.py:if db.query(CustomTaskStatus).count() == 0:
-app/services/settings_service/catalogos.py:if db.query(CustomTaskStatus).filter(
 app/services/settings_service/catalogos.py:if db.query(Department).filter(
-app/services/settings_service/catalogos.py:item = db.query(CustomProjectStatus).filter(CustomProjectStatus.id == item_id).first()
+app/services/settings_service/catalogos.py:if oid and db.query(Office.id).filter(Office.id == oid).first() is None:
 app/services/settings_service/catalogos.py:item = db.query(CustomProjectStatus).filter(CustomProjectStatus.id == item_id).first()
 app/services/settings_service/catalogos.py:item = db.query(CustomProjectType).filter(CustomProjectType.id == item_id).first()
-app/services/settings_service/catalogos.py:item = db.query(CustomProjectType).filter(CustomProjectType.id == item_id).first()
-app/services/settings_service/catalogos.py:item = db.query(CustomTaskStatus).filter(CustomTaskStatus.id == item_id).first()
-app/services/settings_service/catalogos.py:item = db.query(CustomTaskStatus).filter(CustomTaskStatus.id == item_id).first()
 app/services/settings_service/catalogos.py:item = db.query(Department).filter(Department.id == item_id).first()
-app/services/settings_service/catalogos.py:item = db.query(Department).filter(Department.id == item_id).first()
-app/services/settings_service/catalogos.py:item = db.query(Holiday).filter(Holiday.id == item_id).first()
 app/services/settings_service/catalogos.py:item = db.query(Holiday).filter(Holiday.id == item_id).first()
 app/services/settings_service/catalogos.py:return db.query(CustomProjectStatus).filter(
 app/services/settings_service/catalogos.py:return db.query(CustomProjectType).filter(
-app/services/settings_service/catalogos.py:return db.query(CustomTaskStatus).filter(
 app/services/settings_service/catalogos.py:return db.query(Department).filter(Department.is_active == True).order_by(Department.name).all()
 app/services/settings_service/catalogos.py:return db.query(Holiday).order_by(Holiday.date).all()
+app/services/settings_service/catalogos.py:return db.query(WorkflowState).filter(WorkflowState.project_id.is_(None))
 app/services/skill_service.py:db.query(
 app/services/skill_service.py:db.query(Skill)
 app/services/skill_service.py:db.query(UserSkill)
 app/services/skill_service.py:q = db.query(Skill).filter(Skill.is_active == True)
-app/services/skill_service.py:q = db.query(SkillHistory).filter(SkillHistory.user_id == user_id)
 app/services/skill_service.py:return db.query(Skill).filter(Skill.id == skill_id).first()
 app/services/skill_service.py:return db.query(Skill).filter(Skill.name == name).first()
 app/services/skill_service.py:return db.query(UserSkill).filter(
@@ -2316,15 +1981,11 @@ app/services/slack_service.py:config = db.query(SlackConfig).filter(SlackConfig.
 app/services/slack_service.py:config = db.query(SlackConfig).filter(SlackConfig.is_active == True).first()
 app/services/slack_service.py:configs = db.query(SlackConfig).all()
 app/services/sprint_service.py:db.query(Sprint)
-app/services/sprint_service.py:db.query(Sprint)
-app/services/sprint_service.py:db.query(Sprint)
-app/services/sprint_service.py:db.query(Sprint)
 app/services/sprint_service.py:db.query(SprintTask.task_id)
 app/services/sprint_service.py:db.query(Task)
 app/services/sprint_service.py:db.query(func.max(Sprint.number)).filter(Sprint.project_id == project_id).scalar() or 0
 app/services/sprint_service.py:db.query(func.max(SprintTask.backlog_order))
 app/services/sprint_service.py:existing = db.query(SprintTask).filter(
-app/services/sprint_service.py:q = db.query(Sprint).filter(
 app/services/sprint_service.py:q = db.query(Sprint).filter(
 app/services/sprint_service.py:q = db.query(Sprint).options(
 app/services/sprint_service.py:q = db.query(Sprint).options(joinedload(Sprint.project))
@@ -2333,16 +1994,12 @@ app/services/sprint_service.py:st = db.query(SprintTask).filter(
 app/services/sprint_service.py:task = db.query(Task).filter(
 app/services/task_service.py:cfg = db.query(SemConfig).first()
 app/services/task_service.py:db.query(ProjectMember)
-app/services/task_service.py:db.query(ProjectMember)
 app/services/task_service.py:db.query(Task)
 app/services/task_service.py:db.query(TaskDependency)
-app/services/task_service.py:db.query(TaskDependency)
-app/services/task_service.py:db.query(TaskMovementLog)
 app/services/task_service.py:db.query(ThreadedComment)
 app/services/task_service.py:dep = db.query(TaskDependency).filter(TaskDependency.id == dep_id, TaskDependency.is_active == True).first()
 app/services/task_service.py:has_task = db.query(Task).filter(
 app/services/task_service.py:pendientes += [s for (s,) in db.query(TaskDependency.successor_id).filter(
-app/services/task_service.py:project = db.query(Project).filter(Project.id == task.project_id).first()
 app/services/task_service.py:project = db.query(Project).filter(Project.id == task.project_id).first()
 app/services/task_service.py:q = db.query(Task).filter(Task.project_id == project_id)
 app/services/task_service.py:return db.query(SemConfig).first()
@@ -2352,7 +2009,6 @@ app/services/tasks/bulk.py:es_lead = db.query(ProjectMember).filter(
 app/services/tasks/bulk.py:proyecto = db.query(Project).filter(Project.id == task.project_id).first()
 app/services/tasks/bulk.py:tasks = db.query(Task).options(joinedload(Task.assignee)).filter(Task.id.in_(task_id_list)).all()
 app/services/tasks/queries.py:db.query(SprintTask.task_id)
-app/services/tasks/queries.py:db.query(Task)
 app/services/tasks/queries.py:db.query(Task)
 app/services/tasks/queries.py:members = db.query(ProjectMember).filter(
 app/services/tasks/queries.py:return db.query(Task).filter(Task.id == task_id).first()
@@ -2377,7 +2033,6 @@ app/services/user_service.py:by_project = db.query(
 app/services/user_service.py:check = db.query(User).filter(User.id == check.manager_id).first()
 app/services/user_service.py:db.query(Imputation.user_id, func.count(func.distinct(Imputation.project_id)).label("cnt"))
 app/services/user_service.py:db.query(Imputation.user_id, func.sum(Imputation.hours).label("total"))
-app/services/user_service.py:db.query(Imputation.user_id, func.sum(Imputation.hours).label("total"))
 app/services/user_service.py:db.query(Task.assignee_id, func.count(Task.id).label("cnt"))
 app/services/user_service.py:db.query(User).filter(User.is_active == True),
 app/services/user_service.py:db.query(User).filter(User.is_active == True, User.status == UserStatus.active),
@@ -2388,13 +2043,10 @@ app/services/user_service.py:if db.query(User).filter(User.username == payload.u
 app/services/user_service.py:manager = db.query(User).filter(User.id == current.manager_id).first()
 app/services/user_service.py:manager = db.query(User).filter(User.id == manager_id).first()
 app/services/user_service.py:pref = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
-app/services/user_service.py:pref = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
 app/services/user_service.py:q = scope_users_query(db.query(User), current_user)
 app/services/user_service.py:return db.query(User).filter(User.id == user_id).first()
 app/services/user_service.py:tasks_done = db.query(func.count(Task.id)).filter(
 app/services/user_service.py:total_logged = db.query(func.sum(Imputation.hours)).filter(
-app/services/user_service.py:user = db.query(User).filter(User.id == user_id).first()
-app/services/user_service.py:user = db.query(User).filter(User.id == user_id).first()
 app/services/user_service.py:user = db.query(User).filter(User.id == user_id).first()
 app/services/user_service.py:users = scope_users_query(db.query(User).filter(User.is_active == True), current_user).all()
 app/services/valoracion_de_respuestas.py:fila = db.query(AIAnswerFeedback).filter(AIAnswerFeedback.channel == canal,
@@ -2402,13 +2054,14 @@ app/services/valoracion_de_respuestas.py:mensaje = db.query(AIClientChatMessage)
 app/services/valoracion_de_respuestas.py:mensaje = db.query(AIMessage).filter(AIMessage.id == mensaje_id, AIMessage.role == "assistant").first()
 app/services/valoracion_de_respuestas.py:pregunta = (db.query(AIClientChatMessage.content)
 app/services/valoracion_de_respuestas.py:pregunta = (db.query(AIMessage.content)
+app/services/webhooks_entrantes/recepciones.py:filas = (db.query(WebhookEntranteRecepcion)
+app/services/webhooks_entrantes/recepciones.py:ids = [i for (i,) in (db.query(WebhookEntranteRecepcion.id)
+app/services/webhooks_entrantes/recepciones.py:previa = (db.query(WebhookEntranteRecepcion)
 app/services/ws_service.py:db.query(ClientMessage)
-app/services/ws_service.py:db.query(Notification)
 app/services/ws_service.py:db.query(Notification)
 app/services/ws_service.py:db.query(Ticket)
 app/services/ws_service.py:db.query(Ticket.id)
 app/services/ws_service.py:db.query(TicketComment)
-app/services/ws_service.py:governed_unread = db.query(PortalConversationMessage).join(
 app/services/ws_service.py:governed_unread = db.query(PortalConversationMessage).join(
 app/services/ws_service.py:return db.query(User).filter(User.id == user_id, User.is_active == True).first()
 app/services/ws_service.py:user = db.query(User).filter(User.id == user_id, User.is_active == True).first()

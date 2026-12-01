@@ -52,9 +52,6 @@ def seed_enterprise():
         Webhook(
             name="ERP interno — Sincronización horas",
             url="https://erp.empresa.com/api/contecflow/timesheets",
-            # Secreto HMAC generado en cada seed: nunca un valor fijo en el repo, para
-            # que activar este webhook de demo no implique una clave de firma pública.
-            secret=secrets.token_urlsafe(32),
             events=json.dumps(["timesheet.approved","expense.approved"]),
             is_active=False,
             total_deliveries=12, failed_deliveries=5,
@@ -63,6 +60,13 @@ def seed_enterprise():
     ]
     db.add_all(hooks)
     db.flush()
+    # Secreto HMAC generado en cada seed: nunca un valor fijo en el repo, para que activar este
+    # webhook de demo no implique una clave de firma pública. D-16 (migración 258): cifrado, en
+    # el almacén común de credenciales (antes iba en claro en `webhooks.secret`).
+    from app.services.integration_credentials_service import CONEXION_WEBHOOK, guardar_secreto_de_conexion
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_WEBHOOK, conexion_id=hooks[2].id, clave="secret",
+                                valor=secrets.token_urlsafe(32), organization_id=hooks[2].organization_id,
+                                actor_id=admin.id if admin else None)
 
     # ── SSO demo config (SAML, inactive — just example) ───────────────────────
     sso = SSOConfig(

@@ -44,6 +44,7 @@ Combinación (la misma entrada da siempre la misma salida):
 """
 from __future__ import annotations
 
+from app.services.textos_de_salida import texto
 TIPOS = ("allow", "auto_approve", "warn", "require_justification", "require_attachment",
          "add_approval_levels", "notify", "block", "set_field", "tag", "waitlist")
 TIPOS_DE_APROBADOR = ("role", "user", "manager", "manager_level", "any_in_department", "group")
@@ -61,48 +62,48 @@ def validar(dominio, resultados: list, ruta: str, errores: list, tipos_de_docume
             _validar_propio(dominio, propio, r, donde, errores, tipos_de_documento)
             continue
         if t not in TIPOS:
-            errores.append({"ruta": donde, "mensaje": f"resultado desconocido: {t}"})
+            errores.append({"ruta": donde, "mensaje": texto("pol.resultado.desconocido", tipo=t)})
             continue
         if t == "waitlist" and not dominio.admite_lista_de_espera:
-            errores.append({"ruta": donde, "mensaje": "este dominio no tiene lista de espera"})
+            errores.append({"ruta": donde, "mensaje": texto("pol.resultado.sin_lista_espera")})
         elif t == "add_approval_levels":
             n, pasos = r.get("niveles"), r.get("pasos") or []
             if not n and not pasos:
-                errores.append({"ruta": donde, "mensaje": "indica cuántos niveles o qué pasos se añaden"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.niveles_o_pasos")})
             if n and not (1 <= int(n) <= MAX_NIVELES):
-                errores.append({"ruta": donde, "mensaje": f"entre 1 y {MAX_NIVELES} niveles"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.niveles", n=MAX_NIVELES)})
             for j, p in enumerate(pasos):
                 if p.get("approver_type") not in TIPOS_DE_APROBADOR:
-                    errores.append({"ruta": f"{donde}.pasos[{j}]", "mensaje": "elige quién aprueba"})
+                    errores.append({"ruta": f"{donde}.pasos[{j}]", "mensaje": texto("pol.resultado.elige_aprobador")})
                 faltan = {"role": "approver_role", "user": "approver_user_id", "group": "approver_group_id",
                           "any_in_department": "approver_department", "manager_level": "approver_level"}
                 clave = faltan.get(p.get("approver_type"))
                 if clave and not p.get(clave):
-                    errores.append({"ruta": f"{donde}.pasos[{j}]", "mensaje": "falta el aprobador"})
+                    errores.append({"ruta": f"{donde}.pasos[{j}]", "mensaje": texto("pol.resultado.falta_aprobador")})
         elif t == "notify":
             if not r.get("destinatarios"):
-                errores.append({"ruta": donde, "mensaje": "elige a quién se avisa"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.elige_avisado")})
             if any(d.get("tipo") not in DESTINATARIOS for d in r.get("destinatarios") or []):
-                errores.append({"ruta": donde, "mensaje": "destinatario desconocido"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.destinatario")})
             if not r.get("canales") or any(c not in CANALES for c in r.get("canales")):
-                errores.append({"ruta": donde, "mensaje": "elige al menos un canal válido"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.canal_valido")})
         elif t == "require_attachment":
             malos = [x for x in r.get("tipos_de_documento") or [] if x not in tipos_de_documento]
             if malos:
-                errores.append({"ruta": donde, "mensaje": f"tipo de documento no configurado: {malos}"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.tipo_documento", tipos=malos)})
         elif t == "set_field":
             campo = dominio.campo(r.get("campo") or "")
             if campo is None or not campo.asignable:
-                errores.append({"ruta": donde, "mensaje": "ese campo no se puede fijar desde una política"})
+                errores.append({"ruta": donde, "mensaje": texto("pol.resultado.campo_no_fijable")})
         elif t == "tag" and not (r.get("etiqueta") or "").strip():
-            errores.append({"ruta": donde, "mensaje": "escribe la etiqueta"})
+            errores.append({"ruta": donde, "mensaje": texto("pol.resultado.etiqueta")})
         elif t == "block" and not (r.get("mensaje") or "").strip():
-            errores.append({"ruta": donde, "mensaje": "un bloqueo necesita el mensaje que verá el usuario"})
+            errores.append({"ruta": donde, "mensaje": texto("pol.resultado.bloqueo_mensaje")})
 
 
 def _validar_destinatarios(destinatarios, donde: str, errores: list) -> None:
     if any((d or {}).get("tipo") not in DESTINATARIOS for d in destinatarios or []):
-        errores.append({"ruta": donde, "mensaje": "destinatario desconocido"})
+        errores.append({"ruta": donde, "mensaje": texto("pol.resultado.destinatario")})
 
 
 def _validar_propio(dominio, propio, r: dict, donde: str, errores: list, tipos_de_documento: list) -> None:
@@ -115,27 +116,27 @@ def _validar_propio(dominio, propio, r: dict, donde: str, errores: list, tipos_d
         vacio = v is None or v == "" or v == []
         if vacio:
             if p.obligatorio and p.tipo not in ("resultados", "destinatarios", "canales", "booleano"):
-                errores.append({"ruta": ruta, "mensaje": f"falta «{p.etiqueta}»"})
+                errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.falta_param", campo=p.etiqueta)})
             continue
         if p.tipo == "numero":
             try:
                 n = float(v)
             except (TypeError, ValueError):
-                errores.append({"ruta": ruta, "mensaje": f"«{p.etiqueta}» debe ser un número"})
+                errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.param_numero", campo=p.etiqueta)})
                 continue
             if p.minimo is not None and n < p.minimo:
-                errores.append({"ruta": ruta, "mensaje": f"«{p.etiqueta}» como mínimo {p.minimo:g}"})
+                errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.param_minimo", campo=p.etiqueta, minimo=f"{p.minimo:g}")})
         elif p.tipo == "enum" and p.opciones and v not in {o.valor for o in p.opciones}:
-            errores.append({"ruta": ruta, "mensaje": f"«{p.etiqueta}»: valor no válido {v}"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.param_valor", campo=p.etiqueta, valor=v)})
         elif p.tipo == "resultados":
             anidados = [x for x in v if (x or {}).get("tipo") not in {q.clave for q in dominio.resultados_propios}]
             if len(anidados) != len(v):
-                errores.append({"ruta": ruta, "mensaje": "un resultado de este tipo no puede ir dentro de otro igual"})
+                errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.anidado")})
             validar(dominio, anidados, ruta, errores, tipos_de_documento)
         elif p.tipo == "destinatarios":
             _validar_destinatarios(v, ruta, errores)
         elif p.tipo == "canales" and any(c not in CANALES for c in v):
-            errores.append({"ruta": ruta, "mensaje": "canal no válido"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.resultado.canal")})
 
 
 def _clave_de_paso(p: dict) -> tuple:

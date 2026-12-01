@@ -10,31 +10,14 @@ from app.models.user import User
 from app.models.service_desk import Ticket
 from sqlalchemy import case
 from ._registro import register_metric
+from app.models.service_desk._enums import TicketPriority, TicketStatus, TicketType
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_metrica
 
-
-STATUS_LABELS = {
-    "new": "Nuevo",
-    "assigned": "Asignado",
-    "in_progress": "En proceso",
-    "pending_client": "Pendiente cliente",
-    "resolved": "Resuelto",
-    "closed": "Cerrado"
-}
-
-TYPE_LABELS = {
-    "incident": "Incidencia",
-    "request": "Solicitud",
-    "question": "Consulta",
-    "problem": "Problema",
-    "change": "Cambio"
-}
-
-PRIO_LABELS = {
-    "p1_critical": "P1 Crítica",
-    "p2_high": "P2 Alta",
-    "p3_medium": "P3 Media",
-    "p4_low": "P4 Baja"
-}
+# 01-12-2026 (cierre del 12d): eran diccionarios en castellano fijo (y uno repetido dentro de una
+# función); ahora el rótulo sale del catálogo (`ticket.*`) en el idioma de quien pide el informe.
+STATUS_LABELS = Rotulos("ticket.estado", tuple(e.value for e in TicketStatus))
+TYPE_LABELS = Rotulos("ticket.tipo", tuple(t.value for t in TicketType))
+PRIO_LABELS = Rotulos("ticket.prioridad", tuple(p.value for p in TicketPriority))
 
 
 @register_metric("tickets_by_status")
@@ -147,7 +130,7 @@ def metric_tickets_by_agent(
     ).limit(top_n)
 
     rows = [
-        {"label": r.full_name or "Sin asignar", "value": r.count, "closed": r.closed or 0}
+        {"label": r.full_name or etiqueta_de_metrica("sin_asignar"), "value": r.count, "closed": r.closed or 0}
         for r in q.all()
     ]
     return rows, {}
@@ -166,12 +149,7 @@ def metric_ticket_resolution_time(
 ) -> tuple[list[dict], dict]:
     """Tiempo medio de resolución por tipo de ticket."""
 
-    type_labels = {
-        "incident": "Incidencia",
-        "request": "Solicitud",
-        "question": "Consulta",
-        "change": "Cambio"
-    }
+    type_labels = TYPE_LABELS
 
     if is_postgres():
         _avg_days = (func.extract("epoch", func.avg(Ticket.resolved_at - Ticket.created_at)) / 86400).label("avg_days")

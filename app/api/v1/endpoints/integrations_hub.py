@@ -7,12 +7,13 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.services.textos_de_salida import texto
 from app.core.entorno import en_pruebas
 from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.responses import APIResponse
-from app.core.secret_utils import decrypt_config_secrets
+from app.services.integration_credentials_service import config_de_conexion  # D-16 resto
 from app.db.session import get_db, sesion_de_sistema
 from app.core.deps import requiere_capacidad
 from app.models.user import User
@@ -28,11 +29,11 @@ router = APIRouter(tags=["integrations-hub"])
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class SlackTestIn(BaseModel):
     webhook_url: str
-    message:     str = f"✅ {NOMBRE_DEL_PRODUCTO} conectado correctamente con Slack"
+    message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class TeamsTestIn(BaseModel):
     webhook_url: str
-    message:     str = f"✅ {NOMBRE_DEL_PRODUCTO} conectado correctamente con Teams"
+    message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class JiraTestIn(BaseModel):
     # Segunda auditoria 2026-11 (#23): sin datos se prueba la conexion guardada
@@ -67,13 +68,13 @@ def test_slack(
 ):
     from app.services.integrations import send_slack_message, build_slack_blocks
     blocks = build_slack_blocks(
-        f"🔗 {NOMBRE_DEL_PRODUCTO} — Conexión verificada",
-        [("Usuario", current_user.full_name), ("Hora", datetime.now().strftime("%H:%M"))],
+        texto("bot.teams_prueba_titulo", producto=NOMBRE_DEL_PRODUCTO),
+        [(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), datetime.now().strftime("%H:%M"))],
     )
     result = send_slack_message(payload.webhook_url, payload.message, blocks=blocks)
     if not result["ok"]:
         raise error_http(400, "servicio_externo_fallo", detail=f"Error Slack: {result.get('error')}", servicio="Slack")
-    return APIResponse.ok(data={"ok": True, "message": "Mensaje enviado a Slack correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.slack_enviado")})
 
 
 @router.post("/slack/notify", summary="Enviar notificación manual a Slack")
@@ -86,7 +87,7 @@ def notify_slack(
     import json
     cfg = get_active_integration(db, payload.get("integration_id"))
     if not cfg: raise error_http(404, "no_encontrado", detail="Integración no encontrada", que="integracion")
-    cfg_dict     = decrypt_config_secrets(json.loads(cfg.config or "{}"))
+    cfg_dict     = config_de_conexion(db, cfg)
     webhook_url  = cfg_dict.get("webhook_url", "")
     if not webhook_url: raise error_http(400, "webhook_url_no_configurada", detail="Webhook URL no configurada")
 
@@ -106,13 +107,13 @@ def test_teams(
     from app.services.integrations import send_teams_message
     result = send_teams_message(
         payload.webhook_url,
-        title=f"🔗 {NOMBRE_DEL_PRODUCTO} — Conexión verificada",
+        title=texto("bot.teams_prueba_titulo", producto=NOMBRE_DEL_PRODUCTO),
         text=payload.message,
-        facts=[("Usuario", current_user.full_name), ("Hora", datetime.now().strftime("%H:%M"))],
+        facts=[(texto("bot.dato_usuario"), current_user.full_name), (texto("bot.dato_hora"), datetime.now().strftime("%H:%M"))],
     )
     if not result["ok"]:
         raise error_http(400, "servicio_externo_fallo", detail=f"Error Teams: {result.get('error')}", servicio="Teams")
-    return APIResponse.ok(data={"ok": True, "message": "Mensaje enviado a Teams correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.teams_enviado")})
 
 
 # ── Jira endpoints ─────────────────────────────────────────────────────────────
@@ -328,8 +329,6 @@ async def _verificar_firma_de_slack(request: Request, db=None) -> bytes:
     silencioso**: aceptar comandos sin poder verificar quién los manda sería
     peor que no tener el bot. La excepción es `TESTING=1`.
     """
-    import hashlib
-    import hmac
 
     body_bytes = await request.body()
     signing_secret = settings.SLACK_SIGNING_SECRET
@@ -365,8 +364,9 @@ async def _verificar_firma_de_slack(request: Request, db=None) -> bytes:
         raise error_http(403, "slack_marca_tiempo_no_valida", detail="Missing or invalid X-Slack-Request-Timestamp")
 
     base = f"v0:{ts}:{body_bytes.decode()}"
-    expected = "v0=" + hmac.new(signing_secret.encode(), base.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, sig):
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import verificar_hmac
+    if not verificar_hmac(signing_secret, base, sig, prefijo="v0="):
         raise error_http(403, "firma_no_valida", detail="Invalid Slack signature")
     return body_bytes
 
@@ -515,6 +515,12 @@ async def slack_inbound_command(
     # Canales en tiempo real (17-11-2026): `ticket` publica su tarjeta en este
     # canal con el token del bot y ata el hilo al ticket (`canal_slack.crear`).
     db.info["slack_canal"] = (params.get("channel_id") or "")[:40] or None
+    # D-17: la llamada queda anotada en el sitio común de webhooks entrantes (sin el texto del comando).
+    if contecflow_user is not None:
+        from app.services.webhooks_entrantes import anotar
+        await run_db(lambda: anotar(db, proveedor="slack_comandos", organization_id=contecflow_user.organization_id,
+                                    evento=(params.get("command") or "")[:120],
+                                    ip=request.client.host if request.client else None))
 
     return await _ejecutar_comando_del_bot(
         params.get("text", "").strip(), contecflow_user, db, canal="Slack")
@@ -627,9 +633,7 @@ async def _ejecutar_comando_del_bot(texto: str, usuario, db, *, canal: str) -> d
         # Auditoria 2026-11: sin usuario se creaban tareas y tickets anonimos y
         # se consultaban codigos de cualquier organizacion.
         return {"response_type": "ephemeral",
-                "text": f"❌ No encuentro un único usuario de {NOMBRE_DEL_PRODUCTO} para ti en {canal}. "
-                        "Tu nombre de usuario o la parte de tu correo antes de la @ (Slack), o tu "
-                        f"nombre completo (Teams), tienen que coincidir exactamente con los de {NOMBRE_DEL_PRODUCTO}."}
+                "text": texto("bot.sin_usuario_unico", producto=NOMBRE_DEL_PRODUCTO, canal=canal)}
     # Todo el comando corre en la organizacion de ese usuario.
     from app.db.session import publicar_contexto_de_tenant
     publicar_contexto_de_tenant(db, usuario)
@@ -644,15 +648,14 @@ async def _ejecutar_comando_del_bot(texto: str, usuario, db, *, canal: str) -> d
 
 # ── Identidad en el bot: vincular y verificar (29-11-2026, multitenant §6.1-§6.2) ──
 
-_TEXTO_SIN_VINCULO_DE_TEAMS = (
-    f"❌ Aún no sé quién eres en {NOMBRE_DEL_PRODUCTO}. Pide un código en tu perfil "
-    f"({NOMBRE_DEL_PRODUCTO} › Perfil › Seguridad › Teams) y escríbeme `vincular <código>`.")
-_TEXTOS_DEL_VINCULO = {
-    "hecho": f"✅ Listo: a partir de ahora te reconozco como tu usuario de {NOMBRE_DEL_PRODUCTO}.",
-    "codigo": "❌ El código no es válido o ha caducado. Pide uno nuevo en tu perfil.",
-    "tenant": "❌ Este tenant de Microsoft 365 no es el de tu empresa: no se ha vinculado.",
-    "sin_identidad": "❌ Teams no ha enviado tu identidad de Entra ID: escríbeme desde una cuenta de tu organización.",
-}
+# 30-11-2026: respuestas del bot desde el catálogo (`bot.*`). Antes de saber quién escribe no hay
+# idioma de persona: el de la petición (Teams/Slack no mandan `X-Idioma`, cae al de respaldo).
+def _texto_sin_vinculo_de_teams() -> str:
+    return texto("bot.sin_vinculo", producto=NOMBRE_DEL_PRODUCTO)
+
+
+def _texto_del_vinculo(motivo: str) -> str:
+    return texto(f"bot.vinculo.{motivo}", producto=NOMBRE_DEL_PRODUCTO)
 
 
 async def _orden_de_identidad_de_teams(db, texto: str, tenant_id, aad: str, nombre) -> Optional[str]:
@@ -664,11 +667,10 @@ async def _orden_de_identidad_de_teams(db, texto: str, tenant_id, aad: str, nomb
     if partes[0].lower() in ("vincular", "link"):
         from app.services import vinculos_de_bot
         _, motivo = await run_db(vinculos_de_bot.vincular_desde_teams, db, tenant_id, aad, nombre, partes[1])
-        return _TEXTOS_DEL_VINCULO[motivo]
+        return _texto_del_vinculo(motivo)
     from app.services.identificadores_reclamables import confirmar_desde_el_bot
     org = await run_db(confirmar_desde_el_bot, db, "teams_tenant", tenant_id, partes[1])
-    return ("✅ Tenant verificado para tu empresa." if org
-            else "❌ El código no es válido, ha caducado o no es de este tenant.")
+    return texto("bot.verificado_tenant") if org else texto("bot.codigo_no_valido_tenant")
 
 
 async def _orden_de_verificacion_de_slack(db, texto: str, team_id) -> Optional[dict]:
@@ -680,8 +682,7 @@ async def _orden_de_verificacion_de_slack(db, texto: str, team_id) -> Optional[d
     from app.services.identificadores_reclamables import confirmar_desde_el_bot
     org = await run_db(confirmar_desde_el_bot, db, "slack_workspace", team_id, partes[1])
     return {"response_type": "ephemeral",
-            "text": "✅ Workspace verificado para tu empresa." if org
-            else "❌ El código no es válido, ha caducado o no es de este workspace."}
+            "text": texto("bot.verificado_workspace") if org else texto("bot.codigo_no_valido_workspace")}
 
 
 # ── Inbound bot — MS Teams adaptive card actions ──────────────────────────────
@@ -727,7 +728,7 @@ async def teams_inbound_command(
     if especial:
         texto = especial
     elif contecflow_user is None and original:
-        texto = _TEXTO_SIN_VINCULO_DE_TEAMS
+        texto = _texto_sin_vinculo_de_teams()
     elif (verbo not in _COMANDOS and contecflow_user is not None and original
             and (await run_db(get_runtime_bool, db, "TEAMS_KB_ANSWERS_ENABLED",
                               contecflow_user.organization_id)) is not False):

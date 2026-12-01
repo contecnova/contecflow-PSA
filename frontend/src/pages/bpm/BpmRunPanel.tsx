@@ -35,6 +35,9 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
 import { leerVariables, textoErrorDeInstancia, textoEspera, textoEstado, textoRol, textoTipo } from './textos'
 import BpmDiagrama from './BpmDiagrama'
+// FLUJOS_EN_BPM P4: los pasos de los flujos de otros editores (automatización, diseñador del SD) llegan
+// con nombres traducibles (fichas ⟦clave⟧): se pintan en el idioma de quien mira.
+import { traducirTexto } from './flujos'
 import './BpmRunPanel.css'
 
 
@@ -66,8 +69,8 @@ function textoAsignacion(t: Traducir, s: BpmnStep): string {
 
 /** Un campo del formulario de la tarea, con el control de su tipo. */
 function CampoDeFormulario({ campo, valor, onChange }: { campo: CampoBpmn; valor: unknown; onChange: (v: unknown) => void }) {
-  const { t } = useAppLang()
-  const etiqueta = `${campo.label || campo.name}${campo.required ? ' *' : ''}`
+  const { t, lang } = useAppLang()
+  const etiqueta = `${traducirTexto(t, lang, campo.label || campo.name)}${campo.required ? ' *' : ''}`
   if (campo.type === 'boolean') {
     return <Checkbox checked={valor === true} onChange={m => onChange(m)} label={etiqueta} />
   }
@@ -99,7 +102,7 @@ function CampoDeFormulario({ campo, valor, onChange }: { campo: CampoBpmn; valor
 }
 
 function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void }) {
-  const { t } = useAppLang()
+  const { t, lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const [vars, setVars] = useState('')
@@ -129,7 +132,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
   })
   const titulo = esDecision ? t('bpm.decidir') : step.approval ? t('bpm.aprobar_o_rechazar') : t('bpm.completar')
   return (
-    <Modal open title={`${titulo} — ${step.name || step.element_id}`} onClose={onClose}>
+    <Modal open title={`${titulo} — ${step.name ? traducirTexto(t, lang, step.name) : t('legible.paso_sin_nombre')}`} onClose={onClose}>
       <div className="u-stack-12">
         <div className="u-text2-sm">{step.process_name}{step.business_key ? ` · ${step.business_key}` : ''}</div>
         {step.sla_due_at && (
@@ -145,7 +148,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
             <Select label={t('bpm.elige_salida')} placeholder={false} id="bpm-salida" value={salidas[0] ?? ''} onChange={e => setSalidas([e.target.value])}>
               <option value="" disabled>{t('bpm.elige_salida')}</option>
               {opciones.map(o => (
-                <option key={o.flow_id} value={o.flow_id}>{o.name}{o.default ? ` ${t('bpm.salida_por_defecto')}` : ''}</option>
+                <option key={o.flow_id} value={o.flow_id}>{traducirTexto(t, lang, o.name)}{o.default ? ` ${t('bpm.salida_por_defecto')}` : ''}</option>
               ))}
             </Select>
           </>
@@ -154,7 +157,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
           <fieldset className="ds-grupo-opciones">
             <legend className="bprupa-txt-1">{t('bpm.elige_salidas')}</legend>
             {opciones.map(o => (
-              <Checkbox key={o.flow_id} label={o.name} checked={salidas.includes(o.flow_id)}
+              <Checkbox key={o.flow_id} label={traducirTexto(t, lang, o.name)} checked={salidas.includes(o.flow_id)}
                 onChange={m => setSalidas(prev => m ? [...prev, o.flow_id] : prev.filter(x => x !== o.flow_id))} />
             ))}
           </fieldset>
@@ -195,7 +198,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
 }
 
 function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; step: BpmnStep; onClose: () => void }) {
-  const { t } = useAppLang()
+  const { t, lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const [persona, setPersona] = useState(step.assignee_user_id ?? '')
@@ -205,7 +208,7 @@ function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; ste
     onError: (e: unknown) => toast.error(apiErrorMsg(e, t('common.error'))),
   })
   return (
-    <Modal open title={`${t('bpm.reasignar')} — ${step.name || step.element_id}`} onClose={onClose} size="sm">
+    <Modal open title={`${t('bpm.reasignar')} — ${step.name ? traducirTexto(t, lang, step.name) : t('legible.paso_sin_nombre')}`} onClose={onClose} size="sm">
       <div className="u-stack-12">
         <div className="bprupa-txt-1">{t('bpm.asignar_a')}</div>
         <UserSelect value={persona} onChange={id => setPersona(id)} placeholder={t('bpm.sin_asignar')} />
@@ -219,7 +222,7 @@ function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; ste
 }
 
 function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
-  const { t } = useAppLang()
+  const { t, lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
@@ -271,7 +274,7 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
             <tbody>
               {pasos.map(s => (
                 <tr key={s.id}>
-                  <td>{s.name || s.element_id}</td>
+                  <td>{s.name ? traducirTexto(t, lang, s.name) : t('legible.paso_sin_nombre')}</td>
                   <td className="u-text2-xs">{textoTipo(t, s.element_type)}{s.status === 'active' && s.wait_kind ? ` · ${textoEspera(t, s.wait_kind)}` : ''}</td>
                   <td><span className="bpm-run-panel-e1" style={{ '--bpm-run-panel-color': STATUS_COLOR[s.status] } as CSSProperties}>{textoEstado(t, s.status)}</span>
                     {s.overdue && <span className="bpm-vencida"> · {t('bpm.fuera_de_plazo')}</span>}</td>
@@ -292,7 +295,7 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
             </tbody>
           </TablaSimple>
           {(data.children ?? []).length > 0 && (
-            <div className="u-text2-sm">{t('bpm.subinstancias')}: {(data.children ?? []).map(c => `${c.id.slice(0, 8)} (${textoEstado(t, c.status)})`).join(', ')}</div>
+            <div className="u-text2-sm">{t('bpm.subinstancias')}: {(data.children ?? []).map(c => `${[c.process_name, c.business_key].filter(Boolean).join(' · ') || t('legible.sin_nombre')} (${textoEstado(t, c.status)})`).join(', ')}</div>
           )}
           {gestiona && viva && (
             <div className="bpm-acciones-instancia">
@@ -325,7 +328,7 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
 
 /** Pasos humanos (tareas y decisiones) pendientes que puede completar el usuario. */
 export function BpmInbox(): JSX.Element {
-  const { t } = useAppLang()
+  const { t, lang } = useAppLang()
   const [completing, setCompleting] = useState<InboxStep | null>(null)
   const [q, setQ] = useState('')
   const { data: inbox = [], isLoading, isError } = useQuery<InboxStep[]>({
@@ -350,7 +353,7 @@ export function BpmInbox(): JSX.Element {
           <tbody>
             {visibles.map(s => (
               <tr key={s.id}>
-                <td>{s.name || s.element_id}{s.wait_kind === 'decision' && <span className="u-text2-xs"> · {t('bpm.decision')}</span>}{s.approval && <span className="u-text2-xs"> · {t('bpm.aprobacion')}</span>}</td>
+                <td>{s.name ? traducirTexto(t, lang, s.name) : t('legible.paso_sin_nombre')}{s.wait_kind === 'decision' && <span className="u-text2-xs"> · {t('bpm.decision')}</span>}{s.approval && <span className="u-text2-xs"> · {t('bpm.aprobacion')}</span>}</td>
                 <td>{s.process_name}{s.business_key ? <span className="u-text2-xs"> · {s.business_key}</span> : null}</td>
                 <td className="u-text2">{textoAsignacion(t, s)}</td>
                 <td className={s.overdue ? 'bpm-vencida u-xs' : 'u-xs'}>{s.sla_due_at ? fmtDateTime(s.sla_due_at) : '—'}</td>
@@ -368,7 +371,7 @@ export function BpmInbox(): JSX.Element {
 
 /** Duración, cuellos de botella, instancias atascadas y tareas fuera de plazo (últimos 30 días). */
 export function BpmMetricas({ processId }: { processId?: string }): JSX.Element {
-  const { t } = useAppLang()
+  const { t, lang } = useAppLang()
   const { data, isLoading, isError } = useQuery<MetricasBpmn>({
     queryKey: ['bpmn-metrics', processId ?? null],
     queryFn: () => bpmnInstancesApi.metrics(processId ? { process_id: processId } : {}).then(r => r.data),
@@ -390,7 +393,7 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
               <caption className="u-text2-sm">{t('bpm.cuellos_de_botella')}</caption>
               <thead><tr><th>{t('bpm.paso')}</th><th>{t('bpm.veces')}</th><th>{t('bpm.espera_media')}</th><th>p90</th></tr></thead>
               <tbody>{data.bottlenecks.map(b => (
-                <tr key={b.element_id}><td>{b.name || b.element_id}</td><td>{b.count}</td><td>{horas(b.avg_hours)}</td><td>{horas(b.p90_hours)}</td></tr>
+                <tr key={b.element_id}><td>{b.name ? traducirTexto(t, lang, b.name) : t('legible.paso_sin_nombre')}</td><td>{b.count}</td><td>{horas(b.avg_hours)}</td><td>{horas(b.p90_hours)}</td></tr>
               ))}</tbody>
             </TablaSimple>
           )}
@@ -399,7 +402,7 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
               <caption className="u-text2-sm">{t('bpm.instancias_atascadas')}</caption>
               <thead><tr><th>{t('bpm.proceso')}</th><th>{t('bpm.paso')}</th><th>{t('bpm.motivo')}</th><th>{t('bpm.desde')}</th></tr></thead>
               <tbody>{data.stuck.map(a => (
-                <tr key={a.instance_id}><td>{a.process_name || a.instance_id.slice(0, 8)}</td><td>{a.step}</td><td>{t(`bpm.atasco_${a.reason}`)}</td><td className="u-xs">{fmtDateTime(a.since)}</td></tr>
+                <tr key={a.instance_id}><td>{a.process_name || t('legible.sin_nombre')}</td><td>{a.step}</td><td>{t(`bpm.atasco_${a.reason}`)}</td><td className="u-xs">{fmtDateTime(a.since)}</td></tr>
               ))}</tbody>
             </TablaSimple>
           )}

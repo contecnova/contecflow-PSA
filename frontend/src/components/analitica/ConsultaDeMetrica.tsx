@@ -13,7 +13,7 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
-import { OPERADORES, analiticaApi } from '../../services/api/analitica'
+import { OPERADORES, analiticaApi, etiquetaDeDimension } from '../../services/api/analitica'
 import type { ConsultaMetrica, FiltroDeConsulta, Metrica, Operador, Preferencia } from '../../services/api/analitica'
 import RespuestaAnalitica from './RespuestaAnalitica'
 
@@ -62,7 +62,7 @@ export default function ConsultaDeMetrica({ metrica, verSql = false }: { metrica
           <legend>{t('analitica.dimensiones')}</legend>
           <div className="u-wrap-10">
             {columnas.map(d => (
-              <Checkbox key={d} label={d} checked={dimensiones.includes(d)}
+              <Checkbox key={d} label={etiquetaDeDimension(metrica, d)} checked={dimensiones.includes(d)}
                 onChange={v => setDimensiones(x => (v ? [...x, d] : x.filter(y => y !== d)))} />
             ))}
           </div>
@@ -79,7 +79,7 @@ export default function ConsultaDeMetrica({ metrica, verSql = false }: { metrica
         {filtros.map((f, i) => (
           <div key={i} className="u-row-8">
             <Select label={t('analitica.filtro_columna')} value={f.column} onChange={e => cambiarFiltro(i, { column: e.target.value })}
-              options={columnas.map(c => ({ value: c, label: c }))} />
+              options={columnas.map(c => ({ value: c, label: etiquetaDeDimension(metrica, c) }))} />
             <Select label={t('analitica.filtro_operador')} value={f.op} onChange={e => cambiarFiltro(i, { op: e.target.value as Operador })}
               options={OPERADORES.map(o => ({ value: o, label: t(`analitica.op_${o}`) }))} />
             <Input label={t('analitica.filtro_valor')} value={f.valor} disabled={f.op === 'is_null'}

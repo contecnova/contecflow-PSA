@@ -48,25 +48,8 @@ def get_booking_conflicts(
     ed = end_date
     return APIResponse.ok(data=capacity_planning_service.get_booking_conflicts(user_id, sd, ed, threshold_pct, db))
 
-# D-11 (DUPLICADOS.md, 30-11-2026): OBSOLETA. La nivelación de la herramienta es la
-# del planificador (`/planning/projects/{id}/leveling`, `planificador/nivelacion`),
-# que mueve tareas dentro de su holgura con CPM y calendario. Esta propone mover
-# RESERVAS y no la llama el frontend: queda como alias fuera de OpenAPI por si la
-# usa alguien externo (docs/integraciones/RUTAS_OBSOLETAS.md).
-@router.get("/gantt-leveling", deprecated=True, include_in_schema=False)
-def get_gantt_leveling(
-    project_id: Optional[str] = None,
-    start_date: Optional[date] = None,  # barrido final 2026-11: era str + fromisoformat (500)
-    end_date: Optional[date] = None,  # barrido final 2026-11: era str + fromisoformat (500)
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("reservas.gestionar")),
-):
-    sd = start_date
-    ed = end_date
-    return APIResponse.ok(data=capacity_planning_service.get_gantt_leveling(project_id, sd, ed, db))
-
-
-
+# D-11 (DUPLICADOS.md): `/gantt-leveling` retirada el 01-12-2026 (sin llamantes; la
+# nivelacion es la del planificador). docs/integraciones/RUTAS_OBSOLETAS.md.
 
 
 # ── Resource Bookings ─────────────────────────────────────────────────────────

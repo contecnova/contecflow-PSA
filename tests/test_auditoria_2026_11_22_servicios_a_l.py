@@ -72,7 +72,7 @@ def test_c2_fallo_del_proveedor_no_retira_cis(db, monkeypatch):
     from app.models.service_desk import CIStatus, CIType, ConfigurationItem
     from app.services.cmdb import discovery
 
-    prov = CMDBDiscoveryProvider(name="AWS", provider_type="aws", organization_id="1", config_json="{}")
+    prov = CMDBDiscoveryProvider(name="AWS", provider_type="aws", organization_id="1")   # sin configuración
     db.add(prov)
     db.flush()
     ci = ConfigurationItem(organization_id="1", code="CI-1", name="web01", ci_type=CIType.server,
@@ -105,8 +105,10 @@ def test_c5_varias_escrituras_en_una_transaccion_no_bifurcan(db):
         _audit.write(db, organization_id="1", actor_user_id="admin-test-id", actor_client_id=None,
                      action=f"otra.{i}", entity_type="x", entity_id=str(i))
         db.commit()
+    # D-15 (migración 243): los eventos están en la cadena común (con lo demás de la empresa) y su
+    # cerrojo es el de `app/db/cadena_auditoria.py` (por transacción).
+    from app.models.enterprise import AuditLog
+    assert db.query(AuditLog).filter(AuditLog.organization_id == "1", AuditLog.resource == "collaboration").count() == 8
     r = _audit.verify_chain(db, "1")
-    assert r["total"] == 8
     assert r["chains"] == 1
     assert r["is_valid"], r["breaks"]
-    assert not _audit._org_locks["1"]._value == 0, "el bloqueo no se ha soltado al confirmar"

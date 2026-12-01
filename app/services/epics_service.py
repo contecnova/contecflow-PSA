@@ -30,6 +30,7 @@ from sqlalchemy.orm import joinedload as _jl
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ── Wiki page serialisers ─────────────────────────────────────────────────────
@@ -292,7 +293,7 @@ def delete_wiki_space(space_id: str, db) -> dict:
     if s.slug:
         s.slug = f"{s.slug}__deleted__{s.id[:8]}"
     db.commit()
-    return {"ok": True, "message": "Espacio wiki eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.wiki_espacio_eliminado")}
 
 
 # ── Wiki Pages ────────────────────────────────────────────────────────────────
@@ -392,7 +393,7 @@ def delete_wiki_page(page_id: str, db) -> dict:
     page.is_active = False
     _al_indice(db, page)
     db.commit()
-    return {"ok": True, "message": "Pagina wiki eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.wiki_pagina_eliminada")}
 
 
 def list_page_versions(page_id: str, db) -> list:
@@ -568,7 +569,7 @@ def delete_epic_record(epic_id: str, db) -> dict:
         raise error(400, "epica_con_tareas", detail=f"No se puede eliminar: tareas={active_tasks}, dependencias={active_deps}", tareas=active_tasks, dependencias=active_deps)
     e.is_active = False
     db.commit()
-    return {"ok": True, "message": "Epica eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.epica_eliminada")}
 
 
 def add_task_to_epic_record(epic_id: str, task_id: str, db) -> dict:
@@ -590,7 +591,7 @@ def remove_task_from_epic_record(epic_id: str, task_id: str, db) -> dict:
     if et:
         et.is_active = False
         db.commit()
-    return {"ok": True, "message": "Tarea desvinculada correctamente"}
+    return {"ok": True, "message": texto("ok.tarea_desvinculada")}
 
 
 def add_epic_dependency(epic_id: str, depends_on_id: str, db) -> dict:
@@ -614,7 +615,7 @@ def remove_epic_dependency(epic_id: str, depends_on_id: str, db) -> dict:
     if dep:
         dep.is_active = False
         db.commit()
-    return {"ok": True, "message": "Dependencia eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.dependencia_eliminada")}
 
 
 def get_roadmap_data(project_id: str, db) -> dict:
@@ -796,7 +797,7 @@ def delete_saved_filter(filter_id: str, user_id, db) -> dict:
     if not f: raise error(404, "no_encontrado", detail="Filtro no encontrado", que="filtro")
     f.is_active = False
     db.commit()
-    return {"ok": True, "message": "Filtro eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.filtro_eliminado")}
 
 
 # ── CFD (Cumulative Flow Diagram) ─────────────────────────────────────────────
@@ -869,7 +870,15 @@ def get_my_mentions(user_id, only_unread: bool, db) -> list:
             }
             for u in users
         }
+    # Sin ids a la vista (30-11-2026): la mención trae «código · título» de lo mencionado.
+    from app.services.etiquetas_legibles import etiquetas, tipo_normalizado
+    org = db.query(User.organization_id).filter(User.id == user_id).scalar()
+    por_tipo: dict = {}
+    for m in mentions:
+        por_tipo.setdefault(tipo_normalizado(m.entity_type), set()).add(m.entity_id)
+    rotulos = {t: etiquetas(db, org, t, ids) for t, ids in por_tipo.items()}
     return [{"id": m.id, "entity_type": m.entity_type, "entity_id": m.entity_id,
+             "entity_label": rotulos.get(tipo_normalizado(m.entity_type), {}).get(str(m.entity_id)),
              "context_text": m.context_text, "is_read": m.is_read,
              "created_at": m.created_at.isoformat() if m.created_at else None,
              "mentioned_by_email": (actor_map.get(m.mentioned_by) or {}).get("email"),
@@ -1015,4 +1024,4 @@ def delete_threaded_comment(comment_id: str, user_id, db) -> dict:
         raise error(400, "comentario_con_respuestas")
     c.is_active = False
     db.commit()
-    return {"ok": True, "message": "Comentario eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.comentario_eliminado")}

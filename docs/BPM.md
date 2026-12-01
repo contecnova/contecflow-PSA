@@ -197,6 +197,8 @@ acción corre en su propia transacción con la identidad y las capacidades de
 | `demand` | `{"title", "description"?, "type_key"?}` | `demand_id`, `demand_code` (borrador) |
 | `approval` | `{"summary"?}`; `resultVariable` en la tarea | `aprobado` (o la indicada), `approval_status` |
 | `policy` | `{"domain": "<dominio>", "resultVariable"?}` | `policy_decision` (`block`, `review`, `auto_approve`, `allow`) |
+| `flujo_paso` (P4) | la pone la traducción de un flujo de automatización (§15); solo vale en sus instancias | `__paso` (resultado del paso, el del historial de siempre) |
+| `sd_nodo` (P4) | la pone la traducción de un blueprint del diseñador (§15); solo vale en sus instancias | `__r_<nodo>`/`__rama`, `__pago` y los cambios del contexto |
 
 - **Aprobación**: abre una solicitud de tipo `bpmn_step` en el motor de
   aprobaciones, con las variables como contexto de sus reglas (ramas,
@@ -510,10 +512,10 @@ métricas del motor. Lo que no se puede medir es `null` y la pantalla dice **«S
 |---|---|---|---|
 | `aprobacion` | solicitudes | alta → decisión final | paso con más espera entre decisiones (y las pendientes en su paso) |
 | `automatizacion_regla` | ejecuciones (y fallidas) | sin datos (instantánea) | sin datos |
-| `automatizacion_flujo` | ejecuciones | **sin datos**: medido, el motor (`bookings_service/cola_de_flujos.py`) escribe la ejecución al terminar con inicio = fin y siempre `completed`, también si queda en espera | paso con elementos pendientes o fallidos más antiguos en `workflow_queue` |
+| `automatizacion_flujo` | instancias BPMN del proceso del flujo (P4, §15) y, mientras conviva, ejecuciones del motor viejo | inicio → fin de las completadas | paso con más espera media (de los pasos de las instancias; del motor viejo, la antigüedad de sus continuaciones pendientes) |
 | `demanda` | expedientes | envío → cierre | fase con más tiempo (entre transiciones, y la fase actual de los abiertos) |
 | `estados_proyecto` | tareas creadas | alta → completada | estado con las tareas abiertas más antiguas (no hay historial de cambios de estado de tareas) |
-| `disenador_sd` | ejecuciones | inicio → fin | nodo con más espera (pasos en espera incluidos) |
+| `disenador_sd` | instancias BPMN del proceso del flujo (P4, §15) y, mientras conviva, ejecuciones del motor viejo | inicio → fin | nodo con más espera (pasos en espera incluidos) |
 | `politica` | evaluaciones de la familia | sin datos (instantánea) | sin datos |
 | `ciclo_ticket` | tickets del tipo | alta → resuelto | estado con los tickets abiertos más antiguos |
 
@@ -522,7 +524,9 @@ métricas del motor. Lo que no se puede medir es `null` y la pantalla dice **«S
 Un proceso de flujo se edita en su editor. La API responde 409 `bpm_proceso_de_flujo_solo_lectura` a
 editar, versionar, publicar, retirar, archivar, borrar e **iniciar** (`POST …/instances`): documenta un
 flujo que ejecuta su propio motor, y arrancarlo en el motor BPM lo ejecutaría dos veces. Duplicar sí se
-puede. Límite conocido: una llamada a proceso (`callActivity`) de otro diagrama con la clave de un
+puede. **Salvo** los flujos de automatización y el diseñador del Service Desk (P4, §15): su proceso es
+ejecutable y sus instancias las arranca su editor (o su disparador), nunca el BPM; en el BPM se ven, se
+siguen, se cancelan y sus aprobaciones se deciden desde la bandeja. Límite conocido: una llamada a proceso (`callActivity`) de otro diagrama con la clave de un
 proceso de flujo (`flujo_<tipo>_<id>`) no está bloqueada; esas claves no se ofrecen en ningún sitio.
 
 ### 12.6 Multitenant, permisos y GRC
@@ -580,3 +584,67 @@ Inventario medido y lo que se arregló: [auditoria/2026-11-22/INVENTARIO_GRC_BPM
   procesos que exigen los módulos y los que faltan en el BPM de la empresa.
 - `problem_management`: el error conocido caduca (barrido diario) y vuelve a «Investigando»; el diagrama lineal no
   dibuja esa vuelta.
+
+## 14. Núcleo común de los motores de flujo (30-11-2026, paso 2; D-01)
+
+Los flujos de §12 se siguen ejecutando en su motor, pero los motores comparten ahora un núcleo
+(`app/services/flujos_comunes/`; plan, estado y motivos en
+[propuestas/FLUJOS_EN_BPM.md](propuestas/FLUJOS_EN_BPM.md)):
+
+- **Condiciones**: el lenguaje común es el árbol de políticas (traza, tres valores). Las condiciones de
+  BPMN (`variable op valor` con and/or) se leen con su adaptador; `bpmn_engine.cumple` delega en él.
+- **Reloj**: los temporizadores BPMN los despierta el latido común `flujos-reloj` (cada minuto, como antes;
+  `app.worker.bpmn_vencer_temporizadores` sigue para lanzarlo a mano). `flujos_comunes.reloj.vencimientos()`
+  lista lo que espera en los cinco motores.
+- **Aprobar**: la acción `approval` sigue abriendo una solicitud en el motor de aprobaciones; la segregación
+  de funciones y el quórum de los comités y de la demanda son los comunes.
+- **Acciones**: la acción `ticket` crea el ticket con la acción común (`flujos_comunes.acciones.crear_ticket`);
+  catálogo de acciones en `flujos_comunes.acciones.CATALOGO`.
+- **Uso**: los flujos de automatización registran ahora su duración real (§12.4 ya no dice «sin datos» para
+  ellos). `flujos_comunes.ejecuciones.ejecuciones()` lee las ejecuciones de todos los motores en una forma común.
+- **Proceso del catálogo**: `workflow_common_core` (*Núcleo común de los flujos*), enlazado desde `bpmn-processes`,
+  `automatizacion` y `bpm` en `procesos_de_modulo.py`.
+- **Hecho en la segunda ronda (30-11-2026)**: los flujos del diseñador del SD y de automatización ejecutan sobre
+  el motor BPMN (P4) y su motor viejo se retira al vaciarse (P6): §15.
+
+## 15. Flujos de automatización y diseñador del SD sobre el motor BPMN (30-11-2026, P4/P6; migración 240)
+
+Detalle, medida tipo a tipo y diferencias documentadas en
+[propuestas/FLUJOS_EN_BPM.md](propuestas/FLUJOS_EN_BPM.md) §6.4.
+
+- **Traducción** (`flujos_comunes/traduccion.py`): la definición de cada flujo de automatización (pasos) y
+  de cada blueprint del diseñador (grafo publicado) se traduce a un proceso BPMN **ejecutable**
+  (`isExecutable="true"`) que se guarda como versión del proceso del flujo (§12) cada vez que cambia su huella:
+  al guardar en el editor. Pasos y nodos automáticos son `serviceTask` con las acciones nuevas `flujo_paso` y
+  `sd_nodo` (§5: lista cerrada; solo valen en instancias de su origen), las esperas son temporizadores, la
+  aprobación del diseñador es una decisión manual con candidatos `role:<rol>` y cada rama del diseñador es un
+  flujo con condición `__r_<nodo> == '<rama>'`. Los fallos salen por un borde de error a un fin de error
+  (`ejecutor_fallo`, `sin_transicion`).
+- **Arranque**: el editor y sus disparadores (la cola de flujos de automatización, la API del diseñador, los
+  eventos de ticket) arrancan la instancia; el BPM no (§12.5). `bpmn_instances` guarda el origen
+  (`origen_tipo`, `origen_id`) y el objeto (`objetivo_tipo`, `objetivo_id`; sin clave de negocio, que
+  sería un id a la vista: el objeto se enseña con su rótulo legible).
+- **Pantallas**: el historial de los flujos de automatización y las ejecuciones del diseñador se ven igual que
+  antes (vistas sobre las instancias). En el BPM aparecen en «Ejecución» y sus aprobaciones en la bandeja (con
+  la segregación común: quien lanzó la ejecución no la aprueba). Los nombres de los pasos se traducen al
+  idioma de quien mira (fichas, como el diagrama).
+- **Convivencia e interruptor**: lo que corre en el motor viejo termina allí; lo nuevo arranca aquí. Ajuste
+  por empresa **`FLUJOS_EN_MOTOR_BPMN`** (Configuración → Automatizaciones; encendido de serie): apagado, lo
+  nuevo de esa empresa vuelve al motor viejo mientras no se haya retirado.
+- **Retirada del motor viejo (P6)**: el reloj común (`flujos_retirada`, cada hora a las :20) la hace cuando el
+  motor viejo no tiene nada en curso y ninguna empresa tiene el interruptor apagado: copia su historial a
+  `bpmn_instances` con los mismos ids, comprueba fila a fila, deja `workflow_executions`, `sd_workflow_runs` y
+  `sd_workflow_run_steps` como histórico de solo lectura y lo marca en `flujos_motor_viejo` (auditoría
+  `FLUJOS_RETIRADA`). Vuelta atrás: `flujos_comunes.retirada.deshacer` o bajar la migración 240.
+- **Motor**: `ejecutar_trabajos(..., en_linea=True)` ejecuta las acciones dentro de la transacción de quien
+  llama (puntos de guardado; lo usa el arranque desde un evento de ticket); ganchos al terminar (contadores del
+  flujo de automatización y texto del fallo) y al completar (segregación del diseñador); la hora de cada paso
+  la pone el motor con microsegundos (el historial ya no empata).
+- **Pruebas**: `tests/test_flujos_p4_paridad.py` (paridad tipo a tipo con el motor viejo, traducción,
+  convivencia, interruptor, retirada y su vuelta atrás).
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- Detalle de instancia: cada subinstancia trae `process_name` y `business_key`; los pasos sin nombre salen como «Paso sin nombre», nunca con su `element_id`.

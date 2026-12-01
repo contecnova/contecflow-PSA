@@ -36,8 +36,9 @@ def firma_valida(secreto: str, marca: str, firma: str, cuerpo: bytes) -> bool:
             return False
     except ValueError:
         return False
-    esperado = "v0=" + hmac.new(secreto.encode(), f"v0:{marca}:".encode() + cuerpo, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(esperado, firma)
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import verificar_hmac
+    return verificar_hmac(secreto, f"v0:{marca}:".encode() + cuerpo, firma, prefijo="v0=")
 
 
 def respuesta_de_validacion(secreto: str, plano: str) -> dict:

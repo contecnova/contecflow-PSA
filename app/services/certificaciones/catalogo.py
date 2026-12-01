@@ -40,6 +40,7 @@ from app.core.codigos_de_error import error
 from app.models.certificaciones import CertControl, CertCorrespondencia, CertEvidencia, CertMarco
 from app.services.certificaciones import expresiones
 from app.services.certificaciones.comun import auditar, dump, json_de, org_de
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger("contecflow.certificaciones")
 
@@ -52,6 +53,8 @@ MEDIDAS: tuple[str, ...] = (
     "registro_auditoria_inmutable", "retencion_datos", "revision_proveedores", "sod_conflictos",
     # 30-11-2026 (migración 227, docs/BPM.md §12.6): procesos documentados en el BPM, con responsable y versiones.
     "procesos_documentados",
+    # 30-11-2026 (Auditorías F6, docs/AUDITORIAS.md §15.3): las auditorías como evidencia automática.
+    "programa_auditoria_interna", "acciones_correctivas_a_tiempo", "lpa_al_dia",
 )
 TIPOS_DE_PARAMETRO = ("entero", "booleano", "opcion")
 TIPOS_DE_DOCUMENTO = ("politica", "procedimiento", "registro")
@@ -469,12 +472,12 @@ def migrar_grc(db: Session, org: str) -> dict:
     if "soc2" not in filas:
         filas["soc2"] = CertMarco(organization_id=org, clave="soc2", nombre="SOC 2 (Trust Services Criteria 2017)",
                                   version="2017", publico=False, niveles=dump([]), sembrado=True,
-                                  descripcion="Migrado del GRC («Marcos y evidencias»).")
+                                  descripcion=texto_para(db, "cert.migrado_marco", org_id=org))
         db.add(filas["soc2"])
     if "iso27001" not in filas:
         filas["iso27001"] = CertMarco(organization_id=org, clave="iso27001", nombre="ISO/IEC 27001:2022",
                                       version="2022", publico=False, niveles=dump(["clausulas", "anexo_a"]),
-                                      sembrado=True, descripcion="Migrado del GRC («Marcos y evidencias»).")
+                                      sembrado=True, descripcion=texto_para(db, "cert.migrado_marco", org_id=org))
         db.add(filas["iso27001"])
     db.flush()
     iso = filas["iso27001"]
@@ -494,7 +497,7 @@ def migrar_grc(db: Session, org: str) -> dict:
                                                        CertControl.clave_comun == clave).first()
                 if control is None:
                     control = CertControl(organization_id=org, clave_comun=clave, titulo=legado.replace("-", " ", 1),
-                                          descripcion="Control migrado del GRC («Marcos y evidencias»).",
+                                          descripcion=texto_para(db, "cert.migrado_control", org_id=org),
                                           dominio="cumplimiento", sembrado=True)
                     db.add(control)
                     db.flush()

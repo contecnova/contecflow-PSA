@@ -96,7 +96,7 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
       {expanded && (
         <div className="ds-stack-sm">
           {/* Plantilla de preguntas (siempre visible cuando expandido) */}
-          <QuestionsEditor cycleId={cycle.id} cycleStatus={cycle.status} />
+          <QuestionsEditor cycleId={cycle.id} cycleStatus={cycle.status} puedeEditar={isManager} />
 
           {/* Campañas 360° — solo en ciclos activos o cerrados */}
           {(cycle.status === 'active' || cycle.status === 'closed') && (

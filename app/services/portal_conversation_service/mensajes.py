@@ -39,6 +39,7 @@ from app.services.portal_conversation_service.serializacion import (
 from app.services.portal_conversation_service import en_vivo
 from app.services.portal_conversation_service._comun import visible_para_cliente
 from app.core.codigos_de_error import ErrorConCodigo, error
+from app.services.textos_de_salida import texto
 
 
 def _refresh_conversation_status(conversation: PortalConversation) -> None:
@@ -226,22 +227,12 @@ def send_l1_bot_reply(conversation_id: str, current_client: ClientUser, db: Sess
     if correccion:
         correccion.usage_count = (correccion.usage_count or 0) + 1
         correccion.last_used_at = _now()
-        answer = ("Soy el asistente L1 del portal. Esto es lo que nuestro equipo indica para esta consulta:\n\n"
-                  f"{correccion.answer}\n\nSi no te resuelve, escalo automáticamente al equipo humano.")
+        answer = texto("portal.bot.correccion", respuesta=correccion.answer)
     elif citas:
-        answer = (
-            "Soy el asistente L1 del portal. He encontrado guías que pueden resolver tu consulta:\n\n"
-            + "".join(f"- {c['title']} ({c['number']})\n" for c in citas)
-            + "Por favor revisa estos pasos y confirma si te funcionó. "
-            "Si no, escalo automáticamente al equipo humano."
-        )
+        answer = texto("portal.bot.guias", guias="".join(f"- {c['title']} ({c['number']})\n" for c in citas))
     else:
         registrar_hueco(db, query, "portal_bot")
-        answer = (
-            "Soy el asistente L1 del portal. Gracias por los detalles. "
-            "Estoy escalando este caso al equipo para revisión prioritaria. "
-            "Mientras tanto, si puedes compartir capturas, error exacto y hora del incidente, acelerará la resolución."
-        )
+        answer = texto("portal.bot.escalado")
 
     bot_message = PortalConversationMessage(
         conversation_id=conversation.id,

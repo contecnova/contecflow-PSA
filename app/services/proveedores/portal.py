@@ -20,7 +20,7 @@ Minimo privilegio:
   otros proveedores. Los importes son los del propio proveedor.
 - Escribir exige el proveedor activo (suspendido o de baja -> 409).
 - Cada informe y cada adjunto deja `audit_log`; abrir un adjunto, tambien
-  (`DocumentAccessLog`). El responsable interno recibe un aviso al llegar
+  (una entrada en la auditoria comun; D-15, migracion 242). El responsable interno recibe un aviso al llegar
   un informe, y lo revisa en la ficha como siempre.
 
 Los ficheros van al almacen de documentos (`s3_service.file_storage`) con la
@@ -346,7 +346,7 @@ def guardar_adjunto(db: Session, user, sub, r, nombre: str, content_type: str, c
 
 def abrir_adjunto(db: Session, user, r, document_id: str, ip: Optional[str] = None) -> dict:
     """Enlace firmado de un adjunto del informe (auditado)."""
-    from app.models.documents import Document, DocumentAccessLog
+    from app.models.documents import Document
     from app.services.s3_service import file_storage
     if not any(a.get("document_id") == document_id for a in (r.attachments or [])):
         raise error(404, "no_encontrado", detail="Adjunto no encontrado", que="documento")
@@ -354,10 +354,8 @@ def abrir_adjunto(db: Session, user, r, document_id: str, ip: Optional[str] = No
     version = (doc.versions or [None])[0] if doc is not None else None
     if version is None or not version.file_key:
         raise error(404, "documento_sin_fichero")
-    db.add(DocumentAccessLog(id=str(uuid.uuid4()), organization_id=r.organization_id, document_id=document_id,
-                             user_id=user.id, action="download", ip_address=ip))
     audit_log(db, user, "DOWNLOAD", "supplier_reports", r.id, version.file_name, ip_address=ip,
-              metadata={"document_id": document_id})
+              metadata={"document_id": document_id, "registro_de_acceso": True})
     db.commit()
     return {"url": file_storage.generate_presigned_url(version.file_key), "name": version.file_name,
             "mime": version.file_mime_type}

@@ -110,8 +110,7 @@ def require_m365(db: Optional[Session] = None, org_id: Optional[str] = None) -> 
             "error": "M365_NOT_CONFIGURED",
             "code": "integracion_no_configurada",
             "params": {"nombre": "Microsoft 365"},
-            "message": "Configura la credencial «Microsoft 365 / Graph» de la empresa "
-                       "(tenant, client id y client secret) en Integraciones",
+            "message": texto("m365.sin_credencial"),
             "docs_url": "https://learn.microsoft.com/en-us/graph/auth-v2-service",
         })
     return cred
@@ -201,6 +200,7 @@ def get_graph_token_sync(db: Optional[Session] = None, org_id: Optional[str] = N
 
 
 from app.core.metrics import track_external_call
+from app.services.textos_de_salida import texto
 
 
 async def graph_get(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> dict:

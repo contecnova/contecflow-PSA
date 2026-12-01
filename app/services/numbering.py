@@ -117,7 +117,8 @@ CODIGO_DE_ENTIDAD: dict[str, tuple[str, str, str]] = {
     "pir": ("app.models.pir", "PirRevision", "codigo"),
     "subcontractor": ("app.models.enterprise", "Subcontractor", "code"),
     "portal_feature_request": ("app.models.client_portal", "FeatureRequest", "code"),
-    "portal_change_request": ("app.models.resources", "ChangeRequest", "code"),
+    # 30-11-2026: `portal_change_request` ya no existe; el portal numera sus cambios con
+    # `change_request` (una sola secuencia `CR-` por empresa, migración 240).
     "portal_uat_session": ("app.models.client_portal", "UATSession", "code"),
     "internal_charge": ("app.models.clientes_internos", "InternalCharge", "number"),
 }
@@ -238,11 +239,14 @@ def next_numbered_code(
     include_year: bool = False,
     reset_yearly: bool = False,
     year_separator: str = "",
+    org_id: Optional[str] = None,
 ) -> str:
     """El siguiente código de `entity` en la empresa de la sesión (envoltorio de `_numerar`).
 
-    El máximo y los códigos ocupados se buscan en la tabla de `CODIGO_DE_ENTIDAD`."""
-    org_id = _org(db)
+    El máximo y los códigos ocupados se buscan en la tabla de `CODIGO_DE_ENTIDAD`. `org_id`: la
+    empresa de la secuencia cuando no es la de la sesión (30-11-2026: el portal numera los cambios
+    `CR-` en la empresa del proyecto, con la misma secuencia que el resto)."""
+    org_id = org_id if org_id is not None else _org(db)
     return _numerar(
         db, entity, org_id,
         defectos={"prefix": prefix, "suffix": suffix, "separator": separator, "include_year": include_year,

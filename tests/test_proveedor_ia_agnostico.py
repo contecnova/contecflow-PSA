@@ -125,14 +125,18 @@ def test_el_proveedor_de_la_base_gana_al_del_entorno(monkeypatch, db):
     aporta y el fichero de entorno no puede expresar.
     """
     from app.models.ai_providers import AIProvider
-    from app.core.encryption import encrypt_value
+    from app.services import integration_credentials_service as cred
 
     servicio = _recargar(monkeypatch, AI_PROVIDER="gemini", AI_API_KEY="del-entorno")
-    db.add(AIProvider(
+    p = AIProvider(
         name="OpenAI de la organización", provider="openai", status="active",
-        api_key=encrypt_value("de-la-base"), is_default=True, is_active=True,
-        organization_id=None,
-    ))
+        is_default=True, is_active=True, organization_id=None,
+    )
+    db.add(p)
+    db.flush()
+    # D-16 (migración 258): la clave, en el almacén común.
+    cred.guardar_secreto_de_conexion(db, proveedor=cred.CONEXION_IA, conexion_id=p.id, clave="api_key",
+                                     valor="de-la-base", organization_id=None)
     db.commit()
 
     elegido = servicio.get_default_provider(db, is_superadmin=True)

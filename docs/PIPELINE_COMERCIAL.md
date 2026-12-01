@@ -40,3 +40,9 @@ Perdidas / Canceladas (filtra tablero y lista; los KPIs no dependen de él).
 
 Pruebas: `tests/test_pipeline_canceladas_2026_11_23.py`,
 `frontend/src/constants/__tests__/pipelineStages.test.ts`.
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- La oportunidad trae `project_label` («código · nombre» del proyecto vinculado) y el error «oportunidad ya vinculada» cita ese texto, no el id.

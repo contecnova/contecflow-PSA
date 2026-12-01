@@ -47,6 +47,7 @@ from sqlalchemy.orm import Session
 
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.errores import ErrorDeDominio
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -452,8 +453,8 @@ def _pedir_aprobacion(db: Session, user, nombre: str, argumentos: dict, ctx: Opt
     db.refresh(accion)
     return _texto({"status": accion.status if accion.status != "pending" else "pending_approval",
                    "action_id": accion.id, "approval_request_id": req.id,
-                   "message": "Pendiente de aprobación humana. Consulta el estado con mcp_action_status."
-                   if accion.status == "pending" else "Aprobada por regla y ejecutada."})
+                   "message": texto("mcp.pendiente")
+                   if accion.status == "pending" else texto("mcp.aprobada_por_regla")})
 
 
 def _estado_de(db: Session, user, argumentos: dict) -> dict:
@@ -483,7 +484,7 @@ def aplicar_decision(accion_id: str, decision: str, db: Session) -> None:
         return
     usuario = db.get(User, accion.user_id)
     if usuario is None or not usuario.is_active:
-        accion.status, accion.result = "failed", json.dumps({"error": "el dueño de la credencial ya no está activo"})
+        accion.status, accion.result = "failed", json.dumps({"error": texto("mcp.dueno_inactivo")})
         return
     argumentos = json.loads(accion.arguments or "{}")
     salida, fallo = ejecutar(db, usuario, accion.tool, argumentos, deshacer=False)
@@ -566,7 +567,7 @@ def despachar(db: Session, user, mensaje: Any, alcances: Optional[list] = None,
     """Un mensaje JSON-RPC → su respuesta, o None si era una notificación o una respuesta del cliente."""
     ctx = contexto or Contexto(alcances=alcances)
     if not isinstance(mensaje, dict):
-        return error_con_codigo(None, INVALID_REQUEST, "mcp_mensaje_no_valido", motivo="se esperaba un objeto")
+        return error_con_codigo(None, INVALID_REQUEST, "mcp_mensaje_no_valido", motivo=texto("mcp.esperaba_objeto"))
     if mensaje.get("jsonrpc") != "2.0":
         return error_con_codigo(mensaje.get("id"), INVALID_REQUEST, "mcp_mensaje_no_valido", motivo="jsonrpc: '2.0'")
     metodo, params, rid = mensaje.get("method"), mensaje.get("params"), mensaje.get("id")

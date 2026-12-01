@@ -202,7 +202,7 @@ activar el asistente de reuniones o transcribir trozos de audio en una llamada c
 consentido todos los clientes de la llamada.
 
 **GRC.**
-- Auditoría en `collaboration_audit_events`: `attachment.uploaded` / `quarantined` / `downloaded` / `deleted`,
+- Auditoría en la auditoría común encadenada (`audit_logs`, resource `collaboration`; D-15, migración 243): `attachment.uploaded` / `quarantined` / `downloaded` / `deleted`,
   `message.edited` / `deleted`, `reaction.added` / `removed`, `call.started`, `call.accepted`, `call.declined`,
   `call.left`, `call.start_denied`, con `actor_client_id` cuando es el cliente.
 - Retención y bloqueo legal: los del chat de colaboración (Administración del chat, `compliance`): la retención

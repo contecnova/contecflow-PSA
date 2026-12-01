@@ -5,6 +5,7 @@ from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.services.horario import efectivo as hor
 from app.models.imputation import Imputation
 from app.models.user import User
@@ -117,14 +118,9 @@ def metric_semantic_assignments_by_mode(
     try:
         from app.models.semantic_engine import SemAssignment
 
-        MODE_LABELS = {
-            "semantic": "Semántico",
-            "llm": "LLM",
-            "hybrid": "Híbrido",
-            "expert_cache_exact": "Cache exacto",
-            "expert_cache_semantic": "Cache semántico",
-            "rules_only": "Solo reglas"
-        }
+        # 01-12-2026 (cierre del 12d): del catálogo (`etiqueta.motor_semantico.*`), no en castellano fijo.
+        MODE_LABELS = Rotulos("etiqueta.motor_semantico", ("semantic", "llm", "hybrid", "expert_cache_exact",
+                                                           "expert_cache_semantic", "rules_only"))
 
         rows_raw = db.query(
             SemAssignment.engine_mode,
@@ -132,7 +128,8 @@ def metric_semantic_assignments_by_mode(
         ).group_by(SemAssignment.engine_mode).all()
 
         rows = [
-            {"label": MODE_LABELS.get(r.engine_mode or "", r.engine_mode or "Desconocido"), "value": r.n}
+            {"label": MODE_LABELS.get(r.engine_mode or "", r.engine_mode or etiqueta_de_metrica("desconocido")),
+             "value": r.n}
             for r in rows_raw if r.engine_mode
         ]
     except (ImportError, Exception):
@@ -182,7 +179,7 @@ def metric_load_by_person(
         if actual > 0 or capacity > 0:
             pct = round(actual / capacity * 100, 1) if capacity > 0 else 0
             rows.append({
-                "label": r.full_name or "Desconocido",
+                "label": r.full_name or etiqueta_de_metrica("desconocido"),
                 "value": pct,
                 "hours": round(actual, 1),
                 "capacity": round(capacity, 1)

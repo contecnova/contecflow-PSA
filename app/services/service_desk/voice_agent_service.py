@@ -271,7 +271,7 @@ def create_ticket_from_session(
     fila = _sesion(db, org_id, session_id)
     session = _a_dict(fila)
 
-    from app.models.service_desk import Ticket, TicketHistory, TicketImpact, TicketPriority, TicketType, TicketUrgency
+    from app.models.service_desk import Ticket, TicketImpact, TicketPriority, TicketType, TicketUrgency
     from app.services.sla_service import next_ticket_number
 
     intent = session.get("intent") or "query"
@@ -310,13 +310,9 @@ def create_ticket_from_session(
     db.add(ticket)
     db.flush()
 
-    db.add(TicketHistory(
-        ticket_id=ticket.id,
-        field_name="voice_session",
-        old_value=None,
-        new_value=session_id,
-        changed_by_user_id=str(created_by_id),
-    ))
+    # Migracion 256: la linea va a la auditoria comun encadenada.
+    from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
+    anotar_historial(db, ticket, "voice_session", None, session_id, str(created_by_id))
 
     fila.ticket_id = ticket.id
     fila.updated_at = datetime.now(timezone.utc)

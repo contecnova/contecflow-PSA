@@ -21,6 +21,7 @@ import { fmtDate } from '../utils/helpers'
 import { sanitizeUrl } from '../utils/security'
 import DateInput from '../components/ui/DateInput'
 import { Estado, etiqueta, mensajeDeError } from '../components/alm/almComun'
+import { textoDeChecklist } from '../components/alm/almFases'
 import '../components/alm/almIntegracion.css'
 
 type Accion = { tipo: 'pedir'; que: 'licencia' | 'equipo' } | { tipo: 'averia'; equipo: MiEquipo }
@@ -290,7 +291,7 @@ function ActaModal({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="almint-form">
           <div className="almint-pastillas"><Estado t={t} codigo={a.status} />{a.condition && <span className="almint-tenue">{etiqueta(t, 'condicion', a.condition)}</span>}</div>
           {(a.checklist ?? []).length > 0 && <ul className="almint-checklist">
-            {(a.checklist ?? []).map((c, i) => <li key={i} className={c.ok ? 'almint-ok' : 'almint-ko'}>{c.item}{c.note ? ` · ${c.note}` : ''}</li>)}
+            {(a.checklist ?? []).map((c, i) => <li key={i} className={c.ok ? 'almint-ok' : 'almint-ko'}>{textoDeChecklist(t, c.item)}{c.note ? ` · ${c.note}` : ''}</li>)}
           </ul>}
           {a.observations && <p>{a.observations}</p>}
           {a.pdf_url && <a className="almint-enlace" href={sanitizeUrl(a.pdf_url)} target="_blank" rel="noreferrer">{t('almint.ver_pdf')}</a>}

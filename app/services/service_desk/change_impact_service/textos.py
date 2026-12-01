@@ -260,7 +260,7 @@ def _traducir_con_ia(db, sitios: list, idioma: str, org_id: str, user_id: Option
         log.warning("traducir_anterior: la IA falló", exc_info=True)
         return "unavailable", "provider_error", {"via": "ai"}
     if ia.es_aviso_de_ia(respuesta):
-        sin = respuesta == ia.AVISO_SIN_PROVEEDOR
+        sin = ia.es_sin_proveedor(respuesta)  # 30-11-2026: el aviso sale en el idioma de la petición
         if sin:
             return estado, motivo, {"ai_reason": "provider_not_configured"}
         return "unavailable", "provider_error", {"via": "ai"}

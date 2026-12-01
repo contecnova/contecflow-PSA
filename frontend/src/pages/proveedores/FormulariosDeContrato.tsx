@@ -210,7 +210,7 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
           <Input label={t('subcontractors.descripcion')} value={f.description} onChange={set('description')} error={campos.de('description')} />
           {pide.tarifa && (
             <Select label={t('proveedores.perfil_tarifa')} value={f.rate_id} onChange={set('rate_id')} error={campos.de('rate_id')} placeholder={t('proveedores.elegir')}
-              options={tarifas.map(r => ({ value: r.id, label: r.description || r.id }))} />
+              options={tarifas.map(r => ({ value: r.id, label: r.description || t('legible.sin_nombre') }))} />
           )}
           {pide.paquete && (
             <Select label={t('proveedores.paquete')} value={f.work_package_id} onChange={set('work_package_id')} error={campos.de('work_package_id')} placeholder={t('proveedores.elegir')}

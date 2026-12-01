@@ -67,20 +67,41 @@ def _comprobar(ident: str, que: str) -> str:
     return ident
 
 
-def columnas_de(entidad: dict) -> list[tuple[str, str]]:
-    """[(columna, expresión SQL)] de una entidad de la semilla, con `organization_id` primero."""
+def columnas_de(entidad: dict, dialecto: Optional[str] = None) -> list[tuple[str, str]]:
+    """[(columna, expresión SQL)] de una entidad de la semilla, con `organization_id` primero.
+
+    F6 de Auditorías (30-11-2026): una columna puede traer `expr_<dialecto>` (`expr_postgresql`, `expr_sqlite`)
+    cuando la expresión no se escribe igual en los dos motores (p. ej. leer un texto de un JSON por idioma).
+    """
     salida = [("organization_id", "t.organization_id")]
     for c in entidad.get("columnas") or []:
         col = _comprobar(c["columna"], "nombre de columna")
         if col == "organization_id":
             continue
-        salida.append((col, c.get("expr") or f"t.{col}"))
+        salida.append((col, (c.get(f"expr_{dialecto}") if dialecto else None) or c.get("expr") or f"t.{col}"))
     return salida
+
+
+def tablas_de(entidad: dict) -> list[str]:
+    """Tablas que necesita la vista: la base y las de `requiere` (subconsultas de sus columnas)."""
+    return [_comprobar(entidad["tabla"], "tabla"),
+            *(_comprobar(x, "tabla requerida") for x in entidad.get("requiere") or [])]
+
+
+def solo_con_tablas(datos: dict, existentes: set) -> dict:
+    """La semilla con solo las entidades cuyas tablas existen ya (F6 de Auditorías, 30-11-2026).
+
+    La migración 215 crea las vistas con la semilla VIGENTE: desde cero, una entidad sobre tablas que nacen después
+    (las de Auditorías, migración 225) aún no se puede crear; la crea la migración que la trae (239). Las relaciones
+    se quedan (no son DDL).
+    """
+    return {**datos, "entidades": [e for e in datos.get("entidades") or []
+                                   if all(t in existentes for t in tablas_de(e))]}
 
 
 def _select(entidad: dict, dialecto: str) -> str:
     tabla = _comprobar(entidad["tabla"], "tabla")
-    columnas = ",\n  ".join(f"{expr} AS {col}" for col, expr in columnas_de(entidad))
+    columnas = ",\n  ".join(f"{expr} AS {col}" for col, expr in columnas_de(entidad, dialecto))
     condiciones = []
     if entidad.get("filtro"):
         condiciones.append(f"({entidad['filtro']})")
@@ -137,8 +158,10 @@ def sentencias_del_rol(miembros: list[str], datos: Optional[dict] = None) -> lis
 
 def aplicar(conexion, datos: Optional[dict] = None) -> int:
     """(Re)crea las vistas y, en Postgres, el rol. Devuelve cuántas vistas. No confirma."""
-    from sqlalchemy import text
+    from sqlalchemy import inspect, text
     dialecto = conexion.dialect.name
+    # F6 de Auditorías: solo las entidades cuyas tablas ya existen (la 215 corre antes que las tablas de la 225).
+    datos = solo_con_tablas(datos or semilla("entidades"), set(inspect(conexion).get_table_names()))
     n = 0
     for sentencia in ddl_de_vistas(dialecto, datos):
         conexion.execute(text(sentencia))

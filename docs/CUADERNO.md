@@ -235,7 +235,7 @@ de cuadernos propios compartidos así, y cada lectura queda en `audit_log`
 | `notebook_shares` | Comparticiones (cuaderno o sección; persona, equipo o departamento; lectura o edición) |
 | `notebook_items` | Índice de casillas (hecha, fecha, aviso) y etiquetas de cada página |
 | `notebook_links` | Vínculos nota ↔ objeto (`mention` o `created`) |
-| `notebook_tags` | Etiquetas propias de cada persona |
+| `etiquetas` (`ambito = privada`, `contexto = cuaderno`) | Etiquetas propias de cada persona (01-12-2026, D-26, migración 244: antes `notebook_tags`, mismos ids). Modelo y servicio comunes de etiquetas (`app/models/etiquetas.py`, `app/services/etiquetas.py`); se pintan con la pieza `Etiqueta` del kit. Rutas y respuestas sin cambios. |
 | `notebook_attachments` | Adjuntos, imágenes, dibujos (trazos en `meta`) y audios |
 | `notebook_templates` | Plantillas de la empresa |
 

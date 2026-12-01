@@ -226,8 +226,11 @@ def pedir(db: Session, actor, datos: dict) -> dict:
     campos = {"alm_tipo": tipo, "alm_license_id": license_id, "alm_asset_type": asset_type,
               "alm_beneficiario_id": beneficiario_id, "alm_project_id": project_id,
               "alm_motivo": motivo or None, "alm_hasta": datos.get("hasta") or None}
+    # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
+    from app.services.traduccion.textos_del_sistema import renderizar
+    titulo, descripcion = renderizar("alm_request", {"item": que, "reason": motivo or None}, None)
     ticket = c.abrir_ticket(
-        db, titulo=f"Petición: {que}", descripcion=motivo or f"Petición de {que}",
+        db, titulo=titulo, descripcion=descripcion,
         solicitante_id=actor.id, org_id=actor.organization_id, service_item_id=mapeo.service_item_id,
         project_id=project_id, campos={k: v for k, v in campos.items() if v is not None},
         enlace=(c.ENLACE_LICENCIA, license_id) if license_id else None)
@@ -287,12 +290,20 @@ def resumen(db: Session, p: ALMPeticion) -> str:
     return f"{que} para {persona.full_name if persona else '—'}" + (f" — {p.motivo}" if p.motivo else "")
 
 
+def _motivo_de_ticket(db: Session, ticket) -> str:
+    """Motivo que queda en la asignación, en el idioma de la empresa (30-11-2026: antes castellano fijo)."""
+    from app.services.textos_de_salida import texto_para
+    return texto_para(db, "alm.motivo.catalogo_ticket", org_id=ticket.organization_id, numero=ticket.number)
+
+
 def cumplir(db: Session, p: ALMPeticion, actor) -> dict:
     """Alta en ALM: asignar de la bolsa o del almacén, o pedir compra. No confirma."""
     c.exigir(p.estado in CUMPLIBLE, "almint_peticion_no_cumplible", 409)
     c.exigir(bool(p.beneficiario_id), "almint_persona_no_encontrada", 404)
     hasta = c.json_o(p.detalle, {}).get("hasta") if p.detalle else None
-    motivo = f"Catálogo: {p.motivo}" if p.motivo else "Catálogo"
+    from app.services.textos_de_salida import texto_para
+    motivo = (texto_para(db, "alm.motivo.catalogo_con_motivo", org_id=p.organization_id, motivo=p.motivo) if p.motivo
+              else texto_para(db, "alm.motivo.catalogo", org_id=p.organization_id))
     if p.tipo == "licencia":
         r = s.dar_licencia(db, actor=actor, user_id=p.beneficiario_id, license_id=p.license_id,
                            org_id=p.organization_id, project_id=p.project_id, source="catalog",
@@ -407,7 +418,7 @@ def paso_de_catalogo(db: Session, step: dict, ticket, actor) -> dict:
     elif tipo == "assign_license":
         r = s.dar_licencia(db, actor=actor, user_id=persona, license_id=license_id, org_id=ticket.organization_id,
                            project_id=ticket.project_id, source="catalog",
-                           reason=f"Catálogo: ticket {ticket.number}", origen_ticket_id=ticket.id)
+                           reason=_motivo_de_ticket(db, ticket), origen_ticket_id=ticket.id)
         salida.update(ok=r["resultado"] == "asignada", alm=r)
         if r["resultado"] == "asignada":
             c.enlazar_ticket(db, ticket.id, c.ENLACE_LICENCIA, license_id)
@@ -416,7 +427,7 @@ def paso_de_catalogo(db: Session, step: dict, ticket, actor) -> dict:
             ALMAsignacion.license_id == license_id, ALMAsignacion.holder_user_id == persona,
             ALMAsignacion.status.in_(("active", "pending"))).all()
         for a in abiertas:
-            c.asignaciones().liberar(db, a.id, actor=actor, motivo=f"Catálogo: ticket {ticket.number}",
+            c.asignaciones().liberar(db, a.id, actor=actor, motivo=_motivo_de_ticket(db, ticket),
                                      tipo="revoked", origen="catalog", commit=False)
         salida.update(ok=True, alm={"resultado": "liberadas", "n": len(abiertas)})
         c.enlazar_ticket(db, ticket.id, c.ENLACE_LICENCIA, license_id)

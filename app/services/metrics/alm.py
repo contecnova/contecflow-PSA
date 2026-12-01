@@ -14,6 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.core import timeutil
 
 
@@ -30,27 +31,28 @@ def metric_license_cost_by_vendor(
 ) -> tuple[list[dict], dict]:
     """Coste anual de licencias por proveedor."""
     try:
-        from app.models.alm import ALMLicense, ALMVendor
+        from app.models.alm import ALMLicense
+        from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
 
         q = db.query(
-            ALMVendor.name.label("vendor_name"),
+            Subcontractor.name.label("vendor_name"),
             func.sum(func.coalesce(ALMLicense.annual_cost, 0)).label("cost"),
             func.count(ALMLicense.id).label("count")
         ).outerjoin(
-            ALMVendor,
-            ALMLicense.vendor_id == ALMVendor.id
+            Subcontractor,
+            ALMLicense.vendor_id == Subcontractor.id
         ).filter(
             ALMLicense.status != "cancelled",
             ALMLicense.is_active.is_(True),
         ).group_by(
-            ALMVendor.name
+            Subcontractor.name
         ).order_by(
             func.sum(func.coalesce(ALMLicense.annual_cost, 0)).desc()
         ).limit(top_n)
 
         rows = [
             {
-                "label": r.vendor_name or "Desconocido",
+                "label": r.vendor_name or etiqueta_de_metrica("desconocido"),
                 "value": round(r.cost or 0, 0),
                 "count": r.count
             }
@@ -75,16 +77,17 @@ def metric_license_utilization(
 ) -> tuple[list[dict], dict]:
     """Utilización de licencias: usuarios activos vs licencias totales."""
     try:
-        from app.models.alm import ALMLicense, ALMVendor, ALMAsignacion
+        from app.models.alm import ALMLicense, ALMAsignacion
+        from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
 
         q = db.query(
             ALMLicense.name.label("license_name"),
-            ALMVendor.name.label("vendor_name"),
+            Subcontractor.name.label("vendor_name"),
             ALMLicense.total_seats.label("total_seats"),
             func.coalesce(func.sum(ALMAsignacion.quantity), 0).label("assigned")
         ).outerjoin(
-            ALMVendor,
-            ALMLicense.vendor_id == ALMVendor.id
+            Subcontractor,
+            ALMLicense.vendor_id == Subcontractor.id
         ).outerjoin(
             ALMAsignacion,
             (ALMAsignacion.license_id == ALMLicense.id) &
@@ -96,7 +99,7 @@ def metric_license_utilization(
         ).group_by(
             ALMLicense.id,
             ALMLicense.name,
-            ALMVendor.name,
+            Subcontractor.name,
             ALMLicense.total_seats
         ).limit(top_n)
 
@@ -106,7 +109,8 @@ def metric_license_utilization(
             assigned = r.assigned or 0
             pct = round(assigned / total * 100, 1) if total else 0
             rows.append({
-                "label": f"{r.vendor_name or 'Desconocido'}/{r.license_name}",
+                "label": etiqueta_de_metrica("licencia_de", proveedor=r.vendor_name or etiqueta_de_metrica("desconocido"),
+                                             licencia=r.license_name),
                 "value": pct,
                 "assigned": assigned,
                 "total": total
@@ -175,20 +179,10 @@ def metric_assets_by_type(
     try:
         from app.models.alm import ALMAsset
 
-        # Etiqueta por defecto del informe; la interfaz traduce `code` (`alm.asset_type_<code>`).
-        ASSET_TYPE_LABELS = {
-            "laptop": "Portátil",
-            "desktop": "Sobremesa",
-            "server": "Servidor",
-            "mobile": "Móvil",
-            "tablet": "Tablet",
-            "network": "Red",
-            "printer": "Impresora",
-            "monitor": "Monitor",
-            "peripheral": "Periférico",
-            "vm": "Máquina virtual",
-            "other": "Otro",
-        }
+        # 01-12-2026 (cierre del 12d): el rótulo, del catálogo (`etiqueta.activo_tipo.*`) en el idioma de la
+        # petición; `code` se sigue mandando para quien lo quiera.
+        from app.models.alm import AssetType
+        ASSET_TYPE_LABELS = Rotulos("etiqueta.activo_tipo", tuple(t.value for t in AssetType))
 
         rows_raw = db.query(
             ALMAsset.type,

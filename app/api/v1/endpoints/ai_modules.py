@@ -1,5 +1,5 @@
 """
-ai_modules — thin router delegating to app.services.ai_modules_service
+ai_modules — thin router delegating to app.services.ai_modules
 """
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.config import settings
@@ -15,7 +15,7 @@ from app.core.uploads import UploadProfile, read_and_validate_upload_sync, read_
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.core.deps import get_current_portal_client
-import app.services.ai_modules_service as _svc
+import app.services.ai_modules as _svc
 from app.core.codigos_de_error import error_http, desde_valor
 
 router = APIRouter()

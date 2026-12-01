@@ -12,7 +12,6 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from app.models.cmdb import CMDBChangelog
 from app.models.service_desk import CIStatus, CIType, ConfigurationItem
 from app.services.cmdb.parser import compute_config_hash, string_similarity
 from app.services.cmdb.utils import utcnow, PROVIDER_AGENT
@@ -60,21 +59,17 @@ def write_changelog(
     field: str | None,
     old_value: str | None,
     new_value: str | None,
-    summary: str,
+    clave: str,
+    **params,
 ) -> None:
-    """Append a CMDBChangelog record for a CI change detected during discovery."""
-    entry = CMDBChangelog(
-        id=str(uuid4()),
-        organization_id=item.organization_id,
-        item_id=item.id,
-        user_id=None,  # system/scheduler — no human user
-        action=action,
-        field=field,
-        old_value=(old_value[:4000] if old_value else None),
-        new_value=(new_value[:4000] if new_value else None),
-        summary=summary[:500],
-    )
-    db.add(entry)
+    """Una entrada del historial del CI por un cambio que trae el descubrimiento.
+
+    Migracion 256: va a la auditoria comun encadenada, sin persona (lo hace el
+    barrido) y con el resumen por clave del catalogo de textos de salida.
+    """
+    from app.services.service_desk.historial_del_ci import anotar
+    anotar(db, item, action, field, old_value or None, new_value or None, actor_id=None, clave=clave,
+           params=params)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -151,7 +146,7 @@ def reconcile_cis(
             write_changelog(
                 db, new_ci, "created", None, None,
                 ci_data.get("name", ext_id),
-                f"[discovery:{provider_type}] CI creado automáticamente",
+                "historial.ci_descubierto_creado", proveedor=provider_type,
             )
             created += 1
         else:
@@ -169,7 +164,7 @@ def reconcile_cis(
                         db, existing, "updated", field,
                         str(getattr(antes, "value", antes)),
                         str(getattr(new_val, "value", new_val)),
-                        f"[discovery:{provider_type}] Campo '{field}' actualizado",
+                        "historial.ci_descubierto_campo", proveedor=provider_type, campo=field,
                     )
                     setattr(existing, field, new_val)
                     changed = True
@@ -200,7 +195,7 @@ def reconcile_cis(
                 write_changelog(
                     db, ci, "updated", "status",
                     str(getattr(ci.status, "value", ci.status)), _RETIRADO.value,
-                    f"[discovery:{provider_type}] CI no encontrado en scan — retirado",
+                    "historial.ci_descubierto_retirado", proveedor=provider_type,
                 )
                 ci.status = _RETIRADO
                 deactivated += 1
@@ -336,23 +331,11 @@ def get_drift_report(db: Session, hours: float = 24, org_id: str | None = None,
 
     items = []
     for ci in drifted:
-        # Get the 5 most recent changelog entries for this CI
-        changelog_rows = (
-            db.query(CMDBChangelog)
-            .filter(CMDBChangelog.item_id == ci.id)
-            .order_by(CMDBChangelog.created_at.desc())
-            .limit(5)
-            .all()
-        )
+        # Las 5 entradas mas recientes del historial del CI (migracion 256: de la auditoria comun).
+        from app.services.service_desk.historial_del_ci import entradas as _entradas_ci, serializar as _ser_ci
         changelog = [
-            {
-                "field": row.field,
-                "old_value": row.old_value,
-                "new_value": row.new_value,
-                "summary": row.summary,
-                "created_at": row.created_at,
-            }
-            for row in changelog_rows
+            {k: v for k, v in fila.items() if k not in ("id", "action")}
+            for fila in _ser_ci(db, _entradas_ci(db, ci.id, limite=5), con_usuario=False, iso=False)
         ]
         items.append(
             {

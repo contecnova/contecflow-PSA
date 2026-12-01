@@ -20,6 +20,7 @@ from app.services.bi_collaboration_service._comun import (
     logger,
 )
 from app.services.bi_collaboration_service.comentarios import list_comments
+from app.services.textos_de_salida import texto
 
 
 def default_governance_rules() -> dict[str, Any]:
@@ -117,7 +118,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
         findings.append({
             "code": "OLAP_UNAVAILABLE",
             "severity": "critical",
-            "message": "Almacén analítico de la empresa no disponible (las consultas van a PostgreSQL)",
+            "message": texto("bi.gobierno.olap_no_disponible"),
         })
     else:
         staleness_hours = olap_info.get("staleness_hours")
@@ -126,7 +127,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
             findings.append({
                 "code": "OLAP_STALE",
                 "severity": "warning",
-                "message": f"Almacén analítico desfasado ({staleness_hours}h > {max_staleness}h)",
+                "message": texto("bi.gobierno.olap_desfasado", horas=staleness_hours, maximo=max_staleness),
             })
 
     reports = overview["scheduled_reports"]
@@ -135,7 +136,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
         findings.append({
             "code": "SCHEDULED_REPORT_ERRORS",
             "severity": "warning",
-            "message": "Hay informes programados en error",
+            "message": texto("bi.gobierno.informes_en_error"),
         })
 
     require_active = bool(rules.get("require_active_schedules", True))
@@ -143,7 +144,7 @@ def run_governance_checks(db: Session, *, organization_id: Optional[str]) -> dic
         findings.append({
             "code": "NO_ACTIVE_SCHEDULES",
             "severity": "warning",
-            "message": "No hay informes programados activos",
+            "message": texto("bi.gobierno.sin_informes"),
         })
 
     status = "ok" if not findings else "attention"

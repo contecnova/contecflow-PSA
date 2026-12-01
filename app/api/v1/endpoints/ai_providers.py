@@ -29,6 +29,7 @@ from app.services.ai_provider_service import (
 )
 from app.services import ai_provider_service as _ia
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 _logger = logging.getLogger("ai_providers")
 
@@ -130,7 +131,8 @@ def update_provider(pid: str, data: dict = Body(...), db: Session = Depends(get_
     p = get_provider(db, pid, is_superadmin=_.is_superadmin, organization_id=_.organization_id)
     if not p:
         raise error_http(404, "no_encontrado", detail="AI provider not found", que="proveedor_ia")
-    p = svc_update_provider(db, p, data, is_superadmin=_.is_superadmin, organization_id=_.organization_id)
+    p = svc_update_provider(db, p, data, is_superadmin=_.is_superadmin, organization_id=_.organization_id,
+                            actor_id=_.id)
     return APIResponse.ok(data=_out(p))
 
 
@@ -332,7 +334,7 @@ def sync_all_provider_models(db: Session = Depends(get_db), _=Depends(requiere_c
         organization_id=_.organization_id,
     )
     if not providers:
-        return APIResponse.ok(data={"ok": True, "results": [], "message": "No hay proveedores configurados"})
+        return APIResponse.ok(data={"ok": True, "results": [], "message": texto("ia.proveedores.ninguno")})
 
     results = []
     failures = 0

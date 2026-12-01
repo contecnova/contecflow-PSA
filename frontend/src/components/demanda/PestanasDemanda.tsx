@@ -4,6 +4,7 @@
  * Rutas: docs/FLUJO_DE_DEMANDA.md sección 4. El historial y las versiones son
  * de solo lectura: el servidor las guarda inmutables (hash encadenado).
  */
+import { etiquetaDeTipo } from '../../lib/legible'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Lock, Play, Presentation, Send, Upload } from 'lucide-react'
@@ -324,15 +325,15 @@ export function EjecutarDemanda({ d }: { d: DetalleDeDemanda }) {
       {r?.kind && (
         <div className="ds-card ds-card--compacto dem-aviso">
           {t('demanda.resultado')}: <strong>{etiquetaDe(t, 'modo', r.kind)}</strong>
-          {r.project_id && <> · {t('demanda.proyecto')}: <span className="u-mono dem-mono">{r.project_id}</span></>}
-          {r.change_request_id && <> · CR: <span className="u-mono dem-mono">{r.change_request_id}</span></>}
-          {r.proposal_id && <> · {t('demanda.propuesta')}: <span className="u-mono dem-mono">{r.proposal_id}</span></>}
+          {r.project_id && <> · {t('demanda.proyecto')}: <strong>{r.project_label || t('legible.proyecto_no_disponible')}</strong></>}
+          {r.change_request_id && <> · {etiquetaDeTipo(t, 'change_request')}: <strong>{r.change_request_label || t('legible.elemento_no_disponible')}</strong></>}
+          {r.proposal_id && <> · {t('demanda.propuesta')}: <strong>{r.proposal_label || t('legible.elemento_no_disponible')}</strong></>}
           {r.actions && r.actions.length > 0 && (
             <ul className="u-stack-8">
               {r.actions.map((a, i) => (
                 <li key={i}>
                   <StatusBadge kind={a.ok ? 'success' : 'danger'}>{a.ok ? t('demanda.accion_ok') : t('demanda.accion_error')}</StatusBadge> {etiquetaDe(t, 'accion', a.action)}
-                  {a.id && <> · <span className="u-mono dem-mono">{a.id}</span></>}{a.error && <> · {a.error}</>}{a.at && <> · {fmtDateTime(a.at)}</>}
+                  {a.label && <> · <strong>{a.label}</strong></>}{a.error && <> · {a.error}</>}{a.at && <> · {fmtDateTime(a.at)}</>}
                 </li>
               ))}
             </ul>

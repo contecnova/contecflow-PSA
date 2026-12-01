@@ -6,7 +6,7 @@
 - contratos: presupuestos (`budgets`, vigentes: no rechazados ni sustituidos) y
   centros de coste (`alm_cost_centers` activos);
 - servicios: contratos ALM (`alm_contracts` activos; primero los del mismo
-  proveedor en ALM si la ficha lo enlaza), elementos del catalogo del service
+  tercero, que es su fabricante en ALM: D-19), elementos del catalogo del service
   desk (`sd_service_items`), y para la fuente de medicion de la CMDB: tipos de
   elemento, clases propias y productos de software (`sw_products`, solo lectura);
 - paquetes: sesiones UAT del proyecto (`uat_sessions`, si se pasa `project_id`).
@@ -40,7 +40,8 @@ def referencias(db: Session, sub=None, project_id: Optional[str] = None) -> dict
     centros = [{"id": c.id, "label": f"{c.code} — {c.name}"}
                for c in db.query(ALMCostCenter).filter(ALMCostCenter.is_active.isnot(False))
                .order_by(ALMCostCenter.code).all()]
-    vendor = getattr(sub, "alm_vendor_id", None)
+    # D-19 (migración 255): el fabricante de ALM es el mismo tercero (antes `alm_vendor_id`).
+    vendor = getattr(sub, "id", None)
     contratos_alm = []
     for c in db.query(ALMContract).filter(ALMContract.is_active.isnot(False)).order_by(ALMContract.title).limit(500).all():
         contratos_alm.append({"id": c.id, "label": c.title + (f" ({c.reference})" if c.reference else ""),

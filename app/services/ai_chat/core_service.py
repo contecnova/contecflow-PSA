@@ -76,7 +76,8 @@ def _pagina_del_usuario(db: Session, context_type, context_id) -> str:
     datos = {k: str(getattr(fila, k)) for k in ("code", "number", "name", "title", "status", "priority",
                                                   "start_date", "end_date", "end_date_planned", "goal")
              if getattr(fila, k, None) not in (None, "")}
-    return (f"\n\nEl usuario esta viendo este {context_type} (id {context_id}); "
+    return (f"\n\nEl usuario esta viendo este {context_type} (id interno {context_id}: solo para las "
+            f"herramientas, nunca lo cites; nombralo por su codigo y nombre); "
             f"si pregunta por «este», se refiere a el: {json.dumps(datos, ensure_ascii=False)}")
 
 

@@ -267,9 +267,12 @@ def test_migracion_211_encadenada_e_idempotente():
 
 def test_retencion_y_bloqueo_legal_conocen_los_tipos_nuevos():
     from app.db.bloqueo_legal import TIPOS
-    for clave in ("sd_channel_attachments", "sd_channel_message_versions", "sd_channel_calls"):
+    for clave in ("sd_channel_message_versions", "sd_channel_calls"):
         assert clave in TIPOS
         assert TIPOS[clave].modelo().__tablename__ == clave
+    # D-27 (migración 257): los adjuntos son documentos del gestor del módulo `chat_en_vivo`.
+    assert TIPOS["sd_channel_attachments"].modelo().__tablename__ == "documents"
+    assert TIPOS["sd_channel_attachments"].modulo == "chat_en_vivo"
 
 
 def test_rgpd_copia_y_suprime_lo_del_cliente(client, admin_token, db, almacen):  # noqa: F811

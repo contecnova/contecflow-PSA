@@ -12,31 +12,58 @@ de `ALM_ACT_ESIGN_PROVIDER`:
 - ``docusign`` / ``adobe_sign``: el proveedor envía el documento; el webhook de
   firma actualiza el sobre y el acta lee su estado (`sincronizar`).
 
-Las fotos del estado (y cualquier documento) van como `ALMAdjunto` sobre el
-sistema de documentos, con su PDF o imagen validados como cualquier subida.
+Las fotos del estado (y cualquier documento) van al gestor documental, con su PDF
+o imagen validados como cualquier subida. D-27 (01-12-2026, migración 257): ya no hay
+tabla `alm_adjuntos`; cada adjunto es un enlace del documento (`documentos_enlaces`)
+con su activo, su acta o su factura (`alm_asset`, `alm_acta`, `alm_factura`) y la clase
+del adjunto en `rol`. El id del adjunto es el de su primer enlace (activo, acta, factura).
 
 Sin persona que firme (titular proyecto, cliente...) el acta queda
 ``unsigned``: sirve de constancia, sin firma.
+
+Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): el checklist del acta vive en el motor de
+formularios común. Sus elementos son las preguntas (`ok_nok_na` sin N/A) de la plantilla de actas de
+la empresa (una versión congelada por cada lista distinta de elementos) y lo marcado son las
+respuestas del envío del acta (`frm_envios`, mismo id que el acta). `checklist_del_acta` lo devuelve
+con la forma de siempre (`[{item, ok, note}]`); la columna `alm_actas.checklist` se retiró en la
+migración 242 tras copiarla y comprobarla fila a fila.
+
+Cierre de F7 (01-12-2026): los modales que capturan el checklist (asignar, devolver y registrar la
+recepción de una devolución) lo pintan con el ejecutor común (`RellenarFormulario`/`CampoDePregunta`)
+a partir de `formulario_de_acta`: la definición de la plantilla `acta_alm` del catálogo de formularios
+(la versión vigente si es la de la configuración de la empresa; si la configuración cambió y aún no se
+ha emitido ningún acta con ella, la definición que se publicará con la primera).
 """
 from __future__ import annotations
 
 import hashlib
 import io
-import json
 import logging
+import uuid
+from dataclasses import dataclass
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
-from app.models.alm import ALMActa, ALMAdjunto, ALMAsignacion, ALMAsset
+from app.models.alm import ALMActa, ALMAsignacion, ALMAsset
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger(__name__)
 
 TIPOS_DE_ACTA = ("delivery", "return")
 TIPOS_DE_ADJUNTO = ("photo", "disposal_certificate", "invoice", "other")
+
+#: D-27: entidad del enlace de cada ficha de ALM, en el orden en que el primero da el id del adjunto.
+ENLACES_DE_ADJUNTO = (("asset_id", "alm_asset"), ("act_id", "alm_acta"), ("invoice_id", "alm_factura"))
+
+
+@dataclass(frozen=True)
+class AdjuntoDeALM:
+    """Lo que devuelve `adjuntar`: el id del adjunto (su primer enlace) y su documento."""
+    id: str
+    document_id: str
 
 
 def actas_activadas(db: Session, org: Optional[str]) -> bool:
@@ -48,6 +75,49 @@ def checklist_de(db: Session, org: Optional[str]) -> list[str]:
     """Los códigos del checklist de la empresa (la interfaz los traduce: `alm.chk_<código>`)."""
     from app.services.alm_ajustes import ajuste_lista
     return ajuste_lista(db, "ALM_HANDOVER_CHECKLIST", org)
+
+
+ORIGEN_FRM = "acta_alm"
+
+
+def _guardar_checklist(db: Session, acta: ALMActa, lista: list[dict], actor=None) -> None:
+    """El checklist del acta en el motor común: definición (versión congelada) y respuestas."""
+    from app.services.formato_regional import idioma
+    from app.services.formularios import adaptadores, modulos
+    org = acta.organization_id
+    plantilla = modulos.plantilla_de_modulo(db, org, uso="acta", clave="acta_alm",
+                                            nombres=dict(adaptadores.NOMBRES["acta"]),
+                                            usuario_id=getattr(actor, "id", None))
+    definicion = adaptadores.acta_definicion(lista, idioma(db, org_id=org) or IDIOMA_DE_RESPALDO)
+    version = modulos.definir(db, plantilla, definicion, usuario_id=getattr(actor, "id", None))
+    d = modulos.definicion(db, version)
+    modulos.guardar_envio(db, org, uso="acta", origen_tipo=ORIGEN_FRM, origen_id=acta.id, version=version,
+                          respuestas=adaptadores.acta_respuestas(d, lista), usuario_id=getattr(actor, "id", None),
+                          estado="enviado", definicion_=d)
+
+
+def formulario_de_acta(db: Session, org: Optional[str]) -> dict:
+    """La definición del checklist para las pantallas (`GET /alm/actas/formulario`), del catálogo de
+    formularios: `{version_id, version, definicion}`. No escribe nada: si la configuración
+    (`ALM_HANDOVER_CHECKLIST`) aún no tiene versión publicada, devuelve la definición normalizada que
+    `_guardar_checklist` publicará con la primera acta (`version_id` nulo)."""
+    from app.services.formato_regional import idioma
+    from app.services.formularios import adaptadores, modulos
+    datos = adaptadores.acta_definicion(checklist_de(db, org), idioma(db, org_id=org) or IDIOMA_DE_RESPALDO)
+    plantilla = modulos.plantilla_por_clave(db, org, "acta_alm") if org is not None else None
+    version = modulos.vigente_si_igual(db, plantilla, datos)
+    if version is not None:
+        return {"version_id": version.id, "version": version.numero, "definicion": modulos.definicion(db, version)}
+    return {"version_id": None, "version": None, "definicion": modulos.limpia(datos)}
+
+
+def checklist_del_acta(db: Session, acta: ALMActa) -> list[dict]:
+    """`[{item, ok, note}]` del acta, leído del motor común (F7)."""
+    from app.services.formularios import adaptadores, modulos
+    e = modulos.envio(db, acta.organization_id, ORIGEN_FRM, acta.id)
+    if e is None:
+        return []
+    return adaptadores.acta_desde_motor(modulos.definicion_de_envio(db, e), e.respuestas)
 
 
 def _normalizar_checklist(db: Session, org, checklist: Optional[list]) -> list[dict]:
@@ -149,7 +219,11 @@ def _pdf(db: Session, acta: ALMActa, activo: ALMAsset, titular: str, emisor: str
                                ("TEXTCOLOR", (0, 0), (0, -1), paleta.color("acento")),
                                ("GRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
                                ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    chk = Table([[e(c["item"]), tx["yes"] if c["ok"] else tx["no"], e(c.get("note"))] for c in checklist] or [["—", "", ""]],
+    # 01-12-2026: el texto de cada elemento en el idioma del documento (antes se imprimía su código,
+    # p. ej. `charger`); un elemento añadido a mano no está en el catálogo y sale tal cual.
+    from app.services.textos_de_salida import rotulo
+    chk = Table([[e(rotulo("alm.chk", c["item"], idioma)), tx["yes"] if c["ok"] else tx["no"], e(c.get("note"))]
+                 for c in checklist] or [["—", "", ""]],
                 colWidths=[6 * cm, 2 * cm, 8 * cm])
     chk.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
                              ("FONTNAME", (0, 0), (-1, -1), normal)]))
@@ -227,13 +301,13 @@ def crear_acta(db: Session, asignacion: ALMAsignacion, kind: str, actor, *, chec
     acta = ALMActa(kind=kind, assignment_id=asignacion.id, asset_id=activo.id,
                    signer_user_id=asignacion.holder_user_id if asignacion.holder_type == "user" else None,
                    issued_by=getattr(actor, "id", None),
-                   checklist=json.dumps(_normalizar_checklist(db, asignacion.organization_id, checklist)),
                    condition=condition or getattr(activo.condition, "value", activo.condition),
                    observations=(observations or None),
                    status="pending_signature" if asignacion.holder_type == "user" else "unsigned")
     acta.organization_id = asignacion.organization_id
     db.add(acta)
     db.flush()
+    _guardar_checklist(db, acta, _normalizar_checklist(db, asignacion.organization_id, checklist), actor)
     _documento_y_firma(db, acta, actor)
     from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="act_created", resource_type="asset", asignacion=asignacion,
@@ -243,14 +317,15 @@ def crear_acta(db: Session, asignacion: ALMAsignacion, kind: str, actor, *, chec
 
 def _documento_y_firma(db: Session, acta: ALMActa, actor) -> None:
     from app.services.alm_asignaciones import nombre_de_titular
+    from app.services.etiquetas_legibles import nombre_de_fichero
     asignacion = acta.assignment
     try:
         titular = nombre_de_titular(db, asignacion.holder_type, asignacion.holder_id) or ""
         emisor = getattr(actor, "full_name", None) or ""
-        contenido = _pdf(db, acta, acta.asset, titular, emisor, json.loads(acta.checklist or "[]"), asignacion)
+        contenido = _pdf(db, acta, acta.asset, titular, emisor, checklist_del_acta(db, acta), asignacion)
         with db.begin_nested():
             acta.document_id = guardar_documento(
-                db, actor, contenido, f"acta-{acta.kind}-{acta.asset.asset_tag or acta.asset_id[:8]}.pdf",
+                db, actor, contenido, f"acta-{acta.kind}-{acta.asset.asset_tag or nombre_de_fichero(acta.asset.name)}.pdf",
                 "application/pdf", f"{acta.kind} · {acta.asset.name}", categoria="legal", validar=False)
     except Exception as exc:
         # M90 (auditoría 22-11-2026): el fallo ya no se traga: queda como evento
@@ -430,7 +505,7 @@ def anular(db: Session, acta_id: str, actor, motivo: Optional[str]) -> ALMActa:
 
 def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, kind: str = "photo",
              asset_id: Optional[str] = None, act_id: Optional[str] = None,
-             invoice_id: Optional[str] = None) -> ALMAdjunto:
+             invoice_id: Optional[str] = None) -> AdjuntoDeALM:
     if kind not in TIPOS_DE_ADJUNTO:
         raise ErrorDeDominio(422, "alm_adjunto_tipo_invalido")
     org = None
@@ -452,32 +527,55 @@ def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, ki
             raise ErrorDeDominio(404, "alm_factura_no_encontrada")
         org = org or f.organization_id
     doc_id = guardar_documento(db, actor, contenido, nombre, mime, titulo)
-    adj = ALMAdjunto(asset_id=asset_id, act_id=act_id, invoice_id=invoice_id, document_id=doc_id, kind=kind,
-                     uploaded_by=getattr(actor, "id", None))
-    adj.organization_id = org
-    db.add(adj)
+    from app.models.documents import DocumentoEnlace
+    fichas = {"asset_id": asset_id, "act_id": act_id, "invoice_id": invoice_id}
+    enlaces = []
+    for campo, entidad in ENLACES_DE_ADJUNTO:
+        if fichas[campo]:
+            e = DocumentoEnlace(id=str(uuid.uuid4()), organization_id=org or getattr(actor, "organization_id", None),
+                                documento_id=doc_id, entidad=entidad, entidad_id=str(fichas[campo]), rol=kind,
+                                created_by=getattr(actor, "id", None))
+            db.add(e)
+            enlaces.append(e)
+    if not enlaces:
+        from app.core.codigos_de_error import error
+        raise error(422, "campo_obligatorio", campo="asset_id")
     db.commit()
-    db.refresh(adj)
-    return adj
+    return AdjuntoDeALM(id=enlaces[0].id, document_id=doc_id)
 
 
 def adjuntos(db: Session, *, asset_id=None, act_id=None, invoice_id=None) -> list[dict]:
-    from app.models.documents import DocumentVersion
-    q = db.query(ALMAdjunto)
-    if asset_id:
-        q = q.filter(ALMAdjunto.asset_id == asset_id)
-    if act_id:
-        q = q.filter(ALMAdjunto.act_id == act_id)
-    if invoice_id:
-        q = q.filter(ALMAdjunto.invoice_id == invoice_id)
+    """Los adjuntos de un activo, un acta o una factura (D-27: los documentos enlazados con esa ficha)."""
+    from app.models.documents import DocumentVersion, DocumentoEnlace
+    filtro = {"asset_id": asset_id, "act_id": act_id, "invoice_id": invoice_id}
+    docs = None
+    for campo, entidad in ENLACES_DE_ADJUNTO:
+        if filtro[campo]:
+            ids = {d for (d,) in db.query(DocumentoEnlace.documento_id).filter(
+                DocumentoEnlace.entidad == entidad, DocumentoEnlace.entidad_id == str(filtro[campo]))}
+            docs = ids if docs is None else docs & ids
+    if not docs:
+        return []
+    por_doc: dict = {}
+    for e in db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id.in_(list(docs)),
+                                              DocumentoEnlace.entidad.in_([x for _c, x in ENLACES_DE_ADJUNTO])):
+        por_doc.setdefault(e.documento_id, {})[e.entidad] = e
+    filas = []
+    for doc_id, enlaces in por_doc.items():
+        primero = next(enlaces[x] for _c, x in ENLACES_DE_ADJUNTO if x in enlaces)
+        filas.append((primero, doc_id, enlaces))
+    filas.sort(key=lambda f: (f[0].created_at is None, f[0].created_at), reverse=True)
     salida = []
-    for adj in q.order_by(ALMAdjunto.created_at.desc()).all():
-        v = db.query(DocumentVersion).filter(DocumentVersion.document_id == adj.document_id).first()
-        salida.append({"id": adj.id, "kind": adj.kind, "act_id": adj.act_id, "asset_id": adj.asset_id,
-                       "invoice_id": adj.invoice_id, "document_id": adj.document_id,
+    for primero, doc_id, enlaces in filas:
+        v = (db.query(DocumentVersion).filter(DocumentVersion.document_id == doc_id)
+             .order_by(DocumentVersion.version_num.desc()).first())
+        fichas = {campo: (enlaces[entidad].entidad_id if entidad in enlaces else None)
+                  for campo, entidad in ENLACES_DE_ADJUNTO}
+        salida.append({"id": primero.id, "kind": primero.rol or "photo", "act_id": fichas["act_id"],
+                       "asset_id": fichas["asset_id"], "invoice_id": fichas["invoice_id"], "document_id": doc_id,
                        "file_name": v.file_name if v else None, "mime": v.file_mime_type if v else None,
-                       "url": url_de_documento(db, adj.document_id),
-                       "created_at": adj.created_at.isoformat() if adj.created_at else None})
+                       "url": url_de_documento(db, doc_id),
+                       "created_at": primero.created_at.isoformat() if primero.created_at else None})
     return salida
 
 
@@ -487,10 +585,7 @@ def serializar(db: Session, acta: ALMActa, con_url: bool = True) -> dict:
     sincronizar(db, acta, confirmar=False)   # M90: una lectura no confirma
     from app.services.alm_asignaciones import nombre_de_titular
     a = acta.assignment
-    try:
-        checklist = json.loads(acta.checklist or "[]")
-    except ValueError:
-        checklist = []
+    checklist = checklist_del_acta(db, acta)
     proveedor = None
     if acta.envelope_id:
         from app.models.esign import ESignEnvelope

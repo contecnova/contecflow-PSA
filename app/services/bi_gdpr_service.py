@@ -152,7 +152,13 @@ def get_consent(db: Session, *, user_id: str, org_id: Optional[str], purpose: st
 
 
 def list_consents(db: Session, *, org_id: Optional[str]) -> list[dict]:
-    return [e for por_proposito in _consentimientos(db, org_id).values() for e in por_proposito.values()]
+    filas = [dict(e) for por_proposito in _consentimientos(db, org_id).values() for e in por_proposito.values()]
+    # Sin ids a la vista (30-11-2026): el nombre de la persona junto a su id.
+    from app.services.etiquetas_legibles import etiquetas
+    nombres = etiquetas(db, org_id, "user", [f.get("user_id") for f in filas])
+    for f in filas:
+        f["user_name"] = nombres.get(str(f.get("user_id") or ""))
+    return filas
 
 
 def get_consent_history(db: Session, *, user_id: str, org_id: Optional[str]) -> list[dict]:
@@ -345,7 +351,21 @@ def list_dsrs(db: Session, *, org_id: Optional[str], status: Optional[str] = Non
     dsrs = [_de_canonica(r) for r in q.all()] + list(_get_setting(db, _KEY_DSR, org_id, {}).values())
     if status:
         dsrs = [d for d in dsrs if d["status"] == status]
-    return sorted(dsrs, key=lambda d: d.get("created_at") or "", reverse=True)
+    return sorted(_con_etiquetas(db, org_id, dsrs), key=lambda d: d.get("created_at") or "", reverse=True)
+
+
+def _con_etiquetas(db: Session, org_id: Optional[str], dsrs: list[dict]) -> list[dict]:
+    """Sin ids a la vista (30-11-2026): `subject_label` es el nombre de la persona o su
+    correo; tras una supresión (seudónimo de un solo sentido) queda None y la pantalla
+    pinta «Persona no disponible», nunca el id ni el seudónimo."""
+    from app.services.etiquetas_legibles import etiquetas
+    nombres = etiquetas(db, org_id, "user", [d.get("subject_id") for d in dsrs]
+                        + [d.get("requester_user_id") for d in dsrs])
+    for d in dsrs:
+        sujeto = str(d.get("subject_id") or "")
+        d["subject_label"] = nombres.get(sujeto) or (sujeto if "@" in sujeto else None)
+        d["requester_name"] = nombres.get(str(d.get("requester_user_id") or ""))
+    return dsrs
 
 
 def get_dsr_stats(db: Session, *, org_id: Optional[str]) -> dict:
@@ -384,6 +404,8 @@ def get_dsr_stats(db: Session, *, org_id: Optional[str]) -> dict:
         "completed": len(completed),
         "overdue": len(overdue),
         "overdue_ids": [d["id"] for d in overdue],
+        # Sin ids a la vista (30-11-2026): la pantalla pinta a quién afecta cada vencida, no su id.
+        "overdue_labels": [d.get("subject_label") for d in overdue],
         "by_type": by_type,
         "total_consents": len(consents),
         "consented": consented_count,

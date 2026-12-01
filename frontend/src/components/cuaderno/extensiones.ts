@@ -154,7 +154,7 @@ export const ReferenciaAObjeto = Mention.extend({
   parseHTML() { return [{ tag: 'span[data-ref-type]' }] },
   addNodeView() { return ReactNodeViewRenderer(ChipVivo) },
 }).configure({
-  renderText: ({ node }) => `#${node.attrs.label ?? node.attrs.id}`,
+  renderText: ({ node }) => `#${node.attrs.label ?? ''}`,
   suggestion: sugerencias('task,ticket,project,client', '#', 'objectRef'),
 })
 
@@ -162,7 +162,7 @@ export const ReferenciaAObjeto = Mention.extend({
 export const MencionDePersona = Mention.extend({
   addNodeView() { return ReactNodeViewRenderer(ChipVivo) },
 }).configure({
-  renderText: ({ node }) => `@${node.attrs.label ?? node.attrs.id}`,
+  renderText: ({ node }) => `@${node.attrs.label ?? ''}`,
   suggestion: sugerencias('user', '@', 'mention'),
 })
 

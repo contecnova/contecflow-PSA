@@ -510,9 +510,21 @@ def serve_local_file(
     version = doc_svc.get_version_by_file_key(db, file_key)
     if not version:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
-    if current_user is not None:
+    # D-27 (docs/DOCUMENTOS.md §28): el fichero de un documento de módulo (p. ej. un justificante de gasto) solo
+    # sale con el token que firmó su módulo tras comprobar SU permiso; el gestor no lo concede por sesión.
+    from app.models.documents import Document as _DocumentoDeModulo
+    doc_de_modulo = db.get(_DocumentoDeModulo, version.document_id)
+    es_de_modulo = bool(doc_de_modulo is not None and doc_de_modulo.modulo)
+    if es_de_modulo and not token_ok:
+        raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
+    if current_user is not None and not es_de_modulo:
         doc = get_document_or_404(db, version.document_id, current_user)
         check_document_access(doc, current_user)  # raises 403 if no access
+    elif es_de_modulo:
+        doc = doc_de_modulo
+        # Con solo el token, la descarga corre en la empresa del documento (como la del chat).
+        from app.db.session import publicar_empresa
+        publicar_empresa(db, doc.organization_id)
 
     try:
         content = file_storage.get_file_bytes(file_key)
@@ -540,6 +552,9 @@ def serve_local_file(
     # Audit trail for file download
     if current_user is not None:
         doc_svc.log_document_download(db, doc.id, current_user.id, ip_del_cliente(request))
+    elif es_de_modulo:
+        # D-27: la descarga con solo el token de su módulo también queda en la auditoría común.
+        doc_svc.log_document_download(db, doc.id, None, ip_del_cliente(request))
     # SVG served inline allows JS execution (XSS); force download for SVG
     disposition = "attachment" if mime_type == "image/svg+xml" else "inline"
     return StreamingResponse(
@@ -713,9 +728,9 @@ def add_tag(
     tag_name = (payload.get("tag") or "").strip().lower()
     if not tag_name:
         raise error_http(400, "campo_obligatorio", detail="tag required", campo="tag")
-    if any(t.tag_name == tag_name for t in doc.tags):
+    if tag_name in doc.nombres_de_etiquetas:
         raise error_http(409, "etiqueta_ya_existe", detail="Tag already exists")
-    doc_svc.add_tag(db, doc_id, tag_name)
+    doc_svc.add_tag(db, doc_id, tag_name, usuario_id=current_user.id)
     return APIResponse.ok(data={"ok": True})
 
 

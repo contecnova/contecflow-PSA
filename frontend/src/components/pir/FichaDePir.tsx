@@ -20,7 +20,7 @@ import {
   Button, Buscador, Checkbox, DateInput, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge,
   Switch, Textarea, EmptyState
 } from '../ui'
-import { useAppT } from '../../i18n/AppLangContext'
+import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
@@ -29,12 +29,16 @@ import { useListaDeUsuarios } from '../../hooks/useListas'
 import { ticketsApi, leccionesApi } from '../../services/api'
 import { CLAVES_PIR, pirApi } from '../../services/api/pir'
 import type {
-  BeneficioPir, CambiosPir, CriterioPir, CumplimientoPir, KpiPir, PirDetalle, PreguntaPir, ResultadoPir, SatisfaccionPir,
+  BeneficioPir, CambiosPir, CumplimientoPir, KpiPir, PirDetalle, ResultadoPir, SatisfaccionPir,
 } from '../../services/api/pir'
 import { EstadoDePir, OrigenDePir, RESULTADOS_PIR } from './comun'
+import RellenarFormulario from '../formularios/RellenarFormulario'
+import type { Respuesta, Respuestas } from '../../lib/formularios/evaluar'
 import './Pir.css'
 
-type Formulario = Required<Pick<CambiosPir, 'criterios' | 'preguntas' | 'kpis' | 'satisfaccion'>> & {
+// F7 (docs/AUDITORIAS.md §16): criterios y preguntas son el formulario del motor común (`pir.formulario`) y se
+// rellenan con el ejecutor común; se guardan como `respuestas`.
+type Formulario = Required<Pick<CambiosPir, 'kpis' | 'satisfaccion'>> & { respuestas: Respuestas } & {
   objetivos_cumplidos: CumplimientoPir | null; resultado: ResultadoPir | null; resumen: string
   hubo_marcha_atras: boolean | null; marcha_atras_detalle: string; fecha_prevista: string
   responsable_id: string; participantes: string[]; incidencias: string[]; beneficios: BeneficioPir[]
@@ -45,7 +49,7 @@ const numero = (v: string): number | null => (v.trim() === '' || Number.isNaN(Nu
 
 function desde(p: PirDetalle): Formulario {
   return {
-    criterios: p.criterios, preguntas: p.preguntas, kpis: p.kpis, satisfaccion: p.satisfaccion,
+    respuestas: p.formulario?.respuestas ?? {}, kpis: p.kpis, satisfaccion: p.satisfaccion,
     objetivos_cumplidos: p.objetivos_cumplidos, resultado: p.resultado, resumen: p.resumen ?? '',
     hubo_marcha_atras: p.hubo_marcha_atras, marcha_atras_detalle: p.marcha_atras_detalle ?? '',
     fecha_prevista: p.fecha_prevista ?? '', responsable_id: p.responsable_id ?? '', participantes: p.participantes,
@@ -58,13 +62,14 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
+  const { lang } = useAppLang()
   const { data: pir, isLoading } = useQuery({ queryKey: CLAVES_PIR.detalle(id), queryFn: () => pirApi.detalle(id) })
   const { data: usuarios = [] } = useListaDeUsuarios()
   const [form, setForm] = useState<Formulario | null>(null)
   const [cambiado, setCambiado] = useState(false)
   useEffect(() => { if (pir) { setForm(desde(pir)); setCambiado(false) } }, [pir])
 
-  const opcionesUsuario = useMemo(() => usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name || u.id })), [usuarios])
+  const opcionesUsuario = useMemo(() => usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name || t('legible.persona_no_disponible') })), [usuarios])
   const nombreDe = (uid: string) => opcionesUsuario.find(o => o.valor === uid)?.etiqueta ?? uid
 
   const refrescar = (p?: PirDetalle) => {
@@ -84,9 +89,11 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
   const editable = !!p?.editar
   const gestiona = puede('pir.gestionar')
   const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => { setForm(f => (f ? { ...f, [k]: v } : f)); setCambiado(true) }
+  const responder = (clave: string, c: Partial<Respuesta>) => set('respuestas', {
+    ...form.respuestas, [clave]: { ...((form.respuestas[clave] as Respuesta | undefined) ?? {}), ...c } })
   const cambios = (): CambiosPir => {
     const datos: CambiosPir = {
-      criterios: form.criterios, preguntas: form.preguntas, kpis: form.kpis, satisfaccion: form.satisfaccion,
+      respuestas: form.respuestas, kpis: form.kpis, satisfaccion: form.satisfaccion,
       objetivos_cumplidos: form.objetivos_cumplidos, resultado: form.resultado, resumen: form.resumen,
       hubo_marcha_atras: form.hubo_marcha_atras, marcha_atras_detalle: form.marcha_atras_detalle,
       participantes: form.participantes, incidencias: form.incidencias,
@@ -165,10 +172,9 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         {/* Criterios */}
         <section className="pir-bloque" aria-labelledby={`${id}-crit`}>
           <h3 id={`${id}-crit`} className="pir-bloque__titulo"><ListChecks size={16} aria-hidden />{t('pir.criterios')}</h3>
-          {form.criterios.map((c, i) => (
-            <Criterio key={c.clave} c={c} editable={editable}
-              onChange={nuevo => set('criterios', form.criterios.map((x, j) => (j === i ? nuevo : x)))} />
-          ))}
+          {pir.formulario && (
+            <RellenarFormulario definicion={pir.formulario.definicion} respuestas={form.respuestas} idioma={lang}
+              secciones={['criterios']} conComentario disabled={!editable} onChange={responder} />)}
         </section>
 
         {/* Resultado */}
@@ -200,13 +206,11 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         </section>
 
         {/* Preguntas */}
-        {form.preguntas.length > 0 && (
+        {pir.preguntas.length > 0 && pir.formulario && (
           <section className="pir-bloque" aria-labelledby={`${id}-preg`}>
             <h3 id={`${id}-preg`} className="pir-bloque__titulo"><ClipboardList size={16} aria-hidden />{t('pir.preguntas')}</h3>
-            {form.preguntas.map((q, i) => (
-              <Textarea key={q.clave} label={q.texto} value={q.respuesta} disabled={!editable} rows={2}
-                onChange={e => set('preguntas', form.preguntas.map((x, j): PreguntaPir => (j === i ? { ...x, respuesta: e.target.value } : x)))} />
-            ))}
+            <RellenarFormulario definicion={pir.formulario.definicion} respuestas={form.respuestas} idioma={lang}
+              secciones={['preguntas']} disabled={!editable} onChange={responder} />
           </section>
         )}
 
@@ -270,19 +274,6 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         </PieDeModal>
       </div>
     </Modal>
-  )
-}
-
-function Criterio({ c, editable, onChange }: { c: CriterioPir; editable: boolean; onChange: (c: CriterioPir) => void }) {
-  const t = useAppT()
-  return (
-    <div className="pir-criterio">
-      <span>{c.texto}</span>
-      <Segmentado aria-label={c.texto} valor={c.resultado ?? ''} onChange={v => editable && onChange({ ...c, resultado: v as CumplimientoPir })}
-        opciones={CUMPLE.map(v => ({ valor: v, etiqueta: t(`pir.cumple_${v}`), disabled: !editable }))} />
-      <Input aria-label={t('pir.comentario_de', { criterio: c.texto })} value={c.comentario} disabled={!editable}
-        placeholder={t('pir.comentario')} onChange={e => onChange({ ...c, comentario: e.target.value })} />
-    </div>
   )
 }
 

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.user_cost import CountryEmployerCost, UserCostProfile
 from ._registro import register_metric
+from app.services.textos_de_salida import texto
 
 
 def _profiles_active_on(db: Session, on_date: date) -> list[UserCostProfile]:
@@ -133,9 +134,9 @@ def metric_cost_profile_coverage(db: Session, d_from: date, d_to: date,
                    if u.id not in users_with_profile and (u.hourly_rate or 0) > 0)
     none_n = total_active - with_n - legacy_n
     rows = [
-        {"label": "Con perfil de coste", "value": with_n},
-        {"label": "Sólo tarifa interna (legacy)", "value": legacy_n},
-        {"label": "Sin datos de coste", "value": max(none_n, 0)},
+        {"label": texto("coste.perfil.con_perfil"), "value": with_n},
+        {"label": texto("coste.perfil.solo_tarifa"), "value": legacy_n},
+        {"label": texto("coste.perfil.sin_datos"), "value": max(none_n, 0)},
     ]
     return rows, {"default_chart": "pie"}
 

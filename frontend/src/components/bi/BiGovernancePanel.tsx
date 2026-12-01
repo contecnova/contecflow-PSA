@@ -7,6 +7,7 @@
  *   GET  /bi/governance/audit/access?desde&hasta|days -> { items: [{action, resource|dataset_id, user_id, accessed_at, ...}], count }
  *   GET  /bi/governance/overview                 -> overview snapshot
  */
+import { etiquetaDeTipo } from '../../lib/legible'
 import React, { type CSSProperties, useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { biCollaborationApi, biGovernanceAuditApi } from '../../services/api'
@@ -286,10 +287,10 @@ export default function BiGovernancePanel() {
                   <div key={i} className="ds-card ds-card--inset bigopa-row-9">
                     <span className="chip-dato" style={chipColor(actionColor)}>{etiquetaCodigo(t, 'datagovernance.accion', action)}</span>
                     <span className="bigopa-box-7">
-                      {ev.entity_id || ev.entity_type || '—'}
+                      {ev.entity_label || etiquetaDeTipo(t, ev.entity_type)}
                     </span>
                     <span className="bigopa-box-8">
-                      {ev.user_name || ev.user_id || '—'}
+                      {ev.user_name || (ev.user_id ? t('legible.persona_no_disponible') : '—')}
                     </span>
                     <span className="bigopa-box-9">
                       {ev.timestamp ? fmtDateTime(ev.timestamp) : ''}

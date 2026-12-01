@@ -18,6 +18,7 @@ from datetime import time as _time
 from sqlalchemy.orm import joinedload
 from app.core import timeutil
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ── Pipeline Ops ──────────────────────────────────────────────────────────────
@@ -108,11 +109,12 @@ def get_ticket_aging_report(db) -> dict:
     tickets = db.query(Ticket).options(joinedload(Ticket.assigned_to)).filter(Ticket.status.in_(open_statuses)).all()
     now = datetime.now(timezone.utc)
     aging_buckets = {
-        "0-4h":  {"label": "0-4 horas",  "color": "#00e5a0", "tickets": []},
-        "4-8h":  {"label": "4-8 horas",  "color": "#7a8aaa", "tickets": []},
-        "8-24h": {"label": "8-24 horas", "color": "#ffb800", "tickets": []},
-        "1-3d":  {"label": "1-3 días",   "color": "#f97316", "tickets": []},
-        "3d+":   {"label": "+3 días",    "color": "#ff4757", "tickets": []},
+        # 30-11-2026: etiquetas del catálogo (`antiguedad.*`) en el idioma de la petición.
+        "0-4h":  {"label": texto("antiguedad.horas", desde=0, hasta=4),  "color": "#00e5a0", "tickets": []},
+        "4-8h":  {"label": texto("antiguedad.horas", desde=4, hasta=8),  "color": "#7a8aaa", "tickets": []},
+        "8-24h": {"label": texto("antiguedad.horas", desde=8, hasta=24), "color": "#ffb800", "tickets": []},
+        "1-3d":  {"label": texto("antiguedad.dias", desde=1, hasta=3),   "color": "#f97316", "tickets": []},
+        "3d+":   {"label": texto("antiguedad.mas_dias", n=3),            "color": "#ff4757", "tickets": []},
     }
     for t in tickets:
         age_hours = (now - t.created_at).total_seconds() / 3600 if t.created_at else 0

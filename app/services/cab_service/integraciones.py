@@ -10,11 +10,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import quote
 from sqlalchemy.orm import Session, joinedload
-from app.core.secret_utils import decrypt_config_secrets
 from app.models.cab import CalendarEvent
 from app.models.task import Task
-from app.core.encryption import encrypt_value
-from app.core.secret_utils import encrypt_config_secrets
+# D-16 resto (01-12-2026, migración 253): tokens y secretos de la configuración en el almacén común
+# (`integration_credentials` con `conexion_id` = id de la fila).
+from app.services import integration_credentials_service as _cred
 from app.models.cab import IntegrationConfig
 from app.models.cab import CalendarEvent as CE
 from app.models.cab import CommitLink as CL
@@ -23,7 +23,7 @@ from app.services.integrations import get_jira_issue
 from app.core.codigos_de_error import error, ErrorConCodigo
 
 
-# ─── WebhookTrigger serializer ────────────────────────────────────────────────
+# ─── Integraciones de Enterprise ──────────────────────────────────────────────
 
 def desactivar_integracion(db, integration_id: str) -> dict:
     """Desactiva una integracion OAuth. Es el boton de borrar de la interfaz.
@@ -49,8 +49,10 @@ def desactivar_integracion(db, integration_id: str) -> dict:
         raise error(404, "no_encontrado", detail="Integración no encontrada", que="integracion")
 
     fila.is_active = False
-    fila.access_token = None
-    fila.refresh_token = None
+    _cred.guardar_secreto_de_conexion(db, proveedor=_cred.CONEXION_INTEGRACION, conexion_id=fila.id,
+                                      clave="access_token", valor=None, organization_id=fila.organization_id)
+    _cred.guardar_secreto_de_conexion(db, proveedor=_cred.CONEXION_INTEGRACION, conexion_id=fila.id,
+                                      clave="refresh_token", valor=None, organization_id=fila.organization_id)
     fila.token_expires_at = None
     db.commit()
     return {"ok": True, "id": integration_id, "deactivated": True}
@@ -65,12 +67,13 @@ def desactivar_integracion(db, integration_id: str) -> dict:
 # facturas que no se mandaban. `sync_jira` reescribia el titulo y nunca traia
 # el estado. Ahora cada una llama al servicio de verdad, o dice que no puede.
 
-def _config_de(config) -> dict:
-    """La configuracion de la integracion, con sus secretos descifrados."""
-    from app.core.encryption import decrypt_value
-    cfg = decrypt_config_secrets(json.loads(config.config or "{}"))
-    if not cfg.get("access_token") and config.access_token:
-        cfg["access_token"] = decrypt_value(config.access_token) or config.access_token
+def _config_de(db: Session, config) -> dict:
+    """La configuracion de la integracion, con sus secretos (del almacén común, D-16)."""
+    cfg = _cred.config_de_conexion(db, config)
+    if not cfg.get("access_token"):
+        token = _cred.secreto_de_conexion(db, _cred.CONEXION_INTEGRACION, config.id, "access_token")
+        if token:
+            cfg["access_token"] = token
     return cfg
 
 
@@ -98,11 +101,11 @@ def sync_git_commits(db: Session, config, payload: dict):
     import httpx
     from app.services.git_service import handle_github_pr
     if config.integration_type != "github":
-        return 0, ["GitLab se integra por webhook: Configuración → Git."]
-    cfg = _config_de(config)
+        return 0, [texto("cab.calendario.gitlab")]
+    cfg = _config_de(db, config)
     repo, token = (cfg.get("repo") or "").strip(), cfg.get("access_token")
     if not repo or not token:
-        return 0, ["Faltan el repositorio (owner/repo) o el token."]
+        return 0, [texto("cab.calendario.falta_repo")]
     try:
         from app.core.comprobacion_de_produccion import github_api_base
         from app.core.outbound_url import validate_outbound_url
@@ -136,11 +139,11 @@ def sync_calendar(db: Session, config, payload: dict):
     """
     import httpx
     if config.integration_type != "google_calendar":
-        return 0, ["Outlook se integra con Microsoft 365: Configuración → Microsoft 365."]
-    cfg = _config_de(config)
+        return 0, [texto("cab.calendario.outlook")]
+    cfg = _config_de(db, config)
     calendario, token = (cfg.get("calendar_id") or "primary").strip(), cfg.get("access_token")
     if not token:
-        return 0, ["Falta el token de acceso de Google."]
+        return 0, [texto("cab.calendario.falta_google")]
     # SSRF: host fijo de plataforma (www.googleapis.com)
     base = f"https://www.googleapis.com/calendar/v3/calendars/{calendario}/events"
     cabeceras = {"Authorization": f"Bearer {token}"}
@@ -180,13 +183,14 @@ def sync_calendar(db: Session, config, payload: dict):
 def sync_accounting(db: Session, config, payload: dict):
     """Xero / QuickBooks: envia las facturas pendientes (lo mismo que Contabilidad)."""
     from app.services.accounting_hub_service import enviar_facturas_pendientes
-    filas = enviar_facturas_pendientes(db, config.integration_type, _config_de(config))
+    filas = enviar_facturas_pendientes(db, config.integration_type, _config_de(db, config))
     errores = [f"{f['invoice_number']}: {f.get('error')}"[:200] for f in filas if f["status"] == "error"]
     return sum(1 for f in filas if f["status"] == "synced"), errores
 
 
 # Auditoria 2026-11 (#34): el mapa comun de `jira_service` (antes, una copia con cuatro estados).
 from app.services.jira_service import JIRA_STATUS_MAP as _ESTADO_DESDE_JIRA  # noqa: E402
+from app.services.textos_de_salida import texto
 
 
 def sync_jira(db: Session, config, payload: dict):
@@ -238,8 +242,9 @@ def list_integrations(db: Session) -> list:
         "last_sync_at": str(c.last_sync_at)[:16] if c.last_sync_at else None,
         "sync_errors": c.sync_errors or 0,
         "last_error": c.last_error,
-        "config": decrypt_config_secrets(json.loads(c.config)) if c.config else {},
-        "has_token": bool(c.access_token),
+        "config": _cred.config_de_conexion(db, c) if c.config or _cred.secretos_de_conexion(
+            db, _cred.CONEXION_INTEGRACION, c.id) else {},
+        "has_token": _cred.tiene_secreto_de_conexion(db, _cred.CONEXION_INTEGRACION, c.id, "access_token"),
         "created_by": c.creator.full_name if c.creator else None,
     } for c in configs]
 
@@ -259,9 +264,7 @@ def create_integration(payload, current_user_id: str, db: Session, organization_
     ).first()
     if existing:
         existing.name = payload.name
-        existing.access_token = encrypt_value(payload.access_token) if payload.access_token else None
-        existing.refresh_token = encrypt_value(payload.refresh_token) if payload.refresh_token else None
-        existing.config = json.dumps(encrypt_config_secrets(payload.config)) if payload.config else None
+        _guardar_secretos(db, existing, payload, current_user_id)
         existing.is_active = True
         db.commit()
         return {"ok": True, "id": existing.id, "updated": True}
@@ -269,13 +272,24 @@ def create_integration(payload, current_user_id: str, db: Session, organization_
     c = IntegrationConfig(
         integration_type=payload.integration_type,
         name=payload.name,
-        access_token=encrypt_value(payload.access_token) if payload.access_token else None,
-        refresh_token=encrypt_value(payload.refresh_token) if payload.refresh_token else None,
-        config=json.dumps(encrypt_config_secrets(payload.config)) if payload.config else None,
         created_by=current_user_id,
     )
-    db.add(c); db.commit()
+    if organization_id:
+        c.organization_id = organization_id
+    db.add(c)
+    db.flush()   # el id de la conexión es la clave de sus secretos
+    _guardar_secretos(db, c, payload, current_user_id)
+    db.commit()
     return {"ok": True, "id": c.id, "updated": False}
+
+
+def _guardar_secretos(db: Session, fila, payload, actor_id: Optional[str]) -> None:
+    """Tokens y configuración de la conexión: secretos al almacén común (D-16), el resto en la fila."""
+    for clave in ("access_token", "refresh_token"):
+        _cred.guardar_secreto_de_conexion(db, proveedor=_cred.CONEXION_INTEGRACION, conexion_id=fila.id, clave=clave,
+                                          valor=getattr(payload, clave, None) or None,
+                                          organization_id=fila.organization_id, actor_id=actor_id)
+    _cred.guardar_config_de_conexion(db, fila, payload.config or None, actor_id=actor_id)
 
 
 def run_integration_sync(integration_id: str, payload: dict, db: Session) -> dict:

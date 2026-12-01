@@ -22,6 +22,7 @@ from app.core.security import get_password_hash
 from app.services.billing_reports_service._comun import _logger
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.errores import ErrorDeDominio
+from app.services.textos_de_salida import texto
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -121,7 +122,7 @@ def _errores_de_fila(entity_type: str, fila: dict, n: int) -> list[dict]:
             float(valor)
         except ValueError:
             errores.append({
-                "row": n, "field": campo, "error": f"Valor inválido: {valor}",
+                "row": n, "field": campo, "error": texto("imp.excel.valor", valor=valor),
             })
     return errores
 
@@ -166,10 +167,10 @@ def validate_import_csv(entity_type: str, content: bytes) -> dict:
     # valores por defecto. Las que sobran tambien, y se ignoran.
     if missing:
         warnings.append(
-            f"Columnas no encontradas: {missing}. Se usarán valores por defecto."
+            texto("imp.excel.faltan_columnas", columnas=missing)
         )
     if extra:
-        warnings.append(f"Columnas adicionales ignoradas: {extra}")
+        warnings.append(texto("imp.excel.columnas_extra", columnas=extra))
 
     errors = []
     for i, row in enumerate(rows[:_FILAS_QUE_SE_VALIDAN], 1):

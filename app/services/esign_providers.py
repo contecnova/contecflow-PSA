@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 # 19-11-2026: configurables (DOCUSIGN_AUTH_BASE_DEMO/PROD) y sin «demo» por
 # defecto: `is_demo=None` = demo solo fuera de staging/producción.
 from app.core.comprobacion_de_produccion import adobe_sign_base_url, docusign_auth_base, docusign_es_demo
+from app.services.textos_de_salida import texto
 
 
 def _ds_auth(is_demo: Optional[bool]) -> str:
@@ -474,7 +475,7 @@ def adobe_sign_get_agreement_status(access_token: str, base_url: str, agreement_
         return result
     data = result["data"]
     if not isinstance(data, dict) or not data.get("status"):
-        return {"ok": False, "error": "Respuesta de Adobe Sign sin estado"}
+        return {"ok": False, "error": texto("firma.adobe_sin_estado")}
     return {"ok": True, "status": str(data["status"])}
 
 

@@ -234,7 +234,11 @@ def export_access_review(campaign_id: str, request: Request, format: str = Query
                          current_user: User = Depends(requiere_capacidad("seguridad.administrar"))):
     contenido, tipo = adm.exportar_campana(db, _org(db, current_user), current_user, campaign_id, format,
                                            Origen.de(request))
-    nombre = f"access-review-{campaign_id[:8]}.{format}"
+    # Sin ids a la vista (30-11-2026): el nombre de la campaña, no su id.
+    from app.models.seguridad_de_cuentas import AccessReviewCampaign
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    campana = db.query(AccessReviewCampaign.name).filter(AccessReviewCampaign.id == campaign_id).first()
+    nombre = nombre_de_fichero("access-review", campana[0] if campana else None, extension=format)
     return Response(contenido, media_type=tipo, headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 

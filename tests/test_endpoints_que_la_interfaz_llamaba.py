@@ -286,8 +286,13 @@ def test_desactivar_una_integracion_borra_sus_tokens(db):
 
     db.add(IntegrationConfig(
         id="int-h37", integration_type=IntegrationType.github,
-        name="GitHub", access_token="tok-acceso",
-        refresh_token="tok-refresco", organization_id=ORG))
+        name="GitHub", organization_id=ORG))
+    db.flush()
+    # D-16 resto (migración 253): los tokens viven en el almacén común de credenciales.
+    from app.services import integration_credentials_service as cred
+    for clave, valor in (("access_token", "tok-acceso"), ("refresh_token", "tok-refresco")):
+        cred.guardar_secreto_de_conexion(db, proveedor=cred.CONEXION_INTEGRACION, conexion_id="int-h37",
+                                         clave=clave, valor=valor, organization_id=ORG)
     db.commit()
 
     datos = svc.desactivar_integracion(db, "int-h37")
@@ -297,8 +302,7 @@ def test_desactivar_una_integracion_borra_sus_tokens(db):
         IntegrationConfig.id == "int-h37").first()
     assert fila is not None, "la fila no se borra: guarda el historial de sync"
     assert fila.is_active is False
-    assert fila.access_token is None
-    assert fila.refresh_token is None
+    assert cred.secretos_de_conexion(db, cred.CONEXION_INTEGRACION, "int-h37") == {}
     assert fila.token_expires_at is None
 
 

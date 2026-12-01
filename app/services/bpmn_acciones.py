@@ -32,6 +32,23 @@ estas; su configuracion (`contecflow:actionConfig`, objeto JSON) admite
 
 Cada accion actua con la identidad de quien arranco la instancia y con sus
 capacidades; lo que crea queda en la auditoria de su modulo.
+
+FLUJOS_EN_BPM P4 (30-11-2026): dos acciones mas, que solo pone la traduccion de
+los flujos de otros editores (`flujos_comunes/traduccion.py`; el diagrama de
+esos procesos no se edita en el BPM):
+
+- `flujo_paso`: un paso de un flujo de automatizacion (`action`, `webhook`,
+  `condition`…) con la MISMA funcion de paso del motor viejo
+  (`cola_de_flujos.resultado_del_paso`: reintentos con su politica, webhook con
+  el guardia comun, condicion con el lenguaje comun). Deja el resultado del paso
+  en `__paso`; si el paso falla, lanza (reintentos BPMN y borde de error).
+- `sd_nodo`: un nodo automatico del diseñador del Service Desk con el MISMO
+  ejecutor del motor viejo (`workflow_engine._execute_node`). Deja la rama en
+  `__r_<nodo>` (y `__rama`), lo que devolvio el nodo en `__pago` y los cambios
+  del contexto (el nodo de estado cambia `status`).
+
+No actuan como quien arranco la instancia: el flujo de automatizacion y el
+diseñador nunca lo hicieron (los lanza un disparador o una regla).
 """
 from __future__ import annotations
 
@@ -45,7 +62,7 @@ from app.core.codigos_de_error import error
 #: Devuelta por `ejecutar` cuando el paso queda esperando (aprobacion abierta).
 ESPERAR = object()
 
-ACCIONES = ("set", "notify", "ticket", "change", "demand", "approval", "policy")
+ACCIONES = ("set", "notify", "ticket", "change", "demand", "approval", "policy", "flujo_paso", "sd_nodo")
 
 #: Capacidad que necesita quien arranco la instancia para cada accion.
 _CAPACIDAD = {"ticket": "sd.trabajar", "change": "cambios.responsables"}
@@ -94,6 +111,10 @@ def ejecutar(db: Session, inst, paso, n) -> Optional[dict]:
         if not isinstance(crudas, dict):
             raise error(422, "bpm_accion_config_no_valida", accion=accion)
         return {k: (_texto(v, variables, 2000) if isinstance(v, str) else v) for k, v in crudas.items()}
+    if accion in ("flujo_paso", "sd_nodo"):
+        from app.services.flujos_comunes import en_bpmn
+        return (en_bpmn.ejecutar_paso_m4 if accion == "flujo_paso" else en_bpmn.ejecutar_nodo_m5)(
+            db, inst, paso, cfg, variables)
     usuario = _iniciador(db, inst)
     _exigir(db, usuario, accion)
     if accion == "notify":
@@ -133,16 +154,11 @@ def _titulo(n, cfg: dict, variables: dict) -> str:
 
 
 def _ticket(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
-    from app.models.service_desk import Ticket, TicketPriority, TicketType
-    from app.services.sla_service import next_ticket_number
-    proyecto = _texto(cfg.get("project_id"), variables, 36) or None
-    t = Ticket(organization_id=inst.organization_id, number=next_ticket_number(TicketType.service_request.value, db),
-               ticket_type=TicketType.service_request, title=_titulo(n, cfg, variables),
-               description=_texto(cfg.get("description"), variables, 5000) or None,
-               status="new", priority=TicketPriority.p3_medium, source="bpm", project_id=proyecto,
-               requester_user_id=usuario.id, requester_name=usuario.full_name, created_by_user_id=usuario.id)
-    db.add(t)
-    db.flush()
+    # D-01 / FLUJOS_EN_BPM P5: la acción común de crear ticket (la misma que el diseñador del SD).
+    from app.services.flujos_comunes.acciones import crear_ticket
+    t = crear_ticket(db, org=inst.organization_id, titulo=_titulo(n, cfg, variables),
+                     descripcion=_texto(cfg.get("description"), variables, 5000) or None, origen="bpm",
+                     proyecto_id=_texto(cfg.get("project_id"), variables, 36) or None, solicitante=usuario)
     return {"ticket_id": t.id, "ticket_number": t.number}
 
 
@@ -156,7 +172,8 @@ def _cambio(db: Session, inst, n, cfg: dict, variables: dict, usuario) -> dict:
         q = q.filter(Project.organization_id == inst.organization_id)
     if not proyecto or q.first() is None:
         raise error(404, "proyecto_no_encontrado")
-    cr = ChangeRequest(organization_id=inst.organization_id, project_id=proyecto, code=_next_code(db),
+    cr = ChangeRequest(organization_id=inst.organization_id, project_id=proyecto,
+                       code=_next_code(db, org_id=inst.organization_id),
                        requested_by=usuario.id, title=_titulo(n, cfg, variables),
                        description=_texto(cfg.get("description"), variables, 5000) or _titulo(n, cfg, variables),
                        justification=_texto(cfg.get("justification"), variables, 5000) or None)

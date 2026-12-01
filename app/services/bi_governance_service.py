@@ -67,8 +67,13 @@ def log_bi_access(
     before_state: Optional[dict[str, Any]] = None,
     after_state: Optional[dict[str, Any]] = None,
     extra: Optional[dict[str, Any]] = None,
+    etiqueta: Optional[str] = None,
 ) -> dict[str, Any]:
     """Un acceso a datos de BI, en el registro de auditoría de la plataforma.
+
+    Sin ids a la vista (30-11-2026): `etiqueta` es el nombre legible de lo leído
+    (informe, panel…); va a `resource_name` y es lo que pinta la pantalla. Sin
+    ella, la pantalla pinta el tipo traducido, nunca el id.
 
     Revisión 2026-11: se guardaba en un JSON diario de `app_settings`, recortado
     a 3.000 eventos, y sólo lo escribía un botón de consola con un evento
@@ -79,7 +84,7 @@ def log_bi_access(
     from app.services.audit import audit_log
     try:
         fila = audit_log(db, current_user, action, f"bi:{entity_type}", resource_id=str(entity_id)[:36],
-                         resource_name=str(entity_id)[:255], old_values=before_state, new_values=after_state,
+                         resource_name=(etiqueta or str(entity_id))[:255], old_values=before_state, new_values=after_state,
                          metadata=extra, ip_address=ip_address, user_agent=(user_agent or "")[:500] or None)
         if organization_id and not getattr(fila, "organization_id", None):
             fila.organization_id = organization_id
@@ -92,13 +97,15 @@ def log_bi_access(
 
 
 def registrar_acceso(db: Session, request, usuario: User, entity_type: str, entity_id: str,
-                     action: str = "view", extra: Optional[dict[str, Any]] = None) -> None:
+                     action: str = "view", extra: Optional[dict[str, Any]] = None,
+                     etiqueta: Optional[str] = None) -> None:
     """Atajo para los endpoints que leen datos de BI: IP real y navegador de la petición."""
     from app.core.network import extract_client_ip
     log_bi_access(db, organization_id=getattr(usuario, "organization_id", None), current_user=usuario,
                   entity_type=entity_type, entity_id=entity_id, action=action,
                   ip_address=extract_client_ip(request) if request is not None else None,
-                  user_agent=request.headers.get("user-agent") if request is not None else None, extra=extra)
+                  user_agent=request.headers.get("user-agent") if request is not None else None, extra=extra,
+                  etiqueta=etiqueta)
 
 
 def _fila_de_acceso(f) -> dict[str, Any]:
@@ -114,6 +121,8 @@ def _fila_de_acceso(f) -> dict[str, Any]:
         "timestamp": f.created_at.isoformat() if f.created_at else datetime.now(timezone.utc).isoformat(),
         "user_id": f.user_id, "user_name": f.user_name,
         "entity_type": (f.resource or "").removeprefix("bi:"), "entity_id": f.resource_name or f.resource_id,
+        # Sin ids a la vista (30-11-2026): el nombre solo si no es el propio id.
+        "entity_label": f.resource_name if f.resource_name and f.resource_name != f.resource_id else None,
         "action": (f.action or "").lower(), "ip_address": f.ip_address, "user_agent": f.user_agent,
         "before_state": _j(f.old_values), "after_state": _j(f.new_values), "extra": _j(f.metadata_) or {},
     }

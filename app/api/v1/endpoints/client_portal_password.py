@@ -48,7 +48,10 @@ from app.services.seguridad_de_cuentas.auditoria import Origen
 router = APIRouter()
 logger = logging.getLogger("contecflow.client_portal")
 
-_RESPUESTA_GENERICA = {"ok": True, "message": "Si existe una cuenta asociada, se ha enviado un enlace de restablecimiento."}
+def _respuesta_generica() -> dict:
+    """La misma respuesta exista o no la cuenta (no se revela), en el idioma del portal (30-11-2026)."""
+    from app.services.textos_de_salida import texto
+    return {"ok": True, "message": texto("sesion.restablecer_enviado")}
 
 
 class OlvidoIn(BaseModel):
@@ -104,7 +107,7 @@ def portal_password_forgot(request: Request, payload: OlvidoIn,
     _rest.pedir_en_el_portal(db, correo, Origen.de(request), codigo=payload.organization_code,
                              host=extract_host(request))
     _rest.igualar_tiempo(inicio)
-    return APIResponse.ok(data=_RESPUESTA_GENERICA)
+    return APIResponse.ok(data=_respuesta_generica())
 
 
 @router.post("/auth/password/policy", summary="Portal: reglas de la contraseña para la pantalla de restablecimiento")

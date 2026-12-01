@@ -40,20 +40,22 @@ def _send(to_email: str, subject: str, html: str) -> bool:
     ).enviado
 
 
-def _render(notifs, user_name: str) -> str:
+def _render(notifs, user_name: str, idioma: Optional[str] = None) -> str:
+    """30-11-2026: en el idioma de quien lo recibe (`idioma`), del catálogo `chat.resumen.*`."""
+    from app.services.textos_de_salida import texto
     lines = []
-    lines.append(f"<p>Hola {user_name or ''},</p>")
-    lines.append(f"<p>Tienes <b>{len(notifs)}</b> notificación(es) sin leer en {NOMBRE_DEL_PRODUCTO} Chat:</p>")
+    lines.append(f"<p>{texto('chat.resumen.saludo', idioma, nombre=user_name or '')}</p>")
+    lines.append(f"<p>{texto('chat.resumen.sin_leer', idioma, n=len(notifs), producto=NOMBRE_DEL_PRODUCTO)}</p>")
     lines.append("<ul>")
     for n in notifs[:50]:
-        title = (n.title or "Notificación").replace("<", "&lt;")
+        title = (n.title or texto("chat.resumen.notificacion", idioma)).replace("<", "&lt;")
         body = (n.body or "")[:160].replace("<", "&lt;")
         lines.append(f"<li><b>{title}</b><br><span style='color:#666'>{body}</span></li>")
     lines.append("</ul>")
     from app.core.comprobacion_de_produccion import url_publica_de_la_app
     base_url = url_publica_de_la_app()  # APP_PUBLIC_URL o FRONTEND_URL (19-11-2026)
-    lines.append(f"<p><a href='{base_url}/chat'>Abrir el chat</a></p>")
-    lines.append("<p style='color:#999;font-size:12px'>Configura tu frecuencia de digest en /chat → admin → reglas.</p>")
+    lines.append(f"<p><a href='{base_url}/chat'>{texto('chat.resumen.abrir', idioma)}</a></p>")
+    lines.append(f"<p style='color:#999;font-size:12px'>{texto('chat.resumen.configura', idioma)}</p>")
     return "\n".join(lines)
 
 
@@ -108,8 +110,12 @@ def run(db: Session, *, dry_run: bool = False, frequency: Optional[str] = None) 
         u = db.query(User).filter(User.id == uid).first()
         if not u or not u.email:
             continue
-        html = _render(notifs, u.full_name or u.username or "")
-        subject = f"{NOMBRE_DEL_PRODUCTO} Chat — {len(notifs)} novedades ({freq})"
+        from app.services.formato_regional import idioma_de_salida
+        from app.services.textos_de_salida import texto
+        idioma = idioma_de_salida(db, user_id=u.id)
+        html = _render(notifs, u.full_name or u.username or "", idioma)
+        subject = texto("chat.resumen.asunto", idioma, producto=NOMBRE_DEL_PRODUCTO, n=len(notifs),
+                        frecuencia=texto(f"chat.resumen.frecuencia.{freq}", idioma))
         candidates[u.email] = html
         if dry_run:
             sent += 1

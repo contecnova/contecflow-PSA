@@ -3,16 +3,17 @@ from app.models.public_forms import PublicForm, PublicFormSubmission  # noqa: F4
 from app.models.oauth_apps import OAuthApp, OAuthToken  # noqa: F401
 from app.models.project import Project, ProjectPhase, ProjectType, ProjectStatus, ProjectRisk  # noqa: F401
 from app.models.task import Task, TaskStatus, TaskPriority  # noqa: F401
-from app.models.task_movement_log import TaskMovementLog  # noqa: F401
 from app.models.imputation import Imputation, TimerSession, ImputationAlert  # noqa: F401
 from app.models.alert import Alert  # noqa: F401
-from app.models.settings import AppSetting, Area, CustomClientIndustry, CustomExpenseCategory, CustomProjectType, CustomProjectStatus, CustomSupplierBillingUnit, CustomSupplierServiceType, CustomTaskStatus, Department, Holiday  # noqa: F401
+# Bandeja común de avisos y alertas (D-28 resto, rev. 252, 01-12-2026): `notifications` con `canal`
+from app.models.avisos import Aviso  # noqa: F401,E402
+from app.models.settings import AppSetting, Area, CustomClientIndustry, CustomExpenseCategory, CustomProjectType, CustomProjectStatus, CustomSupplierBillingUnit, CustomSupplierServiceType, Department, Holiday  # noqa: F401
 from app.models.financial import Timesheet, CapacityPlan, ProjectMilestone, TimesheetStatus  # noqa: F401
 from app.models.sprints import Sprint, SprintTask, SprintStatus  # noqa: F401
 from app.models.pipeline import Opportunity, OpportunityActivity, OpportunityStage, Contract, WorkOrder, ContractType, ContractStatus, Risk, RiskProbability, RiskImpact, RiskStatus, PipelineStageConfig  # noqa: F401
 from app.models.resources import Skill, UserSkill, SkillLevel, SkillCategory, Absence, AbsenceType, AbsenceStatus, ChangeRequest, ChangeRequestStatus, ChangeRequestImpact, Deliverable, DeliverableStatus, ResourceAlert, ResourceAlertType, ResourceUtilizationSnapshot  # noqa: F401
 from app.models.advanced_config import CustomRole, ProjectTemplate, TemplatePhase, TemplateTask, TemplateTaskDependency, TemplateRisk, TemplateDeliverable, TaskType, AlertConfig, RateTable, RateEntry, VacationPolicy, UserVacationBalance, Office, NumberingSequence, CustomField, CustomFieldValue  # noqa: F401
-from app.models.client_portal import ClientUser, ClientSession, FeatureRequest, FeatureRequestStatus, FeatureRequestPriority, UATSession, UATTestCase, UATIssue, UATStatus, ClientMessage, ClientSurvey, ClientDocument  # noqa: F401
+from app.models.client_portal import ClientUser, ClientSession, FeatureRequest, FeatureRequestStatus, FeatureRequestPriority, UATSession, UATTestCase, UATIssue, UATStatus, ClientMessage, ClientSurvey  # noqa: F401
 from app.models.portal_conversations import (  # noqa: F401
     PortalConversationPolicy,
     PortalConversation, PortalConversationStatus, PortalConversationAssignmentMode,
@@ -20,15 +21,15 @@ from app.models.portal_conversations import (  # noqa: F401
     PortalConversationMessage, PortalConversationMessageType,
     PortalConversationClassification, PortalConversationGRCStatus, PortalConversationSource,
     # Migracion 209: chat del portal completo.
-    PortalConversationMessageVersion, PortalConversationAttachment,
+    PortalConversationMessageVersion,
     PortalConversationReaction, PortalConversationCall,
 )
-from app.models.service_desk import ServiceCategory, ServiceItem, SLAPolicy, ConfigurationItem, CIType, CIStatus, AgentGroup, AgentGroupMember, Ticket, TicketType, TicketStatus, TicketPriority, TicketUrgency, TicketImpact, SupportLevel, SLAStatus, TicketComment, TicketHistory, TicketTimeLog, Problem, ProblemStatus, KBArticle, KBArticleVersion, KBStatus, Announcement, AutonomousPlaybook, AutonomousPlaybookExecution, ITSMMetricSnapshot, ComplianceReport  # noqa: F401
+from app.models.service_desk import ServiceCategory, ServiceItem, SLAPolicy, ConfigurationItem, CIType, CIStatus, AgentGroup, AgentGroupMember, Ticket, TicketType, TicketStatus, TicketPriority, TicketUrgency, TicketImpact, SupportLevel, SLAStatus, TicketComment, TicketTimeLog, Problem, ProblemStatus, KBArticle, KBArticleVersion, KBStatus, Announcement, AutonomousPlaybook, AutonomousPlaybookExecution, ITSMMetricSnapshot, ComplianceReport  # noqa: F401
 
 from app.models.clients import Client, ClientStatus, ClientIndustry, ClientContact, ClientContactRole, ClientPortalConfig, ClientLicenseLink, ClientContractLink  # noqa: F401
 from app.models.alm import (  # noqa: F401
-    ALMCostCenter, ALMVendor, ALMContract, ALMLicense, ALMAsset, ALMAssetHistory,
-    ALMAsignacion, ALMEvento, ALMActa, ALMAdjunto, ALMPicoConcurrencia, ALMRenovacion, ALMFacturaProveedor,
+    ALMCostCenter, ALMContract, ALMLicense, ALMAsset,
+    ALMAsignacion, ALMActa, ALMPicoConcurrencia, ALMRenovacion, ALMFacturaProveedor,
 )
 from app.models.enterprise import (  # noqa: F401
     AuditLog, ProjectPermission, Webhook, WebhookDelivery, SSOConfig,
@@ -40,7 +41,6 @@ from app.models.billing_reports import (  # noqa: F401
     SLABreachLog, AutomationWorkflow, WorkflowStep, WorkflowExecution,
     ImportJob, Invoice, InvoiceLine, ReportDefinition, ScheduledReport,
     ApprovalWorkflow, ApprovalStep, ApprovalRequest, ApprovalDecision,
-    FinancialApprovalAuditLog,
     RolePermission, SodRule, SodViolation,
 )
 from app.models.bookings import (  # noqa: F401
@@ -78,21 +78,20 @@ from app.models.issue_types import (  # noqa: F401
     IssueType, IssueTypeField, EpicDependencyMeta, FTSEntry,
 )
 from app.models.cmdb import (  # noqa: F401
-    WikiTag, WikiPageTag,
     KanbanConfig, KanbanColumn, SprintPlan, SprintPlanTask,
-    SLACalendar, V21SLAHoliday, CMDBChangelog,
+    SLACalendar, V21SLAHoliday,
     CMDBDiscoveryProvider, CMDBDiscoveryJob,
 )
 from app.models.okrs import Objective, KeyResult, KRCheckin  # noqa: F401
 from app.models.performance import (  # noqa: F401
-    ReviewCycle, PerformanceReview, ReviewQuestion, QuestionKind,
+    ReviewCycle, PerformanceReview, QuestionKind,
     ReviewCycleStatus, ReviewStatus,
     Review360Campaign, Review360CampaignStatus,
     DevelopmentPlan, DevGoal, DevPlanStatus, DevGoalStatus,
 )
 from app.models.training import Course, CourseEnrollment, Certification  # noqa: F401
 from app.models.documents import (  # noqa: F401
-    Document, DocumentVersion, DocumentPermission, DocumentTag,
+    Document, DocumentVersion, DocumentPermission,
     DocumentCategory, DocumentAccessLevel, ApprovalStatus,
     # Gestor documental F1 (rev. 222, 30-11-2026, docs/DOCUMENTOS.md)
     DocumentoTipo, DocumentoCarpeta, DocumentoPermisoCarpeta, DocumentoEnlace,
@@ -119,7 +118,7 @@ from app.models.sessions import UserSession  # noqa: F401
 from app.models.governance import TenantPolicyPack, ComplianceEvidence, RetentionPolicy, LegalHold  # noqa: F401
 # `app.models.conectores` (enlaces y carpetas del conector antiguo) retirado en la F4 del gestor documental.
 from app.models.lecciones import Leccion, LeccionUso, LeccionAccion  # noqa: F401
-from app.models.expenses import ExpenseAttachment, ExpenseAllocation  # noqa: F401
+from app.models.expenses import ExpenseAllocation  # noqa: F401
 from app.models.politicas import (  # noqa: F401
     Politica, ReglaDePolitica, TablaDeReferencia, FilaDeTablaDeReferencia, EvaluacionDePolitica,
 )
@@ -140,14 +139,14 @@ from app.models.alm_integracion import (  # noqa: F401  — licencias y hardware
     ALMKit, ALMKitElemento, ALMPropuestaDeKit, ALMBaja, ALMDevolucion, ALMItemDeCatalogo, ALMPeticion,
 )
 from app.models.abac import (  # noqa: F401
-    AttributeDefinition, UserAttribute, ABACPolicy, PolicyAudit,
+    AttributeDefinition, UserAttribute, ABACPolicy,
 )
 from app.models.security_observability import (  # noqa: F401
     SecurityEvent, SecurityDetection, SecurityIncident,
     LoginAnomaly, SecurityMetricSnapshot,
     EventCategory, EventSeverity, IncidentStatus, KillChainStage,
 )
-from app.models.ai_governance import AIGuardrailPolicyModel, AIGuardrailAuditLog  # noqa: F401
+from app.models.ai_governance import AIGuardrailPolicyModel  # noqa: F401
 from app.models.exchange_rates_log import CurrencyConversionLog  # noqa: F401  — ExchangeRate already declared in bookings.py
 from app.models.document_collab import DocumentCollabSnapshot  # noqa: F401
 from app.models.semantic_engine import (  # noqa: F401
@@ -173,6 +172,7 @@ from app.models.bpmn_process import (  # noqa: F401
     BPMNInstance, BPMNInstanceStep,
     BPMNProcess, BPMNProcessVersion, BPMNProcessStatus,
     BPMFlujoOrigen,  # migración 227: flujos de otros editores en el BPM
+    FlujoMotorViejo,  # migración 239: retirada del motor viejo de M4 y M5 (FLUJOS_EN_BPM P6)
 )
 from app.models.user_cost import (  # noqa: F401
     CountryEmployerCost, UserCostProfile,
@@ -184,13 +184,13 @@ from app.models.bi_collaboration import (  # noqa: F401
     DashboardComment, DashboardVersion, DashboardShare,  # D-28: DashboardNotification → `notifications`
 )
 from app.models.cab import (  # noqa: F401
-    CABVote, MaintenanceWindow, ChangeRequestWindow,
-    WebhookTrigger, WebhookTriggerLog,
+    VotoDeComite, MaintenanceWindow, ChangeRequestWindow,
     EmailTemplate, EmailLog,
     GDPRRequest, IntegrationConfig, CommitLink,
     CalendarEvent,
     DashboardWidget, OnboardingState, ProjectRiskScore,
 )
+from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion  # noqa: F401  (D-17)
 from app.models.automations import AutomationRule, AutomationExecution, AutomationEvent  # noqa: F401
 from app.models.expenses import Expense  # noqa: F401
 from app.models.collaboration import (  # noqa: F401
@@ -206,13 +206,12 @@ from app.models.collaboration import (  # noqa: F401
     CollaborationConversationMember,
     CollaborationMessage, CollaborationMessageVersion, CollaborationThread,
     CollaborationReaction, CollaborationMention, CollaborationRead,
-    CollaborationAttachment, CollaborationAttachmentVersion,
     CollaborationCall, CollaborationCallParticipant,
     CollaborationRecording, CollaborationTranscript,
     CollaborationNotification, CollaborationPresenceState,
-    CollaborationIntegration, CollaborationWebhook, CollaborationBotApp,
+    CollaborationIntegration, CollaborationBotApp,
     CollaborationModerationCase, CollaborationRetentionPolicy,
-    CollaborationLegalHold, CollaborationAuditEvent,
+    CollaborationLegalHold,
     CollaborationPinnedMessage, CollaborationSavedMessage,
     CollaborationDraft, CollaborationNotificationRule,
     CollaborationBotExecution, CollaborationSlashCommandLog,
@@ -232,7 +231,7 @@ from app.models.traduccion import (  # noqa: F401,E402
 # Proveedores y externalizacion (rev. 187)
 from app.models.proveedores import (  # noqa: F401,E402
     SupplierContract, SupplierPricingLine, SupplierService, SupplierWorkPackage, SupplierReport,
-    SupplierUsageRecord, SupplierStatement, SupplierDocument, SupplierRiskAssessment, SupplierAccessGrant,
+    SupplierUsageRecord, SupplierStatement, SupplierRiskAssessment, SupplierAccessGrant,
 )
 # Asistente de reuniones (rev. 188, 19-11-2026)
 from app.models.reuniones import (  # noqa: F401,E402
@@ -267,8 +266,8 @@ from app.models.seguridad_de_cuentas import (  # noqa: F401,E402
 )
 # «Mi cuaderno»: notas personales tipo OneNote (rev. 202, 23-11-2026, docs/CUADERNO.md)
 from app.models.cuaderno import (  # noqa: F401,E402
-    Notebook, NotebookSection, NotebookPage, NotebookShare, NotebookItem, NotebookLink, NotebookTag,
-    NotebookAttachment, NotebookTemplate,
+    Notebook, NotebookSection, NotebookPage, NotebookShare, NotebookItem, NotebookLink,
+    NotebookTemplate,
 )
 # «Del ticket al PR»: agente de código que propone un PR (rev. 203, 23-11-2026, docs/integraciones/TICKET_A_PR.md)
 from app.models.ticket_a_pr import TicketPrRepo, TicketPrRun  # noqa: F401,E402
@@ -277,16 +276,16 @@ from app.models.pir import PirRevision, PirAccion, PirPlantilla, PirConfiguracio
 # Motor de formularios común y auditorías de todo tipo (rev. 225, 30-11-2026, docs/AUDITORIAS.md).
 # Antes que Certificaciones: sus auditorías, hallazgos, CAPA y accesos son subclases de las `aud_*`.
 from app.models.formularios import (  # noqa: F401,E402
-    FrmPlantilla, FrmVersion, FrmBanco, FrmSeccion, FrmPregunta,
+    FrmPlantilla, FrmVersion, FrmBanco, FrmSeccion, FrmPregunta, FrmEnvio,
 )
 from app.models.auditorias import (  # noqa: F401,E402
     AudTipo, AudNivelLpa, AudConfiguracion, AudReglaEscalado, AudAmbito, AudPrograma, AudPlan, AudAuditoria,
-    AudRespuesta, AudEvidencia, AudHallazgo, AudAccion, AudEscalado, AudAcceso, AudAccesoRegistro,
+    AudRespuesta, AudEvidencia, AudHallazgo, AudAccion, AudEscalado, AudAcceso,
 )
 # Certificaciones y cumplimiento continuo (rev. 212, 24-11-2026, docs/CERTIFICACIONES.md)
 from app.models.certificaciones import (  # noqa: F401,E402
     CertMarco, CertControl, CertCorrespondencia, CertConfiguracion, CertPrograma, CertAplicabilidad,
-    CertControlTarea, CertPrueba, CertEvidencia, CertEntidad, CertAuditor, CertAcceso, CertAccesoRegistro,
+    CertControlTarea, CertPrueba, CertEvidencia, CertEntidad, CertAuditor, CertAcceso,
     CertAuditoria, CertHallazgo, CertAccion, CertCertificado, CertIncidente, CertComunicacion, CertProveedor,
     CertPaquete,
 )
@@ -307,6 +306,8 @@ from app.models.cierres_multitenant import (  # noqa: F401,E402
 # Superadmin con empresa elegida y registro agregado de sus lecturas (rev. 220, 30-11-2026,
 # docs/seguridad/multitenant.md §5.1)
 from app.models.acceso_de_superadmin import AccesoDeSuperadmin, LecturaDeSuperadmin  # noqa: F401,E402
+# Etiquetas comunes: privadas, catálogo de espacio y libres (D-26, rev. 244, 01-12-2026)
+from app.models.etiquetas import Etiqueta, EtiquetaEnlace  # noqa: F401,E402
 # Índice de conocimiento común y preguntas con cita (F2 del gestor documental, rev. 224,
 # 30-11-2026, docs/DOCUMENTOS.md §15-§24)
 from app.models.conocimiento import (  # noqa: F401,E402
@@ -319,10 +320,12 @@ from app.models.conocimiento import (  # noqa: F401,E402
 # - Rev. 199: desactivar a un usuario revoca sus sesiones y dispositivos de confianza.
 # - Rev. 202: la baja de una persona aplica la política de sus cuadernos, y al borrar
 #   páginas o adjuntos del cuaderno se borran sus ficheros e instantáneas tras confirmar.
-# - 24-11-2026: al borrar adjuntos del chat del portal se borran sus ficheros tras confirmar.
+# - D-27 (01-12-2026, migración 257): los adjuntos de los módulos son documentos del gestor con módulo;
+#   al borrar una ficha dueña se borran sus documentos y, al confirmar, sus ficheros (sustituye a
+#   `portal_chat_borrado`, que hacía lo segundo solo para los chats del portal y en vivo).
+from app.db import adjuntos_de_modulo as _adjuntos_de_modulo  # noqa: E402
 from app.db import cuaderno_baja as _cuaderno_baja  # noqa: E402
 from app.db import cuaderno_borrado as _cuaderno_borrado  # noqa: E402
-from app.db import portal_chat_borrado as _portal_chat_borrado  # noqa: E402
 from app.db import revocar_al_desactivar as _revocar_al_desactivar  # noqa: E402
 # - Migración 227: al confirmar un cambio en una definición de flujo (aprobaciones, automatizaciones,
 #   demanda, estados, diseñador, políticas, ciclos de ticket) se sincroniza su proceso en el BPM.
@@ -330,10 +333,14 @@ from app.db import flujos_en_bpm as _flujos_en_bpm  # noqa: E402
 # - Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10.4): una versión de formulario publicada no se
 #   toca (filas de secciones y preguntas, huella, número), venga de donde venga el cambio.
 from app.db import formularios_congelados as _formularios_congelados  # noqa: E402
+# - D-16 resto completo (01-12-2026, migración 258): al borrar una conexión (o un ajuste JSON con
+#   secretos) se borran sus secretos del almacén común en la misma transacción.
+from app.db import secretos_de_conexiones as _secretos_de_conexiones  # noqa: E402
 
 _revocar_al_desactivar.registrar()
 _cuaderno_baja.registrar()
 _cuaderno_borrado.registrar()
-_portal_chat_borrado.registrar()
+_adjuntos_de_modulo.registrar()
 _flujos_en_bpm.registrar()
 _formularios_congelados.registrar()
+_secretos_de_conexiones.registrar()

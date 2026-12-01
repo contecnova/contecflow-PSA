@@ -259,7 +259,7 @@ export default function ProjectPermissionsPage() {
                         <div className="u-row-center-10">
                           <Avatar name={perm.user?.full_name} size={30} url={undefined} />
                           <div className="u-min0">
-                            <div className="pperm-usuario__nombre">{perm.user?.full_name || perm.user_id}</div>
+                            <div className="pperm-usuario__nombre">{perm.user?.full_name || t('legible.persona_no_disponible')}</div>
                             <div className="u-text2-xs">{perm.user?.job_title || etiquetaCodigo(t, 'rol_usuario', perm.user?.role)}</div>
                           </div>
                         </div>

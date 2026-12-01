@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import json
-import operator
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -493,16 +492,11 @@ def cancel_approval_request(db: Session, request_id: str, current_user: User):
 # (`si_no_se_puede_evaluar`), para que la asimetria se vea en la llamada en vez
 # de estar escondida en dos copias.
 
-# Comparaciones de importe: `amount_lt` exige que el importe sea MENOR que el
-# umbral, `amount_gt` que sea MAYOR. Estrictas las dos: un importe igual al
-# umbral no cumple ninguna.
-_COMPARACIONES_DE_IMPORTE = {
-    "amount_lt": operator.lt,
-    "amount_gt": operator.gt,
-}
-
-# Condiciones de igualdad exacta sobre el contexto.
-_IGUALDADES = ("department", "category")
+# Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): las condiciones (`amount_lt` y `amount_gt`
+# estrictas —un importe igual al umbral no cumple ninguna—, `department` y `category` por
+# igualdad exacta) se leen con el adaptador del lenguaje común
+# (`flujos_comunes.condiciones.desde_aprobacion`). Un importe que falta o no se lee deja la
+# condición INDETERMINADA y `si_no_se_puede_evaluar` decide hacia dónde falla.
 
 
 def _condiciones_cumplidas(
@@ -512,30 +506,16 @@ def _condiciones_cumplidas(
 
     Solo se evaluan las claves que estan en `conds`: una condicion ausente no
     restringe nada. `si_no_se_puede_evaluar` dice que significa un importe
-    ilegible —ver la nota de cabecera—, y se evaluan TODAS las condiciones
-    aunque una ya haya fallado, para que el registro de diagnostico sea el mismo
-    que antes.
+    ilegible —ver la nota de cabecera—. Una condicion que falla manda sobre
+    una que no se pudo evaluar (logica de tres valores del lenguaje comun).
     """
-    cumple = True
-    for clave, comparar in _COMPARACIONES_DE_IMPORTE.items():
-        if clave not in conds:
-            continue
-        try:
-            # C1 (22-11-2026): sin importe en el contexto NO se toma 0 (un
-            # `amount_lt` se cumplía siempre): no se puede evaluar.
-            if not comparar(float(ctx["amount"]), float(conds[clave])):
-                cumple = False
-        except Exception:
-            logger.debug(
-                "%s: no se pudo evaluar %s con ctx=%r", donde, clave, ctx, exc_info=True
-            )
-            if not si_no_se_puede_evaluar:
-                cumple = False
-    for clave in _IGUALDADES:
-        if clave in conds and ctx.get(clave) != conds[clave]:
-            cumple = False
-    return cumple
-
+    from app.services.flujos_comunes import condiciones as C
+    resultado, traza = C.evaluar(C.desde_aprobacion(conds, disparo=False), ctx or {})
+    if resultado is None:
+        logger.debug("%s: no se pudo evaluar con ctx=%r (%s)", donde, ctx,
+                     [p.get("nota") for p in traza if p.get("nota")])
+        return si_no_se_puede_evaluar
+    return resultado
 
 class _ContextoDeReglas:
     """Lo único que `_check_auto_approval` lee de la solicitud: su contexto (C1)."""
@@ -641,7 +621,8 @@ def _trigger_chained_workflow(req, chain_wf_id: str, actor, db: Session) -> None
             workflow_id=chain_wf_id,
             entity_type=req.entity_type,
             entity_id=req.entity_id,
-            entity_summary=f"[Encadenado de {req.id[:8]}] {req.entity_summary or ''}",
+            # Sin ids a la vista (30-11-2026): el flujo de origen por su nombre, no por el id.
+            entity_summary=f"[{getattr(db.query(ApprovalWorkflow.name).filter(ApprovalWorkflow.id == req.workflow_id).first(), 'name', None) or '…'} →] {req.entity_summary or ''}",
             requested_by=req.requested_by,
             current_step=1,
             status="pending",

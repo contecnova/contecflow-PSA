@@ -142,16 +142,18 @@ def _editar(db: Session, conversation, message_id: str, texto: str, *, user=None
 
 
 def _borrar(db: Session, conversation, message_id: str, *, user=None, cliente=None) -> PortalConversationMessage:
+    from app.db.adjuntos_de_modulo import apuntar_fichero
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+    from app.services.portal_conversation_service.vista_de_adjuntos import de_mensaje
 
     m = _mensaje(db, conversation, message_id)
     user_id = user.id if user is not None else None
     client_id = cliente.id if cliente is not None else None
     _comprobar_autoria_y_plazo(db, conversation, m, user_id=user_id, client_id=client_id)
-    adjuntos = [a for a in (m.attachments or []) if a.deleted_at is None]
+    adjuntos = [a for a in de_mensaje(m) if a.deleted_at is None]
     activos = bloqueos_activos(db, conversation.organization_id)
     for a in adjuntos:
-        b = _bloqueo_de("portal_conversation_attachments", a, activos)
+        b = _bloqueo_de("portal_conversation_attachments", a.doc, activos)
         if b is not None:
             raise error(409, "portal_mensaje_bajo_bloqueo_legal", caso=b.case_reference)
     _guardar_version(db, m, "delete", user_id=user_id, client_id=client_id)
@@ -161,10 +163,11 @@ def _borrar(db: Session, conversation, message_id: str, *, user=None, cliente=No
     m.deleted_by_client_id = client_id
     for r in list(m.reactions or []):
         db.delete(r)
-    claves = db.info.setdefault("portal_chat_ficheros_a_borrar", [])
     for a in adjuntos:
+        # D-27: el documento se queda retirado (`eliminado_en`, como antes la fila) y el fichero sale del almacén
+        # del chat al confirmar (`app/db/adjuntos_de_modulo.py`).
         a.deleted_at = ahora
-        claves.append(a.storage_key)
+        apuntar_fichero(db, "chat", a.storage_key)
         _audit(db, conversation, "portal_conversation.attachment_deleted", actor_user_id=user_id,
                actor_client_id=client_id, target_type="attachment", target_id=a.id,
                details={"message_id": m.id, "sha256": a.sha256, "size": a.size_bytes})

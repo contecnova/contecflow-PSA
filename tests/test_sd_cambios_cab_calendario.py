@@ -58,11 +58,12 @@ def test_sin_cab_configurado_un_cambio_normal_no_se_puede_enviar(client, admin_t
 
 
 def test_el_cab_vota_y_la_mayoria_aprueba(client, admin_token, pm_token, dev_token, cab, db):
-    from app.models.service_desk import ChangeApproval
+    from app.models.cab import VotoDeComite  # D-18: tabla común de los dos CAB
 
     c = _cambio(client, admin_token)
     assert _patch(client, admin_token, c["id"], status="cab_review").status_code == 200
-    assert sorted(a.approver_user_id for a in db.query(ChangeApproval).all()) == ["dev-test-id", "pm-test-id"]
+    assert sorted(a.votante_id for a in db.query(VotoDeComite).filter(VotoDeComite.comite == "itil").all()) == [
+        "dev-test-id", "pm-test-id"]
     wf = client.post(f"{BASE}/changes/{c['id']}/cab/vote", headers=auth(pm_token), json={"approve": True}).json()
     assert wf["data"]["workflow"]["status"] == "requester", "1 de 2 no llega a la mayoria (2)"
     client.post(f"{BASE}/changes/{c['id']}/cab/vote", headers=auth(dev_token), json={"approve": True})
@@ -79,11 +80,11 @@ def test_un_voto_en_contra_que_hace_imposible_el_quorum_rechaza(client, admin_to
 
 
 def test_en_emergencia_solo_votan_los_responsables(client, admin_token, cab, db):
-    from app.models.service_desk import ChangeApproval
+    from app.models.cab import VotoDeComite  # D-18: tabla común de los dos CAB
 
     c = _cambio(client, admin_token, change_type="emergency")
     _patch(client, admin_token, c["id"], status="cab_review")
-    assert [a.approver_user_id for a in db.query(ChangeApproval).all()] == ["pm-test-id"]
+    assert [a.votante_id for a in db.query(VotoDeComite).filter(VotoDeComite.comite == "itil").all()] == ["pm-test-id"]
 
 
 def test_un_estandar_de_bajo_riesgo_se_aprueba_solo_sin_inventar_usuario(client, admin_token, db, monkeypatch):

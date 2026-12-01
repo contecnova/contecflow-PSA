@@ -83,8 +83,15 @@ async def _github(request: Request, evento: str, firma: str, db: Session, slug: 
     except Exception:
         _logger.warning("GitHub webhook rejected: invalid JSON payload event=%s", evento, exc_info=True)
         raise error_http(400, "json_no_valido", detail="Invalid JSON payload")
+    # D-17: la llamada se anota en el sitio común (recepción + auditoría); un reenvío de GitHub con el
+    # mismo X-GitHub-Delivery ya procesado no se procesa otra vez.
+    from app.services.webhooks_entrantes import procesar_de_proveedor
     try:
-        await run_db(process_github_webhook, db, evento, payload, org)
+        await run_db(lambda: procesar_de_proveedor(
+            db, proveedor="github", organization_id=org, evento=evento,
+            id_externo=request.headers.get("X-GitHub-Delivery"), cuerpo=body, cabeceras=request.headers,
+            ip=request.client.host if request.client else None,
+            funcion=lambda: process_github_webhook(db, evento, payload, org)))
     except Exception:
         _logger.exception("GitHub webhook processing failed event=%s", evento)
         raise error_http(500, "webhook_error_procesando", detail="Error procesando webhook GitHub", servicio="GitHub")  # GitHub reintenta
@@ -105,8 +112,13 @@ async def _gitlab(request: Request, token: str, db: Session, slug: Optional[str]
     except Exception:
         _logger.warning("GitLab webhook rejected: invalid JSON payload", exc_info=True)
         raise error_http(400, "json_no_valido", detail="Invalid JSON payload")
+    from app.services.webhooks_entrantes import procesar_de_proveedor
     try:
-        await run_db(process_gitlab_webhook, db, payload.get("object_kind", ""), payload, org)
+        await run_db(lambda: procesar_de_proveedor(
+            db, proveedor="gitlab", organization_id=org, evento=payload.get("object_kind", ""),
+            id_externo=request.headers.get("X-Gitlab-Event-UUID"), cuerpo=payload, cabeceras=request.headers,
+            ip=request.client.host if request.client else None,
+            funcion=lambda: process_gitlab_webhook(db, payload.get("object_kind", ""), payload, org)))
     except Exception:
         _logger.exception("GitLab webhook processing failed kind=%s", payload.get("object_kind"))
         raise error_http(500, "webhook_error_procesando", detail="Error procesando webhook GitLab", servicio="GitLab")
@@ -160,6 +172,8 @@ class PROut(BaseModel):
     target_branch: Optional[str]
     status: str
     task_id: Optional[str]
+    # Sin ids a la vista (30-11-2026): el código de la tarea vinculada (TSK-00042).
+    task_code: Optional[str] = None
     project_id: Optional[str]
     merged_at: Optional[datetime]
     created_at: datetime
@@ -177,11 +191,23 @@ class DeployOut(BaseModel):
     status: str
     sha: Optional[str]
     task_id: Optional[str]
+    task_code: Optional[str] = None
     deployed_at: Optional[datetime]
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+
+def _con_codigo_de_tarea(db: Session, usuario: User, items: list) -> list:
+    """Sin ids a la vista (30-11-2026): cada fila con el código de su tarea (atributo no mapeado)."""
+    from app.models.task import Task
+    ids = {getattr(i, "task_id", None) for i in items} - {None}
+    codigos = dict(db.query(Task.id, Task.code).filter(
+        Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()) if ids else {}
+    for i in items:
+        i.task_code = codigos.get(getattr(i, "task_id", None))
+    return items
 
 
 @router.get("/pull-requests", response_model=APIListResponse[PROut], summary="Listar Pull Requests")
@@ -197,7 +223,7 @@ def list_prs(
     current_user: User        = Depends(get_current_user),
 ):
     items = list_pull_requests(db, current_user, task_id=task_id, project_id=project_id, status=status, provider=provider, limit=limit)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.ok(items=_con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 
 @router.get("/pull-requests/{pr_id}", response_model=APIResponse[PROut], summary="Detalle de PR")
@@ -224,7 +250,7 @@ def list_deployments(
     current_user: User        = Depends(get_current_user),
 ):
     items = svc_list_deployments(db, current_user, task_id=task_id, project_id=project_id, status=status, limit=limit)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
+    return APIListResponse.ok(items=_con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 
 @router.post("/tasks/{task_id}/branch", summary="Sugerir nombre de rama para una tarea")

@@ -2,38 +2,46 @@
  * Cerrar una asignación (fase 1): liberar (sin más) o revocar (con motivo
  * obligatorio), y devolver un equipo con su acta de devolución (checklist,
  * estado físico y, si hace falta, a reparación).
+ *
+ * Cierre de Auditorías F7 (01-12-2026, docs/AUDITORIAS.md §16.8): el checklist se rellena con el ejecutor común
+ * (definición del catálogo de formularios) y se envía con la forma de siempre (`[{item, ok, note}]`).
  */
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Modal, PieDeModal, GrupoDeOpciones, Select, Checkbox, Textarea, Input } from '../ui'
-import { useAppT } from '../../i18n/AppLangContext'
+import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { almApi } from '../../services/api/alm'
-import type { Asignacion, Condicion, FilaDeChecklist } from '../../services/api/alm'
-import { EditorDeChecklist, errorAlm } from './almFases'
+import type { Asignacion, Condicion } from '../../services/api/alm'
+import type { Respuestas } from '../../lib/formularios/evaluar'
+import { checklistDeActa } from '../../lib/formularios/modulos'
+import { ChecklistDeActa, errorAlm, useFormularioDeActa } from './almFases'
 
 const CLAVES_A_REFRESCAR = ['alm-licenses', 'alm-license', 'alm-assets', 'alm-asset', 'alm-assignments', 'alm-history',
   'alm-dashboard', 'alm-acts']
 
 export default function CerrarAsignacionModal({ asignacion, onClose }: { asignacion: Asignacion; onClose: () => void }) {
   const t = useAppT()
+  const { lang } = useAppLang()
   const id = useId()
   const toast = useToast()
   const qc = useQueryClient()
   const esActivo = asignacion.resource_type === 'asset' && asignacion.status === 'active'
   const [tipo, setTipo] = useState<'return' | 'released' | 'revoked'>(esActivo ? 'return' : 'released')
   const [motivo, setMotivo] = useState('')
-  const [checklist, setChecklist] = useState<FilaDeChecklist[]>([])
+  const [respuestasActa, setRespuestasActa] = useState<Respuestas>({})
   const [condicion, setCondicion] = useState<Condicion | ''>('')
   const [observaciones, setObservaciones] = useState('')
   const [aReparar, setAReparar] = useState(false)
   const [error, setError] = useState('')
   const cfg = useQuery({ queryKey: ['alm-config'], queryFn: almApi.config, staleTime: 5 * 60_000, enabled: esActivo })
-  useEffect(() => { if (cfg.data) setChecklist(cfg.data.checklist.map(item => ({ item, ok: false, note: '' }))) }, [cfg.data])
+  const actasActivas = esActivo && !!cfg.data?.acts_enabled
+  const acta = useFormularioDeActa(t, lang, actasActivas)
 
   const { mutate, isPending } = useMutation({
     mutationFn: () => tipo === 'return'
-      ? almApi.devolver(asignacion.id, { reason: motivo || undefined, checklist, condition: condicion || undefined,
+      ? almApi.devolver(asignacion.id, { reason: motivo || undefined,
+        checklist: actasActivas ? checklistDeActa(acta.definicion, respuestasActa) : undefined, condition: condicion || undefined,
         observations: observaciones || undefined, to_repair: aReparar })
       : almApi.cerrar(asignacion.id, tipo, motivo || undefined),
     onSuccess: () => {
@@ -67,7 +75,8 @@ export default function CerrarAsignacionModal({ asignacion, onClose }: { asignac
         {tipo === 'return' && !pendiente && (
           <div className="almf-bloque">
             <h4 className="almf-bloque__titulo">{t('alm.return_act')}</h4>
-            {cfg.data?.acts_enabled && <EditorDeChecklist t={t} filas={checklist} onChange={setChecklist} />}
+            {actasActivas && <ChecklistDeActa t={t} definicion={acta.definicion} respuestas={respuestasActa}
+              onChange={setRespuestasActa} idioma={lang} cargando={acta.cargando} />}
             <div className="almf-rejilla-2">
               <Select label={t('alm.assets_label_condition')} placeholder={false} id={`${id}-cond`} value={condicion} onChange={e => setCondicion(e.target.value as Condicion | '')}>
                   <option value="">{t('alm.condition_keep')}</option>

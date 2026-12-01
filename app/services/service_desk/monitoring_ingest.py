@@ -17,7 +17,6 @@ Credenciales > «Monitoring alerts».
 """
 from __future__ import annotations
 
-import hmac
 import json
 import logging
 from dataclasses import dataclass
@@ -32,6 +31,8 @@ from app.models.service_desk import ConfigurationItem, MonitoringAlert, Ticket, 
 from app.services import settings_service as _ss
 from app.services.service_desk.ticket_events import como_organizacion
 from app.core.codigos_de_error import error
+from app.services.webhooks_entrantes.firma import verificar_token
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ def organizacion_del_token(db: Session, token: Optional[str]) -> Optional[str]:
         # del entorno solo vale en la fila global (y esa exige una sola empresa).
         propio = bool(fila.value_encrypted or fila.value)
         valor = _resolve_value(fila, campo) if (propio or fila.organization_id is None) else None
-        if valor and hmac.compare_digest(str(valor), token):
+        if valor and verificar_token(str(valor), token):   # D-17: verificación común
             return _empresa_de_la_alerta(db, fila.organization_id)
     raise error(403, "token_no_valido", detail="Token de monitorización inválido")
 
@@ -167,7 +168,8 @@ def _al_recuperarse(db: Session, fila: MonitoringAlert, org_id: Optional[str]) -
     if ticket is None or getattr(ticket.status, "value", ticket.status) not in _ABIERTOS:
         return
     db.add(TicketComment(ticket_id=ticket.id, organization_id=ticket.organization_id, is_public=False,
-                         author_name="Monitorización", body=f"La alerta se ha recuperado ({fila.source})."))
+                         author_name=texto_para(db, "monitorizacion.autor", org_id=ticket.organization_id),
+                         body=texto_para(db, "monitorizacion.recuperada", org_id=ticket.organization_id, origen=fila.source)))
     if _ss.get_runtime_bool(db, "SD_EVENT_AUTO_RESOLVE", org_id) and not _tocada_por_alguien(db, ticket) \
             and ticket.approval_status != "pending":
         ticket.resolution = "Recuperado automáticamente: la alerta de monitorización volvió a la normalidad."

@@ -228,14 +228,19 @@ def test_el_webhook_sale_con_la_organizacion_del_evento(db, gente, monkeypatch):
 # ── El historial ─────────────────────────────────────────────────────────────
 
 def test_el_historial_guarda_el_valor_del_enum_y_no_su_nombre(db, gente):
-    from app.models.service_desk import TicketHistory, TicketStatus
+    # Migracion 256: el historial vive en la auditoria comun; el cambio de estado es la
+    # entrada de su evento de ticket (marcada con su campo), no una segunda fila.
+    from app.models.service_desk import TicketStatus
+    from app.services.service_desk.historial_del_ticket import entradas
     from app.services.sla_service import log_history
 
-    t = _ticket(db, number="INC-0110")
-    log_history(db, t.id, "status", TicketStatus.resolved, "in_progress")
+    t = _ticket(db, number="INC-0110", status="resolved")
+    log_history(db, t.id, "status", TicketStatus.resolved, TicketStatus.in_progress)
+    t.status = TicketStatus.in_progress
     db.commit()
-    h = db.query(TicketHistory).filter(TicketHistory.ticket_id == t.id).one()
-    assert (h.old_value, h.new_value) == ("resolved", "in_progress")
+    h = [e for e in entradas(db, t.id) if e.field_name == "status"]
+    assert len(h) == 1
+    assert (h[0].old_value, h[0].new_value) == ("resolved", "in_progress")
 
 
 # ── El calendario del SLA ────────────────────────────────────────────────────
@@ -317,7 +322,8 @@ def test_en_riesgo_se_mide_en_horas_de_calendario_y_no_de_reloj():
 # ── El escaneo y el escalado ─────────────────────────────────────────────────
 
 def test_el_escaneo_guarda_el_estado_y_avisa_una_vez_por_transicion(db, gente, correos):
-    from app.models.service_desk import SLAEvent
+    # Migracion 256: la linea del SLA se lee de la auditoria comun (el evento del ticket).
+    from app.services.service_desk.historial_del_ticket import lineas_del_sla
     from app.services.service_desk.sla_monitor_service import escanear
 
     ahora = datetime(2026, 3, 16, 12, 0, tzinfo=timezone.utc)
@@ -329,10 +335,10 @@ def test_el_escaneo_guarda_el_estado_y_avisa_una_vez_por_transicion(db, gente, c
     escanear(db, ahora=ahora)
     db.refresh(t)
     assert t.sla_resolution_status.value == "breached" and t.sla_resolution_breached
-    assert [e.event_type.value for e in db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id)] == ["breached"]
+    assert [e.event_type for e in lineas_del_sla(db, t.id)] == ["breached"]
 
     escanear(db, ahora=ahora + timedelta(minutes=5))
-    assert db.query(SLAEvent).filter(SLAEvent.ticket_id == t.id).count() == 1, "avisa cada pasada"
+    assert len(lineas_del_sla(db, t.id)) == 1, "avisa cada pasada"
 
     correos.clear()
     _procesar(db)
@@ -369,8 +375,11 @@ def test_la_regla_de_reapertura_salta(db, gente):
     db.add(EscalationRule(name="Reabierto sube", trigger=EscalationTrigger.reopened,
                           action=EscalationAction.elevate_priority, target_priority="p1_critical",
                           organization_id=ORG))
-    t = _ticket(db, number="INC-0122", status="in_progress")
+    # Migracion 256: la reapertura se lee del historial en la cadena comun (el cambio de
+    # estado de verdad, no una fila plantada).
+    t = _ticket(db, number="INC-0122", status="resolved")
     log_history(db, t.id, "status", "resolved", "in_progress")
+    t.status = "in_progress"
     t.sla_resolution_due = None
     db.commit()
     run_escalation_rules_engine(db)
@@ -406,6 +415,13 @@ def _flujo(db, disparador, condicion, estado):
     return bp
 
 
+def _ejecuciones_de_flujo(db, WorkflowRun) -> int:
+    """Ejecuciones del diseñador en los dos motores (FLUJOS_EN_BPM P4: las nuevas son instancias BPMN;
+    el motor viejo sigue de respaldo si el flujo no puede arrancar en BPMN)."""
+    from app.models.bpmn_process import BPMNInstance
+    return db.query(WorkflowRun).count() + db.query(BPMNInstance).filter(
+        BPMNInstance.origen_tipo == "disenador_sd").count()
+
 def test_un_flujo_con_disparador_arranca_y_mueve_el_ticket(db, gente):
     from app.models.workflow_designer import WorkflowRun
 
@@ -417,7 +433,7 @@ def test_un_flujo_con_disparador_arranca_y_mueve_el_ticket(db, gente):
     db.refresh(p3)
     assert p1.status.value == "in_progress" and p1.first_response_at is not None
     assert p3.status.value == "new", "la condicion no se cumplia"
-    assert db.query(WorkflowRun).count() == 1
+    assert _ejecuciones_de_flujo(db, WorkflowRun) == 1
 
 
 def test_un_flujo_que_cambia_el_estado_no_se_dispara_a_si_mismo(db, gente):
@@ -429,7 +445,7 @@ def test_un_flujo_que_cambia_el_estado_no_se_dispara_a_si_mismo(db, gente):
     db.commit()
     for _ in range(3):
         _procesar(db)
-    assert db.query(WorkflowRun).count() == 1
+    assert _ejecuciones_de_flujo(db, WorkflowRun) == 1
 
 
 # ── Calendarios de servicio ──────────────────────────────────────────────────

@@ -19,6 +19,7 @@ from app.services.audit import audit_log
 from sqlalchemy import func as _func
 from sqlalchemy.orm import joinedload
 from typing import TYPE_CHECKING
+from app.services.textos_de_salida import texto
 if TYPE_CHECKING:
     from app.models.enterprise import (
         Subcontractor,
@@ -163,7 +164,8 @@ def create_worker_with_user(sub, payload, current_user, db: Session) -> dict:
 
 # ── Subcontractors ────────────────────────────────────────────────────────────
 
-def list_subcontractors(is_active, db: Session) -> list:
+def list_subcontractors(is_active, db: Session, role: str | None = None) -> list:
+    """Terceros de la ficha única (D-19); `role` filtra por uno de `proveedores.tipos.ROLES`."""
     q = db.query(Subcontractor).options(
         joinedload(Subcontractor.rates),
         joinedload(Subcontractor.assignments),
@@ -171,13 +173,21 @@ def list_subcontractors(is_active, db: Session) -> list:
     )
     if is_active is not None:
         q = q.filter(Subcontractor.is_active == is_active)
+    if role:
+        from app.services.proveedores.terceros import filtro_de_rol, validar_roles
+        q = q.filter(filtro_de_rol(validar_roles([role])[0]))
     return [serialize_subcontractor(s) for s in q.order_by(Subcontractor.name).all()]
 
 
 def create_subcontractor(payload, current_user, db: Session) -> dict:
-    sub = Subcontractor(code=next_sub_code(db), **payload.model_dump())
+    from app.services.proveedores.terceros import validar_roles
+    datos = payload.model_dump()
+    # D-19: ficha única de tercero; sin roles, es una subcontrata (como siempre en esta pantalla).
+    datos["roles"] = validar_roles(datos.get("roles") or ["subcontrata"])
+    sub = Subcontractor(code=next_sub_code(db), **datos)
     db.add(sub)
-    audit_log(db, current_user, "CREATE", "subcontractors", sub.id, sub.name)
+    db.flush()
+    audit_log(db, current_user, "CREATE", "subcontractors", sub.id, sub.name, new_values={"roles": sub.roles})
     db.commit()
     db.refresh(sub)
     return serialize_subcontractor(sub)
@@ -187,7 +197,13 @@ def update_subcontractor(sub_id: str, payload, db: Session) -> dict:
     sub = db.query(Subcontractor).filter(Subcontractor.id == sub_id, Subcontractor.is_active == True).first()
     if not sub:
         raise ValueError("not_found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    cambios = payload.model_dump(exclude_unset=True)
+    if cambios.get("roles") is not None:
+        from app.services.proveedores.terceros import validar_roles
+        cambios["roles"] = validar_roles(cambios["roles"])
+    elif "roles" in cambios:
+        cambios.pop("roles")
+    for k, v in cambios.items():
         setattr(sub, k, v)
     db.commit()
     sub = db.query(Subcontractor).options(
@@ -207,21 +223,21 @@ def delete_subcontractor(sub_id: str, db: Session) -> dict:
         SubcontractorAssignment.subcontractor_id == sub_id
     ).scalar() or 0
     if assignment_count > 0:
-        dependencies.append(f"{assignment_count} asignaciones")
+        dependencies.append(texto("dependencia.asignaciones", n=assignment_count))
 
     worker_count = db.query(_func.count(SubcontractorWorker.id)).filter(
         SubcontractorWorker.subcontractor_id == sub_id,
         SubcontractorWorker.is_active == True,
     ).scalar() or 0
     if worker_count > 0:
-        dependencies.append(f"{worker_count} trabajadores activos")
+        dependencies.append(texto("dependencia.trabajadores", n=worker_count))
 
     timelog_count = db.query(_func.count(SubcontractorTimeLog.id)).filter(
         SubcontractorTimeLog.subcontractor_id == sub_id,
         SubcontractorTimeLog.is_active == True,
     ).scalar() or 0
     if timelog_count > 0:
-        dependencies.append(f"{timelog_count} partes de horas")
+        dependencies.append(texto("dependencia.partes", n=timelog_count))
 
     if dependencies:
         raise ValueError(f"has_dependencies:{', '.join(dependencies)}")
@@ -236,7 +252,7 @@ def delete_subcontractor(sub_id: str, db: Session) -> dict:
         SubcontractorWorker.is_active == True,
     ).update({"is_active": False}, synchronize_session=False)
     db.commit()
-    return {"ok": True, "message": "Subcontratista eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.subcontrata_eliminada")}
 
 
 def add_subcontractor_rate(sub_id: str, payload, db: Session) -> dict:
@@ -264,7 +280,7 @@ def delete_subcontractor_rate(sub_id: str, rate_id: str, db: Session) -> dict:
         raise ValueError("has_dependencies")
     rate.is_active = False
     db.commit()
-    return {"ok": True, "message": "Tarifa eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.tarifa_eliminada")}
 
 
 def get_subcontractor_assignments(sub_id: str, db: Session) -> list:
@@ -469,7 +485,7 @@ def delete_worker(worker_id: str, db: Session, current_user=None) -> dict:
         raise ValueError("not_found")
     ciclo.dar_de_baja(db, worker, current_user)
     db.commit()
-    return {"ok": True, "message": "Trabajador dado de baja correctamente"}
+    return {"ok": True, "message": texto("ok.trabajador_baja")}
 
 
 def _usuario_del_trabajador(worker_id: str, db: Session) -> str:
@@ -514,7 +530,7 @@ def remove_worker_skill(worker_id: str, skill_id: str, db: Session) -> dict:
         raise ValueError("not_found")
     db.delete(us)
     db.commit()
-    return {"ok": True, "message": "Skill eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.habilidad_eliminada")}
 
 
 # ── Subcontractor Time Logs ───────────────────────────────────────────────────
@@ -618,7 +634,7 @@ def delete_timelog(sub_id: str, log_id: str, db: Session) -> dict:
         raise ValueError("already_invoiced")
     log.is_active = False
     db.commit()
-    return {"ok": True, "message": "Parte de horas eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.parte_eliminado")}
 
 
 # ── Subcontractor Invoices ────────────────────────────────────────────────────

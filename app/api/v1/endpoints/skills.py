@@ -11,11 +11,17 @@ from app.services import skill_service
 from app.schemas.skills import SkillIn, UserSkillIn
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
-LEVEL_LABELS = {"basic": "Básico", "intermediate": "Intermedio", "advanced": "Avanzado", "expert": "Experto"}
-CAT_LABELS = {"technical": "Técnico", "language": "Idioma", "methodology": "Metodología", "tool": "Herramienta", "soft": "Habilidad blanda", "certification": "Certificación"}
+# 01-12-2026 (cierre del 12d): eran dos diccionarios en castellano fijo; el rótulo sale del catálogo
+# (`etiqueta.habilidad_*`) en el idioma de la petición al leerlo.
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+LEVEL_LABELS = Rotulos("etiqueta.habilidad_nivel", ("basic", "intermediate", "advanced", "expert"))
+CAT_LABELS = Rotulos("etiqueta.habilidad_categoria",
+                     ("technical", "language", "methodology", "tool", "soft", "certification"))
 
 
 # ── Skill catalog ─────────────────────────────────────────────────────────────
@@ -75,7 +81,7 @@ def delete_skill(
     if not s:
         raise error_http(404, "no_encontrado", detail="Skill no encontrado", que="habilidad")
     skill_service.deactivate_skill(db, s)
-    return APIResponse.ok(data={"ok": True, "message": "Skill eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.habilidad_eliminada")})
 
 
 # ── User skills ───────────────────────────────────────────────────────────────
@@ -116,7 +122,7 @@ def add_user_skill(
     if current_user.role not in [UserRole.admin, UserRole.hr] and current_user.id != user_id:
         raise error_http(403, "sin_permiso", detail="Solo puedes editar tus propios skills")
     us, updated = skill_service.upsert_user_skill(db, user_id, payload.model_dump(), current_user.id)
-    return APIResponse.ok(data={"id": us.id, "message": "Skill actualizado" if updated else "Skill añadido"})
+    return APIResponse.ok(data={"id": us.id, "message": texto("skill.actualizada") if updated else texto("skill.anadida")})
 
 
 @router.delete("/users/{user_id}/{skill_id}", summary="Eliminar skill de usuario")
@@ -140,7 +146,7 @@ def remove_user_skill(
     if not us or us.user_id != user_id:
         raise error_http(404, "no_encontrado_generico")
     skill_service.remove_user_skill(db, us)
-    return APIResponse.ok(data={"ok": True, "message": "Skill de usuario eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.habilidad_usuario_eliminada")})
 
 
 # ── Staffing search ───────────────────────────────────────────────────────────
@@ -202,16 +208,23 @@ def get_skill_history(
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):
+    # Migracion 256: el historial de niveles vive en la auditoria comun encadenada (misma forma).
+    from app.models.resources import Skill
+    from app.services import historiales as H
+    from app.services.textos_guardados import pintar
     entries = skill_service.get_skill_history(db, user_id, skill_id)
+    competencias = {s.id: s for s in db.query(Skill).filter(Skill.id.in_(list({e.skill_id for e in entries}) or [""]))}
+    personas = H.usuarios(db, (e.recorded_by for e in entries))
+    sistema = H.nombre_de_sistema()
     items = [
         {
             "id":          e.id,
             "skill_id":    e.skill_id,
-            "skill_name":  e.skill.name if e.skill else "—",
+            "skill_name":  competencias[e.skill_id].name if e.skill_id in competencias else "—",
             "old_level":   e.old_level,
             "new_level":   e.new_level,
-            "notes":       e.notes,
-            "recorded_by": e.recorder.full_name if e.recorder else "Sistema",
+            "notes":       pintar(e.notes_key, None, e.notes, None) if e.notes_key else e.notes,
+            "recorded_by": personas[e.recorded_by].full_name if e.recorded_by in personas else sistema,
             "recorded_at": str(e.recorded_at)[:19] if e.recorded_at else None,
         }
         for e in entries

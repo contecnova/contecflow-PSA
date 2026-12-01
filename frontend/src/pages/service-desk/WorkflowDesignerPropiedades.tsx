@@ -37,7 +37,7 @@ export function PropertiesPanel({ node, onChange, onDelete }: { node: NodoFlujo 
     <div className="ds-card ds-card--compacto wfd-props">
       <div className="u-row-between">
         <div className="wfd-bold wfd-c" style={colorVar(NODE_VISUAL[t]?.color ?? 'inherit')}>
-          {nombreDeNodo(t, traducir)} <span className="u-text3-xs">· {node.id.slice(0, 10)}</span>
+          {nombreDeNodo(t, traducir)}
         </div>
         <IconButton variante="caja" tono="peligro" ariaLabel={traducir('workflowdesigner.eliminar_nodo')} onClick={onDelete}>
           <Trash2 aria-hidden="true" />
@@ -79,7 +79,7 @@ export function PropertiesPanel({ node, onChange, onDelete }: { node: NodoFlujo 
         <FieldSelect label={traducir('workflowdesigner.canal')} value={config.channel || 'in_app'} onChange={v => setConfig('channel', v)} options={[
           { v: 'in_app', l: traducir('workflowdesigner.campana') }, { v: 'email', l: traducir('workflowdesigner.campana_correo') },
         ]} />
-        <FieldText label={traducir('workflowdesigner.titulo_campo')} value={config.title ?? config.template_id} onChange={v => setConfig('title', v)} placeholder={traducir('workflowdesigner.ph_titulo_aviso')} />
+        <FieldText label={traducir('workflowdesigner.titulo_campo')} value={config.title ?? ''} onChange={v => setConfig('title', v)} placeholder={traducir('workflowdesigner.ph_titulo_aviso')} />
         <FieldTextarea label={traducir('workflowdesigner.mensaje')} value={config.body} onChange={v => setConfig('body', v)} />
         <FieldText label={traducir('workflowdesigner.destinatarios')} value={config.recipients} onChange={v => setConfig('recipients', v)} placeholder="$assignee, $group" />
       </>}

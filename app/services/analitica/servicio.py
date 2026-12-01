@@ -14,6 +14,14 @@ ejemplos; ver «Contrato F2» al final):
 Respuesta común: `columnas`, `filas`, `truncado`, `motor` (motor, motivo, frescura,
 en_directo), `sql`, `metrica` (clave, versión, uniones), `alcance`, `recibo` (id, firmado),
 `pregunta_id`, `ms` y `avisos`.
+
+Salida legible (30-11-2026, §18.7): por defecto (`presentar=True`) la respuesta pasa por la capa
+única `salida/legible.presentar_respuesta`: `columnas` son las claves estables, `etiquetas` la
+cabecera de negocio en el idioma de quien pregunta (con su unidad), `unidades`, `totales`, y las
+filas sin ids (código · nombre o seudónimo, con el alcance y las columnas de quien pregunta) y con
+los códigos traducidos. `presentar=False` SOLO para quien sigue calculando con la clave (el flujo
+de preguntas, que presenta él mismo; «¿por qué ha cambiado?»; las series; las alertas; las
+herramientas agregadas de Nexus): nunca para lo que ve una persona.
 """
 from __future__ import annotations
 
@@ -61,10 +69,32 @@ def _respuesta(fila, recibo, seguro, res, decision, alcance, metrica, avisos) ->
     }
 
 
+def legible(db: Session, usuario, org: str, idioma: str, respuesta: dict, *, metrica=None, esquema=None,
+            contexto=None, lim=None, base: Optional[str] = None) -> dict:
+    """La respuesta por la capa legible única (§18.7), con el alcance y las columnas de `usuario`. Nunca lanza."""
+    from app.services.analitica.salida import legible as capa
+    try:
+        from app.services.analitica.catalogo.repositorio import esquema_de
+        from app.services.analitica.gobierno.alcance import alcance_de, capacidades
+        from app.services.analitica.sql.politica import contexto_de
+        esquema = esquema if esquema is not None else esquema_de(db, org)
+        lim = lim if lim is not None else limites(db, org)
+        if contexto is None:
+            caps = capacidades(db, usuario)
+            contexto = contexto_de(esquema, org, caps, alcance_de(db, usuario, caps), lim.filas_max)
+        cat = capa.catalogo(db, org, idioma, esquema, [metrica] if metrica is not None else [])
+        lector = capa.Lector(org=org, politica=contexto, limites=lim)
+    except Exception:  # noqa: BLE001  sin catálogo ni política: se esconde lo técnico y se seudonimiza
+        logger.warning("analitica: salida legible sin catálogo", exc_info=True)
+        cat, lector = capa.Catalogo(idioma=idioma), None
+    return capa.presentar_respuesta(db, lector, cat, respuesta,
+                                    base=base or getattr(metrica, "entidad_base", None))
+
+
 def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *, org_id: Optional[str] = None,
                       canal: str = "api", preferencia: str = "auto", frescura_max_min: Optional[int] = None,
                       pregunta: Optional[str] = None, idioma: str = "es",
-                      conversacion_id: Optional[str] = None) -> dict:
+                      conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
     from app.services.analitica.catalogo.repositorio import esquema_de
     from app.services.analitica.gobierno.alcance import alcance_de, capacidades
     from app.services.analitica.gobierno.auditoria import registrar
@@ -107,7 +137,8 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                                  estado="ok" if filas else "vacio", ms=res.ms, idioma=idioma,
                                  conversacion_id=conversacion_id)
         db.commit()
-        return _respuesta(fila, recibo, None, res, decision, alcance.como_dict(), {**meta, **extra}, avisos)
+        r = _respuesta(fila, recibo, None, res, decision, alcance.como_dict(), {**meta, **extra}, avisos)
+        return legible(db, usuario, org, idioma, r, metrica=m, lim=lim) if presentar else r
 
     esquema = esquema_de(db, org)
     contexto = contexto_de(esquema, org, caps, alcance, lim.filas_max)
@@ -137,12 +168,13 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                              estado="ok" if res.filas else "vacio", ms=int((time.monotonic() - inicio) * 1000),
                              idioma=idioma, conversacion_id=conversacion_id)
     db.commit()
-    return _respuesta(fila, recibo, seguro, res, decision, alcance.como_dict(), meta, avisos)
+    r = _respuesta(fila, recibo, seguro, res, decision, alcance.como_dict(), meta, avisos)
+    return legible(db, usuario, org, idioma, r, metrica=m, esquema=esquema, contexto=contexto, lim=lim)         if presentar else r
 
 
 def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None, canal: str = "api",
                  pregunta: Optional[str] = None, preferencia: str = "auto", frescura_max_min: Optional[int] = None,
-                 idioma: str = "es", conversacion_id: Optional[str] = None) -> dict:
+                 idioma: str = "es", conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
     """SQL libre (D3): solo si la empresa lo permite; SIEMPRE por la política (lectura en dialecto PostgreSQL)."""
     from app.core.codigos_de_error import error
     from app.services.analitica.catalogo.repositorio import esquema_de
@@ -182,7 +214,8 @@ def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None
                              ms=int((time.monotonic() - inicio) * 1000), idioma=idioma,
                              conversacion_id=conversacion_id)
     db.commit()
-    return _respuesta(fila, recibo, seguro, res, decision, alcance.como_dict(), None, [])
+    r = _respuesta(fila, recibo, seguro, res, decision, alcance.como_dict(), None, [])
+    return legible(db, usuario, org, idioma, r, esquema=esquema, contexto=contexto, lim=lim) if presentar else r
 
 
 def estado_almacen(db: Session, usuario, org_id: Optional[str] = None) -> dict:
@@ -329,7 +362,7 @@ def _serie_de_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
         ventana = consulta.time or TimeWindow()
         consulta = consulta.model_copy(update={"time": ventana.model_copy(update={"granularity": "month"})})
     r = consultar_metrica(db, usuario, clave, consulta.model_copy(update={"dimensions": [], "limit": 0}),
-                          org_id=org_id, canal=canal, idioma=idioma, pregunta=pregunta)
+                          org_id=org_id, canal=canal, idioma=idioma, pregunta=pregunta, presentar=False)
     filas = sorted((f for f in r["filas"] if f), key=lambda f: str(f[0]))
     return r, [str(f[0]) for f in filas], [float(f[-1] or 0) for f in filas]
 

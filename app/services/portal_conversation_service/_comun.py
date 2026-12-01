@@ -95,7 +95,8 @@ def _base_conversation_query(db: Session):
         joinedload(PortalConversation.messages).joinedload(PortalConversationMessage.sender_user),
         joinedload(PortalConversation.messages).joinedload(PortalConversationMessage.sender_client),
         # 24-11-2026 (chat del portal completo): adjuntos, reacciones y el mensaje citado.
-        joinedload(PortalConversation.messages).selectinload(PortalConversationMessage.attachments),
+        # D-27 (migración 257): los adjuntos son documentos del gestor del módulo `chat_portal`.
+        joinedload(PortalConversation.messages).selectinload(PortalConversationMessage.documentos_adjuntos),
         joinedload(PortalConversation.messages).selectinload(PortalConversationMessage.reactions),
     )
 

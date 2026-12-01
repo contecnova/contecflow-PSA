@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 from app.models.resources import ChangeRequest
-from app.models.cab import CABVote, ChangeRequestWindow
+from app.models.cab import ChangeRequestWindow, VotoDeComite
 from app.models.cab import MaintenanceWindow
 from app.services.audit import audit_log
 from collections import defaultdict
@@ -17,6 +17,18 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 
 # ─── CAB Vote helpers ─────────────────────────────────────────────────────────
+#
+# D-18 / FLUJOS_EN_BPM P3 (30-11-2026): los votos van en la tabla común de los dos comités
+# (`votos_de_comite`, `comite = "proyecto"`) y las cuentas, la mayoría y la segregación de
+# funciones son las comunes (`flujos_comunes.aprobaciones`). La API sigue hablando de
+# approve / reject / abstain.
+
+_A_API = {"approved": "approve", "rejected": "reject", "abstained": "abstain"}
+
+
+def _votos_de(db: Session, cr_ids: list) -> list:
+    return db.query(VotoDeComite).filter(VotoDeComite.comite == "proyecto",
+                                         VotoDeComite.change_request_id.in_(cr_ids)).all()
 
 def get_cab_pending_changes(db: Session, current_user_id: str) -> list:
     crs = db.query(ChangeRequest).options(
@@ -28,7 +40,7 @@ def get_cab_pending_changes(db: Session, current_user_id: str) -> list:
 
     cr_ids = [cr.id for cr in crs]
     if cr_ids:
-        all_votes = db.query(CABVote).filter(CABVote.change_request_id.in_(cr_ids)).all()
+        all_votes = _votos_de(db, cr_ids)
         all_windows = db.query(ChangeRequestWindow).filter(
             ChangeRequestWindow.change_request_id.in_(cr_ids)
         ).all()
@@ -45,10 +57,10 @@ def get_cab_pending_changes(db: Session, current_user_id: str) -> list:
     result = []
     for cr in crs:
         votes = votes_by_cr[cr.id]
-        approvals = sum(1 for v in votes if v.vote == "approve")
-        rejections = sum(1 for v in votes if v.vote == "reject")
+        approvals = sum(1 for v in votes if v.decision == "approved")
+        rejections = sum(1 for v in votes if v.decision == "rejected")
         windows = windows_by_cr[cr.id]
-        my_vote = next((v.vote for v in votes if v.voter_id == current_user_id), None)
+        my_vote = next((_A_API.get(v.decision) for v in votes if v.votante_id == current_user_id), None)
         result.append({
             "id": cr.id, "code": cr.code, "title": cr.title,
             "status": cr.status,
@@ -76,19 +88,30 @@ def cast_cab_vote(cr_id: str, vote: str, comment: Optional[str], current_user, d
     if vote not in ["approve", "reject", "abstain"]:
         raise ErrorConCodigo("cab_voto_no_valido", detail="Voto debe ser: approve, reject o abstain")
 
-    existing = db.query(CABVote).filter(
-        CABVote.change_request_id == cr_id,
-        CABVote.voter_id == current_user.id,
+    # D-18: quien pidió el cambio no lo vota (antes el CAB de proyecto no lo comprobaba;
+    # el ITIL sí). 403 y la infracción en el registro SoD, como en todos los flujos.
+    from app.services.flujos_comunes import aprobaciones as A
+    A.exigir_segregacion(db, cr.requested_by, current_user, "change_request", cr.id)
+
+    existing = db.query(VotoDeComite).filter(
+        VotoDeComite.comite == A.COMITE_PROYECTO,
+        VotoDeComite.change_request_id == cr_id,
+        VotoDeComite.votante_id == current_user.id,
     ).first()
+    momento = datetime.now(timezone.utc)
     if existing:
-        existing.vote = vote
-        existing.comment = comment
+        existing.decision = A.normalizar(vote)
+        existing.nota = comment
+        existing.decidido_en = momento
     else:
-        db.add(CABVote(
+        db.add(VotoDeComite(
+            organization_id=cr.organization_id,
+            comite=A.COMITE_PROYECTO,
             change_request_id=cr_id,
-            voter_id=current_user.id,
-            vote=vote,
-            comment=comment,
+            votante_id=current_user.id,
+            decision=A.normalizar(vote),
+            nota=comment,
+            decidido_en=momento,
         ))
 
     if cr.status == "submitted":
@@ -98,10 +121,8 @@ def cast_cab_vote(cr_id: str, vote: str, comment: Optional[str], current_user, d
               new_values={"vote": vote})
     db.commit()
 
-    votes = db.query(CABVote).filter(CABVote.change_request_id == cr_id).all()
-    approvals = sum(1 for v in votes if v.vote == "approve")
-    rejections = sum(1 for v in votes if v.vote == "reject")
-    return {"ok": True, "vote": vote, "approvals": approvals, "rejections": rejections}
+    cuenta = A.recuento((v.decision for v in _votos_de(db, [cr_id])), necesarias=1)
+    return {"ok": True, "vote": vote, "approvals": cuenta.a_favor, "rejections": cuenta.en_contra}
 
 
 def close_cab_vote(cr_id: str, decision: str, reason: Optional[str], current_user, db: Session) -> dict:
@@ -115,9 +136,10 @@ def close_cab_vote(cr_id: str, decision: str, reason: Optional[str], current_use
     estado = str(getattr(cr.status, "value", cr.status))
     if estado not in ("submitted", "under_review"):
         raise ErrorConCodigo("cab_votacion_no_abierta", detail=f"Sólo se cierra una votación abierta; esta CR está «{estado}»", estado=estado)
-    votos = [v.vote for v in db.query(CABVote).filter(CABVote.change_request_id == cr_id).all()]
-    a_favor, en_contra = votos.count("approve"), votos.count("reject")
-    mayoria = "approved" if a_favor > en_contra else "rejected" if en_contra > a_favor else None
+    from app.services.flujos_comunes import aprobaciones as A
+    cuenta = A.recuento((v.decision for v in _votos_de(db, [cr_id])), necesarias=1)
+    a_favor, en_contra = cuenta.a_favor, cuenta.en_contra
+    mayoria = A.mayoria(a_favor, en_contra)
     if decision != mayoria and not (reason or "").strip():
         raise ErrorConCodigo("cab_decision_contra_votacion", a_favor=a_favor, en_contra=en_contra)
     cr.status = decision

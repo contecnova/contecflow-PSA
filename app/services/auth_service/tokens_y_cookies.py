@@ -117,13 +117,11 @@ def issue_password_reset_token(user: User) -> str:
 
 
 def send_password_reset_email(recipient: str, reset_link: str, db: Optional[Session] = None, org_id: Optional[str] = None) -> None:
-    subject = f"{NOMBRE_COMPLETO_DEL_PRODUCTO} - Restablecer contraseña"
-    body = (
-        f"Has solicitado restablecer tu contraseña de {NOMBRE_COMPLETO_DEL_PRODUCTO}.\n\n"
-        f"Enlace de restablecimiento (válido {PASSWORD_RESET_TTL_SECONDS // 60} minutos):\n"
-        f"{reset_link}\n\n"
-        "Si no solicitaste este cambio, ignora este correo."
-    )
+    # 30-11-2026: en el idioma de la petición (`X-Idioma` de la pantalla desde la que se pide).
+    from app.services.textos_de_salida import texto
+    subject = texto("correo.restablecer.asunto", producto=NOMBRE_COMPLETO_DEL_PRODUCTO)
+    body = texto("correo.restablecer.cuerpo", producto=NOMBRE_COMPLETO_DEL_PRODUCTO,
+                 minutos=PASSWORD_RESET_TTL_SECONDS // 60, enlace=reset_link)
 
     from app.services.notification_service import ServidorSmtp, construir_mensaje, entregar
     servidor = (ServidorSmtp.de_organizacion(db, org_id) if db is not None

@@ -33,6 +33,7 @@ from app.services.user_service import (
     delete_user_record,
 )
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -248,7 +249,7 @@ def deactivate_user(
     _ensure_same_org_user_access(user, _)
     enforce_abac(db, _, "user", user_id, action="delete")
     baja = deactivate_user_record(user, db, _, confirmar_equipos=confirmar_equipos)
-    return APIResponse.ok(data={"message": f"Usuario {user.username} desactivado", "alm_baja": baja})
+    return APIResponse.ok(data={"message": texto("usuario.desactivado", nombre=user.username), "alm_baja": baja})
 
 
 @router.post("/{user_id}/reactivate", summary="Reactivar un usuario desactivado")
@@ -265,7 +266,7 @@ def reactivate_user(
     _ensure_same_org_user_access(user, current_user)
     enforce_abac(db, current_user, "user", user_id, action="update")
     reactivate_user_record(user, db, current_user)
-    return APIResponse.ok(data={"message": f"Usuario {user.username} reactivado"})
+    return APIResponse.ok(data={"message": texto("usuario.reactivado", nombre=user.username)})
 
 
 @router.delete("/{user_id}/permanent", summary="Eliminar usuario permanentemente")
@@ -285,9 +286,9 @@ def delete_user_permanent(
     # Migración 196 (GRC): con historial protegido se anonimiza en vez de borrar.
     resultado = delete_user_record(user, db, current_user)
     if resultado["modo"] == "anonimizado":
-        return APIResponse.ok(data={"message": f"Usuario {nombre} anonimizado (tiene historial que se conserva)",
+        return APIResponse.ok(data={"message": texto("usuario.anonimizado", nombre=nombre),
                                     **resultado})
-    return APIResponse.ok(data={"message": f"Usuario {nombre} eliminado permanentemente", **resultado})
+    return APIResponse.ok(data={"message": texto("usuario.eliminado", nombre=nombre), **resultado})
 
 
 @router.get("/{user_id}/productivity", summary="Estadísticas de productividad de un recurso")

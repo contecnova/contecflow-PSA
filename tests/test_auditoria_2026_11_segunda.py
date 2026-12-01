@@ -49,10 +49,11 @@ def test_4_webhooks_sin_organizacion_no_se_entregan(db):
 
 
 def test_5_valor_global_del_catalogo_no_se_edita_desde_una_empresa(client, pm_token, db):
-    from app.models.settings import CustomTaskStatus
+    from app.models.custom_fields import WorkflowState
     # Valor de catalogo GLOBAL (organization_id NULL) sembrado aqui: la base de
-    # test no trae ninguno y sin el la prueba no comprobaba nada.
-    db.add(CustomTaskStatus(organization_id=None, value="global_test", label="Global", color="#123456"))
+    # test no trae ninguno y sin el la prueba no comprobaba nada. D-29: el catalogo
+    # de estados de tarea son las filas de `WorkflowState` sin proyecto.
+    db.add(WorkflowState(organization_id=None, project_id=None, value="global_test", label="Global", color="#123456"))
     db.commit()
     filas = client.get("/api/v1/settings/task-statuses", headers=auth(pm_token)).json()
     filas = (filas.get("items") or filas.get("data") or []) if isinstance(filas, dict) else filas

@@ -11,7 +11,12 @@ convierte en XML BPMN que el BPM guarda como versión del proceso y que el visor
   depende del idioma y cada persona ve el diagrama en el suyo. Los nombres que escribió alguien
   (un paso, un estado, una regla) van tal cual.
 - El proceso es `isExecutable="false"`: documenta un flujo que ejecuta su propio motor; el BPM no
-  lo arranca (docs/BPM.md §12.5).
+  lo arranca (docs/BPM.md §12.5). **Salvo** los flujos de automatización y el diseñador del Service
+  Desk (FLUJOS_EN_BPM P4, 30-11-2026): su grafo ya es la traducción ejecutable
+  (`flujos_comunes/traduccion.py`) y `a_bpmn(..., ejecutable=True)` escribe además las extensiones
+  (`contecflow:action`…), las condiciones de los flujos, la salida por defecto, los eventos de borde
+  y los errores. Los campos de ejecución de `Nodo`/`Arista` solo entran en la huella cuando existen,
+  así que la huella de los demás tipos no cambia.
 - Colocación por capas (el camino más largo desde el inicio, sin contar las vueltas atrás); las
   vueltas atrás se dibujan por debajo. Determinista: el mismo grafo da el mismo XML.
 """
@@ -37,7 +42,12 @@ ELEMENTOS: dict[str, tuple[str, int, int]] = {
     "decision": ("exclusiveGateway", 50, 50),
     "paralelo": ("parallelGateway", 50, 50),
     "espera": ("intermediateCatchEvent", 36, 36),
+    # P4 (ejecutable): evento de borde de error pegado a una tarea automática.
+    "borde": ("boundaryEvent", 36, 36),
 }
+
+#: Espacio de nombres de las extensiones del motor (`bpmn_engine.CONTECFLOW_NS`).
+_NS_CONTECFLOW = "http://contecflow.io/schema/bpmn/1.0"
 TIPOS_DE_NODO = frozenset(ELEMENTOS)
 
 _COLUMNA = 190      # separación horizontal entre capas
@@ -66,6 +76,12 @@ class Nodo:
     id: str
     tipo: str
     nombre: str = ""
+    # P4 (solo grafos ejecutables): id del elemento en el XML, extensiones `contecflow:*`,
+    # atributos BPMN (`attachedToRef`…) y cuerpo XML (temporizador, definición de error).
+    xml_id: str = ""
+    ext: dict = field(default_factory=dict)
+    attrs: dict = field(default_factory=dict)
+    cuerpo: str = ""
 
 
 @dataclass
@@ -73,6 +89,10 @@ class Arista:
     origen: str
     destino: str
     nombre: str = ""
+    # P4: id del flujo en el XML, condición (`variable op valor`) y salida por defecto.
+    xml_id: str = ""
+    condicion: str = ""
+    por_defecto: bool = False
 
 
 @dataclass
@@ -80,21 +100,35 @@ class Grafo:
     nodos: list[Nodo] = field(default_factory=list)
     aristas: list[Arista] = field(default_factory=list)
 
-    def nodo(self, id_: str, tipo: str, nombre: str = "") -> str:
+    def nodo(self, id_: str, tipo: str, nombre: str = "", **ejecucion) -> str:
         if tipo not in TIPOS_DE_NODO:
             raise ValueError(f"tipo de nodo desconocido: {tipo}")
         if not any(n.id == id_ for n in self.nodos):
-            self.nodos.append(Nodo(id_, tipo, nombre))
+            self.nodos.append(Nodo(id_, tipo, nombre, **ejecucion))
         return id_
 
-    def arista(self, origen: str, destino: str, nombre: str = "") -> None:
+    def arista(self, origen: str, destino: str, nombre: str = "", **ejecucion) -> None:
         if origen and destino:
-            self.aristas.append(Arista(origen, destino, nombre))
+            self.aristas.append(Arista(origen, destino, nombre, **ejecucion))
 
     def normalizado(self) -> dict:
-        """Lo que cuenta para la huella (orden incluido: el adaptador lo da determinista)."""
-        return {"nodos": [[n.id, n.tipo, n.nombre] for n in self.nodos],
-                "aristas": [[a.origen, a.destino, a.nombre] for a in self.aristas]}
+        """Lo que cuenta para la huella (orden incluido: el adaptador lo da determinista).
+
+        Los campos de ejecución (P4) se añaden solo si tienen valor: un grafo de documentación da
+        exactamente la misma huella que antes."""
+        def _n(n: Nodo) -> list:
+            base = [n.id, n.tipo, n.nombre]
+            extra = {k: v for k, v in (("xml_id", n.xml_id), ("ext", n.ext), ("attrs", n.attrs),
+                                       ("cuerpo", n.cuerpo)) if v}
+            return base + [extra] if extra else base
+
+        def _a(a: Arista) -> list:
+            base = [a.origen, a.destino, a.nombre]
+            extra = {k: v for k, v in (("xml_id", a.xml_id), ("condicion", a.condicion),
+                                       ("por_defecto", a.por_defecto)) if v}
+            return base + [extra] if extra else base
+
+        return {"nodos": [_n(n) for n in self.nodos], "aristas": [_a(a) for a in self.aristas]}
 
 
 def _id_xml(bruto: str, usados: set) -> str:
@@ -177,17 +211,35 @@ def _capas(g: Grafo) -> tuple[dict[str, int], set[int]]:
     return capa, atras
 
 
-def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo) -> str:
-    """XML BPMN 2.0 (proceso + BPMNDI) del grafo. `clave_proceso` da los ids del proceso."""
+def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = False,
+           errores: dict | None = None) -> str:
+    """XML BPMN 2.0 (proceso + BPMNDI) del grafo. `clave_proceso` da los ids del proceso.
+
+    `ejecutable` (P4): `isExecutable="true"`, extensiones `contecflow:*` de cada nodo, condición de
+    cada flujo, salida por defecto de las compuertas y eventos de borde. `errores`: {id: errorCode}
+    de los `bpmn:error` que usan los fines y bordes de error."""
     g = _completar(grafo)
     usados: set = set()
-    xid = {n.id: _id_xml(n.id, usados) for n in g.nodos}
+    xid: dict[str, str] = {}
+    for n in g.nodos:
+        if n.xml_id and n.xml_id not in usados:
+            xid[n.id] = n.xml_id
+            usados.add(n.xml_id)
+    for n in g.nodos:
+        if n.id not in xid:
+            xid[n.id] = _id_xml(n.id, usados)
     capa, atras = _capas(g)
+    anfitrion = {n.id: n.attrs.get("attachedToRef") for n in g.nodos if n.tipo == "borde"}
+    for b, host in anfitrion.items():
+        if host in capa:
+            capa[b] = capa[host]
 
     # Posiciones: columna por capa, fila por orden de aparición dentro de la capa.
     filas: dict[int, int] = {}
     caja: dict[str, tuple[int, int, int, int]] = {}
     for n in g.nodos:
+        if n.tipo == "borde":
+            continue
         _el, ancho, alto = ELEMENTOS[n.tipo]
         c = capa[n.id]
         f = filas.get(c, 0)
@@ -195,22 +247,48 @@ def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo) -> str:
         cx = _X0 + c * _COLUMNA + 60
         cy = _Y0 + f * _FILA + 40
         caja[n.id] = (cx - ancho // 2, cy - alto // 2, ancho, alto)
+    for b, host in anfitrion.items():
+        hx, hy, hw, hh = caja.get(host, (_X0, _Y0, 120, 80))
+        caja[b] = (hx + hw - 28, hy + hh - 18, 36, 36)   # en el borde inferior de su tarea
     fondo = max((y + h for (_x, y, _w, h) in caja.values()), default=_Y0) + 50
 
-    flujos = [(f"F_{k + 1}", a) for k, a in enumerate(g.aristas)]
+    usados_f: set = set()
+    flujos = []
+    for k, a in enumerate(g.aristas):
+        fid = a.xml_id if a.xml_id and a.xml_id not in usados_f else f"F_{k + 1}"
+        usados_f.add(fid)
+        flujos.append((fid, a))
+    defecto = {a.origen: fid for fid, a in flujos if a.por_defecto}
     partes: list[str] = []
     for n in g.nodos:
         el = ELEMENTOS[n.tipo][0]
         entradas = "".join(f"<bpmn:incoming>{fid}</bpmn:incoming>" for fid, a in flujos if a.destino == n.id)
         salidas = "".join(f"<bpmn:outgoing>{fid}</bpmn:outgoing>" for fid, a in flujos if a.origen == n.id)
         cuerpo = entradas + salidas
-        if n.tipo == "espera":
+        if n.cuerpo:
+            cuerpo += n.cuerpo.replace("{id}", xid[n.id])
+        elif n.tipo == "espera":
             cuerpo += f'<bpmn:timerEventDefinition id="{xid[n.id]}_t" />'
-        partes.append(f'<bpmn:{el} id="{xid[n.id]}" name="{escape(n.nombre or "", _ATRIBUTO)}">{cuerpo}</bpmn:{el}>')
+        extra = ""
+        if ejecutable:
+            for k, v in n.attrs.items():
+                valor = xid.get(v, v) if k == "attachedToRef" else v
+                extra += f' {k}="{escape(str(valor), _ATRIBUTO)}"'
+            if n.id in defecto:
+                extra += f' default="{defecto[n.id]}"'
+            for k, v in n.ext.items():
+                extra += f' contecflow:{k}="{escape(str(v), _ATRIBUTO)}"'
+        partes.append(f'<bpmn:{el} id="{xid[n.id]}" name="{escape(n.nombre or "", _ATRIBUTO)}"{extra}>'
+                      f'{cuerpo}</bpmn:{el}>')
     for fid, a in flujos:
         nombre_attr = f' name="{escape(a.nombre, _ATRIBUTO)}"' if a.nombre else ""
-        partes.append(f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
-                      f'targetRef="{xid[a.destino]}" />')
+        if ejecutable and a.condicion:
+            partes.append(f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
+                          f'targetRef="{xid[a.destino]}"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">'
+                          f'{escape(a.condicion)}</bpmn:conditionExpression></bpmn:sequenceFlow>')
+        else:
+            partes.append(f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
+                          f'targetRef="{xid[a.destino]}" />')
 
     formas: list[str] = []
     for n in g.nodos:
@@ -234,14 +312,24 @@ def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo) -> str:
                       + "</bpmndi:BPMNEdge>")
 
     pid = "Process_" + re.sub(r"[^A-Za-z0-9_]", "_", clave_proceso)[:100]
+    espacios = ""
+    if ejecutable:
+        espacios = (f'xmlns:contecflow="{_NS_CONTECFLOW}" '
+                    'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ')
+    definiciones_de_error = "".join(
+        f'<bpmn:error id="{escape(eid, _ATRIBUTO)}" errorCode="{escape(codigo, _ATRIBUTO)}" />'
+        for eid, codigo in sorted((errores or {}).items()))
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" '
         'xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" '
         'xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" '
         'xmlns:di="http://www.omg.org/spec/DD/20100524/DI" '
+        f'{espacios}'
         f'id="Definitions_{pid}" targetNamespace="{BPMN_TARGET_NAMESPACE}">'
-        f'<bpmn:process id="{pid}" name="{escape(nombre or "", _ATRIBUTO)}" isExecutable="false">'
+        f'{definiciones_de_error}'
+        f'<bpmn:process id="{pid}" name="{escape(nombre or "", _ATRIBUTO)}" '
+        f'isExecutable="{"true" if ejecutable else "false"}">'
         + "".join(partes)
         + "</bpmn:process>"
         f'<bpmndi:BPMNDiagram id="BPMNDiagram_1"><bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="{pid}">'

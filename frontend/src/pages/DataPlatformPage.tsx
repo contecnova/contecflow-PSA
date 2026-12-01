@@ -189,7 +189,7 @@ export default function DataPlatformPage(): JSX.Element {
               </div>
               {lineageError && <EstadoDeError error={lineageErr} onReintentar={() => { void refetchPhase3Lineage() }} />}
               <Select suelto placeholder={false} aria-label={t('dataplatform.dataset')} value={datasetEfectivo} onChange={e => { setDatasetKey(e.target.value); setSnapshotDiff(null) }} className="dpl-input" disabled={conectores.length === 0}>
-                {conectores.map(c => <option key={c.connector_id} value={c.connector_id}>{c.nombre || c.connector_id}</option>)}
+                {conectores.map(c => <option key={c.connector_id} value={c.connector_id}>{c.nombre || t('legible.sin_nombre')}</option>)}
               </Select>
               {conectores.length === 0 && <EmptyState compacto icon={<Database />} title={t('dataplatform.sin_conectores')} />}
               <div className="u-wrap-8">

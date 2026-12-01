@@ -37,7 +37,9 @@ def hay_datos(db: Session, org: Optional[str], user_id: str) -> bool:
 
 
 def copia(db: Session, org: Optional[str], user_id: str) -> dict:
-    from app.models.cuaderno import NotebookAttachment, NotebookPage, NotebookSection, NotebookShare, NotebookTag
+    from app.models.cuaderno import NotebookPage, NotebookSection, NotebookShare
+    from app.services.cuaderno.adjuntos import de_la_pagina
+    from app.services import etiquetas as etiquetas_comunes
     from app.services.cuaderno import contenido
     salida = []
     total = 0
@@ -46,7 +48,7 @@ def copia(db: Session, org: Optional[str], user_id: str) -> dict:
         for s in db.query(NotebookSection).filter(NotebookSection.notebook_id == nb.id).order_by(NotebookSection.sort_order):
             paginas = []
             for p in db.query(NotebookPage).filter(NotebookPage.section_id == s.id).order_by(NotebookPage.sort_order):
-                adj = db.query(NotebookAttachment).filter(NotebookAttachment.page_id == p.id).all()
+                adj = de_la_pagina(db, p.id)      # D-27: documentos del módulo `cuaderno`
                 paginas.append({"title": p.title, "created_at": str(p.created_at)[:19] if p.created_at else None,
                                 "updated_at": str(p.updated_at)[:19] if p.updated_at else None,
                                 "in_trash": p.deleted_at is not None,
@@ -59,13 +61,15 @@ def copia(db: Session, org: Optional[str], user_id: str) -> dict:
                       for x in db.query(NotebookShare).filter(NotebookShare.notebook_id == nb.id)]
         salida.append({"title": nb.title, "in_trash": nb.deleted_at is not None,
                        "transferred_from": nb.transferred_from, "shared_with": compartido, "sections": secciones})
-    etiquetas = [{"key": t.key, "label": t.label} for t in db.query(NotebookTag).filter(NotebookTag.owner_id == user_id)]
+    # D-26: las propias son etiquetas comunes privadas (misma clave de la copia: `notebook_tags`).
+    etiquetas = [{"key": t.clave, "label": t.nombre} for t in etiquetas_comunes.privadas(db, user_id, "cuaderno")]
     return {"notebooks": salida, "notebook_pages_count": total, "notebook_tags": etiquetas}
 
 
 def suprimir(db: Session, org: Optional[str], user_id: str) -> dict:
     """Borra lo suyo del cuaderno. No confirma. Un bloqueo legal sobre un cuaderno lo impide (409)."""
-    from app.models.cuaderno import NotebookPage, NotebookShare, NotebookTag
+    from app.models.cuaderno import NotebookPage, NotebookShare
+    from app.services import etiquetas as etiquetas_comunes
     informe = {"notebooks": 0, "shares_removed": 0, "tags": 0}
     for nb in _cuadernos(db, org, user_id):
         db.delete(nb)
@@ -74,7 +78,8 @@ def suprimir(db: Session, org: Optional[str], user_id: str) -> dict:
     if org:
         q = q.filter(NotebookShare.organization_id == org)
     informe["shares_removed"] = q.delete(synchronize_session=False)
-    informe["tags"] = db.query(NotebookTag).filter(NotebookTag.owner_id == user_id).delete(synchronize_session=False)
+    # D-26: todas sus etiquetas privadas (hoy solo las del cuaderno).
+    informe["tags"] = etiquetas_comunes.borrar_privadas_de(db, user_id)
     # Lo que escribió en cuadernos ajenos (compartidos) es del cuaderno ajeno: se queda sin autor.
     for campo in ("created_by", "updated_by"):
         db.query(NotebookPage).filter(getattr(NotebookPage, campo) == user_id).update(
@@ -130,4 +135,5 @@ def acceso_excepcional(db: Session, actor, persona_id: str, datos: dict, ip: Opt
     audit_log(db, actor, "NOTEBOOK_EXCEPTIONAL_ACCESS", "notebook", persona.id, persona.full_name,
               new_values={"reason": motivo, "justification": justificacion[:1000], "format": formato,
                           "pages": len(paginas)}, ip_address=ip)
-    return contenido_, f"cuadernos_{persona.id[:8]}.{formato}", exportar.FORMATOS[formato]
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    return contenido_, nombre_de_fichero("cuadernos", persona.full_name, extension=formato), exportar.FORMATOS[formato]

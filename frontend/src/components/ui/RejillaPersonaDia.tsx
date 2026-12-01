@@ -292,6 +292,38 @@ export function columnasDeSemanas(lunes: string[], etiqueta?: (lunes: string, i:
   })
 }
 
+// ── Navegador de semana (30-11-2026, Auditorías F6: vista semanal del calendario) ─────
+
+/** El lunes (00:00, hora local) de la semana de `d`. */
+export function lunesDe(d: Date): Date {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7))
+  return x
+}
+
+/** Del lunes al domingo de la semana que empieza en `lunes`. */
+export function rangoDeLaSemana(lunes: Date): { desde: string; hasta: string } {
+  const fin = new Date(lunes); fin.setDate(fin.getDate() + 6)
+  return { desde: isoLocal(lunes), hasta: isoLocal(fin) }
+}
+
+/** Semana anterior / semana / siguiente / hoy: lo mismo que `NavegadorDeMes`, por semanas (`lunes`). */
+export function NavegadorDeSemana({ lunes, onCambiar }: { lunes: Date; onCambiar: (lunes: Date) => void }) {
+  const t = useTextoUi()
+  const mover = (n: number) => { const x = new Date(lunes); x.setDate(x.getDate() + 7 * n); onCambiar(x) }
+  const fin = new Date(lunes); fin.setDate(fin.getDate() + 6)
+  const corta = formateadorDeFecha({ day: 'numeric', month: 'short', year: 'numeric' })
+  const esEsta = isoLocal(lunesDe(new Date())) === isoLocal(lunes)
+  return (
+    <div className="rpd-nav" role="group" aria-label={t('uikit.semana')}>
+      <Button size="sm" variant="ghost" icon={<ChevronLeft size={14} />} title={t('uikit.semana_anterior')} aria-label={t('uikit.semana_anterior')} onClick={() => mover(-1)} />
+      <span className="rpd-nav-mes" aria-live="polite">{`${corta.format(lunes)} – ${corta.format(fin)}`}</span>
+      <Button size="sm" variant="ghost" icon={<ChevronRight size={14} />} title={t('uikit.semana_siguiente')} aria-label={t('uikit.semana_siguiente')} onClick={() => mover(1)} />
+      <Button size="sm" variant="secondary" disabled={esEsta} onClick={() => onCambiar(lunesDe(new Date()))}>{t('uikit.hoy')}</Button>
+    </div>
+  )
+}
+
 // ── Navegador de mes ─────────────────────────────────────────────────────────
 
 /** Mes anterior / mes / siguiente / hoy, con el formato de mes de la app. */

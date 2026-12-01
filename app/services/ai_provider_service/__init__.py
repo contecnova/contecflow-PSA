@@ -118,7 +118,9 @@ from app.services.ai_provider_service.despacho import (  # noqa: F401
     _marcar_proveedor_en_error,
     SIN_PROVEEDOR,
     AVISO_SIN_PROVEEDOR,
+    aviso_sin_proveedor,
     es_aviso_de_ia,
+    es_sin_proveedor,
     _llamar_con_respaldo,
     call_ai,
 )

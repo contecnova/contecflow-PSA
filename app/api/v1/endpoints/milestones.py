@@ -38,6 +38,7 @@ from app.schemas.milestones import (
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter(tags=["milestones"])
 
@@ -98,7 +99,7 @@ def delete_milestone(
     if m.invoice_id:
         raise error_http(400, "hito_facturado_no_eliminable", detail="No se puede eliminar un milestone ya facturado")
     svc_delete_milestone(db, m)
-    return APIResponse.ok(data={"ok": True, "message": "Milestone eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.hito_eliminado")})
 
 
 # ── Flujo: Completar ───────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ def request_approval(
     _rol: User = Depends(requiere_capacidad("proyectos.responsables")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     m = request_milestone_approval(milestone_id, payload.message, current_user, db)
-    return APIResponse.ok(data={**_ms_out(m, db), "message": "Solicitud de aprobación enviada"})
+    return APIResponse.ok(data={**_ms_out(m, db), "message": texto("hito.aprobacion_enviada")})
 
 
 # ── Flujo: Aprobar / Rechazar ──────────────────────────────────────────────────
@@ -168,7 +169,7 @@ def generate_invoice(
             "total_with_tax": invoice_data["total_with_tax"],
             "status": invoice_data["status"],
         },
-        "message": f"Factura {invoice_data['invoice_number']} generada correctamente",
+        "message": texto("ok.factura_generada", numero=invoice_data["invoice_number"]),
     })
 
 

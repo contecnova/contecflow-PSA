@@ -42,7 +42,7 @@ def on_project_created(db: Session, project, creator) -> None:
     if existing_team:
         team = existing_team
     else:
-        slug = f"proj-{_slug(project.code or project.name or project.id)[:80]}"
+        slug = f"proj-{_slug(project.code or project.name or 'proyecto')[:80]}"  # nunca el id (30-11-2026)
         # Evitar colisión de slug
         if db.query(CollaborationTeam).filter(
             CollaborationTeam.workspace_id == ws.id,

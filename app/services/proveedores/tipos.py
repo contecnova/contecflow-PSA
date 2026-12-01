@@ -2,6 +2,16 @@
 from __future__ import annotations
 
 KINDS = ("freelance", "company")
+#: D-19 (01-12-2026, migración 255): roles de la ficha única de tercero (combinables).
+#: subcontrata: trabaja para la empresa (personas, tarifas, contratos de Proveedores);
+#: fabricante: vende licencias, activos o SaaS (ALM, catálogo de software);
+#: certificacion: entidad certificadora, consultora o laboratorio (Certificaciones);
+#: proveedor: cualquier otro proveedor (p. ej., uno crítico de NIS2 sin más relación).
+ROLES = ("subcontrata", "fabricante", "certificacion", "proveedor")
+#: Rol que da cada pantalla al alta de un tercero nuevo.
+ROL_POR_DEFECTO = "subcontrata"
+#: Categoría del fabricante (antes `alm_vendors.category`, enum `VendorCategory`).
+CATEGORIAS_DE_FABRICANTE = ("software", "hardware", "saas", "cloud", "telecom", "consulting", "other")
 MODES = ("staff_augmentation", "outsourcing", "managed_services")
 LIFECYCLE = ("onboarding", "active", "suspended", "offboarded")
 #: Estados en los que el proveedor no admite trabajo nuevo.
@@ -95,6 +105,7 @@ def meta() -> dict:
         "report_types": list(REPORT_TYPES), "statement_statuses": list(STATEMENT_STATUSES),
         "metering_sources": list(METERING_SOURCES), "metering_aggregations": list(METERING_AGGREGATIONS),
         "metering_counts": list(METERING_COUNTS), "metered_units": list(UNIDADES_RECUENTO),
+        "roles": list(ROLES), "vendor_categories": list(CATEGORIAS_DE_FABRICANTE),
     }
 
 

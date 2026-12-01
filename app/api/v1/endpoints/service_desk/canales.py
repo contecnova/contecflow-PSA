@@ -103,7 +103,14 @@ async def slack_events(request: Request, db: Session = Depends(sesion_de_sistema
         return PlainTextResponse(str(payload.get("challenge") or "")[:200])
     if payload.get("type") == "event_callback":
         db.info["organization_id"], db.info["is_superadmin"] = org, False
-        await run_db(encolar, canal_slack.procesar_evento, payload, _organizacion=org, _sesion=db)
+        # D-17: anotada en el sitio común de webhooks entrantes; un reintento de Slack con el mismo
+        # `event_id` ya encolado no se encola otra vez.
+        from app.services.webhooks_entrantes import procesar_de_proveedor
+        await run_db(lambda: procesar_de_proveedor(
+            db, proveedor="slack", organization_id=org, evento=(payload.get("event") or {}).get("type"),
+            id_externo=payload.get("event_id"), cuerpo=cuerpo, cabeceras=request.headers,
+            ip=request.client.host if request.client else None,
+            funcion=lambda: encolar(canal_slack.procesar_evento, payload, _organizacion=org, _sesion=db)))
     return {}
 
 

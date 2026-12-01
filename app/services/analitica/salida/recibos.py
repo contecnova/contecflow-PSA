@@ -22,8 +22,8 @@ from decimal import Decimal
 from typing import Any, Optional
 
 FORMATO = 1
-AVISO = ("Este recibo acredita CÓMO se obtuvo el número, no que el número sea correcto. Si la definición de la "
-         "métrica es incorrecta, el recibo documenta fielmente un resultado incorrecto.")
+#: 30-11-2026: el aviso sale del catálogo (`recibo.aviso`) en el idioma de quien pide el recibo.
+AVISO_CLAVE = "recibo.aviso"
 
 
 def canonico(payload: dict) -> bytes:
@@ -135,7 +135,8 @@ def verificar_con_despliegue(payload: dict, firma: Optional[str], kid: Optional[
             continue
         if verificar(payload, firma, clave):
             return {"valido": True, "kid": k}
-    return {"valido": False, "kid": kid, "motivo": "sin firma" if not firma else "la firma no corresponde"}
+    from app.services.textos_de_salida import texto
+    return {"valido": False, "kid": kid, "motivo": texto("recibo.sin_firma" if not firma else "recibo.firma_no_corresponde")}
 
 
 # ── Contenido ────────────────────────────────────────────────────────────────
@@ -163,7 +164,7 @@ def construir(*, org_id: str, usuario_id: Optional[str], pregunta: str, modo: st
         "motor": decision or {},
         "alcance": alcance or {},
         "resultado": huella_datos(columnas, filas),
-        "verificacion": verificacion or {"resumen": "no se ejecutó (F2)"},
+        "verificacion": verificacion or {"resumen": texto("recibo.sin_verificacion")},
         "auditoria": auditoria or {},
-        "aviso": AVISO,
+        "aviso": texto(AVISO_CLAVE),
     }

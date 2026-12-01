@@ -56,8 +56,8 @@ SIN_AUDITORIA_COMUN: dict[str, str] = {
     r"^/api/v1/portal-ai(/|$)": "principal del portal (ClientUser)",
     r"^/api/v1/supplier-portal(/|$)": "principal del portal del proveedor: auditado en app/services/proveedores/portal.py",
     r"^/api/v1/scim(/|$)": "token de máquina SCIM: el alta y la baja de personas se auditan en user_service",
-    r"^/api/v1/collaboration(/|$)": "chat interno: registro de cumplimiento propio encadenado "
-                                    "(collaboration_audit_events), retención, custodia y eDiscovery",
+    r"^/api/v1/collaboration(/|$)": "chat interno: registro de cumplimiento en la auditoría común "
+                                    "encadenada (resource `collaboration`, D-15), custodia y eDiscovery",
     r"^/api/v1/client-errors(/|$)": "error de render del navegador: solo log",
     r"^/api/v1/translation(/|$)": "traducción al vuelo: solo caché técnica",
     r"^/api/v1/dashboard-widgets(/|$)|^/api/v1/dashboard/widgets": "disposición personal del panel",

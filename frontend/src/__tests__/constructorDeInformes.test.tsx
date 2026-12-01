@@ -19,6 +19,7 @@ import { ToastProvider } from '../context/ToastContext'
 import ReportBuilderPage, { accionesDeInforme, cuerpoDeInforme, ordenarInformes } from '../pages/ReportBuilderPage'
 import type { Informe, InformeEjecutado } from '../services/api/analitica'
 import { REDIRECCIONES_D7, REPORT_BUILDER_RETIRADO } from '../pages/analitica/rutas'
+import { RUTAS_ANTIGUAS } from '../rutasAntiguas'
 import { rutaDeclarada } from '../permisos/navegacion'
 import es from '../i18n/langs/es.mjs'
 import en from '../i18n/langs/en.mjs'
@@ -214,7 +215,8 @@ describe('ruta, menú y retirada de los constructores de antes', () => {
     expect(app).toMatch(/<Route path="\/informes" element=\{<ProtectedRoute><Layout><SafeReportBuilder \/>/)
     expect(REPORT_BUILDER_RETIRADO).toBe(true)
     expect(REDIRECCIONES_D7['/report-builder']).toBe('/informes')
-    expect(app).toMatch(/path="\/report-builder" element=\{<ProtectedRoute><Navigate to=\{REDIRECCIONES_D7\['\/report-builder'\]\}/)
+    // D-40: la redirección está en la tabla única de rutas antiguas (con sesión).
+    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/report-builder')).toMatchObject({ hasta: '/informes', conSesion: true })
     expect(rutaDeclarada('/informes')?.capacidad).toBe('informes.usar')
     const menu = leer('components/layout/menuLateral.tsx')
     expect(menu).toContain("to: '/informes'")

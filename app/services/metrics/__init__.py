@@ -47,6 +47,8 @@ from . import user_costs
 from . import series_de_alertas
 # F5b (30-11-2026): cifras de las teselas de los paneles y margen medio de la narrativa.
 from . import paneles
+# F6 de Auditorías (30-11-2026): cumplimiento del plan, NC repetidas y LPA por capa (docs/AUDITORIAS.md §15.1).
+from . import auditorias
 
 
 # ──────────────────────────────────────────────────────────────────────────────

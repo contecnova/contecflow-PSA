@@ -26,6 +26,7 @@ import base64
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
+from app.services.textos_de_salida import texto
 
 
 def _control(id_: str, estado: str, medido: dict, fuente: str, marcos: tuple[str, ...]) -> dict:
@@ -168,7 +169,7 @@ def generar(db, org: str) -> dict:
             aislamiento = rls.estado(db.connection())
         except Exception as e:   # se informa, no se inventa
             logging.getLogger(__name__).debug("generar: excepcion ignorada", exc_info=True)
-            aislamiento = {"armed": False, "reason": f"no se pudo medir: {type(e).__name__}"}
+            aislamiento = {"armed": False, "reason": texto("cumplimiento.no_medido", error=type(e).__name__)}
         controles.append(_control("db_isolation", "pass" if aislamiento.get("armed") else "attention",
                                   {"armed": bool(aislamiento.get("armed")), "reason": aislamiento.get("reason")},
                                   "pg_roles + pg_class (RLS)", ("ISO27001 A.8.3", "SOC2 CC6.1")))
@@ -261,6 +262,10 @@ def generar(db, org: str) -> dict:
         # bloqueo legal; docs/DOCUMENTOS.md §11).
         from app.services.documentos.cumplimiento import controles as controles_documentales
         controles.extend(controles_documentales(db, org, _control))
+        # 30-11-2026: Auditorías F6 (programa de auditoría interna ejecutado, acciones correctivas a tiempo y LPA al
+        # día; docs/AUDITORIAS.md §15.3). Certificaciones los toma como medida automática de sus controles comunes.
+        from app.services.auditorias.cumplimiento import controles as controles_de_auditorias
+        controles.extend(controles_de_auditorias(db, org, _control))
         controles.append(_control("backups", "not_measurable", {},
                                   "las copias se hacen fuera de la aplicación (base de datos y almacenamiento)",
                                   ("ISO27001 A.8.13", "SOC2 A1.2")))

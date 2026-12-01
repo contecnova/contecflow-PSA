@@ -129,13 +129,18 @@ def list_decisions(limit: int = 100, current_user: User = Depends(get_current_us
             dependencies=[Depends(requiere_capacidad("colaboracion.administrar"))])
 @limiter.limit("30/minute")
 def list_audit(request: Request, limit: int = 200, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.services.collaboration.etiquetas import etiquetas_de_auditoria
+    filas = svc.list_audit(db, current_user, limit)
+    entidades, personas = etiquetas_de_auditoria(db, _org(current_user), filas)
     items = [
         AuditEventOut(
             id=r.id, actor_user_id=r.actor_user_id, action=r.action,
             entity_type=r.entity_type, entity_id=r.entity_id,
+            entity_label=entidades.get((r.entity_type, r.entity_id)),
+            actor_name=personas.get(r.actor_user_id),
             payload=r.payload or {}, created_at=r.created_at,
         )
-        for r in svc.list_audit(db, current_user, limit)
+        for r in filas
     ]
     return APIListResponse.ok(items=items, total=len(items))
 

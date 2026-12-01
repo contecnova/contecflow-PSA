@@ -13,8 +13,6 @@ from __future__ import annotations
 import logging
 
 import base64
-import hashlib
-import hmac
 import time
 from typing import Optional
 
@@ -159,12 +157,10 @@ class RecallBots(ProveedorDeBots):
         except (ValueError, TypeError):
             clave = clave_txt.encode()
         firmado = f"{ident}.{marca}.".encode() + cuerpo
-        esperada = base64.b64encode(hmac.new(clave, firmado, hashlib.sha256).digest()).decode()
-        for parte in firmas.split():
-            version, _, valor = parte.partition(",")
-            if version == "v1" and hmac.compare_digest(valor, esperada):
-                return True
-        return False
+        # D-17: la verificación común de webhooks entrantes.
+        from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64
+        recibidas = [valor for version, _, valor in (p.partition(",") for p in firmas.split()) if version == "v1"]
+        return alguna_igual(hmac_b64(clave, firmado), recibidas)
 
     def interpretar_evento(self, carga):
         datos = carga.get("data") or {}

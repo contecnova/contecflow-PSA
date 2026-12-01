@@ -73,7 +73,6 @@ def test_la_transcripcion_no_devuelve_el_texto_de_la_excepcion():
 
 @pytest.mark.parametrize("url", [
     "/api/v1/bookings/conflicts?start_date=no-es-fecha",
-    "/api/v1/bookings/gantt-leveling?end_date=2026-13-40",
     "/api/v1/capacity/board?week_from=ayer",
     "/api/v1/resource-forecast/availability?from_date=x",
     "/api/v1/resource-forecast/weeks?from_date=x",

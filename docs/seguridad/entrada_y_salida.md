@@ -77,13 +77,18 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 
 - **Slack `bot_token` y webhooks de Slack/Teams (D-16 residual, 30-11-2026, migración 232):** ya no son columnas de `slack_configs`. Son la credencial cifrada de la empresa (`integration_credentials`: `slack.bot_token`, `slack.webhook_url`, `microsoft.teams_webhook`), la misma que leen el canal de Slack del service desk y los avisos de cambios: una sola fuente, con rotación de clave, auditoría del cambio (`set_credential`) y guardia SSRF de la URL al guardar. Sin el campo en el formulario se conserva el guardado; vacío lo borra. `slack_service.secreto_de` lee la de SU empresa (sin caer a otra).
 - **Comunidad SNMP:** ya no se escribe en los atributos del CI (`snmp_auth: community|usm`). Sigue cifrada en la configuración del proveedor. Los CIs existentes la pierden en el próximo descubrimiento, porque `reconcile` reescribe los atributos.
+- **Webhooks entrantes (D-17, 01-12-2026, migración 251):** verificación de firma, registro de cada llamada,
+  reintentos y auditoría en un solo sitio (`app/services/webhooks_entrantes/`;
+  [integraciones/WEBHOOKS_ENTRANTES.md](../integraciones/WEBHOOKS_ENTRANTES.md)). Cabeceras guardadas sin credenciales.
 - **Secreto HMAC de los webhooks entrantes del CAB:** se guarda cifrado. Sin secreto y sin firma se devuelve el mismo 401, así que ya no se pueden enumerar slugs (01 B8).
 - **Marketplace:** si el cifrado falla, ya no se guarda la configuración en claro como respaldo.
 - **Rotación** (`key_management._secretos_a_recifrar`): ahora cubre todas las columnas cifradas:
-  - `IntegrationCredential` (también los secretos de Slack/Teams desde la migración 232), `JiraConfig`, `SoftwareConfig` (NVD y GHSA) y `WebhookTrigger`;
-  - `ALMLicense`, `User.mfa_secret`, `CMDBDiscoveryProvider.config_json`, `IntegrationInstance`, `GDPRRequest.export_data`;
-  - los tokens de colaboración (MultiFernet propio, `rotate`);
-  - el JSON de `IntegrationConfig.config` y los ajustes con secretos anidados (BI ETL, BI O365, reuniones).
+  - `IntegrationCredential` (también los secretos de Slack/Teams desde la migración 232 y, desde la 253 —D-16 resto, 01-12-2026—, los de las conexiones de Jira, `integration_configs`, el chat, el marketplace y NVD/GHSA, con `conexion_id`) y `WebhookEntrante` (D-17, migración 251: antes `WebhookTrigger`);
+  - `ALMLicense`, `User.mfa_secret`, `CMDBDiscoveryProvider.config_json`, `GDPRRequest.export_data`;
+  - los ajustes con secretos anidados (BI ETL, BI O365, reuniones).
+  - (Desde la migración 253 ya no hay columnas propias en `JiraConfig`, `SoftwareConfig`, `IntegrationInstance`,
+    `IntegrationConfig` ni en los tokens de colaboración, que tenían un MultiFernet propio: todo es
+    `IntegrationCredential.value_encrypted`.)
 
   Cada columna tiene su modo: `valor`, `prefijo`, `json` o `colab`. La rotación lee las filas de todas las empresas en un contexto de sistema declarado. Lo que no se puede descifrar no se toca y se avisa, sin escribir el valor.
 - **Caché del llavero JWT:** dura `JWT_KEYRING_CACHE_SECONDS` (60 s) y un `kid` desconocido fuerza la recarga. Así, una rotación hecha en Celery llega a los procesos web sin reiniciar.

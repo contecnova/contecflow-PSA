@@ -89,6 +89,12 @@ def alm_config(db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm
     })
 
 
+@router.get("/acts/checklist", summary="Checklist de las actas (definición del catálogo de formularios)")
+def alm_formulario_de_acta(db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.consultar"))):
+    """Cierre de F7 (01-12-2026, docs/AUDITORIAS.md §16.2): lo que pintan los modales con el ejecutor común."""
+    return APIResponse.ok(data=alm_actas.formulario_de_acta(db, getattr(cu, "organization_id", None)))
+
+
 # ── Vendors ───────────────────────────────────────────────────────────────────
 @router.get("/vendors")
 def list_vendors(response: Response, q: Optional[str] = None, category: Optional[str] = None,
@@ -97,21 +103,21 @@ def list_vendors(response: Response, q: Optional[str] = None, category: Optional
     return lista_paginada(response, list_vendors_records(q, category, db, pagina))
 
 @router.post("/vendors")
-def create_vendor(data: dict = Body(...), db: Session = Depends(get_db), _=Depends(requiere_capacidad("alm.gestionar"))):
-    return APIResponse.ok(data=create_vendor_record(data, db))
+def create_vendor(data: dict = Body(...), db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.gestionar"))):
+    return APIResponse.ok(data=create_vendor_record(data, db, cu))
 
 @router.get("/vendors/{vid}")
 def get_vendor(vid: str, db: Session = Depends(get_db), _=Depends(requiere_capacidad("alm.consultar"))):
     return APIResponse.ok(data=get_vendor_record(vid, db))
 
 @router.patch("/vendors/{vid}")
-def update_vendor(vid: str, data: dict = Body(...), db: Session = Depends(get_db), _=Depends(requiere_capacidad("alm.gestionar"))):
-    return APIResponse.ok(data=update_vendor_record(vid, data, db))
+def update_vendor(vid: str, data: dict = Body(...), db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.gestionar"))):
+    return APIResponse.ok(data=update_vendor_record(vid, data, db, cu))
 
 @router.delete("/vendors/{vid}")
 def delete_vendor(vid: str, db: Session = Depends(get_db), cu=Depends(requiere_capacidad("alm.gestionar"))):
-    enforce_abac(db, cu, "alm_vendor", vid, action="delete")
-    return APIResponse.ok(data=delete_vendor_record(vid, db))
+    enforce_abac(db, cu, "subcontractor", vid, action="delete")  # D-19: el fabricante es un tercero
+    return APIResponse.ok(data=delete_vendor_record(vid, db, cu))
 
 
 # ── Contracts ─────────────────────────────────────────────────────────────────

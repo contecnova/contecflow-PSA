@@ -110,7 +110,7 @@ export default function CostesTab() {
                 <div className="almf-grupos">
                   {refa.data.clients.map(c => (
                     <div key={c.client_id} className="ds-card ds-card--compacto almf-grupo">
-                      <span className="almf-grupo__nombre">{c.client_name ?? c.client_id}</span>
+                      <span className="almf-grupo__nombre">{c.client_name ?? t('legible.elemento_no_disponible')}</span>
                       <strong className="almf-importe">{fmtCurrency(c.amount_to_bill, refa.data?.currency)}</strong>
                       <span className="almf-grupo__sub">{t('alm.cost_rebill_cost', { amount: fmtCurrency(c.cost, refa.data?.currency), n: c.lines.length })}</span>
                     </div>

@@ -337,7 +337,8 @@ def client_logout(
     _svc.revocar_token_de_cliente(token or portal_access_token)
     from app.services.auth_service.tokens_y_cookies import COOKIE_OPTS
     response.delete_cookie("portal_access_token", path="/", **COOKIE_OPTS)
-    return APIResponse.ok(data={"detail": "Sesión cerrada correctamente"})
+    from app.services.textos_de_salida import texto
+    return APIResponse.ok(data={"detail": texto("sesion.cerrada")})
 
 
 @router.get("/auth/me", summary="Datos del cliente autenticado")
@@ -977,7 +978,7 @@ def portal_ai_chat(
     ``client_token`` en el body. Este endpoint usa ``get_current_client`` como
     dependencia y delega la lógica al servicio compartido.
     """
-    import app.services.ai_modules_service as _ai_svc
+    import app.services.ai_modules as _ai_svc
     try:
         return APIResponse.ok(data=_ai_svc.client_portal_chat_authenticated(
             db, current_client, payload.message, payload.session_id
@@ -1015,5 +1016,5 @@ def portal_ai_chat_history(
     current_client: ClientUser = Depends(get_current_client),
     db: Session = Depends(get_db),
 ):
-    import app.services.ai_modules_service as _ai_svc
+    import app.services.ai_modules as _ai_svc
     return APIListResponse.ok(items=_ai_svc.list_client_chat_messages(db, current_client, session_id))

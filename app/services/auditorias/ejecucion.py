@@ -341,6 +341,7 @@ def panel(db: Session, usuario, *, origen: Optional[str] = None) -> dict:
     vencidas y eficacia de las acciones (de los dos orígenes, o del pedido)."""
     org = getattr(usuario, "organization_id", None)
     vacio = {"estados": {}, "semaforos": {}, "nota_media": None, "auditorias": 0, "vencidas": 0,
+             "cumplimiento_plan": None, "nc_repetidas": 0, "semaforo_rojo_pct": None, "escalados_abiertos": 0,
              "hallazgos_abiertos": {}, "acciones_vencidas": 0, "acciones_abiertas": 0, "eficacia": None,
              "recientes": []}
     if not org:
@@ -379,7 +380,24 @@ def panel(db: Session, usuario, *, origen: Optional[str] = None) -> dict:
     recientes = sorted(filas, key=lambda a: (a.updated_at or a.created_at or ahora()).isoformat()
                        if (a.updated_at or a.created_at) else "", reverse=True)[:10]
     from app.services.formularios.evaluar import redondear
+    # F6 (docs/AUDITORIAS.md §15.1): las cifras nuevas del panel salen de las MISMAS funciones que las métricas del
+    # catálogo (cumplimiento del plan y NC repetidas del año en curso, % de semáforo rojo, escalados abiertos), para
+    # que la tesela del catálogo y su respaldo digan lo mismo.
+    from app.models.auditorias import AudEscalado
+    from app.services.auditorias.lpa import nc_repetidas_de
+    from app.services.auditorias.planificacion import cumplimiento_de
+    anio = (date(hoy().year, 1, 1), date(hoy().year, 12, 31))
+    con_semaforo = [a for a in filas if a.semaforo and a.estado != "anulada"]
+    rojas = sum(1 for a in con_semaforo if a.semaforo == "rojo")
+    extra = {
+        "cumplimiento_plan": cumplimiento_de(db, org, *anio, agrupar="tipo")["total"]["cumplimiento"],
+        "nc_repetidas": nc_repetidas_de(db, org, *anio),
+        "semaforo_rojo_pct": redondear(100 * rojas / len(con_semaforo)) if con_semaforo else None,
+        "escalados_abiertos": db.query(AudEscalado).filter(AudEscalado.organization_id == org,
+                                                           AudEscalado.resuelto_en.is_(None)).count(),
+    }
     return {
+        **extra,
         "auditorias": len(filas), "estados": estados, "semaforos": semaforos,
         "nota_media": redondear(sum(notas) / len(notas)) if notas else None, "vencidas": vencidas,
         "hallazgos_abiertos": abiertos, "acciones_abiertas": len(pendientes),

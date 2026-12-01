@@ -6,6 +6,7 @@ from app.models.resources import Deliverable, DeliverableStatus
 from app.services.numbering import next_numbered_code
 import logging
 from app.core import timeutil
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -109,13 +110,14 @@ def delete_deliverable(db: Session, d: Deliverable) -> None:
 
 # ── Status labels ─────────────────────────────────────────────────────────────
 
+# 30-11-2026: la etiqueta sale del catálogo (`entregable.estado.*`) en el idioma de la petición.
 STATUS_CFG = {
-    "planned":     {"label": "Planificado",  "color": "#7a8aaa", "icon": "📋"},
-    "in_progress": {"label": "En curso",     "color": "#00d4ff", "icon": "🔄"},
-    "in_review":   {"label": "En revisión",  "color": "#ffb800", "icon": "👁"},
-    "delivered":   {"label": "Entregado",    "color": "#7c3aed", "icon": "📤"},
-    "accepted":    {"label": "Aceptado",     "color": "#00e5a0", "icon": "✅"},
-    "rejected":    {"label": "Rechazado",    "color": "#ff4757", "icon": "❌"},
+    "planned":     {"color": "#7a8aaa", "icon": "📋"},
+    "in_progress": {"color": "#00d4ff", "icon": "🔄"},
+    "in_review":   {"color": "#ffb800", "icon": "👁"},
+    "delivered":   {"color": "#7c3aed", "icon": "📤"},
+    "accepted":    {"color": "#00e5a0", "icon": "✅"},
+    "rejected":    {"color": "#ff4757", "icon": "❌"},
 }
 
 
@@ -133,7 +135,7 @@ def serialize_deliverable(d) -> dict:
         "phase_id": d.phase_id, "name": d.name, "description": d.description,
         "format": d.format,
         "status": d.status,
-        "status_label": cfg["label"],
+        "status_label": texto(f"entregable.estado.{d.status if d.status in STATUS_CFG else 'planned'}"),
         "status_color": cfg["color"],
         "status_icon": cfg["icon"],
         "planned_date": str(d.planned_date) if d.planned_date else None,

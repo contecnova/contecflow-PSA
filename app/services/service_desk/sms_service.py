@@ -10,9 +10,6 @@ Configuration via AppSetting or environment variables:
 """
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
 import logging
 from typing import Optional
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
@@ -184,11 +181,11 @@ def firma_de_twilio_valida(url, params: dict, signature: Optional[str], token: O
     params = params or {}
     sufijo = "".join(f"{k}{params[k]}" for k in sorted(params))
     candidatas = [url] if isinstance(url, str) else list(url)
+    # D-17: la verificación común de webhooks entrantes (sin cortocircuito: mismo tiempo).
+    from app.services.webhooks_entrantes.firma import hmac_b64, iguales
     valida = False
     for candidata in candidatas:
-        datos = candidata + sufijo
-        esperada = base64.b64encode(hmac.new(token.encode(), datos.encode(), hashlib.sha1).digest()).decode()
-        valida |= hmac.compare_digest(esperada, signature)
+        valida |= iguales(hmac_b64(token, candidata + sufijo, "sha1"), signature)
     return valida
 
 
@@ -206,10 +203,8 @@ def validate_twilio_signature(url, params: dict, signature: Optional[str], db=No
     return firma_de_twilio_valida(url, params, signature, twilio_auth_token_para(db, (params or {}).get("To")))
 
 
-def build_sms_ticket_notification(ticket_number: str, title: str, status: str) -> str:
-    """Format a short SMS notification for a ticket status update."""
-    return (
-        f"[{NOMBRE_DEL_PRODUCTO}] Ticket {ticket_number}: {title[:60]}\n"
-        f"Estado: {status}\n"
-        "Responde a este mensaje para actualizar el ticket."
-    )
+def build_sms_ticket_notification(ticket_number: str, title: str, status: str, idioma: Optional[str] = None) -> str:
+    """SMS corto de cambio de estado de un ticket, en `idioma` (el del solicitante; 30-11-2026: antes castellano)."""
+    from app.services.textos_de_salida import texto
+    return texto("sms.ticket", idioma, producto=NOMBRE_DEL_PRODUCTO, numero=ticket_number, titulo=title[:60],
+                 estado=status)

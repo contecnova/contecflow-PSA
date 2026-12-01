@@ -7,7 +7,6 @@ from typing import Optional
 from collections import defaultdict
 from sqlalchemy.orm import Session, joinedload
 from app.models.user import User
-from app.models.billing_reports import FinancialApprovalAuditLog
 from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalDecision
 from app.models.billing_reports import ApprovalGroup
@@ -24,13 +23,8 @@ def get_financial_audit_entries(db: Session, request_id: str, current_user: User
     ).filter(ApprovalRequest.id == request_id).first()
     if not req:
         return None, None
-    entries = (
-        db.query(FinancialApprovalAuditLog)
-        .filter(FinancialApprovalAuditLog.request_id == request_id)
-        .order_by(FinancialApprovalAuditLog.created_at.asc())
-        .all()
-    )
-    return req, entries
+    from app.services.approval_engine._base import entradas_financieras
+    return req, entradas_financieras(db, request_id)
 
 def get_approval_stats(db: Session, current_user: User) -> dict:
     q = scope_request_query(db.query(ApprovalRequest), db, current_user)
@@ -236,36 +230,37 @@ def _compute_top_workflows(items: list) -> list:
     )
     return top_workflows
 
-def _compute_bottleneck_recommendations(items: list, c: Optional[dict] = None) -> list:
-    """`c`: cortes de la empresa (`_cortes_de_aprobaciones`); sin ellos, los de `Settings`."""
+def _compute_bottleneck_recommendations(items: list, c: Optional[dict] = None, idioma: Optional[str] = None) -> list:
+    """`c`: cortes de la empresa (`_cortes_de_aprobaciones`); sin ellos, los de `Settings`.
+
+    30-11-2026: los textos salen del catálogo (`textos_de_salida`, claves `aprob.recomendacion.*`)
+    en `idioma` (sin él, el de la petición); antes eran frases fijas en castellano.
+    """
+    from app.services.textos_de_salida import texto
     c = c or _cortes_de_aprobaciones(None, None)
     recommendations: list = []
+
+    def _rec(prioridad: str, clave: str, it: dict, **datos) -> dict:
+        base = {"flujo": it["workflow_name"], "paso": it["step_order"]}
+        return {
+            "priority": prioridad,
+            "title": texto(f"aprob.recomendacion.{clave}.titulo", idioma, **base),
+            "action": texto(f"aprob.recomendacion.{clave}.accion", idioma),
+            "why": texto(f"aprob.recomendacion.{clave}.motivo", idioma, **datos),
+        }
+
     worst = items[0] if items else None
     if worst and worst["sla_risk_pct"] >= c["riesgo_sla"][1]:
-        recommendations.append({
-            "priority": "high",
-            "title": f"Mitigar riesgo SLA en '{worst['workflow_name']}' paso {worst['step_order']}",
-            "action": "Reducir timeout o activar escalado automatico con fallback a rol.",
-            "why": f"Riesgo SLA {worst['sla_risk_pct']}% con {worst['pending_count']} pendientes.",
-        })
+        recommendations.append(_rec("high", "sla", worst, riesgo=worst["sla_risk_pct"],
+                                    pendientes=worst["pending_count"]))
 
     high_reject = next((it for it in items if it["rejection_rate_pct"] >= c["rechazo"][1]), None)
     if high_reject:
-        recommendations.append({
-            "priority": "medium",
-            "title": f"Bajar rechazo en '{high_reject['workflow_name']}' paso {high_reject['step_order']}",
-            "action": "Añadir checklist previo y validaciones automaticas antes de enviar a aprobacion.",
-            "why": f"Tasa de rechazo {high_reject['rejection_rate_pct']}%.",
-        })
+        recommendations.append(_rec("medium", "rechazo", high_reject, tasa=high_reject["rejection_rate_pct"]))
 
     slow = next((it for it in items if it["avg_decision_time_hours"] >= c["decision_horas"]), None)
     if slow:
-        recommendations.append({
-            "priority": "medium",
-            "title": f"Acelerar ciclo en '{slow['workflow_name']}' paso {slow['step_order']}",
-            "action": "Usar aprobador de respaldo o regla any_in_department para evitar bloqueo por ausencia.",
-            "why": f"Tiempo medio de decision {slow['avg_decision_time_hours']}h.",
-        })
+        recommendations.append(_rec("medium", "lento", slow, horas=slow["avg_decision_time_hours"]))
     return recommendations
 
 def _load_bottleneck_requests(db: Session, current_user: User, workflow_id: Optional[str], p: Periodo) -> list:

@@ -7,8 +7,12 @@ from __future__ import annotations
 
 from typing import Optional
 from sqlalchemy.orm import Session
-from app.models.settings import CustomProjectType, CustomProjectStatus, CustomTaskStatus, Department, Holiday
+from app.models.settings import CustomProjectType, CustomProjectStatus, Department, Holiday
+# D-29 (01-12-2026, migración 250): el catálogo de estados de tarea son las filas de `WorkflowState`
+# sin proyecto (un solo modelo de estados; el flujo de un proyecto son las filas con proyecto).
+from app.models.custom_fields import WorkflowState
 from app.core.codigos_de_error import ErrorConCodigo, error as error_con_codigo
+from app.services.textos_de_salida import texto
 
 
 DEFAULT_PROJECT_TYPES = [
@@ -146,29 +150,35 @@ def delete_project_status(item_id: str, db: Session) -> dict:
 
 # ── Task statuses ─────────────────────────────────────────────────────────────
 
+def _catalogo_de_estados(db: Session):
+    """Consulta del catálogo de estados de tarea: las filas de `WorkflowState` sin proyecto."""
+    return db.query(WorkflowState).filter(WorkflowState.project_id.is_(None))
+
+
 def get_task_statuses(db: Session) -> list:
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
-    sembrar_globales_si_faltan(db, CustomTaskStatus, (
+    sembrar_globales_si_faltan(db, WorkflowState, (
         {"value": value, "label": label, "color": color, "is_default": is_default, "sort_order": i}
-        for i, (value, label, color, is_default) in enumerate(DEFAULT_TASK_STATUSES)))
-    return db.query(CustomTaskStatus).filter(
-        CustomTaskStatus.is_active == True
-    ).order_by(CustomTaskStatus.sort_order).all()
+        for i, (value, label, color, is_default) in enumerate(DEFAULT_TASK_STATUSES)),
+        filtro=WorkflowState.project_id.is_(None))
+    return _catalogo_de_estados(db).filter(
+        WorkflowState.is_active == True
+    ).order_by(WorkflowState.sort_order).all()
 
 
-def create_task_status(payload_dict: dict, db: Session) -> CustomTaskStatus:
-    if db.query(CustomTaskStatus).filter(
-        CustomTaskStatus.value == payload_dict["value"],
-        CustomTaskStatus.is_active == True
+def create_task_status(payload_dict: dict, db: Session) -> WorkflowState:
+    if _catalogo_de_estados(db).filter(
+        WorkflowState.value == payload_dict["value"],
+        WorkflowState.is_active == True
     ).first():
         raise ErrorConCodigo("estado_ya_existe")
-    item = CustomTaskStatus(**_sellar(db, payload_dict))
+    item = WorkflowState(**_sellar(db, {**payload_dict, "project_id": None}))
     db.add(item); db.commit(); db.refresh(item)
     return item
 
 
-def update_task_status(item_id: str, payload_dict: dict, db: Session) -> CustomTaskStatus:
-    item = db.query(CustomTaskStatus).filter(CustomTaskStatus.id == item_id).first()
+def update_task_status(item_id: str, payload_dict: dict, db: Session) -> WorkflowState:
+    item = _catalogo_de_estados(db).filter(WorkflowState.id == item_id).first()
     if not item:
         raise ValueError("not_found")
     _exigir_propio(db, item)
@@ -179,7 +189,7 @@ def update_task_status(item_id: str, payload_dict: dict, db: Session) -> CustomT
 
 
 def delete_task_status(item_id: str, db: Session) -> dict:
-    item = db.query(CustomTaskStatus).filter(CustomTaskStatus.id == item_id).first()
+    item = _catalogo_de_estados(db).filter(WorkflowState.id == item_id).first()
     if not item:
         raise ValueError("not_found")
     _exigir_propio(db, item)
@@ -327,11 +337,11 @@ def _check_department_dependencies(department_id: str, db: Session) -> list[str]
     # Check Cost Centers with this department
     center_count = db.query(ALMCostCenter).filter(ALMCostCenter.department_id == department_id).count()
     if center_count > 0:
-        dependencies.append(f"{center_count} Centro(s) de coste asignado(s)")
+        dependencies.append(texto("dependencia.centros_coste", n=center_count))
 
     # Check Assets with this department
     asset_count = db.query(ALMAsset).filter(ALMAsset.department_id == department_id).count()
     if asset_count > 0:
-        dependencies.append(f"{asset_count} Activo(s) asignado(s)")
+        dependencies.append(texto("dependencia.activos", n=asset_count))
 
     return dependencies

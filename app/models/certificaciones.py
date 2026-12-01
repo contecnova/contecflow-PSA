@@ -25,7 +25,8 @@ empresa. Grupos:
   cada una con su tarea), `cert_entidades` (empresas colaboradoras),
   `cert_auditores` (personas: dato personal, RGPD propio), `cert_accesos`
   (acceso temporal de solo lectura por enlace del portal) y
-  `cert_accesos_registro` (todo lo que consultan). **Desde la migración 225**
+  `cert_accesos_registro` (todo lo que consultan; desde la migración 243, D-15, en la auditoría común
+  encadenada). **Desde la migración 225**
   (30-11-2026, D2) auditorías, hallazgos, acciones, accesos y registro viven en
   las tablas `aud_*` del módulo Auditorías con los mismos ids; aquí quedan como
   subclases que solo ven las filas de Certificaciones (docs/AUDITORIAS.md §3).
@@ -38,12 +39,12 @@ empresa. Grupos:
 import uuid
 
 from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import synonym
+from sqlalchemy.orm import relationship, synonym
 from sqlalchemy.sql import func
 
 from app.db.base import Base
 from app.models.auditorias import (
-    ORIGEN_CERTIFICACION, AudAcceso, AudAccesoRegistro, AudAccion, AudAuditoria, AudHallazgo,
+    ORIGEN_CERTIFICACION, AudAcceso, AudAccion, AudAuditoria, AudHallazgo,
 )
 
 
@@ -263,21 +264,37 @@ class CertEvidencia(Base):
 class CertEntidad(Base):
     """Empresa colaboradora: entidad certificadora, proveedor de auditoría ENX, consultora, laboratorio…"""
     __tablename__ = "cert_entidades"
-    __table_args__ = (Index("uq_cert_entidades_org_nombre", "organization_id", "nombre", unique=True),)
+    # D-19 (01-12-2026, migración 255): la empresa es un tercero de la ficha única
+    # (`subcontractors`, rol `certificacion`); aquí quedan solo los atributos del rol.
+    # Nombre, correo de contacto y web son los del tercero (antes `nombre`,
+    # `contacto_email` y `web` copiados aquí). Un tercero puede tener más de un papel aquí
+    # (p. ej., certificadora y laboratorio): lo único es (tercero, tipo), que valida el servicio.
 
     id = Column(String(36), primary_key=True, default=_id)
     organization_id = _org()
-    nombre = Column(String(200), nullable=False)
     tipo = Column(String(30), nullable=False, default="otra")
     acreditaciones = Column(Text, nullable=True)               # JSON [str]
-    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True,
+    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="CASCADE"), nullable=False,
                               index=True)
-    contacto_email = Column(String(255), nullable=True)
-    web = Column(String(300), nullable=True)
     notas = Column(Text, nullable=True)
     activo = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    tercero = relationship("Subcontractor", foreign_keys=[subcontractor_id], lazy="joined")
+
+    # Lectura: los datos de la ficha única (los que antes eran columnas de esta tabla).
+    @property
+    def nombre(self):
+        return self.tercero.name if self.tercero is not None else None
+
+    @property
+    def contacto_email(self):
+        return self.tercero.email if self.tercero is not None else None
+
+    @property
+    def web(self):
+        return self.tercero.website if self.tercero is not None else None
 
 
 class CertAuditor(Base):
@@ -312,10 +329,6 @@ class CertAcceso(AudAcceso):
     """Acceso temporal de solo lectura de un auditor a un programa (enlace del portal)."""
     __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
     programa_id = synonym("programa_cert_id")
-
-
-class CertAccesoRegistro(AudAccesoRegistro):
-    __mapper_args__ = {"polymorphic_identity": ORIGEN_CERTIFICACION}
 
 
 class CertAuditoria(AudAuditoria):
@@ -415,9 +428,10 @@ class CertProveedor(Base):
     id = Column(String(36), primary_key=True, default=_id)
     organization_id = _org()
     programa_id = Column(String(36), ForeignKey("cert_programas.id", ondelete="SET NULL"), nullable=True, index=True)
-    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True,
+    # D-19 (01-12-2026, migración 255): evaluación sobre la ficha única de tercero
+    # (obligatoria; el nombre es el del tercero, antes copiado en `nombre`).
+    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="CASCADE"), nullable=False,
                               index=True)
-    nombre = Column(String(200), nullable=False)
     criticidad = Column(String(10), nullable=False, default="alta")     # alta | media | baja
     servicios = Column(Text, nullable=True)
     resultado = Column(String(20), nullable=False, default="pendiente")  # pendiente | aceptable | con_condiciones | no_aceptable
@@ -428,6 +442,13 @@ class CertProveedor(Base):
     notas = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    tercero = relationship("Subcontractor", foreign_keys=[subcontractor_id], lazy="joined")
+
+    @property
+    def nombre(self):
+        """El nombre del tercero evaluado (antes una copia en esta tabla)."""
+        return self.tercero.name if self.tercero is not None else None
 
 
 class CertPaquete(Base):

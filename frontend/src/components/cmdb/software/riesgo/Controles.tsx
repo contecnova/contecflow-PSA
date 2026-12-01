@@ -23,6 +23,7 @@ import Pagination from '../../../ui/Pagination'
 import { BotonFichero, SeveridadBadge, useErr } from '../comun'
 import DetalleDeHallazgo from '../DetalleDeHallazgo'
 import { enDias, useEtiquetaSwr, useMetaRiesgo } from './comunRiesgo'
+import { etiquetaDeCodigo } from '../../../../lib/legible'
 
 const CONTROL_KIND: Record<string, StatusBadgeKind> = { active: 'success', expired: 'neutral', revoked: 'neutral' }
 const ACCION_KIND: Record<string, StatusBadgeKind> = { blocked: 'success', detected: 'warning', allowed: 'danger' }
@@ -229,7 +230,7 @@ function IntentosDeExplotacion() {
             <tbody>{items.map(x => (
               <tr key={x.id}>
                 <td className="u-text3-xs">{x.observed_at ? fmtDateTime(x.observed_at) : '—'}</td>
-                <td>{x.source}</td>
+                <td>{etiquetaDeCodigo(t, 'legible.origen', x.source)}</td>
                 <td className="u-mono">{x.vuln_id ?? '—'}</td>
                 <td>{x.ci_name ?? x.host ?? '—'}{x.ip && <div className="u-text3-xs u-mono">{x.ip}</div>}</td>
                 <td><StatusBadge kind={ACCION_KIND[x.action] ?? 'neutral'} caps={false}>{e('accion_exploit', x.action)}</StatusBadge></td>

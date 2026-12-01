@@ -1,8 +1,11 @@
 """Configuración del asistente de reuniones por empresa (`app_settings`, clave `reuniones.config`).
 
 Mismo patrón que `bi_o365_service`: un JSON por empresa; los secretos se
-guardan cifrados (`encrypt_value`) y la API solo dice si están puestos
-(`*_set`). Todo nace apagado: ningún conector ni proveedor externo recibe
+guardan cifrados y la API solo dice si están puestos (`*_set`). D-16 resto
+completo (01-12-2026, migración 258): los secretos ya no van dentro del JSON; son
+credenciales del almacén común (`integration_credentials`, proveedor
+`ajuste.reuniones`, `conexion_id` = id de la fila del ajuste, clave
+`<bloque>.<campo>`), con su rotación de clave y la auditoría de cada cambio. Todo nace apagado: ningún conector ni proveedor externo recibe
 nada hasta que la empresa lo activa, y el bot (encargado de tratamiento) y
 la transcripción externa exigen además la referencia del contrato.
 """
@@ -77,24 +80,49 @@ def _crudo(db: Session, org: Optional[str]) -> dict:
     for bloque, valores in guardado.items():
         if isinstance(valores, dict):
             cfg.setdefault(bloque, {}).update(valores)
+    for bloque, campo in SECRETOS:   # D-16: nunca dentro del JSON
+        (cfg.get(bloque) or {}).pop(campo, None)
     return cfg
+
+
+def _secretos_guardados(db: Session, org: Optional[str]) -> dict[str, str]:
+    """`{"<bloque>.<campo>": valor}` descifrados, del almacén común."""
+    from app.services.integration_credentials_service import AJUSTE_REUNIONES, secretos_de_conexion
+    fila = _fila(db, org)
+    return secretos_de_conexion(db, AJUSTE_REUNIONES, fila.id) if fila is not None else {}
 
 
 def secreto(db: Session, org: Optional[str], bloque: str, campo: str) -> str:
     """El secreto descifrado (o '')."""
-    valor = (_crudo(db, org).get(bloque) or {}).get(campo)
-    if not valor:
+    from app.services.integration_credentials_service import AJUSTE_REUNIONES, secreto_de_conexion
+    fila = _fila(db, org)
+    if fila is None:
         return ""
-    from app.core.encryption import decrypt_value
-    return decrypt_value(valor) or ""
+    return secreto_de_conexion(db, AJUSTE_REUNIONES, fila.id, f"{bloque}.{campo}") or ""
+
+
+def _guardar_secreto(db: Session, org: Optional[str], bloque: str, campo: str, valor: str, actor_id) -> None:
+    """Un secreto en el almacén común (cifrado, con auditoría). No confirma."""
+    from app.models.settings import AppSetting
+    from app.services.integration_credentials_service import AJUSTE_REUNIONES, guardar_secreto_de_conexion
+    fila = _fila(db, org)
+    if fila is None:
+        fila = AppSetting(key=CLAVE, organization_id=org, value="{}",
+                          description="Asistente de reuniones: conectores, bot, consentimiento y retención")
+        db.add(fila)
+        db.flush()
+    guardar_secreto_de_conexion(db, proveedor=AJUSTE_REUNIONES, conexion_id=fila.id, clave=f"{bloque}.{campo}",
+                                valor=valor, organization_id=org, actor_id=actor_id)
 
 
 def leer(db: Session, org: Optional[str]) -> dict:
     """La configuración efectiva SIN secretos (para el código y la API)."""
     cfg = _crudo(db, org)
+    puestos = _secretos_guardados(db, org)
     for bloque, campo in SECRETOS:
         b = cfg.setdefault(bloque, {})
-        b[f"{campo}_set"] = bool(b.pop(campo, None))
+        b.pop(campo, None)
+        b[f"{campo}_set"] = bool(puestos.get(f"{bloque}.{campo}"))
     return cfg
 
 
@@ -135,10 +163,11 @@ def _entero(valor, campo: str) -> int:
 
 def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
     """Aplica `cambios` (parcial, anidado). Secretos vacíos = no cambian. No confirma."""
-    from app.core.encryption import encrypt_value
     from app.models.settings import AppSetting
 
+    actor_id = getattr(usuario, "id", None)
     cfg = _crudo(db, org)
+    secretos_nuevos: dict[tuple[str, str], str] = {}
     solo_lectura = {"webhook_url", "providers", "stt_providers", "stt_effective", "contract_accepted_by",
                     "contract_accepted_at", "subscription_id", "subscription_expires_at"}
     for bloque, valores in (cambios or {}).items():
@@ -151,7 +180,7 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
             if (bloque, campo) in SECRETOS:
                 texto = (valor or "").strip() if isinstance(valor, str) else ""
                 if texto:
-                    destino[campo] = encrypt_value(texto)
+                    secretos_nuevos[(bloque, campo)] = texto   # al almacén común, tras validar
                 continue
             if campo not in POR_DEFECTO[bloque]:
                 continue
@@ -186,8 +215,11 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
     if tr["allow_external_stt"] and not tr["external_stt_contract"]:
         raise ErrorConCodigo("reuniones_proveedor_sin_contrato")
     # El `clientState` de Graph lo genera el servidor si no hay.
-    if cfg["teams"]["enabled"] and not cfg["teams"].get("client_state"):
-        cfg["teams"]["client_state"] = encrypt_value(secrets.token_urlsafe(32))
+    if cfg["teams"]["enabled"] and ("teams", "client_state") not in secretos_nuevos \
+            and not secreto(db, org, "teams", "client_state"):
+        secretos_nuevos[("teams", "client_state")] = secrets.token_urlsafe(32)
+    for (bloque, campo), texto in secretos_nuevos.items():
+        _guardar_secreto(db, org, bloque, campo, texto, actor_id)
 
     fila = _fila(db, org)
     valor = json.dumps(cfg, ensure_ascii=False, default=str)

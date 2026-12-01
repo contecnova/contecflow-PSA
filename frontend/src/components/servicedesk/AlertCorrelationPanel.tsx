@@ -67,7 +67,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
             {cluster.priority && <span className="alcopa-txt-2"> · {etiquetaCodigo(t, 'estado', cluster.priority)}</span>}
           </div>
           <div className="alcopa-row-3">
-            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <span className="alcopa-txt-3">{cluster.ci_id}</span></span>}
+            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <span className="alcopa-txt-3">{cluster.ci_label || t('legible.elemento_no_disponible')}</span></span>}
             {cluster.earliest_at && (
               <span>{t('alertcorrelation.desde', { fecha: fmtDateTime(cluster.earliest_at) })}</span>
             )}

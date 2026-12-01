@@ -573,6 +573,12 @@ class Settings(
     # Estaba en duro a 120 en el endpoint. Auditoria 2026-08.
     COLLAB_WEBHOOK_INCOMING_PER_MIN: int = Field(
         default=120, env="COLLAB_WEBHOOK_INCOMING_PER_MIN")
+    # D-17 (01-12-2026): reintentos propios de un webhook entrante cuyo proceso falló
+    # (`app.services.webhooks_entrantes.recepciones`): cuántos y la espera base, que se
+    # dobla en cada intento (60 s, 120 s, 240 s…).
+    WEBHOOK_ENTRANTE_REINTENTOS_MAX: int = Field(default=5, env="WEBHOOK_ENTRANTE_REINTENTOS_MAX")
+    WEBHOOK_ENTRANTE_REINTENTO_BASE_SEGUNDOS: int = Field(
+        default=60, env="WEBHOOK_ENTRANTE_REINTENTO_BASE_SEGUNDOS")
     # Eventos que se piden a CADA proveedor de calendario en la vista agregada.
     # Estaba en duro a 20 en el endpoint. Es el tope por proveedor, no el total:
     # con Google y M365 conectados la respuesta puede traer el doble.

@@ -118,15 +118,14 @@ def preparar_sincronizacion(db: Session, instance_id: str, org_id: Optional[str]
     import json
     import logging
 
-    from app.core.encryption import decrypt_value
-
     inst = get_salesforce_instance(db, instance_id, org_id)
     if not inst:
         raise error(404, "no_encontrado", detail="Salesforce integration instance not found or disabled", que="integracion")
     if not get_salesforce_connector(db, inst.connector_id):
         raise error(400, "integracion_no_es_salesforce", detail="This instance is not a Salesforce connector")
     try:
-        config = json.loads(decrypt_value(inst.encrypted_config) if inst.encrypted_config else "{}")
+        from app.services.marketplace_service import config_de_instancia
+        config = config_de_instancia(db, inst)
     except Exception:
         logging.getLogger(__name__).debug("sync_salesforce_opportunities: excepcion ignorada", exc_info=True)
         config = {}

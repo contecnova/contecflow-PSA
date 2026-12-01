@@ -160,7 +160,9 @@ def _panel(db: Session, org_id: str, p: Periodo, titulo: str, formato: str, user
 def _descargar(formato: str, p: Periodo, title: str, db: Session, current_user: User):
     org_id = str(current_user.organization_id or "global")
     panel = _panel(db, org_id, p, title, formato, user_id=current_user.id)
-    descarga = exportar_panel(formato, nombre="bi_report", panel=panel)
+    # Sin ids a la vista (30-11-2026): el fichero lleva el título del informe y el periodo, no «bi_report».
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    descarga = exportar_panel(formato, nombre=nombre_de_fichero(title, p.fecha_desde, p.fecha_hasta), panel=panel)
     auditar_exportacion(db, current_user, "bi_panel", formato, len(panel.categorias), objeto="bi_report",
                         extra={"desde": str(p.fecha_desde), "hasta": str(p.fecha_hasta)})
     db.commit()

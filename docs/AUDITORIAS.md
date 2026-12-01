@@ -1,6 +1,6 @@
 # Auditorías de todo tipo y motor de formularios común — manual técnico
 
-**Estado (30-11-2026):** fases **F0, F1, F2, F3 y F4 hechas**. F0: datos, migración, unificación con Certificaciones,
+**Estado (30-11-2026):** fases **F0 a F7 hechas: módulo cerrado** (F7, §16: los otros cinco formularios en el motor común —desempeño, PIR, actas de ALM, formularios públicos y campos dinámicos del Service Desk—, el séptimo lenguaje de condiciones en el común y la IA como propuesta; migraciones `241_formularios_comunes` y `242_formularios_comunes_datos`). F0: datos, migración, unificación con Certificaciones,
 semillas, capacidades, GRC y BPM base. F1 (§10): motor de formularios con constructor en pantalla
 (`/auditorias/formularios`), validación completa, evaluación con paridad Python/TypeScript, versiones congeladas con
 huella, biblioteca con duplicar e intercambio JSON, bancos, «generar desde norma» y traducción es/en/zh; API
@@ -15,8 +15,18 @@ F4 (§13): móvil sin conexión sobre la PWA (D7): descarga de la auditoría (de
 ejecutor móvil `/auditorias/:id/movil` con la evaluación común, cola local cifrada (AES-GCM) por persona y empresa,
 sincronización por las rutas de F2 con registro de captura y sincronización, conflictos guardados como copia en el
 servidor para resolver, caducidad por empresa y borrado al salir; migración `234_auditorias_f4` (solo aditiva).
+F5 (§14): externos que ejecutan (auditor externo por enlace con alcance mínimo, código por correo opcional, intentos
+limitados y registro de cada acceso) y autoevaluaciones de proveedores y clientes desde sus portales, con la misma
+ejecución y evaluación; la del proveedor alimenta su evaluación de riesgo (D-19); migración `236_auditorias_f5` (solo
+aditiva).
+F6 (§15): analítica sobre el motor analítico propio (6 vistas `ana_v_*`, 14 métricas, teselas del catálogo en el panel,
+Nexus), retirada de los alias de rutas de Certificaciones (obsoletas, la pantalla usa `/auditorias`), auditorías como
+evidencia automática de controles (informe de cumplimiento y Certificaciones), SoD «quien propone el programa no lo
+aprueba», calendario por semana y reprogramar arrastrando, imágenes del estándar fuera y enlace por plan; migración
+`239_auditorias_f6` (solo vistas).
 Sin probar: los tests están escritos (`tests/test_auditorias_f0.py`, `tests/test_formularios_f1.py`,
-`tests/test_auditorias_f2.py`, `tests/test_auditorias_f3.py`, `tests/test_auditorias_f4.py`,
+`tests/test_auditorias_f2.py`, `tests/test_auditorias_f3.py`, `tests/test_auditorias_f4.py`, `tests/test_auditorias_f5.py`,
+`tests/test_auditorias_f6.py`, `tests/test_formularios_f7.py`,
 `frontend/src/lib/formularios/evaluar.test.ts`, `frontend/src/lib/auditorias/almacenSinConexion.test.ts`) y se
 ejecutan en la prueba general.
 **Propuesta y decisiones:** [docs/propuestas/AUDITORIAS.md](propuestas/AUDITORIAS.md) (§7: D1–D14 tomadas el
@@ -37,6 +47,8 @@ cada `upgrade`, generada desde los modelos) y únicos que empiezan por la empres
 (`{"es", "en", "zh"}`). Nada fijo en código salvo los tipos de pregunta y las familias de auditoría.
 
 ### 2.1 Motor de formularios (`app/models/formularios.py`)
+
+F7 (§16): más `frm_envios` (respuestas de los formularios de otros módulos, una fila por registro de origen) y `frm_preguntas.extra` (migración 241).
 
 | Tabla | Para qué | Único por empresa |
 |---|---|---|
@@ -71,9 +83,9 @@ Congelado (`app/services/formularios/esquema.py`): `contenido()` serializa secci
 | `aud_acciones` | Acción (generaliza `cert_acciones`): clase `contencion/correctiva/preventiva/mejora`, método `simple/cinco_porques/ishikawa/ocho_d/a3` con su análisis estructurado, tarea, verificación de eficacia diferida. | — |
 | `aud_escalados` | Registro de escalados hechos. | — |
 | `aud_accesos` | Acceso temporal por enlace (solo la huella del token): alcance (programa de certificación, auditoría o plan), modo `lectura/ejecucion` (D6). | huella del token |
-| `aud_accesos_registro` | Lo que consulta cada acceso (recurso, IP, momento). | — |
+| ~~`aud_accesos_registro`~~ | Retirada en la migración 243 (D-15): cada consulta de un acceso es una entrada de la auditoría común encadenada (`EXTERNAL_READ`, `resource_id` = el acceso; recurso, detalle e IP; marca `registro_de_acceso`). | — |
 
-`aud_auditorias`, `aud_hallazgos`, `aud_acciones`, `aud_accesos` y `aud_accesos_registro` llevan la columna
+`aud_auditorias`, `aud_hallazgos`, `aud_acciones` y `aud_accesos` (y `aud_accesos_registro` hasta la 243) llevan la columna
 `origen` (`auditorias` | `certificacion`), que es el **discriminador de herencia de tabla única** (§3).
 
 ## 3. Unificación con Certificaciones (D2) y migración 225
@@ -95,8 +107,9 @@ accesos) responden igual. Cambios en la fachada:
 - un token del módulo no abre `/certificaciones/auditor/<token>` y una auditoría del módulo da 404 por las rutas
   de Certificaciones (las subclases solo ven las suyas).
 
-Las rutas de Certificaciones son **alias durante una fase** y se retiran en F6 (D2); `certificaciones.auditar`
-sigue valiendo en ellas. `cert_auditores` y `cert_entidades` se quedan (son del dominio de certificación) y el
+Las rutas de Certificaciones eran **alias durante una fase**; en F6 (D2, §15.2) la pantalla pasa a `/auditorias` y
+las 14 quedan **obsoletas** (siguen respondiendo, fuera de OpenAPI; docs/integraciones/RUTAS_OBSOLETAS.md);
+`certificaciones.auditar` sigue valiendo en ellas. `cert_auditores` y `cert_entidades` se quedan (son del dominio de certificación) y el
 módulo las usa.
 
 ### 3.2 Qué hace la migración
@@ -191,7 +204,7 @@ acción, 8 pasos; generaliza `cert_audit_capa`, que se conserva como variante). 
 lineales. Los tipos sembrados apuntan a `audit_execution`. F1 añade `audit_template_publication` (publicación de
 una plantilla, 7 pasos; §10.5): 67 sembrados, 53 lineales. `supplier_audit`, `audit_program` y `lpa_escalation`
 llegan con sus fases (F3, F5). F3 añade `audit_program`, `layered_process_audit` y
-`lpa_escalation` (§12.8; 58 lineales); `supplier_audit` sigue para F5.
+`lpa_escalation` (§12.8; 58 lineales); F5 añade `external_audit` y `supplier_audit` (§14.7; 72 lineales).
 
 ## 9. Lo que queda (F2–F7)
 
@@ -199,11 +212,9 @@ llegan con sus fases (F3, F5). F3 añade `audit_program`, `layered_process_audit
 - **F2** — ✅ hecha el 30-11-2026 (sin probar): ver §11.
 - **F3** — ✅ hecha el 30-11-2026 (sin probar): ver §12.
 - **F4** — ✅ hecha el 30-11-2026 (sin probar): ver §13.
-- **F5** — externos y portales: accesos en modo `ejecucion`, autoevaluación de proveedores (alimenta su riesgo),
-  auditorías de cliente, 8 idiomas del portal, proceso `supplier_audit`.
-- **F6** — analítica (`ana_v_*`, métricas), controles del informe de cumplimiento, retirar los alias de rutas de
-  Certificaciones y `AuditoriasCert.tsx` sobre la bandeja única, vigilantes.
-- **F7** — pasar al motor los otros cinco formularios y la IA (D11).
+- **F5** — ✅ hecha el 30-11-2026 (sin probar): ver §14.
+- **F6** — ✅ hecha el 30-11-2026 (sin probar): ver §15.
+- **F7** — ✅ hecha el 30-11-2026 (sin probar): ver §16. Módulo cerrado.
 
 ## 10. F1 — motor de formularios: constructor, versiones, biblioteca, bancos, norma y traducción
 
@@ -722,7 +733,7 @@ códigos, avisos, textos y pantallas.
 La SoD «quien propone el programa no lo aprueba» no se añade (no la pide ninguna decisión; se puede sumar como
 regla en `grc_sod_rules`). Arrastrar para reprogramar en el calendario y la vista semana: no (se edita la auditoría).
 Ausencias por horas o turnos no se miran (solo ausencias aprobadas de días y `away_*`). Métricas certificadas del
-cumplimiento del plan y de LPA: F6 (sobre estas mismas definiciones).
+cumplimiento del plan y de LPA: F6 (sobre estas mismas definiciones). **Hecho en F6 (30-11-2026):** la SoD del programa, el arrastre y la vista semana (§15.4) y las métricas (§15.1).
 
 ## 13. F4 — móvil sin conexión (PWA, D7)
 
@@ -909,3 +920,573 @@ Anotar la foto (dibujar o difuminar caras sobre la imagen; hoy se avisa de no fo
 al recargar la PWA sin red (exige guardar el perfil fuera de memoria: decisión de seguridad pendiente), vídeo
 comprimido en el dispositivo (se guarda tal cual), escanear el QR del ámbito con la cámara (el código viaja en el
 paquete) y el modo sin conexión para externos (F5).
+
+## 14. F5 — externos que ejecutan y autoevaluaciones por los portales
+
+**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f5.py`; se ejecutan en la prueba general).
+**Migración `236_auditorias_f5`** (padre `235_analitica_tipo_de_personal`; de ella cuelga después la 237 del motor
+analítico: una sola cabeza). Solo aditiva, autónoma (no importa `app.services` ni los modelos) e idempotente, válida
+desde cero en PostgreSQL y SQLite. **Ninguna tabla nueva**: se reutilizan `aud_accesos` y `aud_accesos_registro` (los
+de Certificaciones son sus filas `origen = 'certificacion'`), `cert_auditores`, el portal del proveedor y el de
+clientes.
+
+| Tabla | Columnas nuevas | Para qué |
+|---|---|---|
+| `aud_accesos` | `exige_codigo`, `codigo_hash`, `codigo_hasta`, `intentos_fallidos`, `bloqueado_hasta`, `sesion_hash` (índice), `sesion_hasta`, `idioma` | Código de un solo uso por correo (solo su huella; 10 min), intentos limitados con bloqueo de 15 min, la sesión que abre el código (huella; 8 h como mucho y nunca más que el acceso) e idioma del destinatario. |
+| `aud_auditorias` | `ejecutor_externo` (`auditor`/`proveedor`/`cliente`), `externo_objeto_id`, `bloqueada_por_externo` + índice (empresa, ejecutor, objeto) | Quién la hace desde fuera (auditor de `cert_auditores`, proveedor de `subcontractors` o cliente de `clients`; sin clave ajena porque son tres tablas: el servicio lo valida por empresa) y quién la tiene. |
+| `aud_respuestas` / `aud_evidencias` | `respondida_por_externo` / `subida_por_externo` | La persona de fuera (`auditor:<id>`, `proveedor:<proveedor>:<usuario>`, `cliente:<cliente>:<persona>`) para el registro y el RGPD. |
+| `aud_configuracion` | `externos_codigo` (no), `externos_max_dias` (30), `externos_intentos_max` (5) | Por empresa: exigir siempre el código, plazo máximo del enlace e intentos. |
+| `supplier_risk_assessments` | `auditoria_id` (FK `SET NULL`, índice) | La evaluación de riesgo del proveedor que nace de su autoevaluación o auditoría (D-19). |
+
+`tests/test_auditorias_f0.py` descuenta estas columnas al comparar la 225 con los modelos (la 225 sigue congelada).
+
+### 14.1 Una sola ejecución, tres caminos de fuera
+
+`app/services/auditorias/externos.py`. La ejecución de F2 se partió en núcleos sin «quién» ni confirmación que usan
+dentro y fuera (sin tercera lógica): `ejecucion.nueva` (crear), `ejecucion.aplicar_lote` (respuestas idempotentes y
+reevaluación con `formularios/evaluar.py`), `ejecucion.completar_envio` (completa, firma exigida, nota, semáforo y
+huella) y `evidencias.subir_en`/`firmar_en`/`borrar_en`. Quien actúa desde fuera es un `Actor` (empresa, tipo,
+objeto, **bloqueo** —la entidad: el auditor, el proveedor o el cliente; en los portales pueden colaborar varias
+personas de la misma entidad— y **clave** de la persona). Reglas:
+
+- Una auditoría de fuera no la toma nadie de dentro (`empezar` interno → 409 `aud_ejecucion_externa`; no sale para
+  llevar al móvil ni con permiso de empezar en la ficha). La ficha interna avisa de quién la hace.
+- Fuera solo se ve `ficha_externa`: formulario congelado, respuestas, evidencias propias (sin firmas), evaluación,
+  umbrales del tipo y permisos. Ni hallazgos, ni personas de la empresa, ni otras auditorías.
+- Los documentos (evidencias y firmas) quedan a nombre del contacto del proveedor (es usuario) o, para el auditor y
+  el cliente, del responsable de la auditoría (Documentos exige una persona); quién lo subió de verdad queda en
+  `subida_por_externo` y en la auditoría encadenada. Sin responsable: 409 `aud_sin_responsable`.
+- Al enviar, aviso común (`aud.aviso.enviada_externo`) al responsable y a quien la creó; la revisión y el cierre son
+  los de F2 (hallazgos propuestos → hallazgos → acciones), por una persona interna (nunca el ejecutor).
+
+### 14.2 Auditor externo por enlace (D6, BPM `external_audit`)
+
+- **Conceder** (`POST /auditorias/accesos`, `auditorias.administrar`): auditor de `cert_auditores` activo, con NDA y
+  independencia declarada (los mismos 409 `cert_*` de Certificaciones); alcance **una auditoría o un plan** (422
+  `aud_alcance_unico`); modo `ejecucion` o `lectura`; días hasta `externos_max_dias` (422 `aud_acceso_demasiado_largo`)
+  y dentro de su periodo de actuación; código por correo si la empresa lo exige o se marca (sin correo, 409
+  `aud_acceso_sin_correo`); idioma del correo. El token (`secrets.token_urlsafe(32)`) se devuelve **una vez** y se
+  manda al correo del auditor en su idioma; se guarda solo su huella SHA-256. En modo ejecución la auditoría pasa a
+  `ejecutor_externo = 'auditor'` (si estaba planificada, sin auditor interno).
+- **Independencia (D14) y SoD**: con independencia exigida por el tipo, un auditor con conflictos de interés
+  declarados → 409 `aud_externo_con_conflicto`; el auditado de la auditoría no concede el acceso (regla `ser_auditado`
+  ↔ `auditar`, 403 `aud_sod_auditor_es_auditado`, registrada en `grc_sod_violations`).
+- **Plan**: entran sus auditorías aún sin persona interna o ya de ese auditor; la primera vez que empieza una, queda
+  suya.
+- **Revocar** y **registro** (`/accesos/{id}/revocar`, `/accesos/{id}/registro`): revocar borra también la sesión y
+  el código.
+- **Rutas sin sesión** (`/auditorias/externo/{token}…`, sesión `sesion_de_sistema("auditorias: acceso externo")` que
+  publica la empresa del acceso al resolverlo; docs/seguridad/rutas_anonimas.md): `GET` inicio (¿código? y alcance),
+  `POST /codigo` (3/min), `POST /codigo/verificar` (10/min), `GET /auditorias/{id}`, `POST …/empezar`, `PUT
+  …/respuestas`, `POST …/evidencias`, `GET` y `DELETE …/evidencias/{id}`, `POST …/firmas`, `POST …/enviar`. Límite por
+  IP en todas (slowapi) y, en el código, por acceso (`externos_intentos_max` fallos → 429 `aud_acceso_bloqueado` 15
+  min). La sesión del código va en la cabecera `X-Sesion-Externa` (solo en memoria de la pestaña). **Sin
+  enumeración**: token malo, caducado o revocado → el mismo 401 `aud_acceso_no_valido`; auditoría fuera del alcance →
+  404 como si no existiera. Modo lectura → 403 `aud_acceso_solo_lectura` al escribir.
+- **Registro**: cada consulta (`inicio`, `vista`, `auditoria`, `evidencia`, `codigo`) en la auditoría encadenada (desde la
+  243 una sola entrada marcada como registro de acceso; antes también en `aud_accesos_registro`) (`EXTERNAL_READ`, `CODE_FAIL`, `CODE_OK`, `START`, `ANSWER`, `CREATE`/`DELETE` de evidencias,
+  `SIGN`, `SUBMIT`, `VIEW`), con actor «externo», el acceso y la IP.
+- Pantalla `/auditoria-externa/:token` (`pages/auditorias/AuditorExternoPage.tsx`, sin sesión): código si hace falta,
+  lista de su alcance y el ejecutor externo. El enlace del auditor de Certificaciones (`/auditor/:token`, solo lectura
+  de un programa) **no cambia**.
+
+### 14.3 Autoevaluaciones de proveedores y clientes (D13, BPM `supplier_audit`)
+
+- **Asignar** (`POST /auditorias/autoevaluaciones`, `auditorias.gestionar`): destino `proveedor` o `cliente`, hasta 200
+  destinatarios, tipo de familia `proveedor`/`cliente`/`autoevaluacion` (por defecto `autoevaluacion`), formulario
+  publicado (o el del tipo), título y fecha límite. Nace una auditoría por destinatario (`ejecutor_externo`,
+  `externo_objeto_id`; ámbito automático si alguno apunta a esa entidad, D4) y sus contactos reciben **aviso** (la
+  campana de la aplicación para los contactos del proveedor, que son usuarios; la del portal para los clientes,
+  `avisos_del_portal`) y **correo en su idioma** (`aud.correo.autoevaluacion_*`, 8 idiomas, por la puerta común de
+  correo encolable). Proveedor dado de baja → 409 `aud_destino_inactivo`; sin contactos, se crea igual y la respuesta lo
+  dice. `GET /autoevaluaciones/destinos?destino=` lista los posibles con cuántos contactos tienen; `GET
+  /autoevaluaciones` lo asignado fuera (también lo de auditores).
+- **Portal del proveedor** (`/api/v1/supplier-portal/autoevaluaciones`, `proveedores.portal`; el proveedor sale de la
+  ficha de quien llama, ninguna ruta lo recibe) y **portal de clientes** (`/api/v1/portal/autoevaluaciones`, sesión del
+  portal; la empresa cliente sale de su cuenta, sin ella 403 `aud_portal_sin_cliente`): las mismas rutas (lista, ficha,
+  empezar, respuestas, evidencias, ver/quitar evidencia, firma, enviar). Solo lo asignado a SU entidad (otra: 404).
+  Pantallas: pestaña **Autoevaluaciones** del portal del proveedor (`?seccion=autoevaluaciones`, textos es/en/zh del
+  operador) y sección **Autoevaluaciones** del portal de clientes (`PortalAutoevaluaciones.tsx`, 8 idiomas con las
+  claves `autoeval.*` y los `err_srv.aud_*` del portal). El formulario sale en el idioma del portal si la versión lo
+  trae.
+- **Revisión**: la de siempre (F2) desde `/auditorias/:id`.
+
+### 14.4 D-19: la autoevaluación del proveedor alimenta su evaluación de riesgo
+
+Medido de nuevo el 30-11-2026 (`docs/propuestas/DUPLICADOS.md` D-19): de las tres evaluaciones, **`supplier_risk_assessments`
+es la misma cosa** que la autoevaluación de riesgo del proveedor; `vendor_scores` (desempeño del fabricante de ALM) y
+`cert_proveedores` (alcance en un programa de certificación) responden otras preguntas y no se tocan. Por eso no hay
+una evaluación nueva: `app/services/auditorias/riesgo_proveedor.py` lleva la auditoría al camino de Proveedores
+(`proveedores.grc.evaluar`, misma puntuación, nivel, próxima revisión y aviso):
+
+- `GET /auditorias/{id}/evaluacion-de-riesgo` (`auditorias.ver`): **propuesta** desde las `etiquetas_riesgo` de las
+  preguntas (criterios de Proveedores: `data_access`, `criticality`, `dependency`, `financial`, `location`,
+  `security`); por criterio, cumplimiento (puntos / posibles de la evaluación común) → riesgo 1–5 (100 % → 1, 0 % → 5).
+- `POST` (`auditorias.gestionar` y además `proveedores.gestionar`): con la auditoría en revisión o cerrada, una sola
+  vez por auditoría (409 `aud_riesgo_ya_evaluado`); quien revisa puede cambiar los criterios (sin ninguno, 422
+  `aud_sin_criterios_de_riesgo`). La evaluación lleva `auditoria_id` y el código en la nota; auditoría encadenada
+  `ROUTE`.
+- Semilla nueva `app/data/auditorias/plantillas/autoevaluacion_proveedor.yaml` (seguridad, datos, continuidad y
+  solvencia, con sus criterios de riesgo). El tipo `proveedor` apunta ahora al proceso `supplier_audit`.
+- Sin datos que migrar: ninguna evaluación existente se mueve ni se pierde.
+
+### 14.5 API (+11 rutas de escritura con guarda: `RUTAS_ESPERADAS` 1565 → 1576)
+
+`app/api/v1/endpoints/auditorias_externos.py` (montado en `/auditorias` antes de `/{auditoria_id}`): con
+`auditorias.administrar` `GET`/`POST /accesos`, `POST /accesos/{id}/revocar`, `GET /accesos/{id}/registro`, `PATCH
+/configuracion/externos`; con `auditorias.gestionar` `GET /autoevaluaciones/destinos`, `POST /autoevaluaciones`, `POST
+/{id}/evaluacion-de-riesgo`; con `auditorias.ver` `GET /configuracion/externos`, `GET /autoevaluaciones`, `GET
+/{id}/evaluacion-de-riesgo`; y las 11 sin sesión de §14.2. `app/api/v1/endpoints/auditorias_portal.py`: 9 rutas en
+`/supplier-portal/autoevaluaciones` (`proveedores.portal`, 6 de escritura) y 9 en `/portal/autoevaluaciones` (sesión
+del portal, 6 de escritura). Sin prefijo nuevo (ABAC ya cubre `/auditorias`, `/supplier-portal` y `/portal`).
+Recuentos ajustados (contados leyendo los ficheros, sin ejecutar): `tests/test_guardas_deniegan.py` 1576,
+`tests/test_guardas_de_rol.py` (portal de cliente 49, sin sujeto 79), `tests/test_rutas_anonimas_contexto_2026_11.py`
+(115). Códigos nuevos (es/en/zh, `auditorias.json` + `--sincronizar`): `aud_ejecucion_externa`, `aud_alcance_unico`,
+`aud_acceso_demasiado_largo`, `aud_acceso_sin_correo`, `aud_externo_con_conflicto`, `aud_acceso_no_valido`,
+`aud_acceso_bloqueado`, `aud_codigo_necesario`, `aud_codigo_no_exigido`, `aud_codigo_no_valido`,
+`aud_acceso_solo_lectura`, `aud_sin_responsable`, `aud_portal_sin_cliente`, `aud_destino_inactivo`,
+`aud_no_es_de_proveedor`, `aud_riesgo_ya_evaluado`, `aud_sin_criterios_de_riesgo`; entidades `aud_acceso`,
+`aud_auditor_externo`, `aud_proveedor`, `aud_cliente`.
+
+### 14.6 Pantallas (solo kit)
+
+- Pestaña **Externos y portales** de `/auditorias` (`components/auditorias/Externos.tsx`; `auditorias.gestionar` o
+  `auditorias.administrar`): autoevaluaciones (asignar, seguir, evaluación de riesgo del proveedor), enlaces de
+  auditores (conceder con el enlace visible una vez y copiable, revocar, registro) y configuración.
+- **Ejecutor externo** (`components/auditorias/EjecutorExterno.tsx`): la misma `CampoDePregunta` y la misma `Firma`
+  (ahora aceptan un traductor de fuera, `traducir`, y abrir evidencias por el canal, `onAbrir`) y la misma evaluación
+  TS; un canal por camino (`services/api/auditoriasExternos.ts`: enlace, proveedor, cliente).
+- Textos del operador `aud.ext_*` (es/en/zh); portal `autoeval.*`, `nav_autoevaluaciones`,
+  `portal_avisos.tipo_autoevaluacion` y `err_srv.aud_*` en los 8 idiomas. Sin CSS nuevo.
+
+### 14.7 GRC, RGPD, retención y BPM
+
+- **Auditoría encadenada**: concesión (`GRANT`), revocación, configuración, asignaciones (`CREATE` con el externo),
+  evaluación de riesgo (`ROUTE`) y todo lo del externo (§14.2), con actor «externo» cuando no es un usuario.
+- **RGPD** (datos de externos): la copia (`externos.copia_rgpd`) da lo que una persona de fuera respondió y subió
+  (cuentas del portal de clientes y ficha de auditor externo por su correo; los contactos del proveedor son usuarios y
+  ya entran en la copia de auditorías); la supresión (`externos.suprimir_rgpd`) **seudonimiza** su clave en respuestas,
+  evidencias (quita además la ubicación) y bloqueos, salvo bloqueo legal (`auditorias`, `auditoria_evidencias`); lo
+  respondido, las fotos y las firmas se conservan como registro (art. 17.3.b/e). Enganchado en
+  `cab_service/gdpr._ejecutar_solicitud` antes de la supresión del auditor de Certificaciones. Correos: solo el del
+  auditor (de su ficha) y los de los contactos; en pantalla se enmascara.
+- **Retención**: sin purgas nuevas: el registro de accesos sigue en `auditoria_accesos_registro`, las auditorías y
+  evidencias en las suyas y los documentos heredan la de Documentos.
+- **Privilegios**: capacidades de siempre; los portales solo con su sesión y lo de su entidad; el enlace con alcance
+  mínimo.
+- **Multitenant**: token ligado a empresa y objeto (se publica la empresa del acceso); portales acotados a la entidad
+  de quien llama; fila ajena = 404. De paso, los 3 hallazgos de `audit_tenant_isolation.py --strict` en la zona:
+  `escalado.py` (empresa en las tres tablas de la consulta de acciones), `evidencias._bytes_de_documento`
+  (`DocumentVersion` filtrada por la empresa) y `rgpd.suprimir` (`AudPlan` de la empresa de la persona).
+- **BPM** (es/en/zh, `PROCESS_CATALOGUE` y `pages/bpm/catalogo/`): `external_audit` (7 pasos) y `supplier_audit` (7);
+  **72 lineales** (`tests/test_bpm_catalogo_traducible.py`, `lineales.test.ts`). Módulos → proceso:
+  `auditorias`, `portal` y `supplier-portal` (`app/core/procesos_de_modulo.py`).
+
+### 14.8 Tests escritos (sin ejecutar)
+
+`tests/test_auditorias_f5.py`: el auditor externo ejecuta con la ejecución común (huella del token, nadie de dentro la
+toma, nada interno en la ficha, respuestas idempotentes con su clave de externo, firma, envío, registro y auditoría
+encadenada); el mismo 401 para token malo, revocado o caducado; 404 fuera del alcance y otra empresa; modo lectura;
+código por correo con huella, intentos, bloqueo y sesión; independencia y SoD; alcance único y plazo máximo;
+capacidades; autoevaluación de proveedor por su portal y paso a la evaluación de riesgo una sola vez; actor del
+portal de clientes; RGPD de externos; migración 236 (encadenada, autónoma, una cabeza, igual que los modelos, sube y
+baja en SQLite); BPM, códigos, textos de correo en 8 idiomas y pantallas. Ajustados: `tests/test_auditorias_f0.py`
+(9 plantillas y columnas de la 236), `tests/test_bpm_catalogo_traducible.py` y `lineales.test.ts` (72),
+`tests/test_guardas_deniegan.py`, `tests/test_guardas_de_rol.py` y `tests/test_rutas_anonimas_contexto_2026_11.py`.
+
+### 14.9 Lo que no entra en F5
+
+Imágenes del estándar en el ejecutor externo (necesitan una ruta propia por canal; hoy no se muestran fuera); trabajo
+sin conexión para externos; enlace de auditor externo con alcance de **plan** desde la pantalla (la API lo admite; la
+pantalla concede por auditoría); auditoría in situ derivada automáticamente de una autoevaluación (se crea a mano o
+por un plan); retirar los alias de Certificaciones (F6). **Hecho en F6 (30-11-2026):** imágenes del estándar fuera, enlace por plan en pantalla y alias retirados (§15.2, §15.5).
+
+## 15. F6 — analítica, alias retirados, controles de cumplimiento y restos de F3/F5
+
+**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f6.py`; ajustados
+`tests/test_motor_analitico_f5.py` —recuento de calculadas y de registros— y
+`tests/test_rutas_anonimas_contexto_2026_11.py` —116—; se ejecutan en la prueba general). **Migración
+`239_auditorias_f6`** (padre `238_flujos_motor_comun`; una sola cabeza): solo crea las seis vistas del motor analítico
+(DDL escrito en la migración, igual al de la semilla; autónoma; PostgreSQL con `security_barrier`, filtro de empresa y
+`SELECT` al rol `contecflow_analitica`; SQLite, vistas simples; deshacer las borra). Ninguna tabla ni columna nueva.
+
+### 15.1 Analítica sobre el motor analítico propio (sin BI duplicado)
+
+**Medido antes:** el panel del módulo (`ejecucion.panel`) contaba en Python; el cumplimiento del plan
+(`planificacion.cumplimiento`) y la cobertura LPA (`lpa.cobertura`) eran funciones con «quién»; el motor analítico no
+tenía ninguna entidad de auditorías. Nada se calcula dos veces:
+
+- **Capa semántica** (`app/data/analitica/entidades.yaml` v4): `tipos_auditoria` (nombre del JSON por idioma con
+  `expr_sqlite`, familia con `value_map` de las 17), `ambitos_auditoria`, `auditorias` (estado, semáforo, nota, capa
+  LPA, conclusión, ejecutor externo, «del plan», fecha prevista y límite = ventana o prevista), `hallazgos_auditoria`
+  (clasificación = severidad, estado, crítico, destino), `acciones_auditoria` (clase, método, estado, plazo, hecha,
+  verificada; se enseña por el código de su tarea) y `escalados_auditoria`. Legibles: código y nombre (`AUD-…` ·
+  título, `HAL-…` · título, código · nombre del ámbito, nombre del tipo); los ids solo unen y agrupan (regla del
+  usuario: nada de identificadores en la salida). Todas las columnas exigen **`auditorias.gestionar`** (campo nuevo
+  `capacidad_requerida` de la entidad, que heredan sus columnas: `catalogo/semilla.py` y `esquema.desde_semilla`).
+- **Generador de vistas** (`catalogo/vistas.py`): `expr_<dialecto>` por columna y `requiere` por entidad;
+  `vistas.aplicar` solo crea las entidades cuyas tablas existen (`solo_con_tablas`): la 215 corre antes que la 225 y,
+  desde cero, no puede crear vistas sobre `aud_*`; las crea la 239.
+- **Métricas** (`metricas.yaml` v6, categoría `auditorias`, `capacidad_requerida: auditorias.gestionar`; en borrador
+  hasta que un administrador las certifica, D9):
+
+| Clave | Tipo | Qué mide | Dimensiones |
+|---|---|---|---|
+| `auditorias_total` | declarativa | Auditorías (dos orígenes), por fecha prevista | estado, semáforo, origen, tipo, familia, ámbito, nivel del ámbito, capa LPA, auditor, del plan, ejecutor externo |
+| `auditorias_nota_media` | declarativa | Media de la nota de las cerradas (la del panel) | tipo, familia, ámbito, nivel, capa LPA, origen, auditor; grano mes |
+| `auditorias_semaforo_rojo_pct` | declarativa | % en rojo de las que tienen semáforo (sin anuladas) | tipo, familia, ámbito, capa LPA, origen |
+| `auditorias_vencidas` | declarativa | Sin hacer con la fecha límite pasada, hoy | tipo, familia, ámbito, capa LPA, origen, auditor |
+| `auditorias_cumplimiento_plan` | calculada | Hechas a tiempo / (a tiempo + tarde + vencidas) del módulo en el periodo | — |
+| `auditorias_nc_repetidas` | calculada | Pares ámbito-pregunta que fallan en ≥ 2 auditorías del periodo | — |
+| `auditorias_lpa_por_capa` | calculada | Cumplimiento del plan por capa LPA (una fila por nivel, con su nombre) | — |
+| `hallazgos_auditoria_total` | declarativa | Hallazgos registrados | clasificación, estado, crítico, destino, origen, tipo, ámbito, capa |
+| `hallazgos_auditoria_abiertos` | declarativa | Hallazgos sin cerrar | clasificación, estado, crítico, origen, tipo, ámbito |
+| `acciones_auditoria_abiertas` / `_vencidas` | declarativa | Abiertas o en curso / y con el plazo pasado, hoy | clase, método, origen, responsable |
+| `acciones_auditoria_eficacia` | declarativa | Verificadas eficaces / verificadas | clase, método, origen |
+| `escalados_auditoria` / `_abiertos` | declarativa | Escalados hechos / sin resolver | motivo, objeto, nivel |
+
+- **Una sola cifra**: las calculadas (`app/services/metrics/auditorias.py`) llaman a las funciones nuevas sin «quién»
+  `planificacion.cumplimiento_de`, `lpa.nc_repetidas_de` (con `lpa.nok_repetidos`, que usa también la cobertura) y
+  `lpa.cobertura_de`; la pantalla, el panel y el catálogo usan las mismas. Son cifras de empresa: con alcance por
+  proyecto no hay filas y se dice por qué.
+- **Panel** (pestaña Panel de `/auditorias`, `PanelDeAuditorias.tsx`): las 11 cifras son teselas `KpiDelCatalogo`
+  (DashKit) con el dato del panel de respaldo mientras la métrica no esté certificada (lo dice la tesela); el segmento
+  de origen se pasa como filtro y el cumplimiento y las NC repetidas son del año en curso. `GET /auditorias/panel`
+  añade `cumplimiento_plan`, `nc_repetidas`, `semaforo_rojo_pct` y `escalados_abiertos` (mismas funciones).
+- **Nexus y «Preguntar a los datos»**: el catálogo es el mismo; Nexus las lista y las consulta con su herramienta del
+  catálogo y quien no tiene `auditorias.gestionar` no las ve. Glosario v4: «cumplimiento del plan de auditorías», «no
+  conformidad repetida», «no conformidad mayor», «auditoría por capas», «eficacia de las acciones».
+- Límites: el nombre del tipo en la vista es el castellano del JSON (o el primero que haya); la etiqueta de la capa en
+  `auditorias_lpa_por_capa`, también. Las vistas no exponen correo, teléfono, ubicación, fotos ni firmas.
+
+### 15.2 Alias de Certificaciones retirados (D2)
+
+**Medido** (30-11-2026): las 14 rutas `/api/v1/certificaciones/auditorias|hallazgos|acciones` las usaban la pantalla
+`AuditoriasCert.tsx` (por `services/api/certificaciones.ts`, 11 llamadas) y `tests/test_auditorias_f0.py` (comprueba
+que responden igual); ninguna integración, MCP, BPM ni documento de integraciones las cita. Como una integración
+externa podría llamarlas, **no se rompen**: quedan `deprecated` y fuera de OpenAPI (`include_in_schema=False`), con
+sus guardas y su auditoría, en docs/integraciones/RUTAS_OBSOLETAS.md. Las de accesos y `/auditor/{token}` no son
+alias (enlace de solo lectura de un programa) y siguen.
+
+La pantalla usa `/api/v1/auditorias` (`services/auditorias/de_certificacion.py`, sin lógica propia: todo a la fachada
+de siempre): `GET ?ficha=certificacion[&programa_cert_id=]` y `GET /hallazgos?ficha=certificacion[&…]` (ficha de
+Certificaciones, con `certificaciones.ver`); `POST` con `programa_cert_id` (crear), `PATCH /{id}` (plan, estado,
+conclusión… de una de Certificaciones) y `POST /{id}/hallazgos` (con `control_id`), con `certificaciones.auditar`;
+corregir, cerrar, acciones, hecha y verificar ya iban por la fachada desde F2. Mismas reglas (no favorable con NC mayor
+abierta, quien corrige no cierra, quien hace no verifica). Ninguna ruta de escritura nueva: `RUTAS_ESPERADAS` sigue en
+**1576**. Cambio de guardas: además de la de Certificaciones, la de Auditorías (`auditorias.ver` / `auditorias.gestionar`;
+por defecto, los mismos roles).
+
+### 15.3 Auditorías como evidencia automática de controles
+
+`app/services/auditorias/cumplimiento.py`, enganchado en el informe de cumplimiento (`informe_de_cumplimiento.generar`)
+y tomado por Certificaciones como medida (`catalogo.MEDIDAS` → `programas._medida`, con el estado del control tal
+cual: sin datos es `info`, nunca «cumple»):
+
+| Control del informe | Medida | Control común | `pass` si |
+|---|---|---|---|
+| `audit_programme_executed` | `programa_auditoria_interna` | `auditoria-interna` (ISO 27001 9.2, TISAX 1.5.1, IEC 62443 SM-12) | hay auditorías hechas en 12 meses y ninguna del módulo vencida (más el cumplimiento del plan de 12 meses) |
+| `audit_capa_on_time` | `acciones_correctivas_a_tiempo` | `no-conformidades-acciones-correctivas` (ISO 27001 10.2, NIS2 art. 21.4, SOX ELC-04…) | ninguna acción abierta vencida ni hecha tarde en 12 meses (más la eficacia verificada) |
+| `audit_lpa_up_to_date` | `lpa_al_dia` | (para los controles propios de la empresa) | ninguna auditoría LPA vencida en 90 días (más el cumplimiento por capa) |
+
+Títulos `grc.informe_control_audit_*` (es/en/zh). La semilla de controles (`controles.yaml`) enlaza los dos controles
+comunes; la empresa puede enlazar `lpa_al_dia` en los suyos desde la biblioteca editable.
+
+### 15.4 SoD del programa, calendario por semana y reprogramar arrastrando (restos de F3, §12.10)
+
+- **Quien propone el programa no lo aprueba** (ISO 19011): regla `auditorias.proponer_programa` ↔
+  `auditorias.aprobar_programa` en `grc_sod.DEFAULT_SOD_RULES` (sembrada una vez en las empresas que ya tienen reglas,
+  marca `grc.sod.reglas_auditorias_f6_2026_11`; texto `sod.auditorias_proponer_programa__auditorias_aprobar_programa`).
+  `cambiar_estado_programa` → `aprobado` por quien lo creó: 403 `aud_sod_proponente_no_aprueba`, infracción en
+  `grc_sod_violations` y `SOD_BLOCKED` encadenado. Se apaga desactivando la regla en la matriz SoD
+  (`comun.regla_activa`; sin columnas nuevas).
+- **Calendario** (Planificación › Calendario): vista **Mes** o **Semana** (`NavegadorDeSemana`, `lunesDe` y
+  `rangoDeLaSemana` nuevos en el kit, `RejillaPersonaDia.tsx`; en semana la celda enseña los códigos). Con
+  `auditorias.gestionar`, una celda con UNA auditoría planificada o asignada del módulo se **arrastra** a otro día (tipo
+  de arrastre propio; `celda().boton`); con varias, o con teclado, **Reprogramar** en la lista del día (`Modal` con
+  `DateInput`). Va por `PATCH /auditorias/{id}` (la regla de siempre: solo planificadas o asignadas; registro `UPDATE`
+  con antes/después) y mueve la ventana los mismos días. El auditor no cambia (se reasigna en la ficha).
+
+### 15.5 Imágenes del estándar fuera y enlace por plan (restos de F5, §14.9)
+
+- **Imágenes del estándar** para quien hace la auditoría desde fuera: `GET
+  /auditorias/externo/{token}/auditorias/{id}/imagenes/{document_id}` (sin sesión, misma sesión de sistema, 120/min;
+  docs/seguridad/rutas_anonimas.md), `GET /supplier-portal/autoevaluaciones/{id}/imagenes/{document_id}`
+  (`proveedores.portal`) y `GET /portal/autoevaluaciones/{id}/imagenes/{document_id}` (sesión del portal).
+  `externos.contenido_de_imagen`: solo si una pregunta de ESA auditoría la usa (versión congelada o banco LPA
+  copiado); cualquier otro documento, 404. Registro (la consulta en la auditoría encadenada y `VIEW imagen_estandar`). En pantalla,
+  `EjecutorExterno.tsx` las pide por su canal (`verImagen`) y las pinta como fichero local.
+- **Enlace por plan** desde la pantalla (Externos y portales › Conceder): alcance «Una auditoría» o «Un plan» (la API
+  lo admitía desde F5).
+
+### 15.6 GRC, RGPD, retención, privilegios y BPM
+
+- **Auditoría encadenada**: reprogramar (`UPDATE`), SoD del programa (`SOD_BLOCKED`), imagen vista desde fuera
+  (`VIEW`/`EXTERNAL_READ`), operaciones de Certificaciones por la fachada (las de siempre); las consultas de las
+  métricas quedan en `analitica_preguntas` con recibo firmado y canal `panel`.
+- **RGPD**: las vistas no guardan nada; el nombre de las personas (auditor, responsable) es `personal` en la capa
+  semántica (solo con `analitica.datos_personales`; si no, seudónimo). Copia y supresión, las de siempre.
+- **Retención**: sin datos nuevos. **Privilegios**: métricas y columnas con `auditorias.gestionar`; imágenes desde
+  fuera, solo las de su auditoría. **SoD**: regla nueva (§15.4). **Multitenant**: vistas con filtro de empresa
+  (PostgreSQL) y política (SQLite); servicios por `organization_id`.
+- **BPM** (es/en/zh, backend y `pages/bpm/catalogo/textosLineales`): `audit_program` («Aprobación del programa (quien
+  lo propone no lo aprueba)», seguimiento también en el panel del catálogo) y `layered_process_audit` (cobertura por
+  capa como métrica del catálogo). Ningún proceso nuevo: el recuento de lineales no cambia.
+- **Errores**: `aud_sod_proponente_no_aprueba` (es/en/zh) en `scripts/codemods/errores_con_codigo/auditorias.json` y,
+  como lo haría `--sincronizar`, en `app/core/codigos_de_error.py` y `err_srv` (el script importa la aplicación y
+  compila: se pasa en la prueba general).
+
+### 15.7 Tests escritos (sin ejecutar)
+
+`tests/test_auditorias_f6.py`: semilla de entidades y métricas (es/en/zh, capacidad, familias, relaciones), herencia
+de la capacidad, compilación de cada declarativa por cada dimensión (sin ids: el tipo sale por su nombre), migración
+239 (encadenada, una cabeza, autónoma, DDL igual a la semilla, sube y baja en SQLite), la 215 no crea vistas sobre
+tablas que no existen, panel y calculadas con la misma cifra, NC repetidas con la definición de la cobertura, panel con
+teselas del catálogo; las 14 rutas obsoletas siguen respondiendo y la pantalla no las llama; auditoría de
+Certificaciones por `/auditorias` (crear, lista, hallazgo, 409 con NC mayor, estado); controles de cumplimiento
+(`info` sin datos) y medidas; SoD del programa (403 con infracción, otra persona aprueba, regla desactivada no se
+aplica); reprogramar con ventana; calendario y arrastre en pantalla y textos; imagen del estándar desde fuera solo si
+la usa esa auditoría; enlace por plan; BPM y documentación.
+
+### 15.8 Lo que no entra en F6
+
+Teselas del catálogo en otros paneles (dirección, calidad, planta y proveedores de la propuesta §4.8: se montan con
+estas mismas métricas en el diseñador de paneles); arrastrar para reasignar de auditor (se hace en la ficha); imágenes
+del estándar sin conexión para externos (no hay modo sin conexión fuera); la IA de F7.
+
+## 16. F7 — los otros cinco formularios en el motor común, el séptimo lenguaje y la IA (cierre del módulo)
+
+**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_formularios_f7.py`, los casos nuevos de
+`app/data/formularios/casos_de_paridad.json` —que pasan igual `tests/test_formularios_f1.py` y
+`frontend/src/lib/formularios/evaluar.test.ts`— y los ajustados de PIR, evaluaciones, BPM y rutas; se ejecutan en la
+prueba general). Migraciones **`241_formularios_comunes`** (solo aditiva: `frm_envios` y `frm_preguntas.extra`) y
+**`242_formularios_comunes_datos`** (copia con los mismos ids, comprobación fila a fila y retirada del origen SOLO si
+todo cuadra; destructiva anotada en `alembic/NAMING_CONVENTION.md` y `docs/DESPLIEGUE.md` B.2). Una sola cabeza:
+`242_formularios_comunes_datos`. Con F7 se cierra el módulo: D1–D14 aplicadas.
+
+### 16.1 Qué se ha medido de cada formulario y cómo pasa al motor
+
+| Formulario | Medido (antes) | Definición en el motor | Respuestas en el motor | Lo que calculaba y ahora sale de `evaluar` |
+|---|---|---|---|---|
+| Evaluaciones de desempeño | `review_questions` (6 clases, escala, obligatoria) por ciclo; `performance_reviews.answers_json` | Plantilla `uso = desempeno` con el **mismo id que el ciclo**; preguntas con los **mismos ids**; borrador mientras el ciclo está en borrador, **publicada y congelada al activarlo** (antes solo «solo lectura») | `frm_envios` con el **mismo id que la evaluación** | Lo obligatorio que falta (la pantalla no deja enviar) y el progreso; `evaluacion` (nota, progreso, lo que falta) en cada evaluación. La media 1–5 de `score_overall` y los agregados 360 siguen igual (leen las respuestas del motor) |
+| PIR | `criterios`/`preguntas` en JSON en `pir_plantillas` y en cada `pir_revisiones` (copia propia) | Plantilla `uso = pir` con el **mismo id que la plantilla de PIR**; las de fábrica en `pir_fabrica_<ámbito>` de la empresa; si una PIR añade criterios, versión propia sin cambiar la vigente | `frm_envios` con el **mismo id que la PIR** | «Faltan criterios» al enviar (criterios obligatorios sin resultado) y, de regalo, la nota de cumplimiento (sí 1, parcial 0,5, no 0 y falla) |
+| Actas de ALM | `alm_actas.checklist` `[{item, ok, note}]` con los códigos de `ALM_HANDOVER_CHECKLIST` y los añadidos a mano | Plantilla `acta_alm` de la empresa, una versión por cada lista distinta de elementos (`ok_nok_na` sin N/A; el elemento en `extra.item`) | `frm_envios` con el **mismo id que el acta** (nota en el comentario) | Lo marcado y lo que falla (el PDF y la ficha siguen con `[{item, ok, note}]`) |
+| Formularios públicos | `fields_config` existía pero **ninguna ruta lo escribía** (siempre `[]`); `extra_fields` libre por envío | Plantilla `uso = publico` con el **mismo id que el formulario**, solo para los campos adicionales; asunto, descripción, prioridad y categoría siguen siendo el ticket o la tarea | `frm_envios` con el **mismo id que el envío** | Nuevo: el servidor valida lo enviado (obligatorias, tipos, visibilidad) antes de crear nada (422 `frm_respuestas_incompletas`) |
+| Campos dinámicos del Service Desk | `fields` dentro de `sd_dynamic_form_rules.regla_json` (con `visible_when` sobre campos del ticket) y los valores por ticket en `app_settings` (`sd.ticket.dynamic_fields.<ticket>`) | Plantilla `uso = service_desk` con el **mismo id que su fila de reglas**; el tipo exacto (`context_ci`…), la fuente y el atributo en `extra` | `frm_envios` con el **mismo id que el ticket** | La visibilidad, con el dialecto completo (antes la pantalla solo entendía `equals` e `in`) y los campos del ticket como `contexto` |
+
+**No es un formulario (medido) y no se fuerza:** las **pistas de enrutado** del Service Desk (`routing_hints`: `when →
+set`) son reglas de asignación, no preguntas: se quedan en `regla_json` (con la versión y las opciones de contexto)
+y se evalúan con el mismo dialecto (`cumple`). El **historial** de reglas (`sd_dynamic_form_rule_history`) es la
+foto de la configuración entera en cada cambio y se queda como está. Las **reglas globales del portal** (sin empresa,
+en `app_settings`) no caben en el motor (exige empresa) y siguen allí. El **riesgo de proveedor** (sexto de la
+propuesta) ya se alimenta de la autoevaluación desde F5 (D-19) y no era parte de este encargo.
+
+Piezas comunes nuevas:
+
+- `app/services/formularios/adaptadores.py`: funciones **puras** de ida y vuelta de cada forma guardada (sin pérdida:
+  clave original en `extra.clave` si no valía como clave del motor; valor original en `respuesta.origen` si la
+  conversión no es exacta; textos del módulo con la clave del idioma en que se escribieron —la migración usa `es`,
+  texto de partida— y `texto_unico` de vuelta).
+- `app/services/formularios/modulos.py`: plantilla de un módulo (id = el del registro que la posee; `uso` del
+  módulo), `definir` (si la definición es igual a la vigente no crea nada; si no, crea la versión siguiente, la
+  guarda y la **publica** con huella; `marcar_vigente=False` para el cuestionario propio de un registro;
+  `borrador_solo` para el ciclo en borrador), envíos (`guardar_envio`, `envio`, `envios` en bloque, `resultado`
+  —calcula y guarda el de los envíos copiados por la migración—, `borrar_envio`, `ser_formulario`).
+- `frm_envios` (modelo `FrmEnvio`): una fila por registro de origen (`origen_tipo` `pir_revision`,
+  `evaluacion_desempeno`, `acta_alm`, `envio_publico`, `ticket`; único con la empresa), versión, respuestas, resumen
+  de `evaluar`, estado y quién respondió. `frm_preguntas.extra`: lo propio del módulo que el motor guarda y no
+  interpreta; no entra en la huella de lo ya publicado (solo cuando lo hay).
+- La biblioteca de Auditorías (`/auditorias/formularios`) no ofrece las plantillas de los cinco usos
+  (`USOS_DE_MODULO`) salvo que se pidan por `uso`: las mantiene su módulo.
+- `evaluar` (Python y su gemela TS) admite `opciones.contexto`: valores de fuera del formulario a los que se refieren
+  las condiciones; una clave que es pregunta usa siempre la respuesta. Dos casos nuevos de paridad.
+
+### 16.2 Pantallas (mismas rutas, solo kit)
+
+- **Ejecutor común** `components/formularios/RellenarFormulario.tsx`: pinta cada pregunta visible con
+  `CampoDePregunta` y calcula visibilidad, obligatoriedad, errores y progreso con la evaluación común; opciones para
+  filtrar secciones, contexto, traductor de fuera y comentario por pregunta. Lo usan la ficha de PIR (criterios con
+  comentario y preguntas; guarda `respuestas`), el formulario de evaluación (las escalas pasan de estrellas a la
+  selección segmentada del kit; «faltan N respuestas» sale de `evaluar`) y el formulario público `/intake/:token`
+  (campos adicionales; no deja enviar si falta algo).
+- **Constructor común en lista** `components/formularios/EditorDeLista.tsx` con `EditorDePregunta` en modo
+  `sencillo` (sin puntos, crítica, evidencias, control, imagen, riesgos ni LPA): campos adicionales de los
+  formularios públicos (con condiciones entre ellos).
+- **Service Desk** (alta de ticket y portal): la visibilidad de los campos y las pistas de enrutado se evalúan con
+  `cumple` del motor (todos los operadores y combinadores).
+- Pasos entre formas en el navegador: `lib/formularios/modulos.ts` (mismos criterios que los adaptadores).
+- ~~Medido y fuera de alcance~~ **Cerrado el 01-12-2026 (§16.8)**: la captura del checklist en los modales de ALM
+  usa ya el ejecutor común con la definición del catálogo de formularios, y los editores de plantillas de PIR y de
+  cuestionarios de ciclo son el constructor común (`EditorDeLista`/`EditorDePregunta`).
+
+### 16.3 Séptimo lenguaje de condiciones al común
+
+`aplica_si` de las plantillas de Certificaciones (`<parametro> <op> <literal>` con `and`/`or`) se lee y se evalúa en
+`app/services/flujos_comunes/condiciones.py` (`leer_aplica_si`, adaptador `desde_aplica_si` registrado en
+`ADAPTADORES` como `certificaciones_aplica_si`; comparación exacta, un parámetro que falta solo cumple `!=`, como
+antes). `certificaciones/expresiones.py` conserva su API (`validar`, `evaluar`, `ExpresionNoValida`) y solo adapta.
+Paridad con la evaluación de antes (copiada en el test) en `tests/test_formularios_f7.py`. Diferencia de borde a
+favor del común: un parámetro de texto `'3'` frente a una lista de números se compara como número. El lenguaje de
+los formularios **no se fusiona**: tiene gemela TS que corre sin conexión (FLUJOS_EN_BPM.md §6.2).
+
+### 16.4 IA de auditorías (D11): siempre propuesta
+
+`app/services/auditorias/ia.py` y `app/api/v1/endpoints/auditorias_ia.py` (montado en `/auditorias`):
+
+| Ruta | Capacidad | Qué hace (no guarda nada) |
+|---|---|---|
+| `GET/PATCH /auditorias/configuracion/ia` | ver / `auditorias.administrar` | Activar o apagar (por empresa, apagada por defecto); muestra el tope de clasificación y si hay IA local |
+| `POST /auditorias/ia/preguntas` | `auditorias.plantillas` | Preguntas desde una norma de la biblioteca (sus controles activos) o un texto; solo las que pasan `esquema.normalizar` |
+| `POST /auditorias/{id}/ia/resumen` | `auditorias.gestionar` | Resumen de la auditoría para la revisión |
+| `POST /auditorias/{id}/ia/hallazgos` | `auditorias.gestionar` | Hallazgos con clasificación, causa raíz (5 porqués) y acción, **solo de las preguntas que fallaron según `evaluar`** |
+
+Gobernanza: todo por `call_ai` con la función `auditorias` del Hub (proveedor y modelo por función, guardarraíles,
+redacción de datos personales, presupuesto diario, uso y coste en `ai_usage_logs`). **Clasificación**: el contenido
+de una auditoría cuenta como `interno` o la más alta de sus evidencias en Documentos (efectiva, con herencia); por
+encima del tope de la empresa (`CONOCIMIENTO_MAX_CLASIF_EXTERNA`, el del gestor documental) solo va a un proveedor
+**local** sin respaldo y, si no hay, no se manda (409 `aud_ia_confidencial`). Cada propuesta queda en la auditoría
+encadenada con la huella del pedido y de la respuesta, la clasificación y si fue local (nunca el texto). La persona
+añade las preguntas al borrador (constructor: «Proponer preguntas con IA») o crea hallazgos y acciones por las rutas
+de siempre, con su SoD (revisión: bloque de IA). Interruptor en Auditorías › Escalado (junto al planificador).
+
+### 16.5 GRC, RGPD, retención, privilegios y BPM
+
+- **Auditoría encadenada**: cada módulo sigue escribiendo la suya (PIR, evaluaciones, ALM, formularios públicos,
+  Service Desk); la IA, la suya (§16.4); la migración deja su informe en el registro de Alembic.
+- **RGPD**: la copia de la persona incluye `form_submissions` (lo que respondió en `frm_envios`); en la supresión se
+  conserva como registro de su módulo (la ficha se seudonimiza aparte). Los envíos públicos son de personas de fuera
+  y siguen con el envío. **Retención**: tipo `formularios_envios` en `app/db/bloqueo_legal.py` (solo los envíos cuyo
+  registro de origen ya no existe; mientras existe, siguen su suerte) con su texto es/en/zh; borrar una PIR borra su
+  envío.
+- **Privilegios**: las rutas de cada módulo no cambian de capacidad; las de IA, en la tabla de §16.4 (+4 de escritura:
+  `RUTAS_ESPERADAS` 1576 → 1580). **SoD**: la IA no confirma nada; las reglas de siempre se aplican al confirmar.
+- **Multitenant**: todo por `organization_id` (RLS de `frm_envios` por `env.py`); la plantilla de un módulo es de la
+  empresa del registro.
+- **BPM**: proceso lineal nuevo `audit_ai_assist` («Propuestas de IA en auditorías», 7 pasos, es/en/zh, backend,
+  `pages/bpm/catalogo/` y `procesos_de_modulo.py`): 74 lineales.
+- **Errores** (es/en/zh, `scripts/codemods/errores_con_codigo/formularios_f7.json` y a mano en
+  `app/core/codigos_de_error.py` y `err_srv`): `frm_respuestas_incompletas`, `aud_ia_desactivada`,
+  `aud_ia_confidencial`, `aud_ia_respuesta_no_valida`.
+
+### 16.6 Migración 242: qué hace y cómo se deshace
+
+Copia, en este orden, desempeño (plantilla por ciclo con las preguntas de mismo id; envío por evaluación con
+respuestas), PIR (plantillas y revisiones; versión por contenido distinto), actas, formularios públicos y Service
+Desk (campos y valores por ticket). **Comprueba** que lo que da de vuelta el adaptador congelado es igual al origen
+(con los valores por defecto de cada módulo). Un envío que ya existía (lo escribió la aplicación nueva antes de la
+migración) es más reciente: se conserva y no se compara. Si algo no cuadra, `MigracionNoCuadra` con el detalle y **no
+se borra nada**. Solo entonces: `regla_json` sin `fields`, fuera las filas `sd.ticket.dynamic_fields.*` copiadas,
+`review_questions`, `performance_reviews.answers_json`, `criterios`/`preguntas` de `pir_revisiones` y
+`pir_plantillas`, `alm_actas.checklist`, `public_forms.fields_config` y `public_form_submissions.extra_fields`.
+**Deshacer**: recrea columnas y tabla, copia de vuelta desde el motor (mismos ids), devuelve los campos a
+`regla_json` y los valores a `app_settings`, y borra los envíos y las plantillas de los cinco usos. Las funciones de
+conversión van **congeladas** en la migración (copia de los adaptadores; un test comprueba que son las mismas).
+
+### 16.7 Lo que queda
+
+Nada del plan del módulo. Las tres mejoras que se apuntaron aquí se cerraron el 01-12-2026 (§16.8): la captura del
+checklist de actas con `CampoDePregunta` en los modales de ALM; traducir con el traductor del motor los textos de los
+cuestionarios de módulo; y traducir con IA (el servicio de traducción de la empresa, que va al proveedor del Hub con
+su glosario, caché y tope). **Sigue sin hacer, a propósito**: que la IA *autocomplete respuestas* de los
+cuestionarios de módulo (ver §16.8.6).
+
+### 16.8 Cierre de F7 (01-12-2026): lo que quedó fuera, completado
+
+**Hecho el 01-12-2026, sin probar** (tests escritos: `tests/test_formularios_f7_cierre.py` y el caso nuevo de
+`frontend/src/__tests__/AlmFases13.test.tsx`; se ejecutan en la prueba general). **Sin migración**: no cambia ningún
+modelo (la cabeza sigue donde la dejen las demás tareas). Las funciones nuevas de los adaptadores
+(`pir_desde_editor`, `pir_combinada`) van al final del fichero y no tocan la copia congelada de la 242.
+
+#### 16.8.1 Actas de ALM: el checklist con el ejecutor común
+
+- `GET /alm/acts/checklist` (`alm.consultar`, `alm_actas.formulario_de_acta`): la definición de la plantilla
+  `acta_alm` del catálogo de formularios. Si la vigente es la de la configuración (`ALM_HANDOVER_CHECKLIST`), esa
+  versión; si la configuración cambió y aún no hay acta con ella, la definición normalizada que se publicará con la
+  primera (`version_id` nulo). No escribe nada.
+- Los modales de **asignar** (`AsignarModal`), **devolver** (`CerrarAsignacionModal`) y **registrar la recepción de una
+  devolución** (Altas y bajas) pintan el checklist con `RellenarFormulario` (`ChecklistDeActa` y
+  `useFormularioDeActa` en `components/alm/almFases.tsx`): cada elemento «OK / no OK» (selección segmentada del kit) y
+  un comentario. Los códigos conocidos se ven con su texto de la interfaz (`alm.chk_<código>`); los añadidos a mano,
+  como se escribieron. Al servidor va la forma de siempre (`[{item, ok, note}]`, `checklistDeActa` en
+  `lib/formularios/modulos.ts`): sin marcar o «no OK» es `ok: false`, como la casilla sin marcar.
+- **Mejora documentada**: la recepción de una devolución desde Altas y bajas no pedía checklist y el acta salía con
+  todo sin marcar; ahora lo pide (si las actas están activas). «Mis equipos» enseñaba el código del elemento; ahora su
+  texto.
+- Fuera `EditorDeChecklist` y la clase `.almf-checklist__fila`.
+
+#### 16.8.2 Plantillas de PIR con el constructor común
+
+- `GET /pir/plantillas` trae `formulario` (versión vigente y definición con los textos en cada idioma);
+  `POST`/`PUT /pir/plantillas` aceptan `formulario` (gana a `criterios`/`preguntas`, que siguen valiendo para la API).
+  El servidor aplica las reglas del módulo (`adaptadores.pir_desde_editor`): criterios con las opciones sí / parcial /
+  no y sus puntos (no se editan), sin N/A; preguntas de respuesta libre; texto obligatorio en algún idioma (422
+  `pir_plantilla_no_valida`); textos e idiomas como el motor (422 `frm_contenido_no_valido`).
+- Pantalla (Configuración › PIR, `ConfigPir`): dos `EditorDeLista` (criterios y preguntas) con el mismo idioma de
+  edición, texto y ayuda por idioma, orden y obligatoriedad. **Mejora documentada**: un criterio puede marcarse como no
+  obligatorio (antes todos lo eran; «faltan criterios» lo dice la evaluación común). «Cargar las de fábrica» trae ITIL 4
+  / PMBOK **en los tres idiomas** (`de_fabrica(...)["formulario"]`).
+- **Congelado** (las reglas de siempre): cada guardado con otro contenido publica una versión nueva y la marca
+  vigente; las PIR ya programadas siguen con la suya **sea cual sea su estado**; una PIR solo cambia su propio
+  cuestionario mientras está abierta (`programado`/`en_curso`, `puede_editar`). Nuevo: la PIR nueva apunta a la versión
+  vigente de su plantilla **tal cual** (`resolver` devuelve `version_id`; antes se rehacía en un idioma y salía otra
+  versión), y añadir criterios a una PIR conserva las traducciones de lo que no cambia (`pir_combinada`).
+
+#### 16.8.3 Cuestionarios de ciclo de evaluación con el constructor común
+
+- `GET /performance/cycles/{id}/formulario` (quien ve el ciclo, como `GET …/questions`) y
+  `PUT /performance/cycles/{id}/formulario` (`evaluaciones.gestionar`): el cuestionario entero desde `EditorDeLista`
+  (`motor.guardar_formulario`): mismos ids para lo que sigue, se quita lo que falta, el orden es el de la lista, la
+  clase del módulo se deduce del tipo (escala conserva `rating_5`/`rating_10`/`scale_likert`; nueva, por su máximo) y
+  los textos y ayudas van por idioma. Solo tipos del módulo (escala, sí/no, texto corto y largo; si no, 422).
+- **Congelado como siempre**: solo con el ciclo en borrador (400 `preguntas_solo_borrador`); al activarlo, publicado y
+  congelado. La pantalla lo enseña en solo lectura fuera de borrador o a quien no gestiona.
+- Textos por idioma en todo el módulo: `serialize_question` trae `textos`/`ayudas`; el formulario de evaluación pinta
+  el idioma de quien responde; las rutas de una en una (`PATCH /performance/questions/{id}`) cambian el texto del
+  idioma de la empresa **sin borrar las traducciones**; la siembra por defecto escribe los tres idiomas
+  (`evaluacion.pregunta.*`) y el clonado copia las traducciones.
+- Fuera el modal propio de pregunta y, de `pages/evaluaciones/compartido.tsx`, `QUESTION_KINDS`, `KIND_LABEL` y
+  `QuestionPayload` (sin uso). Sus textos de la interfaz se quedan en los catálogos de idiomas (sin uso, no molestan;
+  no se tocan para no pisar a la tarea que está pasando textos a i18n).
+
+#### 16.8.4 Listas sin N+1
+
+- `modulos.definiciones(db, ids, org)`: las definiciones de varias versiones en dos consultas (secciones y preguntas),
+  iguales a las de `definicion`.
+- Evaluaciones: `motor.respuestas_y_resultados` (una consulta de envíos y dos de definiciones) y
+  `serialize_reviews`; las cinco listas (`/cycles/{id}/reviews`, `/my-reviews`, `/users/{id}/history`,
+  `/campaigns/{id}/reviews` —ahora con las personas en la misma consulta, `reviews_de_campana`—) ya no leen envío y
+  definición evaluación a evaluación; `respuestas_por_evaluacion` (agregados 360) y `preguntas_por_ciclo` (histórico
+  360) también en bloque. Lo mismo en los envíos de un formulario público (`extra_fields_de`).
+
+#### 16.8.5 Traducir los cuestionarios de módulo con el traductor del motor
+
+- `traduccion.traducir_definicion`: **propuesta** (no guarda) de los textos que faltan en cada idioma desde el idioma
+  en que se escribieron (el de la empresa): catálogo local (si el origen es el castellano) y, si se marca, el servicio
+  de traducción de la empresa (canal `editor`: proveedor del Hub, glosario, caché, tope de gasto, registro de uso; si
+  está apagado, nada sale). Queda en la auditoría encadenada (`TRANSLATE`, con la huella del contenido, nunca el texto).
+- Rutas (solo proponen): `POST /pir/plantillas/traducir` (`pir.administrar`),
+  `POST /performance/cycles/{id}/formulario/traducir` (`evaluaciones.gestionar`, ciclo en borrador) y
+  `POST /forms/traducir` (`portal.formularios`). Pantalla común `components/formularios/TraducirModulo.tsx` en las
+  tres: la persona revisa la propuesta en el constructor y guarda por la ruta de su módulo.
+
+#### 16.8.6 Lo que no se hace (y por qué)
+
+**Autocompletar respuestas con IA** en los cuestionarios de módulo no se ha hecho: rellenar con IA una evaluación de
+desempeño es una decisión automatizada sobre personas (RGPD art. 22; empleo es uso de alto riesgo en el Reglamento
+europeo de IA); en actas de ALM y formularios públicos responde una persona sobre hechos que la IA no conoce; en PIR
+tendría sentido (proponer criterios a partir del cambio, sus incidencias y la marcha atrás) pero exige una función
+propia del Hub, su clasificación y su SoD. Queda como decisión del usuario, no como hueco técnico.
+
+#### 16.8.7 GRC, RGPD, privilegios y BPM
+
+- **Privilegios**: +4 rutas de escritura con capacidad literal (`RUTAS_ESPERADAS` 1580 → 1584): `PUT` y `POST …/traducir`
+  del ciclo, `POST /pir/plantillas/traducir`, `POST /forms/traducir`; dos lecturas nuevas (`GET /alm/acts/checklist`,
+  `GET /performance/cycles/{id}/formulario`). Multitenant: todo por la empresa del usuario (el ciclo se busca con su
+  empresa; 404 si no es suyo).
+- **Auditoría**: guardar el cuestionario de un ciclo (`UPDATE review_cycle_questions`, antes y después); la plantilla de
+  PIR como siempre (sin la definición entera: su versión); las traducciones propuestas (`TRANSLATE`).
+- **RGPD y retención**: sin cambios (no hay datos personales nuevos; los envíos siguen como en §16.5).
+- **BPM**: el proceso `audit_template_publication` describe ya que las plantillas de los módulos usan el constructor
+  común y el traductor del motor (es/en/zh y backend).
+- **Errores**: ninguno nuevo (`frm_contenido_no_valido`, `pir_plantilla_no_valida`, `preguntas_solo_borrador`,
+  `no_encontrado`).

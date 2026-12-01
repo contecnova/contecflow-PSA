@@ -6,7 +6,7 @@ Architecture:
 - PIIRedactor: policy-driven redaction with configurable strategies (mask/hash/remove/tokenize)
 - AIGuardrailPolicy: per-org, per-role, per-module policies stored in DB
 - AIGuardrailEngine: evaluates prompts/outputs against active policies
-- AIGuardrailAuditLog: immutable audit record of every guardrail evaluation
+- Registro de cada evaluación: en la auditoría común encadenada (`audit_logs`, D-15)
 - Convenience functions: check_prompt(), check_output() used as middleware in ai_chat endpoints
 """
 from __future__ import annotations
@@ -22,7 +22,42 @@ from dataclasses import dataclass, field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.ai_governance import AIGuardrailPolicyModel
-from app.models.ai_governance import AIGuardrailAuditLog
+from app.models.enterprise import AuditLog
+
+# D-15 (30-11-2026, migración 243): cada evaluación de guardarraíl es una entrada de la auditoría
+# común encadenada (`audit_logs`) y no de `ai_guardrail_audit_logs` (retirada). `resource` =
+# RECURSO_GUARDARRAIL, `action` = la acción tomada (none | redacted | blocked | warned, literal),
+# `resource_name` = módulo, `resource_id` = política aplicada y en `metadata`: scope, request_id,
+# pii_types_found, was_blocked, blocked_reason, original_length, warnings. Nunca el texto.
+RECURSO_GUARDARRAIL = "ai.guardrail"
+
+
+class EvaluacionDeGuardarrail:
+    """Una evaluación leída de `audit_logs` con los atributos de la fila antigua."""
+
+    def __init__(self, entrada: AuditLog):
+        from app.services.audit import metadatos
+        meta = metadatos(entrada)
+        self.id = entrada.id
+        self.org_id = self.organization_id = entrada.organization_id
+        self.user_id = entrada.user_id
+        self.module = entrada.resource_name or ""
+        self.scope = meta.get("scope") or ""
+        self.policy_id = entrada.resource_id
+        self.request_id = meta.get("request_id")
+        self.action_taken = entrada.action
+        self.pii_types_found = list(meta.get("pii_types_found") or [])
+        self.was_blocked = bool(meta.get("was_blocked", entrada.action == "blocked"))
+        self.blocked_reason = meta.get("blocked_reason")
+        self.original_length = int(meta.get("original_length") or 0)
+        self.warnings = list(meta.get("warnings") or [])
+        self.evaluated_at = entrada.created_at
+
+
+def _evaluaciones(db: Session, org_id: str, since: datetime, until: Optional[datetime]):
+    q = db.query(AuditLog).filter(AuditLog.organization_id == org_id, AuditLog.resource == RECURSO_GUARDARRAIL,
+                                  AuditLog.created_at >= since)
+    return q.filter(AuditLog.created_at < until) if until is not None else q
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger("contecflow.ai.governance")
@@ -257,7 +292,7 @@ def redact_pii(
 # NOTE (audit #110): an older comment claimed model imports were lazy to
 # avoid circular imports. Verified: app.models.ai_governance only depends on
 # app.db.base; nothing in app.models imports this service. The model classes
-# (AIGuardrailPolicyModel, AIGuardrailAuditLog) are imported eagerly at the
+# (AIGuardrailPolicyModel) are imported eagerly at the
 # top of this module and the redundant lazy re-imports inside _load_policies()
 # and _audit() have been removed.
 
@@ -466,23 +501,18 @@ class AIGuardrailEngine:
             logger.warning("Guardrail sin empresa (%s): no se registra la evaluación", module)
             return
         try:
-            record = AIGuardrailAuditLog(
-                id             = str(uuid.uuid4()),
-                org_id         = org,
-                user_id        = user_id,
-                module         = module,
-                scope          = scope,
-                policy_id      = policy_id,
-                request_id     = request_id,
-                action_taken   = result.action_taken,
-                pii_types_found = [m.entity_type for m in result.pii_found],
-                was_blocked    = not result.allowed,
-                blocked_reason = result.blocked_by,
-                original_length= len(original_text),
-                warnings       = result.warnings,
-                evaluated_at   = datetime.now(_UTC),
+            from app.models.user import User
+            from app.services.audit import audit_log
+            usuario = self.db.get(User, user_id) if user_id else None
+            audit_log(
+                self.db, usuario, result.action_taken or "none", RECURSO_GUARDARRAIL,
+                policy_id, (module or "")[:255],
+                metadata={"scope": scope, "request_id": request_id,
+                          "pii_types_found": [m.entity_type for m in result.pii_found],
+                          "was_blocked": not result.allowed, "blocked_reason": result.blocked_by,
+                          "original_length": len(original_text or ""), "warnings": list(result.warnings or [])},
+                organization_id=org, user_id=user_id, action_literal=True,
             )
-            self.db.add(record)
             self.db.flush()
         except Exception as exc:
             logger.warning("Guardrail audit write failed: %s", exc)
@@ -574,22 +604,19 @@ def get_audit_log(
     until: Optional[datetime] = None,
 ) -> Tuple[int, list]:
     """Registro paginado en ``[since, until)`` (``until`` opcional; periodo libre 16-11-2026)."""
-    q = db.query(AIGuardrailAuditLog).filter(
-        AIGuardrailAuditLog.org_id       == org_id,
-        AIGuardrailAuditLog.evaluated_at >= since,
-    )
-    if until is not None:
-        q = q.filter(AIGuardrailAuditLog.evaluated_at < until)
-    if module:       q = q.filter(AIGuardrailAuditLog.module       == module)
-    if scope:        q = q.filter(AIGuardrailAuditLog.scope        == scope)
-    if action_taken: q = q.filter(AIGuardrailAuditLog.action_taken == action_taken)
+    from app.services.audit import filtro_de_metadato
+    q = _evaluaciones(db, org_id, since, until)
+    if module:       q = q.filter(AuditLog.resource_name == module)
+    if scope:        q = q.filter(filtro_de_metadato("scope", scope))
+    if action_taken: q = q.filter(AuditLog.action == action_taken)
     if was_blocked is not None:
-        q = q.filter(AIGuardrailAuditLog.was_blocked == was_blocked)
-    if user_id:      q = q.filter(AIGuardrailAuditLog.user_id      == user_id)
+        # Bloqueada <=> acción `blocked` (la evaluación solo deniega bloqueando).
+        q = q.filter(AuditLog.action == "blocked" if was_blocked else AuditLog.action != "blocked")
+    if user_id:      q = q.filter(AuditLog.user_id == user_id)
     total = q.count()
-    items = q.order_by(AIGuardrailAuditLog.evaluated_at.desc()) \
+    items = q.order_by(AuditLog.created_at.desc()) \
              .offset((page - 1) * page_size).limit(page_size).all()
-    return total, items
+    return total, [EvaluacionDeGuardarrail(e) for e in items]
 
 
 def get_audit_stats(
@@ -599,33 +626,25 @@ def get_audit_stats(
     until: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Estadisticas en ``[since, until)`` (``until`` opcional; periodo libre 16-11-2026)."""
-    ventana = [AIGuardrailAuditLog.evaluated_at >= since]
-    if until is not None:
-        ventana.append(AIGuardrailAuditLog.evaluated_at < until)
-    base = db.query(AIGuardrailAuditLog).filter(
-        AIGuardrailAuditLog.org_id       == org_id,
-        *ventana,
-    )
+    import json as _json
+    base = _evaluaciones(db, org_id, since, until)
     total          = base.count()
-    total_blocked  = base.filter(AIGuardrailAuditLog.was_blocked == True).count()
-    total_redacted = base.filter(AIGuardrailAuditLog.action_taken == "redacted").count()
-    total_warned   = base.filter(AIGuardrailAuditLog.action_taken == "warned").count()
+    total_blocked  = base.filter(AuditLog.action == "blocked").count()
+    total_redacted = base.filter(AuditLog.action == "redacted").count()
+    total_warned   = base.filter(AuditLog.action == "warned").count()
 
-    rows = db.query(
-        AIGuardrailAuditLog.module, func.count(AIGuardrailAuditLog.id)
-    ).filter(
-        AIGuardrailAuditLog.org_id == org_id,
-        *ventana,
-    ).group_by(AIGuardrailAuditLog.module).all()
+    rows = db.query(AuditLog.resource_name, func.count(AuditLog.id)).filter(
+        AuditLog.organization_id == org_id, AuditLog.resource == RECURSO_GUARDARRAIL, AuditLog.created_at >= since,
+        *([AuditLog.created_at < until] if until is not None else []),
+    ).group_by(AuditLog.resource_name).all()
     by_module = {module: cnt for module, cnt in rows}
 
     pii_counter: Dict[str, int] = {}
-    all_pii = db.query(AIGuardrailAuditLog.pii_types_found).filter(
-        AIGuardrailAuditLog.org_id       == org_id,
-        *ventana,
-        AIGuardrailAuditLog.pii_types_found.isnot(None),
-    ).all()
-    for (types_list,) in all_pii:
+    for (meta_txt,) in base.with_entities(AuditLog.metadata_).yield_per(1000):
+        try:
+            types_list = (_json.loads(meta_txt) or {}).get("pii_types_found") if meta_txt else None
+        except (TypeError, ValueError, AttributeError):
+            types_list = None
         if isinstance(types_list, list):
             for t in types_list:
                 pii_counter[t] = pii_counter.get(t, 0) + 1

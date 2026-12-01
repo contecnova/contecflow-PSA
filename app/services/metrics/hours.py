@@ -11,6 +11,7 @@ from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.user import User
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import etiqueta_de_metrica  # 12d (01-12-2026)
 
 
 def _is_sqlite(db: Session) -> bool:
@@ -31,11 +32,9 @@ def _month_bucket_expr(db: Session):
 
 
 def _month_label(d) -> str:
-    """Format date to "Ene 2024" format."""
-    months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-    if hasattr(d, "month"):
-        return f"{months[d.month - 1]} {d.year}"
-    return str(d)
+    """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
+    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    return etiqueta_de_mes(d)
 
 
 @register_metric("hours_by_project")
@@ -165,7 +164,7 @@ def metric_hours_by_department(
         q = q.filter(Imputation.project_id == project_id)
 
     rows = [
-        {"label": r.dept or "Sin depto", "value": round(r.value or 0, 1)}
+        {"label": r.dept or etiqueta_de_metrica("sin_departamento"), "value": round(r.value or 0, 1)}
         for r in q.group_by(User.department)
         .order_by(func.sum(Imputation.hours).desc())
         .all()

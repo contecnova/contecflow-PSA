@@ -1,8 +1,9 @@
 """Textos del sistema guardados por clave y pintados al leer (19-11-2026, migración 192).
 
 Algunas filas guardan un texto que escribe el propio sistema: el historial del
-ticket (`sd_ticket_history.new_value`: «posible duplicado de…», «resuelto con
-el artículo…») y el motivo del agente autónomo
+ticket («posible duplicado de…», «resuelto con el artículo…»; antes
+`sd_ticket_history.new_value`, desde la migración 256 la línea del historial en
+`audit_logs`, con la clave en `metadata.new_value_key`) y el motivo del agente autónomo
 (`sd_autonomous_playbook_executions.resolution_note`). Antes se guardaba ya
 escrito (en el idioma de quien lo generó o en inglés fijo) y así lo veía todo
 el mundo. Ahora la fila guarda además la clave de `textos_de_salida` y sus

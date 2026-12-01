@@ -70,6 +70,14 @@
           {"clave": "foto", "tipo": "foto", "obligatoria": false}
         ]}
       ]
+    },
+    "contexto_sd": {
+      "secciones": [{"clave": "campos", "preguntas": [
+        {"clave": "entorno", "tipo": "opcion_unica", "obligatoria": false, "opciones": [{"clave": "produccion"}, {"clave": "desarrollo"}],
+         "visible_si": {"field": "ticket_type", "in": ["incident", "change"]}},
+        {"clave": "impacto_detalle", "tipo": "texto_largo", "obligatoria": false, "obligatoria_si": {"field": "impact", "equals": "enterprise"},
+         "visible_si": {"field": "impact", "in": ["enterprise", "department"]}}
+      ]}]
     }
   },
   "condiciones": [
@@ -170,6 +178,14 @@
                     "foto": {"valor": 5}},
      "espera": {"completa": false, "errores": 4,
                 "errores_por_pregunta": {"limpieza": ["fuera_de_rango"], "fecha": ["valor_no_valido"],
-                                         "sitio": ["valor_no_valido"], "foto": ["valor_no_valido"]}}}
+                                         "sitio": ["valor_no_valido"], "foto": ["valor_no_valido"]}}},
+    {"nombre": "contexto de fuera del formulario (F7, campos dinámicos del Service Desk)", "definicion": "contexto_sd",
+     "opciones": {"contexto": {"ticket_type": "incident", "impact": "enterprise"}},
+     "respuestas": {"entorno": {"valor": "produccion"}},
+     "espera": {"completa": false, "errores": 1, "visibles": {"entorno": true, "impacto_detalle": true},
+                "errores_por_pregunta": {"impacto_detalle": ["falta"]}}},
+    {"nombre": "sin contexto las condiciones de fuera no se cumplen", "definicion": "contexto_sd",
+     "respuestas": {},
+     "espera": {"completa": true, "errores": 0, "visibles": {"entorno": false, "impacto_detalle": false}}}
   ]
 }

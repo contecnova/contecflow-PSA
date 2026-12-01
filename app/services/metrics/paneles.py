@@ -24,7 +24,10 @@ from typing import Optional
 
 from ._registro import register_metric
 
-_AVISO_EMPRESA = {"aviso": "cifra de empresa: requiere ver toda la empresa"}
+def _aviso_empresa() -> dict:
+    """Aviso en el idioma de la petición (30-11-2026: antes castellano fijo)."""
+    from app.services.textos_de_salida import texto
+    return {"aviso": texto("metricas.cifra_de_empresa")}
 
 
 def _fila(etiqueta: str, valor) -> list[dict]:
@@ -62,7 +65,7 @@ def _rentabilidad(db, d_from: date, d_to: date) -> tuple[float, float]:
 def metric_panel_ingresos(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Ingresos de la cartera en el periodo (tesela «Ingresos» del panel de finanzas)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     ingresos, _ = _rentabilidad(db, d_from, d_to)
     return _fila("ingresos", ingresos), {"chart_type": "kpi"}
 
@@ -71,7 +74,7 @@ def metric_panel_ingresos(db, d_from: date, d_to: date, top_n: int, project_ids=
 def metric_panel_costes(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Costes de la cartera en el periodo (tesela «Costes»)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     _, costes = _rentabilidad(db, d_from, d_to)
     return _fila("costes", costes), {"chart_type": "kpi"}
 
@@ -80,7 +83,7 @@ def metric_panel_costes(db, d_from: date, d_to: date, top_n: int, project_ids=No
 def metric_panel_margen_bruto(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Ingresos menos costes de la cartera en el periodo (tesela «Margen bruto»)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     ingresos, costes = _rentabilidad(db, d_from, d_to)
     return _fila("margen_bruto", ingresos - costes), {"chart_type": "kpi"}
 
@@ -109,7 +112,7 @@ def metric_margen_medio_proyectos(db, d_from: date, d_to: date, top_n: int, proj
 def metric_panel_facturas_pendientes(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Importe de las facturas enviadas o vencidas (por cobrar), foto de hoy: no depende del periodo."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     from app.models.billing_reports import Invoice
     from app.services.billing_reports_service.facturas import query_invoices
     q, _ = query_invoices(db)
@@ -130,7 +133,7 @@ def _itil(db, d_from: date, d_to: date, periodo) -> dict:
 def metric_panel_mttr_minutos(db, d_from: date, d_to: date, top_n: int, project_ids=None, periodo=None, **kwargs):
     """Tiempo medio de resolución en minutos de los tickets creados en el periodo (tesela «MTTR»)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     return _fila("mttr_minutos", _itil(db, d_from, d_to, periodo).get("mttr_minutes")), {"chart_type": "kpi"}
 
 
@@ -144,7 +147,7 @@ def metric_panel_sla_cumplimiento(db, d_from: date, d_to: date, top_n: int, proj
     respuesta. Sin tickets resueltos, el panel dice 100 %: aquí también.
     """
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     return _fila("sla_cumplimiento_pct", _itil(db, d_from, d_to, periodo).get("sla_compliance_pct")), {"chart_type": "kpi"}
 
 
@@ -153,7 +156,7 @@ def metric_panel_sla_cumplimiento(db, d_from: date, d_to: date, top_n: int, proj
 def metric_panel_sla_brechas(db, d_from: date, d_to: date, top_n: int, project_ids=None, periodo=None, **kwargs):
     """Tickets creados en el periodo con el SLA de resolución incumplido (tesela «Brechas de SLA»)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     volumen = _itil(db, d_from, d_to, periodo).get("volume") or {}
     return _fila("sla_brechas", volumen.get("breached_sla")), {"chart_type": "kpi"}
 
@@ -165,7 +168,7 @@ def metric_equipo_ausencias_hoy(db, d_from: date, d_to: date, top_n: int, projec
                                 hoy: Optional[date] = None, **kwargs):
     """Personas con una ausencia aprobada que incluye hoy (foto de hoy). Solo el número: nunca quién."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     from sqlalchemy import func
     from app.models.resources import Absence, AbsenceStatus
     dia = hoy or date.today()
@@ -179,7 +182,7 @@ def metric_equipo_ausencias_hoy(db, d_from: date, d_to: date, top_n: int, projec
 def metric_equipo_ausencias_pendientes(db, d_from: date, d_to: date, top_n: int, project_ids=None, **kwargs):
     """Solicitudes de ausencia pendientes de aprobar (foto de hoy)."""
     if project_ids is not None:
-        return [], dict(_AVISO_EMPRESA)
+        return [], _aviso_empresa()
     from sqlalchemy import func
     from app.models.resources import Absence, AbsenceStatus
     n = (db.query(func.count(Absence.id))

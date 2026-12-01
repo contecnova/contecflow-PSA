@@ -1,8 +1,11 @@
 """Certificaciones: evaluación de proveedores críticos de la cadena de suministro (NIS2 art. 21.2.d, §3.8).
 
-Enlaza con **Proveedores** (`subcontractors`): la ficha, contratos, documentos y
-la evaluación de riesgo de Proveedores siguen allí; aquí queda la evaluación
-para el programa (criticidad, resultado, próxima revisión) y su evidencia.
+Es una evaluación sobre la ficha única de tercero (D-19, 01-12-2026, migración 255:
+`subcontractor_id` obligatorio; antes un `nombre` copiado y un enlace opcional): la
+ficha, contratos, documentos y la evaluación de riesgo de Proveedores están en el
+tercero; aquí queda la evaluación para el programa (criticidad, resultado, próxima
+revisión) y su evidencia. Sin `subcontractor_id`, el tercero de la empresa con ese
+`nombre` o uno nuevo con el rol `proveedor` (no se repite la ficha).
 """
 from __future__ import annotations
 
@@ -28,27 +31,37 @@ def serializar(db: Session, x: CertProveedor) -> dict:
 
 def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict]:
     org = org_de(usuario)
-    q = db.query(CertProveedor).filter(CertProveedor.organization_id == org)
+    from app.models.enterprise import Subcontractor
+    q = (db.query(CertProveedor).join(Subcontractor, Subcontractor.id == CertProveedor.subcontractor_id)
+         .filter(CertProveedor.organization_id == org))
     if programa_id:
         q = q.filter(CertProveedor.programa_id == programa_id)
-    return [serializar(db, x) for x in q.order_by(CertProveedor.nombre).all()]
+    return [serializar(db, x) for x in q.order_by(Subcontractor.name).all()]
 
 
 def guardar(db: Session, usuario, datos: dict, proveedor_id: Optional[str] = None) -> dict:
     org = org_de(usuario)
     x = propio(db, CertProveedor, proveedor_id, usuario, "proveedor_critico") if proveedor_id \
         else CertProveedor(organization_id=org)
+    from app.services.proveedores import terceros
     if datos.get("subcontractor_id"):
         from app.models.enterprise import Subcontractor
         s = db.get(Subcontractor, datos["subcontractor_id"])
         if s is None or s.organization_id != org:
             raise error(422, "cert_campo_no_valido", campo="subcontractor_id")
         x.subcontractor_id = s.id
-        x.nombre = x.nombre or s.name
-    if "nombre" in datos and datos["nombre"]:
-        x.nombre = datos["nombre"].strip()[:200]
-    if not x.nombre:
-        raise error(422, "cert_campo_no_valido", campo="nombre")
+        x.tercero = s
+    elif not x.subcontractor_id:
+        nombre = (datos.get("nombre") or "").strip()
+        if not nombre:
+            raise error(422, "cert_campo_no_valido", campo="nombre")
+        s = terceros.buscar_por_nombre(db, nombre) or terceros.alta(db, nombre=nombre, rol="proveedor",
+                                                                     actor=usuario)
+        x.subcontractor_id = s.id
+        x.tercero = s
+    elif (datos.get("nombre") or "").strip() and (datos["nombre"].strip() != x.nombre):
+        # El nombre es el de la ficha del tercero: cambiarlo aquí lo cambia allí (con su auditoría).
+        terceros.actualizar(db, x.tercero, {"name": datos["nombre"]}, usuario, ("name",))
     if "programa_id" in datos:
         x.programa_id = propio(db, CertPrograma, datos["programa_id"], usuario, "programa_de_certificacion").id \
             if datos["programa_id"] else None

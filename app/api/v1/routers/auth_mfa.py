@@ -33,6 +33,7 @@ from app.services.auth_service import (
 from app.api.cookies_de_sesion import set_auth_cookies as _set_auth_cookies
 from app.core.network import extract_client_ip as _client_ip
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -157,9 +158,9 @@ def mfa_verify_setup(
     audit_log(db, current_user, "MFA_ENABLED", "users", current_user.id, current_user.email)
     _svc.commit_db(db)
 
-    return {"ok": True, "message": "Autenticación de dos factores activada correctamente",
+    return {"ok": True, "message": texto("mfa.activada"),
             "backup_codes": codigos,
-            "warning": "Guarda estos códigos en un lugar seguro. Solo se muestran una vez."}
+            "warning": texto("mfa.guarda_codigos")}
 
 
 _MFA_MAX_FALLOS_POR_RETO = 5
@@ -326,8 +327,8 @@ def mfa_disable(
     current_user.mfa_enabled = bool(has_passkeys)
     _svc.commit_db(db)
     if has_passkeys:
-        return {"ok": True, "message": "TOTP desactivado. Tu cuenta mantiene protección con passkeys."}
-    return {"ok": True, "message": "2FA desactivado"}
+        return {"ok": True, "message": texto("mfa.totp_desactivado_con_passkeys")}
+    return {"ok": True, "message": texto("mfa.desactivada")}
 
 
 # ── WebAuthn / Passkey Registration ───────────────────────────────────────────
@@ -446,7 +447,7 @@ def webauthn_register_finish(
     audit_log(db, current_user, "PASSKEY_ADDED", "users", current_user.id, current_user.email,
               new_values={"credential_id": credential_id, "name": nickname})
     _svc.commit_db(db)
-    return {"ok": True, "message": "Passkey registrada correctamente"}
+    return {"ok": True, "message": texto("ok.passkey_registrada")}
 
 
 @router.get("/mfa/webauthn/credentials", summary="Listar passkeys registradas")

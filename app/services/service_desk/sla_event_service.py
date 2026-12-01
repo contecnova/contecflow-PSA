@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
-from app.models.service_desk import SLAEvent, SLAEventType, Ticket, TicketStatus
+from app.models.service_desk import SLAEventType, Ticket, TicketStatus
 import logging
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
@@ -19,7 +19,8 @@ def get_ticket_or_404(db: Session, ticket_id: str) -> Ticket:
 
 
 from app.services.textos_de_salida import texto_para  # noqa: E402
-from app.services.textos_guardados import pintar, por_clave_json, idioma_del_lector  # noqa: E402
+from app.services.textos_guardados import por_clave_json  # noqa: E402
+from app.services.service_desk.historial_del_ticket import anotar_sla, linea_del_sla  # noqa: E402
 
 
 def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> dict:
@@ -37,15 +38,10 @@ def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> di
         ticket.status = TicketStatus.pending_client
 
     # Migracion 200: la nota por defecto se guarda tambien por clave; la libre del usuario no.
+    # Migracion 256: la linea del SLA va a la auditoria comun encadenada.
     clave, datos = (None, None) if note else por_clave_json("sla.nota_pausado")
-    event = SLAEvent(
-        ticket_id=ticket_id,
-        event_type=SLAEventType.paused,
-        note=note or texto_para(db, "sla.nota_pausado", user_id=user_id),
-        note_key=clave, note_params=datos,
-        created_by=user_id,
-    )
-    db.add(event)
+    anotar_sla(db, ticket, SLAEventType.paused, "resolution", user_id,
+               nota=note or texto_para(db, "sla.nota_pausado", user_id=user_id), clave=clave, params=datos)
     return {"ok": True, "paused_at": str(ticket.sla_paused_at)}
 
 
@@ -71,14 +67,9 @@ def resume_ticket_sla(db: Session, ticket_id: str, user_id: str) -> dict:
     pause_duration = _reanudar_sla_pausado(ticket, datetime.now(timezone.utc))
 
     clave, datos = por_clave_json("sla.nota_reanudado", minutos=pause_duration)
-    event = SLAEvent(
-        ticket_id=ticket_id,
-        event_type=SLAEventType.resumed,
-        note=texto_para(db, "sla.nota_reanudado", user_id=user_id, minutos=pause_duration),
-        note_key=clave, note_params=datos,
-        created_by=user_id,
-    )
-    db.add(event)
+    anotar_sla(db, ticket, SLAEventType.resumed, "resolution", user_id,
+               nota=texto_para(db, "sla.nota_reanudado", user_id=user_id, minutos=pause_duration),
+               clave=clave, params=datos)
     return {"ok": True, "paused_minutes": pause_duration}
 
 
@@ -87,17 +78,5 @@ def _valor(v):
 
 
 def list_sla_events(db: Session, ticket_id: str) -> list[dict]:
-    events = db.query(SLAEvent).filter(
-        SLAEvent.ticket_id == ticket_id
-    ).order_by(SLAEvent.created_at).all()
-    idioma = idioma_del_lector(db)
-    return [
-        {
-            "id": e.id,
-            "event_type": e.event_type.value,
-            "sla_type": e.sla_type,
-            "note": pintar(e.note_key, e.note_params, e.note, idioma),
-            "created_at": str(e.created_at),
-        }
-        for e in events
-    ]
+    """La linea del SLA del ticket (migracion 256: leida de la auditoria comun, misma forma)."""
+    return linea_del_sla(db, ticket_id)

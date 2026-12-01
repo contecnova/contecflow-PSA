@@ -8,23 +8,26 @@ dejar: el tope de peticiones de un webhook entrante —120 por minuto— estaba
 escrito en el endpoint. Es el caudal que un sistema externo puede empujar dentro
 de un canal, así que quien despliega tiene que poder ajustarlo sin tocar código:
 ahora es `COLLAB_WEBHOOK_INCOMING_PER_MIN`.
+
+D-17 (01-12-2026, migración 251): los webhooks del chat son filas del registro común de webhooks
+entrantes (`WebhookEntrante` con `destino = "canal_chat"`, mismos ids) y cada llamada, una recepción
+común con auditoría en `audit_logs` y reintento si la publicación falla
+(`app.services.webhooks_entrantes`). La huella del token sale de `webhooks_entrantes.firma.huella`.
 """
 from __future__ import annotations
 
-import hashlib
 import secrets
 
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.timeutil import utcnow
 from app.models.collaboration import (
     CollaborationBotApp,
     CollaborationChannel,
     CollaborationIntegration,
-    CollaborationWebhook,
 )
+from app.models.webhooks_entrantes import DESTINO_CANAL_CHAT, WebhookEntrante
 from app.services.collaboration._permissions import _org
 from app.services.traffic_control_service import consume_quota
 from app.core.codigos_de_error import error
@@ -102,7 +105,11 @@ def enmascarar_secreto(secreto: str) -> str:
     return "••••" + (secreto or "")[-4:] if secreto and len(secreto) > 8 else "••••"
 
 
-def _dejar_sin_secreto_en_claro(db: Session, filas: list[CollaborationWebhook]) -> None:
+def _del_chat(db: Session):
+    return db.query(WebhookEntrante).filter(WebhookEntrante.destino == DESTINO_CANAL_CHAT)
+
+
+def _dejar_sin_secreto_en_claro(db: Session, filas: list[WebhookEntrante]) -> None:
     """Filas anteriores al 23-11-2026: guardaban el secreto en claro. Se calcula
     su huella (si falta) y el claro se sustituye por la máscara. Sin migración:
     se hace la primera vez que se listan, y la entrega sigue igual (por huella)."""
@@ -117,10 +124,10 @@ def _dejar_sin_secreto_en_claro(db: Session, filas: list[CollaborationWebhook]) 
         db.commit()
 
 
-def list_webhooks(db: Session, user) -> list[CollaborationWebhook]:
+def list_webhooks(db: Session, user) -> list[WebhookEntrante]:
     filas = (
-        db.query(CollaborationWebhook)
-        .filter(CollaborationWebhook.organization_id == _org(user))
+        _del_chat(db)
+        .filter(WebhookEntrante.organization_id == _org(user))
         .all()
     )
     _dejar_sin_secreto_en_claro(db, filas)
@@ -130,7 +137,7 @@ def list_webhooks(db: Session, user) -> list[CollaborationWebhook]:
 def create_webhook(
     db: Session, user, *, direction: str, name: str, url: str | None,
     target_channel_id: str | None, events: list | None,
-) -> tuple[CollaborationWebhook, str]:
+) -> tuple[WebhookEntrante, str]:
     """Crea un webhook con su secreto ya generado. Devuelve la fila y el secreto.
 
     23-11-2026 (auditoría 05, decisión): el secreto se enseña UNA sola vez, en
@@ -160,12 +167,12 @@ def create_webhook(
         raise error(404, "no_encontrado", que="canal")
     ws = get_or_create_workspace(db, user)
     secreto = secrets.token_urlsafe(BYTES_DE_SECRETO)
-    fila = CollaborationWebhook(
-        organization_id=_org(user), workspace_id=ws.id,
+    fila = WebhookEntrante(
+        organization_id=_org(user), destino=DESTINO_CANAL_CHAT, workspace_id=ws.id,
         direction=direction, name=name, url=url,
         secret_token=enmascarar_secreto(secreto), secret_token_hash=huella_del_secreto(secreto),
         target_channel_id=target_channel_id,
-        events=events or [],
+        events=events or [], created_by=getattr(user, "id", None),
     )
     db.add(fila)
     db.commit()
@@ -175,29 +182,45 @@ def create_webhook(
 def huella_del_secreto(token: str) -> str:
     """SHA-256 del secreto del webhook (migración 196, A23). La entrega busca
     por la huella; desde el 23-11-2026 el secreto en claro ya no se guarda (solo
-    se enseña al crearlo)."""
-    return hashlib.sha256((token or "").encode()).hexdigest()
+    se enseña al crearlo). D-17: la huella común de `webhooks_entrantes.firma`."""
+    from app.services.webhooks_entrantes.firma import huella
+    return huella(token)
 
 
-def deliver_incoming(db: Session, token: str, payload: dict) -> None:
+def _canal_del_webhook(db: Session, fila: WebhookEntrante) -> CollaborationChannel:
+    canal = (
+        db.query(CollaborationChannel)
+        .filter(CollaborationChannel.id == fila.target_channel_id,
+                CollaborationChannel.organization_id == fila.organization_id)   # A23
+        .first()
+    )
+    if not canal:
+        raise error(404, "no_encontrado", detail="Canal del webhook no encontrado", que="canal")
+    return canal
+
+
+def deliver_incoming(db: Session, token: str, payload: dict, *, cabeceras=None, ip: str | None = None) -> dict:
     """Entrega en su canal un mensaje empujado por un sistema externo.
 
     Todas las comprobaciones son necesarias y ninguna revela por qué falla más
     de lo debido: un token que no existe, uno que no es entrante y uno sin canal
     destino dan **el mismo 404**, para no convertir este endpoint en un oráculo
     de tokens válidos.
+
+    D-17: la llamada aceptada se anota en el sitio común (recepción + auditoría) y se publica en
+    línea; si la publicación falla, queda para reintentar (`{"ok": True, "pendiente": True}`) en vez
+    de devolver un 500 que haría reenviar al emisor.
     """
-    from app.models.user import User
-    from app.services.collaboration.messages import send_message
+    from app.services import webhooks_entrantes as _entrantes
 
     fila = (
-        db.query(CollaborationWebhook)
+        _del_chat(db)
         .filter(
             # Filas sin huella (creadas por fuera del servicio): por el secreto.
-            or_(CollaborationWebhook.secret_token_hash == huella_del_secreto(token),
-                and_(CollaborationWebhook.secret_token_hash.is_(None),
-                     CollaborationWebhook.secret_token == token)),
-            CollaborationWebhook.is_active == True,  # noqa: E712
+            or_(WebhookEntrante.secret_token_hash == huella_del_secreto(token),
+                and_(WebhookEntrante.secret_token_hash.is_(None),
+                     WebhookEntrante.secret_token == token)),
+            WebhookEntrante.is_active == True,  # noqa: E712
         )
         .first()
     )
@@ -218,17 +241,31 @@ def deliver_incoming(db: Session, token: str, payload: dict) -> None:
         window_seconds=VENTANA_DE_CUOTA_SEGUNDOS,
     )
     if not cuota["allowed"]:
+        _entrantes.rechazar(db, proveedor="chat", organization_id=fila.organization_id, webhook=fila,
+                            motivo="limite_webhook", cabeceras=cabeceras, ip=ip)
         raise error(429, "limite_webhook", detail=f"Webhook rate limit exceeded. Retry in {cuota['retry_after']}s", segundos=cuota['retry_after'])
 
-    canal = (
-        db.query(CollaborationChannel)
-        .filter(CollaborationChannel.id == fila.target_channel_id,
-                CollaborationChannel.organization_id == fila.organization_id)   # A23
-        .first()
-    )
-    if not canal:
-        raise error(404, "no_encontrado", detail="Canal del webhook no encontrado", que="canal")
+    _canal_del_webhook(db, fila)
+    rec, duplicada = _entrantes.anotar(db, proveedor="chat", organization_id=fila.organization_id, webhook=fila,
+                                       cuerpo=payload or {}, cabeceras=cabeceras, status="pendiente", ip=ip)
+    if rec is None:
+        # No se pudo anotar: se publica igual (como antes), sin reintento posible.
+        publicar_mensaje_del_webhook(db, fila, payload or {})
+        db.commit()
+        return {"ok": True}
+    if duplicada:
+        return {"ok": True}
+    if _entrantes.procesar(db, rec):
+        return {"ok": True}
+    return {"ok": True, "pendiente": True}
 
+
+def publicar_mensaje_del_webhook(db: Session, fila: WebhookEntrante, payload: dict) -> None:
+    """Publica el mensaje en el canal destino (procesador «chat» del sitio común; también reintentos)."""
+    from app.models.user import User
+    from app.services.collaboration.messages import send_message
+
+    canal = _canal_del_webhook(db, fila)
     bot = (
         db.query(CollaborationBotApp)
         .filter(
@@ -247,5 +284,3 @@ def deliver_incoming(db: Session, token: str, payload: dict) -> None:
         metadata_json={"card": "webhook", "source": fila.name, "raw": payload},
         bot_id=bot.id if bot else None,
     )
-    fila.last_called_at = utcnow()
-    db.commit()

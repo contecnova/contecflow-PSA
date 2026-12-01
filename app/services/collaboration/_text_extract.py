@@ -5,9 +5,9 @@ Si python-docx está disponible se usa para .docx.
 Si openpyxl está disponible se usa para .xlsx.
 Fallback: nada (silencio).
 
-Devuelve un texto truncado a `max_chars` para almacenar en
-CollaborationAttachment.preview_key (reutilizamos campo) o como columna
-nueva — aquí simplemente se usa como input al search engine.
+Devuelve un texto truncado a `max_chars`: `files.indexar_texto` lo guarda en el
+metadato `texto` del adjunto (documento del gestor del módulo `chat`, D-27) y lo
+usa el buscador.
 """
 from __future__ import annotations
 

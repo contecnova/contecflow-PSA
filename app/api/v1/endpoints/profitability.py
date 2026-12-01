@@ -12,6 +12,7 @@ from app.models.user import User
 from app.services import profitability_service
 from app.schemas.milestones import MilestoneIn, MilestoneUpdate
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -243,4 +244,4 @@ def delete_milestone(
         profitability_service.delete_milestone(db, m)
     except ValueError as e:
         raise desde_valor(400, e)
-    return APIResponse.ok(data={"ok": True, "message": "Hito eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.hito_eliminado")})

@@ -158,7 +158,6 @@
   display: flex; align-items: center; gap: var(--space-2); background: var(--surface-2); border: 1px solid var(--surface-4);
   border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
 }
-.wk-tag-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--wk-color); flex-shrink: 0; }
 
 /* ── Página principal ── */
 .wk-search .wk-input--search { flex: 1 1 240px; width: auto; }

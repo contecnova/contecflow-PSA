@@ -280,7 +280,7 @@ sin miembros: la empresa los rellena).
 | `demand_comments` | Comentarios (internos o visibles para el cliente) |
 
 Datos personales: los adjuntos pueden llevarlos (`personal_data` lo marca quien
-sube); el acceso a cada descarga queda en auditoría y en `document_access_logs`.
+sube); el acceso a cada descarga queda en la auditoría común encadenada (D-15).
 Retención: tipo `demand_requests` en Configuración → Retención (solo
 expedientes cerrados, desde el cierre); respeta el bloqueo legal (por `id`,
 `client_id`, `project_id`, `requester_user_id`).
@@ -430,8 +430,26 @@ Probada el 22-11-2026 sobre una copia de `clarive.db` (en versión 194): upgrade
 8 tablas y la plantilla piloto en la demo (1 flujo, 3 tipos); downgrade → sin
 tablas; upgrade de nuevo → igual. Idempotente (crea solo lo que falta).
 
+## 7 bis. Núcleo común de los flujos (30-11-2026, D-01)
+
+- **Condiciones** de las puertas y de los pasos condicionales: `definicion.cumple` lee `{field, op, value}` con el
+  adaptador `flujos_comunes.condiciones.desde_demanda` y evalúa con el lenguaje común (mismo resultado).
+- **Plazo de fase** (`sla_hours`): `flujos_comunes.reloj.plazo` (horas de reloj o, con
+  `FLUJOS_PLAZOS_EN_HORARIO_LABORAL`, laborables del calendario SLA de la empresa). Los avisos de plazo los lanza el
+  latido común `flujos-reloj` a las :10 de cada hora, empresa a empresa (antes `demanda-plazos`).
+- **Votos con quórum**: el recuento es el común de todos los comités (`flujos_comunes.aprobaciones`); los votos se
+  siguen guardando en `demand_step_states.votes` (entran en el registro con hash).
+- **Acción `create_task` al cerrar**: la acción común `crear_tarea` (la misma que las reglas de automatización).
+
 ## 8. Pendiente conocido
 
 - El diseñador visual pinta el diagrama de `/demand/flows/diagram`; no reutiliza el
   diseñador del motor de aprobaciones (su modelo son pasos de aprobación, no fases con
   ramas de devolución y puertas).
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- El resultado de una solicitud trae `project_label`, `change_request_label`, `proposal_label` y `actions[].label` («código · nombre») junto a los ids. GRC: el portal de clientes solo recibe la etiqueta del proyecto.
+- «Paso ya decidido» cita el paso por su nombre; «paso no encontrado» ya no cita la clave interna.

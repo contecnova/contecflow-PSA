@@ -182,14 +182,48 @@ def seccion_de_banco(a: AudAuditoria, claves_de_seccion: set) -> Optional[dict]:
 
 # ── Cobertura por capa ───────────────────────────────────────────────────────
 
+def nok_repetidos(db: Session, org: str, auditorias: list) -> int:
+    """Pares (ámbito, pregunta) que fallan en dos o más de estas auditorías: la «NC repetida» (F3 por capa; F6 la
+    mide también para todo el módulo con `nc_repetidas_de`). Una sola definición para pantalla, panel y catálogo."""
+    ids = [a.id for a in auditorias]
+    if not ids:
+        return 0
+    fallos = db.query(AudRespuesta.auditoria_id, AudRespuesta.pregunta_clave).filter(
+        AudRespuesta.organization_id == org, AudRespuesta.auditoria_id.in_(ids),
+        AudRespuesta.falla.is_(True)).all()
+    ambito_de = {a.id: a.ambito_id for a in auditorias}
+    cuenta: dict = {}
+    for aid, clave in fallos:
+        k = (ambito_de.get(aid), clave)
+        cuenta[k] = cuenta.get(k, 0) + 1
+    return sum(1 for v in cuenta.values() if v >= 2)
+
+
+def nc_repetidas_de(db: Session, org: Optional[str], d: date, h: date) -> int:
+    """NC repetidas del módulo (todas las capas y tipos) entre las auditorías no anuladas con fecha prevista en el
+    rango. La usan el panel y la métrica `auditorias_nc_repetidas` (`app/services/metrics/auditorias.py`)."""
+    if not org:
+        return 0
+    auds = db.query(AudAuditoria).filter(AudAuditoria.organization_id == org, AudAuditoria.origen == ORIGEN_MODULO,
+                                         AudAuditoria.estado != "anulada", AudAuditoria.fecha_prevista >= d,
+                                         AudAuditoria.fecha_prevista <= h).all()
+    return nok_repetidos(db, org, auds)
+
+
 def cobertura(db: Session, usuario, *, desde=None, hasta=None) -> dict:
-    from app.services.auditorias.planificacion import _cerrar, _vacio, clasificar, hoy
-    from app.services.formularios.evaluar import redondear
+    from app.services.auditorias.planificacion import hoy
     org = org_o_nada(usuario)
     d = _fecha(desde, "desde") or date(hoy().year, 1, 1)
     h = _fecha(hasta, "hasta") or date(hoy().year, 12, 31)
     if h < d:
         raise error(422, "aud_campo_no_valido", campo="hasta")
+    return cobertura_de(db, org, d, h)
+
+
+def cobertura_de(db: Session, org: Optional[str], d: date, h: date) -> dict:
+    """La cobertura por capa sin «quién» (F6): la pantalla LPA y la métrica `auditorias_lpa_por_capa`."""
+    from app.services.auditorias.planificacion import _cerrar, _vacio, clasificar, hoy
+    from app.services.formularios.evaluar import redondear
     salida = {"desde": d.isoformat(), "hasta": h.isoformat(), "niveles": []}
     if not org:
         return salida
@@ -221,16 +255,10 @@ def cobertura(db: Session, usuario, *, desde=None, hasta=None) -> dict:
             respuestas = db.query(func.count(AudRespuesta.id)).filter(
                 AudRespuesta.organization_id == org, AudRespuesta.auditoria_id.in_(ids),
                 AudRespuesta.na.is_(False)).scalar() or 0
-            fallos = db.query(AudRespuesta.auditoria_id, AudRespuesta.pregunta_clave).filter(
+            nok = db.query(func.count(AudRespuesta.id)).filter(
                 AudRespuesta.organization_id == org, AudRespuesta.auditoria_id.in_(ids),
-                AudRespuesta.falla.is_(True)).all()
-            nok = len(fallos)
-            ambito_de = {a.id: a.ambito_id for a in lista}
-            cuenta: dict = {}
-            for aid, clave in fallos:
-                k = (ambito_de.get(aid), clave)
-                cuenta[k] = cuenta.get(k, 0) + 1
-            repetidos = sum(1 for v in cuenta.values() if v >= 2)
+                AudRespuesta.falla.is_(True)).scalar() or 0
+            repetidos = nok_repetidos(db, org, lista)
         cubiertos = {a.ambito_id for a in lista if a.ambito_id and clasificar(a, dia) in ("a_tiempo", "tarde")}
         previstos = ambitos_plan.get(numero, set())
         salida["niveles"].append({

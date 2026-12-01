@@ -23,6 +23,7 @@ import { useToast } from '../../context/ToastContext'
 import { Mic, Square } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { Modal, Pulsable } from '../ui'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import './VoiceCommandModal.css'
 
 
@@ -271,8 +272,8 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
                 {traducir('voicecommandmodal.interpretacion')}
               </div>
               <div className="ds-card ds-card--compacto vocomo-box-11">
-                <div><strong>{traducir('voicecommand.intencion')}</strong> {transcribeResult.intent || traducir('voicecommand.intencion_desconocida')}</div>
-                <div className="vocomo-sp-1">{transcribeResult.action}</div>
+                <div><strong>{traducir('voicecommand.intencion')}</strong> {transcribeResult.intent && transcribeResult.intent !== 'unknown' ? etiquetaDeCodigo(traducir, 'voicecommand.intencion_tipo', transcribeResult.intent) : traducir('voicecommand.intencion_desconocida')}</div>
+                <div className="vocomo-sp-1">{transcribeResult.action}{/* sin-enum-ok: frase ya traducida por el servidor */}</div>
               </div>
             </div>
 

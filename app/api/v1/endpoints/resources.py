@@ -276,7 +276,7 @@ def get_alerts(
             id=a.id,
             user_id=a.user_id,
             user_name=a.user.full_name if a.user else "Unknown",
-            alert_type=a.alert_type.value,
+            alert_type=getattr(a.alert_type, "value", a.alert_type),  # D-28: texto en la bandeja común
             context=a.context,
             severity=a.severity,
             triggered_at=a.triggered_at,

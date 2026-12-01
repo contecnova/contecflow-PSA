@@ -63,6 +63,26 @@ def _rotar_y_recargar(db, fila) -> int:
 
 
 # ── El caso que corrompía ─────────────────────────────────────────────────────
+#
+# D-16 resto completo (01-12-2026, migración 258): el secreto OIDC y el de los webhooks
+# salientes viven en el almacén común (`integration_credentials`, `conexion.sso` /
+# `conexion.webhook`, `conexion_id` = id). Los casos se prueban sobre esa fila, que es lo que
+# recifra la rotación, y se leen por el atributo del modelo (el descriptor `SecretoDeConexion`).
+
+def _sso_con_secreto(db, valor_guardado):
+    """Un SSO con su secreto guardado TAL CUAL (también ilegible o en claro) en el almacén común."""
+    from app.models.enterprise import SSOConfig
+    from app.models.settings import IntegrationCredential
+
+    cfg = SSOConfig(id=str(uuid.uuid4()), organization_id="1", provider="oidc")
+    db.add(cfg)
+    db.flush()
+    if valor_guardado is not None:
+        db.add(IntegrationCredential(organization_id="1", provider="conexion.sso", key="oidc_client_secret",
+                                     conexion_id=cfg.id, is_secret=True, value_encrypted=valor_guardado))
+    db.commit()
+    return cfg
+
 
 def test_un_secreto_de_sso_ilegible_se_deja_intacto(db, caplog):
     """El defecto, aislado. Antes del arreglo este valor salía cifrado dos veces.
@@ -71,22 +91,13 @@ def test_un_secreto_de_sso_ilegible_se_deja_intacto(db, caplog):
     KMS. Si KMS no responde, `decrypt_value` devuelve None — y la comprobación
     antigua, que sólo miraba `v2:`, lo tomaba por plaintext.
     """
-    from app.models.enterprise import SSOConfig
-
     ilegible = "kmsv1:AAAAilegible"
-    cfg = SSOConfig(
-        id=str(uuid.uuid4()),
-        organization_id="1",
-        provider="oidc",
-        oidc_client_secret=ilegible,
-    )
-    db.add(cfg)
-    db.commit()
+    cfg = _sso_con_secreto(db, ilegible)
 
     with caplog.at_level("WARNING"):
         _rotate_integration_secrets(db)
+    db.commit()
 
-    db.refresh(cfg)
     assert cfg.oidc_client_secret == ilegible, (
         "el secreto ilegible se ha modificado; volver a cifrarlo lo destruye"
     )
@@ -99,6 +110,7 @@ def test_el_aviso_no_contiene_el_secreto(db, caplog):
     """Un secreto ilegible sigue siendo un secreto: el aviso lleva el modelo, el
     identificador y el campo, nunca el valor."""
     from app.models.enterprise import Webhook
+    from app.models.settings import IntegrationCredential
 
     secreto = "kmsv1:NOAPARECEENELLOG"
     hook = Webhook(
@@ -107,9 +119,11 @@ def test_el_aviso_no_contiene_el_secreto(db, caplog):
         name="hook de prueba",
         url="https://example.com/hook",
         events="[]",
-        secret=secreto,
     )
     db.add(hook)
+    db.flush()
+    db.add(IntegrationCredential(organization_id="1", provider="conexion.webhook", key="secret",
+                                 conexion_id=hook.id, is_secret=True, value_encrypted=secreto))
     db.commit()
 
     with caplog.at_level("WARNING"):
@@ -121,16 +135,11 @@ def test_el_aviso_no_contiene_el_secreto(db, caplog):
 
 def test_un_v2_malformado_tampoco_se_toca(db):
     """El otro camino por el que `decrypt_value` devuelve None."""
-    from app.models.enterprise import SSOConfig
-
     malformado = "v2:sin-el-punto-separador"
-    cfg = SSOConfig(id=str(uuid.uuid4()), organization_id="1",
-                    provider="oidc", oidc_client_secret=malformado)
-    db.add(cfg)
-    db.commit()
+    cfg = _sso_con_secreto(db, malformado)
 
     _rotate_integration_secrets(db)
-    db.refresh(cfg)
+    db.commit()
     assert cfg.oidc_client_secret == malformado
 
 
@@ -140,12 +149,7 @@ def test_un_secreto_en_claro_se_cifra(db):
     """El propósito declarado de la rama que se ha quitado, y sigue cubierto:
     `decrypt_value` devuelve el plaintext tal cual, así que entra por el camino
     principal y se cifra."""
-    from app.models.enterprise import SSOConfig
-
-    cfg = SSOConfig(id=str(uuid.uuid4()), organization_id="1",
-                    provider="oidc", oidc_client_secret="secreto-en-claro")
-    db.add(cfg)
-    db.commit()
+    cfg = _sso_con_secreto(db, "secreto-en-claro")
 
     cambiados = _rotar_y_recargar(db, cfg)
 
@@ -157,13 +161,8 @@ def test_un_secreto_en_claro_se_cifra(db):
 
 def test_un_secreto_ya_cifrado_se_recifra_y_sigue_descifrando(db):
     """El caso normal de la rotación: mismo texto plano, criptograma nuevo."""
-    from app.models.enterprise import SSOConfig
-
     original = encrypt_value("secreto-original")
-    cfg = SSOConfig(id=str(uuid.uuid4()), organization_id="1",
-                    provider="oidc", oidc_client_secret=original)
-    db.add(cfg)
-    db.commit()
+    cfg = _sso_con_secreto(db, original)
 
     _rotar_y_recargar(db, cfg)
 
@@ -172,13 +171,22 @@ def test_un_secreto_ya_cifrado_se_recifra_y_sigue_descifrando(db):
 
 
 def test_un_campo_vacio_no_cuenta_como_cambio(db):
-    from app.models.enterprise import SSOConfig
-
-    cfg = SSOConfig(id=str(uuid.uuid4()), organization_id="1",
-                    provider="oidc", oidc_client_secret=None)
-    db.add(cfg)
-    db.commit()
+    _sso_con_secreto(db, None)
     assert _rotate_integration_secrets(db) == 0
+
+
+def test_el_modelo_no_deja_escribir_el_secreto_por_el_atributo():
+    """D-16 (migración 258): escribir `oidc_client_secret` en la fila sería guardarlo fuera del
+    almacén común sin auditoría: el atributo es de solo lectura y lo dice."""
+    import pytest
+    from app.models.enterprise import SSOConfig, Webhook
+    from app.models.ai_providers import AIProvider
+    from app.models.cmdb import CMDBDiscoveryProvider
+
+    for modelo, campo in ((SSOConfig, "oidc_client_secret"), (Webhook, "secret"), (AIProvider, "api_key"),
+                          (CMDBDiscoveryProvider, "config_json")):
+        with pytest.raises(AttributeError):
+            setattr(modelo(), campo, "x")
 
 
 def test_los_cinco_modelos_estan_en_la_tabla():
@@ -192,11 +200,15 @@ def test_los_cinco_modelos_estan_en_la_tabla():
     # Jira, colaboración, NVD/GHSA, marketplace, Slack, licencias, MFA, discovery,
     # RGPD, voz y webhooks entrantes). Que no salga ninguno sin decidirlo.
     assert nombres == {
-        "AIProvider", "IntegrationConfig", "SSOConfig", "Webhook", "AppSetting",
-        "ALMLicense", "CMDBDiscoveryProvider", "CollaborationIntegration", "GDPRRequest",
+        # D-16 resto completo (01-12-2026, migración 258): `AIProvider`, `SSOConfig`, `Webhook`,
+        # `CMDBDiscoveryProvider` y los ajustes de `AppSetting` ya no guardan secretos: están en
+        # `IntegrationCredential` y los recifra su fila.
+        "ALMLicense", "GDPRRequest",
         # D-16 (30-11-2026): `SlackConfig` ya no guarda secretos (están en IntegrationCredential).
-        "IntegrationCredential", "IntegrationInstance", "JiraConfig",
-        "SoftwareConfig", "User", "VoiceSession", "WebhookTrigger",
+        # D-16 resto (01-12-2026, migración 253): tampoco IntegrationConfig, JiraConfig,
+        # CollaborationIntegration, IntegrationInstance ni SoftwareConfig (`conexion_id`).
+        "IntegrationCredential",
+        "User", "VoiceSession", "WebhookEntrante",  # D-17: antes WebhookTrigger
     }, nombres
 
 
@@ -217,22 +229,26 @@ def test_los_campos_de_la_tabla_existen_en_sus_modelos():
 
 
 def test_se_recifran_los_dos_tokens_de_una_integracion(db):
-    """`IntegrationConfig` tiene dos campos y los dos cuentan por separado."""
+    """Los dos tokens de una conexión cuentan por separado. D-16 resto (migración 253): viven en
+    el almacén común (`integration_credentials` con `conexion_id`) y los recifra su fila."""
     from app.models.cab import IntegrationConfig
+    from app.services import integration_credentials_service as cred
 
     cfg = IntegrationConfig(
         id=str(uuid.uuid4()),
         organization_id="1",
         integration_type="slack",
         name="integración de prueba",
-        access_token=encrypt_value("token-de-acceso"),
-        refresh_token=encrypt_value("token-de-refresco"),
     )
     db.add(cfg)
+    db.flush()
+    for clave, valor in (("access_token", "token-de-acceso"), ("refresh_token", "token-de-refresco")):
+        cred.guardar_secreto_de_conexion(db, proveedor=cred.CONEXION_INTEGRACION, conexion_id=cfg.id,
+                                         clave=clave, valor=valor, organization_id="1")
     db.commit()
 
     cambiados = _rotar_y_recargar(db, cfg)
 
     assert cambiados >= 2
-    assert decrypt_value(cfg.access_token) == "token-de-acceso"
-    assert decrypt_value(cfg.refresh_token) == "token-de-refresco"
+    assert cred.secreto_de_conexion(db, cred.CONEXION_INTEGRACION, cfg.id, "access_token") == "token-de-acceso"
+    assert cred.secreto_de_conexion(db, cred.CONEXION_INTEGRACION, cfg.id, "refresh_token") == "token-de-refresco"

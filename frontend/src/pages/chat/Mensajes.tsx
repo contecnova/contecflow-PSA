@@ -144,9 +144,9 @@ function groupReactions(rs: Reaction[]) {
 function BotCard({ meta }: { meta: BotMeta }) {
   const { t: traducir } = useAppLang()
   if (!meta?.card) return null
-  if (meta.card === 'task') return <Card icon={ListChecks} accent="var(--success)" title={traducir('chat.card_task_created')} body={`#${meta.task_id?.slice(0, 8) || ''}`} />
-  if (meta.card === 'ticket' || meta.card === 'escalation') return <Card icon={Headphones} accent="var(--warning)" title={traducir('chat.ticket_de_soporte')} body={traducir('chat.card_ticket_body', { number: meta.ticket?.number || meta.ticket?.id?.slice(0, 8) || '', assignee: meta.ticket?.assignee || '' })} />
-  if (meta.card === 'imputation') return <Card icon={Zap} accent="var(--accent)" title={traducir('chat.card_hours_logged', { hours: meta.hours ?? 0 })} body={traducir('chat.card_project', { id: meta.project_id?.slice(0, 8) || '?' })} />
+  if (meta.card === 'task') return <Card icon={ListChecks} accent="var(--success)" title={traducir('chat.card_task_created')} body={[meta.task_code, meta.task_title].filter(Boolean).join(' · ') || traducir('legible.tarea_no_disponible')} />
+  if (meta.card === 'ticket' || meta.card === 'escalation') return <Card icon={Headphones} accent="var(--warning)" title={traducir('chat.ticket_de_soporte')} body={traducir('chat.card_ticket_body', { number: meta.ticket?.number || traducir('legible.ticket_no_disponible'), assignee: meta.ticket?.assignee || '' })} />
+  if (meta.card === 'imputation') return <Card icon={Zap} accent="var(--accent)" title={traducir('chat.card_hours_logged', { hours: meta.hours ?? 0 })} body={traducir('chat.card_project', { proyecto: meta.project_label || traducir('legible.proyecto_no_disponible') })} />
   if (meta.card === 'risk') return <Card icon={AlertCircle} accent="var(--danger)" title={traducir('chat.card_risk_logged')} body={meta.title} />
   if (meta.card === 'decision') return <Card icon={FileSignature} accent="var(--purple)" title={traducir('chat.decision_registrada')} body={meta.text} />
   if (meta.card === 'poll') return <PollCard meta={meta} />

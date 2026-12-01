@@ -10,6 +10,7 @@
  */
 import api from './_core'
 import type { MetaDeLista } from './tipos-plataforma'
+import type { Definicion } from '../../lib/formularios/evaluar'
 
 export type TipoDeTitular = 'user' | 'project' | 'department' | 'client' | 'asset'
 export type ModoDeAsignacion = 'assignment' | 'loan' | 'pool'
@@ -130,6 +131,14 @@ export interface ConfigAlm {
   esign_provider: string
 }
 
+/** Cierre de F7 (docs/AUDITORIAS.md §16.8): el checklist de las actas, del catálogo de formularios (plantilla
+ *  `acta_alm`). `version_id` nulo: la configuración aún no tiene versión publicada (la tendrá con la primera acta). */
+export interface FormularioDeActa {
+  version_id: string | null
+  version: number | null
+  definicion: Definicion
+}
+
 export interface UsoDeLicencia {
   assigned: number; total: number | null; in_use: number | null; underused: number | null; unused: number | null
   no_data: number | null; concurrent_peak: number | null; source: string; measured_at: string | null
@@ -215,6 +224,7 @@ const P = <T,>(p: Promise<unknown>) => p.then(r => {
 
 export const almApi = {
   config: () => D<ConfigAlm>(api.get('/alm/config')),
+  formularioDeActa: () => D<FormularioDeActa>(api.get('/alm/acts/checklist')),
 
   // Asignaciones e historial
   asignarLicencia: (licenseId: string, data: NuevaAsignacion) => D<Asignacion>(api.post(`/alm/licenses/${licenseId}/assign`, data)),

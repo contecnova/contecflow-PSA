@@ -349,7 +349,7 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
             {alreadyConverted ? (
               <div className="pipe-row-2">
                 <Briefcase size={14} />
-                {t('pipeline.vinculada_al_proyecto')} <strong className="pipe-box-4">{opp.project_id}</strong>
+                {t('pipeline.vinculada_al_proyecto')} <strong className="pipe-box-4">{opp.project_label || t('legible.proyecto_no_disponible')}</strong>
               </div>
             ) : convertResult ? (
               <div className="pipe-card-2">

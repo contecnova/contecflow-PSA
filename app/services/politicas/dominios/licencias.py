@@ -125,12 +125,16 @@ def resolver_propio(db, ctx: dict, resultado: dict) -> tuple:
 
 
 def opciones_dinamicas(db) -> dict:
-    from app.models.alm import ALMLicense, ALMVendor
+    from app.models.alm import ALMLicense
+    from app.models.enterprise import Subcontractor
     from app.services.alm_uso.proveedores import proveedores
+    from app.services.proveedores.terceros import filtro_de_rol
     return {"licencia": [Opcion(l.id, l.name) for l in db.query(ALMLicense).filter(ALMLicense.is_active.is_(True))
                          .order_by(ALMLicense.name).all()],
-            "proveedor": [Opcion(v.id, v.name) for v in db.query(ALMVendor).filter(ALMVendor.is_active.is_(True))
-                          .order_by(ALMVendor.name).all()],
+            # D-19: los fabricantes son terceros de la ficha única con el rol `fabricante`.
+            "proveedor": [Opcion(v.id, v.name) for v in db.query(Subcontractor)
+                          .filter(Subcontractor.is_active.is_(True), filtro_de_rol("fabricante"))
+                          .order_by(Subcontractor.name).all()],
             "fuente": [Opcion(p.clave, p.etiqueta) for p in proveedores()]}
 
 

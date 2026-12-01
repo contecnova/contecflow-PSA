@@ -8,6 +8,7 @@ import MarkdownText from '../ui/MarkdownText'
 import { STALE_AI_NARRATIVE_MS } from '../../constants/timings'
 import './NarrativeCard.css'
 import { IconButton } from '../ui'
+import { etiquetaDeCodigo } from '../../lib/legible'
 
 
 interface NarrativeCardProps {
@@ -94,7 +95,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
               <div className="narrcard-row-1">
                 {data.source && (
                   <span className="narrcard-box-1">
-                    {t('narrativecard.fuente')} {data.source}
+                    {t('narrativecard.fuente')} {etiquetaDeCodigo(t, 'legible.origen', data.source)}
                   </span>
                 )}
                 {data.kpis?.hours_mtd != null && (

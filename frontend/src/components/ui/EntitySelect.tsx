@@ -26,6 +26,7 @@ import {
 } from '../../services/api'
 import { useTextoUi } from './useTextoUi'
 import { textoMarcaExterno } from './MarcaExterno'
+import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { STALE_DEFAULT_MS, STALE_REFERENCE_DATA_MS } from '../../constants/timings'
 
 // ── Shared entity shapes ─────────────────────────────────────────────────────
@@ -216,8 +217,8 @@ export function UserSelect({ value = '', onChange, placeholder, filterRole, requ
     >
       <option value="">{isLoading ? t('uikit.cargando') : textoVacio}</option>
       {users.map((u) => (
-        // Un externo lleva «Externo · proveedor» en lugar del rol.
-        <option key={u.id} value={u.id}>{u.full_name} ({textoMarcaExterno(t, u) ?? u.role})</option>
+        // Un externo lleva «Externo · proveedor» en lugar del rol; el rol, traducido (nunca el código).
+        <option key={u.id} value={u.id}>{u.full_name} ({textoMarcaExterno(t, u) ?? etiquetaCodigo(t as never, 'rol_usuario', u.role)})</option>
       ))}
     </select>
     </ConEtiqueta>

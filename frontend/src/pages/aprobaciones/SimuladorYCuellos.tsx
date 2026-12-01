@@ -250,7 +250,7 @@ export function WorkflowBottlenecksTab() {
                       <span className={`apv-prioridad ${rec.priority === 'high' ? 'apv-nivel--alto' : 'apv-nivel--medio'}`}>{t(`approvals.prioridad_${rec.priority}`, rec.priority)}</span>
                       <span className="u-sm-700">{rec.title}</span>
                     </div>
-                    <div className="apv-recomendacion__accion">{rec.action}</div>
+                    <div className="apv-recomendacion__accion">{rec.action}{/* sin-enum-ok: frase de la recomendacion, no un codigo */}</div>
                     <div className="u-text3-xs-mt2">{rec.why}</div>
                   </div>
                 ))}

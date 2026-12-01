@@ -30,6 +30,7 @@ import type { Tono } from '../../utils/umbrales'
 import { fmtDate, fmtDateTime, fmtRelative } from '../../utils/helpers'
 import { useChartTheme } from '../../charts/useChartTheme'
 import { tooltipDelTemaConBorde } from '../../constants/estilosGrafico'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import './sdMercado.css'
 
 /* ── Tipos (los campos reales de cada endpoint) ──────────────────────────── */
@@ -257,7 +258,7 @@ export function WidgetIncidentesMayores({ datos, onIrA }: PropsDeWidget<Incident
           {filas.map(mi => (
             <tr key={mi.id}>
               <td><Enlace numero={mi.number} titulo={mi.title} sub={mi.impact_statement ?? undefined} onClick={abrir} /></td>
-              <td>{mi.severity ? <StatusBadge caps={false} kind={mi.severity === 'P1' ? 'danger' : 'orange'}>{mi.severity}</StatusBadge> : '—'}</td>
+              <td>{mi.severity ? <StatusBadge caps={false} kind={mi.severity === 'P1' ? 'danger' : 'orange'}>{etiquetaDeCodigo(t, 'legible.severidad', mi.severity)}</StatusBadge> : '—'}</td>
               <td><StatusBadge caps={false} dot kind={TONO_ESTADO_MI[mi.status] ?? 'neutral'}>{etiquetaCodigo(t, 'estado', mi.status)}</StatusBadge></td>
               <td title={fmtDateTime(mi.declared_at)}>{fmtDate(mi.declared_at)}</td>
               <td>{mi.commander ?? <span className="u-text3-sm">{t('sd_mercado.panel.sin_asignar')}</span>}</td>

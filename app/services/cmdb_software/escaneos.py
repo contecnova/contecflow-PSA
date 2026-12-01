@@ -4,7 +4,8 @@ Cada **conexión de escaneo** se guarda como un proveedor de descubrimiento de
 la CMDB (`cmdb_discovery_providers`, tipos ``sw_ssh``, ``sw_winrm`` y
 ``sw_api``): así hereda, sin tablas nuevas,
 
-- la configuración **cifrada** por empresa (`cifrar_config` / `load_config`;
+- la configuración **cifrada** por empresa (`guardar_config` / `load_config`, en el
+  almacén común de credenciales desde la migración 258;
   nunca se devuelve un secreto: `config_sin_secretos`),
 - la **programación** (`scan_interval_minutes`, `next_run_at`; la pasa el
   trabajo `cmdb_discovery_run` cada 15 min por `run_discovery_for_provider`,
@@ -533,7 +534,7 @@ def listar(db, org) -> list[dict]:
 
 def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryProvider] = None) -> CMDBDiscoveryProvider:
     """Alta o cambio. Los secretos vacíos no cambian; ``'__borrar__'`` los quita. Audita sin secretos."""
-    from app.services.cmdb.parser import cifrar_config, load_config
+    from app.services.cmdb.parser import guardar_config, load_config
     tipo = datos.get("type") or (c.provider_type if c else None)
     if tipo not in TIPOS:
         raise error(422, "sw_tipo_de_conexion_no_valido", tipo=tipo)
@@ -562,11 +563,13 @@ def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryPro
         raise error(422, "sw_ajuste_fuera_de_rango", campo="scan_interval_minutes", minimo=15, maximo=60 * 24 * 31)
     antes = serializar(c) if c else None
     if c is None:
-        c = CMDBDiscoveryProvider(organization_id=org, provider_type=tipo, created_by=getattr(usuario, "id", None),
+        import uuid
+        c = CMDBDiscoveryProvider(id=str(uuid.uuid4()), organization_id=org, provider_type=tipo,
+                                  created_by=getattr(usuario, "id", None),
                                   next_run_at=_ahora() + timedelta(minutes=intervalo))
         db.add(c)
     c.name = nombre[:100]
-    c.config_json = cifrar_config(nueva)
+    guardar_config(db, c, nueva, actor_id=getattr(usuario, "id", None))   # D-16: almacén común
     c.scan_interval_minutes = intervalo
     if "is_active" in datos:
         c.is_active = bool(datos["is_active"])
@@ -578,6 +581,9 @@ def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryPro
 
 def borrar(db: Session, c: CMDBDiscoveryProvider, usuario) -> None:
     audit_log(db, usuario, "DELETE", "sw_scan_connection", c.id, c.name, old_values=serializar(c))
+    from app.services.integration_credentials_service import CONEXION_CMDB_DISCOVERY, borrar_secretos_de_conexion
+    borrar_secretos_de_conexion(db, CONEXION_CMDB_DISCOVERY, c.id, organization_id=c.organization_id,
+                                actor_id=getattr(usuario, "id", None))
     db.delete(c)
     db.flush()
 

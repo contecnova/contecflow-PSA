@@ -301,7 +301,7 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
               </div>
               <span className="segupres-cifra3">{dinero(x.importe)}</span>
               {p.puedo_decidir_traspasos && x.estado === 'pendiente' && <span className="segupres-row-10">
-                <Input aria-label={`${t('pres.motivo_rechazo')} ${x.id}`} placeholder={t('pres.motivo_rechazo')} value={rechazo[x.id] ?? ''} onChange={e => setRechazo(v => ({ ...v, [x.id]: e.target.value }))} className="fodepa-campo--w160 fodepa-campo--compacto" />
+                <Input aria-label={`${t('pres.motivo_rechazo')} · ${x.desde_linea_id ? linea(x.desde_linea_id) : t('pres.ampliacion')} · ${dinero(x.importe)}`} placeholder={t('pres.motivo_rechazo')} value={rechazo[x.id] ?? ''} onChange={e => setRechazo(v => ({ ...v, [x.id]: e.target.value }))} className="fodepa-campo--w160 fodepa-campo--compacto" />
                 <Button size="sm" variant="danger" disabled={!(rechazo[x.id] ?? '').trim()} loading={ocupado === `rech-${x.id}`} onClick={() => hacer(`rech-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, false, rechazo[x.id]))}>{t('pres.rechazar')}</Button>
                 <Button size="sm" loading={ocupado === `apr-${x.id}`} onClick={() => hacer(`apr-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, true))}>{t('pres.aprobar')}</Button>
               </span>}

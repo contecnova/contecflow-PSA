@@ -12,7 +12,7 @@ from typing import Any, Optional
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.alm import (
-    ALMVendor, ALMContract, ALMLicense, ALMAsignacion,
+    ALMContract, ALMLicense, ALMAsignacion,
     ALMAsset, ALMCostCenter, ALMSoftwareInstall, LicenseMetric,
 )
 from app.core import timeutil
@@ -20,6 +20,7 @@ from app.core.serializers import DIAS_RENOVACION_URGENTE
 from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 from app.core.codigos_de_error import error
+from app.models.enterprise import Subcontractor
 
 logger = logging.getLogger(__name__)
 
@@ -144,12 +145,32 @@ def get_linked_clients_for_contract(contract_id, db: Session) -> list:
 
 # ── Serialisers (Refactored with ModelSerializer base class) ─────────────────
 
-from app.core.serializers import VendorSerializer, ContractSerializer, LicenseSerializer, AssetSerializer
+from app.core.serializers import ContractSerializer, LicenseSerializer, AssetSerializer
+from app.services.textos_de_salida import texto
 
 
-def serialize_vendor(v: ALMVendor) -> dict[str, Any]:
-    """Serialize Vendor using base class."""
-    return VendorSerializer(v).to_dict()
+def serialize_vendor(v: Subcontractor, contratos: Optional[dict] = None) -> dict[str, Any]:
+    """El fabricante es la ficha única de tercero (D-19): la misma forma que en Proveedores
+    (`serialize_subcontractor`) más `contracts_count` (sus contratos de ALM activos)."""
+    from app.services.enterprise_service.subcontratas import serialize_subcontractor
+    salida = serialize_subcontractor(v)
+    salida["contracts_count"] = (contratos or {}).get(v.id, 0)
+    return salida
+
+
+def _contratos_por_fabricante(db: Session, ids: list) -> dict:
+    """{tercero: nº de contratos de ALM activos}, en UNA consulta."""
+    if not ids:
+        return {}
+    return dict(db.query(ALMContract.vendor_id, func.count(ALMContract.id))
+                .filter(ALMContract.vendor_id.in_(ids), ALMContract.is_active == True)  # noqa: E712
+                .group_by(ALMContract.vendor_id).all())
+
+
+def exigir_fabricante(db: Session, vendor_id: Optional[str]) -> None:
+    """`vendor_id` de contratos, licencias y activos: un tercero de la empresa (la sesión filtra)."""
+    if vendor_id and db.query(Subcontractor.id).filter(Subcontractor.id == vendor_id).first() is None:
+        raise ErrorDeDominio(422, "alm_proveedor_no_encontrado")
 
 
 def serialize_contract(c: ALMContract, db: Optional[Session] = None,
@@ -178,7 +199,8 @@ def serialize_license(lic: ALMLicense, db: Session, vinculados: Optional[dict] =
 
 
 #: Relaciones que leen los serializadores de cada listado, cargadas de antemano.
-_CARGA_PROVEEDOR = (selectinload(ALMVendor.contracts),)
+_CARGA_PROVEEDOR = (selectinload(Subcontractor.rates), selectinload(Subcontractor.assignments),
+                    selectinload(Subcontractor.workers))
 _CARGA_CONTRATO = (joinedload(ALMContract.vendor), joinedload(ALMContract.owner),
                    selectinload(ALMContract.licenses))
 _CARGA_LICENCIA = (joinedload(ALMLicense.vendor), selectinload(ALMLicense.assignments))
@@ -235,7 +257,9 @@ def get_alm_dashboard(db: Session) -> dict:
         ALMAsset.warranty_expiry >= today,
         ALMAsset.is_active == True,
     ).count()
-    total_vendors     = db.query(ALMVendor).filter(ALMVendor.is_active == True).count()
+    from app.services.proveedores.terceros import filtro_de_rol
+    total_vendors     = db.query(Subcontractor).filter(Subcontractor.is_active == True,
+                                                       filtro_de_rol("fabricante")).count()
 
     annual_cost, contract_cost = coste_anual_vigente(db)
 
@@ -330,54 +354,68 @@ def _actas_pendientes(db: Session) -> int:
 
 
 # ── Vendor record operations ──────────────────────────────────────────────────
+# D-19 (01-12-2026, migración 255): los proveedores de ALM son los terceros de la ficha
+# única con el rol `fabricante` (`proveedores.terceros`). Dar de alta aquí crea el
+# tercero con ese rol (o se lo añade al que ya hay con ese nombre); «eliminar» quita el
+# rol y, si no le queda otro, lo desactiva.
+
+def _ficha(data: dict) -> dict:
+    from app.services.proveedores.terceros import CAMPOS_DE_FABRICANTE, CAMPOS_DE_FICHA
+    return {k: v for k, v in data.items() if k in CAMPOS_DE_FICHA + CAMPOS_DE_FABRICANTE}
+
+
+def _fabricante(db: Session, vid: str) -> Subcontractor:
+    from app.services.proveedores.terceros import tiene_rol
+    v = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
+         .filter(Subcontractor.id == vid, Subcontractor.is_active == True).first())  # noqa: E712
+    if v is None or not tiene_rol(v, "fabricante"):
+        raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
+    return v
+
 
 def list_vendors_records(q: Optional[str], category: Optional[str], db: Session,
                          pagina: Optional[Paginacion] = None) -> Pagina:
+    from app.services.proveedores.terceros import filtro_de_rol
 
-    query = db.query(ALMVendor).options(*_CARGA_PROVEEDOR).filter(ALMVendor.is_active == True)
+    query = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
+             .filter(Subcontractor.is_active == True, filtro_de_rol("fabricante")))  # noqa: E712
     if q:
-        query = query.filter(ALMVendor.name.ilike(f"%{q}%"))
+        query = query.filter(_contiene(Subcontractor.name, q))
     if category:
-        query = query.filter(ALMVendor.category == category)
-    return paginar(query.order_by(ALMVendor.name), pagina, "alm.vendors").mapear(serialize_vendor)
+        query = query.filter(Subcontractor.category == category)
+    resultado = paginar(query.order_by(Subcontractor.name), pagina, "alm.vendors")
+    contratos = _contratos_por_fabricante(db, [v.id for v in resultado.items])
+    return resultado.mapear(lambda v: serialize_vendor(v, contratos))
 
 
-def create_vendor_record(data: dict, db: Session) -> dict:
+def create_vendor_record(data: dict, db: Session, actor=None) -> dict:
+    from app.services.proveedores import terceros
 
-    clean = clean_input(data, ALMVendor)
-    v = ALMVendor(**clean)
-    db.add(v)
+    datos = _ficha(data)
+    v = terceros.de_nombre_o_alta(db, datos.get("name") or "", "fabricante", actor, datos=datos)
+    terceros.actualizar(db, v, datos, actor, terceros.CAMPOS_DE_FABRICANTE)
     db.commit()
-    db.refresh(v)
-    return serialize_vendor(v)
+    return serialize_vendor(_fabricante(db, v.id), _contratos_por_fabricante(db, [v.id]))
 
 
 def get_vendor_record(vid: str, db: Session) -> dict:
-
-    v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
-    if not v:
-        raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
-    return serialize_vendor(v)
+    return serialize_vendor(_fabricante(db, vid), _contratos_por_fabricante(db, [vid]))
 
 
-def update_vendor_record(vid: str, data: dict, db: Session) -> dict:
+def update_vendor_record(vid: str, data: dict, db: Session, actor=None) -> dict:
+    from app.services.proveedores import terceros
 
-    v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
-    if not v:
-        raise ErrorDeDominio(404)
-    clean = clean_input(data, ALMVendor)
-    for k, val in clean.items():
-        setattr(v, k, val)
+    v = _fabricante(db, vid)
+    terceros.actualizar(db, v, _ficha(data), actor, terceros.CAMPOS_DE_FICHA + terceros.CAMPOS_DE_FABRICANTE)
     db.commit()
-    db.refresh(v)
-    return serialize_vendor(v)
+    return serialize_vendor(_fabricante(db, vid), _contratos_por_fabricante(db, [vid]))
 
 
-def delete_vendor_record(vid: str, db: Session) -> dict:
+def delete_vendor_record(vid: str, db: Session, actor=None) -> dict:
+    from app.services.audit import audit_log
+    from app.services.proveedores.terceros import quitar_rol
 
-    v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
-    if not v:
-        raise ErrorDeDominio(404)
+    v = _fabricante(db, vid)
     active_contracts = db.query(func.count(ALMContract.id)).filter(
         ALMContract.vendor_id == vid,
         ALMContract.is_active == True,
@@ -392,9 +430,15 @@ def delete_vendor_record(vid: str, db: Session) -> dict:
     ).scalar() or 0
     if active_contracts or active_licenses or active_assets:
         raise error(400, "alm_no_eliminable_contratos_licencias_activos", detail=f"No se puede eliminar: contratos={active_contracts}, licencias={active_licenses}, activos={active_assets}", contratos=active_contracts, licencias=active_licenses, activos=active_assets)
-    v.is_active = False
+    # La ficha es de toda la empresa: aquí solo deja de ser fabricante; si no le queda
+    # ningún otro papel, se desactiva (borrado lógico, como antes).
+    quitar_rol(v, "fabricante")
+    if not v.roles:
+        v.is_active = False
+    audit_log(db, actor, "UPDATE", "subcontractors", v.id, v.name,
+              new_values={"roles": list(v.roles or []), "is_active": v.is_active})
     db.commit()
-    return {"ok": True, "message": "Proveedor eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.proveedor_eliminado")}
 
 
 # ── Contract record operations ────────────────────────────────────────────────
@@ -425,7 +469,7 @@ def list_contracts_records(
         query = query.filter(or_(
             _contiene(ALMContract.title, texto),
             _contiene(ALMContract.reference, texto),
-            ALMContract.vendor.has(_contiene(ALMVendor.name, texto)),
+            ALMContract.vendor.has(_contiene(Subcontractor.name, texto)),
         ))
     if renewal_urgent:
         # Misma definición que `renewal_urgent` del serializador: renueva de hoy a +N días.
@@ -469,6 +513,7 @@ def _limpiar_contrato(data: dict) -> dict:
 def create_contract_record(data: dict, created_by_id: str, db: Session) -> dict:
 
     clean = _limpiar_contrato(data)
+    exigir_fabricante(db, clean.get("vendor_id"))
     clean["created_by"] = created_by_id
     c = ALMContract(**clean)
     db.add(c)
@@ -490,7 +535,10 @@ def update_contract_record(cid: str, data: dict, db: Session) -> dict:
     c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
     if not c:
         raise ErrorDeDominio(404)
-    for k, v in _limpiar_contrato(data).items():
+    clean = _limpiar_contrato(data)
+    if "vendor_id" in clean and clean["vendor_id"] != c.vendor_id:
+        exigir_fabricante(db, clean["vendor_id"])
+    for k, v in clean.items():
         setattr(c, k, v)
     db.commit()
     db.refresh(c)
@@ -511,7 +559,7 @@ def delete_contract_record(cid: str, db: Session) -> dict:
     c.is_active = False
     c.status = "cancelled"
     db.commit()
-    return {"ok": True, "message": "Contrato eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.contrato_eliminado")}
 
 
 # ── License record operations ─────────────────────────────────────────────────
@@ -538,7 +586,7 @@ def list_licenses_records(
     if texto:
         query = query.filter(or_(
             _contiene(ALMLicense.name, texto),
-            ALMLicense.vendor.has(_contiene(ALMVendor.name, texto)),
+            ALMLicense.vendor.has(_contiene(Subcontractor.name, texto)),
         ))
     if expiring_days:
         cutoff = timeutil.today() + timedelta(days=expiring_days)
@@ -588,6 +636,7 @@ def metrica_por_tipo(tipo) -> str:
 def create_license_record(data: dict, db: Session) -> dict:
 
     clean = _limpiar_licencia(data)
+    exigir_fabricante(db, clean.get("vendor_id"))
     if not clean.get("metric"):
         clean["metric"] = metrica_por_tipo(clean.get("type"))
     lic = ALMLicense(**clean)
@@ -627,6 +676,8 @@ def update_license_record(lid: str, data: dict, db: Session) -> dict:
         metrica = clean.get("metric") or lic.metric
         if metrica not in ("concurrent", "site") and clean["total_seats"] < asientos_usados(db, lic):
             raise ErrorDeDominio(409, "alm_asientos_por_debajo_de_lo_asignado")
+    if "vendor_id" in clean and clean["vendor_id"] != lic.vendor_id:
+        exigir_fabricante(db, clean["vendor_id"])
     for k, v in clean.items():
         setattr(lic, k, v)
     db.commit()
@@ -652,7 +703,7 @@ def delete_license_record(lid: str, db: Session) -> dict:
     lic.is_active = False
     lic.status = "cancelled"
     db.commit()
-    return {"ok": True, "message": "Licencia eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.licencia_eliminada")}
 
 
 def titular_del_payload(data: dict) -> tuple:
@@ -754,6 +805,7 @@ def create_asset_record(data: dict, db: Session, current_user=None) -> dict:
         float_fields=["purchase_price"],
     )
     exigir_ci(db, clean.get("ci_id"), current_user)
+    exigir_fabricante(db, clean.get("vendor_id"))
     # Fase 1: el titular va por una asignación; `assigned_to_id` en el alta
     # (formulario antiguo, semilla) se convierte en su asignación.
     titular = clean.pop("assigned_to_id", None)
@@ -806,6 +858,8 @@ def update_asset_record(aid: str, data: dict, db: Session, current_user=None) ->
     )
     if "ci_id" in clean and clean["ci_id"] != a.ci_id:
         exigir_ci(db, clean["ci_id"], current_user)
+    if "vendor_id" in clean and clean["vendor_id"] != a.vendor_id:
+        exigir_fabricante(db, clean["vendor_id"])
     # Fase 1: el estado y el titular cambian con las acciones del ciclo de vida
     # (asignar, prestar, devolver, reparar, baja...), no editando el activo.
     clean.pop("assigned_to_id", None)
@@ -841,7 +895,7 @@ def delete_asset_record(aid: str, db: Session, current_user=None) -> dict:
     aplicar_con_historial(db, a, {"status": "retired"}, getattr(current_user, "id", None))
     a.is_active = False
     db.commit()
-    return {"ok": True, "message": "Activo eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.activo_eliminado")}
 
 
 def assign_asset_record(aid: str, data: dict, db: Session, current_user=None) -> dict:
@@ -927,7 +981,7 @@ def delete_cost_center_record(cid: str, db: Session) -> dict:
         raise error(400, "alm_no_eliminable_contratos_licencias", detail=f"No se puede eliminar: contratos={active_contracts}, licencias={active_licenses}", contratos=active_contracts, licencias=active_licenses)
     c.is_active = False
     db.commit()
-    return {"ok": True, "message": "Centro de coste eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.centro_coste_eliminado")}
 
 
 # ── Software install record operations ────────────────────────────────────────
@@ -973,7 +1027,7 @@ def remove_install_record(aid: str, iid: str, db: Session) -> dict:
         raise ErrorDeDominio(404)
     inst.is_active = False
     db.commit()
-    return {"ok": True, "message": "Instalacion eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.instalacion_eliminada")}
 
 
 # ── Compliance report ─────────────────────────────────────────────────────────

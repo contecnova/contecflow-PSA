@@ -208,6 +208,9 @@ de monitorización abre una incidencia con la prioridad de su gravedad, enlazada
 a su elemento de configuración. Si la alerta se repite, no abre otra: suma
 avisos. Al recuperarse se anota en la incidencia, y si nadie la estaba
 trabajando se resuelve sola.
+Cada alerta es una fila de la bandeja común de avisos y alertas (`notifications`,
+`canal = "alerta_monitorizacion"`, clase `MonitoringAlert`; 01-12-2026, D-28 resto,
+migración 252: antes `sd_monitoring_alerts`, mismos ids).
 
 **Guardias** (*Configuración → Guardias*). Calendarios por cola, con turnos.
 Arriba se ve quién está de guardia ahora.
@@ -300,7 +303,9 @@ que se editaba en la pantalla no se podía elegir en un ticket.
   topología, el grafo 3D y la correlación de alertas, que busca la causa en
   aquello de lo que depende el CI afectado y en el servidor que lo aloja.
 - **Historial.** Desde 📋: cada campo que cambia, quién lo cambió y cuándo; lo
-  que cambia el descubrimiento aparece como «por el descubrimiento».
+  que cambia el descubrimiento aparece como «por el descubrimiento». Desde la
+  migración 256 vive en la auditoría común encadenada (ver «Historiales en la
+  auditoría común», al final).
 - **Borrar** un CI lo oculta del inventario; los tickets, problemas y cambios
   que lo citan lo conservan.
 - **Descubrimiento.** Los proveedores (AWS, Azure, GCP, Kubernetes, vSphere,
@@ -337,7 +342,8 @@ noviembre de 2026 había otro, del Service Desk, sin pantalla.
   Además, cada día a las 07:05 se abre sola para lo que vence dentro de
   `SD_ASSET_REFRESH_DAYS` días (por defecto 7; 0 lo apaga).
 - **Historial.** El botón 📋 enseña cada cambio: estado, asignación, ubicación,
-  CI, fechas, quién y cuándo.
+  CI, fechas, quién y cuándo. Desde la migración 256 cada cambio es una entrada
+  `alm.asset.history` de la auditoría común encadenada (antes `alm_asset_history`).
 
 ---
 
@@ -678,6 +684,10 @@ En el panel de cada cambio, **Análisis del cambio**:
   (responsables), la **aprobación directa** de un administrador (rechazar
   pide motivo) y la **vía rápida de emergencia** (responsables, con
   aprobadores y justificación). Quien pidió el cambio no puede usar ninguna.
+- **Votos del CAB (30-11-2026, D-18)**: cada voto es una fila de `votos_de_comite` (`comite = "itil"`; la misma
+  tabla que el CAB de los cambios de proyecto, migración `238_flujos_motor_comun`). Quórum (cualquiera, todos,
+  mayoría o un número; se rechaza en cuanto ya no se puede llegar) y segregación de funciones son los comunes
+  (`flujos_comunes.aprobaciones`).
 
 Vista nueva **Panel del CAB**: los cambios que esperan al CAB, del más al menos
 arriesgado, con filtro de riesgo mínimo y los que aún no tienen riesgo.
@@ -1106,3 +1116,76 @@ reactivaciones y bajas van a `audit_log` (`resource = sd_standard_change_model`,
 (claves a `users`, `ON DELETE SET NULL`). No se borra: la baja es lógica y los cambios que
 lo usaron conservan la referencia (`sd_change_requests.standard_model_id`, `ON DELETE SET
 NULL`). Migración: `198_cambios_estandar_y_portal`.
+
+## Diseñador de flujos sobre el núcleo común (30-11-2026, D-01)
+
+- La expresión de un nodo de decisión (`campo OP valor`, nueve operadores, o `campo` solo) se lee con el adaptador
+  del lenguaje común (`flujos_comunes.condiciones.desde_expresion_sd`); sigue sin haber `eval`. Diferencia: un número
+  que llega como texto se compara como número.
+- El nodo `approval` exige además la segregación de funciones común: quien lanzó la ejecución no la aprueba (403 y
+  registro SoD).
+- `http_call` y `create_ticket` usan las acciones comunes (`llamar_webhook` con el guardia de salida central;
+  `crear_ticket` con la numeración del SD). Mismas ramas y mismo resultado guardado en el paso.
+- Las esperas (`wait`) las despierta el latido común `flujos-reloj` (cada minuto).
+
+### Ejecución sobre el motor BPMN común (30-11-2026, FLUJOS_EN_BPM P4/P6)
+
+- Cada versión publicada de un blueprint se traduce al guardar a un proceso BPMN ejecutable (el proceso del
+  blueprint en el BPM, con huella). Las ejecuciones **nuevas** (botón «Ejecutar», API
+  `POST /workflow-designer/blueprints/{id}/runs` y disparadores de ticket) son instancias del motor BPMN común;
+  la pantalla de ejecuciones, su detalle, «Reanudar» y «Cancelar» funcionan igual (mismas rutas y misma forma).
+- Cada nodo automático (estado, decisión, aviso, llamada HTTP, crear ticket) se ejecuta con el mismo ejecutor de
+  siempre; la rama se elige con la misma regla (rama exacta, `next` con una sola salida, salida por defecto). La
+  aprobación también se puede decidir desde la bandeja del BPM, con el mismo rol y la misma segregación.
+- Un disparador de ticket arranca el flujo dentro de la transacción del ticket (como antes) y, si no puede, el
+  ticket sigue su camino (se anota en el log). No se arranca otro flujo del mismo blueprint sobre el mismo ticket
+  mientras uno esté vivo (en cualquiera de los dos motores).
+- Lo que ya estaba en curso en el motor viejo termina en él. Ajuste `FLUJOS_EN_MOTOR_BPMN` por empresa
+  (Configuración → Automatizaciones) para volver atrás mientras el motor viejo no se haya retirado; se retira solo
+  (copia comprobada fila a fila de `sd_workflow_runs`/`sd_workflow_run_steps` a las instancias, con los mismos
+  ids) cuando ya no le queda nada en curso. Detalle: [docs/BPM.md](BPM.md) §15.
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- Ejecuciones del diseñador: `target_entity_label` (número/código y título del destino) y `current_node_type` (el nodo actual por su tipo traducido) junto a los ids; la cabecera de una ejecución es «Ejecución del <fecha>», no el id.
+- Correlación de alertas: `ci_label` y `root_ci_labels` («código · nombre» del CI).
+- Auditoría del chat (Administración del chat): `entity_label` y `actor_name`; tipo y acción traducidos (`legible.tipo`, `legible.accion`).
+- Detecciones de seguridad: el título cita a la persona por su nombre.
+
+## Campos dinámicos en el motor de formularios común (Auditorías F7, 30-11-2026)
+
+Los **campos** de los formularios dinámicos de una empresa (`fields`) viven en el motor de formularios común
+([AUDITORIAS.md](AUDITORIAS.md) §16): una plantilla con el **mismo id** que su fila de `sd_dynamic_form_rules` (`uso
+= service_desk`), una versión congelada por cada cambio; el tipo exacto (`context_ci`, …), la fuente y el atributo en
+`extra`. Los **valores de cada ticket** son su envío (`frm_envios`, mismo id que el ticket), evaluado con el tipo, el
+impacto y la urgencia del ticket como contexto de las condiciones; antes eran un ajuste por ticket en `app_settings`.
+`GET/PUT /sd/dynamic-forms` y el historial siguen igual (dan y reciben las reglas completas). Las **pistas de
+enrutado** no son un formulario (medido): se quedan en `regla_json` y, como la visibilidad, se evalúan en pantalla con
+el dialecto común (`cumple`: todos los operadores y combinadores; antes solo `equals` e `in`). Las reglas globales
+del portal (sin empresa) siguen en `app_settings`. Migración `242_formularios_comunes_datos` (copia comprobada fila a
+fila; borra los ajustes por ticket copiados y quita `fields` de `regla_json` solo si cuadra).
+
+Desde la migración 256 cada guardado de las reglas deja además su entrada en la auditoría común encadenada
+(`sd.dynamic_forms`: quién, por qué, de qué versión a cuál); las últimas 30 versiones siguen en
+`sd_dynamic_form_rule_history` para restaurar.
+
+## Historiales en la auditoría común (01-12-2026, migración 256)
+
+El historial del ticket, la línea del SLA y el historial de cada CI ya no son tablas propias
+(`sd_ticket_history`, `sd_sla_events`, `cmdb_changelog`): cada cambio es una entrada de la auditoría común encadenada
+(`audit_logs`, con su huella y triggers de solo añadir). Detalle y decisión tabla a tabla en
+[propuestas/DUPLICADOS.md](propuestas/DUPLICADOS.md) (D-15, historiales de producto).
+
+- **Historial del ticket** (`sd_ticket.history`; `app/services/service_desk/historial_del_ticket.py`): lo que se ve en
+  el detalle y en el portal tiene la misma forma. Estado, prioridad, agente y cola no se apuntan dos veces: la entrada
+  de su evento de ticket es la línea del historial. Por eso ahora aparecen también los cambios hechos desde el portal,
+  los flujos o el correo. La regla de escalado «reabierto» y la validación de la autorresolución leen de aquí.
+- **Línea del SLA** (`GET /sd/tickets/{id}/sla/events`): pausar y reanudar dejan su entrada (`sd_ticket.sla`); los
+  avisos e incumplimientos de SLA, OLA y UC son su evento de ticket (una sola entrada por hecho).
+- **Historial del CI** (`GET /sd/cmdb/{id}/changelog`, deriva del descubrimiento, vista por máquina del software):
+  misma forma; el resumen sale en el idioma de quien mira (claves `historial.ci_*` y `historial.sw_*`).
+- **Escalado:** `sd_escalation_logs` se queda como control del motor (qué regla disparó en qué ticket y cuándo); el
+  evento `escalated` de la cadena lleva el id de la regla.
+- El historial ya no desaparece al borrar el ticket o el CI; lo importado conserva su id en pantalla.

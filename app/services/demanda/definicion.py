@@ -151,28 +151,13 @@ def _numero(v):
 
 
 def cumple(condicion: dict, datos: dict) -> bool:
-    """Una condición `{field, op, value}` sobre los datos del expediente."""
-    actual = (datos or {}).get(condicion.get("field"))
-    op = condicion.get("op") or "eq"
-    esperado = condicion.get("value")
-    if op == "empty":
-        return vacio(actual)
-    if op == "not_empty":
-        return not vacio(actual)
-    if op in ("true", "false"):
-        verdad = actual in (True, "true", "1", 1, "si", "sí", "yes")
-        return verdad if op == "true" else not verdad
-    if op == "in":
-        opciones = esperado if isinstance(esperado, list) else [x.strip() for x in str(esperado or "").split(",")]
-        return str(actual) in [str(x) for x in opciones]
-    if op in ("gt", "gte", "lt", "lte"):
-        a, b = _numero(actual), _numero(esperado)
-        if a is None or b is None:
-            return False
-        return {"gt": a > b, "gte": a >= b, "lt": a < b, "lte": a <= b}[op]
-    if op == "ne":
-        return str(actual) != str(esperado)
-    return str(actual) == str(esperado)
+    """Una condición `{field, op, value}` sobre los datos del expediente.
+
+    Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): la forma de la demanda se lee con su
+    adaptador (`flujos_comunes.condiciones.desde_demanda`) y se evalúa con el lenguaje común.
+    """
+    from app.services.flujos_comunes import condiciones as C
+    return C.cumple(C.desde_demanda(condicion), datos or {})
 
 
 def evaluar_puerta(f: dict, datos: dict) -> tuple[bool, list[str]]:

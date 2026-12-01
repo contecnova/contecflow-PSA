@@ -1,7 +1,7 @@
 """
 v14 models — all P2 pending items:
-  CABVote / MaintenanceWindow  : Change Management CAB flow
-  WebhookTrigger               : External webhook triggers
+  VotoDeComite / MaintenanceWindow : Change Management CAB flow (votos de los dos CAB, D-18)
+  (webhooks entrantes: app/models/webhooks_entrantes.py, D-17)
   EmailTemplate / EmailLog     : SMTP email actions
   GDPRRequest                  : Right to erasure + data export
   IntegrationConfig            : GitHub/GitLab/Jira/Calendar/QuickBooks connectors
@@ -12,6 +12,7 @@ v14 models — all P2 pending items:
   ProjectRiskScore             : ML-style risk prediction per project
 """
 from sqlalchemy import (
+    CheckConstraint, Index,
     Column, String, Float, DateTime, ForeignKey, Text,
     Boolean, Integer, Enum, Date
 )
@@ -25,21 +26,39 @@ from app.db.base import Base
 
 # ── CAB (Change Advisory Board) ───────────────────────────────────────────────
 
-class CABVote(Base):
-    """Vote cast by a CAB member on a change request."""
-    __tablename__ = "cab_votes"
+class VotoDeComite(Base):
+    """El voto de un miembro de un comité de cambios (D-18 / FLUJOS_EN_BPM P3, migración 238).
 
-    id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    change_request_id = Column(String(36), ForeignKey("change_requests.id", ondelete="CASCADE"),
-                               nullable=False, index=True)
-    voter_id         = Column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
-    vote             = Column(String(10), nullable=False)  # approve | reject | abstain
-    comment          = Column(Text, nullable=True)
-    voted_at         = Column(DateTime(timezone=True), server_default=func.now())
+    Una sola tabla para los dos CAB, que guardaban la misma fila en dos sitios: `cab_votes` (CAB de
+    las peticiones de cambio de proyecto) y `sd_change_approvals` (CAB de los cambios ITIL). Los
+    dominios NO se fusionan (proyecto e ITIL son cosas distintas): cada voto apunta a SU cambio con
+    su clave ajena (borrar el cambio borra sus votos) y `comite` dice cuál es. Las cuentas (quórum,
+    mayoría) y la segregación de funciones son las comunes (`flujos_comunes.aprobaciones`).
 
-    change_request = relationship("ChangeRequest")
-    voter          = relationship("User", foreign_keys=[voter_id])
+    `decision`: pending (invitado, aún sin votar; solo ITIL) | approved | rejected | abstained.
+    """
+    __tablename__ = "votos_de_comite"
+    __table_args__ = (
+        CheckConstraint(
+            "(comite = 'proyecto' AND change_request_id IS NOT NULL AND sd_change_id IS NULL) OR "
+            "(comite = 'itil' AND sd_change_id IS NOT NULL AND change_request_id IS NULL)",
+            name="ck_votos_de_comite_un_cambio"),
+        Index("ix_votos_de_comite_votante_cambio", "votante_id", "change_request_id", "sd_change_id"),
+    )
+
+    id                = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id   = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    comite            = Column(String(20), nullable=False, index=True)   # proyecto | itil
+    change_request_id = Column(String(36), ForeignKey("change_requests.id", ondelete="CASCADE"), nullable=True, index=True)
+    sd_change_id      = Column(String(36), ForeignKey("sd_change_requests.id", ondelete="CASCADE"), nullable=True, index=True)
+    votante_id        = Column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    decision          = Column(String(20), nullable=False, default="pending")
+    nota              = Column(Text, nullable=True)
+    decidido_en       = Column(DateTime(timezone=True), nullable=True)
+    creado_en         = Column(DateTime(timezone=True), server_default=func.now())
+
+    change_request = relationship("ChangeRequest", foreign_keys=[change_request_id])
+    votante        = relationship("User", foreign_keys=[votante_id])
 
 
 class MaintenanceWindow(Base):
@@ -82,48 +101,10 @@ class ChangeRequestWindow(Base):
     change_request = relationship("ChangeRequest")
 
 
-# ── Webhook Triggers (incoming) ───────────────────────────────────────────────
-
-class WebhookTrigger(Base):
-    """Incoming webhook endpoint that fires a workflow."""
-    __tablename__ = "webhook_triggers"
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    name        = Column(String(255), nullable=False)
-    slug        = Column(String(100), nullable=False, unique=True, index=True)  # URL key
-    slug_rotated_at = Column(DateTime(timezone=True), nullable=True)
-    slug_expires_at = Column(DateTime(timezone=True), nullable=True)
-    secret      = Column(String(255), nullable=True)    # HMAC secret for verification
-    workflow_id = Column(String(36), ForeignKey("automation_workflows.id", ondelete="SET NULL"), nullable=True, index=True)
-    rule_id     = Column(String(36), ForeignKey("automation_rules.id", ondelete="SET NULL"), nullable=True, index=True)
-    is_active   = Column(Boolean, default=True)
-    last_fired_at = Column(DateTime(timezone=True), nullable=True)
-    fire_count  = Column(Integer, default=0)
-    # Field mapping: how to map incoming JSON to trigger context
-    field_mapping = Column(Text, nullable=True)  # JSON: {"project_id": "$.project.id"}
-    created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at  = Column(DateTime(timezone=True), server_default=func.now())
-
-    workflow = relationship("AutomationWorkflow")
-    creator  = relationship("User", foreign_keys=[created_by])
-
-
-class WebhookTriggerLog(Base):
-    """Log of every incoming webhook call."""
-    __tablename__ = "webhook_trigger_logs"
-
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    trigger_id  = Column(String(36), ForeignKey("webhook_triggers.id", ondelete="CASCADE"),
-                         nullable=False, index=True)
-    payload     = Column(Text, nullable=True)       # JSON body received
-    headers     = Column(Text, nullable=True)       # JSON relevant headers
-    status      = Column(String(20), default="ok")  # ok | error | unauthorized
-    error       = Column(String(500), nullable=True)
-    received_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    trigger = relationship("WebhookTrigger")
+# ── Webhooks entrantes ─────────────────────────────────────────────────────────
+# D-17 (01-12-2026, migración 251): `WebhookTrigger` y `WebhookTriggerLog` pasaron a
+# `app.models.webhooks_entrantes` (`WebhookEntrante` con destino «flujo» y
+# `WebhookEntranteRecepcion`), con los mismos ids.
 
 
 # ── Email Templates & Logs ────────────────────────────────────────────────────
@@ -241,9 +222,8 @@ class IntegrationConfig(Base):
     name            = Column(String(255), nullable=False)
     is_active       = Column(Boolean, default=True)
 
-    # Auth (stored encrypted in production)
-    access_token    = Column(Text, nullable=True)
-    refresh_token   = Column(Text, nullable=True)
+    # Auth: D-16 resto (01-12-2026, migración 253): los tokens y los secretos de `config` viven en el almacén común
+    # (`integration_credentials`, proveedor `conexion.integracion`, `conexion_id` = id de esta fila).
     token_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     # Config (JSON: org_name, repo, project_key, calendar_id, etc.)
@@ -389,7 +369,15 @@ class ProjectRiskScore(Base):
     open_cr_count   = Column(Integer, default=0)
     overloaded_members = Column(Integer, default=0)
 
-    level           = Column(String(10), default="low")  # low | medium | high | critical
+    level           = Column(String(10), default="low")  # low | medium | high | critical (estado actual, reglas)
     recommendation  = Column(Text, nullable=True)
+
+    # D-32 (01-12-2026, migración 254): una sola puntuación con dos componentes
+    # (`app.services.riesgo_de_proyecto`): la previsión de desvío y el semáforo único.
+    prevision_nivel      = Column(String(10), nullable=True)   # low | medium | high | critical
+    prevision_coste_prob = Column(Float, nullable=True)        # 0-1
+    prevision_plazo_prob = Column(Float, nullable=True)        # 0-1
+    prevision_motor      = Column(String(12), nullable=True)   # modelo | heuristica
+    nivel                = Column(String(10), nullable=True)   # el peor de `level` y `prevision_nivel`
 
     project = relationship("Project")

@@ -14,6 +14,14 @@ selector: se le puso el filtro explicito por organizacion al descubrir que
 `get_current_client` no publicaba el contexto de tenant en la sesion, con lo que
 el portal recibia los clientes y los elementos de configuracion de **todas** las
 organizaciones (ver `tests/test_portal_contexto_de_tenant.py`).
+
+Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): los CAMPOS (`fields`) de una empresa viven en el
+motor de formularios común: una plantilla con el MISMO id que su fila de `sd_dynamic_form_rules`
+(`uso = service_desk`), una versión congelada por cada cambio. Su visibilidad (`visible_when`) es el
+mismo dialecto que `visible_si` del motor y la evalúa `evaluar` con los campos del ticket como
+contexto. En `regla_json` quedan la versión, las opciones de contexto y las pistas de enrutado
+(`routing_hints`): no son un formulario, son reglas de asignación (`when` → `set`) con el mismo
+dialecto. `_get_json`/`_set_json` siguen dando y recibiendo las reglas completas (con `fields`).
 """
 from __future__ import annotations
 import logging
@@ -35,6 +43,8 @@ from app.models.user import User
 _RULES_KEY = "sd.dynamic_forms.rules"
 _HISTORY_KEY = "sd.dynamic_forms.history"
 _MAX_HISTORY = 30
+#: Recurso de la entrada de auditoria de cada cambio de reglas (migracion 256).
+RECURSO_DE_AUDITORIA = "sd.dynamic_forms"
 
 
 def _now_iso() -> str:
@@ -94,13 +104,42 @@ def _cargar(texto: Optional[str], fallback):
         return fallback
 
 
+def _campos_del_motor(db: Session, fila) -> Optional[list]:
+    """Los campos de la empresa desde el motor común (None si aún no están allí)."""
+    from app.models.formularios import FrmPlantilla
+    from app.services.formularios import adaptadores, modulos
+    p = db.get(FrmPlantilla, fila.id)
+    if p is None:
+        return None
+    v = modulos.vigente(db, p)
+    return adaptadores.campos_desde_motor(modulos.definicion(db, v)) if v is not None else None
+
+
+def _guardar_campos(db: Session, fila, campos: list, quien: Optional[str]) -> None:
+    from app.services.formularios import adaptadores, modulos
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma
+    db.flush()
+    p = modulos.plantilla_de_modulo(db, fila.organization_id, uso="service_desk", plantilla_id=fila.id,
+                                    nombres=dict(adaptadores.NOMBRES["service_desk"]), usuario_id=quien)
+    definicion = adaptadores.campos_definicion(
+        [c for c in campos or [] if isinstance(c, dict)], "service_desk",
+        idioma(db, org_id=fila.organization_id) or IDIOMA_DE_RESPALDO)
+    modulos.definir(db, p, definicion, usuario_id=quien)
+
+
 def _get_json(db: Session, key: str, org_id: Optional[str], fallback):
     if not org_id:
         return _get_json_de_ajuste(db, key, org_id, fallback)
     from app.models.service_desk import DynamicFormRuleHistory
     fila = _fila_de_reglas(db, org_id)
     if key == _RULES_KEY:
-        return _cargar(fila.regla_json, fallback) if fila else fallback
+        if not fila:
+            return fallback
+        reglas = _cargar(fila.regla_json, fallback)
+        if isinstance(reglas, dict) and "fields" not in reglas:
+            campos = _campos_del_motor(db, fila)
+            reglas = {**reglas, "fields": campos if campos is not None else []}
+        return reglas
     if key == _HISTORY_KEY:
         if fila is None:
             return fallback
@@ -119,13 +158,18 @@ def _set_json(db: Session, key: str, org_id: Optional[str], value: dict | list, 
     from app.models.service_desk import DynamicFormRule
     fila = _fila_de_reglas(db, org_id)
     if key == _RULES_KEY:
-        texto = json.dumps(value, ensure_ascii=False)
+        # F7: los campos van al motor común; en `regla_json` queda lo demás.
+        campos = value.get("fields") if isinstance(value, dict) else None
+        resto = {k: v for k, v in value.items() if k != "fields"} if isinstance(value, dict) else value
+        texto = json.dumps(resto, ensure_ascii=False)
         quien = value.get("updated_by") if isinstance(value, dict) else None
         version = int(value.get("version", 1)) if isinstance(value, dict) else 1
         if fila is None:
-            db.add(DynamicFormRule(organization_id=org_id, regla_json=texto, version=version, updated_by=quien))
+            fila = DynamicFormRule(organization_id=org_id, regla_json=texto, version=version, updated_by=quien)
+            db.add(fila)
         else:
             fila.regla_json, fila.version, fila.updated_by = texto, version, quien
+        _guardar_campos(db, fila, campos or [], quien)
         return
     # El historial se escribe una version cada vez (`_append_history`).
     from app.core.codigos_de_error import ErrorConCodigo
@@ -239,6 +283,17 @@ def _save_rules_with_history(db: Session, org_id: Optional[str], new_rules: dict
         "routing_hints": list(new_rules.get("routing_hints") or []),
     }
     _set_json(db, _RULES_KEY, org_id, payload, "Service Desk dynamic forms rules")
+    # 01-12-2026 (migracion 256, historiales de producto): las versiones guardadas
+    # (`sd_dynamic_form_rule_history`, las ultimas `_MAX_HISTORY`) son el almacen para
+    # restaurar; lo auditable del cambio (quien, por que, de que version a cual) va a la
+    # auditoria comun encadenada, que no se poda.
+    from app.services.audit import audit_log
+    quien = db.get(User, user_id) if user_id else None
+    audit_log(db, quien, "UPDATE", RECURSO_DE_AUDITORIA, org_id, None,
+              old_values={"version": int(current.get("version", 1))}, new_values={"version": payload["version"]},
+              metadata={"reason": reason or "manual_update", "snapshot_id": snapshot["snapshot_id"],
+                        **({"actor_id": user_id} if user_id and quien is None else {})},
+              organization_id=org_id)
     db.commit()
     return payload
 

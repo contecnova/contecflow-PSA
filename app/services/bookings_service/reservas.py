@@ -14,6 +14,7 @@ from sqlalchemy.orm import joinedload
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -261,4 +262,4 @@ def delete_booking_record(booking_id: str, db) -> dict:
     if not b: raise ErrorDeDominio(404)
     b.is_active = False
     db.commit()
-    return {"ok": True, "message": "Reserva eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.reserva_eliminada")}

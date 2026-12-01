@@ -342,7 +342,9 @@ def subir_fichero(db: Session, usuario, copia_id: str, local_id: str, fichero, c
     if item.get("document_id") and item.get("huella") == huella:
         return _ser_copia(db, c, a)
     _limite_kb(db, a.organization_id, item["tipo"], contenido)
-    titulo = f"{a.codigo} · sin conexión · {item['pregunta'] or item['tipo']}"
+    from app.services.textos_de_salida import texto_para  # 30-11-2026: en el idioma de quien la sube
+    titulo = texto_para(db, "auditoria.copia_sin_conexion", user_id=usuario.id, codigo=a.codigo,
+                        que=item["pregunta"] or item["tipo"])
     doc_id = _guardar_documento(db, usuario, fichero, contenido, titulo,
                                 _clasificacion(db, a.organization_id, item["tipo"]), "auditoria,evidencia,sin_conexion")
     item["document_id"], item["huella"] = doc_id, huella

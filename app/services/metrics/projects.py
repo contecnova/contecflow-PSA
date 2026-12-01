@@ -136,7 +136,7 @@ def metric_projects_by_client(
     for r in q.all():
         estado = r.status.value if hasattr(r.status, "value") else str(r.status)
         fila = por_cliente.setdefault(r.client_name or "Sin cliente",
-                                      {"label": r.client_name or "Sin cliente", "value": 0, "activos": 0, "completados": 0})
+                                      {"label": r.client_name or texto("ok.sin_cliente"), "value": 0, "activos": 0, "completados": 0})
         fila["value"] += r.n
         if estado == "active":
             fila["activos"] += r.n

@@ -37,6 +37,7 @@ from app.services.project_service import (
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.services import politica_de_visibilidad
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -235,7 +236,7 @@ def remove_member(project_id: str, member_id: str, db: Session = Depends(get_db)
     m = get_member_or_404(db, project_id, member_id)
     enforce_abac(db, current_user, "project_member", member_id, action="delete")
     remove_member_record(db, m)
-    return APIResponse.ok(data={"ok": True, "message": "Miembro eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.miembro_eliminado")})
 
 
 # ── EVM ───────────────────────────────────────────────────────────────────────

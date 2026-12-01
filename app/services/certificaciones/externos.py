@@ -1,15 +1,17 @@
 """Certificaciones: auditores y empresas colaboradoras (§3.6) y acceso temporal del auditor.
 
 - Empresas: entidades certificadoras, proveedores de auditoría de ENX,
-  consultoras, auditores SOX, laboratorios 62443… Pueden enlazarse a su ficha de
-  **Proveedores** (`subcontractor_id`) para reutilizar contratos, NDA y GRC.
+  consultoras, auditores SOX, laboratorios 62443… Cada una ES un tercero de la
+  ficha única de **Proveedores** (`subcontractor_id` obligatorio, rol
+  `certificacion`; D-19, migración 255): contratos, NDA y GRC en la misma ficha.
 - Personas: cualificación, independencia, conflictos de interés, NDA y periodo
   de actuación (dato personal: `rgpd.py`).
 - Acceso temporal de solo lectura (decisión 2 de la propuesta): un enlace del
   portal (`/auditor/<token>`) limitado a UN programa y a un periodo (como mucho
   `acceso_auditor_max_dias`). Solo se guarda la huella SHA-256 del token; se
-  revoca en cualquier momento; cada consulta queda en `cert_accesos_registro` y
-  en el registro de auditoría. Exige NDA firmado, independencia declarada y que
+  revoca en cualquier momento; cada consulta queda en el registro de auditoría
+  encadenado, marcada como registro de acceso (D-15, migración 242: antes además en
+  `cert_accesos_registro`/`aud_accesos_registro`, retirada). Exige NDA firmado, independencia declarada y que
   el periodo caiga dentro del periodo de actuación de la persona.
 
 Migración 225 (30-11-2026, D2/D6, docs/AUDITORIAS.md §3): los accesos y su registro
@@ -29,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.certificaciones import (
-    CertAcceso, CertAccesoRegistro, CertAuditor, CertEntidad, CertPrograma,
+    CertAcceso, CertAuditor, CertEntidad, CertPrograma,
 )
 from app.services.certificaciones.comun import (
     ahora, auditar, aware, config, dump, elegir, fecha, hoy, iso, json_de, nombre_de, org_de, propio,
@@ -46,41 +48,61 @@ def huella_de_token(token: str) -> str:
 # ── Empresas colaboradoras ───────────────────────────────────────────────────
 
 def serializar_entidad(e: CertEntidad) -> dict:
+    """Misma forma de siempre; nombre, correo y web son los de la ficha única de tercero (D-19)."""
     return {"id": e.id, "nombre": e.nombre, "tipo": e.tipo, "acreditaciones": json_de(e.acreditaciones, []),
             "subcontractor_id": e.subcontractor_id, "contacto_email": e.contacto_email, "web": e.web,
             "notas": e.notas, "activo": e.activo}
 
 
 def entidades(db: Session, usuario) -> list[dict]:
+    from app.models.enterprise import Subcontractor
     org = org_de(usuario)
-    return [serializar_entidad(e) for e in db.query(CertEntidad).filter(CertEntidad.organization_id == org)
-            .order_by(CertEntidad.nombre).all()]
+    return [serializar_entidad(e) for e in db.query(CertEntidad)
+            .join(Subcontractor, Subcontractor.id == CertEntidad.subcontractor_id)
+            .filter(CertEntidad.organization_id == org).order_by(Subcontractor.name, CertEntidad.tipo).all()]
 
 
 def guardar_entidad(db: Session, usuario, datos: dict, entidad_id: Optional[str] = None) -> dict:
+    """D-19 (01-12-2026, migración 255): la empresa colaboradora es un tercero de la ficha única
+    (rol `certificacion`). Con `subcontractor_id`, ese tercero; sin él, el de la empresa con ese
+    `nombre` o uno nuevo. `nombre`, `contacto_email` y `web` se escriben en la ficha del tercero."""
+    from app.services.proveedores import terceros
     org = org_de(usuario)
     e = propio(db, CertEntidad, entidad_id, usuario, "entidad") if entidad_id else CertEntidad(organization_id=org)
-    if "nombre" in datos or not entidad_id:
+    if "nombre" in datos and not (datos.get("nombre") or "").strip() and not datos.get("subcontractor_id"):
+        raise error(422, "cert_campo_no_valido", campo="nombre")
+    if datos.get("subcontractor_id"):
+        s = terceros.exigir(db, datos["subcontractor_id"])
+        if s.organization_id != org:
+            raise error(422, "cert_campo_no_valido", campo="subcontractor_id")
+    elif not entidad_id:
         nombre = (datos.get("nombre") or "").strip()
         if not nombre:
             raise error(422, "cert_campo_no_valido", campo="nombre")
-        repetida = db.query(CertEntidad.id).filter(CertEntidad.organization_id == org, CertEntidad.nombre == nombre,
-                                                   CertEntidad.id != (e.id or "")).first()
-        if repetida:
-            raise error(409, "cert_entidad_repetida")
-        e.nombre = nombre[:200]
+        s = terceros.de_nombre_o_alta(db, nombre, "certificacion", usuario)
+    else:
+        s = e.tercero
+    if terceros.anadir_rol(s, "certificacion"):
+        auditar(db, usuario, "UPDATE", "subcontractors", s.id, s.name, despues={"roles": terceros.roles_de(s)})
+    ficha = {}
+    if (datos.get("nombre") or "").strip():
+        ficha["name"] = datos["nombre"]
+    for clave, campo in (("contacto_email", "email"), ("web", "website")):
+        if clave in datos and datos[clave] is not None:
+            ficha[campo] = datos[clave]
+    terceros.actualizar(db, s, ficha, usuario, ("name", "email", "website"))
     if "tipo" in datos or not entidad_id:
-        e.tipo = elegir(datos.get("tipo") or "otra", TIPOS_DE_ENTIDAD, "tipo")
+        e.tipo = elegir(datos.get("tipo") or e.tipo or "otra", TIPOS_DE_ENTIDAD, "tipo")
+    repetida = db.query(CertEntidad.id).filter(CertEntidad.organization_id == org,
+                                               CertEntidad.subcontractor_id == s.id, CertEntidad.tipo == e.tipo,
+                                               CertEntidad.id != (e.id or "")).first()
+    if repetida:
+        raise error(409, "cert_entidad_repetida")
+    e.subcontractor_id = s.id
+    e.tercero = s
     if "acreditaciones" in datos and datos["acreditaciones"] is not None:
         e.acreditaciones = dump([str(x) for x in datos["acreditaciones"]])
-    if "subcontractor_id" in datos:
-        if datos["subcontractor_id"]:
-            from app.models.enterprise import Subcontractor
-            s = db.get(Subcontractor, datos["subcontractor_id"])
-            if s is None or s.organization_id != org:
-                raise error(422, "cert_campo_no_valido", campo="subcontractor_id")
-        e.subcontractor_id = datos["subcontractor_id"] or None
-    for k in ("contacto_email", "web", "notas", "activo"):
+    for k in ("notas", "activo"):
         if k in datos and datos[k] is not None:
             setattr(e, k, datos[k])
     if not entidad_id:
@@ -213,9 +235,19 @@ def revocar(db: Session, usuario, acceso_id: str) -> dict:
 
 def registro(db: Session, usuario, acceso_id: str) -> list[dict]:
     x = propio(db, CertAcceso, acceso_id, usuario, "acceso")
-    return [{"recurso": r.recurso, "detalle": r.detalle, "ip": r.ip, "en": iso(r.en)}
-            for r in db.query(CertAccesoRegistro).filter(CertAccesoRegistro.acceso_id == x.id)
-            .order_by(CertAccesoRegistro.en.desc()).limit(1000).all()]
+    return consultas_del_acceso(db, x)
+
+
+def consultas_del_acceso(db: Session, x) -> list[dict]:
+    """Lo que consultó el auditor con su acceso (D-15: entradas marcadas de la auditoría común)."""
+    from app.services.audit import metadatos, registros_de_acceso
+    salida = []
+    for r in registros_de_acceso(db, resources=("certificaciones",), resource_id=x.id, actions=("AUDITOR_READ",),
+                                 organization_id=x.organization_id).limit(1000).all():
+        meta = metadatos(r)
+        salida.append({"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": r.ip_address,
+                       "en": iso(r.created_at)})
+    return salida
 
 
 def resolver_token(db: Session, token: str) -> CertAcceso:
@@ -238,12 +270,12 @@ def apuntar(db: Session, x: CertAcceso, recurso: str, detalle: Optional[str], ip
     """Lo que consulta el auditor: en su registro y en el de auditoría (sin usuario: el actor es el acceso)."""
     x.usos = (x.usos or 0) + 1
     x.ultimo_uso_en = ahora()
-    db.add(CertAccesoRegistro(organization_id=x.organization_id, acceso_id=x.id, recurso=recurso,
-                              detalle=(detalle or "")[:300] or None, ip=(ip or "")[:64] or None))
-    from app.services.audit import audit_log
+    from app.services.audit import MARCA_DE_ACCESO, audit_log
     audit_log(db, None, "AUDITOR_READ", "certificaciones", x.id, f"acceso:{recurso}"[:255],
               metadata={"entidad": "acceso", "auditor_id": x.auditor_id, "programa_id": x.programa_id,
-                        "organization_id": x.organization_id, "recurso": recurso}, ip_address=ip)
+                        "organization_id": x.organization_id, "recurso": recurso[:60],
+                        "detalle": (detalle or "")[:300] or None, MARCA_DE_ACCESO: True},
+              ip_address=(ip or "")[:64] or None, organization_id=x.organization_id)
     db.commit()
 
 

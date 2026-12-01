@@ -7,33 +7,14 @@ from sqlalchemy.orm import Session
 
 from ._registro import register_metric
 from app.models.resources import ChangeRequest
+from app.services.textos_de_salida_etiquetas import Rotulos
 
-
-STAGE_LABELS = {
-    "lead": "Lead",
-    "qualification": "Cualificación",
-    "proposal": "Propuesta",
-    "negotiation": "Negociación",
-    "won": "Ganada",
-    "lost": "Perdida",
-    "cancelled": "Cancelada",
-}
-
-CONTRACT_STATUS_LABELS = {
-    "draft": "Borrador",
-    "active": "Activo",
-    "completed": "Completado",
-    "cancelled": "Cancelado"
-}
-
-CR_STATUS_LABELS = {
-    "draft": "Borrador",
-    "submitted": "Enviado",
-    "under_review": "En revisión",
-    "approved": "Aprobado",
-    "rejected": "Rechazado",
-    "implemented": "Implementado"
-}
+# 01-12-2026 (cierre del 12d): eran tres diccionarios en castellano fijo; ahora el rótulo de cada
+# código sale del catálogo (`etiqueta.*`, `cr.estado.*`) en el idioma de quien pide el informe.
+STAGE_LABELS = Rotulos("etiqueta.oportunidad_etapa",
+                       ("lead", "qualification", "proposal", "negotiation", "won", "lost", "cancelled"))
+CONTRACT_STATUS_LABELS = Rotulos("etiqueta.contrato_estado", ("draft", "active", "expired", "completed", "cancelled"))
+CR_STATUS_LABELS = Rotulos("cr.estado", ("draft", "submitted", "under_review", "approved", "rejected", "implemented"))
 
 
 @register_metric("pipeline_by_stage")

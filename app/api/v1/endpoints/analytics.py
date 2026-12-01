@@ -48,6 +48,7 @@ def _analytics_cache_key(namespace: str, current_user: User, payload: dict) -> s
 # único (`app/data/analitica/metricas_registro.yaml` y `metricas.yaml`, con textos es/en/zh), el mismo
 # que siembra `analitica_metricas` en cada empresa. Misma forma y mismas claves que antes.
 from app.services.analitica.catalogo.fichas import catalogo_de_informes as _catalogo_de_informes  # noqa: E402
+from app.services.textos_de_salida import texto
 
 CATALOGUE = _catalogo_de_informes()
 
@@ -147,7 +148,7 @@ def _ejecutar_metrica(metric_id: str, db, *, d_from, d_to, top_n, project_id,
     except Exception:
         logger.exception("La métrica %s falló", metric_id)
         db.rollback()
-        return [], {**meta, "error": "No se pudo calcular esta métrica"}
+        return [], {**meta, "error": texto("analitica.metrica.no_calculada")}
 
     if isinstance(resultado, tuple):
         rows, parche = resultado
@@ -177,8 +178,12 @@ def _consulta_del_motor(clave: str, p: Periodo, project_id: Optional[str], top_n
         metric=clave, limit=top_n,
         time=None if p.origen == "defecto" else TimeWindow(start=str(p.fecha_desde), end=str(p.fecha_hasta)),
         filters=[MetricFilter(column="proyecto_id", op="eq", values=[project_id])] if project_id else [])
+    from app.services.formato_regional import idioma_de_salida
+    # §18.7: por la capa legible (sin ids; `column_labels` = cabecera de negocio en el idioma de la persona).
     r = servicio.consultar_metrica(db, current_user, clave, consulta, canal="api",
-                                   pregunta=f"GET /analytics/query/{clave}")
+                                   pregunta=f"GET /analytics/query/{clave}",
+                                   idioma=idioma_de_salida(db, user_id=current_user.id,
+                                                           org_id=current_user.organization_id))
     if response is not None:
         response.headers["Deprecation"] = "true"
         response.headers["Link"] = f'</api/v1/analitica/metricas/{clave}/consultar>; rel="successor-version"'
@@ -186,7 +191,8 @@ def _consulta_del_motor(clave: str, p: Periodo, project_id: Optional[str], top_n
     # La forma del registro: `label` (primera columna, o la clave si solo hay valor) y `value` (la última).
     filas = [{**dict(zip(columnas, f)), "label": f[0] if len(f) > 1 else clave, "value": f[-1]}  # noqa: B905
              for f in (r.get("filas") or []) if f]
-    meta = {"label": clave, "columns": columnas, "source": "analitica", "metric": r.get("metrica"),
+    meta = {"label": (r.get("etiquetas") or {}).get(clave) or clave, "columns": columnas,
+            "column_labels": r.get("etiquetas") or {}, "source": "analitica", "metric": r.get("metrica"),
             "engine": r.get("motor"), "receipt": r.get("recibo")}
     filtros = {"date_from": str(p.fecha_desde), "date_to": str(p.fecha_hasta), "project_id": project_id}
     return {**_respuesta_de_metrica(clave, meta, filtros, filas), "periodo": p.a_dict(), "deprecated": True,
@@ -221,7 +227,8 @@ def run_query(
     from app.services.analitica.catalogo.fichas import ocultas_para
     if metric_id in ocultas_para(db, current_user):
         # F5: catálogo único. Retirada por la empresa o con datos salariales/personales sin su capacidad.
-        raise error_http(403, "metrica_no_disponible", metrica=metric_id)
+        # Sin ids a la vista (30-11-2026): la métrica por su nombre, no por su clave técnica.
+        raise error_http(403, "metrica_no_disponible", metrica=(CATALOGUE.get(metric_id) or {}).get("label") or "—")
 
     from app.services.formato_regional import con_moneda
     simbolo = _simbolo(db, current_user)
@@ -263,7 +270,7 @@ def run_query(
     rows: list = []
     if metric_id not in METRIC_REGISTRY:
         # En el catálogo sin cálculo: se dice, no se enseña vacío como si fuera un dato.
-        meta = {**meta, "error": "Esta métrica no tiene cálculo"}
+        meta = {**meta, "error": texto("analitica.metrica.sin_calculo")}
     else:
         rows, meta = _ejecutar_metrica(
             metric_id, db, d_from=d_from, d_to=d_to, top_n=top_n, project_id=project_id,

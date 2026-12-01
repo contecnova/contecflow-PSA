@@ -17,11 +17,9 @@ from app.models.clients import Client
 
 
 def _month_label(d) -> str:
-    """Format date to "Ene 2024" format."""
-    months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-    if hasattr(d, "month"):
-        return f"{months[d.month - 1]} {d.year}"
-    return str(d)
+    """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
+    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    return etiqueta_de_mes(d)
 
 
 @register_metric("cost_by_project")

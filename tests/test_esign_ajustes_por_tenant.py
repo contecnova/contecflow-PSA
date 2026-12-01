@@ -55,13 +55,31 @@ class _Usuario:
         self.is_superadmin = False
 
 
+# -- Dónde vive -----------------------------------------------------------------
+#
+# D-16 resto completo (01-12-2026, migración 258): las credenciales de e-firma ya no son filas
+# de `app_settings`; son la credencial `docusign`/`adobe_sign` del almacén común (y los tokens
+# OAuth, `interno.docusign`/`interno.adobe_sign`). La regla no cambia: lo propio y, si no, lo global.
+
+def _credencial(db, org, valor):
+    """La credencial `docusign.integration_key` de `org` (o la global), cifrada, como la guarda el almacén."""
+    from app.core.encryption import encrypt_value
+    from app.models.settings import IntegrationCredential
+    db.add(IntegrationCredential(provider="docusign", key="integration_key", organization_id=org, is_secret=True,
+                                 value_encrypted=encrypt_value(valor) if valor else ""))
+
+
+def _filas(db):
+    from app.models.settings import IntegrationCredential
+    return db.query(IntegrationCredential).filter_by(provider="docusign", key="integration_key").all()
+
+
 # -- La lectura --------------------------------------------------------------
 
 def test_EL_HALLAZGO_no_se_lee_la_credencial_de_otro_cliente(db):
-    from app.models.settings import AppSetting
     from app.services import esign_service as svc
 
-    db.add(AppSetting(key=CLAVE, value="LA-DE-OTRO", organization_id=OTRA))
+    _credencial(db, OTRA, "LA-DE-OTRO")
     db.commit()
 
     assert svc.ajuste_de_firma(db, _Usuario(ORG), CLAVE) is None, (
@@ -74,29 +92,29 @@ def test_EL_HALLAZGO_no_se_lee_la_credencial_de_otro_cliente(db):
     assert svc.ajuste_de_firma(db, _Usuario(OTRA), CLAVE) == "LA-DE-OTRO"
 
 
-def test_EL_ESCENARIO_la_consulta_de_antes_devolvia_la_primera_que_hubiera(db):
-    """Que el escenario es real, medido y no contado."""
+def test_ya_no_hay_credenciales_de_firma_en_app_settings(db):
+    """D-16 (migración 258): guardar no escribe en `app_settings`; leer no lo mira."""
     from app.models.settings import AppSetting
+    from app.services import esign_service as svc
 
-    db.add(AppSetting(key=CLAVE, value="LA-DE-OTRO", organization_id=OTRA))
+    db.add(AppSetting(key=CLAVE, value="UNA-FILA-VIEJA", organization_id=ORG))
     db.commit()
-
-    fila = db.query(AppSetting).filter(AppSetting.key == CLAVE).first()
-    assert fila is not None and fila.organization_id == OTRA, (
-        "la consulta sin ámbito ya no alcanza la fila de otro cliente; "
-        "revisar si estos tests siguen midiendo lo que dicen")
+    assert svc.ajuste_de_firma(db, _Usuario(ORG), CLAVE) is None
+    svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE, "LA-MIA")
+    db.commit()
+    assert [f.value for f in db.query(AppSetting).filter(AppSetting.key == CLAVE)] == ["UNA-FILA-VIEJA"]
+    assert svc.ajuste_de_firma(db, _Usuario(ORG), CLAVE) == "LA-MIA"
 
 
 def test_el_valor_global_sirve_de_respaldo(db):
-    """Es la semántica declarada de `AppSetting`: NULL es el valor del despliegue.
+    """NULL es el valor del despliegue.
 
     Importa porque las filas que ya existen en un despliegue en marcha son
     globales, y tienen que seguir funcionando.
     """
-    from app.models.settings import AppSetting
     from app.services import esign_service as svc
 
-    db.add(AppSetting(key=CLAVE, value="LA-DEL-DESPLIEGUE", organization_id=None))
+    _credencial(db, None, "LA-DEL-DESPLIEGUE")
     db.commit()
 
     assert svc.ajuste_de_firma(db, _Usuario(ORG), CLAVE) == "LA-DEL-DESPLIEGUE"
@@ -110,12 +128,11 @@ def test_el_valor_global_sirve_de_respaldo(db):
 
 
 def test_un_valor_vacio_no_cuenta_como_configurado(db):
-    """Se conserva del original: `row.value if row and row.value else None`."""
-    from app.models.settings import AppSetting
+    """Se conserva del original: vacío no cuenta y cae al global."""
     from app.services import esign_service as svc
 
-    db.add(AppSetting(key=CLAVE, value="", organization_id=ORG))
-    db.add(AppSetting(key=CLAVE, value="LA-DEL-DESPLIEGUE", organization_id=None))
+    _credencial(db, ORG, "")
+    _credencial(db, None, "LA-DEL-DESPLIEGUE")
     db.commit()
 
     # La propia está vacía, así que cae al global.
@@ -126,13 +143,12 @@ def test_un_valor_vacio_no_cuenta_como_configurado(db):
 
 def test_EL_HALLAZGO_guardar_no_deja_la_credencial_como_global(db):
     """Era el defecto de raíz: la fila nueva salía con la organización a NULL."""
-    from app.models.settings import AppSetting
     from app.services import esign_service as svc
 
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE, "LA-MIA")
     db.commit()
 
-    fila = db.query(AppSetting).filter(AppSetting.key == CLAVE).first()
+    (fila,) = _filas(db)
     assert fila.organization_id == ORG, (
         "la credencial se ha guardado como valor global del despliegue")
 
@@ -142,6 +158,7 @@ def test_EL_HALLAZGO_guardar_no_deja_la_credencial_como_global(db):
 
 def test_EL_HALLAZGO_el_token_de_oauth_tampoco_es_global(db):
     """El peor de los tres: enviar sobres con el token de otro cliente."""
+    from app.models.settings import IntegrationCredential
     from app.services import esign_service as svc
 
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE_TOKEN, "tok-mio")
@@ -150,10 +167,14 @@ def test_EL_HALLAZGO_el_token_de_oauth_tampoco_es_global(db):
 
     assert svc.ajuste_de_firma(db, _Usuario(ORG), CLAVE_TOKEN) == "tok-mio"
     assert svc.ajuste_de_firma(db, _Usuario(OTRA), CLAVE_TOKEN) == "tok-suyo"
+    # D-16: secreto interno de la empresa, cifrado, en el almacén común.
+    filas = db.query(IntegrationCredential).filter_by(provider="interno.docusign", key="access_token").all()
+    assert {f.organization_id for f in filas} == {ORG, OTRA}
+    assert all(f.value_encrypted.startswith(("v2:", "kmsv1:")) and not f.value for f in filas)
 
 
 def test_guardar_dos_veces_actualiza_y_no_duplica(db):
-    from app.models.settings import AppSetting
+    from app.core.encryption import decrypt_value
     from app.services import esign_service as svc
 
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE, "primera")
@@ -161,34 +182,45 @@ def test_guardar_dos_veces_actualiza_y_no_duplica(db):
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE, "segunda")
     db.commit()
 
-    filas = db.query(AppSetting).filter(AppSetting.key == CLAVE).all()
+    filas = _filas(db)
     assert len(filas) == 1
-    # Auditoria 2026-11: los secretos se guardan cifrados; se compara descifrado.
-    assert svc.descifrar_si_es_secreto(CLAVE, filas[0].value) == "segunda"
+    # Los secretos se guardan cifrados; se compara descifrado.
+    assert decrypt_value(filas[0].value_encrypted) == "segunda"
 
 
 def test_guardar_no_confirma(db):
     """No confirma: la frontera de transacción es `guardar_ajustes_de_firma`."""
-    from app.models.settings import AppSetting
     from app.services import esign_service as svc
 
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE, "sin-confirmar")
     db.rollback()
 
-    assert db.query(AppSetting).filter(AppSetting.key == CLAVE).first() is None
+    assert _filas(db) == []
 
 
 def test_un_sujeto_sin_organizacion_escribe_el_global(db):
     """El único sitio donde puede escribir, y coincide con lo de antes."""
-    from app.models.settings import AppSetting
     from app.services import esign_service as svc
 
     svc.guardar_ajuste_de_firma(db, _Usuario(None), CLAVE, "sin-org")
     db.commit()
 
-    fila = db.query(AppSetting).filter(AppSetting.key == CLAVE).first()
+    (fila,) = _filas(db)
     assert fila.organization_id is None
     assert svc.ajuste_de_firma(db, _Usuario(None), CLAVE) == "sin-org"
+
+
+def test_guardar_una_credencial_de_firma_queda_auditado(db):
+    """D-16: el cambio deja rastro en la auditoría común de credenciales (sin el valor)."""
+    from app.models.enterprise import AuditLog
+    from app.services import esign_service as svc
+
+    svc.guardar_ajuste_de_firma(db, _Usuario(ORG), "esign.docusign_secret_key", "valor-que-no-se-ve")
+    svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE_TOKEN, "tok-que-no-se-ve")
+    db.commit()
+    filas = db.query(AuditLog).filter(AuditLog.resource_type.like("%integration%")).all()
+    assert len(filas) >= 2
+    assert not any("no-se-ve" in str(f.new_values) for f in filas)
 
 
 # -- El estructural: ninguna de las nueve descarta ya el sujeto -------------

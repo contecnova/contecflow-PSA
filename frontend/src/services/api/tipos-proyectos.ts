@@ -475,6 +475,8 @@ export type PullRequest = {
   target_branch: string | null
   status: EstadoDePullRequest
   task_id: string | null
+  /** Código de la tarea (30-11-2026, sin ids a la vista). */
+  task_code?: string | null
   project_id: string | null
   merged_at: string | null
   created_at: string
@@ -490,6 +492,7 @@ export type Despliegue = {
   status: EstadoDeDespliegue
   sha: string | null
   task_id: string | null
+  task_code?: string | null
   deployed_at: string | null
   created_at: string
 }

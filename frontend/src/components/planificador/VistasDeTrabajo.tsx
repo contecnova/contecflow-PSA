@@ -437,7 +437,7 @@ function CargaPorPersona({ projectId }: { projectId?: string }) {
       titulo={t('planificador.vista_workload')}
       cabeceraFilas={t('planificador.col_persona')}
       unidad="semana"
-      filas={data.people.map(p => ({ id: p.user_id, nombre: p.name ?? p.user_id }))}
+      filas={data.people.map(p => ({ id: p.user_id, nombre: p.name ?? t('legible.persona_no_disponible') }))}
       columnas={columnasDeSemanas(data.people[0].weeks.map(w => w.week))}
       celda={(fila, col) => {
         const w = semanas.get(fila.id)?.get(col.clave)

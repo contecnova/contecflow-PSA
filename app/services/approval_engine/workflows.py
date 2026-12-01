@@ -22,28 +22,30 @@ def validate_workflow(db: Session, workflow_id: str) -> dict:
     w = get_workflow(db, workflow_id)
     if not w:
         raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
+    # 30-11-2026: avisos del validador en el idioma de quien valida (catálogo `aprob.validar.*`).
+    from app.services.textos_de_salida import texto
     issues: list[str] = []
     warnings: list[str] = []
     steps = sorted(w.steps or [], key=lambda s: s.step_order)
     if not steps:
-        issues.append("El flujo no tiene pasos.")
+        issues.append(texto("aprob.validar.sin_pasos"))
     seen_orders = set()
     for s in steps:
         if s.step_order in seen_orders:
-            issues.append(f"Paso duplicado con orden {s.step_order}.")
+            issues.append(texto("aprob.validar.paso_duplicado", orden=s.step_order))
         seen_orders.add(s.step_order)
         if s.approver_type == "role" and not s.approver_role:
-            issues.append(f"Paso '{s.name}' requiere approver_role.")
+            issues.append(texto("aprob.validar.falta_rol", paso=s.name))
         if s.approver_type == "user" and not s.approver_user_id:
-            issues.append(f"Paso '{s.name}' requiere approver_user_id.")
+            issues.append(texto("aprob.validar.falta_persona", paso=s.name))
         if s.timeout_hours and s.timeout_hours > 168:
-            warnings.append(f"Paso '{s.name}' tiene timeout alto ({s.timeout_hours}h).")
+            warnings.append(texto("aprob.validar.timeout_alto", paso=s.name, horas=s.timeout_hours))
 
     cond = _parse_trigger_conditions(w.trigger_conditions)
     if cond and not isinstance(cond, dict):
-        issues.append("trigger_conditions debe ser un JSON objeto.")
+        issues.append(texto("aprob.validar.condiciones_no_objeto"))
     if isinstance(cond, dict) and cond.get("category") and w.entity_type != "document":
-        warnings.append("Se ha definido category en trigger_conditions para una entidad no-document.")
+        warnings.append(texto("aprob.validar.categoria_fuera_de_documentos"))
 
     return {
         "workflow_id": w.id,
@@ -55,7 +57,8 @@ def validate_workflow(db: Session, workflow_id: str) -> dict:
 def publish_workflow(db: Session, workflow_id: str) -> ApprovalWorkflow:
     check = validate_workflow(db, workflow_id)
     if not check["valid"]:
-        raise ErrorDeDominio(422, {"message": "El flujo no es publicable", "issues": check["issues"]})
+        from app.services.textos_de_salida import texto
+        raise ErrorDeDominio(422, {"message": texto("aprob.flujo_no_publicable"), "issues": check["issues"]})
     w = get_workflow(db, workflow_id)
     if not w:
         raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
@@ -133,12 +136,13 @@ def simulate_workflow(db: Session, entity_type: str, context: dict) -> dict:
     # El mismo elector que al crear la solicitud (antes la simulacion elegia
     # con otra regla y prometia un flujo que la solicitud real no usaba).
     from app.services.approval_engine._base import elegir_flujo
+    from app.services.textos_de_salida import texto
     chosen = elegir_flujo(db, entity_type, context)
 
     if not chosen:
         return {
             "matched": False,
-            "reason": "No hay flujo activo/default que aplique al contexto.",
+            "reason": texto("aprob.simulacion.sin_flujo"),
             "candidates": [],
         }
 

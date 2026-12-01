@@ -273,11 +273,14 @@ def test_d23_el_z_de_las_alertas_es_el_del_motor():
 
 
 def test_d24_los_relojes_de_espera_estan_en_el_planificador_comun():
+    from app.services.flujos_comunes.reloj import RELOJES
     from app.worker import TAREAS_POR_FILA, celery_app
     tareas = {e["task"] for e in celery_app.conf.beat_schedule.values()}
-    for t in ("app.worker.sd_flujos_despertar_esperas", "app.worker.automatizaciones_procesar_cola_de_flujos",
-              "app.worker.colaboracion_purgar_suscripciones_push"):
-        assert t in tareas
+    # D-01 (FLUJOS_EN_BPM P1): los relojes de espera van en el reloj común de flujos (`flujos-reloj`).
+    assert "app.worker.flujos_reloj" in tareas and "app.worker.colaboracion_purgar_suscripciones_push" in tareas
+    anteriores = {r.tarea_anterior for r in RELOJES}
+    for t in ("app.worker.sd_flujos_despertar_esperas", "app.worker.automatizaciones_procesar_cola_de_flujos"):
+        assert t in anteriores
     assert "app.worker.sd_flujos_despertar_esperas" in TAREAS_POR_FILA
     s = _fuente("app/services/collaboration/_scheduler.py")
     assert "tick_waiting(" not in s and "purge_stale_subscriptions" not in s

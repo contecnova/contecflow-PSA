@@ -44,7 +44,13 @@ def test_34_la_configuracion_de_tareas_vive_en_sd_jira_configs(client, admin_tok
 
     filas = db.query(JiraConfig).filter(JiraConfig.usar_para_tareas.is_(True)).all()
     assert len(filas) == 1 and filas[0].jira_project_key == "OTR"
-    assert filas[0].jira_api_token_enc != "tok-123"            # cifrado
+    # D-16 resto (migración 253): el token, cifrado en el almacén común de credenciales.
+    from app.models.settings import IntegrationCredential
+    from app.services.jira_service import token_en_claro
+    cred = db.query(IntegrationCredential).filter(IntegrationCredential.provider == "conexion.jira",
+                                                  IntegrationCredential.conexion_id == filas[0].id).one()
+    assert cred.value_encrypted and "tok-123" not in cred.value_encrypted   # cifrado
+    assert token_en_claro(filas[0]) == "tok-123"
     assert db.query(AppSetting).filter(AppSetting.key.in_(
         ("jira_url", "jira_email", "jira_api_token", "jira_project_key"))).count() == 0
 

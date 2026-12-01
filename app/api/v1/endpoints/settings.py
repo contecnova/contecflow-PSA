@@ -114,6 +114,12 @@ def update_setting(key: str, payload: SettingUpdate, db: Session = Depends(get_d
     # (claves con punto, secretos) lo escribe cada servicio, no esta pantalla.
     if not current_user.is_superadmin and not _svc.es_ajuste_general(key):
         raise error_http(403, "ajustes_solo_generales")
+    # D-16 resto completo (01-12-2026, migración 258): un secreto de integración nunca va a
+    # `app_settings` (en claro, sin rotación ni auditoría de credencial); ni siquiera el superadmin.
+    # Va al almacén común: Integraciones → Credenciales.
+    from app.services.integration_credentials_service import es_ajuste_de_credencial
+    if es_ajuste_de_credencial(key):
+        raise error_http(422, "ajuste_secreto_en_credenciales")
     try:
         return APIResponse.ok(data=_svc.update_setting(key, payload.value, current_user.organization_id, db))
     except ValueError as e:

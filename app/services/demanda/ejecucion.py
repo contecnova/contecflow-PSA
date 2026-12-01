@@ -90,7 +90,8 @@ def _crear_cr(db: Session, req, actor: Actor, params: dict) -> str:
     if not req.project_id:
         raise error(422, "dem_ejecucion_exige_proyecto")
     decisor = _decisor_final(db, req)
-    cr = ChangeRequest(organization_id=req.organization_id, code=_next_code(db), project_id=req.project_id,
+    cr = ChangeRequest(organization_id=req.organization_id, code=_next_code(db, org_id=req.organization_id),
+                       project_id=req.project_id,
                        title=req.title[:255], description=_descripcion(req),
                        justification=datos_de(req).get("justificacion"), cost_impact=_valor(req, "coste"),
                        status=ChangeRequestStatus.approved, requested_by=req.requester_user_id,
@@ -116,16 +117,13 @@ def _crear_propuesta(db: Session, req, actor: Actor, params: dict) -> str:
 
 
 def _crear_tarea(db: Session, req, actor: Actor, params: dict) -> str:
-    from app.models.task import Task
-    from app.services.numbering import next_numbered_code
+    # D-01 / FLUJOS_EN_BPM P5: la acción común de crear tarea (la misma que las reglas).
+    from app.services.flujos_comunes.acciones import crear_tarea
     proyecto = params.get("project_id") or req.project_id or req.result_project_id
     if not proyecto:
         raise error(422, "dem_ejecucion_exige_proyecto")
-    t = Task(organization_id=req.organization_id, code=next_numbered_code(db, "task", prefix="TSK", padding=5),
-             project_id=proyecto, title=(params.get("title") or req.title)[:500], description=_descripcion(req),
-             assignee_id=params.get("assignee_id"))
-    db.add(t)
-    db.flush()
+    t = crear_tarea(db, org=req.organization_id, proyecto_id=proyecto, titulo=params.get("title") or req.title,
+                    descripcion=_descripcion(req), asignado_id=params.get("assignee_id"))
     return t.id
 
 

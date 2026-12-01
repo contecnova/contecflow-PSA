@@ -4,7 +4,9 @@
  * - Bajas: el expediente de cada baja (manual, SCIM, fin de contrato o
  *   programada) con sus licencias y sus devoluciones hasta el acta firmada.
  * - Devoluciones: registrar que el equipo ha vuelto (acta de devolución) o
- *   darlo por perdido.
+ *   darlo por perdido. Cierre de Auditorías F7 (01-12-2026, docs/AUDITORIAS.md
+ *   §16.8): la recepción captura también el checklist del acta con el ejecutor
+ *   común (antes el acta de esta pantalla salía con todo sin marcar).
  * - Kits propuestos: confirmar con un clic el kit de alta de cada persona.
  * - Kits: qué licencias y equipos tocan por rol, puesto, departamento o equipo.
  * - Catálogo y peticiones: los ítems «Pedir licencia» y «Pedir equipo» y lo
@@ -19,7 +21,11 @@ import type { Baja, Devolucion, ElementoDeKit, ItemDeCatalogoAlm, Kit, Peticion,
 import { licensesApi, sdCatalogApi, usersApi } from '../services/api'
 import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
-import { useAppT } from '../i18n/AppLangContext'
+import { useAppLang, useAppT } from '../i18n/AppLangContext'
+import { almApi } from '../services/api/alm'
+import type { Respuestas } from '../lib/formularios/evaluar'
+import { checklistDeActa } from '../lib/formularios/modulos'
+import { ChecklistDeActa, useFormularioDeActa } from '../components/alm/almFases'
 import { useToast } from '../context/ToastContext'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useAuth } from '../context/AuthContext'
@@ -192,12 +198,18 @@ function TablaDeDevoluciones({ filas }: { filas: Devolucion[] }) {
 
 function AccionDeDevolucion({ tipo, d, onClose }: { tipo: 'recibir' | 'perdida'; d: Devolucion; onClose: () => void }) {
   const t = useAppT()
+  const { lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const [f, setF] = useState({ condition: 'good', observations: '', a_reparar: false, motivo: '' })
+  const [respuestasActa, setRespuestasActa] = useState<Respuestas>({})
+  const cfg = useQuery({ queryKey: ['alm-config'], queryFn: almApi.config, staleTime: 5 * 60_000, enabled: tipo === 'recibir' })
+  const conActa = tipo === 'recibir' && !!cfg.data?.acts_enabled
+  const acta = useFormularioDeActa(t, lang, conActa)
   const m = useMutation({
     mutationFn: () => tipo === 'recibir'
-      ? almIntegracionApi.recibir(d.id, { condition: f.condition, observations: f.observations || undefined, a_reparar: f.a_reparar })
+      ? almIntegracionApi.recibir(d.id, { condition: f.condition, observations: f.observations || undefined, a_reparar: f.a_reparar,
+        checklist: conActa ? checklistDeActa(acta.definicion, respuestasActa) : undefined })
       : almIntegracionApi.perdida(d.id, f.motivo),
     onSuccess: () => {
       toast.success(tipo === 'recibir' ? t('almint.recepcion_registrada') : t('almint.equipo_perdido'))
@@ -212,6 +224,8 @@ function AccionDeDevolucion({ tipo, d, onClose }: { tipo: 'recibir' | 'perdida';
         <Select label={t('almint.estado_fisico')} value={f.condition} onChange={e => setF({ ...f, condition: e.target.value })}
           options={CONDICIONES.map(c => ({ value: c, label: etiqueta(t, 'condicion', c) }))} />
         <Textarea label={t('almint.observaciones')} rows={3} value={f.observations} onChange={e => setF({ ...f, observations: e.target.value })} />
+        {conActa && <ChecklistDeActa t={t} definicion={acta.definicion} respuestas={respuestasActa} onChange={setRespuestasActa}
+          idioma={lang} cargando={acta.cargando} />}
         <label className="almint-elemento"><span><Checkbox checked={f.a_reparar} onChange={(_, e) => setF({ ...f, a_reparar: e.target.checked })} /> {t('almint.enviar_a_reparar')}</span></label>
         <p className="almint-tenue">{t('almint.recepcion_explicacion')}</p>
       </> : <Textarea label={t('almint.motivo')} rows={3} value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} />}

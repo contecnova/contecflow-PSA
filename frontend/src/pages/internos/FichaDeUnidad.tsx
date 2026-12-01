@@ -21,6 +21,7 @@ import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { extractErr, fmtDate, fmtNumber } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { Semaforo, useOpcionesInternas, useT } from './comunes'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import {
   ESTADOS_DE_ADOPCION, FUENTES_DE_COSTE, ROLES_DESIGNABLES, TIPOS_DE_ADOPCION, TONO_ADOPCION, etiquetaInterna, numeroONull,
 } from './logica'
@@ -205,7 +206,7 @@ function SlaYSatisfaccion({ cid }: { cid: string }) {
             <tbody>
               {sla.by_priority.map(p => (
                 <tr key={p.priority}>
-                  <td className="int-td">{p.priority}</td>
+                  <td className="int-td">{etiquetaDeCodigo(t, 'estado', p.priority)}</td>
                   <td className="int-td int-td--num">{p.total}</td>
                   <td className="int-td int-td--num">{p.on_time}</td>
                   <td className="int-td int-td--num">{p.pct != null ? `${fmtNumber(p.pct, 0)}%` : '—'}</td>

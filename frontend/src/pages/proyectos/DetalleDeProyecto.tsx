@@ -23,6 +23,7 @@ import { alpha } from '../../constants/theme'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { makeProjectMemberSchema, MEMBER_ROLES } from './compartido'
 import type { CambioDeCampo, ProjectSummary, ProjectDetail, ProjectMember, FeatureRequest, RespondForm, RespondBody } from './compartido'
+import { etiquetaDeCodigo } from '../../lib/legible'
 
 export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: { project: ProjectSummary | null; detail: ProjectDetail | undefined; open: boolean; onClose: () => void; onEdit: (p: ProjectSummary) => void }) {
   const fmtMoneda = useFormatoMoneda()
@@ -273,7 +274,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                         <div className="prj-row-9">
                           <span className="prj-text-muted-xs-strong-mono">{fr.code}</span>
                           <span className="prj-box-5" style={{ '--prj-box-5-border': `1px solid ${alpha(statusColors[fr.status] || 'var(--text-2)', '40')}`, '--prj-box-5-color': statusColors[fr.status] || 'var(--text-2)', '--prj-box-5-background': alpha(statusColors[fr.status] || 'var(--text-2)', '18') } as CSSProperties}>{statusLabels[fr.status] || fr.status}</span>
-                          <span className="prj-text-xs prj-text-3" style={{ '--prj-text-3-color': priorityColors[fr.priority] || 'var(--text-2)' } as CSSProperties}>● {fr.priority}</span>
+                          <span className="prj-text-xs prj-text-3" style={{ '--prj-text-3-color': priorityColors[fr.priority] || 'var(--text-2)' } as CSSProperties}>● {etiquetaDeCodigo(t, 'estado', fr.priority)}</span>
                           {fr.client_approved === true && <span className="prj-text-success-xs">{traducir('projects.cliente_aprobo')}</span>}
                           {fr.client_approved === false && <span className="prj-text-danger-xs">{traducir('projects.cliente_rechazo')}</span>}
                         </div>

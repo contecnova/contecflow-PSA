@@ -105,7 +105,7 @@ export type EvaluacionDeAlertasBi = { evaluated_at: string; rules_evaluated: num
 // ── RGPD (bi_gdpr_service) ────────────────────────────────────────────────────
 
 /** record_consent. */
-export type ConsentimientoBi = { user_id: string; consented: boolean; granted: boolean; purpose: string; channel: string; updated_at: string }
+export type ConsentimientoBi = { user_id: string; user_name?: string | null; consented: boolean; granted: boolean; purpose: string; channel: string; updated_at: string }
 
 /** Historial de consentimiento de un usuario (lo último primero). */
 export type CambioDeConsentimientoBi = { action: 'granted' | 'revoked'; purpose: string; channel: string; ip_address: string | null; timestamp: string }
@@ -129,6 +129,9 @@ export type InformeDeBorradoRgpd = {
 export type SolicitudDsr = {
   id: string
   subject_id: string
+  /** Nombre o correo de la persona (30-11-2026, sin ids a la vista); None tras suprimirla. */
+  subject_label?: string | null
+  requester_name?: string | null
   request_type: TipoDeDsr
   status: 'pending' | 'completed'
   requester_user_id: string
@@ -165,6 +168,8 @@ export type EstadisticasRgpd = {
   completed: number
   overdue: number
   overdue_ids: string[]
+  /** A quién afecta cada vencida (nombre o correo; null tras una supresión). */
+  overdue_labels?: (string | null)[]
   by_type: Record<string, number>
   total_consents: number
   consented: number

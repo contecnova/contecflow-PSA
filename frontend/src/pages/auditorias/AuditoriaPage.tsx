@@ -26,6 +26,7 @@ import { CLAVES_AUD_SC, audScApi } from '../../services/api/auditoriasSinConexio
 import Ejecutor from '../../components/auditorias/Ejecutor'
 import Firma from '../../components/auditorias/Firma'
 import HallazgosYAcciones from '../../components/auditorias/HallazgosYAcciones'
+import { RevisionConIa } from '../../components/auditorias/PropuestasIa'
 import { ClasificacionAud, EstadoAud, OrigenAud, SemaforoAud, textoEn, useCatalogoAud } from '../../components/auditorias/comun'
 
 export default function AuditoriaPage(): JSX.Element {
@@ -125,6 +126,11 @@ function Cuerpo({ a }: { a: FichaAud }) {
     <div className="aud-ficha">
       <div className="u-stack-16">
         <CopiasPendientes auditoriaId={a.id} />
+        {/* F5 (docs/AUDITORIAS.md §14): la responde alguien de fuera; nadie de dentro la toma. */}
+        {a.ejecutor_externo && (
+          <Aviso tono="info" titulo={t(`aud.ext_ejecutor_${a.ejecutor_externo}`)}
+            accion={<EnlaceBoton to="/auditorias?tab=externos" variant="secondary">{t('aud.ext_pestana')}</EnlaceBoton>}>
+            {t('aud.ext_la_hace_fuera')}</Aviso>)}
         {a.estado === 'planificada' || a.estado === 'asignada'
           ? <Aviso tono="info">{t('aud.aun_no_empezada')}</Aviso> : null}
         {a.estado !== 'planificada' && a.estado !== 'asignada' && <Ejecutor ficha={a} editable={editable} trasEnvio={trasEnvio} />}
@@ -193,6 +199,7 @@ function Revisar({ a, onClose }: { a: FichaAud; onClose: () => void }) {
     <Modal open title={t('aud.revisar')} subtitle={a.codigo} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <p className="frm-apagado">{t('aud.revisar_ayuda')}</p>
+        <RevisionConIa auditoriaId={a.id} />
         {propuestos.length === 0 && <EmptyState compacto icon={<ClipboardCheck />} title={t('aud.sin_propuestos')} />}
         {propuestos.map(h => (
           <div key={h.pregunta} className="aud-rejilla">

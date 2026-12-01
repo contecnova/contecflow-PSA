@@ -1,0 +1,59 @@
+# Plantilla sembrada (F5, docs/AUDITORIAS.md §14): autoevaluación que el proveedor responde en su portal.
+# Cada pregunta lleva `etiquetas_riesgo` con los criterios de la evaluación de riesgo de Proveedores
+# (data_access, criticality, dependency, financial, location, security): al revisarla, su cumplimiento por criterio
+# propone la evaluación de riesgo del proveedor (D-19), que confirma una persona. Redacción propia.
+clave: autoevaluacion_proveedor
+uso: auditoria
+familia: autoevaluacion
+nombres: {es: Autoevaluación de proveedor, en: Supplier self-assessment, zh: 供应商自我评估}
+descripciones:
+  es: Seguridad, datos, continuidad y solvencia, respondida por el propio proveedor en su portal.
+  en: Security, data, continuity and solvency, answered by the supplier in its portal.
+  zh: 安全、数据、连续性和偿付能力，由供应商在其门户中填写。
+secciones:
+- clave: seguridad
+  titulos: {es: Seguridad de la información, en: Information security, zh: 信息安全}
+  preguntas:
+  - clave: certificacion_seguridad
+    tipo: si_no_na
+    textos: {es: Tiene una certificación de seguridad vigente (p. ej. ISO 27001), en: Holds a valid security certification (e.g. ISO 27001), zh: 拥有有效的安全认证（如 ISO 27001）}
+    evidencia: adjunto
+    etiquetas_riesgo: [security]
+  - clave: doble_factor
+    tipo: si_no_na
+    textos: {es: Exige doble factor para acceder a los sistemas con datos del cliente, en: Requires two-factor authentication to access systems holding customer data, zh: 访问含客户数据的系统需要双因素认证}
+    etiquetas_riesgo: [security, data_access]
+  - clave: incidentes
+    tipo: si_no_na
+    textos: {es: Tiene un procedimiento para avisar de incidentes de seguridad en 24 horas, en: Has a procedure to report security incidents within 24 hours, zh: 有在 24 小时内通报安全事件的程序}
+    etiquetas_riesgo: [security]
+- clave: datos
+  titulos: {es: Datos personales, en: Personal data, zh: 个人数据}
+  preguntas:
+  - clave: minimo_acceso
+    tipo: si_no_na
+    textos: {es: Solo accede a los datos imprescindibles para el servicio, en: Only accesses the data strictly needed for the service, zh: 仅访问服务所必需的数据}
+    etiquetas_riesgo: [data_access]
+  - clave: datos_en_ue
+    tipo: si_no_na
+    textos: {es: Trata y guarda los datos dentro del Espacio Económico Europeo, en: Processes and stores data within the European Economic Area, zh: 在欧洲经济区内处理和存储数据}
+    etiquetas_riesgo: [location]
+- clave: continuidad
+  titulos: {es: Continuidad y solvencia, en: Continuity and solvency, zh: 连续性和偿付能力}
+  preguntas:
+  - clave: plan_continuidad
+    tipo: si_no_na
+    textos: {es: Tiene un plan de continuidad probado en el último año, en: Has a business continuity plan tested in the last year, zh: 拥有过去一年内测试过的业务连续性计划}
+    etiquetas_riesgo: [criticality, dependency]
+  - clave: alternativa
+    tipo: si_no_na
+    textos: {es: Puede traspasar el servicio a otro proveedor sin bloquear al cliente, en: Can hand the service over to another supplier without locking the customer in, zh: 可将服务移交给其他供应商而不锁定客户}
+    etiquetas_riesgo: [dependency]
+  - clave: cuentas_auditadas
+    tipo: si_no_na
+    textos: {es: Sus cuentas del último ejercicio están auditadas y sin salvedades graves, en: Its latest annual accounts are audited without material qualifications, zh: 最近一年的财务报表经过审计且无重大保留意见}
+    evidencia: adjunto
+    etiquetas_riesgo: [financial]
+  - clave: firma_responsable
+    tipo: firma
+    textos: {es: Firma de quien responde por el proveedor, en: Signature of the supplier respondent, zh: 供应商填写人签名}

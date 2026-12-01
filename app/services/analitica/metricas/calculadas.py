@@ -17,6 +17,7 @@ from typing import Optional
 from app.services.analitica.metricas.compilador import fecha_del_limite
 from app.services.analitica.metricas.modelo import MetricQuery
 from app.services.analitica.sql.politica import Alcance
+from app.services.textos_de_salida import texto
 
 
 def existe(handler: Optional[str]) -> bool:
@@ -32,7 +33,7 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
     from app.services.metrics import METRICS_REGISTRY
     funcion = METRICS_REGISTRY.get(handler or "")
     if funcion is None:
-        raise error(422, "analitica_metrica_no_valida", motivo=f"el cálculo '{handler}' no está registrado")
+        raise error(422, "analitica_metrica_no_valida", motivo=texto("metrica.calculo_no_registrado", calculo=handler))
     hoy = hoy or date.today()
     inicio = date.fromisoformat(fecha_del_limite(consulta.time.start, "el inicio")[:10]) \
         if consulta.time and consulta.time.start else hoy - timedelta(days=365)

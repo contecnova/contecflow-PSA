@@ -97,7 +97,7 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
             <ul className="plan-lista">
               {equipo.map(e => (
                 <li key={e.user_id}>
-                  <span>{nombre[e.user_id] ?? e.user_id}</span>
+                  <span>{nombre[e.user_id] ?? t('legible.persona_no_disponible')}</span>
                   <span className="plan-row">{e.skills.map(s => <StatusBadge key={s.skill_id} caps={false}>{s.skill_name} · {t(`planificador.nivel_${s.level}`)}</StatusBadge>)}</span>
                 </li>
               ))}

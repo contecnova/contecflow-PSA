@@ -174,14 +174,6 @@ def create_webhook_trigger(
         raise desde_valor(400, e)
 
 
-_SENSIBLES = ("authorization", "cookie", "signature", "token", "secret", "api-key", "apikey", "password", "x-auth")
-
-
-def _cabecera_sensible(nombre: str) -> bool:
-    n = nombre.lower()
-    return any(x in n for x in _SENSIBLES)
-
-
 @router.post("/webhooks/fire/{slug}", summary="Disparar webhook — endpoint público")
 @limiter.limit("20/minute")
 async def fire_webhook(
@@ -193,8 +185,12 @@ async def fire_webhook(
     """
     External systems POST here to trigger automations.
     Verifiable via X-Contecflow-Signature HMAC header.
+
+    D-17 (01-12-2026): verificación, registro de la llamada, auditoría y reintentos del encolado
+    en el sitio común de webhooks entrantes (`app.services.webhooks_entrantes`).
     """
     from app.core.async_db import run_db  # local import to avoid bootstrap cost on cold paths
+    from app.services import webhooks_entrantes as _entrantes
 
     # Audit #C7: this endpoint is legitimately `async` because it needs the raw
     # request body (`await request.body()`) for HMAC verification. All DB ops
@@ -203,48 +199,29 @@ async def fire_webhook(
     trigger = await run_db(_svc.get_active_webhook_trigger_by_slug, db, slug)
     body = await request.body()
     payload_str = body.decode("utf-8") if body else "{}"
-    try:
-        payload_json = json.loads(payload_str)
-    except Exception:
-        logger.warning("Payload JSON inválido en webhook CAB slug=%s", slug, exc_info=True)
-        payload_json = {}
+    ip = request.client.host if request.client else None
 
-    # Verify HMAC signature — all triggers must be signed
-    import hmac as _hmac
-    import hashlib as _hashlib
-    signature_header = request.headers.get("X-Contecflow-Signature")
-    # 23-11-2026: el secreto se guarda cifrado (`decrypt_value` devuelve tal cual
-    # los antiguos en claro). Sin secreto o sin firma, el MISMO 401 (01 B8:
-    # respuestas distintas permitían enumerar slugs).
-    from app.core.encryption import decrypt_value
-    secreto = decrypt_value(trigger.secret) if trigger.secret else None
-    if not secreto or not signature_header:
-        raise error_http(401, "webhook_no_autorizado", detail="Webhook trigger no autorizado")
-    expected = "sha256=" + _hmac.new(
-        secreto.encode(), body, _hashlib.sha256
-    ).hexdigest()
-    if not _hmac.compare_digest(signature_header, expected):
+    fallo = _svc.verificar_firma_del_disparador(trigger, body, request.headers.get("X-Contecflow-Signature"))
+    if fallo:
+        await run_db(lambda: _entrantes.rechazar(db, proveedor="disparador", organization_id=trigger.organization_id,
+                                                 webhook=trigger, motivo=fallo, cabeceras=request.headers, ip=ip))
+        if fallo == "webhook_no_autorizado":
+            raise error_http(401, "webhook_no_autorizado", detail="Webhook trigger no autorizado")
         raise error_http(401, "firma_no_valida", detail="Firma HMAC inválida")
     # Auditoría 22-11-2026 (M8): la firma ya dice la empresa; desde aquí filtra.
     from app.db.session import publicar_empresa
     await run_db(publicar_empresa, db, trigger.organization_id)
 
-    # Log the call and update fire stats (DB op → threadpool)
-    # Revisión 2026-11: sin credenciales en el log (antes se guardaban todas las
-    # cabeceras, con Authorization, Cookie y la firma).
-    cabeceras = {k: ("[oculto]" if _cabecera_sensible(k) else v) for k, v in request.headers.items()}
-    await run_db(_svc.log_webhook_fire, trigger, payload_str, json.dumps(cabeceras), db)
-
-    # Fire the workflow/rule in background
-    if trigger.workflow_id:
-        background_tasks.add_task(_execute_workflow_from_webhook, trigger.workflow_id, payload_json,
-                                  trigger.organization_id)
+    # La llamada queda anotada (sin credenciales en las cabeceras) y el flujo se encola en segundo
+    # plano; si el encolado falla, el beat lo reintenta con el cuerpo guardado.
+    rec, _dup = await run_db(lambda: _entrantes.anotar(
+        db, proveedor="disparador", organization_id=trigger.organization_id, webhook=trigger,
+        id_externo=request.headers.get("X-Contecflow-Delivery"), cuerpo=payload_str,
+        cabeceras=request.headers, status="pendiente" if trigger.workflow_id else "ok", ip=ip))
+    if rec is not None and not _dup and trigger.workflow_id:
+        background_tasks.add_task(_entrantes.procesar_en_segundo_plano, rec.id)
 
     return APIResponse.ok(data={"ok": True, "fired": True, "trigger": trigger.name})
-
-
-def _execute_workflow_from_webhook(workflow_id: str, context: dict, organization_id: str | None = None):
-    return _svc.execute_workflow_from_webhook(workflow_id, context, organization_id)
 
 
 @router.get("/webhooks/{trigger_id}/logs", summary="Historial de llamadas al webhook")
@@ -463,7 +440,7 @@ AVAILABLE_WIDGETS = _svc.AVAILABLE_WIDGETS
 
 @router.get("/dashboard-widgets/catalog", summary="Catálogo de widgets disponibles")
 def widget_catalog(current_user: User = Depends(get_current_user)):
-    return APIListResponse.ok(items=AVAILABLE_WIDGETS)
+    return APIListResponse.ok(items=_svc.catalogo_de_widgets())  # 30-11-2026: etiquetas en su idioma
 
 
 @router.get("/dashboard-widgets", summary="Widgets del usuario actual")
@@ -496,13 +473,7 @@ def reset_widgets(
 # ONBOARDING WIZARD
 # ═══════════════════════════════════════════════════════════════════════════════
 
-ONBOARDING_STEPS = [
-    {"id": "create_project",   "title": "Crea tu primer proyecto",      "description": "Configura el nombre, cliente y fechas de tu primer proyecto.",      "action": "/projects", "icon": "⬡"},
-    {"id": "invite_team",      "title": "Invita a tu equipo",           "description": "Añade los miembros del equipo que van a trabajar en el proyecto.",   "action": "/settings", "icon": "👥"},
-    {"id": "configure_sla",    "title": "Configura el SLA",             "description": "Define el horario laboral y los festivos para el cálculo de SLAs.",  "action": "/settings", "icon": "🎯"},
-    {"id": "create_sprint",    "title": "Lanza tu primer sprint",       "description": "Crea un sprint con tareas y fija las fechas de inicio y fin.",       "action": "/sprints",  "icon": "⚡"},
-    {"id": "first_timesheet",  "title": "Imputa tus primeras horas",    "description": "Registra las horas trabajadas hoy en el proyecto que acabas de crear.", "action": "/imputar", "icon": "⏱"},
-]
+# 30-11-2026: los pasos viven en `cab_service.widgets_y_onboarding` (aquí había una copia sin uso).
 
 
 @router.get("/onboarding", summary="Estado del onboarding del usuario")

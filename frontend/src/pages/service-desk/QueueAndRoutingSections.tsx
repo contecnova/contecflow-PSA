@@ -28,6 +28,7 @@ import { extractErr, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { PBadge, PRIORITY_LABEL, SBadge, etiquetaSd, fmtDate } from './sdUtils'
 import { POLL_DEFAULT_MS, POLL_FREQUENT_MS, SEARCH_DEBOUNCE_MS, STALE_NEAR_LIVE_MS } from '../../constants/timings'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import './QueueAndRoutingSections.css'
 
 // PBadge y SBadge vienen de sdUtils. Auditoría 2026-11: aquí había una copia
@@ -253,7 +254,7 @@ export function MajorIncidents() {
                     <tr key={m.id}>
                       <td className="sdqr-td--number sdqr-td--danger">{m.number}</td>
                       <td className="sdqr-td--title"><div className="sdqr-title">{m.title}</div></td>
-                      <td><StatusBadge kind={m.severity === 'P1' ? 'danger' : 'orange'} caps={false}>{m.severity}</StatusBadge></td>
+                      <td><StatusBadge kind={m.severity === 'P1' ? 'danger' : 'orange'} caps={false}>{etiquetaDeCodigo(t, 'legible.severidad', m.severity)}</StatusBadge></td>
                       <td><StatusBadge kind={m.status === 'active' ? 'danger' : 'success'} caps={false}>{etiquetaSd('mi_st', m.status)}</StatusBadge></td>
                       <td className="sdqr-td--muted">{m.commander || '—'}</td>
                       <td className="sdqr-td--muted">{fmtDate(m.declared_at)}</td>
@@ -332,7 +333,7 @@ function useEtiquetasDeRegla() {
     { key: 'tag_contains', label: t('queueandrouting.cond_tag') },
     { key: 'time_of_day', label: t('queueandrouting.cond_time') },
     { key: 'day_of_week', label: t('queueandrouting.cond_day') },
-    { key: 'sla_policy_id', label: t('queueandrouting.cond_sla') },
+    { key: 'sla_policy_id', label: t('queueandrouting.cond_sla') },  // sin-ids-ok: tipo de condición; se pinta el nombre de la política
   ]
   const ACT_TYPES = [
     { key: 'assign_group', label: t('queueandrouting.act_assign_group') },

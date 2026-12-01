@@ -18,6 +18,7 @@ from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.analisis import TACHADO, analizar
 from app.services.reuniones.consultas import bloqueo_legal, consentimiento_completo, es_gestor, puede_escuchar
 from app.services.reuniones.eventos import auditar, cambiar_estado, evento
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +160,7 @@ def crear(db: Session, usuario, datos: dict):
         raise error(422, "reuniones_sin_transcripcion")
     _exigir_proyecto(db, datos.get("project_id"))
     reunion = AIMeeting(
-        organization_id=org, title=(datos.get("title") or "").strip()[:255] or "Reunión",
+        organization_id=org, title=(datos.get("title") or "").strip()[:255] or texto_para(db, "reunion.titulo", org_id=org),
         origin=origen, platform=datos.get("platform") or ("presencial" if origen == "recording" else None),
         project_id=datos.get("project_id"), client_id=datos.get("client_id"),
         meeting_date=_fecha(datos.get("meeting_date")) or _ahora(), duration_min=datos.get("duration_min"),
@@ -348,7 +349,8 @@ def exportar_transcripcion(db: Session, usuario, reunion, formato: str) -> tuple
         raise error(422, "reuniones_formato_no_valido", detail="txt | vtt | json")
     evento(db, reunion, "download_transcript", usuario, {"format": formato})
     auditar(db, usuario, "DOWNLOAD", reunion, metadata={"what": "transcript", "format": formato})
-    return contenido, tipo, f"reunion-{reunion.id[:8]}.{formato}"
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    return contenido, tipo, nombre_de_fichero("reunion", reunion.title, str(reunion.created_at or "")[:10], extension=formato)
 
 
 def editar_segmento(db: Session, usuario, reunion, segmento_id: str, cambios: dict):
@@ -503,6 +505,8 @@ def _html_del_acta(reunion) -> str:
     from app.services.reuniones.consultas import _json
     from app.services.reuniones.transcripcion import marca
     e = html.escape
+    from app.services.textos_de_salida import texto
+    t = lambda k: e(texto(f"reunion.acta.{k}"))  # noqa: E731  (30-11-2026: rótulos en el idioma de quien la genera)
     lista = lambda xs: "".join(f"<li>{e(str(x))}</li>" for x in xs) or "<li>—</li>"  # noqa: E731
     asistentes = "".join(f"<li>{e(p.name or p.email or '')}</li>" for p in reunion.participantes)
     acciones = "".join(
@@ -512,12 +516,13 @@ def _html_del_acta(reunion) -> str:
     fecha = reunion.meeting_date.strftime("%Y-%m-%d %H:%M") if reunion.meeting_date else ""
     return (f"<!doctype html><html><head><meta charset='utf-8'><title>{e(reunion.title or '')}</title></head><body>"
             f"<h1>{e(reunion.title or '')}</h1><p>{e(fecha)}</p>"
-            f"<h2>Asistentes</h2><ul>{asistentes}</ul>"
-            f"<h2>Resumen</h2><p>{e(reunion.summary or '')}</p>"
-            f"<h2>Decisiones</h2><ul>{lista(_json(reunion.decisions))}</ul>"
-            f"<h2>Riesgos</h2><ul>{lista(_json(reunion.risks_mentioned))}</ul>"
-            f"<h2>Preguntas abiertas</h2><ul>{lista(_json(reunion.open_questions))}</ul>"
-            f"<h2>Acciones</h2><table border='1'><tr><th>Acción</th><th>Responsable</th><th>Fecha</th></tr>"
+            f"<h2>{t('asistentes')}</h2><ul>{asistentes}</ul>"
+            f"<h2>{t('resumen')}</h2><p>{e(reunion.summary or '')}</p>"
+            f"<h2>{t('decisiones')}</h2><ul>{lista(_json(reunion.decisions))}</ul>"
+            f"<h2>{t('riesgos')}</h2><ul>{lista(_json(reunion.risks_mentioned))}</ul>"
+            f"<h2>{t('preguntas')}</h2><ul>{lista(_json(reunion.open_questions))}</ul>"
+            f"<h2>{t('acciones')}</h2><table border='1'><tr><th>{t('accion')}</th><th>{t('responsable')}</th>"
+            f"<th>{t('fecha')}</th></tr>"
             f"{acciones}</table>"
             f"<p><small>{e(str(len(reunion.segmentos)))} intervenciones · "
             f"{e(marca((reunion.duration_min or 0) * 60000))}</small></p></body></html>")
@@ -638,7 +643,7 @@ def invitar_bot(db: Session, usuario, datos: dict, *, calendar_event_id: Optiona
     bots = proveedor(db, org)        # 403/422 si no está activo o sin contrato
     cfg = _cfg(db, org)
     _exigir_proyecto(db, datos.get("project_id"))
-    reunion = AIMeeting(organization_id=org, title=(datos.get("title") or "").strip()[:255] or "Reunión",
+    reunion = AIMeeting(organization_id=org, title=(datos.get("title") or "").strip()[:255] or texto_para(db, "reunion.titulo", org_id=org),
                         origin="bot", platform=_plataforma_de(url), join_url=url, project_id=datos.get("project_id"),
                         meeting_date=_fecha(datos.get("join_at")) or _ahora(), created_by=usuario.id,
                         calendar_event_id=calendar_event_id, status="programada",
@@ -714,7 +719,7 @@ def guardar_importada(db: Session, org: str, imp, creador=None):
     if creador is None and imp.organizer_email:
         creador = _usuario_por_correo(db, org, imp.organizer_email)
     cfg = _cfg(db, org)
-    reunion = AIMeeting(organization_id=org, title=(imp.title or "")[:255] or f"Reunión de {imp.origin}",
+    reunion = AIMeeting(organization_id=org, title=(imp.title or "")[:255] or texto_para(db, "reunion.titulo_de", org_id=org, origen=imp.origin),
                         origin=imp.origin, platform=imp.origin, external_id=imp.external_id, join_url=imp.join_url,
                         meeting_date=_fecha(imp.meeting_date) or _ahora(), ends_at=_fecha(imp.ends_at),
                         created_by=getattr(creador, "id", None), original_language=imp.language,

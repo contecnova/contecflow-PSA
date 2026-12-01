@@ -328,7 +328,7 @@ def reverse_entry(db: Session, entry_id: str, user_id: str) -> RevenueEntry:
         user_id=user_id,
         milestone_id=orig.milestone_id,
         description=texto_para(db, "ingresos.reversal", user_id=user_id, org_id=contract.organization_id,
-                               entrada=entry_id[:8]),
+                               entrada=f"{orig.period_month:02d}/{orig.period_year}"),
         reverses_entry_id=entry_id,
     )
     db.commit()

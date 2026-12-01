@@ -346,9 +346,9 @@
    "zh": "只能实施已批准的变更请求"
   },
   "usar_post_uat": {
-   "es": "Usa POST /uat/{project_id}",
-   "en": "Use POST /uat/{project_id}",
-   "zh": "请使用 POST /uat/{project_id}"
+   "es": "Las sesiones de pruebas de aceptación se crean desde la ficha del proyecto",
+   "en": "Acceptance test sessions are created from the project page",
+   "zh": "验收测试会话需在项目页面中创建"
   },
   "clientes_error_proyectos": {
    "es": "No se han podido cargar los proyectos",
@@ -759,6 +759,11 @@
    "es": "Solo se pueden cambiar los ajustes generales",
    "en": "Only general settings can be changed",
    "zh": "只能更改常规设置"
+  },
+  "ajuste_secreto_en_credenciales": {
+   "es": "Un secreto no se guarda como ajuste: guárdalo en Integraciones → Credenciales",
+   "en": "A secret is not saved as a setting: save it in Integrations → Credentials",
+   "zh": "密钥不能保存为设置：请在“集成 → 凭据”中保存"
   },
   "ajuste_solo_superadmin": {
    "es": "Es un ajuste de la plataforma: solo lo cambia el superadministrador",

@@ -140,10 +140,13 @@ def averia(db: Session, user, asignacion_id: str, descripcion: str, urgencia: st
     c.exigir(bool(texto), "almint_descripcion_obligatoria")
     c.exigir(urgencia in URGENCIAS, "almint_urgencia_invalida")
     activo = a.asset
-    etiqueta = f" ({activo.asset_tag})" if activo.asset_tag else ""
+    # 30-11-2026: título y descripción, de la plantilla del sistema (antes castellano fijo).
+    from app.services.traduccion.textos_del_sistema import renderizar
+    datos = {"name": activo.name, "tag": activo.asset_tag, "serial": activo.serial_number, "text": texto}
+    titulo, descripcion = renderizar("alm_breakdown", datos, None)
     t = c.abrir_ticket(
-        db, titulo=f"Avería: {activo.name}{etiqueta}", tipo="incident", urgencia=urgencia,
-        descripcion=f"{texto}\n\nEquipo: {activo.name}{etiqueta}\nNúmero de serie: {activo.serial_number or '—'}",
+        db, titulo=titulo, tipo="incident", urgencia=urgencia,
+        descripcion=descripcion,
         solicitante_id=user.id, grupo_ajuste="ALM_BREAKDOWN_GROUP_ID", org_id=activo.organization_id,
         enlace=(c.ENLACE_ACTIVO, activo.id), ci_id=activo.ci_id)
     from app.services.traduccion.textos_del_sistema import aplicar

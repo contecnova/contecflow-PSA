@@ -170,4 +170,5 @@ def saml_logout_idp(request: Request, db: Session = Depends(sesion_de_sistema("l
     url = _saml.construir_logout_response(config, peticion_id)
     if url:
         return RedirectResponse(url, status_code=303)
-    return {"detail": "Sesión cerrada", "sesiones_cerradas": cerradas}
+    from app.services.textos_de_salida import texto
+    return {"detail": texto("sesion.cerrada_corto"), "sesiones_cerradas": cerradas}

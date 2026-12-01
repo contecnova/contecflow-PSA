@@ -7,6 +7,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes
 
 
@@ -141,7 +142,7 @@ def metric_nps_by_client(
         rows = []
         for r in filas:
             rows.append({
-                "label": clients_map.get(r.client_id, str(r.client_id)),
+                "label": clients_map.get(r.client_id, etiqueta_de_metrica("desconocido")),
                 "value": round(float(r.nps or 0), 1),
                 "avg_score": round(float(r.avg_score or 0), 1),
                 "responses": r.responses,
@@ -230,9 +231,12 @@ def metric_nps_distribution(
         total = promoters + passives + detractors
 
         rows = [
-            {"label": "Promotores (9-10)", "value": promoters, "pct": round(promoters / total * 100, 1) if total else 0},
-            {"label": "Pasivos (7-8)",     "value": passives,  "pct": round(passives  / total * 100, 1) if total else 0},
-            {"label": "Detractores (0-6)", "value": detractors,"pct": round(detractors / total * 100, 1) if total else 0},
+            {"label": etiqueta_de_metrica("promotores"), "value": promoters,
+             "pct": round(promoters / total * 100, 1) if total else 0},
+            {"label": etiqueta_de_metrica("pasivos"), "value": passives,
+             "pct": round(passives / total * 100, 1) if total else 0},
+            {"label": etiqueta_de_metrica("detractores"), "value": detractors,
+             "pct": round(detractors / total * 100, 1) if total else 0},
         ]
     except Exception:
         logging.getLogger(__name__).warning("metric_nps_distribution: excepcion ignorada", exc_info=True)

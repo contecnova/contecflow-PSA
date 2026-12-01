@@ -1,7 +1,9 @@
 """Los secretos de e-firma se guardan cifrados.
 
 Auditoria 2026-11: `app_settings` guardaba en claro el secreto de DocuSign y el
-de Adobe Sign.
+de Adobe Sign. D-16 resto completo (01-12-2026, migración 258): ya no están en
+`app_settings`; son la credencial cifrada `docusign`/`adobe_sign` del almacén común
+(la misma que la pantalla de credenciales de Integraciones).
 """
 import importlib.util
 from pathlib import Path
@@ -16,8 +18,11 @@ def test_guardar_por_la_api_cifra_y_leer_descifra(client, admin_token, db):
     r = client.patch("/api/v1/esign/config", headers=auth(admin_token), json={
         "docusign_secret_key": "ds-secreto-123", "docusign_account_id": "cuenta-1"})
     assert r.status_code == 200, r.text
-    fila = db.query(AppSetting).filter(AppSetting.key == "esign.docusign_secret_key").one()
-    assert fila.value.startswith("v2:") and "ds-secreto-123" not in fila.value
+    from app.models.settings import IntegrationCredential
+    assert db.query(AppSetting).filter(AppSetting.key == "esign.docusign_secret_key").count() == 0
+    fila = db.query(IntegrationCredential).filter_by(provider="docusign", key="secret_key").one()
+    assert fila.value_encrypted.startswith(("v2:", "kmsv1:")) and "ds-secreto-123" not in fila.value_encrypted
+    assert not fila.value
     cuenta = db.query(AppSetting).filter(AppSetting.key == "esign.docusign_account_id").one()
     assert cuenta.value == "cuenta-1"  # no es secreto: en claro
     admin = db.query(User).filter(User.id == "admin-test-id").one()

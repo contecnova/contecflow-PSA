@@ -110,3 +110,34 @@ def atasco_de(esperas: dict, nombres: Optional[dict] = None) -> Optional[Atasco]
 def sin_ejecuciones(fuente: Optional[str] = None, **extra) -> Uso:
     """El tipo no registra ejecuciones medibles: todo «sin datos»."""
     return Uso(con_ejecuciones=False, fuente=fuente, extra=extra)
+
+
+#: Pasos de una instancia que miden una espera o un trabajo (los instantáneos —compuertas que
+#: reparten, inicio, fin— no tienen `wait_kind`).
+_ESPERAS_MEDIBLES = ("task", "decision", "timer", "job", "retry", "incident", "approval", "message")
+
+
+def de_instancias(db, org: str, tipo: str, origen_id: str, desde: datetime) -> tuple[int, list, dict]:
+    """FLUJOS_EN_BPM P4: (ejecuciones, duraciones en horas de las terminadas, {paso: [horas de espera]})
+    de las instancias BPMN de un flujo (`bpmn_instances.origen_tipo`/`origen_id`), las nuevas y las
+    copiadas del motor viejo en la retirada (P6). Mismo criterio que antes: duración solo de las
+    completadas y con fin posterior al inicio; la espera de un paso, hasta que se completó o hasta
+    ahora si sigue pendiente."""
+    from app.models.bpmn_process import BPMNInstance as I, BPMNInstanceStep as S
+    insts = (db.query(I.id, I.status, I.started_at, I.ended_at)
+             .filter(I.organization_id == org, I.origen_tipo == tipo, I.origen_id == str(origen_id),
+                     I.started_at >= desde)
+             .order_by(I.started_at.desc()).limit(LIMITE_FILAS).all())
+    durs = [horas(i.started_at, i.ended_at) for i in insts
+            if i.status == "completed" and i.ended_at and utc(i.ended_at) > utc(i.started_at)]
+    esperas: dict = {}
+    if insts:
+        momento = ahora()
+        ids = [i.id for i in insts]
+        for k in range(0, len(ids), 500):
+            for s in (db.query(S.name, S.element_id, S.status, S.created_at, S.completed_at, S.wait_kind)
+                      .filter(S.organization_id == org, S.instance_id.in_(ids[k:k + 500]),
+                              S.wait_kind.in_(_ESPERAS_MEDIBLES))):
+                fin = s.completed_at or (momento if s.status == "active" else None)
+                esperas.setdefault(s.name or s.element_id, []).append(horas(s.created_at, fin))
+    return len(insts), durs, esperas

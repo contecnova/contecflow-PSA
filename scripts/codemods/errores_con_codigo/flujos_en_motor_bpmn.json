@@ -1,0 +1,19 @@
+{
+ "codigos": {
+  "flujo_paso_fallido": {
+   "es": "Un paso del flujo falló: {error}",
+   "en": "A workflow step failed: {error}",
+   "zh": "流程步骤失败：{error}"
+  },
+  "flujo_posible_bucle": {
+   "es": "El flujo ha encadenado demasiados pasos automáticos seguidos (posible bucle)",
+   "en": "The workflow chained too many automatic steps in a row (possible loop)",
+   "zh": "流程连续执行了过多的自动步骤（可能是循环）"
+  },
+  "flujo_sin_proceso_ejecutable": {
+   "es": "El flujo aún no tiene su proceso ejecutable en el BPM: guárdalo de nuevo en su editor o espera a que se sincronice",
+   "en": "The workflow does not have its executable process in the BPM yet: save it again in its editor or wait for it to sync",
+   "zh": "该流程在 BPM 中还没有可执行的流程：请在其编辑器中重新保存，或等待同步"
+  }
+ }
+}

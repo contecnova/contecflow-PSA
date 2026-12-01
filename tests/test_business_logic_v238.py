@@ -230,12 +230,12 @@ class TestCapacityV238:
                        headers=auth(admin_token))
         assert r.status_code == 200
 
-    def test_gantt_leveling_endpoint_exists(self, client, admin_token, db):
+    def test_gantt_leveling_retirada(self, client, admin_token, db):
+        """D-11 (01-12-2026): la ruta obsoleta se retiro; la nivelacion es la del planificador."""
         r = client.get("/api/v1/bookings/gantt-leveling", headers=auth(admin_token))
-        assert r.status_code == 200
-        data = r.json()["data"]
-        # Response has overloaded_users, proposals
-        assert "proposals" in data
+        assert r.status_code in (404, 405, 422)
+        from app.services import capacity_planning_service
+        assert not hasattr(capacity_planning_service, "get_gantt_leveling")
 
 
 # ─── 4. Automations metadata ───────────────────────────────────────────────────

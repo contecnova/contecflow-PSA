@@ -400,115 +400,22 @@ def ml_detect_anomalies_multivariate(
     }
 
 
-#: Índices de las características dentro del vector, para no leer `f[3]` a
-#: ciegas. Auditoría 2026-09 (hallazgo 18): el cálculo del riesgo usaba
-#: posiciones numéricas sueltas en tres sitios distintos.
-_F_PRESUPUESTO, _F_TARIFA, _F_DURACION, _F_AVANCE, _F_TAREAS = range(5)
-
-
-def _rasgos_del_proyecto(db: Session, proyecto, hoy) -> tuple[list, dict]:
-    """El vector de características de un proyecto y sus datos de cabecera.
-
-    Auditoría 2026-09: aquí había **código muerto** — dos expresiones de la
-    forma `x = ... if hasattr(start, "days") or True else 30`, cuyo `or True`
-    hace la condición siempre cierta, y cuyo resultado se pisaba dos líneas más
-    abajo dentro de un `try`. Se quedan sólo los `try`, que es lo que corría.
-
-    Sin fechas, la duración por defecto es de 30 días y el avance cero: un
-    proyecto sin plazo declarado no puede ir tarde.
-    """
-    from app.models.task import Task
-
-    inicio = getattr(proyecto, "start_date", None) or hoy
-    fin = getattr(proyecto, "end_date", None) or hoy
-
-    try:
-        duracion = max(1, (fin - inicio).days)
-    except Exception:
-        logger.debug(
-            "Project %s duration_days fallback (start=%r end=%r)",
-            proyecto.id, inicio, fin, exc_info=True,
-        )
-        duracion = 30
-
-    try:
-        transcurridos = max(0, (hoy - inicio).days)
-    except Exception:
-        logger.debug(
-            "Project %s elapsed_days fallback (start=%r)", proyecto.id, inicio, exc_info=True,
-        )
-        transcurridos = 0
-
-    abiertas = db.query(Task).filter(
-        Task.project_id == proyecto.id,
-        Task.status.notin_(["done"]),
-    ).count()
-
-    presupuesto = float(proyecto.budget_amount or 0)
-    return (
-        [
-            presupuesto,
-            float(proyecto.billing_rate or 0),
-            duracion,
-            min(1.0, transcurridos / duracion),
-            abiertas,
-        ],
-        {
-            "project_id": str(proyecto.id),
-            "project_name": proyecto.name,
-            "budget": presupuesto,
-        },
-    )
-
-
-def _riesgo_heuristico(rasgos: list[list]) -> list[float]:
-    """Riesgo sin modelo: avance del plazo pesa más que la cola de tareas.
-
-    Veinte tareas abiertas se toman como saturación. No es un modelo, y por eso
-    el motor se devuelve como `heuristic_fallback` y no como una predicción.
-    """
-    return [
-        min(1.0, f[_F_AVANCE] * 0.6 + min(1.0, f[_F_TAREAS] / 20.0) * 0.4)
-        for f in rasgos
-    ]
-
-
-def _riesgo_con_lightgbm(rasgos: list[list]) -> list[float]:
-    """Riesgo con LightGBM sobre una etiqueta aproximada.
-
-    La etiqueta es heurística —«va tarde y con cola, o casi sin plazo»— porque
-    no hay histórico etiquetado de sobrecostes. Si no hay al menos dos
-    proyectos de cada clase no se entrena: un modelo con una sola clase
-    devuelve la misma probabilidad para todo y sería peor que la heurística.
-    """
-    import lightgbm as lgb  # type: ignore
-    import numpy as np  # type: ignore
-
-    etiquetas = [
-        1 if (f[_F_AVANCE] > 0.8 and f[_F_TAREAS] > 5) or (f[_F_AVANCE] > 0.9) else 0
-        for f in rasgos
-    ]
-    if sum(etiquetas) < 2 or len(etiquetas) - sum(etiquetas) < 2:
-        raise ImportError("insufficient_class_diversity")
-
-    modelo = lgb.LGBMClassifier(
-        n_estimators=50, learning_rate=0.1, random_state=42, verbose=-1,
-    )
-    modelo.fit(np.array(rasgos), etiquetas)
-    return modelo.predict_proba(np.array(rasgos))[:, 1]
-
-
 def ml_predict_project_overrun_lgbm(
     db: Session,
     *,
     organization_id: Optional[str],
 ) -> dict[str, Any]:
-    """Riesgo de sobrecoste o retraso por proyecto, con LightGBM o heurística.
+    """Riesgo de sobrecoste o retraso por proyecto (panel de BI).
 
-    Características: presupuesto, tarifa, duración planificada, porcentaje de
-    plazo consumido y tareas abiertas.
+    D-32 (01-12-2026, DUPLICADOS.md): antes era una TERCERA previsión propia (LightGBM entrenado en
+    cada petición sobre una etiqueta inventada, o una heurística de avance y cola de tareas), distinta
+    de la de la pantalla de riesgo. Ahora lee la fuente única del riesgo de proyecto
+    (`riesgo_de_proyecto.vigente`): la probabilidad es la mayor de la previsión de coste y de plazo y
+    el nivel, el de la previsión. `engine` dice de dónde sale (`modelo` entrenado de la empresa o
+    `heuristica`), o `none` si el proyecto no tiene datos para preverlo.
     """
     from app.models.project import Project
+    from app.services.riesgo_de_proyecto import vigente
 
     q = db.query(Project).filter(Project.status == "active")
     if organization_id:
@@ -518,36 +425,24 @@ def ml_predict_project_overrun_lgbm(
     if not proyectos:
         return {"generated_at": _iso_now(), "engine": "none", "predictions": []}
 
-    hoy = timeutil.today()
-    rasgos, cabeceras = [], []
+    predicciones, motores = [], set()
     for proyecto in proyectos:
-        vector, cabecera = _rasgos_del_proyecto(db, proyecto, hoy)
-        rasgos.append(vector)
-        cabeceras.append(cabecera)
-
-    try:
-        probabilidades = _riesgo_con_lightgbm(rasgos)
-        motor = "lightgbm"
-    except (ImportError, Exception):
-        probabilidades = _riesgo_heuristico(rasgos)
-        motor = "heuristic_fallback"
-
-    from app.core.escalas import nivel_por_probabilidad
-
-    predicciones = [
-        {
-            **cabecera,
-            "overrun_probability": round(float(riesgo), 3),
-            # Hallazgo 17 (2026-11): era 0,7/0,4 sin «medium»; ahora la escala común.
-            "risk_level": nivel_por_probabilidad(float(riesgo), db=db, org_id=organization_id),
-        }
-        for cabecera, riesgo in zip(cabeceras, probabilidades)  # noqa: B905
-    ]
+        prevision = (vigente(db, proyecto) or {}).get("prevision") or {}
+        if not prevision.get("nivel"):
+            continue
+        motores.add(prevision.get("motor") or "heuristica")
+        probabilidad = max(float(prevision.get("coste_prob") or 0), float(prevision.get("plazo_prob") or 0))
+        predicciones.append({
+            "project_id": str(proyecto.id), "project_name": proyecto.name,
+            "budget": float(proyecto.budget_amount or 0),
+            "overrun_probability": round(probabilidad, 3),
+            "risk_level": prevision["nivel"],
+        })
     predicciones.sort(key=lambda p: p["overrun_probability"], reverse=True)
 
     return {
         "generated_at": _iso_now(),
-        "engine": motor,
+        "engine": "modelo" if "modelo" in motores else ("heuristica" if motores else "none"),
         "predictions": predicciones,
     }
 

@@ -4,6 +4,7 @@
  * vistas compartidas, comentarios y bookmarks de dashboards.
  * Antes vivía en /bi tab "govern".
  */
+import { etiquetaDeTipo } from '../lib/legible'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useToast } from '../context/ToastContext'
@@ -245,8 +246,8 @@ export default function DataGovernancePage(): JSX.Element {
                         <div key={i} className="dg-item">
                           <span className="dg-tag dg-c-accent">{etiquetaCodigo(t, 'datagovernance.accion', ev.action || 'view')}</span>
                           <div className="u-flex1-min0">
-                            <div className="dg-item__title">{ev.entity_id || ev.entity_type || '—'}</div>
-                            <div className="u-text3-2xs">{ev.user_name || ev.user_id || '—'} · {fmtDateTime(ev.timestamp)}</div>
+                            <div className="dg-item__title">{ev.entity_label || etiquetaDeTipo(t, ev.entity_type)}</div>
+                            <div className="u-text3-2xs">{ev.user_name || (ev.user_id ? t('legible.persona_no_disponible') : '—')} · {fmtDateTime(ev.timestamp)}</div>
                           </div>
                         </div>
                       ))}

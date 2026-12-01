@@ -7,7 +7,6 @@ publicado (`como_organizacion`): filtro de tenant y sellado como en una petició
 """
 from __future__ import annotations
 
-import hmac
 import json
 import logging
 from typing import Optional
@@ -16,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.services.reuniones import config
+from app.services.webhooks_entrantes import anotar, procesar_de_proveedor
+from app.services.webhooks_entrantes.firma import verificar_token
 
 logger = logging.getLogger(__name__)
 
@@ -57,9 +58,16 @@ def recall(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
         if not secreto or not bots.verificar_firma(cabeceras, cuerpo, secreto):
             raise error(403, "reuniones_firma_no_valida")
         ev = bots.interpretar_evento(_json(cuerpo))
-        if ev is not None:
-            procesar_evento_de_bot(db, org, ev)
-            db.commit()
+        h = {k.lower(): v for k, v in (cabeceras or {}).items()}
+
+        def _procesar():
+            if ev is not None:
+                procesar_evento_de_bot(db, org, ev)
+                db.commit()
+        # D-17: anotada en el sitio común; un reenvío con el mismo id de Svix no se procesa otra vez.
+        procesar_de_proveedor(db, proveedor="recall", organization_id=org, evento=getattr(ev, "estado_crudo", None),
+                              id_externo=h.get("webhook-id") or h.get("svix-id"), cuerpo=cuerpo,
+                              cabeceras=cabeceras, funcion=_procesar)
     return {"status": "ok"}
 
 
@@ -81,11 +89,15 @@ def zoom(db: Session, org: str, cabeceras: dict, cuerpo: bytes) -> dict:
             return {"status": "ignored"}
         if not config.leer(db, org)["zoom"]["enabled"]:
             return {"status": "disabled"}
-        imp = z.de_grabacion(db, org, (carga.get("payload") or {}).get("object") or {},
-                             download_token=carga.get("download_token"))
-        if imp is not None:
-            guardar_importada(db, org, imp)
-            db.commit()
+        def _procesar():
+            imp = z.de_grabacion(db, org, (carga.get("payload") or {}).get("object") or {},
+                                 download_token=carga.get("download_token"))
+            if imp is not None:
+                guardar_importada(db, org, imp)
+                db.commit()
+        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+        procesar_de_proveedor(db, proveedor="zoom", organization_id=org, evento=evento, cuerpo=cuerpo,
+                              cabeceras=cabeceras, funcion=_procesar)
     return {"status": "ok"}
 
 
@@ -101,8 +113,10 @@ def teams(db: Session, org: str, token_de_validacion: Optional[str], cuerpo: byt
         if not estado:
             raise error(403, "reuniones_firma_no_valida")
         avisos = _json(cuerpo).get("value") or []
-        if any(not hmac.compare_digest(str(a.get("clientState") or ""), estado) for a in avisos):
+        if any(not verificar_token(estado, str(a.get("clientState") or "")) for a in avisos):
             raise error(403, "reuniones_firma_no_valida")
+        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+        anotar(db, proveedor="teams_reuniones", organization_id=org, evento="aviso", cuerpo=cuerpo, confirmar=False)
         if not config.leer(db, org)["teams"]["enabled"]:
             return {"status": "disabled"}
         for aviso in avisos:

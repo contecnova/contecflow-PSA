@@ -17,6 +17,7 @@ from app.services.training_service import (
 from app.schemas.training import CourseIn, EnrollmentIn, CertificationIn
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter(tags=["Training"])
 
@@ -56,7 +57,7 @@ def delete_course(course_id: str, db: Session = Depends(get_db),
         raise error_http(404, "no_encontrado", detail="Curso no encontrado", que="curso")
     enforce_abac(db, cu, "training_course", course_id, action="delete")
     training_service.soft_delete_course(db, c)
-    return APIResponse.ok(data={"ok": True, "message": "Curso eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.curso_eliminado")})
 
 
 @router.get("/enrollments", response_model=APIListResponse[dict], summary="Listar inscripciones")
@@ -96,7 +97,7 @@ def delete_enrollment(enroll_id: str, db: Session = Depends(get_db),
         raise error_http(404, "no_encontrado", detail="Inscripción no encontrada", que="inscripcion")
     enforce_abac(db, cu, "training_enrollment", enroll_id, action="delete")
     training_service.delete_enrollment(db, e)
-    return APIResponse.ok(data={"ok": True, "message": "Inscripción eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("formacion.inscripcion_eliminada")})
 
 
 @router.get("/certifications", response_model=APIListResponse[dict], summary="Certificaciones de usuarios")

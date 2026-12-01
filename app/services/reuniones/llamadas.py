@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.eventos import auditar, evento
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +110,8 @@ def activar(db: Session, usuario, call_id: str, aviso_confirmado: bool):
         from app.models.project import Project
         cliente = getattr(db.get(Project, proyecto), "client_id", None)
     reunion = AIMeeting(
-        organization_id=org, title=f"Reunión del chat · {canal.name}" if canal else "Reunión del chat",
+        organization_id=org, title=(texto_para(db, "reunion.del_chat_en", org_id=org, canal=canal.name) if canal
+               else texto_para(db, "reunion.del_chat", org_id=org)),
         origin=ORIGEN, platform="chat", call_id=llamada.id, conversation_id=llamada.conversation_id,
         project_id=proyecto, client_id=cliente, meeting_date=_ahora(), created_by=usuario.id,
         status="grabando", consent_required=bool(cfg["consent"]["require_consent"]),
@@ -229,9 +231,12 @@ def _terminar(db: Session, reunion, actor) -> None:
     if reunion.conversation_id:
         enlace = f"/meetings-ai?meeting={reunion.id}"
         if reunion.status == "lista":
-            cuerpo = f"📝 Acta de la reunión: {reunion.title}\n{(reunion.summary or '')[:600]}\n{enlace}"
+            cuerpo = texto_para(db, "reunion.acta_en_chat", org_id=reunion.organization_id, titulo=reunion.title,
+                                resumen=(reunion.summary or "")[:600], enlace=enlace)
         else:
-            cuerpo = f"📝 Reunión del asistente: {reunion.title} ({reunion.status})\n{enlace}"
+            cuerpo = texto_para(db, "reunion.asistente_en_chat", org_id=reunion.organization_id, titulo=reunion.title,
+                                estado=texto_para(db, f"reunion.estado.{reunion.status}", org_id=reunion.organization_id),
+                                enlace=enlace)
         _mensaje(db, reunion.organization_id, reunion.conversation_id, cuerpo,
                  {"card": "meeting_minutes", "meeting_id": reunion.id, "status": reunion.status,
                   "document_id": reunion.minutes_document_id, "link": enlace,

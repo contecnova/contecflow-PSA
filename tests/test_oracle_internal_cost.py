@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock
 
 
-from app.services.ai_modules_service import _project_internal_cost
+from app.services.ai_modules import _project_internal_cost
 
 
 def _mock_imp(user_id, hours, imp_date=None, cost_amount=None):

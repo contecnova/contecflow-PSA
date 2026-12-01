@@ -221,7 +221,7 @@ externos es una decisión pendiente (hoy un externo con concesión abre su docum
 - **Auditoría encadenada** (`audit_logs`, cadena HMAC): `CREATE`, `UPDATE`, `MOVE`, `CLASSIFY`, `GRANT`, `REVOKE`,
   `TRASH`, `RESTORE`, `PURGE`, `PURGE_HELD`, `VERSION`, `VERSION_STATE`, `APPROVE`, `REJECT`, `LINK`, `UNLINK`,
   `REVIEWED`, `REVIEW_DUE`, `DISPOSITION_PENDING`, `DISPOSITION`, `DEACTIVATE`/`DELETE` de tipos, más lo de siempre
-  (reserva, vistas y descargas en `document_access_logs`).
+  (reserva, vistas y descargas en la auditoría común encadenada, `documents` VIEW/DOWNLOAD; D-15, migración 243).
 - **Retención y bloqueo legal**: §6. **Privilegios**: §10 (mínimo privilegio; gestionar y administrar separados).
 - **SoD**: quien sube o envía una versión no la aprueba (§5).
 - **RGPD**: la copia de acceso y portabilidad incluye documentos creados, versiones subidas, concesiones y accesos
@@ -690,7 +690,7 @@ cuaderno solo si su dueño lo activa), D13 (enlaces), deuda #62 (dos KB).
 |---|---|---|
 | `GET /documents/papelera/carpetas[?empresa=true]` | `documentos.ver` (`empresa=true`: `documentos.administrar`) | Carpetas en la papelera (las que tiré; o todas): raíz del lote, padre en la papelera, carpetas y documentos que volverían |
 | `POST /documents/{id}/restaurar` `{destino?}` | `documentos.ver` + admin del documento | Si su carpeta está en la papelera: sin `destino` → 409 `documento_carpeta_en_papelera`; `carpeta` restaura la carpeta (desde la más alta del camino en la papelera, con su lote); `raiz` lo deja en la raíz |
-| `GET /documents/{id}/descarga-marcada[?version_id=]` | `documentos.ver` + lector | Descarga con marca de agua (§26.7); auditada (`DOWNLOAD`) y en `document_access_logs` |
+| `GET /documents/{id}/descarga-marcada[?version_id=]` | `documentos.ver` + lector | Descarga con marca de agua (§26.7); auditada (una entrada `DOWNLOAD` con versión y marca; D-15) |
 | `GET /documents/by-client/{id}`, `/by-milestone/{id}` | sesión + permiso único | Documentos enlazados con la ficha (D13) |
 | `POST /conocimiento/preguntas/{id}/valorar` `{valor: 1/-1, comentario?}` | `conocimiento.preguntar` + quien preguntó | Valoración (la última vale); −1 apunta un hueco; auditada `CONOCIMIENTO_VALORACION` sin el texto del comentario (solo si lo hay y su huella) |
 | `PATCH /notebook/notebooks/{id}` `{en_indice}` | `cuaderno.usar` + dueño | Incluir el cuaderno en el índice común |
@@ -1012,3 +1012,27 @@ en SQL (antes funcionaba solo gracias al híbrido). RGPD y privilegios: sin camb
   (`CON_OFIMATICA=1`) por su peso.
 - La duración de los medios sin `ffprobe` queda vacía y los tiempos del STT externo son aproximados.
 - El vídeo no lleva marca de agua (formato sin marca posible: lo decide `DOCUMENTOS_MARCA_SIN_CONVERSOR`).
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- Salud del índice: cada fuente que falla trae `titulo`; la tabla ya no enseña el identificador de la fuente.
+- Enlaces de un documento: la columna enseña el nombre de la ficha enlazada; sin nombre, «Elemento no disponible».
+- La carpeta sembrada de un proyecto o cliente sin nombre toma el código, nunca el id.
+
+## Etiquetas de los documentos: etiquetas comunes (01-12-2026, D-26)
+
+Las etiquetas de un documento ya no son filas de `document_tags`: son **etiquetas comunes libres**
+(`app/models/etiquetas.py`: `etiquetas` con `ambito = libre`, `contexto = documentos`; una por empresa y nombre) y
+cada documento etiquetado es un enlace (`etiquetas_enlaces.documento_id`, clave ajena en cascada). Servicio único
+`app/services/etiquetas.py` (`poner_libre`, `quitar_libre`, `con_alguna_libre` para el filtro `?tags=`), el mismo de
+las etiquetas de la wiki y del cuaderno. En pantalla, la pieza `Etiqueta` del kit.
+
+- Rutas y respuestas sin cambios: `POST /documents/{id}/tags` (409 si ya la lleva), `DELETE /documents/{id}/tags/{tag}`
+  (404 si no la lleva), `tags` en la lista y en la ficha, filtro `?tags=a,b` (cualquiera de ellas).
+- Al quitar la última aplicación de una etiqueta libre, la etiqueta se borra; la purga de la papelera
+  (`documentos/papelera.purgar`) borra también las libres que ya no lleve nadie.
+- Migración `244_etiquetas_comunes`: cada fila de `document_tags` pasa a un enlace con el **mismo id**; comprobación
+  fila a fila y deshacer real (docs/DESPLIEGUE.md B.2).
+

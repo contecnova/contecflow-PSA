@@ -40,6 +40,8 @@ export interface PreguntaDef {
   niveles_lpa?: number[] | null
   etiquetas_riesgo?: string[] | null
   muestras?: number | null
+  /** F7: lo propio del módulo de origen que el motor guarda y no interpreta. */
+  extra?: Record<string, unknown> | null
   [otro: string]: unknown
 }
 
@@ -58,7 +60,10 @@ export interface Definicion { secciones: SeccionDef[]; [otro: string]: unknown }
 export interface Respuesta { valor?: Valor; na?: boolean; comentario?: string; evidencias?: number }
 export type Respuestas = Record<string, Respuesta | Valor>
 
-export interface OpcionesDeEvaluacion { umbral_verde?: number; umbral_ambar?: number; nivel_lpa?: number }
+/** `contexto` (F7): valores de fuera del formulario para las condiciones (p. ej. campos del ticket). */
+export interface OpcionesDeEvaluacion {
+  umbral_verde?: number; umbral_ambar?: number; nivel_lpa?: number; contexto?: Record<string, unknown>
+}
 
 export interface EstadoDePregunta {
   visible: boolean; obligatoria: boolean; respondida: boolean; na: boolean; puntos: number | null
@@ -379,6 +384,7 @@ export function evaluar(definicion: Definicion, respuestasEntrada?: Respuestas |
   const opciones: OpcionesDeEvaluacion = esObjeto(opcionesEntrada) ? opcionesEntrada : {}
   const secciones: SeccionDef[] = esObjeto(definicion) && Array.isArray(definicion.secciones) ? definicion.secciones : []
   const nivel = opciones.nivel_lpa
+  const contexto: Record<string, unknown> = esObjeto(opciones.contexto) ? opciones.contexto as Record<string, unknown> : {}
 
   const preguntas = new Map<string, PreguntaDef>()
   const seccionDe = new Map<string, SeccionDef>()
@@ -394,7 +400,7 @@ export function evaluar(definicion: Definicion, respuestasEntrada?: Respuestas |
   const enCurso = new Set<string>()
 
   const valorVisible = (clave: string): unknown => {
-    if (!preguntas.has(clave)) return null
+    if (!preguntas.has(clave)) return Object.prototype.hasOwnProperty.call(contexto, clave) ? contexto[clave] : null
     if (!visible(clave)) return null
     return bruto(respuestas, clave)
   }

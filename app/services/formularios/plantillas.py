@@ -21,7 +21,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
-from app.models.formularios import USOS, FrmPlantilla, FrmPregunta, FrmSeccion, FrmVersion
+from app.models.formularios import USOS, USOS_DE_MODULO, FrmPlantilla, FrmPregunta, FrmSeccion, FrmVersion
 from app.services.auditorias.comun import auditar, org_de, propio
 from app.services.formularios import biblioteca, esquema
 from app.services.formularios.evaluar import evaluar as _evaluar
@@ -89,6 +89,10 @@ def listar(db: Session, usuario, *, uso: Optional[str] = None, estado: Optional[
     query = db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org)
     if uso:
         query = query.filter(FrmPlantilla.uso == uso)
+    else:
+        # F7: los formularios de otros módulos (PIR, desempeño, actas, públicos, Service Desk) los
+        # mantiene su módulo; la biblioteca de Auditorías no los ofrece salvo que se pidan por uso.
+        query = query.filter(FrmPlantilla.uso.notin_(USOS_DE_MODULO))
     if estado:
         query = query.filter(FrmPlantilla.estado == estado)
     if origen == "sembradas":
@@ -211,7 +215,8 @@ def _comprobar_documentos(db: Session, org: str, datos: dict) -> None:
            if p.get("imagen_document_id")}
     for doc_id in ids:
         d = db.get(Document, doc_id)
-        if d is None or getattr(d, "organization_id", None) != org:
+        # D-27: ni de otra empresa ni propiedad de un módulo (un adjunto de chat no es una imagen del gestor).
+        if d is None or getattr(d, "organization_id", None) != org or getattr(d, "modulo", None):
             raise error(404, "no_encontrado", que="documento")
 
 

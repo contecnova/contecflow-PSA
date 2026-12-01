@@ -5,6 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.core import timeutil
 
 
@@ -113,11 +114,11 @@ def metric_forecast_revenue(
             return round(parte / total * 100, 1) if total > 0 else 0
 
         filas = [
-            {"label": "Ingreso pipeline (ponderado)", "value": round(pipeline, 0),
+            {"label": etiqueta_de_metrica("ingreso_pipeline"), "value": round(pipeline, 0),
              "percentage": porcentaje(pipeline), "type": "pipeline"},
-            {"label": "Ingreso proyectos activos", "value": round(proyectos, 0),
+            {"label": etiqueta_de_metrica("ingreso_proyectos"), "value": round(proyectos, 0),
              "percentage": porcentaje(proyectos), "type": "projects"},
-            {"label": "Ingreso contratos vigentes", "value": round(contratos, 0),
+            {"label": etiqueta_de_metrica("ingreso_contratos"), "value": round(contratos, 0),
              "percentage": porcentaje(contratos), "type": "contracts"},
         ]
         return filas, {"forecast_days": DIAS, "forecast_end": str(hoy + timedelta(days=DIAS))}
@@ -203,7 +204,7 @@ def metric_burnout_index(
             severity = "critical" if score >= 80 else "warning" if score >= 60 else "ok"
 
             rows.append({
-                "label": user.full_name or "Desconocido",
+                "label": user.full_name or etiqueta_de_metrica("desconocido"),
                 "value": score,
                 "severity": severity,
                 "utilization": utilization_pct,

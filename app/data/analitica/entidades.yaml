@@ -31,7 +31,10 @@
 #
 # v3 (30-11-2026): `personas` incluye a las dadas de baja (columna `activa`) para que sus horas salgan con
 # su nombre; «personas activas» filtra `activa` (métrica `personas_activas`, `filtros_defecto`).
-version: 3
+# v4 (30-11-2026, F6 de Auditorías, docs/AUDITORIAS.md §15.1): seis entidades de Auditorías (tipos, ámbitos,
+# auditorías, hallazgos, acciones y escalados) con `capacidad_requerida` de entidad y `requiere`; sus vistas las
+# crea la migración 239.
+version: 4
 
 entidades:
   - clave: imputaciones
@@ -68,7 +71,7 @@ entidades:
       - {columna: usuario_id, expr: "t.user_id", tipo: texto, sensibilidad: interna,
          etiqueta: {es: "Persona", en: "Person", zh: "人员"}}
       # 30-11-2026: el tipo de personal de quien imputó, en la propia imputación (sin unir con
-      # `personas`, que solo tiene a las activas: las horas de un externo dado de baja siguen contando).
+      # `personas`: así no depende de la vista de personas; desde v3 esa vista también tiene a las dadas de baja).
       - {columna: tipo_personal, tipo: texto, sensibilidad: interna,
          expr: "CASE WHEN EXISTS (SELECT 1 FROM users u WHERE u.id = t.user_id AND u.role = 'subcontractor') OR EXISTS (SELECT 1 FROM subcontractor_workers w WHERE w.user_id = t.user_id AND w.organization_id = t.organization_id) THEN 'externo' ELSE 'interno' END",
          etiqueta: {es: "Tipo de personal", en: "Staff type", zh: "人员类型"},
@@ -328,6 +331,224 @@ entidades:
       - {columna: responsable_id, expr: "t.manager_id", tipo: texto, sensibilidad: interna,
          etiqueta: {es: "Responsable", en: "Manager", zh: "上级"}}
 
+  # ── v4 (30-11-2026): Auditorías (docs/AUDITORIAS.md §15.1). Vistas creadas por la migración 239 (la 215 solo crea
+  # las entidades cuyas tablas ya existen: `requiere` y `vistas.solo_con_tablas`). Todas sus columnas exigen
+  # `auditorias.gestionar` (`capacidad_requerida` de la entidad), la misma capacidad que el panel del módulo.
+  - clave: tipos_auditoria
+    tabla: aud_tipos
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Tipos de auditoría", en: "Audit types", zh: "审核类型"}
+    legibles: [nombre]
+    descripcion:
+      es: "Cada fila es un tipo de auditoría de la empresa (5S, LPA, ISO 9001 interna…) con su familia."
+      en: "Each row is an audit type of the company (5S, LPA, internal ISO 9001…) with its family."
+      zh: "每一行是公司的一种审核类型（5S、分层审核、ISO 9001 内审……）及其类别。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: clave, tipo: texto, sensibilidad: interna, etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      # El nombre está por idioma en JSON: la vista da el castellano (o el primero que haya, o el código).
+      - {columna: nombre, tipo: texto, sensibilidad: interna,
+         expr: "COALESCE(t.nombres ->> 'es', t.nombres ->> 'en', t.nombres ->> 'zh', t.clave)",
+         expr_sqlite: "COALESCE(json_extract(t.nombres, '$.es'), json_extract(t.nombres, '$.en'), json_extract(t.nombres, '$.zh'), t.clave)",
+         etiqueta: {es: "Tipo de auditoría", en: "Audit type", zh: "审核类型"}}
+      - {columna: familia, tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Familia", en: "Family", zh: "类别"}, sinonimos: [clase de auditoría, categoría de auditoría],
+         value_map: {sistema: {es: "Sistema de gestión", en: "Management system", zh: "管理体系"},
+                     proceso: {es: "Proceso", en: "Process", zh: "过程"},
+                     producto: {es: "Producto", en: "Product", zh: "产品"},
+                     cinco_s: {es: "5S", en: "5S", zh: "5S"},
+                     sst: {es: "Seguridad y salud", en: "Health and safety", zh: "职业健康安全"},
+                     medio_ambiente: {es: "Medio ambiente", en: "Environment", zh: "环境"},
+                     calidad: {es: "Calidad", en: "Quality", zh: "质量"},
+                     seguridad_informacion: {es: "Seguridad de la información", en: "Information security", zh: "信息安全"},
+                     proveedor: {es: "Proveedor", en: "Supplier", zh: "供应商"},
+                     cliente: {es: "Cliente", en: "Client", zh: "客户"},
+                     lpa: {es: "Auditoría por capas (LPA)", en: "Layered process audit (LPA)", zh: "分层过程审核（LPA）"},
+                     gemba: {es: "Gemba", en: "Gemba walk", zh: "现场巡视"},
+                     inspeccion: {es: "Inspección", en: "Inspection", zh: "检查"},
+                     autoevaluacion: {es: "Autoevaluación", en: "Self-assessment", zh: "自我评估"},
+                     certificacion: {es: "Certificación", en: "Certification", zh: "认证"},
+                     regulatoria: {es: "Regulatoria", en: "Regulatory", zh: "法规"},
+                     otra: {es: "Otra", en: "Other", zh: "其他"}}}
+      - {columna: activo, tipo: booleano, sensibilidad: interna, etiqueta: {es: "Activo", en: "Active", zh: "启用"}}
+
+  - clave: ambitos_auditoria
+    tabla: aud_ambitos
+    columna_usuario: responsable_id
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Ámbitos auditados", en: "Audited scopes", zh: "审核范围"}
+    legibles: [codigo, nombre]
+    descripcion:
+      es: "Cada fila es un ámbito que se audita (sede, planta, área, línea, puesto, proceso o departamento)."
+      en: "Each row is an audited scope (site, plant, area, line, workstation, process or department)."
+      zh: "每一行是一个被审核的范围（场所、工厂、区域、产线、工位、过程或部门）。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: nombre, tipo: texto, sensibilidad: interna, etiqueta: {es: "Ámbito", en: "Scope", zh: "范围"},
+         sinonimos: [zona, área auditada, línea, planta, puesto]}
+      - {columna: nivel, tipo: texto, sensibilidad: interna, etiqueta: {es: "Nivel del ámbito", en: "Scope level", zh: "范围层级"},
+         value_map: {sede: {es: "Sede", en: "Site", zh: "场所"}, planta: {es: "Planta", en: "Plant", zh: "工厂"},
+                     area: {es: "Área", en: "Area", zh: "区域"}, linea: {es: "Línea", en: "Line", zh: "产线"},
+                     puesto: {es: "Puesto", en: "Workstation", zh: "工位"}, proceso: {es: "Proceso", en: "Process", zh: "过程"},
+                     departamento: {es: "Departamento", en: "Department", zh: "部门"}, otro: {es: "Otro", en: "Other", zh: "其他"}}}
+      - {columna: responsable_id, tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Responsable del ámbito", en: "Scope owner", zh: "范围负责人"}}
+      - {columna: activo, tipo: booleano, sensibilidad: interna, etiqueta: {es: "Activo", en: "Active", zh: "启用"}}
+
+  - clave: auditorias
+    tabla: aud_auditorias
+    columna_fecha: fecha_prevista
+    columna_usuario: auditor_id
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Auditorías", en: "Audits", zh: "审核"}
+    legibles: [codigo, titulo]
+    descripcion:
+      es: "Cada fila es una auditoría (del módulo o de Certificaciones) con su tipo, ámbito, estado, nota y semáforo."
+      en: "Each row is an audit (of the module or of Certifications) with its type, scope, status, score and traffic light."
+      zh: "每一行是一次审核（审核模块或认证模块），含类型、范围、状态、得分和红绿灯。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: titulo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Título", en: "Title", zh: "标题"}}
+      - {columna: origen, tipo: texto, sensibilidad: interna, etiqueta: {es: "Origen", en: "Origin", zh: "来源"},
+         value_map: {auditorias: {es: "Auditorías", en: "Audits", zh: "审核"},
+                     certificacion: {es: "Certificaciones", en: "Certifications", zh: "认证"}}}
+      - {columna: tipo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Tipo de auditoría", en: "Audit type", zh: "审核类型"}}
+      - {columna: ambito_id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Ámbito", en: "Scope", zh: "范围"}}
+      - {columna: auditor_id, expr: "t.auditor_usuario_id", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Auditor", en: "Auditor", zh: "审核员"}}
+      - {columna: nivel_lpa, tipo: entero, sensibilidad: interna, etiqueta: {es: "Capa LPA", en: "LPA layer", zh: "LPA 层级"},
+         sinonimos: [nivel LPA, capa, nivel de la auditoría por capas]}
+      - {columna: planificada, expr: "(t.plan_id IS NOT NULL)", tipo: booleano, sensibilidad: interna,
+         etiqueta: {es: "Del plan", en: "From the plan", zh: "来自计划"}}
+      - {columna: estado, tipo: texto, sensibilidad: interna, etiqueta: {es: "Estado", en: "Status", zh: "状态"},
+         value_map: {planificada: {es: "Planificada", en: "Planned", zh: "已计划"}, asignada: {es: "Asignada", en: "Assigned", zh: "已分配"},
+                     en_curso: {es: "En curso", en: "In progress", zh: "进行中"}, enviada: {es: "Enviada", en: "Submitted", zh: "已提交"},
+                     en_revision: {es: "En revisión", en: "In review", zh: "审查中"}, informe: {es: "En informe", en: "Reporting", zh: "报告中"},
+                     cerrada: {es: "Cerrada", en: "Closed", zh: "已关闭"}, anulada: {es: "Anulada", en: "Cancelled", zh: "已作废"},
+                     vencida: {es: "Vencida", en: "Overdue", zh: "已逾期"}}}
+      - {columna: semaforo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Semáforo", en: "Traffic light", zh: "红绿灯"},
+         value_map: {verde: {es: "Verde", en: "Green", zh: "绿"}, ambar: {es: "Ámbar", en: "Amber", zh: "黄"},
+                     rojo: {es: "Rojo", en: "Red", zh: "红"}}}
+      - {columna: nota, tipo: numero, sensibilidad: interna, etiqueta: {es: "Nota", en: "Score", zh: "得分"},
+         sinonimos: [puntuación, calificación, resultado]}
+      - {columna: conclusion, tipo: texto, sensibilidad: interna, etiqueta: {es: "Conclusión", en: "Conclusion", zh: "结论"},
+         value_map: {favorable: {es: "Favorable", en: "Favourable", zh: "合格"},
+                     con_condiciones: {es: "Con condiciones", en: "With conditions", zh: "有条件合格"},
+                     desfavorable: {es: "Desfavorable", en: "Unfavourable", zh: "不合格"}}}
+      - {columna: ejecutor_externo, tipo: texto, sensibilidad: interna, etiqueta: {es: "La hace desde fuera", en: "Done from outside by", zh: "外部执行方"},
+         value_map: {auditor: {es: "Auditor externo", en: "External auditor", zh: "外部审核员"},
+                     proveedor: {es: "Proveedor", en: "Supplier", zh: "供应商"}, cliente: {es: "Cliente", en: "Client", zh: "客户"}}}
+      - {columna: sin_conexion, tipo: booleano, sensibilidad: interna, etiqueta: {es: "Hecha sin conexión", en: "Done offline", zh: "离线完成"}}
+      - {columna: fecha_prevista, tipo: fecha, sensibilidad: interna, etiqueta: {es: "Fecha prevista", en: "Planned date", zh: "计划日期"}}
+      - {columna: fecha_limite, expr: "COALESCE(t.ventana_hasta, t.fecha_prevista)", tipo: fecha, sensibilidad: interna,
+         etiqueta: {es: "Fecha límite", en: "Due date", zh: "截止日期"}}
+      - {columna: enviada_en, tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Enviada el", en: "Submitted at", zh: "提交时间"}}
+      - {columna: cerrada_en, tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Cerrada el", en: "Closed at", zh: "关闭时间"}}
+
+  - clave: hallazgos_auditoria
+    tabla: aud_hallazgos
+    columna_fecha: creado_en
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Hallazgos de auditoría", en: "Audit findings", zh: "审核发现"}
+    legibles: [codigo, titulo]
+    descripcion:
+      es: "Cada fila es un hallazgo de una auditoría (no conformidad, observación, oportunidad…) con su estado."
+      en: "Each row is an audit finding (nonconformity, observation, opportunity…) with its status."
+      zh: "每一行是一项审核发现（不符合、观察项、改进机会……）及其状态。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: codigo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Código", en: "Code", zh: "代码"}}
+      - {columna: titulo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Título", en: "Title", zh: "标题"}}
+      - {columna: auditoria_id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Auditoría", en: "Audit", zh: "审核"}}
+      - {columna: origen, tipo: texto, sensibilidad: interna, etiqueta: {es: "Origen", en: "Origin", zh: "来源"},
+         value_map: {auditorias: {es: "Auditorías", en: "Audits", zh: "审核"},
+                     certificacion: {es: "Certificaciones", en: "Certifications", zh: "认证"}}}
+      - {columna: clasificacion, expr: "t.tipo", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Clasificación", en: "Classification", zh: "分类"}, sinonimos: [severidad, gravedad, no conformidad, NC],
+         value_map: {nc_mayor: {es: "No conformidad mayor", en: "Major nonconformity", zh: "严重不符合"},
+                     nc_menor: {es: "No conformidad menor", en: "Minor nonconformity", zh: "轻微不符合"},
+                     observacion: {es: "Observación", en: "Observation", zh: "观察项"},
+                     oportunidad: {es: "Oportunidad de mejora", en: "Improvement opportunity", zh: "改进机会"},
+                     buena_practica: {es: "Buena práctica", en: "Good practice", zh: "良好实践"},
+                     corregido_en_sitio: {es: "Corregido en el sitio", en: "Corrected on the spot", zh: "现场纠正"}}}
+      - {columna: critica, tipo: booleano, sensibilidad: interna, etiqueta: {es: "Crítico", en: "Critical", zh: "关键"}}
+      - {columna: estado, tipo: texto, sensibilidad: interna, etiqueta: {es: "Estado", en: "Status", zh: "状态"},
+         value_map: {abierto: {es: "Abierto", en: "Open", zh: "未关闭"}, en_correccion: {es: "En corrección", en: "Being corrected", zh: "整改中"},
+                     corregido: {es: "Corregido", en: "Corrected", zh: "已整改"}, cerrado: {es: "Cerrado", en: "Closed", zh: "已关闭"}}}
+      - {columna: destino, expr: "COALESCE(t.destino, 'accion')", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Destino", en: "Route", zh: "去向"},
+         value_map: {accion: {es: "Acción", en: "Action", zh: "行动"}, riesgo: {es: "Riesgo", en: "Risk", zh: "风险"},
+                     mejora: {es: "Mejora", en: "Improvement", zh: "改进"}}}
+      - {columna: fecha_limite, tipo: fecha, sensibilidad: interna, etiqueta: {es: "Fecha límite", en: "Due date", zh: "截止日期"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Registrado el", en: "Recorded at", zh: "登记时间"}}
+      - {columna: cerrado_en, tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Cerrado el", en: "Closed at", zh: "关闭时间"}}
+
+  - clave: acciones_auditoria
+    tabla: aud_acciones
+    requiere: [tasks]
+    columna_fecha: creado_en
+    columna_usuario: responsable_id
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Acciones de auditoría", en: "Audit actions", zh: "审核行动"}
+    legibles: [codigo]
+    descripcion:
+      es: "Cada fila es una acción (contención, correctiva, preventiva o de mejora) de un hallazgo, con su plazo y su eficacia."
+      en: "Each row is an action (containment, corrective, preventive or improvement) of a finding, with its deadline and effectiveness."
+      zh: "每一行是针对某项发现的行动（遏制、纠正、预防或改进），含期限和有效性。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      # La acción no tiene código propio: se enseña por el de su tarea (nace como tarea).
+      - {columna: codigo, expr: "(SELECT tk.code FROM tasks tk WHERE tk.id = t.task_id)", tipo: texto, sensibilidad: interna,
+         etiqueta: {es: "Tarea", en: "Task", zh: "任务"}}
+      - {columna: hallazgo_id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Hallazgo", en: "Finding", zh: "发现"}}
+      - {columna: origen, tipo: texto, sensibilidad: interna, etiqueta: {es: "Origen", en: "Origin", zh: "来源"},
+         value_map: {auditorias: {es: "Auditorías", en: "Audits", zh: "审核"},
+                     certificacion: {es: "Certificaciones", en: "Certifications", zh: "认证"}}}
+      - {columna: clase, tipo: texto, sensibilidad: interna, etiqueta: {es: "Clase de acción", en: "Action class", zh: "行动类别"},
+         value_map: {contencion: {es: "Contención", en: "Containment", zh: "遏制"}, correctiva: {es: "Correctiva", en: "Corrective", zh: "纠正"},
+                     preventiva: {es: "Preventiva", en: "Preventive", zh: "预防"}, mejora: {es: "Mejora", en: "Improvement", zh: "改进"}}}
+      - {columna: metodo, tipo: texto, sensibilidad: interna, etiqueta: {es: "Método de análisis", en: "Analysis method", zh: "分析方法"},
+         value_map: {simple: {es: "Simple", en: "Simple", zh: "简单"}, cinco_porques: {es: "5 porqués", en: "5 whys", zh: "5 个为什么"},
+                     ishikawa: {es: "Ishikawa", en: "Ishikawa", zh: "鱼骨图"}, ocho_d: {es: "8D", en: "8D", zh: "8D"}, a3: {es: "A3", en: "A3", zh: "A3"}}}
+      - {columna: estado, tipo: texto, sensibilidad: interna, etiqueta: {es: "Estado", en: "Status", zh: "状态"},
+         value_map: {abierta: {es: "Abierta", en: "Open", zh: "未开始"}, en_curso: {es: "En curso", en: "In progress", zh: "进行中"},
+                     hecha: {es: "Hecha", en: "Done", zh: "已完成"}, verificada: {es: "Verificada eficaz", en: "Verified effective", zh: "已验证有效"},
+                     no_eficaz: {es: "No eficaz", en: "Not effective", zh: "无效"}}}
+      - {columna: responsable_id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Responsable", en: "Owner", zh: "负责人"}}
+      - {columna: fecha_limite, tipo: fecha, sensibilidad: interna, etiqueta: {es: "Fecha límite", en: "Due date", zh: "截止日期"},
+         sinonimos: [plazo, vencimiento]}
+      - {columna: hecha_en, expr: "t.hecho_en", tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Hecha el", en: "Done at", zh: "完成时间"}}
+      - {columna: verificada_en, expr: "t.verificado_en", tipo: fecha_hora, sensibilidad: interna,
+         etiqueta: {es: "Verificada el", en: "Verified at", zh: "验证时间"}}
+      - {columna: creado_en, expr: "t.created_at", tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Creada el", en: "Created at", zh: "创建时间"}}
+
+  - clave: escalados_auditoria
+    tabla: aud_escalados
+    columna_fecha: en
+    columna_usuario: destinatario_id
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Escalados de auditoría", en: "Audit escalations", zh: "审核升级"}
+    descripcion:
+      es: "Cada fila es un escalado hecho por una regla (auditoría vencida, acción vencida, NC mayor o nota en rojo)."
+      en: "Each row is an escalation made by a rule (overdue audit, overdue action, major NC or red score)."
+      zh: "每一行是由规则触发的一次升级（审核逾期、行动逾期、严重不符合或红色评分）。"
+    columnas:
+      - {columna: id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Id", en: "Id", zh: "编号"}}
+      - {columna: evento, tipo: texto, sensibilidad: interna, etiqueta: {es: "Motivo del escalado", en: "Escalation reason", zh: "升级原因"},
+         value_map: {auditoria_vencida: {es: "Auditoría vencida", en: "Overdue audit", zh: "审核逾期"},
+                     accion_vencida: {es: "Acción vencida", en: "Overdue action", zh: "行动逾期"},
+                     nc_mayor: {es: "No conformidad mayor", en: "Major nonconformity", zh: "严重不符合"},
+                     nota_roja: {es: "Nota en rojo", en: "Red score", zh: "红色评分"}}}
+      - {columna: entidad, tipo: texto, sensibilidad: interna, etiqueta: {es: "Sobre", en: "About", zh: "对象"},
+         value_map: {auditoria: {es: "Auditoría", en: "Audit", zh: "审核"}, hallazgo: {es: "Hallazgo", en: "Finding", zh: "发现"},
+                     accion: {es: "Acción", en: "Action", zh: "行动"}}}
+      - {columna: nivel, tipo: entero, sensibilidad: interna, etiqueta: {es: "Nivel de escalado", en: "Escalation level", zh: "升级级别"}}
+      - {columna: destinatario_id, tipo: texto, sensibilidad: interna, etiqueta: {es: "Destinatario", en: "Recipient", zh: "接收人"}}
+      - {columna: en, tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Escalado el", en: "Escalated at", zh: "升级时间"}}
+      - {columna: resuelto_en, tipo: fecha_hora, sensibilidad: interna, etiqueta: {es: "Resuelto el", en: "Resolved at", zh: "解决时间"}}
+
 # Relaciones n:1 (de la tabla que se mide a la que apunta). Salen de las claves ajenas de
 # los modelos; unir en la dirección contraria duplicaría filas y el compilador lo rechaza.
 relaciones:
@@ -344,3 +565,12 @@ relaciones:
   - {origen: oportunidades, columna_origen: cliente_id, destino: clientes, columna_destino: id, admite_nulos: true}
   - {origen: oportunidades, columna_origen: propietario_id, destino: personas, columna_destino: id, admite_nulos: true}
   - {origen: clientes, columna_origen: gestor_id, destino: personas, columna_destino: id, admite_nulos: true}
+  # v4: Auditorías. `auditorias.tipo` apunta a la CLAVE del tipo (único por empresa; las vistas filtran la empresa).
+  - {origen: auditorias, columna_origen: tipo, destino: tipos_auditoria, columna_destino: clave, admite_nulos: false}
+  - {origen: auditorias, columna_origen: ambito_id, destino: ambitos_auditoria, columna_destino: id, admite_nulos: true}
+  - {origen: auditorias, columna_origen: auditor_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: ambitos_auditoria, columna_origen: responsable_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: hallazgos_auditoria, columna_origen: auditoria_id, destino: auditorias, columna_destino: id, admite_nulos: false}
+  - {origen: acciones_auditoria, columna_origen: hallazgo_id, destino: hallazgos_auditoria, columna_destino: id, admite_nulos: false}
+  - {origen: acciones_auditoria, columna_origen: responsable_id, destino: personas, columna_destino: id, admite_nulos: true}
+  - {origen: escalados_auditoria, columna_origen: destinatario_id, destino: personas, columna_destino: id, admite_nulos: true}

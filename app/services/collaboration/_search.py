@@ -297,14 +297,13 @@ class OpenSearchSearch:
     def index(self, db: Session, message_id: str):
         if not self.client:
             return
-        from app.models.collaboration import CollaborationAttachment, CollaborationMessage as M
+        from app.models.collaboration import CollaborationMessage as M
+        from app.services.collaboration.adjuntos import de_mensajes
         m = db.query(M).filter(M.id == message_id).first()
         if not m:
             return
         self._ensure_index(m.organization_id)
-        att_names = [
-            a.name for a in db.query(CollaborationAttachment).filter(CollaborationAttachment.message_id == message_id).all()
-        ]
+        att_names = [a.name for a in de_mensajes(db, [message_id])]   # D-27: adjuntos en el gestor
         try:
             self.client.index(
                 index=self._index_name(m.organization_id),

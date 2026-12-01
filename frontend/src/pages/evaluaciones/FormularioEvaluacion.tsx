@@ -1,12 +1,17 @@
 /**
  * Formulario de una evaluación y modal para asignar evaluaciones.
  * Troceado de PerformanceReviewsPage.tsx sin cambio de comportamiento (23-11-2026).
+ * Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): el cuestionario se rellena con el ejecutor común
+ * (`RellenarFormulario` + `CampoDePregunta`) y lo que falta lo dice la evaluación común.
  */
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
-import { type CSSProperties, useState, useEffect, useId } from 'react'
+import { useMemo, useState, useEffect, useId } from 'react'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi, usersApi } from '../../services/api'
-import { Button, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Textarea, Input } from '../../components/ui'
+import { Button, Modal, Pulsable, Select, Spinner, useErroresDeCampo } from '../../components/ui'
+import RellenarFormulario, { useEvaluacion } from '../../components/formularios/RellenarFormulario'
+import type { Respuesta } from '../../lib/formularios/evaluar'
+import { answersDeDesempeno, definicionDeDesempeno, respuestasDeDesempeno } from '../../lib/formularios/modulos'
 import { UserPlus, Save, Send, AlertCircle } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -18,8 +23,6 @@ import {
   type EligiblePool,
   isRatingKind,
   type Question,
-  ratingMax,
-  ratingMin,
   type Review,
   REVIEW_TYPES,
   TYPE_BY_ID,
@@ -27,8 +30,7 @@ import {
 
 // ── ReviewForm: rellenar una evaluación dinámica según preguntas del ciclo ─
 export function ReviewForm({ review, onClose }: { review: Review; onClose: () => void }) {
-  const { t } = useAppLang()
-  const idCampo = useId()
+  const { t, lang } = useAppLang()
   const traducir = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
@@ -83,9 +85,11 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
   const typeCfg = TYPE_BY_ID[review.review_type] || TYPE_BY_ID.peer
   const TypeIcon = typeCfg.Icon
   const ratingQs = questions.filter(q => isRatingKind(q.kind))
-  const otherQs  = questions.filter(q => !isRatingKind(q.kind))
   const filledRatings = ratingQs.filter(q => answers[q.key] != null && answers[q.key] !== '').length
-  const missingRequired = questions.filter(q => q.required && (answers[q.key] == null || answers[q.key] === ''))
+  const definicion = useMemo(() => definicionDeDesempeno(questions, lang), [questions, lang])
+  const respuestas = useMemo(() => respuestasDeDesempeno(questions, answers), [questions, answers])
+  const evaluacion = useEvaluacion(definicion, respuestas)
+  const missingRequired = Object.values(evaluacion.preguntas).filter(e => e.errores.includes('falta'))
 
   return (
     <Modal open onClose={onClose}
@@ -95,79 +99,10 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
       subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}>
       {loadingQs ? <Spinner /> : (
         <div className="ds-stack perf-box-2">
-          {/* Ratings agrupadas */}
-          {ratingQs.length > 0 && (
-            <div className="ds-card--inset perf-stack">
-              <div className="ds-eyebrow">{t('pagina_perf.puntuaciones')}</div>
-              {ratingQs.map(q => {
-                const min = ratingMin(q)
-                const max = ratingMax(q)
-                const buttons = []
-                for (let n = min; n <= max; n++) buttons.push(n)
-                return (
-                  <div key={q.id} className="ds-row-between perf-box-3">
-                    <div className="performance-reviews-page-e8">
-                      <div className="performance-reviews-page-e9">
-                        {q.label}{q.required && <span className="performance-reviews-page-e10"> *</span>}
-                      </div>
-                      {q.hint && <div className="ds-muted u-xs">{q.hint}</div>}
-                    </div>
-                    <div className="perf-row">
-                      {buttons.map(n => {
-                        const active = Number(answers[q.key]) >= n
-                        return (
-                          <Pulsable key={n}
-                            onClick={() => setAnswers(s => ({ ...s, [q.key]: n }))}
-                            aria-label={t('pagina_perf.de', { label: q.label, n, max })}
-                            className={`perf-btn performa-sx1 ${active ? 'performa-sx2' : 'performa-sx3'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${active ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
-                            {n}
-                          </Pulsable>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {/* Preguntas no-rating: yes_no + text_short + text_long */}
-          {otherQs.map(q => {
-            if (q.kind === 'yes_no') {
-              const v = answers[q.key]
-              return (
-                <div key={q.id} className="ds-field">
-                  <label className="ds-field__label">
-                    {q.label}{q.required && <span className="performance-reviews-page-e10"> *</span>}
-                  </label>
-                  {q.hint && <div className="ds-field__hint">{q.hint}</div>}
-                  <div className="ds-row-wrap perf-box-4">
-                    {[{ k: 'yes', l: t('pagina_perf.si') }, { k: 'no', l: t('pagina_perf.no') }].map(({ k, l }) => (
-                      <Pulsable key={k}
-                        onClick={() => setAnswers(s => ({ ...s, [q.key]: k }))}
-                        className={`perf-btn-2 performa-sx4 ${v === k ? 'performa-sx5' : 'performa-sx6'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${v === k ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
-                        {l}
-                      </Pulsable>
-                    ))}
-                  </div>
-                </div>
-              )
-            }
-            const isLong = q.kind === 'text_long'
-            return (
-              <div key={q.id} className="ds-field">
-                <label id={`${idCampo}-${q.id}-et`} htmlFor={`${idCampo}-${q.id}`} className="ds-field__label">
-                  {q.label}{q.required && <span className="performance-reviews-page-e10"> *</span>}
-                </label>
-                {q.hint && <div className="ds-field__hint">{q.hint}</div>}
-                {isLong ? (
-                  <Textarea id={`${idCampo}-${q.id}`} aria-labelledby={`${idCampo}-${q.id}-et`} value={answers[q.key] || ''} onChange={e => setAnswers(s => ({ ...s, [q.key]: e.target.value }))} rows={3} inputClassName="perf-input" />
-                ) : (
-                  <Input id={`${idCampo}-${q.id}`} aria-labelledby={`${idCampo}-${q.id}-et`} type="text" value={answers[q.key] || ''} onChange={e => setAnswers(s => ({ ...s, [q.key]: e.target.value }))} />
-                )}
-              </div>
-            )
-          })}
+          {/* F7 (docs/AUDITORIAS.md §16): el cuestionario con el ejecutor común y la evaluación común. */}
+          <RellenarFormulario definicion={definicion} respuestas={respuestas} idioma={lang}
+            onChange={(clave, c) => setAnswers(s => ({ ...s, ...(answersDeDesempeno(questions,
+              { [clave]: { ...((respuestas[clave] as Respuesta | undefined) ?? {}), ...c } }) as AnswerMap) }))} />
 
           {questions.length === 0 && (
             <div className="ds-card--inset perf-box-5">

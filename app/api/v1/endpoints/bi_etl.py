@@ -81,7 +81,8 @@ def get_connector_detail(request: Request, connector_id: str, db: Session = Depe
 def configure_connector(request: Request, connector_id: str, body: ConfigIn, db: Session = Depends(get_db),
                         current_user: User = Depends(requiere_capacidad("bi.administrar"))):
     return APIResponse.ok(data=_llamar(svc.configurar, db, _org(current_user), connector_id,
-                                       enabled=body.enabled, entity=body.entity, config=body.config))
+                                       enabled=body.enabled, entity=body.entity, config=body.config,
+                                       actor_id=current_user.id))
 
 
 @router.post("/connectors/{connector_id}/test", summary="Probar un conector sin guardar nada")
@@ -118,12 +119,13 @@ def get_synced_data(request: Request, connector_id: str, db: Session = Depends(g
 @limiter.limit("20/minute")
 def create_source(request: Request, body: FuenteIn, db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("bi.administrar"))):
-    return APIResponse.ok(data=_llamar(svc.crear_fuente, db, _org(current_user), body.nombre, body.config))
+    return APIResponse.ok(data=_llamar(svc.crear_fuente, db, _org(current_user), body.nombre, body.config,
+                                       actor_id=current_user.id))
 
 
 @router.delete("/sources/{connector_id}", summary="Quitar una fuente REST")
 @limiter.limit("20/minute")
 def delete_source(request: Request, connector_id: str, db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("bi.administrar"))):
-    _llamar(svc.borrar_fuente, db, _org(current_user), connector_id)
+    _llamar(svc.borrar_fuente, db, _org(current_user), connector_id, actor_id=current_user.id)
     return APIResponse.ok(data={"deleted": connector_id})

@@ -6,15 +6,15 @@ a diccionarios de respuesta JSON.
 
 Ejemplo de uso:
 
-    class VendorSerializer(ModelSerializer):
-        fields = ['id', 'name', 'category', 'website', 'is_active']
-        related_counts = {'contracts': 'contracts'}
+    class ContractSerializer(ModelSerializer):
+        fields = ['id', 'title', 'status', 'is_active']
+        related_counts = {'licenses': 'licenses_count'}
 
         def get_extra_fields(self, obj):
             return {'status_label': obj.status.value if obj.status else None}
 
     # Uso
-    vendor_dict = VendorSerializer(vendor).to_dict()
+    contract_dict = ContractSerializer(contract).to_dict()
 """
 from typing import Any, Dict, List, Optional
 from app.core import timeutil
@@ -114,11 +114,8 @@ class ModelSerializer:
 # Ejemplo: Serializers para ALM Service
 # ═══════════════════════════════════════════════════════════════════════════════
 
-class VendorSerializer(ModelSerializer):
-    """Serializer para Vendor."""
-    fields = ['id', 'name', 'category', 'website', 'support_email', 'support_phone',
-              'account_manager', 'account_number', 'country', 'tax_id', 'is_active', 'notes']
-    related_counts = {'contracts': 'contracts_count'}
+# D-19 (01-12-2026, migración 255): `VendorSerializer` se retiró: el proveedor de ALM es la
+# ficha única de tercero y sale con `serialize_subcontractor` (`alm_service.serialize_vendor`).
 
 
 # Un contrato es de renovación urgente si renueva dentro de este número de días

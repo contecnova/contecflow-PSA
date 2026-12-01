@@ -40,6 +40,7 @@ from app.services.alm_uso._comun import (
     ahora, aware, cargar_json, coste_unitario_anual, exigir_org, moneda_de_licencia, umbrales, volcar_json,
 )
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -394,7 +395,7 @@ def _rec_o_404(db: Session, org: str, rec_id: str) -> ALMUsoRecuperacion:
     r = db.query(ALMUsoRecuperacion).filter(ALMUsoRecuperacion.id == rec_id,
                                             ALMUsoRecuperacion.organization_id == org).first()
     if r is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RECLAIM_NOT_FOUND", "message": "Recuperación no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RECLAIM_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_NOT_FOUND")})
     return r
 
 
@@ -409,11 +410,11 @@ def conservar(db: Session, usuario, rec_id: str, motivo: Optional[str], es_gesto
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if not es_gestor and r.user_id != usuario.id:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RECLAIM_NOT_FOUND", "message": "Recuperación no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RECLAIM_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_NOT_FOUND")})
     if r.estado not in ABIERTOS:
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": "Ese proceso ya está cerrado"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_CLOSED")})
     if not (motivo or "").strip():
-        raise ErrorDeDominio(422, {"code": "ALM_USAGE_REASON_REQUIRED", "message": "Explica para qué la necesitas"})
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_REASON_REQUIRED", "message": texto("alm_uso.error.ALM_USAGE_REASON_REQUIRED")})
     _cerrar(db, r, "conservada", motivo.strip(), usuario)
     r.conservar_hasta = timeutil.today() + timedelta(days=umbrales(db, org).conservar_dias)
     audit_log(db, usuario, "UPDATE", "alm_uso_recuperacion", r.id, None,
@@ -429,7 +430,7 @@ def decidir(db: Session, usuario, rec_id: str, aprobar: bool, nota: Optional[str
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if r.estado != "pendiente_aprobacion":
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_NOT_PENDING", "message": "No está pendiente de aprobación"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_NOT_PENDING", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_NOT_PENDING")})
     a = _asignacion(db, r)
     if aprobar:
         _liberar(db, r, a, usuario, (nota or "aprobada").strip())
@@ -452,7 +453,7 @@ def liberar_ahora(db: Session, usuario, rec_id: str, nota: Optional[str] = None)
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if r.estado not in ABIERTOS:
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": "Ese proceso ya está cerrado"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_CLOSED")})
     _liberar(db, r, _asignacion(db, r), usuario, (nota or "liberada a mano").strip())
     from app.services.approval_engine import fuentes
     fuentes.cerrar(db, TIPO_DE_APROBACION, r.id, "approved", "Liberada a mano")
@@ -465,7 +466,7 @@ def cancelar(db: Session, usuario, rec_id: str, motivo: Optional[str] = None) ->
     org = exigir_org(getattr(usuario, "organization_id", None))
     r = _rec_o_404(db, org, rec_id)
     if r.estado not in ABIERTOS:
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": "Ese proceso ya está cerrado"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_RECLAIM_CLOSED", "message": texto("alm_uso.error.ALM_USAGE_RECLAIM_CLOSED")})
     _cerrar(db, r, "cancelada", (motivo or "cancelada a mano").strip(), usuario)
     audit_log(db, usuario, "UPDATE", "alm_uso_recuperacion", r.id, None, new_values={"estado": "cancelada"})
     db.commit()

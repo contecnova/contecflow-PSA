@@ -69,6 +69,29 @@ def empresa_nulable() -> list[str]:
     return salida
 
 
+def sin_migracion(tablas: list[str], columnas: dict[str, list[str]]) -> list[str]:
+    """Lo que falta y ninguna migración menciona: el modelo cambió y falta escribir su migración.
+
+    30-11-2026: el mensaje decía siempre «la versión se marcó sin ejecutar las migraciones», también
+    cuando la base estaba bien y lo que pasaba era que el código (a medio hacer) añadía una tabla o
+    columna sin migración. Entonces el consejo de hacer `stamp` era dañino.
+    """
+    import glob
+    textos = []
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for f in glob.glob(os.path.join(raiz, "alembic", "versions", "*.py")):
+        try:
+            with open(f, encoding="utf-8") as h:
+                textos.append(h.read())
+        except OSError:
+            continue
+    todo = "\n".join(textos)
+    falta = [t for t in tablas if f'"{t}"' not in todo and f"'{t}'" not in todo]
+    for t, cs in columnas.items():
+        falta += [f"{t}.{c}" for c in cs if f'"{c}"' not in todo and f"'{c}'" not in todo]
+    return falta
+
+
 def main() -> int:
     tablas, columnas = faltantes()
     sin_empresa = empresa_nulable() if not tablas and not columnas else []
@@ -83,6 +106,13 @@ def main() -> int:
         print(f"[ERROR]   falta la tabla {t}")
     for t, cs in columnas.items():
         print(f"[ERROR]   faltan columnas en {t}: {', '.join(cs)}")
+    nuevas = sin_migracion(tablas, columnas)
+    if nuevas:
+        print(f"[ERROR] Ninguna migracion crea: {', '.join(nuevas)}.")
+        print("[ERROR] El codigo tiene cambios de modelo sin su migracion (trabajo a medio hacer).")
+        print("[ERROR] La base esta bien: NO hagas stamp. Falta escribir la migracion; cuando exista,")
+        print("[ERROR] vuelve a ejecutar el setup.")
+        return 1
     print("[ERROR] La version de Alembic se marco sin ejecutar las migraciones.")
     print("[ERROR] Haz copia de la base, vuelve a la ultima revision que si se aplico")
     print("[ERROR] (python -m alembic stamp <revision>) y ejecuta python -m alembic upgrade head.")

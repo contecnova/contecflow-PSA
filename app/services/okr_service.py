@@ -12,6 +12,7 @@ from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.models.user import User
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 def calc_progress(kr: KeyResult) -> float:
@@ -128,7 +129,7 @@ def sync_kr_from_tasks(
         id=str(_uuid.uuid4()),
         kr_id=kr.id,
         value=new_value,
-        note=f"Auto-sync desde tareas del proyecto {obj.project_id} ({progress_pct}% completado)",
+        note=texto("okr.sincronizado", pct=progress_pct),
         author_id=author_id,
     )
     db.add(checkin)
@@ -224,7 +225,7 @@ def delete_objective(db: Session, obj: Objective) -> dict:
 
     return {
         "ok": True,
-        "message": f"Objetivo eliminado junto con {len(active_krs)} Key Result(s) (soft delete)",
+        "message": texto("ok.objetivo_eliminado", n=len(active_krs)),
         "kr_count": len(active_krs)
     }
 
@@ -262,7 +263,7 @@ def delete_kr(db: Session, kr: KeyResult) -> dict:
     db.commit()
     return {
         "ok": True,
-        "message": "Key Result eliminado (soft delete)"
+        "message": texto("ok.kr_eliminado")
     }
 
 

@@ -48,7 +48,36 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket, TicketComment
-from app.models.service_desk.mercado import ChannelAttachment, ChannelCall, ChannelMessageVersion, ChannelReaction
+from app.models.service_desk.mercado import ChannelCall, ChannelMessageVersion, ChannelReaction
+from app.services.documentos import adjuntos as _gestor
+from app.services.documentos.adjuntos import AdjuntoDeConversacion, Campo
+
+#: D-27 (01-12-2026, migración 257): los adjuntos del chat en vivo son documentos del gestor propiedad de este
+#: módulo (antes `sd_channel_attachments`), con su versión en el almacén del chat y enlaces con la conversación y
+#: el mensaje; antivirus, DLP, cuarentena y quién lo subió son metadatos; la retirada, `eliminado_en`.
+MODULO_DE_ADJUNTOS = "chat_en_vivo"
+
+
+class AdjuntoDelChatEnVivo(AdjuntoDeConversacion):
+    """Imagen o fichero de un mensaje del chat en vivo (documento del módulo `chat_en_vivo`)."""
+    MODULO = MODULO_DE_ADJUNTOS
+    conversation_id = Campo("enlace", "livechat_conversation")
+    message_id = Campo("enlace", "livechat_message")
+
+
+def _adjuntos_de(db: Session, *, mensajes=None, clientes=None, org=None, vigentes: bool = False) -> list:
+    """Adjuntos de esos mensajes o de esos clientes (solo los no retirados con `vigentes`)."""
+    from app.models.documents import Document
+    if clientes is not None:
+        docs = _gestor.de_clientes(db, MODULO_DE_ADJUNTOS, org, clientes)
+    else:
+        ids = [i for i in set(mensajes or []) if i]
+        if not ids:
+            return []
+        docs = (_gestor.consulta(db, MODULO_DE_ADJUNTOS, org=org)
+                .filter(_gestor.enlazado("livechat_message", ids)).order_by(Document.created_at, Document.id).all())
+    salida = AdjuntoDelChatEnVivo.de(docs)
+    return [a for a in salida if a.deleted_at is None] if vigentes else salida
 from app.services.portal_conversation_service import ajustes as _ajustes
 
 CANAL = "livechat"
@@ -138,7 +167,7 @@ def validar_cita(db: Session, conv: ChannelConversation, reply_to: Optional[str]
 
 # ── Serialización (extras de los mensajes) ────────────────────────────────────
 
-def _adjunto_salida(a: ChannelAttachment) -> dict:
+def _adjunto_salida(a: AdjuntoDelChatEnVivo) -> dict:
     return {"id": a.id, "name": a.name, "mime_type": a.mime_type, "size_bytes": a.size_bytes or 0,
             "is_quarantined": bool(a.is_quarantined),
             "is_image": (a.mime_type or "").startswith("image/") and not a.is_quarantined}
@@ -152,9 +181,9 @@ def extras(db: Session, mensajes: Iterable[ChannelMessage]) -> dict[str, dict]:
     if not ids:
         return {}
     salida: dict[str, dict] = {i: {"attachments": [], "reactions": []} for i in ids}
-    for a in db.query(ChannelAttachment).filter(ChannelAttachment.message_id.in_(ids),
-                                                ChannelAttachment.deleted_at.is_(None)).all():
-        salida[a.message_id]["attachments"].append(_adjunto_salida(a))
+    for a in _adjuntos_de(db, mensajes=ids, vigentes=True):
+        if a.message_id in salida:
+            salida[a.message_id]["attachments"].append(_adjunto_salida(a))
     for r in db.query(ChannelReaction).filter(ChannelReaction.message_id.in_(ids)).all():
         salida[r.message_id]["reactions"].append(
             {"emoji": r.emoji, "user_id": r.user_id, "client_user_id": r.client_user_id})
@@ -184,7 +213,7 @@ def extras(db: Session, mensajes: Iterable[ChannelMessage]) -> dict[str, dict]:
 # ── Adjuntos ──────────────────────────────────────────────────────────────────
 
 def _crear_adjunto(db: Session, conv: ChannelConversation, m: ChannelMessage, nombre: str, mime: str, datos: bytes,
-                   *, usuario=None, cliente=None) -> ChannelAttachment:
+                   *, usuario=None, cliente=None) -> AdjuntoDelChatEnVivo:
     from app.services.collaboration._storage import storage
     from app.services.collaboration.files import escanear, nombre_para_clave_de_objeto
 
@@ -192,16 +221,12 @@ def _crear_adjunto(db: Session, conv: ChannelConversation, m: ChannelMessage, no
     seguro = nombre_para_clave_de_objeto(nombre)
     clave = f"livechat/{conv.organization_id}/{conv.id}/{_ahora().strftime('%Y%m%d%H%M%S%f')}_{seguro}"
     guardado = storage.save_bytes(clave, datos)
-    a = ChannelAttachment(
-        organization_id=conv.organization_id, conversation_id=conv.id, message_id=m.id,
-        uploaded_by_user_id=usuario.id if usuario is not None else None,
-        uploaded_by_client_id=cliente.id if cliente is not None else None,
-        name=(os.path.basename((nombre or "").replace("\\", "/")) or seguro)[:255], mime_type=mime,
-        size_bytes=guardado.size_bytes, storage_provider=guardado.storage_provider, storage_key=guardado.storage_key,
-        sha256=guardado.sha256, av_status=av_status, dlp_status=dlp_status, is_quarantined=en_cuarentena,
-    )
-    db.add(a)
-    db.flush()
+    a = AdjuntoDelChatEnVivo(_gestor.crear_de_conversacion(
+        db, MODULO_DE_ADJUNTOS, org=conv.organization_id, conversacion=("livechat_conversation", conv.id),
+        mensaje=("livechat_message", m.id),
+        nombre=(os.path.basename((nombre or "").replace("\\", "/")) or seguro)[:255], mime=mime, guardado=guardado,
+        user_id=usuario.id if usuario is not None else None, client_id=cliente.id if cliente is not None else None,
+        av_status=av_status, dlp_status=dlp_status, en_cuarentena=en_cuarentena))
     _auditar(db, conv, "attachment_quarantined" if en_cuarentena else "attachment_uploaded", a.id, a.name,
              usuario=usuario, cliente=cliente,
              datos={"message_id": m.id, "size": guardado.size_bytes, "mime": mime, "sha256": guardado.sha256,
@@ -263,22 +288,19 @@ def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str
 
 def descargar(db: Session, conv: ChannelConversation, adjunto_id: str, *, usuario=None, cliente=None):
     """(bytes, mime, nombre). Solo por la API: el operador de la empresa o el cliente de la conversación."""
-    from app.services.collaboration._storage import storage
     from app.services.portal_conversation_service.adjuntos import TIPO_POR_DEFECTO
-    a = db.query(ChannelAttachment).filter(
-        ChannelAttachment.id == adjunto_id,
-        ChannelAttachment.conversation_id == conv.id,
-        ChannelAttachment.organization_id == conv.organization_id,
-    ).first()
-    if a is None or a.deleted_at is not None:
+    a = AdjuntoDelChatEnVivo.o_nada(_gestor.uno(db, MODULO_DE_ADJUNTOS, adjunto_id, conv.organization_id))
+    if a is None or a.conversation_id != conv.id or a.deleted_at is not None:
         raise error(404, "portal_adjunto_no_encontrado")
     if a.is_quarantined:
         raise error(409, "portal_adjunto_en_cuarentena")
-    datos = storage.read(a.storage_key)
+    # D-27: del almacén del chat, con la marca de agua del gestor si la clasificación del adjunto la pide.
+    datos, nombre, mime = _gestor.entregar(db, usuario if usuario is not None else cliente, a.doc,
+                                           _gestor.leer(a.version))
     _auditar(db, conv, "attachment_downloaded", a.id, a.name, usuario=usuario, cliente=cliente,
              datos={"message_id": a.message_id})
     db.commit()
-    return datos, a.mime_type or TIPO_POR_DEFECTO, a.name
+    return datos, mime or a.mime_type or TIPO_POR_DEFECTO, nombre or a.name
 
 
 # ── Editar, borrar y reaccionar ───────────────────────────────────────────────
@@ -334,16 +356,16 @@ def editar(db: Session, conv: ChannelConversation, message_id: str, texto: str, 
 def borrar(db: Session, conv: ChannelConversation, message_id: str, *, usuario=None, cliente=None) -> ChannelMessage:
     """Borrado lógico del propio mensaje: «Mensaje eliminado» para todos, con rastro.
     Sus adjuntos se quitan del almacén al confirmar; bajo bloqueo legal, 409."""
+    from app.db.adjuntos_de_modulo import apuntar_fichero
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     from app.services.service_desk import canales_en_vivo
 
     m = _mensaje(db, conv, message_id)
     _comprobar_autoria_y_plazo(db, conv, m, usuario=usuario, cliente=cliente)
-    adjuntos = db.query(ChannelAttachment).filter(ChannelAttachment.message_id == m.id,
-                                                  ChannelAttachment.deleted_at.is_(None)).all()
+    adjuntos = _adjuntos_de(db, mensajes=[m.id], org=conv.organization_id, vigentes=True)
     activos = bloqueos_activos(db, conv.organization_id)
     for a in adjuntos:
-        b = _bloqueo_de("sd_channel_attachments", a, activos)
+        b = _bloqueo_de("sd_channel_attachments", a.doc, activos)
         if b is not None:
             raise error(409, "portal_mensaje_bajo_bloqueo_legal", caso=b.case_reference)
     _version(db, conv, m, "delete", usuario=usuario, cliente=cliente)
@@ -352,10 +374,10 @@ def borrar(db: Session, conv: ChannelConversation, message_id: str, *, usuario=N
     m.deleted_by_user_id = usuario.id if usuario is not None else None
     m.deleted_by_client_id = cliente.id if cliente is not None else None
     db.query(ChannelReaction).filter(ChannelReaction.message_id == m.id).delete(synchronize_session=False)
-    claves = db.info.setdefault("portal_chat_ficheros_a_borrar", [])
     for a in adjuntos:
+        # D-27: el documento queda retirado (`eliminado_en`) y el fichero sale del almacén del chat al confirmar.
         a.deleted_at = ahora
-        claves.append(a.storage_key)
+        apuntar_fichero(db, "chat", a.storage_key)
         _auditar(db, conv, "attachment_deleted", a.id, a.name, usuario=usuario, cliente=cliente,
                  datos={"message_id": m.id, "sha256": a.sha256, "size": a.size_bytes})
     if m.ticket_comment_id:
@@ -668,8 +690,7 @@ def copia_rgpd(db: Session, client_ids: Iterable[str], org: str) -> dict:
     versiones_ = db.query(ChannelMessageVersion).filter(
         ChannelMessageVersion.organization_id == org,
         ChannelMessageVersion.message_id.in_([m.id for m in mensajes])).all() if mensajes else []
-    adjuntos = db.query(ChannelAttachment).filter(ChannelAttachment.organization_id == org,
-                                                  ChannelAttachment.uploaded_by_client_id.in_(ids)).all()
+    adjuntos = _adjuntos_de(db, clientes=ids, org=org)
     reacciones = db.query(ChannelReaction).filter(ChannelReaction.organization_id == org,
                                                   ChannelReaction.client_user_id.in_(ids)).all()
     from sqlalchemy import or_
@@ -701,9 +722,8 @@ def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: Iterable[str], org: s
     if not activos:
         return
     casos = set()
-    for a in db.query(ChannelAttachment).filter(ChannelAttachment.organization_id == org,
-                                                ChannelAttachment.uploaded_by_client_id.in_(ids)).all():
-        b = _bloqueo_de("sd_channel_attachments", a, activos)
+    for a in _adjuntos_de(db, clientes=ids, org=org):
+        b = _bloqueo_de("sd_channel_attachments", a.doc, activos)
         if b is not None:
             casos.add(b.case_reference)
     if casos:
@@ -732,10 +752,9 @@ def suprimir_rgpd(db: Session, client_ids: Iterable[str], org: str) -> dict:
     if convs:
         for c in db.query(ChannelConversation).filter(ChannelConversation.id.in_(convs)).all():
             c.visitor_name = BORRADO_RGPD
-    adjuntos = db.query(ChannelAttachment).filter(ChannelAttachment.organization_id == org,
-                                                  ChannelAttachment.uploaded_by_client_id.in_(ids)).all()
+    adjuntos = _adjuntos_de(db, clientes=ids, org=org)
     for a in adjuntos:
-        db.delete(a)  # el fichero se borra al confirmar (app/db/portal_chat_borrado.py)
+        _gestor.borrar(db, a.doc)  # el fichero se borra al confirmar (app/db/adjuntos_de_modulo.py)
     reacciones = db.query(ChannelReaction).filter(ChannelReaction.organization_id == org,
                                                   ChannelReaction.client_user_id.in_(ids)).all()
     for r in reacciones:

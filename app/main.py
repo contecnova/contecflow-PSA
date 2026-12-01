@@ -1187,6 +1187,12 @@ app.add_middleware(EsquemaDelProxyMiddleware)
 from app.core.limite_de_cuerpo import LimiteDeCuerpoMiddleware  # noqa: E402
 app.add_middleware(LimiteDeCuerpoMiddleware)
 
+# 30-11-2026 (textos de salida): el idioma de la interfaz que pide (`X-Idioma` →
+# `Accept-Language`) en un ContextVar; `textos_de_salida.texto(clave)` sin idioma
+# explícito responde en él (docs/GUIA_DE_DISENO.md, «Textos que devuelve el servidor»).
+from app.core.idioma_de_la_peticion import IdiomaDeLaPeticionMiddleware  # noqa: E402
+app.add_middleware(IdiomaDeLaPeticionMiddleware)
+
 
 @app.get("/health", tags=["Health"])
 def health():

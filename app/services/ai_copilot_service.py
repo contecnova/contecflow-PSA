@@ -134,12 +134,12 @@ def _umbral_de_horas(horas_por_dia: dict) -> tuple[float, str]:
 
     positivos = [h for h in horas_por_dia.values() if h > 0]
     if len(positivos) < 7:
-        return 12.0, "umbral fijo 12h (sin histórico suficiente, n<7)"
+        return 12.0, texto("copilot.anomalia.umbral_fijo")
 
     media = _stats.mean(positivos)
     desviacion = _stats.pstdev(positivos) or 0.0
     umbral = max(12.0, media + 2 * desviacion) if desviacion > 0 else 12.0
-    return umbral, f"media {media:.1f}h ± {desviacion:.1f}h, umbral={umbral:.1f}h"
+    return umbral, texto("copilot.anomalia.umbral_calculado", media=f"{media:.1f}", desviacion=f"{desviacion:.1f}", umbral=f"{umbral:.1f}")
 
 
 def _huecos_de_imputacion(entries) -> list[dict]:
@@ -153,8 +153,8 @@ def _huecos_de_imputacion(entries) -> list[dict]:
         if dias > 7:
             anomalias.append({
                 "type": "gap", "date": str(anterior), "value": dias,
-                "message": f"{dias} días sin imputaciones",
-                "suggestion": "¿Faltan imputaciones del periodo? Completa los partes.",
+                "message": texto("copilot.anomalia.hueco", dias=dias),
+                "suggestion": texto("copilot.anomalia.hueco_sugerencia"),
             })
         anterior = e.date
     return anomalias
@@ -174,8 +174,8 @@ def _imputaciones_en_proyectos_cerrados(db: Session, entries) -> list[dict]:
     return [{
         "type": "closed_project_billing",
         "project_ids": [p.id for p in cerrados],
-        "message": "Imputaciones encontradas en proyectos cerrados/cancelados",
-        "suggestion": "Revisa y reasigna al proyecto activo correcto.",
+        "message": texto("copilot.anomalia.proyecto_cerrado"),
+        "suggestion": texto("copilot.anomalia.proyecto_cerrado_sugerencia"),
     }]
 
 
@@ -197,10 +197,8 @@ def get_ai_timesheet_anomalies(user_id: str, db: Session, current_user=None) -> 
     anomalias = [
         {
             "type": "high_hours", "date": dia, "value": horas,
-            "message": f"{horas}h imputadas el {dia} — supera el umbral ({nota}).",
-            "suggestion": (
-                "Verifica que las horas sean correctas o repártelas si se cargaron en bloque."
-            ),
+            "message": texto("copilot.anomalia.horas_altas", horas=horas, dia=dia, nota=nota),
+            "suggestion": texto("copilot.anomalia.horas_altas_sugerencia"),
         }
         for dia, horas in horas_por_dia.items() if horas > umbral
     ]

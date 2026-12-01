@@ -146,3 +146,6 @@ class ServiceDeskSettingsMixin:
     # ── Bandeja de eventos ───────────────────────────────────────────────────
     SD_EVENT_MAX_ATTEMPTS: int = Field(default=5, env="SD_EVENT_MAX_ATTEMPTS")
     SD_EVENT_BATCH_SIZE: int = Field(default=200, env="SD_EVENT_BATCH_SIZE")
+    # D-15 (30-11-2026): días que un evento ya entregado se queda en la bandeja (lo auditable va a
+    # `audit_logs`); 0 = no se purga.
+    SD_EVENT_KEEP_DAYS: int = Field(default=30, env="SD_EVENT_KEEP_DAYS")

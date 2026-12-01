@@ -107,8 +107,21 @@ def copia(db, user_id: str, org: Optional[str] = None) -> dict:
                                   "capturado_desde": str(c.capturado_desde)[:19] if c.capturado_desde else None,
                                   "capturado_hasta": str(c.capturado_hasta)[:19] if c.capturado_hasta else None,
                                   "recibida_en": str(c.recibida_en)[:19] if c.recibida_en else None}
-                                 for c in copias]
+                                 for c in copias],
+        # F7 (docs/AUDITORIAS.md §16): lo que respondió en los formularios de otros módulos sobre el motor común
+        # (PIR, evaluaciones de desempeño, actas, campos de tickets), con la versión y el resultado.
+        "form_submissions": _envios(db, user_id, org),
     }
+
+
+def _envios(db, user_id: str, org: Optional[str]) -> list:
+    from app.models.formularios import FrmEnvio
+    q = db.query(FrmEnvio).filter(FrmEnvio.respondido_por == user_id)
+    if org:
+        q = q.filter(FrmEnvio.organization_id == org)
+    return [{"uso": e.uso, "origen": e.origen_tipo, "estado": e.estado, "respuestas": e.respuestas or {},
+             "resultado": e.resultado, "creado": str(e.created_at)[:19] if e.created_at else None}
+            for e in q.order_by(FrmEnvio.created_at).all()]
 
 
 def suprimir(db, user) -> dict:

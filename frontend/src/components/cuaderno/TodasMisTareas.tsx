@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CheckSquare, NotebookPen } from 'lucide-react'
-import { Checkbox, EmptyState, Pulsable, Segmentado, Select, Spinner } from '../ui'
+import { Checkbox, EmptyState, Etiqueta as EtiquetaUi, Pulsable, Segmentado, Select, Spinner } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
@@ -63,7 +63,7 @@ export default function TodasMisTareas({ compacto = false, limite }: { compacto?
               <li key={x.id} className="cdn-lista__fila">
                 {x.kind === 'todo'
                   ? <Checkbox checked={x.checked} aria-label={x.text || t('cuaderno.casilla')} onChange={v => marcar.mutate({ id: x.id, v })} />
-                  : <span className={`cdn-etiqueta cdn-color--${e?.color || 'gray'}`}><IconoDeEtiqueta icono={e?.icon} /><span>{nombreDeEtiqueta(t, e, x.tag_key || '')}</span></span>}
+                  : <EtiquetaUi color={e?.color || 'gray'} icono={<IconoDeEtiqueta icono={e?.icon} />}>{nombreDeEtiqueta(t, e, x.tag_key || '')}</EtiquetaUi>}
                 <Pulsable className="cdn-lista__texto" onClick={() => abrir(x)}>
                   <span className={x.checked ? 'cdn-tachado' : undefined}>{x.text || t('cuaderno.sin_texto')}</span>
                   <span className="cdn-lista__sub">{[x.notebook_title, x.page_title || t('cuaderno.sin_titulo')].filter(Boolean).join(' › ')}</span>

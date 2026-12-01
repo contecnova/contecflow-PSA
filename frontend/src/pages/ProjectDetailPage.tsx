@@ -25,6 +25,7 @@ import { useTono } from '../hooks/useOrgSettings'
 import { colorDeTono } from '../utils/umbrales'
 import DateInput from '../components/ui/DateInput'
 import { STALE_DEFAULT_MS, STALE_SHORT_MS } from '../constants/timings'
+import { etiquetaDeCodigo } from '../lib/legible'
 import './ProjectDetailPage.css'
 
 // LoadBar's inferred props are all-required; expose a loose signature for callers.
@@ -232,7 +233,7 @@ function RisksTab({ projectId }: { projectId?: string }) {
                 )}
                 {risk.status && (
                   <span className="pd-card-muted">
-                    {risk.status}
+                    {etiquetaDeCodigo(t, 'estado', risk.status)}
                   </span>
                 )}
               </div>

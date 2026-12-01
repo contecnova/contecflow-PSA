@@ -509,8 +509,37 @@ TEXTOS_ITSM: dict[str, dict[str, str]] = {
                              "zh": "这些日期的名额已满"},
 
     # ── Historial del ticket: textos que escribe el sistema (migración 192) ─
-    # Se guardan con su clave (`sd_ticket_history.new_value_key`) y se pintan
-    # en el idioma de quien mira (`app/services/textos_guardados.py`).
+    # Se guardan con su clave (`metadata.new_value_key` de la línea del historial
+    # en `audit_logs`, migración 256; antes `sd_ticket_history.new_value_key`) y se
+    # pintan en el idioma de quien mira (`app/services/textos_guardados.py`).
+    "historial.sistema": {"es": "Sistema", "en": "System", "zh": "系统"},
+    # Historial del CI (migración 256): resúmenes por clave, pintados al leer.
+    "historial.ci_creado": {"es": "CI {codigo} creado", "en": "CI {codigo} created", "zh": "已创建配置项 {codigo}"},
+    "historial.ci_borrado": {"es": "CI {codigo} borrado", "en": "CI {codigo} deleted", "zh": "已删除配置项 {codigo}"},
+    "historial.ci_campo": {"es": "Campo «{campo}» actualizado", "en": "Field '{campo}' updated",
+                           "zh": "字段“{campo}”已更新"},
+    "historial.ci_descubierto_creado": {"es": "[descubrimiento: {proveedor}] CI creado automáticamente",
+                                        "en": "[discovery: {proveedor}] CI created automatically",
+                                        "zh": "[自动发现：{proveedor}] 已自动创建配置项"},
+    "historial.ci_descubierto_campo": {"es": "[descubrimiento: {proveedor}] Campo «{campo}» actualizado",
+                                       "en": "[discovery: {proveedor}] Field '{campo}' updated",
+                                       "zh": "[自动发现：{proveedor}] 字段“{campo}”已更新"},
+    "historial.ci_descubierto_retirado": {"es": "[descubrimiento: {proveedor}] CI no encontrado en el escaneo: retirado",
+                                          "en": "[discovery: {proveedor}] CI not found in the scan: retired",
+                                          "zh": "[自动发现：{proveedor}] 扫描中未找到配置项：已退役"},
+    "historial.sw_instalado": {"es": "Software instalado: {software}", "en": "Software installed: {software}",
+                               "zh": "已安装软件：{software}"},
+    "historial.sw_retirado": {"es": "Software retirado: {software}", "en": "Software removed: {software}",
+                              "zh": "已移除软件：{software}"},
+    "historial.sw_version": {"es": "{software}: {antes} → {despues}", "en": "{software}: {antes} → {despues}",
+                             "zh": "{software}：{antes} → {despues}"},
+    "historial.sw_no_informado": {"es": "Software no informado por el agente: {software}",
+                                  "en": "Software not reported by the agent: {software}",
+                                  "zh": "代理未报告的软件：{software}"},
+    # Historial de competencias (migración 256): notas del sistema por clave.
+    "historial.competencia_inicial": {"es": "Competencia añadida", "en": "Skill added", "zh": "已添加技能"},
+    "historial.competencia_editada": {"es": "Actualizado desde la edición de competencias",
+                                      "en": "Updated from the skills editor", "zh": "已在技能编辑中更新"},
     "historial.autorresuelto_kb": {
         "es": "[Resuelto automáticamente] Resuelto con el artículo de la base de conocimiento {numero} — {titulo}",
         "en": "[Auto-resolved] Resolved automatically via knowledge base article {numero} — {titulo}",

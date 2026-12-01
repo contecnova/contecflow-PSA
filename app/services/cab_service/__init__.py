@@ -2,8 +2,7 @@
 cab_service — Business logic extracted from app/api/v1/endpoints/cab.py.
 
 Provides:
-  - trigger_out               — serialize WebhookTrigger to dict
-  - execute_workflow_from_webhook — background task: enqueue workflow
+  - trigger_out               — serialize a flow trigger (WebhookEntrante, D-17) to dict
   - SYSTEM_EMAIL_TEMPLATES    — built-in email templates
   - render_template           — {{variable}} substitution
   - send_email_smtp           — SMTP email dispatch
@@ -47,10 +46,9 @@ from app.services.cab_service.integraciones import (  # noqa: F401
 
 from app.services.cab_service.webhooks_entrantes import (  # noqa: F401
     trigger_out,
-    execute_workflow_from_webhook,
     list_webhook_triggers,
     create_webhook_trigger,
-    log_webhook_fire,
+    verificar_firma_del_disparador,
     get_active_webhook_trigger_by_slug,
     rotate_webhook_trigger_slug,
     get_webhook_logs,
@@ -70,6 +68,8 @@ from app.services.cab_service.correo import (  # noqa: F401
 
 from app.services.cab_service.widgets_y_onboarding import (  # noqa: F401
     AVAILABLE_WIDGETS,
+    catalogo_de_widgets,
+    pasos_de_onboarding,
     default_widget_layout,
     get_user_widgets,
     save_widget_layout,
@@ -89,10 +89,7 @@ from app.services.cab_service.riesgo import (  # noqa: F401
     _risk_resource,
     _risk_recommendation,
     compute_risk_score,
-    _RISK_SCORE_FIELDS,
     _is_risk_cache_fresh,
-    _serialize_cached_risk,
-    _persist_risk_score,
     get_risk_scores,
     get_project_risk_score,
 )

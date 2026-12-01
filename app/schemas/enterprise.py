@@ -113,6 +113,8 @@ class SubCreate(BaseModel):
     vat_number: Optional[str] = Field(None, description="Número de IVA o NIF fiscal")
     currency: str = Field(settings.DEFAULT_CURRENCY, description="Moneda por defecto del subcontratista")
     notes: Optional[str] = Field(None, description="Notas internas sobre el subcontratista")
+    # D-19 (migración 255): roles de la ficha única de tercero (`proveedores.tipos.ROLES`).
+    roles: Optional[List[str]] = Field(None, description="subcontrata, fabricante, certificacion, proveedor")
 
 class SubUpdate(SubCreate):
     is_active: Optional[bool] = Field(None, description="Activa o desactiva el subcontratista")

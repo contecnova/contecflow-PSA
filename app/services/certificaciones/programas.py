@@ -40,6 +40,7 @@ from app.services.certificaciones.comun import (
     ahora, auditar, config, dump, elegir, exigir_segregacion, fecha, hoy, iso, json_de, nombre_de, org_de, propio,
     siguiente_codigo, usuario_de_la_empresa,
 )
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +467,14 @@ def _medida(db: Session, org: str, medida: str, informe: dict) -> tuple[str, dic
                            "analytics_question_audit_and_spend")
     if medida == "copias_seguridad":
         return del_informe("backups")
+    # 30-11-2026 (Auditorías F6, docs/AUDITORIAS.md §15.3): los tres controles `audit_*` del informe de cumplimiento
+    # (`auditorias/cumplimiento.py`), sin repetir el cálculo. Con su estado tal cual: sin auditorías es `info` (no hay
+    # qué medir), no un «cumple».
+    de_auditorias = {"programa_auditoria_interna": "audit_programme_executed",
+                     "acciones_correctivas_a_tiempo": "audit_capa_on_time", "lpa_al_dia": "audit_lpa_up_to_date"}
+    if medida in de_auditorias:
+        c = por_id.get(de_auditorias[medida])
+        return (c["status"], {c["id"]: c["measured"]}) if c else ("not_measurable", {})
     if medida == "procesos_documentados":
         # 30-11-2026 (migración 227, docs/BPM.md §12.6): los procesos del BPM (propios, del catálogo y los
         # flujos de los editores, siempre sincronizados) con su responsable y sus versiones como evidencia.
@@ -557,7 +566,7 @@ def medir(db: Session, usuario, programa_id: str) -> dict:
             contenido = {"medida": c.medible_por_plataforma, "estado": estado, "medido": medido,
                          "informe_generado": str(informe.get("generated_at")), "cadena": informe.get("audit_chain_head")}
             texto = json.dumps(contenido, sort_keys=True, ensure_ascii=False, default=str)
-            db.add(CertEvidencia(organization_id=org, control_id=c.id, titulo=f"Medida automática: {c.medible_por_plataforma}",
+            db.add(CertEvidencia(organization_id=org, control_id=c.id, titulo=texto_para(db, "cert.medida_automatica", org_id=org, medida=c.medible_por_plataforma),
                                  tipo="informe_sistema", origen="sistema", contenido=texto,
                                  sha256=hashlib.sha256(texto.encode()).hexdigest(), valida_desde=hoy_,
                                  caduca_el=hoy_ + timedelta(days=31) if estado == "pass" else hoy_,

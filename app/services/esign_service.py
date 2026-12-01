@@ -34,20 +34,13 @@ def verify_docusign_signature(body: bytes, signature_headers: List[str]) -> bool
     any provided signature matches our configured key, using a constant-time
     comparison. Returns False when no key is configured (fail-closed).
     """
-    import hmac
-    import hashlib
-    import base64
+    # D-17: la verificación común de webhooks entrantes.
+    from app.services.webhooks_entrantes.firma import alguna_igual, hmac_b64
 
     secret = settings.DOCUSIGN_CONNECT_HMAC_KEY
     if not secret:
         return False
-    expected = base64.b64encode(
-        hmac.new(secret.encode(), body, hashlib.sha256).digest()
-    ).decode()
-    for header in signature_headers:
-        if header and hmac.compare_digest(expected, header.strip()):
-            return True
-    return False
+    return alguna_igual(hmac_b64(secret, body), [(h or "").strip() for h in signature_headers])
 
 
 def verify_adobe_client_id(client_id_header: Optional[str]) -> bool:
@@ -58,14 +51,12 @@ def verify_adobe_client_id(client_id_header: Optional[str]) -> bool:
     in constant time against ``ADOBE_SIGN_CLIENT_ID``. Returns False when the
     client id is not configured (fail-closed).
     """
-    import hmac
+    from app.services.webhooks_entrantes.firma import verificar_token
 
     expected = settings.ADOBE_SIGN_CLIENT_ID
     if not expected:
         return False
-    if not client_id_header:
-        return False
-    return hmac.compare_digest(expected, client_id_header.strip())
+    return verificar_token(expected, client_id_header)
 
 
 # ── Read helpers ──────────────────────────────────────────────────────────────
@@ -101,7 +92,8 @@ def get_envelope_by_provider_id(db: Session, provider_envelope_id: str) -> Optio
 
 
 def get_document(db: Session, document_id: str) -> Optional[Document]:
-    return db.query(Document).filter(Document.id == document_id).first()
+    # D-27: un documento propiedad de un módulo no se firma desde el gestor.
+    return db.query(Document).filter(Document.id == document_id, Document.modulo.is_(None)).first()
 
 
 def get_signer(db: Session, signer_id: str, envelope_id: str) -> Optional[ESignSigner]:
@@ -278,6 +270,10 @@ def update_envelope_from_webhook(
 # `settings_service.es_sensible` reconoce) y se descifran al leer; un valor
 # antiguo en claro se sigue leyendo (`decrypt_value` lo devuelve tal cual) y la
 # migracion 117 cifra los que ya habia.
+#
+# D-16 resto completo (01-12-2026, migración 258): los secretos de e-firma ya no
+# están en `app_settings` (ver `SECRETOS_EN_EL_ALMACEN`). Estas dos funciones se
+# quedan porque las importa la migración 117 (y una migración no se reescribe).
 
 def cifrar_si_es_secreto(clave: str, valor: Optional[str]) -> Optional[str]:
     from app.core.encryption import encrypt_value
@@ -418,7 +414,8 @@ def _read_document_bytes(doc: Document, db: Optional[Session]) -> tuple[bytes, s
 
     if latest_version is None:
         _log.error("[eSign] Document %s has no stored versions; cannot send for signature", doc.id)
-        raise ErrorConCodigo("firma_documento_sin_contenido", detail=f"Document {doc.id} has no content to sign (no stored versions).", documento=doc.id)
+        raise ErrorConCodigo("firma_documento_sin_contenido", detail=f"Document «{getattr(doc, 'title', '')}» has no content to sign (no stored versions).",
+                             documento=getattr(doc, "title", None))
 
     file_name = latest_version.file_name or "document.pdf"
     ext = os.path.splitext(file_name)[1].lstrip(".").lower() or "pdf"
@@ -447,14 +444,14 @@ def _read_document_bytes(doc: Document, db: Optional[Session]) -> tuple[bytes, s
     local_path = os.path.realpath(os.path.join(upload_root, file_key.lstrip("/")))
     # M87: la clave no puede salir del directorio de subidas (`..`).
     if not local_path.startswith(os.path.realpath(upload_root) + os.sep):
-        raise ErrorConCodigo("firma_documento_sin_contenido", documento=doc.id)
+        raise ErrorConCodigo("firma_documento_sin_contenido", documento=getattr(doc, "title", None))
     if os.path.exists(local_path):
         with open(local_path, "rb") as fh:
             return fh.read(), file_name, ext
 
     _log.error("[eSign] Could not read document %s from S3 or local path %s", doc.id, local_path)
-    raise ErrorConCodigo("firma_documento_sin_contenido", detail=f"Document {doc.id} content could not be retrieved from storage; refusing "
-        f"to send an empty document for signature.", documento=doc.id)
+    raise ErrorConCodigo("firma_documento_sin_contenido", detail=f"Document «{getattr(doc, 'title', '')}» content could not be retrieved from storage; refusing "
+        f"to send an empty document for signature.", documento=getattr(doc, "title", None))
 
 
 # ── Provider helpers ───────────────────────────────────────────────────────────
@@ -646,15 +643,43 @@ CLAVES_SECRETAS = {
     "esign.adobe_sign_client_secret",
 }
 
+#: D-16 resto completo (01-12-2026, migración 258): los ajustes de e-firma que son
+#: credenciales viven en el almacén común (`integration_credentials`), no en
+#: `app_settings`. Las que se teclean son las del registro (`docusign`, `adobe_sign`:
+#: las mismas que la pantalla de credenciales de Integraciones; una sola fuente); los
+#: tokens OAuth, que obtiene el servidor, son secretos internos de la empresa
+#: (`interno.*`). Lo propio de la empresa y, si no tiene, lo global: como antes.
+SECRETOS_EN_EL_ALMACEN: dict[str, tuple[str, str, str]] = {
+    "esign.docusign_integration_key": ("docusign", "integration_key", "registro"),
+    "esign.docusign_secret_key": ("docusign", "secret_key", "registro"),
+    "esign.adobe_sign_client_id": ("adobe_sign", "client_id", "registro"),
+    "esign.adobe_sign_client_secret": ("adobe_sign", "client_secret", "registro"),
+    "esign.docusign_access_token": ("interno.docusign", "access_token", "interno"),
+    "esign.docusign_refresh_token": ("interno.docusign", "refresh_token", "interno"),
+    "esign.adobe_sign_access_token": ("interno.adobe_sign", "access_token", "interno"),
+    "esign.adobe_sign_refresh_token": ("interno.adobe_sign", "refresh_token", "interno"),
+}
+
+
+def _credencial_de_firma(db: Session, org_id, clave: str):
+    """La credencial de e-firma `clave` del almacén común: la propia y, si no hay, la global."""
+    from app.services import integration_credentials_service as cred
+    proveedor, campo, tipo = SECRETOS_EN_EL_ALMACEN[clave]
+    if tipo == "interno":
+        return cred.secreto_interno(db, proveedor, campo, org_id, respaldo_global=True)
+    return cred.valor_guardado(db, proveedor, campo, org_id)   # sin el entorno: lo pone quien llama
+
 
 def ajuste_de_firma(db: Session, sujeto, clave: str):
     """El valor de un ajuste de e-firma: el propio, y si no el global.
 
     Un sujeto sin organizacion solo ve el global, que es lo correcto: no hay
-    «lo propio» que devolver.
+    «lo propio» que devolver. Las credenciales salen del almacén común (D-16).
     """
 
     org_id = getattr(sujeto, "organization_id", None)
+    if clave in SECRETOS_EN_EL_ALMACEN:
+        return _credencial_de_firma(db, org_id, clave)
     if org_id:
         fila = (
             db.query(AppSetting)
@@ -684,11 +709,22 @@ def guardar_ajuste_de_firma(db: Session, sujeto, clave: str, valor: str) -> None
     No confirma: la frontera de transaccion es `guardar_ajustes_de_firma`.
 
     Si el sujeto no tiene organizacion escribe el global, que es el unico sitio
-    donde puede escribir y coincide con lo que hacia antes para todos.
+    donde puede escribir y coincide con lo que hacia antes para todos. Las
+    credenciales van al almacén común con su auditoría (D-16, migración 258).
     """
 
-    valor = cifrar_si_es_secreto(clave, valor)
     org_id = getattr(sujeto, "organization_id", None)
+    if clave in SECRETOS_EN_EL_ALMACEN:
+        from app.services import integration_credentials_service as cred
+        proveedor, campo, tipo = SECRETOS_EN_EL_ALMACEN[clave]
+        actor_id = getattr(sujeto, "id", None)
+        if tipo == "interno":
+            cred.guardar_secreto_interno(db, proveedor=proveedor, clave=campo, valor=valor, org_id=org_id,
+                                         actor_id=actor_id)
+        else:
+            cred.set_credential(db, proveedor, campo, valor, org_id, actor_id, confirmar=False)
+        return
+    valor = cifrar_si_es_secreto(clave, valor)
     consulta = db.query(AppSetting).filter(AppSetting.key == clave)
     if org_id:
         consulta = consulta.filter(AppSetting.organization_id == org_id)

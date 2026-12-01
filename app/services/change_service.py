@@ -10,8 +10,14 @@ from app.core.codigos_de_error import ErrorConCodigo
 logger = logging.getLogger(__name__)
 
 
-def _next_code(db: Session) -> str:
-    return next_numbered_code(db, "change_request", prefix="CR", padding=3)
+def _next_code(db: Session, org_id: Optional[str] = None) -> str:
+    """El siguiente código `CR-` de la empresa: UNA secuencia (`change_request`) para todas las altas.
+
+    30-11-2026 (docs/NUMERACION.md): el portal de clientes numeraba con su propia secuencia
+    (`portal_change_request`) sobre la misma columna y los códigos podían repetirse. Ahora lo llaman
+    todos —Cambios, portal, BPMN y demanda— con la empresa del cambio (`org_id`; por defecto, la de
+    la sesión). La migración 240 unió las dos secuencias en la mayor."""
+    return next_numbered_code(db, "change_request", prefix="CR", padding=3, org_id=org_id)
 
 
 #: M74 (auditoría 22-11-2026): ciclo de una solicitud de cambio de proyecto

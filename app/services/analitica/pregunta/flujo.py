@@ -141,15 +141,16 @@ def _ejecutar(db, usuario, ctx, plan: dict, texto: str, *, canal: str, conversac
                 raise _Corregir(f"La intención de la métrica no es válida: {str(exc)[:400]}")
             if ctx.metrica(consulta.metric) is None:
                 raise _Corregir(f"La métrica «{consulta.metric}» no está en la lista de métricas certificadas.")
+            # `presentar=False`: el flujo verifica con las claves y presenta él mismo (misma capa, paso 5).
             r = servicio.consultar_metrica(db, usuario, consulta.metric, consulta, preferencia=preferencia,
-                                           frescura_max_min=frescura_max_min, **comunes)
+                                           frescura_max_min=frescura_max_min, presentar=False, **comunes)
             return {**r, "_consulta": consulta.model_dump()}
         if accion == "sql":
             sql = str(plan.get("sql") or "").strip()
             if not sql:
                 raise _Corregir("Falta el SQL.")
             r = servicio.ejecutar_sql(db, usuario, sql, preferencia=preferencia, frescura_max_min=frescura_max_min,
-                                      **comunes)
+                                      presentar=False, **comunes)
             return {**r, "_sql_modelo": sql}
         if accion == "explicar":
             from app.services.analitica.explicar import cambio
@@ -354,6 +355,8 @@ def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: O
             metrica_meta = {**metrica_meta, "etiqueta": texto_i18n(fila_metrica.etiqueta_i18n, idioma)}
         pres = legible.presentar(db, ctx, cat, resultado["columnas"], resultado["filas"],
                                  base=getattr(fila_metrica, "entidad_base", None))
+        # Lo que ya viene presentado («¿por qué ha cambiado?», §18.7) conserva sus etiquetas.
+        pres.etiquetas.update({c: e for c, e in (resultado.get("etiquetas") or {}).items() if c in pres.columnas})
         columnas, filas = pres.columnas, pres.filas
         cabeceras = [pres.etiquetas.get(c, c) for c in columnas]
         totales = {pres.etiquetas.get(c, c): v for c, v in pres.totales.items()}

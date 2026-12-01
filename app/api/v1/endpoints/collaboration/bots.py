@@ -173,5 +173,9 @@ async def incoming_webhook(token: str, request: Request, db: Session = Depends(s
     from app.core.async_db import run_db
 
     payload = await request.json()
-    await run_db(svc.deliver_incoming, db, token, payload or {})
-    return APIResponse.ok(data={"ok": True})
+    # D-17: la llamada se anota en el sitio común de webhooks entrantes (recepción, auditoría y
+    # reintento si la publicación falla: entonces responde `pendiente: true`).
+    ip = request.client.host if request.client else None
+    resultado = await run_db(lambda: svc.deliver_incoming(db, token, payload or {},
+                                                          cabeceras=request.headers, ip=ip))
+    return APIResponse.ok(data=resultado)

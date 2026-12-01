@@ -13,10 +13,13 @@ interface Props {
   onClose: () => void
   onFirmar: (png: Blob) => void
   enviando?: boolean
+  /** F5: traductor de fuera (portal de clientes, 8 idiomas); por defecto el del operador. */
+  traducir?: (clave: string, params?: Record<string, string | number>) => string
 }
 
-export default function Firma({ titulo, onClose, onFirmar, enviando }: Props) {
-  const t = useAppT()
+export default function Firma({ titulo, onClose, onFirmar, enviando, traducir }: Props) {
+  const appT = useAppT()
+  const t = traducir ?? appT
   const lienzo = useRef<HTMLCanvasElement>(null)
   const dibujando = useRef(false)
   const [trazada, setTrazada] = useState(false)

@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from app.core.errores import ErrorDeDominio
+from app.services.textos_de_salida import texto
 
 #: Fiabilidades de una fuente, de más a menos. Orden para elegir la mejor evidencia.
 FIABILIDADES = ("alta", "media", "baja")
@@ -92,7 +93,7 @@ def exigir_org(org_id: Optional[str]) -> str:
     """Todo el módulo trabaja dentro de UNA empresa: sin ella no se hace nada."""
     if not org_id:
         raise ErrorDeDominio(400, {"code": "ALM_USAGE_NO_ORGANIZATION",
-                                   "message": "Esta operación necesita una empresa"})
+                                   "message": texto("alm_uso.error.ALM_USAGE_NO_ORGANIZATION")})
     return org_id
 
 

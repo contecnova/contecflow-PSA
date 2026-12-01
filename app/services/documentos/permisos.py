@@ -44,6 +44,7 @@ MOTIVO_CARPETA_CONCEDIDA = "carpeta_concedida"
 MOTIVO_DIRECCION = "direccion"
 MOTIVO_PROYECTO = "proyecto"
 MOTIVO_SIN_ACCESO = "sin_acceso"
+MOTIVO_DE_MODULO = "de_modulo"         # D-27: documento de un módulo (lo decide el módulo)
 
 
 @dataclass(frozen=True)
@@ -207,6 +208,10 @@ def _concesiones_de_documento(doc):
 def nivel_en_documento(db, user, doc, m: Optional[Mapa] = None) -> Decision:
     """La decisión completa (nivel y motivo) para `user` sobre `doc`."""
     s = sujetos_de(user)
+    if getattr(doc, "modulo", None):
+        # D-27 (docs/DOCUMENTOS.md §28): documento propiedad de un módulo; su permiso lo decide el
+        # módulo dueño (`app/services/documentos/adjuntos.py`), nunca el gestor.
+        return Decision(NINGUNO, MOTIVO_DE_MODULO)
     if doc.created_by == s.user_id:
         return Decision(ADMIN, MOTIVO_AUTOR)
     propia = _resolver(_concesiones_de_documento(doc), s, ahora())
@@ -281,7 +286,9 @@ def legibles(db, user, m: Optional[Mapa] = None):
         _enlazado(Document, "project", list(m.mis_proyectos)),
         _en(Document.carpeta_id, carpetas_de_proyecto),
     )
-    return or_(
+    # D-27 (docs/DOCUMENTOS.md §28): los documentos propiedad de un módulo nunca salen por el gestor
+    # (listas, carpetas, búsqueda, índice de conocimiento); los sirve su módulo con su permiso.
+    return and_(Document.modulo.is_(None), or_(
         Document.created_by == s.user_id,
         and_(Document.id.in_(concedidos), ~Document.id.in_(denegados)),
         and_(
@@ -289,7 +296,7 @@ def legibles(db, user, m: Optional[Mapa] = None):
             or_(Document.carpeta_id.is_(None), ~_en(Document.carpeta_id, carpetas_denegadas)),
             or_(_en(Document.carpeta_id, carpetas_concedidas), and_(~restringido, implicito)),
         ),
-    )
+    ))
 
 
 def _enlazado(Document, entidad: str, ids: list):

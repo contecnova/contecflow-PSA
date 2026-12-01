@@ -15,6 +15,7 @@ import logging
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.services.textos_de_salida import texto
 
 
 def _contar(db: Session, modelo, org: str, *filtros) -> int:
@@ -51,7 +52,7 @@ def lista(db: Session, org: str) -> dict:
         aislamiento = rls.estado(db.connection())
     except Exception:
         logging.getLogger(__name__).debug("lista: excepcion ignorada", exc_info=True)
-        aislamiento = {"armed": False, "reason": "no se pudo medir"}
+        aislamiento = {"armed": False, "reason": texto("cumplimiento.no_medido_sin")}
 
     # 18-11-2026: enlaces a las secciones de Configuración (/settings/<seccion>).
     puntos = [

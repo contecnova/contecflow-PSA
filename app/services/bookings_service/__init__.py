@@ -86,7 +86,6 @@ from app.services.bookings_service.cola_de_flujos import (  # noqa: F401
     _coerce_retry_policy,
     _retry_sleep_seconds,
     enqueue_workflow_record,
-    _OPERADORES_DE_CONDICION,
     _MINUTOS_POR_UNIDAD,
     _MAX_INTENTOS,
     _ELEMENTOS_POR_PASADA,

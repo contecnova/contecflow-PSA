@@ -32,11 +32,11 @@ def ejecutar_agente(execution_id: str, instruction: str, user_id: str, auto_appr
     from app.db import session as _sesion
     from app.models.ai_chat import AIAgentExecution, AIAgentStep
     from app.models.user import User
-    from app.services.ai_chat_service import (
+    from app.services.ai_chat.core_service import log_action as _log_action
+    from app.services.ai_chat.tool_execution_service import (
         AGENT_TOOLS,
         build_agent_system_prompt as _build_agent_system_prompt,
         execute_tool as _execute_tool,
-        log_action as _log_action,
     )
 
     with _sesion.worker_db_session() as db:

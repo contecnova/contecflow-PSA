@@ -24,6 +24,7 @@ import { CHAT_AUDIT_LIMIT } from '../constants/pagination'
 import { downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { usePropuestas } from '../hooks/useOrgSettings'
 import { RuntimeGroupEditor, CLAVE_RETENCION_PROPUESTA_CHAT } from './settings-sections/SettingsAdvancedSections'
+import { etiquetaDeAccion, etiquetaDeTipo, humanizar } from '../lib/legible'
 import './ChatAdminPage.css'
 
 type TabId = 'retention' | 'legal_hold' | 'integrations' | 'webhooks' | 'audit' | 'ediscovery'
@@ -32,6 +33,14 @@ type ButtonVariant = 'primary' | 'secondary' | 'danger'
 type RetentionScope = 'workspace' | 'team' | 'channel'
 type RetentionApplyTo = 'all' | 'messages' | 'attachments' | 'calls'
 type IntegrationKind = 'jira' | 'github' | 'gitlab' | 'google_calendar' | 'microsoft_365' | 'service_desk' | 'nexus_ai' | 'custom_webhook'
+/** Nombre visible de una integración (30-11-2026: nunca el código `google_calendar` a la vista). Marcas tal cual; las genéricas, traducidas. */
+const NOMBRE_DE_MARCA: Record<string, string> = { jira: 'Jira', github: 'GitHub', gitlab: 'GitLab', google_calendar: 'Google Calendar', microsoft_365: 'Microsoft 365', nexus_ai: 'Nexus AI' }
+function etiquetaDeIntegracion(t: (k: string) => string, kind?: string | null): string {
+  if (!kind) return '—'
+  if (kind === 'service_desk') return t('chat_admin.integracion_service_desk')
+  if (kind === 'custom_webhook') return t('chat_admin.custom_webhook')
+  return NOMBRE_DE_MARCA[kind] ?? humanizar(kind)
+}
 type WebhookDirection = 'incoming' | 'outgoing'
 
 type RetentionPolicy = {
@@ -75,6 +84,8 @@ type AuditEventItem = {
   entity_type?: string
   entity_id?: string
   actor_user_id?: string
+  entity_label?: string | null
+  actor_name?: string | null
 }
 
 type AuditVerifyResult = {
@@ -382,7 +393,7 @@ function IntegrationsTab() {
               <div key={it.id} className="ds-card ds-card--inset cadm-item cadm-item--row">
                 <div>
                   <div className="cadm-item__name">{it.name}</div>
-                  <div className="u-text3-xs">{it.kind}{!it.is_enabled && ` · ${t('chat_admin.disabled')}`}</div>
+                  <div className="u-text3-xs">{etiquetaDeIntegracion(t, it.kind)}{!it.is_enabled && ` · ${t('chat_admin.disabled')}`}</div>
                 </div>
                 <Btn variant="danger" icon={X} onClick={() => openConfirmGlobal({
                   title: t('chat_admin.confirm_delete_integration_title'), message: t('chat_admin.confirm_delete_integration_msg', { name: it.name ?? '' }),
@@ -520,10 +531,11 @@ function AuditTab() {
         data={data}
         columns={[
           { key: 'created_at', label: t('chat_admin.col_date'), render: (_v, e) => <span className="cadm-mono-xs">{fmtDateTime(e.created_at)}</span> },
-          { key: 'action', label: t('chat_admin.col_action') },
-          { key: 'entity_type', label: t('chat_admin.col_type') },
-          { key: 'entity_id', label: t('chat_admin.col_entity'), render: (_v, e) => <span className="ds-codigo cadm-mono-xs" title={e.entity_id}>{e.entity_id?.slice(0, 8) || '—'}</span> },
-          { key: 'actor_user_id', label: t('chat_admin.col_actor'), render: (_v, e) => <span className="u-xs" title={e.actor_user_id}>{e.actor_user_id?.slice(0, 8) || '—'}</span> },
+          // Sin ids a la vista (30-11-2026): acción y tipo traducidos; entidad y persona por su nombre.
+          { key: 'action', label: t('chat_admin.col_action'), render: (_v, e) => etiquetaDeAccion(t, e.action) },
+          { key: 'entity_type', label: t('chat_admin.col_type'), render: (_v, e) => etiquetaDeTipo(t, e.entity_type) },
+          { key: 'entity_label', label: t('chat_admin.col_entity'), render: (_v, e) => <span className="u-xs">{e.entity_label || (e.entity_id ? t('legible.elemento_no_disponible') : '—')}</span> },
+          { key: 'actor_name', label: t('chat_admin.col_actor'), render: (_v, e) => <span className="u-xs">{e.actor_name || (e.actor_user_id ? t('legible.persona_no_disponible') : '—')}</span> },
         ]}
       />}
     </Card>

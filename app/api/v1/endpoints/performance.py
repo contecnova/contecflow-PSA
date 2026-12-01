@@ -9,7 +9,10 @@ estos modelos, asi que una fila sin organizacion queda fuera de ese filtro.
 
 Son datos nominativos sobre personas: aqui la guarda explicita no es cosmetica.
 """
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, Field
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import io
@@ -23,6 +26,7 @@ from app.models.performance import ReviewCycleStatus, ReviewStatus
 from app.services import performance_service
 from app.services.performance_service import (
     serialize_review as _ser_review,
+    serialize_reviews as _ser_reviews,
     serialize_question as _ser_question,
 )
 from app.schemas.performance import (
@@ -36,6 +40,7 @@ from app.schemas.performance import (
 from app.models.user import UserRole
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter(tags=["Performance Reviews"])
 
@@ -166,6 +171,41 @@ def delete_cycle_question(question_id: str, db: Session = Depends(get_db),
     return None
 
 
+# Cierre de F7 (01-12-2026, docs/AUDITORIAS.md §16.8): el cuestionario entero con el constructor común.
+
+class CuestionarioIn(BaseModel):
+    preguntas: list[dict] = Field(default_factory=list, max_length=1000)
+
+
+class TraducirCuestionarioIn(BaseModel):
+    preguntas: list[dict] = Field(default_factory=list, max_length=1000)
+    origen: Optional[str] = Field(None, max_length=5)
+    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    usar_servicio: bool = False
+
+
+@router.get("/cycles/{cycle_id}/formulario", summary="Cuestionario del ciclo (definición del motor común)")
+def get_cycle_form(cycle_id: str, db: Session = Depends(get_db),
+                   cu: User = Depends(get_current_user)):
+    # Lectura como `GET /cycles/{id}/questions` (cualquiera de la empresa lo ve; editar exige evaluaciones.gestionar).
+    return APIResponse.ok(data=performance_service.formulario_del_ciclo(db, cu, cycle_id))
+
+
+@router.put("/cycles/{cycle_id}/formulario", summary="Guardar el cuestionario entero del ciclo (solo en borrador)")
+def put_cycle_form(cycle_id: str, payload: CuestionarioIn, db: Session = Depends(get_db),
+                   cu: User = Depends(requiere_capacidad("evaluaciones.gestionar"))):
+    return APIResponse.ok(data=performance_service.guardar_cuestionario(db, cu, cycle_id, payload.preguntas))
+
+
+@router.post("/cycles/{cycle_id}/formulario/traducir",
+             summary="Propuesta de traducción del cuestionario (no guarda)")
+def translate_cycle_form(cycle_id: str, payload: TraducirCuestionarioIn, db: Session = Depends(get_db),
+                         cu: User = Depends(requiere_capacidad("evaluaciones.gestionar"))):
+    return APIResponse.ok(data=performance_service.traducir_cuestionario(
+        db, cu, cycle_id, payload.preguntas, origen=payload.origen, destinos=payload.idiomas,
+        usar_servicio=payload.usar_servicio))
+
+
 @router.post("/cycles/{cycle_id}/questions/seed-default",
              summary="Sembrar preguntas por defecto en el ciclo")
 def seed_default_questions(cycle_id: str, db: Session = Depends(get_db),
@@ -204,14 +244,14 @@ def list_eligible_reviewers(cycle_id: str, reviewee_id: str, review_type: str,
     reason = None
     if not users:
         if review_type == "manager":
-            reason = "Esta persona no tiene manager configurado en el organigrama"
+            reason = texto("eval.revisor.sin_manager")
         elif review_type == "peer":
             if not reviewee.team and not reviewee.department:
-                reason = "Esta persona no tiene equipo ni departamento asignado"
+                reason = texto("eval.revisor.sin_equipo")
             else:
-                reason = "No hay otras personas en su equipo/departamento"
+                reason = texto("eval.revisor.sin_companeros")
         elif review_type == "upward":
-            reason = "Esta persona no tiene reportes directos"
+            reason = texto("eval.revisor.sin_reportes")
 
     return APIResponse.ok(data={
         "review_type": review_type,
@@ -239,13 +279,13 @@ def list_reviews(
     )
     reviews = [r for r in reviews if _can_view_review(cu, r, db)]
     response.headers["X-Total-Count"] = str(total)
-    return [_ser_review(r) for r in reviews]
+    return _ser_reviews(reviews)
 
 
 @router.get("/my-reviews", summary="Mis evaluaciones pendientes")
 def my_reviews(db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
     reviews = performance_service.list_my_pending_reviews(db, cu.id)
-    return APIListResponse.ok(items=[_ser_review(r) for r in reviews])
+    return APIListResponse.ok(items=_ser_reviews(reviews))
 
 
 @router.post("/cycles/{cycle_id}/reviews", summary="Crear evaluación", status_code=201)
@@ -303,7 +343,7 @@ def user_review_history(user_id: str, db: Session = Depends(get_db),
     if not _can_view_subject(cu, target):
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     reviews = performance_service.get_user_review_history(db, user_id)
-    return APIListResponse.ok(items=[_ser_review(r) for r in reviews])
+    return APIListResponse.ok(items=_ser_reviews(reviews))
 
 
 # ── 360° Campaigns ────────────────────────────────────────────────────────────
@@ -401,8 +441,10 @@ def campaign_dashboard_pdf(campaign_id: str, db: Session = Depends(get_db),
     idioma = idioma_de_salida(db, user_id=cu.id, org_id=getattr(cu, "organization_id", None))
     pdf_bytes = generate_campaign_pdf(dashboard, paleta=marca.paleta, idioma=idioma,
                                       generado_el=sello_de_hora(db, getattr(cu, "organization_id", None), idioma))
-    subject = (camp.subject.full_name if camp.subject else "subject").replace(" ", "_")
-    filename = f"360_{subject}_{camp.id[:8]}.pdf"
+    # Sin ids a la vista (30-11-2026): nombre de la persona evaluada y fecha, no el id de la campaña.
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    filename = nombre_de_fichero("360", camp.subject.full_name if camp.subject else None,
+                                 str(getattr(camp, "created_at", "") or "")[:10], extension="pdf")
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
@@ -417,7 +459,7 @@ def campaign_reviews(campaign_id: str, db: Session = Depends(get_db),
     camp = performance_service.get_campaign(db, campaign_id)
     if not camp:
         raise error_http(404, "no_encontrado", detail="Campaña no encontrada", que="campana")
-    return APIListResponse.ok(items=[_ser_review(r) for r in (camp.reviews or [])])
+    return APIListResponse.ok(items=_ser_reviews(performance_service.reviews_de_campana(db, camp.id)))
 
 
 @router.get("/users/{user_id}/360-history",

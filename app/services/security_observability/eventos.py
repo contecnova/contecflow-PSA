@@ -240,7 +240,7 @@ class SecurityEventService:
             category=EventCategory.SESSION,
             severity=EventSeverity.INFO,
             user_id=user_id, session_id=session_id,
-            detail=f"Session {session_id[:8]}… revoked: {reason}",
+            detail=f"Session revoked: {reason}",
             raw_event={"reason": reason},
         )
 
@@ -337,7 +337,7 @@ class SecurityEventService:
                                  EventSeverity.HIGH, ev.ip_address, ev.country, ev.asn,
                                  {"detail": "Login via Tor exit node"})
             self._upsert_detection(
-                title      = f"Tor login for user {ev.user_id}",
+                title      = f"Tor login for user {self._quien(ev.user_id)}",
                 category   = EventCategory.AUTH_ANOMALY,
                 severity   = EventSeverity.HIGH,
                 kill_chain = KillChainStage.DELIVERY,
@@ -366,7 +366,7 @@ class SecurityEventService:
                                      EventSeverity.MEDIUM, ev.ip_address, ev.country, ev.asn,
                                      {"new_country": ev.country, "seen": list(seen_countries)[:5]})
                 self._upsert_detection(
-                    title      = f"New country login: {ev.country} for user {ev.user_id}",
+                    title      = f"New country login: {ev.country} for user {self._quien(ev.user_id)}",
                     category   = EventCategory.AUTH_ANOMALY,
                     severity   = EventSeverity.MEDIUM,
                     kill_chain = KillChainStage.DELIVERY,
@@ -396,7 +396,7 @@ class SecurityEventService:
 
         if fail_count >= umbral_soc(self.db, self.org_id, "SOC_MFA_FALLOS"):
             self._upsert_detection(
-                title      = f"MFA spray attempt on user {ev.user_id}",
+                title      = f"MFA spray attempt on user {self._quien(ev.user_id)}",
                 category   = EventCategory.AUTH_ANOMALY,
                 severity   = EventSeverity.HIGH,
                 kill_chain = KillChainStage.EXPLOITATION,
@@ -425,7 +425,7 @@ class SecurityEventService:
 
         if deny_count >= 5:
             self._upsert_detection(
-                title      = f"Privilege escalation probing by user {ev.user_id}",
+                title      = f"Privilege escalation probing by user {self._quien(ev.user_id)}",
                 category   = EventCategory.AUTHZ,
                 severity   = EventSeverity.HIGH,
                 kill_chain = KillChainStage.EXPLOITATION,
@@ -461,6 +461,11 @@ class SecurityEventService:
             )
 
     # ── Detection upsert ──────────────────────────────────────────────────────
+
+    def _quien(self, user_id) -> str:
+        """Sin ids a la vista (30-11-2026): la persona por su nombre (o correo) en el título de la detección."""
+        from app.services.etiquetas_legibles import etiqueta_persona
+        return etiqueta_persona(self.db, self.org_id, user_id) or "?"
 
     def _upsert_detection(
         self,

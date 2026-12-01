@@ -93,13 +93,14 @@ def _office_thumbnail(data: bytes, ext: str) -> bytes | None:
 def generate_for_attachment(attachment_id: str) -> None:
     """Background entrypoint."""
     from app.db.session import SessionLocal
-    from app.models.collaboration import CollaborationAttachment
+    from app.services.collaboration.adjuntos import uno as _adjunto_del_chat
 
     db = SessionLocal()
     from app.db.contexto_de_tenant import declarar_sistema as _declarar_sistema
     _declarar_sistema(db, "colaboración: miniatura de un adjunto por id")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
     try:
-        att = db.query(CollaborationAttachment).filter(CollaborationAttachment.id == attachment_id).first()
+        # D-27: el adjunto es un documento del gestor del módulo `chat`; la miniatura, su metadato `vista_previa`.
+        att = _adjunto_del_chat(db, attachment_id)
         if not att:
             return
         if att.is_quarantined:

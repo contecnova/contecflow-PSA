@@ -263,6 +263,12 @@ def _hechos_sprint(db: Session, usuario, id_: str) -> dict:
             "hechos": [x for x in hechos if x]}
 
 
+def _ref_incidente(i) -> str:
+    """Sin ids a la vista (30-11-2026): el incidente de seguridad no tiene código; se cita por su fecha."""
+    cuando = i.detected_at or getattr(i, "created_at", None) or i.resolved_at
+    return f"SEC · {cuando:%Y-%m-%d}" if cuando else "SEC"
+
+
 def _hechos_incidente_seguridad(db: Session, usuario, id_: str) -> dict:
     from app.models.security_observability import SecurityIncident
     if _rol(usuario) != "admin":
@@ -280,7 +286,7 @@ def _hechos_incidente_seguridad(db: Session, usuario, id_: str) -> dict:
         _h("leccion.hecho.remedio", i.remediation_note),
         _h("leccion.hecho.lecciones_anotadas", i.lessons_learned),
     ]
-    return {"ref": f"SEC-{i.id[:8]}", "titulo": i.title, "texto": f"{i.title}. {i.root_cause or ''} {i.lessons_learned or ''}",
+    return {"ref": _ref_incidente(i), "titulo": i.title, "texto": f"{i.title}. {i.root_cause or ''} {i.lessons_learned or ''}",
             "ambito": {}, "hechos": [x for x in hechos if x]}
 
 
@@ -668,7 +674,7 @@ def pendientes(db: Session, usuario) -> list[dict]:
         for i in db.query(SecurityIncident).filter(SecurityIncident.org_id == usuario.organization_id,
                                                    SecurityIncident.resolved_at.isnot(None)).all():
             if (i.lessons_learned or i.root_cause) and _aware(i.resolved_at) >= desde:
-                poner("security_incident", i.id, f"SEC-{i.id[:8]}", i.title, i.resolved_at)
+                poner("security_incident", i.id, _ref_incidente(i), i.title, i.resolved_at)
     salida.sort(key=lambda x: x["cerrado"] or "", reverse=True)
     return salida
 

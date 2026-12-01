@@ -13,6 +13,7 @@ from app.services.contract_service import horas_usadas as _horas_usadas, seriali
 from app.schemas.contracts import ContractIn, ContractUpdate, WorkOrderIn
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -108,7 +109,7 @@ def delete_contract(
         contract_service.delete_contract(db, c)
     except ValueError as e:
         raise desde_valor(400, e)
-    return APIResponse.ok(data={"ok": True, "message": "Contrato eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.contrato_eliminado")})
 
 
 @router.post("/{contract_id}/work-orders", summary="Crear orden de trabajo")

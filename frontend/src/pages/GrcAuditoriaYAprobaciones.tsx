@@ -12,6 +12,7 @@ import { fmtDateTime } from '../utils/helpers'
 import { alpha } from '../constants/theme'
 import { SEV_COLOR } from './GrcComun'
 import { type Workflow } from './GrcSod'
+import { etiquetaDeTipo } from '../lib/legible'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // 4. AUDIT LOG GRC
@@ -60,7 +61,7 @@ export function AuditLogTab() {
                   <div className="u-row-center-8">
                     <span className="grc-label-3" aria-hidden>{ACTION_ICONS[e.action_type || ''] || <ClipboardList size={14} />}</span>
                     <span className="u-text1-sm-600">{t(`grc.evento_${e.action_type}`)}</span>
-                    {e.resource_type && <span className="grc-card-10">{e.resource_type}</span>}
+                    {e.resource_type && <span className="grc-card-10">{etiquetaDeTipo(traducir, e.resource_type)}</span>}
                     <span className="grc-label-8 grc-page-e12" style={{ '--grc-page-color': sc, '--grc-page-background': alpha(sc, '15') } as CSSProperties}>{t(`grc.severidad_${e.severity}`)}</span>
                   </div>
                   <span className="grc-label-9">{fmtDateTime(e.timestamp)}</span>

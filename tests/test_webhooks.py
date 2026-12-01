@@ -189,7 +189,6 @@ class TestWebhookSigningUnit:
             url="https://example.com/hook",
             events=json.dumps(["task.created"]),
             is_active=False,
-            secret="test-secret",
         )
         db.add(hook)
         db.commit()
@@ -207,7 +206,6 @@ class TestWebhookSigningUnit:
             url="https://example.com/scoped",
             events=json.dumps(["invoice.approved"]),
             is_active=True,
-            secret="test-secret",
         )
         db.add(hook)
         db.commit()
@@ -226,7 +224,6 @@ class TestWebhookSigningUnit:
             url="https://example.com/proj",
             events=json.dumps(["task.created"]),
             is_active=True,
-            secret="test-secret",
             project_id="proj-a",
         )
         db.add(hook)

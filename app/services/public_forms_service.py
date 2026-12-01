@@ -1,4 +1,14 @@
-"""Service layer for public intake forms."""
+"""Service layer for public intake forms.
+
+Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): los campos adicionales de un formulario público
+viven en el motor de formularios común. La definición es una plantilla del motor (mismo id que el
+formulario, `uso = publico`, una versión congelada por cada cambio) y lo que manda cada persona son
+las respuestas del envío (`frm_envios`, mismo id que el envío). El servidor valida lo enviado con la
+evaluación común (`evaluar`: obligatorias, tipos, visibilidad) antes de crear el ticket o la tarea.
+Las columnas `public_forms.fields_config` y `public_form_submissions.extra_fields` se retiraron en la
+migración 242 tras copiarlas y comprobarlas fila a fila. Asunto, descripción, prioridad y categoría
+siguen siendo columnas del envío: son el ticket o la tarea que se crea.
+"""
 import json
 import logging
 import secrets
@@ -29,6 +39,59 @@ def map_priority(p: str) -> TicketPriority:
 
 # ── Form CRUD ──────────────────────────────────────────────────────────────────
 
+ORIGEN_FRM = "envio_publico"
+
+
+def _plantilla(db: Session, form: PublicForm, crear: bool = False, usuario_id: Optional[str] = None):
+    from app.models.formularios import FrmPlantilla
+    from app.services.formularios import modulos
+    p = db.get(FrmPlantilla, form.id)
+    if p is None and crear:
+        p = modulos.plantilla_de_modulo(db, form.organization_id, uso="publico", plantilla_id=form.id,
+                                        nombres={"es": form.name}, usuario_id=usuario_id)
+    return p
+
+
+def version_y_definicion(db: Session, form: PublicForm):
+    """(versión vigente, definición) de los campos adicionales del formulario (vacía si no tiene)."""
+    from app.services.formularios import modulos
+    p = _plantilla(db, form)
+    if p is None:
+        return None, {"secciones": []}
+    v = modulos.vigente(db, p)
+    return v, modulos.definicion(db, v)
+
+
+def guardar_campos(db: Session, form: PublicForm, campos: list, usuario_id: Optional[str] = None) -> None:
+    """Los campos adicionales (forma de siempre `[{id, label, type, required, options}]` o la del motor)."""
+    from app.services.formato_regional import idioma
+    from app.services.formularios import adaptadores, modulos
+    if not campos and _plantilla(db, form) is None:
+        return
+    p = _plantilla(db, form, crear=True, usuario_id=usuario_id)
+    if isinstance(campos, dict) and "secciones" in campos:
+        definicion = campos
+    else:
+        definicion = adaptadores.campos_definicion(campos or [], "publico", idioma(db, org_id=form.organization_id))
+    modulos.definir(db, p, definicion, usuario_id=usuario_id)
+
+
+def campos_de(db: Session, form: PublicForm) -> list:
+    from app.services.formularios import adaptadores
+    _, definicion = version_y_definicion(db, form)
+    return adaptadores.campos_desde_motor(definicion)
+
+
+def extra_fields_de(db: Session, subs) -> dict:
+    """{id del envío: extra_fields (forma de siempre)} de varios envíos en una consulta."""
+    from app.services.formularios import adaptadores, modulos
+    envios = modulos.envios(db, ORIGEN_FRM, [s.id for s in subs or []])
+    # Cierre de F7 (01-12-2026): las definiciones de todas las versiones en bloque (antes, una por envío).
+    defs = modulos.definiciones(db, [e.version_id for e in envios.values() if e.version_id])
+    return {i: adaptadores.campos_desde_respuestas(defs.get(e.version_id) or {"secciones": []}, e.respuestas)
+            for i, e in envios.items()}
+
+
 def list_forms(db: Session, user_id: str) -> list[PublicForm]:
     return db.query(PublicForm).filter(
         PublicForm.created_by == user_id,
@@ -50,6 +113,7 @@ def create_form(
     success_message: Optional[str],
     notify_emails: list[str],
     created_by: str,
+    fields: Optional[list] = None,
 ) -> PublicForm:
     form = PublicForm(
         id=str(uuid.uuid4()),
@@ -67,6 +131,9 @@ def create_form(
         created_by=created_by,
     )
     db.add(form)
+    db.flush()
+    if fields:
+        guardar_campos(db, form, fields, created_by)
     db.commit()
     db.refresh(form)
     return form
@@ -79,7 +146,9 @@ def get_form_by_id(db: Session, form_id: str) -> Optional[PublicForm]:
     ).first()
 
 
-def update_form(db: Session, form: PublicForm, updates: dict) -> PublicForm:
+def update_form(db: Session, form: PublicForm, updates: dict, usuario_id: Optional[str] = None) -> PublicForm:
+    if "fields" in updates:
+        guardar_campos(db, form, updates.pop("fields") or [], usuario_id)
     for field, value in updates.items():
         if field == "notify_emails":
             setattr(form, field, json.dumps(value))
@@ -178,8 +247,18 @@ def submit_form(
     """
     from app.services.service_desk.ticket_events import como_organizacion
 
+    from app.core.codigos_de_error import error as _error
+    from app.services.formularios import adaptadores, modulos
+
     created_entity_id = None
     created_entity_type = None
+    # F7: los campos adicionales se validan con la evaluación común antes de crear nada.
+    version, definicion = version_y_definicion(db, form)
+    respuestas = adaptadores.campos_respuestas(definicion, extra_fields or {})
+    if adaptadores.preguntas_de(definicion):
+        resultado = adaptadores.resumen(modulos.evaluar_envio(definicion, respuestas))
+        if not resultado["completa"]:
+            raise _error(422, "frm_respuestas_incompletas", faltan=", ".join(sorted(resultado["errores_por_pregunta"])))
     with como_organizacion(db, form.organization_id):
         sp = db.begin_nested()
         try:
@@ -232,13 +311,16 @@ def submit_form(
             description=description,
             priority=priority,
             category=category,
-            extra_fields=json.dumps(extra_fields),
             created_entity_id=created_entity_id,
             created_entity_type=created_entity_type,
             ip_address=ip_address,
             organization_id=form.organization_id,
         )
         db.add(sub)
+        db.flush()
+        if respuestas or version is not None:
+            modulos.guardar_envio(db, form.organization_id, uso="publico", origen_tipo=ORIGEN_FRM, origen_id=sub.id,
+                                  version=version, respuestas=respuestas, estado="enviado", definicion_=definicion)
         form.submission_count = (form.submission_count or 0) + 1
         db.commit()
 
@@ -265,6 +347,8 @@ def avisar_por_correo(form_nombre: str, destinatarios: list, asunto: str, descri
 
 def serialize_form(form) -> dict:
     import json as _json
+    from sqlalchemy.orm import object_session
+    db = object_session(form)
     return {
         "id": form.id,
         "name": form.name,
@@ -282,4 +366,7 @@ def serialize_form(form) -> dict:
         "created_by": form.created_by,
         "created_at": form.created_at.isoformat() if form.created_at else None,
         "public_url": f"/intake/{form.token}",
+        # F7: los campos adicionales (forma de siempre) y su definición en el motor común.
+        "fields": campos_de(db, form) if db is not None else [],
+        "formulario": version_y_definicion(db, form)[1] if db is not None else {"secciones": []},
     }

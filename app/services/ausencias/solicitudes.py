@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
+from app.services.textos_de_salida import texto as _texto
 from app.models.ausencias import EventoDeAusencia
 from app.models.resources import Absence, AbsenceStatus
 from app.services.ausencias import catalogo, cupos, reglas, saldos
@@ -58,11 +59,19 @@ def evento(db: Session, a: Absence, tipo: str, actor_id: Optional[str] = None, *
                             actor_id=actor_id, datos=json.dumps(datos, ensure_ascii=False, default=str) if datos else None))
 
 
-def avisar(db: Session, user_ids, titulo: str, cuerpo: str, a: Absence) -> None:
+def avisar(db: Session, user_ids, titulo: str, cuerpo, a: Absence, **datos) -> None:
+    """Aviso a cada persona EN SU IDIOMA (30-11-2026: antes castellano fijo).
+
+    `titulo` es una clave de `textos_de_salida` (con `datos`); `cuerpo` es texto ya hecho
+    (datos de la ficha) o `(clave, datos)` para traducirlo también por destinatario.
+    """
     from app.services.notifications import notify_user
+    from app.services.textos_de_salida import texto_para
     for uid in sorted({u for u in user_ids if u}):
         try:
-            notify_user(db, uid, "system", titulo[:255], cuerpo[:1000], resource="absence", resource_id=a.id,
+            t = texto_para(db, titulo, user_id=uid, **datos)
+            c = texto_para(db, cuerpo[0], user_id=uid, **cuerpo[1]) if isinstance(cuerpo, tuple) else cuerpo
+            notify_user(db, uid, "system", t[:255], (c or "")[:1000], resource="absence", resource_id=a.id,
                         action_url="/absences")
         except Exception:
             logger.warning("no se pudo avisar de la ausencia %s a %s", a.id, uid, exc_info=True)
@@ -356,8 +365,9 @@ def solicitar(db: Session, usuario, datos: dict) -> Absence:
     _exigencias(db, a, tipo, ctx, m)
     _solapada(db, a)
     if ev["decision"] == "block":
+        from app.services.textos_de_salida import texto
         raise ErrorDeDominio(422, {"message": "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"])
-                                   or "Lo impide una política", "bloqueos": ev["resultado"]["bloqueos"]})
+                                   or texto("pol.lo_impide"), "bloqueos": ev["resultado"]["bloqueos"]})
     _guardar_medidas(a, m)
     db.add(a)
     db.flush()
@@ -385,8 +395,8 @@ def _tras_pedir(db: Session, a: Absence, ev: dict, actor) -> None:
         a.status = AbsenceStatus.waitlisted
         posicion = cupos.posicion(db, a.id)
         evento(db, a, "en_espera", None, momento="solicitud", posicion=posicion, llenos=r.get("llenos"))
-        avisar(db, [a.user_id], "Ausencia en lista de espera",
-               f"{_resumen(a, a.absence_type)}: no queda plaza; vas la {posicion or '—'}ª en la lista", a)
+        avisar(db, [a.user_id], "aus.aviso.en_espera",
+               ("aus.aviso.en_espera_cuerpo", {"resumen": _resumen(a, a.absence_type), "posicion": posicion or "—"}), a)
         db.commit()
         return
     if r["resultado"] == "ocupa":
@@ -415,7 +425,7 @@ def _abrir_flujo(db: Session, a: Absence, ev: dict) -> None:
         from app.services.approval_engine._base import responsable_de_nivel
         jefe = responsable_de_nivel(db, a.user_id, 1)
         evento(db, a, "en_revision", None, sin_flujo=True)
-        avisar(db, [jefe], "Ausencia por revisar", _resumen(a, tipo), a)
+        avisar(db, [jefe], "aus.aviso.por_revisar", _resumen(a, tipo), a)
         db.commit()
     else:
         evento(db, a, "en_aprobacion", None, solicitud=estado)
@@ -448,8 +458,9 @@ def aplicar_decision(db: Session, a: Absence, aprobado: bool, actor, nota: Optio
                 a.status = AbsenceStatus.waitlisted
                 posicion = cupos.posicion(db, a.id)
                 evento(db, a, "en_espera", actor_id, momento="aprobacion", posicion=posicion, llenos=r.get("llenos"))
-                avisar(db, [a.user_id], "Ausencia aprobada en lista de espera",
-                       f"{_resumen(a, a.absence_type)}: aprobada, pero el cupo está lleno; vas la {posicion or '—'}ª", a)
+                avisar(db, [a.user_id], "aus.aviso.aprobada_en_espera",
+                       ("aus.aviso.aprobada_en_espera_cuerpo",
+                        {"resumen": _resumen(a, a.absence_type), "posicion": posicion or "—"}), a)
                 db.commit()
                 return a
         a.status = AbsenceStatus.approved
@@ -457,7 +468,7 @@ def aplicar_decision(db: Session, a: Absence, aprobado: bool, actor, nota: Optio
         fuentes.cerrar(db, "leave", a.id, "approved", nota or "Aprobada")
         evento(db, a, "aprobada", actor_id, nota=nota)
         if actor_id is None or actor_id != a.user_id:
-            avisar(db, [a.user_id], "Ausencia aprobada", _resumen(a, a.absence_type), a)
+            avisar(db, [a.user_id], "aus.aviso.aprobada", _resumen(a, a.absence_type), a)
         db.commit()
         return a
     return _rechazar(db, a, actor_id, nota)
@@ -469,7 +480,7 @@ def _rechazar(db: Session, a: Absence, actor_id: Optional[str], nota: Optional[s
     a.approved_by, a.approved_at, a.rejection_reason = actor_id, _ahora(), (nota or None) and nota[:255]
     fuentes.cerrar(db, "leave", a.id, "rejected", nota or "Rechazada")
     evento(db, a, "rechazada", actor_id, motivo=nota)
-    avisar(db, [a.user_id], "Ausencia rechazada", f"{_resumen(a, a.absence_type)}{' — ' + nota if nota else ''}", a)
+    avisar(db, [a.user_id], "aus.aviso.rechazada", f"{_resumen(a, a.absence_type)}{' — ' + nota if nota else ''}", a)
     db.commit()
     libres = cupos.liberar(db, a.id)
     promover(db, libres)
@@ -531,7 +542,7 @@ def editar(db: Session, usuario, a: Absence, datos: dict) -> Absence:
     _solapada(db, a)
     if ev["decision"] == "block":
         db.rollback()
-        _motivo = "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"]) or "Lo impide una política"
+        _motivo = "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"]) or _texto("pol.lo_impide")
         raise error_con_codigo(422, "bloqueado_por_politica", detail=_motivo, motivo=_motivo)
     _guardar_medidas(a, m)
     a.status = AbsenceStatus.pending
@@ -597,7 +608,7 @@ def ampliar(db: Session, usuario, a: Absence, nuevo_fin: date, nota: Optional[st
     if tramo in db:
         db.expunge(tramo)
     if ev["decision"] == "block":
-        _motivo = "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"]) or "Lo impide una política"
+        _motivo = "; ".join(b.get("mensaje") or "" for b in ev["resultado"]["bloqueos"]) or _texto("pol.lo_impide")
         raise error_con_codigo(422, "bloqueado_por_politica", detail=_motivo, motivo=_motivo)
     otra = db.query(Absence).filter(Absence.user_id == a.user_id, Absence.id != a.id, Absence.is_active.is_(True),
                                     Absence.status.in_([AbsenceStatus.pending, AbsenceStatus.approved,
@@ -621,7 +632,7 @@ def ampliar(db: Session, usuario, a: Absence, nuevo_fin: date, nota: Optional[st
     politicas.registrar_evaluacion(db, DOMINIO, a.id, ev, momento="ampliacion", usuario_id=usuario.id,
                                    organization_id=a.organization_id)
     documentos.crear_requisitos(db, a, a.absence_type, ev)
-    avisar(db, [a.user_id], "Ausencia ampliada", _resumen(a, a.absence_type), a)
+    avisar(db, [a.user_id], "aus.aviso.ampliada", _resumen(a, a.absence_type), a)
     if espera:
         a.status = AbsenceStatus.waitlisted
         evento(db, a, "en_espera", None, momento="solicitud", posicion=cupos.posicion(db, a.id), ampliacion=True)
@@ -650,10 +661,11 @@ def _rechazar_ampliacion(db: Session, a: Absence, actor_id: Optional[str], nota:
     anterior = date.fromisoformat(str(d["desde"])[:10])
     a.end_date, a.status = anterior, AbsenceStatus.approved
     _guardar_medidas(a, medidas_finales(evaluar(db, a)))
-    fuentes.cerrar(db, "leave", a.id, "rejected", nota or "Ampliación rechazada")
+    from app.services.textos_de_salida import texto_para
+    fuentes.cerrar(db, "leave", a.id, "rejected", nota or texto_para(db, "aus.aviso.ampliacion_rechazada", org_id=a.organization_id))
     evento(db, a, "ampliacion_rechazada", actor_id, motivo=nota, vuelve_a=anterior)
     texto = _resumen(a, a.absence_type) + (f" — {nota}" if nota else "")
-    avisar(db, [a.user_id], "Ampliación rechazada", texto, a)
+    avisar(db, [a.user_id], "aus.aviso.ampliacion_rechazada", texto, a)
     libres = set()
     with cupos.seccion(db):
         filas = db.query(ReservaDeCupo, HuecoDeCupo).join(HuecoDeCupo, HuecoDeCupo.id == ReservaDeCupo.hueco_id) \
@@ -691,23 +703,25 @@ def promover(db: Session, hueco_ids: Optional[set] = None, actor=None) -> list[s
 
 def _tras_promover(db: Session, a: Absence, actor) -> None:
     from app.services.politicas import ejecutar_avisos
+    from app.services.textos_de_salida import texto_para
     ultimo = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id, EventoDeAusencia.tipo == "en_espera") \
         .order_by(EventoDeAusencia.created_at.desc()).first()
     momento = (json.loads(ultimo.datos or "{}") if ultimo else {}).get("momento") or "solicitud"
     ev = evaluar(db, a)
     evento(db, a, "promovida", getattr(actor, "id", None), momento=momento)
     avisos = [{"destinatarios": c.get("avisar_al_promover") or [{"tipo": "solicitante"}],
-               "canales": c.get("canales") or ["app"], "mensaje": "Ha quedado una plaza libre y es tuya",
-               "politica": "Cupo"} for c in _cupos_en(ev, momento)]
+               "canales": c.get("canales") or ["app"],
+               "mensaje": texto_para(db, "aus.aviso.plaza_libre", user_id=a.user_id),
+               "politica": texto_para(db, "aus.aviso.cupo", user_id=a.user_id)} for c in _cupos_en(ev, momento)]
     if avisos:
         ejecutar_avisos(db, {"avisar": avisos}, a.user_id, "absence", a.id, _resumen(a, a.absence_type),
                         a.organization_id)
     else:
-        avisar(db, [a.user_id], "Tienes plaza", _resumen(a, a.absence_type), a)
+        avisar(db, [a.user_id], "aus.aviso.tienes_plaza", _resumen(a, a.absence_type), a)
     if momento == "aprobacion":
         a.status = AbsenceStatus.approved
         a.approved_at = _ahora()
-        evento(db, a, "aprobada", None, nota="Plaza libre tras la aprobación")
+        evento(db, a, "aprobada", None, nota=texto_para(db, "aus.aviso.plaza_tras_aprobacion", org_id=a.organization_id))
         db.commit()
         return
     a.status = AbsenceStatus.pending

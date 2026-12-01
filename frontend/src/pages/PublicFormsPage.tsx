@@ -7,6 +7,9 @@
  * (antes emojis); estado con StatusBadge; campos del kit (antes grises
  * propios); fecha con el formateador de la app y prioridad traducida (antes el
  * código crudo).
+ *
+ * Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): los campos adicionales del formulario se diseñan con el
+ * constructor común (`EditorDeLista` + `EditorDePregunta`) y se guardan en el motor de formularios común.
  */
 import { useState, useId } from 'react'
 import type { ChangeEvent } from 'react'
@@ -19,12 +22,19 @@ import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { FileText, Plus, Link2, Code2, Inbox, Pencil, Trash2, Ticket, CheckSquare, Check } from 'lucide-react'
+import { FileText, Plus, Link2, Code2, Inbox, Pencil, Trash2, Ticket, CheckSquare, Check, Languages } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useAppT } from '../i18n/AppLangContext'
 import './PublicFormsPage.css'
+import EditorDeLista from '../components/formularios/EditorDeLista'
+import TraducirModulo from '../components/formularios/TraducirModulo'
+import type { Definicion, PreguntaDef } from '../lib/formularios/evaluar'
+import { preguntasDe } from '../lib/formularios/modulos'
+
+/** Tipos de pregunta de un campo adicional de un formulario público. */
+const TIPOS_DE_CAMPO = ['texto_corto', 'texto_largo', 'opcion_unica', 'opcion_multiple', 'numero', 'fecha', 'si_no_na']
 
 type PublicForm = FormularioPublico
 
@@ -38,6 +48,8 @@ interface PublicFormPayload {
   default_priority: string
   default_category: string
   success_message: string
+  /** F7: la definición de los campos adicionales (motor común). */
+  formulario?: { secciones: { clave: string; titulos: Record<string, string>; preguntas: PreguntaDef[] }[] }
 }
 
 
@@ -58,6 +70,15 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
     default_category: form?.default_category || '',
     success_message: form?.success_message || '',
   })
+
+  const [preguntas, setPreguntas] = useState<PreguntaDef[]>(
+    () => (form?.formulario?.secciones ?? []).flatMap(s => s.preguntas ?? []))
+  const [preguntasTocadas, setPreguntasTocadas] = useState(false)
+  // Cierre de F7 (docs/AUDITORIAS.md §16.8): proponer las traducciones de los campos con el traductor del motor.
+  const [traduciendo, setTraduciendo] = useState(false)
+  const conCampos = (datos: PublicFormPayload): PublicFormPayload => (preguntasTocadas
+    ? { ...datos, formulario: { secciones: [{ clave: 'campos', titulos: { es: t('public_forms.extra_fields_label') }, preguntas }] } }
+    : datos)
 
   const set = (k: keyof PublicFormPayload) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setF(p => ({ ...p, [k]: e.target.value }))
@@ -123,10 +144,23 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
         <div className="ui-field">
           <Textarea label={t('public_forms.success_message_label')} id={`${idCampo}-6`} value={f.success_message} onChange={set('success_message')} rows={2} placeholder={t('public_forms.success_message_placeholder')} />{msgB('success_message')}
         </div>
+        <div className="u-stack-8">
+          <h4 className="pubf-subtitulo">{t('public_forms.extra_fields_label')}</h4>
+          <p className="u-text3">{t('public_forms.extra_fields_hint')}</p>
+          <div><Button size="sm" variant="secondary" icon={<Languages />} disabled={preguntas.length === 0}
+            onClick={() => setTraduciendo(true)}>{t('frm.traducir')}</Button></div>
+          <EditorDeLista preguntas={preguntas} tipos={TIPOS_DE_CAMPO} conLogica etiqueta={t('public_forms.extra_fields_label')}
+            onChange={p => { setPreguntas(p); setPreguntasTocadas(true) }} />
+          {traduciendo && (
+            <TraducirModulo onClose={() => setTraduciendo(false)}
+              onDefinicion={(d: Definicion) => { setPreguntas(preguntasDe(d).map(p => ({ ...p }))); setPreguntasTocadas(true) }}
+              alTraducir={o => formsApi.traducir({ formulario: { secciones: [{ clave: 'campos', titulos: {}, preguntas }] },
+                idiomas: o.idiomas, usar_servicio: o.usar_servicio }).then(r => r.data)} />)}
+        </div>
         <Checkbox className="u-row-center-8-pointer" checked={!!f.is_active} onChange={setCheck('is_active')} label={t('public_forms.active_form_label')} />
         <div className="pubf-row">
           <Button variant="secondary" onClick={onClose}>{t('public_forms.cancel')}</Button>
-          <Button icon={isEdit ? <Check /> : <Plus />} onClick={() => mutate(f)} disabled={!f.name || (f.form_type === 'task' && !f.target_project_id)} loading={isPending}>
+          <Button icon={isEdit ? <Check /> : <Plus />} onClick={() => mutate(conCampos(f))} disabled={!f.name || (f.form_type === 'task' && !f.target_project_id)} loading={isPending}>
             {isEdit ? t('public_forms.save_changes') : t('public_forms.create_form')}
           </Button>
         </div>
@@ -168,7 +202,7 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
               { key: 'submitter_name', label: t('public_forms.col_sender'), render: (_v, s) => s.submitter_name || s.submitter_email || '—' },
               { key: 'subject', label: t('public_forms.col_subject'), render: (_v, s) => <span className="pubf-box-2">{s.subject}</span> },
               { key: 'priority', label: t('public_forms.col_priority'), render: (_v, s) => <span className="u-text2">{s.priority ? (['low', 'medium', 'high', 'critical'].includes(s.priority) ? t(`public_forms.priority_${s.priority}`) : s.priority) : '—'}</span> },
-              { key: 'created_entity_id', label: t('public_forms.col_ticket'), render: (_v, s) => <span className="pubf-text-accent-sm">{s.created_entity_id ? `#${String(s.created_entity_id).slice(0, 8)}` : '—'}</span> },
+              { key: 'created_entity_label', label: t('public_forms.col_ticket'), render: (_v, s) => <span className="pubf-text-accent-sm">{s.created_entity_label || (s.created_entity_id ? t('legible.elemento_no_disponible') : '—')}</span> },
             ]}
           />
           <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={SMALL_PAGE_SIZE} />

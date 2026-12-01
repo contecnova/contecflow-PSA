@@ -94,8 +94,8 @@ PROCESS_CATALOGUE: list[dict] = [
      "steps": ["Borrador", "Enviado", "Revisión CAB (votación; el solicitante no vota)", "Aprobado (quórum, dirección fuera del CAB o estándar de bajo riesgo)", "Programado (ventana libre del calendario)", "En ejecución", "Implementado", "Revisión posterior (PIR)", "Cerrado (éxito o fallo) o cancelado"]},
     {"key": "cab_review", "category": "servicedesk", "icon": "🧑‍⚖️",
      "name": "Comité CAB",
-     "description": "Reunión de revisión y aprobación del CAB.",
-     "steps": ["Cambios pendientes", "Convocar CAB", "Debate", "Votación", "Decisión registrada"]},
+     "description": "Revisión y aprobación de un cambio por el comité: de proyecto o ITIL, con las mismas reglas de quórum, votos en una sola tabla y quien pidió el cambio sin voto (segregación de funciones registrada).",
+     "steps": ["Cambios pendientes", "Convocar CAB (sin quien pidió el cambio)", "Debate", "Votación (quórum común; quien pidió no vota)", "Decisión registrada"]},
     {"key": "change_impact_analysis", "category": "servicedesk", "icon": "📊",
      "name": "Análisis de Impacto",
      "description": "Evaluación de impacto en CMDB y servicios.",
@@ -312,7 +312,7 @@ PROCESS_CATALOGUE: list[dict] = [
     {"key": "product_release", "category": "admin", "icon": "🏷️",
      "name": "Versión del producto: revisión independiente → SBOM → firma → despliegue",
      "description": "Paso a producción de contecflow por versión: otra persona revisa todos los commits, se generan el SBOM y el análisis de dependencias, se firma la etiqueta con su manifiesto y se despliega la etiqueta (sin hooks ni CI).",
-     "steps": ["Cambios en main con prueba general", "Estado de la versión", "Revisión independiente (otra persona)", "SBOM y análisis de dependencias", "Manifiesto y etiqueta firmada", "Despliegue de la etiqueta", "Evidencias en Certificaciones"]},
+     "steps": ["Cambios en main con prueba general", "Estado de la versión", "Revisión independiente (otra persona)", "SBOM y análisis de dependencias", "Manifiesto y etiqueta firmada (obligatoria en producción)", "Despliegue de la etiqueta", "Evidencias en Certificaciones"]},
     # 29-11-2026 (migración 217, docs/seguridad/multitenant.md §6.2): el bot de Teams ya no
     # identifica por nombre visible; solo por el vínculo de la persona.
     {"key": "bot_identity_link", "category": "admin", "icon": "🔗",
@@ -347,21 +347,36 @@ PROCESS_CATALOGUE: list[dict] = [
     # Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10.5): ciclo de una plantilla de formulario.
     {"key": "audit_template_publication", "category": "admin", "icon": "📝",
      "name": "Publicación de una plantilla de formulario",
-     "description": "Una plantilla de formulario (auditorías y, más adelante, el resto de formularios) pasa de borrador a publicada: se diseña en el constructor, se traduce, se valida entera y la publica una persona (otra distinta si la empresa separa diseño y publicación). La versión publicada queda congelada con su huella y es la que usan las auditorías nuevas; para cambiarla se abre una versión nueva y se compara con la anterior, que se conserva.",
+     "description": "Una plantilla de formulario (auditorías y los cuestionarios de PIR, ciclos de evaluación, actas de ALM, formularios públicos y Service Desk, cada uno con las reglas de su módulo) pasa de borrador a publicada: se diseña en el constructor común, se traduce con el traductor del motor, se valida entera y la publica una persona (otra distinta si la empresa separa diseño y publicación). La versión publicada queda congelada con su huella y es la que usan las auditorías nuevas; para cambiarla se abre una versión nueva y se compara con la anterior, que se conserva.",
      "steps": ["Borrador (nuevo, duplicado, importado o generado desde una norma)", "Constructor: secciones, preguntas, lógica, pesos y evidencias", "Traducción de los textos a los idiomas de la versión (la revisa una persona)", "Validación completa (tipos, lógica sin ciclos, pesos, textos)", "Publicación (otra persona si la empresa separa diseño y publicación)", "Versión congelada con huella SHA-256 y vigente", "Cambios en una versión nueva, con diferencias; la anterior se conserva"]},
     # Auditorías F3 (30-11-2026, docs/AUDITORIAS.md §12): planificación, LPA y escalado.
     {"key": "audit_program", "category": "admin", "icon": "🗓️",
      "name": "Programa anual de auditorías y planes recurrentes",
      "description": "Programa anual de auditorías (ISO 19011) con sus planes recurrentes: se propone con objetivos, riesgos y alcance, lo aprueba la dirección y sus planes (tipo, ámbitos del árbol sede › planta › área › línea › puesto, recurrencia, ventana, auditores y estrategia de asignación) generan solas las auditorías por el planificador común, sin duplicar aunque corran dos procesos; la asignación rota, salta ausencias y respeta la independencia del tipo; el cumplimiento del plan se sigue en el calendario.",
-     "steps": ["Programa propuesto (objetivos, riesgos y alcance)", "Aprobación del programa", "Planes recurrentes: tipo, ámbitos, recurrencia, ventana, auditores y estrategia", "Generación automática por el planificador común (sin duplicados)", "Asignación con rotación, sin ausencias y con la independencia del tipo", "Aviso previo al auditor", "Seguimiento del cumplimiento: a tiempo, tarde, vencidas y pendientes", "Cierre y revisión del programa"]},
+     "steps": ["Programa propuesto (objetivos, riesgos y alcance)", "Aprobación del programa (quien lo propone no lo aprueba)", "Planes recurrentes: tipo, ámbitos, recurrencia, ventana, auditores y estrategia", "Generación automática por el planificador común (sin duplicados)", "Asignación con rotación, sin ausencias y con la independencia del tipo", "Aviso previo al auditor", "Seguimiento del cumplimiento (también en el panel del catálogo analítico): a tiempo, tarde, vencidas y pendientes", "Cierre y revisión del programa"]},
     {"key": "layered_process_audit", "category": "admin", "icon": "🧅",
      "name": "Auditoría por capas (LPA)",
      "description": "El mismo proceso lo auditan varios niveles de la empresa (jefe de equipo, supervisión, jefatura, dirección), cada uno con su rol y su frecuencia: cada auditoría lleva preguntas cortas del banco elegidas al azar o rotando para que no se respondan de memoria, lo que se pueda se corrige en el sitio y la cobertura por capa mide el cumplimiento del plan, el porcentaje de NOK y los NOK que se repiten.",
-     "steps": ["Niveles de la empresa: rol, frecuencia y a quién escalan", "Plan LPA por nivel y ámbito (línea, puesto…)", "Preguntas del banco en cada ejecución (al azar o rotando)", "Ejecución por la persona del nivel; corrección en el sitio", "Hallazgos y acciones de los NOK", "Cobertura por capa: cumplimiento, % de NOK y NOK repetidos", "Escalado al nivel superior si no se hace o sale en rojo"]},
+     "steps": ["Niveles de la empresa: rol, frecuencia y a quién escalan", "Plan LPA por nivel y ámbito (línea, puesto…)", "Preguntas del banco en cada ejecución (al azar o rotando)", "Ejecución por la persona del nivel; corrección en el sitio", "Hallazgos y acciones de los NOK", "Cobertura por capa (métrica del catálogo): cumplimiento, % de NOK y NOK repetidos", "Escalado al nivel superior si no se hace o sale en rojo"]},
     {"key": "lpa_escalation", "category": "admin", "icon": "📣",
      "name": "Escalado de auditorías",
      "description": "Reglas de escalado de la empresa sobre las auditorías: auditoría vencida sin hacer, acción vencida, no conformidad mayor abierta o auditoría con semáforo rojo, tras las horas que fije cada regla, avisan por el sistema común de avisos a quien corresponda (responsable, auditado, nivel superior, un rol o una persona), quedan registradas una vez por regla y objeto y, si la empresa tiene el proceso publicado, abren su seguimiento en el BPM; se dan por resueltas al hacerse o cerrarse.",
      "steps": ["Regla de la empresa: evento, horas y destino", "Tarea periódica: auditoría o acción vencida, NC mayor, nota roja", "Aviso a la persona de destino por el sistema común", "Registro del escalado (una vez por regla y objeto)", "Seguimiento en el BPM si la empresa tiene el proceso publicado", "Nivel siguiente si sigue sin resolverse", "Resuelto al hacerse o cerrarse (registro encadenado)"]},
+    # Auditorías F5 (30-11-2026, docs/AUDITORIAS.md §14): auditor externo que ejecuta por enlace y autoevaluación
+    # de proveedores y clientes desde sus portales.
+    {"key": "external_audit", "category": "admin", "icon": "🔗",
+     "name": "Auditoría por un auditor externo",
+     "description": "Un auditor externo (de la ficha de auditores, con NDA, independencia declarada y sin conflictos si el tipo exige independencia) ejecuta una auditoría o las de un plan con un enlace personal: alcance mínimo, plazo con tope de la empresa, revocable, solo se guarda la huella del token y, si la empresa lo pide, entra con un código de un solo uso que llega a su correo (intentos limitados). Ejecuta con la misma pantalla y la misma evaluación que dentro, sube evidencias a Documentos y firma; cada consulta y cada acción quedan registradas. La revisa y la cierra una persona de la empresa.",
+     "steps": ["Conceder el enlace (auditor con NDA e independencia; el auditado no lo concede)", "Correo al auditor en su idioma con el enlace", "Código de un solo uso por correo si la empresa lo exige (intentos limitados)", "Ejecución con la evaluación común: respuestas, evidencias y firma", "Envío (completa, con nota y semáforo) y aviso al responsable", "Revisión interna: hallazgos propuestos → hallazgos y acciones", "Cierre y revocación o caducidad del enlace (registro de cada acceso)"]},
+    {"key": "supplier_audit", "category": "admin", "icon": "🤝",
+     "name": "Autoevaluación de proveedor o cliente por el portal",
+     "description": "La empresa asigna un formulario publicado a proveedores o clientes: nace una auditoría por destinatario y sus contactos reciben aviso y correo en su idioma. La responden en su portal con evidencias y firma (misma evaluación que dentro; solo ven lo suyo); la empresa la revisa y la convierte en hallazgos y acciones; la de un proveedor puede pasar a su evaluación de riesgo de Proveedores (propuesta desde los criterios de riesgo de las preguntas, que confirma una persona) y, si hace falta, se programa una auditoría in situ.",
+     "steps": ["Asignar el formulario publicado a proveedores o clientes", "Aviso y correo a sus contactos del portal en su idioma", "Respuesta en el portal con evidencias y firma", "Envío y aviso al responsable", "Revisión: hallazgos propuestos → hallazgos y acciones", "Proveedor: evaluación de riesgo desde la autoevaluación (la confirma una persona)", "Auditoría in situ si hace falta y cierre"]},
+    # Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16.4): IA opcional, siempre como propuesta (D11).
+    {"key": "audit_ai_assist", "category": "admin", "icon": "✨",
+     "name": "Propuestas de IA en auditorías",
+     "description": "Con la IA de auditorías activada por la empresa, una persona pide una propuesta: preguntas desde una norma de la biblioteca o un texto, el resumen de una auditoría o hallazgos con su causa raíz y acción al revisar. Va por el Hub de IA (proveedor y modelo por función, guardarraíles, redacción de datos personales, presupuesto, uso y coste registrados); lo que pase del tope de clasificación de la empresa solo va a una IA local y, sin ella, no se manda. Nada se guarda hasta que la persona lo confirma por las rutas de siempre.",
+     "steps": ["Petición de una persona (constructor o revisión)", "Comprobar que la empresa tiene la IA activada", "Clasificación: interno o la más alta de las evidencias; tope y proveedor local", "Llamada por el Hub de IA (guardarraíles, presupuesto, uso y coste)", "Propuesta limpia (solo preguntas válidas; hallazgos solo de lo que falló)", "La persona revisa, cambia o descarta", "Lo aceptado se guarda por las rutas de siempre (registro encadenado con la huella)"]},
     # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27): medios transcritos y preguntas del portal.
     {"key": "document_media_transcription", "category": "admin", "icon": "🎙️",
      "name": "Transcripción de vídeo y audio",
@@ -487,6 +502,11 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Revisión posterior a la implantación (PIR)",
      "description": "Revisión común de cambios ITSM y proyectos: se programa sola cuando es obligatoria, se rellena el cuestionario de criterios de éxito, se envía, la aprueba alguien que no esté implicado (segregación), se cierra y sus acciones de mejora pasan a tareas y lecciones.",
      "steps": ["Programada (automática o a mano)", "Rellenar el cuestionario (en curso)", "Enviar (resultado y criterios contestados)", "Aprobar o devolver (nunca un implicado)", "Cerrar (o descartar las opcionales)", "Acciones de mejora: tareas y lecciones"]},
+    # 30-11-2026 (D-01, docs/propuestas/FLUJOS_EN_BPM.md paso 2): el núcleo común de los motores de flujo.
+    {"key": "workflow_common_core", "category": "admin", "icon": "⚙️",
+     "name": "Núcleo común de los flujos",
+     "description": "Todos los motores de flujo (BPMN, aprobaciones, reglas y flujos de automatización, diseñador del Service Desk y demanda) comparten un reloj que despierta cada minuto lo que vence, un lenguaje de condiciones con traza, la segregación de funciones y el quórum al decidir, un catálogo de acciones y un registro de ejecuciones con su duración. Los flujos de automatización y el diseñador del Service Desk se traducen al guardar a un proceso BPMN y se ejecutan en el motor BPMN común; su motor viejo se retira cuando no le queda nada en curso.",
+     "steps": ["Latido del reloj común (cada minuto)", "Despertar lo vencido de cada motor (plazo de reloj o laborable)", "Evaluar condiciones con el lenguaje común (con traza)", "Decidir el paso: segregación de funciones y quórum comunes", "Ejecutar la acción del catálogo común (automatización y diseñador, en el motor BPMN)", "Registrar la ejecución con su duración"]},
 ]
 
 

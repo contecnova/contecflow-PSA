@@ -41,6 +41,7 @@ from app.models.task import Task
 from app.models.task import TaskStatus, TaskPriority
 from app.models.user import User
 from sqlalchemy import func, cast, Integer
+from app.services.textos_de_salida import texto
 
 
 # ── Slack ──────────────────────────────────────────────────────────────────────
@@ -151,7 +152,7 @@ def build_slack_blocks(title: str, fields: list, color: str = "#00d4ff", url: st
     if url:
         blocks.append({
             "type": "actions",
-            "elements": [{"type": "button", "text": {"type": "plain_text", "text": f"Ver en {NOMBRE_DEL_PRODUCTO}"},
+            "elements": [{"type": "button", "text": {"type": "plain_text", "text": texto("int.externa.ver_en", producto=NOMBRE_DEL_PRODUCTO)},
                           "url": url, "style": "primary"}]
         })
     return blocks
@@ -204,7 +205,7 @@ def _jira_request(config_dict: dict, method: str, path: str, body: Optional[dict
     api_token  = config_dict.get("api_token", "")
 
     if not base_url or not api_token:
-        return {"ok": False, "error": "Jira no configurado (falta base_url o api_token)"}
+        return {"ok": False, "error": texto("int.externa.jira_sin_configurar")}
 
     validate_outbound_url(base_url, field="URL de integración")
     cfg = {"jira_url": base_url, "jira_email": email, "jira_api_token": api_token}
@@ -214,7 +215,7 @@ def _jira_request(config_dict: dict, method: str, path: str, body: Optional[dict
         return {"ok": False, "error": f"HTTP {e.response.status_code}"}
     except Exception as e:
         logger.warning("Fallo en petición Jira %s %s: %s", method, path, e)
-        return {"ok": False, "error": "No se pudo conectar con Jira"}
+        return {"ok": False, "error": texto("int.externa.sin_conexion", servicio="Jira")}
 
 
 def create_jira_issue(
@@ -277,7 +278,7 @@ def transition_jira_issue(config_dict: dict, issue_key: str, transition_name: st
 
     if not transition_id:
         available = [t["name"] for t in trans["data"].get("transitions", [])]
-        return {"ok": False, "error": f"Transición '{transition_name}' no encontrada. Disponibles: {available}"}
+        return {"ok": False, "error": texto("int.externa.transicion", transicion=transition_name, disponibles=available)}
 
     return _jira_request(config_dict, "POST", f"/issue/{_clave(issue_key)}/transitions",
                          {"transition": {"id": transition_id}})
@@ -398,9 +399,9 @@ def notify_event(
 
     results = []
     for cfg in configs:
-        from app.core.secret_utils import decrypt_config_secrets
-        # `webhook_url` se guarda cifrado: sin descifrar no llegaba ningun aviso.
-        cfg_dict = decrypt_config_secrets(json.loads(cfg.config or "{}"))
+        # D-16 resto: `webhook_url` es un secreto de la conexión (almacén común).
+        from app.services.integration_credentials_service import config_de_conexion
+        cfg_dict = config_de_conexion(db, cfg)
 
         # Verificar que el evento está suscrito
         subscribed = cfg_dict.get("events", [])
@@ -459,7 +460,7 @@ def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
     tenant_id    = config_dict.get("tenant_id", "")
 
     if not access_token:
-        return {"ok": False, "error": "Falta access_token de Xero"}
+        return {"ok": False, "error": texto("ok.xero_sin_token")}
 
     url  = f"{base_url}{path}"
     data = _json.dumps(body).encode() if body else None
@@ -487,7 +488,7 @@ def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
         return {"ok": False, "error": f"HTTP {e.code}"}   # sin el cuerpo remoto
     except Exception as e:
         logger.warning("Fallo en petición Xero %s %s: %s", method, path, e)
-        return {"ok": False, "error": "No se pudo conectar con Xero"}
+        return {"ok": False, "error": texto("int.externa.sin_conexion", servicio="Xero")}
 
 
 def _refrescar_token_xero(config_dict: dict) -> bool:
@@ -529,7 +530,7 @@ def _qb_request(config_dict: dict, method: str, path: str, body=None) -> dict:
     access_token = config_dict.get("access_token", "")
 
     if not access_token:
-        return {"ok": False, "error": "Falta access_token de QuickBooks"}
+        return {"ok": False, "error": texto("ok.qb_sin_token")}
 
     sep  = "&" if "?" in path else "?"
     minor = config_dict.get("minor_version") or getattr(settings, "QB_MINOR_VERSION", 65)
@@ -551,7 +552,7 @@ def _qb_request(config_dict: dict, method: str, path: str, body=None) -> dict:
         return {"ok": False, "error": f"HTTP {e.code}"}   # M16: sin el cuerpo remoto
     except Exception as e:
         logger.warning("Fallo en petición QuickBooks %s %s: %s", method, path, e)
-        return {"ok": False, "error": "No se pudo conectar con QuickBooks"}
+        return {"ok": False, "error": texto("int.externa.sin_conexion", servicio="QuickBooks")}
 
 
 def push_invoice_to_xero(config_dict: dict, invoice: dict) -> dict:
@@ -565,7 +566,7 @@ def push_invoice_to_xero(config_dict: dict, invoice: dict) -> dict:
     # (sin él Xero aplica el impuesto por defecto de la cuenta; «OUTPUT» fijo no
     # vale para muchos países). Sin cliente no se inventa «Cliente».
     if not invoice.get("client_name"):
-        return {"ok": False, "error": "La factura no tiene cliente"}
+        return {"ok": False, "error": texto("int.externa.factura_sin_cliente")}
     tax_type = config_dict.get("tax_type")
     xero_invoice = {
         "Type":         "ACCREC",
@@ -602,7 +603,7 @@ def _cliente_de_quickbooks(config_dict: dict, nombre: Optional[str], correo: Opt
     """
     from urllib.parse import quote
     if not nombre:
-        return {"ok": False, "error": "La factura no tiene cliente"}
+        return {"ok": False, "error": texto("int.externa.factura_sin_cliente")}
     literal = str(nombre).replace("\\", "\\\\").replace("'", "\\'")
     r = _qb_request(config_dict, "GET", "/query?query=" + quote(f"select * from Customer where DisplayName = '{literal}'"))
     if not r["ok"]:
@@ -632,7 +633,7 @@ def push_invoice_to_quickbooks(config_dict: dict, invoice: dict) -> dict:
     if not cliente.get("ok"):
         return cliente
     if not config_dict.get("default_item_id"):
-        return {"ok": False, "error": "Falta default_item_id en la conexión de QuickBooks"}
+        return {"ok": False, "error": texto("int.externa.qb_sin_articulo")}
     qb_invoice = {
         "CustomerRef":   {"value": cliente["id"]},
         **({"CurrencyRef": {"value": invoice["currency"].upper()}} if invoice.get("currency") else {}),
@@ -709,7 +710,7 @@ def test_quickbooks_connection(config_dict: dict) -> dict:
     """
     realm_id = config_dict.get("realm_id", "")
     if not realm_id:
-        return {"ok": False, "error": "Falta realm_id de QuickBooks"}
+        return {"ok": False, "error": texto("ok.qb_sin_empresa")}
 
     result = _qb_request(config_dict, "GET", f"/companyinfo/{realm_id}")
     if result["ok"]:
@@ -896,7 +897,7 @@ def slack_create_task_from_text(db, text: str, user) -> dict:
     import uuid
 
     project_match = re.search(r'#(\S+)', text)
-    title = re.sub(r'#\S+', '', text).strip() or "Tarea creada desde Slack"
+    title = re.sub(r'#\S+', '', text).strip() or texto("int.externa.slack_tarea")
     project_id = None
     proj = None
     if project_match:
@@ -914,10 +915,10 @@ def slack_create_task_from_text(db, text: str, user) -> dict:
     db.commit()
     db.refresh(task)
 
-    location = f" en {proj.name}" if project_id and proj else ""
+    location = texto("int.externa.slack_en", proyecto=proj.name) if project_id and proj else ""
     return {
         "response_type": "in_channel",
-        "text": f"✅ Tarea creada: *{task.title}* (`{task.code}`){location}",
+        "text": texto("int.externa.slack_tarea_creada", titulo=task.title, codigo=task.code, donde=location),
     }
 
 
@@ -936,22 +937,22 @@ def slack_log_time_from_text(db, text: str, user) -> dict:
     from app.services.imputation_service.alta import crear_imputacion_validada
 
     if not user:
-        return {"response_type": "ephemeral", "text": f"❌ No encontré tu usuario en {NOMBRE_DEL_PRODUCTO}. Contacta con el admin."}
+        return {"response_type": "ephemeral", "text": texto("int.externa.slack_sin_usuario", producto=NOMBRE_DEL_PRODUCTO)}
 
     project_match = re.search(r'#(\S+)', text)
     sin_codigo = re.sub(r'#\S+', '', text)
     hours_match = re.search(r'(\d+(?:[.,]\d+)?)', sin_codigo)
     if not hours_match or not project_match:
-        return {"response_type": "ephemeral", "text": "❌ Indica las horas y el proyecto. Ejemplo: `/contecflow tiempo 2.5 #PRJ-0001 Revisión de diseño`"}
+        return {"response_type": "ephemeral", "text": texto("int.externa.slack_tiempo_uso")}
 
     hours = float(hours_match.group(1).replace(',', '.'))
-    description = re.sub(r'\d+(?:[.,]\d+)?', '', sin_codigo, count=1).strip() or "Imputación desde Slack"
+    description = re.sub(r'\d+(?:[.,]\d+)?', '', sin_codigo, count=1).strip() or texto("int.externa.slack_imputacion")
     q = db.query(Project).filter(Project.code == project_match.group(1).upper())
     if getattr(user, "organization_id", None):
         q = q.filter(Project.organization_id == user.organization_id)
     proj = q.first()
     if not proj:
-        return {"response_type": "ephemeral", "text": f"❌ No encuentro el proyecto {project_match.group(1)}."}
+        return {"response_type": "ephemeral", "text": texto("int.externa.slack_sin_proyecto", proyecto=project_match.group(1))}
 
     try:
         crear_imputacion_validada(user, db, project_id=proj.id, fecha=timeutil.today_for_user(user),
@@ -961,7 +962,7 @@ def slack_log_time_from_text(db, text: str, user) -> dict:
         return {"response_type": "ephemeral", "text": f"❌ {exc.detail}"}
     return {
         "response_type": "in_channel",
-        "text": f"⏱ *{hours}h* registradas para {user.full_name} — {description}",
+        "text": texto("int.externa.slack_horas", horas=hours, persona=user.full_name, descripcion=description),
     }
 
 
@@ -972,18 +973,16 @@ def slack_get_status_by_code(db, code: str) -> dict:
     if task:
         return {
             "response_type": "ephemeral",
-            "text": f"📋 *{task.code}* — {task.title}\nEstado: `{task.status}` · Prioridad: `{task.priority}`",
+            "text": texto("int.externa.slack_estado_tarea", codigo=task.code, titulo=task.title, estado=task.status, prioridad=task.priority),
         }
     proj = db.query(Project).filter(Project.code.ilike(code.upper())).first()
     if proj:
         return {
             "response_type": "ephemeral",
-            "text": (
-                f"📁 *{proj.code}* — {proj.name}\n"
-                f"Estado: `{proj.status}` · PM: {proj.project_manager.full_name if proj.project_manager else '—'}"
-            ),
+            "text": texto("int.externa.slack_estado_proyecto", codigo=proj.code, nombre=proj.name, estado=proj.status,
+                         pm=proj.project_manager.full_name if proj.project_manager else "—"),
         }
-    return {"response_type": "ephemeral", "text": f"❌ No encontré ningún elemento con código `{code}`"}
+    return {"response_type": "ephemeral", "text": texto("int.externa.slack_sin_codigo", codigo=code)}
 
 
 # ── Slack helpers ──────────────────────────────────────────────────────────────
@@ -991,18 +990,7 @@ def slack_get_status_by_code(db, code: str) -> dict:
 def slack_help_response() -> dict:
     return {
         "response_type": "ephemeral",
-        "text": (
-            f"*Comandos disponibles de {NOMBRE_DEL_PRODUCTO}:*\n"
-            "• `/contecflow tarea <título> [#PRJ-code]` — Crear tarea\n"
-            "• `/contecflow tiempo <horas> [#PRJ-code] [descripción]` — Registrar tiempo\n"
-            "• `/contecflow ticket <asunto>` — Crear ticket en Service Desk\n"
-            "• `/contecflow ver <INC-0042>` — Ver un ticket con sus botones\n"
-            "• `/contecflow comentar <INC-0042> <texto>` — Comentar un ticket\n"
-            "• `/contecflow asignarme <INC-0042>` / `encurso <INC-0042>` — Tomarlo / ponerlo en curso\n"
-            "• `/contecflow resolver <INC-0042> <resolución>` — Resolverlo\n"
-            "• `/contecflow estado <code>` — Ver estado de tarea o proyecto (ej: TSK-0042)\n"
-            "• `/contecflow ayuda` — Ver esta ayuda"
-        ),
+        "text": texto("int.externa.slack_ayuda", producto=NOMBRE_DEL_PRODUCTO),
     }
 
 

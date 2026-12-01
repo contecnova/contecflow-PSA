@@ -62,23 +62,24 @@ def abrir_compra(db: Session, *, tipo: str, user_id: str, actor_id: Optional[str
     from app.models.user import User
     persona = db.get(User, user_id)
     nombre = persona.full_name if persona else "—"
+    lic = None
     if tipo == "licencia":
         lic = db.get(ALMLicense, license_id) if license_id else None
-        que = f"un asiento de {lic.name if lic else license_id}"
         enlace = (c.ENLACE_LICENCIA, license_id) if license_id else None
     else:
-        que = f"un equipo de tipo {asset_type}"
         enlace = None
-    descripcion = (f"No queda {que} disponible para {nombre}.\n"
-                   + (f"Motivo: {motivo}\n" if motivo else "")
-                   + "Al recibirlo, dalo de alta en el inventario y asígnalo desde ALM.")
-    ticket = c.abrir_ticket(db, titulo=f"Compra: {que} para {nombre}", descripcion=descripcion,
+    # 30-11-2026: título y descripción salen de la plantilla del sistema (antes, castellano fijo
+    # que `aplicar` sobrescribía después); `aplicar` los pone en el idioma de quien lo pide.
+    from app.services.traduccion.textos_del_sistema import renderizar
+    codigo = "alm_purchase_license" if tipo == "licencia" else "alm_purchase_asset"
+    datos = {"item": (lic.name if lic else license_id) if tipo == "licencia" else asset_type,
+             "person": nombre, "reason": motivo or None}
+    titulo, descripcion = renderizar(codigo, datos, None)
+    ticket = c.abrir_ticket(db, titulo=titulo, descripcion=descripcion,
                             solicitante_id=actor_id or user_id, grupo_ajuste="ALM_PURCHASE_GROUP_ID",
                             org_id=org_id, enlace=enlace)
     from app.services.traduccion.textos_del_sistema import aplicar
-    aplicar(db, ticket, "alm_purchase_license" if tipo == "licencia" else "alm_purchase_asset",
-            {"item": (lic.name if lic else license_id) if tipo == "licencia" else asset_type,
-             "person": nombre, "reason": motivo or None})
+    aplicar(db, ticket, codigo, datos)
     if origen_ticket_id:
         from app.models.service_desk import Ticket
         ticket.parent_ticket_id = origen_ticket_id if db.get(Ticket, origen_ticket_id) is not None else None

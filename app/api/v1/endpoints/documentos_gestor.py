@@ -199,14 +199,13 @@ def mi_acceso(doc_id: str, db: Session = Depends(get_db), current_user: User = D
 def descarga_marcada(doc_id: str, request: Request, version_id: Optional[str] = Query(None, max_length=36),
                      db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     """F4 (30-11-2026, §26): la versión pedida (o la vigente) con quién, cuándo y la clasificación en
-    cada página si es PDF y su clasificación efectiva llega a `DOCUMENTOS_MARCA_DESDE`. Queda en el
-    registro de accesos (descarga) y en la auditoría (`DOWNLOAD`, con el estado de la marca)."""
+    cada página si es PDF y su clasificación efectiva llega a `DOCUMENTOS_MARCA_DESDE`. Queda en la
+    auditoría común (`DOWNLOAD`, con la versión y el estado de la marca; D-15: una sola entrada)."""
     from fastapi.responses import Response as _Respuesta
     from app.core.codigos_de_error import error
     from app.core.network import ip_del_cliente
     from app.services import documents_service as doc_svc
     from app.services.documentos import marca_de_agua
-    from app.services.documentos.comun import RECURSO, auditar
     from app.services.documents_service import check_document_access
     from app.services.s3_service import file_storage
     enforce_abac(db, current_user, "document", doc_id, action="read")
@@ -220,10 +219,9 @@ def descarga_marcada(doc_id: str, request: Request, version_id: Optional[str] = 
     # F5 (§27.3): también imágenes y ofimática (convertida a PDF: baja como `.pdf`).
     contenido, estado, nombre, mime = marca_de_agua.preparar_entrega(
         db, current_user, doc, version, file_storage.get_file_bytes(version.file_key))
-    doc_svc.log_document_download(db, doc.id, current_user.id, ip_del_cliente(request))
-    auditar(db, current_user, "DOWNLOAD", RECURSO, doc.id, doc.title,
-            metadatos={"version_id": version.id, "marca_de_agua": estado})
-    db.commit()
+    # D-15: una sola entrada en la auditoría común (antes, fila de acceso + DOWNLOAD).
+    doc_svc.log_document_download(db, doc.id, current_user.id, ip_del_cliente(request), nombre=doc.title,
+                                  metadatos={"version_id": version.id, "marca_de_agua": estado})
     nombre = (nombre or "documento").replace('"', "")
     return _Respuesta(content=contenido, media_type=mime or "application/octet-stream",
                       headers={"Content-Disposition": f'attachment; filename="{nombre}"', "X-Marca-De-Agua": estado})

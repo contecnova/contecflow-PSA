@@ -5,6 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -68,10 +69,10 @@ def create_provider(db: Session, *, organization_id, created_by, data: dict,
     count = count_q.count()
     raw_key = data.get("api_key") or None
     p = AIProvider(
+        id=str(uuid.uuid4()),
         organization_id=organization_id,
         name=data.get("name", ""),
         provider=data.get("provider", "anthropic"),
-        api_key=encrypt_value(raw_key) if raw_key else None,
         api_base_url=_validar_base_url(data.get("api_base_url")),
         default_model=data.get("default_model"),
         available_models=",".join(data.get("available_models", [])) if data.get("available_models") else None,
@@ -84,9 +85,20 @@ def create_provider(db: Session, *, organization_id, created_by, data: dict,
     if p.is_default:
         _clear_default(db, is_superadmin=is_superadmin, organization_id=organization_id)
     db.add(p)
+    db.flush()
+    _guardar_clave(db, p, raw_key, actor_id=created_by)
     db.commit()
     db.refresh(p)
     return p
+
+
+def _guardar_clave(db: Session, p, clave, *, actor_id=None) -> None:
+    """La API key del proveedor, en el almacén común (D-16, migración 258), con su auditoría. No confirma."""
+    if not clave:
+        return
+    from app.services.integration_credentials_service import CONEXION_IA, guardar_secreto_de_conexion
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_IA, conexion_id=p.id, clave="api_key", valor=str(clave),
+                                organization_id=p.organization_id, actor_id=actor_id)
 
 
 def get_provider(db: Session, pid: str, *, is_superadmin: bool, organization_id) -> object | None:
@@ -107,7 +119,7 @@ CAMPOS_EDITABLES_DEL_PROVEEDOR = frozenset({
 
 
 def update_provider(db: Session, provider, data: dict, *,
-                    is_superadmin: bool, organization_id) -> object:
+                    is_superadmin: bool, organization_id, actor_id=None) -> object:
     fuera = set(data) - CAMPOS_EDITABLES_DEL_PROVEEDOR
     if fuera:
         raise error_con_codigo(400, "campos_no_editables", campos=', '.join(sorted(fuera)))
@@ -121,7 +133,9 @@ def update_provider(db: Session, provider, data: dict, *,
         if k == "api_key":
             if not v:
                 continue
-            v = encrypt_value(v)
+            _guardar_clave(db, provider, v, actor_id=actor_id)   # D-16: en el almacén común, no en la fila
+            changed_runtime_fields = True
+            continue
         if k == "api_base_url":
             v = _validar_base_url(v)
         if k in {"api_key", "api_base_url", "default_model", "provider", "available_models"}:
@@ -223,13 +237,17 @@ def importar_proveedor_de_entorno(db: Session, actor) -> "AIProvider":
     hay_por_defecto = db.query(AIProvider.id).filter(AIProvider.is_default == True,  # noqa: E712
                                                      AIProvider.is_active == True).first()
     p = AIProvider(
+        id=str(uuid.uuid4()),
         name=entorno.provider.capitalize(), provider=entorno.provider, organization_id=org,
-        api_key=entorno.api_key,  # ya va cifrada (ver ProveedorDeEntorno)
         api_base_url=entorno.api_base_url, default_model=entorno.default_model,
         max_tokens=entorno.max_tokens, temperature=entorno.temperature,
         is_default=hay_por_defecto is None, status="active", is_active=True, created_by=actor.id,
     )
     db.add(p)
+    db.flush()
+    # La clave del `.env` (el ProveedorDeEntorno la lleva cifrada), al almacén común (D-16).
+    from app.core.encryption import decrypt_value
+    _guardar_clave(db, p, decrypt_value(entorno.api_key) if entorno.api_key else None, actor_id=actor.id)
     db.commit()
     db.refresh(p)
     return p

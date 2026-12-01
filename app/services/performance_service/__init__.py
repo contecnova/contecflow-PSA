@@ -37,6 +37,9 @@ from app.services.performance_service.ciclos_y_preguntas import (  # noqa: F401
     activate_cycle,
     close_cycle,
     serialize_question,
+    formulario_del_ciclo,
+    guardar_cuestionario,
+    traducir_cuestionario,
 )
 
 from app.services.performance_service.evaluaciones import (  # noqa: F401
@@ -51,6 +54,8 @@ from app.services.performance_service.evaluaciones import (  # noqa: F401
     get_user_review_history,
     avg_score,
     serialize_review,
+    serialize_reviews,
+    reviews_de_campana,
 )
 
 from app.services.performance_service.campanas_360 import (  # noqa: F401

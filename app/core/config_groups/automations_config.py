@@ -64,3 +64,10 @@ class AutomationsSettingsMixin:
     BPMN_SERVICE_RETRIES: int = Field(default=3, env="BPMN_SERVICE_RETRIES")
     BPMN_STUCK_HOURS: int = Field(default=72, env="BPMN_STUCK_HOURS")
     BPMN_SEGREGACION_DE_FUNCIONES: bool = Field(default=False, env="BPMN_SEGREGACION_DE_FUNCIONES")
+    # Paso 2 de FLUJOS_EN_BPM (P1, 30-11-2026): los plazos de los flujos (vencimiento de un paso de
+    # aprobación, plazo de una fase de demanda) en horario laboral del motor SLA en vez de horas de reloj.
+    FLUJOS_PLAZOS_EN_HORARIO_LABORAL: bool = Field(default=False, env="FLUJOS_PLAZOS_EN_HORARIO_LABORAL")
+    # FLUJOS_EN_BPM P4 (30-11-2026): las ejecuciones nuevas de los flujos de automatización y del
+    # diseñador del Service Desk arrancan en el motor BPMN común. Apagado en una empresa, vuelven al
+    # motor viejo mientras este no se haya retirado (P6); lo que ya corre termina donde empezó.
+    FLUJOS_EN_MOTOR_BPMN: bool = Field(default=True, env="FLUJOS_EN_MOTOR_BPMN")

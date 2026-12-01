@@ -21,6 +21,7 @@ import enum
 import uuid
 from app.db.base import Base
 from app.models.money import Money, Rate
+from app.models._secreto_de_conexion import SecretoDeConexion
 from app.core.config import settings
 
 
@@ -154,7 +155,9 @@ class Webhook(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     name        = Column(String(255), nullable=False)
     url         = Column(String(1000), nullable=False)
-    secret      = Column(String(255), nullable=True)   # HMAC signing secret
+    # HMAC de firma. D-16 resto completo (01-12-2026, migración 258): en el almacén común
+    # (`conexion.webhook`/`secret`), cifrado; se lee igual y se guarda con `guardar_secreto_de_conexion`.
+    secret      = SecretoDeConexion("conexion.webhook", "secret")
     events      = Column(Text, nullable=False)          # JSON array of WebhookEvent
     is_active   = Column(Boolean, default=True)
     project_id  = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)  # None = all projects
@@ -230,7 +233,8 @@ class SSOConfig(Base):
 
     # OIDC / OAuth2
     oidc_client_id       = Column(String(500), nullable=True)
-    oidc_client_secret   = Column(String(500), nullable=True)
+    # D-16 resto completo (01-12-2026, migración 258): en el almacén común (`conexion.sso`).
+    oidc_client_secret   = SecretoDeConexion("conexion.sso", "oidc_client_secret")
     oidc_discovery_url   = Column(String(500), nullable=True)
     oidc_scopes          = Column(String(500), default="openid email profile")
 
@@ -256,72 +260,32 @@ class SSOConfig(Base):
 
 # ── In-app Notifications ──────────────────────────────────────────────────────
 
-class NotificationType(str, enum.Enum):
-    task_assigned        = "task_assigned"
-    task_mentioned       = "task_mentioned"
-    task_due_soon        = "task_due_soon"
-    task_overdue         = "task_overdue"
-    sprint_started       = "sprint_started"
-    sprint_ending        = "sprint_ending"
-    expense_approved     = "expense_approved"
-    expense_rejected     = "expense_rejected"
-    ticket_assigned      = "ticket_assigned"
-    ticket_replied       = "ticket_replied"
-    ticket_resolved      = "ticket_resolved"
-    ticket_created       = "ticket_created"
-    ticket_updated       = "ticket_updated"
-    ticket_sla_warning   = "ticket_sla_warning"
-    ticket_sla_breached  = "ticket_sla_breached"
-    ticket_escalated     = "ticket_escalated"
-    approval_requested   = "approval_requested"
-    milestone_approved   = "milestone_approved"   # migracion 200
-    milestone_rejected   = "milestone_rejected"   # migracion 200
-    project_risk_high    = "project_risk_high"
-    timesheet_reminder   = "timesheet_reminder"
-    timesheet_approved   = "timesheet_approved"
-    budget_warning       = "budget_warning"
-    mention              = "mention"
-    automation           = "automation"
-    system               = "system"
+# D-28 resto (01-12-2026, migración 252): `notifications` es la bandeja común de avisos y alertas
+# (`app/models/avisos.py`, herencia de una sola tabla). `Notification` son las filas de la campana
+# (`canal = "general"`); `NotificationType` vive en `avisos` y se reexporta aquí con el mismo nombre.
+from app.models.avisos import Aviso, NotificationType  # noqa: E402,F401
 
 
-class Notification(Base):
-    """In-app notification for a user."""
-    __tablename__ = "notifications"
+class Notification(Aviso):
+    """In-app notification for a user (la campana: `canal = "general"`)."""
+    __mapper_args__ = {"polymorphic_identity": "general"}
 
-    id            = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    user_id       = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    type          = Column(Enum(NotificationType), nullable=False, index=True)
-    title         = Column(String(255), nullable=False)
-    body          = Column(String(1000), nullable=True)
-    icon          = Column(String(10), default="🔔")
-    color         = Column(String(20), default="#00d4ff")
-
-    # Link back to the resource
-    resource      = Column(String(100), nullable=True)   # projects tasks tickets ...
-    # D-28 (migración 232): 120 para admitir la clave de un panel de BI (antes 36, solo ids).
-    resource_id   = Column(String(120), nullable=True)
-    action_url    = Column(String(500), nullable=True)   # frontend route
-
-    is_active     = Column(Boolean, default=True, nullable=False, index=True)
-    is_read       = Column(Boolean, default=False, index=True)
-    read_at       = Column(DateTime(timezone=True), nullable=True)
-    created_at    = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    user = relationship("User", foreign_keys=[user_id])
-
-    @validates("title")
-    def _titulo_sin_emojis(self, _clave, valor):
-        """Sin emojis en origen (campana, 16-11-2026): ver `app/core/sin_emojis.py`."""
-        from app.core.sin_emojis import sin_emojis
-        return sin_emojis(valor)
+    user = relationship("User", foreign_keys="Aviso.user_id")
 
 
 # ── Subcontractors ────────────────────────────────────────────────────────────
 
 class Subcontractor(Base):
-    """External supplier / freelancer / subcontractor company."""
+    """Ficha ÚNICA de tercero (D-19, 01-12-2026, migración 255): subcontrata, freelance,
+    fabricante o vendedor de ALM y cualquier otro proveedor, con sus `roles`.
+
+    Antes había dos maestros (`alm_vendors` y esta tabla, enlazados por `alm_vendor_id`);
+    ahora los fabricantes de ALM son terceros con el rol `fabricante` y sus datos de
+    soporte y cuenta (`category`, `support_*`, `account_*`). Las claves ajenas de ALM
+    (`alm_contracts`, `alm_licenses`, `alm_assets`, `alm_facturas_proveedor`,
+    `sw_products.vendor_id`) y las evaluaciones (`vendor_scores`, `cert_proveedores`,
+    `supplier_risk_assessments`) apuntan aquí. Ver docs/PROVEEDORES_Y_EXTERNALIZACION.md.
+    """
     __tablename__ = "subcontractors"
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -348,7 +312,15 @@ class Subcontractor(Base):
     lifecycle_status = Column(String(20), nullable=False, default="active", server_default="active")
     freelancer_worker_id = Column(String(36), ForeignKey("subcontractor_workers.id", ondelete="SET NULL", use_alter=True,
                                                          name="fk_subcontractors_freelancer_worker"), nullable=True)
-    alm_vendor_id    = Column(String(36), ForeignKey("alm_vendors.id", ondelete="SET NULL"), nullable=True, index=True)
+    # D-19 (migración 255): roles del tercero (`proveedores.tipos.ROLES`: subcontrata |
+    # fabricante | proveedor; combinables). Y los datos que eran de `alm_vendors`.
+    roles            = Column(JSON, nullable=True, default=lambda: ["subcontrata"])
+    category         = Column(String(20), nullable=True)     # categoría de fabricante (`tipos.CATEGORIAS_DE_FABRICANTE`)
+    support_email    = Column(String(200), nullable=True)
+    support_phone    = Column(String(50), nullable=True)
+    support_url      = Column(String(500), nullable=True)
+    account_manager  = Column(String(200), nullable=True)    # gestor de la cuenta en el tercero
+    account_number   = Column(String(100), nullable=True)    # nº de cliente en el tercero
     internal_owner_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     legal_name       = Column(String(255), nullable=True)
     website          = Column(String(500), nullable=True)

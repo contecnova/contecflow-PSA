@@ -25,7 +25,7 @@ export interface MetaSoftware {
 }
 
 export interface ProductoSw {
-  id: string; name: string; category: string; origin: string; vendor_name: string | null; alm_vendor_id: string | null
+  id: string; name: string; category: string; origin: string; vendor_name: string | null; vendor_id: string | null
   description: string | null; purl_type: string | null; purl_namespace: string | null; purl_name: string | null
   purl: string | null; cpe_vendor: string | null; cpe_product: string | null; cpe: string | null; match_key: string
   aliases: string[]; license_spdx: string | null; homepage: string | null; repository_url: string | null

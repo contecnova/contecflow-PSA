@@ -19,7 +19,8 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
-from app.models.alm import ALMAsset, ALMAssetHistory
+from app.models.alm import ALMAsset
+from app.services.alm_historial import anotar_campo, historial_de_activo, texto_de_valor
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
@@ -34,22 +35,16 @@ CAMPOS_CON_HISTORIAL = (
 )
 
 
-def _texto(v) -> Optional[str]:
-    if v is None:
-        return None
-    v = getattr(v, "value", v)
-    return (v.isoformat() if isinstance(v, date) else str(v))[:500]
+_texto = texto_de_valor
 
 
 def anotar(db: Session, activo: ALMAsset, campo: str, antes, despues,
            usuario_id: Optional[str], nota: Optional[str] = None) -> None:
-    """Una fila de historial si el valor cambia de verdad."""
+    """Una entrada de historial si el valor cambia de verdad (migración 256: en la auditoría común)."""
     if _texto(antes) == _texto(despues):
         return
-    db.add(ALMAssetHistory(
-        organization_id=activo.organization_id, asset_id=activo.id, field_name=campo,
-        old_value=_texto(antes), new_value=_texto(despues), changed_by=usuario_id, note=nota,
-    ))
+    anotar_campo(db, organization_id=activo.organization_id, asset_id=activo.id, campo=campo,
+                 antes=_texto(antes), despues=_texto(despues), actor_id=usuario_id, nota=nota)
 
 
 def aplicar_con_historial(db: Session, activo: ALMAsset, cambios: dict, usuario_id: Optional[str],
@@ -77,13 +72,8 @@ def activo_o_404(db: Session, activo_id: str) -> ALMAsset:
 
 
 def historial(db: Session, activo_id: str) -> list[dict]:
-    filas = (db.query(ALMAssetHistory).filter(ALMAssetHistory.asset_id == activo_id)
-             .order_by(ALMAssetHistory.changed_at.desc()).all())
-    return [{
-        "id": h.id, "field": h.field_name, "old_value": h.old_value, "new_value": h.new_value,
-        "note": h.note, "user_name": h.changed_by_user.full_name if h.changed_by_user else None,
-        "changed_at": h.changed_at.isoformat() if h.changed_at else None,
-    } for h in filas]
+    """Migración 256: leído de la auditoría común encadenada, con la forma de siempre."""
+    return historial_de_activo(db, activo_id)
 
 
 def activos_del_ci(db: Session, ci_id: str) -> list[ALMAsset]:
@@ -216,7 +206,10 @@ def escanear_vencimientos(db: Session) -> dict:
 # (on_loan) → reparación (in_repair) → baja (retired) → reciclaje (disposed).
 # Asignar, prestar y devolver van por `alm_asignaciones` (crean la asignación y
 # el acta); el resto de pasos, por `transicion`. Cada paso queda en el
-# historial de campos (`alm_asset_history`) y en el inmutable (`alm_eventos`).
+# historial de campos (`alm.asset.history`) y en el de pasos (`alm.event`),
+# los dos en la auditoría común encadenada desde la migración 256 (antes las
+# tablas `alm_asset_history` y `alm_eventos`): el campo cuenta qué valor
+# cambió; el paso, la acción con su motivo y sus datos.
 
 #: acción → (estados desde los que se puede, estado al que lleva). `None`: lo decide la acción.
 TRANSICIONES: dict[str, tuple[frozenset, Optional[str]]] = {

@@ -4,6 +4,7 @@
  * NDA, periodo) y acceso temporal de solo lectura por enlace del portal, con todo lo consultado
  * registrado. RGPD de los externos: copia y supresión (administración).
  */
+import { nombreDeFichero } from '../../lib/legible'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, KeyRound, Plus, UserCheck } from 'lucide-react'
@@ -41,7 +42,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
   const revocar = useMutation({ mutationFn: (id: string) => certApi.revocar(id), onSuccess: ok, onError: mal })
   const suprimir = useMutation({ mutationFn: (id: string) => certApi.suprimirAuditor(id), onSuccess: ok, onError: mal })
   const copia = useMutation({ mutationFn: (a: Auditor) => certApi.copiaAuditor(a.id).then(d => ({ a, d })),
-    onSuccess: ({ a, d }) => descargarJson(`rgpd-auditor-${a.id}.json`, d), onError: mal })
+    onSuccess: ({ a, d }) => descargarJson(`${nombreDeFichero('rgpd-auditor', a.nombre)}.json`, d), onError: mal })
   return (
     <div className="u-stack-16">
       <Card>

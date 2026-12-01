@@ -37,8 +37,6 @@ validadas).
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -51,6 +49,7 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +107,10 @@ def organizacion_del_numero(db: Session, phone_number_id: Optional[str]) -> Opti
     return orgs.pop() if orgs else None
 
 
+# D-17: la verificación común de webhooks entrantes.
+from app.services.webhooks_entrantes.firma import verificar_hmac, verificar_token  # noqa: E402
+
+
 def comprobar_alta(db: Session, verify_token: Optional[str]) -> bool:
     """El token del alta del webhook coincide con el de alguna empresa."""
     if not verify_token:
@@ -115,7 +118,7 @@ def comprobar_alta(db: Session, verify_token: Optional[str]) -> bool:
     from app.core.encryption import decrypt_value
     for f in _filas(db, "verify_token"):
         valor = decrypt_value(f.value_encrypted) if f.value_encrypted else f.value
-        if valor and hmac.compare_digest(str(valor), str(verify_token)):
+        if valor and verificar_token(str(valor), str(verify_token)):
             return True
     return False
 
@@ -123,8 +126,7 @@ def comprobar_alta(db: Session, verify_token: Optional[str]) -> bool:
 def firma_valida(app_secret: Optional[str], cuerpo: bytes, cabecera: Optional[str]) -> bool:
     if not app_secret or not cabecera or not cabecera.startswith("sha256="):
         return False
-    esperada = "sha256=" + hmac.new(app_secret.encode(), cuerpo, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(esperada, cabecera)
+    return verificar_hmac(app_secret, cuerpo, cabecera, prefijo="sha256=")
 
 
 def _texto(mensaje: dict) -> str:
@@ -151,7 +153,7 @@ def _medio(db: Session, org_id: str, mensaje: dict):
         return None, None
     token = _secreto(db, "access_token", org_id)
     if not token:
-        return None, f"[{tipo}: sin credencial para descargarlo]"
+        return None, texto("whatsapp.medio.sin_credencial", tipo=tipo)
     cabeceras = {"Authorization": f"Bearer {token}"}
     tope = adjuntos_de_canal.tope_en_bytes(db, org_id)
     try:
@@ -160,19 +162,19 @@ def _medio(db: Session, org_id: str, mensaje: dict):
             r.raise_for_status()
             info = r.json()
             if int(info.get("file_size") or 0) > tope:
-                return None, f"[{tipo}: supera el tamaño máximo]"
+                return None, texto("whatsapp.medio.grande", tipo=tipo)
             url = info.get("url") or ""
             destino = urlparse(url)
             if destino.scheme != "https" or not (destino.hostname or "").endswith(_HOSTS_DE_MEDIOS):
                 logger.warning("WhatsApp: URL de medio rechazada (%s)", destino.hostname)
-                return None, f"[{tipo}: origen no permitido]"
+                return None, texto("whatsapp.medio.origen", tipo=tipo)
             contenido, cabecera_tipo = adjuntos_de_canal.descargar_acotado(
                 c, url, headers=cabeceras, tope=tope, timeout=_espera(db))
     except ErrorDeDominio:
-        return None, f"[{tipo}: supera el tamaño máximo]"
+        return None, texto("whatsapp.medio.grande", tipo=tipo)
     except (httpx.HTTPError, ValueError, PermissionError):
         logger.warning("WhatsApp: no se pudo descargar el medio %s", media_id, exc_info=True)
-        return None, f"[{tipo}: no se pudo descargar]"
+        return None, texto("whatsapp.medio.fallo", tipo=tipo)
     mime = datos.get("mime_type") or info.get("mime_type") or cabecera_tipo or "application/octet-stream"
     nombre = adjuntos_de_canal.nombre_de_fichero(datos.get("filename"), mime, f"whatsapp-{tipo}")
     return adjuntos_de_canal.Fichero(nombre=nombre, tipo=mime, contenido=contenido), None
@@ -183,6 +185,7 @@ def procesar(db: Session, cuerpo: bytes, firma: Optional[str], payload: dict) ->
     la empresa del numero de cada cambio; 403 si no cuadra."""
     from app.services.service_desk import conversaciones
     procesados = duplicados = 0
+    anotadas: set = set()
     for entrada in payload.get("entry") or []:
         for cambio in entrada.get("changes") or []:
             valor = cambio.get("value") or {}
@@ -194,6 +197,12 @@ def procesar(db: Session, cuerpo: bytes, firma: Optional[str], payload: dict) ->
                 raise error(403, "firma_no_valida", detail="Firma de WhatsApp no válida")
             # La peticion no tiene usuario: corre en la empresa del numero.
             db.info["organization_id"], db.info["is_superadmin"] = org, False
+            # D-17: la llamada queda anotada en el sitio común (una vez por empresa).
+            if org not in anotadas:
+                from app.services.webhooks_entrantes import anotar
+                anotar(db, proveedor="whatsapp", organization_id=org, evento=cambio.get("field"), cuerpo=cuerpo,
+                       confirmar=False)
+                anotadas.add(org)
             nombres = {c.get("wa_id"): ((c.get("profile") or {}).get("name")) for c in valor.get("contacts") or []}
             for m in valor.get("messages") or []:
                 de = m.get("from")

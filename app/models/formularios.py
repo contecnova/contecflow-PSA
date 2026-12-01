@@ -18,6 +18,11 @@ empiezan por la empresa. Los textos van por idioma en JSON (`{"es": …, "en": �
   estándar, obligatoria, crítica, peso, opciones con puntos, N/A, evidencia exigida,
   lógica `visible_si` / `obligatoria_si`, tolerancias, control común, niveles LPA.
 - `frm_bancos`: bancos de preguntas (LPA y selección aleatoria).
+- `frm_envios` (F7, migración 241): las respuestas de los formularios de los OTROS módulos (PIR,
+  evaluaciones de desempeño, actas de ALM, formularios públicos y campos dinámicos del Service
+  Desk), una fila por registro del módulo (`origen_tipo` + `origen_id`) con la versión con la que se
+  respondió y el resultado de `evaluar`. Las auditorías siguen con `aud_respuestas` (por pregunta,
+  con evidencias e idempotencia).
 """
 import uuid
 
@@ -33,8 +38,13 @@ TIPOS_DE_PREGUNTA = (
 )
 #: Evidencia que puede exigir una pregunta.
 EVIDENCIAS = ("ninguna", "foto", "adjunto", "firma", "comentario")
-#: Usos de una plantilla (auditoría ahora; los demás en F7).
-USOS = ("auditoria", "pir", "acta", "riesgo_proveedor", "encuesta", "publico", "desempeno")
+#: Usos de una plantilla. F7 (30-11-2026): `pir`, `desempeno`, `acta`, `publico` y `service_desk` son
+#: los formularios de otros módulos; sus plantillas las mantiene su módulo (no salen en la biblioteca
+#: de Auditorías, `USOS_DE_MODULO`).
+USOS = ("auditoria", "pir", "acta", "riesgo_proveedor", "encuesta", "publico", "desempeno", "service_desk")
+USOS_DE_MODULO = ("pir", "desempeno", "acta", "publico", "service_desk")
+#: Qué es cada envío (`frm_envios.origen_tipo`): el registro del módulo al que pertenecen las respuestas.
+ORIGENES_DE_ENVIO = ("pir_revision", "evaluacion_desempeno", "acta_alm", "envio_publico", "ticket")
 ESTADOS_PLANTILLA = ("borrador", "publicada", "retirada")
 ESTADOS_VERSION = ("borrador", "publicada", "retirada")
 
@@ -161,7 +171,36 @@ class FrmPregunta(Base):
     niveles_lpa = Column(JSON, nullable=True)                   # [1, 2, …]
     etiquetas_riesgo = Column(JSON, nullable=True)
     muestras = Column(Integer, nullable=True)                   # tipo `muestreo`: n repeticiones
+    #: F7: lo propio del módulo de origen que el motor guarda y NO interpreta (p. ej. la fuente de un
+    #: campo de contexto del Service Desk o la clase exacta de una pregunta de desempeño), para que la
+    #: migración no pierda nada y el módulo lo siga mostrando igual.
+    extra = Column(JSON, nullable=True)
+
+
+class FrmEnvio(Base):
+    """Respuestas de un formulario de otro módulo (F7): una fila por registro de origen."""
+    __tablename__ = "frm_envios"
+    __table_args__ = (
+        Index("uq_frm_envios_org_origen", "organization_id", "origen_tipo", "origen_id", unique=True),
+    )
+
+    id = Column(String(36), primary_key=True, default=_id)       # = id del registro de origen si se puede
+    organization_id = _org()
+    plantilla_id = Column(String(36), ForeignKey("frm_plantillas.id", ondelete="SET NULL"), nullable=True,
+                          index=True)
+    version_id = Column(String(36), ForeignKey("frm_versiones.id", ondelete="SET NULL"), nullable=True, index=True)
+    uso = Column(String(30), nullable=False, index=True)
+    origen_tipo = Column(String(30), nullable=False)             # ORIGENES_DE_ENVIO
+    origen_id = Column(String(36), nullable=False)
+    respuestas = Column(JSON, nullable=False, default=dict)      # {clave: {valor, na, comentario}}
+    resultado = Column(JSON, nullable=True)                      # salida de `evaluar` (resumen)
+    estado = Column(String(15), nullable=False, default="abierto")  # abierto | enviado
+    respondido_por = _usuario()
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
 
 #: Orden de creación (padres antes); el borrado va al revés. Lo usa la migración 225.
 TABLAS = ("frm_plantillas", "frm_versiones", "frm_bancos", "frm_secciones", "frm_preguntas")
+#: F7 (migración 241).
+TABLAS_F7 = ("frm_envios",)

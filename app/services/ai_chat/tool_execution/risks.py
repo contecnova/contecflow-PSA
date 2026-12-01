@@ -10,7 +10,7 @@ from app.services.ai_chat.tool_execution.textos import mensaje as _msg
 def _get_project_risks(tool_input, db, user, now, is_financial_role):
     pid = tool_input.get("project_id", "")
     p = buscar_proyecto(db, user, pid)
-    if not p: return {"error": _msg(db, user, "proyecto_no_encontrado_id", id=pid)}
+    if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}
     q = db.query(Risk).filter(Risk.project_id == p.id)
     status_filter = tool_input.get("status", "")
     if status_filter and status_filter != "all":

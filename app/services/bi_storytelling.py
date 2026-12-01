@@ -137,7 +137,7 @@ def kpis_del_catalogo(db, org_id: str) -> dict:
 def _get_kpi_context(org_id: Optional[str]) -> dict:
     """KPI del catálogo (sesión propia con el contexto de la empresa)."""
     if not org_id:
-        return {"source": "unavailable", "error": "sin empresa"}
+        return {"source": "unavailable", "error": texto("ok.sin_empresa")}
     try:
         from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
         from app.db.session import SessionLocal
@@ -273,25 +273,12 @@ def _fallback_narrative(kpis: dict, lang: str, simbolo: str) -> str:
     oportunidades = kpis.get("open_opps")
     riesgo = kpis.get("high_risk_projects")
 
-    if lang == "es":
-        extra = "".join([
-            f" El margen medio de los proyectos es del {round(_to_number(margen), 1)}%." if margen is not None else "",
-            f" Hay {int(_to_number(oportunidades))} oportunidades abiertas." if oportunidades is not None else "",
-            f" {int(_to_number(riesgo))} proyectos activos tienen riesgo alto." if riesgo is not None else "",
-        ])
-        return (
-            f"**Resumen ejecutivo** (generado automáticamente)\n\n"
-            f"El portfolio activo cuenta con {projects} proyectos en curso. En el mes se han imputado "
-            f"{hours} horas, un {billable}% facturables. El pipeline ponderado es de "
-            f"{formatear_importe(pipeline, simbolo, idioma='es')} y hay {tickets} tickets abiertos.{extra}"
-        )
+    # 30-11-2026: del catálogo en es/en/zh (antes castellano o inglés fijos, sin chino).
+    from app.services.textos_de_salida import texto
     extra = "".join([
-        f" Average project margin {round(_to_number(margen), 1)}%." if margen is not None else "",
-        f" {int(_to_number(oportunidades))} open opportunities." if oportunidades is not None else "",
-        f" {int(_to_number(riesgo))} active high-risk projects." if riesgo is not None else "",
+        texto("bi.narrativa.margen", lang, margen=round(_to_number(margen), 1)) if margen is not None else "",
+        texto("bi.narrativa.oportunidades", lang, n=int(_to_number(oportunidades))) if oportunidades is not None else "",
+        texto("bi.narrativa.riesgo", lang, n=int(_to_number(riesgo))) if riesgo is not None else "",
     ])
-    return (
-        f"**Executive Summary** (auto-generated)\n\n"
-        f"Active portfolio: {projects} projects. {hours} hours logged this month ({billable}% billable). "
-        f"Weighted pipeline {formatear_importe(pipeline, simbolo, idioma='en')}; {tickets} open tickets.{extra}"
-    )
+    return texto("bi.narrativa.resumen", lang, proyectos=projects, horas=hours, facturable=billable,
+                 pipeline=formatear_importe(pipeline, simbolo, idioma=lang), tickets=tickets, extra=extra)

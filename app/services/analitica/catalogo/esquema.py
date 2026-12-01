@@ -89,7 +89,8 @@ def desde_semilla(datos: dict) -> Esquema:
     entidades = {}
     for e in datos.get("entidades") or []:
         cols = tuple(Columna(c["columna"], c.get("tipo", "texto"), c.get("sensibilidad", "interna"),
-                             c.get("capacidad_requerida"), True) for c in e.get("columnas") or [])
+                             c.get("capacidad_requerida") or e.get("capacidad_requerida"), True)
+                     for c in e.get("columnas") or [])
         entidades[e["clave"]] = Entidad(e["clave"], nombre_de_vista(e["clave"]), cols, e.get("columna_fecha"),
                                         e.get("columna_proyecto"), e.get("columna_usuario"), True,
                                         tuple(e.get("legibles") or ()))

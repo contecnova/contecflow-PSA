@@ -228,7 +228,8 @@ def listar(db: Session, usuario, filtros: dict) -> dict:
 # ── El ciclo completo ────────────────────────────────────────────────────────
 
 def _aprobacion(db: Session, p) -> Optional[dict]:
-    from app.models.billing_reports import ApprovalRequest, FinancialApprovalAuditLog
+    from app.models.billing_reports import ApprovalRequest
+    from app.services.approval_engine._base import entradas_financieras
     from app.services.approval_engine import pasos as _pasos
     req = db.query(ApprovalRequest).filter(ApprovalRequest.entity_type == solicitudes.TIPO_DE_APROBACION,
                                            ApprovalRequest.entity_id == p.id) \
@@ -237,9 +238,7 @@ def _aprobacion(db: Session, p) -> Optional[dict]:
         return None
     pasos = _pasos.pasos_de(db, req)
     nombres = _nombres(db, [d.approver_id for d in req.decisions or []])
-    escalados = db.query(FinancialApprovalAuditLog).filter(FinancialApprovalAuditLog.request_id == req.id,
-                                                           FinancialApprovalAuditLog.action == "timeout") \
-        .order_by(FinancialApprovalAuditLog.created_at).all()
+    escalados = entradas_financieras(db, req.id, "timeout")
     return {"id": req.id, "estado": req.status, "paso_actual": req.current_step,
             "pasos": [{"orden": s.step_order, "nombre": s.name, "tipo": getattr(s, "kind", None) or "approve",
                        "aprobador": s.approver_type, "rol": s.approver_role} for s in pasos],

@@ -22,7 +22,8 @@ def _handler(clave_alerta: str):
     def metrica(db, d_from: date, d_to: date, top_n: int, project_ids=None, organization_id=None,
                 **kwargs) -> tuple[list[dict], dict]:
         if project_ids is not None:
-            return [], {"aviso": "serie de empresa: requiere ver toda la empresa"}
+            from app.services.textos_de_salida import texto
+        return [], {"aviso": texto("metricas.serie_de_empresa")}
         from app.services.bi_smart_alerts.metrics import serie_con_meses
         valores, meses = serie_con_meses(db, clave_alerta, organization_id)
         desde, hasta = d_from.strftime("%Y-%m"), d_to.strftime("%Y-%m")

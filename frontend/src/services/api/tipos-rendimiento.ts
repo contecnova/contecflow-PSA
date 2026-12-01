@@ -259,6 +259,27 @@ export type PreguntaDeEvaluacion = {
   required: boolean
   scale_min: number | null
   scale_max: number | null
+  /** Cierre de F7: el texto y la ayuda en cada idioma (motor común); `label`/`hint`, los del idioma de la empresa. */
+  textos?: Record<string, string> | null
+  ayudas?: Record<string, string> | null
+}
+
+/** GET /performance/cycles/{id}/formulario (cierre de F7, docs/AUDITORIAS.md §16.8): el cuestionario del ciclo para
+ *  el constructor común. `editable` solo con el ciclo en borrador (activo o cerrado = congelado). */
+export type FormularioDeCiclo = {
+  version_id: string | null
+  version: number | null
+  estado: string | null
+  editable: boolean
+  idioma: string
+  tipos: string[]
+  definicion: { secciones: { clave: string; titulos?: Record<string, string>; preguntas: Record<string, unknown>[] }[] }
+}
+
+/** POST /performance/cycles/{id}/formulario/traducir: propuesta (no guarda). */
+export type TraduccionDeCuestionario = {
+  definicion: { secciones: { clave: string; preguntas: Record<string, unknown>[] }[] }
+  informe: { origen?: string; servicio: string | null; idiomas: Record<string, { catalogo: number; servicio: number; pendientes: number }> }
 }
 
 /** GET /performance/cycles/{id}/eligible-reviewers/{reviewee}/{type}. */

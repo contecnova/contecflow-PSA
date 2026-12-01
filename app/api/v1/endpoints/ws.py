@@ -214,6 +214,7 @@ async def _get_redis():
 # `services → endpoints`. Re-exportamos aquí para mantener retrocompatibilidad
 # con cualquier importador externo que hiciera `from app.api.v1.endpoints.ws import manager`.
 from app.services.ws_manager import ConnectionManager, manager  # noqa: F401
+from app.services.textos_de_salida import texto
 
 
 async def _validate_jwt(token: str, db) -> str:
@@ -444,7 +445,7 @@ async def _identidad_de_la_conexion(
         consumir = _consume_portal_ws_ticket if portal else _consume_ws_ticket
         identidad = await consumir(ticket)
         if not identidad:
-            await websocket.close(code=4001, reason="Ticket inválido o expirado")
+            await websocket.close(code=4001, reason=texto("ws.ticket"))
             return None
         return identidad
 
@@ -454,10 +455,7 @@ async def _identidad_de_la_conexion(
         if settings.ENVIRONMENT in {"production", "staging"}:
             await websocket.close(
                 code=4003,
-                reason=(
-                    "Token en URL no permitido en production. "
-                    f"Usa ?ticket= (GET {ruta_del_ticket})."
-                ),
+                reason=texto("ws.token_en_url"),
             )
             return None
         if portal:
@@ -466,7 +464,7 @@ async def _identidad_de_la_conexion(
         else:
             identidad = await _validate_jwt(token, db)
         if not identidad:
-            await websocket.close(code=4001, reason="Token inválido")
+            await websocket.close(code=4001, reason=texto("ws.token"))
             return None
         return identidad
 
@@ -527,7 +525,7 @@ async def ws_notifications(
             # por mensaje.
             usuario = await run_db(_ws_svc.get_active_user_by_id, db, user_id)
             if not usuario:
-                await websocket.close(code=4001, reason="Usuario no encontrado")
+                await websocket.close(code=4001, reason=texto("ok.usuario_no_encontrado"))
                 return
             await run_db(usuario_en_su_organizacion_activa, db, usuario, org_activa)
             publicar_contexto_de_tenant(db, usuario)
@@ -618,7 +616,7 @@ async def ws_portal_notifications(
 
             cliente = await run_db(_cliente_activo, db, client_id)
             if not cliente:
-                await websocket.close(code=4001, reason="Cliente no encontrado")
+                await websocket.close(code=4001, reason=texto("ok.cliente_no_encontrado"))
                 return
             publicar_contexto_de_tenant(db, cliente, es_cliente=True)
 
@@ -797,7 +795,7 @@ async def _bucle_de_documento(
         while True:
             raw = await websocket.receive_text()
             if len(raw) > MAX_MSG_SIZE:
-                await websocket.close(code=4009, reason="Mensaje demasiado grande")
+                await websocket.close(code=4009, reason=texto("ok.mensaje_grande"))
                 break
             try:
                 msg = json.loads(raw)
@@ -870,7 +868,7 @@ async def ws_doc_collab(
                 check_document_access(doc, user, required_level=None)  # viewer mínimo
             except Exception:
                 log.info("Doc WS access denied for user=%s doc=%s", user_id, doc_id, exc_info=True)
-                await websocket.close(code=4003, reason="Sin permiso para acceder al documento")
+                await websocket.close(code=4003, reason=texto("ws.sin_permiso_documento"))
                 return
 
             await websocket.accept()
@@ -926,7 +924,7 @@ async def _bucle_de_cuaderno(websocket: WebSocket, sala: str, user_id: str, pued
         while True:
             raw = await websocket.receive_text()
             if len(raw) > MAX_MSG_SIZE:
-                await websocket.close(code=4009, reason="Mensaje demasiado grande")
+                await websocket.close(code=4009, reason=texto("ok.mensaje_grande"))
                 break
             try:
                 msg = json.loads(raw)
@@ -971,7 +969,7 @@ async def ws_notebook_collab(
             if user and (user.is_superadmin or await run_db(_capacidades.tiene, db, user, "cuaderno.usar")):
                 permiso = await run_db(_permiso_en_pagina_de_cuaderno, db, user, page_id)
             if not permiso:
-                await websocket.close(code=4003, reason="Sin permiso para esta página")
+                await websocket.close(code=4003, reason=texto("ws.sin_permiso_pagina"))
                 return
             await websocket.accept()
             async with _doc_rooms_lock:

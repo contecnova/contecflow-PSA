@@ -252,6 +252,23 @@ def _field_spec(provider: str, key: str) -> Optional[ProviderField]:
     return next((f for f in spec["fields"] if f[0] == key), None)
 
 
+def es_campo_secreto(provider: str, key: str) -> bool:
+    """Si `provider.key` es un secreto: lo dice el registro; fuera del registro, sí (lado seguro)."""
+    field = _field_spec(provider, key)
+    return True if field is None else bool(field[2])
+
+
+def _invalidar_al_confirmar(db: Session, provider: str) -> None:
+    """Caché local ya; la de los demás procesos, cuando quien llama confirme."""
+    from sqlalchemy import event
+    _invalidate_cache_local(provider)
+
+    def _tras_confirmar(_sesion) -> None:
+        invalidate_cache(provider)
+
+    event.listen(db, "after_commit", _tras_confirmar, once=True)
+
+
 def _coerce(value: str, type_: str) -> Any:
     if value is None or value == "":
         return None
@@ -308,6 +325,7 @@ def _read_row(db: Session, provider: str, key: str, org_id: Optional[str]) -> Op
     q = db.query(IntegrationCredential).filter(
         IntegrationCredential.provider == provider,
         IntegrationCredential.key == key,
+        IntegrationCredential.conexion_id.is_(None),   # D-16: las de una conexión van aparte
     )
     if org_id is None:
         return q.filter(IntegrationCredential.organization_id.is_(None)).first()
@@ -353,8 +371,9 @@ def secreto_propio_de_la_organizacion(
 
     Segunda auditoria 2026-11 (#8, #9): los webhooks entrantes (Slack, Twilio)
     verifican con el secreto de la organizacion destinataria. Primero la
-    credencial cifrada `provider.key`; si no, el ajuste de ejecucion
-    `setting_key` de esa organizacion. `None` si no tiene propio: quien llama
+    credencial cifrada `provider.key`; si no, y solo si el campo NO es secreto
+    (D-16, migración 258), el ajuste de ejecucion `setting_key` de esa
+    organizacion. `None` si no tiene propio: quien llama
     usa entonces el global. Sin cache: se lee una vez por peticion entrante y un
     secreto rotado tiene que valer al instante.
     """
@@ -367,16 +386,41 @@ def secreto_propio_de_la_organizacion(
         fila = db.query(IntegrationCredential).filter(
             IntegrationCredential.provider == provider,
             IntegrationCredential.key == key,
+            IntegrationCredential.conexion_id.is_(None),   # D-16
             IntegrationCredential.organization_id == org_id,
         ).first()
         if fila is not None:
             valor = decrypt_value(fila.value_encrypted) if fila.value_encrypted else fila.value
             if valor:
                 return str(valor)
+        # D-16 resto completo (01-12-2026, migración 258): un SECRETO ya no se lee de un ajuste
+        # (`app_settings`, en claro); la migración pasó los que había a la credencial. Lo no
+        # secreto (id de tenant, sitio de SharePoint...) sigue pudiendo venir de su ajuste.
+        if es_campo_secreto(provider, key):
+            return None
         ajuste = db.query(AppSetting).filter(
             AppSetting.key == setting_key, AppSetting.organization_id == org_id,
         ).first()
     return (ajuste.value or None) if ajuste is not None else None
+
+
+def valor_guardado(db: Session, provider: str, key: str, org_id: Optional[str]) -> Optional[str]:
+    """Lo guardado en la base (la fila de la empresa o, si el proveedor lo admite, la global), en claro.
+
+    Sin el respaldo del entorno ni caché: para quien pone su propio respaldo (e-firma, D-16).
+    """
+    if _field_spec(provider, key) is None:
+        raise ErrorConCodigo("integracion_campo_desconocido", detail=f"unknown integration field: {provider}.{key}", proveedor=provider, campo=key)
+    def _de(fila):
+        if fila is None:
+            return None
+        valor = decrypt_value(fila.value_encrypted) if fila.value_encrypted else fila.value
+        return str(valor) if valor else None
+
+    valor = _de(_read_row(db, provider, key, org_id))
+    if not valor and org_id and not _sin_respaldo_global(provider):
+        valor = _de(_read_row(db, provider, key, None))   # la propia vacía no cuenta: la global
+    return valor
 
 
 def get_provider_config(db: Session, provider: str, org_id: Optional[str] = None) -> dict[str, Any]:
@@ -446,6 +490,7 @@ def _upsert_credential(
         .filter(
             IntegrationCredential.provider == provider,
             IntegrationCredential.key == key,
+            IntegrationCredential.conexion_id.is_(None),   # D-16
             IntegrationCredential.organization_id == org_id if org_id is not None
             else IntegrationCredential.organization_id.is_(None),
         )
@@ -498,7 +543,14 @@ def set_credential(
     *,
     actor_ip: Optional[str] = None,
     actor_ua: Optional[str] = None,
+    confirmar: bool = True,
 ) -> dict[str, Any]:
+    """Guarda la credencial con su auditoría.
+
+    `confirmar=False` (D-16 resto, 01-12-2026): no confirma; la caché se invalida cuando
+    confirme quien llama (para guardar varias credenciales y otros ajustes en una sola
+    transacción, como la pantalla de e-firma).
+    """
     field = _field_spec(provider, key)
     if field is None:
         raise ErrorConCodigo("integracion_campo_desconocido", detail=f"unknown integration field: {provider}.{key}", proveedor=provider, campo=key)
@@ -574,10 +626,13 @@ def set_credential(
         organization_id=org_id,
         en_la_transaccion=True,
     )
-    db.commit()
-    invalidate_cache(provider)   # después del commit: nadie relee el valor viejo
-    if row is not None and row.id is not None:
-        db.refresh(row)
+    if not confirmar:
+        _invalidar_al_confirmar(db, provider)
+    else:
+        db.commit()
+        invalidate_cache(provider)   # después del commit: nadie relee el valor viejo
+        if row is not None and row.id is not None:
+            db.refresh(row)
 
     if row is None:
         return {"provider": provider, "key": key, "configured": False, "source": "unset"}
@@ -590,6 +645,343 @@ def set_credential(
     }
 
 
+# ── Secretos de una conexión (D-16 resto, 01-12-2026, migración 253) ─────────
+#
+# Las integraciones que admiten VARIAS conexiones por empresa (cada fila de su tabla es una
+# conexión: `integration_configs`, `sd_jira_configs`, `collaboration_integrations`,
+# `integration_instances`, `sw_config`) guardan aquí sus secretos, con `conexion_id` = el id de
+# la fila. Mismo cifrado (`encrypt_value`), misma rotación de clave (la de `value_encrypted`) y
+# misma auditoría (`record_change`, scope «integration», dentro de la transacción de quien
+# llama) que las credenciales de la empresa. Las filas de conexión no salen en el formulario de
+# credenciales (`describe_provider` solo lee las de `conexion_id` NULL) ni sirven de respaldo.
+
+#: Proveedores de las conexiones (no están en `PROVIDER_REGISTRY`: no tienen formulario propio).
+CONEXION_INTEGRACION = "conexion.integracion"        # integration_configs (GitHub, calendario, contabilidad…)
+CONEXION_JIRA = "conexion.jira"                      # sd_jira_configs
+CONEXION_COLABORACION = "conexion.colaboracion"      # collaboration_integrations (OAuth del chat)
+CONEXION_MARKETPLACE = "conexion.marketplace"        # integration_instances (configuración cifrada entera)
+CONEXION_CMDB_SOFTWARE = "conexion.cmdb_software"    # sw_config (NVD y GHSA)
+# D-16 resto completo (01-12-2026, migración 258): los últimos secretos que vivían fuera.
+CONEXION_IA = "conexion.ia"                          # ai_providers.api_key -> `api_key`
+CONEXION_SSO = "conexion.sso"                        # sso_configs.oidc_client_secret -> `oidc_client_secret`
+CONEXION_WEBHOOK = "conexion.webhook"                # webhooks.secret (firma de los salientes) -> `secret`
+CONEXION_CMDB_DISCOVERY = "conexion.cmdb_discovery"  # cmdb_discovery_providers.config_json -> `config` (JSON entero)
+# Blobs JSON de `app_settings` con secretos anidados: `conexion_id` = id de la fila del ajuste.
+AJUSTE_BI_ETL = "ajuste.bi_etl"                      # `bi.phase2.connector_configs` -> `<conector>.<campo>`
+AJUSTE_BI_O365 = "ajuste.bi_o365"                    # `bi.o365.config` -> `client_secret`
+AJUSTE_REUNIONES = "ajuste.reuniones"                # `reuniones.config` -> `<bloque>.<campo>`
+PROVEEDORES_DE_CONEXION = (CONEXION_INTEGRACION, CONEXION_JIRA, CONEXION_COLABORACION, CONEXION_MARKETPLACE,
+                           CONEXION_CMDB_SOFTWARE, CONEXION_IA, CONEXION_SSO, CONEXION_WEBHOOK,
+                           CONEXION_CMDB_DISCOVERY, AJUSTE_BI_ETL, AJUSTE_BI_O365, AJUSTE_REUNIONES)
+
+#: Qué tabla es cada proveedor de conexión (para el oyente que borra los secretos de una fila
+#: borrada, `app/db/secretos_de_conexiones.py`, y para la documentación).
+TABLA_DE_CADA_PROVEEDOR = {
+    CONEXION_INTEGRACION: "integration_configs", CONEXION_JIRA: "sd_jira_configs",
+    CONEXION_COLABORACION: "collaboration_integrations", CONEXION_MARKETPLACE: "integration_instances",
+    CONEXION_CMDB_SOFTWARE: "sw_config", CONEXION_IA: "ai_providers", CONEXION_SSO: "sso_configs",
+    CONEXION_WEBHOOK: "webhooks", CONEXION_CMDB_DISCOVERY: "cmdb_discovery_providers",
+    AJUSTE_BI_ETL: "app_settings", AJUSTE_BI_O365: "app_settings", AJUSTE_REUNIONES: "app_settings",
+}
+
+
+def _fila_de_conexion(db: Session, proveedor: str, conexion_id: str, clave: str) -> Optional[IntegrationCredential]:
+    from app.db.session import sin_filtro_de_tenant
+    # Por `conexion_id` (el id de la fila de la conexión, único): no hace falta la empresa y así
+    # lo leen también los trabajos de fondo y los webhooks, que corren sin empresa publicada.
+    with sin_filtro_de_tenant(db):
+        return (db.query(IntegrationCredential)
+                .filter(IntegrationCredential.provider == proveedor,
+                        IntegrationCredential.conexion_id == conexion_id,
+                        IntegrationCredential.key == clave)
+                .first())
+
+
+def secreto_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str], clave: str) -> Optional[str]:
+    """El secreto `clave` de la conexión, descifrado (None si no hay)."""
+    if not conexion_id:
+        return None
+    fila = _fila_de_conexion(db, proveedor, conexion_id, clave)
+    if fila is None or not fila.value_encrypted:
+        return None
+    return decrypt_value(fila.value_encrypted)
+
+
+def secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str]) -> dict[str, str]:
+    """Todos los secretos de la conexión, `{clave: valor}` descifrados."""
+    if not conexion_id:
+        return {}
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        filas = (db.query(IntegrationCredential)
+                 .filter(IntegrationCredential.provider == proveedor,
+                         IntegrationCredential.conexion_id == conexion_id).all())
+    salida = {}
+    for f in filas:
+        valor = decrypt_value(f.value_encrypted) if f.value_encrypted else None
+        if valor is not None:
+            salida[f.key] = valor
+    return salida
+
+
+def tiene_secreto_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str], clave: str) -> bool:
+    if not conexion_id:
+        return False
+    fila = _fila_de_conexion(db, proveedor, conexion_id, clave)
+    return bool(fila is not None and fila.value_encrypted)
+
+
+def guardar_secreto_de_conexion(db: Session, *, proveedor: str, conexion_id: str, clave: str, valor: Optional[str],
+                                organization_id: Optional[str], actor_id: Optional[str] = None) -> None:
+    """Guarda (o borra, con valor vacío) el secreto de la conexión, con su auditoría. No confirma."""
+    if proveedor not in PROVEEDORES_DE_CONEXION:
+        raise ErrorConCodigo("proveedor_no_soportado", detail=f"unknown provider: {proveedor}", proveedor=proveedor)
+    fila = _fila_de_conexion(db, proveedor, conexion_id, clave)
+    anterior = fila.value_encrypted if fila is not None else None
+    if valor in (None, ""):
+        if fila is None:
+            return
+        db.delete(fila)
+        nuevo = None
+    else:
+        nuevo = encrypt_value(str(valor))
+        if fila is None:
+            fila = IntegrationCredential(provider=proveedor, key=clave, conexion_id=conexion_id,
+                                         organization_id=organization_id, is_secret=True, updated_by=actor_id)
+            db.add(fila)
+        fila.value_encrypted, fila.value, fila.is_secret, fila.updated_by = nuevo, None, True, actor_id
+    db.flush()
+    from app.services.settings_audit_service import record_change
+    record_change(db, scope="integration", provider=proveedor, key=f"{clave}@{conexion_id}", is_secret=True,
+                  old_value=anterior, new_value=nuevo, actor_id=actor_id, organization_id=organization_id,
+                  en_la_transaccion=True)
+
+
+def borrar_secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str], *,
+                                organization_id: Optional[str], actor_id: Optional[str] = None) -> int:
+    """Borra todos los secretos de la conexión (al desactivarla o borrarla), con su auditoría. No confirma."""
+    if not conexion_id:
+        return 0
+    claves = list(secretos_de_conexion(db, proveedor, conexion_id))
+    for clave in claves:
+        guardar_secreto_de_conexion(db, proveedor=proveedor, conexion_id=conexion_id, clave=clave, valor=None,
+                                    organization_id=organization_id, actor_id=actor_id)
+    return len(claves)
+
+
+def mover_secretos_de_conexion(db: Session, proveedor: str, conexion_id: Optional[str],
+                               organization_id: Optional[str]) -> int:
+    """Los secretos de la conexión pasan a la empresa `organization_id` (la conexión cambió de empresa)."""
+    if not conexion_id:
+        return 0
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        filas = (db.query(IntegrationCredential)
+                 .filter(IntegrationCredential.provider == proveedor,
+                         IntegrationCredential.conexion_id == conexion_id).all())
+    for f in filas:
+        f.organization_id = organization_id
+    if filas:
+        db.flush()
+    return len(filas)
+
+
+# ── Configuración con secretos de una conexión de `integration_configs` ──────
+
+def _rutas_secretas(valor, prefijo: str = "") -> list[tuple[str, str]]:
+    """[(ruta, valor)] de las cadenas con nombre sensible (`secret_utils`), en cualquier nivel."""
+    from app.core.secret_utils import _is_sensitive_key
+    salida: list[tuple[str, str]] = []
+    if isinstance(valor, dict):
+        for k, v in valor.items():
+            ruta = f"{prefijo}.{k}" if prefijo else str(k)
+            if isinstance(v, str) and v and _is_sensitive_key(str(k)):
+                salida.append((ruta, v))
+            else:
+                salida += _rutas_secretas(v, ruta)
+    elif isinstance(valor, list):
+        for i, v in enumerate(valor):
+            salida += _rutas_secretas(v, f"{prefijo}[{i}]")
+    return salida
+
+
+def _sin_secretos(valor):
+    """La configuración sin las cadenas sensibles (se quedan en el almacén común)."""
+    from app.core.secret_utils import _is_sensitive_key
+    if isinstance(valor, dict):
+        return {k: _sin_secretos(v) for k, v in valor.items()
+                if not (isinstance(v, str) and v and _is_sensitive_key(str(k)))}
+    if isinstance(valor, list):
+        return [_sin_secretos(v) for v in valor]
+    return valor
+
+
+def _poner(destino, ruta: str, valor) -> None:
+    import re
+    partes = [p for p in re.split(r"\.|(\[\d+\])", ruta) if p]
+    actual = destino
+    for i, parte in enumerate(partes):
+        ultimo = i == len(partes) - 1
+        indice = int(parte[1:-1]) if parte.startswith("[") else None
+        if indice is not None:
+            if not isinstance(actual, list) or indice >= len(actual):
+                return
+            if ultimo:
+                actual[indice] = valor
+            else:
+                actual = actual[indice]
+        else:
+            if not isinstance(actual, dict):
+                return
+            if ultimo:
+                actual[parte] = valor
+            else:
+                actual = actual.setdefault(parte, {})
+
+
+def config_de_conexion(db: Session, fila) -> dict:
+    """La configuración de una fila de `integration_configs` con sus secretos (del almacén común)."""
+    import json
+    try:
+        cfg = json.loads(fila.config or "{}")
+    except (TypeError, ValueError):
+        cfg = {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    for clave, valor in secretos_de_conexion(db, CONEXION_INTEGRACION, fila.id).items():
+        if clave.startswith("config."):
+            _poner(cfg, clave[len("config."):], valor)
+    return cfg
+
+
+def guardar_config_de_conexion(db: Session, fila, config: Optional[dict], *, actor_id: Optional[str] = None) -> None:
+    """Guarda la configuración: lo no secreto en la fila; cada secreto, en el almacén común. No confirma."""
+    import json
+    actuales = {k for k in secretos_de_conexion(db, CONEXION_INTEGRACION, fila.id) if k.startswith("config.")}
+    nuevos = dict(_rutas_secretas(config or {})) if config else {}
+    fila.config = json.dumps(_sin_secretos(config)) if config else None
+    for ruta, valor in nuevos.items():
+        guardar_secreto_de_conexion(db, proveedor=CONEXION_INTEGRACION, conexion_id=fila.id, clave=f"config.{ruta}",
+                                    valor=valor, organization_id=fila.organization_id, actor_id=actor_id)
+    for clave in actuales - {f"config.{r}" for r in nuevos}:
+        guardar_secreto_de_conexion(db, proveedor=CONEXION_INTEGRACION, conexion_id=fila.id, clave=clave,
+                                    valor=None, organization_id=fila.organization_id, actor_id=actor_id)
+
+
+# ── Secretos internos de la empresa (D-16 resto completo, 01-12-2026, migración 258) ──
+#
+# Secretos que NO teclea nadie en el formulario de credenciales (los obtiene el propio
+# servidor: tokens OAuth de e-firma, secreto del webhook de Jira que se genera al
+# registrarlo). Antes eran filas de `app_settings`. Son filas de empresa (`conexion_id`
+# NULL) con un proveedor `interno.*` que no está en `PROVIDER_REGISTRY` (no sale en la
+# pantalla). Mismo cifrado, rotación y auditoría que el resto. Sin `org_id`, la fila global.
+
+INTERNO_DOCUSIGN = "interno.docusign"        # access_token, refresh_token (antes `esign.docusign_*_token`)
+INTERNO_ADOBE_SIGN = "interno.adobe_sign"    # access_token, refresh_token (antes `esign.adobe_sign_*_token`)
+INTERNO_JIRA = "interno.jira"                # webhook_secret (antes el ajuste `jira_webhook_secret`)
+#: Valores que la migración 258 sacó de `app_settings` o que perdieron frente a otro (conflicto) y
+#: que NADIE lee: se conservan cifrados aquí para no perder un dato (clave `<origen>:<nombre>`),
+#: con rotación; el deshacer de la migración los devuelve a su sitio.
+INTERNO_HEREDADO = "interno.heredado"
+PROVEEDORES_INTERNOS = (INTERNO_DOCUSIGN, INTERNO_ADOBE_SIGN, INTERNO_JIRA, INTERNO_HEREDADO)
+
+#: Ajustes de `app_settings` que son secretos de una integración: no se pueden escribir por la API
+#: de ajustes (D-16, migración 258: van al almacén común). Los nombres de entorno de los campos
+#: secretos del registro, los ajustes de respaldo que leía `secreto_propio_de_la_organizacion`, el
+#: secreto del webhook de Jira, el token de Jira heredado y los de e-firma.
+AJUSTES_DE_RESPALDO_SECRETOS = {
+    "SLACK_BOT_TOKEN": (("slack", "bot_token"),),
+    "SLACK_WEBHOOK_URL": (("slack", "webhook_url"),),
+    "SLACK_SIGNING_SECRET": (("slack", "signing_secret"),),
+    "TEAMS_WEBHOOK_URL": (("microsoft", "teams_webhook"), ("ms_graph", "teams_webhook")),
+    "AZURE_CLIENT_SECRET": (("ms_graph", "client_secret"),),
+    "TWILIO_AUTH_TOKEN": (("twilio", "auth_token"),),
+    "WHATSAPP_ACCESS_TOKEN": (("whatsapp", "access_token"),),
+    "WHATSAPP_APP_SECRET": (("whatsapp", "app_secret"),),
+    "WHATSAPP_VERIFY_TOKEN": (("whatsapp", "verify_token"),),
+    "STRIPE_SECRET_KEY": (("stripe", "secret_key"),),
+    "STRIPE_WEBHOOK_SECRET": (("stripe", "webhook_secret"),),
+}
+_OTROS_AJUSTES_SECRETOS = frozenset({
+    "jira_webhook_secret", "jira_api_token",
+    "esign.docusign_integration_key", "esign.docusign_secret_key", "esign.docusign_access_token",
+    "esign.docusign_refresh_token", "esign.adobe_sign_client_id", "esign.adobe_sign_client_secret",
+    "esign.adobe_sign_access_token", "esign.adobe_sign_refresh_token",
+})
+
+
+def es_ajuste_de_credencial(clave: str) -> bool:
+    """Si `clave` (de `app_settings`) es en realidad un secreto de una integración (D-16)."""
+    if clave in AJUSTES_DE_RESPALDO_SECRETOS or clave in _OTROS_AJUSTES_SECRETOS:
+        return True
+    return any(f[2] and f[4] == clave for spec in PROVIDER_REGISTRY.values() for f in spec["fields"])
+
+
+def _fila_interna(db: Session, proveedor: str, clave: str, org_id: Optional[str]) -> Optional[IntegrationCredential]:
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        q = db.query(IntegrationCredential).filter(
+            IntegrationCredential.provider == proveedor, IntegrationCredential.key == clave,
+            IntegrationCredential.conexion_id.is_(None))
+        q = q.filter(IntegrationCredential.organization_id == org_id) if org_id \
+            else q.filter(IntegrationCredential.organization_id.is_(None))
+        return q.first()
+
+
+def secreto_interno(db: Session, proveedor: str, clave: str, org_id: Optional[str], *,
+                    respaldo_global: bool = False) -> Optional[str]:
+    """El secreto interno de la empresa, descifrado; con `respaldo_global`, si no tiene, el global."""
+    fila = _fila_interna(db, proveedor, clave, org_id)
+    if (fila is None or not fila.value_encrypted) and org_id and respaldo_global:
+        fila = _fila_interna(db, proveedor, clave, None)
+    if fila is None or not fila.value_encrypted:
+        return None
+    return decrypt_value(fila.value_encrypted)
+
+
+def guardar_secreto_interno(db: Session, *, proveedor: str, clave: str, valor: Optional[str],
+                            org_id: Optional[str], actor_id: Optional[str] = None) -> None:
+    """Guarda (o borra, con valor vacío) un secreto interno, con su auditoría. No confirma."""
+    if proveedor not in PROVEEDORES_INTERNOS:
+        raise ErrorConCodigo("proveedor_no_soportado", detail=f"unknown provider: {proveedor}", proveedor=proveedor)
+    fila = _fila_interna(db, proveedor, clave, org_id)
+    anterior = fila.value_encrypted if fila is not None else None
+    if valor in (None, ""):
+        if fila is None:
+            return
+        db.delete(fila)
+        nuevo = None
+    else:
+        nuevo = encrypt_value(str(valor))
+        if fila is None:
+            fila = IntegrationCredential(provider=proveedor, key=clave, organization_id=org_id, is_secret=True)
+            db.add(fila)
+        fila.value_encrypted, fila.value, fila.is_secret, fila.updated_by = nuevo, None, True, actor_id
+    db.flush()
+    from app.services.settings_audit_service import record_change
+    record_change(db, scope="integration", provider=proveedor, key=clave, is_secret=True, old_value=anterior,
+                  new_value=nuevo, actor_id=actor_id, organization_id=org_id, en_la_transaccion=True)
+
+
+# ── Secretos de un ajuste JSON (`app_settings`) ──────────────────────────────
+
+def fila_de_ajuste(db: Session, clave: str, org_id: Optional[str], *, crear: bool = False,
+                   descripcion: Optional[str] = None):
+    """La fila de `app_settings` (`clave`, empresa o global) a la que cuelgan sus secretos.
+
+    Con `crear`, la crea vacía (`{}`) y la escribe (flush) para tener su id. No confirma.
+    """
+    from app.models.settings import AppSetting
+    q = db.query(AppSetting).filter(AppSetting.key == clave)
+    q = q.filter(AppSetting.organization_id == org_id) if org_id else q.filter(AppSetting.organization_id.is_(None))
+    fila = q.first()
+    if fila is None and crear:
+        fila = AppSetting(key=clave, organization_id=org_id, value="{}", description=descripcion)
+        db.add(fila)
+        db.flush()
+    return fila
+
+
 __all__ = [
     "PROVIDER_REGISTRY",
     "list_providers",
@@ -598,4 +990,18 @@ __all__ = [
     "get_provider_config",
     "set_credential",
     "invalidate_cache",
+    "secreto_de_conexion",
+    "secretos_de_conexion",
+    "tiene_secreto_de_conexion",
+    "guardar_secreto_de_conexion",
+    "borrar_secretos_de_conexion",
+    "config_de_conexion",
+    "guardar_config_de_conexion",
+    "es_campo_secreto",
+    "es_ajuste_de_credencial",
+    "valor_guardado",
+    "mover_secretos_de_conexion",
+    "secreto_interno",
+    "guardar_secreto_interno",
+    "fila_de_ajuste",
 ]

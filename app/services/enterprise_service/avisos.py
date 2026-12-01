@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.enterprise import Notification
 from datetime import timedelta
 from sqlalchemy import func as _func
+from app.services.textos_de_salida import texto
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────
@@ -94,4 +95,4 @@ def clear_old_notifications(current_user, days: int, db: Session) -> dict:
         Notification.created_at < cutoff,
     ).update({"is_active": False}, synchronize_session=False)
     db.commit()
-    return {"ok": True, "deleted": deleted, "message": "Notificaciones antiguas eliminadas correctamente"}
+    return {"ok": True, "deleted": deleted, "message": texto("ok.avisos_antiguos_eliminados")}

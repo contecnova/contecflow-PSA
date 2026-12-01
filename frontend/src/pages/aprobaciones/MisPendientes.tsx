@@ -2,6 +2,7 @@
  * Pestaña de aprobaciones pendientes del usuario y aviso de fuera de la oficina.
  * Troceado de ApprovalsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
+import { etiquetaDeTipo } from '../../lib/legible'
 import PoliticaDeLaSolicitud from '../../components/politicas/PoliticaDeLaSolicitud'
 import { useId, useState } from 'react'
 import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
@@ -180,7 +181,7 @@ export function MyPendingTab() {
             <div key={req.id} className={`ds-card apv-solicitud${marcada ? ' apv-solicitud--marcada' : isUrgent ? ' apv-solicitud--urgente' : ''}`}>
               <div className="apv-solicitud__fila">
                 <Checkbox className="apv-casilla apv-casilla--arriba"
-                  aria-label={t('approvals.select_request_aria', { name: req.entity_summary || req.entity_id })}
+                  aria-label={t('approvals.select_request_aria', { name: req.entity_summary || etiquetaDeTipo(t, req.entity_type) })}
                   checked={marcada} onChange={() => toggleSelect(req.id)} />
                 <div className="u-flex1-min0">
                   <div className="ds-row-wrap apv-solicitud__chips">
@@ -189,7 +190,7 @@ export function MyPendingTab() {
                       <span className="ds-muted u-xs">{t('approvals.step_n', { order: req.step_order })}: {req.step_name}</span>
                     )}
                   </div>
-                  <div className="apv-solicitud__titulo">{req.entity_summary || req.entity_id}</div>
+                  <div className="apv-solicitud__titulo">{req.entity_summary || etiquetaDeTipo(t, req.entity_type)}</div>
                   <div className="ds-muted">{t('approvals.request_by')}: {req.requester_name} · {fmtDateTime(req.created_at)}</div>
                   <PoliticaDeLaSolicitud resumen={req.politica} entidadId={req.entity_id} origenDelPaso={req.step_origin} />
                   {isUrgent && (
@@ -201,7 +202,7 @@ export function MyPendingTab() {
                 </div>
                 <div className="apv-solicitud__botones">
                   <Button size="sm" variant="secondary" icon={<X />}
-                    title={t('approvals.reject_request_aria', { name: req.entity_summary || req.entity_id })}
+                    title={t('approvals.reject_request_aria', { name: req.entity_summary || etiquetaDeTipo(t, req.entity_type) })}
                     onClick={() => decide({ id: req.id, decision: 'rejected', note: '' })}
                     disabled={deciding}>
                     {t('approvals.reject_action')}

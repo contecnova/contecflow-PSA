@@ -24,7 +24,8 @@ def load_config(provider) -> dict[str, Any]:
     """
     raw = provider.config_json or "{}"
     # Mejoras de mercado 16-11-2026: la configuracion (con credenciales) se
-    # guarda cifrada (`cifrar_config`); las filas antiguas en claro se leen igual.
+    # guarda cifrada. D-16 resto completo (01-12-2026, migración 258): en el almacén
+    # común (`conexion.cmdb_discovery`/`config`); `config_json` la lee de ahí, cifrada.
     if raw.startswith(("v1:", "v2:", "kms:")) or not raw.lstrip().startswith("{"):
         from app.core.encryption import decrypt_value
         raw = decrypt_value(raw) or "{}"
@@ -34,10 +35,21 @@ def load_config(provider) -> dict[str, Any]:
         return {}
 
 
-def cifrar_config(config: dict | None) -> str:
-    """La configuracion de un proveedor de discovery, cifrada para guardarla."""
-    from app.core.encryption import encrypt_value
-    return encrypt_value(json.dumps(config or {}))
+def guardar_config(db, provider, config: dict | None, *, actor_id=None) -> None:
+    """Guarda la configuracion de un proveedor de discovery en el almacén común, cifrada. No confirma.
+
+    D-16 resto completo (01-12-2026, migración 258): antes `cifrar_config` devolvía el texto
+    cifrado para la columna `config_json`, que ya no existe. Mismo cifrado (`encrypt_value`),
+    rotación de clave común y auditoría del cambio (`guardar_secreto_de_conexion`).
+    """
+    import uuid
+    from app.services.integration_credentials_service import (CONEXION_CMDB_DISCOVERY,
+                                                              guardar_secreto_de_conexion)
+    if not provider.id:
+        provider.id = str(uuid.uuid4())
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_CMDB_DISCOVERY, conexion_id=provider.id, clave="config",
+                                valor=json.dumps(config or {}), organization_id=provider.organization_id,
+                                actor_id=actor_id)
 
 
 #: Claves de la configuracion que nunca se devuelven (se ensenan como «***»).

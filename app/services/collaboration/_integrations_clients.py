@@ -10,7 +10,6 @@ from typing import Optional
 
 import httpx
 
-from app.services.collaboration._integrations import decrypt
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
 
@@ -23,9 +22,16 @@ logger = logging.getLogger(__name__)
 
 
 def _token_for(integration) -> Optional[str]:
+    """Token OAuth de la integración. D-16 resto (migración 253): en el almacén común de credenciales
+    (`conexion.colaboracion`, `conexion_id` = id de la integración), cifrado con `encrypt_value`."""
     if not integration:
         return None
-    return decrypt(integration.access_token_enc)
+    from sqlalchemy.orm import object_session
+    from app.services.integration_credentials_service import CONEXION_COLABORACION, secreto_de_conexion
+    db = object_session(integration)
+    if db is None:
+        return None
+    return secreto_de_conexion(db, CONEXION_COLABORACION, integration.id, "access_token")
 
 
 # ── Jira ────────────────────────────────────────────────────────────────────

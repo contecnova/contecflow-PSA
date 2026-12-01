@@ -74,9 +74,18 @@ commit, la prueba de identidad.
   correo de `versiones/firmantes_permitidos`);
 - con `--exigir-firmas`: la revisión o la etiqueta no van firmadas.
 
-Sin clave de firma el proceso funciona, avisa y deja «sin_firma» en el manifiesto: la identidad del revisor es
-entonces solo la de `git config` (declarativa). **Para la auditoría externa** hay que configurar firmas y publicar
-con `--exigir-firmas`.
+**Firmas: obligatorias en producción, opcionales en desarrollo (decisión del 30-11-2026).** «Producción» se
+decide con el mecanismo de entorno que ya existe: `ENVIRONMENT` (variable de entorno o `.env`; sin valor cuenta como
+producción, igual que `setup.sh`) y `ENTORNOS_SEGUROS` de `app/core/entorno.py` (`development`, `dev`, `local`,
+`test`, `testing`, `demo`); todo lo demás es producción. En producción `revisar` y `publicar` **se niegan** si:
+no hay clave de firma; `versiones/firmantes_permitidos` no tiene ningún firmante real (solo comentarios);
+el commit de revisión no pasa `git verify-commit` (firmante de `versiones/firmantes_permitidos`, con
+`gpg.ssh.allowedSignersFile`); o la etiqueta no pasa `git tag -v` (si falla, se borra la etiqueta recién creada).
+`verificar` da la versión por no válida si la firma de la etiqueta no lo es. El mensaje de error dice qué falta y
+cómo arreglarlo (§4). En desarrollo, sin clave o sin firmantes el proceso funciona, avisa y deja «sin_firma» en el
+manifiesto: la identidad del revisor es entonces solo la de `git config` (declarativa). `--exigir-firmas` sigue
+sirviendo para obligar también en desarrollo (p. ej. ensayo para la auditoría externa). El manifiesto guarda
+`firmas_obligatorias` y `entorno`.
 
 ## 4. Firmas
 
@@ -90,7 +99,7 @@ git config gpg.ssh.allowedSignersFile versiones/firmantes_permitidos
 
 y una línea `correo clave-pública` por persona en `versiones/firmantes_permitidos` (cambiarlo es un cambio más:
 entra en la revisión de la versión). GPG: `git config user.signingkey <id>`. La etiqueta se crea con `git tag -s`
-cuando hay clave y, si no, con `git tag -a` y aviso. Su mensaje lleva revisor, publicador, huella SHA-256 del
+cuando hay clave y, solo en desarrollo, si no la hay, con `git tag -a` y aviso (en producción no se crea). Su mensaje lleva revisor, publicador, huella SHA-256 del
 manifiesto, riesgo aceptado y la lista `SHA256SUMS`: **la firma de la etiqueta cubre el manifiesto y, con él, cada
 artefacto**.
 
@@ -188,7 +197,7 @@ medible»). Corregido el 29-11-2026.
 ## 10. Riesgos y límites
 
 - Sin firmas configuradas, la identidad del revisor es declarativa (`git config`); un autor podría hacerse pasar
-  por otro. Mitigación: firmas SSH con `firmantes_permitidos` y `--exigir-firmas` para producción.
+  por otro. Mitigación: en producción las firmas SSH con `firmantes_permitidos` son obligatorias (`release` se niega sin ellas); en desarrollo la identidad sigue siendo declarativa.
 - La comprobación de independencia compara correos y nombres: un mismo humano con dos identidades no se detecta.
   Mitigación: firmantes permitidos (una clave por persona) y revisión del fichero en la auditoría interna.
 - Quien tiene acceso de escritura a `main` puede saltarse el proceso desplegando `main` en lugar de la etiqueta.

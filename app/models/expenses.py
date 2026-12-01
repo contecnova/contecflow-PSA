@@ -93,22 +93,10 @@ class Expense(Base):
 
 # ── Revisión 2026-11: justificantes, reparto y políticas ─────────────────────
 
-class ExpenseAttachment(Base):
-    """Un justificante o documento del gasto (varios por gasto), en el almacén de ficheros."""
-    __tablename__ = "expense_attachments"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    expense_id = Column(String(36), ForeignKey("expenses.id", ondelete="CASCADE"), nullable=False, index=True)
-    filename = Column(String(255), nullable=False)
-    content_type = Column(String(120), nullable=True)
-    size_bytes = Column(Integer, nullable=True)
-    storage_key = Column(String(500), nullable=False)
-    # Rev. 166 (#27): tipo de documento (uno de POLICY_DOCUMENT_TYPES), para que
-    # una política pueda exigir, p. ej., la factura o la lista de asistentes.
-    document_type = Column(String(40), nullable=True)
-    uploaded_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# `ExpenseAttachment` (`expense_attachments`) se retiró el 01-12-2026 (D-27, migración 257): cada justificante es un
+# documento del gestor propiedad del módulo `gastos` (`documents.modulo`), enlazado con su gasto; su tipo de
+# documento (rev. 166, `POLICY_DOCUMENT_TYPES`) es el metadato `tipo_de_documento`. Vista y servicio:
+# `app/services/gastos_avanzados.py` (`Justificante`) sobre `app/services/documentos/adjuntos.py`.
 
 
 class ExpenseAllocation(Base):

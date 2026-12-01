@@ -142,7 +142,18 @@ async def inbound_sms(
     if not await run_db(validate_twilio_signature, urls, form, x_twilio_signature, db):
         raise error_http(403, "firma_no_valida", detail="Firma de Twilio ausente o inválida")
 
-    return await run_db(procesar_sms_entrante, db, from_phone, body, to_phone)
+    # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría); Twilio reintenta
+    # con el mismo `MessageSid`, que no se procesa dos veces.
+    from app.services.service_desk.sms_service import organizacion_del_numero_de_twilio
+    from app.services.webhooks_entrantes import procesar_de_proveedor
+
+    def _procesar():
+        resultado = procesar_de_proveedor(
+            db, proveedor="sms", organization_id=organizacion_del_numero_de_twilio(db, to_phone),
+            evento="sms", id_externo=form.get("MessageSid"),
+            funcion=lambda: procesar_sms_entrante(db, from_phone, body, to_phone))
+        return resultado if resultado is not None else {"ok": True, "duplicate": True}
+    return await run_db(_procesar)
 
 
 # ── Outbound notification ─────────────────────────────────────────────────────

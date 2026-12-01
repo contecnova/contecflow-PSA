@@ -789,7 +789,9 @@ def scanner_runs(scanner_id: str, limit: int = Query(20, ge=1, le=MAX_TAMANO_DE_
 @router.get("/export/findings.csv", summary="Exportar hallazgos (CSV)")
 def export_findings(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     from app.services.audit import audit_log
-    texto = analisis.exportar_hallazgos_csv(db, _org(current_user))
+    from app.services.formato_regional import idioma_de_salida
+    texto = analisis.exportar_hallazgos_csv(db, _org(current_user), idioma_de_salida(
+        db, user_id=current_user.id, org_id=getattr(current_user, "organization_id", None)))
     audit_log(db, current_user, "EXPORT", "sw_findings", None, "findings.csv")
     _confirmar(db)
     return Response(content=texto, media_type="text/csv; charset=utf-8",
@@ -799,7 +801,9 @@ def export_findings(db: Session = Depends(get_db), current_user: User = Depends(
 @router.get("/export/inventory.csv", summary="Exportar inventario de software desplegado (CSV)")
 def export_inventory(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("software.gestionar"))):
     from app.services.audit import audit_log
-    texto = analisis.exportar_inventario_csv(db, _org(current_user))
+    from app.services.formato_regional import idioma_de_salida
+    texto = analisis.exportar_inventario_csv(db, _org(current_user), idioma_de_salida(
+        db, user_id=current_user.id, org_id=getattr(current_user, "organization_id", None)))
     audit_log(db, current_user, "EXPORT", "sw_instances", None, "inventory.csv")
     _confirmar(db)
     return Response(content=texto, media_type="text/csv; charset=utf-8",

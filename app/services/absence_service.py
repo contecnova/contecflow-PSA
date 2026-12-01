@@ -268,10 +268,12 @@ def etiqueta_de_estado(estado: str, idioma: Optional[str] = None) -> str:
     return texto(f"ausencia.estado.{estado}", idioma) if estado in _COLORES_DE_ESTADO else estado
 
 
-#: Por compatibilidad: etiquetas en el idioma de respaldo (castellano); lo que sale a una
-#: persona se pide con `etiqueta_de_tipo` / `etiqueta_de_estado` en su idioma.
-TYPE_LABELS = {t: etiqueta_de_tipo(t) for t in _TIPOS_DE_AUSENCIA}
-STATUS_CFG = {e: {"label": etiqueta_de_estado(e), "color": c} for e, c in _COLORES_DE_ESTADO.items()}
+#: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta el tipo en el
+#: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
+#: `STATUS_CFG` (sin uso, con las etiquetas fijadas al importar) se retiró.
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+TYPE_LABELS = Rotulos("ausencia.tipo", tuple(_TIPOS_DE_AUSENCIA))
 
 
 # Auditoría 22-11-2026 (§5): `count_working_days` retirada (sin uso; el cómputo de

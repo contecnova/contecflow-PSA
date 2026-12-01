@@ -1,9 +1,53 @@
 # Glosario base del motor analítico (docs/MOTOR_ANALITICO.md §3). Términos de negocio con
 # su definición (es/en/zh), alias y, si aplica, la entidad o la métrica a la que remiten.
 # La empresa añade los suyos y edita estos (`origen: empresa` se respeta al resembrar).
-version: 2
+version: 4
 
 terminos:
+  # v4 (30-11-2026, F6 de Auditorías, docs/AUDITORIAS.md §15.1): términos del módulo de Auditorías.
+  - termino: cumplimiento del plan de auditorías
+    alias: [cumplimiento del programa de auditoría, auditorías a tiempo, plan de auditorías cumplido]
+    metrica: auditorias_cumplimiento_plan
+    definicion:
+      es: "Auditorías hechas a tiempo sobre las que ya tocaban (a tiempo, tarde o vencidas) con fecha prevista en el periodo."
+      en: "Audits done on time over those already due (on time, late or overdue) with a planned date in the period."
+      zh: "计划日期在期间内、已到期（按时、迟交或逾期）的审核中按时完成的比例。"
+  - termino: no conformidad repetida
+    alias: [NC repetida, NC repetidas, no conformidades repetidas, NOK repetidos, fallo repetido]
+    metrica: auditorias_nc_repetidas
+    definicion:
+      es: "La misma pregunta fallada en dos o más auditorías del mismo ámbito en el periodo."
+      en: "The same question failed in two or more audits of the same scope in the period."
+      zh: "期间内同一问题在同一范围的两次或以上审核中不合格。"
+  - termino: no conformidad mayor
+    alias: [NC mayor, no conformidad grave, hallazgo mayor]
+    entidad: hallazgos_auditoria
+    definicion:
+      es: "Hallazgo de auditoría con la clasificación «No conformidad mayor»: impide cerrar la auditoría como favorable mientras siga abierto."
+      en: "Audit finding classified «Major nonconformity»: the audit cannot close as favourable while it is open."
+      zh: "分类为「严重不符合」的审核发现：未关闭前审核不能以合格结论关闭。"
+  - termino: auditoría por capas
+    alias: [LPA, auditoría LPA, layered process audit, capa LPA]
+    metrica: auditorias_lpa_por_capa
+    definicion:
+      es: "El mismo proceso lo auditan varias capas (jefe de equipo, supervisión, jefatura, dirección) con su frecuencia; se mide el cumplimiento por capa."
+      en: "The same process is audited by several layers (team lead, supervision, management, executives) at their frequency; compliance is measured by layer."
+      zh: "同一过程由多个层级（班组长、主管、经理、高层）按各自频次审核，按层级衡量完成率。"
+  - termino: eficacia de las acciones
+    alias: [eficacia de CAPA, acciones eficaces, CAPA eficaces]
+    metrica: acciones_auditoria_eficacia
+    definicion:
+      es: "Acciones verificadas eficaces sobre las verificadas (eficaces o no)."
+      en: "Actions verified effective over those verified (effective or not)."
+      zh: "验证有效的行动占已验证行动的比例。"
+  # v3 (30-11-2026): las personas dadas de baja están en la capa semántica (sus horas llevan su nombre).
+  - termino: persona activa
+    alias: [personas activas, plantilla activa, personas en activo, tamaño del equipo]
+    metrica: personas_activas
+    definicion:
+      es: "Persona que sigue en la empresa («Activa» = sí). Las dadas de baja cuentan en sus horas, no aquí."
+      en: "Person still in the company («Active» = yes). People who left count in their hours, not here."
+      zh: "仍在公司的人员（「在职」= 是）。已离职人员计入其工时，不计入此处。"
   # v2 (30-11-2026): la dimensión «Tipo de personal» (interno / externo) de imputaciones y personas.
   - termino: personal externo
     alias: [externos, subcontratados, subcontratistas, colaboradores externos, recursos externos, freelance]

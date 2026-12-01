@@ -514,7 +514,7 @@ export default function RevenuePage() {
                       return (
                         <tr key={e.id} className={isReversed ? 'rev-row--reversed' : undefined}>
                           <td className="rev-left">
-                            <div className="rev-entry__name">{e.contract_name || e.rev_contract_id}</div>
+                            <div className="rev-entry__name">{e.contract_name || t('legible.elemento_no_disponible')}</div>
                             {e.description && <div className="u-text3-xs">{e.description}</div>}
                           </td>
                           <td className="rev-left rev-period">

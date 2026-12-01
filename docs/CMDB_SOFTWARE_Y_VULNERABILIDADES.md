@@ -17,7 +17,7 @@ configuración y en qué máquina?».
 |---|---|---|
 | CI y relaciones | `sd_configuration_items`, `sd_ci_relations` (`app/models/service_desk/cmdb.py`, 102 líneas) | 13 clases base (`CIType`), 6 relaciones (`CIRelationType`: depends_on, hosts, connects_to, backed_up_by, monitored_by, part_of), `version`/`vendor` como texto libre, `attributes` JSON, deriva por `config_hash` + `baseline_attributes` |
 | Clases propias y datos por clase | `sd_ci_classes`, `sd_ci_class_fields` | sin noción de software ni de componentes |
-| Historial de CI, descubrimiento, agentes | `cmdb_changelog`, `cmdb_discovery_*`, `cmdb_agent_registrations` (`app/models/cmdb.py`, 280 líneas) | AWS, Azure, GCP, Kubernetes, vSphere, SNMP; agente con token SHA-256 |
+| Historial de CI, descubrimiento, agentes | historial del CI en `audit_logs` (`cmdb.ci.history`, migración 256; antes `cmdb_changelog`), `cmdb_discovery_*`, `cmdb_agent_registrations` (`app/models/cmdb.py`) | AWS, Azure, GCP, Kubernetes, vSphere, SNMP; agente con token SHA-256 |
 | Impacto, topología, grafo | `cmdb_relation_service.py` (449), `CMDBTopologyGraph.tsx` (616) | impacto por relaciones de CI |
 | API CMDB | `/sd/cmdb*` (`cmdb.py` 644 líneas + `cmdb_mercado.py` + `cmdb_3d.py`) | 42 rutas |
 | Activos y licencias (ALM) | `alm_*` (`app/models/alm.py`, 785 líneas; 31 tablas ALM) | proveedores, contratos, licencias (`product_name`, `version` texto), activos con `ci_id`, `alm_software_installs` (licencia × activo × versión), uso real; 136 rutas `/alm*` |
@@ -274,7 +274,9 @@ desconocida.
   hallazgos).
 - **Historial**: cada cambio de configuración deja una foto
   (`sw_config_snapshots`) y una entrada en el historial del CI anfitrión
-  (`cmdb_changelog`: alta, baja o cambio de versión de software).
+  (alta, baja o cambio de versión de software; desde la migración 256 una entrada
+  `cmdb.ci.history` de la auditoría común encadenada con el resumen por clave
+  `historial.sw_*`, que se pinta en el idioma de quien mira; antes `cmdb_changelog`).
 
 ## 7. GRC
 
@@ -383,7 +385,7 @@ que el resto del módulo). Migración `194_indice_de_riesgo` (tras
 | `sw_compensating_controls` | Control compensatorio sobre un hallazgo: `control_type` (`waf`, `ips`, `virtual_patch`, `isolation`, `edr`, `segmentation`, `other`), descripción, evidencia (URL o texto), `reduction` (0,1-0,9; por defecto el del tipo), `expires_at` (obligatoria), `status` (`active`, `expired`, `revoked`), quién lo registra y quién lo revoca. |
 | `sw_exploit_events` | Intento de explotación importado (SIEM/EDR/IPS): fuente, `vuln_id` (CVE), CI (casado por nombre/IP), `observed_at`, `action` (`blocked`, `detected`, `allowed`), `count`, `external_id` (deduplicación por empresa + fuente + id externo), `finding_id` si casa con un hallazgo. |
 | `saved_filters` (`entity_type = "cmdb_software"`) | Vistas guardadas de la lista de vulnerabilidades: superficie, agrupación (`cve`/`asset`/ninguna), filtros y columnas (en `config`, JSON), propietario (`created_by`), compartida o no (`is_shared`). Hasta el 30-11-2026 eran la tabla `sw_saved_views` (D-20, migración 229: copiada con los mismos ids; misma API). |
-| `sw_risk_alert_log` | Avisos ya mandados (`kind`, `key`, `sent_at`): no se repite el mismo aviso; queda como rastro. |
+| `sw_risk_alert_log` → bandeja común | Avisos ya mandados (`kind`, `key`, `sent_at`): no se repite el mismo aviso; queda como rastro. Desde el 01-12-2026 (D-28 resto, migración 252) son filas `canal = "aviso_riesgo_sw"` de `notifications` (`RiskAlertLog`, mismos ids; la unicidad empresa + tipo + clave es `uq_notifications_clave_unica`). El tipo de retención y bloqueo legal sigue llamándose `sw_risk_alert_log`. |
 | `sw_findings.detected_by` (Text JSON) | Quién lo detecta: `correlation` y/o la fuente externa (`trendmicro`, `defender`, `qualys`, `tenable`, `rapid7`, `file`). Deduplicación de terceros. |
 | `sw_findings.exploit_attempts`, `last_exploit_at` | Intentos de explotación vistos para ese hallazgo. |
 | `sw_findings.risk_points` | Riesgo del hallazgo (0-100) de la última evaluación (lo que suma al índice). |
@@ -622,3 +624,11 @@ existente: `correlacion.reevaluar` (controles y `detected_by`),
   conexión nuevos están en `Escaneos.tsx` (`TIPOS`).
 - Datos: `services/api/cmdbRiesgo.ts`. Textos: espacio `swr` de es/en/zh;
   errores `err_srv.swr_*`. Prueba: `__tests__/cmdbRiesgo.test.ts`.
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- Exportación de hallazgos (CSV): cabecera traducida (`sw_export.*`, es/en/zh) y la remediación por número/código (ticket, cambio, problema, tarea), no por UUID.
+- Exportación de inventario (CSV, `inventory.csv`): cabecera en el idioma de quien exporta (`sw_export.*`: Producto, Fabricante, Categoría, Origen, Versión, Identificador de paquete, Identificador CPE, Máquina, Nombre de equipo, Dirección IP, Entorno, Estado, Rutas, Puertos, Exposición, Ciclo de vida, Fin de vida), no los nombres técnicos en inglés (`install_path`, `eol_date`…). El CSV de **importación** conserva sus columnas técnicas (`importacion.CSV_COLUMNAS`): es un formato de intercambio, no algo que se lee.
+- Pantallas: tipo y estado de licencia traducidos (`alm.license_type_*`/`alm.license_status_*`) y origen de los eventos de explotación (`legible.origen`), nunca el código.

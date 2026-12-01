@@ -1,3 +1,4 @@
+import { etiquetaDeTipo } from '../lib/legible'
 import { useState, useId } from 'react'
 import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -40,7 +41,7 @@ function MentionCard({ mention, onRead }: { mention: MentionItem; onRead: (id: s
         <div className="ment-box-2">{icon}</div>
         <div className="u-flex1">
           <div className="ment-row-2">
-            <span className="ment-label">{mention.entity_type.replace(/_/g,' ')}</span>
+            <span className="ment-label">{etiquetaDeTipo(t, mention.entity_type)}</span>
             <span className="u-text3-xs">{mention.created_at?timeAgo(mention.created_at):''}</span>
             {!mention.is_read&&<span className="ment-card">{t('mentions.new')}</span>}
           </div>
@@ -49,8 +50,8 @@ function MentionCard({ mention, onRead }: { mention: MentionItem; onRead: (id: s
               &quot;...{mention.context_text.slice(0,200)}{mention.context_text.length>200?'...':''}&quot;
             </div>
           )}
-          <div className="u-text3-mono-xs">
-            {mention.entity_type} #{mention.entity_id?.slice(0,8)}
+          <div className="u-text3-xs">
+            {mention.entity_label || t('legible.elemento_no_disponible')}
           </div>
         </div>
         {!mention.is_read&&(
@@ -246,7 +247,7 @@ export default function MentionsPage() {
 
           {hasEntityInput && hasValidEntityId?(
             <div className="ds-card mentions-page-e11">
-              <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${demoType} #${normalizedEntityId.slice(0,8)}`}/>
+              <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${etiquetaDeTipo(t, demoType)}${UUID_RE.test(demoEntity.trim()) ? '' : ` ${demoEntity.trim()}`}`}/>
             </div>
           ):hasEntityInput?(
             <div className="ds-card mentions-page-e6">

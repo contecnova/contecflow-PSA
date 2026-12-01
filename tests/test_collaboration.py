@@ -130,7 +130,7 @@ def test_attachment_dlp_block(client, admin_token):
 
 
 def test_attachment_filename_sanitized_in_storage_key(client, admin_token, db):
-    from app.models.collaboration import CollaborationAttachment
+    from app.services.collaboration.adjuntos import uno as adjunto_del_chat
 
     h = _auth_headers(admin_token)
     client.get("/api/v1/collaboration/workspace", headers=h)
@@ -143,7 +143,7 @@ def test_attachment_filename_sanitized_in_storage_key(client, admin_token, db):
     )
     assert r.status_code == 200
     att_id = r.json()["id"]
-    att = db.query(CollaborationAttachment).filter(CollaborationAttachment.id == att_id).first()
+    att = adjunto_del_chat(db, att_id)     # D-27: documento del gestor del módulo `chat`
     assert att is not None
     assert att.name == "evil.txt"
     assert ".." not in att.storage_key
@@ -152,8 +152,8 @@ def test_attachment_filename_sanitized_in_storage_key(client, admin_token, db):
 
 def test_tus_filename_sanitized_in_storage_key(client, admin_token, db):
     import base64
-    from app.models.collaboration import CollaborationAttachment
     from app.models.user import User
+    from app.services.collaboration.adjuntos import de_conversaciones
 
     h = _auth_headers(admin_token)
     client.get("/api/v1/collaboration/workspace", headers=h)
@@ -192,16 +192,10 @@ def test_tus_filename_sanitized_in_storage_key(client, admin_token, db):
     assert patch.status_code == 204
 
     user = db.query(User).filter(User.username == "admin").first()
-    att = (
-        db.query(CollaborationAttachment)
-        .filter(
-            CollaborationAttachment.conversation_id == cid,
-            CollaborationAttachment.uploaded_by_user_id == user.id,
-            CollaborationAttachment.name == "evil_tus.pdf",
-        )
-        .order_by(CollaborationAttachment.created_at.desc())
-        .first()
-    )
+    # D-27: los adjuntos son documentos del gestor del módulo `chat` enlazados con su conversación.
+    propios = [a for a in de_conversaciones(db, [cid])
+               if a.uploaded_by_user_id == user.id and a.name == "evil_tus.pdf"]
+    att = propios[-1] if propios else None
     assert att is not None
     assert ".." not in att.storage_key
     assert "\\" not in att.storage_key
@@ -540,17 +534,13 @@ def test_push_subscription_purge(db):
     assert "https://active.example/x" in remaining_endpoints
 
 
-def test_audit_chain_lock_present_and_per_org():
-    """El lock por-org existe y es reentrante por el mismo hilo dentro de una
-    misma org; instancias independientes para orgs distintas."""
-    from app.services.collaboration._audit import _lock_for
-    lock_a = _lock_for("org-a")
-    lock_b = _lock_for("org-b")
-    assert lock_a is not None and lock_b is not None
-    # Misma org → mismo objeto lock (idempotente)
-    assert _lock_for("org-a") is lock_a
-    # Org distinta → lock distinto (no se serializan entre sí)
-    assert lock_a is not lock_b
+def test_audit_chain_es_la_comun():
+    """D-15 (migración 243): el registro del chat ya no tiene cadena ni cerrojos propios; escribe en la
+    auditoría común encadenada (cerrojo por empresa en `app/db/cadena_auditoria.py`)."""
+    import inspect
+    from app.services.collaboration import _audit
+    fuente = inspect.getsource(_audit)
+    assert "audit_log(" in fuente and "Semaphore" not in fuente and "_lock_for" not in fuente
 
 
 def test_per_conversation_mute_silences_notifications(client, admin_token, pm_token, db):

@@ -184,7 +184,7 @@ export function TarjetaDeActa({ acta, gestor = true }: { acta: Acta; gestor?: bo
   )
 }
 
-/** Los cambios de cada campo del activo (`alm_asset_history`): estado, ubicación, fechas... */
+/** Los cambios de cada campo del activo (historial `alm.asset.history` de la auditoría común): estado, ubicación, fechas... */
 function CambiosDeCampos({ assetId }: { assetId: string }) {
   const t = useAppT()
   const { data = [] } = useQuery({ queryKey: ['alm-asset', assetId, 'campos'], queryFn: () => assetsApi.history(assetId).then(r => r.data) })

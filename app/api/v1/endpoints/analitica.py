@@ -146,7 +146,8 @@ def ficha_metrica(clave: str, request: Request, org: str = Depends(_org), db: Se
     if m.estado != "certificada" and "analitica.catalogo" not in caps:
         from app.core.codigos_de_error import error
         raise error(404, "analitica_metrica_no_encontrada", clave=clave)
-    return APIResponse.ok(data=gobierno.serializar(m, _idioma(request), detalle="analitica.catalogo" in caps))
+    datos = gobierno.serializar(m, _idioma(request), detalle="analitica.catalogo" in caps)
+    return APIResponse.ok(data=gobierno.con_etiquetas_de_dimension(db, org, _idioma(request), [datos])[0])
 
 
 @router.post("/metricas/{clave}/consultar", summary="Ejecución gobernada de una métrica (enrutada, auditada, con recibo)")
@@ -558,9 +559,14 @@ def exportar_metrica(clave: str, datos: ConsultaIn, request: Request,
     r = servicio.consultar_metrica(db, current_user, clave, consulta, org_id=org, canal="api",
                                    preferencia=datos.preferencia, frescura_max_min=datos.frescura_max_min,
                                    pregunta=datos.pregunta or f"exportar {clave} ({formato})", idioma=_idioma(request))
-    columnas, filas = list(r.get("columnas") or []), list(r.get("filas") or [])
+    # §18.7: `r` ya viene por la capa legible: cabecera de negocio (idioma y unidad), filas sin ids.
+    from app.services.analitica.salida.legible import cabecera
+    columnas, filas = cabecera(r), list(r.get("filas") or [])
     recibo = (r.get("recibo") or {}).get("id")
-    descarga = exportar(formato, nombre=f"{clave}", cabecera=columnas, filas=filas, titulo=clave,
+    titulo = (r.get("etiquetas") or {}).get(clave) or clave   # el nombre de negocio de la métrica
+    # Sin ids a la vista (30-11-2026): el fichero se llama como la métrica para el negocio, no por su clave.
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    descarga = exportar(formato, nombre=nombre_de_fichero(titulo), cabecera=columnas, filas=filas, titulo=titulo,
                         cabeceras={"X-Recibo": recibo} if recibo else None)
     auditar_exportacion(db, current_user, "analitica", formato, len(filas), objeto=clave,
                         extra={"recibo": recibo, "pregunta_id": r.get("pregunta_id")})

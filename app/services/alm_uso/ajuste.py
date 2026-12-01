@@ -33,13 +33,14 @@ from app.models.alm_uso import ALMUsoAjusteDecision, ALMUsoNivel
 from app.services.alm_uso._comun import (
     ahora, ajuste_int, cargar_json, coste_unitario_anual, exigir_org, moneda_de_licencia, volcar_json,
 )
+from app.services.textos_de_salida import texto
 
 
 def _lic(db: Session, org: str, lid: str) -> ALMLicense:
     lic = db.query(ALMLicense).filter(ALMLicense.id == lid, ALMLicense.organization_id == org,
                                       ALMLicense.is_active.is_(True)).first()
     if lic is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": "Licencia no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_LICENSE_NOT_FOUND")})
     return lic
 
 
@@ -62,20 +63,20 @@ def guardar_regla(db: Session, usuario, datos: dict, regla_id: Optional[str] = N
     servicios = [str(s).strip() for s in (datos.get("servicios") or []) if str(s).strip()]
     if not servicios:
         raise ErrorDeDominio(422, {"code": "ALM_USAGE_SERVICES_REQUIRED",
-                                   "message": "Indica qué servicios justifican la licencia superior"})
+                                   "message": texto("alm_uso.error.ALM_USAGE_SERVICES_REQUIRED")})
     sup, inf = datos.get("license_superior_id"), datos.get("license_inferior_id")
     if not sup or not inf or sup == inf:
-        raise ErrorDeDominio(422, {"code": "ALM_USAGE_TIERS_REQUIRED", "message": "Elige dos licencias distintas"})
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_TIERS_REQUIRED", "message": texto("alm_uso.error.ALM_USAGE_TIERS_REQUIRED")})
     _lic(db, org, sup)
     _lic(db, org, inf)
     if regla_id:
         n = db.query(ALMUsoNivel).filter(ALMUsoNivel.id == regla_id, ALMUsoNivel.organization_id == org).first()
         if n is None:
-            raise ErrorDeDominio(404, {"code": "ALM_USAGE_RULE_NOT_FOUND", "message": "Regla no encontrada"})
+            raise ErrorDeDominio(404, {"code": "ALM_USAGE_RULE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_RULE_NOT_FOUND")})
     else:
         if db.query(ALMUsoNivel.id).filter(ALMUsoNivel.organization_id == org, ALMUsoNivel.license_superior_id == sup,
                                            ALMUsoNivel.license_inferior_id == inf).first():
-            raise ErrorDeDominio(409, {"code": "ALM_USAGE_RULE_EXISTS", "message": "Esa regla ya existe"})
+            raise ErrorDeDominio(409, {"code": "ALM_USAGE_RULE_EXISTS", "message": texto("alm_uso.error.ALM_USAGE_RULE_EXISTS")})
         n = ALMUsoNivel(organization_id=org, created_by=usuario.id)
         db.add(n)
     n.license_superior_id, n.license_inferior_id = sup, inf
@@ -94,7 +95,7 @@ def borrar_regla(db: Session, usuario, regla_id: str) -> None:
     org = exigir_org(getattr(usuario, "organization_id", None))
     n = db.query(ALMUsoNivel).filter(ALMUsoNivel.id == regla_id, ALMUsoNivel.organization_id == org).first()
     if n is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RULE_NOT_FOUND", "message": "Regla no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_RULE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_RULE_NOT_FOUND")})
     audit_log(db, usuario, "DELETE", "alm_uso_nivel", n.id, None, old_values=regla_dict(db, n))
     db.delete(n)
     db.commit()
@@ -181,14 +182,14 @@ def decidir(db: Session, usuario, nivel_id: str, assignment_id: str, aceptar: bo
     p = actual.get((nivel_id, assignment_id))
     if p is None:
         raise ErrorDeDominio(409, {"code": "ALM_USAGE_PROPOSAL_GONE",
-                                   "message": "La propuesta ya no es válida (cambió el uso o ya se decidió)"})
+                                   "message": texto("alm_uso.error.ALM_USAGE_PROPOSAL_GONE")})
     a = db.query(Asignacion).filter(Asignacion.id == assignment_id, Asignacion.organization_id == org).one()
     nueva_id = None
     if aceptar:
         titular = a.holder_user_id if a.holder_type == "user" else a.holder_asset_id
         nueva = alm_asignaciones.asignar(
             db, actor=usuario, holder_type=a.holder_type, holder_id=titular, license_id=p["license_inferior_id"],
-            reason=f"Ajuste de nivel desde {p['superior']}", source="usage", require_approval=False, commit=False)
+            reason=texto("alm_uso.ajuste_desde", licencia=p["superior"]), source="usage", require_approval=False, commit=False)
         alm_asignaciones.liberar(db, a.id, actor=usuario, motivo=f"Ajuste de nivel a {p['inferior']}",
                                  tipo="transferred", origen="usage", commit=False)
         nueva_id = nueva.id

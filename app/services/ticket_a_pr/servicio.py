@@ -129,7 +129,8 @@ def obtener_origen(db: Session, usuario, tipo: str, origen_id: str):
 
 
 def _referencia(tipo: str, origen) -> str:
-    return (origen.number if tipo == "ticket" else origen.code) or origen.id[:8]
+    # Sin ids a la vista (30-11-2026): sin número ni código, el título; nunca el id.
+    return (origen.number if tipo == "ticket" else origen.code) or (getattr(origen, "title", None) or "—")[:40]
 
 
 def repos_del_proyecto(db: Session, org: Optional[str], project_id: Optional[str]) -> list[TicketPrRepo]:

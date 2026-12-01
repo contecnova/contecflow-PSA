@@ -16,6 +16,11 @@ se guardaban (había que teclear el secreto en cada sincronización); y la
 adopción contaba seis productos escritos a mano. Ahora el error de cada informe
 queda en el resultado y en el registro, el secreto se guarda cifrado y los
 productos salen de las columnas «Is Licensed For …» que trae el informe.
+
+D-16 resto completo (01-12-2026, migración 258): el secreto de cliente ya no va dentro
+del JSON `bi.o365.config`; es una credencial del almacén común (`integration_credentials`,
+proveedor `ajuste.bi_o365`, `conexion_id` = id de la fila del ajuste, clave
+`client_secret`), con su rotación de clave y la auditoría de cada cambio.
 """
 from __future__ import annotations
 
@@ -30,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.models.settings import AppSetting
 from app.core.config import settings
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -136,26 +142,49 @@ def _fetch_graph_report(token: str, report_name: str, period: str) -> List[Dict[
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
+def _fila_de_config(db: Session, org_id: Optional[str], *, crear: bool = False):
+    from app.services.integration_credentials_service import fila_de_ajuste
+    return fila_de_ajuste(db, _CONFIG_KEY, org_id, crear=crear, descripcion="O365 BI connector configuration")
+
+
+def _secreto(db: Session, org_id: Optional[str]) -> Optional[str]:
+    """El secreto de cliente, descifrado, del almacén común (D-16)."""
+    from app.services.integration_credentials_service import AJUSTE_BI_O365, secreto_de_conexion
+    fila = _fila_de_config(db, org_id)
+    return secreto_de_conexion(db, AJUSTE_BI_O365, fila.id, "client_secret") if fila is not None else None
+
+
+def _tiene_secreto(db: Session, org_id: Optional[str]) -> bool:
+    from app.services.integration_credentials_service import AJUSTE_BI_O365, tiene_secreto_de_conexion
+    fila = _fila_de_config(db, org_id)
+    return bool(fila is not None and tiene_secreto_de_conexion(db, AJUSTE_BI_O365, fila.id, "client_secret"))
+
+
 def get_config(db: Session, org_id: Optional[str]) -> Dict[str, Any]:
     cfg = _get_json(db, _CONFIG_KEY, org_id, default={}) or {}
     # Never expose secret
     merged = {**_DEFAULT_CONFIG, **cfg}
     merged.pop("client_secret_ref", None)
-    merged["secret_puesto"] = bool(merged.pop("client_secret", None))
+    merged.pop("client_secret", None)
+    merged["secret_puesto"] = _tiene_secreto(db, org_id)
     merged["reports"] = list(_SUPPORTED_REPORTS)
     return merged
 
 
-def save_config(db: Session, org_id: Optional[str], updates: Dict[str, Any]) -> Dict[str, Any]:
+def save_config(db: Session, org_id: Optional[str], updates: Dict[str, Any], *,
+                actor_id: Optional[str] = None) -> Dict[str, Any]:
     cfg = dict(_get_json(db, _CONFIG_KEY, org_id, default=_DEFAULT_CONFIG) or _DEFAULT_CONFIG)
+    cfg.pop("client_secret", None)    # D-16: nunca dentro del JSON
     updates = dict(updates)
     secreto = (updates.pop("client_secret", None) or "").strip()
-    if secreto:                       # vacío = dejar el que hay
-        from app.core.encryption import encrypt_value
-        cfg["client_secret"] = encrypt_value(secreto)
     desconocidos = set(updates.get("enabled_reports") or []) - set(_SUPPORTED_REPORTS)
     if desconocidos:
         raise ErrorConCodigo("informe_desconocido", detail=f"Informes desconocidos: {', '.join(sorted(desconocidos))}", informe=', '.join(sorted(desconocidos)))
+    if secreto:                       # vacío = dejar el que hay
+        from app.services.integration_credentials_service import AJUSTE_BI_O365, guardar_secreto_de_conexion
+        fila = _fila_de_config(db, org_id, crear=True)
+        guardar_secreto_de_conexion(db, proveedor=AJUSTE_BI_O365, conexion_id=fila.id, clave="client_secret",
+                                    valor=secreto, organization_id=org_id, actor_id=actor_id)
     cfg.update(updates)
     _set_json(db, _CONFIG_KEY, org_id, cfg, "O365 BI connector configuration")
     return get_config(db, org_id)
@@ -184,12 +213,9 @@ def run_sync(
     results = []
 
     try:
-        secret = client_secret or ""
-        if not secret and cfg.get("client_secret"):
-            from app.core.encryption import decrypt_value
-            secret = decrypt_value(cfg["client_secret"]) or ""
+        secret = client_secret or _secreto(db, org_id) or ""
         if not secret:
-            return {"ok": False, "error": "Falta el client secret: guárdalo en Configuración", "synced": []}
+            return {"ok": False, "error": texto("bi.o365.sin_secreto"), "synced": []}
         token = _get_graph_token(tenant_id, client_id, secret)
     except Exception as exc:
         logger.exception("O365 Graph auth failed for tenant=%s client=%s", tenant_id, client_id)

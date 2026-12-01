@@ -32,6 +32,7 @@ from app.services import developer_portal_service as svc
 from app.core.responses import APIListResponse, APIResponse
 from app.core.credenciales_delegadas import ALCANCES_VALIDOS, huella, ttl_de_token
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter(prefix="/developer", tags=["Developer Portal"])
 
@@ -154,7 +155,7 @@ def delete_app(app_id: str, db: Session = Depends(get_db), current_user: User = 
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     enforce_abac(db, current_user, "oauth_app", app_id, action="delete")
     svc.delete_app(db, app)
-    return APIResponse.ok(data={"ok": True, "message": "Aplicación eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("dev.app_eliminada")})
 
 
 @router.post("/apps/{app_id}/rotate-secret", summary="Rotar secreto de cliente")

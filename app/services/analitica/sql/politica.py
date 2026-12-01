@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from app.services.analitica.catalogo.esquema import Esquema
+from app.services.textos_de_salida import texto
 
 #: Capacidad que abre cada sensibilidad (además de `capacidad_requerida` de la columna).
 CAPACIDAD_POR_SENSIBILIDAD = {"personal": "analitica.datos_personales", "salarial": "costes.ver"}
@@ -198,47 +199,47 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
     org = empresa_valida(contexto.org_id)
     crudo = (sql or "").strip().rstrip(";").strip()
     if not crudo:
-        raise _rechazo("consulta vacía", "analitica_sql_no_valido", motivo="consulta vacía")
+        raise _rechazo(texto("sql.rechazo.vacia"), "analitica_sql_no_valido", motivo=texto("sql.rechazo.vacia"))
     if len(crudo) > _MAX_LONGITUD:
-        raise _rechazo(f"consulta demasiado larga (más de {_MAX_LONGITUD} caracteres)")
+        raise _rechazo(texto("sql.rechazo.larga", n=_MAX_LONGITUD))
     if _COMENTARIO.search(crudo):
-        raise _rechazo("los comentarios no se admiten")
+        raise _rechazo(texto("sql.rechazo.comentarios"))
     try:
         arboles = [a for a in sqlglot.parse(crudo, read=lectura) if a is not None]
     except Exception as exc:  # noqa: BLE001  sin árbol no se ejecuta nada
         from app.core.codigos_de_error import error
         raise error(422, "analitica_sql_no_valido", motivo=str(exc)[:300]) from exc
     if len(arboles) != 1:
-        raise _rechazo("una única sentencia")
+        raise _rechazo(texto("sql.rechazo.una_sentencia"))
     raiz = arboles[0]
     operaciones = tuple(t for t in (getattr(exp, n, None) for n in ("Union", "Intersect", "Except")) if t)
     if not isinstance(raiz, (exp.Select, *operaciones)):
-        raise _rechazo(f"solo se admiten consultas de lectura (SELECT), no {type(raiz).__name__}")
+        raise _rechazo(texto("sql.rechazo.solo_lectura", tipo=type(raiz).__name__))
     denegados = _tipos_denegados(exp)
     for nodo in raiz.walk():
         nodo = nodo[0] if isinstance(nodo, tuple) else nodo
         if denegados and isinstance(nodo, denegados):
-            raise _rechazo(f"operación no permitida: {type(nodo).__name__}")
+            raise _rechazo(texto("sql.rechazo.operacion", tipo=type(nodo).__name__))
         if getattr(nodo, "comments", None):
-            raise _rechazo("los comentarios no se admiten")
+            raise _rechazo(texto("sql.rechazo.comentarios"))
         if isinstance(nodo, exp.Func):
             nombre = _nombre_de_funcion(exp, nodo)
             if nombre.startswith(_PREFIJOS_DENEGADOS):
-                raise _rechazo(f"función no permitida: {nombre}")
+                raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
             if isinstance(nodo, exp.Anonymous) and nombre not in _ANONIMAS_PERMITIDAS:
-                raise _rechazo(f"función no permitida: {nombre}")
+                raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
 
     ctes = {str(c.alias_or_name).lower() for c in raiz.find_all(exp.CTE)}
     for c in ctes:
         if c in contexto.vistas or c in contexto.fuera_de_alcance or c.startswith("ana_v_"):
-            raise _rechazo(f"una CTE no puede llamarse como una vista: {c}")
+            raise _rechazo(texto("sql.rechazo.cte", nombre=c))
 
     referencias = []   # (tabla, vista)
     for t in list(raiz.find_all(exp.Table)):
         if not isinstance(t.this, exp.Identifier):
-            raise _rechazo("solo se puede leer de las vistas de la capa semántica (sin funciones de tabla)")
+            raise _rechazo(texto("sql.rechazo.solo_vistas"))
         if t.args.get("db") is not None or t.args.get("catalog") is not None:
-            raise _rechazo("no se admiten esquemas ni bases de datos en el nombre de la vista")
+            raise _rechazo(texto("sql.rechazo.esquemas"))
         nombre = str(t.name).lower()
         if nombre in ctes:
             continue
@@ -248,7 +249,7 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
             raise _rechazo("", "analitica_vista_no_permitida", vista=nombre)
         referencias.append((t, nombre))
     if not referencias:
-        raise _rechazo("la consulta no lee ninguna vista de la capa semántica")
+        raise _rechazo(texto("sql.rechazo.sin_vistas"))
 
     alias_a_vista = {str(t.alias_or_name).lower(): v for t, v in referencias}
     for col in raiz.find_all(exp.Column):
@@ -264,7 +265,7 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
             if nombre in permitida.columnas_denegadas:
                 raise _rechazo("", "analitica_columna_no_permitida", columna=nombre, entidad=permitida.entidad)
             if nombre not in {c.lower() for c in permitida.columnas_visibles} and nombre != "organization_id":
-                raise _rechazo(f"la entidad «{permitida.entidad}» no tiene la columna «{nombre}»")
+                raise _rechazo(texto("sql.rechazo.columna", entidad=permitida.entidad, columna=nombre))
             continue
         select = _select_que_contiene(exp, col)
         en_ambito = [alias_a_vista.get(str(t.alias_or_name).lower()) for t in

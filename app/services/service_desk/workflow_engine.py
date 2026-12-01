@@ -18,12 +18,18 @@ Flujo:
     resume(run, branch=…)           → continúa desde un nodo 'waiting'
     cancel(run)                     → corta un run en marcha
     tick_waiting(db)                → wake-up de nodos `wait` cuyo wake_at <= now
+
+FLUJOS_EN_BPM P4 (30-11-2026): las ejecuciones NUEVAS corren en el motor BPMN
+común (`flujos_comunes.en_bpmn`, con la traducción de `flujos_comunes.traduccion`).
+Este motor sigue para lo que ya estaba en curso (y para las empresas con el
+ajuste `FLUJOS_EN_MOTOR_BPMN` apagado mientras no se retire, P6), y sus
+ejecutores de nodo (`_EJECUTORES`, `_execute_node`) son los que llama la acción
+BPMN `sd_nodo`: una sola implementación de cada nodo.
 """
 from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -48,96 +54,11 @@ WAIT = "__WAIT__"
 MAX_STEPS_PER_ADVANCE = 50
 
 
-# ── Mini-DSL de expresiones ──────────────────────────────────────────────────
-# Soporta: campo OP valor   /   campo IN (lista)
-# OP: == != < <= > >= contains startswith
-# Valor: string literal "x", número, o lista [..,..]
-_EXPR_RE = re.compile(
-    r"""^\s*
-        (?P<lhs>[A-Za-z_][\w.]*)\s*
-        (?P<op>==|!=|<=|>=|<|>|in|contains|startswith)\s*
-        (?P<rhs>.+?)\s*$""",
-    re.VERBOSE | re.IGNORECASE,
-)
-
-
-def _resolve(context: dict, path: str):
-    cur = context
-    for part in path.split("."):
-        if isinstance(cur, dict):
-            cur = cur.get(part)
-        else:
-            cur = getattr(cur, part, None)
-        if cur is None:
-            return None
-    return cur
-
-
-def _parse_literal(s: str):
-    s = s.strip()
-    # tupla/lista
-    if (s.startswith("[") and s.endswith("]")) or (s.startswith("(") and s.endswith(")")):
-        inner = s[1:-1]
-        return [_parse_literal(p) for p in _split_csv(inner)] if inner else []
-    # string
-    if (s.startswith("'") and s.endswith("'")) or (s.startswith('"') and s.endswith('"')):
-        return s[1:-1]
-    # número
-    try:
-        if "." in s:
-            return float(s)
-        return int(s)
-    # intentional: best-effort fallback, log noise outweighs diagnostic value
-    except ValueError:
-        pass
-    # bool / null / sin comillas → string libre
-    low = s.lower()
-    if low == "true": return True
-    if low == "false": return False
-    if low in ("null", "none"): return None
-    return s
-
-
-def _split_csv(s: str) -> list[str]:
-    # split básico que respeta strings con comillas
-    out, buf, in_str, sc = [], [], False, ""
-    for c in s:
-        if in_str:
-            buf.append(c)
-            if c == sc:
-                in_str = False
-        elif c in "'\"":
-            in_str, sc = True, c
-            buf.append(c)
-        elif c == ",":
-            out.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(c)
-    if buf:
-        out.append("".join(buf).strip())
-    return out
-
-
-#: Los operadores que entiende una expresión de decisión. Auditoría 2026-09
-#: (hallazgo 18): eran nueve `if` con `return`, que es **una tabla escrita como
-#: código**. Como tabla, añadir un operador es añadir una fila y se ve de un
-#: vistazo cuáles toleran un lado izquierdo nulo y cuáles no.
-#:
-#: Las comparaciones de orden comprueban `lhs is not None` porque en Python 3
-#: `None < 5` levanta `TypeError`, y una expresión de decisión que revienta
-#: para un campo vacío detendría el flujo entero.
-_OPERADORES = {
-    "==":         lambda lhs, rhs: lhs == rhs,
-    "!=":         lambda lhs, rhs: lhs != rhs,
-    "<":          lambda lhs, rhs: lhs is not None and lhs < rhs,
-    "<=":         lambda lhs, rhs: lhs is not None and lhs <= rhs,
-    ">":          lambda lhs, rhs: lhs is not None and lhs > rhs,
-    ">=":         lambda lhs, rhs: lhs is not None and lhs >= rhs,
-    "in":         lambda lhs, rhs: lhs in (rhs or []),
-    "contains":   lambda lhs, rhs: lhs is not None and rhs in lhs,
-    "startswith": lambda lhs, rhs: isinstance(lhs, str) and lhs.startswith(str(rhs)),
-}
+# ── Condiciones (lenguaje común) ─────────────────────────────────────────────
+# Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): la expresión del nodo de decisión
+# (`campo OP valor`, OP en == != < <= > >= in contains startswith; o `campo` solo)
+# se LEE con el adaptador del núcleo (`flujos_comunes.condiciones.desde_expresion_sd`)
+# y se evalúa con el lenguaje común. Sigue sin haber `eval`.
 
 
 def evaluate_expression(expr: str, context: dict) -> bool:
@@ -149,26 +70,11 @@ def evaluate_expression(expr: str, context: dict) -> bool:
 
     Una expresión vacía es `True` —un nodo sin condición siempre pasa— y una que
     no encaja con la forma `campo op valor` se trata como «¿tiene valor este
-    campo?».
+    campo?». Comparar tipos incompatibles no se cumple: la rama no se toma y el
+    flujo sigue por la otra.
     """
-    if not expr or not expr.strip():
-        return True
-
-    m = _EXPR_RE.match(expr)
-    if not m:
-        return bool(_resolve(context, expr.strip()))
-
-    operador = _OPERADORES.get(m.group("op").lower())
-    if operador is None:
-        return False
-
-    try:
-        return operador(_resolve(context, m.group("lhs")), _parse_literal(m.group("rhs")))
-    except Exception:
-        # Comparar tipos incompatibles es un fallo de la expresión, no del
-        # flujo: la rama no se toma y el flujo sigue por la otra.
-        logger.debug("evaluate_expression: excepcion ignorada", exc_info=True)
-        return False
+    from app.services.flujos_comunes import condiciones as C
+    return C.cumple(C.desde_expresion_sd(expr), context)
 
 
 # ── Helpers de versión / nodos ───────────────────────────────────────────────
@@ -397,6 +303,14 @@ def resume(
         return run
     if _node_type(node) == "approval":
         _exigir_aprobador(db, _node_config(node), user_id)
+        # D-01 / FLUJOS_EN_BPM P3 (30-11-2026): la segregación de funciones común —quien lanzó la
+        # ejecución no la aprueba (403 y la infracción en el registro SoD)—, como en el motor de
+        # aprobaciones, BPMN y los dos CAB. Antes el nodo solo miraba el rol.
+        from app.models.user import User
+        from app.services.flujos_comunes import aprobaciones as A
+        usuario = db.get(User, user_id)
+        if usuario is not None:
+            A.exigir_segregacion(db, run.created_by_user_id, usuario, "sd_workflow_run", run.id)
 
     # Cierra la step pendiente con el branch indicado
     pending = (
@@ -781,25 +695,21 @@ def _nodo_llamada_http(n: _Nodo) -> tuple[str, dict, int]:
         except Exception:
             logger.debug("_nodo_llamada_http: excepcion ignorada", exc_info=True)
             body = body_template
-    try:
-        # Auditoria 2026-11: la URL la escribe un PM y la respuesta se guarda en el
-        # run (500 caracteres): era SSRF con lectura (metadatos cloud, red interna).
-        from app.core.outbound_url import cliente_httpx, validate_outbound_url
-        validate_outbound_url(url or "", field="url del nodo http_call")
-        with cliente_httpx(timeout=outbound_http_timeout(default=10.0)) as cli:
-            r = cli.request(
-                method, url,
-                json=body if isinstance(body, (dict, list)) else None,
-                content=None if isinstance(body, (dict, list)) else body,
-            )
-        ok = 200 <= r.status_code < 300
-        return ("success" if ok else "failure"), {
-            "method": method, "url": url, "status_code": r.status_code,
-            "response": (r.text or "")[:500],
-        }, 0
-    except Exception as exc:
-        logger.warning("_nodo_llamada_http: excepcion ignorada", exc_info=True)
-        return "failure", {"method": method, "url": url, "error": str(exc)[:500]}, 0
+    # Auditoria 2026-11: la URL la escribe un PM y la respuesta se guarda en el
+    # run (500 caracteres): era SSRF con lectura (metadatos cloud, red interna).
+    # D-01 / FLUJOS_EN_BPM P5: la llamada es la acción común de webhook (guardia
+    # central; sin HTTPS obligatorio, como siempre en este nodo).
+    from app.services.flujos_comunes.acciones import llamar_webhook
+    r = llamar_webhook(url, metodo=method, json=body if isinstance(body, (dict, list)) else None,
+                       contenido=None if isinstance(body, (dict, list)) else body,
+                       timeout=outbound_http_timeout(default=10.0), https_obligatorio=False,
+                       campo="url del nodo http_call")
+    if r.status is None:
+        return "failure", {"method": method, "url": url, "error": (r.error or "")[:500]}, 0
+    return ("success" if r.ok else "failure"), {
+        "method": method, "url": url, "status_code": r.status,
+        "response": (r.texto or "")[:500],
+    }, 0
 
 
 def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
@@ -808,8 +718,8 @@ def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
     Hereda la organizacion del run para el aislamiento de tenant, y el numero se
     pide al generador canonico en vez de calcularlo aqui.
     """
-    from app.models.service_desk import Ticket, TicketPriority, TicketType
-    from app.services.sla_service import next_ticket_number
+    from app.models.service_desk import TicketPriority, TicketType
+    from app.services.flujos_comunes.acciones import crear_ticket
 
     title = _render_template(
         n.config.get("title_template") or n.config.get("title") or "Workflow-created ticket",
@@ -838,18 +748,10 @@ def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
         # Auditoria 2026-11-22 (A-SD18): punto de guardado. Antes un fallo hacia
         # `db.rollback()` de TODA la sesion y deshacia tambien los pasos ya
         # registrados del run (y lo que el llamante tuviera pendiente).
+        # D-01 / FLUJOS_EN_BPM P5: la acción común de crear ticket (la misma que BPMN).
         with n.db.begin_nested():
-            ticket = Ticket(
-                number=next_ticket_number(ttype.value, n.db, n.run.organization_id),
-                ticket_type=ttype,
-                title=title[:500],
-                description=description,
-                priority=priority,
-                organization_id=n.run.organization_id,
-                source="workflow",
-            )
-            n.db.add(ticket)
-            n.db.flush()
+            ticket = crear_ticket(n.db, org=n.run.organization_id, titulo=title, descripcion=description,
+                                  origen="workflow", tipo=ttype.value, prioridad=priority.value)
     except Exception as exc:
         # El rollback (del punto de guardado, al salir del `with`) no es
         # opcional. Sin el, un flush fallido deja la sesion en transaccion abortada y TODO lo que viene despues del nodo falla con
@@ -937,8 +839,30 @@ def _record_error(db: Session, run: WorkflowRun, msg: str) -> None:
 
 
 # ── Serialización para API ──────────────────────────────────────────────────
+def _rotulos_de_ejecucion(run: WorkflowRun) -> dict:
+    """Sin ids a la vista (30-11-2026): el registro destino por «número · título» y el tipo del nodo actual."""
+    from sqlalchemy.orm import object_session
+    from app.services.etiquetas_legibles import etiqueta
+    if getattr(run, "_instancia_id", None):
+        # FLUJOS_EN_BPM P4: vista sobre una instancia del motor BPMN (`flujos_comunes.en_bpmn`).
+        from app.services.flujos_comunes.en_bpmn import rotulos_de_vista
+        return rotulos_de_vista(run)
+    db = object_session(run)
+    if db is None:
+        return {"target_entity_label": None, "current_node_type": None}
+    tipo_nodo = None
+    if run.current_node_id:
+        fila = db.query(WorkflowRunStep.node_type).filter(
+            WorkflowRunStep.run_id == run.id, WorkflowRunStep.node_id == str(run.current_node_id),
+            WorkflowRunStep.node_type != "(engine)").order_by(WorkflowRunStep.created_at.desc()).first()
+        tipo_nodo = fila[0] if fila else None
+    return {"target_entity_label": etiqueta(db, run.organization_id, run.target_entity_type, run.target_entity_id),
+            "current_node_type": tipo_nodo}
+
+
 def serialize_run(run: WorkflowRun) -> dict:
     return {
+        **_rotulos_de_ejecucion(run),
         "id": run.id,
         "blueprint_id": run.blueprint_id,
         "blueprint_version": run.blueprint_version,

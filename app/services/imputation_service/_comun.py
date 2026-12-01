@@ -116,7 +116,7 @@ def _notify_duplicate_imputation_manager(
     body = _t("imputacion_forzada.mensaje", nombre=current_user.full_name, proyecto=project.name,
               tarea=task_label, fecha=imputation.date, horas=imputation.hours)
     if duplicate_imputation_id:
-        body += " " + _t("imputacion_forzada.ya_existia", id=duplicate_imputation_id)
+        body += " " + _t("imputacion_forzada.ya_existia")
     body += " " + _t("imputacion_forzada.revisa")
 
     notify_user(

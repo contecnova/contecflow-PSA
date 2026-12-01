@@ -11,6 +11,7 @@ from app.services import deliverable_service
 from app.services.deliverable_service import serialize_deliverable as _del_out
 from app.schemas.deliverables import DeliverableIn, DeliverableUpdate
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -157,4 +158,4 @@ def delete_deliverable(
         raise error_http(404, "no_encontrado_generico")
     enforce_abac(db, current_user, "deliverable", del_id, action="delete")
     deliverable_service.delete_deliverable(db, d)
-    return APIResponse.ok(data={"ok": True, "message": f"Entregable '{d.name}' eliminado"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.entregable_eliminado", nombre=d.name)})

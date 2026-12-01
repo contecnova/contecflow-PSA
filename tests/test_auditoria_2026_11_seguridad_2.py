@@ -62,7 +62,7 @@ def test_14_el_webhook_de_tickets_solo_aplica_los_enlaces_de_su_organizacion(db)
     for org, n in (("1", 1), ("org-jira-b", 2)):
         t = Ticket(number=f"INC-900{n}", ticket_type="incident", title="t", description="d", organization_id=org)
         c = JiraConfig(name="j", jira_base_url="https://x.atlassian.net", jira_email="a@b.c",
-                       jira_api_token_enc="x", jira_project_key="SUP", organization_id=org)
+                       jira_project_key="SUP", organization_id=org)   # D-16: el token va al almacén común
         db.add_all([t, c])
         db.flush()
         db.add(JiraSyncMap(config_id=c.id, ticket_id=t.id, jira_issue_key="SUP-12", organization_id=org))
@@ -264,7 +264,7 @@ def test_24_el_secreto_del_webhook_solo_se_ve_al_crearlo(client, admin_token, de
     """23-11-2026: el secreto sale entero solo en el alta; nadie (tampoco un
     administrador) lo vuelve a ver, en la base solo queda su huella y la máscara,
     y la entrega sigue funcionando por la huella."""
-    from app.models.collaboration import CollaborationWebhook
+    from app.models.webhooks_entrantes import WebhookEntrante as CollaborationWebhook   # D-17
     from app.services.collaboration.webhooks import huella_del_secreto
     r = client.post("/api/v1/collaboration/webhooks", headers=auth(admin_token),
                     json={"direction": "incoming", "name": "ci", "events": []})
@@ -280,7 +280,7 @@ def test_24_el_secreto_del_webhook_solo_se_ve_al_crearlo(client, admin_token, de
 
 
 def test_24_un_webhook_antiguo_deja_de_guardar_el_secreto_en_claro(client, admin_token, db):
-    from app.models.collaboration import CollaborationWebhook
+    from app.models.webhooks_entrantes import WebhookEntrante as CollaborationWebhook   # D-17
     from app.services.collaboration.webhooks import huella_del_secreto
     r = client.post("/api/v1/collaboration/webhooks", headers=auth(admin_token),
                     json={"direction": "incoming", "name": "antiguo", "events": []})

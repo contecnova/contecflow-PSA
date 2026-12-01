@@ -262,7 +262,7 @@ def delete_rule_db(rule_id: str, db: Session, current_user) -> dict:
     rule = regla_de(db, rule_id, current_user)
     db.delete(rule)
     db.commit()
-    return {"ok": True, "message": "Regla eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.regla_eliminada")}
 
 
 def get_executions_db(rule_id: str, limit: int, db: Session, current_user) -> list:

@@ -198,8 +198,14 @@ class PortalConversationMessage(Base):
     sender_client = relationship("ClientUser", foreign_keys=[sender_client_id])
     legacy_message = relationship("ClientMessage", foreign_keys=[legacy_message_id])
     approval_request = relationship("ApprovalRequest", foreign_keys=[approval_request_id])
-    attachments = relationship("PortalConversationAttachment", back_populates="message",
-                               order_by="PortalConversationAttachment.created_at")
+    # D-27 (01-12-2026, migración 257): los adjuntos son documentos del gestor propiedad del módulo `chat_portal`
+    # enlazados con el mensaje (`documentos_enlaces`, entidad `portal_message`). Solo lectura: se crean y retiran por
+    # `app/services/portal_conversation_service/adjuntos.py`; la vista es `vista_de_adjuntos.AdjuntoDelPortal`.
+    documentos_adjuntos = relationship(
+        "Document", secondary="documentos_enlaces", viewonly=True, order_by="Document.created_at",
+        primaryjoin="and_(PortalConversationMessage.id == foreign(DocumentoEnlace.entidad_id), "
+                    "DocumentoEnlace.entidad == 'portal_message')",
+        secondaryjoin="and_(Document.id == DocumentoEnlace.documento_id, Document.modulo == 'chat_portal')")
     reactions = relationship("PortalConversationReaction", back_populates="message",
                              cascade="all, delete-orphan", order_by="PortalConversationReaction.created_at")
 
@@ -231,36 +237,11 @@ class PortalConversationMessageVersion(Base):
     edited_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
-class PortalConversationAttachment(Base):
-    """Imagen o fichero de un mensaje del chat del portal.
-
-    El fichero vive en el almacen de objetos (`collaboration._storage`), con la
-    clave segmentada por empresa y conversacion. Solo lo descargan los
-    participantes de la conversacion de la misma empresa, por la API (nunca por
-    enlace firmado al portador). Borrar la fila (retencion, cascada) borra el
-    fichero al confirmar; el bloqueo legal impide ambas cosas.
-    """
-    __tablename__ = "portal_conversation_attachments"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    conversation_id = Column(String(36), ForeignKey("portal_conversations.id", ondelete="CASCADE"), nullable=False, index=True)
-    message_id = Column(String(36), ForeignKey("portal_conversation_messages.id", ondelete="CASCADE"), nullable=True, index=True)
-    uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    uploaded_by_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
-    name = Column(String(255), nullable=False)
-    mime_type = Column(String(160), nullable=True)
-    size_bytes = Column(Integer, nullable=False, default=0)
-    storage_provider = Column(String(40), nullable=False, default="local")
-    storage_key = Column(String(800), nullable=False)
-    sha256 = Column(String(64), nullable=True)
-    av_status = Column(String(40), nullable=False, default="pending")
-    dlp_status = Column(String(40), nullable=False, default="pending")
-    is_quarantined = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
-    deleted_at = Column(DateTime(timezone=True), nullable=True)
-
-    message = relationship("PortalConversationMessage", back_populates="attachments")
+# `PortalConversationAttachment` (`portal_conversation_attachments`) se retiró el 01-12-2026 (D-27, migración 257):
+# cada imagen o fichero del chat del portal es un documento del gestor propiedad del módulo `chat_portal` (mismo id),
+# con su versión en el almacén del chat (misma clave) y enlaces con la conversación y el mensaje; antivirus, DLP,
+# cuarentena y quién lo subió son metadatos, y la retirada es `eliminado_en`. Solo lo descargan los participantes
+# de la conversación, por la API (`app/services/portal_conversation_service/vista_de_adjuntos.py` y `adjuntos.py`).
 
 
 class PortalConversationReaction(Base):
@@ -310,6 +291,6 @@ class PortalConversationCall(Base):
     duration_seconds = Column(Integer, nullable=False, default=0)
 
 
-# Ficheros de adjuntos borrados por fila (retención, cascada, supresión): se quitan del
-# almacén DESPUÉS de confirmar. 24-11-2026: los oyentes viven en app/db/portal_chat_borrado.py
-# (un modelo no importa servicios); los registra app/models/__init__.py.
+# Ficheros de adjuntos borrados (retención, cascada, supresión): se quitan del almacén DESPUÉS de confirmar.
+# D-27 (migración 257): los oyentes viven en app/db/adjuntos_de_modulo.py (antes portal_chat_borrado.py; un modelo
+# no importa servicios); los registra app/models/__init__.py.

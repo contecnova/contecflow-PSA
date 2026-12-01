@@ -578,7 +578,7 @@ def _generar_informe(db: Session, organization_id, clave: str, errores: list):
         for b in r["bloques"]:
             if b.get("error"):
                 errores.append(f"report_generation: {b['metrica']}: {b['error'].get('code')}")
-        columnas, filas = informes.tabla(r)
+        columnas, filas = informes.tabla(r, idioma)
         return columnas, [dict(zip(columnas, f)) for f in filas]  # noqa: B905
     except Exception as exc:
         logger.exception("Failed to generate report for informe=%s org=%s", clave, organization_id)

@@ -34,10 +34,9 @@ def _get_cfg(integration_type: str, db: Session) -> dict:
     if not cfg:
         raise error_http(404, "integracion_no_configurada", detail=f"Integración '{integration_type}' no configurada o inactiva. "
             "Configúrala en Enterprise → Integraciones.", nombre=integration_type)
-    # Enterprise guarda los tokens cifrados (`encrypt_config_secrets`): sin
-    # descifrar se mandaba el texto cifrado a Xero/QuickBooks.
-    from app.core.secret_utils import decrypt_config_secrets
-    return decrypt_config_secrets(json.loads(cfg.config or "{}"))
+    # D-16 resto (01-12-2026): los secretos de la configuración están en el almacén común.
+    from app.services.integration_credentials_service import config_de_conexion
+    return config_de_conexion(db, cfg)
 
 
 # ── Test de conexión ───────────────────────────────────────────────────────────

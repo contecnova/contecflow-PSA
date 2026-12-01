@@ -20,6 +20,8 @@ export interface EvidenciasDeCampo {
   onSubir: (fichero: File, tipo: 'foto' | 'video' | 'adjunto') => void
   onQuitar?: (id: string) => void
   urlDe: (id: string) => string
+  /** F5: abrir la evidencia por el canal (enlace del externo o portal) cuando un `href` no lleva la sesión. */
+  onAbrir?: (id: string) => void
   /** Para las preguntas de tipo firma: abre la firma en pantalla. */
   onFirmar?: () => void
   /** D8: la ubicación solo se pide si el tipo la exige y la empresa la permite. */
@@ -36,10 +38,13 @@ interface Props {
   evidencias?: EvidenciasDeCampo
   /** URL de la imagen del estándar (cómo debe estar), si la pregunta la lleva. */
   urlImagen?: (documentId: string) => string
+  /** F5 (docs/AUDITORIAS.md §14): traductor de fuera (portal de clientes, 8 idiomas); por defecto el del operador. */
+  traducir?: (clave: string, params?: Record<string, string | number>) => string
 }
 
-export default function CampoDePregunta({ p, idioma, valor, obligatoria, onChange, disabled, evidencias, urlImagen }: Props) {
-  const t = useAppT()
+export default function CampoDePregunta({ p, idioma, valor, obligatoria, onChange, disabled, evidencias, urlImagen, traducir }: Props) {
+  const appT = useAppT()
+  const t = traducir ?? appT
   const foto = useRef<HTMLInputElement>(null)
   const adjunto = useRef<HTMLInputElement>(null)
   const texto = textoEn(p.textos, idioma) || p.clave
@@ -68,7 +73,9 @@ export default function CampoDePregunta({ p, idioma, valor, obligatoria, onChang
     <ul className="frm-lista">
       {evidencias.lista.map(e => (
         <li key={e.id} className="frm-fila">
-          <a href={evidencias.urlDe(e.id)} target="_blank" rel="noreferrer">{t(`frm.evidencia_${e.tipo}`)}</a>
+          <a href={evidencias.urlDe(e.id)} target="_blank" rel="noreferrer"
+            onClick={evidencias.onAbrir ? (ev) => { ev.preventDefault(); evidencias.onAbrir?.(e.id) } : undefined}>
+            {t(`frm.evidencia_${e.tipo}`)}</a>
           {evidencias.onQuitar && !disabled && (
             <IconButton variante="caja" tono="peligro" ariaLabel={t('aud.quitar_evidencia')}
               onClick={() => evidencias.onQuitar?.(e.id)}><Trash2 /></IconButton>)}

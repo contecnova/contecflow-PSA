@@ -12,6 +12,7 @@ vi.mock('../services/api/_core', () => ({ default: http }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('../i18n/AppLangContext', () => ({
   useAppT: () => (k: string, p?: unknown) => (typeof p === 'string' ? p : k),
+  useAppLang: () => ({ lang: 'es', t: (k: string, p?: unknown) => (typeof p === 'string' ? p : k) }),
 }))
 
 import { almApi } from '../services/api/alm'
@@ -94,6 +95,21 @@ describe('CerrarAsignacionModal', () => {
     fireEvent.change(screen.getByLabelText(/alm.reason/), { target: { value: 'Cambio de puesto' } })
     fireEvent.click(screen.getByRole('button', { name: 'alm.end_revoked_confirm' }))
     await waitFor(() => expect(http.post).toHaveBeenCalledWith('/alm/assignments/as1/end', { kind: 'revoked', reason: 'Cambio de puesto' }))
+  })
+
+  it('cierre de F7: el checklist del acta se rellena con el ejecutor común y va con la forma de siempre', async () => {
+    const definicion = { secciones: [{ clave: 'comprobaciones', preguntas: [
+      { clave: 'i_charger', tipo: 'ok_nok_na', textos: { es: 'charger' }, obligatoria: false, permite_na: false, extra: { modulo: 'acta', item: 'charger' } },
+    ] }] }
+    http.get.mockImplementation((url: string) => Promise.resolve({ data: url === '/alm/acts/checklist'
+      ? { version_id: 'v1', version: 1, definicion }
+      : { checklist: ['charger'], acts_enabled: true, loan_default_days: 14, rebill_markup_pct: 0, esign_provider: 'manual' } }))
+    envolver(<CerrarAsignacionModal asignacion={asignacion({ resource_type: 'asset', asset_id: 'a1', license_id: null, mode: 'loan' })} onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'frm.resp_ok' }))
+    fireEvent.click(screen.getByRole('button', { name: 'alm.end_return_confirm' }))
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith('/alm/assignments/as1/return',
+      expect.objectContaining({ checklist: [{ item: 'charger', ok: true, note: '' }] })))
+    expect(http.get).toHaveBeenCalledWith('/alm/acts/checklist')
   })
 
   it('un activo prestado se devuelve con el acta (por defecto)', async () => {

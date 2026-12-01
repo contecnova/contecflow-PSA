@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.core.errores import ErrorDeDominio
 from app.services.alm_uso.proveedores.base import ProveedorDeUso
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 _REGISTRO: dict[str, ProveedorDeUso] = {}
 
@@ -25,7 +26,7 @@ def registrar(p: ProveedorDeUso) -> ProveedorDeUso:
 def proveedor(clave: str) -> ProveedorDeUso:
     p = _REGISTRO.get(clave)
     if p is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_UNKNOWN_PROVIDER", "message": f"Fuente desconocida: {clave}"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_UNKNOWN_PROVIDER", "message": texto("alm_uso.error.fuente_desconocida", fuente=clave)})
     return p
 
 

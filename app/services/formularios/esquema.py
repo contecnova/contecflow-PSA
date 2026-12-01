@@ -39,7 +39,7 @@ CAMPOS_PREGUNTA = (
     "clave", "orden", "tipo", "textos", "ayudas", "imagen_document_id", "opciones", "escala", "unidad",
     "tolerancia_min", "tolerancia_max", "obligatoria", "critica", "peso", "puntos_max", "permite_na", "evidencia",
     "evidencia_solo_si_falla", "visible_si", "obligatoria_si", "clasificacion_hallazgo", "control_clave_comun",
-    "niveles_lpa", "etiquetas_riesgo", "muestras",
+    "niveles_lpa", "etiquetas_riesgo", "muestras", "extra",
 )
 CAMPOS_SECCION = ("clave", "orden", "titulos", "descripciones", "peso", "visible_si")
 
@@ -66,7 +66,9 @@ def contenido(db: Session, version: FrmVersion) -> dict:
                  .order_by(FrmPregunta.orden, FrmPregunta.clave).all())
     por_seccion: dict[Optional[str], list] = {}
     for p in preguntas:
-        por_seccion.setdefault(p.seccion_id, []).append({k: getattr(p, k) for k in CAMPOS_PREGUNTA})
+        # F7: `extra` solo cuando lo hay, para que la huella de las versiones publicadas antes no cambie.
+        por_seccion.setdefault(p.seccion_id, []).append({k: getattr(p, k) for k in CAMPOS_PREGUNTA
+                                                         if k != "extra" or getattr(p, "extra", None) is not None})
     return {"secciones": [{**{k: getattr(s, k) for k in CAMPOS_SECCION}, "preguntas": por_seccion.get(s.id, [])}
                           for s in secciones],
             "sin_seccion": por_seccion.get(None, [])}
@@ -209,6 +211,10 @@ def _pregunta(p: Any, donde: str) -> dict:
     muestras = p.get("muestras")
     if muestras is not None and (not isinstance(muestras, int) or isinstance(muestras, bool)):
         raise _mal("muestras", donde)
+    extra = p.get("extra")
+    if extra is not None and (not isinstance(extra, dict)
+                              or len(json.dumps(extra, ensure_ascii=False, default=str)) > LIMITES["texto"]):
+        raise _mal("extra", donde)
     instruccion = tipo == "instruccion"
     return {
         "clave": clave, "tipo": tipo, "textos": _textos(p.get("textos") or {}, donde),
@@ -233,6 +239,7 @@ def _pregunta(p: Any, donde: str) -> dict:
         "niveles_lpa": niveles or None,
         "etiquetas_riesgo": etiquetas or None,
         "muestras": muestras if tipo == "muestreo" else None,
+        "extra": extra or None,
     }
 
 

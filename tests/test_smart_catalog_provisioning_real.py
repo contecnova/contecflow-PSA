@@ -4,7 +4,6 @@ from app.models.service_desk import (
     ServiceCategory,
     ServiceItem,
     Ticket,
-    TicketHistory,
     TicketPriority,
     TicketStatus,
     TicketType,
@@ -101,7 +100,10 @@ def test_smart_catalog_provisioning_executes_ad_terraform_ansible(client, admin_
     assert all(step["status"] == "ok" for step in out["steps_executed"])
     assert called == {"ad": 1, "tf": 1, "ans": 1}
 
-    hist_count = db.query(TicketHistory).filter(TicketHistory.ticket_id == ticket_id).count()
+    # Migracion 256: el historial del ticket se lee de la auditoria comun encadenada.
+    from app.services.service_desk.historial_del_ticket import numero_de_entradas
+    db.expire_all()
+    hist_count = numero_de_entradas(db, ticket_id)
     assert hist_count >= 2
 
 

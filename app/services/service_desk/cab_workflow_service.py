@@ -7,7 +7,9 @@ ponia en `approved` con un PATCH. Ahora:
 - los miembros salen de la cola configurada como CAB (`SD_CAB_GROUP_ID`); en
   un cambio de emergencia, solo sus responsables (el ECAB). Se pueden pasar a
   mano al iniciar;
-- cada voto es una fila de `sd_change_approvals`;
+- cada voto es una fila de `votos_de_comite` (`comite = "itil"`; D-18, migración 238: la
+  tabla común de los dos CAB, antes `sd_change_approvals`); quórum y segregación, los comunes
+  (`flujos_comunes.aprobaciones`);
 - el cambio se aprueba al llegar al quorum (por defecto, mayoria simple) y se
   rechaza en cuanto el quorum ya no se puede alcanzar;
 - la reunion y quien implementa quedan en el propio cambio.
@@ -22,15 +24,17 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.models.cab import VotoDeComite
 from app.models.service_desk import (
     AgentGroupMember,
-    ChangeApproval,
     ChangeStatus,
     ChangeType,
     ITSMChangeRequest,
 )
 from app.models.user import User
 from app.services import settings_service as _ss
+from app.services.flujos_comunes import aprobaciones as A
+from app.services.textos_de_salida import texto_para
 
 
 def _ahora() -> datetime:
@@ -57,12 +61,16 @@ def miembros_del_cab(db: Session, change: ITSMChangeRequest) -> list[str]:
     return [i for i in ids if i in activos]
 
 
-def _votos(db: Session, change_id: str) -> list[ChangeApproval]:
-    return db.query(ChangeApproval).filter(ChangeApproval.change_id == change_id).order_by(
-        ChangeApproval.created_at).all()
+def _de_itil(q):
+    return q.filter(VotoDeComite.comite == A.COMITE_ITIL)
 
 
-def _estado(change: ITSMChangeRequest, votos: list[ChangeApproval]) -> str:
+def _votos(db: Session, change_id: str) -> list[VotoDeComite]:
+    return _de_itil(db.query(VotoDeComite)).filter(VotoDeComite.sd_change_id == change_id).order_by(
+        VotoDeComite.creado_en, VotoDeComite.id).all()
+
+
+def _estado(change: ITSMChangeRequest, votos: list[VotoDeComite]) -> str:
     st = getattr(change.status, "value", change.status)
     if st == ChangeStatus.cab_review.value:
         return "cab" if change.cab_meeting_at else "requester"
@@ -81,13 +89,13 @@ def get_workflow(db: Session, *, change_id: str) -> dict | None:
     return {
         "change_id": change_id,
         "status": _estado(change, votos),
-        "cab_members": [v.approver_user_id for v in votos],
+        "cab_members": [v.votante_id for v in votos],
         "quorum": change.cab_quorum,
         "meeting": ({"scheduled_at": change.cab_meeting_at.isoformat(), "agenda": change.cab_agenda}
                     if change.cab_meeting_at else None),
-        "votes": [{"user_id": v.approver_user_id, "name": v.approver.full_name if v.approver else None,
-                   "approved": v.decision == "approved", "decision": v.decision, "note": v.note,
-                   "voted_at": v.decided_at.isoformat() if v.decided_at else None}
+        "votes": [{"user_id": v.votante_id, "name": v.votante.full_name if v.votante else None,
+                   "approved": v.decision == "approved", "decision": v.decision, "note": v.nota,
+                   "voted_at": v.decidido_en.isoformat() if v.decidido_en else None}
                   for v in votos],
         "executor_user_id": change.implementer_id,
     }
@@ -106,8 +114,8 @@ def start_cab_workflow(
     from app.services.notifications import notify_user
 
     change = _cambio(db, change_id)
-    if db.query(ChangeApproval.id).filter(ChangeApproval.change_id == change_id,
-                                          ChangeApproval.decision != "pending").first():
+    if _de_itil(db.query(VotoDeComite.id)).filter(VotoDeComite.sd_change_id == change_id,
+                                                  VotoDeComite.decision != "pending").first():
         # Auditoria 2026-11-22 (A-SD19): reiniciar el CAB borraba los votos ya
         # emitidos (tambien los en contra). Un cambio ya votado no se reinicia.
         raise ValueError("cab_ya_votado")
@@ -118,15 +126,17 @@ def start_cab_workflow(
         raise ValueError("cab_sin_miembros: configura la cola del CAB (SD_CAB_GROUP_ID)")
     regla = _ss.get_runtime_str(db, "SD_CAB_APPROVAL_RULE", change.organization_id) or "majority"
     if quorum is None:
-        quorum = {"all": len(miembros), "any": 1}.get(regla, len(miembros) // 2 + 1)
+        quorum = A.necesarias(regla, len(miembros))
     if not 1 <= quorum <= len(miembros):
         raise ValueError("quorum_invalido")
 
-    db.query(ChangeApproval).filter(ChangeApproval.change_id == change_id).delete()
+    _de_itil(db.query(VotoDeComite)).filter(VotoDeComite.sd_change_id == change_id).delete(
+        synchronize_session=False)
     for uid in miembros:
-        db.add(ChangeApproval(organization_id=change.organization_id, change_id=change_id, approver_user_id=uid))
+        db.add(VotoDeComite(organization_id=change.organization_id, comite=A.COMITE_ITIL, sd_change_id=change_id,
+                            votante_id=uid, decision=A.PENDIENTE))
         notify_user(db, uid, "approval_requested", f"CAB: {change.number} — {change.title}"[:255],
-                    "Tu voto es necesario para este cambio.", resource="changes", resource_id=change.id,
+                    texto_para(db, "cab.tu_voto", user_id=uid), resource="changes", resource_id=change.id,
                     action_url="/service-desk")
     change.cab_quorum = quorum
     if manager_user_id and not change.owner_id:
@@ -156,33 +166,32 @@ def cast_cab_vote(db: Session, *, change_id: str, voter: User, approve: bool, no
     change = _cambio(db, change_id)
     if getattr(change.status, "value", change.status) != ChangeStatus.cab_review.value:
         raise ValueError("el_cambio_no_esta_en_revision_del_cab")
-    voto = db.query(ChangeApproval).filter(ChangeApproval.change_id == change_id,
-                                           ChangeApproval.approver_user_id == voter.id).first()
+    voto = _de_itil(db.query(VotoDeComite)).filter(VotoDeComite.sd_change_id == change_id,
+                                                   VotoDeComite.votante_id == voter.id).first()
     if voto is None:
         raise ValueError("user_not_in_cab")
     # 2026-11-22 (A-SD19): quien pidio el cambio no lo vota (403 + registro SoD).
-    from app.services.approval_engine._base import exigir_que_no_sea_suyo
-    exigir_que_no_sea_suyo(db, change.requester_id, voter, "itsm_change", change.id)
+    A.exigir_segregacion(db, change.requester_id, voter, "itsm_change", change.id)
     if not approve and not (note or "").strip():
         # El motivo es lo que queda como `rejected_reason` del cambio.
         raise ValueError("votar_en_contra_pide_motivo")
-    voto.decision = "approved" if approve else "rejected"
-    voto.note = note or None
-    voto.decided_at = _ahora()
+    voto.decision = A.APROBADO if approve else A.RECHAZADO
+    voto.nota = note or None
+    voto.decidido_en = _ahora()
     db.flush()
 
     votos = _votos(db, change_id)
-    a_favor = sum(1 for v in votos if v.decision == "approved")
-    en_contra = sum(1 for v in votos if v.decision == "rejected")
-    quorum = change.cab_quorum or (len(votos) // 2 + 1)
-    if a_favor >= quorum:
+    # Recuento común: se aprueba al llegar al quórum y se rechaza en cuanto ya no se puede llegar.
+    cuenta = A.recuento((v.decision for v in votos), miembros=len(votos),
+                        necesarias=change.cab_quorum or A.necesarias("majority", len(votos)))
+    if cuenta.estado == A.APROBADO:
         change.status = ChangeStatus.approved
         change.approved_at = _ahora()
         change.approved_by = voter.id
-    elif len(votos) - en_contra < quorum:
+    elif cuenta.estado == A.RECHAZADO:
         # Ya no hay votos suficientes para aprobarlo.
         change.status = ChangeStatus.cancelled
-        motivos = [v.note for v in votos if v.decision == "rejected" and v.note]
+        motivos = [v.nota for v in votos if v.decision == A.RECHAZADO and v.nota]
         change.rejected_reason = "Rechazado por el CAB" + (": " + " · ".join(motivos) if motivos else "")
     db.flush()
     return get_workflow(db, change_id=change_id)

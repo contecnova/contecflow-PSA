@@ -202,31 +202,11 @@ class ChannelMessageVersion(Base):
     edited_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
-class ChannelAttachment(Base):
-    """Imagen o fichero del chat en vivo. Vive en el almacen de objetos con la clave
-    `livechat/<empresa>/<conversacion>/...`; solo se descarga por la API (cliente de
-    la conversacion u operador de la misma empresa). Borrar la fila borra el
-    fichero al confirmar (`app/db/portal_chat_borrado.py`)."""
-    __tablename__ = "sd_channel_attachments"
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    conversation_id = Column(String(36), ForeignKey("sd_channel_conversations.id", ondelete="CASCADE"), nullable=False,
-                             index=True)
-    message_id = Column(String(36), ForeignKey("sd_channel_messages.id", ondelete="CASCADE"), nullable=True, index=True)
-    uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    uploaded_by_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
-    name = Column(String(255), nullable=False)
-    mime_type = Column(String(160), nullable=True)
-    size_bytes = Column(Integer, nullable=False, default=0, server_default="0")
-    storage_provider = Column(String(40), nullable=False, default="local", server_default="local")
-    storage_key = Column(String(800), nullable=False)
-    sha256 = Column(String(64), nullable=True)
-    av_status = Column(String(40), nullable=False, default="pending", server_default="pending")
-    dlp_status = Column(String(40), nullable=False, default="pending", server_default="pending")
-    is_quarantined = Column(Boolean, nullable=False, default=False, server_default="0")
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
-    deleted_at = Column(DateTime(timezone=True), nullable=True)
+# `ChannelAttachment` (`sd_channel_attachments`) se retiró el 01-12-2026 (D-27, migración 257): cada imagen o
+# fichero del chat en vivo es un documento del gestor propiedad del módulo `chat_en_vivo` (mismo id), con su versión en
+# el almacén del chat (misma clave `livechat/<empresa>/<conversación>/...`) y enlaces con la conversación y el mensaje;
+# solo se descarga por la API (cliente de la conversación u operador de la empresa). Retirarlo quita el fichero al
+# confirmar (`app/db/adjuntos_de_modulo.py`). Vista: `AdjuntoDelChatEnVivo` en `app/services/service_desk/chat_en_vivo.py`.
 
 
 class ChannelReaction(Base):

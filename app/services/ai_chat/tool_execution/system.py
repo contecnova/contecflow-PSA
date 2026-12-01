@@ -9,6 +9,7 @@ from app.models.git_integration import GitPullRequest
 from app.models.pipeline import Risk
 from app.models.project import Project
 from app.services.ai_chat.tool_execution.politica import buscar_persona, por_proyecto_visible
+from app.services.textos_de_salida import texto_para
 
 
 def _get_alerts(tool_input, db, user, now, is_financial_role):
@@ -117,7 +118,7 @@ def _send_notification(tool_input, db, user, now, is_financial_role):
         u = buscar_persona(db, user, name)
         if u:
             db.add(Notification(
-                user_id=u.id, title="Mensaje del Agente IA",
+                user_id=u.id, title=texto_para(db, "ia.agente.mensaje_titulo", user_id=u.id),
                 body=tool_input["message"], action_url=enlace,
             ))
             sent.append(u.full_name)

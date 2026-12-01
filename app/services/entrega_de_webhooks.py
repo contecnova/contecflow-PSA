@@ -111,14 +111,14 @@ def entregar_webhook(webhook_id, body: str, event: str, intento: int = 0) -> dic
                     "User-Agent": "Contecflow-Webhooks/1.0",
                     "X-Contecflow-Event": event,
                 }
-                if hook.secret:
+                cifrado = hook.secret   # D-16 (migración 258): del almacén común, una lectura
+                if cifrado:
                     # M85 (auditoria 22-11-2026): si el secreto CIFRADO no se puede
                     # descifrar (clave retirada) no se firma con el criptograma (antes
                     # `decrypt_value(x) or x`): la entrega falla y se dice.
-                    secret = decrypt_value(hook.secret)
-                    if secret is None and str(hook.secret).startswith(("v2:", "kmsv1:")):
+                    secret = decrypt_value(cifrado)
+                    if secret is None:
                         raise httpx.HTTPError("webhook secret unreadable (key rotated?)")
-                    secret = secret or hook.secret
                     headers["X-Contecflow-Signature"] = _sign_payload(secret, body)
                     # M85: firma con sello de tiempo (estilo Stripe: `t=<unix>,v1=<hmac>`
                     # sobre `"<t>.<cuerpo>"`) para que el receptor rechace reenvios

@@ -137,8 +137,8 @@ class IntegrationInstance(Base):
     connector_id   = Column(String(36), ForeignKey("integration_connectors.id", ondelete="RESTRICT"), nullable=False, index=True)
     name           = Column(String(100), nullable=False)             # "Production Salesforce"
 
-    # Stored encrypted in prod; NULL in config response
-    encrypted_config = Column(Text, nullable=True)
+    # D-16 resto (01-12-2026, migración 253): la configuración cifrada vive en el almacén común de
+    # credenciales (`integration_credentials`, proveedor `conexion.marketplace`, clave `config`).
 
     # Non-sensitive config
     sync_direction = Column(String(20), default="bidirectional")    # inbound|outbound|bidirectional

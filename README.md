@@ -637,6 +637,14 @@ campos en `app/services/integration_credentials_service.py`. Los secretos se cif
 solo muestra si están puestos, nunca el valor. Si una empresa no tiene fila, la mayoría de proveedores cae a la
 variable de entorno equivalente; vaciar el campo vuelve a ella. Excepción: Microsoft 365 / Graph no cae a los
 `AZURE_*` salvo con `M365_PLATFORM_CREDENTIALS_ENABLED=true` (ver [§9](#9-integraciones-y-pruebas-de-conexión)).
+Las integraciones con **varias conexiones por empresa** (Jira, las de Enterprise, las del chat, el marketplace y la
+CMDB de software) guardan sus secretos en el mismo almacén cifrado, uno por conexión (`conexion_id`), con la misma
+rotación de clave y la misma auditoría (01-12-2026, migración 253, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-16).
+
+**Webhooks entrantes.** Todo lo que empuja un sistema externo (disparadores de flujos, canales del chat, GitHub,
+GitLab, Stripe, Jira, firma electrónica, Slack, WhatsApp, Twilio, alertas, correo, reuniones) se verifica, se registra,
+se audita y, si falla, se reintenta en un solo sitio (01-12-2026, migración 251):
+[docs/integraciones/WEBHOOKS_ENTRANTES.md](docs/integraciones/WEBHOOKS_ENTRANTES.md).
 
 ### 6.2 `.env.example`: la plantilla
 
@@ -1575,8 +1583,10 @@ solo (ni hooks ni CI). Detalle: `docs/DESPLIEGUE.md` «D» y `docs/seguridad/cic
 
 Sin revisión aprobada, con cambios posteriores a lo revisado o con el revisor entre los autores, no hay versión.
 Con vulnerabilidades (pip-audit, o críticas/altas en npm audit) tampoco, salvo `--aceptar-riesgo "motivo"`, que
-queda en el manifiesto y en la etiqueta. Firmas: `git config gpg.format ssh` y `user.signingkey`; para la auditoría
-externa, `--exigir-firmas`. Las evidencias quedan en `versiones/<v>/` y se suben como evidencia al programa
+queda en el manifiesto y en la etiqueta. Firmas SSH: **obligatorias en producción** (`ENVIRONMENT` fuera de
+desarrollo/pruebas: `release` se niega si el commit de revisión o la etiqueta no están firmados por un firmante de
+`versiones/firmantes_permitidos`) y opcionales en desarrollo, donde solo avisa; `git config gpg.format ssh` y
+`user.signingkey`; `--exigir-firmas` las obliga también en desarrollo. Las evidencias quedan en `versiones/<v>/` y se suben como evidencia al programa
 «contecflow como proveedor» (README §15.9). Vulnerabilidades y avisos a clientes: `SECURITY.md`.
 
 ---
@@ -1732,13 +1742,14 @@ Dónde se consulta:
     `overtime_requests` (cerradas), `demand_requests` (cerrados), `public_form_submissions`, `meetings`,
     `bpmn_instances` (BPM), `pir_reviews`.
   - IA y comunicación: `ai_conversations`, `ai_usage_logs`, `ai_voice_commands`, `ai_client_chats`,
-    `ai_action_logs`, `notifications`, `email_logs`, `collaboration_audit_events`, `sd_voice_sessions`, `sd_kb_gaps`.
+    `ai_action_logs`, `notifications`, `email_logs`, `sd_voice_sessions`, `sd_kb_gaps`.
   - Integraciones: `webhook_deliveries`, `jira_sync_logs`, `ticket_pr_runs` (Del ticket al PR).
   - Personas: `absence_documents`, `expense_attachments`, `activity_events`, `internal_satisfaction`,
     `internal_client_roles`, `internal_charges`.
   - Seguridad de cuentas: `user_sessions`, `security_events`, `security_detections`, `login_anomalies`,
-    `document_access_logs`, `password_history`, `trusted_devices`, `security_change_requests`,
-    `access_review_campaigns`.
+    `password_history`, `trusted_devices`, `security_change_requests`, `access_review_campaigns`. Los accesos a
+    documentos, el registro del chat y las consultas de externos ya no se retienen: son entradas de la auditoría
+    común encadenada (evidencia; D-15, migración 243).
   - Mi cuaderno: `notebooks`, `notebook_pages`, `notebook_attachments`.
   - Proveedores y CMDB: `supplier_documents`, `supplier_access_grants`, `sw_config_snapshots`, `sw_findings`,
     `sw_risk_snapshots`, `sw_exploit_events`, `sw_risk_alert_log`.
@@ -1932,16 +1943,25 @@ Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit
 
 ### 15.10 Auditorías de todo tipo (en construcción)
 
-**Estado (30-11-2026):** fases F0, F1, F2, F3 y F4 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
+**Estado (30-11-2026):** fases F0, F1, F2, F3, F4, F5 y F6 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
 capacidades, GRC y BPM base. F1: **formularios de auditoría** (`/auditorias/formularios`). F2: menú **Auditorías**
 con la bandeja, la ejecución en la web, hallazgos y acciones, el informe PDF y el panel. F3: **planificación**
 (programas y planes recurrentes, calendario, cumplimiento), **LPA** y **escalado**. F4: **auditorías en el móvil
-sin conexión** (PWA instalable, copia cifrada en el dispositivo, sincronización al volver la red). Las de Certificaciones se
+sin conexión** (PWA instalable, copia cifrada en el dispositivo, sincronización al volver la red). F5: **externos que
+ejecutan** (auditor externo por enlace) y **autoevaluaciones** de proveedores y clientes en sus portales. Las de Certificaciones se
 siguen gestionando allí (y salen ya en la bandeja) hasta F6. Manual técnico: [docs/AUDITORIAS.md](docs/AUDITORIAS.md); propuesta y decisiones:
 [docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md).
 
 Qué cambia ya:
 
+- **Externos y portales (F5)**: en Auditorías › **Externos y portales** se asigna un formulario publicado a
+  proveedores o clientes (lo responden en su portal, con evidencias y firma; sus contactos reciben aviso y correo en
+  su idioma) y se da a un **auditor externo** un enlace personal para hacer UNA auditoría: con plazo, revocable, con
+  código por correo si la empresa lo pide (intentos limitados) y con el registro de todo lo que consulta y hace. Fuera
+  se usa la misma pantalla y la misma nota que dentro y nadie de fuera ve otras auditorías ni otras empresas; la
+  empresa lo revisa como cualquier auditoría. La autoevaluación de un proveedor puede pasar a su **evaluación de
+  riesgo** de Proveedores (propuesta desde las preguntas, la confirma una persona). Detalle:
+  [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §14.
 - **Auditorías en el móvil sin conexión (F4)**: en Auditorías › **Sin conexión** se instala la aplicación (PWA) y se
   descargan las auditorías asignadas de los próximos días; en `/auditorias/:id/movil` se hacen con o sin red, una
   pregunta por pantalla, botones grandes, fotos con la cámara (sin metadatos), firma y, solo si el tipo la exige y la
@@ -2034,6 +2054,46 @@ Planificación, LPA y escalado (F3, pestañas de **Auditorías**; manual técnic
   bloqueo legal del registro de escalados; la copia RGPD incluye los escalados recibidos, planes y programas.
 - **BPM**: «Programa anual de auditorías y planes recurrentes», «Auditoría por capas (LPA)» y «Escalado de auditorías».
 
+Analítica, Certificaciones y restos (F6; manual técnico en [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §15; migración
+`239_auditorias_f6`, solo vistas):
+
+- **Panel con cifras del catálogo**: las teselas de la pestaña Panel (auditorías, nota media, % en rojo, vencidas,
+  cumplimiento del plan y NC repetidas del año, hallazgos abiertos, acciones abiertas y vencidas, eficacia, escalados
+  sin resolver) son métricas del motor analítico: las mismas cifras en BI, «Preguntar a los datos» y **Nexus**
+  («¿cuál es la nota media por tipo este trimestre?», «¿cuántas NC mayores hay abiertas por ámbito?»). Llegan en
+  borrador: un administrador las certifica en Analítica › Catálogo (hasta entonces la tesela enseña el dato del panel
+  y lo dice). Solo con `auditorias.gestionar`.
+- **Certificaciones** usa ya las rutas de Auditorías para sus auditorías, hallazgos y acciones (mismas reglas); las
+  rutas antiguas siguen respondiendo para integraciones pero están marcadas obsoletas
+  ([docs/integraciones/RUTAS_OBSOLETAS.md](docs/integraciones/RUTAS_OBSOLETAS.md)).
+- **Evidencia automática**: el informe de cumplimiento y Certificaciones miden solos «programa de auditoría interna
+  ejecutado», «acciones correctivas cerradas a tiempo» y «LPA al día».
+- **Programa**: quien lo propone no lo aprueba (se puede apagar desactivando la regla en GRC › SoD).
+- **Calendario por semana** y **reprogramar arrastrando** una auditoría planificada a otro día (o con «Reprogramar» en
+  la lista del día; la ventana se mueve igual).
+- **Externos**: ven la imagen del estándar de cada pregunta; el enlace del auditor externo se puede conceder para un
+  **plan** entero.
+
+Un solo motor de formularios para toda la herramienta y la IA (F7, cierre del módulo; manual técnico en
+[docs/AUDITORIAS.md](docs/AUDITORIAS.md) §16; migraciones `241_formularios_comunes` y `242_formularios_comunes_datos`,
+que copian los datos con los mismos ids, los comprueban fila a fila y solo entonces retiran lo antiguo):
+
+- **Evaluaciones de desempeño, PIR, actas de ALM, formularios públicos y campos dinámicos del Service Desk** guardan
+  su cuestionario y sus respuestas en el motor de formularios de Auditorías (versiones congeladas, la misma
+  evaluación). Las pantallas y las rutas son las de siempre; se rellenan con la misma pieza que las auditorías. Al
+  activar un ciclo de evaluación, su cuestionario queda congelado. Los **formularios públicos** pueden llevar ya
+  **campos adicionales** (texto, lista, número, fecha, sí/no, con condiciones) que se comprueban al enviar. Los
+  campos dinámicos del ticket entienden todas las condiciones (no solo «es» y «está en»).
+- **Cierre (01-12-2026)**: el checklist de las **actas de ALM** se rellena con la misma pieza (cada elemento «OK / no
+  OK» y un comentario; también al registrar la recepción de una devolución); las **plantillas de PIR** y los
+  **cuestionarios de los ciclos de evaluación** se editan con el constructor común, con el texto en cada idioma y el
+  botón **Traducir** (propuesta del traductor del motor; también en los campos de los formularios públicos). Las
+  listas de evaluaciones cargan respuestas y notas en bloque. Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §16.8.
+- **IA en auditorías** (opcional; se activa en Auditorías › Escalado): proponer preguntas desde una norma o un texto
+  en el constructor, y resumen y hallazgos con causa raíz y acción al revisar. Siempre es una propuesta: no se guarda
+  nada hasta que una persona lo añade o lo crea. Va por el Hub de IA (función «Auditorías»: proveedor, límites, uso y
+  coste); lo que pase del tope de clasificación de la empresa solo va a una IA local y, sin ella, no sale.
+
 ---
 
 ### 15.11 Todo módulo con su proceso BPM y su GRC (vigilantes)
@@ -2072,6 +2132,7 @@ regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 
 - React + TypeScript + Vite en `frontend/src`: rutas en `App.tsx`, páginas en `pages/`, cliente de API en `services/api/`, permisos de rutas y menú en `permisos/navegacion.tsx`.
 - Kit de componentes en `components/ui` (`Modal`, `Drawer`, `DataTable`, `Pagination`, `DateInput`, `Input`, `Select`…): úsalo en vez de crear equivalentes. Reglas: `frontend/src/components/ui/DESIGN_SYSTEM.md` y `docs/GUIA_DE_DISENO.md`.
+- **Nunca ids a la vista** (regla permanente, 30-11-2026): ninguna pantalla, aviso, correo, error, exportación, nombre de descarga ni respuesta de la IA muestra UUID, ids internos, campos `*_id` ni nombres técnicos; siempre «código · nombre», el nombre de la persona o un seudónimo. Servidor: `app/services/etiquetas_legibles.py` (campos `*_label` junto al id); pantalla: `src/lib/legible.ts` y el diccionario `legible`; IA: `app/services/ai_provider_service/sin_identificadores.py`. Vigilantes: `frontend/src/__tests__/sinIdsALaVista.test.ts` y `tests/test_sin_ids_a_la_vista.py`. Detalle en `docs/GUIA_DE_DISENO.md` §10. Tampoco códigos de enumeración en crudo (estados, prioridades, tipos, acciones: `etiquetaDeCodigo`, vigilante `sinEnumeracionesEnCrudo.test.ts`), ni ids para elegir a una persona (`UserSelect`), ni cabeceras técnicas o claves internas en las exportaciones.
 - Sin `confirm`/`alert` nativos, sin `fetch` fuera de `services/api`, sin colores hex (tokens CSS), `style` solo con propiedades personalizadas. ESLint lo vigila.
 - **i18n obligatorio en es, en y zh** (`frontend/src/i18n/langs/es.mjs`, `en.mjs`, `zh.mjs`): todo texto visible va por clave con `t()`. Los gates de `ci_local.sh` impiden bajar la cobertura, añadir literales fuera de `t()`, claves sin definir, duplicadas o variables `{x}` incoherentes entre idiomas.
 - Las pantallas preguntan por **capacidades** (`usePermiso('x')`), no por roles ([42](#42-roles-y-capacidades)).
@@ -2080,6 +2141,7 @@ regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 
 - **Errores con código traducible**: en la API, `error_http(status, codigo, **params)` de `app/core/codigos_de_error.py`; en servicios, `ErrorDeDominio(..., code=...)`. La respuesta lleva `detail`, `code` y `params` y la interfaz pinta el texto en el idioma del usuario. `scripts/errores_sin_codigo.py` cuenta los que aún salen sin código.
 - **Textos por clave** en frontend; nada de literales visibles.
+- **Textos del servidor por clave** (30-11-2026): lo que la API devuelve a una persona sale de `app/services/textos_de_salida*.py` con `texto(clave)` (idioma de la petición, `X-Idioma`) o `texto_para(db, clave, user_id=...)` (idioma del destinatario); nunca una frase fija en castellano. Vigilante: `tests/test_textos_de_salida_sin_frases_fijas.py` ([GUIA_DE_DISENO §10.2](docs/GUIA_DE_DISENO.md)).
 - **Configuración solo desde `Settings`**: no leas `os.environ` fuera de `app/core/config.py` y sus grupos (`tests/test_auditoria_2026_11_config_2.py` mantiene la lista blanca de excepciones).
 - Sesiones fuera de una petición (scripts, tareas): declara el contexto con `declarar_sistema(db, "motivo")` o `fijar_contexto(db, org, "motivo")`; sin contexto fallan (`TENANT_SESION_SIN_CONTEXTO=cerrar`).
 - Llamadas salientes a URLs configurables con `abrir()` o `cliente_httpx()` de `app/core/outbound_url.py`.
@@ -2384,6 +2446,13 @@ La categoría **Mi trabajo** del menú reúne lo del día a día de cada persona
 
 Los contadores de las pestañas usan la misma fuente que la campana, así que no discrepan. Las rutas antiguas `/notifications` y `/mentions` llevan a su pestaña.
 
+**Una sola bandeja por dentro** (01-12-2026, migración 252, [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-28):
+los avisos de la campana, los del chat y del portal de clientes y las alertas (de proyecto, de recursos, de
+imputación, de riesgo de software, de renovaciones del ALM y de monitorización) son filas de la misma tabla
+(`notifications`) con su tipo (`canal`), su destinatario (persona interna o usuario del portal) y, en las alertas, su
+estado (reconocida, resuelta) como atributos. Cada pantalla y cada ruta siguen enseñando solo lo suyo y con la misma
+forma; la retención y el bloqueo legal de la campana no cambian de alcance.
+
 ### 18.3 Tareas
 
 **Qué es.** La lista y el tablero de tareas de todos tus proyectos (`/tasks`), con filtros, edición en bloque, detalle, comentarios, documentos, campos personalizados y ayudas de IA. Desde el 30-11-2026 cada tarea tiene **un solo hilo de comentarios** (el de su ficha es el mismo que el de Menciones) y sus campos personalizados son los del proyecto más los de tarea de la empresa, en un solo sistema ([docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-02 y D-03).
@@ -2655,13 +2724,16 @@ El calendario de cada persona sale de su horario efectivo (turnos, jornadas, fes
 - **UAT — Aceptación de usuario** (`/uat`): casos de prueba por proyecto (pasos, resultado esperado, prioridad, tarea, persona) y su ejecución (pendiente, superado, fallido, bloqueado, omitido). **Exportar para el cliente** genera el informe.
 - **Registro de cambios** (`/changelog`): notas de versión por proyecto, a mano o **Generar** desde las tareas terminadas en un periodo.
 - **Wiki** (`/wiki`): espacios y páginas por bloques, versiones (restaurables), etiquetas, búsqueda y edición simultánea. Leer y buscar: personal interno; crear y editar espacios y páginas: administración y PM.
+  Las etiquetas de la wiki, las propias del cuaderno y las de los documentos son un solo modelo con su ámbito
+  (catálogo del espacio, privadas de una persona, texto libre) y se pintan con la misma pieza (01-12-2026, migración
+  244, [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-26).
   Desde el 30-11-2026 sus páginas están en la búsqueda común de Documentos (con el permiso del espacio) y `/wiki?page=<id>` abre una página.
 - **Integración Git** (`/git`): pull/merge requests y despliegues que llegan de GitHub y GitLab por webhook. Un PR se enlaza a la tarea cuyo código (`PROY-123`) lleva en la rama o el título; al fusionarse, la tarea pasa a hecha si su estado lo permite. Webhooks y secreto: **Configuración › Integraciones › Git** (`/settings/git`). El flujo completo de ticket a PR está en [40. Del ticket al PR](#40-del-ticket-al-pr).
 - **Firma electrónica** (`/esign`): ver [9. Integraciones](#9-integraciones-y-pruebas-de-conexión).
 
 ### 20.5 Controlar: riesgos, cambios, valor ganado, lecciones
 
-- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto.
+- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto: una sola, con dos componentes (estado actual por reglas y previsión de desvío) y un solo semáforo, el peor de los dos; la leen también el panel de BI y Nexus (01-12-2026, migración 254, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-32).
 - **Control de cambios** (`/changes`): peticiones de cambio de alcance, coste o plazo. Borrador → **Enviar** → revisión (aprobada o rechazada) → **Implementar**. Pestaña de pendientes (administración y PM) y pestaña **CAB y ventanas**: los miembros votan y administración cierra (una decisión contra la mayoría o con empate pide motivo, que queda en la auditoría). Los impactos son informativos: aprobar no cambia presupuesto ni fechas.
 - **EVM — Valor ganado** (`/evm` y pestaña de la ficha): presupuesto a la conclusión de la línea base vigente (o del presupuesto), valor planificado, valor ganado por el avance real de cada tarea, índices y curva S diaria (`EVM_SNAPSHOTS_ENABLED`).
 - **Lecciones aprendidas** (`/lessons`):
@@ -2883,7 +2955,7 @@ La categoría **Equipo y personas** del menú. Las pantallas de capacidad y plan
 
 - **Habilidades** (`/skills`): catálogo (administración y RR. HH.), perfil de cada persona (nivel básico a experto, años, certificado, historial), matriz del equipo y búsqueda para staffing. Cada persona puede añadir o mejorar sus propias habilidades.
 - **OKRs** (`/okrs`): objetivos por año y periodo (T1–T4, S1, S2, anual), resultados clave medibles y **check-ins**. El avance del objetivo es la media de sus resultados clave.
-- **Evaluaciones de desempeño** (`/performance-reviews`): ciclos con cuestionario, evaluaciones individuales y 360° (autoevaluación, pares, responsable, ascendente) con umbral de anonimato, panel por campaña con PDF y **planes de desarrollo**. Los ciclos los gestionan administración y RR. HH.; los recordatorios salen cada día a `NOTIFICATIONS_PERF_REMINDERS_TIME`.
+- **Evaluaciones de desempeño** (`/performance-reviews`): ciclos con cuestionario, evaluaciones individuales y 360° (autoevaluación, pares, responsable, ascendente) con umbral de anonimato, panel por campaña con PDF y **planes de desarrollo**. Los ciclos los gestionan administración y RR. HH.; los recordatorios salen cada día a `NOTIFICATIONS_PERF_REMINDERS_TIME`. El cuestionario de cada ciclo se edita con el constructor común de formularios (texto por idioma, Traducir; solo con el ciclo en borrador; al activarlo queda congelado; docs/AUDITORIAS.md §16.8.3).
 - **Formación y certificaciones** (`/training`): catálogo de cursos, inscripciones y certificaciones con aviso de las caducadas o que caducan en 60 días. Cada persona registra las suyas; administración y RR. HH., las de cualquiera.
 
 ### 23.4 Estructura de coste
@@ -3333,7 +3405,9 @@ CMDB responde a «qué se ejecuta»; ALM, a «qué se ha comprado y quién lo ti
    reciclaje; también perdido o robado. El estado y el titular **no se editan**: cambian con las acciones (asignar,
    prestar, devolver, reparar, dar de baja).
 3. **Actas**: al entregar o devolver un equipo a una persona se genera el acta con checklist, estado físico, fotos y
-   PDF, y se firma (en la propia aplicación o con el proveedor de firma configurado).
+   PDF, y se firma (en la propia aplicación o con el proveedor de firma configurado). El checklist (elementos de
+   `ALM_HANDOVER_CHECKLIST`) es un formulario del motor común: cada elemento «OK / no OK» con comentario
+   (docs/AUDITORIAS.md §16.8.1).
 4. **Vencen pronto**: arriba de *Activos*, lo que vence en 30, 60, 90 o 180 días. El botón de renovación abre una
    petición de servicio con el CI del activo (y cada día se abre sola para lo que vence en `SD_ASSET_REFRESH_DAYS`).
 
@@ -3683,6 +3757,9 @@ por cliente): pestañas **Contactos**, **UAT** (crear sesiones y casos, gestiona
 - Las secciones del portal no se ocultan con los módulos marcados en la configuración del portal del cliente (no
   comprobado que tengan efecto).
 - Las encuestas del portal solo se crean por API: sin ellas la sección *Encuestas* queda vacía.
+- **Autoevaluaciones** (30-11-2026): la empresa asigna desde Auditorías un formulario a la empresa cliente; cualquier
+  usuario activo de esa empresa cliente lo responde en la sección *Autoevaluaciones* (en su idioma, con evidencias y
+  firma) y lo envía; recibe aviso en la campana y por correo. Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §14.
 
 #### Más detalle
 
@@ -4225,7 +4302,7 @@ Tres pantallas en la categoría **Analítica y BI**:
    - **Guardar como ejemplo** (`analitica.catalogo`): confirma y el motor reutilizará esa pregunta y su plan como ejemplo validado en preguntas parecidas (auditado).
 7. **Motor de consulta** (arriba): Automático (recomendado), PostgreSQL en directo o Almacén analítico.
 
-**Lo que nunca verás en una respuesta** (30-11-2026). Ni ids técnicos ni nombres de vistas, tablas o columnas: un proyecto, cliente, tarea, ticket o persona sale por su **código y nombre** (si no puedes ver el nombre de una persona, como «Persona 1»), las columnas de la tabla y los ejes del gráfico llevan su nombre de negocio y su unidad (h), y la respuesta dice el **periodo**, la unidad y los **totales**. Las aclaraciones hablan en el mismo lenguaje y sus opciones son valores reales (p. ej. los roles de la empresa), nunca «X, Y, Z». Para preguntar por **personal interno o externo** existe el dato «Tipo de personal» (externo = rol Externo o persona dada de alta en un proveedor; interno, el resto): «horas de internos y externos por proyecto» se contesta sin preguntar. Tras actualizar, las métricas «Horas imputadas» y «Horas facturables» vuelven a borrador: un administrador tiene que **certificarlas** otra vez. Detalle técnico: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18.
+**Lo que nunca verás en una respuesta** (30-11-2026). Ni ids técnicos ni nombres de vistas, tablas o columnas: un proyecto, cliente, tarea, ticket o persona sale por su **código y nombre** (si no puedes ver el nombre de una persona, como «Persona 1»), las columnas de la tabla y los ejes del gráfico llevan su nombre de negocio y su unidad (h), y la respuesta dice el **periodo**, la unidad y los **totales**. Las aclaraciones hablan en el mismo lenguaje y sus opciones son valores reales (p. ej. los roles de la empresa), nunca «X, Y, Z». Para preguntar por **personal interno o externo** existe el dato «Tipo de personal» (externo = rol Externo o persona dada de alta en un proveedor; interno, el resto): «horas de internos y externos por proyecto» se contesta sin preguntar. Lo mismo vale para **todo** lo que sale del motor (consulta de una métrica, paneles, informes, exportaciones Excel/CSV/PDF, Nexus): cabeceras con su nombre de negocio en tu idioma y su unidad, nunca un id. Las personas dadas de baja salen con su nombre en sus horas (y no cuentan como «personas activas»); con alcance propio, las demás personas salen como «Persona 1». Tras actualizar, «Horas imputadas» y «Horas facturables» siguen certificadas (solo ganan dimensiones; si ya habían pasado a borrador, un administrador las **certifica**) y **«Personas activas» vuelve a borrador: un administrador tiene que certificarla**; mientras, su tesela enseña el dato del panel con el motivo. Detalle técnico: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18 y §18.7.
 
 **Métricas (`/metricas`).** Lista con métrica, categoría, tipo (declarativa o calculada), entidad base, estado (borrador, certificada, retirada) y versión (huella de lo que se calcula). Quien solo tiene `analitica.metricas` ve las **certificadas**; con `analitica.catalogo`, todas y el filtro de estado.
 
@@ -4287,6 +4364,19 @@ Tres pantallas en la categoría **Analítica y BI**:
 **Sincronización.** Al guardar en el editor (tras confirmar), al arrancar la aplicación (todas las empresas) y cada noche (`bpm_flujos_reconciliar`). Con huella: sin cambios no hay versiones nuevas. Si el origen se borra o se desactiva, el proceso se archiva con sus versiones. Quien tiene `bpm.gestionar` puede forzarlo: `POST /api/v1/bpmn-processes/flujos/sincronizar`.
 
 **GRC.** Auditoría encadenada de cada alta, versión, archivado y reactivación; las versiones y el responsable son evidencia de la medida `procesos_documentados` de Certificaciones (control «Procedimientos de operación documentados»). No entran en la retención (son documentación de procesos). Excluido a propósito y por qué: [docs/BPM.md](docs/BPM.md) §12.1.
+
+
+### 34.2 Núcleo común de los motores de flujo
+
+**Qué es (30-11-2026, migración `238_flujos_motor_comun`; [docs/propuestas/FLUJOS_EN_BPM.md](docs/propuestas/FLUJOS_EN_BPM.md)).** BPMN, aprobaciones, reglas y flujos de automatización, diseñador del Service Desk y demanda comparten un núcleo (`app/services/flujos_comunes/`): un lenguaje de condiciones (el de políticas, con traza), un reloj (la tarea `flujos-reloj`, cada minuto, despierta lo que vence en todos), la misma segregación de funciones y el mismo quórum al decidir (también en los dos comités de cambios, cuyos votos están en una tabla), un catálogo de acciones (webhook, ticket, tarea…) y un historial de ejecución con duración. Las pantallas y los editores no cambian.
+
+**Ajuste.** `FLUJOS_PLAZOS_EN_HORARIO_LABORAL` (Configuración, por empresa; apagado de serie): los plazos de los pasos de aprobación y de las fases de demanda cuentan horas laborables del calendario SLA de la empresa.
+
+**GRC.** Quien pidió un cambio de proyecto ya no puede votarlo en el CAB, y quien lanza un flujo del diseñador no aprueba su nodo de aprobación: 403 y queda en el registro SoD. Proceso BPM *Núcleo común de los flujos*.
+
+**Flujos de automatización y diseñador del Service Desk en el motor BPMN (30-11-2026, migración `240_flujos_en_motor_bpmn`; [docs/BPM.md](docs/BPM.md) §15).** Al guardar, cada flujo de automatización y cada blueprint publicado se traduce a un proceso BPMN ejecutable (su proceso en el BPM) y sus ejecuciones nuevas corren en el motor BPMN común. Los editores, el historial de ejecuciones, las ejecuciones del diseñador, «Reanudar» y «Cancelar» se ven y funcionan igual; además salen en «Ejecución» del BPM y las aprobaciones del diseñador se pueden decidir desde su bandeja (con la misma segregación). Lo que ya estaba en curso termina en el motor de antes, y este se retira solo (copia comprobada a las instancias del BPM, con los mismos ids) cuando ya no le queda nada en curso. **Ajuste** `FLUJOS_EN_MOTOR_BPMN` (Configuración › Automatizaciones, por empresa; encendido de serie): apagado, lo nuevo de esa empresa vuelve al motor de antes mientras no se haya retirado.
+
+**Códigos de cambio.** Los `CR-` de las peticiones de cambio salen ya de una sola secuencia por empresa (antes el portal tenía la suya y podía repetir un código): [docs/NUMERACION.md](docs/NUMERACION.md) §1.1.
 
 ---
 

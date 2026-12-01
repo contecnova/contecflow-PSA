@@ -355,7 +355,7 @@ export function PortalMensajesTab({ cid, projects }: { cid: string; projects: Cl
         title={traducir('clients.conversaciones_del_cliente')}
         emptyTitle={traducir('clientstabs.sin_conversaciones')}
         emptyDescription={traducir('clientstabs.sin_conversaciones_desc')}
-        projectOptions={projects.map(project => ({ id: project.id, name: project.name || project.code || project.id, code: project.code || '' }))}
+        projectOptions={projects.map(project => ({ id: project.id, name: project.name || project.code || '—', code: project.code || '' }))}
         initialProjectId={projects[0]?.id || ''}
         clientOrgId={cid}
       />

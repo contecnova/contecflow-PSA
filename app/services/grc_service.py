@@ -259,9 +259,13 @@ _REGLAS_NUEVAS_AUDITORIAS = {("auditorias", "ser_auditado", "auditorias", "audit
                              ("auditorias", "hacer_accion", "auditorias", "verificar"),
                              ("auditorias", "disenar", "auditorias", "publicar")}
 _MARCA_REGLAS_AUDITORIAS = "grc.sod.reglas_auditorias_2026_11"
+#: Auditorías F6 (30-11-2026, docs/AUDITORIAS.md §15.4): quien propone el programa no lo aprueba, también UNA vez.
+_REGLAS_NUEVAS_AUDITORIAS_F6 = {("auditorias", "proponer_programa", "auditorias", "aprobar_programa")}
+_MARCA_REGLAS_AUDITORIAS_F6 = "grc.sod.reglas_auditorias_f6_2026_11"
 #: Lotes de reglas nuevas (cada uno con su marca en app_settings).
 _LOTES_DE_REGLAS_NUEVAS = ((_REGLAS_NUEVAS_2026_11, _MARCA_REGLAS_2026_11),
-                           (_REGLAS_NUEVAS_AUDITORIAS, _MARCA_REGLAS_AUDITORIAS))
+                           (_REGLAS_NUEVAS_AUDITORIAS, _MARCA_REGLAS_AUDITORIAS),
+                           (_REGLAS_NUEVAS_AUDITORIAS_F6, _MARCA_REGLAS_AUDITORIAS_F6))
 
 
 def _anadir_reglas_nuevas_una_vez(db: Session, default_sod_rules: list, organization_id, commit: bool) -> None:

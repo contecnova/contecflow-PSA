@@ -25,6 +25,12 @@ Nada de esto corre solo: ni hooks ni CI. Lo lanza una persona:
    huella del manifiesto: la firma de la etiqueta cubre el manifiesto y, con él, cada artefacto.
 3. `verificar` comprueba la firma de la etiqueta y los SHA-256 de los artefactos.
 
+**Firmas (decisión 30-11-2026):** obligatorias en producción, opcionales en desarrollo. «Producción» es
+todo `ENVIRONMENT` que no esté en `app.core.entorno.ENTORNOS_SEGUROS` (se lee del entorno o de `.env`; sin valor,
+producción, como `setup.sh`). En producción `revisar` y `publicar` se niegan si el commit de revisión o la etiqueta
+no quedan firmados por un firmante real de `versiones/firmantes_permitidos` (`git verify-commit` / `git tag -v` con
+`gpg.ssh.allowedSignersFile`); en desarrollo solo avisan.
+
 Ver docs/seguridad/ciclo_de_desarrollo_seguro.md y docs/DESPLIEGUE.md («Versiones del producto»).
 """
 from __future__ import annotations
@@ -41,7 +47,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
 VERSIONES = RAIZ / "versiones"
+FIRMANTES = VERSIONES / "firmantes_permitidos"
 REVISIONES = VERSIONES / "revisiones"
 FRONTEND = RAIZ / "frontend"
 PATRON_VERSION = re.compile(r"^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$")
@@ -128,8 +137,62 @@ def hay_clave_de_firma() -> bool:
     return bool(git("config", "user.signingkey", comprobar=False))
 
 
+def entorno_actual() -> str:
+    """`ENVIRONMENT` del proceso o, si no está, el de `.env`; sin valor, «production» (como setup.sh)."""
+    valor = (os.environ.get("ENVIRONMENT") or "").strip()
+    if not valor:
+        try:
+            for linea in (RAIZ / ".env").read_text(encoding="utf-8").splitlines():
+                if linea.startswith("ENVIRONMENT="):
+                    valor = linea.split("=", 1)[1].strip().strip("\"'")
+        except OSError:
+            pass
+    return valor.lower() or "production"
+
+
+def es_produccion() -> bool:
+    """Lo mismo que `exigir_entorno_no_productivo`: lo que no sea desarrollo o pruebas declarado, es producción."""
+    from app.core.entorno import ENTORNOS_SEGUROS
+    return entorno_actual() not in ENTORNOS_SEGUROS
+
+
+def firmas_obligatorias(exigir: bool = False) -> bool:
+    """Obligatorias en producción o si se pide con `--exigir-firmas`."""
+    return bool(exigir) or es_produccion()
+
+
+def firmantes_reales() -> list[str]:
+    """Líneas «correo tipo clave …» de `versiones/firmantes_permitidos` (sin comentarios ni vacías)."""
+    try:
+        lineas = FIRMANTES.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [ln.strip() for ln in lineas if ln.strip() and not ln.lstrip().startswith("#") and len(ln.split()) >= 3]
+
+
+def _git_verificar(*args: str) -> tuple[int, str, str]:
+    """`git verify-commit` / `git tag -v` contra `versiones/firmantes_permitidos` (firmas SSH)."""
+    return git_rc("-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={FIRMANTES}", *args)
+
+
+def exigir_requisitos_de_firma(obligatorias: bool, accion: str) -> bool:
+    """Comprueba clave y firmantes. Obligatorias: se niega; si no, avisa. Devuelve si se podrá firmar."""
+    problemas = []
+    if not hay_clave_de_firma():
+        problemas.append("no hay clave de firma (user.signingkey)")
+    if not firmantes_reales():
+        problemas.append("versiones/firmantes_permitidos no tiene ningún firmante real (solo comentarios)")
+    if not problemas:
+        return True
+    if obligatorias:
+        fallo(f"{accion} en producción (ENVIRONMENT={entorno_actual()}) exige firma SSH de un firmante de "
+              "versiones/firmantes_permitidos y falta: " + "; ".join(problemas) + ".\n" + explicar_firma())
+    aviso(f"desarrollo (ENVIRONMENT={entorno_actual()}): {'; '.join(problemas)}. Sigue sin firma; en producción sería un error.")
+    return hay_clave_de_firma()
+
+
 def explicar_firma() -> str:
-    return ("Para firmar (recomendado, obligatorio con --exigir-firmas):\n"
+    return ("Para firmar (obligatorio en producción y con --exigir-firmas; opcional en desarrollo):\n"
             "  SSH (lo más simple):  git config gpg.format ssh\n"
             "                        git config user.signingkey ~/.ssh/id_ed25519.pub\n"
             "                        y añade «correo clave-pública» a versiones/firmantes_permitidos;\n"
@@ -211,6 +274,8 @@ def cmd_estado(_args) -> None:
     info(f"personas que han escrito o confirmado esos commits (no pueden revisar): {', '.join(sorted(correos)) or '-'}")
     info(f"árbol limpio: {'sí' if arbol_limpio() else 'NO (confirma o descarta antes de revisar)'}")
     info(f"clave de firma configurada: {'sí' if hay_clave_de_firma() else 'no'}")
+    info(f"entorno: {entorno_actual()}; firmas SSH {'OBLIGATORIAS (producción)' if es_produccion() else 'opcionales (desarrollo)'}; "
+         f"firmantes reales en versiones/firmantes_permitidos: {len(firmantes_reales())}")
     yo = identidad()
     info(f"tú ({yo['email']}) {'NO puedes' if es_parte(yo, commits) else 'puedes'} revisar esta versión")
 
@@ -231,8 +296,8 @@ def cmd_revisar(args) -> None:
         fallo(f"--resultado debe ser uno de {RESULTADOS}")
     if resultado == "rechazada" and not (args.notas or "").strip():
         fallo("una revisión rechazada necesita --notas con el motivo")
-    if args.exigir_firmas and not hay_clave_de_firma():
-        fallo("--exigir-firmas sin clave de firma configurada.\n" + explicar_firma())
+    obligatorias = firmas_obligatorias(args.exigir_firmas)
+    exigir_requisitos_de_firma(obligatorias, "revisar")
     yo = identidad()
     tag, desde = ultima_version()
     hasta = git("rev-parse", "HEAD")
@@ -270,6 +335,13 @@ def cmd_revisar(args) -> None:
               f"Rango: {(desde or 'inicio')[:12]}..{hasta[:12]} ({len(commits)} commits)"
     git("commit", *(["-S"] if firmar else []), "-m", mensaje, "--", rel)
     info(f"revisión registrada en {rel} y confirmada ({'firmada' if firmar else 'SIN firma'}).")
+    if obligatorias:
+        rc, _, err = _git_verificar("verify-commit", "HEAD")
+        if rc != 0:
+            fallo("el commit de revisión no queda firmado por un firmante de versiones/firmantes_permitidos "
+                  f"({err.splitlines()[-1] if err else 'verify-commit falló'}). Añade tu clave pública con tu correo a ese "
+                  "fichero, configura gpg.format=ssh y user.signingkey, deshaz el commit (git reset --soft HEAD~1) "
+                  "y repite.\n" + explicar_firma(), 3)
     if not firmar:
         aviso("el commit de revisión no está firmado: la identidad del revisor es solo la de git config.\n"
               + explicar_firma())
@@ -279,6 +351,7 @@ def cmd_revisar(args) -> None:
 # ── publicar ────────────────────────────────────────────────────────────────
 
 def _verificar_revision(v: str, exigir_firmas: bool) -> dict:
+    """`exigir_firmas`: firmas obligatorias (producción o --exigir-firmas)."""
     rel = ruta_revision(v).relative_to(RAIZ).as_posix()
     rc, contenido, _ = git_rc("show", f"HEAD:{rel}")
     if rc != 0:
@@ -315,12 +388,20 @@ def _verificar_revision(v: str, exigir_firmas: bool) -> dict:
     estado_firma = partes_firma[0] or "N"
     firmante = partes_firma[1] if len(partes_firma) > 1 else ""
     firmada = estado_firma == "G"
+    if exigir_firmas:
+        rc, _, err = _git_verificar("verify-commit", commit_rev)
+        if rc != 0:
+            fallo(f"el commit de la revisión ({commit_rev[:12]}) no está firmado por un firmante de "
+                  f"versiones/firmantes_permitidos ({err.splitlines()[-1] if err else 'verify-commit falló'}). "
+                  "Quien revisa debe repetir la revisión (--rehacer) con su clave SSH dada de alta.\n"
+                  + explicar_firma(), 3)
+        firmada = True
     if firmada and firmante and revisor["email"].lower() not in firmante.lower() and \
             revisor.get("nombre", "").casefold() not in firmante.casefold():
         fallo(f"el commit de revisión está firmado por «{firmante}», que no es el revisor {revisor['email']}", 3)
     if not firmada:
         if exigir_firmas:
-            fallo("el commit de la revisión no tiene una firma válida (--exigir-firmas).\n" + explicar_firma(), 3)
+            fallo("el commit de la revisión no tiene una firma válida (firmas obligatorias).\n" + explicar_firma(), 3)
         aviso("el commit de la revisión no tiene firma válida: se registra en el manifiesto como «sin_firma».")
     return {"archivo": rel, "sha256": hashlib.sha256(contenido.encode("utf-8")).hexdigest(),
             "revisor": revisor, "resultado": doc["resultado"], "fecha": doc.get("fecha"),
@@ -419,14 +500,13 @@ def cmd_publicar(args) -> None:
         fallo(f"la versión {v} ya existe (etiqueta)")
     if not arbol_limpio():
         fallo("hay cambios sin confirmar: se publica exactamente lo confirmado y revisado.")
-    firmar = hay_clave_de_firma()
-    if args.exigir_firmas and not firmar:
-        fallo("--exigir-firmas sin clave de firma configurada.\n" + explicar_firma())
+    obligatorias = firmas_obligatorias(args.exigir_firmas)
+    firmar = exigir_requisitos_de_firma(obligatorias, "publicar")
     yo = identidad()
     head = git("rev-parse", "HEAD")
     info(f"publicando {v} desde {head[:12]} (publica {yo['email']})")
 
-    revision = _verificar_revision(v, args.exigir_firmas)
+    revision = _verificar_revision(v, obligatorias)
     info(f"revisión independiente correcta: {revision['revisor']['email']} ({revision['firma']}).")
 
     destino = VERSIONES / v
@@ -479,6 +559,8 @@ def cmd_publicar(args) -> None:
         "analisis": {"pip_audit": pip, "npm_audit": npm, "sast_ruff": sast},
         "riesgo_aceptado": aceptacion,
         "etiqueta_firmada": firmar,
+        "firmas_obligatorias": obligatorias,
+        "entorno": entorno_actual(),
         "herramientas": {"sbom_backend": "cyclonedx-py (cyclonedx-bom)", "sbom_frontend": CYCLONEDX_NPM,
                          "dependencias": ["pip-audit", "npm audit"], "sast": "ruff --select S (informativo)"},
         "artefactos": artefactos,
@@ -502,6 +584,13 @@ def cmd_publicar(args) -> None:
         git("tag", "-s" if firmar else "-a", v, "-F", str(ruta_msg), head)
     finally:
         ruta_msg.unlink(missing_ok=True)
+    if obligatorias:
+        rc, _, err = _git_verificar("tag", "-v", v)
+        if rc != 0:
+            git_rc("tag", "-d", v)
+            fallo(f"la etiqueta {v} no queda firmada por un firmante de versiones/firmantes_permitidos "
+                  f"({err.splitlines()[-1] if err else 'tag -v falló'}); se ha borrado. Revisa que tu clave pública "
+                  "esté en ese fichero con tu correo, y repite (borra antes versiones/" + v + ").\n" + explicar_firma(), 3)
     info(f"etiqueta {v} creada ({'firmada' if firmar else 'anotada SIN firma'}).")
     if not firmar:
         aviso("la etiqueta no está firmada.\n" + explicar_firma())
@@ -520,7 +609,8 @@ def cmd_verificar(args) -> None:
     v = comprobar_version(args.version)
     if not etiqueta_existe(v):
         fallo(f"no existe la etiqueta {v}")
-    rc, _, err = git_rc("tag", "-v", v)
+    obligatorias = firmas_obligatorias(args.exigir_firmas)
+    rc, _, err = _git_verificar("tag", "-v", v) if obligatorias else git_rc("tag", "-v", v)
     firma = "valida" if rc == 0 else "sin_firma_o_no_valida"
     detalle = f" ({err.splitlines()[-1]})" if rc != 0 and err else ""
     info(f"firma de la etiqueta: {firma}{detalle}")
@@ -545,7 +635,8 @@ def cmd_verificar(args) -> None:
             elif sha256_de(f) != a["sha256"]:
                 aviso(f"{a['nombre']}: SHA-256 distinto")
                 ok = False
-    if rc != 0 and args.exigir_firmas:
+    if rc != 0 and obligatorias:
+        aviso("firma de la etiqueta no válida y las firmas son obligatorias (producción o --exigir-firmas)")
         ok = False
     info("verificación " + ("correcta" if ok else "CON PROBLEMAS"))
     sys.exit(0 if ok else 5)
@@ -570,7 +661,7 @@ def main(argv: list[str] | None = None) -> None:
     pb = sub.add_parser("publicar", help="SBOM, análisis, manifiesto y etiqueta (la ejecuta quien publica)")
     pb.add_argument("version")
     pb.add_argument("--aceptar-riesgo", default="", help="motivo para publicar con vulnerabilidades o sin análisis")
-    pb.add_argument("--exigir-firmas", action="store_true", help="falla si la revisión o la etiqueta no se firman")
+    pb.add_argument("--exigir-firmas", action="store_true", help="firmas obligatorias también en desarrollo (en producción ya lo son)")
     vf = sub.add_parser("verificar", help="comprueba la firma de la etiqueta y los SHA-256")
     vf.add_argument("version")
     vf.add_argument("--exigir-firmas", action="store_true")

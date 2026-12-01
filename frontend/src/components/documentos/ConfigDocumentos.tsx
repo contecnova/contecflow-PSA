@@ -124,7 +124,7 @@ function SaludDelIndiceDeConocimiento() {
             vacio={{ icono: <Activity />, titulo: t('documentos.salud_sin_fallidos') }}
             columnas={[
               { key: 'fuente', label: t('documentos.fuente'), cabeceraDeFila: true, render: (_v, f) => etiquetaFuente(t as Traductor, f.fuente), valorOrden: f => f.fuente },
-              { key: 'fuente_id', label: t('documentos.identificador') },
+              { key: 'titulo', label: t('documentos.identificador'), render: (_v, f) => f.titulo || t('legible.elemento_no_disponible') },
               { key: 'intentos', label: t('documentos.intentos'), alinear: 'derecha' },
               { key: 'error', label: t('documentos.error'), render: (_v, f) => f.error || '—' },
             ]}

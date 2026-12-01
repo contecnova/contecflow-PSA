@@ -28,6 +28,7 @@ import DetalleDeHallazgo from './DetalleDeHallazgo'
 import '../../servicedesk/sdMercado.css'
 import './software.css'
 import { useListaDeUsuarios } from '../../../hooks/useListas'
+import { humanizar } from '../../../lib/legible'
 
 const CMDBTopologyGraph = lazy(() => import('../CMDBTopologyGraph'))
 
@@ -539,8 +540,8 @@ function RelacionesDeInstancia({ instancia, relaciones, onCambio, cis }: { insta
   const [tipo, setTipo] = useState('depends_on')
   const [destino, setDestino] = useState('')
   const otras = useQuery({ queryKey: ['sw', 'instancias-todas'], queryFn: () => cmdbSoftwareApi.instancias() })
-  const nombreInst = (id: string | null) => { const i = (otras.data ?? []).find(x => x.id === id); return i ? `${i.product_name ?? i.name} ${i.version ?? ''} · ${i.ci_name ?? ''}` : id ?? '—' }
-  const nombreCi = (id: string | null) => cis.find(c => c.id === id)?.name ?? id ?? '—'
+  const nombreInst = (id: string | null) => { const i = (otras.data ?? []).find(x => x.id === id); return i ? `${i.product_name ?? i.name} ${i.version ?? ''} · ${i.ci_name ?? ''}` : (id ? t('legible.elemento_no_disponible') : '—') }
+  const nombreCi = (id: string | null) => cis.find(c => c.id === id)?.name ?? (id ? t('legible.elemento_no_disponible') : '—')
   const hecho = () => { onCambio(); qc.invalidateQueries({ queryKey: ['sw'] }) }
   const crear = useMutation({
     mutationFn: () => cmdbSoftwareApi.crearRelacion({ source_instance_id: instancia.id, relation_type: tipo,
@@ -612,7 +613,7 @@ function Licencias({ producto, licencias }: { producto: ProductoSw; licencias: {
           <tbody>{licencias.map(l => (
             <tr key={l.id}>
               <td>{l.name}{l.product_name && <div className="u-text3-xs">{l.product_name} {l.version ?? ''}</div>}</td>
-              <td>{l.edition ?? '—'}</td><td>{l.type}</td><td>{l.status}</td><td className="sw-num">{l.total_seats ?? '—'}</td><td>{fmtDate(l.expiry_date)}</td>
+              <td>{l.edition ?? '—'}</td><td>{t(`alm.license_type_${l.type}`, humanizar(String(l.type ?? '')))}</td><td>{t(`alm.license_status_${l.status}`, humanizar(String(l.status ?? '')))}</td><td className="sw-num">{l.total_seats ?? '—'}</td><td>{fmtDate(l.expiry_date)}</td>
               {gestiona && <td><IconButton ariaLabel={t('sw.desvincular')} onClick={async () => { if (await confirmar({ message: t('sw.desvincular_confirmar', { nombre: l.name }) })) desvincular.mutate(l.id) }}><Unlink size={14} /></IconButton></td>}
             </tr>
           ))}</tbody>

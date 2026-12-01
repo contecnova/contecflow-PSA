@@ -615,7 +615,6 @@ def _escaneos(db: Session, org) -> dict:
 
 def maquina(db: Session, org, ci_id: str) -> dict:
     from app.models.alm import ALMAsset
-    from app.models.cmdb import CMDBChangelog
     from app.models.service_desk.tickets import Ticket
     from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_CURSO
     c = cat.ci(db, org, ci_id)
@@ -663,11 +662,11 @@ def maquina(db: Session, org, ci_id: str) -> dict:
                   for l in _q(db, ALMLicense, org).filter(ALMLicense.id.in_(licencias_ids or {""}))]
     tickets = _q(db, Ticket, org).filter(Ticket.ci_id == c.id, Ticket.status.in_(ESTADOS_DE_TICKET_EN_CURSO)).count() \
         if hasattr(Ticket, "ci_id") else 0
-    historial = [{"field": h.field, "old_value": h.old_value, "new_value": h.new_value, "summary": h.summary,
-                  "created_at": h.created_at.isoformat() if h.created_at else None}
-                 for h in _q(db, CMDBChangelog, org).filter(CMDBChangelog.item_id == c.id,
-                                                            CMDBChangelog.field.like("software%"))
-                 .order_by(CMDBChangelog.created_at.desc()).limit(30)]
+    # Migracion 256: el historial del CI vive en la auditoria comun encadenada (misma forma).
+    from app.services.service_desk.historial_del_ci import entradas as _entradas_ci, serializar as _ser_ci
+    historial = [{k: v for k, v in fila.items() if k not in ("id", "action")}
+                 for fila in _ser_ci(db, _entradas_ci(db, c.id, limite=30, organization_id=org,
+                                                      campo_empieza_por="software"), con_usuario=False)]
     sevs = dict(_q(db, VulnerabilityFinding, org).with_entities(VulnerabilityFinding.severity, func.count())
                 .filter(VulnerabilityFinding.status.in_(VIVOS), or_(
                     VulnerabilityFinding.instance_id.in_([i.id for i in instancias] or [""]),
@@ -788,29 +787,43 @@ def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optio
 
 # ── Exportación ──────────────────────────────────────────────────────────────
 
-def exportar_hallazgos_csv(db: Session, org) -> str:
+def exportar_hallazgos_csv(db: Session, org, idioma: Optional[str] = None) -> str:
     from app.services.cmdb_software.gestion import serializar
     from app.services.analitica.salida.exportar import csv_texto
-    cabecera = ["vuln_id", "severity", "priority", "status", "kev", "cvss", "epss", "product", "affected_version",
-                "fixed_version", "inside", "machine", "environment", "first_seen", "sla_due", "sla_breached",
-                "ticket", "change", "problem", "task"]
+    # Sin ids a la vista (30-11-2026): cabecera de negocio y la remediación por su número/código
+    # (antes, los UUID del ticket, el cambio, el problema y la tarea).
+    from app.services.etiquetas_legibles import etiquetas
+    from app.services.textos_de_salida import texto
+    cabecera = [texto(f"sw_export.{c}", idioma) for c in (
+        "vulnerabilidad", "severidad", "prioridad", "estado", "kev", "cvss", "epss", "producto", "version_afectada",
+        "version_corregida", "dentro_de", "maquina", "entorno", "detectada", "vence_sla", "sla_incumplido",
+        "ticket", "cambio", "problema", "tarea")]
+    hallazgos = _q(db, VulnerabilityFinding, org).order_by(VulnerabilityFinding.priority_score.desc().nullslast()).all()
+    rotulos = {tipo: etiquetas(db, org, tipo, [getattr(f, campo) for f in hallazgos])
+               for tipo, campo in (("ticket", "ticket_id"), ("itsm_change", "change_id"),
+                                   ("problem", "problem_id"), ("task", "task_id"))}
     filas = []
-    for f in _q(db, VulnerabilityFinding, org).order_by(VulnerabilityFinding.priority_score.desc().nullslast()):
+    for f in hallazgos:
         d = serializar(db, f, org=org)
         filas.append([d["vuln_id"], d["severity"], d["priority_score"], d["status"], d["kev"], d["cvss_score"],
                     d["epss_score"], d["product_name"], d["affected_version"], d["fixed_version"],
                     f"{d['parent_product_name'] or ''} {d['parent_version'] or ''}".strip(), d["ci_name"],
-                    d["environment"], d["first_seen_at"], d["sla_due_at"], d["sla_breached"], d["ticket_id"],
-                    d["change_id"], d["problem_id"], d["task_id"]])
+                    d["environment"], d["first_seen_at"], d["sla_due_at"], d["sla_breached"],
+                    rotulos["ticket"].get(str(d["ticket_id"] or "")), rotulos["itsm_change"].get(str(d["change_id"] or "")),
+                    rotulos["problem"].get(str(d["problem_id"] or "")), rotulos["task"].get(str(d["task_id"] or ""))])
     return csv_texto(cabecera, filas)
 
 
-def exportar_inventario_csv(db: Session, org) -> str:
+def exportar_inventario_csv(db: Session, org, idioma: Optional[str] = None) -> str:
     conf = ajustes.leer(db, org)
     ciclos = _Ciclos(db, org, int(conf.get("eol_warning_days") or 90))
     from app.services.analitica.salida.exportar import csv_texto
-    cabecera = ["product", "vendor", "category", "origin", "version", "purl", "cpe", "machine", "hostname", "ip",
-                "environment", "status", "install_path", "config_path", "ports", "exposure", "lifecycle", "eol_date"]
+    from app.services.textos_de_salida import texto
+    # Sin nombres técnicos (30-11-2026): cabecera en el idioma de quien exporta, como la de hallazgos.
+    cabecera = [texto(f"sw_export.{c}", idioma) for c in (
+        "producto", "fabricante", "categoria", "origen", "version", "purl", "cpe", "maquina", "nombre_de_equipo",
+        "ip", "entorno", "estado", "ruta_de_instalacion", "ruta_de_configuracion", "puertos", "exposicion",
+        "ciclo_de_vida", "fin_de_vida")]
     filas = []
     prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
     cis = {c.id: c for c in _q(db, ConfigurationItem, org)}

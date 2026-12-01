@@ -204,7 +204,7 @@ def test_EL_ESTRUCTURAL_ninguna_creacion_del_modulo_omite_la_organizacion():
     import io
 
     MODELOS = {
-        "ReviewCycle", "ReviewQuestion", "PerformanceReview",
+        "ReviewCycle", "PerformanceReview",   # F7: ReviewQuestion se retiró (motor de formularios común)
         "Review360Campaign", "DevelopmentPlan", "DevGoal",
     }
     sin_organizacion = []

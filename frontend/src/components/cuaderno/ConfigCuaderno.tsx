@@ -18,7 +18,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { FileText, Lock, Plus, ShieldAlert, Tag, Trash2, UserMinus } from 'lucide-react'
 import {
-  Button, FormField, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, Switch, Textarea, UserSelect,
+  Button, Etiqueta as EtiquetaUi, FormField, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, Switch, Textarea, UserSelect,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -161,7 +161,7 @@ export default function ConfigCuaderno() {
         <ul className="cdn-lista">
           {b.tags.map((e, i) => (
             <li key={i} className="cdn-lista__fila cdn-config__etiqueta">
-              <span className={`cdn-etiqueta cdn-color--${e.color}`}><IconoDeEtiqueta icono={e.icon} /></span>
+              <EtiquetaUi color={e.color} icono={<IconoDeEtiqueta icono={e.icon} />}>{e.label || e.key}</EtiquetaUi>
               <Input aria-label={t('cuaderno.etiqueta_clave')} value={e.key} maxLength={40} onChange={ev => tag(i, { key: ev.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} />
               <Input aria-label={t('cuaderno.etiqueta_nombre')} value={e.label} maxLength={80} onChange={ev => tag(i, { label: ev.target.value })} placeholder={t('cuaderno.etiqueta_nombre')} />
               <Select suelto tamano="sm" value={e.color} placeholder={false} aria-label={t('cuaderno.etiqueta_color')} onChange={ev => tag(i, { color: ev.target.value })}

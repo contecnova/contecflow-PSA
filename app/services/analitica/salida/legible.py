@@ -50,6 +50,8 @@ _MARCADOR = re.compile(
     r"|\.\.\.|…|<[^>]{1,40}>|\[[^\]]{1,40}\]",
     re.IGNORECASE)
 _ID_SEGURO = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+#: Columnas que pone el propio motor (no el catálogo): «¿por qué ha cambiado?» y las métricas calculadas.
+_COLUMNAS_DEL_SISTEMA = ("periodo_a", "periodo_b", "diferencia", "aporte_pct", "total", "etiqueta", "valor")
 _MAX_IDS = 1000
 
 _TEXTOS = {
@@ -57,17 +59,23 @@ _TEXTOS = {
            "del_al": "del {a} al {b}", "desde": "desde el {a}", "hasta": "hasta el {b}", "entre": "entre el {a} y el {b}",
            "aviso_oculta": "Se ha ocultado una columna técnica sin nombre legible.",
            "aviso_seudonimo": "Algunas filas se muestran con un seudónimo: no tienes acceso a su nombre.",
-           "aviso_texto": "El texto se ha corregido para no mostrar identificadores técnicos."},
+           "aviso_texto": "El texto se ha corregido para no mostrar identificadores técnicos.",
+           "col_periodo_a": "Periodo A", "col_periodo_b": "Periodo B", "col_diferencia": "Diferencia",
+           "col_aporte_pct": "Aporte (%)", "col_total": "Total", "col_etiqueta": "Concepto", "col_valor": "Valor", "col_metrica": "Métrica"},
     "en": {"periodo": "Period", "oculto": "hidden identifier", "historico": "all available history",
            "del_al": "from {a} to {b}", "desde": "since {a}", "hasta": "until {b}", "entre": "between {a} and {b}",
            "aviso_oculta": "A technical column without a readable name has been hidden.",
            "aviso_seudonimo": "Some rows are shown with a pseudonym: you do not have access to their name.",
-           "aviso_texto": "The text has been corrected so that no technical identifiers are shown."},
+           "aviso_texto": "The text has been corrected so that no technical identifiers are shown.",
+           "col_periodo_a": "Period A", "col_periodo_b": "Period B", "col_diferencia": "Difference",
+           "col_aporte_pct": "Contribution (%)", "col_total": "Total", "col_etiqueta": "Item", "col_valor": "Value", "col_metrica": "Metric"},
     "zh": {"periodo": "期间", "oculto": "已隐藏的标识符", "historico": "全部可用历史",
            "del_al": "{a} 至 {b}", "desde": "自 {a} 起", "hasta": "截至 {b}", "entre": "{a} 至 {b} 之间",
            "aviso_oculta": "已隐藏一个没有可读名称的技术列。",
            "aviso_seudonimo": "部分行以化名显示：您无权查看其名称。",
-           "aviso_texto": "文本已更正，不显示技术标识符。"},
+           "aviso_texto": "文本已更正，不显示技术标识符。",
+           "col_periodo_a": "期间 A", "col_periodo_b": "期间 B", "col_diferencia": "差额",
+           "col_aporte_pct": "贡献 (%)", "col_total": "合计", "col_etiqueta": "项目", "col_valor": "数值", "col_metrica": "指标"},
 }
 
 
@@ -134,6 +142,27 @@ class Catalogo:
             if len(firmas) == 1 and next(iter(firmas))[1]:
                 return candidatos[0]
         return None
+
+
+#: Alias de agregado que pone el SQL libre (`total_horas`, `horas_totales`, `suma_coste`…): prefijo o sufijo.
+#: Solo sumas: una media o un máximo NO se etiqueta como la columna (diría otra cosa).
+_AGREGADO = re.compile(r"^(?:total|totales|suma|sum)_(.+)$|^(.+?)_(?:total|totales|suma|sum|sumadas|imputadas)$")
+_SUMA = re.compile(r"^(?:total|totales|suma|sum)_|_(?:total|totales|suma|sum|sumadas|imputadas)$")
+
+
+def columna_agregada(cat: "Catalogo", nombre: str, base: Optional[str] = None) -> Optional[tuple[str, str]]:
+    """(entidad, columna) del catálogo que agrega un alias del SQL libre («total_horas» → horas); None si no."""
+    m = _AGREGADO.match((nombre or "").lower())
+    if not m:
+        return None
+    resto = m.group(1) or m.group(2)
+    par = cat.columna_por_nombre(resto, base)
+    if par is not None:
+        return par
+    # La misma columna en varias entidades con la misma etiqueta y unidad (p. ej. `horas`): sirve cualquiera.
+    candidatos = sorted(k for k in cat.columnas if k[1] == resto)
+    firmas = {(cat.columnas[k]["etiqueta"], cat.columnas[k].get("unidad")) for k in candidatos}
+    return candidatos[0] if candidatos and len(firmas) == 1 else None
 
 
 def _humanizar(nombre: str) -> str:
@@ -246,6 +275,17 @@ def destino_de_columna(cat: Catalogo, nombre: str, base: Optional[str] = None):
     return False, None
 
 
+def _entidad_por_nombre(cat: Catalogo, nombre: str):
+    """La entidad cuyo nombre (singular o plural, o su etiqueta) es el de la columna; None si no hay una sola."""
+    if cat.esquema is None:
+        return None
+    n = (nombre or "").strip().lower()
+    hallazgos = [e for e in cat.esquema.entidades.values()
+                 if n in (e.clave.lower(), e.clave.lower().rstrip("s"), e.clave.lower()[:-2] if e.clave.endswith("es")
+                          else e.clave.lower(), (cat.etiqueta_de_destino(e.clave) or "").lower())]
+    return hallazgos[0] if len(hallazgos) == 1 else None
+
+
 def _resolver(db, ctx, destino, ids: list) -> tuple[dict, bool]:
     """{id: «código · nombre»} por el camino de la política (empresa, alcance y columnas que la persona ve).
 
@@ -290,6 +330,8 @@ def _es_sumable(cat: Catalogo, columna: str, base: Optional[str], valores: list)
     if m is not None:
         return bool(re.match(r"^\s*(SUM|COUNT)\s*\(", m.get("expresion") or "", re.IGNORECASE))
     par = cat.columna_por_nombre(columna, base)
+    if par is None and _SUMA.search((columna or "").lower()):
+        par = columna_agregada(cat, columna, base)
     return bool(par and (cat.columnas[par].get("unidad") in ("h", "moneda")))
 
 
@@ -304,7 +346,7 @@ def _unidad(cat: Catalogo, columna: str, base: Optional[str]) -> Optional[str]:
         if len(unidades) == 1 and re.match(r"^\s*(SUM|AVG|MIN|MAX)\s*\(", m.get("expresion") or "", re.IGNORECASE):
             return unidades.pop()
         return None
-    par = cat.columna_por_nombre(columna, base)
+    par = cat.columna_por_nombre(columna, base) or columna_agregada(cat, columna, base)
     return cat.columnas[par].get("unidad") if par else None
 
 
@@ -312,12 +354,17 @@ def etiqueta_de_columna(cat: Catalogo, columna: str, base: Optional[str] = None)
     n = (columna or "").lower()
     if n == "periodo":
         return t(cat.idioma, "periodo")
+    if n in _COLUMNAS_DEL_SISTEMA and n not in cat.metricas and cat.columna_por_nombre(n, base) is None:
+        return t(cat.idioma, f"col_{n}")
     m = cat.metricas.get(columna)
     if m is not None:
         etiqueta = m["etiqueta"]
     else:
         par = cat.columna_por_nombre(n, base)
-        if par is None:
+        agregada = columna_agregada(cat, n, base) if par is None else None
+        if agregada is not None:
+            etiqueta = cat.columnas[agregada]["etiqueta"]
+        elif par is None:
             # Ambigua (`nombre`, `codigo` en varias entidades): su etiqueta si es la misma en todas.
             comunes = {v["etiqueta"] for (_e, c), v in cat.columnas.items() if c == n}
             etiqueta = comunes.pop() if len(comunes) == 1 else _humanizar(columna)
@@ -335,6 +382,36 @@ def etiqueta_de_columna(cat: Catalogo, columna: str, base: Optional[str] = None)
     if unidad in ("h", "%") and f"({unidad})" not in etiqueta:
         etiqueta = f"{etiqueta} ({unidad})"
     return etiqueta
+
+
+def _legibles_contiguas(cat: Catalogo, columnas: list, i: int, destino, base: Optional[str]) -> list[int]:
+    """Índices de las legibles de `destino` que van justo detrás de la columna `i` (como las pone el compilador)."""
+    mismas = {(destino.clave, x.lower()) for x in destino.legibles}
+    salida = []
+    for j in range(i + 1, len(columnas)):
+        if cat.columna_por_nombre(columnas[j], base) not in mismas:
+            break
+        salida.append(j)
+    return salida
+
+
+def _seudonimo_si_vacia(cat: Catalogo, pres: Presentacion, i: int, propias: list[int], destino,
+                        base: Optional[str]) -> None:
+    """Fila con id pero sin etiqueta (la persona no ve esa fila): «Persona 1», nunca vacío ni el id."""
+    par = cat.columna_por_nombre(pres.columnas[i], base)
+    quien = ((cat.columnas.get(par) or {}).get("etiqueta") if par and par[1] != "id" else None)         or cat.etiqueta_de_destino(destino.clave, base)
+    seudonimos: dict[str, str] = {}
+    for f in pres.filas:
+        v = f[i] if i < len(f) else None
+        if v is None or v == "":
+            continue
+        if all((f[j] if j < len(f) else None) in (None, "") for j in propias):
+            clave = str(v)
+            seudonimos.setdefault(clave, f"{quien} {len(seudonimos) + 1}")
+            f[propias[0]] = seudonimos[clave]
+            pres.ids[clave] = seudonimos[clave]
+    if seudonimos:
+        pres.avisos.append(t(cat.idioma, "aviso_seudonimo"))
 
 
 def presentar(db, ctx, cat: Catalogo, columnas: list, filas: list, *, base: Optional[str] = None) -> Presentacion:
@@ -362,11 +439,22 @@ def _presentar(db, ctx, cat: Catalogo, pres: Presentacion, base: Optional[str]) 
         tecnica, destino = destino_de_columna(cat, col, base)
         if not tecnica and not _parece_uuid(valores):
             continue
-        # ¿Ya viene una columna legible del mismo destino? Entonces el id sobra.
+        if destino is None:
+            # SQL libre: `i.proyecto_id AS proyecto` (valores UUID con el nombre de una entidad).
+            destino = _entidad_por_nombre(cat, col)
+        # ¿Ya viene la etiqueta de este id? El compilador la pone JUSTO DETRÁS del id (§18.7): si llega vacía
+        # (fuera del alcance de quien pregunta), seudónimo por id; después el id sobra.
         if destino is not None:
-            ya = any(cat.columna_por_nombre(otra, base) in {(destino.clave, x.lower()) for x in destino.legibles}
-                     for j, otra in enumerate(pres.columnas) if j != i)
-            if ya:
+            propias = _legibles_contiguas(cat, pres.columnas, i, destino, base)
+            if propias:
+                _seudonimo_si_vacia(cat, pres, i, propias, destino, base)
+                esconder.append(i)
+                continue
+            mismas = {(destino.clave, x.lower()) for x in destino.legibles}
+            otro_id = any(j != i and destino_de_columna(cat, otra, base)[1] is destino
+                          for j, otra in enumerate(pres.columnas))
+            ya = any(cat.columna_por_nombre(otra, base) in mismas for j, otra in enumerate(pres.columnas) if j != i)
+            if ya and not otro_id:
                 esconder.append(i)
                 continue
         if destino is None or not destino.legibles:
@@ -386,6 +474,8 @@ def _presentar(db, ctx, cat: Catalogo, pres: Presentacion, base: Optional[str]) 
             clave = str(v)
             if clave in etiquetas:
                 f[i] = etiquetas[clave]
+            elif not _ID_SEGURO.match(clave):
+                continue   # ya es una etiqueta («PRJ-0001 · Portal», «Persona 1»): no es un id
             else:
                 seudonimos.setdefault(clave, f"{quien} {len(seudonimos) + 1}")
                 f[i] = seudonimos[clave]
@@ -413,6 +503,37 @@ def _presentar(db, ctx, cat: Catalogo, pres: Presentacion, base: Optional[str]) 
         if len(pres.filas) > 1 and _es_sumable(cat, col, base, valores):
             pres.totales[col] = round(sum(v for v in valores if v is not None), 4)
     pres.avisos = list(dict.fromkeys(pres.avisos))
+
+
+# ── Respuesta completa: la capa única de TODAS las salidas del motor (§18.7) ──
+
+@dataclass
+class Lector:
+    """Lo que la lectura de etiquetas necesita de quien pregunta: empresa, política (alcance y columnas) y límites."""
+    org: str
+    politica: Any
+    limites: Any
+
+
+def presentar_respuesta(db, lector, cat: Catalogo, respuesta: dict, *, base: Optional[str] = None) -> dict:
+    """Una respuesta del motor (`columnas`, `filas`, `avisos`…) lista para la persona. Nunca lanza.
+
+    `columnas` siguen siendo las claves estables (contrato de la API); `etiquetas` da la cabecera de negocio
+    (idioma de quien pregunta, con su unidad), `unidades` y `totales` lo que el texto y la pantalla citan; las
+    filas, sin ids (sustituidos por código · nombre o seudónimo; los que sobran, escondidos) y con los códigos
+    traducidos. La usan la consulta de métricas, el SQL validado, los informes, los paneles, Nexus/MCP y las
+    exportaciones (`cabecera`).
+    """
+    pres = presentar(db, lector, cat, respuesta.get("columnas") or [], respuesta.get("filas") or [], base=base)
+    return {**respuesta, "columnas": pres.columnas, "filas": pres.filas, "etiquetas": pres.etiquetas,
+            "unidades": pres.unidades, "totales": pres.totales,
+            "avisos": list(dict.fromkeys([*(respuesta.get("avisos") or []), *pres.avisos]))}
+
+
+def cabecera(respuesta: dict) -> list[str]:
+    """La cabecera de negocio de una respuesta ya presentada (exportaciones y modelo de Nexus)."""
+    etiquetas = respuesta.get("etiquetas") or {}
+    return [str(etiquetas.get(c) or _humanizar(c)) for c in respuesta.get("columnas") or []]
 
 
 # ── Periodo ──────────────────────────────────────────────────────────────────

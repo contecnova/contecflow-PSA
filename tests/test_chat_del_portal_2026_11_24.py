@@ -359,11 +359,13 @@ def test_no_se_edita_lo_ajeno_ni_fuera_de_plazo(client, admin_token, db):
 
 
 def test_borrar_quita_texto_adjuntos_y_fichero(client, admin_token, db, almacen):
-    from app.models.portal_conversations import PortalConversationAttachment, PortalConversationMessageVersion
+    from app.services.documentos import adjuntos as gestor
     e = _escenario(client, admin_token, db, "ED3")
     m = client.post(f"{_portal(e.conv)}/attachments", files={"file": ("a.pdf", PDF, "application/pdf")},
                     data={"caption": "Adjunto el informe"}).json()["data"]
-    clave = db.query(PortalConversationAttachment).filter(PortalConversationAttachment.message_id == m["id"]).one().storage_key
+    # D-27: el adjunto es un documento del gestor del módulo `chat_portal` enlazado con su mensaje.
+    clave = gestor.cabeza(gestor.consulta(db, "chat_portal").filter(
+        gestor.enlazado("portal_message", m["id"])).one()).file_key
     assert clave in almacen.ficheros
     r = client.delete(f"{_portal(e.conv)}/messages/{m['id']}")
     assert r.status_code == 200, r.text
@@ -427,13 +429,17 @@ def test_tipos_de_retencion_y_bloqueo_legal_del_chat():
     for clave in ("portal_conversation_attachments", "portal_conversation_message_versions", "portal_conversation_calls"):
         tipo = TIPOS[clave]
         modelo = tipo.modelo()
-        assert all(hasattr(modelo, c) for c in tipo.campos), clave
+        # D-27: los adjuntos son documentos del gestor; cada campo de bloqueo se traduce a su columna, enlace o metadato.
+        traduccion = tipo.traduccion or {}
+        assert all(c in traduccion or hasattr(modelo, c) for c in tipo.campos), clave
+        assert all(hasattr(modelo, n) for d, n in traduccion.values() if d == "col"), clave
         assert hasattr(modelo, "organization_id")
 
 
 def test_rgpd_copia_y_supresion_del_usuario_del_portal(client, admin_token, db, almacen):
-    from app.models.portal_conversations import PortalConversationAttachment, PortalConversationMessage
+    from app.models.portal_conversations import PortalConversationMessage
     from app.services.portal_conversation_service import rgpd
+    from app.services.portal_conversation_service.vista_de_adjuntos import de_clientes
     e = _escenario(client, admin_token, db, "RG1")
     _mensaje_del_cliente(client, e.conv, "Mi mensaje personal")
     client.post(f"{_portal(e.conv)}/attachments", files={"file": ("dni.pdf", PDF, "application/pdf")})
@@ -443,7 +449,7 @@ def test_rgpd_copia_y_supresion_del_usuario_del_portal(client, admin_token, db, 
     informe = rgpd.suprimir(db, [e.cliente.id], e.org)
     db.commit()
     assert informe["attachments"] == 1
-    assert db.query(PortalConversationAttachment).filter(PortalConversationAttachment.uploaded_by_client_id == e.cliente.id).count() == 0
+    assert de_clientes(db, e.org, [e.cliente.id]) == []
     assert almacen.ficheros == {}
     cuerpos = {m.body for m in db.query(PortalConversationMessage).filter(PortalConversationMessage.sender_client_id == e.cliente.id)}
     assert cuerpos == {rgpd.BORRADO}

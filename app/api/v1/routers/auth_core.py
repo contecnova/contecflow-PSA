@@ -54,6 +54,7 @@ from app.services.auth_service import (
 from app.api.cookies_de_sesion import current_refresh_jti as _current_refresh_jti, set_auth_cookies as _set_auth_cookies
 from app.core.network import extract_client_ip as _client_ip
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,7 +89,7 @@ _MENSAJE_CREDENCIALES = "Credenciales incorrectas"
 
 
 def _mensaje_de_bloqueo(segundos: int) -> str:
-    return f"Demasiados intentos fallidos. Intenta de nuevo en {segundos}s."
+    return texto("sesion.demasiados_intentos", segundos=segundos)
 
 
 def _auditar_en_soc(db: Session, user, request: Request, *, exito: bool) -> None:
@@ -526,7 +527,7 @@ def logout(
     quitar_fin_de_sesion(response)
     response.delete_cookie("refresh_token", path=_svc.REFRESH_COOKIE_PATH, **_COOKIE_OPTS)
     response.delete_cookie("refresh_token", path=_svc.REFRESH_COOKIE_PATH_ANTIGUA, **_COOKIE_OPTS)
-    return {"detail": "Sesión cerrada correctamente", "saml_logout_url": _url_slo_saml(db, current_user)}
+    return {"detail": texto("sesion.cerrada"), "saml_logout_url": _url_slo_saml(db, current_user)}
 
 
 def _url_slo_saml(db: Session, usuario: User):
@@ -572,7 +573,7 @@ def password_forgot(request: Request, payload: PasswordForgotRequest, db: Sessio
     _rest.igualar_tiempo(inicio)
     return {
         "ok": True,
-        "message": "Si existe una cuenta asociada, se ha enviado un enlace de restablecimiento.",
+        "message": texto("sesion.restablecer_enviado"),
     }
 
 
@@ -606,7 +607,7 @@ def password_reset(request: Request, payload: PasswordResetRequest, db: Session 
         _clear_login_failure(_svc.login_account_bucket(_ident))
         _clear_login_failure(_login_bucket(_ident, _client_ip(request)))
 
-    return {"ok": True, "message": "Contraseña actualizada correctamente"}
+    return {"ok": True, "message": texto("sesion.contrasena_actualizada")}
 
 
 class _TokenDeRestablecimientoIn(BaseModel):
@@ -733,4 +734,4 @@ def change_password(
         db, current_user.id, "password_change", salvo_jti=_current_refresh_jti(request))
     _svc.commit_db(db)
 
-    return {"ok": True, "message": "Contraseña actualizada correctamente", "sessions_revoked": revocadas}
+    return {"ok": True, "message": texto("sesion.contrasena_actualizada"), "sessions_revoked": revocadas}

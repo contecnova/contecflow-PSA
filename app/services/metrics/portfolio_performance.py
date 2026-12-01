@@ -9,6 +9,15 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
+
+
+def _tipo_de_ausencia(tipo) -> str:
+    """Nombre del tipo de ausencia (de serie, del catálogo; el propio de la empresa, su clave)."""
+    if not tipo:
+        return etiqueta_de_metrica("sin_tipo")
+    from app.services.absence_service import etiqueta_de_tipo
+    return etiqueta_de_tipo(getattr(tipo, "value", tipo))
 
 
 @register_metric("portfolio_budget_usage")
@@ -85,7 +94,7 @@ def metric_performance_scores_by_person(
         rows = []
         for rev in sorted(reviews, key=lambda r: r.score_overall or 0, reverse=True):
             rows.append({
-                "label": users_map.get(rev.reviewee_id, str(rev.reviewee_id)),
+                "label": users_map.get(rev.reviewee_id, etiqueta_de_metrica("desconocido")),
                 "value": round(float(rev.score_overall or 0), 1),
                 "score_quality": round(float(rev.score_quality or 0), 1),
                 "score_delivery": round(float(rev.score_delivery or 0), 1),
@@ -168,7 +177,8 @@ def metric_timesheets_approval_rate(
             Timesheet.week_start <= d_to,
         ).group_by(Timesheet.status).order_by(func.count(Timesheet.id).desc())
 
-        rows = [{"label": r.status or "Sin estado", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.parte_estado", r.status), "code": getattr(r.status, "value", r.status),
+                 "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_timesheets_approval_rate: excepcion ignorada", exc_info=True)
         rows = []
@@ -242,7 +252,7 @@ def metric_absences_by_type(
         ).group_by(Absence.type).order_by(func.sum(Absence.working_days).desc())
 
         rows = [
-            {"label": r.type or "Sin tipo", "value": round(float(r.days or 0), 1), "count": r.cnt}
+            {"label": _tipo_de_ausencia(r.type), "code": r.type, "value": round(float(r.days or 0), 1), "count": r.cnt}
             for r in q.all()
         ]
     except Exception:
@@ -280,7 +290,7 @@ def metric_absences_by_person(
         users_map = {u.id: u.full_name or u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()} if user_ids else {}
 
         rows = [
-            {"label": users_map.get(r.user_id, str(r.user_id)), "value": round(float(r.days or 0), 1)}
+            {"label": users_map.get(r.user_id, etiqueta_de_metrica("desconocido")), "value": round(float(r.days or 0), 1)}
             for r in q.all()
         ]
     except Exception:

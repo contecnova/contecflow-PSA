@@ -134,7 +134,9 @@ export const almIntegracionApi = {
   anularBaja: (id: string) => D<Baja>(api.post(`${B}/bajas/${id}/anular`)),
   previaDeBaja: (userId: string) => D<PreviaDeBaja>(api.get(`${B}/personas/${userId}/previa-baja`)),
   devoluciones: (estado?: string) => D<Devolucion[]>(api.get(`${B}/devoluciones`, { params: estado ? { estado } : {} })),
-  recibir: (id: string, datos: { condition?: string; observations?: string; a_reparar?: boolean }) =>
+  recibir: (id: string, datos: { condition?: string; observations?: string; a_reparar?: boolean
+    /** Cierre de F7: el checklist del acta de devolución (`[{item, ok, note}]`), del ejecutor común. */
+    checklist?: { item: string; ok: boolean; note?: string }[] }) =>
     D<Devolucion>(api.post(`${B}/devoluciones/${id}/recibir`, datos)),
   perdida: (id: string, motivo: string) => D<Devolucion>(api.post(`${B}/devoluciones/${id}/perdida`, { motivo })),
   // Kits

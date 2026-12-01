@@ -25,8 +25,10 @@ from app.core.codigos_de_error import error
 #
 #   · la máquina de estados **es** restrictiva, y `validate_task_transition`
 #     devuelve 400 con los dos estados en el mensaje;
-#   · la trazabilidad va por `TaskMovementLog` — quién, cuándo, desde, hasta y
-#     un `move_reason` opcional — y eso es independiente de la tabla;
+#   · la trazabilidad va por el registro de movimientos (desde la migración 256,
+#     entradas `task.movement` de la auditoría común; `tasks/movimientos.py`)
+#     — quién, cuándo, desde, hasta y un `move_reason` opcional — y eso es
+#     independiente de la tabla;
 #   · `todo → done` **sí** está permitido: una tarea pequeña se marca hecha sin
 #     pasar por `in_progress`, que es el gesto normal en un tablero. Nadie lee
 #     `Task.started_at` más que el propio asignador de sellos, así que saltarse

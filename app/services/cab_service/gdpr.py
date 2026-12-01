@@ -422,6 +422,16 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
         # La rectificación la hace una persona en la ficha: aquí se deja
         # constancia de quién la confirma.
         export_data = {"rectification": "confirmed_by_processor"}
+    # 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): lo que respondió y subió como externo (cliente del portal o
+    # auditor por enlace). Antes de la supresión del auditor de Certificaciones, que seudonimiza su correo.
+    from app.services.auditorias import externos as externos_aud
+    prefijos_externos = externos_aud.prefijos_de(db, org, cuentas_del_portal=cuentas_del_portal, email=email) \
+        if org else []
+    if prefijos_externos and tipo == GDPRRequestType.erasure:
+        export_data = {**(export_data or {"anonymised": True}),
+                       "audit_external": externos_aud.suprimir_rgpd(db, prefijos_externos, org)}
+    elif prefijos_externos and tipo in _CON_COPIA:
+        export_data.update(externos_aud.copia_rgpd(db, prefijos_externos, org))
     # 24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo).
     from app.services.certificaciones import rgpd as rgpd_cert
     if tipo == GDPRRequestType.erasure and email:

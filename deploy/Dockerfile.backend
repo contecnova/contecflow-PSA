@@ -31,7 +31,8 @@ WORKDIR /app
 #   ~400 MB: apagado por defecto; sin él, la empresa decide entregar sin marca o bloquear.
 # - CON_OCR=1: tesseract (OCR de PDF escaneados e imágenes del índice).
 ARG CON_MEDIOS=1
-ARG CON_OFIMATICA=0
+# 30-11-2026: el usuario decide incluir de serie ofimática y transcripción local (DESPLIEGUE §F.7).
+ARG CON_OFIMATICA=1
 ARG CON_OCR=0
 RUN set -e; paquetes=""; \
     if [ "$CON_MEDIOS" = "1" ]; then paquetes="$paquetes ffmpeg"; fi; \
@@ -57,7 +58,7 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
 # Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper y docling para
 # tablas de PDF). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
 # `whisper`, un servidor de transcripción local o la transcripción queda pendiente con estado visible.
-ARG CON_EXTRAS_DOCUMENTOS=0
+ARG CON_EXTRAS_DOCUMENTOS=1
 COPY requirements-documentos.txt ./
 # Mismo secreto `ca_equipo` y `PIP_CERT` que el `pip install` de arriba (proxy corporativo, DESPLIEGUE §G).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \

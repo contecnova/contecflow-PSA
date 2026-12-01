@@ -149,7 +149,7 @@ def _faltan(tipo: str, params: dict) -> list[str]:
     if tipo == "assign" and not (params.get("to_user") or params.get("to_role")):
         faltan.append("to_user | to_role")
     if tipo == "update_field" and params.get("field") and params["field"] not in CAMPOS_ACTUALIZABLES:
-        faltan.append(f"field válido ({', '.join(sorted(CAMPOS_ACTUALIZABLES))})")
+        faltan.append(f"field ({', '.join(sorted(CAMPOS_ACTUALIZABLES))})")
     return faltan
 
 
@@ -231,38 +231,13 @@ def check_conditions(conditions: Optional[dict], context: dict) -> bool:
     Lo que no se puede evaluar no se cumple: campo ausente, numero que no es
     numero u operador desconocido dan False (antes el operador desconocido
     daba True y la regla saltaba siempre).
+
+    Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): la forma de la regla
+    (`{field, operator, value}` o `{match, conditions}`) se lee con su adaptador
+    y se evalua con el lenguaje comun (`flujos_comunes.condiciones`).
     """
-    if not conditions:
-        return True
-    if "conditions" in conditions or "match" in conditions:
-        # Grupo (revisión 2026-11). Vacío o mal formado no se cumple.
-        hijas = conditions.get("conditions")
-        if not isinstance(hijas, list) or not hijas:
-            return False
-        resultados = (check_conditions(h, context) if isinstance(h, dict) and h else False for h in hijas)
-        match = conditions.get("match", "all")
-        if match == "all":
-            return all(resultados)
-        if match == "any":
-            return any(resultados)
-        return False
-    field = conditions.get("field")
-    operator = conditions.get("operator", "equals")
-    value = conditions.get("value")
-    ctx_value = context.get(field)
-    if ctx_value is None:
-        return False
-    if operator == "equals":
-        return str(ctx_value) == str(value)
-    if operator == "not_equals":
-        return str(ctx_value) != str(value)
-    if operator in ("greater_than", "less_than"):
-        try:
-            a, b = float(ctx_value), float(value)
-        except (TypeError, ValueError):
-            return False
-        return a > b if operator == "greater_than" else a < b
-    if operator == "contains":
-        return str(value).lower() in str(ctx_value).lower()
-    return False
+    from app.services.flujos_comunes import condiciones as C
+    return C.cumple(C.desde_automatizacion(conditions), context)
+
+
 assert set(CATALOGO_ACCIONES) | set(_ALIAS) | {"conditional_branch"} == {a.value for a in ActionType}

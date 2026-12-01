@@ -14,7 +14,7 @@ from uuid import uuid4
 from sqlalchemy.orm import Session
 
 from app.models.cmdb import CMDBDiscoveryJob, CMDBDiscoveryProvider
-from app.services.cmdb.parser import cifrar_config, load_config, snmp_get_interfaces
+from app.services.cmdb.parser import guardar_config, load_config, snmp_get_interfaces
 from app.services.cmdb.utils import (
     utcnow, PROVIDER_AWS, PROVIDER_K8S, PROVIDER_VSPHERE, PROVIDER_AZURE, PROVIDER_GCP, PROVIDER_SNMP
 )
@@ -794,16 +794,19 @@ def crear_proveedor(db: Session, current_user, datos: dict) -> CMDBDiscoveryProv
     No hace `commit`: la frontera de transaccion se queda en el endpoint, que
     es donde esta el resto de las de este router.
     """
+    import uuid
     proveedor = CMDBDiscoveryProvider(
+        id=str(uuid.uuid4()),
         name=datos["name"],
         provider_type=datos["provider_type"],
         is_active=datos.get("is_active", True),
-        config_json=cifrar_config(datos.get("config")),
         scan_interval_minutes=datos.get("scan_interval_minutes", 60),
         organization_id=getattr(current_user, "organization_id", None),
         created_by=getattr(current_user, "id", None),
     )
     db.add(proveedor)
+    # D-16 (migración 258): la configuración con credenciales, al almacén común, cifrada.
+    guardar_config(db, proveedor, datos.get("config"), actor_id=getattr(current_user, "id", None))
     return proveedor
 
 
@@ -919,10 +922,13 @@ def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,
 
 def _motivo_para_no_retirar(db: Session, provider, discovered: list, errores: list[str]):
     """None si el inventario es completo y válido; si no, el motivo (C2)."""
+    # 30-11-2026: en el idioma de la empresa del proveedor (antes castellano fijo).
+    from app.services.textos_de_salida import texto_para
+    org = getattr(provider, "organization_id", None)
     if errores:
-        return "barrido con errores, no se retira ningún CI: " + "; ".join(errores)
+        return texto_para(db, "cmdb.no_retirar.errores", org_id=org, errores="; ".join(errores))
     if not discovered:
-        return "inventario vacío: no se retira ningún CI"
+        return texto_para(db, "cmdb.no_retirar.vacio", org_id=org)
     from app.models.service_desk import ConfigurationItem
     from app.services.cmdb.models import _RETIRADO
     activos = db.query(ConfigurationItem.id).filter(
@@ -931,8 +937,7 @@ def _motivo_para_no_retirar(db: Session, provider, discovered: list, errores: li
         ConfigurationItem.status != _RETIRADO,
     ).count()
     if activos >= _MINIMO_PARA_ANOMALIA and len(discovered) < activos * _FRACCION_ANOMALA:
-        return (f"inventario anómalo ({len(discovered)} de {activos} CIs activos): "
-                "no se retira ningún CI")
+        return texto_para(db, "cmdb.no_retirar.anomalo", org_id=org, n=len(discovered), activos=activos)
     return None
 
 

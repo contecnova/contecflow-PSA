@@ -42,6 +42,7 @@ Fuera de `components/ui` no se escribe marcado propio para lo que resuelve el ki
 | Tarjeta, elemento de lista o zona entera pulsable | `Pulsable className="tu-clase"` (botón sin aspecto, foco visible) | `<div onClick>` / `<button>` con reset propio |
 | Elegir entre 2–5 vistas o modos | `Segmentado` (`ds-segmented`); con contenido por pestaña, `Tabs` | botones sueltos con `aria-pressed` |
 | Filtro rápido conmutable o quitable | `Chip` (`activo`, `onClick`, `onQuitar`, `cuenta`, `color`) | `<button className="pill">` |
+| Etiqueta de un dato (cuaderno, wiki, documentos; D-26) | `Etiqueta` (`color` de la paleta o CSS, `icono`, `onQuitar`, `compacta` dentro de texto) | `<span className="cdn-etiqueta">`, punto de color a mano |
 | Barra de filtros bajo la cabecera | `BarraDeFiltros acciones={…}` (`ds-toolbar`) | `<div className="mi-toolbar">` |
 | Desplegable | `Select` (con `label` en formularios; `suelto` en barras y celdas; `tamano="sm"`; opciones por `options` o como hijos) | `<select>` (tampoco `<select className="ds-input">`) |
 | Casilla / interruptor | `Checkbox` (`indeterminado`, `ayuda`, `tarjeta`), `Switch` (ajuste que se aplica al momento) | `<input type="checkbox">` |
@@ -400,6 +401,7 @@ La única forma de pintar «personas (u otras filas) × días o semanas». La us
 - Interacción: `onCelda` (o `boton` con eventos propios: pintar, soltar) convierte las celdas en botones con foco itinerante (una sola parada de Tab; flechas, Inicio, Fin).
 - Scroll horizontal y vertical dentro de su contenedor (`--rpd-alto-max`, 70vh), cabecera y primera columna fijas. Leyenda debajo (`leyenda`, `notaLeyenda`).
 - `NavegadorDeMes` (`mes`, `onCambiar`): el navegador de mes común (anterior / mes con `fmtMonth` / siguiente / Hoy). Un solo navegador por pantalla.
+- `NavegadorDeSemana` (`lunes`, `onCambiar`; 30-11-2026, Auditorías F6): lo mismo por semanas (anterior / «1 dic – 7 dic» / siguiente / Hoy), con `lunesDe(fecha)` y `rangoDeLaSemana(lunes)` para las columnas (`columnasDeDias`). Arrastrar para reprogramar va por `celda().boton` (`draggable`, `onDragStart`, `onDragOver`, `onDrop`) con un tipo de arrastre propio y una alternativa con teclado (botón en la lista del día).
 
 ```jsx
 <NavegadorDeMes mes={mes} onCambiar={setMes} />
@@ -604,6 +606,7 @@ sólo con teclado. No hay que quitarlo con `outline: none`.
 - ❌ Re-implementar un Card con `<div style={{...}}>` — usa `<Card>` o `.ds-card`
 - ❌ Modal local con `position: fixed; z-index: 200` — usa `<Modal>`
 - ❌ Mezclar `var(--accent)` con `#3b82f6` — son el mismo color, usa el token
+- ❌ Pintar un id (`{x.id}`, `x.id.slice(0, 8)`, `{x.nombre || x.algo_id}`, columna `*_id`, `title={x.id}`) — pinta «código · nombre» o el respaldo `legible.*` (`src/lib/legible.ts`); regla «Nunca ids a la vista» en docs/GUIA_DE_DISENO.md §10, vigilante `src/__tests__/sinIdsALaVista.test.ts` (30-11-2026)
 
 ---
 

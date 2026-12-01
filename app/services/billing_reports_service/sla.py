@@ -11,6 +11,7 @@ from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_D
 from app.models.service_desk import Ticket
 from app.core.errores import ErrorDeDominio
 from app.services.sla_service import CalendarioSLA, calendario_sla, horas_sla_entre, sumar_horas_sla, ventana_de_riesgo_sla
+from app.services.textos_de_salida import texto
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -171,7 +172,7 @@ def pause_resume_sla(ticket_id: str, payload: dict, db: Session) -> dict:
     if action == "pause" and not ticket.sla_paused_at:
         ticket.sla_paused_at = now
         ticket.sla_resolution_status = "paused"
-        msg = "SLA pausado — esperando respuesta del cliente"
+        msg = texto("sla.pausado")
     elif action == "resume" and ticket.sla_paused_at:
         # 19-11-2026: minutos del calendario SLA del ticket (horario, días y festivos
         # de su política o de los ajustes SLA_BUSINESS_*), y el plazo se corre en ese
@@ -189,9 +190,9 @@ def pause_resume_sla(ticket_id: str, payload: dict, db: Session) -> dict:
             ticket.sla_response_due = sumar_horas_sla(ticket.sla_response_due, paused_minutes / 60, cal)
         ticket.sla_paused_at = None
         ticket.sla_resolution_status = "ok"
-        msg = f"SLA reanudado. {paused_minutes} minutos de horario laboral añadidos al plazo."
+        msg = texto("sla.reanudado", minutos=paused_minutes)
     else:
-        return {"ok": False, "message": "Estado SLA no permite esta acción"}
+        return {"ok": False, "message": texto("sla.no_permite")}
 
     db.commit()
     return {

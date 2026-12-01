@@ -27,6 +27,7 @@ from typing import Any, Optional
 
 from app.services.politicas.catalogo import DOS_VALORES, LISTA, SIN_VALOR, Dominio
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 
 class Indeterminado(Exception):
@@ -81,7 +82,7 @@ class Evaluador:
             from app.services.currency_rates_service import tipo_de_cambio
             self._tipos[clave] = tipo_de_cambio(self.db, desde, hacia, fecha)
         if self._tipos[clave] is None:
-            raise Indeterminado(f"sin tipo de cambio {desde}→{hacia} a {fecha.isoformat()}")
+            raise Indeterminado(texto("pol.eval.sin_tipo_de_cambio", desde=desde, hacia=hacia, fecha=fecha.isoformat()))
         return self._tipos[clave]
 
     def convertir(self, importe: dict, moneda: str, fecha: date) -> float:
@@ -98,7 +99,7 @@ class Evaluador:
         if tabla_id not in self.tablas:
             self.tablas.update(cargar_tablas(self.db, [tabla_id]))
         if tabla_id not in self.tablas:
-            raise Indeterminado("la tabla de referencia ya no existe")
+            raise Indeterminado(texto("pol.eval.tabla_borrada"))
         tipo, filas = self.tablas[tabla_id]
         sujeto = ctx.get("_sujeto") or {}
         pais, ciudad = (sujeto.get("pais") or "").upper(), (sujeto.get("ciudad") or "").strip().lower()
@@ -121,7 +122,7 @@ class Evaluador:
                                          ((mejor or {}).get("vigente_desde") or date.min)):
                 mejor, puntos_mejor = f, puntos
         if mejor is None:
-            raise Indeterminado(f"la tabla no tiene valor para {pais or '—'}/{ciudad or '—'}/{categoria or '—'}")
+            raise Indeterminado(texto("pol.eval.tabla_sin_valor", pais=pais or "—", ciudad=ciudad or "—", categoria=categoria or "—"))
         valor = {"cantidad": mejor["valor"], "moneda": mejor["moneda"]} if tipo == "importe" else mejor["valor"]
         return valor, mejor
 
@@ -147,7 +148,7 @@ class Evaluador:
                 "real": None, "cumple": None, "nota": None}
         traza.append(paso)
         if campo is None:
-            paso["nota"] = "campo desconocido en el dominio"
+            paso["nota"] = texto("pol.eval.campo_desconocido")
             return None
         real = ctx.get(campo.clave)
         paso["real"] = real
@@ -158,7 +159,7 @@ class Evaluador:
             paso["nota"] = str(exc)
             r = None
         except (TypeError, ValueError) as exc:
-            paso["nota"] = f"no comparable: {exc}"
+            paso["nota"] = texto("pol.eval.no_comparable", error=exc)
             r = None
         paso["cumple"] = r
         return r
@@ -167,10 +168,10 @@ class Evaluador:
         """Porcentaje en que el valor del campo supera la referencia (negativo si queda por debajo)."""
         campo = self.dominio.campo(campo_clave)
         if campo is None:
-            raise Indeterminado(f"campo desconocido: {campo_clave}")
+            raise Indeterminado(texto("pol.eval.campo", campo=campo_clave))
         real = ctx.get(campo.clave)
         if real is None:
-            raise Indeterminado(f"{campo.etiqueta} sin valor")
+            raise Indeterminado(texto("pol.eval.sin_valor", campo=campo.etiqueta))
         ref = self.referencia(referencia, ctx, detalle)
         fecha = ctx.get("_fecha")
         if campo.tipo == "importe":
@@ -181,7 +182,7 @@ class Evaluador:
             v, base = float(real), float(ref)
             detalle.update({"valor": v, "referencia": base})
         if base <= 0:
-            raise Indeterminado("la referencia es cero")
+            raise Indeterminado(texto("pol.eval.referencia_cero"))
         pct = (v - base) / base * 100.0
         detalle["exceso_pct"] = round(pct, 2)
         return pct
@@ -257,7 +258,7 @@ def comparar(ev: Evaluador, tipo: str, op: str, real: Any, valor: Any, valor2: A
         desde, hasta = _fecha((real or {}).get("desde")), _fecha((real or {}).get("hasta"))
         a, b = _fecha(valor), _fecha(valor2)
         if desde is None or hasta is None or a is None or b is None:
-            raise Indeterminado("periodo incompleto")
+            raise Indeterminado(texto("pol.eval.periodo"))
         solapa = desde <= b and hasta >= a
         if op in ("overlaps", "not_overlaps"):
             return solapa if op == "overlaps" else not solapa
@@ -303,41 +304,41 @@ def validar_arbol(dominio: Dominio, nodo: Optional[dict], ruta: str, errores: li
     if not nodo:
         return
     if prof > 8:
-        errores.append({"ruta": ruta, "mensaje": "demasiados niveles de grupos (máximo 8)"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.niveles")})
         return
     if nodo.get("tipo") == "grupo":
         if nodo.get("op") not in ("and", "or"):
-            errores.append({"ruta": ruta, "mensaje": "el grupo debe ser «todas» (Y) o «alguna» (O)"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.grupo")})
         for i, h in enumerate(nodo.get("hijos") or []):
             validar_arbol(dominio, h, f"{ruta}.hijos[{i}]", errores, prof + 1)
         return
     campo = dominio.campo(nodo.get("campo") or "")
     if campo is None:
-        errores.append({"ruta": ruta, "mensaje": f"campo desconocido: {nodo.get('campo')}"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.campo", campo=nodo.get("campo"))})
         return
     op = nodo.get("operador")
     if op not in campo.ops:
-        errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}» no admite el operador {op}"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.operador", campo=campo.etiqueta, operador=op)})
         return
     if op in SIN_VALOR:
         return
     if op == "pct_over":
         ref = nodo.get("referencia") or {}
         if ref.get("tipo") not in ("valor", "campo", "tabla"):
-            errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: falta la referencia del porcentaje"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.porcentaje", campo=campo.etiqueta)})
         elif ref.get("tipo") == "tabla" and not ref.get("tabla_id"):
-            errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: elige la tabla de referencia"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.tabla", campo=campo.etiqueta)})
         return
     valor = nodo.get("valor")
     if valor is None or valor == "" or valor == []:
-        errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: falta el valor"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.valor", campo=campo.etiqueta)})
         return
     if op in DOS_VALORES and nodo.get("valor2") in (None, ""):
-        errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: falta el segundo valor del intervalo"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.intervalo", campo=campo.etiqueta)})
     if campo.tipo == "importe" and not (isinstance(valor, dict) and valor.get("moneda")):
-        errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: el importe necesita moneda"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.moneda", campo=campo.etiqueta)})
     if campo.tipo == "enum" and campo.opciones:
         validos = {o.valor for o in campo.opciones}
         malos = [x for x in (valor if isinstance(valor, list) else [valor]) if x not in validos]
         if malos:
-            errores.append({"ruta": ruta, "mensaje": f"«{campo.etiqueta}»: valor no válido {malos}"})
+            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.valor_no_valido", campo=campo.etiqueta, valores=malos)})

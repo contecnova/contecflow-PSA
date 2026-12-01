@@ -161,13 +161,13 @@ export function UsersSection() {
                     const isPrimary = String(org.id || '') === String(primaryOrgId)
                     return (
                       <span key={org.id} className={`set-org-chip${isPrimary ? ' set-org-chip--primary' : ''}`}>
-                        {org.name || org.slug || org.id}{isPrimary ? principal : ''}
+                        {org.name || org.slug || t('legible.sin_nombre')}{isPrimary ? principal : ''}
                       </span>
                     )
                   })}
                   {orgs.length > 3 && (
                     <span
-                      title={orgs.map(org => `${org.name || org.slug || org.id}${String(org.id || '') === String(primaryOrgId) ? principal : ''}`).join('\n')}
+                      title={orgs.map(org => `${org.name || org.slug || t('legible.sin_nombre')}${String(org.id || '') === String(primaryOrgId) ? principal : ''}`).join('\n')}
                       className="set-more"
                     >
                       +{orgs.length - 3}

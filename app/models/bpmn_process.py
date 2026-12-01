@@ -132,6 +132,20 @@ class BPMNInstance(Base):
     parent_instance_id = Column(String(36), ForeignKey("bpmn_instances.id", ondelete="SET NULL"), nullable=True, index=True)
     parent_step_id = Column(String(36), nullable=True)
     suspended_at = Column(DateTime(timezone=True), nullable=True)
+    # Migracion 239 (FLUJOS_EN_BPM P4): instancia de un flujo de otro editor que corre en este motor.
+    # `origen_tipo` (automatizacion_flujo | disenador_sd) y `origen_id` (flujo o blueprint); el objeto
+    # sobre el que corre (p. ej. ticket) y, en las copiadas del motor viejo al retirarlo (P6), de que
+    # tabla vienen (`workflow_executions` | `sd_workflow_runs`; mismo id que la fila original).
+    origen_tipo = Column(String(30), nullable=True)
+    origen_id = Column(String(64), nullable=True)
+    objetivo_tipo = Column(String(40), nullable=True)
+    objetivo_id = Column(String(64), nullable=True)
+    importado_de = Column(String(40), nullable=True)
+
+    __table_args__ = (
+        Index("ix_bpmn_instances_origen", "organization_id", "origen_tipo", "origen_id"),
+        Index("ix_bpmn_instances_objetivo", "objetivo_tipo", "objetivo_id"),
+    )
 
     steps = relationship("BPMNInstanceStep", back_populates="instance", cascade="all, delete-orphan",
                          order_by="BPMNInstanceStep.created_at")
@@ -172,6 +186,24 @@ class BPMNInstanceStep(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     instance = relationship("BPMNInstance", back_populates="steps")
+
+
+# ── Retirada del motor viejo de M4 y M5 (migración 239, FLUJOS_EN_BPM P6) ─────
+# Una fila por motor viejo: `convivencia` (sus ejecuciones en curso terminan en él; las nuevas
+# arrancan en BPMN) o `retirado` (historial copiado a `bpmn_instances` y comprobado fila a fila; sus
+# tablas de ejecución quedan como histórico de solo lectura). Tabla del sistema, sin empresa: el
+# motor es uno para toda la instalación.
+
+class FlujoMotorViejo(Base):
+    __tablename__ = "flujos_motor_viejo"
+
+    motor = Column(String(4), primary_key=True)           # M4 | M5
+    estado = Column(String(12), nullable=False, default="convivencia", server_default="convivencia")
+    retirado_at = Column(DateTime(timezone=True), nullable=True)
+    copiadas = Column(Integer, nullable=False, default=0, server_default="0")
+    comprobadas = Column(Integer, nullable=False, default=0, server_default="0")
+    detalle = Column(Text, nullable=True)                  # JSON: lo que no se copió y por qué
+    updated_at = Column(DateTime(timezone=True), nullable=True)
 
 
 # ── Flujos de otros editores en el BPM (migración 227, docs/BPM.md §12) ──────

@@ -56,7 +56,6 @@ from sqlalchemy.orm import Session
 
 from app.core.timeutil import utcnow
 from app.models.collaboration import (
-    CollaborationAuditEvent,
     CollaborationChannel,
     CollaborationLegalHold,
     CollaborationMessage,
@@ -376,23 +375,23 @@ def run_retention_de_empresa(db: Session, org: str, actor_id: Optional[str] = No
 
 
 def _purgar_adjuntos(db: Session, org: str, mensajes: list) -> int:
-    """M77: borra los adjuntos (y sus versiones y vista previa) de los mensajes purgados."""
-    from app.models.collaboration import CollaborationAttachment, CollaborationAttachmentVersion
-    from app.services.collaboration._storage import storage
-    filas = db.query(CollaborationAttachment).filter(
-        CollaborationAttachment.organization_id == org, CollaborationAttachment.message_id.in_(mensajes)).all()
-    for a in filas:
-        claves = [a.storage_key, a.preview_key] + [v.storage_key for v in db.query(CollaborationAttachmentVersion)
-                                                   .filter(CollaborationAttachmentVersion.attachment_id == a.id)]
-        for k in [k for k in claves if k]:
-            try:
-                storage.delete(k)
-            except Exception:
-                logging.getLogger(__name__).warning("retención: no se pudo borrar el fichero %s", k, exc_info=True)
-        db.query(CollaborationAttachmentVersion).filter(
-            CollaborationAttachmentVersion.attachment_id == a.id).delete(synchronize_session=False)
-        db.delete(a)
-    return len(filas)
+    """M77: borra los adjuntos (y sus versiones y vista previa) de los mensajes purgados.
+
+    D-27 (migración 257): cada adjunto es un documento del gestor del módulo `chat`; al borrarlo se van sus
+    versiones y enlaces, y sus ficheros (versiones y miniatura) salen del almacén al confirmar
+    (`app/db/adjuntos_de_modulo.py`). Uno con bloqueo legal propio (tipo `collaboration_attachments`) se queda."""
+    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
+    from app.services.collaboration.adjuntos import borrar, de_mensajes
+    bloqueos = bloqueos_activos(db, org)
+    borrados = 0
+    for a in de_mensajes(db, mensajes):
+        if a.organization_id != org:
+            continue
+        if bloqueos and _bloqueo_de("collaboration_attachments", a.doc, bloqueos) is not None:
+            continue
+        borrar(db, a)
+        borrados += 1
+    return borrados
 
 
 # ── Legal hold ──────────────────────────────────────────────────────────────
@@ -577,16 +576,11 @@ def ediscovery_export(
 
 def list_decisions(db: Session, user, limit: int = 100) -> list[dict]:
     """Las decisiones registradas con `/decision <texto>`, del registro de auditoría."""
-    filas = (
-        db.query(CollaborationAuditEvent)
-        .filter(
-            CollaborationAuditEvent.organization_id == _org(user),
-            CollaborationAuditEvent.action == "decision.recorded",
-        )
-        .order_by(CollaborationAuditEvent.created_at.desc())
-        .limit(min(limit, MAX_DECISIONES))
-        .all()
-    )
+    from app.models.enterprise import AuditLog
+    from app.services.collaboration._audit import EventoDeColaboracion, eventos
+    filas = [EventoDeColaboracion(e) for e in
+             eventos(db, _org(user)).filter(AuditLog.action == "decision.recorded")
+             .limit(min(limit, MAX_DECISIONES)).all()]
     return [
         {
             "id": r.id,
@@ -599,11 +593,8 @@ def list_decisions(db: Session, user, limit: int = 100) -> list[dict]:
     ]
 
 
-def list_audit(db: Session, user, limit: int = 200) -> list[CollaborationAuditEvent]:
-    return (
-        db.query(CollaborationAuditEvent)
-        .filter(CollaborationAuditEvent.organization_id == _org(user))
-        .order_by(CollaborationAuditEvent.created_at.desc())
-        .limit(min(limit, MAX_EVENTOS_DE_AUDITORIA))
-        .all()
-    )
+def list_audit(db: Session, user, limit: int = 200) -> list:
+    """Eventos del chat (D-15: leídos de la auditoría común encadenada)."""
+    from app.services.collaboration._audit import EventoDeColaboracion, eventos
+    return [EventoDeColaboracion(e) for e in
+            eventos(db, _org(user)).limit(min(limit, MAX_EVENTOS_DE_AUDITORIA)).all()]

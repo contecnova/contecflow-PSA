@@ -316,7 +316,8 @@ def test_dashboard_anonymizes_below_threshold(client, admin_token, db):
     # directamente a través de la sesión DB para simplificar el test.
     from app.models.performance import PerformanceReview, ReviewStatus
     rev = db.query(PerformanceReview).filter(PerformanceReview.id == review_id).first()
-    rev.answers_json = {"score_quality": 4, "strengths": "Comentario de un par único"}
+    from app.services.performance_service import motor   # F7: respuestas en el motor común
+    motor.guardar_respuestas(db, rev, {"score_quality": 4, "strengths": "Comentario de un par único"})
     rev.status = ReviewStatus.submitted
     db.commit()
 
@@ -350,8 +351,8 @@ def test_dashboard_exposes_text_above_threshold(client, admin_token, db):
         PerformanceReview.campaign_id == camp_id
     ).all()
     for i, rv in enumerate(revs):
-        rv.answers_json = {"score_quality": 4 + (i % 2),
-                           "strengths": f"texto del par {i}"}
+        from app.services.performance_service import motor   # F7: respuestas en el motor común
+        motor.guardar_respuestas(db, rv, {"score_quality": 4 + (i % 2), "strengths": f"texto del par {i}"})
         rv.status = ReviewStatus.submitted
     db.commit()
 

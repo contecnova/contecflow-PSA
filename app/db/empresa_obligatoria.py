@@ -39,7 +39,8 @@ TABLAS_SIN_EMPRESA_PERMITIDA: dict[str, str] = {
                     "ejecución): NULL = valor global; la fila de la empresa manda si existe.",
     "custom_project_types": "Catálogo de fábrica de tipos de proyecto, común a todas las empresas junto a los suyos.",
     "custom_project_statuses": "Catálogo de fábrica de estados de proyecto, común a todas las empresas junto a los suyos.",
-    "custom_task_statuses": "Catálogo de fábrica de estados de tarea (todo, in_progress…), común a todas las empresas.",
+    "workflow_states": "Catálogo de fábrica de estados de tarea (todo, in_progress…; filas sin proyecto, D-29), común "
+                       "a todas las empresas. Los estados del flujo de un proyecto siempre llevan empresa.",
     "custom_client_industries": "Catálogo de fábrica de sectores de cliente, común a todas las empresas.",
     "custom_expense_categories": "Catálogo de fábrica de categorías de gasto, común a todas las empresas.",
     "custom_supplier_service_types": "Catálogo de fábrica de tipos de servicio de proveedor, común a todas las empresas.",

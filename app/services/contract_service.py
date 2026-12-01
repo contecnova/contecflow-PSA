@@ -172,10 +172,10 @@ def change_work_order_status(db: Session, wo: WorkOrder, status: str) -> None:
 
 # ── Label constants + serialization helper ────────────────────────────────────
 
-CONTRACT_TYPE_LABELS = {
-    "fixed_price": "Precio fijo", "time_material": "Tiempo y material",
-    "retainer": "Retainer mensual", "hourly_bag": "Bolsa de horas",
-}
+# 01-12-2026 (cierre del 12d): del catálogo (`etiqueta.contrato_tipo.*`), en el idioma de la petición.
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+CONTRACT_TYPE_LABELS = Rotulos("etiqueta.contrato_tipo", ("fixed_price", "time_material", "retainer", "hourly_bag"))
 
 
 def horas_usadas(db: Session, contratos) -> dict:

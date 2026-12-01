@@ -13,7 +13,7 @@ import type { ColumnaTabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
-import { CLAVES_ANALITICA, analiticaApi } from '../../services/api/analitica'
+import { CLAVES_ANALITICA, analiticaApi, etiquetaDeDimension } from '../../services/api/analitica'
 import type { ExplicacionDeCambio, GraficoDeRespuesta, PeriodoDeCambio } from '../../services/api/analitica'
 import GraficoAnalitico from './GraficoAnalitico'
 import { formatearCelda } from './comun'
@@ -42,7 +42,7 @@ export function periodoValido(p: PeriodoDeCambio): boolean {
 export function graficoDeExplicacion(ex: ExplicacionDeCambio, etiquetas: { titulo: string; serie: string }): GraficoDeRespuesta | null {
   if (!ex.dimension || !ex.filas.length) return null
   return {
-    type: 'bar_chart', title: etiquetas.titulo, xAxis: { key: 'valor', label: ex.dimension },
+    type: 'bar_chart', title: etiquetas.titulo, xAxis: { key: 'valor', label: ex.dimension_etiqueta ?? ex.dimension },
     series: [{ key: 'diferencia', label: etiquetas.serie }],
     data: ex.filas.map(f => ({ valor: f[0], diferencia: f[3] })),
   }
@@ -89,7 +89,7 @@ export default function ExplicarCambio({ clave, etiqueta, onClose }: { clave: st
         </div>
         <Select label={t('analitica.explicar_dimension')} value={dimension} onChange={e => { setDimension(e.target.value); explicar.reset() }}
           options={[{ value: '', label: t('analitica.explicar_sin_dimension') },
-            ...(m?.dimensiones ?? []).map(d => ({ value: d, label: d }))]} />
+            ...(m?.dimensiones ?? []).map(d => ({ value: d, label: etiquetaDeDimension(m, d) }))]} />
         {!valido && <Aviso tono="info">{t('analitica.explicar_periodo_invalido')}</Aviso>}
         {ex && <Resultado ex={ex} />}
         <PieDeModal>
@@ -109,7 +109,7 @@ function Resultado({ ex }: { ex: ExplicacionDeCambio }) {
     id: i, valor: f[0], a: f[1], b: f[2], diferencia: f[3], aporte: f[4],
   })), [ex.filas])
   const columnas: ColumnaTabla<Fila>[] = [
-    { key: 'valor', label: ex.dimension ?? t('analitica.explicar_total'), sortable: true, render: (_v, f) => formatearCelda(f.valor === 'total' ? t('analitica.explicar_total') : f.valor) },
+    { key: 'valor', label: ex.dimension_etiqueta ?? (ex.dimension ? etiquetaDeDimension(null, ex.dimension) : t('analitica.explicar_total')), sortable: true, render: (_v, f) => formatearCelda(f.valor === 'total' ? t('analitica.explicar_total') : f.valor) },
     { key: 'a', label: t('analitica.explicar_periodo_a'), sortable: true, alinear: 'derecha', render: (_v, f) => formatearCelda(f.a) },
     { key: 'b', label: t('analitica.explicar_periodo_b'), sortable: true, alinear: 'derecha', render: (_v, f) => formatearCelda(f.b) },
     { key: 'diferencia', label: t('analitica.explicar_diferencia'), sortable: true, alinear: 'derecha', render: (_v, f) => formatearCelda(f.diferencia) },

@@ -62,18 +62,25 @@ def leer(db: Session, org: Optional[str]) -> dict:
     for campo, url in URLS_POR_DEFECTO.items():
         salida[f"{campo}_effective"] = salida.get(campo) or url
     for s in SECRETOS:
-        salida[f"{s}_set"] = bool(c is not None and getattr(c, s))
+        salida[f"{s}_set"] = bool(c is not None and _tiene(db, c, s))
     salida["last_sync_at"] = c.last_sync_at.isoformat() if c is not None and c.last_sync_at else None
     salida["last_sync_status"] = c.last_sync_status if c is not None else None
     return salida
 
 
 def secreto(db: Session, org: Optional[str], campo: str) -> Optional[str]:
+    """D-16 resto (migración 253): las claves viven en el almacén común de credenciales
+    (`conexion.cmdb_software`, `conexion_id` = id de la fila de `sw_config`)."""
     c = fila(db, org)
-    if c is None or not getattr(c, campo):
+    if c is None:
         return None
-    from app.core.encryption import decrypt_value
-    return decrypt_value(getattr(c, campo))
+    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, secreto_de_conexion
+    return secreto_de_conexion(db, CONEXION_CMDB_SOFTWARE, c.id, campo)
+
+
+def _tiene(db: Session, c, campo: str) -> bool:
+    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, tiene_secreto_de_conexion
+    return tiene_secreto_de_conexion(db, CONEXION_CMDB_SOFTWARE, c.id, campo)
 
 
 def sla_dias(conf: dict, severidad: str, kev: bool = False) -> int:
@@ -113,16 +120,16 @@ def guardar(db: Session, org: Optional[str], datos: dict, usuario=None) -> dict:
             raise error(422, "sw_ajuste_no_valido", campo="auto_ticket_min_severity")
         c.auto_ticket_min_severity = v
     cambiados = []
-    from app.core.encryption import encrypt_value
+    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, guardar_secreto_de_conexion
     for s in SECRETOS:
         if s in datos:
             v = datos[s]
             if v is None or v == "":
                 continue           # vacío: no cambia
-            if v == "__borrar__":
-                setattr(c, s, None)
-            else:
-                setattr(c, s, encrypt_value(str(v)))
+            guardar_secreto_de_conexion(db, proveedor=CONEXION_CMDB_SOFTWARE, conexion_id=c.id, clave=s,
+                                        valor=None if v == "__borrar__" else str(v),
+                                        organization_id=c.organization_id,
+                                        actor_id=getattr(usuario, "id", None))
             cambiados.append(s)
     if usuario is not None:
         c.updated_by = usuario.id

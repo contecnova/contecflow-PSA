@@ -225,7 +225,7 @@ def create_client(payload, db: Session, actor=None) -> dict:
         "project_ids": client.get_project_ids(),
         "portal_url": "/portal",
         "credenciales_enviadas": enviadas,
-        "message": f"Usuario creado. Puede acceder en /portal con {client.email}."
+        "message": texto("portal_op.usuario_creado", correo=client.email)
     }
 
 
@@ -511,5 +511,5 @@ def update_my_profile(payload: dict, current_client, db: Session, min_password_l
         "job_title": current_client.job_title,
         "language": current_client.language,
         "must_change_password": bool(current_client.must_change_password),
-        "message": "Perfil actualizado correctamente",
+        "message": texto("ok.perfil_actualizado"),
     }

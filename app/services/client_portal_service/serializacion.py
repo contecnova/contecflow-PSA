@@ -85,11 +85,8 @@ def fr_out(fr, idioma=None) -> dict:
     }
 
 
-_UAT_STATUS_LABELS = {
-    "pending": "Pendiente", "in_progress": "En progreso",
-    "passed": "Aprobado", "failed": "Rechazado",
-    "conditional": "Aprobado con reservas",
-}
+# 01-12-2026 (cierre del 12d): `_UAT_STATUS_LABELS` (castellano fijo) se retiró; el estado de la UAT
+# es `portal_etiqueta.uat_estado.*`, en los 8 idiomas del portal, como el resto de etiquetas.
 _UAT_STATUS_COLORS = {
     "pending": "#7a8aaa", "in_progress": "#00d4ff",
     "passed": "#00e5a0", "failed": "#ff4757", "conditional": "#ffb800",
@@ -126,7 +123,7 @@ def _uat_issues_out(issues) -> list:
     ]
 
 
-def uat_out(s) -> dict:
+def uat_out(s, idioma=None) -> dict:
     return {
         "id": s.id, "code": s.code, "project_id": s.project_id,
         "deliverable_id": s.deliverable_id,
@@ -135,7 +132,7 @@ def uat_out(s) -> dict:
         "test_credentials": s.test_credentials,
         "test_guide_url": s.test_guide_url,
         "status": s.status,
-        "status_label": _UAT_STATUS_LABELS.get(s.status, s.status),
+        "status_label": etiqueta("uat_estado", s.status, idioma),
         "status_color": _UAT_STATUS_COLORS.get(s.status, "#7a8aaa"),
         "available_from": str(s.available_from) if s.available_from else None,
         "deadline": str(s.deadline) if s.deadline else None,

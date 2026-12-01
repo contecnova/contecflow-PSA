@@ -14,6 +14,7 @@ from app.services.risk_service import (
 )
 from app.schemas.risks import RiskIn, RiskUpdate
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -134,6 +135,6 @@ def delete_risk(
         raise error_http(404, "no_encontrado", detail="Riesgo no encontrado", que="riesgo")
     enforce_abac(db, current_user, "risk", risk_id, action="delete")
     risk_service.delete_risk(db, risk)
-    return APIResponse.ok(data={"ok": True, "message": "Riesgo eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.riesgo_eliminado")})
 _risk_level = risk_level
 _risk_score = risk_score

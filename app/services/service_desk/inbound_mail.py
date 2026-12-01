@@ -61,6 +61,7 @@ from app.models.user import User, UserRole
 from app.services import settings_service as _ss
 from app.services.service_desk.ticket_events import como_organizacion
 from app.services.sla_service import TICKET_PREFIXES
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -514,7 +515,8 @@ def procesar(db: Session, org_id: Optional[str], correo: CorreoEntrante) -> Resu
             fuera = _guardar_adjuntos(db, ticket, correo)
             if fuera:
                 db.add(TicketComment(ticket_id=ticket.id, organization_id=ticket.organization_id, is_public=False,
-                                     body="Adjuntos no guardados (tamaño o sin agente): " + ", ".join(fuera)))
+                                     body=texto_para(db, "ticket.adjuntos_no_guardados", org_id=ticket.organization_id,
+                                                     ficheros=", ".join(fuera))))
         # Si otro worker procesa el mismo correo a la vez, la restriccion unica
         # tumba esta transaccion entera y su ticket no llega a existir.
         db.add(InboundMessage(organization_id=org_id, message_id=clave, channel="email",

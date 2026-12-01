@@ -96,7 +96,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
                 <div className="u-text2-mono-xs">{t.code}</div>
               </div>
               <span className="u-text2-sm">
-                {proyectos.find(p => p.id === t.project_id)?.code || t.project_id?.slice(0,8) || '—'}
+                {proyectos.find(p => p.id === t.project_id)?.code || '—'}
               </span>
               <span className="u-sm">{t.assignee?.full_name?.split(' ')[0] || '—'}</span>
               <span className="tsk-mono-sm">{t.estimated_hours ? `${fmtNumber(t.estimated_hours, 1)}h` : '—'}</span>

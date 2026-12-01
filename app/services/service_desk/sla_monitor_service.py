@@ -8,8 +8,10 @@ solo corrian si alguien llamaba al endpoint a mano. Ahora, cada pasada:
 
 1. calcula el estado de respuesta y de resolucion de cada ticket abierto en el
    calendario de su politica, y lo guarda;
-2. en cada transicion a «en riesgo» o «incumplido» escribe el `SLAEvent` y un
-   evento de ticket, que avisa al agente y a los responsables de la cola;
+2. en cada transicion a «en riesgo» o «incumplido» escribe un evento de
+   ticket, que avisa al agente y a los responsables de la cola; su entrada en
+   la auditoria comun es tambien la linea del SLA (migracion 256; antes una
+   fila aparte en `sd_sla_events`);
 3. ejecuta las reglas de escalado sobre el estado recien guardado.
 
 Tambien vigila el OLA de cada cola (`AgentGroup.ola_hours`): el tiempo que
@@ -29,8 +31,6 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import (
     AgentGroup,
     OLATarget,
-    SLAEvent,
-    SLAEventType,
     SLAPolicy,
     SLAStatus,
     Ticket,
@@ -38,6 +38,7 @@ from app.models.service_desk import (
 )
 from app.services import settings_service as _ss
 from app.services.service_desk.ticket_events import registrar
+from app.services.service_desk.historial_del_ticket import MARCA_SLA
 from app.services.sla_service import aware, calendario_sla, estado_sla, sumar_horas_sla, vencimiento_efectivo
 
 logger = logging.getLogger(__name__)
@@ -73,18 +74,17 @@ def _transicion(db: Session, ticket: Ticket, tipo_sla: str, antes: str, ahora_es
     if _GRAVEDAD[ahora_estado] <= _GRAVEDAD.get(antes, 0):
         return
     if ahora_estado == "at_risk":
-        tipo_evento, kind = SLAEventType.breach_warn, "sla_warning"
+        kind = "sla_warning"
     else:
-        tipo_evento, kind = SLAEventType.breached, "sla_breached"
+        kind = "sla_breached"
         if tipo_sla == "response":
             ticket.sla_response_breached = True
         else:
             ticket.sla_resolution_breached = True
-    db.add(SLAEvent(
-        organization_id=ticket.organization_id, ticket_id=ticket.id,
-        event_type=tipo_evento, sla_type=tipo_sla,
-    ))
-    registrar(db, ticket, kind, {"sla": tipo_sla, "due": due.isoformat()}, actor_user_id=None)
+    # Migracion 256: la entrada del evento en la cadena comun es tambien la linea del SLA
+    # (`historial_del_ticket.linea_del_sla`); ya no se escribe otra fila aparte.
+    registrar(db, ticket, kind, {"sla": tipo_sla, "due": due.isoformat()}, actor_user_id=None,
+              auditoria={MARCA_SLA: tipo_sla})
 
 
 def evaluar_ticket(db: Session, ticket: Ticket, cal, aviso_pct: float, ahora: datetime) -> int:
@@ -131,12 +131,9 @@ def evaluar_ola(db: Session, ticket: Ticket, grupo: AgentGroup, cal, ahora: date
     if ahora <= efectivo:
         return False
     ticket.ola_breached = True
-    db.add(SLAEvent(
-        organization_id=ticket.organization_id, ticket_id=ticket.id,
-        event_type=SLAEventType.breached, sla_type="ola",
-    ))
     registrar(db, ticket, "ola_breached",
-              {"group_id": grupo.id, "group": grupo.name, "due": efectivo.isoformat()}, actor_user_id=None)
+              {"group_id": grupo.id, "group": grupo.name, "due": efectivo.isoformat()}, actor_user_id=None,
+              auditoria={MARCA_SLA: "ola"})
     return True
 
 
@@ -191,14 +188,10 @@ def contrato_uc(db: Session, ticket: Ticket):
 
 def _incumplir_uc(db: Session, ticket: Ticket, contrato, plazo: str, due: datetime) -> None:
     """Anota un incumplimiento del UC: `plazo` es «resolution» o «response»."""
-    db.add(SLAEvent(
-        organization_id=ticket.organization_id, ticket_id=ticket.id,
-        event_type=SLAEventType.breached, sla_type="uc" if plazo == "resolution" else "uc_response",
-    ))
     registrar(db, ticket, "uc_breached", {
         "contract_id": contrato.id, "contract": contrato.title, "target": plazo,
         "vendor": contrato.vendor.name if contrato.vendor else None, "due": due.isoformat(),
-    }, actor_user_id=None)
+    }, actor_user_id=None, auditoria={MARCA_SLA: "uc" if plazo == "resolution" else "uc_response"})
 
 
 def evaluar_uc(db: Session, ticket: Ticket, cal, ahora: datetime) -> int:

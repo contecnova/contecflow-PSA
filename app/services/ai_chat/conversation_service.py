@@ -4,6 +4,7 @@ ai_conversation_service — AI conversation management (create, retrieve, archiv
 from sqlalchemy.orm import joinedload, Session
 
 from app.models.ai_chat import AIConversation
+from app.services.textos_de_salida import texto
 
 
 def list_conversations(db: Session, user_id: str) -> list:
@@ -13,7 +14,7 @@ def list_conversations(db: Session, user_id: str) -> list:
         AIConversation.is_archived == False,
     ).order_by(AIConversation.updated_at.desc()).limit(50).all()
     return [{
-        "id": c.id, "title": c.title or "Nueva conversación",
+        "id": c.id, "title": c.title or texto("ia.conversacion.nueva"),
         "context_type": c.context_type,
         "message_count": len(c.messages),
         "updated_at": str(c.updated_at or c.created_at)[:16],

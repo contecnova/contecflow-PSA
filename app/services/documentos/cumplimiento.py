@@ -22,7 +22,9 @@ from app.services.documentos.comun import ahora, hoy
 def controles(db, org: str, _control) -> list:
     from app.models.documents import Document, DocumentoCarpeta
     salida = []
-    de_la_empresa = Document.organization_id == org
+    # D-27 (docs/DOCUMENTOS.md §28): los controles del gestor miran sus documentos; los de los módulos se
+    # cuentan aparte (`module_documents`: cuántos guarda cada módulo en el gestor).
+    de_la_empresa = (Document.organization_id == org) & Document.modulo.is_(None)
     vivos = (de_la_empresa, Document.eliminado_en.is_(None))
 
     revision_vencida = db.query(func.count(Document.id)).filter(
@@ -45,7 +47,10 @@ def controles(db, org: str, _control) -> list:
     salida.append(_control(
         "information_classification", "info",
         {"documents_by_own_classification": por_nivel, "documents_without_type": sin_tipo,
-         "restricted_folders": restringidas},
+         "restricted_folders": restringidas,
+         "module_documents": dict(db.query(Document.modulo, func.count(Document.id))
+                                  .filter(Document.organization_id == org, Document.modulo.isnot(None))
+                                  .group_by(Document.modulo).all())},
         "clasificación de la información en 4 niveles (D6) y tope de envío a IA externa (docs/DOCUMENTOS.md §7)",
         ("ISO27001 A.5.12", "ISO27001 A.5.13", "TISAX 1.3.2")))
 

@@ -203,6 +203,8 @@ export interface LlamadaDeWebhook {
   error: string | null
   received_at: string
   payload_preview: string
+  /** D-17: intentos de proceso (los reintentos propios del sitio común). */
+  intentos?: number
 }
 
 /** schemas.billing_reports.AutomationWorkflowOut (`GET /billing-reports/automation-workflows`). */

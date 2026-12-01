@@ -23,6 +23,7 @@ import type { SdCalendarioDeGuardia } from '../../services/api/tipos-sd'
 import DateInput from '../../components/ui/DateInput'
 import { POLL_DEFAULT_MS } from '../../constants/timings'
 import { MONITORING_ALERTS_LIMIT } from '../../constants/pagination'
+import { etiquetaDeCodigo } from '../../lib/legible'
 import './ConfigGuardiasYMonitor.css'
 
 type Calendario = SdCalendarioDeGuardia
@@ -178,7 +179,7 @@ export function MonitorizacionConfig() {
                         {t(a.status === 'firing' ? 'sd_cfg.mon_firing' : 'sd_cfg.mon_resolved')}
                       </StatusBadge>
                     </td>
-                    <td className="coguym-celda">{a.title}<span className="u-text2"> · {a.source}{a.severity ? ` · ${a.severity}` : ''}</span></td>
+                    <td className="coguym-celda">{a.title}<span className="u-text2"> · {etiquetaDeCodigo(t, 'legible.origen', a.source)}{a.severity ? ` · ${etiquetaDeCodigo(t, 'legible.severidad', a.severity)}` : ''}</span></td>
                     <td className="coguym-fecha">{t('sd_cfg.mon_repeats', { n: a.occurrences })}</td>
                     <td className="coguym-celda">{a.ticket_id && <Link to={`/service-desk?ticket=${a.ticket_id}`} className="coguym-enlace">{a.ticket_number}</Link>}</td>
                   </tr>

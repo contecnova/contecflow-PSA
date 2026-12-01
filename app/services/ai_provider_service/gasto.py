@@ -136,6 +136,9 @@ def turno_de_agente(db: Session, usuario, *, module: str = "nexusagent", **pedid
     org = _org_de_la_llamada(db, getattr(usuario, "organization_id", None), getattr(usuario, "id", None))
     _exigir_presupuesto(db, org)
     proveedor, modelo = (pedido.get("proveedor") or "").strip().lower(), pedido.get("modelo")
+    # 30-11-2026 (regla permanente): el agente tampoco cita ids en lo que escribe a la persona.
+    from app.services.ai_provider_service.sin_identificadores import con_regla
+    pedido["system"] = con_regla(pedido.get("system"))
     inicio = time.time()
     try:
         turno = ai_tools.pedir_turno(**pedido)

@@ -1,7 +1,7 @@
 import inspect
 
 from app.models.user import User
-from app.services.ai_chat_service import execute_tool
+from app.services.ai_chat.tool_execution_service import execute_tool
 
 
 def test_execute_tool_no_tool_dot_input_reference():

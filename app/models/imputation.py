@@ -1,9 +1,10 @@
 from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Text, Date, Boolean, Integer, Index, text
 from app.models.money import Money, Rate
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, synonym
 from sqlalchemy.sql import func
 import uuid
 from app.db.base import Base
+from app.models.avisos import Aviso
 
 
 class Imputation(Base):
@@ -127,24 +128,27 @@ class TimerSession(Base):
 
 # ── Imputation Alerts ──────────────────────────────────────────────────────
 
-class ImputationAlert(Base):
-    """Alerts for missing/incomplete imputations."""
-    __tablename__ = "imputation_alerts"
+class ImputationAlert(Aviso):
+    """Alerts for missing/incomplete imputations.
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    D-28 resto (01-12-2026, migración 252): fila `canal = "alerta_imputacion"` de la bandeja común
+    `notifications` (`app/models/avisos.py`). Antes, tabla propia `imputation_alerts` (mismos ids).
+    Descartarla es reconocerla (`dismissed_at` = `reconocida_en`).
+    """
+    __mapper_args__ = {"polymorphic_identity": "alerta_imputacion"}
 
     # Alert date (which day was not fully imputed)
-    alert_date = Column(Date, nullable=False, index=True)
-    alert_type = Column(String(50), default="missing_hours")  # missing_hours | incomplete_day
-
+    alert_date = synonym("fecha")
+    alert_type = synonym("subtipo")  # missing_hours | incomplete_day
     # Lifecycle
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    dismissed_at = Column(DateTime(timezone=True), nullable=True)  # When user dismisses/snoozes
+    dismissed_at = synonym("reconocida_en")  # When user dismisses/snoozes
 
     # Relationships
-    user = relationship("User", foreign_keys=[user_id])  # TODO #56: inverse en User
+    user = relationship("User", foreign_keys="Aviso.user_id")  # TODO #56: inverse en User
+
+    def __init__(self, **kw):
+        kw.setdefault("alert_type", "missing_hours")
+        super().__init__(**kw)
 
     def __repr__(self) -> str:
         return f"<ImputationAlert id={self.id!r} alert_date={self.alert_date!r}>"

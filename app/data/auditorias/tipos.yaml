@@ -81,7 +81,7 @@
   nombres: {es: Auditoría de proveedor, en: Supplier audit, zh: 供应商审核}
   firma_auditado: true
   plantilla: proveedor
-  proceso_bpm: audit_execution  # F5: supplier_audit
+  proceso_bpm: supplier_audit  # F5 (docs/AUDITORIAS.md §14): autoevaluación por el portal → revisión → in situ
 - clave: auditoria_de_cliente
   familia: cliente
   nombres: {es: Auditoría de cliente, en: Customer audit, zh: 客户审核}

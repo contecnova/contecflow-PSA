@@ -137,7 +137,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
       .attr('font-size', 10)
       .attr('fill', 'var(--text-2)')
       .attr('font-family', 'var(--font-sans)')
-      .text(d => (d.name || d.id).slice(0, 18))
+      .text(d => (d.name || t('legible.sin_nombre')).slice(0, 18))
 
     simulation.on('tick', () => {
       const getX = (nodeLike: CiEdge['source']) => (typeof nodeLike === 'object' ? (nodeLike.x ?? 0) : 0)
@@ -238,7 +238,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
                   {list.slice(0, 20).map((ci, idx) => {
                     const depth = ci.impact_depth
                     return (
-                      <StatusBadge key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} caps={false}>{ci.name || ci.id}{depth > 0 ? ` · L${depth}` : ''}</StatusBadge>
+                      <StatusBadge key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} caps={false}>{ci.name || t('legible.sin_nombre')}{depth > 0 ? ` · L${depth}` : ''}</StatusBadge>
                     )
                   })}
                   {list.length > 20 && (

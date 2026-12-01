@@ -22,7 +22,7 @@ código lee el vacío como «común a todas las empresas»:
 | Tablas | Motivo |
 |---|---|
 | `app_settings` | Ajustes del despliegue (llavero JWT, valores por defecto); su rastro va a `audit_logs` desde la migración 230 (antes `settings_audit_log`) |
-| `custom_project_types`, `custom_project_statuses`, `custom_task_statuses`, `custom_client_industries`, `custom_expense_categories`, `custom_supplier_service_types`, `custom_supplier_billing_units` | Catálogos de fábrica que cada empresa ve junto a los suyos |
+| `custom_project_types`, `custom_project_statuses`, `workflow_states` (solo las filas de catálogo, sin proyecto; antes `custom_task_statuses`, fundida el 01-12-2026 con la migración 250, D-29), `custom_client_industries`, `custom_expense_categories`, `custom_supplier_service_types`, `custom_supplier_billing_units` | Catálogos de fábrica que cada empresa ve junto a los suyos |
 | `ai_providers`, `integration_credentials`, `sso_configs` | Proveedor, credenciales y SSO del despliegue, como respaldo |
 | `grc_role_permissions`, `alert_configs`, `sla_calendars` | Valores por defecto que la empresa sobreescribe |
 | `exchange_rates`, `country_employer_costs` | Datos públicos o presets que trae el producto |
@@ -108,14 +108,14 @@ de un padre nulable si viene relleno o del código que crea la fila.
 
 | Módulo (`app/models`) | Tablas |
 |---|---|
-| `abac` | `abac_attribute_definitions`, `abac_policies`, `policy_audit_log` |
+| `abac` | `abac_attribute_definitions`, `abac_policies` (`policy_audit_log` retirada en la 243) |
 | `activity` | `activity_events` |
 | `advanced_config` | `custom_fields`, `custom_roles`, `numbering_sequences`, `offices`, `project_templates`, `rate_tables`, `task_types`, `vacation_policies` |
 | `ai_chat` | `ai_action_logs`, `ai_answer_feedback`, `ai_contracts`, `ai_governance_configs`, `ai_meetings`, `ai_predictions`, `ai_prompt_templates` |
-| `ai_governance` | `ai_guardrail_audit_logs`, `ai_guardrail_policies` |
+| `ai_governance` | `ai_guardrail_policies` (`ai_guardrail_audit_logs` retirada en la 243) |
 | `ai_providers` | `ai_usage_logs` |
-| `alert` | `alerts` |
-| `alm` | `alm_assets`, `alm_contracts`, `alm_cost_centers`, `alm_eventos`, `alm_facturas_proveedor`, `alm_license_assignments`, `alm_licenses`, `alm_renewal_alerts`, `alm_renovaciones`, `alm_vendors` |
+| `alert` | `alerts` (retirada en la 252: filas de `notifications`, D-28) |
+| `alm` | `alm_assets`, `alm_contracts`, `alm_cost_centers`, `alm_eventos` (retirada en la 256: entradas `alm.event` de `audit_logs`), `alm_facturas_proveedor`, `alm_license_assignments`, `alm_licenses`, `alm_renewal_alerts` (retirada en la 252: filas de `notifications`, D-28), `alm_renovaciones`, `alm_vendors` |
 | `alm_integracion` | `alm_kits` |
 | `alm_uso` | `alm_software_no_controlado`, `alm_uso_conexiones`, `alm_uso_derechos`, `alm_uso_evidencias`, `alm_uso_mapeos` |
 | `ausencias` | `huecos_de_cupo`, `patrones_de_turnos`, `tipos_de_ausencia`, `tipos_de_documento_de_ausencia`, `turnos` |
@@ -123,14 +123,14 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `bi_collaboration` | `dashboard_comments`, `dashboard_versions` (`dashboard_notifications`: retirada el 30-11-2026, D-28; los avisos van a `notifications`) |
 | `billing_reports` | `approval_groups`, `approval_workflows`, `automation_workflows`, `grc_sod_rules`, `import_jobs`, `invoices`, `report_definitions`, `scheduled_reports` |
 | `bookings` | `recurring_invoices` (`sla_schedules`: retirada el 30-11-2026, D-04) |
-| `cab` | `calendar_events`, `email_logs`, `email_templates`, `gdpr_requests`, `integration_configs`, `maintenance_windows`, `webhook_triggers` |
+| `cab` | `calendar_events`, `email_logs`, `email_templates`, `gdpr_requests`, `integration_configs`, `maintenance_windows` (`webhook_triggers`: desde la migración 251 en `webhooks_entrantes`, D-17) |
 | `client_portal` | `client_users` |
 | `clientes_internos` | `internal_shared_costs` |
 | `clients` | `clients` |
 | `cmdb` | `cmdb_agent_registrations` |
-| `cmdb_riesgo` | `sw_exploit_events`, `sw_risk_alert_log`, `sw_risk_snapshots` (`sw_saved_views`: retirada el 30-11-2026, D-20) |
+| `cmdb_riesgo` | `sw_exploit_events`, `sw_risk_alert_log` (retirada en la 252: filas de `notifications`, D-28), `sw_risk_snapshots` (`sw_saved_views`: retirada el 30-11-2026, D-20) |
 | `cmdb_software` | `sw_config`, `sw_products`, `sw_sbom_imports`, `sw_sync_runs`, `sw_vulnerabilities` |
-| `collaboration` | `collaboration_audit_events`, `collaboration_legal_holds`, `collaboration_moderation_cases`, `collaboration_notifications`, `collaboration_presence_states`, `collaboration_push_subscriptions`, `collaboration_slash_command_logs`, `collaboration_workspaces` |
+| `collaboration` | `collaboration_legal_holds`, `collaboration_moderation_cases`, `collaboration_notifications` (retirada en la 252: filas de `notifications`, D-28), `collaboration_presence_states`, `collaboration_push_subscriptions`, `collaboration_slash_command_logs`, `collaboration_workspaces` |
 | `cuaderno` | `notebook_templates` |
 | `demanda` | `demand_flows`, `demand_request_types`, `demand_requests` |
 | `document_collab` | `document_collab_snapshots` |
@@ -162,13 +162,14 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `security_observability` | `security_detections`, `security_events`, `security_incidents`, `security_metric_snapshots` |
 | `seguridad_de_cuentas` | `access_review_campaigns`, `audit_log_purge_permits`, `security_change_requests` |
 | `semantic_engine` | `sem_assignments`, `sem_config`, `sem_embedding_cache`, `sem_feedback` |
-| `service_desk` | `sd_agent_groups`, `sd_announcements`, `sd_autonomous_playbooks`, `sd_canned_responses`, `sd_change_blackouts`, `sd_change_requests`, `sd_channel_conversations`, `sd_ci_class_fields`, `sd_ci_classes`, `sd_compliance_reports`, `sd_configuration_items`, `sd_dynamic_form_rules`, `sd_escalation_rules`, `sd_inbound_messages`, `sd_itsm_metric_snapshots`, `sd_kb_articles`, `sd_kb_corrections`, `sd_kb_gaps`, `sd_major_incidents`, `sd_monitoring_alerts`, `sd_problem_rca_templates`, `sd_problems`, `sd_releases`, `sd_routing_feedback`, `sd_routing_rules`, `sd_service_categories`, `sd_sla_policies`, `sd_sla_rules`, `sd_standard_change_models`, `sd_status_components`, `sd_ticket_lifecycles`, `sd_ticket_templates`, `sd_tickets`, `sd_voice_sessions` |
+| `service_desk` | `sd_agent_groups`, `sd_announcements`, `sd_autonomous_playbooks`, `sd_canned_responses`, `sd_change_blackouts`, `sd_change_requests`, `sd_channel_conversations`, `sd_ci_class_fields`, `sd_ci_classes`, `sd_compliance_reports`, `sd_configuration_items`, `sd_dynamic_form_rules`, `sd_escalation_rules`, `sd_inbound_messages`, `sd_itsm_metric_snapshots`, `sd_kb_articles`, `sd_kb_corrections`, `sd_kb_gaps`, `sd_major_incidents`, `sd_monitoring_alerts` (retirada en la 252: filas de `notifications`, D-28), `sd_problem_rca_templates`, `sd_problems`, `sd_releases`, `sd_routing_feedback`, `sd_routing_rules`, `sd_service_categories`, `sd_sla_policies`, `sd_sla_rules`, `sd_standard_change_models`, `sd_status_components`, `sd_ticket_lifecycles`, `sd_ticket_templates`, `sd_tickets`, `sd_voice_sessions` |
 | `service_desk_ai_governance` | `sd_ai_drift_snapshots`, `sd_ai_evaluation_runs` |
 | `settings` | `areas`, `departments`, `holidays` |
 | `ticket_a_pr` | `ticket_pr_runs` |
 | `traduccion` | `message_translations`, `portal_content_translations`, `translation_cache`, `translation_glossary_terms` |
 | `training` | `training_courses` |
 | `user` | `users` |
+| `webhooks_entrantes` | `webhooks_entrantes`, `webhooks_entrantes_recepciones` (D-17, migración 251) |
 | `white_label` | `org_brandings` |
 | `workflow_designer` | `sd_workflow_blueprints` |
 
@@ -198,7 +199,7 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | Instantánea colaborativa de documento | `document_collab_snapshots` (`document_id` no es clave ajena) | **Arreglado**: la empresa del documento, explícita |
 | Escalado a ticket desde el bot de colaboración | `sd_tickets` | **Arreglado**: la empresa activa de quien escribe, explícita |
 | Caché de embeddings semánticos | `sem_embedding_cache` (`assigned_user_id` no es clave ajena) | **Arreglado**: la de la sesión o la de quien resolvió; sin ninguna, no se guarda |
-| Registros accesorios en la sesión de quien llama | `ai_usage_logs`, `ai_action_logs`, `ai_guardrail_audit_logs`, `translation_cache` | **Arreglado** (`empresa_para_registro`): la empresa explícita o la de la sesión (en `ai_action_logs`, también la del usuario); sin ninguna, no se registra y queda un `WARNING`. Antes el corte del sellado se llevaba por delante el trabajo de quien llamaba (y la fila se quedaba en `session.new`, cortando cada flush siguiente) |
+| Registros accesorios en la sesión de quien llama | `ai_usage_logs`, `ai_action_logs`, `translation_cache` (las evaluaciones de guardarraíl, desde la 243 en `audit_logs` con la empresa explícita) | **Arreglado** (`empresa_para_registro`): la empresa explícita o la de la sesión (en `ai_action_logs`, también la del usuario); sin ninguna, no se registra y queda un `WARNING`. Antes el corte del sellado se llevaba por delante el trabajo de quien llamaba (y la fila se quedaba en `session.new`, cortando cada flush siguiente) |
 
 ### 6.3 Superadmin sin empresa
 

@@ -29,6 +29,7 @@ import './CreateTicketModal.css'
 import CatalogoInteligente from '../../components/servicedesk/CatalogoInteligente'
 import { usePermiso } from '../../permisos/usePermiso'
 import { etiquetaDeCampoDinamico, etiquetaDeOpcionDinamica, valorDePistaDeEnrutado } from './camposDinamicosSd'
+import { cumple } from '../../lib/formularios/evaluar'
 
 type TicketType = 'incident' | 'service_request' | 'change' | 'problem' | 'question'
 type TicketPriority = 'p1_critical' | 'p2_high' | 'p3_medium' | 'p4_low'
@@ -167,17 +168,13 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
     campos.limpiar(k)
   }
 
+  // Auditorías F7 (docs/AUDITORIAS.md §16): la visibilidad y las pistas de enrutado se evalúan con el dialecto
+  // común del motor de formularios (`cumple`, gemela de la del servidor), con todos sus operadores y combinadores.
   const visibleDynamicFields = useMemo<DynamicField[]>(() => {
     const fields = dynamicFormRules?.fields || []
-    const source = { ...form, ...dynamicValues }
-    return fields.filter((f) => {
-      const cond = f?.visible_when
-      if (!cond || !cond.field) return true
-      const current = source[cond.field as keyof typeof source]
-      if (Object.prototype.hasOwnProperty.call(cond, 'equals')) return current === cond.equals
-      if (Array.isArray(cond.in)) return cond.in.includes(current)
-      return true
-    })
+    const source: Record<string, unknown> = { ...form, ...dynamicValues }
+    const valorDe = (clave: string) => (source[clave] === '' ? null : source[clave] ?? null)
+    return fields.filter((f) => !f?.visible_when || cumple(f.visible_when, valorDe))
   }, [dynamicFormRules, form, dynamicValues])
 
   useEffect(() => {
@@ -195,14 +192,10 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
 
   const routingHint = useMemo<Record<string, unknown> | null>(() => {
     const hints = dynamicFormRules?.routing_hints || []
+    const source: Record<string, unknown> = { ...form }
+    const valorDe = (clave: string) => (source[clave] === '' ? null : source[clave] ?? null)
     for (const h of hints) {
-      const w = h?.when || {}
-      if (!w.field) continue
-      const current = form[w.field as keyof CreateTicketForm]
-      if ((Object.prototype.hasOwnProperty.call(w, 'equals') && current === w.equals) ||
-          (Array.isArray(w.in) && w.in.includes(current))) {
-        return h?.set || null
-      }
+      if (h?.when && Object.keys(h.when).length > 0 && cumple(h.when, valorDe)) return h?.set || null
     }
     return null
   }, [dynamicFormRules, form])

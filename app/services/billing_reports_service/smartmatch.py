@@ -15,6 +15,7 @@ from app.models.user import User
 from app.models.task import Task
 from app.models.resources import UserSkill
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -230,8 +231,6 @@ def smartmatch(payload: dict, db: Session) -> dict:
         },
         "candidates": top,
         "total_evaluated": len(resultados),
-        "message": (
-            f"Se evaluaron {len(resultados)} recursos. Top {len(top)} recomendados."
-            if resultados else "No se encontraron recursos con los criterios indicados."
-        ),
+        "message": (texto("smartmatch.evaluados", n=len(resultados), top=len(top)) if resultados
+                    else texto("smartmatch.ninguno")),
     }

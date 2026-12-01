@@ -65,12 +65,14 @@ def carpeta_de_ficha(db, org, entidad: str, entidad_id: str):
     from app.models.project import Project
     contenedor = {"project": "proyectos", "client": "clientes"}[entidad]
     modelo = Project if entidad == "project" else Client
-    ficha = db.query(modelo.id, modelo.name).filter(modelo.id == entidad_id).first()
+    # Sin ids a la vista (30-11-2026): sin nombre, el código; nunca el id.
+    ficha = db.query(modelo.id, modelo.name, getattr(modelo, "code", modelo.name)).filter(modelo.id == entidad_id).first()
     if ficha is None:
         raise error(404, "no_encontrado", que="proyecto" if entidad == "project" else "cliente")
     base = raiz(db, org)
     cont = _sembrada(db, org, contenedor, org, base, NOMBRES_SEMBRADOS[contenedor][_idioma_de(db, org)])
-    return _sembrada(db, org, entidad, entidad_id, cont, (ficha[1] or entidad_id)[:255])
+    nombre = ficha[1] or ficha[2] or contenedor
+    return _sembrada(db, org, entidad, entidad_id, cont, nombre[:255])
 
 
 def destino_por_defecto(db, org, *, project_id=None, client_id=None):

@@ -45,6 +45,8 @@
   text-align: start;
 }
 .ui-chip--accion { padding: 0; }
+/* D-26 (01-12-2026): etiqueta dentro de una línea de texto (nota del cuaderno): sin alto mínimo de control. */
+.ui-chip--compacta { min-height: 0; padding: 0 var(--space-2); line-height: 1.5; vertical-align: baseline; }
 .ui-chip--color {
   color: var(--chip-color);
   background: color-mix(in srgb, var(--chip-color) 12%, transparent);

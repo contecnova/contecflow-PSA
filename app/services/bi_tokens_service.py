@@ -25,6 +25,7 @@ from app.models.mfa import (
 )
 from sqlalchemy.orm import joinedload as jl
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 
 #: A14 (auditoría 22-11-2026): alcances de un token BI. `read` = todo lo de
@@ -144,7 +145,7 @@ def create_bi_token(payload_dict: dict, created_by: str, db: Session) -> dict:
     )
     db.add(t); db.commit()
     return {"ok": True, "id": t.id, "token": raw_token,
-            "warning": "Guarda este token. No se mostrará de nuevo."}
+            "warning": texto("token.guardalo")}
 
 
 def revoke_bi_token(token_id: str, db: Session) -> dict:

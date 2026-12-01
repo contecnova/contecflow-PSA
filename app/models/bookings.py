@@ -240,6 +240,9 @@ class WorkflowQueueItem(Base):
     last_error   = Column(String(500), nullable=True)
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
     processed_at = Column(DateTime(timezone=True), nullable=True)
+    # Migracion 239 (FLUJOS_EN_BPM P4): la cola es la entrada (disparos, con su retraso); la
+    # ejecucion es la instancia BPMN que arranco este elemento.
+    bpmn_instance_id = Column(String(36), nullable=True)
 
     workflow = relationship("AutomationWorkflow")
 

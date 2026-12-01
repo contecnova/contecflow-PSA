@@ -203,7 +203,7 @@ export default function IncidentAssignmentPanel() {
                     return (
                       <li key={rec.user_id || i} className="ds-card ds-card--compacto iap-candidato">
                         <div className="u-flex1-min0">
-                          <div className="u-text1-sm-600">{rec.name || rec.user_id}</div>
+                          <div className="u-text1-sm-600">{rec.name || t('legible.persona_no_disponible')}</div>
                           <div className="u-text3-xs">{desglose.join(' · ')}</div>
                         </div>
                         {carga && <span className="u-text3-xs">{t('incidentassignment.n_tickets', { n: carga.open_tickets })}</span>}

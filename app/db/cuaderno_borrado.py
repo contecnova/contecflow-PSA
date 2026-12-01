@@ -1,9 +1,12 @@
-"""«Mi cuaderno»: ficheros e instantáneas al borrar (antes al final de `app/models/cuaderno.py`).
+"""«Mi cuaderno»: instantáneas al borrar páginas (antes al final de `app/models/cuaderno.py`).
 
-Las filas se borran por el ORM (pantalla, papelera, retención, RGPD): antes de
-confirmar se apuntan las claves de fichero y las páginas; después de confirmar
-se borran del almacén y de `document_collab_snapshots`. Si la transacción se
-deshace, no se toca nada.
+Las páginas se borran por el ORM (pantalla, papelera, retención, RGPD): antes de
+confirmar se apuntan; después de confirmar se borran sus instantáneas de
+`document_collab_snapshots`. Si la transacción se deshace, no se toca nada.
+
+D-27 (01-12-2026, migración 257): los adjuntos del cuaderno son documentos del gestor con
+módulo `cuaderno`; se borran con su página y sus ficheros al confirmar en
+`app/db/adjuntos_de_modulo.py` (antes, aquí).
 
 23-11-2026 (prueba global): sale del modelo porque un modelo no importa servicios
 (`file_storage`) y para no cerrar el ciclo modelo -> app/db -> modelo. Lo registra
@@ -22,16 +25,10 @@ _CLAVE = "cuaderno_pendiente_de_borrar"
 
 
 def _apuntar(session, flush_context) -> None:
-    from app.models.cuaderno import NotebookAttachment, NotebookPage
-    ficheros, paginas = [], []
-    for obj in session.deleted:
-        if isinstance(obj, NotebookAttachment) and obj.file_key:
-            ficheros.append(obj.file_key)
-        elif isinstance(obj, NotebookPage):
-            paginas.append(obj.id)
-    if ficheros or paginas:
-        p = session.info.setdefault(_CLAVE, {"ficheros": [], "paginas": []})
-        p["ficheros"].extend(ficheros)
+    from app.models.cuaderno import NotebookPage
+    paginas = [obj.id for obj in session.deleted if isinstance(obj, NotebookPage)]
+    if paginas:
+        p = session.info.setdefault(_CLAVE, {"paginas": []})
         p["paginas"].extend(paginas)
 
 
@@ -39,16 +36,6 @@ def _tras_borrar(session) -> None:
     pendiente = session.info.pop(_CLAVE, None)
     if not pendiente:
         return
-    if pendiente["ficheros"]:
-        try:
-            from app.services.s3_service import file_storage
-            for clave in pendiente["ficheros"]:
-                try:
-                    file_storage.delete_file(clave)
-                except Exception:  # noqa: BLE001 - un fichero que no está no impide el resto
-                    log.warning("cuaderno: no se pudo borrar el fichero %s", clave, exc_info=True)
-        except Exception:  # noqa: BLE001
-            log.warning("cuaderno: almacén no disponible al borrar", exc_info=True)
     if pendiente["paginas"]:
         try:
             from app.db.contexto_de_tenant import declarar_sistema

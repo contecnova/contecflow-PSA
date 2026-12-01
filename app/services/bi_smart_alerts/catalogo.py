@@ -103,7 +103,7 @@ def serie_declarativa(db: Session, organization_id: Optional[str], clave: str, h
                            time=TimeWindow(start=f"{meses[0]}-01", end=hoy.isoformat(), granularity="month"))
     try:
         r = servicio.consultar_metrica(db, identidad_de_sistema(organization_id, "alertas"), clave, consulta,
-                                       canal="alertas", pregunta=f"alerta: {clave}")
+                                       canal="alertas", pregunta=f"alerta: {clave}", presentar=False)
     except Exception:  # noqa: BLE001  una métrica no servida no tumba la evaluación del resto
         import logging
         logging.getLogger(__name__).info("alertas: %s no servida por el catálogo", clave, exc_info=True)

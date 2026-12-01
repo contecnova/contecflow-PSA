@@ -13,7 +13,10 @@ Entradas:
   (`{"secciones": [{clave, peso, visible_si, preguntas: [{clave, tipo, ...}]}]}`).
 - `respuestas`: `{clave_pregunta: {"valor": …, "na": bool, "comentario": str, "evidencias": int}}`.
   Un valor que no sea un objeto se toma como `{"valor": valor}`.
-- `opciones`: `{"umbral_verde": 85, "umbral_ambar": 70, "nivel_lpa": n}` (todas opcionales).
+- `opciones`: `{"umbral_verde": 85, "umbral_ambar": 70, "nivel_lpa": n, "contexto": {campo: valor}}`
+  (todas opcionales). `contexto` (F7, 30-11-2026): valores de FUERA del formulario a los que pueden
+  referirse las condiciones (p. ej. el tipo y el impacto del ticket en los campos dinámicos del
+  Service Desk). Una clave que es pregunta usa siempre la respuesta; si no, la del contexto.
 
 Lógica (dialecto único, la misma forma que `visible_when` del Service Desk):
 `{"field": clave, "equals" | "not_equals" | "in" | "not_in" | "gt" | "gte" | "lt" | "lte" |
@@ -347,6 +350,7 @@ def evaluar(definicion: dict, respuestas: Optional[dict] = None, opciones: Optio
     secciones = definicion.get("secciones") if isinstance(definicion, dict) else None
     secciones = secciones if isinstance(secciones, list) else []
     nivel = opciones.get("nivel_lpa")
+    contexto = opciones.get("contexto") if isinstance(opciones.get("contexto"), dict) else {}
 
     preguntas: dict = {}      # clave -> pregunta
     seccion_de: dict = {}     # clave de pregunta -> sección
@@ -361,7 +365,7 @@ def evaluar(definicion: dict, respuestas: Optional[dict] = None, opciones: Optio
 
     def valor_visible(clave: str) -> Any:
         if clave not in preguntas:
-            return None
+            return contexto.get(clave)
         if not visible(clave):
             return None
         return _bruto(respuestas, clave)

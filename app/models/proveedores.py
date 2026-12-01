@@ -258,26 +258,11 @@ class SupplierStatement(Base):
     contract = relationship("SupplierContract")
 
 
-class SupplierDocument(Base):
-    """Documento o certificacion de un proveedor (DPA, NDA, ISO 27001, seguros...)."""
-    __tablename__ = "supplier_documents"
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="CASCADE"), nullable=False, index=True)
-    doc_type = Column(String(40), nullable=False)
-    reference = Column(String(255), nullable=True)
-    issuer = Column(String(255), nullable=True)
-    issued_at = Column(Date, nullable=True)
-    expires_at = Column(Date, nullable=True)
-    coverage_amount = Column(Money, nullable=True)
-    document_url = Column(String(1000), nullable=True)
-    notes = Column(Text, nullable=True)
-    verified_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    verified_at = Column(DateTime(timezone=True), nullable=True)
-    expiry_notified_at = Column(Date, nullable=True)
-    is_active = Column(Boolean, default=True, nullable=False, server_default="1")
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# `SupplierDocument` (`supplier_documents`) se retiró el 01-12-2026 (D-27, migración 257): cada documento o
+# certificación de un proveedor (DPA, NDA, ISO 27001, seguros...) es un documento del gestor propiedad del módulo
+# `proveedores` (mismo id), enlazado con su proveedor; la caducidad es `documents.caduca_en` y el resto (tipo,
+# referencia, emisor, cobertura, enlace, notas, verificación, aviso de caducidad y baja lógica) son metadatos.
+# Vista y servicio: `DocumentoDeProveedor` en `app/services/proveedores/grc.py`.
 
 
 class SupplierRiskAssessment(Base):

@@ -21,6 +21,7 @@ from app.models.resources import Absence, AbsenceStatus, AbsenceType
 from app.models.user import User as UserModel
 
 from app.services.advanced_config_service._comun import NotFoundError
+from app.services.textos_de_salida import texto
 
 
 # ── Vacation balances ─────────────────────────────────────────────────────────
@@ -182,7 +183,7 @@ def delete_rate_entry(table_id: str, entry_id: str, db: Session) -> dict:
         raise NotFoundError("No encontrado")
     e.is_active = False
     db.commit()
-    return {"ok": True, "message": "Tarifa eliminada"}
+    return {"ok": True, "message": texto("ok.tarifa_eliminada")}
 
 
 def delete_rate_table(table_id: str, db: Session) -> dict:

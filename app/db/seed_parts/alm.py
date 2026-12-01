@@ -3,7 +3,10 @@
 Auditoria 2026-11: ALM no tenia semilla, asi que la pantalla salia vacia y no
 se veian ni el enlace con la CMDB, ni los vencimientos, ni el UC. Fechas
 relativas a hoy para que «Vencen pronto» siempre tenga algo que ensenar. No hace
-nada si ya hay proveedores.
+nada si ya hay contratos de ALM.
+
+D-19 (01-12-2026, migración 255): los fabricantes son terceros de la ficha única
+(`subcontractors` con el rol `fabricante`), no `alm_vendors`.
 """
 from __future__ import annotations
 
@@ -13,14 +16,16 @@ from datetime import timedelta
 def seed_alm() -> None:
     from app.core import timeutil
     from app.db.session import SessionLocal
-    from app.models.alm import ALMAsset, ALMContract, ALMLicense, ALMVendor
+    from app.models.alm import ALMAsset, ALMContract, ALMLicense
+    from app.models.enterprise import Subcontractor
+    from app.services.numbering import maximo_numerico
     from app.models.service_desk import ConfigurationItem
     from app.models.user import User
 
     from app.db.seed_parts._sesion import sesion_de_siembra
     db = sesion_de_siembra()
     try:
-        if db.query(ALMVendor).first():
+        if db.query(ALMContract).first():
             return
         usuarios = {u.username: u for u in db.query(User).all()}
         admin = usuarios.get("admin")
@@ -29,10 +34,18 @@ def seed_alm() -> None:
         hoy = timeutil.today()
         dia = lambda n: hoy + timedelta(days=n)  # noqa: E731
 
-        dell = ALMVendor(organization_id=org, name="Dell Technologies", category="hardware",
-                         support_email="soporte@dell.example", country="ES")
-        msft = ALMVendor(organization_id=org, name="Microsoft", category="software", country="IE")
-        aws = ALMVendor(organization_id=org, name="Amazon Web Services", category="cloud", country="US")
+        n = maximo_numerico(c for (c,) in db.query(Subcontractor.code).filter(
+            Subcontractor.organization_id == org, Subcontractor.code.like("SUB-%")))
+
+        def fabricante(nombre: str, **datos) -> Subcontractor:
+            nonlocal n
+            n += 1
+            return Subcontractor(organization_id=org, code=f"SUB-{n:04d}", name=nombre, roles=["fabricante"],
+                                 kind="company", lifecycle_status="active", **datos)
+
+        dell = fabricante("Dell Technologies", category="hardware", support_email="soporte@dell.example", country="ES")
+        msft = fabricante("Microsoft", category="software", country="IE")
+        aws = fabricante("Amazon Web Services", category="cloud", country="US")
         db.add_all([dell, msft, aws])
         db.flush()
 
@@ -84,15 +97,17 @@ def seed_alm() -> None:
         ])
         db.flush()
         # Fase 1 (16-11-2026): el titular de un activo es una asignación, con su evento.
-        from app.models.alm import ALMAsignacion, ALMEvento
+        from app.models.alm import ALMAsignacion
+        from app.services.alm_historial import anotar_evento
         for activo in db.query(ALMAsset).filter(ALMAsset.assigned_to_id.isnot(None)).all():
             asig = ALMAsignacion(organization_id=org, resource_type="asset", asset_id=activo.id, holder_type="user",
                                  holder_user_id=activo.assigned_to_id, mode="assignment", quantity=1,
                                  status="active", valid_from=activo.purchase_date or hoy, source="system")
             db.add(asig)
             db.flush()
-            db.add(ALMEvento(organization_id=org, resource_type="asset", asset_id=activo.id, assignment_id=asig.id,
-                             event="assigned", holder_type="user", holder_id=activo.assigned_to_id))
+            # Migración 256: el paso va a la auditoría común encadenada (`alm.event`).
+            anotar_evento(db, organization_id=org, evento="assigned", resource_type="asset", asset_id=activo.id,
+                          assignment_id=asig.id, holder_type="user", holder_id=activo.assigned_to_id)
         db.commit()
         print("    ✓ ALM: 3 proveedores, 3 contratos (2 con UC), 2 licencias, 5 activos")
     finally:

@@ -296,15 +296,15 @@ def respond_to_fr(fr_id: str, payload, current_user, db: Session) -> dict:
 
 def _next_cr_code(project_id: str, db: Session) -> str:
     """Auditoría 22-11-2026 (M62): secuencia segura de la empresa del proyecto
-    (antes `max(code)` de texto por proyecto, con carrera)."""
+    (antes `max(code)` de texto por proyecto, con carrera).
+
+    30-11-2026 (docs/NUMERACION.md): la MISMA secuencia que el resto de altas de cambios
+    (`change_service._next_code`, entidad `change_request`) en la empresa del proyecto. Antes el portal
+    tenía la suya (`portal_change_request`) y dos cambios podían salir con el mismo `CR-`."""
     from app.models.project import Project
-    from app.services.numbering import maximo_numerico, siguiente_codigo
+    from app.services.change_service import _next_code
     org = db.query(Project.organization_id).filter(Project.id == project_id).scalar()
-    return siguiente_codigo(db, "portal_change_request", prefijo="CR-", relleno=3, org_id=org,
-                            maximo_existente=lambda: maximo_numerico(
-                                c for (c,) in db.query(ChangeRequest.code).join(
-                                    Project, Project.id == ChangeRequest.project_id).filter(
-                                    ChangeRequest.code.like("CR-%"), Project.organization_id == org)))
+    return _next_code(db, org_id=org)
 
 
 def _create_cr_from_fr(fr, db: Session):

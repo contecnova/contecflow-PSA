@@ -6,8 +6,11 @@ crucen empresas. Ninguna función confirma: lo hace el endpoint.
 
 Auditoría: cada alta, cambio y baja deja `audit_logs` (recurso `sw_*`). Los
 cambios de software en una máquina dejan además una línea en el historial del
-CI anfitrión (`cmdb_changelog`), para que la ficha del CI cuente «nginx
-1.18.0 → 1.24.0».
+CI anfitrión (desde la migración 256, entrada `cmdb.ci.history` de la misma
+cadena; antes `cmdb_changelog`), para que la ficha del CI cuente «nginx
+1.18.0 → 1.24.0». Son dos sujetos distintos (la instancia y el CI) y la
+importación por agente no audita la instancia (`auditar=False`): por eso son
+dos entradas y no una.
 """
 from __future__ import annotations
 
@@ -19,7 +22,6 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
-from app.models.cmdb import CMDBChangelog
 from app.models.cmdb_software import (SoftwareBaseline, SoftwareComponent, SoftwareConfigSnapshot,
                                       SoftwareInstance, SoftwareInstanceRelation, SoftwareProduct,
                                       SoftwareProductLicense, SoftwareVersion)
@@ -109,12 +111,14 @@ def _ci_opcional(db, org, id_) -> Optional[str]:
     return ci(db, org, id_).id if id_ else None
 
 
-def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, antes, despues, resumen: str) -> None:
+def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, antes, despues, clave: str,
+                  **params) -> None:
+    """Una entrada del historial del CI anfitrión (migración 256: en la auditoría común, resumen por clave)."""
     if not ci_id:
         return
-    db.add(CMDBChangelog(item_id=ci_id, user_id=getattr(usuario, "id", None), action=accion, field=campo,
-                         old_value=None if antes is None else str(antes)[:2000],
-                         new_value=None if despues is None else str(despues)[:2000], summary=resumen[:500]))
+    from app.services.service_desk.historial_del_ci import anotar
+    anotar(db, ci_id, accion, campo, antes, despues, actor_id=getattr(usuario, "id", None), clave=clave,
+           params=params, largo=2000)
 
 
 # ── Productos ────────────────────────────────────────────────────────────────
@@ -122,7 +126,7 @@ def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, an
 def serializar_producto(p: SoftwareProduct, extra: Optional[dict] = None) -> dict:
     return {
         "id": p.id, "name": p.name, "category": p.category, "origin": p.origin, "vendor_name": p.vendor_name,
-        "alm_vendor_id": p.alm_vendor_id, "description": p.description,
+        "vendor_id": p.vendor_id, "description": p.description,
         "purl_type": p.purl_type, "purl_namespace": p.purl_namespace, "purl_name": p.purl_name,
         "purl": ids.construir_purl(p.purl_type, p.purl_namespace, p.purl_name) if p.purl_name else None,
         "cpe_vendor": p.cpe_vendor, "cpe_product": p.cpe_product,
@@ -180,7 +184,7 @@ def _aplicar_producto(p: SoftwareProduct, datos: dict) -> None:
         p.lifecycle_status = _validar("lifecycle_status", datos["lifecycle_status"], CICLOS, True)
     if "distribution" in datos:
         p.distribution = _validar("distribution", datos["distribution"], DISTRIBUCIONES)
-    for k in ("vendor_name", "alm_vendor_id", "description", "license_spdx", "homepage", "repository_url",
+    for k in ("vendor_name", "vendor_id", "description", "license_spdx", "homepage", "repository_url",
               "owner_user_id", "project_id", "service_ci_id", "notes"):
         if k in datos:
             setattr(p, k, (datos[k] if not isinstance(datos[k], str) else (datos[k].strip() or None)))
@@ -191,13 +195,14 @@ def _aplicar_producto(p: SoftwareProduct, datos: dict) -> None:
 
 
 def _comprobar_referencias(db, org, datos: dict) -> None:
-    from app.models.alm import ALMVendor
+    from app.models.enterprise import Subcontractor
     from app.models.project import Project
     from app.models.user import User
     if datos.get("service_ci_id"):
         ci(db, org, datos["service_ci_id"])
-    if datos.get("alm_vendor_id") and not _q(db, ALMVendor, org).filter(ALMVendor.id == datos["alm_vendor_id"]).first():
-        raise error(422, "sw_valor_no_valido", campo="alm_vendor_id", valor=datos["alm_vendor_id"])
+    # D-19 (migración 255): el fabricante es un tercero de la ficha única (antes `alm_vendor_id`).
+    if datos.get("vendor_id") and not _q(db, Subcontractor, org).filter(Subcontractor.id == datos["vendor_id"]).first():
+        raise error(422, "sw_valor_no_valido", campo="vendor_id", valor=datos["vendor_id"])
     if datos.get("project_id") and not _q(db, Project, org).filter(Project.id == datos["project_id"]).first():
         raise error(422, "sw_valor_no_valido", campo="project_id", valor=datos["project_id"])
     if datos.get("owner_user_id") and not db.query(User.id).filter(User.id == datos["owner_user_id"]).first():
@@ -585,7 +590,7 @@ def crear_instancia(db: Session, org, datos: dict, usuario=None, origen: str = "
     if config:
         registrar_configuracion(db, i, config, origen, usuario, formato)
     _changelog_ci(db, i.ci_id, usuario, "updated", "software", None, f"{p.name} {i.version or ''}".strip(),
-                  f"Software instalado: {p.name} {i.version or ''}".strip())
+                  "historial.sw_instalado", software=f"{p.name} {i.version or ''}".strip())
     if auditar:
         audit_log(db, usuario, "CREATE", "sw_instance", i.id, i.name or p.name,
                   new_values=serializar_instancia(i, p))
@@ -612,10 +617,12 @@ def actualizar_instancia(db: Session, org, i: SoftwareInstance, datos: dict, usu
     db.flush()
     if version_antes != i.version:
         _changelog_ci(db, i.ci_id, usuario, "updated", f"software:{p.name}", version_antes, i.version,
-                      f"{p.name}: {version_antes or '—'} → {i.version or '—'}")
+                      "historial.sw_version", software=p.name, antes=version_antes or "—", despues=i.version or "—")
     if ci_antes != i.ci_id:
-        _changelog_ci(db, ci_antes, usuario, "updated", "software", p.name, None, f"Software retirado: {p.name}")
-        _changelog_ci(db, i.ci_id, usuario, "updated", "software", None, p.name, f"Software instalado: {p.name}")
+        _changelog_ci(db, ci_antes, usuario, "updated", "software", p.name, None, "historial.sw_retirado",
+                      software=p.name)
+        _changelog_ci(db, i.ci_id, usuario, "updated", "software", None, p.name, "historial.sw_instalado",
+                      software=p.name)
     if auditar:
         despues = serializar_instancia(i, p)
         cambios = {k for k in despues if antes.get(k) != despues.get(k)} - {"config"}
@@ -631,7 +638,7 @@ def retirar_instancia(db: Session, org, i: SoftwareInstance, usuario=None, motiv
     i.is_active = False
     db.flush()
     _changelog_ci(db, i.ci_id, usuario, "updated", "software", f"{p.name} {i.version or ''}".strip(), None,
-                  f"Software retirado: {p.name}")
+                  "historial.sw_retirado", software=p.name)
     audit_log(db, usuario, "DELETE", "sw_instance", i.id, i.name or p.name, metadata={"reason": motivo})
 
 

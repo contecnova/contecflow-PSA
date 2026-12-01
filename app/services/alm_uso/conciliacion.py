@@ -28,7 +28,8 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.alm import ALMAsset, ALMAssetHistory, ALMLicense, ALMSoftwareInstall, AssetType, ALMAssetStatus
+from app.models.alm import ALMAsset, ALMLicense, ALMSoftwareInstall, AssetType, ALMAssetStatus
+from app.services.alm_historial import anotar_campo
 from app.models.alm import ALMLicenseAssignment as Asignacion
 from app.models.alm_uso import ALMUsoDerecho, ALMUsoEvidencia, ALMUsoMapeo
 from app.services.alm_uso._comun import (
@@ -193,8 +194,8 @@ def _activo(db: Session, idx: Indices, d: Dispositivo, crear: bool, contador: di
                      notes=f"Creado por el inventario ({idx.fuente})")
         db.add(a)
         db.flush()
-        db.add(ALMAssetHistory(organization_id=idx.org, asset_id=a.id, field_name="created", new_value=idx.fuente,
-                               note=f"inventario:{idx.fuente}"))
+        anotar_campo(db, organization_id=idx.org, asset_id=a.id, campo="created", antes=None,
+                     despues=str(idx.fuente)[:500], nota=f"inventario:{idx.fuente}")
         contador["activos_creados"] += 1
         return a
     if a is not None:
@@ -205,9 +206,9 @@ def _activo(db: Session, idx: Indices, d: Dispositivo, crear: bool, contador: di
             actual = getattr(a, campo)
             # Solo rellena lo vacío (y la IP / el sistema, que cambian): no pisa lo que escribió una persona.
             if valor and (not actual or (campo in ("ip_address", "os") and actual != valor)):
-                db.add(ALMAssetHistory(organization_id=idx.org, asset_id=a.id, field_name=campo,
-                                       old_value=(str(actual)[:500] if actual else None), new_value=str(valor)[:500],
-                                       note=f"inventario:{idx.fuente}"))
+                anotar_campo(db, organization_id=idx.org, asset_id=a.id, campo=campo,
+                             antes=(str(actual)[:500] if actual else None), despues=str(valor)[:500],
+                             nota=f"inventario:{idx.fuente}")
                 setattr(a, campo, valor)
     return a
 

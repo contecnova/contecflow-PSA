@@ -55,8 +55,8 @@ class JiraConfig(Base):
     # Connection
     jira_base_url = Column(String(500), nullable=False)   # e.g. https://myorg.atlassian.net
     jira_email = Column(String(255), nullable=False)
-    # API token stored encrypted (encryption at service layer)
-    jira_api_token_enc = Column(Text, nullable=False)
+    # D-16 resto (01-12-2026, migración 253): el token de la API vive en el almacén común de credenciales
+    # (`integration_credentials`, proveedor `conexion.jira`, `conexion_id` = id de esta fila).
 
     # Scope
     jira_project_key = Column(String(50), nullable=False)  # e.g. SD, ITSM

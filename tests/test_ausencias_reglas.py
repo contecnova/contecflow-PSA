@@ -293,7 +293,7 @@ def almacen(monkeypatch):
 
 def test_parte_medico_solo_persona_rrhh_y_acceso_especial_y_todo_auditado(ctx, almacen):
     from app.core.errores import ErrorDeDominio
-    from app.models.documents import DocumentAccessLog
+    from app.services.audit import registros_de_acceso
     from app.models.enterprise import AuditLog
     from app.services import documents_service
     db, admin = ctx, _admin(ctx)
@@ -319,7 +319,8 @@ def test_parte_medico_solo_persona_rrhh_y_acceso_especial_y_todo_auditado(ctx, a
     assert documentos.abrir(db, admin, ausencia, d["id"], "view", None)["accion"] == "view"
     acciones = [x.action for x in db.query(AuditLog).filter(AuditLog.resource == "absence_document").all()]
     assert acciones.count("ACCESS_DENIED") == 2 and "VIEW" in acciones and "DOWNLOAD" in acciones
-    assert db.query(DocumentAccessLog).filter_by(document_id=fila.document_id).count() == 3
+    # D-15 (migración 243): una sola entrada por apertura, marcada como registro de acceso.
+    assert registros_de_acceso(db, resources=("absence_document",), actions=("VIEW", "DOWNLOAD")).count() == 3
     # Sustituir crea la versión 2 y deja la 1 «sustituida».
     d2 = documentos.subir(db, hr, ausencia, tipo_id=parte.id, nombre="parte2.pdf", content_type="application/pdf",
                           contenido=b"%PDF-1.4 v2", sustituye_a=d["id"])

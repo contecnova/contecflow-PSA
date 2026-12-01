@@ -103,7 +103,6 @@ from app.models.project import Project, ProjectMember
 from app.models.semantic_engine import SemConfig
 from app.models.task import Task
 from app.models.task import Task as TaskModel
-from app.models.task_movement_log import TaskMovementLog
 from app.models.user import UserRole
 from app.schemas import TaskOut as TaskOutSchema
 from app.services.numbering import next_numbered_code
@@ -194,6 +193,7 @@ from app.services.tasks.queries import (  # noqa: E402,F401
     project_for_user,
     task_query_for_user,
 )
+from app.services.textos_de_salida import texto
 
 
 # ── Kanban ─────────────────────────────────────────────────────────────────────
@@ -395,14 +395,14 @@ def _registrar_movimiento(db: Session, task, cambios: dict, estado_anterior, cur
     nuevo = cambios.get("status")
     if nuevo is None or nuevo == estado_anterior:
         return
-    db.add(TaskMovementLog(
-        task_id=task.id,
-        project_id=task.project_id,
-        moved_by_id=current_user.id,
-        from_status=str(estado_anterior.value) if estado_anterior else None,
-        to_status=str(nuevo.value) if hasattr(nuevo, "value") else str(nuevo),
-        reason=cambios.get("move_reason"),
-    ))
+    # Migracion 256: el movimiento es una entrada `task.movement` de la auditoria comun encadenada.
+    from app.services.tasks.movimientos import anotar_movimiento
+    anotar_movimiento(
+        db, task, current_user.id,
+        str(estado_anterior.value) if estado_anterior else None,
+        str(nuevo.value) if hasattr(nuevo, "value") else str(nuevo),
+        cambios.get("move_reason"),
+    )
     db.commit()
 
 
@@ -525,7 +525,7 @@ def cancel_task_record(db: Session, task_id: str, current_user=None) -> dict:
     emit(db, EventType.TASK_DELETED,
          {"title": task.title, "project_id": task.project_id, "reason": "cancelled"},
          resource_type="task", resource_id=task_id, project_id=task.project_id)
-    return {"ok": True, "message": "Tarea cancelada correctamente"}
+    return {"ok": True, "message": texto("ok.tarea_cancelada")}
 
 
 # ── Comment ────────────────────────────────────────────────────────────────────
@@ -898,7 +898,7 @@ def delete_task_dependency(db: Session, dep_id: str) -> dict:
     db.commit()
     from app.services.planificador.servicio import recalcular_si_procede
     recalcular_si_procede(db, db.query(Task.project_id).filter(Task.id == dep.successor_id).scalar())
-    return {"ok": True, "message": "Dependencia eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.dependencia_eliminada")}
 
 
 # ── Extracted query helpers (moved from endpoint layer) ───────────────────────
@@ -942,16 +942,13 @@ def get_task_movement_log(
     task_id: str,
     db: Session,
     limit: int = 50,
-) -> list[TaskMovementLog]:
-    """Return movement-log entries for a task, newest-first, up to *limit* rows."""
-    return (
-        db.query(TaskMovementLog)
-        .options(joinedload(TaskMovementLog.moved_by))
-        .filter(TaskMovementLog.task_id == task_id)
-        .order_by(TaskMovementLog.moved_at.desc())
-        .limit(limit)
-        .all()
-    )
+) -> list:
+    """Los movimientos de la tarea, del más reciente al más antiguo, hasta `limit`.
+
+    Migracion 256: leidos de la auditoria comun encadenada (`MovimientoDeTarea`,
+    con los atributos de siempre para `TaskMovementLogOut`)."""
+    from app.services.tasks.movimientos import movimientos
+    return movimientos(db, task_id, limit)
 
 
 def get_sem_config(db: Session) -> Optional[SemConfig]:

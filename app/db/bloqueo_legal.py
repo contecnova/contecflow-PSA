@@ -24,6 +24,11 @@ class Tipo:
     campos: tuple[str, ...]           # campos por los que se puede bloquear
     #: Columna de empresa del modelo (todas `organization_id` desde la migracion 200, B-MOD1).
     columna_empresa: str = "organization_id"
+    #: D-27 (01-12-2026, migración 257): tipos sobre `documents` propiedad de un módulo. El módulo dueño
+    #: (`documents.modulo`; vacío = documento del gestor) y cómo se lee cada campo de bloqueo en el
+    #: documento: `("col", columna)`, `("enlace", entidad)` (ficha enlazada) o `("meta", clave)`.
+    modulo: Optional[str] = None
+    traduccion: Optional[dict] = None
 
     def empresa(self, M):
         """La columna de empresa del modelo `M`."""
@@ -62,6 +67,11 @@ def _entrega_webhook():
     return WebhookDelivery
 
 
+def _recepcion_de_webhook():
+    from app.models.webhooks_entrantes import WebhookEntranteRecepcion
+    return WebhookEntranteRecepcion
+
+
 def _correo():
     from app.models.cab import EmailLog
     return EmailLog
@@ -78,8 +88,16 @@ def _chat_del_portal():
 
 
 def _justificante_de_gasto():
-    from app.models.expenses import ExpenseAttachment
-    return ExpenseAttachment
+    # D-27 (migración 257): documentos del gestor del módulo `gastos`.
+    return _documento()
+
+
+def _de_modulo(modulo: str, extra=None):
+    """D-27: condición de un tipo sobre documentos de un módulo (y la suya propia, si la tiene)."""
+    def _condicion(M):
+        base = M.modulo == modulo
+        return base & extra(M) if extra is not None else base
+    return _condicion
 
 
 def _documento_de_ausencia():
@@ -137,8 +155,8 @@ def _reunion():
 
 
 def _documento_de_proveedor():
-    from app.models.proveedores import SupplierDocument
-    return SupplierDocument
+    # D-27 (migración 257): los documentos de proveedor son documentos del gestor del módulo `proveedores`.
+    return _documento()
 
 
 def _acceso_de_proveedor():
@@ -204,9 +222,6 @@ def _anomalia_de_acceso():
     return LoginAnomaly
 
 
-def _acceso_a_documento():
-    from app.models.documents import DocumentAccessLog
-    return DocumentAccessLog
 
 
 def _accion_de_ia():
@@ -214,9 +229,6 @@ def _accion_de_ia():
     return AIActionLog
 
 
-def _auditoria_de_colaboracion():
-    from app.models.collaboration import CollaborationAuditEvent
-    return CollaborationAuditEvent
 
 
 # 23-11-2026: políticas de cuenta (docs/seguridad/politicas_de_cuenta.md).
@@ -267,8 +279,8 @@ def _pagina_de_cuaderno():
 
 
 def _adjunto_de_cuaderno():
-    from app.models.cuaderno import NotebookAttachment
-    return NotebookAttachment
+    # D-27 (migración 257): documentos del gestor del módulo `cuaderno`.
+    return _documento()
 
 
 # 23-11-2026: definidas ANTES de TIPOS (se usaban antes de existir: NameError al importar y 500 en cualquier borrado).
@@ -294,8 +306,8 @@ def _revision_pir():
 # Migracion 209 (chat del portal completo, docs/portal/CHAT_DEL_PORTAL.md):
 # definidas ANTES de TIPOS, como las anteriores.
 def _adjunto_del_chat_del_portal():
-    from app.models.portal_conversations import PortalConversationAttachment
-    return PortalConversationAttachment
+    # D-27 (migración 257): documentos del gestor del módulo `chat_portal`.
+    return _documento()
 
 
 def _version_de_mensaje_del_portal():
@@ -310,8 +322,8 @@ def _llamada_del_portal():
 
 # Migracion 211 (chat en vivo de Soporte completo, docs/portal/CHAT_DEL_PORTAL.md §10).
 def _adjunto_del_chat_en_vivo():
-    from app.models.service_desk.mercado import ChannelAttachment
-    return ChannelAttachment
+    # D-27 (migración 257): documentos del gestor del módulo `chat_en_vivo`.
+    return _documento()
 
 
 def _version_de_mensaje_del_chat_en_vivo():
@@ -362,6 +374,25 @@ def _ajuste():
 
 
 # Migración 225 (auditorías, docs/AUDITORIAS.md §6): ANTES de TIPOS.
+def _envio_de_formulario():
+    from app.models.formularios import FrmEnvio
+    return FrmEnvio
+
+
+def _envio_huerfano(M):
+    """El registro de origen del envío ya no existe (F7)."""
+    from sqlalchemy import and_, exists, or_, select
+    from app.models.alm import ALMActa
+    from app.models.performance import PerformanceReview
+    from app.models.pir import PirRevision
+    from app.models.public_forms import PublicFormSubmission
+    from app.models.service_desk import Ticket
+    origenes = (("pir_revision", PirRevision), ("evaluacion_desempeno", PerformanceReview), ("acta_alm", ALMActa),
+                ("envio_publico", PublicFormSubmission), ("ticket", Ticket))
+    return or_(*[and_(M.origen_tipo == tipo, ~exists(select(T.id).where(T.id == M.origen_id)))
+                 for tipo, T in origenes])
+
+
 def _auditorias_modelo(nombre: str):
     def _m():
         from app.models import auditorias
@@ -402,6 +433,10 @@ RETENCIONES: dict[str, str] = {
     "app/services/collaboration/compliance.py::run_retention": "tipo:collaboration_messages",
     "app/services/collaboration/compliance.py::run_retention_de_empresa": "tipo:collaboration_messages",
     "app/services/collaboration/compliance.py::_purgar_adjuntos": "tipo:collaboration_messages",
+    # D-27 (01-12-2026, migración 257): documentos de módulo cuya ficha dueña ya no existe (lo que hacía la
+    # clave ajena en cascada); cada documento mira el bloqueo de su tipo (el de su módulo).
+    "app/services/documentos/adjuntos.py::purgar_huerfanos": "tipo:*",
+    "app/worker.py::documentos_purgar_adjuntos_huerfanos": "tipo:*",
     "app/services/acceso_de_superadmin.py::cerrar_caducados_y_purgar": "tipo:superadmin_accesses",
     "app/services/reuniones/trabajos.py::retencion": "tipo:meetings",
     "app/services/portal_conversation_service/grabacion.py::purgar_caducadas": "tipo:collaboration_recordings",
@@ -442,6 +477,9 @@ RETENCIONES: dict[str, str] = {
     "app/services/alm_uso/sincronizacion.py::purgar_registro":
         "registro técnico de las sincronizaciones de uso (recuentos y errores), sin datos de personas",
     "app/services/service_desk/kb_calidad.py::_caducados": "no borra: avisa de artículos sin revisar",
+    "app/services/service_desk/ticket_event_processor.py::purgar_procesados":
+        "bandeja de salida ya entregada (dato operativo, D-15): lo auditable de cada evento está en la auditoría "
+        "común encadenada desde que se registró; el ticket y su historial tienen su propia retención y bloqueo",
     "app/services/settings_service/valores_de_negocio.py::retencion_propuesta_del_chat":
         "no borra: lee el ajuste con los meses propuestos para la retención del chat",
 }
@@ -452,6 +490,15 @@ TIPOS: dict[str, Tipo] = {
     # accesos del superadmin a una empresa, cerrados, desde que se cerraron.
     "collaboration_messages": Tipo(_mensaje_de_colaboracion, lambda M: M.sent_at, None,
                                    ("id", "user_id", "conversation_id")),
+    # D-27 (01-12-2026, migración 257): adjuntos del chat interno (documentos del gestor del módulo `chat`), desde
+    # su alta. Antes solo seguían a sus mensajes (`_purgar_adjuntos`, que sigue); ahora también se pueden
+    # retener y bloquear por adjunto, conversación, mensaje o quien lo subió.
+    "collaboration_attachments": Tipo(_documento, lambda M: M.created_at, _de_modulo("chat"),
+                                      ("id", "conversation_id", "message_id", "uploaded_by_user_id"), modulo="chat",
+                                      traduccion={"id": ("col", "id"),
+                                                  "conversation_id": ("enlace", "collab_conversation"),
+                                                  "message_id": ("enlace", "collab_message"),
+                                                  "uploaded_by_user_id": ("col", "created_by")}),
     "superadmin_accesses": Tipo(_acceso_de_superadmin, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                                 ("id", "user_id")),
     # Sólo tickets cerrados, contando desde el cierre.
@@ -461,14 +508,21 @@ TIPOS: dict[str, Tipo] = {
     # Gestor documental F1 (migración 222, docs/DOCUMENTOS.md §6): el bloqueo cubre la papelera y
     # se puede poner por carpeta o por tipo documental. La purga de la papelera y la disposición
     # al fin de la retención por tipo/carpeta (`app/services/documentos/`) lo consultan antes.
+    # D-27 (migración 257): solo los del gestor (`modulo` vacío); los de un módulo van en su tipo.
     "documents": Tipo(_documento, lambda M: func.coalesce(M.eliminado_en, M.updated_at, M.created_at),
-                      lambda M: M.is_archived.is_(True) | M.eliminado_en.isnot(None),
+                      lambda M: M.modulo.is_(None) & (M.is_archived.is_(True) | M.eliminado_en.isnot(None)),
                       ("id", "client_id", "project_id", "created_by", "carpeta_id", "tipo_id")),
     "ai_conversations": Tipo(_conversacion, lambda M: func.coalesce(M.updated_at, M.created_at), None, ("id", "user_id")),
     "ai_usage_logs": Tipo(_uso_ia, lambda M: M.created_at, None, ("id", "user_id")),
     "notifications": Tipo(_aviso, lambda M: M.created_at, None, ("id", "user_id")),
     # Segunda auditoría 2026-11.
     "webhook_deliveries": Tipo(_entrega_webhook, lambda M: M.created_at, None, ("id", "webhook_id", "event")),
+    # D-17 (01-12-2026, migración 251): llamadas recibidas por los webhooks entrantes (todas: registro
+    # y proveedores; antes `webhook_trigger_logs`, sin retención). Solo las ya resueltas (no las que
+    # esperan reintento), desde que se recibieron.
+    "webhooks_entrantes_recepciones": Tipo(_recepcion_de_webhook, lambda M: M.received_at,
+                                           lambda M: M.status.notin_(("pendiente", "error")),
+                                           ("id", "webhook_id", "proveedor")),
     # Desde el envío; si no llegó a enviarse, desde que se encoló.
     "email_logs": Tipo(_correo, lambda M: func.coalesce(M.sent_at, M.created_at), None,
                        ("id", "to_address", "source", "source_id")),
@@ -482,8 +536,11 @@ TIPOS: dict[str, Tipo] = {
     "ai_client_chats": Tipo(_chat_del_portal, lambda M: M.created_at, None, ("id", "client_user_id")),
     # A33 (auditoría 22-11-2026): justificantes de gastos (registro contable y fiscal);
     # un bloqueo legal impide borrarlos, vengan de la pantalla o de una política.
-    "expense_attachments": Tipo(_justificante_de_gasto, lambda M: M.created_at, None,
-                                ("id", "expense_id", "uploaded_by")),
+    # D-27 (migración 257): son documentos del gestor del módulo `gastos` (mismos campos de bloqueo).
+    "expense_attachments": Tipo(_justificante_de_gasto, lambda M: M.created_at, _de_modulo("gastos"),
+                                ("id", "expense_id", "uploaded_by"), modulo="gastos",
+                                traduccion={"id": ("col", "id"), "expense_id": ("enlace", "expense"),
+                                            "uploaded_by": ("col", "created_by")}),
     "activity_events": Tipo(_actividad, lambda M: M.created_at, None,
                             ("id", "actor_id", "entity_type", "entity_id", "target_id")),
     # 18-11-2026: personas de un cliente (datos personales). Sólo las
@@ -502,8 +559,18 @@ TIPOS: dict[str, Tipo] = {
     "meetings": Tipo(_reunion, lambda M: M.created_at, None, ("id", "project_id", "client_id", "created_by")),
     # Migracion 189: GRC de terceros. Documentos de proveedor caducados (desde la
     # caducidad) y accesos revocados (desde la revocacion).
-    "supplier_documents": Tipo(_documento_de_proveedor, lambda M: M.expires_at, lambda M: M.expires_at.isnot(None),
-                               ("id", "subcontractor_id", "doc_type")),
+    # D-27 (migración 257): documentos del gestor del módulo `proveedores`; la caducidad es `caduca_en`.
+    "supplier_documents": Tipo(_documento_de_proveedor, lambda M: M.caduca_en,
+                               _de_modulo("proveedores", lambda M: M.caduca_en.isnot(None)),
+                               ("id", "subcontractor_id", "doc_type"), modulo="proveedores",
+                               traduccion={"id": ("col", "id"), "subcontractor_id": ("enlace", "subcontractor"),
+                                           "doc_type": ("meta", "tipo")}),
+    # D-27 (migración 257): documentos del portal del cliente (publicación y evidencia de firma), desde su alta.
+    # Antes no se podían retener ni bloquear (se iban con el proyecto).
+    "client_documents": Tipo(_documento, lambda M: M.created_at, _de_modulo("portal_cliente"),
+                             ("id", "project_id", "uploaded_by"), modulo="portal_cliente",
+                             traduccion={"id": ("col", "id"), "project_id": ("enlace", "project"),
+                                         "uploaded_by": ("col", "created_by")}),
     "supplier_access_grants": Tipo(_acceso_de_proveedor, lambda M: M.revoked_at, lambda M: M.revoked_at.isnot(None),
                                    ("id", "subcontractor_id", "worker_id")),
     # Migracion 190: CMDB de software. Fotos de configuración (desde la foto) y
@@ -556,11 +623,10 @@ TIPOS: dict[str, Tipo] = {
     "login_anomalies": Tipo(_anomalia_de_acceso, lambda M: M.occurred_at, None,
                             ("id", "user_id", "ip_address")),
     # Accesos a documentos, acciones de la IA y auditoria de colaboracion (IP).
-    "document_access_logs": Tipo(_acceso_a_documento, lambda M: M.accessed_at, None,
-                                 ("id", "document_id", "user_id")),
     "ai_action_logs": Tipo(_accion_de_ia, lambda M: M.created_at, None, ("id", "user_id")),
-    "collaboration_audit_events": Tipo(_auditoria_de_colaboracion, lambda M: M.created_at, None,
-                                       ("id", "actor_user_id")),
+    # D-15 (30-11-2026, migración 243): `document_access_logs` y `collaboration_audit_events` ya no son
+    # tipos con retención: sus filas pasaron a la auditoría común encadenada (`audit_logs`), que es
+    # evidencia (fuera de la retención; solo se borra en la purga de una baja de empresa).
     # Registro de sincronizacion con Jira (payloads con datos personales).
     "jira_sync_logs": Tipo(_registro_de_jira, lambda M: M.occurred_at, None, ("id", "ticket_id", "jira_issue_key")),
     # 23-11-2026: políticas de cuenta. Historial de contraseñas (hashes) desde el
@@ -594,8 +660,12 @@ TIPOS: dict[str, Tipo] = {
                       ("id", "owner_id", "transferred_from")),
     "notebook_pages": Tipo(_pagina_de_cuaderno, lambda M: M.deleted_at, lambda M: M.deleted_at.isnot(None),
                            ("id", "owner_id", "notebook_id", "section_id", "created_by")),
+    # D-27 (migración 257): documentos del gestor del módulo `cuaderno` (la dueña es el enlace `user`).
     "notebook_attachments": Tipo(_adjunto_de_cuaderno, lambda M: M.created_at,
-                                 lambda M: M.page_id.in_(_paginas_en_papelera()), ("id", "owner_id", "page_id")),
+                                 _de_modulo("cuaderno", lambda M: _enlazado_a("notebook_page", _paginas_en_papelera())),
+                                 ("id", "owner_id", "page_id"), modulo="cuaderno",
+                                 traduccion={"id": ("col", "id"), "owner_id": ("enlace", "user"),
+                                             "page_id": ("enlace", "notebook_page")}),
     # Migracion 203: «Del ticket al PR». Registro de cada ejecucion del agente con el log
     # del contenedor (datos personales ocultos). Cuenta desde que termina; solo las
     # terminadas. Se bloquea por ejecucion, por quien la lanzo, por ticket, tarea o proyecto.
@@ -619,17 +689,29 @@ TIPOS: dict[str, Tipo] = {
     # la fila borra el fichero del almacén al confirmar. Rastro de ediciones y
     # borrados (texto anterior), desde el cambio. Llamadas terminadas
     # (metadatos: quién, cuándo, cuánto; sin grabación), desde que acabaron.
-    "portal_conversation_attachments": Tipo(_adjunto_del_chat_del_portal, lambda M: M.created_at, None,
+    # D-27 (migración 257): documentos del gestor del módulo `chat_portal`.
+    "portal_conversation_attachments": Tipo(_adjunto_del_chat_del_portal, lambda M: M.created_at,
+                                            _de_modulo("chat_portal"),
                                             ("id", "conversation_id", "uploaded_by_client_id",
-                                             "uploaded_by_user_id")),
+                                             "uploaded_by_user_id"), modulo="chat_portal",
+                                            traduccion={"id": ("col", "id"),
+                                                        "conversation_id": ("enlace", "portal_conversation"),
+                                                        "uploaded_by_client_id": ("meta", "subido_por_cliente"),
+                                                        "uploaded_by_user_id": ("col", "created_by")}),
     "portal_conversation_message_versions": Tipo(_version_de_mensaje_del_portal, lambda M: M.edited_at, None,
                                                  ("id", "message_id", "edited_by_client_id", "edited_by_user_id")),
     "portal_conversation_calls": Tipo(_llamada_del_portal, lambda M: func.coalesce(M.ended_at, M.created_at),
                                       lambda M: M.status.in_(("ended", "declined", "missed")),
                                       ("id", "conversation_id", "initiated_by_user_id", "answered_by_client_id")),
     # Migracion 211: lo mismo para el chat en vivo de Soporte (`sd_channel_*`).
-    "sd_channel_attachments": Tipo(_adjunto_del_chat_en_vivo, lambda M: M.created_at, None,
-                                   ("id", "conversation_id", "uploaded_by_client_id", "uploaded_by_user_id")),
+    # D-27 (migración 257): documentos del gestor del módulo `chat_en_vivo`.
+    "sd_channel_attachments": Tipo(_adjunto_del_chat_en_vivo, lambda M: M.created_at, _de_modulo("chat_en_vivo"),
+                                   ("id", "conversation_id", "uploaded_by_client_id", "uploaded_by_user_id"),
+                                   modulo="chat_en_vivo",
+                                   traduccion={"id": ("col", "id"),
+                                               "conversation_id": ("enlace", "livechat_conversation"),
+                                               "uploaded_by_client_id": ("meta", "subido_por_cliente"),
+                                               "uploaded_by_user_id": ("col", "created_by")}),
     "sd_channel_message_versions": Tipo(_version_de_mensaje_del_chat_en_vivo, lambda M: M.edited_at, None,
                                         ("id", "conversation_id", "message_id", "edited_by_client_id",
                                          "edited_by_user_id")),
@@ -665,7 +747,6 @@ TIPOS: dict[str, Tipo] = {
     "cert_auditores": Tipo(_cert_modelo("CertAuditor"), lambda M: func.coalesce(M.suprimido_en, M.updated_at,
                                                                                 M.created_at),
                            lambda M: M.activo.is_(False), ("id", "entidad_id", "email")),
-    "cert_accesos_registro": Tipo(_cert_modelo("CertAccesoRegistro"), lambda M: M.en, None, ("id", "acceso_id")),
     # Migracion 215 (motor analitico): conversaciones (desde la ultima pregunta; sus preguntas y
     # recibos en cascada), preguntas sueltas o de Nexus, MCP e informes (con su recibo en cascada;
     # desde que se hicieron) y valoraciones. Se bloquean por persona, conversacion, pregunta o
@@ -707,8 +788,8 @@ TIPOS: dict[str, Tipo] = {
                         "responsable_id")),
     "auditoria_evidencias": Tipo(_auditorias_modelo("AudEvidencia"), lambda M: M.created_at, None,
                                  ("id", "auditoria_id", "hallazgo_id", "document_id", "subida_por", "tipo")),
-    "auditoria_accesos_registro": Tipo(_auditorias_modelo("AudAccesoRegistro"), lambda M: M.en,
-                                       lambda M: M.origen == "auditorias", ("id", "acceso_id")),
+    # D-15 (migración 243): `auditoria_accesos_registro` y `cert_accesos_registro` ya no son tipos: las consultas
+    # de los externos son entradas marcadas de la auditoría común encadenada (evidencia; fuera de la retención).
     # Migracion 231 (auditorias F3): registro de escalados (a quien se aviso; dato personal), resueltos, desde
     # que se resolvieron. Se bloquean por escalado, regla, objeto escalado o destinatario.
     "auditoria_escalados": Tipo(_auditorias_modelo("AudEscalado"), lambda M: func.coalesce(M.resuelto_en, M.en),
@@ -722,6 +803,12 @@ TIPOS: dict[str, Tipo] = {
                                           lambda M: func.coalesce(M.resuelta_en, M.recibida_en),
                                           lambda M: M.estado != "pendiente",
                                           ("id", "auditoria_id", "user_id")),
+    # Auditorias F7 (migraciones 241/242, docs/AUDITORIAS.md §16): respuestas de los formularios de otros modulos
+    # (PIR, evaluaciones, actas de ALM, formularios publicos, campos de tickets) cuyo registro de origen ya no
+    # existe (se borro o lo purgo su propia retencion). Mientras el origen existe, la respuesta sigue su suerte
+    # (la retencion de su modulo); esta solo recoge lo que quedo suelto. Se bloquean por envio, origen o persona.
+    "formularios_envios": Tipo(_envio_de_formulario, lambda M: M.created_at, _envio_huerfano,
+                               ("id", "origen_id", "plantilla_id", "respondido_por")),
 }
 
 
@@ -730,6 +817,24 @@ def _paginas_en_papelera():
     from sqlalchemy import select
     P = _pagina_de_cuaderno()
     return select(P.id).where(P.deleted_at.isnot(None))
+
+
+def _enlazado_a(entidad: str, ids):
+    """D-27: el documento está enlazado con alguna de esas fichas (`documentos_enlaces`)."""
+    from sqlalchemy import select
+    from app.models.documents import Document, DocumentoEnlace
+    return Document.id.in_(select(DocumentoEnlace.documento_id).where(DocumentoEnlace.entidad == entidad,
+                                                                      DocumentoEnlace.entidad_id.in_(ids)))
+
+
+def tipo_del_objeto(obj) -> Optional[str]:
+    """La clave de `TIPOS` de un registro (D-27: en `documents`, la de su módulo)."""
+    clase = type(obj)
+    modulo = getattr(obj, "modulo", None) if clase.__name__ == "Document" else None
+    for clave, tipo in TIPOS.items():
+        if tipo.modelo() is clase and (clase.__name__ != "Document" or tipo.modulo == modulo):
+            return clave
+    return None
 
 
 class BloqueoLegalActivo(ErrorDeDominio):
@@ -766,13 +871,35 @@ def _campo_igual(clave: str, M, campo: str, valor):
     if clave == "documents" and campo in ("project_id", "client_id"):
         from app.services.documentos.enlaces import de_la_ficha
         return de_la_ficha("project" if campo == "project_id" else "client", valor)
+    traduccion = TIPOS[clave].traduccion or {}
+    if campo in traduccion:
+        donde, nombre = traduccion[campo]
+        if donde == "enlace":
+            return _enlazado_a(nombre, [valor])
+        if donde == "meta":
+            return M.metadatos[nombre].as_string() == valor
+        return getattr(M, nombre) == valor
     return getattr(M, campo) == valor
+
+
+def _valor_de(clave: str, objeto, campo: str):
+    """D-27: el valor del campo de bloqueo en el registro (lista si es un enlace: puede haber varios)."""
+    traduccion = TIPOS[clave].traduccion or {}
+    if campo not in traduccion:
+        return [getattr(objeto, campo, None)]
+    donde, nombre = traduccion[campo]
+    if donde == "enlace":
+        return [e.entidad_id for e in (getattr(objeto, "enlaces", None) or []) if e.entidad == nombre]
+    if donde == "meta":
+        return [(getattr(objeto, "metadatos", None) or {}).get(nombre)]
+    return [getattr(objeto, nombre, None)]
 
 
 def _bloqueo_de(clave: str, objeto, bloqueos: list):
     tipo = TIPOS[clave]
     for b in bloqueos:
-        if b.entity in ("*", clave) and b.field in tipo.campos and str(getattr(objeto, b.field, None)) == b.value:
+        if b.entity in ("*", clave) and b.field in tipo.campos and any(
+                str(v) == b.value for v in _valor_de(clave, objeto, b.field)):
             return b
         if clave == "documents" and b.entity in ("*", clave) and b.field in ("project_id", "client_id"):
             # Gestor documental F4 (D13): el proyecto o cliente de un documento son sus enlaces; un
@@ -795,6 +922,11 @@ def comprobar_borrados(session) -> None:
         clave = clases.get(type(obj))
         if clave is None:
             continue
+        if type(obj).__name__ == "Document":
+            # D-27: varios tipos son `documents`; manda el de su módulo (vacío: el del gestor).
+            clave = tipo_del_objeto(obj)
+            if clave is None:
+                continue
         org = getattr(obj, TIPOS[clave].columna_empresa, None)
         if org not in por_org:
             por_org[org] = bloqueos_activos(session, org)

@@ -15,6 +15,7 @@ from app.core.errores import ErrorDeDominio
 from app.services.service_desk.scoping import (  # noqa: E402,F401
     get_scoped_ticket_or_404,
 )
+from app.services.textos_de_salida import texto  # noqa: E402
 
 
 def _to_minutes(value: int, unit: str, horas_por_dia: float = 8.0) -> int:
@@ -76,12 +77,12 @@ def _a_partes(db: Session, ticket: Ticket, user, minutos: int, descripcion: Opti
     if not _ss.get_runtime_bool(db, "SD_TIME_TO_TIMESHEET", ticket.organization_id):
         return {"timesheet": "off"}
     if not ticket.project_id:
-        return {"timesheet": "skipped", "reason": "El ticket no tiene proyecto: el tiempo queda en el ticket"}
+        return {"timesheet": "skipped", "reason": texto("parte.ticket.sin_proyecto")}
     entrada = ImputationCreate(project_id=ticket.project_id, date=timeutil.today(), hours=minutos / 60,
                                description=f"{ticket.number} · {descripcion or ticket.title}"[:2000],
                                is_billable=facturable)
     if entrada.hours <= 0:
-        return {"timesheet": "skipped", "reason": "Menos de un cuarto de hora: no llega al mínimo de los partes"}
+        return {"timesheet": "skipped", "reason": texto("parte.ticket.minimo")}
     try:
         imputacion = validate_and_create_imputation(entrada, user, db)
     except ErrorDeDominio as exc:

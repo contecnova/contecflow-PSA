@@ -193,13 +193,13 @@ def get_smart_recommendations(
 
     for svc in services:
         score: float = 0.0
-        reason = "Disponible en el catálogo"
+        reason = texto("catalogo.motivo.disponible")
 
         # Personal history bonus
         personal_hits = personal_counts.get(svc.id, 0)
         if personal_hits:
             score += min(40.0, personal_hits * 8.0)
-            reason = f"Lo has solicitado {personal_hits} vez/veces"
+            reason = texto("catalogo.motivo.historial", n=personal_hits)
 
         # Keyword match on query
         if query:
@@ -208,7 +208,7 @@ def get_smart_recommendations(
             hits = _text_score(search_text, query_keywords)
             if hits:
                 score += hits * 15.0
-                reason = f"Coincide con tu búsqueda ({hits} términos)"
+                reason = texto("catalogo.motivo.busqueda", n=hits)
 
         # Popularity bonus (if column exists)
         if hasattr(svc, "popularity_score") and svc.popularity_score:
@@ -441,6 +441,7 @@ import uuid as _uuid_prov  # noqa: E402
 from sqlalchemy.orm import Session as _SesionProv  # noqa: E402
 
 from app.models.settings import AppSetting as _AjusteProv  # noqa: E402
+from app.services.textos_de_salida import texto
 
 #: Prefijo de la clave de configuracion por servicio del catalogo.
 PREFIJO_CLAVE_APROVISIONAMIENTO = "sd.catalog.provisioning."
@@ -534,20 +535,12 @@ def anotar_en_el_historial_del_ticket(
 
     La organizacion sale del ticket, que el endpoint ya comprobo: asi la fila
     queda acotada aunque esto se llame desde un camino sin sesion de peticion.
+    Migracion 256: la linea va a la auditoria comun encadenada.
     """
-    from app.models.service_desk import TicketHistory
+    from app.services.service_desk.historial_del_ticket import anotar
 
-    db.add(TicketHistory(
-        id=str(_uuid_prov.uuid4()),
-        organization_id=ticket.organization_id,
-        ticket_id=ticket.id,
-        field_name=campo,
-        old_value=valor_anterior,
-        new_value=valor_nuevo,
-        # Migracion 192: texto del sistema por clave (se pinta en el idioma de quien mira).
-        new_value_key=clave, new_value_params=datos,
-        changed_by_user_id=autor.id,
-    ))
+    # Migracion 192: texto del sistema por clave (se pinta en el idioma de quien mira).
+    anotar(db, ticket, campo, valor_anterior, valor_nuevo, autor.id, clave=clave, params=datos)
 
 
 def resumen_de_paso(tipo: str, resultado: dict) -> str:

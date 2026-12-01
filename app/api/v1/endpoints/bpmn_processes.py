@@ -55,6 +55,7 @@ from app.services.audit import auditar_y_confirmar
 import app.services.bpmn_process_service as svc
 from app.services.bpm import flujos
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter(tags=["BPMN Processes"])
 
@@ -271,7 +272,7 @@ def delete_process(
     nombre = proc.name
     svc.delete_process(db, process_id)
     auditar_y_confirmar(db, current_user, "DELETE", "bpmn_process", process_id, nombre)
-    return APIResponse.ok(data={"ok": True, "message": "Proceso BPMN eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.proceso_eliminado")})
 
 
 @router.post("/{process_id}/duplicate", summary="Duplicate a process")

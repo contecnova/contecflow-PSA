@@ -7,18 +7,22 @@ Diseño: `docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md`, §11. Lógica:
 - `sw_compensating_controls`: controles compensatorios sobre hallazgos.
 - `sw_exploit_events`: intentos de explotación importados (SIEM/EDR/IPS).
 - (`sw_saved_views` se fundió en `saved_filters` el 30-11-2026: D-20, migración 229.)
-- `sw_risk_alert_log`: avisos ya mandados (sin repetir).
+- Avisos ya mandados (sin repetir): `RiskAlertLog`, filas `canal = "aviso_riesgo_sw"` de la bandeja
+  común `notifications` desde el 01-12-2026 (D-28 resto, migración 252; antes `sw_risk_alert_log`).
 
 Columnas nuevas en tablas de la rev. 190 (en `app/models/cmdb_software.py`):
 `sw_config.risk_settings`, `sw_findings.detected_by`, `exploit_attempts`,
 `last_exploit_at`, `risk_points` y `sw_instances.exposure_source`.
 """
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import synonym
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.avisos import Aviso
 
 
 def _id():
@@ -100,15 +104,26 @@ class ExploitEvent(Base):
 # de vulnerabilidades son `SavedFilter` (`saved_filters`) con `entity_type = "cmdb_software"`.
 
 
-class RiskAlertLog(Base):
-    """Aviso de riesgo ya mandado: no se repite el mismo (`kind` + `key`)."""
-    __tablename__ = "sw_risk_alert_log"
-    __table_args__ = (UniqueConstraint("organization_id", "kind", "alert_key", name="uq_sw_risk_alert_log"),)
+class RiskAlertLog(Aviso):
+    """Aviso de riesgo ya mandado: no se repite el mismo (`kind` + `key`).
 
-    id = _id()
-    organization_id = _org()
-    kind = Column(String(20), nullable=False)
-    alert_key = Column(String(200), nullable=False)
-    recipients = Column(Integer, nullable=False, default=0)
-    summary = Column(Text, nullable=True)
-    sent_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    D-28 resto (01-12-2026, migración 252): fila `canal = "aviso_riesgo_sw"` de la bandeja común
+    `notifications` (`app/models/avisos.py`). Antes, tabla propia `sw_risk_alert_log` (mismos ids).
+    La restricción única de siempre (empresa, tipo, clave) es `uq_notifications_clave_unica` sobre
+    `clave_unica` = `<kind>:<alert_key>`.
+    """
+    __mapper_args__ = {"polymorphic_identity": "aviso_riesgo_sw"}
+
+    kind = synonym("subtipo")
+    alert_key = synonym("clave_dedup")
+    recipients = synonym("contador")
+    summary = synonym("body")
+    sent_at = synonym("enviado_en")
+
+    def __init__(self, **kw):
+        kw.setdefault("recipients", 0)
+        kw.setdefault("sent_at", datetime.now(timezone.utc))
+        kw.setdefault("enviada", True)
+        if kw.get("kind") and kw.get("alert_key"):
+            kw.setdefault("clave_unica", f"{kw['kind']}:{kw['alert_key']}"[:255])
+        super().__init__(**kw)

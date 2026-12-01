@@ -23,6 +23,7 @@ from app.schemas.timesheets import (
 )
 from app.core import timeutil
 from app.services.textos_guardados import pintar_campo
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -76,7 +77,7 @@ def submit_timesheet(
     current_user: User = Depends(get_current_user),
 ):
     ts = submit_timesheet_flow(db, current_user.id, week_start)
-    return APIResponse.ok(data={"message": "Timesheet enviado para aprobación", "status": ts.status})
+    return APIResponse.ok(data={"message": texto("parte.enviado"), "status": ts.status})
 
 
 @router.get("/pending", response_model=APIListResponse[TimesheetOut], summary="Timesheets pendientes de revisión (managers)")
@@ -137,4 +138,4 @@ def send_back_timesheet(
 ):
     """Return a submitted timesheet to the employee so they can correct and re-submit it."""
     ts = send_back_timesheet_flow(db, timesheet_id, current_user, payload.notes)
-    return APIResponse.ok(data={"message": "Timesheet devuelto para corrección", "status": ts.status})
+    return APIResponse.ok(data={"message": texto("parte.devuelto"), "status": ts.status})

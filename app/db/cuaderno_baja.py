@@ -61,9 +61,11 @@ def politica_de(session, org) -> str:
 
 def aplicar_baja(session, usuario, ahora=None) -> dict:
     """Aplica la política a los cuadernos de `usuario`. Devuelve lo hecho. No confirma."""
-    from app.models.cuaderno import (Notebook, NotebookAttachment, NotebookItem, NotebookPage, NotebookSection,
-                                     NotebookShare, NotebookTag)
+    from sqlalchemy import select
+    from app.models.cuaderno import Notebook, NotebookItem, NotebookPage, NotebookSection, NotebookShare
+    from app.models.documents import Document, DocumentoEnlace
     from app.models.enterprise import AuditLog
+    from app.models.etiquetas import Etiqueta
     ahora = ahora or datetime.now(timezone.utc)
     org = usuario.organization_id
     uid = usuario.id
@@ -82,8 +84,11 @@ def aplicar_baja(session, usuario, ahora=None) -> dict:
             session.execute(update(Notebook).where(Notebook.id.in_(ids)).values(
                 owner_id=destino, transferred_from=uid, transferred_at=ahora, is_quick=False)
                 .execution_options(synchronize_session=False))
-            session.execute(update(NotebookAttachment).where(NotebookAttachment.owner_id == uid)
-                            .values(owner_id=destino).execution_options(synchronize_session=False))
+            # D-27 (migración 257): la dueña de cada adjunto es su enlace `user` (rol `dueno`) en el gestor.
+            session.execute(update(DocumentoEnlace).where(
+                DocumentoEnlace.entidad == "user", DocumentoEnlace.rol == "dueno", DocumentoEnlace.entidad_id == uid,
+                DocumentoEnlace.documento_id.in_(select(Document.id).where(Document.modulo == "cuaderno")))
+                .values(entidad_id=destino).execution_options(synchronize_session=False))
             informe["to"] = destino
         else:
             informe["policy"] = "keep_without_manager"
@@ -91,8 +96,8 @@ def aplicar_baja(session, usuario, ahora=None) -> dict:
         session.execute(update(Notebook).where(Notebook.id.in_(ids), Notebook.deleted_at.is_(None))
                         .values(deleted_at=ahora, deleted_by="offboarding")
                         .execution_options(synchronize_session=False))
-    # Sus etiquetas propias no sirven a nadie más.
-    session.execute(NotebookTag.__table__.delete().where(NotebookTag.owner_id == uid))
+    # Sus etiquetas propias (privadas, D-26) no sirven a nadie más.
+    session.execute(Etiqueta.__table__.delete().where(Etiqueta.ambito == "privada", Etiqueta.owner_id == uid))
     if ids or politica != "keep":
         session.add(AuditLog(user_id=None, user_name="System", action="NOTEBOOK_OFFBOARDING",
                              resource="notebook", resource_id=uid, resource_name="offboarding",

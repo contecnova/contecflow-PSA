@@ -81,7 +81,16 @@ def clasificar(db: Session, sub, datos: dict, actor) -> dict:
     if datos.get("internal_owner_id"):
         from app.services.externos.ciclo import exigir_responsable
         exigir_responsable(db, datos["internal_owner_id"])
-    for campo in ("training_enabled", "alm_vendor_id", "internal_owner_id", "legal_name", "website", "address",
+    # D-19 (migración 255): roles de la ficha única y datos de fabricante (antes un enlace
+    # `alm_vendor_id` a otro maestro).
+    from app.services.proveedores import terceros
+    if datos.get("roles") is not None:
+        antes["roles"] = terceros.roles_de(sub)
+        sub.roles = terceros.validar_roles(datos["roles"])
+    fabricante = terceros.limpiar(datos, terceros.CAMPOS_DE_FABRICANTE)
+    for campo, valor in fabricante.items():
+        setattr(sub, campo, valor)
+    for campo in ("training_enabled", "internal_owner_id", "legal_name", "website", "address",
                   "data_access", "data_categories", "systems_access"):
         if campo in datos:
             setattr(sub, campo, datos[campo])
@@ -174,6 +183,9 @@ def perfil(db: Session, sub) -> dict:
     s = rendimiento.cuadro(db, sub)
     d["scorecard"] = {"score": s["score"], "tone": s["tone"]}
     d["assign_to"] = asignar_a(sub)
+    # D-19: las tres evaluaciones del tercero (riesgo, certificación/NIS2, desempeño) en la misma ficha.
+    from app.services.proveedores.terceros import evaluaciones
+    d["evaluations"] = evaluaciones(db, sub)
     return d
 
 

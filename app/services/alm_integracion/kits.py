@@ -179,8 +179,9 @@ def proponer(db: Session, user: User, actor=None, *, forzar: bool = False) -> Op
 
 def _avisar(db: Session, p: ALMPropuestaDeKit, user: User) -> None:
     from app.services.notifications import notify_role, notify_user
-    titulo = f"Kit de alta para {user.full_name}"
-    cuerpo = "Revisa y confirma con un clic las licencias y el equipo que le corresponden."
+    from app.services.textos_de_salida import texto  # 30-11-2026: el respaldo, del catálogo
+    titulo = texto("aviso.alm_kit.titulo", persona=user.full_name)
+    cuerpo = texto("aviso.alm_kit.cuerpo")
     url = f"/alm/altas-y-bajas?tab=kits_propuestos&propuesta={p.id}"
     # 18-11-2026: cada destinatario lo lee en su idioma; el castellano, de respaldo.
     aviso = {"titulo": "aviso.alm_kit.titulo", "cuerpo": "aviso.alm_kit.cuerpo",

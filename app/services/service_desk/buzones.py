@@ -27,6 +27,7 @@ from app.services.integration_credentials_service import get_provider_config
 from app.services.service_desk import inbound_mail
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ def _token_graph(db: Session, org_id: Optional[str]) -> str:
 def _leer_graph(db: Session, org_id: Optional[str], cfg: dict, maximo: int) -> Iterator[Mensaje]:
     buzon = cfg.get("mailbox")
     if not buzon:
-        raise RuntimeError("Falta el buzón de Microsoft 365")
+        raise RuntimeError(texto("buzon.falta_m365"))
     cabeceras = {"Authorization": f"Bearer {_token_graph(db, org_id)}"}
     with httpx.Client(base_url=GRAPH, headers=cabeceras, timeout=outbound_http_timeout(db, default=30)) as cliente:
         r = cliente.get(f"/users/{buzon}/mailFolders/inbox/messages",
@@ -146,7 +147,7 @@ def leer_buzon(db: Session, org_id: Optional[str]) -> dict:
     maximo = _ss.get_runtime_int(db, "SD_MAIL_MAX_PER_RUN", org_id)
     if protocolo == "imap":
         if not (cfg.get("host") and cfg.get("user") and cfg.get("password")):
-            return {"error": "Faltan host, usuario o contraseña del IMAP"}
+            return {"error": texto("buzon.imap_incompleto")}
         mensajes = _leer_imap(cfg, maximo)
     elif protocolo == "graph":
         mensajes = _leer_graph(db, org_id, cfg, maximo)
@@ -217,7 +218,7 @@ def probar_buzon(db: Session, org_id: Optional[str]) -> dict:
         if protocolo == "graph":
             buzon = cfg.get("mailbox")
             if not buzon:
-                return {"ok": False, "protocol": "graph", "error": "Falta el buzón de Microsoft 365",
+                return {"ok": False, "protocol": "graph", "error": texto("buzon.falta_m365"),
                         "code": "buzon_falta_m365"}
             r = httpx.get(f"{GRAPH}/users/{buzon}/mailFolders/inbox", timeout=outbound_http_timeout(db, default=20),
                           headers={"Authorization": f"Bearer {_token_graph(db, org_id)}"})
@@ -225,7 +226,7 @@ def probar_buzon(db: Session, org_id: Optional[str]) -> dict:
             return {"ok": True, "protocol": "graph", "unread": r.json().get("unreadItemCount"),
                     "code": "buzon_prueba_ok"}
         # Incidencia 10 (23-11-2026): cada resultado lleva `code` (texto traducido en la interfaz).
-        return {"ok": False, "protocol": protocolo or None, "error": "Buzón sin configurar",
+        return {"ok": False, "protocol": protocolo or None, "error": texto("buzon.sin_configurar"),
                 "code": "buzon_sin_configurar"}
     except (imaplib.IMAP4.error, OSError, KeyError, httpx.HTTPError, RuntimeError) as exc:
         # Auditoria 2026-11-22 (4.3): sin `str(exc)`: con un host interno

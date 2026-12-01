@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.services.notification_service import ResultadoEnvio, ServidorSmtp, enviar_correo
 from app.services.settings_service import outbound_http_timeout
+from app.services.textos_de_salida import texto
 
 __all__ = ["ResultadoEnvio", "enviar"]
 
@@ -34,7 +35,7 @@ def enviar(
     servidor = ServidorSmtp.de_organizacion(db, org_id, timeout=outbound_http_timeout(db, default=20.0))
     remitente = servidor.remitente or servidor.user
     if not servidor.host or not remitente:
-        return ResultadoEnvio(False, error="SMTP sin configurar (host y remitente)")
+        return ResultadoEnvio(False, error=texto("correo.sin_smtp"))
     return enviar_correo(
         para, asunto, html, texto=texto, remitente=remitente, responder_a=responder_a,
         servidor=servidor, con_message_id=True,

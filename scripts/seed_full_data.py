@@ -75,8 +75,6 @@ from app.models.documents import (
     Document,
     DocumentVersion,
     DocumentPermission,
-    DocumentTag,
-    DocumentAccessLog,
     DocumentCategory,
     DocumentAccessLevel,
     ApprovalStatus,
@@ -2241,22 +2239,32 @@ def main():
                     created_doc_permissions += 1
 
                 # Tags
+                # D-26 (migración 244): etiquetas comunes libres (`app/services/etiquetas.py`).
+                from app.services import etiquetas as _etiquetas
                 for tg in ["seed", proj.code.lower(), random.choice(["qa", "delivery", "tech", "contract", "meeting"] )]:
-                    if db.query(DocumentTag).filter(DocumentTag.document_id == doc.id, DocumentTag.tag_name == tg).first():
+                    if tg in _etiquetas.nombres_libres_de(db, "documento", doc.id):
                         continue
-                    db.add(DocumentTag(id=uid(), document_id=doc.id, tag_name=tg))
+                    _etiquetas.poner_libre(db, "documento", doc.id, tg, organization_id=doc.organization_id,
+                                           usuario_id=doc.created_by)
                     created_doc_tags += 1
 
                 # Access logs
-                current_logs = db.query(DocumentAccessLog).filter(DocumentAccessLog.document_id == doc.id).count()
+                # D-15 (migración 242): los accesos son entradas de la auditoría común encadenada.
+                from app.models.enterprise import AuditLog as _AuditLog
+                current_logs = db.query(_AuditLog).filter(_AuditLog.resource == "documents",
+                                                          _AuditLog.resource_id == doc.id,
+                                                          _AuditLog.action.in_(("VIEW", "DOWNLOAD"))).count()
                 if current_logs < 4 and project_member_user_ids:
                     for _ in range(4 - current_logs):
-                        db.add(DocumentAccessLog(
+                        db.add(_AuditLog(
                             id=uid(),
-                            document_id=doc.id,
+                            organization_id=doc.organization_id,
                             user_id=random.choice(project_member_user_ids),
-                            action=random.choice(["view", "download"]),
-                            accessed_at=random_datetime(TWO_YEARS_AGO, TODAY),
+                            action=random.choice(["VIEW", "DOWNLOAD"]),
+                            resource="documents",
+                            resource_id=doc.id,
+                            resource_name=doc.title,
+                            created_at=random_datetime(TWO_YEARS_AGO, TODAY),
                             ip_address=f"10.0.{random.randint(0,254)}.{random.randint(1,254)}",
                         ))
                         created_doc_access_logs += 1

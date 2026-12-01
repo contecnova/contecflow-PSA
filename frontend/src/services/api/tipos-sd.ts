@@ -1014,6 +1014,9 @@ export type SdEjecucionDeFlujo = {
   blueprint_version: number
   target_entity_type: string | null
   target_entity_id: string | null
+  /** Sin ids a la vista (30-11-2026): número/código y título del destino; tipo del nodo actual. */
+  target_entity_label?: string | null
+  current_node_type?: string | null
   status: string
   current_node_id: string | null
   wake_at: string | null

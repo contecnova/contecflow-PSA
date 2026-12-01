@@ -36,6 +36,7 @@ from app.services.service_desk.voice_agent_service import (
 from app.core.config import settings
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter(prefix="/voice", tags=["Service Desk - Voice Agent IVR"])
 
@@ -214,6 +215,11 @@ async def _llamada_verificada(request: Request, db: Session):
     if veredicto == LLAMADA_ACEPTADA:
         # Auditoría 22-11-2026 (M8): la firma ya dice la empresa; desde aquí filtra.
         await run_db(publicar_empresa, db, org_id)
+        # D-17: la llamada queda anotada en el sitio común de webhooks entrantes (sin el formulario:
+        # lleva el número de quien llama; el rastro de la sesión de voz va en su propia ficha).
+        from app.services.webhooks_entrantes import anotar
+        await run_db(lambda: anotar(db, proveedor="voz", organization_id=org_id, evento=request.url.path.rsplit("/", 1)[-1],
+                                    ip=request.client.host if request.client else None))
         return form, org_id, None
     if veredicto == LLAMADA_NUMERO_DESCONOCIDO:
         return form, None, _twiml('<Reject reason="rejected" />')
@@ -308,7 +314,7 @@ async def twilio_gather_webhook(
     if digit and elegida:
         message = f"Ha seleccionado: {elegida}. Le transferimos ahora."
     else:
-        message = "Opción no válida. Le transferimos con un agente."
+        message = texto("voz.opcion_no_valida")
 
     return _twiml(f"""
   <Say language="{escape(str(opcion["language"]))}">{escape(message)}</Say>

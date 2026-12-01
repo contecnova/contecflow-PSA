@@ -331,7 +331,7 @@ def aplicar_inventario(db: Session, org, ci_id: str, inventario: dict, origen: s
                 inst.status = "stopped"
                 resumen["stopped"] += 1
                 cat._changelog_ci(db, ci_id, usuario, "updated", "software", inst.name, None,
-                                  f"Software no informado por el agente: {inst.name or inst.product_id}")
+                                  "historial.sw_no_informado", software=inst.name or inst.product_id)
     db.flush()
     audit_log(db, usuario, "IMPORT", "sw_inventory", ci_id, origen, metadata=resumen)
     return resumen
@@ -370,7 +370,7 @@ def importar_desde_alm(db: Session, org, usuario=None) -> dict:
         prod, nuevo = cat.buscar_o_crear_producto(db, org, nombre, categoria="application", origen="purchased",
                                                   fabricante=fabricante, usuario=usuario)
         if nuevo:
-            prod.alm_vendor_id = lic.vendor_id
+            prod.vendor_id = lic.vendor_id
             resumen["products_created"] += 1
         if not cat._q(db, SoftwareProductLicense, org).filter(SoftwareProductLicense.product_id == prod.id,
                                                               SoftwareProductLicense.license_id == lic.id).first():

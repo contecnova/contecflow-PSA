@@ -52,13 +52,13 @@ COLUMNAS_NUEVAS = {
     "aud_auditorias": (
         lambda: sa.Column("ejecutor_externo", sa.String(15), nullable=True),
         lambda: sa.Column("externo_objeto_id", sa.String(36), nullable=True),
-        lambda: sa.Column("bloqueada_por_externo", sa.String(80), nullable=True),
+        lambda: sa.Column("bloqueada_por_externo", sa.String(120), nullable=True),
     ),
     "aud_respuestas": (
-        lambda: sa.Column("respondida_por_externo", sa.String(80), nullable=True),
+        lambda: sa.Column("respondida_por_externo", sa.String(120), nullable=True),
     ),
     "aud_evidencias": (
-        lambda: sa.Column("subida_por_externo", sa.String(80), nullable=True),
+        lambda: sa.Column("subida_por_externo", sa.String(120), nullable=True),
     ),
     "aud_configuracion": (
         lambda: sa.Column("externos_codigo", sa.Boolean(), nullable=False, server_default=sa.false()),

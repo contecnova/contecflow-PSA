@@ -130,8 +130,9 @@ def _festivo(db, e, pais: Optional[str]) -> bool:
 
 def documentos(db, e) -> list[Optional[str]]:
     """El tipo de cada justificante (None si no lo tiene; el antiguo `receipt_url` cuenta como uno sin tipo)."""
-    from app.models.expenses import ExpenseAttachment
-    tipos = [t for (t,) in db.query(ExpenseAttachment.document_type).filter(ExpenseAttachment.expense_id == e.id).all()]
+    # D-27 (migración 257): cada justificante es un documento del gestor del módulo `gastos`; su tipo, un metadato.
+    from app.services.gastos_avanzados import justificantes
+    tipos = [j.document_type for j in justificantes(db, e.id)]
     return tipos + ([None] if e.receipt_url else [])
 
 

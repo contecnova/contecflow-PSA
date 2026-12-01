@@ -42,7 +42,6 @@ from app.services.client_portal_service.serializacion import (  # noqa: F401
     _CR_STATUS_COLORS,
     _resolve_fr_cr_status,
     fr_out,
-    _UAT_STATUS_LABELS,
     _UAT_STATUS_COLORS,
     _uat_stats,
     _uat_test_cases_out,

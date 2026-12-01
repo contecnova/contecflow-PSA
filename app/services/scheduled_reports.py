@@ -464,7 +464,7 @@ def execute_report_now(report_id: str, db) -> dict:
     """Execute a single report immediately (called from the /run endpoint)."""
     report = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
     if not report:
-        return {"ok": False, "error": "Informe no encontrado"}
+        return {"ok": False, "error": texto("ok.informe_no_encontrado")}
     if getattr(report, "report_type", None) == TIPO_INFORME:
         # Programa del generador único: lo envía su despacho (exportación de datos y canales).
         from app.services import bi_report_delivery_service as entregas

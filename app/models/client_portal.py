@@ -343,33 +343,9 @@ class ClientSurvey(Base):
 
 # ── Client Document Library ───────────────────────────────────────────────────
 
-class ClientDocument(Base):
-    """Documents shared with the client (deliverables, contracts, meeting notes)."""
-    __tablename__ = "client_documents"
+# `ClientDocument` (`client_documents`) se retiró el 01-12-2026 (D-27, migración 257): cada documento compartido con el
+# cliente (entregables, contratos, actas) es un documento del gestor propiedad del módulo `portal_cliente` (mismo id),
+# enlazado con su proyecto; el enlace al fichero, la publicación y la evidencia de firma (IP, PDF firmado y su huella)
+# son metadatos. Vista y servicio: `DocumentoDelPortal` en `app/services/client_portal_service/documentos.py`.
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    title = Column(String(255), nullable=False)
-    description = Column(Text, nullable=True)
-    category = Column(String(50), default="general")  # contract | deliverable | meeting_notes | report | other
-    file_url = Column(String(500), nullable=True)
-    file_name = Column(String(255), nullable=True)
-    file_size_kb = Column(Integer, nullable=True)
-
-    is_visible_to_client = Column(Boolean, default=True)
-    requires_signature   = Column(Boolean, default=False)
-    signed_by_client     = Column(Boolean, default=False)
-    signed_at            = Column(DateTime(timezone=True), nullable=True)
-    signed_by_name       = Column(String(255), nullable=True)   # nombre del firmante
-    signed_by_job_title  = Column(String(255), nullable=True)   # cargo del firmante
-    signature_ip         = Column(String(64),  nullable=True)   # IP como evidencia
-    signed_pdf_path      = Column(String(500), nullable=True)   # ruta al PDF firmado
-    signed_pdf_sha256    = Column(String(64), nullable=True)    # huella del PDF firmado (migración 196, A17)
-
-    uploaded_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    project = relationship("Project")
-    uploader = relationship("User", foreign_keys=[uploaded_by])

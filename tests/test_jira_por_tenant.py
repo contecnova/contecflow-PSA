@@ -53,11 +53,13 @@ def escenario(db):
             organization_id=org, name=f"Jira de {org}",
             jira_base_url="https://x.atlassian.net",
             jira_email=f"cuenta-{org}@example.com",
-            jira_api_token_enc=f"token-secreto-de-{org}",
             jira_project_key="TEST", is_active=True,
         )
         db.add(cfg)
         db.flush()
+        # D-16 resto (migración 253): el token vive en el almacén común de credenciales.
+        from app.services.jira_service import guardar_token
+        guardar_token(db, cfg, f"token-secreto-de-{org}")
         # `number`, `ticket_type`, `title` y `description` son NOT NULL.
         t = Ticket(
             organization_id=org, number=f"T-{org}", ticket_type="incident",
@@ -181,8 +183,11 @@ def test_el_parche_serializa_los_mapas_y_cifra_el_token(db, escenario):
         "priority_map": {"high": "High"},
         "name": "Renombrada",
     })
-    # Auditoria 2026-11: el token se cifra (antes quedaba en claro).
-    assert mia.jira_api_token_enc != "token-nuevo"
+    # Auditoria 2026-11: el token se cifra (antes quedaba en claro). D-16: en el almacén común.
+    from app.models.settings import IntegrationCredential
+    cred = db.query(IntegrationCredential).filter(IntegrationCredential.provider == "conexion.jira",
+                                                  IntegrationCredential.conexion_id == mia.id).one()
+    assert "token-nuevo" not in (cred.value_encrypted or "")
     assert svc.jira_token_en_claro(mia) == "token-nuevo"
     assert json.loads(mia.status_map_json) == {"open": "To Do"}
     assert json.loads(mia.priority_map_json) == {"high": "High"}

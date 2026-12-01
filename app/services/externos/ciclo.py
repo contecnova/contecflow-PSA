@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
+from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger(__name__)
 
@@ -207,14 +208,15 @@ def caducar_accesos(db: Session, org_id: Optional[str] = None, hoy: Optional[dat
             audit_log(db, None, "UPDATE", "subcontractor_workers", w.id, f"{w.name}: acceso caducado")
             if w.internal_owner_id:
                 notify_user(db, w.internal_owner_id, "system",
-                            f"Acceso de {w.name} caducado", f"Fin de acceso: {w.access_until}.",
+                            texto_para(db, "externos.acceso_caducado", user_id=uid, nombre=w.name),
+                            texto_para(db, "externos.fin_de_acceso", user_id=uid, fecha=w.access_until),
                             resource="subcontractor_workers", resource_id=w.id, action_url="/subcontractors")
             caducados += 1
         elif w.access_until <= hoy + timedelta(days=dias) and w.access_expiry_notified_at is None:
             for uid in {w.user_id, w.internal_owner_id} - {None}:
                 notify_user(db, uid, "system",
-                            f"El acceso de {w.name} caduca el {w.access_until}",
-                            "Si el contrato se amplia, el responsable interno debe ampliar el fin de acceso.",
+                            texto_para(db, "externos.acceso_caduca", user_id=uid, nombre=w.name, fecha=w.access_until),
+                            texto_para(db, "externos.ampliar", user_id=uid),
                             resource="subcontractor_workers", resource_id=w.id, action_url="/subcontractors")
             w.access_expiry_notified_at = hoy
             avisados += 1

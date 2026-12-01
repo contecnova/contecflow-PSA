@@ -602,4 +602,24 @@ def procesar_pendientes(db: Session, limite: Optional[int] = None) -> dict:
                 fila.last_error = str(exc)[:500]
                 db.commit()
             fallados.append(ev_id)
-    return {"procesados": hechos, "fallidos": len(fallados)}
+    purgados = purgar_procesados(db)
+    return {"procesados": hechos, "fallidos": len(fallados), "purgados": purgados}
+
+
+def purgar_procesados(db: Session) -> int:
+    """Borra de la bandeja los eventos ya entregados hace mas de `SD_EVENT_KEEP_DAYS` dias.
+
+    D-15 (30-11-2026, migracion 242): la bandeja es operativa; lo auditable de cada evento ya esta
+    en la auditoria comun encadenada desde que se registro (y lo anterior a la 242 se copio alli).
+    Los no entregados (pendientes o agotados con su error a la vista) no se tocan.
+    """
+    from datetime import timedelta
+    dias = _ss.get_runtime_int(db, "SD_EVENT_KEEP_DAYS")
+    if not dias or dias <= 0:
+        return 0
+    limite = datetime.now(timezone.utc) - timedelta(days=dias)
+    n = (db.query(TicketEvent)
+         .filter(TicketEvent.processed_at.isnot(None), TicketEvent.processed_at < limite)
+         .delete(synchronize_session=False))
+    db.commit()
+    return n or 0

@@ -14,13 +14,16 @@ from app.models.user import User
 from app.services.numbering import next_numbered_code
 import logging
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
-STAGE_LABELS = {
-    "lead": "Lead", "qualification": "Cualificación", "proposal": "Propuesta",
-    "negotiation": "Negociación", "won": "Ganada", "lost": "Perdida", "cancelled": "Cancelada"
-}
+# 01-12-2026 (cierre del 12d): era un diccionario en castellano fijo; el rótulo sale del catálogo
+# (`etiqueta.oportunidad_etapa.*`) en el idioma de la petición al leerlo.
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+STAGE_LABELS = Rotulos("etiqueta.oportunidad_etapa",
+                       ("lead", "qualification", "proposal", "negotiation", "won", "lost", "cancelled"))
 STAGE_PROB = {
     "lead": 10, "qualification": 25, "proposal": 50,
     "negotiation": 75, "won": 100, "lost": 0, "cancelled": 0,
@@ -164,7 +167,7 @@ def delete_opportunity(db: Session, current_user: User, opp_id: str) -> dict:
         raise error(400, "oportunidad_vinculada", detail="No se puede eliminar: la oportunidad esta vinculada a un proyecto")
     opp.is_active = False
     db.commit()
-    return {"ok": True, "message": "Oportunidad eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.oportunidad_eliminada")}
 
 
 def list_activities(db: Session, opp_id: str, current_user: Optional[User] = None):
@@ -202,7 +205,9 @@ def add_activity(
 def convert_opportunity_to_project(db: Session, current_user: User, opp_id: str) -> dict:
     opp = oportunidad_propia(db, current_user, opp_id)
     if opp.project_id:
-        raise error(400, "oportunidad_ya_vinculada", proyecto=opp.project_id)
+        from app.services.etiquetas_legibles import etiqueta_proyecto
+        raise error(400, "oportunidad_ya_vinculada",
+                    proyecto=etiqueta_proyecto(db, getattr(opp, "organization_id", None), opp.project_id) or "—")
     # Revisión 2026-11: convertir marca la oportunidad como ganada; una perdida
     # o cancelada no se resucita así.
     if str(getattr(opp.stage, "value", opp.stage)) in ("lost", "cancelled"):
@@ -283,7 +288,7 @@ def convert_opportunity_to_project(db: Session, current_user: User, opp_id: str)
         "project_code":    project.code,
         "project_name":    project.name,
         "rev_contract_id": rev_contract_id,
-        "message":         f"Proyecto {code} creado correctamente",
+        "message":         texto("ok.proyecto_creado", codigo=code),
     }
 
 
@@ -411,6 +416,10 @@ def serialize_opportunity(opp) -> dict:
         "owner_id": opp.owner_id,
         "owner_name": opp.owner.full_name if opp.owner else None,
         "project_id": opp.project_id,
+        # Sin ids a la vista (30-11-2026): el proyecto vinculado por «código · nombre».
+        "project_label": " · ".join(x for x in (getattr(opp.project, "code", None),
+                                                getattr(opp.project, "name", None)) if x) or None
+        if opp.project_id and opp.project is not None else None,
         "notes": opp.notes, "lost_reason": opp.lost_reason,
         "description": opp.description,
         "proposal_status": proposal_status,

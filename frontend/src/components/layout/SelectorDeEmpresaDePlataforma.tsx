@@ -95,7 +95,7 @@ export default function SelectorDeEmpresaDePlataforma() {
 
   abrirEleccionRef.current = abrirEleccion
 
-  const nombreDeEmpresa = acceso ? (acceso.organization_name ?? acceso.organization_slug ?? acceso.organization_id) : ''
+  const nombreDeEmpresa = acceso ? (acceso.organization_name ?? acceso.organization_slug ?? '') : ''
   const textoViendo = acceso
     ? t('empresa_elegida.viendo', { empresa: nombreDeEmpresa, hora: hora(acceso.expira), motivo: acceso.motivo })
     : ''

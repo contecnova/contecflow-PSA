@@ -139,7 +139,7 @@ export default function GitPage(): JSX.Element {
                 { key: 'status', label: t('git_integration.col_status'), render: (_v, pr) => <PRStatusPill status={pr.status} /> },
                 { key: 'task_id', label: t('git_integration.col_task'), render: (_v, pr) => (pr.task_id ? (
                   <Link to={`/tasks?id=${pr.task_id}`} className="gitp-link-3">
-                    #{pr.task_id}
+                    {pr.task_code || t('legible.tarea_no_disponible')}
                   </Link>
                 ) : <span className="gitp-label-5">{t('git_integration.dash')}</span>) },
                 { key: 'merged_at', label: t('git_integration.col_date'), render: (_v, pr) => <span className="u-text2-xs">{fmtDateTime(pr.merged_at || pr.created_at)}</span> },
@@ -168,7 +168,7 @@ export default function GitPage(): JSX.Element {
                 { key: 'status', label: t('git_integration.col_status'), render: (_v, d) => <DeployPill status={d.status} /> },
                 { key: 'task_id', label: t('git_integration.col_task'), render: (_v, d) => (d.task_id ? (
                   <Link to={`/tasks?id=${d.task_id}`} className="gitp-link-3">
-                    #{d.task_id}
+                    {d.task_code || t('legible.tarea_no_disponible')}
                   </Link>
                 ) : <span className="gitp-label-5">{t('git_integration.dash')}</span>) },
                 { key: 'deployed_at', label: t('git_integration.col_deployed'), render: (_v, d) => <span className="u-text2-xs">{fmtDateTime(d.deployed_at || d.created_at)}</span> },

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import (
-    AgentGroupMember, Ticket, TicketComment, TicketHistory,
+    AgentGroupMember, Ticket, TicketComment,
 )
 from app.models.user import User
 from app.services.service_desk.scoping import (
@@ -19,6 +19,7 @@ from app.services.service_desk.dynamic_ticket_fields_service import (
 )
 import logging
 from app.core.codigos_de_error import error as error_con_codigo
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -235,7 +236,6 @@ def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticke
         joinedload(Ticket.service_item),
         joinedload(Ticket.comments).joinedload(TicketComment.author_user),
         joinedload(Ticket.comments).joinedload(TicketComment.author_client),
-        joinedload(Ticket.history).joinedload(TicketHistory.changed_by),
         joinedload(Ticket.time_logs),
     )
 
@@ -361,7 +361,7 @@ def explicacion_de_decision_de_ia(
         .first()
     )
     if not ticket:
-        return {"ok": False, "error": "Ticket no encontrado"}
+        return {"ok": False, "error": texto("ok.ticket_no_encontrado")}
 
     candidatos = []
     if ticket.assigned_group_id:

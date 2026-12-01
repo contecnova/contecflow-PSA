@@ -3,7 +3,7 @@
 Se cambia en Configuración › Personas › Mi cuaderno (capacidad `cuaderno.config`):
 
 - `tags`: etiquetas por defecto (clave, nombre, color, icono). Cada persona
-  puede crear además las suyas (`notebook_tags`).
+  puede crear además las suyas (etiquetas comunes privadas, `app/services/etiquetas.py`; D-26).
 - `offboarding`: qué pasa con los cuadernos de quien se da de baja
   (`transfer` a su responsable, `trash` a la papelera, `keep`); lo aplica
   `app/db/cuaderno_baja.py`.

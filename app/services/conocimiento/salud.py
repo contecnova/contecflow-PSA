@@ -37,9 +37,19 @@ def estado(db, org: str) -> dict:
         "texto_por_idioma": vectores_pg.hay_texto_por_idioma(db),
         "transcripciones": _transcripciones(db, org),
         "vectores": {"proveedor": vectores.proveedor_configurado(db, org), "firma": vectores.firma(db, org)},
-        "fallidos": [{"fuente": e.fuente, "fuente_id": e.fuente_id, "intentos": e.intentos, "error": e.error}
+        "fallidos": [{"fuente": e.fuente, "fuente_id": e.fuente_id, "titulo": _titulo(db, org, e.fuente, e.fuente_id),
+                      "intentos": e.intentos, "error": e.error}
                      for e in fallidos],
     }
+
+
+def _titulo(db, org: str, fuente: str, fuente_id: str):
+    """Sin ids a la vista (30-11-2026): el título de la fuente que falló; None si ya no se puede leer."""
+    try:
+        origen = fuentes.de(fuente).cargar(db, org, fuente_id)
+        return getattr(origen, "titulo", None) or None
+    except Exception:  # noqa: BLE001 - el título nunca rompe el estado
+        return None
 
 
 def _transcripciones(db, org: str) -> dict:

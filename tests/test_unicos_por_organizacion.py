@@ -39,7 +39,8 @@ GLOBALES_A_PROPOSITO = {
     ("public_forms", ("token",)): "el token es la URL pública del formulario",
     ("user_sessions", ("refresh_token_jti",)): _IDENTIDAD,
     ("webauthn_credentials", ("credential_id",)): _IDENTIDAD,
-    ("webhook_triggers", ("slug",)): "el slug es la URL pública del webhook entrante y se resuelve sin sesión",
+    # D-17 (migración 251): los disparadores están en el registro común de webhooks entrantes.
+    ("webhooks_entrantes", ("slug",)): "el slug es la URL pública del webhook entrante y se resuelve sin sesión",
     ("esign_envelopes", ("provider_envelope_id",)): "id que asigna el proveedor de firma, único en su sistema",
     ("collaboration_push_subscriptions", ("endpoint",)): "endpoint del navegador, único por dispositivo",
     # M-MOD2 (migración 200): `name` deja de ser único; `slug` es único por empresa y

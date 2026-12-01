@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.service_desk import TicketTemplate
 import logging
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -77,11 +78,11 @@ def create_ticket_template_record(db, payload: dict) -> TicketTemplate:
 
 
 def update_ticket_template_record(db: Session, template_id: str, payload: dict) -> TicketTemplate:
-    template = get_ticket_template_or_404(db, template_id, detail="Plantilla no encontrada")
+    template = get_ticket_template_or_404(db, template_id, detail=texto("ok.plantilla_no_encontrada"))
     apply_ticket_template_update(template, payload)
     return template
 
 
 def delete_ticket_template(db: Session, template_id: str) -> None:
-    t = get_ticket_template_or_404(db, template_id, detail="Plantilla no encontrada")
+    t = get_ticket_template_or_404(db, template_id, detail=texto("ok.plantilla_no_encontrada"))
     t.is_active = False

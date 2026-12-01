@@ -31,6 +31,8 @@ interface PollOption { label: string; votes?: number }
 /** `metadata_json` de un mensaje de bot: la tarjeta que pinta y sus datos. */
 export interface BotMeta {
   card?: string; task_id?: string; ticket?: { number?: string | number | null; id?: string; assignee?: string }
+  // Sin ids a la vista (30-11-2026): etiquetas legibles que el servidor añade junto a los ids.
+  task_code?: string | null; task_title?: string | null; project_label?: string | null
   hours?: number; project_id?: string; title?: string; text?: string; room?: string; actions?: unknown[]
   source?: string; question?: string; options?: PollOption[]
   // Acta del asistente de reuniones (card `meeting_minutes`, 19-11-2026)

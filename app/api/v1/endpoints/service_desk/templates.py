@@ -22,6 +22,7 @@ from app.services.service_desk.canned_response_service import (
 )
 from app.services.service_desk.customer_context_service import get_customer_context_payload
 from app.services.service_desk.inbound_email_service import process_inbound_email
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -51,7 +52,7 @@ def delete_ticket_template(template_id: str, db: Session = Depends(get_db), _: U
     enforce_abac(db, _, "ticket_template", template_id, action="delete")
     delete_ticket_template_svc(db, template_id)
     _commit_or_rollback(db)
-    return APIResponse.ok(data={"ok": True, "message": "Plantilla eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.plantilla_eliminada")})
 
 
 @router.get("/agent/customer-context/{requester_id}", summary="Contexto 360 del solicitante")
@@ -83,7 +84,7 @@ def delete_canned_response(canned_id: str, db: Session = Depends(get_db), cu: Us
     enforce_abac(db, cu, "canned_response", canned_id, action="delete")
     delete_canned_response_svc(db, canned_id)
     _commit_or_rollback(db)
-    return APIResponse.ok(data={"ok": True, "message": "Respuesta rápida eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("sd.respuesta_rapida_eliminada")})
 
 
 @router.post("/inbound-email", summary="Email-to-ticket — webhook de email entrante", include_in_schema=True, status_code=201)

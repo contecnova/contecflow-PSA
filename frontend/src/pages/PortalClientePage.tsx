@@ -72,6 +72,7 @@ import {
 } from './portal-client/PortalAdvancedSections'
 import { PortalSupportDesk } from './portal-client/PortalSupportDesk'
 import { PortalSurveys } from './portal-client/PortalSurveys'
+import { PortalAutoevaluaciones } from './portal-client/PortalAutoevaluaciones'
 import { PortalNotificaciones } from './portal-client/PortalNotificaciones'
 import { CLAVE_AVISOS_DEL_PORTAL } from './portal-client/CampanaDelPortal'
 import usePortalEnVivo from './portal-client/usePortalEnVivo'
@@ -107,8 +108,11 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
   const { client } = (useClientAuth() ?? { client: null }) as ClientAuthValue
   // Un enlace con `?ticket=` viene de un correo del Service Desk: se abre en
   // Soporte, que es donde vive el ticket.
-  const [section, setSection] = useState(
-    () => new URLSearchParams(window.location.search).has('ticket') ? 'support' : 'dashboard')
+  // Auditorías F5: `?seccion=autoevaluaciones` viene del correo de una autoevaluación asignada.
+  const [section, setSection] = useState(() => {
+    const q = new URLSearchParams(window.location.search)
+    return q.has('ticket') ? 'support' : q.get('seccion') === 'autoevaluaciones' ? 'autoevaluaciones' : 'dashboard'
+  })
   // F5 (gestor documental): documento que abre una cita de «Preguntar a la documentación» (Wiki → Documentos).
   const [docCitado, setDocCitado] = useState<string | null>(null)
   useEffect(() => { if (section !== 'documents') setDocCitado(null) }, [section])
@@ -204,6 +208,7 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'wiki'       && <PortalWiki onAbrirDocumento={id => { setDocCitado(id); setSection('documents') }} />}
       {section === 'invoices'   && <PortalInvoices />}
       {section === 'surveys'    && <PortalSurveys />}
+      {section === 'autoevaluaciones' && <PortalAutoevaluaciones />}
       {section === 'notifications' && <PortalNotificaciones onSection={setSection} enVivo={avisosEnVivo} />}
       {section === 'profile'    && <PortalMyProfile changeLang={changeLang} />}
       {/* I26: widget flotante de IA, visible desde cualquier sección del portal */}

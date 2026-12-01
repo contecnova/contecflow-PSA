@@ -15,6 +15,7 @@
  */
 import type { ProjectListItem } from './projects'
 import type { UserPublic } from './users'
+import type { Definicion } from '../../lib/formularios/evaluar'
 
 // ── Documentos ─────────────────────────────────────────────────────────────
 
@@ -177,6 +178,9 @@ export type FormularioPublico = {
   created_at: string | null
   /** Ruta relativa (`/intake/{token}`). */
   public_url: string
+  /** F7 (docs/AUDITORIAS.md §16): campos adicionales en el motor de formularios común. */
+  formulario?: Definicion
+  fields?: Record<string, unknown>[]
 }
 
 /** GET /forms/{id}/submissions (endpoints/public_forms.py list_submissions). */
@@ -189,6 +193,8 @@ export type EnvioDeFormulario = {
   priority: string | null
   category: string | null
   created_entity_id: string | null
+  /** Número/código y título de lo creado (30-11-2026, sin ids a la vista). */
+  created_entity_label?: string | null
   created_entity_type: string | null
   submitted_at: string | null
 }
@@ -404,7 +410,7 @@ export type InstanciaBpmn = {
   suspended_at?: string | null
   incidents?: number
   started_by_name?: string | null
-  children?: { id: string; status: string }[]
+  children?: { id: string; status: string; process_name?: string | null; business_key?: string | null }[]
 }
 
 // ── Alertas operativas ─────────────────────────────────────────────────────

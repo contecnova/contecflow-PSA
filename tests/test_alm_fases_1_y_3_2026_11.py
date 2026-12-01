@@ -68,8 +68,8 @@ def _sin_actas(monkeypatch):
 
 def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypatch):
     from app.core.errores import ErrorDeDominio
-    from app.models.alm import ALMEvento
     from app.services import alm_asignaciones as asig
+    from app.services.alm_historial import eventos as eventos_alm
     admin, dev = _u(db), _u(db, "dev_test")
     lic = _licencia(db, total_seats=1)
     a = asig.asignar(db, actor=admin, license_id=lic.id, holder_type="user", holder_id=dev.id, reason="Alta en el equipo")
@@ -90,7 +90,8 @@ def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypat
     asig.liberar(db, a.id, actor=admin, tipo="revoked", motivo="Cambio de puesto")
     assert a.status == "ended" and a.end_kind == "revoked" and a.ended_on == dt.date.today()
     assert asig.asientos_usados(db, lic) == 0
-    eventos = [e.event for e in db.query(ALMEvento).filter(ALMEvento.assignment_id == a.id)]
+    # Migracion 256: los pasos viven en la auditoria comun encadenada (`alm.event`).
+    eventos = [e.event for e in eventos_alm(db, assignment_id=a.id)]
     assert {"assigned", "revoked"} <= set(eventos)
     # quién tuvo qué: el historial por titular lo encuentra
     pagina = asig.historial(db, holder_type="user", holder_id=dev.id)
@@ -98,13 +99,16 @@ def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypat
 
 
 def test_el_historial_es_inmutable(db):
-    from app.models.alm import ALMEvento
-    ev = ALMEvento(resource_type="license", event="assigned", organization_id="1")
-    db.add(ev)
-    db.flush()
-    ev.reason = "cambio"
-    with pytest.raises(ValueError):
-        db.flush()
+    # Migracion 256: el paso es una entrada encadenada de `audit_logs` (seq y huella). Los
+    # triggers de solo añadir de la base la protegen (los prueba test_seguridad_de_cuentas_2026_11_23;
+    # la suite no los instala en su base compartida).
+    from app.models.enterprise import AuditLog
+    from app.services.alm_historial import RECURSO_EVENTO, anotar_evento
+    ev = anotar_evento(db, organization_id="1", evento="assigned", resource_type="license")
+    db.commit()
+    fila = db.get(AuditLog, ev.id)
+    assert fila.resource == RECURSO_EVENTO and fila.action == "assigned"
+    assert fila.seq is not None and fila.entry_hash
     db.rollback()
 
 

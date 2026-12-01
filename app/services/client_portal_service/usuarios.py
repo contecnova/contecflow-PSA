@@ -44,7 +44,7 @@ NO_SON_HISTORIAL = frozenset({
     "collaboration_presence_states",   # «en línea»
     "collaboration_push_subscriptions",
     "collaboration_reads",             # qué ha leído
-    "collaboration_notifications",     # avisos recibidos
+    "notifications",                   # avisos recibidos (bandeja común; D-28, migración 252)
     "collaboration_conversation_members",
     "collaboration_mentions",          # le mencionaron (lo hizo otro)
 })

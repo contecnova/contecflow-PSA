@@ -46,6 +46,7 @@ const ETIQUETA_DE_TIPO: Record<string, string> = {
   ticket_resolved: 'portal_avisos.tipo_actualizacion',
   approval_requested: 'portal_avisos.tipo_actualizacion',
   mensaje_del_equipo: 'portal_avisos.tipo_mensaje',
+  autoevaluacion: 'portal_avisos.tipo_autoevaluacion',  // Auditorías F5
 }
 
 /** Icono: el tipo del aviso o, en una conversación, el de mensaje. */

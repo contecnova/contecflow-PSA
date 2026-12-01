@@ -27,6 +27,7 @@ from app.models.analitica import AnaliticaMetrica
 from app.services.analitica.ajustes import cargar, texto, volcar
 from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS, definicion_de_fila
 from app.services.analitica.metricas.version import campos_versionados, version_de
+from app.services.textos_de_salida import texto
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{1,79}$")
 _VERSIONADOS = ("tipo", "expresion", "entidad_base", "dimensiones", "filtros_defecto", "grano", "handler")
@@ -68,8 +69,25 @@ def listar(db: Session, org: str, caps: set, idioma: str = "es", estado: Optiona
     if categoria:
         q = q.filter(AnaliticaMetrica.categoria == categoria)
     # F5: las que exigen una capacidad extra (salarial o personal) solo las ve quien la tiene.
-    return [serializar(m, idioma) for m in q.order_by(AnaliticaMetrica.categoria, AnaliticaMetrica.clave)
-            if not m.capacidad_requerida or m.capacidad_requerida in caps]
+    filas = [m for m in q.order_by(AnaliticaMetrica.categoria, AnaliticaMetrica.clave)
+             if not m.capacidad_requerida or m.capacidad_requerida in caps]
+    return con_etiquetas_de_dimension(db, org, idioma, [serializar(m, idioma) for m in filas])
+
+
+def con_etiquetas_de_dimension(db: Session, org: str, idioma: str, metricas: list[dict]) -> list[dict]:
+    """§18.7: cada dimensión con su etiqueta de negocio (`dimensiones_etiquetas`), para que ninguna pantalla
+    enseñe `usuario_id` ni `proyectos.nombre`. Misma capa que la salida (`salida/legible`). Nunca lanza."""
+    from app.services.analitica.salida import legible
+    try:
+        from app.services.analitica.catalogo.repositorio import esquema_de
+        cat = legible.catalogo(db, org, idioma, esquema_de(db, org))
+    except Exception:  # noqa: BLE001  sin catálogo: nombres humanizados
+        cat = legible.Catalogo(idioma=idioma)
+    for m in metricas:
+        base = m.get("entidad_base")
+        m["dimensiones_etiquetas"] = {
+            d: legible.etiqueta_de_columna(cat, str(d).replace(".", "_"), base) for d in m.get("dimensiones") or []}
+    return metricas
 
 
 def cargar_metrica(db: Session, org: str, clave: str) -> AnaliticaMetrica:
@@ -197,7 +215,7 @@ def ensayar(db: Session, usuario, org: str, clave: str, caps: set) -> dict:
     if m.tipo == "calculada":
         from app.services.analitica.metricas.calculadas import existe
         if not existe(m.handler):
-            raise _error(422, "analitica_metrica_no_valida", motivo=f"el cálculo '{m.handler}' no está registrado")
+            raise _error(422, "analitica_metrica_no_valida", motivo=texto("metrica.calculo_no_registrado", calculo=m.handler))
         sql = None
     else:
         esquema = esquema_de(db, org)

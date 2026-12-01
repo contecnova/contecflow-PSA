@@ -324,11 +324,15 @@ def drilldown(budget_id: str, mes: str = Query(..., pattern=r"^\d{4}-\d{2}$"), t
     return APIListResponse.ok(items=items, total=len(items))
 
 
+from app.services.etiquetas_legibles import nombre_de_fichero as _nombre_de_fichero  # noqa: E402  sin ids a la vista (30-11-2026)
+
+
 @router.get("/budgets/{budget_id}/export.csv", summary="Seguimiento por mes y tipo en CSV")
 def export_csv(budget_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
     b = _budgets._cargar(db, budget_id)
     return Response(_seguir.exportar_csv(db, b), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="presupuesto-{b.id[:8]}.csv"'})
+                    headers={"Content-Disposition": 'attachment; filename="'
+                             + _nombre_de_fichero("presupuesto", b.year, b.name, extension="csv") + '"'})
 
 
 @router.post("/budgets/{budget_id}/commitments", summary="Dar de alta un pedido (comprometido) contra el presupuesto")

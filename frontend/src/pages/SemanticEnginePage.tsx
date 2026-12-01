@@ -139,7 +139,7 @@ function TestPanel() {
                 <div>
                   <div className="sem-muted-sm">{traducir('semanticengine.asignacion_sugerida')}</div>
                   <div className={`sem-who${result.needs_review ? ' sem-who--review' : ''}`}>
-                    {result.suggested_user_name || result.suggested_user_id || traducir('semanticengine.sin_candidato')}
+                    {result.suggested_user_name || (result.suggested_user_id ? traducir('legible.persona_no_disponible') : traducir('semanticengine.sin_candidato'))}
                   </div>
                 </div>
                 <div className="sem-right">

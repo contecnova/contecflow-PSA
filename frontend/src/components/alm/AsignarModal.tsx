@@ -6,6 +6,9 @@
  * del coste y, para un equipo que pasa a una persona, el checklist del acta de
  * entrega. Si la empresa tiene flujo de aprobación para `alm_assignment`, la
  * asignación queda pendiente y se avisa.
+ *
+ * Cierre de Auditorías F7 (01-12-2026, docs/AUDITORIAS.md §16.8): el checklist se rellena con el ejecutor común
+ * (definición del catálogo de formularios) y se envía con la forma de siempre (`[{item, ok, note}]`).
  */
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -13,11 +16,13 @@ import { Modal, PieDeModal, Button, GrupoDeOpciones, Select, Input, Textarea, Av
 import { ProjectSelect, ClientSelect } from '../ui/EntitySelect'
 import DateInput from '../ui/DateInput'
 import { useToast } from '../../context/ToastContext'
-import { useAppT } from '../../i18n/AppLangContext'
+import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { almApi } from '../../services/api/alm'
-import type { Asignacion, Condicion, FilaDeChecklist, ModoDeAsignacion, NuevaAsignacion, TipoDeTitular } from '../../services/api/alm'
+import type { Asignacion, Condicion, ModoDeAsignacion, NuevaAsignacion, TipoDeTitular } from '../../services/api/alm'
 import { almExtApi } from '../../services/api'
-import { EditorDeChecklist, SelectorDeTitular, errorAlm, hoyIso } from './almFases'
+import type { Respuestas } from '../../lib/formularios/evaluar'
+import { checklistDeActa } from '../../lib/formularios/modulos'
+import { ChecklistDeActa, SelectorDeTitular, errorAlm, hoyIso, useFormularioDeActa } from './almFases'
 
 export interface RecursoAAsignar {
   tipo: 'license' | 'asset'
@@ -43,6 +48,7 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
   onClose: () => void
 }) {
   const t = useAppT()
+  const { lang } = useAppLang()
   const idBase = useId()
   const toast = useToast()
   const qc = useQueryClient()
@@ -61,14 +67,11 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
   const [cargoCentro, setCargoCentro] = useState('')
   const [cargoCliente, setCargoCliente] = useState('')
   const [refacturar, setRefacturar] = useState<'' | 'yes' | 'no'>('')
-  const [checklist, setChecklist] = useState<FilaDeChecklist[]>([])
+  const [respuestasActa, setRespuestasActa] = useState<Respuestas>({})
   const [condicion, setCondicion] = useState<Condicion | ''>('')
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    if (cfg.data) setChecklist(cfg.data.checklist.map(item => ({ item, ok: false, note: '' })))
-  }, [cfg.data])
   useEffect(() => {
     if (modo === 'loan' && !hasta && cfg.data) setHasta(hoyIso(cfg.data.loan_default_days || 14))
   }, [modo, hasta, cfg.data])
@@ -76,6 +79,7 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
   const esBolsa = recurso.tipo === 'license' && !bolsa && ['project', 'department', 'client'].includes(tipo)
   const pideCantidad = recurso.tipo === 'license' && (esBolsa || recurso.metric === 'volume')
   const conActa = recurso.tipo === 'asset' && tipo === 'user' && !!cfg.data?.acts_enabled
+  const acta = useFormularioDeActa(t, lang, recurso.tipo === 'asset' && !!cfg.data?.acts_enabled)
   const libres = useMemo(() => {
     if (bolsa) return Math.max(0, bolsa.quantity - (bolsa.used_in_pool ?? 0))
     if (recurso.tipo !== 'license' || recurso.totalSeats == null || ['concurrent', 'site'].includes(recurso.metric ?? '')) return null
@@ -94,7 +98,7 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
         charge_client_id: cargoCliente || undefined,
         rebillable: refacturar === '' ? undefined : refacturar === 'yes',
       }
-      if (conActa) Object.assign(cuerpo, { checklist, condition: condicion || undefined, observations: observaciones.trim() || undefined })
+      if (conActa) Object.assign(cuerpo, { checklist: checklistDeActa(acta.definicion, respuestasActa), condition: condicion || undefined, observations: observaciones.trim() || undefined })
       return recurso.tipo === 'license' ? almApi.asignarLicencia(recurso.id, cuerpo) : almApi.asignarActivo(recurso.id, cuerpo)
     },
     onSuccess: (r) => {
@@ -149,7 +153,8 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
         {conActa && (
           <details className="almf-bloque" open>
             <summary className="almf-bloque__titulo">{t('alm.delivery_act')}</summary>
-            <EditorDeChecklist t={t} filas={checklist} onChange={setChecklist} />
+            <ChecklistDeActa t={t} definicion={acta.definicion} respuestas={respuestasActa} onChange={setRespuestasActa}
+              idioma={lang} cargando={acta.cargando} />
             <div className="almf-rejilla-2">
               <Select label={t('alm.assets_label_condition')} placeholder={false} id={`${idBase}-cond`} value={condicion} onChange={e => setCondicion(e.target.value as Condicion | '')}>
                   <option value="">{t('alm.condition_keep')}</option>

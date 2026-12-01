@@ -74,15 +74,16 @@ def test_dos_proveedores_del_mismo_tipo_no_se_retiran_entre_si(db):
 
 
 def test_la_deriva_y_el_historial_siguen_funcionando(db):
-    from app.models.cmdb import CMDBChangelog
+    # Migracion 256: el historial del CI vive en la auditoria comun encadenada.
     from app.models.service_desk import ConfigurationItem
     from app.services.cmdb.models import reconcile_cis
+    from app.services.service_desk.historial_del_ci import entradas
 
     reconcile_cis(db, [_vm("i-1")], "aws", provider=_aws())
     reconcile_cis(db, [_vm("i-1", attributes=json.dumps({"size": "t3.large"}))], "aws", provider=_aws())
     ci = db.query(ConfigurationItem).filter_by(external_id="i-1").one()
     assert ci.drift_detected_at is not None
-    assert {h.action for h in db.query(CMDBChangelog).filter_by(item_id=ci.id)} == {"created", "updated"}
+    assert {h.action for h in entradas(db, ci.id)} == {"created", "updated"}
 
 
 def test_la_deduplicacion_no_cruza_organizaciones(db):

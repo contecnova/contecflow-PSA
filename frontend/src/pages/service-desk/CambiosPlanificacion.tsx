@@ -283,7 +283,7 @@ export function PanelCab({ changeId }: { changeId: string | number }) {
       {cab.meeting && <div className="u-text2-sm">{t('sd_cfg.chg_meeting', { when: fecha(cab.meeting.scheduled_at) })}</div>}
       {cab.votes.map(v => (
         <div key={v.user_id} className="cambplan-row-3">
-          <span className="cambplan-voto-nombre">{v.name ?? v.user_id}</span>
+          <span className="cambplan-voto-nombre">{v.name ?? t('legible.persona_no_disponible')}</span>
           <StatusBadge kind={KIND_VOTO[v.decision] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_vote_${v.decision}`)}</StatusBadge>
           {v.note && <span className="u-text2-sm">— {v.note}</span>}
         </div>

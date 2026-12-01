@@ -95,12 +95,12 @@ const textos: TextosLineales = {
   },
   "cab_review": {
     "name": "Comité CAB",
-    "description": "Reunión de revisión y aprobación del CAB.",
+    "description": "Revisión y aprobación de un cambio por el comité: de proyecto o ITIL, con las mismas reglas de quórum, votos en una sola tabla y quien pidió el cambio sin voto (segregación de funciones registrada).",
     "steps": [
       "Cambios pendientes",
-      "Convocar CAB",
+      "Convocar CAB (sin quien pidió el cambio)",
       "Debate",
-      "Votación",
+      "Votación (quórum común; quien pidió no vota)",
       "Decisión registrada"
     ]
   },
@@ -506,7 +506,7 @@ const textos: TextosLineales = {
       "Estado de la versión",
       "Revisión independiente (otra persona)",
       "SBOM y análisis de dependencias",
-      "Manifiesto y etiqueta firmada",
+      "Manifiesto y etiqueta firmada (obligatoria en producción)",
       "Despliegue de la etiqueta",
       "Evidencias en Certificaciones"
     ]
@@ -615,7 +615,7 @@ const textos: TextosLineales = {
   },
   "audit_template_publication": {
     "name": "Publicación de una plantilla de formulario",
-    "description": "Una plantilla de formulario (auditorías y, más adelante, el resto de formularios) pasa de borrador a publicada: se diseña en el constructor, se traduce, se valida entera y la publica una persona (otra distinta si la empresa separa diseño y publicación). La versión publicada queda congelada con su huella y es la que usan las auditorías nuevas; para cambiarla se abre una versión nueva y se compara con la anterior, que se conserva.",
+    "description": "Una plantilla de formulario (auditorías y los cuestionarios de PIR, ciclos de evaluación, actas de ALM, formularios públicos y Service Desk, cada uno con las reglas de su módulo) pasa de borrador a publicada: se diseña en el constructor común, se traduce con el traductor del motor, se valida entera y la publica una persona (otra distinta si la empresa separa diseño y publicación). La versión publicada queda congelada con su huella y es la que usan las auditorías nuevas; para cambiarla se abre una versión nueva y se compara con la anterior, que se conserva.",
     "steps": [
       "Borrador (nuevo, duplicado, importado o generado desde una norma)",
       "Constructor: secciones, preguntas, lógica, pesos y evidencias",
@@ -657,12 +657,12 @@ const textos: TextosLineales = {
     "description": "Programa anual de auditorías (ISO 19011) con sus planes recurrentes: se propone con objetivos, riesgos y alcance, lo aprueba la dirección y sus planes (tipo, ámbitos del árbol sede › planta › área › línea › puesto, recurrencia, ventana, auditores y estrategia de asignación) generan solas las auditorías por el planificador común, sin duplicar aunque corran dos procesos; la asignación rota, salta ausencias y respeta la independencia del tipo; el cumplimiento del plan se sigue en el calendario.",
     "steps": [
       "Programa propuesto (objetivos, riesgos y alcance)",
-      "Aprobación del programa",
+      "Aprobación del programa (quien lo propone no lo aprueba)",
       "Planes recurrentes: tipo, ámbitos, recurrencia, ventana, auditores y estrategia",
       "Generación automática por el planificador común (sin duplicados)",
       "Asignación con rotación, sin ausencias y con la independencia del tipo",
       "Aviso previo al auditor",
-      "Seguimiento del cumplimiento: a tiempo, tarde, vencidas y pendientes",
+      "Seguimiento del cumplimiento (también en el panel del catálogo analítico): a tiempo, tarde, vencidas y pendientes",
       "Cierre y revisión del programa"
     ]
   },
@@ -675,7 +675,7 @@ const textos: TextosLineales = {
       "Preguntas del banco en cada ejecución (al azar o rotando)",
       "Ejecución por la persona del nivel; corrección en el sitio",
       "Hallazgos y acciones de los NOK",
-      "Cobertura por capa: cumplimiento, % de NOK y NOK repetidos",
+      "Cobertura por capa (métrica del catálogo): cumplimiento, % de NOK y NOK repetidos",
       "Escalado al nivel superior si no se hace o sale en rojo"
     ]
   },
@@ -690,6 +690,45 @@ const textos: TextosLineales = {
       "Seguimiento en el BPM si la empresa tiene el proceso publicado",
       "Nivel siguiente si sigue sin resolverse",
       "Resuelto al hacerse o cerrarse (registro encadenado)"
+    ]
+  },
+  "external_audit": {
+    "name": "Auditoría por un auditor externo",
+    "description": "Un auditor externo (de la ficha de auditores, con NDA, independencia declarada y sin conflictos si el tipo exige independencia) ejecuta una auditoría o las de un plan con un enlace personal: alcance mínimo, plazo con tope de la empresa, revocable, solo se guarda la huella del token y, si la empresa lo pide, entra con un código de un solo uso que llega a su correo (intentos limitados). Ejecuta con la misma pantalla y la misma evaluación que dentro, sube evidencias a Documentos y firma; cada consulta y cada acción quedan registradas. La revisa y la cierra una persona de la empresa.",
+    "steps": [
+      "Conceder el enlace (auditor con NDA e independencia; el auditado no lo concede)",
+      "Correo al auditor en su idioma con el enlace",
+      "Código de un solo uso por correo si la empresa lo exige (intentos limitados)",
+      "Ejecución con la evaluación común: respuestas, evidencias y firma",
+      "Envío (completa, con nota y semáforo) y aviso al responsable",
+      "Revisión interna: hallazgos propuestos → hallazgos y acciones",
+      "Cierre y revocación o caducidad del enlace (registro de cada acceso)"
+    ]
+  },
+  "supplier_audit": {
+    "name": "Autoevaluación de proveedor o cliente por el portal",
+    "description": "La empresa asigna un formulario publicado a proveedores o clientes: nace una auditoría por destinatario y sus contactos reciben aviso y correo en su idioma. La responden en su portal con evidencias y firma (misma evaluación que dentro; solo ven lo suyo); la empresa la revisa y la convierte en hallazgos y acciones; la de un proveedor puede pasar a su evaluación de riesgo de Proveedores (propuesta desde los criterios de riesgo de las preguntas, que confirma una persona) y, si hace falta, se programa una auditoría in situ.",
+    "steps": [
+      "Asignar el formulario publicado a proveedores o clientes",
+      "Aviso y correo a sus contactos del portal en su idioma",
+      "Respuesta en el portal con evidencias y firma",
+      "Envío y aviso al responsable",
+      "Revisión: hallazgos propuestos → hallazgos y acciones",
+      "Proveedor: evaluación de riesgo desde la autoevaluación (la confirma una persona)",
+      "Auditoría in situ si hace falta y cierre"
+    ]
+  },
+  "audit_ai_assist": {
+    "name": "Propuestas de IA en auditorías",
+    "description": "Con la IA de auditorías activada por la empresa, una persona pide una propuesta: preguntas desde una norma de la biblioteca o un texto, el resumen de una auditoría o hallazgos con su causa raíz y acción al revisar. Va por el Hub de IA (proveedor y modelo por función, guardarraíles, redacción de datos personales, presupuesto, uso y coste registrados); lo que pase del tope de clasificación de la empresa solo va a una IA local y, sin ella, no se manda. Nada se guarda hasta que la persona lo confirma por las rutas de siempre.",
+    "steps": [
+      "Petición de una persona (constructor o revisión)",
+      "Comprobar que la empresa tiene la IA activada",
+      "Clasificación: interno o la más alta de las evidencias; tope y proveedor local",
+      "Llamada por el Hub de IA (guardarraíles, presupuesto, uso y coste)",
+      "Propuesta limpia (solo preguntas válidas; hallazgos solo de lo que falló)",
+      "La persona revisa, cambia o descarta",
+      "Lo aceptado se guarda por las rutas de siempre (registro encadenado con la huella)"
     ]
   },
   "access_review_campaign": {
@@ -844,6 +883,18 @@ const textos: TextosLineales = {
       "Aprobar o devolver (nunca un implicado)",
       "Cerrar (o descartar las opcionales)",
       "Acciones de mejora: tareas y lecciones"
+    ]
+  },
+  "workflow_common_core": {
+    "name": "Núcleo común de los flujos",
+    "description": "Todos los motores de flujo (BPMN, aprobaciones, reglas y flujos de automatización, diseñador del Service Desk y demanda) comparten un reloj que despierta cada minuto lo que vence, un lenguaje de condiciones con traza, la segregación de funciones y el quórum al decidir, un catálogo de acciones y un registro de ejecuciones con su duración. Los flujos de automatización y el diseñador del Service Desk se traducen al guardar a un proceso BPMN y se ejecutan en el motor BPMN común; su motor viejo se retira cuando no le queda nada en curso.",
+    "steps": [
+      "Latido del reloj común (cada minuto)",
+      "Despertar lo vencido de cada motor (plazo de reloj o laborable)",
+      "Evaluar condiciones con el lenguaje común (con traza)",
+      "Decidir el paso: segregación de funciones y quórum comunes",
+      "Ejecutar la acción del catálogo común (automatización y diseñador, en el motor BPMN)",
+      "Registrar la ejecución con su duración"
     ]
   }
 }

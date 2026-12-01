@@ -115,7 +115,7 @@
   evidencia_sugerida:
   - Programa anual de auditoría
   - Informes de auditoría interna
-  medible_por_plataforma: null
+  medible_por_plataforma: programa_auditoria_interna
   correspondencias:
   - marco: iso27001
     id_control: '9.2'
@@ -150,7 +150,7 @@
   evidencia_sugerida:
   - Registro de hallazgos y CAPA
   - Verificaciones de eficacia
-  medible_por_plataforma: null
+  medible_por_plataforma: acciones_correctivas_a_tiempo
   correspondencias:
   - marco: iso27001
     id_control: '10.2'
@@ -2853,7 +2853,7 @@
     nivel: 4-1
 - clave_comun: sbom-y-versiones-firmadas
   titulo: SBOM y versiones etiquetadas y firmadas
-  descripcion: Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable.
+  descripcion: Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable. En contecflow la firma es obligatoria en producción.
   dominio: producto
   evidencia_sugerida:
   - SBOM por versión

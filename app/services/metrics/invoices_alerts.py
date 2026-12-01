@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes, serie_de_cuentas
 from app.core import timeutil
 
@@ -39,7 +40,8 @@ def metric_invoices_by_status(
 
         rows = [
             {
-                "label": r.status or "Sin estado",
+                "label": etiqueta_de_codigo("etiqueta.factura_estado", r.status),
+                "code": getattr(r.status, "value", r.status),
                 "value": round(float(r.total or 0), 2),
                 "count": r.cnt,
             }
@@ -119,7 +121,7 @@ def metric_invoice_amount_by_client(
 
         rows = [
             {
-                "label": r.client_name or str(r.client_id),
+                "label": r.client_name or etiqueta_de_metrica("desconocido"),
                 "value": round(float(r.total or 0), 2),
                 "invoices": r.cnt,
             }
@@ -156,7 +158,7 @@ def metric_invoice_overdue_amount(
         for inv in q.all():
             days_late = (today - inv.due_date).days if inv.due_date else 0
             rows.append({
-                "label": inv.client_name or str(inv.client_id),
+                "label": inv.client_name or etiqueta_de_metrica("desconocido"),
                 "value": round(float(inv.total or 0), 2),
                 "days_late": days_late,
                 "invoice_number": inv.number,
@@ -182,7 +184,8 @@ def metric_alerts_by_severity(
     try:
         from app.models.alert import Alert
 
-        q = db.query(Alert.severity, func.count(Alert.id).label("cnt")).filter(
+        # D-28: sinónimo de la columna común; con su nombre de siempre en la fila.
+        q = db.query(Alert.severity.label("severity"), func.count(Alert.id).label("cnt")).filter(
             Alert.created_at >= d_from,
             Alert.created_at <= d_to,
         )
@@ -192,11 +195,10 @@ def metric_alerts_by_severity(
             q = q.filter(Alert.project_id.in_(project_ids))
         q = q.group_by(Alert.severity).order_by(func.count(Alert.id).desc())
 
-        SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
-        rows = sorted(
-            [{"label": r.severity or "Sin severidad", "value": r.cnt} for r in q.all()],
-            key=lambda x: SEVERITY_ORDER.get(x["label"], 99)
-        )
+        SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "warning": 2, "low": 3, "info": 4}
+        filas = sorted(q.all(), key=lambda r: SEVERITY_ORDER.get(getattr(r.severity, "value", r.severity), 99))
+        rows = [{"label": etiqueta_de_codigo("etiqueta.alerta_severidad", r.severity, "sin_severidad"),
+                 "code": getattr(r.severity, "value", r.severity), "value": r.cnt} for r in filas]
     except Exception:
         logging.getLogger(__name__).warning("metric_alerts_by_severity: excepcion ignorada", exc_info=True)
         rows = []
@@ -218,12 +220,13 @@ def metric_alerts_by_type(
     try:
         from app.models.alert import Alert
 
-        q = db.query(Alert.alert_type, func.count(Alert.id).label("cnt")).filter(
+        q = db.query(Alert.alert_type.label("alert_type"), func.count(Alert.id).label("cnt")).filter(
             Alert.created_at >= d_from,
             Alert.created_at <= d_to,
         ).group_by(Alert.alert_type).order_by(func.count(Alert.id).desc()).limit(top_n)
 
-        rows = [{"label": r.alert_type or "Sin tipo", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.alerta_tipo", r.alert_type, "sin_tipo"),
+                 "code": getattr(r.alert_type, "value", r.alert_type), "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_alerts_by_type: excepcion ignorada", exc_info=True)
         rows = []
@@ -258,7 +261,7 @@ def metric_unresolved_alerts_by_project(
         proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()} if proj_ids else {}
 
         rows = [
-            {"label": proj_map.get(r.project_id, str(r.project_id)), "value": r.cnt}
+            {"label": proj_map.get(r.project_id, etiqueta_de_metrica("desconocido")), "value": r.cnt}
             for r in q.all()
         ]
     except Exception:
@@ -324,7 +327,8 @@ def metric_sla_breach_by_type(
 
         rows = [
             {
-                "label": r.breach_type or "Sin tipo",
+                "label": etiqueta_de_codigo("etiqueta.sla_incumplimiento", r.breach_type, "sin_tipo"),
+                "code": r.breach_type,
                 "value": r.cnt,
                 "avg_breach_minutes": round(float(r.avg_mins or 0), 0),
             }

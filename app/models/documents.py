@@ -52,7 +52,8 @@ class Document(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
 
     # Metadata
-    title = Column(String(255), nullable=False, index=True)
+    # D-27 (01-12-2026, migración 257): 500 (los adjuntos del chat llegaban con nombres de hasta 500).
+    title = Column(String(500), nullable=False, index=True)
     description = Column(Text, nullable=True)
     # Gestor documental F4 (30-11-2026, migración 226, D13): `category` y las 5 FK de ficha
     # (`project_id`, `client_id`, `milestone_id`, `task_id`, `ticket_id`) ya NO son columnas, y en
@@ -71,7 +72,9 @@ class Document(Base):
     # Metadata
     is_archived = Column(Boolean, default=False, index=True)
     ai_summary = Column(Text, nullable=True)
-    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=False, index=True)
+    # D-27 (migración 257): puede quedar vacío (lo subió un cliente del portal, o la persona se borró:
+    # la clave ajena ya era SET NULL).
+    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     updated_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Timestamps
@@ -96,6 +99,15 @@ class Document(Base):
     revision_avisada_en = Column(DateTime(timezone=True), nullable=True)
     disposicion_pendiente_desde = Column(DateTime(timezone=True), nullable=True)
     conservar_hasta = Column(Date, nullable=True)               # decisión de disposición «conservar»
+    # D-27 (01-12-2026, migración 257; docs/DOCUMENTOS.md §28): documento PROPIEDAD DE UN MÓDULO
+    # (`gastos`, `cuaderno`, `chat`, `chat_portal`, `chat_en_vivo`, `portal_cliente`, `proveedores`).
+    # Vacío: documento del gestor. Con módulo no sale en las listas, la búsqueda, el índice de
+    # conocimiento, la papelera ni las carpetas del gestor; su permiso lo decide el módulo
+    # (`app/services/documentos/adjuntos.py`).
+    modulo = Column(String(30), nullable=True, index=True)
+    # D-27 (migración 257): fin de vigencia del documento (certificados, pólizas, acuerdos). Lo usan la
+    # caducidad de los documentos de proveedor y su retención (`bloqueo_legal.TIPOS["supplier_documents"]`).
+    caduca_en = Column(Date, nullable=True, index=True)
 
     # Relationships
     creator = relationship("User", foreign_keys=[created_by], primaryjoin="Document.created_by == User.id")  # TODO #56
@@ -106,11 +118,20 @@ class Document(Base):
     # → selectin colapsa N×3 queries en 3 IN-loads al listar documentos.
     versions = relationship("DocumentVersion", back_populates="document", cascade="all, delete-orphan", order_by="DocumentVersion.version_num.desc()", lazy="selectin")
     permissions = relationship("DocumentPermission", back_populates="document", cascade="all, delete-orphan", lazy="selectin")
-    tags = relationship("DocumentTag", back_populates="document", cascade="all, delete-orphan", lazy="selectin")
+    # D-26 (01-12-2026, migración 244): las etiquetas libres viven en `etiquetas` + `etiquetas_enlaces`
+    # (`app/models/etiquetas.py`; servicio `app/services/etiquetas.py`). Solo lectura: se escriben con el servicio.
+    etiquetas_enlaces = relationship("EtiquetaEnlace", viewonly=True, lazy="selectin",
+                                     primaryjoin="Document.id == foreign(EtiquetaEnlace.documento_id)")
     carpeta = relationship("DocumentoCarpeta", foreign_keys=[carpeta_id])
     tipo = relationship("DocumentoTipo", foreign_keys=[tipo_id])
     enlaces = relationship("DocumentoEnlace", back_populates="document", cascade="all, delete-orphan",
                            lazy="selectin")
+
+    @property
+    def nombres_de_etiquetas(self) -> list[str]:
+        """Los nombres de sus etiquetas libres (D-26), en el orden en que se pusieron."""
+        enlaces = sorted(self.etiquetas_enlaces or [], key=lambda e: (e.created_at is None, e.created_at, e.id))
+        return [e.etiqueta.nombre for e in enlaces if e.etiqueta is not None]
 
     def __repr__(self) -> str:
         return f"<Document id={self.id!r} title={self.title!r}>"
@@ -132,19 +153,24 @@ class DocumentVersion(Base):
     # Version number (1, 2, 3, ...)
     version_num = Column(Integer, nullable=False)
 
-    # File metadata
-    file_key = Column(String(500), nullable=False)  # S3 object key (not full URL)
-    file_name = Column(String(255), nullable=False)
+    # File metadata (D-27, migración 257: anchos de los adjuntos de los módulos)
+    file_key = Column(String(800), nullable=False)  # S3 object key (not full URL)
+    file_name = Column(String(500), nullable=False)
     file_size = Column(Integer, nullable=True)  # bytes
-    file_mime_type = Column(String(100), nullable=True)  # e.g., application/pdf
+    file_mime_type = Column(String(160), nullable=True)  # e.g., application/pdf
+    # D-27 (migración 257): en qué almacén está `file_key`: `documentos` (`s3_service.file_storage`,
+    # el de siempre) o `chat` (`collaboration._storage`, el de los chats). Así los adjuntos que
+    # pasaron al gestor siguen con sus bytes donde estaban (no se copian).
+    almacen = Column(String(20), nullable=False, default="documentos", server_default="documentos")
 
     # Pre-signed URL (generated on-demand, expires in 24 hours)
     s3_url = Column(String(1000), nullable=True)
     s3_url_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     # Change tracking
-    change_note = Column(String(500), nullable=True)  # Why this version was uploaded
-    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=False, index=True)
+    change_note = Column(Text, nullable=True)  # Why this version was uploaded (D-27, 257: texto libre, como las notas del chat)
+    # D-27 (migración 257): vacío si la subió un cliente del portal o la persona se borró (SET NULL).
+    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
     # Gestor documental F1: estado de la versión (borrador, en_aprobacion, vigente, obsoleto).
@@ -215,45 +241,15 @@ class DocumentPermission(Base):
 
 # ── Document Tag ───────────────────────────────────────────────────────────
 
-class DocumentTag(Base):
-    """
-    Lightweight tagging for document organization and search.
-    """
-    __tablename__ = "document_tags"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
-    tag_name = Column(String(100), nullable=False, index=True)
-
-    # Relationships
-    document = relationship("Document", back_populates="tags")
-
-    def __repr__(self) -> str:
-        return f"<DocumentTag id={self.id!r} tag_name={self.tag_name!r}>"
+# `DocumentTag` (`document_tags`) se retiró el 01-12-2026 (D-26, migración 244): cada etiqueta de un
+# documento es un enlace de la etiqueta común (`etiquetas`, ámbito `libre`, contexto `documentos`).
 
 
 # ── Document Access Log ───────────────────────────────────────────────────
 
-class DocumentAccessLog(Base):
-    """
-    Immutable audit trail of every document view and download action.
-    """
-    __tablename__ = "document_access_logs"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    document_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    action = Column(String(20), nullable=False)  # "view" | "download"
-    accessed_at = Column(DateTime(timezone=True), server_default=func.now())
-    ip_address = Column(String(64), nullable=True)
-
-    document = relationship("Document")  # TODO #56: inverse opcional (audit log)
-    user = relationship("User")  # TODO #56: inverse en User
-
-    def __repr__(self) -> str:
-        return f"<DocumentAccessLog id={self.id!r} action={self.action!r}>"
+# `DocumentAccessLog` (`document_access_logs`) se retiró el 30-11-2026 (D-15, migración 243): cada
+# vista o descarga es una entrada de la auditoría común encadenada (`audit_logs`, resource
+# `documents`, acción VIEW | DOWNLOAD; `documents_service.log_document_view/download`).
 
 
 # ── Gestor documental F1 (30-11-2026, migración 222, docs/DOCUMENTOS.md) ─────
@@ -281,6 +277,11 @@ class DocumentoTipo(Base):
     revision_meses = Column(Integer, nullable=True)
     activo = Column(Boolean, nullable=False, default=True, server_default="1")
     orden = Column(Integer, nullable=False, default=0, server_default="0")
+    # D-27 (migración 257): tipo de sistema de un módulo (los adjuntos que el módulo guarda en el gestor:
+    # justificante de gasto, adjunto del cuaderno, del chat, documento del portal, certificado de
+    # proveedor…). Lo crea y mantiene `app/services/documentos/adjuntos.py`; no sale en la lista de
+    # tipos del gestor ni se edita desde allí.
+    modulo = Column(String(30), nullable=True, index=True)
     created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -366,6 +367,9 @@ class DocumentoEnlace(Base):
     documento_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
     entidad = Column(String(30), nullable=False)
     entidad_id = Column(String(36), nullable=False)
+    # D-27 (migración 257): papel del documento en esa ficha (p. ej. en ALM la clase de adjunto:
+    # `photo`, `disposal_certificate`, `invoice`, `other`). Vacío: sin papel propio.
+    rol = Column(String(30), nullable=True)
     created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

@@ -467,7 +467,7 @@ def comprobar_disponible(db: Session, org, *, tipo_por_presupuesto, importe: flo
         fila = next((x for x in seguimiento(db, b)["por_tipo"] if x["tipo"] == tipo), None)
         disponible = fila["disponible"] if fila else 0.0
         if importe > disponible + 0.005:
-            avisos.append(f"«{b.name}»: en {tipo} quedan {disponible:g} y esto suma {importe:g}")
+            avisos.append(texto("presupuesto.sin_disponible", presupuesto=b.name, tipo=tipo, disponible=f"{disponible:g}", importe=f"{importe:g}"))
     if avisos and politica == "bloquear":
         raise error(409, "sin_presupuesto_disponible", detail="Sin presupuesto disponible: " + "; ".join(avisos),
                     detalle="; ".join(avisos))
@@ -509,7 +509,7 @@ def _aviso_propio(db: Session, b: Budget, tipo: str, importe: float) -> list[str
     disponible = fila["disponible"] if fila else 0.0
     if importe <= disponible + 0.005:
         return []
-    texto = f"«{b.name}»: en {tipo} quedan {disponible:g} y esto suma {importe:g}"
+    texto = texto("presupuesto.sin_disponible", presupuesto=b.name, tipo=tipo, disponible=f"{disponible:g}", importe=f"{importe:g}")
     if politica == "bloquear":
         raise error(409, "sin_presupuesto_disponible", detail="Sin presupuesto disponible: " + texto, detalle=texto)
     return [texto]

@@ -11,6 +11,7 @@ side-effects (emisión SSE, persistencia AIAgentStep) en callbacks.
 from __future__ import annotations
 
 from typing import Any, Callable, Optional
+from app.services.textos_de_salida import texto as _texto
 
 
 def run_tool_use_loop(
@@ -106,11 +107,8 @@ def _bucle(execute_tool, messages, steps_done, step_num, system, tools, db, curr
                     "status": "pending_approval",
                     "tool": tool_name,
                     "input": tool_input,
-                    "message": (
-                        f"Acción '{tool_name}' requiere confirmación humana. "
-                        "No se ha ejecutado. Informa al usuario que apruebe "
-                        "explícitamente antes de continuar."
-                    ),
+                    # 30-11-2026: del catálogo (lo lee el modelo y puede acabar ante la persona).
+                    "message": _texto("ia.agente.requiere_confirmacion_modelo", accion=tool_name),
                 }
             else:
                 tool_result = execute_tool(tool_name, tool_input, db, current_user)
@@ -127,4 +125,4 @@ def _bucle(execute_tool, messages, steps_done, step_num, system, tools, db, curr
 
         messages.extend(_herr.mensajes_del_turno(provider, turn, tool_results_content))
 
-    return f"Agente completó {step_num} pasos.", steps_done, step_num
+    return _texto("ia.agente.completado", n=step_num), steps_done, step_num

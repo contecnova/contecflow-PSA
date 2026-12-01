@@ -26,6 +26,7 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services import bi_collaboration_service as svc
 from app.core.codigos_de_error import desde_valor, error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -472,7 +473,7 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
         return
 
     if settings.ENVIRONMENT in {'production', 'staging'}:
-        await websocket.close(code=4003, reason='Token en URL no permitido en production')
+        await websocket.close(code=4003, reason=texto("ws.token_en_url"))
         return
 
     payload = decode_token(token)
@@ -494,7 +495,7 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
     try:
         user = await run_db(_usuario_activo, db, user_id)
         if not user:
-            await websocket.close(code=4004, reason='Usuario no encontrado')
+            await websocket.close(code=4004, reason=texto("ok.usuario_no_encontrado"))
             return
 
         # Segunda auditoría 2026-11 (#7): la empresa ACTIVA del token (claim

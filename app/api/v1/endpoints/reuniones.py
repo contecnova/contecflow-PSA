@@ -27,6 +27,7 @@ from app.models.user import User
 from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.transaccion import confirmar as _confirmar
 from app.services.reuniones import consultas, servicio
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 router_webhooks = APIRouter()
@@ -453,7 +454,7 @@ def probar_conector(request: Request, conector: str, db: Session = Depends(get_d
         elif conector == "bots":
             from app.services.reuniones.bots import proveedor
             proveedor(db, org)
-            r = {"ok": True, "detail": "proveedor activo y con contrato"}
+            r = {"ok": True, "detail": texto("reunion.proveedor_ok")}
         else:
             raise error(404, "no_encontrado", que="conector", detail="Conector desconocido")
     except ValueError as exc:

@@ -82,8 +82,9 @@ def informar(db: Session, req, step) -> None:
     from app.services.approval_engine._base import aprobadores_del_paso, log_financial_approval_event
     from app.services.notifications import notify_user
     ids = sorted(i for i in aprobadores_del_paso(req, step, db) if i)
-    titulo = f"Para tu información: {req.entity_type}"
-    cuerpo = f"{req.entity_summary or req.entity_id} — {step.name}"
+    from app.services.textos_de_salida import texto  # 30-11-2026: el respaldo, del catálogo
+    titulo = texto("aviso.aprobacion_informar.titulo", tipo=req.entity_type)
+    cuerpo = texto("aviso.aprobacion_informar.cuerpo", resumen=req.entity_summary or req.entity_id, paso=step.name)
     for uid in ids:
         try:
             notify_user(db, uid, "system", titulo, cuerpo, resource="approval_request", resource_id=req.id,
@@ -95,7 +96,7 @@ def informar(db: Session, req, step) -> None:
             logger.warning("no se pudo informar a %s de la solicitud %s", uid, req.id, exc_info=True)
     log_financial_approval_event(db=db, request_id=req.id, entity_type=req.entity_type, entity_id=req.entity_id,
                                  action="informed", actor_user_id=None, step_order=step.step_order,
-                                 note=f"{step.name}: {len(ids)} avisados")
+                                 note=texto("aprob.informar.nota", paso=step.name, n=len(ids)))
 
 
 def avanzar(db: Session, req, pasos: list, desde: int) -> bool:

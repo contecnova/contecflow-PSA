@@ -291,7 +291,7 @@ def delete_workflow_state(project_id: str, state_id: str, db: Session) -> dict:
     # Soft-delete: mark as inactive
     s.is_active = False
     db.commit()
-    return {"ok": True, "message": f"Estado '{s.name}' eliminado"}
+    return {"ok": True, "message": texto("ok.estado_eliminado", nombre=s.name)}
 
 
 # ── Workflow transitions ──────────────────────────────────────────────────────
@@ -348,25 +348,28 @@ def init_default_workflow(project_id: str, db: Session) -> dict:
     from app.services.textos_de_salida import texto as _tx
     _org = db.query(_Proyecto.organization_id).filter(_Proyecto.id == project_id).scalar()
     _id = idioma_de_salida(db, org_id=_org)
-    # 23-11-2026: nombres y etiquetas en el idioma de la empresa (`flujo.estado.*`, `flujo.transicion.*`).
-    defaults = [
-        ("todo",        "#7a8aaa", "⭕", True,  False, 0),
-        ("in_progress", "#00d4ff", "🔵", False, False, 1),
-        ("in_review",   "#ffb800", "🟡", False, False, 2),
-        ("done",        "#00e5a0", "✅", False, True,  3),
-        ("blocked",     "#ff4757", "🔴", False, False, 4),
-    ]
+    # D-29 (30-11-2026): los estados del flujo salen del catálogo de estados de tarea de la empresa
+    # (Ajustes; desde la migración 250 son las filas de `WorkflowState` sin proyecto, y cada estado del
+    # flujo guarda en `catalogo_id` el del catálogo del que sale), no de una segunda lista fija: valor, color y orden son los del
+    # catálogo; el inicial es el marcado «por defecto» (o el primero). Los de fábrica conservan su nombre
+    # traducido (`flujo.estado.*`, 23-11-2026); los propios de la empresa, su etiqueta.
+    from app.services.settings_service.catalogos import get_task_statuses
+    iconos = {"todo": "⭕", "in_progress": "🔵", "in_review": "🟡", "done": "✅", "blocked": "🔴"}
+    catalogo = list(get_task_statuses(db))
+    inicial = next((c.value for c in catalogo if c.is_default), catalogo[0].value if catalogo else None)
     states: dict = {}
-    for value, color, icon, is_initial, is_final, order in defaults:
-        name = _tx(f"flujo.estado.{value}", _id)
+    for orden, c in enumerate(catalogo):
+        conocido = c.value in iconos
         s = WorkflowState(
-            project_id=project_id, name=name, value=value, color=color,
-            icon=icon, is_initial=is_initial, is_final=is_final, sort_order=order,
-            texto_clave=f"flujo.estado.{value}",   # migracion 200
+            project_id=project_id, catalogo_id=c.id,
+            name=_tx(f"flujo.estado.{c.value}", _id) if conocido else c.label,
+            value=c.value, color=c.color, icon=iconos.get(c.value), is_initial=c.value == inicial,
+            is_final=c.value == "done", sort_order=c.sort_order if c.sort_order is not None else orden,
+            texto_clave=f"flujo.estado.{c.value}" if conocido else None,   # migracion 200
         )
         db.add(s)
         db.flush()
-        states[value] = s
+        states[c.value] = s
 
     transitions = [
         ("todo",        "in_progress", "iniciar",     None, False),
@@ -377,6 +380,8 @@ def init_default_workflow(project_id: str, db: Session) -> dict:
         ("blocked",     "in_progress", "desbloquear", None, False),
         ("todo",        "blocked",     "bloquear",    None, False),
     ]
+    # Solo las transiciones de fábrica cuyos dos estados estén en el catálogo de la empresa.
+    transitions = [t for t in transitions if t[0] in states and t[1] in states]
     for from_v, to_v, clave, role, req_comment in transitions:
         label = _tx(f"flujo.transicion.{clave}", _id)
         db.add(WorkflowTransition(
@@ -386,7 +391,7 @@ def init_default_workflow(project_id: str, db: Session) -> dict:
             texto_clave=f"flujo.transicion.{clave}",   # migracion 200
         ))
     db.commit()
-    return {"initialized": True, "states": len(defaults), "transitions": len(transitions)}
+    return {"initialized": True, "states": len(states), "transitions": len(transitions)}
 
 
 def transition_task(project_id: str, task_id: str, payload, current_user, db: Session) -> dict:

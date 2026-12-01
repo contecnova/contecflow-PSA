@@ -1,5 +1,8 @@
 """Cuadro de mando de proveedores: puntuaciones y ranking.
 
+D-19 (01-12-2026, migración 255): `vendor_scores` es una evaluación más del tercero de la
+ficha única (`subcontractors`, `subcontractor_id`); antes colgaba de `alm_vendors`.
+
 Parte de `app.services.activity_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
@@ -9,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.activity import VendorScore
-from app.models.alm import ALMVendor
+from app.models.enterprise import Subcontractor
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
@@ -33,24 +36,36 @@ def score_composite(s) -> float:
     return round(total / total_w, 2) if total_w > 0 else 0.0
 
 
-def vendor_scorecard_payload(db: Session, vendor_id: str) -> dict:
-    vendor = db.query(ALMVendor).filter(ALMVendor.id == vendor_id).first()
-    if not vendor:
+def _valoracion(puntos) -> tuple[str, str]:
+    """(código, texto en el idioma de la petición) de una puntuación 0-10."""
+    from app.services.textos_de_salida import texto
+    p = puntos or 0
+    codigo = "excelente" if p >= 8 else "bueno" if p >= 6 else "regular" if p >= 4 else "deficiente"
+    return codigo, texto(f"proveedor.valoracion_{codigo}")
+
+
+def _tercero(db: Session, vendor_id: str) -> Subcontractor:
+    v = db.query(Subcontractor).filter(Subcontractor.id == vendor_id).first()
+    if not v:
         raise ErrorDeDominio(404)
+    return v
+
+
+def vendor_scorecard_payload(db: Session, vendor_id: str) -> dict:
+    vendor = _tercero(db, vendor_id)
     scores = db.query(VendorScore).filter(
-        VendorScore.vendor_id == vendor_id
+        VendorScore.subcontractor_id == vendor_id
     ).order_by(VendorScore.evaluated_at.desc()).all()
     return {
         "vendor_id": vendor_id,
         "vendor_name": vendor.name,
-        "category": vendor.category.value if vendor.category else None,
+        "category": vendor.category,
         "evaluations": [{
             "id": s.id,
             "period": s.period,
             "composite_score": s.composite_score,
-            "rating": ("Excelente" if (s.composite_score or 0) >= 8 else
-                       "Bueno" if (s.composite_score or 0) >= 6 else
-                       "Regular" if (s.composite_score or 0) >= 4 else "Deficiente"),
+            "rating": _valoracion(s.composite_score)[0],
+            "rating_label": _valoracion(s.composite_score)[1],
             "sla_score": s.sla_score,
             "quality_score": s.quality_score,
             "support_score": s.support_score,
@@ -69,21 +84,24 @@ def vendor_scorecard_payload(db: Session, vendor_id: str) -> dict:
 
 
 def add_vendor_score_record(db: Session, vendor_id: str, payload, current_user: User) -> dict:
-    vendor = db.query(ALMVendor).filter(ALMVendor.id == vendor_id).first()
-    if not vendor:
-        raise ErrorDeDominio(404)
+    from app.services.audit import audit_log
+    vendor = _tercero(db, vendor_id)
     for field in ["sla_score", "quality_score", "support_score", "price_score", "innovation_score", "compliance_score"]:
         v = getattr(payload, field, None)
         if v is not None and not (0 <= v <= 10):
             raise error(400, "puntuacion_0_a_10", detail=f"{field} must be 0-10", campo=field)
     composite = score_composite(payload)
     score = VendorScore(
-        vendor_id=vendor_id,
+        subcontractor_id=vendor.id,
         evaluator_id=current_user.id,
         composite_score=composite,
+        organization_id=current_user.organization_id,
         **payload.model_dump(),
     )
     db.add(score)
+    db.flush()
+    audit_log(db, current_user, "CREATE", "vendor_scores", score.id, vendor.name,
+              new_values={"subcontractor_id": vendor.id, "period": score.period, "composite_score": composite})
     db.commit()
     db.refresh(score)
     return {"id": score.id, "composite_score": composite}
@@ -91,25 +109,25 @@ def add_vendor_score_record(db: Session, vendor_id: str, payload, current_user: 
 
 def vendor_scorecard_ranking_payload(db: Session) -> list:
     subq = (
-        db.query(VendorScore.vendor_id, func.max(VendorScore.evaluated_at).label("last_eval"))
-        .group_by(VendorScore.vendor_id)
+        db.query(VendorScore.subcontractor_id, func.max(VendorScore.evaluated_at).label("last_eval"))
+        .group_by(VendorScore.subcontractor_id)
         .subquery()
     )
     latest = (
-        db.query(VendorScore, ALMVendor)
-        .join(ALMVendor, VendorScore.vendor_id == ALMVendor.id)
-        .join(subq, (VendorScore.vendor_id == subq.c.vendor_id) & (VendorScore.evaluated_at == subq.c.last_eval))
+        db.query(VendorScore, Subcontractor)
+        .join(Subcontractor, VendorScore.subcontractor_id == Subcontractor.id)
+        .join(subq, (VendorScore.subcontractor_id == subq.c.subcontractor_id)
+              & (VendorScore.evaluated_at == subq.c.last_eval))
         .all()
     )
     result = [{
-        "vendor_id": vs.vendor_id,
+        "vendor_id": vs.subcontractor_id,
         "vendor_name": v.name,
-        "category": v.category.value if v.category else None,
+        "category": v.category,
         "period": vs.period,
         "composite_score": vs.composite_score,
-        "rating": ("Excelente" if (vs.composite_score or 0) >= 8 else
-                   "Bueno" if (vs.composite_score or 0) >= 6 else
-                   "Regular" if (vs.composite_score or 0) >= 4 else "Deficiente"),
+        "rating": _valoracion(vs.composite_score)[0],
+        "rating_label": _valoracion(vs.composite_score)[1],
         "incidents_count": vs.incidents_count,
     } for vs, v in latest]
     result.sort(key=lambda x: -(x["composite_score"] or 0))

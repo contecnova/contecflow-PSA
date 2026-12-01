@@ -94,12 +94,12 @@ const textos: TextosLineales = {
   },
   "cab_review": {
     "name": "CAB Committee",
-    "description": "CAB review and approval meeting.",
+    "description": "Committee review and approval of a change: project or ITIL, with the same quorum rules, votes in a single table and the change’s requester without a vote (recorded segregation of duties).",
     "steps": [
       "Pending changes",
-      "Convene CAB",
+      "Convene CAB (without the requester)",
       "Discussion",
-      "Vote",
+      "Vote (common quorum; the requester does not vote)",
       "Decision recorded"
     ]
   },
@@ -505,7 +505,7 @@ const textos: TextosLineales = {
       "Release status",
       "Independent review (another person)",
       "SBOM and dependency analysis",
-      "Manifest and signed tag",
+      "Manifest and signed tag (mandatory in production)",
       "Tag deployment",
       "Evidence in Certifications"
     ]
@@ -614,7 +614,7 @@ const textos: TextosLineales = {
   },
   "audit_template_publication": {
     "name": "Publishing a form template",
-    "description": "A form template (audits and, later on, the other forms) goes from draft to published: it is designed in the builder, translated, fully validated and published by a person (a different one if the company separates design from publishing). The published version is frozen with its fingerprint and is the one new audits use; to change it a new version is opened and compared with the previous one, which is kept.",
+    "description": "A form template (audits and the questionnaires of PIRs, review cycles, ALM handover acts, public forms and the Service Desk, each with its module's rules) goes from draft to published: it is designed in the common builder, translated with the engine's translator, fully validated and published by a person (a different one if the company separates design from publishing). The published version is frozen with its fingerprint and is the one new audits use; to change it a new version is opened and compared with the previous one, which is kept.",
     "steps": [
       "Draft (new, duplicated, imported or generated from a standard)",
       "Builder: sections, questions, logic, weights and evidence",
@@ -656,12 +656,12 @@ const textos: TextosLineales = {
     "description": "Annual audit programme (ISO 19011) with its recurring plans: it is proposed with objectives, risks and scope, management approves it and its plans (type, scopes from the site › plant › area › line › workstation tree, recurrence, window, auditors and assignment strategy) generate the audits on their own through the common scheduler, without duplicates even if two processes run; assignment rotates, skips absences and respects the type’s independence; plan compliance is followed in the calendar.",
     "steps": [
       "Proposed programme (objectives, risks and scope)",
-      "Programme approval",
+      "Programme approval (whoever proposes it does not approve it)",
       "Recurring plans: type, scopes, recurrence, window, auditors and strategy",
       "Automatic generation by the common scheduler (no duplicates)",
       "Assignment with rotation, skipping absences and with the type’s independence",
       "Advance notice to the auditor",
-      "Compliance follow-up: on time, late, overdue and pending",
+      "Compliance follow-up (also on the analytics catalogue dashboard): on time, late, overdue and pending",
       "Programme closure and review"
     ]
   },
@@ -674,7 +674,7 @@ const textos: TextosLineales = {
       "Bank questions in each run (random or rotating)",
       "Performed by the person of the level; on-the-spot correction",
       "Findings and actions for the NOKs",
-      "Coverage per layer: compliance, NOK share and repeated NOKs",
+      "Coverage per layer (catalogue metric): compliance, NOK share and repeated NOKs",
       "Escalation to the next level if it is not done or comes out red"
     ]
   },
@@ -689,6 +689,45 @@ const textos: TextosLineales = {
       "BPM follow-up if the company has the process published",
       "Next level if it is still unresolved",
       "Resolved when done or closed (chained log)"
+    ]
+  },
+  "external_audit": {
+    "name": "Audit by an external auditor",
+    "description": "An external auditor (from the auditor records, with a signed NDA, declared independence and no conflicts when the audit type requires independence) performs one audit or those of a plan through a personal link: minimum scope, a time limit capped by the company, revocable, only the token fingerprint is stored and, if the company requires it, entry with a one-time code sent to their email (limited attempts). They work with the same screen and the same scoring as inside, upload evidence to Documents and sign; every view and every action is logged. A company user reviews and closes it.",
+    "steps": [
+      "Grant the link (auditor with NDA and independence; the auditee cannot grant it)",
+      "Email to the auditor in their language with the link",
+      "One-time code by email if the company requires it (limited attempts)",
+      "Execution with the common scoring: answers, evidence and signature",
+      "Submission (complete, with score and traffic light) and notice to the owner",
+      "Internal review: proposed findings to findings and actions",
+      "Closure and link revoked or expired (every access logged)"
+    ]
+  },
+  "supplier_audit": {
+    "name": "Supplier or customer self-assessment through the portal",
+    "description": "The company assigns a published form to suppliers or customers: one audit is created per recipient and their contacts get a notice and an email in their language. They answer it in their portal with evidence and signature (same scoring as inside; they only see their own); the company reviews it and turns it into findings and actions; a supplier self-assessment can feed its Suppliers risk assessment (proposed from the risk criteria of the questions and confirmed by a person) and, if needed, an on-site audit is scheduled.",
+    "steps": [
+      "Assign the published form to suppliers or customers",
+      "Notice and email to their portal contacts in their language",
+      "Answer in the portal with evidence and signature",
+      "Submission and notice to the owner",
+      "Review: proposed findings to findings and actions",
+      "Supplier: risk assessment from the self-assessment (confirmed by a person)",
+      "On-site audit if needed and closure"
+    ]
+  },
+  "audit_ai_assist": {
+    "name": "AI suggestions in audits",
+    "description": "With audit AI switched on by the company, a person asks for a suggestion: questions from a standard in the library or a text, the summary of an audit, or findings with their root cause and action when reviewing. It goes through the AI Hub (provider and model per function, guardrails, personal data redaction, budget, usage and cost recorded); anything above the company classification ceiling only goes to a local AI and, without one, is not sent. Nothing is saved until the person confirms it through the usual routes.",
+    "steps": [
+      "Request by a person (builder or review)",
+      "Check that the company has AI switched on",
+      "Classification: internal or the highest of the evidence; ceiling and local provider",
+      "Call through the AI Hub (guardrails, budget, usage and cost)",
+      "Clean suggestion (only valid questions; findings only for what failed)",
+      "The person reviews, changes or discards",
+      "What is accepted is saved through the usual routes (chained log with the hash)"
     ]
   },
   "access_review_campaign": {
@@ -843,6 +882,18 @@ const textos: TextosLineales = {
       "Approve or send back (never someone involved)",
       "Close (or discard optional ones)",
       "Improvement actions: tasks and lessons"
+    ]
+  },
+  "workflow_common_core": {
+    "name": "Common workflow core",
+    "description": "Every workflow engine (BPMN, approvals, automation rules and workflows, the Service Desk designer and demand) shares one clock that wakes whatever is due every minute, one condition language with a trace, segregation of duties and quorum when deciding, one action catalogue and one execution log with its duration. Automation workflows and the Service Desk designer are translated into a BPMN process when saved and run on the common BPMN engine; their old engine is retired once nothing is left running in it.",
+    "steps": [
+      "Common clock tick (every minute)",
+      "Wake what is due in each engine (clock or business-hours deadline)",
+      "Evaluate conditions in the common language (with trace)",
+      "Decide the step: common segregation of duties and quorum",
+      "Run the action from the common catalogue (automation and designer, on the BPMN engine)",
+      "Log the execution with its duration"
     ]
   }
 }

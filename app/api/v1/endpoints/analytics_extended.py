@@ -19,6 +19,7 @@ from app.models.user import User
 from pydantic import BaseModel
 from app.core.periodo import CON_HORA, SIN_HORA, Periodo, periodo
 from app.models.user import UserRole
+from app.services.textos_de_salida import texto
 
 
 
@@ -71,7 +72,7 @@ def adhoc_analytics(
         return JSONResponse(status_code=400, content={"detail": f"Error de datos: {str(e)}"})
     except Exception as e:
         logger.error("Error inesperado en analytics_adhoc: %s", e, exc_info=True)
-        return JSONResponse(status_code=500, content={"detail": "Error interno al ejecutar la consulta."})
+        return JSONResponse(status_code=500, content={"detail": texto("analitica.consulta_error_interno"), "code": "error_interno"})
 
 @router.get("/drilldown", summary="Analytics drilldown", status_code=status.HTTP_200_OK)
 def analytics_drilldown(

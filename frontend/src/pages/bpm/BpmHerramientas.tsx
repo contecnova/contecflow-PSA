@@ -102,14 +102,14 @@ export function BpmSimulacionModal({ processId, xml, onClose }: { processId: str
               <ul>{[...res.problems, ...res.warnings].map((p, i) => <li key={i}>{textoProblema(t, p)}</li>)}</ul>
             )}
             {res.stuck.length > 0 && (
-              <ul>{res.stuck.map(s => <li key={s.element_id}>{t('bpm.union_esperando', { name: s.name || s.element_id, n: s.arrived, total: s.expected })}</li>)}</ul>
+              <ul>{res.stuck.map(s => <li key={s.element_id}>{t('bpm.union_esperando', { name: s.name || t('legible.paso_sin_nombre'), n: s.arrived, total: s.expected })}</li>)}</ul>
             )}
             {res.actions.length > 0 && (
               <div className="u-text2-sm">{t('bpm.acciones_que_ejecutaria')}: {res.actions.map(a => t(`bpm.accion_${a.action}`)).join(', ')}</div>
             )}
             <BpmDiagrama xml={xml} alto="bajo" hechos={res.path.map(p => p.element_id)} activos={res.stuck.map(s => s.element_id)} />
             <ol className="u-text2-sm">
-              {res.path.map((p, i) => <li key={i}>{p.name || p.element_id} <span className="u-text2-xs">({textoTipo(t, p.type)})</span></li>)}
+              {res.path.map((p, i) => <li key={i}>{p.name || t('legible.paso_sin_nombre')} <span className="u-text2-xs">({textoTipo(t, p.type)})</span></li>)}
             </ol>
           </div>
         )}

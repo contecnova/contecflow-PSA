@@ -29,9 +29,6 @@ export type Question = PreguntaDeEvaluacion
 
 export type AnswerMap = RespuestasDeEvaluacion
 
-/** Cuerpo de `ReviewQuestionIn` / `ReviewQuestionUpdate`. */
-export type QuestionPayload = Partial<Pick<Question, 'key' | 'label' | 'hint' | 'kind' | 'required' | 'scale_min' | 'scale_max'>>
-
 export type EligiblePool = EvaluadoresElegibles
 
 export type EligibleUser = EvaluadoresElegibles['users'][number]
@@ -82,16 +79,8 @@ export const REVIEW_TYPES = [
 
 export const TYPE_BY_ID = Object.fromEntries(REVIEW_TYPES.map(t => [t.id, t]))
 
-export const QUESTION_KINDS = [
-  { id: 'rating_5',     label: 'pagina_perf.puntuacion_1_5' },
-  { id: 'rating_10',    label: 'pagina_perf.puntuacion_1_10' },
-  { id: 'scale_likert', label: 'pagina_perf.likert_1_5' },
-  { id: 'yes_no',       label: 'pagina_perf.si_no' },
-  { id: 'text_short',   label: 'pagina_perf.texto_corto' },
-  { id: 'text_long',    label: 'pagina_perf.texto_largo' },
-]
-
-export const KIND_LABEL = Object.fromEntries(QUESTION_KINDS.map(k => [k.id, k.label]))
+// Cierre de F7 (01-12-2026): el tipo de cada pregunta lo edita el constructor común (`frm.tipo_*`); las clases del
+// módulo (`rating_5`, `yes_no`…) las deduce el servidor (performance_service/motor.py).
 
 export const isRatingKind = (k: string) => k === 'rating_5' || k === 'rating_10' || k === 'scale_likert'
 

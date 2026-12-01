@@ -20,7 +20,7 @@ Y el defecto con consecuencia: una instancia creada por la puerta del Service
 Desk se quedaba **sin configuracion**, porque ese endpoint no la recibia. Quien
 la consume la lee asi —comprobado en `endpoints/salesforce_sync.py`—:
 
-    config = json.loads(decrypt_value(inst.encrypted_config) if inst.encrypted_config else "{}")
+    config = config_de_instancia(db, inst)   # D-16: almacén común de credenciales
 
 ...y sin `instance_url` ni `access_token` responde **503 «credentials
 incomplete»**. No hay endpoint para rellenarla despues, asi que la integracion
@@ -38,7 +38,6 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 from app.core.config import settings
-from app.core.encryption import encrypt_value
 from app.models.marketplace import IntegrationConnector
 from app.models.marketplace import IntegrationInstance
 from app.core.codigos_de_error import error
@@ -171,6 +170,18 @@ def _descripcion(db: Session, conector, *, user_id: Optional[str] = None,
     return conector.description
 
 
+def config_de_instancia(db: Session, inst) -> dict:
+    """La configuración de una instancia instalada (con sus secretos), del almacén común de
+    credenciales (D-16 resto, migración 253: antes `integration_instances.encrypted_config`)."""
+    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, secreto_de_conexion
+    texto = secreto_de_conexion(db, CONEXION_MARKETPLACE, inst.id, "config") if inst is not None else None
+    try:
+        datos = json.loads(texto or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
 def _seed_connectors(db: Session) -> None:
     # 30-11-2026 (multitenant.md §7.5): el catálogo de serie es global, nunca de la empresa que abre.
     from app.services.catalogos_de_fabrica import sembrar_globales_si_faltan
@@ -250,19 +261,23 @@ def crear_instancia(
     instalación falla y no se guarda ningún secreto.
     """
     config_json = json.dumps(config or {})
-    cifrada = encrypt_value(config_json)
 
     instancia = IntegrationInstance(
         organization_id=organization_id,
         connector_id=connector.id,
         name=name,
-        encrypted_config=cifrada,
         sync_direction=sync_direction,
         sync_frequency=sync_frequency,
         is_enabled=True,
         created_by=user_id,
     )
     db.add(instancia)
+    db.flush()
+    # D-16 resto (migración 253): la configuración (con sus secretos) va cifrada al almacén común de
+    # credenciales (`conexion.marketplace`, `conexion_id` = id de la instancia), con auditoría.
+    from app.services.integration_credentials_service import CONEXION_MARKETPLACE, guardar_secreto_de_conexion
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_MARKETPLACE, conexion_id=instancia.id, clave="config",
+                                valor=config_json, organization_id=instancia.organization_id, actor_id=user_id)
     db.commit()
     db.refresh(instancia)
     return instancia

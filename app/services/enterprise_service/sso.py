@@ -7,7 +7,6 @@ from __future__ import annotations
 
 
 from sqlalchemy.orm import Session
-from app.core.encryption import encrypt_value
 from app.models.enterprise import SSOConfig
 from app.services.audit import audit_log
 from typing import TYPE_CHECKING
@@ -48,14 +47,14 @@ def validate_sso_config(config) -> dict:
     """Validate SSO configuration fields without authenticating."""
     issues = []
     if config.provider == "saml":
-        if not config.saml_entity_id: issues.append("Falta Entity ID del IdP")
-        if not config.saml_sso_url:   issues.append("Falta SSO URL del IdP")
-        if not config.saml_certificate: issues.append("Falta certificado X.509 del IdP")
+        if not config.saml_entity_id: issues.append(texto("sso.falta.entity_id"))
+        if not config.saml_sso_url:   issues.append(texto("sso.falta.sso_url"))
+        if not config.saml_certificate: issues.append(texto("sso.falta.certificado"))
     elif config.provider in ["oidc", "google", "azure_ad", "okta"]:
-        if not config.oidc_client_id:     issues.append("Falta Client ID")
-        if not config.oidc_client_secret: issues.append("Falta Client Secret")
+        if not config.oidc_client_id:     issues.append(texto("sso.falta.client_id"))
+        if not config.oidc_client_secret: issues.append(texto("sso.falta.client_secret"))
         if config.provider == "oidc" and not config.oidc_discovery_url:
-            issues.append("Falta Discovery URL (OIDC)")
+            issues.append(texto("sso.falta.discovery"))
     return {
         "valid": len(issues) == 0,
         "issues": issues,
@@ -78,6 +77,7 @@ import re as _re
 from urllib.parse import urlparse
 
 from app.core.config import settings
+from app.services.textos_de_salida import texto
 
 _GUID = _re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _DOMINIO = _re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
@@ -217,6 +217,15 @@ def validar_entrada_sso(data: dict, proveedor, *, actual=None) -> dict:
 
 # ── SSO ───────────────────────────────────────────────────────────────────────
 
+def _guardar_secreto(db: Session, config, secreto, *, actor_id=None) -> None:
+    """El secreto OIDC, en el almacén común (D-16 resto completo, migración 258). No confirma."""
+    if not secreto:
+        return
+    from app.services.integration_credentials_service import CONEXION_SSO, guardar_secreto_de_conexion
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_SSO, conexion_id=config.id, clave="oidc_client_secret",
+                                valor=str(secreto), organization_id=config.organization_id, actor_id=actor_id)
+
+
 def list_sso_configs(db: Session) -> list:
     return [serialize_sso(c) for c in db.query(SSOConfig).filter(SSOConfig.is_deleted == False).all()]
 
@@ -239,11 +248,13 @@ def create_sso_config(payload, current_user, db: Session) -> dict:
     # SSO GLOBAL, válido para todas. Solo un superadmin puede crear uno sin empresa.
     if not data.get("organization_id") and not getattr(current_user, "is_superadmin", False):
         raise error(403, "sso_otra_empresa", detail="Un SSO sin empresa solo lo crea la plataforma")
-    if data.get("oidc_client_secret"):
-        data["oidc_client_secret"] = encrypt_value(data["oidc_client_secret"])
+    secreto = data.pop("oidc_client_secret", None)
     config = SSOConfig(created_by=current_user.id, **data)
     db.add(config)
-    db.flush()  # el id existe antes de auditarlo
+    db.flush()  # el id existe antes de auditarlo (y antes de colgarle su secreto)
+    _guardar_secreto(db, config, secreto, actor_id=current_user.id)
+    if secreto:
+        data["oidc_client_secret"] = secreto   # solo para la auditoría de abajo, que lo enmascara
     # GRC: del secreto solo consta que se puso; nunca su valor.
     audit_log(db, current_user, "CREATE", "sso_configs", config.id, payload.provider,
               new_values={k: ("***" if k == "oidc_client_secret" and v else
@@ -264,10 +275,22 @@ def update_sso_config(config_id: str, payload, current_user, db: Session) -> dic
     data = validar_entrada_sso(data, config.provider, actual=config)  # incidencia 9 (23-11-2026)
     if "role_mapping" in data and data["role_mapping"] is not None:
         data["role_mapping"] = _json.dumps(data["role_mapping"])
-    if "oidc_client_secret" in data and data["oidc_client_secret"]:
-        data["oidc_client_secret"] = encrypt_value(data["oidc_client_secret"])
+    if "oidc_client_secret" in data:
+        secreto = data.pop("oidc_client_secret")
+        if secreto:   # vacío = se queda el que hay
+            _guardar_secreto(db, config, secreto, actor_id=getattr(current_user, "id", None))
+            data_secreto = True
+        else:
+            data_secreto = False
+    else:
+        data_secreto = False
     for k, v in data.items():
         setattr(config, k, v)
+    if "organization_id" in data:
+        from app.services.integration_credentials_service import CONEXION_SSO, mover_secretos_de_conexion
+        mover_secretos_de_conexion(db, CONEXION_SSO, config.id, config.organization_id)
+    if data_secreto:
+        data["oidc_client_secret"] = "***"   # solo para la auditoría de abajo
     # Revisión GRC 2026-11b: crear SSO se auditaba; cambiarlo (o rotar su
     # secreto) y borrarlo, no. Del secreto sólo consta que cambió.
     audit_log(db, current_user, "UPDATE", "sso_configs", config.id, config.provider,
@@ -283,9 +306,13 @@ def delete_sso_config(config_id: str, db: Session, current_user=None) -> dict:
         raise ValueError("not_found")
     config.is_active = False
     config.is_deleted = True
+    # D-16 (migración 258): el borrado no tiene vuelta atrás; su secreto no se guarda más.
+    from app.services.integration_credentials_service import CONEXION_SSO, borrar_secretos_de_conexion
+    borrar_secretos_de_conexion(db, CONEXION_SSO, config.id, organization_id=config.organization_id,
+                                actor_id=getattr(current_user, "id", None))
     audit_log(db, current_user, "DELETE", "sso_configs", config.id, config.provider)
     db.commit()
-    return {"ok": True, "message": "Configuracion SSO eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.sso_eliminado")}
 
 
 def get_sso_config_for_test(config_id: str, db: Session):

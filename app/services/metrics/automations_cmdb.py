@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
 @register_metric("automation_success_rate")
@@ -37,7 +38,7 @@ def metric_automation_success_rate(
         rows = []
         for r in q.all():
             rows.append({
-                "label": "Exitosa" if r.success else "Fallida",
+                "label": etiqueta_de_metrica("exitosa" if r.success else "fallida"),
                 "value": r.cnt,
             })
     except Exception:
@@ -105,7 +106,8 @@ def metric_cmdb_items_by_status(
             CI.status
         ).order_by(func.count(CI.id).desc())
 
-        rows = [{"label": getattr(r.status, "value", r.status) or "Sin estado", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.ci_estado", r.status), "code": getattr(r.status, "value", r.status),
+                 "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_cmdb_items_by_status: excepcion ignorada", exc_info=True)
         rows = []
@@ -131,7 +133,8 @@ def metric_cmdb_items_by_environment(
             CI.environment.isnot(None), CI.is_active.is_(True)
         ).group_by(CI.environment).order_by(func.count(CI.id).desc())
 
-        rows = [{"label": r.environment, "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.entorno", r.environment, "sin_entorno"), "code": r.environment,
+                 "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_cmdb_items_by_environment: excepcion ignorada", exc_info=True)
         rows = []
@@ -159,7 +162,8 @@ def metric_cmdb_items_by_type(
             CI.ci_type
         ).order_by(func.count(CI.id).desc()).limit(top_n)
 
-        rows = [{"label": getattr(r.ci_type, "value", r.ci_type) or "Sin tipo", "value": r.cnt} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.ci_tipo", r.ci_type, "sin_tipo"),
+                 "code": getattr(r.ci_type, "value", r.ci_type), "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_cmdb_items_by_type: excepcion ignorada", exc_info=True)
         rows = []
@@ -185,7 +189,7 @@ def metric_clients_by_industry(
             Client.is_active == True,
         ).group_by(Client.industry).order_by(func.count(Client.id).desc()).limit(top_n)
 
-        rows = [{"label": r.industry or "Sin sector", "value": r.cnt} for r in q.all()]
+        rows = [{"label": r.industry or etiqueta_de_metrica("sin_sector"), "value": r.cnt} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_clients_by_industry: excepcion ignorada", exc_info=True)
         rows = []
@@ -224,7 +228,7 @@ def metric_opportunity_by_owner(
         for r in q.all():
             weighted = (r.revenue or 0) * (r.avg_prob or 0) / 100
             rows.append({
-                "label": users_map.get(r.owner_id, "Sin propietario"),
+                "label": users_map.get(r.owner_id, etiqueta_de_metrica("sin_propietario")),
                 "value": round(float(weighted), 0),
                 "opportunities": r.cnt,
                 "total_revenue": round(float(r.revenue or 0), 0),

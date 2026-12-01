@@ -4,7 +4,6 @@ Parte de `app.services.performance_service` (auditoria 2026-11, #24): se partio 
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from sqlalchemy.orm import Session
-from app.models.performance import ReviewQuestion
 from app.models.user import User
 # ── Guardas por organizacion, movidas del endpoint ───────────────────────────
 #
@@ -27,19 +26,13 @@ def _org_de(user) -> "str | None":
     return getattr(user, "organization_id", None)
 
 
-def pregunta_propia(db: Session, user, question_id: str) -> ReviewQuestion:
-    """La pregunta, si es de la organizacion del usuario. 404 si no."""
-    fila = (
-        db.query(ReviewQuestion)
-        .filter(
-            ReviewQuestion.id == question_id,
-            ReviewQuestion.organization_id == _org_de(user),
-        )
-        .first()
-    )
-    if not fila:
+def pregunta_propia(db: Session, user, question_id: str):
+    """La pregunta del cuestionario de un ciclo (motor común, F7), si es de la organizacion del usuario. 404 si no."""
+    from app.services.performance_service import motor
+    fila, ciclo = motor.pregunta_por_id(db, _org_de(user), question_id)
+    if fila is None:
         raise error(404, "no_encontrado", detail="Pregunta no encontrada", que="pregunta")
-    return fila
+    return motor.a_pregunta(fila, ciclo)
 
 
 def objetivo_propio(db: Session, user, goal_id: str) -> DevGoal:

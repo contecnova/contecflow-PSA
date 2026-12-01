@@ -45,7 +45,7 @@ Todas con `organization_id` NOT NULL y sus únicos con la empresa delante (`test
 | `cert_entidades` | Empresas colaboradoras (certificadoras, proveedores ENX, consultoras, auditores SOX, laboratorios 62443, autoridades), enlazables a Proveedores (`subcontractor_id`) | `(org, nombre)` |
 | `cert_auditores` | Personas externas: cualificación, independencia, conflictos, NDA, periodo de actuación, supresión RGPD | — |
 | `aud_accesos` (antes `cert_accesos`; clase `CertAcceso`, `origen = 'certificacion'`) | Acceso temporal de solo lectura: auditor, programa, **huella** del token, desde/hasta, revocación, usos | `(org, token_hash)` |
-| `aud_accesos_registro` (antes `cert_accesos_registro`) | Cada consulta del auditor: recurso, detalle, IP, momento | — |
+| ~~`aud_accesos_registro`~~ (antes `cert_accesos_registro`) | Retirada en la 243 (D-15): cada consulta del auditor es una entrada de la auditoría común (`AUDITOR_READ`; recurso, detalle, IP, momento) | — |
 | `aud_auditorias` (antes `cert_auditorias`; clase `CertAuditoria`, `origen = 'certificacion'`) | Interna, certificación F1/F2, seguimiento, renovación, cliente, regulatoria; plan, agenda, muestras, conclusión | `(org, codigo)` AUD-0001 (compartido con Auditorías) |
 | `aud_hallazgos` (antes `cert_hallazgos`; clase `CertHallazgo`) | NC mayor/menor, observación, oportunidad; quién corrigió y quién cerró | `(org, codigo)` HAL-0001 (compartido con Auditorías) |
 | `aud_acciones` (antes `cert_acciones`; clase `CertAccion`) | CAPA: causa, plan, plazo, responsable, tarea, hecha/verificada y por quién | — |
@@ -166,7 +166,8 @@ editar, el de la empresa si es propio o editado. Tests: `tests/test_certificacio
   `medible_por_plataforma` se miden solos (MFA, contraseñas, cadena de auditoría, SoD, copias, retención con el
   informe de cumplimiento; recertificación, revisión de proveedores, CMDB, vulnerabilidades, CAB e incidentes con
   sus tablas; desde el 30-11-2026, procesos documentados en el BPM con responsable y versiones,
-  `procesos_documentados`, docs/BPM.md §12.6), cada medida en su punto de guardado. Aportan una evidencia del sistema por control y día
+  `procesos_documentados`, docs/BPM.md §12.6; desde F6 de Auditorías, `programa_auditoria_interna`,
+  `acciones_correctivas_a_tiempo` y `lpa_al_dia`, §Auditorías F6), cada medida en su punto de guardado. Aportan una evidencia del sistema por control y día
   (`informe_sistema`, contenido JSON + SHA-256, 31 días en verde). Las tareas enlazadas cerradas aportan la suya.
 
 ## 5. Evidencias (§3.4)
@@ -205,7 +206,7 @@ queda creado (se ve en la auditoría `GENERATE` que no llegó).
   de actuación; dura como mucho `acceso_auditor_max_dias`. El token se muestra una vez y solo se guarda su SHA-256.
   `GET /certificaciones/auditor/{token}` (vista) y `.../paquete` (paquete firmado) son rutas anónimas
   (docs/seguridad/rutas_anonimas.md): sesión de sistema con motivo, **publican** la empresa del acceso, solo ven su
-  programa y apuntan cada consulta en `aud_accesos_registro` (antes `cert_accesos_registro`) y en la auditoría (`AUDITOR_READ`). Revocado, caducado
+  programa y apuntan cada consulta en la auditoría (`AUDITOR_READ`, una entrada marcada como registro de acceso (D-15, migración 243: en la auditoría común encadenada)). Revocado, caducado
   o auditor suprimido/inactivo: 401 `cert_acceso_no_valido`.
 - **Certificados** (§3.7): sin `valido_hasta`, 3 años; sin `proxima_auditoria`, seguimiento a 12 y 24 meses y
   renovación al vencer; TISAX no puede pasar de 3 años. Cambiar fechas rearma los avisos.
@@ -259,7 +260,7 @@ implantó (`cert_sod_implantador_no_prueba`), quien corrigió un hallazgo o hizo
 - **Retención y bloqueo legal** (`app/db/bloqueo_legal.py`): `cert_evidencias`, `aud_auditorias` con `origen =
   'certificacion'` (antes `cert_auditorias`; cerradas, con hallazgos y CAPA en cascada), `cert_programas`
   (cerrados), `cert_incidentes` (cerrados o descartados, con comunicaciones), `cert_auditores` (inactivos) y
-  `aud_accesos_registro` (antes `cert_accesos_registro`). Textos `retencion_tipo_cert_*`.
+  (`cert_accesos_registro` dejó de ser tipo en la 243: las consultas son evidencia en la auditoría común). Textos `retencion_tipo_cert_*`.
 - **RGPD** (`certificaciones/rgpd.py`): auditores externos (copia y supresión por ficha o por correo desde las
   solicitudes RGPD de `cab_service/gdpr.py`: seudonimiza, revoca accesos y quita la IP del registro; bajo bloqueo
   legal, 409 `cert_auditor_bajo_bloqueo_legal`); las personas internas reciben sus papeles en la copia RGPD
@@ -355,3 +356,38 @@ Tareas; sin datos personales nuevos.
 - Los códigos `AUD-`/`HAL-` salen de la numeración común (mayor usado en toda la tabla y saltando ocupados).
 - `/api/v1/certificaciones` entra en el registro ABAC (`app/core/abac_registry.py`), donde faltaba.
 - Ver [docs/AUDITORIAS.md](AUDITORIAS.md) §11.
+
+## Auditor externo que ejecuta (Auditorías F5, 30-11-2026)
+
+El acceso del auditor de Certificaciones **no cambia**: `/auditor/<token>` sigue siendo de solo lectura de UN
+programa (filas `origen = 'certificacion'` de `aud_accesos`). Para que un auditor de `cert_auditores` **ejecute** una
+auditoría del módulo, se le concede un enlace desde Auditorías › Externos y portales (`/auditoria-externa/<token>`,
+filas `origen = 'auditorias'` de la misma tabla): las mismas condiciones (activo, NDA firmado, independencia
+declarada y periodo de actuación) más alcance de una auditoría o un plan, código por correo opcional con intentos
+limitados, sin conflictos de interés si el tipo exige independencia y el registro de cada acceso en la auditoría
+común encadenada (D-15). Un token del módulo no abre `/auditor/<token>` y al revés. La supresión RGPD del auditor
+seudonimiza también lo que respondió como externo. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §14.
+
+## Auditorías F6 (30-11-2026): alias retirados y auditorías como evidencia de controles
+
+- **Alias retirados (D2).** La pestaña de auditorías (`AuditoriasCert.tsx`) usa ya `/api/v1/auditorias` (con
+  `ficha=certificacion` y `programa_cert_id` para listar; crear, editar y registrar hallazgos de una de Certificaciones
+  van a esta misma fachada, `certificaciones/auditorias.py`, con las mismas reglas y `certificaciones.auditar`). Las 14
+  rutas `/certificaciones/auditorias|hallazgos|acciones` siguen respondiendo igual pero son **obsoletas**
+  (`deprecated`, fuera de OpenAPI): [integraciones/RUTAS_OBSOLETAS.md](integraciones/RUTAS_OBSOLETAS.md). Los accesos
+  de solo lectura (`/accesos`, `/auditor/<token>`) no son alias y no cambian.
+- **Medidas nuevas** (`catalogo.MEDIDAS`): `programa_auditoria_interna` (control común `auditoria-interna`),
+  `acciones_correctivas_a_tiempo` (`no-conformidades-acciones-correctivas`) y `lpa_al_dia` (para controles propios).
+  Salen de los controles `audit_*` del informe de cumplimiento (`auditorias/cumplimiento.py`) con su estado tal cual:
+  sin auditorías o sin acciones es `info` (no se mide), no «cumple». Aportan su evidencia del sistema como las demás.
+- Detalle: [AUDITORIAS.md](AUDITORIAS.md) §15.2 y §15.3.
+
+## `aplica_si` en el lenguaje común de condiciones (Auditorías F7, 30-11-2026)
+
+La expresión `aplica_si` de las plantillas (`<parametro> <op> <literal>` con `and`/`or`) era un séptimo lenguaje de
+condiciones. Ahora se lee y se evalúa en `app/services/flujos_comunes/condiciones.py` (`leer_aplica_si` y el
+adaptador `desde_aplica_si`, registrado como `certificaciones_aplica_si`), con comparación exacta y la misma regla de
+siempre para un parámetro que falta (solo cumple `!=`). `app/services/certificaciones/expresiones.py` conserva su API
+(`validar`, `evaluar`, `ExpresionNoValida`) y solo adapta: las plantillas guardadas no cambian. Paridad con la
+evaluación de antes en `tests/test_formularios_f7.py`; detalle en [AUDITORIAS.md](AUDITORIAS.md) §16.3. La IA de
+auditorías (§16.4 de ese manual) también sirve para auditorías de certificación: propone, no guarda.

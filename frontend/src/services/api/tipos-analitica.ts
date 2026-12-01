@@ -944,6 +944,9 @@ type CampoDeCluster = {
   suggested_action: 'create_problem' | 'review' | 'monitor'
   ticket_numbers: string[]
   root_ci_ids: string[]
+  /** Sin ids a la vista (30-11-2026): los CI por «código · nombre». */
+  ci_label?: string | null
+  root_ci_labels?: string[]
 }
 
 /** alert_correlation.list_alert_clusters: un cluster. */

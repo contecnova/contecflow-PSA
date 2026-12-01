@@ -142,7 +142,8 @@ export interface DetalleDeDemanda extends ResumenDeDemanda {
   documents: DocumentoDeExpediente[]
   comments: ComentarioDeExpediente[]
   committee: { required: boolean; date: string | null; reasons: string[] }
-  result: { kind: string | null; project_id: string | null; change_request_id: string | null; proposal_id: string | null; actions?: Array<{ action: string; ok: boolean; id?: string | null; error?: string | null; at?: string }> } | null
+  // *_label y actions[].label (30-11-2026): lo creado por «código · nombre»; nunca el id a la vista.
+  result: { kind: string | null; project_id: string | null; change_request_id: string | null; proposal_id: string | null; project_label?: string | null; change_request_label?: string | null; proposal_label?: string | null; actions?: Array<{ action: string; ok: boolean; id?: string | null; label?: string | null; error?: string | null; at?: string }> } | null
   actions: {
     can_edit_fields: boolean; can_submit: boolean; can_comment: boolean; can_upload: boolean; can_withdraw: boolean
     can_schedule_committee: boolean; can_generate_summary: boolean; can_execute: boolean

@@ -268,10 +268,13 @@ def test_el_run_que_despierta_de_una_espera_sigue_en_su_empresa(db):
     assert db.info["organization_id"] == 1, "el contexto de la sesión se restaura"
 
 
-def test_la_cola_de_flujos_procesa_cada_elemento_en_su_empresa(db):
+def test_la_cola_de_flujos_procesa_cada_elemento_en_su_empresa(db, monkeypatch):
     from app.models.billing_reports import AutomationWorkflow, WorkflowExecution
     from app.models.bookings import WorkflowQueueItem
     from app.services.bookings_service.cola_de_flujos import process_workflow_queue_record
+    from app.services.flujos_comunes import en_bpmn
+    # El motor viejo (convivencia, FLUJOS_EN_BPM P4); el BPMN lo cubre tests/test_flujos_p4_paridad.py.
+    monkeypatch.setattr(en_bpmn, "usa_bpmn", lambda *a, **k: False)
     _org(db, "1")
     _org(db, "org-q")
     ahora = datetime.now(timezone.utc) - timedelta(minutes=1)

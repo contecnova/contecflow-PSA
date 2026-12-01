@@ -12,7 +12,6 @@ from app.models.performance import (
     PerformanceReview,
     ReviewCycleStatus,
     ReviewStatus,
-    ReviewQuestion,
     QuestionKind,
     Review360Campaign,
     Review360CampaignStatus,
@@ -21,6 +20,7 @@ from app.models.user import User
 from app.models.enterprise import Notification, NotificationType
 
 from app.services.performance_service.evaluaciones import eligible_reviewers
+from app.services.performance_service import motor
 from app.services.performance_service.ciclos_y_preguntas import (
     get_cycle,
     list_questions,
@@ -151,7 +151,6 @@ def _evaluaciones_de_la_campana(camp, cycle_id: str, subject_id: str,
             reviewee_id=subject_id,
             reviewer_id=reviewer_id,
             review_type=rtype,
-            answers_json={},
         )
 
     salida = []
@@ -218,12 +217,7 @@ def create_campaign(
 def _notify_reviewers(db: Session, *, subject: User, reviews: list[PerformanceReview]) -> None:
     """Encola Notification para cada reviewer y, si SMTP está configurado,
     envía además un email."""
-    type_label = {
-        "self":    "tu autoevaluación",
-        "manager": "tu evaluación como manager",
-        "peer":    "una evaluación entre pares",
-        "upward":  "una evaluación upward",
-    }
+    # 30-11-2026: textos del catálogo (`eval360.*`) en el idioma de cada evaluador.
     # Pre-cargamos los reviewers para poder mandar email (si lo hay)
     reviewer_ids = list({r.reviewer_id for r in reviews})
     reviewers_by_id = {
@@ -239,13 +233,14 @@ def _notify_reviewers(db: Session, *, subject: User, reviews: list[PerformanceRe
         send_email = None
 
     for r in reviews:
-        label = type_label.get(r.review_type, "una evaluación")
-        title = (
-            f"Tienes pendiente {label} para ti mismo"
-            if r.review_type == "self"
-            else f"Tienes pendiente {label} de {subject.full_name}"
-        )
-        body = "Accede al módulo de evaluaciones para completarla."
+        from app.services.formato_regional import idioma_de_salida
+        from app.services.textos_de_salida import texto
+        idioma = idioma_de_salida(db, user_id=r.reviewer_id)
+        tipo = r.review_type if r.review_type in ("self", "manager", "peer", "upward") else "otra"
+        title = (texto("eval360.pendiente_propia", idioma) if r.review_type == "self"
+                 else texto("eval360.pendiente", idioma, tipo=texto(f"eval360.tipo.{tipo}", idioma),
+                            persona=subject.full_name))
+        body = texto("eval360.cuerpo", idioma)
         db.add(Notification(
             user_id=r.reviewer_id,
             type=NotificationType.system,
@@ -261,10 +256,10 @@ def _notify_reviewers(db: Session, *, subject: User, reviews: list[PerformanceRe
         reviewer = reviewers_by_id.get(r.reviewer_id)
         if send_email and reviewer and getattr(reviewer, "email", None):
             html = (
-                f"<p>Hola {reviewer.full_name},</p>"
+                f"<p>{texto('chat.resumen.saludo', idioma, nombre=reviewer.full_name)}</p>"
                 f"<p>{title}.</p>"
                 f"<p>{body}</p>"
-                f"<p><a href='/performance-reviews'>Abrir evaluaciones</a></p>"
+                f"<p><a href='/performance-reviews'>{texto('eval360.abrir', idioma)}</a></p>"
             )
             try:
                 from app.core.segundo_plano import encolar
@@ -346,6 +341,8 @@ def aggregate_campaign(db: Session, camp: Review360Campaign) -> dict:
     questions = list_questions(db, camp.cycle_id)
 
     submitted = [r for r in (camp.reviews or []) if r.status == ReviewStatus.submitted]
+    # F7: las respuestas, del motor de formularios común, en bloque.
+    respuestas = motor.respuestas_por_evaluacion(db, submitted)
     by_type: dict[str, list[PerformanceReview]] = {"self": [], "manager": [], "peer": [], "upward": []}
     for r in submitted:
         by_type.setdefault(r.review_type, []).append(r)
@@ -364,7 +361,7 @@ def aggregate_campaign(db: Session, camp: Review360Campaign) -> dict:
 
         for q in questions:
             if _is_rating_kind(q.kind):
-                vals = [_coerce_number((r.answers_json or {}).get(q.key)) for r in rvs]
+                vals = [_coerce_number(respuestas.get(r.id, {}).get(q.key)) for r in rvs]
                 vals = [v for v in vals if v is not None]
                 if vals:
                     ratings_agg[q.key] = {
@@ -381,7 +378,7 @@ def aggregate_campaign(db: Session, camp: Review360Campaign) -> dict:
                 # text_short / text_long / yes_no
                 texts = []
                 for r in rvs:
-                    v = (r.answers_json or {}).get(q.key)
+                    v = respuestas.get(r.id, {}).get(q.key)
                     if v in (None, ""):
                         continue
                     if anonymized:
@@ -435,16 +432,10 @@ def history_360_for_subject(db: Session, subject_id: str) -> dict:
     # Batch-load: una sola query para todas las preguntas de todos los ciclos
     # involucrados (resuelve el N+1 que existía al llamar list_questions por
     # cada campaña).
-    cycle_ids = {c.cycle_id for c in camps if c.cycle_id}
-    questions_by_cycle: dict[str, list[ReviewQuestion]] = {cid: [] for cid in cycle_ids}
-    if cycle_ids:
-        for q in (
-            db.query(ReviewQuestion)
-            .filter(ReviewQuestion.cycle_id.in_(cycle_ids))
-            .order_by(ReviewQuestion.order, ReviewQuestion.label)
-            .all()
-        ):
-            questions_by_cycle.setdefault(q.cycle_id, []).append(q)
+    # F7: las preguntas son las del cuestionario del ciclo en el motor común.
+    questions_by_cycle = motor.preguntas_por_ciclo(db, [c.cycle for c in camps if c.cycle_id])
+    respuestas = motor.respuestas_por_evaluacion(
+        db, [r for c in camps for r in (c.reviews or []) if r.status == ReviewStatus.submitted])
 
     series = []
     for camp in camps:
@@ -454,13 +445,13 @@ def history_360_for_subject(db: Session, subject_id: str) -> dict:
         per_question = {}
         for q in rating_qs:
             others = [
-                _coerce_number((r.answers_json or {}).get(q.key))
+                _coerce_number(respuestas.get(r.id, {}).get(q.key))
                 for r in (camp.reviews or [])
                 if r.status == ReviewStatus.submitted and r.review_type != "self"
             ]
             others = [v for v in others if v is not None]
             self_vals = [
-                _coerce_number((r.answers_json or {}).get(q.key))
+                _coerce_number(respuestas.get(r.id, {}).get(q.key))
                 for r in (camp.reviews or [])
                 if r.status == ReviewStatus.submitted and r.review_type == "self"
             ]

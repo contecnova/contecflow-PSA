@@ -16,6 +16,7 @@ from app.services.absence_service import (
 from app.schemas.absences import AbsenceIn, AbsenceReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -103,7 +104,7 @@ def cancel_absence(
         raise error_http(404, "no_encontrado", detail="Ausencia no encontrada", que="ausencia")
     enforce_abac(db, current_user, "absence", absence_id, action="delete")
     solicitudes.cancelar(db, current_user, a)
-    return APIResponse.ok(data={"ok": True, "message": "Ausencia cancelada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.ausencia_cancelada")})
 
 
 @router.patch("/my/{absence_id}", summary="Editar ausencia pendiente o en espera")

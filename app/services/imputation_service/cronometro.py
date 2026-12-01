@@ -24,6 +24,7 @@ from app.services.imputation_service._comun import (
     resolve_user_rate,
 )
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 def _resolve_timer_stop_task(payload, timer: TimerSession, db: Session) -> Optional[Task]:
@@ -167,7 +168,7 @@ def cancel_timer_session(current_user: User, db: Session):
 
     db.delete(timer)
     db.commit()
-    return {"message": "Cronómetro cancelado"}
+    return {"message": texto("imp.cronometro.cancelado")}
 
 
 def _proyecto_valido_para_parar(timer, current_user: User, db: Session):

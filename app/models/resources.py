@@ -1,9 +1,10 @@
 from sqlalchemy import Index, Column, String, Float, DateTime, ForeignKey, Text, Date, Boolean, Integer, Enum, Time
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, synonym
 from sqlalchemy.sql import func
 import enum
 import uuid
 from app.db.base import Base
+from app.models.avisos import Aviso
 from app.models.money import Money
 
 
@@ -63,21 +64,9 @@ class UserSkill(Base):
     skill = relationship("Skill", back_populates="user_skills")
 
 
-class SkillHistory(Base):
-    """Historial de cambios de nivel por skill de un usuario."""
-    __tablename__ = "skill_history"
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    user_id     = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    skill_id    = Column(String(36), ForeignKey("skills.id", ondelete="CASCADE"), nullable=False, index=True)
-    old_level   = Column(Enum(SkillLevel), nullable=True)
-    new_level   = Column(Enum(SkillLevel), nullable=False)
-    notes       = Column(String(255), nullable=True)
-    recorded_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    recorded_at = Column(DateTime(timezone=True), server_default=func.now())
-    user        = relationship("User", foreign_keys=[user_id])
-    skill       = relationship("Skill", foreign_keys=[skill_id])
-    recorder    = relationship("User", foreign_keys=[recorded_by])
+# `SkillHistory` (`skill_history`) ya no existe (migracion 256, 01-12-2026): cada cambio de
+# nivel es una entrada `skill.level` de la auditoria comun encadenada
+# (`app.services.skill_service.anotar_nivel` / `get_skill_history`).
 
 # ── Absences & Vacations ──────────────────────────────────────────────────────
 
@@ -293,27 +282,30 @@ class ResourceAlertType(str, enum.Enum):
     no_utilization = "no_utilization"      # User has 0% allocation 2+ weeks
 
 
-class ResourceAlert(Base):
-    """Alerts for resource issues (overload, skill gaps, etc)."""
-    __tablename__ = "resource_alerts"
+class ResourceAlert(Aviso):
+    """Alerts for resource issues (overload, skill gaps, etc).
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    alert_type = Column(Enum(ResourceAlertType), nullable=False, index=True)
+    D-28 resto (01-12-2026, migración 252): fila `canal = "alerta_recurso"` de la bandeja común
+    `notifications` (`app/models/avisos.py`). Antes, tabla propia `resource_alerts` (mismos ids).
+    """
+    __mapper_args__ = {"polymorphic_identity": "alerta_recurso"}
 
-    # Alert context (e.g., week number, project_id, etc.)
-    context = Column(Text, nullable=True)  # JSON with additional context
-    severity = Column(String(20), default="warning")  # info | warning | critical
-
+    alert_type = synonym("subtipo")
+    # Alert context (e.g., week number, project_id, etc.): JSON en texto
+    context = synonym("detalle")
+    severity = synonym("severidad")   # info | warning | critical
     # Lifecycle
-    triggered_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    acknowledged_at = Column(DateTime(timezone=True), nullable=True)
-    acknowledged_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    triggered_at = synonym("created_at")
+    acknowledged_at = synonym("reconocida_en")
+    acknowledged_by = synonym("reconocida_por")
 
     # Relationships
-    user = relationship("User", foreign_keys=[user_id])
-    acknowledger = relationship("User", foreign_keys=[acknowledged_by])
+    user = relationship("User", foreign_keys="Aviso.user_id")
+    acknowledger = relationship("User", foreign_keys="Aviso.reconocida_por")
+
+    def __init__(self, **kw):
+        kw.setdefault("severity", "warning")
+        super().__init__(**kw)
 
 
 class ResourceUtilizationSnapshot(Base):

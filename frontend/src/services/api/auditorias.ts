@@ -35,6 +35,8 @@ export interface ResumenAud {
   nota: number | null; semaforo: string | null; conclusion: string | null; auditor_usuario_id: string | null
   auditor: string | null; auditado_id: string | null; auditado: string | null; responsable_id: string | null
   responsable: string | null; programa_cert_id: string | null; vencida: boolean; cerrada_en: string | null
+  /** F5 (docs/AUDITORIAS.md §14): la hace alguien de fuera (auditor por enlace, proveedor o cliente por su portal). */
+  ejecutor_externo?: 'auditor' | 'proveedor' | 'cliente' | null; externo_objeto_id?: string | null
 }
 export interface AccionAud {
   id: string; origen: string; hallazgo_id: string; clase: string; metodo: string
@@ -92,6 +94,8 @@ export interface PanelAud {
   auditorias: number; estados: Record<string, number>; semaforos: Record<string, number>; nota_media: number | null
   vencidas: number; hallazgos_abiertos: Record<string, number>; acciones_abiertas: number; acciones_vencidas: number
   eficacia: number | null; recientes: ResumenAud[]
+  // F6 (docs/AUDITORIAS.md §15.1): respaldo de las teselas del catálogo (mismas funciones que las métricas).
+  cumplimiento_plan: number | null; nc_repetidas: number; semaforo_rojo_pct: number | null; escalados_abiertos: number
 }
 
 type Datos = Record<string, unknown>

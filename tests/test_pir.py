@@ -76,7 +76,7 @@ def _pirs(db, **filtro):
 
 def _rellenar_y_enviar(db, usuario, pir, resultado="exito"):
     from app.services.pir import servicio
-    criterios = [{**c, "resultado": "si"} for c in servicio._json(pir.criterios, [])]
+    criterios = [{**c, "resultado": "si"} for c in servicio.cuestionario(db, pir)[0]]   # F7: del motor común
     servicio.guardar(db, usuario, pir.id, {"criterios": criterios, "resultado": resultado,
                                            "objetivos_cumplidos": "si", "hubo_marcha_atras": False})
     return servicio.enviar(db, usuario, pir.id)
@@ -94,7 +94,9 @@ def test_cambio_normal_implantado_programa_pir_obligatoria_hoy_mas_n(db):
     assert pir.obligatorio and pir.motivo == "implantacion" and pir.estado == "programado"
     assert pir.fecha_prevista == date.today() + timedelta(days=10)
     assert pir.responsable_id == "pm-test-id", "el dueño del cambio"
-    assert pir.criterios and pir.preguntas, "cuestionario de fábrica (ITIL 4)"
+    from app.services.pir import servicio
+    criterios, preguntas = servicio.cuestionario(db, pir)   # F7: del motor común
+    assert criterios and preguntas, "cuestionario de fábrica (ITIL 4)"
 
 
 def test_repetir_la_transicion_no_duplica(db):
@@ -129,15 +131,22 @@ def test_momento_cierre_solo_programa_al_cerrar(db):
 def test_la_plantilla_del_tipo_manda_sobre_la_configuracion(db):
     from app.models.pir import PirPlantilla
     from app.services.pir.programacion import al_cambiar_estado_de_cambio
-    db.add(PirPlantilla(organization_id="1", nombre="Estándar", ambito="change", tipo="standard", obligatorio=True,
-                        dias=3, criterios='[{"clave": "ok", "texto": "Funciona"}]', activo=True))
+    from app.services.pir.plantillas import definir_cuestionario
+    plantilla = PirPlantilla(organization_id="1", nombre="Estándar", ambito="change", tipo="standard", obligatorio=True,
+                             dias=3, activo=True)
+    db.add(plantilla)
+    db.flush()
+    # F7: los criterios de la plantilla viven en el motor de formularios común (plantilla con el mismo id).
+    definir_cuestionario(db, "1", plantilla.id, "change", [{"clave": "ok", "texto": "Funciona"}], [], "es",
+                         nombre="Estándar")
     db.commit()
     ch = _cambio(db, "standard")
     al_cambiar_estado_de_cambio(db, ch, "implemented")
     db.commit()
     [pir] = _pirs(db, change_id=ch.id)
     assert pir.obligatorio and pir.fecha_prevista == date.today() + timedelta(days=3)
-    assert '"ok"' in pir.criterios
+    from app.services.pir import servicio
+    assert [c["clave"] for c in servicio.cuestionario(db, pir)[0]] == ["ok"]
 
 
 def test_transicion_por_la_api_programa_la_pir(client, admin_token, db):

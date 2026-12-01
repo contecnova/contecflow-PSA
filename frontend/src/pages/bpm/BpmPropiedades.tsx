@@ -105,7 +105,7 @@ export default function BpmPropiedades({ modelador }: { modelador: unknown }): J
 
   return (
     <div className="ds-card ds-card--compacto bpm-propiedades" aria-label={t('bpm.props_titulo')} role="group">
-      <div className="u-md-700">{t('bpm.props_titulo')} · {sel.businessObject.name || sel.id}</div>
+      <div className="u-md-700">{t('bpm.props_titulo')} · {sel.businessObject.name || t('legible.sin_nombre')}</div>
       {(esHumana || esServicio || tipo === 'bpmn:ExclusiveGateway' || tipo === 'bpmn:InclusiveGateway') && (
         <>
           <Input label={t('bpm.props_asignar_a')} value={attr('assignee')} onChange={e => ponerAttr('assignee', e.target.value)}

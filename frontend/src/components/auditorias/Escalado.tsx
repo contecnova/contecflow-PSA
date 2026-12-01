@@ -19,6 +19,7 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { EscaladoAud, ReglaEscalado } from '../../services/api/auditoriasPlanificacion'
 import { textoEn, useCatalogoAud, useOpcionesDePersonas } from './comun'
+import { CLAVES_AUD_IA, audIaApi } from '../../services/api/auditoriasIa'
 
 const EVENTOS = ['auditoria_vencida', 'accion_vencida', 'nc_mayor', 'nota_roja']
 const DESTINOS = ['responsable', 'auditado', 'nivel_superior', 'rol', 'usuario']
@@ -42,6 +43,12 @@ export default function Escalado() {
     mutationFn: (d: Record<string, boolean>) => audPlanApi.guardarConfiguracion(d),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVES_AUD_PLAN.configuracion }), onError: e => toast.error(extractErr(e)),
   })
+  // F7 (D11, docs/AUDITORIAS.md §16.4): la IA de auditorías, opcional por empresa (apagada por defecto).
+  const { data: ia } = useQuery({ queryKey: CLAVES_AUD_IA.configuracion, queryFn: audIaApi.configuracion })
+  const interruptorIa = useMutation({
+    mutationFn: (v: boolean) => audIaApi.guardarConfiguracion(v),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CLAVES_AUD_IA.configuracion }), onError: e => toast.error(extractErr(e)),
+  })
   const resolver = useMutation({
     mutationFn: (id: string) => audPlanApi.resolver(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVES_AUD_PLAN.todo }), onError: e => toast.error(extractErr(e)),
@@ -54,6 +61,10 @@ export default function Escalado() {
             onChange={v => interruptor.mutate({ planificador_activo: v })} />
           <Switch label={t('aud.esc_escalado_activo')} checked={!!config?.escalado_activo} disabled={!administra || !config}
             onChange={v => interruptor.mutate({ escalado_activo: v })} />
+          <Switch label={t('aud.ia_activada')} checked={!!ia?.ia_activada} disabled={!administra || !ia}
+            ayuda={ia ? t(ia.hay_proveedor_local ? 'aud.ia_ayuda_con_local' : 'aud.ia_ayuda_sin_local',
+              { tope: t(`aud.ia_nivel_${ia.tope_ia_externa}`) }) : undefined}
+            onChange={v => interruptorIa.mutate(v)} />
         </div>
       </Card>
       <div className="u-stack-12">

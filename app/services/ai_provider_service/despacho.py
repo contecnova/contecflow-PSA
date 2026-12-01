@@ -213,10 +213,28 @@ def _marcar_proveedor_en_error(p, error_msg: str) -> None:
 
 
 SIN_PROVEEDOR = "no_ai_provider_configured"
-AVISO_SIN_PROVEEDOR = (
-    "⚠️ No hay ningún proveedor de IA configurado. "
-    "Ve a Inteligencia IA → IA & Conectores para añadir uno."
-)
+#: 30-11-2026: el aviso sale del catálogo (`ia.sin_proveedor`) en el idioma de la petición
+#: (`aviso_sin_proveedor()`); la constante es su variante de respaldo, para quien la compare.
+CLAVE_AVISO_SIN_PROVEEDOR = "ia.sin_proveedor"
+
+
+def aviso_sin_proveedor() -> str:
+    from app.services.textos_de_salida import texto
+    return texto(CLAVE_AVISO_SIN_PROVEEDOR)
+
+
+def es_sin_proveedor(texto_ia) -> bool:
+    """True si `texto_ia` es el aviso «sin proveedor» en cualquiera de sus idiomas."""
+    from app.services.textos_de_salida import TEXTOS
+    return isinstance(texto_ia, str) and texto_ia in set(TEXTOS[CLAVE_AVISO_SIN_PROVEEDOR].values())
+
+
+def _aviso_de_respaldo() -> str:
+    from app.services.textos_de_salida import IDIOMA_DE_RESPALDO, TEXTOS
+    return TEXTOS[CLAVE_AVISO_SIN_PROVEEDOR][IDIOMA_DE_RESPALDO]
+
+
+AVISO_SIN_PROVEEDOR = _aviso_de_respaldo()
 
 
 def es_aviso_de_ia(texto) -> bool:
@@ -239,7 +257,7 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
     vacio = {"text": "", "tokens_in": 0, "tokens_out": 0, "model": "unknown"}
 
     if not p and not con_respaldo:
-        vacio["text"] = AVISO_SIN_PROVEEDOR
+        vacio["text"] = aviso_sin_proveedor()
         return None, vacio, SIN_PROVEEDOR
 
     if p:
@@ -294,7 +312,7 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
     if result:
         return respaldo, result, None
 
-    vacio["text"] = AVISO_SIN_PROVEEDOR
+    vacio["text"] = aviso_sin_proveedor()
     # Auditoria 2026-11: antes error=None, asi que el uso se registraba como
     # exito con 0 tokens y las funciones daban la llamada por buena.
     return None, vacio, SIN_PROVEEDOR
@@ -355,6 +373,10 @@ def call_ai(
     if system and governance_user and not skip_guardrails:
         from app.services.ai_provider_service.gobernanza import redactar_contexto
         system = redactar_contexto(db, system, governance_user, module)
+    # 30-11-2026 (regla permanente): toda respuesta de cara a la persona, sin ids a la vista.
+    if not skip_guardrails:
+        from app.services.ai_provider_service.sin_identificadores import con_regla
+        system = con_regla(system)
     _exigir_presupuesto(db, org_de_la_llamada)
     # Revisión 2026-11: el proveedor se elige con la empresa de la llamada (la de
     # la sesión o la del usuario) y no como superadministrador por defecto. Antes
@@ -396,7 +418,7 @@ def call_ai(
     # Si falló el provider, devolvemos un texto explícito de error que el
     # caller puede distinguir (#43): prefijo "⚠️". `es_aviso_de_ia()` lo detecta.
     if error_msg == SIN_PROVEEDOR:
-        return AVISO_SIN_PROVEEDOR
+        return aviso_sin_proveedor()
     if error_msg is not None:
         # M45 (auditoría 22-11-2026): al usuario solo el tipo de error (p. ej.
         # «Gemini 400»), no el cuerpo remoto; el detalle queda en el log.

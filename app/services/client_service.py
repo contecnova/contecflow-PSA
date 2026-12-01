@@ -294,7 +294,8 @@ def get_client_detail(client, db: Session) -> dict:
     ).limit(20).all()
     out["tickets"] = [
         {
-            "id": t.id, "code": getattr(t, "code", t.id[:8]),
+            # Sin ids a la vista (30-11-2026): el ticket no tiene «code», tiene número (antes salía el id).
+            "id": t.id, "code": getattr(t, "number", None),
             "title": t.title, "status": t.status, "priority": t.priority,
             "created_at": str(t.created_at),
         }
@@ -517,18 +518,18 @@ def delete_client(cid: str, current_user: User, db: Session) -> dict:
     dependencies = []
     project_count = db.query(func.count(Project.id)).filter(Project.client_id == cid).scalar() or 0
     if project_count > 0:
-        dependencies.append(f"{project_count} proyecto(s)")
+        dependencies.append(texto("dependencia.proyectos", n=project_count))
 
     open_ticket_count = db.query(func.count(Ticket.id)).filter(
         Ticket.client_id == cid,
         Ticket.status.notin_(ESTADOS_DE_TICKET_RESUELTOS),
     ).scalar() or 0
     if open_ticket_count > 0:
-        dependencies.append(f"{open_ticket_count} ticket(s) abiertos")
+        dependencies.append(texto("dependencia.tickets_abiertos", n=open_ticket_count))
 
     invoice_count = db.query(func.count(Invoice.id)).filter(Invoice.client_id == cid).scalar() or 0
     if invoice_count > 0:
-        dependencies.append(f"{invoice_count} factura(s)")
+        dependencies.append(texto("dependencia.facturas", n=invoice_count))
 
     # 18-11-2026: los contactos ya no impiden la baja. Son las personas del
     # cliente (todo cliente con contacto principal tiene al menos uno) y la baja
@@ -539,21 +540,21 @@ def delete_client(cid: str, current_user: User, db: Session) -> dict:
         ClientLicenseLink.is_active == True,
     ).scalar() or 0
     if active_license_links > 0:
-        dependencies.append(f"{active_license_links} licencia(s) vinculadas")
+        dependencies.append(texto("dependencia.licencias", n=active_license_links))
 
     active_contract_links = db.query(func.count(ClientContractLink.id)).filter(
         ClientContractLink.client_id == cid,
         ClientContractLink.is_active == True,
     ).scalar() or 0
     if active_contract_links > 0:
-        dependencies.append(f"{active_contract_links} contrato(s) vinculados")
+        dependencies.append(texto("dependencia.contratos", n=active_contract_links))
 
     active_portal_users = db.query(func.count(ClientUser.id)).filter(
         ClientUser.client_org_id == cid,
         ClientUser.is_active == True,
     ).scalar() or 0
     if active_portal_users > 0:
-        dependencies.append(f"{active_portal_users} usuario(s) de portal activos")
+        dependencies.append(texto("dependencia.usuarios_portal", n=active_portal_users))
 
     if dependencies:
         raise error(400, "no_se_puede_eliminar", motivo=', '.join(dependencies))
@@ -561,7 +562,7 @@ def delete_client(cid: str, current_user: User, db: Session) -> dict:
     c.is_active = False
     c.status = "inactive"
     db.commit()
-    return {"ok": True, "message": "Cliente eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.cliente_eliminado")}
 
 
 # ── Contacts ──────────────────────────────────────────────────────────────────
@@ -916,7 +917,7 @@ def delete_contact(cid: str, contact_id: str, db: Session, current_user: Optiona
         _reflejar_en_cliente(db.get(Client, cid), None)
     _auditar_contacto(db, current_user, "DEACTIVATE", ct, antes=antes, despues=_foto(ct))
     db.commit()
-    return {"ok": True, "message": "Contacto eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.contacto_eliminado")}
 
 
 # ── Licenses ──────────────────────────────────────────────────────────────────
@@ -974,7 +975,7 @@ def unlink_license(cid: str, link_id: str, db: Session) -> dict:
         raise ErrorDeDominio(404)
     ll.is_active = False
     db.commit()
-    return {"ok": True, "message": "Licencia desvinculada correctamente"}
+    return {"ok": True, "message": texto("ok.licencia_desvinculada")}
 
 
 # ── Contracts ─────────────────────────────────────────────────────────────────
@@ -1050,7 +1051,7 @@ def unlink_contract(cid: str, link_id: str, db: Session) -> dict:
         raise ErrorDeDominio(404)
     cl.is_active = False
     db.commit()
-    return {"ok": True, "message": "Contrato desvinculado correctamente"}
+    return {"ok": True, "message": texto("ok.contrato_desvinculado")}
 
 
 # ── Portal config ─────────────────────────────────────────────────────────────
@@ -1133,7 +1134,7 @@ def list_client_tickets(cid: str, status: "Optional[str]", db: Session) -> list:
     if status:
         q = q.filter(Ticket.status == status)
     return [
-        {"id": t.id, "code": getattr(t, 'code', t.id[:8]), "title": t.title,
+        {"id": t.id, "code": getattr(t, "number", None), "title": t.title,
          "status": t.status, "priority": t.priority,
          "ticket_type": t.ticket_type,
          "linked_resource_type": t.linked_resource_type,

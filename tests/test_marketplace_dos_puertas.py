@@ -63,12 +63,17 @@ def test_EL_HALLAZGO_instalar_desde_el_service_desk_guarda_la_configuracion(db):
         "config": {"instance_url": "https://x.example", "access_token": "t"},
     })
 
-    assert inst.encrypted_config is not None, (
+    # D-16 resto (migración 253): la configuración va cifrada al almacén común de credenciales.
+    from app.models.settings import IntegrationCredential
+    cred = db.query(IntegrationCredential).filter(IntegrationCredential.provider == "conexion.marketplace",
+                                                  IntegrationCredential.conexion_id == inst.id).first()
+    assert cred is not None, (
         "la instalación se ha guardado sin configuración: quien la consuma "
         "responderá 503 «credentials incomplete» y no hay forma de rellenarla")
     # Y va cifrada, no en claro.
-    assert "access_token" not in inst.encrypted_config
-    assert json.loads(decrypt_value(inst.encrypted_config))["access_token"] == "t"
+    assert "access_token" not in cred.value_encrypted
+    assert json.loads(decrypt_value(cred.value_encrypted))["access_token"] == "t"
+    assert svc.config_de_instancia(db, inst)["access_token"] == "t"
 
 
 def test_sin_configuracion_se_guarda_un_objeto_vacio_y_no_un_nulo(db):
@@ -80,7 +85,11 @@ def test_sin_configuracion_se_guarda_un_objeto_vacio_y_no_un_nulo(db):
     inst = svc.instalar_por_id(db, _Usuario(ORG), {
         "connector_id": conector["id"], "name": "Sin credenciales",
     })
-    assert json.loads(decrypt_value(inst.encrypted_config)) == {}
+    assert svc.config_de_instancia(db, inst) == {}
+    from app.models.settings import IntegrationCredential
+    cred = db.query(IntegrationCredential).filter(IntegrationCredential.provider == "conexion.marketplace",
+                                                  IntegrationCredential.conexion_id == inst.id).one()
+    assert json.loads(decrypt_value(cred.value_encrypted)) == {}
 
 
 # -- La validación que sólo tenía una de las dos puertas --------------------

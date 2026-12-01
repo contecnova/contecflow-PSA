@@ -47,7 +47,6 @@ def _make_active_cycle_with_reviews(client, admin_token, db, *, end_in_days=3, n
             reviewee_id=pm.id, reviewer_id=f"rk-{suffix}-{i}",
             review_type="peer",
             status=ReviewStatus.pending,
-            answers_json={},
         )
         db.add(rev)
     db.commit()

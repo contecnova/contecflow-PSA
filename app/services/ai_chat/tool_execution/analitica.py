@@ -72,9 +72,12 @@ def origen_de(r: dict) -> dict:
 
 
 def _recortar(r: dict) -> dict:
+    """Lo que ve el modelo: la respuesta YA presentada (§18.7): cabeceras de negocio, sin ids ni claves técnicas."""
+    from app.services.analitica.salida.legible import cabecera
     filas = r.get("filas") or []
     salida = {
-        "columnas": r.get("columnas") or [],
+        "columnas": cabecera(r),
+        "totales": {(r.get("etiquetas") or {}).get(c, c): v for c, v in (r.get("totales") or {}).items()},
         "filas": filas[:FILAS_AL_MODELO],
         "truncado": bool(r.get("truncado")) or len(filas) > FILAS_AL_MODELO,
         "avisos": r.get("avisos") or [],
@@ -123,8 +126,10 @@ def cifra_del_catalogo(db, user, clave: str, *, dimensiones: Optional[list] = No
                "hasta": hasta, "granularidad": granularidad, "limite": 0}
     try:
         consulta = _consulta(entrada)
+        # `presentar=False`: las herramientas agregadas calculan con la clave (p. ej. horas por `proyecto_id`,
+        # que el compilador devuelve delante de su etiqueta); lo que ven el modelo y la persona sale de ellas.
         r = servicio.consultar_metrica(db, user, clave, consulta, canal=CANAL, idioma=_idioma(db, user),
-                                       pregunta=pregunta or f"nexus: {clave}")
+                                       pregunta=pregunta or f"nexus: {clave}", presentar=False)
         return r, None
     except Exception as exc:  # noqa: BLE001  la herramienta responde igual, con su cálculo de siempre
         try:
@@ -208,7 +213,7 @@ def explicar(db, user, entrada: dict, canal: str) -> dict:
                                  periodo("periodo_b"), dimension=entrada.get("dimension") or None, canal=canal,
                                  idioma=_idioma(db, user))
     salida = _recortar(r)
-    salida.update({"resumen": r.get("resumen"), "dimension": r.get("dimension"),
+    salida.update({"resumen": r.get("resumen"), "dimension": r.get("dimension_etiqueta"),
                    "periodo_a": r.get("periodo_a"), "periodo_b": r.get("periodo_b"), "recibos": r.get("recibos")})
     return salida
 

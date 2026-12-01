@@ -233,7 +233,7 @@ def _caducados(db: Session, org: str) -> int:
         if cuando >= limite:
             continue
         _, nuevo = _aviso(db, f"stale:{a.id}:{cuando.date()}", kind="stale", article_id=a.id,
-                          detail=f"Sin cambios desde {cuando.date()}")
+                          detail=texto_para(db, "kb.sin_cambios_desde", org_id=a.organization_id, fecha=cuando.date()))
         if nuevo:
             n += 1
             _avisar(db, a, f"Revisa el artículo {a.number}",
@@ -412,6 +412,7 @@ def cerrar(db: Session, modelo, fila_id: str, estado: str, usuario) -> None:
 ESTADOS_DE_SEGUIMIENTO = ("pendiente", "en_curso", "hecho")
 
 from app.core.codigos_de_error import error  # noqa: E402
+from app.services.textos_de_salida import texto_para
 
 
 def _hueco(db: Session, gap_id: str) -> KBGap:
@@ -549,7 +550,8 @@ def cerrar_al_publicar(db: Session, articulo: KBArticle, quien: Optional[str]) -
     for hueco in db.query(KBGap).filter(KBGap.article_id == articulo.id, KBGap.status == "open").all():
         antes = _foto(hueco)
         hueco.status, hueco.closed_by = "answered", quien
-        _terminar_seguimiento(db, hueco, quien, motivo=f"artículo {articulo.number}")
+        _terminar_seguimiento(db, hueco, quien, motivo=texto_para(db, "kb.articulo_n", org_id=articulo.organization_id,
+                                                                  numero=articulo.number))
         audit_log(db, None, "UPDATE", "kb_gap", hueco.id, (hueco.question or "")[:200], old_values=antes,
                   new_values=_foto(hueco), metadata={"motivo": "articulo_publicado", "article_id": articulo.id,
                                                      "user_id": quien})

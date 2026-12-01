@@ -29,7 +29,8 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
-from app.models.alm import ALMContract, ALMFacturaProveedor, ALMLicense, ALMVendor
+from app.models.alm import ALMContract, ALMFacturaProveedor, ALMLicense
+from app.models.enterprise import Subcontractor
 
 CODIGOS = (
     "no_contract", "amount_mismatch", "outside_contract", "contract_not_active", "vendor_mismatch",
@@ -103,7 +104,7 @@ def _limpiar(db: Session, data: dict, f: Optional[ALMFacturaProveedor] = None) -
         elif isinstance(v, str):
             v = v.strip() or None
         out[k] = v
-    for k, modelo, codigo in (("vendor_id", ALMVendor, "alm_proveedor_no_encontrado"),
+    for k, modelo, codigo in (("vendor_id", Subcontractor, "alm_proveedor_no_encontrado"),
                               ("contract_id", ALMContract, "alm_contrato_no_encontrado"),
                               ("license_id", ALMLicense, "alm_licencia_no_encontrada")):
         if out.get(k) and db.query(modelo.id).filter(modelo.id == out[k]).first() is None:

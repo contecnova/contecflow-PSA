@@ -113,6 +113,9 @@ DEFAULT_SOD_RULES = [
     {"module_a":"auditorias","action_a":"corregir","module_b":"auditorias","action_b":"cerrar_hallazgo","risk":"high","description":"sod.auditorias_corregir__auditorias_cerrar_hallazgo","roles_conflict":[]},
     {"module_a":"auditorias","action_a":"hacer_accion","module_b":"auditorias","action_b":"verificar","risk":"high","description":"sod.auditorias_hacer_accion__auditorias_verificar","roles_conflict":[]},
     {"module_a":"auditorias","action_a":"disenar","module_b":"auditorias","action_b":"publicar","risk":"medium","description":"sod.auditorias_disenar__auditorias_publicar","roles_conflict":[]},
+    # Auditorías F6 (30-11-2026, docs/AUDITORIAS.md §15.4): quien propone el programa anual no lo aprueba (ISO 19011).
+    # Se aplica mientras la regla de la empresa esté activa (desactivarla en la matriz SoD la apaga).
+    {"module_a":"auditorias","action_a":"proponer_programa","module_b":"auditorias","action_b":"aprobar_programa","risk":"high","description":"sod.auditorias_proponer_programa__auditorias_aprobar_programa","roles_conflict":[]},
 ]
 
 

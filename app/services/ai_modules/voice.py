@@ -248,8 +248,7 @@ def _voice_handle_other(db, current_user, transcript: str, result: dict) -> None
     )
     db.add(exec_record); db.flush()
     enviar_tarea("app.worker.run_agent_task", args=[str(exec_record.id), transcript, str(current_user.id)])
-    result["action"] = _t(db, current_user, "enviado_al_agente", id=str(exec_record.id)[:8],
-                          producto=NOMBRE_DEL_PRODUCTO)
+    result["action"] = _t(db, current_user, "enviado_al_agente", producto=NOMBRE_DEL_PRODUCTO)
     result["execution_id"] = str(exec_record.id)
 
 def process_voice_core(transcript: str, db, current_user,

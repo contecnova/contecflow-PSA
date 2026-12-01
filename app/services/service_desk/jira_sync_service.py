@@ -489,15 +489,18 @@ def crear_configuracion(db: Session, user, datos: dict) -> _JiraConfig:
 
     datos = dict(datos)
     para_tareas = bool(datos.pop("usar_para_tareas", False))
+    # D-16 resto: el token va al almacén común de credenciales (`conexion.jira`), no a la fila.
+    token = datos.pop("jira_api_token", None) or datos.pop("jira_api_token_enc", None)
     validate_outbound_url(datos.get("jira_base_url") or "", field="jira_base_url")
-    if datos.get("jira_api_token_enc"):
-        datos["jira_api_token_enc"] = encrypt_value(datos["jira_api_token_enc"])
     fila = _JiraConfig(
         created_by_user_id=user.id,
         organization_id=_org_de(user),
         **datos,
     )
     db.add(fila)
+    db.flush()
+    if token:
+        _jira.guardar_token(db, fila, token, actor_id=user.id)
     if para_tareas:
         db.flush()
         _jira.marcar_como_conexion_de_tareas(db, fila)
@@ -521,12 +524,11 @@ def aplicar_cambios_de_configuracion(db: Session, config: _JiraConfig, cambios: 
     import json as _json
 
     from app.core.asignacion import es_asignable
-    from app.core.encryption import encrypt_value
     from app.core.outbound_url import validate_outbound_url
 
     for clave, valor in cambios.items():
         if clave == "jira_api_token":
-            config.jira_api_token_enc = encrypt_value(valor) if valor else valor
+            _jira.guardar_token(db, config, valor or None)
         elif clave == "status_map":
             config.status_map_json = _json.dumps(valor)
         elif clave == "priority_map":
@@ -536,7 +538,7 @@ def aplicar_cambios_de_configuracion(db: Session, config: _JiraConfig, cambios: 
                 _jira.marcar_como_conexion_de_tareas(db, config)
             else:
                 config.usar_para_tareas = False
-        elif es_asignable(config, clave, ("created_by_user_id", "jira_api_token_enc")):
+        elif es_asignable(config, clave, ("created_by_user_id",)):
             if clave == "jira_base_url":
                 validate_outbound_url(valor or "", field="jira_base_url")
             setattr(config, clave, valor)

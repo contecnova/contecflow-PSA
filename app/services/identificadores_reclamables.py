@@ -469,12 +469,13 @@ def _enviar_codigo_por_correo(direccion: str, codigo: str) -> bool:
     if not servidor.configurado:
         logger.warning("correo_soporte: SMTP sin configurar; no se envía el código")
         return False
-    texto = (f"Código de verificación de contecflow: {codigo}\n"
-             f"Verification code: {codigo}\n\n"
-             f"Caduca en {MINUTOS_DE_VALIDEZ} minutos. Si no lo has pedido, ignora este correo.")
+    # 30-11-2026: del catálogo, en el idioma de quien lo pide (antes castellano + inglés fijos).
+    from app.core.constantes import NOMBRE_DEL_PRODUCTO
+    from app.services.textos_de_salida import texto as _texto
+    texto = _texto("correo.verificar_soporte.cuerpo", producto=NOMBRE_DEL_PRODUCTO, codigo=codigo,
+                   minutos=MINUTOS_DE_VALIDEZ)
     msg = construir_mensaje(remitente=servidor.remitente_efectivo(), para=direccion,
-                            asunto="Verificación de la dirección de soporte / Support address verification",
-                            texto=texto)
+                            asunto=_texto("correo.verificar_soporte.asunto"), texto=texto)
     msg["Auto-Submitted"] = "auto-generated"
     msg["X-Contecflow-Verificacion"] = "1"
     try:

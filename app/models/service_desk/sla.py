@@ -1,6 +1,6 @@
 """service_desk.sla models — split from the former 1385-LOC god-file."""
 
-from sqlalchemy import JSON, Column, String, Float, DateTime, ForeignKey, Text, Boolean, Integer, Enum
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Text, Boolean, Integer, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import uuid
@@ -8,22 +8,13 @@ from app.db.base import Base
 from app.core.config import settings
 
 
-from app.models.service_desk._enums import EscalationAction, EscalationTrigger, OnCallRotationType, SLAEventType
+from app.models.service_desk._enums import EscalationAction, EscalationTrigger, OnCallRotationType
 
-class SLAEvent(Base):
-    __tablename__ = "sd_sla_events"
-
-    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    ticket_id  = Column(String(36), ForeignKey("sd_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
-    event_type = Column(Enum(SLAEventType), nullable=False)
-    sla_type   = Column(String(20), default="resolution")  # response | resolution
-    note       = Column(String(255), nullable=True)
-    # Migracion 200: la nota del sistema por clave (se pinta en el idioma de quien lee).
-    note_key    = Column(String(120), nullable=True)
-    note_params = Column(JSON, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+# `SLAEvent` (`sd_sla_events`) ya no existe (migracion 256, 01-12-2026): la linea del
+# SLA de cada ticket vive en la auditoria comun encadenada (pausas y reanudaciones como
+# `sd_ticket.sla`; avisos e incumplimientos, en su propio evento de ticket). Se lee con
+# `app.services.service_desk.historial_del_ticket.linea_del_sla`. `SLAEventType` sigue
+# siendo el vocabulario de esa linea.
 
 # `SDSLAHoliday` (`sd_sla_holidays`) ya no existe (migracion 174): sus filas
 # pasaron a los calendarios SLA (`sla_calendar_holidays`).

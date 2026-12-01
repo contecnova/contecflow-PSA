@@ -92,23 +92,20 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_written_on_request_create(self, client, db, admin_token):
         """Creating an approval request for a financial entity writes to the audit log."""
-        from app.models.billing_reports import FinancialApprovalAuditLog
+        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
 
         workflow_id = _make_approval_workflow(client, admin_token)
         request_id = _make_approval_request(client, admin_token, workflow_id, entity_type="expense")
 
-        entries = (
-            db.query(FinancialApprovalAuditLog)
-            .filter(FinancialApprovalAuditLog.request_id == request_id)
-            .all()
-        )
+        entries = entradas_financieras(db, request_id)
         assert len(entries) >= 1
         assert entries[0].action == "requested"
         assert entries[0].entity_type == "expense"
 
     def test_financial_audit_log_not_written_for_non_financial(self, client, db, admin_token):
         """Approval requests for non-financial entity types do NOT write to the financial audit log."""
-        from app.models.billing_reports import FinancialApprovalAuditLog, ApprovalWorkflow, ApprovalStep, ApprovalRequest
+        from app.models.billing_reports import ApprovalWorkflow, ApprovalStep, ApprovalRequest
+        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
 
         # Create a workflow for a non-financial type (e.g. "change_request")
         wf = ApprovalWorkflow(
@@ -137,11 +134,7 @@ class TestFinancialAuditLog:
         db.commit()
 
         # No financial audit log entries should exist for this request
-        entries = (
-            db.query(FinancialApprovalAuditLog)
-            .filter(FinancialApprovalAuditLog.request_id == req.id)
-            .all()
-        )
+        entries = entradas_financieras(db, req.id)
         assert len(entries) == 0
 
     def test_financial_audit_log_endpoint_returns_entries(self, client, db, admin_token):
@@ -189,7 +182,7 @@ class TestFinancialAuditLog:
 
     def test_financial_audit_log_decision_written(self, client, db, admin_token, pm_token):
         """Approving a financial request adds a second entry to the audit log."""
-        from app.models.billing_reports import FinancialApprovalAuditLog
+        from app.services.approval_engine._base import entradas_financieras  # D-15: en audit_logs
 
         workflow_id = _make_approval_workflow(client, admin_token)
         request_id = _make_approval_request(client, admin_token, workflow_id, entity_type="expense")
@@ -202,12 +195,7 @@ class TestFinancialAuditLog:
         )
         assert res.status_code in (200, 201), f"Decision failed: {res.text}"
 
-        entries = (
-            db.query(FinancialApprovalAuditLog)
-            .filter(FinancialApprovalAuditLog.request_id == request_id)
-            .order_by(FinancialApprovalAuditLog.created_at)
-            .all()
-        )
+        entries = entradas_financieras(db, request_id)
         actions = [e.action for e in entries]
         assert "requested" in actions
         assert "approved" in actions

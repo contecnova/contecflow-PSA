@@ -28,6 +28,7 @@ from app.services.imputation_service._comun import (
     sync_imputation_week_timesheet,
 )
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 # ── Validate & create ──────────────────────────────────────────────────────────
@@ -176,7 +177,7 @@ def _id_de_imputacion_duplicada(payload, current_user: User, task, db: Session) 
             Imputation.date == payload.date,
             Imputation.is_active.is_(True),
         ).first()
-        mensaje = "Ya existe una imputación para esta tarea en esa fecha."
+        mensaje = texto("imp.duplicada.tarea")
     else:
         fila = db.query(Imputation.id).filter(
             Imputation.user_id == current_user.id,
@@ -185,7 +186,7 @@ def _id_de_imputacion_duplicada(payload, current_user: User, task, db: Session) 
             Imputation.date == payload.date,
             Imputation.is_active.is_(True),
         ).first()
-        mensaje = "Ya existe una imputación sin tarea para este proyecto en esa fecha."
+        mensaje = texto("imp.duplicada.proyecto")
 
     if not fila:
         return None

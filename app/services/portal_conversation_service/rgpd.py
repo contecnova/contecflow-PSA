@@ -15,6 +15,9 @@ su cuenta (se le identifica por su correo, que la anonimización cambia).
   de alguno de sus adjuntos se rechaza con 409 ANTES de tocar nada.
 
 No hace `commit`: va dentro de la transacción única de la solicitud.
+
+D-27 (migración 257): los adjuntos son documentos del gestor del módulo `chat_portal`
+(`adjuntos.AdjuntoDelPortal`); quien los subió es su metadato `subido_por_cliente`.
 """
 from __future__ import annotations
 
@@ -25,12 +28,14 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.portal_conversations import (
-    PortalConversationAttachment,
     PortalConversationCall,
     PortalConversationMessage,
     PortalConversationMessageVersion,
     PortalConversationReaction,
 )
+
+from app.services.documentos import adjuntos as _gestor  # noqa: E402
+from app.services.portal_conversation_service.vista_de_adjuntos import de_clientes  # noqa: E402
 
 BORRADO = "[ERASED]"
 
@@ -52,10 +57,7 @@ def copia(db: Session, client_ids: Iterable[str], org: str) -> dict:
         PortalConversationMessageVersion.organization_id == org,
         PortalConversationMessageVersion.message_id.in_(ids_mensajes),
     ).all() if ids_mensajes else []
-    adjuntos = db.query(PortalConversationAttachment).filter(
-        PortalConversationAttachment.organization_id == org,
-        PortalConversationAttachment.uploaded_by_client_id.in_(ids),
-    ).all()
+    adjuntos = de_clientes(db, org, ids)
     reacciones = db.query(PortalConversationReaction).filter(
         PortalConversationReaction.organization_id == org,
         PortalConversationReaction.client_user_id.in_(ids),
@@ -92,10 +94,8 @@ def exigir_sin_bloqueo_legal(db: Session, client_ids: Iterable[str], org: str) -
     if not activos:
         return
     casos = set()
-    for a in db.query(PortalConversationAttachment).filter(
-            PortalConversationAttachment.organization_id == org,
-            PortalConversationAttachment.uploaded_by_client_id.in_(ids)).all():
-        b = _bloqueo_de("portal_conversation_attachments", a, activos)
+    for a in de_clientes(db, org, ids):
+        b = _bloqueo_de("portal_conversation_attachments", a.doc, activos)
         if b is not None:
             casos.add(b.case_reference)
     if casos:
@@ -121,12 +121,9 @@ def suprimir(db: Session, client_ids: Iterable[str], org: str) -> dict:
     for m in mensajes:
         m.body = BORRADO
         m.raw_body = None
-    adjuntos = db.query(PortalConversationAttachment).filter(
-        PortalConversationAttachment.organization_id == org,
-        PortalConversationAttachment.uploaded_by_client_id.in_(ids),
-    ).all()
+    adjuntos = de_clientes(db, org, ids)
     for a in adjuntos:
-        db.delete(a)  # el fichero se borra al confirmar (evento del modelo)
+        _gestor.borrar(db, a.doc)  # el fichero se borra al confirmar (app/db/adjuntos_de_modulo.py)
     reacciones = db.query(PortalConversationReaction).filter(
         PortalConversationReaction.organization_id == org,
         PortalConversationReaction.client_user_id.in_(ids),

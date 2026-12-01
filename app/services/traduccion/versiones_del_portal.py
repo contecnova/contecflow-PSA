@@ -364,8 +364,9 @@ def avisar_si_desactualizadas(db: Session, usuario, clave: str, obj) -> int:
         etiqueta = _etiqueta(tipo, obj)
         for uid in revisores(db, obj.organization_id):
             if uid != getattr(usuario, "id", None):
-                notify_user(db, uid, "system", f"Traducciones desactualizadas: {etiqueta}"[:255],
-                            "El original ha cambiado: revisa sus versiones en los idiomas del portal.",
+                from app.services.textos_de_salida import texto_para
+                notify_user(db, uid, "system", texto_para(db, "trad.desactualizadas", user_id=uid, que=etiqueta)[:255],
+                            texto_para(db, "trad.desactualizadas_cuerpo", user_id=uid),
                             resource=RECURSO, resource_id=obj.id, action_url="/service-desk")
         audit_log(db, usuario, "UPDATE", RECURSO, obj.id, f"{tipo.clave} {etiqueta}",
                   new_values={"outdated": [v.language for v in vs]})

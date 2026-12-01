@@ -70,11 +70,15 @@ def cab(db):
 
 
 def _proveedor_de_ia(db, org="1"):
-    from app.core.encryption import encrypt_value
     from app.models.ai_providers import AIProvider
-    p = AIProvider(name="Claude pruebas", provider="anthropic", api_key=encrypt_value(CLAVE_DEL_MODELO),
+    from app.services import integration_credentials_service as cred
+    p = AIProvider(name="Claude pruebas", provider="anthropic",
                    default_model="claude-sonnet-4-5", is_default=True, organization_id=org)
     db.add(p)
+    db.flush()
+    # D-16 (migración 258): la clave del modelo, en el almacén común.
+    cred.guardar_secreto_de_conexion(db, proveedor=cred.CONEXION_IA, conexion_id=p.id, clave="api_key",
+                                     valor=CLAVE_DEL_MODELO, organization_id=org)
     db.commit()
     return p
 

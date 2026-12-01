@@ -14,6 +14,14 @@ acaban guardando el ticket.
 
 Lo que se hace con cada evento (avisos, correo, webhooks, flujos) vive en
 `ticket_event_processor.py` y corre fuera de la peticion.
+
+D-15 (30-11-2026, migracion 242): la bandeja es solo operativa. Lo auditable de
+cada evento (que paso, a que ticket, quien) se escribe a la vez en la auditoria
+comun encadenada (`audit_logs`, resource RECURSO_EVENTO, action = el tipo,
+resource_id = el ticket, `metadata` = el detalle, el cliente del portal si
+actua uno y el id del evento de la bandeja). La fila de la bandeja se borra
+cuando ya se entrego y pasaron `SD_EVENT_KEEP_DAYS` dias
+(`ticket_event_processor.purgar_procesados`): no es un segundo registro.
 """
 from __future__ import annotations
 
@@ -40,6 +48,30 @@ CAMPOS_VIGILADOS = {
 }
 
 _PENDIENTES = "sd_eventos_pendientes"
+RECURSO_EVENTO = "sd_ticket.event"
+#: Migracion 256: valor anterior que `log_history` conoce de un campo vigilado (ticket, campo) -> valor,
+#: por si el atributo ya caduco cuando se guarda el cambio.
+VALOR_PREVIO = "sd_historial_valor_previo"
+
+
+def _auditar_evento(session, ev: TicketEvent, ticket: Ticket, data: dict,
+                    auditoria: Optional[dict] = None) -> None:
+    """Lo auditable del evento, en la auditoria comun encadenada (D-15).
+
+    `auditoria` (01-12-2026, migracion 256): marcas que hacen de esta entrada tambien una linea del
+    historial del ticket (`campo`) o de la linea del SLA (`linea_sla`); ver `historial_del_ticket`.
+    """
+    from app.models.user import User
+    from app.services.audit import audit_log
+    usuario = None
+    if ev.actor_user_id:
+        with session.no_autoflush:
+            usuario = session.get(User, ev.actor_user_id)
+    meta = {"data": data, "evento_id": ev.id, **(auditoria or {})}
+    if ev.actor_client_id:
+        meta["actor_client_id"] = ev.actor_client_id
+    audit_log(session, usuario, ev.kind, RECURSO_EVENTO, ticket.id, getattr(ticket, "number", None),
+              metadata=meta, organization_id=ev.organization_id, user_id=ev.actor_user_id, action_literal=True)
 
 
 @contextmanager
@@ -80,11 +112,13 @@ def registrar(
     *,
     actor_user_id: Optional[str] = None,
     actor_client_id: Optional[str] = None,
+    auditoria: Optional[dict] = None,
 ) -> TicketEvent:
     """Anota un evento del ticket en la bandeja; se guarda con la transaccion.
 
     Para los eventos que no salen de un cambio de columna —SLA en riesgo,
     escalado, aprobacion— y para los que si, desde el escuchador.
+    `auditoria`: marcas para la entrada de la cadena (ver `_auditar_evento`).
     """
     if ticket.id is None:
         ticket.id = str(uuid.uuid4())
@@ -102,6 +136,7 @@ def registrar(
         actor_client_id=actor_client_id,
     )
     session.add(ev)
+    _auditar_evento(session, ev, ticket, data or {}, auditoria)
     session.info[_PENDIENTES] = True
     return ev
 
@@ -182,11 +217,16 @@ def _al_cambiar_ticket(session, ticket: Ticket) -> None:
         hist = estado.attrs[campo].history
         if not hist.has_changes():
             continue
-        antes = _valor(hist.deleted[0]) if hist.deleted else None
+        previos = session.info.get(VALOR_PREVIO) or {}
+        conocido = previos.pop((ticket.id, campo), None)
+        # Tras un commit el atributo caduca y la historia no trae el valor de antes: lo da `log_history`.
+        antes = _valor(hist.deleted[0]) if hist.deleted else conocido
         despues = _valor(hist.added[0]) if hist.added else None
         if antes == despues:
             continue
-        registrar(session, ticket, kind, {"old": antes, "new": despues})
+        # Migracion 256: esta entrada de la cadena es tambien la linea del historial del ticket
+        # (`historial_del_ticket`); `log_history` ya no escribe otra para estos campos.
+        registrar(session, ticket, kind, {"old": antes, "new": despues}, auditoria={"campo": campo})
 
 
 def _antes_de_guardar(session, flush_context, instances) -> None:
@@ -202,6 +242,8 @@ def _antes_de_guardar(session, flush_context, instances) -> None:
     for obj in list(session.dirty):
         if isinstance(obj, Ticket) and session.is_modified(obj, include_collections=False):
             _al_cambiar_ticket(session, obj)
+    # Los valores anteriores que dio `log_history` solo valen para este guardado.
+    session.info.pop(VALOR_PREVIO, None)
 
 
 def _tras_confirmar(session) -> None:

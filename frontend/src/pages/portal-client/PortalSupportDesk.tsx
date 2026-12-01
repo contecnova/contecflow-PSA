@@ -3,6 +3,7 @@
  * Tickets, KB y comunicados.
  */
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+import { cumple } from '../../lib/formularios/evaluar'
 import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -173,14 +174,9 @@ export function PortalSupportDesk() {
   const visibleDynamicFields = useMemo(() => {
     const fields = dynamicRules?.fields || []
     const source: Record<string, unknown> = { ...createForm, ...dynamicValues }
-    return fields.filter((f: DynamicField) => {
-      const cond = f?.visible_when
-      if (!cond || !cond.field) return true
-      const current = source[cond.field]
-      if (Object.prototype.hasOwnProperty.call(cond, 'equals')) return current === cond.equals
-      if (Array.isArray(cond.in)) return cond.in.includes(current)
-      return true
-    })
+    // Auditorías F7 (docs/AUDITORIAS.md §16): el dialecto común del motor de formularios (`cumple`).
+    const valorDe = (clave: string) => (source[clave] === '' ? null : source[clave] ?? null)
+    return fields.filter((f: DynamicField) => !f?.visible_when || cumple(f.visible_when, valorDe))
   }, [dynamicRules, createForm, dynamicValues])
 
   // Idioma de origen si algo del catálogo o de las etiquetas llegó traducido automáticamente.
@@ -197,14 +193,9 @@ export function PortalSupportDesk() {
   const routingHint = useMemo(() => {
     const hints = dynamicRules?.routing_hints || []
     const cf: Record<string, unknown> = createForm
+    const valorDe = (clave: string) => (cf[clave] === '' ? null : cf[clave] ?? null)
     for (const h of hints) {
-      const w = h?.when || {}
-      if (!w.field) continue
-      const current = cf[w.field]
-      if ((Object.prototype.hasOwnProperty.call(w, 'equals') && current === w.equals) ||
-          (Array.isArray(w.in) && w.in.includes(current))) {
-        return h?.set || null
-      }
+      if (h?.when && Object.keys(h.when).length > 0 && cumple(h.when, valorDe)) return h?.set || null
     }
     return null
   }, [dynamicRules, createForm])

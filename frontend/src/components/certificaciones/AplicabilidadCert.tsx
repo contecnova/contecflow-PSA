@@ -20,6 +20,7 @@ import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Eficacia, FilaSoA, Prueba } from '../../services/api/certificaciones'
 import { ESTADOS_MATRIZ, Estado, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
+import { etiquetaDeCodigo } from '../../lib/legible'
 
 export default function AplicabilidadCert({ programaId }: PropsDePestana) {
   const t = useAppT()
@@ -139,7 +140,7 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
           <h3 className="cert-bloque__titulo">{t('cert.tareas')}</h3>
           <Tabla etiqueta={t('cert.tareas')} filas={tareas} vacio={{ titulo: t('cert.sin_tareas') }}
             columnas={[{ key: 'code', label: t('cert.codigo') }, { key: 'title', label: t('cert.titulo') },
-              { key: 'status', label: t('cert.estado') }]} />
+              { key: 'status', label: t('cert.estado'), render: (_v, x) => etiquetaDeCodigo(t, 'estado', (x as { status?: string }).status) }]} />
         </Card>
         <Card>
           <h3 className="cert-bloque__titulo">{t('cert.evidencias')}</h3>

@@ -1,9 +1,8 @@
-from sqlalchemy import JSON, Column, String, Float, DateTime, ForeignKey, Text, Boolean, Enum
-from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
 import enum
-import uuid
-from app.db.base import Base
+
+from sqlalchemy.orm import relationship, synonym
+
+from app.models.avisos import Aviso
 
 
 class AlertType(str, enum.Enum):
@@ -25,47 +24,35 @@ class AlertSeverity(str, enum.Enum):
     critical = "critical"
 
 
-class Alert(Base):
-    """Notificación generada por el sistema sobre umbrales o riesgos detectados."""
-    __tablename__ = "alerts"
+class Alert(Aviso):
+    """Alerta generada por el sistema sobre umbrales o riesgos detectados.
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    is_active = Column(Boolean, default=True, nullable=False, server_default="1", index=True)  # audit #36 soft-delete
-    alert_type = Column(Enum(AlertType), nullable=False, index=True)
-    severity = Column(Enum(AlertSeverity), nullable=False)
+    D-28 resto (01-12-2026, migración 252): fila `canal = "alerta"` de la bandeja común
+    `notifications` (`app/models/avisos.py`). Antes, tabla propia `alerts` (mismos ids). Los nombres
+    de siempre son sinónimos de las columnas comunes; la resolución es un estado de la fila.
+    """
+    __mapper_args__ = {"polymorphic_identity": "alerta"}
 
-    # Who it's about
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
-    project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True)
-    task_id = Column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=True, index=True)
-
-    title = Column(String(255), nullable=False)
-    description = Column(Text)
+    alert_type = synonym("subtipo")
+    severity = synonym("severidad")
+    description = synonym("body")
     # Migracion 200: titulo y descripcion por clave (se pintan en el idioma de quien lee).
-    title_key = Column(String(120), nullable=True)
-    title_params = Column(JSON, nullable=True)
-    description_key = Column(String(120), nullable=True)
-    description_params = Column(JSON, nullable=True)
-    value = Column(Float, nullable=True)    # e.g. 110 (% load) or 92000 (€ spent)
-    threshold = Column(Float, nullable=True)  # e.g. 100 (% limit)
-    dedup_key = Column(String(200), nullable=True, index=True)  # Previene duplicados a nivel de BD
+    title_key = synonym("titulo_clave")
+    title_params = synonym("titulo_params")
+    description_key = synonym("cuerpo_clave")
+    description_params = synonym("cuerpo_params")
+    value = synonym("valor")        # e.g. 110 (% load) or 92000 (€ spent)
+    threshold = synonym("umbral")   # e.g. 100 (% limit)
+    dedup_key = synonym("clave_dedup")
+    is_resolved = synonym("resuelta")
+    resolved_at = synonym("resuelta_en")
+    resolved_by = synonym("resuelta_por")
+    email_sent = synonym("delivered_email")
+    slack_sent = synonym("delivered_slack")
 
-    is_read = Column(Boolean, default=False)
-    is_resolved = Column(Boolean, default=False)
-    resolved_at = Column(DateTime(timezone=True), nullable=True)
-    resolved_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-
-    # Notification sent
-    email_sent = Column(Boolean, default=False)
-    slack_sent = Column(Boolean, default=False)
-
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    user = relationship("User", back_populates="alerts", foreign_keys=[user_id])
-    project = relationship("Project", foreign_keys=[project_id])
-    task = relationship("Task", foreign_keys=[task_id])
+    user = relationship("User", back_populates="alerts", foreign_keys="Aviso.user_id")
+    project = relationship("Project", foreign_keys="Aviso.project_id")
+    task = relationship("Task", foreign_keys="Aviso.task_id")
 
     def __repr__(self):
         return f"<Alert {self.alert_type} severity={self.severity}>"
-

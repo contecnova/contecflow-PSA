@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.models.billing_reports import ApprovalRequest, ApprovalStep, ApprovalWorkflow
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 TIPOS = ("start", "end", "approve", "inform", "condition", "split", "join")
 CAMPOS_DE_PASO = ("approver_type", "approver_role", "approver_user_id", "approver_department", "approver_group_id",
@@ -137,68 +138,71 @@ class _Grafo:
 
 
 def validar(diagrama: dict, dominio=None) -> list[dict]:
-    """Errores con el nodo al que se refieren (`nodo`) para señalarlo en el lienzo."""
+    """Errores con el nodo al que se refieren (`nodo`) para señalarlo en el lienzo.
+
+    30-11-2026: los mensajes salen del catálogo (`aprob.diagrama.*`) en el idioma de la petición.
+    """
     g = _Grafo(diagrama)
     errores: list[dict] = []
     if not g.nodos:
-        return [{"nodo": None, "mensaje": "el diagrama está vacío"}]
+        return [{"nodo": None, "mensaje": texto("aprob.diagrama.vacio")}]
     for n in g.nodos.values():
         if n.get("type") not in TIPOS:
-            errores.append({"nodo": n["id"], "mensaje": f"tipo de nodo desconocido: {n.get('type')}"})
+            errores.append({"nodo": n["id"], "mensaje": texto("aprob.diagrama.tipo_desconocido", tipo=n.get("type"))})
     inicios = [i for i, n in g.nodos.items() if n["type"] == "start"]
     if len(inicios) != 1:
-        return errores + [{"nodo": None, "mensaje": "tiene que haber exactamente un inicio"}]
+        return errores + [{"nodo": None, "mensaje": texto("aprob.diagrama.un_inicio")}]
     if not any(n["type"] == "end" for n in g.nodos.values()):
-        errores.append({"nodo": None, "mensaje": "falta el nodo fin"})
+        errores.append({"nodo": None, "mensaje": texto("aprob.diagrama.falta_fin")})
     alcanzables = set(g.alcanzables(inicios[0]))
     for i, n in g.nodos.items():
         if i not in alcanzables:
-            errores.append({"nodo": i, "mensaje": "no se llega a este nodo desde el inicio"})
+            errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.inalcanzable")})
         t, sal = n["type"], g.salidas[i]
         if t == "end" and sal:
-            errores.append({"nodo": i, "mensaje": "el fin no tiene salidas"})
+            errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.fin_sin_salidas")})
         if t in ("start", "approve", "inform", "join") and len(sal) != 1:
-            errores.append({"nodo": i, "mensaje": "necesita exactamente una salida"})
+            errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.una_salida")})
         if t == "condition":
             ramas = sorted(a.get("sourceHandle") or "" for a in sal)
             if ramas != ["no", "si"]:
-                errores.append({"nodo": i, "mensaje": "una condición tiene una salida «sí» y otra «no»"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.condicion_si_no")})
             if dominio is None:
-                errores.append({"nodo": i, "mensaje": "este tipo de solicitud no tiene catálogo de campos para condiciones"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.sin_catalogo")})
             else:
                 from app.services.politicas.condiciones import validar_arbol
                 errs: list = []
                 arbol = (n.get("data") or {}).get("arbol")
                 if not arbol or not (arbol.get("hijos") if arbol.get("tipo") == "grupo" else True):
-                    errs.append({"mensaje": "la condición está vacía"})
+                    errs.append({"mensaje": texto("aprob.diagrama.condicion_vacia")})
                 validar_arbol(dominio, arbol, "arbol", errs)
                 errores += [{"nodo": i, "mensaje": e["mensaje"]} for e in errs]
         if t == "split":
             if len(sal) < 2:
-                errores.append({"nodo": i, "mensaje": "una división en paralelo necesita al menos dos ramas"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.division_dos_ramas")})
             destinos = set()
             for a in sal:
                 rama = g.nodos[a["target"]]
                 if rama["type"] not in ("approve", "inform"):
-                    errores.append({"nodo": rama["id"], "mensaje": "cada rama en paralelo es un único paso aprobar o informar"})
+                    errores.append({"nodo": rama["id"], "mensaje": texto("aprob.diagrama.rama_un_paso")})
                     continue
                 destinos.add(g.siguiente(rama["id"]))
             if len(destinos) > 1 or any(d is None or g.nodos[d]["type"] != "join" for d in destinos):
-                errores.append({"nodo": i, "mensaje": "todas las ramas en paralelo se unen en el mismo nodo «unir»"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.ramas_unir")})
         if t in ("approve", "inform"):
             d = n.get("data") or {}
             if not (d.get("nombre") or "").strip():
-                errores.append({"nodo": i, "mensaje": "ponle nombre al paso"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.paso_sin_nombre")})
             if d.get("approver_type") not in APROBADORES:
-                errores.append({"nodo": i, "mensaje": "elige quién aprueba" if t == "approve" else "elige a quién se informa"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.elige_aprobador" if t == "approve" else "aprob.diagrama.elige_informado")})
             elif _FALTA.get(d["approver_type"]) and not d.get(_FALTA[d["approver_type"]]):
-                errores.append({"nodo": i, "mensaje": "falta la persona, el rol, el departamento, el grupo o el nivel"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.falta_destinatario")})
             if t == "approve" and int(d.get("required_approvals") or 1) < 1:
-                errores.append({"nodo": i, "mensaje": "el quórum es al menos 1"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.quorum")})
             if d.get("on_timeout") and d["on_timeout"] not in ("escalate", "auto_approve", "reject"):
-                errores.append({"nodo": i, "mensaje": "acción al caducar no válida"})
+                errores.append({"nodo": i, "mensaje": texto("aprob.diagrama.accion_caducar")})
     if not errores and _hay_ciclo(g):
-        errores.append({"nodo": None, "mensaje": "el diagrama tiene un ciclo"})
+        errores.append({"nodo": None, "mensaje": texto("aprob.diagrama.ciclo")})
     return errores
 
 
@@ -272,11 +276,11 @@ def guardar(db: Session, usuario, workflow_id: str, diagrama: dict) -> dict:
     limpio = {"nodos": diagrama.get("nodos") or [], "aristas": diagrama.get("aristas") or []}
     errores = validar(limpio, dominio)
     if errores:
-        raise ErrorDeDominio(422, {"message": "El diagrama tiene errores", "errors": errores})
+        raise ErrorDeDominio(422, {"message": texto("aprob.diagrama.con_errores"), "errors": errores})
     pasos = compilar(limpio, dominio)
     if not pasos:
-        raise ErrorDeDominio(422, {"message": "El diagrama tiene errores",
-                                   "errors": [{"nodo": None, "mensaje": "añade al menos un paso"}]})
+        raise ErrorDeDominio(422, {"message": texto("aprob.diagrama.con_errores"),
+                                   "errors": [{"nodo": None, "mensaje": texto("aprob.diagrama.sin_pasos")}]})
     for s in list(wf.steps):
         wf.steps.remove(s)
     db.flush()

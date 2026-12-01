@@ -13,7 +13,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { analyticsApi } from '../services/api'
+import { analyticsApi, projectsApi } from '../services/api'
 import type { OpcionesDeFiltroAnalitico } from '../services/api/tipos-analitica'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -105,7 +105,16 @@ export default function BIProjectDetailPage(): JSX.Element {
   // semana o mes de calendario: sin hora y sin elegir agrupación.
   const periodo = usePeriodo({ defecto: '90d', granularidades: SIN_HORA })
 
-  const projectName = location.state?.projectName || t('bi_project_detail.project_fallback', { id: projectId })
+  // Sin ids a la vista (30-11-2026): sin nombre en la navegación, se pide el proyecto
+  // y se pinta «código · nombre»; nunca el identificador.
+  const { data: proyectoFicha } = useQuery({
+    queryKey: ['project', projectId, 'etiqueta'],
+    queryFn: () => projectsApi.get(projectId as string).then(r => r.data),
+    enabled: !!projectId && !location.state?.projectName,
+  })
+  const projectName = location.state?.projectName
+    || (proyectoFicha ? [proyectoFicha.code, proyectoFicha.name].filter(Boolean).join(' · ') : '')
+    || t('bi_project_detail.project_fallback')
   const apiFilters = useMemo<ApiFilters>(() => ({ ...periodo.params, project_id: projectId }), [periodo.params, projectId])
 
   const { data: hoursRows = [], isLoading: hoursLoading, error: errorHoras } = useQuery<AnalyticsRow[]>({
@@ -231,7 +240,7 @@ export default function BIProjectDetailPage(): JSX.Element {
 
   const handleExportPdf = () => {
     const node = document.getElementById('bi-project-detail-root')
-    printNodeInNewWindow(node, t('bi_project_detail.print_title', { id: projectId }))
+    printNodeInNewWindow(node, t('bi_project_detail.print_title', { proyecto: projectName }))
   }
 
   return (

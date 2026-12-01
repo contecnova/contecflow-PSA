@@ -24,7 +24,7 @@ export type NivelDeAcceso = 'viewer' | 'editor' | 'admin'
 /** Motivos de `permisos.py` (MOTIVO_*). */
 export type MotivoDeAcceso =
   | 'autor' | 'documento_denegado' | 'documento_concedido' | 'carpeta_denegada' | 'carpeta_concedida'
-  | 'direccion' | 'proyecto' | 'sin_acceso'
+  | 'direccion' | 'proyecto' | 'sin_acceso' | 'de_modulo'
 
 export type DecisionDeAcceso = { nivel: NivelDeAcceso | null; motivo: MotivoDeAcceso }
 
@@ -329,7 +329,7 @@ export type SaludDelIndice = {
   texto_completo: boolean
   pgvector: boolean
   vectores: { proveedor: string | null; firma: string | null }
-  fallidos: { fuente: string; fuente_id: string; intentos: number; error: string | null }[]
+  fallidos: { fuente: string; fuente_id: string; titulo?: string | null; intentos: number; error: string | null }[]
 }
 
 /** Fuentes del índice de conocimiento (F4). */

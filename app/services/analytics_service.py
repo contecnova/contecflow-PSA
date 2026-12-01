@@ -131,10 +131,9 @@ def parse_date_range(date_from: Optional[str], date_to: Optional[str]):
 
 
 def month_label(d) -> str:
-    months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']
-    if hasattr(d, 'month'):
-        return f"{months[d.month - 1]} {d.year}"
-    return str(d)
+    """El mes en el idioma de la petición (01-12-2026, cierre del 12d: antes abreviaturas castellanas fijas)."""
+    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    return etiqueta_de_mes(d)
 
 
 def week_label(d) -> str:
@@ -418,7 +417,9 @@ def get_imputations_for_analytics(db: Session, user_id: str, cutoff_date: date,
 
 def get_documents_for_analytics(db: Session, cutoff_dt: datetime, until_dt: Optional[datetime] = None):
     """Documentos no archivados creados desde ``cutoff_dt`` (y antes de ``until_dt``)."""
-    q = db.query(Document).filter(Document.created_at >= cutoff_dt, Document.is_archived == False)
+    # D-27: solo los del gestor (los de un módulo, como los adjuntos de un chat, no son su actividad).
+    q = db.query(Document).filter(Document.created_at >= cutoff_dt, Document.is_archived == False,
+                                  Document.modulo.is_(None))
     if until_dt is not None:
         q = q.filter(Document.created_at < until_dt)
     return q.all()

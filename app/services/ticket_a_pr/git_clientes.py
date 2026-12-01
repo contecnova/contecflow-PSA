@@ -30,6 +30,7 @@ from typing import Optional
 from urllib.parse import quote
 
 from app.services.ticket_a_pr.diff import Cambio
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +215,7 @@ class ClienteGitHub(ClienteGit):
         if r.status_code != 200:
             return {"ok": False, "verificado": "nada", "detail": f"GitHub App HTTP {r.status_code}"}
         if not repo:
-            return {"ok": True, "verificado": "credencial", "detail": "GitHub App e instalación válidas"}
+            return {"ok": True, "verificado": "credencial", "detail": texto("git.github_ok")}
         try:
             self._token_para(repo)
             with _cliente_http() as c:
@@ -223,7 +224,7 @@ class ClienteGitHub(ClienteGit):
             return {"ok": False, "verificado": "credencial", "detail": f"GitHub token {e.estado}"}
         if r.status_code != 200:
             return {"ok": False, "verificado": "credencial", "detail": f"GitHub repo HTTP {r.status_code}"}
-        return {"ok": True, "verificado": "credencial_y_uso", "detail": f"Token de instalación para {repo}"}
+        return {"ok": True, "verificado": "credencial_y_uso", "detail": texto("git.github_token", repo=repo)}
 
 
 # ── GitLab ───────────────────────────────────────────────────────────────────
@@ -318,11 +319,11 @@ class ClienteGitLab(ClienteGit):
             if r.status_code != 200:
                 return {"ok": False, "verificado": "nada", "detail": f"GitLab token HTTP {r.status_code}"}
             if not repo:
-                return {"ok": True, "verificado": "credencial", "detail": "Token de GitLab válido"}
+                return {"ok": True, "verificado": "credencial", "detail": texto("git.gitlab_ok")}
             r = c.get(self._url(repo, ""), headers=self._h())
         if r.status_code != 200:
-            return {"ok": False, "verificado": "credencial", "detail": f"GitLab proyecto HTTP {r.status_code}"}
-        return {"ok": True, "verificado": "credencial_y_uso", "detail": f"Acceso al proyecto {repo}"}
+            return {"ok": False, "verificado": "credencial", "detail": texto("int.prueba.http", servicio="GitLab", estado=r.status_code)}
+        return {"ok": True, "verificado": "credencial_y_uso", "detail": texto("git.acceso_proyecto", repo=repo)}
 
 
 # ── Simulado (tests) ─────────────────────────────────────────────────────────

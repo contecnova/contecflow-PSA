@@ -47,7 +47,8 @@ def test_cada_calculada_apunta_a_un_handler_registrado():
     from app.services.analitica.catalogo.fichas import metricas_de_semilla
     from app.services.metrics import METRICS_REGISTRY
     calculadas = [m for m in metricas_de_semilla() if m.get("tipo") == "calculada"]
-    assert len(calculadas) == 2 + 11 + 108 + 133   # F5b (30-11-2026): +11 calculadas de las teselas
+    # F5b (30-11-2026): +11 calculadas de las teselas; Auditorías F6 (30-11-2026): +3 (`app/services/metrics/auditorias.py`).
+    assert len(calculadas) == 2 + 11 + 3 + 108 + 133
     for m in calculadas:
         assert m["handler"] in METRICS_REGISTRY, m["clave"]
 
@@ -88,7 +89,9 @@ def test_ningun_id_de_metrica_se_registra_dos_veces():
         ids += re.findall(r'@register_metric\("([a-z0-9_]+)"\)', f.read_text(encoding="utf-8"))
     repetidos = sorted({i for i in ids if ids.count(i) > 1})
     assert not repetidos, repetidos
-    assert len(ids) == 110
+    # 110 + 11 de las teselas de F5b (`paneles.py`) + 3 de Auditorías F6 (`auditorias.py`), contadas con esta misma
+    # expresión leyendo los ficheros (sin ejecutar).
+    assert len(ids) == 124
 
 
 def test_los_cuatro_ids_que_estaban_duplicados_conservan_el_calculo_que_ganaba():

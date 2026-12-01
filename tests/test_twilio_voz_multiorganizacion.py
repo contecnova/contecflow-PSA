@@ -36,12 +36,15 @@ def _sesiones(db, org):
 
 @pytest.fixture
 def dos_numeros(db, seed_multitenant, monkeypatch):
-    from app.models.settings import AppSetting
+    from app.core.encryption import encrypt_value
+    from app.models.settings import AppSetting, IntegrationCredential
     monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", "tok-global", raising=False)
     for org, numeros, token in ((ORG_A, "+34 600 000 001, +34600000009", "tok-a"),
                                 (ORG_B, "+34600000002", "tok-b")):
         db.add(AppSetting(organization_id=org, key="TWILIO_PHONE_NUMBERS", value=numeros))
-        db.add(AppSetting(organization_id=org, key="TWILIO_AUTH_TOKEN", value=token))
+        # D-16 (migración 258): el token es la credencial cifrada de la empresa, no un ajuste.
+        db.add(IntegrationCredential(organization_id=org, provider="twilio", key="auth_token", is_secret=True,
+                                     value_encrypted=encrypt_value(token)))
     from app.models.service_desk import VoiceSession
     db.query(VoiceSession).delete()
     db.commit()

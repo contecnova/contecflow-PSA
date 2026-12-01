@@ -43,6 +43,8 @@ class PirIn(BaseModel):
     resumen: Optional[str] = Field(None, max_length=20000)
     criterios: Optional[list[dict[str, Any]]] = None
     preguntas: Optional[list[dict[str, Any]]] = None
+    # F7: respuestas en la forma del motor común ({clave: {valor, comentario}}), las del ejecutor común.
+    respuestas: Optional[dict[str, Any]] = None
     kpis: Optional[list[dict[str, Any]]] = None
     incidencias: Optional[list[str]] = None
     hubo_marcha_atras: Optional[bool] = None
@@ -107,7 +109,16 @@ class PlantillaIn(BaseModel):
     dias: Optional[int] = Field(None, ge=0, le=365)
     criterios: Optional[list[dict[str, Any]]] = None
     preguntas: Optional[list[dict[str, Any]]] = None
+    # Cierre de F7 (docs/AUDITORIAS.md §16.8): la definición del constructor común (gana a criterios/preguntas).
+    formulario: Optional[dict[str, Any]] = None
     activo: Optional[bool] = None
+
+
+class TraducirPlantillaIn(BaseModel):
+    formulario: dict[str, Any]
+    origen: Optional[str] = Field(None, max_length=5)
+    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    usar_servicio: bool = False
 
 
 # ── Listas, bandeja, CAB e informes ──────────────────────────────────────────
@@ -171,6 +182,14 @@ def listar_plantillas(ambito: Optional[str] = Query(None, pattern="^(change|proj
 def de_fabrica(ambito: str = Query(..., pattern="^(change|project)$"), idioma: str = Query("es", max_length=5),
                current_user: User = Depends(requiere_capacidad("pir.administrar"))):
     return APIResponse.ok(data=plantillas.de_fabrica(ambito, idioma))
+
+
+@router.post("/plantillas/traducir", summary="Propuesta de traducción del cuestionario de una plantilla (no guarda)")
+def traducir_plantilla(payload: TraducirPlantillaIn, db: Session = Depends(get_db),
+                       current_user: User = Depends(requiere_capacidad("pir.administrar"))):
+    return APIResponse.ok(data=plantillas.traducir_formulario(db, current_user, payload.formulario,
+                                                             origen=payload.origen, destinos=payload.idiomas,
+                                                             usar_servicio=payload.usar_servicio))
 
 
 @router.post("/plantillas", summary="Crear plantilla de PIR", status_code=201)

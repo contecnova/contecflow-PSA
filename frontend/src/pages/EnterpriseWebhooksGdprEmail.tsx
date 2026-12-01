@@ -16,6 +16,16 @@ import type { AxiosResponse } from 'axios'
 import { History, Mail, Plus, ShieldCheck, Trash2, Webhook } from 'lucide-react'
 import { type AltaProps, GDPR_POR_PAGINA, type GdprForm, type NewTemplateForm, type SendEmailForm, type WebhookForm, etiq } from './EnterpriseComun'
 
+/** Estado de una llamada recibida (sitio común de webhooks entrantes, D-17) → su texto. */
+const ETIQUETA_DE_LLAMADA: Record<string, string> = {
+  ok: 'pagina_ent.llamada_ok',
+  pendiente: 'pagina_ent.llamada_pendiente',
+  rechazada: 'pagina_ent.llamada_rechazada',
+  unauthorized: 'pagina_ent.llamada_rechazada',
+  agotada: 'pagina_ent.llamada_agotada',
+  error: 'pagina_ent.llamada_error',
+}
+
 export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
   const { t } = useAppLang()
   const idCampo = useId()
@@ -68,7 +78,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
               {logs.length === 0 ? <EmptyState compacto title={traducir('enterprise.sin_llamadas_aun')} /> :
                 logs.slice(0,5).map(l => (
                   <div key={l.id} className="ent-row-3">
-                    <span className={`${l.status === 'ok' ? 'enterpri-sx1' : 'enterpri-sx2'}`}>{l.status === 'ok' ? t('pagina_ent.llamada_ok') : t('pagina_ent.llamada_error')}</span>
+                    <span className={`${l.status === 'ok' || l.status === 'pendiente' ? 'enterpri-sx1' : 'enterpri-sx2'}`}>{t(ETIQUETA_DE_LLAMADA[l.status] ?? 'pagina_ent.llamada_error')}</span>
                     <span className="u-text2">{fmtDateTime(l.received_at)}</span>
                     <span className="ent-label-2">{l.payload_preview}</span>
                   </div>

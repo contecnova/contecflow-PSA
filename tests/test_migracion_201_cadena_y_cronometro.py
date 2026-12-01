@@ -96,6 +96,9 @@ def test_una_sola_cabeza_y_es_la_201():
 
 
 # ── C5 · HMAC con el llavero ─────────────────────────────────────────────────
+# D-15 (30-11-2026, migración 243): el registro del chat ya no tiene cadena propia (ni HMAC con el
+# llavero): cada evento es una entrada de la auditoría común encadenada, que firma y verifica
+# `app/db/cadena_auditoria.py`. Lo que se comprueba ahora es que sigue siendo íntegro y detecta cambios.
 
 def _escribir(db, n, org="1"):
     from app.services.collaboration import _audit
@@ -107,47 +110,29 @@ def _escribir(db, n, org="1"):
     return filas
 
 
-def test_c5_filas_nuevas_llevan_hmac_y_kid_activo(db):
+def test_c5_filas_nuevas_van_a_la_cadena_comun(db):
+    from app.models.enterprise import AuditLog
     from app.services.collaboration import _audit
-    from app.services.key_management import get_jwt_signing_key
     filas = _escribir(db, 3)
-    kid, _ = get_jwt_signing_key()
-    assert all(f.hmac and len(f.hmac) == 64 and f.key_id == kid for f in filas)
+    for f in filas:
+        e = db.get(AuditLog, f.id)
+        assert e.resource == "collaboration" and e.seq and e.entry_hash and e.chain_key_id
     r = _audit.verify_chain(db, "1")
     assert r["is_valid"], r["breaks"]
-    assert r["unverifiable"] == []
 
 
-def test_c5_hmac_cambiado_es_rotura(db):
+def test_c5_fila_cambiada_es_rotura(db):
+    from sqlalchemy import text
     from app.services.collaboration import _audit
     filas = _escribir(db, 2)
-    filas[1].hmac = "0" * 64
+    # Saltando los triggers de solo añadir no se puede en PostgreSQL; en SQLite se simula la manipulación.
+    if db.get_bind().dialect.name != "sqlite":
+        return
+    db.execute(text("UPDATE audit_logs SET action = 'manipulada' WHERE id = :i"), {"i": filas[1].id})
     db.commit()
     r = _audit.verify_chain(db, "1")
     assert not r["is_valid"]
-    assert any(b.get("hmac") == "no_cuadra" and b["id"] == filas[1].id for b in r["breaks"])
-
-
-def test_c5_kid_podado_no_es_rotura(db):
-    from app.services.collaboration import _audit
-    filas = _escribir(db, 2)
-    filas[0].key_id = "k-ya-no-existe"
-    db.commit()
-    r = _audit.verify_chain(db, "1")
-    assert r["is_valid"], r["breaks"]
-    assert r["unverifiable"] == [filas[0].id]
-
-
-def test_c5_filas_antiguas_sin_hmac_se_verifican_como_antes(db):
-    from app.services.collaboration import _audit
-    filas = _escribir(db, 2)
-    for f in filas:
-        f.hmac = None
-        f.key_id = None
-    db.commit()
-    r = _audit.verify_chain(db, "1")
-    assert r["is_valid"], r["breaks"]
-    assert r["unverifiable"] == []
+    assert any(b["id"] == filas[1].id for b in r["breaks"])
 
 
 # ── M31 · un solo cronómetro abierto ─────────────────────────────────────────

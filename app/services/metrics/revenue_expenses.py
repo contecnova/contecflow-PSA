@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
 @register_metric("revenue_recognized_by_month")
@@ -115,10 +116,13 @@ def metric_expenses_by_category(
         ids = [project_id] if project_id else project_ids
         grupos: dict = {}
         for g, importe in coste_en_proyectos(db, d_from, d_to, ids):
-            cat = str(getattr(g.category, "value", g.category) or "Sin categoría")
+            cat = str(getattr(g.category, "value", g.category) or "")
             total, n = grupos.get(cat, (0.0, 0))
             grupos[cat] = (total + importe, n + 1)
-        rows = [{"label": k, "value": round(v, 2), "count": n}
+        # 01-12-2026 (cierre del 12d): la categoría salía como código; ahora su nombre del catálogo.
+        from app.services.gastos_avanzados import etiqueta_de_categoria
+        rows = [{"label": etiqueta_de_categoria(k) if k else etiqueta_de_metrica("sin_categoria"), "code": k or None,
+                 "value": round(v, 2), "count": n}
                 for k, (v, n) in sorted(grupos.items(), key=lambda x: -x[1][0])[:top_n]]
     except Exception:
         logging.getLogger(__name__).warning("metric_expenses_by_category: excepcion ignorada", exc_info=True)
@@ -250,7 +254,7 @@ def metric_expenses_pending_approval(
         rows = []
         for r in q.all():
             rows.append({
-                "label": users_map.get(r.user_id, str(r.user_id)),
+                "label": users_map.get(r.user_id, etiqueta_de_metrica("desconocido")),
                 "value": round(float(r.total or 0), 2),
                 "count": r.count,
             })

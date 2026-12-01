@@ -9,6 +9,11 @@ Requisitos para activar un contrato (`requisitos`):
   (ISO 27001, SOC 2 o ENS) y un seguro vigente (RC o ciber).
 
 Un documento sin caducidad es vigente; caduca el dia siguiente a `expires_at`.
+
+D-27 (01-12-2026, migración 257): cada documento o certificación es un documento del gestor propiedad del
+módulo `proveedores` (antes `supplier_documents`, mismo id), enlazado con su proveedor; la caducidad es
+`documents.caduca_en` y el tipo, la referencia, el emisor, la cobertura, el enlace, las notas, la verificación,
+el aviso de caducidad y la baja lógica son metadatos (`DocumentoDeProveedor`).
 """
 from __future__ import annotations
 
@@ -20,6 +25,8 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.services.audit import audit_log
+from app.services.documentos import adjuntos as _gestor
+from app.services.documentos.adjuntos import Campo, Vista
 from app.services.proveedores import serializar as ser
 # Vive en `serializar` (que la usa al pintar un documento) para no cerrar un ciclo
 # con un import diferido (23-11-2026); se reexporta aquí con el mismo nombre.
@@ -27,10 +34,45 @@ from app.services.proveedores.serializar import estado_de_documento  # noqa: F40
 from app.services.proveedores.tipos import (
     CERTIFICACIONES_DE_SEGURIDAD, DOCUMENT_TYPES, RISK_CRITERIA, SEGUROS,
 )
+from app.services.textos_de_salida import texto_para
 
 #: Grupos de requisitos (se informan como estas claves cuando falta cualquiera del grupo).
 GRUPO_SEGURIDAD = "security_certification"
 GRUPO_SEGURO = "insurance"
+
+MODULO = "proveedores"
+
+
+class DocumentoDeProveedor(Vista):
+    """Documento o certificación de un proveedor (DPA, NDA, ISO 27001, seguros…): documento del módulo
+    `proveedores` del gestor (D-27)."""
+    MODULO = MODULO
+    subcontractor_id = Campo("enlace", "subcontractor")
+    doc_type = Campo("meta", "tipo")
+    reference = Campo("meta", "referencia")
+    issuer = Campo("meta", "emisor")
+    issued_at = Campo("meta", "emitido_en", "fecha")
+    expires_at = Campo("doc", "caduca_en")
+    coverage_amount = Campo("meta", "cobertura", "dinero")
+    document_url = Campo("meta", "url")
+    notes = Campo("meta", "notas")
+    verified_by = Campo("meta", "verificado_por")
+    verified_at = Campo("meta", "verificado_en", "instante")
+    expiry_notified_at = Campo("meta", "caducidad_avisada_en", "fecha")
+    is_active = Campo("meta", "activo", "bool", defecto=True)
+
+
+def _de_proveedores(db: Session, sub_ids, *, con_caducidad: bool = False) -> list:
+    """Los documentos activos de esos proveedores (por caducidad; los que no caducan, al final)."""
+    from app.models.documents import Document
+    ids = [i for i in (sub_ids or []) if i]
+    if not ids:
+        return []
+    q = _gestor.consulta(db, MODULO).filter(_gestor.enlazado("subcontractor", ids))
+    if con_caducidad:
+        q = q.filter(Document.caduca_en.isnot(None))
+    docs = q.order_by(Document.caduca_en.is_(None), Document.caduca_en, Document.created_at).all()
+    return [d for d in DocumentoDeProveedor.de(docs) if d.is_active is not False]
 
 
 def _dias_aviso(db: Session) -> int:
@@ -46,10 +88,7 @@ def _meses_revision(db: Session) -> int:
 
 
 def _documentos(db: Session, sub_id: str) -> list:
-    from app.models.proveedores import SupplierDocument
-    return db.query(SupplierDocument).filter(SupplierDocument.subcontractor_id == sub_id,
-                                             SupplierDocument.is_active.isnot(False)).order_by(
-        SupplierDocument.expires_at.is_(None), SupplierDocument.expires_at).all()
+    return _de_proveedores(db, [sub_id])
 
 
 def requisitos(sub) -> list[str]:
@@ -106,8 +145,9 @@ def cumplimiento(db: Session, sub) -> dict:
 # ── Documentos ───────────────────────────────────────────────────────────────
 
 def exigir_documento(db: Session, doc_id: str):
-    from app.models.proveedores import SupplierDocument
-    d = db.query(SupplierDocument).filter(SupplierDocument.id == doc_id, SupplierDocument.is_active.isnot(False)).first()
+    d = DocumentoDeProveedor.o_nada(_gestor.uno(db, MODULO, doc_id))
+    if d is not None and d.is_active is False:
+        d = None
     if d is None:
         raise error(404, "no_encontrado", detail="Documento no encontrado", que="documento")
     return d
@@ -127,21 +167,29 @@ def _aplicar_documento(d, datos: dict, actor) -> None:
         d.verified_at = datetime.now(timezone.utc)
     if "expires_at" in datos:
         d.expiry_notified_at = None
+    # D-27: el título del documento en el gestor es su referencia (o, sin ella, su tipo).
+    d.doc.title = (d.reference or d.doc_type or "")[:500]
 
 
 def crear_documento(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierDocument
     datos = {k: v for k, v in datos.items() if v is not None}
     if not datos.get("doc_type"):
         raise error(422, "campo_obligatorio", campo="doc_type")
-    d = SupplierDocument(subcontractor_id=sub.id)
+    # Lo mismo que comprueba `_aplicar_documento`, antes de crear nada (D-27: crear ya lo guarda).
+    if datos["doc_type"] not in DOCUMENT_TYPES:
+        raise error(422, "proveedor_documento_no_valido", tipo=datos["doc_type"])
+    if datos.get("issued_at") and datos.get("expires_at") and datos["expires_at"] < datos["issued_at"]:
+        raise error(422, "proveedor_fechas_no_validas")
+    d = DocumentoDeProveedor(_gestor.crear(
+        db, MODULO, org=sub.organization_id, titulo=datos.get("reference") or datos["doc_type"],
+        creado_por=getattr(actor, "id", None), enlaces=[("subcontractor", sub.id)],
+        metadatos={"tipo": datos["doc_type"], "activo": True}))
     _aplicar_documento(d, datos, actor)
-    db.add(d)
     db.flush()
     audit_log(db, actor, "CREATE", "supplier_documents", d.id, sub.name,
               new_values={"doc_type": d.doc_type, "expires_at": str(d.expires_at) if d.expires_at else None})
     db.commit()
-    db.refresh(d)
+    db.refresh(d.doc)
     return ser.documento(d)
 
 
@@ -152,7 +200,7 @@ def actualizar_documento(db: Session, d, datos: dict, actor) -> dict:
               old_values={k: antes.get(k) for k in datos if k != "verified"},
               new_values={k: (str(v) if hasattr(v, "isoformat") else v) for k, v in datos.items()})
     db.commit()
-    db.refresh(d)
+    db.refresh(d.doc)
     return ser.documento(d)
 
 
@@ -269,14 +317,11 @@ def revocar_acceso(db: Session, acceso_id: str, motivo: Optional[str], actor) ->
 
 def resumen(db: Session) -> dict:
     from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierDocument
     hoy = timeutil.today()
     dias = _dias_aviso(db)
     activos = [s.id for s in db.query(Subcontractor.id).filter(
         Subcontractor.lifecycle_status.in_(("onboarding", "active", "suspended"))).all()]
-    docs = db.query(SupplierDocument).filter(SupplierDocument.subcontractor_id.in_(activos),
-                                             SupplierDocument.is_active.isnot(False),
-                                             SupplierDocument.expires_at.isnot(None)).all() if activos else []
+    docs = _de_proveedores(db, activos, con_caducidad=True)
     return {
         "expiring": sum(1 for d in docs if estado_de_documento(d, hoy, dias) == "expiring"),
         "expired": sum(1 for d in docs if estado_de_documento(d, hoy, dias) == "expired"),
@@ -290,21 +335,25 @@ def avisos_diarios(db: Session, org_id: Optional[str] = None, hoy: Optional[date
     """Trabajo diario (con `externos-caducidad`): documentos por caducar, revisiones
     vencidas al responsable interno, y accesos caducados se revocan solos."""
     from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierAccessGrant, SupplierDocument
+    from app.models.documents import Document
+    from app.models.proveedores import SupplierAccessGrant
     from app.services.notifications import notify_user
     hoy = hoy or timeutil.today()
     dias = _dias_aviso(db)
     avisados = revocados = revisiones = 0
-    for d in db.query(SupplierDocument).filter(SupplierDocument.is_active.isnot(False),
-                                               SupplierDocument.expires_at.isnot(None),
-                                               SupplierDocument.expiry_notified_at.is_(None),
-                                               SupplierDocument.expires_at <= hoy + timedelta(days=dias)).all():
-        sub = db.get(Subcontractor, d.subcontractor_id)
+    por_caducar = DocumentoDeProveedor.de(_gestor.consulta(db, MODULO).filter(
+        Document.caduca_en.isnot(None), Document.caduca_en <= hoy + timedelta(days=dias)).all())
+    for d in por_caducar:
+        if d.is_active is False or d.expiry_notified_at is not None:
+            continue
+        sub = db.get(Subcontractor, d.subcontractor_id) if d.subcontractor_id else None
         if sub is None or sub.lifecycle_status == "offboarded":
             continue
         if sub.internal_owner_id:
-            notify_user(db, sub.internal_owner_id, "system", f"{sub.name}: documento {d.doc_type} caduca el {d.expires_at}",
-                        "Pide al proveedor el documento renovado y súbelo en su ficha (Cumplimiento).",
+            notify_user(db, sub.internal_owner_id, "system",
+                        texto_para(db, "proveedor.documento_caduca", user_id=sub.internal_owner_id, proveedor=sub.name,
+                                   documento=d.doc_type, fecha=d.expires_at),
+                        texto_para(db, "proveedor.documento_caduca_cuerpo", user_id=sub.internal_owner_id),
                         resource="subcontractors", resource_id=sub.id, action_url="/subcontractors")
         d.expiry_notified_at = hoy
         avisados += 1
@@ -318,8 +367,9 @@ def avisos_diarios(db: Session, org_id: Optional[str] = None, hoy: Optional[date
     for sub in db.query(Subcontractor).filter(Subcontractor.lifecycle_status.in_(("onboarding", "active")),
                                               Subcontractor.next_review_date == hoy).all():
         if sub.internal_owner_id:
-            notify_user(db, sub.internal_owner_id, "system", f"{sub.name}: toca revisar su riesgo",
-                        "Haz la evaluación periódica en su ficha (Cumplimiento).",
+            notify_user(db, sub.internal_owner_id, "system",
+                        texto_para(db, "proveedor.revisar_riesgo", user_id=sub.internal_owner_id, proveedor=sub.name),
+                        texto_para(db, "proveedor.revisar_riesgo_cuerpo", user_id=sub.internal_owner_id),
                         resource="subcontractors", resource_id=sub.id, action_url="/subcontractors")
             revisiones += 1
     return {"documentos_avisados": avisados, "accesos_revocados": revocados, "revisiones_avisadas": revisiones}
@@ -328,15 +378,13 @@ def avisos_diarios(db: Session, org_id: Optional[str] = None, hoy: Optional[date
 def controles(db: Session, org: str) -> list[tuple]:
     """Controles de terceros para `informe_de_cumplimiento`: [(id, estado, medido, fuente, marcos)]."""
     from app.models.enterprise import Subcontractor
-    from app.models.proveedores import SupplierAccessGrant, SupplierDocument
+    from app.models.proveedores import SupplierAccessGrant
     hoy = timeutil.today()
     vivos = db.query(Subcontractor).filter(Subcontractor.organization_id == org,
                                            Subcontractor.lifecycle_status.in_(("onboarding", "active", "suspended"))).all()
     sin_dpa = [s for s in vivos if s.data_access and "dpa_art28" not in _vigentes(_documentos(db, s.id), hoy)]
     ids = [s.id for s in vivos]
-    caducados = db.query(SupplierDocument).filter(SupplierDocument.subcontractor_id.in_(ids),
-                                                  SupplierDocument.is_active.isnot(False),
-                                                  SupplierDocument.expires_at < hoy).count() if ids else 0
+    caducados = sum(1 for d in _de_proveedores(db, ids, con_caducidad=True) if d.expires_at < hoy)
     revision = sum(1 for s in vivos if s.next_review_date and s.next_review_date < hoy)
     sin_eval = sum(1 for s in vivos if s.data_access and not s.risk_level)
     bajas = [s.id for s in db.query(Subcontractor.id).filter(Subcontractor.organization_id == org,

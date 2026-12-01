@@ -136,7 +136,8 @@ def al_enviar(db: Session, e: Expense, usuario_id: str) -> dict:
     r = ev["resultado"]
     if ev["decision"] == "block":
         mensajes = [b.get("mensaje") for b in r.get("bloqueos") or []]
-        raise ErrorDeDominio(422, {"message": "No se puede enviar: " + "; ".join(m for m in mensajes if m),
+        from app.services.textos_de_salida import texto
+        raise ErrorDeDominio(422, {"message": texto("gastos.no_se_puede_enviar", motivos="; ".join(m for m in mensajes if m)),
                                    "bloqueos": mensajes})
     pendientes = politicas.requisitos_pendientes(db, DOMINIO, e, r)
     if pendientes:

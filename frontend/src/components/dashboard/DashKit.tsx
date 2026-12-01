@@ -124,7 +124,7 @@ export function OrigenDeLaCifra({ cifra }: { cifra: CifraDelCatalogo }) {
   ].filter(Boolean)
   return (
     <span data-origen="catalogo"
-      title={cifra.recibo ? t('dashkit.cifra_recibo', { id: cifra.recibo.id }) : undefined}>
+      title={cifra.recibo ? t('dashkit.cifra_recibo') : undefined}>
       {partes.join(' · ')}
     </span>
   )

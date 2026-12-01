@@ -32,6 +32,7 @@ from app.services.imputation_service import (
     delete_imputation_record,
 )
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -114,7 +115,7 @@ def delete_imputation(
     enforce_abac(db, current_user, "imputation", imputation_id, action="delete")
 
     delete_imputation_record(db, imp)
-    return APIResponse.ok(data={"ok": True, "message": "Imputación eliminada"})
+    return APIResponse.ok(data={"ok": True, "message": texto("imp.eliminada")})
 
 
 @router.post("/{imputation_id}/approve", summary="Aprobar imputación (manager)")
@@ -124,7 +125,7 @@ def approve_imputation(
     current_user: User = Depends(requiere_capacidad("partes.gestionar")),
 ):
     approve_imputation_flow(db, imputation_id, current_user)
-    return APIResponse.ok(data={"message": "Imputación aprobada"})
+    return APIResponse.ok(data={"message": texto("imp.aprobada")})
 
 
 @router.post("/{imputation_id}/reject", summary="Rechazar imputación (manager)")
@@ -134,7 +135,7 @@ def reject_imputation(
     current_user: User = Depends(requiere_capacidad("partes.gestionar")),
 ):
     reject_imputation_flow(db, imputation_id, current_user)
-    return APIResponse.ok(data={"message": "Imputación rechazada"})
+    return APIResponse.ok(data={"message": texto("imp.rechazada")})
 
 
 # ── Timer Endpoints ────────────────────────────────────────────────────────

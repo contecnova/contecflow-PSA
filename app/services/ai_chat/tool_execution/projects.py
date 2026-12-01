@@ -15,7 +15,7 @@ from app.services.ai_chat.tool_execution.textos import mensaje as _msg
 def _get_project_status(tool_input, db, user, now, is_financial_role):
     pid = tool_input.get("project_id", "")
     p = buscar_proyecto(db, user, pid)
-    if not p: return {"error": _msg(db, user, "proyecto_no_encontrado_id", id=pid)}
+    if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}
     tasks = db.query(Task).filter(Task.project_id == p.id).all()
     done = sum(1 for t in tasks if t.status == "done")
     overdue_count = sum(1 for t in tasks if t.status != "done" and t.due_date and t.due_date < now.date())
@@ -23,7 +23,16 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
     risks_count = db.query(func.count(Risk.id)).filter(
         Risk.project_id == p.id, Risk.status.notin_(["closed"])
     ).scalar() or 0
+    # D-32 (01-12-2026): el riesgo calculado sale de la fuente única (estado actual + previsión).
+    from app.services.riesgo_de_proyecto import vigente
+    try:
+        riesgo = vigente(db, p)
+    except Exception:  # noqa: BLE001 - Nexus responde sin el riesgo calculado antes que fallar
+        riesgo = {}
     return {
+        "calculated_risk": riesgo.get("nivel"),
+        "calculated_risk_current": riesgo.get("level"),
+        "calculated_risk_forecast": (riesgo.get("prevision") or {}).get("nivel"),
         "id": p.id, "code": p.code, "name": p.name, "status": p.status,
         "risk_level": str(p.risk_level), "client": p.client_name,
         "budget_amount": p.budget_amount, "contract_amount": p.contract_amount,

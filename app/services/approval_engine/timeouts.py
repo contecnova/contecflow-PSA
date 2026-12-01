@@ -3,10 +3,8 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
-from app.models.billing_reports import FinancialApprovalAuditLog
 from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalDecision
-from datetime import timedelta
 
 
 from app.services.approval_engine._base import _FINANCIAL_ENTITY_TYPES
@@ -16,6 +14,12 @@ from app.services.approval_engine._base import _FINANCIAL_ENTITY_TYPES
 # pantalla); auto-aprobar y escalar sumaban 1 al paso sin mirar si era el
 # ultimo, y la solicitud se quedaba «pendiente» de un paso que no existe; y
 # escalar se SALTABA el paso en vez de pasarselo a la persona de escalado.
+
+def _nota(req, db: Session, clave: str, **datos) -> str:
+    """Nota que deja el reloj, en el idioma de la empresa de la solicitud (30-11-2026: antes castellano fijo)."""
+    from app.services.textos_de_salida import texto_para
+    return texto_para(db, clave, org_id=req.organization_id, **datos)
+
 
 def _actor(req, step, db: Session):
     """Quien firma lo que decide el reloj: el aprobador del paso, la persona de
@@ -60,8 +64,12 @@ def _siguiente_o_cerrar(req, step, now: datetime, nota: str, db: Session) -> str
 
 
 def _ya_escalado(req, step) -> bool:
+    # La nota sale en el idioma de la empresa: vale cualquiera de sus variantes.
+    from app.services.textos_de_salida import TEXTOS
+    # Más el prefijo de las notas anteriores al 30-11-2026 (dato guardado, no texto que se muestre).
+    variantes = tuple(v for v in TEXTOS["aprob.timeout.escalado"].values() if v) + ("Escalado automáticamente",)
     return any(d.step_order == step.step_order and d.decision == "delegated"
-               and (d.note or "").startswith("Escalado automáticamente")
+               and (d.note or "").startswith(variantes)
                for d in (req.decisions or []))
 
 
@@ -76,7 +84,7 @@ def _handle_timeout_escalate(req, step, now: datetime, info: dict, db: Session) 
             approver_id=step.escalate_to_user_id,
             delegate_to=step.escalate_to_user_id,
             decision="delegated",
-            note="Escalado automáticamente por timeout",
+            note=_nota(req, db, "aprob.timeout.escalado"),
             decided_at=now,
         ))
         req.step_started_at = now
@@ -84,7 +92,7 @@ def _handle_timeout_escalate(req, step, now: datetime, info: dict, db: Session) 
         notify_approver(req, step, db, explicit_user_id=step.escalate_to_user_id)
         info["escalated_to"] = step.escalate_to_user_id
         return "escalated"
-    _cerrar(req, "rejected", "Rechazado automáticamente por timeout (sin escalado posible)", now,
+    _cerrar(req, "rejected", _nota(req, db, "aprob.timeout.rechazado_sin_escalado"), now,
             _actor(req, step, db), db)
     info["rejected"] = True
     return "rejected"
@@ -100,38 +108,32 @@ def _handle_timeout_auto_approve(req, step, now: datetime, info: dict, db: Sessi
         step_order=step.step_order,
         approver_id=firma.id,
         decision="approved",
-        note="Aprobado automáticamente por timeout",
+        note=_nota(req, db, "aprob.timeout.aprobado"),
         decided_at=now,
         step_ref=step.id,
     ))
     db.flush()
     db.refresh(req)
     info["auto_approved"] = True
-    return _siguiente_o_cerrar(req, step, now, "Aprobado automáticamente por timeout", db)
+    return _siguiente_o_cerrar(req, step, now, _nota(req, db, "aprob.timeout.aprobado"), db)
 
 
 def _handle_timeout_reject(req, step, now: datetime, info: dict, db: Session) -> str:
-    _cerrar(req, "rejected", "Rechazado automáticamente por timeout", now, _actor(req, step, db), db)
+    _cerrar(req, "rejected", _nota(req, db, "aprob.timeout.rechazado"), now, _actor(req, step, db), db)
     info["rejected"] = True
     return "rejected"
 
 def _log_timeout_audit_event(req, step, action: str, now: datetime, db: Session) -> None:
     if req.entity_type not in _FINANCIAL_ENTITY_TYPES:
         return
-    db.add(FinancialApprovalAuditLog(
-        request_id=req.id,
-        entity_type=req.entity_type,
-        entity_id=req.entity_id,
-        action="timeout",
-        decision=action,
-        actor_user_id=None,
-        step_order=step.step_order,
-        note=f"Acción automática por timeout: {action}",
-        created_at=now,
-        # Revision multitenant 2026-11b: se escribe fuera del contexto de la
-        # solicitud (sin sellado) y quedaba con NULL: su empresa no la veia.
+    # D-15 (migración 243): a la auditoría común. La empresa va explícita: se escribe fuera
+    # del contexto de la solicitud (revisión multitenant 2026-11b).
+    from app.services.approval_engine._base import log_financial_approval_event
+    log_financial_approval_event(
+        db, req.id, req.entity_type, req.entity_id, "timeout", None, step_order=step.step_order,
+        decision=action, note=_nota(req, db, "aprob.timeout.auditoria", accion=action),
         organization_id=req.organization_id,
-    ))
+    )
 
 def _step_is_expired(step, req, now: datetime) -> bool:
     if not step or not step.timeout_hours or not req.step_started_at:
@@ -139,8 +141,16 @@ def _step_is_expired(step, req, now: datetime) -> bool:
     inicio = req.step_started_at
     if inicio.tzinfo is None:
         inicio = inicio.replace(tzinfo=timezone.utc)
-    timeout_at = inicio + timedelta(hours=step.timeout_hours)
+    # D-01 (FLUJOS_EN_BPM P1): el plazo común (horas de reloj o, con
+    # `FLUJOS_PLAZOS_EN_HORARIO_LABORAL`, laborables del calendario SLA de la empresa).
+    timeout_at = _plazo(req, inicio, step.timeout_hours)
     return now >= timeout_at
+
+
+def _plazo(req, desde: datetime, horas) -> datetime:
+    from sqlalchemy.orm import object_session
+    from app.services.flujos_comunes.reloj import plazo
+    return plazo(desde, float(horas), db=object_session(req), org_id=getattr(req, "organization_id", None))
 
 def _toca_recordatorio(step, req, now: datetime) -> bool:
     """`reminder_hours` del paso: se guardaba y nada lo leia (revision 2026-11).
@@ -154,7 +164,7 @@ def _toca_recordatorio(step, req, now: datetime) -> bool:
         return False
     if desde.tzinfo is None:
         desde = desde.replace(tzinfo=timezone.utc)
-    return now - desde >= timedelta(hours=horas)
+    return now >= _plazo(req, desde, horas)
 
 
 def process_approval_timeouts(db: Session) -> dict:

@@ -2,6 +2,7 @@
  * Campañas 360: alta, panel, historial y listado.
  * Troceado de PerformanceReviewsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
+import { nombreDeFichero, etiquetaDeCodigo } from '../../lib/legible'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useEffect, useMemo, useId } from 'react'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -282,7 +283,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
       const res = await performanceApi.campaignDashboardPdf(campaignId)
       const blob = new Blob([res.data], { type: 'application/pdf' })
       const name = data?.campaign?.subject_name?.replace(/\s+/g, '_') || 'subject'
-      downloadBlob(blob, `360_${name}_${campaignId.slice(0, 8)}.pdf`)
+      downloadBlob(blob, `${nombreDeFichero('360', name, new Date().toISOString().slice(0, 10))}.pdf`)
     } catch (e) {
       toast.error(extractErr(e, t('pagina_perf.error_al_descargar_pdf')))
     }
@@ -603,7 +604,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                     {camp.subject_name}
                   </div>
                   <div className="ds-muted u-xs">
-                    {submitted}/{total}{' '}{t('pagina_perf.respuestas')}{pct}%) · {camp.status}
+                    {submitted}/{total}{' '}{t('pagina_perf.respuestas')}{pct}%) · {etiquetaDeCodigo(t, 'estado', camp.status)}
                     {' · '}
                     {Object.entries(camp.by_type || {})
                       .filter(([, n]) => n > 0)

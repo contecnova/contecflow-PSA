@@ -270,8 +270,8 @@ export default function TimerPage() {
   const stateClass = isRunning ? 'tm-session--running' : isPaused ? 'tm-session--paused' : ''
   const stateLabel = isRunning ? t('timer.estado_corriendo') : isPaused ? t('timer.paused') : t('timer.estado_sin_sesion')
   const isOnline = useOnlineStatus()
-  const timerProjectLabel = currentTimer?.project_name || timerProject?.name || (currentTimer?.project_id ? t('timer.proyecto_n', { id: currentTimer.project_id }) : '—')
-  const timerTaskLabel = currentTimer?.task_name || timerTask?.title || (timerTask as { name?: string } | undefined)?.name || (currentTimer?.task_id ? t('timer.tarea_n', { id: currentTimer.task_id }) : null)
+  const timerProjectLabel = currentTimer?.project_name || timerProject?.name || (currentTimer?.project_id ? t('legible.proyecto_no_disponible') : '—')
+  const timerTaskLabel = currentTimer?.task_name || timerTask?.title || (timerTask as { name?: string } | undefined)?.name || (currentTimer?.task_id ? t('legible.tarea_no_disponible') : null)
 
   const horaInicio = formateadorDeFecha({ hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(currentTimer?.started_at || Date.now()))
 
@@ -346,7 +346,7 @@ export default function TimerPage() {
                 columns={[
                   { key: 'project', label: t('timer.col_proyecto'), render: (_v, s) => (
                     <span className="tm-cell-strong">
-                      {s.project?.name || s.project?.code || t('timer.proyecto_n', { id: s.project?.id || '?' })}
+                      {s.project?.name || s.project?.code || t('legible.proyecto_no_disponible')}
                     </span>
                   ) },
                   { key: 'description', label: t('timer.col_descripcion'), render: (_v, s) => (

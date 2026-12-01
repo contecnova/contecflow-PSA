@@ -46,6 +46,14 @@ def clave_de_proceso(tipo: str, origen_id: str) -> str:
     return f"flujo_{tipo}_{origen_id}"[:120]
 
 
+def xml_de(clave: str, defn: Definicion) -> str:
+    """El XML del proceso: documentación o, en los tipos de la P4, la traducción ejecutable."""
+    if defn.ejecutable:
+        from app.services.flujos_comunes.traduccion import ERRORES
+        return a_bpmn(clave, defn.nombre, defn.grafo, ejecutable=True, errores=ERRORES)
+    return a_bpmn(clave, defn.nombre, defn.grafo)
+
+
 def huella(defn: Definicion) -> str:
     datos = {"nombre": defn.nombre, "descripcion": defn.descripcion or "", "grafo": defn.grafo.normalizado()}
     return hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode("utf8")).hexdigest()
@@ -127,7 +135,7 @@ def sincronizar_origen(db: Session, org: str, tipo: str, origen_id: str) -> str:
             db.add(vinculo)
             db.flush()
     if vinculo is None:
-        xml = a_bpmn(clave, defn.nombre, defn.grafo)
+        xml = xml_de(clave, defn)
         proc = svc.create_process(
             db, name=defn.nombre[:255], category=defn.categoria, key=clave,
             description=(defn.descripcion or None), bpmn_xml=xml, organization_id=org,
@@ -163,7 +171,7 @@ def sincronizar_origen(db: Session, org: str, tipo: str, origen_id: str) -> str:
         vinculo.sincronizado_at = _ahora()
         db.flush()
         # `save_new_version` confirma: la auditoría de la versión va después, con la versión ya numerada.
-        svc.save_new_version(db, process_id=proc.id, bpmn_xml=a_bpmn(clave, defn.nombre, defn.grafo),
+        svc.save_new_version(db, process_id=proc.id, bpmn_xml=xml_de(clave, defn),
                              notes=nota[:500], created_by_user_id=None)
         db.refresh(proc)
         _auditar(db, "SYNC_VERSION", proc, vinculo)

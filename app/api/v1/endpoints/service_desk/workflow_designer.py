@@ -24,12 +24,12 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
 from app.services.service_desk.workflow_designer_service import (
-    NODE_CATALOG,
     PROCESS_TYPES,
     anadir_version_confirmada,
     archivar_blueprint_confirmado,
     blueprint_propio,
     builtin_templates,
+    catalogo_de_nodos,
     cancelar_ejecucion,
     clonar_blueprint_confirmado,
     crear_blueprint_confirmado,
@@ -73,7 +73,7 @@ def get_workflow_designer_schema(current_user: User = Depends(get_current_user))
     return APIResponse.ok(data={
         "version": "2.0",
         "process_types": PROCESS_TYPES,
-        "node_types": NODE_CATALOG,
+        "node_types": catalogo_de_nodos(),  # 30-11-2026: etiquetas en el idioma de la petición
     })
 
 

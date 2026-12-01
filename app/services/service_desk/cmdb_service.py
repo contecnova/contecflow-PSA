@@ -4,7 +4,6 @@ from typing import Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.cmdb import CMDBChangelog
 from app.models.project import Project
 from app.models.alm import ALMAsset
 from app.models.service_desk import ConfigurationItem
@@ -146,7 +145,7 @@ def build_ci(db: Session, payload: CIIn, current_user: User) -> ConfigurationIte
                            **_columnas(payload))
     db.add(ci)
     db.flush()
-    _historial(db, ci, current_user, "created", None, None, None, f"CI {ci.code} creado")
+    _historial(db, ci, current_user, "created", None, None, None, "historial.ci_creado", codigo=ci.code)
     return ci
 
 
@@ -170,14 +169,12 @@ def get_scoped_ci_or_404(
 
 
 def _historial(db: Session, ci: ConfigurationItem, user: Optional[User], accion: str,
-               campo: Optional[str], antes, despues, resumen: str) -> None:
-    db.add(CMDBChangelog(
-        organization_id=ci.organization_id, item_id=ci.id,
-        user_id=user.id if user else None, action=accion, field=campo,
-        old_value=None if antes is None else str(_valor(antes))[:4000],
-        new_value=None if despues is None else str(_valor(despues))[:4000],
-        summary=resumen[:500],
-    ))
+               campo: Optional[str], antes, despues, clave: str, **params) -> None:
+    """Migracion 256: el historial del CI va a la auditoria comun encadenada (resumen por clave)."""
+    from app.services.service_desk.historial_del_ci import anotar
+    anotar(db, ci, accion, campo, None if antes is None else _valor(antes),
+           None if despues is None else _valor(despues), actor_id=user.id if user else None,
+           clave=clave, params=params)
 
 
 def apply_ci_update(db: Session, ci: ConfigurationItem, payload: CIIn, current_user: User) -> None:
@@ -188,24 +185,19 @@ def apply_ci_update(db: Session, ci: ConfigurationItem, payload: CIIn, current_u
         if _valor(antes) == _valor(v):
             continue
         setattr(ci, k, v)
-        _historial(db, ci, current_user, "updated", k, antes, v, f"Campo '{k}' actualizado")
+        _historial(db, ci, current_user, "updated", k, antes, v, "historial.ci_campo", campo=k)
 
 
 def delete_ci(db: Session, ci: ConfigurationItem, current_user: User) -> None:
     """Borrado logico: los tickets, problemas y cambios que lo citan lo conservan."""
     ci.is_active = False
-    _historial(db, ci, current_user, "deleted", None, None, None, f"CI {ci.code} borrado")
+    _historial(db, ci, current_user, "deleted", None, None, None, "historial.ci_borrado", codigo=ci.code)
 
 
 def ci_changelog(db: Session, ci: ConfigurationItem, limit: int = 100) -> list[dict]:
-    filas = (db.query(CMDBChangelog).filter(CMDBChangelog.item_id == ci.id)
-             .order_by(CMDBChangelog.created_at.desc()).limit(limit).all())
-    return [{
-        "id": f.id, "action": f.action, "field": f.field,
-        "old_value": f.old_value, "new_value": f.new_value, "summary": f.summary,
-        "user_name": f.user.full_name if f.user else None,
-        "created_at": f.created_at.isoformat() if f.created_at else None,
-    } for f in filas]
+    """Migracion 256: leido de la auditoria comun encadenada, con la forma de siempre."""
+    from app.services.service_desk.historial_del_ci import entradas, serializar
+    return serializar(db, entradas(db, ci.id, limite=limit, organization_id=ci.organization_id))
 
 
 def get_ci_deprecation_impact_payload(
@@ -265,14 +257,13 @@ def get_ci_deprecation_impact_payload(
         else "low"
     )
 
-    recommendations = [
-        "Identificar y planificar reemplazo de activos desplegados ligados al CI deprecado.",
-        "Definir ventana de cambio y rollback antes de retirar dependencias aguas abajo.",
-    ]
+    # 30-11-2026: recomendaciones del catálogo (`cmdb.retirar.*`) en el idioma de la petición.
+    from app.services.textos_de_salida import texto
+    recommendations = [texto("cmdb.retirar.reemplazo"), texto("cmdb.retirar.ventana")]
     if assets_by_status.get("in_use", 0) > 0:
-        recommendations.append("Coordinar comunicación con usuarios propietarios de activos en estado deployed.")
+        recommendations.append(texto("cmdb.retirar.comunicar"))
     if impact.get("impacted_count", 0) > 0:
-        recommendations.append("Ejecutar pruebas de regresión sobre CIs impactados directos e indirectos.")
+        recommendations.append(texto("cmdb.retirar.regresion"))
 
     return {
         "ci": {

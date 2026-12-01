@@ -25,8 +25,9 @@ intervalo:
 - ``valid_from`` / ``valid_to`` (previsto) / ``ended_on`` (real, incluido): el
   intervalo con el que se calcula el coste por día (fase 3).
 
-Nunca se borra una asignación: se cierra. Cada paso deja un `ALMEvento`
-(tabla `alm_eventos`), inmutable: «quién tuvo qué, cuándo y por qué».
+Nunca se borra una asignación: se cierra. Cada paso deja una entrada `alm.event`
+en la auditoría común encadenada (migración 256; antes la tabla `alm_eventos`),
+inmutable: «quién tuvo qué, cuándo y por qué» (`app.services.alm_historial`).
 
 **Interfaz para la fase 2 (uso real).** Solo lectura del modelo; para
 escribir, las funciones de servicio:
@@ -55,11 +56,11 @@ import enum
 from sqlalchemy import Index
 from sqlalchemy import (Column, String, Float, Integer, Boolean, Date,
                         DateTime, Text, ForeignKey, Enum, UniqueConstraint)
-from sqlalchemy import event as _event
 from sqlalchemy.orm import relationship, synonym
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.sql import func
 from app.db.base import Base
+from app.models.avisos import Aviso
 from app.models.money import Money
 from app.core.config import settings
 
@@ -195,31 +196,10 @@ class ALMCostCenter(Base):
     licenses  = relationship("ALMLicense",  back_populates="cost_center")
 
 
-class ALMVendor(Base):
-    """Proveedor de software, hardware, SaaS o servicios."""
-    __tablename__ = "alm_vendors"
-
-    id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    name             = Column(String(200), nullable=False)
-    category         = Column(Enum(VendorCategory), default=VendorCategory.software)
-    website          = Column(String(500), nullable=True)
-    support_email    = Column(String(200), nullable=True)
-    support_phone    = Column(String(50),  nullable=True)
-    support_url      = Column(String(500), nullable=True)
-    account_manager  = Column(String(200), nullable=True)   # Nombre del Account Manager
-    account_number   = Column(String(100), nullable=True)   # Nº cliente en el proveedor
-    tax_id           = Column(String(50),  nullable=True)   # CIF/NIF del proveedor
-    address          = Column(Text, nullable=True)
-    country          = Column(String(3),   default=settings.DEFAULT_COUNTRY)  # 19-11-2026: país de la empresa en el alta
-    notes            = Column(Text, nullable=True)
-    is_active        = Column(Boolean, default=True)
-    created_at       = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at       = Column(DateTime(timezone=True), onupdate=func.now())
-
-    contracts = relationship("ALMContract", back_populates="vendor")
-    licenses  = relationship("ALMLicense",  back_populates="vendor")
-    assets    = relationship("ALMAsset",    back_populates="vendor")
+# D-19 (01-12-2026, migración 255): `ALMVendor` (`alm_vendors`) se retiró. El
+# fabricante o vendedor de licencias y activos es un tercero de la ficha única
+# (`app.models.enterprise.Subcontractor`, tabla `subcontractors`) con el rol
+# `fabricante`; `vendor_id` de contratos, licencias, activos y facturas apunta allí.
 
 
 class ALMContract(Base):
@@ -228,7 +208,7 @@ class ALMContract(Base):
 
     id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    vendor_id        = Column(String(36), ForeignKey("alm_vendors.id", ondelete="SET NULL"), nullable=True, index=True)
+    vendor_id        = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True, index=True)
     title            = Column(String(300), nullable=False)
     reference        = Column(String(100), nullable=True)   # Nº contrato interno
     type             = Column(Enum(ALMContractType), nullable=False)
@@ -275,7 +255,7 @@ class ALMContract(Base):
     updated_at       = Column(DateTime(timezone=True), onupdate=func.now())
     created_by       = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
-    vendor      = relationship("ALMVendor",     back_populates="contracts")
+    vendor      = relationship("Subcontractor", foreign_keys=[vendor_id])
     cost_center = relationship("ALMCostCenter", back_populates="contracts")
     owner       = relationship("User",          foreign_keys=[owner_id])
     licenses    = relationship("ALMLicense",    back_populates="contract", cascade="all, delete-orphan")
@@ -288,7 +268,7 @@ class ALMLicense(Base):
     id                   = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     contract_id          = Column(String(36), ForeignKey("alm_contracts.id", ondelete="SET NULL"), nullable=True, index=True)
-    vendor_id            = Column(String(36), ForeignKey("alm_vendors.id",   ondelete="SET NULL"), nullable=True, index=True)
+    vendor_id            = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True, index=True)
 
     name                 = Column(String(300), nullable=False)
     product_name         = Column(String(200), nullable=True)
@@ -338,7 +318,7 @@ class ALMLicense(Base):
     updated_at           = Column(DateTime(timezone=True), onupdate=func.now())
 
     contract    = relationship("ALMContract",         back_populates="licenses")
-    vendor      = relationship("ALMVendor",           back_populates="licenses")
+    vendor      = relationship("Subcontractor",       foreign_keys=[vendor_id])
     cost_center = relationship("ALMCostCenter",       back_populates="licenses")
     assignments = relationship("ALMAsignacion", foreign_keys="ALMAsignacion.license_id",
                                back_populates="license", cascade="all, delete-orphan")
@@ -480,32 +460,9 @@ class ALMAsignacion(Base):
 ALMLicenseAssignment = ALMAsignacion
 
 
-class ALMEvento(Base):
-    """Historial inmutable de licencias y activos: una fila por paso; ni se cambia ni se borra."""
-    __tablename__ = "alm_eventos"
-    __table_args__ = (
-        Index("ix_alm_eventos_titular", "holder_type", "holder_id"),
-    )
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    resource_type   = Column(String(10), nullable=False)
-    license_id      = Column(String(36), ForeignKey("alm_licenses.id", ondelete="SET NULL"), nullable=True, index=True)
-    asset_id        = Column(String(36), ForeignKey("alm_assets.id", ondelete="SET NULL"), nullable=True, index=True)
-    contract_id     = Column(String(36), ForeignKey("alm_contracts.id", ondelete="SET NULL"), nullable=True, index=True)
-    assignment_id   = Column(String(36), ForeignKey("alm_license_assignments.id", ondelete="SET NULL"), nullable=True, index=True)
-    # Código del paso (lo traduce la interfaz: `alm.ev_<event>`). Ver
-    # `alm_asignaciones.EVENTOS`.
-    event           = Column(String(30), nullable=False)
-    holder_type     = Column(String(12), nullable=True)
-    holder_id       = Column(String(36), nullable=True)
-    holder_name     = Column(String(200), nullable=True)    # el nombre del titular en ese momento
-    actor_id        = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    reason          = Column(Text, nullable=True)
-    data            = Column(Text, nullable=True)           # JSON
-    created_at      = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    actor = relationship("User", foreign_keys=[actor_id])
+# `ALMEvento` (`alm_eventos`) ya no existe (migración 256, 01-12-2026): cada paso de
+# licencias y activos es una entrada `alm.event` de la auditoría común encadenada
+# (inmutable por sus triggers de solo añadir). Ver `app/services/alm_historial.py`.
 
 
 class ALMAsset(Base):
@@ -537,7 +494,7 @@ class ALMAsset(Base):
     location            = Column(String(200), nullable=True)  # Oficina / sala / rack
 
     # Financiero
-    vendor_id           = Column(String(36), ForeignKey("alm_vendors.id", ondelete="SET NULL"), nullable=True, index=True)
+    vendor_id           = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True, index=True)
     purchase_date       = Column(Date, nullable=True)
     purchase_price      = Column(Money, nullable=True)
     currency            = Column(String(3), default=settings.DEFAULT_CURRENCY)
@@ -579,31 +536,18 @@ class ALMAsset(Base):
 
     assigned_to         = relationship("User",       foreign_keys=[assigned_to_id])
     ci                  = relationship("ConfigurationItem", foreign_keys=[ci_id])
-    history             = relationship("ALMAssetHistory", back_populates="asset", cascade="all, delete-orphan",
-                                       order_by="ALMAssetHistory.changed_at")
-    vendor              = relationship("ALMVendor",  back_populates="assets")
+    # Migración 256: el historial de campos del activo vive en la auditoría común
+    # encadenada (`alm.asset.history`, `app.services.alm_historial`).
+    vendor              = relationship("Subcontractor", foreign_keys=[vendor_id])
     # Las asignaciones y préstamos del propio activo (no las licencias asignadas a él).
     assignments         = relationship("ALMAsignacion", foreign_keys="ALMAsignacion.asset_id",
                                        back_populates="asset", cascade="all, delete-orphan")
     installs            = relationship("ALMSoftwareInstall",   back_populates="asset", cascade="all, delete-orphan")
 
 
-class ALMAssetHistory(Base):
-    """Cada cambio de un activo: estado, asignacion, ubicacion, CI, fechas..."""
-    __tablename__ = "alm_asset_history"
-
-    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    asset_id    = Column(String(36), ForeignKey("alm_assets.id", ondelete="CASCADE"), nullable=False, index=True)
-    field_name  = Column(String(100), nullable=False)
-    old_value   = Column(String(500), nullable=True)
-    new_value   = Column(String(500), nullable=True)
-    changed_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    note        = Column(String(255), nullable=True)
-    changed_at  = Column(DateTime(timezone=True), server_default=func.now())
-
-    asset       = relationship("ALMAsset", back_populates="history")
-    changed_by_user = relationship("User", foreign_keys=[changed_by])
+# `ALMAssetHistory` (`alm_asset_history`) ya no existe (migración 256, 01-12-2026): cada
+# cambio de campo de un activo es una entrada `alm.asset.history` de la auditoría común
+# encadenada. Ver `app/services/alm_historial.py`.
 
 
 class ALMSoftwareInstall(Base):
@@ -624,34 +568,41 @@ class ALMSoftwareInstall(Base):
     asset        = relationship("ALMAsset",   back_populates="installs")
 
 
-class ALMRenewalAlert(Base):
+class ALMRenewalAlert(Aviso):
     """Avisos enviados de renovación, vencimiento y préstamos (fase 3).
 
-    Era una tabla muerta; ahora es el registro de lo avisado por el barrido
-    diario (`alm_renovaciones.escanear`): una fila por (entidad, tipo de aviso,
-    fecha de referencia), así el aviso no se repite cada día y, si la fecha
+    Es el registro de lo avisado por el barrido diario (`alm_renovaciones.escanear`): una fila por
+    (entidad, tipo de aviso, fecha de referencia), así el aviso no se repite cada día y, si la fecha
     cambia (se prorroga), se vuelve a avisar.
-    """
-    __tablename__ = "alm_renewal_alerts"
-    __table_args__ = (
-        UniqueConstraint("organization_id", "entity_type", "entity_id", "kind", "reference_date",
-                         name="uq_alm_renewal_alert_once"),
-    )
 
-    id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    entity_type  = Column(String(20), nullable=False)   # contract | license | loan
-    entity_id    = Column(String(36), nullable=False)
+    D-28 resto (01-12-2026, migración 252): fila `canal = "aviso_renovacion_alm"` de la bandeja
+    común `notifications` (`app/models/avisos.py`). Antes, tabla propia `alm_renewal_alerts` (mismos
+    ids). La restricción única de siempre (`uq_alm_renewal_alert_once`: empresa, entidad, tipo y
+    fecha de referencia) es `uq_notifications_clave_unica` sobre `clave_unica`
+    = `<entity_type>:<entity_id>:<kind>:<reference_date>` (sin fecha de referencia no hay clave: como
+    antes, dos nulos no chocaban). `recipient_id` es el destinatario común (`user_id`).
+    """
+    __mapper_args__ = {"polymorphic_identity": "aviso_renovacion_alm"}
+
+    entity_type  = synonym("resource")      # contract | license | loan
+    entity_id    = synonym("resource_id")
     # notice (se acerca el preaviso) | deadline (vence el preaviso) | expired |
     # auto_renewed | loan_due | loan_overdue
-    kind         = Column(String(20), nullable=False, default="notice")
-    reference_date = Column(Date, nullable=True)         # la fecha de renovación o de devolución avisada
-    alert_date   = Column(Date, nullable=False)          # cuándo se avisó
-    days_before  = Column(Integer, nullable=False)       # días que faltaban (negativo: ya pasada)
-    is_sent      = Column(Boolean, default=False)
-    sent_at      = Column(DateTime(timezone=True), nullable=True)
-    recipient_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    kind         = synonym("subtipo")
+    reference_date = synonym("fecha_referencia")   # la fecha de renovación o de devolución avisada
+    alert_date   = synonym("fecha")               # cuándo se avisó
+    days_before  = synonym("dias")                # días que faltaban (negativo: ya pasada)
+    is_sent      = synonym("enviada")
+    sent_at      = synonym("enviado_en")
+    recipient_id = synonym("user_id")
+
+    def __init__(self, **kw):
+        kw.setdefault("kind", "notice")
+        if kw.get("entity_type") and kw.get("entity_id") and kw.get("reference_date") is not None:
+            ref = kw["reference_date"]
+            ref = ref.isoformat() if hasattr(ref, "isoformat") else str(ref)
+            kw.setdefault("clave_unica", f"{kw['entity_type']}:{kw['entity_id']}:{kw['kind']}:{ref}"[:255])
+        super().__init__(**kw)
 
 
 # ── Actas de entrega y devolución (fase 1) ────────────────────────────────────
@@ -667,7 +618,7 @@ class ALMActa(Base):
     asset_id          = Column(String(36), ForeignKey("alm_assets.id", ondelete="CASCADE"), nullable=False, index=True)
     signer_user_id    = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     issued_by         = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    checklist         = Column(Text, nullable=True)                 # JSON [{item, ok, note}]
+    # F7 (migración 242): el checklist vive en el motor de formularios (frm_envios, mismo id que el acta).
     condition         = Column(String(10), nullable=True)           # new | good | fair | poor
     observations      = Column(Text, nullable=True)
     document_id       = Column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
@@ -682,19 +633,9 @@ class ALMActa(Base):
     signer     = relationship("User", foreign_keys=[signer_user_id])
 
 
-class ALMAdjunto(Base):
-    """Documento de un activo, de un acta o de una factura (foto del estado, certificado, PDF...)."""
-    __tablename__ = "alm_adjuntos"
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    asset_id        = Column(String(36), ForeignKey("alm_assets.id", ondelete="CASCADE"), nullable=True, index=True)
-    act_id          = Column(String(36), ForeignKey("alm_actas.id", ondelete="CASCADE"), nullable=True, index=True)
-    invoice_id      = Column(String(36), ForeignKey("alm_facturas_proveedor.id", ondelete="CASCADE"), nullable=True, index=True)
-    document_id     = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
-    kind            = Column(String(30), nullable=False, default="photo")  # photo | disposal_certificate | invoice | other
-    uploaded_by     = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    created_at      = Column(DateTime(timezone=True), server_default=func.now())
+# `ALMAdjunto` (`alm_adjuntos`) se retiró el 01-12-2026 (D-27, migración 257): un documento de un activo, un acta o
+# una factura es un enlace del gestor (`documentos_enlaces`, entidades `alm_asset`, `alm_acta`, `alm_factura`) con la
+# clase del adjunto (`photo`, `disposal_certificate`, `invoice`, `other`) en `rol` (`app/services/alm_actas.py`).
 
 
 # ── Pico concurrente (fase 1; lo alimenta la fase 2) ──────────────────────────
@@ -746,7 +687,7 @@ class ALMFacturaProveedor(Base):
 
     id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    vendor_id       = Column(String(36), ForeignKey("alm_vendors.id", ondelete="SET NULL"), nullable=True, index=True)
+    vendor_id       = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True, index=True)
     contract_id     = Column(String(36), ForeignKey("alm_contracts.id", ondelete="SET NULL"), nullable=True, index=True)
     license_id      = Column(String(36), ForeignKey("alm_licenses.id", ondelete="SET NULL"), nullable=True, index=True)
     number          = Column(String(100), nullable=False)
@@ -769,18 +710,11 @@ class ALMFacturaProveedor(Base):
     is_active       = Column(Boolean, nullable=False, default=True, server_default="1")
     created_at      = Column(DateTime(timezone=True), server_default=func.now())
 
-    vendor   = relationship("ALMVendor", foreign_keys=[vendor_id])
+    vendor   = relationship("Subcontractor", foreign_keys=[vendor_id])
     contract = relationship("ALMContract", foreign_keys=[contract_id])
     license  = relationship("ALMLicense", foreign_keys=[license_id])
 
 
 # ── El historial no se toca ───────────────────────────────────────────────────
-
-@_event.listens_for(ALMEvento, "before_update")
-def _evento_inmutable_al_cambiar(mapper, connection, target):
-    raise ValueError("alm_eventos es inmutable: una fila del historial no se cambia")
-
-
-@_event.listens_for(ALMEvento, "before_delete")
-def _evento_inmutable_al_borrar(mapper, connection, target):
-    raise ValueError("alm_eventos es inmutable: una fila del historial no se borra")
+# Migración 256: el historial de pasos está en `audit_logs`, que ya es de solo
+# añadir por sus triggers (más fuerte que el escuchador del ORM que había aquí).

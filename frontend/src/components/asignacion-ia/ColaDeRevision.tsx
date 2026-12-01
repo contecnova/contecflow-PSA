@@ -17,6 +17,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+import { etiquetaDeCodigo } from '../../lib/legible'
 
 export default function ColaDeRevision() {
   const t = useAppT()
@@ -65,7 +66,7 @@ export default function ColaDeRevision() {
                 <span role="cell">{c.suggested_user_name || '—'}</span>
                 <span role="cell">{Math.round((c.confidence || 0) * 100)} %</span>
                 <span role="cell" title={Object.entries(c.priority_breakdown || {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}>{c.priority_score}</span>
-                <span role="cell">{c.priority}</span>
+                <span role="cell">{etiquetaDeCodigo(t, 'estado', c.priority)}</span>
                 <span role="cell" className="u-row-8">
                   {corrigiendo === c.assignment_id ? (
                     <>

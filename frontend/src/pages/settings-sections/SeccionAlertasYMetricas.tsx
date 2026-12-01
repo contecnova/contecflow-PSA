@@ -18,6 +18,7 @@ import SeccionDeAjustes from './SeccionDeAjustes'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { etiquetaMetricaBi } from '../../i18n/catalogoMetricas'
 import { type AlertConfig, type InputChange, type MetricForm, type NotifyKey, type RuleForm } from './tiposDeAjustes'
+import { etiquetaDeCodigo } from '../../lib/legible'
 
 // ── Alert configs section ─────────────────────────────────────────────────────
 // Códigos de condición; la etiqueta sale de `condicion_alerta.<código>` (etiquetaCodigo).
@@ -128,7 +129,7 @@ export function AlertConfigSection() {
                 <div className="u-flex1-min0">
                   <div className="set-rule-title">
                     <span className="u-base-600">{rule.name}</span>
-                    <span className="set-sev">{rule.severity}</span>
+                    <span className="set-sev">{etiquetaDeCodigo(t, 'legible.severidad', rule.severity)}</span>
                   </div>
                   <div className="u-text2-xs">
                     {etiquetaMetricaBi(t, rule.metric_key, metrics.find(m => m.key === rule.metric_key)?.label ?? rule.metric_key)} · {condLabel(rule.condition)}{rule.threshold != null ? ` · ${t('settings_sections.umbral_valor', { valor: rule.threshold })}` : ''}

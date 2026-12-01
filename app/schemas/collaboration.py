@@ -433,5 +433,8 @@ class AuditEventOut(BaseModel):
     action: str = Field(..., description="Acción auditada")
     entity_type: str = Field(..., description="Tipo de entidad afectada")
     entity_id: Optional[str] = Field(None, description="ID de la entidad afectada")
+    # Sin ids a la vista (30-11-2026): lo que la pantalla pinta en lugar de los ids.
+    entity_label: Optional[str] = Field(None, description="Nombre legible de la entidad (canal, equipo, grupo, adjunto…)")
+    actor_name: Optional[str] = Field(None, description="Nombre de la persona que realizó la acción")
     payload: dict = Field({}, description="Información detallada de la acción")
     created_at: datetime

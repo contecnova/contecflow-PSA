@@ -56,6 +56,8 @@ export type Operador = typeof OPERADORES[number]
 export interface Metrica {
   id: string; clave: string; etiqueta: string; descripcion: string; categoria: string | null; tipo: TipoMetrica
   entidad_base: string | null; dimensiones: string[]; grano: string | null; grafico_defecto: string | null
+  /** §18.7: etiqueta de negocio de cada dimensión (nunca se enseña `usuario_id` ni `proyectos.nombre`). */
+  dimensiones_etiquetas?: Record<string, string>
   estado: EstadoMetrica; version: string | null; certificada_por: string | null; certificada_en: string | null
   propietario_id: string | null; origen: string | null
   // Con `analitica.catalogo` (detalle):
@@ -76,6 +78,14 @@ export interface ConsultaMetrica {
 export interface OrigenDelMotor { motor: string; motivo: string; frescura: string | null; en_directo: boolean; detalle?: Datos }
 export interface MetricaDeRespuesta { clave: string; version: string | null; estado?: string; uniones?: unknown[] }
 export interface ReciboCorto { id: string; firmado: boolean }
+
+/** Etiqueta de negocio de una dimensión de la métrica (§18.7): la del servidor o, sin ella, legible a mano. */
+export function etiquetaDeDimension(m: Pick<Metrica, 'dimensiones_etiquetas'> | null | undefined, d: string): string {
+  const e = m?.dimensiones_etiquetas?.[d]
+  if (e) return e
+  const limpio = d.replace(/\.|_id$|_/g, ' ').replace(/\s+/g, ' ').trim()
+  return limpio ? limpio[0].toUpperCase() + limpio.slice(1) : d
+}
 
 /** Respuesta de `POST /metricas/{clave}/consultar` y `/consulta-sql`. */
 export interface ResultadoDeConsulta {
@@ -516,6 +526,8 @@ export interface PeriodoDeCambio { start: string; end: string }
 /** Respuesta de `POST /metricas/{clave}/explicar` (`explicar/cambio.py`, docs/MOTOR_ANALITICO.md §11.10). */
 export interface ExplicacionDeCambio {
   metrica: MetricaDeRespuesta; periodo_a: Partial<PeriodoDeCambio>; periodo_b: Partial<PeriodoDeCambio>; dimension: string | null
+  /** §18.7: la etiqueta de negocio de la dimensión (la cabecera; `dimension` es la clave técnica). */
+  dimension_etiqueta?: string | null
   resumen: { total_a: number; total_b: number; diferencia: number; variacion_pct: number | null; aditiva: boolean }
   /** `[valor|total, periodo_a, periodo_b, diferencia, aporte_pct]`; `aporte_pct` es `null` si no es aditiva. */
   columnas: string[]; filas: Array<[string, number, number, number, number | null]>; truncado: boolean
@@ -638,6 +650,8 @@ export interface ErrorDeBloque { code: string; params: Record<string, string | n
 /** Un bloque ejecutado: el resultado de la consulta gobernada o, si el motor no lo sirve, su `error`. */
 export interface BloqueEjecutado {
   metrica: string; etiqueta: string; columnas: string[]; filas: unknown[][]; truncado: boolean
+  /** §18.7: cabecera de negocio de cada columna (idioma de quien mira, con su unidad). */
+  etiquetas?: Record<string, string>
   motor: OrigenDelMotor | null; version: string | null; recibo: ReciboCorto | null; pregunta_id: string | null
   avisos: string[]; error: ErrorDeBloque | null
 }
@@ -649,7 +663,7 @@ export interface InformeEjecutado { informe: Informe; bloques: BloqueEjecutado[]
  */
 export function respuestaDeBloque(b: BloqueEjecutado, grafico?: string | null): RespuestaAnalitica {
   return normalizarRespuesta({
-    columnas: b.columnas, filas: b.filas, truncado: b.truncado, motor: b.motor, recibo: b.recibo,
+    columnas: b.columnas, etiquetas: b.etiquetas ?? {}, filas: b.filas, truncado: b.truncado, motor: b.motor, recibo: b.recibo,
     pregunta_id: b.pregunta_id, avisos: b.avisos, estado: b.filas.length ? 'ok' : 'vacio',
     metrica: { clave: b.metrica, version: b.version, grafico_defecto: grafico ?? null },
     ...(grafico === 'table' ? { grafico: { tipo: 'table' } } : {}),

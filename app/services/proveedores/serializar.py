@@ -156,12 +156,22 @@ def acceso(g) -> dict:
     }
 
 
+def _roles(s) -> list:
+    from app.services.proveedores.terceros import roles_de
+    return roles_de(s)
+
+
 def clasificacion(s) -> dict:
     """Campos nuevos de la ficha (se anaden a `serialize_subcontractor`)."""
     return {
         "kind": s.kind or "company", "engagement_modes": s.engagement_modes or [],
         "lifecycle_status": s.lifecycle_status or "active", "freelancer_worker_id": s.freelancer_worker_id,
-        "alm_vendor_id": s.alm_vendor_id, "internal_owner_id": s.internal_owner_id, "legal_name": s.legal_name,
+        "internal_owner_id": s.internal_owner_id, "legal_name": s.legal_name,
+        # D-19 (migración 255): ficha única de tercero; roles y datos de fabricante (antes en `alm_vendors`).
+        "roles": _roles(s), "category": getattr(s, "category", None),
+        "support_email": getattr(s, "support_email", None), "support_phone": getattr(s, "support_phone", None),
+        "support_url": getattr(s, "support_url", None), "account_manager": getattr(s, "account_manager", None),
+        "account_number": getattr(s, "account_number", None),
         "website": s.website, "address": s.address, "training_enabled": bool(s.training_enabled),
         "data_access": bool(s.data_access), "data_categories": s.data_categories,
         "systems_access": s.systems_access, "risk_level": s.risk_level, "risk_score": s.risk_score,

@@ -88,6 +88,6 @@ class ProveedorIA(ProveedorDeTraduccion):
         except ia.PresupuestoDeIAAgotado as exc:
             raise ErrorDeTraduccion("budget_exhausted") from exc
         if ia.es_aviso_de_ia(respuesta):
-            sin = respuesta == ia.AVISO_SIN_PROVEEDOR
+            sin = ia.es_sin_proveedor(respuesta)  # 30-11-2026: el aviso sale en el idioma de la petición
             raise ErrorDeTraduccion("provider_not_configured" if sin else "provider_error")
         return _leer(respuesta, len(textos))

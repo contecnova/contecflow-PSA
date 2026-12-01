@@ -195,13 +195,13 @@ def proponer(db: Session, user, *, project_id: Optional[str] = None, max_tareas:
                     dias_usados += 1
             d += timedelta(days=1)
         if inicio is None:  # sin hueco en el horizonte: se señala, no se inventa
-            propuestas.append({"task_id": t.id, "title": t.title, "project_id": t.project_id,
+            propuestas.append({"task_id": t.id, "task_code": t.code, "title": t.title, "project_id": t.project_id,
                                "suggested_start": None, "suggested_due": None,
                                "motivo": {"codigo": "sin_hueco", "horas": horas}})
             continue
         fin_de[t.id] = fin
         propuestas.append({
-            "task_id": t.id, "title": t.title, "project_id": t.project_id,
+            "task_id": t.id, "task_code": t.code, "title": t.title, "project_id": t.project_id,
             "suggested_start": inicio.isoformat(), "suggested_due": fin.isoformat(),
             "priority": getattr(t.priority, "value", t.priority),
             "assignee_id": t.assignee_id, "assignee_name": nombres.get(t.assignee_id),

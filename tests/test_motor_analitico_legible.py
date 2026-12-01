@@ -134,8 +134,9 @@ def test_destino_de_id_sale_del_catalogo_no_del_nombre():
 def test_dimension_proyecto_se_devuelve_por_codigo_y_nombre_y_se_agrupa_por_id():
     sql = _compilar({"dimensions": ["proyecto_id"]}).sql
     assert "AS proyectos_codigo" in sql and "AS proyectos_nombre" in sql
-    assert "AS proyecto_id" not in sql                              # el id no se devuelve…
-    assert re.search(r"GROUP BY .*ana_v_imputaciones\.proyecto_id", sql)   # …pero sí agrupa
+    # §18.7: el id va delante de su etiqueta (Nexus y el seudónimo lo necesitan; la salida lo esconde)…
+    assert sql.index("AS proyecto_id") < sql.index("AS proyectos_codigo")
+    assert re.search(r"GROUP BY .*ana_v_imputaciones\.proyecto_id", sql)   # …y agrupa por él
     assert "LEFT JOIN ana_v_proyectos" in sql                       # la etiqueta no quita horas
 
 
@@ -144,7 +145,7 @@ def test_persona_solo_por_nombre_si_quien_pregunta_puede_verlo():
     assert "AS usuario_id" in sql_limpio(sin) and "personas_nombre" not in sin
     visibles = _politica().visibles()
     con = _compilar({"dimensions": ["usuario_id"]}, visibles=visibles).sql
-    assert "AS personas_nombre" in con and "AS usuario_id" not in con
+    assert "AS personas_nombre" in con and con.index("AS usuario_id") < con.index("AS personas_nombre")
     vetado = _compilar({"dimensions": ["usuario_id"]}, visibles=_politica(frozenset()).visibles()).sql
     assert "personas_nombre" not in vetado                          # sin la capacidad: id (la salida lo seudonimiza)
 
@@ -159,7 +160,8 @@ def test_horas_por_persona_tipo_y_proyecto_sin_ids():
                      "time": {"start": "2026-11-01", "end": "2026-11-30"}}, visibles=visibles).sql
     for alias in ("tipo_personal", "personas_nombre", "proyectos_codigo", "proyectos_nombre", "horas_imputadas"):
         assert f"AS {alias}" in sql
-    assert "AS usuario_id" not in sql and "AS proyecto_id" not in sql
+    # §18.7: los ids salen delante de su etiqueta; a la persona no le llegan (`legible.presentar` los esconde).
+    assert "AS usuario_id" in sql and "AS proyecto_id" in sql
     assert "'2026-12-01'" in sql                                     # fin inclusivo
 
 
@@ -377,9 +379,11 @@ def test_migracion_235_autonoma_una_cabeza_y_ddl_igual_a_la_semilla():
     assert hijas == ["235_analitica_tipo_de_personal.py"]
     for vista in ("ana_v_imputaciones", "ana_v_personas"):
         for dialecto in ("postgresql", "sqlite"):
-            generado = next(s for s in vistas.ddl_de_vistas(dialecto) if s.startswith(f"CREATE VIEW {vista} "))
-            assert m["_ddl"](vista, dialecto, True) == generado, (vista, dialecto)
             assert "tipo_personal" not in m["_ddl"](vista, dialecto, False)
+    # `ana_v_personas` la rehízo después la 237 (con las dadas de baja): aquí solo se compara la de imputaciones.
+    for dialecto in ("postgresql", "sqlite"):
+        generado = next(s for s in vistas.ddl_de_vistas(dialecto) if s.startswith("CREATE VIEW ana_v_imputaciones "))
+        assert m["_ddl"]("ana_v_imputaciones", dialecto, True) == generado, dialecto
 
 
 def test_migracion_235_sube_y_baja_en_sqlite():

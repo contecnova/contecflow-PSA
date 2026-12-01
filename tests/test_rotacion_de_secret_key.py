@@ -44,13 +44,13 @@ def test_lo_cifrado_con_la_anterior_se_lee_si_esta_en_previous(con_clave):
 
 
 def test_integraciones_y_modelos_tambien(con_clave):
-    from app.services.collaboration import _integrations as colab
+    # D-16 resto (migración 253): los tokens del chat ya no tienen cifrado propio; usan `encrypt_value`.
     from app.services import ml_trainer
     con_clave(VIEJA)
-    token = colab.encrypt("token-slack")
+    token = encryption.encrypt_value("token-slack")
     firmado = ml_trainer._serialize_model({"a": 1})
     con_clave(NUEVA, VIEJA)
-    assert colab.decrypt(token) == "token-slack"
+    assert encryption.decrypt_value(token) == "token-slack"
     assert ml_trainer._deserialize_model(firmado) == {"a": 1}
 
 

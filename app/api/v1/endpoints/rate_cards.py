@@ -27,6 +27,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 import app.services.rate_card_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.services.textos_de_salida import texto
 
 router = APIRouter(tags=["rate-cards"])
 
@@ -139,7 +140,7 @@ def delete_rate_table(
 ):
     enforce_abac(db, current_user, "rate_table", table_id, action="delete")
     _svc.delete_rate_table(db, table_id, current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data={"ok": True, "message": "Tabla eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.tabla_eliminada")})
 
 
 @router.post("/{table_id}/duplicate", summary="Duplicar tabla con escalado anual opcional")
@@ -188,7 +189,7 @@ def delete_entry(
 ):
     enforce_abac(db, current_user, "rate_entry", entry_id, action="delete")
     _svc.delete_entry(db, table_id, entry_id, current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data={"ok": True, "message": "Entrada eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.entrada_eliminada")})
 
 
 # ── Overrides ──────────────────────────────────────────────────────────────────
@@ -211,4 +212,4 @@ def delete_override(
 ):
     enforce_abac(db, current_user, "rate_override", override_id, action="delete")
     _svc.delete_override(db, table_id, override_id, current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data={"ok": True, "message": "Override eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.excepcion_eliminada")})

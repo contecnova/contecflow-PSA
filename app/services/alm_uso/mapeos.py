@@ -19,6 +19,7 @@ from app.models.alm import ALMLicenseAssignment as Asignacion
 from app.models.alm_uso import ALMUsoDerecho, ALMUsoEvidencia, ALMUsoMapeo
 from app.services.alm_uso._comun import TITULAR_DISPOSITIVO, TITULAR_PERSONA, exigir_org, normalizar
 from app.services.alm_uso.conciliacion import PRODUCTO_EQUIPO
+from app.services.textos_de_salida import texto
 
 
 def _sugerencia(nombre: str, licencias: list) -> Optional[dict]:
@@ -65,7 +66,7 @@ def guardar(db: Session, usuario, fuente: str, producto: str, license_id: Option
     org = exigir_org(getattr(usuario, "organization_id", None))
     if license_id and db.query(ALMLicense.id).filter(ALMLicense.id == license_id,
                                                      ALMLicense.organization_id == org).first() is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": "Licencia no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_LICENSE_NOT_FOUND")})
     m = db.query(ALMUsoMapeo).filter(ALMUsoMapeo.organization_id == org, ALMUsoMapeo.fuente == fuente,
                                      ALMUsoMapeo.producto == producto).first()
     anterior = (m.license_id, m.ignorar) if m else None

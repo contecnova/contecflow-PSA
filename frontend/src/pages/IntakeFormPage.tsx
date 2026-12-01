@@ -1,6 +1,10 @@
 /**
  * IntakeFormPage — Public-facing form, no auth required.
  * Route: /intake/:token
+ *
+ * Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): los campos adicionales del formulario salen del motor de
+ * formularios común y se pintan con el ejecutor común (`RellenarFormulario` + `CampoDePregunta`); lo obligatorio y
+ * lo visible lo dice la evaluación común (la misma que valida el servidor al recibirlo).
  */
 import { useState, useId } from 'react'
 import type { ChangeEvent, CSSProperties } from 'react'
@@ -12,6 +16,9 @@ import { apiPublica } from '../services/api/clienteBase'
 import './IntakeFormPage.css'
 import { Pulsable, Select, Textarea, Input, Cargando } from '../components/ui'
 import { extractErr } from '../utils/helpers'
+import RellenarFormulario, { useEvaluacion } from '../components/formularios/RellenarFormulario'
+import type { Definicion, Respuesta, Respuestas } from '../lib/formularios/evaluar'
+import { valoresDeCampos } from '../lib/formularios/modulos'
 
 // axios directo y no el cliente de la app: formulario público, sin sesión que
 // refrescar ni redirección a login si responde 401.
@@ -21,7 +28,11 @@ interface PublicFormResponse {
   description?: string
   success_message?: string
   default_priority?: string
+  idioma?: string
+  formulario?: Definicion
 }
+
+const SIN_CAMPOS: Definicion = { secciones: [] }
 
 interface IntakeFields {
   subject: string
@@ -52,6 +63,12 @@ export default function IntakeFormPage(): JSX.Element {
     subject: '', description: '', submitter_name: '', submitter_email: '', priority: '',
   })
   const [submitted, setSubmitted] = useState(false)
+  const [respuestas, setRespuestas] = useState<Respuestas>({})
+  const [intentado, setIntentado] = useState(false)
+  const definicion = form?.formulario ?? SIN_CAMPOS
+  const evaluacion = useEvaluacion(definicion, respuestas)
+  const responder = (clave: string, c: Partial<Respuesta>) =>
+    setRespuestas(r => ({ ...r, [clave]: { ...((r[clave] as Respuesta | undefined) ?? {}), ...c } }))
   const set = (k: keyof IntakeFields) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setFields((p) => ({ ...p, [k]: e.target.value }))
 
@@ -64,6 +81,7 @@ export default function IntakeFormPage(): JSX.Element {
       submitter_name: data.submitter_name || undefined,
       submitter_email: data.submitter_email || undefined,
       priority: data.priority || undefined,
+      extra_fields: valoresDeCampos(definicion, respuestas),
     }).then(r => r.data),
     onSuccess: () => setSubmitted(true),
     meta: { errorToast: false },
@@ -125,6 +143,9 @@ export default function IntakeFormPage(): JSX.Element {
               <option value="critical">{t('intake_form.priority_critical')}</option>
             </Select>
 
+          <RellenarFormulario definicion={definicion} respuestas={respuestas} onChange={responder}
+            idioma={form.idioma ?? 'es'} mostrarErrores={intentado} />
+
           {isError && (
             <div className="intake-card">
               {t('intake_form.error_send_label')} {extractErr(submitError, t('intake_form.error_retry_label'))}
@@ -132,7 +153,7 @@ export default function IntakeFormPage(): JSX.Element {
           )}
 
           <Pulsable
-            onClick={() => mutate(fields)}
+            onClick={() => { setIntentado(true); if (evaluacion.completa) mutate(fields) }}
             disabled={isPending || !fields.subject}
             className={`intake-btn ${isPending ? 'intakefo-sx1' : 'intakefo-sx2'} ${isPending || !fields.subject ? 'intakefo-sx3' : 'intakefo-sx4'}`}
           >

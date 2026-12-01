@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import Optional, Sequence
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def enviar_a_webhook(url: str, payload: dict, *, headers: Optional[dict] = None,
             resp = cliente.post(destino, json=payload, headers=headers or {})
     except (httpx.HTTPError, PermissionError, OSError) as exc:
         logger.warning("Webhook saliente sin entregar (%s): %s", campo, type(exc).__name__)
-        return ResultadoWebhook(False, error="No se pudo conectar con el destino")
+        return ResultadoWebhook(False, error=texto("webhook.sin_conexion"))
     datos = None
     try:
         if "json" in (resp.headers.get("content-type") or ""):

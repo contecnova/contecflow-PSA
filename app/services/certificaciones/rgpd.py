@@ -3,7 +3,9 @@
 Datos personales del módulo:
 - **auditores y consultores externos** (`cert_auditores`: nombre, correo,
   cualificaciones, conflictos de interés, NDA) y lo que consultaron con su acceso
-  temporal (`cert_accesos_registro`: IP y momento);
+  temporal (entradas marcadas de la auditoría encadenada: IP y momento; D-15, migración 242.
+  Son evidencia de solo añadir: la supresión ya no puede borrar la IP de cada consulta, que
+  además ya estaba en esa auditoría antes de unificar; se seudonimiza la ficha);
 - **personas internas** como responsables, implantadores, evaluadores, quienes
   prueban, corrigen o cierran (claves ajenas a `users`, que tras la supresión
   apuntan a la ficha ya seudonimizada: no se tocan aquí).
@@ -26,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.certificaciones import (
-    CertAcceso, CertAccesoRegistro, CertAccion, CertAplicabilidad, CertAuditor, CertHallazgo, CertPrograma,
+    CertAcceso, CertAccion, CertAplicabilidad, CertAuditor, CertHallazgo, CertPrograma,
     CertPrueba,
 )
 from app.services.certificaciones.comun import ahora, auditar, iso, json_de, org_de, propio
@@ -42,15 +44,14 @@ def auditores_por_email(db: Session, email: Optional[str], org: str) -> list[Cer
 
 
 def _copia(db: Session, a: CertAuditor) -> dict:
+    from app.services.certificaciones.externos import consultas_del_acceso
     accesos = db.query(CertAcceso).filter(CertAcceso.auditor_id == a.id).all()
     return {"nombre": a.nombre, "email": a.email, "cualificaciones": json_de(a.cualificaciones, []),
             "independencia_declarada": a.independencia_declarada, "conflictos_interes": a.conflictos_interes,
             "nda_firmado_el": iso(a.nda_firmado_el), "desde": iso(a.desde), "hasta": iso(a.hasta),
             "accesos": [{"programa_id": x.programa_id, "desde": iso(x.desde), "hasta": iso(x.hasta),
                          "revocado_en": iso(x.revocado_en),
-                         "consultas": [{"recurso": r.recurso, "detalle": r.detalle, "ip": r.ip, "en": iso(r.en)}
-                                       for r in db.query(CertAccesoRegistro).filter(
-                                           CertAccesoRegistro.acceso_id == x.id).all()]}
+                         "consultas": list(reversed(consultas_del_acceso(db, x)))}
                         for x in accesos]}
 
 
@@ -85,8 +86,6 @@ def _suprimir(db: Session, a: CertAuditor) -> None:
     for x in db.query(CertAcceso).filter(CertAcceso.auditor_id == a.id).all():
         if x.revocado_en is None:
             x.revocado_en = ahora()
-        for r in db.query(CertAccesoRegistro).filter(CertAccesoRegistro.acceso_id == x.id).all():
-            r.ip = None
 
 
 def suprimir_auditor(db: Session, usuario, auditor_id: str) -> dict:

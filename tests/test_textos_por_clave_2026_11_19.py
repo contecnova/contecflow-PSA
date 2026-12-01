@@ -1,6 +1,7 @@
 """Textos guardados por clave y planes de cambio antiguos (19-11-2026, migración 192).
 
-- `sd_ticket_history.new_value` y `resolution_note` del agente autónomo
+- `sd_ticket_history.new_value` (desde la migración 256, la línea del historial en `audit_logs`) y
+  `resolution_note` del agente autónomo
   guardan además clave y datos; al leer se pintan en el idioma de quien mira y
   el texto guardado queda de respaldo (filas de antes, clave desconocida).
 - Los planes de cambio guardados antes de las claves (sin `_textos`) se
@@ -106,13 +107,17 @@ def test_pintar_historial_traduce_y_no_saca_las_columnas_internas():
 
 
 def test_ticket_out_lleva_la_clave_del_historial():
-    """`ticket_out` pasa la clave y los datos; el detalle los pinta y los quita."""
+    """`ticket_out` pasa la clave y los datos; el detalle los pinta y los quita.
+
+    Migracion 256: el historial lo serializa `historial_del_ticket.serializar` (la cadena comun)."""
     import inspect
 
+    from app.services.service_desk import historial_del_ticket
     from app.services.sla_service import ticket_out
-    fuente = inspect.getsource(ticket_out)
-    assert '"new_value_key": getattr(h, "new_value_key", None)' in fuente
-    assert '"new_value_params": getattr(h, "new_value_params", None)' in fuente
+    assert "historial_del_ticket import serializar" in inspect.getsource(ticket_out)
+    fuente = inspect.getsource(historial_del_ticket.serializar)
+    assert '"new_value_key": h.new_value_key' in fuente
+    assert '"new_value_params": h.new_value_params' in fuente
 
 
 # ── Planes de cambio guardados antes de las claves ──────────────────────────

@@ -20,7 +20,7 @@ import {
 } from './components/ui/Skeletons'
 import './App.estilos.css'
 import { guardarDestinoTrasLogin, tomarDestinoTrasLogin } from './utils/destinoTrasLogin'
-import { DATA_EXPLORER_RETIRADO, REDIRECCIONES_D7, REPORT_BUILDER_RETIRADO } from './pages/analitica/rutas'
+import { RUTAS_ANTIGUAS } from './rutasAntiguas'
 
 // ── Lazy page imports (code-splitting) ────────────────────────────────────────
 const LoginPage              = lazy(() => import('./pages/LoginPage'))
@@ -111,6 +111,8 @@ const AuditoriasPage         = lazy(() => import('./pages/auditorias/AuditoriasP
 const AuditoriaPage          = lazy(() => import('./pages/auditorias/AuditoriaPage'))
 const EjecutorMovilPage      = lazy(() => import('./pages/auditorias/EjecutorMovilPage'))  // F4: sin conexión (docs/AUDITORIAS.md §13)
 const AuditorPublicoPage     = lazy(() => import('./pages/AuditorPublicoPage'))
+// Auditorías F5 (docs/AUDITORIAS.md §14): enlace del auditor externo que ejecuta (sin sesión).
+const AuditorExternoPage     = lazy(() => import('./pages/auditorias/AuditorExternoPage'))
 const PlanificacionDeRecursosPage = lazy(() => import('./pages/PlanificacionDeRecursosPage'))
 const GitPage                = lazy(() => import('./pages/GitPage'))
 const SprintChartsPage       = lazy(() => import('./pages/SprintChartsPage'))
@@ -555,6 +557,7 @@ function AppRoutes() {
       <Route path="/portal/view/:token" element={<PortalPublicViewPage />} />
       {/* Migración 212: acceso temporal de solo lectura del auditor externo (token; todo queda registrado). */}
       <Route path="/auditor/:token" element={<AuditorPublicoPage />} />
+      <Route path="/auditoria-externa/:token" element={<AuditorExternoPage />} />
       <Route path="/portal/reset-password" element={<PortalRestablecerContrasenaPage />} />
 
       <Route path="/sprints" element={<ProtectedRoute><Layout><SprintsPage /></Layout></ProtectedRoute>} />
@@ -579,9 +582,6 @@ function AppRoutes() {
       <Route path="/esign" element={<ProtectedRoute><Layout><ESignPage /></Layout></ProtectedRoute>} />
       {/* D4 (30-11-2026): el generador único de informes vive en /informes; /report-builder redirige UNA versión (pages/analitica/rutas.ts). */}
       <Route path="/informes" element={<ProtectedRoute><Layout><SafeReportBuilder /></Layout></ProtectedRoute>} />
-      {REPORT_BUILDER_RETIRADO && (
-        <Route path="/report-builder" element={<ProtectedRoute><Navigate to={REDIRECCIONES_D7['/report-builder']} replace /></ProtectedRoute>} />
-      )}
       <Route path="/nps" element={<ProtectedRoute><Layout><NPSPage /></Layout></ProtectedRoute>} />
       <Route path="/automations" element={<ProtectedRoute><Layout><AutomationsPage /></Layout></ProtectedRoute>} />
 
@@ -591,27 +591,16 @@ function AppRoutes() {
       <Route path="/oracle" element={<ProtectedRoute><Layout><SafeOracle /></Layout></ProtectedRoute>} />
       <Route path="/meetings-ai" element={<ProtectedRoute><Layout><SafeMeetingsAI /></Layout></ProtectedRoute>} />
       <Route path="/contracts-ai" element={<ProtectedRoute><Layout><SafeContractsAI /></Layout></ProtectedRoute>} />
-      <Route path="/settings/workflows" element={<Navigate to="/settings/project-workflows" replace />} />
-      <Route path="/workflows" element={<Navigate to="/settings/project-workflows" replace />} />
       <Route path="/calendar" element={<ProtectedRoute><Layout><CalendarPage /></Layout></ProtectedRoute>} />
       <Route path="/wiki" element={<ProtectedRoute><Layout><WikiPage/></Layout></ProtectedRoute>}/>
       <Route path="/epics" element={<ProtectedRoute><Layout><EpicsPage/></Layout></ProtectedRoute>}/>
       <Route path="/search" element={<ProtectedRoute><Layout><SearchPage/></Layout></ProtectedRoute>}/>
       <Route path="/cumulative-flow" element={<ProtectedRoute><Layout><CumulativeFlowPage/></Layout></ProtectedRoute>}/>
       <Route path="/dependencies"   element={<ProtectedRoute><Layout><DependenciesPage/></Layout></ProtectedRoute>}/>
-      {/* Auditoria 2026-11 (#45): rutas huerfanas. La busqueda de texto completo
-          se fusiono en /search (SearchPage) y las etiquetas de la wiki viven en
-          /wiki (WikiTagsInline); quedan como redireccion para enlaces viejos. */}
-      <Route path="/fts-search"     element={<Navigate to="/search" replace />}/>
-      <Route path="/wiki-tags"      element={<Navigate to="/wiki" replace />}/>
       <Route path="/cmdb"              element={<ProtectedRoute><Layout><CMDBPage/></Layout></ProtectedRoute>}/>
       <Route path="/agent-dashboard"   element={<ProtectedRoute><Layout><SafeAgentDashboard/></Layout></ProtectedRoute>}/>
-      {/* Revisión 2026-11: «Kanban» era la misma pregunta que Tareas → vista Kanban; ahora es una sola pantalla. */}
-      <Route path="/kanban-advanced"   element={<Navigate to="/tasks?view=kanban" replace />}/>
       <Route path="/sprint-planning"   element={<ProtectedRoute><Layout><SprintPlanningPage/></Layout></ProtectedRoute>}/>
       <Route path="/epic-gantt"     element={<ProtectedRoute><Layout><SafeEpicGantt/></Layout></ProtectedRoute>}/>
-      {/* Menciones y notificaciones viven en la bandeja (InboxPage, pestanas). */}
-      <Route path="/mentions" element={<Navigate to="/inbox?tab=mentions" replace />}/>
       <Route path="/semantic-engine"  element={<ProtectedRoute><Layout><SafeSemanticEngine /></Layout></ProtectedRoute>} />
       <Route path="/resource-forecast" element={<ProtectedRoute><Layout><ResourceForecastPage /></Layout></ProtectedRoute>} />
       <Route path="/resource-scheduler" element={<ProtectedRoute><Layout><ResourceSchedulerPage /></Layout></ProtectedRoute>} />
@@ -622,23 +611,16 @@ function AppRoutes() {
       <Route path="/timer" element={<ProtectedRoute><Layout><TimerPage /></Layout></ProtectedRoute>} />
       <Route path="/gantt" element={<ProtectedRoute><Layout><SafeGantt /></Layout></ProtectedRoute>} />
       {/* Nuevas rutas top-level (sustituyen al antiguo /bi) */}
-      {/* D7: /data-explorer redirige a /preguntar desde F5 (29-11-2026), UNA versión (pages/analitica/rutas.ts). */}
-      {DATA_EXPLORER_RETIRADO && (
-        <Route path="/data-explorer" element={<ProtectedRoute><Navigate to={REDIRECCIONES_D7['/data-explorer']} replace /></ProtectedRoute>} />
-      )}
       {/* Motor analítico, F3 (29-11-2026): «Preguntar a los datos», «Métricas» y «Capa semántica». */}
       <Route path="/preguntar"       element={<ProtectedRoute><Layout><SafePreguntar /></Layout></ProtectedRoute>} />
       <Route path="/metricas"        element={<ProtectedRoute><Layout><SafeMetricas /></Layout></ProtectedRoute>} />
       <Route path="/metricas/catalogo" element={<ProtectedRoute><Layout><SafeCatalogoSemantico /></Layout></ProtectedRoute>} />
-      {/* D7: la antigua pantalla externa (retirada en F0) va a la pantalla nativa del motor. */}
-      <Route path="/ask-company"     element={<Navigate to={REDIRECCIONES_D7['/ask-company']} replace />} />
       <Route path="/lessons"         element={<ProtectedRoute><Layout><LeccionesPage /></Layout></ProtectedRoute>} />
       <Route path="/predictions"     element={<ProtectedRoute><Layout><SafePredictions    /></Layout></ProtectedRoute>} />
       <Route path="/data-platform"   element={<ProtectedRoute>     <Layout><SafeDataPlatform   /></Layout></ProtectedRoute>} />
       <Route path="/data-governance" element={<ProtectedRoute>     <Layout><SafeDataGovernance /></Layout></ProtectedRoute>} />
       <Route path="/projects/:id/analytics" element={<ProtectedRoute><Layout><SafeBIProjectDetail /></Layout></ProtectedRoute>} />
-      {/* Redirects legacy */}
-      <Route path="/bi" element={<Navigate to="/executive" replace />} />
+      {/* Redirects legacy con parámetro (las demás, en la tabla única `rutasAntiguas.ts`, D-40). */}
       <Route path="/bi/:section" element={<BiLegacyRedirect />} />
       <Route path="/bi/project/:projectId" element={<BiProjectLegacyRedirect />} />
       <Route path="/subcontractors" element={<ProtectedRoute><Layout><SubcontractorsPage /></Layout></ProtectedRoute>} />
@@ -657,15 +639,20 @@ function AppRoutes() {
       <Route path="/training"            element={<ProtectedRoute><Layout><TrainingPage /></Layout></ProtectedRoute>} />
       <Route path="/executive"           element={<ProtectedRoute><Layout><SafeBIPage /></Layout></ProtectedRoute>} />
       <Route path="/inbox"               element={<ProtectedRoute><Layout><InboxPage /></Layout></ProtectedRoute>} />
-      <Route path="/notifications"       element={<Navigate to="/inbox?tab=notifications" replace />} />
       <Route path="/raci"                element={<ProtectedRoute><Layout><RACIPage /></Layout></ProtectedRoute>} />
       <Route path="/changelog"           element={<ProtectedRoute><Layout><ChangelogPage /></Layout></ProtectedRoute>} />
       <Route path="/uat"                element={<ProtectedRoute><Layout><UATPage /></Layout></ProtectedRoute>} />
       <Route path="/intake/:token"      element={<IntakeFormPage />} />
       <Route path="/bpm" element={<ProtectedRoute><Layout><BPMPage /></Layout></ProtectedRoute>} />
       <Route path="/chat" element={<ProtectedRoute><Layout><ChatPage /></Layout></ProtectedRoute>} />
-      <Route path="/chat/admin" element={<ProtectedRoute><Navigate to="/settings/chat-admin" replace /></ProtectedRoute>} />
       <Route path="/chat/call/:callId" element={<ProtectedRoute><CallPage /></ProtectedRoute>} />
+      {/* D-40 (30-11-2026): rutas antiguas → pantalla viva, una sola tabla (rutasAntiguas.ts). */}
+      {RUTAS_ANTIGUAS.map((r) => (
+        <Route key={r.desde} path={r.desde}
+          element={r.conSesion
+            ? <ProtectedRoute><Navigate to={r.hasta} replace /></ProtectedRoute>
+            : <Navigate to={r.hasta} replace />} />
+      ))}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     </Suspense>

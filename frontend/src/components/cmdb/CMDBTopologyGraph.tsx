@@ -343,7 +343,7 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
               fontWeight={isCenter ? 700 : 500} fontFamily="inherit"
               className="cmdbgrap-box-3" opacity={isOutside ? 0.35 : 1}
             >
-              {n.name && n.name.length > 16 ? n.name.slice(0, 15) + '…' : (n.name || n.id)}
+              {n.name && n.name.length > 16 ? n.name.slice(0, 15) + '…' : (n.name || traducir('legible.sin_nombre'))}
             </text>
             {isHov && (
               <foreignObject x={r + 6} y={-r} width="170" height="92">
@@ -461,7 +461,7 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
         const fuera = impactDist ? (d === undefined || d > impactRadius) : false
         const r = (n.is_center ? 7 : 4.5) * p.k
         const color = getNodeColor(n)
-        const etiqueta = n.name && n.name.length > 13 ? n.name.slice(0, 12) + '…' : (n.name || n.id)
+        const etiqueta = n.name && n.name.length > 13 ? n.name.slice(0, 12) + '…' : (n.name || traducir('legible.sin_nombre'))
         const titulo = `${n.name}\n${textoCi(n)}${n.hostname ? '\n' + n.hostname : ''}${d !== undefined && d <= impactRadius ? '\n' + IMPACT_LABELS[Math.min(d, 3)] : ''}`
         return (
           <g

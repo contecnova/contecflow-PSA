@@ -85,6 +85,12 @@ router.include_router(bpmn_instances.router,   prefix="/bpmn-instances", tags=["
 router.include_router(user_costs.router,      prefix="/user-costs",      tags=["User Costs"])
 router.include_router(proveedores.router,     prefix="/suppliers",       tags=["Proveedores"])
 router.include_router(proveedores_portal.router, prefix="/supplier-portal", tags=["Portal del proveedor"])
+# Auditorías F5 (30-11-2026, docs/AUDITORIAS.md §14): autoevaluaciones que responden proveedores y clientes desde
+# sus portales (mismas rutas en los dos; la ejecución es la común de F2).
+from app.api.v1.endpoints import auditorias_portal  # noqa: E402
+router.include_router(auditorias_portal.router_proveedor, prefix="/supplier-portal/autoevaluaciones",
+                      tags=["Portal del proveedor"])
+router.include_router(auditorias_portal.router_cliente, prefix="/portal/autoevaluaciones", tags=["Portal Cliente"])
 router.include_router(clientes_internos.router, prefix="/internal-clients", tags=["Clientes internos"])
 router.include_router(portal_interno.router, prefix="/internal-portal", tags=["Portal interno"])
 router.include_router(collaboration_pkg.router, prefix="/collaboration",  tags=["Collaboration"])

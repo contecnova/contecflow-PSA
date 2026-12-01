@@ -39,6 +39,7 @@ from app.services.alm_uso._comun import (
     con_nombres, nombres_de_usuarios, RANGO_DE_FIABILIDAD, TITULAR_DISPOSITIVO, TITULAR_PERSONA, Umbrales, ahora, aware, cargar_json, exigir_org,
     umbrales,
 )
+from app.services.textos_de_salida import texto
 
 _TITULAR_DE_ASIGNACION = {"user": TITULAR_PERSONA, "asset": TITULAR_DISPOSITIVO}
 
@@ -191,7 +192,7 @@ def uso_de_asignacion(db: Session, assignment_id: str, organization_id: Optional
     org = exigir_org(organization_id or (db.info or {}).get("organization_id"))
     a = db.query(Asignacion).filter(Asignacion.id == assignment_id, Asignacion.organization_id == org).first()
     if a is None or not a.license_id:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_ASSIGNMENT_NOT_FOUND", "message": "Asignación no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_ASSIGNMENT_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_ASSIGNMENT_NOT_FOUND")})
     return con_nombres(db, org, [Lector(db, org, [a.license_id]).de_asignacion(a)])[0]
 
 
@@ -255,7 +256,7 @@ def uso_de_licencia(db: Session, license_id: str, organization_id: Optional[str]
         org = lic.organization_id if lic else None
     r = uso_de_licencias(db, exigir_org(org), [license_id], con_asignaciones=True)
     if not r:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": "Licencia no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_LICENSE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_LICENSE_NOT_FOUND")})
     return r[0]
 
 

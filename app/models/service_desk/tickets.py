@@ -184,10 +184,9 @@ class Ticket(Base):
     comments = relationship("TicketComment", back_populates="ticket",
                             cascade="all, delete-orphan",
                             order_by="TicketComment.created_at")
-    # FIX: TicketHistory uses 'changed_at', not 'created_at'
-    history = relationship("TicketHistory", back_populates="ticket",
-                           cascade="all, delete-orphan",
-                           order_by="TicketHistory.changed_at")
+    # Migracion 256 (01-12-2026): el historial del ticket ya no es una tabla
+    # (`sd_ticket_history`): vive en la auditoria comun encadenada y se lee con
+    # `app.services.service_desk.historial_del_ticket`.
     time_logs = relationship("TicketTimeLog", back_populates="ticket",
                              cascade="all, delete-orphan")
     child_tickets = relationship("Ticket", foreign_keys=[parent_ticket_id])
@@ -296,27 +295,10 @@ class TicketComment(Base):
     author_user = relationship("User", foreign_keys=[author_user_id])
     author_client = relationship("ClientUser", foreign_keys=[author_client_id])
 
-class TicketHistory(Base):
-    """Immutable audit trail of all changes."""
-    __tablename__ = "sd_ticket_history"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    ticket_id = Column(String(36), ForeignKey("sd_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
-    field_name = Column(String(100), nullable=False)
-    old_value = Column(String(500), nullable=True)
-    new_value = Column(String(500), nullable=True)
-    # Migracion 192 (19-11-2026): si el valor es un texto que escribe el sistema,
-    # su clave de `textos_de_salida` y sus datos (JSON). Se pinta en el idioma de
-    # quien mira (`historial_del_ticket.pintar`); `new_value` queda de respaldo.
-    new_value_key = Column(String(120), nullable=True)
-    new_value_params = Column(Text, nullable=True)
-    changed_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    # NOTE: This model uses 'changed_at', NOT 'created_at' — keep consistent
-    changed_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    ticket = relationship("Ticket", back_populates="history")
-    changed_by = relationship("User", foreign_keys=[changed_by_user_id])
+# `TicketHistory` (`sd_ticket_history`) ya no existe (migracion 256, 01-12-2026): cada
+# linea del historial es una entrada `sd_ticket.history` de `audit_logs` (o el propio
+# evento `sd_ticket.event` para estado, prioridad, agente y cola). Ver
+# `app/services/service_desk/historial_del_ticket.py`.
 
 class TicketTimeLog(Base):
     __tablename__ = "sd_ticket_time_logs"

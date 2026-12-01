@@ -29,6 +29,7 @@ from app.models.alm_uso import ALMSoftwareNoControlado, ALMUsoEvidencia, ALMUsoM
 from app.services.alm_uso._comun import (
     ajuste_int, cargar_json, exigir_org, moneda_de_empresa, normalizar, volcar_json,
 )
+from app.services.textos_de_salida import texto
 
 #: Palabras de trámite que se quitan de la descripción de un gasto para quedarse
 #: con el nombre del producto. Vocabulario (es/en), no un umbral.
@@ -50,12 +51,16 @@ def clave_de_gasto(descripcion: str) -> str:
 
 
 def _nombres_de_alm(db: Session, org: str) -> list[str]:
-    from app.models.alm import ALMLicense, ALMVendor
+    from app.models.alm import ALMLicense
+    from app.models.enterprise import Subcontractor
+    from app.services.proveedores.terceros import filtro_de_rol
     nombres = set()
     for n, p in db.query(ALMLicense.name, ALMLicense.product_name).filter(ALMLicense.organization_id == org,
                                                                           ALMLicense.is_active.is_(True)):
         nombres |= {normalizar(n), normalizar(p)}
-    for (v,) in db.query(ALMVendor.name).filter(ALMVendor.organization_id == org, ALMVendor.is_active.is_(True)):
+    # D-19: los fabricantes son terceros de la ficha única con el rol `fabricante`.
+    for (v,) in db.query(Subcontractor.name).filter(Subcontractor.organization_id == org,
+                                                    Subcontractor.is_active.is_(True), filtro_de_rol("fabricante")):
         nombres.add(normalizar(v))
     return [n for n in nombres if len(n) >= 3]
 
@@ -225,7 +230,7 @@ def _candidato_o_404(db: Session, org: str, cid: str) -> ALMSoftwareNoControlado
     c = db.query(ALMSoftwareNoControlado).filter(ALMSoftwareNoControlado.id == cid,
                                                  ALMSoftwareNoControlado.organization_id == org).first()
     if c is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_CANDIDATE_NOT_FOUND", "message": "Candidato no encontrado"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_CANDIDATE_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_CANDIDATE_NOT_FOUND")})
     return c
 
 
@@ -248,10 +253,10 @@ def dar_de_alta(db: Session, usuario, cid: str, datos: dict) -> dict:
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = _candidato_o_404(db, org, cid)
     if c.estado == "dado_de_alta":
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CANDIDATE_DONE", "message": "Ya se dio de alta"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CANDIDATE_DONE", "message": texto("alm_uso.error.ALM_USAGE_CANDIDATE_DONE")})
     p = {**propuesta(c), **{k: v for k, v in (datos or {}).items() if v not in (None, "")}}
     if not (p.get("name") or "").strip():
-        raise ErrorDeDominio(422, {"code": "ALM_USAGE_NAME_REQUIRED", "message": "La licencia necesita nombre"})
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_NAME_REQUIRED", "message": texto("alm_uso.error.ALM_USAGE_NAME_REQUIRED")})
     permitidos = {"name", "product_name", "metric", "type", "total_seats", "annual_cost", "notes", "vendor_id",
                   "edition", "sku", "cost_center_id", "expiry_date"}
     from app.services.alm_service import create_license_record
@@ -288,7 +293,7 @@ def reabrir(db: Session, usuario, cid: str) -> dict:
     org = exigir_org(getattr(usuario, "organization_id", None))
     c = _candidato_o_404(db, org, cid)
     if c.estado != "descartado":
-        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CANDIDATE_NOT_DISCARDED", "message": "Solo se reabre un descartado"})
+        raise ErrorDeDominio(409, {"code": "ALM_USAGE_CANDIDATE_NOT_DISCARDED", "message": texto("alm_uso.error.ALM_USAGE_CANDIDATE_NOT_DISCARDED")})
     c.estado = "nuevo"
     for p in (cargar_json(c.referencias, {}) or {}).get("productos") or []:
         db.query(ALMUsoMapeo).filter(ALMUsoMapeo.organization_id == org, ALMUsoMapeo.fuente == p["fuente"],

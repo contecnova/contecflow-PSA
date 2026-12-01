@@ -122,10 +122,16 @@ def delete_risk(db: Session, risk: Risk) -> None:
 
 # ── Label constants ────────────────────────────────────────────────────────────
 
-PROB_LABELS = {"very_low": "Muy baja (<10%)", "low": "Baja (10-30%)", "medium": "Media (30-60%)", "high": "Alta (60-80%)", "very_high": "Muy alta (>80%)"}
-IMPACT_LABELS = {"negligible": "Insignificante", "minor": "Menor", "moderate": "Moderado", "major": "Mayor", "critical": "Crítico"}
-STATUS_LABELS = {"identified": "Identificado", "analyzing": "Analizando", "mitigating": "Mitigando", "monitoring": "Monitorizando", "closed": "Cerrado", "materialized": "Materializado"}
-CATEGORY_LABELS = {"technical": "Técnico", "financial": "Financiero", "schedule": "Planificación", "resource": "Recursos", "external": "Externo", "quality": "Calidad"}
+# 01-12-2026 (cierre del 12d): eran cuatro diccionarios en castellano fijo; el rótulo sale del catálogo
+# (`etiqueta.riesgo_*`) en el idioma de la petición al leerlo.
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+PROB_LABELS = Rotulos("etiqueta.riesgo_probabilidad", ("very_low", "low", "medium", "high", "very_high"))
+IMPACT_LABELS = Rotulos("etiqueta.riesgo_impacto", ("negligible", "minor", "moderate", "major", "critical"))
+STATUS_LABELS = Rotulos("etiqueta.riesgo_estado",
+                        ("identified", "analyzing", "mitigating", "monitoring", "closed", "materialized"))
+CATEGORY_LABELS = Rotulos("etiqueta.riesgo_categoria",
+                          ("technical", "financial", "schedule", "resource", "external", "quality"))
 
 
 # ── Serialization helper ──────────────────────────────────────────────────

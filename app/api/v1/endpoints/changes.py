@@ -13,22 +13,24 @@ from app.services import change_service
 from app.schemas.changes import CRIn, CRReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
+# 30-11-2026: la etiqueta sale del catálogo (`cr.impacto.*`, `cr.estado.*`) en el idioma de la petición.
 IMPACT_CFG = {
-    "low":      {"label": "Bajo",     "color": "#00e5a0"},
-    "medium":   {"label": "Medio",    "color": "#00d4ff"},
-    "high":     {"label": "Alto",     "color": "#ffb800"},
-    "critical": {"label": "Crítico",  "color": "#ff4757"},
+    "low":      {"color": "#00e5a0"},
+    "medium":   {"color": "#00d4ff"},
+    "high":     {"color": "#ffb800"},
+    "critical": {"color": "#ff4757"},
 }
 STATUS_CFG = {
-    "draft":         {"label": "Borrador",       "color": "#7a8aaa"},
-    "submitted":     {"label": "Enviado",         "color": "#00d4ff"},
-    "under_review":  {"label": "En revisión",    "color": "#ffb800"},
-    "approved":      {"label": "Aprobado",        "color": "#00e5a0"},
-    "rejected":      {"label": "Rechazado",       "color": "#ff4757"},
-    "implemented":   {"label": "Implementado",   "color": "#7c3aed"},
+    "draft":         {"color": "#7a8aaa"},
+    "submitted":     {"color": "#00d4ff"},
+    "under_review":  {"color": "#ffb800"},
+    "approved":      {"color": "#00e5a0"},
+    "rejected":      {"color": "#ff4757"},
+    "implemented":   {"color": "#7c3aed"},
 }
 
 
@@ -74,13 +76,13 @@ class ChangeRequestOut(BaseModel):
             description=cr.description,
             justification=cr.justification,
             impact=impact_val,
-            impact_label=IMPACT_CFG.get(impact_val, {}).get("label", impact_val),
+            impact_label=texto(f"cr.impacto.{impact_val}") if impact_val in IMPACT_CFG else impact_val,
             impact_color=IMPACT_CFG.get(impact_val, {}).get("color", "#7a8aaa"),
             cost_impact=cr.cost_impact,
             schedule_impact_days=cr.schedule_impact_days,
             scope_impact=cr.scope_impact,
             status=status_val,
-            status_label=STATUS_CFG.get(status_val, {}).get("label", status_val),
+            status_label=texto(f"cr.estado.{status_val}") if status_val in STATUS_CFG else status_val,
             status_color=STATUS_CFG.get(status_val, {}).get("color", "#7a8aaa"),
             requested_by=cr.requested_by,
             requester_name=cr.requester.full_name if cr.requester else None,
@@ -185,7 +187,7 @@ def submit_cr(
     if cr.status != "draft":
         raise error_http(400, "cr_solo_borrador", detail="Solo se pueden enviar CRs en borrador")
     cr = change_service.submit_change_request(db, cr)
-    return APIResponse.ok(data={"message": "CR enviada para revisión", "status": cr.status})
+    return APIResponse.ok(data={"message": texto("cr.enviada"), "status": cr.status})
 
 
 @router.post("/{project_id}/{cr_id}/review", summary="Aprobar o rechazar CR")
@@ -209,7 +211,7 @@ def review_cr(
         reviewer_id=current_user.id,
         resolution_notes=payload.resolution_notes,
     )
-    return APIResponse.ok(data={"message": "CR aprobada" if payload.approved else "CR rechazada", "status": cr.status})
+    return APIResponse.ok(data={"message": texto("ok.cr_aprobada") if payload.approved else texto("ok.cr_rechazada"), "status": cr.status})
 
 
 @router.post("/{project_id}/{cr_id}/implement", summary="Marcar CR como implementada")
@@ -243,4 +245,4 @@ def delete_cr(
         change_service.delete_change_request(db, cr)
     except ValueError as e:
         raise desde_valor(400, e)
-    return APIResponse.ok(data={"ok": True, "message": "Solicitud de cambio eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.cr_eliminada")})

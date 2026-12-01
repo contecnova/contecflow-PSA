@@ -21,6 +21,7 @@ from app.services.ai_provider_service.catalogo import (
     _validate_model,
 )
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -75,7 +76,7 @@ def _cuerpo(resp: httpx.Response, n: int = 200) -> str:
     except Exception:  # noqa: BLE001 — sin petición asociada (tests)
         _logger.debug("_cuerpo: excepcion ignorada", exc_info=True)
         return resp.text[:n]
-    return "(respuesta omitida: destino configurado por la empresa)"
+    return texto("ia.respuesta.omitida")
 
 
 # ── Destino, cabeceras y POST por familia (D-30 de DUPLICADOS.md, 30-11-2026) ──

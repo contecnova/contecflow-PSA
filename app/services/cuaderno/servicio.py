@@ -19,6 +19,7 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso, contenido
 from app.services.cuaderno.acceso import DUENO, EDITAR, LEER
+from app.services.textos_de_salida import texto_para
 
 COLORES = ("blue", "green", "amber", "red", "purple", "teal", "pink", "gray", "orange")
 _COLOR = re.compile(r"^[a-z]{3,10}$")
@@ -55,10 +56,8 @@ def asegurar_inicial(db: Session, usuario) -> None:
         return
     from app.services.formato_regional import idioma_de_salida
     idioma = idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario))
-    nombres = {"es": ("Mi cuaderno", "General", "Notas rápidas", "Rápidas"),
-               "en": ("My notebook", "General", "Quick notes", "Quick"),
-               "zh": ("我的笔记本", "常规", "快速笔记", "快速")}.get(idioma, ("Mi cuaderno", "General", "Notas rápidas",
-                                                                           "Rápidas"))
+    from app.services.textos_de_salida import texto  # 30-11-2026: del catálogo (antes tabla propia)
+    nombres = tuple(texto(f"cuaderno.{k}", idioma) for k in ("mi_cuaderno", "general", "notas_rapidas", "rapidas"))
     for titulo, seccion, rapido, orden in ((nombres[0], nombres[1], False, 0), (nombres[2], nombres[3], True, 1)):
         nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=titulo, color="blue" if not rapido
                       else "amber", sort_order=orden, is_quick=rapido)
@@ -76,7 +75,7 @@ def cuaderno_rapido(db: Session, usuario):
     nb = db.query(Notebook).filter(Notebook.owner_id == usuario.id, Notebook.organization_id == _org(usuario),
                                    Notebook.is_quick.is_(True), Notebook.deleted_at.is_(None)).first()
     if nb is None:
-        nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title="Notas rápidas", color="amber",
+        nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=texto_para(db, "cuaderno.notas_rapidas", user_id=usuario.id), color="amber",
                       sort_order=99, is_quick=True)
         db.add(nb)
         db.flush()
@@ -284,14 +283,14 @@ def crear_pagina(db: Session, usuario, sec_id: str, datos: dict):
 
 
 def detalle(db: Session, usuario, page_id: str) -> dict:
-    from app.models.cuaderno import NotebookAttachment, NotebookShare
+    from app.models.cuaderno import NotebookShare
+    from app.services.cuaderno.adjuntos import de_la_pagina
     from app.models.user import User
     p, permiso = acceso.pagina(db, usuario, page_id, LEER)
     s = p.section
     nb = s.notebook if s else None
     compartida = db.query(NotebookShare.id).filter(NotebookShare.notebook_id == p.notebook_id).first() is not None
-    adjuntos = db.query(NotebookAttachment).filter(NotebookAttachment.page_id == p.id) \
-        .order_by(NotebookAttachment.created_at).all()
+    adjuntos = de_la_pagina(db, p.id)     # D-27: documentos del módulo `cuaderno` enlazados con la página
     autor = db.get(User, p.updated_by) if p.updated_by else None
     return {
         "id": p.id, "title": p.title, "section_id": p.section_id, "notebook_id": p.notebook_id,
@@ -614,20 +613,27 @@ def marcar_casilla(db: Session, usuario, item_id: str, hecha: bool) -> dict:
 
 # ── Etiquetas ────────────────────────────────────────────────────────────────
 
+# D-26 (01-12-2026, migración 244): las propias de cada persona son etiquetas comunes privadas
+# (`app/services/etiquetas.py`, ámbito `privada`, contexto `cuaderno`). Misma respuesta que antes.
+
+def _etiqueta_propia(t) -> dict:
+    return {"key": t.clave, "label": t.nombre, "color": t.color, "icon": t.icono, "scope": "mine", "id": t.id}
+
+
 def etiquetas(db: Session, usuario) -> list[dict]:
     """Las de la empresa (Configuración) y las propias."""
-    from app.models.cuaderno import NotebookTag
+    from app.services import etiquetas as comun
     from app.services.cuaderno import config
     salida = [{**e, "scope": "org"} for e in config.leer(db, _org(usuario)).get("tags") or []]
     claves = {e["key"] for e in salida}
-    for t in db.query(NotebookTag).filter(NotebookTag.owner_id == usuario.id).order_by(NotebookTag.created_at):
-        if t.key not in claves:
-            salida.append({"key": t.key, "label": t.label, "color": t.color, "icon": t.icon, "scope": "mine", "id": t.id})
+    for t in comun.privadas(db, usuario.id, "cuaderno"):
+        if t.clave not in claves:
+            salida.append(_etiqueta_propia(t))
     return salida
 
 
 def crear_etiqueta(db: Session, usuario, datos: dict) -> dict:
-    from app.models.cuaderno import NotebookTag
+    from app.services import etiquetas as comun
     from app.services.cuaderno import config
     nombre = str(datos.get("label") or "").strip()[:80]
     if not nombre:
@@ -640,22 +646,21 @@ def crear_etiqueta(db: Session, usuario, datos: dict) -> dict:
     while clave in existentes:
         n += 1
         clave = f"u_{base}_{n}"[:40]
-    if db.query(func.count(NotebookTag.id)).filter(NotebookTag.owner_id == usuario.id).scalar() >= 100:
+    if comun.cuantas_privadas(db, usuario.id, "cuaderno") >= 100:
         raise error(422, "cuaderno_demasiadas_etiquetas")
-    t = NotebookTag(organization_id=_org(usuario), owner_id=usuario.id, key=clave, label=nombre,
+    t = comun.crear(db, ambito="privada", contexto="cuaderno", nombre=nombre, clave=clave,
+                    organization_id=_org(usuario), owner_id=usuario.id, created_by=usuario.id,
                     color=datos.get("color") if datos.get("color") in config.COLORES else "gray",
-                    icon=datos.get("icon") if datos.get("icon") in config.ICONOS else "bookmark")
-    db.add(t)
-    db.flush()
-    return {"key": t.key, "label": t.label, "color": t.color, "icon": t.icon, "scope": "mine", "id": t.id}
+                    icono=datos.get("icon") if datos.get("icon") in config.ICONOS else "bookmark")
+    return _etiqueta_propia(t)
 
 
 def borrar_etiqueta(db: Session, usuario, tag_id: str) -> None:
-    from app.models.cuaderno import NotebookTag
-    t = db.get(NotebookTag, tag_id)
+    from app.services import etiquetas as comun
+    t = comun.obtener(db, tag_id, ambito="privada", contexto="cuaderno", activa=False)
     if t is None or t.owner_id != usuario.id:
         raise error(404, "no_encontrado", que="etiqueta_de_cuaderno")
-    db.delete(t)
+    comun.borrar(db, t)
 
 
 def panel_rapido(db: Session, usuario) -> dict:

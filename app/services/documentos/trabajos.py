@@ -64,7 +64,8 @@ def disposicion(db, org) -> dict:
     bloqueos = bloqueos_activos(db, org)
     momento, dia = ahora(), hoy()
     informe = {"a_papelera": 0, "pendientes": 0, "bloqueados": 0}
-    for doc in db.query(Document).filter(Document.eliminado_en.is_(None)).all():
+    # D-27: los documentos de un módulo siguen la retención de su tipo (`bloqueo_legal.TIPOS`), no esta.
+    for doc in db.query(Document).filter(Document.eliminado_en.is_(None), Document.modulo.is_(None)).all():
         dias = retencion_efectiva(doc, m)
         if not dias:
             continue
@@ -126,6 +127,7 @@ def revision_periodica(db, org) -> dict:
     dia, momento = hoy(), ahora()
     avisados = 0
     for doc in db.query(Document).filter(Document.eliminado_en.is_(None), Document.is_archived.isnot(True),
+                                         Document.modulo.is_(None),
                                          Document.proxima_revision.isnot(None),
                                          Document.proxima_revision <= dia,
                                          Document.revision_avisada_en.is_(None)).all():

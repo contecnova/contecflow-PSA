@@ -20,5 +20,9 @@ def test_jira_api_token_is_encrypted_at_rest(client, admin_token, db):
     ).first()
 
     assert row is not None
-    assert row.jira_api_token_enc is not None
-    assert row.jira_api_token_enc.startswith("v2:") or row.jira_api_token_enc.startswith("kmsv1:")
+    # D-16 resto (migración 253): el token vive cifrado en el almacén común de credenciales.
+    from app.models.settings import IntegrationCredential
+    cred = db.query(IntegrationCredential).filter(IntegrationCredential.provider == "conexion.jira",
+                                                  IntegrationCredential.conexion_id == row.id).one()
+    assert cred.value_encrypted.startswith("v2:") or cred.value_encrypted.startswith("kmsv1:")
+    assert cred.value is None

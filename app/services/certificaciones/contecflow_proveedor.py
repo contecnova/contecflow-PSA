@@ -114,11 +114,12 @@ def _version_del_codigo() -> Optional[str]:
 
 
 def _justificacion(d: dict, control: CertControl) -> str:
-    base = (d.get("justificacion_por_dominio") or {}).get(control.dominio or "") or "Aplica al alcance del programa."
+    from app.services.textos_de_salida import texto  # 30-11-2026: del catálogo
+    base = (d.get("justificacion_por_dominio") or {}).get(control.dominio or "") or texto("cert.justificacion.aplica")
     cob = (d.get("cobertura") or {}).get(control.clave_comun)
     if cob:
-        return f"{base} Cobertura del producto (29-11-2026): {cob['estado']}. {cob.get('nota', '')}".strip()
-    return f"{base} El producto no lo cubre por sí solo: lo cubre la organización (política, procedimiento o registro)."
+        return texto("cert.justificacion.cobertura", base=base, estado=cob["estado"], nota=cob.get("nota", "")).strip()
+    return texto("cert.justificacion.organizacion", base=base)
 
 
 def _proyecto(db: Session, usuario, p: CertPrograma) -> str:

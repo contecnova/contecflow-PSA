@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 
 
@@ -52,8 +53,8 @@ def exigir_libre(doc, usuario) -> None:
     reserva = vigente(doc)
     if reserva is not None and reserva["user_id"] != usuario.id:
         raise ErrorDeDominio(423, detail={
-            "message": f"El documento está reservado por {reserva['user_name'] or 'otra persona'} "
-                       f"hasta {reserva['expires_at']}",
+            "message": texto("documento.reservado", persona=reserva["user_name"] or texto("documento.otra_persona"),
+                             hasta=reserva["expires_at"]),
             "checkout": reserva})
 
 

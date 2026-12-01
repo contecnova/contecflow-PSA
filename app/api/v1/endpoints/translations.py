@@ -5,6 +5,7 @@ from app.core.deps import get_current_user
 from app.core.responses import APIResponse
 from app.models.user import User
 import json
+from app.services.textos_de_salida import texto
 from pathlib import Path
 
 router = APIRouter()
@@ -34,7 +35,7 @@ def get_translations(
     start = content.find('{')
     end = content.rfind('}')
     if start == -1 or end == -1:
-        return APIResponse.ok(data={"translations": {}, "error": "Formato de archivo inválido"})
+        return APIResponse.ok(data={"translations": {}, "error": texto("trad.formato_no_valido")})
     js_obj = content[start:end+1]
     # Reemplazar comillas simples por dobles y quitar comentarios JS
     import re

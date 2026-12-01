@@ -102,7 +102,7 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
           <ul className="plan-lista">
             {prop.overallocations_after.slice(0, 50).map(o => (
               <li key={`${o.user_id}-${o.date}`}>
-                <span>{nombre[o.user_id] ?? o.user_id} · {fmtDate(o.date)}</span>
+                <span>{nombre[o.user_id] ?? t('legible.persona_no_disponible')} · {fmtDate(o.date)}</span>
                 <span className="plan-critica">{o.hours} / {o.capacity} h</span>
               </li>
             ))}

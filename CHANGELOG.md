@@ -4,6 +4,331 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Duplicados, lote B: estados de tarea, webhooks entrantes, secretos de las conexiones y riesgo de proyecto (01-12-2026; migraciones `250_estados_de_tarea_un_modelo`, `251_webhooks_entrantes_comunes`, `253_secretos_de_conexiones_en_almacen_comun` y `254_riesgo_de_proyecto_unico`)
+
+Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-11, D-16, D-17, D-29, D-32). Sin probar
+todavía (prueba general). Las tres primeras migraciones son **destructivas** (copian con los mismos ids, comprueban fila
+a fila y solo entonces borran el origen; vuelta atrás real): [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2. La 253
+necesita la `SECRET_KEY` (y las anteriores) con las que se cifraron los secretos.
+
+- **Ruta retirada (D-11)**: `GET /api/v1/bookings/gantt-leveling` ya no existe (404); no la llamaba nadie. La nivelación
+  es la del planificador ([docs/integraciones/RUTAS_OBSOLETAS.md](docs/integraciones/RUTAS_OBSOLETAS.md)).
+- **Estados de tarea (D-29)**: un solo modelo. El catálogo de Ajustes y el flujo de cada proyecto son la misma tabla;
+  cada estado del flujo recuerda de qué estado del catálogo sale. Nada cambia en pantalla.
+- **Webhooks entrantes (D-17)**: un solo sitio para todo lo que entra (disparadores de flujos, canales del chat y los 17
+  proveedores: GitHub, GitLab, Stripe, Jira, firma electrónica, Slack, WhatsApp, Twilio, alertas, correo, reuniones).
+  Cada llamada queda registrada y auditada; los reenvíos del emisor no se procesan dos veces; lo que falla se reintenta.
+  Nuevo tipo de retención «Llamadas recibidas por webhooks». En el historial de un disparador se ven también «En cola»,
+  «Rechazada» y «Sin más reintentos». Ajustes nuevos `WEBHOOK_ENTRANTE_REINTENTOS_MAX` y
+  `WEBHOOK_ENTRANTE_REINTENTO_BASE_SEGUNDOS`. Guía: [docs/integraciones/WEBHOOKS_ENTRANTES.md](docs/integraciones/WEBHOOKS_ENTRANTES.md).
+- **Secretos de las integraciones (D-16)**: los de Jira, las integraciones de Enterprise, el chat, el marketplace y la
+  CMDB de software viven en el almacén cifrado común de credenciales, con varias conexiones por empresa, la misma
+  rotación de clave y la misma auditoría. Nada cambia en pantalla.
+- **Riesgo de proyecto (D-32)**: una sola puntuación con dos componentes (estado actual y previsión) y un solo semáforo
+  (el peor de los dos), que leen la pantalla de riesgo, el panel de BI y Nexus. El semáforo de la lista ya tiene en
+  cuenta la previsión; BI deja su modelo propio y muestra la previsión común.
+- **No hecho en este lote** (sigue en DUPLICADOS.md): D-19 (maestro único de terceros), historiales de producto en la
+  auditoría común, el barrido de salidas con cabeceras técnicas, la alerta de riesgo de proyecto y los secretos de los
+  blobs de ajustes, proveedores de IA, descubrimiento de la CMDB, SSO y webhooks salientes.
+
+## Duplicados: etiquetas en un solo modelo y una sola bandeja de avisos y alertas (01-12-2026; migraciones `244_etiquetas_comunes` y `252_bandeja_comun_de_avisos`)
+
+Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-26 y D-28). Sin probar todavía (prueba
+general).
+
+- **Etiquetas (D-26)**: las propias del cuaderno, el catálogo de cada espacio de la wiki y el texto libre de los
+  documentos son un solo modelo (`etiquetas` + `etiquetas_enlaces`, con ámbito y contexto como atributos), un solo
+  servicio (`app/services/etiquetas.py`) y una sola pieza del kit (`Etiqueta`). Rutas y respuestas iguales.
+  Arreglo: enlazar a una página de la wiki una etiqueta o una página que no existen da 404 (antes, 500). Visible: las
+  etiquetas de la wiki y del cuaderno se pintan con la pastilla común.
+- **Bandeja común (D-28 resto)**: `notifications` guarda también los avisos del chat y del portal de clientes
+  (antes `collaboration_notifications`) y las alertas (antes `alerts`, `resource_alerts`, `imputation_alerts`,
+  `sw_risk_alert_log`, `alm_renewal_alerts` y `sd_monitoring_alerts`), con su tipo, destinatario de usuario o de
+  cliente del portal y estados de alerta como atributos. Pantallas y API iguales. Arreglos: el asistente de IA recibe
+  el tipo de alerta limpio (`overload`, no `AlertType.overload`); los títulos de las alertas pasan por el filtro sin
+  emojis de la campana.
+- **Migraciones destructivas** (copia previa automática): mismos ids, comprobación fila a fila, no borran nada si no
+  cuadra y se deshacen de verdad ([docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2). La 252 deja en su tabla, sin
+  borrarla, lo que no tenga empresa.
+- **No hecho**: D-27 (adjuntos sobre el gestor documental); motivo y plan en su ficha.
+
+## Textos del servidor en el idioma de cada persona (30-11-2026; sin migración)
+
+Regla nueva (docs/GUIA_DE_DISENO.md §10.2): todo texto que el servidor devuelve a una persona sale del catálogo de
+textos de salida o de un código de error, en su idioma; nunca una frase fija en castellano.
+
+- **Idioma de la petición**: `IdiomaDeLaPeticionMiddleware` (`app/core/idioma_de_la_peticion.py`) publica el idioma
+  de la interfaz (`X-Idioma` → `Accept-Language`) y `textos_de_salida.texto(clave)` sin idioma responde en él. Nuevo
+  `rotulo(prefijo, código)` para las tablas código → etiqueta.
+- **Catálogo nuevo** `app/services/textos_de_salida_respuestas.py` (~790 claves en es/en/zh; las del portal, la sesión,
+  el SMS y el asistente sin modelo también en fr/de/it/pt/pl).
+- **Simulador de aprobaciones**: las recomendaciones de cuellos de botella, el validador de flujos, los mensajes del
+  diagrama, el motivo del simulador y las notas del reloj (escalado/aprobado/rechazado por tiempo límite, en el
+  idioma de la empresa) salen del catálogo. `_ya_escalado` reconoce la nota en cualquier idioma y la anterior.
+- **Barrido de `app/`** (unos 170 ficheros): mensajes de éxito y «no encontrado», validadores de políticas, ausencias,
+  horas extra, diseñador de workflows (nodos y plantillas), automatizaciones (historial en el idioma de la empresa),
+  «Probar conexión» de integraciones, ALM (tickets de compra/avería/devolución desde la plantilla del sistema; motivos
+  de las asignaciones), uso de licencias, analítica (rechazos de SQL, recibos), copiloto de imputaciones, SLA, bots de
+  Slack/Teams/M365, correos (restablecer contraseña, verificación de soporte, resumen del chat, evaluaciones 360),
+  avisos de ausencias/horas extra/externos/proveedores/KB/CAB/traducciones (cada destinatario en su idioma), acta de
+  reuniones, narrativa de BI sin modelo (ahora también en chino), aviso «sin proveedor de IA» (8 idiomas;
+  `es_sin_proveedor()` lo reconoce en cualquiera), asistente de primer nivel del portal (8 idiomas), SMS al
+  solicitante (su idioma), etiquetas de estado/tipo/prioridad de tickets, widgets y pasos de bienvenida del panel.
+- **Acta de ALM (PDF)**: cada elemento del checklist sale con su texto en el idioma del documento (antes el código,
+  p. ej. `charger`).
+- **Interfaz**: retiradas de es/en/zh las claves sin uso tras F7 (`pir.cfg_anadir`, `pir.cfg_quitar`,
+  `pir.comentario_de` y 20 del modal antiguo de preguntas de evaluación en `pagina_perf`).
+- **Vigilante** `tests/test_textos_de_salida_sin_frases_fijas.py` (cupo 0, con excepciones motivadas) y pruebas de
+  que las claves nuevas tienen es/en/zh, los mismos datos, 8 idiomas las del portal y no pisan otros bloques.
+- GRC/RGPD: sin datos personales nuevos ni cambios de retención o privilegios; los textos guardados (notas, motivos)
+  siguen en las mismas tablas. BPM: sin procesos nuevos (solo cambia el idioma de textos de pasos existentes).
+
+## Auditorías F7, cierre: lo que quedó fuera (01-12-2026; sin migración)
+
+Sin probar todavía (van en la prueba general). Detalle en [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §16.8.
+
+- **Actas de ALM**: el checklist se rellena con el ejecutor común (cada elemento «OK / no OK» y un comentario) y su
+  definición sale del catálogo de formularios (`GET /api/v1/alm/acts/checklist`). Nuevo: registrar la recepción de una
+  devolución (Altas y bajas) también pide el checklist; «Mis equipos» enseña el texto del elemento, no su código.
+- **Plantillas de PIR** y **cuestionarios de ciclo de evaluación**: se editan con el constructor común, con el texto en
+  cada idioma. PIR: un criterio puede ser no obligatorio; las de fábrica en es/en/zh; la PIR nueva usa la versión
+  vigente tal cual. Evaluaciones: se guarda el cuestionario entero (`PUT /api/v1/performance/cycles/{id}/formulario`,
+  solo en borrador); cambiar un texto por la ruta de una en una ya no borra las traducciones.
+- **Traducir** los cuestionarios de PIR, ciclos y formularios públicos con el traductor del motor (propuesta; tres
+  rutas nuevas que no guardan).
+- **Rendimiento**: las listas de evaluaciones (del ciclo, mías, histórico, de campaña), los agregados 360 y los envíos de
+  un formulario público leen respuestas y definiciones en bloque (antes, una a una).
+- **Privilegios**: +4 rutas de escritura con capacidad (1584).
+- **No hecho, a propósito**: autocompletar respuestas con IA (motivo en §16.8.6).
+
+## Duplicados: las bitácoras que quedaban, a la auditoría común; fachadas de IA y redirecciones (30-11-2026; migración `243_bitacoras_restantes_en_cadena`)
+
+Sin probar todavía (van en la prueba general). Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-15, D-29, D-30 y D-40.
+
+- **Una sola auditoría encadenada.** Las decisiones ABAC, las evaluaciones de guardarraíles de la IA, la línea de tiempo de las aprobaciones financieras, las vistas y descargas de documentos, el registro del chat interno (que tenía otra cadena de hash) y las consultas de los auditores externos pasan a `audit_logs` (cadena HMAC, triggers de solo añadir, exportación firmada). Las seis tablas se retiran tras copiar y comprobar fila a fila (destructiva; [DESPLIEGUE](docs/DESPLIEGUE.md) B.2). Las pantallas responden igual.
+- **Bandeja de avisos del ticket solo operativa.** Lo auditable de cada evento va a la cadena; la bandeja borra lo ya entregado tras `SD_EVENT_KEEP_DAYS` (30; Ajustes).
+- **Un registro por acceso.** La descarga del gestor, el parte médico de una ausencia y el adjunto del portal de proveedores dejaban dos registros del mismo hecho; ahora uno.
+- **RGPD (a conocer):** esos registros son evidencia y salen de la retención (tipos retirados: accesos a documentos, auditoría de colaboración y consultas de externos); suprimir a un auditor externo ya no vacía la IP de sus consultas (ya estaba en la auditoría común).
+- **Arreglo:** la línea de tiempo financiera ya no se borra al borrar la solicitud.
+- **Flujo de proyecto nuevo** con los estados del catálogo de la empresa (antes 5 fijos).
+- **Código:** fuera las fachadas `ai_chat_service` y `ai_modules_service`; redirecciones de rutas antiguas en una tabla (`frontend/src/rutasAntiguas.ts`).
+- **Pendiente (no hecho):** D-26, D-27, D-28 resto, D-19, D-16 resto, D-17, D-32, D-11, D-29 resto e historiales de producto; lista y plan en DUPLICADOS.md.
+
+## Auditorías F7: los cinco formularios en el motor común, el séptimo lenguaje y la IA (30-11-2026; migraciones `241_formularios_comunes` y `242_formularios_comunes_datos`)
+
+Cierre del módulo Auditorías ([docs/AUDITORIAS.md](docs/AUDITORIAS.md) §16). **Evaluaciones de desempeño, PIR, actas
+de ALM, formularios públicos y campos dinámicos del Service Desk** guardan su cuestionario (plantilla del motor con
+el mismo id que el ciclo, la plantilla de PIR, el formulario o la fila de reglas; versiones congeladas con huella) y
+sus respuestas (`frm_envios`, mismo id que la evaluación, la PIR, el acta, el envío o el ticket) en el motor común;
+lo que calculaba cada uno (lo que falta, la visibilidad) sale de `evaluar`. Medido y no forzado: las pistas de
+enrutado del SD (reglas, no preguntas) y el historial de reglas. La 242 copia con los mismos ids, comprueba fila a
+fila y solo entonces borra `review_questions`, `performance_reviews.answers_json`, `criterios`/`preguntas` de PIR,
+`alm_actas.checklist`, `fields_config`/`extra_fields` de formularios públicos, `fields` de `regla_json` y los ajustes
+`sd.ticket.dynamic_fields.*` (si no cuadra, para sin borrar nada; deshacer real). Pantallas: ejecutor común
+(`RellenarFormulario` + `CampoDePregunta`) en PIR, evaluaciones y formulario público; constructor común
+(`EditorDeLista`) para los **campos adicionales de los formularios públicos** (nuevo: se validan en el servidor,
+422 `frm_respuestas_incompletas`); visibilidad y enrutado del SD con el dialecto común. `evaluar` (y su gemela TS)
+admite `contexto`. `certificaciones/expresiones.py` (séptimo lenguaje) pasa a `flujos_comunes/condiciones.py` con
+adaptador y paridad. **IA de auditorías** (D11): opcional por empresa, siempre propuesta (preguntas desde norma o
+texto, resumen y hallazgos con causa raíz al revisar), por el Hub de IA (función `auditorias`) y con el tope de
+clasificación (lo que lo pase, solo IA local; sin ella, 409). GRC: copia RGPD `form_submissions`, retención
+`formularios_envios`, BPM `audit_ai_assist` (74 lineales), +4 rutas (`RUTAS_ESPERADAS` 1580), errores
+`frm_respuestas_incompletas` y `aud_ia_*`. Sin probar (tests escritos: `tests/test_formularios_f7.py` y casos de
+paridad nuevos). **Al actualizar**: `alembic upgrade head` (la 242 puede parar con `MigracionNoCuadra` y el detalle:
+no borra nada en ese caso).
+
+## Firmas de versiones obligatorias en producción (30-11-2026; sin migración)
+
+Decisión del usuario: las firmas SSH de las revisiones y de las etiquetas de versión son **obligatorias en
+producción y opcionales en desarrollo**. `scripts/release.py` (`setup.bat release`, `./setup.sh release`) decide
+«producción» con `ENVIRONMENT` (entorno o `.env`; sin valor, producción) y `ENTORNOS_SEGUROS` de
+`app/core/entorno.py`. En producción se niega a revisar o publicar si falta clave de firma, si
+`versiones/firmantes_permitidos` no tiene ningún firmante real o si el commit de revisión o la etiqueta no pasan
+`git verify-commit` / `git tag -v` con ese fichero; el error dice qué falta y cómo arreglarlo. En desarrollo avisa y
+sigue. El manifiesto guarda `firmas_obligatorias` y `entorno`. Reflejado en el control `sbom-y-versiones-firmadas`
+de «contecflow como proveedor» y en el proceso BPM `product_release` (es/en/zh). Sin probar (tests escritos en
+`tests/test_release_firmas.py`). Docs: [ciclo de desarrollo seguro](docs/seguridad/ciclo_de_desarrollo_seguro.md) §3,
+[DESPLIEGUE §D](docs/DESPLIEGUE.md).
+
+## Nunca ids a la vista: barrido de toda la herramienta (30-11-2026; sin migración)
+
+Regla permanente: nada que lea una persona muestra UUID, ids internos, campos `*_id` ni nombres técnicos; siempre
+código y nombre («PRJ-0001 · Rediseño web»), el nombre de la persona o un seudónimo. Detalle:
+[docs/GUIA_DE_DISENO.md](docs/GUIA_DE_DISENO.md) §10 «Nunca ids a la vista». Sin probar (tests escritos en
+`tests/test_sin_ids_a_la_vista.py` y `frontend/src/__tests__/sinIdsALaVista.test.ts`).
+
+- **Servidor**: etiquetas legibles por empresa (`app/services/etiquetas_legibles.py`) y campos nuevos junto al id,
+  sin quitar nada de la API: `entity_label`/`actor_name` (auditoría del chat), `entity_label` (menciones, accesos
+  BI), `project_label`/`*_label` (demanda, oportunidades, tarjetas del bot), `created_entity_label` (formularios
+  públicos), `ci_label` (correlación de alertas), `task_code` (PR y despliegues de Git, planificación sin fecha),
+  `target_entity_label`/`current_node_type` (ejecuciones del diseñador del SD), `process_name`/`business_key`
+  (subinstancias BPM), `subject_label`/`user_name` (RGPD de BI), `titulo` (fuentes del índice que fallan).
+- **Textos**: el bot ya no escribe el UUID del proyecto al crear una tarea; los errores «oportunidad ya vinculada»,
+  «métrica no disponible», «informe no encontrado», «paso ya decidido», «paso no encontrado», «firma sin contenido» y
+  «usa POST /uat» citan el nombre o nada; avisos de voz, imputación forzada, anulación de ingresos y el aviso de
+  respuesta retenida sin ids; detecciones de seguridad por el nombre de la persona; incidentes de seguridad
+  citados por fecha; tickets del cliente con su número (antes salía el id recortado).
+- **Exportaciones y descargas**: hallazgos de vulnerabilidades con la remediación por número/código y cabecera
+  traducida; ficheros de descarga con nombre legible (presupuestos, 360, revisión de accesos, cuadernos RGPD,
+  transcripciones, actas, recibos).
+- **Pantallas**: ~70 sitios dejan de pintar ids (tablas, tarjetas, títulos, `aria-label`, respaldos «nombre o
+  id»); tipos y acciones de auditoría traducidos; diccionario `legible` en es/en/zh.
+- **IA**: toda llamada de cara a la persona (Nexus, NexusAssist, asistente del portal, módulos, agente) lleva la
+  prohibición de citar ids y la orden de nombrar por código y nombre.
+
+## Nunca ids a la vista: lo que quedaba (30-11-2026; sin migración)
+
+Cierre de lo anotado en el barrido. Sin probar (tests escritos: `frontend/src/__tests__/sinEnumeracionesEnCrudo.test.ts`
+y la sección 6 de `tests/test_sin_ids_a_la_vista.py`). Detalle en [docs/GUIA_DE_DISENO.md](docs/GUIA_DE_DISENO.md) §10.
+
+- **RGPD de BI**: el formulario de solicitudes y el de consentimiento ya no piden «id o correo»: la persona se elige con
+  el selector del kit (`UserSelect`, directorio de la propia empresa) y el correo queda solo para quien no tiene
+  cuenta. La API acepta lo mismo que antes (`user_id` = id o correo). El historial de consentimiento se titula con el
+  nombre y las solicitudes vencidas se citan por la persona (`overdue_labels`, campo nuevo; `overdue_ids` sigue).
+- **Inventario de software (CSV)**: cabecera traducida al idioma de quien exporta (`sw_export.*`, es/en/zh), como la de
+  hallazgos; antes `product, vendor, install_path, eol_date…`.
+- **Motor analítico**: la métrica, el informe y el panel de BI se descargan con su título legible
+  (`nombre_de_fichero`), no con la clave interna ni `bi_report`; la pantalla del constructor de informes, igual.
+- **Enumeraciones traducidas en pantalla**: `etiquetaDeCodigo` y `humanizar` en `src/lib/legible.ts`; catálogos
+  `legible.severidad` y `legible.origen` y ampliados `legible.tipo` (tipos de recurso de GRC y auditoría) y
+  `legible.accion` (acciones de auditoría `CREATE`, `UPDATE`, `LOGIN`…), más `voicecommand.intencion_tipo`. Arreglados
+  ~20 sitios: tipo de recurso del registro de GRC, acción y recurso del registro de auditoría de empresa, prioridades
+  (cola de asignación IA, unidades internas, solicitudes de cambio), estados (búsqueda global, riesgos, campañas 360,
+  tareas de certificación), severidades (incidentes mayores, alertas, monitor de guardias), origen (narrativa de BI,
+  eventos de explotación, monitor), tipo/estado de licencias del software, tipo de integración del chat, intención
+  de voz y el rol en el selector de personas. Vigilante nuevo con cupo 0.
+
+## Flujos de automatización y diseñador del SD en el motor BPMN, y códigos `CR-` únicos (30-11-2026; migración `240_flujos_en_motor_bpmn`)
+
+Detalle: [docs/propuestas/FLUJOS_EN_BPM.md](docs/propuestas/FLUJOS_EN_BPM.md) §6.4, [docs/BPM.md](docs/BPM.md) §15 y
+[docs/NUMERACION.md](docs/NUMERACION.md) §1.1. Sin probar (tests escritos en `tests/test_flujos_p4_paridad.py` y
+`tests/test_codigos_de_cambio_una_secuencia.py`).
+
+- **Un solo motor de ejecución** (D-01, fase P4): los flujos de automatización y el diseñador del Service Desk se
+  traducen al guardar a un proceso BPMN ejecutable y sus ejecuciones nuevas corren en el motor BPMN común, con el
+  mismo resultado (cada paso y cada nodo usan la misma función de siempre). Pantallas, rutas y respuestas iguales;
+  además se ven en «Ejecución» del BPM y las aprobaciones del diseñador se deciden también desde su bandeja.
+- **Convivencia y vuelta atrás**: lo que estaba en curso termina en el motor de antes. Ajuste nuevo
+  **`FLUJOS_EN_MOTOR_BPMN`** (por empresa, encendido de serie) para volver al motor de antes mientras no se haya
+  retirado.
+- **Retirada del motor de antes** (fase P6): automática (cada hora) cuando ya no le queda nada en curso y ninguna
+  empresa tiene el ajuste apagado. Copia su historial a las instancias del BPM con los mismos ids, lo comprueba fila
+  a fila y deja sus tablas como histórico de solo lectura. Se deshace con `flujos_comunes.retirada.deshacer` o
+  bajando la migración 240.
+- **Arreglos documentados**: un paso de flujo de automatización que falla se reintenta él solo (antes se repetía el
+  elemento entero de la cola, también los pasos ya hechos); una espera con la duración escrita como texto ya no
+  revienta; el diagrama del BPM de un flujo de automatización ya no dibuja ramas que el motor nunca seguía.
+- **Códigos `CR-` únicos**: el portal de clientes y el resto de altas de cambios comparten una sola secuencia por
+  empresa (antes el portal tenía la suya y podía repetir un código).
+- **Migración 240 (destructiva solo al deshacer):** columnas nuevas en `bpmn_instances` (`origen_tipo`, `origen_id`,
+  `objetivo_tipo`, `objetivo_id`, `importado_de`, con dos índices) y `workflow_queue.bpmn_instance_id`; tabla
+  `flujos_motor_viejo` (estado de la retirada, sembrada en «convivencia»); une la secuencia de cambios del portal
+  con la común (comprobación fila a fila). Al deshacer borra las copias de la retirada y devuelve la secuencia del
+  portal ([docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2).
+
+## Auditorías F6: analítica, alias de Certificaciones retirados y controles de cumplimiento (30-11-2026; migración `239_auditorias_f6`)
+
+Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §15 y [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §19. Sin
+probar (tests escritos en `tests/test_auditorias_f6.py`).
+
+- **Analítica de auditorías en el motor analítico** (sin BI aparte): seis vistas nuevas (tipos, ámbitos, auditorías,
+  hallazgos, acciones y escalados) y 14 métricas (cumplimiento del plan, nota media, % en rojo, vencidas, NC repetidas,
+  LPA por capa, hallazgos por severidad y estado, acciones abiertas, vencidas y eficacia, escalados). Llegan **en
+  borrador**: certifícalas en Analítica › Catálogo para que el panel de Auditorías y Nexus usen la cifra del catálogo.
+  Exigen `auditorias.gestionar`. La pestaña Panel de `/auditorias` las enseña como teselas del catálogo.
+- **Certificaciones** gestiona sus auditorías, hallazgos y acciones por `/api/v1/auditorias`. Las 14 rutas
+  `/api/v1/certificaciones/auditorias|hallazgos|acciones` siguen respondiendo, pero son **obsoletas** (fuera de
+  OpenAPI): si una integración las usa, pásala a las vigentes ([docs/integraciones/RUTAS_OBSOLETAS.md](docs/integraciones/RUTAS_OBSOLETAS.md)).
+- **Controles de cumplimiento nuevos** en el informe de cumplimiento y como medida automática de Certificaciones:
+  programa de auditoría interna ejecutado, acciones correctivas a tiempo y LPA al día (sin auditorías salen «info»).
+- **SoD nueva**: quien propone un programa de auditorías no puede aprobarlo (403 y registro SoD). Las empresas con
+  reglas ya sembradas la reciben una vez; se apaga desactivándola en GRC › SoD.
+- **Calendario de auditorías** por semana y reprogramar arrastrando; **externos** ven la imagen del estándar; el enlace
+  del auditor externo se concede también por plan desde la pantalla.
+- **Migración 239 (solo vistas, no destructiva):** crea las seis vistas `ana_v_*` de auditorías (y da `SELECT` al rol
+  `contecflow_analitica` si existe). Las filas del catálogo semántico y las métricas se siembran al arrancar.
+
+## Flujos: un núcleo común para los 8 motores, D-01 y D-18 (30-11-2026; migración `238_flujos_motor_comun`)
+
+Detalle: [docs/propuestas/FLUJOS_EN_BPM.md](docs/propuestas/FLUJOS_EN_BPM.md) (paso 2). Sin probar (tests escritos en
+`tests/test_flujos_comunes.py` y `tests/test_flujos_comunes_paridad.py`). Mismas pantallas y rutas; los editores
+siguen guardando lo de siempre.
+
+- **Un lenguaje de condiciones.** BPMN, aprobaciones, reglas y flujos de automatización, diseñador del Service Desk y
+  demanda evalúan sus condiciones con el árbol de políticas (traza y «no se pudo evaluar»), leyendo cada forma antigua
+  con un adaptador. Mismo resultado que antes salvo casos de borde documentados (p. ej. en el diseñador un número que
+  llega como texto se compara como número; en BPMN, `x != 5` con un `x` que no es número ahora se cumple).
+- **Un reloj.** La tarea `flujos-reloj` (cada minuto) sustituye a `bpmn-timers`, `process-approval-timeouts`,
+  `sd-flujos-esperas`, `automatizaciones-cola-de-flujos` y `demanda-plazos`; cada motor sigue en su cadencia. Ajuste
+  nuevo **`FLUJOS_PLAZOS_EN_HORARIO_LABORAL`** (apagado de serie): los plazos de los pasos de aprobación y de las fases
+  de demanda cuentan horas laborables del calendario SLA de la empresa.
+- **Comités de cambios (D-18).** Los votos del CAB de proyecto y del CAB ITIL, en una tabla (`votos_de_comite`), con el
+  mismo quórum y la misma segregación: **quien pidió un cambio de proyecto ya no puede votarlo** (antes sí; ahora 403 y
+  queda en el registro SoD). El nodo de aprobación del diseñador del SD tampoco lo puede aprobar quien lanzó la ejecución.
+- **Flujos de automatización: el historial mide.** Cada ejecución se abre al empezar, queda «en espera» durante un `wait`
+  y se cierra al terminar o fallar, con su duración real (el BPM ya la muestra). Los contadores cuentan ejecuciones, no
+  tandas: un flujo con una espera suma una ejecución y un éxito (antes dos), y los fallos definitivos suman error.
+- **Acciones comunes.** Webhook (reglas, flujos y diseñador), crear ticket (BPMN y diseñador) y crear tarea (reglas y
+  demanda) tienen una sola implementación. Una acción BPMN `ticket` sin descripción ya no falla (usa el título).
+- **BPM.** Proceso nuevo *Núcleo común de los flujos* y *Comité CAB* actualizado (es/en/zh).
+- **Migración 238 (destructiva, con copia previa):** copia `cab_votes` y `sd_change_approvals` a `votos_de_comite` con
+  los mismos ids, comprueba fila a fila y borra las dos tablas; vuelta atrás real. Reinicia beat tras actualizar.
+
+## Auditorías F5: externos que ejecutan y autoevaluaciones por los portales (30-11-2026; migración `236_auditorias_f5`)
+
+Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md) §14. Sin probar (tests escritos en `tests/test_auditorias_f5.py`).
+
+- **Auditor externo que ejecuta.** En Auditorías › *Externos y portales* se concede a un auditor de la ficha de
+  auditores (NDA e independencia) un enlace personal para UNA auditoría (o un plan): plazo con tope de la empresa,
+  revocable, solo se guarda la huella; si la empresa lo pide, entra con un código de un solo uso que llega a su
+  correo (intentos limitados y bloqueo de 15 min). Pantalla `/auditoria-externa/<token>` con la misma ejecución y la
+  misma nota que dentro (respuestas, evidencias en Documentos y firma); nadie de dentro la toma y fuera no se ve nada
+  más. Cada consulta y acción quedan registradas. El enlace de solo lectura de Certificaciones no cambia.
+- **Autoevaluaciones de proveedores y clientes.** Se asigna un formulario publicado; responden en su portal (pestaña
+  *Autoevaluaciones* del portal del proveedor y sección del portal de clientes en sus 8 idiomas) y la empresa la revisa
+  como cualquier auditoría. Aviso en la campana y correo en el idioma de cada contacto. Plantilla sembrada nueva
+  *Autoevaluación de proveedor* (se publica sola al arrancar); el tipo *Auditoría de proveedor* apunta al proceso BPM
+  `supplier_audit`.
+- **D-19:** la autoevaluación (o auditoría) de un proveedor pasa a su evaluación de riesgo de Proveedores (propuesta
+  desde las preguntas, la confirma una persona con `proveedores.gestionar`; una por auditoría). Nada se migra.
+- **Configuración** por empresa (`auditorias.administrar`): exigir siempre el código, plazo máximo del enlace (30 días)
+  e intentos (5).
+- **GRC**: auditoría encadenada de todo lo del externo; RGPD de externos (copia y seudonimización salvo bloqueo legal);
+  SoD/D14 (conflicto de interés con tipo independiente; el auditado no concede el acceso); BPM `external_audit` y
+  `supplier_audit`. De paso, filtros explícitos por empresa en tres consultas de auditorías (escalado, contenido de
+  evidencias y supresión RGPD de planes).
+- **Migración 236** (autónoma, PostgreSQL y SQLite, solo aditiva): columnas en `aud_accesos`, `aud_auditorias`,
+  `aud_respuestas`, `aud_evidencias`, `aud_configuracion` y `supplier_risk_assessments.auditoria_id`. API: +11 rutas de
+  escritura con capacidad, 11 sin sesión del enlace y 18 de los portales.
+
+## Una sola salida legible en todo el motor y personas dadas de baja (30-11-2026; migración `237_analitica_personas_con_bajas`)
+
+Detalle: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18.7. Regla: nunca sale un identificador en ninguna
+parte de la herramienta.
+
+- **Todas las salidas del motor por la misma capa** (`salida/legible.presentar_respuesta`): consulta de una métrica,
+  SQL validado, paneles, informes (pantalla, exportación y entregas programadas), exportaciones CSV/XLSX/PDF, Nexus y
+  MCP, la ruta antigua `/analytics/query` y «¿por qué ha cambiado?». Cabeceras con la etiqueta de negocio en el
+  idioma de la persona y su unidad (h); ids sustituidos por código y nombre o seudónimo; `columnas` siguen siendo las
+  claves estables de la API y llega `etiquetas` (más `unidades` y `totales`). Las fichas de métrica traen
+  `dimensiones_etiquetas` y los selectores ya no enseñan `usuario_id`.
+- **SQL libre**: «¿Cuántas horas se imputaron el mes pasado por proyecto?» sale como «PRJ-0001 · Nombre» y «Horas
+  (h)» en tabla, gráfico y tooltip (antes `PROYECTO_ID`, `TOTAL_HORAS` y el UUID).
+- **Personas dadas de baja**: `ana_v_personas` las incluye (columna «Activa» y su estado): sus horas salen con su
+  nombre. «Personas activas» sigue contando solo las activas (filtro en la métrica).
+- **Alcance «propio»**: el nombre de las demás personas sale como «Persona 1», nunca vacío.
+- **Certificación**: si la semilla solo AÑADE dimensiones a una métrica certificada (la cifra no cambia), sigue
+  certificada y queda auditado (`analitica.certificar.automatica`). Así **«Horas imputadas» y «Horas facturables»
+  siguen certificadas** al actualizar (si ya se habían quedado en borrador con la versión anterior, un administrador
+  las certifica). **«Personas activas» vuelve a borrador: un administrador debe certificarla tras actualizar**
+  (Analítica → Catálogo → Ensayar → Certificar). Mientras tanto, su tesela muestra el dato del panel con el motivo.
+- **Migración 237** (autónoma, PostgreSQL y SQLite; detrás de la `236_auditorias_f5`): rehace `ana_v_personas` y
+  vuelve a dar SELECT al rol de solo lectura. El almacén DuckDB rehace su tabla solo.
+- **GRC**: etiquetas por la política (empresa, alcance, sensibilidad); nombre solo con `analitica.datos_personales`;
+  sin capacidades ni códigos de error nuevos; BPM sin cambios.
+- **Tests** (escritos, sin ejecutar): `tests/test_motor_analitico_salida_unica.py`; ajustados los de
+  `tests/test_motor_analitico_legible.py`.
+
 ## Preguntar a los datos: sin ids ni nombres técnicos, y «tipo de personal» (30-11-2026; migración `235_analitica_tipo_de_personal`)
 
 Detalle: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18. Fallos de origen: una respuesta citaba «el proyecto

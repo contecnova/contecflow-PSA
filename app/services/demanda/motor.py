@@ -179,7 +179,10 @@ def entrar_en_fase(db: Session, req, clave: str, actor: Actor, decision: str, *,
     req.sla_warned = req.sla_breached = False
     horas = f.get("sla_hours")
     try:
-        req.sla_due_at = momento + timedelta(hours=float(horas)) if horas not in (None, "", 0) else None
+        # D-01 (FLUJOS_EN_BPM P1): el plazo común (reloj o, con `FLUJOS_PLAZOS_EN_HORARIO_LABORAL`,
+        # horas laborables del calendario SLA de la empresa).
+        from app.services.flujos_comunes.reloj import plazo
+        req.sla_due_at = plazo(momento, float(horas), db=db, org_id=req.organization_id)             if horas not in (None, "", 0) else None
     except (TypeError, ValueError):
         req.sla_due_at = None
     # Desde la primera fase con bloqueo, la ficha queda bloqueada para el cliente.
@@ -232,15 +235,18 @@ def _exigir_justificacion(decision: str, justificacion: Optional[str], bypass: b
 
 
 def _recuento(db: Session, p: dict, votos: list) -> tuple[int, int, int, int]:
-    """(aprobaciones necesarias, a favor, en contra, miembros) según el quórum del paso."""
+    """(aprobaciones necesarias, a favor, en contra, miembros) según el quórum del paso.
+
+    D-01 / FLUJOS_EN_BPM P3: las cuentas son las comunes de todos los comités
+    (`flujos_comunes.aprobaciones`: any 1, all n, majority n // 2 + 1).
+    """
+    from app.services.flujos_comunes import aprobaciones as A
     asignado = p.get("assignee") or {}
-    quorum = p.get("quorum") or "any"
     n = len(miembros_de_grupo(db, asignado.get("value"))) if asignado.get("type") in ("group", "committee") else 1
     n = max(n, 1)
-    necesarias = 1 if quorum == "any" else (n if quorum == "all" else n // 2 + 1)
-    a_favor = sum(1 for v in votos if v.get("decision") == "approve")
-    en_contra = sum(1 for v in votos if v.get("decision") == "reject")
-    return necesarias, a_favor, en_contra, n
+    necesarias = A.necesarias(p.get("quorum") or "any", n)
+    cuenta = A.recuento((v.get("decision") for v in votos), necesarias=necesarias, miembros=n)
+    return necesarias, cuenta.a_favor, cuenta.en_contra, n
 
 
 def acciones_posibles(db: Session, req, actor: Actor, f: dict, p: dict, estados: list) -> list[str]:
@@ -281,7 +287,8 @@ def decidir(db: Session, req, actor: Actor, paso_clave: str, decision: str, *,
     estados = estados_de_la_ronda(db, req)
     st = next((s for s in estados if s.step_key == paso_clave), None)
     if st is None or st.status != "pending" or not paso_activo(f, estados, paso_clave):
-        raise error(409, "dem_paso_ya_decidido", paso=paso_clave)
+        # Sin ids a la vista (30-11-2026): el paso por su nombre, no por su clave interna.
+        raise error(409, "dem_paso_ya_decidido", paso=D.nombre(p.get("name")) or "—")
     if decision == "complete":
         decision = "approve"
     permitidas = ["approve" if d == "complete" else d for d in D.decisiones(f)]
@@ -315,13 +322,15 @@ def decidir(db: Session, req, actor: Actor, paso_clave: str, decision: str, *,
                       "note": justificacion, "at": momento.isoformat()})
         st.votes = json.dumps(votos, ensure_ascii=False)
         necesarias, a_favor, en_contra, n = _recuento(db, p, votos)
-        if a_favor < necesarias and en_contra <= n - necesarias:
+        from app.services.flujos_comunes import aprobaciones as A
+        cuenta = A.recuento((v.get("decision") for v in votos), necesarias=necesarias, miembros=n)
+        if cuenta.estado == A.PENDIENTE:
             registrar(db, req, actor, "vote_" + decision, desde=clave_fase, hacia=clave_fase, paso=paso_clave,
                       justificacion=justificacion, estado_previo=req.status,
                       datos={"a_favor": a_favor, "en_contra": en_contra, "necesarias": necesarias})
             db.commit()
             return
-        decision = "approve" if a_favor >= necesarias else "reject"
+        decision = "approve" if cuenta.estado == A.APROBADO else "reject"
 
     st.decided_by = actor.id if actor.kind == "user" else None
     st.decided_at = momento

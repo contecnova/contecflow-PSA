@@ -274,12 +274,11 @@ def test_las_condiciones_del_esquema_estan_todas_implementadas():
     fallaría. Es exactamente el patrón que atraviesa esta auditoría.
     """
     from app.schemas.approvals import AutoApprovalRuleConditions
-    from app.services.approval_engine.requests import (
-        _COMPARACIONES_DE_IMPORTE, _IGUALDADES,
-    )
+    # D-01 (FLUJOS_EN_BPM P2): las condiciones las lee el adaptador del lenguaje común.
+    from app.services.flujos_comunes.condiciones import CLAVES_DE_REGLA_DE_APROBACION
 
     declaradas = set(AutoApprovalRuleConditions.model_fields)
-    implementadas = set(_COMPARACIONES_DE_IMPORTE) | set(_IGUALDADES)
+    implementadas = set(CLAVES_DE_REGLA_DE_APROBACION)
     assert declaradas == implementadas, (
         f"declaradas sin implementar: {declaradas - implementadas}; "
         f"implementadas sin declarar: {implementadas - declaradas}"

@@ -15,6 +15,11 @@ por defecto gana en silencio.
 El endpoint sigue siendo `async` —hace falta para `await file.read()`— y lee el
 fichero antes de llamar aquí: ninguna operación de base corre en el bucle de
 eventos.
+
+D-27 (01-12-2026, migración 257): cada adjunto es un documento del gestor propiedad
+del módulo `chat` con sus versiones (`app/services/collaboration/adjuntos.py`); los
+bytes siguen en el almacén del chat. La descarga lleva la marca de agua del gestor si
+la clasificación del adjunto la pide.
 """
 from __future__ import annotations
 
@@ -26,12 +31,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.timeutil import utcnow
-from app.models.collaboration import (
-    CollaborationAttachment,
-    CollaborationAttachmentVersion,
-    CollaborationModerationCase,
-)
+from app.models.collaboration import CollaborationModerationCase
 from app.services.collaboration import audit_log
+from app.services.collaboration import adjuntos as _adjuntos_del_chat
+from app.services.collaboration.adjuntos import AdjuntoDelChat
 from app.services.collaboration._permissions import _org, assert_conversation_access
 from app.services.collaboration._storage import scan_dlp, scan_with_av, storage
 from app.core.codigos_de_error import error
@@ -143,7 +146,7 @@ def crear_adjunto(
     db: Session, user, *, conversation_id: str, message_id: Optional[str],
     nombre_seguro: str, mime_type: Optional[str], datos: bytes,
     accion_de_auditoria: str = "attachment.uploaded",
-) -> tuple[CollaborationAttachment, bool]:
+) -> tuple[AdjuntoDelChat, bool]:
     """Guarda el fichero y crea el adjunto con su primera versión.
 
     Devuelve `(adjunto, en_cuarentena)`. El acceso a la conversación se
@@ -171,24 +174,11 @@ def crear_adjunto(
     key = f"{org}/{conversation_id}/{utcnow().strftime('%Y%m%d%H%M%S')}_{nombre_seguro}"
     guardado = storage.save_bytes(key, datos)
 
-    att = CollaborationAttachment(
-        organization_id=org, conversation_id=conversation_id,
-        message_id=message_id, uploaded_by_user_id=user.id,
-        name=nombre_seguro, mime_type=mime_type,
-        size_bytes=guardado.size_bytes,
-        storage_provider=guardado.storage_provider,
-        storage_key=guardado.storage_key, sha256=guardado.sha256,
-        av_status=av_status, av_scanned_at=utcnow(),
-        dlp_status=dlp_status, dlp_findings={"items": dlp_findings},
-        is_quarantined=en_cuarentena,
+    att = _adjuntos_del_chat.crear(
+        db, org=org, conversation_id=conversation_id, message_id=message_id, nombre=nombre_seguro,
+        mime_type=mime_type, guardado=guardado, user_id=user.id, av_status=av_status, dlp_status=dlp_status,
+        dlp_findings={"items": dlp_findings}, en_cuarentena=en_cuarentena, av_scanned_at=utcnow(),
     )
-    db.add(att)
-    db.flush()
-    db.add(CollaborationAttachmentVersion(
-        organization_id=org, attachment_id=att.id, version=1,
-        storage_key=guardado.storage_key, size_bytes=guardado.size_bytes,
-        sha256=guardado.sha256, uploaded_by_user_id=user.id,
-    ))
     if en_cuarentena:
         _atajo_de_cuarentena(
             db, org, att.id, av_status=av_status,
@@ -204,7 +194,7 @@ def crear_adjunto(
 
 
 def publicar_mensaje_del_adjunto(
-    db: Session, user, att: CollaborationAttachment, *, conversation_id: str,
+    db: Session, user, att: AdjuntoDelChat, *, conversation_id: str,
     nombre_de_fichero: Optional[str], en_cuarentena: bool,
 ) -> None:
     """Crea el mensaje que hace visible el adjunto en el chat.
@@ -255,7 +245,7 @@ def publicar_mensaje_del_adjunto(
     })
 
 
-def indexar_texto(db: Session, att: CollaborationAttachment, datos: bytes,
+def indexar_texto(db: Session, att: AdjuntoDelChat, datos: bytes,
                   nombre: str, mime_type: Optional[str]) -> None:
     """Extrae el texto del fichero para el índice de búsqueda, best-effort.
 
@@ -278,15 +268,8 @@ def indexar_texto(db: Session, att: CollaborationAttachment, datos: bytes,
         _log.debug("indexar_texto: fallo best-effort ignorado", exc_info=True)
 
 
-def _adjunto_accesible(db: Session, user, attachment_id: str) -> CollaborationAttachment:
-    att = (
-        db.query(CollaborationAttachment)
-        .filter(
-            CollaborationAttachment.id == attachment_id,
-            CollaborationAttachment.organization_id == _org(user),
-        )
-        .first()
-    )
+def _adjunto_accesible(db: Session, user, attachment_id: str) -> AdjuntoDelChat:
+    att = _adjuntos_del_chat.uno(db, attachment_id, _org(user))
     if not att:
         raise error(404, "no_encontrado", detail="Adjunto no encontrado", que="adjunto")
     assert_conversation_access(db, user, att.conversation_id)
@@ -295,27 +278,16 @@ def _adjunto_accesible(db: Session, user, attachment_id: str) -> CollaborationAt
 
 def subir_version(
     db: Session, user, attachment_id: str, *, datos: bytes, notas: Optional[str],
-) -> tuple[CollaborationAttachment, bool]:
+) -> tuple[AdjuntoDelChat, bool]:
     """Añade una versión nueva y la deja como cabeza del adjunto."""
     org = _org(user)
     att = _adjunto_accesible(db, user, attachment_id)
     av_status, av_details, dlp_status, dlp_findings, en_cuarentena = escanear(datos)
 
-    siguiente = (
-        db.query(CollaborationAttachmentVersion)
-        .filter(CollaborationAttachmentVersion.attachment_id == attachment_id)
-        .count() or 0
-    ) + 1
+    siguiente = len(att.versiones) + 1
     guardado = storage.save_bytes(f"{att.storage_key}.v{siguiente}", datos)
-    db.add(CollaborationAttachmentVersion(
-        organization_id=org, attachment_id=attachment_id, version=siguiente,
-        storage_key=guardado.storage_key, size_bytes=guardado.size_bytes,
-        sha256=guardado.sha256, uploaded_by_user_id=user.id, notes=notas,
-    ))
-    # La cabeza pasa a apuntar a la versión nueva.
-    att.storage_key = guardado.storage_key
-    att.size_bytes = guardado.size_bytes
-    att.sha256 = guardado.sha256
+    # La versión nueva pasa a ser la vigente (la cabeza del adjunto) en el gestor.
+    siguiente = _adjuntos_del_chat.anadir_version(db, att, guardado, user_id=user.id, notas=notas)
     att.av_status = av_status
     att.av_scanned_at = utcnow()
     att.dlp_status = dlp_status
@@ -341,7 +313,7 @@ def datos_de_adjunto(db: Session, user, attachment_id: str) -> dict:
     return salida_de_adjunto(db, att, con_vista_previa=True)
 
 
-def salida_de_adjunto(db: Session, att: CollaborationAttachment, *,
+def salida_de_adjunto(db: Session, att: AdjuntoDelChat, *,
                       con_vista_previa: bool = False) -> dict:
     """Los campos de `AttachmentOut`.
 
@@ -351,7 +323,10 @@ def salida_de_adjunto(db: Session, att: CollaborationAttachment, *,
     """
     vista_previa = None
     if con_vista_previa and att.preview_status == "ready":
-        vista_previa = _enlace(db, att.preview_key, att.organization_id)
+        # D-27: la miniatura no lleva marca de agua; si la clasificación del adjunto la pide, no se ofrece.
+        from app.services.documentos.adjuntos import necesita_marca
+        if not necesita_marca(db, att.doc):
+            vista_previa = _enlace(db, att.preview_key, att.organization_id)
     return {
         "id": att.id, "name": att.name, "mime_type": att.mime_type,
         "size_bytes": att.size_bytes, "storage_provider": att.storage_provider,
@@ -373,17 +348,19 @@ def registrar_descarga_por_token(db: Session, key: str) -> tuple[bytes, Optional
     con `ORG_DESCONOCIDA`: el token lo firmó el servidor y la descarga ocurrió,
     así que tiene que quedar constancia aunque la fila se haya borrado.
     """
-    att = (
-        db.query(CollaborationAttachment)
-        .filter(CollaborationAttachment.storage_key == key)
-        .first()
-    )
+    att = _adjuntos_del_chat.por_clave(db, key)
     # 29-11-2026 (revisión multitenant): la descarga corre en la empresa del adjunto,
     # y una empresa desactivada deja de servir sus ficheros.
     if att is not None and att.organization_id:
         from app.db.session import publicar_empresa
         publicar_empresa(db, att.organization_id)
     datos = storage.read(key)
+    mime = att.mime_type if att else None
+    if att is not None and key == att.storage_key:
+        # D-27: la versión vigente sale con la marca de agua del gestor si su clasificación la pide (con solo el
+        # token no hay persona: la marca lleva la clasificación y la hora).
+        from app.services.documentos import adjuntos as _gestor
+        datos, _nombre, mime = _gestor.entregar(db, None, att.doc, datos)
     audit_log.write(
         db,
         organization_id=att.organization_id if att else ORG_DESCONOCIDA,
@@ -393,4 +370,4 @@ def registrar_descarga_por_token(db: Session, key: str) -> tuple[bytes, Optional
         payload={"key": key},
     )
     db.commit()
-    return datos, (att.mime_type if att else None)
+    return datos, mime

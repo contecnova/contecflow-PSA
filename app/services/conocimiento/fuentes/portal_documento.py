@@ -1,8 +1,10 @@
 """Fuente `portal_documento`: los documentos publicados al portal de clientes (F5, D10; docs/DOCUMENTOS.md §27.1).
 
-Son las filas de `client_documents` (entregables, contratos, actas que el equipo comparte con el
-cliente, `client_portal_service/documentos.py`), no documentos del gestor: el portal **nunca** ve
-documentos internos.
+Son los documentos del portal (entregables, contratos, actas que el equipo comparte con el cliente,
+`client_portal_service/documentos.py`). D-27 (01-12-2026, migración 257): ya no son filas de
+`client_documents` sino documentos del gestor propiedad del módulo `portal_cliente` (mismo id), enlazados
+con su proyecto y con lo suyo en metadatos; este índice es el de SU módulo (el del gestor no los ve). El
+portal **nunca** ve documentos internos.
 
 - Qué se indexa: título y descripción y, si `file_url` es un fichero del gestor guardado aquí
   (`/api/v1/documents/file/<clave>` o la clave de una versión de la misma empresa), su contenido
@@ -21,19 +23,26 @@ from __future__ import annotations
 from typing import Optional
 from urllib.parse import unquote, urlparse
 
-from sqlalchemy import and_, false
+from sqlalchemy import and_, false, true
 
 from app.services.conocimiento.fuentes import Origen, _texto
 
 FUENTE = "portal_documento"
 _PREFIJO_LOCAL = "/api/v1/documents/file/"
+MODULO = "portal_cliente"
+
+
+def _visible(Document):
+    """Predicado SQL: documento del portal visible para el cliente (metadato `visible_para_el_cliente`)."""
+    return and_(Document.modulo == MODULO, Document.metadatos["visible_para_el_cliente"].as_boolean() == true())
 
 
 def _fila(db, org, doc_id):
     from app.db.session import sin_filtro_de_tenant
-    from app.models.client_portal import ClientDocument
+    from app.services.client_portal_service.documentos import DocumentoDelPortal
+    from app.services.documentos import adjuntos as _gestor
     with sin_filtro_de_tenant(db):
-        return db.query(ClientDocument).filter(ClientDocument.id == doc_id, ClientDocument.organization_id == org).first()
+        return DocumentoDelPortal.o_nada(_gestor.uno(db, MODULO, doc_id, org))
 
 
 def version_del_gestor(db, org, file_url: Optional[str]):
@@ -43,13 +52,15 @@ def version_del_gestor(db, org, file_url: Optional[str]):
     from app.db.session import sin_filtro_de_tenant
     from app.models.documents import Document, DocumentVersion
     ruta = unquote(urlparse(file_url).path or "")
+    # D-27: solo versiones de documentos del gestor (nunca las de un documento de otro módulo).
     clave = ruta[len(_PREFIJO_LOCAL):] if ruta.startswith(_PREFIJO_LOCAL) else (
         ruta.lstrip("/") if "://" not in file_url else None)
     if not clave:
         return None
     with sin_filtro_de_tenant(db):
         return (db.query(DocumentVersion).join(Document, Document.id == DocumentVersion.document_id)
-                .filter(DocumentVersion.file_key == clave, Document.organization_id == org).first())
+                .filter(DocumentVersion.file_key == clave, Document.organization_id == org,
+                        Document.modulo.is_(None)).first())
 
 
 def _clasificacion(db, org, d) -> str:
@@ -97,26 +108,25 @@ def cargar(db, org, doc_id):
 
 
 def filtro(db, user, F, mapa=None, alcance: Optional[dict] = None):
-    from app.models.client_portal import ClientDocument
-    union = and_(F.fuente == FUENTE, F.fuente_id == ClientDocument.id,
-                 ClientDocument.organization_id == F.organization_id)
+    from app.models.documents import Document
+    from app.services.documentos.adjuntos import enlazado
+    union = and_(F.fuente == FUENTE, F.fuente_id == Document.id, Document.organization_id == F.organization_id)
     cliente = (alcance or {}).get("cliente_portal") if user is None else None
     if cliente is None:
-        return ClientDocument, union, false()
+        return Document, union, false()
     proyectos = list(cliente.get_project_ids() or [])
     if not proyectos:
-        return ClientDocument, union, false()
-    return ClientDocument, union, and_(ClientDocument.is_visible_to_client.is_(True),
-                                       ClientDocument.project_id.in_(proyectos),
-                                       ClientDocument.organization_id == cliente.organization_id)
+        return Document, union, false()
+    return Document, union, and_(_visible(Document), enlazado("project", proyectos),
+                                 Document.organization_id == cliente.organization_id)
 
 
 def clasificaciones(db, user, ids, mapa=None) -> dict:
-    from app.models.client_portal import ClientDocument
+    from app.models.documents import Document
     if not ids:
         return {}
     return {d.id: _clasificacion(db, d.organization_id, d)
-            for d in db.query(ClientDocument).filter(ClientDocument.id.in_(list(ids)))}
+            for d in db.query(Document).filter(Document.id.in_(list(ids)), Document.modulo == MODULO)}
 
 
 def al_indexar(db, org, fuente_id, estado: str) -> None:
@@ -125,20 +135,19 @@ def al_indexar(db, org, fuente_id, estado: str) -> None:
 
 def pendientes(db, org, limite: int) -> list[str]:
     """Visibles sin indexar (la fila no tiene `updated_at`: un cambio llega por el evento al guardar)."""
-    from app.models.client_portal import ClientDocument
     from app.models.conocimiento import ConocimientoIndexado as E
-    q = (db.query(ClientDocument.id)
-         .outerjoin(E, and_(E.organization_id == ClientDocument.organization_id, E.fuente == FUENTE,
-                            E.fuente_id == ClientDocument.id))
-         .filter(ClientDocument.organization_id == org, ClientDocument.is_visible_to_client.is_(True), E.id.is_(None))
+    from app.models.documents import Document
+    q = (db.query(Document.id)
+         .outerjoin(E, and_(E.organization_id == Document.organization_id, E.fuente == FUENTE,
+                            E.fuente_id == Document.id))
+         .filter(Document.organization_id == org, _visible(Document), E.id.is_(None))
          .limit(limite))
     return [i for (i,) in q]
 
 
 def todos(db, org) -> list[str]:
-    from app.models.client_portal import ClientDocument
-    return [i for (i,) in db.query(ClientDocument.id).filter(ClientDocument.organization_id == org,
-                                                              ClientDocument.is_visible_to_client.is_(True))]
+    from app.models.documents import Document
+    return [i for (i,) in db.query(Document.id).filter(Document.organization_id == org, _visible(Document))]
 
 
 def enlace(fuente_id: str, pagina: Optional[int] = None) -> str:

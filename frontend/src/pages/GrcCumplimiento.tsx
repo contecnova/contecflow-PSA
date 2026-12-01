@@ -257,7 +257,7 @@ export function EvidenciasTab() {
               {pagina?.items.map(ev => (
                 <tr key={ev.id} className="grc-row-19">
                   <td className="grc-td-5">{fmtDate(ev.created_at)}</td>
-                  <td className="grc-td-5">{ev.control_id}</td>
+                  <td className="grc-td-5">{ev.control_id} · {t(`grc.marco_control_${claveDeControl(ev.control_id)}`)}</td>
                   <td className="grc-td-5">{t(`grc.evidencia_tipo_${ev.evidence_type}`)}</td>
                   <td className="grc-td-4">{ev.title}</td>
                   <td className="grc-td-8"><code className="ds-codigo">{ev.artifact_uri || '—'}{ev.artifact_hash ? ` · sha256 ${ev.artifact_hash.slice(0, 12)}…` : ''}</code></td>
@@ -316,7 +316,7 @@ export function InformeDeCumplimientoTab() {
                   <td className="grc-td-10 grc-page-e4" style={{ '--grc-page-color': COLOR_CONTROL[c.status] } as CSSProperties}>{t(`grc.informe_estado_${c.status}`)}</td>
                   <td className="grc-td-5">
                     <div className="u-600">{t(`grc.informe_control_${c.id}`)}</div>
-                    <div className="u-text3-xs">{c.source}</div>
+                    <div className="u-text3-xs">{c.source}{/* sin-enum-ok: referencia de la norma (codigo externo) */}</div>
                   </td>
                   <td className="grc-td-11">
                     {Object.entries(c.measured).map(([k, v]) => <div key={k}>{k}: {valor(v)}</div>)}
@@ -387,7 +387,7 @@ export function ExplicarAccesoTab() {
               {t(`grc.acceso_veredicto_${res.verdict}`)}{res.decided_by ? ` — ${t(`grc.acceso_capa_${res.decided_by}`)}` : ''}
             </div>
             <div className="ds-codigo grc-box-17">
-              {res.method} {res.template || res.path}
+              {res.method} {res.template || res.path}{/* sin-enum-ok: metodo y ruta HTTP que se comprueban (simulador de acceso) */}
             </div>
           </div>
           <ol className="grc-box-18">

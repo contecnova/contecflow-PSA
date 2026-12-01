@@ -34,7 +34,7 @@ def get_recent_activity(project_id: str, db: Session) -> list:
         name = m.sender_user.full_name if m.sender_user else "Equipo"
         activity.append({
             "type": "message",
-            "text": f"Mensaje de {name}: {m.body[:60]}...",
+            "text": texto("portal.panel.mensaje_de", nombre=name, texto=m.body[:60]),
             "date": str(m.created_at)[:10],
         })
 

@@ -38,12 +38,16 @@ FK_A_ENTIDAD = {"project_id": "project", "client_id": "client", "milestone_id": 
 
 
 def de_la_ficha(entidad: str, entidad_id: str):
-    """Predicado SQL sobre `Document`: está enlazado con esa ficha (lecturas por ficha, D13)."""
-    from sqlalchemy import select
+    """Predicado SQL sobre `Document`: está enlazado con esa ficha (lecturas por ficha, D13).
+
+    D-27 (docs/DOCUMENTOS.md §28): solo documentos del gestor; los propiedad de un módulo (p. ej. los
+    documentos del portal del cliente, enlazados al proyecto) los lee su módulo
+    (`app/services/documentos/adjuntos.enlazado`)."""
+    from sqlalchemy import and_, select
     from app.models.documents import Document, DocumentoEnlace
-    return Document.id.in_(select(DocumentoEnlace.documento_id).where(
+    return and_(Document.modulo.is_(None), Document.id.in_(select(DocumentoEnlace.documento_id).where(
         DocumentoEnlace.entidad == entidad, DocumentoEnlace.entidad_id == entidad_id,
-        DocumentoEnlace.organization_id == Document.organization_id))
+        DocumentoEnlace.organization_id == Document.organization_id)))
 
 
 def _modelo(entidad: str):
@@ -119,7 +123,7 @@ def fichas_de(doc) -> dict:
 
 def listar(db, doc) -> list[dict]:
     from app.models.documents import DocumentoEnlace
-    return [{"id": e.id, "entidad": e.entidad, "entidad_id": e.entidad_id,
+    return [{"id": e.id, "entidad": e.entidad, "entidad_id": e.entidad_id, "rol": e.rol,
              "created_at": e.created_at.isoformat() if e.created_at else None}
             for e in db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id)]
 

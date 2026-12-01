@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.core import timeutil
-from app.core.outbound_url import abrir, validate_outbound_url
 from app.models.alert import Alert, AlertSeverity, AlertType
 from app.models.automations import ActionType
 from app.models.project import Project
@@ -39,6 +38,12 @@ def _org(context: dict) -> Optional[str]:
     return context.get("organization_id")
 
 
+def _t(db: Session, context: dict, clave: str, **datos) -> str:
+    """Texto del historial de la regla en el idioma de la empresa (30-11-2026: antes castellano fijo)."""
+    from app.services.textos_de_salida import texto_para
+    return texto_para(db, clave, org_id=_org(context), **datos)
+
+
 def _usuarios_del_rol(db: Session, role: str, org: Optional[str]) -> list:
     q = db.query(User).filter(User.role == role, User.is_active.is_(True))
     return q.filter(User.organization_id == org).all() if org else []
@@ -49,7 +54,7 @@ def _accion_create_alert(db: Session, atype, action: dict, params: dict, context
     sev = params.get("severity") if params.get("severity") in _SEVERIDADES else "info"
     db.add(Alert(
         alert_type=AlertType.automation,
-        title=params.get("title") or params.get("message") or "Automatización",
+        title=params.get("title") or params.get("message") or _t(db, context, "auto.titulo"),
         description=params.get("message", ""),
         severity=AlertSeverity(sev),
         organization_id=_org(context),
@@ -62,8 +67,9 @@ def _accion_create_alert(db: Session, atype, action: dict, params: dict, context
 
 def _avisar(db: Session, user_ids: list, params: dict, context: dict) -> None:
     from app.services.notifications import notify_user
-    titulo = params.get("message") or "Automatización"
+    from app.services.textos_de_salida import texto_para
     for uid in user_ids:
+        titulo = params.get("message") or texto_para(db, "auto.titulo", user_id=uid)
         notify_user(db, uid, "automation", titulo, params.get("description") or None,
                     resource=_recurso(context)[0], resource_id=_recurso(context)[1])
 
@@ -87,7 +93,7 @@ def _accion_notify_user(db: Session, atype, action: dict, params: dict, context:
     """Accion `notify_user`: la persona del evento (asignado, solicitante, dueño)."""
     user_id = params.get("user_id") or context.get("user_id")
     if not user_id:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae usuario"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_usuario")})
         return
     _avisar(db, [user_id], params, context)
     results.append({"action": atype, "ok": True, "user_id": user_id})
@@ -105,14 +111,14 @@ def _accion_send_email(db: Session, atype, action: dict, params: dict, context: 
     from app.services.notification_service import send_email_notification
     destinos = _destinatarios_de_correo(db, params, context)
     if not destinos:
-        results.append({"action": atype, "ok": False, "error": "Sin destinatarios"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_destinatarios")})
         return
-    subject = params.get("subject", "Notificación automática")
+    subject = params.get("subject") or _t(db, context, "auto.asunto")
     body = params.get("body") or params.get("message", "")
     fallidos = [d for d in destinos if not send_email_notification(to=d, subject=subject, body=body)]
     if fallidos:
         results.append({"action": atype, "ok": False, "sent": len(destinos) - len(fallidos),
-                        "error": f"No enviado a {len(fallidos)} de {len(destinos)} (SMTP)"})
+                        "error": _t(db, context, "auto.error.smtp", fallidos=len(fallidos), total=len(destinos))})
     else:
         results.append({"action": atype, "ok": True, "sent": len(destinos)})
 
@@ -122,8 +128,8 @@ def _motivo_de_rechazo_ssrf(url: str) -> Optional[str]:
 
     22-11-2026 (02 M59): era un validador propio que dejaba pasar si fallaba el
     DNS y no miraba `is_reserved` ni CGN. Ahora delega en el guardia central
-    (`app.core.outbound_url`, HTTPS obligatorio); la llamada usa `abrir()`, que
-    además comprueba la IP conectada (DNS rebinding).
+    (`app.core.outbound_url`, HTTPS obligatorio); la llamada (`flujos_comunes.acciones.
+    llamar_webhook`, `cliente_httpx`) además comprueba la IP conectada (DNS rebinding).
     """
     from app.core.errores import ErrorDeDominio
     from app.core.outbound_url import validate_outbound_url as _validar
@@ -159,30 +165,26 @@ def _timeout(db: Session, context: dict) -> int:
 def _accion_call_webhook(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     """Acción `call_webhook` (y su alias `send_webhook`): sirve tambien para RPA
     (Power Automate, Zapier, Make, n8n, UiPath), que se disparan por webhook."""
-    import urllib.request as _ur
-
     url = params.get("url")
     if not url:
-        results.append({"action": atype, "ok": False, "error": "Missing 'url' parameter"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_url")})
         return
     rechazo = _motivo_de_rechazo_ssrf(url)
     if rechazo:
         results.append({"action": atype, "ok": False, "error": rechazo})
         return
+    # D-01 / FLUJOS_EN_BPM P5: la acción común de webhook (guardia central, HTTPS obligatorio).
+    from app.services.flujos_comunes.acciones import llamar_webhook
     cabeceras = params.get("headers") if isinstance(params.get("headers"), dict) else {}
-    peticion = _ur.Request(  # noqa: S310
-        validate_outbound_url(url, field="URL de webhook"),
-        data=json.dumps(_cuerpo_del_webhook(params, context), default=str).encode(),
-        method=(params.get("method") or "POST").upper(),
-        headers={"Content-Type": "application/json", **cabeceras},
-    )
-    try:
-        with abrir(peticion, timeout=_timeout(db, context)):  # noqa: S310
-            pass
+    r = llamar_webhook(url, metodo=params.get("method") or "POST",
+                       cabeceras={"Content-Type": "application/json", **cabeceras},
+                       contenido=json.dumps(_cuerpo_del_webhook(params, context), default=str).encode(),
+                       timeout=_timeout(db, context), https_obligatorio=True, campo="URL de webhook")
+    if r.ok:
         results.append({"action": atype, "ok": True, "url": url})
-    except Exception as err:
-        logger.exception("Automation webhook failed url=%s", url)
-        results.append({"action": atype, "ok": False, "error": str(err)})
+    else:
+        logger.warning("Automation webhook failed url=%s: %s", url, r.error)
+        results.append({"action": atype, "ok": False, "error": r.error or "webhook_fallido"})
 
 
 def _webhook_de_la_integracion(db: Session, tipo, context: dict) -> Optional[str]:
@@ -199,9 +201,9 @@ def _webhook_de_la_integracion(db: Session, tipo, context: dict) -> Optional[str
     if not cfg:
         return None
     try:
-        from app.core.secret_utils import decrypt_config_secrets
-        # `webhook_url` se guarda cifrado: sin descifrar no llegaba ningun aviso.
-        return (decrypt_config_secrets(json.loads(cfg.config or "{}")) or {}).get("webhook_url")
+        # D-16 resto: `webhook_url` es un secreto de la conexión (almacén común).
+        from app.services.integration_credentials_service import config_de_conexion
+        return (config_de_conexion(db, cfg) or {}).get("webhook_url")
     except ValueError:
         return None
 
@@ -213,7 +215,7 @@ def _accion_send_slack_message(db: Session, atype, action: dict, params: dict, c
     url = params.get("slack_webhook_url") or params.get("webhook_url") \
         or _webhook_de_la_integracion(db, IntegrationType.slack, context)
     if not url:
-        results.append({"action": atype, "ok": False, "error": "No hay webhook de Slack configurado"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_slack")})
         return
     res = send_slack_message(url, params.get("message", "Notificación automática"))
     results.append({"action": atype, "ok": bool(res.get("ok")), "error": None if res.get("ok") else res.get("error")})
@@ -226,7 +228,7 @@ def _accion_send_teams_message(db: Session, atype, action: dict, params: dict, c
     url = params.get("teams_webhook_url") or params.get("webhook_url") \
         or _webhook_de_la_integracion(db, IntegrationType.teams, context)
     if not url:
-        results.append({"action": atype, "ok": False, "error": "No hay webhook de Teams configurado"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_teams")})
         return
     res = send_teams_message(url, params.get("title") or "Automatización", params.get("message", ""))
     results.append({"action": atype, "ok": bool(res.get("ok")), "error": None if res.get("ok") else res.get("error")})
@@ -246,7 +248,7 @@ def _accion_change_task_status(db: Session, atype, action: dict, params: dict, c
     from app.models.task import TaskStatus
     task = _tarea_del_evento(db, context, params)
     if not task:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae tarea"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_tarea")})
         return
     task.status = TaskStatus(params["status"])
     results.append({"action": atype, "ok": True, "task": task.code})
@@ -256,7 +258,7 @@ def _accion_change_task_priority(db: Session, atype, action: dict, params: dict,
     from app.models.task import TaskPriority
     task = _tarea_del_evento(db, context, params)
     if not task:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae tarea"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_tarea")})
         return
     task.priority = TaskPriority(params["priority"])
     results.append({"action": atype, "ok": True, "task": task.code})
@@ -273,36 +275,35 @@ def _accion_create_task(db: Session, atype, action: dict, params: dict, context:
     from app.models.task import TaskPriority
     project_id = context.get("project_id")
     if not project_id:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae proyecto"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_proyecto")})
         return
     dias = params.get("due_in_days")
     try:
         vence = timeutil.today() + timedelta(days=int(dias)) if str(dias or "").strip() else None
     except ValueError:
         vence = None
-    task = Task(
-        code=_codigo_de_tarea(db), project_id=project_id, organization_id=_org(context),
-        title=str(params["task_title"])[:500],
-        description=f"Creada por la automatización a partir de {context.get('event_type', 'un evento')}.",
-        priority=TaskPriority(params.get("priority") or "medium"),
-        assignee_id=context.get("user_id"), due_date=vence,
+    # D-01 / FLUJOS_EN_BPM P5: la acción común de crear tarea (la misma que la demanda).
+    from app.services.flujos_comunes.acciones import crear_tarea
+    task = crear_tarea(
+        db, org=_org(context), proyecto_id=project_id, titulo=str(params["task_title"]),
+        descripcion=_t(db, context, "auto.tarea_creada"),
+        prioridad=TaskPriority(params.get("priority") or "medium").value,
+        asignado_id=context.get("user_id"), vence=vence,
     )
-    db.add(task)
-    db.flush()
     results.append({"action": atype, "ok": True, "task": task.code})
 
 
 def _accion_change_project_status(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     from app.models.project import ProjectStatus
     if not context.get("project_id"):
-        results.append({"action": atype, "ok": False, "error": "El evento no trae proyecto"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_proyecto")})
         return
     q = db.query(Project).filter(Project.id == context["project_id"])
     if _org(context):
         q = q.filter(Project.organization_id == _org(context))
     proyecto = q.first()
     if not proyecto:
-        results.append({"action": atype, "ok": False, "error": "Proyecto no encontrado"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.proyecto_no_encontrado")})
         return
     proyecto.status = ProjectStatus(params["status"])
     results.append({"action": atype, "ok": True, "project": proyecto.code})
@@ -324,7 +325,7 @@ def _accion_escalate_ticket(db: Session, atype, action: dict, params: dict, cont
     from app.services.service_desk.ticket_events import registrar
     ticket = _ticket_del_evento(db, context)
     if not ticket:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae ticket"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_ticket")})
         return
     nivel = params["to_level"]
     # Baja (auditoría 22-11-2026): los niveles se comparan por su ORDEN (antes
@@ -344,7 +345,7 @@ def _accion_change_ticket_status(db: Session, atype, action: dict, params: dict,
     from app.models.service_desk import TicketStatus
     ticket = _ticket_del_evento(db, context)
     if not ticket:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae ticket"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_ticket")})
         return
     nuevo = TicketStatus(params["status"])
     ticket.status = nuevo
@@ -389,19 +390,19 @@ def _accion_assign(db: Session, atype, action: dict, params: dict, context: dict
     ticket = _ticket_del_evento(db, context)
     tarea = None if ticket else _tarea_del_evento(db, context, params)
     if not (ticket or tarea):
-        results.append({"action": atype, "ok": False, "error": "El evento no trae tarea ni ticket"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_tarea_ni_ticket")})
         return
     org = _org(context)
     if params.get("to_user"):
         quien = db.query(User).filter(User.email == str(params["to_user"]).strip().lower(),
                                       User.is_active.is_(True), User.organization_id == org).first()
         if not quien:
-            results.append({"action": atype, "ok": False, "error": f"Usuario no encontrado: {params['to_user']}"})
+            results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.usuario_no_encontrado")})
             return
     else:
         quien = _menos_cargado(db, params["to_role"], org, de_tickets=bool(ticket))
         if not quien:
-            results.append({"action": atype, "ok": False, "error": f"Nadie activo con rol {params['to_role']}"})
+            results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_rol", rol=params['to_role'])})
             return
     if ticket:
         ticket.assigned_to_user_id = quien.id
@@ -430,18 +431,18 @@ def _valor_de_campo(tipo: str, columna, valor: str):
 def _accion_update_field(db: Session, atype, action: dict, params: dict, context: dict, results: list) -> None:
     campo = params["field"]
     if campo not in CAMPOS_ACTUALIZABLES:
-        results.append({"action": atype, "ok": False, "error": f"Campo no permitido: {campo}"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.campo", campo=campo)})
         return
     entidad, tipo = CAMPOS_ACTUALIZABLES[campo]
     obj = _ticket_del_evento(db, context) if entidad == "ticket" else _tarea_del_evento(db, context, params)
     if not obj:
-        results.append({"action": atype, "ok": False, "error": f"El evento no trae {entidad}"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_entidad", entidad=_t(db, context, f"auto.entidad.{entidad}"))})
         return
     atributo = campo.split(".", 1)[1]
     try:
         valor = _valor_de_campo(tipo, type(obj).__table__.c[atributo], params["value"])
     except (ValueError, TypeError) as e:
-        results.append({"action": atype, "ok": False, "error": f"Valor no válido para {campo}: {e}"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.valor", campo=campo, error=e)})
         return
     setattr(obj, atributo, valor)
     results.append({"action": atype, "ok": True, "field": campo, "value": str(_v(valor))})
@@ -460,7 +461,7 @@ def _accion_create_approval(db: Session, atype, action: dict, params: dict, cont
     from app.services.approval_engine.requests import create_approval_request
     clave, tipo = next(((k, t) for k, t in _ENTIDAD_DEL_EVENTO if context.get(k)), (None, None))
     if not clave:
-        results.append({"action": atype, "ok": False, "error": "El evento no trae nada que aprobar"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.nada_que_aprobar")})
         return
     tipo = (params.get("entity_type") or "").strip() or tipo
     entidad = str(context[clave])
@@ -472,7 +473,7 @@ def _accion_create_approval(db: Session, atype, action: dict, params: dict, cont
     solicitante = db.query(User).filter(User.id == solicitante_id, User.organization_id == _org(context)).first() \
         if solicitante_id else None
     if not solicitante:
-        results.append({"action": atype, "ok": False, "error": "Sin solicitante: ni usuario del evento ni autor de la regla"})
+        results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_solicitante")})
         return
     resumen = (params.get("summary") or context.get("title") or context.get("code")
                or f"{tipo} {entidad}")
@@ -521,7 +522,7 @@ def execute_actions(actions: list, context: dict, db: Session) -> list:
             ejecutar = _ACCIONES.get(atype)
             if ejecutar is None:
                 logger.warning("Tipo de acción de automatización desconocido: %s", atype)
-                results.append({"action": atype, "ok": False, "error": "tipo desconocido"})
+                results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.tipo_desconocido")})
                 continue
             ejecutar(db, atype, action, params, context, results)
         except Exception as e:

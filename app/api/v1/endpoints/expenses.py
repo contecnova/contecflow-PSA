@@ -355,6 +355,18 @@ def attachment_url(attachment_id: str, db: Session = Depends(get_db), current_us
     return APIResponse.ok(data={"url": gav.url_de_adjunto(db, current_user, attachment_id)})
 
 
+@router.get("/attachments/{attachment_id}/file", summary="Descargar el justificante (con marca de agua si su clasificación la pide)")
+def attachment_file(attachment_id: str, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
+    # D-27 (01-12-2026, docs/DOCUMENTOS.md §28): el justificante es un documento del gestor del módulo `gastos`;
+    # mismo permiso que la URL firmada (solo de un gasto propio o como gestor).
+    from urllib.parse import quote
+    contenido, nombre, mime = gav.fichero_de_adjunto(db, current_user, attachment_id)
+    return Response(content=contenido, media_type=mime or "application/octet-stream",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(nombre or 'justificante')}",
+                             "X-Content-Type-Options": "nosniff"})
+
+
 @router.delete("/attachments/{attachment_id}", summary="Quitar un justificante")
 def delete_attachment(attachment_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
     # Externos como internos (16-11-2026): solo sobre el gasto propio en borrador.

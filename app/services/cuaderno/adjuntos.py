@@ -13,6 +13,11 @@
   transcripción de la empresa (`reuniones.transcripcion.transcribir`: los
   proveedores permitidos, el tope de gasto y el contrato del STT externo). El
   audio no se guarda salvo que se pida (`keep_audio`).
+
+D-27 (01-12-2026, migración 257): cada adjunto es un documento del gestor propiedad
+del módulo `cuaderno` (`app/services/documentos/adjuntos.py`), enlazado con su página
+y con su dueña (enlace `user`, rol `dueno`); su clase y los trazos o la transcripción
+son metadatos. Solo se ve por el cuaderno, con su permiso de página (privado).
 """
 from __future__ import annotations
 import logging
@@ -29,6 +34,46 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso
 from app.services.cuaderno.acceso import EDITAR, LEER
+from app.services.documentos import adjuntos as _adjuntos
+from app.services.documentos.adjuntos import Campo, Vista
+
+MODULO = "cuaderno"
+
+
+class AdjuntoDelCuaderno(Vista):
+    """Un adjunto, imagen, dibujo o audio de una página (documento del módulo `cuaderno`, D-27)."""
+    MODULO = MODULO
+    page_id = Campo("enlace", "notebook_page")
+    owner_id = Campo("enlace", "user:dueno")
+    kind = Campo("meta", "clase", defecto="file")
+    file_key = Campo("version", "file_key")
+    file_name = Campo("version", "file_name")
+    mime_type = Campo("version", "file_mime_type")
+    size_bytes = Campo("version", "file_size", defecto=0)
+    meta = Campo("meta", "meta")
+    created_by = Campo("doc", "created_by")
+
+
+def adjunto(db: Session, adjunto_id: str) -> Optional[AdjuntoDelCuaderno]:
+    return AdjuntoDelCuaderno.o_nada(_adjuntos.uno(db, MODULO, adjunto_id))
+
+
+def de_la_pagina(db: Session, page_id: str) -> list:
+    """Los adjuntos de la página, del más antiguo al más nuevo."""
+    from app.models.documents import Document
+    return AdjuntoDelCuaderno.de(_adjuntos.consulta(db, MODULO, entidad="notebook_page", entidad_id=page_id)
+                                 .order_by(Document.created_at, Document.id).all())
+
+
+def _crear(db: Session, p, usuario, *, kind: str, clave: str, nombre: str, mime: str, tam: int,
+           datos: bytes, meta: Optional[str] = None) -> AdjuntoDelCuaderno:
+    import hashlib
+    doc = _adjuntos.crear(
+        db, MODULO, org=p.organization_id, titulo=nombre, creado_por=usuario.id,
+        enlaces=[("notebook_page", p.id), ("user", p.owner_id, "dueno")], metadatos={"clase": kind, "meta": meta},
+        fichero={"clave": clave, "nombre": nombre, "tamano": tam, "mime": mime,
+                 "huella": hashlib.sha256(datos).hexdigest(), "almacen": _adjuntos.ALMACEN_DOCUMENTOS})
+    return AdjuntoDelCuaderno(doc)
 
 #: Imágenes que se pintan en la página (el resto se descarga).
 IMAGENES_EN_LINEA = {"image/png", "image/jpeg", "image/gif", "image/webp"}
@@ -55,17 +100,13 @@ def _guardar_fichero(contenido: bytes, nombre: str, carpeta: str, mime: str) -> 
 
 def subir(db: Session, usuario, page_id: str, fichero: FicheroSubido) -> dict:
     from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename
-    from app.models.cuaderno import NotebookAttachment
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     datos = read_and_validate_upload_sync(fichero, UploadProfile.ATTACHMENT)
     nombre = safe_filename(fichero.filename, fallback="adjunto")
     mime = (fichero.content_type or "application/octet-stream").split(";")[0].strip().lower()
     clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime)
-    a = NotebookAttachment(organization_id=p.organization_id, page_id=p.id, owner_id=p.owner_id,
-                           kind="image" if mime in IMAGENES_EN_LINEA else "file", file_key=clave, file_name=nombre,
-                           mime_type=mime, size_bytes=tam, created_by=usuario.id)
-    db.add(a)
-    db.flush()
+    a = _crear(db, p, usuario, kind="image" if mime in IMAGENES_EN_LINEA else "file", clave=clave, nombre=nombre,
+               mime=mime, tam=tam, datos=datos)
     audit_log(db, usuario, "CREATE", "notebook_attachment", a.id, nombre,
               metadata={"page_id": p.id, "size": tam, "mime": mime})
     return _a_dict(a)
@@ -119,28 +160,25 @@ def svg_de(dibujo: dict) -> str:
 
 def dibujo(db: Session, usuario, page_id: str, datos: dict, adjunto_id: Optional[str] = None) -> dict:
     """Crea o reemplaza un dibujo de la página."""
-    from app.models.cuaderno import NotebookAttachment
-    from app.services.s3_service import file_storage
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     limpio = _validar_trazos(datos)
     svg = svg_de(limpio).encode("utf-8")
     clave, tam = _guardar_fichero(svg, "dibujo.svg", f"notebook-{p.id}", "image/svg+xml")
     if adjunto_id:
-        a = db.get(NotebookAttachment, adjunto_id)
+        a = adjunto(db, adjunto_id)
         if a is None or a.page_id != p.id or a.kind != "drawing":
             raise error(404, "no_encontrado", que="dibujo")
         anterior = a.file_key
+        # El dibujo se reemplaza en su versión (como antes en su fila): el SVG anterior se quita del almacén.
         a.file_key, a.size_bytes, a.meta = clave, tam, json.dumps(limpio)
         try:
-            file_storage.delete_file(anterior)
+            _adjuntos.borrar_fichero(_adjuntos.ALMACEN_DOCUMENTOS, anterior)
         except Exception:  # noqa: BLE001
             logging.getLogger(__name__).debug("dibujo: excepcion ignorada", exc_info=True)
         accion = "UPDATE"
     else:
-        a = NotebookAttachment(organization_id=p.organization_id, page_id=p.id, owner_id=p.owner_id, kind="drawing",
-                               file_key=clave, file_name="dibujo.svg", mime_type="image/svg+xml", size_bytes=tam,
-                               meta=json.dumps(limpio), created_by=usuario.id)
-        db.add(a)
+        a = _crear(db, p, usuario, kind="drawing", clave=clave, nombre="dibujo.svg", mime="image/svg+xml", tam=tam,
+                   datos=svg, meta=json.dumps(limpio))
         accion = "CREATE"
     db.flush()
     audit_log(db, usuario, accion, "notebook_drawing", a.id, "dibujo", metadata={"page_id": p.id})
@@ -148,8 +186,7 @@ def dibujo(db: Session, usuario, page_id: str, datos: dict, adjunto_id: Optional
 
 
 def trazos(db: Session, usuario, adjunto_id: str) -> dict:
-    from app.models.cuaderno import NotebookAttachment
-    a = db.get(NotebookAttachment, adjunto_id)
+    a = adjunto(db, adjunto_id)
     if a is None or a.kind != "drawing":
         raise error(404, "no_encontrado", que="dibujo")
     acceso.pagina(db, usuario, a.page_id, LEER)
@@ -157,29 +194,28 @@ def trazos(db: Session, usuario, adjunto_id: str) -> dict:
 
 
 def leer(db: Session, usuario, adjunto_id: str) -> tuple[bytes, str, str, bool]:
-    """(bytes, mime, nombre, en_linea). 404 si no se puede leer la página."""
-    from app.models.cuaderno import NotebookAttachment
-    from app.services.s3_service import file_storage
-    a = db.get(NotebookAttachment, adjunto_id)
+    """(bytes, mime, nombre, en_linea). 404 si no se puede leer la página. Con la marca de agua del gestor si
+    la clasificación del adjunto la pide (docs/DOCUMENTOS.md §26; D-27)."""
+    a = adjunto(db, adjunto_id)
     if a is None:
         raise error(404, "no_encontrado", que="adjunto")
     acceso.pagina(db, usuario, a.page_id, LEER)
     try:
-        datos = file_storage.get_file_bytes(a.file_key)
+        datos = _adjuntos.leer(a.version)
     except (FileNotFoundError, PermissionError):
         raise error(404, "no_encontrado", que="adjunto")
-    en_linea = a.mime_type in IMAGENES_EN_LINEA or a.kind == "drawing"
-    return datos, a.mime_type or "application/octet-stream", a.file_name, en_linea
+    datos, nombre, mime = _adjuntos.entregar(db, usuario, a.doc, datos)
+    en_linea = mime in IMAGENES_EN_LINEA or (a.kind == "drawing" and mime == "image/svg+xml")
+    return datos, mime or "application/octet-stream", nombre, en_linea
 
 
 def borrar(db: Session, usuario, adjunto_id: str) -> None:
-    from app.models.cuaderno import NotebookAttachment
-    a = db.get(NotebookAttachment, adjunto_id)
+    a = adjunto(db, adjunto_id)
     if a is None:
         raise error(404, "no_encontrado", que="adjunto")
     acceso.pagina(db, usuario, a.page_id, EDITAR)
     audit_log(db, usuario, "DELETE", "notebook_attachment", a.id, a.file_name, metadata={"page_id": a.page_id})
-    db.delete(a)
+    _adjuntos.borrar(db, a.doc)     # el fichero, al confirmar (app/db/adjuntos_de_modulo.py)
 
 
 def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idioma: Optional[str] = None,
@@ -187,7 +223,6 @@ def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idio
     """Transcribe una nota de voz con la transcripción de la empresa."""
     from app.core.config import settings
     from app.core.uploads import read_upload_within_limit_sync, safe_filename, validate_audio_upload
-    from app.models.cuaderno import NotebookAttachment
     from app.services.cuaderno import config
     from app.services.reuniones.transcripcion import transcribir as stt
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
@@ -208,11 +243,8 @@ def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idio
               "language": getattr(resultado, "language", None), "attachment": None}
     if guardar_audio:
         clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime)
-        a = NotebookAttachment(organization_id=p.organization_id, page_id=p.id, owner_id=p.owner_id, kind="audio",
-                               file_key=clave, file_name=nombre, mime_type=mime, size_bytes=tam,
-                               meta=json.dumps({"transcript": texto[:20000]}), created_by=usuario.id)
-        db.add(a)
-        db.flush()
+        a = _crear(db, p, usuario, kind="audio", clave=clave, nombre=nombre, mime=mime, tam=tam, datos=datos,
+                   meta=json.dumps({"transcript": texto[:20000]}))
         salida["attachment"] = _a_dict(a)
     audit_log(db, usuario, "TRANSCRIBE", "notebook_page", p.id, p.title or "—",
               metadata={"provider": salida["provider"], "kept_audio": bool(guardar_audio), "chars": len(texto)})
@@ -221,8 +253,7 @@ def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idio
 
 def pagina_del_dibujo(db: Session, adjunto_id: str) -> str:
     """La página de un dibujo (el acceso lo comprueba `dibujo` con esa página)."""
-    from app.models.cuaderno import NotebookAttachment
-    a = db.get(NotebookAttachment, adjunto_id)
+    a = adjunto(db, adjunto_id)
     if a is None:
         raise error(404, "no_encontrado", que="dibujo")
     return a.page_id

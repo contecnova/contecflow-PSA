@@ -169,3 +169,35 @@ marcha*. Textos en `pir.*` (es/en/zh) y `nav.pir`, `inbox.tab_pir`, `lec.origen_
 `tests/test_pir.py`: programación automática (cambio, proyecto, API), obligatoriedad por defecto y por plantilla,
 flujo y segregación, auditoría, efecto en el catálogo estándar y su vuelta atrás, acciones → tareas, lecciones,
 beneficios, aislamiento, CAB, vencidas, bloqueo legal, capacidades y la migración.
+
+## 10. Cuestionario en el motor de formularios común (Auditorías F7, 30-11-2026)
+
+Los **criterios y preguntas** de las plantillas y de cada PIR viven en el motor de formularios común
+([AUDITORIAS.md](AUDITORIAS.md) §16): cada plantilla de PIR es una plantilla del motor con el **mismo id** (`uso =
+pir`, una versión congelada por cada cambio); las de fábrica, en `pir_fabrica_<ámbito>` de la empresa; cada PIR
+apunta a la versión con su cuestionario (propia si se le añadieron criterios, sin cambiar la vigente) y sus
+respuestas son el envío `frm_envios` con el **mismo id que la PIR**. Las rutas y la forma de siempre no cambian
+(`criterios`/`preguntas` en la ficha y en las plantillas; `PATCH` los sigue aceptando) y la ficha trae además
+`formulario` (definición, respuestas y resultado) y acepta `respuestas` (forma del motor), que es lo que manda la
+pantalla con el ejecutor común. «Faltan criterios» al enviar lo dice la evaluación común. Borrar una PIR borra su
+envío; borrar una plantilla la retira del motor (sus versiones siguen: hay PIR que apuntan a ellas). Migración
+`242_formularios_comunes_datos`: copia con los mismos ids, comprobación fila a fila y retirada de las columnas
+`criterios`/`preguntas` de `pir_revisiones` y `pir_plantillas` solo si cuadra.
+
+### 10.1 Cierre de F7 (01-12-2026): la plantilla con el constructor común
+
+- **Editor**: Configuración › PIR › Plantillas edita criterios y preguntas con el constructor común (`EditorDeLista` +
+  `EditorDePregunta`): texto y ayuda **por idioma** (es/en/zh), orden y obligatoriedad. Las opciones de un criterio
+  (sí / parcial / no, con sus puntos) son las del módulo y no se editan. Un criterio puede marcarse como no obligatorio
+  (antes todos lo eran). «Cargar las de fábrica» trae ITIL 4 / PMBOK en los tres idiomas. **Traducir** propone las
+  traducciones (catálogo local y, si se marca, el servicio de traducción de la empresa); no guarda hasta que se pulsa
+  Guardar.
+- **API**: `GET /pir/plantillas` trae `formulario` (versión vigente y definición); `POST`/`PUT /pir/plantillas`
+  aceptan `formulario` (gana a `criterios`/`preguntas`, que siguen valiendo); `POST /pir/plantillas/traducir`
+  (`pir.administrar`, solo propone); `GET /pir/plantillas/fabrica` trae también `formulario`.
+- **Congelado según el estado**: cada guardado con otro cuestionario publica una versión nueva y vigente; las PIR ya
+  programadas, en cualquier estado, siguen con la suya; una PIR solo cambia su propio cuestionario mientras está
+  abierta (`programado`/`en_curso`), y lo que no cambia conserva sus traducciones. La PIR nueva apunta a la versión
+  vigente de su plantilla tal cual (con sus traducciones).
+- **GRC**: auditoría de la plantilla como siempre (con el número de versión, no la definición entera); la traducción
+  propuesta queda como `TRANSLATE` con la huella del contenido. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.8.2.

@@ -14,6 +14,12 @@ Los secretos se guardan cifrados y se descifran al usarlos (antes se pasaban
 cifrados a la API del proveedor). Nunca vuelven a la pantalla: ésta sólo sabe
 si están puestos.
 
+D-16 resto completo (01-12-2026, migración 258): los secretos ya no van dentro del
+JSON de `bi.phase2.connector_configs`; son credenciales del almacén común
+(`integration_credentials`, proveedor `ajuste.bi_etl`, `conexion_id` = id de la fila
+del ajuste, clave `<conector>.<campo>`), con su rotación de clave y la auditoría de
+cada cambio. El JSON se queda con lo no secreto.
+
 Auditoria 2026-08 (hallazgo 22). Estas dos funciones vivian en
 `endpoints/bi_etl.py`, que era el ultimo fichero de la capa API con acceso
 directo a base de datos.
@@ -92,7 +98,28 @@ def _secretos(tipo: str) -> set[str]:
     return {c["clave"] for c in etl.ficha(tipo)["campos"] if c["secreto"]}
 
 
-def _fila(cid: str, tipo: str, estado: dict, cfg: dict) -> dict:
+def _fila_de_config(db: Session, org: Optional[str], *, crear: bool = False):
+    from app.services.integration_credentials_service import fila_de_ajuste
+    return fila_de_ajuste(db, CLAVE_CONFIG, org, crear=crear,
+                          descripcion="Conectores ETL de BI — configuración (secretos en el almacén común)")
+
+
+def _secretos_puestos(db: Session, org: Optional[str]) -> set[str]:
+    """`<conector>.<campo>` de cada secreto guardado en el almacén común."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.settings import IntegrationCredential
+    from app.services.integration_credentials_service import AJUSTE_BI_ETL
+    fila = _fila_de_config(db, org)
+    if fila is None:
+        return set()
+    with sin_filtro_de_tenant(db):
+        claves = (db.query(IntegrationCredential.key)
+                  .filter(IntegrationCredential.provider == AJUSTE_BI_ETL, IntegrationCredential.conexion_id == fila.id,
+                          IntegrationCredential.value_encrypted.isnot(None)).all())
+    return {k for (k,) in claves}
+
+
+def _fila(cid: str, tipo: str, estado: dict, cfg: dict, puestos: set[str]) -> dict:
     secretos = _secretos(tipo)
     campos = {c["clave"] for c in etl.ficha(tipo)["campos"]}
     return {
@@ -107,43 +134,55 @@ def _fila(cid: str, tipo: str, estado: dict, cfg: dict) -> dict:
         "last_error": estado.get("last_error"),
         "entity": cfg.get("entity") or etl.ficha(tipo)["entidades"][0],
         "config": {k: v for k, v in cfg.items() if k in campos and k not in secretos},
-        "secretos_puestos": sorted(k for k in secretos if cfg.get(k)),
+        "secretos_puestos": sorted(k for k in secretos if f"{cid}.{k}" in puestos),
         **etl.ficha(tipo),
     }
 
 
 def listar(db: Session, org: Optional[str]) -> list[dict]:
-    estado, configs = _estado(db, org), _configs(db, org)
+    estado, configs, puestos = _estado(db, org), _configs(db, org), _secretos_puestos(db, org)
     ids = list(etl.SUPPORTED_CONNECTORS) + sorted(k for k in configs if k.startswith(PREFIJO_FUENTE))
-    return [_fila(cid, _tipo(cid, configs.get(cid, {})), estado.get(cid, {}), configs.get(cid, {})) for cid in ids]
+    return [_fila(cid, _tipo(cid, configs.get(cid, {})), estado.get(cid, {}), configs.get(cid, {}), puestos)
+            for cid in ids]
 
 
 def uno(db: Session, org: Optional[str], cid: str) -> dict:
     configs = _configs(db, org)
     if cid.startswith(PREFIJO_FUENTE) and cid not in configs:
         raise NoEncontrado(cid)
-    return _fila(cid, _tipo(cid, configs.get(cid, {})), _estado(db, org).get(cid, {}), configs.get(cid, {}))
+    return _fila(cid, _tipo(cid, configs.get(cid, {})), _estado(db, org).get(cid, {}), configs.get(cid, {}),
+                 _secretos_puestos(db, org))
 
 
-def _cifrar(valor: str) -> str:
-    from app.core.encryption import encrypt_value
-    return encrypt_value(valor)  # si no se puede cifrar, falla: un secreto no se guarda en claro
+def _guardar_secreto(db: Session, org: Optional[str], cid: str, campo: str, valor: Optional[str],
+                     actor_id: Optional[str]) -> None:
+    """Un secreto del conector, en el almacén común (cifrado, con auditoría). No confirma."""
+    from app.services.integration_credentials_service import AJUSTE_BI_ETL, guardar_secreto_de_conexion
+    fila = _fila_de_config(db, org, crear=True)
+    guardar_secreto_de_conexion(db, proveedor=AJUSTE_BI_ETL, conexion_id=fila.id, clave=f"{cid}.{campo}",
+                                valor=valor, organization_id=org, actor_id=actor_id)
 
 
-def _descifrar(cfg: dict, tipo: str) -> dict:
-    from app.core.encryption import decrypt_value
+def _descifrar(db: Session, org: Optional[str], cid: str, cfg: dict, tipo: str) -> dict:
+    """La configuración del conector con sus secretos en claro (del almacén común)."""
+    from app.services.integration_credentials_service import (AJUSTE_BI_ETL, secreto_de_conexion,
+                                                              tiene_secreto_de_conexion)
     claro = dict(cfg)
+    fila = _fila_de_config(db, org)
     for k in _secretos(tipo):
-        if claro.get(k):
-            valor = decrypt_value(claro[k])
-            if valor is None:
-                raise ErrorConCodigo("credencial_no_descifrable", detail=f"No se pudo descifrar «{k}»: vuelve a introducirlo", campo=k)
-            claro[k] = valor
+        claro.pop(k, None)
+        if fila is None or not tiene_secreto_de_conexion(db, AJUSTE_BI_ETL, fila.id, f"{cid}.{k}"):
+            continue
+        valor = secreto_de_conexion(db, AJUSTE_BI_ETL, fila.id, f"{cid}.{k}")
+        if valor is None:
+            raise ErrorConCodigo("credencial_no_descifrable", detail=f"No se pudo descifrar «{k}»: vuelve a introducirlo", campo=k)
+        claro[k] = valor
     return claro
 
 
 def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[bool] = None,
-               entity: Optional[str] = None, config: Optional[dict] = None) -> dict:
+               entity: Optional[str] = None, config: Optional[dict] = None,
+               actor_id: Optional[str] = None) -> dict:
     configs = _configs(db, org)
     if cid.startswith(PREFIJO_FUENTE) and cid not in configs:
         raise NoEncontrado(cid)
@@ -158,8 +197,9 @@ def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[b
         for k, v in config.items():
             v = "" if v is None else str(v).strip()
             if k in _secretos(tipo):
+                cfg.pop(k, None)            # nunca dentro del JSON (D-16)
                 if v:                       # vacío = dejar el que hay
-                    cfg[k] = _cifrar(v)
+                    _guardar_secreto(db, org, cid, k, v, actor_id)
             else:
                 cfg[k] = v
     if entity is not None:
@@ -167,7 +207,7 @@ def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[b
             raise ErrorConCodigo("entidad_desconocida", detail=f"Entidad «{entity}» no soportada: {', '.join(ficha['entidades'])}", entidad=entity)
         cfg["entity"] = entity
     configs[cid] = cfg
-    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos cifrados)")
+    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos en el almacén común)")
     if enabled and etl.ficha(tipo)["falta"]:
         raise ErrorConCodigo("dependencia_no_instalada", detail=f"No está instalado: {etl.ficha(tipo)['falta']}", paquete=etl.ficha(tipo)['falta'])
     if enabled is not None:
@@ -181,7 +221,8 @@ def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[b
     return uno(db, org, cid)
 
 
-def crear_fuente(db: Session, org: Optional[str], nombre: str, config: dict) -> dict:
+def crear_fuente(db: Session, org: Optional[str], nombre: str, config: dict, *,
+                 actor_id: Optional[str] = None) -> dict:
     nombre = (nombre or "").strip()
     slug = re.sub(r"[^a-z0-9]+", "-", nombre.lower()).strip("-")
     if not slug:
@@ -193,16 +234,19 @@ def crear_fuente(db: Session, org: Optional[str], nombre: str, config: dict) -> 
     if not (config or {}).get("endpoint_url"):
         raise ErrorConCodigo("campo_obligatorio", detail="Falta endpoint_url", campo="endpoint_url")
     configs[cid] = {"nombre": nombre}
-    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos cifrados)")
-    return configurar(db, org, cid, config=config)
+    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos en el almacén común)")
+    return configurar(db, org, cid, config=config, actor_id=actor_id)
 
 
-def borrar_fuente(db: Session, org: Optional[str], cid: str) -> None:
+def borrar_fuente(db: Session, org: Optional[str], cid: str, *, actor_id: Optional[str] = None) -> None:
     configs = _configs(db, org)
     if not cid.startswith(PREFIJO_FUENTE) or cid not in configs:
         raise NoEncontrado(cid)
     del configs[cid]
-    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos cifrados)")
+    # D-16: los secretos de la fuente borrada salen del almacén común (con su auditoría).
+    for campo in _secretos(etl.TIPO_GENERICO):
+        _guardar_secreto(db, org, cid, campo, None, actor_id)
+    _guardar(db, CLAVE_CONFIG, org, configs, "Conectores ETL de BI — configuración (secretos en el almacén común)")
     estado = _estado(db, org)
     if estado.pop(cid, None) is not None:
         _guardar(db, CLAVE_ESTADO, org, estado, "Conectores ETL de BI — estado")
@@ -230,7 +274,7 @@ def probar(db: Session, org: Optional[str], cid: str) -> dict:
     conector, cfg, tipo = _preparar(db, org, cid)
     try:
         with etl.ajustes(**_ajustes(db, org)):
-            n = conector.probar(_descifrar(cfg, tipo))
+            n = conector.probar(_descifrar(db, org, cid, cfg, tipo))
         return {"ok": True, "records": n}
     except Exception as exc:  # el motivo es lo que el administrador necesita ver
         logger.debug("probar: excepcion ignorada", exc_info=True)
@@ -246,7 +290,7 @@ def sincronizar(db: Session, org: Optional[str], cid: str) -> dict:
     if not estado.get(cid, {}).get("enabled"):
         raise ErrorConCodigo("conector_desactivado")
     try:
-        claro = _descifrar(cfg, tipo)
+        claro = _descifrar(db, org, cid, cfg, tipo)
     except ValueError as exc:
         claro, fallo = None, str(exc)
     with etl.ajustes(**_ajustes(db, org)):

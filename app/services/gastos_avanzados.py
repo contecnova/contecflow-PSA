@@ -2,6 +2,10 @@
 
 - **Justificantes y documentos**: varios por gasto, en el almacén de ficheros
   (local o S3, `file_storage`); se descargan con una URL firmada de corta vida.
+  D-27 (01-12-2026, migración 257): cada justificante es un documento del gestor
+  propiedad del módulo `gastos` (`app/services/documentos/adjuntos.py`), enlazado
+  con su gasto; su tipo de documento es un metadato. Si su clasificación pide
+  marca de agua, se descarga por la API (`/expenses/attachments/{id}/file`).
 - **Reparto**: un gasto se puede repartir entre proyectos por porcentaje
   (suman 100). Con reparto, lo que cuenta para cada proyecto es su parte; sin
   él, el gasto entero va a su `project_id`.
@@ -19,7 +23,6 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-import logging
 from typing import Optional
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -27,7 +30,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.expenses import Expense, ExpenseAllocation, ExpenseAttachment, ExpenseStatus
+from app.models.expenses import Expense, ExpenseAllocation, ExpenseStatus
+from app.services.documentos import adjuntos as _adjuntos
+from app.services.documentos.adjuntos import Campo, Vista
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
@@ -42,8 +47,11 @@ def etiqueta_de_categoria(categoria, idioma=None) -> str:
     return texto(f"gasto.categoria.{categoria}", idioma) if categoria in _CATEGORIAS_DE_SERIE else (categoria or "")
 
 
-#: Por compatibilidad: etiquetas en el idioma de respaldo (castellano).
-CATEGORY_LABELS = {c: etiqueta_de_categoria(c) for c in _CATEGORIAS_DE_SERIE}
+#: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta la categoría en el
+#: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
+from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+
+CATEGORY_LABELS = Rotulos("gasto.categoria", tuple(_CATEGORIAS_DE_SERIE))
 
 
 def _aj(db: Session, clave: str, org, tipo: str = "float"):
@@ -104,6 +112,33 @@ def aplicar_kilometraje(db: Session, expense: Expense) -> None:
 #: conservación); para corregirlo se rechaza o se anula el gasto. Además, el
 #: bloqueo legal general (`app/db/bloqueo_legal.py`, tipo `expense_attachments`)
 #: impide borrarlo mientras haya un bloqueo activo.
+MODULO = "gastos"
+
+
+class Justificante(Vista):
+    """Un justificante del gasto: documento del gestor del módulo `gastos` (D-27)."""
+    MODULO = MODULO
+    expense_id = Campo("enlace", "expense")
+    filename = Campo("doc", "title")
+    content_type = Campo("version", "file_mime_type")
+    size_bytes = Campo("version", "file_size")
+    storage_key = Campo("version", "file_key")
+    document_type = Campo("meta", "tipo_de_documento")
+    uploaded_by = Campo("doc", "created_by")
+
+
+def justificantes(db: Session, expense_id: str) -> list:
+    """Los justificantes del gasto, del más antiguo al más nuevo."""
+    from app.models.documents import Document
+    return Justificante.de(_adjuntos.consulta(db, MODULO, entidad="expense", entidad_id=expense_id)
+                           .order_by(Document.created_at, Document.id).all())
+
+
+def _justificante(db: Session, attachment_id: str) -> Justificante:
+    doc = _adjuntos.uno(db, MODULO, attachment_id)
+    if doc is None:
+        raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
+    return Justificante(doc)
 ESTADOS_CON_JUSTIFICANTE_FIRME = (ExpenseStatus.approved, ExpenseStatus.reimbursed)
 
 
@@ -111,7 +146,7 @@ def _justificantes_editables(e: Expense) -> None:
     if e.status in ESTADOS_CON_JUSTIFICANTE_FIRME:
         raise error(409, "justificante_de_gasto_aprobado")
 
-def _adjunto_dict(a: ExpenseAttachment) -> dict:
+def _adjunto_dict(a: Justificante) -> dict:
     return {"id": a.id, "filename": a.filename, "content_type": a.content_type, "size_bytes": a.size_bytes,
             "document_type": a.document_type, "created_at": a.created_at.isoformat() if a.created_at else None}
 
@@ -128,8 +163,7 @@ def _tipo_de_documento(db: Session, org, tipo: Optional[str]) -> Optional[str]:
 
 def adjuntos(db: Session, usuario, expense_id: str) -> list[dict]:
     _gasto(db, usuario, expense_id)
-    return [_adjunto_dict(a) for a in db.query(ExpenseAttachment).filter(ExpenseAttachment.expense_id == expense_id)
-            .order_by(ExpenseAttachment.created_at).all()]
+    return [_adjunto_dict(a) for a in justificantes(db, expense_id)]
 
 
 def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombre: str, tipo: Optional[str],
@@ -148,10 +182,12 @@ def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombr
     from app.core.uploads import safe_filename
     clave, tamano = file_storage.upload_file(contenido, safe_filename(nombre), f"expense-{e.id}", 1,
                                              tipo or "application/octet-stream", organization_id=e.organization_id)
-    a = ExpenseAttachment(organization_id=e.organization_id, expense_id=e.id, filename=nombre[:255],
-                          content_type=tipo, size_bytes=tamano, storage_key=clave, uploaded_by=usuario.id,
-                          document_type=tipo_de_documento)
-    db.add(a)
+    import hashlib
+    a = Justificante(_adjuntos.crear(
+        db, MODULO, org=e.organization_id, titulo=nombre[:255], creado_por=usuario.id,
+        enlaces=[("expense", e.id)], metadatos={"tipo_de_documento": tipo_de_documento},
+        fichero={"clave": clave, "nombre": nombre[:255], "tamano": tamano, "mime": tipo,
+                 "huella": hashlib.sha256(contenido).hexdigest(), "almacen": _adjuntos.ALMACEN_DOCUMENTOS}))
     if not e.receipt_name:      # el primero hace de justificante principal en las listas
         e.receipt_name = nombre[:255]
     audit_log(db, usuario, "CREATE", "expense_attachments", e.id, e.code,
@@ -163,9 +199,7 @@ def subir_adjunto(db: Session, usuario, expense_id: str, contenido: bytes, nombr
 def tipar_adjunto(db: Session, usuario, attachment_id: str, tipo_de_documento: Optional[str]) -> dict:
     """Cambia el tipo de documento de un justificante (mientras el gasto se puede editar)."""
     from app.services.audit import audit_log
-    a = db.query(ExpenseAttachment).filter(ExpenseAttachment.id == attachment_id).first()
-    if a is None:
-        raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
+    a = _justificante(db, attachment_id)
     e = _gasto(db, usuario, a.expense_id, editar=True)
     _justificantes_editables(e)
     antes = a.document_type
@@ -176,34 +210,51 @@ def tipar_adjunto(db: Session, usuario, attachment_id: str, tipo_de_documento: O
     return _adjunto_dict(a)
 
 
+#: Descarga por la API (con la marca de agua del gestor) cuando la clasificación del justificante la pide.
+RUTA_DE_DESCARGA = "/api/v1/expenses/attachments/{id}/file"
+
+
 def url_de_adjunto(db: Session, usuario, attachment_id: str) -> str:
+    """URL firmada y de corta vida; si su clasificación pide marca de agua (docs/DOCUMENTOS.md §26), la de la
+    API, que la pone al entregarlo (una URL firmada del almacén saldría sin ella)."""
     from app.services.s3_service import file_storage
-    a = db.query(ExpenseAttachment).filter(ExpenseAttachment.id == attachment_id).first()
-    if a is None:
-        raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
+    a = _justificante(db, attachment_id)
     _gasto(db, usuario, a.expense_id)
+    if _adjuntos.necesita_marca(db, a.doc):
+        return RUTA_DE_DESCARGA.format(id=a.id)
     return file_storage.generate_presigned_url(a.storage_key)
+
+
+def fichero_de_adjunto(db: Session, usuario, attachment_id: str) -> tuple[bytes, str, str]:
+    """`(contenido, nombre, mime)` del justificante, con la marca de agua si su clasificación la pide."""
+    from app.services.audit import audit_log
+    a = _justificante(db, attachment_id)
+    e = _gasto(db, usuario, a.expense_id)
+    try:
+        datos = _adjuntos.leer(a.version)
+    except (FileNotFoundError, PermissionError):
+        raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
+    contenido, nombre, mime = _adjuntos.entregar(db, usuario, a.doc, datos)
+    audit_log(db, usuario, "DOWNLOAD", "expense_attachments", e.id, e.code, metadata={"fichero": a.filename})
+    db.commit()
+    return contenido, nombre, mime
 
 
 def borrar_adjunto(db: Session, usuario, attachment_id: str) -> None:
     from app.services.audit import audit_log
-    from app.services.s3_service import file_storage
-    a = db.query(ExpenseAttachment).filter(ExpenseAttachment.id == attachment_id).first()
-    if a is None:
-        raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
+    a = _justificante(db, attachment_id)
     e = _gasto(db, usuario, a.expense_id, editar=True)
     _justificantes_editables(e)
-    audit_log(db, usuario, "DELETE", "expense_attachments", e.id, e.code, old_values={"fichero": a.filename})
-    db.delete(a)
+    nombre = a.filename
+    audit_log(db, usuario, "DELETE", "expense_attachments", e.id, e.code, old_values={"fichero": nombre})
+    # D-27: el fichero se quita del almacén al confirmar (`app/db/adjuntos_de_modulo.py`); el bloqueo legal
+    # lo impide antes de borrar nada.
+    _adjuntos.borrar(db, a.doc)
     db.flush()
-    if e.receipt_name == a.filename:
-        resto = db.query(ExpenseAttachment).filter(ExpenseAttachment.expense_id == e.id).first()
-        e.receipt_name = resto.filename if resto else None
+    if e.receipt_name == nombre:
+        resto = justificantes(db, e.id)
+        e.receipt_name = resto[0].filename if resto else None
     db.commit()
-    try:
-        file_storage.delete_file(a.storage_key)
-    except Exception:   # el registro ya no está; un fichero huérfano no rompe nada
-        logging.getLogger(__name__).warning("gastos: no se pudo borrar %s", a.storage_key, exc_info=True)
 
 
 # ── Reparto entre proyectos ───────────────────────────────────────────────────

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.models.ticket_a_pr import TicketPrRepo
 from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import git_clientes, sandbox
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ def _modelo(db: Session, org: Optional[str], cfg: dict) -> tuple[Optional[bool],
     from app.services.ticket_a_pr.servicio import _proveedor_de_ia
     p = _proveedor_de_ia(db, org, cfg)
     if p is None:
-        return None, "sin proveedor de IA"
+        return None, texto("tpr.sin_ia")
     try:
         d = diagnose_provider(p)
     except Exception as exc:   # noqa: BLE001

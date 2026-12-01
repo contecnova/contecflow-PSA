@@ -340,7 +340,8 @@ def resolver_cupo(db: Session, ctx: dict, cupo: dict) -> tuple[list, dict]:
     if not llenos:
         return [], detalle
     if (cupo.get("momento") or "solicitud") == "aprobacion":
-        return [{"tipo": "warn", "mensaje": f"Cupo lleno ahora ({len(llenos)} día/turno): se decide al aprobar"}], detalle
+        from app.services.textos_de_salida import texto
+        return [{"tipo": "warn", "mensaje": texto("aus.cupo_lleno_ahora", n=len(llenos))}], detalle
     return list(cupo.get("si_lleno") or []), detalle
 
 

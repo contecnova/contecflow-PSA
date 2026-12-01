@@ -81,7 +81,22 @@ REGLAS_SOD = {
     ("corregir", "cerrar_hallazgo"): "aud_sod_corrector_no_cierra",
     ("hacer_accion", "verificar"): "aud_sod_ejecutor_no_verifica",
     ("disenar", "publicar"): "frm_sod_publicar",
+    ("proponer_programa", "aprobar_programa"): "aud_sod_proponente_no_aprueba",   # F6 (§15.4)
 }
+
+
+def regla_activa(db: Session, org: str, accion_a: str, accion_b: str) -> bool:
+    """¿La empresa tiene activa la regla SoD `auditorias.<a>` ↔ `auditorias.<b>`? (F6: las reglas que no son de
+    siempre se apagan desactivándolas en la matriz SoD, sin columnas de configuración nuevas.) Siembra si falta."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.billing_reports import SodRule
+    from app.services.grc_sod import sembrar_reglas_por_defecto
+    sembrar_reglas_por_defecto(db, org, commit=False)
+    with sin_filtro_de_tenant(db):   # la empresa se nombra explícitamente
+        regla = db.query(SodRule).filter(SodRule.organization_id == org, SodRule.module_a == RECURSO,
+                                         SodRule.action_a == accion_a, SodRule.module_b == RECURSO,
+                                         SodRule.action_b == accion_b).first()
+    return regla is not None and bool(getattr(regla, "is_active", True))
 
 
 def exigir_segregacion(db: Session, usuario, otros: Optional[object], accion_a: str, accion_b: str, entidad: str,

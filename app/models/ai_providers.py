@@ -9,6 +9,7 @@ from sqlalchemy import Column, String, Boolean, DateTime, Text, Integer, Float, 
 from sqlalchemy.sql import func
 from app.db.base import Base
 from app.models.money import Rate
+from app.models._secreto_de_conexion import SecretoDeConexion
 
 
 class AIProviderType(str, enum.Enum):
@@ -41,8 +42,10 @@ class AIProvider(Base):
     provider     = Column(Enum(AIProviderType), nullable=False)
     status       = Column(Enum(AIProviderStatus), default=AIProviderStatus.active)
 
-    # Credenciales (cifradas en producción)
-    api_key      = Column(String(500), nullable=True)
+    # Credenciales. D-16 resto completo (01-12-2026, migración 258): la clave ya no es columna; es
+    # la credencial cifrada `conexion.ia`/`api_key` del almacén común (`integration_credentials`,
+    # `conexion_id` = id). Se lee igual (cifrada); se guarda con `guardar_secreto_de_conexion`.
+    api_key      = SecretoDeConexion("conexion.ia", "api_key")
     api_base_url = Column(String(500), nullable=True)           # Para Ollama/Azure custom
     api_version  = Column(String(50),  nullable=True)           # Para Azure
 

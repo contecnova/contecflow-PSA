@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck, FileClock, History, Link2, Plus, RefreshCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import {
-  AccionesDeFila, Aviso, Button, Card, Cargando, Chip, ClientSelect, EmptyState, EnlaceBoton, IconButton, Input, ProjectSelect, Section,
+  AccionesDeFila, Aviso, Button, Card, Cargando, ClientSelect, EmptyState, EnlaceBoton, Etiqueta, IconButton, Input, ProjectSelect, Section,
   Select, StatusBadge, Tabla, Textarea,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -115,8 +115,8 @@ export function PestanaMetadatos({ doc, puedeEditar, esAdmin, onCambio }: {
           <div className="u-wrap-6">
             {doc.tags.length === 0 && <span className="doc-ayuda">{t('documentos.sin_etiquetas')}</span>}
             {doc.tags.map(tag => (
-              <Chip key={tag} etiquetaQuitar={t('documentos.quitar_etiqueta', { etiqueta: tag })}
-                onQuitar={puedeEditar ? () => etiquetas.mutate({ quitar: true, tag }) : undefined}>{tag}</Chip>
+              <Etiqueta key={tag} etiquetaQuitar={t('documentos.quitar_etiqueta', { etiqueta: tag })}
+                onQuitar={puedeEditar ? () => etiquetas.mutate({ quitar: true, tag }) : undefined}>{tag}</Etiqueta>
             ))}
           </div>
           {puedeEditar && (
@@ -299,9 +299,9 @@ export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: stri
         vacio={{ icono: <Link2 />, titulo: t('documentos.sin_enlaces') }}
         columnas={[
           { key: 'entidad', label: t('documentos.ficha'), cabeceraDeFila: true, render: (_v, e) => t(`documentos.entidad_${e.entidad}`) },
-          { key: 'entidad_id', label: t('documentos.identificador'), render: (_v, e) => {
+          { key: 'nombre', label: t('documentos.identificador'), render: (_v, e) => {
             const ruta = rutaDeFicha(e)
-            return ruta ? <EnlaceBoton to={ruta} variant="ghost">{e.nombre || e.entidad_id}</EnlaceBoton> : (e.nombre || e.entidad_id)
+            return ruta ? <EnlaceBoton to={ruta} variant="ghost">{e.nombre || t('legible.elemento_no_disponible')}</EnlaceBoton> : (e.nombre || t('legible.elemento_no_disponible'))
           } },
           ...(puedeEditar ? [{
             key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false,

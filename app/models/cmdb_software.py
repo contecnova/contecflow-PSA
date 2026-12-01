@@ -62,7 +62,8 @@ class SoftwareProduct(Base):
     #: purchased | saas | open_source | in_house
     origin = Column(String(20), nullable=False, default="open_source")
     vendor_name = Column(String(200), nullable=True)
-    alm_vendor_id = Column(String(36), ForeignKey("alm_vendors.id", ondelete="SET NULL"), nullable=True, index=True)
+    # D-19 (migración 255): el fabricante es un tercero de la ficha única (antes `alm_vendor_id` → `alm_vendors`).
+    vendor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="SET NULL"), nullable=True, index=True)
     description = Column(Text, nullable=True)
     # Identificadores normalizados
     purl_type = Column(String(30), nullable=True)
@@ -413,10 +414,9 @@ class SoftwareConfig(Base):
     osv_url = Column(String(300), nullable=True)
     nvd_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
     nvd_url = Column(String(300), nullable=True)
-    nvd_api_key = Column(Text, nullable=True)          # cifrada
+    # D-16 resto (01-12-2026, migración 253): nvd_api_key y ghsa_token, en el almacén común (`conexion.cmdb_software`).
     ghsa_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
     ghsa_url = Column(String(300), nullable=True)
-    ghsa_token = Column(Text, nullable=True)           # cifrada
     epss_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
     epss_url = Column(String(300), nullable=True)
     kev_enabled = Column(Boolean, nullable=False, default=False, server_default="0")

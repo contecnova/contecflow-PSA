@@ -174,7 +174,7 @@ cobertura:
     evidencia: [scripts/release.py]
   sbom-y-versiones-firmadas:
     estado: implementado
-    nota: SBOM CycloneDX JSON de backend y frontend por versión, manifiesto SHA-256 y etiqueta firmada.
+    nota: SBOM CycloneDX JSON de backend y frontend por versión, manifiesto SHA-256 y etiqueta firmada. Firma SSH de un firmante de versiones/firmantes_permitidos OBLIGATORIA en producción (release se niega sin ella) y opcional en desarrollo (decisión 30-11-2026).
     evidencia: [scripts/release.py, requirements-release.txt]
   integridad-artefactos-desarrollo:
     estado: implementado

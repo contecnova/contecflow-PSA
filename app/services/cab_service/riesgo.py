@@ -101,14 +101,9 @@ def _risk_resource(db: Session, project: Project, aj=None) -> float:
 
 
 def _risk_recommendation(level: str) -> str:
-    """Return human-readable recommendation for a risk level."""
-    if level == "critical":
-        return "Escalar inmediatamente a dirección. Revisar alcance y recursos."
-    if level == "high":
-        return "Revisar con el PM en la próxima reunión. Considerar ajuste de fechas."
-    if level == "medium":
-        return "Monitorizar semanalmente. Resolver CRs pendientes."
-    return "Proyecto en buen estado. Mantener ritmo actual."
+    """Recomendación para un nivel de riesgo, del catálogo en el idioma de la petición (30-11-2026)."""
+    from app.services.textos_de_salida import texto
+    return texto(f"riesgo.recomendacion.{level if level in ('critical', 'high', 'medium') else 'low'}")
 
 
 def compute_risk_score(db: Session, project: Project) -> dict:
@@ -150,11 +145,8 @@ def compute_risk_score(db: Session, project: Project) -> dict:
 
 # ─── Risk scores ──────────────────────────────────────────────────────────────
 
-_RISK_SCORE_FIELDS = [
-    "schedule_risk", "budget_risk", "scope_risk", "resource_risk",
-    "overall_score", "level", "delay_probability_pct",
-    "predicted_delay_weeks", "recommendation",
-]
+# D-32 (01-12-2026): la fila de `project_risk_scores` la escribe y la lee la fuente única
+# (`app.services.riesgo_de_proyecto.guardar` / `de_fila`).
 
 
 def _is_risk_cache_fresh(cached, ttl_minutes: int = 60) -> bool:
@@ -168,67 +160,30 @@ def _is_risk_cache_fresh(cached, ttl_minutes: int = 60) -> bool:
     return age_minutes < ttl_minutes
 
 
-def _serialize_cached_risk(project, cached) -> dict:
-    """Serialize a ProjectRiskScore row plus the project label fields."""
-    return {
-        "project_id": project.id,
-        "project_name": project.name,
-        "project_code": project.code,
-        "overall_score": cached.overall_score,
-        "level": cached.level,
-        "schedule_risk": cached.schedule_risk,
-        "budget_risk": cached.budget_risk,
-        "scope_risk": cached.scope_risk,
-        "resource_risk": cached.resource_risk,
-        "delay_probability_pct": cached.delay_probability_pct,
-        "predicted_delay_weeks": cached.predicted_delay_weeks,
-        "recommendation": cached.recommendation,
-        "computed_at": str(cached.computed_at)[:16],
-        "cached": True,
-    }
-
-
-def _persist_risk_score(db: Session, project_id: str, score_data: dict) -> None:
-    """Persist a ProjectRiskScore row from a score dict (no commit)."""
-    score_obj = ProjectRiskScore(
-        project_id=project_id,
-        **{k: v for k, v in score_data.items() if k in _RISK_SCORE_FIELDS}
-    )
-    db.add(score_obj)
-
-
 def get_risk_scores(refresh: bool, db: Session) -> dict:
+    """D-32 (01-12-2026): la lista sale de la fuente única (`riesgo_de_proyecto.vigente`), con los dos
+    componentes (estado actual y previsión) y el semáforo único `nivel`."""
+    from app.services.riesgo_de_proyecto import vigente
     projects = db.query(Project).filter(
         Project.status.in_(["active", "planning"])
     ).all()
     results = []
     for project in projects:
-        cached = db.query(ProjectRiskScore).filter(
-            ProjectRiskScore.project_id == project.id
-        ).order_by(ProjectRiskScore.computed_at.desc()).first()
-        ttl = _ajustes_de_riesgo(db, project.organization_id).RISK_CACHE_MINUTES
-        if not refresh and _is_risk_cache_fresh(cached, ttl):
-            results.append(_serialize_cached_risk(project, cached))
-            continue
-        score_data = compute_risk_score(db, project)
-        _persist_risk_score(db, project.id, score_data)
         results.append({
             "project_id": project.id,
             "project_name": project.name,
             "project_code": project.code,
-            **score_data,
-            "computed_at": datetime.now(timezone.utc).isoformat()[:16],
-            "cached": False,
+            **vigente(db, project, refrescar=refresh, confirmar=False),
         })
     db.commit()
     results.sort(key=lambda x: -(x.get("overall_score") or 0))
     return {
         "projects": results,
         "summary": {
-            "critical": sum(1 for r in results if r.get("level") == "critical"),
-            "high": sum(1 for r in results if r.get("level") == "high"),
-            "medium": sum(1 for r in results if r.get("level") == "medium"),
-            "low": sum(1 for r in results if r.get("level") == "low"),
+            "critical": sum(1 for r in results if (r.get("nivel") or r.get("level")) == "critical"),
+            "high": sum(1 for r in results if (r.get("nivel") or r.get("level")) == "high"),
+            "medium": sum(1 for r in results if (r.get("nivel") or r.get("level")) == "medium"),
+            "low": sum(1 for r in results if (r.get("nivel") or r.get("level")) == "low"),
         }
     }
 
@@ -237,7 +192,9 @@ def get_project_risk_score(project_id: str, db: Session) -> dict:
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorConCodigo("no_encontrado", detail="Proyecto no encontrado", que="proyecto")
-    score_data = compute_risk_score(db, project)
+    # D-32 (01-12-2026): los dos componentes y el semáforo único de la fuente común.
+    from app.services.riesgo_de_proyecto import calcular, guardar
+    score_data = calcular(db, project)
     aj = _ajustes_de_riesgo(db, project.organization_id)
     previas = db.query(ProjectRiskScore).filter(
         ProjectRiskScore.project_id == project_id,
@@ -246,10 +203,12 @@ def get_project_risk_score(project_id: str, db: Session) -> dict:
     # puntuacion cambia o la ultima ya ha caducado: el historial es de cambios.
     ultima = previas[0] if previas else None
     if not (ultima and ultima.overall_score == score_data["overall_score"]
+            and ultima.nivel == score_data["nivel"]
             and _is_risk_cache_fresh(ultima, aj.RISK_CACHE_MINUTES)):
-        _persist_risk_score(db, project_id, score_data)
+        guardar(db, project, score_data)
         db.commit()
-    historial = [{"computed_at": str(r.computed_at)[:16], "overall_score": r.overall_score, "level": r.level}
+    historial = [{"computed_at": str(r.computed_at)[:16], "overall_score": r.overall_score, "level": r.level,
+                  "nivel": r.nivel or r.level}
                  for r in reversed(previas)]
     return {
         "project_id": project_id,

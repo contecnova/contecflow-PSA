@@ -542,64 +542,17 @@ def validar(xml: str) -> dict:
 
 # ── Condiciones, duraciones y fechas ────────────────────────────────────────
 
-_COMPARACION = re.compile(r"^\s*([A-Za-z_][\w.]*)\s*(==|!=|>=|<=|>|<)\s*(.+?)\s*$")
-
-
-def _valor(texto: str):
-    t = texto.strip()
-    if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"":
-        return t[1:-1]
-    if t.lower() in ("true", "false"):
-        return t.lower() == "true"
-    try:
-        return float(t)
-    except ValueError:
-        return None
-
-
-def _condicion(texto: str):
-    """[[(var, op, valor)]] (or de ands) o None si no se puede leer. Nunca se evalua codigo."""
-    t = texto.strip()
-    if t.startswith("${") and t.endswith("}"):
-        t = t[2:-1]
-    t = t.replace("&&", " and ").replace("||", " or ")
-    grupos = []
-    for parte_or in re.split(r"\s+or\s+", t):
-        ands = []
-        for parte in re.split(r"\s+and\s+", parte_or):
-            m = _COMPARACION.match(parte)
-            if not m or _valor(m.group(3)) is None:
-                return None
-            ands.append((m.group(1), m.group(2), _valor(m.group(3))))
-        grupos.append(ands)
-    return grupos
+# Paso 2 de FLUJOS_EN_BPM (P2, 30-11-2026): el lenguaje de condiciones es el común
+# (`flujos_comunes.condiciones`, el árbol de políticas con traza). El texto BPMN se LEE con su
+# adaptador (`variable op valor` con and/or; nunca se evalúa código) y se evalúa con el núcleo.
+from app.services.flujos_comunes.condiciones import leer_texto_bpmn as _condicion  # noqa: E402
+from app.services.flujos_comunes.condiciones import valor_bpmn as _valor  # noqa: E402,F401
+from app.services.textos_de_salida import texto_para
 
 
 def cumple(texto: Optional[str], variables: dict) -> bool:
-    grupos = _condicion(texto or "")
-    if grupos is None:
-        return False
-
-    def una(var, op, esperado) -> bool:
-        if var not in variables:
-            return False
-        actual = variables[var]
-        if isinstance(esperado, bool):
-            actual = str(actual).lower() in ("true", "1", "yes", "si", "sí") if not isinstance(actual, bool) else actual
-        elif isinstance(esperado, float):
-            try:
-                actual = float(actual)
-            except (TypeError, ValueError):
-                return False
-        else:
-            actual = str(actual)
-        try:
-            return {"==": actual == esperado, "!=": actual != esperado, ">": actual > esperado,
-                    "<": actual < esperado, ">=": actual >= esperado, "<=": actual <= esperado}[op]
-        except TypeError:
-            return False
-
-    return any(all(una(*c) for c in ands) for ands in grupos)
+    from app.services.flujos_comunes import condiciones as C
+    return C.cumple(C.desde_texto_bpmn(texto or ""), variables)
 
 
 _DURACION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
@@ -932,6 +885,10 @@ def _limite(db: Session, org) -> int:
 
 
 def _paso(db, inst, nodo: Nodo, estado: str, **kw) -> BPMNInstanceStep:
+    # FLUJOS_EN_BPM P4: la hora del paso la pone el motor (con microsegundos). Con la del servidor,
+    # todos los pasos de una misma transaccion (PostgreSQL: `now()` es la de su inicio) empataban y el
+    # historial salia desordenado.
+    kw.setdefault("created_at", _ahora())
     p = BPMNInstanceStep(instance_id=inst.id, organization_id=inst.organization_id, element_id=nodo.id,
                          element_type=nodo.tipo, name=nodo.nombre, status=estado,
                          completed_at=_ahora() if estado == "completed" else None, **kw)
@@ -1001,6 +958,8 @@ class _Corrida:
             self.inst.ended_at = _ahora()
         if self.inst.status in _TERMINADOS and self.avisar_padre:
             _al_terminar(self.db, self.inst, self.profundidad)
+        if self.inst.status in _TERMINADOS:
+            _al_terminar_flujo(self.db, self.inst)
         self.avisar()
 
     def revisar(self) -> bool:
@@ -1273,6 +1232,15 @@ def _al_terminar(db: Session, inst: BPMNInstance, profundidad: int = 0) -> None:
     corrida.avanzar([])
 
 
+def _al_terminar_flujo(db: Session, inst: BPMNInstance) -> None:
+    """FLUJOS_EN_BPM P4: una instancia de un flujo de otro editor termina → su motor de origen lo anota
+    (contadores del flujo de automatización, motivo legible del fallo). Idempotente."""
+    if not getattr(inst, "origen_tipo", None):
+        return
+    from app.services.flujos_comunes import en_bpmn
+    en_bpmn.al_terminar(db, inst)
+
+
 def _cancelar_instancia(db: Session, inst: BPMNInstance) -> None:
     """Cancela la instancia, sus pasos activos (con aprobaciones abiertas) y sus hijas."""
     g = None
@@ -1292,7 +1260,7 @@ def _avisar_asignacion(db: Session, user_id: str, inst: BPMNInstance, paso: BPMN
     try:
         from app.services.notifications import notify_user
         nombre = paso.name or paso.element_id
-        notify_user(db, user_id, "task_assigned", f"Tarea de proceso: {nombre}", None, "bpmn_instance", inst.id,
+        notify_user(db, user_id, "task_assigned", texto_para(db, "bpm.tarea_asignada", user_id=user_id, tarea=nombre), None, "bpmn_instance", inst.id,
                     "/inbox?tab=procesos", aviso={"titulo": "bpm.tarea_asignada", "params": {"tarea": nombre}})
     except Exception:   # noqa: BLE001 — accesorio
         logger.warning("BPMN: no se pudo avisar de la tarea %s", paso.id, exc_info=True)
@@ -1368,6 +1336,11 @@ def completar(db: Session, inst: BPMNInstance, paso_id: str, user, variables: Op
     if not puede_completar(paso, user, db):
         raise error(403, "bpm_paso_de_otro_rol", rol=paso.candidate_role or "-")
     exigir_segregacion(db, inst, paso, user)
+    if getattr(inst, "origen_tipo", None):
+        # FLUJOS_EN_BPM P4: la aprobación de un flujo del diseñador lleva la segregación común (quien
+        # lanzó la ejecución no la aprueba), también si se decide desde la bandeja del BPM.
+        from app.services.flujos_comunes import en_bpmn
+        en_bpmn.antes_de_completar(db, inst, paso, user)
     variables = validar_variables(db, inst.organization_id, variables)
     g = _grafo(db, inst)
     n = g.nodos.get(paso.element_id)
@@ -1434,6 +1407,7 @@ def cancelar(db: Session, inst: BPMNInstance, user=None) -> BPMNInstance:
     _cancelar_instancia(db, inst)
     _auditar(db, user, "CANCEL", inst, None, {"status": "cancelled"})
     _al_terminar(db, inst)
+    _al_terminar_flujo(db, inst)
     db.commit()
     return inst
 
@@ -1593,7 +1567,8 @@ def _reintentos(db: Session, n: Optional[Nodo], org) -> int:
     return 3 if v is None else max(0, v)
 
 
-def ejecutar_trabajos(db: Session, instancia_id: Optional[str] = None, limite: int = 50) -> dict:
+def ejecutar_trabajos(db: Session, instancia_id: Optional[str] = None, limite: int = 50,
+                      en_linea: bool = False) -> dict:
     """Ejecuta las acciones automaticas vencidas (cada una en su transaccion).
 
     Exito: el paso se completa con las variables que devuelve la accion y la
@@ -1602,7 +1577,15 @@ def ejecutar_trabajos(db: Session, instancia_id: Optional[str] = None, limite: i
     borde de error que lo captura (codigo `action_failed` o sin codigo) la
     ficha sale por el; si no, el paso queda como **incidente** (visible en la
     instancia y en las metricas; se reintenta a mano).
+
+    `en_linea` (FLUJOS_EN_BPM P4): dentro de la transaccion de quien llama, sin
+    confirmar: cada accion en un punto de guardado (`begin_nested`) que se
+    deshace si falla. Lo usa el arranque de un flujo del diseñador desde un
+    evento de ticket, que corre dentro del alta o el cambio del ticket (como el
+    motor viejo: sus nodos se ejecutaban en la misma transaccion).
     """
+    if en_linea:
+        return _ejecutar_trabajos_en_linea(db, instancia_id, limite)
     from app.services import bpmn_acciones
 
     hechos = fallos = 0
@@ -1647,7 +1630,60 @@ def ejecutar_trabajos(db: Session, instancia_id: Optional[str] = None, limite: i
     return {"jobs_done": hechos, "jobs_failed": fallos}
 
 
-def _anotar_fallo(db: Session, paso_id: str, inst_id: str, exc: Exception) -> None:
+def _completar_trabajo(db: Session, inst: BPMNInstance, g: Grafo, paso: BPMNInstanceStep, n: Nodo,
+                       salida: dict) -> None:
+    if salida:
+        inst.variables = json.dumps({**_variables(inst), **salida}, default=str)
+    _anotar(paso, None, {"automatic": True, "action": n.accion, **salida})
+    corrida = _Corrida(db, inst, g)
+    corrida.cancelar_bordes(n.id)
+    corrida.salir(n)
+    corrida.avanzar([])
+    _auditar(db, None, "AUTOMATIC_STEP", inst, None, {"step": n.id, "action": n.accion})
+
+
+def _ejecutar_trabajos_en_linea(db: Session, instancia_id: Optional[str], limite: int) -> dict:
+    """`ejecutar_trabajos(en_linea=True)`: sin `commit` ni `rollback` de la sesion (puntos de guardado)."""
+    from app.services import bpmn_acciones
+
+    hechos = fallos = 0
+    vistos: set = set()
+    for _ in range(limite):
+        db.flush()
+        q = (db.query(BPMNInstanceStep).join(BPMNInstance, BPMNInstance.id == BPMNInstanceStep.instance_id)
+             .filter(BPMNInstanceStep.status == "active",
+                     BPMNInstanceStep.wait_kind.in_((ESPERA_TRABAJO, ESPERA_REINTENTO)),
+                     BPMNInstanceStep.due_at <= _ahora(), BPMNInstance.status == "running"))
+        if instancia_id:
+            q = q.filter(BPMNInstance.id == instancia_id)
+        if vistos:
+            # Un paso que fallo y queda en reintento no se repite en esta misma pasada.
+            q = q.filter(BPMNInstanceStep.id.notin_(vistos))
+        paso = q.order_by(BPMNInstanceStep.due_at).first()
+        if paso is None:
+            break
+        paso_id, inst_id = paso.id, paso.instance_id
+        vistos.add(paso_id)
+        inst = db.query(BPMNInstance).filter(BPMNInstance.id == inst_id).first()
+        g = _grafo(db, inst)
+        n = g.nodos.get(paso.element_id)
+        try:
+            with db.begin_nested():
+                if n is None:
+                    raise RuntimeError("paso fuera del diagrama")
+                salida = bpmn_acciones.ejecutar(db, inst, paso, n)
+                if salida is not bpmn_acciones.ESPERAR:
+                    _completar_trabajo(db, inst, g, paso, n, salida or {})
+            hechos += 1
+        except Exception as exc:   # noqa: BLE001 — cualquier fallo de la accion se cuenta (como en la cola)
+            fallos += 1
+            logger.warning("BPMN: la accion de %s (instancia %s) fallo", paso_id, inst_id, exc_info=True)
+            _anotar_fallo(db, paso_id, inst_id, exc, confirmar=False)
+    db.flush()
+    return {"jobs_done": hechos, "jobs_failed": fallos}
+
+
+def _anotar_fallo(db: Session, paso_id: str, inst_id: str, exc: Exception, confirmar: bool = True) -> None:
     paso = db.query(BPMNInstanceStep).filter(BPMNInstanceStep.id == paso_id).first()
     inst = db.query(BPMNInstance).filter(BPMNInstance.id == inst_id).first()
     if paso is None or inst is None:
@@ -1670,7 +1706,10 @@ def _anotar_fallo(db: Session, paso_id: str, inst_id: str, exc: Exception) -> No
         paso.wait_kind = ESPERA_INCIDENTE
         paso.result = json.dumps({**_json(paso.result), "last_error": motivo, "detail": detalle})
         _auditar(db, None, "INCIDENT", inst, None, {"step": paso.element_id, "error": motivo})
-    db.commit()
+    if confirmar:
+        db.commit()
+    else:
+        db.flush()
 
 
 def aplicar_desde_bandeja(req, decision: str, actor, db: Session) -> None:
@@ -1795,7 +1834,7 @@ def escalar_plazos(db: Session) -> int:
                 for uid in destinatarios:
                     try:
                         nombre = paso.name or paso.element_id
-                        notify_user(db, uid, "task_overdue", f"Tarea de proceso vencida: {nombre}", None,
+                        notify_user(db, uid, "task_overdue", texto_para(db, "bpm.tarea_vencida", user_id=uid, tarea=nombre), None,
                                     "bpmn_instance", inst.id, "/inbox?tab=procesos",
                                     aviso={"titulo": "bpm.tarea_vencida", "params": {"tarea": nombre}})
                     except Exception:   # noqa: BLE001 — el aviso es accesorio
@@ -2017,8 +2056,12 @@ def detalle(db: Session, inst: BPMNInstance) -> dict:
     out = serializar(inst, grafos=_Grafos(db), nombres=nombres)
     out["started_by_name"] = nombres.get(inst.started_by_user_id)
     out["process_name"] = _nombres(db, [inst.process_id]).get(inst.process_id)
-    out["children"] = [{"id": i, "status": st} for i, st in db.query(BPMNInstance.id, BPMNInstance.status)
-                       .filter(BPMNInstance.parent_instance_id == inst.id).all()]
+    # Sin ids a la vista (30-11-2026): cada subinstancia con su proceso y su clave de negocio.
+    hijas = (db.query(BPMNInstance.id, BPMNInstance.status, BPMNInstance.process_id, BPMNInstance.business_key)
+             .filter(BPMNInstance.parent_instance_id == inst.id).all())
+    procesos = _nombres(db, [h[2] for h in hijas])
+    out["children"] = [{"id": i, "status": st, "process_name": procesos.get(p), "business_key": bk}
+                       for i, st, p, bk in hijas]
     return out
 
 

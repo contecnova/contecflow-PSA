@@ -17,6 +17,9 @@ from datetime import timedelta
 from datetime import datetime as _dt
 from sqlalchemy.orm import joinedload
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
+from app.services.textos_de_salida import rotulo, texto_para
+from app.services.formato_regional import idioma_de_salida
 
 
 def compute_audit_stats(db: Session, days: float, desde: datetime | None = None,
@@ -118,8 +121,9 @@ def grant_project_permission(project_id: str, payload, current_user, db: Session
     user = db.query(User).filter(User.id == payload.user_id).first()
     if user:
         notify_user(db, user.id, "system",
-                    f"Acceso concedido al proyecto {project.name}",
-                    f"{current_user.full_name} te ha dado acceso como {payload.level}",
+                    texto_para(db, "proyecto.acceso_concedido", user_id=user.id, proyecto=project.name),
+                    texto_para(db, "proyecto.acceso_concedido_cuerpo", user_id=user.id, persona=current_user.full_name,
+                               nivel=rotulo("proyecto.nivel", payload.level, idioma_de_salida(db, user_id=user.id))),
                     resource="projects", resource_id=project_id, action_url="/projects")
         db.commit()
     return {"ok": True}
@@ -151,7 +155,7 @@ def revoke_project_permission(project_id: str, permission_id: str, current_user,
               new_values={"user_id": perm.user_id})
     perm.is_active = False
     db.commit()
-    return {"ok": True, "message": "Permiso revocado correctamente"}
+    return {"ok": True, "message": texto("ok.permiso_revocado")}
 
 
 def exportar_cadena_de_auditoria(db: Session, current_user) -> dict:

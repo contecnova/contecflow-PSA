@@ -53,6 +53,9 @@ export { Checkbox, Radio, Switch, GrupoDeOpciones } from './Opciones'
 export type { CheckboxProps, GrupoDeOpcionesProps, OpcionDeGrupo } from './Opciones'
 export { BarraDeFiltros, FiltrosDeLista, Chip, Segmentado, Pulsable } from './Controles'
 export type { BarraDeFiltrosProps, FiltrosDeListaProps, ChipProps, SegmentadoProps, OpcionSegmentada, PulsableProps } from './Controles'
+// Etiqueta común (D-26): cuaderno, wiki y documentos
+export { Etiqueta, colorDeEtiqueta } from './Etiqueta'
+export type { EtiquetaProps } from './Etiqueta'
 // Recurso externo («Externo · proveedor») en listas y selectores de persona
 export { default as MarcaExterno, esExterno, textoMarcaExterno, etiquetaDePersona } from './MarcaExterno'
 export type { PersonaConEmpresa } from './MarcaExterno'
@@ -75,7 +78,7 @@ export { default as SelectorDePeriodo } from './SelectorDePeriodo'
 export { useErroresDeCampo } from './useErroresDeCampo'
 export type { ErroresDeCampo } from './useErroresDeCampo'
 // Rejilla única fila × día / semana y su navegador de mes (16-11-2026)
-export { default as RejillaPersonaDia, NavegadorDeMes, MuestraDeRejilla, columnasDeDias, columnasDeSemanas, rangoDelMes, isoLocal } from './RejillaPersonaDia'
+export { default as RejillaPersonaDia, NavegadorDeMes, NavegadorDeSemana, MuestraDeRejilla, columnasDeDias, columnasDeSemanas, rangoDelMes, rangoDeLaSemana, lunesDe, isoLocal } from './RejillaPersonaDia'
 export type { RejillaPersonaDiaProps, FilaDeRejilla, ColumnaDeRejilla, CeldaDeRejilla, EntradaDeLeyenda, TonoDeRejilla } from './RejillaPersonaDia'
 
 // ── Badge ─────────────────────────────────────────────────────────────────────

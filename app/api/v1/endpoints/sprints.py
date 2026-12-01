@@ -27,6 +27,7 @@ router = APIRouter()
 # D-09 (DUPLICADOS.md, 30-11-2026): los esquemas viven en `app/schemas/sprints.py`
 # (aqui habia una copia y la de `schemas` estaba muerta).
 from app.schemas.sprints import AddTasksToSprint, ReorderBacklog, SprintCreate, SprintUpdate  # noqa: E402,F401
+from app.services.textos_de_salida import texto
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -201,7 +202,7 @@ def remove_task_from_sprint(
     st = svc.get_sprint_task(db, sprint_id, task_id)
     if not st: raise error_http(404, "no_encontrado", que="tarea")
     svc.delete_sprint_task(db, st)
-    return APIResponse.ok(data={"ok": True, "message": "Tarea retirada del sprint correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.tarea_fuera_sprint")})
 
 
 @router.put("/{project_id}/sprints/{sprint_id}/reorder", summary="Reordenar backlog del sprint")

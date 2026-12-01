@@ -127,37 +127,6 @@ class ABACPolicy(Base):
     creator = relationship("User", foreign_keys=[created_by])
 
 
-class PolicyAudit(Base):
-    """Audit trail for ABAC policy evaluations and changes."""
-    __tablename__ = "policy_audit_log"
-
-    id = Column(String(36), primary_key=True)
-    # B-MOD1 (migracion 200): la columna se llama `organization_id` como en el resto;
-    # `org_id` queda como sinonimo para el codigo existente.
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    org_id = synonym("organization_id")
-    user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    policy_id = Column(String(36), ForeignKey("abac_policies.id", ondelete="SET NULL"), nullable=True, index=True)
-
-    action = Column(String(64), nullable=False)  # "policy_created", "policy_updated", "policy_deleted", "access_denied", "access_allowed"
-    resource_type = Column(String(128), nullable=True)
-    resource_id = Column(String(128), nullable=True)
-
-    # Policy evaluation result
-    result = Column(String(10), nullable=True)  # "allow", "deny"
-    matched_policies = Column(JSON, nullable=True)  # List of policy IDs that matched
-    evaluation_context = Column(JSON, nullable=True)  # User attributes and request context
-
-    detail = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=utcnow, index=True)
-
-    __table_args__ = (
-        Index("idx_audit_org_user", "organization_id", "user_id"),
-        Index("idx_audit_policy", "policy_id"),
-        Index("idx_audit_action", "action"),
-    )
-
-    # Relationships
-    organization = relationship("Organization", backref="policy_audits")
-    user = relationship("User")
-    policy = relationship("ABACPolicy")
+# `PolicyAudit` (`policy_audit_log`) se retiró el 30-11-2026 (D-15, migración 243): cada decisión
+# ABAC es una entrada de la auditoría común encadenada (`audit_logs`, resource `abac.decision`;
+# ver `app/services/abac.py::DecisionABAC`).

@@ -59,9 +59,11 @@ def test_196_tablas_retiradas_sin_modelo():
 
 def test_196_columnas_nuevas_en_los_modelos():
     md = _metadata()
-    assert md.tables["collaboration_audit_events"].c["hash_version"].server_default.arg == "v1"
+    # `collaboration_audit_events` se retiró en la 243 (D-15): sus eventos están en `audit_logs`.
+    assert "collaboration_audit_events" not in md.tables
     assert "signed_pdf_sha256" in md.tables["client_documents"].c
-    assert "secret_token_hash" in md.tables["collaboration_webhooks"].c
+    # D-17 (migración 251): `collaboration_webhooks` pasó a `webhooks_entrantes` (destino «canal_chat»).
+    assert "secret_token_hash" in md.tables["webhooks_entrantes"].c
     idx = {i.name: i for i in md.tables["automation_events"].indexes}
     assert idx["uq_automation_events_org_idempotency"].unique
 

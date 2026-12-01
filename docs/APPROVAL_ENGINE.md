@@ -319,7 +319,7 @@ Reglas de arquitectura:
    documento). No salen en `/documents` y `documents_service.check_document_access` consulta
    `documentos.acceso_por_el_repositorio`. Categoría especial: la persona, RRHH y
    `acceso_especial_ausencias` (un admin solo si está). Ver, descargar y denegado →
-   `document_access_logs` + `audit_logs`. Retención y bloqueo legal: tipo `absence_documents`
+   `audit_logs` (una entrada por acceso; D-15, migración 243). Retención y bloqueo legal: tipo `absence_documents`
    (`app/db/bloqueo_legal.py`, campos `id`, `absence_id`, `user_id`).
 7. **Plazos**: requisitos por tipo (`requisitos_documentales_de_tipo`), por política
    (`require_attachment` con claves de `tipos_de_documento_de_ausencia`) y a mano.
@@ -354,3 +354,24 @@ Tests: `tests/test_ausencias_reglas.py` (cupo al pedir y al aprobar, promoción 
 rechazar, bloqueo si lleno, carrera por la última plaza con 8 hilos, documento con plazo,
 recordatorio y escalado, parte médico: acceso y auditoría, retención, migración 167, API
 antiguo, flujo multinivel, aislamiento por empresa, ejemplos).
+
+## Núcleo común de los flujos (30-11-2026, D-01)
+
+- **Condiciones**: las de activación del flujo (`category`, `department`, `policy_exceeded`, `project_id`,
+  `amount_gt/gte/lt/lte`) y las de auto-aprobación y de paso (`amount_lt`, `amount_gt`, `department`, `category`)
+  se leen con el adaptador `flujos_comunes.condiciones.desde_aprobacion` y se evalúan con el lenguaje común (el
+  árbol de políticas). Igual que antes: el importe que falta cuenta como 0 al elegir flujo; en reglas y pasos, lo
+  ilegible queda indeterminado y falla hacia «pide la firma». Las ramas del diseñador gráfico (`{"dominio","arbol"}`)
+  siguen con su dominio de políticas.
+- **Plazos**: el vencimiento (`timeout_hours`) y los recordatorios (`reminder_hours`) se calculan con
+  `flujos_comunes.reloj.plazo`: horas de reloj o, con `FLUJOS_PLAZOS_EN_HORARIO_LABORAL`, laborables del calendario
+  SLA de la empresa. Los despierta el latido común `flujos-reloj` a las :00, como antes.
+- **Segregación y quórum fuera del motor**: los comités de cambios (dos CAB), los votos de la demanda y el nodo de
+  aprobación del diseñador del SD usan `flujos_comunes.aprobaciones` (el mismo registrador SoD que este motor,
+  `exigir_que_no_sea_suyo`). Por qué no pasan a `approval_requests`: FLUJOS_EN_BPM.md §6.3.
+
+## Sin ids a la vista (30-11-2026)
+
+Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
+
+- Una aprobación encadenada se resume como «[<flujo de origen> →] …», no con el id de la solicitud anterior.

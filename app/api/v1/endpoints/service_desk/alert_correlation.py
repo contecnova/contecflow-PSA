@@ -90,6 +90,9 @@ def list_alert_clusters(
             db, [tid for c in clusters for tid in c.ticket_ids])
         clusters = [_enrich_cluster_score(c, tickets_map, db, org) for c in clusters]
 
+    # Sin ids a la vista (30-11-2026): el CI por «código · nombre».
+    from app.services.etiquetas_legibles import etiquetas
+    rotulos_ci = etiquetas(db, org, "ci", [c.ci_id for c in clusters] + [x for c in clusters for x in c.root_ci_ids])
     return APIResponse.ok(data={
         "window_hours": window_hours,
         "clusters": [
@@ -99,11 +102,13 @@ def list_alert_clusters(
                 "ticket_ids": c.ticket_ids,
                 "ticket_numbers": c.ticket_numbers,
                 "ci_id": c.ci_id,
+                "ci_label": rotulos_ci.get(str(c.ci_id or "")),
                 "category": c.category,
                 "priority": c.priority,
                 "correlation_score": c.correlation_score,
                 "suggested_action": c.suggested_action,
                 "root_ci_ids": c.root_ci_ids,
+                "root_ci_labels": [rotulos_ci[x] for x in c.root_ci_ids if x in rotulos_ci],
                 "earliest_at": c.earliest_at.isoformat() if c.earliest_at else None,
                 "latest_at": c.latest_at.isoformat() if c.latest_at else None,
             }

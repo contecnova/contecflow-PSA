@@ -3,7 +3,7 @@
 **Estado (30-11-2026): todas las fases del plan están escritas (F0 a F6); nada se ha probado hasta la prueba
 general obligatoria** (los tests están escritos y se ejecutan juntos al final). Resumen por fase: F1 núcleo (§1–§10),
 F2 pregunta en lenguaje natural (§11), F3 pantallas (§12), F4 Nexus, MCP y retirada de lo viejo (§13), F5 una sola pieza
-por función en BI y su cierre (§14, §15) y F6 cierre: BPM, GRC, despliegue y vigilantes (§16).
+por función en BI y su cierre (§14, §15) y F6 cierre: BPM, GRC, despliegue y vigilantes (§16). Auditorías en la capa semántica (seis entidades, 14 métricas, migración 239): §19.
 
 Historial: fases F1 (núcleo backend) y F2 (flujo de la pregunta en lenguaje natural, §11) escritas el
 29-11-2026, **sin probar** (tests escritos en `tests/test_motor_analitico_f1.py` y
@@ -734,6 +734,11 @@ CSV/XLSX, pantallas de exportación) y `a_bytes` (adjuntos). `auditar_exportacio
 la métrica, auditoría y recibo, cabecera `X-Recibo`). Borrado `exportador_tabular.py`; delegan el CSV del
 constructor de informes, el CSV de recursos de `analytics_extended` y el Excel/PDF de las entregas de BI.
 
+**Nombre del fichero (30-11-2026, «nunca ids a la vista»)**: la métrica, el informe y el panel de BI se
+descargan con su título legible (`etiquetas_legibles.nombre_de_fichero`: «ingresos-por-cliente.xlsx»,
+«informe-bi-contecflow-2026-01-01-2026-03-31.pptx»), nunca con la clave interna (`ingresos_cliente`, `bi_report`).
+La pantalla del constructor usa el mismo criterio (`nombreDeFichero(inf.nombre)`).
+
 **D-22 (30-11-2026):** es el único `csv.writer`/`Workbook` del servidor: `csv_texto(cabecera, filas, delimitador=, entrecomillar=, neutralizar=)` y `libro_xlsx(hojas)` (varias hojas, preámbulo) los usan además cargos internos, seguimiento de presupuestos, CMDB de software, recertificación de cuentas, el Excel de gastos y el de BI de M365. El PDF tabular vive en `report_pdf_service` (absorbió `report_pdf`). Vigilante: `tests/test_exportacion_unica.py`.
 
 ### 14.4 Un solo motor de envíos programados
@@ -1228,3 +1233,131 @@ pantalla (`TablaDeResultado`) y los ejes del gráfico usan las etiquetas.
   compilador (sin ids en las dimensiones) pero no pasa por `presentar`: sus cabeceras siguen siendo los alias del
   motor. Una persona inactiva no está en `ana_v_personas`: sus horas cuentan, pero su nombre sale vacío al agrupar por
   persona. Con alcance «propio», `ana_v_personas` solo tiene a quien pregunta: los demás salen sin nombre.
+  **Cerrados en §18.7.**
+
+### 18.7 Una sola capa legible para todas las salidas, personas dadas de baja y seudónimos (30-11-2026, sin probar)
+
+Regla del usuario: **nunca sale un identificador en ninguna parte de la herramienta**. Cierra los tres límites de
+§18.6 y el caso de SQL libre «¿Cuántas horas se imputaron el mes pasado por proyecto?» (tabla con `PROYECTO_ID` y
+`TOTAL_HORAS`, tooltip del gráfico con el UUID).
+
+**Capa única** (`salida/legible.py`):
+
+- `presentar_respuesta(db, lector, cat, respuesta, base=)`: la respuesta del motor lista para la persona. `columnas`
+  siguen siendo las claves estables (contrato de la API); `etiquetas` = cabecera de negocio en el idioma de quien
+  pregunta, con su unidad (h, %); `unidades`, `totales`; filas sin ids (código · nombre por el camino de la política,
+  seudónimo si no puede verlo, escondido si no se sabe a qué apunta) y códigos del `value_map` traducidos.
+  `cabecera(respuesta)` da la cabecera para exportar y para el modelo. `Lector(org, politica, limites)` es lo que la
+  lectura de etiquetas necesita de quien pregunta.
+- `servicio.legible(...)` la aplica con el alcance y las columnas de la persona. `consultar_metrica` y `ejecutar_sql`
+  la aplican **por defecto** (`presentar=True`). `presentar=False` solo para quien calcula con la clave y no enseña
+  la respuesta tal cual: el flujo de preguntas (verifica con las claves y presenta él mismo, paso 5), «¿por qué ha
+  cambiado?» (presenta UNA vez la tabla del cambio: seudónimos coherentes entre periodos), las series de proyección y
+  anomalías, las alertas y las herramientas agregadas de Nexus (`get_budget_status` suma por `proyecto_id`). Un test
+  impide que aparezca en otro sitio.
+- Caminos cubiertos: `POST /metricas/{clave}/consultar` y `/consulta-sql` (pantalla y teselas de los paneles),
+  `/metricas/{clave}/exportar` (cabecera de negocio; título = nombre de la métrica), informes (`bloques[].etiquetas`,
+  `informes.tabla(r, idioma)` para exportar y para las entregas programadas), Nexus y MCP (`columnas` = cabecera de
+  negocio, `totales` con etiqueta, `dimension` = su etiqueta), ruta antigua `/analytics/query/{clave}`
+  (`column_labels`, idioma de la persona), fichas y lista de métricas (`dimensiones_etiquetas`: los selectores de
+  dimensión de «Consultar una métrica» y «¿Por qué ha cambiado?» ya no enseñan `usuario_id`), «¿por qué ha
+  cambiado?» (una columna de dimensión «código · nombre» y `dimension_etiqueta`), informes en pantalla (las
+  etiquetas del bloque; el origen del bloque dice el nombre de la métrica, no su clave).
+- SQL libre: alias de suma (`total_horas`, `horas_totales`, `suma_coste`, en mayúsculas o minúsculas) → etiqueta y
+  unidad de la columna que suman («Horas (h)», con total); una media o un máximo NO (diría otra cosa). Una columna con
+  UUID llamada como una entidad (`proyecto`) se etiqueta con esa entidad. Un valor que ya es una etiqueta («PRJ-0001 ·
+  Portal», «Persona 1») no se toma por id. Columnas del propio motor (`periodo_a`, `diferencia`, `aporte_pct`,
+  `etiqueta`, `valor`…) con etiqueta es/en/zh. El planificador lleva un ejemplo: «horas por proyecto» une con
+  proyectos, agrupa por id, código y nombre (`AS proyectos_codigo`, `AS proyectos_nombre`) y nombra la suma como la
+  columna (`AS horas`).
+- Gráficos: la pantalla ya ponía `etiquetas` en ejes, leyenda y tooltip (`normalizarRespuesta`); como los datos llegan
+  presentados, ni el eje ni el tooltip ven un UUID.
+
+**Compilador**: una dimensión-id sale también con su id, DELANTE de sus legibles (`proyecto_id, proyectos_codigo,
+proyectos_nombre`). Lo usan Nexus (la clave en la primera columna) y la capa legible, que lo empareja con las legibles
+que van justo detrás: si llegan vacías, seudónimo por id; después lo esconde. Con dos relaciones a la misma entidad
+(`usuario_id` y `proyectos.responsable_id`) cada id va con lo suyo.
+
+**Personas dadas de baja** (semilla `entidades.yaml` v3, migración `237_analitica_personas_con_bajas`): `ana_v_personas`
+ya no filtra `is_active` y lleva la columna `activa` (es/en/zh) junto a `estado`, así que las horas de quien se fue
+salen con su nombre (o seudónimo). «Personas activas» lo filtra la métrica: `personas_activas` con
+`filtros_defecto: {activa: true}` (y `tipo_personal` como dimensión; `metricas.yaml` v5). Glosario v3: «persona
+activa». La descripción de la entidad avisa al planificador de SQL libre de filtrar «Activa» para contar plantilla.
+Migración autónoma (DDL en la propia migración, igual al de la semilla, comprobado por test; sube y baja en SQLite;
+deshacer deja la de la 235), padre `236_auditorias_f5`, una sola cabeza.
+
+**Alcance «propio»**: `ana_v_personas` solo tiene a quien pregunta, así que el nombre de los demás llega vacío; ahora
+sale «Persona 1», «Persona 2»… (mismo id, mismo seudónimo) con el aviso de seudónimo. Nunca vacío ni el id.
+
+**Recertificación automática** (`catalogo/semilla.py`): cuando la semilla cambia una métrica certificada y el cambio
+SOLO añade dimensiones (misma expresión, base, filtros, grano y cálculo: ninguna cifra ya certificada cambia) y la
+definición nueva compila, sigue certificada; queda auditado (`APPROVE` en `analitica_metricas`, evento
+`analitica.certificar.automatica`, con las dos huellas). Quitar dimensiones o cambiar cualquier otra cosa la devuelve
+a borrador como siempre (D9). La edición manual (`gobierno.editar`) no cambia: cualquier cambio de definición
+descertifica. Efecto en esta versión:
+
+- `horas_imputadas` y `horas_facturables` (v3 → v5: solo añaden `usuario_id` y `tipo_personal`) **siguen
+  certificadas** al actualizar. Si una instalación ya aplicó la semilla v4 antes de este cambio, quedaron en borrador:
+  un administrador las certifica (Analítica → Catálogo → Ensayar → Certificar).
+- `personas_activas` cambia su filtro: **vuelve a borrador** y un administrador debe certificarla tras actualizar.
+- Mientras una métrica está en borrador, la tesela del panel que la usa (`useCifraDelCatalogo`, p. ej. «Personas» del
+  panel de equipo, horas de «Mi trabajo») muestra **el dato del propio panel con el motivo** («métrica sin
+  certificar», `analitica_metrica_no_certificada`), igual que las demás en borrador; quien tiene `analitica.catalogo`
+  ve la cifra del catálogo con el aviso «métrica sin certificar». Nexus usa su cálculo operativo y lo dice en `origen`.
+
+**GRC**:
+
+- Alcance: toda etiqueta se lee por la política (empresa, alcance de la persona, sensibilidad de columnas); el nombre
+  es `personal` (solo con `analitica.datos_personales`; sin ella, seudónimo). Las entregas programadas (identidad de
+  sistema, sin datos personales) salen con seudónimos.
+- Seudonimización: por id y por respuesta; nunca el id. La vista de personas no expone datos nuevos de nadie: de las
+  personas dadas de baja, solo lo que ya salía de ellas en sus horas.
+- Auditoría: las consultas siguen auditadas y con recibo como antes (la capa no crea filas en `analitica_preguntas`);
+  la recertificación automática deja su evento encadenado; las exportaciones, `exportar.analitica` / `exportar.informe`.
+- RGPD y retención: los de `users` y `analitica_preguntas` (sin cambios). Privilegios: sin capacidades nuevas.
+  Errores: sin códigos nuevos. BPM: sin cambio de proceso (la certificación sigue siendo D9; la automática solo
+  cuando la cifra no cambia).
+
+**Vigilantes** (escritos, sin ejecutar): `tests/test_motor_analitico_salida_unica.py` (todos los caminos de salida
+por la capa —lista `CAMINOS`—, `presentar=False` solo donde toca, el caso exacto de SQL libre con y sin mayúsculas,
+cabeceras en es/en/zh, personas dadas de baja, `personas_activas` filtra activas, migración 237, seudónimo con
+alcance propio, recertificación solo si se añaden dimensiones) y los de §18 ajustados (el id va delante de su
+etiqueta; la 235 ya no es la última de `ana_v_personas`).
+
+## 19. Auditorías en la capa semántica (Auditorías F6, 30-11-2026, sin probar)
+
+Docs del módulo: [AUDITORIAS.md](AUDITORIAS.md) §15.1. Tests escritos: `tests/test_auditorias_f6.py` (y los recuentos de
+`tests/test_motor_analitico_f5.py`: +3 calculadas, 124 registros). **Migración `239_auditorias_f6`** (solo vistas).
+
+### 19.1 Semilla (`entidades.yaml` v4, `metricas.yaml` v6, `glosario.yaml` v4)
+
+- Seis entidades: `tipos_auditoria`, `ambitos_auditoria`, `auditorias`, `hallazgos_auditoria`, `acciones_auditoria` y
+  `escalados_auditoria` (vistas `ana_v_*` sobre `aud_tipos`, `aud_ambitos`, `aud_auditorias`, `aud_hallazgos`,
+  `aud_acciones` —con `tasks` para el código— y `aud_escalados`), con legibles de código y nombre, `value_map`
+  es/en/zh de estados, semáforos, clasificaciones, clases, métodos, familias y motivos, y relaciones n:1 (`auditorias.tipo`
+  apunta a la CLAVE del tipo, único por empresa).
+- 14 métricas de categoría `auditorias` (11 declarativas, 3 calculadas: `auditorias_cumplimiento_plan`,
+  `auditorias_nc_repetidas`, `auditorias_lpa_por_capa` en `app/services/metrics/auditorias.py`, con las mismas funciones
+  que la pantalla del módulo). Todas con `capacidad_requerida: auditorias.gestionar`. Las declarativas usan
+  `CURRENT_DATE` para «vencidas hoy» (función tipada que la política admite).
+- Glosario: cumplimiento del plan de auditorías, no conformidad repetida, no conformidad mayor, auditoría por capas,
+  eficacia de las acciones.
+
+### 19.2 Cambios en el motor (genéricos)
+
+- **`capacidad_requerida` de entidad**: si la entidad la trae, la heredan sus columnas que no traen la suya
+  (`catalogo/semilla.py` al sembrar y `esquema.desde_semilla`). Con ella, sin la capacidad no se ve ninguna columna
+  (ni por métrica ni por SQL libre).
+- **`expr_<dialecto>` por columna** (`vistas.columnas_de(entidad, dialecto)`): para lo que no se escribe igual en
+  PostgreSQL y SQLite (el nombre del tipo, en JSON: `->>` y `json_extract`).
+- **`requiere` por entidad y `vistas.solo_con_tablas`**: `vistas.aplicar` (lo usa la 215 y
+  `python -m app.services.analitica.catalogo.vistas`) solo crea las entidades cuyas tablas existen. Desde cero, la 215
+  corre antes que las tablas de Auditorías (225): esas vistas las crea la 239. El rol de solo lectura recibe `SELECT`
+  solo de las creadas.
+
+### 19.3 GRC
+
+Sin capacidades nuevas en el motor (la de las métricas es la del módulo, `auditorias.gestionar`). Las consultas quedan
+en `analitica_preguntas` con recibo (canal `panel` desde la pestaña Panel de `/auditorias`). Los nombres de persona
+siguen siendo `personal` (seudónimo sin `analitica.datos_personales`). Las métricas llegan en borrador: un
+administrador las ensaya y certifica (D9); mientras tanto las teselas del panel enseñan el dato del panel con el motivo.

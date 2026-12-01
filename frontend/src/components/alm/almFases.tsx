@@ -2,8 +2,14 @@
  * Piezas comunes de licencias y hardware, fases 1 y 3 (16-11-2026): iconos de
  * los catálogos, traducción de errores y códigos del backend, el selector de
  * titular (persona, proyecto, departamento, cliente o equipo), el estado de
- * una asignación y el editor del checklist de las actas.
+ * una asignación y el checklist de las actas.
+ *
+ * Cierre de Auditorías F7 (01-12-2026, docs/AUDITORIAS.md §16.8): el checklist de las actas ya no tiene casillas
+ * propias: su definición sale del catálogo de formularios (plantilla `acta_alm`, `GET /alm/acts/checklist`) y se
+ * rellena con el ejecutor común (`RellenarFormulario` + `CampoDePregunta`): cada elemento «OK / no OK» y un
+ * comentario. Al servidor va la forma de siempre (`[{item, ok, note}]`, `checklistDeActa`).
  */
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import {
@@ -11,13 +17,17 @@ import {
   LifeBuoy, Monitor, MousePointer2, Network, Package, Printer, RefreshCw, Repeat, Server, ShoppingCart, Smartphone,
   Tablet, Timer, User, Users, Wrench, Briefcase, Landmark, Radio, Boxes,
 } from 'lucide-react'
-import { StatusBadge, GrupoDeOpciones, Select, Checkbox, Input } from '../ui'
+import { StatusBadge, GrupoDeOpciones, Select } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { UserSelect, ProjectSelect, ClientSelect, AssetSelect } from '../ui/EntitySelect'
 import { settingsApi } from '../../services/api/settings'
 import { extractErr } from '../../utils/helpers'
 import { STALE_REFERENCE_DATA_MS } from '../../constants/timings'
-import type { FilaDeChecklist, TipoDeTitular } from '../../services/api/alm'
+import { almApi } from '../../services/api/alm'
+import type { TipoDeTitular } from '../../services/api/alm'
+import RellenarFormulario from '../formularios/RellenarFormulario'
+import type { Definicion, Respuesta, Respuestas } from '../../lib/formularios/evaluar'
+import { definicionDeActaEn, preguntasDe } from '../../lib/formularios/modulos'
 import './almFases.css'
 
 export type Traductor = (clave: string, segundo?: string | Record<string, unknown>) => string
@@ -126,19 +136,33 @@ export function SelectorDeTitular({
   )
 }
 
-/** El checklist de entrega o devolución: cada elemento, si está y una nota. */
-export function EditorDeChecklist({ t, filas, onChange }: { t: Traductor; filas: FilaDeChecklist[]; onChange: (f: FilaDeChecklist[]) => void }) {
-  if (!filas.length) return <p className="alm-hint">{t('alm.checklist_empty')}</p>
-  const cambiar = (i: number, cambio: Partial<FilaDeChecklist>) =>
-    onChange(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)))
+/** La definición del checklist de las actas (catálogo de formularios) con los textos de los elementos conocidos
+ *  traducidos al idioma de la pantalla. `activo` falso: no se pide (p. ej. con las actas desactivadas). */
+export function useFormularioDeActa(t: Traductor, idioma: string, activo = true): { definicion: Definicion; cargando: boolean } {
+  const q = useQuery({ queryKey: ['alm-acta-formulario'], queryFn: almApi.formularioDeActa, staleTime: 5 * 60_000, enabled: activo })
+  const datos = q.data
+  const definicion = useMemo(
+    () => definicionDeActaEn(datos && typeof datos === 'object' ? datos.definicion : null, idioma, item => textoDeChecklist(t, item)),
+    [datos, idioma, t])
+  return { definicion, cargando: activo && q.isLoading }
+}
+
+/** El checklist de entrega o devolución con el ejecutor común: cada elemento «OK / no OK» y un comentario. */
+export function ChecklistDeActa({ t, definicion, respuestas, onChange, idioma, cargando, disabled }: {
+  t: Traductor; definicion: Definicion; respuestas: Respuestas; onChange: (r: Respuestas) => void; idioma: string
+  cargando?: boolean; disabled?: boolean
+}) {
+  if (cargando) return null
+  if (!preguntasDe(definicion).length) return <p className="alm-hint">{t('alm.checklist_empty')}</p>
   return (
-    <ul className="almf-checklist" aria-label={t('alm.checklist')}>
-      {filas.map((f, i) => (
-        <li key={f.item} className="almf-checklist__fila">
-          <Input label={<><Checkbox checked={f.ok} onChange={(_, e) => cambiar(i, { ok: e.target.checked })} /><span>{textoDeChecklist(t, f.item)}</span></>} value={f.note ?? ''} placeholder={t('alm.checklist_note')} aria-label={`${t('alm.checklist_note')} — ${textoDeChecklist(t, f.item)}`} onChange={e => cambiar(i, { note: e.target.value })} />
-        </li>
-      ))}
-    </ul>
+    <div className="almf-checklist" role="group" aria-label={t('alm.checklist')}>
+      <RellenarFormulario definicion={definicion} respuestas={respuestas} idioma={idioma} conComentario disabled={disabled}
+        onChange={(clave, cambio) => {
+          const previa = respuestas[clave]
+          const base = typeof previa === 'object' && previa !== null && !Array.isArray(previa) ? previa as Respuesta : {}
+          onChange({ ...respuestas, [clave]: { ...base, ...cambio } })
+        }} />
+    </div>
   )
 }
 

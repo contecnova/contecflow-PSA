@@ -54,6 +54,18 @@ def test_migracion_225_encadenada_y_igual_que_los_modelos():
     spec.loader.exec_module(m234)
     for tabla, cols in m234.nombres_de_columnas().items():
         posteriores[tabla] = posteriores.get(tabla, set()) | cols
+    # F5 (migración 236, docs/AUDITORIAS.md §14): externos y portales.
+    spec = importlib.util.spec_from_file_location("m236", REPO / "alembic" / "versions" / "236_auditorias_f5.py")
+    m236 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m236)
+    for tabla, cols in m236.nombres_de_columnas().items():
+        posteriores[tabla] = posteriores.get(tabla, set()) | cols
+    # F7 (migración 241, docs/AUDITORIAS.md §16): `frm_preguntas.extra`.
+    spec = importlib.util.spec_from_file_location("m241", REPO / "alembic" / "versions" / "241_formularios_comunes.py")
+    m241 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m241)
+    for tabla, cols in m241.nombres_de_columnas().items():
+        posteriores[tabla] = posteriores.get(tabla, set()) | cols
     for tabla in m.TABLAS:
         cols = {c.name: c for c in definicion[tabla][0] if isinstance(c, sa.Column)}
         assert cols["organization_id"].nullable is False, tabla
@@ -306,12 +318,13 @@ def test_siembra_idempotente_congelada_y_por_empresa(db):
     org = admin.organization_id
     primero = catalogo.sembrar(db, org)
     db.commit()
-    assert primero["plantillas"]["creadas"] + primero["plantillas"]["sin_cambios"] == 8
+    # 9 desde F5 (30-11-2026): + `autoevaluacion_proveedor` (docs/AUDITORIAS.md §14).
+    assert primero["plantillas"]["creadas"] + primero["plantillas"]["sin_cambios"] == 9
     segundo = catalogo.sembrar(db, org)
     db.commit()
     assert segundo["tipos"]["creados"] == 0 and segundo["niveles_lpa"] == 0
-    assert segundo["plantillas"]["creadas"] == 0 and segundo["plantillas"]["sin_cambios"] == 8
-    assert db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org).count() == 8
+    assert segundo["plantillas"]["creadas"] == 0 and segundo["plantillas"]["sin_cambios"] == 9
+    assert db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org).count() == 9
     assert db.query(FrmBanco).filter(FrmBanco.organization_id == org, FrmBanco.clave == "lpa_proceso").count() == 1
     assert db.query(AudNivelLpa).filter(AudNivelLpa.organization_id == org).count() == 4
     # Versión 1 publicada y congelada con su huella.
@@ -326,7 +339,7 @@ def test_siembra_idempotente_congelada_y_por_empresa(db):
     catalogo.sembrar_tipos(db, org)
     db.commit()
     assert db.get(AudTipo, t.id).umbral_verde == 90.0
-    assert db.query(FrmVersion).filter(FrmVersion.organization_id == org).count() == 8
+    assert db.query(FrmVersion).filter(FrmVersion.organization_id == org).count() == 9
 
 
 # ── Capacidades, BPM y GRC ───────────────────────────────────────────────────
@@ -355,15 +368,16 @@ def test_procesos_bpm_del_modulo_en_el_catalogo():
 
 def test_bloqueo_legal_retencion_y_rgpd_conocen_el_modulo():
     from app.db.bloqueo_legal import TIPOS
-    for clave in ("auditorias", "auditoria_evidencias", "auditoria_accesos_registro", "cert_auditorias",
-                  "cert_accesos_registro"):
+    # D-15 (migración 243): los registros de accesos ya no son tipos (están en la auditoría común).
+    assert "auditoria_accesos_registro" not in TIPOS and "cert_accesos_registro" not in TIPOS
+    for clave in ("auditorias", "auditoria_evidencias", "cert_auditorias"):
         tipo = TIPOS[clave]
         modelo = tipo.modelo()
         for campo in tipo.campos:
             assert hasattr(modelo, campo), (clave, campo)
     for idioma in IDIOMAS:
         texto = (REPO / "frontend" / "src" / "i18n" / "langs" / f"{idioma}.mjs").read_text(encoding="utf8")
-        for clave in ("auditorias", "auditoria_evidencias", "auditoria_accesos_registro"):
+        for clave in ("auditorias", "auditoria_evidencias"):
             assert f"retencion_tipo_{clave}:" in texto, (idioma, clave)
 
 

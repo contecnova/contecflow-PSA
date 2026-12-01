@@ -9,7 +9,7 @@ a las que el equipo invita al cliente desde el chat interno). Reutiliza:
 - la validación de fichero por contenido (`portal_conversation_service.adjuntos
   .validar_fichero`), el antivirus/DLP y el almacén de colaboración;
 - el envío único de colaboración (`messages.send_message`), su auditoría
-  (`collaboration_audit_events`), su bus en tiempo real y su retención y
+  (auditoría común encadenada, resource `collaboration`; D-15), su bus en tiempo real y su retención y
   bloqueo legal (`compliance`).
 
 **Solo el operador llama.** El cliente no tiene ninguna vía de servicio para
@@ -48,8 +48,6 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.core.timeutil import utcnow
 from app.models.collaboration import (
-    CollaborationAttachment,
-    CollaborationAttachmentVersion,
     CollaborationCall,
     CollaborationCallParticipant,
     CollaborationConversation,
@@ -197,20 +195,13 @@ def subir_adjunto(db: Session, client, conversation_id: str, fichero, caption: O
     av_status, av_details, dlp_status, dlp_findings, en_cuarentena = escanear(datos)
     clave = f"{org}/{conversation_id}/{utcnow().strftime('%Y%m%d%H%M%S%f')}_portal_{nombre_para_clave_de_objeto(nombre)}"
     guardado = storage.save_bytes(clave, datos)
-    att = CollaborationAttachment(
-        organization_id=org, conversation_id=conversation_id, message_id=None,
-        uploaded_by_user_id=None, uploaded_by_client_id=client.id,
-        name=nombre[:500], mime_type=mime, size_bytes=guardado.size_bytes,
-        storage_provider=guardado.storage_provider, storage_key=guardado.storage_key, sha256=guardado.sha256,
-        av_status=av_status, av_scanned_at=utcnow(), dlp_status=dlp_status, dlp_findings={"items": dlp_findings},
-        is_quarantined=en_cuarentena,
+    # D-27 (migración 257): el adjunto es un documento del gestor del módulo `chat` (con su versión 1).
+    from app.services.collaboration import adjuntos as _adjuntos_del_chat
+    att = _adjuntos_del_chat.crear(
+        db, org=org, conversation_id=conversation_id, message_id=None, nombre=nombre[:500], mime_type=mime,
+        guardado=guardado, user_id=None, client_id=client.id, av_status=av_status, dlp_status=dlp_status,
+        dlp_findings={"items": dlp_findings}, en_cuarentena=en_cuarentena, av_scanned_at=utcnow(),
     )
-    db.add(att)
-    db.flush()
-    db.add(CollaborationAttachmentVersion(
-        organization_id=org, attachment_id=att.id, version=1, storage_key=guardado.storage_key,
-        size_bytes=guardado.size_bytes, sha256=guardado.sha256, uploaded_by_user_id=None,
-    ))
     if en_cuarentena:
         _atajo_de_cuarentena(db, org, att.id, av_status=av_status, av_details=av_details, dlp_findings=dlp_findings)
     audit_log.write(
@@ -235,11 +226,9 @@ def subir_adjunto(db: Session, client, conversation_id: str, fichero, caption: O
 
 
 def descargar_adjunto(db: Session, client, attachment_id: str) -> tuple[bytes, str, str]:
-    from app.services.collaboration._storage import storage
-    att = db.query(CollaborationAttachment).filter(
-        CollaborationAttachment.id == attachment_id,
-        CollaborationAttachment.organization_id == client.organization_id,
-    ).first()
+    from app.services.collaboration.adjuntos import uno as _adjunto_del_chat
+    from app.services.documentos import adjuntos as _gestor
+    att = _adjunto_del_chat(db, attachment_id, client.organization_id)
     if att is None or not _participa(db, client, att.conversation_id):
         raise error(404, "portal_adjunto_no_encontrado")
     if att.is_quarantined:
@@ -248,14 +237,15 @@ def descargar_adjunto(db: Session, client, attachment_id: str) -> tuple[bytes, s
         msg = db.query(CollaborationMessage).filter(CollaborationMessage.id == att.message_id).first()
         if msg is None or msg.status == "deleted":
             raise error(404, "portal_adjunto_no_encontrado")
-    datos = storage.read(att.storage_key)
+    # D-27: del almacén del chat, con la marca de agua del gestor si la clasificación del adjunto la pide.
+    datos, nombre, mime = _gestor.entregar(db, client, att.doc, _gestor.leer(att.version))
     audit_log.write(
         db, organization_id=att.organization_id, actor_user_id=None, actor_client_id=client.id,
         action="attachment.downloaded", entity_type="attachment", entity_id=att.id,
         payload={"conversation_id": att.conversation_id, "kind": "client"},
     )
     db.commit()
-    return datos, att.mime_type or "application/octet-stream", att.name
+    return datos, mime or "application/octet-stream", nombre or att.name
 
 
 # ── Editar, borrar, reaccionar ───────────────────────────────────────────────
@@ -321,13 +311,13 @@ def editar(db: Session, client, message_id: str, body: str) -> CollaborationMess
 
 def borrar(db: Session, client, message_id: str) -> CollaborationMessage:
     from app.services.collaboration._search import search_engine
+    from app.services.collaboration.adjuntos import de_mensajes
     from app.services.collaboration.compliance import _purgar_adjuntos, legal_held_message_ids
     msg = _mensaje_propio(db, client, message_id)
     if msg.id in legal_held_message_ids(db, msg.organization_id):
         raise error(409, "portal_mensaje_bajo_bloqueo_legal", caso="collaboration")
     _version(db, msg, "delete", client_id=client.id)
-    adjuntos = [a.id for a in db.query(CollaborationAttachment).filter(
-        CollaborationAttachment.message_id == msg.id).all()]
+    adjuntos = [a.id for a in de_mensajes(db, [msg.id])]
     _purgar_adjuntos(db, msg.organization_id, [msg.id])
     db.query(CollaborationReaction).filter(CollaborationReaction.message_id == msg.id).delete(synchronize_session=False)
     msg.status = "deleted"
@@ -606,8 +596,8 @@ def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
         CollaborationMessageVersion.organization_id == org,
         or_(CollaborationMessageVersion.edited_by_client_id.in_(client_ids),
             CollaborationMessageVersion.message_id.in_([m.id for m in mensajes] or [""]))).all()
-    adjuntos = db.query(CollaborationAttachment).filter(
-        CollaborationAttachment.organization_id == org, CollaborationAttachment.uploaded_by_client_id.in_(client_ids)).all()
+    from app.services.collaboration.adjuntos import de_clientes
+    adjuntos = de_clientes(db, org, client_ids)     # D-27: documentos del módulo `chat` que subieron
     reacciones = db.query(CollaborationReaction).filter(
         CollaborationReaction.organization_id == org, CollaborationReaction.client_user_id.in_(client_ids)).all()
     llamadas = db.query(CollaborationCallParticipant).filter(
@@ -644,6 +634,7 @@ def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) 
 
 def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
     """«[ERASED]» en sus mensajes; fuera versiones, adjuntos (y ficheros) y reacciones. No hace commit."""
+    from app.services.collaboration.adjuntos import borrar as _borrar_adjunto, de_clientes
     from app.services.collaboration.compliance import _purgar_adjuntos
     if not client_ids:
         return {"messages": 0, "attachments": 0, "reactions": 0, "edits": 0}
@@ -659,14 +650,12 @@ def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
         m.body = BORRADO
         m.body_html = None
     # Sus adjuntos (los de sus mensajes, con fichero y versiones) y cualquiera
-    # que subiera sin mensaje.
+    # que subiera, tenga mensaje o no (D-27: antes, los que no tenían mensaje se quedaban).
     adjuntos_de_mensajes = _purgar_adjuntos(db, org, ids) if ids else 0
     db.flush()
-    sueltos = [a.message_id for a in db.query(CollaborationAttachment).filter(
-        CollaborationAttachment.organization_id == org,
-        CollaborationAttachment.uploaded_by_client_id.in_(client_ids)).all()]
-    if sueltos:
-        adjuntos_de_mensajes += _purgar_adjuntos(db, org, [m for m in sueltos if m] or [""])
+    for a in de_clientes(db, org, client_ids):
+        _borrar_adjunto(db, a)
+        adjuntos_de_mensajes += 1
     n_reacciones = db.query(CollaborationReaction).filter(
         CollaborationReaction.organization_id == org,
         CollaborationReaction.client_user_id.in_(client_ids)).delete(synchronize_session=False)

@@ -265,7 +265,7 @@ function ConfigTab({ status }: { status?: EstadoM365 | null }) {
             ]}
             columns={[
               { key: 'perm', label: t('pagina_m365.permiso'), render: (_v, r) => <code className="ds-codigo m365-permiso">{r.perm}</code> },
-              { key: 'type', label: t('pagina_m365.tipo'), render: (_v, r) => <span className="u-text2">{r.type}</span> },
+              { key: 'type', label: t('pagina_m365.tipo'), render: (_v, r) => <span className="u-text2">{r.type}{/* sin-enum-ok: termino de Microsoft tal como aparece en Azure */}</span> },
               { key: 'desc', label: t('pagina_m365.funcionalidad'), render: (_v, r) => <span className="u-text2">{r.desc}</span> },
             ]}
           />

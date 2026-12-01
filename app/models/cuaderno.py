@@ -16,16 +16,20 @@ nivel para poder bloquear, exportar y suprimir por persona sin recorrer el árbo
   (lo rehace el servidor al guardar) para «Todas mis tareas y etiquetas» y los avisos.
 - `notebook_links`: vínculos nota ↔ objeto (chips `#`/`@` y objetos creados
   desde la nota), para el chip vivo y el enlace de vuelta.
-- `notebook_tags`: etiquetas propias de cada persona (las de la empresa van en
-  la configuración, `app_settings` clave `cuaderno.config`).
-- `notebook_attachments`: adjuntos, imágenes pegadas, dibujos (SVG generado en
-  el servidor, trazos en `meta`) y audios; el fichero vive en el almacén común.
+- Etiquetas propias de cada persona: `etiquetas` (ámbito `privada`, contexto `cuaderno`; D-26,
+  migración 244; antes `notebook_tags`). Las de la empresa van en la configuración
+  (`app_settings` clave `cuaderno.config`).
+- Adjuntos, imágenes pegadas, dibujos (SVG generado en el servidor, trazos en el
+  metadato `meta`) y audios: D-27 (01-12-2026, migración 257) son documentos del gestor
+  propiedad del módulo `cuaderno` (antes `notebook_attachments`), enlazados con su
+  página y su dueña; el fichero sigue en el almacén común (`app/services/cuaderno/adjuntos.py`).
 - `notebook_templates`: plantillas de la empresa (Configuración › Mi cuaderno).
 
 El estado de colaboración (Yjs) se guarda en `document_collab_snapshots` con
 `document_id` = id de la página (`metadata_json` `{"kind": "notebook_page"}`).
-Al borrar adjuntos o páginas (a mano, papelera, retención o RGPD) sus ficheros
-y sus instantáneas se borran tras confirmar (`app/db/cuaderno_borrado.py`; la baja
+Al borrar páginas (a mano, papelera, retención o RGPD) sus instantáneas se borran tras
+confirmar (`app/db/cuaderno_borrado.py`) y sus adjuntos con sus ficheros
+(`app/db/adjuntos_de_modulo.py`, D-27); la baja
 de una persona, `app/db/cuaderno_baja.py`; los dos se registran en `app/models/__init__.py`).
 """
 import uuid
@@ -119,7 +123,8 @@ class NotebookPage(Base):
     section = relationship("NotebookSection", back_populates="pages")
     items = relationship("NotebookItem", cascade="all, delete-orphan", passive_deletes=False)
     links = relationship("NotebookLink", cascade="all, delete-orphan", passive_deletes=False)
-    attachments = relationship("NotebookAttachment", cascade="all, delete-orphan", passive_deletes=False)
+    # D-27 (migración 257): los adjuntos son documentos del gestor del módulo `cuaderno`; se borran con la página
+    # por `app/db/adjuntos_de_modulo.py` (antes, esta relación en cascada).
 
 
 class NotebookShare(Base):
@@ -170,34 +175,12 @@ class NotebookLink(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
-class NotebookTag(Base):
-    __tablename__ = "notebook_tags"
-
-    id = Column(String(36), primary_key=True, default=_uuid)
-    organization_id = _org()
-    owner_id = _dueno()
-    key = Column(String(40), nullable=False)
-    label = Column(String(80), nullable=False)
-    color = Column(String(20), nullable=True)
-    icon = Column(String(30), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# `NotebookTag` (`notebook_tags`) se retiró el 01-12-2026 (D-26, migración 244): las etiquetas propias de
+# cada persona son `Etiqueta` con `ambito = "privada"`, `contexto = "cuaderno"` y su `owner_id`.
 
 
-class NotebookAttachment(Base):
-    __tablename__ = "notebook_attachments"
-
-    id = Column(String(36), primary_key=True, default=_uuid)
-    organization_id = _org()
-    page_id = Column(String(36), ForeignKey("notebook_pages.id", ondelete="CASCADE"), nullable=False, index=True)
-    owner_id = _dueno()
-    kind = Column(String(20), nullable=False, default="file")   # file | image | drawing | audio
-    file_key = Column(String(500), nullable=False)
-    file_name = Column(String(255), nullable=False)
-    mime_type = Column(String(120), nullable=True)
-    size_bytes = Column(Integer, nullable=False, default=0)
-    meta = Column(Text, nullable=True)                      # JSON: trazos del dibujo, transcripción del audio
-    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# `NotebookAttachment` (`notebook_attachments`) se retiró el 01-12-2026 (D-27, migración 257): cada adjunto es un
+# documento del gestor del módulo `cuaderno` (`AdjuntoDelCuaderno` en `app/services/cuaderno/adjuntos.py`).
 
 
 class NotebookTemplate(Base):

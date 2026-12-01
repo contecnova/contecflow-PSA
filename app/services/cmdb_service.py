@@ -16,7 +16,6 @@ from app.models.project import Project
 from app.models.task import Task
 from app.models.epics import WikiSpace, WikiPage
 from app.models.cmdb import (
-    WikiTag, WikiPageTag,
     KanbanConfig, KanbanColumn,
     SprintPlan, SprintPlanTask,
     SLACalendar, V21SLAHoliday,
@@ -45,69 +44,82 @@ def _404(m):
 # WIKI TAGS
 # ──────────────────────────────────────────────────────────────────────────────
 
+# D-26 (01-12-2026, migración 244): el catálogo de cada espacio es la etiqueta común con
+# `ambito = "espacio"` y cada página etiquetada un enlace (`app/services/etiquetas.py`). Las rutas
+# y sus respuestas no cambian.
+
+def _etiqueta_de_wiki(db: Session, tag_id: str):
+    from app.services import etiquetas
+    t = etiquetas.obtener(db, tag_id, ambito="espacio", contexto="wiki")
+    if t is None:
+        _404("Etiqueta")
+    return t
+
+
 def list_wiki_tags(space_id: str, db: Session) -> list:
-    tags = db.query(WikiTag).filter(WikiTag.space_id == space_id, WikiTag.is_active == True).all()
-    counts = dict(db.query(WikiPageTag.tag_id, func.count(WikiPageTag.id))
-                   .filter(WikiPageTag.tag_id.in_([t.id for t in tags]))
-                   .group_by(WikiPageTag.tag_id).all())
-    return [{"id": t.id, "name": t.name, "color": t.color,
+    from app.services import etiquetas
+    tags = etiquetas.de_espacio(db, space_id)
+    counts = etiquetas.usos(db, [t.id for t in tags])
+    return [{"id": t.id, "name": t.nombre, "color": t.color,
              "page_count": counts.get(t.id, 0)} for t in tags]
 
 
 def create_wiki_tag(space_id: str, name: str, color: str, user_id: str, db: Session) -> dict:
-    if not db.query(WikiSpace).filter(WikiSpace.id == space_id).first():
+    from app.services import etiquetas
+    espacio = db.query(WikiSpace).filter(WikiSpace.id == space_id).first()
+    if not espacio:
         _404("Espacio")
-    t = WikiTag(space_id=space_id, name=name, color=color, created_by=user_id)
-    db.add(t); db.commit(); db.refresh(t)
-    return {"id": t.id, "name": t.name, "color": t.color}
+    t = etiquetas.crear(db, ambito="espacio", contexto="wiki", nombre=name, color=color, space_id=space_id,
+                        organization_id=getattr(espacio, "organization_id", None), created_by=user_id)
+    db.commit(); db.refresh(t)
+    return {"id": t.id, "name": t.nombre, "color": t.color}
 
 
 def update_wiki_tag(tag_id: str, name: str, color: str, db: Session) -> dict:
-    t = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
-    if not t: _404("Etiqueta")
-    t.name = name; t.color = color; db.commit(); db.refresh(t)
-    return {"id": t.id, "name": t.name, "color": t.color}
+    from app.services import etiquetas
+    t = _etiqueta_de_wiki(db, tag_id)
+    etiquetas.cambiar(db, t, nombre=name, color=color)
+    db.commit(); db.refresh(t)
+    return {"id": t.id, "name": t.nombre, "color": t.color}
 
 
 def delete_wiki_tag(tag_id: str, db: Session) -> dict:
-    t = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
-    if not t: _404("Etiqueta")
-    linked_pages = db.query(func.count(WikiPageTag.id)).filter(WikiPageTag.tag_id == tag_id).scalar() or 0
-    if linked_pages > 0:
-        raise error(400, "etiqueta_en_uso", detail=f"No se puede eliminar: la etiqueta esta asociada a {linked_pages} pagina(s)", n=linked_pages)
-    t.is_active = False
+    from app.services import etiquetas
+    t = _etiqueta_de_wiki(db, tag_id)
+    etiquetas.dar_de_baja(db, t)
     db.commit()
-    return {"ok": True, "message": "Etiqueta eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.etiqueta_eliminada")}
 
 
 def add_page_tag(page_id: str, tag_id: str, db: Session) -> dict:
-    if not db.query(WikiPageTag).filter(
-            WikiPageTag.page_id == page_id, WikiPageTag.tag_id == tag_id).first():
-        db.add(WikiPageTag(page_id=page_id, tag_id=tag_id))
-        db.commit()
+    """D-26: la etiqueta y la página deben existir (antes, un id inexistente daba un 500 de la base)."""
+    from app.services import etiquetas
+    t = _etiqueta_de_wiki(db, tag_id)
+    if not db.query(WikiPage.id).filter(WikiPage.id == page_id).first():
+        raise error(404, "no_encontrado", que="pagina")
+    etiquetas.enlazar(db, t, "wiki_page", page_id)
+    db.commit()
     return {"linked": True}
 
 
 def remove_page_tag(page_id: str, tag_id: str, db: Session) -> dict:
-    pt = db.query(WikiPageTag).filter(
-        WikiPageTag.page_id == page_id, WikiPageTag.tag_id == tag_id).first()
-    if pt: db.delete(pt); db.commit()
+    from app.services import etiquetas
+    if etiquetas.desenlazar(db, tag_id, "wiki_page", page_id):
+        db.commit()
     return {"unlinked": True}
 
 
 def get_page_tags(page_id: str, db: Session) -> list:
-    pts = db.query(WikiPageTag).options(joinedload(WikiPageTag.tag)).filter(
-        WikiPageTag.page_id == page_id).all()
-    return [{"id": pt.tag.id, "name": pt.tag.name, "color": pt.tag.color}
-            for pt in pts if pt.tag and pt.tag.is_active]
+    from app.services import etiquetas
+    return [{"id": en.etiqueta.id, "name": en.etiqueta.nombre, "color": en.etiqueta.color}
+            for en in etiquetas.enlaces_de(db, "wiki_page", page_id)
+            if en.etiqueta is not None and en.etiqueta.is_active and en.etiqueta.ambito == "espacio"]
 
 
 def get_pages_by_tag(space_id: str, tag_id: str, db: Session) -> list:
-    tag = db.query(WikiTag).filter(WikiTag.id == tag_id, WikiTag.is_active == True).first()
-    if not tag:
-        _404("Etiqueta")
-    pts = db.query(WikiPageTag).filter(WikiPageTag.tag_id == tag_id).all()
-    page_ids = [p.page_id for p in pts]
+    from app.services import etiquetas
+    _etiqueta_de_wiki(db, tag_id)
+    page_ids = etiquetas.objetos_con(db, tag_id, "wiki_page")
     pages = db.query(WikiPage).filter(
         WikiPage.id.in_(page_ids), WikiPage.space_id == space_id).all()
     return [{"id": p.id, "title": p.title, "slug": p.slug} for p in pages]
@@ -290,7 +302,7 @@ def delete_kanban_column(column_id: str, db: Session) -> dict:
         raise error(400, "kanban_columna_en_uso", n=tasks_using_column)
     col.is_active = False
     db.commit()
-    return {"ok": True, "message": "Columna eliminada correctamente"}
+    return {"ok": True, "message": texto("ok.columna_eliminada")}
 
 
 def get_kanban_board(
@@ -473,7 +485,7 @@ def delete_sprint_plan(plan_id: str, db: Session) -> dict:
         raise error(400, "plan_aceptado_no_eliminable")
     plan.is_active = False
     db.commit()
-    return {"ok": True, "message": "Plan eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.plan_eliminado")}
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -532,7 +544,7 @@ def delete_sla_calendar(cal_id: str, db: Session) -> dict:
                     politicas=nombres)
     c.is_active = False
     db.commit()
-    return {"ok": True, "message": "Calendario eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.calendario_eliminado")}
 
 
 def list_sla_holidays(cal_id: str, db: Session) -> list:
@@ -590,7 +602,7 @@ def delete_sla_holiday(cal_id: str, holiday_id: str, db: Session) -> dict:
     if not h: _404("Festivo")
     h.is_active = False
     db.commit()
-    return {"ok": True, "message": "Festivo eliminado correctamente"}
+    return {"ok": True, "message": texto("ok.festivo_eliminado")}
 
 
 def check_is_business_day(cal_id: str, check_date: str, db: Session) -> dict:

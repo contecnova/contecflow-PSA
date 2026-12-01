@@ -19,29 +19,37 @@ from app.models.workflow_designer import (
 )
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error, desde_valor
+from app.services.textos_de_salida import texto
 
 
 # ── Catálogo de nodos ─────────────────────────────────────────────────────────
 # El frontend lo consume vía /workflow-designer/schema. Cada entrada describe
 # qué metadatos puede llevar el nodo y qué outputs produce.
 NODE_CATALOG: list[dict] = [
-    {"type": "start",        "label": "Inicio",          "outputs": ["next"],                    "fields": []},
-    {"type": "end",          "label": "Fin",             "outputs": [],                          "fields": ["final_status"]},
-    {"type": "state",        "label": "Estado",          "outputs": ["next"],                    "fields": ["status", "assignee_role", "sla_hours"]},
+    {"type": "start",        "label": None,          "outputs": ["next"],                    "fields": []},
+    {"type": "end",          "label": None,             "outputs": [],                          "fields": ["final_status"]},
+    {"type": "state",        "label": None,          "outputs": ["next"],                    "fields": ["status", "assignee_role", "sla_hours"]},
     # FIX: el tipo "action" se usaba en tests y workflows existentes pero no
     # estaba registrado en el catálogo → validate_graph rechazaba como tipo
     # desconocido. Es un nodo genérico que ejecuta una acción nombrada
     # (set_priority, set_assignee, set_status, run_script, etc.) con params.
-    {"type": "action",       "label": "Acción",          "outputs": ["next"],                    "fields": ["action", "params"]},
-    {"type": "decision",     "label": "Decisión",        "outputs": ["true", "false"],           "fields": ["expression"]},
-    {"type": "approval",     "label": "Aprobación",      "outputs": ["approved", "rejected"],    "fields": ["approver_role", "deadline_hours"]},
-    {"type": "wait",         "label": "Espera / Timer",  "outputs": ["next"],                    "fields": ["wait_minutes", "until_field"]},
-    {"type": "notify",       "label": "Notificar",       "outputs": ["next"],                    "fields": ["channel", "template_id", "recipients"]},
-    {"type": "http_call",    "label": "Llamada HTTP",    "outputs": ["success", "failure"],      "fields": ["method", "url", "headers", "body_template"]},
-    {"type": "create_ticket","label": "Crear ticket",    "outputs": ["next"],                    "fields": ["queue", "title_template", "priority"]},
+    {"type": "action",       "label": None,          "outputs": ["next"],                    "fields": ["action", "params"]},
+    {"type": "decision",     "label": None,        "outputs": ["true", "false"],           "fields": ["expression"]},
+    {"type": "approval",     "label": None,      "outputs": ["approved", "rejected"],    "fields": ["approver_role", "deadline_hours"]},
+    {"type": "wait",         "label": None,  "outputs": ["next"],                    "fields": ["wait_minutes", "until_field"]},
+    {"type": "notify",       "label": None,       "outputs": ["next"],                    "fields": ["channel", "template_id", "recipients"]},
+    {"type": "http_call",    "label": None,    "outputs": ["success", "failure"],      "fields": ["method", "url", "headers", "body_template"]},
+    {"type": "create_ticket","label": None,    "outputs": ["next"],                    "fields": ["queue", "title_template", "priority"]},
 ]
 
 ALLOWED_NODE_TYPES = {n["type"] for n in NODE_CATALOG}
+
+
+def catalogo_de_nodos() -> list[dict]:
+    """`NODE_CATALOG` con la etiqueta de cada tipo en el idioma de la petición (30-11-2026, `wfd.nodo.*`)."""
+    return [{**n, "label": texto(f"wfd.nodo.{n['type']}")} for n in NODE_CATALOG]
+
+
 PROCESS_TYPES = ["ticket", "change", "approval"]
 
 
@@ -75,16 +83,16 @@ def _indexar_nodos(nodes: list, errors: list[str]) -> dict[str, dict]:
     for n in nodes:
         nid = str(n.get("id", "")).strip()
         if not nid:
-            errors.append("hay un nodo sin id")
+            errors.append(texto("wfd.validar.nodo_sin_id"))
             continue
         if nid in seen_ids:
-            errors.append(f"id de nodo duplicado: {nid!r}")
+            errors.append(texto("wfd.validar.id_duplicado", nodo=nid))
             continue
         seen_ids.add(nid)
         node_by_id[nid] = n
         ntype = str(n.get("type", "")).strip()
         if ntype not in ALLOWED_NODE_TYPES:
-            errors.append(f"nodo {nid!r} usa tipo desconocido {ntype!r}")
+            errors.append(texto("wfd.validar.tipo_desconocido", nodo=nid, tipo=ntype))
     return node_by_id
 
 
@@ -99,10 +107,10 @@ def _comprobar_extremos(nodes: list, errors: list[str]) -> tuple[list, list]:
     ends = [n for n in nodes if n.get("type") == "end"]
     if len(starts) != 1:
         errors.append(
-            f"el workflow debe tener exactamente 1 nodo 'start' (encontrados: {len(starts)})"
+            texto("wfd.validar.un_inicio", n=len(starts))
         )
     if not ends:
-        errors.append("el workflow debe tener al menos un nodo 'end'")
+        errors.append(texto("wfd.validar.sin_fin"))
     return starts, ends
 
 
@@ -124,14 +132,14 @@ def _indexar_aristas(
         tgt = str(e.get("target", "")).strip()
         branch = str(e.get("branch", e.get("type", "default")))
         if not src or not tgt:
-            errors.append(f"arista #{idx} sin source/target válidos")
+            errors.append(texto("wfd.validar.arista_incompleta", n=idx))
             continue
         if src not in node_by_id:
-            errors.append(f"arista #{idx}: source {src!r} no existe")
+            errors.append(texto("wfd.validar.arista_origen", n=idx, nodo=src))
         if tgt not in node_by_id:
-            errors.append(f"arista #{idx}: target {tgt!r} no existe")
+            errors.append(texto("wfd.validar.arista_destino", n=idx, nodo=tgt))
         if src == tgt:
-            warnings.append(f"arista en bucle sobre el mismo nodo {src!r}")
+            warnings.append(texto("wfd.validar.bucle", nodo=src))
         out_adj[src].append((tgt, branch))
         in_adj[tgt].append(src)
     return out_adj, in_adj
@@ -157,16 +165,16 @@ def _avisar_puertos_y_conexiones(
         actual_branches = {b for _, b in out_adj.get(nid, [])}
         for req in required_outputs:
             if req not in actual_branches:
-                warnings.append(f"nodo {nid!r} ({ntype}) no tiene salida '{req}' conectada")
+                warnings.append(texto("wfd.validar.salida_sin_conectar", nodo=nid, tipo=texto(f"wfd.nodo.{ntype}"), salida=req))
         if ntype == "start" and in_adj.get(nid):
-            warnings.append(f"nodo start {nid!r} tiene aristas de entrada")
+            warnings.append(texto("wfd.validar.inicio_con_entrada", nodo=nid))
         if ntype == "end" and out_adj.get(nid):
-            warnings.append(f"nodo end {nid!r} tiene aristas de salida")
+            warnings.append(texto("wfd.validar.fin_con_salida", nodo=nid))
         if ntype not in {"start", "end"}:
             if not in_adj.get(nid):
-                warnings.append(f"nodo {nid!r} no tiene entrada")
+                warnings.append(texto("wfd.validar.sin_entrada", nodo=nid))
             if not out_adj.get(nid):
-                warnings.append(f"nodo {nid!r} no tiene salida")
+                warnings.append(texto("wfd.validar.sin_salida", nodo=nid))
 
 
 def _avisar_inalcanzables(
@@ -189,7 +197,7 @@ def _avisar_inalcanzables(
                 q.append(tgt)
     unreachable = [nid for nid in node_by_id if nid not in seen]
     if unreachable:
-        warnings.append(f"nodos inalcanzables desde start: {', '.join(sorted(unreachable))}")
+        warnings.append(texto("wfd.validar.inalcanzables", nodos=", ".join(sorted(unreachable))))
 
 
 def _avisar_sin_camino_a_end(
@@ -218,7 +226,7 @@ def _avisar_sin_camino_a_end(
                 q.append(src)
     dead_ends = [nid for nid in node_by_id if nid not in reach_end]
     if dead_ends:
-        warnings.append(f"nodos sin camino a un end: {', '.join(sorted(dead_ends))}")
+        warnings.append(texto("wfd.validar.sin_camino_a_fin", nodos=", ".join(sorted(dead_ends))))
 
 
 def _hay_ciclo(
@@ -278,8 +286,7 @@ def _avisar_tipos_que_el_motor_no_ejecuta(nodes: list, warnings: list[str]) -> N
     })
     for tipo in sin_motor:
         warnings.append(
-            f"el nodo de tipo '{tipo}' se puede guardar pero el motor no sabe "
-            f"ejecutarlo: la ejecución fallará al llegar a él"
+            texto("wfd.validar.sin_motor", tipo=texto(f"wfd.nodo.{tipo}"))
         )
 
 
@@ -327,7 +334,7 @@ def validate_graph(graph: dict) -> dict:
     _avisar_inalcanzables(starts, node_by_id, out_adj, warnings)
     _avisar_sin_camino_a_end(ends, node_by_id, in_adj, warnings)
     if _hay_ciclo(node_by_id, out_adj):
-        warnings.append("el grafo contiene un ciclo (asegúrate de que está intencionado)")
+        warnings.append(texto("wfd.validar.ciclo"))
 
     return {
         "valid": True,
@@ -482,21 +489,24 @@ def serialize_version(v: WorkflowBlueprintVersion) -> dict:
 
 # ── Templates pre-construidas ─────────────────────────────────────────────────
 def builtin_templates() -> list[dict]:
-    """Plantillas listas para clonar como punto de partida."""
+    """Plantillas listas para clonar como punto de partida.
+
+    30-11-2026: nombre, descripción y etiquetas en el idioma de la petición (`wfd.plantilla.*`).
+    """
     return [
         {
             "id": "incident_triage",
-            "name": "Triaje de incidentes",
+            "name": texto("wfd.plantilla.incident_triage.name"),
             "process_type": "ticket",
-            "description": "Asignación + priorización + escalado por SLA",
+            "description": texto("wfd.plantilla.incident_triage.description"),
             "graph": {
                 "nodes": [
-                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": "Nuevo ticket"}},
-                    {"id": "n2", "type": "decision", "position": {"x": 240, "y": 200}, "data": {"label": "¿Crítico?", "config": {"expression": "priority == 'P1'"}}},
-                    {"id": "n3", "type": "state", "position": {"x": 460, "y": 90}, "data": {"label": "Asignado L2", "config": {"status": "in_progress", "assignee_role": "support_l2", "sla_hours": 2}}},
-                    {"id": "n4", "type": "state", "position": {"x": 460, "y": 310}, "data": {"label": "Cola estándar", "config": {"status": "queued", "assignee_role": "support_l1", "sla_hours": 24}}},
-                    {"id": "n5", "type": "approval", "position": {"x": 700, "y": 90}, "data": {"label": "Confirmar resolución", "config": {"approver_role": "support_lead"}}},
-                    {"id": "n6", "type": "end", "position": {"x": 920, "y": 200}, "data": {"label": "Cerrado"}},
+                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": texto("wfd.plantilla.incident_triage.n1")}},
+                    {"id": "n2", "type": "decision", "position": {"x": 240, "y": 200}, "data": {"label": texto("wfd.plantilla.incident_triage.n2"), "config": {"expression": "priority == 'P1'"}}},
+                    {"id": "n3", "type": "state", "position": {"x": 460, "y": 90}, "data": {"label": texto("wfd.plantilla.incident_triage.n3"), "config": {"status": "in_progress", "assignee_role": "support_l2", "sla_hours": 2}}},
+                    {"id": "n4", "type": "state", "position": {"x": 460, "y": 310}, "data": {"label": texto("wfd.plantilla.incident_triage.n4"), "config": {"status": "queued", "assignee_role": "support_l1", "sla_hours": 24}}},
+                    {"id": "n5", "type": "approval", "position": {"x": 700, "y": 90}, "data": {"label": texto("wfd.plantilla.incident_triage.n5"), "config": {"approver_role": "support_lead"}}},
+                    {"id": "n6", "type": "end", "position": {"x": 920, "y": 200}, "data": {"label": texto("wfd.plantilla.incident_triage.n6")}},
                 ],
                 "edges": [
                     {"id": "e1", "source": "n1", "target": "n2", "branch": "next"},
@@ -511,18 +521,18 @@ def builtin_templates() -> list[dict]:
         },
         {
             "id": "change_approval",
-            "name": "Aprobación de cambios (CAB)",
+            "name": texto("wfd.plantilla.change_approval.name"),
             "process_type": "change",
-            "description": "Riesgo bajo auto-aprobado · alto requiere CAB",
+            "description": texto("wfd.plantilla.change_approval.description"),
             "graph": {
                 "nodes": [
-                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": "Nuevo cambio"}},
-                    {"id": "n2", "type": "decision", "position": {"x": 240, "y": 200}, "data": {"label": "¿Riesgo?", "config": {"expression": "risk in ('high','critical')"}}},
-                    {"id": "n3", "type": "approval", "position": {"x": 470, "y": 90}, "data": {"label": "Aprueba CAB", "config": {"approver_role": "cab_member", "deadline_hours": 48}}},
-                    {"id": "n4", "type": "state", "position": {"x": 470, "y": 310}, "data": {"label": "Auto-aprobado", "config": {"status": "approved"}}},
-                    {"id": "n5", "type": "state", "position": {"x": 720, "y": 200}, "data": {"label": "Programado", "config": {"status": "scheduled"}}},
-                    {"id": "n6", "type": "end", "position": {"x": 940, "y": 90}, "data": {"label": "Rechazado"}},
-                    {"id": "n7", "type": "end", "position": {"x": 940, "y": 300}, "data": {"label": "Implementado"}},
+                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": texto("wfd.plantilla.change_approval.n1")}},
+                    {"id": "n2", "type": "decision", "position": {"x": 240, "y": 200}, "data": {"label": texto("wfd.plantilla.change_approval.n2"), "config": {"expression": "risk in ('high','critical')"}}},
+                    {"id": "n3", "type": "approval", "position": {"x": 470, "y": 90}, "data": {"label": texto("wfd.plantilla.change_approval.n3"), "config": {"approver_role": "cab_member", "deadline_hours": 48}}},
+                    {"id": "n4", "type": "state", "position": {"x": 470, "y": 310}, "data": {"label": texto("wfd.plantilla.change_approval.n4"), "config": {"status": "approved"}}},
+                    {"id": "n5", "type": "state", "position": {"x": 720, "y": 200}, "data": {"label": texto("wfd.plantilla.change_approval.n5"), "config": {"status": "scheduled"}}},
+                    {"id": "n6", "type": "end", "position": {"x": 940, "y": 90}, "data": {"label": texto("wfd.plantilla.change_approval.n6")}},
+                    {"id": "n7", "type": "end", "position": {"x": 940, "y": 300}, "data": {"label": texto("wfd.plantilla.change_approval.n7")}},
                 ],
                 "edges": [
                     {"id": "e1", "source": "n1", "target": "n2", "branch": "next"},
@@ -537,17 +547,17 @@ def builtin_templates() -> list[dict]:
         },
         {
             "id": "vacation_request",
-            "name": "Solicitud de vacaciones",
+            "name": texto("wfd.plantilla.vacation_request.name"),
             "process_type": "approval",
-            "description": "Aprobación del responsable + notificación a RRHH",
+            "description": texto("wfd.plantilla.vacation_request.description"),
             "graph": {
                 "nodes": [
-                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": "Solicitud"}},
-                    {"id": "n2", "type": "approval", "position": {"x": 280, "y": 200}, "data": {"label": "Aprueba responsable", "config": {"approver_role": "manager", "deadline_hours": 72}}},
-                    {"id": "n3", "type": "notify", "position": {"x": 520, "y": 100}, "data": {"label": "Aviso a RRHH", "config": {"channel": "email", "recipients": "hr"}}},
-                    {"id": "n4", "type": "notify", "position": {"x": 520, "y": 300}, "data": {"label": "Aviso al solicitante (no)", "config": {"channel": "in_app"}}},
-                    {"id": "n5", "type": "end", "position": {"x": 760, "y": 100}, "data": {"label": "Aprobado"}},
-                    {"id": "n6", "type": "end", "position": {"x": 760, "y": 300}, "data": {"label": "Rechazado"}},
+                    {"id": "n1", "type": "start", "position": {"x": 60, "y": 200}, "data": {"label": texto("wfd.plantilla.vacation_request.n1")}},
+                    {"id": "n2", "type": "approval", "position": {"x": 280, "y": 200}, "data": {"label": texto("wfd.plantilla.vacation_request.n2"), "config": {"approver_role": "manager", "deadline_hours": 72}}},
+                    {"id": "n3", "type": "notify", "position": {"x": 520, "y": 100}, "data": {"label": texto("wfd.plantilla.vacation_request.n3"), "config": {"channel": "email", "recipients": "hr"}}},
+                    {"id": "n4", "type": "notify", "position": {"x": 520, "y": 300}, "data": {"label": texto("wfd.plantilla.vacation_request.n4"), "config": {"channel": "in_app"}}},
+                    {"id": "n5", "type": "end", "position": {"x": 760, "y": 100}, "data": {"label": texto("wfd.plantilla.vacation_request.n5")}},
+                    {"id": "n6", "type": "end", "position": {"x": 760, "y": 300}, "data": {"label": texto("wfd.plantilla.vacation_request.n6")}},
                 ],
                 "edges": [
                     {"id": "e1", "source": "n1", "target": "n2", "branch": "next"},
@@ -655,8 +665,25 @@ def grafo_de_cabecera(blueprint: WorkflowBlueprint) -> dict:
 def list_runs(
     db: Session, user, *, blueprint_id: Optional[str] = None,
     status: Optional[str] = None, limit: int = 50,
+) -> list:
+    """Las ejecuciones de la organizacion del usuario, mas recientes primero.
+
+    FLUJOS_EN_BPM P4 (30-11-2026): las nuevas son instancias BPMN (vistas con la forma de un
+    `WorkflowRun`, `flujos_comunes.en_bpmn.VistaEjecucionSd`); mientras el motor viejo no se retira
+    (P6) se mezclan con las suyas."""
+    from app.services.flujos_comunes import en_bpmn, retirada
+    vistas = en_bpmn.sd_listar(db, _org_de(user), blueprint_id=blueprint_id, status=status, limit=limit)
+    if retirada.retirado(db, "M5"):
+        return vistas
+    viejas = list_runs_del_motor_viejo(db, user, blueprint_id=blueprint_id, status=status, limit=limit)
+    return en_bpmn.mezclar_por_inicio(vistas, viejas, limit)
+
+
+def list_runs_del_motor_viejo(
+    db: Session, user, *, blueprint_id: Optional[str] = None,
+    status: Optional[str] = None, limit: int = 50,
 ) -> list[WorkflowRun]:
-    """Las ejecuciones de la organizacion del usuario, mas recientes primero."""
+    """Las del motor viejo (`sd_workflow_runs`), mientras conviven."""
     q = (
         db.query(WorkflowRun)
         .filter(WorkflowRun.organization_id == _org_de(user))
@@ -676,7 +703,16 @@ def run_propio(db: Session, user, run_id: str) -> WorkflowRun:
     asi que reanudar o **cancelar** una ejecucion dependia solo del filtro
     implicito. Cancelar es una escritura, y una escritura no debe apoyarse en
     una red de seguridad.
+
+    FLUJOS_EN_BPM P4: primero la instancia BPMN con ese id (las nuevas y, tras la retirada, las
+    copiadas del motor viejo con su mismo id); si no, la del motor viejo mientras no se retire.
     """
+    from app.services.flujos_comunes import en_bpmn, retirada
+    vista = en_bpmn.sd_vista(db, run_id, _org_de(user))
+    if vista is not None:
+        return vista
+    if retirada.retirado(db, "M5"):
+        raise error(404, "no_encontrado", detail="Run not found", que="ejecucion")
     fila = (
         db.query(WorkflowRun)
         .filter(
@@ -769,8 +805,21 @@ def iniciar_ejecucion(db: Session, user, blueprint_id: str, *,
     ejecutar el blueprint de otro cliente era el filtro implicito.
     """
     from app.services.service_desk import workflow_engine as engine
+    from app.services.flujos_comunes import en_bpmn
 
     bp = blueprint_propio(db, user, blueprint_id)
+    if en_bpmn.usa_bpmn(db, getattr(user, "organization_id", None), "M5"):
+        # FLUJOS_EN_BPM P4: la ejecución nueva arranca en el motor BPMN común.
+        try:
+            inst_id = en_bpmn.sd_arrancar(
+                db, bp, target_entity_type=target_entity_type, target_entity_id=target_entity_id,
+                context=context, user_id=user.id, organization_id=getattr(user, "organization_id", None),
+                confirmar=True,
+            )
+        except ValueError as exc:
+            raise desde_valor(400, exc)
+        db.commit()
+        return en_bpmn.sd_vista(db, inst_id, _org_de(user))
     try:
         run = engine.start_run(
             db,
@@ -795,6 +844,14 @@ def reanudar_ejecucion(db: Session, user, run_id: str, *, branch: Optional[str],
     run = run_propio(db, user, run_id)
     if run.status != WorkflowRunStatus.waiting:
         raise error(400, "ejecucion_no_en_espera", detail=f"run no está en waiting (estado actual: {run.status.value if hasattr(run.status,'value') else run.status})", estado=run.status.value if hasattr(run.status,'value') else run.status)
+    from app.services.flujos_comunes import en_bpmn
+    if isinstance(run, en_bpmn.VistaEjecucionSd):
+        try:
+            en_bpmn.sd_reanudar(db, run, branch=branch, payload=payload, user=user)
+        except ValueError as exc:
+            raise desde_valor(400, exc)
+        db.commit()
+        return en_bpmn.sd_vista(db, run.id, _org_de(user))
     try:
         engine.resume(db, run, branch=branch, payload=payload, user_id=user.id)
     except ValueError as exc:
@@ -808,6 +865,11 @@ def cancelar_ejecucion(db: Session, user, run_id: str, reason: Optional[str]):
     from app.services.service_desk import workflow_engine as engine
 
     run = run_propio(db, user, run_id)
+    from app.services.flujos_comunes import en_bpmn
+    if isinstance(run, en_bpmn.VistaEjecucionSd):
+        en_bpmn.sd_cancelar(db, run, reason=reason, user=user)
+        db.commit()
+        return en_bpmn.sd_vista(db, run.id, _org_de(user))
     engine.cancel_run(db, run, reason=reason)
     db.commit()
     return run

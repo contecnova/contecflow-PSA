@@ -31,6 +31,7 @@ from app.models.politicas import (EvaluacionDePolitica, FilaDeTablaDeReferencia,
 from app.services.politicas import catalogo, motor, resultados as res
 from app.services.politicas.condiciones import validar_arbol
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 AMBITO_CLAVES = ("departamentos", "equipos", "roles", "ubicaciones", "personas",
                  # Rev. 180: grupos y excepciones (personas o grupos que quedan fuera).
@@ -75,7 +76,7 @@ def guardar_tipos_de_documento(db: Session, usuario, tipos: list[str]) -> list[s
     que use una política vigente o un justificante.
     """
     import re
-    from app.models.expenses import ExpenseAttachment
+    from app.models.documents import Document
     from app.services import settings_service as s
     limpios = list(dict.fromkeys(str(t).strip().lower() for t in tipos or [] if str(t).strip()))
     malos = [t for t in limpios if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", t)]
@@ -88,8 +89,9 @@ def guardar_tipos_de_documento(db: Session, usuario, tipos: list[str]) -> list[s
     for p in db.query(Politica).filter(Politica.estado != "retirada").all():
         texto = json.dumps([regla_dict(r) for r in p.reglas])
         en_uso |= {t for t in quitados if f'"{t}"' in texto}
-    en_uso |= {t for (t,) in db.query(ExpenseAttachment.document_type)
-               .filter(ExpenseAttachment.document_type.in_(quitados or [""])).distinct()}
+    # D-27 (migración 257): el tipo de cada justificante es un metadato de su documento (módulo `gastos`).
+    en_uso |= {(m or {}).get("tipo_de_documento") for (m,) in db.query(Document.metadatos)
+               .filter(Document.modulo == "gastos")} & set(quitados)
     if en_uso:
         raise error(409, "tipos_documento_en_uso", tipos=sorted(en_uso))
     s.set_runtime_value(db, "politicas", "POLICY_DOCUMENT_TYPES", ",".join(limpios), _org(usuario),
@@ -143,47 +145,47 @@ def validar(db: Session, usuario, doc: dict) -> list[dict]:
     try:
         dominio = catalogo.dominio(doc.get("dominio") or "")
     except ErrorDeDominio:
-        return [{"ruta": "dominio", "mensaje": "elige un dominio"}]
+        return [{"ruta": "dominio", "mensaje": texto("pol.validar.elige_dominio")}]
     if not (doc.get("nombre") or "").strip():
-        errores.append({"ruta": "nombre", "mensaje": "la política necesita nombre"})
+        errores.append({"ruta": "nombre", "mensaje": texto("pol.validar.sin_nombre")})
     desde, hasta = _fecha(doc.get("vigente_desde")), _fecha(doc.get("vigente_hasta"))
     if desde and hasta and hasta < desde:
-        errores.append({"ruta": "vigente_hasta", "mensaje": "la vigencia termina antes de empezar"})
+        errores.append({"ruta": "vigente_hasta", "mensaje": texto("pol.validar.vigencia")})
     for u in (doc.get("ambito") or {}).get("ubicaciones") or []:
         if len(str(u).split("/", 1)[0]) != 2:
-            errores.append({"ruta": "ambito.ubicaciones", "mensaje": f"ubicación no válida: {u}"})
+            errores.append({"ruta": "ambito.ubicaciones", "mensaje": texto("pol.validar.ubicacion", ubicacion=u)})
     reglas = doc.get("reglas") or []
     if len(reglas) > MAX_REGLAS:
-        errores.append({"ruta": "reglas", "mensaje": f"máximo {MAX_REGLAS} reglas"})
+        errores.append({"ruta": "reglas", "mensaje": texto("pol.validar.max_reglas", n=MAX_REGLAS)})
     tipos_doc = tipos_de_documento_de(db, dominio, _org(usuario))
     tablas = {t.id for t in db.query(TablaDeReferencia.id).all()}
     for i, r in enumerate(reglas):
         ruta = f"reglas[{i}]"
         if not (r.get("nombre") or "").strip():
-            errores.append({"ruta": f"{ruta}.nombre", "mensaje": "la regla necesita nombre"})
+            errores.append({"ruta": f"{ruta}.nombre", "mensaje": texto("pol.validar.regla_sin_nombre")})
         validar_arbol(dominio, r.get("condicion"), f"{ruta}.condicion", errores)
         res.validar(dominio, r.get("resultados") or [], f"{ruta}.resultados", errores, tipos_doc)
         exc = r.get("exceso")
         if exc and exc.get("campo"):
             campo = dominio.campo(exc["campo"])
             if campo is None or campo.tipo not in ("importe", "numero"):
-                errores.append({"ruta": f"{ruta}.exceso.campo", "mensaje": "el exceso se mide sobre un importe o un número"})
+                errores.append({"ruta": f"{ruta}.exceso.campo", "mensaje": texto("pol.validar.exceso_campo")})
             ref = exc.get("referencia") or {}
             if ref.get("tipo") not in ("valor", "campo", "tabla"):
-                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": "elige la referencia del exceso"})
+                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.exceso_referencia")})
             if ref.get("tipo") == "tabla" and ref.get("tabla_id") not in tablas:
-                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": "esa tabla de referencia no existe"})
+                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.tabla_no_existe")})
             previo = None
             bandas = sorted(exc.get("bandas") or [], key=lambda b: float(b.get("desde") or 0))
             if not bandas:
-                errores.append({"ruta": f"{ruta}.exceso.bandas", "mensaje": "añade al menos una banda"})
+                errores.append({"ruta": f"{ruta}.exceso.bandas", "mensaje": texto("pol.validar.sin_bandas")})
             for j, b in enumerate(bandas):
                 d0 = float(b.get("desde") or 0)
                 h0 = b.get("hasta")
                 if d0 < 0 or (h0 not in (None, "") and float(h0) <= d0):
-                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": "la banda debe ir de menos a más"})
+                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.banda_orden")})
                 if previo is not None and (previo in (None, "") or d0 < float(previo)):
-                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": "las bandas se solapan"})
+                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.bandas_solapan")})
                 previo = h0
                 res.validar(dominio, b.get("resultados") or [], f"{ruta}.exceso.bandas[{j}].resultados", errores, tipos_doc)
         _tablas_de_arbol(r.get("condicion"), tablas, f"{ruta}.condicion", errores)
@@ -195,7 +197,7 @@ def _tablas_de_arbol(nodo, existentes: set, ruta: str, errores: list) -> None:
         return
     ref = nodo.get("referencia") or {}
     if ref.get("tipo") == "tabla" and ref.get("tabla_id") not in existentes:
-        errores.append({"ruta": ruta, "mensaje": "esa tabla de referencia no existe"})
+        errores.append({"ruta": ruta, "mensaje": texto("pol.validar.tabla_no_existe")})
     for i, h in enumerate(nodo.get("hijos") or []):
         _tablas_de_arbol(h, existentes, f"{ruta}.hijos[{i}]", errores)
 
@@ -203,7 +205,7 @@ def _tablas_de_arbol(nodo, existentes: set, ruta: str, errores: list) -> None:
 def _exigir_valida(db, usuario, doc) -> None:
     errores = validar(db, usuario, doc)
     if errores:
-        raise ErrorDeDominio(422, {"message": "La política tiene errores", "errors": errores})
+        raise ErrorDeDominio(422, {"message": texto("pol.validar.con_errores"), "errors": errores})
 
 
 # ── Políticas ────────────────────────────────────────────────────────────────
@@ -484,7 +486,7 @@ def validar_filas(t: TablaDeReferencia, filas: list[dict]) -> tuple[list[dict], 
     """(filas normalizadas, errores con su fila). Sin duplicados de (país, ciudad, categoría, desde)."""
     limpias, errores, vistas = [], [], set()
     if len(filas) > MAX_FILAS:
-        return [], [{"fila": None, "mensaje": f"máximo {MAX_FILAS} filas"}]
+        return [], [{"fila": None, "mensaje": texto("pol.validar.max_filas", n=MAX_FILAS)}]
     for i, f in enumerate(filas):
         pais = (f.get("pais") or "").strip().upper() or None
         ciudad = (f.get("ciudad") or "").strip() or None
@@ -493,24 +495,24 @@ def validar_filas(t: TablaDeReferencia, filas: list[dict]) -> tuple[list[dict], 
         try:
             valor = float(f.get("valor"))
         except (TypeError, ValueError):
-            errores.append({"fila": i, "mensaje": "el valor debe ser un número"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.valor_numero")})
             continue
         if pais and len(pais) != 2:
-            errores.append({"fila": i, "mensaje": "el país es un código de dos letras (ES, FR…)"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.pais")})
         if ciudad and not pais:
-            errores.append({"fila": i, "mensaje": "una ciudad necesita su país"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.ciudad_sin_pais")})
         if t.tipo_de_valor == "importe" and not moneda:
-            errores.append({"fila": i, "mensaje": "falta la moneda"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.falta_moneda")})
         try:
             desde, hasta = _fecha(f.get("vigente_desde")), _fecha(f.get("vigente_hasta"))
         except ErrorDeDominio:
-            errores.append({"fila": i, "mensaje": "fecha no válida"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.fecha")})
             continue
         if desde and hasta and hasta < desde:
-            errores.append({"fila": i, "mensaje": "la vigencia termina antes de empezar"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.vigencia")})
         clave = (pais, (ciudad or "").lower(), categoria, desde)
         if clave in vistas:
-            errores.append({"fila": i, "mensaje": "fila repetida (mismo país, ciudad, categoría y desde)"})
+            errores.append({"fila": i, "mensaje": texto("pol.validar.fila_repetida")})
         vistas.add(clave)
         limpias.append({"pais": pais, "ciudad": ciudad, "categoria": categoria, "valor": valor,
                         "moneda": moneda if t.tipo_de_valor == "importe" else None,
@@ -522,7 +524,7 @@ def guardar_filas(db: Session, usuario, tabla_id: str, filas: list[dict]) -> dic
     t = _tabla(db, tabla_id)
     limpias, errores = validar_filas(t, filas)
     if errores:
-        raise ErrorDeDominio(422, {"message": "La tabla tiene errores", "errors": errores})
+        raise ErrorDeDominio(422, {"message": texto("pol.validar.tabla_con_errores"), "errors": errores})
     t.filas.clear()
     for f in limpias:
         t.filas.append(FilaDeTablaDeReferencia(id=str(uuid.uuid4()), organization_id=t.organization_id, **f))

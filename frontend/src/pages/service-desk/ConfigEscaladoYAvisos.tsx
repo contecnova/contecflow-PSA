@@ -233,7 +233,7 @@ function FormularioRegla({ inicial, colas, personas, pendiente, onCancelar, onGu
         {f.action === 'notify_custom' && (
           <div><span className="coesya-ls">{t('sd_cfg.esc_users')} *</span>
             <div className="coesya-personas">
-              {personas.map(p => <Chip key={p.id} activo={f.avisar.includes(p.id)} onClick={() => alternar('avisar', p.id)}>{p.full_name ?? p.id}</Chip>)}
+              {personas.map(p => <Chip key={p.id} activo={f.avisar.includes(p.id)} onClick={() => alternar('avisar', p.id)}>{p.full_name ?? t('legible.persona_no_disponible')}</Chip>)}
             </div></div>
         )}
       </div>

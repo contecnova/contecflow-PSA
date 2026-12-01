@@ -1,0 +1,70 @@
+"""Idioma de la persona que hace la petición, para los textos que le devuelve el servidor (30-11-2026).
+
+Regla (docs/GUIA_DE_DISENO.md, «Textos que devuelve el servidor»): todo texto que
+el servidor devuelve a una persona sale de un catálogo (`app/services/textos_de_salida*.py`
+o los códigos de error) en su idioma, nunca como frase fija en castellano.
+
+Para las respuestas de una petición el idioma es el de la interfaz desde la que
+se pide: la aplicación y el portal mandan `X-Idioma` en cada llamada
+(`frontend/src/services/api/clienteBase.ts`); un cliente de la API sin esa
+cabecera cae a `Accept-Language`, y sin ninguna, al idioma de respaldo.
+
+Middleware ASGI puro (no `BaseHTTPMiddleware`): fija un `ContextVar` antes de
+pasar la petición, así lo ven los endpoints `async`, los síncronos (el threadpool
+copia el contexto) y los servicios a los que llaman. Fuera de una petición
+(Celery, planificador) no hay idioma de petición: quien escribe para otra persona
+usa `textos_de_salida.texto_para` con el idioma del destinatario.
+"""
+from __future__ import annotations
+
+from contextvars import ContextVar
+from typing import Optional
+
+_IDIOMA: ContextVar[Optional[str]] = ContextVar("contecflow_idioma_de_la_peticion", default=None)
+
+
+def actual() -> Optional[str]:
+    """Código del idioma de la petición en curso (`None` fuera de una petición o si no lo dice)."""
+    return _IDIOMA.get()
+
+
+def fijar(idioma: Optional[str]):
+    """Fija el idioma de la petición (devuelve el token para `restaurar`); para tareas y tests."""
+    from app.services.traduccion.idiomas import normalizar
+    return _IDIOMA.set(normalizar(idioma) if idioma else None)
+
+
+def restaurar(token) -> None:
+    _IDIOMA.reset(token)
+
+
+def _de_las_cabeceras(headers) -> Optional[str]:
+    """`X-Idioma` (idioma de la interfaz) → `Accept-Language` (primer idioma)."""
+    valores = {}
+    for nombre, valor in headers or []:
+        if nombre in (b"x-idioma", b"accept-language") and nombre not in valores:
+            try:
+                valores[nombre] = valor.decode("latin-1")
+            except Exception:  # pragma: no cover - cabecera ilegible: sin idioma
+                continue
+    crudo = valores.get(b"x-idioma") or (valores.get(b"accept-language") or "").split(",")[0].split(";")[0]
+    if not crudo or not crudo.strip():
+        return None
+    from app.services.traduccion.idiomas import normalizar
+    return normalizar(crudo.strip()) or None
+
+
+class IdiomaDeLaPeticionMiddleware:
+    """Publica el idioma de la petición (HTTP y WebSocket) en `actual()`."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        token = _IDIOMA.set(_de_las_cabeceras(scope.get("headers")))
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            _IDIOMA.reset(token)

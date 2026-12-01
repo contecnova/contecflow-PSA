@@ -125,10 +125,10 @@ def _grupo_de_colaboracion(db, org_id, titulo: str, miembros: list, clientes: li
                            creado_por) -> bool:
     """Crea el grupo con su guion si no existe. `guion`: dicts con autor, texto, hace, y extras."""
     from app.models.collaboration import (
-        CollaborationAttachment, CollaborationAttachmentVersion, CollaborationConversation,
-        CollaborationConversationMember, CollaborationGroupConversation, CollaborationMessage,
-        CollaborationMessageVersion, CollaborationReaction,
+        CollaborationConversation, CollaborationConversationMember, CollaborationGroupConversation,
+        CollaborationMessage, CollaborationMessageVersion, CollaborationReaction,
     )
+    from app.services.collaboration import adjuntos as adjuntos_del_chat
     if db.query(CollaborationGroupConversation).filter(CollaborationGroupConversation.organization_id == org_id,
                                                        CollaborationGroupConversation.title == titulo).first():
         return False
@@ -167,17 +167,14 @@ def _grupo_de_colaboracion(db, org_id, titulo: str, miembros: list, clientes: li
         if paso.get("imagen"):
             clave = f"{org_id}/{conv.id}/demo_{paso['imagen']}"
             g = _guardar_imagen(clave)
-            att = CollaborationAttachment(
-                organization_id=org_id, conversation_id=conv.id, message_id=msg.id,
-                uploaded_by_user_id=None if es_cliente else autor.id,
-                uploaded_by_client_id=autor.id if es_cliente else None, name=paso["imagen"], mime_type="image/png",
-                size_bytes=g.size_bytes, storage_provider=g.storage_provider, storage_key=g.storage_key,
-                sha256=g.sha256, av_status="clean", dlp_status="allowed", is_quarantined=False, created_at=cuando)
-            db.add(att)
-            db.flush()
-            db.add(CollaborationAttachmentVersion(organization_id=org_id, attachment_id=att.id, version=1,
-                                                  storage_key=g.storage_key, size_bytes=g.size_bytes, sha256=g.sha256,
-                                                  uploaded_by_user_id=None if es_cliente else autor.id))
+            # D-27 (migración 257): el adjunto es un documento del gestor del módulo `chat` con su versión 1.
+            att = adjuntos_del_chat.crear(
+                db, org=org_id, conversation_id=conv.id, message_id=msg.id, nombre=paso["imagen"],
+                mime_type="image/png", guardado=g, user_id=None if es_cliente else autor.id,
+                client_id=autor.id if es_cliente else None, av_status="clean", dlp_status="allowed",
+                en_cuarentena=False)
+            att.doc.created_at = cuando
+            att.version.created_at = cuando
             msg.has_attachments = True
             msg.metadata_json = {"attachment_id": att.id, "quarantined": False}
         if paso.get("antes"):
@@ -236,7 +233,7 @@ def _chat_del_portal(db, org_id, eq, clientes) -> bool:
 
 def _conversacion_formal(db, org_id, eq, clientes) -> bool:
     from app.models.portal_conversations import (
-        PortalConversation, PortalConversationAttachment, PortalConversationMessage,
+        PortalConversation, PortalConversationMessage,
         PortalConversationMessageVersion, PortalConversationParticipant, PortalConversationPolicy,
         PortalConversationReaction,
     )
@@ -284,11 +281,13 @@ def _conversacion_formal(db, org_id, eq, clientes) -> bool:
     m2 = _msg("Gracias. Necesitamos añadir dos informes regulatorios trimestrales.", (4, 6), de_cliente=True)
     m3 = _msg("Os adjunto el borrador de la estimación (captura del plan).", (3, 5), tipo="attachment", padre=m2.id)
     g = _guardar_imagen(f"portal-chat/{org_id}/{conv.id}/demo_estimacion-cambio.png")
-    db.add(PortalConversationAttachment(organization_id=org_id, conversation_id=conv.id, message_id=m3.id,
-                                        uploaded_by_user_id=ana.id, name="estimacion-cambio.png", mime_type="image/png",
-                                        size_bytes=g.size_bytes, storage_provider=g.storage_provider,
-                                        storage_key=g.storage_key, sha256=g.sha256, av_status="clean",
-                                        dlp_status="allowed", created_at=m3.created_at))
+    # D-27 (migración 257): documento del gestor del módulo `chat_portal` con su versión 1.
+    from app.services.documentos import adjuntos as gestor
+    adjunto = gestor.crear_de_conversacion(
+        db, "chat_portal", org=org_id, conversacion=("portal_conversation", conv.id), mensaje=("portal_message", m3.id),
+        nombre="estimacion-cambio.png", mime="image/png", guardado=g, user_id=ana.id, client_id=None,
+        av_status="clean", dlp_status="allowed", en_cuarentena=False)
+    adjunto.created_at = m3.created_at
     db.add(PortalConversationReaction(organization_id=org_id, message_id=m3.id, client_user_id=cli.id, emoji="👍"))
     m4 = _msg("La estimación nos encaja; lo llevamos al comité del jueves.", (2, 3), de_cliente=True)
     db.add(PortalConversationMessageVersion(organization_id=org_id, message_id=m4.id,
@@ -308,7 +307,8 @@ def _conversacion_formal(db, org_id, eq, clientes) -> bool:
 
 def _chat_en_vivo(db, org_id, eq, clientes) -> bool:
     from app.models.service_desk import ChannelConversation, ChannelMessage
-    from app.models.service_desk.mercado import ChannelAttachment, ChannelMessageVersion, ChannelReaction
+    from app.models.service_desk.mercado import ChannelMessageVersion, ChannelReaction
+    from app.services.documentos import adjuntos as gestor
     if db.query(ChannelConversation).filter(ChannelConversation.organization_id == org_id,
                                             ChannelConversation.external_id == MARCA_EN_VIVO).first():
         return False
@@ -333,10 +333,11 @@ def _chat_en_vivo(db, org_id, eq, clientes) -> bool:
     _m("out", "bot", "Prueba a recargar la página de Facturas. Si sigue fallando, puedo pasarte con una persona.", (1, 5.9))
     p2 = _m("in", "customer", "Sigue fallando. Te paso una captura del error.", (1, 5.5))
     g = _guardar_imagen(f"livechat/{org_id}/{conv.id}/demo_error-factura.png")
-    db.add(ChannelAttachment(organization_id=org_id, conversation_id=conv.id, message_id=p2.id,
-                             uploaded_by_client_id=cli.id, name="error-factura.png", mime_type="image/png",
-                             size_bytes=g.size_bytes, storage_provider=g.storage_provider, storage_key=g.storage_key,
-                             sha256=g.sha256, av_status="clean", dlp_status="allowed"))
+    # D-27 (migración 257): documento del gestor del módulo `chat_en_vivo` con su versión 1.
+    gestor.crear_de_conversacion(
+        db, "chat_en_vivo", org=org_id, conversacion=("livechat_conversation", conv.id),
+        mensaje=("livechat_message", p2.id), nombre="error-factura.png", mime="image/png", guardado=g, user_id=None,
+        client_id=cli.id, av_status="clean", dlp_status="allowed", en_cuarentena=False)
     # Traspaso a agente: nace el ticket enlazado y la conversación espera a una persona.
     ticket = _asegurar_ticket(db, conv, f"{p1.body}\n{p2.body}", client_user=cli)
     _m("out", "system", "waiting_agent", (1, 5.4))

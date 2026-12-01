@@ -2,12 +2,18 @@
 
 Parte de `app.services.client_portal_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
+
+D-27 (01-12-2026, migración 257): cada documento del portal es un documento del gestor propiedad del módulo
+`portal_cliente` (antes `client_documents`, mismo id), enlazado con su proyecto. Su fichero es un enlace (no hay
+versión) y la publicación y la evidencia de firma (visible, requiere firma, firmado, fecha, firmante, cargo, IP,
+PDF firmado y su huella) son metadatos del tipo de sistema `sistema_documento_del_portal` (`DocumentoDelPortal`).
 """
 from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
-from app.models.client_portal import ClientDocument
 from app.models.project import Project as ProjectModel
+from app.services.documentos import adjuntos as _gestor
+from app.services.documentos.adjuntos import Campo, Vista
 
 from app.services.client_portal_service.serializacion import doc_out
 from app.services.client_portal_service.autenticacion import logger
@@ -15,6 +21,45 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 
 # ── Documents ─────────────────────────────────────────────────────────────────
+
+MODULO = "portal_cliente"
+
+
+class DocumentoDelPortal(Vista):
+    """Documento publicado al cliente (documento del gestor del módulo `portal_cliente`, D-27)."""
+    MODULO = MODULO
+    project_id = Campo("enlace", "project")
+    title = Campo("doc", "title")
+    description = Campo("doc", "description")
+    category = Campo("meta", "categoria")
+    file_url = Campo("meta", "url")
+    file_name = Campo("meta", "nombre_de_fichero")
+    file_size_kb = Campo("meta", "tamano_kb")
+    is_visible_to_client = Campo("meta", "visible_para_el_cliente")
+    requires_signature = Campo("meta", "requiere_firma")
+    signed_by_client = Campo("meta", "firmado")
+    signed_at = Campo("meta", "firmado_en", "instante")
+    signed_by_name = Campo("meta", "firmante")
+    signed_by_job_title = Campo("meta", "cargo_del_firmante")
+    signature_ip = Campo("meta", "ip_de_firma")
+    signed_pdf_path = Campo("meta", "pdf_firmado")
+    signed_pdf_sha256 = Campo("meta", "huella_del_pdf_firmado")
+    uploaded_by = Campo("doc", "created_by")
+
+
+def documentos_de_proyectos(db: Session, project_ids) -> list:
+    """Los documentos del portal de esos proyectos, del más nuevo al más antiguo."""
+    from app.models.documents import Document
+    ids = [p for p in (project_ids or []) if p]
+    if not ids:
+        return []
+    return DocumentoDelPortal.de(_gestor.consulta(db, MODULO).filter(_gestor.enlazado("project", ids))
+                                 .order_by(Document.created_at.desc(), Document.id).all())
+
+
+def documento_del_portal(db: Session, doc_id: str) -> Optional[DocumentoDelPortal]:
+    return DocumentoDelPortal.o_nada(_gestor.uno(db, MODULO, doc_id))
+
 
 def get_client_documents(project_id: Optional[str], current_client, db: Session) -> list:
 
@@ -24,33 +69,40 @@ def get_client_documents(project_id: Optional[str], current_client, db: Session)
         # (antes `if accessible and ...` daba acceso a todos los de la empresa).
         if project_id not in accessible:
             raise ErrorConCodigo("sin_acceso_proyecto")
-        q = db.query(ClientDocument).filter(ClientDocument.project_id == project_id)
+        docs = documentos_de_proyectos(db, [project_id])
     elif accessible:
-        q = db.query(ClientDocument).filter(ClientDocument.project_id.in_(accessible))
+        docs = documentos_de_proyectos(db, list(accessible))
     else:
-        q = db.query(ClientDocument).filter(ClientDocument.project_id == None)
-    docs = q.filter(ClientDocument.is_visible_to_client == True).order_by(ClientDocument.created_at.desc()).all()
+        docs = []
+    docs = [d for d in docs if d.is_visible_to_client is True]
     return [doc_out(d, getattr(current_client, "language", None)) for d in docs]
 
 
 def get_all_documents(project_id: str, db: Session) -> list:
 
-    docs = db.query(ClientDocument).filter(
-        ClientDocument.project_id == project_id
-    ).order_by(ClientDocument.created_at.desc()).all()
-    return [doc_out(d) for d in docs]
+    return [doc_out(d) for d in documentos_de_proyectos(db, [project_id])]
 
 
 def upload_document(payload, project_id: str, current_user, db: Session) -> dict:
 
-    doc = ClientDocument(project_id=project_id, uploaded_by=current_user.id, **payload.model_dump())
-    db.add(doc)
-    db.flush()
+    from app.core.codigos_de_error import error
+    proyecto = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
+    if proyecto is None:
+        raise error(404, "no_encontrado", que="proyecto")
+    datos = payload.model_dump()
+    doc = DocumentoDelPortal(_gestor.crear(
+        db, MODULO, org=proyecto.organization_id, titulo=datos.get("title") or "", creado_por=current_user.id,
+        descripcion=datos.get("description"), enlaces=[("project", project_id)],
+        metadatos={"categoria": datos.get("category") or "general", "url": datos.get("file_url"),
+                   "nombre_de_fichero": datos.get("file_name"), "tamano_kb": datos.get("file_size_kb"),
+                   "visible_para_el_cliente": True, "requiere_firma": bool(datos.get("requires_signature")),
+                   "firmado": False, "firmado_en": None, "firmante": None, "cargo_del_firmante": None,
+                   "ip_de_firma": None, "pdf_firmado": None, "huella_del_pdf_firmado": None}))
     # Gestor documental F5 (docs/DOCUMENTOS.md §27.1): entra en el índice del portal tras confirmar.
     from app.services.conocimiento.eventos import fuente_cambiada
     fuente_cambiada(db, "portal_documento", doc.id, getattr(doc, "organization_id", None))
     db.commit()
-    db.refresh(doc)
+    db.refresh(doc.doc)
     return doc_out(doc)
 
 
@@ -59,11 +111,9 @@ def _load_signable_document(doc_id: str, current_client, db: Session):
     if not _acc:
         raise ErrorConCodigo("sin_proyectos")
     # Auditoría 22-11-2026 (A17): solo lo que el cliente puede ver se puede firmar.
-    doc = db.query(ClientDocument).filter(
-        ClientDocument.id == doc_id,
-        ClientDocument.project_id.in_(_acc),
-        ClientDocument.is_visible_to_client == True,  # noqa: E712
-    ).first()
+    doc = documento_del_portal(db, doc_id)
+    if doc is not None and (doc.project_id not in _acc or doc.is_visible_to_client is not True):
+        doc = None
     if not doc:
         raise ErrorConCodigo("documento_no_encontrado")
     if doc.signed_by_client:
@@ -190,11 +240,9 @@ def download_signed_pdf(doc_id: str, current_client, db: Session) -> bytes:
     _acc = current_client.get_project_ids()
     if not _acc:
         raise ErrorConCodigo("sin_proyectos")
-    doc = db.query(ClientDocument).filter(
-        ClientDocument.id == doc_id,
-        ClientDocument.project_id.in_(_acc),
-        ClientDocument.signed_by_client == True
-    ).first()
+    doc = documento_del_portal(db, doc_id)
+    if doc is not None and (doc.project_id not in _acc or doc.signed_by_client is not True):
+        doc = None
     if not doc:
         raise ErrorConCodigo("documento_no_encontrado")
     if not doc.signed_pdf_path:

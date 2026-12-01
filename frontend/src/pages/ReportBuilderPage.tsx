@@ -35,6 +35,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { downloadBlob, extractErr } from '../utils/helpers'
+import { nombreDeFichero } from '../lib/legible'
 import {
   CATEGORIAS_DE_INFORME, CLAVES_ANALITICA, FORMATOS_DE_INFORME, GRAFICOS, GRANOS, MAX_BLOQUES_DE_INFORME,
   PERIODOS_DE_INFORME, analiticaApi, informesApi, respuestaDeBloque,
@@ -193,7 +194,7 @@ function VistaDeInforme({ clave, gestiona, onVolver, onEditar }: {
   const { data: inf, isLoading, error } = useQuery({ queryKey: CLAVES_ANALITICA.informe(clave), queryFn: () => informesApi.ver(clave) })
   const ejecutar = useMutation({ mutationFn: () => informesApi.ejecutar(clave), onError: e => toast.error(extractErr(e)) })
   const exportar = useMutation({
-    mutationFn: (formato: FormatoDeInforme) => informesApi.exportar(clave, formato).then(blob => downloadBlob(blob, `${clave}.${formato}`)),
+    mutationFn: (formato: FormatoDeInforme) => informesApi.exportar(clave, formato).then(blob => downloadBlob(blob, `${nombreDeFichero(inf?.nombre || clave)}.${formato}`)),
     onError: e => toast.error(extractErr(e)),
   })
   const borrar = useMutation({
@@ -283,7 +284,7 @@ function BloqueDelResultado({ bloque: b, grafico }: { bloque: BloqueEjecutado; g
         <div className="u-stack-6">
           <span className="u-text1-sm-600">{b.etiqueta || b.metrica}</span>
           <span className="u-text3-xs" title={t('constructorinformes.origen_del_bloque')}>
-            {t('constructorinformes.metrica_y_version', { metrica: b.metrica, version: b.version || '—' })}
+            {t('constructorinformes.metrica_y_version', { metrica: b.etiqueta || b.metrica, version: b.version || '—' })}
           </span>
         </div>
         {b.error

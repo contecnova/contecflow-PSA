@@ -46,6 +46,9 @@ class Definicion:
     version_origen: Optional[int]
     #: Dónde se edita: {"seccion": <id de Configuración>, "consulta"?: …} o {"ruta": "/…"}.
     editor: dict
+    #: FLUJOS_EN_BPM P4: el grafo es la traducción ejecutable (`flujos_comunes/traduccion.py`) y el
+    #: proceso del BPM la ejecuta (flujos de automatización y diseñador del Service Desk).
+    ejecutable: bool = False
 
 
 def _json(texto, defecto):
@@ -325,59 +328,59 @@ class AutomatizacionFlujo(Adaptador):
         if w is None:
             return None
         pasos = db.query(S).filter(S.workflow_id == w.id, S.organization_id == org).order_by(S.order, S.id).all()
-        g = Grafo()
-        g.nodo("inicio", "inicio", _disparador(w.trigger_type))
-        fin = g.nodo("fin", "fin", ficha("bpm_flujos.d_fin"))
-        ids = {p.id for p in pasos}
-        for p in pasos:
-            tipo = _valor(p.step_type) or "action"
-            g.nodo(p.id, _TIPO_DE_PASO.get(tipo, "servicio"),
-                   limpiar(p.name) or ficha(f"bpm_flujos.d_paso_{tipo}", _=tipo))
-        primero = pasos[0].id if pasos else fin
-        if _json(w.trigger_conditions, None):
-            g.nodo("cond", "decision", ficha("bpm_flujos.d_si_cumple", c=_resumen(w.trigger_conditions)))
-            g.arista("inicio", "cond")
-            g.arista("cond", primero, ficha("bpm_flujos.d_si"))
-            g.arista("cond", fin, ficha("bpm_flujos.d_no"))
-        else:
-            g.arista("inicio", primero)
-        for i, p in enumerate(pasos):
-            siguiente = pasos[i + 1].id if i + 1 < len(pasos) else fin
-            si = p.next_step_yes if p.next_step_yes in ids else siguiente
-            if _valor(p.step_type) == "condition":
-                no = p.next_step_no if p.next_step_no in ids else fin
-                g.arista(p.id, si, ficha("bpm_flujos.d_si"))
-                g.arista(p.id, no, ficha("bpm_flujos.d_no"))
-            else:
-                g.arista(p.id, si)
+        # FLUJOS_EN_BPM P4 (30-11-2026): el grafo es la traducción ejecutable (la que corre el motor
+        # BPMN). Antes se dibujaban las ramas sí/no de los pasos de condición y la condición del
+        # disparador, que el motor nunca seguía (recorre los pasos en orden): ahora el BPM enseña lo
+        # que de verdad se ejecuta.
+        from app.services.flujos_comunes.traduccion import traducir_flujo_de_automatizacion
+        g = traducir_flujo_de_automatizacion(_disparador(w.trigger_type), pasos).grafo
         return Definicion(nombre=w.name, descripcion=w.description, categoria=self.categoria, grafo=g,
                           activo=_valor(w.status) != "archived", responsable_user_id=w.created_by,
-                          version_origen=None, editor={"ruta": "/automations"})
+                          version_origen=None, editor={"ruta": "/automations"}, ejecutable=True)
 
     def uso(self, db, org, origen_id, desde):
+        # FLUJOS_EN_BPM P4: las ejecuciones son instancias BPMN del proceso del flujo (las nuevas y,
+        # tras la retirada P6, las copiadas del motor viejo). Mientras el motor viejo no se retira,
+        # se suman las suyas (`workflow_executions` y la cola).
+        from app.services.flujos_comunes import retirada
+        u = U.Uso(con_ejecuciones=True, fuente="bpmn_instances")
+        n, durs, esperas = U.de_instancias(db, org, self.tipo, origen_id, desde)
+        if not retirada.retirado(db, "M4"):
+            n2, durs2, esperas2 = self._uso_viejo(db, org, origen_id, desde)
+            n, durs = n + n2, durs + durs2
+            for k, v in esperas2.items():
+                esperas.setdefault(k, []).extend(v)
+            u.extra["motor_viejo"] = n2
+        u.ejecuciones = n
+        U.duraciones(u, durs)
+        u.atasco = U.atasco_de(esperas)
+        u.extra["atasco_por"] = "espera_por_paso"
+        return u
+
+    def _uso_viejo(self, db, org, origen_id, desde) -> tuple[int, list, dict]:
         from app.models.billing_reports import WorkflowExecution as E, WorkflowStep as S
         from app.models.bookings import WorkflowQueueItem as Q
-        u = U.Uso(con_ejecuciones=True, fuente="workflow_executions")
-        u.ejecuciones = (db.query(E.id).filter(E.organization_id == org, E.workflow_id == origen_id,
-                                               E.started_at >= desde)
-                         .order_by(E.started_at.desc()).limit(U.LIMITE_FILAS).count())
-        # Medido el 30-11-2026: el motor (`bookings_service/cola_de_flujos.py`) escribe la ejecución
-        # al TERMINAR, con `started_at` = `completed_at` y siempre `completed` (también si queda en
-        # espera): su duración sería un cero falso. Duración: sin datos. Lo que espera de verdad está
-        # en la cola (`workflow_queue`): el atasco es el paso con elementos pendientes o fallidos más
-        # antiguos.
-        u.extra["duracion"] = "no_registrada_por_el_motor"
+        ejecs = (db.query(E).filter(E.organization_id == org, E.workflow_id == origen_id, E.started_at >= desde)
+                 .order_by(E.started_at.desc()).limit(U.LIMITE_FILAS).all())
+        # D-01 / FLUJOS_EN_BPM P0 (30-11-2026): el motor abre la ejecución al EMPEZAR y la cierra al
+        # TERMINAR (también tras sus esperas), así que su duración es real. Las filas anteriores al
+        # arreglo se escribían al terminar con inicio = fin (o inicio posterior): se dejan fuera de la
+        # duración para no meter ceros falsos.
+        durs = [U.horas(e.started_at, e.completed_at) for e in ejecs
+                if e.status == "completed" and e.started_at and e.completed_at
+                and U.utc(e.completed_at) > U.utc(e.started_at)]
         pasos = [p.name or _valor(p.step_type) for p in
                  db.query(S).filter(S.workflow_id == origen_id, S.organization_id == org).order_by(S.order, S.id)]
         esperas: dict = {}
         momento = U.ahora()
         for q in (db.query(Q).filter(Q.organization_id == org, Q.workflow_id == origen_id, Q.created_at >= desde,
+                                     Q.execution_id.isnot(None),
                                      Q.status.in_(("pending", "processing", "failed")))
                   .order_by(Q.created_at.desc()).limit(U.LIMITE_FILAS)):
-            esperas.setdefault(q.step_index or 0, []).append(U.horas(q.created_at, momento))
-        u.atasco = U.atasco_de(esperas, {i: n for i, n in enumerate(pasos)})
-        u.extra["atasco_por"] = "antiguedad_abiertas"
-        return u
+            i = q.step_index or 0
+            nombre = pasos[i] if i < len(pasos) else str(i)
+            esperas.setdefault(nombre, []).append(U.horas(q.created_at, momento))
+        return len(ejecs), durs, esperas
 
 
 # ── Demanda ──────────────────────────────────────────────────────────────────
@@ -469,7 +472,9 @@ class EstadosProyecto(Adaptador):
 
     def ids(self, db, org):
         from app.models.custom_fields import WorkflowState as S
-        return [i for (i,) in db.query(S.project_id).filter(S.organization_id == org).distinct().order_by(S.project_id)]
+        # D-29: las filas sin proyecto son el catálogo de estados de la empresa, no un flujo.
+        return [i for (i,) in db.query(S.project_id).filter(S.organization_id == org, S.project_id.isnot(None))
+                .distinct().order_by(S.project_id)]
 
     def leer(self, db, org, origen_id):
         from app.models.custom_fields import WorkflowState as S, WorkflowTransition as T
@@ -564,45 +569,52 @@ class DisenadorSd(Adaptador):
         if bp is None:
             return None
         grafo, version = _grafo_publicado_o_ultimo(bp)
-        g = Grafo()
-        for n in grafo.get("nodes", []) or []:
-            if not isinstance(n, dict) or not n.get("id"):
-                continue
-            tipo = str(n.get("type") or "action")
-            nombre = limpiar((n.get("data") or {}).get("label")) or ficha(f"bpm_flujos.d_nodo_{tipo}", _=tipo)
-            g.nodo(str(n["id"]), _NODO_SD.get(tipo, "tarea"), nombre)
-        for e in grafo.get("edges", []) or []:
-            if not isinstance(e, dict):
-                continue
-            rama = str(e.get("branch", e.get("type", "")) or "")
-            etiqueta = "" if rama in ("", "next", "default") else ficha(f"bpm_flujos.d_rama_{rama}", _=rama)
-            g.arista(str(e.get("source", "")), str(e.get("target", "")), etiqueta)
+        # FLUJOS_EN_BPM P4 (30-11-2026): el grafo es la traducción ejecutable del grafo publicado
+        # (o del último, si aún no hay publicado): es el que corre el motor BPMN. Además de los nodos
+        # del diseñador lleva la compuerta de la rama de cada nodo automático y los fines de error.
+        from app.services.flujos_comunes.traduccion import traducir_disenador
+        g = traducir_disenador(grafo).grafo
         return Definicion(nombre=bp.name, descripcion=bp.description, categoria=self.categoria, grafo=g,
                           activo=bool(bp.is_active) and _valor(bp.status) != "archived",
                           responsable_user_id=bp.created_by_user_id, version_origen=version,
-                          editor={"ruta": f"/sd/workflow-designer?id={bp.id}"})
+                          editor={"ruta": f"/sd/workflow-designer?id={bp.id}"}, ejecutable=True)
 
     def uso(self, db, org, origen_id, desde):
+        # FLUJOS_EN_BPM P4: instancias BPMN del proceso del flujo (+ las del motor viejo mientras no
+        # se retire, P6).
+        from app.services.flujos_comunes import retirada
+        u = U.Uso(con_ejecuciones=True, fuente="bpmn_instances")
+        n, durs, esperas = U.de_instancias(db, org, self.tipo, origen_id, desde)
+        if not retirada.retirado(db, "M5"):
+            n2, durs2, esperas2 = self._uso_viejo(db, org, origen_id, desde)
+            n, durs = n + n2, durs + durs2
+            for k, v in esperas2.items():
+                esperas.setdefault(k, []).extend(v)
+            u.extra["motor_viejo"] = n2
+        u.ejecuciones = n
+        U.duraciones(u, durs)
+        u.atasco = U.atasco_de(esperas)
+        return u
+
+    def _uso_viejo(self, db, org, origen_id, desde) -> tuple[int, list, dict]:
         from app.models.workflow_designer import WorkflowBlueprint as B, WorkflowRun as R, WorkflowRunStep as S
-        u = U.Uso(con_ejecuciones=True, fuente="sd_workflow_runs")
         runs = (db.query(R).filter(R.organization_id == org, R.blueprint_id == origen_id, R.started_at >= desde)
                 .order_by(R.started_at.desc()).limit(U.LIMITE_FILAS).all())
-        u.ejecuciones = len(runs)
-        U.duraciones(u, (U.horas(r.started_at, r.completed_at) for r in runs if _valor(r.status) == "completed"))
+        durs = [U.horas(r.started_at, r.completed_at) for r in runs if _valor(r.status) == "completed"]
+        bp = db.query(B).filter(B.id == origen_id, B.organization_id == org).first()
+        nombres = {}
+        if bp is not None:
+            grafo, _v = _grafo_publicado_o_ultimo(bp)
+            nombres = {str(n.get("id")): limpiar((n.get("data") or {}).get("label"))
+                       or ficha(f"bpm_flujos.d_nodo_{n.get('type')}", _=n.get("type"))
+                       for n in grafo.get("nodes", []) or [] if isinstance(n, dict)}
         esperas: dict = {}
         if runs:
             momento = U.ahora()
             for s in db.query(S).filter(S.organization_id == org, S.run_id.in_([r.id for r in runs])).all():
                 fin = s.completed_at or (momento if _valor(s.status) == "waiting" else None)
-                esperas.setdefault(s.node_id, []).append(U.horas(s.created_at, fin))
-        bp = db.query(B).filter(B.id == origen_id, B.organization_id == org).first()
-        nombres = {}
-        if bp is not None:
-            grafo, _v = _grafo_publicado_o_ultimo(bp)
-            nombres = {str(n.get("id")): (n.get("data") or {}).get("label") or n.get("type")
-                       for n in grafo.get("nodes", []) or [] if isinstance(n, dict)}
-        u.atasco = U.atasco_de(esperas, nombres)
-        return u
+                esperas.setdefault(nombres.get(s.node_id, s.node_id), []).append(U.horas(s.created_at, fin))
+        return len(runs), durs, esperas
 
 
 # ── Políticas ────────────────────────────────────────────────────────────────

@@ -162,9 +162,26 @@ def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
                       "created_at": c.created_at} for c in comentarios if not cliente or not c.internal]
     d["committee"] = {"required": req.committee_required, "date": req.committee_date,
                       "reasons": jload(req.committee_reasons, [])}
+    # Sin ids a la vista (30-11-2026): lo creado, también por «código · nombre» (campos *_label).
+    # GRC: el cliente solo ve la etiqueta de su proyecto; lo interno (CR, propuesta, acciones), no.
+    from app.services.etiquetas_legibles import etiqueta as _etiqueta
+    org = getattr(req, "organization_id", None)
+
+    def etiqueta(db_, org_, tipo, ident):
+        return None if cliente and tipo != "project" else _etiqueta(db_, org_, tipo, ident)
+    tipo_de_accion = {"create_project": "project", "create_change_request": "change_request",
+                      "create_portfolio_proposal": "proposal", "create_task": "task", "create_ticket": "ticket"}
+    acciones_hechas = jload(req.executed_actions, [])
+    for a in acciones_hechas:
+        if isinstance(a, dict) and a.get("id"):
+            a["label"] = etiqueta(db, org, tipo_de_accion.get(a.get("action")), a.get("id"))
     d["result"] = {"kind": req.result_kind, "project_id": req.result_project_id,
-                   "change_request_id": req.result_change_request_id, "proposal_id": req.result_proposal_id,
-                   "actions": jload(req.executed_actions, [])}
+                   "project_label": etiqueta(db, org, "project", req.result_project_id),
+                   "change_request_id": req.result_change_request_id,
+                   "change_request_label": etiqueta(db, org, "change_request", req.result_change_request_id),
+                   "proposal_id": req.result_proposal_id,
+                   "proposal_label": etiqueta(db, org, "proposal", req.result_proposal_id),
+                   "actions": acciones_hechas}
     d["client_locked"] = bool(req.client_locked)
     d["metrics"] = {"effective_hours": horas_efectivas(req), "paused_hours": round((req.paused_seconds or 0) / 3600, 2)}
     solicitante = es_solicitante(actor, req)

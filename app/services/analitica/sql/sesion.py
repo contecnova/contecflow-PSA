@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from sqlalchemy import text
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -62,10 +63,10 @@ def estado_del_rol(db) -> dict:
     """¿Tiene el despliegue el rol de solo lectura del motor? (aviso de Admin)."""
     bind = db.get_bind()
     if bind.dialect.name != "postgresql":
-        return {"rol": False, "motivo": "no es PostgreSQL"}
+        return {"rol": False, "motivo": texto("sql.sesion.no_postgres")}
     with bind.connect() as c:
         ok = _rol_disponible(c)
-    return {"rol": ok, "motivo": None if ok else "falta el rol contecflow_analitica o no se ha concedido"}
+    return {"rol": ok, "motivo": None if ok else texto("sql.sesion.sin_rol")}
 
 
 def _escapar(conexion, sql: str) -> str:
@@ -110,7 +111,7 @@ def ejecutar_principal(db, sql: str, org_id: str, *, limite: int, tiempo_max_ms:
             if _rol_disponible(conexion):
                 conexion.exec_driver_sql(f"SET LOCAL ROLE {ROL_ANALITICA}")
             else:
-                avisos.append("sin rol de solo lectura: actúan la política del SQL y el filtro de las vistas")
+                avisos.append(texto("sql.sesion.sin_rol_aviso"))
             coste = comprobar_coste(conexion, _escapar(conexion, sql), coste_max)
             try:
                 columnas, filas, truncado = _leer(conexion.exec_driver_sql(_escapar(conexion, sql)), limite)

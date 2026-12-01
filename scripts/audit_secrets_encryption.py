@@ -16,11 +16,7 @@ if str(ROOT) not in sys.path:
 
 from app.db.session import SessionLocal
 from app.core.encryption import decrypt_value, encrypt_value
-from app.models.ai_providers import AIProvider
-from app.models.cab import IntegrationConfig
-from app.models.enterprise import SSOConfig, Webhook
-from app.models.marketplace import IntegrationInstance
-from app.models.settings import AppSetting
+from app.models.settings import IntegrationCredential
 
 
 def _is_encrypted(value: str | None) -> bool:
@@ -71,47 +67,18 @@ def main() -> int:
         findings: list[str] = []
         touched = [0]
 
-        _scan_rows(db.query(AIProvider).all(), "api_key", "ai_providers", findings, remediate=args.remediate, touched=touched)
-
-        integrations = db.query(IntegrationConfig).all()
+        # D-16 resto (01-12-2026, migración 253): los secretos de las conexiones (Jira,
+        # integration_configs, chat, marketplace, NVD/GHSA) están en el almacén común.
+        # D-16 resto completo (migración 258): también los de IA, SSO, webhooks salientes, discovery,
+        # e-firma, el webhook de Jira y los blobs de `app_settings`. Un solo sitio que auditar.
         _scan_rows(
-            integrations,
-            "access_token",
-            "integration_configs",
+            db.query(IntegrationCredential).filter(IntegrationCredential.is_secret.is_(True)).all(),
+            "value_encrypted",
+            "integration_credentials",
             findings,
             remediate=args.remediate,
             touched=touched,
         )
-        _scan_rows(
-            integrations,
-            "refresh_token",
-            "integration_configs",
-            findings,
-            remediate=args.remediate,
-            touched=touched,
-        )
-
-        _scan_rows(
-            db.query(SSOConfig).all(),
-            "oidc_client_secret",
-            "sso_configs",
-            findings,
-            remediate=args.remediate,
-            touched=touched,
-        )
-        _scan_rows(db.query(Webhook).all(), "secret", "webhooks", findings, remediate=args.remediate, touched=touched)
-
-        _scan_rows(
-            db.query(IntegrationInstance).all(),
-            "encrypted_config",
-            "integration_instances",
-            findings,
-            remediate=args.remediate,
-            touched=touched,
-        )
-
-        settings_rows = db.query(AppSetting).filter(AppSetting.key.in_(["jira_api_token"])).all()
-        _scan_rows(settings_rows, "value", "app_settings", findings, remediate=args.remediate, touched=touched)
 
         if args.remediate and touched[0] > 0:
             db.commit()

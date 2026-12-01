@@ -401,6 +401,8 @@ export interface AccesoBi {
   user_name: string | null
   entity_type: string
   entity_id: string | null
+  /** Nombre legible de lo leído (30-11-2026, sin ids a la vista). */
+  entity_label?: string | null
   action: string
   ip_address: string | null
   user_agent: string | null

@@ -36,6 +36,9 @@ type RiskProject = {
   project_name?: string
   project_code?: string
   level?: RiskLevel
+  /** D-32: semáforo único (el peor del estado actual y de la previsión). */
+  nivel?: RiskLevel
+  prevision?: { nivel?: RiskLevel; coste_prob?: number; plazo_prob?: number; motor?: string } | null
   overall_score?: number
   schedule_risk?: number
   budget_risk?: number
@@ -241,7 +244,7 @@ function MLPredictionsTab() {
                 return (
                   <div key={l.id || i} className={`rsc-mini-row rsc-mini-row--xs rsc-lvl--${level}`}>
                     <div className="u-row-between">
-                      <span className="rsc-log-name rsc-ellipsis">{l.project_name || l.project_id}</span>
+                      <span className="rsc-log-name rsc-ellipsis">{l.project_name || t('legible.proyecto_no_disponible')}</span>
                       <span className="rsc-log-level">{nivelMl(level)}</span>
                     </div>
                     <div className="rsc-sub">{l.predicted_at ? fmtDateTime(l.predicted_at) : ''}</div>
@@ -284,7 +287,7 @@ export default function RiskScoresPage() {
   const projects: RiskProject[] = response?.projects || []
   const summary: RiskSummary = response?.summary || {}
 
-  const filtered: RiskProject[] = filterLevel === 'all' ? projects : projects.filter((p) => p.level === filterLevel)
+  const filtered: RiskProject[] = filterLevel === 'all' ? projects : projects.filter((p) => (p.nivel ?? p.level) === filterLevel)
 
   const DIMENSIONES = [
     { key: 'schedule_risk', label: t('risk_scores_page.dim_cronograma') },
@@ -359,7 +362,8 @@ export default function RiskScoresPage() {
           ) : (
             <div data-export-table="risk-scores-list" className="u-stack-8">
               {filtered.map((p) => {
-                const level = p.level || 'low'
+                const level = p.nivel || p.level || 'low'
+                const prevision = p.prevision?.nivel
                 const isSelected = selected === p.project_id
                 return (
                   <Pulsable key={p.project_id} type="button" aria-pressed={isSelected}
@@ -375,6 +379,9 @@ export default function RiskScoresPage() {
                           </div>
                           <div className="u-row-center-10">
                             <span className="rsc-pill rsc-pill--square">{t(`risk_scores_page.nivel_${level}`)}</span>
+                            {prevision && (
+                              <span className="u-text3-xs">{t('risk_scores_page.prevision')}: {nivelMl(prevision)}</span>
+                            )}
                             <span className="rsc-score">{Math.round(p.overall_score || 0)}</span>
                             <span className="u-text3-xs">/100</span>
                           </div>

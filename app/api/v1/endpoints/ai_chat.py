@@ -51,16 +51,23 @@ from app.schemas.ai_chat import (
     ChatPayload, AgentPayload, PromptTemplatePayload,
 )
 from app.services.ai_chat.context_service import build_tenant_context as _build_tenant_context
-import app.services.ai_chat_service as _svc
+# D-30 (30-11-2026): sin la fachada `ai_chat_service`; cada función desde su módulo.
+from app.services.ai_chat import agent_execution_service
+from app.services.ai_chat import conversation_service
+from app.services.ai_chat import core_service
+from app.services.ai_chat import prompt_service
+from app.services.ai_chat import rate_limit_service
+from app.services.ai_chat import tool_execution_service
 import app.services.ai_tools as _herr
 from app.core.encryption import decrypt_value
+from app.services.textos_de_salida import texto
 
 
 def _log_action(db: Session, user_id: str, module: str, action_type: str,
                 input_s: str = None, output_s: str = None,
                 entities: list = None, tokens: int = 0, latency: int = 0,
                 status: str = "success"):
-    return _svc.log_action(db, user_id, module, action_type,
+    return core_service.log_action(db, user_id, module, action_type,
                            input_s=input_s, output_s=output_s,
                            entities=entities, tokens=tokens, latency=latency, status=status)
 
@@ -70,7 +77,7 @@ def _tenant_context(db: Session, user: "User" = None) -> dict:
 
 
 def _check_rate_limit(db: Session, user_id: str, module: str) -> Optional[str]:
-    return _svc.check_rate_limit(db, user_id, module)
+    return rate_limit_service.check_rate_limit(db, user_id, module)
 
 
 def _exigir_uso_de_ia(db: Session, user_id: str, module: str) -> None:
@@ -140,7 +147,7 @@ def list_conversations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return APIListResponse.ok(items=_svc.list_conversations(db, current_user.id))
+    return APIListResponse.ok(items=conversation_service.list_conversations(db, current_user.id))
 
 
 @router.get("/ai/conversations/{conv_id}", summary="Detalle de conversación")
@@ -150,7 +157,7 @@ def get_conversation(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        return APIResponse.ok(data=_svc.get_conversation(db, conv_id, current_user.id))
+        return APIResponse.ok(data=conversation_service.get_conversation(db, conv_id, current_user.id))
     except ValueError:
         raise error_http(404, "no_encontrado", que="conversacion")
 
@@ -200,7 +207,7 @@ def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, me
         if not conv.title:
             conv.title = mensaje[:60] + ("..." if len(mensaje) > 60 else "")
         db.add(AIMessage(conversation_id=conv.id, role="user", content=mensaje, tokens_used=0))
-        message_id = _svc.persist_chat_response(db, conv.id, current_user.id, payload.message, texto, latency)
+        message_id = core_service.persist_chat_response(db, conv.id, current_user.id, payload.message, texto, latency)
         conv_id = conv.id
     except Exception as e:  # noqa: BLE001  la respuesta del motor ya está auditada en su tabla
         db.rollback()
@@ -246,7 +253,7 @@ def chat(
     # Obtener o crear conversación, persistir mensaje y construir historial
     conv = None
     try:
-        conv, messages, system = _svc.prepare_chat(
+        conv, messages, system = core_service.prepare_chat(
             db, payload.conversation_id, current_user.id,
             context_type=payload.context_type, context_id=payload.context_id,
             effective_message=effective_message, system_template=NEXUSASSIST_SYSTEM,
@@ -297,10 +304,10 @@ def chat(
     kb = getattr(conv, "fuentes_kb", None) or {}
     # F5 del gestor documental (§27.4): citas [n] del índice común que la respuesta usa; 30-11-2026
     # (§27.4.1): también se guardan en el mensaje (sin extracto) para recuperarlas del historial.
-    citas = _svc.citas_usadas_en(assistant_text, kb.get("citas") or [])
+    citas = core_service.citas_usadas_en(assistant_text, kb.get("citas") or [])
     try:
         if conv is not None:
-            message_id = _svc.persist_chat_response(db, conv.id, current_user.id, payload.message, assistant_text,
+            message_id = core_service.persist_chat_response(db, conv.id, current_user.id, payload.message, assistant_text,
                                                     latency, citas=citas)
     except Exception as e:
         _logger.error("persist_chat_response failed (non-blocking): %s", e, exc_info=True)
@@ -378,7 +385,7 @@ def archive_conversation(
 ):
     enforce_abac(db, current_user, "ai_conversation", conv_id, action="delete")
     try:
-        return APIResponse.ok(data=_svc.archive_conversation(db, conv_id, current_user.id))
+        return APIResponse.ok(data=conversation_service.archive_conversation(db, conv_id, current_user.id))
     except ValueError:
         raise error_http(404, "no_encontrado", que="conversacion")
 
@@ -389,7 +396,7 @@ def archive_all_conversations(
     current_user: User = Depends(get_current_user),
 ):
     enforce_abac(db, current_user, "ai_conversation", str(current_user.id), action="delete")
-    return APIResponse.ok(data=_svc.archive_all_conversations(db, current_user.id))
+    return APIResponse.ok(data=conversation_service.archive_all_conversations(db, current_user.id))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -397,15 +404,15 @@ def archive_all_conversations(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # ── Service delegation ───────────────────────────────────────────────────────
-AGENT_TOOLS = _svc.AGENT_TOOLS
+AGENT_TOOLS = tool_execution_service.AGENT_TOOLS
 
 
 def _execute_tool(tool_name: str, tool_input: dict, db: Session, user: User) -> dict:
-    return _svc.execute_tool(tool_name, tool_input, db, user)
+    return tool_execution_service.execute_tool(tool_name, tool_input, db, user)
 
 
 def _build_agent_system_prompt(db: Session, current_user) -> str:
-    return _svc.build_agent_system_prompt(db, current_user)
+    return tool_execution_service.build_agent_system_prompt(db, current_user)
 
 @router.post("/ai/agent", summary="NexusAgent — ejecutar instrucción autónoma")
 def run_agent(
@@ -421,7 +428,7 @@ def run_agent(
     _exigir_uso_de_ia(db, current_user.id, "nexusagent")
 
     # Create execution record immediately and return; worker runs the loop async
-    execution = _svc.create_agent_execution(db, current_user.id, payload.instruction)
+    execution = agent_execution_service.create_agent_execution(db, current_user.id, payload.instruction)
 
     from app.worker import run_agent_task
     run_agent_task.delay(
@@ -466,7 +473,7 @@ def agent_status(
 ):
     """Lightweight polling endpoint. Returns status, result, and step count."""
     try:
-        return APIResponse.ok(data=_svc.get_agent_status(db, exec_id, current_user.id))
+        return APIResponse.ok(data=agent_execution_service.get_agent_status(db, exec_id, current_user.id))
     except ValueError as e:
         raise desde_valor(404, e)
 
@@ -485,12 +492,7 @@ def _emitir_modo_degradado(_db, instruccion: str, system: str, usuario):
     """
     yield _evento_sse({
         "type": "warning",
-        "message": (
-            "El agente está en modo degradado: el proveedor IA "
-            "configurado no soporta tool-use real. Solo se generará "
-            "un análisis textual sin ejecutar acciones. "
-            "Configura Anthropic Claude para habilitar el agente completo."
-        ),
+        "message": texto("ia.agente.degradado"),
     })
     try:
         texto = call_ai(
@@ -507,9 +509,7 @@ def _emitir_modo_degradado(_db, instruccion: str, system: str, usuario):
     except Exception:
         _logger.exception("Error ejecutando call_ai para instrucción de agente NexusAgent")
         texto = (
-            f"⚠ No hay proveedor IA configurado. "
-            f"Configura Google Gemini, OpenAI u otro proveedor en **IA & Conectores** "
-            f"para ejecutar instrucciones del agente.\n\nInstrucción recibida: *{instruccion}*"
+            texto("ia.agente.sin_proveedor", instruccion=instruccion)
         )
     # Auditoría #C6: aquí el texto ya está generado entero, así que se manda de
     # una vez. La versión anterior lo troceaba palabra a palabra con un
@@ -535,10 +535,7 @@ def _resolver_una_herramienta(llamada, auto_approve: bool, _db, usuario):
             "status": "pending_approval",
             "tool": nombre,
             "input": entrada,
-            "message": (
-                f"Acción '{nombre}' requiere confirmación humana. "
-                "No se ha ejecutado."
-            ),
+            "message": texto("ia.agente.requiere_confirmacion", accion=nombre),
         }
     return _execute_tool(nombre, entrada, _db, usuario)
 
@@ -689,7 +686,7 @@ def _emitir_eventos_de_agente(*, instruccion: str, auto_approve: bool, usuario, 
     except ConnectionError as e:
         yield _evento_sse({
             "type": "error",
-            "message": f"No se pudo conectar con el recurso externo: {str(e)[:300]}",
+            "message": texto("ia.agente.recurso_externo", error=str(e)[:300]),
         })
     except Exception as e:
         _logger.error(f"Error inesperado en agente IA: {e}", exc_info=True)
@@ -788,7 +785,7 @@ def agent_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return APIListResponse.ok(items=_svc.list_agent_executions(db, current_user.id, limit))
+    return APIListResponse.ok(items=agent_execution_service.list_agent_executions(db, current_user.id, limit))
 
 
 @router.get("/ai/agent/{exec_id}", summary="Detalle de ejecución del agente")
@@ -798,7 +795,7 @@ def agent_detail(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        return APIResponse.ok(data=_svc.get_agent_detail_with_steps(db, exec_id, current_user.id))
+        return APIResponse.ok(data=agent_execution_service.get_agent_detail_with_steps(db, exec_id, current_user.id))
     except ValueError:
         raise error_http(404, "no_encontrado", que="ejecucion")
 
@@ -822,7 +819,7 @@ def list_prompts(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
-    return APIListResponse.ok(items=_svc.list_prompts(db, module=module))
+    return APIListResponse.ok(items=prompt_service.list_prompts(db, module=module))
 
 
 @router.get("/governance/prompts/{prompt_id}", summary="Detalle de plantilla de prompt")
@@ -832,7 +829,7 @@ def get_prompt_detail(
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
     try:
-        return APIResponse.ok(data=_svc.get_prompt_detail(db, prompt_id))
+        return APIResponse.ok(data=prompt_service.get_prompt_detail(db, prompt_id))
     except ValueError:
         raise error_http(404, "no_encontrado", que="plantilla")
 
@@ -843,7 +840,7 @@ def create_prompt(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
-    return APIResponse.ok(data=_svc.create_prompt_template(db, payload, current_user.id))
+    return APIResponse.ok(data=prompt_service.create_prompt_template(db, payload, current_user.id))
 
 
 @router.patch("/governance/prompts/{prompt_id}", summary="Activar/desactivar plantilla de prompt")
@@ -854,7 +851,7 @@ def toggle_prompt(
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
     try:
-        return APIResponse.ok(data=_svc.toggle_prompt_template(db, prompt_id, payload))
+        return APIResponse.ok(data=prompt_service.toggle_prompt_template(db, prompt_id, payload))
     except ValueError:
         raise error_http(404, "no_encontrado", que="plantilla")
 
@@ -867,6 +864,6 @@ def delete_prompt(
 ):
     enforce_abac(db, current_user, "ai_prompt_template", prompt_id, action="delete")
     try:
-        return APIResponse.ok(data=_svc.delete_prompt_template(db, prompt_id))
+        return APIResponse.ok(data=prompt_service.delete_prompt_template(db, prompt_id))
     except ValueError:
         raise error_http(404, "no_encontrado", que="plantilla")

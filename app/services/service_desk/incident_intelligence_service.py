@@ -20,7 +20,6 @@ from app.models.service_desk import (
     KBStatus,
     ServiceItem,
     Ticket,
-    TicketHistory,
     TicketStatus,
 )
 
@@ -274,15 +273,13 @@ def deduplicate_new_ticket(
     from app.services.formato_regional import idioma_de_salida
     from app.services.textos_guardados import en_idioma, por_clave
     clave_dup, params_dup = por_clave("historial.posible_duplicado", numero=parent.number or "")
-    db.add(TicketHistory(
-        ticket_id=ticket.id,
-        field_name="deduplication",
-        old_value="",
-        new_value=en_idioma(clave_dup, idioma_de_salida(db, org_id=ticket.organization_id),
-                            numero=parent.number or "")[:500],
-        new_value_key=clave_dup, new_value_params=params_dup,
-        changed_by_user_id=acting_user_id,
-    ))
+    # Migracion 256: la linea va a la auditoria comun encadenada.
+    from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
+    anotar_historial(
+        db, ticket, "deduplication", "",
+        en_idioma(clave_dup, idioma_de_salida(db, org_id=ticket.organization_id), numero=parent.number or "")[:500],
+        acting_user_id, clave=clave_dup, params=params_dup,
+    )
 
     logger.info(
         "Ticket %s flagged as possible duplicate of %s",

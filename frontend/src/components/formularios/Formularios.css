@@ -107,3 +107,17 @@
   object-fit: contain;
   border-radius: var(--radius-sm);
 }
+
+/* F7 (docs/AUDITORIAS.md §16): ejecutor y editor comunes de los formularios de otros módulos. */
+.frm-titulo-seccion {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.frm-lista-editable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

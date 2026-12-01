@@ -5,7 +5,7 @@ v24 — New market-leader features:
   - ProjectHealthSnapshot : Auto-computed health score per project
   - RecurringTask   : Recurring task definition (rrule-style)
   - ResourceDemandForecast: Pipeline-linked resource demand
-  - VendorScore     : Vendor scorecard per evaluation period
+  - VendorScore     : Vendor scorecard per evaluation period (sobre el tercero único, D-19)
 """
 import uuid
 import enum
@@ -160,7 +160,8 @@ class VendorScore(Base):
 
     id               = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    vendor_id        = Column(String(36), ForeignKey("alm_vendors.id", ondelete="CASCADE"), nullable=False, index=True)
+    # D-19 (migración 255): evaluación sobre la ficha única de tercero (antes `vendor_id` → `alm_vendors`).
+    subcontractor_id = Column(String(36), ForeignKey("subcontractors.id", ondelete="CASCADE"), nullable=False, index=True)
     period           = Column(String(20), nullable=False)       # e.g. "Q1-2026", "2026"
     evaluator_id     = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
@@ -177,7 +178,7 @@ class VendorScore(Base):
     notes            = Column(Text, nullable=True)
     evaluated_at     = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
-    vendor    = relationship("ALMVendor")
+    tercero   = relationship("Subcontractor", foreign_keys=[subcontractor_id])
     evaluator = relationship("User", foreign_keys=[evaluator_id])
 
     def __repr__(self) -> str:

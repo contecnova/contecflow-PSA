@@ -161,7 +161,7 @@ function CrearCambio({ problema, esAdmin }: { problema: SdProblema; esAdmin: boo
       planned_start: inicio ? new Date(inicio).toISOString() : undefined,
       planned_end: fin ? new Date(fin).toISOString() : undefined,
     }),
-    onSuccess: d => { setCreado(d.number || d.id); toast.success(t('sd_mercado.cambio_creado')) },
+    onSuccess: d => { setCreado(d.number || t('legible.sin_nombre')); toast.success(t('sd_mercado.cambio_creado')) },
     onError: err,
   })
   if (!esAdmin) return <EmptyState icon={<Lock />} title={t('sd_mercado.solo_admin')} />

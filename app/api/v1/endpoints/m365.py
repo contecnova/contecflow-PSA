@@ -40,6 +40,8 @@ from app.services import m365_service
 from app.core import timeutil
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
+from app.core.constantes import NOMBRE_DEL_PRODUCTO
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -283,10 +285,10 @@ async def notify_project_milestone(
         "@type": "MessageCard",
         "@context": "http://schema.org/extensions",
         "themeColor": "FF8C00",
-        "summary": f"Milestone próximo: {milestone_name}",
+        "summary": texto("m365.hito.resumen", hito=milestone_name),
         "sections": [{
-            "activityTitle": f"📅 Milestone próximo — {project_name}",
-            "activityText": f"**{milestone_name}** vence el **{due_date}**",
+            "activityTitle": texto("m365.hito.titulo", proyecto=project_name),
+            "activityText": texto("m365.hito.texto", hito=milestone_name, fecha=due_date),
             "markdown": True,
         }],
     }
@@ -325,17 +327,16 @@ def receive_teams_webhook(
     text = payload.get("text", "").lower().strip()
     command = payload.get("command") or text.split()[0] if text else ""
 
-    # Simple command dispatch — fixed Spanish copy is the product spec for the
-    # Teams bot integration (single-tenant, Spanish-only deployment for now).
+    # 30-11-2026: respuestas del catálogo (`m365.bot.*`, antes castellano fijo y con otro nombre de producto).
     if "create_task" in command or "nueva tarea" in text:
-        return {"type": "message", "text": "Para crear una tarea ve a NexusPM → Tareas → Nueva tarea. [Abrir NexusPM](/)"}
+        return {"type": "message", "text": texto("m365.bot.tarea", producto=NOMBRE_DEL_PRODUCTO)}
     if "log_hours" in command or "imputar" in text:
-        return {"type": "message", "text": "Para registrar horas ve a NexusPM → Imputar horas. [Abrir imputaciones](/imputar)"}
+        return {"type": "message", "text": texto("m365.bot.horas", producto=NOMBRE_DEL_PRODUCTO)}
     if "projects" in command or "proyectos" in text:
-        return {"type": "message", "text": "Consulta tus proyectos activos en NexusPM → Proyectos. [Ver proyectos](/projects)"}
+        return {"type": "message", "text": texto("m365.bot.proyectos", producto=NOMBRE_DEL_PRODUCTO)}
 
-    # Default greeting / help reply when no known command matched.
-    return {"type": "message", "text": "Hola! Puedo ayudarte con: `crear tarea`, `imputar horas`, `proyectos`. Escribe un comando."}
+    # Saludo / ayuda cuando no se reconoce la orden.
+    return {"type": "message", "text": texto("m365.bot.ayuda")}
 
 
 # ── User presence ──────────────────────────────────────────────────────────────

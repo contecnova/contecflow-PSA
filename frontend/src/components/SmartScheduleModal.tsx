@@ -92,7 +92,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
         ...s,
         // Sin hueco en el horizonte no hay fechas que aplicar: llega desmarcada.
         _selected: Boolean(s.suggested_start && s.suggested_due),
-        _title: s.title || traducir('smartschedulemodal.tarea_n', { id: String(s.task_id).slice(0, 8) }),
+        _title: s.title || (s as { task_code?: string }).task_code || traducir('legible.tarea_no_disponible'),
       })))
       if (arr.length === 0) toast.info(traducir('smartschedulemodal.nada_que_planificar'))
     },

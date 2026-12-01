@@ -38,6 +38,7 @@ from app.core.paginacion import paginar_y_exponer
 from app.services import jira_service
 from app.services.jira_service import JIRA_STATUS_MAP, JIRA_PRIORITY_MAP
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Jira Integration"])
@@ -100,7 +101,7 @@ def save_jira_config(
         jira_api_token=payload.jira_api_token,
         jira_project_key=payload.jira_project_key,
     )
-    return APIResponse.ok(data={"ok": True, "message": "Configuración Jira guardada"})
+    return APIResponse.ok(data={"ok": True, "message": texto("int.jira_guardada")})
 
 
 @router.get("/test", summary="Test de conexión Jira")
@@ -295,7 +296,14 @@ async def jira_webhook(
         return {"ok": True, "ignored": True}
 
     # Async handler (awaits raw body for auth) → offload blocking ORM to threadpool.
-    return await run_db(_process_legacy_jira_webhook_sync, db, issue, jira_key, event, org_id)
+    # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+    from app.services.webhooks_entrantes import procesar_de_proveedor
+    resultado = await run_db(lambda: procesar_de_proveedor(
+        db, proveedor="jira", organization_id=org_id, evento=event,
+        id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
+        ip=request.client.host if request.client else None,
+        funcion=lambda: _process_legacy_jira_webhook_sync(db, issue, jira_key, event, org_id)))
+    return resultado if resultado is not None else {"ok": True, "duplicate": True}
 
 
 def _process_legacy_jira_webhook_sync(db: Session, issue: dict, jira_key: str, event: str,

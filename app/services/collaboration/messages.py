@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 
 from app.core.abac_enforce import enforce_abac
 from app.models.collaboration import (
-    CollaborationAttachment,
     CollaborationChannel, CollaborationConversation,
     CollaborationDirectConversation,
     CollaborationDraft, CollaborationGroupConversation,
@@ -26,6 +25,7 @@ from app.models.collaboration import (
 )
 from app.models.user import User
 from app.services.collaboration import audit_log, bus
+from app.services.collaboration.adjuntos import de_mensajes as _adjuntos_de_mensajes
 from app.services.collaboration._bus import (
     conv_channel, user_channel, client_user_channel,
 )
@@ -44,6 +44,13 @@ logger = logging.getLogger(__name__)
 
 
 MENTION_RE = re.compile(r"@([a-zA-Z0-9_.\-]+)")
+
+
+def _titulo_de_aviso(db, destinatario, organization_id, mencionado: bool) -> str:
+    """Título del aviso de chat en el idioma de quien lo recibe (30-11-2026: antes castellano fijo)."""
+    from app.services.textos_de_salida import texto_para
+    clave = "chat.aviso.mencion" if mencionado else "chat.aviso.mensaje"
+    return texto_para(db, clave, user_id=getattr(destinatario, "user_id", None), org_id=organization_id)
 
 
 def _aware(dt: datetime) -> datetime:
@@ -260,7 +267,7 @@ def _notify_recipients(db: Session, *, organization_id: str, conv: Collaboration
             user_id=d.user_id, client_user_id=d.client_user_id,
             kind="mention" if mencionado else "message",
             conversation_id=conv.id, message_id=message.id,
-            title=("Mención en chat" if mencionado else "Nuevo mensaje"),
+            title=_titulo_de_aviso(db, d, organization_id, mencionado),
             body=(message.body or "")[:200],
             payload={"conversation_id": conv.id, "message_id": message.id},
         ))
@@ -838,7 +845,7 @@ def _serialize_message(db: Session, msg: CollaborationMessage) -> dict:
             "size_bytes": a.size_bytes, "av_status": a.av_status,
             "dlp_status": a.dlp_status, "is_quarantined": a.is_quarantined,
         }
-        for a in db.query(CollaborationAttachment).filter(CollaborationAttachment.message_id == msg.id).all()
+        for a in _adjuntos_de_mensajes(db, [msg.id])     # D-27: documentos del gestor del módulo `chat`
     ]
     return {
         "id": msg.id, "conversation_id": msg.conversation_id,

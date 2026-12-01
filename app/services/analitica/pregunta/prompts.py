@@ -48,7 +48,11 @@ def sistema_plan(ctx, *, hoy: Optional[date] = None) -> str:
             "lo pone el sistema. Nunca inventes columnas. Los ids (columna id y las *_id) son SOLO para unir y "
             "agrupar: nunca los devuelvas; al agrupar por proyecto, cliente, tarea, ticket o persona une con su "
             "vista y devuelve su código y nombre (y agrupa también por el id para no mezclar dos con el mismo "
-            "nombre).")
+            "nombre). Ejemplo, «horas por proyecto»: SELECT p.codigo AS proyectos_codigo, p.nombre AS proyectos_nombre, "
+            "SUM(i.horas) AS horas FROM "
+            "ana_v_imputaciones i JOIN ana_v_proyectos p ON p.id = i.proyecto_id GROUP BY p.id, p.codigo, "
+            "p.nombre (cada columna de otra vista, como <entidad>_<columna>). Llama a cada columna calculada como la columna del catálogo que agrega (AS horas, no AS "
+            "total_horas): así sale con su etiqueta y su unidad.")
     else:
         reglas_sql = ("\nEsta empresa NO permite SQL libre: si ninguna métrica certificada responde, usa "
                       "\"fuera_de_alcance\" (nunca \"sql\").")

@@ -4,7 +4,8 @@ Flujo:
   1. /collaboration/integrations/{kind}/oauth/start  → redirige al provider
   2. provider redirige a /collaboration/integrations/oauth/callback?state=...&code=...
   3. backend intercambia code por tokens, guarda encriptados en
-     collaboration_integrations.access_token_enc / refresh_token_enc.
+     el almacén común de credenciales (`integration_credentials`, proveedor `conexion.colaboracion`,
+     `conexion_id` = id de la integración; D-16 resto, migración 253).
 
 Variables de entorno por proveedor:
   Jira:    JIRA_CLIENT_ID JIRA_CLIENT_SECRET JIRA_REDIRECT_URI
@@ -30,6 +31,7 @@ import httpx
 
 from app.core.config import settings
 from app.services.settings_service import outbound_http_timeout
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -171,10 +173,10 @@ def consumir_estado(state: str, vinculo: Optional[str]) -> tuple[Optional[dict],
     try:
         pending = oauth_state.consumir(_PROPOSITO, state)
     except ErrorDeDominio:
-        return None, "state desconocido o expirado"
+        return None, texto("chat.oauth.estado")
     esperado = pending.get("vinculo")
     if not esperado or not vinculo or not _hmac.compare_digest(esperado, oauth_state.huella(vinculo)):
-        return None, "el flujo OAuth no se inició en este navegador"
+        return None, texto("chat.oauth.otro_navegador")
     return pending, ""
 
 
@@ -189,7 +191,7 @@ async def handle_callback(state: str, code: str, vinculo: Optional[str] = None,
     client_secret = getattr(settings, p.client_secret_env, None)
     redirect = getattr(settings, p.redirect_env, None) or _default_redirect_uri()
     if not client_id or not client_secret:
-        return None, None, "credenciales no configuradas", None
+        return None, None, texto("chat.oauth.sin_credenciales"), None
 
     token_url = p.token_url
     if pending["kind"] == "microsoft_365":
@@ -211,39 +213,18 @@ async def handle_callback(state: str, code: str, vinculo: Optional[str] = None,
             r = await c.post(token_url, data=body, headers={"Accept": "application/json"})
             if r.status_code >= 400:
                 logger.warning("OAuth token exchange %s: HTTP %s", pending["kind"], r.status_code)
-                return None, None, f"token exchange falló: HTTP {r.status_code}", None
+                return None, None, texto("chat.oauth.intercambio_http", estado=r.status_code), None
             data = r.json()
     except Exception:
         logger.warning("handle_callback: excepcion ignorada", exc_info=True)
-        return None, None, "token exchange falló", None
+        return None, None, texto("chat.oauth.intercambio"), None
     return pending["integration_id"], data, "", pending.get("org_id")
 
 
-# ── Encryption (Fernet con clave derivada de SECRET_KEY existente) ──────────
-def _fernet():
-    """Cifra con SECRET_KEY y descifra tambien con las anteriores (rotacion)."""
-    from cryptography.fernet import Fernet, MultiFernet
-    from app.core.encryption import claves_secretas
-    return MultiFernet([
-        Fernet(base64.urlsafe_b64encode(hashlib.sha256(c.encode() + b"|collab-integrations").digest()))
-        for c in claves_secretas()
-    ])
-
-
-def encrypt(value: str | None) -> Optional[str]:
-    if not value:
-        return None
-    return _fernet().encrypt(value.encode()).decode()
-
-
-def decrypt(value: str | None) -> Optional[str]:
-    if not value:
-        return None
-    try:
-        return _fernet().decrypt(value.encode()).decode()
-    except Exception:
-        logger.debug("decrypt: excepcion ignorada", exc_info=True)
-        return None
+# ── Cifrado ─────────────────────────────────────────────────────────────────
+# D-16 resto (01-12-2026, migración 253): los tokens OAuth ya no tienen cifrado propio (antes un
+# MultiFernet derivado de SECRET_KEY): viven en el almacén común de credenciales, cifrados con
+# `encrypt_value` (`integration_credentials_service.guardar_secreto_de_conexion`).
 
 
 # ── Capabilities introspection ───────────────────────────────────────────────

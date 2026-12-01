@@ -33,6 +33,23 @@ def get_workflow_executions(
     page_size: int,
     response: Optional[ConCabeceras] = None,
 ) -> list[dict]:
+    """Historial de ejecuciones de un flujo de automatización (misma forma de siempre).
+
+    FLUJOS_EN_BPM P4 (30-11-2026): las ejecuciones son instancias BPMN; mientras el motor viejo no se
+    retira (P6) se mezclan con las suyas (`workflow_executions`), las más recientes primero."""
+    from app.services.flujos_comunes import en_bpmn
+    return en_bpmn.m4_historial(db, wf_id, page, page_size, response)
+
+
+def historial_del_motor_viejo(
+    db: Session,
+    wf_id: str,
+    page: int,
+    page_size: int,
+    response: Optional[ConCabeceras] = None,
+) -> list[dict]:
+    """Solo el historial del motor viejo (`workflow_executions`), con la forma de siempre (consulta y soporte;
+    la pantalla usa `get_workflow_executions`, que lo mezcla con las instancias BPMN mientras conviven)."""
     q = db.query(WorkflowExecution).filter(
         WorkflowExecution.workflow_id == wf_id
     ).order_by(WorkflowExecution.started_at.desc())

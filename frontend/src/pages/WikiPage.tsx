@@ -17,7 +17,7 @@ import { useDocCollab } from '../hooks/useDocCollab'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { nexusAgentApi, wikiApi } from '../services/api'
 import type { VisibilidadDeWiki, WikiBloque, WikiEspacio, WikiEtiqueta, WikiPagina, WikiPaginaEnArbol, WikiResultadoDeBusqueda } from '../services/api/tipos-alm'
-import { Buscador, Button, Spinner, EmptyState, IconButton, Modal, PieDeModal, StatusBadge, Tabs, useDialogo, Select, Pulsable, Segmentado, Checkbox, useErroresDeCampo, Input, Textarea, Cargando } from '../components/ui'
+import { Buscador, Button, Spinner, EmptyState, Etiqueta, IconButton, Modal, PieDeModal, StatusBadge, Tabs, useDialogo, Select, Pulsable, Segmentado, Checkbox, useErroresDeCampo, Input, Textarea, Cargando } from '../components/ui'
 import { useListaDeProyectos } from '../hooks/useListas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -463,8 +463,7 @@ function WikiTagsInline() {
         <div className="u-wrap-10">
           {tags.map(tag=>(
             <div key={tag.id} className="wk-tag">
-              <div className="wk-tag-dot" style={{ '--wk-color': tag.color || 'var(--text-2)' } as CSSProperties} aria-hidden="true"/>
-              <span className="u-text1-base-600">{tag.name}</span>
+              <Etiqueta color={tag.color || 'gray'}>{tag.name}</Etiqueta>
               <span className="u-text2-xs">{tag.page_count} {traducir('wiki.paginas')}</span>
               <IconButton variante="caja" onClick={()=>{setEditing(tag);setForm({name:tag.name||'',color:tag.color||'var(--accent)'});setShowForm(true)}}
                 ariaLabel={traducir('wiki.editar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.editar_etiqueta')}><Pencil /></IconButton>

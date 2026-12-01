@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Eye, Languages, Library, PencilRuler, Plus, Rocket, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, Languages, Library, PencilRuler, Plus, Rocket, Save, Sparkles, Trash2 } from 'lucide-react'
 import {
   AccionesDeFila, Aviso, Button, Card, Cargando, Checkbox, EmptyState, GrupoDeOpciones, IconButton, Modal, PieDeModal, Pulsable, Segmentado,
   SelectRico, StatusBadge, Switch,
@@ -22,6 +22,7 @@ import { CLAVES_FRM, frmApi } from '../../services/api/formularios'
 import type { InformeTraduccion, PreguntaDef, SeccionDef, VersionConContenido } from '../../services/api/formularios'
 import { EditorDePregunta, EditorDeSeccion } from './EditorDePregunta'
 import VistaPrevia from './VistaPrevia'
+import { PreguntasConIa, useIaDeAuditorias } from '../auditorias/PropuestasIa'
 import {
   CLAVE_VALIDA, EstadoFrm, IDIOMAS_FRM, claveNueva, preguntaNueva, textoEn, todasLasPreguntas, useCatalogoFrm, useTextoProblema,
 } from './comun'
@@ -55,6 +56,9 @@ export default function Constructor({ versionId, puedeEditar, onDescartada }: {
   const [idioma, setIdioma] = useState<string>(IDIOMAS_FRM.includes(lang as never) ? lang : 'es')
   const [traducir, setTraducir] = useState(false)
   const [desdeBanco, setDesdeBanco] = useState(false)
+  // F7 (D11, docs/AUDITORIAS.md §16.4): preguntas propuestas por la IA (si la empresa la activó); se añaden al borrador.
+  const [conIa, setConIa] = useState(false)
+  const iaActivada = useIaDeAuditorias()
 
   useEffect(() => {
     if (!data) return
@@ -226,6 +230,8 @@ export default function Constructor({ versionId, puedeEditar, onDescartada }: {
                   <Button variant="secondary" icon={<Plus />} onClick={anadirSeccion}>{t('frm.anadir_seccion')}</Button>
                   <Button variant="secondary" icon={<Library />} disabled={!seccionSel} onClick={() => setDesdeBanco(true)}>
                     {t('frm.desde_banco')}</Button>
+                  {iaActivada && (
+                    <Button variant="secondary" icon={<Sparkles />} onClick={() => setConIa(true)}>{t('aud.ia_preguntas')}</Button>)}
                 </div>)}
             </div>
           </Card>
@@ -245,6 +251,22 @@ export default function Constructor({ versionId, puedeEditar, onDescartada }: {
       {desdeBanco && sel && (
         <ModalDesdeBanco idioma={idioma} usadas={clavesPreguntas} onClose={() => setDesdeBanco(false)}
           onElegir={nuevas => { cambiar(secciones.map((x, i) => (i === sel.s ? { ...x, preguntas: [...x.preguntas, ...nuevas] } : x))); setDesdeBanco(false) }} />)}
+      {conIa && (
+        <PreguntasConIa onClose={() => setConIa(false)} onAnadir={propuestas => {
+          const usadas = new Set(clavesPreguntas)
+          const nuevas = propuestas.map(p => {
+            const clave = usadas.has(p.clave) ? claveNueva(p.clave, usadas) : p.clave
+            usadas.add(clave)
+            return { ...p, clave }
+          })
+          if (secciones.length === 0) {
+            cambiar([{ clave: 'ia', titulos: {}, peso: 1, preguntas: nuevas }])
+            setSel({ s: 0 })
+          } else {
+            const destino = sel?.s ?? 0
+            cambiar(secciones.map((x, i) => (i === destino ? { ...x, preguntas: [...x.preguntas, ...nuevas] } : x)))
+          }
+        }} />)}
     </div>
   )
 }

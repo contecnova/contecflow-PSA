@@ -33,6 +33,7 @@ from app.services.public_forms_service import serialize_form as _form_out
 from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http, desde_valor
+from app.services.textos_de_salida import texto
 
 router = APIRouter(prefix="/forms", tags=["Public Forms"])
 log = logging.getLogger(__name__)
@@ -51,6 +52,10 @@ class FormCreateIn(BaseModel):
     default_category: Optional[str] = None
     success_message: Optional[str] = None
     notify_emails: list[str] = []
+    # F7: campos adicionales (`[{id, label, type, required, options, visible_when}]`) en el motor común.
+    fields: Optional[list[dict]] = None
+    # F7: o la definición del motor común (`{secciones: [...]}`) que hace el editor común de la pantalla.
+    formulario: Optional[dict] = None
 
 
 class FormUpdateIn(BaseModel):
@@ -63,6 +68,17 @@ class FormUpdateIn(BaseModel):
     default_category: Optional[str] = None
     success_message: Optional[str] = None
     notify_emails: Optional[list[str]] = None
+    fields: Optional[list[dict]] = None
+    # F7: o la definición del motor común (`{secciones: [...]}`) que hace el editor común de la pantalla.
+    formulario: Optional[dict] = None
+
+
+class TraducirCamposIn(BaseModel):
+    """Cierre de F7 (docs/AUDITORIAS.md §16.8): propuesta de traducción de los campos adicionales."""
+    formulario: dict
+    origen: Optional[str] = None
+    idiomas: Optional[list[str]] = None
+    usar_servicio: bool = False
 
 
 class SubmitFormIn(BaseModel):
@@ -87,6 +103,17 @@ def list_forms(db: Session = Depends(get_db), current_user: User = Depends(get_c
     forms = public_forms_service.list_forms(db, current_user.id)
     items = [_form_out(f) for f in forms]
     return APIListResponse.ok(items=items, total=len(items))
+
+
+@router.post("/traducir", summary="Propuesta de traducción de los campos adicionales (no guarda)")
+def traducir_campos(payload: TraducirCamposIn, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("portal.formularios"))):
+    from app.services.formato_regional import idioma
+    from app.services.formularios.traduccion import traducir_definicion
+    org = db.info.get("organization_id") or current_user.organization_id
+    return APIResponse.ok(data=traducir_definicion(
+        db, current_user, payload.formulario, origen=(payload.origen or idioma(db, org_id=org) or IDIOMA_DE_RESPALDO),
+        destinos=payload.idiomas, usar_servicio=payload.usar_servicio, org=org, que="public_form"))
 
 
 @router.post("", summary="Crear formulario público", status_code=201)
@@ -115,6 +142,7 @@ def create_form(
         success_message=payload.success_message,
         notify_emails=payload.notify_emails,
         created_by=current_user.id,
+        fields=payload.formulario or payload.fields,
     )
     return APIResponse.ok(data=_form_out(form))
 
@@ -141,6 +169,8 @@ def update_form(
     if form.created_by != current_user.id and current_user.role != UserRole.admin:
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     cambios = payload.model_dump(exclude_none=True)
+    if "formulario" in cambios:
+        cambios["fields"] = cambios.pop("formulario")
     try:
         public_forms_service.validar_destino(
             form.form_type, cambios.get("target_project_id", form.target_project_id), db=db,
@@ -148,7 +178,7 @@ def update_form(
             org_id=form.organization_id or db.info.get("organization_id"))
     except ValueError as exc:
         raise desde_valor(400, exc)
-    form = public_forms_service.update_form(db, form, cambios)
+    form = public_forms_service.update_form(db, form, cambios, current_user.id)
     return APIResponse.ok(data=_form_out(form))
 
 
@@ -163,7 +193,7 @@ def delete_form(form_id: str, db: Session = Depends(get_db), current_user: User 
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     enforce_abac(db, current_user, "public_form", form_id, action="delete")
     public_forms_service.delete_form(db, form)
-    return APIResponse.ok(data={"ok": True, "message": "Formulario eliminado correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.formulario_eliminado")})
 
 
 @router.get("/{form_id}/submissions", summary="Envíos de un formulario")
@@ -175,6 +205,11 @@ def list_submissions(form_id: str, response: Response, pagina: Paginacion = Depe
     if form.created_by != current_user.id and current_user.role != UserRole.admin:
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     subs = public_forms_service.list_submissions(db, form_id, pagina)
+    # Sin ids a la vista (30-11-2026): el ticket o la tarea creada, por su número/código y título.
+    from app.services.etiquetas_legibles import etiquetas
+    rotulos = etiquetas(db, form.organization_id, form.form_type,
+                        [s.created_entity_id for s in getattr(subs, "items", None) or []])
+    extra = public_forms_service.extra_fields_de(db, getattr(subs, "items", None) or [])
     return lista_paginada(response, subs.mapear(lambda s: {
             "id": s.id,
             "submitter_name": s.submitter_name,
@@ -183,7 +218,9 @@ def list_submissions(form_id: str, response: Response, pagina: Paginacion = Depe
             "description": s.description,
             "priority": s.priority,
             "category": s.category,
+            "extra_fields": extra.get(s.id, {}),
             "created_entity_id": s.created_entity_id,
+            "created_entity_label": rotulos.get(str(s.created_entity_id or "")),
             "created_entity_type": s.created_entity_type,
             "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
         }))
@@ -221,6 +258,8 @@ def get_public_form(token: str, response: Response, db: Session = Depends(sesion
         "default_priority": form.default_priority,
         "default_category": form.default_category,
         "success_message": form.success_message or TEXTOS[idioma]["gracias"],
+        # F7: campos adicionales para el ejecutor común (`CampoDePregunta`).
+        "formulario": public_forms_service.version_y_definicion(db, form)[1],
     }
 
 
@@ -261,14 +300,18 @@ def submit_public_form(
     )
 
     destinatarios = json.loads(form.notify_emails or "[]") if isinstance(form.notify_emails, str) else (form.notify_emails or [])
+    # Sin ids a la vista (30-11-2026): el correo cita el número del ticket o el código de la tarea, no su id.
+    from app.services.etiquetas_legibles import etiqueta
+    referencia = etiqueta(db, form.organization_id, form.form_type, created_entity_id)
     if destinatarios:
         tareas.add_task(public_forms_service.avisar_por_correo, form.name, destinatarios, payload.subject,
-                        payload.description, payload.submitter_email or payload.submitter_name, created_entity_id)
+                        payload.description, payload.submitter_email or payload.submitter_name, referencia)
     return {
         "ok": True,
         "message": form.success_message or TEXTOS[_idioma(db, form)]["gracias"],
         "submission_id": sub.id,
         "ticket_id": created_entity_id,
+        "reference": referencia,
     }
 
 

@@ -7,6 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
+from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
 @register_metric("training_completion_rate")
@@ -88,7 +89,7 @@ def metric_certifications_by_user(
         rows = []
         for r in q.all():
             rows.append({
-                "label": users_map.get(r.user_id, str(r.user_id)),
+                "label": users_map.get(r.user_id, etiqueta_de_metrica("desconocido")),
                 "value": r.certs,
             })
     except Exception:
@@ -121,7 +122,7 @@ def metric_prs_by_author(
             GitPullRequest.created_at <= d_to,
         ).group_by(GitPullRequest.author_login).order_by(func.count(GitPullRequest.id).desc()).limit(top_n)
 
-        rows = [{"label": r.author_login or "Desconocido", "value": r.prs} for r in q.all()]
+        rows = [{"label": r.author_login or etiqueta_de_metrica("desconocido"), "value": r.prs} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_prs_by_author: excepcion ignorada", exc_info=True)
         rows = []
@@ -162,7 +163,7 @@ def metric_prs_by_project(
         rows = []
         for r in q_base.all():
             rows.append({
-                "label": proj_map.get(r.project_id, str(r.project_id)),
+                "label": proj_map.get(r.project_id, etiqueta_de_metrica("desconocido")),
                 "value": r.prs,
             })
     except Exception:
@@ -242,7 +243,8 @@ def metric_deployments_by_env(
             GitDeployment.created_at <= d_to,
         ).group_by(GitDeployment.environment).order_by(func.count(GitDeployment.id).desc())
 
-        rows = [{"label": r.environment or "Sin entorno", "value": r.deploys} for r in q.all()]
+        rows = [{"label": etiqueta_de_codigo("etiqueta.entorno", r.environment, "sin_entorno"), "code": r.environment,
+                 "value": r.deploys} for r in q.all()]
     except Exception:
         logging.getLogger(__name__).warning("metric_deployments_by_env: excepcion ignorada", exc_info=True)
         rows = []
@@ -285,7 +287,8 @@ def metric_deployment_success_rate(
             success = success_q.get(env, 0)
             rate = round(success / total * 100, 1) if total else 0
             rows.append({
-                "label": env or "Sin entorno",
+                "label": etiqueta_de_codigo("etiqueta.entorno", env, "sin_entorno"),
+                "code": env,
                 "value": rate,
                 "total": total,
                 "success": success,

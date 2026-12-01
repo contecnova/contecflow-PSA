@@ -15,7 +15,14 @@
 # v4 (30-11-2026): `horas_imputadas` y `horas_facturables` añaden `usuario_id` (se enseña por el nombre de
 # la persona, nunca por el id) y `tipo_personal` (interno / externo). Cambia su definición: vuelven a
 # `borrador` y hay que certificarlas otra vez (D9).
-version: 4
+# 30-11-2026 (§18.7): si el cambio de la semilla SOLO añade dimensiones (misma expresión, base, filtros, grano y
+# cálculo: la cifra no cambia) y la métrica estaba certificada, sigue certificada (`catalogo/semilla.py`,
+# auditado). Así `horas_imputadas` y `horas_facturables` no vuelven a borrador.
+# v5 (30-11-2026): `personas` incluye a las dadas de baja; `personas_activas` filtra `activa` (filtros_defecto)
+# y añade `tipo_personal`. Cambia el filtro: vuelve a `borrador` y un administrador la certifica otra vez.
+# v6 (30-11-2026, F6 de Auditorías, docs/AUDITORIAS.md §15.1): 14 métricas de Auditorías (11 declarativas sobre
+# las vistas de la migración 239 y 3 calculadas con el código de la pantalla); exigen `auditorias.gestionar`.
+version: 6
 
 metricas:
   - clave: horas_imputadas
@@ -395,7 +402,9 @@ metricas:
     categoria: personas
     entidad_base: personas
     expresion: "COUNT(*)"
-    dimensiones: [departamento, equipo, rol]
+    dimensiones: [departamento, equipo, rol, tipo_personal]
+    # v5: la vista ya incluye a las dadas de baja (para poner nombre a sus horas): el filtro lo pone la métrica.
+    filtros_defecto: {activa: true}
     grafico_defecto: kpi_card
     etiqueta: {es: "Personas activas", en: "Active people", zh: "在职人员"}
     descripcion:
@@ -435,3 +444,205 @@ metricas:
       es: "Objetivos OKR vigentes (sin borrar), hoy."
       en: "Current OKR objectives (not deleted), today."
       zh: "今日现行（未删除）的 OKR 目标。"
+
+  # ── v6 (30-11-2026, F6 de Auditorías, docs/AUDITORIAS.md §15.1): métricas del módulo de Auditorías. Todas exigen
+  # `auditorias.gestionar` (la capacidad del panel). Las declarativas van sobre las vistas de la migración 239; las
+  # calculadas (`auditorias_*`) usan las MISMAS funciones que la pantalla y el panel (`app/services/metrics/auditorias.py`).
+  # Pestaña Panel de `/auditorias`: teselas `KpiDelCatalogo` con el dato del panel de respaldo.
+
+  - clave: auditorias_total
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: auditorias
+    expresion: "COUNT(*)"
+    dimensiones: [estado, semaforo, origen, tipo, tipos_auditoria.familia, ambito_id, ambitos_auditoria.nivel, nivel_lpa, auditor_id, planificada, ejecutor_externo]
+    grano: month
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Auditorías", en: "Audits", zh: "审核数"}
+    descripcion:
+      es: "Cuántas auditorías hay (de los dos orígenes), por fecha prevista; se desglosa por estado, semáforo, tipo, familia, ámbito, capa LPA o auditor."
+      en: "How many audits there are (both origins), by planned date; can be broken down by status, traffic light, type, family, scope, LPA layer or auditor."
+      zh: "按计划日期统计的审核数（两个来源），可按状态、红绿灯、类型、类别、范围、LPA 层级或审核员细分。"
+
+  - clave: auditorias_nota_media
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: auditorias
+    expresion: "AVG(nota)"
+    filtros_defecto: {estado: cerrada}
+    dimensiones: [tipo, tipos_auditoria.familia, ambito_id, ambitos_auditoria.nivel, nivel_lpa, origen, auditor_id]
+    grano: month
+    grafico_defecto: line_chart
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Nota media de las auditorías cerradas", en: "Average score of closed audits", zh: "已关闭审核的平均得分"}
+    descripcion:
+      es: "Media de la nota de las auditorías cerradas (la del panel); por tipo, familia, ámbito, capa LPA o periodo."
+      en: "Average score of closed audits (the dashboard one); by type, family, scope, LPA layer or period."
+      zh: "已关闭审核的平均得分（与面板一致），可按类型、类别、范围、LPA 层级或期间查看。"
+
+  - clave: auditorias_semaforo_rojo_pct
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: auditorias
+    expresion: "100.0 * SUM(CASE WHEN semaforo = 'rojo' AND estado <> 'anulada' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN semaforo IS NOT NULL AND estado <> 'anulada' THEN 1 ELSE 0 END), 0)"
+    dimensiones: [tipo, tipos_auditoria.familia, ambito_id, nivel_lpa, origen]
+    grano: month
+    grafico_defecto: line_chart
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Auditorías en rojo (%)", en: "Audits in red (%)", zh: "红灯审核占比（%）"}
+    descripcion:
+      es: "Auditorías con semáforo rojo sobre las que tienen semáforo (sin las anuladas)."
+      en: "Audits with a red traffic light over those that have one (cancelled ones excluded)."
+      zh: "红灯审核占有红绿灯审核的比例（不含已作废）。"
+
+  - clave: auditorias_vencidas
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: auditorias
+    expresion: "SUM(CASE WHEN estado IN ('planificada', 'asignada', 'en_curso') AND fecha_limite < CURRENT_DATE THEN 1 ELSE 0 END)"
+    dimensiones: [tipo, tipos_auditoria.familia, ambito_id, nivel_lpa, origen, auditor_id]
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Auditorías vencidas", en: "Overdue audits", zh: "逾期审核"}
+    descripcion:
+      es: "Auditorías sin hacer (planificadas, asignadas o en curso) con la fecha límite pasada, hoy."
+      en: "Audits not done (planned, assigned or in progress) past their due date, today."
+      zh: "截至今日已过截止日期但未完成（已计划、已分配或进行中）的审核。"
+
+  - clave: auditorias_cumplimiento_plan
+    tipo: calculada
+    categoria: auditorias
+    handler: auditorias_cumplimiento_plan
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Cumplimiento del plan de auditorías (%)", en: "Audit plan compliance (%)", zh: "审核计划完成率（%）"}
+    descripcion:
+      es: "Auditorías del módulo hechas a tiempo sobre las hechas a tiempo, tarde o vencidas, con fecha prevista en el periodo (la cifra de Planificación › Cumplimiento)."
+      en: "Module audits done on time over those done on time, late or overdue, with a planned date in the period (the Planning › Compliance figure)."
+      zh: "计划日期在期间内的模块审核中，按时完成的占按时、迟交或逾期审核的比例（与“计划 › 完成率”一致）。"
+
+  - clave: auditorias_nc_repetidas
+    tipo: calculada
+    categoria: auditorias
+    handler: auditorias_nc_repetidas
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "No conformidades repetidas", en: "Repeated nonconformities", zh: "重复不符合项"}
+    descripcion:
+      es: "Preguntas que fallan en dos o más auditorías del mismo ámbito en el periodo."
+      en: "Questions that fail in two or more audits of the same scope in the period."
+      zh: "期间内在同一范围的两次或以上审核中不合格的问题数。"
+
+  - clave: auditorias_lpa_por_capa
+    tipo: calculada
+    categoria: auditorias
+    handler: auditorias_lpa_por_capa
+    grafico_defecto: bar_chart
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Cumplimiento LPA por capa (%)", en: "LPA compliance by layer (%)", zh: "各层级 LPA 完成率（%）"}
+    descripcion:
+      es: "Por capa LPA, auditorías hechas a tiempo sobre las previstas que ya tocaban (la cifra de la pestaña LPA)."
+      en: "By LPA layer, audits done on time over those already due (the LPA tab figure)."
+      zh: "按 LPA 层级，按时完成的审核占应完成审核的比例（与“LPA”页签一致）。"
+
+  - clave: hallazgos_auditoria_total
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: hallazgos_auditoria
+    expresion: "COUNT(*)"
+    dimensiones: [clasificacion, estado, critica, destino, origen, auditorias.tipo, auditorias.ambito_id, auditorias.nivel_lpa]
+    grano: month
+    grafico_defecto: bar_chart
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Hallazgos de auditoría", en: "Audit findings", zh: "审核发现数"}
+    descripcion:
+      es: "Hallazgos registrados en el periodo; por clasificación (severidad), estado, destino, tipo de auditoría o ámbito."
+      en: "Findings recorded in the period; by classification (severity), status, route, audit type or scope."
+      zh: "期间内登记的审核发现，可按分类（严重程度）、状态、去向、审核类型或范围细分。"
+
+  - clave: hallazgos_auditoria_abiertos
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: hallazgos_auditoria
+    expresion: "SUM(CASE WHEN estado <> 'cerrado' THEN 1 ELSE 0 END)"
+    dimensiones: [clasificacion, estado, critica, origen, auditorias.tipo, auditorias.ambito_id]
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Hallazgos abiertos", en: "Open findings", zh: "未关闭发现"}
+    descripcion:
+      es: "Hallazgos que no están cerrados; por clasificación (NC mayor, menor…), estado, tipo de auditoría o ámbito."
+      en: "Findings not closed; by classification (major NC, minor…), status, audit type or scope."
+      zh: "未关闭的审核发现，可按分类（严重、轻微不符合……）、状态、审核类型或范围细分。"
+
+  - clave: acciones_auditoria_abiertas
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: acciones_auditoria
+    expresion: "SUM(CASE WHEN estado IN ('abierta', 'en_curso') THEN 1 ELSE 0 END)"
+    dimensiones: [clase, metodo, origen, responsable_id]
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Acciones de auditoría abiertas", en: "Open audit actions", zh: "未完成审核行动"}
+    descripcion:
+      es: "Acciones abiertas o en curso de los hallazgos de auditoría."
+      en: "Open or in-progress actions of audit findings."
+      zh: "审核发现中未开始或进行中的行动。"
+
+  - clave: acciones_auditoria_vencidas
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: acciones_auditoria
+    expresion: "SUM(CASE WHEN estado IN ('abierta', 'en_curso') AND fecha_limite < CURRENT_DATE THEN 1 ELSE 0 END)"
+    dimensiones: [clase, metodo, origen, responsable_id]
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Acciones de auditoría vencidas", en: "Overdue audit actions", zh: "逾期审核行动"}
+    descripcion:
+      es: "Acciones abiertas o en curso con la fecha límite pasada, hoy."
+      en: "Open or in-progress actions past their due date, today."
+      zh: "截至今日已过截止日期的未完成行动。"
+
+  - clave: acciones_auditoria_eficacia
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: acciones_auditoria
+    expresion: "100.0 * SUM(CASE WHEN estado = 'verificada' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN estado IN ('verificada', 'no_eficaz') THEN 1 ELSE 0 END), 0)"
+    dimensiones: [clase, metodo, origen]
+    grano: month
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Eficacia de las acciones (%)", en: "Action effectiveness (%)", zh: "行动有效率（%）"}
+    descripcion:
+      es: "Acciones verificadas eficaces sobre las verificadas (eficaces o no)."
+      en: "Actions verified effective over those verified (effective or not)."
+      zh: "验证有效的行动占已验证行动（有效或无效）的比例。"
+
+  - clave: escalados_auditoria
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: escalados_auditoria
+    expresion: "COUNT(*)"
+    dimensiones: [evento, entidad, nivel]
+    grano: month
+    grafico_defecto: bar_chart
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Escalados de auditoría", en: "Audit escalations", zh: "审核升级数"}
+    descripcion:
+      es: "Escalados hechos por las reglas en el periodo; por motivo, objeto o nivel."
+      en: "Escalations made by the rules in the period; by reason, object or level."
+      zh: "期间内由规则触发的升级，可按原因、对象或级别细分。"
+
+  - clave: escalados_auditoria_abiertos
+    tipo: declarativa
+    categoria: auditorias
+    entidad_base: escalados_auditoria
+    expresion: "SUM(CASE WHEN resuelto_en IS NULL THEN 1 ELSE 0 END)"
+    dimensiones: [evento, entidad, nivel]
+    grafico_defecto: kpi_card
+    capacidad_requerida: auditorias.gestionar
+    etiqueta: {es: "Escalados sin resolver", en: "Unresolved escalations", zh: "未解决升级"}
+    descripcion:
+      es: "Escalados que siguen abiertos (el objeto aún cumple su regla)."
+      en: "Escalations still open (the object still meets its rule)."
+      zh: "仍未解决的升级（对象仍满足其规则）。"

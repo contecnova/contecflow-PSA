@@ -333,7 +333,10 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Op
             r = servicio.consultar_metrica(db, usuario, b["metrica"], consulta_del_bloque(b, hoy),
                                            org_id=org_id, canal=canal, idioma=idioma,
                                            pregunta=f"informe {informe['clave']}: {b['metrica']}")
+            # §18.7: `r` ya viene por la capa legible (sin ids; `etiquetas` = cabecera de negocio con su unidad).
             bloques.append({"metrica": b["metrica"], "etiqueta": etiqueta, "columnas": r["columnas"],
+                            "etiquetas": r.get("etiquetas") or {}, "unidades": r.get("unidades") or {},
+                            "totales": r.get("totales") or {},
                             "filas": r["filas"], "truncado": r["truncado"], "motor": r["motor"],
                             "version": (r.get("metrica") or {}).get("version"), "recibo": r["recibo"],
                             "pregunta_id": r["pregunta_id"], "avisos": r.get("avisos") or [], "error": None})
@@ -343,22 +346,25 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Op
             except Exception:  # noqa: BLE001
                 pass
             logger.info("informe %s: bloque %s no servido", informe["clave"], b["metrica"], exc_info=True)
-            bloques.append({"metrica": b["metrica"], "etiqueta": etiqueta, "columnas": [], "filas": [],
+            bloques.append({"metrica": b["metrica"], "etiqueta": etiqueta, "columnas": [], "etiquetas": {},
+                            "unidades": {}, "totales": {}, "filas": [],
                             "truncado": False, "motor": None, "version": None, "recibo": None,
                             "pregunta_id": None, "avisos": [], "error": _codigo(exc)})
     return {"informe": informe, "bloques": bloques}
 
 
-def tabla(resultado: dict) -> tuple[list[str], list[list]]:
+def tabla(resultado: dict, idioma: str = "es") -> tuple[list[str], list[list]]:
     """El informe como UNA tabla (exportar y adjuntos): con un bloque, sus columnas; con varios,
-    `metrica` delante y las columnas del bloque más ancho (las calculadas son `etiqueta`/`valor`)."""
+    «Métrica» delante y las columnas del bloque más ancho (las calculadas son `etiqueta`/`valor`).
+    §18.7: la cabecera es la de negocio (`etiquetas` de la capa legible, en el idioma de quien exporta)."""
+    from app.services.analitica.salida.legible import cabecera as cabecera_de, t
     bloques = [b for b in resultado.get("bloques") or [] if not b.get("error")]
     if not bloques:
         return [], []
     if len(bloques) == 1:
-        return list(bloques[0]["columnas"]), [list(f) for f in bloques[0]["filas"]]
+        return cabecera_de(bloques[0]), [list(f) for f in bloques[0]["filas"]]
     ancho = max(bloques, key=lambda b: len(b["columnas"]))
-    cabecera = ["metrica", *ancho["columnas"]]
+    cabecera = [t(idioma, "col_metrica"), *cabecera_de(ancho)]
     filas = []
     for b in bloques:
         for f in b["filas"]:
@@ -373,13 +379,16 @@ def exportar_informe(db: Session, usuario, clave: str, formato: str, *, idioma: 
     from app.services.analitica.salida.exportar import auditar_exportacion, exportar
     from app.services.settings_service import get_runtime_int
     r = ejecutar(db, usuario, clave, idioma=idioma, org_id=org_id)
-    cabecera, filas = tabla(r)
+    cabecera, filas = tabla(r, idioma)
     # Tope de filas de una exportación del generador (`REPORT_EXPORT_MAX_ROWS`, el de siempre).
     tope = int(get_runtime_int(db, "REPORT_EXPORT_MAX_ROWS", _org(usuario, org_id)) or 0)
     if tope and len(filas) > tope:
         filas = filas[:tope]
     recibos = [b["recibo"]["id"] for b in r["bloques"] if b.get("recibo")]
-    descarga = exportar(formato, nombre=r["informe"]["clave"], cabecera=cabecera, filas=filas,
+    # Sin ids a la vista (30-11-2026): el fichero lleva el título legible del informe, no su clave interna.
+    from app.services.etiquetas_legibles import nombre_de_fichero
+    descarga = exportar(formato, nombre=nombre_de_fichero(r["informe"]["nombre"] or r["informe"]["clave"]),
+                        cabecera=cabecera, filas=filas,
                         titulo=r["informe"]["nombre"])
     auditar_exportacion(db, usuario, "informe", formato, len(filas), objeto=r["informe"]["clave"],
                         extra={"recibos": recibos})

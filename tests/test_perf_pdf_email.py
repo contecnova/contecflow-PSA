@@ -43,7 +43,9 @@ def test_campaign_dashboard_pdf_export(client, admin_token, db):
         PerformanceReview.campaign_id == camp_id,
     ).all():
         r.status = ReviewStatus.submitted
-        r.answers_json = {"score_quality": 4, "strengths": "comentario"}
+        # F7: las respuestas viven en el motor de formularios común (docs/AUDITORIAS.md §16).
+        from app.services.performance_service import motor
+        motor.guardar_respuestas(db, r, {"score_quality": 4, "strengths": "comentario"})
     db.commit()
 
     res = client.get(

@@ -24,13 +24,12 @@ from app.models.service_desk import Ticket
 from app.models.service_desk import Problem
 from app.models.service_desk import KBArticle
 from app.models.service_desk import ConfigurationItem
-from app.models.service_desk import TicketHistory
 import jwt
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
 
 if TYPE_CHECKING:
-    from app.models.service_desk import SLAPolicy, Ticket, TicketHistory
+    from app.models.service_desk import SLAPolicy, Ticket
     from app.models.client_portal import ClientUser
 
 logger = logging.getLogger(__name__)
@@ -64,30 +63,33 @@ TICKET_PREFIXES = {
     "question": "QST",
 }
 
+# 30-11-2026: la etiqueta sale del catálogo (`ticket.prioridad.*`) en el idioma de la petición.
 PRIORITY_LABELS = {
-    "p1_critical": {"label": "P1 Crítico", "color": "#ff4757"},
-    "p2_high":     {"label": "P2 Alto",    "color": "#ff6b35"},
-    "p3_medium":   {"label": "P3 Medio",   "color": "#ffb800"},
-    "p4_low":      {"label": "P4 Bajo",    "color": "#00e5a0"},
+    "p1_critical": {"color": "#ff4757"},
+    "p2_high":     {"color": "#ff6b35"},
+    "p3_medium":   {"color": "#ffb800"},
+    "p4_low":      {"color": "#00e5a0"},
 }
 
+# 30-11-2026: la etiqueta de estado y tipo sale del catálogo (`ticket.estado.*`, `ticket.tipo.*`)
+# en el idioma de la petición (`rotulo`); aquí solo color e icono.
 STATUS_LABELS = {
-    "new":            {"label": "Nuevo",              "color": "#7a8aaa"},
-    "assigned":       {"label": "Asignado",           "color": "#00d4ff"},
-    "in_progress":    {"label": "En progreso",        "color": "#7c3aed"},
-    "pending_client": {"label": "Pendiente cliente",  "color": "#ffb800"},
-    "pending_third":  {"label": "Pendiente tercero",  "color": "#f97316"},
-    "resolved":       {"label": "Resuelto",           "color": "#00e5a0"},
-    "closed":         {"label": "Cerrado",            "color": "#3d4f6e"},
-    "cancelled":      {"label": "Cancelado",          "color": "#3d4f6e"},
+    "new":            {"color": "#7a8aaa"},
+    "assigned":       {"color": "#00d4ff"},
+    "in_progress":    {"color": "#7c3aed"},
+    "pending_client": {"color": "#ffb800"},
+    "pending_third":  {"color": "#f97316"},
+    "resolved":       {"color": "#00e5a0"},
+    "closed":         {"color": "#3d4f6e"},
+    "cancelled":      {"color": "#3d4f6e"},
 }
 
 TYPE_LABELS = {
-    "incident":        {"label": "Incidencia", "icon": "🔥"},
-    "service_request": {"label": "Solicitud",  "icon": "📋"},
-    "change":          {"label": "Cambio",     "icon": "🔀"},
-    "problem":         {"label": "Problema",   "icon": "🔍"},
-    "question":        {"label": "Consulta",   "icon": "❓"},
+    "incident":        {"icon": "🔥"},
+    "service_request": {"icon": "📋"},
+    "change":          {"icon": "🔀"},
+    "problem":         {"icon": "🔍"},
+    "question":        {"icon": "❓"},
 }
 
 SLA_HOURS: dict[str, tuple[float, float]] = {
@@ -608,20 +610,25 @@ def next_ci_number(db: Session, org_id: Optional[str] = None) -> str:
 def log_history(
     db: Session, ticket_id: str, field: str, old_val, new_val, user_id: str = None
 ) -> None:
-    """Add a TicketHistory row when a field value changes.
+    """Una línea del historial del ticket cuando un campo cambia de verdad.
 
     Los enums se guardan por su valor: `str()` de un enum de Python 3.12 da
     «TicketStatus.resolved», y eso es lo que se guardaba y se enseñaba.
+
+    01-12-2026 (migración 256): la línea va a la auditoría común encadenada
+    (`historial_del_ticket.anotar`). Estado, prioridad, agente y cola NO se
+    anotan aquí: su evento de ticket (`ticket_events`) ya es esa línea en la
+    cadena; aquí solo se le pasa el valor anterior por si el atributo caducó.
     """
     antes, despues = _texto_historial(old_val), _texto_historial(new_val)
-    if antes != despues:
-        db.add(TicketHistory(
-            ticket_id=ticket_id,
-            field_name=field,
-            old_value=antes,
-            new_value=despues,
-            changed_by_user_id=user_id,
-        ))
+    if antes == despues:
+        return
+    from app.services.service_desk.ticket_events import CAMPOS_VIGILADOS, VALOR_PREVIO
+    if field in CAMPOS_VIGILADOS:
+        db.info.setdefault(VALOR_PREVIO, {})[(ticket_id, field)] = getattr(old_val, "value", old_val)
+        return
+    from app.services.service_desk.historial_del_ticket import anotar
+    anotar(db, ticket_id, field, antes, despues, user_id)
 
 
 def _texto_historial(valor) -> str:
@@ -710,9 +717,12 @@ def _params_del_sistema(t) -> dict | None:
 
 def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bool = False) -> dict:
     """Serialize a Ticket ORM object to a response dict."""
-    pri = PRIORITY_LABELS.get(t.priority, {"label": t.priority, "color": "#7a8aaa"})
-    sta = STATUS_LABELS.get(t.status, {"label": t.status, "color": "#7a8aaa"})
-    typ = TYPE_LABELS.get(t.ticket_type, {"label": t.ticket_type, "icon": "📋"})
+    from app.services.textos_de_salida import texto
+    pri = ({**PRIORITY_LABELS[t.priority], "label": texto(f"ticket.prioridad.{t.priority}")} if t.priority in PRIORITY_LABELS
+           else {"label": t.priority, "color": "#7a8aaa"})
+    from app.services.textos_de_salida import rotulo
+    sta = {**STATUS_LABELS.get(t.status, {"color": "#7a8aaa"}), "label": rotulo("ticket.estado", t.status)}
+    typ = {**TYPE_LABELS.get(t.ticket_type, {"icon": "📋"}), "label": rotulo("ticket.tipo", t.ticket_type)}
 
     now = datetime.now(timezone.utc)
     resp_sla = (
@@ -874,20 +884,12 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
             # el portal del cliente nunca las recibe.
             if c.is_public or include_internal
         ]
-        result["history"] = [
-            {
-                "field": h.field_name,
-                "old_value": h.old_value,
-                "new_value": h.new_value,
-                # Migracion 192: texto del sistema por clave; el detalle lo pinta en
-                # el idioma de quien mira (`ticket_read_service.pintar_historial`).
-                "new_value_key": getattr(h, "new_value_key", None),
-                "new_value_params": getattr(h, "new_value_params", None),
-                "changed_by": h.changed_by.full_name if h.changed_by else "Sistema",
-                "changed_at": str(h.changed_at)[:16],
-            }
-            for h in t.history
-        ]
+        # Migracion 256: el historial vive en la auditoria comun encadenada; misma forma
+        # (`historial_del_ticket.serializar`, con las claves de texto de la migracion 192).
+        from sqlalchemy.orm import object_session
+        from app.services.service_desk.historial_del_ticket import serializar as _historial
+        sesion = object_session(t)
+        result["history"] = _historial(sesion, t) if sesion is not None else []
 
     return result
 

@@ -17,6 +17,7 @@ from app.schemas.pipeline import OpportunityIn, OpportunityUpdate, PipelineActiv
 from app.core.responses import APIListResponse, APIResponse
 from app.core import timeutil
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -138,7 +139,7 @@ def add_activity(
     _rol: User = Depends(requiere_capacidad("comercial.gestionar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     act = pipeline_service.add_activity(db, current_user, opp_id, payload.type, payload.content)
-    return APIResponse.ok(data={"id": act.id, "message": "Actividad añadida"})
+    return APIResponse.ok(data={"id": act.id, "message": texto("pipeline.actividad_anadida")})
 
 @router.post("/{opp_id}/convert", summary="Convertir oportunidad ganada a proyecto")
 def convert_opportunity_to_project(
@@ -173,7 +174,7 @@ def generate_proposal(
         "proposal_content": opp.proposal_content,
         "proposal_status": "generated",
         "proposal_generated_at": str(opp.proposal_generated_at)[:16] if opp.proposal_generated_at else None,
-        "message": "Propuesta generada correctamente",
+        "message": texto("ok.propuesta_generada"),
     })
 
 
@@ -189,7 +190,7 @@ def mark_proposal_sent(
         "id": opp.id,
         "proposal_status": "sent",
         "proposal_sent_at": str(opp.proposal_sent_at)[:16] if opp.proposal_sent_at else None,
-        "message": "Propuesta marcada como enviada",
+        "message": texto("ok.propuesta_enviada"),
     })
 
 
@@ -251,7 +252,7 @@ def delete_template(
 ):
     enforce_abac(db, current_user, "proposal_template", template_id, action="delete")
     proposal_svc.delete_template(db, template_id)
-    return APIResponse.ok(data={"ok": True, "message": "Plantilla desactivada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("ok.plantilla_desactivada")})
 
 
 # ── Weighted Forecast ─────────────────────────────────────────────────────────

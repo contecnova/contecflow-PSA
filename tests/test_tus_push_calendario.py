@@ -143,7 +143,8 @@ def test_tus_acepta_un_pdf_de_verdad(client, admin_token, conversacion, db):
     (`files.crear_adjunto`) con la acción de auditoría propia de TUS.
     """
     from tests.conftest import auth
-    from app.models.collaboration import CollaborationAttachment, CollaborationAuditEvent
+    from app.models.enterprise import AuditLog as CollaborationAuditEvent  # D-15: registro del chat en audit_logs
+    from app.services.collaboration.adjuntos import de_conversaciones
 
     contenido = b"%PDF-1.4\n" + b"0" * 500 + b"\n%%EOF\n"
     r = client.post(
@@ -174,17 +175,15 @@ def test_tus_acepta_un_pdf_de_verdad(client, admin_token, conversacion, db):
     assert r.status_code == 204, r.text
     assert r.headers["Upload-Offset"] == str(len(contenido))
 
-    att = (
-        db.query(CollaborationAttachment)
-        .filter(CollaborationAttachment.conversation_id == conversacion.id)
-        .first()
-    )
+    # D-27: el adjunto es un documento del gestor del módulo `chat` enlazado con su conversación.
+    adjuntos = de_conversaciones(db, [conversacion.id])
+    att = adjuntos[0] if adjuntos else None
     assert att is not None, "la subida completa no creó el adjunto"
     assert att.name == "contrato.pdf"
 
     acciones = {
         e.action for e in db.query(CollaborationAuditEvent)
-        .filter(CollaborationAuditEvent.entity_id == att.id).all()
+        .filter(CollaborationAuditEvent.resource == "collaboration", CollaborationAuditEvent.resource_id == att.id).all()
     }
     assert "attachment.uploaded.tus" in acciones
 
@@ -213,9 +212,9 @@ def test_EL_HALLAZGO_endpoint_push_de_otra_organizacion_no_da_500(db):
     escenario no existe y el test pasaría igual contra el código defectuoso.
     """
     from app.models.collaboration import (
-        CollaborationAuditEvent,
         CollaborationPushSubscription,
     )
+    from app.models.enterprise import AuditLog as CollaborationAuditEvent  # D-15: registro del chat en audit_logs
     from app.models.user import User
     from app.services.collaboration import admin as svc
 
@@ -279,7 +278,7 @@ def test_EL_HALLAZGO_endpoint_push_de_otra_organizacion_no_da_500(db):
     acciones = {
         (e.organization_id, e.action)
         for e in db.query(CollaborationAuditEvent)
-        .filter(CollaborationAuditEvent.entity_id == fila.id).all()
+        .filter(CollaborationAuditEvent.resource == "collaboration", CollaborationAuditEvent.resource_id == fila.id).all()
     }
     assert (admin.organization_id, "push.subscription.reassigned") in acciones
     assert ("otra-organizacion", "push.subscription.released") in acciones
@@ -288,9 +287,9 @@ def test_EL_HALLAZGO_endpoint_push_de_otra_organizacion_no_da_500(db):
 def test_renovar_la_propia_suscripcion_no_ensucia_la_auditoria(db):
     """El caso habitual —el mismo usuario refrescando sus claves— no se audita."""
     from app.models.collaboration import (
-        CollaborationAuditEvent,
         CollaborationPushSubscription,
     )
+    from app.models.enterprise import AuditLog as CollaborationAuditEvent  # D-15: registro del chat en audit_logs
     from app.models.user import User
     from app.services.collaboration import admin as svc
 
@@ -516,5 +515,4 @@ def test_EL_HALLAZGO_el_filtro_de_tenant_no_cachea_la_organizacion_de_otro(db):
         assert visto("ORG-B") == ["ORG-B"]
     finally:
         sa_event.remove(db, "do_orm_execute", _enforce_tenant_isolation)
-        db.info.pop("is_superadmin", None)
-        db.info.pop("organization_id", None)
+        db.info.pop("is_superadmin",

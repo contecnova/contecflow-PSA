@@ -29,6 +29,7 @@ from app.core.errores import ErrorDeDominio
 from app.models.politicas import EvaluacionDePolitica, Politica, TablaDeReferencia
 from app.services.politicas import catalogo, resultados as res
 from app.services.politicas.condiciones import Evaluador, Indeterminado, cargar_tablas  # noqa: F401 (API de motor)
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -127,15 +128,15 @@ def en_ambito(ambito: dict, sujeto: dict) -> tuple[bool, str]:
     uid = sujeto.get("usuario_id")
     grupos = {str(g) for g in (sujeto.get("grupos") or [])}
     if uid and uid in (ambito.get("excepto_personas") or []):
-        return False, "excepción: persona"
+        return False, texto("pol.ambito.excepcion_persona")
     if grupos & {str(g) for g in (ambito.get("excepto_grupos") or [])}:
-        return False, "excepción: grupo"
+        return False, texto("pol.ambito.excepcion_grupo")
     if uid and uid in (ambito.get("personas") or []):
-        return True, "persona incluida"
+        return True, texto("pol.ambito.persona_incluida")
     dims = {"departamentos": "departamento", "equipos": "equipo", "roles": "rol"}
     exigidas = [k for k in ("departamentos", "equipos", "roles", "ubicaciones", "grupos") if ambito.get(k)]
     if not exigidas:
-        return (False, "solo para las personas indicadas") if ambito.get("personas") else (True, "toda la empresa")
+        return (False, texto("pol.ambito.solo_personas")) if ambito.get("personas") else (True, texto("pol.ambito.toda_la_empresa"))
     for k in exigidas:
         if k == "grupos":
             ok = bool(grupos & {str(g) for g in ambito[k]})
@@ -148,8 +149,8 @@ def en_ambito(ambito: dict, sujeto: dict) -> tuple[bool, str]:
         else:
             ok = str(sujeto.get(dims[k]) or "").lower() in {str(x).lower() for x in ambito[k]}
         if not ok:
-            return False, f"fuera del ámbito ({k})"
-    return True, "dentro del ámbito"
+            return False, texto("pol.ambito.fuera", dimension=texto(f"pol.ambito.dim.{k}"))
+    return True, texto("pol.ambito.dentro")
 
 
 def vigente(p: dict, fecha: Optional[date]) -> bool:
@@ -217,8 +218,8 @@ def evaluar_con(db: Session, dominio: catalogo.Dominio, politicas: list, tablas:
             item["reglas"].append(fila)
             origen = {"politica_id": p["id"], "politica": p["nombre"], "regla_id": r["id"], "regla": r["nombre"]}
             if cumple is None:
-                aviso = {"tipo": "warn", "mensaje": f"No se pudo evaluar «{r['nombre']}» ({p['nombre']}): "
-                                                    + "; ".join(t["nota"] for t in traza if t.get("nota"))}
+                aviso = {"tipo": "warn", "mensaje": texto("pol.ambito.no_evaluada", regla=r["nombre"], politica=p["nombre"],
+                                                    notas="; ".join(t["nota"] for t in traza if t.get("nota")))}
                 aplicados.append((origen, aviso))
                 fila["resultados"].append(aviso)
                 continue
@@ -235,7 +236,7 @@ def evaluar_con(db: Session, dominio: catalogo.Dominio, politicas: list, tablas:
                     salida += list((banda or {}).get("resultados") or [])
                 except Indeterminado as e:
                     detalle["nota"] = str(e)
-                    salida.append({"tipo": "warn", "mensaje": f"No se pudo medir el exceso en «{r['nombre']}»: {e}"})
+                    salida.append({"tipo": "warn", "mensaje": texto("pol.ambito.exceso_no_medido", regla=r["nombre"], error=e)})
                 fila["exceso"] = detalle
             salida = _resolver_propios(db, dominio, salida, ctx, fila)
             for x in salida:

@@ -10,6 +10,7 @@
  *   evidencia de SLA (con ficheros o enlaces) y ver su revisión.
  * - Paquetes de trabajo y Servicios (con el SLA medido en la cola del service desk).
  * - Consumo del periodo (lo medido por contrato) y Estados de cuenta.
+ * - Autoevaluaciones (Auditorías F5, docs/AUDITORIAS.md §14): las que la empresa asigna a su proveedor.
  *
  * Sin la marca de contacto (`GET /supplier-portal/me` → `enabled: false`) se
  * explica cómo pedir el acceso. Con el proveedor suspendido se ve pero no se sube.
@@ -17,7 +18,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, ClipboardList, FileBarChart, Gauge, Globe, Layers, Plus, Receipt, Scale } from 'lucide-react'
+import { Briefcase, ClipboardCheck, ClipboardList, FileBarChart, Gauge, Globe, Layers, Plus, Receipt, Scale } from 'lucide-react'
 import { Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Spinner, TablaSimple, Tabs, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import PageHeader from '../../components/layout/PageHeader'
@@ -33,8 +34,9 @@ import { TIPOS_DE_INFORME, TONO_CUENTA, TONO_PAQUETE, conRespaldo, mesDe, numero
 import { etiquetaDe, useT } from './comunes'
 import { AdjuntosDeInforme } from './PestanaPaquetes'
 import PestanaSolicitudes from './PestanaSolicitudes'
+import AutoevaluacionesDelProveedor from '../../components/auditorias/AutoevaluacionesDelProveedor'
 
-type Pestana = 'reports' | 'packages' | 'services' | 'usage' | 'statements' | 'requests'
+type Pestana = 'reports' | 'packages' | 'services' | 'usage' | 'statements' | 'requests' | 'autoevaluaciones'
 
 /** Destinos válidos de un tipo de informe: avance → paquete; el resto → servicio. */
 export function destinosDeInforme(tipo: TipoDeInforme, paquetes: PaqueteDeTrabajo[], servicios: ServicioDeProveedor[]) {
@@ -315,7 +317,9 @@ function Estados() {
 
 export default function PortalDelProveedor() {
   const t = useT()
-  const [tab, setTab] = useState<Pestana>('reports')
+  // `?seccion=autoevaluaciones` (enlace del aviso y del correo de una autoevaluación asignada).
+  const [tab, setTab] = useState<Pestana>(() => (new URLSearchParams(window.location.search).get('seccion') === 'autoevaluaciones'
+    ? 'autoevaluaciones' : 'reports'))
   const { data: yo, isLoading } = useQuery({ queryKey: ['supplier-portal', 'me'], queryFn: () => portalProveedorApi.yo().then(r => r.data) })
   const habilitado = !!yo?.enabled
   const { data: paquetes = [] } = useQuery({ queryKey: ['supplier-portal', 'work-packages'], queryFn: () => portalProveedorApi.paquetes().then(r => r.data), enabled: habilitado })
@@ -338,6 +342,7 @@ export default function PortalDelProveedor() {
     { id: 'statements', label: t('proveedores.estados_de_cuenta'), icon: <Scale size={14} /> },
     // Flujo de demanda (migración 195): pedir y seguir sus solicitudes.
     { id: 'requests', label: t('demanda.mis_solicitudes'), icon: <ClipboardList size={14} /> },
+    { id: 'autoevaluaciones', label: t('aud.ext_autoevaluaciones'), icon: <ClipboardCheck size={14} /> },
   ]
   return (
     <PageShell>
@@ -353,6 +358,7 @@ export default function PortalDelProveedor() {
         {tab === 'usage' && <Consumo />}
         {tab === 'statements' && <Estados />}
         {tab === 'requests' && <PestanaSolicitudes />}
+        {tab === 'autoevaluaciones' && <AutoevaluacionesDelProveedor />}
       </div>
     </PageShell>
   )

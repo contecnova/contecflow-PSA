@@ -11,19 +11,29 @@
  * - Proyecto de mejora continua: donde nacen las tareas de las acciones de PIR de
  *   cambios sin proyecto.
  * - Plantillas: preguntas y criterios por ámbito y tipo (vacío = cualquiera), con su
- *   plazo y obligatoriedad; «Cargar las de fábrica» trae ITIL 4 / PMBOK en tu idioma.
+ *   plazo y obligatoriedad; «Cargar las de fábrica» trae ITIL 4 / PMBOK (en es/en/zh).
+ *
+ * Cierre de Auditorías F7 (01-12-2026, docs/AUDITORIAS.md §16.8 y docs/PIR.md): los criterios y las preguntas se
+ * editan con el constructor común (`EditorDeLista` + `EditorDePregunta`): texto y ayuda por idioma, orden,
+ * obligatoriedad; las opciones de un criterio (sí / parcial / no) son las del módulo y no se editan. «Traducir»
+ * propone las traducciones con el traductor del motor. Congelado: cada guardado con otro cuestionario publica una
+ * versión nueva; las PIR ya programadas siguen con la suya.
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, ListChecks, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
-import { AccionesDeFila, Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
+import { Clock, Languages, ListChecks, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { AccionesDeFila, Aviso, Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { useListaDeProyectos } from '../../hooks/useListas'
 import { CLAVES_PIR, pirApi } from '../../services/api/pir'
-import type { ConfigPir as Config, ItemDePlantilla, OrigenPir, PlantillaPir, PlantillaPirIn } from '../../services/api/pir'
+import type { ConfigPir as Config, OrigenPir, PlantillaPir, PlantillaPirIn } from '../../services/api/pir'
+import EditorDeLista from '../formularios/EditorDeLista'
+import TraducirModulo from '../formularios/TraducirModulo'
+import { IDIOMAS_FRM, claveNueva } from '../formularios/comun'
+import type { Definicion, OpcionDePregunta, PreguntaDef } from '../../lib/formularios/evaluar'
 import './Pir.css'
 
 const TIPOS_DE_CAMBIO = ['normal', 'emergency', 'standard']
@@ -135,42 +145,55 @@ function Plantillas() {
   )
 }
 
+/** Las preguntas de una sección (`criterios` o `preguntas`) de la definición del motor. */
+const deSeccion = (d: Definicion | undefined, clave: string): PreguntaDef[] =>
+  ((d?.secciones ?? []).find(s => s.clave === clave)?.preguntas ?? []).map(p => ({ ...p }))
+
 function EditorDePlantilla({ plantilla, onClose }: { plantilla: PlantillaPir | null; onClose: () => void }) {
   const t = useAppT()
   const { lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
-  const [f, setF] = useState<PlantillaPirIn>(() => plantilla ? { ...plantilla } : {
-    nombre: '', ambito: 'change', tipo: null, obligatorio: null, dias: null, criterios: [], preguntas: [], activo: true,
-  })
+  const [f, setF] = useState<PlantillaPirIn>(() => plantilla ? {
+    nombre: plantilla.nombre, ambito: plantilla.ambito, tipo: plantilla.tipo, obligatorio: plantilla.obligatorio,
+    dias: plantilla.dias, activo: plantilla.activo,
+  } : { nombre: '', ambito: 'change', tipo: null, obligatorio: null, dias: null, activo: true })
+  // Cierre de F7: criterios y preguntas son preguntas del motor común (textos por idioma, ayuda, obligatoriedad).
+  const [criterios, setCriterios] = useState<PreguntaDef[]>(() => deSeccion(plantilla?.formulario?.definicion, 'criterios'))
+  const [preguntas, setPreguntas] = useState<PreguntaDef[]>(() => deSeccion(plantilla?.formulario?.definicion, 'preguntas'))
+  const [idioma, setIdioma] = useState(() => ((IDIOMAS_FRM as readonly string[]).includes(lang) ? lang : 'es'))
+  const [traducir, setTraducir] = useState(false)
   const [cambiado, setCambiado] = useState(false)
   const set = <K extends keyof PlantillaPirIn>(k: K, v: PlantillaPirIn[K]) => { setF(x => ({ ...x, [k]: v })); setCambiado(true) }
+  const definicion = (): Definicion => ({ secciones: [
+    { clave: 'criterios', titulos: {}, preguntas: criterios }, { clave: 'preguntas', titulos: {}, preguntas }] })
+  const sinTexto = [...criterios, ...preguntas].some(p => !Object.values(p.textos ?? {}).some(x => (x ?? '').trim()))
   const guardar = useMutation({
-    mutationFn: () => (plantilla ? pirApi.editarPlantilla(plantilla.id, f) : pirApi.crearPlantilla(f)),
+    mutationFn: () => {
+      const datos: PlantillaPirIn = { ...f, formulario: definicion() }
+      return plantilla ? pirApi.editarPlantilla(plantilla.id, datos) : pirApi.crearPlantilla(datos)
+    },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: CLAVES_PIR.plantillas }); toast.success(t('pir.guardado')); onClose() },
     onError: e => toast.error(extractErr(e)),
   })
+  const ponerDefinicion = (d: Definicion | undefined) => {
+    setCriterios(deSeccion(d, 'criterios'))
+    setPreguntas(deSeccion(d, 'preguntas'))
+    setCambiado(true)
+  }
   const fabrica = useMutation({
     mutationFn: () => pirApi.deFabrica((f.ambito ?? 'change') as OrigenPir, lang),
-    onSuccess: r => { set('criterios', r.criterios); set('preguntas', r.preguntas) },
+    onSuccess: r => ponerDefinicion(r.formulario),
     onError: e => toast.error(extractErr(e)),
   })
-  const listas = (k: 'criterios' | 'preguntas', titulo: string) => {
-    const items: ItemDePlantilla[] = f[k] ?? []
-    return (
-      <div className="u-stack-8">
-        <span className="pir-bloque__titulo">{titulo}</span>
-        {items.map((it, i) => (
-          <div key={i} className="pir-fila-editable">
-            <Input aria-label={titulo} value={it.texto} onChange={e => set(k, items.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x)))} />
-            <IconButton variante="caja" tono="peligro" ariaLabel={t('pir.cfg_quitar', { texto: it.texto })}
-              onClick={() => set(k, items.filter((_x, j) => j !== i))}><X /></IconButton>
-          </div>
-        ))}
-        <div><Button size="sm" variant="ghost" icon={<Plus />} onClick={() => set(k, [...items, { clave: '', texto: '' }])}>{t('pir.cfg_anadir')}</Button></div>
-      </div>
-    )
-  }
+  // Las opciones de un criterio son las del módulo (sí / parcial / no): el servidor las fija al guardar.
+  const opcionesDeCriterio = (): OpcionDePregunta[] => (criterios[0]?.opciones?.length
+    ? criterios[0].opciones.map(o => ({ ...o }))
+    : [{ clave: 'si', textos: { [idioma]: t('pir.cumple_si') }, puntos: 1 },
+      { clave: 'parcial', textos: { [idioma]: t('pir.cumple_parcial') }, puntos: 0.5 },
+      { clave: 'no', textos: { [idioma]: t('pir.cumple_no') }, puntos: 0, falla: true }])
+  const clavesCriterios = criterios.map(p => p.clave)
+  const clavesPreguntas = preguntas.map(p => p.clave)
   return (
     <Modal open title={plantilla ? t('pir.cfg_editar', { nombre: plantilla.nombre }) : t('pir.cfg_nueva_plantilla')} onClose={onClose} size="lg"
       cambiosSinGuardar={cambiado}>
@@ -193,13 +216,40 @@ function EditorDePlantilla({ plantilla, onClose }: { plantilla: PlantillaPir | n
             onChange={e => set('dias', e.target.value === '' ? null : Math.max(0, Math.min(365, Number(e.target.value) || 0)))} />
         </div>
         <Switch checked={f.activo ?? true} onChange={v => set('activo', v)} label={t('pir.cfg_activa')} />
-        <div><Button size="sm" variant="secondary" loading={fabrica.isPending} onClick={() => fabrica.mutate()}>{t('pir.cfg_cargar_fabrica')}</Button></div>
-        {listas('criterios', t('pir.criterios'))}
-        {listas('preguntas', t('pir.preguntas'))}
+        {plantilla?.formulario?.version != null && (
+          <Aviso tono="info">{t('pir.cfg_version_vigente', { n: plantilla.formulario.version })}</Aviso>)}
+        <p className="pir-apagado">{t('pir.cfg_congelado_ayuda')}</p>
+        <div className="u-row-center-8">
+          <Button size="sm" variant="secondary" loading={fabrica.isPending} onClick={() => fabrica.mutate()}>{t('pir.cfg_cargar_fabrica')}</Button>
+          <Button size="sm" variant="secondary" icon={<Languages />} disabled={criterios.length + preguntas.length === 0}
+            onClick={() => setTraducir(true)}>{t('frm.traducir')}</Button>
+          <Segmentado aria-label={t('frm.idioma_edicion')} valor={idioma} onChange={setIdioma}
+            opciones={IDIOMAS_FRM.map(x => ({ valor: x, etiqueta: x.toUpperCase() }))} />
+        </div>
+        <div className="u-stack-8">
+          <span className="pir-bloque__titulo">{t('pir.criterios')}</span>
+          <EditorDeLista etiqueta={t('pir.criterios')} preguntas={criterios} tipos={['opcion_unica']} idioma={idioma}
+            onIdioma={setIdioma} clavesDeFuera={clavesPreguntas} restricciones={{ opcionesFijas: true }}
+            nueva={usadas => ({ clave: claveNueva('criterio', usadas), tipo: 'opcion_unica', textos: {}, obligatoria: true,
+              permite_na: false, opciones: opcionesDeCriterio() })}
+            onChange={p => { setCriterios(p); setCambiado(true) }} />
+        </div>
+        <div className="u-stack-8">
+          <span className="pir-bloque__titulo">{t('pir.preguntas')}</span>
+          <EditorDeLista etiqueta={t('pir.preguntas')} preguntas={preguntas} tipos={['texto_largo']} idioma={idioma}
+            onIdioma={setIdioma} clavesDeFuera={clavesCriterios}
+            nueva={usadas => ({ clave: claveNueva('pregunta', usadas), tipo: 'texto_largo', textos: {}, obligatoria: false,
+              permite_na: false })}
+            onChange={p => { setPreguntas(p); setCambiado(true) }} />
+        </div>
+        {sinTexto && <p className="pir-apagado">{t('pir.cfg_falta_texto')}</p>}
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pir.cancelar')}</Button>
-          <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.nombre?.trim()}>{t('pir.guardar')}</Button>
+          <Button onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!f.nombre?.trim() || sinTexto}>{t('pir.guardar')}</Button>
         </PieDeModal>
+        {traducir && (
+          <TraducirModulo onClose={() => setTraducir(false)} onDefinicion={ponerDefinicion}
+            alTraducir={o => pirApi.traducirPlantilla({ formulario: definicion(), idiomas: o.idiomas, usar_servicio: o.usar_servicio })} />)}
       </div>
     </Modal>
   )

@@ -29,6 +29,7 @@ from app.models.service_desk import (
     TicketStatus,
 )
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto_para
 
 _logger = logging.getLogger(__name__)
 
@@ -265,11 +266,12 @@ def _create_kb_article_from_problem(db: Session, problem: Problem) -> Optional[K
 
         body_parts = []
         if problem.root_cause:
-            body_parts.append(f"## Causa Raíz\n\n{problem.root_cause}")
+            body_parts.append(texto_para(db, "kb.error_conocido.causa", org_id=problem.organization_id, texto=problem.root_cause))
         if problem.workaround:
-            body_parts.append(f"## Solución / Workaround\n\n{problem.workaround}")
+            body_parts.append(texto_para(db, "kb.error_conocido.solucion", org_id=problem.organization_id, texto=problem.workaround))
         if problem.fix_description:
-            body_parts.append(f"## Corrección Permanente\n\n{problem.fix_description}")
+            body_parts.append(texto_para(db, "kb.error_conocido.correccion", org_id=problem.organization_id,
+                                         texto=problem.fix_description))
         # Auditoria 2026-11-22 (A-SD16): sin la evidencia de la RCA, que es
         # interna (logs, nombres, datos de clientes).
 

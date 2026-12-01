@@ -497,7 +497,8 @@ def test_acceso_del_auditor_exige_nda_e_independencia(db, contenido):
 
 def test_el_auditor_ve_solo_su_programa_y_queda_registrado(client, db, contenido):
     from app.models.enterprise import AuditLog
-    from app.models.certificaciones import CertAccesoRegistro, CertPaquete
+    from app.models.certificaciones import CertPaquete
+    from app.services.audit import registros_de_acceso
     from app.services.certificaciones import externos
     admin = _usuario(db, "admin-test-id")
     p = _programa(db, admin)
@@ -511,7 +512,9 @@ def test_el_auditor_ve_solo_su_programa_y_queda_registrado(client, db, contenido
     assert len(d["declaracion_de_aplicabilidad"]) >= 1
     r = client.get(f"{BASE}/auditor/{x['token']}/paquete")
     assert r.status_code == 200 and r.json()["data"]["signature"]
-    assert db.query(CertAccesoRegistro).filter(CertAccesoRegistro.acceso_id == x["id"]).count() == 2
+    # D-15 (migración 243): las consultas son entradas marcadas de la auditoría común.
+    assert registros_de_acceso(db, resources=("certificaciones",), resource_id=x["id"],
+                               actions=("AUDITOR_READ",)).count() == 2
     assert db.query(CertPaquete).filter(CertPaquete.acceso_id == x["id"]).count() == 1
     assert db.query(AuditLog).filter(AuditLog.action == "AUDITOR_READ").count() >= 2
     # Revocado o con un token falso: 401.
@@ -676,8 +679,7 @@ def test_procesos_bpm_de_certificacion_en_el_catalogo():
 
 def test_bloqueo_legal_y_retencion_conocen_las_tablas_del_modulo():
     from app.db.bloqueo_legal import TIPOS
-    for clave in ("cert_evidencias", "cert_auditorias", "cert_programas", "cert_incidentes", "cert_auditores",
-                  "cert_accesos_registro"):
+    for clave in ("cert_evidencias", "cert_auditorias", "cert_programas", "cert_incidentes", "cert_auditores"):
         assert clave in TIPOS
         tipo = TIPOS[clave]
         modelo = tipo.modelo()

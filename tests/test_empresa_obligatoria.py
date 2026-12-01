@@ -54,9 +54,15 @@ def test_los_catalogos_con_valor_global_estan_exceptuados():
     assert globales <= set(EXC), globales - set(EXC)
 
 
+#: Cambios posteriores a la 208 en la lista (la 208 es una copia congelada):
+#: 250 (D-29) funde `custom_task_statuses` en `workflow_states` (catálogo = filas sin proyecto).
+CAMBIOS_TRAS_LA_208 = {"quitadas": {"custom_task_statuses"}, "añadidas": {"workflow_states"}}
+
+
 def test_la_migracion_208_usa_la_misma_lista():
     from app.db.empresa_obligatoria import TABLAS_SIN_EMPRESA_PERMITIDA as EXC
-    assert _migracion().EXCEPTUADAS == frozenset(EXC)
+    esperada = (_migracion().EXCEPTUADAS - CAMBIOS_TRAS_LA_208["quitadas"]) | CAMBIOS_TRAS_LA_208["añadidas"]
+    assert esperada == frozenset(EXC)
 
 
 def test_el_correo_del_portal_es_unico_por_empresa_en_el_modelo():

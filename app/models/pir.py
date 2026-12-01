@@ -71,8 +71,7 @@ class PirRevision(Base):
     objetivos_cumplidos = Column(String(10), nullable=True)           # si | no | parcial
     resultado = Column(String(15), nullable=True, index=True)         # exito | exito_parcial | fallo
     resumen = Column(Text, nullable=True)
-    criterios = Column(Text, nullable=True)                           # JSON [{clave, texto, resultado, comentario}]
-    preguntas = Column(Text, nullable=True)                           # JSON [{clave, texto, respuesta}]
+    # F7 (migración 242): criterios y preguntas, en el motor de formularios (frm_envios, mismo id que la PIR).
     kpis = Column(Text, nullable=True)                                # JSON [{nombre, unidad, antes, despues, objetivo}]
     incidencias = Column(Text, nullable=True)                         # JSON [ticket_id]
     hubo_marcha_atras = Column(Boolean, nullable=True)
@@ -131,8 +130,7 @@ class PirPlantilla(Base):
     tipo = Column(String(50), nullable=True)                          # standard|normal|emergency o clave de tipo de proyecto
     obligatorio = Column(Boolean, nullable=True)                      # None: lo de la configuración
     dias = Column(Integer, nullable=True)                             # None: lo de la configuración
-    criterios = Column(Text, nullable=True)                           # JSON [{clave, texto}]
-    preguntas = Column(Text, nullable=True)                           # JSON [{clave, texto}]
+    # F7 (migración 242): criterios y preguntas, en el motor de formularios (plantilla con el mismo id).
     activo = Column(Boolean, nullable=False, default=True, server_default="1")
     creado_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

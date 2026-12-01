@@ -18,6 +18,7 @@ from app.models.alm_uso import ALMUsoConexion, ALMUsoSincronizacion
 from app.services.alm_uso._comun import FIABILIDADES, ahora, ajuste_int, cargar_json, exigir_org, volcar_json
 from app.services.alm_uso.proveedores import proveedor, proveedores
 from app.services.alm_uso.proveedores.base import ContextoDeLectura
+from app.services.textos_de_salida import texto
 
 
 def credenciales(db: Session, clave_credencial: str, org_id: str) -> dict:
@@ -54,7 +55,7 @@ def conexion_o_404(db: Session, org_id: str, conexion_id: str) -> ALMUsoConexion
     c = db.query(ALMUsoConexion).filter(ALMUsoConexion.id == conexion_id,
                                         ALMUsoConexion.organization_id == exigir_org(org_id)).first()
     if c is None:
-        raise ErrorDeDominio(404, {"code": "ALM_USAGE_CONNECTION_NOT_FOUND", "message": "Conexión no encontrada"})
+        raise ErrorDeDominio(404, {"code": "ALM_USAGE_CONNECTION_NOT_FOUND", "message": texto("alm_uso.error.ALM_USAGE_CONNECTION_NOT_FOUND")})
     return c
 
 
@@ -124,17 +125,17 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
     if "fiabilidad" in datos:
         f = datos.get("fiabilidad") or None
         if f is not None and f not in FIABILIDADES:
-            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_RELIABILITY", "message": "Fiabilidad no válida"})
+            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_RELIABILITY", "message": texto("alm_uso.error.ALM_USAGE_BAD_RELIABILITY")})
         c.fiabilidad = f
     if "configuracion" in datos:
         cfg = datos.get("configuracion") or {}
         if not isinstance(cfg, dict):
-            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS", "message": "Las opciones deben ser un objeto"})
+            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS", "message": texto("alm_uso.error.ALM_USAGE_BAD_OPTIONS")})
         validas = {k for k, _ in p.opciones}
         desconocidas = sorted(set(cfg) - validas)
         if desconocidas:
             raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS",
-                                       "message": f"Opciones desconocidas: {', '.join(desconocidas)}"})
+                                       "message": texto("alm_uso.error.opciones_desconocidas", opciones=", ".join(desconocidas))})
         c.configuracion = volcar_json(cfg)
     db.flush()
     cambiadas = []
@@ -143,7 +144,7 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
         validas = {f[0] for f in PROVIDER_REGISTRY[p.credencial]["fields"]}
         for k, v in datos["credenciales"].items():
             if k not in validas:
-                raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_CREDENTIAL", "message": f"Campo desconocido: {k}"})
+                raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_CREDENTIAL", "message": texto("alm_uso.error.campo_desconocido", campo=k)})
             set_credential(db, p.credencial, k, (v or "").strip() or None, org, usuario.id)
             cambiadas.append(k)
     if "activa" in datos:
@@ -152,7 +153,7 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
             faltan = _faltan(p, credenciales(db, p.credencial, org))
             if faltan:
                 raise ErrorDeDominio(422, {"code": "ALM_USAGE_MISSING_CREDENTIALS",
-                                           "message": f"Faltan credenciales: {', '.join(faltan)}", "faltan": faltan})
+                                           "message": texto("alm_uso.error.faltan_credenciales", campos=", ".join(faltan)), "faltan": faltan})
         c.activa = activar
     audit_log(db, usuario, "CREATE" if nueva else "UPDATE", "alm_uso_conexion", c.id, p.etiqueta,
               new_values={"activa": c.activa, "fiabilidad": c.fiabilidad, "credenciales_cambiadas": cambiadas,

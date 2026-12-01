@@ -18,6 +18,13 @@ GRC:
 - Aislamiento: todo se filtra por la empresa activa; las personas sin rol de
   gestión ven solo las PIR en las que son responsables o participantes.
 - Retención y bloqueo legal: tipo `pir_reviews` de `app/db/bloqueo_legal.py`.
+
+Auditorías F7 (30-11-2026, docs/AUDITORIAS.md §16): el cuestionario (criterios y preguntas) vive en el
+motor de formularios común. La PIR apunta a una versión congelada (de su plantilla o de la de fábrica)
+y sus respuestas son el envío `frm_envios` con el MISMO id que la PIR. «Faltan criterios» al enviar
+sale de la evaluación común (`evaluar`). La forma de siempre (`criterios`/`preguntas` en la ficha) la
+da `cuestionario`; la ficha trae además `formulario` (definición, respuestas y resultado) para el
+ejecutor común de la pantalla.
 """
 from __future__ import annotations
 
@@ -32,9 +39,10 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.models.pir import PirAccion, PirRevision
-from app.services.pir.plantillas import config, org_de, resolver
+from app.services.pir.plantillas import config, definir_cuestionario, org_de, resolver
 
 logger = logging.getLogger("contecflow.pir")
+ORIGEN_FRM = "pir_revision"
 
 ORIGENES = ("change", "project")
 MOTIVOS = ("implantacion", "cierre", "go_live", "manual", "migrada")
@@ -268,14 +276,17 @@ def crear(db: Session, usuario, origen_tipo: str, origen_id: str, *, motivo: str
         fecha_prevista=fecha_prevista or (_hoy() + timedelta(days=r["dias"])),
         responsable_id=responsable_id or responsable_def,
         titulo=(titulo or texto("pir.titulo", idioma, ref=ref, nombre=nombre))[:300],
-        criterios=_dump([{**c, "resultado": None, "comentario": ""} for c in r["criterios"]]),
-        preguntas=_dump([{**p, "respuesta": ""} for p in r["preguntas"]]),
         beneficios=_dump(_beneficios_del_proyecto(db, o.id)) if origen_tipo == "project" else None,
         creado_por=getattr(usuario, "id", None),
     )
     pir.codigo = next_numbered_code(db, "pir", prefix="PIR", padding=4)
     db.add(pir)
     db.flush()
+    if r.get("version_id"):
+        _iniciar_con_version(db, pir, r["version_id"], usuario)
+    else:
+        _guardar_cuestionario(db, pir, [{**c, "resultado": None, "comentario": ""} for c in r["criterios"]],
+                              [{**p, "respuesta": ""} for p in r["preguntas"]], usuario, idioma=idioma)
     audit_log(db, usuario, "CREATE", "pir", pir.id, pir.codigo,
               new_values={"origen": origen_tipo, "origen_ref": ref, "motivo": motivo, "obligatorio": pir.obligatorio,
                           "fecha_prevista": pir.fecha_prevista.isoformat(), "responsable_id": pir.responsable_id})
@@ -388,9 +399,11 @@ def serializar(db: Session, pir: PirRevision, usuario=None, detalle: bool = Fals
     }
     if not detalle:
         return d
+    crit, preg = cuestionario(db, pir)
     d.update({
         "participantes": _json(pir.participantes, []), "resumen": pir.resumen,
-        "criterios": _json(pir.criterios, []), "preguntas": _json(pir.preguntas, []), "kpis": _json(pir.kpis, []),
+        "criterios": crit, "preguntas": preg, "kpis": _json(pir.kpis, []),
+        "formulario": formulario(db, pir),
         "incidencias": _incidencias(db, pir), "marcha_atras_detalle": pir.marcha_atras_detalle,
         "beneficios": _json(pir.beneficios, []), "satisfaccion": _json(pir.satisfaccion, []),
         "satisfaccion_media": pir.satisfaccion_media,
@@ -488,6 +501,93 @@ def resumen_de_cambio(db: Session, change_id: str) -> dict:
 
 
 # ── Cuestionario ─────────────────────────────────────────────────────────────
+
+def _lengua(db: Session, pir: PirRevision) -> str:
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma as idioma_de
+    return idioma_de(db, org_id=pir.organization_id) or IDIOMA_DE_RESPALDO
+
+
+def cuestionario(db: Session, pir: PirRevision) -> tuple[list, list]:
+    """(criterios, preguntas) de la PIR con sus respuestas, en la forma de siempre (del motor común); el texto
+    en el idioma de la empresa si el cuestionario lo tiene (cierre de F7: los textos son por idioma)."""
+    from app.services.formularios import adaptadores, modulos
+    e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
+    if e is None:
+        return [], []
+    return adaptadores.pir_desde_motor(modulos.definicion_de_envio(db, e), e.respuestas, _lengua(db, pir))
+
+
+def _iniciar_con_version(db: Session, pir: PirRevision, version_id: str, usuario):
+    """Cierre de F7: la PIR nueva apunta a la versión vigente de su plantilla TAL CUAL (con sus traducciones),
+    sin respuestas todavía. Antes se rehacía en un solo idioma y salía otra versión."""
+    from app.models.formularios import FrmVersion
+    from app.services.formularios import adaptadores, modulos
+    version = db.get(FrmVersion, version_id)
+    if version is None or version.organization_id != pir.organization_id:
+        raise error(404, "no_encontrado", que="plantilla")
+    d = modulos.definicion(db, version)
+    crit, preg = adaptadores.pir_desde_motor(d, {}, _lengua(db, pir))
+    return modulos.guardar_envio(db, pir.organization_id, uso="pir", origen_tipo=ORIGEN_FRM, origen_id=pir.id,
+                                 version=version, respuestas=adaptadores.pir_respuestas(d, crit, preg),
+                                 usuario_id=getattr(usuario, "id", None), definicion_=d)
+
+
+def formulario(db: Session, pir: PirRevision) -> dict:
+    """Definición, respuestas y resultado para el ejecutor común de la pantalla (F7)."""
+    from app.services.formularios import modulos
+    return modulos.ser_formulario(db, modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id))
+
+
+def _guardar_cuestionario(db: Session, pir: PirRevision, criterios: list, preguntas: list, usuario,
+                          idioma: Optional[str] = None):
+    """Versión (la de su plantilla o una propia de esta PIR si se añadieron criterios) y respuestas."""
+    from app.models.formularios import FrmPlantilla
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma as idioma_de
+    from app.services.formularios import adaptadores, modulos
+    lengua = idioma or idioma_de(db, org_id=pir.organization_id) or IDIOMA_DE_RESPALDO
+    e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
+    plantilla_id = pir.plantilla_id
+    if e is not None and e.plantilla_id:
+        fp = db.get(FrmPlantilla, e.plantilla_id)
+        plantilla_id = fp.id if fp is not None and not fp.clave.startswith("pir_fabrica_") else None
+    # Cierre de F7: lo que no cambia conserva sus traducciones (`base`: el cuestionario actual de la PIR).
+    version = definir_cuestionario(db, pir.organization_id, plantilla_id, pir.origen_tipo,
+                                   [{"clave": c["clave"], "texto": c["texto"]} for c in criterios],
+                                   [{"clave": p["clave"], "texto": p["texto"]} for p in preguntas], lengua,
+                                   getattr(usuario, "id", None), marcar_vigente=False,
+                                   base=modulos.definicion_de_envio(db, e) if e is not None else None)
+    d = modulos.definicion(db, version)
+    return modulos.guardar_envio(db, pir.organization_id, uso="pir", origen_tipo=ORIGEN_FRM, origen_id=pir.id,
+                                 version=version, respuestas=adaptadores.pir_respuestas(d, criterios, preguntas),
+                                 usuario_id=getattr(usuario, "id", None), definicion_=d)
+
+
+def _respuestas_directas(db: Session, pir: PirRevision, respuestas: dict, usuario) -> None:
+    """Respuestas en la forma del motor (las manda el ejecutor común de la pantalla)."""
+    from app.services.formularios import modulos
+    e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id)
+    if e is None or not isinstance(respuestas, dict):
+        raise error(422, "pir_campo_no_valido", campo="respuestas")
+    d = modulos.definicion_de_envio(db, e)
+    claves = {p["clave"] for s in d["secciones"] for p in s["preguntas"]}
+    limpias = {}
+    for k, v in respuestas.items():
+        if k not in claves:
+            raise error(422, "pir_campo_no_valido", campo="respuestas")
+        v = v if isinstance(v, dict) else {"valor": v}
+        valor = v.get("valor")
+        if isinstance(valor, str):
+            valor = valor[:4000]
+        limpias[k] = {"valor": valor, **({"comentario": str(v.get("comentario") or "")[:2000]}
+                                         if "comentario" in v else {})}
+    e = modulos.guardar_envio(db, pir.organization_id, uso="pir", origen_tipo=ORIGEN_FRM, origen_id=pir.id,
+                              version=None, respuestas=limpias, usuario_id=getattr(usuario, "id", None),
+                              combinar=True, definicion_=d)
+    malos = {k: v for k, v in ((e.resultado or {}).get("errores_por_pregunta") or {}).items()
+             if any(x != "falta" for x in v)}
+    if malos:
+        raise error(422, "pir_campo_no_valido", campo="criterios.resultado")
+
 
 def _criterios(actuales: list, nuevos: list) -> list:
     por_clave = {c.get("clave"): c for c in actuales if isinstance(c, dict)}
@@ -644,12 +744,18 @@ def guardar(db: Session, usuario, pir_id: str, datos: dict) -> dict:
     if "hubo_marcha_atras" in datos:
         pir.hubo_marcha_atras = None if datos["hubo_marcha_atras"] is None else bool(datos["hubo_marcha_atras"])
         cambios.append("hubo_marcha_atras")
-    if "criterios" in datos:
-        pir.criterios = _dump(_criterios(_json(pir.criterios, []), datos["criterios"]))
-        cambios.append("criterios")
-    if "preguntas" in datos:
-        pir.preguntas = _dump(_preguntas(_json(pir.preguntas, []), datos["preguntas"]))
-        cambios.append("preguntas")
+    if "criterios" in datos or "preguntas" in datos:
+        crit, preg = cuestionario(db, pir)
+        if "criterios" in datos:
+            crit = _criterios(crit, datos["criterios"])
+            cambios.append("criterios")
+        if "preguntas" in datos:
+            preg = _preguntas(preg, datos["preguntas"])
+            cambios.append("preguntas")
+        _guardar_cuestionario(db, pir, crit, preg, usuario)
+    if "respuestas" in datos:
+        _respuestas_directas(db, pir, datos["respuestas"], usuario)
+        cambios.append("respuestas")
     if "kpis" in datos:
         pir.kpis = _dump(_kpis(datos["kpis"]))
         cambios.append("kpis")
@@ -681,7 +787,12 @@ def _faltan(pir: PirRevision) -> list[str]:
         faltan.append("resultado")
     if not pir.objetivos_cumplidos:
         faltan.append("objetivos_cumplidos")
-    if any(not c.get("resultado") for c in _json(pir.criterios, []) if isinstance(c, dict)):
+    # F7: lo que falta del cuestionario lo dice la evaluación común (criterios obligatorios sin resultado).
+    from sqlalchemy.orm import object_session
+    from app.services.formularios import modulos
+    db = object_session(pir)
+    e = modulos.envio(db, pir.organization_id, ORIGEN_FRM, pir.id) if db is not None else None
+    if e is not None and (modulos.resultado(db, e) or {}).get("faltan"):
         faltan.append("criterios")
     if pir.origen_tipo == "change" and pir.hubo_marcha_atras is None:
         faltan.append("hubo_marcha_atras")
@@ -820,6 +931,8 @@ def borrar(db: Session, usuario, pir_id: str) -> None:
     _efecto_en_modelo(db, pir, usuario, aplicar=False)
     audit_log(db, usuario, "DELETE", "pir", pir.id, pir.codigo,
               old_values=serializar(db, pir), metadata={"acciones": db.query(PirAccion).filter(PirAccion.pir_id == pir.id).count()})
+    from app.services.formularios import modulos
+    modulos.borrar_envio(db, pir.organization_id, ORIGEN_FRM, pir.id)   # F7: sus respuestas van con ella
     db.delete(pir)
     db.commit()
 
@@ -909,7 +1022,7 @@ def hechos_para_leccion(db: Session, usuario, pir_id: str) -> dict:
     """Lo que `lecciones.hechos_de("pir", id)` guarda con la lección (el acceso a la PIR manda)."""
     pir = cargar(db, usuario, pir_id)
     ref, nombre = _ref_origen(db, pir)
-    criterios = [f"{c.get('texto')}: {c.get('resultado') or '—'}" for c in _json(pir.criterios, []) if isinstance(c, dict)]
+    criterios = [f"{c.get('texto')}: {c.get('resultado') or '—'}" for c in cuestionario(db, pir)[0] if isinstance(c, dict)]
     hechos = [
         {"clave": "leccion.hecho.pir_origen", "valor": f"{ref} — {nombre}" if ref else None},
         {"clave": "leccion.hecho.pir_resultado", "valor": pir.resultado},

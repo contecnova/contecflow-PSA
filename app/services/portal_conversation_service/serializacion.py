@@ -17,6 +17,8 @@ from app.services.portal_conversation_service._comun import (
     _legacy_conversation_id,
 )
 from app.services.portal_conversation_service.politicas import _policy_out
+from app.services.portal_conversation_service.vista_de_adjuntos import de_mensaje
+from app.services.textos_de_salida import texto
 
 
 def _participant_out(participant: PortalConversationParticipant) -> dict:
@@ -99,7 +101,7 @@ def _message_out(message: PortalConversationMessage, *, para_cliente: bool = Fal
     sender_name, sender_type = _remitente(message)
     borrado = message.deleted_at is not None
     adjuntos = [] if borrado else [
-        _adjunto_out(a) for a in (message.attachments or []) if a.deleted_at is None]
+        _adjunto_out(a) for a in de_mensaje(message) if a.deleted_at is None]   # D-27: documentos del gestor
     reacciones = [] if borrado else [
         {"emoji": r.emoji, "user_id": r.user_id, "client_user_id": r.client_user_id}
         for r in (message.reactions or [])]
@@ -244,7 +246,7 @@ def _legacy_conversation_out(root: ClientMessage, replies: list[ClientMessage]) 
         "topic_type": "project",
         "source_resource_type": None,
         "source_resource_id": None,
-        "title": root.subject or (root.body[:60] if root.body else "Conversación legacy"),
+        "title": root.subject or (root.body[:60] if root.body else texto("portal.conversacion.sin_asunto")),
         "status": "active",
         "assignment_mode": "manual",
         "visibility_policy_key": None,

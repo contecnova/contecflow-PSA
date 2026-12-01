@@ -39,7 +39,6 @@ from sqlalchemy.orm import Session
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
 from app.models.service_desk import (
     Ticket,
-    TicketHistory,
     TicketStatus,
 )
 from app.services.service_desk.incident_intelligence_service import (
@@ -483,13 +482,14 @@ def execute_playbook(
                            "action_clave": step.get("clave"),
                            "recipients": destinatarios},
                           actor_user_id=acting_user_id)
-                db.add(TicketHistory(
-                    id=str(uuid4()), ticket_id=ticket.id,
-                    field_name="autonomous_note" if step_type == "notify" else "autonomous_escalate",
-                    old_value=None, new_value=content[:500], changed_by_user_id=acting_user_id,
+                # Migracion 256: la linea va a la auditoria comun encadenada.
+                from app.services.service_desk.historial_del_ticket import anotar as anotar_historial
+                anotar_historial(
+                    db, ticket, "autonomous_note" if step_type == "notify" else "autonomous_escalate",
+                    None, content[:500], acting_user_id,
                     # Migracion 192: el paso de serie, por clave (se lee en el idioma de quien mira).
-                    new_value_key=step.get("clave") or None,
-                ))
+                    clave=step.get("clave") or None,
+                )
                 steps_executed.append({"type": step_type, "status": "ok", "notified": len(destinatarios)})
 
             else:

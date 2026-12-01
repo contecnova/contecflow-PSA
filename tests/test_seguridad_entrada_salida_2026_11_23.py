@@ -6,7 +6,6 @@ Documentado en docs/seguridad/entrada_y_salida.md.
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 import socket
 import sqlite3
@@ -144,25 +143,31 @@ def test_el_cuerpo_grande_da_413_por_cabecera_y_por_bytes(monkeypatch):
 def test_la_rotacion_cubre_las_columnas_cifradas():
     from app.services.key_management import _secretos_a_recifrar
     cubiertas = {(s.modelo.__name__, c) for s in _secretos_a_recifrar() for c in s.campos}
-    for esperado in [("IntegrationCredential", "value_encrypted"), ("JiraConfig", "jira_api_token_enc"),
-                     ("SoftwareConfig", "nvd_api_key"), ("SoftwareConfig", "ghsa_token"),
-                     ("CollaborationIntegration", "access_token_enc"),
-                     ("IntegrationInstance", "encrypted_config"), ("CMDBDiscoveryProvider", "config_json"),
-                     ("User", "mfa_secret"), ("WebhookTrigger", "secret"), ("IntegrationConfig", "config")]:
+    # D-16 resto (01-12-2026, migración 253): los secretos de Jira, NVD/GHSA, colaboración, marketplace e
+    # `integration_configs` viven en `IntegrationCredential.value_encrypted` (con `conexion_id`).
+    # D-16 resto completo (migración 258): también los de IA, SSO, webhooks salientes, discovery, los
+    # blobs de `AppSetting`, e-firma y el webhook de Jira.
+    for esperado in [("IntegrationCredential", "value_encrypted"),
+                     ("User", "mfa_secret"), ("WebhookEntrante", "secret")]:
         assert esperado in cubiertas, esperado
+    for retirado in [("JiraConfig", "jira_api_token_enc"), ("SoftwareConfig", "nvd_api_key"),
+                     ("CollaborationIntegration", "access_token_enc"), ("IntegrationInstance", "encrypted_config"),
+                     ("IntegrationConfig", "config"), ("IntegrationConfig", "access_token"),
+                     ("AIProvider", "api_key"), ("SSOConfig", "oidc_client_secret"), ("Webhook", "secret"),
+                     ("CMDBDiscoveryProvider", "config_json"), ("AppSetting", "value")]:
+        assert retirado not in cubiertas, retirado
 
 
-def test_la_rotacion_recifra_lo_anidado_y_deja_lo_que_no_es_secreto():
+def test_la_rotacion_recifra_por_prefijo_y_deja_lo_que_no_es_secreto():
     from app.core.encryption import decrypt_value, encrypt_value
     from app.services.key_management import _recifrar_segun_modo
     cifrado = encrypt_value("xoxb-1")
-    fila = SimpleNamespace(id="1", cfg=json.dumps({"token": cifrado, "url": "https://x", "n": [cifrado]}),
-                           plano="no-cifrado", tok=cifrado)
-    assert _recifrar_segun_modo(fila, "cfg", "M", "json")
-    datos = json.loads(fila.cfg)
-    assert datos["token"] != cifrado and decrypt_value(datos["token"]) == "xoxb-1" and datos["url"] == "https://x"
+    fila = SimpleNamespace(id="1", plano="no-cifrado", tok=cifrado)
     assert not _recifrar_segun_modo(fila, "plano", "M", "prefijo") and fila.plano == "no-cifrado"
     assert _recifrar_segun_modo(fila, "tok", "M", "prefijo") and decrypt_value(fila.tok) == "xoxb-1"
+    # D-16 resto completo (migración 258): el modo «json» (blobs de `app_settings`) ya no existe.
+    with pytest.raises(ValueError):
+        _recifrar_segun_modo(SimpleNamespace(id="1", cfg="{}"), "cfg", "M", "json")
 
 
 def test_el_bot_token_de_slack_se_guarda_cifrado(db):

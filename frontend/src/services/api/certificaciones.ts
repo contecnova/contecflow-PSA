@@ -152,6 +152,8 @@ export interface VistaAuditor {
 type Datos = Record<string, unknown>
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
 const B = '/certificaciones'
+/** F6 de Auditorías: lo de auditorías de Certificaciones va por el módulo de Auditorías. */
+const AUD = '/auditorias'
 
 export const CLAVES_CERT = {
   todo: ['cert'] as const,
@@ -224,17 +226,24 @@ export const certApi = {
   evidencias: (f: Datos = {}) => D<Evidencia[]>(api.get(`${B}/evidencias`, { params: f })),
   crearEvidencia: (d: Datos) => D<Evidencia>(api.post(`${B}/evidencias`, d)),
   borrarEvidencia: (id: string) => D<{ ok: boolean }>(api.delete(`${B}/evidencias/${id}`)),
-  auditorias: (programa_id?: string) => D<Auditoria[]>(api.get(`${B}/auditorias`, { params: { programa_id } })),
-  crearAuditoria: (d: Datos) => D<Auditoria>(api.post(`${B}/auditorias`, d)),
-  editarAuditoria: (id: string, d: Datos) => D<Auditoria>(api.patch(`${B}/auditorias/${id}`, d)),
-  hallazgos: (programa_id?: string) => D<Hallazgo[]>(api.get(`${B}/hallazgos`, { params: { programa_id } })),
-  crearHallazgo: (auditoria: string, d: Datos) => D<Hallazgo>(api.post(`${B}/auditorias/${auditoria}/hallazgos`, d)),
-  corregido: (id: string) => D<Hallazgo>(api.post(`${B}/hallazgos/${id}/corregido`)),
-  cerrarHallazgo: (id: string, comentario?: string) => D<Hallazgo>(api.post(`${B}/hallazgos/${id}/cerrar`, { comentario })),
-  crearAccion: (hallazgo: string, d: Datos) => D<Accion>(api.post(`${B}/hallazgos/${hallazgo}/acciones`, d)),
-  accionHecha: (id: string) => D<Accion>(api.post(`${B}/acciones/${id}/hecha`)),
+  // F6 de Auditorías (docs/AUDITORIAS.md §15.2, D2): auditorías, hallazgos y acciones de Certificaciones por las rutas
+  // de Auditorías (`/auditorias`, ficha de Certificaciones); las de `/certificaciones/auditorias|hallazgos|acciones`
+  // quedan obsoletas (docs/integraciones/RUTAS_OBSOLETAS.md).
+  auditorias: (programa_id?: string) => D<Auditoria[]>(api.get(AUD,
+    { params: { ficha: 'certificacion', programa_cert_id: programa_id } })),
+  crearAuditoria: ({ programa_id, auditor_id, ...d }: Datos) => D<Auditoria>(api.post(AUD,
+    { ...d, programa_cert_id: programa_id, ...(auditor_id ? { auditor_externo_id: auditor_id } : {}) })),
+  editarAuditoria: (id: string, { auditor_id, ...d }: Datos) => D<Auditoria>(api.patch(`${AUD}/${id}`,
+    { ...d, ...(auditor_id !== undefined ? { auditor_externo_id: auditor_id } : {}) })),
+  hallazgos: (programa_id?: string) => D<Hallazgo[]>(api.get(`${AUD}/hallazgos`,
+    { params: { ficha: 'certificacion', programa_cert_id: programa_id } })),
+  crearHallazgo: (auditoria: string, d: Datos) => D<Hallazgo>(api.post(`${AUD}/${auditoria}/hallazgos`, d)),
+  corregido: (id: string) => D<Hallazgo>(api.post(`${AUD}/hallazgos/${id}/corregido`)),
+  cerrarHallazgo: (id: string, comentario?: string) => D<Hallazgo>(api.post(`${AUD}/hallazgos/${id}/cerrar`, { comentario })),
+  crearAccion: (hallazgo: string, d: Datos) => D<Accion>(api.post(`${AUD}/hallazgos/${hallazgo}/acciones`, d)),
+  accionHecha: (id: string) => D<Accion>(api.post(`${AUD}/acciones/${id}/hecha`)),
   verificar: (id: string, eficaz: boolean, verificacion?: string) =>
-    D<Accion>(api.post(`${B}/acciones/${id}/verificar`, { eficaz, verificacion })),
+    D<Accion>(api.post(`${AUD}/acciones/${id}/verificar`, { eficaz, verificacion })),
   entidades: () => D<Entidad[]>(api.get(`${B}/entidades`)),
   guardarEntidad: (d: Datos, id?: string) => D<Entidad>(id ? api.patch(`${B}/entidades/${id}`, d) : api.post(`${B}/entidades`, d)),
   auditores: () => D<Auditor[]>(api.get(`${B}/auditores`)),

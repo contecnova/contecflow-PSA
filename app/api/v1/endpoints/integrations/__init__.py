@@ -7,6 +7,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
 from app.services import marketplace_service
 from app.core.codigos_de_error import error_http
+from app.services.textos_de_salida import texto
 
 router = APIRouter()
 
@@ -70,4 +71,4 @@ def uninstall_integration(
     marketplace_service.uninstall_integration_connector(
         instance_id=instance_id, organization_id=org_id, db=db
     )
-    return APIResponse.ok(data={"ok": True, "message": "Instancia de integración eliminada correctamente"})
+    return APIResponse.ok(data={"ok": True, "message": texto("int.instancia_eliminada")})

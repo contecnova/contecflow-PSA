@@ -167,7 +167,7 @@ function BookingBar({ booking, weekStart, weekCount, color, isSelected, onMouseD
       style={{ '--rsch-row-border': isSelected ? '2px solid var(--text-1)' : `1px solid ${color}`, '--rsch-row-box-shadow': isSelected ? `0 0 0 2px ${color}` : 'none', '--rsch-row-z-index': isSelected ? '10' : '5', '--resource-scheduler-page-left': px(x), '--resource-scheduler-page-height': px(ROW_H - 12), '--resource-scheduler-page-width': px(w), '--rsch-row-background': alpha(color, isSelected ? 'ff' : 'cc') } as CSSProperties}
     >
       <span className="rsch-box">
-        {booking.project_name || booking.project_id || '—'} · {booking.hours_per_day || jornada}h
+        {booking.project_name || (booking.project_id ? t('legible.proyecto_no_disponible') : '—')} · {booking.hours_per_day || jornada}h
       </span>
     </div>
   )

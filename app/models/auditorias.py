@@ -32,7 +32,8 @@ Grupos:
   (foto, vídeo, adjunto, firma, ubicación: en Documentos).
 - **Seguimiento**: `aud_hallazgos`, `aud_acciones` (contención, correctiva,
   preventiva, mejora; método de causa), `aud_escalados`.
-- **Externos**: `aud_accesos` (lectura o ejecución, D6) y `aud_accesos_registro`. F5 (migración 236): el auditor
+- **Externos**: `aud_accesos` (lectura o ejecución, D6); sus consultas, en la auditoría común encadenada (D-15,
+  migración 243: `aud_accesos_registro` retirada). F5 (migración 236): el auditor
   externo ejecuta por enlace (código por correo opcional, intentos limitados) y proveedores y clientes responden
   autoevaluaciones desde sus portales (`aud_auditorias.ejecutor_externo`).
 - **Sin conexión** (F4, migración 234): `aud_copias_sin_conexion` (lo hecho en el móvil que no se pudo aplicar).
@@ -354,7 +355,7 @@ class AudAuditoria(Base):
     # quién la tiene (`auditor:<id>`, `proveedor:<user_id>`, `cliente:<client_user_id>`).
     ejecutor_externo = Column(String(15), nullable=True)
     externo_objeto_id = Column(String(36), nullable=True)
-    bloqueada_por_externo = Column(String(80), nullable=True)
+    bloqueada_por_externo = Column(String(120), nullable=True)
     creado_por = _usuario()
     cerrada_en = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -389,7 +390,7 @@ class AudRespuesta(Base):
     clave_idempotencia = Column(String(80), nullable=True)
     cambiada_tras_envio = Column(Boolean, nullable=False, default=False)
     motivo_cambio = Column(Text, nullable=True)
-    respondida_por_externo = Column(String(80), nullable=True)   # F5: `auditor:…`, `proveedor:…`, `cliente:…`
+    respondida_por_externo = Column(String(120), nullable=True)   # F5: `auditor:…`, `proveedor:…`, `cliente:…`
 
 
 class AudEvidencia(Base):
@@ -408,7 +409,7 @@ class AudEvidencia(Base):
     ubicacion = Column(JSON, nullable=True)
     tomada_en = Column(DateTime(timezone=True), nullable=True)
     subida_por = _usuario()
-    subida_por_externo = Column(String(80), nullable=True)       # F5: la misma clave que la respuesta
+    subida_por_externo = Column(String(120), nullable=True)       # F5: la misma clave que la respuesta
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
@@ -543,19 +544,9 @@ class AudAcceso(Base):
     __mapper_args__ = {"polymorphic_on": origen, "polymorphic_identity": ORIGEN_MODULO}
 
 
-class AudAccesoRegistro(Base):
-    __tablename__ = "aud_accesos_registro"
-
-    id = Column(String(36), primary_key=True, default=_id)
-    organization_id = _org()
-    origen = _origen()
-    acceso_id = Column(String(36), ForeignKey("aud_accesos.id", ondelete="CASCADE"), nullable=False, index=True)
-    recurso = Column(String(60), nullable=False)
-    detalle = Column(String(300), nullable=True)
-    ip = Column(String(64), nullable=True)
-    en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    __mapper_args__ = {"polymorphic_on": origen, "polymorphic_identity": ORIGEN_MODULO}
+# `AudAccesoRegistro` (`aud_accesos_registro`) se retiró el 30-11-2026 (D-15, migración 243): cada consulta
+# de un externo es una entrada de la auditoría común encadenada marcada como registro de acceso
+# (`app/services/audit.py::registros_de_acceso`). `TABLAS` sigue nombrándola: es el orden congelado de la 225.
 
 
 
@@ -607,4 +598,6 @@ TABLAS = (
     "aud_escalados", "aud_accesos", "aud_accesos_registro",
 )
 #: Tablas que llevan el discriminador `origen` (las que heredan las de Certificaciones).
-CON_ORIGEN = ("aud_auditorias", "aud_hallazgos", "aud_acciones", "aud_accesos", "aud_accesos_registro")
+CON_ORIGEN = ("aud_auditorias", "aud_hallazgos", "aud_acciones", "aud_accesos")
+#: Tablas de `TABLAS` retiradas después (cada una con su migración).
+RETIRADAS = ("aud_accesos_registro",)    # D-15, migración 243

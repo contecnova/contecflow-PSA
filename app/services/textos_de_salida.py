@@ -496,6 +496,19 @@ from app.services.textos_de_salida_demanda import TEXTOS_DEMANDA as _TEXTOS_DEMA
 
 TEXTOS.update(_TEXTOS_DEMANDA)
 
+# 30-11-2026 (barrido de frases fijas): mensajes, motivos, avisos y recomendaciones de las respuestas.
+from app.services.textos_de_salida_respuestas import TEXTOS_RESPUESTAS as _TEXTOS_RESP  # noqa: E402
+
+TEXTOS.update(_TEXTOS_RESP)
+
+# 01-12-2026 (cierre del 12d): tablas código → etiqueta de los servicios y de las métricas, el contenido de
+# ejemplo que se copia a la empresa, «Del ticket al PR», Slack y las notas de adjuntos rechazados.
+from app.services.textos_de_salida_etiquetas import TEXTOS_ETIQUETAS as _TEXTOS_ETIQ  # noqa: E402
+from app.services.textos_de_salida_contenidos import TEXTOS_CONTENIDOS as _TEXTOS_CONT  # noqa: E402
+
+TEXTOS.update(_TEXTOS_ETIQ)
+TEXTOS.update(_TEXTOS_CONT)
+
 # 30-11-2026 (F5b del motor analítico, docs/MOTOR_ANALITICO.md §17.4): rótulos del Excel y del PowerPoint de
 # paneles de BI (`/bi/export/*`, `exportar_panel`), en el idioma de quien descarga.
 TEXTOS.update({
@@ -562,8 +575,15 @@ def texto(clave: str, idioma: Optional[str] = None, **params) -> str:
     Si falta un dato en la plantilla, sale la plantilla sin sustituir (y se
     apunta en el log): mejor un texto con `{dato}` que un aviso que no sale.
     Una clave desconocida devuelve la propia clave.
+
+    30-11-2026: sin `idioma`, el de la petición en curso (`X-Idioma` de la
+    interfaz, `app/core/idioma_de_la_peticion.py`); fuera de una petición, el de
+    respaldo. Para escribir a OTRA persona, `texto_para` (su idioma).
     """
     from app.services.traduccion.idiomas import normalizar
+    if idioma is None:
+        from app.core.idioma_de_la_peticion import actual
+        idioma = actual()
     variantes = TEXTOS.get(clave)
     if not variantes:
         logger.warning("textos_de_salida: clave desconocida %r", clave)
@@ -574,6 +594,16 @@ def texto(clave: str, idioma: Optional[str] = None, **params) -> str:
     except (KeyError, IndexError):
         logger.warning("textos_de_salida: faltan datos para %r: %s", clave, sorted(params))
         return plantilla
+
+
+def rotulo(prefijo: str, codigo, idioma: Optional[str] = None) -> str:
+    """Etiqueta del código `codigo` (clave `prefijo.codigo`) en `idioma` (sin él, el de la petición).
+
+    30-11-2026: para las tablas código -> etiqueta (estados, tipos, prioridades...). Un código
+    que no está en el catálogo sale tal cual (mejor el dato que una clave interna).
+    """
+    clave = f"{prefijo}.{codigo}"
+    return texto(clave, idioma) if clave in TEXTOS else str(codigo)
 
 
 def texto_para(db, clave: str, *, user_id: Optional[str] = None, org_id: Optional[str] = None,

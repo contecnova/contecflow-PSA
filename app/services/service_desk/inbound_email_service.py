@@ -5,7 +5,6 @@ la lectura del buzon. Aqui solo se decide de que organizacion es el correo —po
 la direccion de soporte que lo recibio (`SD_INBOUND_ADDRESS`)— y se comprueba
 el secreto de la pasarela, el de esa organizacion o el del `.env`.
 """
-import hmac
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -22,13 +21,22 @@ def _secreto(db: Session, org_id: Optional[str]) -> str:
 def _validate_inbound_secret(configured_secret: str, provided_secret: Optional[str]) -> None:
     if not configured_secret:
         raise error(403, "webhook_secreto_no_configurado", detail="Email inbound deshabilitado: configura el secreto de la pasarela", servicio="Email")
-    if not hmac.compare_digest(provided_secret or "", configured_secret):
+    from app.services.webhooks_entrantes.firma import verificar_token   # D-17: verificación común
+    if not verificar_token(configured_secret, provided_secret):
         raise error(403, "firma_no_valida", detail="Firma inválida")
 
 
 def process_inbound_email(db: Session, payload: dict, provided_secret: Optional[str]) -> inbound_mail.Resultado:
-    """Comprueba el secreto y convierte el correo en ticket o comentario. No confirma."""
+    """Comprueba el secreto y convierte el correo en ticket o comentario.
+
+    D-17: confirma, porque la llamada se anota y se marca procesada en el sitio común de webhooks
+    entrantes (`procesar_de_proveedor`); si falla, se deshace y queda anotada como error."""
     correo = inbound_mail.desde_webhook(payload)
     org_id = inbound_mail.organizacion_por_direccion(db, correo.para)
     _validate_inbound_secret(_secreto(db, org_id), provided_secret)
-    return inbound_mail.procesar(db, org_id, correo)
+    # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría). Sin el cuerpo:
+    # el correo es contenido de terceros y ya queda en el ticket (minimización).
+    from app.services.webhooks_entrantes import procesar_de_proveedor
+    # Sin `id_externo`: los reenvíos del mismo correo los reconoce ya `inbound_mail` (Message-Id).
+    return procesar_de_proveedor(db, proveedor="correo_entrante", organization_id=org_id,
+                                 funcion=lambda: inbound_mail.procesar(db, org_id, correo))

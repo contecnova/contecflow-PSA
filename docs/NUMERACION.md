@@ -9,8 +9,20 @@ entradas públicas son envoltorios finos de ella:
 
 | Entrada | Para qué | Quién la usa |
 |---|---|---|
-| `next_numbered_code(db, entidad, prefix=, padding=, …)` | Series configurables por la empresa en Configuración › Numeración (`/settings/numbering`) | proyectos, tareas, facturas (con año y reinicio anual), CR de proyecto, entregables, contratos, órdenes de trabajo, oportunidades, riesgos, gastos, demandas, cambios ITIL (CHG), incidentes mayores (MI), lecciones (LEC), PIR |
-| `siguiente_codigo(db, entidad, prefijo=, relleno=, maximo_existente=, existe=, org_id=)` | Series con prefijo fijo o con clave compuesta (`entidad:subclave`) | tickets (INC/REQ/…), problemas (PRB), KB, CI (`sla_service._siguiente_numero`), subcontratas (SUB), peticiones del portal (FR, CR, UAT), cargos internos, sprints (número por proyecto), Certificaciones (CERT, NIS2; AUD/HAL vía `auditorias.datos`) |
+| `next_numbered_code(db, entidad, prefix=, padding=, …, org_id=)` | Series configurables por la empresa en Configuración › Numeración (`/settings/numbering`) | proyectos, tareas, facturas (con año y reinicio anual), CR de cambio (todas las altas, §1.1), entregables, contratos, órdenes de trabajo, oportunidades, riesgos, gastos, demandas, cambios ITIL (CHG), incidentes mayores (MI), lecciones (LEC), PIR |
+| `siguiente_codigo(db, entidad, prefijo=, relleno=, maximo_existente=, existe=, org_id=)` | Series con prefijo fijo o con clave compuesta (`entidad:subclave`) | tickets (INC/REQ/…), problemas (PRB), KB, CI (`sla_service._siguiente_numero`), subcontratas (SUB), peticiones del portal (FR, UAT), cargos internos, sprints (número por proyecto), Certificaciones (CERT, NIS2; AUD/HAL vía `auditorias.datos`) |
+
+### 1.1 Códigos `CR-` de cambio: una sola secuencia por empresa (30-11-2026)
+
+Los cambios de proyecto (`change_requests.code`) se daban de alta por cuatro vías con **dos secuencias**: el portal
+de clientes con la suya (`portal_change_request`, prefijo `CR-`) y Cambios, BPMN (acción `change`) y la demanda con
+`change_request` (`CR` + `-`). Dos contadores sobre la misma columna: podían sacar el mismo código. Ahora todas
+llaman a `change_service._next_code(db, org_id=…)` (secuencia `change_request` de la empresa del cambio; el portal
+pasa la empresa del proyecto; `next_numbered_code` admite `org_id`). La migración `240_flujos_en_motor_bpmn` deja la
+secuencia común de cada empresa en el mayor de los dos valores (la crea con el formato de siempre, `CR-001`, si no
+existía), lo comprueba fila a fila y borra la del portal; al deshacer, devuelve la del portal con el valor de la
+común (no repite: la regla 4 salta lo usado). `portal_change_request` sale de `CODIGO_DE_ENTIDAD`. Test:
+`tests/test_codigos_de_cambio_una_secuencia.py`.
 
 ## 2. Reglas (las aplica `_numerar` a todas)
 

@@ -28,7 +28,7 @@ class PublicForm(Base):
     target_group_id   = Column(String(36), nullable=True)
     default_priority  = Column(String(20), default="medium")
     default_category  = Column(String(100), nullable=True)
-    fields_config     = Column(Text, default="[]")               # JSON
+    # F7 (migración 242): los campos adicionales viven en el motor de formularios (plantilla con el mismo id).
     success_message   = Column(String(500), nullable=True)
     notify_emails     = Column(Text, default="[]")               # JSON
     submission_count  = Column(Integer, default=0)
@@ -51,7 +51,7 @@ class PublicFormSubmission(Base):
     description         = Column(Text, nullable=True)
     priority            = Column(String(20), default="medium")
     category            = Column(String(100), nullable=True)
-    extra_fields        = Column(Text, default="{}")             # JSON
+    # F7 (migración 242): lo que manda la persona en esos campos, en frm_envios (mismo id que el envío).
     created_entity_id   = Column(String(36), nullable=True)
     created_entity_type = Column(String(20), nullable=True)      # ticket | task
     ip_address          = Column(String(45), nullable=True)

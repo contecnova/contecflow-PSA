@@ -37,7 +37,8 @@ from app.models.auditorias import (
 from app.models.formularios import FrmBanco, FrmPlantilla
 from app.services.auditorias import catalogo, recurrencia
 from app.services.auditorias.comun import (
-    auditar, auditar_sistema, avisar, nombre_de, org_de, org_o_nada, propio, puede, usuario_de_la_empresa,
+    auditar, auditar_sistema, avisar, exigir_segregacion, nombre_de, org_de, org_o_nada, propio, puede, regla_activa,
+    usuario_de_la_empresa,
 )
 from app.services.auditorias.datos import config, siguiente_codigo
 
@@ -167,6 +168,10 @@ def cambiar_estado_programa(db: Session, usuario, programa_id: str, estado: str)
     p = propio(db, AudPrograma, programa_id, usuario, "programa")
     if estado not in TRANSICIONES_PROGRAMA.get(p.estado, ()):
         raise error(409, "aud_transicion_no_permitida", desde=p.estado, hasta=str(estado))
+    if estado == "aprobado" and p.created_by and regla_activa(db, p.organization_id, "proponer_programa",
+                                                               "aprobar_programa"):
+        # F6 (§15.4): quien propuso el programa (lo creó) no lo aprueba; queda registrado en grc_sod_violations.
+        exigir_segregacion(db, usuario, p.created_by, "proponer_programa", "aprobar_programa", "programa", p.id)
     antes = p.estado
     p.estado = estado
     if estado == "aprobado":
@@ -679,6 +684,15 @@ def cumplimiento(db: Session, usuario, *, desde=None, hasta=None, agrupar: str =
     d, h = (_fecha(desde, "desde") or date(hoy().year, 1, 1)), (_fecha(hasta, "hasta") or date(hoy().year, 12, 31))
     if h < d:
         raise error(422, "aud_campo_no_valido", campo="hasta")
+    return cumplimiento_de(db, org, d, h, agrupar=agrupar, programa_id=programa_id)
+
+
+def cumplimiento_de(db: Session, org: Optional[str], d: date, h: date, *, agrupar: str = "plan",
+                    programa_id: Optional[str] = None) -> dict:
+    """El cálculo del cumplimiento del plan, sin «quién» (F6): lo usan la pantalla (`cumplimiento`), el panel y la
+    métrica del catálogo `auditorias_cumplimiento_plan` (`app/services/metrics/auditorias.py`): una sola cifra."""
+    if agrupar not in ("plan", "tipo", "nivel_lpa", "programa"):
+        raise error(422, "aud_campo_no_valido", campo="agrupar")
     total = _vacio()
     grupos: dict = {}
     if org:

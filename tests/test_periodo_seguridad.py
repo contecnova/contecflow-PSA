@@ -50,11 +50,14 @@ def _codigo(r) -> str:
 # ── ABAC admin ────────────────────────────────────────────────────────────────
 
 def _decisiones_abac(db, ahora):
-    from app.models.abac import PolicyAudit
+    # D-15 (migración 243): las decisiones ABAC son entradas de la auditoría común.
+    import json
+    from app.models.enterprise import AuditLog
     for dias, resultado in ((0.1, "deny"), (0.2, "allow"), (3, "deny"), (20, "deny")):
-        db.add(PolicyAudit(id=str(uuid.uuid4()), org_id=ORG, action="access_denied" if resultado == "deny" else "access_allowed",
-                           resource_type="timesheet", result=resultado,
-                           created_at=(ahora - timedelta(days=dias)).replace(tzinfo=None)))
+        db.add(AuditLog(id=str(uuid.uuid4()), organization_id=ORG, resource="abac.decision",
+                        action="access_denied" if resultado == "deny" else "access_allowed",
+                        resource_name="timesheet", metadata_=json.dumps({"result": resultado, "matched_policies": []}),
+                        created_at=(ahora - timedelta(days=dias)).replace(tzinfo=None)))
     db.commit()
 
 
@@ -107,11 +110,14 @@ def test_abac_days_fuera_del_limite_historico(client, admin_org):
 # ── Gobierno de IA ────────────────────────────────────────────────────────────
 
 def _evaluaciones_ia(db, ahora):
-    from app.models.ai_governance import AIGuardrailAuditLog
+    # D-15 (migración 243): las evaluaciones de guardarraíl son entradas de la auditoría común.
+    import json
+    from app.models.enterprise import AuditLog
     for horas, bloqueada in ((0.5, True), (5, False), (48, True)):
-        db.add(AIGuardrailAuditLog(org_id=ORG, module="chat", scope="prompt",
-                                   action_taken="blocked" if bloqueada else "none", was_blocked=bloqueada,
-                                   evaluated_at=(ahora - timedelta(hours=horas)).replace(tzinfo=None)))
+        db.add(AuditLog(id=str(uuid.uuid4()), organization_id=ORG, resource="ai.guardrail", resource_name="chat",
+                        action="blocked" if bloqueada else "none",
+                        metadata_=json.dumps({"scope": "prompt", "was_blocked": bloqueada, "pii_types_found": []}),
+                        created_at=(ahora - timedelta(hours=horas)).replace(tzinfo=None)))
     db.commit()
 
 

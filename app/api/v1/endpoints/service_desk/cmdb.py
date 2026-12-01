@@ -239,12 +239,12 @@ def patch_discovery_provider(
     if "is_active" in data:
         provider.is_active = data["is_active"]
     if "config" in data:
-        from app.services.cmdb.parser import cifrar_config, load_config
+        from app.services.cmdb.parser import guardar_config, load_config
         nueva = dict(data["config"] or {})
         # Un secreto que vuelve como «***» (la pantalla no lo conoce) se conserva.
         anterior = load_config(provider)
         nueva = {k: (anterior.get(k) if v == "***" else v) for k, v in nueva.items()}
-        provider.config_json = cifrar_config(nueva)
+        guardar_config(db, provider, nueva, actor_id=current_user.id)
     if "scan_interval_minutes" in data:
         provider.scan_interval_minutes = max(1, data["scan_interval_minutes"])
         # Recalculate next_run_at if provider has already run

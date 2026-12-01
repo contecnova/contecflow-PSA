@@ -27,6 +27,9 @@ TIPOS_DE_CAMPO = ("texto", "texto_largo", "numero", "fecha", "booleano", "lista"
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
 
+#: D-27 (docs/DOCUMENTOS.md §28): clave reservada de los tipos de sistema de los módulos.
+PREFIJO_DE_SISTEMA = "sistema_"
+
 #: Semilla: los 8 valores de `DocumentCategory` (la migración 222 siembra lo mismo).
 TIPOS_DE_FABRICA = [
     ("contract", {"es": "Contrato", "en": "Contract", "zh": "合同"}),
@@ -69,7 +72,8 @@ def tipo_de_clave(db, org, clave) -> Optional[str]:
         return None
     clave = clave_de(clave)
     t = (db.query(DocumentoTipo.id)
-         .filter(DocumentoTipo.organization_id == org, DocumentoTipo.clave == clave).first())
+         .filter(DocumentoTipo.organization_id == org, DocumentoTipo.clave == clave,
+                 DocumentoTipo.modulo.is_(None)).first())
     if t is not None:
         return t[0]
     ids = sembrar(db, org)
@@ -113,7 +117,8 @@ def de_la_categoria(categoria):
 
 def obtener(db, tipo_id: str):
     from app.models.documents import DocumentoTipo
-    t = db.query(DocumentoTipo).filter(DocumentoTipo.id == tipo_id).first()
+    # D-27 (docs/DOCUMENTOS.md §28): los tipos de sistema de los módulos no se tocan desde el gestor.
+    t = db.query(DocumentoTipo).filter(DocumentoTipo.id == tipo_id, DocumentoTipo.modulo.is_(None)).first()
     if t is None:
         raise error(404, "no_encontrado", que="tipo_documental")
     return t
@@ -129,7 +134,7 @@ def a_dict(t) -> dict:
 
 def listar(db, *, incluir_inactivos: bool = False) -> list[dict]:
     from app.models.documents import DocumentoTipo
-    q = db.query(DocumentoTipo)
+    q = db.query(DocumentoTipo).filter(DocumentoTipo.modulo.is_(None))   # D-27: sin los de sistema
     if not incluir_inactivos:
         q = q.filter(DocumentoTipo.activo.isnot(False))
     return [a_dict(t) for t in q.order_by(DocumentoTipo.orden, DocumentoTipo.clave)]
@@ -207,7 +212,8 @@ def _politicas(db, datos: dict) -> dict:
 def crear(db, usuario, datos: dict) -> dict:
     from app.models.documents import DocumentoTipo
     clave = (datos.get("clave") or "").strip().lower()
-    if not _CLAVE.match(clave):
+    # D-27: el prefijo `sistema_` es de los tipos de sistema de los módulos (`documentos/adjuntos.py`).
+    if not _CLAVE.match(clave) or clave.startswith(PREFIJO_DE_SISTEMA):
         raise error(422, "documentos_campo_no_valido", campo="clave")
     if db.query(DocumentoTipo.id).filter(DocumentoTipo.clave == clave).first() is not None:
         raise error(409, "tipo_de_documento_ya_existe")

@@ -158,8 +158,8 @@ def create_jira_config(
         "name": payload.name,
         "jira_base_url": payload.jira_base_url,
         "jira_email": payload.jira_email,
-        # El cifrado queda para la capa de gestion de claves, como estaba.
-        "jira_api_token_enc": payload.jira_api_token,
+        # D-16 resto: el servicio lo guarda en el almacén común de credenciales.
+        "jira_api_token": payload.jira_api_token,
         "jira_project_key": payload.jira_project_key,
         "jira_issue_type_incident": payload.jira_issue_type_incident,
         "jira_issue_type_service_request": payload.jira_issue_type_service_request,
@@ -318,7 +318,15 @@ async def receive_jira_webhook(
 
     # The handler is async (it awaits the raw body for auth), so the blocking
     # ORM work is offloaded to the threadpool to avoid stalling the event loop.
-    return await run_db(procesar_webhook, db, issue, issue_key, org_id)
+    # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría). Proveedor
+    # «jira_tickets» (distinto de la ruta de tareas): Jira manda el mismo id a las dos URL.
+    from app.services.webhooks_entrantes import procesar_de_proveedor
+    resultado = await run_db(lambda: procesar_de_proveedor(
+        db, proveedor="jira_tickets", organization_id=org_id, evento=payload.get("webhookEvent"),
+        id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
+        ip=request.client.host if request.client else None,
+        funcion=lambda: procesar_webhook(db, issue, issue_key, org_id)))
+    return resultado if resultado is not None else {"ok": True, "duplicate": True}
 
 
 @router.post("/sync/{config_id}", summary="Sincronización incremental manual")

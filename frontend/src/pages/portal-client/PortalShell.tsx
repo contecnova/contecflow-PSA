@@ -1,7 +1,7 @@
 // Marco del portal de cliente (navegacion lateral, cabecera y avisos). 23-11-2026: troceado de PortalUI sin cambio de comportamiento.
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ComponentType, ReactNode } from 'react'
-import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose } from 'lucide-react'
+import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose, ClipboardCheck } from 'lucide-react'
 import { useClientAuth, useLang } from './portalClientContext'
 import PortalQuickCreateMenu from './PortalQuickCreateMenu'
 import CampanaDelPortal from './CampanaDelPortal'
@@ -43,6 +43,8 @@ export const PORTAL_NAV_GROUPS = [
     items: [
       { id: 'notifications', icon: Bell, labelKey: 'nav.notifications', fallback: 'Notificaciones' },
       { id: 'surveys', icon: Sparkles, labelKey: 'nav_surveys', fallback: 'Encuestas' },
+      // Auditorías F5 (docs/AUDITORIAS.md §14): autoevaluaciones que la empresa asigna al cliente.
+      { id: 'autoevaluaciones', icon: ClipboardCheck, labelKey: 'nav_autoevaluaciones', fallback: 'Autoevaluaciones' },
       { id: 'profile', icon: Settings, labelKey: 'profile_title', fallback: 'Mi perfil' },
     ],
   },

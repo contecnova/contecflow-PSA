@@ -52,7 +52,8 @@ def simular(db: Session, usuario, *, politica_id: Optional[str] = None, document
     doc = documento if documento is not None else detalle(db, politica_id)
     errores = validar(db, usuario, doc)
     if errores:
-        raise ErrorDeDominio(422, {"message": "La política tiene errores", "errors": errores})
+        from app.services.textos_de_salida import texto
+        raise ErrorDeDominio(422, {"message": texto("pol.validar.con_errores"), "errors": errores})
     dominio = catalogo.dominio(doc["dominio"])
     org = _org(usuario)
     tope = int(s.get_runtime_int(db, "POLICY_SIMULATION_MAX_ENTITIES", org) or 1000)

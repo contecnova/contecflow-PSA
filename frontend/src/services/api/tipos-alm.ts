@@ -14,16 +14,22 @@ export interface ConfirmacionOk { ok: boolean; message?: string }
 /** get_linked_clients_for_license / _for_contract. */
 export interface AlmClienteVinculado { id: string; name: string }
 
-/** VendorSerializer. No envia `tax_id` ni `support_url`. */
+/** D-19 (01-12-2026, migración 255): el proveedor de ALM es la ficha única de tercero con el rol
+ *  `fabricante`: la MISMA forma que `/subcontractors` (`serialize_subcontractor`) más `contracts_count`. */
 export interface AlmProveedor {
   id: string
+  code: string
   name: string
-  category: string
+  roles: string[]
+  category: string | null
   website: string | null
   support_email: string | null
   support_phone: string | null
+  support_url: string | null
   account_manager: string | null
   account_number: string | null
+  vat_number: string | null
+  address: string | null
   country: string | null
   is_active: boolean
   notes: string | null
@@ -295,7 +301,13 @@ export interface Subcontratista {
   engagement_modes?: ClasificacionDeProveedor['engagement_modes']
   lifecycle_status?: ClasificacionDeProveedor['lifecycle_status']
   freelancer_worker_id?: string | null
-  alm_vendor_id?: string | null
+  roles?: ClasificacionDeProveedor['roles']
+  category?: ClasificacionDeProveedor['category']
+  support_email?: string | null
+  support_phone?: string | null
+  support_url?: string | null
+  account_manager?: string | null
+  account_number?: string | null
   internal_owner_id?: string | null
   legal_name?: string | null
   website?: string | null

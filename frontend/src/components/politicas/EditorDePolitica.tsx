@@ -225,7 +225,7 @@ function ListaDePersonas({ etiqueta, anadir, valores, onChange }: {
   const { t } = useTextos()
   const opciones = useOpciones().data
   const directorio = useQuery({ queryKey: ['users', 'directory'], queryFn: () => usersApi.directory().then(r => r.data) })
-  const nombre = (id: string) => (directorio.data ?? []).find(u => u.id === id)?.full_name ?? `${id.slice(0, 8)}…`
+  const nombre = (id: string) => (directorio.data ?? []).find(u => u.id === id)?.full_name ?? t('legible.persona_no_disponible')
   return (
     <div className="pol-mt">
       <span className="pol-etiqueta">{etiqueta}</span>

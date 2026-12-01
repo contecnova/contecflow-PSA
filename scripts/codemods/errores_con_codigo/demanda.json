@@ -121,9 +121,9 @@
    "zh": "此步骤在审批收件箱中决定"
   },
   "dem_paso_no_encontrado": {
-   "es": "Paso no encontrado en la fase actual: {paso}",
-   "en": "Step not found in the current phase: {paso}",
-   "zh": "当前阶段未找到步骤：{paso}"
+   "es": "Ese paso no está en la fase actual de la solicitud",
+   "en": "That step is not in the request's current phase",
+   "zh": "该步骤不在申请的当前阶段中"
   },
   "dem_paso_ya_decidido": {
    "es": "El paso «{paso}» ya está decidido o aún no le toca",

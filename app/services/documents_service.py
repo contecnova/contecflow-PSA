@@ -5,7 +5,9 @@ from app.core.codigos_de_error import error
 def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
                     carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None):
     # Gestor documental F1 (30-11-2026): lo de la papelera no se lista aquí (`/documents/papelera`).
-    q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None))
+    # D-27 (docs/DOCUMENTOS.md §28): ni lo que es propiedad de un módulo (lo lista su módulo).
+    q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None),
+                                  Document.modulo.is_(None))
     if carpeta_id:
         q = q.filter(Document.carpeta_id == carpeta_id)
     if tipo_id:
@@ -36,8 +38,8 @@ def query_documents(db: Session, current_user, category=None, tags=None, search=
         # Auditoria 2026-11: se aceptaba y se ignoraba. Coma = cualquiera de las etiquetas.
         nombres = [t.strip() for t in str(tags).split(",") if t.strip()]
         if nombres:
-            from app.models.documents import DocumentTag
-            q = q.filter(Document.tags.any(DocumentTag.tag_name.in_(nombres)))
+            from app.services.etiquetas import con_alguna_libre   # D-26: etiquetas comunes libres
+            q = q.filter(Document.id.in_(con_alguna_libre("documento", nombres)))
     if search:
         from app.services.service_desk.ticket_query_service import escapar_like
         patron = f"%{escapar_like(search)}%"
@@ -114,7 +116,7 @@ def serialize_doc_list_item(doc, m=None):
         "is_archived": doc.is_archived,
         "created_by_name": doc.creator.full_name if doc.creator else "Unknown",
         "created_at": str(doc.created_at)[:16] if doc.created_at else None,
-        "tags": [t.tag_name for t in doc.tags],
+        "tags": doc.nombres_de_etiquetas,
         "version_count": len(doc.versions),
         "checkout": _reserva_vigente(doc),
         # Gestor documental F1: carpeta, tipo, clasificación, metadatos y versión vigente.
@@ -148,10 +150,9 @@ from app.core.security import decode_token
 from app.models.documents import Document
 from app.models.documents import DocumentAccessLevel
 from app.models.documents import DocumentPermission
-from app.models.documents import DocumentAccessLog
 from app.models.documents import DocumentVersion
 from app.models.documents import ApprovalStatus
-from app.models.documents import DocumentTag, DocumentCategory
+from app.models.documents import DocumentCategory
 from app.models.user import UserRole
 from app.models.user import User
 from app.schemas.documents import DocumentOut, DocumentVersionOut, DocumentPermissionOut
@@ -228,7 +229,8 @@ def get_document_or_404(db, doc_id: str, current_user=None, *, incluir_papelera:
     User.organization_id). Returns 404 (not 403) for cross-tenant access
     attempts to avoid leaking existence.
     """
-    q = _de_la_empresa(db, db.query(Document).filter(Document.id == doc_id), current_user)
+    # D-27 (docs/DOCUMENTOS.md §28): un documento propiedad de un módulo no existe para el gestor.
+    q = _de_la_empresa(db, db.query(Document).filter(Document.id == doc_id, Document.modulo.is_(None)), current_user)
     if not incluir_papelera:
         # Gestor documental F1: lo que está en la papelera solo se ve desde la papelera.
         q = q.filter(Document.eliminado_en.is_(None))
@@ -393,7 +395,7 @@ def serialize_document(db, doc, user, generate_s3_urls: bool = True):
             granted_by_name=p.grantor.full_name if p.grantor else None,
             granted_at=p.granted_at, expires_at=p.expires_at,
         ) for p in visible_perms],
-        tags=[t.tag_name for t in doc.tags],
+        tags=doc.nombres_de_etiquetas,
         approval_request=_serialize_approval_request(db, doc),
         checkout=_reserva_para(doc, user),
     )
@@ -895,9 +897,23 @@ def create_document(db, payload, current_user):
     return serialize_document(db, doc, current_user)
 
 
-def log_document_view(db, doc_id: str, user_id: str, ip_address):
-    db.add(DocumentAccessLog(document_id=doc_id, user_id=user_id, action="view", ip_address=ip_address))
+# D-15 (30-11-2026, migración 242): cada vista o descarga de un documento es una entrada de la
+# auditoría común encadenada (`audit_logs`, resource `documents`, acción VIEW | DOWNLOAD,
+# resource_id = documento) y no de `document_access_logs` (retirada). Antes la descarga del gestor
+# escribía las dos cosas (fila de acceso + `DOWNLOAD` en la auditoría): ahora es una sola entrada.
+ACCIONES_DE_ACCESO = ("VIEW", "DOWNLOAD")
+
+
+def _registrar_acceso(db, accion: str, doc_id: str, user_id: str, ip_address, nombre=None, metadatos=None):
+    from app.services.audit import MARCA_DE_ACCESO, audit_log
+    usuario = db.get(User, user_id) if user_id else None
+    audit_log(db, usuario, accion, "documents", doc_id, nombre, metadata={**(metadatos or {}), MARCA_DE_ACCESO: True},
+              ip_address=ip_address, user_id=user_id)
     db.commit()
+
+
+def log_document_view(db, doc_id: str, user_id: str, ip_address, *, nombre=None, metadatos=None):
+    _registrar_acceso(db, "VIEW", doc_id, user_id, ip_address, nombre, metadatos)
 
 
 def update_document(db, doc, payload, current_user):
@@ -1184,8 +1200,10 @@ def create_and_upload_document(db, current_user, file, content: bytes, title: st
         _borrar_fichero(s3_key)
         raise
     if tags:
+        from app.services import etiquetas   # D-26: etiquetas comunes libres
         for tag in [t.strip() for t in tags.split(",") if t.strip()]:
-            db.add(DocumentTag(document_id=doc.id, tag_name=tag))
+            etiquetas.poner_libre(db, "documento", doc.id, tag[:100], organization_id=doc.organization_id,
+                                  usuario_id=current_user.id)
     try:
         db.commit()
     except Exception:
@@ -1218,9 +1236,8 @@ def get_version_by_file_key(db, file_key: str):
     return db.query(DocumentVersion).filter(DocumentVersion.file_key == file_key).first()
 
 
-def log_document_download(db, doc_id: str, user_id: str, ip_address):
-    db.add(DocumentAccessLog(document_id=doc_id, user_id=user_id, action="download", ip_address=ip_address))
-    db.commit()
+def log_document_download(db, doc_id: str, user_id: str, ip_address, *, nombre=None, metadatos=None):
+    _registrar_acceso(db, "DOWNLOAD", doc_id, user_id, ip_address, nombre, metadatos)
 
 
 def docs_by_ticket(db, ticket_id: str):
@@ -1231,19 +1248,23 @@ def docs_by_ticket(db, ticket_id: str):
     ).order_by(Document.created_at.desc()).all()
 
 
-def add_tag(db, doc_id: str, tag_name: str):
-    db.add(DocumentTag(document_id=doc_id, tag_name=tag_name))
+# D-26 (01-12-2026, migración 244): las etiquetas de un documento son enlaces de etiquetas comunes
+# libres (`app/services/etiquetas.py`); antes, filas de `document_tags`.
+
+def add_tag(db, doc_id: str, tag_name: str, usuario_id=None):
+    from app.services import etiquetas
+    doc = db.get(Document, doc_id)
+    etiquetas.poner_libre(db, "documento", doc_id, tag_name[:100],
+                          organization_id=getattr(doc, "organization_id", None), usuario_id=usuario_id)
     db.commit()
 
 
 def remove_tag(db, doc_id: str, tag_name: str):
-    tag = db.query(DocumentTag).filter(
-        DocumentTag.document_id == doc_id,
-        DocumentTag.tag_name == tag_name,
-    ).first()
-    if not tag:
+    from app.services import etiquetas
+    doc = db.get(Document, doc_id)
+    if not etiquetas.quitar_libre(db, "documento", doc_id, tag_name,
+                                  organization_id=getattr(doc, "organization_id", None)):
         raise error(404, "no_encontrado", detail="Tag not found", que="etiqueta")
-    db.delete(tag)
     db.commit()
 
 
