@@ -39,7 +39,7 @@ RGPD y retención: el tercero es una empresa (el contacto de soporte o de cuenta
 lo cubren la supresión y la exportación de la ficha del proveedor, como antes los de ALM). La copia en
 `audit_logs` es evidencia de la fusión (fuera de la retención; solo se borra en la purga de la empresa).
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 255_terceros_maestro_unico
@@ -306,8 +306,10 @@ def _poner_fk(bind, tabla: str, columna: str, destino: str, *, nuevo_nombre: str
         if f"ix_{tabla}_{columna}" in _indices(bind, tabla):
             op.drop_index(f"ix_{tabla}_{columna}", table_name=tabla)
     if (nuevo_nombre and nuevo_nombre != columna) or nullable is not None:
+        # 01-12-2026: solo se renombra si cambia el nombre (PostgreSQL no admite RENAME x TO x).
         with op.batch_alter_table(tabla) as lote:
-            lote.alter_column(columna, new_column_name=col, existing_type=sa.String(36),
+            lote.alter_column(columna, existing_type=sa.String(36),
+                              **({"new_column_name": col} if col != columna else {}),
                               **({"nullable": nullable} if nullable is not None else {}))
     with op.batch_alter_table(tabla, naming_convention=_CONVENCION) as lote:
         lote.create_foreign_key(f"fk_{tabla}_{col}_{destino}", destino, [col], ["id"], ondelete=ondelete)

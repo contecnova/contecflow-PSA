@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Languages, ListChecks, Save } from 'lucide-react'
-import { Button, Spinner } from '../../components/ui'
+import { Button, EmptyState, Spinner } from '../../components/ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -81,7 +81,7 @@ export function QuestionsEditor({ cycleId, cycleStatus, puedeEditar = true }: {
         )}
       </div>
       {preguntas.length === 0 && !editable ? (
-        <div className="ds-muted u-sm">{traducir('performancereviews.sin_preguntas')}</div>
+        <EmptyState compacto title={traducir('performancereviews.sin_preguntas')} />
       ) : (
         <EditorDeLista etiqueta={traducir('performancereviews.plantilla_de_preguntas')} preguntas={preguntas}
           tipos={TIPOS_DEL_CICLO} idioma={idioma} onIdioma={setIdioma} disabled={!editable}

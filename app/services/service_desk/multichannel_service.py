@@ -27,6 +27,7 @@ from app.services.service_desk.sms_service import (
     send_sms,
 )
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 

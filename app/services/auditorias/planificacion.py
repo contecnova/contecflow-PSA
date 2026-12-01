@@ -731,13 +731,8 @@ def ver_configuracion(db: Session, usuario) -> dict:
 
 
 def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
-    from app.models.auditorias import AudConfiguracion
-    from app.services.auditorias.datos import DEFECTOS
-    org = org_de(usuario)
-    c = db.query(AudConfiguracion).filter(AudConfiguracion.organization_id == org).first()
-    if c is None:
-        c = AudConfiguracion(organization_id=org, **DEFECTOS)
-        db.add(c)
+    from app.services.auditorias.datos import config_para_guardar
+    c = config_para_guardar(db, org_de(usuario))
     antes = {"planificador_activo": bool(c.planificador_activo), "escalado_activo": bool(c.escalado_activo)}
     for k in ("planificador_activo", "escalado_activo"):
         if k in datos and datos[k] is not None:

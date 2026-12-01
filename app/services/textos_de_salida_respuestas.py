@@ -1033,5 +1033,8 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "dependencia.partes": {"es": "{n} partes de horas", "en": "{n} timesheets", "zh": "{n} 份工时表"},
     "dependencia.centros_coste": {"es": "{n} centros de coste asignados", "en": "{n} assigned cost centres", "zh": "{n} 个已分配成本中心"},
     "dependencia.activos": {"es": "{n} activos asignados", "en": "{n} assigned assets", "zh": "{n} 个已分配资产"},
+    # ── Descripción de la fila de ajustes a la que cuelgan los secretos de un conector de BI ──
+    "ajuste.bi_etl.descripcion": {"es": "Conectores ETL de BI — configuración (secretos en el almacén común)", "en": "BI ETL connectors — configuration (secrets in the common store)", "zh": "BI ETL 连接器 — 配置（密钥存放在公共存储中）"},
+    "ajuste.bi_o365.descripcion": {"es": "Conector de BI de Office 365 — configuración", "en": "Office 365 BI connector — configuration", "zh": "Office 365 BI 连接器 — 配置"},
     "okr.sincronizado": {"es": "Sincronizado con las tareas del proyecto ({pct}% completado)", "en": "Synchronised with the project tasks ({pct}% complete)", "zh": "已与项目任务同步（完成 {pct}%）"},
 }

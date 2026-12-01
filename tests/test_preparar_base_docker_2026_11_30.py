@@ -64,4 +64,5 @@ def test_cambio_de_glibc_con_version_guardada_reindexa_y_refresca(monkeypatch):
 def test_el_arranque_prepara_la_base_antes_de_levantar_todo():
     import inspect
     fuente = inspect.getsource(d.arrancar)
-    assert fuente.index("preparar_base(env)") < fuente.index('"up", "-d", "--build"')
+    # 01-12-2026: primero se construyen las imágenes (`build migrate web`) y luego `up -d`.
+    assert fuente.index("preparar_base(env)") < fuente.index('"build", "migrate", "web"') < fuente.index('"up", "-d")')

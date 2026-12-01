@@ -202,7 +202,7 @@
 h3.chat-section-btn { margin: 0; }
 .chat-avatar--24 { width: 24px; height: 24px; font-size: var(--text-xs); }
 
-/* D-36: el diálogo es el Modal del kit; aquí solo el espaciado. */
+/* D-36: el diálogo es el Modal del kit; aquí solo el espaciado. */
 .chat-addm {
   display: flex;
   flex-direction: column;

@@ -24,7 +24,10 @@ DEFECTOS = {"proyecto_acciones_id": None, "dias_verificacion_eficacia": 30, "ubi
             "fotos_max": 10, "foto_max_kb": 2048, "firma_exigida": False, "independencia_por_defecto": True,
             "disenador_no_publica": False, "ia_activada": False, "borrar_local_al_salir": True,
             "planificador_activo": True, "escalado_activo": True,
-            "dias_copia_local": 7, "dias_descarga": 7}
+            "dias_copia_local": 7, "dias_descarga": 7,
+            # F5 (docs/AUDITORIAS.md §14): faltaban aquí; sin fila de configuración, conceder un acceso o leer la
+            # configuración de externos daba 500 (KeyError). Los mismos valores que el modelo y la migración 236.
+            "externos_codigo": False, "externos_max_dias": 30, "externos_intentos_max": 5}
 
 #: Prefijos de código por modelo (únicos por empresa en los DOS orígenes).
 PREFIJOS = {"AudAuditoria": "AUD", "AudHallazgo": "HAL", "AudPrograma": "PRA", "AudPlan": "PLA"}
@@ -36,11 +39,24 @@ def config(db: Session, org: str) -> AudConfiguracion:
     return c if c is not None else AudConfiguracion(organization_id=org, **DEFECTOS)
 
 
+def config_para_guardar(db: Session, org: str) -> AudConfiguracion:
+    """La configuración de la empresa para modificarla: sin fila, la crea con los valores por defecto.
+
+    Única alta de la fila (antes repetida en cada `guardar_configuracion`: IA, externos, planificación y
+    sin conexión); quien llama cambia los campos, audita y hace el commit.
+    """
+    c = db.query(AudConfiguracion).filter(AudConfiguracion.organization_id == org).first()
+    if c is None:
+        c = AudConfiguracion(organization_id=org, **DEFECTOS)
+        db.add(c)
+    return c
+
+
 def siguiente_codigo(db: Session, modelo, org: str, prefijo: Optional[str] = None) -> str:
     """PREFIJO-0001 por empresa con la numeración COMÚN (`numbering.siguiente_codigo`, docs/NUMERACION.md).
 
     La secuencia (por empresa y entidad `auditorias_<prefijo>`) arranca en el mayor código ya usado por la
-    empresa en TODA la tabla y salta los ocupados (antes `count()+1`, que repetía códigos tras un borrado).
+    empresa en TODA la tabla y salta los ocupados (antes se contaban las filas y se sumaba uno, que repetía códigos tras un borrado).
     Se usa la clase base (`AudAuditoria`, `AudHallazgo`): la subclase de Certificaciones solo ve sus filas y
     daría códigos que chocan con el único (empresa, código), común a los dos orígenes.
     """

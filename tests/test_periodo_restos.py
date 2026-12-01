@@ -242,7 +242,7 @@ def test_excel_exportado_lleva_las_cifras_del_periodo(client, admin_token, db):
     assert resumen[next(k for k in resumen if k.startswith("Ingresos totales"))] == 1500.0
     assert resumen["Tickets gestionados"] == 2
     assert resumen["Cumplimiento SLA promedio"] == "50.0%"
-    meses = [fila[0].value for fila in libro["Datos Mensuales"].iter_rows(min_row=2) if fila[0].value not in (None, "TOTAL")]
+    meses = [fila[0].value for fila in libro["Datos mensuales"].iter_rows(min_row=2) if fila[0].value not in (None, "TOTAL")]
     assert meses == ["01/2026", "02/2026"]
 
 

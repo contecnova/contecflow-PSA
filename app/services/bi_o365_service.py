@@ -144,7 +144,8 @@ def _fetch_graph_report(token: str, report_name: str, period: str) -> List[Dict[
 
 def _fila_de_config(db: Session, org_id: Optional[str], *, crear: bool = False):
     from app.services.integration_credentials_service import fila_de_ajuste
-    return fila_de_ajuste(db, _CONFIG_KEY, org_id, crear=crear, descripcion="O365 BI connector configuration")
+    from app.services.textos_de_salida import texto
+    return fila_de_ajuste(db, _CONFIG_KEY, org_id, crear=crear, descripcion=texto("ajuste.bi_o365.descripcion"))
 
 
 def _secreto(db: Session, org_id: Optional[str]) -> Optional[str]:
@@ -200,14 +201,14 @@ def run_sync(
     """Pull O365 usage data and store to BI blobs. Returns sync summary."""
     cfg = _get_json(db, _CONFIG_KEY, org_id, default=_DEFAULT_CONFIG) or _DEFAULT_CONFIG
     if not cfg.get("enabled", True):
-        return {"ok": False, "error": "connector_disabled", "synced": []}
+        return {"ok": False, "error": texto("bi.o365.desactivado"), "code": "connector_disabled", "synced": []}
 
     tenant_id = cfg.get("tenant_id", "")
     client_id = cfg.get("client_id", "")
     period = cfg.get("sync_period", "D7")
 
     if not tenant_id or not client_id:
-        return {"ok": False, "error": "tenant_id / client_id not configured", "synced": []}
+        return {"ok": False, "error": texto("bi.o365.sin_tenant"), "synced": []}
 
     target_reports = reports or cfg.get("enabled_reports", _SUPPORTED_REPORTS)
     results = []
@@ -219,7 +220,7 @@ def run_sync(
         token = _get_graph_token(tenant_id, client_id, secret)
     except Exception as exc:
         logger.exception("O365 Graph auth failed for tenant=%s client=%s", tenant_id, client_id)
-        return {"ok": False, "error": f"Authentication failed: {exc}", "synced": []}
+        return {"ok": False, "error": texto("bi.o365.fallo_autenticacion", detalle=str(exc)[:300]), "synced": []}
 
     for report_name in target_reports:
         try:

@@ -254,8 +254,10 @@ def test_pregunta_ambigua_pide_aclaracion_sin_ejecutar(motor, guion, ajustes_f2)
     with con_empresa(motor, ORG_A):
         fila = motor.query(AnaliticaPregunta).filter(AnaliticaPregunta.id == r["pregunta_id"]).one()
         assert fila.estado == "aclarar" and fila.recibo_id is None and fila.sql is None
-    # La respuesta a la aclaración sigue la conversación y el modelo ve el turno anterior.
-    g = guion(PLAN_METRICA)
+    # La respuesta a la aclaración sigue la conversación y el modelo ve el turno anterior. El plan acota al
+    # periodo elegido («Este año»): sin fecha, la verificación `ventana_temporal` lo manda corregir (verificacion.py).
+    g = guion({**PLAN_METRICA, "metrica": {"metric": "horas_imputadas",
+                                           "time": {"start": "2026-01-01", "end": "2026-12-31"}}})
     r2 = _preguntar(motor, admin, "¿Cuántas horas?", conversacion_id=r["conversacion_id"], aclaraciones=["Este año"])
     assert r2["tipo"] == "respuesta" and r2["conversacion_id"] == r["conversacion_id"]
     assert "ACLARACIÓN PEDIDA" in g.llamadas[0]["mensaje"] and "(Este año)" in g.llamadas[0]["mensaje"]

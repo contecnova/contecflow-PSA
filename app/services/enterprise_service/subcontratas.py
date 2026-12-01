@@ -18,7 +18,7 @@ from app.models.user import User
 from app.services.audit import audit_log
 from sqlalchemy import func as _func
 from sqlalchemy.orm import joinedload
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from app.services.textos_de_salida import texto
 if TYPE_CHECKING:
     from app.models.enterprise import (
@@ -101,7 +101,7 @@ def _habilidades_del_usuario(w) -> list:
 
 # ── Business logic ─────────────────────────────────────────────────────────────
 
-def next_sub_code(db: Session) -> str:
+def next_sub_code(db: Session, org_id: Optional[str] = None) -> str:
     """`SUB-0001` siguiente de la empresa.
 
     D-05 (DUPLICADOS.md, 30-11-2026): por la numeracion comun
@@ -118,7 +118,7 @@ def next_sub_code(db: Session) -> str:
         return db.query(_Subcontractor.id).filter(_Subcontractor.code == codigo).first() is not None
 
     return siguiente_codigo(db, "subcontractor", prefijo="SUB-", relleno=4,
-                            maximo_existente=_maximo, existe=_existe)
+                            maximo_existente=_maximo, existe=_existe, org_id=org_id)
 
 
 def get_subcontractor(db: Session, sub_id: str):

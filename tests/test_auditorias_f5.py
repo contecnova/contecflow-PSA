@@ -45,7 +45,7 @@ def _auditor(db, *, conflictos=None, email="auditora@example.com"):
     return a
 
 
-def _auditoria(client, admin_token, pid, tipo="iso9001_interna", **extra):
+def _auditoria(client, admin_token, pid, tipo="calidad", **extra):
     r = client.post(BASE, headers=auth(admin_token), json={"tipo": tipo, "plantilla_id": pid, **extra})
     assert r.status_code == 201, r.text
     return r.json()["data"]["id"]
@@ -230,7 +230,7 @@ def test_capacidades(client, db, dev_token, sub_token):
 def _proveedor_con_contacto(db, user_id="sub-test-id"):
     from app.models.enterprise import Subcontractor, SubcontractorWorker
     org = _org(db)
-    sub = Subcontractor(organization_id=org, name="Proveedor F5", is_active=True)
+    sub = Subcontractor(organization_id=org, code="SUB-F5", name="Proveedor F5", is_active=True)
     db.add(sub)
     db.flush()
     db.add(SubcontractorWorker(organization_id=org, subcontractor_id=sub.id, user_id=user_id, name="Contacto",

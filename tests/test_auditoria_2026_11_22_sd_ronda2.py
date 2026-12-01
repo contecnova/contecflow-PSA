@@ -190,7 +190,9 @@ def test_slack_de_cambios_usa_el_webhook_de_la_empresa_y_nunca_el_global(db, mon
     db.commit()
     cm._notify_change_stakeholders(db, ch.id, "asunto", "<p>x</p>")
     assert enviados == []
-    db.add(AppSetting(organization_id=ORG, key="SLACK_WEBHOOK_URL", value="https://hooks.slack.com/empresa"))
+    # D-16 (migración 258): el webhook de la empresa es su credencial `slack.webhook_url`, ya no un ajuste.
+    from app.services.integration_credentials_service import set_credential
+    set_credential(db, "slack", "webhook_url", "https://hooks.slack.com/empresa", ORG)
     db.commit()
     cm._notify_change_stakeholders(db, ch.id, "asunto", "<p>x</p>")
     assert enviados == ["https://hooks.slack.com/empresa"]

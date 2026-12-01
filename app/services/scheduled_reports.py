@@ -38,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from app.models.billing_reports import ScheduledReport
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.scheduled_reports")
 

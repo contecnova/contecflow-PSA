@@ -196,13 +196,15 @@ def download_pptx(
 
 @router.get("/formats", summary="Listar formatos de exportación de paneles")
 def list_export_formats(current_user: User = Depends(requiere_capacidad("bi.gestionar"))):
+    # 12d (01-12-2026): nombre y descripción en el idioma de la petición (antes, castellano fijo).
+    from app.services.textos_de_salida import texto
     return APIResponse.ok(data={
         "formats": [
-            {"id": "excel", "name": "Excel con gráficos", "extension": "xlsx",
-             "description": "Resumen de KPIs, datos mensuales con totales por fórmula y gráficos",
+            {"id": "excel", "name": texto("bi_export.formato.excel"), "extension": "xlsx",
+             "description": texto("bi_export.formato.excel_desc"),
              "endpoint": "/bi/export/excel"},
-            {"id": "pptx", "name": "PowerPoint", "extension": "pptx",
-             "description": "Portada, KPIs y una diapositiva con gráfico por serie",
+            {"id": "pptx", "name": texto("bi_export.formato.pptx"), "extension": "pptx",
+             "description": texto("bi_export.formato.pptx_desc"),
              "endpoint": "/bi/export/pptx"},
         ]
     })

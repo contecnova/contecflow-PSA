@@ -52,8 +52,7 @@
 /* Avisos */
 .reu-aviso {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   font-size: var(--text-sm);

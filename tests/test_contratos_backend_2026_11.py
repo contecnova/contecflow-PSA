@@ -66,12 +66,23 @@ def test_serialize_step_lleva_departamento():
     assert serialize_step(paso)["approver_department"] == "Finanzas"
 
 
-# 5 ─ VendorSerializer lleva tax_id.
-def test_vendor_serializer_lleva_tax_id():
-    from app.core.serializers import VendorSerializer
+# 5 ─ D-19 (01-12-2026): el proveedor de ALM es la ficha única de tercero: su NIF sale como
+# `vat_number` (misma forma que /subcontractors) y `VendorSerializer` ya no existe.
+def test_proveedor_de_alm_lleva_el_nif_de_la_ficha_unica():
+    from app.services.alm_service import serialize_vendor
 
-    v = SimpleNamespace(id="v", name="N", tax_id="B12345678", contracts=[])
-    assert VendorSerializer(v).to_dict()["tax_id"] == "B12345678"
+    v = SimpleNamespace(id="v", code="SUB-0001", name="N", company=None, email=None, phone=None, country="ES",
+                        vat_number="B12345678", currency="EUR", is_active=True, notes=None, rates=[],
+                        assignments=[], workers=[], kind="company", engagement_modes=None,
+                        lifecycle_status="active", freelancer_worker_id=None, internal_owner_id=None,
+                        legal_name=None, website=None, address=None, training_enabled=False, data_access=False,
+                        data_categories=None, systems_access=None, risk_level=None, risk_score=None,
+                        next_review_date=None, suspended_at=None, offboarded_at=None, offboarding_reason=None,
+                        roles=["fabricante"], category="software", support_email=None, support_phone=None,
+                        support_url=None, account_manager=None, account_number=None)
+    d = serialize_vendor(v, {"v": 2})
+    assert d["vat_number"] == "B12345678"
+    assert d["roles"] == ["fabricante"] and d["contracts_count"] == 2
 
 
 # 6 ─ el estado del proyecto llega como valor ("active"), no "ProjectStatus.active".

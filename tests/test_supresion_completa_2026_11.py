@@ -44,4 +44,5 @@ def test_EL_HALLAZGO_la_supresion_llega_a_las_copias_y_las_credenciales(db, monk
     assert db.query(MFABackupCode).filter(MFABackupCode.user_id == "u-sup").count() == 0
     assert (u.mfa_secret, u.mfa_enabled) == (None, False)
     assert ("cargar_empresa", {"org_id": "1", "completa": True, "_organizacion": "1"}) in enviado
-    assert {"table": "duckdb", "action": "dim_user: borrada"} in r["operations"]
+    # F4 del motor analítico: ya no hay `dim_user` compartida que borrar; se pide la recarga completa.
+    assert {"table": "duckdb", "action": "carga completa pedida"} in r["operations"]

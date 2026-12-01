@@ -607,7 +607,7 @@ _COMANDOS = {
 }
 
 
-async def _ejecutar_comando_del_bot(texto: str, usuario, db, *, canal: str) -> dict:
+async def _ejecutar_comando_del_bot(mensaje: str, usuario, db, *, canal: str) -> dict:
     """Parte el texto en verbo y resto, y despacha.
 
     Devuelve siempre el formato de respuesta de Slack —`{"text": ...}`, con
@@ -622,7 +622,7 @@ async def _ejecutar_comando_del_bot(texto: str, usuario, db, *, canal: str) -> d
     fallida» sin más, y el error se pierde. Se registra con `exc_info` y se
     devuelve; `canal` está para que el log diga de qué plataforma venía.
     """
-    partes = texto.split(None, 1)
+    partes = mensaje.split(None, 1)
     verbo = (partes[0] if partes else "").lower()
     resto = partes[1] if len(partes) > 1 else ""
 
@@ -658,10 +658,10 @@ def _texto_del_vinculo(motivo: str) -> str:
     return texto(f"bot.vinculo.{motivo}", producto=NOMBRE_DEL_PRODUCTO)
 
 
-async def _orden_de_identidad_de_teams(db, texto: str, tenant_id, aad: str, nombre) -> Optional[str]:
+async def _orden_de_identidad_de_teams(db, mensaje: str, tenant_id, aad: str, nombre) -> Optional[str]:
     """La respuesta a `vincular <código>` o `verificar <código>`; None si no es una de ellas."""
     from app.core.async_db import run_db
-    partes = (texto or "").split()
+    partes = (mensaje or "").split()
     if len(partes) != 2 or partes[0].lower() not in ("vincular", "link", "verificar", "verify"):
         return None
     if partes[0].lower() in ("vincular", "link"):
@@ -673,9 +673,9 @@ async def _orden_de_identidad_de_teams(db, texto: str, tenant_id, aad: str, nomb
     return texto("bot.verificado_tenant") if org else texto("bot.codigo_no_valido_tenant")
 
 
-async def _orden_de_verificacion_de_slack(db, texto: str, team_id) -> Optional[dict]:
+async def _orden_de_verificacion_de_slack(db, mensaje: str, team_id) -> Optional[dict]:
     """`/contecflow verificar <código>`: prueba que el workspace (firmado por Slack) es de la empresa."""
-    partes = (texto or "").split()
+    partes = (mensaje or "").split()
     if len(partes) != 2 or partes[0].lower() not in ("verificar", "verify"):
         return None
     from app.core.async_db import run_db

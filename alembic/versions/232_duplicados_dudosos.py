@@ -18,7 +18,7 @@ borra el origen; si algo no cuadra, no se borra nada de ese origen (patrón de 2
   (comentario, versión, comentario resuelto) no se veían en ninguna pantalla y no caben en la bandeja
   (que es de una persona): se quedan donde están y la tabla **solo se borra si queda vacía**.
 
-Nada de `app.services` (migración autónoma); el cifrado usa `app.core.encryption`, como 170, 174
+Nada de los servicios de la aplicación (migración autónoma); el cifrado usa `app.core.encryption`, como 170, 174
 y 200. Las tablas y columnas se leen con `inspect`: una base creada subiendo una a una desde cero
 no tiene por qué tener todas las de los modelos. Compatible con SQLite y PostgreSQL. Idempotente.
 Destructiva (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md B.2).
@@ -87,7 +87,7 @@ def _ahora():
     return datetime.now(timezone.utc)
 
 
-# ── Cifrado (como 170/174/200: `app.core.encryption`, nunca `app.services`) ──
+# ── Cifrado (como 170/174/200: `app.core.encryption`, nunca los servicios de la aplicación) ──
 
 def _cifrar(valor: str) -> str:
     from app.core.encryption import encrypt_value

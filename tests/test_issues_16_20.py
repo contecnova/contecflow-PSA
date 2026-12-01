@@ -421,11 +421,13 @@ class TestCMDBImpactGraph:
     """Issue #20: CMDB impact analysis supports navigable graph with depth and limit."""
 
     def _make_superadmin(self, db):
-        """Temporarily flag admin as superadmin so CMDB scoping passes in tests."""
-        from app.models.user import User
-        admin = db.query(User).filter(User.id == "admin-test-id").first()
-        admin.is_superadmin = True
-        db.commit()
+        """Ya no hace falta (ni vale): los CIs nacen en la empresa de la sesión, la del admin.
+
+        Desde la revisión multitenant (29-11-2026, `app/services/acceso_de_superadmin.py`) un
+        superadmin sin empresa elegida en su sesión recibe 409 `empresa_requerida`; marcar al admin
+        como superadmin ya no «salta» el ámbito, lo rompe. Se deja el nombre para no tocar cada test.
+        """
+        return None
 
     def _create_ci(self, db, name="Server", ci_type="server"):
         from app.models.service_desk import ConfigurationItem, CIType, CIStatus

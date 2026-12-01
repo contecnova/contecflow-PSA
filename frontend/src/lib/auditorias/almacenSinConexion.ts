@@ -249,7 +249,8 @@ export async function listarDescargas(): Promise<DescargaLocal[]> {
     const tr = await leerTrabajo(fila.id)
     const suyas = cola.filter(o => o.auditoria_id === fila.id)
     salida.push({
-      id: fila.id, codigo: p?.auditoria.codigo ?? '—',  // nunca el id a la vista (30-11-2026) titulo: p?.auditoria.titulo ?? null,
+      id: fila.id, codigo: p?.auditoria.codigo ?? '—',  // nunca el id a la vista (30-11-2026)
+      titulo: p?.auditoria.titulo ?? null,
       estado: tr?.estado ?? p?.auditoria.estado ?? '', caduca_en: fila.caduca_en, descargado_en: fila.descargado_en,
       pendientes: suyas.filter(o => o.situacion === 'pendiente').length,
       conflictos: suyas.filter(o => o.situacion === 'conflicto').length,

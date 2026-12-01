@@ -1,6 +1,7 @@
 /**
  * Proveedores críticos de la cadena de suministro (NIS2 art. 21.2.d, §3.8): evaluación por
- * programa enlazada con la ficha de Proveedores (contratos, documentos y riesgo siguen allí).
+ * programa sobre la ficha única de tercero de Proveedores (D-19, 01-12-2026: el tercero es
+ * obligatorio; se elige o, escribiendo el nombre, se usa el que ya hay o se da de alta).
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,7 +13,7 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { ProveedorCritico } from '../../services/api/certificaciones'
-import { Estado } from './comun'
+import { Estado, useTerceros } from './comun'
 import type { PropsDePestana } from './comun'
 
 export default function ProveedoresCert({ programaId }: PropsDePestana) {
@@ -45,6 +46,7 @@ function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: Prov
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
+  const terceros = useTerceros()
   const [f, setF] = useState({ nombre: p?.nombre ?? '', subcontractor_id: p?.subcontractor_id ?? '', criticidad: p?.criticidad ?? 'alta',
     resultado: p?.resultado ?? 'pendiente', servicios: p?.servicios ?? '', riesgo: p?.riesgo ?? '',
     proxima_evaluacion: p?.proxima_evaluacion ?? '', notas: p?.notas ?? '' })
@@ -59,8 +61,9 @@ function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: Prov
       <div className="u-stack-12">
         <div className="cert-rejilla">
           <Input label={t('cert.nombre')} value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
-          <Input label={t('cert.ficha_de_proveedor')} value={f.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
-            onChange={e => setF({ ...f, subcontractor_id: e.target.value })} />
+          <SelectRico label={t('cert.ficha_de_proveedor')} valor={f.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
+            placeholder={t('cert.tercero_por_nombre')} onChange={v => setF({ ...f, subcontractor_id: v })}
+            opciones={terceros} />
           <SelectRico label={t('cert.criticidad')} valor={f.criticidad} onChange={v => setF({ ...f, criticidad: v })}
             opciones={['alta', 'media', 'baja'].map(x => ({ valor: x, etiqueta: t(`cert.criticidad_${x}`) }))} />
           <SelectRico label={t('cert.resultado')} valor={f.resultado} onChange={v => setF({ ...f, resultado: v })}

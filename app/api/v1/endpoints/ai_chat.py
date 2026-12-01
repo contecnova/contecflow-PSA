@@ -495,7 +495,7 @@ def _emitir_modo_degradado(_db, instruccion: str, system: str, usuario):
         "message": texto("ia.agente.degradado"),
     })
     try:
-        texto = call_ai(
+        respuesta = call_ai(
             _db,
             messages=[{"role": "user", "content": instruccion}],
             system=system + (
@@ -508,15 +508,15 @@ def _emitir_modo_degradado(_db, instruccion: str, system: str, usuario):
         )
     except Exception:
         _logger.exception("Error ejecutando call_ai para instrucción de agente NexusAgent")
-        texto = (
+        respuesta = (
             texto("ia.agente.sin_proveedor", instruccion=instruccion)
         )
     # Auditoría #C6: aquí el texto ya está generado entero, así que se manda de
     # una vez. La versión anterior lo troceaba palabra a palabra con un
     # `sleep(0.015)` por token para aparentar streaming, y eso sólo gastaba
     # trabajadores del threadpool.
-    yield _evento_sse({"type": "token", "text": texto})
-    yield _evento_sse({"type": "done", "result": texto, "steps": []})
+    yield _evento_sse({"type": "token", "text": respuesta})
+    yield _evento_sse({"type": "done", "result": respuesta, "steps": []})
 
 
 def _resolver_una_herramienta(llamada, auto_approve: bool, _db, usuario):

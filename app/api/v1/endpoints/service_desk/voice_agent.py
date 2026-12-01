@@ -243,8 +243,8 @@ async def twilio_ivr_webhook(
       1. Configure the Twilio phone number's voice webhook URL to point here.
       2. Declare the number in the organization's `TWILIO_PHONE_NUMBERS`
          runtime setting (or its `twilio.from_number` credential).
-      3. Give the organization its own auth token (credential `twilio.auth_token`
-         or setting `TWILIO_AUTH_TOKEN`); without one the global env token is used.
+      3. Give the organization its own auth token (credential `twilio.auth_token`;
+         since migration 258 never a setting); without one the global env token is used.
     """
     from html import escape
 

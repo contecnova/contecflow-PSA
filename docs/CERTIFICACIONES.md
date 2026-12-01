@@ -42,7 +42,7 @@ Todas con `organization_id` NOT NULL y sus únicos con la empresa delante (`test
 | `cert_control_tareas` | Tareas que implantan el control | `(org, fila, tarea)` |
 | `cert_pruebas` | Pruebas SOX/J-SOX: diseño o eficacia operativa, periodo, población, muestra, método, resultado, excepciones, quién probó | — |
 | `cert_evidencias` | Evidencia de un control (de un programa, de una fila o de la biblioteca): documento, tarea, `compliance_evidence_id` (GRC), URI, SHA-256, contenido del sistema, validez y caducidad | — |
-| `cert_entidades` | Empresas colaboradoras (certificadoras, proveedores ENX, consultoras, auditores SOX, laboratorios 62443, autoridades), enlazables a Proveedores (`subcontractor_id`) | `(org, nombre)` |
+| `cert_entidades` | Empresas colaboradoras (certificadoras, proveedores ENX, consultoras, auditores SOX, laboratorios 62443, autoridades). Desde la migración 255 (D-19) cada una ES un tercero de Proveedores (`subcontractor_id` obligatorio, rol `certificacion`): nombre, correo y web son los de la ficha; aquí quedan tipo, acreditaciones, notas y activo | `(tercero, tipo)` (lo valida el servicio) |
 | `cert_auditores` | Personas externas: cualificación, independencia, conflictos, NDA, periodo de actuación, supresión RGPD | — |
 | `aud_accesos` (antes `cert_accesos`; clase `CertAcceso`, `origen = 'certificacion'`) | Acceso temporal de solo lectura: auditor, programa, **huella** del token, desde/hasta, revocación, usos | `(org, token_hash)` |
 | ~~`aud_accesos_registro`~~ (antes `cert_accesos_registro`) | Retirada en la 243 (D-15): cada consulta del auditor es una entrada de la auditoría común (`AUDITOR_READ`; recurso, detalle, IP, momento) | — |
@@ -52,7 +52,7 @@ Todas con `organization_id` NOT NULL y sus únicos con la empresa delante (`test
 | `cert_certificados` | Número, marco, entidad, alcance, nivel, emisión, validez, estado, ENX (TISAX), próxima auditoría del ciclo, avisos | `(org, numero)` |
 | `cert_incidentes` | Incidente NIS2: ticket, conocido el, significativo, transfronterizo, impacto, autoridad, envíos, avisos del reloj | `(org, codigo)` NIS2-0001 |
 | `cert_comunicaciones` | Registro de lo enviado a la autoridad | — |
-| `cert_proveedores` | Evaluación de proveedores críticos (enlazada a `subcontractors`) | — |
+| `cert_proveedores` | Evaluación de proveedores críticos sobre el tercero de la ficha única (`subcontractor_id` obligatorio desde la 255; el nombre es el de la ficha) | — |
 | `cert_paquetes` | Paquetes del auditor generados: quién (o qué acceso), cuándo, SHA-256 | — |
 
 **Desde la migración 225 (30-11-2026, D2 de Auditorías):** las cinco tablas marcadas «antes `cert_*`» ya no existen con ese nombre: sus filas están en las `aud_*` de [AUDITORIAS.md](AUDITORIAS.md) §3, con los mismos ids y `origen = 'certificacion'`; las clases `Cert*` son subclases que solo ven esas filas, así que la API y la pantalla no cambian. Los códigos AUD-/HAL- se numeran sobre la tabla compartida (D-05, 30-11-2026). (D-44, [DUPLICADOS.md](propuestas/DUPLICADOS.md): antes esta tabla las describía como vigentes con el nombre viejo.)

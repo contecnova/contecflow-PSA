@@ -3,7 +3,7 @@
 24-11-2026 (cierre de F5, docs/MOTOR_ANALITICO.md §15.2): los KPI salen del catálogo único del
 motor, del informe de sistema `exec_kpi_summary` del generador único (`analitica/informes.py`),
 ejecutado con la identidad de sistema de la empresa (proceso `narrativa`): la misma cifra que BI,
-Nexus y las teselas, con métrica, versión y recibo por KPI. Antes, `query_engine.get_kpi_summary`.
+Nexus y las teselas, con métrica, versión y recibo por KPI. Antes salía del resumen de KPI del motor de consultas antiguo (`query_engine`).
 
 Flow:
   1. Pull KPI context from the catalogue (generador único, identidad de sistema)
@@ -30,6 +30,7 @@ import json
 import logging
 from typing import Optional
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 

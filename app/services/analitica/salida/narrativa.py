@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from typing import Any, Optional
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 _PLANTILLAS = {
     "es": {"vacio": "No hay datos para esta pregunta con los filtros aplicados. Prueba a ampliar el periodo o los filtros.",
@@ -45,7 +46,7 @@ _PLANTILLAS = {
 
 
 def plantilla(idioma: str, clave: str, **datos: Any) -> str:
-    textos = _PLANTILLAS.get(idioma) or _PLANTILLAS["es"]
+    textos = _PLANTILLAS.get(idioma) or _PLANTILLAS[IDIOMA_DE_RESPALDO]
     try:
         return textos[clave].format(**datos)
     except (KeyError, ValueError):

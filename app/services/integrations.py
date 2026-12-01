@@ -303,56 +303,79 @@ def get_jira_projects(config_dict: dict) -> dict:
 
 # ── Dispatcher de eventos ──────────────────────────────────────────────────────
 
+def _rotulado(prefijo: str):
+    """Valor de un campo que es un código (prioridad, estado, tipo): su rótulo del catálogo."""
+    def _valor(v, idioma):
+        from app.services.textos_de_salida import rotulo
+        return rotulo(prefijo, v, idioma) if v not in (None, "", "—") else "—"
+    return _valor
+
+
+#: event_type → (emoji, clave del título en el catálogo, campos). Cada campo es
+#: (clave del rótulo en `slack.campo.*`, clave del dato en la entidad, cómo se pinta el valor o None).
+#: 01-12-2026 (cierre del 12d): títulos y rótulos estaban en castellano fijo y los códigos (prioridad,
+#: estados, tipo) salían en crudo; ahora todo sale en el idioma de la empresa (`notify_event`).
 EVENT_TEMPLATES = {
-    # event_type → (emoji, title_template, fields_fn)
-    "ticket.created":       ("🎫", "Nuevo ticket: {title}", lambda e: [
-        ("Proyecto", e.get("project_name", "—")),
-        ("Prioridad", e.get("priority", "—")),
-        ("Solicitante", e.get("requester", "—")),
-    ]),
-    "ticket.resolved":      ("✅", "Ticket resuelto: {title}", lambda e: [
-        ("Tiempo de resolución", e.get("resolution_time", "—")),
-        ("Agente", e.get("agent", "—")),
-    ]),
-    "project.status_changed": ("📋", "Proyecto: {title}", lambda e: [
-        ("Estado anterior", e.get("old_status", "—")),
-        ("Estado nuevo",    e.get("new_status", "—")),
-        ("PM",              e.get("pm", "—")),
-    ]),
-    "milestone.approved":   ("◎",  "Milestone aprobado: {title}", lambda e: [
-        ("Proyecto",  e.get("project_name", "—")),
-        ("Importe",   e.get("billing_amount", "—")),
-    ]),
-    "invoice.generated":    ("🧾", "Factura generada: {title}", lambda e: [
-        ("Cliente", e.get("client_name", "—")),
-        ("Importe", e.get("total", "—")),
-    ]),
-    "risk.high":            ("⚠️",  "Riesgo alto detectado: {title}", lambda e: [
-        ("Proyecto",  e.get("project_name", "—")),
-        ("Impacto",   e.get("impact", "—")),
-    ]),
-    "task.overdue":         ("⏰", "Tarea vencida: {title}", lambda e: [
-        ("Proyecto",  e.get("project_name", "—")),
-        ("Asignado a", e.get("assignee", "—")),
-        ("Vencía",    e.get("due_date", "—")),
-    ]),
-    "cr.approved":          ("🔄", "Change Request aprobado: {title}", lambda e: [
-        ("Proyecto",  e.get("project_name", "—")),
-        ("Aprobado por", e.get("approver", "—")),
-    ]),
+    "ticket.created":       ("🎫", "slack.evento.ticket_creado", (
+        ("proyecto", "project_name", None),
+        ("prioridad", "priority", _rotulado("ticket.prioridad")),
+        ("solicitante", "requester", None),
+    )),
+    "ticket.resolved":      ("✅", "slack.evento.ticket_resuelto", (
+        ("tiempo_resolucion", "resolution_time", None),
+        ("agente", "agent", None),
+    )),
+    "project.status_changed": ("📋", "slack.evento.proyecto", (
+        ("estado_anterior", "old_status", _rotulado("metricas.proyecto")),
+        ("estado_nuevo", "new_status", _rotulado("metricas.proyecto")),
+        ("responsable", "pm", None),
+    )),
+    "milestone.approved":   ("◎",  "slack.evento.hito_aprobado", (
+        ("proyecto", "project_name", None),
+        ("importe", "billing_amount", None),
+    )),
+    "invoice.generated":    ("🧾", "slack.evento.factura_generada", (
+        ("cliente", "client_name", None),
+        ("importe", "total", None),
+    )),
+    "risk.high":            ("⚠️",  "slack.evento.riesgo_alto", (
+        ("proyecto", "project_name", None),
+        ("impacto", "impact", _rotulado("etiqueta.riesgo_impacto")),
+    )),
+    "task.overdue":         ("⏰", "slack.evento.tarea_vencida", (
+        ("proyecto", "project_name", None),
+        ("asignado_a", "assignee", None),
+        ("vencia", "due_date", None),
+    )),
+    "cr.approved":          ("🔄", "slack.evento.cambio_aprobado", (
+        ("proyecto", "project_name", None),
+        ("aprobado_por", "approver", None),
+    )),
     # Revision 2026-11: la tarjeta de aprobacion existia solo en la vista previa
     # y nadie la enviaba.
-    "approval.required":    ("🔔", "Aprobación pendiente: {title}", lambda e: [
-        ("Tipo",      e.get("entity_type", "—")),
-        ("Paso",      e.get("step", "—")),
-        ("Solicitante", e.get("requester", "—")),
-    ]),
+    "approval.required":    ("🔔", "slack.evento.aprobacion_pendiente", (
+        ("tipo", "entity_type", _rotulado("etiqueta.entidad")),
+        ("paso", "step", None),
+        ("solicitante", "requester", None),
+    )),
 }
 
 
 #: A55: plantilla de los eventos sin una propia: título + resumen.
-_PLANTILLA_GENERICA = ("🔔", "{title}", lambda e: [(k, e.get(k)) for k in ("summary", "resource")
-                                                   if e.get(k)])
+_PLANTILLA_GENERICA = ("🔔", "slack.evento.generico", (("resumen", "summary", None), ("recurso", "resource", None)))
+
+
+def campos_del_evento(campos, entidad: dict, idioma: Optional[str], *, sin_vacios: bool = False) -> list:
+    """[(rótulo, valor)] de una plantilla en `idioma`; los códigos, con su rótulo del catálogo."""
+    from app.services.textos_de_salida import texto
+    salida = []
+    for clave, dato, pintar in campos:
+        valor = entidad.get(dato)
+        if sin_vacios and not valor:
+            continue
+        valor = pintar(valor, idioma) if pintar else (valor if valor not in (None, "") else "—")
+        salida.append((texto(f"slack.campo.{clave}", idioma), valor))
+    return salida
 
 
 def notify_event(
@@ -385,11 +408,16 @@ def notify_event(
 
     # A55 (auditoría 22-11-2026): un evento sin plantilla propia sale con la
     # genérica (antes se perdía: `policy.matched`, `alm.license_reclaim`).
-    emoji, title_tpl, fields_fn = EVENT_TEMPLATES.get(event_type) or _PLANTILLA_GENERICA
+    emoji, clave_del_titulo, campos = EVENT_TEMPLATES.get(event_type) or _PLANTILLA_GENERICA
+    # 12d (01-12-2026): en el idioma de la empresa (el canal es de la empresa).
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto
+    idioma = idioma_de_salida(db, org_id=org_id)
     # M95: un campo que falta en `entity` ya no corta el envío con KeyError.
     from collections import defaultdict
-    title  = f"{emoji} " + title_tpl.format_map(defaultdict(lambda: "—", {"event_type": event_type, **entity}))
-    fields = fields_fn(entity)
+    title  = f"{emoji} " + texto(clave_del_titulo, idioma).format_map(
+        defaultdict(lambda: "—", {"event_type": event_type, **entity}))
+    fields = campos_del_evento(campos, entity, idioma, sin_vacios=campos is _PLANTILLA_GENERICA[2])
 
     configs = db.query(IntegrationConfig).filter(
         IntegrationConfig.is_active == True,
@@ -440,7 +468,7 @@ def notify_event(
                 facts=fields, url=url,
             )
         else:
-            result = {"ok": False, "error": "Tipo no soportado"}
+            result = {"ok": False, "error": texto("slack.tarjeta.tipo_no_soportado", idioma)}
 
         results.append({"integration": cfg.name, "result": result})
 
@@ -854,8 +882,8 @@ def secreto_de_firma_de_slack(db, org_id: Optional[str]) -> Optional[str]:
     """El signing secret con el que se verifica una peticion de Slack.
 
     Segunda auditoria 2026-11 (#8): el de la organizacion duena del workspace
-    (credencial cifrada `slack.signing_secret` o ajuste `SLACK_SIGNING_SECRET`
-    de esa organizacion) y, si no tiene, el global.
+    (credencial cifrada `slack.signing_secret` de esa organizacion; desde la
+    migración 258 ya no un ajuste) y, si no tiene, el global.
     """
     from app.core.config import settings as _settings
     from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
@@ -994,58 +1022,79 @@ def slack_help_response() -> dict:
     }
 
 
-def build_block_kit_message(event_type: str, payload: dict) -> dict:
+def build_block_kit_message(event_type: str, payload: dict, idioma: Optional[str] = None,
+                            marca: Optional[str] = None) -> dict:
+    """Tarjeta de Slack (Block Kit) en `idioma` (sin él, el de la petición).
+
+    01-12-2026 (cierre del 12d): los textos estaban en inglés fijo («Task Overdue», «View Task»...),
+    el tipo de elemento salía en crudo (`expense` → «Expense») y el pie decía «NexusPM» (otra marca).
+    Ahora salen del catálogo (`slack.tarjeta.*`, `slack.campo.*`, `etiqueta.entidad.*`) y con la marca
+    de la empresa; quien envía pasa el idioma de la empresa."""
+    from app.services.formato_regional import formatear_importe
+    from app.services.textos_de_salida import rotulo, texto
     base_url = settings.FRONTEND_URL  # 19-11-2026: sin respaldo localhost:3000 (FRONTEND_URL se valida en producción)
+
+    def t(clave: str, **datos) -> str:
+        return texto(clave, idioma, **datos)
+
+    def campo(clave: str, valor) -> dict:
+        return {"type": "mrkdwn", "text": f"*{t('slack.campo.' + clave)}:*\n{valor if valor not in (None, '') else '—'}"}
 
     if event_type == "task_overdue":
         return {
             "blocks": [
-                {"type": "header", "text": {"type": "plain_text", "text": "⚠️ Task Overdue"}},
+                {"type": "header", "text": {"type": "plain_text", "text": "⚠️ " + t("slack.tarjeta.tarea_vencida")}},
                 {"type": "section", "fields": [
-                    {"type": "mrkdwn", "text": f"*Task:*\n{payload.get('task_title', 'N/A')}"},
-                    {"type": "mrkdwn", "text": f"*Project:*\n{payload.get('project_name', 'N/A')}"},
-                    {"type": "mrkdwn", "text": f"*Due Date:*\n{payload.get('due_date', 'N/A')}"},
-                    {"type": "mrkdwn", "text": f"*Assignee:*\n{payload.get('assignee', 'N/A')}"},
+                    campo("tarea", payload.get("task_title")),
+                    campo("proyecto", payload.get("project_name")),
+                    campo("fecha_limite", payload.get("due_date")),
+                    campo("asignado_a", payload.get("assignee")),
                 ]},
                 {"type": "actions", "elements": [
-                    {"type": "button", "text": {"type": "plain_text", "text": "View Task"},
+                    {"type": "button", "text": {"type": "plain_text", "text": t("slack.tarjeta.ver_tarea")},
                      "url": f"{base_url}/tasks/{payload.get('task_id', '')}",
                      "style": "primary"},
-                    {"type": "button", "text": {"type": "plain_text", "text": "Update Status"},
+                    {"type": "button", "text": {"type": "plain_text", "text": t("slack.tarjeta.actualizar_estado")},
                      "url": f"{base_url}/tasks/{payload.get('task_id', '')}?action=update"},
                 ]},
             ]
         }
     if event_type == "invoice_paid":
+        importe = formatear_importe(payload.get("amount", 0) or 0, payload.get("currency", settings.DEFAULT_CURRENCY),
+                                    2, idioma)
         return {
             "blocks": [
-                {"type": "header", "text": {"type": "plain_text", "text": "✅ Invoice Paid"}},
+                {"type": "header", "text": {"type": "plain_text", "text": "✅ " + t("slack.tarjeta.factura_pagada")}},
                 {"type": "section", "fields": [
-                    {"type": "mrkdwn", "text": f"*Invoice:*\n{payload.get('invoice_number', 'N/A')}"},
-                    {"type": "mrkdwn", "text": f"*Amount:*\n{payload.get('currency', settings.DEFAULT_CURRENCY)} {payload.get('amount', 0):,.2f}"},
-                    {"type": "mrkdwn", "text": f"*Client:*\n{payload.get('client_name', 'N/A')}"},
-                    {"type": "mrkdwn", "text": f"*Paid At:*\n{payload.get('paid_at', 'N/A')}"},
+                    campo("factura", payload.get("invoice_number")),
+                    campo("importe", importe),
+                    campo("cliente", payload.get("client_name")),
+                    campo("pagada_el", payload.get("paid_at")),
                 ]},
             ]
         }
     if event_type == "approval_required":
+        entidad = payload.get("entity_type")
         return {
             "blocks": [
-                {"type": "header", "text": {"type": "plain_text", "text": "🔔 Approval Required"}},
+                {"type": "header", "text": {"type": "plain_text", "text": "🔔 " + t("slack.tarjeta.aprobacion_requerida")}},
                 {"type": "section", "text": {
                     "type": "mrkdwn",
-                    "text": f"*{payload.get('entity_type', 'Item').title()}* submitted by "
-                            f"*{payload.get('submitter', 'Unknown')}* requires your approval.",
+                    "text": t("slack.tarjeta.pide_aprobacion",
+                              entidad=rotulo("etiqueta.entidad", entidad, idioma) if entidad else t("slack.tarjeta.elemento"),
+                              quien=payload.get("submitter") or t("etiqueta.metrica.desconocido")),
                 }},
                 {"type": "actions", "elements": [
-                    {"type": "button", "text": {"type": "plain_text", "text": " ✅ Approve"},
+                    {"type": "button", "text": {"type": "plain_text", "text": " ✅ " + t("slack.tarjeta.aprobar")},
                      "style": "primary",
                      "url": f"{base_url}/approvals?request={payload.get('request_id', '')}"},
-                    {"type": "button", "text": {"type": "plain_text", "text": " ❌ Reject"},
+                    {"type": "button", "text": {"type": "plain_text", "text": " ❌ " + t("slack.tarjeta.rechazar")},
                      "style": "danger",
                      "url": f"{base_url}/approvals?request={payload.get('request_id', '')}"},
                 ]},
             ]
         }
 
-    return {"blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": f"*NexusPM Notification:* {payload.get('message', 'Event occurred')}"}}]}
+    return {"blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": t(
+        "slack.tarjeta.aviso", marca=marca or NOMBRE_DEL_PRODUCTO,
+        mensaje=payload.get("message") or t("slack.tarjeta.evento_ocurrido"))}}]}

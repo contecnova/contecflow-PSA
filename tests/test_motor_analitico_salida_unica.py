@@ -82,10 +82,10 @@ CAMINOS = [
     # «¿Por qué ha cambiado?»: una vez, con seudónimos coherentes entre periodos.
     ("app/services/analitica/explicar/cambio.py", "servicio.legible("),
     # Informes (pantalla, exportación y entregas programadas): cabecera de negocio.
-    ("app/services/analitica/informes.py", "cabecera_de(bloques[0])"),
+    ("app/services/analitica/informes.py", "cabecera_de(bloques[0], idioma)"),
     ("app/services/bi_report_delivery_service.py", "informes.tabla(r, idioma)"),
     # Exportador único de una métrica (CSV, XLSX, PDF).
-    ("app/api/v1/endpoints/analitica.py", "columnas, filas = cabecera(r)"),
+    ("app/api/v1/endpoints/analitica.py", "columnas, filas = cabecera(r, _idioma(request))"),
     # Nexus y MCP: el modelo recibe cabeceras de negocio, nunca claves técnicas.
     ("app/services/ai_chat/tool_execution/analitica.py", '"columnas": cabecera(r)'),
     ("app/services/ai_chat/tool_execution/analitica.py", '"dimension": r.get("dimension_etiqueta")'),

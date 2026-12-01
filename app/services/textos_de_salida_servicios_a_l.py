@@ -47,6 +47,10 @@ TEXTOS_SERVICIOS_A_L: dict[str, dict[str, str]] = {
     "alerta.bloqueada.sin_razon": {"es": "No especificada", "en": "Not specified", "zh": "未说明"},
     "alerta.deadline.titulo": {"es": "Deadline en {dias} días: {nombre}", "en": "Deadline in {dias} days: {nombre}", "zh": "{dias} 天后到期：{nombre}"},
     "alerta.deadline.mensaje": {"es": "El proyecto {codigo} tiene fecha límite el {fecha}", "en": "Project {codigo} is due on {fecha}", "zh": "项目 {codigo} 的截止日期为 {fecha}"},
+    # D-32 (01-12-2026): alerta sobre el semáforo único de `riesgo_de_proyecto`.
+    "alerta.riesgo_proyecto.titulo": {"es": "Riesgo {nivel}: {nombre}", "en": "{nivel} risk: {nombre}", "zh": "{nivel}风险：{nombre}"},
+    "alerta.riesgo_proyecto.mensaje": {"es": "El proyecto {codigo} tiene el semáforo de riesgo en {nivel} (estado actual: {actual}; previsión: {prevision})", "en": "Project {codigo} has its risk light at {nivel} (current status: {actual}; forecast: {prevision})", "zh": "项目 {codigo} 的风险信号为{nivel}（当前状态：{actual}；预测：{prevision}）"},
+    "alerta.riesgo_proyecto.sin_prevision": {"es": "sin previsión", "en": "no forecast", "zh": "无预测"},
     # ── ia_tool ──
     "ia_tool.pipeline_denegado": {"es": "Acceso denegado: el pipeline no está disponible para tu rol.", "en": "Access denied: the pipeline is not available for your role.", "zh": "访问被拒绝：您的角色无法使用销售管道。"},
     "ia_tool.herramienta_desconocida": {"es": "Herramienta desconocida: {nombre}", "en": "Unknown tool: {nombre}", "zh": "未知工具：{nombre}"},

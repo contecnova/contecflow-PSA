@@ -87,8 +87,8 @@ def test_las_preguntas_sembradas_heredan_la_organizacion_del_ciclo(db, sesion_co
     ciclo = svc.create_cycle(
         db, created_by="u-perf", organization_id=ORG, name="Con preguntas",
         seed_default_questions=True)
-    assert ciclo.questions, "el ciclo se sembró sin preguntas"
-    assert {q.organization_id for q in ciclo.questions} == {ORG}
+    assert svc.list_questions(db, ciclo.id), "el ciclo se sembró sin preguntas"
+    assert {q.organization_id for q in svc.list_questions(db, ciclo.id)} == {ORG}
 
 
 def test_EL_HALLAZGO_una_pregunta_se_encuentra_por_id_por_su_propia_organizacion(
@@ -100,7 +100,7 @@ def test_EL_HALLAZGO_una_pregunta_se_encuentra_por_id_por_su_propia_organizacion
     ciclo = svc.create_cycle(
         db, created_by="u-perf", organization_id=ORG, name="Editable",
         seed_default_questions=True)
-    pregunta = ciclo.questions[0]
+    pregunta = svc.list_questions(db, ciclo.id)[0]
 
     encontrada = svc.pregunta_propia(db, _Usuario(ORG), pregunta.id)
     assert encontrada.id == pregunta.id
@@ -114,7 +114,7 @@ def test_la_pregunta_de_otra_organizacion_da_404(db, sesion_con_filtro):
     ciclo = svc.create_cycle(
         db, created_by="u-perf", organization_id=ORG, name="Mío",
         seed_default_questions=True)
-    pregunta = ciclo.questions[0]
+    pregunta = svc.list_questions(db, ciclo.id)[0]
 
     with pytest.raises((HTTPException, ErrorDeDominio)) as exc:
         svc.pregunta_propia(db, _Usuario(OTRA), pregunta.id)
@@ -133,8 +133,8 @@ def test_las_preguntas_clonadas_heredan_la_del_ciclo_destino(db, sesion_con_filt
         seed_default_questions=False,
         clone_questions_from_cycle_id=origen.id)
 
-    assert destino.questions, "no se clonó ninguna pregunta"
-    assert {q.organization_id for q in destino.questions} == {ORG}
+    assert svc.list_questions(db, destino.id), "no se clonó ninguna pregunta"
+    assert {q.organization_id for q in svc.list_questions(db, destino.id)} == {ORG}
 
 
 def test_una_pregunta_añadida_a_mano_hereda_la_del_ciclo(db, sesion_con_filtro):

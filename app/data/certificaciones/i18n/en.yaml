@@ -681,7 +681,9 @@ El código, los artefactos de compilación y las versiones publicadas se protege
 Firmas de versiones: Release signatures
 Huellas de artefactos: Artefact hashes
 SBOM y versiones etiquetadas y firmadas: SBOM and tagged, signed releases
-Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable.: Each published release carries a bill of materials (SBOM), a tag and a verifiable signature.
+? Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable. En contecflow la firma es obligatoria en producción.
+: Each published release carries a bill of materials (SBOM), a tag and a verifiable signature. In contecflow the signature is mandatory in production.
+Procesos del BPM con responsable y versiones (incluidos los flujos de los editores): BPM processes with an owner and versions (including the editors' flows)
 SBOM por versión: SBOM per release
 Verificación de firma: Signature verification
 Recepción de avisos de vulnerabilidades del producto: Receipt of product vulnerability reports

@@ -107,13 +107,19 @@ def test_ejecutar_pasa_cada_bloque_por_el_motor_y_un_fallo_no_tumba_el_informe(m
 
 
 def test_la_tabla_de_varios_bloques_pone_la_metrica_delante():
+    # 01-12-2026: desde §18.7 (docs/MOTOR_ANALITICO.md) la cabecera es la de negocio en el idioma de
+    # quien exporta, no los nombres técnicos `metrica`/`etiqueta`/`valor`.
     from app.services.analitica.informes import tabla
-    cab, filas = tabla({"bloques": [
+    from app.services.analitica.salida.legible import t
+    datos = {"bloques": [
         {"etiqueta": "A", "columnas": ["etiqueta", "valor"], "filas": [["x", 1]], "error": None},
         {"etiqueta": "B", "columnas": ["valor"], "filas": [[2]], "error": None},
-        {"etiqueta": "C", "columnas": [], "filas": [], "error": {"code": "e"}}]})
-    assert cab == ["metrica", "etiqueta", "valor"]
-    assert filas == [["A", "x", 1], ["B", 2, None]]
+        {"etiqueta": "C", "columnas": [], "filas": [], "error": {"code": "e"}}]}
+    for idioma in ("es", "en", "zh"):
+        cab, filas = tabla(datos, idioma)
+        assert cab == [t(idioma, "col_metrica"), t(idioma, "col_etiqueta"), t(idioma, "col_valor")]
+        assert filas == [["A", "x", 1], ["B", 2, None]]
+    assert tabla(datos, "en")[0] == ["Metric", "Item", "Value"]
 
 
 def test_los_constructores_antiguos_se_borraron():

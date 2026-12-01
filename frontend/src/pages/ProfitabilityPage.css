@@ -110,9 +110,8 @@
 /* ── Hitos de facturación ────────────────────────────────────────────────── */
 .prof-hito {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-3);
 }
 .prof-hito--hecho {

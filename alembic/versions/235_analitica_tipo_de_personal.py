@@ -12,7 +12,7 @@ semántica no lo exponía. Rehace dos vistas con la columna `tipo_personal` (`in
 Las filas `analitica_columnas` (etiquetas es/en/zh, sinónimos, códigos) las pone la semilla
 (`app/data/analitica/entidades.yaml` v2) en el arranque, como siempre.
 
-Autónoma (no importa `app.services` ni los modelos): el DDL va escrito aquí, igual al que genera
+Autónoma (no importa los servicios ni los modelos de la aplicación): el DDL va escrito aquí, igual al que genera
 `catalogo/vistas.py` desde la semilla v2. En PostgreSQL: `security_barrier`, filtro por la empresa
 de la transacción (`app.tenant`) y SELECT para el rol `contecflow_analitica` si existe (el DROP lo
 quita). En SQLite, vistas simples. Vale desde cero (la 215 ya las crea con la semilla vigente y

@@ -53,7 +53,8 @@ def metric_cost_per_hour_by_department(db: Session, d_from: date, d_to: date,
     bucket: dict[str, list[float]] = {}
     for p in profiles:
         u = users.get(p.user_id)
-        dept = (u.department if u else None) or "Sin departamento"
+        from app.services.textos_de_salida_etiquetas import etiqueta_de_metrica  # 12d (01-12-2026)
+        dept = (u.department if u else None) or etiqueta_de_metrica("sin_departamento")
         bucket.setdefault(dept, []).append(p.cost_per_hour or 0)
     rows = [
         {"label": dept, "value": round(sum(vals) / len(vals), 2)}
@@ -174,9 +175,10 @@ def metric_cost_per_hour_drift(db: Session, d_from: date, d_to: date,
         rates = [p.cost_per_hour for p in profiles if p.cost_per_hour]
         samples.append((sample_date, rates))
         cursor = next_month
-    months_es = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+    # 01-12-2026 (cierre del 12d): el mes en el idioma de la petición (antes, abreviaturas castellanas fijas).
+    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
     rows = [
-        {"label": f"{months_es[d.month - 1]} {d.year}",
+        {"label": etiqueta_de_mes(d),
          "value": round(sum(rates) / len(rates), 2) if rates else 0}
         for d, rates in samples
     ]

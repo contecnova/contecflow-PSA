@@ -53,13 +53,13 @@ export default function FichaDeMetrica({ clave, onClose }: { clave: string; onCl
   const cert = m ? puedeCertificar(m, user?.id, certificador) : { puede: false, motivo: null }
 
   const datos: Array<[string, ReactNode]> = m ? [
-    [t('analitica.clave'), <span className="u-mono">{m.clave}</span>],
+    [t('analitica.clave'), <span key="clave" className="u-mono">{m.clave}</span>],
     [t('analitica.tipo'), t(`analitica.tipo_${m.tipo}`)],
     [t('analitica.categoria'), m.categoria || '—'],
     [t('analitica.entidad_base'), m.entidad_base || '—'],
     [t('analitica.grano'), m.grano ? t(`analitica.grano_${m.grano}`) : '—'],
     [t('analitica.grafico_defecto'), m.grafico_defecto ? t(`analitica.grafico_${m.grafico_defecto}`) : t('analitica.grafico_auto')],
-    [t('analitica.version'), <span className="u-mono">{m.version || '—'}</span>],
+    [t('analitica.version'), <span key="version" className="u-mono">{m.version || '—'}</span>],
     [t('analitica.certificada'), m.certificada_en ? t('analitica.certificada_por_en', { quien: nombre(m.certificada_por), fecha: fmtDateTime(m.certificada_en) }) : '—'],
     [t('analitica.propietario'), nombre(m.propietario_id)],
     ...(catalogo ? [

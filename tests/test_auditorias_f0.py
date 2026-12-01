@@ -69,11 +69,14 @@ def test_migracion_225_encadenada_y_igual_que_los_modelos():
     for tabla in m.TABLAS:
         cols = {c.name: c for c in definicion[tabla][0] if isinstance(c, sa.Column)}
         assert cols["organization_id"].nullable is False, tabla
+        if tabla in auditorias.RETIRADAS:      # retirada después (D-15, migración 243): ya no está en los modelos
+            assert tabla not in Base.metadata.tables, tabla
+            continue
         assert set(cols) | posteriores.get(tabla, set()) == set(Base.metadata.tables[tabla].c.keys()), tabla
         for nombre, columnas in definicion[tabla][2].items():
             assert columnas[0] == "organization_id", (tabla, nombre)
     # Los únicos de los modelos empiezan por la empresa.
-    for tabla in m.TABLAS:
+    for tabla in (t for t in m.TABLAS if t not in auditorias.RETIRADAS):
         for ix in Base.metadata.tables[tabla].indexes:
             if ix.unique:
                 assert ix.columns.keys()[0] == "organization_id", (tabla, ix.name)
@@ -100,6 +103,10 @@ def _base_con_certificaciones():
     with eng.begin() as conn:
         md = sa.MetaData()
         md.reflect(conn)
+        # Las tablas de la 225 retiradas después (D-15, migración 243) existían cuando corría la 225.
+        from app.models.auditorias import RETIRADAS
+        for tabla in RETIRADAS:
+            sa.Table(tabla, md, *m._definicion()[tabla][0]).create(conn)
         for tabla in m.LEGADAS:
             columnas = m._definicion_legada()[tabla][0]
             sa.Table(tabla, md, *columnas).create(conn)
@@ -296,7 +303,8 @@ def test_biblioteca_de_plantillas_completa_en_tres_idiomas():
     c = biblioteca.cargar(forzar=True)
     assert c["errores"] == []
     assert set(c["plantillas"]) == {"cinco_s", "lpa", "iso9001_interna", "iso14001", "iso45001", "gemba",
-                                    "proveedor", "inspeccion_seguridad"}
+                                    "proveedor", "inspeccion_seguridad",
+                                    "autoevaluacion_proveedor"}   # F5 (docs/AUDITORIAS.md §14)
     for clave, p in c["plantillas"].items():
         assert all(p["nombres"][i].strip() for i in IDIOMAS), clave
         for s in p["secciones"]:

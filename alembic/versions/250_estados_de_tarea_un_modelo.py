@@ -25,7 +25,7 @@ catálogo (las migradas y las creadas después, con sus ids), comprueba, las bor
 `workflow_states`, quita `catalogo_id`, `is_default` y el índice y repone NOT NULL en `project_id`
 y `organization_id`.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 250_estados_de_tarea_un_modelo

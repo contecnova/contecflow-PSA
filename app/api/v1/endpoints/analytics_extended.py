@@ -458,10 +458,15 @@ def export_imputations_csv(
         date_from, date_to = p.fecha_desde, p.fecha_hasta
     imputations = analytics_service.get_imputations_for_export(db, query_user_id, date_from, date_to)
 
-    cabecera = ["Date", "Person", "Project", "Task", "Hours", "Billable", "Approved"]
+    # 01-12-2026 (barrido de cabeceras técnicas): cabecera y «Yes/No» en inglés fijo; ahora en el
+    # idioma de quien descarga.
+    from app.services.textos_de_salida import texto
+    cabecera = [texto(f"export.col.{c}") for c in ("fecha", "persona", "proyecto", "tarea", "horas", "facturable",
+                                                    "aprobada")]
     if con_costes:
-        cabecera += ["Hourly Rate", "Cost"]
-    cabecera += ["Description"]
+        cabecera += [texto("export.col.tarifa"), texto("export.col.coste")]
+    cabecera += [texto("export.col.descripcion")]
+    si, no = texto("export.si"), texto("export.no")
     filas = []
     for imp in imputations:
         fila = [
@@ -479,8 +484,8 @@ def export_imputations_csv(
             # este endpoint por otra razon.
             imp.task.title if imp.task else "",
             imp.hours,
-            "Yes" if imp.is_billable else "No",
-            "Yes" if imp.is_approved else "No",
+            si if imp.is_billable else no,
+            si if imp.is_approved else no,
         ]
         if con_costes:
             fila += [imp.hourly_rate_snapshot or "", imp.cost_amount or ""]
@@ -519,12 +524,13 @@ def export_projects_csv(
     # Revisión 2026-11: los importes, sólo para admin (antes sólo lo frenaba la pantalla).
     include_costs = include_costs and getattr(current_user.role, "value", current_user.role) == "admin"
 
-    cabecera = [
-        "Code", "Name", "Client", "Type", "Status",
-        "Start", "Planned End", "PM",
-    ]
+    # 01-12-2026 (barrido de cabeceras técnicas): cabecera en inglés fijo y tipo y estado en crudo
+    # (`str(enum)`); ahora en el idioma de quien descarga, con su rótulo del catálogo.
+    from app.services.textos_de_salida import rotulo, texto
+    cabecera = [texto(f"export.col.{c}") for c in ("codigo", "nombre", "cliente", "tipo", "estado", "inicio",
+                                                    "fin_previsto", "responsable")]
     if include_costs:
-        cabecera += ["Budget", "Contract Amount", "Currency"]
+        cabecera += [texto("export.col.presupuesto"), texto("export.col.importe_contrato"), texto("export.col.moneda")]
 
     filas = []
     for p in proyectos:
@@ -532,8 +538,8 @@ def export_projects_csv(
             p.code,
             p.name,
             p.client_name or "",
-            str(getattr(p, "project_type", "") or ""),
-            str(getattr(p, "status", "") or ""),
+            rotulo("metricas.tipo_proyecto", getattr(p.project_type, "value", p.project_type)) if p.project_type else "",
+            rotulo("metricas.proyecto", getattr(p.status, "value", p.status)) if p.status else "",
             p.start_date or "",
             p.end_date_planned or "",
             p.project_manager.full_name if p.project_manager else "",
@@ -558,7 +564,10 @@ def export_resources_csv(
     """Export resource utilization data to CSV."""
     snapshots = analytics_service.get_all_resource_snapshots(db)
     # F5 del motor analítico (29-11-2026): por el exportador único (antes un `csv.writer` propio).
-    cabecera = ["User", "Week", "Planned Hours", "Actual Hours", "Billable Hours", "Utilization %", "Billable %"]
+    # 01-12-2026 (barrido de cabeceras técnicas): en el idioma de quien descarga (antes, inglés fijo).
+    from app.services.textos_de_salida import texto
+    cabecera = [texto(f"export.col.{c}") for c in ("persona", "semana", "horas_previstas", "horas_reales",
+                                                    "horas_facturables", "ocupacion", "facturable_pct")]
     filas = [[s.user.full_name if s.user else "", s.week_iso, s.planned_hours, s.actual_hours, s.billable_hours,
               s.utilization_pct or "", s.billable_pct or ""] for s in snapshots]
     return respuesta_de_descarga(respuesta_tabular("csv", nombre="resources", cabecera=cabecera, filas=filas))

@@ -47,11 +47,24 @@ def _csv_de_imputacion(email: str, fecha: str, horas: str) -> bytes:
             f"{email},PRJ-NO-EXISTE,{fecha},{horas},x,true,development\n").encode()
 
 
+def _proyecto_d06(db):
+    """Un proyecto de la empresa de los tests (la base de los tests empieza sin proyectos)."""
+    from app.models.project import Project, ProjectStatus, ProjectType
+    from app.models.user import User
+    proyecto = db.query(Project).first()
+    if proyecto is None:
+        proyecto = Project(organization_id=db.get(User, "admin-test-id").organization_id, code="PRJ-D06",
+                           name="Proyecto D-06", project_type=ProjectType.consulting, status=ProjectStatus.active,
+                           created_by="admin-test-id")
+        db.add(proyecto)
+        db.commit()
+    return proyecto
+
+
 def test_d06_el_importador_rechaza_la_fila_por_las_reglas_del_alta(client, admin_token, db):
     """Una fila con más de 24 h ya no entra: la rechaza la validación común."""
     from datetime import date
-    from app.models.project import Project
-    proyecto = db.query(Project).first()
+    proyecto = _proyecto_d06(db)
     assert proyecto is not None
     contenido = (f"user_email,project_code,date,hours,description,is_billable,work_type\n"
                  f"admin@contecflow.com,{proyecto.code},{date.today().isoformat()},30,x,true,development\n").encode()
@@ -65,8 +78,7 @@ def test_d06_el_importador_rechaza_la_fila_por_las_reglas_del_alta(client, admin
 
 def test_d06_el_importador_rechaza_fecha_futura_de_quien_no_es_admin(client, admin_token, db):
     from datetime import date, timedelta
-    from app.models.project import Project
-    proyecto = db.query(Project).first()
+    proyecto = _proyecto_d06(db)
     futura = (date.today() + timedelta(days=30)).isoformat()
     contenido = (f"user_email,project_code,date,hours,description,is_billable,work_type\n"
                  f"dev@contecflow.com,{proyecto.code},{futura},2,x,true,\n").encode()

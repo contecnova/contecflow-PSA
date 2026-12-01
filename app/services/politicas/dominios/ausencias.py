@@ -244,7 +244,7 @@ def al_publicar(db, politica: dict) -> None:
 
 def ejemplos(db, usuario) -> dict:
     from app.services.ausencias import ejemplos as ej
-    return {"tablas": [], "politicas": [ej.politica_de_ejemplo()]}
+    return {"tablas": [], "politicas": [ej.politica_de_ejemplo(ej._idioma(db, usuario))]}   # idioma de la empresa
 
 
 registrar(Dominio(

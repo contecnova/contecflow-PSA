@@ -20,7 +20,7 @@ sigue en cascada. Ninguna de las cuatro tablas tenía retención ni bloqueo lega
 Deshacer real: recrea las cuatro tablas con sus índices, copia de vuelta todo (lo migrado y lo escrito
 después, con sus ids), comprueba y borra `etiquetas` y `etiquetas_enlaces`.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 244_etiquetas_comunes

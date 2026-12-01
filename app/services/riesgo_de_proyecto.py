@@ -14,7 +14,8 @@ Ahora un solo servicio las calcula juntas y las guarda juntas (una fila de `proj
 Una sola fuente: `vigente(db, proyecto)` (la fila reciente si no ha caducado, `RISK_CACHE_MINUTES`;
 si no, recalcula y guarda). La leen la pantalla de riesgo (pestañas de señales y de previsión,
 `/risk-scores` y `/predictions/portfolio-risk`), el panel de BI (`bi/ml/overrun`) y Nexus
-(`get_project_status`). Las alertas: ver docs/propuestas/DUPLICADOS.md D-32.
+(`get_project_status`) y la alerta de riesgo de proyecto (`alert_service._check_project_risk`, umbral por
+empresa en Ajustes → Alertas, una sola alerta abierta por proyecto en la bandeja común).
 """
 from __future__ import annotations
 

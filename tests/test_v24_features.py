@@ -54,8 +54,11 @@ def _create_opportunity(client, token, prob=70):
 
 
 def _create_vendor(client, token):
+    # D-19: dar de alta un fabricante con el nombre de un tercero que ya existe le añade el rol
+    # (no repite la ficha); cada prueba quiere un tercero distinto, así que el nombre es único.
+    import uuid as _uuid
     r = client.post("/api/v1/alm/vendors", json={
-        "name": "VendorTest SA",
+        "name": f"VendorTest SA {_uuid.uuid4().hex[:6]}",
         "category": "software",
     }, headers=auth(token))
     assert r.status_code in (200, 201), r.text
@@ -561,7 +564,10 @@ def test_vendor_scorecard_rating_label(client, admin_token, db):
     }, headers=auth(admin_token))
     r = client.get(f"/api/v1/activity/alm/vendors/{vid}/scorecard", headers=auth(admin_token))
     assert r.status_code == 200
-    assert r.json()["data"]["evaluations"][0]["rating"] == "Excelente"
+    # D-19: la valoración sale como código estable y su texto por el catálogo de textos de salida.
+    ev = r.json()["data"]["evaluations"][0]
+    assert ev["rating"] == "excelente"
+    assert ev["rating_label"] in ("Excelente", "Excellent", "优秀")
 
 
 def test_vendor_not_found(client, admin_token, db):

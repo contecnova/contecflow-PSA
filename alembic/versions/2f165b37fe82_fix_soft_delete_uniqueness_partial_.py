@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = '2f165b37fe82'
-down_revision: Union[str, None] = '060_workflow_runtime'
+down_revision = "060_workflow_runtime"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

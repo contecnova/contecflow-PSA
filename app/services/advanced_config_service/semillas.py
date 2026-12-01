@@ -21,6 +21,9 @@ DEFAULT_ALERT_CONFIGS = [
     ("budget_critical", "Presupuesto crítico", "Proyecto supera el 100% del presupuesto", 100, "%", True, True, False, False, "critical"),
     ("budget_forecast_overrun", "Previsión por encima del plan", "La previsión al cierre de un presupuesto aprobado pasa del % de su plan", 100, "%", True, True, False, False, "warning"),
     ("deadline_risk", "Riesgo de plazo", "Proyecto activo que vence en N días o menos", 7, "days", True, True, False, False, "warning"),
+    # D-32 (01-12-2026): semáforo único del proyecto (`riesgo_de_proyecto`) en el nivel N o peor
+    # (1 bajo, 2 medio, 3 alto, 4 crítico). Crítico sale siempre con gravedad crítica.
+    ("project_risk", "Riesgo de proyecto", "Semáforo único del proyecto (estado actual y previsión) en el nivel N o peor: 1 bajo, 2 medio, 3 alto, 4 crítico", 3, "level", True, True, False, False, "warning"),
     ("no_imputation", "Sin imputaciones", "Recurso sin imputar durante N días laborables", 2, "days", False, False, True, True, "info"),
     ("task_blocked", "Tarea bloqueada", "Tarea bloqueada durante más de N días", 2, "days", False, True, False, False, "warning"),
     ("hours_deviation", "Desviación de horas", "Tarea supera el % de horas estimadas", 50, "%", False, True, False, False, "warning"),
@@ -67,9 +70,13 @@ DEFAULT_SYSTEM_ROLES = [
 # ── Seeders ───────────────────────────────────────────────────────────────────
 
 def seed_alert_configs(db: Session):
-    if db.query(AlertConfig).count() > 0:
+    """Las alertas de fábrica que la empresa aún no tiene (01-12-2026, D-32: antes solo si no tenía
+    ninguna, así que un tipo nuevo —p. ej. `project_risk`— no aparecía en Ajustes para configurarlo)."""
+    ya = {a for (a,) in db.query(AlertConfig.alert_type).all()}
+    faltan = [d for d in DEFAULT_ALERT_CONFIGS if d[0] not in ya]
+    if not faltan:
         return
-    for at, label, desc, threshold, unit, notify_admin, notify_pm, notify_hr, notify_emp, severity in DEFAULT_ALERT_CONFIGS:
+    for at, label, desc, threshold, unit, notify_admin, notify_pm, notify_hr, notify_emp, severity in faltan:
         db.add(AlertConfig(
             alert_type=at, label=label, description=desc,
             threshold_value=threshold, threshold_unit=unit,

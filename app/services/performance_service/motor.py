@@ -48,12 +48,13 @@ SECCION = "cuestionario"
 class PreguntaDeCiclo:
     """Una pregunta del cuestionario de un ciclo con los nombres de siempre (`serialize_question`)."""
 
-    __slots__ = ("id", "cycle_id", "key", "label", "hint", "kind", "order", "required", "scale_min", "scale_max",
+    __slots__ = ("id", "cycle_id", "organization_id", "key", "label", "hint", "kind", "order", "required", "scale_min", "scale_max",
                  "clave", "textos", "ayudas")
 
     def __init__(self, cycle_id: str, datos: dict, clave: str, textos: Optional[dict] = None,
-                 ayudas: Optional[dict] = None):
+                 ayudas: Optional[dict] = None, organization_id: Optional[str] = None):
         self.cycle_id = cycle_id
+        self.organization_id = organization_id   # la de la fila del motor (la del ciclo)
         self.clave = clave                       # la del motor (la de las respuestas)
         self.textos = dict(textos or {})         # cierre de F7: el texto en cada idioma
         self.ayudas = dict(ayudas or {}) or None
@@ -97,7 +98,7 @@ def _de_datos(ciclo_id: str, filas: Iterable[dict], idioma: Optional[str] = None
     salida = []
     for d in filas:
         salida.append(PreguntaDeCiclo(ciclo_id, adaptadores.desempeno_desde_pregunta(d, idioma), d.get("clave"),
-                                      d.get("textos"), d.get("ayudas")))
+                                      d.get("textos"), d.get("ayudas"), d.get("organization_id")))
     salida.sort(key=lambda q: (q.order or 0, q.label or ""))
     return salida
 
@@ -107,6 +108,7 @@ def _de_filas(ciclo_id: str, filas: Iterable[FrmPregunta], idioma: Optional[str]
     for f in filas:
         d = {k: getattr(f, k) for k in _CAMPOS}
         d["id"] = f.id
+        d["organization_id"] = f.organization_id
         datos.append(d)
     return _de_datos(ciclo_id, datos, idioma)
 

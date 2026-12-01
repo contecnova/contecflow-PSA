@@ -405,6 +405,7 @@ def test_controles_de_terceros_y_bloqueo_legal(db):
     assert set(medidos) == {"third_party_dpa", "third_party_documents", "third_party_reviews", "third_party_access"}
     assert medidos["third_party_dpa"][1] == "attention"
     assert {"supplier_documents", "supplier_access_grants"} <= set(TIPOS)
+    assert TIPOS["supplier_documents"].modulo == "proveedores"     # D-27: documentos del gestor
 
 
 def test_formacion_interna_solo_con_training_enabled(client, pm_token, db):

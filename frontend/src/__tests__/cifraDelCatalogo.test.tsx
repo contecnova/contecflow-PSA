@@ -51,7 +51,8 @@ const tesela = (extra: Record<string, unknown> = {}) => (
     metrica={{ clave: 'proyectos_activos', origen: 'proyectos/activos', ...extra }} />
 )
 
-beforeEach(() => consultar.mockReset())
+// Con llaves: en Vitest 4 lo que devuelve beforeEach es su limpieza, y mockReset() devuelve el propio mock.
+beforeEach(() => { consultar.mockReset() })
 
 describe('piezas puras', () => {
   it('la consulta de una tesela: sin dimensiones, con ventana y filtros; nunca SQL', () => {
@@ -93,7 +94,9 @@ describe('KpiDelCatalogo', () => {
     const origen = container.querySelector('[data-origen="catalogo"]')
     expect(origen?.textContent).toContain('proyectos_activos')
     expect(origen?.textContent).toContain('vabcdef12')
-    expect(origen?.getAttribute('title')).toContain('r1')
+    // 01-12-2026 (nunca ids a la vista): el título dice que hay recibo verificable, sin su id.
+    expect(origen?.getAttribute('title')).toBeTruthy()
+    expect(origen?.getAttribute('title')).not.toContain('r1')
     expect(consultar).toHaveBeenCalledWith('proyectos_activos', { metric: 'proyectos_activos', dimensions: [], filters: [] },
       'auto', 'panel: proyectos/activos', 'panel')
   })

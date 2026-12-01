@@ -136,16 +136,33 @@ def _guardar_adjuntos(db: Session, conv: ChannelConversation, ticket: Ticket, m:
     El mensaje apunta al primero que se guarda."""
     from app.services.service_desk import adjuntos_de_canal
     notas = []
+    nota = _nota_de_adjunto(db, ticket.organization_id)
     for adjunto in (adjuntos if isinstance(adjuntos, list) else [adjuntos]):
         r = adjuntos_de_canal.guardar(db, ticket, nombre=adjunto.nombre, tipo=adjunto.tipo,
                                       contenido=adjunto.contenido, origen=conv.channel,
                                       descripcion=f"{conv.channel}: {conv.visitor_name or ''}".strip())
         if r.document_id:
             m.attachment_document_id = m.attachment_document_id or r.document_id
-            notas.append(f"[adjunto: {r.nombre}]")
+            notas.append(nota(r.nombre))
         else:
-            notas.append(f"[adjunto rechazado ({r.motivo}): {r.nombre}]")
+            notas.append(nota(r.nombre, r.motivo))
     return "\n".join(notas)
+
+
+def _nota_de_adjunto(db: Session, org_id):
+    """`nota(nombre, motivo=None)`: la nota de un adjunto (guardado o rechazado) en el idioma de la empresa.
+
+    01-12-2026 (cierre del 12d): «[adjunto: …]» y «[adjunto rechazado (size): …]» se escribían en
+    castellano fijo y con el motivo en crudo; ahora del catálogo (`canal.adjunto*`, `canal.motivo.*`)."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import rotulo, texto
+    idioma = idioma_de_salida(db, org_id=org_id)
+
+    def nota(nombre: str, motivo=None) -> str:
+        if motivo is None:
+            return texto("canal.adjunto", idioma, nombre=nombre)
+        return texto("canal.adjunto_rechazado", idioma, nombre=nombre, motivo=rotulo("canal.motivo", motivo, idioma))
+    return nota
 
 
 def mensaje_del_cliente(db: Session, conv: ChannelConversation, texto: str, *, client_user=None,

@@ -100,8 +100,15 @@ entrar en retención y RGPD como `meetings`.
   `_client` llevan `organization_id` delante, como el resto de tablas con empresa (24-11-2026, prueba general;
   `tests/test_unicos_por_organizacion.py`).
 - **Ficheros al borrar:** los oyentes que quitan del almacén el fichero de un adjunto borrado (después de
-  confirmar; nada si se deshace) viven en `app/db/portal_chat_borrado.py` y los registra `app/models/__init__.py`
-  (24-11-2026: un modelo no importa servicios).
+  confirmar; nada si se deshace) viven en `app/db/adjuntos_de_modulo.py` (antes `portal_chat_borrado.py`) y los
+  registra `app/models/__init__.py` (24-11-2026: un modelo no importa servicios).
+- **Adjuntos en el gestor (01-12-2026, D-27, migración 257):** cada imagen o fichero del chat del portal (y del chat
+  en vivo) es un documento del gestor propiedad del módulo `chat_portal` (`chat_en_vivo`) con el **mismo id**: su
+  versión apunta a la misma clave del almacén del chat, se enlaza con la conversación y el mensaje, y antivirus,
+  DLP, cuarentena y quién lo subió son metadatos; la retirada con el mensaje es `eliminado_en`. Vistas:
+  `portal_conversation_service/vista_de_adjuntos.AdjuntoDelPortal` y `service_desk/chat_en_vivo.AdjuntoDelChatEnVivo`.
+  El gestor no los lista ni los indexa; solo los descargan los participantes, por la API y con la marca de agua del
+  gestor si su clasificación la pide ([DOCUMENTOS.md](../DOCUMENTOS.md) §28). Rutas y respuestas sin cambios.
 - **Respuestas de la API:** las listas (mensajes, conversaciones, llamadas, «suenan», versiones) van en el sobre
   de listas `{"items": [...], "meta": {...}}`; los objetos sueltos, en `{"data": ...}`.
 
@@ -118,7 +125,7 @@ y `call_start_denied`. Los cambios de ajustes del grupo `portal_chat` quedan en 
 
 | Tipo | Desde | Bloqueo por |
 |---|---|---|
-| `portal_conversation_attachments` | la subida (borrar la fila borra el fichero al confirmar) | id, conversación, subido por (cliente o equipo) |
+| `portal_conversation_attachments` | la subida (borrar el documento borra el fichero al confirmar; D-27: documentos del gestor del módulo `chat_portal`) | id, conversación, subido por (cliente o equipo) |
 | `portal_conversation_message_versions` | el cambio | id, mensaje, editado por (cliente o equipo) |
 | `portal_conversation_calls` | el final (solo terminadas, rechazadas o perdidas) | id, conversación, iniciada por, contestada por |
 
@@ -266,15 +273,16 @@ del agente editado se envía tal cual, sin volver a traducir.
   `CALL_ENDED`, `CALL_START_DENIED` y `CALL_RECORDING_DENIED`.
 - Retención y bloqueo legal (`app/db/bloqueo_legal.py`): `sd_channel_attachments` (desde la subida; bloqueo por id,
   conversación o quien lo subió), `sd_channel_message_versions` (desde el cambio; por id, conversación, mensaje o quien
-  editó) y `sd_channel_calls` (terminadas, rechazadas o perdidas, desde el final). Borrar la fila de un adjunto borra
-  su fichero al confirmar (`app/db/portal_chat_borrado.py`).
+  editó) y `sd_channel_calls` (terminadas, rechazadas o perdidas, desde el final). Borrar un adjunto borra
+  su fichero al confirmar (`app/db/adjuntos_de_modulo.py`; D-27: documentos del gestor del módulo `chat_en_vivo`).
 - RGPD (`cab_service/gdpr.py` → `chat_en_vivo.copia_rgpd` / `suprimir_rgpd`, clave `livechat`): copia de sus mensajes
   del chat en vivo, ediciones, adjuntos (metadatos y huella), reacciones y llamadas; la supresión deja «[ERASED]» en
   sus mensajes y en el nombre del visitante y borra versiones, adjuntos (con fichero) y reacciones; bajo bloqueo legal
   de un adjunto suyo, 409 antes de tocar nada. Antes el chat en vivo no entraba en el RGPD.
 - Errores: los códigos `portal_*` del §7 (sin códigos nuevos), con texto en los 8 idiomas del portal y en es/en/zh.
 
-**Tablas (211)**, todas con `organization_id` NOT NULL: `sd_channel_message_versions`, `sd_channel_attachments`,
+**Tablas (211)**, todas con `organization_id` NOT NULL: `sd_channel_message_versions`, `sd_channel_attachments` (D-27,
+migración 257: hoy documentos del gestor del módulo `chat_en_vivo`, mismos ids),
 `sd_channel_reactions` (únicos con la empresa delante) y `sd_channel_calls`; en `sd_channel_messages`:
 `reply_to_message_id`, `edited_at`, `deleted_at`, `deleted_by_user_id` y `deleted_by_client_id`. Idempotente, SQLite y
 Postgres (`batch_alter_table`), deshacer real.

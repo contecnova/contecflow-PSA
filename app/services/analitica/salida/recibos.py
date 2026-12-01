@@ -145,6 +145,7 @@ def construir(*, org_id: str, usuario_id: Optional[str], pregunta: str, modo: st
               decision: Optional[dict], alcance: Optional[dict], columnas: list[str], filas: list[list[Any]],
               metrica: Optional[dict] = None, verificacion: Optional[dict] = None,
               auditoria: Optional[dict] = None, emitido: Optional[datetime] = None) -> dict:
+    from app.services.textos_de_salida import texto
     origen: dict = {"modo": modo}
     if metrica:
         origen["metrica"] = metrica

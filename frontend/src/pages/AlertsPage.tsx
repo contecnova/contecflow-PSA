@@ -10,7 +10,7 @@ import PageShell from '../components/layout/PageShell'
 import SmartAlertsPanel from '../components/bi/SmartAlertsPanel'
 import {
   Bell, ExternalLink, Brain, Zap, CheckCircle2, Check, Flame, AlertTriangle, Wallet, Settings, Siren, CalendarClock,
-  Lock, Timer, ClipboardList, AlertOctagon, Info,
+  Lock, Timer, ClipboardList, AlertOctagon, Info, Gauge,
 } from 'lucide-react'
 import { fmtRelative, fmtNumber, extractErr } from '../utils/helpers'
 import { useAuth } from '../context/AuthContext'
@@ -42,6 +42,7 @@ const TYPE_ICONS: Record<string, ReactNode> = {
   automation: <Settings size={16} />,
   budget_critical: <Siren size={16} />,
   deadline_risk: <CalendarClock size={16} />,
+  project_risk: <Gauge size={16} />,
   task_blocked: <Lock size={16} />,
   hours_deviation: <Timer size={16} />,
   no_imputation: <ClipboardList size={16} />,

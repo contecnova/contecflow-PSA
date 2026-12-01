@@ -352,21 +352,18 @@ def test_26_oauth_de_colaboracion_ligado_al_navegador_y_a_la_organizacion(db, mo
 
 # ── 27. El constructor de informes respeta la visibilidad de tarifas ─────────
 
-def _informe(client, token, entidad, columnas, filtros=()):
-    return client.post("/api/v1/reports/preview", headers=auth(token),
-                       json={"entity": entidad, "columns": columnas, "filters": list(filtros)})
-
-
-def test_27_un_pm_no_ve_ni_filtra_tarifas_en_el_constructor(client, pm_token, admin_token, db):
-    filas = _informe(client, pm_token, "users", ["email", "hourly_rate"]).json()["data"]["rows"]
-    assert filas and all(f["hourly_rate"] is None for f in filas)
-    filas = _informe(client, admin_token, "users", ["email", "hourly_rate"]).json()["data"]["rows"]
-    assert any(f["hourly_rate"] == 50.0 for f in filas)
-    r = _informe(client, pm_token, "users", ["email"], [{"column": "hourly_rate", "operator": "gt", "value": 40}])
-    assert r.status_code == 403
-    r = _informe(client, pm_token, "imputations", ["hours"],
-                 [{"column": "hourly_rate_snapshot", "operator": "gt", "value": 1}])
-    assert r.status_code == 403
+def test_27_un_pm_no_ve_ni_filtra_tarifas_en_el_constructor(client, pm_token):
+    """01-12-2026: el constructor de entidades (`/reports/preview`) se retiró con el constructor único de
+    informes (motor analítico F5, CHANGELOG). Ya no hay columnas sueltas que pedir: las tarifas y costes por
+    persona son métricas salariales que exigen `costes.ver` (tests/test_motor_analitico_f5.py y
+    test_motor_analitico_f1.py, la columna salarial sin capacidad no existe en la vista)."""
+    r = client.post("/api/v1/reports/preview", headers=auth(pm_token),
+                    json={"entity": "users", "columns": ["email", "hourly_rate"], "filters": []})
+    assert r.status_code in (404, 405)
+    from app.services.analitica.catalogo.fichas import capacidad_de
+    from app.services.analitica.sql.politica import CAPACIDAD_POR_SENSIBILIDAD
+    assert CAPACIDAD_POR_SENSIBILIDAD["salarial"] == "costes.ver"
+    assert capacidad_de("cost_per_hour_by_person") == "costes.ver"
 
 
 # ── 28. PDF: el texto del usuario no es marcado de ReportLab ─────────────────

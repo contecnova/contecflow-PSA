@@ -105,8 +105,9 @@ def _ticket(db, ctx):
 
 
 def _proveedor(db, ctx=None):
-    from app.models.alm import ALMVendor
-    return _nuevo(db, ALMVendor, name=f"V-{uuid.uuid4().hex[:6]}")
+    from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
+    sufijo = uuid.uuid4().hex[:6]
+    return _nuevo(db, Subcontractor, name=f"V-{sufijo}", code=f"SUB-V{sufijo}", roles=["fabricante"])
 
 
 def _contrato_alm(db, ctx):
@@ -143,7 +144,10 @@ def _cliente_suelto(db, ctx):
 CASOS = [
     ("/api/v1/imputations", _imputacion, 18),
     ("/api/v1/sd/tickets", _ticket, 15),
-    ("/api/v1/alm/vendors", _proveedor, 12),
+    # D-19 (01-12-2026): el proveedor de ALM es la ficha única de tercero (misma forma que
+    # /subcontractors): +3 consultas en lote fijas (tarifas, asignaciones, personas), no por fila.
+    # Techo estimado, sin medir (orden del usuario: sin pruebas mientras se trabaja).
+    ("/api/v1/alm/vendors", _proveedor, 15),
     ("/api/v1/alm/contracts", _contrato_alm, 13),
     ("/api/v1/alm/licenses", _licencia, 13),
     # Fase 1 ALM (16-11-2026): +1 consulta en lote, las asignaciones de la página (titular vigente).

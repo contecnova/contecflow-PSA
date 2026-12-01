@@ -27,6 +27,7 @@ from sqlalchemy import (
 )
 
 from app.db.base import Base
+from app.models.money import Rate
 
 #: Sensibilidad de una columna: quién la ve (docs/MOTOR_ANALITICO.md §5).
 SENSIBILIDADES = ("publica", "interna", "personal", "salarial")
@@ -229,7 +230,8 @@ class AnaliticaPregunta(Base):
     confianza = Column(Float, nullable=True)
     grafico = Column(Text, nullable=True)
     tokens = Column(Integer, nullable=True)
-    coste = Column(Float, nullable=True)
+    # 01-12-2026 (migración 259): dólares de IA de la pregunta, en `Rate` como `ai_usage_logs.cost_usd`.
+    coste = Column(Rate, nullable=True)
     ms = Column(Integer, nullable=True)
     recibo_id = Column(String(36), nullable=True, index=True)
     idioma = Column(String(10), nullable=True)

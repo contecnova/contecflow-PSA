@@ -168,7 +168,7 @@ def test_panel_y_metricas_calculadas_dan_la_misma_cifra(client, db, admin_token)
     from app.models.auditorias import AudAuditoria
     from app.services.metrics import METRICS_REGISTRY
     admin = _preparar(db)
-    pid = _plantilla_publicada(client, admin_token)
+    pid, _ = _plantilla_publicada(client, admin_token)
     hoy = date.today()
     a = _auditoria(client, admin_token, pid, fecha_prevista=(hoy - timedelta(days=3)).isoformat())
     panel = client.get(f"{BASE}/panel", headers=auth(admin_token)).json()["data"]
@@ -316,7 +316,7 @@ def test_regla_sod_sembrada_con_texto_y_una_vez():
 
 def test_reprogramar_cambia_fecha_y_ventana(client, db, admin_token):
     _preparar(db)
-    pid = _plantilla_publicada(client, admin_token)
+    pid, _ = _plantilla_publicada(client, admin_token)
     a = _auditoria(client, admin_token, pid, fecha_prevista="2027-03-01", ventana_hasta="2027-03-05")
     r = client.patch(f"{BASE}/{a['id']}", headers=auth(admin_token),
                      json={"fecha_prevista": "2027-03-08", "ventana_hasta": "2027-03-12"})

@@ -207,7 +207,7 @@ de cuadernos propios compartidos así, y cada lectura queda en `audit_log`
   |---|---|---|
   | `notebooks` | Cuadernos de la papelera | Que se tiraron |
   | `notebook_pages` | Páginas de la papelera | Que se tiraron |
-  | `notebook_attachments` | Adjuntos de páginas en la papelera | Su alta |
+  | `notebook_attachments` | Adjuntos de páginas en la papelera (D-27: documentos del gestor del módulo `cuaderno`) | Su alta |
 
   Se puede bloquear por `owner_id` (persona), cuaderno, sección o página. Un
   bloqueo impide borrar venga de donde venga: papelera, purga diaria, supresión
@@ -236,7 +236,7 @@ de cuadernos propios compartidos así, y cada lectura queda en `audit_log`
 | `notebook_items` | Índice de casillas (hecha, fecha, aviso) y etiquetas de cada página |
 | `notebook_links` | Vínculos nota ↔ objeto (`mention` o `created`) |
 | `etiquetas` (`ambito = privada`, `contexto = cuaderno`) | Etiquetas propias de cada persona (01-12-2026, D-26, migración 244: antes `notebook_tags`, mismos ids). Modelo y servicio comunes de etiquetas (`app/models/etiquetas.py`, `app/services/etiquetas.py`); se pintan con la pieza `Etiqueta` del kit. Rutas y respuestas sin cambios. |
-| `notebook_attachments` | Adjuntos, imágenes, dibujos (trazos en `meta`) y audios |
+| `documents` (`modulo = cuaderno`) | Adjuntos, imágenes, dibujos (trazos en el metadato `meta`) y audios. 01-12-2026, D-27, migración 257: antes `notebook_attachments` (mismos ids); documento del gestor con su versión (el fichero sigue en el almacén común, en la misma clave), enlaces con su página (`notebook_page`) y su dueña (`user`, rol `dueno`) y la clase en el metadato `clase`. Solo se ve por el cuaderno con el permiso de la página; el gestor no lo lista ni lo indexa ([DOCUMENTOS.md](DOCUMENTOS.md) §28). Rutas y respuestas sin cambios. |
 | `notebook_templates` | Plantillas de la empresa |
 
 El dueño (`owner_id`) se repite en cada nivel para poder bloquear, exportar y

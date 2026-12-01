@@ -278,7 +278,10 @@ def legibles(db, user, m: Optional[Mapa] = None):
     if m.defecto == "restringido":
         restringido = true()
     else:
-        restringido = or_(Document.clasificacion == "restringido",
+        # 01-12-2026: con la clasificación propia vacía (NULL), `= 'restringido'` da NULL en SQL y
+        # `NOT (…)` también: el documento no salía por el acceso implícito (dirección, proyecto)
+        # aunque la ficha sí lo abría. `_en` ya cubría el mismo caso para carpeta y tipo.
+        restringido = or_(and_(Document.clasificacion.isnot(None), Document.clasificacion == "restringido"),
                           _en(Document.carpeta_id, carpetas_restringidas),
                           _en(Document.tipo_id, tipos_restringidos))
     implicito = or_(

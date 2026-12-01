@@ -114,13 +114,24 @@ def test_un_valor_explicito_no_se_sobreescribe(db, sesion_de_produccion):
     Se lee tras el `flush` y antes del `commit`: releer la fila después sería
     una lectura cruzada que el filtro impide, con razón.
     """
+    from app.db.contexto_de_tenant import TenantIsolationError
+    from app.db.contexto_de_tenant import con_empresa
     from app.models.performance import ReviewCycle
 
+    # 29-11-2026 (revisión multitenant, docs/seguridad/multitenant.md): escribir en otra empresa
+    # se dice con `con_empresa`; sin decirlo, el valor explícito tampoco se reescribe en silencio:
+    # el guardado se corta.
     c = ReviewCycle(name="Ciclo", created_by="u1", organization_id=OTRA)
     db.add(c)
-    db.flush()
-    assert c.organization_id == OTRA
+    with pytest.raises(TenantIsolationError):
+        db.flush()
     db.rollback()
+    with con_empresa(db, OTRA):
+        c = ReviewCycle(name="Ciclo", created_by="u1", organization_id=OTRA)
+        db.add(c)
+        db.flush()
+        assert c.organization_id == OTRA
+        db.rollback()
 
 
 def test_un_ajuste_creado_por_una_empresa_es_suyo(db, sesion_de_produccion):

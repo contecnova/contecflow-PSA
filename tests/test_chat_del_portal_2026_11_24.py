@@ -359,6 +359,7 @@ def test_no_se_edita_lo_ajeno_ni_fuera_de_plazo(client, admin_token, db):
 
 
 def test_borrar_quita_texto_adjuntos_y_fichero(client, admin_token, db, almacen):
+    from app.models.portal_conversations import PortalConversationMessageVersion
     from app.services.documentos import adjuntos as gestor
     e = _escenario(client, admin_token, db, "ED3")
     m = client.post(f"{_portal(e.conv)}/attachments", files={"file": ("a.pdf", PDF, "application/pdf")},
@@ -521,7 +522,12 @@ def test_capacidad_y_ajustes_declarados():
     claves = {k for k, _, _ in RUNTIME_FLAG_GROUPS["portal_chat"]}
     assert claves == {"PORTAL_CHAT_CALLS_ENABLED", "PORTAL_CHAT_VIDEO_ENABLED", "PORTAL_CHAT_ATTACHMENTS_ENABLED",
                       "PORTAL_CHAT_ALLOWED_EXTENSIONS", "PORTAL_CHAT_MAX_FILE_MB",
-                      "PORTAL_CHAT_EDIT_WINDOW_MINUTES", "PORTAL_CHAT_CALL_RING_SECONDS"}
+                      "PORTAL_CHAT_EDIT_WINDOW_MINUTES", "PORTAL_CHAT_CALL_RING_SECONDS",
+                      # Grabación con consentimiento (tests/test_grabacion_con_consentimiento_2026_11_24.py):
+                      # sus ajustes viven en el mismo grupo de la pantalla.
+                      "PORTAL_CHAT_RECORDING_ENABLED", "PORTAL_CHAT_TRANSCRIPTION_ENABLED",
+                      "PORTAL_CHAT_RECORDING_RETENTION_DAYS", "PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS",
+                      "PORTAL_CHAT_RECORDING_NOTICE"}
     assert all(hasattr(settings, k) for k in claves)
     assert "id: 'portal-chat'" in (RAIZ / "frontend/src/pages/settings/catalogoDeAjustes.tsx").read_text(encoding="utf-8")
 

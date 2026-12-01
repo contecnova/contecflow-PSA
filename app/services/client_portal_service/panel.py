@@ -18,6 +18,7 @@ from app.models.service_desk import Ticket, TicketStatus
 from sqlalchemy import func
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 
 # ── Serializers ───────────────────────────────────────────────────────────────

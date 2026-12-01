@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision: str = "086_org_scim_token_hash"
-down_revision: Union[str, None] = "085_settings_audit_log"
+down_revision = "085_settings_audit_log"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

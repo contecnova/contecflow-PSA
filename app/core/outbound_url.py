@@ -148,6 +148,22 @@ def es_red_prohibida(ip_str: str) -> bool:
         return True
 
 
+def es_ip_de_red_local(ip_str: str) -> bool:
+    """`True` si la IP (texto) es de esta máquina o de una red privada (bucle, privada, enlace local).
+
+    La clasificación de IP vive solo aquí (un solo guardia). La usa el conocimiento para decidir
+    qué proveedor de IA es «local» (`app/services/conocimiento/proveedores.py`). Un texto que no es
+    IP no es local (no se resuelven nombres: fallar cerrado).
+    """
+    try:
+        ip = ipaddress.ip_address(str(ip_str).split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
 def _es_red_prohibida(ip_obj) -> bool:
     if isinstance(ip_obj, ipaddress.IPv6Address):
         if ip_obj.ipv4_mapped is not None:

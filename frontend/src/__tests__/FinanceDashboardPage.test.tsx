@@ -37,11 +37,19 @@ vi.mock('../services/api', () => ({
 // Periodo libre (16-11-2026): el selector pide los límites de la API; sin ellos, los de por defecto.
 vi.mock('../services/api/periodo', () => ({ periodoApi: { limites: () => Promise.resolve(null) } }))
 vi.mock('../services/api/todasLasPaginas', () => ({ todasLasPaginas: () => Promise.resolve({ data: [] }) }))
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ puede: () => true }) }))
+// 01-12-2026: las teselas leen `AuthContext` (cifra del catálogo): el mock conserva el resto del módulo.
+vi.mock('../context/AuthContext', async (original) => ({
+  ...(await original<typeof import('../context/AuthContext')>()),
+  useAuth: () => ({ puede: () => true }),
+}))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
-vi.mock('../i18n/AppLangContext', () => ({ useAppLang: () => ({ t: (k: string) => k, lang: 'en' }) }))
+vi.mock('../i18n/AppLangContext', () => ({ useAppLang: () => ({ t: (k: string) => k, lang: 'en' }), useAppT: () => (k: string) => k }))
 
 import FinanceDashboardPage from '../pages/FinanceDashboardPage'
+
+// 01-12-2026: las cifras salen con el formato regional activo (no con el idioma de la interfaz):
+// «123,456» o «123.456» según la configuración; se compara el número, no el separador.
+const cifra = (n: string) => new RegExp(`^${n.replace(',', '[.,\u00a0\u202f]')}$`)
 
 describe('FinanceDashboardPage', () => {
   it('enseña los totales de portfolio y los ingresos facturados de cada proyecto', async () => {
@@ -52,13 +60,13 @@ describe('FinanceDashboardPage', () => {
         </QueryClientProvider>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('123,456')).toBeTruthy()
+    expect(await screen.findByText(cifra('123,456'))).toBeTruthy()
     expect(await screen.findByText('ERP Acme')).toBeTruthy()
-    expect(screen.getAllByText('50,000').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('30,000').length).toBeGreaterThan(0)
-    expect(screen.queryByText('999,999')).toBeNull()
+    expect(screen.getAllByText(cifra('50,000')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(cifra('30,000')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(cifra('999,999'))).toBeNull()
     // Pipeline: solo las abiertas (ni ganadas ni perdidas), con `expected_revenue`.
-    expect(screen.getAllByText('70,000').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(cifra('70,000')).length).toBeGreaterThan(0)
     expect(screen.getByText('pagina_findash.oportunidades_abiertas_hoy')).toBeTruthy()
   })
 
@@ -73,7 +81,7 @@ describe('FinanceDashboardPage', () => {
         </QueryClientProvider>
       </MemoryRouter>,
     )
-    await screen.findByText('123,456')
+    await screen.findByText(cifra('123,456'))
     expect(summary).toHaveBeenCalledWith(expect.objectContaining({ days: 30 }))
     expect(projects).toHaveBeenCalledWith(expect.objectContaining({ days: 30 }))
   })

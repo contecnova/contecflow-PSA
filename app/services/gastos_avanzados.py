@@ -112,6 +112,9 @@ def aplicar_kilometraje(db: Session, expense: Expense) -> None:
 #: conservación); para corregirlo se rechaza o se anula el gasto. Además, el
 #: bloqueo legal general (`app/db/bloqueo_legal.py`, tipo `expense_attachments`)
 #: impide borrarlo mientras haya un bloqueo activo.
+ESTADOS_CON_JUSTIFICANTE_FIRME = (ExpenseStatus.approved, ExpenseStatus.reimbursed)
+
+#: D-27 (01-12-2026, migración 257): cada justificante es un documento del gestor propiedad de este módulo.
 MODULO = "gastos"
 
 
@@ -139,7 +142,6 @@ def _justificante(db: Session, attachment_id: str) -> Justificante:
     if doc is None:
         raise error(404, "no_encontrado", detail="Justificante no encontrado", que="justificante")
     return Justificante(doc)
-ESTADOS_CON_JUSTIFICANTE_FIRME = (ExpenseStatus.approved, ExpenseStatus.reimbursed)
 
 
 def _justificantes_editables(e: Expense) -> None:

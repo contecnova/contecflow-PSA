@@ -58,6 +58,9 @@ _SALIDAS_REVISADAS = {
     "services/reuniones/conectores/__init__.py", "services/teams_bot.py",
     "services/service_desk/canal_slack.py", "services/service_desk/buzones.py",
     "services/cab_service/integraciones.py",
+    # Host acotado: el servidor de transcripción LOCAL; solo se llama si su dirección es local
+    # (`conocimiento.proveedores._host_local`), justo lo que el guardia de salidas prohíbe.
+    "services/conocimiento/medios.py",
 }
 
 

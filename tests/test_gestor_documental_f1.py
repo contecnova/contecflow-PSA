@@ -148,6 +148,8 @@ def test_la_lista_y_la_ficha_dicen_lo_mismo(client, admin_token, pm_token, dev_t
     b = _carpeta(client, admin_token, "Contrato B", padre=a)
     c = _carpeta(client, admin_token, "Contrato C", padre=a, hereda_permisos=False)
     docs = [_subir(client, admin_token, f"d{i}", carpeta=x) for i, x in enumerate((a, b, c, a, b))]
+    # Para subir a una carpeta hay que poder editarla (docs/DOCUMENTOS.md §3, regla 6): se le concede al PM.
+    _conceder(client, admin_token, b, user_id="pm-test-id", access_level="editor")
     docs.append(_subir(client, pm_token, "del pm", carpeta=b))
     _conceder(client, admin_token, a, role="employee")
     _conceder(client, admin_token, b, user_id="dev-test-id", denegar=True)

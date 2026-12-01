@@ -91,9 +91,9 @@
    "zh": "不能从「{desde}」转为「{hasta}」"
   },
   "cert_entidad_repetida": {
-   "es": "Ya hay una empresa colaboradora con ese nombre",
-   "en": "There is already a partner company with that name",
-   "zh": "已存在同名合作公司"
+   "es": "Ese tercero ya es una empresa colaboradora de ese tipo",
+   "en": "That third party is already a partner company of that type",
+   "zh": "该第三方已是此类型的合作公司"
   },
   "cert_auditor_suprimido": {
    "es": "Los datos de este auditor se suprimieron (RGPD)",

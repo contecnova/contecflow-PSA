@@ -54,6 +54,8 @@ def test_resumen_ia_no_devuelve_el_error_del_proveedor(client, admin_token, monk
     monkeypatch.setattr(mod, "get_document_or_404", lambda *_a, **_k: doc)
     monkeypatch.setattr(mod, "check_document_access", lambda *_a, **_k: None)
     monkeypatch.setattr(mod.doc_svc, "extract_document_text", lambda *_a, **_k: "texto")
+    # Gestor documental F1 (D6): antes se mira el tope de clasificación del documento (aquí, uno de mentira).
+    monkeypatch.setattr("app.services.documentos.servicio.exigir_ia_externa", lambda *_a, **_k: None)
 
     def _falla(*_a, **_k):
         raise RuntimeError("Incorrect API key provided: sk-abc123SECRETO")

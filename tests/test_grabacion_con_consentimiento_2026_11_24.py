@@ -98,7 +98,9 @@ def test_sin_consentimiento_no_se_graba_y_con_el_si(client, admin_token, db, liv
     llamadas = client.get(f"{_ope(e.conv)}/calls", headers=auth(admin_token)).json()["items"]
     assert next(c for c in llamadas if c["id"] == call_id)["is_recorded"] is True
 
-    # Evidencia completa.
+    # Evidencia completa. `exigir_consentimiento` (arriba) cargó la fila en ESTA sesión cuando estaba
+    # pendiente; el consentimiento lo escribió la API en otra: se relee de la base.
+    db.expire_all()
     fila = db.query(PortalCallRecordingConsent).filter(PortalCallRecordingConsent.call_id == call_id).one()
     assert fila.status == "granted" and fila.client_user_id == e.cliente.id and fila.organization_id == e.org
     assert fila.decided_at is not None and fila.notice_text and len(fila.notice_sha256) == 64

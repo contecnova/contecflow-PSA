@@ -54,7 +54,7 @@ async function montar() {
 }
 
 // Pantalla pesada (carga el análisis completo): margen para máquinas cargadas.
-describe('AnalisisDelCambio', { timeout: 30000 }, () => {
+describe('AnalisisDelCambio', { timeout: 90000 }, () => {
   it('el desplegable de CI afectado enseña el nombre y el tipo, no el id', async () => {
     const { container } = await montar()
     const opciones = Array.from(container.querySelectorAll('option')).map(o => o.textContent ?? '')

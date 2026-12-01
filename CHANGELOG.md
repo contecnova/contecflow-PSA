@@ -4,6 +4,218 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Prueba general, cierre: nombres sin definir en el servidor y comprobaciones del frontend (01-12-2026; sin migración)
+
+Arreglos de la prueba general final que cambian comportamiento:
+
+- **Servidor (NameError en ejecución)**: `texto` (catálogo de textos de salida) se usaba sin importar en
+  `client_service` (borrar un cliente con dependencias y mensajes de éxito), `ai_copilot_service` (anomalías de
+  imputación), `custom_fields_service`, `expense_service` y `automations_service/reglas` (borrar una regla): esas
+  operaciones daban 500. Ahora salen en el idioma de la petición.
+- **Externos**: el trabajo diario `caducar_accesos` fallaba al avisar al responsable interno de un acceso caducado
+  (`uid` sin definir); el aviso sale en el idioma del responsable.
+- **Ficha de PIR**: una persona que ya no está en la lista salía con su id; ahora sale «persona no disponible».
+- **Rutas antiguas** (`/data-explorer`, `/report-builder`, `/chat/admin`): dejan de estar declaradas como pantallas
+  protegidas; son redirecciones (`rutasAntiguas.ts`) y la pantalla de destino aplica su propio permiso.
+- **Vacíos de lista al kit**: «sin preguntas» de las evaluaciones y «sin evaluaciones» de la ficha de proveedor usan
+  `EmptyState` compacto.
+- **Hub de IA**: el módulo `conocimiento` (Documentos: preguntas con cita) tiene nombre en es/en/zh.
+- **Diccionarios**: quitadas cuatro claves duplicadas de `err_srv` (`aud_ia_*`, `frm_respuestas_incompletas`).
+
+## Prueba general, grupo C: auditorías, formularios, GRC/BPM, multitenant y migraciones (01-12-2026; migración `259_coste_de_preguntas_en_numeric`)
+
+Arreglos de la prueba general final que cambian comportamiento:
+
+- **Auditorías F5 (externos)**: sin fila de configuración de la empresa, conceder un acceso a un auditor externo
+  o leer/guardar la configuración de externos daba 500: los valores por defecto (`externos_codigo`,
+  `externos_max_dias` 30, `externos_intentos_max` 5) no estaban en `DEFECTOS`. La fila de configuración se da de
+  alta en un solo sitio (`datos.config_para_guardar`), no en cuatro.
+- **Formularios publicados**: la guarda del ORM (`app/db/formularios_congelados.py`) no vigilaba las versiones
+  publicadas (comparaba `grupo is session.dirty`, que nunca es cierto): ahora cambiar la huella, el número, los
+  idiomas o quién/cuándo se publicó una versión publicada se corta con 409 `frm_version_congelada`, como decía la
+  documentación (docs/AUDITORIAS.md §10.4).
+- **Teams en las configuraciones de canal**: el webhook de Teams (`microsoft.teams_webhook`, donde lo dejó la
+  migración 232) no estaba en el registro de credenciales: guardarlo o leerlo daba «campo desconocido». Entra en el
+  registro como proveedor propio (distinto del de M365 BI, `ms_graph`).
+- **GRC**: la matriz por defecto ya no siembra el módulo `reports` (sus rutas se retiraron con el constructor único
+  de informes y sus casillas no gobernaban nada). No se pasó a `analitica` a propósito: el «no» de `employee`
+  habría cerrado la analítica.
+- **Trabajos de fondo**: la carga del almacén analítico va empresa a empresa con `en_cada_organizacion` (sesión y
+  contexto de cada una), el alias `bi_scheduled_delivery_run` también, y el reloj común de flujos queda declarado
+  «por fila». Fuera `almacen.cargar_todas`, que recorría las empresas a mano.
+- **Motor BPMN**: la hora de cada paso es estrictamente creciente en el proceso; con un reloj de poca resolución
+  (Windows) dos pasos empataban y el historial y el nodo en curso de un flujo con error salían desordenados.
+- **Capa HTTP fuera de los servicios**: la traducción de las respuestas de Certificaciones (`RutaTraducida`) vive en
+  la ruta del API (el servicio solo traduce el JSON); el vigilante de conexiones vivas reconoce la desconexión sin
+  importar Starlette.
+- **Auditoría**: `audit_log` acepta un sujeto sin `full_name` (servicios que auditan en nombre de un proceso).
+- **Semilla de ALM**: los fabricantes de ejemplo toman el código `SUB-` de la numeración común (`next_sub_code`,
+  que admite la empresa explícita).
+- **Evaluaciones de desempeño**: las preguntas del cuestionario (motor común) llevan la empresa de su fila.
+- **Catálogo BPM**: «Predicción de sobrecoste» sin el identificador interno en la descripción; el diagrama lineal
+  del chat del portal tiene sus 9 pasos.
+- **Migraciones antiguas** (sin cambio de esquema): la 092, la 161 y la 189 ya no se paran en una cadena desde cero
+  sobre SQLite cuando la tabla o la columna ya no existen (la cadena vuelve a llegar a la 200 sobre una base vacía); las 2f165b37, 086, 097, 162 y 171 declaran `down_revision` sin
+  anotación de tipo (las herramientas que leen la cadena por texto veían cinco cabezas falsas). Las claves ajenas
+  compuestas del tipo de auditoría declaran `ondelete="NO ACTION"` (igual que en la base: sin migración).
+- `.env.example`: `CELERY_COLA_DOCUMENTOS`, `FLUJOS_PLAZOS_EN_HORARIO_LABORAL` y `FLUJOS_EN_MOTOR_BPMN`.
+- **Migración 259**: `analitica_preguntas.coste` (coste de IA de una pregunta al motor analítico) pasa de `Float`
+  a `Numeric(18, 6)`, como el resto de costes de IA; los valores se conservan.
+
+## Prueba general, grupo A: chat del portal, conocimiento, gestor documental, Service Desk e integraciones (01-12-2026; sin migración nueva)
+
+Arreglos de la prueba general final que cambian comportamiento:
+
+- **Portal de clientes**: dar de alta un usuario del portal (y con ello el chat del portal, las llamadas, la
+  grabación con consentimiento, los adjuntos y la valoración de respuestas) devolvía 500: el mensaje de
+  confirmación usaba el catálogo de textos sin importarlo. Lo mismo en el panel del cliente, el borrado de
+  etiquetas, columnas, planes, calendarios y festivos de la CMDB/wiki y el aviso «sin empresa destinataria» del
+  multicanal del Service Desk.
+- **Bots de Slack y Teams**: cualquier comando de alguien sin usuario único, y `verificar`/`vincular`, daban 500
+  (el texto del mensaje tapaba la función de textos). Vuelven a contestar en el chat.
+- **Avisos del Service Desk**: sin SMTP configurado, cada evento de ticket fallaba (y se deshacía lo que el flujo
+  hubiera hecho, p. ej. pasar a «en curso»); ahora el correo no sale, se anota el motivo y el resto sigue.
+- **Jira**: guardar la conexión de tareas por primera vez daba 500 (la fila se escribía antes de tener la clave
+  del proyecto).
+- **Credenciales globales** (`org_id` vacío, superadmin): se guardaban con la empresa de la sesión; ahora quedan
+  globales de verdad (respaldo de e-firma y del resto del almacén común).
+- **CMDB**: cambiar un CI desde la pantalla daba 500 al anotar el historial de cada campo.
+- **Gestor documental**: un documento sin clasificación propia no salía en la lista para quien lo ve por
+  dirección o por proyecto, aunque la ficha sí lo abría (comparación con NULL en SQL). Ahora la lista y la ficha
+  dicen lo mismo.
+- **Wiki**: borrar una página borra sus enlaces de etiquetas también donde la base no aplica la cascada.
+- **Suscripciones push**: reasignar un endpoint que era de otra empresa daba 500; la entrada de auditoría de la
+  otra empresa se escribe declarándolo (`con_empresa`).
+- **Certificaciones**: generar el proyecto desde una plantilla con documentos daba error (dato `{clave}` del texto).
+  Los textos del servidor admiten ya datos llamados `clave` o `idioma`.
+- **Presupuestos y Nexus**: el aviso de presupuesto sin disponible o por encima del techo, y el modo degradado del
+  agente, fallaban al construir su texto.
+- **Conocimiento**: la clasificación «IA local» usa la del guardia central de salidas (`es_ip_de_red_local`); la
+  llamada al servidor de transcripción local queda declarada en docs/seguridad/entrada_y_salida.md.
+- **Migraciones** (sin revisión nueva): la 252 guarda `NULL` y no el JSON `null` en los datos vacíos (su
+  comprobación fila a fila fallaba) y la 226 lee las columnas con su propia conexión. docs/DESPLIEGUE.md lista las
+  destructivas desde la 225 con su revisión completa.
+
+## Prueba general, grupo B: motor analítico, salidas legibles y textos (01-12-2026; sin migración)
+
+Arreglos de la prueba general final sobre el motor analítico (F1–F5b), las salidas legibles y los textos del servidor.
+
+- **Seguridad del motor analítico**: la política del SQL libre no veía el `FROM` de cada `SELECT` con la versión de
+  `sqlglot` instalada (30.x llama `from_` a esa parte), así que una columna sin calificar (`SELECT SUM(coste) FROM
+  ana_v_imputaciones`) se aceptaba aunque fuera salarial o personal y quien preguntaba no tuviera la capacidad
+  (`costes.ver`, `analitica.datos_personales`). Ahora se rechaza con `analitica_columna_no_permitida` (403), como dice
+  docs/MOTOR_ANALITICO.md §5.
+- **Motor analítico**: todas las respuestas con recibo fallaban con «El motor analítico ha fallado» (el recibo usaba el
+  catálogo de textos sin importarlo): preguntas, Nexus, MCP, informes, proyecciones y presupuestos vuelven a responder.
+  Las 133 series de las alertas como métricas (`serie_*`) devolvían siempre cero filas (un `return` fuera de su `if`):
+  vuelven a dar la misma cifra que la alerta. Las etiquetas y descripciones de las métricas del catálogo
+  (`gobierno.py`) volvían a pasar por el catálogo de textos en lugar de por su traducción (`*_i18n`).
+- **Exportar** una métrica o un informe con varios bloques: la cabecera de las columnas fijas (`Concepto`, `Valor`,
+  `Métrica`) sale en el idioma de quien exporta (antes «Etiqueta»/«Valor» en castellano en cualquier idioma).
+- **Bloqueo legal de los comentarios de paneles de BI**: tipo nuevo `dashboard_comments` (por comentario, autor o
+  panel; es/en/zh). El borrado RGPD de una persona fallaba con un error interno; ahora tacha sus comentarios y, bajo
+  bloqueo, deja el texto sin autor (el bloqueo se mira antes de quitar el autor).
+- **Sin ids a la vista**: el PR, el commit y el cambio ITSM de «Del ticket al PR» ya no llevan el identificador interno
+  de la ejecución: dicen la rama y la referencia del ticket o tarea. Los ingresos por contrato de un contrato que ya no
+  existe salen como «Contrato desconocido» en lugar de su id.
+- **Textos**: la descripción de la fila de ajustes de los conectores de BI ETL y de Office 365 sale del catálogo
+  (es/en/zh); las certificaciones tienen en inglés y chino los dos textos que faltaban; los campos de bloqueo legal
+  nuevos (auditorías, conocimiento, motor analítico, documentos...) tienen su nombre en es/en/zh en GRC. El idioma de
+  respaldo sale de `IDIOMA_DE_RESPALDO` en todo el servidor (antes `"es"` escrito a mano en 19 ficheros).
+
+## Todos los secretos en el almacén común; textos del servidor y salidas sin nada técnico (01-12-2026; migración `258_secretos_restantes_en_almacen_comun`)
+
+Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-16),
+[docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md) y [docs/GUIA_DE_DISENO.md](docs/GUIA_DE_DISENO.md)
+§10.2. Sin probar todavía (prueba general; tests en `tests/test_d16_secretos_restantes.py`,
+`tests/test_salidas_legibles_2026_12_01.py`, el vigilante ampliado `tests/test_textos_de_salida_sin_frases_fijas.py`
+y adaptados). La migración es **destructiva** (copia, comprobación valor a valor y solo entonces borra; vuelta atrás
+real): [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2. Necesita la `SECRET_KEY` (y las anteriores) con las que se cifraron.
+
+- **D-16 hecho completo**: ningún secreto de integración vive ya fuera de `integration_credentials`. Pasan al almacén
+  común, con su rotación de clave, la auditoría de cada cambio y su borrado al borrar la conexión: la clave de los
+  proveedores de IA, el secreto OIDC del SSO, el secreto de firma de los webhooks salientes (la semilla lo dejaba en
+  claro), la configuración con credenciales del discovery de la CMDB, los secretos de los ajustes JSON de BI ETL,
+  BI de Office 365 y el asistente de reuniones, las credenciales y tokens OAuth de DocuSign y Adobe Sign (ahora son las
+  mismas que la pantalla de credenciales de Integraciones: una sola fuente), el secreto del webhook de Jira y los
+  secretos que algunas empresas tenían como ajuste de respaldo (`SLACK_BOT_TOKEN`, `TWILIO_AUTH_TOKEN`...).
+  **Cambios visibles**: un ajuste general que es un secreto de integración (`SLACK_WEBHOOK_URL`, `STRIPE_SECRET_KEY`...)
+  ya no se puede guardar por la API de ajustes, ni siquiera el superadmin (422 `ajuste_secreto_en_credenciales`: va en
+  Integraciones → Credenciales); borrar una conexión (o un SSO o un webhook) borra sus secretos; las credenciales de
+  DocuSign/Adobe de la pantalla de e-firma y de la de credenciales son las mismas. Si una empresa tenía el mismo secreto
+  en dos sitios con valores distintos, se queda el que se usaba y el otro se conserva cifrado e inerte (no se pierde).
+- **Textos del servidor (cierre del 12d)**: salen en el idioma de quien los lee las tablas código → etiqueta que
+  quedaban en castellano fijo (etapas de oportunidad, estados y tipos de contrato, riesgo, habilidades, activos,
+  motores semánticos, estados de UAT del portal en sus 8 idiomas...) y todos los rótulos de las métricas de informes
+  (también los meses, antes «Ene 2024» fijo); el contenido de ejemplo que se copia a la empresa (políticas de gastos y
+  licencias, regla de ausencias con sus turnos y flujo, biblioteca de demanda) en el idioma de la empresa; el PR, el
+  commit, el estado del PR y el cambio ITSM de «Del ticket al PR» en el idioma de la empresa y con su marca (decía
+  «contecflow» a mano); las tarjetas de Slack/Teams (antes inglés o castellano fijos, el tipo en crudo y «NexusPM» en
+  el pie); las notas de adjuntos de los canales; los avisos de la demanda (también el estado, antes en crudo); la
+  simulación de aprobaciones (antes `user:<id>` o `role:pm (sin usuario activo)`). El vigilante ve ahora las tablas
+  código → etiqueta, los `return` de texto y las notas de los canales, y ya no tiene excepciones «pendientes».
+- **Nada técnico en las salidas**: las exportaciones de imputaciones, proyectos y recursos (cabeceras en inglés,
+  «Yes/No», tipo y estado del proyecto en crudo) y la de la recertificación de accesos (cabeceras técnicas, rol y
+  decisión en crudo) salen en el idioma de quien descarga; la tabla y los gráficos de una métrica ya no enseñan la clave
+  técnica como cabecera ni como serie (ni columnas técnicas); las métricas ya no rotulan con un código en crudo ni con
+  un identificador; los errores del conector de BI de Office 365 salen en el idioma de la persona.
+
+## Un tercero, una ficha; historiales en la cadena común; alerta de riesgo de proyecto (01-12-2026; migraciones `255_terceros_maestro_unico` y `256_historiales_de_producto_en_cadena`)
+
+Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-19, D-15 y D-32) y
+[docs/PROVEEDORES_Y_EXTERNALIZACION.md](docs/PROVEEDORES_Y_EXTERNALIZACION.md) §18. Sin probar todavía (prueba general;
+tests en `tests/test_terceros_unicos_y_alerta_de_riesgo.py` y `tests/test_historiales_de_producto_en_cadena.py`). Las
+dos migraciones son **destructivas** (copia con los mismos ids o fusión comprobada, copia completa de lo que se retira
+en la auditoría común encadenada, comprobación fila a fila y solo entonces borra; vuelta atrás real):
+[docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2.
+
+- **Maestro único de terceros (D-19, migración 255)**: un tercero es una sola ficha (`subcontractors`) con roles
+  (subcontrata, fabricante, entidad de certificación, otro proveedor). Los proveedores de ALM (`alm_vendors`, retirada)
+  son terceros con el rol «fabricante» (mismo id; el que una subcontrata enlazaba se fusiona en ella); las empresas
+  colaboradoras y los proveedores críticos de Certificaciones apuntan siempre a su tercero (por enlace, por nombre o
+  uno nuevo). `vendor_scores`, `cert_proveedores` y `supplier_risk_assessments` son evaluaciones del mismo tercero y
+  se ven juntas en su ficha. **Cambios visibles**: Licencias y equipos → Proveedores lista los terceros con el rol
+  «fabricante» con la misma ficha que Proveedores (el CIF/NIF ya se ve al editar; nuevo campo «Web de soporte»); dar
+  de alta con un nombre que ya existe añade el rol en vez de repetir la ficha; «eliminar» quita el rol; la
+  clasificación de la ficha edita roles y datos de fabricante (fuera «Mismo proveedor en ALM»); Certificaciones elige
+  el tercero en una lista. **API**: `/alm/vendors` devuelve la forma de `/enterprise/subcontractors` (+
+  `contracts_count`; `tax_id` → `vat_number`); `sw_products.alm_vendor_id` → `vendor_id`; `/enterprise/subcontractors`
+  admite `?role=`; la valoración del cuadro de proveedor sale como código (`rating`) y texto traducido
+  (`rating_label`); contratos, licencias y activos de ALM rechazan un `vendor_id` que no es de la empresa. GRC: altas,
+  roles y puntuaciones de desempeño auditados; RGPD del contacto de soporte de un freelance.
+- **Historiales de producto en la cadena común (D-15, migración 256)**: `sd_ticket_history`, `sd_sla_events`,
+  `cmdb_changelog`, `alm_asset_history`, `alm_eventos`, `task_movement_logs` y `skill_history` pasan a `audit_logs` y
+  se retiran. Sin duplicar: los cambios de estado, prioridad, agente y cola del ticket y los avisos e incumplimientos
+  de SLA, OLA y UC son su evento de ticket. Pantallas con la misma forma; resúmenes del CI y notas de competencias por
+  clave (es/en/zh); el historial ya no se pierde al borrar la ficha. Se quedan, con motivo medido: versiones de
+  formularios dinámicos (ahora auditadas), control del escalado, feed de actividad y notas de versión.
+- **Alerta de riesgo de proyecto (D-32, sin migración)**: nueva regla «Riesgo de proyecto» en Configuración ›
+  Alertas que lee la fuente única del riesgo (`riesgo_de_proyecto`: semáforo de `project_risk_scores`) con umbral por
+  empresa (nivel 1-4, 3 por defecto); una sola alerta abierta por proyecto en la bandeja común (se pone al día y se
+  resuelve sola). Las alertas de fábrica que una empresa no tenía aparecen ahora en Configuración › Alertas.
+
+## Adjuntos de los módulos en el gestor documental (01-12-2026; migración `257_adjuntos_en_el_gestor`)
+
+Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-27) y [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md)
+§28. Sin probar todavía (prueba general; tests en `tests/test_d27_adjuntos_en_el_gestor.py`). La migración es
+**destructiva** (copia con los mismos ids sin copiar bytes, comprueba fila a fila y solo entonces borra las nueve
+tablas; vuelta atrás real): [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) B.2.
+
+- **Un solo almacén de adjuntos**: los justificantes de gasto, los adjuntos del cuaderno, del chat interno (con sus
+  versiones, miniatura, antivirus, DLP, cuarentena y texto para la búsqueda), del chat del portal y del chat en vivo, los
+  documentos publicados en el portal del cliente (con su evidencia de firma) y los documentos de proveedor (con su
+  caducidad) son documentos del gestor **propiedad de su módulo**. Los adjuntos de ALM son enlaces del documento con su
+  activo, acta o factura. Pantallas y API sin cambios; cada módulo decide quién los ve, como antes.
+- **El gestor no los enseña**: no salen en Documentos, la búsqueda, el índice de conocimiento, la papelera ni las
+  carpetas. Comparten con él la clasificación, la marca de agua al descargar (los justificantes de gasto se descargan
+  por la aplicación, ruta nueva `GET /api/v1/expenses/attachments/{id}/file`, cuando la marca hace falta), la retención y
+  el bloqueo legal por tipo y el borrado de los ficheros al confirmar.
+- **GRC**: tipos de retención y bloqueo nuevos «Chat interno: adjuntos» y «Documentos publicados en el portal del
+  cliente»; los de siempre (justificantes, adjuntos del cuaderno, de los chats, documentos de proveedor) conservan su
+  clave y los bloqueos guardados. Tarea diaria nueva `documentos-purgar-adjuntos-huerfanos` (03:35): borra los
+  documentos de módulo cuya ficha ya no existe, salvo bloqueo legal. La supresión RGPD del chat interno borra ahora
+  también los adjuntos que un cliente subió sin mensaje.
+
 ## Duplicados, lote B: estados de tarea, webhooks entrantes, secretos de las conexiones y riesgo de proyecto (01-12-2026; migraciones `250_estados_de_tarea_un_modelo`, `251_webhooks_entrantes_comunes`, `253_secretos_de_conexiones_en_almacen_comun` y `254_riesgo_de_proyecto_unico`)
 
 Detalle en [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) (D-11, D-16, D-17, D-29, D-32). Sin probar

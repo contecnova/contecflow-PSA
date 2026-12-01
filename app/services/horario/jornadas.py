@@ -12,6 +12,10 @@ import json
 import uuid
 from datetime import date
 from typing import Optional
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 from sqlalchemy.orm import Session
 

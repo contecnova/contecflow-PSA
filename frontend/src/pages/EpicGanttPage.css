@@ -110,9 +110,8 @@
 .egantt-row-7 {
   margin-top: var(--space-4);
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   gap: var(--space-5);
-  flex-wrap: wrap;
 }
 
 .egantt-row-8 {

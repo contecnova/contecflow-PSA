@@ -21,11 +21,12 @@ def _titulos(r):
 def test_contratos_q_y_renovacion_urgente_se_filtran_y_paginan_en_el_servidor(client, db, admin_token):
     from app.core import timeutil
     from app.core.serializers import DIAS_RENOVACION_URGENTE
-    from app.models.alm import ALMContract, ALMVendor
+    from app.models.alm import ALMContract
+    from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
 
     sufijo = uuid.uuid4().hex[:6]
-    proveedor = _nuevo(db, ALMVendor, name=f"Zeta_100%_{sufijo}")
-    otro = _nuevo(db, ALMVendor, name=f"Otro-{sufijo}")
+    proveedor = _nuevo(db, Subcontractor, name=f"Zeta_100%_{sufijo}", code=f"SUB-Z{sufijo}", roles=["fabricante"])
+    otro = _nuevo(db, Subcontractor, name=f"Otro-{sufijo}", code=f"SUB-O{sufijo}", roles=["fabricante"])
     hoy = timeutil.today()
     _nuevo(db, ALMContract, title=f"Soporte-{sufijo}", reference=f"REF-{sufijo}", vendor_id=otro.id,
            renewal_date=hoy + dt.timedelta(days=DIAS_RENOVACION_URGENTE))      # urgente (limite)
@@ -54,10 +55,11 @@ def test_contratos_q_y_renovacion_urgente_se_filtran_y_paginan_en_el_servidor(cl
 
 
 def test_licencias_q_y_tipo_se_filtran_en_el_servidor(client, db, admin_token):
-    from app.models.alm import ALMLicense, ALMVendor
+    from app.models.alm import ALMLicense
+    from app.models.enterprise import Subcontractor
 
     sufijo = uuid.uuid4().hex[:6]
-    proveedor = _nuevo(db, ALMVendor, name=f"Acme-{sufijo}")
+    proveedor = _nuevo(db, Subcontractor, name=f"Acme-{sufijo}", code=f"SUB-A{sufijo}", roles=["fabricante"])
     uno = _nuevo(db, ALMLicense, name=f"Editor-{sufijo}", vendor_id=proveedor.id)
     _nuevo(db, ALMLicense, name=f"Otra-{sufijo}", type=uno.type)
     db.commit()   # ver el contrato: sin commit la primera petición deshacía las filas

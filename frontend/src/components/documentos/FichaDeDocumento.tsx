@@ -356,13 +356,13 @@ function VistaPrevia({ documentoId, version, destino, marcaDeAgua, botonDescarga
           {claseVista === 'pdf' ? (
             <iframe key={conPagina ?? undefined} src={conPagina ?? undefined} title={t('documentos.vista_previa_de', { nombre: version.file_name })} className="doc-visor" onError={() => setFallo(true)} />
           ) : clase === 'video' ? (
-            <video ref={el => { medioRef.current = el }} src={url} controls preload="metadata" className="doc-visor doc-visor--imagen"
+            <video controls ref={el => { medioRef.current = el }} src={url} preload="metadata" className="doc-visor doc-visor--imagen"
               aria-label={t('documentos.reproductor_de', { nombre: version.file_name })} data-testid="reproductor-de-medio"
               onLoadedMetadata={() => { if (segundo != null) saltar(segundo) }} onError={() => setFallo(true)}>
               <track kind="captions" />
             </video>
           ) : clase === 'audio' ? (
-            <audio ref={el => { medioRef.current = el }} src={url} controls preload="metadata" className="doc-visor doc-visor--imagen"
+            <audio controls ref={el => { medioRef.current = el }} src={url} preload="metadata" className="doc-visor doc-visor--imagen"
               aria-label={t('documentos.reproductor_de', { nombre: version.file_name })} data-testid="reproductor-de-medio"
               onLoadedMetadata={() => { if (segundo != null) saltar(segundo) }} onError={() => setFallo(true)}>
               <track kind="captions" />

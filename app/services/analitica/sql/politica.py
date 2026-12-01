@@ -179,7 +179,7 @@ def _select_que_contiene(exp, nodo):
 def _tablas_de_select(exp, select) -> list:
     """Fuentes directas (FROM y JOIN) de un SELECT, sin bajar a subconsultas."""
     salida = []
-    desde = select.args.get("from")
+    desde = select.args.get("from_") or select.args.get("from")   # sqlglot ≥ 26 la llama `from_`
     fuentes = [desde.this] if desde is not None and desde.this is not None else []
     fuentes += [j.this for j in select.args.get("joins") or []]
     for f in fuentes:

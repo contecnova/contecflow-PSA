@@ -31,6 +31,7 @@ from typing import Callable, Optional
 
 from sqlalchemy.orm import Session
 
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS, TicketStatus
 from app.services.bpm.flujos import uso as U
 from app.services.bpm.flujos.grafo import Grafo, ficha, limpiar
 
@@ -692,7 +693,8 @@ class Politica(Adaptador):
 
 # ── Ciclos de vida de tickets ────────────────────────────────────────────────
 
-_CIERRE = ("closed", "cancelled")
+# Estados base que cierran un ciclo de ticket (cerrado o cancelado; `resolved` aún admite reapertura).
+_CIERRE = tuple(e for e in ESTADOS_DE_TICKET_CERRADOS if e != TicketStatus.resolved.value)
 
 
 class CicloTicket(Adaptador):

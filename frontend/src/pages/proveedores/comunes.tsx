@@ -81,6 +81,10 @@ export function InsigniasDeProveedor({ sub, compacto = false }: { sub: Subcontra
       <StatusBadge kind={tipo === 'freelance' ? 'purple' : 'accent'} caps={false}>
         {tipo === 'freelance' ? <UserRound size={12} aria-hidden /> : <Building2 size={12} aria-hidden />} {etiquetaDe(t, 'tipo_', tipo)}
       </StatusBadge>
+      {/* D-19: los roles de la ficha única que no son el de siempre (subcontrata). */}
+      {(sub.roles || []).filter(r => r !== 'subcontrata').map(r => (
+        <StatusBadge key={`rol-${r}`} kind="info" caps={false}>{etiquetaDe(t, 'rol_', r)}</StatusBadge>
+      ))}
       {!compacto && (sub.engagement_modes || []).map(m => (
         <StatusBadge key={m} kind="neutral" caps={false}>{etiquetaDe(t, 'modo_', m)}</StatusBadge>
       ))}

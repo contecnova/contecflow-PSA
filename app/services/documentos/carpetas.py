@@ -13,6 +13,7 @@ from app.services.documentos.comun import (
     RECURSO_CARPETA, auditar, empresa_de, nombre_de_texto, tiene_capacidad, validar_clasificacion,
 )
 from app.services.documentos.permisos import ADMIN, EDITOR, LECTOR, exigir_carpeta, mapa
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 #: Carpetas que siembra el sistema y no se borran ni se mueven (sí se renombran).
 ENTIDADES_PROTEGIDAS = ("organizacion", "proyectos", "clientes", "project", "client")
@@ -28,8 +29,8 @@ NOMBRES_SEMBRADOS = {
 def _idioma_de(db, org) -> str:
     from app.models.mfa import Organization
     fila = db.query(Organization.locale).filter(Organization.id == org).first()
-    base = ((fila[0] if fila else None) or "es").split("-")[0].split("_")[0].lower()
-    return base if base in ("es", "en", "zh") else "es"
+    base = ((fila[0] if fila else None) or IDIOMA_DE_RESPALDO).split("-")[0].split("_")[0].lower()
+    return base if base in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
 
 
 def _nueva(db, org, padre, nombre: str, *, entidad=None, entidad_id=None, usuario=None, **campos):

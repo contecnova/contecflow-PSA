@@ -91,6 +91,15 @@ PROVIDER_REGISTRY: dict[str, dict[str, Any]] = {
             ("sharepoint_site_id","str", False, "SharePoint site ID", "SHAREPOINT_SITE_ID"),
         ],
     },
+    # D-16 (migración 232): el webhook de Teams de las configuraciones de canal (`slack_configs`
+    # con plataforma «teams»). La 232 lo guardó aquí y el registro no lo tenía: leerlo o
+    # escribirlo daba «campo desconocido» (01-12-2026). Distinto del de M365 BI (`ms_graph`).
+    "microsoft": {
+        "label": "Microsoft Teams (channel notifications)",
+        "fields": [
+            ("teams_webhook", "str", True, "Teams webhook URL", "TEAMS_WEBHOOK_URL"),
+        ],
+    },
     "slack": {
         "label": "Slack",
         "fields": [
@@ -513,6 +522,15 @@ def _upsert_credential(
             row.value_encrypted = encrypt_value(value)
         else:
             row.value = value
+        if org_id is None:
+            # 01-12-2026: `org_id=None` es la credencial GLOBAL del despliegue. Sin declararlo,
+            # el sellado del flush le ponía la empresa de la sesión (o la de la ficha del
+            # superadmin) y la «global» acababa siendo de una empresa.
+            from app.services.acceso_de_superadmin import fila_de_plataforma
+            with fila_de_plataforma(db):
+                db.add(row)
+                db.flush()
+            return row
         db.add(row)
     else:
         if is_blank:

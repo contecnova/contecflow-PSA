@@ -29,13 +29,14 @@ from app.services.analitica.gobierno import auditoria
 from app.services.analitica.gobierno.alcance import capacidades
 from app.services.analitica.metricas import gobierno
 from app.services.analitica.metricas.modelo import MetricQuery
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 router = APIRouter()
 
 
 def _idioma(request: Request) -> str:
-    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or "es")[:2].lower()
-    return valor if valor in ("es", "en", "zh") else "es"
+    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
+    return valor if valor in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
 
 
 def _org(org_id: Optional[str] = Query(None, max_length=64),
@@ -561,7 +562,7 @@ def exportar_metrica(clave: str, datos: ConsultaIn, request: Request,
                                    pregunta=datos.pregunta or f"exportar {clave} ({formato})", idioma=_idioma(request))
     # §18.7: `r` ya viene por la capa legible: cabecera de negocio (idioma y unidad), filas sin ids.
     from app.services.analitica.salida.legible import cabecera
-    columnas, filas = cabecera(r), list(r.get("filas") or [])
+    columnas, filas = cabecera(r, _idioma(request)), list(r.get("filas") or [])
     recibo = (r.get("recibo") or {}).get("id")
     titulo = (r.get("etiquetas") or {}).get(clave) or clave   # el nombre de negocio de la métrica
     # Sin ids a la vista (30-11-2026): el fichero se llama como la métrica para el negocio, no por su clave.

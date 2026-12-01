@@ -327,6 +327,13 @@ Hay **un solo inventario de activos**: el de *Licencias y activos* (ALM), con
 proveedores, contratos, licencias, instalaciones y centros de coste. Hasta
 noviembre de 2026 había otro, del Service Desk, sin pantalla.
 
+- **Proveedores = terceros de la ficha única** (01-12-2026, migración 255,
+  D-19). La pestaña *Proveedores* lista los terceros de Proveedores con el rol
+  «fabricante» (misma ficha, mismo NIF, mismos datos; `alm_vendors` se retiró).
+  Contratos, licencias, activos, facturas y el contrato UC de un ticket apuntan
+  a ese tercero; el plazo UC no cambia. Ver
+  [PROVEEDORES_Y_EXTERNALIZACION.md](PROVEEDORES_Y_EXTERNALIZACION.md) §18.
+
 - **Enlace con la CMDB.** En la ficha de un activo, *Ciclo de vida y CMDB →
   CI*, se elige el elemento de la CMDB que sostiene (el servidor físico del CI
   «web-01», el portátil de un puesto…). Así el análisis de impacto de un CI

@@ -18,6 +18,7 @@ from app.models.user import User
 from app.services.metrics import METRICS_REGISTRY as MODULAR_METRICS_REGISTRY
 from app.services import analytics_service as _svc
 from app.core.codigos_de_error import error_http
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 router = APIRouter()
 
@@ -404,9 +405,9 @@ def ask_the_data(
     current_user: User = Depends(requiere_capacidad("analitica.preguntar")),
 ):
     from app.services.analitica import servicio
-    idioma = (request.headers.get("x-idioma") or request.headers.get("accept-language") or "es")[:2].lower()
+    idioma = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
     r = servicio.preguntar(db, current_user, payload.question.strip(), canal="api",
-                           idioma=idioma if idioma in ("es", "en", "zh") else "es",
+                           idioma=idioma if idioma in ("es", "en", "zh") else IDIOMA_DE_RESPALDO,
                            conversacion_id=payload.conversation_id)
     _avisar_retirada(response, SUCESORA_DE_ASK)
     return APIResponse.ok(data=respuesta_de_ask(payload.question, r))

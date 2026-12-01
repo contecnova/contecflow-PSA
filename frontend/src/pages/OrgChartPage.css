@@ -276,8 +276,7 @@
 }
 .orgc-eslabon__caja {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: var(--space-3) var(--space-3);
 }

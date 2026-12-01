@@ -54,9 +54,11 @@ def test_la_lista_blanca_no_tiene_ficheros_muertos():
 
 def test_el_detector_ve_los_generadores_conocidos():
     g = set(_generadores())
-    for esperado in ("services/analitica/salida/exportar.py",
-                     "services/presupuestos_seguir.py", "services/clientes_internos/cargos.py"):
-        assert esperado in g, esperado
+    assert "services/analitica/salida/exportar.py" in g
+    # Motor analítico F5 (salida única): presupuestos y cargos internos ya no escriben CSV a mano,
+    # piden el texto al exportador único.
+    for rel in ("services/presupuestos_seguir.py", "services/clientes_internos/cargos.py"):
+        assert "salida.exportar import" in (APP / rel).read_text(encoding="utf-8"), rel
 
 
 def test_las_exportaciones_propias_neutralizan_en_la_salida():

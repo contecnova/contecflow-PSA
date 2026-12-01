@@ -494,7 +494,7 @@ def arrancar(modo: str = "") -> None:
             fallo("docker compose up ha fallado; revisa el mensaje de arriba.")
         raise SystemExit(1)
     if _migraciones_ok():
-        ok("Migraciones aplicadas (alembic upgrade head + políticas RLS)")
+        ok("Migraciones aplicadas (scripts/migrar.py + políticas RLS)")
 
     info("Métricas de máquina y contenedores (node-exporter, cAdvisor)...")
     r = compose("--profile", "host-metrics", "up", "-d", "node-exporter", "cadvisor", capturar=True)

@@ -56,6 +56,10 @@ class WikiPage(Base):
     space    = relationship("WikiSpace",   back_populates="pages")
     children = relationship("WikiPage",    foreign_keys=[parent_id])
     versions = relationship("WikiVersion", back_populates="page", cascade="all, delete-orphan")
+    # D-26 (01-12-2026): borrar la página por el ORM borra también sus enlaces de etiquetas, aunque la
+    # base no aplique el `ON DELETE CASCADE` (SQLite sin `foreign_keys`). Sin columnas nuevas.
+    etiquetas_enlaces = relationship("EtiquetaEnlace", foreign_keys="EtiquetaEnlace.wiki_page_id",
+                                     cascade="all, delete-orphan")
     # D-02 (30-11-2026, migración 229): los comentarios de la página son hilos de
     # `threaded_comments` con `entity_type = "wiki_page"` (`wiki_comments` ya no existe).
 

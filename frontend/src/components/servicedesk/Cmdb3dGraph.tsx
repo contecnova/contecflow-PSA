@@ -149,7 +149,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
         .attr('y2', d => getY(d.target))
       nodeG.attr('transform', (d) => `translate(${d.x ?? 0},${d.y ?? 0})`)
     })
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!data || !svgRef.current) return

@@ -25,7 +25,12 @@ def send_slack_block_kit(
     event_type = payload.get("event_type", "custom")
     data = payload.get("data", {})
 
-    block_kit = _build_block_kit_message(event_type, data)
+    # 12d (01-12-2026): la tarjeta va al canal de la empresa, en su idioma y con su marca.
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import nombre_de_marca
+    org = getattr(current_user, "organization_id", None)
+    block_kit = _build_block_kit_message(event_type, data, idioma_de_salida(db, org_id=org),
+                                         nombre_de_marca(db, org))
     if payload.get("channel"):
         block_kit["channel"] = payload["channel"]
 
@@ -64,10 +69,14 @@ def preview_block_kit(
     hoy = utcnow().date().isoformat()
     quien = getattr(current_user, "full_name", None) or getattr(current_user, "email", "")
     moneda = _pe.moneda_de_empresa(None, current_user.organization_id)
+    # 12d (01-12-2026): los datos de ejemplo, en el idioma de quien pide la vista previa (antes, fijos).
+    from app.services.textos_de_salida import texto
+    tarea, proyecto = texto("slack.ejemplo.tarea"), texto("slack.ejemplo.proyecto")
     sample_data = {
-        "task_overdue": {"task_title": "Tarea de ejemplo", "project_name": "Proyecto de ejemplo", "due_date": hoy, "assignee": quien, "task_id": "ejemplo"},
-        "invoice_paid": {"invoice_number": "FAC-EJEMPLO", "amount": 1000.0, "currency": moneda, "client_name": "Cliente de ejemplo", "paid_at": hoy},
-        "approval_required": {"entity_type": "expense", "submitter": quien, "amount": f"100 {moneda}", "project_name": "Proyecto de ejemplo", "request_id": "ejemplo"},
+        "task_overdue": {"task_title": tarea, "project_name": proyecto, "due_date": hoy, "assignee": quien, "task_id": "ejemplo"},
+        "invoice_paid": {"invoice_number": texto("slack.ejemplo.factura"), "amount": 1000.0, "currency": moneda,
+                         "client_name": texto("slack.ejemplo.cliente"), "paid_at": hoy},
+        "approval_required": {"entity_type": "expense", "submitter": quien, "amount": f"100 {moneda}", "project_name": proyecto, "request_id": "ejemplo"},
     }
-    data = sample_data.get(event_type, {"message": f"Sample {event_type} event"})
+    data = sample_data.get(event_type, {"message": texto("slack.ejemplo.evento", evento=event_type)})
     return _build_block_kit_message(event_type, data)

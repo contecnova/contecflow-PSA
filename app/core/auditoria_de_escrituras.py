@@ -64,9 +64,9 @@ SIN_AUDITORIA_COMUN: dict[str, str] = {
     r"^/api/v1/onboarding/dismiss$": "preferencia de interfaz (ocultar la guía)",
     r"^/api/v1/users/me/(preferences|notification-preferences)$": "preferencias personales de la interfaz y de avisos",
     r"/(read|read-all|mark-all-read)$": "marcas de leído",
-    r"/reactions$": "reacciones",
+    r"/reactions$": "reacciones a mensajes y comentarios: marca personal sin efecto en los datos",
     r"^/api/v1/imputations/timer/(start|pause|resume|cancel)$": "cronómetro; la imputación que crea al pararlo sí se audita",
-    r"^/api/v1/ws(/|$)": "WebSocket",
+    r"^/api/v1/ws(/|$)": "WebSocket: canal de avisos en vivo, no escribe datos de negocio",
 }
 _EXCLUIDAS = [re.compile(p) for p in SIN_AUDITORIA_COMUN]
 

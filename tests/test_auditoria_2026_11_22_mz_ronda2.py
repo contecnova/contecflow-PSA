@@ -184,6 +184,9 @@ def test_informes_programados_un_envio_parcial_no_se_reintenta_entero(db, monkey
     monkeypatch.setattr(sr, "_execute_report", lambda r, d: (_ for _ in ()).throw(sr.EnvioParcial("1 de 2")))
     monkeypatch.setattr(sr, "_zona_del_informe", lambda r, d: None)
     monkeypatch.setattr(db, "commit", lambda: None)
+    # F5 del motor analítico (generador único): la misma pasada despacha también los programas
+    # `report_type = "informe"`; aquí solo se mira el informe de la tabla (la consulta falsa lo devolvería dos veces).
+    monkeypatch.setattr(sr, "_ejecutar_programas_de_informe", lambda d, n: (0, 0))
     ahora = datetime(2026, 11, 23, 9, 0, tzinfo=timezone.utc)
     assert sr.ejecutar_informes_vencidos(db, ahora) == {"enviados": 0, "fallidos": 1}
     assert informe.next_run_at > ahora and informe.last_status == "error"
@@ -316,7 +319,9 @@ def test_esquema_avatar_url_solo_http_o_ruta_propia():
 # ── A-MOD1 / A-MOD2: deteccion sin migracion (lista medida que solo encoge) ──
 
 _DINERO = r"(amount|price|cost|total|budget|revenue|margin|fee|salary|_rate$|^rate$|subtotal|tax_amount|balance|paid|invoiced)"
-_NO_DINERO = r"(_pct$|percent|ratio|score|hours|probability|confidence|weight|factor|escalation)"
+# `_prob$` (01-12-2026): probabilidades 0-1 como `prevision_coste_prob` (D-32) no son dinero; `cost_overrun_prob`
+# estaba en la lista de existentes por el mismo falso positivo.
+_NO_DINERO = r"(_pct$|percent|ratio|score|hours|probability|_prob$|confidence|weight|factor|escalation)"
 
 
 def _medir_modelos():

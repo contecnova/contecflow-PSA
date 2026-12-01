@@ -19,7 +19,7 @@ describe('ritmo de página (vigilante `ritmo`)', () => {
         expect(n, `${c} ${f}`).toBeLessThanOrEqual(PENDIENTES.ritmo?.[c]?.[f] ?? 0)
       }
     }
-  })
+  }, 60_000)  // recorre todo src: más de 5 s en un disco lento (01-12-2026)
   it('las tres formas de página son la misma pila: hueco común y márgenes anulados', () => {
     const css = leer('src/index.css')
     expect(css).toMatch(/\.page-content > :not\(\.pagehead-sx1\),\s*\.ds-page > :not\(\.pagehead-sx1\),\s*\.page-shell--incrustada > :not\(\.pagehead-sx1\) \{ margin-block: 0; \}/)
@@ -54,14 +54,14 @@ describe('acciones de fila: AccionesDeFila', () => {
     }
     recorrer(path.join(RAIZ, 'src'))
     expect(malos).toEqual([])
-  })
+  }, 60_000)
 })
 
 describe('piezas pequeñas con borde al kit (tarjetaAMano)', () => {
   it('cupo 0: ninguna regla de tarjeta propia', () => {
     const r = recuentoTarjetas(RAIZ)
     expect(r.tarjetaAMano).toEqual({})
-  })
+  }, 60_000)
   it('cada pieza usa la del kit', () => {
     expect(leer('src/pages/SearchPage.tsx')).toMatch(/<Segmentado aria-label=\{_t\('search_page\.modo'\)\}/)
     expect(leer('src/pages/SearchPage.css')).not.toMatch(/\.srch-modes?\s*\{/)

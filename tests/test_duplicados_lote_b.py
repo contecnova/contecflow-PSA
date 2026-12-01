@@ -42,13 +42,17 @@ def test_migraciones_encadenadas_y_autonomas():
 
 
 def test_una_sola_cabeza():
+    import re
+    # Con o sin anotación de tipo (`down_revision: Union[str, None] = ...`, como 086, 097, 162 o 171).
+    es_revision = re.compile(r"^revision(\s*:[^=]*)?\s*=")
+    es_anterior = re.compile(r"^down_revision(\s*:[^=]*)?\s*=")
     revisiones, anteriores = set(), set()
     for f in VERSIONES.glob("*.py"):
         texto = f.read_text(encoding="utf8")
         for linea in texto.splitlines():
-            if linea.startswith("revision = "):
+            if es_revision.match(linea):
                 revisiones.add(linea.split("=", 1)[1].strip().strip("\"'"))
-            elif linea.startswith("down_revision = "):
+            elif es_anterior.match(linea):
                 valor = linea.split("=", 1)[1].strip()
                 for parte in valor.strip("()").split(","):
                     parte = parte.strip().strip("\"'")

@@ -110,7 +110,10 @@ def _crear_tablas(con) -> None:
     from app.models import proveedores, settings as _s  # noqa: F401  (registra los modelos)
     from app.db.base import Base
     for nombre in ("custom_supplier_service_types", "custom_supplier_billing_units") + TABLAS:
-        Base.metadata.tables[nombre].create(con, checkfirst=True)
+        # 01-12-2026: una tabla retirada después (p. ej. `supplier_documents`, migración 257) ya no está en
+        # los modelos; en una cadena desde cero no se crea aquí para borrarla luego.
+        if nombre in Base.metadata.tables:
+            Base.metadata.tables[nombre].create(con, checkfirst=True)
 
 
 def _sembrar(con, tabla: str, valores) -> None:

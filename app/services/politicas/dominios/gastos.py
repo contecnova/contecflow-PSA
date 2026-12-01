@@ -291,75 +291,82 @@ def ejemplos(db, usuario) -> dict:
     cuyo nombre contiene «financ»/«finanz» si existe; si no, el rol admin.
     """
     from app.models.user import User
+    from app.services.formato_regional import idioma_de_salida
     from app.services.settings_service.por_empresa import moneda_de_empresa
+    from app.services.textos_de_salida import texto
+    # 01-12-2026 (cierre del 12d): nombres, descripciones y mensajes en el IDIOMA DE LA EMPRESA
+    # (`ejemplo.gastos.*`); antes, castellano fijo. Se copian como dato editable.
+    idioma = idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))
+
+    def t(clave: str) -> str:
+        return texto(f"ejemplo.gastos.{clave}", idioma)
+
     eur = moneda_de_empresa(db, registro=usuario)
     deps = sorted({d for (d,) in db.query(User.department).filter(User.is_active.is_(True)).distinct() if d})
     finanzas = next((d for d in deps if "financ" in d.lower() or "finanz" in d.lower()), None)
     a_finanzas = {"tipo": "departamento", "valor": finanzas} if finanzas else {"tipo": "rol", "valor": "admin"}
     tablas = [
-        {"clave": "comidas", "nombre": "Comidas por asistente (país y ciudad)", "tipo_de_valor": "importe",
+        {"clave": "comidas", "nombre": t("tabla_comidas"), "tipo_de_valor": "importe",
          "moneda": eur, "uso": None,
-         "descripcion": "Tope de una comida por asistente. La fila sin país vale para el resto.",
+         "descripcion": t("tabla_comidas_desc"),
          "filas": [_fila("PL", None, 120, "PLN"), _fila("PL", "Warszawa", 160, "PLN"), _fila("ES", None, 35, "EUR"),
                    _fila("ES", "Madrid", 45, "EUR"), _fila("FR", None, 40, "EUR"), _fila("DE", None, 40, "EUR"),
                    _fila(None, None, 40, "EUR")]},
-        {"clave": "hotel", "nombre": "Hotel por noche (país y ciudad)", "tipo_de_valor": "importe", "moneda": eur,
-         "uso": None, "descripcion": "Tope de una noche de hotel.",
+        {"clave": "hotel", "nombre": t("tabla_hotel"), "tipo_de_valor": "importe", "moneda": eur,
+         "uso": None, "descripcion": t("tabla_hotel_desc"),
          "filas": [_fila("PL", None, 450, "PLN"), _fila("PL", "Warszawa", 600, "PLN"), _fila("ES", None, 120, "EUR"),
                    _fila("ES", "Madrid", 160, "EUR"), _fila("ES", "Barcelona", 170, "EUR"),
                    _fila("FR", "Paris", 220, "EUR"), _fila(None, None, 150, "EUR")]},
-        {"clave": "km", "nombre": "Tarifa por km (país)", "tipo_de_valor": "importe", "moneda": eur,
-         "uso": USO_KILOMETRAJE, "descripcion": "Importe por km de los gastos de kilometraje.",
+        {"clave": "km", "nombre": t("tabla_km"), "tipo_de_valor": "importe", "moneda": eur,
+         "uso": USO_KILOMETRAJE, "descripcion": t("tabla_km_desc"),
          "filas": [_fila("ES", None, 0.26, "EUR"), _fila("PT", None, 0.36, "EUR"), _fila("DE", None, 0.30, "EUR"),
                    _fila("PL", None, 1.15, "PLN")]},
     ]
     nivel = lambda n: {"tipo": "add_approval_levels", "niveles": n}  # noqa: E731
     politicas = [
-        {"nombre": "Comidas: tope por asistente según país y ciudad", "prioridad": 200,
-         "descripcion": "Una comida puede costar por asistente hasta el valor de la tabla (p. ej. Polonia 120 PLN). "
-                        "Hasta un 20 % por encima pide un nivel más de aprobación; más del 20 %, dos y una explicación.",
-         "reglas": [_regla("Comida por encima de la tabla",
+        {"nombre": t("pol_comidas"), "prioridad": 200,
+         "descripcion": t("pol_comidas_desc"),
+         "reglas": [_regla(t("regla_comida_tabla"),
                            _y(_c("categoria", "eq", "meals"),
                               _c("importe_por_asistente", "pct_over", 0, _tabla("comidas"))),
                            exceso={"campo": "importe_por_asistente", "referencia": _tabla("comidas"), "bandas": [
                                {"desde": 0, "hasta": 20, "resultados": [nivel(1)]},
                                {"desde": 20, "hasta": None, "resultados": [
                                    nivel(2), {"tipo": "require_justification",
-                                              "mensaje": "Explica por qué la comida supera el tope en más de un 20 %"}]}]})]},
-        {"nombre": "Justificantes según importe", "prioridad": 150,
-         "descripcion": "Ticket o factura desde 30; factura desde 250; lista de asistentes en comidas de 3 o más.",
+                                              "mensaje": t("msg_comida_20")}]}]})]},
+        {"nombre": t("pol_justificantes"), "prioridad": 150,
+         "descripcion": t("pol_justificantes_desc"),
          "reglas": [
-             _regla("Ticket o factura desde 30", _y(_c("importe", "gt", {"cantidad": 30, "moneda": eur})),
+             _regla(t("regla_ticket_30"), _y(_c("importe", "gt", {"cantidad": 30, "moneda": eur})),
                     [{"tipo": "require_attachment", "tipos_de_documento": ["receipt", "ticket", "invoice"],
-                      "mensaje": "Adjunta el ticket o la factura"}]),
-             _regla("Factura desde 250", _y(_c("importe", "gt", {"cantidad": 250, "moneda": eur})),
+                      "mensaje": t("msg_ticket")}]),
+             _regla(t("regla_factura_250"), _y(_c("importe", "gt", {"cantidad": 250, "moneda": eur})),
                     [{"tipo": "require_attachment", "tipos_de_documento": ["invoice"],
-                      "mensaje": "Desde 250 hace falta la factura"}]),
-             _regla("Lista de asistentes", _y(_c("categoria", "eq", "meals"), _c("asistentes", "gte", 3)),
+                      "mensaje": t("msg_factura")}]),
+             _regla(t("regla_asistentes"), _y(_c("categoria", "eq", "meals"), _c("asistentes", "gte", 3)),
                     [{"tipo": "require_attachment", "tipos_de_documento": ["attendees"],
-                      "mensaje": "Adjunta la lista de asistentes"}])]},
-        {"nombre": "Viajes caros: informar a finanzas", "prioridad": 100,
-         "descripcion": "Viajes y alojamiento por encima de 1.000 se informan a finanzas (no paran el gasto).",
-         "reglas": [_regla("Viaje por encima de 1.000",
+                      "mensaje": t("msg_asistentes")}])]},
+        {"nombre": t("pol_viajes"), "prioridad": 100,
+         "descripcion": t("pol_viajes_desc"),
+         "reglas": [_regla(t("regla_viaje_1000"),
                            _y(_c("categoria", "in", ["travel", "accommodation"]),
                               _c("importe", "gt", {"cantidad": 1000, "moneda": eur})),
                            [{"tipo": "notify", "destinatarios": [a_finanzas], "canales": ["app", "email"],
-                             "mensaje": "Viaje por encima de 1.000"}])]},
-        {"nombre": "Hoteles y fines de semana", "prioridad": 100,
-         "descripcion": "Hotel por encima de la tabla: hasta un 15 % se avisa; más, un nivel de aprobación. "
-                        "Comidas en fin de semana o festivo: hay que explicarlas.",
+                             "mensaje": t("msg_viaje_1000")}])]},
+        {"nombre": t("pol_hoteles"), "prioridad": 100,
+         "descripcion": t("pol_hoteles_desc"),
          "reglas": [
-             _regla("Hotel por encima de la tabla",
+             _regla(t("regla_hotel_tabla"),
                     _y(_c("categoria", "eq", "accommodation"), _c("importe", "pct_over", 0, _tabla("hotel"))),
                     exceso={"campo": "importe", "referencia": _tabla("hotel"), "bandas": [
-                        {"desde": 0, "hasta": 15, "resultados": [{"tipo": "warn", "mensaje": "Hotel algo por encima de la tabla"}]},
+                        {"desde": 0, "hasta": 15, "resultados": [{"tipo": "warn", "mensaje": t("msg_hotel_algo")}]},
                         {"desde": 15, "hasta": None, "resultados": [nivel(1)]}]}),
-             _regla("Comida en fin de semana o festivo",
+             _regla(t("regla_finde"),
                     {"tipo": "grupo", "op": "and", "negar": False, "hijos": [
                         _c("categoria", "eq", "meals"),
                         {"tipo": "grupo", "op": "or", "negar": False, "hijos": [
                             _c("fin_de_semana", "eq", True), _c("festivo", "eq", True)]}]},
-                    [{"tipo": "require_justification", "mensaje": "Explica la comida en fin de semana o festivo"}])]},
+                    [{"tipo": "require_justification", "mensaje": t("msg_finde")}])]},
     ]
     return {"tablas": tablas, "politicas": politicas}
 

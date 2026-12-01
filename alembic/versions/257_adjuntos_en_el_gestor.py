@@ -39,7 +39,7 @@ Deshacer real: recrea las nueve tablas, copia de vuelta todo lo de los módulos 
 con sus ids; las versiones sintéticas no vuelven como filas), comprueba, devuelve la clave de la moderación,
 borra los documentos de módulo y quita las columnas nuevas (anchos y vacíos solo si caben).
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 257_adjuntos_en_el_gestor
@@ -210,7 +210,8 @@ def _mismo_dinero(a, b) -> bool:
 
 
 def _tabla(nombre: str, columnas: list, json_cols=()):
-    return sa.table(nombre, *[sa.column(c, sa.JSON) if c in json_cols else sa.column(c) for c in columnas])
+    return sa.table(nombre, *[sa.column(c, sa.JSON(none_as_null=True)) if c in json_cols else sa.column(c)
+                              for c in columnas])
 
 
 def _insertar(bind, tabla, filas, json_cols=()) -> int:
@@ -752,7 +753,7 @@ def _bajar_filas(bind) -> dict:
                 "name": d["title"], "mime_type": cabeza["file_mime_type"], "size_bytes": cabeza["file_size"] or 0,
                 "storage_provider": meta.get("proveedor") or "local", "storage_key": cabeza["file_key"],
                 "sha256": cabeza["huella"], "av_status": meta.get("av") or "pending",
-                "av_scanned_at": _instante(meta.get("av_en")), "dlp_status": meta.get("dlp") or "pending",
+                "av_scanned_at": _iso(meta.get("av_en")), "dlp_status": meta.get("dlp") or "pending",
                 "dlp_findings": meta.get("dlp_hallazgos"), "is_quarantined": bool(meta.get("cuarentena")),
                 "preview_key": meta.get("vista_previa"), "preview_status": meta.get("vista_previa_estado") or "none",
                 "text_index": meta.get("texto")})
@@ -783,7 +784,7 @@ def _bajar_filas(bind) -> dict:
                 "file_name": meta.get("nombre_de_fichero"), "file_size_kb": meta.get("tamano_kb"),
                 "is_visible_to_client": meta.get("visible_para_el_cliente"),
                 "requires_signature": meta.get("requiere_firma"), "signed_by_client": meta.get("firmado"),
-                "signed_at": _instante(meta.get("firmado_en")), "signed_by_name": meta.get("firmante"),
+                "signed_at": _iso(meta.get("firmado_en")), "signed_by_name": meta.get("firmante"),
                 "signed_by_job_title": meta.get("cargo_del_firmante"), "signature_ip": meta.get("ip_de_firma"),
                 "signed_pdf_path": meta.get("pdf_firmado"), "signed_pdf_sha256": meta.get("huella_del_pdf_firmado"),
                 "uploaded_by": d.get("created_by")})
@@ -792,12 +793,13 @@ def _bajar_filas(bind) -> dict:
             salida["supplier_documents"].append({
                 **base, "subcontractor_id": _de(es, "subcontractor") or falta(d, "proveedor"),
                 "doc_type": meta.get("tipo") or falta(d, "tipo"), "reference": meta.get("referencia"),
-                "issuer": meta.get("emisor"), "issued_at": _fecha(meta.get("emitido_en")),
-                "expires_at": _fecha(d.get("caduca_en")),
-                "coverage_amount": Decimal(str(cobertura)) if cobertura is not None else None,
+                "issuer": meta.get("emisor"), "issued_at": _fecha_iso(meta.get("emitido_en")),
+                "expires_at": _fecha_iso(d.get("caduca_en")),
+                # Como texto (lo aceptan PostgreSQL y SQLite; el `Decimal` no lo enlaza SQLite).
+                "coverage_amount": _dinero(cobertura),
                 "document_url": meta.get("url"), "notes": meta.get("notas"), "verified_by": meta.get("verificado_por"),
-                "verified_at": _instante(meta.get("verificado_en")),
-                "expiry_notified_at": _fecha(meta.get("caducidad_avisada_en")),
+                "verified_at": _iso(meta.get("verificado_en")),
+                "expiry_notified_at": _fecha_iso(meta.get("caducidad_avisada_en")),
                 "is_active": True if meta.get("activo") is None else bool(meta.get("activo"))})
         else:
             falta(d, "un módulo conocido")

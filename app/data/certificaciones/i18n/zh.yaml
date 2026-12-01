@@ -681,7 +681,9 @@ El código, los artefactos de compilación y las versiones publicadas se protege
 Firmas de versiones: 版本签名
 Huellas de artefactos: 制品哈希值
 SBOM y versiones etiquetadas y firmadas: SBOM 及带标签、已签名的版本
-Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable.: 每个已发布版本均附带组件清单（SBOM）、标签和可验证的签名。
+? Cada versión publicada lleva una lista de componentes (SBOM), etiqueta y firma verificable. En contecflow la firma es obligatoria en producción.
+: 每个已发布版本均附带组件清单（SBOM）、标签和可验证的签名。在 contecflow 中，生产环境必须签名。
+Procesos del BPM con responsable y versiones (incluidos los flujos de los editores): 具有负责人和版本的 BPM 流程（包括编辑器中的流程）
 SBOM por versión: 各版本 SBOM
 Verificación de firma: 签名验证
 Recepción de avisos de vulnerabilidades del producto: 产品漏洞报告接收

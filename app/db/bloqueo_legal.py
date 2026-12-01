@@ -373,6 +373,11 @@ def _ajuste():
     return AppSetting
 
 
+def _comentario_de_panel():
+    from app.models.bi_collaboration import DashboardComment
+    return DashboardComment
+
+
 # Migración 225 (auditorías, docs/AUDITORIAS.md §6): ANTES de TIPOS.
 def _envio_de_formulario():
     from app.models.formularios import FrmEnvio
@@ -764,6 +769,11 @@ TIPOS: dict[str, Tipo] = {
     "bi_instantaneas_de_datos": Tipo(_ajuste, lambda M: M.updated_at,
                                      lambda M: M.key.like("bi.versioning.data.%") | M.key.like("bi.etl.sync_data.%"),
                                      ("id", "key")),
+    # 01-12-2026 (F5b, docs/MOTOR_ANALITICO.md §17.6): comentarios de los paneles de BI, desde que se
+    # escribieron. Se bloquean por comentario, autor o panel; bajo bloqueo, el borrado RGPD quita el autor
+    # y deja el texto.
+    "dashboard_comments": Tipo(_comentario_de_panel, lambda M: M.created_at, None,
+                               ("id", "author_id", "dashboard_key")),
     # Migracion 224 (indice de conocimiento): los fragmentos vigentes viven con su documento (se
     # rehacen al reindexar); se retienen los RETIRADOS, que se quedaron por un bloqueo legal al
     # sustituirse, desde que se retiraron. Se bloquean por fragmento, fuente (documento) o version:

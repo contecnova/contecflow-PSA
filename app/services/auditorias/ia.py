@@ -277,13 +277,8 @@ def ver_configuracion(db: Session, usuario) -> dict:
 
 
 def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
-    from app.models.auditorias import AudConfiguracion
-    from app.services.auditorias.datos import DEFECTOS
-    org = org_de(usuario)
-    c = db.query(AudConfiguracion).filter(AudConfiguracion.organization_id == org).first()
-    if c is None:
-        c = AudConfiguracion(organization_id=org, **DEFECTOS)
-        db.add(c)
+    from app.services.auditorias.datos import config_para_guardar
+    c = config_para_guardar(db, org_de(usuario))
     antes = {"ia_activada": bool(c.ia_activada)}
     if datos.get("ia_activada") is not None:
         c.ia_activada = bool(datos["ia_activada"])

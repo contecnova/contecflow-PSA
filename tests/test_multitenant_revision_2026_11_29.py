@@ -87,7 +87,7 @@ def test_los_usuarios_si_se_reparten_entre_empresas(dos_empresas):
     s = dos_empresas
     with con_empresa(s, A):
         s.add(User(id="u-2911", username="u2911", email="u2911@example.com", full_name="U 2911",
-                   role=UserRole.dev, status=UserStatus.active, is_active=True, organization_id=B,
+                   role=UserRole.employee, status=UserStatus.active, is_active=True, organization_id=B,
                    hashed_password="x", weekly_capacity_hours=40.0, currency="EUR"))
         s.commit()
 

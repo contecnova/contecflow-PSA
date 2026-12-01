@@ -169,8 +169,11 @@ def get_scoped_ci_or_404(
 
 
 def _historial(db: Session, ci: ConfigurationItem, user: Optional[User], accion: str,
-               campo: Optional[str], antes, despues, clave: str, **params) -> None:
-    """Migracion 256: el historial del CI va a la auditoria comun encadenada (resumen por clave)."""
+               campo: Optional[str], antes, despues, clave: str, /, **params) -> None:
+    """Migracion 256: el historial del CI va a la auditoria comun encadenada (resumen por clave).
+
+    Los argumentos fijos van solo por posición: los datos del texto (`**params`) pueden llamarse
+    igual (`campo=...` en «historial.ci_campo»)."""
     from app.services.service_desk.historial_del_ci import anotar
     anotar(db, ci, accion, campo, None if antes is None else _valor(antes),
            None if despues is None else _valor(despues), actor_id=user.id if user else None,

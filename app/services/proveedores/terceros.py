@@ -121,6 +121,7 @@ def exigir(db: Session, tercero_id: Optional[str], rol: Optional[str] = None, *,
     """El tercero de la empresa (la sesión filtra por empresa) o 422 con el campo; con `rol`, que lo tenga."""
     if not tercero_id:
         raise error(422, "campo_obligatorio", campo=campo)
+    # TenantSession: la sesión acota por empresa.
     s = db.query(_modelo()).filter(_modelo().id == tercero_id).first()
     if s is None:
         raise error(404, "no_encontrado", detail="Proveedor no encontrado", que="proveedor")
@@ -135,6 +136,7 @@ def buscar_por_nombre(db: Session, nombre: str):
     if not clave:
         return None
     S = _modelo()
+    # TenantSession: la sesión acota por empresa.
     return (db.query(S).filter(func.lower(func.trim(S.name)) == clave)
             .order_by(S.is_active.is_(False), S.created_at, S.id).first())
 
@@ -211,10 +213,13 @@ def evaluaciones(db: Session, sub) -> dict:
     from app.models.certificaciones import CertProveedor
     from app.models.proveedores import SupplierRiskAssessment
     from app.services.proveedores import serializar as ser
+    # TenantSession: la sesión acota por empresa.
     riesgo = (db.query(SupplierRiskAssessment).filter(SupplierRiskAssessment.subcontractor_id == sub.id)
               .order_by(SupplierRiskAssessment.assessed_at.desc()).limit(20).all())
+    # TenantSession: la sesión acota por empresa.
     cert = (db.query(CertProveedor).filter(CertProveedor.subcontractor_id == sub.id)
             .order_by(CertProveedor.evaluado_en.desc()).all())
+    # TenantSession: la sesión acota por empresa.
     desempeno = (db.query(VendorScore).filter(VendorScore.subcontractor_id == sub.id)
                  .order_by(VendorScore.evaluated_at.desc()).limit(20).all())
     return {

@@ -299,12 +299,12 @@ const textos: TextosLineales = {
   },
   "project_overrun_ml": {
     "name": "Overrun Prediction",
-    "description": "ML to anticipate project deviations.",
+    "description": "Project risk from a single source: current status and forecast, one risk light and an alert at the level set by the company.",
     "steps": [
       "Project snapshot",
-      "Inference",
-      "Risk",
-      "Alert PM",
+      "Current status and forecast",
+      "Single risk light",
+      "Alert at the company level",
       "Mitigation"
     ]
   },
@@ -795,15 +795,15 @@ const textos: TextosLineales = {
   },
   "integration_connection": {
     "name": "Connecting an integration",
-    "description": "An administrator connects Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth or a marketplace connector: encrypted credentials (never returned in clear), test, synchronisation and signed events; it is monitored, the secret rotated, or it is disconnected deleting the tokens.",
+    "description": "An administrator connects Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth, AI, SSO, e-signature or a marketplace connector: credentials encrypted in the common store (one place for all of them, one key rotation and an audit of every change; never returned in clear), test, synchronisation and signed events; it is monitored, the secret rotated, or it is disconnected deleting its secrets.",
     "steps": [
       "Choose integration or connector",
-      "Encrypted credentials (and SSRF guard on URLs)",
+      "Credentials encrypted in the common store (and SSRF guard on URLs)",
       "Save the connection",
       "Test the connection",
       "Synchronise and receive signed events",
       "Monitor logs and status",
-      "Rotate the secret or disconnect (deletes tokens)"
+      "Rotate the secret or disconnect (deletes its secrets)"
     ]
   },
   "overtime_request": {

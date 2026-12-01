@@ -18,10 +18,11 @@ AHORA = datetime(2026, 3, 16, 12, 0, tzinfo=timezone.utc)
 @pytest.fixture()
 def proveedor(db):
     """Un proveedor con contrato de soporte de 4 horas y un servidor suyo en el CI."""
-    from app.models.alm import ALMAsset, ALMContract, ALMVendor
+    from app.models.alm import ALMAsset, ALMContract
+    from app.models.enterprise import Subcontractor  # D-19: el fabricante es un tercero de la ficha única
     from app.models.service_desk import CIType, ConfigurationItem, SLAPolicy
     db.add(SLAPolicy(id="pol-24x7", name="24x7", business_hours_only=False, organization_id=ORG))
-    db.add(ALMVendor(id="ven-1", name="Dell", organization_id=ORG))
+    db.add(Subcontractor(id="ven-1", code="SUB-0001", name="Dell", roles=["fabricante"], organization_id=ORG))
     db.add(ALMContract(id="con-1", title="ProSupport", type="support", vendor_id="ven-1", status="active",
                        resolution_hours=4, organization_id=ORG))
     db.add(ConfigurationItem(id="ci-uc", code="CI-UC", name="srv", ci_type=CIType.server, organization_id=ORG))

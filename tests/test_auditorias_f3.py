@@ -75,7 +75,7 @@ def test_la_frecuencia_semilla_de_los_niveles_lpa_es_valida():
 
 # ── Programas y planes ───────────────────────────────────────────────────────
 
-def test_programa_borrador_no_genera_y_aprobado_si(client, db, admin_token):
+def test_programa_borrador_no_genera_y_aprobado_si(client, db, admin_token, pm_token):
     admin = _preparar(db)
     pid, _ = _plantilla_publicada(client, admin_token, clave="aud_f3_prog")
     r = client.post(f"{BASE}/programas", headers=auth(admin_token), json={"nombre": "Programa del año", "anio": _hoy().year})
@@ -90,7 +90,8 @@ def test_programa_borrador_no_genera_y_aprobado_si(client, db, admin_token):
     # Transición no permitida.
     r = client.post(f"{BASE}/programas/{prog['id']}/estado", headers=auth(admin_token), json={"estado": "cerrado"})
     assert r.status_code == 409 and r.json()["code"] == "aud_transicion_no_permitida"
-    r = client.post(f"{BASE}/programas/{prog['id']}/estado", headers=auth(admin_token), json={"estado": "aprobado"})
+    # F6 (§15.4, SoD): quien propone el programa no lo aprueba; lo aprueba otra persona.
+    r = client.post(f"{BASE}/programas/{prog['id']}/estado", headers=auth(pm_token), json={"estado": "aprobado"})
     assert r.status_code == 200 and r.json()["data"]["aprobado_por"]
     r = client.post(f"{BASE}/planes/{plan['id']}/generar", headers=auth(admin_token))
     assert r.status_code == 200, r.text

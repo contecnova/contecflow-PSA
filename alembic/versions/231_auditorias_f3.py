@@ -12,7 +12,7 @@ Solo columnas e índices nuevos sobre tablas de la 225 (nada se copia ni se borr
   cada regla escala cada objeto una sola vez.
 - `aud_configuracion`: `planificador_activo` y `escalado_activo` (interruptores por empresa).
 
-Autónoma (no importa `app.services` ni los modelos): inspecciona y solo añade lo que falta, así que es
+Autónoma (no importa servicios ni modelos de la aplicación): inspecciona y solo añade lo que falta, así que es
 idempotente y vale desde cero en PostgreSQL y en SQLite (en SQLite, el borrado de columnas al deshacer va
 por `batch_alter_table`). Los únicos empiezan por la empresa; RLS no cambia (mismas tablas).
 

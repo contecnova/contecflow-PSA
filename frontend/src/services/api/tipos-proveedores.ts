@@ -138,7 +138,7 @@ export type FichaDeProveedor = Subcontratista & {
 
 /** D-19: riesgo y diligencia debida, alcance en certificación / NIS2 y desempeño como fabricante. */
 export interface EvaluacionesDelTercero {
-  risk: EvaluacionDeRiesgoProveedor[]
+  risk: EvaluacionDeRiesgo[]
   certification: { id: string; programa_id: string | null; criticidad: string; resultado: string;
                    evaluado_en: string | null; proxima_evaluacion: string | null }[]
   performance: { id: string; period: string; composite_score: number | null; evaluated_at: string | null }[]
@@ -642,4 +642,27 @@ export interface ConsumoIn {
 export interface DocumentoIn {
   doc_type?: TipoDeDocumentoProveedor
   reference?: string | null
-  issuer?: string | nu
+  issuer?: string | null
+  issued_at?: string | null
+  expires_at?: string | null
+  coverage_amount?: number | null
+  document_url?: string | null
+  notes?: string | null
+  verified?: boolean | null
+}
+export interface EvaluacionIn {
+  criteria: Partial<Record<CriterioDeRiesgo, number>>
+  due_diligence_done?: boolean
+  notes?: string | null
+  assessed_at?: string | null
+}
+export interface AccesoIn {
+  worker_id?: string | null
+  system: string
+  data_category?: string | null
+  access_level?: NivelDeAcceso
+  personal_data?: boolean
+  justification?: string | null
+  granted_at?: string | null
+  expires_at?: string | null
+}

@@ -20,6 +20,7 @@ from app.services.client_portal_service.autenticacion import (
     verify_password,
 )
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.textos_de_salida import texto
 
 
 # ── Client Management ─────────────────────────────────────────────────────────
@@ -90,7 +91,6 @@ def enviar_acceso(client: ClientUser, clave: str) -> bool:
     from app.services.formato_regional import idioma as idioma_por_defecto
     # Sin idioma del cliente: el de la empresa (DEFAULT_LANGUAGE), no "es" en duro.
     idioma = (getattr(client, "language", None) or idioma_por_defecto(org_id=getattr(client, "organization_id", None)))[:2]
-    from app.services.textos_de_salida import texto
     asunto = texto("portal.acceso.asunto", idioma)
     url = f"{settings.FRONTEND_URL.rstrip('/')}/portal"
     html = texto("portal.acceso.cuerpo", idioma, nombre=escape(client.full_name or ""), url=escape(url),

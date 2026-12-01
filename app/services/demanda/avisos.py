@@ -29,15 +29,19 @@ logger = logging.getLogger(__name__)
 
 _SIEMPRE_AL_SOLICITANTE = ("info_requested", "closed")
 
-_TITULOS = {
-    "submitted": "Solicitud {code} registrada",
-    "enter": "{code}: pasa a «{fase}»",
-    "decision": "{code}: nueva decisión en «{fase}»",
-    "info_requested": "{code}: se necesita más información",
-    "sla_warning": "{code}: el plazo de «{fase}» está a punto de vencer",
-    "sla_breach": "{code}: plazo vencido en «{fase}»",
-    "closed": "{code}: {estado}",
-}
+#: Eventos con título propio (`demanda.aviso.<evento>` del catálogo); el resto, `demanda.aviso.otro`.
+#: 01-12-2026 (cierre del 12d): eran plantillas en castellano fijo con el estado en crudo; ahora
+#: cada aviso sale en el idioma de su destinatario, con la fase y el estado en ese idioma.
+_TITULOS = ("submitted", "enter", "decision", "info_requested", "sla_warning", "sla_breach", "closed")
+
+
+def _titulo(db: Session, req, evento: str, f: Optional[dict], uid: str) -> str:
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import rotulo, texto
+    idioma = idioma_de_salida(db, user_id=uid, org_id=req.organization_id)
+    clave = f"demanda.aviso.{evento if evento in _TITULOS else 'otro'}"
+    return texto(clave, idioma, code=req.code, fase=D.nombre((f or {}).get("name"), idioma),
+                 estado=rotulo("etiqueta.demanda_estado", req.status, idioma))
 
 
 def _destinatarios(db: Session, req, f: Optional[dict], destino: dict) -> tuple[set, bool]:
@@ -80,10 +84,9 @@ def _emitir(db: Session, req, evento: str, f: Optional[dict], extra: dict) -> in
             usuarios.add(req.requester_user_id)
         al_cliente = al_cliente or bool(req.client_user_id)
     usuarios.discard(None)
-    titulo = _TITULOS.get(evento, "{code}").format(code=req.code, fase=D.nombre((f or {}).get("name")),
-                                                   estado=req.status)
     cuerpo = (extra.get("mensaje") or req.title or "")[:1000]
     for uid in usuarios:
+        titulo = _titulo(db, req, evento, f, uid)
         db.add(Notification(id=str(uuid.uuid4()), organization_id=req.organization_id, user_id=uid,
                             type=NotificationType.system, title=titulo[:255], body=cuerpo,
                             resource="demand_request", resource_id=req.id, action_url=f"/demand?id={req.id}"))

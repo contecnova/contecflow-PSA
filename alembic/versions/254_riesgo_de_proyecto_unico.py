@@ -1,7 +1,7 @@
 """Riesgo de proyecto: una sola puntuación con dos componentes (01-12-2026, DUPLICADOS.md D-32).
 
 `project_risk_scores` guardaba solo el estado actual (reglas). Desde aquí cada fila guarda también la
-previsión de desvío y el semáforo único (`app.services.riesgo_de_proyecto`):
+previsión de desvío y el semáforo único (servicio `riesgo_de_proyecto`):
 
 - `prevision_nivel` (low/medium/high/critical), `prevision_coste_prob` y `prevision_plazo_prob` (0-1),
   `prevision_motor` (modelo | heuristica);
@@ -13,7 +13,7 @@ inventa una previsión pasada. No destructiva: solo añade columnas (y rellena `
 Deshacer real: quita las cinco columnas (son derivadas: la previsión se recalcula y queda también en
 `ml_prediction_logs`).
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente.
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente.
 
 Revision ID: 254_riesgo_de_proyecto_unico
 Revises: 253_secretos_de_conexiones_en_almacen_comun

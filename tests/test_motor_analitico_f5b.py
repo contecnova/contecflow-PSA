@@ -110,8 +110,14 @@ def test_las_rutas_de_ejemplos_exigen_catalogo(client, dev_token, admin_token):
 
 
 def test_los_codigos_nuevos_estan_en_el_catalogo():
-    from app.core.codigos_de_error import MENSAJES
-    assert {"analitica_ejemplo_no_encontrado", "analitica_ejemplo_migrado_no_activable"} <= set(MENSAJES)
+    # Los códigos del motor solo los ve el operador: van en `MENSAJES_DEL_OPERADOR` (con su `err_srv.<código>`
+    # en es/en/zh), no en `MENSAJES`, que es el bloque del portal de clientes (app/core/codigos_de_error.py).
+    from app.core.codigos_de_error import MENSAJES_DEL_OPERADOR
+    nuevos = {"analitica_ejemplo_no_encontrado", "analitica_ejemplo_migrado_no_activable"}
+    assert nuevos <= set(MENSAJES_DEL_OPERADOR)
+    for lang in ("es", "en", "zh"):
+        dic = (RAIZ / "frontend" / "src" / "i18n" / "langs" / f"{lang}.mjs").read_text(encoding="utf-8")
+        assert all(c in dic for c in nuevos), lang
 
 
 # ── B1. Métricas nuevas de las teselas ────────────────────────────────────────

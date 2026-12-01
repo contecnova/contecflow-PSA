@@ -85,10 +85,14 @@ router = APIRouter(tags=["GRC"])
 # se renombraron a `sd`/`absences` a propósito: sus valores en False habrían
 # pasado a DENEGAR de verdad (p. ej. que un PM pida sus ausencias). Esos
 # módulos nacen permitidos, como el resto; restringirlos es decisión de producto.
+#
+# 01-12-2026: fuera `reports`. Las rutas `/reports/*` se retiraron con el constructor único de
+# informes (motor analítico F5, `/analitica/informes`) y sus casillas ya no gobernaban nada. No se
+# pasaron a `analitica` a propósito: el «no» de `employee` habría cerrado de verdad la analítica.
 DEFAULT_MATRIX = {
     "admin":     { m: {a: True  for a in ["ver","crear","editar","eliminar","aprobar","exportar"]}
                    for m in ["projects","tasks","timesheets","invoices","expenses","resources",
-                              "contracts","clients","reports","settings","approvals","alm","grc"] },
+                              "contracts","clients","settings","approvals","alm","grc"] },
     "pm":        {
         "projects":    {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":True},
         "tasks":       {"ver":True,"crear":True,"editar":True,"eliminar":True, "aprobar":False,"exportar":True},
@@ -98,7 +102,6 @@ DEFAULT_MATRIX = {
         "resources":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":True},
         "contracts":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":True},
         "clients":     {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":True},
-        "reports":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":True},
         "settings":    {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "approvals":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":False},
         "alm":         {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":False,"exportar":True},
@@ -113,7 +116,6 @@ DEFAULT_MATRIX = {
         "resources":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":False,"exportar":True},
         "contracts":   {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "clients":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
-        "reports":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":True},
         "settings":    {"ver":False,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "approvals":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":False},
         "alm":         {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":False,"exportar":True},
@@ -128,7 +130,6 @@ DEFAULT_MATRIX = {
         "resources":   {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "contracts":   {"ver":False,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "clients":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
-        "reports":     {"ver":False,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "settings":    {"ver":False,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "approvals":   {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "alm":         {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
@@ -143,7 +144,6 @@ DEFAULT_MATRIX = {
         "resources":   {"ver":True,"crear":True,"editar":True,"eliminar":False,"aprobar":True,"exportar":True},
         "contracts":   {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "clients":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
-        "reports":     {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":True},
         "settings":    {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":False},
         "approvals":   {"ver":True,"crear":True,"editar":False,"eliminar":False,"aprobar":True,"exportar":False},
         "alm":         {"ver":True,"crear":False,"editar":False,"eliminar":False,"aprobar":False,"exportar":True},

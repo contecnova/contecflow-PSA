@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "162_perfil_semantico_por_organizacion"
-down_revision: Union[str, None] = "161_jira_hub_a_jira_config"
+down_revision = "161_jira_hub_a_jira_config"
 branch_labels = None
 depends_on = None
 

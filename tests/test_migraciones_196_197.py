@@ -33,11 +33,24 @@ def _metadata():
     return Base.metadata
 
 
+def _retirada_despues(tabla: str, desde: int) -> bool:
+    """Una tabla de la lista que ya no está en los modelos solo vale si la retira una migración
+    posterior (unificaciones de la ronda 30-11/01-12-2026: bitácoras en `audit_logs`, avisos,
+    adjuntos en el gestor documental, flujos en el motor común...)."""
+    for f in (REPO / "alembic" / "versions").glob("[0-9][0-9][0-9]_*.py"):
+        if int(f.name[:3]) > desde and f'"{tabla}"' in f.read_text(encoding="utf-8", errors="ignore"):
+            return True
+    return False
+
+
 def test_196_ondelete_de_los_modelos_coincide_con_la_migracion():
     md = _metadata()
     mig = _migracion("196_auditoria_2026_11_22")
     assert len(mig.CLAVES_A_USERS) == 171
     for tabla, columna, borrar in mig.CLAVES_A_USERS:
+        if tabla not in md.tables:
+            assert _retirada_despues(tabla, 196), tabla
+            continue
         fks = [f for f in md.tables[tabla].c[columna].foreign_keys if f.column.table.name == "users"]
         assert fks and fks[0].ondelete == borrar, (tabla, columna, fks and fks[0].ondelete)
         if borrar == "SET NULL":
@@ -61,7 +74,9 @@ def test_196_columnas_nuevas_en_los_modelos():
     md = _metadata()
     # `collaboration_audit_events` se retiró en la 243 (D-15): sus eventos están en `audit_logs`.
     assert "collaboration_audit_events" not in md.tables
-    assert "signed_pdf_sha256" in md.tables["client_documents"].c
+    # D-27 (migración 257): `client_documents` se retiró; la huella del PDF firmado es el metadato
+    # `huella_del_pdf_firmado` del documento del módulo `portal_cliente`.
+    assert "client_documents" not in md.tables
     # D-17 (migración 251): `collaboration_webhooks` pasó a `webhooks_entrantes` (destino «canal_chat»).
     assert "secret_token_hash" in md.tables["webhooks_entrantes"].c
     idx = {i.name: i for i in md.tables["automation_events"].indexes}
@@ -75,6 +90,9 @@ def test_197_tipos_de_dinero_de_los_modelos_coinciden_con_la_migracion():
     mig = _migracion("197_dinero_numeric")
     assert len(mig.COLUMNAS) == 79
     for tabla, columna, escala, nula in mig.COLUMNAS:
+        if tabla not in md.tables:
+            assert _retirada_despues(tabla, 197), tabla
+            continue
         tipo = md.tables[tabla].c[columna].type
         assert isinstance(tipo, sa.Numeric) and not isinstance(tipo, sa.Float), (tabla, columna, tipo)
         assert (tipo.precision, tipo.scale) == (18, escala), (tabla, columna, tipo)

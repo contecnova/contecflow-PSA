@@ -10,7 +10,7 @@ Las filas `analitica_columnas` (etiqueta «Activa» es/en/zh) las pone la semill
 (`app/data/analitica/entidades.yaml` v3) en el arranque, como siempre. El almacén DuckDB rehace la
 tabla de personas solo porque cambian sus columnas.
 
-Autónoma (no importa `app.services` ni los modelos): el DDL va escrito aquí, igual al que genera
+Autónoma (no importa los servicios ni los modelos de la aplicación): el DDL va escrito aquí, igual al que genera
 `catalogo/vistas.py` desde la semilla v3 (lo comprueba un test). En PostgreSQL: `security_barrier`,
 filtro por la empresa de la transacción (`app.tenant`) y SELECT para el rol `contecflow_analitica`
 si existe (el DROP lo quita). En SQLite, vista simple. Vale desde cero (la 215 crea las vistas con

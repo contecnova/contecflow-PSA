@@ -56,7 +56,9 @@ GLOBALES_A_PROPOSITO = {
     ("rev_entries", ("rev_contract_id", "period_year", "period_month")): _DEL_PADRE,
     ("sd_incident_to_problem", ("problem_id", "ticket_id")): _DEL_PADRE,
     ("sd_known_error_tickets", ("known_error_id", "ticket_id")): _DEL_PADRE,
-    ("collaboration_attachment_versions", ("attachment_id", "version")): _DEL_PADRE,
+    # D-16 (migraciones 253 y 258): el secreto de una conexión o un ajuste; `conexion_id` es el id de esa
+    # fila, que ya es de una sola organización (las credenciales sin conexión van por organización).
+    ("integration_credentials", ("provider", "key", "conexion_id")): _DEL_PADRE,
     ("collaboration_bot_apps", ("workspace_id", "handle")): _DEL_PADRE,
     ("collaboration_channel_members", ("channel_id", "user_id")): _DEL_PADRE,
     ("collaboration_channels", ("conversation_id",)): _DEL_PADRE,

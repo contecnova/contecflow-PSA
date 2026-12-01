@@ -21,6 +21,8 @@ MEDIBLES = {
     # analitica_gobernada (motor analítico, 30-11-2026) ya estaba en controles.yaml y faltaba aquí;
     # procesos_documentados: migración 227 (docs/BPM.md §12.6).
     "analitica_gobernada", "procesos_documentados",
+    # Auditorías F6 (docs/AUDITORIAS.md §15.3): las auditorías como evidencia automática.
+    "programa_auditoria_interna", "acciones_correctivas_a_tiempo", "lpa_al_dia",
 }
 ROLES = {
     "direccion", "responsable_seguridad", "responsable_cumplimiento", "ti", "ot", "rrhh", "finanzas",

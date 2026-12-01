@@ -362,9 +362,9 @@ def tabla(resultado: dict, idioma: str = "es") -> tuple[list[str], list[list]]:
     if not bloques:
         return [], []
     if len(bloques) == 1:
-        return cabecera_de(bloques[0]), [list(f) for f in bloques[0]["filas"]]
+        return cabecera_de(bloques[0], idioma), [list(f) for f in bloques[0]["filas"]]
     ancho = max(bloques, key=lambda b: len(b["columnas"]))
-    cabecera = [t(idioma, "col_metrica"), *cabecera_de(ancho)]
+    cabecera = [t(idioma, "col_metrica"), *cabecera_de(ancho, idioma)]
     filas = []
     for b in bloques:
         for f in b["filas"]:

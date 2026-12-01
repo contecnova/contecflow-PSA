@@ -39,11 +39,19 @@ def _paso(key, es, en, zh, asignado: dict, mode="approval", **extra) -> dict:
     return {"key": key, "name": _t(es, en, zh), "mode": mode, "assignee": asignado, **extra}
 
 
-ROL_ADMIN = {"type": "role", "value": "admin", "label": "Dirección"}
-ROL_PM = {"type": "role", "value": "pm", "label": "Project Manager"}
-ROL_JEFE = {"type": "role", "value": "team_lead", "label": "Team Lead"}
-ROL_RRHH = {"type": "role", "value": "hr", "label": "RRHH"}
-SU_RESPONSABLE = {"type": "requester_manager", "label": "Responsable de quien pide"}
+def _et(clave: str) -> dict:
+    """Etiqueta del catálogo (`ejemplo.demanda.*`) en los tres idiomas; al instalar queda la de la empresa."""
+    from app.services.textos_de_salida import texto
+    return _t(*(texto(f"ejemplo.demanda.{clave}", i) for i in ("es", "en", "zh")))
+
+
+# 01-12-2026 (cierre del 12d): las etiquetas de quien decide eran castellano o inglés fijos; ahora vienen del
+# catálogo y `instalar` las deja en el idioma de la empresa (`_en_su_idioma`).
+ROL_ADMIN = {"type": "role", "value": "admin", "label": _et("rol_direccion")}
+ROL_PM = {"type": "role", "value": "pm", "label": _et("rol_pm")}
+ROL_JEFE = {"type": "role", "value": "team_lead", "label": _et("rol_jefe")}
+ROL_RRHH = {"type": "role", "value": "hr", "label": _et("rol_rrhh")}
+SU_RESPONSABLE = {"type": "requester_manager", "label": _et("su_responsable")}
 AL_SOLICITANTE = {"event": "decision", "to": {"type": "requester"}}
 A_RESPONSABLES = {"event": "enter", "to": {"type": "assignees"}}
 
@@ -121,7 +129,7 @@ def _alta_proveedor() -> tuple[dict, list]:
                   decisions=["approve", "reject", "hold"], sla_hours=120, notify=[AL_SOLICITANTE]),
         ],
         "on_close_actions": [{"action": "create_task", "when": "approved",
-                              "params": {"title": "Dar de alta al proveedor aprobado"}}],
+                              "params": {"title": _et("tarea_alta_proveedor")}}],
         "notify": [{"event": "closed", "to": {"type": "requester"}}],
     }
     tipos = [("supplier_onboarding", _t("Alta de proveedor", "Supplier onboarding", "供应商准入"),
@@ -294,8 +302,13 @@ def instalar(db: Session, usuario, clave: str) -> dict:
     flujo = db.query(DemandFlow).filter(DemandFlow.organization_id == org, DemandFlow.key == clave).first()
     creado = flujo is None
     defn, tipos = constructor()
+    # 01-12-2026 (cierre del 12d): lo que se copia a la empresa, en SU idioma (antes, el de respaldo).
+    from app.services.formato_regional import idioma_de_salida
+    idioma = idioma_de_salida(db, org_id=org) or IDIOMA_DE_RESPALDO
+    defn = _en_su_idioma(defn, idioma)
     if creado:
-        flujo = DemandFlow(organization_id=org, key=clave, name=nombre_[IDIOMA_DE_RESPALDO], description=descripcion[IDIOMA_DE_RESPALDO],
+        flujo = DemandFlow(organization_id=org, key=clave, name=D.nombre(nombre_, idioma),
+                           description=D.nombre(descripcion, idioma),
                            definition=json.dumps(defn, ensure_ascii=False), version=1, is_active=True,
                            created_by=usuario.id)
         db.add(flujo)
@@ -304,13 +317,30 @@ def instalar(db: Session, usuario, clave: str) -> dict:
         if db.query(DemandRequestType.id).filter(DemandRequestType.organization_id == org,
                                                  DemandRequestType.key == k).first():
             continue
-        db.add(DemandRequestType(organization_id=org, key=k, name=nombres[IDIOMA_DE_RESPALDO],
+        db.add(DemandRequestType(organization_id=org, key=k, name=D.nombre(nombres, idioma),
                                  name_i18n=json.dumps(nombres, ensure_ascii=False), channels=json.dumps(canales),
                                  scopes=json.dumps(alcances), requires_project=alcances == ["project"],
                                  allows_standalone="none" in alcances, flow_id=flujo.id, sort_order=10 + i))
     audit_log(db, usuario, "INSTALL_TEMPLATE", "demand_flow", flujo.id, clave, new_values={"created": creado})
     db.commit()
     return {"flow_id": flujo.id, "created": creado}
+
+
+def _en_su_idioma(valor, idioma: str, padre: str = ""):
+    """La etiqueta de quien decide (`assignee.label`) y el título de las acciones de cierre
+    (`params.title`), de {es, en, zh} al idioma dado: son textos libres del diseñador.
+
+    Los nombres de fases y pasos y las etiquetas de campos y opciones se quedan en los tres idiomas
+    (el motor y el portal los pintan en el de cada persona)."""
+    if isinstance(valor, list):
+        return [_en_su_idioma(v, idioma, padre) for v in valor]
+    if isinstance(valor, dict):
+        salida = {}
+        for k, v in valor.items():
+            traducible = (padre, k) in (("assignee", "label"), ("params", "title"))
+            salida[k] = D.nombre(v, idioma) if traducible and isinstance(v, dict) else _en_su_idioma(v, idioma, k)
+        return salida
+    return valor
 
 
 def exportar(db: Session, flujo, tipos: list) -> dict:

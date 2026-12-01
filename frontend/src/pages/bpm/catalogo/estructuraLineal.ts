@@ -14,7 +14,7 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'alert_correlation', category: 'servicedesk', pasos: 5 },
   { id: 'voice_agent_ivr', category: 'servicedesk', pasos: 5 },
   { id: 'multichannel_intake', category: 'servicedesk', pasos: 6 },
-  { id: 'portal_conversation', category: 'servicedesk', pasos: 8 },
+  { id: 'portal_conversation', category: 'servicedesk', pasos: 9 },
   { id: 'escalation_routing', category: 'servicedesk', pasos: 5 },
   { id: 'sla_monitoring', category: 'servicedesk', pasos: 5 },
   { id: 'oncall_scheduling', category: 'servicedesk', pasos: 5 },

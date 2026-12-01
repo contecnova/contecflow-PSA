@@ -47,15 +47,17 @@ def antes_de_guardar(session: Session, flush_context, instances) -> None:
     for o in session.deleted:
         if isinstance(o, FrmVersion) and _estado_previo(o) != "borrador":
             raise error(409, "frm_version_congelada", numero=o.numero)
-    for grupo in (session.new, session.dirty, session.deleted):
+    # 01-12-2026: con etiqueta. `session.dirty` devuelve un conjunto NUEVO en cada lectura, así que
+    # `grupo is session.dirty` no era nunca cierto y una versión publicada se podía cambiar por el ORM.
+    for nombre, grupo in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
         for o in grupo:
             if isinstance(o, (FrmSeccion, FrmPregunta)):
-                if grupo is session.dirty and not session.is_modified(o):
+                if nombre == "dirty" and not session.is_modified(o):
                     continue
                 version = _congelada(session, getattr(o, "version_id", None), versiones_borradas)
                 if version is not None:
                     raise error(409, "frm_version_congelada", numero=version.numero)
-            elif isinstance(o, FrmVersion) and grupo is session.dirty and _estado_previo(o) != "borrador":
+            elif isinstance(o, FrmVersion) and nombre == "dirty" and _estado_previo(o) != "borrador":
                 estado = inspect(o).attrs
                 if any(estado[c].history.has_changes() for c in _FIJOS):
                     raise error(409, "frm_version_congelada", numero=o.numero)

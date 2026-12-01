@@ -6,10 +6,12 @@ D-19 de docs/propuestas/DUPLICADOS.md («3 evaluaciones de proveedores»), medid
   ficha, avisos y controles GRC). ES lo mismo que la autoevaluación de riesgo del proveedor: aquí se hace que la
   autoevaluación vaya por ESTE camino (`proveedores.grc.evaluar`, la misma puntuación y el mismo nivel) en vez de
   crear una evaluación paralela. La evaluación nueva lleva `auditoria_id` (migración 236) y en la nota el código.
-- `vendor_scores` (ALM): desempeño periódico del fabricante (SLA, calidad, precio) sobre `alm_vendors`; es otra
-  pregunta y otro maestro: no se toca.
+- `vendor_scores`: desempeño periódico del fabricante (SLA, calidad, precio); es otra pregunta. Desde el
+  01-12-2026 (migración 255, maestro único de terceros) cuelga del MISMO tercero (`subcontractor_id`), no de
+  `alm_vendors` (retirada).
 - `cert_proveedores` (Certificaciones): si el proveedor entra en el alcance de un programa (criticidad, resultado);
-  ya se declara enlazado a la evaluación de Proveedores: no se toca.
+  desde la 255, también sobre el mismo tercero (enlace obligatorio). Las tres se ven juntas en la ficha
+  (`proveedores.terceros.evaluaciones`).
 
 Sin datos que migrar: ninguna evaluación existente se movió ni se perdió (solo se añade el enlace).
 

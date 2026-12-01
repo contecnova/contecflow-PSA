@@ -243,7 +243,7 @@ const textos: TextosCatalogo = {
   },
   subcontractor_onboarding: {
     name: '分包商入驻与管理',
-    description: '分包商的遴选、尽职调查、签约和入驻流程。',
+    description: '基于统一第三方档案（角色：分包商、厂商、认证、供应商）的分包商遴选、尽职调查、签约和入驻流程。',
     owner: '财务 / 法务 / 项目经理',
     diagrama: '分包商入驻',
     steps: ['识别需求', '遴选候选方', '尽职调查', '批准供应商', '谈判合同', '签署', '入驻', '分配工作'],

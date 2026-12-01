@@ -19,6 +19,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.services.settings_service import por_empresa as _pe
+from app.services.textos_de_salida import texto
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
 from app.core.config import settings
 from app.models.user import User

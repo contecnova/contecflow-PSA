@@ -63,6 +63,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Iterable, Optional
@@ -812,6 +813,25 @@ def _ahora() -> datetime:
     return datetime.now(timezone.utc)
 
 
+_MARCAS_DE_PASO = {"ultima": None}
+_CERROJO_DE_MARCAS = threading.Lock()
+
+
+def _marca_de_paso() -> datetime:
+    """La hora de un paso nuevo, siempre creciente en el proceso (01-12-2026).
+
+    Con un reloj de poca resolución (Windows con Python 3.12: ~15 ms) dos pasos seguidos empataban y,
+    ordenados por hora e id (uuid al azar), el historial y el nodo en curso salían desordenados.
+    """
+    with _CERROJO_DE_MARCAS:
+        t = _ahora()
+        ultima = _MARCAS_DE_PASO["ultima"]
+        if ultima is not None and t <= ultima:
+            t = ultima + timedelta(microseconds=1)
+        _MARCAS_DE_PASO["ultima"] = t
+        return t
+
+
 def _aware(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
@@ -888,7 +908,7 @@ def _paso(db, inst, nodo: Nodo, estado: str, **kw) -> BPMNInstanceStep:
     # FLUJOS_EN_BPM P4: la hora del paso la pone el motor (con microsegundos). Con la del servidor,
     # todos los pasos de una misma transaccion (PostgreSQL: `now()` es la de su inicio) empataban y el
     # historial salia desordenado.
-    kw.setdefault("created_at", _ahora())
+    kw.setdefault("created_at", _marca_de_paso())
     p = BPMNInstanceStep(instance_id=inst.id, organization_id=inst.organization_id, element_id=nodo.id,
                          element_type=nodo.tipo, name=nodo.nombre, status=estado,
                          completed_at=_ahora() if estado == "completed" else None, **kw)

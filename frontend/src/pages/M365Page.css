@@ -59,8 +59,7 @@
 }
 .m365-evento {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
 }

@@ -129,7 +129,8 @@ def crear(db: Session, usuario, datos: dict, *, origen: str = "manual", confirma
     if datos.get("document_id"):
         from app.models.documents import Document
         d = db.get(Document, datos["document_id"])
-        if d is None or d.organization_id != org:
+        # D-27: una evidencia es un documento del gestor de la empresa (no uno propiedad de otro módulo).
+        if d is None or d.organization_id != org or getattr(d, "modulo", None):
             raise error(422, "cert_campo_no_valido", campo="document_id")
     sha = (datos.get("sha256") or "").lower() or None
     if sha and (len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha)):

@@ -16,7 +16,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Acceso, Auditor, Entidad } from '../../services/api/certificaciones'
-import { descargarJson } from './comun'
+import { descargarJson, useTerceros } from './comun'
 import type { PropsDePestana } from './comun'
 
 const TIPOS_ENTIDAD = ['certificadora', 'proveedor_enx', 'consultora', 'auditor_sox', 'laboratorio_62443', 'autoridad', 'otra']
@@ -55,7 +55,6 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
             { key: 'nombre', label: t('cert.nombre'), cabeceraDeFila: true },
             { key: 'tipo', label: t('cert.tipo'), render: (_v, e) => t(`cert.entidad_${e.tipo}`) },
             { key: 'acreditaciones', label: t('cert.acreditaciones'), render: (_v, e) => e.acreditaciones.join(', ') || '—' },
-            { key: 'subcontractor_id', label: t('cert.en_proveedores'), render: (_v, e) => (e.subcontractor_id ? t('cert.si') : t('cert.no')) },
           ]} />
       </Card>
       <Card>
@@ -113,19 +112,23 @@ function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: 
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const [e, setE] = useState({ nombre: entidad?.nombre ?? '', tipo: entidad?.tipo ?? 'certificadora',
+  const terceros = useTerceros()
+  const [e, setE] = useState({ nombre: entidad?.nombre ?? '', subcontractor_id: entidad?.subcontractor_id ?? '',
+    tipo: entidad?.tipo ?? 'certificadora',
     acreditaciones: (entidad?.acreditaciones ?? []).join(', '), contacto_email: entidad?.contacto_email ?? '',
     web: entidad?.web ?? '', notas: entidad?.notas ?? '' })
   const guardar = useMutation({
-    mutationFn: () => certApi.guardarEntidad({ ...e, acreditaciones: e.acreditaciones.split(',').map(x => x.trim()).filter(Boolean) },
-      entidad?.id),
+    mutationFn: () => certApi.guardarEntidad({ ...e, subcontractor_id: e.subcontractor_id || null,
+      acreditaciones: e.acreditaciones.split(',').map(x => x.trim()).filter(Boolean) }, entidad?.id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo }); onClose() },
     onError: err => toast.error(extractErr(err)),
   })
   return (
     <Modal open title={entidad ? entidad.nombre : t('cert.entidad_nueva')} onClose={onClose} size="md">
       <div className="u-stack-12">
-        <Input label={t('cert.nombre')} value={e.nombre} onChange={x => setE({ ...e, nombre: x.target.value })} required />
+        <SelectRico label={t('cert.ficha_de_proveedor')} valor={e.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
+          placeholder={t('cert.tercero_por_nombre')} onChange={v => setE({ ...e, subcontractor_id: v })} opciones={terceros} />
+        <Input label={t('cert.nombre')} value={e.nombre} onChange={x => setE({ ...e, nombre: x.target.value })} required={!e.subcontractor_id} />
         <SelectRico label={t('cert.tipo')} valor={e.tipo} onChange={v => setE({ ...e, tipo: v })}
           opciones={TIPOS_ENTIDAD.map(x => ({ valor: x, etiqueta: t(`cert.entidad_${x}`) }))} />
         <Input label={t('cert.acreditaciones')} value={e.acreditaciones} hint={t('cert.separadas_por_comas')}
@@ -134,7 +137,7 @@ function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: 
         <Input label={t('cert.web')} value={e.web} onChange={x => setE({ ...e, web: x.target.value })} />
         <Textarea label={t('cert.notas')} value={e.notas} onChange={x => setE({ ...e, notas: x.target.value })} />
         <PieDeModal>
-          <Button disabled={!e.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
+          <Button disabled={!e.nombre.trim() && !e.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
         </PieDeModal>
       </div>

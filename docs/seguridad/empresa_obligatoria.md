@@ -115,7 +115,7 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | `ai_governance` | `ai_guardrail_policies` (`ai_guardrail_audit_logs` retirada en la 243) |
 | `ai_providers` | `ai_usage_logs` |
 | `alert` | `alerts` (retirada en la 252: filas de `notifications`, D-28) |
-| `alm` | `alm_assets`, `alm_contracts`, `alm_cost_centers`, `alm_eventos` (retirada en la 256: entradas `alm.event` de `audit_logs`), `alm_facturas_proveedor`, `alm_license_assignments`, `alm_licenses`, `alm_renewal_alerts` (retirada en la 252: filas de `notifications`, D-28), `alm_renovaciones`, `alm_vendors` |
+| `alm` | `alm_assets`, `alm_contracts`, `alm_cost_centers`, `alm_eventos` (retirada en la 256: entradas `alm.event` de `audit_logs`), `alm_facturas_proveedor`, `alm_license_assignments`, `alm_licenses`, `alm_renewal_alerts` (retirada en la 252: filas de `notifications`, D-28), `alm_renovaciones`, `alm_vendors` (retirada en la 255: terceros de `subcontractors` con el rol `fabricante`, D-19) |
 | `alm_integracion` | `alm_kits` |
 | `alm_uso` | `alm_software_no_controlado`, `alm_uso_conexiones`, `alm_uso_derechos`, `alm_uso_evidencias`, `alm_uso_mapeos` |
 | `ausencias` | `huecos_de_cupo`, `patrones_de_turnos`, `tipos_de_ausencia`, `tipos_de_documento_de_ausencia`, `turnos` |

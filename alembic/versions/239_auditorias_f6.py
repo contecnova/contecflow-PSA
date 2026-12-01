@@ -14,7 +14,7 @@ lenguaje natural / Nexus:
 | `ana_v_acciones_auditoria` | `aud_acciones` (+ `tasks` para el código) | clase, método, estado, plazo, eficacia |
 | `ana_v_escalados_auditoria` | `aud_escalados` | motivo, objeto, nivel, resuelto |
 
-Autónoma (no importa `app.services` ni los modelos): el DDL va escrito aquí, igual al que genera
+Autónoma (no importa servicios ni modelos de la aplicación): el DDL va escrito aquí, igual al que genera
 `catalogo/vistas.py` desde la semilla `entidades.yaml` v4 (lo comprueba `tests/test_auditorias_f6.py`). En
 PostgreSQL: `security_barrier`, filtro por la empresa de la transacción (`app.tenant`) y SELECT para el rol
 `contecflow_analitica` si existe. En SQLite, vistas simples (el filtro lo pone la política del SQL). El nombre del tipo

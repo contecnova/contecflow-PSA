@@ -312,7 +312,7 @@ class Subcontractor(Base):
     lifecycle_status = Column(String(20), nullable=False, default="active", server_default="active")
     freelancer_worker_id = Column(String(36), ForeignKey("subcontractor_workers.id", ondelete="SET NULL", use_alter=True,
                                                          name="fk_subcontractors_freelancer_worker"), nullable=True)
-    # D-19 (migración 255): roles del tercero (`proveedores.tipos.ROLES`: subcontrata |
+    # D-19 (migración 255): roles del tercero (`proveedores.tipos.ROLES`: subcontrata | certificacion |
     # fabricante | proveedor; combinables). Y los datos que eran de `alm_vendors`.
     roles            = Column(JSON, nullable=True, default=lambda: ["subcontrata"])
     category         = Column(String(20), nullable=True)     # categoría de fabricante (`tipos.CATEGORIAS_DE_FABRICANTE`)

@@ -35,7 +35,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "097_paridad_postgres_con_los_modelos"
-down_revision: Union[str, None] = "096_columnas_de_decision_de_producto"
+down_revision = "096_columnas_de_decision_de_producto"
 branch_labels = None
 depends_on = None
 

@@ -417,11 +417,12 @@ def save_jira_config(
         db.add(config)
     config.jira_base_url = (jira_url or "").rstrip("/")
     config.jira_email = jira_email
-    # M96: sin token nuevo se conserva el guardado (antes, guardar sin teclearlo lo borraba).
-    if jira_api_token:
-        guardar_token(db, config, jira_api_token)
     config.jira_project_key = jira_project_key
     config.is_active = True
+    # M96: sin token nuevo se conserva el guardado (antes, guardar sin teclearlo lo borraba).
+    # Va lo último: guardar el token hace `flush` y la fila ya tiene que estar completa.
+    if jira_api_token:
+        guardar_token(db, config, jira_api_token)
     db.commit()
     return config
 

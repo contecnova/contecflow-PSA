@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 DECISIONES = ("keep", "revoke", "modify")
 
@@ -158,16 +159,29 @@ def exportar(db, org_id: str, campana_id: str, formato: str) -> tuple[str, str]:
         return json.dumps({"campaign": {"id": c.id, "name": c.name, "status": c.status,
                                         "created_at": c.created_at, "closed_at": c.closed_at},
                            "items": filas}, default=str, ensure_ascii=False, indent=1), "application/json"
-    cabecera = ["user", "email", "role", "sensitive_capabilities", "mfa", "last_login", "reviewer",
-                "decision", "comment", "decided_by", "decided_at", "applied_at"]
+    # 01-12-2026 (barrido de cabeceras técnicas): la cabecera eran claves técnicas en inglés («user»,
+    # «sensitive_capabilities») y rol, doble factor y decisión iban en crudo. Ahora en el idioma de quien
+    # descarga (el JSON sigue con las claves técnicas: es para máquinas).
+    from app.core.capacidades import ETIQUETAS_DE_ROL
+    from app.core.idioma_de_la_peticion import actual
     from app.services.analitica.salida.exportar import csv_texto
+    from app.services.textos_de_salida import rotulo, texto
+    idioma = actual() or IDIOMA_DE_RESPALDO
+    cabecera = [texto(f"export.col.{c}") for c in ("persona", "correo", "rol", "capacidades_sensibles", "mfa",
+                                                    "ultimo_acceso", "revisor", "decision", "comentario",
+                                                    "decidido_por", "decidido_el", "aplicado_el")]
+
+    def _rol(r):
+        et = ETIQUETAS_DE_ROL.get(r) or {}
+        return et.get(idioma) or et.get("es") or (r or "")
     cuerpo = []
     for f in filas:
         s = f["snapshot"]
         cuerpo.append((
-            f["user"], f["email"], s.get("role"), " ".join(s.get("sensitive_capabilities") or []), s.get("mfa"),
-            s.get("last_login"), f["reviewer"], f["decision"], f["comment"], f["decided_by"],
-            f["decided_at"], f["applied_at"]))
+            f["user"], f["email"], _rol(s.get("role")), " ".join(s.get("sensitive_capabilities") or []),
+            texto("export.si") if s.get("mfa") else texto("export.no"),
+            s.get("last_login"), f["reviewer"], rotulo("etiqueta.recertificacion_decision", f["decision"]),
+            f["comment"], f["decided_by"], f["decided_at"], f["applied_at"]))
     return csv_texto(cabecera, cuerpo), "text/csv"
 
 

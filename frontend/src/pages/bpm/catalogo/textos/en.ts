@@ -243,7 +243,7 @@ const textos: TextosCatalogo = {
   },
   subcontractor_onboarding: {
     name: 'Subcontractor Onboarding and Management',
-    description: 'Process for selecting, vetting, contracting and onboarding subcontractors.',
+    description: 'Selecting, vetting, contracting and onboarding subcontractors on the single third-party record (roles: subcontractor, vendor, certification, supplier).',
     owner: 'Finance / Legal / PM',
     diagrama: 'Subcontractor Onboarding',
     steps: ['Identify need', 'Select candidates', 'Due diligence', 'Approve supplier', 'Negotiate contract', 'Sign', 'Onboarding', 'Assign work'],

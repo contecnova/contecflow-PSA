@@ -8,6 +8,8 @@ externas siguen en `app/services/externos/` (recurso, acceso, baja).
 Modulos:
 
 - `tipos`: enumeraciones y reglas fijas (una sola fuente).
+- `terceros`: la ficha única de tercero (D-19, migración 255): roles (subcontrata, fabricante,
+  certificación, proveedor), alta sin repetir ficha, datos de fabricante y las tres evaluaciones.
 - `ficha`: clasificacion, alta de freelance en un paso, ficha completa,
   suspender/reactivar/baja, cuadro global y proveedores asignables.
 - `asignabilidad`: quien puede recibir trabajo (before_flush de `Task`) y

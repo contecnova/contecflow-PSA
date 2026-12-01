@@ -59,8 +59,12 @@ DE_CREADOR = ["review_cycles", "development_plans"]
 
 
 def _existe(tabla: str) -> bool:
+    """La tabla existe y ya tiene `organization_id` (01-12-2026: en una cadena desde cero sobre SQLite,
+    `review_questions` aún no la tenía aquí y la migración se paraba; sin columna no hay nada que rellenar)."""
     inspector = sa.inspect(op.get_bind())
-    return tabla in inspector.get_table_names()
+    if tabla not in inspector.get_table_names():
+        return False
+    return "organization_id" in {c["name"] for c in inspector.get_columns(tabla)}
 
 
 def upgrade() -> None:

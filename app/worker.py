@@ -524,6 +524,9 @@ TAREAS_POR_FILA = {
     "app.worker.automatizaciones_procesar_cola_de_flujos": "app.services.bookings_service.cola_de_flujos",
     # D-17 (01-12-2026): reintentos de webhooks entrantes, cada recepción en su empresa.
     "app.worker.webhooks_entrantes_reintentar": "app.services.webhooks_entrantes.recepciones",
+    # D-01 (FLUJOS_EN_BPM P1): el reloj común reparte; cada reloj de fila publica la empresa de cada
+    # fila y el de alcance «organizacion» (demanda) va empresa a empresa con `en_cada_organizacion`.
+    "app.worker.flujos_reloj": "app.services.flujos_comunes.reloj",
 }
 
 
@@ -829,8 +832,10 @@ def compliance_check():
 @celery_app.task(name="app.worker.bi_scheduled_delivery_run")
 def bi_scheduled_delivery_run():
     """[Retirada en F5, alias UNA versión] Ya no tiene entrada en el beat: `run_scheduled_reports` despacha
-    las entregas de BI. Se conserva por si quedan mensajes en cola con este nombre."""
-    return run_scheduled_reports()
+    las entregas de BI. Se conserva por si quedan mensajes en cola con este nombre (hace lo mismo, empresa a
+    empresa)."""
+    from app.services.scheduled_reports import ejecutar_programados_vencidos
+    return _por_organizacion("run_scheduled_reports", lambda db, org: ejecutar_programados_vencidos(db))
 
 
 @celery_app.task(name="app.worker.bi_kpi_push")
@@ -902,11 +907,10 @@ def flujos_reloj():
     """UN reloj para todos los flujos (D-01, FLUJOS_EN_BPM P1): despierta las esperas vencidas de
     BPMN, aprobaciones, flujos de automatización, diseñador del SD y demanda, cada uno en su cadencia.
 
-    Los de fila publican la empresa de cada fila; la demanda va empresa a empresa (`_por_organizacion(`).
+    Los de fila publican la empresa de cada fila; la demanda va empresa a empresa (`en_cada_organizacion`).
     """
     from app.services.flujos_comunes.reloj import latido
-    return latido(en_sesion=_en_sesion,
-                  por_organizacion=lambda nombre, trabajo: _por_organizacion(nombre, trabajo))
+    return latido(en_sesion=_en_sesion, por_organizacion=_por_organizacion)
 
 
 @celery_app.task(name="app.worker.process_approval_timeouts")
@@ -1007,9 +1011,17 @@ def run_scheduled_rotation():
 
 @celery_app.task(name="app.worker.analitica_cargar_almacenes")
 def analitica_cargar_almacenes():
-    """Motor analítico: carga (incremental o completa) del almacén DuckDB de cada empresa."""
-    from app.services.analitica.motor.almacen import cargar_todas
-    return _en_sesion(cargar_todas)
+    """Motor analítico: carga (incremental o completa) del almacén DuckDB de cada empresa que lo tiene activo.
+
+    01-12-2026: empresa a empresa con `en_cada_organizacion` (sesión y contexto de cada una), como el
+    resto de tareas por organización; antes recorría las empresas a mano con una sola sesión."""
+    from app.services.analitica.motor.almacen import ajuste, cargar_empresa
+
+    def _cargar(db, org):
+        if not bool(ajuste(db, "ANALITICA_ALMACEN_ACTIVO", org)):
+            return "apagado"
+        return cargar_empresa(db, org).get("status")
+    return _por_organizacion("analitica_cargar_almacenes", _cargar)
 
 
 @celery_app.task(name="app.worker.sincronizar_conectores_etl")

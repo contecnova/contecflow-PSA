@@ -89,7 +89,7 @@ def metric_revenue_by_contract(
         rows = []
         for r in q.all():
             rows.append({
-                "label": contracts_map.get(r.rev_contract_id, str(r.rev_contract_id)),
+                "label": contracts_map.get(r.rev_contract_id) or etiqueta_de_metrica("contrato_desconocido"),
                 "value": round(float(r.total or 0), 2),
             })
     except Exception:
@@ -189,7 +189,8 @@ def metric_expenses_billable_vs_internal(
         for g, importe in coste_en_proyectos(db, d_from, d_to, ids):
             total, n = grupos.get(bool(g.is_billable), (0.0, 0))
             grupos[bool(g.is_billable)] = (total + importe, n + 1)
-        rows = [{"label": "Facturable" if k else "Interno", "value": round(v, 2), "count": n} for k, (v, n) in grupos.items()]
+        rows = [{"label": etiqueta_de_metrica("facturable" if k else "interno"), "value": round(v, 2), "count": n}
+                for k, (v, n) in grupos.items()]
     except Exception:
         logging.getLogger(__name__).warning("metric_expenses_billable_vs_internal: excepcion ignorada", exc_info=True)
         rows = []

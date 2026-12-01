@@ -139,14 +139,21 @@ def opciones_dinamicas(db) -> dict:
 
 
 def ejemplos(db, usuario) -> dict:
+    """La política de ejemplo, en el IDIOMA DE LA EMPRESA (01-12-2026, cierre del 12d: `ejemplo.licencias.*`)."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto
+    idioma = idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))
+
+    def t(clave: str) -> str:
+        return texto(f"ejemplo.licencias.{clave}", idioma)
+
     return {"tablas": [], "politicas": [{
-        "dominio": "licencias", "nombre": "Recuperar licencias sin uso", "prioridad": 10,
-        "descripcion": "Ejemplo: más de 60 días sin uso (sin contar ausencias) con una fuente fiable → avisar, "
-                       "escalar y liberar con aprobación",
+        "dominio": "licencias", "nombre": t("politica"), "prioridad": 10,
+        "descripcion": t("politica_desc"),
         "activa": True,
         "ambito": {"departamentos": [], "equipos": [], "roles": [], "ubicaciones": [], "personas": []},
         "reglas": [{
-            "nombre": "Sin uso en 60 días", "activa": True, "detener": True,
+            "nombre": t("regla"), "activa": True, "detener": True,
             "exceso": None,
             "condicion": {"tipo": "grupo", "op": "and", "hijos": [
                 {"tipo": "condicion", "campo": "dias_sin_uso_efectivos", "operador": "gt", "valor": 60},

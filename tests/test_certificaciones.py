@@ -664,7 +664,9 @@ def test_migracion_212_y_213_encadenadas_con_empresa_obligatoria():
             assert tabla not in Base.metadata.tables, tabla
             continue
         assert cols["organization_id"].nullable is False, tabla
-        assert set(cols) == set(Base.metadata.tables[tabla].c.keys()), tabla
+        # Retiradas después: 255 (D-19, maestro único de terceros) lleva el nombre y el contacto al tercero.
+        retiradas = {"cert_entidades": {"nombre", "contacto_email", "web"}, "cert_proveedores": {"nombre"}}
+        assert set(cols) - retiradas.get(tabla, set()) == set(Base.metadata.tables[tabla].c.keys()), tabla
 
 
 def test_procesos_bpm_de_certificacion_en_el_catalogo():

@@ -640,6 +640,11 @@ variable de entorno equivalente; vaciar el campo vuelve a ella. Excepción: Micr
 Las integraciones con **varias conexiones por empresa** (Jira, las de Enterprise, las del chat, el marketplace y la
 CMDB de software) guardan sus secretos en el mismo almacén cifrado, uno por conexión (`conexion_id`), con la misma
 rotación de clave y la misma auditoría (01-12-2026, migración 253, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-16).
+Desde la migración 258 (01-12-2026) **ningún secreto de integración vive fuera de ese almacén**: también la clave de
+los proveedores de IA, el secreto OIDC del SSO, el de firma de los webhooks salientes, la configuración del discovery
+de la CMDB, los secretos de los conectores de BI y del asistente de reuniones, las credenciales y tokens de e-firma
+(los mismos que ves en Credenciales) y el secreto del webhook de Jira. Borrar una conexión borra sus secretos. Un
+secreto ya no se puede guardar como ajuste general (va aquí); ver [entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
 **Webhooks entrantes.** Todo lo que empuja un sistema externo (disparadores de flujos, canales del chat, GitHub,
 GitLab, Stripe, Jira, firma electrónica, Slack, WhatsApp, Twilio, alertas, correo, reuniones) se verifica, se registra,
@@ -1725,6 +1730,15 @@ Dónde se consulta:
   importó como bloque marcado detrás de la cadena existente. Las pantallas y las rutas no cambian. Siguen aparte, con
   su motivo en la ficha, los registros de ejecución (cada decisión ABAC, cada evaluación de guardarraíl de IA), los
   registros de acceso con su propia cadena o de su módulo y los historiales de negocio.
+- **Historiales de producto en la misma cadena** (01-12-2026, migración 256, D-15): el historial del ticket y de su
+  SLA, de los elementos de la CMDB, de los activos y licencias de ALM, de los movimientos de tareas y de los niveles de
+  competencia son entradas de `audit_logs` (sin duplicar lo que ya estaba: los cambios de estado, prioridad, agente y
+  cola del ticket son su evento). Las pantallas de historial tienen la misma forma y ya no se pierden al borrar la
+  ficha. Se quedan, con su motivo medido, las versiones de los formularios dinámicos (ahora auditadas), el control del
+  escalado, el feed de actividad y las notas de versión.
+- **Fusión de terceros auditada** (01-12-2026, migración 255, D-19): cada fabricante de ALM y cada empresa colaboradora
+  o proveedor crítico de Certificaciones que pasó a la ficha única de tercero dejó su fila original en este registro
+  (`MERGE` sobre `subcontractors`).
 
 ### 15.2 Retención y bloqueo legal
 
@@ -1746,6 +1760,12 @@ Dónde se consulta:
   - Integraciones: `webhook_deliveries`, `jira_sync_logs`, `ticket_pr_runs` (Del ticket al PR).
   - Personas: `absence_documents`, `expense_attachments`, `activity_events`, `internal_satisfaction`,
     `internal_client_roles`, `internal_charges`.
+  - Adjuntos y documentos de los módulos (01-12-2026, D-27, migración 257): `expense_attachments`,
+    `notebook_attachments`, `portal_conversation_attachments`, `sd_channel_attachments` y `supplier_documents`
+    conservan su clave (y los bloqueos y políticas guardados siguen valiendo), pero ahora alcanzan los documentos del
+    gestor de su módulo; nuevos `collaboration_attachments` (adjuntos del chat interno) y `client_documents`
+    (documentos del portal del cliente con su evidencia de firma). `documents` queda para los del gestor
+    ([docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §28).
   - Seguridad de cuentas: `user_sessions`, `security_events`, `security_detections`, `login_anomalies`,
     `password_history`, `trusted_devices`, `security_change_requests`, `access_review_campaigns`. Los accesos a
     documentos, el registro del chat y las consultas de externos ya no se retienen: son entradas de la auditoría
@@ -2561,6 +2581,8 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 
 **Consejos.** Los justificantes de ausencias no aparecen aquí: viven en la propia ausencia, con su acceso restringido (ver [22](#22-ausencias)). Tras actualizar, nadie ve más que antes: los permisos por carpeta los decide la empresa.
 
+**Adjuntos de los módulos (01-12-2026, D-27, migración 257).** Los justificantes de gasto, los adjuntos del cuaderno, del chat interno, del chat del portal y del chat en vivo, los documentos publicados en el portal del cliente y los documentos de proveedor son documentos del gestor **propiedad de su módulo** (mismos ids; los ficheros siguen donde estaban, sin copiarse). No aparecen aquí (ni en la búsqueda, el índice o la papelera): los ve cada módulo con su permiso de siempre y sus pantallas no cambian. Sí comparten con el gestor la clasificación y la marca de agua al descargarlos, la retención y el bloqueo legal por tipo, y el borrado de sus ficheros al confirmar ([docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §28).
+
 ---
 
 ## 19. Mi cuaderno
@@ -2733,7 +2755,7 @@ El calendario de cada persona sale de su horario efectivo (turnos, jornadas, fes
 
 ### 20.5 Controlar: riesgos, cambios, valor ganado, lecciones
 
-- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto: una sola, con dos componentes (estado actual por reglas y previsión de desvío) y un solo semáforo, el peor de los dos; la leen también el panel de BI y Nexus (01-12-2026, migración 254, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-32).
+- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto: una sola, con dos componentes (estado actual por reglas y previsión de desvío) y un solo semáforo, el peor de los dos; la leen también el panel de BI, Nexus y la alerta **Riesgo de proyecto** (umbral por empresa en Configuración › Alertas) (01-12-2026, migración 254, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-32).
 - **Control de cambios** (`/changes`): peticiones de cambio de alcance, coste o plazo. Borrador → **Enviar** → revisión (aprobada o rechazada) → **Implementar**. Pestaña de pendientes (administración y PM) y pestaña **CAB y ventanas**: los miembros votan y administración cierra (una decisión contra la mayoría o con empate pide motivo, que queda en la auditoría). Los impactos son informativos: aprobar no cambia presupuesto ni fechas.
 - **EVM — Valor ganado** (`/evm` y pestaña de la ficha): presupuesto a la conclusión de la línea base vigente (o del presupuesto), valor planificado, valor ganado por el avance real de cada tarea, índices y curva S diaria (`EVM_SNAPSHOTS_ENABLED`).
 - **Lecciones aprendidas** (`/lessons`):
@@ -3851,10 +3873,21 @@ queda en solo lectura; con el acceso caducado, no entra.
   `/settings/proveedores`: si falta alguno, la acción avisa y enlaza allí.
 - Enlaza cada servicio gestionado a su cola del Service Desk: sin cola no hay medición de SLA.
 
+#### Un tercero, una ficha (01-12-2026)
+
+Cada tercero es **una sola ficha** con sus **roles**: subcontrata, fabricante (lo que vende licencias, equipos o SaaS:
+aparece en Licencias y equipos → Proveedores y en el catálogo de software), entidad de certificación (Certificaciones →
+Externos) u otro proveedor (por ejemplo, uno crítico de NIS2). Los roles y los datos de fabricante (categoría, nº de
+cliente, gestor de la cuenta, correo, teléfono y web de soporte) se editan en **Editar clasificación**. Dar de alta en
+ALM o en Certificaciones con el nombre de un tercero que ya existe le añade el rol: no se repite la ficha ni el NIF. El
+**Resumen** muestra juntas sus evaluaciones: riesgo y diligencia debida, certificación / NIS2 y desempeño como
+fabricante (migración 255, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-19).
+
 #### Más detalle
 
 [docs/PROVEEDORES_Y_EXTERNALIZACION.md](docs/PROVEEDORES_Y_EXTERNALIZACION.md): modelo, reglas de asignación,
-modelos de cobro, GRC de terceros, API, portal, aprobación por importe y fuentes de medición.
+modelos de cobro, GRC de terceros, API, portal, aprobación por importe, fuentes de medición y ficha única de tercero
+(§18).
 
 ---
 
@@ -4008,7 +4041,7 @@ Valores comunes a todo el módulo:
 1. **Mis gastos → Nuevo.** Categoría (catálogo de la empresa, editable en Configuración › Catálogos), descripción, importe, moneda, fecha, facturable, país y ciudad, asistentes (comidas), viaje y notas.
    - **Kilometraje.** En lugar del importe, indica los **kilómetros**: el servidor calcula km × tarifa del país (y ciudad) de la tabla de referencia de uso «tarifa de kilometraje» (Políticas › Tablas de referencia) o, sin tabla, `EXPENSE_MILEAGE_RATE` (0,26 por defecto). El importe no se teclea.
    - **Subir justificante** lee la imagen o el PDF con IA (OCR) y rellena importe, moneda, comercio, fecha y categoría. Necesita un proveedor de IA (ver [§38](#38-inteligencia-artificial)); sin él, rellénalo a mano.
-2. **Detalle del gasto** (pulsa su descripción): justificantes (varios, con su **tipo de documento**), **reparto entre proyectos** por porcentaje (debe sumar 100 %) y **Políticas**: qué pasará al enviarlo o, ya enviado, por qué pasó.
+2. **Detalle del gasto** (pulsa su descripción): justificantes (varios, con su **tipo de documento**), **reparto entre proyectos** por porcentaje (debe sumar 100 %) y **Políticas**: qué pasará al enviarlo o, ya enviado, por qué pasó. Cada justificante es un documento del gestor del módulo de gastos (01-12-2026, D-27): si la clasificación de la empresa pide marca de agua, **Ver** lo descarga por la aplicación ya marcado.
 3. **Enviar.** Antes de guardar, una confirmación enseña qué políticas aplican: quién aprobará (los pasos del flujo más los niveles que añade cada exceso), cuánto se excede cada límite, avisos y documentos exigidos. Si una política bloquea o falta un requisito, no se puede confirmar.
 4. El responsable **aprueba o rechaza** (con motivo) y después **marca como reembolsado**.
 
@@ -4205,6 +4238,7 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
   | Tarea bloqueada | lleva bloqueada más de N días |
   | Sin imputar | una persona lleva N días sin imputar |
   | Riesgo de plazo | un proyecto activo vence en N días |
+  | Riesgo de proyecto | el semáforo único del proyecto (estado actual y previsión) llega al nivel N o peor (1 bajo … 4 crítico; 3 por defecto). Una sola alerta abierta por proyecto: se pone al día si cambia y se resuelve sola si baja (01-12-2026, D-32) |
 
 - **Inteligentes**: crea reglas sobre una métrica (umbral, tendencia, anomalía) y pulsa **Evaluar ahora**. Revisa el historial y reconoce entradas. Desde el 29-11-2026 las 133 métricas de alerta son métricas de serie del **catálogo único** del motor analítico (`serie_<clave>` en `/metricas`, misma cifra que la alerta): si tu empresa **retira** una en el catálogo, deja de poder elegirse y sus reglas dejan de evaluarse; las de costes por persona solo las ve quien tiene `costes.ver`.
 
@@ -4530,7 +4564,7 @@ Tipos que se abren y se aplican solos: documentos (por categoría), gastos, part
 
 1. **Nueva conversación** (botón de la cabecera) crea un canal o un grupo; desde una persona se abre un mensaje directo.
 2. Escribe `@` para mencionar (le llega a su bandeja, pestaña Menciones).
-3. Adjunta ficheros con el clip. Pasan por la validación de subidas y el antivirus si está activo.
+3. Adjunta ficheros con el clip. Pasan por la validación de subidas y el antivirus si está activo. Cada adjunto (con sus versiones, su miniatura y su texto para la búsqueda) es un documento del gestor propiedad del chat (01-12-2026, D-27): solo lo ven los participantes de la conversación y no sale en Documentos ([docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §28).
 4. Menú de cada mensaje: reaccionar, editar, borrar, fijar, guardar o **enlazar** con una tarea, un ticket, un entregable o un riesgo.
 5. **Traducir**: cada mensaje se puede ver traducido a tu idioma (si la empresa tiene la traducción activa), con «Ver original».
 6. **Comandos**: un mensaje que empieza por `/` ejecuta una acción, por ejemplo `/task`, `/ticket`, `/imputar 30m`, `/risk`, `/decision`, `/poll Pregunta? | A | B`, `/standup`, `/meet`, `/recap`. La lista sale del propio chat.

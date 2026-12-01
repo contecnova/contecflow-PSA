@@ -16,10 +16,9 @@
 .vap-activa__quien { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
 .vap-cierre {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
   gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 /* Conversación */
@@ -43,11 +42,10 @@
 .vap-sesion {
   width: 100%;
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
   text-align: left;
   cursor: pointer;
   font-family: inherit;

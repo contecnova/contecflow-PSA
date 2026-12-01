@@ -162,6 +162,7 @@ def _contratos_por_fabricante(db: Session, ids: list) -> dict:
     """{tercero: nº de contratos de ALM activos}, en UNA consulta."""
     if not ids:
         return {}
+    # TenantSession: la sesión acota por empresa.
     return dict(db.query(ALMContract.vendor_id, func.count(ALMContract.id))
                 .filter(ALMContract.vendor_id.in_(ids), ALMContract.is_active == True)  # noqa: E712
                 .group_by(ALMContract.vendor_id).all())
@@ -169,6 +170,7 @@ def _contratos_por_fabricante(db: Session, ids: list) -> dict:
 
 def exigir_fabricante(db: Session, vendor_id: Optional[str]) -> None:
     """`vendor_id` de contratos, licencias y activos: un tercero de la empresa (la sesión filtra)."""
+    # TenantSession: la sesión acota por empresa.
     if vendor_id and db.query(Subcontractor.id).filter(Subcontractor.id == vendor_id).first() is None:
         raise ErrorDeDominio(422, "alm_proveedor_no_encontrado")
 
@@ -258,6 +260,7 @@ def get_alm_dashboard(db: Session) -> dict:
         ALMAsset.is_active == True,
     ).count()
     from app.services.proveedores.terceros import filtro_de_rol
+    # TenantSession: la sesión acota por empresa.
     total_vendors     = db.query(Subcontractor).filter(Subcontractor.is_active == True,
                                                        filtro_de_rol("fabricante")).count()
 
@@ -366,6 +369,7 @@ def _ficha(data: dict) -> dict:
 
 def _fabricante(db: Session, vid: str) -> Subcontractor:
     from app.services.proveedores.terceros import tiene_rol
+    # TenantSession: la sesión acota por empresa.
     v = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
          .filter(Subcontractor.id == vid, Subcontractor.is_active == True).first())  # noqa: E712
     if v is None or not tiene_rol(v, "fabricante"):
@@ -377,6 +381,7 @@ def list_vendors_records(q: Optional[str], category: Optional[str], db: Session,
                          pagina: Optional[Paginacion] = None) -> Pagina:
     from app.services.proveedores.terceros import filtro_de_rol
 
+    # TenantSession: la sesión acota por empresa.
     query = (db.query(Subcontractor).options(*_CARGA_PROVEEDOR)
              .filter(Subcontractor.is_active == True, filtro_de_rol("fabricante")))  # noqa: E712
     if q:
@@ -392,8 +397,15 @@ def create_vendor_record(data: dict, db: Session, actor=None) -> dict:
     from app.services.proveedores import terceros
 
     datos = _ficha(data)
-    v = terceros.de_nombre_o_alta(db, datos.get("name") or "", "fabricante", actor, datos=datos)
-    terceros.actualizar(db, v, datos, actor, terceros.CAMPOS_DE_FABRICANTE)
+    v = terceros.buscar_por_nombre(db, datos.get("name") or "")
+    if v is None:
+        v = terceros.alta(db, nombre=datos.get("name") or "", rol="fabricante", actor=actor, datos=datos)
+    else:
+        # Ya es un tercero de la empresa (p. ej., una subcontrata): se le añade el rol, no se repite la ficha.
+        if terceros.anadir_rol(v, "fabricante"):
+            from app.services.audit import audit_log
+            audit_log(db, actor, "UPDATE", "subcontractors", v.id, v.name, new_values={"roles": terceros.roles_de(v)})
+        terceros.actualizar(db, v, datos, actor, terceros.CAMPOS_DE_FABRICANTE)
     db.commit()
     return serialize_vendor(_fabricante(db, v.id), _contratos_por_fabricante(db, [v.id]))
 

@@ -110,17 +110,18 @@ def test_portal_nunca_ve_documentos_internos_ni_lecciones(db):
 
 def test_documentos_del_portal_por_proyecto_y_visibles(db):
     from app.db.contexto_de_tenant import con_empresa
-    from app.models.client_portal import ClientDocument
+    from app.services.documentos import adjuntos as gestor
     with con_empresa(db, ORG):
         _proyecto(db, "prj-f5-d")
         _proyecto(db, "prj-f5-e")
         cliente = _cliente(db, "cli-f5-d", "prj-f5-d")
-        db.add(ClientDocument(id="cd-f5-1", organization_id=ORG, project_id="prj-f5-d", title="Acta añil",
-                              description="Acuerdos sobre el añil", is_visible_to_client=True))
-        db.add(ClientDocument(id="cd-f5-2", organization_id=ORG, project_id="prj-f5-d", title="Añil oculto",
-                              description="Borrador añil", is_visible_to_client=False))
-        db.add(ClientDocument(id="cd-f5-3", organization_id=ORG, project_id="prj-f5-e", title="Añil ajeno",
-                              description="Añil de otro proyecto", is_visible_to_client=True))
+        # D-27: los documentos del portal son documentos del gestor del módulo `portal_cliente`.
+        for ident, proyecto, titulo, descripcion, visible in (
+                ("cd-f5-1", "prj-f5-d", "Acta añil", "Acuerdos sobre el añil", True),
+                ("cd-f5-2", "prj-f5-d", "Añil oculto", "Borrador añil", False),
+                ("cd-f5-3", "prj-f5-e", "Añil ajeno", "Añil de otro proyecto", True)):
+            gestor.crear(db, "portal_cliente", org=ORG, titulo=titulo, descripcion=descripcion, id=ident,
+                         enlaces=[("project", proyecto)], metadatos={"visible_para_el_cliente": visible})
         db.commit()
     for i in ("cd-f5-1", "cd-f5-2", "cd-f5-3"):
         _indexar(db, "portal_documento", i)

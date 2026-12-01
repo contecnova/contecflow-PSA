@@ -11,7 +11,6 @@ tampoco manda texto por encima del tope a un proveedor de vectores externo.
 """
 from __future__ import annotations
 
-import ipaddress
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -30,11 +29,9 @@ def _host_local(url: Optional[str]) -> bool:
         return False
     if host == "localhost" or host.endswith(".localhost"):
         return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return ip.is_loopback or ip.is_private or ip.is_link_local
+    # La clasificación de IP es la del guardia central de salidas (un solo sitio).
+    from app.core.outbound_url import es_ip_de_red_local
+    return es_ip_de_red_local(host)
 
 
 def tipos_locales(db, org) -> set[str]:

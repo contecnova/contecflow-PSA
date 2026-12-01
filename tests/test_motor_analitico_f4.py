@@ -70,8 +70,15 @@ def test_nexus_sin_clave_da_el_catalogo(motor, ajustes_f2):
 
 
 def test_nexus_respeta_el_aislamiento_entre_empresas(motor, ajustes_f2):
+    from app.db.contexto_de_tenant import con_empresa
+    from app.models.project import Project
     _certificar(motor, ORG_A)
     _certificar(motor, ORG_B)
+    # El de la otra empresa es empleado (sin `analitica.ver`): ve sus proyectos (docs/MOTOR_ANALITICO.md §5).
+    # Se le hace jefe del proyecto de su empresa para que tenga cifra propia que comparar.
+    with con_empresa(motor, ORG_B):
+        motor.query(Project).filter(Project.id == "project-b-test").update({"pm_id": "outsider-test-id"})
+        motor.commit()
     a = _nexus(motor, _usuario(motor, "admin-test-id"), "consultar_metrica", {"clave": "horas_imputadas"})
     b = _nexus(motor, _usuario(motor, "outsider-test-id"), "consultar_metrica", {"clave": "horas_imputadas"},
                org=ORG_B)
@@ -323,6 +330,7 @@ def test_migracion_218_en_sqlite_mueve_grc_y_borra_tablas(tmp_path):
             "CREATE TABLE ask_data_turns (id TEXT PRIMARY KEY, organization_id TEXT, conversation_id TEXT)",
             "CREATE TABLE analitica_ejemplos (id TEXT PRIMARY KEY)",
             "CREATE TABLE analitica_conversaciones (id TEXT PRIMARY KEY)",
+            "CREATE TABLE analitica_preguntas (id TEXT PRIMARY KEY)",   # gemela de ask_data_turns (la crea la 215)
             "CREATE TABLE legal_holds (id TEXT PRIMARY KEY, entity TEXT)",
             "CREATE TABLE retention_policies (id TEXT PRIMARY KEY, organization_id TEXT, entity TEXT)",
             "CREATE TABLE app_settings (id TEXT PRIMARY KEY, organization_id TEXT, key TEXT, value TEXT)",
@@ -394,13 +402,18 @@ def test_anomalias_puras():
 
 def test_los_servicios_de_antes_delegan_en_el_motor():
     from app.services import bi_anomaly_service, bi_forecasting_service, bi_intelligence_service
-    from app.services.analitica.explicar import proyeccion
+    from app.services.analitica.explicar import anomalias, proyeccion
     viejo = bi_forecasting_service.forecast(metric="revenue", values=[10, 12, 14, 16], horizon=3,
                                             method="linear_trend")
     nuevo = proyeccion.proyectar_serie([10, 12, 14, 16], 3, "tendencia")
     assert viejo["forecast"] == nuevo["prevision"] and viejo["method"] == "linear_trend"
     assert bi_intelligence_service._linear_regression_forecast([1, 2, 3], 1) == pytest.approx([4.0])
-    assert bi_anomaly_service.detect_anomalies(values=[1, 1, 1, 1, 1, 50], method="zscore")["anomaly_count"] == 1
+    # Con un único atípico en n puntos, |z| máximo = √(n−1): con 6 puntos (2,24) nunca llega al umbral 2,5;
+    # con 11 (3,16) sí. Misma cifra que el motor.
+    serie = [1] * 10 + [50]
+    viejo = bi_anomaly_service.detect_anomalies(values=serie, method="zscore")
+    assert viejo["anomaly_count"] == 1 and viejo["anomaly_indices"] == [10]
+    assert viejo["anomaly_indices"] == anomalias.detectar(serie, metodo="zscore", umbral=2.5)["indices"]
 
 
 def test_proyectar_una_metrica_va_por_el_camino_gobernado(motor, ajustes_f2):

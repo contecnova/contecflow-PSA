@@ -39,7 +39,7 @@ from app.models.mfa import Budget, BudgetClose, BudgetCommitment, BudgetLine, Bu
 from app.services.audit import audit_log
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
-from app.services.textos_de_salida import texto_para
+from app.services.textos_de_salida import texto, texto_para
 
 METODOS = ("plan", "ritmo", "manual")
 
@@ -509,10 +509,10 @@ def _aviso_propio(db: Session, b: Budget, tipo: str, importe: float) -> list[str
     disponible = fila["disponible"] if fila else 0.0
     if importe <= disponible + 0.005:
         return []
-    texto = texto("presupuesto.sin_disponible", presupuesto=b.name, tipo=tipo, disponible=f"{disponible:g}", importe=f"{importe:g}")
+    aviso = texto("presupuesto.sin_disponible", presupuesto=b.name, tipo=tipo, disponible=f"{disponible:g}", importe=f"{importe:g}")
     if politica == "bloquear":
-        raise error(409, "sin_presupuesto_disponible", detail="Sin presupuesto disponible: " + texto, detalle=texto)
-    return [texto]
+        raise error(409, "sin_presupuesto_disponible", detail="Sin presupuesto disponible: " + aviso, detalle=aviso)
+    return [aviso]
 
 
 def actualizar_pedido(db: Session, u, pedido_id: str, datos: dict) -> dict:

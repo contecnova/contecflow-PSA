@@ -243,7 +243,7 @@ const textos: TextosCatalogo = {
   },
   subcontractor_onboarding: {
     name: 'Onboarding y Gestión de Subcontratistas',
-    description: 'Proceso de selección, due diligence, contratación y onboarding de subcontratistas.',
+    description: 'Selección, due diligence, contratación y onboarding de subcontratistas sobre la ficha única de tercero (roles: subcontrata, fabricante, certificación, proveedor).',
     owner: 'Finance / Legal / PM',
     diagrama: 'Onboarding de Subcontratistas',
     steps: ['Identificar necesidad', 'Seleccionar candidatos', 'Due diligence', 'Aprobar proveedor', 'Negociar contrato', 'Firmar', 'Onboarding', 'Asignar trabajo'],

@@ -62,6 +62,7 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
   - `teams_bot`: el `serviceUrl` debe coincidir con el del token firmado y estar en `TEAMS_BOT_ALLOWED_SERVICE_HOSTS`;
   - `canal_slack`: el `response_url` solo puede ser `hooks.slack.com`;
   - `recall` y `azure_stt`: la región se valida como etiqueta DNS.
+  - `conocimiento/medios` (01-12-2026): el servidor de transcripción **local** de la empresa (`CONOCIMIENTO_STT_URL_LOCAL` o la dirección de un proveedor local del Hub de IA). Solo se llama si la dirección es literalmente local (`localhost`, bucle, privada o enlace local, sin resolver nombres), que es justo lo que el guardia prohíbe. La clasificación de IP es la del guardia (`outbound_url.es_ip_de_red_local`), no una copia.
 - **Ya validado:** `cab_service/integraciones` (GHES por `cliente_httpx`; el `httpx` que queda es Google Calendar, host fijo) y `conectores/anfitrion` (su `httpx` es la salida segura).
 - `core/outbound_url`: el propio guardia.
 
@@ -75,6 +76,17 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
 
 ## 3. Secretos en reposo
 
+- **Todos los secretos de integración en un solo almacén (D-16 hecho completo, 01-12-2026, migración 258):** además de
+  los de Slack/Teams (232) y las integraciones con varias conexiones (253), la clave de los proveedores de IA, el
+  secreto OIDC del SSO, el de firma de los webhooks salientes (la semilla lo dejaba en claro), la configuración del
+  discovery de la CMDB, los secretos de los ajustes JSON (BI ETL, BI O365, reuniones), las credenciales y tokens OAuth
+  de e-firma (una sola fuente con la pantalla de credenciales), el secreto del webhook de Jira y los ajustes de respaldo
+  con secretos viven en `integration_credentials`: mismo cifrado, una sola rotación, auditoría de cada cambio
+  (`record_change`, en la transacción) y borrado de los secretos al borrar la conexión (servicios y, de red, el oyente
+  `app/db/secretos_de_conexiones.py`). En los modelos, `api_key`/`oidc_client_secret`/`secret`/`config_json` son de solo
+  lectura (`SecretoDeConexion`): escribirlos falla. La API de ajustes generales rechaza un ajuste que es un secreto de
+  integración (`ajuste_secreto_en_credenciales`, también al superadmin) y `secreto_propio_de_la_organizacion` ya no lee
+  un secreto de un ajuste. Tests: `tests/test_d16_secretos_restantes.py`.
 - **Slack `bot_token` y webhooks de Slack/Teams (D-16 residual, 30-11-2026, migración 232):** ya no son columnas de `slack_configs`. Son la credencial cifrada de la empresa (`integration_credentials`: `slack.bot_token`, `slack.webhook_url`, `microsoft.teams_webhook`), la misma que leen el canal de Slack del service desk y los avisos de cambios: una sola fuente, con rotación de clave, auditoría del cambio (`set_credential`) y guardia SSRF de la URL al guardar. Sin el campo en el formulario se conserva el guardado; vacío lo borra. `slack_service.secreto_de` lee la de SU empresa (sin caer a otra).
 - **Comunidad SNMP:** ya no se escribe en los atributos del CI (`snmp_auth: community|usm`). Sigue cifrada en la configuración del proveedor. Los CIs existentes la pierden en el próximo descubrimiento, porque `reconcile` reescribe los atributos.
 - **Webhooks entrantes (D-17, 01-12-2026, migración 251):** verificación de firma, registro de cada llamada,

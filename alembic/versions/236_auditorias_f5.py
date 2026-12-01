@@ -18,7 +18,7 @@ Solo aditiva (nada se copia ni se borra; ninguna tabla nueva):
 - `supplier_risk_assessments.auditoria_id`: la evaluación de riesgo del proveedor que nace de su autoevaluación o
   de su auditoría (D-19 de docs/propuestas/DUPLICADOS.md: un solo camino, sin una cuarta evaluación).
 
-Autónoma (no importa `app.services` ni los modelos): inspecciona y solo añade lo que falta, así que es
+Autónoma (no importa servicios ni modelos de la aplicación): inspecciona y solo añade lo que falta, así que es
 idempotente y vale desde cero en PostgreSQL y en SQLite (en SQLite, el borrado de columnas al deshacer va por
 `batch_alter_table`).
 

@@ -245,7 +245,8 @@ versiones y guardas).
 4. **Kilometraje.** `aplicar_kilometraje` usa la tabla de referencia de gastos con `uso = kilometraje`
    (`tablas_de_referencia.uso`, validado contra `Dominio.usos_de_tabla`), su fila más específica para
    país/ciudad/fecha; sin tabla o fila, `EXPENSE_MILEAGE_RATE`.
-5. **Tipos de documento.** `expense_attachments.document_type` ∈ `POLICY_DOCUMENT_TYPES` (por defecto
+5. **Tipos de documento.** El tipo de cada justificante (metadato `tipo_de_documento` del documento del módulo `gastos`
+   del gestor; antes `expense_attachments.document_type`, D-27, migración 257) ∈ `POLICY_DOCUMENT_TYPES` (por defecto
    `receipt,invoice,ticket,attendees,other`), editado con chips en Políticas → Tipos de documento
    (`servicio.guardar_tipos_de_documento`: claves cortas, no se quita uno en uso).
 6. **Migración 166** (idempotente: la política conserva el id de la fila; downgrade la rehace por la

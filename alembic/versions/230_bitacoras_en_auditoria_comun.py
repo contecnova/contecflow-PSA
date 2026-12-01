@@ -35,7 +35,7 @@ Deshacer real: recrea las tres tablas y copia de vuelta TODO lo que hay en `audi
 comprueba. Las filas de `audit_logs` se quedan: son de solo añadir y quitarlas rompería la cadena. Lo
 que no cabe en la tabla antigua (GRC sin empresa, conversación ya borrada) se cuenta en el log.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md).
 
 Revision ID: 230_bitacoras_en_auditoria_comun

@@ -46,7 +46,7 @@ discovery, el JSON cifrado entero), vuelve a meter los secretos en sus JSON, rec
 conservados en `interno.heredado` a su sitio, borra las filas que creó y vuelve a 80 caracteres si
 cabe. Lo que alguien haya cambiado en una credencial después se queda además en la credencial.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`; usa `app.core.encryption`,
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación; usa `app.core.encryption`,
 el cifrado común). Idempotente. Destructiva (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md B.2).
 
 Revision ID: 258_secretos_restantes_en_almacen_comun

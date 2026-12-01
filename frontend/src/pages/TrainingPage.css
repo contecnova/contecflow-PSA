@@ -34,10 +34,9 @@
 
 .trn-cert {
   display: flex;
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
 }
 .trn-cert--expired { border-color: var(--danger-border); }
 .trn-cert--soon { border-color: var(--warning-border); }

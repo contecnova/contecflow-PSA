@@ -238,7 +238,8 @@ services:
     profiles: ["app"]
     container_name: contecflow-migrate
     restart: "no"
-    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.db.rls"]
+    # 01-12-2026: el mismo script que setup.bat y setup.sh (base vacía: esquema de los modelos + stamp).
+    command: ["sh", "-c", "python scripts/migrar.py && python -m app.db.rls"]
     depends_on:
       postgres: {condition: service_healthy}
 

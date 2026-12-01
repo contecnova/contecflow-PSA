@@ -37,12 +37,15 @@ import NexusAssistPanel from '../components/layout/NexusAssistPanel'
 
 const raiz = path.resolve(__dirname, '..')
 
-beforeAll(() => {
+beforeAll(async () => {
+  // La respuesta del motor se carga perezosa (`lazy`): se precarga para que el primer render no dependa de
+  // lo que tarde la importación en una máquina cargada (01-12-2026).
+  await import('../components/analitica/RespuestaAnalitica')
   Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {})
   if (!('ResizeObserver' in globalThis)) {
     (globalThis as Record<string, unknown>).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   }
-})
+}, 60_000)
 beforeEach(() => { chat.mockReset(); localStorage.clear() })
 
 function montar(capacidades: string[]) {

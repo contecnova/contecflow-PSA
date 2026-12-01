@@ -128,5 +128,11 @@ async def correr_vigilado(websocket, bucle: Awaitable, comprobar: Callable[[], A
 
 
 def _es_desconexion(exc: BaseException) -> bool:
-    from starlette.websockets import WebSocketDisconnect
-    return isinstance(exc, (WebSocketDisconnect, RuntimeError))
+    """El cliente se fue (`WebSocketDisconnect` de Starlette) o el socket ya estaba cerrado (`RuntimeError`).
+
+    Por el nombre de la clase y no importando Starlette: un servicio no depende de la capa HTTP
+    (tests/test_auditoria_2026_11_arquitectura_c2.py, regla 36); el socket lo trae la ruta.
+    """
+    if isinstance(exc, RuntimeError):
+        return True
+    return any(c.__name__ == "WebSocketDisconnect" for c in type(exc).__mro__)

@@ -44,6 +44,34 @@ def main() -> int:
     from copia_antes_de_migrar import copia_si_hace_falta
 
     url = settings.DATABASE_MIGRATIONS_URL or settings.DATABASE_URL
+
+    # 01-12-2026: base VACÍA (sin tablas de la aplicación ni alembic_version) → esquema desde los modelos
+    # + `stamp head`, igual en setup.bat, setup.sh y el servicio `migrate` de Docker. La cadena completa
+    # desde la 001 no arranca sobre una base vacía (en PostgreSQL rompe en la 092; en SQLite en la 089:
+    # revisiones antiguas que leen columnas que hoy añaden otras), y antes setup.sh y Docker la usaban.
+    # Una base con datos sigue por `upgrade head`, que es lo que importa conservar.
+    import sqlalchemy as sa
+    motor = sa.create_engine(url)
+    try:
+        tablas = set(sa.inspect(motor).get_table_names())
+    finally:
+        motor.dispose()
+    if "alembic_version" not in tablas and "users" not in tablas:
+        try:
+            import app.models  # noqa: F401  registra todos los modelos
+            from app.db.base import Base
+            motor = sa.create_engine(url)
+            try:
+                Base.metadata.create_all(bind=motor)
+            finally:
+                motor.dispose()
+            command.stamp(cfg, "head")
+        except Exception as e:  # noqa: BLE001
+            print(f"[ERROR] No se pudo crear el esquema de la base nueva: {type(e).__name__}: {e}")
+            return 1
+        print(f"[OK] Base nueva: esquema creado desde los modelos y marcado en {cabezas[0]}")
+        return 0
+
     directorio = settings.MIGRATION_BACKUP_DIR
     if not os.path.isabs(directorio):
         directorio = os.path.join(RAIZ, directorio)

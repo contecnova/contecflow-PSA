@@ -256,8 +256,10 @@ class AudPlan(Base):
     __tablename__ = "aud_planes"
     __table_args__ = (
         Index("uq_aud_planes_org_codigo", "organization_id", "codigo", unique=True),
+        # NO ACTION explícito (igual que la 225, sin cambio de esquema): un tipo en uso no se borra, y al
+        # borrar la empresa la cascada de `organization_id` se lleva tipos y aud_planes en la misma sentencia.
         ForeignKeyConstraint(["organization_id", "tipo"], ["aud_tipos.organization_id", "aud_tipos.clave"],
-                             name="fk_aud_planes_tipo"),
+                             name="fk_aud_planes_tipo", ondelete="NO ACTION"),
     )
 
     id = Column(String(36), primary_key=True, default=_id)
@@ -299,8 +301,10 @@ class AudAuditoria(Base):
         Index("uq_aud_auditorias_org_clave_plan", "organization_id", "clave_plan", unique=True),
         # F5: lo asignado a un proveedor o cliente (portal) o a un auditor externo.
         Index("ix_aud_auditorias_org_externo", "organization_id", "ejecutor_externo", "externo_objeto_id"),
+        # NO ACTION explícito (igual que la 225, sin cambio de esquema): un tipo en uso no se borra, y al
+        # borrar la empresa la cascada de `organization_id` se lleva tipos y aud_auditorias en la misma sentencia.
         ForeignKeyConstraint(["organization_id", "tipo"], ["aud_tipos.organization_id", "aud_tipos.clave"],
-                             name="fk_aud_auditorias_tipo"),
+                             name="fk_aud_auditorias_tipo", ondelete="NO ACTION"),
     )
 
     id = Column(String(36), primary_key=True, default=_id)

@@ -42,14 +42,15 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.auditorias import (
-    ORIGEN_MODULO, AudAcceso, AudAmbito, AudAuditoria, AudConfiguracion, AudEvidencia, AudPlan,
+    ORIGEN_MODULO, AudAcceso, AudAmbito, AudAuditoria, AudEvidencia, AudPlan,
 )
 from app.services.auditorias import ejecucion
 from app.services.auditorias.comun import (
     RECURSO, auditar, avisar, denegar_por_sod, nombre_de, org_de, propio, puede,
 )
-from app.services.auditorias.datos import DEFECTOS, config
+from app.services.auditorias.datos import DEFECTOS, config, config_para_guardar
 from app.services.auditorias.ejecucion import PLANIFICACION, TERMINADOS, ahora, iso
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger("contecflow.auditorias")
 
@@ -409,7 +410,7 @@ def resumen_externo(db: Session, a: AudAuditoria) -> dict:
     t = ejecucion.tipo_de(db, a)
     return {"id": a.id, "codigo": a.codigo, "titulo": a.titulo, "tipo_nombres": (t.nombres if t else None) or {},
             "estado": a.estado, "fecha_prevista": iso(a.fecha_prevista), "ventana_hasta": iso(a.ventana_hasta),
-            "enviada_en": iso(a.enviada_en), "idioma": a.idioma or "es"}
+            "enviada_en": iso(a.enviada_en), "idioma": a.idioma or IDIOMA_DE_RESPALDO}
 
 
 def _permisos(a: AudAuditoria, actor: Actor) -> dict:
@@ -433,7 +434,7 @@ def ficha_externa(db: Session, a: AudAuditoria, actor: Actor) -> dict:
     v = db.get(FrmVersion, a.version_id) if a.version_id else None
     pol = politica(db, a.organization_id)
     return {**resumen_externo(db, a), "definicion": defi,
-            "idiomas": (v.idiomas if v is not None else None) or ["es"],
+            "idiomas": (v.idiomas if v is not None else None) or [IDIOMA_DE_RESPALDO],
             "respuestas": respuestas,
             "evidencias": [{"id": e.id, "tipo": e.tipo, "pregunta": por_id.get(e.respuesta_id)} for e in evid
                            if e.tipo != "firma"],
@@ -495,7 +496,7 @@ def empezar(db: Session, actor: Actor, a: AudAuditoria, datos: Optional[dict] = 
     from app.models.formularios import FrmVersion
     idioma = _idioma(datos.get("idioma"))
     v = db.get(FrmVersion, a.version_id) if a.version_id else None
-    if idioma and (v is None or idioma in (v.idiomas or ["es"])):
+    if idioma and (v is None or idioma in (v.idiomas or [IDIOMA_DE_RESPALDO])):
         a.idioma = idioma
     if ejecucion.ubicacion_permitida(db, a) and datos.get("ubicacion"):
         a.ubicacion_inicio = ejecucion._ubicacion(datos["ubicacion"])
@@ -805,10 +806,7 @@ def ver_configuracion(db: Session, usuario) -> dict:
 
 def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
     org = org_de(usuario)
-    c = db.query(AudConfiguracion).filter(AudConfiguracion.organization_id == org).first()
-    if c is None:
-        c = AudConfiguracion(organization_id=org, **DEFECTOS)
-        db.add(c)
+    c = config_para_guardar(db, org)
     antes = ver_configuracion(db, usuario)
     for k, rango in CAMPOS_DE_CONFIGURACION.items():
         if k not in datos or datos[k] is None:

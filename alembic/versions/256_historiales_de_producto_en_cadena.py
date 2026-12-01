@@ -45,7 +45,7 @@ de la entrada), también los eventos de ticket marcados como línea del historia
 Las filas de `audit_logs` se quedan: son de solo añadir. Lo que no cabe (sin empresa, o con el ticket, el CI,
 el activo, la tarea, la persona o la competencia ya borrados) se cuenta en el log.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 256_historiales_de_producto_en_cadena

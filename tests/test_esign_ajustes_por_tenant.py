@@ -65,8 +65,17 @@ def _credencial(db, org, valor):
     """La credencial `docusign.integration_key` de `org` (o la global), cifrada, como la guarda el almacén."""
     from app.core.encryption import encrypt_value
     from app.models.settings import IntegrationCredential
-    db.add(IntegrationCredential(provider="docusign", key="integration_key", organization_id=org, is_secret=True,
-                                 value_encrypted=encrypt_value(valor) if valor else ""))
+    fila = IntegrationCredential(provider="docusign", key="integration_key", organization_id=org, is_secret=True,
+                                 value_encrypted=encrypt_value(valor) if valor else "")
+    if org is not None:
+        db.add(fila)
+        return
+    # `integration_credentials` no es de las tablas con `_tenant_filter_include_global` (como era
+    # `app_settings`): sin declararla, el sellado del flush le pone la empresa de la sesión.
+    from tests.conftest import fila_global
+    with fila_global(db):
+        db.add(fila)
+        db.flush()
 
 
 def _filas(db):
@@ -218,7 +227,7 @@ def test_guardar_una_credencial_de_firma_queda_auditado(db):
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), "esign.docusign_secret_key", "valor-que-no-se-ve")
     svc.guardar_ajuste_de_firma(db, _Usuario(ORG), CLAVE_TOKEN, "tok-que-no-se-ve")
     db.commit()
-    filas = db.query(AuditLog).filter(AuditLog.resource_type.like("%integration%")).all()
+    filas = db.query(AuditLog).filter(AuditLog.resource.like("%integration%")).all()
     assert len(filas) >= 2
     assert not any("no-se-ve" in str(f.new_values) for f in filas)
 

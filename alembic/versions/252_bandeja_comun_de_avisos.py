@@ -38,7 +38,7 @@ de su canal con su id, la comprueba, la borra de la bandeja y deja `notification
 con aviso en el registro). Lo escrito después de subir que no cabe en la tabla antigua (un tipo fuera de su
 ENUM, una alerta de recurso o de imputación sin persona) no se puede devolver: se cuenta en el registro.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 252_bandeja_comun_de_avisos
@@ -355,7 +355,9 @@ def _insertar(bind, tabla, filas, json_cols=()) -> int:
         limpia = {k: v for k, v in f.items() if not (k == "created_at" and v is None)}
         grupos.setdefault(tuple(sorted(limpia)), []).append(limpia)
     for columnas, lote in grupos.items():
-        t = sa.table(tabla, *[sa.column(c, sa.JSON) if c in json_cols else sa.column(c) for c in columnas])
+        # `none_as_null`: un None es NULL de SQL, no el JSON `null` (la comprobación lo exige igual).
+        t = sa.table(tabla, *[sa.column(c, sa.JSON(none_as_null=True)) if c in json_cols else sa.column(c)
+                              for c in columnas])
         for i in range(0, len(lote), 1000):
             op.bulk_insert(t, lote[i:i + 1000])
     return len(nuevas)

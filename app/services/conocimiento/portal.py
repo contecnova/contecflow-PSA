@@ -29,6 +29,7 @@ from typing import Optional
 from sqlalchemy import func
 
 from app.services.conocimiento import ajustes, buscar as _buscar, preguntar as _preguntar
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 CANAL = "portal"
 FUENTES_DEL_PORTAL = ("kb", "wiki", "portal_documento")
@@ -51,7 +52,7 @@ def _para_el_cliente(cita: dict) -> dict:
 
 def _idioma(db, org, cliente, lang: Optional[str]) -> str:
     from app.services.formato_regional import idioma_de_salida
-    return idioma_de_salida(db, org_id=org, preferido=lang or getattr(cliente, "language", None)) or "es"
+    return idioma_de_salida(db, org_id=org, preferido=lang or getattr(cliente, "language", None)) or IDIOMA_DE_RESPALDO
 
 
 def _comprobar(db, org, cliente) -> None:

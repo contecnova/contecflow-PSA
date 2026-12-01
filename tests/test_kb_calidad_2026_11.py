@@ -55,7 +55,9 @@ def test_EL_HALLAZGO_el_asistente_usa_la_base_real_y_cita(client, pm_token, db, 
     a = _articulo(db)
     datos = _chat(client, pm_token, "¿Cómo configuro la VPN de la oficina?")
     assert "[KB-0901]" in ia[-1], "el artículo llega al modelo con su número para citarlo"
-    assert datos["sources"] == [{"id": a.id, "number": "KB-0901", "title": VPN}]
+    # F5 (docs/DOCUMENTOS.md §27.4): cada fuente dice también qué es y dónde se abre.
+    assert datos["sources"] == [{"id": a.id, "number": "KB-0901", "title": VPN, "fuente": "kb",
+                                 "enlace": f"/service-desk?kb={a.id}"}]
 
 
 def test_lo_que_no_es_relevante_no_se_cita(client, pm_token, db, ia):

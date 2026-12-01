@@ -88,8 +88,9 @@ def suprimir(db: Session, user) -> dict:
 
     with sin_filtro_de_tenant(db):
         for c in db.query(DashboardComment).filter(DashboardComment.author_id == user.id).all():
+            retenido = bloqueado(c)   # antes de quitar el autor: un bloqueo puede ser por `author_id`
             c.author_id, c.author_name = None, BORRADO
-            if bloqueado(c):
+            if retenido:
                 informe["held"] += 1
             else:
                 c.message = BORRADO

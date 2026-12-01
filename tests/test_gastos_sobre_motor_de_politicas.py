@@ -19,7 +19,15 @@ import sqlalchemy as sa
 
 from app.models.billing_reports import ApprovalRequest, ApprovalRequestStep
 from app.models.bookings import ExchangeRate
-from app.models.expenses import Expense, ExpenseAttachment, ExpenseStatus
+from app.models.expenses import Expense, ExpenseStatus
+
+
+def _justificante(db, expense_id, tipo=None, nombre="t.jpg"):
+    """D-27: un justificante es un documento del gestor del módulo `gastos` enlazado con su gasto."""
+    from app.services.documentos import adjuntos as gestor
+    return gestor.crear(db, "gastos", org=ORG, titulo=nombre, enlaces=[("expense", expense_id)],
+                        metadatos={"tipo_de_documento": tipo},
+                        fichero={"clave": "k", "nombre": nombre, "almacen": "documentos"})
 from app.models.politicas import FilaDeTablaDeReferencia, Politica, ReglaDePolitica, TablaDeReferencia
 from app.models.user import User
 from app.services.politicas import motor
@@ -199,9 +207,7 @@ def test_tipo_de_documento_exigido(client, dev_token, db):
     g = _crear(client, dev_token, 200)
     r = _enviar(client, dev_token, g["id"])
     assert r.status_code == 422 and r.json()["detail"]["requisitos"][0]["tipos_de_documento"] == ["invoice"]
-    a = ExpenseAttachment(id=str(uuid.uuid4()), organization_id=ORG, expense_id=g["id"], filename="t.jpg",
-                          storage_key="k", document_type="receipt")
-    db.add(a)
+    a = _justificante(db, g["id"], "receipt")
     db.commit()
     assert _enviar(client, dev_token, g["id"]).status_code == 422          # un ticket no es la factura
     assert client.patch(f"/api/v1/expenses/attachments/{a.id}", headers=auth(dev_token),
@@ -244,7 +250,7 @@ def test_migracion_de_politicas_antiguas_conserva_el_comportamiento(client, dev_
     # bloquear + justificante desde 50 → requisito: sin justificante no se envía
     g = _crear(client, dev_token, 60, **eur)
     assert _enviar(client, dev_token, g["id"]).status_code == 422
-    db.add(ExpenseAttachment(id=str(uuid.uuid4()), organization_id=ORG, expense_id=g["id"], filename="t", storage_key="k"))
+    _justificante(db, g["id"], nombre="t")
     db.commit()
     assert _enviar(client, dev_token, g["id"]).status_code == 200
     # avisar + tope diario 300 (todas las categorías) + justificación desde 20 → se envía marcado

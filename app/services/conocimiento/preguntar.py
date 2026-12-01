@@ -36,6 +36,7 @@ from typing import Optional
 from sqlalchemy import func
 
 from app.services.conocimiento import ajustes, buscar as _buscar, proveedores
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +197,7 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
     comprobar_limites(db, org, user.id, aj)
 
     t0 = time.monotonic()
-    idioma = (idioma_de_salida(db, user_id=user.id, org_id=org) or "es")
+    idioma = (idioma_de_salida(db, user_id=user.id, org_id=org) or IDIOMA_DE_RESPALDO)
     b = _buscar.buscar(db, user, consulta, documento_ids=documento_ids, carpeta_id=carpeta_id, org=org, idioma=idioma)
     fuentes = [r.cita(n, aj_busqueda.extracto) for n, r in enumerate(b.resultados, start=1)]
     clas_max = b.clasificacion_max

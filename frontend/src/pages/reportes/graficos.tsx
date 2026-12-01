@@ -108,11 +108,17 @@ function HeatmapChart({ data, meta }: { data: MetricRow[]; meta?: ConsultaDeMetr
 // Auditoria 2026-11 (#41): era un `DataTable` propio que tapaba el del kit. Las
 // columnas salen de la fila (la metrica decide cuales hay), asi que se monta
 // sobre <Table> del kit; los numeros a la derecha y en mono como antes.
+/** Datos de la fila que no son una columna para personas (códigos, colores, metadatos). */
+const COLUMNAS_TECNICAS = new Set(['status', 'code', 'type', 'full_label', 'metadata', 'errors', 'severity', 'trend', 'id'])
+
 export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRow[]; isCurrency?: boolean; isPercent?: boolean }) {
   const traducir = useAppT()
   const fmtMoneda = useFormatoMoneda()
   if (!data.length) return <EmptyState svgIcon={<TableIcon />} title={traducir('reports.sin_datos_disponibles')} />
-  const keys = Object.keys(data[0]).filter(k => k !== 'status')
+  // 01-12-2026 (barrido de cabeceras técnicas): la cabecera era la clave tal cual («opened»,
+  // «avg_breach_minutes») y salían columnas técnicas (`code`, `type`...). Ahora cada columna lleva su
+  // rótulo (`reports.col_<clave>`); la que no lo tiene (dato técnico) no se pinta.
+  const keys = Object.keys(data[0]).filter(k => k === 'label' || (!COLUMNAS_TECNICAS.has(k) && traducir(`reports.col_${k}`) !== `reports.col_${k}`))
   const fmt = (v: MetricCell) => {
     if (typeof v !== 'number') return v
     if (isCurrency) return fmtMoneda(v, { decimales: 0 })
@@ -121,7 +127,7 @@ export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRo
   }
   const columnas: ColumnaDeTabla<MetricRow>[] = keys.map(k => ({
     key: k,
-    label: k === 'label' ? '' : <span className="rep-box-2">{k}</span>,
+    label: k === 'label' ? '' : <span className="rep-box-2">{traducir(`reports.col_${k}`)}</span>,
     render: (v: MetricCell, row: MetricRow) => (
       <span className="rep-box-3" style={{ '--rep-box-3-text-align': k === 'label' ? 'left' : 'right', '--rep-box-3-font-family': k !== 'label' ? 'var(--font-mono)' : 'inherit', '--rep-box-3-font-weight': k === 'value' ? '700' : '400', '--rep-box-3-color': k === 'value' && row.status ? STATUS_COLORS[row.status] : 'var(--text-1)' } as CSSProperties}>
         {fmt(v)}
@@ -133,6 +139,12 @@ export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRo
 
 // ── Chart renderer ────────────────────────────────────────────────────────────
 export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', height = 320 }: { data: MetricRow[]; chartType?: string; meta?: ConsultaDeMetrica['meta']; color?: string; height?: number }) {
+  // 01-12-2026 (barrido de cabeceras técnicas): la serie se llamaba como la clave («opened», «ok_res»)
+  // en la leyenda y en el tooltip; ahora con su rótulo, y si no lo tiene, «Serie n».
+  const nombreDeSerie = (k: string, i: number) => {
+    const rotulo = traducir(`reports.col_${k}`)
+    return rotulo !== `reports.col_${k}` ? rotulo : traducir('reports.serie_n', { n: i + 1 })
+  }
   const fmtMoneda = useFormatoMoneda()
   const traducir = useAppT()
   // Revisión 2026-11: un cálculo que falla lo dice; antes salía como «sin datos».
@@ -192,7 +204,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
           <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
           <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
           <Legend wrapperStyle={LEYENDA_SM_SEPARADA} />
-          {numericKeys.map((k, i) => <Bar key={k} dataKey={k} fill={PALETTE[i % PALETTE.length]} radius={[3, 3, 0, 0]} name={k} />)}
+          {numericKeys.map((k, i) => <Bar key={k} dataKey={k} fill={PALETTE[i % PALETTE.length]} radius={[3, 3, 0, 0]} name={nombreDeSerie(k, i)} />)}
         </BarChart>
       </ResponsiveContainer>
     )
@@ -208,7 +220,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
           <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
           <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
           <Legend wrapperStyle={LEYENDA_SM_SEPARADA} />
-          {numericKeys.map((k, i) => <Bar key={k} dataKey={k} fill={PALETTE[i % PALETTE.length]} stackId="a" name={k} />)}
+          {numericKeys.map((k, i) => <Bar key={k} dataKey={k} fill={PALETTE[i % PALETTE.length]} stackId="a" name={nombreDeSerie(k, i)} />)}
         </BarChart>
       </ResponsiveContainer>
     )

@@ -166,7 +166,7 @@ def test_eligible_reviewers_no_manager_returns_empty(client, admin_token, db):
     assert r.status_code == 200
     body = r.json()["data"]
     assert body["users"] == []
-    assert "manager" in body["reason_blocked"].lower()
+    assert "responsable" in body["reason_blocked"].lower()   # texto de salida en el idioma (eval.revisor.sin_manager)
 
 
 def test_eligible_peers_filter_by_team(client, admin_token, db):

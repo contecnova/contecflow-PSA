@@ -300,12 +300,12 @@ const textos: TextosLineales = {
   },
   "project_overrun_ml": {
     "name": "Predicción de Sobrecoste",
-    "description": "ML para anticipar desviaciones de proyecto.",
+    "description": "Riesgo de proyecto con una sola fuente: estado actual y previsión, semáforo único y alerta al nivel que fija la empresa.",
     "steps": [
       "Snapshot proyecto",
-      "Inferencia",
-      "Riesgo",
-      "Alerta PM",
+      "Estado actual y previsión",
+      "Semáforo único",
+      "Alerta al nivel de la empresa",
       "Mitigación"
     ]
   },
@@ -796,15 +796,15 @@ const textos: TextosLineales = {
   },
   "integration_connection": {
     "name": "Conexión de una integración",
-    "description": "Un administrador conecta Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth o un conector del catálogo: credenciales cifradas (nunca vuelven en claro), prueba, sincronización y eventos firmados; se supervisa, se rota el secreto o se desconecta borrando los tokens.",
+    "description": "Un administrador conecta Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth, IA, SSO, e-firma o un conector del catálogo: credenciales cifradas en el almacén común (un solo sitio para todas, una rotación de clave y la auditoría de cada cambio; nunca vuelven en claro), prueba, sincronización y eventos firmados; se supervisa, se rota el secreto o se desconecta borrando sus secretos.",
     "steps": [
       "Elegir integración o conector",
-      "Credenciales cifradas (y guardia SSRF en las URL)",
+      "Credenciales cifradas en el almacén común (y guardia SSRF en las URL)",
       "Guardar la conexión",
       "Probar la conexión",
       "Sincronizar y recibir eventos firmados",
       "Supervisar registros y estado",
-      "Rotar el secreto o desconectar (borra tokens)"
+      "Rotar el secreto o desconectar (borra sus secretos)"
     ]
   },
   "overtime_request": {

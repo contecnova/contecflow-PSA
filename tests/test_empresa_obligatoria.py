@@ -55,8 +55,9 @@ def test_los_catalogos_con_valor_global_estan_exceptuados():
 
 
 #: Cambios posteriores a la 208 en la lista (la 208 es una copia congelada):
-#: 250 (D-29) funde `custom_task_statuses` en `workflow_states` (catálogo = filas sin proyecto).
-CAMBIOS_TRAS_LA_208 = {"quitadas": {"custom_task_statuses"}, "añadidas": {"workflow_states"}}
+#: 250 (D-29) funde `custom_task_statuses` en `workflow_states` (catálogo = filas sin proyecto);
+#: 230 (D-15) retira `settings_audit_log` (sus filas pasan a `audit_logs`, que ya estaba en la lista).
+CAMBIOS_TRAS_LA_208 = {"quitadas": {"custom_task_statuses", "settings_audit_log"}, "añadidas": {"workflow_states"}}
 
 
 def test_la_migracion_208_usa_la_misma_lista():

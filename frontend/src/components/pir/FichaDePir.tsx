@@ -69,8 +69,8 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
   const [cambiado, setCambiado] = useState(false)
   useEffect(() => { if (pir) { setForm(desde(pir)); setCambiado(false) } }, [pir])
 
-  const opcionesUsuario = useMemo(() => usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name || t('legible.persona_no_disponible') })), [usuarios])
-  const nombreDe = (uid: string) => opcionesUsuario.find(o => o.valor === uid)?.etiqueta ?? uid
+  const opcionesUsuario = useMemo(() => usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name || t('legible.persona_no_disponible') })), [usuarios, t])
+  const nombreDe = (uid: string) => opcionesUsuario.find(o => o.valor === uid)?.etiqueta ?? t('legible.persona_no_disponible')
 
   const refrescar = (p?: PirDetalle) => {
     if (p) qc.setQueryData(CLAVES_PIR.detalle(id), p)

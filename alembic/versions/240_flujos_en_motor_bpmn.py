@@ -28,7 +28,7 @@ nunca se tocaron, así que el motor viejo vuelve a tener todo—, quita las colu
 tabla, y devuelve a cada empresa su secuencia del portal con el valor de la común (no repite: el
 generador salta los códigos usados).
 
-Nada de `app.services` (migración autónoma). Compatible con SQLite y PostgreSQL. Idempotente.
+Nada de los servicios de la aplicación (migración autónoma). Compatible con SQLite y PostgreSQL. Idempotente.
 Destructiva al deshacer (borra las copias de la P6 y la secuencia común se queda con el valor del
 portal): alembic/NAMING_CONVENTION.md y docs/DESPLIEGUE.md B.2.
 

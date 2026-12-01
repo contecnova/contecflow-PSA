@@ -167,8 +167,11 @@ def test_registro_superadmin_ignora_lecturas_y_no_superadmins(monkeypatch):
     assert llamadas == [1]
 
 
-def test_peticion_del_superadmin_que_modifica_queda_auditada(client, superadmin_token, db):
+def test_peticion_del_superadmin_que_modifica_queda_auditada(client, superadmin_token, db, monkeypatch):
     from app.models.enterprise import AuditLog
+    from tests.conftest import TestSession
+    # El registro va en una sesión aparte (`SessionLocal()`); en los tests, sobre la base de los tests.
+    monkeypatch.setattr("app.db.session.SessionLocal", TestSession)
     antes = db.query(AuditLog).filter(AuditLog.action == "SUPERADMIN_ACTION").count()
     client.post("/api/v1/certificaciones/contecflow/avisos-seguridad", headers=auth(superadmin_token),
                 json={"titulo": "Registro", "gravedad": "baja"})

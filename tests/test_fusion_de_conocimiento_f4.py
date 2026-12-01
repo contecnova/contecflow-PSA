@@ -295,7 +295,7 @@ def test_EL_HALLAZGO_la_kb_de_ia_sin_modelo_de_frases_ya_no_devuelve_vacio(clien
     if r.status_code == 403:     # el módulo de IA puede estar apagado en la empresa de prueba
         pytest.skip("módulo knowledge_base apagado")
     assert r.status_code == 200, r.text
-    assert [i["id"] for i in r.json()["data"]][:1] == [art]
+    assert [i["id"] for i in r.json()["items"]][:1] == [art]
 
 
 def test_la_kb_de_ia_lista_lo_generado_en_la_kb_unica(db):
@@ -405,14 +405,14 @@ def test_D13_las_fichas_son_enlaces_y_se_leen_por_enlaces(client, db, admin_toke
     from app.services.documentos.enlaces import de_la_ficha, ficha_de
     from app.services.documentos.tipos import categoria_de
     assert ficha_de(doc, "project") == "prj-f4" and categoria_de(doc).value == "legal" and doc.tipo.clave == "legal"
-    lista = client.get(f"{DOCS}/by-project/prj-f4", headers=auth(admin_token)).json()["data"]
+    lista = client.get(f"{DOCS}/by-project/prj-f4", headers=auth(admin_token)).json()["items"]
     assert [d["id"] for d in lista] == [doc_id]
     # La consulta por ficha es «tiene un enlace a x».
     assert db.query(Document.id).filter(de_la_ficha("project", "prj-f4")).all() == [(doc_id,)]
     # Quitar el enlace lo quita de la ficha.
     enlace = enlaces[0].id
     assert client.delete(f"{DOCS}/{doc_id}/enlaces/{enlace}", headers=auth(admin_token)).status_code == 200
-    assert client.get(f"{DOCS}/by-project/prj-f4", headers=auth(admin_token)).json()["data"] == []
+    assert client.get(f"{DOCS}/by-project/prj-f4", headers=auth(admin_token)).json()["items"] == []
 
 
 def test_D13_por_cliente_lee_enlaces(client, db, admin_token):
@@ -422,7 +422,7 @@ def test_D13_por_cliente_lee_enlaces(client, db, admin_token):
     r = client.post(f"{DOCS}/upload", files={"file": ("a.txt", b"hola", "text/plain")},
                     data={"title": "Del cliente", "client_id": "cli-f4"}, headers=auth(admin_token))
     doc_id = r.json()["id"]
-    lista = client.get(f"{DOCS}/by-client/cli-f4", headers=auth(admin_token)).json()["data"]
+    lista = client.get(f"{DOCS}/by-client/cli-f4", headers=auth(admin_token)).json()["items"]
     assert [d["id"] for d in lista] == [doc_id]
 
 

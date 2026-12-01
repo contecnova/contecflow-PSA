@@ -5,7 +5,7 @@ respuesta del asistente. Hasta ahora solo llegaban en vivo; al recuperar una con
 historial no salían. Se guardan SIN el extracto (minimización: el enlace abre lo citado con los
 permisos de ese momento). Los mensajes anteriores quedan sin citas (no se pueden reconstruir).
 
-Nada de `app.services` (migración autónoma). Se mira con `inspect` antes de tocar (una base subida
+Nada de los servicios de la aplicación (migración autónoma). Se mira con `inspect` antes de tocar (una base subida
 desde cero puede no tener la tabla). Compatible con SQLite y PostgreSQL. Idempotente.
 
 Revision ID: 233_citas_de_nexusassist

@@ -59,5 +59,6 @@ def test_el_comando_corre_en_la_organizacion_del_usuario(client, monkeypatch, db
     codigo_a = db.query(Project).filter(Project.id == "project-a-test").one().code
     codigo_b = db.query(Project).filter(Project.id == "project-b-test").one().code
     # El admin es de la organizacion A: ve su proyecto y no el de la B.
-    assert "No encontré" not in _slack(client, monkeypatch, f"estado {codigo_a}", "admin").json()["text"]
-    assert "No encontré" in _slack(client, monkeypatch, f"estado {codigo_b}", "admin").json()["text"]
+    # 01-12-2026: la respuesta sale del catálogo (`int.externa.slack_sin_codigo`); antes «No encontré ningún elemento…».
+    assert "No encuentro nada con el código" not in _slack(client, monkeypatch, f"estado {codigo_a}", "admin").json()["text"]
+    assert "No encuentro nada con el código" in _slack(client, monkeypatch, f"estado {codigo_b}", "admin").json()["text"]

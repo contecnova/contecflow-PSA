@@ -48,6 +48,7 @@ from app.services.auditorias.comun import (
 from app.services.auditorias.datos import config, siguiente_codigo
 from app.services.formularios import esquema
 from app.services.formularios.evaluar import evaluar as _evaluar
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 CONCLUSIONES = ("favorable", "con_condiciones", "desfavorable")
 #: Estados en los que la auditoría aún se planifica (se puede editar la cabecera).
@@ -259,10 +260,10 @@ def ficha(db: Session, usuario, auditoria_id: str) -> dict:
     soy_ejecutor = usuario.id in ejecutores(a) or usuario.id in (a.equipo or [])
     independiente = not independencia(db, a) or usuario.id not in ejecutores(a)
     d.update({
-        "version": {"id": v.id, "numero": v.numero, "huella": v.huella, "idiomas": v.idiomas or ["es"]} if v else None,
+        "version": {"id": v.id, "numero": v.numero, "huella": v.huella, "idiomas": v.idiomas or [IDIOMA_DE_RESPALDO]} if v else None,
         "plantilla": {"id": p.id, "clave": p.clave, "nombres": p.nombres} if p else None,
         "tipo_def": catalogo.a_dict(t) if t else None,
-        "definicion": defi, "idioma": a.idioma or "es", "equipo": a.equipo or [],
+        "definicion": defi, "idioma": a.idioma or IDIOMA_DE_RESPALDO, "equipo": a.equipo or [],
         "bloqueada_por": a.bloqueada_por, "ejecutor": nombre_de(db, a.bloqueada_por),
         "iniciada_en": iso(a.iniciada_en), "enviada_en": iso(a.enviada_en), "resultado": a.resultado,
         "respuestas": {k: {**r, "id": filas[k].id, "cambiada_tras_envio": bool(filas[k].cambiada_tras_envio),
@@ -762,7 +763,7 @@ def revisar(db: Session, usuario, auditoria_id: str, decisiones: Optional[list] 
         p = preguntas.get(prop["pregunta"]) or {}
         h = crear_hallazgo_de_respuesta(db, usuario, a, filas.get(prop["pregunta"]), p, clasif,
                                         critica=bool(prop.get("critica")),
-                                        titulo=d.get("titulo") or _titulo_de_pregunta(p, a.idioma or "es"),
+                                        titulo=d.get("titulo") or _titulo_de_pregunta(p, a.idioma or IDIOMA_DE_RESPALDO),
                                         descripcion=d.get("descripcion"), muestras=prop.get("muestras") or [])
         if h is not None:
             creados.append(h.codigo)

@@ -114,10 +114,15 @@ class AlertEngine:
         generated += self._check_blocked_tasks()
         generated += self._check_no_imputation()
         generated += self._check_deadline()
+        generated += self._check_project_risk()
         return generated
 
     def _alert_exists(self, alert_type: AlertType, user_id=None, project_id=None, task_id=None) -> bool:
         """Evita alertas duplicadas para la misma situación usando bloqueo de fila."""
+        return self._alerta_abierta(alert_type, user_id=user_id, project_id=project_id, task_id=task_id) is not None
+
+    def _alerta_abierta(self, alert_type: AlertType, user_id=None, project_id=None, task_id=None):
+        """La alerta sin resolver de esa situación (o None), con bloqueo de fila."""
         q = self.db.query(Alert).filter(
             Alert.alert_type == alert_type,
             Alert.is_resolved == False,
@@ -134,7 +139,7 @@ class AlertEngine:
         except Exception:
             logger.debug("with_for_update not supported on this DB dialect; skipping")
 
-        return q.first() is not None
+        return q.first()
 
     def _idioma(self, org_id) -> str:
         """Idioma en que se escribe la alerta (el de la empresa; 23-11-2026)."""
@@ -352,6 +357,68 @@ class AlertEngine:
                 count += 1
         self.db.commit()
         return count
+
+
+    def _check_project_risk(self) -> int:
+        """Riesgo de proyecto (D-32, 01-12-2026): lee la FUENTE ÚNICA (`riesgo_de_proyecto.vigente`:
+        el semáforo único de `project_risk_scores`, peor de estado actual y previsión), no recalcula
+        por su cuenta.
+
+        - Umbral por empresa (Ajustes → Alertas, `project_risk`): el nivel mínimo, 1 bajo · 2 medio ·
+          3 alto · 4 crítico (por defecto 3). Un semáforo crítico sale con gravedad crítica.
+        - Sin duplicar: una sola alerta abierta por proyecto (la bandeja común `notifications`,
+          `canal = "alerta"`); si el nivel cambia mientras sigue abierta, se pone al día la MISMA
+          fila (valor, gravedad y textos) y, si baja del umbral, se da por resuelta sola.
+        """
+        from app.services import riesgo_de_proyecto as riesgo
+        count = 0
+        proyectos = self.db.query(Project).filter(Project.status == ProjectStatus.active).all()
+        for p in proyectos:
+            activa, umbral, severidad = self._config(AlertType.project_risk, p.organization_id)
+            if not activa:
+                continue
+            try:
+                r = riesgo.vigente(self.db, p, confirmar=False)
+            except Exception:  # noqa: BLE001 - un proyecto sin datos no para el resto de alertas
+                logger.warning("alerta de riesgo: sin riesgo vigente para %s", p.id, exc_info=True)
+                continue
+            nivel = r.get("nivel")
+            orden = riesgo.ORDEN.index(nivel) + 1 if nivel in riesgo.ORDEN else 0
+            abierta = self._alerta_abierta(AlertType.project_risk, project_id=p.id)
+            if orden and orden >= umbral:
+                gravedad = AlertSeverity.critical if nivel == "critical" else severidad
+                idioma = self._idioma(p.organization_id)
+                prevision = (r.get("prevision") or {}).get("nivel")
+                titulo = texto("alerta.riesgo_proyecto.titulo", idioma, nombre=p.name,
+                               nivel=texto(f"etiqueta.alerta_severidad.{nivel}", idioma))
+                cuerpo = texto("alerta.riesgo_proyecto.mensaje", idioma, codigo=p.code,
+                               nivel=texto(f"etiqueta.alerta_severidad.{nivel}", idioma),
+                               actual=texto(f"etiqueta.alerta_severidad.{r.get('level') or nivel}", idioma),
+                               prevision=(texto(f"etiqueta.alerta_severidad.{prevision}", idioma) if prevision
+                                          else texto("alerta.riesgo_proyecto.sin_prevision", idioma)))
+                if abierta is None:
+                    self._create_alert(AlertType.project_risk, gravedad, titulo, cuerpo, project_id=p.id,
+                                       value=orden, threshold=umbral)
+                    count += 1
+                elif abierta.value != orden:
+                    self._poner_al_dia(abierta, gravedad, titulo, cuerpo, valor=orden, umbral=umbral)
+            elif abierta is not None:
+                abierta.is_resolved = True
+                abierta.resolved_at = datetime.now(timezone.utc)
+        self.db.commit()
+        return count
+
+    def _poner_al_dia(self, alerta, severidad, titulo, descripcion, *, valor, umbral) -> None:
+        """La MISMA alerta abierta con el valor, la gravedad y los textos de ahora (no se duplica)."""
+        from app.services.textos_guardados import por_clave_json
+        alerta.title_key, alerta.title_params = por_clave_json(titulo.clave, **titulo.params)
+        alerta.description_key, alerta.description_params = por_clave_json(descripcion.clave, **descripcion.params)
+        alerta.title = titulo
+        alerta.description = descripcion
+        alerta.severity = severidad
+        alerta.value = valor
+        alerta.threshold = umbral
+        alerta.is_read = False
 
 
 # ── Service functions ─────────────────────────────────────────────────────────

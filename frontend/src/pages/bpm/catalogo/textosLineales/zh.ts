@@ -299,12 +299,12 @@ const textos: TextosLineales = {
   },
   "project_overrun_ml": {
     "name": "超支预测",
-    "description": "用 ML 预判项目偏差。",
+    "description": "单一来源的项目风险：当前状态与预测、统一风险信号，达到公司设定级别时发出警报。",
     "steps": [
       "项目快照",
-      "推理",
-      "风险",
-      "通知项目经理",
+      "当前状态与预测",
+      "统一风险信号",
+      "达到公司级别时警报",
       "缓解"
     ]
   },
@@ -795,15 +795,15 @@ const textos: TextosLineales = {
   },
   "integration_connection": {
     "name": "集成连接",
-    "description": "管理员连接 Slack、Teams/M365、Jira、Salesforce、Git、Webhook、OAuth 或目录中的连接器：凭据加密存储（绝不明文返回）、测试、同步及签名事件；可监控、轮换密钥，或断开连接并删除令牌。",
+    "description": "管理员连接 Slack、Teams/M365、Jira、Salesforce、Git、Webhook、OAuth、AI、SSO、电子签名或目录中的连接器：凭据加密存储在统一凭据库中（所有凭据集中一处、统一密钥轮换并审计每次更改；绝不明文返回）、测试、同步及签名事件；可监控、轮换密钥，或断开连接并删除其密钥。",
     "steps": [
       "选择集成或连接器",
-      "加密凭据（URL 经 SSRF 防护）",
+      "凭据加密存入统一凭据库（URL 经 SSRF 防护）",
       "保存连接",
       "测试连接",
       "同步并接收签名事件",
       "监控日志和状态",
-      "轮换密钥或断开（删除令牌）"
+      "轮换密钥或断开（删除其密钥）"
     ]
   },
   "overtime_request": {

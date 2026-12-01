@@ -41,6 +41,10 @@ def upgrade() -> None:
         return
     if "usar_para_tareas" not in {c["name"] for c in insp.get_columns("sd_jira_configs")}:
         return
+    # 01-12-2026: en una cadena desde cero, `integration_configs` puede venir ya sin `access_token` (la crea
+    # la 089 desde los modelos de hoy; la 253 la quitó): no hay credenciales viejas que mover.
+    if "access_token" not in {c["name"] for c in insp.get_columns("integration_configs")}:
+        return
 
     filas = con.execute(sa.text(
         "SELECT id, organization_id, name, config, access_token, is_active "

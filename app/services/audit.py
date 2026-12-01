@@ -51,7 +51,7 @@ def audit_log(
     entry = AuditLog(
         organization_id=organization_id,
         user_id=user.id if user else user_id,
-        user_name=user.full_name if user else (user_name or "System"),
+        user_name=(getattr(user, "full_name", None) or user_name or "System") if user else (user_name or "System"),
         action=(action if action_literal else action.upper())[:50],
         resource=resource,
         resource_id=resource_id,

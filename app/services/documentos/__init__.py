@@ -14,6 +14,9 @@ Sobre el módulo Documentos de siempre (`documents`, `document_versions`, `docum
 - `eventos`: enganches para el índice de conocimiento (F2).
 - `trabajos`: disposición al fin de la retención, purga de la papelera y revisión periódica.
 - `rgpd`: copia y supresión de concesiones.
+- `adjuntos` (D-27, 01-12-2026, migración 257; docs/DOCUMENTOS.md §28): documentos propiedad de un módulo
+  (`documents.modulo`): los adjuntos de gastos, cuaderno, chats, portal del cliente y proveedores, con su almacén
+  (`document_versions.almacen`), su tipo de sistema, su vista por módulo y el barrido de huérfanos.
 
 La reserva (check-out) sigue en `app/services/reserva_de_documentos.py` y el CRUD de siempre en
 `app/services/documents_service.py` (se integran; no se han movido para no romper sus llamadores).

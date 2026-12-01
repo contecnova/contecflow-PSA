@@ -208,8 +208,8 @@ def caducar_accesos(db: Session, org_id: Optional[str] = None, hoy: Optional[dat
             audit_log(db, None, "UPDATE", "subcontractor_workers", w.id, f"{w.name}: acceso caducado")
             if w.internal_owner_id:
                 notify_user(db, w.internal_owner_id, "system",
-                            texto_para(db, "externos.acceso_caducado", user_id=uid, nombre=w.name),
-                            texto_para(db, "externos.fin_de_acceso", user_id=uid, fecha=w.access_until),
+                            texto_para(db, "externos.acceso_caducado", user_id=w.internal_owner_id, nombre=w.name),
+                            texto_para(db, "externos.fin_de_acceso", user_id=w.internal_owner_id, fecha=w.access_until),
                             resource="subcontractor_workers", resource_id=w.id, action_url="/subcontractors")
             caducados += 1
         elif w.access_until <= hoy + timedelta(days=dias) and w.access_expiry_notified_at is None:

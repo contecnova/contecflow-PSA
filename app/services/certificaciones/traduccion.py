@@ -18,7 +18,7 @@ la interfaz en inglés o chino. Ahora:
 
 `traducir(obj, idioma)` recorre la respuesta (dict/list) y sustituye las cadenas
 que están en el catálogo, salvo las de campos que son claves (`clave`, `marco`,
-`nivel`, `id_control`...). Lo aplica la ruta (`RutaTraducida`) a todas las
+`nivel`, `id_control`...). Lo aplica la ruta del API (`RutaTraducida`) a todas las
 respuestas JSON del router de Certificaciones según la cabecera `X-Idioma` (que
 manda el cliente con el idioma de la interfaz) o `Accept-Language`.
 """
@@ -27,11 +27,10 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 import yaml
-from fastapi import Request, Response
-from fastapi.routing import APIRoute
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +48,7 @@ _CACHE: dict[str, tuple[float, dict[str, str]]] = {}
 
 def normalizar(idioma: Optional[str]) -> str:
     cod = (idioma or "").strip().replace("_", "-").split(",")[0].split("-")[0].lower()
-    return cod or "es"
+    return cod or IDIOMA_DE_RESPALDO
 
 
 def catalogo_de(idioma: str) -> dict[str, str]:
@@ -79,12 +78,12 @@ def catalogo_de(idioma: str) -> dict[str, str]:
 def texto(valor: Optional[str], idioma: Optional[str]) -> Optional[str]:
     if not valor:
         return valor
-    return catalogo_de(idioma or "es").get(valor, valor)
+    return catalogo_de(idioma or IDIOMA_DE_RESPALDO).get(valor, valor)
 
 
 def traducir(obj: Any, idioma: Optional[str], *, campo: Optional[str] = None) -> Any:
     """Copia de `obj` con los textos del catálogo en `idioma` (los identificadores no se tocan)."""
-    cat = catalogo_de(idioma or "es")
+    cat = catalogo_de(idioma or IDIOMA_DE_RESPALDO)
     if not cat:
         return obj
     return _recorrer(obj, cat, campo)
@@ -113,31 +112,21 @@ def documento(clave: str, idioma: Optional[str], original: str = "") -> str:
     return original
 
 
-def idioma_de_peticion(request: Request) -> str:
+def idioma_de_cabeceras(cabeceras) -> str:
     """`X-Idioma` (idioma de la interfaz, lo manda el cliente) → `Accept-Language` → `es`."""
-    return normalizar(request.headers.get("x-idioma") or request.headers.get("accept-language"))
+    return normalizar(cabeceras.get("x-idioma") or cabeceras.get("accept-language"))
 
 
-class RutaTraducida(APIRoute):
-    """Ruta que traduce el contenido de la biblioteca en las respuestas JSON (ver módulo)."""
+def traducir_cuerpo_json(cuerpo: bytes, idioma: str) -> Optional[bytes]:
+    """El cuerpo JSON de una respuesta con la biblioteca en `idioma`; None si no hay nada que traducir.
 
-    def get_route_handler(self) -> Callable:
-        original = super().get_route_handler()
-
-        async def manejador(request: Request) -> Response:
-            respuesta = await original(request)
-            idioma = idioma_de_peticion(request)
-            if idioma not in IDIOMAS or not catalogo_de(idioma):
-                return respuesta
-            if "application/json" not in (respuesta.headers.get("content-type") or ""):
-                return respuesta
-            try:
-                datos = json.loads(respuesta.body)
-            except (AttributeError, ValueError):
-                return respuesta
-            cuerpo = json.dumps(traducir(datos, idioma), ensure_ascii=False, separators=(",", ":")).encode("utf8")
-            cabeceras = {k: v for k, v in respuesta.headers.items() if k.lower() != "content-length"}
-            return Response(content=cuerpo, status_code=respuesta.status_code, headers=cabeceras,
-                            media_type="application/json", background=respuesta.background)
-
-        return manejador
+    La ruta del API (`RutaTraducida`, en app/api/v1/endpoints/certificaciones.py) lo aplica a cada
+    respuesta JSON del router; aquí no se toca la petición ni la respuesta HTTP.
+    """
+    if idioma not in IDIOMAS or not catalogo_de(idioma):
+        return None
+    try:
+        datos = json.loads(cuerpo)
+    except (TypeError, ValueError):
+        return None
+    return json.dumps(traducir(datos, idioma), ensure_ascii=False, separators=(",", ":")).encode("utf8")

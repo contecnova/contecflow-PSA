@@ -40,7 +40,7 @@ comprueba; repone en `sd_ticket_events` los eventos copiados o escritos que la b
 purgado (como entregados). Las filas de `audit_logs` se quedan: son de solo añadir. Lo que no cabe en
 la tabla antigua (sin empresa, documento o acceso ya borrado) se cuenta en el log.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 243_bitacoras_restantes_en_cadena

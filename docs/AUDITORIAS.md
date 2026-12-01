@@ -144,8 +144,8 @@ En `app/data/auditorias/` (YAML, es/en/zh obligatorios; validación al cargar):
   apagada en todos (D8).
 - `niveles_lpa.yaml`: 4 niveles (jefe de equipo diario, supervisión semanal, jefatura mensual, dirección
   trimestral).
-- `plantillas/*.yaml`: 8 plantillas (`cinco_s`, `lpa` con el banco `lpa_proceso`, `iso9001_interna`, `iso14001`,
-  `iso45001`, `gemba`, `proveedor`, `inspeccion_seguridad`), redacción propia (no reproduce las normas).
+- `plantillas/*.yaml`: 9 plantillas (`cinco_s`, `lpa` con el banco `lpa_proceso`, `iso9001_interna`, `iso14001`,
+  `iso45001`, `gemba`, `proveedor`, `inspeccion_seguridad` y, desde F5, `autoevaluacion_proveedor`), redacción propia (no reproduce las normas).
 
 Siembra (`app/services/auditorias/catalogo.py` y `app/services/formularios/biblioteca.py`): por empresa,
 idempotente; crea lo que falta y pone al día lo sembrado que nadie ha editado (`editado`/`editada` = falso y
@@ -823,7 +823,8 @@ el dispositivo (ninguna cola lo usaba) ni aviso de instalación (`beforeinstallp
 ### 13.4 Conflictos: no se pierde nada (`aud_copias_sin_conexion`)
 
 Si al sincronizar el servidor responde `409 aud_bloqueada` (otro auditor la tiene), `409 aud_estado_no_permite`
-(cambió de estado), `403 aud_no_eres_el_auditor` (se la reasignaron) o 404, todo lo de esa auditoría queda en
+(cambió de estado), `403 aud_no_eres_el_auditor` (se la reasignaron y sigue en ella, p. ej. en el equipo) o
+`404 no_encontrado` (se la reasignaron y ya no participa: no la ve), todo lo de esa auditoría queda en
 `conflicto` y el dispositivo **deposita la copia** (`POST /auditorias/{id}/sin-conexion/copias`, idempotente por
 `clave`; quien la descargó puede depositarla aunque ya no participe) y sube aparte los ficheros de sus evidencias
 (`POST /auditorias/copias-sin-conexion/{id}/ficheros`, a Documentos con la clasificación de una evidencia:
@@ -1015,7 +1016,8 @@ personas de la misma entidad— y **clave** de la persona). Reglas:
 
 Medido de nuevo el 30-11-2026 (`docs/propuestas/DUPLICADOS.md` D-19): de las tres evaluaciones, **`supplier_risk_assessments`
 es la misma cosa** que la autoevaluación de riesgo del proveedor; `vendor_scores` (desempeño del fabricante de ALM) y
-`cert_proveedores` (alcance en un programa de certificación) responden otras preguntas y no se tocan. Por eso no hay
+`cert_proveedores` (alcance en un programa de certificación) responden otras preguntas y no se tocan (desde el 01-12-2026,
+migración 255, las tres cuelgan del mismo tercero de la ficha única y se ven juntas en su ficha). Por eso no hay
 una evaluación nueva: `app/services/auditorias/riesgo_proveedor.py` lleva la auditoría al camino de Proveedores
 (`proveedores.grc.evaluar`, misma puntuación, nivel, próxima revisión y aviso):
 

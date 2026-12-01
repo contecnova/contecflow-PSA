@@ -20,13 +20,14 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services.analitica import informes
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 router = APIRouter()
 
 
 def _idioma(request: Request) -> str:
-    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or "es")[:2].lower()
-    return valor if valor in ("es", "en", "zh") else "es"
+    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
+    return valor if valor in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
 
 
 class BloqueIn(BaseModel):

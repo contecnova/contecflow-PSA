@@ -787,14 +787,10 @@ if "!DB_STATUS!"=="ok" (
         echo [ERROR] No se pudo borrar !DB_FILE! ^(esta abierta en otro programa?^)
         exit /b 1
     )
-    .venv\Scripts\python -c "import app.models; from app.db.base import Base; from app.db.session import engine; Base.metadata.create_all(bind=engine)"
+    :: 01-12-2026: el mismo script que setup.sh y Docker (base vacia: esquema de los modelos + stamp).
+    .venv\Scripts\python scripts\migrar.py
     if errorlevel 1 (
         echo [ERROR] Fallo al crear el esquema de la base de datos.
-        exit /b 1
-    )
-    .venv\Scripts\python -m alembic stamp head
-    if errorlevel 1 (
-        echo [ERROR] Fallo al marcar la version de Alembic.
         exit /b 1
     )
 )

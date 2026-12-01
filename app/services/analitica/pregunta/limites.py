@@ -18,6 +18,7 @@ from typing import Optional
 from sqlalchemy import func
 
 from app.services.analitica.ajustes import ajuste
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 #: Módulo de IA del motor (`MODULOS_DE_IA`): ruta de proveedor, interruptor y registro de uso.
 MODULO_IA = "analitica"
@@ -49,8 +50,8 @@ def ajustes_pregunta(db, org: str) -> AjustesPregunta:
 
 
 def idioma_valido(idioma: Optional[str]) -> str:
-    valor = (idioma or "es")[:2].lower()
-    return valor if valor in IDIOMAS else "es"
+    valor = (idioma or IDIOMA_DE_RESPALDO)[:2].lower()
+    return valor if valor in IDIOMAS else IDIOMA_DE_RESPALDO
 
 
 def preguntas_ultimo_minuto(db, org: str, user_id: str) -> int:

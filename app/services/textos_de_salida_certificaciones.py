@@ -90,7 +90,7 @@ _GENERACION = {
     "controles": ("Controles", "Controls", "控制措施"),
     "entregables": ("Entregables", "Deliverables", "交付物"),
     "sede": ("Sede {n}", "Site {n}", "场所 {n}"),
-    "documento_plantilla": ("Plantilla {clave}", "Template {clave}", "模板 {clave}"),
+    "documento_plantilla": ("Plantilla {codigo}", "Template {codigo}", "模板 {codigo}"),
     "rol.auditoria_interna": ("Auditoría interna", "Internal audit", "内部审计"),
     "rol.direccion": ("Dirección", "Management", "管理层"),
     "rol.finanzas": ("Finanzas", "Finance", "财务部门"),

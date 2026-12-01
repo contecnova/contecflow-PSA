@@ -24,7 +24,7 @@ borra el origen; si algo no cuadra, para (`MigracionNoCuadra`) sin borrar nada (
   texto en `nql_query`; `parsed`, fijada y uso en `config`). Se borran las dos tablas de origen.
 
 Empresa: si una fila de origen no tiene `organization_id`, se toma de su ficha (tarea, página,
-proyecto, ticket); si tampoco, la migración para. Nada de `app.services` (migración autónoma):
+proyecto, ticket); si tampoco, la migración para. Nada de los servicios de la aplicación (migración autónoma):
 las tablas y columnas se leen con `inspect` y solo se copian las que existen (una base creada
 subiendo una a una desde cero no tiene por qué tener todas las de los modelos).
 

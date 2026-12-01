@@ -22,6 +22,7 @@ from app.services.performance_service.motor import PreguntaDeCiclo
 from app.services.performance_service.guardas import pregunta_propia
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 
 # Plantilla por defecto que se siembra al crear un ciclo (clonable después).
@@ -127,7 +128,7 @@ def seed_default_questions_for_cycle(db: Session, cycle: ReviewCycle) -> None:
     def _todos(clave: str, respaldo: str) -> dict:
         # Cierre de F7: el texto en cada idioma que tenga el catálogo (y el de la empresa siempre).
         textos = {k: v for k, v in (TEXTOS.get(clave) or {}).items() if isinstance(v, str) and v.strip()}
-        textos.setdefault(lengua or "es", respaldo)
+        textos.setdefault(lengua or IDIOMA_DE_RESPALDO, respaldo)
         return textos
 
     for q in DEFAULT_QUESTIONS:

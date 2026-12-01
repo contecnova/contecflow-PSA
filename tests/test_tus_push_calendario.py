@@ -515,4 +515,5 @@ def test_EL_HALLAZGO_el_filtro_de_tenant_no_cachea_la_organizacion_de_otro(db):
         assert visto("ORG-B") == ["ORG-B"]
     finally:
         sa_event.remove(db, "do_orm_execute", _enforce_tenant_isolation)
-        db.info.pop("is_superadmin",
+        db.info.pop("is_superadmin", None)
+        db.info.pop("organization_id", None)

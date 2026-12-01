@@ -290,10 +290,18 @@ def test_la_api_espera_a_que_terminen_las_migraciones(compose):
 
 
 def test_las_migraciones_usan_alembic(compose):
-    """No `create_all`: es lo que ocultó el hueco de 19 tablas."""
+    """No `create_all` a pelo: es lo que ocultó el hueco de 19 tablas.
+
+    01-12-2026: el servicio usa `scripts/migrar.py`, el mismo de setup.bat y setup.sh: una base con
+    datos sigue por `alembic upgrade head`; solo una base VACÍA se crea desde los modelos y se marca
+    en la cabeza (`stamp head`), porque la cadena desde la 001 no arranca sobre una base vacía.
+    """
     cmd = " ".join(str(x) for x in compose["services"]["migrate"]["command"])
-    assert "alembic" in cmd and "upgrade" in cmd and "head" in cmd
+    assert "scripts/migrar.py" in cmd
     assert "create_all" not in cmd
+    migrar = (pathlib.Path(__file__).resolve().parents[1] / "scripts" / "migrar.py").read_text(encoding="utf-8")
+    assert 'command.upgrade(cfg, "head")' in migrar and 'command.stamp(cfg, "head")' in migrar
+    assert '"alembic_version" not in tablas and "users" not in tablas' in migrar   # create_all solo en vacía
 
 
 # ── Coherencia de las URLs internas ───────────────────────────────────────────

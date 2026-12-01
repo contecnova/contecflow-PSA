@@ -21,7 +21,9 @@ El resto sigue como propuesta.
   servicio (`app/services/etiquetas.py`) y una sola pieza del kit (`Etiqueta`); migración `244_etiquetas_comunes`.
 - **D-28 resto ✅ hecho completo** (sin probar): `notifications` es la bandeja común de avisos y alertas (chat,
   portal y las seis tablas de alertas); migración `252_bandeja_comun_de_avisos`.
-- **D-27 ⏸ NO hecho** en esta ronda: el motivo medido y el plan exacto, en su ficha.
+- ~~**D-27 ⏸ NO hecho** en esta ronda~~: **✅ hecho completo el 01-12-2026** (sin probar), migración
+  `257_adjuntos_en_el_gestor`: los adjuntos de los módulos son documentos del gestor propiedad de su módulo
+  (`documents.modulo`), con su almacén (`document_versions.almacen`, sin copiar bytes); ver su ficha.
 
 **Ronda «nada parcial» (30-11-2026, por la noche; orden del usuario: «esto a medias se ha de hacer completo»).** Hechos
 completos, sin probar: D-15 resto (las seis bitácoras que quedaban, más lo auditable de la bandeja de eventos del
@@ -29,15 +31,11 @@ ticket, a la cadena común; migración `243_bitacoras_restantes_en_cadena`), D-3
 única de redirecciones). D-29: hecha la parte duplicada (el flujo nuevo parte del catálogo de la empresa); la fusión
 de tablas, no. **NO hechos en esta ronda (siguen ⏸, con lo que hay que hacer):**
 - ~~**D-26 etiquetas**~~: ✅ hecho el 01-12-2026 (ver arriba y su ficha).
-- **D-27 adjuntos**: `expense_attachments`, `notebook_attachments`, `collaboration_attachments` (+ versiones),
-  `portal_conversation_attachments`, `sd_channel_attachments`, `client_documents`, `supplier_documents` como enlaces
-  a `documents` (fichero y versión en el gestor; los metadatos propios en la tabla de enlace), con permisos que
-  respeten la privacidad de cada uno (cuaderno, chat) y migración de ficheros.
+- ~~**D-27 adjuntos**~~: ✅ hecho completo el 01-12-2026 (ver su ficha; migración `257_adjuntos_en_el_gestor`).
 - ~~**D-28 resto**~~: ✅ hecho el 01-12-2026 (ver arriba y su ficha).
 - **D-19 maestros**: `alm_vendors` y `subcontractors` sobre un maestro de terceros único con tipo; `vendor_scores` y
   `cert_proveedores` sobre la evaluación de terceros común.
-- **D-16 resto**: secretos de `integration_configs`, `sd_jira_configs`, `collaboration_integrations` y `AppSetting`
-  en `integration_credentials` con clave por instancia.
+- ~~**D-16 resto**~~: ✅ hecho completo el 01-12-2026 (migraciones 253 y 258; ver su ficha).
 - **D-17**: webhooks entrantes del chat (`collaboration_webhooks`) y `webhook_triggers` en un solo almacén de
   entrantes con destino (canal del chat o flujo).
 - **D-32**: una sola puntuación de riesgo de proyecto con dos componentes (reglas y previsión) y un solo semáforo.
@@ -56,14 +54,19 @@ y `254_riesgo_de_proyecto_unico` (la 252 es del lote A). Tests: `tests/test_dupl
   proyecto enlazado al catálogo); `custom_task_statuses` retirada.
 - **D-17 ✅ hecho completo**: webhooks entrantes en un solo sitio (registro, firma, recepción, reintentos y
   auditoría), con los del chat y los de los 17 proveedores ([WEBHOOKS_ENTRANTES.md](../integraciones/WEBHOOKS_ENTRANTES.md)).
-- **D-16 resto ✅ hecho en lo que tiene varias conexiones por empresa** (Jira, `integration_configs`, chat,
-  marketplace, CMDB de software) con `conexion_id`. **No hecho** (medido, sigue fuera del almacén común; ver ficha):
-  secretos anidados en blobs de `AppSetting` (BI ETL, BI O365, asistente de reuniones), `ai_providers.api_key`,
-  `cmdb_discovery_providers.config_json`, `sso_configs.oidc_client_secret` y `webhooks.secret` (saliente).
-- **D-32 ✅ hecho en pantallas, BI y Nexus; alertas NO** (ver ficha).
-- **NO hechos en el lote B:** D-19 (maestro único de terceros), historiales de producto en la cadena común y el
-  barrido de «salidas con cabeceras técnicas o enumeraciones en crudo». Motivo: no cupieron con garantías en la
-  misma ronda tras los anteriores; quedan aquí escritos en vez de darlos por hechos.
+- **D-16 ✅ hecho completo** (01-12-2026): las integraciones con varias conexiones por empresa (253) y, con la
+  migración `258_secretos_restantes_en_almacen_comun`, todo lo demás que quedaba fuera: blobs de `AppSetting` (BI ETL,
+  BI O365, asistente de reuniones), `ai_providers.api_key`, `cmdb_discovery_providers.config_json`,
+  `sso_configs.oidc_client_secret`, `webhooks.secret`, e-firma, el webhook de Jira y los ajustes de respaldo con
+  secretos. Ningún secreto de integración vive ya fuera de `integration_credentials` (ver ficha).
+- **D-32 ✅ hecho completo**: pantallas, BI y Nexus (254) y, desde el 01-12-2026, la alerta de riesgo de proyecto
+  sobre la fuente única (umbral por empresa, una alerta abierta por proyecto en la bandeja común; ver ficha).
+- **D-19 ✅ hecho completo (01-12-2026, migración `255_terceros_maestro_unico`)**: maestro único de terceros con
+  roles; `alm_vendors` retirada y fusionada; evaluaciones sobre el tercero único (ver ficha).
+- **Historiales de producto ✅ hecho completo (01-12-2026, migración `256_historiales_de_producto_en_cadena`)**: ver
+  D-15.
+- **Barrido de «salidas con cabeceras técnicas o enumeraciones en crudo» ✅ hecho (01-12-2026)** con el cierre del
+  punto 12d (textos del servidor): ver docs/GUIA_DE_DISENO.md §10.2 y `tests/test_salidas_legibles_2026_12_01.py`.
 
 **Método:**
 - `git grep` y `rg` sobre `app/`, `frontend/src`, `docs/` y `tests/`.
@@ -108,10 +111,10 @@ y `254_riesgo_de_proyecto_unico` (la 252 es del lote A). Tests: `tests/test_dupl
 | D-13 ✅ | Integraciones | Slack/Teams: el transporte es uno (`entrega_saliente`), pero hay 7 funciones de entrada, dos con el mismo nombre `send_slack_message` y firma distinta | Unificar | S-M |
 | D-14 ✅ | Service Desk | Funciones gemelas: asignación (4), auto-resolución (3 módulos, 2 364 l.), blast radius (2), RCA con IA (2), riesgo de cambio (2) | Unificar por función | M-L |
 | D-15 ✅ (resto ✅ 243) | GRC | 10 bitácoras de auditoría o accesos además de `audit_logs` (1 con **0 usos**, 3 con 1) | Unificar en parte | M-L, migr. |
-| D-16 ✅ (varias conexiones, 253) / ⏸ (blobs de ajustes, IA, discovery, SSO, saliente) | Integraciones | Credenciales en 6 almacenes (`integration_credentials`, `integration_configs`, `slack_configs`, `jira_configs`, `AppSetting`, `.env`) | Unificar | M, migr. |
+| D-16 ✅ hecho completo (253 y 258) | Integraciones | Credenciales en 6 almacenes (`integration_credentials`, `integration_configs`, `slack_configs`, `jira_configs`, `AppSetting`, `.env`) | Unificar | M, migr. |
 | D-17 ✅ (251) | Integraciones | Webhooks salientes en dos tablas (`webhooks`+`webhook_deliveries`, 28 ficheros; `collaboration_webhooks`, 1) | Unificar | M, migr. |
 | D-18 ✅ | CAB y cambios | Dos CAB (`cab_votes` y `cab_service.cast_cab_vote` frente a `sd_change_approvals` y `cab_workflow_service.cast_cab_vote`) y dos dominios de «cambio» con la misma forma | Dudoso: se resuelve con FLUJOS P3 (hecho: votos en `votos_de_comite`, quórum y segregación comunes) | M, migr. |
-| D-19 ⏸ | Datos | Proveedores: 2 maestros (`alm_vendors`, `subcontractors`) y 3 evaluaciones (`vendor_scores`, `cert_proveedores`, `supplier_risk_assessments`) | Dudoso; evaluación de riesgo del proveedor por el camino de Auditorías F5 (30-11-2026) | M, migr. |
+| D-19 ✅ (255) | Datos | Proveedores: 2 maestros (`alm_vendors`, `subcontractors`) y 3 evaluaciones (`vendor_scores`, `cert_proveedores`, `supplier_risk_assessments`) | Hecho completo: ficha única de tercero con roles (01-12-2026) | M, migr. |
 | D-20 ✅ | Datos | Vistas guardadas en 3 tablas (`saved_filters`, `sw_saved_views`, `collaboration_saved_searches`) | Unificar | S, migr. |
 | D-21 ✅ | Costes | Coste anual ALM calculado de 3 formas; la estimación para aprobaciones no convierte moneda | Unificar | S |
 | D-22 ✅ | Exportación | PDF: 3 generadores sin la marca común; `report_pdf` y `report_pdf_service` se solapan. Excel/CSV: 2 libros y 5 `csv.writer` fuera del exportador único | Unificar | S-M |
@@ -119,12 +122,12 @@ y `254_riesgo_de_proyecto_unico` (la 252 es del lote A). Tests: `tests/test_dupl
 | D-24 ✅ | Planificadores | Un tercer planificador en un hilo de la API (`collaboration/_scheduler.py`) que despierta los flujos del SD y tareas diarias fuera de beat | Unificar (con FLUJOS P0) | S |
 | D-25 ✅ | Servicios | Paginación: `pagination_service` (5 ficheros) frente a `app/core/paginacion` (28) | Unificar | S |
 | D-26 ✅ | Datos | Etiquetas en 3 tablas (`wiki_*tags`, `notebook_tags`, `document_tags`) | Hecho completo (01-12-2026, migr. 244) | M, migr. |
-| D-27 ⏸ | Datos | Adjuntos en 7 tablas más `client_documents` y `supplier_documents` frente al gestor documental | NO hecho (01-12-2026): plan en su ficha | L, migr. |
+| D-27 ✅ | Datos | Adjuntos en 7 tablas más `client_documents` y `supplier_documents` frente al gestor documental | ✅ hecho completo (01-12-2026, migración 257; sin probar) | L, migr. |
 | D-28 ✅ | Datos | Notificaciones en 3 tablas y alertas en 6 tablas `*_alerts` | Hecho completo (232 y 01-12-2026, migr. 252) | M-L |
 | D-29 ✅ (250) | Datos | Estados de tarea: `custom_task_statuses` (empresa) y `workflow_states` (proyecto) | Dudoso | S-M |
 | D-30 ✅ | IA | `ai_tools.py` tiene sus propios clientes HTTP de Anthropic, OpenAI y Gemini (para *tool use*), en paralelo a `ai_provider_service/clientes.py`; hay 2 fachadas de reexportación | Dudoso | M |
 | D-31 ✅ | IA | Similitud y embeddings: 3 funciones coseno y 2 vectorizadores propios además de `conocimiento/vectores` | Dudoso: después de F4 | S-M |
-| D-32 ✅ (254; alertas ⏸) | Riesgo | Riesgo de proyecto calculado por reglas (`cab_service/riesgo`) y por ML (`ai_modules/predictions`) en la misma pantalla | Dudoso | M |
+| D-32 ✅ (254; alerta 01-12-2026) | Riesgo | Riesgo de proyecto calculado por reglas (`cab_service/riesgo`) y por ML (`ai_modules/predictions`) en la misma pantalla | Dudoso | M |
 | D-33 | API | `/documents` lo sirven 3 routers sin prefijo propio; se sostiene por el orden de registro | Dejar a F4 | M |
 | D-34 | Datos | Columnas redundantes: importes `Float` frente a `Money`, `created_by` frente a `created_by_user_id`, `*_name` copiados | Dejar (A-MOD2 ya planificado) o dudoso | L, migr. |
 | D-35 ✅ | Frontend | 18 ficheros con descarga «a mano» en vez de `downloadBlob` | Unificar | S |
@@ -874,11 +877,46 @@ que además tenían un cifrado propio MultiFernet: ahora el común), configuraci
 (`conexion.marketplace`) y claves NVD/GHSA de `sw_config` (`conexion.cmdb_software`). La rotación de clave ya solo
 recorre `integration_credentials` para todos ellos. Sin cambio visible.
 
-**⏸ NO hecho (medido el 01-12-2026, siguen fuera del almacén común, cifrados y en la rotación):** secretos anidados
-en blobs de `AppSetting` (conectores de BI ETL `bi_etl_service`, BI O365 `bi_o365_service`, asistente de reuniones
-`reuniones/config.py`), `ai_providers.api_key`, `cmdb_discovery_providers.config_json`, `sso_configs.oidc_client_secret`
-(SSO) y `webhooks.secret` (firma de los salientes). Cada uno necesita su lectura/escritura y su migración como los
-de arriba; no cupieron en este lote.
+**✅ hecho completo (01-12-2026, migración `258_secretos_restantes_en_almacen_comun`, sin probar).** Medido de nuevo
+todo lo que el código cifra (`encrypt_value`) o guarda como secreto en `app_settings`, salía fuera del almacén común:
+- columnas: `ai_providers.api_key` (10 lectores), `sso_configs.oidc_client_secret`, `webhooks.secret` (la semilla lo
+  dejaba **en claro**) y `cmdb_discovery_providers.config_json` (la configuración entera con credenciales);
+- blobs JSON de `app_settings`: `bi.phase2.connector_configs` (BI ETL), `bi.o365.config` y `reuniones.config`;
+- ajustes sueltos: los 8 de e-firma (credenciales de DocuSign/Adobe **duplicadas** con las del registro `docusign` /
+  `adobe_sign` de la pantalla de credenciales, que solo usaba «probar conexión», y sus tokens OAuth), el secreto del
+  webhook de Jira, el `jira_api_token` que la migración 159 no pudo mover y los ajustes por empresa que
+  `secreto_propio_de_la_organizacion` leía como respaldo (`SLACK_BOT_TOKEN`, `SLACK_WEBHOOK_URL`,
+  `SLACK_SIGNING_SECRET`, `TEAMS_WEBHOOK_URL`, `AZURE_CLIENT_SECRET`, `TWILIO_AUTH_TOKEN`, `WHATSAPP_*`, `STRIPE_*`;
+  el superadmin podía escribirlos **en claro** por la API de ajustes generales).
+
+Ahora:
+- **Columnas** → atributo de solo lectura `SecretoDeConexion` (`app/models/_secreto_de_conexion.py`): `p.api_key`,
+  `cfg.oidc_client_secret`, `hook.secret` y `prov.config_json` devuelven lo mismo que antes (el texto cifrado), leído
+  del almacén común (`conexion.ia`, `conexion.sso`, `conexion.webhook`, `conexion.cmdb_discovery`); escribirlos es un
+  error a propósito: se guarda con `guardar_secreto_de_conexion` (auditoría común en la transacción).
+- **Blobs** → `ajuste.bi_etl` / `ajuste.bi_o365` / `ajuste.reuniones` con `conexion_id` = id de la fila del ajuste y la
+  ruta como clave (`<conector>.<campo>`, `<bloque>.<campo>`); el JSON se queda con lo no secreto.
+- **E-firma** → una sola fuente: la credencial del registro (`docusign.integration_key`/`secret_key`,
+  `adobe_sign.client_id`/`client_secret`) y los tokens OAuth como secretos internos de la empresa (`interno.docusign`,
+  `interno.adobe_sign`; API `secreto_interno` / `guardar_secreto_interno`); lo propio y, si no, lo global, como antes.
+- **Webhook de Jira** → `interno.jira` / `webhook_secret`.
+- **Respaldos** → la credencial de la empresa; `secreto_propio_de_la_organizacion` ya no cae a un ajuste para un campo
+  secreto (sí para lo no secreto: id de tenant, sitio de SharePoint), y la API de ajustes generales rechaza un ajuste
+  que es un secreto de integración (422 `ajuste_secreto_en_credenciales`, también al superadmin).
+- **Conflictos** (el destino ya existía con otro valor): gana el que la aplicación usaba; el otro se conserva cifrado e
+  inerte en `interno.heredado` (nada se pierde; el deshacer lo devuelve).
+- **GRC**: una sola rotación (`key_management._secretos_a_recifrar` ya solo recorre `IntegrationCredential` para las
+  integraciones; retirados el modo «json» y `SENSITIVE_APP_SETTING_KEYS`), auditoría de cada cambio (`record_change`) y,
+  medido de paso, **los secretos de una conexión borrada se quedaban huérfanos** (nadie llamaba a
+  `borrar_secretos_de_conexion`): ahora lo hacen los servicios que borran (SSO, webhook, escaneo) y, de red, un oyente
+  tras el borrado físico de cualquier fila de conexión o ajuste (`app/db/secretos_de_conexiones.py`).
+  `scripts/audit_secrets_encryption.py` audita un solo sitio.
+**Medido y fuera (no es una credencial de integración):** el llavero JWT (`security.jwt_keyring`, material de clave de
+la plataforma con su propio cifrado y rotación) y los enlaces públicos de marcadores de BI (`bi.bookmarks.share_tokens`:
+tokens de un enlace compartido, con caducidad y revocación; no son secretos de un tercero). Los datos no secretos de
+e-firma (`account_id`, `base_url`, modo demo) siguen en `app_settings`; la pantalla de credenciales tiene también
+`docusign.account_id`/`base_url` sin uso por la e-firma: es configuración duplicada, no un secreto (anotado aquí).
+Tests: `tests/test_d16_secretos_restantes.py` y adaptados (rotación, e-firma, IA, Twilio, respaldos por empresa).
 
 ### D-17. Webhooks
 
@@ -1002,11 +1040,55 @@ preguntas, que confirma una persona; no nace una cuarta evaluación ni se migra 
 `vendor_scores` (desempeño del fabricante de ALM) y `cert_proveedores` (alcance en un programa de certificación) siguen:
 responden otras preguntas. Los maestros siguen enlazados como se midió. Detalle: [../AUDITORIAS.md](../AUDITORIAS.md) §14.4.
 
-**⏸ NO hecho en el lote B (01-12-2026).** Plan que sigue en pie: `subcontractors` como ficha única de tercero con
-roles (fabricante/vendedor de licencias, subcontrata, proveedor de certificación), fusionando las filas de
-`alm_vendors` enlazadas por `subcontractors.alm_vendor_id` (mismos ids en las claves ajenas de ALM: contratos,
-licencias, activos, `sw_products`), y `vendor_scores`/`cert_proveedores` como evaluaciones sobre el tercero único.
-Motivo: no cupo con garantías tras D-29, D-17, D-16 y D-32 en la misma ronda.
+**✅ hecho completo (01-12-2026, sin probar; migración `255_terceros_maestro_unico`, destructiva).** El usuario no
+acepta «ya están enlazados»: un tercero, una ficha. Medido de nuevo, había **cuatro** sitios con datos de terceros:
+
+| Antes | Qué era | Ahora |
+|---|---|---|
+| `alm_vendors` (8 ficheros) | Fabricante o vendedor de licencias, activos y SaaS, con CIF, soporte y cuenta | Retirada. Cada fila es un tercero de `subcontractors` con el rol `fabricante` y sus datos (`category`, `support_email`, `support_phone`, `support_url`, `account_manager`, `account_number`). Sin enlace: **mismo id**. Enlazada por `alm_vendor_id`: **fusionada** en la subcontrata más antigua que la enlazaba (sus claves pasan al id de la subcontrata, comprobado fila a fila; la subcontrata conserva sus datos y gana los que no tenía) |
+| `subcontractors.alm_vendor_id` | El enlace entre los dos maestros | Retirada: es la misma fila |
+| `cert_entidades.nombre`/`contacto_email`/`web` | Empresas colaboradoras de Certificaciones (certificadora, consultora, laboratorio…) con enlace OPCIONAL a Proveedores | El tercero (rol `certificacion`, nombre, correo y web en la ficha); la tabla queda con los atributos del papel (tipo, acreditaciones, notas, activo) y `subcontractor_id` obligatorio. Lo único pasa de «nombre» a «(tercero, tipo)» |
+| `cert_proveedores.nombre` | Proveedores críticos de NIS2, con enlace OPCIONAL | Evaluación sobre el tercero (`subcontractor_id` obligatorio; sin enlace: el tercero de la empresa con ese nombre o uno nuevo con el rol `proveedor`) |
+
+Evaluaciones, todas sobre el tercero único y juntas en su ficha (`proveedores.terceros.evaluaciones`, bloque
+«Evaluaciones del tercero» del Resumen): `supplier_risk_assessments` (riesgo y diligencia debida, incluida la
+autoevaluación o auditoría de Auditorías F5 con su `auditoria_id`), `cert_proveedores` (alcance en certificación /
+NIS2) y `vendor_scores` (desempeño como fabricante; `vendor_id` → `subcontractor_id`). Siguen siendo tres preguntas
+distintas, pero ya no tres fichas.
+
+**Una forma en pantallas y API.** `/alm/vendors` es la vista de los terceros con el rol `fabricante` y devuelve la
+MISMA forma que `/enterprise/subcontractors` (`serialize_subcontractor` + `contracts_count`); dar de alta uno con el
+nombre de un tercero que ya existe le añade el rol (no repite la ficha); «eliminar» quita el rol y, si no le queda
+ninguno, lo desactiva. La clasificación de la ficha de Proveedores edita los roles y los datos de fabricante (fuera
+el selector «Mismo proveedor en ALM»). Certificaciones elige el tercero (o escribe el nombre) en empresas
+colaboradoras y proveedores críticos; las respuestas mantienen `nombre`, `contacto_email` y `web` (leídos de la
+ficha). `sw_products.alm_vendor_id` → `vendor_id`; contratos, licencias y activos de ALM validan que el `vendor_id`
+es un tercero de la empresa (antes no se validaba). `/enterprise/subcontractors?role=` filtra por rol.
+
+**Migración 255.** Patrón de la 243: cada fila de origen (`alm_vendors`, `cert_entidades`, `cert_proveedores`) deja
+en `audit_logs` una entrada `MERGE` sobre `subcontractors` con la fila completa en `old_values` y cómo se enlazó
+(`modo`: fusion | alta | existente | por_nombre, campos rellenados, otros enlaces); bloque marcado, id uuid5,
+encadenado detrás de la cabeza sin reescribirla. Comprueba fila a fila terceros, claves movidas, evaluaciones y copias;
+si no cuadra, `MigracionNoCuadra` y no borra. Deshacer real: recrea `alm_vendors` (fusionados con su id y datos
+originales; el resto con el id del tercero), devuelve claves, enlaces, nombres y columnas, vacía lo que la fusión
+rellenó si nadie lo cambió y retira los terceros creados por la migración que nada usa.
+
+**Medido y fuera (no son maestros de terceros):** `budget_commitments.proveedor` (texto libre del pedido
+comprometido contra un presupuesto: puede ser una compra puntual a cualquiera), `sd_configuration_items.vendor` (marca
+del equipo que trae el descubrimiento), `training_courses.provider` (quién imparte un curso) y los «proveedores»
+técnicos (IA, Git, firma, traducción, descubrimiento de CMDB, uso de licencias): son etiquetas o integraciones, no
+terceros con ficha.
+
+**GRC.** Auditoría: altas, roles y cambios de la ficha (también desde ALM y Certificaciones) y cada evaluación de
+desempeño van a `audit_logs` (antes el alta de un proveedor de ALM y sus puntuaciones no dejaban rastro). RGPD: el
+contacto de soporte y de cuenta de un freelance entra en su copia (art. 15/20) y en su supresión. Retención y bloqueo
+legal: sin tipos nuevos (la ficha ya era de Proveedores). SoD y vigilantes: sin cambios (mismas capacidades:
+`alm.gestionar` en la vista de ALM, `proveedores.gestionar` en la ficha, `certificaciones.gestionar` en
+Certificaciones). BPM: el alta de personas externas sigue con `subcontractor_onboarding`; ver
+[../PROVEEDORES_Y_EXTERNALIZACION.md](../PROVEEDORES_Y_EXTERNALIZACION.md). Tests (sin ejecutar):
+`tests/test_terceros_unicos_y_alerta_de_riesgo.py` (incluye la 255 de ida y vuelta en SQLite) y adaptados
+(`test_alm_busqueda_servidor_2026_11`, `test_contratos_backend_2026_11`, `test_listados_paginados_y_sin_n_mas_1_2026_11`,
+`test_sd_uc_contratos_de_soporte`, `test_v24_features`).
 
 ### D-20. Vistas guardadas
 
@@ -1259,6 +1341,41 @@ miniaturas, vista previa, texto para la búsqueda, antivirus, DLP, cuarentena, b
    legal por los tipos comunes; RGPD y bajas.
 4. Migración con los mismos ids, comprobación fila a fila, sin borrar si no cuadra y deshacer real.
 
+**✅ hecho completo (01-12-2026, sin probar todavía: va en la prueba general).** Los cuatro pasos del plan, de una vez:
+1. **Gestor** (`app/models/documents.py`): `documents.modulo` (documento propiedad de un módulo: fuera de las listas,
+   la búsqueda, el índice de conocimiento, la papelera, las carpetas, la disposición, la revisión periódica, la
+   analítica, la firma y `GET /documents/{id}`; `permisos.legibles` y `nivel_en_documento` lo excluyen y
+   `enlaces.de_la_ficha` también), `document_versions.almacen` (`documentos` o `chat`: los bytes siguen donde estaban),
+   `documents.caduca_en`, `documentos_tipos.modulo` (tipo de sistema `sistema_…`, reservado, fuera de la lista del
+   gestor) y `documentos_enlaces.rol`. `created_by` admite vacío (subidas de clientes del portal).
+2. **Cada adjunto es un documento del gestor con el mismo id** (`app/services/documentos/adjuntos.py`; vista por
+   módulo con los nombres de siempre): gastos (`Justificante`), cuaderno (`AdjuntoDelCuaderno`, enlaces página y
+   dueña), chat interno (`AdjuntoDelChat`, con versiones, miniatura, texto para la búsqueda, antivirus, DLP,
+   cuarentena, bots y retención), chat del portal (`AdjuntoDelPortal`), chat en vivo (`AdjuntoDelChatEnVivo`),
+   portal del cliente (`DocumentoDelPortal`: firma con IP, PDF y huella como metadatos; índice propio
+   `portal_documento`) y proveedores (`DocumentoDeProveedor`: caducidad en `caduca_en`, cobertura y verificación);
+   ALM, enlaces `alm_asset`/`alm_acta`/`alm_factura` con la clase en `rol`.
+3. **Servicios y rutas** reescritos sobre el gestor con las mismas respuestas (pantallas sin cambios, con sus piezas
+   del kit). Ruta nueva `GET /expenses/attachments/{id}/file` (descarga con la marca de agua del gestor cuando la
+   clasificación la pide; la URL firmada del almacén solo si no hace falta). Marca de agua también en las descargas
+   del cuaderno y de los tres chats. **GRC**: cascada al borrar la ficha dueña y ficheros fuera del almacén al
+   confirmar (`app/db/adjuntos_de_modulo.py`, sustituye a `portal_chat_borrado.py`), barrido diario de huérfanos
+   (`documentos-purgar-adjuntos-huerfanos`, con bloqueo legal), retención y bloqueo legal por los tipos de siempre
+   sobre los documentos de su módulo (`Tipo.modulo`/`traduccion`) más `collaboration_attachments` y
+   `client_documents`; RGPD y bajas de cada módulo sobre el gestor.
+4. **Migración `257_adjuntos_en_el_gestor`** (detrás de la 256; la 255 es la de D-19): mismos ids, sin copiar bytes,
+   comprobación fila a fila, `MigracionNoCuadra` sin borrar, borra las nueve tablas y deshacer real. Destructiva
+   (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md B.2).
+
+Docs: [DOCUMENTOS.md](../DOCUMENTOS.md) §28, CUADERNO, CHAT_DEL_PORTAL, PROVEEDORES_Y_EXTERNALIZACION, APPROVAL_ENGINE,
+WORKER_TASKS, README y CHANGELOG. Tests: `tests/test_d27_adjuntos_en_el_gestor.py` (y adaptados los del chat, gastos,
+gestor F5, migraciones 196 y únicos). **Para la prueba general:** ejecutar todo lo anterior; regenerar
+`scripts/tenant_audit_baseline.txt` si el auditor estático de empresa (`--strict`) marca como nuevas las consultas
+reescritas (todas van por la sesión con filtro de empresa). **Medido y fuera del encargo:** `demand_documents`
+(documentos de la demanda) guarda aún su propio `file_key` (o un enlace a `documents`); no estaba en la lista medida
+de D-27 y sigue en su módulo. Los documentos de ausencia (`documentos_de_ausencia`) ya guardaban su fichero en el
+gestor (tabla con su semántica, como era `alm_adjuntos`).
+
 ### D-28. Notificaciones y alertas (datos)
 
 **Ya unificado:** el servicio (`services/notifications.py`, hallazgo 23).
@@ -1434,9 +1551,15 @@ fuente** (`vigente`): la leen `/risk-scores` (lista, resumen y detalle, que pint
 LightGBM propio) y Nexus (`get_project_status`: `calculated_risk`, `_current`, `_forecast`). **Cambio visible:** el
 semáforo de la lista es el único (antes, solo reglas); BI muestra la previsión común (motor `modelo`/`heuristica`).
 
-**⏸ NO hecho: alertas.** El motor de alertas (`alert_service`) no tiene una alerta de riesgo de proyecto que lea esta
-fuente; su `deadline_risk` es por fecha de fin. Añadirla toca `alert_service` y el registro común de alertas, que
-estaba cambiando a la vez el lote A (D-28 resto): queda para después de cerrar ese lote.
+**✅ alerta: hecho completo (01-12-2026, sin probar; sin migración).** Nuevo tipo `project_risk` en el motor de alertas
+(`alert_service._check_project_risk`), que **lee la fuente única** (`riesgo_de_proyecto.vigente`: el semáforo de
+`project_risk_scores`, peor de estado actual y previsión) en vez de calcular su propio riesgo. Umbral por empresa en
+Ajustes → Alertas (`alert_configs`: nivel mínimo 1 bajo · 2 medio · 3 alto · 4 crítico; 3 por defecto); un semáforo
+crítico sale con gravedad crítica. **Sin duplicar:** una sola alerta abierta por proyecto en la bandeja común
+(`notifications`, `canal = "alerta"`): si el nivel cambia, se pone al día la misma fila; si baja del umbral, se
+resuelve sola. Textos por clave (`alerta.riesgo_proyecto.*`, es/en/zh, en el idioma de la empresa). De paso, las
+alertas de fábrica que una empresa no tenía (por ejemplo, esta o `budget_forecast_overrun`) se añaden al abrir
+Ajustes → Alertas (antes solo se sembraban si no había ninguna). Tests: `tests/test_terceros_unicos_y_alerta_de_riesgo.py`.
 
 ### D-33. `/documents` con 3 routers
 

@@ -16,6 +16,9 @@ class AlertType(str, enum.Enum):
     no_imputation = "no_imputation"    # Person hasn't logged for 2+ days
     automation = "automation"          # Creada por una regla de automatizacion
     budget_forecast_overrun = "budget_forecast_overrun"  # La previsión al cierre de un presupuesto pasa de su plan
+    # D-32 (01-12-2026): el semáforo ÚNICO del proyecto (`riesgo_de_proyecto`, estado actual y previsión)
+    # llega al nivel configurado por la empresa. Texto en `subtipo`: sin migración.
+    project_risk = "project_risk"
 
 
 class AlertSeverity(str, enum.Enum):

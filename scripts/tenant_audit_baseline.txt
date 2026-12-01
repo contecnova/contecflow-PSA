@@ -35,10 +35,7 @@ app/services/activity_service/planificacion.py:lines = db.query(ResourceDemandFo
 app/services/activity_service/planificacion.py:opp = db.query(Opportunity).filter(Opportunity.id == payload.opportunity_id).first()
 app/services/activity_service/planificacion.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/activity_service/planificacion.py:tasks = db.query(Task).filter(
-app/services/activity_service/proveedores.py:db.query(VendorScore, ALMVendor)
-app/services/activity_service/proveedores.py:db.query(VendorScore.vendor_id, func.max(VendorScore.evaluated_at).label("last_eval"))
 app/services/activity_service/proveedores.py:scores = db.query(VendorScore).filter(
-app/services/activity_service/proveedores.py:vendor = db.query(ALMVendor).filter(ALMVendor.id == vendor_id).first()
 app/services/activity_service/salud.py:actual_cost_q = db.query(func.sum(Imputation.hours)).filter(
 app/services/activity_service/salud.py:budget = db.query(Budget).filter(Budget.project_id == project_id).first()
 app/services/activity_service/salud.py:history = db.query(ProjectHealthSnapshot).filter(
@@ -309,13 +306,10 @@ app/services/alm_service.py:links = db.query(ClientLicenseLink).filter(ClientLic
 app/services/alm_service.py:query = db.query(ALMAsset).filter(ALMAsset.is_active == True)
 app/services/alm_service.py:query = db.query(ALMContract).filter(ALMContract.is_active == True)
 app/services/alm_service.py:query = db.query(ALMLicense).filter(ALMLicense.is_active == True)
-app/services/alm_service.py:query = db.query(ALMVendor).filter(ALMVendor.is_active == True)
 app/services/alm_service.py:total_assets = db.query(ALMAsset).filter(ALMAsset.status != "retired", ALMAsset.is_active == True).count()
 app/services/alm_service.py:total_contracts = db.query(ALMContract).filter(ALMContract.status == "active", ALMContract.is_active == True).count()
 app/services/alm_service.py:total_licenses = db.query(ALMLicense).filter(ALMLicense.status != "cancelled", ALMLicense.is_active == True).count()
-app/services/alm_service.py:total_vendors = db.query(ALMVendor).filter(ALMVendor.is_active == True).count()
 app/services/alm_service.py:upcoming = db.query(ALMContract).filter(
-app/services/alm_service.py:v = db.query(ALMVendor).filter(ALMVendor.id == vid, ALMVendor.is_active == True).first()
 app/services/alm_service.py:warranty_expiring = db.query(ALMAsset).filter(
 app/services/analytics_service.py:db.query(Document)
 app/services/analytics_service.py:db.query(Imputation)

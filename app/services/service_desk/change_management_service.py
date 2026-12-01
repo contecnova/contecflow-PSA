@@ -64,8 +64,8 @@ def _notify_change_stakeholders(
                 encolar(NotificationService.send_email, to=user.email, subject=subject, html_body=body_html)
 
         # Auditoria 2026-11-22 (servicios m-z, 4.3): el webhook de Slack de la
-        # empresa del cambio (credencial `slack.webhook_url` o su ajuste
-        # `SLACK_WEBHOOK_URL`), nunca el global: los asuntos de todas las
+        # empresa del cambio (credencial `slack.webhook_url`; desde la migración
+        # 258, nunca un ajuste), nunca el global: los asuntos de todas las
         # empresas iban al mismo canal.
         from app.services.integration_credentials_service import secreto_propio_de_la_organizacion
         webhook = secreto_propio_de_la_organizacion(

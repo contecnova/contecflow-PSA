@@ -27,7 +27,7 @@ from app.models.analitica import AnaliticaMetrica
 from app.services.analitica.ajustes import cargar, texto, volcar
 from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS, definicion_de_fila
 from app.services.analitica.metricas.version import campos_versionados, version_de
-from app.services.textos_de_salida import texto
+from app.services.textos_de_salida import texto as texto_de_salida
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{1,79}$")
 _VERSIONADOS = ("tipo", "expresion", "entidad_base", "dimensiones", "filtros_defecto", "grano", "handler")
@@ -215,7 +215,7 @@ def ensayar(db: Session, usuario, org: str, clave: str, caps: set) -> dict:
     if m.tipo == "calculada":
         from app.services.analitica.metricas.calculadas import existe
         if not existe(m.handler):
-            raise _error(422, "analitica_metrica_no_valida", motivo=texto("metrica.calculo_no_registrado", calculo=m.handler))
+            raise _error(422, "analitica_metrica_no_valida", motivo=texto_de_salida("metrica.calculo_no_registrado", calculo=m.handler))
         sql = None
     else:
         esquema = esquema_de(db, org)

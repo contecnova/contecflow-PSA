@@ -169,7 +169,7 @@ def datos_de_proyecto(plantilla: dict, params: dict, nombre: str, idioma: str = 
                 "impact": _IMPACTO.get(r.get("impacto"), "moderate"), "mitigation_plan": r.get("mitigacion")}
                for r in plantilla.get("riesgos") or []]
     documentos = [{"name": d["nombre"][:255], "document_type": d.get("tipo"), "is_required": True,
-                   "description": _txt("documento_plantilla", idioma, clave=d["clave"])}
+                   "description": _txt("documento_plantilla", idioma, codigo=d["clave"])}
                   for d in plantilla.get("documentos") or []]
     return {"name": f"{nombre} · {plantilla['nombre']}"[:255], "description": plantilla["nombre"],
             "project_type": None, "phases": phases, "dependencies": dependencias, "risks": riesgos,

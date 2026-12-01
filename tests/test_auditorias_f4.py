@@ -144,7 +144,10 @@ def test_conflicto_se_deposita_y_se_resuelve_sin_perder_nada(client, db, admin_t
     assert r.status_code == 200, r.text
     # Al volver la red, su «empezar» choca: es un conflicto (la PWA lo detecta por el código).
     r = client.post(f"{BASE}/{aid}/empezar", headers=auth(dev_token), json={"sin_conexion": SC})
-    assert r.status_code == 403 and r.json()["code"] == "aud_no_eres_el_auditor"
+    # Ya no participa (ni auditor, ni equipo, ni responsable): no la ve, 404 `no_encontrado`, que la PWA
+    # también trata como conflicto (§13.4, `sin_conexion.CONFLICTOS`); si siguiera en ella, 403.
+    from app.services.auditorias.sin_conexion import CONFLICTOS
+    assert (r.status_code, r.json()["code"]) == (404, "no_encontrado") and r.json()["code"] in CONFLICTOS
     copia = {"clave": f"{aid[:8]}:a1b2c3:1", "motivo": "aud_no_eres_el_auditor", "sin_conexion": SC,
              "respuestas": [{"pregunta": "pasillos", "valor": "nok", "comentario": "Palés", "respondida_en": "2026-11-30T08:02:00Z"}],
              "evidencias": [{"local_id": "local:f1", "tipo": "foto", "pregunta": "pasillos",

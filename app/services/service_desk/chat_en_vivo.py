@@ -278,7 +278,8 @@ def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str
     m.reply_to_message_id = cita
     a = _crear_adjunto(db, conv, m, nombre, mime, datos, usuario=usuario, cliente=cliente)
     # En el ticket, el texto y la nota del adjunto (el fichero se baja desde el chat).
-    nota = f"[adjunto: {a.name}]"
+    from app.services.service_desk.conversaciones import _nota_de_adjunto
+    nota = _nota_de_adjunto(db, conv.organization_id)(a.name)   # 12d: en el idioma de la empresa
     _al_ticket(db, conv, m, f"{m.body}\n{nota}" if (caption or "").strip() else nota,
                usuario=usuario, cliente=cliente)
     db.commit()

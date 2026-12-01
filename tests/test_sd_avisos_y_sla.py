@@ -120,7 +120,7 @@ def test_cada_cambio_de_ticket_deja_su_evento_en_la_misma_transaccion(db, gente)
 def test_crear_avisa_al_solicitante_por_correo_y_al_agente_en_la_campana(db, gente, correos):
     t = _ticket(db, number="INC-0102", assigned_to_user_id=gente["agente"].id)
     r = _procesar(db)
-    assert r == {"procesados": 1, "fallidos": 0}
+    assert r == {"procesados": 1, "fallidos": 0, "purgados": 0}   # D-15: la pasada también purga (SD_EVENT_KEEP_DAYS)
 
     destinos = {c["para"]: c for c in correos}
     assert "cliente@example.com" in destinos, "el solicitante no recibio acuse"
@@ -209,7 +209,7 @@ def test_un_evento_que_falla_se_reintenta_y_deja_su_error(db, gente, monkeypatch
     def _rompe(*a, **k):
         raise RuntimeError("smtp caido")
     monkeypatch.setattr(proc, "_avisar", _rompe)
-    assert _procesar(db) == {"procesados": 0, "fallidos": 1}
+    assert _procesar(db) == {"procesados": 0, "fallidos": 1, "purgados": 0}
     ev = db.query(TicketEvent).one()
     assert ev.processed_at is None and ev.attempts == 1 and "smtp caido" in ev.last_error
 

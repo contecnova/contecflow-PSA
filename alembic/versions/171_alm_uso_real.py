@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "171_alm_uso_real"
-down_revision: Union[str, None] = "170_alm_titulares_ciclo_y_costes"
+down_revision = "170_alm_titulares_ciclo_y_costes"
 branch_labels = None
 depends_on = None
 

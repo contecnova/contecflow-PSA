@@ -33,6 +33,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -80,7 +81,7 @@ _TEXTOS = {
 
 
 def t(idioma: str, clave: str, **datos: Any) -> str:
-    textos = _TEXTOS.get(idioma) or _TEXTOS["es"]
+    textos = _TEXTOS.get(idioma) or _TEXTOS[IDIOMA_DE_RESPALDO]
     try:
         return textos[clave].format(**datos)
     except (KeyError, ValueError):
@@ -530,10 +531,14 @@ def presentar_respuesta(db, lector, cat: Catalogo, respuesta: dict, *, base: Opt
             "avisos": list(dict.fromkeys([*(respuesta.get("avisos") or []), *pres.avisos]))}
 
 
-def cabecera(respuesta: dict) -> list[str]:
-    """La cabecera de negocio de una respuesta ya presentada (exportaciones y modelo de Nexus)."""
+def cabecera(respuesta: dict, idioma: Optional[str] = None) -> list[str]:
+    """La cabecera de negocio de una respuesta ya presentada (exportaciones y modelo de Nexus).
+
+    Sin etiqueta del catálogo, las columnas fijas de las métricas calculadas (`etiqueta`, `valor`,
+    `total`...) salen con su texto `col_<nombre>` en `idioma`; el resto, humanizado."""
     etiquetas = respuesta.get("etiquetas") or {}
-    return [str(etiquetas.get(c) or _humanizar(c)) for c in respuesta.get("columnas") or []]
+    textos = _TEXTOS.get(idioma or "") or {}
+    return [str(etiquetas.get(c) or textos.get(f"col_{c}") or _humanizar(c)) for c in respuesta.get("columnas") or []]
 
 
 # ── Periodo ──────────────────────────────────────────────────────────────────

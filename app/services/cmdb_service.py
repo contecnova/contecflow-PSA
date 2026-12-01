@@ -23,6 +23,7 @@ from app.models.cmdb import (
 from app.models.sprints import SprintTask
 from app.core import timeutil
 from app.core.codigos_de_error import error
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 

@@ -75,6 +75,7 @@ def _crear(db: Session, p, usuario, *, kind: str, clave: str, nombre: str, mime:
                  "huella": hashlib.sha256(datos).hexdigest(), "almacen": _adjuntos.ALMACEN_DOCUMENTOS})
     return AdjuntoDelCuaderno(doc)
 
+
 #: Imágenes que se pintan en la página (el resto se descarga).
 IMAGENES_EN_LINEA = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 COLORES_DE_TRAZO = {"ink": "#1f2937", "blue": "#2563eb", "red": "#dc2626", "green": "#16a34a",

@@ -190,13 +190,17 @@ def guardar_suscripcion_push(db: Session, user, payload: dict) -> dict:
             entity_id=fila_id, payload=datos,
         )
         if org_anterior:
-            _audit.write(
-                db, organization_id=org_anterior, actor_user_id=None,
-                actor_client_id=None,
-                action="push.subscription.released",
-                entity_type="collaboration_push_subscription",
-                entity_id=fila_id, payload=datos,
-            )
+            # 01-12-2026: la entrada es de la OTRA empresa; escribir fuera de la empresa de la
+            # sesión se declara (la guarda de escrituras entre empresas lo cortaba con un 500).
+            from app.db.contexto_de_tenant import con_empresa
+            with con_empresa(db, org_anterior):
+                _audit.write(
+                    db, organization_id=org_anterior, actor_user_id=None,
+                    actor_client_id=None,
+                    action="push.subscription.released",
+                    entity_type="collaboration_push_subscription",
+                    entity_id=fila_id, payload=datos,
+                )
 
     # Un solo `commit` al final: `_audit.write` sólo hace `add` y deja la
     # confirmación a quien llama, así que auditar despues de confirmar dejaba

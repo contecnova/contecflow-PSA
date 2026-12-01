@@ -10,7 +10,7 @@ Había dos registros de webhooks entrantes y un registro de llamadas propio:
 
 Desde aquí, TODA llamada entrante con empresa conocida (también GitHub, GitLab, Stripe, Jira,
 DocuSign, Adobe Sign, Slack, WhatsApp, Teams, alertas y correo entrante) se anota en
-`webhooks_entrantes_recepciones` y en la cadena común `audit_logs` (`app.services.webhooks_entrantes`).
+`webhooks_entrantes_recepciones` y en la cadena común `audit_logs` (servicio `webhooks_entrantes`).
 
 Comprobación fila a fila (cada fila de origen está en el destino con los mismos valores). Si algo no
 cuadra (o un id de las dos tablas de registro coincide), para (`MigracionNoCuadra`) y **no borra
@@ -25,7 +25,7 @@ Deshacer real: recrea las tres tablas con sus índices, copia de vuelta todo lo 
 y borra las dos tablas nuevas. Las recepciones de proveedores (GitHub, Stripe…) no tienen tabla en el
 esquema anterior: se cuentan en el log y su rastro sigue en `audit_logs` (resource `webhook.entrante`).
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`). Idempotente. Destructiva
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación). Idempotente. Destructiva
 (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md tabla B.2).
 
 Revision ID: 251_webhooks_entrantes_comunes

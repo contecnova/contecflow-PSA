@@ -11,7 +11,7 @@ Solo aditiva (nada se copia ni se borra):
   generada desde los modelos); únicos que empiezan por la empresa (`uq_aud_copias_sin_conexion_org_clave`:
   un reintento del dispositivo no duplica la copia).
 
-Autónoma (no importa `app.services` ni los modelos): inspecciona y solo añade lo que falta, así que es
+Autónoma (no importa servicios ni modelos de la aplicación): inspecciona y solo añade lo que falta, así que es
 idempotente y vale desde cero en PostgreSQL y en SQLite (en SQLite, el borrado de columnas al deshacer va
 por `batch_alter_table`).
 

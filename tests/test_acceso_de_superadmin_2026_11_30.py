@@ -14,6 +14,15 @@ from tests.conftest import auth
 ORG_B = "org-b-superadmin"
 
 
+@pytest.fixture(autouse=True)
+def _sesion_aparte_en_la_base_de_los_tests(monkeypatch):
+    """El cierre del acceso caducado y el registro de acciones del superadmin se confirman en una sesión
+    aparte (`SessionLocal()`, para que queden aunque la petición falle); en los tests, sobre la base de
+    los tests (como tests/test_pipeline_canceladas_2026_11_23.py)."""
+    from tests.conftest import TestSession
+    monkeypatch.setattr("app.db.session.SessionLocal", TestSession)
+
+
 def _codigo(res):
     try:
         return res.json().get("code")

@@ -92,7 +92,7 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('cmdb.gestionar', ['/agent-dashboard']),
   ...con('alm.ver', ['/alm']),
   ...con('analitica.ver', [
-    '/executive', '/data-explorer', '/predictions', '/evm', '/portfolio', '/sprint-charts',
+    '/executive', '/predictions', '/evm', '/portfolio', '/sprint-charts',
     '/cumulative-flow', '/risk-scores', '/projects/:id/analytics',
   ]),
   // Motor analítico, F3 (29-11-2026; docs/MOTOR_ANALITICO.md §8 y §12): cada pantalla pide la capacidad de su API.
@@ -101,13 +101,14 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('analitica.catalogo', ['/metricas/catalogo']),
   // D4 (30-11-2026): generador único de informes (`/analitica/informes`: `informes.usar` + `analitica.metricas`,
   // que la pantalla comprueba). `/report-builder` redirige aquí una versión.
-  ...con('informes.usar', ['/informes', '/report-builder']),
+  // 01-12-2026: la redirección no es una ruta protegida (rutasAntiguas.ts): no se declara aquí.
+  ...con('informes.usar', ['/informes']),
   ...con('alertas.ver', ['/alerts']),
   ...con('exportar.ver', ['/exports']),
   ...con('datos.plataforma', ['/data-platform', '/data-governance']),
   ...con('ia.ver', ['/nexus-agent', '/oracle', '/automations', '/contracts-ai', '/sprint-planning']),
   ...con('ia.asignacion', ['/semantic-engine']),
-  ...con('org.administrar', ['/chat/admin']),
+  // 01-12-2026: `/chat/admin` es una redirección (rutasAntiguas.ts) a Ajustes, que comprueba su sección.
 ]
 
 /** La declaración de una ruta concreta (`/projects/7/analytics`), o undefined si no está declarada. */

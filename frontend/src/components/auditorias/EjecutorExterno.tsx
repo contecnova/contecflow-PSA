@@ -92,7 +92,7 @@ function useImagenesDelEstandar(canal: CanalExterno, auditoriaId: string, defini
 
 function Formulario({ ficha, canal, t, mensajeDeError, idioma, refrescar }: PropsFormulario) {
   const toast = useToast()
-  const definicion = ficha.definicion ?? { secciones: [] }
+  const definicion = useMemo(() => ficha.definicion ?? { secciones: [] }, [ficha.definicion])
   const editable = ficha.permisos.responder
   const [respuestas, setRespuestas] = useState<Local>(() => iniciales(ficha))
   const [pendientes, setPendientes] = useState<Set<string>>(new Set())

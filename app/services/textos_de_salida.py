@@ -569,8 +569,11 @@ for _clave, ((_p_es, _p_en, _p_zh), (_a_es, _a_en, _a_zh)) in _PREGUNTAS_EVALUAC
     TEXTOS[f"evaluacion.ayuda.{_clave}"] = {"es": _a_es, "en": _a_en, "zh": _a_zh}
 
 
-def texto(clave: str, idioma: Optional[str] = None, **params) -> str:
+def texto(clave: str, idioma: Optional[str] = None, /, **params) -> str:
     """El texto `clave` en `idioma` (castellano si no lo hay) con sus datos.
+
+    01-12-2026: `clave` e `idioma` solo por posición, así un dato de la plantilla puede llamarse
+    `clave` o `idioma` (`{clave}` de una métrica o de un tipo de ausencia) sin chocar.
 
     Si falta un dato en la plantilla, sale la plantilla sin sustituir (y se
     apunta en el log): mejor un texto con `{dato}` que un aviso que no sale.
@@ -606,7 +609,7 @@ def rotulo(prefijo: str, codigo, idioma: Optional[str] = None) -> str:
     return texto(clave, idioma) if clave in TEXTOS else str(codigo)
 
 
-def texto_para(db, clave: str, *, user_id: Optional[str] = None, org_id: Optional[str] = None,
+def texto_para(db, clave: str, /, *, user_id: Optional[str] = None, org_id: Optional[str] = None,
                preferido: Optional[str] = None, **params) -> str:
     """`clave` en el idioma del destinatario (`user_id`/`org_id`/`preferido`)."""
     from app.services.formato_regional import idioma_de_salida

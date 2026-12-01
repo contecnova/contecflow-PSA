@@ -8,6 +8,7 @@ import type { StatusBadgeKind } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { downloadBlob } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
+import { subcontractorsApi } from '../../services/api'
 import type { EstadoMatriz, Marco } from '../../services/api/certificaciones'
 import './Certificaciones.css'
 
@@ -73,4 +74,17 @@ export function useNombreDeMarco(): (clave: string | null | undefined) => string
 /** Nombre visible de un marco ya cargado (ver `useNombreDeMarco`). */
 export function nombreDeMarco(t: (clave: string, respaldo?: string) => string, m: Marco): string {
   return !m.sembrado || m.editado ? m.nombre : t(`cert.marco_${m.clave}`, m.nombre)
+}
+
+/** D-19 (01-12-2026): los terceros de la ficha única de Proveedores, para elegir el de una empresa
+ *  colaboradora o un proveedor crítico. Sin permiso para listar Proveedores, la lista sale vacía y
+ *  se escribe el nombre (el servidor usa el tercero que ya hay con ese nombre o lo da de alta). */
+export function useTerceros(): { valor: string; etiqueta: string }[] {
+  const { data = [] } = useQuery({
+    queryKey: ['subcontractors', 'terceros'],
+    queryFn: () => subcontractorsApi.list({ is_active: true }).then(r => r.data),
+    retry: false,
+  })
+  return useMemo(() => [{ valor: '', etiqueta: '—' },
+    ...data.map(s => ({ valor: s.id, etiqueta: s.code ? `${s.name} · ${s.code}` : s.name }))], [data])
 }

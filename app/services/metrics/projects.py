@@ -14,6 +14,7 @@ from app.models.task import Task, TaskStatus
 from app.models.resources import Deliverable
 from ._registro import register_metric
 from app.core import timeutil
+from app.services.textos_de_salida import texto
 
 
 def _etiqueta(db, org_id, grupo: str, valor, defecto=None) -> str:

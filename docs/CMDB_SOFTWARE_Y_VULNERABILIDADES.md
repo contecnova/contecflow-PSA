@@ -41,7 +41,8 @@ libre sin nada que los uniera.
   instancias desplegadas en CIs, su configuración y deriva, relaciones,
   servicios que sostienen y vulnerabilidades.
 - **Vínculo explícito**, sin duplicar datos:
-  - producto ↔ fabricante: `sw_products.alm_vendor_id` → `alm_vendors`;
+  - producto ↔ fabricante: `sw_products.vendor_id` → `subcontractors` (el tercero de la ficha única con el rol
+    `fabricante`; hasta la migración 255, `alm_vendor_id` → `alm_vendors`, D-19);
   - producto ↔ licencias: `sw_product_licenses` (n:m con `alm_licenses`);
   - instancia ↔ licencia que la cubre: `sw_instances.license_id`;
   - instancia ↔ instalación de ALM: `sw_instances.alm_install_id`;

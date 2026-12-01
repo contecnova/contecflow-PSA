@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Briefcase, FileText, Gauge, Layers, Pencil, Receipt, ShieldCheck, Users } from 'lucide-react'
-import { Button, Card, KpiCard, Spinner, Aviso } from '../../components/ui'
+import { Button, Card, EmptyState, KpiCard, Spinner, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { proveedoresApi } from '../../services/api/proveedores'
@@ -14,9 +14,11 @@ import { fmtDate, fmtNumber } from '../../utils/helpers'
 import { TONO_CUMPLIMIENTO, aQuienSeAsigna, tonoDePuntuacion } from './logica'
 import { Dato, InsigniasDeProveedor, etiquetaDe, usePermisosDeProveedores, useT } from './comunes'
 import ClasificacionModal from './ClasificacionModal'
+import { useAppT } from '../../i18n/AppLangContext'
 
 export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
   const t = useT()
+  const tApp = useAppT()
   const { gestionar } = usePermisosDeProveedores()
   const [editando, setEditando] = useState(false)
   const { personas } = usePersonasInternas()
@@ -52,6 +54,15 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
           <Dato etiqueta={t('proveedores.sistemas')}>{p.systems_access || '—'}</Dato>
           <Dato etiqueta={t('proveedores.formacion')}>{p.training_enabled ? t('proveedores.si') : t('proveedores.no')}</Dato>
           <Dato etiqueta={t('proveedores.proxima_revision')}>{p.next_review_date ? fmtDate(p.next_review_date) : '—'}</Dato>
+          <Dato etiqueta={t('proveedores.roles')}>{(p.roles?.length ? p.roles : ['subcontrata']).map(r => etiquetaDe(t, 'rol_', r)).join(', ')}</Dato>
+          {p.roles?.includes('fabricante') && <>
+            <Dato etiqueta={t('proveedores.categoria_fabricante')}>{p.category ? tApp(`alm.vendor_cat_${p.category}`) : '—'}</Dato>
+            <Dato etiqueta={t('proveedores.numero_de_cliente')}>{p.account_number || '—'}</Dato>
+            <Dato etiqueta={t('proveedores.gestor_de_cuenta')}>{p.account_manager || '—'}</Dato>
+            <Dato etiqueta={t('proveedores.correo_de_soporte')}>{p.support_email || '—'}</Dato>
+            <Dato etiqueta={t('proveedores.telefono_de_soporte')}>{p.support_phone || '—'}</Dato>
+            <Dato etiqueta={t('proveedores.web_de_soporte')}>{p.support_url || '—'}</Dato>
+          </>}
         </div>
         {p.lifecycle_status === 'offboarded' && p.offboarding_reason && (
           <Aviso tono="aviso" className="prv-mt">{t('proveedores.baja_motivo', { fecha: fmtDate(p.offboarded_at), motivo: p.offboarding_reason })}</Aviso>
@@ -96,6 +107,32 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
             )}
           </Card>
         </div>
+      )}
+
+      {ficha?.evaluations && (
+        <Card className="prv-bloque">
+          <div className="prv-bloque-titulo"><ShieldCheck size={16} aria-hidden />{t('proveedores.evaluaciones_del_tercero')}</div>
+          {ficha.evaluations.risk.length + ficha.evaluations.certification.length + ficha.evaluations.performance.length === 0
+            ? <EmptyState compacto title={t('proveedores.sin_evaluaciones')} /> : (
+              <div className="prv-datos">
+                <Dato etiqueta={t('proveedores.eval_riesgo')}>
+                  {ficha.evaluations.risk[0]
+                    ? `${etiquetaDe(t, 'riesgo_', ficha.evaluations.risk[0].level)} · ${fmtDate(ficha.evaluations.risk[0].assessed_at)}`
+                    : '—'}
+                </Dato>
+                <Dato etiqueta={t('proveedores.eval_certificacion')}>
+                  {ficha.evaluations.certification.length
+                    ? ficha.evaluations.certification.map(c => `${tApp(`cert.estado_${c.resultado}`)}${c.evaluado_en ? ` · ${fmtDate(c.evaluado_en)}` : ''}`).join('; ')
+                    : '—'}
+                </Dato>
+                <Dato etiqueta={t('proveedores.eval_desempeno')}>
+                  {ficha.evaluations.performance[0]
+                    ? `${fmtNumber(ficha.evaluations.performance[0].composite_score ?? 0, 1)} / 10 · ${ficha.evaluations.performance[0].period}`
+                    : '—'}
+                </Dato>
+              </div>
+            )}
+        </Card>
       )}
 
       {editando && <ClasificacionModal sub={p} onClose={() => setEditando(false)} />}

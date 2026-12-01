@@ -169,7 +169,9 @@ chain; `downgrade: pass` (irreversible) marked with ⚠:
 | `251_webhooks_entrantes_comunes` | |
 | `252_bandeja_comun_de_avisos` | |
 | `253_secretos_de_conexiones_en_almacen_comun` | |
+| `255_terceros_maestro_unico` | |
 | `256_historiales_de_producto_en_cadena` | |
+| `257_adjuntos_en_el_gestor` | |
 | `258_secretos_restantes_en_almacen_comun` | |
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`

@@ -14,6 +14,7 @@ from app.core.errores import ErrorDeDominio
 
 from app.services.approval_engine._base import _WORKFLOW_TEMPLATES, _matches_conditions, _parse_trigger_conditions, find_default_workflow, serialize_workflow
 from app.core.codigos_de_error import error
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 def list_workflow_templates() -> list[dict]:
     return _WORKFLOW_TEMPLATES
@@ -305,26 +306,36 @@ def delete_workflow_step(db: Session, workflow_id: str, step_id: str):
     return s
 
 def _resolve_step_approver_preview(db: Session, step: ApprovalStep, context: dict) -> Optional[str]:
+    """Quién aprobaría el paso (para la simulación), en el idioma de la petición.
+
+    01-12-2026 (cierre del 12d): cuando no había nadie devolvía `user:<id>`, `role:pm (sin usuario
+    activo)`, `manager:<no asignado>`...: identificadores y códigos a la vista, en castellano fijo."""
+    from app.services.textos_de_salida import texto
     if step.approver_type == "user":
         if not step.approver_user_id:
             return None
         u = db.query(User).filter(User.id == step.approver_user_id).first()
-        return u.full_name if u else f"user:{step.approver_user_id}"
+        return u.full_name if u else texto("aprob.vista.persona_no_disponible")
     if step.approver_type == "role":
         u = db.query(User).filter(User.role == step.approver_role, User.is_active == True).first()
-        return u.full_name if u else f"role:{step.approver_role} (sin usuario activo)"
+        if u:
+            return u.full_name
+        from app.core.capacidades import ETIQUETAS_DE_ROL
+        from app.core.idioma_de_la_peticion import actual
+        et = ETIQUETAS_DE_ROL.get(step.approver_role) or {}
+        return texto("aprob.vista.sin_activo", quien=et.get(actual() or IDIOMA_DE_RESPALDO) or et.get("es") or step.approver_role)
     if step.approver_type == "manager":
         requester_id = context.get("requested_by_user_id")
         if not requester_id:
-            return "manager:<requester requerido>"
+            return texto("aprob.vista.falta_solicitante")
         req_user = db.query(User).filter(User.id == requester_id).first()
         if not req_user or not req_user.manager_id:
-            return "manager:<no asignado>"
+            return texto("aprob.vista.sin_responsable")
         manager = db.query(User).filter(User.id == req_user.manager_id).first()
-        return manager.full_name if manager else f"manager:{req_user.manager_id}"
+        return manager.full_name if manager else texto("aprob.vista.persona_no_disponible")
     if step.approver_type == "any_in_department":
         if not step.approver_department:
-            return "department:<no definido>"
+            return texto("aprob.vista.sin_departamento")
         u = db.query(User).filter(User.department == step.approver_department, User.is_active == True).first()
-        return u.full_name if u else f"department:{step.approver_department} (sin usuario activo)"
+        return u.full_name if u else texto("aprob.vista.sin_activo", quien=step.approver_department)
     return None

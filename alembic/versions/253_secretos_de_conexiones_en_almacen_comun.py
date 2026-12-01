@@ -34,7 +34,7 @@ tabla: `encrypt_value`, o el MultiFernet propio en colaboración; los de `config
 JSON como `encrypt_config_secrets`), comprueba, borra las filas de conexión y vuelve a la única
 `uq_integration_credential` sin `conexion_id`.
 
-Compatible con SQLite y PostgreSQL; autónoma (no importa `app.services`; usa `app.core.encryption`,
+Compatible con SQLite y PostgreSQL; autónoma (no importa los servicios de la aplicación; usa `app.core.encryption`,
 el cifrado común). Idempotente. Destructiva (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md B.2).
 
 Revision ID: 253_secretos_de_conexiones_en_almacen_comun

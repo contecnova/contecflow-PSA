@@ -129,13 +129,13 @@ def test_api_subida_con_proyecto_hito_y_categoria(client, db, admin_token):
     assert (cuerpo["project_id"], cuerpo["milestone_id"], cuerpo["category"]) == (pid, hid, "legal")
     doc_id = cuerpo["id"]
     # Lecturas por ficha: proyecto y hito.
-    assert [d["id"] for d in client.get(f"{DOCS}/by-milestone/{hid}", headers=auth(admin_token)).json()["data"]] == [doc_id]
+    assert [d["id"] for d in client.get(f"{DOCS}/by-milestone/{hid}", headers=auth(admin_token)).json()["items"]] == [doc_id]
     # Filtros de siempre del listado: por proyecto y por categoría.
-    por_proyecto = client.get(DOCS, params={"project_id": pid}, headers=auth(admin_token)).json()["data"]
+    por_proyecto = client.get(DOCS, params={"project_id": pid}, headers=auth(admin_token)).json()["items"]
     assert [d["id"] for d in por_proyecto] == [doc_id]
-    legal = client.get(DOCS, params={"project_id": pid, "category": "legal"}, headers=auth(admin_token)).json()["data"]
+    legal = client.get(DOCS, params={"project_id": pid, "category": "legal"}, headers=auth(admin_token)).json()["items"]
     assert [d["id"] for d in legal] == [doc_id] and legal[0]["category"] == "legal"
-    contratos = client.get(DOCS, params={"project_id": pid, "category": "contract"}, headers=auth(admin_token)).json()["data"]
+    contratos = client.get(DOCS, params={"project_id": pid, "category": "contract"}, headers=auth(admin_token)).json()["items"]
     assert contratos == []
 
 
@@ -162,7 +162,7 @@ def test_api_alta_json_y_cambio_de_categoria(client, db, admin_token):
     db.refresh(doc)
     assert doc.tipo.clave == "legal" and doc.tipo.organization_id == doc.organization_id
     # El listado filtra por la categoría nueva.
-    legal = client.get(DOCS, params={"project_id": pid, "category": "legal"}, headers=auth(admin_token)).json()["data"]
+    legal = client.get(DOCS, params={"project_id": pid, "category": "legal"}, headers=auth(admin_token)).json()["items"]
     assert [x["id"] for x in legal] == [d["id"]]
 
 

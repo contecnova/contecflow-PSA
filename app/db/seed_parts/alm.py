@@ -18,7 +18,7 @@ def seed_alm() -> None:
     from app.db.session import SessionLocal
     from app.models.alm import ALMAsset, ALMContract, ALMLicense
     from app.models.enterprise import Subcontractor
-    from app.services.numbering import maximo_numerico
+    from app.services.enterprise_service.subcontratas import next_sub_code
     from app.models.service_desk import ConfigurationItem
     from app.models.user import User
 
@@ -34,13 +34,9 @@ def seed_alm() -> None:
         hoy = timeutil.today()
         dia = lambda n: hoy + timedelta(days=n)  # noqa: E731
 
-        n = maximo_numerico(c for (c,) in db.query(Subcontractor.code).filter(
-            Subcontractor.organization_id == org, Subcontractor.code.like("SUB-%")))
-
         def fabricante(nombre: str, **datos) -> Subcontractor:
-            nonlocal n
-            n += 1
-            return Subcontractor(organization_id=org, code=f"SUB-{n:04d}", name=nombre, roles=["fabricante"],
+            # D-05: el código por la numeración común, como cualquier alta de tercero.
+            return Subcontractor(organization_id=org, code=next_sub_code(db, org_id=org), name=nombre, roles=["fabricante"],
                                  kind="company", lifecycle_status="active", **datos)
 
         dell = fabricante("Dell Technologies", category="hardware", support_email="soporte@dell.example", country="ES")

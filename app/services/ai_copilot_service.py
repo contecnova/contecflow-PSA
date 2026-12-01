@@ -9,6 +9,7 @@ import logging
 from datetime import timedelta
 from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.core.timeutil import utcnow
+from app.services.textos_de_salida import texto
 from typing import Dict
 
 from sqlalchemy.orm import Session

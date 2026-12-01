@@ -39,6 +39,13 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/revenue.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    # Revisados el 01-12-2026 (prueba general): índices parciales de la ronda (D-29, D-16, D-17).
+    "models/custom_fields.py": "`postgresql_where`/`sqlite_where` de un índice parcial (" + _ESQUEMA + ")",
+    "models/settings.py": "`postgresql_where`/`sqlite_where` de los únicos parciales de credenciales (" + _ESQUEMA + ")",
+    "models/webhooks_entrantes.py": "`postgresql_where`/`sqlite_where` de un índice parcial (" + _ESQUEMA + ")",
+    "services/conocimiento/vectores_pg.py": "pgvector y texto por idioma (PostgreSQL): DDL de columna e índices y UPDATE "
+                                           "por id de los fragmentos que el índice acaba de escribir (de la empresa); "
+                                           "la búsqueda va por el ORM filtrado",
     "services/abac.py": "`order_by(text('deny_count DESC'))` sobre una consulta ORM ya filtrada",
     "services/security_observability/analitica.py": "`order_by(text('total DESC'))` sobre una consulta ORM ya filtrada",
     "services/collaboration/_search.py": "`to_tsvector @@ plainto_tsquery` como filtro de una consulta ORM ya filtrada por empresa",
@@ -148,11 +155,14 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "services/grc_service.py": (7, _GLOBAL + " (matriz GRC y reglas SoD)"),
     "services/grc_sod.py": (1, _GLOBAL),
     "services/informe_de_cumplimiento.py": (1, _ACOTADO),
-    "services/integration_credentials_service.py": (1, _ACOTADO),
+    # 01-12-2026 (D-16): + el secreto de una conexión o ajuste por su `conexion_id` (el id de una fila que
+    # ya es de una empresa; lo leen trabajos de fondo y webhooks sin empresa publicada) y las internas por empresa.
+    "services/integration_credentials_service.py": (5, _ACOTADO + " o por `conexion_id` de una fila de la empresa"),
     "services/integrations.py": (2, _ENTRADA + " (workspace de Slack / tenant de Teams)"),
     "services/jira_service.py": (1, _ENTRADA + " (secreto del webhook por empresa)"),
     "services/key_management.py": (2, "rotación de claves de cifrado de todas las empresas (trabajo de sistema)"),
-    "services/numbering.py": (1, _ACOTADO + " (secuencia de la empresa o la global)"),
+    "services/numbering.py": (3, _ACOTADO + " (secuencia de la empresa o la global; máximo y ocupados de la "
+                                            "empresa con `_consulta_de_la_empresa`)"),
     "services/organizations_service.py": (1, "cuotas de la empresa (`organization_id` explícito)"),
     "services/payments_service.py": (1, _ENTRADA + " (webhook de Stripe: empresa de la factura)"),
     "services/pir/rgpd.py": (3, _RGPD),
@@ -174,13 +184,31 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "services/service_desk/monitoring_ingest.py": (1, _ENTRADA + " (token de monitorización)"),
     "services/service_desk/sms_service.py": (1, _ENTRADA),
     "services/service_desk/ticket_event_processor.py": (1, _RECORRE),
-    "services/sla_service.py": (1, _GLOBAL + " (calendario de respaldo)"),
+    "services/sla_service.py": (2, _ACOTADO + " (códigos de la empresa con `_de_la_empresa` para la numeración común)"),
     "services/supresion_service.py": (1, _RGPD),
     "services/trabajos_de_fondo.py": (1, _RECORRE),
     "services/traduccion/proveedores/base.py": (1, _ACOTADO),
     "services/vinculos_de_bot.py": (1, _ENTRADA + " (vínculo tenant + aadObjectId del bot de Teams)"),
     "services/user_service.py": (3, "releer el usuario que uno mismo acaba de mover de empresa; FK al borrar"),
     "worker.py": (1, _RECORRE),
+    # Revisados uno a uno el 01-12-2026 (prueba general): lo nuevo de la ronda.
+    "models/_secreto_de_conexion.py": (1, "secreto de una conexión por su `conexion_id` (D-16): el id ya es de una "
+                                          "empresa; lo leen trabajos de fondo y webhooks sin empresa publicada"),
+    "services/bi_etl_service.py": (1, "claves guardadas de un conector por `conexion_id` = id del ajuste de la empresa"),
+    "api/v1/endpoints/analitica.py": (1, "recargar por id a quien pregunta en la sesión propia del streaming; "
+                                         "después trabaja con `con_empresa` en la empresa de la petición"),
+    "services/auditorias/catalogo.py": (1, _RECORRE),
+    "services/auditorias/comun.py": (2, _ACOTADO + " (regla SoD de la empresa)"),
+    "services/auditorias/datos.py": (2, _ACOTADO + " (códigos únicos por empresa en los dos orígenes)"),
+    "services/auditorias/rgpd.py": (2, _RGPD),
+    "services/bi_collaboration_service/rgpd.py": (2, _RGPD),
+    "services/conocimiento/idioma.py": (1, _ACOTADO + " (idioma de la empresa)"),
+    "services/conocimiento/medios.py": (1, _ACOTADO + " (documento de la transcripción)"),
+    "services/conocimiento/preguntar.py": (1, _ACOTADO + " (gasto de IA del día de la empresa)"),
+    "services/conocimiento/rgpd.py": (3, _RGPD),
+    "services/conocimiento/fuentes/": (2, _ACOTADO + " (la fuente de un fragmento, por id y empresa)"),
+    "services/flujos_comunes/retirada.py": (3, "retirada del motor viejo (FLUJOS_EN_BPM P6): trabajo de sistema que "
+                                               "cuenta y recorre las empresas; cada flujo se copia en la suya"),
 }
 
 

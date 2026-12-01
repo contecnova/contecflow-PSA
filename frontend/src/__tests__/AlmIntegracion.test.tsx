@@ -83,7 +83,7 @@ describe('Mis equipos y licencias', () => {
     fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'No arranca' } })
     fireEvent.click(screen.getByText('almint.abrir_ticket'))
     await waitFor(() => expect(almIntegracionApi.averia).toHaveBeenCalledWith('as2', 'No arranca', 'medium'))
-  })
+  }, 30_000)  // importa la página entera dentro de la prueba: más de 5 s en una máquina cargada
 })
 
 describe('Confirmar la baja de una persona', () => {

@@ -431,7 +431,10 @@ def datos_personales(db: Session, user) -> Optional[dict]:
     }
     if sub is not None and sub.kind == "freelance":
         salida["supplier"].update({"email": sub.email, "phone": sub.phone, "vat_number": sub.vat_number,
-                                   "address": sub.address, "country": sub.country})
+                                   "address": sub.address, "country": sub.country,
+                                   # D-19: contacto de soporte y de cuenta de la ficha única (si es fabricante).
+                                   "support_email": sub.support_email, "support_phone": sub.support_phone,
+                                   "account_manager": sub.account_manager})
     return salida
 
 
@@ -451,5 +454,9 @@ def suprimir(db: Session, user) -> dict:
             sub.email = None
             sub.address = None
             sub.notes = None
+            # D-19: el freelance como fabricante (ficha única): su contacto de soporte y de cuenta.
+            sub.support_email = None
+            sub.support_phone = None
+            sub.account_manager = None
             tocado["freelance_supplier"] += 1
     return tocado

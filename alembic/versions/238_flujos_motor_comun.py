@@ -31,7 +31,7 @@ Deshacer real: recrea `cab_votes` y `sd_change_approvals` como estaban (columnas
 `votos_de_comite`. Un voto de proyecto «pending» (no lo hay: el CAB de proyecto no invita) o un
 comité desconocido paran la vuelta atrás sin borrar nada.
 
-Nada de `app.services` (migración autónoma). Compatible con SQLite y PostgreSQL. Idempotente.
+Nada de los servicios de la aplicación (migración autónoma). Compatible con SQLite y PostgreSQL. Idempotente.
 Destructiva (alembic/NAMING_CONVENTION.md; docs/DESPLIEGUE.md B.2).
 
 Revision ID: 238_flujos_motor_comun

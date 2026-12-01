@@ -307,8 +307,10 @@ def anadir_version(db, doc, *, clave: str, nombre: str, tamano: Optional[int] = 
 
 def crear(db, clave_modulo: str, *, org: str, titulo: str, creado_por: Optional[str] = None,
           enlaces: Iterable[tuple] = (), metadatos: Optional[dict] = None, fichero: Optional[dict] = None,
-          descripcion: Optional[str] = None, caduca_en: Optional[date] = None):
+          descripcion: Optional[str] = None, caduca_en: Optional[date] = None, id: Optional[str] = None):
     """Crea el documento del módulo (con su fichero, si lo hay, y sus enlaces). No confirma.
+
+    `id`: el id que tendrá (por defecto uno nuevo); lo usan las semillas y las pruebas.
 
     `enlaces`: tuplas `(entidad, id)` o `(entidad, id, rol)`; las vacías se ignoran.
     `fichero`: `{clave, nombre, tamano, mime, huella, almacen}` (ver `anadir_version`)."""
@@ -317,7 +319,7 @@ def crear(db, clave_modulo: str, *, org: str, titulo: str, creado_por: Optional[
         raise ValueError(f"módulo desconocido: {clave_modulo}")
     if not org:
         raise ValueError("un documento de módulo necesita empresa")
-    doc = Document(id=str(uuid.uuid4()), organization_id=org, title=(titulo or "—")[:500], description=descripcion,
+    doc = Document(id=id or str(uuid.uuid4()), organization_id=org, title=(titulo or "—")[:500], description=descripcion,
                    modulo=clave_modulo, tipo_id=tipo_de(db, org, clave_modulo), metadatos=dict(metadatos or {}),
                    created_by=creado_por, caduca_en=caduca_en, is_archived=False, requires_approval=False,
                    approval_status=ApprovalStatus.pending)

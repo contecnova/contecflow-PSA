@@ -15,7 +15,7 @@ GRC.
 
 | Pieza | Dónde | Qué hacía | Qué cambia |
 |---|---|---|---|
-| Proveedor | `subcontractors` (`app/models/enterprise.py`) | Nombre, empresa, contacto, NIF, moneda. Sin tipo: persona y empresa eran lo mismo. | Tipo (`kind`), modos de relación, ciclo de vida, responsable interno, datos de GRC y enlace opcional a `alm_vendors`. |
+| Proveedor | `subcontractors` (`app/models/enterprise.py`) | Nombre, empresa, contacto, NIF, moneda. Sin tipo: persona y empresa eran lo mismo. | Tipo (`kind`), modos de relación, ciclo de vida, responsable interno y datos de GRC. Desde el 01-12-2026 (D-19, §18), además **la ficha única de tercero** con roles: el enlace opcional a `alm_vendors` (que tuvo hasta entonces) se sustituyó por la fusión de los dos maestros. |
 | Persona externa | `subcontractor_workers` + su `User` rol `subcontractor` (migración 178, `app/services/externos/`) | Recurso planificable con acceso que caduca, responsable interno, coste por tarifa. | Sin cambios de fondo. El freelance **es** su única persona y se crea en el mismo alta. |
 | Tarifas | `subcontractor_rates` | Coste/venta por hora por perfil. | Siguen siendo los perfiles; las líneas de precio «por recurso» las referencian. |
 | Asignación a proyecto | `subcontractor_assignments` (`externos/asignaciones.py`) | Persona + tarifa + pedido → miembro del proyecto. Admitía asignación **sin persona** (la empresa). | La de persona queda igual. La de empresa sin persona deja de crearse: es un **paquete de trabajo** (outsourcing). La migración convierte las existentes. |
@@ -25,7 +25,7 @@ GRC.
 | Colas del service desk | `sd_agent_groups` (+ OLA) | Grupos de agentes internos. | Un servicio gestionado se enlaza a **su cola**: los tickets de esa cola son su consumo y su SLA. |
 | Coste de proyecto | `costes_de_proyecto.partidas_externas` | Gastos + partes de subcontrata. | Se suman las líneas aprobadas de los estados de cuenta que no son horas (precio cerrado, por unidad, cuota, créditos, bonus, gastos) con proyecto. Las horas ya están en las imputaciones: nunca dos veces. |
 | Catálogos editables | `settings_service/catalogos_de_clave.py` | Tipos de proyecto, sectores, categorías de gasto. | Dos catálogos más: **tipos de servicio** y **unidades de cobro** (Configuración). |
-| Retención / bloqueo legal | `app/db/bloqueo_legal.py` | 12 tipos. | `supplier_documents` (caducados) y `supplier_access_grants` (revocados). |
+| Retención / bloqueo legal | `app/db/bloqueo_legal.py` | 12 tipos. | `supplier_documents` (caducados; D-27: documentos del gestor del módulo `proveedores`, desde `caduca_en`) y `supplier_access_grants` (revocados). |
 | RGPD | `cab_service/gdpr.py`, `supresion_service.py` | Copia y supresión de la persona. | La copia incluye su ficha de proveedor (freelance) y sus accesos; la supresión borra teléfono, notas y dirección de su ficha. |
 | Informe de cumplimiento | `informe_de_cumplimiento.py` | 22 controles. | 4 controles de terceros (ver §7). |
 | Formación y evaluaciones | `training_service`, `performance_service` | Cualquiera, también externos. | Un externo solo entra si su proveedor lo activa (`training_enabled`). |
@@ -176,7 +176,9 @@ documentos vigentes y riesgo. Puntuación 0-100 ponderada con tono del umbral
   (`low`/`medium`/`high`/`critical`) y próxima revisión
   (`PROVEEDORES_REVISION_RIESGO_MESES`, la mitad para alto y crítico). La
   última se copia a la ficha (`risk_level`, `next_review_date`).
-- **Documentos** (`supplier_documents`): contrato de encargado de tratamiento
+- **Documentos** (01-12-2026, D-27, migración 257: documentos del gestor propiedad del módulo `proveedores`, mismos ids
+  que en `supplier_documents`; enlazados con su proveedor, caducidad en `caduca_en` y el resto en metadatos;
+  `grc.DocumentoDeProveedor`, [DOCUMENTOS.md](DOCUMENTOS.md) §28; rutas y respuestas sin cambios): contrato de encargado de tratamiento
   (RGPD art. 28), NDA, ISO 27001, SOC 2, ENS, seguros (RC, ciber) con
   cobertura, cuestionario de seguridad, certificados de Hacienda y Seguridad
   Social, otros. Caducidad con aviso `PROVEEDORES_AVISO_DOCUMENTO_DIAS` antes
@@ -193,11 +195,13 @@ documentos vigentes y riesgo. Puntuación 0-100 ponderada con tono del umbral
   Suspender bloquea trabajo nuevo y quita el acceso a sus personas sin darlas
   de baja.
 - **Retención y bloqueo legal**: `supplier_documents` (caducados, desde la
-  caducidad) y `supplier_access_grants` (revocados, desde la revocación).
+  caducidad; los documentos del módulo `proveedores` del gestor, bloqueo por id, proveedor o tipo) y
+  `supplier_access_grants` (revocados, desde la revocación).
 - **RGPD del freelance**: es persona física. La copia de sus datos incluye su
   ficha de proveedor y sus accesos; la supresión limpia su ficha (teléfono,
   dirección, notas) además de la supresión general.
-- **Auditoría**: toda escritura deja `audit_log` (tablas `supplier_*`).
+- **Auditoría**: toda escritura deja `audit_log` (tablas `supplier_*`; los documentos, con el recurso de siempre
+  `supplier_documents`).
 - **Segregación**: aprobación de estados de cuenta (§3.5).
 - **Informe de cumplimiento**: `third_party_dpa` (proveedores con acceso a
   datos sin DPA vigente), `third_party_documents` (documentos caducados de
@@ -511,3 +515,37 @@ Solo columnas nuevas (ver la cabecera de
 existe; los informes de servicio que ya había pasan a `periodic`. Downgrade:
 quita las columnas. Sin ajustes nuevos: la tolerancia y los avisos siguen en
 `PROVEEDORES_*`; el tamaño de los adjuntos es `MAX_FILE_SIZE_MB`.
+
+## 18. Ficha única de tercero (D-19, 01-12-2026, migración 255)
+
+Antes había **dos maestros** de terceros (este, `subcontractors`, y el de ALM, `alm_vendors`, enlazados por
+`subcontractors.alm_vendor_id`) y Certificaciones guardaba sus propios nombres de empresas colaboradoras y de
+proveedores críticos con un enlace opcional. Ahora un tercero es **una sola ficha** (`subcontractors`) con **roles**
+combinables (`proveedores.tipos.ROLES`, servicio `app/services/proveedores/terceros.py`):
+
+| Rol | Qué es | Dónde aparece |
+|---|---|---|
+| `subcontrata` | Trabaja para la empresa (personas, tarifas, contratos, paquetes, servicios) | Proveedores (rol de siempre: todas las fichas anteriores lo llevan) |
+| `fabricante` | Vende licencias, equipos o SaaS; datos `category`, `support_email`, `support_phone`, `support_url`, `account_manager`, `account_number` | Licencias y equipos (ALM): pestaña Proveedores, selectores de contratos, licencias, activos y facturas; catálogo de software (`sw_products.vendor_id`) |
+| `certificacion` | Entidad certificadora, consultora, laboratorio, autoridad… | Certificaciones → Externos (`cert_entidades` guarda solo tipo, acreditaciones, notas y activo) |
+| `proveedor` | Cualquier otro proveedor (p. ej., uno crítico de NIS2 sin más relación) | Certificaciones → Proveedores críticos |
+
+- **Misma forma**: `/enterprise/subcontractors` (con `?role=`), `/suppliers/{id}/profile` y `/alm/vendors` devuelven
+  la misma ficha (`serialize_subcontractor`; ALM añade `contracts_count`). Dar de alta en ALM o en Certificaciones
+  con el nombre de un tercero que ya existe le añade el rol en vez de repetir la ficha; «eliminar» en ALM quita el
+  rol (y desactiva la ficha si no le queda ninguno).
+- **Evaluaciones sobre el tercero** (bloque «Evaluaciones del tercero» del Resumen, `terceros.evaluaciones`): riesgo
+  y diligencia debida (`supplier_risk_assessments`, incluida la autoevaluación o auditoría de Auditorías F5),
+  certificación / NIS2 (`cert_proveedores`, `subcontractor_id` obligatorio) y desempeño como fabricante
+  (`vendor_scores.subcontractor_id`, antes `vendor_id` → `alm_vendors`).
+- **Clasificación**: el modal edita los roles y, si es fabricante, sus datos; desaparece el selector «Mismo proveedor
+  en ALM». Los modos de relación solo se piden a una empresa con el rol `subcontrata`.
+- **Migración `255_terceros_maestro_unico`** (destructiva, sin pérdida): cada `alm_vendors` pasa con su id (o se
+  fusiona en la subcontrata que lo enlazaba), las claves de ALM apuntan a `subcontractors`, las tablas de
+  Certificaciones enlazan siempre al tercero (por su enlace, por el nombre o con un tercero nuevo) y cada fila de
+  origen deja su copia completa en `audit_logs` (`MERGE` sobre `subcontractors`). Comprobación fila a fila y deshacer
+  real. Detalle: [propuestas/DUPLICADOS.md](propuestas/DUPLICADOS.md) D-19 y [DESPLIEGUE.md](DESPLIEGUE.md) B.2.
+- **GRC**: altas, cambios de rol y de ficha y cada puntuación de desempeño quedan en la auditoría común (antes el
+  alta de un proveedor de ALM no dejaba rastro); el contacto de soporte y de cuenta de un freelance entra en su copia
+  y su supresión RGPD; sin tipos nuevos de retención. BPM: el proceso de alta de personas externas
+  (`subcontractor_onboarding`) no cambia; el alta del tercero (con cualquier rol) queda auditada.

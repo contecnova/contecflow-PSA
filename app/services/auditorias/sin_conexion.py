@@ -36,16 +36,17 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.auditorias import (
-    ESTADOS_DE_COPIA, MOTIVOS_DE_COPIA, ORIGEN_MODULO, AudAmbito, AudAuditoria, AudConfiguracion,
+    ESTADOS_DE_COPIA, MOTIVOS_DE_COPIA, ORIGEN_MODULO, AudAmbito, AudAuditoria,
     AudCopiaSinConexion, AudEvidencia, AudRespuesta,
 )
 from app.services.auditorias import catalogo
 from app.services.auditorias.comun import auditar, nombre_de, org_de, org_o_nada, puede
-from app.services.auditorias.datos import DEFECTOS, config
+from app.services.auditorias.datos import DEFECTOS, config, config_para_guardar
 from app.services.auditorias.ejecucion import (
     PLANIFICACION, _preguntas, _ubicacion, ahora, cargar, definicion, fecha_hora, hoy, iso, opciones_de, resumen,
     respuestas_de, tipo_de, ubicacion_permitida, visible,
 )
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 #: Límites de la política de la copia local (días).
 DIAS_COPIA_MIN, DIAS_COPIA_MAX = 1, 90
@@ -161,9 +162,9 @@ def paquete(db: Session, usuario, auditoria_id: str, dispositivo: Optional[str] 
         "organization_id": a.organization_id, "user_id": usuario.id,
         "descargado_en": iso(ahora_), "caduca_en": iso(ahora_ + timedelta(days=pol["dias_copia_local"])),
         "sello": sello(a),
-        "auditoria": {**resumen(db, a), "idioma": a.idioma or "es", "bloqueada_por": a.bloqueada_por,
+        "auditoria": {**resumen(db, a), "idioma": a.idioma or IDIOMA_DE_RESPALDO, "bloqueada_por": a.bloqueada_por,
                       "iniciada_en": iso(a.iniciada_en)},
-        "version": {"id": v.id, "numero": v.numero, "huella": v.huella, "idiomas": v.idiomas or ["es"]} if v else None,
+        "version": {"id": v.id, "numero": v.numero, "huella": v.huella, "idiomas": v.idiomas or [IDIOMA_DE_RESPALDO]} if v else None,
         "plantilla": {"id": p.id, "clave": p.clave, "nombres": p.nombres} if p else None,
         "tipo_def": catalogo.a_dict(t) if t else None,
         "definicion": defi,
@@ -475,10 +476,7 @@ def ver_configuracion(db: Session, usuario) -> dict:
 
 def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
     org = org_de(usuario)
-    c = db.query(AudConfiguracion).filter(AudConfiguracion.organization_id == org).first()
-    if c is None:
-        c = AudConfiguracion(organization_id=org, **DEFECTOS)
-        db.add(c)
+    c = config_para_guardar(db, org)
     antes = politica(db, org)
     rangos = {"dias_copia_local": (DIAS_COPIA_MIN, DIAS_COPIA_MAX),
               "dias_descarga": (DIAS_DESCARGA_MIN, DIAS_DESCARGA_MAX), "fotos_max": (0, 100),

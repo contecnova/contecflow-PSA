@@ -45,6 +45,7 @@ def _valoracion(puntos) -> tuple[str, str]:
 
 
 def _tercero(db: Session, vendor_id: str) -> Subcontractor:
+    # TenantSession: la sesión acota por empresa.
     v = db.query(Subcontractor).filter(Subcontractor.id == vendor_id).first()
     if not v:
         raise ErrorDeDominio(404)
@@ -109,11 +110,13 @@ def add_vendor_score_record(db: Session, vendor_id: str, payload, current_user: 
 
 def vendor_scorecard_ranking_payload(db: Session) -> list:
     subq = (
+        # TenantSession: la sesión acota por empresa.
         db.query(VendorScore.subcontractor_id, func.max(VendorScore.evaluated_at).label("last_eval"))
         .group_by(VendorScore.subcontractor_id)
         .subquery()
     )
     latest = (
+        # TenantSession: la sesión acota por empresa.
         db.query(VendorScore, Subcontractor)
         .join(Subcontractor, VendorScore.subcontractor_id == Subcontractor.id)
         .join(subq, (VendorScore.subcontractor_id == subq.c.subcontractor_id)

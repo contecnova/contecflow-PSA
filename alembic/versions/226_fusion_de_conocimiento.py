@@ -134,7 +134,7 @@ def _fusionar_kb(bind) -> int:
     # ai_kb_articles.organization_id (solo existía si la base se creó desde los modelos). Entonces
     # la empresa sale del ticket de origen o del revisor; sin empresa deducible la fila no se copia
     # y _retirar_ai_kb no borra la tabla (avisa).
-    if "organization_id" in _columnas("ai_kb_articles"):
+    if "organization_id" in {c["name"] for c in sa.inspect(bind).get_columns("ai_kb_articles")}:
         empresa = "a.organization_id"
     else:
         empresa = ("COALESCE((SELECT t.organization_id FROM sd_tickets t WHERE t.id = a.source_ticket_id), "

@@ -224,7 +224,8 @@ def test_plan_aprobacion_build_pr_cambio_y_cab(client, db, admin_token, pm_token
     # BUILD: rama nueva contecflow/<ticket>-<id>, PR abierto y estado del CAB pendiente.
     assert run["status"] == "awaiting_cab", run
     assert git.publicados[0]["rama"].startswith("contecflow/inc-") and git.publicados[0]["cambios"] == [("app.py", "update")]
-    assert git.prs and git.prs[0]["base"] == "main" and "contecflow nunca fusiona" in git.prs[0]["cuerpo"]
+    # El cuerpo sale del catálogo con la marca de la empresa (`**{marca} nunca fusiona**`).
+    assert git.prs and git.prs[0]["base"] == "main" and "nunca fusiona**" in git.prs[0]["cuerpo"]
     assert "ana.garcia@example.com" not in git.prs[0]["cuerpo"]
     assert git.estados[0]["estado"] == "pending"
     # Cambio vinculado: lo pide quien lanzó, enlazado al ticket, en el CAB.

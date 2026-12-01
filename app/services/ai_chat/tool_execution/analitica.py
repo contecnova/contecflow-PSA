@@ -27,6 +27,7 @@ import logging
 from typing import Any, Optional
 
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger("contecflow.nexus.analitica")
 
@@ -41,8 +42,8 @@ _GRANOS = {"day", "week", "month", "quarter", "year"}
 def _idioma(db, user) -> str:
     from app.services.formato_regional import idioma_de_salida
     idioma = (idioma_de_salida(db, user_id=getattr(user, "id", None),
-                               org_id=getattr(user, "organization_id", None)) or "es")[:2].lower()
-    return idioma if idioma in ("es", "en", "zh") else "es"
+                               org_id=getattr(user, "organization_id", None)) or IDIOMA_DE_RESPALDO)[:2].lower()
+    return idioma if idioma in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
 
 
 def _fallo(exc: Exception) -> dict:

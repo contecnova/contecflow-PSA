@@ -1131,6 +1131,10 @@ datos». Clave de caché `v5`.
   conector que dejó de sincronizarse), desde su última escritura; se bloquea por `id` o `key`. Lo configura la política
   general de retención (`grc.retencion_tipo_bi_instantaneas_de_datos`, es/en/zh) y respeta el bloqueo legal. Una versión
   cuyos datos se purgaron sale `purgada: true` en `list_versions`.
+- **Bloqueo legal de comentarios** (01-12-2026): tipo `dashboard_comments` en `app/db/bloqueo_legal.py` (desde que se
+  escribieron; se bloquea por `id`, `author_id` o `dashboard_key`; texto `grc.retencion_tipo_dashboard_comments`, es/en/zh).
+  El borrado RGPD mira el bloqueo ANTES de quitar el autor (un bloqueo por `author_id` cuenta). Antes el tipo no estaba
+  registrado y el borrado fallaba con `KeyError`.
 - **Auditoría**: retirar/activar ejemplos (antes/después), lecturas de teselas con canal `panel`; la exportación de
   paneles sigue con `exportar.bi_panel`.
 - **Privilegios**: sin capacidades nuevas. Ejemplos con `analitica.catalogo`; importes de finanzas con

@@ -159,7 +159,8 @@ describe('ReportBuilderPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: T.ejecutar }))
     await waitFor(() => expect(post).toHaveBeenCalledWith('/analitica/informes/finance_revenue_by_client/ejecutar'))
     expect(await screen.findByText('Acme')).toBeInTheDocument()
-    expect(screen.getByText(T.metrica_y_version.replace('{metrica}', 'revenue_by_client').replace('{version}', 'abc123'))).toBeInTheDocument()
+    // 01-12-2026 (nunca ids a la vista): el bloque nombra la métrica por su etiqueta, no por su clave.
+    expect(screen.getByText(T.metrica_y_version.replace('{metrica}', 'Ingresos por cliente').replace('{version}', 'abc123'))).toBeInTheDocument()
     expect(screen.getByText(T.bloque_error)).toBeInTheDocument()
     const errSrv = (es as unknown as Dic).err_srv.analitica_metrica_retirada.replace('{clave}', 'margen_por_proyecto')
     expect(screen.getByText(errSrv)).toBeInTheDocument()

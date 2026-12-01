@@ -535,7 +535,10 @@ def _quien(db: Session, org_id: str, slack_user: str):
                                                 func.lower(ClientUser.email) == correo).limit(2).all()
         if len(contactos) == 1:
             return None, contactos[0], contactos[0].full_name
-    return None, None, f"Cliente externo ({nombre})" if nombre else "Cliente externo"
+    # 12d (01-12-2026): en el idioma de la empresa (antes, castellano fijo).
+    if nombre:
+        return None, None, _t(db, "canal.cliente_externo_de", org_id=org_id, nombre=nombre)
+    return None, None, _t(db, "canal.cliente_externo", org_id=org_id)
 
 
 def _ficheros(db: Session, org_id: str, evento: dict) -> tuple[list, list[str]]:
@@ -682,21 +685,22 @@ def procesar_evento(db: Session, payload: dict) -> dict:
     usuario, contacto, nombre = _quien(db, org, evento["user"])
     adjuntos, notas = _ficheros(db, org, evento)
     from app.services.service_desk.ticket_creation_service import build_channel_ticket
+    sin_texto = _t(db, "slack.adjunto", org_id=org)   # 12d: «[adjunto]» en el idioma de la empresa
     t = build_channel_ticket(db, org_id=org, titulo=(texto.splitlines() or ["Slack"])[0][:200] or "Slack",
-                             descripcion=texto or "[adjunto]", source="slack", requester_user=usuario,
+                             descripcion=texto or sin_texto, source="slack", requester_user=usuario,
                              requester_client=contacto, requester_name=nombre,
                              requester_email=(usuario or contacto).email if (usuario or contacto) else None)
     db.flush()
     conv = vincular_hilo(db, t, canal, ts, nombre)
     # El mensaje raiz es la descripcion: se apunta para no repetirlo, sin comentario.
-    m = conversaciones.anotar(db, conv, "in", "customer", texto or "[adjunto]", external_message_id=ts)
+    m = conversaciones.anotar(db, conv, "in", "customer", texto or sin_texto, external_message_id=ts)
     from app.services.service_desk import adjuntos_de_canal
     for f in adjuntos:
         res = adjuntos_de_canal.guardar(db, t, nombre=f.nombre, tipo=f.tipo, contenido=f.contenido, origen="slack")
         if res.document_id and m is not None and not m.attachment_document_id:
             m.attachment_document_id = res.document_id
         elif not res.document_id:
-            notas.append(f"[adjunto rechazado ({res.motivo}): {res.nombre}]")
+            notas.append(conversaciones._nota_de_adjunto(db, org)(res.nombre, res.motivo))
     if notas:
         t.description = (t.description or "") + "\n" + "\n".join(notas)
     db.commit()

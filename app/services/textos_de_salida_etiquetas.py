@@ -129,7 +129,8 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
         ("hours_deviation", "Desviación de horas", "Hours deviation", "工时偏差"),
         ("no_imputation", "Sin horas imputadas", "No time logged", "未记录工时"),
         ("automation", "Automatización", "Automation", "自动化"),
-        ("budget_forecast_overrun", "Previsión por encima del presupuesto", "Forecast over budget", "预测超出预算"))),
+        ("budget_forecast_overrun", "Previsión por encima del presupuesto", "Forecast over budget", "预测超出预算"),
+        ("project_risk", "Riesgo de proyecto", "Project risk", "项目风险"))),
     **_grupo("etiqueta.sla_incumplimiento", (
         ("response", "Respuesta", "Response", "响应"), ("resolution", "Resolución", "Resolution", "解决"))),
     **_grupo("etiqueta.epica_estado", (
@@ -158,6 +159,7 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
     **_grupo("etiqueta.metrica", (
         ("sin_asignar", "Sin asignar", "Unassigned", "未分配"),
         ("desconocido", "Desconocido", "Unknown", "未知"),
+        ("contrato_desconocido", "Contrato desconocido", "Unknown contract", "未知合同"),
         ("sin_estado", "Sin estado", "No status", "无状态"),
         ("sin_prioridad", "Sin prioridad", "No priority", "无优先级"),
         ("sin_tipo", "Sin tipo", "No type", "无类型"),
@@ -168,6 +170,8 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
         ("sin_entorno", "Sin entorno", "No environment", "无环境"),
         ("sin_departamento", "Sin departamento", "No department", "无部门"),
         ("a_tiempo", "A tiempo", "On time", "按时"),
+        ("facturable", "Facturable", "Billable", "可计费"),
+        ("interno", "Interno", "Internal", "内部"),
         ("con_retraso", "Con retraso", "Late", "延迟"),
         ("exitosa", "Correcta", "Succeeded", "成功"),
         ("fallida", "Fallida", "Failed", "失败"),

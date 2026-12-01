@@ -268,6 +268,7 @@ export default function RiskScoresPage() {
   const [selected, setSelected] = useState<string | number | null>(null)
   const [filterLevel, setFilterLevel] = useState<RiskLevel | 'all'>('all')
   const diaMes = formateadorDeFecha({ day: '2-digit', month: '2-digit' })
+  const nivelMl = (l: RiskLevel) => t(`risk_scores_page.ml_nivel_${l}`)
 
   const { data: response, isLoading, isFetching } = useQuery<RiskScoresResponse>({
     queryKey: ['risk-scores'],

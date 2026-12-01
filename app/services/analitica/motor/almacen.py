@@ -285,27 +285,6 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
     return informe
 
 
-def cargar_todas(db) -> dict:
-    """Trabajo programado: carga el almacén de cada empresa con el almacén activo."""
-    from app.db.contexto_de_tenant import con_empresa
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.mfa import Organization
-    with sin_filtro_de_tenant(db):
-        orgs = [o for (o,) in db.query(Organization.id).all()]
-    hechas = {}
-    for org in orgs:
-        try:
-            with con_empresa(db, org):
-                if not bool(ajuste(db, "ANALITICA_ALMACEN_ACTIVO", org)):
-                    continue
-                hechas[org] = cargar_empresa(db, org).get("status")
-        except Exception:  # noqa: BLE001
-            db.rollback()
-            logger.warning("almacén: no se pudo cargar %s", org, exc_info=True)
-            hechas[org] = "error"
-    return {"empresas": len(hechas), "estados": hechas}
-
-
 def estado_empresa(db, org_id: str) -> dict:
     """Panel de frescura de la empresa: estado por entidad y del fichero."""
     from app.models.analitica import AnaliticaEntidad

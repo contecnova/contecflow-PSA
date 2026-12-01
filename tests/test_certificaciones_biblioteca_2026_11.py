@@ -57,7 +57,10 @@ def test_marco_propio_crear_editar_desactivar_reactivar_y_borrar(db, contenido):
     m2 = catalogo.editar_marco(db, admin, m["id"], {"nombre": "Norma interna v2", "version": "2"})
     assert m2["nombre"] == "Norma interna v2" and m2["version_anterior"] == "1" and m2["editado"] is False
     antes_despues = _auditorias(db, "UPDATE", "marco")[-1]
-    assert antes_despues.old_values["nombre"] == "Norma interna" and antes_despues.new_values["nombre"] == "Norma interna v2"
+    # El registro guarda los valores como JSON (texto), como toda entrada de `audit_logs`.
+    import json
+    antes, despues = json.loads(antes_despues.old_values), json.loads(antes_despues.new_values)
+    assert antes["nombre"] == "Norma interna" and despues["nombre"] == "Norma interna v2"
     # Desactivar y reactivar quedan como tales en la auditoría.
     assert catalogo.editar_marco(db, admin, m["id"], {"activo": False})["activo"] is False
     assert _auditorias(db, "DEACTIVATE", "marco")

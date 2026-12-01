@@ -61,7 +61,7 @@ const CLAVES_CON_VARIABLES = [
   'resource_scheduler.person_tooltip',
   'resource_scheduler.cell_tooltip',
   'cmdbtopologygraph.resumen_grafo',
-  'biquerybuilder.mostrando_200_de_n',
+  // 01-12-2026: 'biquerybuilder.mostrando_200_de_n' se fue con BiQueryBuilderPanel (el motor analitico lo sustituye).
   'voicecommand.audio_grabado_kb',
   'rcawizardmodal.paso_x_de_y',
   'smartschedulemodal.n_de_total_seleccionadas',

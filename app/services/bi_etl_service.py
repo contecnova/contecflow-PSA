@@ -100,8 +100,9 @@ def _secretos(tipo: str) -> set[str]:
 
 def _fila_de_config(db: Session, org: Optional[str], *, crear: bool = False):
     from app.services.integration_credentials_service import fila_de_ajuste
+    from app.services.textos_de_salida import texto
     return fila_de_ajuste(db, CLAVE_CONFIG, org, crear=crear,
-                          descripcion="Conectores ETL de BI — configuración (secretos en el almacén común)")
+                          descripcion=texto("ajuste.bi_etl.descripcion"))
 
 
 def _secretos_puestos(db: Session, org: Optional[str]) -> set[str]:

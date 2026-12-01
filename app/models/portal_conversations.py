@@ -205,7 +205,7 @@ class PortalConversationMessage(Base):
         "Document", secondary="documentos_enlaces", viewonly=True, order_by="Document.created_at",
         primaryjoin="and_(PortalConversationMessage.id == foreign(DocumentoEnlace.entidad_id), "
                     "DocumentoEnlace.entidad == 'portal_message')",
-        secondaryjoin="and_(Document.id == DocumentoEnlace.documento_id, Document.modulo == 'chat_portal')")
+        secondaryjoin="and_(Document.id == foreign(DocumentoEnlace.documento_id), Document.modulo == 'chat_portal')")
     reactions = relationship("PortalConversationReaction", back_populates="message",
                              cascade="all, delete-orphan", order_by="PortalConversationReaction.created_at")
 

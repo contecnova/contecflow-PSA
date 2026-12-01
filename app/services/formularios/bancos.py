@@ -19,6 +19,7 @@ from app.core.codigos_de_error import error
 from app.models.formularios import FrmBanco, FrmPregunta
 from app.services.auditorias.comun import auditar, org_de, propio
 from app.services.formularios import biblioteca, esquema
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 
 def _claves_sembradas() -> set:
@@ -47,7 +48,7 @@ def validar(preguntas: list[dict]) -> list[dict]:
     distintas del castellano (el banco se traduce como un formulario más)."""
     sin_logica = [{**p, "visible_si": None, "obligatoria_si": None} for p in preguntas]
     problemas = esquema.validar({"secciones": [{"clave": "banco", "titulos": {"es": "-"}, "preguntas": sin_logica}]},
-                                ["es"])
+                                [IDIOMA_DE_RESPALDO])
     return [p for p in problemas if p["codigo"] not in ("sin_puntuables",)]
 
 

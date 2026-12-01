@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Iterable, Optional
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,79}$")
 
@@ -99,7 +100,7 @@ def texto_unico(textos: Any, idioma: Optional[str] = None) -> str:
 
 def _textos(texto: Any, idioma: str) -> dict:
     t = "" if texto is None else str(texto)
-    return {idioma or "es": t} if t else {}
+    return {idioma or IDIOMA_DE_RESPALDO: t} if t else {}
 
 
 def preguntas_de(definicion: dict) -> list:
@@ -364,7 +365,7 @@ def _opciones_libres(opciones: Any, idioma: str) -> tuple[list, dict]:
         else:
             clave = clave_segura(valor, usadas, "o_")
             mapa[clave] = valor
-        salida.append({"clave": clave, "textos": _textos(etiqueta, idioma) or {idioma or "es": str(valor)}})
+        salida.append({"clave": clave, "textos": _textos(etiqueta, idioma) or {idioma or IDIOMA_DE_RESPALDO: str(valor)}})
     return salida, mapa
 
 

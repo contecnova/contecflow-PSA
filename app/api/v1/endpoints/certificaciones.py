@@ -16,9 +16,10 @@ consulta queda registrada). Ver docs/seguridad/rutas_anonimas.md.
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -30,7 +31,35 @@ from app.services.certificaciones import (
     auditorias, catalogo, certificados, comun, evidencias, externos, generacion, nis2, panel, programas,
     proveedores, rgpd,
 )
-from app.services.certificaciones.traduccion import RutaTraducida, idioma_de_peticion
+from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
+
+
+def idioma_de_peticion(request: Request) -> str:
+    return idioma_de_cabeceras(request.headers)
+
+
+class RutaTraducida(APIRoute):
+    """Ruta que traduce el contenido de la biblioteca en las respuestas JSON (services/certificaciones/traduccion.py).
+
+    01-12-2026: vive aquí, en la capa API (antes en el servicio, que no debe importar FastAPI).
+    """
+
+    def get_route_handler(self) -> Callable:
+        original = super().get_route_handler()
+
+        async def manejador(request: Request) -> Response:
+            respuesta = await original(request)
+            if "application/json" not in (respuesta.headers.get("content-type") or ""):
+                return respuesta
+            cuerpo = traducir_cuerpo_json(getattr(respuesta, "body", b""), idioma_de_peticion(request))
+            if cuerpo is None:
+                return respuesta
+            cabeceras = {k: v for k, v in respuesta.headers.items() if k.lower() != "content-length"}
+            return Response(content=cuerpo, status_code=respuesta.status_code, headers=cabeceras,
+                            media_type="application/json", background=respuesta.background)
+
+        return manejador
+
 
 # 24-11-2026 (barrido de traducciones): las respuestas salen con el contenido de la
 # biblioteca en el idioma de la interfaz (`X-Idioma`); ver services/certificaciones/traduccion.py.

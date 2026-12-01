@@ -681,39 +681,62 @@ def _enlace_del_origen(run: TicketPrRun) -> str:
     return f"{base}/tasks?project_id={run.project_id}&search={run.source_ref or ''}"
 
 
-def cuerpo_del_pr(run: TicketPrRun, cambio_numero: Optional[str] = None) -> str:
+def _texto_de_la_empresa(db: Optional[Session], run: TicketPrRun):
+    """`t(clave, **datos)` en el idioma de la empresa del run (lo leen su equipo en Git y el CAB).
+
+    01-12-2026 (cierre del 12d): el PR, el commit, el estado del PR y el cambio ITSM se escribían en
+    castellano fijo y con «contecflow» a mano; ahora en el idioma de la empresa y con su marca."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import nombre_de_marca, texto
+    idioma = idioma_de_salida(db, org_id=run.organization_id) if db is not None else None
+    marca = nombre_de_marca(db, run.organization_id)
+
+    def t(clave: str, **datos) -> str:
+        return texto(clave, idioma, marca=marca, **datos)
+    t.idioma = idioma
+    return t
+
+
+def cuerpo_del_pr(run: TicketPrRun, cambio_numero: Optional[str] = None, db: Optional[Session] = None) -> str:
     """Descripción del PR. Sin nombres de personas ni datos personales (sale de la plataforma)."""
+    from app.services.textos_de_salida import rotulo
+    from sqlalchemy.orm import object_session
+    t = _texto_de_la_empresa(db or object_session(run), run)
     resumen = _de_json(run.diff_summary, {}) or {}
-    filas = "\n".join(f"| `{f['path']}` | {f['action']} | +{f['added']} | -{f['removed']} |"
-                      for f in (resumen.get("files") or [])[:100])
-    tests = ("no se han ejecutado" if not run.tests_ran else ("pasan" if run.tests_passed else "FALLAN"))
-    cambio = (f"Cambio ITSM **{cambio_numero}** en revisión del CAB." if cambio_numero
-              else "El cambio ITSM se vincula a continuación.")
+    filas = "\n".join(f"| `{f['path']}` | {rotulo('ticket_pr.accion', f['action'], t.idioma)} | +{f['added']} | "
+                      f"-{f['removed']} |" for f in (resumen.get("files") or [])[:100])
+    tests = t("ticket_pr.pr.tests_no" if not run.tests_ran
+              else ("ticket_pr.pr.tests_pasan" if run.tests_passed else "ticket_pr.pr.tests_fallan"))
+    cambio = (t("ticket_pr.pr.cambio_en_cab", numero=cambio_numero) if cambio_numero
+              else t("ticket_pr.pr.cambio_se_vincula"))
+    fecha = run.plan_decided_at.isoformat() if run.plan_decided_at else "-"
     return (
-        "Propuesta generada por el agente de código de contecflow («Del ticket al PR»).\n\n"
-        f"- Origen: [{run.source_ref}]({_enlace_del_origen(run)})\n"
-        f"- Ejecución: `{run.id}` · motor `{run.engine}` (`{run.engine_image}`) · modelo `{run.model}`\n"
-        f"- Plan aprobado por una persona el {run.plan_decided_at.isoformat() if run.plan_decided_at else '-'}\n"
-        f"- {cambio} El merge queda bloqueado por el estado `{git_clientes.CONTEXTO_DE_ESTADO}` hasta que el "
-        "CAB lo apruebe. **contecflow nunca fusiona**: lo hace una persona.\n"
-        f"- Tests del repositorio: {tests}\n\n"
-        "## Resumen del razonamiento\n\n"
+        f"{t('ticket_pr.pr.intro')}\n\n"
+        f"- {t('ticket_pr.pr.origen')}: [{run.source_ref}]({_enlace_del_origen(run)})\n"
+        f"- {t('ticket_pr.pr.ejecucion', rama=run.branch_name or '-', motor=run.engine, imagen=run.engine_image, modelo=run.model)}\n"
+        f"- {t('ticket_pr.pr.plan_aprobado_el', fecha=fecha)}\n"
+        f"- {cambio} {t('ticket_pr.pr.bloqueo', contexto=git_clientes.CONTEXTO_DE_ESTADO)}\n"
+        f"- {t('ticket_pr.pr.tests', estado=tests)}\n\n"
+        f"## {t('ticket_pr.pr.razonamiento')}\n\n"
         f"{(run.reasoning_summary or '-')[:8000]}\n\n"
-        "## Plan aprobado\n\n"
+        f"## {t('ticket_pr.pr.plan')}\n\n"
         f"{(run.plan_text or '-')[:8000]}\n\n"
-        "## Ficheros\n\n| Fichero | Acción | Añadidas | Quitadas |\n|---|---|---|---|\n"
+        f"## {t('ticket_pr.pr.ficheros')}\n\n| {t('ticket_pr.pr.col_fichero')} | {t('ticket_pr.pr.col_accion')} | "
+        f"{t('ticket_pr.pr.col_anadidas')} | {t('ticket_pr.pr.col_quitadas')} |\n|---|---|---|---|\n"
         f"{filas}\n"
     )
 
 
 def _abrir_pr(db: Session, run: TicketPrRun, cliente: git_clientes.ClienteGit, cambios: list) -> None:
     run.branch_name = _rama(run)
-    titulo = f"[contecflow] {run.source_ref}: " + (_titulo_oculto(db, run) or "arreglo propuesto")
-    mensaje = f"{titulo}\n\nEjecución {run.id} de «Del ticket al PR». Plan aprobado por una persona."
+    t = _texto_de_la_empresa(db, run)
+    titulo = t("ticket_pr.pr.titulo", ref=run.source_ref,
+               titulo=_titulo_oculto(db, run) or t("ticket_pr.pr.arreglo_propuesto"))
+    mensaje = t("ticket_pr.pr.commit", titulo=titulo, ref=run.source_ref)
     run.head_sha = cliente.publicar(run.repo_full_name, run.base_sha, run.branch_name, cambios, mensaje)
     run.pr_number, run.pr_url = cliente.abrir_pr(run.repo_full_name, run.branch_name, run.base_branch, titulo,
-                                                 cuerpo_del_pr(run))
-    cliente.poner_estado(run.repo_full_name, run.head_sha, "pending", "Pendiente de aprobación del CAB",
+                                                 cuerpo_del_pr(run, db=db))
+    cliente.poner_estado(run.repo_full_name, run.head_sha, "pending", t("ticket_pr.estado_pr.pendiente"),
                          _enlace_del_origen(run))
     run.pr_status_state = "pending"
     _fijar_estado(run, "awaiting_cab")
@@ -749,17 +772,17 @@ def vincular_cambio(db: Session, run: TicketPrRun, usuario=None) -> Optional[str
         return None
     cfg = _config.leer(db, run.organization_id)
     resumen = _de_json(run.diff_summary, {}) or {}
+    t = _texto_de_la_empresa(db, run)   # 12d: el cambio lo lee el CAB de la empresa, en su idioma
     datos = {
-        "title": f"[Agente] {run.source_ref}: {_titulo_oculto(db, run) or 'arreglo propuesto'}"[:250],
-        "description": (f"PR {run.pr_url} propuesto por el agente de código («Del ticket al PR», ejecución {run.id}).\n"
-                        f"Ficheros: {len(resumen.get('files') or [])}, +{resumen.get('added', 0)} "
-                        f"-{resumen.get('removed', 0)}.\n\n{(run.reasoning_summary or '')[:4000]}"),
-        "implementation_plan": f"Revisar y fusionar el PR {run.pr_url} (lo fusiona una persona tras la aprobación "
-                               "del CAB; contecflow no fusiona).",
-        "rollback_plan": f"Revertir el commit del PR {run.pr_url} (git revert) o cerrar el PR sin fusionar.",
-        "test_plan": ("Tests del repositorio ejecutados en el contenedor: "
-                      + ("pasan." if run.tests_passed else "fallan.")) if run.tests_ran
-                     else "Revisión del PR y tests del pipeline del repositorio.",
+        "title": t("ticket_pr.cambio.titulo", ref=run.source_ref,
+                   titulo=_titulo_oculto(db, run) or t("ticket_pr.pr.arreglo_propuesto"))[:250],
+        "description": t("ticket_pr.cambio.descripcion", pr=run.pr_url, ref=run.source_ref,
+                         ficheros=len(resumen.get("files") or []), mas=resumen.get("added", 0),
+                         menos=resumen.get("removed", 0), razonamiento=(run.reasoning_summary or "")[:4000]),
+        "implementation_plan": t("ticket_pr.cambio.implementacion", pr=run.pr_url),
+        "rollback_plan": t("ticket_pr.cambio.vuelta_atras", pr=run.pr_url),
+        "test_plan": t(("ticket_pr.cambio.pruebas_pasan" if run.tests_passed else "ticket_pr.cambio.pruebas_fallan")
+                       if run.tests_ran else "ticket_pr.cambio.pruebas_sin"),
         "risk": "medium", "priority": "p3_medium",
         "related_ticket_id": run.ticket_id,
     }
@@ -800,7 +823,7 @@ def vincular_cambio(db: Session, run: TicketPrRun, usuario=None) -> Optional[str
         return None
     try:
         cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
-        cliente.actualizar_pr(run.repo_full_name, run.pr_number, cuerpo=cuerpo_del_pr(run, cambio.number))
+        cliente.actualizar_pr(run.repo_full_name, run.pr_number, cuerpo=cuerpo_del_pr(run, cambio.number, db=db))
     except Exception:   # noqa: BLE001 — la descripción es informativa; el bloqueo lo pone el estado
         logger.info("ticket_pr: no se pudo actualizar la descripción del PR de %s", run.id, exc_info=True)
     return run.change_id
@@ -830,9 +853,13 @@ def sincronizar(db: Session, run: TicketPrRun, cliente: Optional[git_clientes.Cl
     cliente = cliente or git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
     antes = run.status
     if deseado != run.pr_status_state and run.head_sha:
-        texto = {"success": f"Cambio {cambio.number} aprobado por el CAB" if cambio else "Aprobado",
-                 "failure": f"Cambio {cambio.number} rechazado o cancelado" if cambio else "Rechazado",
-                 "pending": "Pendiente de aprobación del CAB"}[deseado]
+        t = _texto_de_la_empresa(db, run)
+        numero = getattr(cambio, "number", None)
+        texto = {"success": t("ticket_pr.estado_pr.aprobado", numero=numero) if cambio
+                 else t("ticket_pr.estado_pr.aprobado_sin_cambio"),
+                 "failure": t("ticket_pr.estado_pr.rechazado", numero=numero) if cambio
+                 else t("ticket_pr.estado_pr.rechazado_sin_cambio"),
+                 "pending": t("ticket_pr.estado_pr.pendiente")}[deseado]
         cliente.poner_estado(run.repo_full_name, run.head_sha, deseado, texto, _enlace_del_origen(run))
         if deseado == "success":
             cliente.actualizar_pr(run.repo_full_name, run.pr_number, listo=True)
@@ -900,7 +927,8 @@ def cancelar(db: Session, usuario, run_id: str, ip: Optional[str] = None, ua: Op
     if run.pr_number and run.head_sha:
         try:
             cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
-            cliente.poner_estado(run.repo_full_name, run.head_sha, "failure", "Cancelado en contecflow",
+            cliente.poner_estado(run.repo_full_name, run.head_sha, "failure",
+                                 _texto_de_la_empresa(db, run)("ticket_pr.estado_pr.cancelado"),
                                  _enlace_del_origen(run))
             run.pr_status_state = "failure"
         except Exception:   # noqa: BLE001

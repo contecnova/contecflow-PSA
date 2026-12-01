@@ -311,11 +311,11 @@ def comprobar_techo_del_padre(db: Session, b: Budget) -> Optional[str]:
     estado = estado_del_techo(db, padre) if padre else None
     if not estado or not estado["excedido"]:
         return None
-    texto = texto("presupuesto.supera_techo", padre=padre.name, consumido=estado["consumido_por_hijos"], techo=estado["techo"])
+    aviso = texto("presupuesto.supera_techo", padre=padre.name, consumido=estado["consumido_por_hijos"], techo=estado["techo"])
     if _aj(db, "BUDGET_CEILING_POLICY", b.organization_id).strip().lower() == "bloquear":
-        raise error(409, "presupuesto_supera_techo", detail=texto, padre=padre.name,
+        raise error(409, "presupuesto_supera_techo", detail=aviso, padre=padre.name,
                     consumido=estado["consumido_por_hijos"], techo=estado["techo"])
-    return texto
+    return aviso
 
 
 # ── Justificación ─────────────────────────────────────────────────────────────

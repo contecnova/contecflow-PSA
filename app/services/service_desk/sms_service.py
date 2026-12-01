@@ -132,8 +132,8 @@ def organizacion_del_numero_de_twilio(db, numero: Optional[str]) -> Optional[str
 
 
 def twilio_auth_token_de_la_organizacion(db, org_id: Optional[str]) -> Optional[str]:
-    """El token propio de `org_id` (credencial cifrada `twilio.auth_token` o
-    ajuste `TWILIO_AUTH_TOKEN` de esa organizacion) y, si no tiene, el global."""
+    """El token propio de `org_id` (credencial cifrada `twilio.auth_token` de esa
+    organizacion; desde la migración 258 ya no un ajuste) y, si no tiene, el global."""
     _, global_token, _ = _get_twilio_config()
     if db is None or not org_id:
         return global_token

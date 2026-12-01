@@ -807,7 +807,8 @@ URL), D4 (docling opcional), D6 (nada por encima del tope a un servicio externo)
 - **Qué ve el cliente** (`portal.FUENTES_DEL_PORTAL`): KB **publicada y pública** de su empresa, páginas de wiki con
   visibilidad `portal`, **publicadas**, activas, de un espacio activo de SUS proyectos o de un espacio de empresa de
   SU empresa (el mismo `_portal_visible_wiki_filter` que la pantalla del portal) y la fuente nueva
-  **`portal_documento`** (filas de `client_documents` visibles al cliente de SUS proyectos). Nunca documentos del
+  **`portal_documento`** (documentos del módulo `portal_cliente` visibles al cliente de SUS proyectos; antes filas de
+  `client_documents`, §28). Nunca documentos del
   gestor, lecciones ni cuadernos (sus predicados sin persona dan `false()`).
 - **Permisos ANTES de la similitud**: el cliente va en `alcance["cliente_portal"]` y cada adaptador lo convierte en
   su predicado SQL, dentro de la consulta que ordena (§17). Sin el alcance, la wiki y `portal_documento` no dan nada.
@@ -1036,3 +1037,110 @@ las etiquetas de la wiki y del cuaderno. En pantalla, la pieza `Etiqueta` del ki
 - Migración `244_etiquetas_comunes`: cada fila de `document_tags` pasa a un enlace con el **mismo id**; comprobación
   fila a fila y deshacer real (docs/DESPLIEGUE.md B.2).
 
+## 28. Documentos propiedad de un módulo: los adjuntos de los módulos en el gestor (01-12-2026, D-27)
+
+Antes había siete tablas de adjuntos (y dos de documentos) con sus metadatos de fichero, cada una con su
+antivirus, su retención y su supresión ([propuestas/DUPLICADOS.md](propuestas/DUPLICADOS.md) D-27). Desde la
+migración `257_adjuntos_en_el_gestor` todos son documentos del gestor (`documents` + `document_versions` +
+`documentos_enlaces`), con el **mismo id** que tenían.
+
+### 28.1 Lo que añade el gestor
+
+| Columna | Para qué |
+|---|---|
+| `documents.modulo` | Módulo dueño (`gastos`, `cuaderno`, `chat`, `chat_portal`, `chat_en_vivo`, `portal_cliente`, `proveedores`). Vacío: documento del gestor. |
+| `documents.caduca_en` | Fin de vigencia (certificados y pólizas de proveedor; su retención cuenta desde aquí). |
+| `document_versions.almacen` | Dónde están los bytes de la versión: `documentos` (`s3_service.file_storage`, el de siempre) o `chat` (`collaboration._storage`). La migración no copió ni un byte. |
+| `documentos_tipos.modulo` | Tipo documental **de sistema** de un módulo (clave `sistema_…`, reservada: el gestor no deja crear tipos con ese prefijo, no los lista ni los edita). |
+| `documentos_enlaces.rol` | Papel del documento en la ficha (en ALM, la clase del adjunto). |
+
+`documents.title` pasa a 500 caracteres; `documents.created_by` y `document_versions.created_by` admiten vacío (lo
+subió un cliente del portal, o la persona se borró: la clave ya era `SET NULL`); `document_versions.file_key` pasa a
+800, `file_name` a 500, `file_mime_type` a 160 y `change_note` a texto (los anchos de los adjuntos del chat).
+
+### 28.2 Un documento de módulo no existe para el gestor
+
+- `permisos.legibles` exige `modulo` vacío y `permisos.nivel_en_documento` da `NINGUNO` (motivo `de_modulo`): no
+  sale en las listas, las carpetas, la búsqueda ni el índice de conocimiento del gestor.
+- `enlaces.de_la_ficha` solo devuelve documentos del gestor (los del portal del cliente están enlazados al proyecto
+  y no aparecen en «Documentos del proyecto» ni en las plantillas de proyecto).
+- Fuera también de la papelera y su purga, de la disposición al fin de la retención, de la revisión periódica, de
+  los controles de cumplimiento del gestor (que cuentan aparte `module_documents` por módulo), de la analítica, de
+  la firma electrónica, de las imágenes de formularios y de `GET /documents/{id}` (404). La copia RGPD del gestor
+  los lleva aparte, con su módulo (`module_documents_created`).
+- El fichero local de un documento de módulo (`/documents/file/{clave}`) solo sale con el token que firmó su
+  módulo tras comprobar SU permiso, y la descarga queda en la auditoría común.
+
+### 28.3 Cada módulo, con sus nombres de siempre
+
+El servicio común es `app/services/documentos/adjuntos.py` (`crear`, `consulta`, `uno`, `enlazado`, `cabeza`,
+`anadir_version`, `poner_enlace`, `poner_meta`, `borrar`, `leer`, `entregar`, `purgar_huerfanos`). Cada módulo
+trabaja con una **vista** (`Vista` + `Campo`) que expone los nombres de siempre sobre el documento: columna
+(`doc`), versión vigente (`version`), ficha enlazada (`enlace`) o metadato (`meta`). Las respuestas de la API no
+cambian de forma y las pantallas son las de siempre (las piezas del kit de cada módulo).
+
+| Módulo (`modulo`) | Antes | Vista | Enlaces | Metadatos del tipo de sistema |
+|---|---|---|---|---|
+| `gastos` | `expense_attachments` | `gastos_avanzados.Justificante` | `expense` | `tipo_de_documento` (política de gastos) |
+| `cuaderno` | `notebook_attachments` | `cuaderno.adjuntos.AdjuntoDelCuaderno` | `notebook_page`, `user` (rol `dueno`) | `clase` (fichero, imagen, dibujo, audio), `meta` (trazos o transcripción) |
+| `chat` | `collaboration_attachments` + `_versions` | `collaboration.adjuntos.AdjuntoDelChat` | `collab_conversation`, `collab_message` | `av`, `av_en`, `dlp`, `dlp_hallazgos`, `cuarentena`, `vista_previa`, `vista_previa_estado`, `texto`, `proveedor`, `subido_por_cliente` |
+| `chat_portal` | `portal_conversation_attachments` | `portal_conversation_service.vista_de_adjuntos.AdjuntoDelPortal` | `portal_conversation`, `portal_message` | `av`, `dlp`, `cuarentena`, `proveedor`, `subido_por_cliente` (retirada: `eliminado_en`) |
+| `chat_en_vivo` | `sd_channel_attachments` | `service_desk.chat_en_vivo.AdjuntoDelChatEnVivo` | `livechat_conversation`, `livechat_message` | ídem |
+| `portal_cliente` | `client_documents` | `client_portal_service.documentos.DocumentoDelPortal` | `project` | `categoria`, `url`, `nombre_de_fichero`, `tamano_kb`, `visible_para_el_cliente`, `requiere_firma`, `firmado`, `firmado_en`, `firmante`, `cargo_del_firmante`, `ip_de_firma`, `pdf_firmado`, `huella_del_pdf_firmado` |
+| `proveedores` | `supplier_documents` | `proveedores.grc.DocumentoDeProveedor` | `subcontractor` | `tipo`, `referencia`, `emisor`, `emitido_en`, `cobertura`, `url`, `notas`, `verificado_por`, `verificado_en`, `caducidad_avisada_en`, `activo` (la caducidad en `caduca_en`) |
+
+ALM (`alm_adjuntos`, que ya apuntaba a un documento del gestor): cada adjunto es un enlace del documento con su
+activo, su acta o su factura (`alm_asset`, `alm_acta`, `alm_factura`) y la clase (`photo`, `disposal_certificate`,
+`invoice`, `other`) en `rol`; el id del adjunto es el de su primer enlace (activo, acta, factura). Sus documentos
+siguen siendo del gestor (sin módulo), como antes.
+
+Los documentos del portal del cliente y los de proveedor no tienen fichero propio (su `url` es un enlace): no tienen
+versión. Los nombres y metadatos de cada tipo de sistema están en es/en/zh (`MODULOS[...].nombres` y `campos`); el
+servicio crea el tipo en cada empresa al primer uso y lo pone al día; la migración lo crea para las empresas que ya
+tenían adjuntos.
+
+### 28.4 Permisos y privacidad
+
+Cada módulo decide con sus reglas de siempre: el gasto propio o el gestor de gastos; la página del cuaderno
+(privada); los participantes de la conversación (chat interno, chat del portal, chat en vivo; el cliente solo lo
+que es visible para él); el cliente de SUS proyectos en el portal; `proveedores.gestionar`. El gestor no concede
+nada sobre ellos.
+
+### 28.5 Marca de agua y clasificación
+
+Un documento de módulo tiene la clasificación efectiva del gestor (la suya, la mínima de su tipo de sistema o la de
+la empresa). Al entregarlo por la API, cada módulo pasa por `adjuntos.entregar` (= `marca_de_agua.preparar_entrega`):
+si la clasificación llega al umbral de la empresa, sale marcado (PDF e imágenes; ofimática convertida a PDF) o, sin
+conversor y con la empresa en «bloquear», no sale. Lo hacen la descarga del justificante de gasto
+(`GET /expenses/attachments/{id}/file`; la URL firmada del almacén solo se da si no hace falta marca), del adjunto
+del cuaderno, del chat interno (por token: la marca lleva la clasificación y la hora), del chat del portal y del chat
+en vivo. La miniatura de un adjunto del chat no lleva marca: si la clasificación la pide, no se ofrece.
+
+### 28.6 GRC
+
+- **Borrado y ficheros** (`app/db/adjuntos_de_modulo.py`): al borrar por el ORM una ficha dueña (gasto, página o
+  dueña del cuaderno, conversación o mensaje de un chat, proyecto, proveedor) se borran sus documentos de módulo en
+  el mismo vaciado (lo que hacían las claves ajenas en cascada), con el bloqueo legal por delante; los ficheros
+  (versiones y miniatura) salen de su almacén al confirmar, y nada si se deshace. Lo que se borra fuera del ORM lo
+  recoge la tarea diaria `documentos-purgar-adjuntos-huerfanos` (`adjuntos.purgar_huerfanos`), salvo bloqueo.
+- **Retención y bloqueo legal** (`app/db/bloqueo_legal.py`): los tipos de siempre conservan su clave y sus campos de
+  bloqueo, ahora sobre los documentos de su módulo (`Tipo.modulo` y `Tipo.traduccion`: columna, enlace o
+  metadato): `expense_attachments`, `notebook_attachments`, `portal_conversation_attachments`,
+  `sd_channel_attachments`, `supplier_documents` (desde `caduca_en`). Nuevos: `collaboration_attachments` (adjuntos
+  del chat interno; antes solo seguían a sus mensajes) y `client_documents` (documentos del portal con su evidencia
+  de firma). Las políticas y bloqueos guardados siguen valiendo. `documents` queda para los del gestor.
+- **RGPD**: cada módulo copia y suprime lo suyo como antes (cuaderno, chat del portal, chat interno con clientes,
+  chat en vivo); la supresión del chat interno borra ahora también los adjuntos que un cliente subió sin mensaje
+  (antes se quedaban). La baja de una persona pasa sus adjuntos del cuaderno a quien recibe el cuaderno (enlace
+  `user`, rol `dueno`).
+- **Auditoría**: las acciones siguen escribiendo en la auditoría común con sus recursos de siempre; la descarga de
+  un justificante por la API queda como `DOWNLOAD` de `expense_attachments`.
+
+### 28.7 Migración 257
+
+Mismos ids (documento = fila de origen; versiones del chat con sus ids; versión 1 y enlaces con uuid5 de la fila),
+**sin copiar bytes**, comprobación fila a fila (documento, metadatos, versiones y enlaces), `MigracionNoCuadra` sin
+borrar nada si algo no cuadra, borrado de las nueve tablas y deshacer real (docs/DESPLIEGUE.md B.2). Si la cabeza
+de un adjunto del chat no era su última versión (o no tenía versiones), se guarda como versión sintética
+(uuid5 `cabeza:<id>`) para no perder su fichero; al deshacer no vuelve como fila. Tests:
+`tests/test_d27_adjuntos_en_el_gestor.py` (sin ejecutar todavía: van en la prueba general).
