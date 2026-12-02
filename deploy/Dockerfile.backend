@@ -86,7 +86,8 @@ ENV SSL_CERT_FILE=/etc/ssl/contecflow/ca.pem \
 COPY . .
 
 # Ejecuta como usuario no-root.
-RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
+# /app/uploads existe en la imagen y es de appuser: un volumen vacío montado ahí hereda ese dueño (02-12-2026).
+RUN useradd --create-home --uid 10001 appuser && mkdir -p /app/uploads && chown -R appuser:appuser /app
 # Almacén analítico por empresa (docker-compose: volumen contecflow_analitica_data; docs/DESPLIEGUE.md §E).
 RUN mkdir -p /var/contecflow/analitica && chown -R appuser:appuser /var/contecflow
 USER appuser

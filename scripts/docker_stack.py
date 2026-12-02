@@ -150,6 +150,11 @@ def asegurar_volumenes_persistentes() -> None:
         info("Volúmenes persistentes creados: " + ", ".join(creados))
     else:
         ok("Volúmenes persistentes ya presentes (protegidos de 'down -v')")
+    # 02-12-2026: la app corre como appuser (uid 10001) y un volumen recién creado es de root: sin esto, la API no
+    # arrancaba (PermissionError en uploads/). Idempotente; solo la raíz del volumen y lo que no sea ya suyo.
+    if _volumen_existe("contecflow_uploads_data"):
+        subprocess.run(["docker", "run", "--rm", "-v", "contecflow_uploads_data:/datos", "alpine", "sh", "-c",
+                        "find /datos ! -user 10001 -exec chown 10001:10001 {} +"], capture_output=True, check=False)
 
 
 # ── .env ──────────────────────────────────────────────────────────────────────
