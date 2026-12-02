@@ -4,6 +4,11 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Vigilante de longitudes en los tests (02-12-2026; sin migración)
+
+- Los tests (SQLite) fallan ya si se guarda un texto más largo que su columna `String(n)`, como haría PostgreSQL. Evita
+  otro caso como el de Certificaciones (500 solo en producción). Pasado sobre la siembra demo completa: sin casos.
+
 ## IA desde los contenedores detrás de un proxy y prueba real de «Del ticket al PR» (02-12-2026; sin migración)
 
 - **La app en Docker confía también en ejecución en las CAs del equipo** (antes solo al construir): detrás de un

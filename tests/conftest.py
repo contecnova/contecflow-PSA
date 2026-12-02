@@ -89,6 +89,33 @@ from app.core.security import get_password_hash
 from app.models.user import User, UserRole, UserStatus
 from app.models.mfa import Organization
 
+# ── Vigilante de longitudes (02-12-2026) ───────────────────────────────────────
+# SQLite no comprueba `String(n)` y PostgreSQL sí: un texto más largo que su columna pasaba los tests y daba 500
+# en producción (Certificaciones, migración 261). Antes de cada flush, todo lo nuevo o cambiado se compara con
+# la longitud de su columna; si no cabe, el test falla con el modelo, el campo y las longitudes.
+from sqlalchemy import String as _SaString  # noqa: E402
+from sqlalchemy.orm import Session as _SaSession  # noqa: E402
+
+
+@_sa_event.listens_for(_SaSession, "before_flush")
+def _vigilar_longitudes(session, _contexto, _instancias):
+    for obj in list(session.new) + list(session.dirty):
+        mapper = _sa_inspect(obj).mapper
+        for col in mapper.columns:
+            n = getattr(col.type, "length", None)
+            if not n or not isinstance(col.type, _SaString):
+                continue
+            try:
+                clave = mapper.get_property_by_column(col).key
+            except Exception:  # noqa: BLE001 — columnas sin propiedad mapeada
+                continue
+            valor = getattr(obj, clave, None)
+            if isinstance(valor, str) and len(valor) > n:
+                raise AssertionError(
+                    f"{mapper.class_.__name__}.{clave}: {len(valor)} caracteres en String({n}); PostgreSQL lo "
+                    f"rechazaría (vigilante de longitudes, tests/conftest.py)")
+
+
 # ── BD en memoria para tests ───────────────────────────────────────────────────
 TEST_DB_URL = "sqlite://"  # In-memory — totalmente aislado entre tests
 engine = create_engine(
