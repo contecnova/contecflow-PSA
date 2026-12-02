@@ -693,6 +693,11 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     for servicio in ("migrate", "web"):
         r = compose(*PERFILES, "build", *(["--pull"] if reconstruir else []), servicio)
         if r.returncode != 0:
+            # Un corte puntual del constructor (BuildKit «rpc error ... EOF») no debe tumbar el arranque:
+            # un reintento, ya con la caché de lo construido (02-12-2026).
+            aviso(f"La construcción de {servicio} ha fallado; se reintenta una vez...")
+            r = compose(*PERFILES, "build", servicio)
+        if r.returncode != 0:
             break
     if r.returncode != 0:
         fallo("No se han podido construir las imágenes; revisa el mensaje de arriba.")
@@ -711,6 +716,9 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
         raise SystemExit(1)
     if _migraciones_ok():
         ok("Migraciones aplicadas (scripts/migrar.py + políticas RLS)")
+    # nginx resuelve la API al arrancar: si `up` ha recreado la API, la web seguía apuntando a la dirección
+    # vieja y daba 502 (02-12-2026). Reiniciarla siempre cuesta un segundo y lo evita.
+    compose(*PERFILES, "restart", "web", capturar=True)
 
     info("Métricas de máquina y contenedores (node-exporter, cAdvisor)...")
     r = compose("--profile", "host-metrics", "up", "-d", "node-exporter", "cadvisor", capturar=True)
