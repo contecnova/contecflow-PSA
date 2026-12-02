@@ -444,6 +444,37 @@ def _tiene_empresa(modelo) -> bool:
         hasattr(modelo, "organization_id") or hasattr(modelo, "org_id"))
 
 
+def _tablas_de_la_sentencia(statement) -> Optional[set]:
+    """Nombres de las tablas que toca la sentencia (FROM, JOIN, subconsultas, alias, columnas sueltas).
+
+    02-12-2026 (rendimiento): el filtro de empresa creaba un `with_loader_criteria` por CADA modelo con empresa
+    (~580) en CADA consulta, toque las tablas que toque: 124 ms por consulta frente a 7,6 ms sin filtro (×16),
+    y pantallas con cientos de consultas tardaban 40-140 s. Solo hace falta el criterio de las tablas que aparecen:
+    el de una tabla ausente nunca se aplicaba. `None` si no se puede saber: entonces se ponen todos (como antes).
+    """
+    try:
+        from sqlalchemy.sql.util import find_tables
+        nombres = set()
+        for t in find_tables(statement, check_columns=True, include_aliases=True, include_joins=True,
+                             include_crud=True):
+            base = t
+            while getattr(base, "element", None) is not None and not hasattr(base, "schema"):
+                base = base.element
+            nombre = getattr(base, "name", None)
+            if nombre:
+                nombres.add(nombre)
+        return nombres or None
+    except Exception:  # noqa: BLE001 — ante la duda, el comportamiento seguro de siempre
+        logger.debug("_tablas_de_la_sentencia: no se pudo recorrer", exc_info=True)
+        return None
+
+
+def _toca(model, tablas: Optional[set]) -> bool:
+    if tablas is None:
+        return True
+    return any(getattr(t, "name", None) in tablas for t in model.__mapper__.tables)
+
+
 def _modelos_de_empresa_de(execute_state) -> list:
     """Modelos con columna de empresa que toca la sentencia (ORM o Core)."""
     modelos = []
@@ -568,7 +599,10 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         # cada sesion filtra por la suya. No es un detalle de estilo: es la
         # diferencia entre que este control aisle o no.
         criteria_options = []
+        tablas = _tablas_de_la_sentencia(execute_state.statement)
         for model in _iter_tenant_scoped_models():
+            if not _toca(model, tablas):
+                continue
             if sin_organizacion:
                 criteria_options.append(
                     _with_loader_criteria(
@@ -620,6 +654,8 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         # `execute()`; esta capa —la que cubre lo que se cuela por las otras
         # dos— los ignoraba. Misma regla, estricta.
         for model in _iter_org_id_models():
+            if not _toca(model, tablas):
+                continue
             criteria_options.append(
                 _with_loader_criteria(
                     model,

@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Rendimiento: el filtro de empresa ya no multiplica ×16 cada consulta (02-12-2026; sin migración)
+
+- El filtro de aislamiento entre empresas (`app/db/session.py`, `do_orm_execute`) creaba un criterio por cada uno de
+  los ~580 modelos con empresa en CADA consulta: 124 ms por consulta frente a 7,6 ms sin filtro, la API al 300 % de
+  CPU y pantallas que tardaban 40–140 s o no acababan de cargar (Previsión de recursos, Planificador → Asignación,
+  mapa de calor de reservas). Ahora solo crea los de las tablas que aparecen en la sentencia (FROM, JOIN,
+  subconsultas, alias, columnas sueltas); si no se puede saber, todos como antes. La seguridad no cambia: el criterio
+  de una tabla ausente nunca se aplicaba. Medido: 124 → 15 ms. 764 tests de aislamiento en verde.
+- Pendiente aparte (ya fallaba antes): `FlujoMotorViejo` está exento del filtro de empresa sin estar en el inventario
+  de exenciones justificadas (`tests/test_tenant_filter_fail_closed.py`); se revisa en la suite completa.
+
 ## Iconos del kit, plan vacío de «Del ticket al PR» y setup que se recupera solo (02-12-2026; sin migración)
 
 - **Tarjetas con el relleno del kit en todas partes**: 32 tarjetas usaban la variante sin relleno (`ds-card--plano`, para
