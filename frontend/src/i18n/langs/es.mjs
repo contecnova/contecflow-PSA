@@ -6348,10 +6348,6 @@ const es = {
   // Errores del servidor con código que ve el operador (17-11-2026,
   // app/core/codigos_de_error.py, MENSAJES_DEL_OPERADOR). Los resuelve extractErr.
   err_srv: {
-    frm_respuestas_incompletas: "Faltan respuestas o hay valores que no valen: {faltan}",
-    aud_ia_desactivada: "La IA de auditorías no está activada en la empresa",
-    aud_ia_confidencial: "El contenido es «{nivel}» y no hay IA local: no se manda a una IA externa",
-    aud_ia_respuesta_no_valida: "La IA no ha devuelto una propuesta que se pueda leer: vuelve a intentarlo",
     // Chat del portal completo (24-11-2026, docs/portal/CHAT_DEL_PORTAL.md)
     portal_adjunto_tipo_no_permitido: "Ese tipo de archivo no está permitido en el chat ({extension}). Se aceptan: {aceptados}",
     portal_adjunto_contenido_no_coincide: "El contenido del archivo no corresponde a su extensión {extension} (es {real})",
@@ -14374,6 +14370,10 @@ const es = {
     rellenar_evaluacion: 'Rellenar evaluación',
   },
   settingsadvanced: {
+    rt_conocimiento_desc: 'Vectores (modelo local o proveedor de IA), qué proveedores cuentan como locales para lo confidencial, troceado, búsqueda híbrida, umbral de abstención, límites y gasto de las preguntas con cita.',
+    rt_conocimiento: 'Índice de documentos',
+    rt_analitica_desc: 'SQL libre, filas, tiempo y coste máximos por consulta, y cuándo se responde desde el almacén analítico de la empresa o en directo desde la base de datos (frescura y umbrales).',
+    rt_analitica: 'Motor analítico',
     rt_informes: "Informes",
     rt_informes_desc: "Periodo libre: rango máximo que se puede pedir, puntos máximos de una serie por granularidad y objetivo de la granularidad automática.",
     rt_semaforos: "Semáforos",
@@ -16872,6 +16872,7 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
   },
   smartalerts: {
     confirmar_eliminar_regla: "¿Eliminar esta regla de alerta? Dejará de vigilar su métrica.",
+    evaluar_ahora: 'Evaluar ahora',
     reglas_de_alerta: 'Reglas de alerta',
     nombre_de_la_regla: 'Nombre de la regla',
     sin_reglas: 'Sin reglas de alerta',

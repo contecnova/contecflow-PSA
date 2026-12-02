@@ -4,6 +4,16 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Traducciones revisadas al completo y vigilante en la suite (02-12-2026; sin migración)
+
+- **Revisión de calidad de ~72 000 traducciones** (aplicación en/zh, portal en 7 idiomas, servidor) con Gemini Flash,
+  validación automática, un segundo paso de juez y revisión humana: **247 correcciones** (significados erróneos,
+  glosario, inglés de EE. UU., puntuación china). Detalle, glosario y cómo repetirla: [docs/I18N.md](docs/I18N.md).
+- Ajustes avanzados: «Motor analítico» e «Índice de documentos» salían en castellano en inglés y chino (faltaban sus
+  claves); el botón «Evaluar ahora» de las alertas inteligentes apuntaba a una clave inexistente; 4 claves duplicadas.
+- **Vigilante unificado** en la suite (`frontend/src/__tests__/i18nVigilanteDeClaves.test.ts`): los detectores de
+  traducciones dejan de depender de que alguien los lance a mano.
+
 ## Rendimiento medible: consultas por petición; ajustes y mapa de calor (02-12-2026; sin migración)
 
 - **Consultas por petición**: cada línea de petición del registro lleva «· N consultas»; un aviso (WARNING) si pasa

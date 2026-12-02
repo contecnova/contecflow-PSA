@@ -663,7 +663,7 @@ const zh: Record<string, string> = {
   "portal_perfil.cargo": "职位 / 角色",
   "portalcliente.telefono": "电话",
   "portalcliente.email_no_editable": "邮箱不可修改",
-  "portal_perfil.email_identificador": "你的邮箱（{{email}}）是你的登录标识。如需更改，请联系团队。",
+  "portal_perfil.email_identificador": "您的邮箱（{{email}}）是您的登录标识。如需更改，请联系团队。",
   "portal_perfil.perfil_actualizado": "资料已更新",
   "portal_perfil.guardar_cambios": "保存更改",
   "portal_perfil.mi_acceso": "我的权限",

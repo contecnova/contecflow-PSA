@@ -82,11 +82,11 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
         ("critical", "Crítico", "Critical", "严重"))),
     **_grupo("etiqueta.riesgo_estado", (
         ("identified", "Identificado", "Identified", "已识别"),
-        ("analyzing", "Analizando", "Analysing", "分析中"),
+        ("analyzing", "Analizando", "Analyzing", "分析中"),
         ("mitigating", "Mitigando", "Mitigating", "缓解中"),
         ("monitoring", "Monitorizando", "Monitoring", "监控中"),
         ("closed", "Cerrado", "Closed", "已关闭"),
-        ("materialized", "Materializado", "Materialised", "已发生"))),
+        ("materialized", "Materializado", "Materialized", "已发生"))),
     **_grupo("etiqueta.riesgo_categoria", (
         ("technical", "Técnico", "Technical", "技术"),
         ("financial", "Financiero", "Financial", "财务"),
@@ -108,7 +108,7 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
         ("certification", "Certificación", "Certification", "认证"))),
     # Códigos que las métricas de informes devolvían en crudo como rótulo (`app/services/metrics/*`).
     **_grupo("etiqueta.tarea_prioridad", (
-        ("critical", "Crítica", "Critical", "紧急"), ("high", "Alta", "High", "高"),
+        ("critical", "Crítica", "Critical", "严重"), ("high", "Alta", "High", "高"),
         ("medium", "Media", "Medium", "中"), ("low", "Baja", "Low", "低"))),
     **_grupo("etiqueta.factura_estado", (
         ("draft", "Borrador", "Draft", "草稿"), ("sent", "Enviada", "Sent", "已发送"),
@@ -121,8 +121,8 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
     **_grupo("etiqueta.alerta_tipo", (
         ("overload", "Sobrecarga", "Overload", "超负荷"),
         ("burnout_risk", "Riesgo de desgaste", "Burnout risk", "倦怠风险"),
-        ("budget_exceeded", "Presupuesto casi agotado", "Budget nearly used up", "预算即将用尽"),
-        ("budget_critical", "Presupuesto superado", "Budget exceeded", "预算超支"),
+        ("budget_exceeded", "Presupuesto casi agotado", "Budget exceeded", "预算即将用尽"),
+        ("budget_critical", "Presupuesto superado", "Budget nearly exceeded", "预算超支"),
         ("deadline_risk", "Riesgo de plazo", "Deadline risk", "工期风险"),
         ("task_blocked", "Tarea bloqueada", "Blocked task", "任务受阻"),
         ("hours_deviation", "Desviación de horas", "Hours deviation", "工时偏差"),

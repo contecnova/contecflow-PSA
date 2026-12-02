@@ -246,7 +246,7 @@ TEXTOS_CONTENIDOS: dict[str, dict[str, str]] = {
         ("milestone", "Hito", "Milestone", "里程碑"), ("change_request", "Petición de cambio", "Change request", "变更请求"),
         ("contract", "Contrato", "Contract", "合同"), ("document", "Documento", "Document", "文档"),
         ("task", "Tarea", "Task", "任务"), ("ticket", "Ticket", "Ticket", "工单"), ("budget", "Presupuesto", "Budget", "预算"),
-        ("license_reclaim", "Recuperación de licencia", "Licence reclaim", "许可证回收"))),
+        ("license_reclaim", "Recuperación de licencia", "License reclaim", "许可证回收"))),
     # ── Notas de adjuntos que los canales añaden al ticket ──
     "canal.adjunto": {"es": "[adjunto: {nombre}]", "en": "[attachment: {nombre}]", "zh": "[附件：{nombre}]"},
     "canal.adjunto_rechazado": {"es": "[adjunto rechazado ({motivo}): {nombre}]",

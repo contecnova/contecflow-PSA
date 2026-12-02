@@ -80,7 +80,7 @@ const RUNTIME_GROUPS = [
   { id: 'conectores',      label: 'Conectores de BI', description: 'Paginación, tiempos de espera y registro de los conectores ETL, y límites del explorador y de las exportaciones.' },
   { id: 'informes',        label: 'Informes', description: 'Periodo libre: rango máximo que se puede pedir, puntos máximos de una serie por granularidad y objetivo de la granularidad automática.' },
   { id: 'semaforos',       label: 'Semáforos', description: 'Cortes de aviso y crítico por métrica (presupuesto, carga, SLA, OKR, NPS, margen, sprint, aprobaciones, vencimientos, hitos del portal), los mismos en todas las pantallas e informes. Riesgo, salud y EVM siguen en sus grupos.' },
-  { id: 'analitica',       label: 'Motor analítico', description: 'SQL libre, filas, tiempo y coste máximos por consulta, y cuándo se responde desde el almacén DuckDB de la empresa o en directo desde PostgreSQL (frescura y umbrales).' },
+  { id: 'analitica',       label: 'Motor analítico', description: 'SQL libre, filas, tiempo y coste máximos por consulta, y cuándo se responde desde el almacén analítico de la empresa o en directo desde la base de datos (frescura y umbrales).' },
   { id: 'conocimiento',    label: 'Índice de documentos', description: 'Vectores (modelo local o proveedor de IA), qué proveedores cuentan como locales para lo confidencial, troceado, búsqueda híbrida, umbral de abstención, límites y gasto de las preguntas con cita.' },
 ]
 

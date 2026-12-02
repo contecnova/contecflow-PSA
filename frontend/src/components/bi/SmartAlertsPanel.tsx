@@ -95,7 +95,7 @@ export default function SmartAlertsPanel() {
         <div className="smalpa-head">
           <span className="smalpa-title">{t('smartalerts.reglas_de_alerta')}</span>
           <Button variant="secondary" size="sm" icon={<Play />} onClick={() => { void evaluateNow() }}>
-            {t('biconditionaldelivery.evaluar_ahora')}
+            {t('smartalerts.evaluar_ahora')}
           </Button>
         </div>
         <div className="smalpa-body">

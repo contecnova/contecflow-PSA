@@ -442,7 +442,7 @@ def test_el_idioma_de_la_peticion_llega_al_catalogo():
         assert texto("ok.cliente_eliminado") == "客户已删除"
     finally:
         idp.restaurar(marca)
-    assert texto("ok.cliente_eliminado", "en") == "Customer deleted"
+    assert texto("ok.cliente_eliminado", "en") == "Client deleted"
     assert idp._de_las_cabeceras([(b"x-idioma", b"en")]) == "en"
     assert idp._de_las_cabeceras([(b"accept-language", b"zh-CN,zh;q=0.9")]) == "zh"
     assert idp._de_las_cabeceras([]) is None
