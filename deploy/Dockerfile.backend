@@ -69,6 +69,16 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
       fi; \
       pip install --no-cache-dir -r requirements-documentos.txt; rm -f /tmp/ca.pem; \
     fi
+# 02-12-2026: las mismas CAs también EN EJECUCIÓN. Detrás de un proxy que inspecciona TLS, la app (httpx,
+# requests) fallaba con CERTIFICATE_VERIFY_FAILED al llamar a la IA y a otros servicios. Paquete = las de
+# certifi + las del equipo (si vienen); sin secreto, solo las de certifi: nada cambia fuera de un proxy.
+# La imagen de producción se construye en CI, sin las CAs del equipo de desarrollo (DESPLIEGUE §G).
+RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    mkdir -p /etc/ssl/contecflow; \
+    cat "$(python -c 'import certifi; print(certifi.where())')" > /etc/ssl/contecflow/ca.pem; \
+    if [ -s /run/secrets/ca_equipo ]; then cat /run/secrets/ca_equipo >> /etc/ssl/contecflow/ca.pem; fi
+ENV SSL_CERT_FILE=/etc/ssl/contecflow/ca.pem \
+    REQUESTS_CA_BUNDLE=/etc/ssl/contecflow/ca.pem
 # Dependencias ML opcionales (forecasting/anomalías): descomenta si el despliegue las usa.
 # COPY requirements-ml.txt ./
 # RUN pip install --no-cache-dir -r requirements-ml.txt
