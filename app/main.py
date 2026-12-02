@@ -1155,8 +1155,13 @@ def _url_sin_secretos(request: Request) -> str:
 
 @app.middleware("http")
 async def request_logger(request: Request, call_next):
+    from app.core import consultas_por_peticion as _cpp
     start = time.time()
-    response = await call_next(request)
+    _token_cpp = _cpp.empezar()
+    try:
+        response = await call_next(request)
+    finally:
+        consultas = _cpp.terminar(_token_cpp)
     duration = round((time.time() - start) * 1000)
 
     path   = request.url.path
@@ -1168,7 +1173,19 @@ async def request_logger(request: Request, call_next):
 
     level, icon = _nivel_y_icono(status, path)
     user_hint = _pista_de_usuario(request)
-    logger.log(level, f"{icon} {method:6} {path:<45} {status} [{duration}ms]{user_hint}")
+    texto_consultas = f" · {consultas} consultas" if consultas else ""
+    logger.log(level, f"{icon} {method:6} {path:<45} {status} [{duration}ms]{texto_consultas}{user_hint}")
+    # 02-12-2026: consultas por petición (métrica por ruta, sin ids; aviso si parece un bucle).
+    ruta = getattr(request.scope.get("route"), "path", None) or "sin_ruta"
+    try:
+        from app.core.metrics import http_db_queries
+        http_db_queries.labels(method=method, route=ruta).observe(consultas)
+    except Exception:  # noqa: BLE001 — la métrica nunca tumba una petición
+        logger.debug("http_db_queries: no observada", exc_info=True)
+    umbral = int(getattr(settings, "DB_QUERIES_WARN_PER_REQUEST", 100) or 0)
+    if umbral and consultas > umbral:
+        logger.warning("⚠️  %s %s: %d consultas en una petición (umbral %d; ¿consultas en bucle?)",
+                       method, ruta, consultas, umbral)
 
     if status >= 400:
         logger.log(level, f"   └─ {method} {_url_sin_secretos(request)}")

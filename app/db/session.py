@@ -346,10 +346,15 @@ def motor_de_analitica():
                     pool_recycle=3600,
                     echo=False,
                 )
+                _contar_consultas(_engine_analitica)
     return _engine_analitica
 
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, class_=TenantSession)
+
+# 02-12-2026: consultas por petición (registro, aviso y métrica; app/core/consultas_por_peticion.py).
+from app.core.consultas_por_peticion import registrar_motor as _contar_consultas  # noqa: E402
+_contar_consultas(engine)
 
 
 # ── Audit #C5: global tenant isolation via do_orm_execute ─────────────────────

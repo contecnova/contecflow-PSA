@@ -56,6 +56,13 @@ invoices_created_total = Counter(
     labelnames=("tenant_id", "status"),
 )
 
+http_db_queries = Histogram(
+    "contecflow_http_db_queries",
+    "Consultas a la base por petición HTTP, por ruta (02-12-2026: detecta consultas en bucle).",
+    labelnames=("method", "route"),
+    buckets=(1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500),
+)
+
 scheduled_job_duration_seconds = Histogram(
     "contecflow_scheduled_job_duration_seconds",
     "Wall-clock duration of background/scheduled jobs.",

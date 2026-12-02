@@ -4,6 +4,14 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Rendimiento medible: consultas por petición; ajustes y mapa de calor (02-12-2026; sin migración)
+
+- **Consultas por petición**: cada línea de petición del registro lleva «· N consultas»; un aviso (WARNING) si pasa
+  de `DB_QUERIES_WARN_PER_REQUEST` (100) y la métrica `contecflow_http_db_queries` (por ruta) para Grafana. Así las
+  consultas en bucle se ven antes de que una pantalla vaya lenta (`app/core/consultas_por_peticion.py`).
+- **Ajustes de la empresa**: caché por empresa en una consulta (`/settings/org-defaults`: 105 → 2 consultas).
+- **Mapa de calor de reservas**: 990 → 27 consultas, 7,6 s → 0,3 s.
+
 ## Los ficheros de la app ya no se pierden al recrear los contenedores (02-12-2026; sin migración)
 
 - **Pérdida de datos corregida**: en el stack Docker, lo que la app guarda en `/app/uploads` (adjuntos de las

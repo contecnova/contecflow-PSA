@@ -118,6 +118,8 @@ class Settings(
     ANALITICA_POOL_SIZE: int = Field(default=5, env="ANALITICA_POOL_SIZE")
     ANALITICA_MAX_OVERFLOW: int = Field(default=5, env="ANALITICA_MAX_OVERFLOW")
     ANALITICA_POOL_TIMEOUT: int = Field(default=5, env="ANALITICA_POOL_TIMEOUT")
+    # Aviso en el registro si una petición pasa de tantas consultas (consultas en bucle); 0 lo apaga (02-12-2026).
+    DB_QUERIES_WARN_PER_REQUEST: int = Field(default=100, env="DB_QUERIES_WARN_PER_REQUEST")
 
     # ── Project pipeline defaults ────────────────────────────────────────────
     DEFAULT_PROJECT_TYPE: str = Field(default="consulting", env="DEFAULT_PROJECT_TYPE")

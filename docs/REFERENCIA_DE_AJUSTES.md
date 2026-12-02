@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **793 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **794 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -543,6 +543,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `ANALITICA_POOL_SIZE` | `5` | Conexiones fijas del pool propio del motor analítico por proceso. |
 | `ANALITICA_MAX_OVERFLOW` | `5` | Conexiones extra del pool del motor analítico. |
 | `ANALITICA_POOL_TIMEOUT` | `5` | Espera máxima (s); si se agota, la consulta responde `analitica_ocupada` (503) y el resto de la app sigue. |
+| `DB_QUERIES_WARN_PER_REQUEST` | `100` | Aviso en el registro si una petición hace más consultas (consultas en bucle); cada línea de petición lleva «· N consultas» y la métrica `contecflow_http_db_queries` las recoge por ruta. 0 lo apaga. |
 | `TENANT_ENTRY_MODE` | `'email_selector'` | Cómo entran los usuarios en su empresa: `email_selector` (elegir tras la contraseña) o `subdomain`. Un modo por despliegue. |
 | `TENANT_ROOT_DOMAIN` | `''` | Modo subdominio: se accede a las empresas en `<slug>.TENANT_ROOT_DOMAIN` (además del dominio propio de cada empresa). |
 | `TENANT_SELECTION_TOKEN_MINUTES` | `5` | Vida del token que solo permite elegir empresa tras la contraseña. |
