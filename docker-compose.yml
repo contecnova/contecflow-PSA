@@ -80,6 +80,10 @@ x-app: &app
     AWS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?define MINIO_ROOT_PASSWORD}
     AWS_S3_BUCKET: ${MINIO_BUCKET:-contecflow-documents}
     ENVIRONMENT: ${ENVIRONMENT:-production}
+    # Dirección pública (02-12-2026): web y API van las dos por nginx. Sin esto la app usaba los puertos del
+    # modo dev (5173/8000) en la URL del MCP, los enlaces de correo y los retornos de SSO.
+    FRONTEND_URL: ${PUBLIC_URL:-http://localhost:8080}
+    BACKEND_URL: ${PUBLIC_URL:-http://localhost:8080}
     # Las tareas programadas las dispara solo el contenedor `beat`. Sin esto la
     # API (con API_WORKERS procesos) arrancaba tambien APScheduler, que viene
     # activo por defecto, y las tareas compartidas corrian varias veces.

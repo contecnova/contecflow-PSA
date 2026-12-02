@@ -279,6 +279,12 @@ def asegurar_env() -> Env:
     if faltan:
         env.poner("ALLOWED_ORIGINS", json.dumps(actuales + faltan, separators=(",", ":")))
         info("ALLOWED_ORIGINS: añadido " + ", ".join(faltan))
+    # 02-12-2026: dirección pública del stack (web y API salen las dos por nginx en WEB_PORT). El compose la
+    # pasa como FRONTEND_URL y BACKEND_URL; sin ella la app daba los puertos del modo dev (5173/8000) en la
+    # URL del MCP, enlaces de correo y retornos de SSO. En producción, la de verdad (https://…).
+    if not env.leer("PUBLIC_URL"):
+        env.poner("PUBLIC_URL", origenes_web[0])
+        info(f"PUBLIC_URL: {origenes_web[0]} (cámbiala por la dirección real en producción)")
     return env
 
 

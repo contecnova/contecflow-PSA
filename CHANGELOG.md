@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Dirección pública del stack Docker y pruebas del cuaderno y del MCP (02-12-2026; sin migración)
+
+- **`PUBLIC_URL`** (nuevo, en `.env`; `setup` la rellena con la web local, `http://localhost:8080`): el compose la
+  pasa como `FRONTEND_URL` y `BACKEND_URL`. Antes, en Docker, la app daba los puertos del modo dev (5173/8000) en la
+  URL para conectar el MCP, los enlaces de los correos y los retornos de SSO. En producción, poner la dirección real.
+- Probados en el stack Docker (PostgreSQL): **Mi cuaderno** (18 operaciones: cuadernos, secciones, páginas y
+  subpáginas, contenido con tareas, búsqueda, notas rápidas, compartir, papelera) y **MCP** (credenciales de lectura
+  y escritura, `initialize`, 63 herramientas, 6 de lectura con datos reales, la de solo lectura no puede escribir,
+  token falso y credencial revocada rechazados). El MCP sigue apagado por defecto en cada empresa (se enciende en
+  Configuración → Agentes de código).
+
 ## Certificaciones en PostgreSQL, service worker y construcción con poca memoria (02-12-2026; migración 261)
 
 - **Certificaciones ya no da 500 en PostgreSQL.** La versión de dos marcos sembrados (IEC 62443, J-SOX) pasaba de
