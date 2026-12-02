@@ -62,7 +62,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 ENV = RAIZ / ".env"
 PERFILES = ["--profile", "app", "--profile", "observability"]
 TODOS_LOS_PERFILES = PERFILES + ["--profile", "s3", "--profile", "host-metrics"]
-VOLUMENES_PERSISTENTES = ("contecflow_postgres_data", "contecflow_s3_data")
+VOLUMENES_PERSISTENTES = ("contecflow_postgres_data", "contecflow_s3_data", "contecflow_uploads_data")
 _MARCADORES = ("CHANGE_ME", "REPLACE_ME", "TODO", "PLACEHOLDER", "YOUR_")
 
 

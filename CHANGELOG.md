@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Los ficheros de la app ya no se pierden al recrear los contenedores (02-12-2026; sin migración)
+
+- **Pérdida de datos corregida**: en el stack Docker, lo que la app guarda en `/app/uploads` (adjuntos de las
+  conversaciones del portal y del equipo, documentos sin S3...) vivía dentro del contenedor y **se perdía en cada
+  `setup start`/`update`**. Ahora va en el volumen persistente y protegido `contecflow_uploads_data` (api y worker),
+  que `setup` crea como los de PostgreSQL y S3 y que `docker-clean` no borra.
+- Las copias (`setup backup`, `scripts/copia_docker.py`) incluyen ese volumen (`uploads.tar.gz`) y `restore` lo
+  repone; las copias anteriores, sin esa pieza, siguen siendo válidas.
+- Un adjunto cuyo fichero falta responde «Adjunto no encontrado» (404) en vez de un 500.
+- **Previsión de recursos y planificador**: las horas por persona y semana se precargan de una vez (14 s → 0,2 s).
+
 ## Rendimiento: el filtro de empresa ya no multiplica ×16 cada consulta (02-12-2026; sin migración)
 
 - El filtro de aislamiento entre empresas (`app/db/session.py`, `do_orm_execute`) creaba un criterio por cada uno de

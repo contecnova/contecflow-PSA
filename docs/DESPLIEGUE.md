@@ -769,6 +769,11 @@ si existe): sin ellas, detrás de un proxy así, la IA y los demás servicios ex
 `CERTIFICATE_VERIFY_FAILED`. La imagen de producción se construye en CI, sin las CAs del equipo de desarrollo.
 Excepción conocida: el agente de «Del ticket al PR» (OpenCode) no acepta CAs adicionales (TICKET_A_PR.md §11.1).
 
+**Volúmenes con datos (02-12-2026).** Persistentes y protegidos (externos, `down -v` y `docker-clean` no los borran):
+`contecflow_postgres_data` (base), `contecflow_s3_data` (almacén S3) y `contecflow_uploads_data` (`/app/uploads`:
+adjuntos de conversaciones y demás ficheros de la app; antes vivían dentro del contenedor y se perdían al recrearlo).
+`setup backup` copia los tres; en producción, inclúyelos también en la copia del servidor.
+
 **Recuperación del setup.** `setup start`/`update` paran api/worker/beat/web antes de construir (memoria), construyen
 las imágenes de una en una, reintentan una vez si el constructor se corta y reinician la web tras el `up`. Si Docker
 se reinicia, los contenedores vuelven solos (`restart` en el compose); si desaparecen, `setup start` los recrea.

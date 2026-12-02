@@ -106,10 +106,23 @@ class FileStorage:
         )
 
     def read(self, key: str) -> bytes:
-        return self._abs(key).read_bytes()
+        try:
+            return self._abs(key).read_bytes()
+        except FileNotFoundError as exc:
+            # 02-12-2026: registro sin fichero (perdido antes de que /app/uploads tuviera volumen): 404, no 500.
+            logger.warning("collab storage: falta el fichero de %s", key)
+            from app.core.codigos_de_error import error
+            raise error(404, "adjunto_no_encontrado") from exc
 
     def open(self, key: str) -> BinaryIO:
-        return self._abs(key).open("rb")
+        try:
+            return self._abs(key).open("rb")
+        except FileNotFoundError as exc:
+            # 02-12-2026: el registro existe y el fichero no (p. ej. perdido antes de que /app/uploads tuviera
+            # volumen persistente): «Adjunto no encontrado» (404), no un 500.
+            logger.warning("collab storage: falta el fichero de %s", key)
+            from app.core.codigos_de_error import error
+            raise error(404, "adjunto_no_encontrado") from exc
 
     def exists(self, key: str) -> bool:
         return self._abs(key).exists()

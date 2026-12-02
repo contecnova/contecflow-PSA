@@ -255,6 +255,9 @@ services:
     volumes:
       # Almacén analítico DuckDB por empresa (motor analítico, F6): la API lo lee y el worker lo carga.
       - analitica_data:/var/contecflow/analitica
+      # 02-12-2026: ficheros de la app (adjuntos de conversaciones, documentos sin S3...). Antes vivían dentro
+      # del contenedor y se perdían en cada recreación (setup start/update). Persistente y protegido.
+      - uploads_data:/app/uploads
     environment:
       <<: *app-env
       ANALITICA_ALMACEN_DIR: /var/contecflow/analitica
@@ -322,6 +325,9 @@ services:
     container_name: contecflow-worker
     volumes:
       - analitica_data:/var/contecflow/analitica
+      # 02-12-2026: ficheros de la app (adjuntos de conversaciones, documentos sin S3...). Antes vivían dentro
+      # del contenedor y se perdían en cada recreación (setup start/update). Persistente y protegido.
+      - uploads_data:/app/uploads
     environment:
       <<: *app-env
       ANALITICA_ALMACEN_DIR: /var/contecflow/analitica
@@ -611,7 +617,7 @@ volumes:
   # los crea de forma idempotente, así que se obtiene la protección sin fricción.
   #
   # Para crearlos a mano (máquina nueva, sin usar setup.sh):
-  #   docker volume create contecflow_postgres_data contecflow_s3_data
+  #   docker volume create contecflow_postgres_data contecflow_s3_data contecflow_uploads_data
   postgres_data:
     name: contecflow_postgres_data
     external: true
@@ -620,6 +626,10 @@ volumes:
   # basura en vez de fallar. Pasar datos de uno a otro: README, §4.6.
   s3_data:
     name: contecflow_s3_data
+    external: true
+  # Ficheros que la app guarda en /app/uploads (02-12-2026): datos de clientes, nunca regenerables.
+  uploads_data:
+    name: contecflow_uploads_data
     external: true
 
   # ── Regenerables: se pueden perder sin consecuencias ───────────────────────

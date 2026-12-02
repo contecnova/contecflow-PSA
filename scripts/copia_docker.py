@@ -13,6 +13,8 @@ Lo llaman `setup backup`, `setup restore <carpeta>` y `setup update` (copia prev
 Qué copia
   * La base: `pg_dump -Fc` dentro del contenedor `postgres` (con el usuario dueño), comprobada con
     `pg_restore --list` antes de darla por buena.
+  * Los ficheros de la app: el volumen `contecflow_uploads_data` (/app/uploads: adjuntos de conversaciones,
+    documentos sin S3...) en `uploads.tar.gz` (02-12-2026; las copias anteriores no lo llevan y siguen valiendo).
   * Los ficheros: el volumen S3 (`S3_VOLUME`, por defecto `contecflow_s3_data`) en `ficheros.tar.gz`,
     empaquetado por un contenedor `alpine` de solo lectura y comprobado al terminar.
   * `MANIFIESTO`: fecha, motor, revisión de Alembic y SHA-256 de cada pieza (`sha256sum -c` lo valida;
@@ -47,6 +49,8 @@ from docker_stack import ENV, RAIZ, Env, _compose_base, asegurar_docker, info, o
 PREFIJO = "contecflow-docker-"
 BASE = "base.dump"
 FICHEROS = "ficheros.tar.gz"
+SUBIDOS = "uploads.tar.gz"          # 02-12-2026: volumen contecflow_uploads_data (opcional en copias anteriores)
+VOLUMEN_SUBIDOS = "contecflow_uploads_data"
 MOTOR = "postgresql-docker"
 
 
@@ -141,8 +145,16 @@ def hacer_copia(etiqueta: str = "") -> Path:
             _ejecutar(["docker", "run", "--rm", "-v", f"{volumen}:/datos:ro", "alpine",
                        "tar", "czf", "-", "-C", "/datos", "."], "empaquetar ficheros", salida=f)
         _comprobar_tar(carpeta / FICHEROS)
+        piezas = [BASE, FICHEROS]
+        if subprocess.run(["docker", "volume", "inspect", VOLUMEN_SUBIDOS], capture_output=True).returncode == 0:
+            info(f"Ficheros de la app (volumen {VOLUMEN_SUBIDOS})...")
+            with open(carpeta / SUBIDOS, "wb") as f:
+                _ejecutar(["docker", "run", "--rm", "-v", f"{VOLUMEN_SUBIDOS}:/datos:ro", "alpine",
+                           "tar", "czf", "-", "-C", "/datos", "."], "empaquetar uploads", salida=f)
+            _comprobar_tar(carpeta / SUBIDOS)
+            piezas.append(SUBIDOS)
         lineas = [f"fecha: {sello}", f"motor: {MOTOR}", f"alembic: {revision}"]
-        lineas += [f"{_sha256(carpeta / p)}  {p}" for p in (BASE, FICHEROS)]
+        lineas += [f"{_sha256(carpeta / p)}  {p}" for p in piezas]
         (carpeta / "MANIFIESTO").write_text("\n".join(lineas) + "\n", encoding="utf-8", newline="\n")
     except BaseException:
         shutil.rmtree(carpeta, ignore_errors=True)
@@ -174,6 +186,10 @@ def verificar(ruta: str) -> tuple[Path, dict]:
         if _sha256(carpeta / pieza) != huellas[pieza]:
             raise ErrorDeCopia(f"La huella de {pieza} no coincide: la copia está dañada o alterada")
     _comprobar_tar(carpeta / FICHEROS)
+    if SUBIDOS in huellas:   # opcional: las copias anteriores al 02-12-2026 no la llevan
+        if not (carpeta / SUBIDOS).exists() or _sha256(carpeta / SUBIDOS) != huellas[SUBIDOS]:
+            raise ErrorDeCopia(f"La huella de {SUBIDOS} no coincide o falta: la copia está dañada o alterada")
+        _comprobar_tar(carpeta / SUBIDOS)
     ok(f"Copia íntegra: {carpeta} (alembic {datos.get('alembic', '?')})")
     return carpeta, datos
 
@@ -207,6 +223,11 @@ def restaurar(ruta: str, confirmado: bool) -> None:
         with open(carpeta / FICHEROS, "rb") as f:
             _ejecutar(["docker", "run", "--rm", "-i", "-v", f"{volumen}:/datos", "alpine", "sh", "-c",
                        "find /datos -mindepth 1 -delete && tar xzf - -C /datos"], "restaurar ficheros", entrada=f)
+        if (carpeta / SUBIDOS).exists():
+            info("Ficheros de la app (uploads)...")
+            with open(carpeta / SUBIDOS, "rb") as f:
+                _ejecutar(["docker", "run", "--rm", "-i", "-v", f"{VOLUMEN_SUBIDOS}:/datos", "alpine", "sh", "-c",
+                           "find /datos -mindepth 1 -delete && tar xzf - -C /datos"], "restaurar uploads", entrada=f)
     finally:
         info("Arrancando la aplicación...")
         subprocess.run(compose + ["--profile", "app", "start", "api", "worker", "beat"], cwd=RAIZ, capture_output=True)
