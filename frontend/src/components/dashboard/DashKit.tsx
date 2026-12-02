@@ -17,7 +17,6 @@ import { EmptyState, KpiCard as UiKpiCard, SelectorDePeriodo } from '../ui'
 import type { ResultadoPeriodo } from '../../hooks/usePeriodo'
 import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
 import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
-import { useTextoDelMotor } from '../analitica/comun'
 import { useAppT } from '../../i18n/AppLangContext'
 import { fmtCurrency, fmtDateTime, localeActivo } from '../../utils/helpers'
 import './DashKit.css'
@@ -100,7 +99,6 @@ const MOTIVOS_PROPIOS: Record<string, string> = {
 
 export function OrigenDeLaCifra({ cifra }: { cifra: CifraDelCatalogo }) {
   const t = useAppT()
-  const textoDelMotor = useTextoDelMotor()
   if (cifra.origen === 'cargando') {
     return <span role="status">{t('dashkit.cifra_consultando')}</span>
   }
@@ -114,16 +112,16 @@ export function OrigenDeLaCifra({ cifra }: { cifra: CifraDelCatalogo }) {
       </span>
     )
   }
-  const { motor } = textoDelMotor(cifra.motor)
-  const version = cifra.metrica?.version ? cifra.metrica.version.slice(0, 8) : '—'
+  // 02-12-2026: nunca identificadores ante personas. Antes: «Catálogo: personas_activas v6c8906fd · PostgreSQL en
+  // directo · …». La clave, la versión y el motor quedan en atributos `data-` (auditoría, pruebas); se ve el texto legible.
   const partes = [
-    t('dashkit.cifra_catalogo', { metrica: cifra.metrica?.clave ?? '', version }),
-    motor,
+    t('dashkit.cifra_catalogo'),
     cifra.motor?.frescura ? t('analitica.frescura', { fecha: fmtDateTime(cifra.motor.frescura) })
       : cifra.motor && !cifra.motor.en_directo ? t('analitica.frescura_desconocida') : '',
   ].filter(Boolean)
   return (
-    <span data-origen="catalogo"
+    <span data-origen="catalogo" data-metrica={cifra.metrica?.clave ?? undefined}
+      data-version={cifra.metrica?.version ?? undefined} data-motor={cifra.motor?.motor ?? undefined}
       title={cifra.recibo ? t('dashkit.cifra_recibo') : undefined}>
       {partes.join(' · ')}
     </span>

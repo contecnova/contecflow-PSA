@@ -16997,7 +16997,7 @@ const en = {
     ultimos_n_dias: 'Last {n} days',
     subtitulo_con_periodo: '{subtitulo} · last {n} days',
     cifra_consultando: "Querying the metrics catalogue…",
-    cifra_catalogo: "Catalogue: {metrica} v{version}",
+    cifra_catalogo: "Certified metric",
     cifra_recibo: "Figure with a verifiable analytics engine receipt",
     cifra_operativa: "Dashboard figure: {motivo}",
     motivo_sin_capacidad: "no access to the metrics catalogue",

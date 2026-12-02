@@ -16505,7 +16505,7 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
     ultimos_n_dias: 'Últimos {n} días',
     subtitulo_con_periodo: '{subtitulo} · últimos {n} días',
     cifra_consultando: "Consultando el catálogo de métricas…",
-    cifra_catalogo: "Catálogo: {metrica} v{version}",
+    cifra_catalogo: "Métrica certificada",
     cifra_recibo: "Cifra con recibo verificable del motor analítico",
     cifra_operativa: "Dato del panel: {motivo}",
     motivo_sin_capacidad: "sin acceso al catálogo de métricas",

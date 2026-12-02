@@ -92,8 +92,11 @@ describe('KpiDelCatalogo', () => {
     const { container } = montar(tesela(), ['analitica.metricas'])
     expect(await screen.findByText('42')).toBeInTheDocument()
     const origen = container.querySelector('[data-origen="catalogo"]')
-    expect(origen?.textContent).toContain('proyectos_activos')
-    expect(origen?.textContent).toContain('vabcdef12')
+    // Nunca identificadores en pantalla (02-12-2026): ni la clave de la métrica ni su versión; van en `data-`.
+    expect(origen?.textContent).not.toContain('proyectos_activos')
+    expect(origen?.textContent).not.toContain('abcdef12')
+    expect(origen?.textContent).not.toContain('PostgreSQL')
+    expect(origen?.getAttribute('data-metrica')).toBe('proyectos_activos')
     // 01-12-2026 (nunca ids a la vista): el título dice que hay recibo verificable, sin su id.
     expect(origen?.getAttribute('title')).toBeTruthy()
     expect(origen?.getAttribute('title')).not.toContain('r1')

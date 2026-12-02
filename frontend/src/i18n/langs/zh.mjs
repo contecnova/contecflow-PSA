@@ -17007,7 +17007,7 @@ const zh = {
     ultimos_n_dias: '最近 {n} 天',
     subtitulo_con_periodo: '{subtitulo} · 最近 {n} 天',
     cifra_consultando: "正在查询指标目录……",
-    cifra_catalogo: "目录：{metrica} v{version}",
+    cifra_catalogo: "认证指标",
     cifra_recibo: "带有可验证分析引擎回执的数字",
     cifra_operativa: "面板数据：{motivo}",
     motivo_sin_capacidad: "无权访问指标目录",
