@@ -183,7 +183,7 @@ export default function FuentesPanel() {
       {data.length === 0 && <EmptyState svgIcon={<PlugZap aria-hidden="true" />} title={t('alm_uso.sin_fuentes_titulo')} />}
       <div className="almu-fuentes">
         {data.map(c => (
-          <article key={c.clave} className="ds-card ds-card--plano almu-fuente" aria-label={nombreDeFuente(t, c.clave)}>
+          <article key={c.clave} className="ds-card almu-fuente" aria-label={nombreDeFuente(t, c.clave)}>
             <header className="u-row-between">
               <div className="u-stack-6 u-min0">
                 <h4 className="almu-fuente__titulo">{nombreDeFuente(t, c.clave)}</h4>

@@ -79,7 +79,7 @@ export default function ConfigMotorSemantico() {
 
   return (
       <div className="sem-grid2">
-        <div className="ds-card ds-card--plano sem-card--pad">
+        <div className="ds-card">
           <div className="sem-h sem-h--600">{traducir('semanticengine.modo_del_motor')}</div>
           <div className="u-stack-10">
             {Object.entries(ENGINE_MODES).map(([key, meta]) => (
@@ -100,7 +100,7 @@ export default function ConfigMotorSemantico() {
         </div>
 
         <div className="u-stack-16">
-          <div className="ds-card ds-card--plano sem-card--pad">
+          <div className="ds-card">
             <div className="sem-h">{traducir('semanticengine.embeddings_y_modelo')}</div>
 
             <div className="u-mb-14">
@@ -152,7 +152,7 @@ export default function ConfigMotorSemantico() {
             </div>
           </div>
 
-          <div className="ds-card ds-card--plano sem-card--pad">
+          <div className="ds-card">
             <div className="sem-h">{traducir('semanticengine.umbrales_de_confianza')}</div>
             {[
               { key: 'threshold_ticket', label: traducir('semanticengine.umbral_tickets'), val: config.threshold_ticket },
@@ -173,7 +173,7 @@ export default function ConfigMotorSemantico() {
             ))}
           </div>
 
-          <div className="ds-card ds-card--plano sem-card--pad">
+          <div className="ds-card">
             <div className="sem-h">{traducir('semanticengine.auto_asignacion')}</div>
             {[
               { key: 'auto_assign_tickets', label: traducir('semanticengine.auto_tickets'), val: config.auto_assign_tickets },

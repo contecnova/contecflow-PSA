@@ -1,4 +1,4 @@
-.aih-card--pad-md { margin-bottom: var(--space-5); }
+.aih-card--mb { margin-bottom: var(--space-5); }
 
 .aih-label {
   font-size: var(--text-xs); font-weight: 700; color: var(--text-2);  letter-spacing: 0.06em; display: block; margin-bottom: var(--space-1-5);

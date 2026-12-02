@@ -6,6 +6,10 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## Iconos del kit, plan vacío de «Del ticket al PR» y setup que se recupera solo (02-12-2026; sin migración)
 
+- **Tarjetas con el relleno del kit en todas partes**: 32 tarjetas usaban la variante sin relleno (`ds-card--plano`, para
+  tablas, listas o gráficos) con contenido suelto, o la vaciaban y le volvían a poner relleno a mano; pasan a la estándar
+  (31) o compacta (1): Control de cambios, Hub de IA, Motor semántico, Escenarios, Búsqueda, Ingresos, ALM y Plantillas
+  de proyecto. Vigilante `frontend/src/__tests__/kitTarjetasSinRelleno.test.ts`.
 - **Iconos del kit con el mismo tamaño en todas partes**: en Documentos las pestañas y Lista/Rejilla salían a 24 px
   porque la página no pasaba `size`. Ahora lo fija el kit (token `--icono-control`, 14 px) en pestañas, segmentado y
   chips; vigilante `frontend/src/__tests__/kitTamanoDeIconos.test.ts`.

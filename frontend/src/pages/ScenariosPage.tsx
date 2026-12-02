@@ -118,7 +118,7 @@ export default function ScenariosPage() {
             </Card>
           ) : !detail ? <Spinner /> : (
             <div>
-              <div className="ds-card ds-card--plano scn-card--pad scn-head">
+              <div className="ds-card scn-card--mb scn-head">
                 <div className="u-min0">
                   <div className="scn-head-title">{detail.name}</div>
                   <div className="u-text2-sm">{t('scenarios.descripcion_y_horizonte', { descripcion: detail.description || '—', semanas: detail.horizon_weeks })}</div>
@@ -143,7 +143,7 @@ export default function ScenariosPage() {
 
                   {/* Timeline chart */}
                   {(results.capacity_timeline?.length ?? 0) > 0 && (
-                    <div className="ds-card ds-card--plano scn-card--pad">
+                    <div className="ds-card scn-card--mb">
                       <div className="scn-section-title">{t('scenarios.utilizacion_semanal')}</div>
                       <ResponsiveContainer width="100%" height={180}>
                         <BarChart data={(results.capacity_timeline ?? []).slice(0,16)}>
@@ -169,7 +169,7 @@ export default function ScenariosPage() {
 
               {/* Projects list */}
               {(detail.projects?.length ?? 0) > 0 && (
-                <div className="ds-card ds-card--plano scn-card--pad scn-card--mt">
+                <div className="ds-card scn-card--mb scn-card--mt">
                   <div className="scn-section-title">{t('scenarios.proyectos_en_el_escenario')}</div>
                   {(detail.projects ?? []).map(p => (
                     <div key={p.id} className="scn-project-row">

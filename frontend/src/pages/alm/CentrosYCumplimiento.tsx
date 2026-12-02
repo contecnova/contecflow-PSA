@@ -47,7 +47,7 @@ export function CostCentersTab() {
         <Button onClick={() => { setEditing(null); setShowForm(true) }} icon={<Plus />}>{t('alm.cost_centers_new')}</Button>
       </div>
       {showForm && (
-        <div className="ds-card ds-card--plano alm-cc-form">
+        <div className="ds-card alm-cc-form">
           <h4 className="alm-cc-form__title">{editing ? t('alm.cost_centers_edit') : t('alm.cost_centers_new')}</h4>
           <div className="alm-cc-form__grid">
             <Input label={<>{t('alm.cost_centers_label_code')}*</>} id={`${idCampo}-1`} value={form.code} onChange={s('code')} placeholder={t('alm.cost_centers_placeholder_code')} />
@@ -67,7 +67,7 @@ export function CostCentersTab() {
       ) : (
         <div className="alm-cc-grid">
           {centers.map(c => (
-            <div key={c.id} className="ds-card ds-card--plano alm-cc">
+            <div key={c.id} className="ds-card alm-cc">
               <div className="alm-cc__head">
                 <div>
                   <span className="alm-cc__code">{c.code}</span>

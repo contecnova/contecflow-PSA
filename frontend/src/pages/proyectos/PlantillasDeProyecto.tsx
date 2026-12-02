@@ -66,7 +66,7 @@ export function TemplatesTab() {
       ) : (
         <div className="prj-grid-4">
           {templates.map(t => (
-            <div className="ds-card ds-card--plano prj-box-7" key={t.id}>
+            <div className="ds-card prj-box-7" key={t.id}>
               <div className="prj-row-13">
                 {(() => { const IconoTipo = TPL_ICONS[t.project_type] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
                 <div className="u-flex1">

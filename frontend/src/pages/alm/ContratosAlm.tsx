@@ -301,7 +301,7 @@ export function ContractsTab() {
         <div className="u-stack-10">
           {visibles.map(c => {
             return (
-              <div key={c.id} className="ds-card ds-card--plano alm-row-item">
+              <div key={c.id} className="ds-card ds-card--compacto alm-row-item">
                 <div className="alm-row-item__icon" aria-hidden="true">{CONTRACT_TYPES[c.type]?.icon ?? <FileText size={16} />}</div>
                 <div className="u-flex1-min0">
                   <div className="alm-row-item__title">

@@ -173,7 +173,7 @@ export default function AIHubPage(): JSX.Element {
 
           {/* Panel de diagnóstico */}
           {diagResults && (
-            <div role="status" className={`ds-card ds-card--plano aih-card--pad-md aih-diag aih-tone--${diagResults.error > 0 ? 'danger' : diagResults.warning > 0 ? 'warning' : 'success'}`}>
+            <div role="status" className={`ds-card aih-card--mb aih-diag aih-tone--${diagResults.error > 0 ? 'danger' : diagResults.warning > 0 ? 'warning' : 'success'}`}>
               <div className="aih-diag-head">
                 <div className="u-md-700">
                   {traducir('aihub.diagnostico_resumen', { healthy: diagResults.healthy, total: diagResults.total })}
@@ -208,7 +208,7 @@ export default function AIHubPage(): JSX.Element {
 
           {/* Proveedor activo */}
           {defaultProvider && (
-            <div className="ds-card ds-card--plano aih-card--pad-md aih-active" style={colorVar(PMETA[defaultProvider.provider]?.color)}>
+            <div className="ds-card aih-card--mb aih-active" style={colorVar(PMETA[defaultProvider.provider]?.color)}>
               <div className="u-row-center-12">
                 <span className="aih-active-icon" aria-hidden="true"><Cpu size={20} /></span>
                 <div className="u-min0">
@@ -235,7 +235,7 @@ export default function AIHubPage(): JSX.Element {
                 const meta: { name?: string; color: string } = PMETA[p.provider] || { color: 'var(--text-2)' }
                 const st = (STATUS_KEYS as readonly string[]).includes(p.status) ? p.status : 'inactive'
                 return (
-                  <div key={p.id} className={`ds-card ds-card--plano aih-card--pad${p.is_default ? ' aih-provider--default' : ''}`} style={colorVar(meta.color)}>
+                  <div key={p.id} className={`ds-card${p.is_default ? ' aih-provider--default' : ''}`} style={colorVar(meta.color)}>
                     <div className="aih-provider-head">
                       <div className="aih-provider-id">
                         <div className="aih-provider-logo" aria-hidden="true">
@@ -354,7 +354,7 @@ export default function AIHubPage(): JSX.Element {
                 const salud = data.status === 'healthy' || data.status === 'attention' ? data.status : 'other'
                 const estado = data.status ? t(`aihub.health_${data.status}`, data.status) : t('aihub.health_unknown')
                 return (
-                  <div key={key} className={`ds-card ds-card--plano aih-card--pad aih-health--${salud}`}>
+                  <div key={key} className={`ds-card aih-health--${salud}`}>
                     <div className="aih-model-head">
                       <div className="u-md-600">{label}</div>
                       <StatusBadge kind={salud === 'healthy' ? 'success' : salud === 'attention' ? 'warning' : 'neutral'} caps={false}>
@@ -449,7 +449,7 @@ export default function AIHubPage(): JSX.Element {
             { key: 'ollama', title: t('ai.guide_ollama'), desc: t('ai.guide_ollama_desc'), link: PDOCS.ollama, hint: t('ai.no_api_key') },
             { key: 'azure', title: t('ai.guide_azure'), desc: t('ai.guide_azure_desc'), link: PDOCS.azure, hint: `(${t('ai.azure_api_key_hint')})` },
           ].map(p => (
-            <div key={p.key} className="ds-card ds-card--plano aih-card--pad" style={colorVar(PMETA[p.key]?.color)}>
+            <div key={p.key} className="ds-card" style={colorVar(PMETA[p.key]?.color)}>
               <div className="aih-guide-head">
                 <span className="aih-guide-icon" aria-hidden="true"><Cpu size={18} /></span>
                 <div>

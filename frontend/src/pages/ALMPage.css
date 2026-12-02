@@ -88,7 +88,6 @@ textarea.alm-input { resize: vertical; }
 .alm-kpi-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .alm-dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.alm-dash-panel { padding: var(--space-5) var(--space-5) var(--space-4); }
 .alm-renewal {
   padding: var(--space-3) 0;
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 19%, transparent);

@@ -123,7 +123,7 @@ function FTSMode() {
   return (
     <div>
       {/* Barra de búsqueda */}
-      <div className="ds-card ds-card--plano srch-panel--bar">
+      <div className="ds-card srch-panel--bar">
         <div className="srch-bar">
           <Buscador className="srch-bar__field" value={q} onChange={setQ} placeholder={t('search_page.placeholder')} aria-label={t('search_page.busqueda_rapida')} autoFocus
             iconoFinal={isFetching ? <Loader2 className="ui-girando" aria-hidden /> : undefined} />
@@ -229,7 +229,7 @@ function NQLMode() {
 
   return (
     <div>
-      <div className="ds-card ds-card--plano srch-panel--bar">
+      <div className="ds-card srch-panel--bar">
         <div className="srch-title">{t('search_page.consulta_nql')}</div>
         <div className="u-wrap-6 srch-nql-entity">
           <Select suelto placeholder={false} value={entidad} onChange={e => { setEntidad(e.target.value as BusquedaNql['entity_type']); setResults(null) }}
@@ -250,7 +250,7 @@ function NQLMode() {
       </div>
 
       {results && (
-        <div className="ds-card ds-card--plano srch-panel--results">
+        <div className="ds-card srch-panel--results">
           <div className="srch-title srch-title--results">
             {t('search_page.resultados')} <span className="srch-title__count">({results.count})</span>
           </div>

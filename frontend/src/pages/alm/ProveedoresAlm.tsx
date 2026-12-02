@@ -126,7 +126,7 @@ export function VendorsTab() {
             const catKey = v.category && v.category in VENDOR_CATS ? v.category : 'other'
             const cat = VENDOR_CATS[catKey]
             return (
-              <div key={v.id} className="ds-card ds-card--plano alm-vendor" style={{ '--cat-color': cat.color } as CSSProperties}>
+              <div key={v.id} className="ds-card alm-vendor" style={{ '--cat-color': cat.color } as CSSProperties}>
                 <div className="alm-vendor__head">
                   <div className="u-row-center-10">
                     <div className="alm-vendor__icon" aria-hidden="true">

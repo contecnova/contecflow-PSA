@@ -2,7 +2,7 @@
 .scn-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-5); }
 .scn-layout--narrow { grid-template-columns: minmax(0, 1fr); }
 
-.scn-card--pad { margin-bottom: var(--space-4); }
+.scn-card--mb { margin-bottom: var(--space-4); }
 .scn-card--mt { margin-bottom: 0; margin-top: var(--space-4); }
 
 .scn-item {

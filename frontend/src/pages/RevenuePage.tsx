@@ -383,7 +383,7 @@ export default function RevenuePage() {
             </Card>
           )}
           {graficoConDatos && (
-            <div className="ds-card ds-card--plano rev-card--chart">
+            <div className="ds-card rev-card--chart">
               <div className="rev-title">{t('revenue_page.grafico_titulo', { anio: dashYear })}</div>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={asc606ChartData}>
@@ -401,7 +401,7 @@ export default function RevenuePage() {
 
           {/* Period closes */}
           {periodCloses.length > 0 && (
-            <div className="ds-card ds-card--plano rev-card--closes">
+            <div className="ds-card rev-card--closes">
               <div className="rev-heading">{t('revenue_page.cierres_contables')}</div>
               <div className="u-wrap-8">
                 {periodCloses.map(pc => (

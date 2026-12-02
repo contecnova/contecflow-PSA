@@ -109,7 +109,7 @@ function TestPanel() {
   const conf = result?.confidence ?? 0
 
   return (
-    <div className="ds-card ds-card--plano sem-card--pad">
+    <div className="ds-card">
       <div className="sem-h sem-h--600">{traducir('semanticengine.probar_asignacion')}</div>
       <Tabs
         className="sem-tipo"
@@ -352,7 +352,7 @@ export default function SemanticEnginePage() {
           {/* Top row: acceptance gauge + pipeline bar */}
           <div className="sem-grid12">
             {/* Acceptance gauge */}
-            <div className="ds-card ds-card--plano sem-card--pad sem-card--center">
+            <div className="ds-card sem-card--center">
               <div className="sem-h sem-h--base sem-h--start">{traducir('semanticengine.tasa_de_aceptacion')}</div>
               {(() => {
                 const acc = stats.accepted || 0
@@ -393,7 +393,7 @@ export default function SemanticEnginePage() {
             </div>
 
             {/* Stacked breakdown */}
-            <div className="ds-card ds-card--plano sem-card--pad">
+            <div className="ds-card">
               <div className="sem-h sem-h--base">{traducir('semanticengine.distribucion_de_sugerencias')}</div>
               {(() => {
                 const tot = (stats.accepted||0) + (stats.rejected||0) + (stats.pending||0)
@@ -449,7 +449,7 @@ export default function SemanticEnginePage() {
           </div>
 
           {/* Bottom row: system status */}
-          <div className="ds-card ds-card--plano sem-card--pad">
+          <div className="ds-card">
             <div className="sem-h sem-h--base">{traducir('semanticengine.estado_del_sistema')}</div>
             <div className="sem-sys">
               {[

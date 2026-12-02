@@ -69,8 +69,8 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
 
       {/* Renovaciones próximas */}
       <div className="alm-dash-grid">
-        <div className="ds-card ds-card--plano">
-          <div className="alm-dash-panel">
+        <div className="ds-card">
+          <div>
             <SectionTitle action={<Button onClick={() => onNavigate('renewals')} variant="secondary">{t('alm.dashboard_view_renewals')}</Button>}>
               <span className="u-row-center-8"><CalendarClock size={16} aria-hidden="true" />{t('alm.dashboard_upcoming_renewals')}</span>
             </SectionTitle>
@@ -95,8 +95,8 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
           </div>
         </div>
 
-        <div className="ds-card ds-card--plano">
-          <div className="alm-dash-panel">
+        <div className="ds-card">
+          <div>
             <SectionTitle><span className="u-row-center-8"><Lightbulb size={16} aria-hidden="true" />{t('alm.dashboard_quick_actions')}</span></SectionTitle>
             {[
               { icon: <Building2 size={16} />, label: t('alm.action_add_vendor'), tab: 'vendors' },
