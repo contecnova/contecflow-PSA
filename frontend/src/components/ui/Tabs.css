@@ -3,6 +3,12 @@
   display: inline-flex;
 }
 
+/* El kit fija el tamaño del icono (02-12-2026): sin esto, un icono sin `size` salía a 24 px (Documentos). */
+.uitabs-row-1 svg {
+  width: var(--icono-control);
+  height: var(--icono-control);
+}
+
 .uitabs-row-2 {
   display: inline-flex;
   align-items: center;

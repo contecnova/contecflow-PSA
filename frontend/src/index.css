@@ -14,6 +14,8 @@
 
 /* ── Tokens de diseño ────────────────────────────────────────── */
 :root {
+  /* Icono dentro de un control del kit (pestañas, segmentado, chip), 02-12-2026: lo fija el kit, no cada página. */
+  --icono-control: 14px;
   /* Superficies — escala de azul pizarra muy oscuro */
 
   /* Portal cliente — tema específico */

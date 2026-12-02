@@ -91,6 +91,8 @@ span.ui-chip__boton { cursor: default; }
 }
 .ui-chip__quitar:hover { opacity: 1; background: var(--surface-4); }
 .ui-chip__icono, .ui-segmentado__icono { display: inline-flex; }
+/* El kit fija el tamaño del icono (02-12-2026): sin esto, un icono sin `size` salía a 24 px (Documentos). */
+.ui-chip__icono svg, .ui-segmentado__icono svg { width: var(--icono-control); height: var(--icono-control); }
 .ui-chip__cuenta { font-variant-numeric: tabular-nums; opacity: 0.75; }
 
 /* Pulsable: botón sin aspecto; el aspecto lo pone la clase de quien lo usa. */
