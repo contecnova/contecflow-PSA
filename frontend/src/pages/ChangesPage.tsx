@@ -278,7 +278,7 @@ function CABBoard() {
             ) : pendingCRs.map((cr) => {
               const ic = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
               return (
-                <div key={cr.id} className="ds-card ds-card--plano chg-card--cr">
+                <div key={cr.id} className="ds-card chg-card--cr">
                   <div className="chg-cab-head">
                     <div className="u-min0">
                       <div className="chg-meta">{cr.project_code} · {cr.code}</div>
