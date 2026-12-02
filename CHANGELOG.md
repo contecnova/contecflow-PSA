@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Iconos del kit, plan vacío de «Del ticket al PR» y setup que se recupera solo (02-12-2026; sin migración)
+
+- **Iconos del kit con el mismo tamaño en todas partes**: en Documentos las pestañas y Lista/Rejilla salían a 24 px
+  porque la página no pasaba `size`. Ahora lo fija el kit (token `--icono-control`, 14 px) en pestañas, segmentado y
+  chips; vigilante `frontend/src/__tests__/kitTamanoDeIconos.test.ts`.
+- **«Del ticket al PR»**: si el agente falla al planificar (OpenCode sale con 0 y avisa con un evento de error), la
+  ejecución queda fallida con «El agente de código ha fallado: …» (`ticket_pr_motor_error`); un plan vacío de
+  cualquier motor, `ticket_pr_plan_vacio`. Antes llegaba a «pendiente de aprobación» con el plan vacío.
+- **`setup start`/`update` se recuperan solos**: un corte puntual del constructor de imágenes se reintenta una vez, y
+  la web se reinicia siempre tras el `up` (si la API se recreaba, nginx daba 502 hasta reiniciarla a mano).
+
 ## Vigilante de longitudes en los tests (02-12-2026; sin migración)
 
 - Los tests (SQLite) fallan ya si se guarda un texto más largo que su columna `String(n)`, como haría PostgreSQL. Evita

@@ -759,6 +759,20 @@ que dura su consulta; lo que tumba el sistema son consultas lentas compartiendo 
 delante de PostgreSQL y apuntar `DATABASE_URL` a él; el `SET LOCAL`/`set_config(..., true)` que
 usan RLS y analítica es de transacción y es compatible con ese modo.
 
+**Dirección pública (`PUBLIC_URL`).** El compose la pasa como `FRONTEND_URL` y `BACKEND_URL`; `setup` la rellena
+con la web local (`http://localhost:8080`). **En producción, la dirección real** (`https://…`): la usan la URL para
+conectar el MCP, los enlaces de los correos y los retornos de SSO.
+
+**Proxy que inspecciona TLS (también en ejecución).** Además de en la construcción (§G), la imagen de la API deja las
+CAs del equipo en `SSL_CERT_FILE`/`REQUESTS_CA_BUNDLE` (`/etc/ssl/contecflow/ca.pem` = certifi + `deploy/ca/equipo.pem`
+si existe): sin ellas, detrás de un proxy así, la IA y los demás servicios externos fallaban con
+`CERTIFICATE_VERIFY_FAILED`. La imagen de producción se construye en CI, sin las CAs del equipo de desarrollo.
+Excepción conocida: el agente de «Del ticket al PR» (OpenCode) no acepta CAs adicionales (TICKET_A_PR.md §11.1).
+
+**Recuperación del setup.** `setup start`/`update` paran api/worker/beat/web antes de construir (memoria), construyen
+las imágenes de una en una, reintentan una vez si el constructor se corta y reinician la web tras el `up`. Si Docker
+se reinicia, los contenedores vuelven solos (`restart` en el compose); si desaparecen, `setup start` los recrea.
+
 **Local = producción.** Desde el 02-12-2026 `setup install|demo|clean|start|update` levanta el stack
 Docker completo (el de producción) con controles previos (`setup check`), copias (`setup backup`,
 `scripts/copia_docker.py`) y actualización con copia previa (`setup update`). El modo programador
