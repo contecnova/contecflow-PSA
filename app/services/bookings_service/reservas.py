@@ -88,6 +88,9 @@ def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
     from app.services.horario import efectivo as hor
     planes = hor.horarios(db, heatmap_user_ids, monday, monday + timedelta(weeks=weeks, days=-1),
                           estados_ausencia=None) if bookings else {}
+    # 02-12-2026 (rendimiento): las horas de cada persona y semana, de una vez (antes una a una: ~2 s).
+    from app.services.resource_analytics import precargar_horas_semanas
+    precargar_horas_semanas(db, [u.id for u in users], [monday + timedelta(weeks=w) for w in range(weeks)])
     result = []
     for user in users:
         trabaja = {d for d, x in (planes.get(user.id) or {}).items() if x.laborable}
