@@ -451,17 +451,13 @@ def get_user_week_hours(db: Session, user_id: str, week_start: date) -> dict:
     Una reserva ocupa sus horas/día en los días en que la persona trabaja.
     La capacidad de la semana es `capacidad_de_semana(hw)`.
     """
+    cache = (getattr(db, "info", None) or {}).get(_CLAVE_PRECARGA)
+    if cache is not None and (user_id, week_start) in cache:
+        return cache[(user_id, week_start)]
     from app.services.horario import efectivo as hor
 
     week_end = week_start + timedelta(days=6)
     dias_semana = hor.horario(db, user_id, week_start, week_end)
-    desglose = {"teoricas": 0.0, "festivo": 0.0, "fuera_de_contrato": 0.0, "ausencia": 0.0, "disponibles": 0.0}
-    for x in dias_semana.values():
-        for k, v in x.desglose().items():
-            desglose[k] += v
-    # Días en que la reserva cuenta: los de su horario (laborables, no festivos ni fuera de contrato).
-    trabaja = {d for d, x in dias_semana.items() if x.laborable}
-
     bookings = db.query(ResourceBooking).filter(
         ResourceBooking.user_id == user_id,
         ResourceBooking.start_date <= week_end,
@@ -470,6 +466,64 @@ def get_user_week_hours(db: Session, user_id: str, week_start: date) -> dict:
         # y se seguian contando.
         ResourceBooking.is_active.isnot(False),
     ).all()
+    cp = db.query(CapacityPlan).filter(
+        CapacityPlan.user_id == user_id,
+        CapacityPlan.week_start == week_start,
+        CapacityPlan.is_active.isnot(False),
+    ).all()
+    return _horas_de_la_semana(db, week_start, dias_semana, bookings, cp)
+
+
+_CLAVE_PRECARGA = "_horas_semana_precargadas"
+
+
+def precargar_horas_semanas(db: Session, user_ids, weeks) -> None:
+    """Calcula de una vez las horas de `get_user_week_hours` de varias personas y semanas (02-12-2026).
+
+    Las pantallas de previsión llamaban a `get_user_week_hours` por persona y semana: un horario efectivo y dos
+    consultas por casilla (13 semanas × N personas = cientos de consultas; 40 s o más). Aquí: un horario por lotes
+    (`horarios`), una consulta de reservas y otra de planes para todo el periodo. Misma lógica
+    (`_horas_de_la_semana`). Se guarda en `db.info` y vale para esta sesión (una petición de lectura); no se usa en
+    caminos que escriben reservas.
+    """
+    from app.services.horario import efectivo as hor
+    ids = [str(u) for u in dict.fromkeys(user_ids) if u]
+    semanas = sorted({w for w in weeks if w})
+    if not ids or not semanas:
+        return
+    ini, fin = semanas[0], semanas[-1] + timedelta(days=6)
+    por_persona = hor.horarios(db, ids, ini, fin)
+    reservas = db.query(ResourceBooking).filter(
+        ResourceBooking.user_id.in_(ids),
+        ResourceBooking.start_date <= fin,
+        ResourceBooking.end_date >= ini,
+        ResourceBooking.is_active.isnot(False),
+    ).all()
+    planes = db.query(CapacityPlan).filter(
+        CapacityPlan.user_id.in_(ids),
+        CapacityPlan.week_start.in_(semanas),
+        CapacityPlan.is_active.isnot(False),
+    ).all()
+    cache = db.info.setdefault(_CLAVE_PRECARGA, {})
+    for uid in ids:
+        dias = por_persona.get(uid, {})
+        for w in semanas:
+            we = w + timedelta(days=6)
+            cache[(uid, w)] = _horas_de_la_semana(
+                db, w, {d: x for d, x in dias.items() if w <= d <= we},
+                [b for b in reservas if str(b.user_id) == uid and b.start_date <= we and b.end_date >= w],
+                [c for c in planes if str(c.user_id) == uid and c.week_start == w])
+
+
+def _horas_de_la_semana(db: Session, week_start: date, dias_semana: dict, bookings, cp) -> dict:
+    """El cálculo de `get_user_week_hours` con los datos ya cargados."""
+    week_end = week_start + timedelta(days=6)
+    desglose = {"teoricas": 0.0, "festivo": 0.0, "fuera_de_contrato": 0.0, "ausencia": 0.0, "disponibles": 0.0}
+    for x in dias_semana.values():
+        for k, v in x.desglose().items():
+            desglose[k] += v
+    # Días en que la reserva cuenta: los de su horario (laborables, no festivos ni fuera de contrato).
+    trabaja = {d for d, x in dias_semana.items() if x.laborable}
 
     booking_hours = 0.0
     tentative_hours = 0.0
@@ -489,11 +543,6 @@ def get_user_week_hours(db: Session, user_id: str, week_start: date) -> dict:
         pid = str(b.project_id) if b.project_id else "unassigned"
         booking_projects[pid] = booking_projects.get(pid, 0) + h
 
-    cp = db.query(CapacityPlan).filter(
-        CapacityPlan.user_id == user_id,
-        CapacityPlan.week_start == week_start,
-        CapacityPlan.is_active.isnot(False),
-    ).all()
     capacity_hours = sum(c.planned_hours for c in cp)
     for c in cp:
         pid = str(c.project_id) if c.project_id else "unassigned"

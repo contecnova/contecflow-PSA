@@ -34,6 +34,7 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.resource_analytics import (
     get_user_week_hours as _svc_user_week_hours,
+    precargar_horas_semanas as _precargar,
     get_forecast_active_users,
     get_forecast_user_by_id,
     get_forecast_project_names,
@@ -118,6 +119,7 @@ def forecast_heatmap(
 
     # Usuarios activos
     users = get_forecast_active_users(db, department=department)
+    _precargar(db, [x.id for x in users], week_dates)
 
     result_users = []
     for u in users:
@@ -197,6 +199,7 @@ def forecast_user_detail(
         raise error_http(404, "no_encontrado", que="usuario")
 
     week_dates = _semanas(p, weeks, 13, from_date)
+    _precargar(db, [u.id], week_dates)
     capacity   = capacidad_semanal(db, u)
 
     # Nombres de proyectos
@@ -260,6 +263,7 @@ def find_available(
         w += timedelta(weeks=1)
 
     users = get_forecast_active_users(db, department=department, role=role)
+    _precargar(db, [x.id for x in users], week_dates)
 
     result = []
     for u in users:
@@ -307,6 +311,7 @@ def forecast_summary(
     weeks = len(week_dates)
 
     users = get_forecast_active_users(db, department=department)
+    _precargar(db, [x.id for x in users], week_dates)
 
     if not users:
         return APIResponse.ok(data={
@@ -414,6 +419,7 @@ def utilization_trend(
 
     # Resolve users
     users = get_forecast_active_users(db, department=department, user_id=user_id)
+    _precargar(db, [x.id for x in users], all_weeks)
 
     if not users:
         return APIResponse.ok(data={"weeks": [_week_label(w) for w in all_weeks], "team": [], "users": [],
