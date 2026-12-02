@@ -737,3 +737,31 @@ el repositorio montado (volúmenes aparte para `.venv` y `node_modules`, base SQ
 `contecflow_*` del equipo (los datos reales de PostgreSQL) y los montajes del compose se resolverían con rutas del
 contenedor que el daemon no tiene; el modo Docker es el mismo `scripts/docker_stack.py` en los dos lanzadores y se
 probó entero en la prueba general del 01-12-2026.
+
+## H. Capacidad: pool de conexiones, analítica aparte y PgBouncer (02-12-2026)
+
+**Incidente que lo motivó.** En local (SQLite, pool por defecto de 5 + 10) varias métricas de
+analítica lentas (hasta 189 s) ocuparon todas las conexiones: el login y `/health` dejaron de
+responder hasta reiniciar. Conexiones no son usuarios: una petición retiene una conexión solo lo
+que dura su consulta; lo que tumba el sistema son consultas lentas compartiendo pool con todo.
+
+**Qué hay ahora.**
+- Pool principal configurable: `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT` (por proceso).
+- El motor analítico (`app/services/analitica/sql/sesion.py`) usa `motor_de_analitica()`
+  (`app/db/session.py`): pool propio y limitado (`ANALITICA_POOL_*`), con `statement_timeout`.
+  Si se llena, esa consulta responde `analitica_ocupada` (503); login y operativa no se enteran.
+- `ANALITICA_DATABASE_URL`: apunta el motor analítico a una réplica de lectura (las vistas
+  `ana_v_*` y el rol `contecflow_analitica` viajan con la replicación física).
+
+**Dimensionar.** Conexiones a PostgreSQL = servidores × workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW
++ ANALITICA_POOL_SIZE + ANALITICA_MAX_OVERFLOW) + worker/beat de Celery. Debe quedar por debajo de
+`max_connections` con margen. Con varios servidores, poner **PgBouncer en modo transaction**
+delante de PostgreSQL y apuntar `DATABASE_URL` a él; el `SET LOCAL`/`set_config(..., true)` que
+usan RLS y analítica es de transacción y es compatible con ese modo.
+
+**Local = producción.** Desde el 02-12-2026 `setup install|demo|clean|start|update` levanta el stack
+Docker completo (el de producción) con controles previos (`setup check`), copias (`setup backup`,
+`scripts/copia_docker.py`) y actualización con copia previa (`setup update`). El modo programador
+(`setup dev ...`) usa también PostgreSQL y Redis en Docker: SQLite ya no es una base de trabajo; si el
+`.env` apunta a una, se pasa a PostgreSQL con aviso y el fichero se deja intacto (sin migrar datos).
+

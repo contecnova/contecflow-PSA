@@ -7,11 +7,11 @@ alertas y paneles de Grafana provisionados desde el repositorio. Es la referenci
 ## 1. Arrancar
 
 ```bash
-./setup.sh docker            # Linux / macOS / Git Bash
-setup.bat docker             # Windows
-./setup.sh docker demo       # además siembra datos demo (o `clean`: solo admin)
-./setup.sh docker-status     # estado de los contenedores y URLs
-./setup.sh docker-stop       # para TODO (docker compose down de todos los perfiles, sin -v)
+./setup.sh start             # Linux / macOS / Git Bash (02-12-2026: Docker es el modo por defecto; alias: docker)
+setup.bat start              # Windows
+./setup.sh demo              # además siembra datos demo (o `clean`: solo admin)
+./setup.sh status            # estado de los contenedores y URLs
+./setup.sh stop              # para TODO (docker compose down de todos los perfiles, sin -v)
 ```
 
 Los dos lanzadores llaman a `scripts/docker_stack.py` (solo biblioteca estándar;

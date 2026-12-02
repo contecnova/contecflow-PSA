@@ -3,24 +3,28 @@
 # ============================================================
 #  Contecflow — Script de instalación y arranque (Linux, macOS y Git Bash)
 #  Uso (sin argumentos muestra esta lista):
-#    ./setup.sh demo|clean      → instala y arranca con modo de datos
-#    ./setup.sh install         → instala y pregunta el modo de datos
-#    ./setup.sh start           → solo arranca
-#    ./setup.sh start demo|clean → solo arranca con modo de datos
-#    ./setup.sh stop            → para los servicios
-#    ./setup.sh update          → actualiza dependencias y esquema (migraciones)
-#    ./setup.sh docker [demo|clean] → TODO en Docker (app + Grafana/Prometheus/Alertmanager)
-#    ./setup.sh docker-status   → estado de los contenedores y URLs
-#    ./setup.sh docker-stop / docker-clean → para Docker (clean borra los volúmenes regenerables; conserva PostgreSQL y S3)
-#    ./setup.sh backup          → copia local (SQLite o PostgreSQL + uploads/) en backups/
+#  02-12-2026: Docker es el modo POR DEFECTO, igual que producción (todo el stack en contenedores,
+#  con controles previos, copias y actualización). El modo sin contenedores de app queda como
+#  `./setup.sh dev ...`, solo para programar con recarga en caliente, y también con PostgreSQL y
+#  Redis en Docker (nunca SQLite). Lógica en scripts/docker_stack.py y scripts/copia_docker.py.
+#    ./setup.sh install         → controles, construye y arranca todo; si la base está vacía pregunta demo/clean
+#    ./setup.sh demo|clean      → igual, sembrando ese modo de datos
+#    ./setup.sh start [demo|clean] → arranca (reconstruye lo que haya cambiado)
+#    ./setup.sh stop            → para todos los contenedores (conserva los datos)
+#    ./setup.sh status          → estado de los contenedores y URLs
+#    ./setup.sh update          → git pull, copia previa, imágenes nuevas, migraciones y salud
+#    ./setup.sh check           → solo los controles previos (Docker, WSL2, Compose, memoria, disco, puertos)
+#    ./setup.sh backup          → copia de la base y los ficheros del stack en backups/
 #    ./setup.sh restore <carpeta> → restaura una copia (verifica integridad antes)
+#    ./setup.sh docker-clean    → borra los volúmenes regenerables (conserva PostgreSQL y S3)
+#    ./setup.sh dev [install|demo|clean|start|stop|update|backup|restore] → modo programador
 #    ./setup.sh test-postgres / cobertura / lint-css → calidad a mano (ver README)
 #    ./setup.sh release ...     → proceso de versión (scripts/release.py)
 #    SETUP_INIT_MODE=demo|clean ./setup.sh start → modo no interactivo (CI/CD)
 #    BACKEND_PORT / FRONTEND_PORT / CF_POSTGRES_PORT / CF_REDIS_PORT → puertos (8000 / 3000 / 5434 / 6381)
 #    BACKEND_HOST → dónde escucha la API (127.0.0.1)
 #    CONTECFLOW_TAREAS=auto|celery|integrado → cómo corren las tareas programadas
-#    CONTECFLOW_INFRA_DOCKER=0 → no levantar PostgreSQL y Redis en Docker en el modo local
+#    CONTECFLOW_INFRA_DOCKER=0 → modo dev con un PostgreSQL propio (no levanta el de Docker)
 #  La lógica común con setup.bat vive en scripts/*.py (preparar_local, migrar, comprobar_esquema,
 #  docker_stack, modo_tareas, sincronizar_contrasenas_demo, credenciales_iniciales, copia_local,
 #  release...): los dos lanzadores hacen lo mismo, con los mismos pasos y mensajes (01-12-2026, 3k).
@@ -89,33 +93,35 @@ hash_file_list() {
 }
 
 usage() {
-  echo "Uso:"
-  echo "  ./setup.sh demo               → instala y arranca con datos demo"
-  echo "  ./setup.sh clean              → instala y arranca con BD vacía (solo admin)"
-  echo "  ./setup.sh install            → instala y pregunta el modo de datos"
-  echo "  ./setup.sh start              → solo arranca (BD existente)"
-  echo "  ./setup.sh start demo|clean   → arranca re-sembrando con ese modo"
-  echo "  ./setup.sh stop               → para la app (Docker sigue activo)"
-  echo "  ./setup.sh update             → actualiza dependencias y esquema (migraciones)"
-  echo "  ./setup.sh docker [demo|clean] → TODO en Docker: app, API, worker, beat, web,"
-  echo "                                   Prometheus, Alertmanager, Grafana y exporters"
-  echo "  ./setup.sh docker-status      → estado de los contenedores y URLs"
-  echo "  ./setup.sh docker-stop        → para todos los contenedores (conserva datos)"
-  echo "  ./setup.sh docker-clean       → para Docker y borra los volúmenes regenerables (conserva PostgreSQL y S3)"
-  echo "  ./setup.sh backup             → copia local: base (SQLite o PostgreSQL) + uploads en backups"
+  echo "Uso (todo en Docker, igual que producción):"
+  echo "  ./setup.sh install            → controles, construye y arranca todo; base vacía: pregunta demo/clean"
+  echo "  ./setup.sh demo               → igual, con datos demo"
+  echo "  ./setup.sh clean              → igual, con BD vacía (solo admin)"
+  echo "  ./setup.sh start [demo|clean] → arranca (reconstruye lo que haya cambiado)"
+  echo "  ./setup.sh stop               → para todos los contenedores (conserva datos)"
+  echo "  ./setup.sh status             → estado de los contenedores y URLs"
+  echo "  ./setup.sh update             → git pull, copia previa, imágenes nuevas, migraciones y salud"
+  echo "  ./setup.sh check              → solo controles: Docker, WSL2, Compose, memoria, disco y puertos"
+  echo "  ./setup.sh backup             → copia de la base y los ficheros en backups"
   echo "  ./setup.sh restore <carpeta>  → verifica la copia, para la app y la restaura (pide confirmación)"
+  echo "  ./setup.sh docker-clean       → borra los volúmenes regenerables (conserva PostgreSQL y S3)"
+  echo ""
+  echo "Modo programador (API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker):"
+  echo "  ./setup.sh dev [install|demo|clean|start [demo|clean]|stop|update|backup|restore <carpeta>]"
+  echo ""
   echo "  ./setup.sh test-postgres [args de pytest] → tests contra un PostgreSQL efímero en Docker"
   echo "  ./setup.sh cobertura [--solo backend|frontend] [args de pytest] → informes en la carpeta cobertura"
   echo "  ./setup.sh lint-css           → stylelint sobre frontend/src"
   echo "  ./setup.sh release estado|revisar|verificar <v> o release <v> → versión: revisión independiente, SBOM, análisis y etiqueta firmada"
+  echo ""
   echo "  ./setup.sh help               → esta ayuda"
   echo ""
-  echo "  Alias: seed = demo; zero / cero / admin-only / admin_only = clean; docker-start / docker-up = docker"
+  echo "  Alias: seed = demo; zero / cero / admin-only / admin_only = clean; docker / docker-start / docker-up = start"
   echo "  CI/CD: SETUP_INIT_MODE=demo|clean ./setup.sh start"
   echo "  Puertos: BACKEND_PORT=8010, FRONTEND_PORT=3010, CF_POSTGRES_PORT=5434 o CF_REDIS_PORT=6381 antes de ./setup.sh"
   echo "  Red:     BACKEND_HOST=0.0.0.0 abre la API a la red local (por defecto solo 127.0.0.1)"
   echo "  Tareas:  CONTECFLOW_TAREAS=auto|celery|integrado (auto: Celery si hay Redis; si no, integrado)"
-  echo "  Infra:   CONTECFLOW_INFRA_DOCKER=0 no levanta PostgreSQL ni Redis en Docker en el modo local"
+  echo "  Infra:   CONTECFLOW_INFRA_DOCKER=0 modo dev con un PostgreSQL propio (no levanta el de Docker)"
   exit 1
 }
 
@@ -150,7 +156,7 @@ resolve_venv_bins() {
 require_venv() {
   resolve_venv_bins
   if [ ! -x "$PY_BIN" ] && [ ! -f "$PY_BIN" ]; then
-    error "Falta el entorno virtual. Ejecuta antes: ./setup.sh install"
+    error "Falta el entorno virtual. Ejecuta antes: ./setup.sh dev install"
     exit 1
   fi
 }
@@ -234,6 +240,17 @@ docker_stack() {
     exit 1
   fi
   "$py" scripts/docker_stack.py "$@"
+}
+
+docker_copia() {
+  cd "$SCRIPT_DIR"
+  local py
+  py="$(docker_stack_python)" || true
+  if [ -z "$py" ]; then
+    error "Hace falta Python 3 para el modo Docker (https://www.python.org/downloads/)"
+    exit 1
+  fi
+  "$py" scripts/copia_docker.py "$@"
 }
 
 # ── Modo de datos ─────────────────────────────────────────────────────────────
@@ -445,7 +462,7 @@ decidir_modo_tareas() {
     warn "planificador integrado de la API (APScheduler). No se lanzan"
     warn "worker ni beat. Lo que se encola al momento (.delay) no corre."
     warn "Para usar Celery: arranca Redis (6379, o el de Docker en ${CF_REDIS_PORT:-6381})"
-    warn "y vuelve a ejecutar ./setup.sh start."
+    warn "y vuelve a ejecutar ./setup.sh dev start."
     warn "=========================================================="
     echo ""
   fi
@@ -561,7 +578,7 @@ start_services() {
   log "Arrancando backend en puerto $BACKEND_PORT..."
   # Un solo planificador (con los dos activos la API se niega a arrancar): Celery beat si hay Redis;
   # si no, el integrado. Auditoría 22-11-2026 (01 B2): solo en este equipo (127.0.0.1); para abrirlo
-  # a la red local, BACKEND_HOST=0.0.0.0 ./setup.sh start. Docker no pasa por aquí.
+  # a la red local, BACKEND_HOST=0.0.0.0 ./setup.sh dev start. Docker no pasa por aquí.
   lanzar env ENABLE_APSCHEDULER=$RUN_APSCHEDULER ENABLE_CELERY_BEAT=$RUN_CELERY_BEAT "$PY_BIN" -m uvicorn app.main:app \
     --host "${BACKEND_HOST:-127.0.0.1}" \
     --port "$BACKEND_PORT" \
@@ -662,7 +679,7 @@ start_services() {
   # Cada usuario con la suya, solo los que existen y sin contraseñas fuera de development/test.
   "$PY_BIN" scripts/credenciales_iniciales.py || true
   echo ""
-  echo "  Para parar:  ./setup.sh stop   (o Ctrl+C aquí)"
+  echo "  Para parar:  ./setup.sh dev stop   (o Ctrl+C aquí)"
   echo ""
 
   if [[ "$OSTYPE" == "darwin"* ]]; then
@@ -687,74 +704,126 @@ stop_services() {
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
+# Modo por defecto: todo en Docker (scripts/docker_stack.py, el mismo que setup.bat).
+# docker / docker-start / docker-up / docker-stop / docker-status: nombres de antes del 02-12-2026.
+# Modo programador (dev): API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker.
+main_dev() {
+  local SUB="${1:-start}" ARG="${2:-}"
+  case "$SUB" in
+    start)
+      log "Modo: solo arrancar"
+      REQUESTED_MODE="$ARG"
+      resolve_venv_bins
+      if [ ! -x "$PY_BIN" ] && [ ! -f "$PY_BIN" ]; then
+        setup_backend
+      fi
+      if [ ! -f "$SCRIPT_DIR/frontend/node_modules/vite/dist/node/cli.js" ]; then
+        setup_frontend
+      fi
+      preparar_base
+      # Sin modo explícito (argumento o SETUP_INIT_MODE) se conserva la base.
+      if [ -z "$REQUESTED_MODE$SETUP_INIT_MODE" ]; then
+        log "Se conserva la base de datos existente"
+      else
+        resolve_init_mode "$REQUESTED_MODE"
+        apply_selected_data_mode
+      fi
+      start_services
+      ;;
+    stop)
+      stop_services
+      ;;
+    update)
+      log "Modo: actualizar dependencias y esquema"
+      setup_backend
+      setup_frontend
+      echo ""
+      ok "Actualización completada. Ejecuta: ./setup.sh dev start"
+      ;;
+    backup)
+      # Copia local (SQLite o PostgreSQL + uploads/) del modo dev.
+      require_venv
+      cd "$SCRIPT_DIR"
+      "$PY_BIN" scripts/copia_local.py backup || { error "La copia de seguridad ha fallado. Revisa el mensaje de arriba."; exit 1; }
+      ;;
+    restore)
+      [ -n "$ARG" ] || { error "Uso: ./setup.sh dev restore <carpeta de la copia en backups, o su MANIFIESTO>"; exit 1; }
+      require_venv
+      cd "$SCRIPT_DIR"
+      # Primero se comprueba la copia sin tocar nada; solo si es íntegra se para la app.
+      "$PY_BIN" scripts/copia_local.py verificar "$ARG" || { error "La copia no supera la verificación de integridad: no se restaura nada."; exit 1; }
+      log "Parando la app antes de restaurar..."
+      parar_procesos
+      "$PY_BIN" scripts/copia_local.py restore "$ARG" || { error "La restauración no se ha completado. Revisa el mensaje de arriba."; exit 1; }
+      ok "Restaurado. Arranca con: ./setup.sh dev start"
+      ;;
+    install|demo|seed|clean|zero|cero|admin-only|admin_only)
+      case "$SUB" in
+        install) REQUESTED_MODE="" ;;
+        demo|seed) REQUESTED_MODE="demo" ;;
+        *) REQUESTED_MODE="clean" ;;
+      esac
+      setup_backend
+      setup_frontend
+      resolve_init_mode "$REQUESTED_MODE"
+      apply_selected_data_mode
+      start_services
+      ;;
+    *)
+      error "Opción de dev desconocida: $SUB"
+      echo ""
+      usage
+      ;;
+  esac
+}
+
 CMD="${1:-}"
+ARG="${2:-}"
+[ -n "$ARG" ] || ARG="${SETUP_INIT_MODE:-}"
 case "$CMD" in
   ""|help|-h|--help)
     usage
     ;;
-  start)
-    log "Modo: solo arrancar"
-    REQUESTED_MODE="${2:-}"
-    resolve_venv_bins
-    if [ ! -x "$PY_BIN" ] && [ ! -f "$PY_BIN" ]; then
-      setup_backend
-    fi
-    if [ ! -f "$SCRIPT_DIR/frontend/node_modules/vite/dist/node/cli.js" ]; then
-      setup_frontend
-    fi
-    preparar_base
-    # Sin modo explícito (argumento o SETUP_INIT_MODE) se conserva la base.
-    if [ -z "$REQUESTED_MODE$SETUP_INIT_MODE" ]; then
-      log "Se conserva la base de datos existente"
-    else
-      resolve_init_mode "$REQUESTED_MODE"
-      apply_selected_data_mode
-    fi
-    start_services
+  dev)
+    main_dev "${2:-}" "${3:-}"
     ;;
-  stop)
-    stop_services
+  install)
+    docker_stack arrancar preguntar
     ;;
-  update)
-    log "Modo: actualizar dependencias y esquema"
-    setup_backend
-    setup_frontend
-    echo ""
-    ok "Actualización completada. Ejecuta: ./setup.sh start"
+  demo|seed)
+    docker_stack arrancar demo
     ;;
-  docker|docker-start|docker-up)
-    docker_stack arrancar "${2:-}"
+  clean|zero|cero|admin-only|admin_only)
+    docker_stack arrancar clean
     ;;
-  docker-status)
-    docker_stack estado
+  start|docker|docker-start|docker-up)
+    docker_stack arrancar ${ARG:+"$ARG"}
     ;;
-  docker-stop)
+  stop|docker-stop)
     # Todos los perfiles (infra, app, observabilidad, s3, host-metrics), sin -v: los datos se conservan.
     docker_stack parar
     ;;
+  status|docker-status)
+    docker_stack estado
+    ;;
+  update)
+    docker_stack actualizar
+    ;;
+  check)
+    docker_stack comprobar
+    ;;
   docker-clean)
-    # Auditoría 22-11-2026 (01 B3) y 01-12-2026: scripts/docker_stack.py limpiar, el mismo que
-    # setup.bat. Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin él, producción: se niega).
-    # Todos los perfiles (--profile observability incluido); borra los volúmenes regenerables y
-    # CONSERVA PostgreSQL y S3 (contecflow_postgres_data y contecflow_s3_data: externos).
+    # Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin él, producción: se niega).
+    # Borra los volúmenes regenerables y CONSERVA PostgreSQL y S3 (externos).
     docker_stack limpiar
     ;;
   backup)
-    # Copia local (SQLite o PostgreSQL + uploads/). Para el stack Docker: scripts/backup.sh.
-    require_venv
-    cd "$SCRIPT_DIR"
-    "$PY_BIN" scripts/copia_local.py backup || { error "La copia de seguridad ha fallado. Revisa el mensaje de arriba."; exit 1; }
+    # Copia de la base y los ficheros del stack Docker (scripts/copia_docker.py, el mismo que setup.bat).
+    docker_copia backup
     ;;
   restore)
     [ -n "${2:-}" ] || { error "Uso: ./setup.sh restore <carpeta de la copia en backups, o su MANIFIESTO>"; exit 1; }
-    require_venv
-    cd "$SCRIPT_DIR"
-    # Primero se comprueba la copia sin tocar nada; solo si es íntegra se para la app.
-    "$PY_BIN" scripts/copia_local.py verificar "$2" || { error "La copia no supera la verificación de integridad: no se restaura nada."; exit 1; }
-    log "Parando la app antes de restaurar..."
-    parar_procesos
-    "$PY_BIN" scripts/copia_local.py restore "$2" || { error "La restauración no se ha completado. Revisa el mensaje de arriba."; exit 1; }
-    ok "Restaurado. Arranca con: ./setup.sh start"
+    docker_copia restore "$2"
     ;;
   test-postgres|cobertura)
     # Calidad a mano (24-11-2026): nunca en hooks ni CI y sin umbrales. La lógica vive en
@@ -778,18 +847,6 @@ case "$CMD" in
     cd "$SCRIPT_DIR"
     "$PY_BIN" -c "import cyclonedx_py, pip_audit" >/dev/null 2>&1 || "$PY_BIN" -m pip install -q -r requirements-release.txt
     "$PY_BIN" scripts/release.py "${@:2}"
-    ;;
-  install|demo|seed|clean|zero|cero|admin-only|admin_only)
-    case "$CMD" in
-      install) REQUESTED_MODE="" ;;
-      demo|seed) REQUESTED_MODE="demo" ;;
-      *) REQUESTED_MODE="clean" ;;
-    esac
-    setup_backend
-    setup_frontend
-    resolve_init_mode "$REQUESTED_MODE"
-    apply_selected_data_mode
-    start_services
     ;;
   *)
     error "Opción desconocida: $CMD"

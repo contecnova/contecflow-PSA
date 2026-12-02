@@ -104,6 +104,20 @@ class Settings(
     # DATABASE_URL, las migraciones necesitan el dueño del esquema. Vacío: las
     # migraciones usan DATABASE_URL (como antes).
     DATABASE_MIGRATIONS_URL: str = Field(default="", env="DATABASE_MIGRATIONS_URL")
+    # Pool de conexiones POR PROCESO (cada worker de uvicorn tiene el suyo): total en
+    # PostgreSQL = workers × (POOL_SIZE + MAX_OVERFLOW). Con PgBouncer delante (modo
+    # transaction) se puede subir sin agotar `max_connections`. POOL_TIMEOUT corto: mejor
+    # un 503 rápido que 30 s de espera encolando peticiones (incidente 02-12-2026).
+    DB_POOL_SIZE: int = Field(default=10, env="DB_POOL_SIZE")
+    DB_MAX_OVERFLOW: int = Field(default=20, env="DB_MAX_OVERFLOW")
+    DB_POOL_TIMEOUT: int = Field(default=10, env="DB_POOL_TIMEOUT")
+    # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
+    # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
+    # (vacío: la base principal, pero con su propio pool limitado).
+    ANALITICA_DATABASE_URL: str = Field(default="", env="ANALITICA_DATABASE_URL")
+    ANALITICA_POOL_SIZE: int = Field(default=5, env="ANALITICA_POOL_SIZE")
+    ANALITICA_MAX_OVERFLOW: int = Field(default=5, env="ANALITICA_MAX_OVERFLOW")
+    ANALITICA_POOL_TIMEOUT: int = Field(default=5, env="ANALITICA_POOL_TIMEOUT")
 
     # ── Project pipeline defaults ────────────────────────────────────────────
     DEFAULT_PROJECT_TYPE: str = Field(default="consulting", env="DEFAULT_PROJECT_TYPE")

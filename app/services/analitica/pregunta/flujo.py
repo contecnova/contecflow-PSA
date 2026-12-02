@@ -39,6 +39,7 @@ FASES = ("entendiendo", "consultando", "verificando", "dibujando", "redactando")
 #: Códigos que NO se corrigen replanificando (límites, permisos, IA caída).
 _NO_CORREGIBLES = frozenset({"analitica_limite_por_minuto", "analitica_tope_de_gasto", "analitica_ia_no_disponible",
                              "analitica_ia_bloqueada", "analitica_tiempo_agotado", "analitica_campo_no_valido",
+                             "analitica_ocupada",
                              "ia_presupuesto_diario_agotado", "modulo_ia_desactivado", "modulo_ia_no_activado",
                              "modulo_ia_limite_diario"})
 

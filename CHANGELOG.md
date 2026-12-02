@@ -4,6 +4,24 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Capacidad de la base y setup = producción (02-12-2026; sin migración)
+
+- **La analítica ya no puede dejar sin conexiones al login.** Incidente en local: varias métricas lentas (hasta 189 s)
+  ocuparon las 15 conexiones del pool por defecto y ni el login ni `/health` respondían. El motor analítico usa ahora un
+  pool propio y limitado (`ANALITICA_POOL_SIZE`/`_MAX_OVERFLOW`/`_POOL_TIMEOUT`) y puede ir a una réplica de lectura
+  (`ANALITICA_DATABASE_URL`); si se llena, esa consulta responde «El motor analítico está al máximo de consultas a la
+  vez» (503) y el resto sigue. El pool principal es configurable (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`,
+  este a 10 s: error rápido en vez de cola). Dimensionado y PgBouncer: [DESPLIEGUE §H](docs/DESPLIEGUE.md).
+- **`setup.bat` y `setup.sh` levantan por defecto el stack Docker completo, igual que producción**: `install`, `demo`,
+  `clean`, `start`, `stop`, `status`, `update`, `check`, `backup`, `restore`. Controles previos (Docker —en Windows se
+  instala con winget si falta—, WSL2, Compose ≥ 2.20, memoria, disco, puertos libres, modo dev arrancado). `update`:
+  `git pull` si no hay cambios locales, copia de seguridad previa obligatoria, imágenes nuevas, migraciones y salud.
+  Copias del stack en Python (`scripts/copia_docker.py`), también en Windows. Los nombres `docker`, `docker-stop`,
+  `docker-status` siguen valiendo.
+- **Modo programador `setup dev ...`**: el flujo anterior (API y web en el equipo con recarga en caliente), siempre con
+  PostgreSQL y Redis en Docker. **SQLite ya no es una base de trabajo**: si el `.env` apunta a una, se pasa a PostgreSQL
+  con aviso y el fichero se deja intacto (sus datos no se migran); sin Docker el setup para, ya no cae a SQLite.
+
 ## Prueba general final, grupo 2: CMDB, costes, capa API y vigilantes (02-12-2026; sin migración)
 
 - **CMDB de software: cambiar la versión de una instalación ya no da 500.** La línea del historial del CI

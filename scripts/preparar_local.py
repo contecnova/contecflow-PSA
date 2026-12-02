@@ -20,11 +20,13 @@ lo que falta o es un marcador (`CHANGE_ME…`): `SECRET_KEY` (también si mide m
 `ANALITICA_CLAVE_FIRMA` y el origen de la web local en `ALLOWED_ORIGINS` (`FRONTEND_PORT`). Si
 `ENVIRONMENT` no es un valor admitido (app/core/entornos_admitidos.py) se para: la API no arrancaría.
 
-`infra` (`CONTECFLOW_INFRA_DOCKER=auto` por defecto; `0` lo omite): con Docker disponible levanta
-`postgres` y `redis` del compose y pone `DATABASE_URL`/`REDIS_URL` en ellos, pero SOLO si la base
-del `.env` es SQLite sin datos (instalación nueva) o ya es el PostgreSQL de Docker. Una SQLite con
-usuarios se conserva (no se cambia de base a nadie en silencio). Si `DATABASE_URL` viene del entorno
-del proceso, no toca nada. Si el `.env` apunta al PostgreSQL de Docker y Docker no responde, se para.
+`infra` (modo `setup dev`): levanta `postgres` y `redis` del compose y pone `DATABASE_URL`/`REDIS_URL`
+en ellos. 02-12-2026: SQLite ya no es una base de trabajo (incidente del pool agotado: en SQLite no hay
+tiempo máximo de consulta ni se comporta como producción). Si el `.env` apunta a una SQLite, se pasa
+al PostgreSQL de Docker con un aviso; el fichero SQLite se deja intacto (no se migran sus datos). Sin
+Docker, se para con un mensaje claro: ya no se cae a SQLite en silencio. Un PostgreSQL propio en el
+`.env` o un `DATABASE_URL` del entorno del proceso no se tocan. `CONTECFLOW_INFRA_DOCKER=0` solo vale
+con un PostgreSQL propio.
 
 `base`: SQLite → `PRAGMA quick_check` (si falla, quita `-wal`/`-shm` y repite); con
 `--rehacer-vacia`, una SQLite sin usuarios se borra y se rehace. Después `scripts/migrar.py`,
@@ -242,7 +244,11 @@ def _esperar(prueba, segundos: int) -> bool:
 
 def preparar_infra() -> int:
     if (os.environ.get("CONTECFLOW_INFRA_DOCKER") or "auto").strip().lower() in ("0", "no", "off", "false"):
-        info("Infraestructura Docker omitida (CONTECFLOW_INFRA_DOCKER=0): se usa la base del .env")
+        if _fichero_sqlite(_url_de_la_base(Env(ENV))) is not None:
+            fallo("CONTECFLOW_INFRA_DOCKER=0 con una base SQLite: ya no se trabaja con SQLite. Quita la "
+                  "variable (se usará PostgreSQL en Docker) o pon un PostgreSQL propio en DATABASE_URL.")
+            return 1
+        info("Infraestructura Docker omitida (CONTECFLOW_INFRA_DOCKER=0): se usa el PostgreSQL del .env")
         return 0
     if os.environ.get("DATABASE_URL"):
         info("DATABASE_URL viene del entorno: no se levanta PostgreSQL en Docker ni se toca el .env")
@@ -254,9 +260,8 @@ def preparar_infra() -> int:
     if fichero is not None:
         n = _usuarios_sqlite(fichero)
         if n:
-            info(f"Base SQLite con datos ({fichero.name}, {n} usuarios): se conserva; "
-                 "no se levanta PostgreSQL en Docker")
-            return 0
+            aviso(f"La base del .env es SQLite ({fichero.name}, {n} usuarios). Se pasa a PostgreSQL en Docker; "
+                  "el fichero se deja intacto y sus datos NO se migran (setup demo|clean siembra la nueva).")
     elif not docker_pg:
         info("La base del .env es un PostgreSQL propio: no se levanta el de Docker")
         return 0
@@ -266,8 +271,9 @@ def preparar_infra() -> int:
             fallo("El .env usa el PostgreSQL de Docker y Docker no responde. Arranca Docker y repite, "
                   "o cambia DATABASE_URL en el .env.")
             return 1
-        info("Docker no disponible: se usa SQLite")
-        return 0
+        fallo("Docker no está disponible y el modo dev necesita PostgreSQL y Redis en Docker. "
+              "Instala o arranca Docker Desktop (setup check lo comprueba) y repite.")
+        return 1
 
     _completar_env_compose(env)
     asegurar_volumenes_persistentes()
@@ -288,8 +294,8 @@ def preparar_infra() -> int:
         if docker_pg:
             fallo("PostgreSQL de Docker no respondió en 30 s; revisa: docker compose logs postgres")
             return 1
-        aviso("PostgreSQL de Docker no respondió en 30 s: se sigue con SQLite")
-        return 0
+        fallo("PostgreSQL de Docker no respondió en 30 s; revisa: docker compose logs postgres")
+        return 1
     redis_ok = _esperar(lambda: "PONG" in (_compose(
         "exec", "-T", "redis", "sh", "-c",
         'redis-cli ${REDIS_PASSWORD:+--no-auth-warning -a "$REDIS_PASSWORD"} ping').stdout or ""), 15)

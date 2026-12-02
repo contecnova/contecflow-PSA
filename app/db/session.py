@@ -13,6 +13,7 @@ from typing import Generator, Optional
 from app.core.config import settings
 from app.db import contexto_de_tenant as _ctx
 import logging
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -290,6 +291,9 @@ if _is_sqlite:
     engine = create_engine(
         _url,
         connect_args={"check_same_thread": False},
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        pool_timeout=settings.DB_POOL_TIMEOUT,
         echo=False,
     )
 
@@ -309,12 +313,41 @@ else:
     # PostgreSQL — pool optimizado para producción
     engine = create_engine(
         _url,
-        pool_size=10,
-        max_overflow=20,
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        pool_timeout=settings.DB_POOL_TIMEOUT,
         pool_pre_ping=True,       # reconecta automáticamente si la conexión muere
         pool_recycle=3600,        # recicla conexiones cada hora
         echo=False,
     )
+
+
+_engine_analitica = None
+_engine_analitica_lock = threading.Lock()
+
+
+def motor_de_analitica():
+    """Motor del motor analítico (solo PostgreSQL): pool propio y limitado, y réplica si hay.
+
+    Separado del pool principal para que las consultas pesadas de analítica no agoten las
+    conexiones del login y la operativa (incidente 02-12-2026). En SQLite devuelve `engine`.
+    """
+    global _engine_analitica
+    if _is_sqlite:
+        return engine
+    if _engine_analitica is None:
+        with _engine_analitica_lock:
+            if _engine_analitica is None:
+                _engine_analitica = create_engine(
+                    settings.ANALITICA_DATABASE_URL or _url,
+                    pool_size=settings.ANALITICA_POOL_SIZE,
+                    max_overflow=settings.ANALITICA_MAX_OVERFLOW,
+                    pool_timeout=settings.ANALITICA_POOL_TIMEOUT,
+                    pool_pre_ping=True,
+                    pool_recycle=3600,
+                    echo=False,
+                )
+    return _engine_analitica
 
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, class_=TenantSession)

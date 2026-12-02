@@ -102,8 +102,16 @@ def ejecutar_principal(db, sql: str, org_id: str, *, limite: int, tiempo_max_ms:
                          avisos=["desarrollo: SQLite sin tiempo máximo ni control de coste"])
     from app.services.analitica.catalogo.vistas import GUC_EMPRESA, ROL_ANALITICA
     from app.services.analitica.sql.coste import comprobar_coste
+    from sqlalchemy.exc import TimeoutError as PoolAgotado
+    from app.db.session import motor_de_analitica
     avisos: list[str] = []
-    with bind.connect() as conexion:
+    try:
+        conexion_ctx = motor_de_analitica().connect()
+    except PoolAgotado as exc:
+        # Pool propio de analítica lleno: se rechaza esta consulta y el resto de la app sigue.
+        from app.core.codigos_de_error import error
+        raise error(503, "analitica_ocupada") from exc
+    with conexion_ctx as conexion:
         transaccion = conexion.begin()
         try:
             conexion.exec_driver_sql("SET TRANSACTION READ ONLY")

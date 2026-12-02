@@ -88,24 +88,34 @@ Convenciones: las pantallas se nombran como aparecen en español y con su ruta (
 
 ## Inicio rápido
 
-Primer arranque en local (instala dependencias, crea `.env`, aplica migraciones, siembra y arranca API, worker, beat y web):
+Desde el 02-12-2026 el setup levanta **todo en Docker, igual que en producción** (PostgreSQL, Redis,
+almacén S3, migraciones, API, worker, beat, web y observabilidad), con controles previos del equipo,
+copias y actualización. Necesita Docker Desktop (en Windows, si falta, el setup lo instala con winget).
 
 ```bash
-./setup.sh demo        # Linux / macOS (o Git Bash): con datos de demostración
-./setup.sh clean       # base vacía salvo el usuario admin
+./setup.sh install     # Linux / macOS (o Git Bash): controles, construye y arranca; base vacía: pregunta demo/clean
+./setup.sh demo        # igual, con datos de demostración
+./setup.sh clean       # igual, con base vacía salvo el usuario admin
 ./setup.sh start       # arranques siguientes (conserva la base)
-./setup.sh stop
+./setup.sh stop        # para los contenedores (conserva los datos)
+./setup.sh update      # git pull, copia previa, imágenes nuevas, migraciones y salud
+./setup.sh status | check | backup | restore <carpeta>
 ```
 
 ```bat
 rem Windows, en la carpeta del repositorio (en PowerShell: .\setup.bat demo)
-setup.bat demo
-setup.bat clean
+setup.bat install
 setup.bat start
 setup.bat stop
+setup.bat update
 ```
 
-| Qué | URL en local | URL con `setup docker` |
+**Modo programador** (`setup dev ...`): la API y la web corren en el equipo con recarga en caliente
+para programar; PostgreSQL y Redis siguen en Docker (ya no hay SQLite). Mismos subcomandos:
+`setup dev install|demo|clean|start|stop|update|backup|restore`. No es «la versión de pruebas»: las
+pruebas y la demo van con el stack Docker.
+
+| Qué | URL con `setup dev` | URL con el stack Docker (por defecto) |
 |---|---|---|
 | Aplicación web | <http://localhost:3000> | <http://localhost:8080> |
 | API | <http://localhost:8000/api/v1> | <http://localhost:8080/api/v1> (por nginx) |
@@ -305,9 +315,13 @@ Para abrir la API a la red local: `BACKEND_HOST=0.0.0.0 ./setup.sh start` o `set
 | Worker de Celery | `--concurrency=2` | `--pool=solo` (Celery en Windows no usa el pool por defecto) |
 | Consola | — | `PYTHONUTF8=1` para que el sembrado no falle por la página de códigos (también lo fija `setup.sh`, por igual) |
 
-### 3.4 Modo Docker (`setup docker`)
+### 3.4 Modo Docker (por defecto: `setup install|demo|clean|start|stop|status|update|check`)
 
-Lo hace `scripts/docker_stack.py` (igual en los dos lanzadores): completa el `.env`, crea los volúmenes persistentes, construye y levanta infraestructura + `app` + `observability`, intenta `host-metrics` aparte, espera a la API (5 min), alinea la contraseña de Grafana y, con `demo`/`clean`, siembra dentro del contenedor `api`. Detalle en [4](#4-docker-y-observabilidad).
+Lo hace `scripts/docker_stack.py` (igual en los dos lanzadores). Antes de nada, `comprobar`
+(`setup check`): Docker instalado (Windows: winget lo instala), WSL2, daemon (lo enciende), Docker
+Compose v2 (≥ 2.20 recomendado), memoria de Docker (≥ 4 GB, aviso < 6), disco libre (≥ 10 GB, aviso
+< 20), puertos publicados libres o ya del stack, git y aviso si el modo dev sigue arrancado. Después
+completa el `.env`, crea los volúmenes persistentes, construye y levanta infraestructura + `app` + `observability`, intenta `host-metrics` aparte, espera a la API (5 min), alinea la contraseña de Grafana y, con `demo`/`clean`, siembra dentro del contenedor `api`. Detalle en [4](#4-docker-y-observabilidad).
 
 ### 3.5 Qué escribe en `.env`
 
@@ -1415,7 +1429,12 @@ BACKUP_DIR=/srv/copias BACKUP_KEEP=30 ./scripts/backup.sh
 
 Variables: `BACKUP_DIR`, `BACKUP_KEEP`, `S3_VOLUME`, `POSTGRES_USER`, `POSTGRES_DB` (del entorno o del `.env`). Si un paso falla, borra la copia a medias y sale con error. La copia **no se cifra**: guárdala en un destino con control de acceso (contiene datos personales).
 
-**Instalación local (SQLite o PostgreSQL sin Docker, y `uploads/`)**: `./setup.sh backup`, `setup.bat backup` o `make backup` (los tres llaman a `scripts/copia_local.py`):
+**Stack Docker (por defecto)**: `./setup.sh backup` o `setup.bat backup` llaman a `scripts/copia_docker.py`
+(02-12-2026), la versión en Python de `backup.sh` que funciona también en Windows: mismas piezas
+(`base.dump`, `ficheros.tar.gz`, `MANIFIESTO`), carpeta `backups/contecflow-docker-<fecha>`, misma
+retención. `setup update` hace una antes de actualizar (`-antes-de-actualizar`) y no actualiza si falla.
+
+**Modo dev (PostgreSQL propio sin Docker, y `uploads/`)**: `./setup.sh dev backup`, `setup.bat dev backup` o `make backup` (los tres llaman a `scripts/copia_local.py`):
 
 1. SQLite: copia consistente con la API de backup de `sqlite3` (vale con la app arrancada y el WAL activo) y `PRAGMA integrity_check` sobre la copia. PostgreSQL local: `pg_dump -Fc` (contraseña por `PGPASSWORD`) y `pg_restore --list`.
 2. `UPLOAD_DIR` (por defecto `uploads/`) en `uploads.zip`, comprobado con `testzip`. Si hay almacenamiento S3 configurado, avisa: eso lo copia `scripts/backup.sh`.
@@ -1446,7 +1465,12 @@ Además: `scripts/deploy.sh` hace una copia antes de cada despliegue (y se para 
 
 Sin `--borra-lo-que-hay` no hace nada. No mira `ENVIRONMENT` (es la vía de recuperación también en producción). Si el código desplegado espera una revisión más nueva que la de la copia, el servicio `migrate` la llevará a la cabeza al volver a levantar con `--profile app up -d`.
 
-**Instalación local**: `./setup.sh restore <carpeta>`, `setup.bat restore <carpeta>` o `make restore COPIA=<carpeta>` (vale también la ruta del `MANIFIESTO`):
+**Stack Docker (por defecto)**: `./setup.sh restore <carpeta>` o `setup.bat restore <carpeta>`
+(`scripts/copia_docker.py`): verifica huellas y paquete sin tocar nada, pide escribir `RESTAURAR`,
+hace una copia de lo actual (`-antes-de-restaurar`), para `api`/`worker`/`beat`, restaura base y
+volumen S3 y los vuelve a arrancar.
+
+**Modo dev**: `./setup.sh dev restore <carpeta>`, `setup.bat dev restore <carpeta>` o `make restore COPIA=<carpeta>` (vale también la ruta del `MANIFIESTO`):
 
 1. Verifica la copia entera sin tocar nada: huellas del `MANIFIESTO`, `integrity_check` de la base y `testzip` de `uploads.zip` (rechaza rutas fuera de la carpeta). Una copia dañada no se restaura.
 2. Para la app (en Windows, con la base abierta no se puede reemplazar el fichero) y pide escribir `RESTAURAR`.
@@ -1468,12 +1492,23 @@ Las copias locales contienen datos personales: mismo control de acceso que la ba
 
 ## 11. Actualizar a una versión nueva
 
-### 11.1 Instalación local
+### 11.1 Instalación con el setup (stack Docker, por defecto)
+
+```bash
+./setup.sh update          # Windows: setup.bat update
+```
+
+Desde el 02-12-2026 `update` lo hace todo: controles previos, `git pull --ff-only` si no hay cambios
+locales sin confirmar (si los hay, avisa y reconstruye con el código actual), copia de seguridad
+previa (si falla, no actualiza), `pull` de las imágenes de terceros, reconstrucción con `--pull`,
+migraciones (servicio `migrate`; si fallan la API no arranca) y espera de salud.
+
+En el modo programador:
 
 ```bash
 git pull
-./setup.sh update          # Windows: setup.bat update
-./setup.sh start           # Windows: setup.bat start
+./setup.sh dev update      # Windows: setup.bat dev update
+./setup.sh dev start       # Windows: setup.bat dev start
 ```
 
 `update` reinstala dependencias de Python y npm solo si cambiaron, completa el `.env`, migra con `scripts/migrar.py` (copia previa si hay revisiones destructivas, una sola cabeza), comprueba el esquema real y prepara el rol de aplicación. `start` vuelve a aplicar las migraciones pendientes antes de arrancar, así que un `git pull` seguido de `start` tampoco deja la base atrás.
@@ -1662,7 +1697,7 @@ Rutas de la API obsoletas (siguen respondiendo, fuera de OpenAPI; pasa tus integ
 | `El backend no respondió en 60 segundos` / `El puerto 8000 sigue ocupado` | Puerto ocupado o error de Python | `lsof -i :8000` (Windows: `netstat -ano`), lee `/tmp/contecflow-backend.log` o `%TEMP%\contecflow-backend.err.log`; cambia `BACKEND_PORT` |
 | `Celery worker no ha arrancado (¿Redis parado?)`; tareas que no corren (SLA, buzón, avisos) | Sin Redis o sin `REDIS_URL` (en Windows el `.env` del setup no la trae) | Levanta Redis (`docker compose up -d redis`) y define `REDIS_URL`; revisa los logs del worker y beat |
 | Worker de Celery falla en Windows | El pool por defecto no funciona en Windows | `--pool=solo` (lo pone `setup.bat`) |
-| Docker no disponible y el setup sigue con SQLite | `setup.sh` vuelve a SQLite si Docker o el `up` fallan | Arranca Docker y repite `./setup.sh update`; mira el aviso «usando SQLite como fallback» |
+| El setup para con «Docker no está disponible» | Desde el 02-12-2026 no hay vuelta a SQLite: todo necesita Docker | `setup check` dice qué falta (Docker, WSL2, memoria, disco, puertos); arréglalo y repite |
 | `external volume "contecflow_postgres_data" not found` | Máquina nueva sin los volúmenes externos | `docker volume create contecflow_postgres_data contecflow_s3_data` |
 | `define POSTGRES_PASSWORD` (u otra) al hacer `up` | Variable obligatoria del compose ausente | `./setup.sh update` o `setup docker` la generan; o defínela en `.env` |
 | Grafana no arranca: `GRAFANA_ADMIN_PASSWORD vacia o 'admin'` | Contraseña de Grafana no definida | `setup docker` la genera; o defínela |

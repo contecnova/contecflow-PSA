@@ -4,13 +4,28 @@ Un único script para los dos lanzadores, para que hagan exactamente lo mismo en
 Windows, macOS y Linux. Solo usa la biblioteca estándar: corre con cualquier
 Python 3.8+ (el del sistema o el de .venv), sin instalar dependencias.
 
-    python scripts/docker_stack.py arrancar [demo|clean]
+02-12-2026: es el modo POR DEFECTO de los dos lanzadores (`setup install|demo|clean|start|stop|
+update|status|check|backup|restore`); el modo sin contenedores para programar es `setup dev ...`.
+
+    python scripts/docker_stack.py comprobar                    # controles previos (setup check)
+    python scripts/docker_stack.py arrancar [demo|clean|preguntar]
+    python scripts/docker_stack.py actualizar                   # setup update
     python scripts/docker_stack.py parar
     python scripts/docker_stack.py estado
     python scripts/docker_stack.py limpiar     # docker-clean: borra solo los volúmenes regenerables
 
+`comprobar` (también al principio de `arrancar` y `actualizar`): Docker instalado (en Windows, si
+falta, lo instala con winget; WSL2 comprobado), daemon en marcha (lo enciende), Docker Compose v2
+(≥ 2.20 recomendado), memoria de Docker (≥ 4 GB; aviso por debajo de 6), disco libre (≥ 10 GB;
+aviso por debajo de 20), puertos publicados libres o ya del propio stack, git, y aviso si el modo
+dev sigue arrancado (dos planificadores sobre la misma base).
+
+`actualizar`: controles; `git pull --ff-only` si el repositorio no tiene cambios locales; copia
+de seguridad previa (scripts/copia_docker.py) si la base ya tiene esquema; `pull` de las imágenes
+de terceros; reconstrucción con `--pull`; migraciones (servicio `migrate`) y espera de salud.
+
 `arrancar`:
-  1. Comprueba Docker y, si el daemon está parado, intenta encenderlo.
+  1. Controles previos (`comprobar`).
   2. Completa el .env con lo que el compose exige y falta (credenciales de
      Postgres/S3, rol de aplicación APP_DB_USER/APP_DB_PASSWORD, METRICS_AUTH_TOKEN, usuario y contraseña de Grafana, el origen
      de la web en ALLOWED_ORIGINS). Los secretos se GENERAN una vez y se guardan
@@ -352,7 +367,7 @@ def urls(env: Env) -> None:
     print(f"  Alertmanager:  http://{alm[0]}:{alm[1]}")
     print("")
     print("  Logs:  docker compose logs -f api worker beat")
-    print("  Parar: setup docker-stop   (conserva los datos)")
+    print("  Parar: setup stop   (conserva los datos)")
     print("")
 
 
@@ -467,8 +482,192 @@ def exportar_certificados_del_equipo() -> int:
     return len(pems)
 
 
-def arrancar(modo: str = "") -> None:
+# ── Controles previos (02-12-2026) ───────────────────────────────────────────
+
+MIN_RAM_GB, AVISO_RAM_GB = 4, 6
+MIN_DISCO_GB, AVISO_DISCO_GB = 10, 20
+
+
+def _instalar_docker() -> None:
+    """Docker no está: en Windows se instala con winget (pide permisos); en el resto se explica."""
+    sistema = platform.system()
+    if sistema == "Windows" and shutil.which("winget"):
+        info("Docker Desktop no está instalado. Instalándolo con winget (Windows pedirá permisos)...")
+        r = subprocess.run(["winget", "install", "-e", "--id", "Docker.DockerDesktop",
+                            "--accept-package-agreements", "--accept-source-agreements"])
+        if r.returncode == 0:
+            ok("Docker Desktop instalado. Cierra la sesión de Windows (o reinicia), abre Docker Desktop "
+               "una vez para aceptar sus condiciones y repite este comando.")
+        else:
+            fallo("winget no pudo instalar Docker Desktop: "
+                  "https://docs.docker.com/desktop/setup/install/windows-install/")
+    elif sistema == "Darwin":
+        fallo("Instala Docker Desktop: `brew install --cask docker` o "
+              "https://docs.docker.com/desktop/setup/install/mac-install/")
+    else:
+        fallo("Instala Docker Engine y el plugin compose: https://docs.docker.com/engine/install/ "
+              "(y añade tu usuario al grupo docker).")
+    raise SystemExit(1)
+
+
+def _wsl_listo() -> bool:
+    if platform.system() != "Windows":
+        return True
+    try:
+        return subprocess.run(["wsl", "--status"], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _version_compose() -> tuple:
+    r = subprocess.run(["docker", "compose", "version", "--short"], capture_output=True, text=True)
+    if r.returncode != 0:
+        return ()
+    try:
+        return tuple(int(x) for x in r.stdout.strip().lstrip("v").split("-")[0].split(".")[:2])
+    except ValueError:
+        return ()
+
+
+def _puertos_del_stack(env: "Env") -> list:
+    """(nombre, variable, puerto) de lo que publica el stack en el equipo."""
+    lista = [("web", "WEB_PORT", "127.0.0.1:8080"), ("Grafana", "GRAFANA_PORT", "127.0.0.1:3001"),
+             ("Prometheus", "PROMETHEUS_PORT", "127.0.0.1:9090"),
+             ("Alertmanager", "ALERTMANAGER_PORT", "127.0.0.1:9093"),
+             ("PostgreSQL", "POSTGRES_PORT", "127.0.0.1:" + (os.environ.get("CF_POSTGRES_PORT") or "5434")),
+             ("Redis", "REDIS_PORT", "127.0.0.1:" + (os.environ.get("CF_REDIS_PORT") or "6381"))]
+    return [(n, v, _puerto(os.environ.get(v) or env.leer(v), d)[1]) for n, v, d in lista]
+
+
+def _puerto_ocupado(puerto: str) -> bool:
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", int(puerto))) == 0
+
+
+def _puertos_propios() -> set:
+    r = subprocess.run(["docker", "ps", "--filter", "name=contecflow-", "--format", "{{.Ports}}"],
+                       capture_output=True, text=True)
+    propios = set()
+    for linea in (r.stdout or "").splitlines():
+        for trozo in linea.split(","):
+            if "->" in trozo:
+                propios.add(trozo.split("->")[0].rsplit(":", 1)[-1].strip())
+    return propios
+
+
+def comprobar() -> None:
+    """Todo lo que el stack necesita del equipo; para con un mensaje claro si algo falta."""
+    info("Controles previos del equipo...")
+    if not shutil.which("docker"):
+        _instalar_docker()
+    if not _wsl_listo():
+        fallo("WSL2 no está disponible y Docker Desktop lo necesita. En una consola de administrador: "
+              "`wsl --install`, reinicia y repite.")
+        raise SystemExit(1)
     asegurar_docker()
+    version = _version_compose()
+    if not version:
+        fallo("Hace falta Docker Compose v2 (`docker compose`); `docker-compose` v1 ya no está soportado. "
+              "Actualiza Docker Desktop o el plugin compose.")
+        raise SystemExit(1)
+    if version < (2, 20):
+        aviso(f"Docker Compose {'.'.join(map(str, version))}: se recomienda 2.20 o superior (actualiza Docker).")
+    r = subprocess.run(["docker", "info", "--format", "{{.MemTotal}}"], capture_output=True, text=True)
+    try:
+        ram = int(r.stdout.strip()) / 1024 ** 3
+    except ValueError:
+        ram = 0
+    if ram and ram < MIN_RAM_GB:
+        fallo(f"Docker solo tiene {ram:.1f} GB de memoria; el stack necesita al menos {MIN_RAM_GB} GB "
+              "(Docker Desktop → Settings → Resources, o .wslconfig en Windows).")
+        raise SystemExit(1)
+    if ram and ram < AVISO_RAM_GB:
+        aviso(f"Docker tiene {ram:.1f} GB de memoria; con menos de {AVISO_RAM_GB} GB el stack irá justo.")
+    libre = shutil.disk_usage(RAIZ).free / 1024 ** 3
+    if libre < MIN_DISCO_GB:
+        fallo(f"Solo quedan {libre:.1f} GB libres en el disco; hacen falta al menos {MIN_DISCO_GB} GB "
+              "(imágenes, base y copias). Libera espacio (p. ej. `docker system prune`).")
+        raise SystemExit(1)
+    if libre < AVISO_DISCO_GB:
+        aviso(f"Quedan {libre:.1f} GB libres en el disco; se recomiendan {AVISO_DISCO_GB} GB.")
+    if ENV.exists():
+        propios = _puertos_propios()
+        ocupados = [(n, v, p) for n, v, p in _puertos_del_stack(Env(ENV))
+                    if p not in propios and _puerto_ocupado(p)]
+        if ocupados:
+            for n, v, p in ocupados:
+                fallo(f"El puerto {p} ({n}) lo usa otro programa. Ciérralo o cambia {v} en el .env.")
+            raise SystemExit(1)
+    puerto_dev = os.environ.get("BACKEND_PORT") or "8000"
+    if _puerto_ocupado(puerto_dev):
+        aviso(f"Hay algo escuchando en {puerto_dev} (¿el modo dev?). Páralo con `setup dev stop`: dos "
+              "planificadores sobre la misma base duplican las tareas programadas.")
+    if not shutil.which("git"):
+        aviso("git no está instalado: `setup update` no podrá traer el código nuevo.")
+    ok(f"Equipo listo (Compose {'.'.join(map(str, version))}, Docker {ram:.1f} GB, disco libre {libre:.0f} GB)")
+
+
+def _traer_codigo() -> None:
+    if not (RAIZ / ".git").exists() or not shutil.which("git"):
+        aviso("No es un repositorio git (o falta git): se actualiza con el código que hay.")
+        return
+    cambios = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=RAIZ,
+                             capture_output=True, text=True).stdout.strip()
+    if cambios:
+        aviso("Hay cambios locales sin confirmar: no se trae código nuevo (se reconstruye con el actual).")
+        return
+    info("Trayendo el código nuevo (git pull --ff-only)...")
+    if subprocess.run(["git", "pull", "--ff-only"], cwd=RAIZ).returncode != 0:
+        aviso("git pull no se ha podido hacer (¿sin red o ramas divergentes?): se sigue con el código actual.")
+    else:
+        ok("Código al día")
+
+
+def _base_con_esquema(env: "Env") -> bool:
+    r = compose("exec", "-T", "postgres", "psql", "-U", env.leer("POSTGRES_USER"), "-d", env.leer("POSTGRES_DB"),
+                "-tAc", "select count(*) from alembic_version", capturar=True)
+    return r.returncode == 0 and (r.stdout or "").strip() not in ("", "0")
+
+
+def actualizar() -> None:
+    comprobar()
+    _traer_codigo()
+    env = asegurar_env()
+    asegurar_volumenes_persistentes()
+    compose("up", "-d", "postgres", capturar=True)
+    if esperar_sano("contecflow-postgres", 60) and _base_con_esquema(env):
+        info("Copia de seguridad antes de actualizar...")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import copia_docker
+        try:
+            copia_docker.hacer_copia("-antes-de-actualizar")
+        except copia_docker.ErrorDeCopia as e:
+            fallo(f"No se ha podido hacer la copia previa ({e}); no se actualiza sin copia.")
+            raise SystemExit(1)
+    info("Descargando las versiones nuevas de las imágenes de terceros...")
+    if compose(*PERFILES, "pull", "--ignore-buildable", "--quiet", capturar=True).returncode != 0:
+        aviso("No se han podido descargar todas las imágenes (¿sin red?): se usan las que hay.")
+    arrancar("", reconstruir=True, controles=False)
+    ok("Actualización completada")
+
+
+def _preguntar_modo() -> str:
+    if not sys.stdin.isatty():
+        info("Base sin usuarios y sin consola: se siembra en modo demo")
+        return "demo"
+    print("\nInicialización de datos\n  1) demo  - carga datos de demo\n  2) clean - base vacía salvo usuario admin")
+    try:
+        eleccion = input("Elige [1/2] (por defecto 1): ").strip()
+    except EOFError:
+        eleccion = ""
+    return "clean" if eleccion == "2" else "demo"
+
+
+def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) -> None:
+    if controles:
+        comprobar()
     env = asegurar_env()
     asegurar_volumenes_persistentes()
     preparar_base(env)
@@ -478,7 +677,7 @@ def arrancar(modo: str = "") -> None:
     info("Construyendo imágenes (la primera vez tarda varios minutos: API y frontend)...")
     # api, worker, beat y migrate comparten la imagen contecflow-api:local: se construye una vez
     # (con migrate) y no cuatro (cada exportación cuesta más de un minuto). Más la web.
-    r = compose(*PERFILES, "build", "migrate", "web")
+    r = compose(*PERFILES, "build", *(["--pull"] if reconstruir else []), "migrate", "web")
     if r.returncode != 0:
         fallo("No se han podido construir las imágenes; revisa el mensaje de arriba.")
         fallo("Si dice SELF_SIGNED_CERT_IN_CHAIN o CERTIFICATE_VERIFY_FAILED: la red usa un proxy con su "
@@ -515,10 +714,14 @@ def arrancar(modo: str = "") -> None:
             aviso(f"{nombre} no está en marcha: docker compose logs {nombre.split('-', 1)[1]}")
     _sincronizar_grafana(env)
 
+    if modo == "preguntar":
+        modo = _preguntar_modo() if not _hay_usuarios() else ""
+        if not modo:
+            info("La base ya tiene usuarios: se conserva")
     if modo in ("demo", "clean"):
         _sembrar(modo)
     elif not _hay_usuarios():
-        aviso("La base no tiene usuarios todavía. Siembra con:  setup docker demo   o   setup docker clean")
+        aviso("La base no tiene usuarios todavía. Siembra con:  setup demo   o   setup clean")
     urls(env)
 
 
@@ -568,10 +771,14 @@ def main(argv: list) -> int:
         modo = (argv[2] if len(argv) > 2 else "").lower()
         modo = {"seed": "demo", "zero": "clean", "cero": "clean", "admin-only": "clean",
                 "admin_only": "clean"}.get(modo, modo)
-        if modo not in ("", "demo", "clean"):
+        if modo not in ("", "demo", "clean", "preguntar"):
             fallo(f"Modo de datos inválido: {modo} (usa demo|clean)")
             return 1
         arrancar(modo)
+    elif orden == "comprobar":
+        comprobar()
+    elif orden == "actualizar":
+        actualizar()
     elif orden == "parar":
         parar()
     elif orden == "limpiar":

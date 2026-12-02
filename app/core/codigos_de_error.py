@@ -395,6 +395,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "analitica_sin_metrica_sql_apagado": "No hay una métrica certificada para esta pregunta y la consulta libre está desactivada en tu empresa",
     "analitica_sin_respuesta": "No se ha podido responder a esta pregunta con los datos disponibles",
     "analitica_sod_certificacion": "Quien creó la métrica no puede certificarla; debe hacerlo otro administrador",
+    "analitica_ocupada": "El motor analítico está al máximo de consultas a la vez; inténtalo en unos segundos",
     "analitica_sql_libre_desactivado": "La consulta libre está desactivada ({alcance}); usa una métrica certificada{metrica}",
     "analitica_sql_no_valido": "La consulta no es válida: {motivo}",
     "analitica_sql_rechazado": "La consulta se ha rechazado por seguridad",

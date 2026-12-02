@@ -8620,6 +8620,7 @@ const zh = {
     analitica_sql_libre_desactivado: "自由查询已禁用（{alcance}）；请使用认证指标{metrica}",
     analitica_sql_no_valido: "查询无效：{motivo}",
     analitica_sql_rechazado: "出于安全原因，该查询被拒绝",
+    analitica_ocupada: "分析引擎的并发查询已达上限，请几秒后重试",
     analitica_tiempo_agotado: "查询超过最长时间 {segundos} 秒",
     analitica_tope_de_gasto: "公司已达到分析引擎每日 AI 支出上限（{tope}）",
     analitica_vista_no_permitida: "查询使用了不允许的数据源（{vista}）",

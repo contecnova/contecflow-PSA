@@ -8623,6 +8623,7 @@ const en = {
     analitica_sql_libre_desactivado: "Free queries are disabled ({alcance}); use a certified metric{metrica}",
     analitica_sql_no_valido: "The query is not valid: {motivo}",
     analitica_sql_rechazado: "The query was rejected for security reasons",
+    analitica_ocupada: "The analytics engine is at its limit of simultaneous queries; try again in a few seconds",
     analitica_tiempo_agotado: "The query exceeded the maximum time of {segundos} s",
     analitica_tope_de_gasto: "The company has reached the daily AI spending cap of the analytics engine ({tope})",
     analitica_vista_no_permitida: "The query uses a data source that is not allowed ({vista})",

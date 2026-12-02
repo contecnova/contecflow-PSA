@@ -536,6 +536,13 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `AI_MODELS_LIST_TIMEOUT_SECONDS` | `30` | IA «Sincronizar modelos» — timeout (s) |
 | `DEVELOPER_TOKEN_TTL_MINUTES` | `60` | TTL del token de aplicación del portal de desarrolladores (minutos) |
 | `DATABASE_MIGRATIONS_URL` | `''` | Conexión del propietario para las migraciones y la configuración de RLS cuando `DATABASE_URL` usa el rol de aplicación sin privilegios (vacío: `DATABASE_URL`). |
+| `DB_POOL_SIZE` | `10` | Conexiones fijas del pool principal por proceso (total = workers × (tamaño + extra)). |
+| `DB_MAX_OVERFLOW` | `20` | Conexiones extra del pool principal por proceso. |
+| `DB_POOL_TIMEOUT` | `10` | Segundos de espera de una conexión libre antes de fallar (mejor error rápido que cola). |
+| `ANALITICA_DATABASE_URL` | `''` | Réplica de lectura para el motor analítico (vacío: la base principal con pool propio). |
+| `ANALITICA_POOL_SIZE` | `5` | Conexiones fijas del pool propio del motor analítico por proceso. |
+| `ANALITICA_MAX_OVERFLOW` | `5` | Conexiones extra del pool del motor analítico. |
+| `ANALITICA_POOL_TIMEOUT` | `5` | Espera máxima (s); si se agota, la consulta responde `analitica_ocupada` (503) y el resto de la app sigue. |
 | `TENANT_ENTRY_MODE` | `'email_selector'` | Cómo entran los usuarios en su empresa: `email_selector` (elegir tras la contraseña) o `subdomain`. Un modo por despliegue. |
 | `TENANT_ROOT_DOMAIN` | `''` | Modo subdominio: se accede a las empresas en `<slug>.TENANT_ROOT_DOMAIN` (además del dominio propio de cada empresa). |
 | `TENANT_SELECTION_TOKEN_MINUTES` | `5` | Vida del token que solo permite elegir empresa tras la contraseña. |

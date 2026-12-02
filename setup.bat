@@ -3,24 +3,28 @@ setlocal EnableDelayedExpansion
 
 :: Contecflow - Script de instalación para Windows
 :: Uso (sin argumentos muestra esta lista):
-::   setup.bat demo^|clean - instala y arranca con modo de datos
-::   setup.bat install  - instala y pregunta el modo de datos
-::   setup.bat start    - solo arranca
-::   setup.bat start demo^|clean - solo arranca con modo de datos
-::   setup.bat stop     - para los servicios
-::   setup.bat update   - actualiza dependencias y esquema (migraciones)
-::   setup.bat docker [demo^|clean] - TODO en Docker (app + Grafana/Prometheus/Alertmanager)
-::   setup.bat docker-status - estado de los contenedores y URLs
-::   setup.bat docker-stop / docker-clean - para Docker (clean borra los volumenes regenerables; conserva PostgreSQL y S3)
-::   setup.bat backup   - copia local (SQLite o PostgreSQL + uploads) en backups\
+:: 02-12-2026: Docker es el modo POR DEFECTO, igual que produccion (todo el stack en contenedores,
+:: con controles previos, copias y actualizacion). El modo sin contenedores de app queda como
+:: `setup.bat dev ...`, solo para programar con recarga en caliente, y tambien con PostgreSQL y
+:: Redis en Docker (nunca SQLite). Logica en scripts\docker_stack.py y scripts\copia_docker.py.
+::   setup.bat install  - controles, construye y arranca todo; si la base esta vacia pregunta demo/clean
+::   setup.bat demo^|clean - igual, sembrando ese modo de datos
+::   setup.bat start [demo^|clean] - arranca (reconstruye lo que haya cambiado)
+::   setup.bat stop     - para todos los contenedores (conserva los datos)
+::   setup.bat status   - estado de los contenedores y URLs
+::   setup.bat update   - git pull, copia previa, imagenes nuevas, migraciones y salud
+::   setup.bat check    - solo los controles previos (Docker, WSL2, Compose, memoria, disco, puertos)
+::   setup.bat backup   - copia de la base y los ficheros del stack en backups\
 ::   setup.bat restore ^<carpeta^> - restaura una copia (verifica integridad antes)
+::   setup.bat docker-clean - borra los volumenes regenerables (conserva PostgreSQL y S3)
+::   setup.bat dev [install^|demo^|clean^|start^|stop^|update^|backup^|restore] - modo programador
 ::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
 ::   setup.bat release ...  - proceso de version (scripts\release.py)
 ::   SETUP_INIT_MODE=demo^|clean setup.bat start  - modo no interactivo (CI/CD)
 ::   BACKEND_PORT / FRONTEND_PORT / CF_POSTGRES_PORT / CF_REDIS_PORT - puertos (8000 / 3000 / 5434 / 6381)
 ::   BACKEND_HOST - donde escucha la API (127.0.0.1)
 ::   CONTECFLOW_TAREAS=auto^|celery^|integrado - como corren las tareas programadas
-::   CONTECFLOW_INFRA_DOCKER=0 - no levantar PostgreSQL y Redis en Docker en el modo local
+::   CONTECFLOW_INFRA_DOCKER=0 - modo dev con un PostgreSQL propio (no levanta el de Docker)
 :: La logica comun con setup.sh vive en scripts\*.py (preparar_local, migrar, comprobar_esquema,
 :: docker_stack, modo_tareas, sincronizar_contrasenas_demo, credenciales_iniciales, copia_local,
 :: release...): los dos lanzadores hacen lo mismo, con los mismos pasos y mensajes.
@@ -58,6 +62,7 @@ echo.
 :: a secas lanzaba la instalacion completa con pregunta interactiva, y cualquier
 :: opcion desconocida (p. ej. `setup.bat Demo2`) hacia lo mismo en silencio.
 set "CMD=%~1"
+set "ARG=%~2"
 if "%CMD%"=="" goto :usage
 
 if /I "%CMD%"=="help"   goto :usage
@@ -65,53 +70,69 @@ if /I "%CMD%"=="-h"     goto :usage
 if /I "%CMD%"=="--help" goto :usage
 if /I "%CMD%"=="/?"     goto :usage
 
-if /I "%CMD%"=="start"        goto :start_only
-if /I "%CMD%"=="stop"         goto :stop_services
-if /I "%CMD%"=="update"       goto :update_mode
-if /I "%CMD%"=="docker-stop"  goto :docker_stop
-if /I "%CMD%"=="docker-clean" goto :docker_clean
-if /I "%CMD%"=="docker"        goto :docker_full
-if /I "%CMD%"=="docker-start"  goto :docker_full
-if /I "%CMD%"=="docker-up"     goto :docker_full
-if /I "%CMD%"=="docker-status" goto :docker_status
-if /I "%CMD%"=="backup"        goto :backup_local
-if /I "%CMD%"=="restore"       goto :restore_local
+if /I "%CMD%"=="dev"           goto :modo_dev
 if /I "%CMD%"=="test-postgres" goto :calidad
 if /I "%CMD%"=="cobertura"     goto :calidad
 if /I "%CMD%"=="lint-css"      goto :lint_css
 if /I "%CMD%"=="release"       goto :release
 
-if /I "%CMD%"=="install" set "REQUESTED_MODE="& goto :full_install
-if /I "%CMD%"=="demo"  set "REQUESTED_MODE=demo"
-if /I "%CMD%"=="seed"  set "REQUESTED_MODE=demo"
-if /I "%CMD%"=="clean" set "REQUESTED_MODE=clean"
-if /I "%CMD%"=="zero"  set "REQUESTED_MODE=clean"
-if /I "%CMD%"=="cero"  set "REQUESTED_MODE=clean"
-if /I "%CMD%"=="admin-only" set "REQUESTED_MODE=clean"
-if /I "%CMD%"=="admin_only" set "REQUESTED_MODE=clean"
-
-if not "%REQUESTED_MODE%"=="" goto :full_install
+:: Modo por defecto: todo en Docker (scripts\docker_stack.py, el mismo que setup.sh).
+:: docker / docker-start / docker-up / docker-stop / docker-status: nombres de antes del 02-12-2026.
+if "%ARG%"=="" set "ARG=%SETUP_INIT_MODE%"
+set "DS_ORDEN="
+if /I "%CMD%"=="install"       set "DS_ORDEN=arrancar preguntar"
+for %%m in (demo seed) do if /I "%CMD%"=="%%m" set "DS_ORDEN=arrancar demo"
+for %%m in (clean zero cero admin-only admin_only) do if /I "%CMD%"=="%%m" set "DS_ORDEN=arrancar clean"
+for %%m in (start docker docker-start docker-up) do if /I "%CMD%"=="%%m" set "DS_ORDEN=arrancar %ARG%"
+for %%m in (stop docker-stop) do if /I "%CMD%"=="%%m" set "DS_ORDEN=parar"
+for %%m in (status docker-status) do if /I "%CMD%"=="%%m" set "DS_ORDEN=estado"
+if /I "%CMD%"=="update"        set "DS_ORDEN=actualizar"
+if /I "%CMD%"=="check"         set "DS_ORDEN=comprobar"
+if /I "%CMD%"=="docker-clean"  set "DS_ORDEN=limpiar"
+if defined DS_ORDEN goto :docker_orden
+if /I "%CMD%"=="backup"        goto :docker_backup
+if /I "%CMD%"=="restore"       goto :docker_restore
 
 echo [ERROR] Opcion desconocida: %CMD%
 echo.
 goto :usage
 
+:: Modo programador (02-12-2026): la API y la web en el equipo con recarga en caliente; PostgreSQL
+:: y Redis siempre en Docker (scripts\preparar_local.py infra). Son los flujos de antes del cambio.
+:modo_dev
+set "SUB=%~2"
+set "ARG=%~3"
+if "%SUB%"=="" set "SUB=start"
+if /I "%SUB%"=="start"   goto :start_only
+if /I "%SUB%"=="stop"    goto :stop_services
+if /I "%SUB%"=="update"  goto :update_mode
+if /I "%SUB%"=="backup"  goto :backup_local
+if /I "%SUB%"=="restore" goto :restore_local
+if /I "%SUB%"=="install" set "REQUESTED_MODE="& goto :full_install
+for %%m in (demo seed) do if /I "%SUB%"=="%%m" set "REQUESTED_MODE=demo"
+for %%m in (clean zero cero admin-only admin_only) do if /I "%SUB%"=="%%m" set "REQUESTED_MODE=clean"
+if not "%REQUESTED_MODE%"=="" goto :full_install
+echo [ERROR] Opcion de dev desconocida: %SUB%
+echo.
+goto :usage
+
 :usage
-echo Uso:
-echo   setup.bat demo               -^> instala y arranca con datos demo
-echo   setup.bat clean              -^> instala y arranca con BD vacia ^(solo admin^)
-echo   setup.bat install            -^> instala y pregunta el modo de datos
-echo   setup.bat start              -^> solo arranca ^(BD existente^)
-echo   setup.bat start demo^|clean   -^> arranca re-sembrando con ese modo
-echo   setup.bat stop               -^> para la app ^(Docker sigue activo^)
-echo   setup.bat update             -^> actualiza dependencias y esquema (migraciones)
-echo   setup.bat docker [demo^|clean] -^> TODO en Docker: app, API, worker, beat, web,
-echo                                   Prometheus, Alertmanager, Grafana y exporters
-echo   setup.bat docker-status      -^> estado de los contenedores y URLs
-echo   setup.bat docker-stop        -^> para todos los contenedores ^(conserva datos^)
-echo   setup.bat docker-clean       -^> para Docker y borra los volumenes regenerables ^(conserva PostgreSQL y S3^)
-echo   setup.bat backup             -^> copia local: base ^(SQLite o PostgreSQL^) + uploads en backups
+echo Uso ^(todo en Docker, igual que produccion^):
+echo   setup.bat install            -^> controles, construye y arranca todo; base vacia: pregunta demo/clean
+echo   setup.bat demo               -^> igual, con datos demo
+echo   setup.bat clean              -^> igual, con BD vacia ^(solo admin^)
+echo   setup.bat start [demo^|clean] -^> arranca ^(reconstruye lo que haya cambiado^)
+echo   setup.bat stop               -^> para todos los contenedores ^(conserva datos^)
+echo   setup.bat status             -^> estado de los contenedores y URLs
+echo   setup.bat update             -^> git pull, copia previa, imagenes nuevas, migraciones y salud
+echo   setup.bat check              -^> solo controles: Docker, WSL2, Compose, memoria, disco y puertos
+echo   setup.bat backup             -^> copia de la base y los ficheros en backups
 echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la restaura ^(pide confirmacion^)
+echo   setup.bat docker-clean       -^> borra los volumenes regenerables ^(conserva PostgreSQL y S3^)
+echo.
+echo Modo programador ^(API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker^):
+echo   setup.bat dev [install^|demo^|clean^|start [demo^|clean]^|stop^|update^|backup^|restore ^<carpeta^>]
+echo.
 echo   setup.bat test-postgres [args de pytest] -^> tests contra un PostgreSQL efimero en Docker
 echo   setup.bat cobertura [--solo backend^|frontend] [args de pytest] -^> informes en la carpeta cobertura
 echo   setup.bat lint-css           -^> stylelint sobre frontend\src
@@ -119,12 +140,12 @@ echo   setup.bat release estado^|revisar^|verificar ^<v^> o release ^<v^> -^> ve
 echo.
 echo   setup.bat help               -^> esta ayuda
 echo.
-echo   Alias: seed = demo; zero / cero / admin-only / admin_only = clean; docker-start / docker-up = docker
+echo   Alias: seed = demo; zero / cero / admin-only / admin_only = clean; docker / docker-start / docker-up = start
 echo   CI/CD: set SETUP_INIT_MODE=demo^|clean ^&^& setup.bat start
 echo   Puertos: set BACKEND_PORT=8010, FRONTEND_PORT=3010, CF_POSTGRES_PORT=5434 o CF_REDIS_PORT=6381 antes de setup.bat
 echo   Red:     set BACKEND_HOST=0.0.0.0 abre la API a la red local ^(por defecto solo 127.0.0.1^)
 echo   Tareas:  set CONTECFLOW_TAREAS=auto^|celery^|integrado ^(auto: Celery si hay Redis; si no, integrado^)
-echo   Infra:   set CONTECFLOW_INFRA_DOCKER=0 no levanta PostgreSQL ni Redis en Docker en el modo local
+echo   Infra:   set CONTECFLOW_INFRA_DOCKER=0 modo dev con un PostgreSQL propio ^(no levanta el de Docker^)
 endlocal
 exit /b 1
 
@@ -135,7 +156,7 @@ exit /b 1
 :: `shift` no cambia %*, por eso se recogen uno a uno.
 :calidad
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
-    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat install
+    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat dev install
     endlocal
     exit /b 1
 )
@@ -158,7 +179,7 @@ endlocal & exit /b %CALIDAD_RC%
 :: make). Instala las herramientas (requirements-release.txt) si faltan.
 :release
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
-    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat install
+    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat dev install
     endlocal
     exit /b 1
 )
@@ -188,7 +209,7 @@ endlocal & exit /b %CALIDAD_RC%
 :: que tambien usa setup.sh. Ver README, "Copias de seguridad".
 :backup_local
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
-    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat install
+    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat dev install
     endlocal
     exit /b 1
 )
@@ -202,20 +223,20 @@ if errorlevel 1 (
 goto :end
 
 :restore_local
-if "%~2"=="" (
-    echo [ERROR] Uso: setup.bat restore ^<carpeta de la copia en backups, o su MANIFIESTO^>
+if "%ARG%"=="" (
+    echo [ERROR] Uso: setup.bat dev restore ^<carpeta de la copia en backups, o su MANIFIESTO^>
     endlocal
     exit /b 1
 )
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
-    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat install
+    echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat dev install
     endlocal
     exit /b 1
 )
 cd /d "%SCRIPT_DIR%"
 :: Primero se comprueba la copia sin tocar nada; solo si es integra se para la
 :: app (con la base abierta Windows no deja reemplazar el fichero SQLite).
-.venv\Scripts\python scripts\copia_local.py verificar "%~2"
+.venv\Scripts\python scripts\copia_local.py verificar "%ARG%"
 if errorlevel 1 (
     echo [ERROR] La copia no supera la verificacion de integridad: no se restaura nada.
     endlocal
@@ -223,40 +244,43 @@ if errorlevel 1 (
 )
 echo [INFO] Parando la app antes de restaurar...
 call :parar_procesos
-.venv\Scripts\python scripts\copia_local.py restore "%~2"
+.venv\Scripts\python scripts\copia_local.py restore "%ARG%"
 if errorlevel 1 (
     echo [ERROR] La restauracion no se ha completado. Revisa el mensaje de arriba.
     endlocal
     exit /b 1
 )
-echo [OK] Restaurado. Arranca con: setup.bat start
+echo [OK] Restaurado. Arranca con: setup.bat dev start
 goto :end
 
-:docker_stop
-:: Todos los perfiles (infra, app, observabilidad, s3, host-metrics), sin -v: los datos se
-:: conservan. La logica esta en scripts\docker_stack.py parar, la misma que `./setup.sh docker-stop`.
+REM Orden del modo Docker (02-12-2026): scripts\docker_stack.py hace todo, igual que setup.sh.
+REM parar: todos los perfiles sin -v (los datos se conservan); limpiar: solo desarrollo/pruebas.
+:docker_orden
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" parar
+"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" !DS_ORDEN!
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 
-:: Modo Docker completo (22-11-2026, docs\OBSERVABILIDAD.md). La logica vive en
-:: scripts\docker_stack.py, compartida con setup.sh: los dos lanzadores hacen lo
-:: mismo (volumenes persistentes creados y nunca borrados, .env completado,
-:: build + up de infra, app y observabilidad, migraciones, espera y URLs).
-:docker_full
+REM Copias del stack Docker (02-12-2026): scripts\copia_docker.py, el mismo que setup.sh.
+:docker_backup
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" arrancar %2
-if errorlevel 1 goto :error
-goto :end
+"!DS_PY!" "%SCRIPT_DIR%\scripts\copia_docker.py" backup
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
 
-:docker_status
+:docker_restore
+if "%ARG%"=="" (
+    echo [ERROR] Uso: setup.bat restore ^<carpeta de la copia en backups, o su MANIFIESTO^>
+    endlocal
+    exit /b 1
+)
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" estado
-goto :end
+"!DS_PY!" "%SCRIPT_DIR%\scripts\copia_docker.py" restore "%ARG%"
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
 
 :: Python para scripts\docker_stack.py: el de .venv si existe; si no, el del
 :: sistema (solo usa la biblioteca estandar).
@@ -276,16 +300,6 @@ if defined DS_PY exit /b 0
 echo [ERROR] Hace falta Python 3 para el modo Docker ^(https://www.python.org/downloads/^)
 exit /b 1
 
-:docker_clean
-:: Auditoria 22-11-2026 (01 B3) y 01-12-2026: scripts\docker_stack.py limpiar, el mismo que setup.sh.
-:: Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin el, produccion: se niega). Todos los
-:: perfiles (--profile observability incluido); borra los volumenes regenerables y CONSERVA
-:: PostgreSQL y S3 (contecflow_postgres_data y contecflow_s3_data: externos, protegidos de "down -v").
-call :docker_stack_python
-if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" limpiar
-set "DS_RC=!errorlevel!"
-endlocal & exit /b %DS_RC%
 
 :full_install
 call :setup_backend
@@ -301,7 +315,7 @@ goto :end
 
 :start_only
 echo [INFO] Modo: solo arrancar
-set "REQUESTED_MODE=%~2"
+set "REQUESTED_MODE=%ARG%"
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
     call :setup_backend
     if errorlevel 1 goto :error
@@ -334,7 +348,7 @@ if errorlevel 1 goto :error
 call :setup_frontend
 if errorlevel 1 goto :error
 echo.
-echo [OK] Actualizacion completada. Ejecuta: setup.bat start
+echo [OK] Actualizacion completada. Ejecuta: setup.bat dev start
 goto :end
 
 :: -----------------------------------------------------------------------
@@ -727,7 +741,7 @@ echo [WARN] Las tareas programadas ^(SLA, buzon, avisos...^) las ejecuta el
 echo [WARN] planificador integrado de la API ^(APScheduler^). No se lanzan
 echo [WARN] worker ni beat. Lo que se encola al momento ^(.delay^) no corre.
 echo [WARN] Para usar Celery: arranca Redis ^(6379, o el de Docker en 6381^)
-echo [WARN] y vuelve a ejecutar setup.bat start.
+echo [WARN] y vuelve a ejecutar setup.bat dev start.
 echo [WARN] ==========================================================
 echo.
 goto :tareas_decididas
@@ -908,7 +922,7 @@ echo.
 :: los que existen y sin contrasenas fuera de development/test.
 .venv\Scripts\python scripts\credenciales_iniciales.py
 echo.
-echo   Para parar:  setup.bat stop
+echo   Para parar:  setup.bat dev stop
 echo.
 
 ping -n 3 127.0.0.1 >nul

@@ -6594,6 +6594,7 @@ const es = {
     analitica_sql_libre_desactivado: "La consulta libre está desactivada ({alcance}); usa una métrica certificada{metrica}",
     analitica_sql_no_valido: "La consulta no es válida: {motivo}",
     analitica_sql_rechazado: "La consulta se ha rechazado por seguridad",
+    analitica_ocupada: "El motor analítico está al máximo de consultas a la vez; inténtalo en unos segundos",
     analitica_tiempo_agotado: "La consulta ha superado el tiempo máximo de {segundos} s",
     analitica_tope_de_gasto: "La empresa ha llegado al tope diario de gasto en IA del motor analítico ({tope})",
     analitica_vista_no_permitida: "La consulta usa una fuente de datos no permitida ({vista})",
