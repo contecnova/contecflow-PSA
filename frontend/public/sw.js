@@ -6,7 +6,11 @@
 // 30-11-2026 (Auditorías F4, docs/AUDITORIAS.md §13): v27. El ejecutor móvil sin conexión trabaja con su copia
 // cifrada en IndexedDB (nunca con respuestas de la API en caché); su código se pide al descargar una auditoría
 // y queda aquí como cualquier estático (caché primero). Subir la versión vacía los estáticos de la anterior.
-const CACHE_NAME = 'contecflow-pwa-v27';
+// 02-12-2026: v28. Solo peticiones del propio origen (las de extensiones del navegador, chrome-extension://,
+// hacían fallar `cache.put`); nunca se guarda una respuesta de error como index.html; y sin red ni copia se
+// devuelve siempre una respuesta (antes `undefined`: «Failed to convert value to 'Response'» y navegación rota).
+const CACHE_NAME = 'contecflow-pwa-v28';
+const SIN_RED = () => new Response('Sin conexion', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 const APP_SHELL  = ['/', '/index.html', '/manifest.json', '/contecflow-icon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -27,6 +31,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+  // Solo lo del propio origen: extensiones (chrome-extension://) y terceros siguen su camino sin el SW.
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   const url = request.url;
 
@@ -49,11 +55,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+          }
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(async () => (await caches.match('/index.html')) || SIN_RED())
     );
     return;
   }
@@ -66,11 +74,11 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         if (response && response.status === 200) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
         }
         return response;
       } catch {
-        return cached;
+        return SIN_RED();
       }
     })
   );

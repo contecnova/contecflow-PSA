@@ -4,6 +4,18 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Certificaciones en PostgreSQL, service worker y construcción con poca memoria (02-12-2026; migración 261)
+
+- **Certificaciones ya no da 500 en PostgreSQL.** La versión de dos marcos sembrados (IEC 62443, J-SOX) pasaba de
+  40 caracteres; SQLite no lo comprobaba. Migración `261_version_de_marcos_mas_larga`: `cert_marcos.version`,
+  `version_anterior` y `cert_correspondencias.version_marco` a 120.
+- **Service worker v28:** solo atiende peticiones del propio origen (las de extensiones del navegador hacían fallar la
+  caché), no guarda páginas de error como `index.html` y sin red siempre responde (antes la navegación se rompía con
+  «Failed to convert value to 'Response'»).
+- **`setup start`/`update` con el stack en marcha:** para api/worker/beat/web antes de construir y construye las
+  imágenes de una en una; con 7,6 GB en Docker el constructor se quedaba sin memoria («rpc error ... EOF»).
+- Corregido del cambio anterior: el motor SQLite (solo tests) recibía los ajustes del pool y la suite no arrancaba.
+
 ## Capacidad de la base y setup = producción (02-12-2026; sin migración)
 
 - **La analítica ya no puede dejar sin conexiones al login.** Incidente en local: varias métricas lentas (hasta 189 s)

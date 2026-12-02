@@ -291,9 +291,8 @@ if _is_sqlite:
     engine = create_engine(
         _url,
         connect_args={"check_same_thread": False},
-        pool_size=settings.DB_POOL_SIZE,
-        max_overflow=settings.DB_MAX_OVERFLOW,
-        pool_timeout=settings.DB_POOL_TIMEOUT,
+        # Sin DB_POOL_*: SQLite solo queda para los tests (02-12-2026) y la de memoria usa un pool
+        # (SingletonThreadPool) que no admite pool_size/max_overflow/pool_timeout.
         echo=False,
     )
 

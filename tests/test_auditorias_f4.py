@@ -376,5 +376,7 @@ def test_rutas_contadas_pantallas_y_pwa():
     assert "contecflow_auditorias_" in almacen and "cifrarJson" in almacen
     assert "borrarCopiasDeAuditorias" in (REPO / "frontend/src/context/AuthContext.tsx").read_text(encoding="utf-8")
     assert "almacenSinConexion" in (REPO / "frontend/src/utils/limpiezaDeSesion.ts").read_text(encoding="utf-8")
-    assert "contecflow-pwa-v27" in (REPO / "frontend/public/sw.js").read_text(encoding="utf-8")
+    # v27 vació los estáticos de antes de F4; cualquier versión posterior también (02-12-2026: v28).
+    version_sw = re.search(r"contecflow-pwa-v(\d+)", (REPO / "frontend/public/sw.js").read_text(encoding="utf-8"))
+    assert version_sw and int(version_sw.group(1)) >= 27
     assert (REPO / "frontend/src/lib/auditorias/almacenSinConexion.test.ts").exists()

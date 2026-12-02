@@ -677,7 +677,17 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     info("Construyendo imágenes (la primera vez tarda varios minutos: API y frontend)...")
     # api, worker, beat y migrate comparten la imagen contecflow-api:local: se construye una vez
     # (con migrate) y no cuatro (cada exportación cuesta más de un minuto). Más la web.
-    r = compose(*PERFILES, "build", *(["--pull"] if reconstruir else []), "migrate", "web")
+    # 02-12-2026: con el stack en marcha, api (~3 GB) y worker (~1,6 GB) dejaban sin memoria al constructor
+    # (Docker Desktop con 7,6 GB) y BuildKit moría con «rpc error ... EOF». Se paran antes (el `up` de abajo
+    # los recrea igualmente) y las dos imágenes se construyen de una en una, no a la vez.
+    if _estado_contenedor("contecflow-api")[0] != "ausente":
+        info("Parando api, worker, beat y web para construir con memoria suficiente (se recrean ahora)...")
+        compose(*PERFILES, "stop", "api", "worker", "beat", "web", capturar=True)
+    r = None
+    for servicio in ("migrate", "web"):
+        r = compose(*PERFILES, "build", *(["--pull"] if reconstruir else []), servicio)
+        if r.returncode != 0:
+            break
     if r.returncode != 0:
         fallo("No se han podido construir las imágenes; revisa el mensaje de arriba.")
         fallo("Si dice SELF_SIGNED_CERT_IN_CHAIN o CERTIFICATE_VERIFY_FAILED: la red usa un proxy con su "

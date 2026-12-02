@@ -70,8 +70,8 @@ class CertMarco(Base):
     organization_id = _org()
     clave = Column(String(60), nullable=False)
     nombre = Column(String(200), nullable=False)
-    version = Column(String(40), nullable=True)
-    version_anterior = Column(String(40), nullable=True)      # la que había antes del último cambio de versión
+    version = Column(String(120), nullable=True)
+    version_anterior = Column(String(120), nullable=True)      # la que había antes del último cambio de versión
     publico = Column(Boolean, nullable=False, default=False)   # texto público (NIS2, SOX) o con derechos de autor
     niveles = Column(Text, nullable=True)                      # JSON ["AL2", "AL3"] (orden creciente)
     descripcion = Column(Text, nullable=True)
@@ -118,7 +118,7 @@ class CertCorrespondencia(Base):
     # sincronización no lo vuelve a crear ni se pierde el enlace al control.
     id_semilla = Column(String(60), nullable=True)
     nivel = Column(String(30), nullable=True)                  # nivel mínimo que lo exige (AL3, SL2…)
-    version_marco = Column(String(40), nullable=True)
+    version_marco = Column(String(120), nullable=True)
     texto_oficial = Column(Text, nullable=True)                # importado por la empresa con su licencia
     sembrado = Column(Boolean, nullable=False, default=False)
     afectado_por_version = Column(Boolean, nullable=False, default=False)
