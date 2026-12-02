@@ -453,12 +453,13 @@ async def docusign_webhook(
         # (como ya hace Adobe Sign); antes seguía en contexto de sistema y lo que
         # creaban los escuchadores quedaba sin empresa o leía entre empresas.
         from app.db.session import publicar_empresa
-        publicar_empresa(db, env.organization_id)
+        # 01-12-2026: consulta la empresa (activa o no): al hilo, como el resto (no bloquea el bucle).
+        await run_db(publicar_empresa, db, env.organization_id)
         # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
         from app.services.webhooks_entrantes import procesar_de_proveedor
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="docusign", organization_id=env.organization_id, evento=raw_status, cuerpo=body,
-            cabeceras=request.headers, ip=request.client.host if request.client else None,
+            cabeceras=request.headers, ip=ip_del_cliente(request),
             funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status)))
         _logger.info(f"[eSign] DocuSign webhook: envelope {provider_id} → {new_status}")
     # intentional: chained re-raise preserves context
@@ -557,7 +558,7 @@ async def adobe_webhook(
                 return procesar_de_proveedor(
                     db, proveedor="adobe_sign", organization_id=env.organization_id, evento=raw_status,
                     id_externo=payload.get("webhookNotificationId") if isinstance(payload, dict) else None,
-                    cuerpo=payload, cabeceras=request.headers, ip=request.client.host if request.client else None,
+                    cuerpo=payload, cabeceras=request.headers, ip=ip_del_cliente(request),
                     funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status))
 
         await run_db(_aplicar)

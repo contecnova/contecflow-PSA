@@ -42,12 +42,6 @@ interface IntakeFields {
   priority: string
 }
 
-const FS: CSSProperties = {
-  width: '100%', background: 'var(--surface-2)', border: '1px solid var(--surface-4)',
-  borderRadius: 8, padding: '10px 14px', color: 'var(--text-1)', fontSize: "var(--text-md)",
-  outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
-}
-
 export default function IntakeFormPage(): JSX.Element {
   const idCampo = useId()
   const { token } = useParams<{ token: string }>()
@@ -136,7 +130,7 @@ export default function IntakeFormPage(): JSX.Element {
 
           <Textarea label={t('intake_form.description_label')} id={`${idCampo}-4`} value={fields.description} onChange={set('description')} rows={5} placeholder={t('intake_form.description_placeholder')} />
 
-          <Select label={t('intake_form.priority_label')} placeholder={false} id={`${idCampo}-5`} value={fields.priority || form.default_priority} onChange={set('priority')} style={FS}>
+          <Select label={t('intake_form.priority_label')} placeholder={false} id={`${idCampo}-5`} value={fields.priority || form.default_priority} onChange={set('priority')}>
               <option value="low">{t('intake_form.priority_low')}</option>
               <option value="medium">{t('intake_form.priority_medium')}</option>
               <option value="high">{t('intake_form.priority_high')}</option>

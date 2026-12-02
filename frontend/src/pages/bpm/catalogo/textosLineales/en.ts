@@ -530,7 +530,7 @@ const textos: TextosLineales = {
       "Give a reason and a duration (capped)",
       "Audit the choice in the company and on the platform",
       "Work with the session filtered to that company (own identity)",
-      "Record aggregated reads per time window (SUPERADMIN_READ)",
+      "Record aggregated reads per time window (audited)",
       "Leave, switch or expire (audited)",
       "Review by the company's administrators (audit log and compliance report)"
     ]

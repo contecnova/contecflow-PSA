@@ -1,19 +1,19 @@
 # Motor analítico: manual técnico
 
-**Estado (30-11-2026): todas las fases del plan están escritas (F0 a F6); nada se ha probado hasta la prueba
-general obligatoria** (los tests están escritos y se ejecutan juntos al final). Resumen por fase: F1 núcleo (§1–§10),
+**Estado (01-12-2026): todas las fases del plan están escritas (F0 a F6) y probadas en la prueba
+general del 01-12-2026** (commit `c2eebd3f`). Resumen por fase: F1 núcleo (§1–§10),
 F2 pregunta en lenguaje natural (§11), F3 pantallas (§12), F4 Nexus, MCP y retirada de lo viejo (§13), F5 una sola pieza
 por función en BI y su cierre (§14, §15) y F6 cierre: BPM, GRC, despliegue y vigilantes (§16). Auditorías en la capa semántica (seis entidades, 14 métricas, migración 239): §19.
 
 Historial: fases F1 (núcleo backend) y F2 (flujo de la pregunta en lenguaje natural, §11) escritas el
-29-11-2026, **sin probar** (tests escritos en `tests/test_motor_analitico_f1.py` y
-`tests/test_motor_analitico_f2.py`; se ejecutan en la prueba general). Plan completo y decisiones:
+29-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en `tests/test_motor_analitico_f1.py` y
+`tests/test_motor_analitico_f2.py`; ejecutados en la prueba general del 01-12-2026). Plan completo y decisiones:
 `docs/propuestas/MOTOR_ANALITICO.md` (§6 fases, §7 decisiones D1–D9). Pantallas (F3, §12) escritas el
-29-11-2026, sin probar (`frontend/src/__tests__/motorAnaliticoPantallas.test.ts`); manual de uso en el
+29-11-2026; probado en la prueba general del 01-12-2026 (`frontend/src/__tests__/motorAnaliticoPantallas.test.ts`); manual de uso en el
 README §33.10. Nexus, MCP y retirada de Ask-the-Data, OLAP compartido y constructores visuales (F4,
-§13) escritos el 29-11-2026, sin probar (`tests/test_motor_analitico_f4.py`). F5 (§14) y su cierre (§15,
-30-11-2026) escritos sin probar (`tests/test_motor_analitico_f5.py`, `tests/test_informes_unicos.py`). F6 (§16)
-escrita el 30-11-2026, sin probar (`tests/test_motor_analitico_f6.py`).
+§13) escritos el 29-11-2026 y probado en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f4.py`). F5 (§14) y su cierre (§15,
+30-11-2026) escritos y probados en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f5.py`, `tests/test_informes_unicos.py`). F6 (§16)
+escrita el 30-11-2026 y probado en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f6.py`).
 
 El motor analítico responde preguntas sobre los datos de la empresa con **cifras gobernadas**: una capa
 semántica por empresa, métricas certificadas que compila el sistema (el modelo de lenguaje nunca escribe el
@@ -259,7 +259,7 @@ puede elegir (sin expresiones).
 
 ## 11. F2: la pregunta en lenguaje natural
 
-Escrita el 29-11-2026, sin probar (`tests/test_motor_analitico_f2.py`). Fachada: `servicio.preguntar()`,
+Escrita el 29-11-2026; probado en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f2.py`). Fachada: `servicio.preguntar()`,
 `preguntar_eventos()` (SSE), `explicar_cambio()`, `conversaciones()`, `conversacion()`,
 `crear_conversacion()`, `borrar_conversacion()`, `historial()`, `valorar()` y `guardar_ejemplo()`. Nexus y
 MCP (F4) llamarán a `servicio.preguntar(..., canal="nexus"|"mcp")`, nunca a la API por HTTP.
@@ -440,7 +440,7 @@ Códigos de error nuevos (textos es/en/zh en `codigos_de_error.py` y `err_srv` d
 
 ## 12. F3: pantallas
 
-Escritas el 29-11-2026, sin probar (`frontend/src/__tests__/motorAnaliticoPantallas.test.ts`, se ejecuta en
+Escritas el 29-11-2026; probado en la prueba general del 01-12-2026 (`frontend/src/__tests__/motorAnaliticoPantallas.test.ts`, se ejecuta en
 la prueba general). Manual de uso: README §33.10. Todo con el kit y el diseño estándar (`PageShell` +
 `PageHeader`, `SelectorDeContexto`, campos con `label`, `Card`, `Modal` por `size` con `PieDeModal`,
 `Button`/`IconButton`, `StatusBadge`, `EmptyState`, `Cargando`, `Aviso`, `Tabla`, `Tabs`), **sin CSS propio**
@@ -538,7 +538,7 @@ como ejemplo» **pintados el 30-11-2026** (§12.2; ver §16.6). Lo que se pedía
 
 ## 13. F4: Nexus y MCP sobre el motor, y retirada de lo viejo (backend)
 
-Escrita el 29-11-2026, sin probar (`tests/test_motor_analitico_f4.py`). La parte de pantallas que retira
+Escrita el 29-11-2026; probado en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f4.py`). La parte de pantallas que retira
 F4 (Data Explorer y sus widgets) la cierra el frontend; lista en §13.8.
 
 ### 13.1 Nexus (`app/services/ai_chat/tool_execution/analitica.py`)
@@ -681,7 +681,7 @@ Mientras sigan, `tests/test_rutas_del_frontend.py` las verá llamando a rutas qu
 - La narrativa ejecutiva (`bi_storytelling`) y los KPI de `/analytics/olap/*` siguen con su cálculo
   PostgreSQL propio: pasan al catálogo en F5, con informes y paneles.
 
-## 14. F5: una sola pieza por función en BI (29-11-2026, sin probar)
+## 14. F5: una sola pieza por función en BI (29-11-2026; probado en la prueba general del 01-12-2026)
 
 Decisión D4 (consolidar todo el BI duplicado). Tests escritos en `tests/test_motor_analitico_f5.py` y
 `frontend/src/__tests__/motorAnaliticoPantallas.test.ts` (se ejecutan en la prueba general). Migración
@@ -801,7 +801,7 @@ La sensibilidad de campo de BI (`/bi/governance/field-sensitivity`) lee y escrib
   `bi_data_versioning`: sin tocar.
 - **Teselas de DashKit leyendo del catálogo**: los paneles de dominio siguen con sus endpoints.
 
-## 15. Cierre de F5: lo que F5 dejó abierto (30-11-2026, versión 24-11-2026, sin probar)
+## 15. Cierre de F5: lo que F5 dejó abierto (30-11-2026, versión 24-11-2026; probado en la prueba general del 01-12-2026)
 
 Decisión D4 (una sola pieza por función en todo el BI). Cierra la lista de §14.8. Tests escritos en
 `tests/test_informes_unicos.py`, `tests/test_bi_collaboration_reacciones.py`, `tests/test_exportar_panel.py`,
@@ -964,7 +964,7 @@ versión siguiente; `docs/auditoria/2026-11-22/04*_frontend_*.md` citan aún `/r
 
 ---
 
-## 16. F6: cierre (30-11-2026, sin probar)
+## 16. F6: cierre (30-11-2026; probado en la prueba general del 01-12-2026)
 
 ### 16.1 BPM
 
@@ -1039,9 +1039,9 @@ a 224 son del gestor documental; cabeza de Alembic medida: `224_indice_de_conoci
 
 ---
 
-## 17. F5b: ejemplos validados y restos de BI (30-11-2026, sin probar)
+## 17. F5b: ejemplos validados y restos de BI (30-11-2026; probado en la prueba general del 01-12-2026)
 
-Cierra los puntos 6 y 7 de `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8. Tests escritos sin ejecutar:
+Cierra los puntos 6 y 7 de `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8. Tests (ejecutados en la prueba general del 01-12-2026):
 `tests/test_motor_analitico_f5b.py` y `frontend/src/__tests__/motorAnaliticoF5b.test.tsx` (más los ajustes de
 `test_motor_analitico_f5.py` —recuento de calculadas— y `cifraDelCatalogo.test.tsx` —canal—). **Sin migración**: los
 ejemplos ya tenían `activa`, el canal es texto libre y la retención va sobre `app_settings`.
@@ -1143,7 +1143,7 @@ datos». Clave de caché `v5`.
 - **BPM**: sin cambios de proceso (ver §17.1).
 - **Rutas**: +2 (`GET /analitica/preguntas/ejemplos`, `PUT /analitica/preguntas/ejemplos/{id}`).
 
-## 18. Nada técnico a la persona y «tipo de personal» (30-11-2026, sin probar)
+## 18. Nada técnico a la persona y «tipo de personal» (30-11-2026; probado en la prueba general del 01-12-2026)
 
 **Fallos de origen** (capturas de la pregunta «qué personal interno y externo tengo, sepáralos por tipo interno o
 externo y dame las horas de cada uno imputadas por proyecto»):
@@ -1239,7 +1239,7 @@ pantalla (`TablaDeResultado`) y los ejes del gráfico usan las etiquetas.
   persona. Con alcance «propio», `ana_v_personas` solo tiene a quien pregunta: los demás salen sin nombre.
   **Cerrados en §18.7.**
 
-### 18.7 Una sola capa legible para todas las salidas, personas dadas de baja y seudónimos (30-11-2026, sin probar)
+### 18.7 Una sola capa legible para todas las salidas, personas dadas de baja y seudónimos (30-11-2026; probado en la prueba general del 01-12-2026)
 
 Regla del usuario: **nunca sale un identificador en ninguna parte de la herramienta**. Cierra los tres límites de
 §18.6 y el caso de SQL libre «¿Cuántas horas se imputaron el mes pasado por proyecto?» (tabla con `PROYECTO_ID` y
@@ -1322,13 +1322,13 @@ descertifica. Efecto en esta versión:
   Errores: sin códigos nuevos. BPM: sin cambio de proceso (la certificación sigue siendo D9; la automática solo
   cuando la cifra no cambia).
 
-**Vigilantes** (escritos, sin ejecutar): `tests/test_motor_analitico_salida_unica.py` (todos los caminos de salida
+**Vigilantes** (ejecutados en la prueba general del 01-12-2026): `tests/test_motor_analitico_salida_unica.py` (todos los caminos de salida
 por la capa —lista `CAMINOS`—, `presentar=False` solo donde toca, el caso exacto de SQL libre con y sin mayúsculas,
 cabeceras en es/en/zh, personas dadas de baja, `personas_activas` filtra activas, migración 237, seudónimo con
 alcance propio, recertificación solo si se añaden dimensiones) y los de §18 ajustados (el id va delante de su
 etiqueta; la 235 ya no es la última de `ana_v_personas`).
 
-## 19. Auditorías en la capa semántica (Auditorías F6, 30-11-2026, sin probar)
+## 19. Auditorías en la capa semántica (Auditorías F6, 30-11-2026; probado en la prueba general del 01-12-2026)
 
 Docs del módulo: [AUDITORIAS.md](AUDITORIAS.md) §15.1. Tests escritos: `tests/test_auditorias_f6.py` (y los recuentos de
 `tests/test_motor_analitico_f5.py`: +3 calculadas, 124 registros). **Migración `239_auditorias_f6`** (solo vistas).

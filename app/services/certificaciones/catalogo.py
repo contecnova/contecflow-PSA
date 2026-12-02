@@ -40,6 +40,7 @@ from app.core.codigos_de_error import error
 from app.models.certificaciones import CertControl, CertCorrespondencia, CertEvidencia, CertMarco
 from app.services.certificaciones import expresiones
 from app.services.certificaciones.comun import auditar, dump, json_de, org_de
+from app.services.certificaciones.contecflow_proveedor_datos import datos as datos_de_contecflow_proveedor
 from app.services.textos_de_salida import texto_para
 
 logger = logging.getLogger("contecflow.certificaciones")
@@ -294,6 +295,14 @@ def _campos_control(c: dict) -> dict:
     return {"titulo": c["titulo"][:300], "descripcion": c.get("descripcion"), "dominio": c.get("dominio"),
             "evidencia_sugerida": dump(c.get("evidencia_sugerida") or []),
             "medible_por_plataforma": c.get("medible_por_plataforma")}
+
+
+def sembrar_y_confirmar(db: Session, org: str, *, usuario=None) -> dict:
+    """`sembrar` desde la API (`POST /certificaciones/catalogo/sembrar`): siembra y confirma (01-12-2026: la
+    transacción, aquí y no en el endpoint)."""
+    informe = sembrar(db, org, usuario=usuario)
+    db.commit()
+    return informe
 
 
 def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=None) -> dict:
@@ -693,8 +702,7 @@ def claves_reservadas_de_marco() -> set[str]:
     como proveedor). Un marco propio no puede usarlas: la siembra lo confundiría con el suyo."""
     reservadas = set(cargar()["marcos"]) | set(_MARCOS_GRC.values())
     try:
-        from app.services.certificaciones import contecflow_proveedor
-        reservadas.add(contecflow_proveedor.datos()["soc1"]["marco"]["clave"])
+        reservadas.add(datos_de_contecflow_proveedor()["soc1"]["marco"]["clave"])
     except Exception:  # sin el fichero de SOC 1 no hay clave que reservar
         logger.debug("Certificaciones: sin datos de SOC 1 para reservar su clave", exc_info=True)
     return reservadas

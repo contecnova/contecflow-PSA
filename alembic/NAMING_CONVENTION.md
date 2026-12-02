@@ -134,29 +134,41 @@ keep their names: history is frozen.
 A revision is **destructive** when its `upgrade()` drops a table or column, or
 runs `DELETE`/`TRUNCATE` (same rule as `scripts/copia_antes_de_migrar.py`, which
 backs up the database before applying any of them). Measured 23-11-2026, 15 of the
-chain; `downgrade: pass` (irreversible) marked with ⚠:
+chain; re-measured 01-12-2026 with the improved detector (`upgrade()` plus the module
+helpers it calls, any `.drop_table`/`.drop_column` and Core `.delete()`): 9 more that
+were applied without the automatic backup. Names are revision ids. `downgrade: pass`
+(irreversible) marked with ⚠:
 
 | Revision | Irreversible |
 |---|---|
 | `110_una_sola_cmdb` | |
 | `111_un_solo_inventario` | |
-| `124_integraciones_sin_datos_inventados` | |
+| `124_integraciones_reales` | |
 | `135_filas_sin_empresa` | ⚠ |
-| `144_presupuestos_partidas_versiones` | |
+| `144_presupuestos` | |
 | `146_fuera_tablas_duplicadas` | |
+| `147_bloqueo_de_imputaciones_en_ajustes` | |
 | `149_modulos_de_ia_con_un_nombre` | |
 | `150_ajustes_y_alertas_sin_lector` | |
 | `156_un_solo_motor_de_ingresos` | |
 | `159_jira_una_sola_configuracion` | |
 | `160_mfa_un_solo_sistema` | |
 | `166_gastos_sobre_el_motor_de_politicas` | |
+| `170_alm_titulares_ciclo_y_costes` | |
 | `173_proyectos_planificador_y_hub` | |
+| `174_service_desk_mercado` | |
+| `182_comentarios_de_canal_y_festivos_por_empresa` | |
 | `185_ajustes_generales_una_fuente` | ⚠ |
 | `196_auditoria_2026_11_22` | |
+| `200_esquema_pendiente_auditoria` | |
+| `206_pir` | |
+| `208_empresa_obligatoria_y_portal` | |
 | `216_retira_conector_ext` | ⚠ |
 | `218_retira_ask_data` | |
+| `221_informes_y_programas_unicos` | |
 | `223_retira_gestor_externo` | ⚠ |
 | `225_auditorias` | |
+| `226_fusion_de_conocimiento` | |
 | `229_duplicados_con_migracion` | |
 | `230_bitacoras_en_auditoria_comun` | |
 | `232_duplicados_dudosos` | |

@@ -295,7 +295,8 @@ def anadir_version(db, doc, *, clave: str, nombre: str, tamano: Optional[int] = 
         anterior.estado, anterior.obsoleto_desde = "obsoleto", ahora
     almacen = almacen or MODULOS[doc.modulo].almacen
     if almacen not in ALMACENES:
-        raise ValueError(f"almacén desconocido: {almacen}")
+        from app.core.codigos_de_error import ErrorConCodigo
+        raise ErrorConCodigo("valor_no_valido", detail=f"almacén desconocido: {almacen}", valor=almacen)
     v = DocumentVersion(organization_id=doc.organization_id,
                         version_num=(anterior.version_num if anterior is not None else 0) + 1,
                         file_key=clave, file_name=(nombre or "fichero")[:500], file_size=tamano,
@@ -315,10 +316,11 @@ def crear(db, clave_modulo: str, *, org: str, titulo: str, creado_por: Optional[
     `enlaces`: tuplas `(entidad, id)` o `(entidad, id, rol)`; las vacías se ignoran.
     `fichero`: `{clave, nombre, tamano, mime, huella, almacen}` (ver `anadir_version`)."""
     from app.models.documents import ApprovalStatus, Document
+    from app.core.codigos_de_error import ErrorConCodigo
     if clave_modulo not in MODULOS:
-        raise ValueError(f"módulo desconocido: {clave_modulo}")
+        raise ErrorConCodigo("modulo_desconocido", detail=f"módulo desconocido: {clave_modulo}", modulo=clave_modulo)
     if not org:
-        raise ValueError("un documento de módulo necesita empresa")
+        raise ErrorConCodigo("empresa_requerida", detail="un documento de módulo necesita empresa")
     doc = Document(id=id or str(uuid.uuid4()), organization_id=org, title=(titulo or "—")[:500], description=descripcion,
                    modulo=clave_modulo, tipo_id=tipo_de(db, org, clave_modulo), metadatos=dict(metadatos or {}),
                    created_by=creado_por, caduca_en=caduca_en, is_archived=False, requires_approval=False,

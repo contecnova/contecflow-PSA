@@ -102,8 +102,12 @@ def create_version_snapshot(
     dataset_key: str,
     description: str = "",
     created_by: Optional[str] = None,
+    usuario=None,
 ) -> dict:
-    """Capture current dataset state as a new immutable version."""
+    """Capture current dataset state as a new immutable version.
+
+    `usuario` (01-12-2026): si llega, la versión queda en la auditoría en la misma transacción
+    (antes lo apuntaba el endpoint con su propio `commit`)."""
     if not dataset_key.replace("_", "").replace("-", "").replace(".", "").isalnum():
         raise error(422, "bi_dataset_clave_no_valida", detail="dataset_key solo puede contener letras, números, _ - .")
 
@@ -150,6 +154,10 @@ def create_version_snapshot(
 
     meta["versions"] = versions
     _set_json(db, meta_k, meta, f"BI versioning metadata: {dataset_key}")
+    if usuario is not None:
+        from app.services.audit import audit_log
+        audit_log(db, usuario, "CREATE", "bi_dataset_version", version_id, dataset_key,
+                  metadata={"evento": "bi.versioning.snapshot", "filas": len(records)})
     db.commit()
     return entry
 

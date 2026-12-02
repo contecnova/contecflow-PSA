@@ -113,9 +113,9 @@ describe('estilos en línea', { timeout: 60_000 }, () => {
 
   it('los objetos de gráfico con colores del tema usan el color resuelto y nada literal', () => {
     const tokens = { tooltipBg: '#101820', textColor: '#e0e8f0' }
-    expect(tooltipDelTema(tokens)).toEqual({ background: '#101820', border: 'none', borderRadius: 8, color: 'var(--text-1)' })
+    expect(tooltipDelTema(tokens)).toEqual({ background: tokens.tooltipBg, border: 'none', borderRadius: 8, color: 'var(--text-1)' })
     expect(tooltipDelTemaConBorde(tokens).background).toBe('#101820')
-    expect(etiquetaDelTema(tokens)).toEqual({ color: '#e0e8f0' })
+    expect(etiquetaDelTema(tokens)).toEqual({ color: tokens.textColor })
   })
 
   it('los literales de color de estilos en línea tienen token (sin rgba/hex en los bloques generados)', () => {

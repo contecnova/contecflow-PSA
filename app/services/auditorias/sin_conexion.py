@@ -13,7 +13,7 @@ vuelve a evaluar siempre. Aquí está lo que añade F4:
   la ficha), los datos mínimos del ámbito, lo ya respondido, las imágenes del estándar que usa y los límites
   de la empresa. Caduca en `dias_copia_local` días: el dispositivo la borra entonces. La descarga queda en la
   auditoría encadenada (`DOWNLOAD_OFFLINE`, con el dispositivo).
-- **Registro de la sincronización** (`registrar_sincronizacion`): las rutas de F2 aceptan un bloque
+- **Registro de la sincronización** (`sincronizacion.registrar_sincronizacion`): las rutas de F2 aceptan un bloque
   `sin_conexion` ({dispositivo, lote, capturado_desde, capturado_hasta}) y lo dejan en la auditoría encadenada
   (`SYNC_OFFLINE`): quién, desde qué dispositivo, cuándo se capturó y cuándo se sincronizó. La auditoría queda
   marcada `sin_conexion` con su dispositivo.
@@ -43,9 +43,10 @@ from app.services.auditorias import catalogo
 from app.services.auditorias.comun import auditar, nombre_de, org_de, org_o_nada, puede
 from app.services.auditorias.datos import DEFECTOS, config, config_para_guardar
 from app.services.auditorias.ejecucion import (
-    PLANIFICACION, _preguntas, _ubicacion, ahora, cargar, definicion, fecha_hora, hoy, iso, opciones_de, resumen,
-    respuestas_de, tipo_de, ubicacion_permitida, visible,
+    PLANIFICACION, _preguntas, _ubicacion, definicion, opciones_de, resumen, respuestas_de, ubicacion_permitida,
 )
+from app.services.auditorias.nucleo import ahora, cargar, fecha_hora, hoy, iso, tipo_de, visible
+from app.services.auditorias.sincronizacion import _meta_de_sincronizacion
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 #: Límites de la política de la copia local (días).
@@ -183,32 +184,6 @@ def paquete(db: Session, usuario, auditoria_id: str, dispositivo: Optional[str] 
                   "version_id": a.version_id})
     db.commit()
     return salida
-
-
-# ── Registro de la sincronización (rutas de F2) ──────────────────────────────
-
-def _meta_de_sincronizacion(datos: Optional[dict]) -> Optional[dict]:
-    if not isinstance(datos, dict):
-        return None
-    desde = fecha_hora(datos.get("capturado_desde"), "capturado_desde")
-    hasta = fecha_hora(datos.get("capturado_hasta"), "capturado_hasta") or desde
-    return {"dispositivo": (str(datos.get("dispositivo") or "")[:200]) or None,
-            "lote": (str(datos.get("lote") or "")[:80]) or None,
-            "capturado_desde": iso(desde), "capturado_hasta": iso(hasta)}
-
-
-def registrar_sincronizacion(db: Session, usuario, a: AudAuditoria, que: str, datos: Optional[dict],
-                             n: Optional[int] = None) -> None:
-    """Deja en la auditoría encadenada lo que llega del dispositivo tras trabajar sin conexión (sin hacer commit:
-    va en la misma transacción que el cambio)."""
-    meta = _meta_de_sincronizacion(datos)
-    if meta is None:
-        return
-    a.sin_conexion = True
-    if meta["dispositivo"]:
-        a.dispositivo = meta["dispositivo"][:120]
-    auditar(db, usuario, "SYNC_OFFLINE", "auditoria", a.id, a.codigo,
-            meta={**meta, "que": que, "n": n, "sincronizado_en": iso(ahora())})
 
 
 # ── Copias en conflicto ──────────────────────────────────────────────────────

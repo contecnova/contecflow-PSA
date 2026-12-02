@@ -45,6 +45,8 @@ def mark_invoice_synced(db: Session, inv, provider: str, sync_id: str = "") -> N
         )
         db.commit()
     except Exception:
+        # 02-12-2026: sin deshacer, la sesión quedaba con la transacción fallida para lo que viniera después.
+        db.rollback()
         logger.warning("Failed to update internal_notes after accounting sync", exc_info=True)
 
 

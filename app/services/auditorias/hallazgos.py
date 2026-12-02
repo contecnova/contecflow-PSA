@@ -34,7 +34,7 @@ from app.services.auditorias.comun import (
     auditar, avisar, exigir_capacidad, exigir_segregacion, nombre_de, org_de, puede, usuario_de_la_empresa,
 )
 from app.services.auditorias.datos import config, siguiente_codigo
-from app.services.auditorias.ejecucion import TERMINADOS, ahora, fecha, hoy, iso, participa, tipo_de
+from app.services.auditorias.nucleo import TERMINADOS, ahora, cargar, fecha, hoy, iso, participa, tipo_de
 
 #: Métodos de causa disponibles en F2 (D10). `a3` está en el modelo y llegará si se pide.
 METODOS_DISPONIBLES = ("simple", "cinco_porques", "ishikawa", "ocho_d")
@@ -213,7 +213,6 @@ def crear_hallazgo_de_respuesta(db: Session, usuario, a: AudAuditoria, r: Option
 
 
 def crear_hallazgo(db: Session, usuario, auditoria_id: str, datos: dict) -> dict:
-    from app.services.auditorias.ejecucion import cargar
     a = cargar(db, usuario, auditoria_id)
     if a.estado in TERMINADOS:
         raise error(409, "aud_estado_no_permite", estado=a.estado)

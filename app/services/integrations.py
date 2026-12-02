@@ -114,7 +114,7 @@ def send_slack_with_config(config, text: str, channel: Optional[str] = None) -> 
             {"channel": ch, "text": text, "username": nombre_de_marca(None, getattr(config, "organization_id", None)),
              "icon_emoji": ":rocket:"},
             headers={"Authorization": f"Bearer {token}"},
-            timeout=5, campo="SLACK_API_BASE",
+            timeout=outbound_http_timeout(sesion, default=5), campo="SLACK_API_BASE",
         )
         if r.ok:
             if (r.datos or {}).get("ok"):
@@ -126,7 +126,8 @@ def send_slack_with_config(config, text: str, channel: Optional[str] = None) -> 
 
     if webhook_url:
         body = {"text": text} if config.platform == "teams" else {"text": text, "channel": ch}
-        r = enviar_a_webhook(webhook_url, body, timeout=5, estados_ok=(200, 201))
+        r = enviar_a_webhook(webhook_url, body, timeout=outbound_http_timeout(sesion, default=5),
+                             estados_ok=(200, 201))
         if not r.ok:
             logger.warning("Webhook delivery failed for platform=%s: %s", config.platform, r.error)
         return r.ok, r.error
@@ -523,7 +524,6 @@ def _refrescar_token_xero(config_dict: dict) -> bool:
     """Renueva el access token de Xero con el refresh token (rotatorio: Xero
     devuelve también un refresh token nuevo). True si se renovó."""
     import json as _json
-    import urllib.parse
     import urllib.request
     rt, cid, sec = (config_dict.get("refresh_token"), config_dict.get("client_id"),
                     config_dict.get("client_secret"))
@@ -898,7 +898,6 @@ def find_user_by_slack_name(db, user_name: str, team_id: Optional[str] = None):
     nombre = (user_name or "").strip().lower()
     if not nombre:
         return None
-    from sqlalchemy import func
     consulta = db.query(User).filter(
         User.is_active == True,  # noqa: E712
         (func.lower(User.username) == nombre) | (func.lower(User.email).like(f"{nombre}@%")),

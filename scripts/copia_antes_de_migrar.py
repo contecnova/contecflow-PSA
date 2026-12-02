@@ -35,22 +35,45 @@ import subprocess
 from datetime import datetime
 from typing import Optional
 
+# 01-12-2026 (cierre): `.drop_column`/`.drop_table` sobre cualquier lote (`b.`, `batch.`, `t.`…) y los
+# borrados de SQLAlchemy Core (`tabla.delete()`, `sa.delete(...)`): antes solo `op.`/`batch_op.` y SQL a mano.
 _DESTRUCTIVA = re.compile(
-    r"\bop\.drop_table\b|\bop\.drop_column\b|\bbatch_op\.drop_column\b|DELETE\s+FROM|\bTRUNCATE\b"
-    r"|\bDROP\s+(TABLE|COLUMN)\b",
+    r"\.drop_table\b|\.drop_column\b|DELETE\s+FROM|\bTRUNCATE\b"
+    r"|\bDROP\s+(TABLE|COLUMN)\b|\.delete\(\)|\bsa\.delete\(",
     re.IGNORECASE,
 )
 
 
 def _upgrade_de(ruta: str) -> str:
-    """El texto de `upgrade()` de una revisión (sin `downgrade`, que sí borra)."""
+    """El texto de `upgrade()` de una revisión y de las funciones del módulo a las que llama, directa o
+    indirectamente (sin `downgrade` ni lo que solo usa él, que sí borra).
+
+    01-12-2026 (cierre): antes era el texto entre `def upgrade` y `def downgrade`, y las revisiones que
+    borran desde una función auxiliar definida ANTES de `upgrade` (226, 232, 240, 253, 255…) no se
+    detectaban: `setup update` las aplicaba sin copia previa.
+    """
+    import ast
     with open(ruta, encoding="utf-8") as f:
         texto = f.read()
-    inicio = texto.find("def upgrade")
-    if inicio < 0:
+    try:
+        arbol = ast.parse(texto)
+    except SyntaxError:
         return texto
-    fin = texto.find("def downgrade", inicio)
-    return texto[inicio:fin if fin > 0 else None]
+    funciones = {n.name: n for n in arbol.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    if "upgrade" not in funciones:
+        return texto
+    vistas, pendientes, partes = set(), ["upgrade"], []
+    while pendientes:
+        nombre = pendientes.pop()
+        if nombre in vistas or nombre not in funciones or nombre == "downgrade":
+            continue
+        vistas.add(nombre)
+        nodo = funciones[nombre]
+        partes.append(ast.get_source_segment(texto, nodo) or "")
+        for sub in ast.walk(nodo):
+            if isinstance(sub, ast.Name) and sub.id in funciones:
+                pendientes.append(sub.id)
+    return "\n".join(partes)
 
 
 def revisiones_pendientes(cfg, url: str) -> tuple[Optional[str], list]:

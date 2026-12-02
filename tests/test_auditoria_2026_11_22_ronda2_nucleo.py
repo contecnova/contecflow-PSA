@@ -159,7 +159,21 @@ def test_docker_clean_dice_la_verdad():
 
 def test_imagen_sin_curl_y_prometheus_sin_lifecycle():
     df = (RAIZ / "deploy" / "Dockerfile.backend").read_text(encoding="utf-8")
-    assert "apt-get install" not in df and "ARG PYTHON_IMAGE" in df
+    # 01-12-2026: desde el 30-11 la imagen instala de serie paquetes del sistema OPCIONALES (ffmpeg,
+    # LibreOffice sin interfaz y, con CON_OCR=1, tesseract; decisión del usuario, DESPLIEGUE §F.7). Lo que
+    # protege este test sigue igual: nada de curl ni herramientas de más. Así que cada `apt-get install`
+    # va sin recomendados, solo con los paquetes declarados en los ARG CON_*, limpia las listas y no hay curl.
+    import re
+    assert "ARG PYTHON_IMAGE" in df
+    instalaciones = re.findall(r"apt-get install[^\n]*", df)
+    assert all("--no-install-recommends" in i for i in instalaciones), instalaciones
+    assert all("$paquetes" in i for i in instalaciones), "solo los paquetes opcionales declarados"
+    if instalaciones:
+        assert "rm -rf /var/lib/apt/lists/*" in df
+    declarados = set(" ".join(re.findall(r'paquetes="\$paquetes ([^"]+)"', df)).split())
+    assert declarados <= {"ffmpeg", "libreoffice-writer-nogui", "libreoffice-calc-nogui",
+                          "libreoffice-impress-nogui", "tesseract-ocr", "tesseract-ocr-spa", "tesseract-ocr-eng"}, declarados
+    assert not re.search(r"\bcurl\b", " ".join(declarados)) and "install curl" not in df
     compose = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
     assert "--web.enable-lifecycle\n" not in compose.replace("\r\n", "\n")
 
@@ -207,8 +221,13 @@ def test_revisiones_destructivas_marcadas():
     import sys
     sys.path.insert(0, str(RAIZ / "scripts"))
     from copia_antes_de_migrar import _DESTRUCTIVA, _upgrade_de
-    detectadas = {p.stem for p in (RAIZ / "alembic" / "versions").glob("*.py")
-                  if _DESTRUCTIVA.search(_upgrade_de(str(p)))}
+    # 01-12-2026: por id de revisión (el que ve `copia_antes_de_migrar`); cuatro ficheros no se llaman igual.
+    rev = re.compile(r"""^revision(?:\s*:\s*\w+)?\s*=\s*["']([^"']+)""", re.M)
+    detectadas = set()
+    for p in (RAIZ / "alembic" / "versions").glob("*.py"):
+        if _DESTRUCTIVA.search(_upgrade_de(str(p))):
+            m = rev.search(p.read_text(encoding="utf-8"))
+            detectadas.add(m.group(1) if m else p.stem)
     doc = (RAIZ / "alembic" / "NAMING_CONVENTION.md").read_text(encoding="utf-8")
     seccion = doc[doc.index("## Destructive revisions"):doc.index("## Quick checklist")]
     marcadas = set(re.findall(r"^\| `([0-9a-z_]+)` \|", seccion, re.M))

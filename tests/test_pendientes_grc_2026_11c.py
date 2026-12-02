@@ -175,6 +175,8 @@ def test_una_empresa_con_reglas_antiguas_recibe_las_nuevas_una_vez(db):
     from app.services.grc_service import ensure_sod_seeded
     from app.services.grc_sod import DEFAULT_SOD_RULES
     org = "org-reglas-antiguas"
+    from tests.conftest import organizaciones
+    organizaciones(db, org)
     db.add(SodRule(id=str(_uuid.uuid4()), organization_id=org, module_a="x", action_a="crear",
                    module_b="x", action_b="aprobar", risk="low", description="antigua", roles_conflict="[]"))
     db.commit()

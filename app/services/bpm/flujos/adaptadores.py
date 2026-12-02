@@ -23,6 +23,7 @@ Cada adaptador:
 - `uso(db, org, origen_id, desde)`: las cifras medidas (`uso.Uso`).
 """
 from __future__ import annotations
+import logging
 
 import json
 from dataclasses import dataclass
@@ -412,6 +413,7 @@ class Demanda(Adaptador):
         try:
             dia = D.diagrama(defn)
         except Exception:  # noqa: BLE001 - una definición rota se documenta vacía, no rompe la sincronización
+            logging.getLogger(__name__).debug("leer: excepcion ignorada", exc_info=True)
             dia = {"nodes": [], "edges": []}
         g = Grafo()
         g.nodo("__inicio", "inicio", ficha("bpm_flujos.d_inicio"))

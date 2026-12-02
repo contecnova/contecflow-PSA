@@ -9,6 +9,7 @@ Docs: docs/MOTOR_ANALITICO.md §14. Cada métrica de alerta es la métrica de se
 - las reglas aceptan la clave con o sin prefijo y guardan la clave sin prefijo (la de siempre).
 """
 from __future__ import annotations
+import logging
 
 from typing import Optional
 
@@ -92,12 +93,11 @@ def serie_declarativa(db: Session, organization_id: Optional[str], clave: str, h
     """Serie mensual (24 meses, ceros donde no hay dato) de una métrica declarativa, por el camino
     gobernado con la identidad de sistema. Si el motor no la sirve (borrador, retirada, capacidad),
     serie vacía: la regla no dispara y el motivo queda en `analitica_preguntas` como rechazo/log."""
-    from datetime import date
-
+    from app.core import timeutil
     from app.services.analitica import servicio
     from app.services.analitica.gobierno.sistema import identidad_de_sistema
     from app.services.analitica.metricas.modelo import MetricQuery, TimeWindow
-    hoy = hoy or date.today()
+    hoy = hoy or timeutil.today()  # zona de la peticion, no la del servidor
     meses = _meses(hoy, MESES_DE_SERIE)
     consulta = MetricQuery(metric=clave, dimensions=[], limit=0,
                            time=TimeWindow(start=f"{meses[0]}-01", end=hoy.isoformat(), granularity="month"))
@@ -110,7 +110,7 @@ def serie_declarativa(db: Session, organization_id: Optional[str], clave: str, h
         try:
             db.rollback()
         except Exception:  # noqa: BLE001
-            pass
+            logging.getLogger(__name__).debug("serie_declarativa: excepcion ignorada", exc_info=True)
         return []
     por_mes: dict[str, float] = {}
     for fila in r.get("filas") or []:

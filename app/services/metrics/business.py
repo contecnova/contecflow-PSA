@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ._registro import register_metric
 from app.models.resources import ChangeRequest
-from app.services.textos_de_salida_etiquetas import Rotulos
+from app.services.rotulos import Rotulos
 
 # 01-12-2026 (cierre del 12d): eran tres diccionarios en castellano fijo; ahora el rótulo de cada
 # código sale del catálogo (`etiqueta.*`, `cr.estado.*`) en el idioma de quien pide el informe.

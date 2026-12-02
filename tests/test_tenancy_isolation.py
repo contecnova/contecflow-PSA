@@ -24,6 +24,8 @@ def _mk_blueprint(db, org_id):
     from contextlib import nullcontext
     from tests.conftest import fila_global
 
+    from tests.conftest import organizaciones
+    organizaciones(db, org_id)   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     with (fila_global(db) if org_id is None else nullcontext()):
         bp = WorkflowBlueprint(name="BP", process_type="ticket", organization_id=org_id)
         db.add(bp)

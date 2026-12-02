@@ -16,6 +16,7 @@ copia el contexto) y los servicios a los que llaman. Fuera de una petición
 usa `textos_de_salida.texto_para` con el idioma del destinatario.
 """
 from __future__ import annotations
+import logging
 
 from contextvars import ContextVar
 from typing import Optional
@@ -46,6 +47,7 @@ def _de_las_cabeceras(headers) -> Optional[str]:
             try:
                 valores[nombre] = valor.decode("latin-1")
             except Exception:  # pragma: no cover - cabecera ilegible: sin idioma
+                logging.getLogger(__name__).debug("_de_las_cabeceras: excepcion ignorada", exc_info=True)
                 continue
     crudo = valores.get(b"x-idioma") or (valores.get(b"accept-language") or "").split(",")[0].split(";")[0]
     if not crudo or not crudo.strip():

@@ -53,7 +53,7 @@
   flex-direction: column;
   background: linear-gradient(135deg, var(--surface-1) 0%, var(--surface-2) 100%);
   border-right: 1px solid var(--surface-4);
-  padding: var(--space-12) 56px;
+  padding: var(--space-12) calc(var(--space-12) + var(--space-2));
   justify-content: space-between;
 }
 .poclco-row-3 {

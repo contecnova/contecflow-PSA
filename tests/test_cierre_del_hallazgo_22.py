@@ -55,7 +55,9 @@ class _Usuario:
 def pasos_de_workflow(db):
     """Un workflow con un paso en cada organización."""
     from app.models.billing_reports import AutomationWorkflow, WorkflowStep
+    from tests.conftest import organizaciones
 
+    organizaciones(db, ORG, OTRA)  # claves ajenas activas (cierre 01-12-2026): las empresas deben existir
     creados = {}
     for org in (ORG, OTRA):
         # `trigger_type` es NOT NULL en `automation_workflows`, y `config`
@@ -157,7 +159,9 @@ def test_un_superadmin_no_tiene_restriccion(db):
 def test_solo_se_asignan_usuarios_activos_de_la_organizacion(db):
     from app.models.user import User, UserRole, UserStatus
     from app.services import semantic_engine_service as svc
+    from tests.conftest import organizaciones
 
+    organizaciones(db, ORG, OTRA)  # claves ajenas activas (cierre 01-12-2026): las empresas deben existir
     for org, activo in ((ORG, True), (ORG, False), (OTRA, True)):
         sufijo = f"{org}-{activo}"
         db.add(User(
@@ -180,6 +184,8 @@ def test_el_ajuste_global_y_el_propio_no_se_mezclan(db):
     from app.models.settings import AppSetting
     from app.services import bi_etl_service as svc
 
+    from tests.conftest import organizaciones
+    organizaciones(db, ORG, OTRA)  # claves ajenas activas (cierre 01-12-2026): las empresas deben existir
     CLAVE = "bi.etl.connectors_state.test"
     db.add(AppSetting(key=CLAVE, value='{"quien": "global"}',
                       organization_id=None))
@@ -200,6 +206,8 @@ def test_un_json_ilegible_devuelve_el_valor_por_defecto(db):
     from app.models.settings import AppSetting
     from app.services import bi_etl_service as svc
 
+    from tests.conftest import organizaciones
+    organizaciones(db, ORG, OTRA)  # claves ajenas activas (cierre 01-12-2026): las empresas deben existir
     CLAVE = "bi.etl.roto"
     db.add(AppSetting(key=CLAVE, value="{esto no es json",
                       organization_id=ORG))
@@ -252,6 +260,8 @@ def test_guardar_el_secreto_de_mfa_no_lo_deja_activado(db):
     from app.models.user import User, UserRole, UserStatus
     from app.services import auth_service as svc
 
+    from tests.conftest import organizaciones
+    organizaciones(db, ORG, OTRA)  # claves ajenas activas (cierre 01-12-2026): las empresas deben existir
     u = User(
         id="u-mfa", username="u-mfa", email="mfa@example.com",
         full_name="Con MFA", role=UserRole.employee,

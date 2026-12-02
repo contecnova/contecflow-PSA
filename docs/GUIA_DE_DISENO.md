@@ -1116,7 +1116,7 @@ castellano:
 | Respuesta a quien hace la petición | `texto(clave, **datos)` | El de la petición: `X-Idioma` (lo manda la aplicación y el portal en cada llamada) → `Accept-Language` → respaldo |
 | Aviso, correo o SMS a OTRA persona | `texto_para(db, clave, user_id=..., **datos)` | El suyo (preferencia → empresa → respaldo) |
 | Dato que queda guardado para la empresa (notas del reloj de aprobaciones, motivos de ALM, comentarios automáticos de un ticket) | `texto_para(db, clave, org_id=..., **datos)` | El de la empresa |
-| Tabla código → etiqueta (estados, tipos, prioridades) | `rotulo(prefijo, código)` o una tabla `Rotulos(prefijo, códigos)` (`textos_de_salida_etiquetas.py`: se lee como un diccionario y pinta al leer) | El de la petición; un código fuera del catálogo sale tal cual |
+| Tabla código → etiqueta (estados, tipos, prioridades) | `rotulo(prefijo, código)` o una tabla `Rotulos(prefijo, códigos)` (`app/services/rotulos.py`, claves en `textos_de_salida_etiquetas.py`: se lee como un diccionario y pinta al leer) | El de la petición; un código fuera del catálogo sale tal cual |
 | Contenido de ejemplo que se copia a la empresa («Cargar ejemplos», biblioteca de flujos), PR y cambio ITSM del agente de código, tarjetas de Slack/Teams | `texto(clave, idioma_de_salida(db, org_id=...))` | El de la empresa (es dato suyo o lo lee su equipo) |
 | Rótulo de una fila de métrica (`app/services/metrics`) | `etiqueta_de_codigo(prefijo, código)`, `etiqueta_de_metrica(clave)`, `etiqueta_de_mes(fecha)` | El de la petición; nunca el código en crudo ni un id |
 

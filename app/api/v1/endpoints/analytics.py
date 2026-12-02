@@ -165,12 +165,10 @@ def _consulta_del_motor(clave: str, p: Periodo, project_id: Optional[str], top_n
     `analitica.metricas`, alcance, auditoría y recibo. 404 de siempre si tampoco es del motor.
     """
     from app.core import capacidades as _capacidades
-    from app.models.analitica import AnaliticaMetrica
     from app.services.analitica import servicio
+    from app.services.analitica.metricas.gobierno import existe_metrica
     from app.services.analitica.metricas.modelo import MetricFilter, MetricQuery, TimeWindow
-    existe = current_user.organization_id and db.query(AnaliticaMetrica.id).filter(
-        AnaliticaMetrica.organization_id == current_user.organization_id, AnaliticaMetrica.clave == clave).first()
-    if not existe:
+    if not existe_metrica(db, current_user.organization_id, clave):
         raise error_http(404, "metrica_no_encontrada", detail=f"Métrica '{clave}' no encontrada", metrica=clave)
     if not getattr(current_user, "is_superadmin", False) and not _capacidades.tiene(db, current_user,
                                                                                     "analitica.metricas"):

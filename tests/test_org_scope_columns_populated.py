@@ -98,6 +98,8 @@ def test_slack_config_persists_organization_and_does_not_overwrite_other_org(cli
     # Config preexistente de OTRA organización, misma plataforma
     # D-16 (30-11-2026): el webhook es la credencial `slack.webhook_url` de cada empresa.
     from app.services.slack_service import secreto_de
+    from tests.conftest import organizaciones
+    organizaciones(db, "otra-org-distinta")
     other = SlackConfig(
         platform="slack",
         organization_id="otra-org-distinta",

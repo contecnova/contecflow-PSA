@@ -61,7 +61,7 @@
 
 .epics-row-3 {
   display: flex;
-  margin-left: 160px;
+  margin-left: calc(var(--space-10) * 4); /* = ancho de .epics-box-4 (160px) */
   margin-bottom: var(--space-2);
   gap: 0;
 }

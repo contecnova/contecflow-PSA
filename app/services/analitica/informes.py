@@ -287,7 +287,8 @@ def borrar(db: Session, usuario, informe_id: str, *, org_id: Optional[str] = Non
 
 def ventana(periodo: str, hoy: Optional[date] = None) -> tuple[Optional[str], Optional[str]]:
     """(inicio, fin) ISO inclusivos del periodo relativo, o (None, None) sin periodo."""
-    hoy = hoy or date.today()
+    from app.core import timeutil
+    hoy = hoy or timeutil.today()  # zona de la peticion, no la del servidor
     if periodo == "mes_en_curso":
         return hoy.replace(day=1).isoformat(), hoy.isoformat()
     if periodo == "ultimos_3_meses":
@@ -344,7 +345,7 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Op
             try:
                 db.rollback()
             except Exception:  # noqa: BLE001
-                pass
+                logger.debug("ejecutar: excepcion ignorada", exc_info=True)
             logger.info("informe %s: bloque %s no servido", informe["clave"], b["metrica"], exc_info=True)
             bloques.append({"metrica": b["metrica"], "etiqueta": etiqueta, "columnas": [], "etiquetas": {},
                             "unidades": {}, "totales": {}, "filas": [],

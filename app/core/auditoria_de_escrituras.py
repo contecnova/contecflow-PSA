@@ -84,6 +84,11 @@ def _tras_flush(session, flush_context) -> None:
     for obj in (*session.new, *session.dirty, *session.deleted):
         if isinstance(obj, AuditLog):
             session.info[_AUDITADO] = True
+        elif obj in session.dirty and not session.is_modified(obj, include_collections=False):
+            # 01-12-2026 (prueba general): `dirty` incluye toda fila a la que se asignó algo, aunque
+            # sea el mismo valor (PATCH de `require_mfa` a False que ya era False). Sin cambio neto
+            # no hay escritura que auditar; antes salía una entrada `API_WRITE` de un no-cambio.
+            continue
         else:
             session.info[_PENDIENTE] = True
 

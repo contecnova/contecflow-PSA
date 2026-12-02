@@ -103,7 +103,9 @@ def test_imputation_rejects_duplicate_same_user_task_date(client, admin_token, d
 
     second = client.post("/api/v1/imputations", headers=auth(dev_token), json=payload)
     assert second.status_code == 409
-    assert "ya existe" in second.json()["detail"].lower()
+    # Texto por idioma (01-12-2026): el de la clave, no una frase fija.
+    from app.services.textos_de_salida import texto
+    assert second.json()["detail"] == texto("imp.duplicada.tarea")
 
 
 def test_imputation_rejects_duplicate_no_task_same_project_date(client, admin_token, dev_token, db):
@@ -131,7 +133,9 @@ def test_imputation_rejects_duplicate_no_task_same_project_date(client, admin_to
 
     second = client.post("/api/v1/imputations", headers=auth(dev_token), json=payload)
     assert second.status_code == 409
-    assert "ya existe" in second.json()["detail"].lower()
+    # Texto por idioma (01-12-2026): el de la clave, no una frase fija.
+    from app.services.textos_de_salida import texto
+    assert second.json()["detail"] == texto("imp.duplicada.proyecto")
 
 
 # ── El ORDEN de las validaciones (auditoría 2026-08, P3-18) ───────────────────

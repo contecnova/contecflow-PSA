@@ -117,7 +117,11 @@ def test_8_los_enlaces_de_puesta_en_marcha_apuntan_a_secciones_que_existen():
 
 def test_8_credenciales_del_buzon_abren_su_proveedor():
     src = (FRONT / "pages" / "service-desk" / "ConfigCorreoEntrante.tsx").read_text(encoding="utf-8")
-    assert "/settings/integrations?sub=sd_mailbox" in src
+    # 30-11-2026 (diseño estándar): los enlaces a Configuración van por el componente común
+    # `AvisoDeConfiguracion`, que arma `/settings/<seccion>?<consulta>` (`rutaDeConfiguracion`).
+    assert 'AvisoDeConfiguracion seccion="integrations" consulta="sub=sd_mailbox"' in src
+    comun = (FRONT / "components" / "ui" / "AvisoDeConfiguracion.tsx").read_text(encoding="utf-8")
+    assert "return `/settings/${seccion}${consulta ? `?${consulta}` : ''}`" in comun
     sec = (FRONT / "pages" / "settings-sections" / "SettingsAdvancedSections.tsx").read_text(encoding="utf-8")
     assert "IntegrationCredentialsSection({ subInicial }" in sec
 

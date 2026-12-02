@@ -43,6 +43,11 @@ AUTH_DEPENDENCY_NAMES = frozenset({
 
 # Rutas públicas por diseño. La clave es (método, path); el valor, el motivo.
 # Regla: nada entra aquí sin una razón que sobreviva a una revisión de seguridad.
+_ENLACE_AUDITORIAS = ("enlace del auditor externo: credencial = token (solo su huella en aud_accesos) y, si el "
+                      "acceso lo exige, la sesión del código por correo; límite por IP; docs/seguridad/rutas_anonimas.md")
+_ENLACE_CERTIFICACIONES = ("acceso temporal del auditor de Certificaciones: credencial = token (solo su huella en "
+                           "cert_accesos), cada consulta registrada; docs/seguridad/rutas_anonimas.md")
+
 PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     # ── Flujos de autenticación (no pueden exigir autenticación previa) ──────
     ("POST", "/api/v1/auth/login"): "emite el token",
@@ -132,6 +137,23 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     ("OPTIONS", "/api/v1/collaboration/tus"): "descubrimiento de capacidades TUS por spec",
     # ── Tickets WebSocket: la credencial se valida al abrir el socket ────────
     ("GET", "/api/v1/ws/portal-ticket"): "emite ticket WS de un solo uso para el portal",
+    # ── Externos por enlace (sin sesión): el token del enlace ES la credencial ──
+    # Anónimas por diseño y documentadas en docs/seguridad/rutas_anonimas.md (Certificaciones,
+    # migración 212; Auditorías F5-F6, 30-11-2026). Token malo, caducado o revocado: el mismo 401.
+    ("GET", "/api/v1/certificaciones/auditor/{token}"): _ENLACE_CERTIFICACIONES,
+    ("GET", "/api/v1/certificaciones/auditor/{token}/paquete"): _ENLACE_CERTIFICACIONES,
+    ("GET", "/api/v1/auditorias/externo/{token}"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/codigo"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/codigo/verificar"): _ENLACE_AUDITORIAS,
+    ("GET", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/empezar"): _ENLACE_AUDITORIAS,
+    ("PUT", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/respuestas"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/evidencias"): _ENLACE_AUDITORIAS,
+    ("GET", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/evidencias/{evidencia_id}"): _ENLACE_AUDITORIAS,
+    ("DELETE", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/evidencias/{evidencia_id}"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/firmas"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/enviar"): _ENLACE_AUDITORIAS,
+    ("GET", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/imagenes/{document_id}"): _ENLACE_AUDITORIAS,
     # El chat IA del portal ya NO está aquí: desde la auditoría 2026-08 §6 exige
     # Depends(get_current_portal_client) y tiene rate limit, así que lo cubre el
     # camino normal de este test.

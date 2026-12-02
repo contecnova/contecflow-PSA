@@ -18,6 +18,8 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta, timezone
 
+from app.core import timeutil
+
 import pytest
 
 from app.services.cmdb_software.riesgo import ajustes as aj
@@ -275,7 +277,7 @@ def test_controles_e_intentos(client, db, admin_token, pm_token, entorno):
     from app.models.cmdb_riesgo import CompensatingControl
     from app.services.cmdb_software.riesgo import controles
     c = CompensatingControl(organization_id=ORG, finding_id=h["id"], control_type="ips", description="IPS viejo",
-                            reduction=0.5, expires_at=date.today() - timedelta(days=1), status="active")
+                            reduction=0.5, expires_at=timeutil.today() - timedelta(days=1), status="active")  # el «hoy» de la app (UTC fuera de petición), no el local
     db.add(c)
     db.commit()
     assert controles.caducar(db, ORG) == 1

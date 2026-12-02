@@ -187,6 +187,7 @@ def grabando(db: Session, canal: str, call_id: str, organization_id: str) -> boo
     try:
         llamada = cargar(db, canal, call_id, organization_id)
     except Exception:  # noqa: BLE001 - sin llamada, no se graba
+        log.debug("grabando: excepcion ignorada", exc_info=True)
         return False
     return _grabando(_ronda_actual(db, llamada)[1])
 

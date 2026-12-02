@@ -67,6 +67,7 @@ def resolver_idioma(db: Session, usuario, cabecera: Optional[str] = None) -> str
         return idioma_valido(idioma_de_salida(db, user_id=getattr(usuario, "id", None),
                                               org_id=getattr(usuario, "organization_id", None)))
     except Exception:  # noqa: BLE001
+        logger.debug("resolver_idioma: excepcion ignorada", exc_info=True)
         return "es"
 
 

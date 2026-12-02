@@ -222,6 +222,13 @@ def probar_buzon(db: Session, org_id: Optional[str]) -> dict:
                         "code": "buzon_falta_m365"}
             r = httpx.get(f"{GRAPH}/users/{buzon}/mailFolders/inbox", timeout=outbound_http_timeout(db, default=20),
                           headers={"Authorization": f"Bearer {_token_graph(db, org_id)}"})
+            # 01-12-2026: con Graph el aviso genérico («servidor, puerto, usuario y contraseña») confundía:
+            # parecía IMAP. Cada respuesta de Graph dice qué falta y cómo arreglarlo.
+            if r.status_code in (401, 403, 404):
+                codigo = {401: "buzon_graph_token", 403: "buzon_graph_sin_permiso",
+                          404: "buzon_graph_no_existe"}[r.status_code]
+                return {"ok": False, "protocol": "graph", "error": f"HTTP {r.status_code}", "code": codigo,
+                        "params": {"buzon": buzon, "status": f"HTTP {r.status_code}"}}
             r.raise_for_status()
             return {"ok": True, "protocol": "graph", "unread": r.json().get("unreadItemCount"),
                     "code": "buzon_prueba_ok"}

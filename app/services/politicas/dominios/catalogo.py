@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
+from app.core import timeutil
 from app.services.politicas.registro import Campo, Dominio, Opcion, registrar
 
 _PRIORIDADES = (Opcion("p1_critical", "P1"), Opcion("p2_high", "P2"), Opcion("p3_medium", "P3"), Opcion("p4_low", "P4"))
@@ -53,7 +54,7 @@ def contexto(db, ticket) -> dict:
         "persona": pide.id if pide else None, "titulo": ticket.title,
         "_sujeto": {"usuario_id": pide.id if pide else None, "rol": _v(getattr(pide, "role", None)),
                     "departamento": getattr(pide, "department", None)},
-        "_fecha": (ticket.created_at.date() if ticket.created_at else date.today()),
+        "_fecha": (ticket.created_at.date() if ticket.created_at else timeutil.today()),
     }
 
 

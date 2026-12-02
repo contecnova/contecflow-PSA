@@ -231,3 +231,26 @@ def a_dict(v) -> dict:
             "obsoleto_desde": v.obsoleto_desde.isoformat() if v.obsoleto_desde else None,
             "huella": v.huella, "enviada_por": v.enviada_por, "aprobada_por": v.aprobada_por,
             "aprobada_en": v.aprobada_en.isoformat() if v.aprobada_en else None}
+
+
+# ── Desde la API (01-12-2026): la transacción la cierra el servicio, no el endpoint ──
+# (`tests/test_sin_commits_en_la_api.py`).
+
+def enviar_y_confirmar(db, doc, version, usuario) -> None:
+    enviar(db, doc, version, usuario)
+    db.commit()
+
+
+def decidir_y_confirmar(db, doc, version, usuario, decision: str, nota: Optional[str] = None) -> None:
+    decidir(db, doc, version, usuario, decision, nota)
+    db.commit()
+
+
+def retirar_y_confirmar(db, doc, version, usuario) -> None:
+    retirar(db, doc, version, usuario)
+    db.commit()
+
+
+def marcar_revisado_y_confirmar(db, doc, usuario) -> None:
+    marcar_revisado(db, doc, usuario)
+    db.commit()

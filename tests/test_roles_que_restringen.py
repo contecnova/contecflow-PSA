@@ -11,12 +11,13 @@ import json
 
 from app.models.advanced_config import CustomRole
 from app.models.user import User, UserRole, UserStatus
-from tests.conftest import auth
+from tests.conftest import auth, organizaciones
 
 ORG = "1"
 
 
 def _rol(db, name, acceso, sistema=False, org=ORG):
+    organizaciones(db, org)   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     r = CustomRole(name=name, organization_id=org, is_system=sistema, is_active=True,
                    module_access=json.dumps(acceso))
     db.add(r)
@@ -80,6 +81,7 @@ def test_EL_HALLAZGO_dos_organizaciones_siembran_sus_roles_sin_chocar(client, ad
     otro = User(id="adm-2", username="adm2", email="a2@x.test", full_name="Admin 2", role=UserRole.admin,
                 status=UserStatus.active, is_active=True, organization_id="org-2",
                 hashed_password=db.query(User).filter(User.id == "admin-test-id").one().hashed_password)
+    organizaciones(db, "org-2")   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     db.add(otro)
     db.commit()
     from app.services.advanced_config_service import seed_system_roles

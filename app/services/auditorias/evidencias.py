@@ -26,9 +26,9 @@ from app.core.codigos_de_error import error
 from app.models.auditorias import AudAuditoria, AudEvidencia, AudRespuesta
 from app.services.auditorias.comun import auditar, org_de
 from app.services.auditorias.datos import config
-from app.services.auditorias.ejecucion import (
-    _preguntas, _ubicacion, ahora, cargar, definicion, fecha_hora, ubicacion_permitida, visible,
-)
+from app.services.auditorias.ejecucion import _preguntas, _ubicacion, definicion, ubicacion_permitida
+from app.services.auditorias.nucleo import ahora, cargar, fecha_hora, visible
+from app.services.auditorias.sincronizacion import registrar_sincronizacion
 
 #: Tipos de evidencia que se suben como fichero (la ubicación va en la respuesta; la firma, por su ruta).
 TIPOS_FICHERO = ("foto", "video", "adjunto")
@@ -89,7 +89,6 @@ def subir(db: Session, usuario, auditoria_id: str, fichero, contenido: bytes, *,
         return salida
     auditar(db, usuario, "CREATE", "evidencia", e.id, a.codigo,
             despues={"tipo": tipo, "pregunta": pregunta, "huella": e.huella, "document_id": e.document_id})
-    from app.services.auditorias.sin_conexion import registrar_sincronizacion
     registrar_sincronizacion(db, usuario, a, "evidencia", sin_conexion, n=1)
     db.commit()
     return salida
@@ -199,7 +198,6 @@ def firmar(db: Session, usuario, auditoria_id: str, fichero, contenido: bytes, r
     if e is None:
         return ficha(db, usuario, a.id)
     auditar(db, usuario, "SIGN", "auditoria", a.id, a.codigo, despues={"rol": rol, "huella": e.huella})
-    from app.services.auditorias.sin_conexion import registrar_sincronizacion
     registrar_sincronizacion(db, usuario, a, f"firma_{rol}", sin_conexion, n=1)
     db.commit()
     return ficha(db, usuario, a.id)

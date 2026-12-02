@@ -38,6 +38,15 @@ ORG = "org-mkt-mia"
 OTRA = "org-mkt-ajena"
 
 
+@pytest.fixture(autouse=True)
+def _empresas(db):
+    """Las dos organizaciones y quien instala existen (claves ajenas, como en PostgreSQL)."""
+    from tests.conftest import organizaciones, usuario_de_prueba
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-mkt", ORG)
+    db.commit()
+
+
 class _Usuario:
     def __init__(self, organization_id, uid="u-mkt"):
         self.id = uid

@@ -124,7 +124,7 @@ def delete_risk(db: Session, risk: Risk) -> None:
 
 # 01-12-2026 (cierre del 12d): eran cuatro diccionarios en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.riesgo_*`) en el idioma de la petición al leerlo.
-from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos  # noqa: E402
 
 PROB_LABELS = Rotulos("etiqueta.riesgo_probabilidad", ("very_low", "low", "medium", "high", "very_high"))
 IMPACT_LABELS = Rotulos("etiqueta.riesgo_impacto", ("negligible", "minor", "moderate", "major", "critical"))

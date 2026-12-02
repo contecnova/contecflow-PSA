@@ -277,6 +277,9 @@ def test_comentario_del_cliente_traducido_al_idioma_del_operador(client, admin_t
 def test_mensaje_de_otra_empresa_es_404(client, admin_token, db, doble):
     from app.models.mfa import Organization
     db.add(Organization(id="org-ajena", name="Ajena", slug="ajena"))
+    # Primero la empresa: el alta del ticket escribe su auditoria en el mismo volcado y, con las
+    # claves ajenas activas (cierre 01-12-2026), la empresa tiene que existir antes.
+    db.flush()
     db.add(Ticket(id="t-ajeno", organization_id="org-ajena", number="INC-9999", ticket_type="incident",
                   title="x", description="y"))
     db.add(TicketComment(id="c-ajeno", ticket_id="t-ajeno", organization_id="org-ajena", body="你好"))

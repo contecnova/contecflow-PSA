@@ -4,6 +4,11 @@ from tests.conftest import auth
 
 ## Todos los tests usan el fixture seed_multitenant de conftest.py
 
+# 01-12-2026 (claves ajenas en las pruebas): `seed_multitenant` ya no deja huérfano lo de la
+# organización de test «1»; lo pasa a ORG_A, así que el subcontratado de prueba (`sub_test`)
+# es de ORG_A como los demás usuarios de test. Antes quedaba con una empresa borrada.
+USUARIOS_DE_ORG_A = {"admin", "pm_test", "dev_test", "hr_test", "sub_test"}
+
 
 def test_users_endpoint_is_scoped_to_current_tenant(client, admin_token, db, seed_multitenant):
     res = client.get("/api/v1/users", headers=auth(admin_token))
@@ -11,7 +16,7 @@ def test_users_endpoint_is_scoped_to_current_tenant(client, admin_token, db, see
     body = res.json()
     rows = body.get("items") if isinstance(body, dict) else body
     usernames = {user["username"] for user in rows}
-    assert usernames == {"admin", "pm_test", "dev_test", "hr_test"}
+    assert usernames == USUARIOS_DE_ORG_A
     assert "outsider" not in usernames
 
 
@@ -31,7 +36,7 @@ def test_user_load_map_is_scoped_to_current_tenant(client, admin_token, db, seed
     body = res.json()
     rows = body.get("items") if isinstance(body, dict) else body
     usernames = {row["user"]["username"] for row in rows}
-    assert usernames == {"admin", "pm_test", "dev_test", "hr_test"}
+    assert usernames == USUARIOS_DE_ORG_A
     assert "outsider" not in usernames
 
 

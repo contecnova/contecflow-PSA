@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings
 from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
 from typing import ClassVar, List, Optional
+from app.core.entornos_admitidos import ALIAS_DE_ENTORNO
 
 from app.core.config_groups import (
     AISettingsMixin,
@@ -152,6 +153,9 @@ class Settings(
     # Auditoría 22-11-2026 (A64): días que se guarda (cifrada) la copia de datos de
     # una solicitud RGPD de acceso/portabilidad tras completarse; luego se borra.
     COMPLIANCE_GDPR_EXPORT_TTL_DAYS: int = Field(default=30, env="COMPLIANCE_GDPR_EXPORT_TTL_DAYS")
+    # 01-12-2026 (migración 260): días que se guarda la IP de cada consulta de un externo por enlace
+    # (auditor externo); fuera de la cadena de auditoría (docs/seguridad/ip_de_accesos_externos.md). 30-3650.
+    EXTERNAL_ACCESS_IP_RETENTION_DAYS: int = Field(default=365, env="EXTERNAL_ACCESS_IP_RETENTION_DAYS")
     COMPLIANCE_MFA_MIN_COVERAGE_PCT: float = Field(default=100.0, env="COMPLIANCE_MFA_MIN_COVERAGE_PCT")
     # Auditoría 22-11-2026 (01 B7): NO es una segunda política de contraseñas. La
     # política es `MIN_PASSWORD_LENGTH` (por empresa en Ajustes); esto es el umbral
@@ -896,13 +900,8 @@ class Settings(
     # (el resto de validadores leen `info.data["ENVIRONMENT"]` ya normalizado).
     # `demo` es una instalación local con datos de ejemplo: development.
     # Lo desconocido se sigue rechazando: nada se cuela como "no producción".
-    ENVIRONMENT_ALIASES: ClassVar[dict[str, str]] = {
-        "development": "development", "dev": "development", "local": "development",
-        "demo": "development",
-        "test": "test", "testing": "test",
-        "staging": "staging", "stage": "staging", "pre": "staging", "preprod": "staging",
-        "production": "production", "prod": "production", "prd": "production",
-    }
+    # 01-12-2026: la tabla vive en app/core/entornos_admitidos.py (fuente única con setup.bat y setup.sh).
+    ENVIRONMENT_ALIASES: ClassVar[dict[str, str]] = ALIAS_DE_ENTORNO
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod

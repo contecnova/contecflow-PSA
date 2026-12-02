@@ -25,6 +25,7 @@ depende de que el modelo se porte bien:
 Puro (sin base de datos): los tests lo prueban directamente.
 """
 from __future__ import annotations
+import logging
 
 import re
 from dataclasses import dataclass, field
@@ -151,6 +152,7 @@ def _nombre_de_funcion(exp, f) -> str:
     try:
         return str(f.sql_name()).lower()
     except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).debug("_nombre_de_funcion: excepcion ignorada", exc_info=True)
         return type(f).__name__.lower()
 
 

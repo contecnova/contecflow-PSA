@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **755 campos de `Settings`** (30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **786 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -430,6 +430,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `SD_VALIDATION_WINDOW_HOURS` | `48` (1-720) | Autorresolución con IA: ventana por defecto (h) para detectar una reapertura; sobrescribible por empresa en la misma configuración. |
 | `KEDB_DEFAULT_REVIEW_DAYS` | `90` (7-365) | Errores conocidos: periodo de revisión al publicar o revisar; clave en vivo `service_desk`. |
 | `SD_EVENT_MAX_ATTEMPTS` | `5` | Tope de reintentos de eventos de ticket. |
+| `SD_EVENT_KEEP_DAYS` | `30` | Días que un evento de ticket ya entregado sigue en la bandeja de salida antes de borrarse (lo auditable está en la auditoría común desde la 243). |
 | `SD_EVENT_BATCH_SIZE` | `200` | Tamaño de lote de eventos de ticket. |
 
 
@@ -543,6 +544,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `COMPLIANCE_STALE_ACCOUNT_DAYS` | `90` | Informe de cumplimiento — se señala una cuenta activa sin inicio de sesión durante más de estos días |
 | `COMPLIANCE_GDPR_MAX_DAYS` | `30` | Plazo de las solicitudes RGPD (DSR) y comprobación del informe de cumplimiento |
 | `COMPLIANCE_GDPR_EXPORT_TTL_DAYS` | `30` | Copia de acceso/portabilidad RGPD — días que se conserva (cifrada) tras completarse |
+| `EXTERNAL_ACCESS_IP_RETENTION_DAYS` | `365` | Auditores externos por enlace — días que se guarda la IP de cada consulta (30-3650; fuera de la cadena de auditoría, migración 260; ver [seguridad/ip_de_accesos_externos.md](seguridad/ip_de_accesos_externos.md)) |
 | `COMPLIANCE_MFA_MIN_COVERAGE_PCT` | `100.0` | Informe de cumplimiento — % mínimo de usuarios activos con segundo factor |
 | `COMPLIANCE_MIN_PASSWORD_LENGTH` | `12` | Informe de cumplimiento — longitud mínima de contraseña que debe exigir la política |
 | `RETENTION_MIN_DAYS` | `30` | Retención — ninguna política puede conservar un tipo de registro menos días que estos |
@@ -881,7 +883,7 @@ Valores por defecto de la plataforma. Cada empresa activa el módulo (desactivad
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 grupos, 464 claves**. «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 504 claves**. «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -967,6 +969,7 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 gru
 | service_desk | SD_ASSET_REFRESH_DAYS | int | 7 | Días antes del vencimiento de un activo que abren un ticket de renovación (0 = desactivado) | en vivo |
 | service_desk | KEDB_DEFAULT_REVIEW_DAYS | int | 90 | Errores conocidos: días hasta la revisión al publicar o revisar uno, si la petición no indica ninguno (7-365) | en vivo (empresa) |
 | service_desk | SD_EVENT_MAX_ATTEMPTS | int | 5 | Entrega de eventos, máximo de intentos | en vivo (solo global) |
+| service_desk | SD_EVENT_KEEP_DAYS | int | 30 | Entrega de eventos, días que un evento entregado sigue en la bandeja | en vivo (solo global) |
 | service_desk | SD_EVENT_BATCH_SIZE | int | 200 | Entrega de eventos, eventos por ejecución | en vivo (solo global) |
 | health | HEALTH_NPS_LOOKBACK_DAYS | int | 90 | Salud del cliente: retrospectiva de NPS y de hitos de entrega (días) | en vivo |
 | health | HEALTH_TICKET_LOOKBACK_DAYS | int | 30 | Salud del cliente: retrospectiva de tickets (días) | en vivo |
@@ -1199,6 +1202,7 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **34 gru
 | audit | AUDIT_EXPORT_MAX_ROWS | int | 100000 | Registro de auditoría — máximo de filas de la exportación firmada (las más recientes) | en vivo |
 | audit | COMPLIANCE_GDPR_MAX_DAYS | int | 30 | Plazo de las solicitudes RGPD (DSR) y comprobación del informe de cumplimiento | en vivo (`bi_gdpr_service`, `informe_de_cumplimiento`) |
 | audit | COMPLIANCE_GDPR_EXPORT_TTL_DAYS | int | 30 | Copia de acceso/portabilidad RGPD — días que se conserva (cifrada) tras completarse; después la ejecución diaria de retención la borra | en vivo (`cab_service/gdpr`) |
+| audit | EXTERNAL_ACCESS_IP_RETENTION_DAYS | int | 365 | Auditores externos por enlace — días que se guarda la IP de cada consulta (30-3650); después la pasada diaria de retención la borra salvo bloqueo legal (tipo `ip_de_accesos_externos`) | en vivo (`ip_de_accesos_externos`, por empresa) |
 | audit | COMPLIANCE_MFA_MIN_COVERAGE_PCT | float | 100.0 | Informe de cumplimiento — % mínimo de usuarios activos con segundo factor | en vivo |
 | audit | COMPLIANCE_MIN_PASSWORD_LENGTH | int | 12 | Informe de cumplimiento — longitud mínima de contraseña que debe exigir la política | en vivo |
 | audit | COMPLIANCE_STALE_ACCOUNT_DAYS | int | 90 | Informe de cumplimiento — se señala una cuenta activa sin inicio de sesión durante más de estos días | en vivo |

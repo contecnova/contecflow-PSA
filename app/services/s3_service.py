@@ -49,7 +49,7 @@ def clave_de_documento(file_name: str, document_id: str, version_num: int,
     partes = ["documents"]
     for segmento in ([str(organization_id)] if organization_id else []) + [str(document_id), f"v{int(version_num)}"]:
         if not _SEGMENTO_SEGURO.fullmatch(segmento) or segmento in (".", ".."):
-            raise ValueError(f"segmento de clave no válido: {segmento!r}")
+            raise ErrorConCodigo("valor_no_valido", detail=f"segmento de clave no válido: {segmento!r}", valor=segmento)
         partes.append(segmento)
     partes.append(f"{uuid.uuid4().hex}.{ext}")
     return "/".join(partes)

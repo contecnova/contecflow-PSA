@@ -196,6 +196,15 @@ class BPMNInstanceStep(Base):
 
 class FlujoMotorViejo(Base):
     __tablename__ = "flujos_motor_viejo"
+    # 01-12-2026 (prueba general): exención declarada. Sin ella, `retirada.retirado()`
+    # leído desde una petición con empresa lanzaba `TenantIsolationError`, que su
+    # `except` convertía en «convivencia» para siempre (el motor viejo nunca constaba
+    # retirado dentro de una petición). Solo la escribe el reloj `flujos_retirada`
+    # (contexto de sistema) y ninguna ruta la expone entera: `retirada.estado()` da
+    # estado, fecha y recuento, nunca `detalle`.
+    _tenant_exempt = True
+    _tenant_exempt_reason = ("Estado del motor viejo M4/M5 de toda la instalación (dos filas, una por motor): "
+                             "no es de ninguna empresa; solo la escribe el reloj de sistema")
 
     motor = Column(String(4), primary_key=True)           # M4 | M5
     estado = Column(String(12), nullable=False, default="convivencia", server_default="convivencia")

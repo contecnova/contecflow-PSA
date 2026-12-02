@@ -241,13 +241,13 @@ def registro(db: Session, usuario, acceso_id: str) -> list[dict]:
 def consultas_del_acceso(db: Session, x) -> list[dict]:
     """Lo que consultó el auditor con su acceso (D-15: entradas marcadas de la auditoría común)."""
     from app.services.audit import metadatos, registros_de_acceso
-    salida = []
-    for r in registros_de_acceso(db, resources=("certificaciones",), resource_id=x.id, actions=("AUDITOR_READ",),
-                                 organization_id=x.organization_id).limit(1000).all():
-        meta = metadatos(r)
-        salida.append({"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": r.ip_address,
-                       "en": iso(r.created_at)})
-    return salida
+    from app.services.ip_de_accesos_externos import ips_de
+    filas = registros_de_acceso(db, resources=("certificaciones",), resource_id=x.id, actions=("AUDITOR_READ",),
+                                organization_id=x.organization_id).limit(1000).all()
+    metas = [metadatos(r) for r in filas]
+    # 01-12-2026 (migración 260): la IP sale de su tabla (o de la propia entrada si es anterior a la 260).
+    return [{"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": ip, "en": iso(r.created_at)}
+            for r, meta, ip in zip(filas, metas, ips_de(db, filas, metas), strict=True)]
 
 
 def resolver_token(db: Session, token: str) -> CertAcceso:
@@ -271,11 +271,15 @@ def apuntar(db: Session, x: CertAcceso, recurso: str, detalle: Optional[str], ip
     x.usos = (x.usos or 0) + 1
     x.ultimo_uso_en = ahora()
     from app.services.audit import MARCA_DE_ACCESO, audit_log
+    from app.services.ip_de_accesos_externos import registrar
+    # 01-12-2026 (migración 260): la IP va a su tabla (plazo y supresión); la cadena lleva referencia y huella.
+    ref_ip = registrar(db, org=x.organization_id, ip=ip, origen="certificaciones", acceso_id=x.id,
+                       externo=f"auditor:{x.auditor_id}" if x.auditor_id else None)
     audit_log(db, None, "AUDITOR_READ", "certificaciones", x.id, f"acceso:{recurso}"[:255],
               metadata={"entidad": "acceso", "auditor_id": x.auditor_id, "programa_id": x.programa_id,
                         "organization_id": x.organization_id, "recurso": recurso[:60],
-                        "detalle": (detalle or "")[:300] or None, MARCA_DE_ACCESO: True},
-              ip_address=(ip or "")[:64] or None, organization_id=x.organization_id)
+                        "detalle": (detalle or "")[:300] or None, MARCA_DE_ACCESO: True, **ref_ip},
+              organization_id=x.organization_id)
     db.commit()
 
 

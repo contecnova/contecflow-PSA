@@ -5,5 +5,10 @@
 
 # Transcripción local de vídeo y audio con segmentos (D11, sin servicios externos).
 faster-whisper==1.1.1
-# Tablas complejas de PDF (D4; se activa por empresa con CONOCIMIENTO_DOCLING=true).
-docling==2.15.1
+
+# docling (tablas complejas de PDF, D4) SALE de aquí el 01-12-2026 (medición en docs/DOCUMENTOS.md §27.5.1):
+# `docling==2.15.1` no importaba (pip resolvía un docling-core 2.84 sin `legacy_doc.base.BoundingBox`: el índice
+# caía siempre a pypdf) y, al instalarse, bajaba huggingface_hub 1.9.0 → 0.36.2 y transformers 5.10.4 → 4.57.6
+# contra lo fijado en requirements-ml.txt. Ninguna versión de docling cabe hoy con los pines de requirements.txt
+# (httpx==0.27.2, typer==0.24.1) y requirements-ml.txt (huggingface-hub==1.9.0). `CONOCIMIENTO_DOCLING` se queda:
+# sin docling instalado no hace nada (pypdf de siempre).

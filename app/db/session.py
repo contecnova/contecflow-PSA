@@ -256,7 +256,7 @@ class TenantSession(Session):
         (auditoria 22-11-2026; antes pasaban sin filtro). SQL a mano: RLS.
         """
         from sqlalchemy.sql import Select
-        if isinstance(statement, Select):
+        if isinstance(statement, Select) and not _es_recarga(kwargs):
             if _ctx.estado(self.info) == _ctx.EMPRESA:
                 org_id = self.info.get("organization_id")
                 if org_id is None:
@@ -267,6 +267,20 @@ class TenantSession(Session):
                     for model in _extract_models_from_select(statement):
                         statement = _tenant_where_for_model(statement, model, org_id)
         return super().execute(statement, *args, **kwargs)
+
+def _es_recarga(kwargs) -> bool:
+    """¿Es la recarga de un objeto que YA está en la sesión (atributos caducados tras un commit, o
+    `refresh`)? Se cargó antes con el filtro puesto; volver a filtrarla no aísla nada más.
+
+    02-12-2026: es la misma excepción que el escuchador `do_orm_execute` (`is_column_load`), que
+    aquí faltaba. Sin ella, un superadmin con empresa elegida (su ficha es de otra empresa) o un
+    usuario con pertenencia recargado por `execute` tras el `commit` daba `ObjectDeletedError`
+    (500) con la operación ya hecha: p. ej. dar un acceso al portal en la empresa elegida.
+    """
+    opciones = kwargs.get("execution_options") or {}
+    carga = opciones.get("_sa_orm_load_options") if hasattr(opciones, "get") else None
+    return getattr(carga, "_refresh_state", None) is not None
+
 
 _url = settings.DATABASE_URL
 _is_sqlite = _url.startswith("sqlite")

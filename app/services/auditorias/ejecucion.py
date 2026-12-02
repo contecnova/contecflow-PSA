@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import or_
@@ -46,6 +46,13 @@ from app.services.auditorias.comun import (
     auditar, avisar, denegar_por_sod, exigir_segregacion, nombre_de, org_de, puede, texto, usuario_de_la_empresa,
 )
 from app.services.auditorias.datos import config, siguiente_codigo
+from app.services.auditorias.hallazgos import (
+    METODOS_DISPONIBLES, clasificacion_permitida, crear_hallazgo_de_respuesta, ser_hallazgo,
+)
+from app.services.auditorias.nucleo import (
+    TERMINADOS, ahora, cargar, fecha, fecha_hora, hoy, iso, participa, tipo_de, visible,
+)
+from app.services.auditorias.sincronizacion import registrar_sincronizacion
 from app.services.formularios import esquema
 from app.services.formularios.evaluar import evaluar as _evaluar
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
@@ -53,48 +60,10 @@ from app.services.formato_regional import IDIOMA_DE_RESPALDO
 CONCLUSIONES = ("favorable", "con_condiciones", "desfavorable")
 #: Estados en los que la auditoría aún se planifica (se puede editar la cabecera).
 PLANIFICACION = ("planificada", "asignada")
-#: Estados terminados.
-TERMINADOS = ("cerrada", "anulada")
 URL = "/auditorias/{id}"
 
 
 # ── Utilidades ───────────────────────────────────────────────────────────────
-
-def ahora() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def hoy() -> date:
-    from app.core import timeutil
-    return timeutil.today()
-
-
-def iso(v) -> Optional[str]:
-    return v.isoformat() if v is not None else None
-
-
-def fecha(v, campo: str) -> Optional[date]:
-    if v in (None, ""):
-        return None
-    if isinstance(v, datetime):
-        return v.date()
-    if isinstance(v, date):
-        return v
-    try:
-        return date.fromisoformat(str(v)[:10])
-    except ValueError as exc:
-        raise error(422, "aud_campo_no_valido", campo=campo) from exc
-
-
-def fecha_hora(v, campo: str) -> Optional[datetime]:
-    if v in (None, ""):
-        return None
-    try:
-        d = v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise error(422, "aud_campo_no_valido", campo=campo) from exc
-    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
-
 
 def _ubicacion(v) -> Optional[dict]:
     if not isinstance(v, dict):
@@ -107,10 +76,6 @@ def _ubicacion(v) -> Optional[dict]:
     if isinstance(v.get("precision"), (int, float)):
         salida["precision"] = float(v["precision"])
     return salida
-
-
-def tipo_de(db: Session, a: AudAuditoria) -> Optional[AudTipo]:
-    return catalogo.tipo(db, a.organization_id, a.tipo)
 
 
 def ubicacion_permitida(db: Session, a: AudAuditoria) -> bool:
@@ -130,28 +95,6 @@ def independencia(db: Session, a: AudAuditoria) -> bool:
 def ejecutores(a: AudAuditoria) -> set:
     """Quien ejecuta la auditoría: el auditor y quien la tiene bloqueada (para la SoD de revisar y cerrar)."""
     return {x for x in (a.auditor_usuario_id, a.bloqueada_por) if x}
-
-
-def participa(a: AudAuditoria, user_id: str) -> bool:
-    return user_id in {a.auditor_usuario_id, a.bloqueada_por, a.responsable_id, a.auditado_id, a.creado_por} \
-        or user_id in (a.equipo or [])
-
-
-def visible(db: Session, usuario, a: AudAuditoria) -> AudAuditoria:
-    """Con `auditorias.gestionar`, todas las de la empresa; si no, solo aquellas en las que participa (404)."""
-    if a is None or a.organization_id != org_de(usuario):
-        raise error(404, "no_encontrado", que="aud_auditoria")
-    if not puede(db, usuario, "auditorias.gestionar") and not participa(a, usuario.id):
-        raise error(404, "no_encontrado", que="aud_auditoria")
-    return a
-
-
-def cargar(db: Session, usuario, auditoria_id: str, *, modulo: bool = True) -> AudAuditoria:
-    a = visible(db, usuario, db.get(AudAuditoria, auditoria_id) if auditoria_id else None)
-    if modulo and a.origen != ORIGEN_MODULO:
-        # Las de Certificaciones se ejecutan por su fachada (D2) hasta que se retiren los alias (F6).
-        raise error(409, "aud_de_certificacion")
-    return a
 
 
 # ── Definición, respuestas y evaluación (una sola lógica: formularios/evaluar.py) ──
@@ -237,12 +180,11 @@ def resumen(db: Session, a: AudAuditoria, tipos: Optional[dict] = None) -> dict:
 def ficha(db: Session, usuario, auditoria_id: str) -> dict:
     """Todo lo que necesita la pantalla de la auditoría (cabecera, formulario, respuestas, evidencias,
     evaluación, hallazgos, acciones y lo que este usuario puede hacer)."""
-    from app.services.auditorias import hallazgos as hall
     a = visible(db, usuario, db.get(AudAuditoria, auditoria_id) if auditoria_id else None)
     d = resumen(db, a)
     lista_h = db.query(AudHallazgo).filter(AudHallazgo.organization_id == a.organization_id,
                                            AudHallazgo.auditoria_id == a.id).order_by(AudHallazgo.codigo).all()
-    d["hallazgos"] = [hall.ser_hallazgo(db, h, con_acciones=True) for h in lista_h]
+    d["hallazgos"] = [ser_hallazgo(db, h, con_acciones=True) for h in lista_h]
     if a.origen != ORIGEN_MODULO:
         d["permisos"] = {}
         return d
@@ -413,7 +355,6 @@ def catalogo_de_ejecucion(db: Session, usuario) -> dict:
     ámbitos, estados, conclusiones, clasificaciones, clases y métodos de acción."""
     from app.models.auditorias import CLASES_ACCION, CLASIFICACIONES, DESTINOS_HALLAZGO, ESTADOS, METODOS_CAUSA
     from app.services.auditorias.datos import arbol
-    from app.services.auditorias.hallazgos import METODOS_DISPONIBLES
     from app.services.formularios.plantillas import asegurar_biblioteca
     org = org_de(usuario)
     catalogo.asegurar_tipos(db, org)
@@ -602,7 +543,6 @@ def empezar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = Non
     auditar(db, usuario, "START", "auditoria", a.id, a.codigo,
             despues={"estado": a.estado, "ubicacion": bool(a.ubicacion_inicio)})
     # F4: si se empezó sin conexión, quién, desde qué dispositivo y cuándo (captura frente a sincronización).
-    from app.services.auditorias.sin_conexion import registrar_sincronizacion
     registrar_sincronizacion(db, usuario, a, "empezar", datos.get("sin_conexion"))
     db.commit()
     return ficha(db, usuario, a.id)
@@ -628,7 +568,6 @@ def responder(db: Session, usuario, auditoria_id: str, lote: list, motivo: Optio
         auditar(db, usuario, "UPDATE_AFTER_SUBMIT", "auditoria", a.id, a.codigo,
                 meta={"motivo": motivo, "cambios": cambios, "nota": ev["nota"], "semaforo": ev["semaforo"]})
     # F4: lote que llega del dispositivo tras trabajar sin conexión (registro de la sincronización).
-    from app.services.auditorias.sin_conexion import registrar_sincronizacion
     registrar_sincronizacion(db, usuario, a, "respuestas", sin_conexion, n=len(lote))
     db.commit()
     return {"evaluacion": ev, "guardadas": len(lote)}
@@ -703,7 +642,6 @@ def enviar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = None
     if a.responsable_id and a.responsable_id != usuario.id:
         avisar(db, a.responsable_id, "enviada", a.codigo, a.id, URL.format(id=a.id),
                nota="—" if ev["nota"] is None else str(ev["nota"]))
-    from app.services.auditorias.sin_conexion import registrar_sincronizacion
     registrar_sincronizacion(db, usuario, a, "enviar", datos.get("sin_conexion"))
     db.commit()
     return ficha(db, usuario, a.id)
@@ -739,7 +677,6 @@ def _titulo_de_pregunta(p: dict, idioma: str) -> str:
 
 def revisar(db: Session, usuario, auditoria_id: str, decisiones: Optional[list] = None) -> dict:
     """Pasa a revisión y convierte los hallazgos propuestos en hallazgos (los aceptados; por defecto, todos)."""
-    from app.services.auditorias.hallazgos import clasificacion_permitida, crear_hallazgo_de_respuesta
     a = cargar(db, usuario, auditoria_id)
     if a.estado != "enviada":
         raise error(409, "aud_estado_no_permite", estado=a.estado)

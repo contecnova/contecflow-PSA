@@ -110,3 +110,6 @@ class ExpenseAllocation(Base):
     percentage = Column(Float, nullable=False)
 
     project = relationship("Project")
+    # 01-12-2026: sin relación con el gasto, el ORM no sabe que el gasto va antes y, con las claves
+    # ajenas activas, un gasto y su reparto guardados en el mismo volcado podían insertarse al revés.
+    expense = relationship("Expense")

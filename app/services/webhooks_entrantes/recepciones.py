@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion
+from app.services.webhooks_entrantes.registro import _PROCESADORES
 
 logger = logging.getLogger(__name__)
 
@@ -50,17 +51,6 @@ _SENSIBLES = ("authorization", "cookie", "signature", "token", "secret", "api-ke
 
 #: Estados de una recepción.
 OK, PENDIENTE, ERROR, RECHAZADA, AGOTADA = "ok", "pendiente", "error", "rechazada", "agotada"
-
-_PROCESADORES: dict[str, Callable[[Session, WebhookEntranteRecepcion], None]] = {}
-
-
-def procesador(proveedor: str):
-    """Registra la función que procesa (y reprocesa) las recepciones de `proveedor`."""
-    def _registrar(funcion):
-        _PROCESADORES[proveedor] = funcion
-        return funcion
-    return _registrar
-
 
 def cabecera_sensible(nombre: str) -> bool:
     n = (nombre or "").lower()
@@ -303,7 +293,8 @@ def reintentar_pendientes(db: Session, limite: int = 200) -> dict:
 
 
 def _cargar_procesadores() -> dict:
-    # Import perezoso: los procesadores importan servicios que a su vez usan este módulo.
+    # Carga perezosa de los procesadores (se registran al importarse); el registro está en `registro.py`,
+    # así que ya no hay ciclo: `procesadores` no importa este módulo.
     from app.services.webhooks_entrantes import procesadores  # noqa: F401
     return _PROCESADORES
 

@@ -512,8 +512,7 @@ def serve_local_file(
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
     # D-27 (docs/DOCUMENTOS.md §28): el fichero de un documento de módulo (p. ej. un justificante de gasto) solo
     # sale con el token que firmó su módulo tras comprobar SU permiso; el gestor no lo concede por sesión.
-    from app.models.documents import Document as _DocumentoDeModulo
-    doc_de_modulo = db.get(_DocumentoDeModulo, version.document_id)
+    doc_de_modulo = doc_svc.documento_de_la_version(db, version)
     es_de_modulo = bool(doc_de_modulo is not None and doc_de_modulo.modulo)
     if es_de_modulo and not token_ok:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
@@ -535,8 +534,7 @@ def serve_local_file(
 
     # Gestor documental F4 (§26): lo confidencial o superior sale con marca de agua. F5 (§27.3): también
     # imágenes y ofimática (convertida a PDF), y con solo el token del enlace (sin sesión) no se entrega.
-    from app.models.documents import Document as _Documento
-    doc_de_la_version = doc if current_user is not None else db.get(_Documento, version.document_id)
+    doc_de_la_version = doc if current_user is not None else doc_svc.documento_de_la_version(db, version)
     estado_marca = "no-necesaria"
     mime_type, _ = mimetypes.guess_type(file_key)
     mime_type = mime_type or "application/octet-stream"

@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Body, Qu
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.textos_de_salida import texto
 from app.core.entorno import en_pruebas
@@ -520,7 +521,7 @@ async def slack_inbound_command(
         from app.services.webhooks_entrantes import anotar
         await run_db(lambda: anotar(db, proveedor="slack_comandos", organization_id=contecflow_user.organization_id,
                                     evento=(params.get("command") or "")[:120],
-                                    ip=request.client.host if request.client else None))
+                                    ip=ip_del_cliente(request)))
 
     return await _ejecutar_comando_del_bot(
         params.get("text", "").strip(), contecflow_user, db, canal="Slack")

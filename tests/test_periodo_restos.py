@@ -164,6 +164,8 @@ def test_bi_timesheets_periodo_con_zona_de_la_empresa_del_token(client, db):
     _imputar(db, p, date(2026, 10, 1), 2, 0)
     _imputar(db, p, date(2026, 10, 2), 3, 0, billable=False)
     _imputar(db, p, date(2026, 10, 9), 4, 0)
+    from tests.conftest import organizaciones
+    organizaciones(db, "otra-empresa")
     _imputar(db, p, date(2026, 10, 2), 50, 0, org="otra-empresa")  # otra empresa: nunca sale
     cab = {"Authorization": f"Bearer {_token_bi(db)}"}
 

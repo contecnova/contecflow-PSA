@@ -15,7 +15,7 @@ from typing import Optional
 
 from sqlalchemy import and_, or_
 
-from app.services.conocimiento.fuentes import EN_PAPELERA, Origen
+from app.services.conocimiento.fuentes._base import EN_PAPELERA, Origen
 
 FUENTE = "documento"
 

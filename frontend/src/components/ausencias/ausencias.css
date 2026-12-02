@@ -73,7 +73,7 @@
 .aus-documento { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
 .aus-documento--viejo { color: var(--text-3); }
 .aus-gestion { border: 1px dashed var(--surface-4); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1-5); }
-.aus-boton-fichero { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm, 8px); border: 1px solid var(--surface-4); background: var(--surface-1); color: var(--text-1); font-size: var(--text-sm); cursor: pointer; }
+.aus-boton-fichero { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--surface-4); background: var(--surface-1); color: var(--text-1); font-size: var(--text-sm); cursor: pointer; }
 
 /* Bandeja */
 .aus-bandeja { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }

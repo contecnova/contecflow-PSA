@@ -55,6 +55,7 @@ def _rol_disponible(conexion) -> bool:
                 {"r": ROL_ANALITICA}).first()
             _ROL_DISPONIBLE[clave] = bool(fila and fila[0])
         except Exception:  # noqa: BLE001
+            logger.warning("_rol_disponible: excepcion ignorada", exc_info=True)
             _ROL_DISPONIBLE[clave] = False
     return _ROL_DISPONIBLE[clave]
 

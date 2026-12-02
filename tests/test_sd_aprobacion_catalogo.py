@@ -122,7 +122,10 @@ def test_el_catalogo_no_se_lee_sin_login(db, servicio):
 def test_un_ticket_del_correo_sin_agente_sale_en_la_cola_del_administrador(client, admin_token, pm_token, db):
     """Medido: salia en ningun listado porque no tenia usuario solicitante, agente ni creador."""
     from app.models.service_desk import Ticket
+    from tests.conftest import organizaciones
 
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, "org-otra")
     db.add(Ticket(number="INC-0001", ticket_type="incident", title="Correo sin agente", description="d",
                   organization_id="1", requester_email="c@x.com", source="email"))
     db.add(Ticket(number="INC-0001", ticket_type="incident", title="De otra organizacion", description="d",

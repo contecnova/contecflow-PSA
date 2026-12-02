@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, Query, Request, Uplo
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.auditorias_ficheros import respuesta_de_fichero
 from app.core.deps import get_db, requiere_capacidad
 from app.core.network import ip_del_cliente
 from app.core.ratelimit import limiter
@@ -54,8 +55,7 @@ def _leer_publico(fichero: UploadFile, org: str, db: Session) -> bytes:
 
 
 def _fichero(contenido: bytes, tipo: str, nombre: str):
-    from app.api.v1.endpoints.auditorias import _fichero as fichero
-    return fichero(contenido, tipo, nombre)
+    return respuesta_de_fichero(contenido, tipo, nombre)
 
 
 # ── Esquemas ─────────────────────────────────────────────────────────────────
@@ -211,10 +211,7 @@ def externo_ficha(token: str, auditoria_id: str, request: Request,
                   x_sesion_externa: Optional[str] = Header(None, max_length=200),
                   db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     _x, actor, a = _resolver(db, token, x_sesion_externa, request, auditoria_id)
-    externos.apuntar(db, actor, "auditoria", a.codigo)
-    datos = externos.ficha_externa(db, a, actor)
-    db.commit()
-    return _ok(datos)
+    return _ok(externos.ficha_por_enlace(db, actor, a))
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/empezar", summary="Empezar (el auditor externo la bloquea)")

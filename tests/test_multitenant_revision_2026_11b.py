@@ -415,6 +415,8 @@ def test_EL_HALLAZGO_ajuste_cambiado_sale_una_vez_con_el_valor_de_la_empresa(db)
     from app.models.settings import AppSetting
     from app.services.settings_service import ajustes_generales_para, update_setting
     from app.services.politica_de_visibilidad import Audiencia
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-ajena")
     db.add(AppSetting(key="company_name", value="De fabrica", organization_id=None))
     db.add(AppSetting(key="company_name", value="Otra empresa", organization_id="org-ajena"))
     db.commit()

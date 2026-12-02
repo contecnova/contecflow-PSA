@@ -21,7 +21,8 @@ from typing import Optional
 
 from sqlalchemy import and_, false, select
 
-from app.services.conocimiento.fuentes import EN_PAPELERA, _texto
+from app.services.conocimiento.fuentes import _texto
+from app.services.conocimiento.fuentes._base import EN_PAPELERA
 
 FUENTE = "cuaderno"
 CLASIFICACION = "interno"

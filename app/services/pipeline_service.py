@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 # 01-12-2026 (cierre del 12d): era un diccionario en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.oportunidad_etapa.*`) en el idioma de la petición al leerlo.
-from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos  # noqa: E402
 
 STAGE_LABELS = Rotulos("etiqueta.oportunidad_etapa",
                        ("lead", "qualification", "proposal", "negotiation", "won", "lost", "cancelled"))

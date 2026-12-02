@@ -531,7 +531,7 @@ const textos: TextosLineales = {
       "Indicar motivo y duración (con tope)",
       "Auditar la elección en la empresa y en la plataforma",
       "Trabajar con la sesión filtrada a esa empresa (identidad propia)",
-      "Registrar lecturas agregadas por franja (SUPERADMIN_READ)",
+      "Registrar lecturas agregadas por franja (auditadas)",
       "Salir, cambiar o caducar (auditado)",
       "Revisión por la administración de la empresa (auditoría e informe de cumplimiento)"
     ]

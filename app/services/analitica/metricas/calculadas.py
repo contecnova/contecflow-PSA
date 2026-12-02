@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Optional
 
+from app.core import timeutil
 from app.services.analitica.metricas.compilador import fecha_del_limite
 from app.services.analitica.metricas.modelo import MetricQuery
 from app.services.analitica.sql.politica import Alcance
@@ -34,7 +35,7 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
     funcion = METRICS_REGISTRY.get(handler or "")
     if funcion is None:
         raise error(422, "analitica_metrica_no_valida", motivo=texto("metrica.calculo_no_registrado", calculo=handler))
-    hoy = hoy or date.today()
+    hoy = hoy or timeutil.today()
     inicio = date.fromisoformat(fecha_del_limite(consulta.time.start, "el inicio")[:10]) \
         if consulta.time and consulta.time.start else hoy - timedelta(days=365)
     fin = date.fromisoformat(fecha_del_limite(consulta.time.end, "el fin")[:10]) \

@@ -308,3 +308,23 @@ def comprobar_suplantacion(payload: dict, request) -> Optional[str]:
         raise error(403, "no_disponible_entrando_como")
     request.state.suplantado_por = actor
     return actor
+
+
+def auditar_cambio_de_empresa(db, usuario, destino) -> None:
+    """Rastro de `/switch-organization` en la empresa de DESTINO (sin confirmar).
+
+    29-11-2026 (revisión multitenant): la fila es de la empresa de destino y se guarda dentro de
+    ella (`con_empresa` + flush); desde la de origen la rechazaban la RLS (WITH CHECK) y la guarda
+    de escrituras entre empresas. 02-12-2026: sacado de la capa API (sin acceso a base).
+    """
+    from app.services.audit import audit_log
+    if destino:
+        from app.db.contexto_de_tenant import con_empresa
+        with con_empresa(db, destino):
+            entrada = audit_log(db, usuario, "ORG_SWITCH", "users", usuario.id, usuario.email,
+                                new_values={"organization_id": destino})
+            entrada.organization_id = destino
+            db.flush()
+    else:
+        audit_log(db, usuario, "ORG_SWITCH", "users", usuario.id, usuario.email,
+                  new_values={"organization_id": destino})

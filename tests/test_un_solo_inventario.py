@@ -61,6 +61,8 @@ def test_el_escaneo_abre_un_solo_ticket_por_activo_y_en_su_organizacion(db, clie
     # Otra organizacion que la que la sesion de pruebas pone por defecto: asi
     # se ve si el ticket hereda la del activo o la de la sesion (el worker no
     # tiene ninguna).
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-renovacion")  # claves ajenas activas (cierre 01-12-2026)
     db.get(ALMAsset, aid).organization_id = "org-renovacion"
     db.commit()
 

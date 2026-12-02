@@ -91,7 +91,7 @@ def _es_identificador(v: ast.AST) -> bool:
 def test_ninguna_metrica_rotula_con_un_codigo_en_crudo_ni_con_un_id():
     malos = [f"{rel}:{linea}" for rel, linea, v in _rotulos_de_metricas() if _es_codigo_en_crudo(v) or _es_identificador(v)]
     assert not malos, ("rótulo de fila de métrica con un código en crudo o un identificador (usa "
-                       "`etiqueta_de_codigo`/`Rotulos` de `textos_de_salida_etiquetas`):\n" + "\n".join(malos))
+                       "`etiqueta_de_codigo`/`Rotulos` de `app/services/rotulos.py`):\n" + "\n".join(malos))
 
 
 def test_ninguna_metrica_rotula_en_castellano_fijo():
@@ -181,7 +181,7 @@ def test_rotulos_se_lee_como_un_diccionario_en_el_idioma_de_la_peticion():
 
 def test_el_mes_ya_no_va_en_castellano_fijo():
     from datetime import date
-    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    from app.services.rotulos import etiqueta_de_mes
     from app.core import idioma_de_la_peticion as idp
     marca = idp.fijar("en")
     try:

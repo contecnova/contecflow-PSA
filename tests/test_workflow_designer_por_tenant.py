@@ -51,6 +51,9 @@ def blueprints_y_ejecuciones(db):
         WorkflowRunStatus,
     )
 
+    from tests.conftest import organizaciones
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG_MIA, ORG_AJENA)
     creados = {}
     for org in (ORG_MIA, ORG_AJENA):
         bp = WorkflowBlueprint(

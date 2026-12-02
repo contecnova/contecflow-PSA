@@ -38,6 +38,7 @@ def _proyecto(db, pid, org=ORG):
     from app.models.project import Project, ProjectStatus, ProjectType
     db.add(Project(id=pid, organization_id=org, code=pid.upper()[:12], name=pid, project_type=ProjectType.consulting,
                    status=ProjectStatus.active, created_by=ADMIN))
+    db.flush()   # antes que lo que cuelga de él (claves ajenas, sin relationship)
 
 
 def _cliente(db, cid, proyecto, org=ORG):
@@ -45,6 +46,7 @@ def _cliente(db, cid, proyecto, org=ORG):
     c = ClientUser(id=cid, organization_id=org, full_name=cid, email=f"{cid}@cliente.example", hashed_password="x",
                    is_active=True, project_id=proyecto)
     db.add(c)
+    db.flush()
     return c
 
 

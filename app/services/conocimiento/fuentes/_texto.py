@@ -16,7 +16,7 @@ from typing import Optional
 from sqlalchemy import and_, func, or_
 
 from app.services.conocimiento.extraer import Bloque, Extraccion
-from app.services.conocimiento.fuentes import Origen
+from app.services.conocimiento.fuentes._base import Origen
 from app.services.conocimiento.trocear import huella
 
 

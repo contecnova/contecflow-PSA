@@ -14,12 +14,14 @@ from app.models.enterprise import AuditLog
 from app.services import bi_gdpr_service, settings_service
 from tests.conftest import auth
 
-CONSULTA = {"entity": "projects", "columns": ["code", "name"]}
-
 
 def test_EL_HALLAZGO_ver_y_exportar_un_informe_queda_auditado(client, admin_token, db):
-    assert client.post("/api/v1/reports/preview", headers=auth(admin_token), json=CONSULTA).status_code == 200
-    assert client.post("/api/v1/reports/export", headers=auth(admin_token), json=CONSULTA).status_code == 200
+    # `/reports/*` se retiro el 30-11-2026: el informe es ahora el del generador unico.
+    base = "/api/v1/analitica/informes/exec_kpi_summary"
+    r = client.post(f"{base}/ejecutar", headers=auth(admin_token))
+    assert r.status_code == 200, r.text
+    r = client.post(f"{base}/exportar", headers=auth(admin_token))
+    assert r.status_code == 200, r.text
     acciones = {f.action for f in db.query(AuditLog).filter(AuditLog.resource == "bi:report").all()}
     assert {"VIEW", "EXPORT"} <= acciones
     r = client.get("/api/v1/bi/governance/audit/access", headers=auth(admin_token), params={"entity_type": "report"})

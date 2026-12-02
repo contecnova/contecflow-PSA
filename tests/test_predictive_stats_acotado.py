@@ -41,7 +41,9 @@ class _Usuario:
 
 def _tickets(db, org, cuantos, desde=0):
     from app.models.service_desk import Ticket
+    from tests.conftest import organizaciones
 
+    organizaciones(db, org)  # claves ajenas encendidas en conftest (cierre 01-12-2026)
     for i in range(desde, desde + cuantos):
         db.add(Ticket(
             id=f"tp-{org}-{i}", number=f"SD-P{org[-3:]}{i}",

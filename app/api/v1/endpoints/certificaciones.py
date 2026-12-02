@@ -23,6 +23,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.db.session import sesion_de_sistema
@@ -435,9 +436,7 @@ def revisar_correspondencia(correspondencia_id: str, db: Session = Depends(get_d
 
 @router.post("/catalogo/sembrar", summary="Sembrar o poner al día la biblioteca de la empresa")
 def sembrar(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
-    informe = catalogo.sembrar(db, comun.org_de(current_user), usuario=current_user)
-    db.commit()
-    return _ok(informe)
+    return _ok(catalogo.sembrar_y_confirmar(db, comun.org_de(current_user), usuario=current_user))
 
 
 @router.get("/catalogo/validacion", summary="Validación del contenido (errores y avisos)")
@@ -482,13 +481,13 @@ def desde_plantilla(payload: DesdePlantillaIn, request: Request, db: Session = D
 
 # Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026). Antes de /programas/{id}.
 @router.get("/programas/contecflow", summary="¿Existe el programa «contecflow como proveedor»? y tabla de carencias")
-def estado_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(VER))):
+def estado_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
     from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.estado(db, current_user))
 
 
 @router.post("/programas/contecflow", summary="Crear o completar el programa «contecflow como proveedor» (idempotente)")
-def crear_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(GESTIONAR))):
+def crear_contecflow(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
     from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.crear(db, current_user))
 
@@ -503,7 +502,7 @@ class AvisoSeguridadIn(BaseModel):
 
 @router.post("/contecflow/avisos-seguridad", summary="Aviso de seguridad a los administradores de todas las empresas (superadmin)")
 def aviso_seguridad(payload: AvisoSeguridadIn, db: Session = Depends(get_db),
-                    current_user: User = Depends(requiere_capacidad(ADMINISTRAR))):
+                    current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
     from app.services.certificaciones import contecflow_proveedor
     return _ok(contecflow_proveedor.avisar_vulnerabilidad(db, current_user, payload.model_dump()))
 
@@ -872,7 +871,7 @@ def paquetes(programa_id: str, db: Session = Depends(get_db), current_user: User
 # ── Acceso del auditor externo (anónimo con token) ───────────────────────────
 
 def _ip(request: Request) -> Optional[str]:
-    return request.client.host if request.client else None
+    return ip_del_cliente(request)
 
 
 @router.get("/auditor/{token}", summary="Vista de solo lectura del auditor externo (acceso temporal)")

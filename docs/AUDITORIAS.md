@@ -24,7 +24,7 @@ Nexus), retirada de los alias de rutas de Certificaciones (obsoletas, la pantall
 evidencia automática de controles (informe de cumplimiento y Certificaciones), SoD «quien propone el programa no lo
 aprueba», calendario por semana y reprogramar arrastrando, imágenes del estándar fuera y enlace por plan; migración
 `239_auditorias_f6` (solo vistas).
-Sin probar: los tests están escritos (`tests/test_auditorias_f0.py`, `tests/test_formularios_f1.py`,
+Probado en la prueba general del 01-12-2026 (`tests/test_auditorias_f0.py`, `tests/test_formularios_f1.py`,
 `tests/test_auditorias_f2.py`, `tests/test_auditorias_f3.py`, `tests/test_auditorias_f4.py`, `tests/test_auditorias_f5.py`,
 `tests/test_auditorias_f6.py`, `tests/test_formularios_f7.py`,
 `frontend/src/lib/formularios/evaluar.test.ts`, `frontend/src/lib/auditorias/almacenSinConexion.test.ts`) y se
@@ -208,18 +208,18 @@ llegan con sus fases (F3, F5). F3 añade `audit_program`, `layered_process_audit
 
 ## 9. Lo que queda (F2–F7)
 
-- **F1** — ✅ hecha el 30-11-2026 (sin probar): ver §10.
-- **F2** — ✅ hecha el 30-11-2026 (sin probar): ver §11.
-- **F3** — ✅ hecha el 30-11-2026 (sin probar): ver §12.
-- **F4** — ✅ hecha el 30-11-2026 (sin probar): ver §13.
-- **F5** — ✅ hecha el 30-11-2026 (sin probar): ver §14.
-- **F6** — ✅ hecha el 30-11-2026 (sin probar): ver §15.
-- **F7** — ✅ hecha el 30-11-2026 (sin probar): ver §16. Módulo cerrado.
+- **F1** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §10.
+- **F2** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §11.
+- **F3** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §12.
+- **F4** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §13.
+- **F5** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §14.
+- **F6** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §15.
+- **F7** — ✅ hecha el 30-11-2026 (probado en la prueba general del 01-12-2026): ver §16. Módulo cerrado.
 
 ## 10. F1 — motor de formularios: constructor, versiones, biblioteca, bancos, norma y traducción
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_formularios_f1.py` y
-`frontend/src/lib/formularios/evaluar.test.ts`; se ejecutan en la prueba general). **Sin migración**: las
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_formularios_f1.py` y
+`frontend/src/lib/formularios/evaluar.test.ts`; ejecutados en la prueba general del 01-12-2026). **Sin migración**: las
 tablas `frm_*` de la 225 bastan (la segregación diseñador/publicador usa `aud_configuracion.disenador_no_publica`,
 el creador de la versión y la auditoría encadenada; ninguna columna nueva). Una sola cabeza de Alembic:
 `227_flujos_en_bpm`.
@@ -373,7 +373,7 @@ literal en cada firma (la sonda la ve). Códigos de error `frm_*` en
 - **Multitenant**: todo por `organization_id` del usuario; fila de otra empresa = 404 (`comun.propio`); sin SQL a
   mano ni `sin_filtro_de_tenant` nuevos.
 
-### 10.11 Tests escritos (sin ejecutar)
+### 10.11 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_formularios_f1.py`: paridad (todos los casos del fichero común), validación (ciclos, referencias,
 formas, tipos, pesos, textos por idioma), normalizar, diferencias, ciclo completo por la API (crear, guardar,
@@ -393,7 +393,7 @@ servicio común.
 
 ## 11. F2 — ejecución web, puntuación, hallazgos y acciones, informe, bandeja única, API y menú
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f2.py`; se ejecutan en la prueba
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_auditorias_f2.py`; se ejecutan en la prueba
 general). **Sin migración**: las tablas `aud_*` de la 225 bastan (respuestas, evidencias, hallazgos con destino,
 acciones con clase, método, análisis y verificación diferida, firmas como documentos, bloqueo del auditor). Una sola
 cabeza de Alembic: `228_documentos_f5` (del gestor documental, a la vez).
@@ -545,7 +545,7 @@ es/en/zh) en `scripts/codemods/errores_con_codigo/auditorias.json` con `--sincro
 - **BPM**: `audit_execution` y `audit_nonconformity_capa` reescritos para reflejar lo hecho (8 pasos cada uno;
   es/en/zh; el catálogo no cambia de número: 67 sembrados, 53 lineales).
 
-### 11.10 Tests escritos (sin ejecutar)
+### 11.10 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_auditorias_f2.py`: ciclo completo por la API (crear, empezar, incompleta 422, responder idempotente con
 la evaluación común, enviar, cambio tras envío con motivo, revisar, NC mayor no favorable, acción con 5 porqués,
@@ -567,7 +567,7 @@ firmas del auditor y del auditado de la auditoría son evidencias `firma`.
 
 ## 12. F3 — planificación recurrente, LPA y escalado
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f3.py`; se ejecutan en la prueba general).
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_auditorias_f3.py`; ejecutados en la prueba general del 01-12-2026).
 **Migración `231_auditorias_f3`** (padre `230_bitacoras_en_auditoria_comun`; después la 232 de otro bloque cuelga de
 ella: una sola cabeza). Solo aditiva, autónoma (no importa `app.services` ni los modelos) e idempotente, válida desde
 cero en PostgreSQL y SQLite:
@@ -716,7 +716,7 @@ leyendo el fichero, sin ejecutar). Códigos nuevos (es/en/zh, `auditorias.json` 
   `layered_process_audit` (7) y `lpa_escalation` (7); 58 lineales (`tests/test_bpm_catalogo_traducible.py`,
   `lineales.test.ts`, que además cuenta ahora los 2 de F5 del gestor que faltaban en `sin.length + N`).
 
-### 12.9 Tests escritos (sin ejecutar)
+### 12.9 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_auditorias_f3.py`: RRULE (normalizar, rechazar, ocurrencias; frecuencias sembradas válidas), programa
 borrador que no genera y aprobado que sí, generación idempotente con rotación e independencia (el responsable del
@@ -737,8 +737,8 @@ cumplimiento del plan y de LPA: F6 (sobre estas mismas definiciones). **Hecho en
 
 ## 13. F4 — móvil sin conexión (PWA, D7)
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f4.py` y
-`frontend/src/lib/auditorias/almacenSinConexion.test.ts`; se ejecutan en la prueba general). **Migración
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_auditorias_f4.py` y
+`frontend/src/lib/auditorias/almacenSinConexion.test.ts`; ejecutados en la prueba general del 01-12-2026). **Migración
 `234_auditorias_f4`** (padre `233_citas_de_nexusassist`; una sola cabeza), solo aditiva, autónoma (no importa
 `app.services` ni los modelos) e idempotente, válida desde cero en PostgreSQL y SQLite:
 
@@ -898,7 +898,7 @@ Códigos nuevos (es/en/zh, `auditorias.json` + `--sincronizar`): `aud_copia_repe
 - **BPM** `audit_execution` (es/en/zh, mismos 8 pasos): el paso de ejecución y el de respuestas recogen el trabajo
   sin conexión (cola cifrada, sincronización y conflictos guardados como copia); el catálogo no cambia de número.
 
-### 13.8 Tests escritos (sin ejecutar)
+### 13.8 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_auditorias_f4.py`: lista para llevar y paquete (definición congelada, caducidad, registro con
 dispositivo; 403 a quien no es el auditor aunque gestione; 404 de otra empresa), capacidades, subida por las rutas de
@@ -924,7 +924,7 @@ paquete) y el modo sin conexión para externos (F5).
 
 ## 14. F5 — externos que ejecutan y autoevaluaciones por los portales
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f5.py`; se ejecutan en la prueba general).
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_auditorias_f5.py`; ejecutados en la prueba general del 01-12-2026).
 **Migración `236_auditorias_f5`** (padre `235_analitica_tipo_de_personal`; de ella cuelga después la 237 del motor
 analítico: una sola cabeza). Solo aditiva, autónoma (no importa `app.services` ni los modelos) e idempotente, válida
 desde cero en PostgreSQL y SQLite. **Ninguna tabla nueva**: se reutilizan `aud_accesos` y `aud_accesos_registro` (los
@@ -986,7 +986,9 @@ personas de la misma entidad— y **clave** de la persona). Reglas:
   404 como si no existiera. Modo lectura → 403 `aud_acceso_solo_lectura` al escribir.
 - **Registro**: cada consulta (`inicio`, `vista`, `auditoria`, `evidencia`, `codigo`) en la auditoría encadenada (desde la
   243 una sola entrada marcada como registro de acceso; antes también en `aud_accesos_registro`) (`EXTERNAL_READ`, `CODE_FAIL`, `CODE_OK`, `START`, `ANSWER`, `CREATE`/`DELETE` de evidencias,
-  `SIGN`, `SUBMIT`, `VIEW`), con actor «externo», el acceso y la IP.
+  `SIGN`, `SUBMIT`, `VIEW`), con actor «externo» y el acceso. La IP, desde la migración 260, en
+  `ip_de_accesos_externos` (la entrada lleva `ip_ref` e `ip_huella`; plazo `EXTERNAL_ACCESS_IP_RETENTION_DAYS`,
+  supresión y bloqueo legal: [seguridad/ip_de_accesos_externos.md](seguridad/ip_de_accesos_externos.md)).
 - Pantalla `/auditoria-externa/:token` (`pages/auditorias/AuditorExternoPage.tsx`, sin sesión): código si hace falta,
   lista de su alcance y el ejecutor externo. El enlace del auditor de Certificaciones (`/auditor/:token`, solo lectura
   de un programa) **no cambia**.
@@ -1084,7 +1086,7 @@ Recuentos ajustados (contados leyendo los ficheros, sin ejecutar): `tests/test_g
   **72 lineales** (`tests/test_bpm_catalogo_traducible.py`, `lineales.test.ts`). Módulos → proceso:
   `auditorias`, `portal` y `supplier-portal` (`app/core/procesos_de_modulo.py`).
 
-### 14.8 Tests escritos (sin ejecutar)
+### 14.8 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_auditorias_f5.py`: el auditor externo ejecuta con la ejecución común (huella del token, nadie de dentro la
 toma, nada interno en la ficha, respuestas idempotentes con su clave de externo, firma, envío, registro y auditoría
@@ -1105,9 +1107,9 @@ por un plan); retirar los alias de Certificaciones (F6). **Hecho en F6 (30-11-20
 
 ## 15. F6 — analítica, alias retirados, controles de cumplimiento y restos de F3/F5
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_auditorias_f6.py`; ajustados
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_auditorias_f6.py`; ajustados
 `tests/test_motor_analitico_f5.py` —recuento de calculadas y de registros— y
-`tests/test_rutas_anonimas_contexto_2026_11.py` —116—; se ejecutan en la prueba general). **Migración
+`tests/test_rutas_anonimas_contexto_2026_11.py` —116—; ejecutados en la prueba general del 01-12-2026). **Migración
 `239_auditorias_f6`** (padre `238_flujos_motor_comun`; una sola cabeza): solo crea las seis vistas del motor analítico
 (DDL escrito en la migración, igual al de la semilla; autónoma; PostgreSQL con `security_barrier`, filtro de empresa y
 `SELECT` al rol `contecflow_analitica`; SQLite, vistas simples; deshacer las borra). Ninguna tabla ni columna nueva.
@@ -1238,7 +1240,7 @@ comunes; la empresa puede enlazar `lpa_al_dia` en los suyos desde la biblioteca 
   como lo haría `--sincronizar`, en `app/core/codigos_de_error.py` y `err_srv` (el script importa la aplicación y
   compila: se pasa en la prueba general).
 
-### 15.7 Tests escritos (sin ejecutar)
+### 15.7 Tests (ejecutados en la prueba general del 01-12-2026)
 
 `tests/test_auditorias_f6.py`: semilla de entidades y métricas (es/en/zh, capacidad, familias, relaciones), herencia
 de la capacidad, compilación de cada declarativa por cada dimensión (sin ids: el tipo sale por su nombre), migración
@@ -1258,7 +1260,7 @@ del estándar sin conexión para externos (no hay modo sin conexión fuera); la 
 
 ## 16. F7 — los otros cinco formularios en el motor común, el séptimo lenguaje y la IA (cierre del módulo)
 
-**Hecha el 30-11-2026, sin probar** (tests escritos: `tests/test_formularios_f7.py`, los casos nuevos de
+**Hecha el 30-11-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_formularios_f7.py`, los casos nuevos de
 `app/data/formularios/casos_de_paridad.json` —que pasan igual `tests/test_formularios_f1.py` y
 `frontend/src/lib/formularios/evaluar.test.ts`— y los ajustados de PIR, evaluaciones, BPM y rutas; se ejecutan en la
 prueba general). Migraciones **`241_formularios_comunes`** (solo aditiva: `frm_envios` y `frm_preguntas.extra`) y
@@ -1394,8 +1396,8 @@ cuestionarios de módulo (ver §16.8.6).
 
 ### 16.8 Cierre de F7 (01-12-2026): lo que quedó fuera, completado
 
-**Hecho el 01-12-2026, sin probar** (tests escritos: `tests/test_formularios_f7_cierre.py` y el caso nuevo de
-`frontend/src/__tests__/AlmFases13.test.tsx`; se ejecutan en la prueba general). **Sin migración**: no cambia ningún
+**Hecho el 01-12-2026; probado en la prueba general del 01-12-2026** (tests escritos: `tests/test_formularios_f7_cierre.py` y el caso nuevo de
+`frontend/src/__tests__/AlmFases13.test.tsx`; ejecutados en la prueba general del 01-12-2026). **Sin migración**: no cambia ningún
 modelo (la cabeza sigue donde la dejen las demás tareas). Las funciones nuevas de los adaptadores
 (`pir_desde_editor`, `pir_combinada`) van al final del fichero y no tocan la copia congelada de la 242.
 

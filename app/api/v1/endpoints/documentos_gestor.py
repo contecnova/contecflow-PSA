@@ -178,10 +178,8 @@ def purgar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depe
 
 @router.post("/papelera/vaciar", summary="Vaciar la papelera de la empresa (salvo lo bloqueado)")
 def vaciar(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
-    from app.models.documents import Document
     from app.services.documentos.comun import empresa_de
-    docs = db.query(Document).filter(Document.eliminado_en.isnot(None)).all()
-    return APIResponse.ok(data=_papelera.purgar(db, current_user, docs, org=empresa_de(db, current_user)))
+    return APIResponse.ok(data=_papelera.vaciar(db, current_user, org=empresa_de(db, current_user)))
 
 
 # ── Sobre un documento ───────────────────────────────────────────────────────
@@ -295,8 +293,7 @@ def tirar(doc_id: str, db: Session = Depends(get_db), current_user: User = Depen
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
     reserva.exigir_libre(doc, current_user)
-    _papelera.tirar(db, current_user, doc)
-    db.commit()
+    _papelera.tirar_y_confirmar(db, current_user, doc)
     return APIResponse.ok(data={"status": "trashed"})
 
 
@@ -310,8 +307,7 @@ def restaurar(doc_id: str, payload: Optional[RestaurarIn] = None, db: Session = 
     doc = _servicio.obtener(db, doc_id, current_user, en_papelera=True)
     if not tiene_capacidad(db, current_user, "documentos.administrar") and nivel_en_documento(db, current_user, doc).nivel < ADMIN:
         raise error(403, "documento_acceso_insuficiente")
-    _papelera.restaurar(db, current_user, doc, destino=payload.destino if payload else None)
-    db.commit()
+    _papelera.restaurar_y_confirmar(db, current_user, doc, destino=payload.destino if payload else None)
     return APIResponse.ok(data={"status": "restored", "carpeta_id": doc.carpeta_id})
 
 
@@ -391,8 +387,7 @@ def enviar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
     v = _version(doc, version_id)
-    _versiones.enviar(db, doc, v, current_user)
-    db.commit()
+    _versiones.enviar_y_confirmar(db, doc, v, current_user)
     return APIResponse.ok(data=_versiones.a_dict(v))
 
 
@@ -406,8 +401,7 @@ def decidir_version(doc_id: str, version_id: str, payload: Decision, db: Session
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
     v = _version(doc, version_id)
-    _versiones.decidir(db, doc, v, current_user, payload.decision, payload.nota)
-    db.commit()
+    _versiones.decidir_y_confirmar(db, doc, v, current_user, payload.decision, payload.nota)
     return APIResponse.ok(data=_versiones.a_dict(v))
 
 
@@ -420,8 +414,7 @@ def retirar_version(doc_id: str, version_id: str, db: Session = Depends(get_db),
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.admin)
     v = _version(doc, version_id)
-    _versiones.retirar(db, doc, v, current_user)
-    db.commit()
+    _versiones.retirar_y_confirmar(db, doc, v, current_user)
     return APIResponse.ok(data=_versiones.a_dict(v))
 
 
@@ -432,8 +425,7 @@ def revisado(doc_id: str, db: Session = Depends(get_db), current_user: User = De
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
-    _versiones.marcar_revisado(db, doc, current_user)
-    db.commit()
+    _versiones.marcar_revisado_y_confirmar(db, doc, current_user)
     return APIResponse.ok(data={"proxima_revision": doc.proxima_revision.isoformat() if doc.proxima_revision else None})
 
 

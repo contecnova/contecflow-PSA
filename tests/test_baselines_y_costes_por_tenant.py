@@ -37,6 +37,17 @@ ORG = "org-mia-bl"
 OTRA = "org-ajena-bl"
 
 
+@pytest.fixture(autouse=True)
+def _empresas_y_personas(db):
+    """01-12-2026: claves ajenas encendidas en las pruebas (conftest). Las dos empresas del
+    escenario y la persona de cada una (`_Usuario`, que firma lo que crea) existen de verdad."""
+    from tests.conftest import organizaciones, usuario_de_prueba
+    organizaciones(db, ORG, OTRA)
+    for org in (ORG, OTRA):
+        usuario_de_prueba(db, f"u-{org}", org)
+    db.commit()
+
+
 class _Usuario:
     def __init__(self, organization_id, uid=None):
         self.id = uid or f"u-{organization_id}"

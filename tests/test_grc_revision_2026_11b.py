@@ -156,9 +156,12 @@ def test_la_regla_de_otra_empresa_no_se_usa(db):
     from app.services.grc_sod import record_self_approval_violation_for_request
     from app.models.mfa import Organization
     db.add(Organization(id="org-sod", name="Otra", slug="org-sod"))
+    db.flush()   # la empresa antes que su regla (claves ajenas; sin relationship entre los dos)
     ajena = SodRule(organization_id="org-sod", module_a="expenses", action_a="crear", module_b="expenses",
                     action_b="aprobar")
     db.add(ajena)
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "u", "1")   # quien pide y aprueba existe (claves ajenas)
     db.commit()
     assert record_self_approval_violation_for_request(db, "expense", "gasto-2", "u", "u", "pm", organization_id="1")
     db.commit()

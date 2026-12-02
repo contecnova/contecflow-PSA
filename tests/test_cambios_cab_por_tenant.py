@@ -65,7 +65,9 @@ class _Usuario:
 
 def _cambio(db, org, i, *, score=None, estado="submitted"):
     from app.models.service_desk import ITSMChangeRequest
+    from tests.conftest import organizaciones
 
+    organizaciones(db, org)  # claves ajenas activas (cierre 01-12-2026): la empresa debe existir
     fila = ITSMChangeRequest(
         id=f"chg-{org}-{i}", number=f"CHG-{org[-3:]}{i}",
         title=f"Cambio {i} de {org}", description="x",

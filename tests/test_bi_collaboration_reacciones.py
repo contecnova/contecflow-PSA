@@ -57,7 +57,9 @@ def test_misma_clave_y_forma_que_la_duplicada(db):
     """Sin migración: la clave y la forma del JSON son las de `bi_dashboard_collab_service`."""
     from app.models.settings import AppSetting
     from app.services import bi_collaboration_service as svc
+    from tests.conftest import organizaciones
 
+    organizaciones(db, "org-reac")
     db.add(AppSetting(key="bi.collab.reactions", organization_id="org-reac", value=json.dumps({
         "comment:c1:👍": {"target_id": "c1", "target_type": "comment", "emoji": "👍", "users": ["u1"], "count": 1},
     })))

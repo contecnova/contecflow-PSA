@@ -298,7 +298,10 @@ def register_or_rotate_user_session(
     refresh_token_jti: str,
     auth_method: str,
     previous_refresh_token_jti: Optional[str] = None,
+    organization_id: Optional[str] = None,
 ) -> UserSession:
+    """Registra (o rota) la sesión. `organization_id`: la empresa en la que se entra; sin
+    ella, la de la ficha del usuario (`_organizacion_del_usuario`)."""
     user_agent = request.headers.get("user-agent") if request else None
     ip_address = _pick_ip_from_request(request) if request else None
     intel = _lookup_ip_intel(ip_address, request, db) if request else {
@@ -341,7 +344,7 @@ def register_or_rotate_user_session(
             .first()
         )
 
-    organizacion = _organizacion_del_usuario(db, user_id)
+    organizacion = str(organization_id) if organization_id else _organizacion_del_usuario(db, user_id)
 
     nueva = existing is None
     if existing is None:
@@ -432,3 +435,24 @@ def parse_risk_reasons(raw: Optional[str], idioma: Optional[str] = None) -> list
     except Exception:
         logger.debug("parse_risk_reasons: fallo best-effort ignorado", exc_info=True)
     return []
+
+
+def registrar_sesion_en_empresa(db: Session, user_id: str, request, refresh_token_jti: str, auth_method: str,
+                                destino: Optional[str]) -> None:
+    """Registra la sesión DENTRO de la empresa en la que se entra (sin confirmar).
+
+    01-12-2026 (prueba general): al cambiar de empresa la petición sigue en la de ORIGEN y la
+    fila nueva de `user_sessions` nacía con la empresa de ficha: la guarda de escrituras entre
+    empresas (`app/db/session.py`) cortaba el guardado y en Postgres lo habría cortado la RLS.
+    02-12-2026: sacado de `auth_core._abrir_sesion` (capa API sin acceso a base).
+    """
+    from contextlib import nullcontext
+    from app.db import contexto_de_tenant as _ctx
+    otra_empresa = bool(destino and _ctx.estado(db.info) == _ctx.EMPRESA
+                        and str(db.info.get("organization_id")) != str(destino))
+    with (_ctx.con_empresa(db, destino) if otra_empresa else nullcontext()):
+        register_or_rotate_user_session(db=db, user_id=user_id, request=request,
+                                        refresh_token_jti=refresh_token_jti, auth_method=auth_method,
+                                        organization_id=destino)
+        if otra_empresa:
+            db.flush()

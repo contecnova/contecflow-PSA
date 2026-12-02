@@ -1,7 +1,7 @@
 # Webhooks entrantes: un solo sitio
 
 **Fecha:** 01-12-2026 (D-17 de [DUPLICADOS.md](../propuestas/DUPLICADOS.md); migración `251_webhooks_entrantes_comunes`).
-Sin probar todavía (va en la prueba general).
+Probado en la prueba general del 01-12-2026.
 
 ## 1. Qué es
 

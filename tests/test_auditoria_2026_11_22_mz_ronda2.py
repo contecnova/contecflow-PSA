@@ -235,6 +235,8 @@ def test_ci_la_numeracion_es_por_empresa(db):
     db.add(ConfigurationItem(organization_id=ORG, code="CI-0005", name="srv", ci_type=CIType.server))
     db.commit()
     assert next_ci_number(db, ORG) == "CI-0006"
+    from tests.conftest import organizaciones
+    organizaciones(db, "otra-empresa")   # su secuencia es de una empresa que existe (claves ajenas)
     assert next_ci_number(db, "otra-empresa") == "CI-0001"
 
 

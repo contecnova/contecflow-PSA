@@ -40,11 +40,15 @@ def agente(db):
     """Un agente activo, que es a quien se asignan estos tickets."""
     from app.models.user import User, UserRole, UserStatus
 
+    # De la empresa de pruebas («1»): con las claves ajenas encendidas (cierre
+    # 01-12-2026) una empresa «org-vias» tendría que existir, y con dos empresas
+    # el correo y el SMS sin dirección de destino ya no tienen «la única
+    # empresa» a la que ir (se ignoran: `inbound_mail.procesar`).
     u = User(
         id="agente-vias", username="agente-vias",
         email="agente@example.com", full_name="Agente de Guardia",
         role=UserRole.admin, status=UserStatus.active, is_active=True,
-        hashed_password="x", organization_id="org-vias",
+        hashed_password="x", organization_id="1",
     )
     db.add(u)
     db.commit()
@@ -152,7 +156,10 @@ def test_EL_HALLAZGO_la_renovacion_de_un_activo_crea_su_ticket(db, agente):
     from app.models.alm import ALMAsset
     from app.models.service_desk import Ticket, TicketStatus
     from app.services.alm_ciclo_de_vida import abrir_ticket_de_renovacion
+    from tests.conftest import organizaciones
 
+    # Otra empresa que la de la sesión, para ver que el ticket hereda la del activo.
+    organizaciones(db, "org-vias")
     activo = ALMAsset(id="act-vias", name="Portatil de dirección", type="laptop", organization_id="org-vias")
     db.add(activo)
     db.commit()

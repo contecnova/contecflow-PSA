@@ -28,7 +28,7 @@ WORKDIR /app
 # Gestor documental F5 (30-11-2026, docs/DESPLIEGUE.md §F.7): paquetes del sistema OPCIONALES.
 # - CON_MEDIOS=1 (defecto): ffmpeg (audio de los vídeos para la transcripción y su duración).
 # - CON_OFIMATICA=1: LibreOffice sin interfaz (marca de agua de ofimática convertida a PDF). Pesa
-#   ~400 MB: apagado por defecto; sin él, la empresa decide entregar sin marca o bloquear.
+#   ~400 MB: de serie desde el 30-11-2026 (abajo); con CON_OFIMATICA=0, la empresa decide entregar sin marca o bloquear.
 # - CON_OCR=1: tesseract (OCR de PDF escaneados e imágenes del índice).
 ARG CON_MEDIOS=1
 # 30-11-2026: el usuario decide incluir de serie ofimática y transcripción local (DESPLIEGUE §F.7).
@@ -55,8 +55,8 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
       export PIP_CERT=/tmp/ca.pem; \
     fi; \
     pip install --no-cache-dir -r requirements.txt; rm -f /tmp/ca.pem
-# Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper y docling para
-# tablas de PDF). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
+# Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper; docling salió el
+# 01-12-2026: no cabe con los pines, docs/DOCUMENTOS.md §27.5.1). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
 # `whisper`, un servidor de transcripción local o la transcripción queda pendiente con estado visible.
 ARG CON_EXTRAS_DOCUMENTOS=1
 COPY requirements-documentos.txt ./

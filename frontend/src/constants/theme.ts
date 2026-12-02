@@ -110,15 +110,15 @@ export const COLOR_CATEGORIA_POR_DEFECTO = '#4f8ef7'
  * DATOS, no estilo: se guardan como `accent_color` y applyAccent() solo acepta
  * #rrggbb. Nombre: userprofilepanel.acento_<clave>.
  */
-export const PALETA_DE_ACENTO: { clave: string; color: string }[] = [
-  { clave: 'indigo',  color: '#4f8ef7' },
-  { clave: 'violeta', color: '#a78bfa' },
-  { clave: 'teal',    color: '#1d9e75' },
-  { clave: 'azul',    color: '#60a5fa' },
-  { clave: 'rosa',    color: '#f43f5e' },
-  { clave: 'ambar',   color: '#f59e0b' },
-  { clave: 'verde',   color: '#34d399' },
-  { clave: 'coral',   color: '#fb923c' },
+export const PALETA_DE_ACENTO: { clave: string; hex: string }[] = [
+  { clave: 'indigo',  hex: '#4f8ef7' },
+  { clave: 'violeta', hex: '#a78bfa' },
+  { clave: 'teal',    hex: '#1d9e75' },
+  { clave: 'azul',    hex: '#60a5fa' },
+  { clave: 'rosa',    hex: '#f43f5e' },
+  { clave: 'ambar',   hex: '#f59e0b' },
+  { clave: 'verde',   hex: '#34d399' },
+  { clave: 'coral',   hex: '#fb923c' },
 ]
 /** Acento por defecto (el del tema; valor del selector de color sin elección). */
 export const ACENTO_POR_DEFECTO = '#4f8ef7'

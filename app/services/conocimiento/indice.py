@@ -201,6 +201,7 @@ def indexar_en_fondo(db, fuente: str, fuente_id: str, forzar: bool = False) -> d
             marcar_pendiente(db, org, fuente, fuente_id)
             db.commit()
         except Exception:  # noqa: BLE001
+            logger.warning("indexar_en_fondo: excepcion ignorada", exc_info=True)
             db.rollback()
         raise
 
@@ -262,3 +263,27 @@ def estado_de(db, org: str, fuente: str, fuente_id: str) -> Optional[dict]:
     return {"estado": e.estado, "fragmentos": e.fragmentos, "intentos": e.intentos, "error": e.error,
             "extractor": e.extractor, "vectores": e.modelo_vector, "version_id": e.version_id,
             "indexado_en": e.indexado_en.isoformat() if e.indexado_en else None}
+
+
+# ── Peticiones de reindexado desde la API (01-12-2026) ─────────────────────────
+# La transacción la cierra el servicio, no el endpoint (`tests/test_sin_commits_en_la_api.py`): se
+# confirma lo apuntado (pendiente + auditoría) ANTES de encolar, para que el trabajo de fondo lo vea.
+
+def pedir_reindexar_documento(db, usuario, doc):
+    """Marca el documento pendiente, lo audita, confirma y encola su indexado. Devuelve lo de `encolar`."""
+    from app.core.segundo_plano import encolar
+    from app.services.conocimiento.fuentes import documento
+    from app.services.documentos.comun import auditar
+    marcar_pendiente(db, doc.organization_id, documento.FUENTE, doc.id)
+    auditar(db, usuario, "CONOCIMIENTO_REINDEXAR", "documents", doc.id, doc.title)
+    db.commit()
+    return encolar(indexar_en_fondo, documento.FUENTE, doc.id, forzar=True, _sesion=db)
+
+
+def pedir_reindexar_empresa(db, usuario, org: str, forzar: bool = True):
+    """Audita la petición, confirma y encola el reindexado de toda la empresa. Devuelve lo de `encolar`."""
+    from app.core.segundo_plano import encolar
+    from app.services.documentos.comun import auditar
+    auditar(db, usuario, "CONOCIMIENTO_REINDEXAR", "conocimiento", org, None, metadatos={"forzar": bool(forzar)})
+    db.commit()
+    return encolar(reindexar_empresa, forzar=bool(forzar), _sesion=db)

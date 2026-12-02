@@ -126,11 +126,17 @@ def test_los_datos_irremplazables_estan_en_volumenes_externos(compose):
 
 def test_setup_crea_los_volumenes_externos():
     """`external: true` impide que compose los cree, así que `up` fallaría con
-    "external volume not found" en una máquina nueva. setup.sh los crea."""
-    setup = (REPO / "setup.sh").read_text(encoding="utf-8")
-    assert "ensure_persistent_volumes" in setup
+    "external volume not found" en una máquina nueva. Los crea la lógica común de los dos
+    lanzadores (01-12-2026): `scripts/docker_stack.py` (modo Docker) y `scripts/preparar_local.py`
+    (PostgreSQL y Redis del modo local), que llaman setup.sh y setup.bat."""
+    stack = (REPO / "scripts" / "docker_stack.py").read_text(encoding="utf-8")
+    local = (REPO / "scripts" / "preparar_local.py").read_text(encoding="utf-8")
     for v in ("contecflow_postgres_data", "contecflow_s3_data"):
-        assert v in setup, f"setup.sh no crea el volumen {v}"
+        assert v in stack, f"docker_stack.py no crea el volumen {v}"
+    assert "asegurar_volumenes_persistentes()" in stack and "asegurar_volumenes_persistentes()" in local
+    for lanzador in ("setup.sh", "setup.bat"):
+        texto = (REPO / lanzador).read_text(encoding="utf-8")
+        assert "docker_stack.py" in texto and "preparar_local.py" in texto and "infra" in texto, lanzador
 
 
 # ── Reproducibilidad ──────────────────────────────────────────────────────────

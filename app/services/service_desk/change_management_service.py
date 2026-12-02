@@ -202,7 +202,7 @@ def assess_change_risk_ai(
         inicio, fin = texto.find("{"), texto.rfind("}") + 1
         result = json.loads(texto[inicio:fin] if inicio >= 0 and fin > inicio else texto)
         if not isinstance(result, dict):
-            raise ValueError("respuesta sin objeto JSON")
+            raise ErrorConCodigo("valor_no_valido", detail="respuesta sin objeto JSON", valor="json")
     except (json.JSONDecodeError, ValueError, AttributeError):
         # Fallback if AI returns non-JSON
         result = {

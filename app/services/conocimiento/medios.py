@@ -172,6 +172,7 @@ def _duracion(raw: bytes, nombre: str) -> Optional[float]:
                                 "default=noprint_wrappers=1:nokey=1", ruta], check=True, capture_output=True, timeout=120)
             return float(r.stdout.decode().strip() or 0) or None
         except Exception:  # noqa: BLE001
+            logger.debug("_duracion: excepcion ignorada", exc_info=True)
             return None
 
 
@@ -190,6 +191,7 @@ def _faster_whisper(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[
     try:
         from faster_whisper import WhisperModel
     except Exception:  # noqa: BLE001  extra opcional
+        logger.debug("_faster_whisper: excepcion ignorada", exc_info=True)
         return None
     from app.core.config import settings
     modelo = settings.WHISPER_LOCAL_MODEL or settings.WHISPER_MODEL or "base"
@@ -246,6 +248,7 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
         return None
     import httpx
     from app.core.config import settings
+    from app.services.settings_service import outbound_ai_timeout
     modelo = settings.WHISPER_LOCAL_MODEL or settings.WHISPER_MODEL or "whisper-1"
     audio = _ffmpeg_a_wav(raw, nombre)
     datos = {"model": modelo, "response_format": "verbose_json"}
@@ -253,7 +256,8 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
         datos["language"] = idioma
     ficheros = {"file": ("audio.wav", audio, "audio/wav") if audio else (nombre or "medio", raw,
                                                                        "application/octet-stream")}
-    r = httpx.post(f"{url}/audio/transcriptions", data=datos, files=ficheros, timeout=3600)
+    r = httpx.post(f"{url}/audio/transcriptions", data=datos, files=ficheros,
+                   timeout=outbound_ai_timeout(db, default=3600))
     r.raise_for_status()
     cuerpo = r.json()
     lista = _segmentos_de(cuerpo.get("segments"))

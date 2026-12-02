@@ -72,6 +72,15 @@ def copia(db: Session, user_id: str) -> dict:
     return {"dashboard_comments": comentarios, "dashboard_reactions": reacciones}
 
 
+def _empresas_de_la_persona(db: Session, user) -> set:
+    """Las empresas de la persona: la de su ficha y las de sus pertenencias (sin vacías)."""
+    from app.models.user import UserOrganizationMembership
+    suyas = {o for (o,) in db.query(UserOrganizationMembership.organization_id).filter(
+        UserOrganizationMembership.user_id == user.id).all()}
+    suyas.add(getattr(user, "organization_id", None))
+    return {o for o in suyas if o}
+
+
 def suprimir(db: Session, user) -> dict:
     """Tacha sus comentarios de panel y quita sus reacciones. No confirma."""
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
@@ -87,6 +96,10 @@ def suprimir(db: Session, user) -> dict:
         return _bloqueo_de("dashboard_comments", obj, bloqueos[org]) is not None
 
     with sin_filtro_de_tenant(db):
+        # 01-12-2026 (línea base multitenant): «resuelto por» guarda un NOMBRE, no un id. Se tacha solo en
+        # las empresas de la persona (ficha y pertenencias); antes, sin filtro, se tachaba también el de
+        # un homónimo de otra empresa.
+        suyas = _empresas_de_la_persona(db, user)
         for c in db.query(DashboardComment).filter(DashboardComment.author_id == user.id).all():
             retenido = bloqueado(c)   # antes de quitar el autor: un bloqueo puede ser por `author_id`
             c.author_id, c.author_name = None, BORRADO
@@ -96,7 +109,8 @@ def suprimir(db: Session, user) -> dict:
                 c.message = BORRADO
                 informe["comentarios"] += 1
         if nombre:
-            for c in db.query(DashboardComment).filter(DashboardComment.resolved_by == nombre).all():
+            for c in db.query(DashboardComment).filter(DashboardComment.resolved_by == nombre,
+                                                       DashboardComment.organization_id.in_(suyas or [""])).all():
                 c.resolved_by = BORRADO
         for fila in _filas_json(db, CLAVE_COMENTARIOS_JSON):
             filas = _cargar(fila, [])
@@ -106,7 +120,8 @@ def suprimir(db: Session, user) -> dict:
                     c.update(author_id=None, author_name=BORRADO, message=BORRADO)
                     informe["comentarios"] += 1
                     cambiado = True
-                elif isinstance(c, dict) and nombre and c.get("resolved_by") == nombre:
+                elif (isinstance(c, dict) and nombre and c.get("resolved_by") == nombre
+                      and fila.organization_id in suyas):
                     c["resolved_by"] = BORRADO
                     cambiado = True
             if cambiado:

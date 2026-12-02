@@ -73,6 +73,9 @@ def tickets_de_dos_organizaciones(db):
     from app.models.service_desk import AgentGroup, AgentGroupMember, Ticket
     from app.models.user import User, UserRole, UserStatus
 
+    from tests.conftest import organizaciones
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG, OTRA)
     creados = {}
     for i, org in enumerate((ORG, OTRA)):
         u = User(
@@ -219,7 +222,10 @@ def test_EL_HALLAZGO_un_ticket_sin_organizacion_no_lo_ve_su_propia_organizacion(
 
     from app.db.session import _enforce_tenant_isolation
     from app.models.service_desk import Ticket
+    from tests.conftest import organizaciones
 
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG)
     db.add(Ticket(id="t-sin-org", number="SD-900", ticket_type="incident",
                   title="Sin organizacion", description="x",
                   organization_id=None))
@@ -253,6 +259,9 @@ def test_el_sellado_del_flush_pone_la_organizacion_en_un_ticket_nuevo(db):
     def escuchador(sesion, contexto_de_flush, instancias):
         _sellar_organizacion(sesion)
 
+    from tests.conftest import organizaciones
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG)
     sa_event.listen(db, "before_flush", escuchador)
     db.info["organization_id"] = ORG
     try:

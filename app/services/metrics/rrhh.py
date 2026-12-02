@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.resources import Absence, AbsenceStatus
 from ._registro import register_metric
-from app.services.textos_de_salida_etiquetas import Rotulos
+from app.services.rotulos import Rotulos
 
 # 01-12-2026 (cierre del 12d): el mes se rotulaba con abreviaturas castellanas fijas («Ene 2024»);
 # ahora es `AAAA-MM`, como el resto de series mensuales (la interfaz lo pinta en su idioma). Los

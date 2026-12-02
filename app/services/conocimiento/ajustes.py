@@ -5,6 +5,7 @@ en Configuración → Índice de conocimiento. Documentados en docs/REFERENCIA_D
 docs/DOCUMENTOS.md §23.
 """
 from __future__ import annotations
+import logging
 
 from dataclasses import dataclass
 from typing import Optional
@@ -26,6 +27,7 @@ def _crudo(db, clave: str, org):
     try:
         leido = get_runtime_str(db, clave, org) if db is not None else None
     except Exception:  # noqa: BLE001  sin tabla de ajustes (arranque, pruebas): el defecto
+        logging.getLogger(__name__).debug("_crudo: excepcion ignorada", exc_info=True)
         leido = None
     return leido if leido not in (None, "") else getattr(settings, clave, None)
 

@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
 from app.core.responses import APIResponse
@@ -219,7 +220,7 @@ async def _llamada_verificada(request: Request, db: Session):
         # lleva el número de quien llama; el rastro de la sesión de voz va en su propia ficha).
         from app.services.webhooks_entrantes import anotar
         await run_db(lambda: anotar(db, proveedor="voz", organization_id=org_id, evento=request.url.path.rsplit("/", 1)[-1],
-                                    ip=request.client.host if request.client else None))
+                                    ip=ip_del_cliente(request)))
         return form, org_id, None
     if veredicto == LLAMADA_NUMERO_DESCONOCIDO:
         return form, None, _twiml('<Reject reason="rejected" />')

@@ -22,7 +22,7 @@ from app.services.webhooks_entrantes.recepciones import (  # noqa: F401
     procesar,
     procesar_de_proveedor,
     procesar_en_segundo_plano,
-    procesador,
     rechazar,
     reintentar_pendientes,
 )
+from app.services.webhooks_entrantes.registro import procesador  # noqa: F401

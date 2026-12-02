@@ -14,7 +14,16 @@ from tests.conftest import auth
 BASE = "/api/v1/sd/cmdb"
 
 
-def _aws(org="1", pid="prov-aws"):
+def _aws(db, org="1", pid="prov-aws"):
+    """El proveedor de descubrimiento, como fila: el CI guarda su id (clave ajena, 01-12-2026)."""
+    from app.db.contexto_de_tenant import con_empresa
+    from app.models.cmdb import CMDBDiscoveryProvider
+    from tests.conftest import organizaciones
+    organizaciones(db, org)
+    if db.get(CMDBDiscoveryProvider, pid) is None:
+        with con_empresa(db, org):
+            db.add(CMDBDiscoveryProvider(id=pid, name=pid, provider_type="aws", organization_id=org))
+            db.flush()
     return SimpleNamespace(id=pid, organization_id=org)
 
 
@@ -27,7 +36,7 @@ def test_lo_descubierto_vive_en_la_cmdb_de_los_tickets(db, client, admin_token):
     from app.models.service_desk import CIType, ConfigurationItem, Ticket, TicketType
     from app.services.cmdb.models import reconcile_cis
 
-    r = reconcile_cis(db, [_vm("i-1", ip_address="10.0.0.9")], "aws", provider=_aws())
+    r = reconcile_cis(db, [_vm("i-1", ip_address="10.0.0.9")], "aws", provider=_aws(db))
     db.commit()
     assert r == {"created": 1, "updated": 0, "deactivated": 0}
     ci = db.query(ConfigurationItem).filter_by(external_id="i-1").one()
@@ -57,8 +66,8 @@ def test_EL_HALLAZGO_el_check_in_de_un_agente_no_retira_a_los_demas(db):
     assert estados == {"agent:a1": CIStatus.operational, "agent:a2": CIStatus.operational}
 
     # El escaneo completo de un proveedor si retira lo que ya no aparece.
-    reconcile_cis(db, [_vm("i-1"), _vm("i-2")], "aws", provider=_aws())
-    r = reconcile_cis(db, [_vm("i-1")], "aws", provider=_aws())
+    reconcile_cis(db, [_vm("i-1"), _vm("i-2")], "aws", provider=_aws(db))
+    r = reconcile_cis(db, [_vm("i-1")], "aws", provider=_aws(db))
     assert r["deactivated"] == 1
     assert db.query(ConfigurationItem).filter_by(external_id="i-2").one().status == CIStatus.retired
 
@@ -67,8 +76,8 @@ def test_dos_proveedores_del_mismo_tipo_no_se_retiran_entre_si(db):
     from app.models.service_desk import CIStatus, ConfigurationItem
     from app.services.cmdb.models import reconcile_cis
 
-    reconcile_cis(db, [_vm("i-a")], "aws", provider=_aws(pid="cuenta-a"))
-    r = reconcile_cis(db, [_vm("i-b")], "aws", provider=_aws(pid="cuenta-b"))
+    reconcile_cis(db, [_vm("i-a")], "aws", provider=_aws(db, pid="cuenta-a"))
+    r = reconcile_cis(db, [_vm("i-b")], "aws", provider=_aws(db, pid="cuenta-b"))
     assert r["deactivated"] == 0
     assert db.query(ConfigurationItem).filter_by(external_id="i-a").one().status == CIStatus.operational
 
@@ -79,8 +88,8 @@ def test_la_deriva_y_el_historial_siguen_funcionando(db):
     from app.services.cmdb.models import reconcile_cis
     from app.services.service_desk.historial_del_ci import entradas
 
-    reconcile_cis(db, [_vm("i-1")], "aws", provider=_aws())
-    reconcile_cis(db, [_vm("i-1", attributes=json.dumps({"size": "t3.large"}))], "aws", provider=_aws())
+    reconcile_cis(db, [_vm("i-1")], "aws", provider=_aws(db))
+    reconcile_cis(db, [_vm("i-1", attributes=json.dumps({"size": "t3.large"}))], "aws", provider=_aws(db))
     ci = db.query(ConfigurationItem).filter_by(external_id="i-1").one()
     assert ci.drift_detected_at is not None
     assert {h.action for h in entradas(db, ci.id)} == {"created", "updated"}
@@ -89,9 +98,9 @@ def test_la_deriva_y_el_historial_siguen_funcionando(db):
 def test_la_deduplicacion_no_cruza_organizaciones(db):
     from app.services.cmdb.models import deduplicate_candidates, reconcile_cis
 
-    reconcile_cis(db, [_vm("x-1", hostname="web01", ip_address="10.0.0.1")], "aws", provider=_aws(org="1", pid="p1"))
+    reconcile_cis(db, [_vm("x-1", hostname="web01", ip_address="10.0.0.1")], "aws", provider=_aws(db, org="1", pid="p1"))
     reconcile_cis(db, [_vm("x-2", name="x-1", hostname="web01", ip_address="10.0.0.1")], "aws",
-                  provider=_aws(org="2", pid="p2"))
+                  provider=_aws(db, org="2", pid="p2"))
     assert deduplicate_candidates(db, min_confidence=0.5) == []
 
 

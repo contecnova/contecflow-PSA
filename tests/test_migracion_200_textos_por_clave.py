@@ -17,8 +17,12 @@ def test_hitos_usan_sus_tipos_de_aviso():
 
 
 def test_nota_de_sla_por_clave_y_pintada_al_leer():
+    # Migracion 256 (01-12-2026): la linea del SLA va a la auditoria comun; el servicio pasa la
+    # clave a `anotar_sla`, que la guarda como `note_key`, y `linea_del_sla` la pinta al leer.
     s = _fuente("app/services/service_desk/sla_event_service.py")
-    assert "note_key=clave" in s and "pintar(e.note_key" in s
+    assert "clave=clave" in s and "anotar_sla(" in s
+    h = _fuente("app/services/service_desk/historial_del_ticket.py")
+    assert 'meta["note_key"] = clave' in h and "pintar(e.note_key" in h
 
 
 def test_regla_sod_borra_la_clave_al_editar_la_descripcion():

@@ -387,6 +387,8 @@ def test_29_el_aviso_va_solo_al_slack_de_la_organizacion(db, monkeypatch):
     enviados = []
     monkeypatch.setattr(integrations, "send_slack_message",
                         lambda url, title, blocks=None: enviados.append(url) or {"ok": True})
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-ajena")
     for org in ("1", "org-ajena"):
         db.add(IntegrationConfig(integration_type="slack", name=f"s-{org}", is_active=True, organization_id=org,
                                  config=json.dumps({"webhook_url": f"https://hooks.slack.com/{org}"})))

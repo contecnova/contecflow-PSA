@@ -105,8 +105,8 @@ export function InformeEjecuciones({ datos }: { datos: unknown }) {
         <div className="sdp-grafico" role="img" aria-label={t('sd_informes.ejecuciones_grafico')}>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={grafico} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
-              <XAxis dataKey="cuando" tick={{ fill: tokens.text3, fontSize: 11 }} />
-              <YAxis allowDecimals={false} width={36} tick={{ fill: tokens.text3, fontSize: 11 }} />
+              <XAxis dataKey="cuando" tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
+              <YAxis allowDecimals={false} width={36} tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
               <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} />
               <Legend wrapperStyle={LEYENDA_XS} />
               <Bar dataKey="creados" name={t('sd_informes.cis_creados')} stackId="a" fill={tokens.success} />

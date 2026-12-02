@@ -582,8 +582,31 @@ Inventario medido y lo que se arregló: [auditoria/2026-11-22/INVENTARIO_GRC_BPM
   enlazado que no existe, un proceso sembrado sin módulo o una excepción sin motivo.
 - **Evidencia**: la medida `procesos_documentados` de Certificaciones (§12.6) añade `cobertura_de_modulos`: los
   procesos que exigen los módulos y los que faltan en el BPM de la empresa.
-- `problem_management`: el error conocido caduca (barrido diario) y vuelve a «Investigando»; el diagrama lineal no
-  dibuja esa vuelta.
+- `problem_management`: el error conocido caduca (barrido diario) y vuelve a «Investigando»; desde el 01-12-2026 su
+  diagrama propio dibuja esa vuelta.
+- **Diagramas propios alineados con el código (01-12-2026, cierre).** Un proceso sembrado y sin editar se ve con el
+  diagrama del catálogo del frontend (`BPMPage`: el diagrama traducido manda sobre el esqueleto lineal de la
+  semilla). Medido: de los 33 procesos sembrados con diagrama propio, 32 enseñaban una plantilla genérica distinta de
+  lo que hace la herramienta (pasos inexistentes como «Revisión CFO», «Sesión de formación», «Backup de datos»; faltaban
+  la segregación de funciones, las listas de espera, los bloqueos legales…). Rehechos en `estructura.ts` y
+  `textos/{es,en,zh}.ts` desde los estados y funciones reales, con sus ramas (aprobar/rechazar, cupo, bloqueo legal,
+  falso positivo, reabrir, caducidad): los 16 que sembró el inventario (`risk_management`, `okr_cycle`,
+  `contract_management`, `budget_management`, `asset_lifecycle`, `tenant_lifecycle`, `user_onboarding`,
+  `user_offboarding`, `subcontractor_onboarding`, `subcontractor_invoice`, `sales_process`, `meeting_followup`,
+  `security_incident`, `scope_change`, `public_form_intake`, `portfolio_review`), los 5 corregidos que tenían diagrama
+  (`change_management`, `expense_approval`, `timesheet_approval`, `absence_request`, `gdpr_request`) y 11 más
+  (`incident_management`, `service_request`, `major_incident`, `problem_management`, `sprint_planning`,
+  `document_approval`, `milestone_billing`, `revenue_recognition`, `performance_review`, `review_360`, `grc_audit`),
+  cuyos pasos de la semilla se corrigieron también en el backend (p. ej. `grc_audit` es la segregación de funciones y
+  la matriz de permisos del GRC: las auditorías de cumplimiento son de Auditorías). Ningún paso sembrado lleva ya
+  nombres técnicos (el de RGPD mostraba el nombre del ajuste; el del superadmin, el de la acción de auditoría).
+  Vigilantes nuevos en `tests/test_bpm_catalogo_traducible.py`: los pasos en castellano de cada diagrama propio
+  sembrado son los de la semilla, y ningún paso ni nombre sembrado lleva identificadores técnicos. Los procesos sin
+  editar de cada empresa se ponen al día solos al arrancar (`sincronizar_catalogo_sembrado`).
+- **Pendiente medido (01-12-2026)**: el catálogo del frontend tiene además 29 plantillas de diagrama propio que el
+  backend no siembra (`proj_creation`, `invoicing`, `esignature_process`, `uat_process`, `kb_lifecycle`,
+  `release_mgmt`…; algunas duplican procesos sembrados con otra clave). Son plantillas para copiar, no procesos de la
+  empresa; revisarlas contra el código o retirarlas es trabajo de la cola (no se hizo en este cierre).
 
 ## 14. Núcleo común de los motores de flujo (30-11-2026, paso 2; D-01)
 
@@ -624,6 +647,9 @@ Detalle, medida tipo a tipo y diferencias documentadas en
   eventos de ticket) arrancan la instancia; el BPM no (§12.5). `bpmn_instances` guarda el origen
   (`origen_tipo`, `origen_id`) y el objeto (`objetivo_tipo`, `objetivo_id`; sin clave de negocio, que
   sería un id a la vista: el objeto se enseña con su rótulo legible).
+  «Ejecutar ahora» de un flujo de automatización cuenta en `errors` la instancia con algún paso fallido en esa
+  misma pasada (o que acaba `failed`), como la cola vieja; el elemento de la cola queda `done` porque los
+  reintentos son del paso, dentro de la instancia (02-12-2026).
 - **Pantallas**: el historial de los flujos de automatización y las ejecuciones del diseñador se ven igual que
   antes (vistas sobre las instancias). En el BPM aparecen en «Ejecución» y sus aprobaciones en la bandeja (con
   la segregación común: quien lanzó la ejecución no la aprueba). Los nombres de los pasos se traducen al

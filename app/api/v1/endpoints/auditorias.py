@@ -30,6 +30,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.auditorias_ficheros import leer_con_tope, respuesta_de_fichero
 from app.api.descargas import respuesta_de_descarga
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
@@ -72,12 +73,7 @@ def _d(m: BaseModel) -> dict:
 
 def _leer(db: Session, usuario: User, fichero: UploadFile) -> bytes:
     """El fichero con el tope de tamaño de la empresa (el mismo de `/documents/upload`)."""
-    from app.core.config import settings
-    from app.core.uploads import read_upload_within_limit_sync
-    from app.services.settings_service import get_runtime_int
-    maximo = get_runtime_int(db, "MAX_FILE_SIZE_MB", getattr(usuario, "organization_id", None)) \
-        or settings.MAX_FILE_SIZE_MB
-    return read_upload_within_limit_sync(fichero, int(maximo) * 1024 * 1024)
+    return leer_con_tope(db, getattr(usuario, "organization_id", None), fichero)
 
 
 def _json(texto: Optional[str]):
@@ -92,10 +88,7 @@ def _json(texto: Optional[str]):
 
 
 def _fichero(contenido: bytes, tipo: str, nombre: str) -> Response:
-    from app.core.uploads import safe_filename
-    return Response(content=contenido, media_type=tipo,
-                    headers={"Content-Disposition": f'inline; filename="{safe_filename(nombre, fallback="fichero")}"',
-                             "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
+    return respuesta_de_fichero(contenido, tipo, nombre)
 
 
 # ── Esquemas ─────────────────────────────────────────────────────────────────

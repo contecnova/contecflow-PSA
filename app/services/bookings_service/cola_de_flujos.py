@@ -508,7 +508,10 @@ def process_workflow_queue_record(db, workflow_id: str | None = None) -> dict:
                 # El interruptor de la empresa (`FLUJOS_EN_MOTOR_BPMN`) devuelve los nuevos al viejo
                 # mientras no se haya retirado (P6).
                 if item.execution_id is None and en_bpmn.usa_bpmn(db, item.organization_id, "M4"):
-                    en_bpmn.m4_arrancar(db, item, now)
+                    # Una instancia que falla ya en esta pasada cuenta como error (como en la
+                    # cola vieja), aunque el elemento quede `done`: sus reintentos son del paso.
+                    if en_bpmn.m4_arrancar(db, item, now):
+                        errors += 1
                 else:
                     _procesar_un_elemento(db, item, now)
             if item.status == "done" and item.processed_at:

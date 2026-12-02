@@ -16,6 +16,7 @@
   (o se vacían si la pregunta queda anonimizada por un bloqueo).
 """
 from __future__ import annotations
+import logging
 
 from typing import Optional
 
@@ -59,6 +60,7 @@ def _transcripciones(db, user_id: str) -> list:
         with sin_filtro_de_tenant(db):
             return copia_rgpd(db, user_id)
     except Exception:  # noqa: BLE001  base sin la migración 228
+        logging.getLogger(__name__).debug("_transcripciones: excepcion ignorada", exc_info=True)
         return []
 
 

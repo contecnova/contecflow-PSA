@@ -94,7 +94,7 @@ def procesar(ruta: pathlib.Path, seco: bool) -> int:
             else:
                 lineas.insert(b0.lineno - 1, ind + sentencia)
     nuevo = "\n".join(lineas)
-    if not nombre and not re.search(r"^import loggingb", nuevo, re.M):
+    if not nombre and not re.search(r"^import logging\b", nuevo, re.M):
         # Antes del primer import real (despues de `from __future__`), segun el AST.
         arbol2 = ast.parse(nuevo)
         imports = [n for n in arbol2.body if isinstance(n, (ast.Import, ast.ImportFrom))]

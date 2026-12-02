@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.services.auditorias.comun import auditar, org_de
+from app.services.auditorias.nucleo import cargar
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def _texto_de_norma(db: Session, org: str, clave: str) -> str:
     from app.services.formularios.desde_norma import contenido
     marco = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == clave).first()
     if marco is None:
-        raise error(404, "no_encontrado", que="norma")
+        raise error(404, "no_encontrado", que="aud_norma")
     datos = contenido(db, org, marco)
     lineas = []
     for s in datos.get("secciones") or []:
@@ -183,6 +184,7 @@ def proponer_preguntas(db: Session, usuario, datos: dict) -> dict:
             limpia = esquema.normalizar({"secciones": [{"clave": "ia", "titulos": {idioma: "IA"}, "preguntas": [p]}]})
             preguntas.append(limpia["secciones"][0]["preguntas"][0])
         except Exception:  # noqa: BLE001 - una propuesta que no vale se descarta, no se arregla a ciegas
+            logger.debug("proponer_preguntas: excepcion ignorada", exc_info=True)
             descartadas += 1
     return {"preguntas": preguntas, "descartadas": descartadas, "propuesta": True}
 
@@ -215,8 +217,7 @@ def _contexto_de_auditoria(db: Session, a, idioma: str) -> str:
 
 
 def resumir(db: Session, usuario, auditoria_id: str, idioma: Optional[str] = None) -> dict:
-    from app.services.auditorias import ejecucion
-    a = ejecucion.cargar(db, usuario, auditoria_id)
+    a = cargar(db, usuario, auditoria_id)
     exigir_activada(db, a.organization_id)
     lengua = _idioma(db, usuario, idioma)
     sistema = ("Eres un auditor jefe. Resume la auditoría para la persona que la revisa: resultado, puntos "
@@ -233,7 +234,7 @@ _CLASIF = ("nc_mayor", "nc_menor", "observacion", "oportunidad")
 def proponer_hallazgos(db: Session, usuario, auditoria_id: str, idioma: Optional[str] = None) -> dict:
     """Hallazgos propuestos con causa raíz (5 porqués) y acción, solo para preguntas que fallaron."""
     from app.services.auditorias import ejecucion
-    a = ejecucion.cargar(db, usuario, auditoria_id)
+    a = cargar(db, usuario, auditoria_id)
     exigir_activada(db, a.organization_id)
     lengua = _idioma(db, usuario, idioma)
     defi = ejecucion.definicion(db, a)

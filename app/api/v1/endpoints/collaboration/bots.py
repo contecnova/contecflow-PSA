@@ -9,6 +9,7 @@ por costumbre y nada garantizaba que siguieran coincidiendo.
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
@@ -175,7 +176,7 @@ async def incoming_webhook(token: str, request: Request, db: Session = Depends(s
     payload = await request.json()
     # D-17: la llamada se anota en el sitio común de webhooks entrantes (recepción, auditoría y
     # reintento si la publicación falla: entonces responde `pendiente: true`).
-    ip = request.client.host if request.client else None
+    ip = ip_del_cliente(request)
     resultado = await run_db(lambda: svc.deliver_incoming(db, token, payload or {},
                                                           cabeceras=request.headers, ip=ip))
     return APIResponse.ok(data=resultado)

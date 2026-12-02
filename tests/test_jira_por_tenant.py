@@ -41,6 +41,15 @@ class _Usuario:
         self.organization_id = organization_id
 
 
+@pytest.fixture(autouse=True)
+def _empresas(db):
+    """Las dos organizaciones y sus usuarios existen (claves ajenas, como en PostgreSQL)."""
+    from tests.conftest import usuario_de_prueba
+    for org in (ORG, OTRA):
+        usuario_de_prueba(db, _Usuario(org).id, org)
+    db.commit()
+
+
 @pytest.fixture()
 def escenario(db):
     """Una configuración de Jira y un ticket en cada organización."""

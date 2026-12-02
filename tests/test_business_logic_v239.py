@@ -103,15 +103,18 @@ class TestECBRateServiceUnit:
         assert result is None
 
     def test_upsert_pair_and_get_rate(self, db):
+        from app.core import timeutil
+        # El «hoy» de la app (UTC fuera de petición), que es el que usa get_rate; con date.today() fallaba de 0 a 1 h.
         from app.services.exchange_rate_service import _upsert_pair, get_rate
-        _upsert_pair(db, "EUR", "USD", 1.08, date.today())
+        _upsert_pair(db, "EUR", "USD", 1.08, timeutil.today())
         rate = get_rate(db, "EUR", "USD")
         assert rate == pytest.approx(1.08, rel=1e-4)
 
     def test_upsert_pair_is_idempotent(self, db):
+        from app.core import timeutil
         from app.services.exchange_rate_service import _upsert_pair, get_rate
-        _upsert_pair(db, "EUR", "GBP", 0.86, date.today())
-        _upsert_pair(db, "EUR", "GBP", 0.865, date.today())  # re-upsert same date
+        _upsert_pair(db, "EUR", "GBP", 0.86, timeutil.today())
+        _upsert_pair(db, "EUR", "GBP", 0.865, timeutil.today())  # re-upsert same date
         rate = get_rate(db, "EUR", "GBP")
         assert rate == pytest.approx(0.865, rel=1e-4)
 
@@ -712,8 +715,9 @@ class TestSlackBlockKitPreview:
         assert resp.status_code == 200
         data = resp.json()
         assert "blocks" in data
-        block_text_combined = json.dumps(data["blocks"]).lower()
-        assert "overdue" in block_text_combined
+        # 12d (01-12-2026): la vista previa sale en el idioma de quien la pide (aquí, es).
+        block_text_combined = json.dumps(data["blocks"], ensure_ascii=False).lower()
+        assert "vencida" in block_text_combined
 
     def test_preview_invoice_paid(self, client, admin_headers):
         resp = client.get(
@@ -723,9 +727,10 @@ class TestSlackBlockKitPreview:
         assert resp.status_code == 200
         data = resp.json()
         assert "blocks" in data
-        # Should include amount info
-        text = json.dumps(data["blocks"])
-        assert "12500" in text or "Invoice" in text
+        # 12d (01-12-2026): datos de ejemplo neutros y en el idioma de quien la pide (antes, fijos en inglés).
+        from app.services.textos_de_salida import texto
+        text = json.dumps(data["blocks"], ensure_ascii=False)
+        assert "Factura pagada" in text and texto("slack.ejemplo.cliente") in text
 
     def test_preview_approval_required(self, client, admin_headers):
         resp = client.get(

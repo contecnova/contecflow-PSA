@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db, sesion_de_sistema
@@ -324,7 +325,7 @@ async def receive_jira_webhook(
     resultado = await run_db(lambda: procesar_de_proveedor(
         db, proveedor="jira_tickets", organization_id=org_id, evento=payload.get("webhookEvent"),
         id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
-        ip=request.client.host if request.client else None,
+        ip=ip_del_cliente(request),
         funcion=lambda: procesar_webhook(db, issue, issue_key, org_id)))
     return resultado if resultado is not None else {"ok": True, "duplicate": True}
 

@@ -628,7 +628,6 @@ def snmp_network_scan(
     from app.services.service_desk.cmdb_discovery_service import (
         discover_snmp_network, reconcile_cis,
     )
-    from fastapi import HTTPException
 
     if not payload.hosts:
         raise error_http(400, "hosts_obligatorios", detail="hosts list is required")

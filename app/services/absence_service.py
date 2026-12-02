@@ -271,7 +271,7 @@ def etiqueta_de_estado(estado: str, idioma: Optional[str] = None) -> str:
 #: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta el tipo en el
 #: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
 #: `STATUS_CFG` (sin uso, con las etiquetas fijadas al importar) se retiró.
-from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos  # noqa: E402
 
 TYPE_LABELS = Rotulos("ausencia.tipo", tuple(_TIPOS_DE_AUSENCIA))
 

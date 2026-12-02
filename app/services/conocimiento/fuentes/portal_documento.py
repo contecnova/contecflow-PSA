@@ -25,7 +25,8 @@ from urllib.parse import unquote, urlparse
 
 from sqlalchemy import and_, false, true
 
-from app.services.conocimiento.fuentes import Origen, _texto
+from app.services.conocimiento.fuentes import _texto
+from app.services.conocimiento.fuentes._base import Origen
 
 FUENTE = "portal_documento"
 _PREFIJO_LOCAL = "/api/v1/documents/file/"

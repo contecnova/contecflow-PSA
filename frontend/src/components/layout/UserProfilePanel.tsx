@@ -294,9 +294,9 @@ export default function UserProfilePanel({ onClose }: Props) {
                 </Pulsable>
                 <div className="usprpa-grid-1">
                   {ACCENT_PRESETS.map(p => (
-                    <Pulsable aria-pressed={localAccent === p.color} className={`usprpa-box-27 user-profile-panel-e13 ${localAccent === p.color ? 'user-profile-panel-m14' : 'user-profile-panel-m15'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.color} onClick={() => applyAccent(p.color)}
+                    <Pulsable aria-pressed={localAccent === p.hex} className={`usprpa-box-27 user-profile-panel-e13 ${localAccent === p.hex ? 'user-profile-panel-m14' : 'user-profile-panel-m15'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.hex} onClick={() => applyAccent(p.hex)}
                       title={traducir(`userprofilepanel.acento_${p.clave}`)}
-                      style={{ '--user-profile-panel-background': p.color, '--user-profile-panel-outline': localAccent === p.color ? `3px solid ${p.color}` : 'none' } as CSSProperties}>{null}</Pulsable>
+                      style={{ '--user-profile-panel-background': p.hex, '--user-profile-panel-outline': localAccent === p.hex ? `3px solid ${p.hex}` : 'none' } as CSSProperties}>{null}</Pulsable>
                   ))}
                 </div>
                 <div className="u-row-center-10">

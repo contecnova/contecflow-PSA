@@ -70,7 +70,12 @@ class _Usuario:
 def plantillas(db):
     """Una plantilla en cada organización."""
     from app.models.advanced_config import ProjectTemplate
+    from tests.conftest import organizaciones, usuario_de_prueba
 
+    # Claves ajenas encendidas en conftest (cierre 01-12-2026): las dos
+    # organizaciones y el autor `u-tpl` tienen que existir.
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-tpl", ORG)
     creadas = {}
     for org in (ORG, OTRA):
         t = ProjectTemplate(
@@ -166,7 +171,10 @@ def proyectos_con_riesgo(db):
     """
     from app.models.pipeline import Risk, RiskImpact, RiskProbability
     from app.models.project import Project, ProjectType
+    from tests.conftest import organizaciones, usuario_de_prueba
 
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-tpl", ORG)
     creados = {}
     for i, org in enumerate((ORG, OTRA)):
         p = Project(

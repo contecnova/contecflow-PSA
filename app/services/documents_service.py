@@ -82,6 +82,7 @@ def _requiere_marca(doc, m=None) -> bool:
     try:
         return marca_de_agua.necesita(db, doc)
     except Exception:  # noqa: BLE001
+        logger.debug("_requiere_marca: excepcion ignorada", exc_info=True)
         return True
 
 
@@ -1234,6 +1235,11 @@ def resolve_file_access_token(token: str, file_key: str) -> bool:
 
 def get_version_by_file_key(db, file_key: str):
     return db.query(DocumentVersion).filter(DocumentVersion.file_key == file_key).first()
+
+
+def documento_de_la_version(db, version):
+    """El documento de una versión, sin comprobar acceso (lo hace quien llama). 02-12-2026: antes en la API."""
+    return db.get(Document, version.document_id) if version is not None else None
 
 
 def log_document_download(db, doc_id: str, user_id: str, ip_address, *, nombre=None, metadatos=None):

@@ -4,6 +4,204 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## Prueba general final, grupo 2: CMDB, costes, capa API y vigilantes (02-12-2026; sin migración)
+
+- **CMDB de software: cambiar la versión de una instalación ya no da 500.** La línea del historial del CI
+  (`historial.sw_version`) lleva sus propios «antes/después» y chocaban con los argumentos de la función que la anota.
+- **Vista 3D de la CMDB:** el radio de impacto de un CI que no existe (o de otra empresa) responde 404 (desde D-14 usa
+  el recorrido de impacto común); antes respondía 200 vacío.
+- **Capa API sin acceso a base (otra vez a cero):** las consultas que habían vuelto a los endpoints (chat de analítica,
+  flujo SSE de analítica, métricas por la ruta antigua, exportación de BI, vaciar papelera, descarga de ficheros de
+  documentos, PRs de Git con código de tarea, exportación de revisiones de acceso, historial de competencias, registro
+  de sesión y rastro del cambio de empresa) viven en sus servicios. Sin cambio de comportamiento; el nombre de la
+  campaña exportada se busca ya dentro de la empresa.
+- **Capacidades:** las rutas de certificaciones y del índice de documentos usan la capacidad literal del catálogo
+  (los barridos de permisos leen el literal); mismas capacidades que antes.
+- **Commits sin deshacer:** al fallar la nota de sincronización contable o el rastro del cambio de MFA de una empresa,
+  la sesión se deshace en vez de quedar con la transacción fallida.
+- **Medida de complejidad:** `scripts/audit_complejidad.py` falla si ruff no está instalado; antes devolvía una medida
+  vacía y el vigilante pasaba sin medir nada (instalar `requirements-release.txt`).
+
+## Prueba general, grupo 3: aislamiento, sesiones, ajustes y vigilantes de seguridad (01-12-2026; sin migración)
+
+- **Cambiar de empresa en la sesión (`/auth/switch-organization`) ya no da 500.** La sesión nueva nacía con la
+  empresa de la ficha mientras la petición seguía en la de origen y la guarda de escrituras entre empresas cortaba
+  el guardado. Ahora la sesión (`user_sessions`) es de la empresa en la que se entra, también al elegirla al entrar.
+- **`GET /settings/general` ya no da 500 ni copia los valores de fábrica en cada empresa.** La siembra de los
+  valores de fábrica (nombre, cierre por inactividad) se sellaba con la empresa de quien abría la pantalla; ahora son
+  filas globales de verdad (`fila_de_plataforma`).
+- **Auditoría común de escrituras sin falsos positivos:** un PATCH que no cambia nada (p. ej. `require_mfa` al valor
+  que ya tenía) ya no deja una entrada `API_WRITE`.
+- **Retirada del motor viejo de flujos (M4/M5):** su tabla de estado (`flujos_motor_viejo`, dos filas de toda la
+  instalación) se declara exenta del filtro de empresa con su motivo; antes, leída desde una petición, lanzaba el
+  error de aislamiento y el motor nunca constaba retirado.
+- **Prueba de la integración «Microsoft Teams (notificaciones por canal)»:** comprueba la dirección del webhook (HTTPS
+  y host público) sin publicar nada en el canal (es/en/zh).
+- **ABAC:** `/api/v1/analitica` (generador único de informes, métricas y SQL validado) hereda el recurso `report` del
+  retirado `/reports`; `/plataforma` (solo superadmin) y `/portal-call-recording` (cliente del portal y operador con
+  capacidades) quedan fuera con su motivo escrito.
+- **Errores con código:** 14 `ValueError` de texto libre pasan a `ErrorConCodigo` (mismo texto en `detail`); códigos
+  nuevos `etiqueta_privada_sin_duena` y `etiqueta_de_espacio_sin_espacio`, entidades `grabacion` y `transcripcion`
+  (es/en/zh). Etiquetas es/en/zh de 11 ajustes dinámicos de Documentos y del índice de conocimiento.
+- Sin cambio de comportamiento: 44 `except Exception` silenciosos dejan rastro en el log (codemod
+  `scripts/codemods/except_silenciosos.py`, con su detección de `import logging` corregida); 13 `commit()` de la capa
+  API pasan a sus servicios (exportaciones, versiones de BI, siembra de Certificaciones, reindexado, papelera y
+  versiones de Documentos, ficha del auditor externo); el webhook de DocuSign consulta la empresa fuera del bucle.
+- Tests al día con cambios deliberados de la ronda: claves ajenas activas en `conftest` (las empresas y personas de
+  cada prueba se dan de alta), el subcontratado de prueba pasa a ORG_A en `seed_multitenant`, rutas anónimas por
+  enlace del auditor externo (ya documentadas en docs/seguridad/rutas_anonimas.md), aviso «IA y conectores» del
+  catálogo y enlaces a Configuración por `AvisoDeConfiguracion`.
+
+## Prueba general, grupo 1: flujos en BPMN, tickets y portal (01-12-2026; sin migración)
+
+- **«Ejecutar ahora» de un flujo de automatización vuelve a contar los fallos.** Desde que los flujos arrancan en
+  el motor BPMN (P4), un paso que fallaba (p. ej. un comando de Terraform fuera de la lista permitida) dejaba la
+  instancia en reintento y la respuesta decía `errors: 0`. Ahora cuenta en `errors` toda instancia con algún paso
+  fallido en esa pasada o que acaba `failed`, como la cola vieja ([docs/BPM.md](docs/BPM.md) §15).
+- **Dar acceso al portal con un cliente de otra empresa da `404 cliente_no_encontrado`.** Antes, si el cliente no
+  era visible (otra empresa, o un superadmin con otra empresa elegida), el acceso se creaba igual en la empresa de
+  quien lo daba, colgado de un cliente ajeno.
+- **Un superadmin con empresa elegida ya no recibe un 500 tras guardar.** Al recargar su propia ficha (de otra
+  empresa) después del `commit`, la sesión la filtraba y daba `ObjectDeletedError` con la operación ya hecha.
+  Las recargas de objetos que ya están en la sesión no se vuelven a filtrar (`TenantSession.execute`, como ya
+  hacía el escuchador `do_orm_execute`).
+- Tests al día con cambios deliberados de la ronda: claves ajenas activas en `conftest` (las empresas y productos
+  se dan de alta antes que sus filas), textos por idioma de la validación del diseñador, segregación común en la
+  aprobación del diseñador (quien lanza no aprueba), historial del ticket en la auditoría común (256), campos
+  dinámicos en `frm_envios` (242) y vectores de la KB en el índice común (F4).
+
+## Prueba general: accesos a informes, máscaras RGPD, tarifas y fecha de la empresa (01-12-2026; sin migración)
+
+- **Ver y exportar un informe vuelve a quedar en Gobierno del dato → Accesos.** Desde que se retiró `/reports/*`
+  (30-11-2026) nadie registraba los accesos y la pantalla de accesos BI salía vacía. Ahora ejecutar y exportar un
+  informe del generador único (`/api/v1/analitica/informes/{clave}/ejecutar|exportar`) deja `view`/`export` en la
+  auditoría común, con el nombre del informe (nunca su id).
+- **Las máscaras RGPD de campo se aplican otra vez.** Solo las aplicaba el constructor de entidades retirado; desde
+  entonces se guardaban y ninguna salida las respetaba. La exportación de proyectos (Exportación de datos, CSV/XLSX)
+  aplica las del conjunto `projects` (ocultar, suprimir o seudonimizar).
+- **Excepciones de tarifa:** el cliente y el proyecto tienen que existir y ser de la empresa de la tabla; antes se
+  aceptaba cualquier id (con las claves ajenas activas era un error 500; sin ellas, una excepción colgada de un
+  cliente o proyecto ajeno). Ahora `404` con `cliente_no_encontrado` / `proyecto_no_encontrado`.
+- **Reparto de gastos:** el modelo declara la relación con su gasto; un gasto y su reparto guardados a la vez ya no
+  pueden insertarse en orden inverso (fallaba con las claves ajenas activas, también en PostgreSQL).
+- **Fecha de la empresa, no la del servidor,** en siete sitios que aún usaban `date.today()`: periodos de los
+  informes, serie de las alertas declarativas, vigencia de evidencias de certificación, métricas calculadas, contexto
+  del asistente de preguntas, ausencias del panel y fecha por defecto de las políticas de tickets.
+- Tests al día con cambios deliberados de la ronda (claves ajenas activas en `conftest`, textos por idioma, cabeceras
+  de exportación en el idioma de quien descarga, tablas unificadas en 238/251, SLA en la auditoría común de la 256).
+
+## Arquitectura: sin ciclos escondidos y sin esperas de red escritas a mano (01-12-2026; sin migración)
+
+Sin cambio de comportamiento. `tests/test_auditoria_2026_11_arquitectura_c4.py` estaba en rojo:
+
+- **22 imports dentro de funciones que cerraban un ciclo → 0.** La pieza compartida pasa a un módulo propio que
+  los dos importan arriba: `app/api/auditorias_ficheros.py` (leer la subida con el tope de la empresa y responder
+  con un fichero; lo usan `auditorias`, `auditorias_sin_conexion`, `auditorias_externos` y `auditorias_portal`),
+  `app/core/entornos_admitidos.py` (`ENTORNOS_SEGUROS`, `ALIAS_DE_ENTORNO`; solo datos, para `Settings`,
+  `entorno.py` y los scripts de setup), `app/services/auditorias/nucleo.py` (`ahora`, `hoy`, `iso`, `fecha`,
+  `fecha_hora`, `tipo_de`, `participa`, `visible`, `cargar`, `TERMINADOS`) y `auditorias/sincronizacion.py`
+  (`registrar_sincronizacion`), `certificaciones/contecflow_proveedor_datos.py` (`datos()`),
+  `conocimiento/fuentes/_base.py` (`Origen`, `EN_PAPELERA`), `app/services/rotulos.py` (`Rotulos`,
+  `etiqueta_de_*`; `textos_de_salida_etiquetas.py` queda solo con datos) y `webhooks_entrantes/registro.py`
+  (`@procesador`). Todos los importadores, al día.
+- **Esperas de red a mano → ajustes:** Slack (`integrations.py`, 2) y el código por correo de los identificadores
+  reclamables (SMTP) con `outbound_http_timeout(default=<la de siempre>)`; el servidor local de transcripción
+  (`conocimiento/medios.py`) con `outbound_ai_timeout(db, default=3600)`. Mismo valor mientras no se fije el ajuste.
+- **El test distingue los subprocesos locales** (`subprocess.run/check_output/check_call/call/Popen`,
+  `.communicate`): LibreOffice, ffmpeg, ffprobe, whisper y `git describe` no son esperas de red. Salen de la lista
+  de excepciones las cuatro entradas que estaban solo por eso.
+
+## Buzón del Service Desk por Microsoft Graph: errores claros (01-12-2026; sin migración)
+
+- La prueba de conexión del buzón con protocolo Microsoft 365 (Graph) daba el aviso genérico de IMAP («revisa servidor, puerto, usuario y contraseña») y parecía que intentaba IMAP. Ahora cada respuesta de Graph tiene su mensaje en es/en/zh: 401 → token o secreto (`buzon_graph_token`), 403 → falta el permiso de aplicación `Mail.Read`/`Mail.ReadWrite` con consentimiento o una directiva de acceso de Exchange (`buzon_graph_sin_permiso`), 404 → el buzón no existe o no tiene licencia (`buzon_graph_no_existe`). `app/services/service_desk/buzones.py`.
+
+## Cierre: setup.bat = setup.sh, línea base multitenant y medición de docling (01-12-2026; sin migración)
+
+**setup.bat y setup.sh iguales (cierre 3k).** Comparados comando a comando, hacían cosas distintas; ahora tienen los
+mismos comandos y alias, los mismos pasos en el mismo orden y los mismos mensajes, y lo común vive en Python:
+
+- `scripts/preparar_local.py` (nuevo): `env` (crea el `.env` desde `.env.example` si falta o está vacío y rellena
+  solo lo que falta o es un marcador), `infra` (PostgreSQL y Redis en Docker para el modo local, en los dos
+  lanzadores), `base` (quick_check de SQLite, migraciones, comprobación del esquema, rol de aplicación y pgvector) y
+  `aviso-docker` (al parar). `scripts/docker_stack.py limpiar` (nuevo) hace `docker-clean` para los dos;
+  `docker-stop` usa `docker_stack.py parar`.
+- `setup.sh` gana `install`, `start demo|clean`, `SETUP_INIT_MODE`, `help`, los alias (`seed`, `zero`, `cero`,
+  `admin-only`, `admin_only`) y el error ante un comando desconocido; ya no rehace `contecflow.db` cuando la base del
+  `.env` es otra; falla si el frontend no responde en 300 s (antes seguía) y el mensaje del backend dice 600 s (decía
+  60); limpia la caché de Vite también por `.ts`/`.tsx`; espera sin `curl` (Python) y comprueba los puertos también
+  en IPv6; lanza cada proceso en su propio grupo y al parar mata el grupo entero (medido en Linux sin `lsof`: Vite
+  seguía vivo en el 3000 tras `./setup.sh stop`); Vite con `--strictPort` en los dos (si el puerto está ocupado,
+  falla en vez de irse a otro).
+- `setup.bat` gana PostgreSQL y Redis en Docker para una instalación nueva (como `setup.sh`), `CF_POSTGRES_PORT`,
+  `CONTECFLOW_INFRA_DOCKER` y el aviso de contenedores en marcha al parar; ya no escribe secretos de desarrollo FIJOS
+  (`CLIENT_PORTAL_SECRET`, `SECRET_KEY`) si faltan (ahora aleatorios), no migra dos veces al instalar ni imprime
+  `contecflow2024!` en la cabecera.
+- **Contraseñas del `.env`** (decisión del usuario): si faltan, se generan; una que existe no se cambia en desarrollo
+  o pruebas aunque sea débil (solo se avisa); fuera de desarrollo/pruebas, una débil se sustituye y se dice. El 01-12,
+  mientras se editaba, un `setup.bat demo` lanzado a la vez regeneró `SUPERADMIN_PASSWORD` y `DEFAULT_USER_PASSWORD`
+  del `.env` local (eran `contecflow2024!`; ya devueltas): por eso esta regla, y `setup.bat` se edita siempre de forma
+  atómica (temporal + sustitución).
+- **Base con datos, nunca cambiada en silencio**: el modo local solo pasa a PostgreSQL de Docker en una instalación
+  nueva (SQLite sin usuarios); una SQLite con datos se conserva. Si el `.env` apunta al PostgreSQL de Docker y Docker
+  no responde, se para (antes `setup.sh` volvía a SQLite: una base vacía).
+- Los valores admitidos de `ENVIRONMENT` están una sola vez en `app/core/entorno.py` (`ALIAS_DE_ENTORNO`); los usan
+  `Settings` y los lanzadores.
+- **Probado**: en Windows, `setup.bat stop` y `setup.bat start` sobre la base local existente (SQLite en la 259): migraciones al día, esquema completo, modo integrado sin Redis, `/health` 200 y web 200, y `setup.bat stop` deja libres el 8000 y el 3000 (repetido al final con los últimos cambios del `.bat`: `--strictPort` y avisos `[WARN]`). En Linux, dentro de un contenedor `python:3.12-slim` con Node 24 y el repositorio montado (`.venv` y `node_modules` en volúmenes aparte, base SQLite nueva en `/tmp` con `DATABASE_URL`): `./setup.sh clean` desde cero (entorno virtual, dependencias, `.env` desde el ejemplo, esquema creado y marcado, solo admin, API y web arriba: `/health` 200, web 200), `./setup.sh stop` (ningún proceso vivo), `./setup.sh start` (aplicó además la 260 que otro trabajo acababa de añadir), `backup`, la ayuda (sale con 1), un comando desconocido (`[ERROR] Opción desconocida`) y `docker-status`/`docker-clean` sin Docker (error claro). `./setup.sh docker` no se lanzó desde el contenedor (compartiría el daemon y los volúmenes `contecflow_*` del equipo, con los datos reales de PostgreSQL; el modo Docker es el mismo `docker_stack.py` en los dos y se probó entero en la prueba general). Tests de los lanzadores: 64 en verde.
+- Docs: README §2 y §3 (reescrita: una sola tabla de comandos, pasos comunes y lo que cambia por sistema),
+  `docs/DESPLIEGUE.md` («Lanzadores setup.bat y setup.sh: iguales»). Test adaptado: `tests/test_docker_stack.py`
+  (los volúmenes los crean los scripts comunes).
+
+**Línea base multitenant (punto 9).** `scripts/tenant_audit_baseline.txt` regenerada con `scripts/audit_tenant_isolation.py` (2061 → 2962 entradas). Hallazgos nuevos frente a la base anterior: 1287 (386 de la base ya no aparecían y salen). Se buscaron los que se ejecutan en un contexto SIN filtro de empresa (dentro de `sin_filtro_de_tenant`, `contexto_de_sistema` o `declarar_sistema`): 12, revisados uno a uno. **Una fuga real, arreglada**: el borrado RGPD de los paneles de BI (`bi_collaboration_service/rgpd.py`) tachaba «resuelto por» (un nombre, no un id) también en comentarios de homónimos de OTRAS empresas; ahora solo en las empresas de la persona (ficha y pertenencias), con filtro explícito (test nuevo en `tests/test_motor_analitico_f5b.py`, escrito pero sin poder ejecutarlo hoy: la fixture `seed_multitenant` falla al limpiar —`DELETE FROM organizations`, clave ajena— con el trabajo de `conftest` en curso de otro agente; le pasa igual al test RGPD de paneles que ya existía). Los otros 11 quedan con su motivo (RGPD por `user_id`, retirada del motor viejo de flujos, verificación de la firma de Slack antes de saber la empresa…). Los demás corren en una petición o en una tarea por empresa (`en_cada_organizacion`, `como_organizacion`): los acotan el filtro de empresa de la sesión (`do_orm_execute`) y RLS; quedan clasificados por tipo (por id, por padre, listado) con su motivo, sin lectura línea a línea. La línea base admite ahora `  ## motivo` y comentarios, `--write-baseline` los conserva (`--motivo` para lo nuevo) y escribe en LF; la salida no rompe en la consola de Windows. `--strict`: 0 nuevas.
+
+**docling (decisión con números).** Medido con 21 PDF públicos (artículos a dos columnas con tablas, formularios del IRS, normas, informes con tablas y patentes escaneadas; 5 primeras páginas de cada uno, 96 en total) con el extractor del índice tal cual: `pypdf` 323 433 caracteres en 5,3 s y 42 MB de pico; `pypdf`+tesseract 323 745 en 11,9 s; docling 2.155 331 842 (+2,6 %), 71 tablas como tabla (pypdf 0), 3 075,9 s (32 s por página, ~580 veces más) y 2 522 MB de pico, sin fallos. Además, `docling==2.15.1` (lo fijado) no funcionaba (import roto con el docling-core que resolvía pip: el índice caía siempre a pypdf) y al instalarse bajaba `huggingface_hub` y `transformers` contra `requirements-ml.txt`, también en la imagen Docker; ninguna versión de docling cabe con los pines actuales (`httpx==0.27.2`, `typer==0.24.1`, `huggingface-hub==1.9.0`). **Decisión**: no se activa de serie y sale de `requirements-documentos.txt` (la imagen deja de instalarlo); `CONOCIMIENTO_DOCLING` se queda como opción (sin docling instalado no hace nada). Tabla completa, lectura y lo que haría falta para usarlo en `docs/DOCUMENTOS.md` §27.5.1. De paso, `test_imagen_sin_curl_y_prometheus_sin_lifecycle` se adapta a los paquetes opcionales de la imagen (ffmpeg, LibreOffice, tesseract: sin recomendados, listas limpias, sin curl) y el comentario del Dockerfile deja de decir que LibreOffice va apagado.
+
+## Cierre: BPM contra el código, GRC, IP del auditor externo y documentación (01-12-2026; migración `260_ip_de_accesos_externos`)
+
+- **BPM (lo que se ve en /bpm)**: un proceso sembrado y sin editar se pinta con el diagrama del catálogo del
+  frontend, y 32 de los 33 con diagrama propio enseñaban una plantilla que no era lo que hace la herramienta. Rehechos
+  desde el código, en es/en/zh, con sus ramas (aprobar/rechazar sin el autor, listas de espera, bloqueo legal, falso
+  positivo, reabrir, caducidad); corregidos también los pasos de la semilla de 11 procesos antiguos (`grc_audit` pasa a
+  ser «Segregación de funciones y permisos (GRC)»). Ningún paso sembrado enseña nombres técnicos. Detalle:
+  [docs/BPM.md](docs/BPM.md) §13. Vigilantes en `tests/test_bpm_catalogo_traducible.py`.
+- **RGPD de la IP del auditor externo**: desde la 243 la IP de cada consulta por enlace iba en la cadena de auditoría,
+  sin plazo y sin poder suprimirse. Ahora vive en `ip_de_accesos_externos` (plazo `EXTERNAL_ACCESS_IP_RETENTION_DAYS`,
+  365 días por defecto; supresión del auditor; bloqueo legal, tipo `ip_de_accesos_externos`) y la cadena guarda una
+  referencia y una huella con clave, así que sigue verificándose. Las consultas anteriores a la 260 conservan la IP en la
+  cadena (base legal documentada). Decisión, base legal y ficha para el registro de tratamientos:
+  [docs/seguridad/ip_de_accesos_externos.md](docs/seguridad/ip_de_accesos_externos.md). Ajuste nuevo es/en/zh.
+- **IP real tras el proxy**: 10 rutas (entre ellas la del auditor externo de Certificaciones, firma electrónica, Jira,
+  Git, voz, canales, bots y CAB) guardaban `request.client.host`, que detrás de nginx es la IP del proxy; ahora usan el
+  extractor común `ip_del_cliente` (proxies de confianza), como pedía la auditoría (01 B9) y su test.
+- **Copia previa de las migraciones destructivas**: el detector (`scripts/copia_antes_de_migrar.py`) solo miraba el
+  cuerpo de `upgrade()` y `op.`/`batch_op.`: nueve revisiones que borran (147, 170, 174, 182, 200, 206, 208, 221 y
+  226) se aplicaban sin copia automática. Ahora sigue las funciones a las que llama `upgrade()` y reconoce cualquier
+  `.drop_table`/`.drop_column` y los borrados de SQLAlchemy Core; `alembic/NAMING_CONVENTION.md` y su test, por id de
+  revisión.
+- **Documentación**: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) §B.2 con todas las revisiones 214–260 y la lista de
+  destructivas corregida; README con la cabeza y el recuento reales (207 revisiones, `260_ip_de_accesos_externos`);
+  [docs/WORKER_TASKS.md](docs/WORKER_TASKS.md) con las 71 entradas del calendario y las 81 tareas (faltaban cuatro);
+  [docs/REFERENCIA_DE_AJUSTES.md](docs/REFERENCIA_DE_AJUSTES.md) y `.env.example` con el ajuste nuevo y las familias
+  `DOCUMENTOS_*`/`CONOCIMIENTO_*`. Los «sin probar» de los manuales de lo que pasó la prueba general del 01-12-2026
+  (`c2eebd3f`) dicen ya que está probado; en este registro las entradas antiguas conservan su texto de entonces: todo
+  lo que dicen «sin probar» hasta la entrada «Prueba general» entró en esa prueba (tests de lo tocado, en verde;
+  recuentos en docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8, 3s). Las pruebas contra servicios reales que esos
+  textos excluyen (NVD, IMAP, STT…) siguen sin hacerse.
+
+## Cierre: claves ajenas en la suite, guardas por constante y avisos de estilo (01-12-2026; sin migración)
+
+- **Compartir un panel de BI** (`POST /bi/collaboration/dashboards/{clave}/shares`): el destinatario tiene que ser
+  una persona de la misma empresa; un id de otra empresa o inexistente responde 404 `no_encontrado` (antes se
+  aceptaba cualquier id y, con claves ajenas, daba 500).
+- **Orden de los adjuntos** (justificantes de gastos y demás documentos de módulo del gestor): la fecha de alta del
+  documento la pone la aplicación con microsegundos. En SQLite era la del servidor, con resolución de segundo: dos
+  adjuntos subidos en el mismo segundo salían en orden al azar.
+- **Pantallas**: el selector de prioridad del formulario público de solicitudes usa el estilo del kit (sin estilo
+  propio); tooltips de Burnup/velocidad y del panel del agente desde las constantes comunes de gráficos; tamaños de
+  letra de ejes con los tokens (`--text-2xs|xs|sm`, mismos píxeles); espaciados con tokens (mismos píxeles).
+- **Pruebas**: la suite de SQLite corre CON claves ajenas (`PRAGMA foreign_keys=ON` al conectar; antes se pedía dentro
+  de una transacción y no surtía efecto). Los detectores de guardas reconocen `requiere_capacidad(CONSTANTE)`: 6 rutas
+  más se sondean (1601 pares; «sin sujeto autenticado» baja de 85 a 79).
+
 ## Prueba general, cierre: nombres sin definir en el servidor y comprobaciones del frontend (01-12-2026; sin migración)
 
 Arreglos de la prueba general final que cambian comportamiento:
@@ -320,7 +518,7 @@ Sin probar todavía (van en la prueba general). Detalle en [docs/propuestas/DUPL
 - **Una sola auditoría encadenada.** Las decisiones ABAC, las evaluaciones de guardarraíles de la IA, la línea de tiempo de las aprobaciones financieras, las vistas y descargas de documentos, el registro del chat interno (que tenía otra cadena de hash) y las consultas de los auditores externos pasan a `audit_logs` (cadena HMAC, triggers de solo añadir, exportación firmada). Las seis tablas se retiran tras copiar y comprobar fila a fila (destructiva; [DESPLIEGUE](docs/DESPLIEGUE.md) B.2). Las pantallas responden igual.
 - **Bandeja de avisos del ticket solo operativa.** Lo auditable de cada evento va a la cadena; la bandeja borra lo ya entregado tras `SD_EVENT_KEEP_DAYS` (30; Ajustes).
 - **Un registro por acceso.** La descarga del gestor, el parte médico de una ausencia y el adjunto del portal de proveedores dejaban dos registros del mismo hecho; ahora uno.
-- **RGPD (a conocer):** esos registros son evidencia y salen de la retención (tipos retirados: accesos a documentos, auditoría de colaboración y consultas de externos); suprimir a un auditor externo ya no vacía la IP de sus consultas (ya estaba en la auditoría común).
+- **RGPD (a conocer):** esos registros son evidencia y salen de la retención (tipos retirados: accesos a documentos, auditoría de colaboración y consultas de externos); suprimir a un auditor externo ya no vacía la IP de sus consultas (ya estaba en la auditoría común) — **resuelto el 01-12-2026 con la migración 260** (ver la entrada del cierre).
 - **Arreglo:** la línea de tiempo financiera ya no se borra al borrar la solicitud.
 - **Flujo de proyecto nuevo** con los estados del catálogo de la empresa (antes 5 fijos).
 - **Código:** fuera las fachadas `ai_chat_service` y `ai_modules_service`; redirecciones de rutas antiguas en una tabla (`frontend/src/rutasAntiguas.ts`).

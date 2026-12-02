@@ -362,6 +362,8 @@ def test_beneficios_del_proyecto_se_copian_y_se_actualizan(db):
 
 def test_otra_empresa_no_ve_la_pir(client, admin_token, db):
     from app.services.pir import servicio
+    from tests.conftest import organizaciones
+    organizaciones(db, "2")
     ch = _cambio(db, org="2")
     pir = servicio.crear(db, None, "change", ch.id)
     db.commit()

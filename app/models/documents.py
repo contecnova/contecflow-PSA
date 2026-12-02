@@ -11,6 +11,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
 import uuid
+from app.core.timeutil import utcnow_aware
 from app.db.base import Base
 
 
@@ -78,7 +79,12 @@ class Document(Base):
     updated_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Timestamps
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    # Cierre 01-12-2026: la hora la pone la aplicación (microsegundos). Con sólo
+    # `server_default`, SQLite guarda CURRENT_TIMESTAMP con resolución de SEGUNDO y
+    # dos adjuntos subidos en el mismo segundo empataban; el desempate por id
+    # (uuid4, aleatorio) los listaba en orden al azar («del más antiguo al más
+    # nuevo» dejaba de cumplirse). El `server_default` queda para inserciones SQL.
+    created_at = Column(DateTime(timezone=True), default=utcnow_aware, server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Reserva para editar (check-out, revisión 2026-11): ver app/services/reserva_de_documentos.py

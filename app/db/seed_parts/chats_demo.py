@@ -25,6 +25,7 @@ La imagen es un PNG pequeño VÁLIDO generado aquí (sin ficheros binarios en el
 repositorio), guardado en el almacén de objetos con una clave fija.
 """
 from __future__ import annotations
+import logging
 
 import hashlib
 import struct
@@ -395,6 +396,7 @@ def seed_chats_demo() -> None:
         hecho = sembrar_chats(db, org.id)
         print(f"  Chats de ejemplo (interno, portal, formal con supervisión, chat en vivo): {hecho}")
     except Exception as exc:  # noqa: BLE001 - un chat de ejemplo no tumba la siembra
+        logging.getLogger(__name__).warning("seed_chats_demo: excepcion ignorada", exc_info=True)
         db.rollback()
         print(f"  Chats de ejemplo: no se pudieron sembrar ({exc})")
     finally:

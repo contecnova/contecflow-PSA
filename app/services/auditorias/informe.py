@@ -25,9 +25,8 @@ from app.core.descargas import Descarga
 from app.models.auditorias import AudAccion, AudAuditoria, AudHallazgo
 from app.models.formularios import FrmVersion
 from app.services.auditorias.comun import nombre_de, org_de, texto
-from app.services.auditorias.ejecucion import (
-    _evaluar, definicion, iso, opciones_de, respuestas_de, tipo_de, visible,
-)
+from app.services.auditorias.ejecucion import _evaluar, definicion, opciones_de, respuestas_de
+from app.services.auditorias.nucleo import iso, tipo_de, visible
 
 
 def _t(clave: str, idioma: str, **p) -> str:

@@ -72,6 +72,7 @@ def _arbol(sql: Optional[str]):
         import sqlglot
         return sqlglot.parse_one(sql, read="postgres")
     except Exception:  # noqa: BLE001
+        logger.debug("_arbol: excepcion ignorada", exc_info=True)
         return None
 
 

@@ -34,6 +34,8 @@ def test_EL_HALLAZGO_la_mascara_se_aplica_al_exportar(client, db, admin_token):
                    project_type=ProjectType.consulting, organization_id="1"))
     db.commit()
     g.set_field_mask(db, dataset="projects", field="name", mask_type="redact", org_id="1")
-    r = client.post("/api/v1/reports/export", headers=auth(admin_token),
-                    json={"entity": "projects", "columns": ["code", "name"], "filters": []})
+    # `/reports/*` (constructor de entidades) se retiro el 30-11-2026; el listado de filas de
+    # entidades es ahora la Exportacion de datos, y es ahi donde se aplica la mascara.
+    r = client.get("/api/v1/analytics/exports/projects-csv", headers=auth(admin_token))
+    assert r.status_code == 200, r.text
     assert "SECRETO-1" in r.text and "Cliente confidencial" not in r.text and "***" in r.text

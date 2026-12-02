@@ -16,6 +16,7 @@ eran el reloj — un falso positivo que habría escondido uno real.
 """
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -92,6 +93,17 @@ class _Consulta:
 
 
 class _DBFalsa:
+    # Migracion 256 (01-12-2026): `log_history` deja el valor previo de los
+    # campos vigilados en `db.info` para el evento del ticket, y el resto va a
+    # la auditoria comun (`historial_del_ticket.anotar`), que lee el ticket con
+    # `db.get` bajo `no_autoflush`. Una sesion de verdad tiene las tres cosas.
+    def __init__(self):
+        self.info = {}
+        self.no_autoflush = contextlib.nullcontext()
+
+    def get(self, *a, **k):
+        return None
+
     def query(self, *a, **k):
         return _Consulta()
 

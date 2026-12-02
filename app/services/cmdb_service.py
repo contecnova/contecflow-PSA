@@ -3,7 +3,7 @@ CMDB Service — Business logic extracted from cmdb.py router.
 Covers: wiki tags, internal comments, CMDB CRUD + changelog,
 agent dashboard, wiki export, kanban, sprint planning, SLA calendars.
 """
-from datetime import date, timedelta, timezone
+from datetime import date, timedelta
 from typing import Optional, List
 import json
 import logging

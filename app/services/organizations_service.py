@@ -146,6 +146,7 @@ def update_organization(org_id: str, payload: dict, db: Session) -> dict:
             ))
             db.commit()
         except Exception:  # pragma: no cover — audit best-effort
+            db.rollback()  # 02-12-2026: no dejar la sesión con la transacción fallida
             import logging
             logging.getLogger(__name__).exception("require_mfa audit failed")
     return {"ok": True}

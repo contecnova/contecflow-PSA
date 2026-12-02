@@ -27,30 +27,13 @@ Cada adaptador expone:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable, Optional
-
-from app.services.conocimiento.extraer import Extraccion
-
-#: Marca de `cargar`: la fuente existe pero está en la papelera (el índice no se toca).
-EN_PAPELERA = object()
-
-
-@dataclass
-class Origen:
-    fuente: str
-    fuente_id: str
-    titulo: str
-    clasificacion: str
-    extraer: Callable[[], Extraccion]           # se llama solo si hace falta reindexar
-    version_id: Optional[str] = None
-    version_num: Optional[int] = None
-    huella: Optional[str] = None                # del fichero o del texto: si no cambia, no se reindexa
-    idioma: Optional[str] = None
+# `Origen` y `EN_PAPELERA` viven en `_base.py` (01-12-2026) para que los adaptadores no importen el paquete
+# que los carga; se exponen aquí como siempre (`fuentes.Origen`, `fuentes.EN_PAPELERA`).
+from app.services.conocimiento.fuentes._base import EN_PAPELERA, Origen  # noqa: F401
+from app.services.conocimiento.fuentes import cuaderno, documento, kb, leccion, portal_documento, wiki
 
 
 def adaptadores() -> dict:
-    from app.services.conocimiento.fuentes import cuaderno, documento, kb, leccion, portal_documento, wiki
     return {m.FUENTE: m for m in (documento, kb, wiki, leccion, cuaderno, portal_documento)}
 
 

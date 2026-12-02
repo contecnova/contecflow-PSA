@@ -18,7 +18,7 @@ from app.models.clients import Client
 
 def _month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026: antes abreviaturas castellanas fijas)."""
-    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    from app.services.rotulos import etiqueta_de_mes
     return etiqueta_de_mes(d)
 
 

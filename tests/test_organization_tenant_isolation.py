@@ -184,6 +184,10 @@ def test_superadmin_still_has_cross_tenant_access(client, db, two_tenants):
 # entrada necesita justificación explícita y guarda manual en sus endpoints.
 MODELS_WITHOUT_TENANT_COLUMN = {
     "Organization": "ES el tenant; guardado con require_superadmin / assert_org_id_is_own",
+    # 01-12-2026: estado de la retirada del motor viejo M4/M5 (una fila por motor, de toda
+    # la instalación). Exento declarado; lo escribe solo el reloj de sistema y ninguna
+    # ruta lo devuelve entero (`retirada.estado()`: estado, fecha y recuento).
+    "FlujoMotorViejo": "estado de la plataforma, no de una empresa; solo lo escribe el reloj de sistema",
 }
 
 _TENANT_COLUMNS = ("organization_id", "org_id", "project_id", "user_id", "actor_id")

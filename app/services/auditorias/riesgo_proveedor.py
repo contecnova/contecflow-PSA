@@ -31,6 +31,7 @@ from app.core.codigos_de_error import error
 from app.models.auditorias import AudAmbito, AudAuditoria
 from app.services.auditorias import ejecucion
 from app.services.auditorias.comun import auditar, exigir_capacidad
+from app.services.auditorias.nucleo import cargar
 
 
 def proveedor_de(db: Session, a: AudAuditoria) -> Optional[str]:
@@ -83,7 +84,7 @@ def propuesta(db: Session, usuario, auditoria_id: str) -> dict:
     from app.models.proveedores import SupplierRiskAssessment
     from app.services.proveedores.grc import puntuar
     from app.services.proveedores.serializar import evaluacion
-    a = ejecucion.cargar(db, usuario, auditoria_id)
+    a = cargar(db, usuario, auditoria_id)
     sub = _proveedor(db, a)
     criterios, detalle = criterios_propuestos(db, a)
     score = nivel = None
@@ -103,7 +104,7 @@ def crear(db: Session, usuario, auditoria_id: str, datos: dict) -> dict:
     from app.models.proveedores import SupplierRiskAssessment
     from app.services.proveedores import grc
     exigir_capacidad(db, usuario, "proveedores.gestionar")
-    a = ejecucion.cargar(db, usuario, auditoria_id)
+    a = cargar(db, usuario, auditoria_id)
     if a.estado not in ("en_revision", "cerrada"):
         raise error(409, "aud_estado_no_permite", estado=a.estado)
     sub = _proveedor(db, a)

@@ -58,6 +58,30 @@ ESCRITURA = {"POST", "PUT", "PATCH", "DELETE"}
 GUARDA = re.compile(
     r"require_(admin_or_pm|admin_or_hr|any_manager|internal_user|worker|superadmin|admin)\b"
     r"|\brequiere_capacidad\(\s*[\"'][\w.]+[\"']\s*\)")
+#: `requiere_capacidad(CONSTANTE)` (cierre 01-12-2026, 3r): la capacidad en una
+#: constante del módulo (`VER = "documentos.ver"`). Cuenta como guarda sólo si el
+#: nombre resuelve, en los globales del módulo del endpoint, a una capacidad del
+#: catálogo: un nombre que no resuelve no es una guarda que se pueda comprobar.
+GUARDA_CONSTANTE = re.compile(r"\brequiere_capacidad\(\s*([A-Za-z_]\w*)\s*\)")
+
+
+def capacidad_de_constante(nombre: str, *funciones) -> str | None:
+    """La capacidad a la que apunta `nombre` en el módulo de alguna de `funciones`."""
+    from app.core.capacidades import CAPACIDADES
+    for fn in funciones:
+        valor = getattr(fn, "__globals__", {}).get(nombre)
+        if isinstance(valor, str) and valor in CAPACIDADES:
+            return valor
+    return None
+
+
+def tiene_guarda(fuente: str, *funciones) -> bool:
+    """¿Lleva la firma una guarda de rol, en literal o por constante del módulo?"""
+    if GUARDA.search(fuente):
+        return True
+    return any(capacidad_de_constante(n, *funciones) for n in GUARDA_CONSTANTE.findall(fuente))
+
+
 PORTAL = re.compile(r"get_current_client|get_current_portal_user|portal_user")
 APIKEY = re.compile(r"require_api_key|require_scim_token|verify_api_key|x_api_key")
 USUARIO = re.compile(r"get_current_user|get_current_active_user")
@@ -225,7 +249,7 @@ EXENCIONES_ESPERADAS = {
     # /policy y /reset: límite por minuto, token de un solo uso y misma respuesta exista
     # o no la cuenta) y SAML (POST /auth/saml/callback, firma de la aserción del IdP, y
     # /auth/saml/canjear, ticket de un solo uso emitido tras validarla).
-    "superficie: sin sujeto autenticado": 85,  # 01-12-2026: MEDIDO en la prueba general (85). Ojo: 6 de ellas SÍ tienen guarda, `requiere_capacidad(CONSTANTE)` que este detector (y el sondeo de test_guardas_deniegan) solo reconoce con el nombre literal: POST /conocimiento/preguntar, /conocimiento/preguntas/{id}/valorar, /conocimiento/reindexar y /conocimiento/documentos/{id}/reindexar, POST /certificaciones/programas/contecflow y /certificaciones/contecflow/avisos-seguridad; las 8 del auditor externo están en la lista medida; 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +8 del enlace del auditor externo (/auditorias/externo/{token}/codigo y /codigo/verificar, y en /auditorias/{auditoria_id}/ empezar, respuestas, evidencias, quitar evidencia, firmas y enviar): credencial = token (huella en aud_accesos) y, si se exige, la sesión del código por correo; límite por IP e intentos; contadas leyendo el fichero, sin ejecutar; antes 71; 24-11-2026: +9 rutas del cliente del portal en el chat en vivo (/sd/channels/livechat/{id}/…: adjuntos, editar, borrar, reacciones, aceptar/rechazar/colgar llamada), con la sesión del portal; antes 62; +1 elegir empresa tras la contraseña; +1 decidir desde el correo; +1 webhook de Stripe (firma); +1 POST /client-errors (solo log)
+    "superficie: sin sujeto autenticado": 79,  # 01-12-2026 (cierre, 3r): MEDIDO, 79 = 85 - 6 rutas que SÍ tenían guarda, `requiere_capacidad(CONSTANTE)`, y ahora se reconocen (`tiene_guarda` resuelve la constante con los globales del módulo) y se sondean en test_guardas_deniegan: POST /conocimiento/preguntar, /conocimiento/preguntas/{id}/valorar, /conocimiento/reindexar y /conocimiento/documentos/{id}/reindexar, POST /certificaciones/programas/contecflow y /certificaciones/contecflow/avisos-seguridad; las 8 del auditor externo están en la lista medida; 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +8 del enlace del auditor externo (/auditorias/externo/{token}/codigo y /codigo/verificar, y en /auditorias/{auditoria_id}/ empezar, respuestas, evidencias, quitar evidencia, firmas y enviar): credencial = token (huella en aud_accesos) y, si se exige, la sesión del código por correo; límite por IP e intentos; contadas leyendo el fichero, sin ejecutar; antes 71; 24-11-2026: +9 rutas del cliente del portal en el chat en vivo (/sd/channels/livechat/{id}/…: adjuntos, editar, borrar, reacciones, aceptar/rechazar/colgar llamada), con la sesión del portal; antes 62; +1 elegir empresa tras la contraseña; +1 decidir desde el correo; +1 webhook de Stripe (firma); +1 POST /client-errors (solo log)
 }
 
 #: Rutas de escritura que sí llevan guarda de rol. Sólo puede subir.
@@ -233,7 +257,9 @@ EXENCIONES_ESPERADAS = {
 # rol pasaron a capacidades (`requiere_capacidad`, que GUARDA reconoce): mismas funciones
 # guardadas; el salto desde 929 es el trabajo acumulado de las rondas desde 2026-09 que nadie
 # había subido aquí, más las rutas nuevas del día (seguridad de cuentas, cambios estándar).
-CON_GUARDA_MINIMO = 1356
+# 1609 desde 2026-12-01 (cierre, 3r): MEDIDO con `_clasificar`, incluidas las 6 de
+# `requiere_capacidad(CONSTANTE)` (/conocimiento/* y /certificaciones/…contecflow…).
+CON_GUARDA_MINIMO = 1609
 
 
 def _desenvolver(fn):
@@ -271,7 +297,7 @@ def _clasificar():
         fuente = _source(endpoint) + _source(real)
         etiqueta = f"{','.join(sorted(escritoras))} {path}"
 
-        if GUARDA.search(fuente):
+        if tiene_guarda(fuente, real, endpoint):
             con_guarda += 1
         elif PORTAL.search(fuente):
             exentas.setdefault("superficie: portal de cliente", []).append(etiqueta)

@@ -129,6 +129,8 @@ def test_el_estado_de_una_ejecucion_de_agente_se_puede_consultar(db):
     """`execution.updated_at` no existe: reventaba siempre."""
     from app.models.ai_chat import AIAgentExecution
     from app.services.ai_chat import agent_execution_service as svc
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "u-1", "1")  # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
 
     db.add(AIAgentExecution(
         id="exe-1", user_id="u-1", instruction="haz algo", status="completed",
@@ -145,6 +147,9 @@ def test_aceptar_un_triaje_de_ia_asigna_el_ticket_de_verdad(db):
     """Era una asignación silenciosa: cambiaba todo menos el asignado."""
     from app.models.service_desk import Ticket
     from app.services import ai_planning_service as svc
+    from tests.conftest import usuario_de_prueba
+    for uid in ("u-asignado", "u-actor"):
+        usuario_de_prueba(db, uid, "1")  # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
 
     db.add(Ticket(
         id="t-triaje", number="SD-700", ticket_type="incident",
@@ -199,6 +204,8 @@ def test_el_detalle_de_un_epic_con_tareas_se_puede_leer(db):
     from app.models.project import Project, ProjectType
     from app.models.task import Task
     from app.services import epics_service as svc
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "u-9", "1")  # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
 
     db.add(Project(id="p-epic", name="Proyecto", code="PEP",
                    project_type=ProjectType.development))
@@ -223,6 +230,8 @@ def test_los_avisos_de_un_cambio_llegan_a_los_tres_interesados(db, monkeypatch):
     from app.models.service_desk import ITSMChangeRequest
     from app.models.user import User, UserRole, UserStatus
     from app.services.service_desk import change_management_service as svc
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-avisos")  # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
 
     for uid in ("u-sol", "u-apr", "u-own"):
         db.add(User(

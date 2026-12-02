@@ -52,6 +52,15 @@ class _Usuario:
         self.is_superadmin = superadmin
 
 
+@pytest.fixture(autouse=True)
+def _empresas_y_persona(db):
+    """Claves ajenas activas (cierre 01-12-2026): las empresas y la persona del sujeto existen."""
+    from tests.conftest import organizaciones, usuario_de_prueba
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-cmdb", ORG)
+    db.commit()
+
+
 @pytest.fixture()
 def dos_nubes(db):
     """Un proveedor AWS y un CI descubierto en cada organización."""

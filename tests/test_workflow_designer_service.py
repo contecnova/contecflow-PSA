@@ -1,4 +1,9 @@
 from app.services.service_desk.workflow_designer_service import validate_graph
+from app.services.textos_de_salida import texto
+
+# Ronda 01-12-2026 (textos por idioma): los mensajes de la validacion salen de
+# `texto("wfd.validar.*")` en el idioma de la peticion; se comparan con su clave
+# en vez de con una palabra suelta del texto antiguo.
 
 
 def test_validate_graph_accepts_minimal_valid_graph():
@@ -21,7 +26,7 @@ def test_validate_graph_rejects_without_start():
     }
     out = validate_graph(graph)
     assert out["valid"] is False
-    assert any("start" in err for err in out["errors"])
+    assert texto("wfd.validar.un_inicio", n=0) in out["errors"]
 
 
 def test_validate_graph_detects_unreachable_nodes():
@@ -39,7 +44,7 @@ def test_validate_graph_detects_unreachable_nodes():
     }
     out = validate_graph(graph)
     assert out["valid"] is True  # ok estructura, warning de alcanzabilidad
-    assert any("inalcanzables" in w for w in out["warnings"])
+    assert texto("wfd.validar.inalcanzables", nodos="b") in out["warnings"]
 
 
 def test_validate_graph_detects_unknown_node_types():
@@ -71,7 +76,7 @@ def test_validate_graph_detects_duplicate_ids():
     }
     out = validate_graph(graph)
     assert out["valid"] is False
-    assert any("duplicado" in err for err in out["errors"])
+    assert texto("wfd.validar.id_duplicado", nodo="x") in out["errors"]
 
 
 def test_validate_graph_warns_on_missing_decision_branch():
@@ -89,7 +94,7 @@ def test_validate_graph_warns_on_missing_decision_branch():
     }
     out = validate_graph(graph)
     assert out["valid"] is True
-    assert any("'false'" in w for w in out["warnings"])
+    assert texto("wfd.validar.salida_sin_conectar", nodo="d", tipo=texto("wfd.nodo.decision"), salida="false") in out["warnings"]
 
 
 def test_builtin_templates_are_all_valid():
@@ -189,8 +194,18 @@ def test_engine_decision_branches_by_context(client, admin_token):
     assert "slow" in types and "fast" not in types
 
 
-def test_engine_approval_pauses_and_resumes(client, admin_token):
+def test_engine_approval_pauses_and_resumes(client, admin_token, db):
     h = {"Authorization": f"Bearer {admin_token}"}
+    # FLUJOS_EN_BPM P3/P4 (ronda 01-12-2026, D-01/D-18): el nodo de aprobacion
+    # del disenador corre en el motor BPMN y lleva la segregacion de funciones
+    # comun: quien lanza la ejecucion no la aprueba (403). Aprueba otro
+    # administrador de la misma empresa.
+    from app.core.security import create_access_token
+    from app.models.user import UserRole
+    from tests.conftest import usuario_de_prueba
+    otro = usuario_de_prueba(db, "admin-aprobador-wfd", "1", UserRole.admin)
+    db.commit()
+    h_aprobador = {"Authorization": f"Bearer {create_access_token(subject=otro.id)}"}
     graph = {
         "nodes": [
             {"id": "s", "type": "start"},
@@ -218,7 +233,10 @@ def test_engine_approval_pauses_and_resumes(client, admin_token):
     run_id = body["run"]["id"]
     r = client.post(f"/api/v1/sd/workflow-designer/runs/{run_id}/resume", headers=h,
                     json={"branch": "approved"})
-    assert r.status_code == 200
+    assert r.status_code == 403 and r.json()["code"] == "sod_no_puedes_aprobar_lo_tuyo"
+    r = client.post(f"/api/v1/sd/workflow-designer/runs/{run_id}/resume", headers=h_aprobador,
+                    json={"branch": "approved"})
+    assert r.status_code == 200, r.text
     body2 = r.json()["data"]
     assert body2["run"]["status"] == "completed"
     assert any(s["node_id"] == "ok" for s in body2["steps"])

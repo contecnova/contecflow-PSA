@@ -58,6 +58,12 @@ def sesion_de_produccion(db):
     de los tests a usuario normal de `ORG`— y devolverlo al salir, porque hay
     tests en este fichero que usan las dos sesiones a la vez.
     """
+    from tests.conftest import organizaciones, usuario_de_prueba
+    # Las organizaciones y las personas existen (claves ajenas, como en PostgreSQL).
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-sellado", ORG)
+    usuario_de_prueba(db, "u1", OTRA)
+    db.commit()
     previo = dict(db.info)
     db.info["is_superadmin"] = False
     db.info["organization_id"] = ORG

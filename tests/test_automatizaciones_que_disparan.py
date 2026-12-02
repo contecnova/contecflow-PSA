@@ -20,13 +20,14 @@ from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.task import Task, TaskStatus
 from app.models.user import User, UserRole, UserStatus
 from app.services import automation_events, automations_service as svc
-from tests.conftest import auth
+from tests.conftest import auth, organizaciones
 
 ORG = "1"
 OTRA = "org-ajena"
 
 
 def _proyecto(db, org=ORG, code="AUT1"):
+    organizaciones(db, org)   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     p = Project(code=code, name="Auto", status=ProjectStatus.active, project_type=ProjectType.development,
                 organization_id=org)
     db.add(p)
@@ -43,6 +44,7 @@ def _tarea(db, proyecto, **kw):
 
 
 def _regla(db, trigger, actions, org=ORG, conditions=None, activa=True):
+    organizaciones(db, org)   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     r = AutomationRule(name=f"R {trigger}", trigger_type=trigger, organization_id=org, is_active=activa,
                        actions=json.dumps(actions),
                        trigger_conditions=json.dumps(conditions) if conditions else None)
@@ -52,6 +54,7 @@ def _regla(db, trigger, actions, org=ORG, conditions=None, activa=True):
 
 
 def _ajeno(db):
+    organizaciones(db, OTRA)   # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
     u = User(id="pm-ajeno", username="pm_ajeno", email="pm@ajena.test", full_name="PM ajeno",
              role=UserRole.pm, status=UserStatus.active, is_active=True, hashed_password="x",
              organization_id=OTRA)

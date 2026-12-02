@@ -1,14 +1,13 @@
 # Documentos: el gestor documental (manual técnico)
 
-**Estado:** F1 (backend) hecha el 30-11-2026, sin probar (tests escritos en
-`tests/test_gestor_documental_f1.py`; se ejecutan en la prueba general). Pantallas en F3. **F2 (índice de
-conocimiento y preguntas con cita, backend) hecha el 30-11-2026, sin probar: §15-§24.** **F3 (pantallas) hecha el 30-11-2026, sin
-probar (tests escritos en `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx`): §25.** **F4 (fusión y retirada
+**Estado:** F1 (backend) hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en
+`tests/test_gestor_documental_f1.py`; ejecutados en la prueba general del 01-12-2026). Pantallas en F3. **F2 (índice de
+conocimiento y preguntas con cita, backend) hecha el 30-11-2026 y probado en la prueba general del 01-12-2026: §15-§24.** **F3 (pantallas) hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx`): §25.** **F4 (fusión y retirada
 de duplicados: KB, wiki, lecciones y cuaderno en el índice común; una sola KB; D13; papelera de carpetas; valoración;
-marca de agua) hecha el 30-11-2026, sin probar (tests en `tests/test_fusion_de_conocimiento_f4.py`): §26.** **F5 (portal, medios
+marca de agua) hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests en `tests/test_fusion_de_conocimiento_f4.py`): §26.** **F5 (portal, medios
 con cita por segundo, marca de imágenes y ofimática sin descarga directa, serie única de citas en Nexus y NexusAssist,
 ficha de hito, retirada de la compatibilidad, cola `documentos`, docling y texto por idioma; migración 228) hecha el
-30-11-2026, sin probar (tests en `tests/test_gestor_documental_f5.py`): §27.** El gestor queda completo. Propuesta, decisiones y plan:
+30-11-2026; probado en la prueba general del 01-12-2026 (tests en `tests/test_gestor_documental_f5.py`): §27.** El gestor queda completo. Propuesta, decisiones y plan:
 [docs/propuestas/GESTOR_DOCUMENTAL.md](propuestas/GESTOR_DOCUMENTAL.md) (opción B, decisiones del usuario del
 30-11-2026). Manual de uso: README §18.5.
 
@@ -252,7 +251,7 @@ los 8 tipos y la raíz; cada documento sin carpeta va a la de su proyecto (dentr
 (dentro de «Clientes») o a la raíz; su tipo, el de su categoría; versiones: la última vigente (en aprobación o
 borrador si la aprobación estaba pendiente o rechazada; la anterior queda vigente) y las demás obsoletas; las 5 FK a
 `documentos_enlaces`. No crea concesiones ni toca `document_permissions` (solo dos columnas nuevas con defecto).
-Probada sin ejecutar: `test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_arbol_sin_perder_nada` (dos pasadas).
+Probada en la prueba general del 01-12-2026: `test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_arbol_sin_perder_nada` (dos pasadas).
 
 ## 14. Lo que queda (F2–F5)
 
@@ -266,8 +265,8 @@ Probada sin ejecutar: `test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_a
 
 # Índice de conocimiento y preguntas con cita (F2)
 
-**Estado:** F2 (backend) hecha el 30-11-2026, sin probar (tests escritos en
-`tests/test_indice_de_conocimiento_f2.py`; se ejecutan en la prueba general). Decisiones: D3 (pgvector), D4
+**Estado:** F2 (backend) hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en
+`tests/test_indice_de_conocimiento_f2.py`; ejecutados en la prueba general del 01-12-2026). Decisiones: D3 (pgvector), D4
 (extracción con lo que hay + `python-docx`), D5 (un único servicio de vectores, local por defecto), D6 (nada por
 encima de «interno» a una IA externa), D8 (índice común), D9 (no se fusiona con el motor analítico).
 
@@ -553,7 +552,7 @@ nuevos (los de §11 se ejercen desde la ficha).
 
 ### 25.5 Vigilantes y tests
 
-- `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx` (escrito sin ejecutar): ruta y sección por capacidad,
+- `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx` (ejecutado en la prueba general del 01-12-2026): ruta y sección por capacidad,
   árbol, rutas, filtros, metadatos, citas, chat común, un solo explorador en las fichas, kit sin marcado propio, SoD e
   i18n (mismas claves y variables en es/en/zh; cada clave usada existe).
 - `comprobarChatUnico` (`scripts/kit_pendientes.mjs`) vigila también `PreguntarALosDocumentos.tsx`.
@@ -580,8 +579,8 @@ nuevos (los de §11 se ejercen desde la ficha).
 
 # Fusión y retirada de duplicados (F4)
 
-**Estado:** hecha el 30-11-2026, sin probar (tests escritos en `tests/test_fusion_de_conocimiento_f4.py` y
-`tests/test_conocimiento_pgvector.py`; se ejecutan en la prueba general). Decisiones: D8 (fuentes del índice común;
+**Estado:** hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en `tests/test_fusion_de_conocimiento_f4.py` y
+`tests/test_conocimiento_pgvector.py`; ejecutados en la prueba general del 01-12-2026). Decisiones: D8 (fuentes del índice común;
 cuaderno solo si su dueño lo activa), D13 (enlaces), deuda #62 (dos KB).
 
 | Pieza | Dónde |
@@ -782,7 +781,7 @@ Todo hecho en F5 (30-11-2026, §27):
 
 # Portal, medios y cierre (F5)
 
-**Estado:** hecha el 30-11-2026, sin probar (tests escritos en `tests/test_gestor_documental_f5.py`,
+**Estado:** hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en `tests/test_gestor_documental_f5.py`,
 `tests/test_retirada_compatibilidad_documentos_f5.py` y `frontend/src/__tests__/gestorDocumentalF5.test.tsx`; se
 ejecutan en la prueba general). Decisiones: D10 (portal, solo lo publicado), D11 (medios con el STT propio, nada de
 URL), D4 (docling opcional), D6 (nada por encima del tope a un servicio externo). Es la última fase del gestor.
@@ -917,13 +916,94 @@ URL), D4 (docling opcional), D6 (nada por encima del tope a un servicio externo)
 - **Sin Redis**: APScheduler replica el calendario y pone esas tareas en su **ejecutor propio «documentos»** (un hilo):
   indexar o transcribir no frenan al resto. `encolar(..., _sin_cola="planificador")` no ejecuta en la petición lo
   pesado (transcribir).
-- **docling** (D4): extra opcional (`requirements-documentos.txt`), solo con `CONOCIMIENTO_DOCLING = true`; por página
-  si la versión lo permite; si falla, `pypdf`. La medición con 20 documentos reales sigue pendiente (no hay corpus en el
-  repositorio): por eso va apagado por defecto.
+- **docling** (D4): opcional, solo con `CONOCIMIENTO_DOCLING = true` y docling instalado; por página si la versión lo
+  permite; si falla, `pypdf`. Medido el 01-12-2026 con 21 PDF públicos (§27.5.1): mismo texto, tablas como tabla, pero
+  ~580 veces más lento y ~2 GB por documento, y ninguna versión cabe con los pines: no va de serie y sale de
+  `requirements-documentos.txt`.
+
+## 27.5.1 Medición de docling y decisión (01-12-2026)
+
+**Corpus**: 21 PDF públicos descargados de internet (no están en el repositorio): artículos de arXiv a dos columnas con
+tablas (Attention, informe de docling, ResNet, BERT, Bahdanau), formularios del IRS (W-9, W-4, 1040, 1099-NEC, SS-4),
+normas (RFC 9562, NIST CSF 2.0, NIST SP 800-63B, RGPD en el DOUE a dos columnas, LOPDGDD en el BOE), informes con
+tablas (Reserva Federal H.8 y G.19, boletín del BCE) y tres patentes antiguas escaneadas (RSA, Bell, Edison; imágenes
+con una capa de OCR antigua de Google). Para que cuadre el tiempo, las **5 primeras páginas** de cada uno (96 páginas
+en total), las mismas para los tres extractores.
+
+**Cómo**: `app/services/conocimiento/extraer.py` tal cual (`_pdf` y `_pdf_docling`), un proceso por medida (tiempo y
+pico de memoria RSS aislados), en Linux (contenedor `python:3.12-slim`, 12 CPU visibles, 7,6 GB, sin GPU), con
+`pypdf` 6.21.4, tesseract 5.5.0 y **docling 2.155.0** (docling-core 2.109.0, torch 2.15.0+cpu) en un entorno aparte:
+ninguna versión de docling cabe con los pines del repositorio (ver abajo). Modelos ya descargados antes de medir (la
+primera conversión, con la descarga, tardó 6 min 27 s).
+
+| PDF | págs | pypdf: car. / s | pypdf+OCR: car. / s | docling: car. / tablas / s / MB | vocab. docling cubre de pypdf+OCR | vocab. nuevo de docling |
+|---|---|---|---|---|---|---|
+| 01_attention.pdf | 5 | 14631 / 0.15 | 14631 / 0.14 (OCR 0 pág.) | 14493 / 0 / 130.05 / 1772.4 | 96 % | 9 |
+| 02_docling_report.pdf | 5 | 16586 / 0.38 | 16586 / 0.38 (OCR 0 pág.) | 16703 / 0 / 277.15 / 1823.5 | 95 % | 16 |
+| 03_resnet.pdf | 5 | 23552 / 0.56 | 23552 / 0.66 (OCR 0 pág.) | 22364 / 0 / 251.97 / 1874.1 | 85 % | 44 |
+| 04_bert.pdf | 5 | 20858 / 0.43 | 20858 / 0.25 (OCR 0 pág.) | 20092 / 0 / 75.62 / 1855.2 | 80 % | 59 |
+| 05_irs_w9.pdf | 5 | 34630 / 0.24 | 34630 / 0.15 (OCR 0 pág.) | 35848 / 0 / 86.9 / 2446.9 | 100 % | 1 |
+| 06_irs_w4.pdf | 5 | 25712 / 0.35 | 25712 / 0.49 (OCR 0 pág.) | 31221 / 0 / 155.97 / 2155.9 | 100 % | 1 |
+| 07_irs_1040.pdf | 2 | 10150 / 0.17 | 10150 / 0.22 (OCR 0 pág.) | 5618 / 0 / 27.54 / 1359.4 | 67 % | 1 |
+| 08_rfc9562.pdf | 5 | 9371 / 0.07 | 9371 / 0.06 (OCR 0 pág.) | 9941 / 1 / 78.8 / 1969.9 | 100 % | 1 |
+| 09_nist_csf2.pdf | 5 | 8300 / 0.26 | 8300 / 0.24 (OCR 0 pág.) | 8432 / 1 / 96.96 / 2200.9 | 99 % | 3 |
+| 10_patente_rsa_escaneada.pdf | 5 | 11728 / 0.22 | 11728 / 0.24 (OCR 0 pág.) | 8734 / 0 / 341.62 / 2521.9 | 78 % | 39 |
+| 11_boe_lopdgdd.pdf | 5 | 13405 / 0.19 | 13405 / 0.09 (OCR 0 pág.) | 13511 / 0 / 123.26 / 1986.0 | 99 % | 1 |
+| 12_fed_h8.pdf | 5 | 14372 / 0.22 | 14372 / 0.82 (OCR 0 pág.) | 18931 / 0 / 356.39 / 2103.8 | 99 % | 1 |
+| 13_rgpd_doue.pdf | 5 | 26215 / 0.56 | 26215 / 0.43 (OCR 0 pág.) | 26040 / 0 / 42.1 / 1721.0 | 100 % | 0 |
+| 14_bahdanau.pdf | 5 | 17780 / 0.16 | 17780 / 0.16 (OCR 0 pág.) | 17548 / 0 / 32.97 / 1745.2 | 85 % | 43 |
+| 15_nist_80063b.pdf | 5 | 8003 / 0.38 | 8003 / 0.48 (OCR 0 pág.) | 8362 / 0 / 86.58 / 1957.6 | 98 % | 3 |
+| 16_patente_bell_escaneada.pdf | 5 | 16602 / 0.21 | 16914 / 6.23 (OCR 1 pág.) | 16390 / 0 / 238.31 / 2175.4 | 71 % | 144 |
+| 17_irs_1099nec.pdf | 5 | 10898 / 0.14 | 10898 / 0.13 (OCR 0 pág.) | 11056 / 0 / 142.92 / 2018.1 | 100 % | 2 |
+| 18_fed_g19.pdf | 3 | 10119 / 0.07 | 10119 / 0.07 (OCR 0 pág.) | 15491 / 0 / 217.67 / 1921.3 | 98 % | 4 |
+| 19_patente_edison_escaneada.pdf | 4 | 11292 / 0.17 | 11292 / 0.18 (OCR 0 pág.) | 10792 / 0 / 165.17 / 2168.4 | 35 % | 493 |
+| 20_ecb_bulletin.pdf | 5 | 9607 / 0.32 | 9607 / 0.35 (OCR 0 pág.) | 9774 / 0 / 66.17 / 2060.3 | 100 % | 2 |
+| 21_irs_ss4.pdf | 2 | 9622 / 0.09 | 9622 / 0.1 (OCR 0 pág.) | 10501 / 0 / 81.81 / 1867.4 | 98 % | 1 |
+
+«car.» = caracteres extraídos (espacios normalizados); «vocab. … cubre» = qué parte de las palabras distintas que saca
+`pypdf`+OCR saca también docling; «vocab. nuevo» = palabras distintas que solo saca docling. «Tablas» = tablas que
+docling deja como tabla Markdown después de trocear (el resto de su salida y toda la de `pypdf` es texto corrido).
+
+**Totales (96 páginas)**:
+
+| | pypdf (lo de hoy) | pypdf + OCR tesseract | docling |
+|---|---|---|---|
+| Texto | 323 433 car. | 323 745 car. (OCR en 1 página) | 331 842 car. (+2,6 %) |
+| Tablas como tabla | 0 | 0 | 71 bloques (RFC 31, NIST CSF 20, W-9 4, H.8 4, G.19 3…) |
+| Tiempo | 5,3 s (0,06 s/pág.) | 11,9 s | 3 075,9 s (32 s/pág.; ~580 veces más) |
+| Memoria pico | 42 MB | 98 MB | 2 522 MB (1,4–2,5 GB por documento) |
+| Fallos | 0 | 0 | 0 |
+
+Documento entero, como referencia: Attention (15 páginas) con docling, 585 s y 2,2 GB; con `pypdf`, 7 s.
+
+**Lectura**:
+- **Texto**: el mismo (±3 %). Lo que sacan los dos coincide en un 80–100 % del vocabulario en los artículos, normas e
+  informes. Donde más difiere es en lo escaneado: docling vuelve a leer la imagen y en la patente de Edison mejora una
+  capa de OCR antigua muy mala («To all whom it may concern» frente a «I‘! all whom it may M:»; 493 palabras nuevas),
+  pero sigue con errores; en el 1040 saca menos texto que `pypdf` (5 618 frente a 10 150 car.).
+- **Tablas**: es lo único que docling da y `pypdf` no: filas y columnas como tabla (H.8, G.19, NIST CSF, RFC). Con
+  `pypdf` el texto de la tabla está, pero sin estructura.
+- **Coste**: ~32 s y ~2 GB por página y documento en CPU. Un PDF de 100 páginas serían ~50 min de un worker. Además,
+  `_pdf_docling` convierte el documento ENTERO aunque `paginas_max` sea menor (solo exporta las primeras).
+- **Instalación**: `docling==2.15.1` (lo fijado el 30-11) **no funcionaba**: pip resolvía docling-core 2.84 y el
+  import fallaba (`legacy_doc.base.BoundingBox`), así que el índice caía siempre a `pypdf` en silencio; y al instalarlo
+  bajaba `huggingface_hub` 1.9.0 → 0.36.2 y `transformers` 5.10.4 → 4.57.6 en contra de `requirements-ml.txt` (pasaba
+  en la imagen Docker, que lo instalaba de serie con `CON_EXTRAS_DOCUMENTOS=1`). Ninguna versión cabe con los pines
+  actuales: hasta la 2.84 exige `huggingface_hub<1` (o `typer<0.22`) y desde la 2.88 `httpx>=0.28` (el repositorio fija
+  `httpx==0.27.2`, `typer==0.24.1` y `huggingface-hub==1.9.0`).
+
+**Decisión (01-12-2026)**: docling **no se activa de serie** y **sale de `requirements-documentos.txt`** (la imagen
+Docker deja de instalar un docling roto y de bajar la pila de ML). Se queda como opción: `CONOCIMIENTO_DOCLING` sigue
+existiendo y, sin docling instalado, no hace nada (`pypdf` de siempre). Solo compensaría para empresas cuyo valor
+esté en las tablas de los PDF (estados financieros, normas con tablas), en la cola `documentos`, y antes haría falta:
+(1) subir los pines `httpx`/`typer`/`huggingface-hub` en una ronda propia y probar la aplicación entera con ellos;
+(2) que `_pdf_docling` convierta solo las páginas que se van a indexar; (3) un tope de páginas propio para docling.
+Para los escaneados, lo de hoy es `tesseract` con `CON_OCR=1` (0,06 s por página con capa de texto; OCR solo de las
+páginas sin texto).
 
 ## 27.6 Retirada de los atributos de compatibilidad (F5)
 
-**Estado:** hecha el 30-11-2026, sin probar (test en `tests/test_retirada_compatibilidad_documentos_f5.py`; se ejecuta
+**Estado:** hecha el 30-11-2026 y probado en la prueba general del 01-12-2026 (test en `tests/test_retirada_compatibilidad_documentos_f5.py`; se ejecuta
 en la prueba general). Sin migración: las columnas ya se borraron en la 226; esto solo quita código.
 
 **Qué se retiró** de `app/models/documents.py`: los híbridos `Document.project_id`, `client_id`, `milestone_id`,
@@ -1008,7 +1088,7 @@ en SQL (antes funcionaba solo gracias al híbrido). RGPD y privilegios: sin camb
 
 ## 27.8 Limitaciones conocidas
 
-- Sin probar (prueba general). La transcripción local necesita `faster-whisper`, el binario `whisper` o un servidor
+- Probado en la prueba general del 01-12-2026 con dobles (sin un servidor de STT real). La transcripción local necesita `faster-whisper`, el binario `whisper` o un servidor
   local; la imagen Docker trae `ffmpeg` (`CON_MEDIOS=1`) pero no esos extras (`CON_EXTRAS_DOCUMENTOS=1`) ni LibreOffice
   (`CON_OFIMATICA=1`) por su peso.
 - La duración de los medios sin `ffprobe` queda vacía y los tiempos del STT externo son aproximados.
@@ -1143,4 +1223,4 @@ Mismos ids (documento = fila de origen; versiones del chat con sus ids; versión
 borrar nada si algo no cuadra, borrado de las nueve tablas y deshacer real (docs/DESPLIEGUE.md B.2). Si la cabeza
 de un adjunto del chat no era su última versión (o no tenía versiones), se guarda como versión sintética
 (uuid5 `cabeza:<id>`) para no perder su fichero; al deshacer no vuelve como fila. Tests:
-`tests/test_d27_adjuntos_en_el_gestor.py` (sin ejecutar todavía: van en la prueba general).
+`tests/test_d27_adjuntos_en_el_gestor.py` (ejecutados en la prueba general del 01-12-2026).

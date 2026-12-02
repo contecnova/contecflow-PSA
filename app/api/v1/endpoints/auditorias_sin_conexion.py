@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.auditorias_ficheros import leer_con_tope, respuesta_de_fichero
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
@@ -68,9 +69,8 @@ def listar_copias(auditoria_id: Optional[str] = Query(None, max_length=36),
 @router.get("/copias-sin-conexion/{copia_id}/ficheros/{document_id}", summary="Fichero de una copia sin conexión")
 def ver_fichero(copia_id: str, document_id: str, db: Session = Depends(get_db),
                 current_user: User = Depends(requiere_capacidad("auditorias.ver"))):
-    from app.api.v1.endpoints.auditorias import _fichero
     contenido, tipo, nombre = sin_conexion.contenido_de_fichero(db, current_user, copia_id, document_id)
-    return _fichero(contenido, tipo, nombre)
+    return respuesta_de_fichero(contenido, tipo, nombre)
 
 
 @router.get("/configuracion/sin-conexion", summary="Política de la copia local y límites del móvil")
@@ -104,9 +104,9 @@ def depositar(auditoria_id: str, payload: CopiaIn, db: Session = Depends(get_db)
 def subir_fichero(copia_id: str, fichero: UploadFile = File(...), local_id: str = Form(..., max_length=80),
                   db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("auditorias.ejecutar"))):
-    from app.api.v1.endpoints.auditorias import _leer
     return _ok(sin_conexion.subir_fichero(db, current_user, copia_id, local_id, fichero,
-                                          _leer(db, current_user, fichero)))
+                                          leer_con_tope(db, getattr(current_user, "organization_id", None),
+                                                        fichero)))
 
 
 @router.post("/copias-sin-conexion/{copia_id}/aplicar", summary="Aplicar la copia (quien la hizo, con la auditoría en curso)")

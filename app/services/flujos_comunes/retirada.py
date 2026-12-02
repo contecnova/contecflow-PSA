@@ -98,6 +98,7 @@ def empresas_con_interruptor_apagado(db) -> list[str]:
             if not get_runtime_bool(db, AJUSTE, org, default=True):
                 apagadas.append(org)
         except Exception:  # noqa: BLE001 — ajuste ilegible: lo de serie (encendido)
+            logger.debug("empresas_con_interruptor_apagado: excepcion ignorada", exc_info=True)
             continue
     return apagadas
 
@@ -296,7 +297,8 @@ def retirar(db, motor: str) -> dict:
     from app.db.session import sin_filtro_de_tenant
 
     if motor not in MOTORES:
-        raise ValueError(motor)
+        from app.core.codigos_de_error import ErrorConCodigo
+        raise ErrorConCodigo("valor_no_valido", detail=motor, valor=motor)
     if en_curso(db, motor):
         return {"retirado": False, "motivo": "en_curso"}
     tabla_modelo = _modelo(motor)
@@ -386,6 +388,7 @@ def estado(db) -> dict:
             with db.begin_nested():
                 fila = db.get(FlujoMotorViejo, motor)
         except Exception:  # noqa: BLE001
+            logger.warning("estado: excepcion ignorada", exc_info=True)
             fila = None
         salida[motor] = {"estado": fila.estado if fila else "convivencia",
                          "retirado_at": fila.retirado_at.isoformat() if fila and fila.retirado_at else None,

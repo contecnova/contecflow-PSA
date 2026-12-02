@@ -23,6 +23,9 @@ def dos_cuentas(db):
     from app.models.mfa import Organization
     from app.services.client_portal_service import hash_password
     db.add(Organization(id=SEGUNDA, name="Segunda SA", slug="segunda-sa", is_active=True))
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): la empresa se
+    # guarda antes que sus usuarios del portal (no hay relationship que ordene).
+    db.flush()
     correo = f"varias-{uuid.uuid4().hex[:6]}@portal.com"
     a = ClientUser(full_name="Vera Uno", email=correo, organization_id="1", is_active=True,
                    hashed_password=hash_password(CLAVE))

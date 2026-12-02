@@ -43,7 +43,8 @@ def _leer(nombre: str) -> dict:
 def fichero(nombre: str) -> dict:
     """El fichero de métricas `nombre` de la semilla (con su `version`)."""
     if nombre not in FICHEROS_DE_METRICAS:
-        raise ValueError(nombre)
+        from app.core.codigos_de_error import ErrorConCodigo
+        raise ErrorConCodigo("valor_no_valido", detail=nombre, valor=nombre)
     return _leer(nombre)
 
 

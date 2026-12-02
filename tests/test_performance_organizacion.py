@@ -54,7 +54,12 @@ def sesion_con_filtro(db):
     from sqlalchemy import event as sa_event
 
     from app.db.session import _enforce_tenant_isolation
+    from tests.conftest import organizaciones, usuario_de_prueba
 
+    # Las dos organizaciones y la persona existen (claves ajenas, como en PostgreSQL).
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-perf", ORG)
+    db.commit()
     sa_event.listen(db, "do_orm_execute", _enforce_tenant_isolation)
     db.info["is_superadmin"] = False
     db.info["organization_id"] = ORG

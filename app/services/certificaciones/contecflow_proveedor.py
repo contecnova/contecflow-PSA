@@ -22,13 +22,13 @@ Los datos (objetivos, SOC 1, justificaciones, cobertura y carencias) están en
 empresas activas (carencia «aviso a clientes de vulnerabilidades»), auditado.
 """
 from __future__ import annotations
+import logging
 
 import hashlib
 import json
 from pathlib import Path
 from typing import Optional
 
-import yaml
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
@@ -37,18 +37,13 @@ from app.models.certificaciones import (
 )
 from app.services.certificaciones import catalogo, programas
 from app.services.certificaciones.comun import auditar, dump, hoy, json_de, org_de
+from app.services.certificaciones.contecflow_proveedor_datos import datos
 
 PLANTILLA = "contecflow_proveedor"
-DATOS = Path(__file__).resolve().parents[2] / "data" / "certificaciones" / "contecflow_proveedor.yaml"
 RAIZ_REPO = Path(__file__).resolve().parents[3]
 TITULO_COBERTURA = "Cobertura del producto"
 PREFIJO_TAREA = "Carencia contecflow"
 GRAVEDADES = ("baja", "media", "alta", "critica")
-
-
-def datos() -> dict:
-    with open(DATOS, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
 
 
 # ── SOC 1 ───────────────────────────────────────────────────────────────────
@@ -110,6 +105,7 @@ def _version_del_codigo() -> Optional[str]:
                            capture_output=True, text=True, timeout=5)
         return r.stdout.strip() or None
     except Exception:
+        logging.getLogger(__name__).debug("_version_del_codigo: excepcion ignorada", exc_info=True)
         return None
 
 

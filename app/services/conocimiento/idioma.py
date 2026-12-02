@@ -13,6 +13,7 @@ Hasta F4 el texto completo era `to_tsvector('simple', …)`: sin raíces («cont
   parámetro y se convierten a `regconfig` en la base: nada se concatena en el SQL).
 """
 from __future__ import annotations
+import logging
 
 import re
 from typing import Optional
@@ -98,4 +99,5 @@ def de_la_empresa(db, org: Optional[str]) -> Optional[str]:
             fila = db.query(Organization.locale).filter(Organization.id == org).first()
         return corto(fila[0]) if fila and fila[0] else None
     except Exception:  # noqa: BLE001  sin tabla o sin columna: sin idioma por defecto
+        logging.getLogger(__name__).warning("de_la_empresa: excepcion ignorada", exc_info=True)
         return None

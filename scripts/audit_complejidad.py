@@ -36,7 +36,17 @@ _LINEA = re.compile(
 
 
 def medir(ruta: str = "app/") -> dict[tuple[str, str], int]:
-    """Las funciones de `ruta` por encima del umbral, con su complejidad."""
+    """Las funciones de `ruta` por encima del umbral, con su complejidad.
+
+    02-12-2026: sin ruff instalado, `python -m ruff` salía con 1 («No module named ruff»),
+    que aquí es «hay hallazgos», y sin una sola línea que leer: la medida daba `{}` y el
+    guardián pasaba en vacío. Así estuvo hasta que `setup` instaló ruff (requirements-release)
+    y aparecieron de golpe las 283 funciones que ya estaban. Ahora, sin ruff, falla.
+    """
+    import importlib.util
+    if importlib.util.find_spec("ruff") is None:
+        raise RuntimeError("ruff no está instalado: `pip install -r requirements-release.txt` "
+                           "(sin él la medida de complejidad sale vacía y no mide nada)")
     proc = subprocess.run(
         [sys.executable, "-m", "ruff", "check", ruta,
          "--select", "C901", "--output-format", "concise",

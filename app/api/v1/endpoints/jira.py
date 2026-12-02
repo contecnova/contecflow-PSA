@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.timeutil import utcnow
 import logging
 from typing import Optional, List
@@ -301,7 +302,7 @@ async def jira_webhook(
     resultado = await run_db(lambda: procesar_de_proveedor(
         db, proveedor="jira", organization_id=org_id, evento=event,
         id_externo=request.headers.get("X-Atlassian-Webhook-Identifier"), cuerpo=body, cabeceras=request.headers,
-        ip=request.client.host if request.client else None,
+        ip=ip_del_cliente(request),
         funcion=lambda: _process_legacy_jira_webhook_sync(db, issue, jira_key, event, org_id)))
     return resultado if resultado is not None else {"ok": True, "duplicate": True}
 

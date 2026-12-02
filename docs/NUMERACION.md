@@ -1,6 +1,6 @@
 # Numeración de códigos
 
-**Fecha:** 30-11-2026 (D-05 de [DUPLICADOS.md](propuestas/DUPLICADOS.md)). **Estado:** hecho, sin probar.
+**Fecha:** 30-11-2026 (D-05 de [DUPLICADOS.md](propuestas/DUPLICADOS.md)). **Estado:** hecho y probado en la prueba general del 01-12-2026.
 
 ## 1. Una sola función
 

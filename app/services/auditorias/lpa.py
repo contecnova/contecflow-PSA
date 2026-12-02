@@ -271,5 +271,5 @@ def cobertura_de(db: Session, org: Optional[str], d: date, h: date) -> dict:
 
 
 def _fecha(v, campo):
-    from app.services.auditorias.ejecucion import fecha
+    from app.services.auditorias.nucleo import fecha
     return fecha(v, campo)

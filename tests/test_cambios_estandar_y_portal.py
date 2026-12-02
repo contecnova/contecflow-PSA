@@ -28,6 +28,8 @@ def _modelo(db, **extra):
                  max_risk="medium", status="approved", is_active=True, proposed_by="pm-test-id",
                  next_review_at=datetime.now(timezone.utc) + timedelta(days=30))
     datos.update(extra)
+    from tests.conftest import organizaciones
+    organizaciones(db, datos["organization_id"])  # claves ajenas activas (cierre 01-12-2026)
     m = StandardChangeModel(**datos)
     db.add(m)
     db.commit()

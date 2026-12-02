@@ -232,6 +232,12 @@ def get_skill_history(
     return [CambioDeNivel(e) for e in H.recientes_primero(q).limit(100).all()]
 
 
+def competencias_por_id(db: Session, ids) -> dict:
+    """{id: Skill} de las competencias pedidas (para pintar el historial). 02-12-2026: antes en la API."""
+    ids = list({i for i in ids if i})
+    return {s.id: s for s in db.query(Skill).filter(Skill.id.in_(ids))} if ids else {}
+
+
 def record_skill_assessment(
     db: Session,
     user_id: str,

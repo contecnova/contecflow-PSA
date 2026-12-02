@@ -43,6 +43,9 @@ def clientes_de_dos_organizaciones(db):
     """Una fila de `Client` en cada organización."""
     from app.models.clients import Client
 
+    from tests.conftest import organizaciones
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG, OTRA)
     creados = {}
     for org in (ORG, OTRA):
         c = Client(organization_id=org, name=f"Cliente de {org}")
@@ -118,7 +121,10 @@ def test_EL_ESTRUCTURAL_get_current_client_publica_el_contexto_de_tenant(db):
         get_current_client,
     )
     from app.models.client_portal import ClientUser
+    from tests.conftest import organizaciones
 
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, ORG)
     cliente = ClientUser(
         id="cliente-contexto", organization_id=ORG,
         full_name="Cliente Contexto", email="contexto@example.com",

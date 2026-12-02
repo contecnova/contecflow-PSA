@@ -6,19 +6,18 @@ tipos de activo, niveles y categorías de habilidad, motores semánticos, estado
 y en las métricas de informes (con rótulos sueltos como «Sin asignar» o «A tiempo»). Cualquier
 persona, en cualquier idioma, las veía en castellano.
 
-Ahora cada código tiene su clave aquí y la tabla del servicio es un `Rotulos`: se lee igual que el
+Ahora cada código tiene su clave aquí y la tabla del servicio es un `Rotulos` (`app/services/rotulos.py`): se lee igual que el
 diccionario de antes (`TABLA.get(codigo, codigo)`, `TABLA[codigo]`), pero cada lectura pinta la
 etiqueta en el idioma de la petición (`texto`, `X-Idioma`). Un código que no está sale tal cual.
 Los que ya tenían clave (`ticket.estado.*`, `ticket.tipo.*`, `ticket.prioridad.*`, `cr.estado.*`,
 `ausencia.tipo.*`, `ausencia.estado.*`, `gasto.categoria.*`) se reutilizan: no se duplica nada.
 
-Lo registra `textos_de_salida.py` (`TEXTOS.update`). El vigilante
+Lo registra `textos_de_salida.py` (`TEXTOS.update`). Aquí solo hay datos, como en los demás bloques
+`textos_de_salida_*`: `Rotulos` y las ayudas `etiqueta_de_*` viven en `app/services/rotulos.py` (01-12-2026),
+que importa `textos_de_salida` arriba (antes lo importaban dentro de cada función: ciclo escondido). El vigilante
 `tests/test_textos_de_salida_sin_frases_fijas.py` ya no deja escribir una tabla así a mano.
 """
 from __future__ import annotations
-
-from collections.abc import Mapping
-from typing import Iterable, Optional
 
 
 def _grupo(prefijo: str, filas) -> dict[str, dict[str, str]]:
@@ -204,63 +203,3 @@ TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {
     )),
 }
 
-
-class Rotulos(Mapping):
-    """Tabla código → etiqueta del catálogo que se pinta al leerla (idioma de la petición).
-
-    Sustituye a los diccionarios `{código: "Etiqueta en castellano"}`: se lee igual
-    (`tabla.get(codigo, defecto)`, `tabla[codigo]`, `codigo in tabla`, recorrerla). Con
-    `idioma`, en ese idioma (`tabla.en(idioma)`), para quien escribe a otra persona.
-    """
-
-    def __init__(self, prefijo: str, codigos: Iterable[str], idioma: Optional[str] = None):
-        self.prefijo = prefijo
-        self.codigos = tuple(codigos)
-        self.idioma = idioma
-
-    def en(self, idioma: Optional[str]) -> "Rotulos":
-        return Rotulos(self.prefijo, self.codigos, idioma)
-
-    def __getitem__(self, codigo):
-        codigo = getattr(codigo, "value", codigo)
-        if codigo not in self.codigos:
-            raise KeyError(codigo)
-        from app.services.textos_de_salida import rotulo
-        return rotulo(self.prefijo, codigo, self.idioma)
-
-    def __iter__(self):
-        return iter(self.codigos)
-
-    def __len__(self) -> int:
-        return len(self.codigos)
-
-    def __contains__(self, codigo) -> bool:
-        return getattr(codigo, "value", codigo) in self.codigos
-
-
-def etiqueta_de_metrica(clave: str, **params) -> str:
-    """Rótulo suelto de una métrica (`etiqueta.metrica.<clave>`) en el idioma de la petición."""
-    from app.services.textos_de_salida import texto
-    return texto(f"etiqueta.metrica.{clave}", **params)
-
-
-def etiqueta_de_mes(d) -> str:
-    """«Ene 2024» / «Jan 2024» / «2024年1月»: el mes de una fecha en el idioma de la petición.
-
-    01-12-2026 (cierre del 12d): había tres copias con las abreviaturas castellanas fijas
-    (`analytics_service.month_label`, `metrics/costs.py`, `metrics/hours.py`)."""
-    if not hasattr(d, "month"):
-        return str(d)
-    from app.services.textos_de_salida import texto
-    return texto("etiqueta.mes_y_anio", mes=texto(f"etiqueta.mes_corto.{d.month}"), anio=d.year)
-
-
-def etiqueta_de_codigo(prefijo: str, codigo, vacio: str = "sin_estado") -> str:
-    """Rótulo de un código (`<prefijo>.<código>`); sin código, el rótulo suelto `vacio`.
-
-    Un código que no está en el catálogo (dato que escribe la empresa) sale tal cual."""
-    codigo = getattr(codigo, "value", codigo)
-    if codigo in (None, ""):
-        return etiqueta_de_metrica(vacio)
-    from app.services.textos_de_salida import rotulo
-    return rotulo(prefijo, codigo)

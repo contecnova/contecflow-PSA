@@ -20,6 +20,7 @@ import json
 from datetime import date
 from typing import Optional
 
+from app.core import timeutil
 from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS
 
 ACCIONES = ("aclarar", "metrica", "sql", "explicar", "fuera_de_alcance")
@@ -31,7 +32,7 @@ def _idioma(idioma: str) -> str:
 
 
 def sistema_plan(ctx, *, hoy: Optional[date] = None) -> str:
-    hoy = hoy or date.today()
+    hoy = hoy or timeutil.today()
     sql_permitido = bool(ctx.texto_esquema)
     acciones = ['"metrica" (una métrica certificada responde: la eliges y das su intención)']
     if sql_permitido:

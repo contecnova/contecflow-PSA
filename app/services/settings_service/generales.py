@@ -5,6 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Optional
 from sqlalchemy.orm import Session
@@ -15,6 +16,8 @@ from app.services.settings_service.runtime import (
     get_runtime_float, get_runtime_int, get_runtime_str, invalidate_cache, monedas)
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.politica_de_visibilidad import Audiencia
+
+logger = logging.getLogger(__name__)
 
 
 #: clave -> (valor de fábrica, descripción, audiencia que puede leerlo).
@@ -54,15 +57,33 @@ GRUPO_DE_LOS_ALIAS = "locale"
 # ── General settings ──────────────────────────────────────────────────────────
 
 def get_general_settings(db: Session) -> list:
-    for key, (value, desc, _audiencia) in DEFAULT_SETTINGS.items():
-        if key in ALIAS_DE_EJECUCION:
-            continue  # 18-11-2026: no se siembran; su valor es el de la clave de ejecución
-        exists = db.query(AppSetting).filter(
-            AppSetting.key == key, AppSetting.organization_id.is_(None)
-        ).first()
-        if not exists:
-            db.add(AppSetting(key=key, value=value, description=desc, organization_id=None))
-    db.commit()
+    """Siembra los valores de fábrica que falten (filas GLOBALES) y devuelve las visibles.
+
+    01-12-2026 (prueba general): la siembra va en `fila_de_plataforma`. Sin ella, el
+    sellado del flush metía la fila «global» en la empresa de quien abría la pantalla
+    (la de la sesión, o la de la ficha del superadmin): la global seguía sin existir,
+    la siguiente petición de esa empresa volvía a sembrar y chocaba con la única
+    (`key`, `organization_id`) → 500 en `GET /settings/general`, y cada empresa se
+    quedaba con copias propias de los valores de fábrica.
+    """
+    from sqlalchemy.exc import IntegrityError
+    from app.services.acceso_de_superadmin import fila_de_plataforma
+    faltan = [k for k in DEFAULT_SETTINGS if k not in ALIAS_DE_EJECUCION]  # 18-11-2026: los alias no se siembran
+    if faltan:
+        try:
+            with fila_de_plataforma(db):
+                globales = {k for (k,) in db.query(AppSetting.key).filter(
+                    AppSetting.key.in_(faltan), AppSetting.organization_id.is_(None))}
+                nuevas = [k for k in faltan if k not in globales]
+                for key in nuevas:
+                    value, desc, _audiencia = DEFAULT_SETTINGS[key]
+                    db.add(AppSetting(key=key, value=value, description=desc, organization_id=None))
+                if nuevas:
+                    db.flush()   # dentro del bloque: el sellado ve `fila_global`
+            db.commit()
+        except IntegrityError:
+            db.rollback()   # otra petición las sembró a la vez: ya existen
+            logger.info("ajustes generales: otra petición sembró los valores de fábrica a la vez")
     return db.query(AppSetting).order_by(AppSetting.key).all()
 
 

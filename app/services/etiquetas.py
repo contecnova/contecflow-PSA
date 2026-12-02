@@ -20,7 +20,7 @@ from typing import Iterable, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.codigos_de_error import error
+from app.core.codigos_de_error import ErrorConCodigo, error
 from app.models.etiquetas import AMBITOS, CONTEXTOS, OBJETOS, Etiqueta, EtiquetaEnlace
 
 #: Contexto de las etiquetas libres de cada tipo de objeto.
@@ -29,7 +29,8 @@ CONTEXTO_DE_OBJETO = {"wiki_page": "wiki", "documento": "documentos"}
 
 def _columna(objeto_tipo: str):
     if objeto_tipo not in OBJETOS:
-        raise ValueError(f"tipo de objeto de etiqueta desconocido: {objeto_tipo}")
+        raise ErrorConCodigo("valor_no_valido", detail=f"tipo de objeto de etiqueta desconocido: {objeto_tipo}",
+                             valor=objeto_tipo)
     return getattr(EtiquetaEnlace, OBJETOS[objeto_tipo])
 
 
@@ -40,11 +41,12 @@ def crear(db: Session, *, ambito: str, contexto: str, nombre: str, organization_
           color: Optional[str] = None, icono: Optional[str] = None, created_by: Optional[str] = None) -> Etiqueta:
     """Alta de una etiqueta (no confirma). Valida que el ámbito lleve su dueño o su espacio."""
     if ambito not in AMBITOS or contexto not in CONTEXTOS:
-        raise ValueError(f"etiqueta con ámbito o contexto desconocido: {ambito}/{contexto}")
+        raise ErrorConCodigo("valor_no_valido", detail=f"etiqueta con ámbito o contexto desconocido: {ambito}/{contexto}",
+                             valor=f"{ambito}/{contexto}")
     if ambito == "privada" and not owner_id:
-        raise ValueError("una etiqueta privada necesita su dueña")
+        raise ErrorConCodigo("etiqueta_privada_sin_duena", detail="una etiqueta privada necesita su dueña")
     if ambito == "espacio" and not space_id:
-        raise ValueError("una etiqueta de espacio necesita su espacio")
+        raise ErrorConCodigo("etiqueta_de_espacio_sin_espacio", detail="una etiqueta de espacio necesita su espacio")
     e = Etiqueta(ambito=ambito, contexto=contexto, nombre=nombre, owner_id=owner_id, space_id=space_id,
                  clave=clave, color=color, icono=icono, created_by=created_by)
     if organization_id:

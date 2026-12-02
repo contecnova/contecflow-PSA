@@ -99,6 +99,7 @@ def _como_herramienta(funcion, tool_input, db, user) -> dict:
     try:
         return funcion(db, user, tool_input, CANAL)
     except Exception as exc:  # noqa: BLE001  el fallo vuelve como resultado, con su código
+        logger.debug("_como_herramienta: excepcion ignorada", exc_info=True)
         db.rollback()
         return _fallo(exc)
 

@@ -18,7 +18,15 @@ def test_3d_graph_max_nodes_param(client, admin_token):
     assert len(data["nodes"]) <= 50
 
 
-def test_blast_radius(client, admin_token):
+def test_blast_radius(client, admin_token, db):
+    # D-14 (30-11-2026): un solo recorrido de impacto (`get_ci_impact_payload`), que da 404
+    # si el CI no existe o no es de la empresa; antes respondía 200 vacío con cualquier id.
+    from app.models.service_desk import CIType, ConfigurationItem
+    db.add(ConfigurationItem(id="ci-app-server-01", organization_id="1", code="CI-3D01", name="srv",
+                             ci_type=CIType.server))
+    db.commit()
+    assert client.get("/api/v1/sd/cmdb/blast-radius/ci-que-no-existe",
+                      headers=auth(admin_token)).status_code == 404
     r = client.get("/api/v1/sd/cmdb/blast-radius/ci-app-server-01", headers=auth(admin_token))
     assert r.status_code == 200
     data = r.json()["data"]

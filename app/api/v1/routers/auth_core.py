@@ -33,7 +33,9 @@ from app.schemas.auth import (
 )
 from app.schemas.users import UserPublic
 from app.schemas.auth_payloads import ChangePasswordIn
-from app.services.session_security import register_or_rotate_user_session, revoke_session_by_jti
+from app.services.session_security import (
+    register_or_rotate_user_session, registrar_sesion_en_empresa, revoke_session_by_jti,
+)
 
 import app.services.auth_service as _svc
 from app.services.auth_service import (
@@ -248,13 +250,8 @@ def _abrir_sesion(db: Session, user, request: Request, response: Response, org=N
     """Emite el par de tokens (de la empresa `org`), registra la sesion y pone las cookies."""
     from app.services.entrada_service import emitir_tokens
     access_token, refresh_token, new_jti = emitir_tokens(user, org)
-    register_or_rotate_user_session(
-        db=db,
-        user_id=user.id,
-        request=request,
-        refresh_token_jti=new_jti,
-        auth_method=metodo,
-    )
+    # 01-12-2026: la sesión se registra en la empresa en la que se entra (ver el servicio).
+    registrar_sesion_en_empresa(db, user.id, request, new_jti, metodo, getattr(org, "id", org))
     try:
         _svc.commit_db(db)
     except Exception:
@@ -420,22 +417,7 @@ def switch_organization(request: Request, response: Response, payload: CambioIn,
         revoke_session_by_jti(db=db, user_id=current_user.id, refresh_token_jti=jti, reason="switch_organization")
     # Revisión GRC 2026-11b: cambiar de empresa en la sesión no dejaba rastro.
     # Va a la empresa de destino; lo confirma `_abrir_sesion`.
-    from app.services.audit import audit_log
-    destino = getattr(org, "id", org)
-    if destino:
-        # 29-11-2026 (revisión multitenant): la fila es de la empresa de DESTINO y se
-        # guarda dentro de ella (`con_empresa` + flush). Antes se escribía desde la
-        # sesión de la empresa de origen: RLS (WITH CHECK) la rechazaba en Postgres y
-        # la guarda de escrituras entre empresas (`app/db/session.py`) también.
-        from app.db.contexto_de_tenant import con_empresa
-        with con_empresa(db, destino):
-            entrada = audit_log(db, current_user, "ORG_SWITCH", "users", current_user.id, current_user.email,
-                                new_values={"organization_id": destino})
-            entrada.organization_id = destino
-            db.flush()
-    else:
-        audit_log(db, current_user, "ORG_SWITCH", "users", current_user.id, current_user.email,
-                  new_values={"organization_id": destino})
+    _entrada.auditar_cambio_de_empresa(db, current_user, getattr(org, "id", org))
     return _abrir_sesion(db, current_user, request, response, org)
 
 

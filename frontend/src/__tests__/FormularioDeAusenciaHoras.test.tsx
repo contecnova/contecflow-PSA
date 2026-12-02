@@ -75,7 +75,9 @@ describe('FormularioDeAusencia por horas', () => {
 
   it('con modos días y horas sale el selector; con uno solo, no', async () => {
     envolver(<FormularioDeAusencia abierto onCerrar={vi.fn()} />)
-    const selector = await screen.findByRole('group', { name: 'aus.pedir_por' })
+    // 01-12-2026: con la máquina cargada (suite entera en paralelo) el primer render con los
+    // tipos asíncronos pasaba de 1 s (espera por defecto de findBy) y fallaba; solo, 2,4 s el fichero.
+    const selector = await screen.findByRole('group', { name: 'aus.pedir_por' }, { timeout: 5000 })
     expect(selector.textContent).toContain('aus.modo_dias')
     expect(selector.textContent).toContain('aus.modo_horas')
     // En días no se pide franja.

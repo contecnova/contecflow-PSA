@@ -455,6 +455,8 @@ def test_EL_HALLAZGO_xxe_ni_dtd_se_guardan_ni_se_ejecutan(client, pm_token, db, 
 def test_otra_empresa_no_ve_ni_gobierna_la_instancia(client, pm_token, db):
     pid = _proceso(client, pm_token, LINEAL)
     inst = _arrancar(client, pm_token, pid).json()["data"]
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-ajena")  # claves ajenas activas (cierre 01-12-2026): la empresa debe existir
     fila = db.query(BPMNInstance).filter(BPMNInstance.id == inst["id"]).one()
     fila.organization_id = "org-ajena"
     db.commit()

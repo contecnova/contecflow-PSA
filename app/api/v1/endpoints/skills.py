@@ -17,7 +17,7 @@ router = APIRouter()
 
 # 01-12-2026 (cierre del 12d): eran dos diccionarios en castellano fijo; el rótulo sale del catálogo
 # (`etiqueta.habilidad_*`) en el idioma de la petición al leerlo.
-from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos  # noqa: E402
 
 LEVEL_LABELS = Rotulos("etiqueta.habilidad_nivel", ("basic", "intermediate", "advanced", "expert"))
 CAT_LABELS = Rotulos("etiqueta.habilidad_categoria",
@@ -209,11 +209,10 @@ def get_skill_history(
     cu: User = Depends(get_current_user),
 ):
     # Migracion 256: el historial de niveles vive en la auditoria comun encadenada (misma forma).
-    from app.models.resources import Skill
     from app.services import historiales as H
     from app.services.textos_guardados import pintar
     entries = skill_service.get_skill_history(db, user_id, skill_id)
-    competencias = {s.id: s for s in db.query(Skill).filter(Skill.id.in_(list({e.skill_id for e in entries}) or [""]))}
+    competencias = skill_service.competencias_por_id(db, (e.skill_id for e in entries))
     personas = H.usuarios(db, (e.recorded_by for e in entries))
     sistema = H.nombre_de_sistema()
     items = [

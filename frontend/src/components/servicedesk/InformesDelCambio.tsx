@@ -260,8 +260,8 @@ export function InformeMatrizDeRiesgo({ datos }: { datos: FilaDeMatriz[] }) {
       <div className="sdp-grafico" role="img" aria-label={t('sd_informes.matriz_grafico')}>
         <ResponsiveContainer width="100%" height={Math.max(120, grafico.length * 28 + 30)}>
           <BarChart data={grafico} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
-            <XAxis type="number" tick={{ fill: tokens.text3, fontSize: 11 }} />
-            <YAxis type="category" dataKey="nombre" width={130} tick={{ fill: tokens.text2, fontSize: 11 }} />
+            <XAxis type="number" tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
+            <YAxis type="category" dataKey="nombre" width={130} tick={{ fill: tokens.text2, fontSize: 'var(--text-xs)' }} />
             <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} />
             <Bar dataKey="puntuacion" name={t('sd_informes.col_puntuacion')} radius={[0, 4, 4, 0]}>
               {grafico.map((g, i) => <Cell key={i} fill={colorDeNivelResuelto(g.nivel, tokens)} />)}
@@ -547,8 +547,8 @@ export function InformeSimulacion({ datos }: { datos: Simulacion }) {
         <Subtitulo>{t('sd_informes.componentes')}</Subtitulo>
         <ResponsiveContainer width="100%" height={COMPONENTES.length * 36 + 40}>
           <BarChart data={grafico} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
-            <XAxis type="number" allowDecimals={false} tick={{ fill: tokens.text3, fontSize: 11 }} />
-            <YAxis type="category" dataKey="nombre" width={150} tick={{ fill: tokens.text2, fontSize: 11 }} />
+            <XAxis type="number" allowDecimals={false} tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
+            <YAxis type="category" dataKey="nombre" width={150} tick={{ fill: tokens.text2, fontSize: 'var(--text-xs)' }} />
             <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} />
             <Legend wrapperStyle={LEYENDA_XS} />
             <Bar dataKey="original" name={t('sd_informes.original')} fill={tokens.text3} radius={[0, 4, 4, 0]} />

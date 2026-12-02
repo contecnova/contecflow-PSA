@@ -146,6 +146,24 @@ def _test_slack(cfg: dict, db: Session) -> dict:
         return _err(exc, "Slack")
 
 
+def _test_teams_webhook(cfg: dict, db: Session) -> dict:
+    """Webhook de Teams de las notificaciones por canal (proveedor `microsoft`, 01-12-2026).
+
+    No se publica nada: un webhook de Teams (o de un flujo de Power Automate) que recibe un
+    cuerpo cualquiera puede pintarlo en el canal. Se comprueba que la dirección es HTTPS y que
+    su host es público (la misma validación que el envío real); `verificado: "configuracion"`."""
+    from app.core.outbound_url import validate_outbound_url
+    webhook = cfg.get("teams_webhook")
+    if not webhook:
+        return {"ok": False, "detail": texto("int.prueba.slack_sin_url"), "verificado": "nada"}
+    try:
+        validate_outbound_url(webhook, field="teams_webhook", require_https=True)
+    except Exception as exc:
+        logger.warning("_test_teams_webhook: dirección no válida", exc_info=True)
+        return {**_err(exc, "Teams"), "verificado": "nada"}
+    return {"ok": True, "detail": texto("int.prueba.teams_formato_ok"), "verificado": "configuracion"}
+
+
 def _test_twilio(cfg: dict, db: Session) -> dict:
     sid, token = cfg.get("account_sid"), cfg.get("auth_token")
     if not (sid and token):
@@ -376,6 +394,7 @@ _PROBES: dict[str, Callable[[dict, Session], dict]] = {
     "smtp":                 _test_smtp,
     "aws_s3":               _test_aws_s3,
     "ms_graph":             _test_ms_graph,
+    "microsoft":            _test_teams_webhook,   # 01-12-2026: webhook de Teams por canal
     "slack":                _test_slack,
     "twilio":               _test_twilio,
     "stripe":               _test_stripe,

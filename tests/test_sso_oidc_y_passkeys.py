@@ -125,6 +125,8 @@ def test_EL_HALLAZGO_un_id_token_de_otro_emisor_no_entra(client, admin_token, id
 
 
 def test_EL_HALLAZGO_un_correo_de_otra_organizacion_no_entra(client, admin_token, idp, db):
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-otra")
     db.add(User(id="ajeno", username="ajeno", email="ajeno@empresa.com", full_name="A", role="employee",
                 status="active", is_active=True, organization_id="org-otra", hashed_password="x"))
     db.commit()

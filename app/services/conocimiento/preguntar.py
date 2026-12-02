@@ -172,6 +172,7 @@ def _redactada(db, user, texto: str) -> str:
         from app.services.ai_provider_service.gobernanza import redactar_contexto
         return redactar_contexto(db, texto, user, ajustes.MODULO_IA) or texto
     except Exception:  # noqa: BLE001  sin motor de gobernanza se guarda tal cual (igual que call_ai)
+        logger.debug("_redactada: excepcion ignorada", exc_info=True)
         return texto
 
 

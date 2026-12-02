@@ -50,8 +50,18 @@ def test_el_telefono_es_opcional(db):
 
 # ── 2. La importación de imputaciones desde CSV ──────────────────────────────
 
+def _proyecto_px(db):
+    """Claves ajenas activas (cierre 01-12-2026): el proyecto de la imputación existe."""
+    from app.models.project import Project, ProjectStatus, ProjectType
+    if db.get(Project, "p-x") is None:
+        db.add(Project(id="p-x", code="P-X", name="P", status=ProjectStatus.active,
+                       project_type=ProjectType.consulting, organization_id="1"))
+        db.flush()
+
+
 def test_una_imputacion_guarda_su_tipo_de_trabajo(db):
     """`work_type` existe: la importación CSV fallaba fila por fila sin ella."""
+    _proyecto_px(db)
     i = Imputation(user_id="dev-test-id", project_id="p-x",
                    date=date.today(), hours=8.0, work_type="development")
     db.add(i)
@@ -68,6 +78,7 @@ def test_sin_tipo_de_trabajo_la_fila_se_queda_sin_el(db):
     desarrollo, es una imputación sin tipo. Escribir el respaldo en la fila
     convierte un dato ausente en un dato afirmado, y eso no se puede deshacer.
     """
+    _proyecto_px(db)
     i = Imputation(user_id="dev-test-id", project_id="p-x",
                    date=date.today(), hours=4.0)
     db.add(i)

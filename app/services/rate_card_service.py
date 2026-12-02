@@ -182,6 +182,17 @@ def add_override(db: Session, table_id: str, payload_dict: dict, org_id, is_supe
     get_rate_table_or_404(db, table_id, org_id, is_superadmin)
     if not payload_dict.get("client_id") and not payload_dict.get("project_id"):
         raise error(400, "indica_cliente_o_proyecto", detail="Debe especificar client_id o project_id")
+    # 01-12-2026: el cliente y el proyecto tienen que existir y ser de la misma empresa que la tabla.
+    # Antes se guardaba cualquier id: con las claves ajenas activas era un 500, y sin ellas una
+    # excepción de tarifa colgada de un cliente o proyecto ajeno.
+    from app.models.clients import Client
+    from app.models.project import Project
+    for campo, modelo, codigo in (("client_id", Client, "cliente_no_encontrado"),
+                                  ("project_id", Project, "proyecto_no_encontrado")):
+        valor = payload_dict.get(campo)
+        if valor and not _org_filter(db.query(modelo.id).filter(modelo.id == valor), modelo, org_id,
+                                     is_superadmin).first():
+            raise error(404, codigo)
     o = RateOverride(id=str(uuid.uuid4()), table_id=table_id, **payload_dict)
     db.add(o)
     db.commit()

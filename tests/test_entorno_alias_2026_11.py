@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
-from app.core.entorno import ENTORNOS_SEGUROS
+from app.core.entornos_admitidos import ENTORNOS_SEGUROS
 
 
 @pytest.mark.parametrize(

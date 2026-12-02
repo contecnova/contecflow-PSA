@@ -176,6 +176,9 @@ class TestEnforceABACHelper:
             organization_id="00000000-0000-0000-0000-000000000001",
             hashed_password="x",
         )
+        # 01-12-2026: claves ajenas encendidas en las pruebas (conftest): la empresa existe.
+        from tests.conftest import organizaciones
+        organizaciones(db, su.organization_id)
         db.add(su)
         db.commit()
 

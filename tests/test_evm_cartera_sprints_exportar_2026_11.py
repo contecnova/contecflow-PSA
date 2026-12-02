@@ -97,15 +97,20 @@ def test_EL_HALLAZGO_hr_exporta_las_horas_de_todos_y_el_empleado_las_suyas(clien
     rango = {"date_from": str(dia), "date_to": str(dia)}
     todas = _filas(client.get("/api/v1/analytics/exports/imputations-csv", headers=auth(hr_token),
                               params={**rango, "include_costs": True}))
-    assert len(todas) == 3 and "Cost" in todas[0]
+    # Cabeceras en el idioma de quien descarga (barrido de cabeceras tecnicas, 01-12-2026).
+    from app.services.textos_de_salida import texto
+    coste = texto("export.col.coste")
+    assert len(todas) == 3 and coste in todas[0]
     propias = _filas(client.get("/api/v1/analytics/exports/imputations-csv", headers=auth(dev_token),
                                 params={**rango, "include_costs": True}))
-    assert len(propias) == 2 and "Cost" not in propias[0]
+    assert len(propias) == 2 and coste not in propias[0]
 
 
 def test_EL_HALLAZGO_los_importes_de_proyectos_son_de_admin(client, pm_token, admin_token, db):
     _proyecto(client, admin_token, "EXP2", budget_amount=1234)
     pm = _filas(client.get("/api/v1/analytics/exports/projects-csv", headers=auth(pm_token), params={"include_costs": True}))
-    assert "Budget" not in pm[0]
+    from app.services.textos_de_salida import texto
+    presupuesto = texto("export.col.presupuesto")  # cabecera en el idioma de quien descarga
+    assert presupuesto not in pm[0]
     admin = _filas(client.get("/api/v1/analytics/exports/projects-csv", headers=auth(admin_token), params={"include_costs": True}))
-    assert "Budget" in admin[0]
+    assert presupuesto in admin[0]

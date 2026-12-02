@@ -49,7 +49,9 @@ def test_EL_HALLAZGO_cada_funcion_usa_su_proveedor_y_modelo(client, admin_token,
 
 
 def test_la_ruta_no_acepta_un_proveedor_de_otra_empresa(client, admin_token, db):
-    otro = AIProvider(name="Ajeno", provider="openai", organization_id="org-otra", status="active", is_active=True)
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-otra")
+    otro =AIProvider(name="Ajeno", provider="openai", organization_id="org-otra", status="active", is_active=True)
     db.add(otro)
     db.commit()
     r = client.put("/api/v1/ai-providers/routing", headers=auth(admin_token),

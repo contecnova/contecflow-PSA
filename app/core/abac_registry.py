@@ -161,7 +161,9 @@ ABAC_COVERED_PREFIXES: dict[str, tuple[str, str]] = {
     "/api/v1/analytics":             ("analytics",        "read"),
     "/api/v1/dashboard":             ("dashboard",        "read"),
     "/api/v1/dashboard-widgets":     ("dashboard",        "read"),
-    "/api/v1/reports":               ("report",           "read"),
+    # 01-12-2026: `/reports/*` se retiró (cierre de F5 del motor analítico); el generador único de
+    # informes, las métricas y el SQL validado cuelgan de `/analitica` y heredan su resource_type.
+    "/api/v1/analitica":             ("report",           "read"),
     "/api/v1/fts":                   ("search",           "read"),
     "/api/v1/global-search":         ("search",           "read"),
     "/api/v1/semantic":              ("search",           "read"),
@@ -256,11 +258,19 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # 16-11-2026: periodo libre de informes. Solo devuelve los límites de periodo
     # de la empresa de quien pregunta (get_current_user); no hay recurso de negocio.
     "/api/v1/periodo":         "límites de configuración del periodo de informes de la propia empresa; sin recurso de negocio",
+    # 30-11-2026 (docs/seguridad/multitenant.md §5.1): empresa elegida de la sesión del superadmin.
+    "/api/v1/plataforma":      "solo superadmin (require_superadmin), que ABAC no evalúa; rutas de la plataforma, "
+                               "sin recurso de empresa; cada elección queda auditada con motivo",
 
     # Principal distinto: el portal de cliente autentica ClientUser, no User, y ABAC
     # se evalúa sobre atributos de User. Su aislamiento es por cliente/proyecto.
     "/api/v1/portal":          "principal ClientUser, no User",
     "/api/v1/portal-ai":       "principal ClientUser, no User",
+    # 24-11-2026 (migración 214): grabación con consentimiento de las llamadas del portal. Prefijo
+    # mixto: `/portal/*` lo usa el cliente (principal ClientUser) y el resto el operador con
+    # capacidades clientes.llamar / clientes.gestionar; el servicio acota a la llamada y su empresa.
+    "/api/v1/portal-call-recording": "mixto: cliente del portal (principal ClientUser) y operador con capacidades "
+                                     "clientes.llamar/gestionar; acotado a la llamada y su empresa",
 
     # Colaboración: la membresía por canal/conversación ya es la fuente de verdad.
     # enforce_abac() además hace early-return para resource_type 'collaboration_*'.

@@ -556,6 +556,7 @@ def periodo(idioma: str, *, consulta: Optional[dict] = None, sql: Optional[str] 
             inicio = fecha_del_limite(tiempo["start"], "inicio")[:10] if tiempo.get("start") else None
             fin = fecha_del_limite(tiempo["end"], "fin")[:10] if tiempo.get("end") else None
         except Exception:  # noqa: BLE001
+            logger.warning("periodo: excepcion ignorada", exc_info=True)
             inicio = fin = None
     elif sql:
         fechas = sorted(set(_FECHA_SQL.findall(sql)))

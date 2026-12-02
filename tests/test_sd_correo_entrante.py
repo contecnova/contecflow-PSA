@@ -153,7 +153,9 @@ def test_el_webhook_identifica_la_organizacion_por_la_direccion(db, monkeypatch)
     from app.models.service_desk import Ticket
     from app.models.settings import AppSetting
     from app.services.service_desk.inbound_email_service import process_inbound_email
+    from tests.conftest import organizaciones
 
+    organizaciones(db, "org-b")
     db.add(AppSetting(key="SD_INBOUND_ADDRESS", value="soporte@cliente-b.com", organization_id="org-b"))
     db.commit()
     monkeypatch.setattr(settings, "INBOUND_EMAIL_SECRET", "s")

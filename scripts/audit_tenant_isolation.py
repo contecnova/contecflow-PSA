@@ -3,6 +3,19 @@
 
 Flags candidate lines where a query is created without obvious scoping helpers.
 This is conservative and intended as a review aid, not a strict proof.
+
+Linea base (`scripts/tenant_audit_baseline.txt`, 01-12-2026): una linea por hallazgo revisado,
+`ruta:sentencia`, opcionalmente seguida de `  ## motivo`. Las lineas que empiezan por `#` son
+comentarios. `--strict` falla si aparece un hallazgo que no esta en la linea base.
+
+Regenerar: `python scripts/audit_tenant_isolation.py --write-baseline [--motivo "texto"]`. Conserva
+los comentarios de cabecera y el motivo de las entradas que siguen; las nuevas reciben `--motivo`
+(o ninguno) y las que ya no aparecen se quitan. ANTES de regenerar hay que revisar los hallazgos
+nuevos (`--strict` los lista con `+`): una fuga real entre empresas se arregla en el codigo (filtro
+explicito por empresa); solo lo justificado entra, con su motivo. En tiempo de ejecucion cada
+consulta pasa ademas por el filtro de empresa de la sesion (`app/db/session.py`, `do_orm_execute`)
+y por RLS en PostgreSQL: lo que de verdad hay que mirar son las consultas dentro de un contexto sin
+filtro (`sin_filtro_de_tenant`, `contexto_de_sistema`, `declarar_sistema`).
 """
 
 from __future__ import annotations
@@ -10,6 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 import argparse
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ROOT / "app" / "services"
@@ -80,6 +94,25 @@ def _normalize_identifier(rel: Path, src: str) -> str:
     return f"{rel.as_posix()}:{normalized_src}"
 
 
+def _leer_baseline(ruta: Path) -> tuple[list[str], dict[str, str]]:
+    """(comentarios de cabecera, {hallazgo: motivo}) de la linea base."""
+    cabecera: list[str] = []
+    motivos: dict[str, str] = {}
+    if not ruta.exists():
+        return cabecera, motivos
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        s = linea.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            if not motivos:
+                cabecera.append(s)
+            continue
+        ident, _, motivo = s.partition("  ## ")
+        motivos[ident.strip()] = motivo.strip()
+    return cabecera, motivos
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Static tenant isolation audit")
     parser.add_argument(
@@ -97,7 +130,16 @@ def main() -> int:
         action="store_true",
         help="Write current findings into baseline file and exit 0.",
     )
+    parser.add_argument(
+        "--motivo",
+        default="",
+        help="Con --write-baseline: motivo que se anota en las entradas nuevas.",
+    )
     args = parser.parse_args()
+    try:  # las sentencias llevan caracteres fuera de cp1252 (consola de Windows)
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
     total_queries = 0
     flagged: list[tuple[Path, int, str]] = []
@@ -118,7 +160,13 @@ def main() -> int:
     if args.write_baseline:
         baseline_path = Path(args.baseline)
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
-        baseline_path.write_text("\n".join(sorted(identifiers)) + "\n", encoding="utf-8")
+        cabecera, motivos = _leer_baseline(baseline_path)
+        filas = []
+        for ident in sorted(set(identifiers)):
+            motivo = motivos.get(ident, args.motivo.strip())
+            filas.append(f"{ident}  ## {motivo}" if motivo else ident)
+        # newline="\n": en Windows `write_text` escribia CRLF y el fichero del repositorio va en LF.
+        baseline_path.write_text("\n".join(cabecera + filas) + "\n", encoding="utf-8", newline="\n")
         print(f"[tenant-audit] baseline written: {baseline_path}")
         print(f"[tenant-audit] baseline entries: {len(identifiers)}")
         return 0
@@ -133,11 +181,7 @@ def main() -> int:
     if flagged:
         if args.strict:
             baseline_path = Path(args.baseline)
-            baseline_entries: set[str] = set()
-            if baseline_path.exists():
-                baseline_entries = {
-                    line.strip() for line in baseline_path.read_text(encoding="utf-8").splitlines() if line.strip()
-                }
+            baseline_entries = set(_leer_baseline(baseline_path)[1])
             new_entries = sorted(set(identifiers) - baseline_entries)
             print(f"[tenant-audit] baseline entries: {len(baseline_entries)}")
             print(f"[tenant-audit] new entries: {len(new_entries)}")

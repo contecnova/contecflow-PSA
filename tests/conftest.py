@@ -20,7 +20,6 @@ os.environ.setdefault("ENVIRONMENT", "development")
 from sqlalchemy import create_engine
 from sqlalchemy import event as _sa_event
 from sqlalchemy import inspect as _sa_inspect
-from sqlalchemy import text as _sa_text
 from sqlalchemy.orm import sessionmaker
 
 # Variables de entorno necesarias para pydantic-settings en tests.
@@ -98,6 +97,18 @@ engine = create_engine(
     # Para SQLite in-memory: mantener una sola conexión durante todo el test
     poolclass=__import__("sqlalchemy.pool", fromlist=["StaticPool"]).StaticPool,
 )
+
+
+# Cierre 01-12-2026 (3q). Las claves ajenas se encienden AL CONECTAR, igual que
+# `app/db/session.py` en produccion con SQLite. Antes se encendian al final del
+# vaciado, dentro de la transaccion abierta por los DELETE, y SQLite ignora
+# `PRAGMA foreign_keys` dentro de una transaccion: la suite entera corria SIN
+# claves ajenas y no podia ver un borrado huerfano ni una FK mal declarada.
+@_sa_event.listens_for(engine, "connect")
+def _claves_ajenas_al_conectar(dbapi_conn, _registro) -> None:
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.close()
 # ── La semantica de tenant, la misma que en produccion ──────────────────────
 #
 # Auditoria 2026-08. Durante toda la auditoria esta factoria fue un
@@ -185,6 +196,38 @@ def fila_global(sesion):
             sesion.info["organization_id"] = previo
 
 
+def organizaciones(sesion, *ids) -> None:
+    """Da de alta las organizaciones `ids` que aún no existan (sin confirmar).
+
+    Cierre 01-12-2026 (3q): con las claves ajenas encendidas, una fila con
+    `organization_id="org-x"` necesita que la organización exista, igual que en
+    PostgreSQL. Los tests que prueban el aislamiento entre empresas crean aquí
+    las suyas en vez de dejar filas huérfanas.
+    """
+    for oid in ids:
+        if oid is not None and sesion.get(Organization, str(oid)) is None:
+            sesion.add(Organization(id=str(oid), name=f"Org {oid}", slug=f"org-{oid}", is_active=True))
+    sesion.flush()
+
+
+def usuario_de_prueba(sesion, uid: str, org, rol: UserRole = UserRole.employee, **campos) -> User:
+    """El usuario `uid` de la organización `org` (la crea si falta); sin confirmar.
+
+    Mismo motivo que `organizaciones`: un `created_by`/`user_id` que apunta a un
+    usuario inexistente es un dato que PostgreSQL rechaza.
+    """
+    existente = sesion.get(User, uid)
+    if existente is not None:
+        return existente
+    organizaciones(sesion, org)
+    u = User(id=uid, username=uid, email=f"{uid}@example.com", full_name=uid, role=rol,
+             status=UserStatus.active, is_active=True, hashed_password=HASH_DE_PRUEBA,
+             organization_id=None if org is None else str(org), weekly_capacity_hours=40.0, currency="EUR", **campos)
+    sesion.add(u)
+    sesion.flush()
+    return u
+
+
 def override_get_db():
     db = TestSession()
     try:
@@ -250,13 +293,25 @@ def _preparar_base_limpia() -> None:
     if faltan:
         Base.metadata.create_all(bind=engine, tables=faltan, checkfirst=True)
 
-    with engine.begin() as conexion:
-        # Sin esto el borrado tendría que respetar el orden de dependencias
-        # entre 392 tablas; apagarlas un instante es más simple y más rápido.
-        conexion.execute(_sa_text("PRAGMA foreign_keys=OFF"))
+    # Sin apagarlas el borrado tendría que respetar el orden de dependencias
+    # entre 392 tablas (con ciclos); apagarlas un instante es más simple y más
+    # rápido. Pero `PRAGMA foreign_keys` solo surte efecto FUERA de una
+    # transacción: por eso se hace con la conexión del driver, confirmando antes
+    # de apagarlas y después del vaciado, y se comprueba que quedan encendidas.
+    crudo = engine.raw_connection()
+    try:
+        crudo.commit()
+        cur = crudo.cursor()
+        cur.execute("PRAGMA foreign_keys=OFF")
         for tabla in reversed(Base.metadata.sorted_tables):
-            conexion.execute(tabla.delete())
-        conexion.execute(_sa_text("PRAGMA foreign_keys=ON"))
+            cur.execute(f'DELETE FROM "{tabla.name}"')
+        crudo.commit()
+        cur.execute("PRAGMA foreign_keys=ON")
+        encendidas = cur.execute("PRAGMA foreign_keys").fetchone()[0]
+        cur.close()
+    finally:
+        crudo.close()
+    assert encendidas == 1, "las claves ajenas no quedaron encendidas tras el vaciado"
 
 
 # ── Fixtures ───────────────────────────────────────────────────────────────────
@@ -641,7 +696,7 @@ def seed_multitenant(db):
     # Limpiar tablas relevantes
     db.query(Task).delete()
     db.query(Project).delete()
-    db.query(Organization).delete()
+    db.query(Organization).filter(Organization.id.in_([ORG_A_ID, ORG_B_ID])).delete(synchronize_session=False)
     db.query(User).filter(User.id == OUTSIDER_ID).delete()
     db.commit()
 
@@ -649,6 +704,20 @@ def seed_multitenant(db):
     org_b = Organization(id=ORG_B_ID, name="Org B", slug="org-b")
     db.add_all([org_a, org_b])
     db.flush()
+
+    # Cierre 01-12-2026 (3q). Antes se hacía `DELETE FROM organizations` a secas y
+    # todo lo de la organización de test «1» (el subcontratado de prueba, lo que
+    # la sesión sellaba con «1», las sesiones del login...) quedaba huérfano: sin
+    # claves ajenas nadie lo veía. Ahora lo de «1» pasa a ORG_A —la organización
+    # de los usuarios de test— y después se borra «1»: quedan exactamente las dos
+    # organizaciones del escenario, sin filas huérfanas. La sesión del fixture
+    # sella desde aquí con ORG_A (con «1» ya no existiría la organización).
+    for tabla in Base.metadata.sorted_tables:
+        if "organization_id" in tabla.c and tabla.name != "organizations":
+            db.execute(tabla.update().where(tabla.c.organization_id == "1").values(organization_id=ORG_A_ID))
+    db.query(Organization).filter(Organization.id == "1").delete(synchronize_session=False)
+    db.expire_all()
+    db.info["organization_id"] = ORG_A_ID
 
     admin = db.query(User).filter(User.id == "admin-test-id").first()
     pm = db.query(User).filter(User.id == "pm-test-id").first()

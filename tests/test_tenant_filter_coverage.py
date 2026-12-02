@@ -145,7 +145,9 @@ def test_las_exenciones_son_las_esperadas():
     y no colarse en el de un modelo.
     """
     exentos = sorted(t for t, m in MODELOS.items() if _is_tenant_exempt(m))
-    assert exentos == ["organizations"], (
+    # 01-12-2026: `flujos_motor_viejo` (estado de la retirada del motor viejo M4/M5,
+    # dos filas de toda la instalación; motivo en `app/models/bpmn_process.py`).
+    assert exentos == ["flujos_motor_viejo", "organizations"], (
         f"la lista de modelos exentos del aislamiento entre clientes ha cambiado: "
         f"{exentos}. Cada entrada nueva desactiva el filtro para ese modelo."
     )

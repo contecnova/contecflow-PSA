@@ -165,6 +165,9 @@ def test_otra_organizacion_no_arranca_ni_ve_la_instancia(client, pm_token, db):
     pid = _proceso(client, pm_token, APROBACION)
     inst = _arrancar(client, pm_token, pid).json()["data"]
     proc = db.query(BPMNProcess).filter(BPMNProcess.id == pid).one()
+    from tests.conftest import organizaciones
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): las empresas tienen que existir.
+    organizaciones(db, "org-ajena")
     proc.organization_id = "org-ajena"
     db.commit()
     assert _arrancar(client, pm_token, pid).status_code == 404

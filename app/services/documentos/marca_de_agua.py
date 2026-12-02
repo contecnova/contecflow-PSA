@@ -47,6 +47,7 @@ def umbral(db, org: Optional[str]) -> str:
     try:
         valor = (_ajuste_str(db, "DOCUMENTOS_MARCA_DESDE", org) or POR_DEFECTO).strip()
     except Exception:  # noqa: BLE001
+        logger.debug("umbral: excepcion ignorada", exc_info=True)
         valor = POR_DEFECTO
     return valor if valor in CLASIFICACIONES else POR_DEFECTO
 
@@ -108,6 +109,7 @@ def marcar_imagen(raw: bytes, marca: str, formato: str) -> bytes:
     try:
         fuente = ImageFont.truetype("DejaVuSans-Bold.ttf", tam)
     except Exception:  # noqa: BLE001  sin la fuente del sistema: la de Pillow
+        logger.debug("marcar_imagen: excepcion ignorada", exc_info=True)
         fuente = ImageFont.load_default()
     for i in (-1, 0, 1):
         dibujo.text((ancho / 2, alto / 2 + i * alto / 4), marca, fill=(150, 25, 25, 70), font=fuente, anchor="mm")
@@ -165,6 +167,7 @@ def url_de_descarga(db, doc, file_key: Optional[str]) -> Optional[str]:
         if doc is not None and necesita(db, doc):
             return None
     except Exception:  # noqa: BLE001  ante la duda, sin enlace directo
+        logger.debug("url_de_descarga: excepcion ignorada", exc_info=True)
         return None
     from app.services.s3_service import file_storage
     return file_storage.generate_presigned_url(file_key)

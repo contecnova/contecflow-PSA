@@ -1,6 +1,8 @@
 # Duplicados en toda la herramienta: inventario medido
 
-**Fecha:** 30-11-2026. **D-01 y D-18 hechos el 30-11-2026** (paso 2 de FLUJOS_EN_BPM.md; migración `238_flujos_motor_comun`; sin probar todavía).
+**Fecha:** 30-11-2026. **D-01 y D-18 hechos el 30-11-2026** (paso 2 de FLUJOS_EN_BPM.md; migración `238_flujos_motor_comun`).
+
+**Estado de las pruebas (01-12-2026):** las fichas de abajo dicen «sin probar» con la fecha en que se escribieron. Todo lo hecho hasta el 01-12-2026 entró en la prueba general de ese día (commit `c2eebd3f`, tests de lo tocado en verde; ver `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8, 3s). Lo pendiente de cada ficha sigue siendo pendiente.
 
 **Encargo del usuario:** «mira por toda absolutamente toda la herramienta sin adivinar, midiendo, y encuentra todo lo
 que esté duplicado … primero dame el listado de cosas y luego vemos si hay que hacerlo o no uno a uno».
@@ -763,8 +765,9 @@ doble antes de unificar, quedan las dos en la cadena (la importada lleva la marc
 Retención: `audit_logs` es evidencia (RGPD art. 17.3.b/e); dejan de ser tipos de retención `document_access_logs`,
 `collaboration_audit_events`, `auditoria_accesos_registro` y `cert_accesos_registro` (las políticas y bloqueos ya
 guardados con esas claves quedan inertes; las etiquetas `retencion_tipo_*` se conservan para nombrarlos). **Cambio de
-RGPD a conocer:** la supresión de un auditor externo ya no vacía la IP de cada consulta (no se puede tocar la cadena;
-esa misma IP ya estaba en `audit_logs` desde antes) y las vistas de documentos de una persona borrada ya no se borran
+RGPD a conocer:** la supresión de un auditor externo ya no vaciaba la IP de cada consulta (no se puede tocar la cadena;
+esa misma IP ya estaba en `audit_logs` desde antes). **Resuelto el 01-12-2026 (migración 260):** la IP vive en
+`ip_de_accesos_externos` (plazo, supresión y bloqueo legal) y la cadena guarda referencia y huella (docs/seguridad/ip_de_accesos_externos.md) y las vistas de documentos de una persona borrada ya no se borran
 en cascada (queda el id anulado). Cerrojos: el de la cadena común (por empresa y transacción). **Cambios visibles:**
 ninguno en las pantallas (mismas respuestas); las solicitudes financieras conservan su línea de tiempo aunque se
 borren. Tests: `tests/test_duplicados_d15_resto.py` y adaptados los de ABAC, IA, aprobaciones, ausencias,

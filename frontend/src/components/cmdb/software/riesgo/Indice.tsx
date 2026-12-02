@@ -104,11 +104,11 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={puntos} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
                 <CartesianGrid stroke={tokens.surface3} strokeDasharray="3 3" />
-                <XAxis dataKey="dia" tick={{ fill: tokens.text3, fontSize: 11 }} minTickGap={24} />
-                <YAxis domain={[0, 100]} width={36} tick={{ fill: tokens.text3, fontSize: 11 }} />
+                <XAxis dataKey="dia" tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} minTickGap={24} />
+                <YAxis domain={[0, 100]} width={36} tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
                 <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} />
                 <Legend wrapperStyle={LEYENDA_XS} />
-                {x && <ReferenceLine y={x.target} stroke={tokens.success} strokeDasharray="6 4" label={{ value: t('swr.objetivo'), fill: tokens.text3, fontSize: 11, position: 'insideTopRight' }} />}
+                {x && <ReferenceLine y={x.target} stroke={tokens.success} strokeDasharray="6 4" label={{ value: t('swr.objetivo'), fill: tokens.text3, fontSize: 'var(--text-xs)', position: 'insideTopRight' }} />}
                 <Line type="monotone" dataKey="indice" name={t('swr.indice')} stroke={tokens.danger} strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="aceptado" name={t('swr.aceptado')} stroke={tokens.accent} strokeWidth={1.5} strokeDasharray="4 3" dot={false} />
               </LineChart>

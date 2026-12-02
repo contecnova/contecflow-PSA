@@ -88,6 +88,11 @@ def test_delete_rate_card_entry_soft_and_hidden(client, admin_token, db):
 
 
 def test_delete_rate_card_override_soft_and_hidden(client, admin_token, db):
+    # El cliente de la excepcion tiene que existir en la empresa (claves ajenas activas y
+    # validacion del alta, 01-12-2026).
+    from app.models.clients import Client
+    db.add(Client(id="client-soft-delete", name="Cliente tarifas", organization_id="1"))
+    db.commit()
     rc = client.post(
         "/api/v1/rate-cards",
         json={"name": "RC overrides", "applies_to": "role", "is_default": False},

@@ -93,11 +93,24 @@ def borrar_informe(informe_id: str, db: Session = Depends(get_db),
     return APIResponse.ok(data={"ok": True, "id": informe_id})
 
 
+def _registrar_acceso(db: Session, request: Request, usuario: User, ficha: dict, accion: str) -> None:
+    """Ver y exportar un informe queda en el registro de accesos de Gobierno del dato.
+
+    01-12-2026: al retirar `/reports/*` nadie llamaba ya a `registrar_acceso`, y la pantalla de
+    accesos BI (`/bi/governance/audit/access`) se quedó vacía. Con el nombre legible, nunca el id.
+    """
+    from app.services.bi_governance_service import registrar_acceso
+    registrar_acceso(db, request, usuario, "report", str(ficha.get("clave") or ficha.get("id") or ""), accion,
+                     etiqueta=ficha.get("nombre") or None)
+
+
 @router.post("/informes/{clave}/ejecutar", summary="Ejecutar un informe (cada bloque auditado y con recibo)")
 def ejecutar_informe(clave: str, request: Request, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("analitica.metricas")),
                      _uso: User = Depends(requiere_capacidad("informes.usar"))):
-    return APIResponse.ok(data=informes.ejecutar(db, current_user, clave, idioma=_idioma(request)))
+    resultado = informes.ejecutar(db, current_user, clave, idioma=_idioma(request))
+    _registrar_acceso(db, request, current_user, resultado["informe"], "view")
+    return APIResponse.ok(data=resultado)
 
 
 @router.post("/informes/{clave}/exportar", summary="Exportar un informe (CSV, XLSX o PDF; auditado)")
@@ -107,5 +120,7 @@ def exportar_informe(clave: str, request: Request, formato: Literal["csv", "xlsx
                      _uso: User = Depends(requiere_capacidad("informes.usar")),
                      _exportar: User = Depends(requiere_capacidad("exportar.usar"))):
     from app.api.descargas import respuesta_de_descarga
-    return respuesta_de_descarga(informes.exportar_informe(db, current_user, clave, formato,
-                                                           idioma=_idioma(request)))
+    idioma = _idioma(request)
+    descarga = informes.exportar_informe(db, current_user, clave, formato, idioma=idioma)
+    _registrar_acceso(db, request, current_user, informes.obtener(db, current_user, clave, idioma=idioma), "export")
+    return respuesta_de_descarga(descarga)

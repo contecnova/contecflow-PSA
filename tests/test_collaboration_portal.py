@@ -40,6 +40,14 @@ from app.core.errores import ErrorDeDominio
 ORG = "org-portal-colab"
 
 
+@pytest.fixture(autouse=True)
+def _empresa(db):
+    """Claves ajenas activas (cierre 01-12-2026): la empresa del portal existe."""
+    from tests.conftest import organizaciones
+    organizaciones(db, ORG)
+    db.commit()
+
+
 @pytest.fixture()
 def escenario(db):
     """Un cliente de portal en una conversación directa con dos internos."""

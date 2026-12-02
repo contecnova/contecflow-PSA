@@ -91,3 +91,9 @@ def get_or_create_conversation(db: Session, conversation_id, user_id: str, conte
         )
         db.add(conv); db.flush()
     return conv
+
+
+def anotar_mensaje_de_usuario(db: Session, conv_id: str, contenido: str) -> None:
+    """El turno de la persona en la conversación (sin confirmar). 02-12-2026: antes en la capa API."""
+    from app.models.ai_chat import AIMessage
+    db.add(AIMessage(conversation_id=conv_id, role="user", content=contenido, tokens_used=0))

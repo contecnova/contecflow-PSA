@@ -194,9 +194,8 @@ def transformar_texto(
 
 def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, mensaje: str, t0: float):
     """Turno de NexusAssist respondido por el motor analítico (docs/MOTOR_ANALITICO.md §13)."""
-    from app.services.ai_chat.conversation_service import get_or_create_conversation
+    from app.services.ai_chat.conversation_service import anotar_mensaje_de_usuario, get_or_create_conversation
     from app.services.ai_chat.tool_execution.analitica import respuesta_para_el_chat
-    from app.models.ai_chat import AIMessage
     texto, datos = respuesta_para_el_chat(db, current_user, mensaje, conversacion_id=payload.context_id)
     latency = int((time.time() - t0) * 1000)
     conv_id, message_id = None, None
@@ -206,7 +205,7 @@ def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, me
         conv.context_id = datos.get("conversacion_id") or conv.context_id   # la del motor, para seguir
         if not conv.title:
             conv.title = mensaje[:60] + ("..." if len(mensaje) > 60 else "")
-        db.add(AIMessage(conversation_id=conv.id, role="user", content=mensaje, tokens_used=0))
+        anotar_mensaje_de_usuario(db, conv.id, mensaje)
         message_id = core_service.persist_chat_response(db, conv.id, current_user.id, payload.message, texto, latency)
         conv_id = conv.id
     except Exception as e:  # noqa: BLE001  la respuesta del motor ya está auditada en su tabla

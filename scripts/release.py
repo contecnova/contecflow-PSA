@@ -26,7 +26,7 @@ Nada de esto corre solo: ni hooks ni CI. Lo lanza una persona:
 3. `verificar` comprueba la firma de la etiqueta y los SHA-256 de los artefactos.
 
 **Firmas (decisión 30-11-2026):** obligatorias en producción, opcionales en desarrollo. «Producción» es
-todo `ENVIRONMENT` que no esté en `app.core.entorno.ENTORNOS_SEGUROS` (se lee del entorno o de `.env`; sin valor,
+todo `ENVIRONMENT` que no esté en `app.core.entornos_admitidos.ENTORNOS_SEGUROS` (se lee del entorno o de `.env`; sin valor,
 producción, como `setup.sh`). En producción `revisar` y `publicar` se niegan si el commit de revisión o la etiqueta
 no quedan firmados por un firmante real de `versiones/firmantes_permitidos` (`git verify-commit` / `git tag -v` con
 `gpg.ssh.allowedSignersFile`); en desarrollo solo avisan.
@@ -152,7 +152,7 @@ def entorno_actual() -> str:
 
 def es_produccion() -> bool:
     """Lo mismo que `exigir_entorno_no_productivo`: lo que no sea desarrollo o pruebas declarado, es producción."""
-    from app.core.entorno import ENTORNOS_SEGUROS
+    from app.core.entornos_admitidos import ENTORNOS_SEGUROS
     return entorno_actual() not in ENTORNOS_SEGUROS
 
 

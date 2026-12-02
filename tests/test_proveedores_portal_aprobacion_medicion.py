@@ -312,6 +312,9 @@ def test_medicion_cmdb_por_propietarios_y_con_software_instalado(client, pm_toke
     from app.services.proveedores.medicion import vista_previa
     _cis(db)
     db.add(SoftwareProduct(id="sw-edr", organization_id=1, name="Agente EDR", match_key="agente-edr"))
+    # Claves ajenas encendidas en la suite (cierre 01-12-2026): el producto se
+    # guarda antes que sus instalaciones (no hay relationship que ordene).
+    db.flush()
     db.add(SoftwareInstance(id="si-1", organization_id=1, product_id="sw-edr", ci_id="ci-1"))
     db.add(SoftwareInstance(id="si-2", organization_id=1, product_id="sw-edr", ci_id="ci-3", status="retired"))
     db.commit()

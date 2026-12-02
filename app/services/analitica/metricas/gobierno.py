@@ -16,6 +16,7 @@ Cada paso confirma (la transacción la decide el servicio) y deja auditoría enc
 `analitica.catalogo.cambiar`).
 """
 from __future__ import annotations
+import logging
 
 import re
 from datetime import datetime, timezone
@@ -82,6 +83,7 @@ def con_etiquetas_de_dimension(db: Session, org: str, idioma: str, metricas: lis
         from app.services.analitica.catalogo.repositorio import esquema_de
         cat = legible.catalogo(db, org, idioma, esquema_de(db, org))
     except Exception:  # noqa: BLE001  sin catálogo: nombres humanizados
+        logging.getLogger(__name__).debug("con_etiquetas_de_dimension: excepcion ignorada", exc_info=True)
         cat = legible.Catalogo(idioma=idioma)
     for m in metricas:
         base = m.get("entidad_base")
@@ -96,6 +98,12 @@ def cargar_metrica(db: Session, org: str, clave: str) -> AnaliticaMetrica:
     if m is None:
         raise _error(404, "analitica_metrica_no_encontrada", clave=clave)
     return m
+
+
+def existe_metrica(db: Session, org: Optional[str], clave: str) -> bool:
+    """¿Tiene la empresa `org` una métrica con esa clave? (sin empresa, no)."""
+    return bool(org) and db.query(AnaliticaMetrica.id).filter(
+        AnaliticaMetrica.organization_id == org, AnaliticaMetrica.clave == clave).first() is not None
 
 
 def _validar_campos(db: Session, org: str, datos: dict, tipo: str) -> dict:

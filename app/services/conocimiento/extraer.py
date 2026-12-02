@@ -117,6 +117,7 @@ def _pdf(raw: bytes, paginas_max: int, ocr_max: int) -> Extraccion:
         try:
             textos.append(pagina.extract_text() or "")
         except Exception:  # noqa: BLE001  una página rota no tumba el resto
+            logger.debug("_pdf: excepcion ignorada", exc_info=True)
             textos.append("")
     sin_texto = [i for i, t in enumerate(textos) if len(_limpio(t)) < _MIN_CARACTERES_PAGINA]
     hechas = 0
@@ -149,6 +150,7 @@ def _pdf_docling(raw: bytes, paginas_max: int) -> Optional[Extraccion]:
         from docling.datamodel.base_models import DocumentStream
         from docling.document_converter import DocumentConverter
     except Exception:  # noqa: BLE001  extra opcional no instalado
+        logger.debug("_pdf_docling: excepcion ignorada", exc_info=True)
         return None
     try:
         resultado = DocumentConverter().convert(DocumentStream(name="documento.pdf", stream=io.BytesIO(raw)))

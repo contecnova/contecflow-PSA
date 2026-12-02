@@ -27,8 +27,8 @@ DIA = date(2026, 10, 7)   # miércoles
 
 
 def _gasto(db, importe, moneda="EUR", categoria=ExpenseCategory.meals, pais="ES", ciudad="Madrid",
-           usuario="dev-test-id", estado=ExpenseStatus.submitted):
-    e = Expense(id=str(uuid.uuid4()), organization_id=ORG, code=f"EXP-{uuid.uuid4().hex[:4]}", user_id=usuario,
+           usuario="dev-test-id", estado=ExpenseStatus.submitted, org=ORG):
+    e = Expense(id=str(uuid.uuid4()), organization_id=org, code=f"EXP-{uuid.uuid4().hex[:4]}", user_id=usuario,
                 category=categoria, description="Comida", amount=importe, currency=moneda, expense_date=DIA,
                 country=pais, city=ciudad, status=estado)
     db.add(e)
@@ -210,9 +210,9 @@ def test_aislamiento_por_empresa(client, admin_token, db, seed_multitenant):
     ajena = _politica(db, [{"resultados": [{"tipo": "block", "mensaje": "no"}]}], org="org-b-test", nombre="Ajena")
     assert all(p["id"] != ajena.id for p in client.get("/api/v1/policies", headers=auth(admin_token)).json()["data"])
     assert client.get(f"/api/v1/policies/{ajena.id}", headers=auth(admin_token)).status_code == 404
-    e = _gasto(db, 10)
-    e.organization_id = "org-a-test"
-    db.commit()
+    # `seed_multitenant` pasa lo de la empresa «1» a «org-a-test» y la borra: con
+    # las claves ajenas encendidas (cierre 01-12-2026) el gasto nace ya en org A.
+    e = _gasto(db, 10, org="org-a-test")
     assert motor.evaluar(db, "gastos", e)["decision"] == "allow"   # la de org B no aplica a org A
 
 

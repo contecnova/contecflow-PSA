@@ -42,7 +42,8 @@ pasos del backend salen de los estados y funciones reales de cada servicio: `ris
 `contract_management`, `budget_management`, `asset_lifecycle`, `tenant_lifecycle`, `user_onboarding`,
 `user_offboarding`, `subcontractor_onboarding`, `subcontractor_invoice`, `sales_process`, `meeting_followup`,
 `security_incident`, `scope_change`, `public_form_intake`, `portfolio_review`. Su diagrama del catálogo del frontend es
-el de siempre (plantilla); el proceso sembrado en el BPM de cada empresa lleva los pasos reales.
+el de siempre (plantilla); el proceso sembrado en el BPM de cada empresa lleva los pasos reales. **01-12-2026 (cierre):** ese diagrama «de siempre» era el que se veía (un proceso sembrado sin editar
+se pinta con el del catálogo): se rehízo desde el código, con estos 16 y 16 más; ver docs/BPM.md §13.
 
 Lineales nuevos (es/en/zh en `textosLineales/`): `access_review_campaign`, `security_change_request`,
 `legal_hold_ediscovery`, `ai_governance`, `ai_assistant_action`, `integration_connection`, `overtime_request`,

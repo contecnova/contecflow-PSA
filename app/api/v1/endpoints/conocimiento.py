@@ -30,9 +30,6 @@ from app.services.conocimiento import preguntar as _preguntar, salud as _salud
 
 router = APIRouter(prefix="/conocimiento", tags=["Documentos (índice y preguntas)"])
 
-VER = "documentos.ver"
-PREGUNTAR = "conocimiento.preguntar"
-ADMINISTRAR = "documentos.administrar"
 
 # El índice se entera de los cambios de documentos (contrato de F1) en el proceso de la API.
 _eventos.registrar()
@@ -50,7 +47,7 @@ def _org(db, user):
 @router.get("/buscar", summary="Buscar en los documentos que puedo leer (híbrida, con cita)")
 def buscar(q: str = Query(..., min_length=1, max_length=1000), limite: int = Query(None, ge=1, le=50),
            carpeta_id: str = Query(None, max_length=36), documento_id: list[str] = Query(None),
-           db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(VER))):
+           db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", action="read")
     return APIResponse.ok(data=_buscar.buscar_auditado(
         db, current_user, q, canal="pantalla", limite=limite, documento_ids=documento_id or None,
@@ -59,7 +56,7 @@ def buscar(q: str = Query(..., min_length=1, max_length=1000), limite: int = Que
 
 @router.post("/preguntar", summary="Preguntar a los documentos: respuesta con cita exacta (o abstención)")
 def preguntar(payload: PreguntaIn, db: Session = Depends(get_db),
-              current_user: User = Depends(requiere_capacidad(PREGUNTAR))):
+              current_user: User = Depends(requiere_capacidad("conocimiento.preguntar"))):
     enforce_abac(db, current_user, "document", action="read")
     return APIResponse.ok(data=_preguntar.preguntar(
         db, current_user, payload.pregunta, canal="pantalla", documento_ids=payload.documento_ids,
@@ -68,13 +65,13 @@ def preguntar(payload: PreguntaIn, db: Session = Depends(get_db),
 
 @router.get("/preguntas", summary="Mis preguntas a los documentos")
 def mis_preguntas(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
-                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(PREGUNTAR))):
+                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("conocimiento.preguntar"))):
     return APIResponse.ok(data=_preguntar.mis_preguntas(db, current_user, pagina=page, tam=page_size))
 
 
 @router.post("/preguntas/{pregunta_id}/valorar", summary="Valorar una respuesta (útil o no, con comentario)")
 def valorar(pregunta_id: str, payload: ValoracionIn, db: Session = Depends(get_db),
-            current_user: User = Depends(requiere_capacidad(PREGUNTAR))):
+            current_user: User = Depends(requiere_capacidad("conocimiento.preguntar"))):
     return APIResponse.ok(data=_preguntar.valorar(db, current_user, pregunta_id, payload.valor, payload.comentario))
 
 
@@ -88,7 +85,7 @@ def _documento_con_nivel(db, user, doc_id: str, nivel: str):
 
 @router.get("/documentos/{doc_id}/estado", summary="Estado del índice de un documento")
 def estado_de_documento(doc_id: str, db: Session = Depends(get_db),
-                        current_user: User = Depends(requiere_capacidad(VER))):
+                        current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", doc_id, action="read")
     doc = _documento_con_nivel(db, current_user, doc_id, "viewer")
     from app.services.conocimiento.fuentes import documento
@@ -98,34 +95,25 @@ def estado_de_documento(doc_id: str, db: Session = Depends(get_db),
 
 @router.post("/documentos/{doc_id}/reindexar", summary="Reindexar un documento (editor)")
 def reindexar_documento(doc_id: str, db: Session = Depends(get_db),
-                        current_user: User = Depends(requiere_capacidad(VER))):
+                        current_user: User = Depends(requiere_capacidad("documentos.ver"))):
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _documento_con_nivel(db, current_user, doc_id, "editor")
-    from app.core.segundo_plano import EN_COLA, encolar
-    from app.services.conocimiento.fuentes import documento
-    from app.services.documentos.comun import auditar
-    _indice.marcar_pendiente(db, doc.organization_id, documento.FUENTE, doc.id)
-    auditar(db, current_user, "CONOCIMIENTO_REINDEXAR", "documents", doc.id, doc.title)
-    db.commit()
-    r = encolar(_indice.indexar_en_fondo, documento.FUENTE, doc.id, forzar=True, _sesion=db)
+    from app.core.segundo_plano import EN_COLA
+    r = _indice.pedir_reindexar_documento(db, current_user, doc)
     return APIResponse.ok(data={"documento_id": doc.id, "estado": "en_cola" if r is EN_COLA else r})
 
 
 @router.get("/estado", summary="Salud del índice de la empresa")
-def estado(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(ADMINISTRAR))):
+def estado(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
     return APIResponse.ok(data=_salud.estado(db, _org(db, current_user)))
 
 
 @router.post("/reindexar", summary="Reindexar toda la empresa (en cola, por lotes)")
 def reindexar(payload: ReindexarIn = None, db: Session = Depends(get_db),
-              current_user: User = Depends(requiere_capacidad(ADMINISTRAR))):
-    from app.core.segundo_plano import EN_COLA, encolar
-    from app.services.documentos.comun import auditar
+              current_user: User = Depends(requiere_capacidad("documentos.administrar"))):
+    from app.core.segundo_plano import EN_COLA
     if payload is not None and payload.documento_id:
         return reindexar_documento(payload.documento_id, db, current_user)
-    org = _org(db, current_user)
-    auditar(db, current_user, "CONOCIMIENTO_REINDEXAR", "conocimiento", org, None,
-            metadatos={"forzar": bool(payload.forzar) if payload is not None else True})
-    db.commit()
-    r = encolar(_indice.reindexar_empresa, forzar=bool(payload.forzar) if payload is not None else True, _sesion=db)
+    r = _indice.pedir_reindexar_empresa(db, current_user, _org(db, current_user),
+                                        forzar=bool(payload.forzar) if payload is not None else True)
     return APIResponse.ok(data={"estado": "en_cola" if r is EN_COLA else r})

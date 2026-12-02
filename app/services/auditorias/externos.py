@@ -49,7 +49,8 @@ from app.services.auditorias.comun import (
     RECURSO, auditar, avisar, denegar_por_sod, nombre_de, org_de, propio, puede,
 )
 from app.services.auditorias.datos import DEFECTOS, config, config_para_guardar
-from app.services.auditorias.ejecucion import PLANIFICACION, TERMINADOS, ahora, iso
+from app.services.auditorias.ejecucion import PLANIFICACION
+from app.services.auditorias.nucleo import TERMINADOS, ahora, hoy, iso, participa, tipo_de
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger("contecflow.auditorias")
@@ -102,15 +103,20 @@ class Actor:
 
 def auditar_externo(db: Session, actor: Actor, accion: str, que: str, id_: Optional[str],
                     nombre: Optional[str] = None, despues: Optional[dict] = None, meta: Optional[dict] = None) -> None:
-    """Toda acción de un externo en la auditoría encadenada (recurso `auditorias`), con quién, el acceso y la IP."""
-    extra = {"externo": actor.clave, "ejecutor_externo": actor.tipo,
-             "acceso_id": actor.acceso.id if actor.acceso is not None else None, **(meta or {})}
+    """Toda acción de un externo en la auditoría encadenada (recurso `auditorias`), con quién y el acceso.
+
+    La IP (01-12-2026, migración 260) va a su tabla (`ip_de_accesos_externos`, con plazo y supresión); la
+    entrada de la cadena solo lleva su referencia y su huella (docs/seguridad/ip_de_accesos_externos.md)."""
+    from app.services.ip_de_accesos_externos import registrar
+    acceso_id = actor.acceso.id if actor.acceso is not None else None
+    extra = {"externo": actor.clave, "ejecutor_externo": actor.tipo, "acceso_id": acceso_id, **(meta or {})}
+    extra.update(registrar(db, org=actor.org, ip=actor.ip, origen=RECURSO, acceso_id=acceso_id, externo=actor.clave))
     if actor.user is not None:
         auditar(db, actor.user, accion, que, id_, nombre, despues=despues, meta=extra)
         return
     from app.services.audit import audit_log
     audit_log(db, None, accion, RECURSO, id_, f"{que}:{nombre or id_ or ''}"[:255], new_values=despues,
-              metadata={"entidad": que, "actor": "externo", **extra}, ip_address=actor.ip,
+              metadata={"entidad": que, "actor": "externo", **extra},
               organization_id=actor.org, user_name=f"externo:{actor.tipo}")
 
 
@@ -252,13 +258,12 @@ def revocar(db: Session, usuario, acceso_id: str) -> dict:
 def registro(db: Session, usuario, acceso_id: str) -> list[dict]:
     x = _acceso_propio(db, usuario, acceso_id)
     from app.services.audit import metadatos, registros_de_acceso
-    salida = []
-    for r in registros_de_acceso(db, resources=(RECURSO,), resource_id=x.id, actions=("EXTERNAL_READ",),
-                                 organization_id=x.organization_id).limit(1000).all():
-        meta = metadatos(r)
-        salida.append({"recurso": meta.get("recurso"), "detalle": meta.get("detalle"),
-                       "ip": r.ip_address or meta.get("ip"), "en": iso(r.created_at)})
-    return salida
+    from app.services.ip_de_accesos_externos import ips_de
+    filas = registros_de_acceso(db, resources=(RECURSO,), resource_id=x.id, actions=("EXTERNAL_READ",),
+                                organization_id=x.organization_id).limit(1000).all()
+    metas = [metadatos(r) for r in filas]
+    return [{"recurso": meta.get("recurso"), "detalle": meta.get("detalle"), "ip": ip, "en": iso(r.created_at)}
+            for r, meta, ip in zip(filas, metas, ips_de(db, filas, metas), strict=True)]
 
 
 # ── El enlace por dentro: token, código, sesión y alcance ────────────────────
@@ -302,8 +307,7 @@ def apuntar(db: Session, actor: Actor, recurso: str, detalle: Optional[str] = No
     x.usos = (x.usos or 0) + 1
     x.ultimo_uso_en = ahora()
     meta = {"recurso": recurso[:60], "detalle": (detalle or "")[:300] or None, "registro_de_acceso": True}
-    if actor.user is not None and actor.ip:
-        meta["ip"] = actor.ip          # por el camino de persona, `auditar` no lleva la IP en su columna
+    # La IP la apunta `auditar_externo` en su tabla (migración 260), por los dos caminos.
     auditar_externo(db, actor, "EXTERNAL_READ", "acceso", x.id, recurso, meta=meta)
 
 
@@ -407,7 +411,7 @@ def auditoria_del_alcance(db: Session, x: AudAcceso, auditoria_id: str) -> AudAu
 # ── Lo que ve el externo (sin nada interno) ──────────────────────────────────
 
 def resumen_externo(db: Session, a: AudAuditoria) -> dict:
-    t = ejecucion.tipo_de(db, a)
+    t = tipo_de(db, a)
     return {"id": a.id, "codigo": a.codigo, "titulo": a.titulo, "tipo_nombres": (t.nombres if t else None) or {},
             "estado": a.estado, "fecha_prevista": iso(a.fecha_prevista), "ventana_hasta": iso(a.ventana_hasta),
             "enviada_en": iso(a.enviada_en), "idioma": a.idioma or IDIOMA_DE_RESPALDO}
@@ -491,7 +495,7 @@ def empezar(db: Session, actor: Actor, a: AudAuditoria, datos: Optional[dict] = 
     a.bloqueada_por_externo = actor.bloqueo
     a.estado = "en_curso"
     a.iniciada_en = ahora()
-    a.fecha_inicio = a.fecha_inicio or ejecucion.hoy()
+    a.fecha_inicio = a.fecha_inicio or hoy()
     a.dispositivo = (dispositivo or "")[:120] or None
     from app.models.formularios import FrmVersion
     idioma = _idioma(datos.get("idioma"))
@@ -647,6 +651,15 @@ def portal_auditoria(db: Session, actor: Actor, auditoria_id: str) -> AudAuditor
     return a
 
 
+def ficha_por_enlace(db: Session, actor: Actor, a: AudAuditoria) -> dict:
+    """Ficha para el auditor externo por enlace: deja apuntada la consulta y la confirma (01-12-2026:
+    la transacción, aquí y no en el endpoint)."""
+    apuntar(db, actor, "auditoria", a.codigo)
+    datos = ficha_externa(db, a, actor)
+    db.commit()
+    return datos
+
+
 def portal_ficha(db: Session, actor: Actor, auditoria_id: str) -> dict:
     a = portal_auditoria(db, actor, auditoria_id)
     auditar_externo(db, actor, "VIEW", "auditoria", a.id, a.codigo)
@@ -793,7 +806,7 @@ def listar_autoevaluaciones(db: Session, usuario, destino: Optional[str] = None)
     gestiona = puede(db, usuario, "auditorias.gestionar")
     return [{**ejecucion.resumen(db, a), "destino": _nombre_del_destino(db, a)}
             for a in q.order_by(AudAuditoria.created_at.desc()).limit(500).all()
-            if gestiona or ejecucion.participa(a, usuario.id)]
+            if gestiona or participa(a, usuario.id)]
 
 
 # ── Configuración de externos (auditorias.administrar) ───────────────────────
@@ -862,6 +875,11 @@ def _claves_de(prefijos: list[str]):
     return lambda col: or_(*[col.like(f"{p}%") for p in prefijos])
 
 
+def copia_de_ips(db: Session, org: str, prefijos: list[str]) -> list[dict]:
+    from app.services.ip_de_accesos_externos import copia
+    return copia(db, org, prefijos)
+
+
 def copia_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
     """Lo que un externo respondió y subió (por su clave: `auditor:<id>`, `cliente:<cliente>:<persona>`…)."""
     from app.models.auditorias import AudRespuesta
@@ -877,7 +895,9 @@ def copia_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
                                         "respondida_en": iso(r.respondida_en)} for r in respuestas],
             "audit_external_evidence": [{"auditoria_id": e.auditoria_id, "tipo": e.tipo,
                                          "document_id": e.document_id, "tomada_en": iso(e.tomada_en)}
-                                        for e in evid]}
+                                        for e in evid],
+            # 01-12-2026 (migración 260): la IP de sus consultas por enlace (auditorías y certificaciones).
+            "audit_external_access_ips": copia_de_ips(db, org, prefijos)}
 
 
 def suprimir_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
@@ -909,6 +929,10 @@ def suprimir_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
             continue
         a.bloqueada_por_externo, a.dispositivo = seudonimo, None
         informe["auditorias"] += 1
+    # 01-12-2026 (migración 260): la IP de sus consultas por enlace se borra (salvo bloqueo legal); la cadena
+    # solo guarda su referencia y su huella (docs/seguridad/ip_de_accesos_externos.md).
+    from app.services.ip_de_accesos_externos import suprimir as suprimir_ips
+    informe["ips_de_consultas"] = suprimir_ips(db, org, prefijos)
     return informe
 
 

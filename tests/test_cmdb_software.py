@@ -20,6 +20,8 @@ import io
 import json
 from datetime import date, timedelta
 
+from app.core import timeutil
+
 import pytest
 
 from app.services.cmdb_software import configuracion as cfg
@@ -306,7 +308,7 @@ def test_de_punta_a_punta(client, db, admin_token, pm_token, ci_web, monkeypatch
     gestion._aplicar_decision(db, ex, True, otro, "ok")
     db.commit()
     assert db.get(VulnerabilityFinding, lodash["id"]).status == "accepted"
-    ex.expires_at = date.today() - timedelta(days=1)
+    ex.expires_at = timeutil.today() - timedelta(days=1)  # el «hoy» de la app (UTC fuera de petición), no el local
     db.commit()
     assert gestion.caducar_excepciones(db, ORG) == 1
     db.commit()

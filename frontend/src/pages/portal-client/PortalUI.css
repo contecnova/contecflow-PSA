@@ -171,7 +171,7 @@
   flex: 1;
   /* Abajo deja sitio a la burbuja flotante del asistente (56 px a 24 px del borde,
      `.portalai-sx1`): antes tapaba los botones del final de la página (24-11-2026). */
-  padding: var(--space-8) var(--space-8) 104px;
+  padding: var(--space-8) var(--space-8) calc(var(--space-12) * 2 + var(--space-2));
   overflow-y: auto;
 }
 /* 24-11-2026 (paso 1): cabecera estándar del portal (PortalPageHeader) con las mismas medidas que

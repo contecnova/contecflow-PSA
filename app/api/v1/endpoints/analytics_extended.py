@@ -552,6 +552,18 @@ def export_projects_csv(
             ]
         filas.append(fila)
 
+    # 01-12-2026: las máscaras RGPD del conjunto `projects` (Gobierno del dato → Máscaras). Las
+    # aplicaba solo el constructor de entidades retirado (`/reports/*`); desde entonces se guardaban
+    # y ninguna exportación las respetaba. Cada columna se nombra con su campo del modelo.
+    from app.services.bi_gdpr_service import aplicar_mascaras
+    campos = ["code", "name", "client_name", "project_type", "status", "start_date", "end_date_planned",
+              "project_manager"]
+    if include_costs:
+        campos += ["budget_amount", "contract_amount", "currency"]
+    con_mascara = aplicar_mascaras(db, getattr(current_user, "organization_id", None), "projects",
+                                   [dict(zip(campos, f)) for f in filas])
+    filas = [[d[c] for c in campos] for d in con_mascara]
+
     return respuesta_de_descarga(respuesta_tabular(
         formato, nombre="projects", cabecera=cabecera, filas=filas))
 

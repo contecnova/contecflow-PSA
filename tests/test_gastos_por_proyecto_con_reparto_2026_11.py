@@ -37,7 +37,8 @@ def _gastos(db):
 def test_EL_HALLAZGO_las_metricas_por_proyecto_cuentan_su_parte(db, proyecto):
     _gastos(db)
     filas, _ = m.metric_expenses_by_category(db, D, H, 10, project_id="p-b2")
-    assert {f["label"]: f["value"] for f in filas} == {"travel": 400.0, "meals": 50.0}
+    # La etiqueta sale en el idioma de quien mira (01-12-2026); la categoria va en `code`.
+    assert {f["code"]: f["value"] for f in filas} == {"travel": 400.0, "meals": 50.0}
     filas, _ = m.metric_expenses_billable_vs_internal(db, D, H, 10, project_ids=["p-b1"])
     assert {f["label"]: f["value"] for f in filas} == {"Facturable": 600.0}
     filas, _ = m.metric_expenses_trend(db, D, H, 10, project_ids=["p-b2"])

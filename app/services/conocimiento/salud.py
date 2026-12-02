@@ -12,6 +12,7 @@ se degrada en silencio.
   anteriores a la migración 228 (`rellenar_idioma`).
 """
 from __future__ import annotations
+import logging
 
 from sqlalchemy import func
 
@@ -49,6 +50,7 @@ def _titulo(db, org: str, fuente: str, fuente_id: str):
         origen = fuentes.de(fuente).cargar(db, org, fuente_id)
         return getattr(origen, "titulo", None) or None
     except Exception:  # noqa: BLE001 - el título nunca rompe el estado
+        logging.getLogger(__name__).debug("_titulo: excepcion ignorada", exc_info=True)
         return None
 
 
@@ -58,6 +60,7 @@ def _transcripciones(db, org: str) -> dict:
         return {e: int(n) for e, n in db.query(T.estado, func.count(T.id)).filter(T.organization_id == org)
                 .group_by(T.estado)}
     except Exception:  # noqa: BLE001  base sin la migración 228
+        logging.getLogger(__name__).warning("_transcripciones: excepcion ignorada", exc_info=True)
         return {}
 
 

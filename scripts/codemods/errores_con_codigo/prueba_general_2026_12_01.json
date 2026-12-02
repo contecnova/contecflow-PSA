@@ -1,0 +1,26 @@
+{
+ "codigos": {
+  "etiqueta_privada_sin_duena": {
+   "es": "Una etiqueta privada necesita su dueña",
+   "en": "A private tag needs its owner",
+   "zh": "私人标签需要指定所有者"
+  },
+  "etiqueta_de_espacio_sin_espacio": {
+   "es": "Una etiqueta de espacio necesita su espacio",
+   "en": "A space tag needs its space",
+   "zh": "空间标签需要指定所属空间"
+  }
+ },
+ "que": {
+  "grabacion": {
+   "es": "Grabación",
+   "en": "Recording",
+   "zh": "录音"
+  },
+  "transcripcion": {
+   "es": "Transcripción",
+   "en": "Transcript",
+   "zh": "转录"
+  }
+ }
+}

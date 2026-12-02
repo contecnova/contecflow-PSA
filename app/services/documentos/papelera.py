@@ -134,6 +134,16 @@ def purgar(db, usuario, docs, *, org) -> dict:
     return {"purgados": borrados, "retenidos_por_bloqueo": retenidos}
 
 
+def vaciar(db, usuario, *, org) -> dict:
+    """Purga toda la papelera visible para la sesión (la empresa la pone su filtro), salvo lo bloqueado.
+
+    02-12-2026: la consulta vivía en el endpoint (capa API sin acceso a base).
+    """
+    from app.models.documents import Document
+    docs = db.query(Document).filter(Document.eliminado_en.isnot(None)).all()
+    return purgar(db, usuario, docs, org=org)
+
+
 def _borrar_ficheros(claves) -> None:
     from app.services.s3_service import file_storage
     for clave in claves:
@@ -286,3 +296,16 @@ def purgar_vencidos(db, org) -> dict:
     db.commit()
     informe["carpetas_purgadas"] = carpetas
     return informe
+
+
+# ── Desde la API (01-12-2026): la transacción la cierra el servicio, no el endpoint ──
+# (`tests/test_sin_commits_en_la_api.py`). Los trabajos por lotes siguen usando `tirar`/`restaurar`.
+
+def tirar_y_confirmar(db, usuario, doc) -> None:
+    tirar(db, usuario, doc)
+    db.commit()
+
+
+def restaurar_y_confirmar(db, usuario, doc, destino=None) -> None:
+    restaurar(db, usuario, doc, destino=destino)
+    db.commit()

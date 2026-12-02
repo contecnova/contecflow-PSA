@@ -191,6 +191,7 @@ def _compila(definicion) -> bool:
                  desde_semilla(semilla("entidades")), solo_validar=True)
         return True
     except Exception:  # noqa: BLE001  si no compila, a borrador como siempre
+        logger.debug("_compila: excepcion ignorada", exc_info=True)
         return False
 
 

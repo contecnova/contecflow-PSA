@@ -429,6 +429,13 @@ def _acceso_de_superadmin():
     return AccesoDeSuperadmin
 
 
+# 01-12-2026 (migración 260, docs/seguridad/ip_de_accesos_externos.md): IP de las consultas de los externos
+# por enlace, fuera de la cadena de auditoría para poder borrarla al vencer su plazo o al suprimir al auditor.
+def _ip_de_acceso_externo():
+    from app.models.ip_de_accesos_externos import IpDeAccesoExterno
+    return IpDeAccesoExterno
+
+
 #: Cada borrado por antigüedad del código (función que purga), con el tipo de `TIPOS` cuyo bloqueo
 #: respeta o, si no guarda nada que deba poder bloquearse, el motivo. El vigilante
 #: `tests/test_vigilantes_grc_bpm_2026_11_30.py` busca en `app/` las funciones que purgan
@@ -443,6 +450,7 @@ RETENCIONES: dict[str, str] = {
     "app/services/documentos/adjuntos.py::purgar_huerfanos": "tipo:*",
     "app/worker.py::documentos_purgar_adjuntos_huerfanos": "tipo:*",
     "app/services/acceso_de_superadmin.py::cerrar_caducados_y_purgar": "tipo:superadmin_accesses",
+    "app/services/ip_de_accesos_externos.py::purgar_vencidas": "tipo:ip_de_accesos_externos",
     "app/services/reuniones/trabajos.py::retencion": "tipo:meetings",
     "app/services/portal_conversation_service/grabacion.py::purgar_caducadas": "tipo:collaboration_recordings",
     "app/services/documentos/papelera.py::purgar": "tipo:documents",
@@ -506,6 +514,9 @@ TIPOS: dict[str, Tipo] = {
                                                   "uploaded_by_user_id": ("col", "created_by")}),
     "superadmin_accesses": Tipo(_acceso_de_superadmin, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                                 ("id", "user_id")),
+    # 01-12-2026 (migración 260): IP de las consultas de los externos por enlace, desde la consulta; se bloquea
+    # por fila, por acceso o por la clave del externo (`auditor:<id>`, `cliente:<cliente>:<persona>`).
+    "ip_de_accesos_externos": Tipo(_ip_de_acceso_externo, lambda M: M.created_at, None, ("id", "acceso_id", "externo")),
     # Sólo tickets cerrados, contando desde el cierre.
     "tickets": Tipo(_ticket, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                     ("id", "client_id", "project_id", "requester_user_id", "created_by_user_id")),

@@ -97,3 +97,31 @@ def test_la_categoria_sembrada_es_la_del_catalogo_del_frontend():
     distintas = {e["key"]: (e["category"], cats.get(e["key"])) for e in PROCESS_CATALOGUE
                  if e["category"] != cats.get(e["key"])}
     assert distintas == {}
+
+
+def _pasos_propios_es() -> dict[str, list[str]]:
+    """Pasos en castellano de cada proceso con diagrama propio (`textos/es.ts`)."""
+    texto = (CATALOGO / "textos" / "es.ts").read_text(encoding="utf8")
+    pasos = {}
+    for m in re.finditer(r"^  (\w+): \{\n.*?^    steps: \[(.*?)\],$", texto, re.M | re.S):
+        pasos[m.group(1)] = [s.replace("\\'", "'") for s in re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(2))]
+    return pasos
+
+
+def test_los_diagramas_propios_sembrados_llevan_los_pasos_de_la_semilla():
+    """01-12-2026 (cierre, ESTADO_Y_COLA §8 punto 12): un proceso sembrado y sin editar se ve con el
+    diagrama del catálogo del frontend (`BPMPage`: «el diagrama traducido del catálogo manda»), así que
+    sus pasos en castellano tienen que ser los de la semilla, que salen del código. Antes 32 procesos
+    con diagrama propio enseñaban una plantilla genérica distinta de lo que hace la herramienta."""
+    propios = _pasos_propios_es()
+    distintos = {e["key"]: (e["steps"], propios.get(e["key"])) for e in PROCESS_CATALOGUE
+                 if e["key"] in propios and propios[e["key"]] != e["steps"]}
+    assert distintos == {}
+    assert sum(1 for e in PROCESS_CATALOGUE if e["key"] in propios) == 33  # 32 alineados el 01-12-2026 + ticket_to_pr
+
+
+def test_ningun_paso_sembrado_ensena_nombres_tecnicos():
+    """Nada de identificadores ante las personas: ni ajustes en mayúsculas ni claves con guion bajo."""
+    malos = {e["key"]: p for e in PROCESS_CATALOGUE for p in e["steps"] + [e["name"]]
+             if re.search(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\b[a-z]+_[a-z_]+\b", p)}
+    assert malos == {}

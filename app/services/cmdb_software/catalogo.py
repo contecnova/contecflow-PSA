@@ -111,9 +111,13 @@ def _ci_opcional(db, org, id_) -> Optional[str]:
     return ci(db, org, id_).id if id_ else None
 
 
-def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, antes, despues, clave: str,
+def _changelog_ci(db, ci_id: Optional[str], usuario, accion: str, campo: str, antes, despues, clave: str, /,
                   **params) -> None:
-    """Una entrada del historial del CI anfitrión (migración 256: en la auditoría común, resumen por clave)."""
+    """Una entrada del historial del CI anfitrión (migración 256: en la auditoría común, resumen por clave).
+
+    02-12-2026: argumentos solo posicionales (`/`): el texto `historial.sw_version` lleva sus propios
+    `antes`/`despues` en `params`, y chocaban con los de la firma (TypeError → 500 al cambiar la versión).
+    """
     if not ci_id:
         return
     from app.services.service_desk.historial_del_ci import anotar

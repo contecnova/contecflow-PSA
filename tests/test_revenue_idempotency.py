@@ -344,7 +344,12 @@ def test_el_reconocimiento_por_hitos_puede_crear_varios_asientos_por_periodo(db)
     from app.models.revenue import EntryType as ET
 
     contrato = _sembrar_contrato_tm(db)
+    # El hito tiene que existir: claves ajenas activas en conftest (cierre 01-12-2026).
+    from app.models.financial import ProjectMilestone
     hito = str(uuid.uuid4())
+    db.add(ProjectMilestone(id=hito, organization_id=contrato.organization_id,
+                            project_id=contrato.project_id, name="Hito de reconocimiento"))
+    db.flush()
     for i in range(2):
         db.add(
             RevenueEntry(

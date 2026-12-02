@@ -49,7 +49,7 @@ def etiqueta_de_categoria(categoria, idioma=None) -> str:
 
 #: Por compatibilidad: se lee como el diccionario de antes, pero cada lectura pinta la categoría en el
 #: idioma de la petición (01-12-2026, cierre del 12d: antes se fijaba en castellano al importar).
-from app.services.textos_de_salida_etiquetas import Rotulos  # noqa: E402
+from app.services.rotulos import Rotulos  # noqa: E402
 
 CATEGORY_LABELS = Rotulos("gasto.categoria", tuple(_CATEGORIAS_DE_SERIE))
 

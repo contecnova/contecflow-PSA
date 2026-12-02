@@ -52,6 +52,8 @@ def _politica(cal_id):
 
 def _festivos_de_ajustes(db):
     from app.models.settings import Holiday
+    from tests.conftest import organizaciones
+    organizaciones(db, "otra-empresa")
     # Lunes 7-12-2026: festivo de toda la empresa. Martes 8: solo de una sede. Miércoles 9: con destino.
     db.add_all([
         Holiday(organization_id=ORG, name="Festivo empresa", date=date(2026, 12, 7)),

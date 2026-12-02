@@ -134,6 +134,10 @@ def test_la_revision_del_hueco_declara_las_19_tablas():
     # Retiradas del dominio por la revision 156 (un solo motor de ingresos); la
     # 089 las omite si ya no son modelo (auditoria 2026-11).
     retiradas = {"revenue_recognition_entries", "revenue_recognition_rules"}
+    # Tablas unificadas en la ronda de 01-12-2026: los votos del CAB pasan al
+    # motor comun de flujos (migracion 238) y los disparadores de webhooks a los
+    # webhooks entrantes comunes (migracion 251).
+    retiradas |= {"cab_votes", "webhook_triggers", "webhook_trigger_logs"}
     huerfanas = [n for n in mod.MISSING_TABLES if n not in modelos and n not in retiradas]
     assert not huerfanas, (
         f"estas tablas de la revisión ya no tienen modelo: {huerfanas}"

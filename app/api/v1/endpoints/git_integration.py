@@ -23,6 +23,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.db.session import sesion_de_sistema
 
 from app.core.deps import get_current_user, get_db, requiere_capacidad
@@ -30,6 +31,7 @@ from app.core.async_db import run_db
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services.git_service import (
+    con_codigo_de_tarea,
     get_pull_request,
     get_task,
     get_task_pr_status,
@@ -90,7 +92,7 @@ async def _github(request: Request, evento: str, firma: str, db: Session, slug: 
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="github", organization_id=org, evento=evento,
             id_externo=request.headers.get("X-GitHub-Delivery"), cuerpo=body, cabeceras=request.headers,
-            ip=request.client.host if request.client else None,
+            ip=ip_del_cliente(request),
             funcion=lambda: process_github_webhook(db, evento, payload, org)))
     except Exception:
         _logger.exception("GitHub webhook processing failed event=%s", evento)
@@ -117,7 +119,7 @@ async def _gitlab(request: Request, token: str, db: Session, slug: Optional[str]
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="gitlab", organization_id=org, evento=payload.get("object_kind", ""),
             id_externo=request.headers.get("X-Gitlab-Event-UUID"), cuerpo=payload, cabeceras=request.headers,
-            ip=request.client.host if request.client else None,
+            ip=ip_del_cliente(request),
             funcion=lambda: process_gitlab_webhook(db, payload.get("object_kind", ""), payload, org)))
     except Exception:
         _logger.exception("GitLab webhook processing failed kind=%s", payload.get("object_kind"))
@@ -199,17 +201,6 @@ class DeployOut(BaseModel):
         from_attributes = True
 
 
-def _con_codigo_de_tarea(db: Session, usuario: User, items: list) -> list:
-    """Sin ids a la vista (30-11-2026): cada fila con el código de su tarea (atributo no mapeado)."""
-    from app.models.task import Task
-    ids = {getattr(i, "task_id", None) for i in items} - {None}
-    codigos = dict(db.query(Task.id, Task.code).filter(
-        Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()) if ids else {}
-    for i in items:
-        i.task_code = codigos.get(getattr(i, "task_id", None))
-    return items
-
-
 @router.get("/pull-requests", response_model=APIListResponse[PROut], summary="Listar Pull Requests")
 def list_prs(
     task_id:    Optional[str] = Query(None),
@@ -223,7 +214,7 @@ def list_prs(
     current_user: User        = Depends(get_current_user),
 ):
     items = list_pull_requests(db, current_user, task_id=task_id, project_id=project_id, status=status, provider=provider, limit=limit)
-    return APIListResponse.ok(items=_con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
+    return APIListResponse.ok(items=con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 
 @router.get("/pull-requests/{pr_id}", response_model=APIResponse[PROut], summary="Detalle de PR")
@@ -250,7 +241,7 @@ def list_deployments(
     current_user: User        = Depends(get_current_user),
 ):
     items = svc_list_deployments(db, current_user, task_id=task_id, project_id=project_id, status=status, limit=limit)
-    return APIListResponse.ok(items=_con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
+    return APIListResponse.ok(items=con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 
 @router.post("/tasks/{task_id}/branch", summary="Sugerir nombre de rama para una tarea")

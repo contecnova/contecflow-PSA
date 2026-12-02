@@ -40,18 +40,14 @@ def create_snapshot(
     current_user: User = Depends(requiere_capacidad("bi.administrar")),
 ):
     """Copia lo último que sincronizó el conector `dataset_key` como versión inmutable (máx. 50)."""
-    from app.services.audit import audit_log
-
     entrada = svc.create_version_snapshot(
         db,
         org_id=_org(current_user),
         dataset_key=payload.dataset_key,
         description=payload.description,
         created_by=str(current_user.id),
+        usuario=current_user,
     )
-    audit_log(db, current_user, "CREATE", "bi_dataset_version", entrada.get("version_id"), payload.dataset_key,
-              metadata={"evento": "bi.versioning.snapshot", "filas": entrada.get("record_count", 0)})
-    db.commit()
     return APIResponse.ok(data=entrada)
 
 

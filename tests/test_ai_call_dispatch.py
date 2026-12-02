@@ -32,10 +32,13 @@ import pytest
 
 from app.models.ai_providers import AIProvider, AIUsageLog
 from app.services import ai_provider_service as svc
+from tests.conftest import organizaciones
 
 
 def _proveedor(db, *, nombre, estado="active", org="1", modelo="claude-opus-4-5",
                es_predeterminado=False):
+    # 01-12-2026: claves ajenas encendidas en las pruebas (conftest): la empresa existe.
+    organizaciones(db, org)
     p = AIProvider(
         id=str(uuid.uuid4()),
         name=nombre,
@@ -70,7 +73,8 @@ def test_sin_ningun_proveedor_devuelve_un_mensaje_accionable(db):
     """Y no una excepción: la pantalla tiene que poder mostrar qué hacer."""
     texto = svc.call_ai(db, [{"role": "user", "content": "hola"}], skip_guardrails=True)
     assert "No hay ningún proveedor de IA configurado" in texto
-    assert "IA & Conectores" in texto
+    # 30-11-2026: el aviso sale del catálogo `ia.sin_proveedor` («IA y conectores»).
+    assert "IA y conectores" in texto
 
 
 def test_un_provider_id_explicito_se_usa(db, monkeypatch):

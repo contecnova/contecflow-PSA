@@ -59,6 +59,7 @@ def _columnas_de(db) -> set:
             _columnas[clave] = ({c["name"] for c in inspect(bind).get_columns(TABLA)}
                                 if bind.dialect.name == "postgresql" else set())
         except Exception:  # noqa: BLE001  tabla aún sin crear
+            logger.debug("_columnas_de: excepcion ignorada", exc_info=True)
             return set()
     return _columnas[clave]
 

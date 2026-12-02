@@ -36,6 +36,9 @@ def test_list_profiles_with_users_tenant_filter(db):
         currency="EUR",
         hashed_password="test"
     )
+    # 01-12-2026: claves ajenas encendidas en las pruebas (conftest): las empresas existen.
+    from tests.conftest import organizaciones
+    organizaciones(db, org1, org2)
     db.add(user1)
     db.add(user2)
     db.commit()

@@ -22,6 +22,8 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional
 
+from app.core import timeutil
+
 from ._registro import register_metric
 
 def _aviso_empresa() -> dict:
@@ -171,7 +173,7 @@ def metric_equipo_ausencias_hoy(db, d_from: date, d_to: date, top_n: int, projec
         return [], _aviso_empresa()
     from sqlalchemy import func
     from app.models.resources import Absence, AbsenceStatus
-    dia = hoy or date.today()
+    dia = hoy or timeutil.today()
     n = (db.query(func.count(Absence.id))
          .filter(Absence.status == AbsenceStatus.approved, Absence.is_active.isnot(False),
                  Absence.start_date <= dia, Absence.end_date >= dia).scalar()) or 0

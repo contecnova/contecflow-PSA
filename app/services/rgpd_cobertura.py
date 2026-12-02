@@ -130,6 +130,7 @@ def _clave(Modelo, columna):
     try:
         return Modelo.__mapper__.get_property_by_column(columna).key
     except Exception:  # noqa: BLE001 - columna sin atributo mapeado
+        logger.debug("_clave: excepcion ignorada", exc_info=True)
         return None
 
 

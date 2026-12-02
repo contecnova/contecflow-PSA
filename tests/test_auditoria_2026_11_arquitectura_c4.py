@@ -159,10 +159,9 @@ ESPERAS_PERMITIDAS = {
     "app/api/v1/endpoints/bi_intelligence.py": (1, "espera de sondeo de Redis pub/sub, no una llamada saliente"),
     "app/services/collaboration/_bus_redis.py": (1, "idem"),
     "app/services/cmdb/parser.py": (1, "SNMP por UDP: espera por reintento del protocolo"),
-    "app/services/collaboration/_text_extract.py": (2, "subproceso local (pdftotext/libreoffice), no red"),
-    "app/services/collaboration/_thumbnails.py": (1, "subproceso local (ffmpeg)"),
-    "app/services/collaboration/_transcription.py": (1, "subproceso local (whisper)"),
-    "app/services/stt/whisper_local_stt.py": (1, "subproceso local (whisper)"),
+    # 01-12-2026: los subprocesos locales (`subprocess.run/check_output/check_call/call/Popen` y
+    # `.communicate`) ya no se cuentan (`_es_subproceso_local`); salen de aquí `_text_extract` (2),
+    # `_thumbnails`, `_transcription` y `whisper_local_stt` (1 cada uno), que estaban por eso.
     # 23-11-2026 (del ticket al PR): la CLI de Docker en local (version, preparar el
     # espacio, proxy, create, kill, exportar, limpiar), no una llamada de red.
     "app/services/ticket_a_pr/sandbox.py": (7, "subproceso local (docker CLI)"),
@@ -181,13 +180,35 @@ def _ficheros_app():
             yield p.relative_to(RAIZ).as_posix(), ast.parse(p.read_text(encoding="utf-8"))
 
 
+#: Llamadas que lanzan un proceso local (LibreOffice, ffmpeg, whisper, git...): su `timeout` es lo que
+#: se deja trabajar a un programa de la máquina, no una espera de red, y no va a los ajustes de red.
+_SUBPROCESO = frozenset({"run", "check_output", "check_call", "call", "Popen"})
+
+
+def _es_subproceso_local(llamada: ast.Call) -> bool:
+    """`subprocess.run(..., timeout=N)` y compañía, o `proceso.communicate(timeout=N)`.
+
+    01-12-2026: antes el test contaba también estas esperas y cada fichero con un subproceso
+    acababa en `ESPERAS_PERMITIDAS` con el motivo «subproceso local». Se reconocen por la llamada
+    (solo `subprocess.<función>` y `.communicate`, que no existen para una llamada de red), así que
+    una espera de red escrita a mano en el mismo fichero se sigue contando.
+    """
+    f = llamada.func
+    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "subprocess":
+        return f.attr in _SUBPROCESO
+    return isinstance(f, ast.Attribute) and f.attr == "communicate"
+
+
 def test_sin_esperas_de_red_escritas_en_el_codigo():
     cuenta: dict[str, int] = {}
     for rel, arbol in _ficheros_app():
-        for n in ast.walk(arbol):
-            if (isinstance(n, ast.keyword) and n.arg == "timeout" and isinstance(n.value, ast.Constant)
-                    and isinstance(n.value.value, (int, float)) and not isinstance(n.value.value, bool)):
-                cuenta[rel] = cuenta.get(rel, 0) + 1
+        for llamada in ast.walk(arbol):
+            if not isinstance(llamada, ast.Call) or _es_subproceso_local(llamada):
+                continue
+            for n in llamada.keywords:
+                if (n.arg == "timeout" and isinstance(n.value, ast.Constant)
+                        and isinstance(n.value.value, (int, float)) and not isinstance(n.value.value, bool)):
+                    cuenta[rel] = cuenta.get(rel, 0) + 1
     sobran = {f: c for f, c in cuenta.items() if c > ESPERAS_PERMITIDAS.get(f, (0, ""))[0]}
     assert sobran == {}, ("usa outbound_http_timeout(db, default=<la de siempre>) u outbound_ai_timeout "
                           f"(app.services.settings_service): {sobran}")

@@ -342,6 +342,39 @@ def test_copia_y_borrado_rgpd_recorren_comentarios_y_reacciones(db, seed_multite
     assert rgpd.copia(db, ADMIN) == {"dashboard_comments": [], "dashboard_reactions": []}
 
 
+def test_el_borrado_rgpd_no_tacha_al_homonimo_de_otra_empresa(db, seed_multitenant):
+    """01-12-2026 (línea base multitenant): «resuelto por» guarda un nombre; el borrado lo tacha solo en las
+    empresas de la persona. Antes, sin filtro, también el de un homónimo de otra empresa."""
+    from app.db.contexto_de_tenant import con_empresa
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.bi_collaboration import DashboardComment
+    from app.models.user import User, UserOrganizationMembership
+    from app.services.bi_collaboration_service import rgpd
+    admin = db.query(User).filter(User.id == ADMIN).first()
+    with sin_filtro_de_tenant(db):
+        suyas = {admin.organization_id} | {o for (o,) in db.query(UserOrganizationMembership.organization_id)
+                                            .filter(UserOrganizationMembership.user_id == ADMIN)}
+    assert ORG_B not in suyas, "la prueba necesita una empresa ajena a la persona"
+    nombre = admin.full_name
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "otra", ORG_B)   # la autora de los comentarios existe (claves ajenas)
+    db.commit()
+    with con_empresa(db, ORG_A):
+        db.add(DashboardComment(organization_id=ORG_A, dashboard_key="p", widget_id="w", message="x",
+                                author_id="otra", author_name="Otra", resolved_by=nombre))
+        db.commit()
+    with con_empresa(db, ORG_B):
+        db.add(DashboardComment(organization_id=ORG_B, dashboard_key="p", widget_id="w", message="y",
+                                author_id="otra", author_name="Otra", resolved_by=nombre))
+        db.commit()
+    rgpd.suprimir(db, admin)
+    db.commit()
+    with sin_filtro_de_tenant(db):
+        por_empresa = {c.organization_id: c.resolved_by for c in db.query(DashboardComment)
+                       .filter(DashboardComment.dashboard_key == "p")}
+    assert por_empresa == {ORG_A: rgpd.BORRADO, ORG_B: nombre}
+
+
 def test_la_copia_y_el_borrado_de_la_persona_incluyen_los_paneles():
     gdpr = (APP / "services/cab_service/gdpr.py").read_text(encoding="utf-8")
     supresion = (APP / "services/supresion_service.py").read_text(encoding="utf-8")

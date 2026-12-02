@@ -15,9 +15,15 @@ setlocal EnableDelayedExpansion
 ::   setup.bat backup   - copia local (SQLite o PostgreSQL + uploads) en backups\
 ::   setup.bat restore ^<carpeta^> - restaura una copia (verifica integridad antes)
 ::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
+::   setup.bat release ...  - proceso de version (scripts\release.py)
 ::   SETUP_INIT_MODE=demo^|clean setup.bat start  - modo no interactivo (CI/CD)
-::   BACKEND_PORT / FRONTEND_PORT / CF_REDIS_PORT - puertos (8000 / 3000 / 6381)
+::   BACKEND_PORT / FRONTEND_PORT / CF_POSTGRES_PORT / CF_REDIS_PORT - puertos (8000 / 3000 / 5434 / 6381)
+::   BACKEND_HOST - donde escucha la API (127.0.0.1)
 ::   CONTECFLOW_TAREAS=auto^|celery^|integrado - como corren las tareas programadas
+::   CONTECFLOW_INFRA_DOCKER=0 - no levantar PostgreSQL y Redis en Docker en el modo local
+:: La logica comun con setup.sh vive en scripts\*.py (preparar_local, migrar, comprobar_esquema,
+:: docker_stack, modo_tareas, sincronizar_contrasenas_demo, credenciales_iniciales, copia_local,
+:: release...): los dos lanzadores hacen lo mismo, con los mismos pasos y mensajes.
 
 :: La consola de Windows arranca en la pagina de codigos 850 o 1252, y el
 :: sembrado imprime «checks» y avisos con caracteres fuera de ASCII: 81 `print`
@@ -45,7 +51,7 @@ echo  ============================================
 echo    CONTECFLOW
 echo    Professional Services Automation
 echo  ============================================
-echo  contecflow2024^! - Plataforma PSA Enterprise
+echo  Plataforma PSA Enterprise
 echo.
 
 :: Sin argumentos se muestra la ayuda (igual que setup.sh). Antes, `setup.bat`
@@ -111,10 +117,14 @@ echo   setup.bat cobertura [--solo backend^|frontend] [args de pytest] -^> infor
 echo   setup.bat lint-css           -^> stylelint sobre frontend\src
 echo   setup.bat release estado^|revisar^|verificar ^<v^> o release ^<v^> -^> version: revision independiente, SBOM, analisis y etiqueta firmada
 echo.
-echo   Alias: seed = demo; zero / cero / admin-only = clean
+echo   setup.bat help               -^> esta ayuda
+echo.
+echo   Alias: seed = demo; zero / cero / admin-only / admin_only = clean; docker-start / docker-up = docker
 echo   CI/CD: set SETUP_INIT_MODE=demo^|clean ^&^& setup.bat start
-echo   Puertos: set BACKEND_PORT=8010, FRONTEND_PORT=3010 o CF_REDIS_PORT=6381 antes de setup.bat
+echo   Puertos: set BACKEND_PORT=8010, FRONTEND_PORT=3010, CF_POSTGRES_PORT=5434 o CF_REDIS_PORT=6381 antes de setup.bat
+echo   Red:     set BACKEND_HOST=0.0.0.0 abre la API a la red local ^(por defecto solo 127.0.0.1^)
 echo   Tareas:  set CONTECFLOW_TAREAS=auto^|celery^|integrado ^(auto: Celery si hay Redis; si no, integrado^)
+echo   Infra:   set CONTECFLOW_INFRA_DOCKER=0 no levanta PostgreSQL ni Redis en Docker en el modo local
 endlocal
 exit /b 1
 
@@ -223,13 +233,13 @@ echo [OK] Restaurado. Arranca con: setup.bat start
 goto :end
 
 :docker_stop
-:: Todos los perfiles (infra, app, observabilidad, s3, host-metrics), sin -v:
-:: los datos se conservan. Igual que `./setup.sh docker-stop`.
-echo [INFO] Parando todos los contenedores de Contecflow...
-call :docker_compose --profile app --profile observability --profile s3 --profile host-metrics down
-if errorlevel 1 goto :end
-echo [OK] Docker detenido (datos conservados en volumenes)
-goto :end
+:: Todos los perfiles (infra, app, observabilidad, s3, host-metrics), sin -v: los datos se
+:: conservan. La logica esta en scripts\docker_stack.py parar, la misma que `./setup.sh docker-stop`.
+call :docker_stack_python
+if errorlevel 1 goto :error
+"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" parar
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
 
 :: Modo Docker completo (22-11-2026, docs\OBSERVABILIDAD.md). La logica vive en
 :: scripts\docker_stack.py, compartida con setup.sh: los dos lanzadores hacen lo
@@ -267,54 +277,20 @@ echo [ERROR] Hace falta Python 3 para el modo Docker ^(https://www.python.org/do
 exit /b 1
 
 :docker_clean
-call :get_environment
-set "ENV_OK="
-for %%E in (development dev local test testing demo) do (
-    if /I "!APP_ENVIRONMENT!"=="%%E" set "ENV_OK=1"
-)
-if not defined ENV_OK (
-    echo [ERROR] docker-clean borra los volumenes y ENVIRONMENT=!APP_ENVIRONMENT!. Solo en desarrollo o pruebas.
-    endlocal
-    exit /b 2
-)
-REM Auditoria 22-11-2026 (01 B3): todos los perfiles y mensaje veraz: PostgreSQL y S3
-REM son volumenes externos, protegidos de "down -v" a proposito, y se conservan.
-echo [INFO] Parando Docker ^(todos los perfiles^) y borrando los volumenes regenerables...
-call :docker_compose --profile app --profile s3 --profile observability --profile host-metrics down -v --remove-orphans
-if errorlevel 1 goto :end
-echo [OK] Docker detenido; borrados Redis, Prometheus, Alertmanager y Grafana.
-echo [AVISO] Se CONSERVAN los datos de PostgreSQL y S3 ^(contecflow_postgres_data y contecflow_s3_data^).
-echo [AVISO] Para borrarlos de verdad: docker volume rm contecflow_postgres_data contecflow_s3_data
-goto :end
-
-:: Ejecuta `docker compose` (o `docker-compose` antiguo) en la carpeta del proyecto.
-:docker_compose
-if not exist "%SCRIPT_DIR%\docker-compose.yml" (
-    echo [WARN] docker-compose.yml no encontrado
-    exit /b 1
-)
-where docker >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] Docker no disponible
-    exit /b 1
-)
-pushd "%SCRIPT_DIR%"
-docker compose version >nul 2>&1
-if errorlevel 1 (
-    docker-compose %*
-) else (
-    docker compose %*
-)
-set "DC_RC=!errorlevel!"
-popd
-exit /b %DC_RC%
+:: Auditoria 22-11-2026 (01 B3) y 01-12-2026: scripts\docker_stack.py limpiar, el mismo que setup.sh.
+:: Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin el, produccion: se niega). Todos los
+:: perfiles (--profile observability incluido); borra los volumenes regenerables y CONSERVA
+:: PostgreSQL y S3 (contecflow_postgres_data y contecflow_s3_data: externos, protegidos de "down -v").
+call :docker_stack_python
+if errorlevel 1 goto :error
+"!DS_PY!" "%SCRIPT_DIR%\scripts\docker_stack.py" limpiar
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
 
 :full_install
 call :setup_backend
 if errorlevel 1 goto :error
 call :setup_frontend
-if errorlevel 1 goto :error
-call :apply_migrations
 if errorlevel 1 goto :error
 call :resolve_init_mode "%REQUESTED_MODE%"
 if errorlevel 1 goto :error
@@ -334,7 +310,7 @@ if not exist "%SCRIPT_DIR%\frontend\node_modules\vite\dist\node\cli.js" (
     call :setup_frontend
     if errorlevel 1 goto :error
 )
-call :apply_migrations
+call :preparar_base
 if errorlevel 1 goto :error
 :: Como `setup.sh start`: sin modo explicito (argumento o SETUP_INIT_MODE) se
 :: conserva la BD. Antes preguntaba demo/clean en cada arranque y re-sembraba
@@ -357,7 +333,6 @@ call :setup_backend
 if errorlevel 1 goto :error
 call :setup_frontend
 if errorlevel 1 goto :error
-call :prepare_app_role
 echo.
 echo [OK] Actualizacion completada. Ejecuta: setup.bat start
 goto :end
@@ -405,70 +380,16 @@ echo [ERROR] INIT_MODE no soportado: %INIT_MODE%
 exit /b 1
 
 :: -----------------------------------------------------------------------
-:apply_migrations
-echo.
-echo [INFO] Aplicando migraciones con Alembic...
+:preparar_base
+:: 01-12-2026 (cierre 3k): la misma logica que setup.sh, en scripts\preparar_local.py base:
+:: SQLite con quick_check (y limpieza de -wal/-shm si falla), scripts\migrar.py (copia previa si
+:: hay migraciones destructivas), scripts\comprobar_esquema.py (alembic_version puede decir head sin
+:: haber ejecutado las revisiones), rol de aplicacion sin privilegios (RLS, solo PostgreSQL) y
+:: estado de pgvector. Si algo falla, NO se arranca con un esquema a medias.
+:: %1 = --rehacer-vacia (solo al instalar): una SQLite sin usuarios se rehace desde cero.
 cd /d "%SCRIPT_DIR%"
-:: Alembic es la UNICA fuente de verdad del esquema, igual que en setup.sh y en
-:: docker-compose. Este paso FALTABA aqui: `setup.bat` no tenia una sola
-:: aparicion de alembic, asi que tras un `git pull` la base se quedaba con el
-:: esquema viejo y el sembrado moria con «no such column» a mitad — dejando la
-:: instalacion aparentemente hecha y la base sin usuarios.
-::
-:: `upgrade head` es idempotente y barato cuando no hay revisiones pendientes,
-:: asi que se ejecuta siempre y no se intenta adivinar si hace falta.
-.venv\Scripts\python scripts\migrar.py
-if errorlevel 1 (
-    echo [ERROR] Las migraciones han fallado.
-    echo [ERROR] NO se arranca con un esquema a medias: revisa el error de arriba.
-    echo [ERROR] Si la base local esta corrupta, borrala y vuelve a ejecutar
-    echo [ERROR] este script: Alembic la reconstruye entera desde cero.
-    exit /b 1
-)
-:: alembic_version puede decir head sin haber ejecutado las revisiones (stamp a
-:: mano, base copiada de otra maquina): se comprueba el esquema real.
-.venv\Scripts\python scripts\comprobar_esquema.py
+.venv\Scripts\python scripts\preparar_local.py base %1
 if errorlevel 1 exit /b 1
-echo [OK] Esquema al dia
-call :prepare_app_role
-call :pgvector_status
-exit /b 0
-
-:: -----------------------------------------------------------------------
-:pgvector_status
-:: D3 del gestor documental (30-11-2026): pgvector para el indice de documentos. La imagen del
-:: compose (pgvector/pgvector:pg16) lo trae y lo activa `python -m app.db.rls` (rol de aplicacion);
-:: sin el, la busqueda queda en texto completo. Igual que setup.sh: solo informa.
-cd /d "%SCRIPT_DIR%"
-set "PGVECTOR_OUT="
-for /f "delims=" %%P in ('.venv\Scripts\python scripts\estado_pgvector.py') do set "PGVECTOR_OUT=%%P"
-if not defined PGVECTOR_OUT exit /b 0
-if /I "!PGVECTOR_OUT:~0,3!"=="OK " (
-    echo [OK] Documentos: !PGVECTOR_OUT:~3!
-) else if /I "!PGVECTOR_OUT:~0,5!"=="WARN " (
-    echo [WARN] Documentos: !PGVECTOR_OUT:~5!
-) else (
-    echo [INFO] Documentos: !PGVECTOR_OUT:~5!
-)
-exit /b 0
-
-:: -----------------------------------------------------------------------
-:prepare_app_role
-:: Auditoria 22-11-2026 (A1): igual que setup.sh. Con Postgres, la aplicacion
-:: conecta con un rol sin superusuario ni BYPASSRLS (APP_DB_USER, contrasena
-:: generada en .env) y las migraciones con el dueno (DATABASE_MIGRATIONS_URL).
-:: Con SQLite no hace nada. CONTECFLOW_DB_APP_ROLE=0 lo omite.
-cd /d "%SCRIPT_DIR%"
-set "APP_ROLE_OUT="
-for /f "delims=" %%R in ('.venv\Scripts\python scripts\rol_de_aplicacion.py') do set "APP_ROLE_OUT=%%R"
-if not defined APP_ROLE_OUT exit /b 0
-if /I "!APP_ROLE_OUT:~0,3!"=="OK " (
-    echo [OK] RLS: !APP_ROLE_OUT:~3!
-) else if /I "!APP_ROLE_OUT:~0,5!"=="SKIP " (
-    echo [INFO] RLS: omitido ^(!APP_ROLE_OUT:~5!^)
-) else (
-    echo [WARN] RLS: no se pudo preparar el rol de aplicacion ^(!APP_ROLE_OUT:~5!^); la aplicacion sigue con el dueno
-)
 exit /b 0
 
 :: -----------------------------------------------------------------------
@@ -663,137 +584,18 @@ if exist "requirements-discovery.txt" (
     )
 )
 
-:: Crear .env si no existe
-if not exist ".env" (
-    echo [INFO] Creando archivo .env...
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.BitConverter]::ToString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).Replace('-','').ToLower()"') do set "SECRET_KEY=%%S"
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.BitConverter]::ToString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).Replace('-','').ToLower()"') do set "CLIENT_PORTAL_SECRET=%%S"
-    :: Contraseñas iniciales aleatorias por instalación. Antes eran la constante
-    :: 'contecflow2024!', compartida por toda instalación de Contecflow y con el
-    :: valor publicado en este script. El resumen final imprime las credenciales
-    :: generadas, así que el onboarding local no cambia.
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(15)).Replace('+','x').Replace('/','y').Replace('=','') + 'Aa1!'"') do set "INIT_ADMIN_PWD=%%S"
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(15)).Replace('+','x').Replace('/','y').Replace('=','') + 'Aa1!'"') do set "INIT_USER_PWD=%%S"
-    (
-        echo DATABASE_URL=sqlite:///./contecflow.db
-        echo SECRET_KEY=!SECRET_KEY!
-        echo CLIENT_PORTAL_SECRET=!CLIENT_PORTAL_SECRET!
-        echo ACCESS_TOKEN_EXPIRE_MINUTES=60
-        echo REFRESH_TOKEN_EXPIRE_DAYS=30
-        echo ALLOWED_ORIGINS=["http://localhost:%FRONTEND_PORT%","http://localhost:5173","http://localhost:%BACKEND_PORT%"]
-        echo ENVIRONMENT=development
-        echo SUPERADMIN_EMAIL=admin@company.com
-        echo SUPERADMIN_PASSWORD=!INIT_ADMIN_PWD!
-        echo DEFAULT_USER_PASSWORD=!INIT_USER_PWD!
-        echo ANTHROPIC_API_KEY=
-        echo CONTECFLOW_AI_MODEL=claude-haiku-4-5
-    ) > .env
-    echo [INFO] Archivo .env creado. Edita ANTHROPIC_API_KEY para activar la IA completa.
-)
-
-:: Patch existing .env: ensure required variables are present
-findstr /b "CLIENT_PORTAL_SECRET=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] CLIENT_PORTAL_SECRET no encontrado en .env - anadiendo valor por defecto
-    >>.env echo CLIENT_PORTAL_SECRET=contecflow-portal-secret-change-in-production
-)
-findstr /b "SECRET_KEY=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] SECRET_KEY no encontrado en .env - anadiendo valor por defecto
-    >>.env echo SECRET_KEY=contecflow-secret-key-change-in-production-min32chars
-)
-findstr /b "SUPERADMIN_EMAIL=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] SUPERADMIN_EMAIL no encontrado en .env - anadiendo valor por defecto
-    >>.env echo SUPERADMIN_EMAIL=admin@company.com
-)
-findstr /b "SUPERADMIN_PASSWORD=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] SUPERADMIN_PASSWORD no encontrado en .env - generando una aleatoria
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(15)).Replace('+','x').Replace('/','y').Replace('=','') + 'Aa1!'"') do >>.env echo SUPERADMIN_PASSWORD=%%S
-)
-findstr /b "DEFAULT_USER_PASSWORD=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [WARN] DEFAULT_USER_PASSWORD no encontrado en .env - generando una aleatoria
-    for /f "delims=" %%S in ('powershell -NoProfile -Command "[System.Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(15)).Replace('+','x').Replace('/','y').Replace('=','') + 'Aa1!'"') do >>.env echo DEFAULT_USER_PASSWORD=%%S
-)
-:: ENVIRONMENT gobierna el gate de :sync_demo_passwords. Si falta, los scripts
-:: asumen production y NO reescriben credenciales.
-findstr /b "ENVIRONMENT=" .env >nul 2>&1
-if errorlevel 1 (
-    echo [INFO] ENVIRONMENT no encontrado en .env - estableciendo development
-    >>.env echo ENVIRONMENT=development
-)
-:: 23-11-2026: un valor que Settings acepte (canonico o alias, ver .env.example).
-:: Antes un ENVIRONMENT desconocido pasaba el setup y la API no arrancaba.
-call :get_environment
-set "ENV_VALIDO="
-for %%E in (development dev local demo test testing staging stage pre preprod production prod prd) do if /I "!APP_ENVIRONMENT!"=="%%E" set "ENV_VALIDO=1"
-if not defined ENV_VALIDO (
-    echo [ERROR] ENVIRONMENT=!APP_ENVIRONMENT! en .env no es valido: la API no arrancaria.
-    echo [ERROR] Usa development, test, staging o production ^(alias: dev, local, demo, testing, stage, pre, preprod, prod, prd^).
-    exit /b 1
-)
-
-:: Regenerar SECRET_KEY si quedó con placeholder/insegura
-set "SECRET_STATUS="
-for /f "delims=" %%S in ('.venv\Scripts\python scripts\rotar_secret_key.py') do set "SECRET_STATUS=%%S"
-if /I "!SECRET_STATUS!"=="ROTATED" (
-    echo [WARN] SECRET_KEY insegura detectada en .env - regenerada automaticamente
-)
-
-:: Clave de firma de los recibos del motor analitico (D8): una por despliegue; solo se crea si falta.
-set "CLAVE_RECIBOS="
-for /f "delims=" %%S in ('.venv\Scripts\python scripts\clave_de_recibos.py') do set "CLAVE_RECIBOS=%%S"
-if /I "!CLAVE_RECIBOS!"=="CREATED" (
-    echo [WARN] ANALITICA_CLAVE_FIRMA generada en .env ^(firma los recibos del motor analitico^): incluyela en tus copias del .env
-)
-
-:: Esquema. BD con usuarios: `alembic upgrade head` (conserva los datos).
-:: BD nueva, vacia o ilegible: se crea desde los modelos y se marca con
-:: `alembic stamp head`. La cadena completa de revisiones no arranca sobre una
-:: SQLite vacia (la 089 pide modelos ya retirados), y sin usuarios no hay nada
-:: que conservar. El sembrado lo hace el modo demo/clean, no este paso.
-:: El fichero sale de DATABASE_URL en .env (no siempre es contecflow.db). Si no
-:: es SQLite, nunca se borra nada: se trata como base existente.
-set "DB_URL="
-set "DB_FILE="
-for /f "tokens=1,* delims==" %%A in ('findstr /b "DATABASE_URL=" .env 2^>nul') do set "DB_URL=%%B"
-if not defined DB_URL set "DB_URL=sqlite:///./contecflow.db"
-if /I "!DB_URL:~0,10!"=="sqlite:///" (
-    set "DB_FILE=!DB_URL:~10!"
-    set "DB_FILE=!DB_FILE:/=\!"
-)
-set "DB_STATUS="
-if not defined DB_FILE set "DB_STATUS=ok"
-if defined DB_FILE if exist "!DB_FILE!" (
-    for /f "tokens=*" %%r in ('.venv\Scripts\python -c "from app.db.session import SessionLocal, declarar_sistema; from app.models.user import User; db=declarar_sistema(SessionLocal(), 'setup: comprobar usuarios'); c=db.query(User).filter(User.hashed_password.isnot(None)).count(); db.close(); print('ok' if c>0 else 'empty')" 2^>nul') do set DB_STATUS=%%r
-)
-
-if "!DB_STATUS!"=="ok" (
-    echo [INFO] Base de datos OK - datos existentes conservados
-    .venv\Scripts\python scripts\migrar.py
-    if errorlevel 1 (
-        echo [ERROR] Fallo al aplicar migraciones.
-        echo [ERROR] Revisa tu archivo .env ^(especialmente SECRET_KEY^) y vuelve a ejecutar setup.bat
-        exit /b 1
-    )
-    .venv\Scripts\python scripts\comprobar_esquema.py
-    if errorlevel 1 exit /b 1
-) else (
-    echo [INFO] Base de datos nueva o sin usuarios - creando esquema desde los modelos...
-    del /f "!DB_FILE!" "!DB_FILE!-wal" "!DB_FILE!-shm" "!DB_FILE!-journal" >nul 2>&1
-    if exist "!DB_FILE!" (
-        echo [ERROR] No se pudo borrar !DB_FILE! ^(esta abierta en otro programa?^)
-        exit /b 1
-    )
-    :: 01-12-2026: el mismo script que setup.sh y Docker (base vacia: esquema de los modelos + stamp).
-    .venv\Scripts\python scripts\migrar.py
-    if errorlevel 1 (
-        echo [ERROR] Fallo al crear el esquema de la base de datos.
-        exit /b 1
-    )
-)
+:: .env, infraestructura y base: la misma logica que setup.sh, en scripts\preparar_local.py
+:: (01-12-2026, cierre 3k). `env` crea el .env desde .env.example si falta y rellena solo lo que
+:: falta o es un marcador (secretos y contrasenas aleatorios, ENVIRONMENT, clave de recibos,
+:: origen de la web); si ENVIRONMENT no es valido, para. `infra` levanta PostgreSQL y Redis en
+:: Docker si hay Docker y la base es nueva o ya es la de Docker (una SQLite con datos se conserva;
+:: CONTECFLOW_INFRA_DOCKER=0 lo omite). `base` migra y comprueba el esquema.
+.venv\Scripts\python scripts\preparar_local.py env
+if errorlevel 1 exit /b 1
+.venv\Scripts\python scripts\preparar_local.py infra
+if errorlevel 1 exit /b 1
+call :preparar_base --rehacer-vacia
+if errorlevel 1 exit /b 1
 
 call :sync_demo_passwords
 
@@ -919,14 +721,14 @@ set "TAREAS_MODO=integrado"
 set "RUN_APSCHEDULER=1"
 set "RUN_CELERY_BEAT=0"
 echo.
-echo [AVISO] ==========================================================
-echo [AVISO] Sin Redis: !TAREAS_DETALLE!. Se arranca SIN Celery.
-echo [AVISO] Las tareas programadas ^(SLA, buzon, avisos...^) las ejecuta el
-echo [AVISO] planificador integrado de la API ^(APScheduler^). No se lanzan
-echo [AVISO] worker ni beat. Lo que se encola al momento ^(.delay^) no corre.
-echo [AVISO] Para usar Celery: arranca Redis ^(6379, o el de Docker en 6381^)
-echo [AVISO] y vuelve a ejecutar setup.bat start.
-echo [AVISO] ==========================================================
+echo [WARN] ==========================================================
+echo [WARN] Sin Redis: !TAREAS_DETALLE!. Se arranca SIN Celery.
+echo [WARN] Las tareas programadas ^(SLA, buzon, avisos...^) las ejecuta el
+echo [WARN] planificador integrado de la API ^(APScheduler^). No se lanzan
+echo [WARN] worker ni beat. Lo que se encola al momento ^(.delay^) no corre.
+echo [WARN] Para usar Celery: arranca Redis ^(6379, o el de Docker en 6381^)
+echo [WARN] y vuelve a ejecutar setup.bat start.
+echo [WARN] ==========================================================
 echo.
 goto :tareas_decididas
 :tareas_con_celery
@@ -1060,7 +862,7 @@ set "FRONTEND_RUNNER=%TEMP%\contecflow-frontend-runner.cmd"
     echo @echo off
     echo cd /d "%SCRIPT_DIR%\frontend"
     echo set API_URL=http://localhost:%BACKEND_PORT%
-    echo npm run dev -- --port %FRONTEND_PORT% 1^>"%TEMP%\contecflow-frontend.log" 2^>"%TEMP%\contecflow-frontend.err.log"
+    echo npm run dev -- --port %FRONTEND_PORT% --strictPort 1^>"%TEMP%\contecflow-frontend.log" 2^>"%TEMP%\contecflow-frontend.err.log"
 ) > "%FRONTEND_RUNNER%"
 (call )
 start "Contecflow Frontend" /min "%COMSPEC%" /c call "%FRONTEND_RUNNER%"
@@ -1122,6 +924,7 @@ goto :end
 echo [INFO] Parando Contecflow...
 call :parar_procesos
 echo [OK] Servicios parados.
+if exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" "%SCRIPT_DIR%\.venv\Scripts\python.exe" "%SCRIPT_DIR%\scripts\preparar_local.py" aviso-docker
 goto :end
 
 :parar_procesos
@@ -1171,15 +974,6 @@ if !WAIT_COUNT! GEQ %MAX_WAIT% (
 )
 ping -n 2 127.0.0.1 >nul
 goto :wait_port_free_loop
-
-:: -----------------------------------------------------------------------
-:: Entorno declarado en .env. Fail-closed: si no se puede determinar, se asume
-:: "production" para que ninguna operación destructiva se ejecute por descuido.
-:get_environment
-set "APP_ENVIRONMENT="
-for /f "tokens=1,* delims==" %%A in ('findstr /b "ENVIRONMENT=" .env 2^>nul') do set "APP_ENVIRONMENT=%%B"
-if "!APP_ENVIRONMENT!"=="" set "APP_ENVIRONMENT=production"
-exit /b 0
 
 :: -----------------------------------------------------------------------
 :sync_demo_passwords

@@ -23,9 +23,9 @@ import {
   ComposedChart, Area, Line, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, ReferenceLine,
 } from 'recharts'
+import { TOOLTIP_SUPERFICIE_2_BORDE_5_SM as TOOLTIP_CONTENT } from '../constants/estilosGrafico'
 
 // Recharts pinta el tooltip con estilos inline propios: solo se sobrescriben con estas props.
-const TOOLTIP_CONTENT = { background: 'var(--surface-2)', border: '1px solid var(--surface-5)', borderRadius: 8, fontSize: 'var(--text-sm)' }
 const TOOLTIP_LABEL = { color: 'var(--text-1)', fontWeight: 600 }
 const TOOLTIP_ITEM = { color: 'var(--text-2)' }
 import './SprintChartsPage.css'

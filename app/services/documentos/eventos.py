@@ -64,7 +64,8 @@ def anular(funcion: Callable[[Evento], None]) -> None:
 def emitir(db, tipo: str, org, *, documento_id=None, version_id=None, carpeta_id=None, **datos) -> None:
     """Deja el evento pendiente en la sesión; sale al confirmar y se olvida si se deshace."""
     if tipo not in TIPOS:
-        raise ValueError(f"evento desconocido: {tipo}")  # contrato interno: lo pone el código
+        from app.core.codigos_de_error import ErrorConCodigo
+        raise ErrorConCodigo("valor_no_valido", detail=f"evento desconocido: {tipo}", valor=tipo)  # contrato interno
     pendientes = db.info.setdefault(_CLAVE, [])
     pendientes.append(Evento(tipo, org, documento_id, version_id, carpeta_id, dict(datos)))
     if not db.info.get(_CLAVE + "_oyente"):

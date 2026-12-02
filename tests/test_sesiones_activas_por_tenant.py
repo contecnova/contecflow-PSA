@@ -85,6 +85,10 @@ def test_una_sesion_ajena_no_se_puede_revocar(client, admin_token, db):
     fila de otra organización sigue estando fuera de alcance, y además
     `revoke_one_session` acota por `user_id`. Dos capas, y las dos importan.
     """
+    # 01-12-2026: claves ajenas encendidas en las pruebas (conftest): la empresa y
+    # la persona ajenas existen de verdad.
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "usuario-de-otra-org", "org-ajena")
     ajena = UserSession(
         user_id="usuario-de-otra-org",
         organization_id="org-ajena",

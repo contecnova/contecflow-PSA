@@ -221,7 +221,9 @@ def test_EL_HALLAZGO_endpoint_push_de_otra_organizacion_no_da_500(db):
     admin = db.query(User).filter(User.username == "admin").first()
     endpoint = "https://push.example/endpoint-compartido"
 
-    # La suscripción ya existe a nombre de otra organización.
+    # La suscripción ya existe a nombre de otra organización (que existe, con su persona).
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "usuario-de-la-otra", "otra-organizacion")
     ajena = CollaborationPushSubscription(
         organization_id="otra-organizacion", user_id="usuario-de-la-otra",
         endpoint=endpoint, p256dh_key="k-vieja", auth_key="a-vieja",
@@ -440,7 +442,9 @@ def test_EL_HALLAZGO_una_sesion_sin_organizacion_no_revienta(db):
 
     from app.db.session import _enforce_tenant_isolation
     from app.models.collaboration import CollaborationPushSubscription
+    from tests.conftest import usuario_de_prueba
 
+    usuario_de_prueba(db, "alguien", "una-organizacion")
     db.add(CollaborationPushSubscription(
         organization_id="una-organizacion", user_id="alguien",
         endpoint="https://push.example/aislamiento", p256dh_key="k", auth_key="a"))
@@ -490,7 +494,9 @@ def test_EL_HALLAZGO_el_filtro_de_tenant_no_cachea_la_organizacion_de_otro(db):
     from app.db.session import _enforce_tenant_isolation
     from app.models.collaboration import CollaborationPushSubscription
 
+    from tests.conftest import usuario_de_prueba
     for org in ("ORG-A", "ORG-B"):
+        usuario_de_prueba(db, f"u-{org}", org)
         db.add(CollaborationPushSubscription(
             organization_id=org, user_id=f"u-{org}",
             endpoint=f"https://push.example/{org}", p256dh_key="k", auth_key="a"))

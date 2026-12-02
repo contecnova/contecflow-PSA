@@ -217,8 +217,13 @@ class TestWebhookSigningUnit:
     def test_fire_webhook_project_scope_filter(self, db):
         from app.services.webhooks import fire_webhook
         from app.models.enterprise import Webhook
+        from app.models.project import Project, ProjectStatus, ProjectType
         import json
 
+        # El proyecto del webhook existe (clave ajena, 01-12-2026).
+        db.add(Project(id="proj-a", code="PRJ-WHA", name="A", project_type=ProjectType.internal,
+                       status=ProjectStatus.active))
+        db.flush()
         hook = Webhook(
             name="Project Hook",
             url="https://example.com/proj",

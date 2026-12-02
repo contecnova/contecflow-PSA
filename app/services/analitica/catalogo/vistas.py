@@ -26,6 +26,7 @@ no de la empresa: la empresa renombra, describe, oculta y marca sensibilidad en
 `analitica_columnas`, pero no cambia el DDL.
 """
 from __future__ import annotations
+import logging
 
 import re
 from functools import lru_cache
@@ -173,13 +174,14 @@ def aplicar(conexion, datos: Optional[dict] = None) -> int:
             if (settings.APP_DB_USER or "").strip():
                 miembros.append(settings.APP_DB_USER.strip())
         except Exception:  # noqa: BLE001  la migración también corre sin la app configurada
-            pass
+            logging.getLogger(__name__).debug("aplicar: excepcion ignorada", exc_info=True)
         for sentencia in sentencias_del_rol(miembros, datos):
             punto = conexion.begin_nested()
             try:
                 conexion.execute(text(sentencia))
                 punto.commit()
             except Exception:  # noqa: BLE001  sin permiso para roles: se sigue con las otras capas
+                logging.getLogger(__name__).warning("aplicar: excepcion ignorada", exc_info=True)
                 punto.rollback()
     return n
 

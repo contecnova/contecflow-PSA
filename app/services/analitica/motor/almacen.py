@@ -239,6 +239,7 @@ def cargar_empresa(db, org_id: Optional[str] = None, completa: bool = False) -> 
     try:
         conexion = duckdb.connect(str(ruta(org)))
     except Exception as exc:  # noqa: BLE001  otra carga en curso (bloqueo de escritura)
+        logger.warning("cargar_empresa: excepcion ignorada", exc_info=True)
         return {"status": "ocupado", "error": f"{type(exc).__name__}: {exc}"[:300]}
     try:
         for e in entidades:

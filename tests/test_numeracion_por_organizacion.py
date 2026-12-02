@@ -7,6 +7,16 @@ unicidad de toda la base. Cada prueba repite la sonda que lo destapo.
 """
 from __future__ import annotations
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _dos_organizaciones(db):
+    """Claves ajenas encendidas en conftest (cierre 01-12-2026): las dos empresas existen."""
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-a", "org-b")
+    db.commit()
+
 
 def _como(db, org):
     db.info["organization_id"] = org

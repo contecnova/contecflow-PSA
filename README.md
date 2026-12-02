@@ -15,7 +15,7 @@ Todo lo que aquí se describe está comprobado en el código. Las referencias la
 | Backend | Python, FastAPI, SQLAlchemy, Alembic, Celery + Redis |
 | Frontend | React + TypeScript + Vite |
 | Base de datos | PostgreSQL (producción, con RLS) o SQLite (desarrollo) |
-| Migraciones | 186 revisiones en una sola cadena; cabeza `234_auditorias_f4` (medida el 30-11-2026 leyendo `alembic/versions`) |
+| Migraciones | 207 revisiones en una sola cadena; cabeza `260_ip_de_accesos_externos` (medida el 01-12-2026 con `ScriptDirectory.walk_revisions`) |
 | Idiomas | Aplicación: español, inglés y chino. Portal de clientes: más idiomas (ver [§17](#17-primeros-pasos-entrar-navegar-menú-e-idiomas)) |
 | Arranque | `setup.bat` (Windows) y `setup.sh` (Linux/macOS), también todo en Docker con observabilidad |
 
@@ -213,10 +213,10 @@ Versiones fijadas en `requirements.txt` y declaradas en `frontend/package.json`:
 |---|---|---|
 | Python | 3.10 o superior. Si falta, `setup.sh` intenta instalar 3.12 (Homebrew, apt, dnf, yum, pacman, zypper, apk) y `setup.bat` descarga 3.12.7 | Python 3 del sistema solo para `scripts/docker_stack.py` (biblioteca estándar) |
 | Node.js y npm | 18 o superior (solo se avisa por debajo); si falta, se instala (`setup.bat` descarga 20.11.0). La imagen usa Node 20 | No hace falta (se construye en la imagen) |
-| Docker con Compose v2 | Opcional en `setup.sh`: si está, levanta PostgreSQL y Redis; si no, SQLite. `setup.bat` no lo levanta en modo local, pero usa el Redis de Docker si ya está en marcha | Obligatorio |
+| Docker con Compose v2 | Opcional (los dos lanzadores, `scripts/preparar_local.py infra`): en una instalación nueva levanta PostgreSQL y Redis y apunta el `.env` a ellos; una SQLite con datos se conserva; sin Docker, SQLite. `CONTECFLOW_INFRA_DOCKER=0` lo omite | Obligatorio |
 | PostgreSQL | Opcional (SQLite por defecto) | 16, en contenedor |
-| Redis | Opcional. Con Redis (el de `REDIS_URL`, uno local en 6379 o el de Docker en 6381) el setup arranca Celery worker y beat; sin Redis arranca **sin Celery** y las tareas programadas las ejecuta el planificador integrado de la API (APScheduler), con aviso. Ver [3.2](#32-demo-clean-y-update-paso-a-paso-setupsh) y [13.3](#133-planificador-celery-beat-o-apscheduler) | 7, en contenedor |
-| `lsof`, `curl` | `setup.sh` los usa para liberar puertos y esperar a los servicios | — |
+| Redis | Opcional. Con Redis (el de `REDIS_URL`, uno local en 6379 o el de Docker en 6381) el setup arranca Celery worker y beat; sin Redis arranca **sin Celery** y las tareas programadas las ejecuta el planificador integrado de la API (APScheduler), con aviso. Ver [3.2](#32-demo-clean-install-y-update-paso-a-paso) y [13.3](#133-planificador-celery-beat-o-apscheduler) | 7, en contenedor |
+| `lsof` (o `fuser`), `curl` | `setup.sh` los usa para liberar puertos y esperar a los servicios; sin `curl` espera con Python y sin `lsof`/`fuser` avisa (no puede liberar puertos ajenos) | — |
 
 ### 2.2 Hardware
 
@@ -230,8 +230,8 @@ Todos los puertos de Docker se publican solo en `127.0.0.1`.
 |---|---|---|
 | 3000 | Vite (web en local) | `FRONTEND_PORT` (`setup.sh`, `setup.bat`, `make`), `VITE_PORT` (Vite) |
 | 8000 | API en local | `BACKEND_PORT` (`setup.sh`, `setup.bat`, `make`) |
-| 5434 | PostgreSQL (Docker) | `POSTGRES_PORT` (compose), `CF_POSTGRES_PORT` (`setup.sh`) |
-| 6381 | Redis (Docker) | `REDIS_PORT` (compose), `CF_REDIS_PORT` (`setup.sh` y `setup.bat`: dónde buscar el Redis de Docker; `setup.sh` también lo publica ahí) |
+| 5434 | PostgreSQL (Docker) | `POSTGRES_PORT` (compose), `CF_POSTGRES_PORT` (`setup.sh` y `setup.bat`) |
+| 6381 | Redis (Docker) | `REDIS_PORT` (compose), `CF_REDIS_PORT` (`setup.sh` y `setup.bat`: dónde publicar y buscar el Redis de Docker) |
 | 9003 | Almacén S3 (versitygw) | `MINIO_PORT` |
 | 8080 | Web con nginx (Docker) | `WEB_PORT` |
 | 3001 | Grafana | `GRAFANA_PORT` |
@@ -243,70 +243,67 @@ Todos los puertos de Docker se publican solo en `127.0.0.1`.
 
 ## 3. Instalación y arranque (setup.sh y setup.bat)
 
-`setup.sh` (Linux, macOS, Git Bash) y `setup.bat` (Windows) son la entrada única. Sin argumentos muestran la ayuda.
+`setup.sh` (Linux, macOS, Git Bash) y `setup.bat` (Windows) son la entrada única y **hacen lo mismo** (01-12-2026, cierre 3k): mismos comandos y alias, mismos pasos en el mismo orden, mismos mensajes (`[INFO]`, `[OK]`, `[WARN]`, `[ERROR]`, `[PASO n/3]`) y la lógica común en los mismos scripts de Python (`scripts/preparar_local.py`, `migrar.py`, `comprobar_esquema.py`, `rol_de_aplicacion.py`, `estado_pgvector.py`, `docker_stack.py`, `modo_tareas.py`, `sincronizar_contrasenas_demo.py`, `credenciales_iniciales.py`, `copia_local.py`, `test_postgres.py`, `cobertura.py`, `release.py`). Solo cambia lo que es del sistema: cómo se instala Python o Node, cómo se lanzan y paran los procesos y dónde quedan los logs ([3.3](#33-lo-que-cambia-por-sistema)). Sin argumentos, o con `help`, muestran la ayuda; una opción desconocida da error y la ayuda.
 
 ### 3.1 Comandos
 
-| Comando | `setup.sh` | `setup.bat` | Qué hace |
-|---|---|---|---|
-| `demo` | sí | sí (alias `seed`) | Instala o actualiza, migra, carga los datos demo y arranca |
-| `clean` | sí | sí (alias `zero`, `cero`, `admin-only`, `admin_only`) | Instala o actualiza, migra, **borra todos los datos** salvo admin y arranca |
-| `install` | — | sí | Instala y pregunta el modo de datos (1 = demo, 2 = clean) |
-| `start` | sí | sí | Solo arranca, conservando la base; antes aplica migraciones pendientes |
-| `start demo` / `start clean` | — | sí | Arranca re-sembrando con ese modo |
-| `stop` | sí | sí | Para API, web, worker y beat (los contenedores siguen) |
-| `update` | sí | sí | Actualiza dependencias y esquema (migraciones con copia previa y comprobación); no arranca |
-| `docker [demo\|clean]` | sí (alias `docker-start`, `docker-up`) | sí (mismos alias) | Todo en Docker: infraestructura, app y observabilidad |
-| `docker-status` | sí | sí | Estado de los contenedores y URLs |
-| `docker-stop` | sí | sí | Para todos los contenedores de todos los perfiles, sin `-v` (conserva datos) |
-| `docker-clean` | sí | sí | Para Docker y borra los volúmenes **regenerables**; conserva PostgreSQL y S3. Solo en desarrollo o pruebas |
-| `backup` | sí | sí | Copia local de la base (SQLite o PostgreSQL) y de `uploads/` en `backups/`, con verificación ([10.2](#102-scriptsbackupsh)) |
-| `restore <carpeta>` | sí | sí | Verifica la copia, para la app, guarda una copia de lo actual y restaura (pide confirmación; [10.4](#104-restaurar)) |
-| `test-postgres [args]` | sí | sí | Tests contra un PostgreSQL efímero en Docker ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
-| `cobertura [--solo backend\|frontend] [args]` | sí | sí | Informes de cobertura en `cobertura/`, sin umbrales ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
-| `lint-css` | sí | sí | stylelint sobre `frontend/src` ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
+| Comando (`./setup.sh …` o `setup.bat …`) | Qué hace |
+|---|---|
+| `demo` (alias `seed`) | Instala o actualiza, migra, carga los datos demo y arranca |
+| `clean` (alias `zero`, `cero`, `admin-only`, `admin_only`) | Instala o actualiza, migra, **borra todos los datos** salvo admin y arranca |
+| `install` | Instala y pregunta el modo de datos (1 = demo, 2 = clean) |
+| `start` | Solo arranca, conservando la base; antes aplica migraciones pendientes (y, si falta, instala) |
+| `start demo` / `start clean` | Arranca re-sembrando con ese modo |
+| `stop` | Para API, web, worker y beat (los contenedores siguen; lo recuerda si hay alguno en marcha) |
+| `update` | Actualiza dependencias y esquema (migraciones con copia previa y comprobación); no arranca |
+| `docker [demo\|clean]` (alias `docker-start`, `docker-up`) | Todo en Docker: infraestructura, app y observabilidad (`scripts/docker_stack.py arrancar`) |
+| `docker-status` | Estado de los contenedores y URLs (`docker_stack.py estado`) |
+| `docker-stop` | Para todos los contenedores de todos los perfiles, sin `-v` (conserva datos; `docker_stack.py parar`) |
+| `docker-clean` | Para Docker y borra los volúmenes **regenerables**; conserva PostgreSQL y S3. Solo en desarrollo o pruebas (`docker_stack.py limpiar`) |
+| `backup` | Copia local de la base (SQLite o PostgreSQL) y de `uploads/` en `backups/`, con verificación ([10.2](#102-scriptsbackupsh)) |
+| `restore <carpeta>` | Verifica la copia, para la app, guarda una copia de lo actual y restaura (pide confirmación; [10.4](#104-restaurar)) |
+| `test-postgres [args]` | Tests contra un PostgreSQL efímero en Docker ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
+| `cobertura [--solo backend\|frontend] [args]` | Informes de cobertura en `cobertura/`, sin umbrales ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
+| `lint-css` | stylelint sobre `frontend/src` ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
+| `release …` | Proceso de versión (`scripts/release.py`; [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)) |
+| `help` (o `-h`, `--help`; en Windows también `/?`) | La ayuda |
 
-En `setup.bat`, `SETUP_INIT_MODE=demo|clean` hace `start` no interactivo (CI): `set SETUP_INIT_MODE=demo && setup.bat start`.
+`SETUP_INIT_MODE=demo|clean` hace `start` (o `install`) no interactivo (CI): `SETUP_INIT_MODE=demo ./setup.sh start` o `set SETUP_INIT_MODE=demo && setup.bat start`.
 
-Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_HOST`, `CF_REDIS_PORT` (y `CF_POSTGRES_PORT` en `setup.sh`) y `CONTECFLOW_TAREAS` (`auto` por defecto; `celery` o `integrado` para forzar el modo de las tareas programadas).
+Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_HOST`, `CF_POSTGRES_PORT`, `CF_REDIS_PORT`, `CONTECFLOW_TAREAS` (`auto` por defecto; `celery` o `integrado` para forzar el modo de las tareas programadas) y `CONTECFLOW_INFRA_DOCKER` (`0`: no levantar PostgreSQL ni Redis en Docker en el modo local).
 
-### 3.2 `demo`, `clean` y `update` paso a paso (`setup.sh`)
+### 3.2 `demo`, `clean`, `install` y `update` paso a paso
 
-1. **`setup_backend`**
-   - Busca Python 3.10+ (`python3.12` → `python3`), lo instala si falta y crea `.venv` o `venv`.
-   - `pip install -r requirements.txt` solo si cambió el fichero (huella en `<venv>/.req_hash`). Igual con `requirements-ml.txt` (`.req_ml_hash`; en macOS instala además `libomp` para LightGBM). Instala `requirements-discovery.txt` si existe o, si no, `boto3` / `kubernetes` cuando el `.env` tiene `AWS_ACCESS_KEY_ID` / `KUBECONFIG` o `K8S_IN_CLUSTER=true`.
-   - **`setup_docker_infra`**: si Docker responde (intenta arrancar el daemon y espera hasta 3 min), completa el `.env` (`ensure_compose_required_env`), crea los volúmenes persistentes (`ensure_persistent_volumes`), hace `docker compose up -d` (solo `postgres` y `redis`), espera a PostgreSQL (30 s) y Redis (15 s) y, si `DATABASE_URL` era SQLite o un marcador, la cambia a PostgreSQL en `127.0.0.1:5434` y `REDIS_URL` a `127.0.0.1:6381` (`patch_env_for_docker`). Si algo falla, **vuelve a SQLite** (`revert_env_to_sqlite`) y sigue.
-   - Si no hay `.env`, copia `.env.example` (o escribe uno mínimo). Ojo: con Docker, el paso anterior ya ha creado un `.env` mínimo y entonces **no se copia** `.env.example`.
-   - Completa el `.env` (ver [3.5](#35-qué-escribe-en-env)) y regenera `SECRET_KEY` si es corta o un marcador.
-   - Migra con `scripts/migrar.py` (copia previa si hay migraciones destructivas; [5.4](#54-copia-automática-antes-de-migrar)) y comprueba el esquema real con `scripts/comprobar_esquema.py`. Si falla, **se para**: no arranca con un esquema a medias.
-   - Prepara el rol de aplicación sin privilegios (`scripts/rol_de_aplicacion.py`) si la base es PostgreSQL ([5.2](#52-rol-de-aplicación-y-rls)).
-   - Si la base no tiene usuarios y es SQLite, la rehace desde cero con Alembic.
+1. **`[PASO 1/3] Configurando backend`**
+   - Busca Python 3.10+, lo instala si falta y crea `.venv`.
+   - `pip install -r requirements.txt` solo si cambió el fichero (huella en `.venv/.req_hash`). Igual con `requirements-ml.txt` (`.req_ml_hash`; en macOS instala además `libomp` para LightGBM). Instala `requirements-discovery.txt` si existe o, si no, `boto3` / `kubernetes` cuando el `.env` tiene `AWS_ACCESS_KEY_ID` / `KUBECONFIG` o `K8S_IN_CLUSTER=true`.
+   - **`scripts/preparar_local.py env`**: si no hay `.env` (o está vacío) copia `.env.example`; después rellena solo lo que falta o es un marcador (ver [3.5](#35-qué-escribe-en-env)). Si `ENVIRONMENT` no es un valor admitido (`app/core/entorno.py`, la misma tabla que usa `Settings`), **se para**.
+   - **`scripts/preparar_local.py infra`**: si hay Docker (intenta arrancar el daemon y espera hasta 3 min) y la base del `.env` es una SQLite **sin datos** (instalación nueva) o ya es el PostgreSQL de Docker, completa lo que el compose exige, crea los volúmenes persistentes, levanta `postgres` y `redis`, espera a PostgreSQL (30 s) y Redis (15 s) y apunta `DATABASE_URL` a PostgreSQL en `127.0.0.1:5434` y `REDIS_URL` a `127.0.0.1:6381`. Una SQLite con usuarios **se conserva** (no se cambia de base a nadie en silencio); un PostgreSQL propio no se toca; si `DATABASE_URL` viene del entorno del proceso, no hace nada. Si el `.env` ya apunta al PostgreSQL de Docker y Docker no responde, **se para**. Sin Docker, SQLite.
+   - **`scripts/preparar_local.py base --rehacer-vacia`**: con SQLite, `PRAGMA quick_check` (si falla, quita `-wal`/`-shm` y repite; si sigue mal, se para) y, si la base no tiene usuarios, la rehace desde cero; migra con `scripts/migrar.py` (base vacía: esquema de los modelos + `stamp`; con datos: `upgrade head` con copia previa si hay migraciones destructivas, [5.4](#54-copia-automática-antes-de-migrar)), comprueba el esquema real con `scripts/comprobar_esquema.py` (si falla, **se para**), prepara el rol de aplicación sin privilegios con PostgreSQL (`scripts/rol_de_aplicacion.py`, [5.2](#52-rol-de-aplicación-y-rls)) y dice el estado de pgvector.
    - `sync_demo_passwords` (ver [3.9](#39-primer-acceso-y-usuarios-demo)).
-2. **`setup_frontend`**: instala Node si falta y ejecuta `npm install --no-fund --no-audit --prefer-offline --legacy-peer-deps` en `frontend/` solo si cambió `package.json` (huella en `node_modules/.pkg_hash`) o falta Vite.
-3. **Datos**: `demo` → `prepare_demo_database` (`python -m app.db.seed`); `clean` → `prepare_admin_only_database` (`python scripts/reset_to_admin_only.py`). Ambos se niegan (salida 2) si `ENVIRONMENT` no es `development`, `dev`, `local`, `test`, `testing` o `demo`. Esos alias los acepta también la API: `Settings` los normaliza (`dev`, `local`, `demo` → `development`; `testing` → `test`), y un valor que no conoce hace que el setup se pare antes de arrancar nada ([6.3](#63-variables-imprescindibles-para-implantar)). `update` se detiene aquí.
-4. **`start_services`** (también es todo lo que hace `start`):
-   - Con SQLite y `sqlite3` disponible, `PRAGMA quick_check`; si falla, borra `-wal`/`-shm` y vuelve a comprobar.
-   - Prepara el frontend si falta, aplica migraciones pendientes y comprueba el esquema.
-   - Mata lo que escuche en `BACKEND_PORT` y `FRONTEND_PORT`.
-   - **Modo de las tareas programadas** (`scripts/modo_tareas.py`, el mismo en `setup.bat`): busca un Redis que responda — el de `REDIS_URL`, uno local en 6379 o el de Docker en `CF_REDIS_PORT` (6381) con `REDIS_PASSWORD` — y, si el `.env` no tenía `REDIS_URL`, escribe el que respondió. Con Redis: modo **celery**. Sin Redis: modo **integrado**, con un aviso claro, y no se lanzan procesos que fallarían. `CONTECFLOW_TAREAS=celery|integrado` lo fuerza.
-   - Arranca la API: `uvicorn app.main:app --host ${BACKEND_HOST:-127.0.0.1} --port $BACKEND_PORT --workers 1` con `ENABLE_APSCHEDULER=0 ENABLE_CELERY_BEAT=1` (celery) o `ENABLE_APSCHEDULER=1 ENABLE_CELERY_BEAT=0` (integrado: APScheduler replica todo el calendario de beat dentro de la API), y espera a `/health` (600 s).
-   - **`start_background_jobs`** (solo en modo celery): Celery worker (`--concurrency=2`) y Celery beat (`--schedule /tmp/contecflow-celerybeat-schedule`). Si no siguen vivos a los 3 s, avisa.
-   - Limpia la caché de Vite si cambió el código, valida JSX con `frontend/validate.cjs` si existe, arranca `npm run dev -- --port $FRONTEND_PORT` con `API_URL=http://localhost:$BACKEND_PORT`, imprime URLs, el modo de las tareas y los usuarios (`scripts/credenciales_iniciales.py`, [3.9](#39-primer-acceso-y-usuarios-demo)), y abre el navegador. `Ctrl+C` lo para todo.
-5. **`stop_services`**: para worker y beat, mata los PID guardados y lo que quede en los dos puertos. Si hay contenedores en marcha, recuerda `docker compose down` (sin borrar datos).
+2. **`[PASO 2/3] Configurando frontend`**: instala Node si falta (avisa por debajo de 18) y ejecuta `npm install --no-fund --no-audit --prefer-offline --legacy-peer-deps` en `frontend/` solo si cambió `package.json` (huella en `node_modules/.pkg_hash`) o falta Vite.
+3. **Datos**: `demo` → `python -m app.db.seed`; `clean` → `python scripts/reset_to_admin_only.py`; `install` pregunta. Ambos se niegan (salida 2) si `ENVIRONMENT` no es `development`, `dev`, `local`, `test`, `testing` o `demo`. `update` no llega aquí: termina tras el paso 2.
+4. **`[PASO 3/3] Arrancando servicios`** (también lo hace `start`, que antes aplica `preparar_local.py base` sin rehacer nada):
+   - Si falta el entorno virtual o el frontend, los prepara.
+   - `sync_demo_passwords` y **modo de las tareas programadas** (`scripts/modo_tareas.py`): busca un Redis que responda — el de `REDIS_URL`, uno local en 6379 o el de Docker en `CF_REDIS_PORT` (6381) con `REDIS_PASSWORD` — y, si el `.env` no tenía `REDIS_URL`, escribe el que respondió. Con Redis: modo **celery**. Sin Redis: modo **integrado**, con un recuadro `[WARN]`, y no se lanzan procesos que fallarían. `CONTECFLOW_TAREAS=celery|integrado` lo fuerza.
+   - Para lo que quedara de un arranque anterior y libera `BACKEND_PORT` y `FRONTEND_PORT` (espera hasta 15 s a que queden libres; si no, se para).
+   - Arranca la API: `uvicorn app.main:app --host ${BACKEND_HOST:-127.0.0.1} --port $BACKEND_PORT` con `ENABLE_APSCHEDULER=0 ENABLE_CELERY_BEAT=1` (celery) o `ENABLE_APSCHEDULER=1 ENABLE_CELERY_BEAT=0` (integrado: APScheduler replica todo el calendario de beat dentro de la API), y espera a `/health` hasta 600 s (si el proceso muere antes, enseña el log y se para).
+   - En modo celery: worker (colas `celery,documentos`) y beat.
+   - Limpia la caché de Vite si cambió el código (`.ts`, `.tsx`, `.js`, `.jsx`), valida JSX con `frontend/validate.cjs` si cambió, arranca `npm run dev -- --port $FRONTEND_PORT` con `API_URL=http://localhost:$BACKEND_PORT` y espera hasta 300 s (si no responde, se para).
+   - Imprime URLs, el modo de las tareas y los usuarios (`scripts/credenciales_iniciales.py`, [3.9](#39-primer-acceso-y-usuarios-demo)), y abre el navegador.
+5. **`stop`**: para worker, beat, API y web y lo que quede en los dos puertos; si hay contenedores de Contecflow en marcha, lo recuerda (`preparar_local.py aviso-docker`), sin pararlos.
 
-Para abrir la API a la red local: `BACKEND_HOST=0.0.0.0 ./setup.sh start`.
+Para abrir la API a la red local: `BACKEND_HOST=0.0.0.0 ./setup.sh start` o `set BACKEND_HOST=0.0.0.0` antes de `setup.bat start`.
 
-### 3.3 Diferencias de `setup.bat` (Windows)
+### 3.3 Lo que cambia por sistema
 
-- **No levanta PostgreSQL ni Redis en Docker** en modo local: usa la `DATABASE_URL` del `.env` (SQLite por defecto). Docker solo interviene en `docker`, `docker-status`, `docker-stop` y `docker-clean`.
-- El `.env` nuevo lo escribe desde cero (no copia `.env.example`). `REDIS_URL` la escribe `scripts/modo_tareas.py` al arrancar si encuentra un Redis que responda (local en 6379 o el de Docker en 6381). Si no hay ninguno, arranca en modo **integrado**: avisa en un recuadro `[AVISO]`, la API corre con `ENABLE_APSCHEDULER=1` y **no lanza** las ventanas de worker y beat. Antes (hasta el 23-11-2026) las lanzaba siempre y morían sin Redis, y no corría ninguna tarea programada.
-- Fija `PYTHONUTF8=1` para que el sembrado no falle por la página de códigos de la consola.
-- Instala `pip-system-certs` (certificados de Windows para Python).
-- **Base nueva o sin usuarios (SQLite)**: borra el fichero, crea el esquema con `Base.metadata.create_all` y lo marca con `alembic stamp head`. Con usuarios: `scripts/migrar.py` + `scripts/comprobar_esquema.py`. Después, `apply_migrations` vuelve a migrar y comprobar.
-- Puertos: respeta `BACKEND_PORT` y `FRONTEND_PORT` si están definidos (`set BACKEND_PORT=8010` antes de `setup.bat start`; 8000 y 3000 por defecto) y pasa `API_URL` al proxy de Vite. `BACKEND_HOST` también se respeta.
-- Lanza cada proceso en una ventana minimizada («Contecflow Backend», «Contecflow Worker», «Contecflow Beat», «Contecflow Frontend»); `stop` las cierra por título y libera los puertos. Espera hasta 180 s a backend y frontend.
-- Worker con `--pool=solo` (Celery en Windows no usa el pool por defecto), solo en modo celery.
-- `backup` y `restore <carpeta>` llaman a `scripts/copia_local.py` ([10](#10-copias-de-seguridad-y-restauración)); `restore` verifica la copia antes de parar nada.
+| | `setup.sh` (Linux, macOS, Git Bash) | `setup.bat` (Windows) |
+|---|---|---|
+| Python si falta | Homebrew, apt, dnf, yum, pacman, zypper o apk | Descarga 3.12.7 de python.org; además instala `pip-system-certs` (certificados de Windows para Python, proxy corporativo) |
+| Node si falta | Homebrew o NodeSource / paquetes del sistema | Descarga 20.11.0 de nodejs.org |
+| Procesos | En segundo plano con su PID en `${TMPDIR:-/tmp}`; `Ctrl+C` en ese terminal o `./setup.sh stop` los para | Una ventana minimizada por proceso («Contecflow Backend», «Worker», «Beat», «Frontend»); `setup.bat stop` las cierra por título y libera los puertos |
+| Worker de Celery | `--concurrency=2` | `--pool=solo` (Celery en Windows no usa el pool por defecto) |
+| Consola | — | `PYTHONUTF8=1` para que el sembrado no falle por la página de códigos (también lo fija `setup.sh`, por igual) |
 
 ### 3.4 Modo Docker (`setup docker`)
 
@@ -314,23 +311,25 @@ Lo hace `scripts/docker_stack.py` (igual en los dos lanzadores): completa el `.e
 
 ### 3.5 Qué escribe en `.env`
 
-Nunca sobrescribe un valor válido; solo rellena lo que falta o es un marcador (`CHANGE_ME…`, `REPLACE_ME…`, `TODO…`, `PLACEHOLDER…`).
+Nunca sobrescribe un valor válido; solo rellena lo que falta o es un marcador (`CHANGE_ME…`, `REPLACE_ME…`, `TODO…`, `PLACEHOLDER…`, `YOUR_…`). Lo hace `scripts/preparar_local.py` (los dos lanzadores) o `scripts/docker_stack.py` (modo Docker).
 
 | Variable | Quién | Valor |
 |---|---|---|
-| `SECRET_KEY` | ambos | 64 hex aleatorios si falta, mide < 32 o es un marcador (`setup.bat`: `scripts/rotar_secret_key.py`) |
-| `CLIENT_PORTAL_SECRET`, `WEBHOOK_SECRET` | `setup.sh` | 64 hex aleatorios si faltan (`setup.bat` añade un valor fijo de desarrollo a `CLIENT_PORTAL_SECRET` si falta) |
-| `SUPERADMIN_EMAIL` | ambos | `admin@company.com` si falta |
-| `SUPERADMIN_PASSWORD`, `DEFAULT_USER_PASSWORD` | ambos | Aleatorias (+ `Aa1!`) si faltan o son débiles (`setup.sh` también sustituye `contecflow2024!`) |
-| `ENVIRONMENT` | ambos | `development` si falta; si el valor no es canónico ni un alias admitido, el setup se para |
-| `POSTGRES_USER`, `POSTGRES_DB`, `MINIO_ROOT_USER` | `setup.sh` con Docker, `docker_stack.py` | `contecflow` |
+| Todo el fichero | `preparar_local.py env` | Si no hay `.env` (o está vacío), una copia de `.env.example` |
+| `SECRET_KEY` | `preparar_local.py env` | 64 hex aleatorios si falta, mide < 32 o es un marcador |
+| `CLIENT_PORTAL_SECRET`, `WEBHOOK_SECRET` | `preparar_local.py env` | 64 hex aleatorios si faltan o son un marcador |
+| `SUPERADMIN_EMAIL` | `preparar_local.py env` | `admin@company.com` si falta |
+| `SUPERADMIN_PASSWORD`, `DEFAULT_USER_PASSWORD` | `preparar_local.py env` | Aleatorias (+ `Aa1!`) si **faltan** o son un marcador. Una que ya existe **no se cambia** en desarrollo o pruebas aunque sea débil (p. ej. `contecflow2024!`): solo se avisa. Fuera de desarrollo/pruebas, una débil se sustituye por una aleatoria y se dice con claridad |
+| `ENVIRONMENT` | `preparar_local.py env` | `development` si falta; si el valor no es canónico ni un alias admitido, el setup se para |
+| `ANALITICA_CLAVE_FIRMA` | `preparar_local.py env`, `docker_stack.py` | Clave de firma de recibos del motor analítico, si falta |
+| `ALLOWED_ORIGINS` | `preparar_local.py env` / `docker_stack.py` | Añade `http://localhost:$FRONTEND_PORT` y `http://localhost:$BACKEND_PORT` (local) o el origen de la web (Docker, `http://localhost:8080`); sin él el login da 403 por CSRF |
+| `POSTGRES_USER`, `POSTGRES_DB`, `MINIO_ROOT_USER` | `preparar_local.py infra` (con Docker), `docker_stack.py` | `contecflow` |
 | `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD` | ídem | Aleatoria; si el volumen ya existe, `contecflow_dev` para no romper la autenticación |
 | `REDIS_PASSWORD` | ídem | Aleatoria (Redis con `requirepass`; la app la añade a `REDIS_URL`) |
-| `DATABASE_URL`, `REDIS_URL` | `setup.sh` con Docker | PostgreSQL `127.0.0.1:5434` y Redis `127.0.0.1:6381` |
-| `REDIS_URL` | ambos, al arrancar (`scripts/modo_tareas.py`) | El primer Redis que responda (6379 local o el de Docker), solo si faltaba |
+| `DATABASE_URL`, `REDIS_URL` | `preparar_local.py infra` (instalación nueva con Docker) | PostgreSQL `127.0.0.1:${CF_POSTGRES_PORT:-5434}` y Redis `127.0.0.1:${CF_REDIS_PORT:-6381}` |
+| `REDIS_URL` | `scripts/modo_tareas.py`, al arrancar | El primer Redis que responda (6379 local o el de Docker), solo si faltaba |
 | `APP_DB_USER`, `APP_DB_PASSWORD`, `DATABASE_MIGRATIONS_URL` | `scripts/rol_de_aplicacion.py`, `docker_stack.py` | Rol `contecflow_app` con contraseña generada; las migraciones van con el dueño |
 | `METRICS_AUTH_TOKEN`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | `docker_stack.py` | Aleatorios (`admin` como usuario) |
-| `ALLOWED_ORIGINS` | `docker_stack.py` | Añade el origen de la web (`http://localhost:8080`); sin él el login da 403 por CSRF |
 
 El `.env` contiene secretos: no se sube al repositorio. Lista completa de variables: [6](#6-configuración-y-variables-de-entorno) y `docs/REFERENCIA_DE_AJUSTES.md`.
 
@@ -338,15 +337,15 @@ El `.env` contiene secretos: no se sube al repositorio. Lista completa de variab
 
 | Proceso | Linux / macOS (`setup.sh`) | Windows (`setup.bat`) |
 |---|---|---|
-| API | `/tmp/contecflow-backend.log` (PID en `/tmp/contecflow-backend.pid`) | `%TEMP%\contecflow-backend.log` y `.err.log` |
-| Web (Vite) | `/tmp/contecflow-frontend.log` (`.pid`) | `%TEMP%\contecflow-frontend.log` y `.err.log` |
-| Worker | `/tmp/contecflow-worker.log` (`.pid`) | `%TEMP%\contecflow-worker.log` |
-| Beat | `/tmp/contecflow-beat.log` (`.pid`); calendario en `/tmp/contecflow-celerybeat-schedule` | `%TEMP%\contecflow-beat.log`; `%TEMP%\contecflow-celerybeat-schedule` |
+| API | `${TMPDIR:-/tmp}/contecflow-backend.log` (PID en `contecflow-backend.pid`) | `%TEMP%\contecflow-backend.log` y `.err.log` |
+| Web (Vite) | `${TMPDIR:-/tmp}/contecflow-frontend.log` (`.pid`) | `%TEMP%\contecflow-frontend.log` y `.err.log` |
+| Worker | `${TMPDIR:-/tmp}/contecflow-worker.log` (`.pid`) | `%TEMP%\contecflow-worker.log` |
+| Beat | `${TMPDIR:-/tmp}/contecflow-beat.log` (`.pid`); calendario en `contecflow-celerybeat-schedule` | `%TEMP%\contecflow-beat.log`; `%TEMP%\contecflow-celerybeat-schedule` |
 | Docker | `docker compose logs -f api worker beat` | igual |
 
 ### 3.7 Puertos y host
 
-`BACKEND_PORT=8010 FRONTEND_PORT=3010 ./setup.sh start` cambia los puertos en Linux/macOS; en Windows, `set BACKEND_PORT=8010` y `set FRONTEND_PORT=3010` antes de `setup.bat start`; con `make`, `make dev BACKEND_PORT=8010`. `CF_POSTGRES_PORT` y `CF_REDIS_PORT` cambian los que se escriben en `DATABASE_URL`/`REDIS_URL` y, en `setup.sh`, también dónde publica Docker PostgreSQL y Redis. Si cambias `FRONTEND_PORT`, añade el origen nuevo a `ALLOWED_ORIGINS` en un `.env` ya creado.
+`BACKEND_PORT=8010 FRONTEND_PORT=3010 ./setup.sh start` cambia los puertos en Linux/macOS; en Windows, `set BACKEND_PORT=8010` y `set FRONTEND_PORT=3010` antes de `setup.bat start`; con `make`, `make dev BACKEND_PORT=8010`. `CF_POSTGRES_PORT` y `CF_REDIS_PORT` cambian dónde publica Docker PostgreSQL y Redis en el modo local y lo que se escribe en `DATABASE_URL`/`REDIS_URL` (los dos lanzadores). Los orígenes de `FRONTEND_PORT` y `BACKEND_PORT` se añaden solos a `ALLOWED_ORIGINS`.
 
 ### 3.8 Instalación manual (sin los scripts)
 
@@ -505,7 +504,7 @@ Con PostgreSQL, la aplicación no debe conectar como dueño ni superusuario (se 
 
 Alembic es el único camino del esquema. La API **no migra al arrancar**; solo comprueba ([5.5](#55-comprobación-del-esquema)).
 
-- Cadena lineal de 186 revisiones; cabeza actual **`234_auditorias_f4`** (30-11-2026; `233_citas_de_nexusassist` añade `ai_messages.citas`). La fuente de verdad es `python -m alembic heads`.
+- Cadena lineal de 207 revisiones; cabeza actual **`260_ip_de_accesos_externos`** (01-12-2026; la tabla de [DESPLIEGUE.md](docs/DESPLIEGUE.md) §B.2 recoge cada revisión desde la 214 —y muchas anteriores— con las destructivas). La fuente de verdad es `python -m alembic heads`.
 - **`scripts/migrar.py`** (lo usan `setup.sh`, `setup.bat` y `update`): se niega si hay dos cabezas (y dice cómo arreglarlo), hace la copia previa si toca y aplica `upgrade head`. Sale siempre con 0 o 1.
 - Docker: servicio `migrate` (`alembic upgrade head` + RLS). `make migrate` ejecuta lo mismo que los lanzadores: `scripts/migrar.py` (con copia previa) y `scripts/comprobar_esquema.py`.
 
@@ -1963,7 +1962,7 @@ Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit
 
 ### 15.10 Auditorías de todo tipo (en construcción)
 
-**Estado (30-11-2026):** fases F0, F1, F2, F3, F4, F5 y F6 hechas (sin probar). F0: datos, migración `225_auditorias`, semillas,
+**Estado (30-11-2026):** fases F0 a F7 hechas y probado en la prueba general del 01-12-2026. F0: datos, migración `225_auditorias`, semillas,
 capacidades, GRC y BPM base. F1: **formularios de auditoría** (`/auditorias/formularios`). F2: menú **Auditorías**
 con la bandeja, la ejecución en la web, hallazgos y acciones, el informe PDF y el panel. F3: **planificación**
 (programas y planes recurrentes, calendario, cumplimiento), **LPA** y **escalado**. F4: **auditorías en el móvil
@@ -5114,6 +5113,8 @@ Este README es la guía principal. Los documentos siguientes amplían una parte 
 | [docs/seguridad/rutas_anonimas.md](docs/seguridad/rutas_anonimas.md) | Rutas sin sesión y cómo fijan el contexto de empresa. |
 | [docs/seguridad/empresa_obligatoria.md](docs/seguridad/empresa_obligatoria.md) | Empresa obligatoria en todas las filas: excepciones, deducción, migración 208 y procesos de fondo. |
 | [docs/seguridad/guardas_por_capacidad.md](docs/seguridad/guardas_por_capacidad.md) | Qué capacidad exige cada ruta de la API. |
+| [docs/seguridad/ip_de_accesos_externos.md](docs/seguridad/ip_de_accesos_externos.md) | IP de las consultas de los auditores externos por enlace: fuera de la cadena de auditoría, base legal, plazo, supresión y ficha para el registro de tratamientos (migración 260). |
+| [docs/seguridad/avisos_de_seguridad.md](docs/seguridad/avisos_de_seguridad.md) | Registro público de los avisos de seguridad del producto (ver SECURITY.md). |
 | [docs/integraciones/pruebas_de_conexion.md](docs/integraciones/pruebas_de_conexion.md) | Qué comprueba cada botón de prueba de conexión. |
 | [docs/integraciones/MCP.md](docs/integraciones/MCP.md) | Servidor MCP para agentes de código. |
 | [docs/integraciones/TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) | «Del ticket al PR»: diseño, seguridad y límites. |

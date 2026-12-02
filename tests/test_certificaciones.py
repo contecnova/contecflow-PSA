@@ -20,6 +20,8 @@ from __future__ import annotations
 import importlib.util
 import textwrap
 from datetime import date, datetime, timedelta, timezone
+
+from app.core import timeutil
 from pathlib import Path
 
 import pytest
@@ -395,7 +397,7 @@ def test_la_evidencia_documental_solo_cuenta_aprobada_y_caduca(db, contenido):
     doc.approval_status = ApprovalStatus.approved
     db.commit()
     assert evidencias.estado(db, ev, cfg) == "valida"
-    ev.caduca_el = date.today() - timedelta(days=1)
+    ev.caduca_el = timeutil.today() - timedelta(days=1)  # el «hoy» de la app, no el local (fallaba de 0 a 1 h)
     db.commit()
     assert evidencias.estado(db, ev, cfg) == "caducada"
 

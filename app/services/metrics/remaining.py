@@ -5,7 +5,7 @@ from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
-from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
+from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.services.horario import efectivo as hor
 from app.models.imputation import Imputation
 from app.models.user import User

@@ -59,6 +59,14 @@ class _Usuario:
         self.role = role or UserRole.admin
 
 
+@pytest.fixture(autouse=True)
+def _organizaciones(db):
+    """Las dos organizaciones del fichero existen (claves ajenas, como en PostgreSQL)."""
+    from tests.conftest import organizaciones
+    organizaciones(db, ORG, "org-ajena-h37")
+    db.commit()
+
+
 def _crear_usuario(db, uid="u-h37", org=ORG):
     """El sujeto, como fila.
 
@@ -68,9 +76,11 @@ def _crear_usuario(db, uid="u-h37", org=ORG):
     404. Es la misma forma de acotar que tienen los tickets.
     """
     from app.models.user import User, UserRole, UserStatus
+    from tests.conftest import organizaciones
 
     if db.query(User).filter(User.id == uid).first():
         return
+    organizaciones(db, org)
     db.add(User(
         id=uid, username=uid, email=f"{uid}@example.com", full_name="Sujeto",
         role=UserRole.admin, status=UserStatus.active,

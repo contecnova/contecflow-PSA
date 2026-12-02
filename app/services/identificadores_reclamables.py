@@ -465,7 +465,8 @@ def _enviar_codigo_por_correo(direccion: str, codigo: str) -> bool:
     propia hacen que el lector de buzones lo ignore (`inbound_mail.es_automatico`):
     si llegara como ticket, lo leería quien ocupa la dirección."""
     from app.services.notification_service import ErrorDeCorreo, ServidorSmtp, construir_mensaje, entregar
-    servidor = ServidorSmtp.del_entorno(timeout=15.0)
+    from app.services.settings_service import outbound_http_timeout
+    servidor = ServidorSmtp.del_entorno(timeout=outbound_http_timeout(default=15.0))
     if not servidor.configurado:
         logger.warning("correo_soporte: SMTP sin configurar; no se envía el código")
         return False

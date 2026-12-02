@@ -109,6 +109,7 @@ def test_wiki_sigue_la_visibilidad_del_espacio(db):
     with con_empresa(db, ORG):
         db.add(Project(id="prj-wiki-f4", organization_id=ORG, code="PRJ-WF4", name="Proyecto oculto",
                        project_type=ProjectType.consulting, status=ProjectStatus.active, created_by=ADMIN))
+        db.flush()   # sin relationship entre los dos, el orden de inserción lo da el flush (claves ajenas)
         db.add(WikiSpace(id="esp-f4", organization_id=ORG, project_id="prj-wiki-f4", name="Oculto", slug="oculto-f4"))
         db.add(WikiPage(id="pag-f4", organization_id=ORG, space_id="esp-f4", title="Granate",
                         slug="granate", content_text="El protocolo granate del proyecto oculto."))

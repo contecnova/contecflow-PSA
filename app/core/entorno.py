@@ -14,7 +14,9 @@ from __future__ import annotations
 import os
 import sys
 
-ENTORNOS_SEGUROS = frozenset({"development", "dev", "local", "test", "testing", "demo"})
+# Las tablas de entornos (`ENTORNOS_SEGUROS`, `ALIAS_DE_ENTORNO`) viven en `app/core/entornos_admitidos.py`
+# (01-12-2026): `Settings` las necesita y este módulo necesita `Settings`.
+from app.core.entornos_admitidos import ENTORNOS_SEGUROS
 
 
 def exigir_entorno_no_productivo(operacion: str) -> None:

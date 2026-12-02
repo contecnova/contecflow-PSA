@@ -227,8 +227,8 @@ export default function IncidentAssignmentPanel() {
               <div className="iap-grafico">
                 <ResponsiveContainer width="100%" height={Math.max(180, Math.min(candidates.length, 12) * 28)}>
                   <BarChart data={candidates.slice(0, 12)} layout="vertical" margin={{ left: 8, right: 8 }}>
-                    <XAxis type="number" tick={{ fontSize: 10, fill: tokens.textColor }} allowDecimals={false} />
-                    <YAxis dataKey="agent_name" type="category" width={120} tick={{ fontSize: 10, fill: tokens.textColor }} />
+                    <XAxis type="number" tick={{ fontSize: 'var(--text-2xs)', fill: tokens.textColor }} allowDecimals={false} />
+                    <YAxis dataKey="agent_name" type="category" width={120} tick={{ fontSize: 'var(--text-2xs)', fill: tokens.textColor }} />
                     <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} labelStyle={etiquetaDelTema(tokens)} />
                     <Bar dataKey="open_tickets" name={t('incidentassignment.tickets_abiertos')} fill="var(--accent)" radius={[0, 3, 3, 0]} />
                   </BarChart>

@@ -8,7 +8,9 @@ Complete test suite for BI Dashboard Collaboration features v23.10.50
 - Real-time updates
 """
 import json
-from tests.conftest import auth
+
+import pytest
+from tests.conftest import auth, usuario_de_prueba
 from sqlalchemy import text
 
 from app.models.bi_collaboration import (
@@ -18,6 +20,16 @@ from app.models.bi_collaboration import (
 )
 # D-28 (30-11-2026): los avisos de un panel viven en la bandeja común.
 from app.models.enterprise import Notification as DashboardNotification
+
+
+@pytest.fixture(autouse=True)
+def _destinatarios(db):
+    """Las personas con las que se comparte existen y son de la empresa de test (01-12-2026:
+    compartir con un id que no es de la empresa da 404)."""
+    for uid in ("user-analyst-1", "user-pm-1", "user-admin-2", "user-revoke", "user-collaborator",
+                "user-0", "user-1"):
+        usuario_de_prueba(db, uid, "1")
+    db.commit()
 
 
 class TestBiCollaborationComments:
@@ -235,6 +247,19 @@ class TestBiCollaborationSharing:
             DashboardShare.id == share_id
         ).all()
         assert len(rows) == 0
+
+    def test_no_se_comparte_con_alguien_de_otra_empresa_ni_inexistente(self, client, admin_token, db):
+        """01-12-2026: el destinatario ha de ser de la misma empresa (antes se aceptaba cualquier id)."""
+        usuario_de_prueba(db, "user-de-otra", "org-bi-otra")
+        db.commit()
+        for uid in ("user-de-otra", "no-existe"):
+            res = client.post(
+                "/api/v1/bi/collaboration/dashboards/finance/shares",
+                headers=auth(admin_token),
+                json={"target_user_id": uid, "target_user_name": "X", "permission": "view"},
+            )
+            assert res.status_code == 404, res.text
+        assert db.query(DashboardShare).filter(DashboardShare.user_id.in_(["user-de-otra", "no-existe"])).count() == 0
 
 
 class TestBiDashboardVersioning:

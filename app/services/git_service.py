@@ -472,3 +472,17 @@ def suggest_branch_name(task) -> dict:
     code       = getattr(task, "code", None) or str(task.id)
     branch_name = f"{prefix}/{code}-{slug}"
     return {"task_id": task.id, "task_code": code, "branch_name": branch_name, "prefix": prefix}
+
+
+def con_codigo_de_tarea(db, usuario, items: list) -> list:
+    """Sin ids a la vista (30-11-2026): cada fila con el código de su tarea (atributo no mapeado).
+
+    02-12-2026: antes en la capa API (`_con_codigo_de_tarea`).
+    """
+    from app.models.task import Task
+    ids = {getattr(i, "task_id", None) for i in items} - {None}
+    codigos = dict(db.query(Task.id, Task.code).filter(
+        Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()) if ids else {}
+    for i in items:
+        i.task_code = codigos.get(getattr(i, "task_id", None))
+    return items

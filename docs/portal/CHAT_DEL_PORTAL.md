@@ -289,7 +289,7 @@ Postgres (`batch_alter_table`), deshacer real.
 
 **BPM.** El proceso sembrado `portal_conversation` cubre ahora los tres chats (descripción en la semilla y en es/en/zh).
 
-Tests (escritos, sin ejecutar): `tests/test_chat_en_vivo_completo_2026_11_24.py`; frontend
+Tests (ejecutados en la prueba general del 01-12-2026): `tests/test_chat_en_vivo_completo_2026_11_24.py`; frontend
 `src/__tests__/chatEnVivoYChatUnico.test.ts`.
 
 ## 11. Un solo chat: las mismas piezas en el interno y en el portal
@@ -421,5 +421,5 @@ portal crea `marta.ruiz@cliente-demo.example.com` y `jorge.lima@cliente-demo.exa
   ronda registra el consentimiento y el periodo grabado; el fichero de `collaboration_recordings` sigue siendo la
   implementación local de siempre.
 
-Tests (escritos, sin ejecutar): `tests/test_chat_del_portal_2026_11_24.py`,
+Tests (ejecutados en la prueba general del 01-12-2026): `tests/test_chat_del_portal_2026_11_24.py`,
 `tests/test_chat_del_portal_colaboracion_2026_11_24.py`, `tests/test_grabacion_con_consentimiento_2026_11_24.py`; frontend `src/__tests__/chatDelPortal.test.ts`.

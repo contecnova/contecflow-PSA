@@ -28,7 +28,8 @@ from sqlalchemy.orm import Session
 
 from app.models.auditorias import ORIGEN_MODULO, AudAccion, AudAuditoria, AudHallazgo
 from app.services.auditorias.comun import org_o_nada, puede
-from app.services.auditorias.ejecucion import PLANIFICACION, hoy, independencia, iso, tipo_de
+from app.services.auditorias.ejecucion import PLANIFICACION, independencia
+from app.services.auditorias.nucleo import hoy, iso, tipo_de
 
 URL = "/auditorias/{id}"
 URL_CERT = "/certificaciones?tab=auditorias"

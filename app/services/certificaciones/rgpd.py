@@ -3,9 +3,11 @@
 Datos personales del módulo:
 - **auditores y consultores externos** (`cert_auditores`: nombre, correo,
   cualificaciones, conflictos de interés, NDA) y lo que consultaron con su acceso
-  temporal (entradas marcadas de la auditoría encadenada: IP y momento; D-15, migración 242.
-  Son evidencia de solo añadir: la supresión ya no puede borrar la IP de cada consulta, que
-  además ya estaba en esa auditoría antes de unificar; se seudonimiza la ficha);
+  temporal (entradas marcadas de la auditoría encadenada, D-15, migración 243: qué y cuándo. Desde
+  la migración 260 la IP de cada consulta vive aparte, en `ip_de_accesos_externos`, y la cadena solo
+  guarda su referencia y su huella: la supresión borra la IP (salvo bloqueo legal) sin romper la
+  cadena; las consultas anteriores a la 260 la conservan en la cadena —ver
+  docs/seguridad/ip_de_accesos_externos.md—; se seudonimiza la ficha);
 - **personas internas** como responsables, implantadores, evaluadores, quienes
   prueban, corrigen o cierran (claves ajenas a `users`, que tras la supresión
   apuntan a la ficha ya seudonimizada: no se tocan aquí).
@@ -13,7 +15,7 @@ Datos personales del módulo:
 - `copia_auditor` / `suprimir_auditor`: por ficha o por correo (desde una
   solicitud RGPD de `cab_service/gdpr.py`). Suprimir seudonimiza la ficha
   (`[ERASED]`), borra correo, cualificaciones y conflictos, revoca sus accesos y
-  quita la IP de su registro de consultas. La traza de QUÉ auditó se conserva
+  borra la IP de sus consultas (tabla aparte desde la 260). La traza de QUÉ auditó se conserva
   (obligación legal de las auditorías), salvo que no haya bloqueo legal y se pida
   expresamente lo contrario fuera del módulo. Bajo bloqueo legal
   (`cert_auditores`), no se toca (409).
@@ -86,6 +88,10 @@ def _suprimir(db: Session, a: CertAuditor) -> None:
     for x in db.query(CertAcceso).filter(CertAcceso.auditor_id == a.id).all():
         if x.revocado_en is None:
             x.revocado_en = ahora()
+    # 01-12-2026 (migración 260): la IP de sus consultas (de este módulo y del de Auditorías) vive fuera de la
+    # cadena y se borra aquí, salvo bloqueo legal (docs/seguridad/ip_de_accesos_externos.md).
+    from app.services.ip_de_accesos_externos import suprimir as suprimir_ips
+    suprimir_ips(db, a.organization_id, [f"auditor:{a.id}"])
 
 
 def suprimir_auditor(db: Session, usuario, auditor_id: str) -> dict:

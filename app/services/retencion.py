@@ -215,4 +215,13 @@ def pasada_diaria(db, org) -> dict:
         except Exception:
             db.rollback()
             logger.exception("retención de grabaciones del portal de %s", org)
+        # 01-12-2026 (migración 260): IP de las consultas de los externos por enlace, a los
+        # `EXTERNAL_ACCESS_IP_RETENTION_DAYS` (salvo bloqueo legal; docs/seguridad/ip_de_accesos_externos.md).
+        try:
+            from app.services.ip_de_accesos_externos import purgar_vencidas
+            informe["ips_de_accesos_externos"] = purgar_vencidas(db, org)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("retención de las IP de accesos externos de %s", org)
     return informe

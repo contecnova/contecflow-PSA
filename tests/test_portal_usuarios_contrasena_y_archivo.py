@@ -195,6 +195,9 @@ def test_otra_empresa_no_toca_sus_usuarios(client, db, admin_token):
     from app.models.mfa import Organization
     if db.get(Organization, "org-pu-b") is None:
         db.add(Organization(id="org-pu-b", name="B", slug="org-pu-b", is_active=True))
+        # Claves ajenas encendidas en la suite (cierre 01-12-2026): la empresa
+        # se guarda antes que su usuario del portal (no hay relationship que ordene).
+        db.flush()
     db.add(ClientUser(id="cu-org-b", organization_id="org-pu-b", full_name="Ajena", email="ajena@b.example",
                       is_active=True))
     db.commit()

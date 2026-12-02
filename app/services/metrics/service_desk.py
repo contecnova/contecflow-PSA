@@ -11,7 +11,7 @@ from app.models.service_desk import Ticket
 from sqlalchemy import case
 from ._registro import register_metric
 from app.models.service_desk._enums import TicketPriority, TicketStatus, TicketType
-from app.services.textos_de_salida_etiquetas import Rotulos, etiqueta_de_metrica
+from app.services.rotulos import Rotulos, etiqueta_de_metrica
 
 # 01-12-2026 (cierre del 12d): eran diccionarios en castellano fijo (y uno repetido dentro de una
 # función); ahora el rótulo sale del catálogo (`ticket.*`) en el idioma de quien pide el informe.

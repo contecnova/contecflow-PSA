@@ -262,7 +262,7 @@ implantó (`cert_sod_implantador_no_prueba`), quien corrigió un hallazgo o hizo
   (cerrados), `cert_incidentes` (cerrados o descartados, con comunicaciones), `cert_auditores` (inactivos) y
   (`cert_accesos_registro` dejó de ser tipo en la 243: las consultas son evidencia en la auditoría común). Textos `retencion_tipo_cert_*`.
 - **RGPD** (`certificaciones/rgpd.py`): auditores externos (copia y supresión por ficha o por correo desde las
-  solicitudes RGPD de `cab_service/gdpr.py`: seudonimiza, revoca accesos y quita la IP del registro; bajo bloqueo
+  solicitudes RGPD de `cab_service/gdpr.py`: seudonimiza, revoca accesos y borra la IP de sus consultas —desde la migración 260 vive aparte, en `ip_de_accesos_externos`, con plazo y bloqueo legal; ver [seguridad/ip_de_accesos_externos.md](seguridad/ip_de_accesos_externos.md)—; bajo bloqueo
   legal, 409 `cert_auditor_bajo_bloqueo_legal`); las personas internas reciben sus papeles en la copia RGPD
   (`certification_*`).
 - **Privilegio mínimo:** capacidades propias; el auditor externo solo ve su programa y solo lee.

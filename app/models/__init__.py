@@ -306,6 +306,9 @@ from app.models.cierres_multitenant import (  # noqa: F401,E402
 # Superadmin con empresa elegida y registro agregado de sus lecturas (rev. 220, 30-11-2026,
 # docs/seguridad/multitenant.md §5.1)
 from app.models.acceso_de_superadmin import AccesoDeSuperadmin, LecturaDeSuperadmin  # noqa: F401,E402
+# IP de las consultas de los externos por enlace, fuera de la cadena de auditoría (rev. 260, 01-12-2026,
+# docs/seguridad/ip_de_accesos_externos.md)
+from app.models.ip_de_accesos_externos import IpDeAccesoExterno  # noqa: F401,E402
 # Etiquetas comunes: privadas, catálogo de espacio y libres (D-26, rev. 244, 01-12-2026)
 from app.models.etiquetas import Etiqueta, EtiquetaEnlace  # noqa: F401,E402
 # Índice de conocimiento común y preguntas con cita (F2 del gestor documental, rev. 224,

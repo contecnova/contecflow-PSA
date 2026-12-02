@@ -90,6 +90,17 @@ def entorno(db):
     db.add(canal)
     db.flush()
 
+    # Con las claves ajenas encendidas en conftest (cierre 01-12-2026) los
+    # autores tienen que existir: dos usuarios y un usuario del portal.
+    from app.models.client_portal import ClientUser
+    from tests.conftest import usuario_de_prueba
+    for uid in ("usuario-custodio", "usuario-cualquiera"):
+        usuario_de_prueba(db, uid, org_id)
+    db.add(ClientUser(id="cliente-custodio", organization_id=org_id,
+                      full_name="Cliente custodio", email="cliente-custodio@x.com",
+                      is_active=True))
+    db.flush()
+
     viejo = utcnow() - timedelta(days=400)
     mensajes = {
         "de_custodio": CollaborationMessage(
@@ -318,6 +329,8 @@ def _otra_conversacion_con_mensaje_viejo(db, entorno):
     ws_id = entorno["conv"].workspace_id
     conv = CollaborationConversation(organization_id=entorno["org_id"], workspace_id=ws_id, kind="direct")
     db.add(conv)
+    from tests.conftest import usuario_de_prueba
+    usuario_de_prueba(db, "u-x", entorno["org_id"])  # claves ajenas encendidas
     db.flush()
     m = CollaborationMessage(organization_id=entorno["org_id"], conversation_id=conv.id, user_id="u-x",
                              body="fuera del canal", sent_at=utcnow() - timedelta(days=400),

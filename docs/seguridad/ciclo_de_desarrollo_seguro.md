@@ -76,7 +76,7 @@ commit, la prueba de identidad.
 
 **Firmas: obligatorias en producción, opcionales en desarrollo (decisión del 30-11-2026).** «Producción» se
 decide con el mecanismo de entorno que ya existe: `ENVIRONMENT` (variable de entorno o `.env`; sin valor cuenta como
-producción, igual que `setup.sh`) y `ENTORNOS_SEGUROS` de `app/core/entorno.py` (`development`, `dev`, `local`,
+producción, igual que `setup.sh`) y `ENTORNOS_SEGUROS` de `app/core/entornos_admitidos.py` (`development`, `dev`, `local`,
 `test`, `testing`, `demo`); todo lo demás es producción. En producción `revisar` y `publicar` **se niegan** si:
 no hay clave de firma; `versiones/firmantes_permitidos` no tiene ningún firmante real (solo comentarios);
 el commit de revisión no pasa `git verify-commit` (firmante de `versiones/firmantes_permitidos`, con

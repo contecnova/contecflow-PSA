@@ -23,6 +23,9 @@ def _asignador(db, respuesta, monkeypatch):
 
 
 def test_EL_HALLAZGO_no_pisa_la_correccion_del_experto(db, monkeypatch):
+    from tests.conftest import usuario_de_prueba
+    for uid in ("u-luis", "experto"):  # claves ajenas activas (cierre 01-12-2026): las personas existen
+        usuario_de_prueba(db, uid, "1")
     db.add(SemFeedback(text_hash=_text_hash(TEXTO), text_snippet=TEXTO, embedding="[]", item_type="ticket",
                        correct_user_id="u-luis", corrected_by="experto"))
     db.commit()

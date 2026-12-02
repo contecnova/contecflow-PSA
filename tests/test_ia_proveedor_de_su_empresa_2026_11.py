@@ -17,6 +17,7 @@ def test_EL_HALLAZGO_sin_filtro_de_empresa_usa_el_proveedor_de_la_suya(db, monke
     db.add(Organization(id="org-ia-b", name="Otra", slug="otra-ia"))
     db.add(User(id="u-ia-b", username="u_ia_b", email="u-ia-b@example.com", full_name="B", role=UserRole.employee,
                 organization_id="org-ia-b", hashed_password="x"))
+    db.flush()   # la empresa y la persona antes que el proveedor (claves ajenas)
     db.add(AIProvider(id="prov-a", name="De la empresa 1", provider=AIProviderType.anthropic, organization_id="1",
                       is_active=True, is_default=True))
     db.add(AIProvider(id="prov-b", name="De la otra", provider=AIProviderType.anthropic, organization_id="org-ia-b",
@@ -36,6 +37,8 @@ def test_EL_HALLAZGO_sin_filtro_de_empresa_usa_el_proveedor_de_la_suya(db, monke
 
 
 def test_un_proveedor_pedido_por_id_es_de_su_empresa_o_global(db):
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-ajena-x")
     db.add(AIProvider(id="prov-otra", name="Ajena", provider=AIProviderType.anthropic, organization_id="org-ajena-x",
                       is_active=True))
     db.add(AIProvider(id="prov-global", name="Global", provider=AIProviderType.anthropic, organization_id=None,

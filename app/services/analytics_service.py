@@ -132,7 +132,7 @@ def parse_date_range(date_from: Optional[str], date_to: Optional[str]):
 
 def month_label(d) -> str:
     """El mes en el idioma de la petición (01-12-2026, cierre del 12d: antes abreviaturas castellanas fijas)."""
-    from app.services.textos_de_salida_etiquetas import etiqueta_de_mes
+    from app.services.rotulos import etiqueta_de_mes
     return etiqueta_de_mes(d)
 
 

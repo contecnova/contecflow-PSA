@@ -40,7 +40,11 @@ def test_cada_codigo_del_operador_esta_traducido(idioma):
 
 
 def test_el_castellano_de_la_interfaz_es_el_del_catalogo():
-    es = _err_srv("es")
+    # 01-12-2026: se compara el texto que pinta la interfaz (el literal de JS ya interpretado), no su
+    # escritura en el fuente. `documentos_nombre_no_valido` lleva una barra invertida: en el .mjs es
+    # `\\` y en pantalla (y en el catálogo de Python) es una sola.
+    import json
+    es = {k: json.loads(f'"{v}"') for k, v in _err_srv("es").items()}
     for codigo, plantilla in MENSAJES_DEL_OPERADOR.items():
         assert es[codigo] == plantilla, codigo
 

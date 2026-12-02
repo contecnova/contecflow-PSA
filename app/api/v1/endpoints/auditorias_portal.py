@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.auditorias_ficheros import respuesta_de_fichero
 from app.api.v1.endpoints.client_portal import get_current_client
 from app.core.deps import requiere_capacidad
 from app.core.network import ip_del_cliente
@@ -49,8 +50,7 @@ def _leer(db: Session, org: str, fichero: UploadFile) -> bytes:
 
 
 def _fichero(contenido: bytes, tipo: str, nombre: str):
-    from app.api.v1.endpoints.auditorias import _fichero as fichero
-    return fichero(contenido, tipo, nombre)
+    return respuesta_de_fichero(contenido, tipo, nombre)
 
 
 def _con_ip(actor, request: Request):

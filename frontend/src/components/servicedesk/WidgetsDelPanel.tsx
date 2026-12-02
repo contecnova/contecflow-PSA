@@ -351,8 +351,8 @@ export function WidgetRendimiento({ datos }: PropsDeWidget<RendimientoDeAgente[]
       <div className="sdp-grafico" role="img" aria-label={t('sd_mercado.panel.grafico_agentes')}>
         <ResponsiveContainer width="100%" height={Math.max(120, grafico.length * 28 + 30)}>
           <BarChart data={grafico} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
-            <XAxis type="number" allowDecimals={false} tick={{ fill: tokens.text3, fontSize: 11 }} />
-            <YAxis type="category" dataKey="nombre" width={120} tick={{ fill: tokens.text2, fontSize: 11 }} />
+            <XAxis type="number" allowDecimals={false} tick={{ fill: tokens.text3, fontSize: 'var(--text-xs)' }} />
+            <YAxis type="category" dataKey="nombre" width={120} tick={{ fill: tokens.text2, fontSize: 'var(--text-xs)' }} />
             <Tooltip contentStyle={tooltipDelTemaConBorde(tokens)} />
             <Bar dataKey="resueltos" name={t('sd_mercado.panel.resueltos')} stackId="a" fill={tokens.success} />
             <Bar dataKey="abiertos" name={t('sd_mercado.panel.abiertos')} stackId="a" fill={tokens.accent} radius={[0, 4, 4, 0]} />

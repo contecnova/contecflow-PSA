@@ -169,20 +169,26 @@ def _crear_instancia(db, proc, variables: dict, iniciador_id: Optional[str], *, 
     return inst
 
 
-def _seguir(db, inst, confirmar: bool) -> None:
-    """Ejecuta ya lo automático de la instancia (como el motor viejo, en la misma llamada)."""
+def _seguir(db, inst, confirmar: bool) -> dict:
+    """Ejecuta ya lo automático de la instancia (como el motor viejo, en la misma llamada).
+
+    Devuelve el recuento del motor (`jobs_done`, `jobs_failed`)."""
     from app.services import bpmn_engine as motor
     if confirmar:
         db.commit()
-        motor.ejecutar_trabajos(db, instancia_id=inst.id)
-    else:
-        motor.ejecutar_trabajos(db, instancia_id=inst.id, en_linea=True)
+        return motor.ejecutar_trabajos(db, instancia_id=inst.id) or {}
+    return motor.ejecutar_trabajos(db, instancia_id=inst.id, en_linea=True) or {}
 
 
 # ── M4 · flujos de automatización ────────────────────────────────────────────
 
-def m4_arrancar(db, item, now) -> None:
-    """Un disparo de la cola arranca una instancia BPMN del proceso del flujo (y confirma)."""
+def m4_arrancar(db, item, now) -> bool:
+    """Un disparo de la cola arranca una instancia BPMN del proceso del flujo (y confirma).
+
+    Devuelve si algún paso falló ya en esta llamada (o la instancia quedó `failed`): «Ejecutar
+    ahora» lo cuenta en `errors`, como con la cola vieja. El elemento de la cola queda `done`
+    igualmente: los reintentos son del paso, dentro de la instancia.
+    """
     from app.models.billing_reports import AutomationWorkflow
     from app.services.bookings_service import cola_de_flujos as cola
     from app.services.flujos_comunes import retirada
@@ -192,7 +198,7 @@ def m4_arrancar(db, item, now) -> None:
         # Como el viejo: borrado o desactivado después de encolar → se cierra sin ejecutar ni contar error.
         item.status = "done"
         db.commit()
-        return
+        return False
     try:
         proc = asegurar_proceso(db, item.organization_id, ORIGEN_M4, wf.id, permitir_confirmar=True)
     except Exception:  # noqa: BLE001 — sin traducción: el viejo, mientras exista
@@ -200,7 +206,7 @@ def m4_arrancar(db, item, now) -> None:
             raise
         logger.warning("flujo %s: sin proceso ejecutable; se ejecuta en el motor viejo", wf.id, exc_info=True)
         cola._procesar_un_elemento(db, item, now)
-        return
+        return False
     contexto = _json(item.trigger_data) if (item.trigger_data or "").strip().startswith("{") else {}
     inst = _crear_instancia(db, proc, contexto, None, origen_tipo=ORIGEN_M4, origen_id=wf.id)
     # Contadores como en el P0: `run_count` al empezar; éxitos y errores al terminar (`al_terminar`).
@@ -209,8 +215,10 @@ def m4_arrancar(db, item, now) -> None:
     item.bpmn_instance_id = inst.id
     item.status = "done"
     item.processed_at = now
-    _seguir(db, inst, confirmar=True)
+    cuenta = _seguir(db, inst, confirmar=True)
     db.commit()
+    db.refresh(inst)
+    return bool(cuenta.get("jobs_failed")) or inst.status == "failed"
 
 
 def ejecutar_paso_m4(db, inst, paso, cfg: dict, variables: dict) -> dict:
@@ -685,6 +693,7 @@ def _cfg_de_accion(db, inst, element_id: str) -> str:
         n = motor._grafo(db, inst).nodos.get(element_id)
         return n.ext.get("actionConfig") or "{}" if n is not None else "{}"
     except Exception:  # noqa: BLE001 — solo para el texto del motivo
+        logger.warning("_cfg_de_accion: excepcion ignorada", exc_info=True)
         return "{}"
 
 

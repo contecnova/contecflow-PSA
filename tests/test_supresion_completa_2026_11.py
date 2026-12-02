@@ -24,6 +24,7 @@ def test_EL_HALLAZGO_la_supresion_llega_a_las_copias_y_las_credenciales(db, monk
     db.add(User(id="u-sup", username="laura_g", email="laura@cliente.es", full_name="Laura Gómez",
                 role=UserRole.employee, organization_id="1", hashed_password="x", phone="600000000",
                 mfa_enabled=True, mfa_secret="cifrado"))
+    db.flush()   # la persona antes que sus sesiones y códigos (claves ajenas, sin relationship)
     db.add(Opportunity(code="OPP-S1", name="Renovación", client_name="Cliente", contact_name="Laura Gómez",
                        contact_email="laura@cliente.es", organization_id="1"))
     db.add(Opportunity(code="OPP-S2", name="Otra", client_name="Cliente", contact_name="Laura Gómez Pérez",

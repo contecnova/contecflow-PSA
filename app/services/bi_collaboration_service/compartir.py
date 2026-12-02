@@ -66,6 +66,13 @@ def share_dashboard(
 ) -> dict[str, Any]:
     if permission not in SHARE_PERMISSIONS:
         raise ValueError("invalid_permission")
+    # Cierre 01-12-2026: el destinatario es una persona de la misma empresa. Antes se
+    # aceptaba cualquier id (también el de otra empresa o uno inexistente: con claves
+    # ajenas, un 500).
+    from app.core.codigos_de_error import error
+    destino = db.query(User).filter(User.id == target_user_id).first()
+    if destino is None or (organization_id and str(destino.organization_id) != str(organization_id)):
+        raise error(404, "no_encontrado", que="usuario")
     q = db.query(DashboardShare).filter(
         DashboardShare.dashboard_key == dashboard_key,
         DashboardShare.user_id == target_user_id,

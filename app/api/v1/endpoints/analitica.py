@@ -389,10 +389,11 @@ def _flujo_sse(user_id: str, org: str, datos: PreguntaIn, idioma: str):
     """
     from app.db.contexto_de_tenant import con_empresa
     from app.db.session import SessionLocal, publicar_contexto_de_tenant, sin_filtro_de_tenant
+    from app.services.user_service import get_user_by_id
     db = SessionLocal()
     try:
         with sin_filtro_de_tenant(db):
-            usuario = db.query(User).filter(User.id == user_id).first()
+            usuario = get_user_by_id(db, user_id)
         if usuario is None:
             yield _evento_sse({"tipo": "error", "estado_http": 401, "codigo": "sesion_invalida", "params": {}})
             return
@@ -570,6 +571,5 @@ def exportar_metrica(clave: str, datos: ConsultaIn, request: Request,
     descarga = exportar(formato, nombre=nombre_de_fichero(titulo), cabecera=columnas, filas=filas, titulo=titulo,
                         cabeceras={"X-Recibo": recibo} if recibo else None)
     auditar_exportacion(db, current_user, "analitica", formato, len(filas), objeto=clave,
-                        extra={"recibo": recibo, "pregunta_id": r.get("pregunta_id")})
-    db.commit()
+                        extra={"recibo": recibo, "pregunta_id": r.get("pregunta_id")}, confirmar=True)
     return respuesta_de_descarga(descarga)

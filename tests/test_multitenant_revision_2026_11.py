@@ -97,8 +97,14 @@ def test_EL_HALLAZGO_los_ajustes_de_un_ticket_van_con_su_organizacion(db):
     campos.save_ticket_dynamic_fields(db, t.id, {"modelo": "X1"})
     ops.save_pending_snapshot(db, t)
     db.commit()
-    filas = db.query(AppSetting).filter(AppSetting.key.like("sd.ticket.%")).all()
-    assert sorted((f.key.split(".")[2], f.organization_id) for f in filas) == [("dynamic_fields", "1")]
+    # Auditorias F7 (30-11-2026, migracion 242): los campos dinamicos de un ticket
+    # con empresa ya no son un ajuste `sd.ticket.dynamic_fields.<ticket>` sino el
+    # envio del motor de formularios comun (`frm_envios`, origen `ticket`), con la
+    # empresa del ticket. Ningun ajuste por ticket queda (ni global ni de empresa).
+    from app.models.formularios import FrmEnvio
+    assert db.query(AppSetting).filter(AppSetting.key.like("sd.ticket.%")).count() == 0
+    envio = db.query(FrmEnvio).filter(FrmEnvio.origen_tipo == "ticket", FrmEnvio.origen_id == t.id).one()
+    assert envio.organization_id == "1"
     # Migración 200 (23-11-2026): la foto de «en espera» ya no es una clave de
     # AppSetting sino una fila de `sd_ticket_hold_snapshots`, con la empresa del ticket.
     from app.models.service_desk import TicketHoldSnapshot

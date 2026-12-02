@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timedelta, timezone
+
+from app.core import timeutil
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -144,7 +146,8 @@ class TestGetInvoiceSummary:
         assert result["total_paid"] == 0.0
 
     def test_overdue_invoice_counted(self):
-        overdue_inv = _make_invoice("sent", 300.0, due_date=date.today() - timedelta(days=1))
+        # El «hoy» de la app (UTC fuera de petición), no el local: con date.today() fallaba de 0 a 1 h.
+        overdue_inv = _make_invoice("sent", 300.0, due_date=timeutil.today() - timedelta(days=1))
         db = self._db_with([overdue_inv])
         result = get_invoice_summary(db)
         assert result["overdue_count"] == 1

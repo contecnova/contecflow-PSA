@@ -43,7 +43,7 @@ export default function GraficoAnalitico({ grafico }: { grafico: GraficoDeRespue
   }
   const x = g.xAxis?.key as string
   const ejes = {
-    stroke: tokens.text3, tick: { fill: tokens.text2, fontSize: 12 }, tickLine: false,
+    stroke: tokens.text3, tick: { fill: tokens.text2, fontSize: 'var(--text-sm)' }, tickLine: false,
   }
   const rejilla = <CartesianGrid stroke={tokens.surface4} strokeDasharray="3 3" />
   const consejo = <Tooltip formatter={(v: unknown) => formatearCelda(v)}

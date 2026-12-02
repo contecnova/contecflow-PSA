@@ -329,6 +329,14 @@ def exportar_campana(db: Session, org: str, actor: User, campaign_id: str, forma
     return contenido, tipo
 
 
+def nombre_de_campana(db: Session, org: str, campaign_id: str):
+    """El nombre de la campaña (para el fichero exportado; sin ids a la vista). 02-12-2026: antes en la API."""
+    from app.models.seguridad_de_cuentas import AccessReviewCampaign
+    fila = db.query(AccessReviewCampaign.name).filter(AccessReviewCampaign.id == campaign_id,
+                                                     AccessReviewCampaign.organization_id == org).first()
+    return fila[0] if fila else None
+
+
 # ── Lo mío: dispositivos de confianza ──────────────────────────────────────
 
 def olvido_de_dispositivo_auditado(db: Session, usuario: User, device_id: str, origen: Origen) -> dict:

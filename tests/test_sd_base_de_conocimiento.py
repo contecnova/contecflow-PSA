@@ -93,6 +93,12 @@ def test_el_portal_recibe_sugerencias_publicas_y_cuenta_el_desvio(db):
 
 
 def test_el_vector_se_guarda_y_no_se_recalcula_en_cada_sugerencia(db, monkeypatch):
+    """Gestor documental F4 (30-11-2026): la KB ya no guarda vector propio
+    (`kb_sugerencias._modelo` y `sd_kb_articles.embedding` se retiraron); sus
+    articulos viven en el indice comun (fuente `kb`), que guarda el vector al
+    indexar. Lo que se protege es lo mismo: sugerir solo codifica la consulta."""
+    from app.db.contexto_de_tenant import con_empresa
+    from app.services.conocimiento import indice, vectores
     from app.services.service_desk import kb_sugerencias
 
     llamadas = []
@@ -102,11 +108,18 @@ def test_el_vector_se_guarda_y_no_se_recalcula_en_cada_sugerencia(db, monkeypatc
             llamadas.append(len(textos))
             return [[1.0 if "vpn" in t.lower() else 0.0, 1.0] for t in textos]
 
-    monkeypatch.setattr(kb_sugerencias, "_modelo", lambda: Modelo())
-    _articulo(db, "KB-0001")
-    _articulo(db, "KB-0002", titulo="Impresora atascada", body="Abre la bandeja.")
-    kb_sugerencias.sugerir(db, "la vpn falla", solo_publico=False)
-    db.commit()
+    monkeypatch.setattr(vectores, "modelo_local", lambda: (Modelo(), True))
+    a1 = _articulo(db, "KB-0001")
+    a2 = _articulo(db, "KB-0002", titulo="Impresora atascada", body="Abre la bandeja.")
+    with con_empresa(db, "1"):
+        for a in (a1, a2):
+            assert indice.indexar(db, "1", "kb", a.id, forzar=True)["estado"] == "indexado"
+        db.commit()
+    assert llamadas, "al indexar se calcula y se guarda el vector de los articulos"
+    llamadas.clear()
+    primera = kb_sugerencias.sugerir(db, "la vpn falla", solo_publico=False)
+    assert primera and primera[0]["number"] == "KB-0001" and primera[0]["method"] == "vector"
+    assert llamadas == [1], "solo se codifica la consulta: los articulos ya tienen su vector"
     llamadas.clear()
     kb_sugerencias.sugerir(db, "la vpn falla", solo_publico=False)
-    assert llamadas == [1], "solo se codifica la consulta: los articulos ya tienen su vector"
+    assert llamadas == [1], "tampoco en la segunda sugerencia se recalculan los articulos"

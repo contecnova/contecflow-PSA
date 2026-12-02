@@ -7,6 +7,7 @@ Python 3.8+ (el del sistema o el de .venv), sin instalar dependencias.
     python scripts/docker_stack.py arrancar [demo|clean]
     python scripts/docker_stack.py parar
     python scripts/docker_stack.py estado
+    python scripts/docker_stack.py limpiar     # docker-clean: borra solo los volúmenes regenerables
 
 `arrancar`:
   1. Comprueba Docker y, si el daemon está parado, intenta encenderlo.
@@ -530,6 +531,30 @@ def parar() -> None:
     ok("Docker detenido (datos conservados en volúmenes)")
 
 
+def limpiar() -> int:
+    """`setup docker-clean` (01-12-2026: antes cada lanzador lo hacía a su manera y con su lista de
+    entornos). Para todos los perfiles y borra los volúmenes REGENERABLES (`down -v`). PostgreSQL y S3
+    son volúmenes externos, protegidos de `down -v` a propósito: se conservan. Solo en desarrollo o
+    pruebas (`ENTORNOS_SEGUROS`); sin ENVIRONMENT en el .env se trata como producción."""
+    sys.path.insert(0, str(RAIZ))
+    from app.core.entornos_admitidos import ENTORNOS_SEGUROS  # solo datos
+
+    entorno = (Env(ENV).leer("ENVIRONMENT") or "production").strip().strip('"').strip("'").lower()
+    if entorno not in ENTORNOS_SEGUROS:
+        fallo(f"docker-clean borra los volúmenes y ENVIRONMENT={entorno}. Solo en desarrollo o pruebas.")
+        return 2
+    asegurar_docker()
+    info("Parando Docker (todos los perfiles) y borrando los volúmenes regenerables...")
+    r = compose(*TODOS_LOS_PERFILES, "down", "-v", "--remove-orphans")
+    if r.returncode != 0:
+        return r.returncode
+    ok("Docker detenido; borrados Redis, Prometheus, Alertmanager y Grafana.")
+    aviso("Se CONSERVAN los datos de PostgreSQL y S3 (volúmenes externos "
+          + " y ".join(VOLUMENES_PERSISTENTES) + ").")
+    aviso("Para borrarlos de verdad: docker volume rm " + " ".join(VOLUMENES_PERSISTENTES))
+    return 0
+
+
 def estado() -> None:
     asegurar_docker()
     compose(*TODOS_LOS_PERFILES, "ps")
@@ -549,6 +574,8 @@ def main(argv: list) -> int:
         arrancar(modo)
     elif orden == "parar":
         parar()
+    elif orden == "limpiar":
+        return limpiar()
     elif orden == "estado":
         estado()
     else:

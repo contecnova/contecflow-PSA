@@ -122,6 +122,21 @@ def reenviar_acceso_y_auditar(client_id: str, db: Session, actor) -> dict:
     return resultado
 
 
+def _cliente_visible(db: Session, client_org_id):
+    """El cliente (`ClientOrg`) pedido, visible en la sesión; sin id, ninguno.
+
+    02-12-2026: un cliente que no es de la empresa de la sesión (o no existe) era invisible
+    y el acceso se creaba igual en la empresa de quien lo daba, colgado de un cliente ajeno.
+    """
+    if not client_org_id:
+        return None
+    empresa = db.query(ClientOrg).filter(ClientOrg.id == client_org_id).first()
+    if empresa is None:
+        from app.core.codigos_de_error import error
+        raise error(404, "cliente_no_encontrado")
+    return empresa
+
+
 def create_client(payload, db: Session, actor=None) -> dict:
     """Alta de un usuario del portal.
 
@@ -149,7 +164,7 @@ def create_client(payload, db: Session, actor=None) -> dict:
             if activos >= cfg.max_portal_users:
                 raise ErrorConCodigo("portal_limite_usuarios", max=cfg.max_portal_users)
     company = payload.company
-    empresa = db.query(ClientOrg).filter(ClientOrg.id == payload.client_org_id).first() if payload.client_org_id else None
+    empresa = _cliente_visible(db, payload.client_org_id)
     if empresa and not company:
         company = empresa.name
     # Auditoria 2026-11: la organizacion la ponia el sellado de la sesion (la

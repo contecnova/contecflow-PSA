@@ -48,6 +48,15 @@ CLAVE = "esign.docusign_integration_key"
 CLAVE_TOKEN = "esign.docusign_access_token"
 
 
+@pytest.fixture(autouse=True)
+def _empresas(db):
+    """Las dos organizaciones y la persona que guarda existen (claves ajenas, como en PostgreSQL)."""
+    from tests.conftest import organizaciones, usuario_de_prueba
+    organizaciones(db, ORG, OTRA)
+    usuario_de_prueba(db, "u-firma", ORG)
+    db.commit()
+
+
 class _Usuario:
     def __init__(self, organization_id, uid="u-firma"):
         self.id = uid

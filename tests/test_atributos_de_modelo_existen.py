@@ -233,6 +233,8 @@ def test_EL_HALLAZGO_el_listado_de_CMDB_vuelve_a_filtrar_por_organizacion(db):
 
     from app.models.service_desk import CIType, ConfigurationItem
     from app.services.service_desk.cmdb_service import list_cmdb_items
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-ci-mia", "org-ci-ajena")  # 01-12-2026: claves ajenas encendidas en las pruebas (conftest)
 
     for org in ("org-ci-mia", "org-ci-ajena"):
         db.add(ConfigurationItem(

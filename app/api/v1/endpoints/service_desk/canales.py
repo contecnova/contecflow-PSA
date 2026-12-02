@@ -26,6 +26,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.core.async_db import run_db
 from app.core.config import settings as app_settings
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
@@ -109,7 +110,7 @@ async def slack_events(request: Request, db: Session = Depends(sesion_de_sistema
         await run_db(lambda: procesar_de_proveedor(
             db, proveedor="slack", organization_id=org, evento=(payload.get("event") or {}).get("type"),
             id_externo=payload.get("event_id"), cuerpo=cuerpo, cabeceras=request.headers,
-            ip=request.client.host if request.client else None,
+            ip=ip_del_cliente(request),
             funcion=lambda: encolar(canal_slack.procesar_evento, payload, _organizacion=org, _sesion=db)))
     return {}
 

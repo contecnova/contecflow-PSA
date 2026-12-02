@@ -220,6 +220,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "int.prueba.graph_incompleto": {"es": "Faltan el inquilino, el id de cliente o el secreto", "en": "The tenant, client id or secret is missing", "zh": "缺少租户、客户端 ID 或密钥"},
     "int.prueba.slack_sin_url": {"es": "Falta la dirección del webhook", "en": "The webhook address is missing", "zh": "缺少 Webhook 地址"},
     "int.prueba.slack_ok": {"es": "El webhook de Slack responde (HTTP {estado})", "en": "The Slack webhook responds (HTTP {estado})", "zh": "Slack Webhook 已响应（HTTP {estado}）"},
+    "int.prueba.teams_formato_ok": {"es": "La dirección del webhook de Teams es válida (HTTPS y host público); no se envía nada al canal", "en": "The Teams webhook address is valid (HTTPS and public host); nothing is posted to the channel", "zh": "Teams Webhook 地址有效（HTTPS 且为公共主机）；不会向频道发送任何内容"},
     "int.prueba.http": {"es": "{servicio} respondió HTTP {estado}", "en": "{servicio} answered HTTP {estado}", "zh": "{servicio} 返回 HTTP {estado}"},
     "int.prueba.twilio_incompleto": {"es": "Faltan el id de cuenta o el token", "en": "The account id or token is missing", "zh": "缺少账户 ID 或令牌"},
     "int.prueba.twilio_ok": {"es": "Cuenta de Twilio «{cuenta}» ({estado})", "en": "Twilio account “{cuenta}” ({estado})", "zh": "Twilio 账户「{cuenta}」（{estado}）"},

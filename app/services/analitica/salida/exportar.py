@@ -393,8 +393,13 @@ def exportar_panel(formato: str, *, nombre: str, panel: Panel, cabeceras: Option
 
 
 def auditar_exportacion(db, usuario, origen: str, formato: str, filas: int, *, objeto: Optional[str] = None,
-                        extra: Optional[dict] = None) -> None:
-    """Evento `exportar.<origen>` en el registro de auditoría encadenado (sin filas ni datos personales)."""
+                        extra: Optional[dict] = None, confirmar: bool = False) -> None:
+    """Evento `exportar.<origen>` en el registro de auditoría encadenado (sin filas ni datos personales).
+
+    `confirmar=True` (01-12-2026): la llamada desde un endpoint cierra aquí la transacción (la capa API no
+    hace `commit`; `tests/test_sin_commits_en_la_api.py`)."""
     from app.services.audit import audit_log
     audit_log(db, usuario, "EXPORT", "exportaciones", objeto, origen,
               metadata={"evento": f"exportar.{origen}", "formato": formato, "filas": int(filas), **(extra or {})})
+    if confirmar:
+        db.commit()

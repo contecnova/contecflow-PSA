@@ -1,5 +1,6 @@
 """Herramientas de proyectos: estado, búsqueda, dashboard, presupuesto."""
 from __future__ import annotations
+import logging
 
 from sqlalchemy import func, or_
 
@@ -28,6 +29,7 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
     try:
         riesgo = vigente(db, p)
     except Exception:  # noqa: BLE001 - Nexus responde sin el riesgo calculado antes que fallar
+        logging.getLogger(__name__).debug("_get_project_status: excepcion ignorada", exc_info=True)
         riesgo = {}
     return {
         "calculated_risk": riesgo.get("nivel"),

@@ -73,7 +73,7 @@ def _iso(v) -> Optional[str]:
 
 
 def _fecha(v, campo: str) -> Optional[date]:
-    from app.services.auditorias.ejecucion import fecha
+    from app.services.auditorias.nucleo import fecha
     return fecha(v, campo)
 
 

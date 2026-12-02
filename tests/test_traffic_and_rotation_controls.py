@@ -12,6 +12,10 @@ def test_consume_quota_blocks_after_limit(db):
     tenant = "org-test"
     scope = "test.scope"
     subject = "user-1"
+    # 01-12-2026: claves ajenas encendidas en las pruebas (conftest): la empresa existe.
+    from tests.conftest import organizaciones
+    organizaciones(db, tenant)
+    db.commit()   # `consume_quota` cuenta en una sesión propia
 
     first = consume_quota(db, scope=scope, tenant_id=tenant, subject=subject, limit=2, window_seconds=60)
     second = consume_quota(db, scope=scope, tenant_id=tenant, subject=subject, limit=2, window_seconds=60)

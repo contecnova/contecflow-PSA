@@ -348,7 +348,9 @@ def test_el_escaneo_guarda_el_estado_y_avisa_una_vez_por_transicion(db, gente, c
 def test_una_regla_de_escalado_avisa_al_jefe_una_sola_vez(db, gente, correos):
     from app.models.service_desk import EscalationAction, EscalationLog, EscalationRule, EscalationTrigger
     from app.services.service_desk.sla_monitor_service import escanear
+    from tests.conftest import organizaciones
 
+    organizaciones(db, "otra")
     db.add(EscalationRule(name="SLA roto al jefe", trigger=EscalationTrigger.sla_breached,
                           action=EscalationAction.notify_manager, organization_id=ORG))
     db.add(EscalationRule(name="De otra organizacion", trigger=EscalationTrigger.sla_breached,

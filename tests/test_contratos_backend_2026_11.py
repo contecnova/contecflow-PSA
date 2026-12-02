@@ -88,8 +88,11 @@ def test_proveedor_de_alm_lleva_el_nif_de_la_ficha_unica():
 # 6 ─ el estado del proyecto llega como valor ("active"), no "ProjectStatus.active".
 def test_proyectos_del_cliente_con_estado_plano(db):
     from app.models.project import Project, ProjectStatus, ProjectType
+    from app.models.clients import Client
     from app.services.client_service import list_client_projects
 
+    db.add(Client(id="cli-c11", name="Cliente C11", organization_id="1"))
+    db.flush()   # el cliente antes que su proyecto (claves ajenas)
     db.add(Project(id="prj-c11", code="PRJ-C11", name="P", client_id="cli-c11",
                    project_type=ProjectType.internal, status=ProjectStatus.active))
     db.commit()

@@ -109,6 +109,21 @@
    "es": "Microsoft Graph responde {status} al leer la organización.",
    "en": "Microsoft Graph returns {status} when reading the organization.",
    "zh": "读取组织信息时 Microsoft Graph 返回 {status}。"
+  },
+  "buzon_graph_token": {
+   "es": "Microsoft Graph rechaza el token ({status}): revisa el ID de inquilino, el ID de cliente y que el secreto de Microsoft 365 / Graph no haya caducado.",
+   "en": "Microsoft Graph rejects the token ({status}): check the tenant ID, the client ID and that the Microsoft 365 / Graph secret has not expired.",
+   "zh": "Microsoft Graph 拒绝令牌（{status}）：请检查租户 ID、客户端 ID，以及 Microsoft 365 / Graph 密钥是否已过期。"
+  },
+  "buzon_graph_sin_permiso": {
+   "es": "Microsoft Graph responde {status} al leer el buzón {buzon}: la aplicación de Entra ID no tiene el permiso de aplicación Mail.Read (o Mail.ReadWrite para marcar como leídos) con consentimiento de administrador, o una directiva de acceso de Exchange no le deja ese buzón. Concédelo en Entra ID › Registros de aplicaciones › Permisos de API.",
+   "en": "Microsoft Graph returns {status} when reading mailbox {buzon}: the Entra ID app lacks the Mail.Read application permission (or Mail.ReadWrite to mark as read) with admin consent, or an Exchange application access policy does not allow that mailbox. Grant it in Entra ID › App registrations › API permissions.",
+   "zh": "读取邮箱 {buzon} 时 Microsoft Graph 返回 {status}：Entra ID 应用缺少经管理员同意的应用程序权限 Mail.Read（标记已读需 Mail.ReadWrite），或 Exchange 应用访问策略不允许该邮箱。请在 Entra ID › 应用注册 › API 权限中授予。"
+  },
+  "buzon_graph_no_existe": {
+   "es": "Microsoft Graph no encuentra el buzón {buzon} ({status}): comprueba la dirección y que tenga licencia de Exchange Online (un buzón compartido también vale).",
+   "en": "Microsoft Graph cannot find mailbox {buzon} ({status}): check the address and that it has an Exchange Online licence (a shared mailbox also works).",
+   "zh": "Microsoft Graph 找不到邮箱 {buzon}（{status}）：请检查地址以及是否有 Exchange Online 许可证（共享邮箱也可以）。"
   }
  }
 }

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.webhooks_entrantes import WebhookEntrante, WebhookEntranteRecepcion
-from app.services.webhooks_entrantes.recepciones import procesador
+from app.services.webhooks_entrantes.registro import procesador
 
 
 def _cuerpo(rec: WebhookEntranteRecepcion) -> dict:

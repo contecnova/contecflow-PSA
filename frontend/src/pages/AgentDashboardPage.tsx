@@ -12,15 +12,7 @@ import { BarChart2, CheckCircle2, Clock, Inbox, ShieldCheck, Star, User } from '
 import { fmtNumber } from '../utils/helpers'
 import { useTono } from '../hooks/useOrgSettings'
 import './AgentDashboardPage.css'
-import { LEYENDA_XS } from '../constants/estilosGrafico'
-
-const TOOLTIP_STYLE = {
-  background: 'var(--surface-2)',
-  border: '1px solid var(--surface-4)',
-  borderRadius: 'var(--radius-md)',
-  color: 'var(--text-1)',
-  fontSize: 'var(--text-sm)',
-}
+import { LEYENDA_XS, TOOLTIP_SUPERFICIE_2_MD_SM as TOOLTIP_STYLE } from '../constants/estilosGrafico'
 
 
 export default function AgentDashboardPage(): JSX.Element {

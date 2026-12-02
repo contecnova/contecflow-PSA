@@ -133,10 +133,11 @@ def cifra_del_catalogo(db, user, clave: str, *, dimensiones: Optional[list] = No
                                        pregunta=pregunta or f"nexus: {clave}", presentar=False)
         return r, None
     except Exception as exc:  # noqa: BLE001  la herramienta responde igual, con su cálculo de siempre
+        logger.debug("cifra_del_catalogo: excepcion ignorada", exc_info=True)
         try:
             db.rollback()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("cifra_del_catalogo: excepcion ignorada", exc_info=True)
         motivo = _fallo(exc)
         return None, {"origen": "operativo", "motivo": motivo.get("code"), "metrica": clave}
 
@@ -225,6 +226,7 @@ def _como_herramienta(funcion, tool_input, db, user) -> dict:
     try:
         return funcion(db, user, tool_input, CANAL)
     except Exception as exc:  # noqa: BLE001
+        logger.debug("_como_herramienta: excepcion ignorada", exc_info=True)
         db.rollback()
         return _fallo(exc)
 
@@ -234,6 +236,7 @@ def _consultar_metrica(tool_input, db, user, now, is_financial_role):
         try:
             return {**catalogo(db, user), "uso": _msg(db, user, "analitica_elige_metrica")}
         except Exception as exc:  # noqa: BLE001
+            logger.debug("_consultar_metrica: excepcion ignorada", exc_info=True)
             db.rollback()
             return _fallo(exc)
     return _como_herramienta(consultar, tool_input, db, user)

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from typing import Optional, List
 from datetime import date, datetime
 from pydantic import BaseModel, Field, model_validator
+from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.models.cab import GDPRRequestType
 import json
 import logging
@@ -199,7 +200,7 @@ async def fire_webhook(
     trigger = await run_db(_svc.get_active_webhook_trigger_by_slug, db, slug)
     body = await request.body()
     payload_str = body.decode("utf-8") if body else "{}"
-    ip = request.client.host if request.client else None
+    ip = ip_del_cliente(request)
 
     fallo = _svc.verificar_firma_del_disparador(trigger, body, request.headers.get("X-Contecflow-Signature"))
     if fallo:

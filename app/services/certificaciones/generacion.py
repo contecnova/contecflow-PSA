@@ -24,11 +24,11 @@ Al generar desde `app/data/certificaciones/plantillas/<clave>.yaml`:
 from __future__ import annotations
 
 import math
-from datetime import date
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.models.certificaciones import CertAplicabilidad, CertControl, CertControlTarea, CertEvidencia
 from app.services.certificaciones import catalogo, expresiones, traduccion
@@ -275,7 +275,7 @@ def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
                 continue
             db.add(CertEvidencia(organization_id=org, programa_id=programa.id, aplicabilidad_id=fila.id,
                                  control_id=fila.control_id, titulo=d["nombre"][:300], tipo="documento",
-                                 origen="plantilla", document_id=doc.id, valida_desde=date.today(),
+                                 origen="plantilla", document_id=doc.id, valida_desde=timeutil.today(),
                                  creado_por=usuario.id))
 
     auditar(db, usuario, "GENERATE", "programa", programa.id, programa.codigo,

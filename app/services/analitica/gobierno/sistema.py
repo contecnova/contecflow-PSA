@@ -58,7 +58,8 @@ def identidad_de_sistema(org_id, proceso: str) -> IdentidadDeSistema:
     """La identidad de sistema de `proceso` en la empresa `org_id` (comprobada)."""
     from app.services.analitica.ajustes import empresa_valida
     if proceso not in PROCESOS:
-        raise ValueError(f"proceso de sistema desconocido: {proceso}")
+        from app.core.codigos_de_error import ErrorConCodigo
+        raise ErrorConCodigo("valor_no_valido", detail=f"proceso de sistema desconocido: {proceso}", valor=proceso)
     return IdentidadDeSistema(organization_id=empresa_valida(org_id), proceso=proceso)
 
 
