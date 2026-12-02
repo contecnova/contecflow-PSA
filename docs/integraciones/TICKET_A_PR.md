@@ -158,6 +158,22 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
 5. **Modelo**: proveedores Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral (nativos en OpenCode) y Azure/Ollama como compatibles con OpenAI (`@ai-sdk/openai-compatible`, que OpenCode instala de npm); Ollama local necesita su host en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` y en la lista blanca.
 6. **Rendimiento**: repositorios grandes (`TICKET_PR_MAX_REPO_MB`), tiempos y memoria reales del agente y de los tests.
 
+### 11.1 Prueba real del 02-12-2026 (contecnova/contecflow-PSA, Gemini, OpenCode 1.2.10)
+
+- **Funciona**: GitHub App (`contecflow-ticket-pr-contecnova`, permisos mínimos, instalada solo en el repositorio;
+  «Aplicación de GitHub e instalación válidas»), alta del repositorio permitido, `lanzar`, contenedores efímeros del
+  agente con OpenCode 1.2.10 y la comprobación del diff (sin cambios → `blocked`/`ticket_pr_sin_cambios`, sin PR).
+- **No llegó al PR**: el equipo de pruebas está detrás de un proxy que inspecciona TLS y OpenCode (binario Bun) no
+  confía en su CA: `self signed certificate in certificate chain`; no la toma ni de `NODE_EXTRA_CA_CERTS` ni de
+  `SSL_CERT_FILE`. Fuera de un proxy así (servidor o red sin inspección) no aplica. Pendiente: repetir desde una red
+  sin inspección, pedir a sistemas que excluya el host del modelo, o imagen propia del motor con la CA en el almacén
+  del sistema.
+- **Fallo encontrado (pendiente)**: si el motor falla en PLAN (texto vacío), la ejecución pasa igualmente a
+  `awaiting_approval` con el plan vacío; debería quedar fallida con su código.
+- **Producción (decisión del usuario 02-12-2026)**: el worker NO recibe el socket de Docker; los agentes van a un
+  **host Docker dedicado** por TCP+TLS (`DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH` en el worker y el
+  cliente `docker` en su imagen). Por hacer.
+
 ## 12. Tests
 
 `tests/test_ticket_a_pr.py` (sin Docker, Git ni modelo): módulo apagado por defecto, sin Docker no se ejecuta, versión fijada, capacidades, credencial delegada vetada, flujo plan → aprobación → build → PR → cambio → CAB (aprueba y rechaza), sin CAB el PR queda pendiente, plan rechazado, plan por otra persona, cancelación, bloqueos (protegidos de fábrica y de la empresa, `.env`, secretos, la clave del modelo, enlaces, binarios, sin cambios, tests que fallan), ignorados, límites diarios de ejecuciones y coste, aislamiento por empresa, repositorio de otro proyecto, datos personales ocultos, configuración auditada y sin secretos, retención, y piezas puras (globs, detector de secretos, rutas del tar, órdenes de Docker, configuración de OpenCode, estado del PR según el cambio).

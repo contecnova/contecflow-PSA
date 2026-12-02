@@ -4,6 +4,15 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## IA desde los contenedores detrás de un proxy y prueba real de «Del ticket al PR» (02-12-2026; sin migración)
+
+- **La app en Docker confía también en ejecución en las CAs del equipo** (antes solo al construir): detrás de un
+  proxy que inspecciona TLS, las llamadas a la IA y a otros servicios fallaban con `CERTIFICATE_VERIFY_FAILED`.
+  `deploy/Dockerfile.backend` deja `/etc/ssl/contecflow/ca.pem` (certifi + CAs del equipo si las hay) en
+  `SSL_CERT_FILE`/`REQUESTS_CA_BUNDLE`.
+- «Del ticket al PR» probado de verdad hasta el agente: GitHub App, repositorio, contenedores aislados y OpenCode
+  funcionan; falta el PR por el proxy de la red de pruebas (detalle y pendientes en docs/integraciones/TICKET_A_PR.md §11.1).
+
 ## Dirección pública del stack Docker y pruebas del cuaderno y del MCP (02-12-2026; sin migración)
 
 - **`PUBLIC_URL`** (nuevo, en `.env`; `setup` la rellena con la web local, `http://localhost:8080`): el compose la
