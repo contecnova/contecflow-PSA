@@ -9902,6 +9902,8 @@ const en = {
     ticket_pr_limite_de_coste: "Daily agent cost limit reached ({max} USD per company)",
     ticket_pr_limite_diario: "Daily limit of agent runs reached ({max} per company)",
     ticket_pr_motor_desconocido: "Unknown coding-agent engine: {motor}",
+    ticket_pr_motor_error: "The coding agent failed: {motivo}",
+    ticket_pr_plan_vacio: "The agent returned no plan; check the run log",
     ticket_pr_motor_fallo: "The agent engine ended with an error (code {codigo}); check the run log",
     ticket_pr_origen_no_valido: "Invalid source: {tipo} (ticket or task)",
     ticket_pr_plan_propio: "The company requires the plan to be approved by someone other than whoever launched the agent",

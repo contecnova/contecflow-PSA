@@ -9899,6 +9899,8 @@ const zh = {
     ticket_pr_limite_de_coste: "已达到智能体每日费用上限（每家公司 {max} 美元）",
     ticket_pr_limite_diario: "已达到智能体每日运行上限（每家公司 {max} 次）",
     ticket_pr_motor_desconocido: "未知的编程智能体引擎：{motor}",
+    ticket_pr_motor_error: "代码智能体失败：{motivo}",
+    ticket_pr_plan_vacio: "智能体未返回任何计划；请查看运行日志",
     ticket_pr_motor_fallo: "智能体引擎出错结束（代码 {codigo}）；请查看运行日志",
     ticket_pr_origen_no_valido: "无效的来源：{tipo}（工单或任务）",
     ticket_pr_plan_propio: "公司要求由启动智能体者以外的人批准计划",

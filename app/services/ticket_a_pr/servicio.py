@@ -543,6 +543,9 @@ def ejecutar_plan(db: Session, run_id: str) -> Optional[str]:
     if not res.ok:
         _fallo(db, run, usuario, res.codigo or "ticket_pr_motor_fallo", res.params)
         return run.status
+    if not (res.texto or "").strip():       # 02-12-2026: antes un plan vacío llegaba a aprobación
+        _fallo(db, run, usuario, "ticket_pr_plan_vacio")
+        return run.status
     run.plan_text = _instr.ocultar(res.texto, db, usuario)[:50000]
     run.plan_files = _json(_ficheros_del_plan(res.texto))
     _fijar_estado(run, "awaiting_approval")

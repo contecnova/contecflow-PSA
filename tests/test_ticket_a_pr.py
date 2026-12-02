@@ -508,3 +508,14 @@ def test_estado_del_pr_segun_el_cambio():
     assert estado_para_el_pr("approved") == "success" and estado_para_el_pr("scheduled") == "success"
     assert estado_para_el_pr("cab_review") == "pending" and estado_para_el_pr("draft") == "pending"
     assert estado_para_el_pr("cancelled") == "failure"
+
+
+def test_evento_de_error_de_opencode_cuenta_como_fallo_02_12_2026():
+    """OpenCode sale con 0 aunque falle la llamada al modelo: el evento de error debe verse (prueba real 02-12)."""
+    from app.services.ticket_a_pr.opencode import leer_eventos
+    salida = ('{"type":"error","sessionID":"s","error":{"name":"UnknownError","data":{"message":'
+              '"Error: Unable to connect. Is the computer able to access the url?"}}}\n'
+              'Performing one time database migration, may take a few minutes...\n')
+    ev = leer_eventos(salida)
+    assert ev["texto"] == ""
+    assert ev["errores"] and "Unable to connect" in ev["errores"][-1]

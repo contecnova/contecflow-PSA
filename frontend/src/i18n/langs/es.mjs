@@ -7873,6 +7873,8 @@ const es = {
     ticket_pr_limite_de_coste: "Límite diario de coste del agente alcanzado ({max} USD por empresa)",
     ticket_pr_limite_diario: "Límite diario de ejecuciones del agente alcanzado ({max} por empresa)",
     ticket_pr_motor_desconocido: "Motor de agente de código desconocido: {motor}",
+    ticket_pr_motor_error: "El agente de código ha fallado: {motivo}",
+    ticket_pr_plan_vacio: "El agente no ha devuelto ningún plan; mira el log de la ejecución",
     ticket_pr_motor_fallo: "El motor del agente terminó con error (código {codigo}); mira el log de la ejecución",
     ticket_pr_origen_no_valido: "Origen no válido: {tipo} (ticket o tarea)",
     ticket_pr_plan_propio: "La empresa exige que el plan lo apruebe otra persona distinta de quien lanzó el agente",

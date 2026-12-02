@@ -168,8 +168,9 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
   `SSL_CERT_FILE`. Fuera de un proxy así (servidor o red sin inspección) no aplica. Pendiente: repetir desde una red
   sin inspección, pedir a sistemas que excluya el host del modelo, o imagen propia del motor con la CA en el almacén
   del sistema.
-- **Fallo encontrado (pendiente)**: si el motor falla en PLAN (texto vacío), la ejecución pasa igualmente a
-  `awaiting_approval` con el plan vacío; debería quedar fallida con su código.
+- **Fallo encontrado y corregido el mismo día**: si el motor fallaba en PLAN (OpenCode sale con 0 y lo dice con un
+  evento `"type":"error"`), la ejecución pasaba a `awaiting_approval` con el plan vacío. Ahora el evento de error
+  da `ticket_pr_motor_error` («El agente de código ha fallado: …») y un plan vacío, `ticket_pr_plan_vacio`.
 - **Producción (decisión del usuario 02-12-2026)**: el worker NO recibe el socket de Docker; los agentes van a un
   **host Docker dedicado** por TCP+TLS (`DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH` en el worker y el
   cliente `docker` en su imagen). Por hacer.

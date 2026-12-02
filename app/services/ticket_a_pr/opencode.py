@@ -140,10 +140,15 @@ def leer_eventos(salida: str) -> dict:
         except ValueError:
             continue
         json_vistos = True
+        # 02-12-2026: OpenCode sale con 0 aunque falle la llamada al modelo; lo dice con un evento de error.
+        if isinstance(evento, dict) and evento.get("type") == "error":
+            dato = evento.get("error") or {}
+            mensaje = ((dato.get("data") or {}).get("message") if isinstance(dato, dict) else None) or str(dato)
+            acumulado.setdefault("errores", []).append(str(mensaje)[:300])
         _recorrer(evento, acumulado)
     texto = acumulado["texto"][-1] if acumulado["texto"] else ("" if json_vistos else (salida or "").strip())
     return {"texto": texto[-20000:], "tokens_in": acumulado["in"], "tokens_out": acumulado["out"],
-            "coste": acumulado["coste"]}
+            "coste": acumulado["coste"], "errores": acumulado.get("errores", [])}
 
 
 class MotorOpenCode(MotorDeAgente):
@@ -181,6 +186,9 @@ class MotorOpenCode(MotorDeAgente):
                                   params={"minutos": max(1, ctx.limites.segundos // 60)}, **base)
         if r.codigo_salida != 0:
             return ResultadoMotor(False, codigo="ticket_pr_motor_fallo", params={"codigo": r.codigo_salida}, **base)
+        if eventos["errores"] and not eventos["texto"].strip():
+            return ResultadoMotor(False, codigo="ticket_pr_motor_error",
+                                  params={"motivo": eventos["errores"][-1][:200]}, **base)
         arbol = None
         if fase == "build":
             arbol = _diff.leer_tar(r.espacio or b"", max_bytes=ctx.max_bytes)
