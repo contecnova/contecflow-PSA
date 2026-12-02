@@ -37,33 +37,34 @@ _cache_lock = threading.Lock()
 _MISSING = object()
 
 
-def _read_raw(db: Session, key: str, org_id: Optional[str]) -> Optional[str]:
-    """Resolve a setting key with org-then-global precedence. Cached for TTL."""
-    cache_key = (key, org_id)
+# 02-12-2026 (rendimiento): foto de TODOS los ajustes de una empresa (los suyos y los globales) en una consulta.
+# Antes la caché iba clave a clave y cada ajuste ausente (la mayoría: valen por su defecto) costaba dos consultas:
+# `/settings/org-defaults` hacía 105 consultas y 1,5 s con la caché fría (4 procesos de la API, TTL de 60 s).
+# Misma precedencia (empresa → global → entorno), mismo TTL y misma invalidación (`invalidate_cache`, pub/sub).
+_fotos: dict[Optional[str], tuple[float, dict]] = {}
+
+
+def _foto(db: Session, org_id: Optional[str]) -> dict:
     now = time.time()
     with _cache_lock:
-        entry = _cache.get(cache_key)
+        entry = _fotos.get(org_id)
         if entry is not None and entry[0] > now:
             return entry[1]
-
-    row = None
-    if org_id:
-        row = (
-            db.query(AppSetting)
-            .filter(AppSetting.key == key, AppSetting.organization_id == org_id)
-            .first()
-        )
-    if row is None:
-        row = (
-            db.query(AppSetting)
-            .filter(AppSetting.key == key, AppSetting.organization_id.is_(None))
-            .first()
-        )
-
-    value = row.value if row is not None else None
+    from sqlalchemy import or_
+    q = db.query(AppSetting.key, AppSetting.organization_id, AppSetting.value)
+    q = q.filter(or_(AppSetting.organization_id == org_id, AppSetting.organization_id.is_(None))) if org_id         else q.filter(AppSetting.organization_id.is_(None))
+    valores = {(k, o): v for k, o, v in q.all()}
     with _cache_lock:
-        _cache[cache_key] = (now + _CACHE_TTL_SECONDS, value)
-    return value
+        _fotos[org_id] = (now + _CACHE_TTL_SECONDS, valores)
+    return valores
+
+
+def _read_raw(db: Session, key: str, org_id: Optional[str]) -> Optional[str]:
+    """Resolve a setting key with org-then-global precedence. Cached for TTL (foto por empresa)."""
+    foto = _foto(db, org_id)
+    if org_id and (key, org_id) in foto:
+        return foto[(key, org_id)]
+    return foto.get((key, None))
 
 
 def _env_fallback(key: str) -> Any:
@@ -74,6 +75,7 @@ def _env_fallback(key: str) -> Any:
 def _invalidate_cache_local(key: Optional[str] = None) -> None:
     """In-process only. Called by the pub/sub subscriber after a remote write."""
     with _cache_lock:
+        _fotos.clear()   # cualquier escritura deja vieja la foto de su empresa (y la global, la de todas)
         if key is None:
             _cache.clear()
             return
