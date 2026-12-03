@@ -257,6 +257,29 @@ class S3Service:
             logger.error(f"Failed to delete S3 file: {e}")
             return False
 
+    def get_file_bytes(self, s3_key: str) -> bytes:
+        """Los bytes del objeto, con el mismo contrato que `LocalFileStorage.get_file_bytes` (03-12-2026).
+
+        Faltaba: con S3 (el stack Docker y producción) el índice de conocimiento, la descarga con marca de agua, las
+        evidencias de auditoría y los documentos del portal fallaban con AttributeError. Sin el objeto,
+        FileNotFoundError, como el de disco.
+        """
+        if not self.is_available():
+            raise FileNotFoundError(f"Almacén S3 no disponible para {s3_key}")
+        from botocore.exceptions import ClientError
+        try:
+            respuesta = self.client.get_object(Bucket=self.bucket, Key=s3_key)
+        except ClientError as e:
+            codigo = (e.response or {}).get("Error", {}).get("Code", "")
+            if codigo in ("NoSuchKey", "404", "NotFound"):
+                raise FileNotFoundError(f"File not found: {s3_key}") from e
+            raise
+        cuerpo = respuesta["Body"]
+        try:
+            return cuerpo.read()
+        finally:
+            cuerpo.close()
+
     def get_file_size(self, s3_key: str) -> Optional[int]:
         if not self.is_available():
             return None

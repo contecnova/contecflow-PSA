@@ -9,6 +9,9 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - La imagen Docker no traía `tesseract` (`CON_OCR=0` por defecto): un PDF escaneado o una imagen daba «No se pudo
   extraer texto del documento» y no se podía buscar ni preguntar sobre él. Ahora `CON_OCR=1` de serie, con español,
   inglés y **chino simplificado** (antes el idioma del OCR era «spa+eng» fijo en el código).
+- **El almacén S3 no sabía leer un fichero** (`S3Service.get_file_bytes` no existía; el de disco sí): en Docker y en
+  producción ningún documento se indexaba, ni funcionaban la descarga con marca de agua, las evidencias de auditoría y
+  los documentos del portal. Añadido, con un test que obliga a que S3 y disco ofrezcan los mismos métodos.
 - Ajuste nuevo `CONOCIMIENTO_OCR_IDIOMAS` (`spa+eng+chi_sim`): se usan solo los idiomas que tenga instalados tesseract.
 
 ## Traducciones revisadas al completo y vigilante en la suite (02-12-2026; sin migración)
