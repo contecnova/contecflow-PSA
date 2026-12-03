@@ -1,0 +1,47 @@
+# Plan de rendimiento (03-12-2026)
+
+Inventario medido de los problemas de rendimiento que quedan tras los arreglos del 02-12-2026 (filtro de empresa,
+precarga de horas por persona y semana, caché de ajustes por empresa, mapa de calor). Fuentes: el contador de
+consultas por petición (`app/core/consultas_por_peticion.py`, 24 h de uso real del stack Docker), `pg_stat_user_tables`,
+el sondeo del frontend y una revisión del código; cada hallazgo del código se midió antes de incluirlo.
+
+## Reglas para cada caso (cómo se hace sin romper nada)
+
+1. **Medir antes**: consultas y tiempo de la ruta con el contador (registro «· N consultas» o un script con
+   `before_cursor_execute`), con un usuario normal de empresa (no el superadmin) y la caché fría.
+2. **Mismo resultado**: guardar la respuesta antes y después y compararla byte a byte (como el mapa de calor:
+   «resultado idéntico»). Si cambia algo, no se sube.
+3. **Tests de la zona** en una pasada (`-n` según memoria); si se toca la sesión, la autenticación o el filtro de
+   empresa, además los **764 tests de aislamiento entre empresas**.
+4. **Patrones pactados**, nada de atajos: lotes con `IN` + diccionario, `GROUP BY` en SQL, precarga solo en caminos
+   de lectura (como `precargar_horas_semanas`), cachés solo con invalidación entre procesos (`settings_pubsub`), nunca
+   saltarse el filtro de empresa ni RLS, nunca caché de lo que decide seguridad sin invalidación inmediata.
+5. **Un commit por caso**, con la medida antes/después en el mensaje, CHANGELOG y, si cambia la operación, DESPLIEGUE.
+6. **Vigilante de regresión** (caso 9): cada ruta arreglada queda con su tope de consultas en un test.
+
+## Inventario por impacto y esfuerzo
+
+Esfuerzo: S < 1 h · M 1–3 h · L > 3 h. Impacto: lo que gana el usuario en conjunto (frecuencia × coste).
+
+| # | Problema | Medido | Solución | Impacto | Esfuerzo |
+|---|---|---|---|---|---|
+| 1 | **Coste fijo de cada petición** (autenticación, sesión, permisos, RLS) | 8–14 consultas antes de la lógica; una petición sencilla: 14 consultas, 1 útil. Usuario y empresa cargados dos veces; `set_config('app.tenant')` 6 veces | (a) una sola sesión por petición, compartida por la autenticación y el endpoint; (b) `set_config` una vez por transacción, entendiendo antes por qué hoy se repite; (c) caché corta de rol y permisos invalidada por pub/sub al cambiarlos. La validez de la sesión NO se cachea (revocación inmediata) | **Muy alto**: toda petición | L (3–4 h) |
+| 2 | **Sondeo del navegador** | Notificaciones 653 llamadas/día, temporizador cada **5 s** (169), no leídas, alertas, aprobaciones, menciones: cada una 8–18 consultas | Empujar por el WebSocket de avisos que ya existe (`useAvisosEnVivo`) y dejar un único sondeo de respaldo `/me/estado` (temporizador, contadores, aprobaciones, menciones) cada 60 s; el temporizador se calcula en el navegador desde su hora de inicio | **Alto** | M (2–3 h) |
+| 3 | **Motor analítico: coste por métrica** | 35–49 consultas y 0,4–0,8 s por métrica; un panel pide 4–8 | Medir de dónde salen las ~40 consultas (rol, coste, ajustes, recibo, auditoría); pedir las métricas de un panel en una sola llamada por lotes; caché corta del resultado por (empresa, métrica, ventana, filtros) invalidada por la frescura que ya calcula el motor. Sin saltarse coste, solo lectura ni recibo | **Alto** en paneles | M |
+| 4 | **Pantallas pesadas concretas** | Asistente del portal 74–90 consultas; catálogo de servicio 65; ingresos de cartera 73; panel del portal 29; indicadores del panel 23–38; salud de proyectos 22–34; ficha de cliente 26 | Una a una con el contador: localizar el bucle y pasarlo a lotes. Ficha de cliente: licencias y contratos enlazados uno a uno (`client_service.py:262,280,390,933,992`) → `IN` + diccionario | **Medio-alto** | S–M cada una |
+| 5 | **Módulos de IA con 1 + N** | `ai_modules/oracle.py:49,196,200,252`, `client_portal.py:50`, `voice.py:234`, `ai_chat/tool_execution/projects.py:20`, `resources.py:38-42` | Una consulta `GROUP BY project_id`/`user_id` con diccionario, como ya hacen margen, costes y alertas | Medio | M |
+| 6 | **Relaciones `selectin` de modelo** | Tarea → imputaciones y comentarios; Proyecto → fases → tareas; Documento → versiones, permisos, etiquetas. Son 1–2 consultas fijas por lote (no por fila), pero cargan TODO aunque no se use | Pasar a carga explícita (`selectinload`) solo donde se serializa; primero medir con volumen de producción y revisar cada consumidor, porque quitarlo sin más crea N+1 en otros sitios | Medio en producción | L |
+| 7 | **Agregados en Python o por mes** | Ingresos ASC 606: 12 consultas (una por mes, `revenue_service.py:757`); horas por semana: una por semana (`analytics_service.py:189`); informes de SLA y pipeline cargan todos los tickets (`billing_reports_service/sla.py:55,78`, `bookings_service/pipeline_e_informes.py:109,151`); imputaciones de proyecto completas (`ai_modules/_base.py:296`) | `GROUP BY` en SQL (`date_trunc`, `count`, `sum`) | Medio, crece con los datos | S cada uno |
+| 8 | **Capacidad recalculada dentro del bucle** | `capacity.py:78,85`: la capacidad del usuario se recalcula por cada semana | Calcularla una vez por persona fuera del bucle | Bajo | S |
+| 9 | **Vigilancia** | Hoy los problemas se ven cuando una pantalla ya va lenta | (a) test con tope de consultas para las rutas clave (las de este plan); (b) panel de Grafana con `contecflow_http_db_queries`; (c) `pg_stat_statements` en el PostgreSQL del stack para ver las consultas más caras | **Alto** a largo plazo | M |
+| 10 | `audit_logs` con lecturas completas | 373 lecturas completas (1 899 filas hoy); índices correctos; casi seguro la verificación de la cadena, que la recorre a propósito | Vigilar en producción con `pg_stat_statements` (caso 9); sin cambios ahora | Bajo hoy | — |
+
+## Orden recomendado
+
+1. **Caso 9 (a, c)** primero, en pequeño: el tope de consultas por ruta y `pg_stat_statements` dan la medida de todo
+   lo demás y evitan que lo arreglado vuelva.
+2. **Casos 1 y 2** juntos: son el coste que se paga en cada clic y en cada sondeo (la mayor ganancia global).
+3. **Caso 3** (paneles), **4** (pantallas concretas), **8** y **7** (rápidos), **5** (IA).
+4. **Caso 6** al final, con datos de volumen real, porque es el que más consumidores toca.
+
+Estimación total: **3–4 jornadas**, cada caso medido, comparado y con sus tests.
