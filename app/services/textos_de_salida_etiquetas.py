@@ -1,6 +1,6 @@
 """Tablas código → etiqueta que el servidor devuelve, en es/en/zh (01-12-2026, cierre del punto 12d).
 
-Medido (docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8, 12d): quedaban tablas `{código: "Etiqueta"}`
+Medido (docs/auditoria/PENDIENTE.md §8, 12d): quedaban tablas `{código: "Etiqueta"}`
 en castellano fijo en los servicios (etapas de oportunidad, estados y tipos de contrato, riesgo,
 tipos de activo, niveles y categorías de habilidad, motores semánticos, estados de UAT del portal...)
 y en las métricas de informes (con rótulos sueltos como «Sin asignar» o «A tiempo»). Cualquier

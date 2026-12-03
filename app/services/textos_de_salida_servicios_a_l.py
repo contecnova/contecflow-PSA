@@ -2,7 +2,7 @@
 
 Bloque propio de `textos_de_salida.TEXTOS` (se fusiona al importarlo), como `textos_de_salida_itsm`.
 Recoge lo que los servicios de la A a la L escribian en castellano fijo y llegaba a una
-persona o se guardaba en BD (auditoria 2026-11-22, `02_servicios_a_l.md` §6 «Hardcode > Idioma»):
+persona o se guardaba en BD (auditoria 2026-11-22, `docs/auditoria/PENDIENTE.md` §6 «Hardcode > Idioma»):
 
 * alertas y ausencias (`alerta.*`, `ausencia.*`), gastos (`gasto.*`), clientes (`cliente.*`);
 * herramientas del asistente (`ia_tool.*`), voz (`voz.*`), reuniones y planificacion de IA

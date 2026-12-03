@@ -987,7 +987,7 @@ Qué software corre en cada CI, con qué está hecho (SBOM), con qué configurac
 ## Arreglos de la auditoría del 22-11-2026 (informe 03, 23-11-2026)
 
 Qué cambia para quien usa y opera el Service Desk. Detalle y estado por hallazgo:
-`docs/auditoria/2026-11-22/03_servicios_m_z_modelos.md`.
+`docs/auditoria/PENDIENTE.md`.
 
 - **Agente autónomo.** La confianza es 0-1 de verdad (la puntuación de la base de conocimiento se
   divide entre 100) y los umbrales `SD_AUTONOMY_*` vuelven a decidir. Un playbook casa por palabra

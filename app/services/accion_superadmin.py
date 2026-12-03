@@ -1,7 +1,7 @@
 """Registro de lo que hace el superadministrador de la plataforma (29-11-2026).
 
-Carencia del producto medida en el programa «contecflow como proveedor» (docs/propuestas/
-CERTIFICACIONES.md §5, «acceso privilegiado: … registro de lo que hace un superadmin»; ISO 27001
+Carencia del producto medida en el programa «contecflow como proveedor» (docs/CERTIFICACIONES.md
+§14, «acceso privilegiado: … registro de lo que hace un superadmin»; ISO 27001
 A.8.2/A.8.15, TISAX 4.2.1, SOX ITGC de accesos privilegiados, IEC 62443-3-3 SR 2.8).
 
 El superadmin trabaja sin filtro de empresa y no todos los servicios auditan sus cambios. Aquí se

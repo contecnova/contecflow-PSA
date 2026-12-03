@@ -1,6 +1,6 @@
 # Ciclo de desarrollo seguro de contecflow
 
-**Fecha:** 29-11-2026. **Origen:** [propuestas/CERTIFICACIONES.md](../propuestas/CERTIFICACIONES.md) §5 (fase 4) y
+**Fecha:** 29-11-2026. **Origen:** [CERTIFICACIONES.md](../CERTIFICACIONES.md) §14 (fase 4) y
 decisión 3: alcance SaaS e instalado en cliente; revisión independiente **por versión** antes de producción (no por
 commit), SBOM y versiones firmadas; en el día a día se sigue en `main` sin ramas. **Sin hooks ni CI:** cada paso lo
 lanza una persona.

@@ -1,6 +1,6 @@
 # IP de las consultas de los auditores externos por enlace (01-12-2026, migración 260)
 
-Decisión del cierre de la ronda (ESTADO_Y_COLA §8, punto 12 y 3s): qué pasa con la IP de cada consulta que hace
+Decisión del cierre de la ronda (docs/auditoria/PENDIENTE.md): qué pasa con la IP de cada consulta que hace
 un auditor externo por enlace (módulo de Auditorías, `aud_accesos`, y de Certificaciones, `cert_accesos`) desde
 que la migración `243_bitacoras_restantes_en_cadena` (D-15) llevó esas consultas a la auditoría común encadenada.
 

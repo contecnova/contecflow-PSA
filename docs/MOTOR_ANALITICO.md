@@ -8,7 +8,7 @@ por función en BI y su cierre (§14, §15) y F6 cierre: BPM, GRC, despliegue y 
 Historial: fases F1 (núcleo backend) y F2 (flujo de la pregunta en lenguaje natural, §11) escritas el
 29-11-2026 y probado en la prueba general del 01-12-2026 (tests escritos en `tests/test_motor_analitico_f1.py` y
 `tests/test_motor_analitico_f2.py`; ejecutados en la prueba general del 01-12-2026). Plan completo y decisiones:
-`docs/propuestas/MOTOR_ANALITICO.md` (§6 fases, §7 decisiones D1–D9). Pantallas (F3, §12) escritas el
+`docs/propuestas/MOTOR_ANALITICO.md` (§7 decisiones D1–D9). Pantallas (F3, §12) escritas el
 29-11-2026; probado en la prueba general del 01-12-2026 (`frontend/src/__tests__/motorAnaliticoPantallas.test.ts`); manual de uso en el
 README §33.10. Nexus, MCP y retirada de Ask-the-Data, OLAP compartido y constructores visuales (F4,
 §13) escritos el 29-11-2026 y probado en la prueba general del 01-12-2026 (`tests/test_motor_analitico_f4.py`). F5 (§14) y su cierre (§15,
@@ -960,7 +960,7 @@ medido 2.931 (incluye lo del superadmin hecho en paralelo).
 
 Queda: ~~teselas sin métrica equivalente; canal `panel` propio; conversación del motor al restaurar en
 NexusAssist; rótulos del Excel/PPTX de paneles en castellano~~ (hechos el 30-11-2026, §17); `bi.phase3.versioning.*` y `/report-builder` se borran en la
-versión siguiente; `docs/auditoria/2026-11-22/04*_frontend_*.md` citan aún `/report-builder` (histórico).
+versión siguiente; `docs/auditoria/LINEA_BASE_AUDITORIA.md` citan aún `/report-builder` (histórico).
 
 ---
 
@@ -1041,7 +1041,7 @@ a 224 son del gestor documental; cabeza de Alembic medida: `224_indice_de_conoci
 
 ## 17. F5b: ejemplos validados y restos de BI (30-11-2026; probado en la prueba general del 01-12-2026)
 
-Cierra los puntos 6 y 7 de `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8. Tests (ejecutados en la prueba general del 01-12-2026):
+Cierra los puntos 6 y 7 de `docs/auditoria/PENDIENTE.md` §8. Tests (ejecutados en la prueba general del 01-12-2026):
 `tests/test_motor_analitico_f5b.py` y `frontend/src/__tests__/motorAnaliticoF5b.test.tsx` (más los ajustes de
 `test_motor_analitico_f5.py` —recuento de calculadas— y `cifraDelCatalogo.test.tsx` —canal—). **Sin migración**: los
 ejemplos ya tenían `activa`, el canal es texto libre y la retención va sobre `app_settings`.

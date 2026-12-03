@@ -2,7 +2,7 @@
 
 Encargo: «todo siempre ha de estar en GRC y BPM, además de la documentación».
 Se detectó que «Del ticket al PR» estaba documentado pero sin proceso BPM; el
-inventario (`docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md`) encontró más
+inventario (`docs/INVENTARIO_GRC_BPM.md`) encontró más
 módulos así. Para que no vuelva a pasar, el enlace módulo → proceso es un
 registro explícito (no se adivina por nombres) y lo vigila
 `tests/test_vigilantes_grc_bpm_2026_11_30.py`:

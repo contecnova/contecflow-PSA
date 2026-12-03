@@ -2,7 +2,7 @@
 
 Tres bloques, cada uno con su deshacer real:
 
-1. Columnas que el código ya necesita (docs/auditoria/2026-11-22):
+1. Columnas que el código ya necesita (docs/auditoria):
    - `collaboration_audit_events.hash_version` String(10) NOT NULL, por defecto
      'v1' (C5): las filas existentes se siguen verificando con el sha256 de
      siempre; las nuevas (`v2`) llevan HMAC con clave, actor, IP y fecha.

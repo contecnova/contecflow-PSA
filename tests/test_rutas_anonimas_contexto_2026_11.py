@@ -1,6 +1,6 @@
 """Rutas anónimas y sesiones a mano: contexto de tenant DECLARADO (auditoría 22-11-2026, M8).
 
-Informe `docs/auditoria/2026-11-22/01_backend_nucleo_api_seguridad.md`, M8: las
+Informe `docs/seguridad/mapa_de_acceso.md`, M8: las
 rutas sin `get_current_user` (webhooks, formularios públicos, login, SCIM,
 WebSockets...) trabajaban con una sesión sin contexto, y ni el ORM ni RLS
 filtraban. Desde el 23-11-2026 `TENANT_SESION_SIN_CONTEXTO=cerrar` es el

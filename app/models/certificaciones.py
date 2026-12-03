@@ -1,6 +1,6 @@
 """Certificaciones y cumplimiento continuo (migración 212, 24-11-2026).
 
-Docs: docs/CERTIFICACIONES.md (manual) y docs/propuestas/CERTIFICACIONES.md
+Docs: docs/CERTIFICACIONES.md (manual) y docs/DECISIONES.md
 (propuesta y decisiones). Funciona como Licencias, pero para cumplimiento: un
 punto de control con trazabilidad completa de TISAX, NIS2, ISO/IEC 27001,
 SOX/J-SOX, IEC 62443 y los marcos que se añadan.

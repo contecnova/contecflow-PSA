@@ -1,6 +1,6 @@
 """Certificaciones y cumplimiento continuo (24-11-2026, docs/CERTIFICACIONES.md).
 
-Propuesta y decisiones: docs/propuestas/CERTIFICACIONES.md (§3 y §4).
+Decisiones: docs/DECISIONES.md §3.
 
 Tablas nuevas (21), todas con `organization_id` NOT NULL y sus únicos con la
 empresa delante (la RLS la aplica `env.py` tras el `upgrade`). Las mismas que

@@ -1,16 +1,14 @@
 # Propuesta: gestor documental que entiende lo que guarda (¿traer el producto hermano de documentos?)
 
-**Estado:** decisiones del usuario tomadas el 30-11-2026 (§7: opción B). **F0 hecha el 30-11-2026** (conector retirado,
-migración `223_retira_gestor_externo`). **F1 hecha el 30-11-2026** (gestor, backend, migración `222_gestor_documental`; manual técnico [docs/DOCUMENTOS.md](../DOCUMENTOS.md), sin probar: tests en `tests/test_gestor_documental_f1.py`). **F2 hecha el 30-11-2026** (índice de conocimiento y preguntas con cita, backend, migración `224_indice_de_conocimiento`; [docs/DOCUMENTOS.md](../DOCUMENTOS.md) §15-§24, sin probar: tests en `tests/test_indice_de_conocimiento_f2.py`; el «6 sitios de vectores → 1» de F4 se hizo ya en F2). **F3 hecha el 30-11-2026** (pantallas; [docs/DOCUMENTOS.md](../DOCUMENTOS.md) §25, sin probar: tests en `frontend/src/__tests__/gestorDocumentalPantallas.test.tsx`). **F4 hecha el 30-11-2026** (fusión: KB, wiki, lecciones y cuaderno —opt-in del dueño— en el índice común; una sola KB; D13; migración `226_fusion_de_conocimiento`; [docs/DOCUMENTOS.md](../DOCUMENTOS.md) §26, sin probar: tests en `tests/test_fusion_de_conocimiento_f4.py`). **F5 hecha el 30-11-2026** (portal, medios con cita por segundo, marca de imágenes y ofimática sin descarga directa, citas en Nexus y NexusAssist, ficha de hito, retirada de la compatibilidad, cola `documentos`, docling y texto por idioma; migración `228_documentos_f5`; [docs/DOCUMENTOS.md](../DOCUMENTOS.md) §27, sin probar: tests en `tests/test_gestor_documental_f5.py`). Todas las fases hechas. Propuesta redactada el 30-11-2026,
-con mediciones hechas ese mismo día.
+**Estado:** decisiones tomadas el 30-11-2026 (§7: opción B). Construido (F0–F5); el manual técnico es [docs/DOCUMENTOS.md](../DOCUMENTOS.md) y lo pendiente está en [`PENDIENTE.md`](../auditoria/PENDIENTE.md).
 **Pregunta del usuario:** igual que con el motor analítico (`docs/propuestas/MOTOR_ANALITICO.md`), ¿traemos dentro
 de contecflow el producto hermano de gestión documental? ¿Todo, una parte o lo dejamos conectado?
 **Criterios del usuario:** sin duplicados, sin hardcodear, multitenant (`organization_id` NOT NULL más RLS), medido
 (no supuesto), por orquestación de servicios (Celery más el planificador espejo), documentado, BPM y GRC. Si se
 trae, en contecflow no quedan ni el conector ni el nombre del producto de origen.
 
-> En este documento, al producto de origen se le llama **«el origen»**. §6 es la lista (con fichero:línea, medida
-> antes de retirar nada) de lo que lo nombraba en contecflow; el nombre ya no está escrito en ningún sitio.
+> En este documento, al producto de origen se le llama **«el origen»**. La lista de lo que lo nombraba en contecflow (344 apariciones, medida
+> antes de retirar nada) se retiró en F0 y el nombre ya no está escrito en ningún sitio.
 
 Cómo se ha medido:
 - Líneas: `wc -l` sobre `.py` / `.ts` / `.tsx` (sin `node_modules`, sin `dist`). Rutas: decoradores
@@ -37,7 +35,7 @@ Cómo se ha medido:
 | Documentos en contecflow hoy | Módulo Documentos: **2.319 líneas**, 22 rutas, 5 tablas, sin carpetas, sin tipos, sin índice de contenido; el resumen con IA lee solo las 10 primeras páginas (8.000 caracteres) |
 | Conocimiento en contecflow hoy | KB del Service Desk 1.395 líneas (21 rutas, 5 tablas, vector opcional en pgvector); wiki 18 rutas y 5 tablas; cuaderno 3.649 líneas, 52 rutas, 9 tablas; colaboración (chat) 11.774 líneas. **Dos KB** en paralelo (`sd_kb_articles` y `ai_kb_articles`, deuda #62) y **6 sitios** que calculan vectores cada uno por su cuenta |
 | Conector actual con el origen | 2.465 líneas propias (backend 1.168, frontend 863, test 383, migración 74), 15 rutas, 3 tablas, 8 ajustes, 1 credencial. **Nunca verificado de extremo a extremo** con una aplicación real dada de alta (README §9.5) |
-| Restos del origen en contecflow | **344 apariciones en 80 ficheros** (`git grep -i`), más 6 ficheros que usan sus piezas sin nombrarlo (§6) |
+| Restos del origen en contecflow | **344 apariciones en 80 ficheros** (`git grep -i`), más 6 ficheros que usan sus piezas sin nombrarlo (retirados en F0) |
 | Recomendación | **Opción B**: traer el núcleo de valor (≈ 25.000 líneas de referencia en el origen, que se **reescriben** en ≈ 11.000 de backend y ≈ 5.000 de frontend sobre contecflow) y fusionarlo con Documentos, KB, wiki y Nexus. Retirar el conector. **6 fases, 2–3 agentes, ≈ 3 rondas** (§5) |
 
 ---
@@ -155,7 +153,7 @@ Subpiezas medidas (líneas):
 | Almacenamiento y subida | `s3_service.py`, `core/uploads.py`, `collaboration/_storage*.py`, `_text_extract.py` | 1.177 | | | S3 compatible (versitygw en el compose); validación de tipo, bytes mágicos y tamaño |
 | Transcripción | `services/stt/*` | 700 | | | Azure, Google, OpenAI, Whisper local |
 | Ficheros guardados en otros módulos | `expense_attachments`, `absence_documents`, `demand_documents`, `notebook_attachments`, adjuntos de chat del portal y del canal de Soporte, grabaciones, documentos de proveedor | | | ≥ 9 tablas | Cada uno con su acceso. **No se fusionan** (D7): se enlazan desde el gestor solo si el usuario lo decide. **Revisado el 01-12-2026 (D-27, migración 257):** los adjuntos de gastos, cuaderno, chat interno, chat del portal, chat en vivo, los documentos del portal del cliente y los de proveedor (y los enlaces de ALM) SÍ pasan al gestor como documentos **propiedad de su módulo** (`documents.modulo`), con el acceso de su módulo y fuera de las listas y del índice del gestor ([DOCUMENTOS.md](../DOCUMENTOS.md) §28). `demand_documents` (fichero propio) y las grabaciones siguen en su módulo (fuera del encargo D-27); los documentos de ausencia ya guardaban su fichero en el gestor |
-| Conector con el origen | §6 | 2.465 | 15 | 3 | Panel de documentos en 7 fichas, búsqueda, preguntar a la carpeta de una ficha |
+| Conector con el origen | retirado en F0 | 2.465 | 15 | 3 | Panel de documentos en 7 fichas, búsqueda, preguntar a la carpeta de una ficha |
 
 Contexto: contecflow tiene 323.735 líneas Python en `app/`, 586 tablas, 167 migraciones y 1.481 rutas
 (`tests/test_guardas_deniegan.py:286`).
@@ -253,7 +251,7 @@ disposición, ≈ 16.900), 05 (10.370), 08 (≈ 6.000 de Teams y webhooks) y 09 
   - Calidad de extracción sin docling: tablas complejas en PDF salen peor. Se mide en F2 con documentos reales antes
     de decidir añadirlo.
   - Toca ficheros comunes que otros agentes también tocan (`worker.py`, routers, i18n, `capacidades.py`): hay que
-    ordenar las fases (§5.13).
+    ordenar las fases.
 - **Nexus:** herramientas `buscar_documentos` y `preguntar_documentos` en `app/services/ai_chat/tool_execution/`
   (un fichero nuevo), con la misma capacidad y el mismo filtro de permisos que la pantalla. El contexto de KB que hoy
   mete `core_service.py:110` pasa a salir del índice común (KB y documentos citados igual: `[DOC-…]` con página).
@@ -267,7 +265,7 @@ disposición, ≈ 16.900), 05 (10.370), 08 (≈ 6.000 de Teams y webhooks) y 09 
 - **GRC:** clasificación de la información de 4 niveles (TISAX), retención por tipo documental y carpeta sobre
   `retencion.py`, bloqueo legal extendido a papelera y fragmentos, RGPD (acceso y supresión cubren fragmentos y
   preguntas), auditoría encadenada de cada acción y de cada cita, documento vigente/obsoleto para ISO 27001 y
-  TISAX (encaja con `docs/propuestas/CERTIFICACIONES.md`: las políticas de `app/data/certificaciones/documentos/`
+  TISAX (encaja con `docs/CERTIFICACIONES.md`: las políticas de `app/data/certificaciones/documentos/`
   pueden vivir como documentos con tipo «Política», versión vigente y aprobación).
 
 ### Opción C — mantenerlo conectado
@@ -286,7 +284,7 @@ disposición, ≈ 16.900), 05 (10.370), 08 (≈ 6.000 de Teams y webhooks) y 09 
   - Nexus no puede citar documentos sin otra integración; los permisos se deciden en otro producto (dos verdades).
   - GRC partido: retención, bloqueo legal, RGPD y auditoría de los documentos viven fuera de la auditoría encadenada
     de contecflow; para TISAX hay que evidenciar dos sistemas.
-  - 2.465 líneas propias más 344 menciones que mantener, y deuda en auditoría (`docs/auditoria/2026-11-22/02_servicios_a_l.md:177`:
+  - 2.465 líneas propias más 344 menciones que mantener, y deuda en auditoría (informe 02 de la auditoría del 22-11-2026, retirado:
     `base_url` sin SSRF, caché de tokens sin tope).
 
 ### Comparativa
@@ -336,7 +334,7 @@ vídeo de URL, visión local, grafos) ya se había descartado por no ser de un P
 | `conocimiento_preguntas` | `user_id`, `canal` (pantalla, nexus, portal, mcp), `pregunta` (ya redactada por las políticas de entrada), `citas` (JSON: fuente, versión, página), `abstencion`, `proveedor`, `ms` | Generaliza la parte de citas de KB; huecos y correcciones siguen en `sd_kb_gaps`/`sd_kb_corrections` ampliadas con `fuente` |
 | Retiradas | `conector_llamadas`, `enlaces_documentales`, `carpetas_documentales` (datos migrados a las nuevas) y, en F4, `ai_kb_articles` (deuda #62) | |
 
-Una sola cabeza de Alembic: **una migración por fase**, escrita solo por el agente de esa fase (§5.13).
+Una sola cabeza de Alembic: **una migración por fase**, escrita solo por el agente de esa fase.
 
 ### 5.3 Permisos (los mismos en todos los caminos)
 
@@ -432,31 +430,6 @@ README §9.5 (se retira), §15.2, §18.5 (reescrita como gestor), §24.10 (la KB
 `docs/integraciones/pruebas_de_conexion.md`, `.env.example`, `setup.bat`/`setup.sh` (imagen con pgvector),
 CHANGELOG y este documento (estado por fase).
 
-### 5.12 Plan por fases
-
-| Fase | Agente | Qué | Toca (exclusivo) | Tamaño | Depende de |
-|---|---|---|---|---|---|
-| **F0** retirar el conector | 1 (Sonnet, mecánico) | Todo lo de §6: código, rutas, tabla de llamadas, ajustes, credencial, prueba de conexión, textos, docs, tests; migración que borra `conector_llamadas` y conserva enlaces/carpetas hasta F1 (sin filas reales: nunca se dio de alta) | §6 | −2.500 líneas, ≈ 40 ficheros editados | — |
-| **F1** gestor (backend) | A | Carpetas, permisos heredados, tipos y metadatos, papelera, estados de versión, enlaces, clasificación, retención por tipo/carpeta, BPM; migración F1; mover `documents_service.py` al paquete | `app/services/documentos/`, `models/documents.py`, `endpoints/documents.py`, migración F1 | ≈ 3.500 + 1.200 tests | F0 |
-| **F2** índice y preguntas (backend) | B (en paralelo a F1) | `conocimiento/`: extraer, trocear, vectores únicos, índice, búsqueda híbrida, preguntar con cita y abstención, salud; tareas Celery; herramienta de Nexus; fuente «documento» contra la interfaz de F1 acordada | `app/services/conocimiento/`, `tool_execution/documentos.py`, migración F2 **después** de la de F1 | ≈ 4.000 + 1.500 tests | Contrato de F1 (firmas, no código) |
-| **F3** pantallas | C (cuando F1 publique la API) | Documentos rehecha, `DocumentosDeFicha` interno, búsqueda, configuración de tipos, citas en Nexus; es/en/zh | `frontend/src/pages/DocumentsPage.tsx`, `components/documentos/*`, bloques i18n propios | ≈ 5.000 + tests vitest | F1 (API), F2 (preguntar) |
-| **F4** fusión | A o B | KB, wiki, cuaderno (opt-in) y lecciones al índice; `kb_calidad.contexto` sobre el índice; 6 sitios de vectores → 1; `ai_kb_articles` fuera; 5 FK de `documents` → enlaces | adaptadores `fuentes/`, servicios de KB/wiki/lecciones | ≈ 2.000 (neto negativo esperado) | F2 |
-| **F5** portal y medios | 1 | Preguntas en el portal sobre lo publicado; transcripciones (STT propio) como fuente con cita por segundo; tachado | portal, `fuentes/medios.py` | ≈ 2.000 | F4 |
-| Cierre | quien cierre | Prueba general obligatoria, documentación, ESTADO_Y_COLA | | | todas |
-
-Rondas: F0 sola; F1 + F2 en paralelo; F3 + F4 en paralelo; F5. **≈ 3 rondas de 2–3 agentes** (encaja con el máximo
-de 3 a la vez).
-
-### 5.13 Reglas para no pisarse
-
-- Una migración por fase, numerada en orden (F1 antes que F2 aunque vayan en paralelo: F2 espera a que exista la de
-  F1 para fijar `down_revision`). Una sola cabeza.
-- Ficheros comunes (`app/worker.py`, `app/api/v1/routers/*.py`, `app/core/capacidades.py`, `app/models/__init__.py`,
-  `i18n/langs/*.mjs`, `tests/test_guardas_deniegan.py`): **un bloque al final con comentario de la fase**, y solo lo
-  añade el agente dueño de la fase. Coordinar con los agentes de BI y superadmin que estén vivos.
-- F2 trabaja contra un contrato escrito al empezar F1 (firmas de `documentos.permisos.legibles` y del evento de
-  versión), no contra código a medio hacer.
-
 ### 5.14 Riesgos
 
 | Riesgo | Mitigación |
@@ -467,80 +440,7 @@ de 3 a la vez).
 | Coste y tiempo de indexar | Cola propia, troceado incremental por huella, tope por empresa, vectores locales por defecto (D5) |
 | Datos clasificados enviados a un proveedor externo | Política por clasificación (§5.6) |
 | Migrar documentos y permisos existentes | Migración idempotente: carpeta «Sin carpeta» por empresa, tipos sembrados desde el enum, permisos directos conservados |
-| Pisarse con otros agentes | §5.13 |
-
----
-
-## 6. Todo lo del origen que había en contecflow (retirado en F0, 30-11-2026)
-
-Medido con `git grep -n -i` del nombre del producto de origen el 30-11-2026: **344 apariciones en 80 ficheros**, más 6 ficheros que usan
-sus piezas sin nombrarlo (`ProjectDetailPage.tsx`, `TicketDetail.tsx`, `services/api/index.ts`, `models/__init__.py`,
-`db/bloqueo_legal.py`, migración 164).
-
-### 6.1 Código backend
-
-| Fichero:línea | Qué |
-|---|---|
-| `app/services/conectores/__init__.py:1`, `anfitrion.py` (417 líneas; 1, 3, 18, 91, 94, 99, 101, 412), `origen.py` (284; 32 menciones), `fichas.py` (113; 1, 23), `estado.py` (75) | Cliente de aplicación anfitriona, operaciones, fichas, estado. **Se borra el paquete entero** (no quedan otros productos) |
-| `app/api/v1/endpoints/conectores.py` (178 líneas, 15 rutas, 21 menciones) | Rutas `/api/v1/conectores/*` |
-| `app/api/v1/routers/platform.py:61` | `include_router(conectores.router, prefix="/conectores", tags=["Conectores producto de origen"])` |
-| `app/models/conectores.py:1-29` (77 líneas) y `app/models/__init__.py:119` | `ConectorLlamada`, `EnlaceDocumental`, `CarpetaDocumental` |
-| `alembic/versions/141_conectores_contec.py` (crea las 3 tablas), `164_paridad_postgres_e_indices_de_claves_ajenas.py:160,171` | Se dejan (historia); la migración de F0/F1 las borra |
-| `alembic/versions/133_…:3`, `136_…:3`, `138_…:3`, `207_conectores_y_semantico.py:3` | Comentarios de procedencia; se dejan (historia) o se neutraliza el nombre en el docstring (decisión de estilo, D12) |
-| `app/core/config.py:617-626` | `CONECTOR_TIMEOUT_SECONDS`, `CONECTOR_TOKEN_TTL_SECONDS`, `CONECTOR_LOG_RETENTION_DAYS`, `CONECTOR_STATUS_WINDOW_HOURS`, `ORIGEN_WRITER_ROLES`, `ORIGEN_SUGGEST_LIMIT`, `ORIGEN_UPLOAD_MAX_MB`, `ORIGEN_ROOT_FOLDER` |
-| `app/services/settings_service/_catalogo.py:338-345` | Los 8 ajustes en Config. dinámica |
-| `app/services/integration_credentials_service.py:68-69` | Credencial `producto de origen` |
-| `app/services/integration_test_service.py:353, 358, 383` | Prueba de conexión |
-| `app/core/capacidades.py:130` | Sonda `/api/v1/conectores/origen/disponible` |
-| `app/core/abac_registry.py:196-199` | Entrada ABAC de `/api/v1/conectores` |
-| `app/core/codigos_de_error.py:845` | `ficha_sin_documentos_mind` |
-| `app/db/bloqueo_legal.py:60-62, 375` | Tipo de retención `connector_calls` |
-| `app/worker.py:270-273` | Tarea `purgar-registro-de-conectores` |
-| `app/services/service_desk/ai_suggest_service.py:52-53, 96` | Contexto de documentos para la sugerencia de respuesta (pasa al índice común en F2) |
-| `app/services/service_desk/kb_calidad.py:1, 371`; `app/models/service_desk/kb_calidad.py:1`; `app/models/ai_chat.py:471`; `app/services/valoracion_de_respuestas.py:1`; `app/services/reserva_de_documentos.py:1`; `app/services/puesta_en_marcha.py:1`; `app/services/teams_bot.py:3`; `app/services/ai_provider_service/gestion.py:196`; `app/api/v1/endpoints/ai_providers.py:208`; `app/db/seed_parts/core.py:178` | Comentarios «lo que el origen tenía»: se reescriben sin el nombre |
-
-### 6.2 Frontend
-
-| Fichero:línea | Qué |
-|---|---|
-| `frontend/src/components/conectores/DocumentoOrigen.tsx` (114) + `.css` (88), `DocumentosDeFicha.tsx` (198) + `.css` (156), `EstadoDeConectores.tsx` (105) + `.css` (128) | Componentes del conector |
-| `frontend/src/services/api/conectores.ts` (74, 16 menciones), `services/api/index.ts:40`, `services/api/settings.ts:61`, `services/api/_core.ts:1292` | Cliente de API y tipo de credencial |
-| `pages/service-desk/TicketDetail.tsx:26, 506` | Panel con sugerencias |
-| `pages/ProjectDetailPage.tsx:17, 454` | Pestaña Documentos con preguntar |
-| `pages/ContractsPage.tsx:9, 376-377` | Panel con preguntar |
-| `pages/service-desk/ITSMKnowledgeTab.tsx:11, 758-759` | Documentos de origen del artículo |
-| `components/lecciones/FichaDeLeccion.tsx:17, 82-83`; `components/gastos/DetalleDeGasto.tsx:15, 160-161`; `components/presupuestos/FichaDePresupuesto.tsx:25, 134-135` | Paneles de ficha |
-| `pages/SearchPage.tsx:9, 11, 64-87` y `SearchPage.css:83` | Grupo de documentos en la búsqueda |
-| `pages/settings-sections/SettingsAdvancedSections.tsx:12, 81, 332` | Sección «Conectores producto de origen» |
-| `pages/settings-sections/PuestaEnMarchaSection.tsx:2`; `pages/AIHubGobierno.tsx:147`; `pages/AIHubProveedores.tsx:36`; `components/servicedesk/SeguimientoDeHueco.tsx:4` | Comentarios de procedencia |
-| `frontend/src/i18n/langs/es.mjs:6773, 13971, 17098, 17326-17368, 25395-25402`; `en.mjs:8685, 14534, 17591, 17819-17861, 25888-25895`; `zh.mjs:8683, 14545, 17602, 17830-17872, 25895-25902` | 18 textos por idioma (bloque del panel, error, ajustes, título de sección) |
-
-### 6.3 Documentación, configuración, scripts y tests
-
-| Fichero:línea | Qué |
-|---|---|
-| `README.md:632, 1284, 1353-1437` | §9.5 entera y dos tablas |
-| `docs/REFERENCIA_DE_AJUSTES.md:589-596, 1134-1141` | Ajustes |
-| `docs/SERVICE_DESK.md:209-210, 357, 524` | Sugerencias y credencial |
-| `docs/seguridad/entrada_y_salida.md:39` | Salida del conector |
-| `docs/integraciones/pruebas_de_conexion.md:51` | Prueba de conexión |
-| `docs/auditoria/2026-11-22/01_…:135`, `02_…:177`, `04b_…:219`, `05_…:210`, `ESTADO_Y_COLA.md:46, 160` | Histórico de auditoría (se deja; se anota la retirada) |
-| `CHANGELOG.md:55` | Histórico (se añade la entrada de retirada) |
-| `.env.example:596, 821`; `docker-compose.yml:13, 180, 212`; `setup.sh:419, 481, 516` | Comentarios de puertos y patrones compartidos («el mismo que usa…»): se reescriben sin el nombre |
-| `scripts/codemods/errores_con_codigo/api_varios.json:379-381, 1534` | Texto del error |
-| `scripts/tenant_audit_baseline.txt:1035-1040` | Líneas de base del auditor multitenant |
-| `tests/test_conectores_contec_2026_11.py` (383 líneas, 48 menciones) | Se borra |
-| `tests/test_conectores_y_semantico_2026_11_23.py:1, 8, 242` | Se quita la parte del conector |
-| `tests/test_env_example_sincronizado.py:27` | Prefijos `CONECTOR_`, `ORIGEN_` |
-| `tests/test_guardas_deniegan.py:286` | `RUTAS_ESPERADAS` (−15 rutas en F0; + las nuevas en F1/F2) |
-| `tests/test_multitenant_revision_2026_11b.py:300`; `test_kb_calidad_2026_11.py:1`; `test_valoracion_respuestas_2026_11.py:1`; `test_puesta_en_marcha_2026_11.py:1`; `test_ia_hub_proveedores.py:2`; `test_superadmin_env_manda.py:3`; `test_docker_stack.py:116` | Menciones en docstrings o dobles |
-
-### 6.4 BPM y GRC
-
-- BPM: ningún proceso del catálogo nombra el origen (medido). En F1 entra «Aprobación de documento».
-- GRC: tipo de retención `connector_calls` (`bloqueo_legal.py:375`) y la purga diaria; la auditoría encadenada
-  conserva las filas históricas de enlaces (no se tocan, como en la retirada del conector de analítica,
-  migración 216).
+| Pisarse con otros agentes | Una migración por fase y bloques propios en los ficheros comunes |
 
 ---
 

@@ -1,7 +1,7 @@
 # Rutas anónimas: credencial propia y contexto de empresa
 
 Arreglo del 23-11-2026 sobre la auditoría del 22-11-2026, informe 01, **M8**
-(`docs/auditoria/2026-11-22/01_backend_nucleo_api_seguridad.md`).
+(`docs/seguridad/mapa_de_acceso.md`).
 
 Prueba: `tests/test_rutas_anonimas_contexto_2026_11.py` (recuento exacto, contexto
 declarado en cada ruta, sesiones a mano de `app/` y comportamiento con `cerrar`).

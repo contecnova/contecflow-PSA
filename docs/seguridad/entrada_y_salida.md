@@ -1,6 +1,6 @@
 # Seguridad transversal de entrada y salida
 
-Arreglos del 23-11-2026 sobre la auditoría del 22-11-2026 (`docs/auditoria/2026-11-22/`):
+Arreglos del 23-11-2026 sobre la auditoría del 22-11-2026 (`docs/auditoria/`):
 01 M4, M5, M6, M7, M10 y B8; 02 C4, A18–A21, A27, A28, A37–A39, M59, M67, M80 y M94;
 03 A-RZ2, A-RZ4, A-SD8 y «marketplace en claro».
 
@@ -215,3 +215,50 @@ Con credencial propia, los equipos, canales y sitios alcanzables son los del ten
 ## 12. Pruebas de conexión: qué verifican de verdad
 
 Cada prueba dice qué ha comprobado contra el servicio real (`verificado`): `nada`, `configuracion`, `alcance`, `credencial`, `credencial_y_uso` o `pasivo`. La tabla por conector, y lo que solo se puede verificar con las credenciales reales del usuario, está en [docs/integraciones/pruebas_de_conexion.md](../integraciones/pruebas_de_conexion.md).
+
+## 13. Anexo técnico: credenciales globales y bloques `AppSetting` (auditoría 22-11-2026, informe 03 §7)
+
+Base medida para la auditoría final (PENDIENTE 25 y 55). Estado a 23-11-2026; lo pendiente de cada punto está en [`auditoria/PENDIENTE.md`](../auditoria/PENDIENTE.md).
+
+
+1. **El estado del ticket no tiene una vía única.** `apply_ticket_update` es el camino central, pero 13 módulos escriben `status` directamente: SLA, ops, comentarios, CSAT, fusión, conversaciones, Jira, los dos motores de IA, catálogo, carga de trabajo, voz y escalado. Los cambios tampoco tienen máquina de estados. Hace falta una función de transición con validación, historial, SLA, auditoría y eventos. — 🟡 parcial (otro agente, service_desk, 23-11-2026): `cambiar_estado_por_automatismo` para los automatismos (A-SD11) y máquina de estados de cambios `TRANSICIONES_DE_CAMBIO` (C-SD3); los demás escritores directos siguen en su zona.
+2. **El reloj del SLA está implementado en 6 sitios con criterios distintos:** `_vencido`, `vencimiento_efectivo`, `sla_event.resume`, el filtro de consulta, `predictive` y `comment_service`. — 🟡 parcial (otro agente, 23-11-2026): pausas en minutos del calendario y `vencimiento_efectivo` común (A-SD2); queda `billing_reports_service/sla.py` (zona a-l).
+3. **Funciones duplicadas.** — ⏸ pendiente (refactor de arquitectura, sin cambio funcional en esta ronda): unificar exige elegir la implementación buena de cada fila y migrar llamantes de varias zonas. Hecho de paso: la RCA con LLM ya no está rota en ninguno de los dos sitios (A-SD10) y el blast radius va en el mismo sentido (A-SD20).
+
+   | Función | Implementaciones |
+   |---|---|
+   | Auto-resolución | 2 motores (playbooks y LLM) que no se hablan |
+   | Búsqueda semántica en el KB | 3 |
+   | Asignación de agente | 4 (`ml_routing`, `workload`, `incident_assignment`, `SemanticAssigner`) |
+   | Puntuación de riesgo de cambios | 4 |
+   | Seguimiento de despliegue | 3 |
+   | Blast radius | 2, con resultados opuestos |
+   | RCA con LLM | 2 (las dos rotas igual) |
+   | CRUD de hitos | 3 |
+   | Paginación | 2 |
+   | Funciones de tareas | 5, copiadas en `task_service` y `tasks/` |
+   | Caminos de Slack | 3 (`slack_service`, `integrations`, `entrega_saliente`) |
+   | Programadores de informes | 2 (`scheduled_reports`, `bi_report_delivery_service`) |
+   | Motores de flujo | 5 |
+
+   Además, dos módulos llamados `change_service.py` y dos CAB.
+4. **Credenciales globales en una plataforma multiempresa.** — 🟡 parcial 23-11-2026: por empresa ya `TEAMS_WEBHOOK_URL` (A-MP4), `STRIPE_SECRET_KEY` (A-RZ6), Slack de cambios (service_desk) y SCIM (token por empresa cableado; el global solo vale con `SCIM_ALLOWED_ORG_ID` o en desarrollo). ✅ `AZURE_*`/Graph (A-MP3, 23-11-2026, segunda ronda); ⏸ SMTP de los avisos, Twilio de envío y S3 (migración).
+   - Del `.env`: `AZURE_*`, `TEAMS_WEBHOOK_URL`, `STRIPE_SECRET_KEY`, `SCIM_BEARER_TOKEN`, el SMTP de los avisos, el Twilio de envío y el Slack de cambios.
+   - Hay registro de credenciales por empresa (`integration_credentials_service`), pero estos módulos no lo usan.
+5. **El aislamiento depende del contexto.** `get_fx_rate`, `seguimiento`, `_centros_de_coste`, la creación de tickets y `workflow_triggers` funcionan bien en una petición, pero fugan en el worker o con org None. Arreglo de raíz: pasar `org_id` explícito en todos los servicios que llama el worker y rechazar org None en los canales.
+   - 🟡 parcial 23-11-2026: la red de debajo ya está. `TENANT_SESION_SIN_CONTEXTO=cerrar` es el defecto: una sesión sin empresa ni contexto de sistema declarado lanza `TenantIsolationError` en vez de leer sin filtro. Las tareas de Celery declaran `tarea:<nombre>`, `segundo_plano` declara lo que ejecuta en línea, y las `SessionLocal()` a mano de `app/` (50 sitios)
+ y las 93 rutas anónimas declaran su contexto o publican su empresa (docs/seguridad/rutas_anonimas.md). Falta lo que este punto pide servicio a servicio: pasar `org_id` explícito en `get_fx_rate`, `seguimiento`, `_centros_de_coste` y `workflow_triggers` cuando corren en una tarea declarada de sistema (ahí siguen sin filtro, pero declarados y con nombre). Son servicios de este informe que arreglan otros agentes.
+
+6. **Datos de negocio y personales en blobs JSON de `AppSetting`:** voz, aprovisionamiento con secretos, despliegues, formularios, campos dinámicos, snapshots y cuotas. No tienen esquema ni integridad referencial, quedan fuera de retención y supresión, y las escrituras se pisan. — ⏸ pendiente: migración (ver A-MOD3 en §3.2, con las tablas propuestas). Las cuotas (`traffic_control`) siguen en `AppSetting` pero ya en sesión propia con `FOR UPDATE` (no se pisan ni confirman la sesión del llamante).
+7. **Gobernanza de IA desigual.** Solo `ai_suggest` pasa `user_id` a `call_ai`. El resto pierde guardrails y redacción de datos personales sin que se note. Arreglo: hacer `user_id` (o un usuario de sistema) obligatorio en `call_ai`. — ✅ 23-11-2026 (otro agente, C-SD2): `call_ai` sin usuario aplica las políticas de la empresa con `SujetoDeSistema` (guardarraíles y redacción); RCA, catálogo y riesgo pasan el usuario.
+8. **Commits dentro de servicios auxiliares** (`traffic_control`, `security_observability.record`, `teams_bot`, `reglas_sla`, `status_compat`), incluso en GET. Rompen la atomicidad del llamante. — ✅ 23-11-2026: `traffic_control.consume_quota` y `security_observability.emit` en sesión propia (no confirman la del llamante); `reglas_sla` y `status_compat`, otro agente (service_desk). ⏸ `teams_bot.respuesta_de_la_base`: su commit es el fin de la petición del webhook del bot (hace de endpoint), se deja.
+9. **Dinero en float de punta a punta:** 89 columnas `Float`, 98 campos de esquema `float`, y `round(...,2)` repartido por el código, sin `Decimal`. — ⏸ pendiente: migración por dominios (A-MOD2; plan y test de detección en §3.2).
+10. **Excepciones silenciadas:** 101 `except Exception` solo en m–p. `metrics` y `olap` devuelven `[]`/`{}` sin distinguir «sin datos» de «error». — 🟡 parcial 23-11-2026: el PDF BI distingue «error de OLAP» (503 `informe_bi_sin_datos`) de «sin datos». ⏸ `metrics` y `olap` siguen devolviendo `[]`/`{}`: cambiarlo afecta a todos los paneles (decidir el contrato `{datos, error}` con frontend).
+
+**Sin verificar**
+- Si `Session.get` pasa por el filtro de tenant cuando el objeto no está en el mapa de identidad. ⏸ sin verificar (no ejecutado en esta ronda).
+- La FK de `approved_by` en la migración. ✅ M-MOD5: ya no se escribe un texto en `approved_by`.
+- El valor real de `SD_CHANGE_AUTO_APPROVE_MAX_RISK`. ⏸ sin verificar (valor por empresa en producción).
+- Si hay tickets con `organization_id` NULL en producción. ⏸ sin verificar (dato de producción; M-MOD1 describe la cuarentena).
+- Si `PRAGMA foreign_keys` está activo en SQLite. ⏸ sin verificar.
+- Si `baja_de_empresa_service.purgar` cubre las 353 FK a `organizations` sin `ondelete`. ⏸ sin verificar (A-MOD1 describe la migración `ondelete`).

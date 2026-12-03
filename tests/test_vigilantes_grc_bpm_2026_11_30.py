@@ -1,4 +1,4 @@
-"""Vigilantes de «todo en GRC y BPM» (30-11-2026, docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md).
+"""Vigilantes de «todo en GRC y BPM» (30-11-2026, docs/INVENTARIO_GRC_BPM.md).
 
 El encargo: ningún módulo o flujo de la herramienta, nuevo o antiguo, sin su
 proceso BPM, su GRC y su documentación, y que no pueda volver a pasar. Estos

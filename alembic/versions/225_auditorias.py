@@ -1,6 +1,6 @@
 """Auditorías de todo tipo y motor de formularios común, F0 (30-11-2026, docs/AUDITORIAS.md).
 
-Propuesta y decisiones del usuario: docs/propuestas/AUDITORIAS.md (§4.2, §5 F0 y §7: D1 módulo
+Propuesta y decisiones del usuario: docs/propuestas/AUDITORIAS.md (§4.2 y §7: D1 módulo
 propio, D2 unificar Certificaciones, D3 motor de formularios común, D7 PWA, D8 GPS por tipo).
 
 Tablas nuevas (20), todas con `organization_id` NOT NULL y sus únicos con la empresa delante (la

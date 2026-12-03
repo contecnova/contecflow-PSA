@@ -1,4 +1,4 @@
-# Programa «contecflow como proveedor» (docs/propuestas/CERTIFICACIONES.md §5, fase 4; 29-11-2026).
+# Programa «contecflow como proveedor» (docs/CERTIFICACIONES.md §14, fase 4; 29-11-2026).
 # Lo crea app/services/certificaciones/contecflow_proveedor.py (botón en Certificaciones › Programas o
 # POST /api/v1/certificaciones/programas/contecflow). Texto redactado por contecflow: solo identificadores
 # y descripciones propias (ver §6 de la propuesta). Este fichero NO lo valida catalogo.cargar: lo lee

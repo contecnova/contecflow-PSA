@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proceso de versión del producto (manual): revisión independiente → SBOM → análisis → firma.
 
-Certificar contecflow (docs/propuestas/CERTIFICACIONES.md §5, decisión 3): revisión independiente
+Certificar contecflow (docs/CERTIFICACIONES.md §14, decisión 3 (docs/DECISIONES.md §3)): revisión independiente
 **por versión** antes de producción (no por commit), SBOM y análisis de dependencias por versión y
 versiones etiquetadas y firmadas. En el día a día se sigue trabajando en `main` sin ramas.
 

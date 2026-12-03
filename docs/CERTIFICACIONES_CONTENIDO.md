@@ -1,6 +1,6 @@
 # Contenido del módulo Certificaciones
 
-**Estado:** fase 3 de `docs/propuestas/CERTIFICACIONES.md` (contenido). Redactado el 24-11-2026.
+**Estado:** fase 3 de `docs/CERTIFICACIONES.md` (contenido). Redactado el 24-11-2026.
 **Ubicación:** `app/data/certificaciones/`. Lo carga el código del módulo; este documento describe el formato, la
 cobertura y las decisiones. Test de forma y coherencia: `tests/test_contenido_certificaciones.py`.
 

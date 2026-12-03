@@ -565,7 +565,7 @@ deshacer; evidencia de Certificaciones; una sola cabeza de Alembic) y
 ## 13. Todo módulo con su proceso (30-11-2026)
 
 Regla: ningún módulo ni flujo de la herramienta sin su proceso en el BPM (además de su GRC y su documentación).
-Inventario medido y lo que se arregló: [auditoria/2026-11-22/INVENTARIO_GRC_BPM.md](auditoria/2026-11-22/INVENTARIO_GRC_BPM.md).
+Inventario medido y lo que se arregló: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_BPM.md).
 
 - **Registro** `app/core/procesos_de_modulo.py`: `PROCESOS_DE_MODULO` (módulo de la API → claves de
   `PROCESS_CATALOGUE` o `flujo:<tipo>` de §12), `PROCESOS_DE_CAPACIDAD` (grupo de capacidades → procesos),

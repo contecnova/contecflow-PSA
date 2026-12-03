@@ -1,6 +1,6 @@
 """Salidas legibles (01-12-2026): cierre del 12d y barrido de cabeceras técnicas y enumeraciones en crudo.
 
-docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8 (12d) y docs/GUIA_DE_DISENO.md §10. Lo que los vigilantes
+docs/auditoria/PENDIENTE.md §8 (12d) y docs/GUIA_DE_DISENO.md §10. Lo que los vigilantes
 `tests/test_textos_de_salida_sin_frases_fijas.py`, `tests/test_sin_ids_a_la_vista.py`,
 `frontend/src/__tests__/sinIdsALaVista.test.ts` y `sinEnumeracionesEnCrudo.test.ts` no veían:
 - cabeceras de exportaciones (CSV/Excel) escritas a mano en inglés o con claves técnicas;

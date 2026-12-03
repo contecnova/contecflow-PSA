@@ -1,41 +1,136 @@
-# Auditoría 04b — Frontend: páginas raíz F–Z y subcarpetas
+# Línea base para la auditoría final (PENDIENTE 55)
 
-Fecha: 2026-11-23 · Alcance: 82 páginas raíz de `frontend/src/pages` de la F a la Z, y las subcarpetas `alm/`, `bpm/`, `clients/`, `internos/`, `portal-client/`, `profitability/`, `proveedores/`, `service-desk/`, `settings/` y `settings-sections/`. En total son 182 ficheros (166 `.tsx` y 16 `.ts`, sin tests) y 67.451 líneas. · Modo: solo lectura. No se ejecutaron tests, lint, typecheck ni build. · Complementa a `04_frontend_paginas_ux.md`, cuyos hallazgos no se repiten. Donde un hallazgo amplía uno del 04, se cita (A6, A8, A9, M4, M5, M7, B3, B9).
+Referencia única de lo medido en la auditoría del 22-11-2026 sobre el frontend y la documentación: mapa de páginas y rutas, código muerto, valores fijos y tabla de GRC frente al código. Es un punto de partida medido el 22-11-2026 (puede haber cambiado): la auditoría final lo vuelve a medir y lo sustituye. Lo que falta por hacer está en [`PENDIENTE.md`](PENDIENTE.md); las decisiones, en [`../DECISIONES.md`](../DECISIONES.md).
 
-## Resumen
+## 1. Mapa de páginas y rutas
 
-**Método (honesto):**
-- **Scripts sobre los 182 ficheros:**
-  - Endpoints y servicios llamados.
-  - Claves `t('…')` literales con todos los alias de traductor (`t`, `traducir`, `tApp`, `tr`, `ts`, `_t`). Son 8.442 claves, comprobadas contra `i18n/langs/{es,en,zh}.mjs`. Las del portal se comprobaron contra `i18n/portal/*.ts`.
-  - Prefijos dinámicos (`t(\`x_${…}\`)` y `t('x_' + …)`), paridad es/en/zh de los 178 módulos usados y valores vacíos.
-  - `queryKey` repetidas con `queryFn` distintos (en todo `src/`).
-  - `useMutation` sin `onError` (460 mutaciones).
-  - `href`/`src` con datos, borrados sin confirmación y `useEffect` (84 extraídos y revisados uno a uno).
-  - Exportaciones y funciones sin uso, literales en JSX, colores y monedas fijos.
-- **Lectura dirigida:**
-  - Completa: GovernancePage, IntakeFormPage, UsoRealTab, ResetPasswordPage (parcial) y las zonas de acción de SettingsPageSections, TicketDetail, OrganizationsPage, PortalUsersTab, TimerPage, WikiPage, ResourceSchedulerPage, ClientsPageTabs, WorkflowDesignerPage, FuentesPanel, PipelinePage y PortalClientePage.
-  - Del resto: handlers, mutaciones y efectos localizados por los scripts.
-  - No se leyó línea a línea todo el JSX de las páginas de más de 800 líneas. Lo no comprobado se marca «sin verificar».
-- **Contraste con el backend:** cuando un hallazgo dependía del servidor, se miró el endpoint (`users.py`, `client_portal.py`, `public_forms.py`, `proveedores/portal.py`, `okrs.py`, `invoices.py`).
+### 1.1 Páginas A–E (informe 04)
 
-**Lo bueno, medido:**
-- **i18n.** De 8.442 claves literales, solo 2 no resuelven a texto (ver «Claves i18n que faltan»). Los 178 módulos usados tienen paridad total es/en/zh, con la única excepción de 3 claves de `demanda` fuera de `pages/`. Las 59 claves del portal usadas aquí existen en los 8 idiomas. Las 72 secciones de Configuración tienen su `ajustes.s_*`.
-- **Rutas y código vivo.** Todas las páginas del alcance tienen ruta, sección en `/settings/:seccion` o padre que las monta. No hay páginas huérfanas nuevas.
-- **Confirmaciones.** Las mutaciones destructivas grandes piden confirmación del kit: OKR, Pipeline, Training, UAT, Archivar flujo, Cambios, Organizaciones con motivo y Proveedores. Solo 14 de 460 mutaciones no tienen `onError`, y 4 de ellas pintan `isError`.
-- **Errores de consulta.** Hay un `onError` global en `QueryCache` (`main.tsx:137-140`), así que las consultas que fallan avisan por toast. El A9 del 04 afecta solo a los `.catch(() => [])`, que se saltan ese aviso.
-- **Configuración centralizada.** Git, Horas extra, Semantic Engine y Service Desk redirigen `?tab=config` a `/settings/...`. Los avisos contextuales (Reuniones, Proveedores, Políticas, Recuperación ALM) enlazan con permiso.
-- **Seguridad.** Los adjuntos que sube el proveedor desde su portal se validan como `http(s)` en el backend (`app/services/proveedores/portal.py:188-193`). TrainingPage usa `sanitizeUrl`. No hay tokens en `localStorage`.
 
-**Recuento de hallazgos nuevos:** críticos 0 · altos 4 · medios 10 · bajos 8.
+Generado de `App.tsx` + `permisos/navegacion.ts` + `NAV_GROUPS` + métricas por fichero (117 rutas; 100 protegidas, todas declaradas; las 17 no declaradas son públicas o redirecciones). «catch vacíos» = errores tragados medidos. Las páginas montadas solo dentro de Configuración están en «Código muerto» (no lo son).
 
-**Altos:**
-1. **ALTA. «Activar» un usuario lo desactiva otra vez.** `SettingsPageSections.tsx:306` llama a `deactivate(u.id)`, que hace `DELETE /users/{id}`. Así se relanza la baja de ALM y no hay forma de reactivar a nadie desde la interfaz.
-2. **ALTA. Fuga de WebSocket en la ficha de cliente.** En `clients/ClientsPageTabs.tsx:634-659`, el `onclose` reconecta incluso después de desmontar: el cierre de la limpieza programa una reconexión. Se acumulan sockets en cada cambio de cliente o idioma.
-3. **ALTA. `test_environment` sin sanear en `href`.** El campo es texto libre (`client_portal.py:139`) y se pinta en el portal externo (`PortalAdvancedSections.tsx:302`) y en la ficha interna (`ClientsPageTabs.tsx:607`). Es el mismo vector que el A6 del 04, pero en otro campo.
-4. **ALTA. Configuración dentro de un módulo.** La pestaña «Fuentes» de ALM → Uso real (`alm/uso/UsoRealTab.tsx:73`, `FuentesPanel.tsx:25-50,214-215`) tiene un botón «Configurar» por fuente, credenciales y opciones, en vez de estar en `/settings/:seccion`.
+| Ruta | Página | Capacidad | En menú | Líneas | catch vacíos | Qué hace (cabecera del fichero) | Estado |
+|---|---|---|---|---|---|---|---|
+| /login | LoginPage | pública/sin declarar | no | 724 | 2 | Una respuesta de login (contraseña, SSO, passkey o empresa elegida): sesión, segundo factor o selector. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /reset-password | ResetPasswordPage | pública/sin declarar | no | 185 | 0 | Logo } | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /approvals/decide | AprobacionPorCorreoPage | pública/sin declarar | no | 70 | 0 | Aprobar o rechazar desde el enlace del correo, sin entrar (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /403 | ForbiddenPage | (sesión) | no | 44 | 0 |  | completa (métricas; detalle sin verificar salvo lote A–E) |
+| / | (redirección) | (sesión) | no |  | 0 |  | redirección |
+| /work-dashboard | WorkDashboardPage | (sesión) | sí | 420 | 0 | 16-11-2026: cabecera con el nombre del menú (nav.work_dashboard); fecha con el | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /projects | ProjectsPage | proyectos.ver | sí | 1227 | 0 | Cambio de un campo de texto, select, textarea o DateInput. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /projects/:id | ProjectDetailPage | proyectos.ver | no | 534 | 0 | ProjectOut (app/schemas/projects.py), tal como lo tipa el slice de proyectos. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /projects-dashboard | ProjectsDashboardPage | proyectos.panel | sí | 234 | 2 | ProjectsDashboardPage — panel de proyectos (/projects-dashboard). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /tasks | TasksPage | (sesión) | sí | 1817 | 6 | TasksPage — tareas: tablero, lista y vistas del planificador. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /time | TimePage | (sesión) | sí | 66 | 0 | 16-11-2026: la cabecera de la página ("Tiempo", como el menú) va arriba y a | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /imputar | ImputarPage | (sesión) | no | 643 | 1 | Horas escritas a mano: «2,25», «2.25» o «2». Devuelve null si no es un número entre 0 y 24. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /resources | ResourcesPage | recursos.ver | sí | 603 | 0 | 16-11-2026: pasada de diseño. KPIs con KpiCard (antes cifra monoespaciada | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /alerts | AlertsPage | alertas.ver | sí | 202 | 0 | Summary cards } | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /exports | ExportsPage | exportar.ver | sí | 202 | 0 | Auditoría 2026-09: la etiqueta dice el formato que de verdad se descarga. } | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /reports | ReportsPage | colaboracion.ver | sí | 1233 | 6 | ReportsPage — informes (/reports): métricas, explorador, plantillas, | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /settings | SettingsPage | (sesión) | sí | 152 | 0 | Configuración: una sola entrada para toda la configuración del operador | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /settings/:seccion | SettingsPage | (sesión) | no | 152 | 0 | Configuración: una sola entrada para toda la configuración del operador | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /timesheets | TimesheetsPage | (sesión) | no | 498 | 0 | ── Modo edición inline ── | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /capacity | CapacityPage | recursos.ver | sí | 435 | 0 | CapacityPage — Planificador visual de recursos con drag-and-drop | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /profitability | ProfitabilityPage | finanzas.ver | sí | 388 | 0 | ProfitabilityPage — rentabilidad por proyecto (/profitability). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /pipeline | PipelinePage | finanzas.ver | sí | 719 | 0 | PipelinePage — embudo comercial (oportunidades por etapa). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /contracts | ContractsPage | finanzas.ver | sí | 599 | 0 | Color de datos → custom property que consumen las clases .ctr-*. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /risks | RisksPage | proyectos.gobierno | sí | 454 | 0 | RisksPage — registro y matriz de riesgos. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /skills | SkillsPage | colaboracion.ver | sí | 566 | 0 | SkillsPage — habilidades del equipo: matriz, perfiles, búsqueda de personas | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /absences | AbsencesPage | (sesión) | sí | 138 | 0 | Ausencias gobernadas por reglas (tarea #25, revisión 167). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /overtime | HorasExtraPage | (sesión) | sí | 63 | 0 | Horas extra (18-11-2026): petición previa o declaración posterior, | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /changes | ChangesPage | proyectos.gobierno | sí | 533 | 0 | Color dinámico (impacto/estado) como propiedad CSS que consume .chg-tone. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /deliverables | DeliverablesPage | proyectos.gobierno | sí | 343 | 0 | Estados del entregable; la etiqueta es deliverables.estado_<clave>. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /client-portal | ClientPortalPage | finanzas.ver | no | 1061 | 0 | ClientPortalPage – Internal PM view for managing the client portal: | huérfana (sin menú ni enlace) → ✅ arreglado 23-11-2026 |
+| /support-dashboard | SupportDashboardPage | soporte.panel | sí | 34 | 0 | SupportDashboardPage — Panel de soporte (estado del soporte e ITSM). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /service-desk | ServiceDeskPage | sd.ver | sí | 291 | 1 | ServiceDeskPage — ITIL/ITSM completo | completa (config en /settings/sd) |
+| /sd/workflow-designer | service-desk/WorkflowDesignerPage | sd.disenar_flujos | no | 1120 | 1 | WorkflowDesignerPage — diseñador visual de workflows para Service Desk. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /invoices | InvoicesPage | finanzas.ver | sí | 368 | 1 | InvoicesPage — Facturación: crear, gestionar y hacer seguimiento de facturas | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /portal | PortalClientePage | pública/sin declarar | no | 515 | 3 | PortalClientePage — Portal externo del cliente. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /portal/view/:token | PortalPublicViewPage | pública/sin declarar | no | 127 | 1 | Idioma de la vista pública (16-11-2026): la de un enlace no tiene sesión, | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /sprints | SprintsPage | proyectos.trabajo | sí | 666 | 0 | SprintsPage — Full Scrum sprint management | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /expenses | ExpensesPage | gastos.ver | sí | 773 | 0 | ExpensesPage — gestión completa de gastos con flujo de aprobación | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /revenue | RevenuePage | finanzas.ver | sí | 699 | 0 | RevenuePage — Reconocimiento de ingresos ASC 606 / IFRS 15 | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /risk-scores | RiskScoresPage | analitica.ver | sí | 484 | 2 | RiskScoresPage — Predicción de riesgo por proyecto | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /evm | EVMPage | analitica.ver | sí | 313 | 0 | EVMPage — Earned Value Management | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /portfolio | PortfolioPage | analitica.ver | sí | 480 | 0 | PortfolioPage — Gestión de carteras de proyectos | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /portfolio/intake | CarteraIntakePage | colaboracion.ver | sí | 244 | 0 | CarteraIntakePage — /portfolio/intake (rev. 173). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /demand | DemandaPage | (sesión) | sí | 253 | 0 | DemandaPage — /demand (22-11-2026): pantalla de trabajo del motor de flujos de | completa; botón «Configurar» (regla) → ✅ arreglado 23-11-2026 |
+| /resources/planning | PlanificacionDeRecursosPage | equipo.ver | sí | 202 | 0 | PlanificacionDeRecursosPage — /resources/planning (rev. 173). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /git | GitPage | proyectos.gobierno | sí | 186 | 0 | GitPage — bidirectional Git integration dashboard | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /sprint-charts | SprintChartsPage | analitica.ver | sí | 244 | 0 | SprintChartsPage — Burnup chart + Velocity trend per project | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /esign | ESignPage | proyectos.gobierno | no | 403 | 0 | ESignPage — Electronic signature management dashboard | ROTA (crear firma) + huérfana → ✅ arreglado 23-11-2026 |
+| /report-builder | ReportBuilderPage | analitica.ver | sí | 632 | 3 | ReportBuilderPage — No-code parametric report builder | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /nps | NPSPage | finanzas.ver | sí | 334 | 0 | NPSPage — Customer NPS & Health trend dashboard | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /automations | AutomationsPage | ia.ver | sí | 649 | 0 | AutomationsPage — reglas SI [disparador] [condición] ENTONCES [acciones]. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /scenarios | ScenariosPage | finanzas.ver | sí | 231 | 0 | ScenariosPage — Scenario planning / What-if capacity | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /budgets | BudgetsPage | finanzas.ver | sí | 283 | 0 | Presupuestos (revisión 2026-11): de proyecto (existente o previsto), de | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /nexus-agent | NexusAgentPage | ia.ver | sí | 424 | 1 | NexusAgentPage — el agente que ejecuta instrucciones en lenguaje natural. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /oracle | OraclePage | ia.ver | sí | 252 | 0 | OraclePage — NexusOracle: riesgos y anomalías detectados por reglas. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /meetings-ai | MeetingsAIPage | reuniones.usar | sí | 220 | 0 | MeetingsAIPage — Asistente de reuniones (rehecha el 19-11-2026). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /contracts-ai | ContractsAIPage | ia.ver | no | 405 | 0 | ContractsAIPage — H22 (Item H22 cerrado). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /settings/workflows | → /settings/project-workflows |  | no |  | 0 |  | redirección |
+| /workflows | → /settings/project-workflows |  | no |  | 0 |  | redirección |
+| /calendar | CalendarPage | colaboracion.ver | no | 226 | 4 | CalendarPage v23 — Vista calendario global unificada | parcial (errores tragados, sin carga/error) → ✅ arreglado 23-11-2026 |
+| /wiki | WikiPage | colaboracion.ver | sí | 748 | 8 | 16-11-2026: pestañas Wiki / Etiquetas con Tabs bajo la cabecera (antes un | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /epics | EpicsPage | proyectos.trabajo | sí | 400 | 1 | epics_service.serialize_epic; progress solo llega en el roadmap (get_roadmap_data). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /search | SearchPage | colaboracion.ver | no | 298 | 0 | SearchPage v23 — Búsqueda unificada (NQL + Full-text) | huérfana (solo redirección /fts-search) → ✅ arreglado 23-11-2026 |
+| /cumulative-flow | CumulativeFlowPage | analitica.ver | sí | 207 | 1 | epics_service.get_cfd_data: una fila por día con date y el recuento de cada estado. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /dependencies | DependenciesPage | proyectos.trabajo | sí | 400 | 2 | task_service.list_task_dependencies (sin nota: la tabla task_dependencies no la tiene). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /fts-search | → /search |  | no |  | 0 |  | redirección |
+| /wiki-tags | → /wiki |  | no |  | 0 |  | redirección |
+| /cmdb | CMDBPage | cmdb.ver | sí | 945 | 0 | Color de la etiqueta (dato): lo consume .cmdb-chip vía --cmdb-chip. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /agent-dashboard | AgentDashboardPage | cmdb.ver | sí | 176 | 0 | Filters } | parcial (sin estado de error) → ✅ arreglado 23-11-2026 |
+| /kanban-advanced | → /tasks?view=kanban |  | no |  | 0 |  | redirección |
+| /sprint-planning | SprintPlanningPage | ia.ver | sí | 329 | 2 | SprintPlanningPage — planes de sprint generados por IA, por proyecto. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /epic-gantt | EpicGanttPage | proyectos.trabajo | sí | 330 | 1 | epics_service.get_roadmap_data. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /mentions | → /inbox?tab=mentions |  | no |  | 0 |  | redirección |
+| /semantic-engine | SemanticEnginePage | ia.asignacion | sí | 498 | 0 | SemanticEnginePage — asignación de tareas y tickets con IA. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /resource-forecast | ResourceForecastPage | recursos.prevision | sí | 339 | 0 | ResourceForecastPage — previsión de carga del equipo por semanas. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /resource-scheduler | ResourceSchedulerPage | recursos.prevision | sí | 796 | 0 | ResourceSchedulerPage — visual resource scheduler (Runn/Parallax-style) | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /milestone-billing | MilestoneBillingPage | finanzas.ver | sí | 401 | 0 | MilestoneBillingPage — Facturación por hito. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /approvals | ApprovalsPage | colaboracion.ver | sí | 1655 | 1 | Aprobaciones: bandeja (/approvals) y configuración de flujos (/settings/approval-workflows). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /documents | DocumentsPage | colaboracion.ver | sí | 1463 | 0 | DocumentsPage — Rediseño completo del hub de gestión documental | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /timer | TimerPage | (sesión) | no | 392 | 0 | Timer Page — Seguimiento de tiempo con cronómetro activo e historial | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /gantt | GanttPage | proyectos.trabajo | sí | 300 | 0 | GanttPage — delegated to GanttChart v2 component. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /data-explorer | DataExplorerPage | analitica.ver | sí | 42 | 0 | DataExplorerPage — Exploración interactiva de datos. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /ask-company | PreguntarALaEmpresaPage | colaboracion.ver | sí | 336 | 0 | Preguntar a la empresa — analítica conversacional con conector externo de analítica (retirado) (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /lessons | LeccionesPage | proyectos.trabajo | sí | 193 | 0 | Lecciones aprendidas — la base de la mejora continua (revisión 2026-11). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /predictions | PredictionsPage | analitica.ver | sí | 49 | 0 | PredictionsPage — Inteligencia predictiva. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /data-platform | DataPlatformPage | datos.plataforma | sí | 172 | 8 | DataPlatformPage — Plataforma de datos: ETL, conectores, | parcial (errores tragados) → ✅ arreglado 23-11-2026 |
+| /data-governance | DataGovernancePage | datos.plataforma | sí | 478 | 5 | DataGovernancePage — Gobernanza de datos. | parcial (borrado sin confirmar) → ✅ arreglado 23-11-2026 |
+| /projects/:id/analytics | BIProjectDetailPage | analitica.ver | no | 408 | 5 |  | parcial (sin estado de error) → ✅ arreglado 23-11-2026 |
+| /bi | → /executive |  | no |  | 0 |  | redirección |
+| /bi/:section | (redirección) |  | no |  | 0 |  | redirección |
+| /bi/project/:projectId | (redirección) |  | no |  | 0 |  | redirección |
+| /subcontractors | SubcontractorsPage | proveedores.ver | sí | 1095 | 0 | SubcontractorsPage — subcontratistas, sus personas, asignaciones, horas y facturas. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /supplier-portal | proveedores/PortalDelProveedor | proveedores.portal | sí | 364 | 0 | Portal del proveedor (/supplier-portal, migración 191). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /internal-clients | internos/ClientesInternosPage | interno.gestionar | sí | 72 | 0 | Clientes internos (/internal-clients, capacidad interno.gestionar, 22-11-2026). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /mi-departamento | internos/MiDepartamentoPage | interno.portal | sí | 81 | 0 | Portal interno «Mi departamento» (/mi-departamento, capacidad interno.portal, 22-11-2026). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /finance-dashboard | FinanceDashboardPage | finanzas.ver | sí | 393 | 0 | Periodo: filtro bajo la cabecera, no en ella. } | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /team-dashboard | TeamDashboardPage | equipo.ver | sí | 239 | 2 | 16-11-2026: cabecera con el nombre del menú (nav.team_dashboard), KPIs con el | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /clients | ClientsPage | finanzas.ver | sí | 629 | 0 | Tamaño de página de la lista de clientes (#22: el backend pagina con page/page_size). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /alm | ALMPage | alm.ver | sí | 1657 | 0 | Entorno de una licencia → clave de su etiqueta ('all' no se enseña). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /alm/altas-y-bajas | ALMAltasBajasPage | equipo.ver | sí | 469 | 0 | Altas y bajas de licencias y equipos (licencias y hardware, fase 4). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /my-equipment | MisEquiposPage | (sesión) | sí | 310 | 0 | Mis equipos y licencias — autoservicio de cada persona (licencias y hardware, fase 4). | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /org-chart | OrgChartPage | recursos.ver | sí | 658 | 0 | OrgChartPage — Organigrama, posiciones y cadenas de aprobación | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /okrs | OKRsPage | recursos.ver | sí | 507 | 0 | OKRsPage — Objectives & Key Results | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /performance-reviews | PerformanceReviewsPage | recursos.ver | sí | 2131 | 4 | PerformanceReviewsPage — Evaluaciones de rendimiento 360° | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /training | TrainingPage | colaboracion.ver | sí | 326 | 0 | TrainingPage — Formación y Certificaciones | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /executive | BIPage | analitica.ver | sí | 171 | 0 |  | parcial (sin estado de error) → ✅ arreglado 23-11-2026 |
+| /inbox | InboxPage | (sesión) | sí | 83 | 0 | InboxPage — Bandeja unificada de Notificaciones, Menciones y Aprobaciones. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /notifications | → /inbox?tab=notifications |  | no |  | 0 |  | redirección |
+| /raci | RACIPage | proyectos.trabajo | sí | 335 | 0 | RACIPage — Matriz de responsabilidades por proyecto (R/A/C/I) | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /changelog | ChangelogPage | proyectos.trabajo | sí | 350 | 0 | ChangelogPage — Release notes y changelog por proyecto | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /uat | UATPage | proyectos.trabajo | sí | 419 | 0 | UATPage — Gestión de casos UAT (User Acceptance Testing) | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /intake/:token | IntakeFormPage | pública/sin declarar | no | 170 | 0 | IntakeFormPage — Public-facing form, no auth required. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /bpm | BPMPage | recursos.prevision | sí | 763 | 2 | Diagrama en blanco con sus tres nodos de ejemplo en el idioma de la interfaz. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /chat | ChatPage | colaboracion.ver | no | 2013 | 4 | ChatPage — Teams-like internal chat for Contecflow PSA. | completa (métricas; detalle sin verificar salvo lote A–E) |
+| /chat/admin | → /settings/chat-admin | org.administrar | no |  | 0 |  | redirección |
+| /chat/call/:callId | CallPage | colaboracion.ver | no | 605 | 11 | CallPage — vista de videollamada (Mockup §6.2). | completa; fallo seguridad (token por URL) → ✅ arreglado 23-11-2026 |
+| * | NotFoundPage | pública/sin declarar | no | 41 | 0 |  | completa (métricas; detalle sin verificar salvo lote A–E) |
 
-## Mapa de páginas
+### 1.2 Páginas F–Z y subcarpetas (informe 04b)
+
 
 `Ruta / dónde se monta`: ruta de `App.tsx`, sección de `settings/catalogoDeAjustes.tsx` o componente padre. `Endpoints`: servicios de `services/api` o llamadas directas `api.*`, con un máximo de 4. `Estado`: «completa» significa que no se encontró nada roto ni a medias en lo revisado. Las referencias (A1, M3…) son las de este documento.
 
@@ -224,202 +319,24 @@ Fecha: 2026-11-23 · Alcance: 82 páginas raíz de `frontend/src/pages` de la F 
 | `settings/CatalogosDeClave.tsx` | /settings/catalogos | Configuración → Catálogos (19-11-2026): tipos de proyecto, sectores de | catalogosApi | borrado sin confirmar (M4) → ✅ arreglado 23-11-2026 |
 | `settings/catalogoDeAjustes.tsx` | lo usan App.tsx y SettingsPage.tsx | Catálogo único de secciones de Configuración, grupos, capacidades e ids antiguos. | — | completa |
 
-## Hallazgos por severidad
+## 2. Código muerto medido
 
-Formato: **fichero:línea**, evidencia, impacto y arreglo.
+### 2.1 Páginas A–E
 
-### Crítica
 
-Ninguna nueva.
+| Elemento | Evidencia | Acción |
+|---|---|---|
+| `/client-portal` → ClientPortalPage.tsx (1.061 líneas) | Sin entrada de menú ni enlace entrante en `src/` | Enlazar o retirar (A1) |
+| `/esign` → ESignPage.tsx (403 líneas) | Sin entrada de menú ni enlace. La sección `/settings/esign` existe, pero no enlaza a la página | Enlazar o retirar, y arreglar C1 |
+| `/search` → SearchPage.tsx (298 líneas) | Solo se llega por la redirección `/fts-search`. La paleta ⌘K no tiene «ver todos los resultados» hacia `/search` (sin verificar en detalle) | Enlazar desde GlobalSearch |
+| Entradas de `ROUTE_LABELS`, `ROUTE_SECTION` y `PATH_NAV_KEY` de rutas retiradas | `Layout.tsx:43-170` (B1) | Podar |
+| Rutas de redirección legacy | `/bi*`, `/workflows`, `/settings/workflows`, `/kanban-advanced`, `/mentions`, `/notifications`, `/fts-search`, `/wiki-tags`, `/chat/admin` y las `rutaAntigua` del catálogo | Mantener (marcadores). Revisar su uso con métricas de acceso (sin verificar) |
+| Páginas sin ruta propia montadas en Ajustes | `catalogoDeAjustes.tsx:88-186` monta Organizations, ProjectTemplates, IssueTypes, Workflows, ProjectPermissions, SLACalendars, RateCards, UserCosts, Politicas, AIHub, Governance, M365, Jira, Enterprise, WebhookLog, DeveloperPortal, Import, MFA, Grc, ChatAdmin y PublicForms. MentionsPage y NotificationsPage las monta InboxPage | **No son código muerto** (verificado) |
 
-### Alta
+Rutas fuera del menú pero **enlazadas** (no son huérfanas): `/calendar` y `/timer` (iconos de la cabecera, `Layout.tsx:807-814`), `/imputar` (QuickCreate y WorkDashboard), `/timesheets` (WorkDashboard:314), `/chat` (`Layout.tsx:1182` y panel de chat), `/contracts-ai` (`ProjectDetailPage.tsx:471`), `/chat/call/:id` (`ChatPage.tsx:1174`), `/sd/workflow-designer` (sección `sd-workflows` de Ajustes) y `/projects/:id` y `/projects/:id/analytics` (desde las listas).
 
-**A1. `frontend/src/pages/SettingsPageSections.tsx:306` — «Activar» llama a desactivar**
-- **Estado:** ✅ arreglado 23-11-2026: `POST /users/{id}/reactivate` (`requiere_capacidad("org.administrar")`, misma empresa y ABAC, cupo del plan, `audit_log`) y `usersApi.reactivate`; el botón «Activar» confirma y usa esa vía. No relanza la baja de ALM ni reasigna licencias/equipos.
-- **Evidencia:** para un usuario inactivo se pinta `<Pulsable onClick={() => deactivate(u.id)}>{t('settings_sections.activar')}</Pulsable>`. `deactivate` (línea 224) es `usersApi.deactivate`, que hace `api.delete('/users/{id}')` (`services/api/users.ts:206-207`). En el backend, ese endpoint (`app/api/v1/endpoints/users.py:236-252`) llama a `deactivate_user_record`, que pone `is_active=False` y ejecuta `alm_personas.al_desactivar(...)` (`app/services/user_service.py:817-827`). `UserUpdate` no tiene `is_active` (`app/schemas/users.py:35-55`), así que no hay otra vía en pantalla.
-- **Impacto:**
-  - No se puede reactivar a nadie desde Configuración → Usuarios.
-  - Cada clic en «Activar» relanza la baja de ALM: liberación de licencias y devolución de equipos.
-  - Sin verificar si `al_dar_de_baja` es idempotente. Si no lo es, se duplican procesos de baja.
-- **Arreglo:** crear `POST /users/{id}/reactivate` o admitir `is_active` en `UserUpdate` con auditoría, y usar `usersApi.reactivate` en ese botón. Con riesgo de ALM, pedir confirmación.
+### 2.2 Páginas F–Z
 
-**A2. `frontend/src/pages/clients/ClientsPageTabs.tsx:634-659` — WebSocket que no se cierra**
-- **Estado:** ✅ arreglado 23-11-2026: bandera `cerrado`, `ws.onclose = null` antes de `close()`, sin abrir sockets tras desmontar y reintento acotado del ticket.
-- **Evidencia:** `ws.onclose = () => { reconnectTimer = setTimeout(connectWS, WS_RECONNECT_DELAY_MS) }` y la limpieza `return () => { if (ws) ws.close(); clearTimeout(reconnectTimer) }`.
-  - `close()` dispara `onclose` de forma asíncrona, después del `clearTimeout`. Se programa una reconexión que nadie cancela, y el socket nuevo tampoco se cierra.
-  - Si la limpieza llega antes de que `wsApi.ticket()` responda, `ws` es `undefined` y el socket se crea después de desmontar.
-  - `wsApi.ticket()` no tiene `.catch`.
-  - Dependencias: `[cid, loading, qc, toast, user, traducir]`. Cada cambio de cliente o de idioma deja otro socket vivo.
-- **Impacto:** conexiones `/ws/notifications` acumuladas en el navegador y en el servidor. Llegan toasts «cr_cambio_estado» duplicados y de clientes que ya no se miran, e invalidan `['portal-frs-client', cidViejo]`. Además, el rechazo sin capturar del ticket corta la reconexión.
-- **Arreglo:** usar una bandera `cerrado = true` en la limpieza y comprobarla en `onclose` y tras el `ticket()`. Poner `ws.onclose = null` antes de `close()`. Añadir `.catch` con reintento acotado. Mejor aún, usar el hook común de avisos en vivo, si existe (sin verificar).
-
-**A3. `frontend/src/pages/portal-client/PortalAdvancedSections.tsx:302` y `clients/ClientsPageTabs.tsx:607` — `test_environment` sin sanear**
-- **Estado:** ✅ arreglado 23-11-2026: validación http(s) en backend (`EnlaceSeguro`) y enlace solo si es http(s) (si no, texto) en portal y ficha.
-- **Evidencia:** `<a href={selected.test_environment} target="_blank">` (portal externo) y `<a href={s.test_environment} …>` (ficha interna). En el backend: `test_environment: Optional[str] = Field(None, max_length=200)` (`app/api/v1/endpoints/client_portal.py:139`), sin validar el esquema, en la columna `client_portal.py:175` («URL/env where to test»).
-- **Impacto:** un valor `javascript:` o `data:` guardado por un operador llega como enlace al usuario del cliente. Es el mismo vector almacenado que el A6 del 04 (`file_url`), en otro campo que el A6 no listaba.
-- **Arreglo:** validar `http(s)` en el esquema del backend y envolver en `sanitizeUrl` (`utils/security.ts`) los dos `href`.
-
-**A4. `frontend/src/pages/alm/uso/UsoRealTab.tsx:73` + `alm/uso/FuentesPanel.tsx:25-50,214-215` — configuración dentro del módulo**
-- **Estado:** ✅ arreglado 23-11-2026: pestaña «Fuentes» retirada de ALM → Uso real; sección `/settings/alm-fuentes` (Integraciones, `org.administrar`); en ALM solo el aviso «sin fuentes» con botón para administración.
-- **Evidencia:** la pestaña `fuentes` (solo `org.administrar`) muestra un `<Button icon={<Settings2/>}>{t('alm_uso.configurar')}</Button>` por fuente. Abre un modal `Configurar` con credenciales (`creds`), fiabilidad y opciones (`almUsoApi.guardarConexion`), además de activar o desactivar, probar y sincronizar.
-- **Impacto:** incumple la regla «sin botón Configurar en módulos; la configuración va en `/settings/:seccion`». Es más grave que el A7 del 04 porque aquí se editan secretos dentro del módulo.
-- **Arreglo:** mover «Fuentes de uso» a una sección `/settings/alm-fuentes` del grupo Integraciones con capacidad `org.administrar`. En ALM queda solo el estado de sincronización y un aviso contextual con `<Link>` condicionado a `puede`.
-
-### Media
-
-**M1. Mutaciones sin `onError` (fallan en silencio)**
-- **Estado:** ✅ arreglado 23-11-2026: `MutationCache.onError` global en `main.tsx`: toda mutación sin `onError` propio avisa traducido.
-- **Evidencia:** no hay `onError` global de mutaciones (`main.tsx:148-150`). Casos:
-  - `TrainingPage.tsx:183,187` (borrar curso y certificación).
-  - `ReportBuilderPage.tsx:448` (borrar plantilla).
-  - `service-desk/CambiosPlanificacion.tsx:128,196` (borrar congelación y versión).
-  - `service-desk/WorkflowDesignerPage.tsx:692` (cancelar ejecución).
-  - `NotificationsPage.tsx:240,245` (marcar leída y marcar todas).
-  - `NPSPage.tsx:174` (recalcular salud).
-  - `portal-client/PortalKbArticulo.tsx:28` (voto «útil»).
-- **Impacto:** tras confirmar un borrado, si el servidor responde 403 o 409 no pasa nada visible. El usuario cree que se ha hecho.
-- **Arreglo:** añadir `onError: e => toast.error(extractErr(e))`, o poner un `MutationCache({ onError })` global como el de consultas.
-
-**M2. Errores del servidor pintados sin `extractErr` (~35 sitios)**
-- **Estado:** ✅ arreglado 23-11-2026: todos los sitios citados pasan por `extractErr` (y otros encontrados en los mismos ficheros).
-- **Evidencia:** `toast.error(e?.response?.data?.detail || …)` en:
-  - `TimerPage.tsx:231,236,241,251,268` y `ResourceSchedulerPage.tsx:298,304,310`.
-  - `TasksPage.tsx:941,1643` e `ImputarPage.tsx:301`.
-  - `InvoicesPage.tsx:91` y `ProjectTemplatesPage.tsx:133,344`.
-  - `SprintPlanningPage.tsx:76` y `GanttPage.tsx:168,182`.
-  - `service-desk/ConfigTab.tsx:964,969,974`, `ITSMKnowledgeTab.tsx:187`, `KanbanTicketsTab.tsx:87` y `WorkflowDesignerPage.tsx:186,196,365,690,866`.
-  - Con `String(detail)`: `ImportPage.tsx:70,91` e `IntakeFormPage.tsx:35`.
-  - Mensajes del servidor tal cual: `MilestoneBillingPage.tsx:103-106` (`data.message`), `ResetPasswordPage.tsx:56` y `PerformanceReviewsPage.tsx:374` (`reason_blocked`).
-- **Impacto:**
-  - `extractErr` (`utils/helpers.ts:194-214`) traduce los códigos `err_srv.*` y resume los 422. Al saltárselo, en/zh reciben el texto del backend en castellano.
-  - Con un 422 de Pydantic (`detail` es un array), el toast recibe un array de objetos. React no puede pintar objetos como hijos: según la implementación del toast, falla el render o sale `[object Object]` (sin verificar cuál de las dos).
-- **Arreglo:** usar siempre `extractErr(e, t('…'))` y `resumenDeValidacion` en los formularios.
-
-**M3. `frontend/src/pages/IntakeFormPage.tsx:57-66,32-36` — el formulario público falla sin correo**
-- **Estado:** ✅ arreglado 23-11-2026: solo se envían las claves con valor; error con `extractErr`; inputs del kit.
-- **Evidencia:** el estado inicial envía `submitter_email: ''`. El backend declara `submitter_email: Optional[EmailStr] = None` (`app/api/v1/endpoints/public_forms.py:69`). Pydantic rechaza la cadena vacía como correo y responde 422. El error se pinta con `String(detail)`, que sobre la lista de errores da `[object Object]`.
-- **Impacto:** quien deja el correo vacío (el campo no está marcado como obligatorio) no puede abrir el ticket y no entiende el motivo. El canal público de intake se rompe en el caso más común.
-- **Arreglo:** no enviar las claves vacías (`submitter_email: v || undefined`) o marcar el campo como obligatorio, y pintar el error con `extractErr`/`resumenDeValidacion`.
-
-**M4. Borrados sin confirmación (más casos del M4 del 04)**
-- **Estado:** ✅ arreglado 23-11-2026: confirmación en todos los citados (rol, campo, sede, departamento, área, catálogo, línea de precio, miembro de grupo, turno de guardia, desvincular proyecto/licencia/contrato, fusionar tickets) y además altas para el reseteo de formularios (B5).
-- **Evidencia:**
-  - `SettingsPageSections.tsx`: rol (502), campo personalizado (895), sede (982), departamento (1051) y área (1098).
-  - `settings/CatalogosDeClave.tsx:78` (valor de catálogo).
-  - `proveedores/FormulariosDeContrato.tsx:311` (línea de precio del contrato).
-  - `service-desk/ConfigTab.tsx:748` (quitar miembro de un grupo).
-  - `service-desk/ConfigGuardiasYMonitor.tsx:83` (quitar turno de guardia).
-  - `clients/ClientsPageTabs.tsx:421,495` (desvincular proyecto o contrato).
-  - `service-desk/TicketDetail.tsx:935` (fusionar tickets, irreversible).
-- **Impacto:** se borran datos de referencia con un clic. Un rol o un departamento borrado puede dejar personas sin asignar (sin verificar el `ON DELETE` del backend).
-- **Arreglo:** usar `openConfirmGlobal({ danger: true })`, como en `AlertConfigSection` (`SettingsPageSections.tsx:670`).
-
-**M5. Colisiones de `queryKey` (amplía el A8 del 04)**
-- **Estado:** ✅ arreglado 23-11-2026: `useListaDeProyectos`/`useListaDeUsuarios` con params en la clave en todos los citados.
-- **`['projects']`:** además de los 16 sitios del A8, aparece en `ImputarPage.tsx:225`, `InvoicesPage.tsx:111`, `IssueTypesPage.tsx:154`, `PlanificacionDeRecursosPage.tsx:37`, `ProjectPermissionsPage.tsx:171`, `RACIPage.tsx:184`, `ResourceSchedulerPage.tsx:267`, `RevenuePage.tsx:232`, `SprintPlanningPage.tsx:217`, `SubcontractorsPage.tsx:391` (lee `.items`), `TasksPage.tsx:1066` y `UATPage.tsx:198`. `CapacityPage:123` guarda en esa clave una lista **filtrada por estado**, y Facturas, Ingresos, UAT o RACI pueden recibirla.
-- **`['users']`:** `ProjectPermissionsPage.tsx:177` pide `page_size: FULL_LIST_SIZE`, mientras que `GrcPage.tsx:1024`, `OrganizationsPage.tsx:139`, `SemanticEnginePage.tsx:230`, `ConfigEscaladoYAvisos.tsx:68`, `ConfigGuardiasYMonitor.tsx:45` y `QueueAndRoutingSections.tsx:368,496` usan el tamaño por defecto.
-- **Impacto:** quien abra primero llena la caché, y los permisos por proyecto pueden mostrar una lista de personas truncada (o al revés).
-- **Arreglo:** incluir los parámetros en la clave (`['users', { page_size }]`) y usar un hook único `useUsuarios()`/`useProyectos()`.
-
-**M6. Navegación interna con recarga completa (mismo patrón que el M7 del 04)**
-- **Estado:** ✅ arreglado 23-11-2026: `<Link>` en Git, GRC, ConfigCorreoEntrante, ConfigGuardiasYMonitor y TicketDetail.
-- **Evidencia:** `<a href=…>` hacia rutas propias en `GitPage.tsx:142,171` (`/tasks?id=`), `GrcPage.tsx:657` (`/approvals`), `service-desk/ConfigCorreoEntrante.tsx:112`, `ConfigGuardiasYMonitor.tsx:184` y `TicketDetail.tsx:505,513` (`/service-desk?ticket=`).
-- **Impacto:** la SPA se recarga, se pierde la caché y el estado, y desde la ficha del ticket se sale del panel.
-- **Arreglo:** usar `<Link to=…>`.
-
-**M7. `frontend/src/pages/WikiPage.tsx:155-157` — prompt de IA en castellano fijo**
-- **Estado:** ✅ arreglado 23-11-2026: instrucción en el idioma del operador (`wiki.ia_mejorar_redaccion`) y aviso si falla. ✅ (segunda ronda, 23-11-2026): la petición va por `POST /ai/texto` (`nexusAgentApi.texto`, módulo `inline_editor`: gobernanza, tope de gasto y registro, sin abrir conversación; sin IA devuelve 503 y el texto no se toca), como el editor en línea.
-- **Evidencia:** `api.post('/ai/chat',{message:\`Mejora la redacción y claridad del siguiente texto…\`})` con `.catch(()=>{})`, llamando a la API directamente desde la página.
-- **Impacto:** con un operador en o zh, la IA recibe la instrucción en castellano y puede devolver el bloque traducido al castellano. Si falla, no hay aviso. El prompt queda fuera de la gobernanza de prompts del backend.
-- **Arreglo:** usar un endpoint con acción `mejorar_redaccion` y el idioma del operador (el prompt en el servidor), además de `toast.error`.
-
-**M8. `frontend/src/pages/ResourceSchedulerPage.tsx:336-351` — Retroceso dentro del panel borra la reserva**
-- **Estado:** ✅ arreglado 23-11-2026: el atajo sale si el foco está en `input, textarea, select, [contenteditable]`.
-- **Evidencia:** el `keydown` global abre «¿eliminar reserva?» con `Delete` o `Backspace` si hay `selectedBooking`, sin mirar si el foco está en un campo. Al pulsar una reserva se selecciona y se abre `BookingPanel` (líneas 645-647), que tiene el campo numérico «horas/día» (línea 212).
-- **Impacto:** al corregir las horas con Retroceso se cierra el panel (`setPanel(null)`) y salta la confirmación de borrado.
-- **Arreglo:** salir si `e.target` está dentro de `input, textarea, select, [contenteditable]`, como hace `TasksPage.tsx:1172`.
-
-**M9. `frontend/src/pages/PipelinePage.tsx:589-600` — solo tablero**
-- **Estado:** ✅ arreglado 23-11-2026: `ViewToggle` tablero/lista con `DataTable` ordenable (se recuerda la vista). Canceladas: ✅ (segunda ronda, 23-11-2026) estándar de mercado: fuera del pipeline abierto y del ponderado, tasa de éxito = ganadas/(ganadas+perdidas), «Sin decisión (canceladas)» aparte con recuento e importe y filtro por estado; misma regla en el backend (`app/models/pipeline.py`, `pipeline_service.resumir_pipeline`, OLAP, métricas, informes e IA). Ver `docs/PIPELINE_COMERCIAL.md`.
-- **Evidencia:** las oportunidades se pintan únicamente en columnas por etapa (`STAGES.map`). No hay `ViewToggle` ni tabla.
-- **Impacto:** incumple la regla «kanban + lista donde aplique». No se puede ordenar por importe, fecha o probabilidad ni exportar la vista. Además, «cerradas» (línea 465) cuenta ganadas y perdidas pero no canceladas, mientras que «abiertas» (464) las excluye: las canceladas no se cuentan en ninguna parte (sin verificar si es intencionado).
-- **Arreglo:** añadir `ViewToggle` con `DataTable`, como Service Desk (`ServiceDeskPage.tsx:191`).
-
-**M10. `frontend/src/pages/clients/PortalUsersTab.tsx:110-117,159-164,293` — el operador conoce la contraseña del cliente**
-- **Estado:** ✅ arreglado 23-11-2026: el equipo ya no escribe ni ve la contraseña: el servidor la genera y la envía al titular por correo (`enviar_acceso`); «Reenviar acceso» (`POST /portal/clients/{id}/send-access`, auditado). No existe flujo de invitación con enlace en el portal; ✅ ronda 2 (23-11-2026): cambio obligatorio en el primer acceso y tras «Reenviar acceso» (`client_users.must_change_password`, migración 198): el login y `/portal/auth/me` devuelven el estado, el resto de rutas del portal responden 403 `portal_cambio_de_contrasena_obligatorio` (8 idiomas) y el portal enseña solo la pantalla de cambio (`CambioDeContrasenaObligatorio.tsx`). Sigue sin invitación con enlace de un solo uso.
-- **Evidencia:** el alta de un usuario del portal exige que el operador escriba la contraseña. Después se muestra en claro (`{credenciales.password}`) y se copia al portapapeles junto al correo y la URL (`navigator.clipboard.writeText(...)`, sin `catch`). El restablecimiento también lo fija el operador.
-- **Impacto:** GRC/RGPD. Una credencial personal del cliente queda conocida por un tercero, pasa por el portapapeles y se envía por canales sin control. No hay forma de demostrar que solo el titular la conoce.
-- **Arreglo:** usar una invitación con enlace de un solo uso para que el cliente fije la contraseña (el flujo `reset-password` ya existe) y forzar el cambio en el primer acceso.
-
-### Baja
-
-**B1. `frontend/src/i18n/langs/zh.mjs` — `grc.los` y `approvals.steps_suffix_plural` vacíos**
-- **Estado:** ✅ arreglado 23-11-2026: `grc.los` en zh = «这些»; pasos con `approvals.pasos_uno`/`pasos_varios` (se retira `steps_suffix_plural`).
-- **Evidencia:** `zh.grc.los === ""` y `zh.approvals.steps_suffix_plural === ""`. `resolveTranslation` trata la cadena vacía como ausente y cae al inglés.
-- **Impacto:** en zh, `GrcPage.tsx:656` muestra «The 审批流程…» y `ApprovalsPage.tsx:1496` muestra «3 步s». La frase troceada en tres claves (artículo + negrita + resto) no es traducible bien.
-- **Arreglo:** usar una sola clave con interpolación (`{flujos}`) y renderizar con `<Trans>` o en partes.
-
-**B2. Etiquetas que nunca se traducen**
-- **Estado:** ✅ arreglado 23-11-2026: `almint.urgencia_label` y `expenses.cat_*`.
-- **Evidencia:**
-  - `MisEquiposPage.tsx:236` usa `t('almint.urgencia')`, que en los tres idiomas es un **objeto** (`{low, medium, high, critical}`, `es.mjs:1074`). El traductor lo humaniza y siempre pinta «Urgencia».
-  - `alm/ConciliacionTab.tsx:114` usa `t(\`gastos.categoria_${g.category}\`, g.category)`, pero el módulo `gastos` no existe. Las categorías están en `expenses.cat_*`, así que siempre sale el código crudo (`travel`, `meals`…).
-- **Arreglo:** usar `almint.urgencia_label` y `expenses.cat_${…}`.
-
-**B3. `frontend/src/pages/JiraIntegrationPage.tsx:249-251`**
-- **Estado:** ✅ arreglado 23-11-2026: `autoComplete="off"`.
-- **Evidencia:** el token de Jira usa `autoComplete="current-password"`.
-- **Impacto:** el gestor de contraseñas puede rellenarlo con la contraseña del operador y proponer guardarla como credencial del sitio.
-- **Arreglo:** usar `autoComplete="off"` o `new-password`.
-
-**B4. `frontend/src/pages/TimerPage.tsx:209-214`**
-- **Estado:** ✅ arreglado 23-11-2026 (segunda ronda): `GET /imputations?only_timer=true` (`list_imputations_query(..., solo_temporizador=True)` filtra `timer_session_id IS NOT NULL` en la base) y `/timer` lo usa. Test: `tests/test_historial_temporizador_2026_11_23.py`.
-- **Evidencia:** el historial filtra `imp.timer_session_id` en el cliente sobre la primera página (`page_size: DEFAULT_PAGE_SIZE`).
-- **Impacto:** si en esa página hay muchas imputaciones manuales, el historial del temporizador sale corto o vacío.
-- **Arreglo:** filtrar en el servidor (`only_timer=true`).
-
-**B5. `frontend/src/pages/SettingsPageSections.tsx:924,994,1063,1090,1108`**
-- **Estado:** ✅ arreglado 23-11-2026: los formularios se vacían solo en `onSuccess`; `ejecutar` devuelve si fue bien.
-- **Evidencia:** los formularios de alta (campo, sede, departamento, área) se vacían justo después de `create(form)`, sin esperar el resultado. `ejecutar` (línea 1077) captura el error y el `.then(() => setEditando(null))` se ejecuta igual.
-- **Impacto:** si el servidor rechaza el alta, se pierde lo escrito o se cierra la edición.
-- **Arreglo:** resetear en `onSuccess`.
-
-**B6. `navigator.clipboard.writeText` sin `catch` y literal**
-- **Estado:** ✅ arreglado 23-11-2026: portapapeles con aviso de fallo; el literal `Portal:` desaparece con el modal de credenciales.
-- **Evidencia:** `clients/PortalUsersTab.tsx:117,222,276`. Además, `Portal:` es un literal sin traducir (línea 117).
-- **Impacto:** en contexto no seguro o sin permiso, el rechazo queda sin capturar y no hay aviso.
-- **Arreglo:** `try/catch` + toast, y clave i18n.
-
-**B7. `frontend/src/pages/portal-client/PortalAdvancedSections.tsx:1095-1099`**
-- **Estado:** ✅ arreglado 23-11-2026: `revokeObjectURL` en `setTimeout(…, 0)`.
-- **Evidencia:** `a.click(); URL.revokeObjectURL(url)` en la misma vuelta.
-- **Impacto:** en algunos navegadores la descarga del PDF firmado se cancela (sin verificar en los navegadores objetivo).
-- **Arreglo:** revocar en un `setTimeout(…, 0)` o tras el evento.
-
-**B8. Configuración del portal por cliente dentro del módulo Clientes (opinión)**
-- **Estado:** ✅ decidido 23-11-2026 (segunda ronda): se queda en la ficha del cliente. Son datos de la entidad (módulos, SLA, usuarios, idioma y permisos de ese cliente), no configuración del operador ni un botón «Configurar» de módulo.
-- **Evidencia:** `clients/ClientsPageTabs.tsx:530` tiene la subpestaña `config` (módulos, SLA, usuarios máximos, idioma, permisos de perfil).
-- **Impacto:** son datos de la entidad, así que es aceptable. Pero mezcla configuración y gestión. Valorar si los valores por defecto deben vivir en `/settings/portal-*` (sin verificar si ya existen).
-- **Arreglo:** decisión de producto.
-
-## Claves i18n que faltan
-
-Comprobado con script contra `i18n/langs/{es,en,zh}.mjs` (8.442 claves literales) y `i18n/portal/*.ts` (59 claves del portal).
-
-| Clave | Idiomas | Dónde | Nota |
-|---|---|---|---|
-| `almint.urgencia` | es, en, zh (es objeto, no texto) | `MisEquiposPage.tsx:236` | B2 |
-| `gastos.categoria_*` | módulo inexistente | `alm/ConciliacionTab.tsx:114` | B2 (usar `expenses.cat_*`) |
-| `grc.los` | zh (vacía → cae al inglés) | `GrcPage.tsx:656` | B1 |
-| `approvals.steps_suffix_plural` | zh (vacía) | `ApprovalsPage.tsx:1496` (fuera del lote F–Z) | B1 |
-| `demanda.retirar`, `demanda.retirada`, `demanda.motivo_retirada` | en, zh | `components/demanda/DetalleDemanda.tsx:136,163` (fuera de `pages/`) | detectado al comprobar la paridad del módulo |
-| `alm.action_assign_hint`, `settingsadvanced.service_desk_voz_ml_auto_resolucion` | vacías en los 3 | sin uso en `src/` | claves muertas |
-
-Sin verificar sufijo a sufijo: 179 claves dinámicas (`t(\`…${x}\`)`). Todos sus prefijos tienen claves en los tres idiomas, salvo `gastos.categoria_`. `login_feat_*` es del portal y existe. Se comprobaron las enumeraciones de `sprints.prioridad_*`, `sprint_planning.prioridad_*|status_*`, `skills.cat_*`, `itsmknowledge.origen_*` y `puesta.*`.
-
-Literales visibles en JSX del lote: solo siglas y marcas (`NPS`, `EAC`, `ETC`, `VAC`, `CPI`, `SPI`, `CSV`, `PNG`, `PDF`, `WIP`, `DocuSign Connect:`, `Adobe Sign:`, `Freight Pro`, `Midnight`, `Slate`). También etiquetas técnicas de credenciales en `SettingsPageSections.tsx:1301-1315` (`Integration Key (Client ID)`, `Secret Key`, `Base URL`), aceptables como términos del proveedor. Faltan además `Portal:` (B6) y `'General'` (Hardcode).
-
-## Código muerto
 
 | Elemento | Evidencia | Acción |
 |---|---|---|
@@ -431,7 +348,64 @@ Literales visibles en JSX del lote: solo siglas y marcas (`NPS`, `EAC`, `ETC`, `
 | Claves i18n vacías sin uso | `alm.action_assign_hint`, `settingsadvanced.service_desk_voz_ml_auto_resolucion` | Borrar de los 3 idiomas |
 | Páginas sin ruta | Ninguna en el lote. Las 20 páginas raíz F–Z sin ruta propia (17 secciones de `/settings/:seccion` en `catalogoDeAjustes.tsx`, Mentions y Notifications dentro de `InboxPage`, y SettingsPageSections) están montadas (verificado) | — |
 
-## Hardcode
+### 2.3 Componentes y servicios
+
+
+- **Ficheros sin importar** en components, hooks, utils, services, lib, context, permisos, i18n, charts, constants y types: **0**. Solo aparecen `i18n/todosLosIdiomas.mjs`, que usan los scripts, y dos `.d.ts`.
+- **Exports sin ningún uso** (ni externo ni interno, sin contar tests): **184**. De ellos, unos 170 son hooks de React Query que las páginas no usan, porque llaman a `services/api` directamente.
+
+  | Fichero | Hooks muertos |
+  |---|---|
+  | `useApprovals.ts` | 17 |
+  | `useImputations.ts` | 13 |
+  | `useAnalytics.ts` | 11 |
+  | `useTraining.ts` | 10 |
+  | `useExpenses.ts` | 9 |
+  | `useTasks.ts`, `useTickets.ts`, `useProjects.ts` | 8 cada uno |
+  | `useRateCards.ts` | 7 |
+  | `useChanges.ts`, `useLicenses.ts`, `useMilestones.ts`, `useForecasts.ts` | 6 cada uno |
+  | `useAssets`, `useContracts`, `useDashboard`, `useProblems`, `useRisks`, `useSubcontractors`, `useVendors` | 5 cada uno |
+  | `useAbsences`, `useAlerts`, `useClients`, `useEpics`, `useOKRs`, `useUsers` | 4 cada uno |
+
+  Fuera de los hooks: `meetingsAIApi` (`_core.ts`), `ORIGENES_REUNION` (`api/reuniones.ts`), `loadColor` e `initials` (`utils/helpers.ts`) y `SOLO_MES` (`utils/periodo.ts`).
+  `hooks/index.ts` reexporta 219 nombres y nadie importa ese barril.
+- **Scripts rotos:** `frontend/scripts/check_portal_i18n_missing.js` y `.cjs` (dos copias casi iguales) leen `src/i18n/portalTranslations.js`, que no existe (ahora es `.ts` más `i18n/portal/*.ts`).
+- **Script `test:e2e` sin destino:** `package.json:71` lanza `playwright test`, pero no hay `playwright.config.*` ni ningún `.spec.ts` versionado. El e2e real está en Python (`tests_e2e/`).
+- **`scripts/i18n_baseline.json`** es de 2026-04-29, tiene 3.027 claves y 8 idiomas del operador, cuando hoy son 3. `check:i18n:ci` lo usa como línea base (`scripts/check_i18n_no_new_debt.mjs:5`), así que la comparación no tiene sentido.
+
+### 2.4 Resto del frontend, documentación y tests
+
+
+| Elemento | Medida | Evidencia |
+|---|---|---|
+| Hooks de React Query sin uso | ~170 exports en 30 ficheros | Script de imports sobre `git ls-files src` (tests excluidos); ver A.2 |
+| Barril `hooks/index.ts` | 219 reexports, 0 importadores | Ídem |
+| `meetingsAIApi`, `ORIGENES_REUNION`, `loadColor`, `initials`, `SOLO_MES` | 5 exports | Ídem |
+| `scripts/check_portal_i18n_missing.js` y `.cjs` | 2 scripts rotos | Leen `src/i18n/portalTranslations.js`, que no existe |
+| `test:e2e` (Playwright TS) | 1 script npm sin destino | `package.json:71`; 0 `playwright.config`, 0 `.spec.ts` |
+| `scripts/i18n_baseline.json` | Línea base obsoleta | 2026-04-29, 8 idiomas |
+| Claves i18n | ~3.443 (operador) y 466 (portal), cota superior | Script de literales; las claves dinámicas pueden reducirlo |
+| Tests | 2 skips imposibles (`test_abac_resources.py:105,226`) | Escenario que la restricción NOT NULL impide |
+| Componentes | 0 ficheros sin importar | — |
+
+## 3. Valores fijos medidos
+
+### 3.1 Páginas A–E
+
+
+| Tipo | Medida | Dónde |
+|---|---|---|
+| Textos visibles sin traducir en el armazón | 3 componentes | `GlobalSearch.tsx:25-34` (8 acciones con su pista), `QuickCreateMenu.tsx:15-26` (10 acciones), `NexusAssistPanel.tsx:48-55` (16 etiquetas) y `Layout.tsx:96-142` (secciones en inglés como fallback de las migas) |
+| Textos visibles sin traducir en pages | casi 0 | El script de literales en JSX y atributos (`placeholder`, `title`, `aria-label`, `label`) da 2 placeholders (B7) y 4 `<option>` de marcas (B8). `SettingsAdvancedSections.tsx:739-770` lleva literales en castellano solo como fallback de `t('settingsadvanced.rt_*')`, con las 58 claves presentes en es/en/zh |
+| Mensajes del servidor interpretados por texto | 1 | `OrganizationsPage.tsx:99-103` (M9) |
+| Colores fuera de tokens | 0 en los 155 CSS; 10 `rgba` y 6 hex en TSX | M14 |
+| Cadenas mágicas de negocio | 3 | `DataPlatformPage.tsx:32,35` y `DataGovernancePage.tsx:78` (M10) |
+| URLs absolutas | 22 en 8 ficheros | Casi todas son plantillas OIDC de ejemplo (`EnterprisePage.tsx:861-864`), namespaces BPMN (`BPMPage.tsx`, `bpm/generadorBpmn.ts`), enlaces de documentación de proveedores IA (`AIHubPage`) y de M365. Ninguna apunta a un backend fijo |
+| Idiomas | sin hardcode | El portal usa `PORTAL_LANGUAGES` (8 idiomas) y el operador usa es/en/zh. El portal cae a `'es'` si no hay preferencia (`PortalClientePage.tsx:478`), que es aceptable |
+| Estados como cadenas | extendido; sin verificar uno a uno | Por ejemplo, `PipelinePage.tsx:359` `['lost','cancelled'].includes(...)` y `GitPage.tsx:78-81` `'open'`, `'merged'`, `'success'`, `'failure'`. Las etiquetas sí salen de i18n (`pipeline.stage_*`) |
+
+### 3.2 Páginas F–Z
+
 
 | Tipo | Dónde | Nota |
 |---|---|---|
@@ -444,21 +418,41 @@ Literales visibles en JSX del lote: solo siglas y marcas (`NPS`, `EAC`, `ETC`, `
 | Colores | `settings-sections/MarcaSection.tsx:62,69` (`'#000000'`, `'#1f2937'`, `'#ffffff'`, ya citados en el M14 del 04), `portal-client/PortalUI.tsx:743-745`, `PortalDashboard.tsx:609-610`, `portalClientContext.tsx:414` | Ya en el M14 del 04 |
 | Estados como cadena | `PipelinePage.tsx:37,464-466` (`'won'`, `'lost'`, `'cancelled'`), `TicketDetail.tsx:480,493` (`'in_progress'`, `'closed'`) | Constantes compartidas con el backend |
 
-## Permisos y diseño (sin verificar botón a botón)
+### 3.3 Componentes, documentación y tests
 
-- **`puede()`.** Lo usan 45 de los 166 `.tsx` del lote. Otros 74 tienen mutaciones y no usan `puede()`. Las páginas raíz son: Governance, Imputar, Invoices, IssueTypes, MFA, Mentions, MilestoneBilling, MisEquipos, NPS, NexusAgent, OKRs, Oracle, Organizations, PlanificacionDeRecursos, Politicas, Portfolio, Profitability, ProjectPermissions, ProjectTemplates, PublicForms, RACI, RateCards, ReportBuilder, ResourceScheduler, Revenue, RiskScores, Risks, SLACalendars, Scenarios, Search, SprintPlanning, Sprints, Timer, UAT, UserCosts, Wiki y Workflows. Muchas son secciones de Ajustes, protegidas por la capacidad de la sección.
-- **Muestreo.** OKRs (`recursos.ver` = admin/PM/RR. HH.) frente a `require_any_manager` en `okrs.py:68,103`. Facturas (`finanzas.ver`) frente a `require_any_manager` en `invoices.py`. Son coherentes en apariencia. El resto queda sin verificar.
-- **Kanban + lista.**
-  - Bien en Service Desk, Tareas, Recursos (`ViewToggle`) y Sprints (tablero + backlog).
-  - Falta en Pipeline (M9).
-  - En `UATPage.tsx` no hay `ViewToggle` ni vista tablero. El 04 la contaba como vista doble; sin verificar visualmente. Para casos de prueba, la lista basta.
-- **Inputs nativos.** Siguen en el lote (M5 del 04). Destacan `service-desk/ConfigTab.tsx` (24), `OrganizationsPage.tsx` (11), `SettingsPageSections.tsx` (11), `IntakeFormPage.tsx:112-122` (página pública con estilos inline `FS`/`LS`) y `TicketDetail.tsx:931,933`.
-- **Formularios que se resetean con cada refresco.** No es un hallazgo. Los `useEffect(() => setForm(data), [data])` (MarcaSection, ConfigProveedores, SettingsAdvanced, Traduccion, Jira, ClientsPageTabs) solo se reejecutan si los datos cambian, gracias al structural sharing de react-query. `refetchOnWindowFocus: true` (`main.tsx:145`) podría pisar una edición en curso solo si otro usuario cambia el mismo ajuste.
 
-## Estado de los arreglos (23-11-2026)
+| Elemento | Evidencia | Severidad |
+|---|---|---|
+| Texto de 429 en castellano | `context/AuthContext.tsx:186-188` | Media |
+| Google Fonts como origen por defecto | `src/fuentes.ts:17-18`; CSP en `app/main.py:799-823` | Media (RGPD) |
+| Clave de caché BI constante `'mtd'` | `pages/BIPage.tsx:50` | Media |
+| Paleta de acentos en el componente | `components/layout/UserProfilePanel.tsx:46-53,312` | Baja |
+| `font-size` y espaciados en px | `components/demanda/demanda.css:4-65` (19), `riesgo.css:9`, `Reuniones.css:97`, `DataGovernancePage.css:30` | Baja |
+| Etiquetas del catálogo de integraciones en castellano | `constants/business_config.json:3-5` (los `fields[].label` sin `t()`) | Baja (sin verificar dónde se pintan) |
+| Tiempos de sesión y IA en el cliente | `_core.ts:39` (`TIMEOUT_DE_IA_MS=150000`), `:103-104` (margen de 60 s, mínimo de 5 s) | Baja: deberían salir de la configuración o de `constants/timings.ts` |
+| URLs y prefijos de API | Centralizados en `services/api/urls.ts` (`PREFIJO_API_SERVIDOR`, `VITE_API_URL`) | Correcto |
+| Ajustes GRC ausentes en `.env.example` | `RETENTION_MIN_DAYS`, `AUDIT_EXPORT_MAX_ROWS`, `TENANT_DELETION_QUARANTINE_DAYS` (`config.py:140-149`) | Media |
 
-Cada hallazgo de arriba lleva su línea **Estado**. Tablas:
-- **Claves i18n que faltan:** todas resueltas (`almint.urgencia_label`, `expenses.cat_*`, `grc.los` en zh, pasos con singular/plural, 3 `demanda.*` en en/zh); las dos claves vacías sin uso, borradas. Paridad es/en/zh medida tras el arreglo: mismo número de claves y 0 vacías.
-- **Código muerto:** `_PALETTE`, `textoDeEstado`, `useMetaProveedores`, `UNIDADES_DEL_SISTEMA` y `TIPOS_DE_SERVICIO_DEL_SISTEMA` borrados (0 usos verificados). `META_POR_DEFECTO`: ✅ borrado (segunda ronda), y con él 4 constantes que solo usaba él (`CICLO`, `ESTADOS_DE_CONTRATO`, `ESTADOS_DE_PAQUETE`, `NIVELES_DE_RIESGO`; 0 usos medidos).
-- **Hardcode:** prompt de la wiki en el idioma del operador; moneda de la empresa (`useFormatoMoneda`) en clientes internos; idioma por defecto con `IDIOMA_POR_DEFECTO` (`i18n/portalTranslations.ts`) en la ficha del cliente y el del operador en la vista previa de avisos; `'cancelled by user'` ya no se envía; `'General'` y `Portal:` fuera. Colores ✅ (M14 del 04, segunda ronda). Estados como cadena ✅: Pipeline con `constants/pipelineStages.ts` (y `app/models/pipeline.py` en el backend) y TicketDetail con `constants/estadosDeTicket.ts` (mismos valores que `TicketStatus`).
-- **Segunda ronda (23-11-2026):** ninguna fila queda sin estado. Mapa de páginas: cada fila con hallazgo lleva «→ ✅».
+## 4. GRC: documentación frente a código (tabla B.1)
+
+
+| Tema | Código | Documentación | Hallazgo |
+|---|---|---|---|
+| Registro de auditoría | Cadena HMAC + Ed25519 (`cadena_auditoria.py`), encadenada en `before_insert` (`models/enterprise.py:70`) con `pg_advisory_xact_lock` | README §7.4 | ✅ arreglado 23-11-2026 (migración 199, `app/db/auditoria_inmutable.py`): triggers en Postgres y SQLite niegan UPDATE/DELETE (excepciones: `user_id` a NULL, encadenar filas sin `seq`, purga de empresa con permiso); README §7.4 y la sección de la cadena corregidos; control `audit_log_immutable` en el informe. Antes: **Media.** No hay trigger ni REVOKE que impida UPDATE/DELETE sobre `audit_logs` (la migración 137 solo añade columnas e índices). El README:5150 sobrevende la detección de borrados (lo matizan :5151 y `cadena_auditoria.py:17-20`) |
+| Retención del registro | Sin entrada en `TIPOS` (art. 17.3) | README:5009 | ✅ documentado 23-11-2026: sin tipo de retención a propósito (se conserva mientras exista la empresa, RGPD art. 17.3.b/e; sale en la exportación firmada o con la purga de la empresa tras la cuarentena). README y `docs/seguridad/politicas_de_cuenta.md` §10. Antes: **Media.** Crece sin límite y sin un plazo legal documentado ni archivado |
+| RGPD | Dos circuitos: `/gdpr/requests` (`cab.py:358-423`) y `/bi/gdpr/*` (`bi_gdpr.py:73-356`: consentimiento, DSR, `erasure-execute`, `portability-export`, `field-masks`) | Solo el primero (README:5120) | **Alta.** Hay un segundo registro de solicitudes y plazos que el auditor no ve. Unificar o documentar y enlazar |
+| Autoservicio del interesado | Crear una DSR o un consentimiento exige `require_admin` (`bi_gdpr.py:80,187`, `cab.py:395`) | — | **Media.** El interesado no puede ejercer sus derechos solo (sin verificar si el portal lo cubre por otra vía) |
+| Retención | 24 tipos en `bloqueo_legal.TIPOS`, mínimo configurable (`retencion.py:91-119`), trabajo diario (`worker.py:213`) y `reuniones-retencion` (`worker.py:300`) | README dice 5-9 tipos; WORKER_TASKS no incluye `reuniones-retencion` | **Media.** Generar la lista a partir de `TIPOS` |
+| Bloqueo legal | `before_flush` (`models/governance.py:94`); la baja de empresa lo respeta (`baja_de_empresa_service.py:191`); la supresión devuelve 409 con bloqueo (`supresion_service.py:68`) | Documentado | Correcto |
+| Privilegios | Endpoints GRC con `require_admin` (`governance.py:252-294`, `enterprise.py:30-65`). `enforce_abac` falla en abierto (`abac_enforce.py:129`), documentado en README:968. Capacidades frontend = backend (81 = 81) | Documentado | Correcto. Falla en abierto por diseño (riesgo aceptado y documentado) |
+| Ajustes GRC en `.env.example` | `RETENTION_MIN_DAYS` (config.py:149), `AUDIT_EXPORT_MAX_ROWS` (:142), `TENANT_DELETION_QUARANTINE_DAYS` (:140) | Ausentes de `.env.example` | **Media** |
+| `.env` versionado | `git ls-files` → `.env`; `.gitignore:1-4` lo justifica y README:6495 también | Documentado | **Alta (decisión del usuario).** Choca con la norma «no subir .env». Quien lea el repo tiene los secretos de desarrollo |
+
+**Estado de B.1 (23-11-2026), solo lo tratado en documentación:**
+
+- **Registro de auditoría** (README §7.4): ✅ la frase que sobrevendía la detección de borrados está corregida (el borrado de entradas con otras posteriores se detecta; el de las últimas, solo frente a una exportación previa) y el README dice ahora que no hay trigger ni `REVOKE` sobre `audit_logs`. El hallazgo de código (añadirlos) sigue abierto.
+- **Retención del registro** (README, «Retención y bloqueo legal»): ✅ documentado que el registro de auditoría no tiene entrada en `TIPOS`, crece sin límite y no se archiva. La decisión de plazo legal sigue abierta.
+- **RGPD, dos circuitos**: ✅ el README documenta el segundo circuito `/bi/gdpr/*` (`bi_gdpr.py`, panel GDPR de Gobernanza de datos), enlazado con `/gdpr/requests`, con la advertencia de que una solicitud de un circuito no aparece en el otro y de que el informe de cumplimiento solo lee `gdpr_requests`. Unificarlos sigue abierto.
+- **Autoservicio del interesado**: ✅ el README dice ahora que listar, crear, procesar, rechazar y exportar en `/gdpr/requests` exigen admin (antes solo procesar, rechazar y exportar). Sigue abierto si el portal lo cubre por otra vía.
+- **Retención (tipos)**: ✅ el README cuenta 33 tipos en `bloqueo_legal.TIPOS` (medido con `ast` el 23-11-2026; el informe decía 24 y el README 5-9) y los lista; `docs/WORKER_TASKS.md` y la tabla 8.2 del README incluyen `reuniones-retencion` y el resto de entradas de beat que faltaban (53 entradas, 57 tareas).
+- **Ajustes GRC en `.env.example`**: ✅ añadidos `RETENTION_MIN_DAYS` (30), `AUDIT_EXPORT_MAX_ROWS` (100000) y `TENANT_DELETION_QUARANTINE_DAYS` (30), comentados, con los valores por defecto de `app/core/config.py`.

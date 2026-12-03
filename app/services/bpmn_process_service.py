@@ -386,7 +386,7 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Pregunta del cliente a la documentación",
      "description": "Un cliente pregunta en el portal sobre lo que ya tiene publicado (base de conocimiento pública, wiki del portal y documentos del portal de sus proyectos). Los permisos se aplican antes de buscar; la respuesta lleva citas y, si no hay información o el cliente la marca como no útil, la pregunta pasa a los huecos de la base de conocimiento para que alguien la responda y la publique.",
      "steps": ["Pregunta del cliente en su idioma", "Comprobar portal activo, ritmo y tope de gasto", "Buscar solo en lo publicado para ese cliente", "Responder con citas (IA local o extractos si pasa del tope)", "Valoración del cliente", "Hueco de la KB si no hay respuesta o no es útil", "Artículo publicado que cierra el hueco"]},
-    # Inventario GRC/BPM (30-11-2026, docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md): módulos que
+    # Inventario GRC/BPM (30-11-2026, docs/INVENTARIO_GRC_BPM.md): módulos que
     # funcionaban sin proceso en el BPM. Los primeros ya tenían diagrama propio en el catálogo del
     # frontend (estructura.ts) y no se sembraban; los demás son lineales nuevos. Los pasos salen de
     # los estados y funciones reales de cada servicio.

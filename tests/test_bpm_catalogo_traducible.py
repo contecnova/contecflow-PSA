@@ -45,7 +45,7 @@ def test_cada_proceso_sembrado_tiene_diagrama_propio_o_es_lineal():
     assert claves <= propios | set(lineales)
     # Ninguno queda sin traducir: los que no tienen diagrama propio son los lineales.
     assert set(lineales) == claves - propios
-    assert len(lineales) == 74  # 30-11-2026: + audit_ai_assist (auditorías F7); 30-11-2026: + workflow_common_core (D-01, núcleo común de los flujos); 30-11-2026: + external_audit y supplier_audit (auditorías F5); 30-11-2026: + 12 del inventario GRC/BPM (docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md); 30-11-2026: + audit_program, layered_process_audit y lpa_escalation (auditorías F3); 30-11-2026: + document_media_transcription y portal_knowledge_question (gestor documental F5); 24-11-2026: + portal_conversation (chat del portal); + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link (multitenant §6.2); 30-11-2026: + superadmin_company_access (multitenant §5.1); + 2 del motor analítico F6; + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
+    assert len(lineales) == 74  # 30-11-2026: + audit_ai_assist (auditorías F7); 30-11-2026: + workflow_common_core (D-01, núcleo común de los flujos); 30-11-2026: + external_audit y supplier_audit (auditorías F5); 30-11-2026: + 12 del inventario GRC/BPM (docs/INVENTARIO_GRC_BPM.md); 30-11-2026: + audit_program, layered_process_audit y lpa_escalation (auditorías F3); 30-11-2026: + document_media_transcription y portal_knowledge_question (gestor documental F5); 24-11-2026: + portal_conversation (chat del portal); + 3 de Certificaciones (migración 212); 29-11-2026: + product_release; + bot_identity_link (multitenant §6.2); 30-11-2026: + superadmin_company_access (multitenant §5.1); + 2 del motor analítico F6; + document_periodic_review y document_retention_disposition (gestor documental F1); + audit_execution y audit_nonconformity_capa (auditorías F0); + audit_template_publication (auditorías F1)
 
 
 @pytest.mark.parametrize("idioma", ("es", "en", "zh"))
@@ -109,7 +109,7 @@ def _pasos_propios_es() -> dict[str, list[str]]:
 
 
 def test_los_diagramas_propios_sembrados_llevan_los_pasos_de_la_semilla():
-    """01-12-2026 (cierre, ESTADO_Y_COLA §8 punto 12): un proceso sembrado y sin editar se ve con el
+    """01-12-2026 (cierre, docs/auditoria/PENDIENTE.md): un proceso sembrado y sin editar se ve con el
     diagrama del catálogo del frontend (`BPMPage`: «el diagrama traducido del catálogo manda»), así que
     sus pasos en castellano tienen que ser los de la semilla, que salen del código. Antes 32 procesos
     con diagrama propio enseñaban una plantilla genérica distinta de lo que hace la herramienta."""

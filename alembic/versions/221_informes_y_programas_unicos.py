@@ -1,6 +1,6 @@
 """Generador único de informes y un solo almacenamiento de programas (cierre de F5, 24-11-2026).
 
-Docs: docs/MOTOR_ANALITICO.md §15 y docs/propuestas/MOTOR_ANALITICO.md §8 (decisión D4).
+Docs: docs/MOTOR_ANALITICO.md §15 y docs/propuestas/MOTOR_ANALITICO.md §7 (decisión D4).
 
 Esquema:
 1. `report_definitions.clave` (String 120, índice) y `.definicion` (Text, JSON de bloques): la tabla

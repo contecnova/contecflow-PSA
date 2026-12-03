@@ -1,6 +1,6 @@
 """Contenidos que escribe el servidor, en es/en/zh (01-12-2026, cierre del punto 12d).
 
-Medido (docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8, 12d): quedaban en castellano fijo
+Medido (docs/auditoria/PENDIENTE.md §8, 12d): quedaban en castellano fijo
 - el contenido de ejemplo que se copia a la empresa («Cargar ejemplos»): las políticas de gastos y
   de licencias, la regla de ausencias (turnos, flujo y cupo) y las etiquetas de la biblioteca de
   demanda; ahora se escribe en el IDIOMA DE LA EMPRESA (`formato_regional.idioma_de_salida`), y se

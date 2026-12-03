@@ -1,6 +1,6 @@
 """Esquema pendiente de la auditoría 2026-11-22 (23-11-2026).
 
-Lo que los informes 01, 02 y 03 de `docs/auditoria/2026-11-22/` dejaron como
+Lo que los informes 01, 02 y 03 de `docs/auditoria/` dejaron como
 «migración necesaria, no creada»:
 
 1. Facturas de subcontrata (02 A42): `subcontractor_invoices.approved_by` (FK

@@ -1,13 +1,6 @@
 # Propuesta: auditorías de todo tipo (módulo `auditorias`)
 
-**Estado:** propuesta redactada el 30-11-2026; **decisiones D1–D14 tomadas el 30-11-2026** (§7). **F0 hecha el
-30-11-2026** (datos, migración `225_auditorias` desde Certificaciones con los mismos ids, semillas, capacidades,
-GRC y BPM base; sin probar, tests escritos). **F1 hecha el 30-11-2026** (motor de formularios: constructor en
-`/auditorias/formularios`, validación, evaluación con paridad Python/TS, versiones, biblioteca, bancos, «generar desde
-norma», traducción; sin migración; sin probar, tests escritos): manual técnico en [docs/AUDITORIAS.md](../AUDITORIAS.md)
-§10. **F2 hecha el 30-11-2026** (ejecución web, puntuación y semáforo, hallazgos → acciones, informe PDF, bandeja
-única, API `/api/v1/auditorias`, menú «Auditorías» y SoD del módulo; sin migración; sin probar, tests escritos):
-[docs/AUDITORIAS.md](../AUDITORIAS.md) §11. **F3 hecha el 30-11-2026** (planificación recurrente con programas y planes RRULE, asignación con rotación e independencia, generación por el planificador común, calendario y cumplimiento; LPA con banco por ejecución y cobertura por capa; escalado por reglas con avisos comunes y BPM; migración `231_auditorias_f3`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §12; D9 medido en §12.5 (reglas propias). **F4 hecha el 30-11-2026** (móvil sin conexión sobre la PWA, D7: descarga con la definición congelada y el ámbito mínimo, ejecutor móvil con la evaluación común, cola local cifrada por persona y empresa, sincronización por las rutas de F2 con registro de captura y sincronización, conflictos guardados como copia en el servidor, caducidad por empresa y borrado al salir; migración `234_auditorias_f4`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §13; §4.6 aplicado con dos cambios medidos: si otro auditor la tomó, la copia se guarda en el servidor (no solo en el dispositivo) para que no se pierda al caducar o salir, y la anotación de fotos queda para más adelante. **F5 hecha el 30-11-2026** (externos que ejecutan: auditor externo por enlace con alcance mínimo, código por correo opcional, intentos limitados y registro; autoevaluaciones de proveedores y clientes en sus portales con la misma ejecución; D-19: la autoevaluación del proveedor alimenta su evaluación de riesgo de Proveedores; BPM `external_audit` y `supplier_audit`; migración `236_auditorias_f5`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §14; D6, D13 y D14 aplicados (ver §14.2–§14.4). **F6 hecha el 30-11-2026** (analítica sobre el motor analítico propio: 6 vistas `ana_v_*` y 14 métricas de auditorías con las mismas funciones que la pantalla, panel con teselas del catálogo y Nexus; los 14 alias de Certificaciones, obsoletos y sin uso en pantalla —D2—; auditorías como evidencia automática de controles —programa de auditoría interna, acciones correctivas a tiempo, LPA al día—; SoD «quien propone el programa no lo aprueba», calendario por semana y reprogramar arrastrando, imágenes del estándar fuera y enlace por plan; migración `239_auditorias_f6`, solo vistas; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §15. **F7 hecha el 30-11-2026 (estado final: propuesta COMPLETADA)** (los otros cinco formularios —desempeño, PIR, actas de ALM, formularios públicos y campos dinámicos del Service Desk; medido: las pistas de enrutado del SD no son un formulario y se quedan con el mismo dialecto— en el motor común con sus datos, mismos ids y comprobación fila a fila; ejecutor y constructor comunes; `aplica_si` de Certificaciones al lenguaje común; IA opcional por empresa y siempre propuesta con el Hub de IA y la clasificación; migraciones `241_formularios_comunes` y `242_formularios_comunes_datos`; sin probar, tests escritos): [docs/AUDITORIAS.md](../AUDITORIAS.md) §16. D3 y D11 aplicadas.
+**Estado:** propuesta del 30-11-2026; decisiones D1–D14 tomadas ese día (§7). Construida (F0–F7); el manual técnico es [docs/AUDITORIAS.md](../AUDITORIAS.md) y lo pendiente está en [`PENDIENTE.md`](../auditoria/PENDIENTE.md).
 **Pedido del usuario:** en la parte de auditoría se tienen que poder hacer **todo tipo de auditorías**; lo que hay
 gusta mucho y se conserva; hay que poder **hacer formularios** y **sacar auditorías** de ellos. Referencia funcional:
 la solución de auditorías de un fabricante de software lean para planta (mlean, enlaces en §1.4). Se usa solo como
@@ -360,30 +353,6 @@ portal en sus 8 idiomas; el informe se emite en el idioma elegido.
 | Se reutiliza tal cual | Se unifica / generaliza | Se crea |
 |---|---|---|
 | Tareas (las acciones nacen como tarea), Documentos (evidencias, informe), avisos y preferencias, BPM, motor analítico, cadena de auditoría, retención, RGPD de GDPR, capacidades, portal de proveedores y de clientes, `cert_auditores`/`cert_entidades`, catálogo de controles, `recurring_tasks` como referencia de RRULE, pauta del cuaderno sin conexión, riesgos (`risks`), lecciones aprendidas. | Auditorías/hallazgos/acciones/accesos de Certificaciones → `aud_*`; traducción de Certificaciones → servicio común; reglas `visible_when` → dialecto único del motor de formularios; evaluación de riesgo de proveedor alimentada por la nota de auditoría; en F7, formularios públicos, criterios PIR, checklist de actas ALM, riesgo de proveedor y preguntas de desempeño sobre el motor. | Motor de formularios, tipos/ámbitos/niveles/planes, ejecutor móvil, puntuación, escalado, informe PDF, paneles. |
-
----
-
-## 5. Plan por fases (1–3 agentes; cada fase con su cierre: docs, BPM, GRC, setup, una sola cabeza de Alembic)
-
-| Fase | Contenido | Tamaño | Agentes | Riesgos |
-|---|---|---|---|---|
-| F0 | Migración y núcleo de datos: tablas `frm_*` y `aud_*`, RLS, baseline, semilla de tipos; migrar `cert_auditorias/hallazgos/acciones/accesos(_registro)` con los mismos ids; fachada en `certificaciones/auditorias.py` y `externos.py`; capacidades. | M (≈ 1 migración, 19 tablas, 1.500 líneas) | 1 (secuencial, nadie más toca migraciones) | Romper Certificaciones; RLS; una sola cabeza. |
-| F1 | Motor de formularios: esquema, validación, versiones, evaluación (Python + TS con test de paridad), constructor en pantalla, biblioteca con semillas (5S, LPA genérica, ISO 9001 interna, ISO 14001, ISO 45001, Gemba, proveedor, inspección de seguridad) y «generar desde norma». | L | 1–2 (backend / constructor) | Lógica condicional compleja; paridad Python/TS. |
-| F2 | Ejecución web, puntuación y semáforo, hallazgos → acciones (métodos 5 porqués / 8D / Ishikawa), destino riesgo/mejora, informe PDF, bandeja única; Certificaciones usa la bandeja. | L | 2 (backend / pantallas) | Regresión en SoD y en el cierre con NC mayor. |
-| F3 | Planificación: programa anual, planes RRULE, calendario, asignación (rotación, carga, independencia, ausencias), LPA por niveles y banco aleatorio, avisos, vencidas, escalado. | M | 1 | Generación duplicada si dos procesos planifican (bloqueo). |
-| F4 | Móvil y sin conexión: Dexie por empresa/persona, descarga previa, cola idempotente, cámara/anotación/firma/ubicación, SW. | L | 1 | El más delicado: pérdida de datos, iOS Safari, tamaño de fotos, cuota de almacenamiento. |
-| F5 | Externos y portales: auditor externo que ejecuta, autoevaluación de proveedores en su portal (alimenta su riesgo), auditorías de cliente, 8 idiomas. | M | 1 | Exposición de datos por token; permisos del portal. |
-| F6 | Analítica, BPM, GRC, cierre: vistas y métricas certificadas, paneles, procesos BPM, controles en el informe de cumplimiento, retención y RGPD, manuales, vigilantes, retirar alias de rutas de Certificaciones. | M | 1–2 | Métricas mal definidas; textos i18n. |
-| F7 (opcional) | Pasar al motor los otros cinco formularios (públicos, PIR, actas ALM, riesgo de proveedor, desempeño) y la IA de §4.3. | M–L | 1–2 | Migrar datos de cinco módulos vivos. |
-
-Orden y paralelismo (máx. 3 a la vez): F0 solo → F1 (2 agentes) → F2 y F3 en paralelo (3 agentes en total) → F4 y F5
-en paralelo → F6 → F7. Cada fase termina con la prueba general obligatoria antes de darla por hecha.
-
-### Reglas para no pisarse
-
-Una sola migración por fase y solo la toca el agente de datos; los agentes del frontend no tocan servicios; nadie toca
-los módulos que estén en obra en ese momento (gestor documental, motor analítico) salvo por su API pública; los
-vigilantes de diseño y de i18n se pasan al cerrar cada fase.
 
 ---
 

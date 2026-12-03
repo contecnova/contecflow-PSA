@@ -1,6 +1,6 @@
 """Auditoría común de las escrituras (30-11-2026, inventario GRC/BPM).
 
-Medido en el inventario (docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md §3): 55
+Medido en el inventario (docs/INVENTARIO_GRC_BPM.md §3): 55
 ficheros de rutas con escrituras no dejaban ni una entrada en el registro de
 auditoría (contratos, pipeline, OKR, riesgos, roles personalizados, proveedores
 de IA, webhooks, campos personalizados…), y en otros muchos solo algunas

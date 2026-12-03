@@ -1,7 +1,7 @@
 """Exportación del registro de auditoría a un SIEM en formato estándar (29-11-2026).
 
 Carencia del producto medida en el programa «contecflow como proveedor» (docs/propuestas/
-CERTIFICACIONES.md §5: «exportación de registros a un SIEM»; ISO 27001 A.8.15/A.8.16, TISAX 5.2.4,
+CERTIFICACIONES.md §14: «exportación de registros a un SIEM»; ISO 27001 A.8.15/A.8.16, TISAX 5.2.4,
 IEC 62443-3-3 SR 6.1/6.2, SOX ITGC de registro y supervisión).
 
 Formatos:

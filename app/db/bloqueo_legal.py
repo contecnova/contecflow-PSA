@@ -413,7 +413,7 @@ def _conocimiento_modelo(nombre: str):
     return _m
 
 
-# 30-11-2026 (inventario GRC/BPM, docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md §5): dos tipos con
+# 30-11-2026 (inventario GRC/BPM, docs/INVENTARIO_GRC_BPM.md §5): dos tipos con
 # retención propia que no se podían bloquear. Los mensajes del chat los borraba su retención
 # (`collaboration/compliance.run_retention_de_empresa`), que ya miraba los bloqueos de entidad
 # `collaboration_messages`, pero `validar_bloqueo` rechazaba esa entidad (no estaba aquí). Los accesos del

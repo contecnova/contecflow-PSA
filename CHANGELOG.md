@@ -304,7 +304,7 @@ mismos comandos y alias, los mismos pasos en el mismo orden y los mismos mensaje
   `DOCUMENTOS_*`/`CONOCIMIENTO_*`. Los «sin probar» de los manuales de lo que pasó la prueba general del 01-12-2026
   (`c2eebd3f`) dicen ya que está probado; en este registro las entradas antiguas conservan su texto de entonces: todo
   lo que dicen «sin probar» hasta la entrada «Prueba general» entró en esa prueba (tests de lo tocado, en verde;
-  recuentos en docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8, 3s). Las pruebas contra servicios reales que esos
+  recuentos en docs/auditoria/PENDIENTE.md §8, 3s). Las pruebas contra servicios reales que esos
   textos excluyen (NVD, IMAP, STT…) siguen sin hacerse.
 
 ## Cierre: claves ajenas en la suite, guardas por constante y avisos de estilo (01-12-2026; sin migración)
@@ -885,7 +885,7 @@ Detalle: [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) §18. Fallos de orig
 
 ## Diseño estándar: filas, piezas con borde y ritmo de página (30-11-2026; sin migración)
 
-Punto 11 de `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8. Reglas: [docs/GUIA_DE_DISENO.md](docs/GUIA_DE_DISENO.md)
+Punto 11 de `docs/auditoria/PENDIENTE.md` §8. Reglas: [docs/GUIA_DE_DISENO.md](docs/GUIA_DE_DISENO.md)
 §8 («Separación entre bloques»), §8.1.1 y §8.5.
 
 - **Acciones de fila**: pieza nueva del kit `AccionesDeFila` (`.ui-acciones` + botones con texto en `sm`, el alto de
@@ -910,7 +910,7 @@ Punto 11 de `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8. Reglas: [docs/GUIA
 
 ## Todo en GRC y BPM: inventario y vigilantes (30-11-2026; sin migración)
 
-Inventario medido y detalle: [docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md](docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md).
+Inventario medido y detalle: [docs/INVENTARIO_GRC_BPM.md](docs/INVENTARIO_GRC_BPM.md).
 
 - **BPM**: 44 módulos de la API y 21 grupos de capacidades no tenían proceso. Se siembran 16 procesos que solo tenían
   diagrama en el catálogo (riesgos, OKR, contratos, presupuestos, activos y licencias, alta y baja de empresa, alta y
@@ -1381,7 +1381,7 @@ Unificados los duplicados aprobados de [docs/propuestas/DUPLICADOS.md](docs/prop
 
 - **Empresa obligatoria** (208): `organization_id` NOT NULL en 463 tablas (21 exceptuadas y justificadas). Lo que no trae empresa la hereda de su proyecto, ticket o usuario; si no se puede, error con código. Correo del portal único **por empresa**: si una persona tiene cuenta en varias, elige empresa al entrar. [docs/seguridad/empresa_obligatoria.md](docs/seguridad/empresa_obligatoria.md)
 - **Chats del portal al nivel del chat interno** (209–211): conversaciones formales, pestaña «Chat» y chat en vivo de Soporte con adjuntos validados, emojis, reacciones, citas, edición y borrado con rastro, «escribiendo…» y «leído». Llamadas y vídeo **solo iniciadas por el operador**, sin grabación con clientes. Un solo chat: las mismas piezas en el interno y en el portal. [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md)
-- **Certificaciones y cumplimiento continuo** (212 y 213): TISAX, NIS2, ISO 27001, SOX, J-SOX e IEC 62443 con biblioteca única de controles, plantillas de proyecto completas, evidencias, auditorías, auditores y certificados. [docs/propuestas/CERTIFICACIONES.md](docs/propuestas/CERTIFICACIONES.md) · [docs/CERTIFICACIONES_CONTENIDO.md](docs/CERTIFICACIONES_CONTENIDO.md) · [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md)
+- **Certificaciones y cumplimiento continuo** (212 y 213): TISAX, NIS2, ISO 27001, SOX, J-SOX e IEC 62443 con biblioteca única de controles, plantillas de proyecto completas, evidencias, auditorías, auditores y certificados. [docs/DECISIONES.md](docs/DECISIONES.md) · [docs/CERTIFICACIONES_CONTENIDO.md](docs/CERTIFICACIONES_CONTENIDO.md) · [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md)
   - 21 tablas `cert_*` (organization_id obligatorio, únicos por empresa); la 213 añade `cert_correspondencias.id_semilla` (corregir ids al importar el texto con licencia sin perder enlaces).
   - Biblioteca sembrada por empresa desde `app/data/certificaciones/` (validada, idempotente, puesta al día al arrancar); ISO 27001 y SOC 2 del GRC entran en ella y sus evidencias se enlazan sin copiarlas.
   - Programa desde plantilla: proyecto con tareas RACI (solo lo que aplica según el alcance; las sucesoras heredan dependencias), declaración de aplicabilidad, enlaces tarea↔control y documentos con aprobación.

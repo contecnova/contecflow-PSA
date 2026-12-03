@@ -116,7 +116,7 @@ def _contrato_alm(db, ctx):
     # contrato ALM, pero `client_contract_links.contract_id` apunta a `contracts` (los del pipeline):
     # esa fila es imposible en PostgreSQL. El listado sigue haciendo su consulta en lote de clientes
     # (`clientes_de_contratos`), así que el techo de consultas mide lo mismo. Pendiente anotado en
-    # ESTADO_Y_COLA §8 (3q): los «clientes vinculados» de un contrato ALM leen esa tabla y salen vacíos.
+    # docs/auditoria/PENDIENTE.md: los «clientes vinculados» de un contrato ALM leen esa tabla y salen vacíos.
     _nuevo(db, ALMContract, vendor_id=_proveedor(db).id, owner_id="pm-test-id")
 
 

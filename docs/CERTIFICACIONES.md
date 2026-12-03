@@ -2,7 +2,7 @@
 
 **Migraciones:** 212 (`212_certificaciones`, tablas) y 213 (`213_certificaciones_id_semilla`, columna
 `cert_correspondencias.id_semilla` para las bases que ya tenían la 212). **Fecha:** 24-11-2026.
-**Propuesta y decisiones:** [propuestas/CERTIFICACIONES.md](propuestas/CERTIFICACIONES.md).
+**Decisiones:** [DECISIONES.md](DECISIONES.md) §3.
 **Contenido (marcos, controles, plantillas, documentos):** [CERTIFICACIONES_CONTENIDO.md](CERTIFICACIONES_CONTENIDO.md).
 **Manual funcional (cómo se usa):** README §15.9.
 
@@ -391,3 +391,12 @@ siempre para un parámetro que falta (solo cumple `!=`). `app/services/certifica
 (`validar`, `evaluar`, `ExpresionNoValida`) y solo adapta: las plantillas guardadas no cambian. Paridad con la
 evaluación de antes en `tests/test_formularios_f7.py`; detalle en [AUDITORIAS.md](AUDITORIAS.md) §16.3. La IA de
 auditorías (§16.4 de ese manual) también sirve para auditorías de certificación: propone, no guarda.
+
+## 15. Aviso legal sobre los textos de las normas
+
+ISO/IEC 27001, IEC 62443, el catálogo VDA ISA y el marco COSO **tienen derechos de autor**: no se puede incluir su
+texto.
+
+- Incluimos el **identificador** de cada control con una **descripción redactada por nosotros**.
+- Cada empresa puede **importar su catálogo con licencia** (texto oficial) en su espacio.
+- NIS2 (directiva UE) y la ley SOX son públicas: se pueden incluir enteras.

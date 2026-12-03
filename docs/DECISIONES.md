@@ -1,0 +1,106 @@
+# Decisiones del usuario y especificaciones aprobadas
+
+Registro único de lo que el usuario ha decidido o aprobado, con fecha y el motivo en una línea. Lo que falta por
+hacer está en [`docs/auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md). Las decisiones numeradas de cada módulo
+(D1–D15 del gestor documental, D1–D14 de Auditorías, D1–D9 del motor analítico) se detallan en su propuesta
+(`docs/propuestas/`, sección «Decisiones del usuario»).
+
+## 1. Forma de trabajar (reglas permanentes)
+
+| Fecha | Decisión | Motivo |
+|---|---|---|
+| 22-11-2026 | Máximo 3 agentes a la vez; el siguiente solo cuando acaba uno. | Con 7 se cortaron todos al llegar al límite de uso de 5 h. |
+| 22-11-2026 | Sin tests mientras se trabaja; prueba general final obligatoria siempre antes de subir o dar algo por hecho. | Una sola pasada, medida, en vez de pruebas sueltas. |
+| 02-12-2026 | Pruebas eficientes: medir la RAM antes, `-n 2`, una pasada y luego solo los ids fallados, con límite de tiempo y sin procesos colgados. | Evitar bloqueos de la máquina. |
+| 30-11-2026 | Documentación, GRC (auditoría, RGPD, retención, privilegios, SoD) y BPM al día en cada cambio, también en lo antiguo. | «Todo siempre ha de estar en GRC y BPM además de la documentación.» |
+| 30-11-2026 | Nunca identificadores en pantalla ni en salidas (UUID, ids, `*_id`, nombres técnicos): siempre código y nombre. | Un identificador no le dice nada a la persona. |
+| 24-11-2026 | Diseño estándar: lo mismo igual en todas partes; se arregla en el kit y su vigilante, nunca solo en la captura. | Coherencia y que no vuelva a romperse. |
+| 24-11-2026 | Enlaces a Configuración desde otras pantallas con `AvisoDeConfiguracion`: con permiso, aviso y enlace; sin permiso, «Pídeselo a tu administrador». | Evitar enlaces que acaban en 403. |
+| 29-11-2026 | `.env` solo en local, nunca en GitHub; se versiona `.env.example`; no hay `.env.produccion`. Los secretos que estuvieron en el historial se cambian. | Cambia la decisión anterior de versionarlo. |
+| 02-12-2026 | Commit y push solo cuando el usuario lo pide; directo a `main`, sin ramas ni copias de repositorios. | Un solo desarrollador, un solo árbol. |
+| 01-12-2026 | «Nada parcial, no inventar ni mentir»: lo que no está completo y probado no está hecho; se mide, no se supone. | Fiabilidad del estado que se informa. |
+| 23-11-2026 | Cambios estándar del CAB: catálogo de modelos preaprobados. Fuentes de Google en local. Oportunidades canceladas como en el mercado (fuera del pipeline y de la tasa de éxito, mostradas aparte). | Estándar de mercado y sin dependencias externas en el navegador. |
+| 22-11-2026 | Operadores es/en/zh obligatorios; el portal de clientes con 8 idiomas (es, en, fr, de, pt, it, pl, zh). Orden del idioma: usuario, empresa, navegador, inglés. | Alcance de los clientes; ver [`I18N.md`](I18N.md). |
+| 02-12-2026 | Los lanzadores `setup.bat` y `setup.sh` son la entrada, iguales y siempre al día, con una sola cabeza de Alembic; Docker por defecto (= producción). | Que funcionen igual en cualquier máquina. |
+
+## 2. Producto y arquitectura
+
+| Fecha | Decisión | Motivo |
+|---|---|---|
+| 29-11-2026 | El núcleo analítico vive dentro de contecflow (módulo `analitica`); BI sin duplicados; Nexus lo usa. D1: híbrido, PostgreSQL en directo y almacén DuckDB por empresa con enrutado automático. Nada del producto de origen queda en la solución. | Un solo motor y una sola capa legible. |
+| 30-11-2026 | Gestor documental: opción B (núcleo fusionado con Documentos, KB, wiki y Nexus; pgvector; se retira primero el conector externo; portal y medios en la última fase). | Medido: ≈ 46 % ya existía; el resto se integra sin segundo producto. |
+| 30-11-2026 | Auditorías: módulo propio con un motor de formularios común que unifica Certificaciones; PWA sin conexión; GPS apagado por tipo. | Un solo sitio para todo tipo de auditoría. |
+| 30-11-2026 | Todo flujo de cualquier editor aparece solo en el BPM con diagrama, versiones, responsable, cifras y enlace al editor; se unifican los motores de flujo (D-01). | Una sola vista y un solo motor. |
+| 30-11-2026 | Del inventario de duplicados (44 casos) se hace todo «completo y perfecto»; se quedan con su motivo medido D-33, D-34, D-42 y D-43. | Ver `docs/propuestas/DUPLICADOS.md`. |
+| 24-11-2026 | Superadmin con empresa elegida (motivo, caducidad, auditada) y registro agregado de lecturas (B2 + A3 de `docs/seguridad/multitenant.md` §5.1). | Acceso privilegiado trazable sin ahogar la auditoría. |
+| 23-11-2026 | Los módulos nuevos nacen permitidos en el GRC (alta por plan o licencia, no por GRC). | Estándar del mercado. |
+| 23-11-2026 | El agente de IA tiene dos bucles a propósito: SSE en el endpoint y worker en el bucle. Comparten herramientas y aprobación. | Sirven transportes distintos. |
+| 23-11-2026 | La predicción de burnout es orientativa y sin decisión automatizada: no aplica el art. 22 del RGPD; la base legal y la DPIA las documenta el responsable. Se presenta como `rule_based`. | No es ML y no decide por nadie. |
+| 23-11-2026 | Antivirus desactivable por configuración (resultado «skipped»); si está activado y caído, bloquea la descarga (`unavailable`). | Funcionar en desarrollo sin cerrar el hueco en producción. |
+| 23-11-2026 | El cross-filter de analítica ad hoc se queda en memoria, acotado por el tope de filas. | Suficiente al volumen actual. |
+| 23-11-2026 | DSR de rectificación y restricción: se confirman a mano (restricción con 422 y motivo). `httpx` directo admitido en tipos de cambio (hosts fijos BCE y OER). | Estándar y salida ya revisada. |
+| 24-11-2026 | Chat del portal: llamadas y videollamadas solo las inicia el operador (`clientes.llamar`); el cliente acepta, rechaza y cuelga; sin grabación. | Control de la empresa sobre las llamadas. |
+| 30-11-2026 | Firmas SSH de revisiones y versiones obligatorias en producción (opcionales en desarrollo); `scripts/release.py` se niega sin firma de un firmante permitido. | Cadena de suministro y requisito de SOX/ISO 27001/62443-4-1. |
+| 30-11-2026 | «Certificar contecflow» (JIT, zonas y conductos, cierre de periodos común, amenazas, intrusión, DR): sí, como ronda completa tras el cierre. | Cierra las carencias grandes de la certificación. |
+| 30-11-2026 | La sesión del móvil sin conexión no se guarda en el dispositivo (la PWA no recupera sesión recargada sin red). | Seguridad: no hay perfil fuera de memoria. |
+| 30-11-2026 | Docker incluye de serie LibreOffice y la transcripción local (`CON_OFIMATICA=1`, `CON_EXTRAS_DOCUMENTOS=1`). | Documentos y medios funcionan sin pasos extra. |
+| 01-12-2026 | docling descartado: mismo texto que pypdf (+2,6 %), 71 tablas, pero 32 s por página (~580×), pico de 2,5 GB y roto con los pines; sigue la opción `CONOCIMIENTO_DOCLING`. | Medido con 21 PDF públicos (96 páginas); ver `docs/DOCUMENTOS.md` §27.5.1. |
+| 01-12-2026 | La IA puede proponer respuestas de cuestionarios en PIR y auditorías (desde incidente, cronología o evidencias ya subidas), siempre revisadas y confirmadas por una persona; nunca en evaluaciones de desempeño, actas ni formularios públicos. Función propia en el Hub de IA, con su gobernanza (clasificación; solo IA local por encima del tope). | Ahorra trabajo sin decidir por nadie; ver `docs/AUDITORIAS.md` §16.8.6. |
+| 02-12-2026 | «Del ticket al PR»: host Docker dedicado para los agentes en producción (decisión del usuario); prueba real de punta a punta más adelante. | Aislar el código del cliente. |
+
+## 3. Certificaciones (24-11-2026)
+
+| Decisión | Motivo |
+|---|---|
+| Catálogo: identificador de cada control con descripción redactada por nosotros; cada empresa puede importar el texto oficial con licencia; NIS2 y SOX van enteras. | ISO 27001, IEC 62443, VDA ISA y COSO tienen derechos de autor. Aviso legal en [`CERTIFICACIONES.md`](CERTIFICACIONES.md) §15. |
+| Auditores externos: acceso temporal de solo lectura por el portal, limitado al programa que les toque y con todo lo que consultan auditado; también pueden recibir el paquete exportado y firmado. | Control y rastro de lo que ve un tercero. |
+| Certificar contecflow: alcance SaaS e instalado en casa del cliente; revisión independiente por versión (no por commit) antes de producción, SBOM y versiones firmadas; en el día a día se sigue sin ramas. | Sin revisión independiente no se pasa SOX, ISO 27001 ni 62443-4-1. |
+| Niveles: TISAX AL3 con protección de prototipos; IEC 62443 completa (2-1, 3-2, 3-3, 4-1 y 4-2) con SL objetivo configurable por zona. | Alcance pedido. |
+
+## 4. Sistema de actualizaciones (especificación aprobada 02-12-2026, pendiente de construir)
+
+Apartado «Actualizaciones» en Configuración. Va antes de la auditoría final.
+
+- **Origen y vistas.** Consulta la versión publicada de verdad (GitHub Releases del repositorio u origen configurable)
+  y muestra la versión instalada, las disponibles y sus mejoras (notas de la versión o CHANGELOG).
+- **Política N-1.** Dos versiones mayores al año. Nunca se puede quedar a más de una versión mayor de la última
+  publicada. Si hay que saltar varias, se pasa obligatoriamente por cada versión mayor intermedia (con la 5 publicada y
+  la 3 instalada, primero a la 4); nunca se salta una.
+- **Aceptación.** La acepta una persona autorizada (capacidad de plataforma, con SoD). Todo lo demás es automático:
+  descarga y verificación de firma y huella (versiones firmadas de `scripts/release.py`), copia previa (base de datos
+  y ficheros), migraciones con `scripts/migrar.py`, reinicio de servicios en local y Docker, comprobación de salud y
+  vuelta atrás automática si falla.
+- **Avisos.** En la aplicación cuando haya versión nueva, y aviso de obligatoriedad cuando la instalación quede fuera
+  de N-1.
+- **GRC, BPM y documentación.** Auditoría de cada consulta, aceptación y actualización; registro de versiones; control
+  de cambios (CAB) opcional; BPM del proceso; DESPLIEGUE, README y manual de usuario; es/en/zh; multitenant (la
+  versión es de la instalación y solo decide la plataforma).
+- **Prueba.** De punta a punta con dos versiones reales de prueba.
+
+## 5. Igualar el gestor documental con el producto de referencia (03-12-2026, pendiente, ~3-4 jornadas)
+
+Medido el 03-12: el índice usa TF-IDF (no hay vectores; búsqueda solo por texto), sin visión (imágenes solo con OCR) y
+el vídeo solo con audio. Orden aprobado:
+
+1. Servicio de IA local Ollama en el stack (contenedor, volumen persistente de modelos, descarga una vez, controles de
+   memoria y disco, sin internet). Medido: con 4 procesos de API y 4 de worker, cargar el modelo en cada uno serían
+   ~18 GB con bge-m3; Ollama lo carga una vez y cuenta como IA local para lo confidencial (`proveedores.es_local`).
+2. Vectores multilingües bge-m3 vía Ollama como proveedor por defecto (`CONOCIMIENTO_VECTORES_PROVEEDOR`), reindexar,
+   medir memoria y tiempo, prueba real; decidir si `sentence-transformers`/`torch` salen de la imagen.
+3. IA local Qwen2.5 (7B/3B) para responder sobre lo confidencial sin salir de la empresa.
+4. Visión Qwen2.5-VL: describir imágenes y fotogramas e indexar la descripción.
+5. CLIP: vectores de imagen para buscar fotos por texto y por parecido.
+6. Tablas de PDF: volver a medir docling en contenedor aparte o buscar alternativa.
+7. Detección de datos personales (PII) antes de indexar (RGPD).
+
+Cada paso: medir antes y después, GRC (nada confidencial a IA externa), es/en/zh, docs (DOCUMENTOS, DESPLIEGUE,
+README) y tests.
+
+## 6. Orden de la cola (02 y 03-12-2026)
+
+Completar todo lo parcial; IA que propone respuestas (§2); certificar contecflow; sistema de actualizaciones (§4);
+auditoría completa final (código, código muerto, arquitectura, seguridad, usabilidad, hardcodeado y diseño, con la
+revisión uno a uno de los hallazgos de la línea base multitenant, la revisión de seguridad de
+`TenantSession.execute` y la de capacidades y SoD); refactor de las funciones de complejidad > 10 registradas en
+`tests/test_complejidad_no_empeora.py` (lo último); prueba completa de la suite en una pasada y corregir; subir. El
+detalle y el estado están en [`auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md).

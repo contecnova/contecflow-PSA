@@ -1,6 +1,6 @@
 """Catálogo de cambios estándar, cambio de contraseña del portal y preferencias de reuniones (23-11-2026).
 
-Segunda ronda de la auditoría 2026-11-22 (docs/auditoria/2026-11-22/):
+Segunda ronda de la auditoría 2026-11-22 (docs/auditoria/):
 
 1. `sd_standard_change_models` (A-SD19): catálogo por empresa de modelos de
    cambio estándar preaprobados por el CAB (ITIL 4). Un cambio solo es

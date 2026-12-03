@@ -1,6 +1,6 @@
 """Cobertura RGPD de todas las tablas con datos personales (30-11-2026, inventario GRC/BPM).
 
-Medido en el inventario (docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md §4): 359
+Medido en el inventario (docs/INVENTARIO_GRC_BPM.md §4): 359
 tablas tienen columnas que identifican a una persona (`*_user_id`, correo,
 teléfono, autor, responsable…). La copia del art. 15/20
 (`cab_service/gdpr.py::_gdpr_portability_export`) se armaba módulo a módulo y

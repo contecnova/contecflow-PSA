@@ -78,7 +78,7 @@ from scripts.audit_complejidad import UMBRAL, medir
 # 02-12-2026: deuda EXISTENTE (medida por primera vez de verdad: antes el vigilante pasaba en vacío
 # porque ruff no estaba instalado). Ninguna es de la ronda 30-11/02-12. Decisión del usuario: se
 # registran para que nada nuevo pase del umbral ni crezca lo registrado, y se refactorizan TODAS en la
-# auditoría final (docs/auditoria/2026-11-22/ESTADO_Y_COLA.md §8, 3x): la lista debe acabar vacía.
+# auditoría final (docs/auditoria/PENDIENTE.md §8, 3x): la lista debe acabar vacía.
 CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/api/v1/endpoints/ai_chat.py", "chat"): 13,
     ("app/api/v1/endpoints/documents.py", "serve_local_file"): 14,

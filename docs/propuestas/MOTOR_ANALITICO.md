@@ -1,6 +1,6 @@
 # Propuesta: motor analítico propio (capa semántica, pregunta→SQL, métricas certificadas, recibos)
 
-**Estado:** decisiones tomadas (§7) y fases F1, F2, F3, F4 y F5 escritas (29-11-2026, sin probar; F5 en §8). Redactada el 29-11-2026, con mediciones hechas ese mismo día.
+**Estado:** decisiones tomadas el 29-11-2026 (§7). Construido; el manual técnico es [docs/MOTOR_ANALITICO.md](../MOTOR_ANALITICO.md) y lo pendiente está en [`PENDIENTE.md`](../auditoria/PENDIENTE.md).
 **Decisión del usuario que la origina:** traer a contecflow el núcleo analítico del producto hermano de analítica
 conversacional. Se hace como **módulo propio** sobre las tablas de contecflow, adaptado a su multitenant
 (`organization_id` NOT NULL más RLS), a sus capacidades y a su orquestación (Celery más el planificador espejo).
@@ -29,7 +29,7 @@ Cómo se ha medido:
 | Lo que **no** se trae del origen | conectores a fuentes externas (5.142 líneas), multitenant y autenticación propios (1.709), pasarela de modelos (1.435), sandbox (472), A2A y MCP (768), ingesta y RAG documental (594), SDK, aplicaciones anfitrionas, SCIM y SSO |
 | BI y analítica de contecflow hoy | 95 ficheros de servicio, **29.321 líneas**. ≈ 247 endpoints de BI. 110 métricas de catálogo más 133 de alertas. 18 tablas BI más 9 DuckDB. ≈ 40 pantallas. 10 tareas programadas |
 | Vías distintas para «preguntar a los datos» en contecflow | **4**: Ask-the-Data (DuckDB), catálogo `/analytics/query/{id}`, «Preguntar a la empresa» (externo) y Nexus (consultas ORM fijas) |
-| Restos del origen en contecflow | **238 apariciones en 64 ficheros** (§4) |
+| Restos del origen en contecflow | **238 apariciones en 64 ficheros** (retiradas en F0) |
 | Capa semántica de BI en contecflow | **No existe.** `semantic_*` es el motor de asignación de tickets. Ask-the-Data usa un `_SCHEMA_HINT` fijo de 9 tablas OLAP |
 
 ---
@@ -284,7 +284,7 @@ S = sustituir (lo viejo se borra), F = fusionar (queda uno, con lo mejor de ambo
 | `ask_banco.py` más `ask_data_examples` | `answers`, `query_examples` y `corrections` | **S** con migración de datos | El banco pasa a `analitica_ejemplos` (validadas, correcciones y certificadas) |
 | `ask_verificacion.py` | `verification.py` más `verification_idiomas` | **S** | El nuevo cubre 10 comprobaciones frente a 5, y los patrones van por idioma como datos (es/en/zh) |
 | `ask_valores_reales.py` | `valores_reales` más `perfilar_valores` | **S** | |
-| «Preguntar a la empresa» (`/ask-company`, conector externo) | Pantalla nativa del motor | **S** | Se borra el conector (§4). La ruta pasa a la pantalla nueva (D7) |
+| «Preguntar a la empresa» (`/ask-company`, conector externo) | Pantalla nativa del motor | **S** | Se borra el conector (F0). La ruta pasa a la pantalla nueva (D7) |
 | Catálogo de 110 métricas en Python más `CATALOGUE` en el endpoint | Métricas certificadas (`analitica_metricas`, compilador) | **F** | Un solo catálogo por empresa con dos tipos: **declarativa** (expresión sobre una entidad semántica, compilada, con huella) y **calculada** (el handler Python registrado, para las que no caben en una expresión: burnout, previsión, margen). Las fichas salen del endpoint a datos (YAML de semilla, es/en/zh). Se arreglan los 4 ids duplicados. `GET /analytics/query/{id}` se conserva como alias de `POST /analitica/metricas/{id}/consultar` |
 | 133 métricas de `bi_smart_alerts` | Catálogo único y monitores | **F** | Las alertas eligen métrica del catálogo único. Los resolutores que repiten métricas del catálogo se borran y los que no, pasan a métricas calculadas |
 | OLAP DuckDB más ETL nocturno | Vistas semánticas en PostgreSQL más pre-agregados | **S** (recomendado, **D1**) | Una sola copia de los datos, RLS real, sin el desfase de hasta 24 h y sin un fichero compartido entre empresas. Los pre-agregados (tablas PostgreSQL con `organization_id`) cubren el rendimiento. `query_engine` ya tiene respaldo PostgreSQL (`_pg_*`). Si D1 = mantener, el motor puede ejecutar contra DuckDB con el mismo aislamiento que hoy |
@@ -304,88 +304,6 @@ S = sustituir (lo viejo se borra), F = fusionar (queda uno, con lo mejor de ambo
 | Nexus: 28 herramientas de lectura con consultas ORM fijas | `ejecutar` más pregunta→SQL | **F** | Nexus gana 3 herramientas: `consultar_metrica`, `preguntar_datos` y `explicar_cambio` (§5.9). Las herramientas de lectura **operativa** (estado de un proyecto, tareas vencidas…) se mantienen. Las agregadas (`get_dashboard_summary`, `get_profitability`, `get_pipeline`, `get_budget_status`) se reapuntan al catálogo, para que Nexus y BI den **la misma cifra** |
 | `analytics_service` (caché) | Caché por empresa del motor | **F** | Una caché (Redis con respaldo en memoria) con clave `org:huella_métrica:filtros` |
 | Paneles de dominio (finanzas, EVM, rentabilidad…) | — | **M** | Son pantallas de dominio. En F5 se cambian para leer del catálogo cuando la métrica exista |
-
----
-
-## 4. Restos del origen en contecflow (para eliminar)
-
-**Estado: hecho el 29-11-2026 (fase F0).** Conector, rutas, ajustes, credencial, CSP, pantalla `/ask-company` (redirige a `/preguntar` desde F3), i18n, docs y tests retirados; migración `216_retira_conector_ext`; test estructural `tests/test_sin_producto_de_origen.py`. Lo que sigue es el inventario de lo que se borró.
-
-Medido con `git grep -n -i "producto de origen"`: **238 apariciones en 64 ficheros**. Se borra todo, salvo lo que es
-común con gestor documental externo (retirado), que se recorta.
-
-### 4.1 Código backend
-
-| Fichero:línea | Qué es | Acción |
-|---|---|---|
-| `app/services/conectores/producto de origen.py` (180 líneas, 24 apariciones) | Cliente del conector | **Borrar fichero** |
-| `app/services/conectores/anfitrion.py:1,18,92,95,103,105,244` | Producto `producto de origen` y su rol de analista | Quitar el producto y sus textos; el cliente común se queda para gestor documental externo (retirado) |
-| `app/services/conectores/__init__.py:1` | Docstring | Texto |
-| `app/api/v1/endpoints/conectores.py:1,23,182,222-298` | 11 rutas `/conectores/producto de origen/*` | Borrar las rutas |
-| `app/api/v1/routers/platform.py:61` | Etiqueta OpenAPI | Texto |
-| `app/core/config.py:615,625-628,632` | `producto de origen_ANALYST_ROLES`, `_ASK_TIMEOUT_SECONDS`, `_HANDOFF_ENABLED`, `_EMBED_ORIGINS` | Borrar los ajustes |
-| `app/services/settings_service/_catalogo.py:345,353,354,360` | Ajustes en el catálogo de Configuración | Borrar las filas y el texto de `CONECTOR_TIMEOUT_SECONDS` |
-| `app/main.py:917-919` | CSP: orígenes incrustables | Borrar |
-| `app/services/integration_credentials_service.py:77-78` | Credencial `producto de origen` | Borrar la entrada, más una migración que borre las credenciales guardadas con esa clave |
-| `app/services/integration_test_service.py:353,358,384` | Prueba de conexión | Borrar |
-| `app/models/conectores.py:1,29` | Comentario `producto` | Texto. Una migración borra las filas de `conector_llamadas` con `producto='producto de origen'` (D5) |
-| `app/core/abac_registry.py:196` | Comentario | Texto |
-| `app/worker.py:271` | Comentario | Texto |
-| Comentarios «lo que el origen tenía»: `app/db/cadena_auditoria.py:1`, `app/services/retencion.py:1`, `informe_de_cumplimiento.py:3`, `ask_banco.py:1`, `ask_memoria.py:3`, `ask_the_data.py:493`, `ask_valores_reales.py:3`, `ask_verificacion.py:3`, `mcp_service.py:3,16`, `ai_provider_service/gasto.py:103`, `auth_service/sso.py:159,184`, `api/v1/routers/auth_sso.py:394`, `models/ai_chat.py:492` | Atribución en comentarios | Reescribir neutro (los `ask_*` se borran en F4) |
-| `alembic/versions/137_*:3`, `139_*:3`, `140_*:3`, `141_*:1`, `207_*:3,4` | Docstrings de migraciones ya aplicadas | Cambiar solo el docstring. No cambia el esquema ni la cabeza; es seguro |
-
-### 4.2 Frontend
-
-| Fichero:línea | Qué es | Acción |
-|---|---|---|
-| `frontend/src/pages/PreguntarALaEmpresaPage.tsx` (352 líneas; 2,6,11,104,175,176) | Pantalla del conector | **Borrar.** La sustituye la pantalla del motor |
-| `frontend/src/components/conectores/MetricasIncrustadas.tsx` (90) y `AnomaliasDeMetrica.tsx` (86) | Métricas y anomalías incrustadas | **Borrar.** Las sustituyen las teselas de métrica del motor |
-| `frontend/src/components/conectores/EstadoDeConectores.tsx:2` | Estado común | Quitar el producto |
-| `frontend/src/components/bi/AskDataWidget.tsx:229,235-244` | Botón «Pasar a…» | Borrar (y el widget entero en F4) |
-| `frontend/src/pages/BIPage.tsx:122` | Bloque de métricas incrustadas | Borrar |
-| `frontend/src/services/api/conectores.ts:2,31,45,59,85-100` | Cliente API | Borrar las funciones |
-| `frontend/src/services/api/_core.ts:38` | `RUTAS_DE_IA` | Quitar `producto de origen` y añadir `analitica` |
-| `frontend/src/services/api/settings.ts:62` | Tipo de credencial | Borrar |
-| `frontend/src/pages/settings-sections/SettingsAdvancedSections.tsx:80` | Etiqueta de la sección | Texto |
-| `frontend/vite.config.js:81-82` | CSP `connect-src` con `producto de origen_EMBED_ORIGINS` | Borrar |
-| `frontend/src/App.tsx:125,150,184,606`, `components/layout/menuLateral.tsx:58,185`, `permisos/navegacion.ts:39` | Ruta `/ask-company` | Reapuntar a la pantalla nueva o renombrar la ruta (D7) |
-| `frontend/src/__tests__/chatEnVivoYChatUnico.test.ts:81`, `disenoSinEmojis.test.ts:30` | Listas que nombran la pantalla | Actualizar |
-| `frontend/src/__tests__/BIPage.test.tsx:32` | Test | Ajustar |
-
-**i18n**, en los tres idiomas (15 líneas en cada uno):
-
-| Idioma | Líneas |
-|---|---|
-| `es.mjs` | 13573, 17076-17112, 25121-25136, 25507-25511 |
-| `en.mjs` | 14136, 17569-17605, 25614-25629, 26000-26004 |
-| `zh.mjs` | 14147, 17580-17616, 25621-25636, 26007-26011 |
-
-Afecta a los grupos `rt_conectores`, la pantalla «preguntar a la empresa», los ajustes y las métricas incrustadas.
-Acción: borrar las claves y crear las del motor (§5.11).
-
-### 4.3 Documentación, tests y configuración
-
-| Fichero:línea | Acción |
-|---|---|
-| `README.md:631,1272,1337-1441` (§9.5 «Conectores con gestor documental externo (retirado) y …»), `3976` | Reescribir §9.5 solo con gestor documental externo (retirado) y añadir la sección del motor analítico |
-| `docs/REFERENCIA_DE_AJUSTES.md:596,604-607,1113,1121,1122,1136` | Borrar las filas |
-| `docs/seguridad/entrada_y_salida.md:39` | Quitar el producto |
-| `docs/integraciones/pruebas_de_conexion.md:51` | Quitar el producto |
-| `docs/auditoria/2026-11-22/02_servicios_a_l.md:177`, `04_frontend_paginas_ux.md:121`, `04b_frontend_paginas_f_z.md:82`, `05_frontend_componentes_docs_tests.md:210`, `ESTADO_Y_COLA.md:46` | Informes históricos de auditoría. Reescribir la mención como «conector externo de analítica (retirado)» (D6) |
-| `.env.example:821` | Quitar `producto de origen_*` |
-| `tests/test_conectores_contec_2026_11.py` (436 líneas; 16 apariciones) | Quitar los casos del origen y conservar los de gestor documental externo (retirado) |
-| `tests/test_conectores_y_semantico_2026_11_23.py` (505; 9 apariciones en 275-333) | Quitar los casos del origen |
-| `tests/test_env_example_sincronizado.py:27`, `test_guardas_deniegan.py:286`, `test_mcp_2026_11.py:1`, `test_sso_oidc_y_passkeys.py:3`, `test_tope_de_gasto_ia_2026_11.py:1` | Ajustar o quitar la mención |
-
-### 4.4 BPM y GRC
-
-- **BPM:** `docs/BPM.md` no lo menciona (0 apariciones). El catálogo `bpmn_process_service.py` tampoco.
-- **GRC:**
-  - Retención: tipo `connector_calls` (`app/db/bloqueo_legal.py:372`). Se queda para origen.
-  - Datos ya guardados: filas de `conector_llamadas` y credenciales en `integration_configs`. Se borran con la
-    migración de F0 (D5).
-  - **Registro de auditoría:** las entradas pasadas que nombran al origen **no se tocan**, porque romperían la
-    cadena de huellas (`app/db/cadena_auditoria.py`). Ver D5.
 
 ---
 
@@ -627,7 +545,7 @@ Todo con el kit: `Button`, `Select`, `Input` con `label`, `SelectorDeContexto`, 
   sustituye `frontend/src/i18n/catalogoMetricas.ts`.
 - **Patrones de intención de la verificación:** datos por idioma (`app/data/analitica/verificacion/{es,en,zh}.yaml`).
 - **Respuesta del modelo:** en el idioma de quien pregunta (`X-Idioma`).
-- **Claves que se borran:** las del origen (§4.2), `askdatawidget`, `dataexplorer` y `ask_memoria`.
+- **Claves que se borran:** las del origen, `askdatawidget`, `dataexplorer` y `ask_memoria`.
 
 ### 5.12 BPM
 
@@ -654,48 +572,6 @@ Todo con el kit: `Button`, `Select`, `Input` con `label`, `SelectorDeContexto`, 
 
 ---
 
-## 6. Plan de construcción
-
-Las fases se ordenan para 1 a 3 agentes **sin pisarse**: cada fase tiene su lista de ficheros propios, y lo
-compartido (`capacidades.py`, `es/en/zh.mjs`, `schema.py` de Nexus, `requirements.txt`, migración) lo toca un solo
-agente por fase. Como pide el usuario, no hay pruebas mientras se trabaja: se escriben los tests y la **prueba
-general** va al final, obligatoria.
-
-| Fase | Contenido | Ficheros (est.) | Tablas | Agentes | Depende de |
-|---|---|---|---|---|---|
-| **F0 Limpieza del origen** | Todo §4: borrar el conector, rutas, ajustes, credenciales, CSP, pantalla, componentes, i18n, docs y tests. Migración de datos (credenciales y `conector_llamadas` del producto), dentro de la misma migración 215 o en una propia previa. `/ask-company` queda redirigida temporalmente a `/data-explorer` | ≈ 45 tocados, 5 borrados | 0 (borrado de filas) | **1** (Sonnet, mecánico) | nada; **en paralelo con F1** |
-| **F1 Núcleo backend** | `models/analitica.py`, migración 215 (tablas, vistas `ana_v_*`, rol, migración de datos de `ask_data_*`), `catalogo/`, `metricas/`, `sql/`, semilla YAML (entidades, columnas, relaciones, glosario, métricas), sincronización por empresa, capacidades, ajustes, `sqlglot` | ≈ 30 nuevos, ≈ 3.800 líneas; 6 YAML | 10 | **1** (Opus) | — |
-| **F2 Flujo de pregunta y salida** | `pregunta/`, `salida/`, `explicar/`, `mejora/`, `servicio.py`, router `/analitica`, SSE, retención, RGPD, auditoría, tests escritos | ≈ 30 nuevos, ≈ 5.000 líneas | 0 | **1** | F1 (contratos de `servicio.py` fijados al acabar F1) |
-| **F3 Frontend** | Pantallas `/preguntar`, `/metricas` y `/metricas/catalogo`, `RespuestaAnalitica`, `GraficoAnalitico`, tesela de métrica, cliente `analiticaApi`, i18n `analitica` es/en/zh, rutas y menú | ≈ 18 nuevos, ≈ 3.000 líneas | 0 | **1** | Contrato de API de F2 (puede empezar con F2 si el contrato se escribe primero en `docs/MOTOR_ANALITICO.md`) |
-| **F4 Sustitución e integración con Nexus** | Herramientas de Nexus y MCP; reapuntar las 4 herramientas agregadas; borrar `ask_the_data`, `ask_*`, `AskDataWidget`, `DataExplorerPage`, constructores visuales y el OLAP con su ETL (si D1); alias `/analytics/query` y `/analytics/ask`; migración que borra `ask_data_*`; previsión y anomalías unificadas; narrativa fusionada | ≈ 35 tocados, ≈ 20 borrados (≈ 4.500 líneas fuera) | −3 (más 9 DuckDB) | **1–2** (Nexus y borrados por separado) | F2 y F3 |
-| **F5 Consolidar el resto del BI** | Informes programados en uno (más «solo si cambia»), constructores de informes en uno, colaboración de paneles en uno, gobierno y versionado al catálogo, exportador único, alertas sobre el catálogo único, 4 ids duplicados | ≈ 40 tocados, ≈ 12 borrados (≈ 5.000 líneas fuera) | 0 (claves `bi.*` de `app_settings` migradas) | **2** (informes y alertas / colaboración y gobierno) | F4 |
-| **F6 Cierre** | BPM (2 procesos nuevos y 1 ajustado, es/en/zh), docs §5.13, `setup.*`, vigilantes, README y CHANGELOG, **prueba general obligatoria**, verificación de que `git grep -i` del origen da 0 | ≈ 15 | 0 | 1 | todas |
-
-**Tamaño total estimado:**
-- Código nuevo: ≈ 80 ficheros y ≈ 12.000 líneas.
-- Código borrado: ≈ 40 ficheros y ≈ 10.000 líneas.
-- Tablas: 10 nuevas, 3 borradas y 9 DuckDB fuera (si D1).
-- Una migración principal más una de borrado.
-
-Orden de agentes (máximo 3 a la vez): primero F0 y F1 en paralelo; después F2 y F3; después F4; después F5 (2
-agentes); por último F6.
-
-### Riesgos
-
-| Riesgo | Mitigación |
-|---|---|
-| La RLS no está armada en algunos despliegues (la app conecta como superusuario, según la medición de `rls.py`) | Filtro de empresa reescrito en el AST, más `SET LOCAL app.tenant` y el rol de solo lectura. El aviso en Admin ya existe |
-| `security_invoker` necesita PostgreSQL 15 o superior | Comprobar la versión en el arranque. Si es menor, vistas con `security_barrier` más el filtro del AST (y documentarlo) |
-| Tests y desarrollo en SQLite | El motor necesita PostgreSQL para ejecutar. En SQLite, `servicio.py` solo responde con métricas calculadas (handlers Python) y los tests de la política SQL son puros (sqlglot) |
-| Las 110 métricas no caben todas como declarativas | Tipo `calculada`: no se reescribe lo que funciona |
-| Diferencias de cifra al pasar del OLAP a PostgreSQL | Test de equivalencia por métrica (ya existe `test_bi_metrics_equivalencia.py`) ampliado a las vistas |
-| Coste y latencia del LLM | Primero métrica compilada (sin SQL generado), caché por huella, presupuesto de reintentos y tope de gasto existente |
-| Tamaño de F5 (reescribe mucho BI de dominio) | F5 va separada y después de F4. Si se queda corta, lo que no esté duplicado con el motor se puede aplazar sin bloquear |
-| Conflictos en ficheros compartidos (`es/en/zh.mjs`, `capacidades.py`, `schema.py`) | Un dueño por fase, y bloques nuevos al final del grupo, no intercalados |
-| Restos del nombre del origen en datos históricos de auditoría | No se tocan para no romper la cadena (D5) |
-
----
-
 ## 7. Decisiones del usuario (tomadas el 29-11-2026)
 
 | # | Decisión tomada |
@@ -709,67 +585,3 @@ agentes); por último F6.
 | **D7** | Pantalla `/preguntar`, con redirección desde `/ask-company` y `/data-explorer` |
 | **D8** | **Una** clave de firma de recibos (Ed25519) **por despliegue**, con `kid` y rotación |
 | **D9** | Solo un **administrador** certifica métricas, y **nunca quien la creó** |
-
-**Estado final (30-11-2026): todas las fases del plan (F0 a F6) están escritas; nada se ha probado hasta la prueba general obligatoria.** Lo hecho está en `docs/MOTOR_ANALITICO.md` (F1 §1–§10, F2 §11, F3 §12, F4 §13, F5 §14 y §15, F6 §16) y la comparación antes → después, en §8 de este documento. F6 añadió los procesos BPM `metric_certification` y `analytics_question_review` (§5.12), los controles `analytics_*` del informe de cumplimiento, `docs/DESPLIEGUE.md` §E, la clave de recibos en `setup.*` y los vigilantes. Abierto: «¿por qué ha cambiado?» y «guardar como ejemplo» sin pintar en pantalla, y teselas sin métrica equivalente. El historial de la construcción, fase a fase, sigue debajo.
-
-Historial: estado de la construcción: **F1, F2, F3 y la parte backend de F4 escritas** (29-11-2026, sin probar; manual técnico en `docs/MOTOR_ANALITICO.md`, F2 en su §11, las pantallas de F3 en su §12 y F4 en su §13: Nexus y MCP sobre el motor, las 4 herramientas agregadas al catálogo, Ask-the-Data, OLAP compartido y constructores visuales retirados, alias de una versión, previsión y anomalías unificadas y migración 218; la narrativa fusionada pasa a F5 con informes y paneles, y la retirada de pantallas de F4 la cierra el frontend). Diferencias de F2 frente al diseño de §5: sin paquete `salida/exportar.py` ni `explicar/` de proyección, anomalías y repetición (fase 2); `mejora/` solo con ejemplos y valoraciones (deriva y banco de pruebas, fase 2); rutas `/preguntar` y `/preguntar/stream`, `/conversaciones` (sin `/corregir` ni `/certificar` de pregunta: un único `POST /preguntas/{id}/ejemplo` con `tipo`); la columna `respuesta` se añadió a `analitica_preguntas` en la migración 215 (aún sin aplicar en ningún sitio).
-Diferencias de F1 frente al diseño de §5, decididas al construir:
-
-- Las vistas en PostgreSQL son `security_barrier` y filtran por `app.tenant` (fallo en cerrado) en vez de
-  `security_invoker`: con `security_invoker` el rol de solo lectura necesitaría SELECT sobre las tablas base,
-  y así el aislamiento actúa aunque la aplicación conecte con un rol que se salte la RLS.
-- El estado de la carga del almacén vive en `analitica_entidades` (`almacen_*`), para enrutar y pintar el
-  panel de frescura sin abrir el fichero. `analitica_preagregados` sigue en fase 2: el almacén por empresa
-  cubre de momento el rendimiento.
-- Los ids de persona de las vistas son `interna` (seudónimos: dejan unir y agrupar); lo que identifica
-  (nombre, fecha de alta) es `personal` y los costes `salarial` (con `costes.ver`).
-
-Diferencias de F3 frente al diseño de §5.8, decididas al construir: la auditoría de preguntas es una pestaña de
-`/metricas` (con `analitica.auditar`); la tesela de métrica en `DashKit`, el panel de Nexus con la respuesta
-compacta, «¿por qué ha cambiado?» y «guardar como ejemplo» pasan a F4; `/data-explorer` queda con la
-redirección preparada (`DATA_EXPLORER_RETIRADO`) hasta que F4 retire el explorador.
-
----
-
-## 8. F5: piezas antes → después (29-11-2026, sin probar)
-
-Manual técnico: `docs/MOTOR_ANALITICO.md` §14. Migración `219_catalogo_unico_bi`.
-
-| Función | Antes | Después | Estado |
-|---|---|---|---|
-| Catálogo de métricas | 4: 14 del motor, 110 del registro Python (ficha `CATALOGUE` en `analytics.py`), 133 de alertas (`SUPPORTED_METRICS`), textos en/zh solo en el frontend | 1 por empresa (`analitica_metricas`), semilla en 3 YAML (14 + 108 + 133 = 255) con es/en/zh; `CATALOGUE` y `SUPPORTED_METRICS` se leen de ahí | Hecho |
-| Ids de métrica duplicados | 4 (114 decoradores) | 0 (110) | Hecho |
-| Alertas | Catálogo propio, sin gobierno | Métricas de serie del catálogo (`serie_<clave>`, mismo resolutor) y, desde el cierre, declarativas certificadas por el motor con la identidad de sistema; respetan retiradas y capacidad | Hecho |
-| Capacidad por métrica | Ninguna (cualquiera veía coste por persona en Informes) | `capacidad_requerida` (salarial / personal) en motor, Informes, `/analytics/query` y alertas | Hecho |
-| Exportadores | 6 (tabular, CSV del constructor, CSV de recursos, Excel y PDF de entregas, exportador de BI) | 1 (`salida/exportar.py`, CSV/XLSX/PDF y paneles XLSX/PPTX con gráficos, auditoría) + `POST /analitica/metricas/{clave}/exportar` e `/informes/{clave}/exportar` | Hecho |
-| Motores de envíos programados | 3 motores (informes :00, entregas BI :45, entrega condicional sin ejecutor) y 2 almacenamientos (tabla y JSON en `app_settings`) | 1 beat (`run-scheduled-reports`) y 1 tabla (`scheduled_reports`, migración 221); entrega condicional y sus reglas borradas | Hecho |
-| Previsión y anomalías | 6 y 2 | 1 y 1 (F4, `explicar/`) | Hecho en F4 |
-| Gobierno (sensibilidad de campo) | 2 claves (`bi.governance.*` y capa semántica) | Capa semántica (`analitica_columnas.sensibilidad`), datos migrados | Hecho |
-| Versionado | 2 versionados de datasets (`/bi/platform/versioning`, `/bi/versioning`) + huella del motor | Métricas: huella e historial del catálogo; datos: `/bi/versioning` (copias de lo traído por ETL; no es una definición, justificado en el manual §15.5) | Hecho |
-| Narrativa | `bi_storytelling` (KPI propios) + narrativa del motor | KPI del catálogo (informe `exec_kpi_summary`, identidad de sistema, con recibo por KPI) | Hecho |
-| Constructores de informes | 4 (entidades, presets v2, presets avanzados, catálogo de facturación) | 1 generador sobre métricas del catálogo (`/informes`, 24 informes de sistema con los ids y alias de siempre); plantillas y presets migrados en la 221 | Hecho |
-| Colaboración de paneles | 2 | 1 (`bi_collaboration_service`, con las reacciones de la otra) | Hecho |
-| Data Explorer y sus widgets | Pantalla + 5 widgets | Retirados; `/data-explorer`, `/bi/explore` y `/bi/analytics` → `/preguntar` (una versión) | Hecho |
-| Identidad de los procesos sin persona | Ninguna (alertas y envíos no podían usar el motor) | `identidad_de_sistema` (alertas, informes, narrativa): sin persona, alcance de empresa, 2 capacidades fijas, auditada | Hecho (cierre) |
-| Teselas de los paneles | Endpoints de cada panel | `useCifraDelCatalogo` en 6 teselas con métrica equivalente; el resto, dato del panel (falta métrica) | Parcial (cierre) |
-| Nexus «Preguntar a los datos» | Solo por API (`context_type: "analitica"`) | Conmutador en NexusAssist con las piezas del chat | Hecho (cierre) |
-
-Rutas (medido con `@router.<método>(`): −5 (`/bi/delivery/rules*`) y +1 (`/analitica/metricas/{clave}/exportar`);
-total en `app/api/v1/endpoints`: 2.960 al cerrar F5. Tareas del beat: −1 (`bi-scheduled-delivery`).
-
-**Cierre de F5 (30-11-2026, versión 24-11-2026, sin probar).** Manual: `docs/MOTOR_ANALITICO.md` §15. Migración
-`221_informes_y_programas_unicos` (tras `220_acceso_de_superadmin`). Rutas: −42 retiradas (6 `/reports/*`, 18
-`/bi/reports/v2/*`, 2 `/bi/intelligence/reports/*`, 5 `/billing-reports/report-catalog/*`, 8 `/bi/collab/*`, 3
-`/bi/platform/versioning/*`) y +9 (7 `/analitica/informes*`, 2 `/bi/collaboration/reactions`) = −33; total medido
-2.931. Tareas del beat: sin cambios (62 entradas; 8 de BI).
-
-**F6, cierre (30-11-2026, sin probar).** Manual: `docs/MOTOR_ANALITICO.md` §16.
-
-| Función | Antes | Después | Estado |
-|---|---|---|---|
-| Certificar una métrica | Sin proceso (solo la acción de la pantalla) | BPM `metric_certification` (administrador distinto del autor) | Hecho |
-| Mejora a partir de valoraciones | Sin proceso | BPM `analytics_question_review` | Hecho |
-| GRC | Informe de cumplimiento sin analítica | 3 controles `analytics_*` y medida `analitica_gobernada` en Certificaciones | Hecho |
-| Despliegue | Rol, clave y almacén sin documentar; almacén en carpeta temporal en Docker | `docs/DESPLIEGUE.md` §E, clave generada por `setup.*`, volumen `contecflow_analitica_data` | Hecho |
-| Vigilantes | Por fase | `test_motor_analitico_f6.py` y `comprobarChatUnico` ampliado | Hecho |
-| Prueba general | — | Obligatoria, pendiente | Pendiente |

@@ -1,6 +1,6 @@
 """Catálogo único de métricas y gobierno del BI en el catálogo (F5 del motor analítico, 29-11-2026).
 
-Docs: docs/MOTOR_ANALITICO.md §14 y docs/propuestas/MOTOR_ANALITICO.md §6 (F5, decisión D4).
+Docs: docs/MOTOR_ANALITICO.md §14 y docs/propuestas/MOTOR_ANALITICO.md §7 (F5, decisión D4).
 
 1. `analitica_metricas.capacidad_requerida` (String 80, NULL): capacidad extra para listar y
    consultar una métrica con datos salariales o personales (p. ej. `costes.ver`), además de

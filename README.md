@@ -2153,7 +2153,7 @@ que copian los datos con los mismos ids, los comprueban fila a fila y solo enton
 ### 15.11 Todo módulo con su proceso BPM y su GRC (vigilantes)
 
 Regla del producto (30-11-2026): ningún módulo o flujo, nuevo o antiguo, sin su proceso en el BPM, su GRC y su
-documentación. Inventario medido y arreglos: [docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md](docs/auditoria/2026-11-22/INVENTARIO_GRC_BPM.md);
+documentación. Inventario medido y arreglos: [docs/INVENTARIO_GRC_BPM.md](docs/INVENTARIO_GRC_BPM.md);
 regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 
 - **Módulo → proceso**: `app/core/procesos_de_modulo.py` enlaza cada módulo de la API (primer segmento bajo
@@ -5127,6 +5127,15 @@ Las secciones de Configuración y su capacidad están en [§41](#41-configuraci�
 
 Este README es la guía principal. Los documentos siguientes amplían una parte concreta; cada uno se enlaza desde su sección.
 
+**Estado, decisiones y auditoría**
+
+| Documento | Para qué sirve |
+|---|---|
+| [docs/auditoria/PENDIENTE.md](docs/auditoria/PENDIENTE.md) | Lista única y priorizada de todo lo que queda por hacer. |
+| [docs/DECISIONES.md](docs/DECISIONES.md) | Decisiones del usuario y especificaciones aprobadas (reglas de trabajo, producto, Certificaciones, actualizaciones, gestor documental). |
+| [docs/auditoria/LINEA_BASE_AUDITORIA.md](docs/auditoria/LINEA_BASE_AUDITORIA.md) | Línea base medida para la auditoría final: mapa de páginas y rutas, código muerto, valores fijos y GRC frente al código. |
+| [docs/INVENTARIO_GRC_BPM.md](docs/INVENTARIO_GRC_BPM.md) | Inventario de módulos frente a su GRC y su BPM (30-11-2026). |
+
 **Implantación y operación**
 
 | Documento | Para qué sirve |
@@ -5150,6 +5159,7 @@ Este README es la guía principal. Los documentos siguientes amplían una parte 
 | [docs/seguridad/guardas_por_capacidad.md](docs/seguridad/guardas_por_capacidad.md) | Qué capacidad exige cada ruta de la API. |
 | [docs/seguridad/ip_de_accesos_externos.md](docs/seguridad/ip_de_accesos_externos.md) | IP de las consultas de los auditores externos por enlace: fuera de la cadena de auditoría, base legal, plazo, supresión y ficha para el registro de tratamientos (migración 260). |
 | [docs/seguridad/avisos_de_seguridad.md](docs/seguridad/avisos_de_seguridad.md) | Registro público de los avisos de seguridad del producto (ver SECURITY.md). |
+| [docs/seguridad/mapa_de_acceso.md](docs/seguridad/mapa_de_acceso.md) | Mapa de autenticación, empresa activa y autorización: de la petición a los datos. |
 | [docs/integraciones/pruebas_de_conexion.md](docs/integraciones/pruebas_de_conexion.md) | Qué comprueba cada botón de prueba de conexión. |
 | [docs/integraciones/MCP.md](docs/integraciones/MCP.md) | Servidor MCP para agentes de código. |
 | [docs/integraciones/TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) | «Del ticket al PR»: diseño, seguridad y límites. |
@@ -5171,11 +5181,10 @@ Este README es la guía principal. Los documentos siguientes amplían una parte 
 | [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md) | Chats del portal (formal, «Chat» y chat en vivo): funciones, llamadas solo desde el operador y GRC. |
 | [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md) | Certificaciones y cumplimiento continuo: manual técnico (modelo, API, capacidades, SoD, GRC, migraciones 212 y 213). |
 | [docs/CERTIFICACIONES_CONTENIDO.md](docs/CERTIFICACIONES_CONTENIDO.md) | Contenido de Certificaciones: controles, correspondencias entre normas y plantillas. |
-| [docs/propuestas/CERTIFICACIONES.md](docs/propuestas/CERTIFICACIONES.md) | Diseño y decisiones del módulo de Certificaciones. |
 | [docs/AUDITORIAS.md](docs/AUDITORIAS.md) | Auditorías de todo tipo y motor de formularios común: manual técnico (modelo de datos, migración 225 desde Certificaciones, semillas, capacidades, GRC, BPM, F1: constructor de formularios, versiones, paridad Python/TS, biblioteca, bancos, norma y traducción; fases pendientes). |
-| [docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md) | Diseño, inventario medido, decisiones D1–D14 y plan por fases del módulo de Auditorías. |
+| [docs/propuestas/AUDITORIAS.md](docs/propuestas/AUDITORIAS.md) | Inventario medido, decisiones D1–D14 y diseño del módulo de Auditorías. |
 | [docs/MOTOR_ANALITICO.md](docs/MOTOR_ANALITICO.md) | Motor analítico: manual técnico (capa semántica, métricas certificadas, política del SQL, enrutado PostgreSQL y almacén DuckDB, recibos firmados, pregunta en lenguaje natural, pantallas, Nexus y MCP, BI consolidado, GRC y cierre F6). |
-| [docs/propuestas/MOTOR_ANALITICO.md](docs/propuestas/MOTOR_ANALITICO.md) | Diseño, inventario medido, decisiones D1–D9 y estado final del motor analítico. |
+| [docs/propuestas/MOTOR_ANALITICO.md](docs/propuestas/MOTOR_ANALITICO.md) | Inventario medido, decisiones D1–D9 y diseño del motor analítico. |
 
 **Desarrollo**
 

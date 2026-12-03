@@ -1,74 +1,12 @@
 # Duplicados en toda la herramienta: inventario medido
 
-**Fecha:** 30-11-2026. **D-01 y D-18 hechos el 30-11-2026** (paso 2 de FLUJOS_EN_BPM.md; migración `238_flujos_motor_comun`).
-
-**Estado de las pruebas (01-12-2026):** las fichas de abajo dicen «sin probar» con la fecha en que se escribieron. Todo lo hecho hasta el 01-12-2026 entró en la prueba general de ese día (commit `c2eebd3f`, tests de lo tocado en verde; ver `docs/auditoria/2026-11-22/ESTADO_Y_COLA.md` §8, 3s). Lo pendiente de cada ficha sigue siendo pendiente.
+**Fecha:** 30-11-2026. El estado de cada caso está en su ficha (§1 y §2); lo pendiente de todo el proyecto, en [`PENDIENTE.md`](../auditoria/PENDIENTE.md).
 
 **Encargo del usuario:** «mira por toda absolutamente toda la herramienta sin adivinar, midiendo, y encuentra todo lo
 que esté duplicado … primero dame el listado de cosas y luego vemos si hay que hacerlo o no uno a uno».
 
-**Qué es este documento:** el inventario medido. **30-11-2026:** los bloques 1 y 2 aprobados por el usuario están
-hechos (sin probar todavía): cada ficha lleva su «✅ hecho» con lo que se hizo, o el motivo si al medirla no era un
-duplicado. El bloque 3 (los que necesitan migración: D-02, D-03, D-04, D-16, D-17, D-20) también: D-02, D-03, D-04 y
-D-20 hechos con la migración `229_duplicados_con_migracion`; D-16 y D-17 medidos de nuevo y no forzados (⏸, con el
-motivo en su ficha). El bloque 4 (D-14, D-15, D-36, D-37) también, con la migración
-`230_bitacoras_en_auditoria_comun` para D-15. **Dudosos (30-11-2026, misma ronda):** D-19, D-26 a D-32, D-40 y D-41 medidos de nuevo con el
-estado actual (bloques 1-3, gestor documental F0-F5 y Auditorías F0-F2 hechos). Hechos: D-28 (en parte), D-30, D-31 y
-D-41, más los restos D-04 (festivos de la empresa en el SLA, decidido) y D-16 (secretos de Slack), con la migración
-`232_duplicados_dudosos`. No se fuerzan, con el motivo medido en su ficha: D-19, D-26, D-27, D-29, D-32 y D-40.
-El resto sigue como propuesta.
-
-**Ronda del 01-12-2026 (punto 8b de ESTADO_Y_COLA §8; orden del usuario: «nada nunca ha de ser parcial»).**
-- **D-26 ✅ hecho completo** (sin probar): etiquetas en un solo modelo (`etiquetas` + `etiquetas_enlaces`), un solo
-  servicio (`app/services/etiquetas.py`) y una sola pieza del kit (`Etiqueta`); migración `244_etiquetas_comunes`.
-- **D-28 resto ✅ hecho completo** (sin probar): `notifications` es la bandeja común de avisos y alertas (chat,
-  portal y las seis tablas de alertas); migración `252_bandeja_comun_de_avisos`.
-- ~~**D-27 ⏸ NO hecho** en esta ronda~~: **✅ hecho completo el 01-12-2026** (sin probar), migración
-  `257_adjuntos_en_el_gestor`: los adjuntos de los módulos son documentos del gestor propiedad de su módulo
-  (`documents.modulo`), con su almacén (`document_versions.almacen`, sin copiar bytes); ver su ficha.
-
-**Ronda «nada parcial» (30-11-2026, por la noche; orden del usuario: «esto a medias se ha de hacer completo»).** Hechos
-completos, sin probar: D-15 resto (las seis bitácoras que quedaban, más lo auditable de la bandeja de eventos del
-ticket, a la cadena común; migración `243_bitacoras_restantes_en_cadena`), D-30 (fachadas retiradas) y D-40 (tabla
-única de redirecciones). D-29: hecha la parte duplicada (el flujo nuevo parte del catálogo de la empresa); la fusión
-de tablas, no. **NO hechos en esta ronda (siguen ⏸, con lo que hay que hacer):**
-- ~~**D-26 etiquetas**~~: ✅ hecho el 01-12-2026 (ver arriba y su ficha).
-- ~~**D-27 adjuntos**~~: ✅ hecho completo el 01-12-2026 (ver su ficha; migración `257_adjuntos_en_el_gestor`).
-- ~~**D-28 resto**~~: ✅ hecho el 01-12-2026 (ver arriba y su ficha).
-- **D-19 maestros**: `alm_vendors` y `subcontractors` sobre un maestro de terceros único con tipo; `vendor_scores` y
-  `cert_proveedores` sobre la evaluación de terceros común.
-- ~~**D-16 resto**~~: ✅ hecho completo el 01-12-2026 (migraciones 253 y 258; ver su ficha).
-- **D-17**: webhooks entrantes del chat (`collaboration_webhooks`) y `webhook_triggers` en un solo almacén de
-  entrantes con destino (canal del chat o flujo).
-- **D-32**: una sola puntuación de riesgo de proyecto con dos componentes (reglas y previsión) y un solo semáforo.
-- **D-11**: retirar la ruta obsoleta `/bookings/gantt-leveling` y su cálculo (hoy alias fuera de OpenAPI).
-- **D-29 resto**: `workflow_states` con `project_id` opcional como catálogo de la empresa y retirar
-  `custom_task_statuses`.
-- **Historiales de producto** (`sd_ticket_history`, CMDB, ALM) a la cadena común, medido en D-15.
-Motivo: el tamaño (cada uno es una migración con datos, varios servicios y pantallas) no cabía con garantías en la
-misma ronda que D-15; se dejan escritos aquí en vez de darlos por hechos.
-
-**Lote B (01-12-2026, orden «nada parcial»; sin probar todavía: va en la prueba general).** Migraciones
-`250_estados_de_tarea_un_modelo`, `251_webhooks_entrantes_comunes`, `253_secretos_de_conexiones_en_almacen_comun`
-y `254_riesgo_de_proyecto_unico` (la 252 es del lote A). Tests: `tests/test_duplicados_lote_b.py` y adaptados.
-- **D-11 ✅ hecho completo**: ruta `/bookings/gantt-leveling` y su cálculo retirados (medido: 0 llamantes).
-- **D-29 ✅ hecho completo**: un solo modelo de estados (`workflow_states`: catálogo sin proyecto + flujo por
-  proyecto enlazado al catálogo); `custom_task_statuses` retirada.
-- **D-17 ✅ hecho completo**: webhooks entrantes en un solo sitio (registro, firma, recepción, reintentos y
-  auditoría), con los del chat y los de los 17 proveedores ([WEBHOOKS_ENTRANTES.md](../integraciones/WEBHOOKS_ENTRANTES.md)).
-- **D-16 ✅ hecho completo** (01-12-2026): las integraciones con varias conexiones por empresa (253) y, con la
-  migración `258_secretos_restantes_en_almacen_comun`, todo lo demás que quedaba fuera: blobs de `AppSetting` (BI ETL,
-  BI O365, asistente de reuniones), `ai_providers.api_key`, `cmdb_discovery_providers.config_json`,
-  `sso_configs.oidc_client_secret`, `webhooks.secret`, e-firma, el webhook de Jira y los ajustes de respaldo con
-  secretos. Ningún secreto de integración vive ya fuera de `integration_credentials` (ver ficha).
-- **D-32 ✅ hecho completo**: pantallas, BI y Nexus (254) y, desde el 01-12-2026, la alerta de riesgo de proyecto
-  sobre la fuente única (umbral por empresa, una alerta abierta por proyecto en la bandeja común; ver ficha).
-- **D-19 ✅ hecho completo (01-12-2026, migración `255_terceros_maestro_unico`)**: maestro único de terceros con
-  roles; `alm_vendors` retirada y fusionada; evaluaciones sobre el tercero único (ver ficha).
-- **Historiales de producto ✅ hecho completo (01-12-2026, migración `256_historiales_de_producto_en_cadena`)**: ver
-  D-15.
-- **Barrido de «salidas con cabeceras técnicas o enumeraciones en crudo» ✅ hecho (01-12-2026)** con el cierre del
-  punto 12d (textos del servidor): ver docs/GUIA_DE_DISENO.md §10.2 y `tests/test_salidas_legibles_2026_12_01.py`.
+**Qué es este documento:** el inventario medido de lo duplicado (44 casos), con el motivo de cada decisión: cada ficha
+lleva su «✅ hecho» con lo que se hizo, o el motivo medido si al revisarla no era un duplicado o no se fuerza.
 
 **Método:**
 - `git grep` y `rg` sobre `app/`, `frontend/src`, `docs/` y `tests/`.
@@ -78,7 +16,7 @@ y `254_riesgo_de_proyecto_unico` (la 252 es del lote A). Tests: `tests/test_dupl
   `app/models`) que nombran la clase como palabra completa.
 - Se ha leído el código en los puntos dudosos.
 - Se han comprobado contra el código los hallazgos de duplicación de la auditoría del 22-11-2026
-  (`docs/auditoria/2026-11-22/02 §7` y `03 §7`). Lo que ya está arreglado aparece en §3 como descartado.
+  (informes 02 §7 y 03 §7, ya retirados). Lo que ya está arreglado aparece en §3 como descartado.
 
 **Convenciones:**
 - «N ficheros» quiere decir N ficheros que lo importan o lo nombran. Los nombres genéricos (`Webhook`, `AuditLog`)

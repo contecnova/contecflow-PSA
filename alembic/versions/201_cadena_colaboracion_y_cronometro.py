@@ -1,6 +1,6 @@
 """Cadena de colaboración con HMAC del llavero y un solo cronómetro activo (23-11-2026).
 
-1. C5 (informe `docs/auditoria/2026-11-22/02_servicios_a_l.md`):
+1. C5 (informe `docs/auditoria/PENDIENTE.md`):
    `collaboration_audit_events.hmac` y `key_id` (VARCHAR(64), NULL). Las filas
    nuevas guardan el HMAC de la fila con la clave ACTIVA del llavero
    (`app/services/key_management.py`) y el `kid` de esa clave; la verificación
