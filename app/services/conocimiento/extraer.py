@@ -95,13 +95,35 @@ def es_medio(nombre: str, mime: Optional[str] = None) -> bool:
 
 # ── Formatos ─────────────────────────────────────────────────────────────────
 
+_IDIOMAS_OCR: Optional[str] = None
+
+
+def _idiomas_ocr() -> str:
+    """Los de `CONOCIMIENTO_OCR_IDIOMAS` que tiene instalados tesseract (03-12-2026).
+
+    Antes era «spa+eng» fijo: sin chino, que es idioma obligatorio. Se queda con los instalados para no fallar en un
+    equipo al que le falte alguno (pide uno que no está y tesseract no lee nada).
+    """
+    global _IDIOMAS_OCR
+    if _IDIOMAS_OCR is None:
+        import pytesseract
+        from app.core.config import settings
+        pedidos = [i for i in str(getattr(settings, "CONOCIMIENTO_OCR_IDIOMAS", "spa+eng") or "spa+eng").split("+") if i]
+        try:
+            instalados = set(pytesseract.get_languages(config=""))
+        except Exception:  # noqa: BLE001 — sin la lista, lo pedido
+            instalados = set(pedidos)
+        _IDIOMAS_OCR = "+".join([i for i in pedidos if i in instalados] or ["eng"])
+    return _IDIOMAS_OCR
+
+
 def _ocr_pagina(pdf, indice: int) -> str:
     import pytesseract
     pagina = pdf[indice]
     mapa = pagina.render(scale=2.0)
     imagen = mapa.to_pil()
     try:
-        return (pytesseract.image_to_string(imagen, lang="spa+eng") or "").strip()
+        return (pytesseract.image_to_string(imagen, lang=_idiomas_ocr()) or "").strip()
     finally:
         imagen.close()
         mapa.close()

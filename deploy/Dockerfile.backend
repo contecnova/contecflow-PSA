@@ -33,13 +33,14 @@ WORKDIR /app
 ARG CON_MEDIOS=1
 # 30-11-2026: el usuario decide incluir de serie ofimática y transcripción local (DESPLIEGUE §F.7).
 ARG CON_OFIMATICA=1
-ARG CON_OCR=0
+# 03-12-2026: también de serie: sin él, los PDF escaneados y las imágenes no se pueden buscar ni preguntar.
+ARG CON_OCR=1
 RUN set -e; paquetes=""; \
     if [ "$CON_MEDIOS" = "1" ]; then paquetes="$paquetes ffmpeg"; fi; \
     if [ "$CON_OFIMATICA" = "1" ]; then \
       paquetes="$paquetes libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui"; \
     fi; \
-    if [ "$CON_OCR" = "1" ]; then paquetes="$paquetes tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng"; fi; \
+    if [ "$CON_OCR" = "1" ]; then paquetes="$paquetes tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng tesseract-ocr-chi-sim"; fi; \
     if [ -n "$paquetes" ]; then \
       apt-get update; \
       apt-get install -y --no-install-recommends $paquetes; \

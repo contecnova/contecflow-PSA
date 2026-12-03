@@ -362,6 +362,8 @@ class Settings(
     CONOCIMIENTO_FRAGMENTOS_MAX: int = Field(default=3000, env="CONOCIMIENTO_FRAGMENTOS_MAX")
     CONOCIMIENTO_PAGINAS_MAX: int = Field(default=500, env="CONOCIMIENTO_PAGINAS_MAX")
     CONOCIMIENTO_OCR_PAGINAS_MAX: int = Field(default=50, env="CONOCIMIENTO_OCR_PAGINAS_MAX")
+    # Idiomas del OCR (tesseract, separados por «+»); se usan los que estén instalados (03-12-2026).
+    CONOCIMIENTO_OCR_IDIOMAS: str = Field(default="spa+eng+chi_sim", env="CONOCIMIENTO_OCR_IDIOMAS")
     CONOCIMIENTO_FICHERO_MB_MAX: int = Field(default=50, env="CONOCIMIENTO_FICHERO_MB_MAX")
     CONOCIMIENTO_REINTENTOS_MAX: int = Field(default=5, env="CONOCIMIENTO_REINTENTOS_MAX")
     CONOCIMIENTO_LOTE_REINDEXADO: int = Field(default=200, env="CONOCIMIENTO_LOTE_REINDEXADO")

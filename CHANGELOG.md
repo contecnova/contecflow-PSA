@@ -4,6 +4,13 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## OCR de documentos de serie, también en chino (03-12-2026; sin migración)
+
+- La imagen Docker no traía `tesseract` (`CON_OCR=0` por defecto): un PDF escaneado o una imagen daba «No se pudo
+  extraer texto del documento» y no se podía buscar ni preguntar sobre él. Ahora `CON_OCR=1` de serie, con español,
+  inglés y **chino simplificado** (antes el idioma del OCR era «spa+eng» fijo en el código).
+- Ajuste nuevo `CONOCIMIENTO_OCR_IDIOMAS` (`spa+eng+chi_sim`): se usan solo los idiomas que tenga instalados tesseract.
+
 ## Traducciones revisadas al completo y vigilante en la suite (02-12-2026; sin migración)
 
 - **Revisión de calidad de ~72 000 traducciones** (aplicación en/zh, portal en 7 idiomas, servidor) con Gemini Flash,

@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **794 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **795 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -593,6 +593,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `CONOCIMIENTO_FRAGMENTOS_MAX` | `3000` | Índice de documentos — fragmentos máximos por documento (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_PAGINAS_MAX` | `500` | Índice de documentos — páginas de PDF leídas como máximo (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_OCR_PAGINAS_MAX` | `50` | Índice de documentos — páginas escaneadas por OCR como máximo (0: sin OCR) (docs/DOCUMENTOS.md §23) |
+| `CONOCIMIENTO_OCR_IDIOMAS` | `'spa+eng+chi_sim'` | Idiomas del OCR (tesseract, separados por «+») para PDF escaneados e imágenes del índice; se usan solo los instalados. |
 | `CONOCIMIENTO_FICHERO_MB_MAX` | `50` | Índice de documentos — no se indexan ficheros más grandes (MB) (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_REINTENTOS_MAX` | `5` | Índice de documentos — intentos antes de «fallido» (docs/DOCUMENTOS.md §23) |
 | `CONOCIMIENTO_LOTE_REINDEXADO` | `200` | Índice de documentos — documentos por pasada de `conocimiento-reintentar` (docs/DOCUMENTOS.md §23) |
