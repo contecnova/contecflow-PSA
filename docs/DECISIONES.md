@@ -80,12 +80,18 @@ Apartado «Actualizaciones» en Configuración. Va antes de la auditoría final.
 ## 5. Igualar el gestor documental con el producto de referencia (03-12-2026, pendiente, ~3-4 jornadas)
 
 Medido el 03-12: el índice usa TF-IDF (no hay vectores; búsqueda solo por texto), sin visión (imágenes solo con OCR) y
-el vídeo solo con audio. Orden aprobado:
+el vídeo solo con audio. **Regla (usuario, 03-12-2026): contecflow es agnóstico de IA**, como contecmind: cada empresa
+elige entre todos los proveedores que existan (nube o local) para chat, agentes (también del ticket al PR), vectores,
+visión, voz a texto y cualquier uso futuro de IA en toda la plataforma, con la lista de
+modelos pedida al proveedor; ningún paso de abajo impone un proveedor, los locales son una opción más y el camino para lo
+confidencial. Orden aprobado:
 
+0. Catálogo único de proveedores igual al de contecmind (~20 + cualquier compatible con OpenAI + locales) con
+   descubrimiento de modelos, y vectores con todos los que los ofrecen (hoy solo openai/azure/mistral/ollama; Gemini no).
 1. Servicio de IA local Ollama en el stack (contenedor, volumen persistente de modelos, descarga una vez, controles de
    memoria y disco, sin internet). Medido: con 4 procesos de API y 4 de worker, cargar el modelo en cada uno serían
    ~18 GB con bge-m3; Ollama lo carga una vez y cuenta como IA local para lo confidencial (`proveedores.es_local`).
-2. Vectores multilingües bge-m3 vía Ollama como proveedor por defecto (`CONOCIMIENTO_VECTORES_PROVEEDOR`), reindexar,
+2. Vectores multilingües bge-m3 vía Ollama como valor por defecto local (cambiable por cualquier otro proveedor), reindexar,
    medir memoria y tiempo, prueba real; decidir si `sentence-transformers`/`torch` salen de la imagen.
 3. IA local Qwen2.5 (7B/3B) para responder sobre lo confidencial sin salir de la empresa.
 4. Visión Qwen2.5-VL: describir imágenes y fotogramas e indexar la descripción.
