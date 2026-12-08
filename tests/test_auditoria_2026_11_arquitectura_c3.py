@@ -237,12 +237,12 @@ def test_35_el_emisor_comun_no_sale_a_redes_internas(url, monkeypatch):
 
 
 def test_35_slack_y_teams_de_informes_y_de_integraciones_validan_la_url():
-    from app.services import bi_report_delivery_service as bi
+    from app.services import envios_programados as envios
     from app.services import integrations
 
     interna = "http://10.0.0.5/hook"
-    assert bi._send_slack(interna, "t", "s") is False
-    assert bi._send_teams(interna, "t", "s") is False
+    assert envios.por_slack(interna, "t", "s") is False
+    assert envios.por_teams(interna, "t", "s") is False
     assert integrations.send_slack_message(interna, "x")["ok"] is False
     assert integrations.send_teams_message(interna, "t", "x")["ok"] is False
 
@@ -272,18 +272,18 @@ def test_35_nadie_llama_a_httpx_o_urllib_directamente_para_avisar():
 
 def test_35_el_informe_programado_va_un_mensaje_por_destinatario(monkeypatch):
     from app.services import notification_service as ns
-    from app.services import scheduled_reports as sr
+    from app.services import envios_programados as envios
 
     vistos = []
     monkeypatch.setattr(ns.settings, "SMTP_HOST", "smtp.env")
     monkeypatch.setattr(ns, "enviar_correo", lambda para, asunto, html, **k: (
         vistos.append((para, k["adjuntos"][0][0])), ns.ResultadoEnvio(True))[1])
-    sr._send_email(["a@x.com", "b@x.com", "a@x.com"], "s", "<p>x</p>", b"%PDF", "i.pdf")
+    envios.por_correo(["a@x.com", "b@x.com", "a@x.com"], "s", "<p>x</p>", ("i.pdf", b"%PDF", "application/pdf"))
     assert vistos == [("a@x.com", "i.pdf"), ("b@x.com", "i.pdf")]
 
     monkeypatch.setattr(ns, "enviar_correo", lambda *a, **k: ns.ResultadoEnvio(False, error="x"))
     with pytest.raises(RuntimeError):
-        sr._send_email(["a@x.com"], "s", "<p>x</p>", b"", "i.pdf")
+        envios.por_correo(["a@x.com"], "s", "<p>x</p>")
 
 
 def test_35_el_pdf_bi_es_el_generador_tabular_comun(monkeypatch):

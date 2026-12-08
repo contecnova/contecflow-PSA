@@ -35,7 +35,9 @@ from app.services.ticket_a_pr.motor import Contexto, Modelo, MotorDeAgente, Resu
 
 logger = logging.getLogger(__name__)
 
-#: Proveedor de IA de contecflow → (proveedor de OpenCode, variable de la clave).
+#: Proveedor de IA de contecflow con proveedor PROPIO en OpenCode → (proveedor de OpenCode, variable de la clave).
+#: PENDIENTE 8 (04-12-2026): cualquier otro tipo del catálogo (Together, Fireworks, OpenRouter, Qwen, LM Studio,
+#: vLLM, cualquier compatible…) va como `contecflow` (compatible con OpenAI) con su dirección del catálogo o la propia.
 PROVEEDORES: dict[str, tuple[str, str]] = {
     "anthropic": ("anthropic", "ANTHROPIC_API_KEY"),
     "openai": ("openai", "OPENAI_API_KEY"),
@@ -84,8 +86,9 @@ def configuracion(modelo: Modelo, fase: str, bash_permitido: list[str]) -> dict:
         "permission": permisos,
     }
     if proveedor == "contecflow":
-        base = (modelo.base_url or "").rstrip("/")
-        if modelo.proveedor == "ollama" and not base.endswith("/v1"):
+        from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG, familia_de
+        base = (modelo.base_url or str((PROVIDER_CATALOG.get(modelo.proveedor) or {}).get("base_url") or "")).rstrip("/")
+        if familia_de(modelo.proveedor) == "ollama" and not base.endswith("/v1"):
             base = base.removesuffix("/api/chat").rstrip("/") + "/v1"
         cfg["provider"] = {"contecflow": {
             "npm": "@ai-sdk/openai-compatible", "name": "contecflow",

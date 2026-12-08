@@ -10,6 +10,12 @@ Pulls O365 usage reports from Microsoft Graph and stores them as BI datasets:
 
 All data stored as AppSetting JSON blobs (no new DB tables).
 
+PENDIENTE 25 (06-12-2026, RGPD): el uso por persona (`bi.o365.data.*`: nombre, correo, actividad) entra en la copia
+del art. 15 y en la supresión del art. 17 (`app/services/bi_datos_personales.py`), tiene retención por antigüedad
+(tipo `bi_instantaneas_de_datos`) y se borra al desactivar el conector. Cada sincronización sustituye la anterior (solo
+se guarda la última foto). Para no traer nombres, Microsoft 365 permite ocultarlos en el propio informe (centro de
+administración › Configuración › Informes: «mostrar nombres ocultos»).
+
 Revisión 2026-11. Medido antes: un informe que Graph rechazaba devolvía `[]` y
 la sincronización quedaba como correcta con 0 filas; `enabled` y el secreto no
 se guardaban (había que teclear el secreto en cada sincronización); y la
@@ -187,6 +193,13 @@ def save_config(db: Session, org_id: Optional[str], updates: Dict[str, Any], *,
         guardar_secreto_de_conexion(db, proveedor=AJUSTE_BI_O365, conexion_id=fila.id, clave="client_secret",
                                     valor=secreto, organization_id=org_id, actor_id=actor_id)
     cfg.update(updates)
+    if updates.get("enabled") is False:
+        # PENDIENTE 25 (RGPD, minimización): desactivado, el uso por persona ya no tiene finalidad: fuera sus
+        # copias (respeta el bloqueo legal del tipo `bi_instantaneas_de_datos`).
+        from app.services.bi_datos_personales import borrar_copias
+        borradas = borrar_copias(db, org_id, "bi.o365.data.")
+        if borradas:
+            logger.info("O365 BI desactivado: %s copias de uso por persona borradas (org=%s)", borradas, org_id)
     _set_json(db, _CONFIG_KEY, org_id, cfg, "O365 BI connector configuration")
     return get_config(db, org_id)
 

@@ -33,8 +33,6 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.core.periodo import SIN_HORA, Periodo, periodo
 from app.services.activity_service import (
-    activity_feed_payload,
-    project_activity_payload,
     parse_and_store_mentions,
     my_mentions_payload,
     mark_mention_read_record,
@@ -55,9 +53,7 @@ from app.services.activity_service import (
     vendor_scorecard_ranking_payload,
     simulate_project_payload,
     get_new_notifications,
-    get_new_activity_events,
 )
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
 
 router = APIRouter()
 
@@ -66,37 +62,9 @@ router = APIRouter()
 # 1. ACTIVITY FEED
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# Auditoria 2026-08. Esta ruta estaba DESPUES de
-# `/activity/{entity_type}/{entity_id}`, que la tapaba con
-# `entity_type="project"`. Y los dos manejadores NO son equivalentes: el
-# generico devuelve los eventos de una entidad y este el feed AGREGADO
-# —eventos del proyecto **mas todas sus tareas**, con otro tope de limite—.
-# Asi que el feed del proyecto salia sin las tareas, sin ningun error.
-#
-# Va antes porque en FastAPI gana la primera ruta que encaja: los segmentos
-# literales tienen que declararse antes que los `{parametro}` de la misma
-# posicion.
-@router.get("/activity/project/{project_id}", summary="Feed de actividad completo del proyecto (tareas + tickets)", tags=["Activity Feed"])
-def get_project_activity(
-    project_id: str,
-    limit: int = Query(100, le=500),
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Aggregated feed: project events + all tasks of the project."""
-    return APIListResponse.ok(items=project_activity_payload(db, project_id, limit))
-
-
-@router.get("/activity/{entity_type}/{entity_id}", summary="Feed de actividad de una entidad", tags=["Activity Feed"])
-def get_activity_feed(
-    entity_type: str,
-    entity_id: str,
-    limit: int = Query(50, le=MAX_TAMANO_DE_PAGINA),
-    before: Optional[str] = None,
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    return APIListResponse.ok(items=activity_feed_payload(db, entity_type, entity_id, limit, before))
+# PENDIENTE 30 (07-12-2026, migración 270): las rutas del feed (`/activity/project/{id}` y
+# `/activity/{tipo}/{id}`) se retiraron con `activity_events`: leían una tabla que no escribía nadie y
+# ninguna pantalla las usaba. La actividad de una ficha está en la auditoría común (pantallas de auditoría).
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -318,19 +286,6 @@ async def sse_stream(
                     "action_url": n.action_url,
                 })
                 yield f"event: notification\ndata: {payload}\n\n"
-
-            new_events = await run_db(get_new_activity_events, db, user_id, last_check)
-
-            for ev in new_events:
-                payload = json.dumps({
-                    "entity_type": ev.entity_type,
-                    "entity_id": ev.entity_id,
-                    "entity_code": ev.entity_code,
-                    "actor_name": ev.actor_name,
-                    "verb": ev.verb,
-                    "detail": ev.detail,
-                })
-                yield f"event: activity\ndata: {payload}\n\n"
 
             last_check = datetime.now(timezone.utc)
             yield ": heartbeat\n\n"

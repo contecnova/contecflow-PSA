@@ -305,12 +305,13 @@ def test_activado_no_consulta_ips_privadas(geoip, monkeypatch):
 
 # ── Clave de OpenAI heredada de la base (antes en os.environ) ─────────────────
 
-def test_la_clave_heredada_ya_no_va_al_entorno(monkeypatch):
+def test_la_clave_heredada_ya_no_existe(monkeypatch):
+    """PENDIENTE 8 (04-12-2026): la clave «heredada» se copiaba del primer proveedor OpenAI de cualquier empresa.
+    Ya no existe: sin `OPENAI_API_KEY` el conector propio no está disponible y se usa el STT del centro de IA."""
     import os
     from app.services.stt import openai_stt
     monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
-    monkeypatch.setattr(openai_stt, "_clave_heredada", "")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    openai_stt.publicar_clave_heredada("sk-de-la-base")
-    assert openai_stt.OpenAISTTProvider().is_available()
+    assert not hasattr(openai_stt, "publicar_clave_heredada")
+    assert not openai_stt.OpenAISTTProvider().is_available()
     assert "OPENAI_API_KEY" not in os.environ

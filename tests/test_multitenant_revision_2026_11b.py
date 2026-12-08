@@ -167,12 +167,12 @@ def test_EL_HALLAZGO_la_efirma_lee_las_credenciales_de_la_empresa_de_la_sesion(d
     from app.models.settings import AppSetting
     from app.services.esign_service import _get_db_setting
     _empresa_b(db)
-    clave = "esign.adobe_sign_base_url"  # no secreta: se compara en claro
-    db.add(AppSetting(key=clave, value="https://de-la-1", organization_id="1"))
-    db.add(AppSetting(key=clave, value="https://de-la-b", organization_id="org-b"))
+    clave = "esign.docusign_is_demo"  # el que sigue en `app_settings` (PENDIENTE 29: el resto, del registro)
+    db.add(AppSetting(key=clave, value="true", organization_id="1"))
+    db.add(AppSetting(key=clave, value="false", organization_id="org-b"))
     db.commit()
     db.info["organization_id"] = "org-b"
-    assert _get_db_setting(db, clave) == "https://de-la-b"
+    assert _get_db_setting(db, clave) == "false"
     db.info["organization_id"] = None  # sin empresa: solo el global (no hay), nunca el de otra
     assert _get_db_setting(db, clave) is None
 

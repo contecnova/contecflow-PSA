@@ -13,7 +13,7 @@ import { useAppLang, useAppT } from '../i18n/AppLangContext'
 import { Cpu, X, Search, Plus, Activity, RefreshCw, Shield, Plug, Download, Star, KeyRound, AlertTriangle, ExternalLink, CheckCircle2, HelpCircle, Play, Server, MessageSquare, Coins, Route, BarChart3, BookOpen } from 'lucide-react'
 import './AIHubPage.css'
 import { STALE_REFERENCE_DATA_MS } from '../constants/timings'
-import { PDOCS, PMETA, STATUS_KEYS, colorVar } from './AIHubComun'
+import { STATUS_KEYS, colorVar, descripcionDe } from './AIHubComun'
 import { ProviderModal, TestModal } from './AIHubProveedores'
 import { GastoDeHoy, GovernanceTab, RoutingTab } from './AIHubGobierno'
 
@@ -188,7 +188,7 @@ export default function AIHubPage(): JSX.Element {
                       <span className={`ds-status-dot ds-status-dot--${dotKind}`} aria-hidden="true" />
                       <div className="u-flex1-min0">
                         <span className="u-600">{pr.name}</span>
-                        <span className="aih-diag-meta">{PMETA[pr.provider_type]?.name || pr.provider_type}</span>
+                        <span className="aih-diag-meta">{catalog[pr.provider_type]?.name || pr.provider_type}</span>
                         {pr.latency_ms != null && (
                           <span className="aih-diag-meta">{fmtNumber(pr.latency_ms, 0)} ms</span>
                         )}
@@ -208,7 +208,7 @@ export default function AIHubPage(): JSX.Element {
 
           {/* Proveedor activo */}
           {defaultProvider && (
-            <div className="ds-card aih-card--mb aih-active" style={colorVar(PMETA[defaultProvider.provider]?.color)}>
+            <div className="ds-card aih-card--mb aih-active" style={colorVar(catalog[defaultProvider.provider]?.color)}>
               <div className="u-row-center-12">
                 <span className="aih-active-icon" aria-hidden="true"><Cpu size={20} /></span>
                 <div className="u-min0">
@@ -232,7 +232,8 @@ export default function AIHubPage(): JSX.Element {
           ) : (
             <div data-export-table="ai-providers-list" className="aih-providers">
               {providers.map(p => {
-                const meta: { name?: string; color: string } = PMETA[p.provider] || { color: 'var(--text-2)' }
+                const meta: { name?: string; color?: string; requiere_clave?: boolean } = catalog[p.provider] || { color: 'var(--text-2)' }
+                const sinClave = meta.requiere_clave === false
                 const st = (STATUS_KEYS as readonly string[]).includes(p.status) ? p.status : 'inactive'
                 return (
                   <div key={p.id} className={`ds-card${p.is_default ? ' aih-provider--default' : ''}`} style={colorVar(meta.color)}>
@@ -253,10 +254,10 @@ export default function AIHubPage(): JSX.Element {
                       </div>
                     </div>
 
-                    <div className={`aih-provider-key${!p.has_api_key && p.provider !== 'ollama' ? ' aih-provider-key--warn' : ''}`}>
+                    <div className={`aih-provider-key${!p.has_api_key && !sinClave ? ' aih-provider-key--warn' : ''}`}>
                       {p.has_api_key
                         ? <><KeyRound size={14} aria-hidden="true" /> {t('ai.api_key_configured')}</>
-                        : p.provider === 'ollama'
+                        : sinClave
                           ? <><Server size={14} aria-hidden="true" /> {t('ai.local_no_key')}</>
                           : <><AlertTriangle size={14} aria-hidden="true" /> {t('ai.no_api_key')}</>}
                       {p.last_error && <span className="aih-provider-key-error">· {t('common.error')}: {p.last_error.slice(0, 40)}...</span>}
@@ -439,27 +440,23 @@ export default function AIHubPage(): JSX.Element {
       {/* GUIDE TAB */}
       {tab === 'guide' && (
         <div className="aih-two-cols">
-          {[
-            { key: 'anthropic', title: t('ai.guide_anthropic'), desc: t('ai.guide_anthropic_desc'), link: PDOCS.anthropic, hint: 'sk-ant-...' },
-            { key: 'openai', title: t('ai.guide_openai'), desc: t('ai.guide_openai_desc'), link: PDOCS.openai, hint: 'sk-...' },
-            { key: 'gemini', title: t('ai.guide_gemini'), desc: t('ai.guide_gemini_desc'), link: PDOCS.gemini, hint: 'AIza...' },
-            { key: 'deepseek', title: t('ai.guide_deepseek'), desc: t('ai.guide_deepseek_desc'), link: PDOCS.deepseek, hint: 'sk-...' },
-            { key: 'groq', title: t('ai.guide_groq'), desc: t('ai.guide_groq_desc'), link: PDOCS.groq, hint: 'gsk_...' },
-            { key: 'mistral', title: t('ai.guide_mistral'), desc: t('ai.guide_mistral_desc'), link: PDOCS.mistral, hint: '...' },
-            { key: 'ollama', title: t('ai.guide_ollama'), desc: t('ai.guide_ollama_desc'), link: PDOCS.ollama, hint: t('ai.no_api_key') },
-            { key: 'azure', title: t('ai.guide_azure'), desc: t('ai.guide_azure_desc'), link: PDOCS.azure, hint: `(${t('ai.azure_api_key_hint')})` },
-          ].map(p => (
-            <div key={p.key} className="ds-card" style={colorVar(PMETA[p.key]?.color)}>
+          {Object.entries(catalog).map(([key, e]) => ({
+            key, color: e.color, title: e.name, desc: descripcionDe(e, lang), link: e.docs_url,
+            hint: e.requiere_clave === false ? t('ai.local_no_key') : e.key_hint,
+            capacidades: (e.capacidades || []).map(c => t(`aihub.capacidad_${c}`)).join(' · '),
+          })).map(p => (
+            <div key={p.key} className="ds-card" style={colorVar(p.color)}>
               <div className="aih-guide-head">
                 <span className="aih-guide-icon" aria-hidden="true"><Cpu size={18} /></span>
                 <div>
                   <div className="u-md-700">{p.title}</div>
                   <div className="aih-guide-desc">{p.desc}</div>
+                  {p.capacidades && <div className="u-text3-xs-mt2">{p.capacidades}</div>}
                 </div>
               </div>
               <div className="aih-guide-foot">
                 <span className="u-text3-mono-xs">{p.hint}</span>
-                <a href={sanitizeUrl(p.link)} target="_blank" rel="noreferrer" className="aih-link aih-link--icon">{t('ai.get_key')} <ExternalLink size={12} aria-hidden="true" /></a>
+                {p.link && <a href={sanitizeUrl(p.link)} target="_blank" rel="noreferrer" className="aih-link aih-link--icon">{t('ai.get_key')} <ExternalLink size={12} aria-hidden="true" /></a>}
               </div>
             </div>
           ))}

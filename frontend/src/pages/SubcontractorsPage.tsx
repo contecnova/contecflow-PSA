@@ -15,6 +15,9 @@
  * Resumen, Personas/Asignaciones/Horas (solo si tiene personas), Contratos y
  * precios, Servicios, Paquetes de trabajo, Consumo y facturación, Rendimiento y
  * Cumplimiento. Las pestañas nuevas viven en `pages/proveedores/`.
+ *
+ * PENDIENTE 28 (06-12-2026): filtro por rol de la ficha única de tercero (subcontrata, fabricante, entidad de
+ * certificación, otro proveedor) con `?role=` de `GET /enterprise/subcontractors`.
  */
 import { useState, useId } from 'react'
 import { extractErr, fmtHours } from '../utils/helpers'
@@ -31,6 +34,7 @@ import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { proveedoresApi } from '../services/api/proveedores'
+import { ROLES_DE_TERCERO, type RolDeTercero } from '../services/api/tipos-proveedores'
 import { InsigniasDeProveedor, usePermisosDeProveedores } from './proveedores/comunes'
 import AltaDeProveedor from './proveedores/AltaDeProveedor'
 import './SubcontractorsPage.css'
@@ -53,9 +57,10 @@ export default function SubcontractorsPage() {
     queryKey: ['sub-dashboard'],
     queryFn: () => enterpriseSubsApi.dashboard().then(r => r.data),
   })
+  const [rol, setRol] = useState<RolDeTercero | ''>('')
   const { data: subs = [], isLoading } = useQuery<Sub[]>({
-    queryKey: ['subcontractors'],
-    queryFn: () => subcontractorsApi.list().then(r => r.data),
+    queryKey: ['subcontractors', rol],
+    queryFn: () => subcontractorsApi.list(rol ? { role: rol } : undefined).then(r => r.data),
   })
   // Panorama de proveedores (tipos, documentos, revisiones, estados de cuenta, previsión del mes).
   const { data: panorama } = useQuery({
@@ -136,14 +141,21 @@ export default function SubcontractorsPage() {
         </div>
       )}
 
-      {subs.length > 0 && (
+      {(subs.length > 0 || rol) && (
         <div className="sub-actions-bar">
+          <Select label={t('subcontractors.filtro_rol')} id={`${idCampo}-rol`} value={rol}
+            placeholder={t('subcontractors.todos_los_roles')}
+            onChange={e => setRol(e.target.value as RolDeTercero | '')}
+            options={ROLES_DE_TERCERO.map(r => ({ value: r, label: t(`proveedores.rol_${r}`) }))} />
           <ViewToggle view={view} onChange={setView} />
         </div>
       )}
 
       {isLoading ? (
         <Spinner />
+      ) : subs.length === 0 && rol ? (
+        <EmptyState icon={<Handshake />} title={t('subcontractors.sin_de_ese_rol')}
+          description={t('subcontractors.sin_de_ese_rol_d', { rol: t(`proveedores.rol_${rol}`) })} />
       ) : subs.length === 0 ? (
         <EmptyState
           icon={<Handshake />}

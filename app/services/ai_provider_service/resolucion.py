@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.encryption import encrypt_value
 from app.models.ai_providers import AIProvider
-from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
+from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG, modelo_por_defecto, requiere_clave
 
 _logger = logging.getLogger("ai_provider_service")
 
@@ -66,7 +66,8 @@ class ProveedorDeEntorno:
 
 
 #: Proveedores que no necesitan clave porque corren en la propia máquina.
-_SIN_CLAVE = {"ollama"}
+# PENDIENTE 8: del catálogo (los locales que no piden clave), no una lista fija.
+_SIN_CLAVE = frozenset(k for k, v in PROVIDER_CATALOG.items() if not v.get("requiere_clave", True))
 
 
 def proveedor_desde_entorno():
@@ -89,7 +90,7 @@ def proveedor_desde_entorno():
             "AI_PROVIDER='%s' no es un proveedor conocido. Opciones: %s",
             proveedor, ", ".join(sorted(PROVIDER_CATALOG)))
         return None
-    if not api_key and proveedor not in _SIN_CLAVE:
+    if not api_key and requiere_clave(proveedor):   # PENDIENTE 8: del catálogo (locales sin clave)
         _logger.warning("AI_PROVIDER='%s' sin AI_API_KEY: no se usa.", proveedor)
         return None
 
@@ -117,7 +118,8 @@ def proveedor_de_credencial(db: Session, organization_id=None):
     if not clave:
         return None
     return ProveedorDeEntorno(proveedor="anthropic", api_key=clave,
-                              modelo=(settings.CONTECFLOW_AI_MODEL or "").strip(), base_url="")
+                              modelo=(settings.CONTECFLOW_AI_MODEL or "").strip() or modelo_por_defecto("anthropic"),
+                              base_url="")
 
 
 def _disponible(db: Session = None):

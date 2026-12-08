@@ -96,7 +96,7 @@ def test_ESTRUCTURAL_cada_modulo_tiene_tipo_de_sistema_y_tipo_legal():
     from app.services.documentos.adjuntos import MODULOS
     from app.services.documentos.tipos import PREFIJO_DE_SISTEMA
     assert set(MODULOS) == {"gastos", "cuaderno", "chat", "chat_portal", "chat_en_vivo", "portal_cliente",
-                            "proveedores"}
+                            "proveedores", "demanda"}   # demanda: PENDIENTE 27 (migración 268)
     for m in MODULOS.values():
         assert m.tipo.startswith(PREFIJO_DE_SISTEMA)
         assert set(m.nombres) == {"es", "en", "zh"} and all(m.nombres.values())
@@ -111,7 +111,7 @@ def test_ESTRUCTURAL_cada_modulo_tiene_tipo_de_sistema_y_tipo_legal():
 def test_ESTRUCTURAL_etiquetas_de_los_tipos_legales_nuevos():
     for idioma in ("es", "en", "zh"):
         texto = (REPO / f"frontend/src/i18n/langs/{idioma}.mjs").read_text(encoding="utf8")
-        for clave in ("collaboration_attachments", "client_documents"):
+        for clave in ("collaboration_attachments", "client_documents", "demand_documents"):
             assert f"retencion_tipo_{clave}:" in texto, (idioma, clave)
         assert "motivo_de_modulo:" in texto
 

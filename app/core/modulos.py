@@ -84,6 +84,15 @@ def vetados(db: Session, user) -> set[str]:
     """Modulos cerrados para `user` (vacio para admin y superadmin)."""
     if getattr(user, "is_superadmin", False) or getattr(user.role, "value", user.role) == "admin":
         return set()
+    # PENDIENTE 14 (06-12-2026): se evalúa en cada petición; caché corta por empresa y rol, que se vacía al
+    # guardar un rol (app/core/cache_de_politicas.py).
+    from app.core import cache_de_politicas as _cp
+    clave = (getattr(user, "organization_id", None), getattr(user, "custom_role_id", None),
+             getattr(user.role, "value", user.role))
+    return set(_cp.obtener(_cp.ROLES, clave, lambda: frozenset(_vetados_sin_cache(db, user))))
+
+
+def _vetados_sin_cache(db: Session, user) -> set[str]:
     rol = _rol_efectivo(db, user)
     if rol is None or not rol.module_access:
         return set()

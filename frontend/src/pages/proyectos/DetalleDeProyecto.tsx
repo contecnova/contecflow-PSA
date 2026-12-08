@@ -6,6 +6,7 @@ import { useState, useMemo, useId } from 'react'
 import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, usersApi, portalApi } from '../../services/api'
 import type { MemberAddPayload } from '../../services/api'
@@ -30,6 +31,8 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
   const idCampo = useId()
   const traducir = useAppT()
   const t = useAppT()
+  // PENDIENTE 23 (06-12-2026): los documentos piden `documentos.ver` (los externos no la tienen).
+  const puedeVerDocumentos = useAuth().puede('documentos.ver')
   const toast = useToast()
   const qc = useQueryClient()
   const [tab, setTab] = useState('info')
@@ -85,7 +88,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
     { id: 'info',     label: traducir('proyectos_ui.tab_info') },
     { id: 'team',     label: members.length > 0 ? traducir('proyectos_ui.tab_equipo_n', { n: members.length }) : traducir('proyectos_ui.tab_equipo') },
     { id: 'phases',   label: traducir('proyectos_ui.tab_fases') },
-    { id: 'docs',     label: traducir('proyectos_ui.tab_documentos') },
+    ...(puedeVerDocumentos ? [{ id: 'docs', label: traducir('proyectos_ui.tab_documentos') }] : []),
     { id: 'requests', label: featureRequests.length > 0 ? traducir('proyectos_ui.tab_solicitudes_n', { n: featureRequests.length }) : traducir('proyectos_ui.tab_solicitudes') },
   ]
 
@@ -249,7 +252,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
       )}
 
       {/* DOCS TAB */}
-      {tab === 'docs' && (
+      {tab === 'docs' && puedeVerDocumentos && (
         <DocumentosDeFicha entidad="project" id={project.id} />
       )}
 

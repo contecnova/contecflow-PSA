@@ -35,6 +35,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.services.ai_provider_service import call_ai, get_default_provider
 from app.services.ai_provider_service import PresupuestoDeIAAgotado
+from app.services.ai_provider_service.catalogo import modelo_por_defecto, requiere_clave
 from app.services import ai_provider_service as _gobernado
 from app.core.codigos_de_error import error_http, desde_valor
 
@@ -749,11 +750,12 @@ def run_agent_stream(
     agent_api_key = decrypt_value(active_prov.api_key) if (active_prov and active_prov.api_key) else None
     has_anthropic_tools = bool(
         _herr.soporta_herramientas(agent_proveedor)
-        and (agent_api_key or agent_proveedor == "ollama")
+        and (agent_api_key or not requiere_clave(agent_proveedor))   # PENDIENTE 8: locales sin clave, del catálogo
     )
     agent_model = (
         (active_prov.default_model if active_prov else None)
         or settings.CONTECFLOW_AI_MODEL
+        or modelo_por_defecto(agent_proveedor)   # PENDIENTE 8: del catálogo, no fijo en el código
     )
 
     SYSTEM = f"""Eres NexusAgent, el agente autónomo de {NOMBRE_DEL_PRODUCTO}.

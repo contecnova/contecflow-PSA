@@ -4,6 +4,288 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## ⚠ Avisos al actualizar (cortes de servicio intencionados)
+
+- **Microsoft 365 / Graph con los `AZURE_*` del `.env` (desde el 23-11-2026, auditoría 03 A-MP3).** Una empresa
+  sin credencial propia de «Microsoft 365 / Graph» ya **no** usa los `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` /
+  `AZURE_CLIENT_SECRET` de la plataforma: el token de aplicación de esa app llega a todos los buzones, equipos y
+  sitios de su tenant, y en una instalación con varias empresas una lo usaría sobre los datos de otra. **Al
+  actualizar, esa empresa se queda sin Graph** (correo entrante por Graph, Teams, SharePoint, calendario, uso de
+  M365) hasta que: (a) guarde su propia aplicación de Azure en **Integraciones › Microsoft 365 / Graph**, o (b) en una
+  instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
+  `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
+  (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Documentos: las rutas `/documents` en un solo router (PENDIENTE 32, 07-12-2026; sin migración)
+
+- **Antes:** tres routers con el mismo prefijo `/documents` (gestor documental, documento y edición colaborativa) se
+  registraban por separado, y solo el orden de esas líneas evitaba que el detalle de un documento se tragase
+  `/documents/carpetas`, `/tipos`, `/papelera` y `/clasificaciones`.
+- **Ahora:** un solo router (`endpoints/documentos_rutas.py`) con el orden dentro y un test que comprueba que cada
+  ruta llega a su manejador. Nada cambia para quien usa la API ni en las pantallas.
+
+## Informes programados: un solo «¿toca enviar?» y un solo envío por canal (PENDIENTE 31, 07-12-2026; sin migración)
+
+- **Antes:** los informes con tipo y los programas de BI compartían tabla y beat, pero cada uno decidía a su manera
+  cuándo tocaba (los de BI, «24 h o 7 días después del último envío», con deriva) y tenía sus propias funciones de
+  correo y Slack; el botón «Ver informe» de Slack y Teams salía siempre en castellano.
+- **Ahora:** `app/services/envios_programados.py` decide para los dos (cron o frecuencia a la hora local de la
+  empresa, guardando la próxima ejecución) y envía por correo, Slack y Teams con una sola función por canal. Un
+  programa de BI diario sale a su hora (8 locales por defecto) y uno «cada hora», en punto. El botón va en el idioma
+  de la empresa. Si el correo de un programa de BI llega solo a algunos, el canal queda como «partial».
+- Retirado `scheduled_reports_compat.py`: el resumen de programas de los paneles del BI es una consulta normal con el
+  filtro de empresa de siempre.
+
+## Historiales: los últimos, a la cadena de auditoría común (PENDIENTE 30, 07-12-2026; migración 270)
+
+- **Escalados del Service Desk.** Antes cada disparo de una regla se guardaba dos veces: como evento `escalated` en la
+  auditoría común y como fila en `sd_escalation_logs`. **Ahora** solo en la auditoría común; el motor, la lista
+  «Últimos escalados» de Ajustes del SD (misma forma) y la métrica de BI «escalados» leen de ahí.
+- **Feed de actividad retirado.** `activity_events` no lo escribía nada (`emit_activity` sin llamantes) ni lo pintaba
+  ninguna pantalla: las rutas `GET /activity/activity/project/{id}` y `GET /activity/activity/{tipo}/{id}` (siempre
+  vacías) y el evento `activity` del flujo SSE se retiran con la tabla. La actividad de una ficha está en la
+  auditoría común.
+- **Notas de versión del proyecto.** Siguen siendo contenido editable, pero cada alta, generación, cambio y baja deja
+  su entrada con antes/después en la auditoría común (`project.changelog`); antes solo la genérica, sin valores.
+- La **migración 270** pasa a la cadena lo que no estuviera ya (bloque marcado, sin nombres de personas) y borra las
+  dos tablas; deshacer las recrea.
+
+## E-firma: el id de cuenta y las URL base, en una sola fuente (PENDIENTE 29, 06-12-2026; migración 269)
+
+- **Antes:** el id de cuenta de DocuSign y las URL base de DocuSign y Adobe Sign se guardaban en los ajustes de e-firma
+  y, repetidos y sin uso, en la pantalla de credenciales de Integraciones: dos sitios con valores que podían diferir.
+- **Ahora:** la e-firma los lee del registro de credenciales (`docusign.account_id`/`base_url`,
+  `adobe_sign.base_url`), y tanto la configuración de e-firma como la pantalla de credenciales escriben ahí (con la
+  auditoría común). El modo demo de DocuSign sigue en los ajustes de e-firma (no está en el registro). La
+  **migración 269** mueve lo guardado (gana el ajuste; un valor distinto de la credencial se conserva aparte).
+- De paso (trinquete de complejidad): `_ejecutar_solicitud` (RGPD), `_resolver_usuario` y `execute_erasure` vuelven
+  a su número con funciones pequeñas con nombre; la foto se ajusta a lo medido.
+
+## Proveedores: filtro por rol en la lista (PENDIENTE 28, 06-12-2026; sin migración)
+
+- **Antes:** la API ya filtraba los terceros por rol (`GET /enterprise/subcontractors?role=`), pero la pantalla de
+  Proveedores no lo ofrecía.
+- **Ahora:** selector «Rol» (subcontrata, fabricante o vendedor, entidad de certificación, otro proveedor) en la
+  barra de la lista, con vacío propio si no hay ninguno con ese rol. La lista de roles de la pantalla sale de un
+  solo sitio (`ROLES_DE_TERCERO`, el mismo orden que `proveedores.tipos.ROLES`). Textos en es/en/zh.
+
+## Demanda: los documentos del expediente, en el gestor documental (PENDIENTE 27, 06-12-2026; migración 268)
+
+- **Antes:** el repositorio del expediente de demanda tenía su propia tabla (`demand_documents`) con sus metadatos de
+  fichero, aparte del gestor (lo que D-27 ya unificó para los demás módulos).
+- **Ahora:** cada documento es un documento del gestor del módulo `demanda` (`documents` + versión + enlace
+  `demand_request`), con el **mismo id**, su tipo de sistema `sistema_documento_de_demanda` (es/en/zh) y lo propio en
+  `metadatos` (etiqueta, fase, anexo, datos personales, interno, quién lo subió). No sale en las listas ni la búsqueda
+  del gestor; el permiso sigue siendo el del expediente; la descarga lleva la marca de agua del gestor y queda en la
+  auditoría. Retención y bloqueo legal: tipo `demand_documents` (nuevo en Configuración → Retención, nace apagado;
+  el expediente entero sigue con `demand_requests`). La API y las pantallas no cambian.
+- **Migración `268_documentos_de_demanda_al_gestor`** (destructiva, comprobada fila a fila, sin copiar bytes): pasa
+  las filas y borra `demand_documents`; bajar la recrea. Test: `tests/test_documentos_de_demanda_en_el_gestor.py`.
+
+## ALM: los contratos enseñan sus clientes (PENDIENTE 26, 06-12-2026; sin migración)
+
+- **Antes:** la columna de clientes de los contratos de ALM salía siempre vacía: se buscaban en
+  `client_contract_links`, que enlaza clientes con contratos del pipeline, no de ALM.
+- **Ahora:** los clientes de un contrato de ALM son los enlazados a sus licencias (desde la ficha del cliente) y el
+  cliente de su proyecto, sin repetidos y por nombre (`alm_service.clientes_de_contratos`, dos consultas por página).
+  Un enlace de licencia desvinculado ya no cuenta, tampoco en las licencias. Test:
+  `tests/test_alm_clientes_de_contratos.py`.
+
+## BI: datos personales en los bloques JSON (uso de Microsoft 365 y copias), con RGPD y retención (PENDIENTE 25, 06-12-2026; sin migración)
+
+- **Antes:** el uso de Microsoft 365 por persona (`bi.o365.data.*`: nombre, correo y actividad) y las copias de datos
+  de BI guardadas como JSON en `app_settings` (conectores, versiones, envíos de informes) no entraban en la copia de
+  datos de una persona, la supresión no las tocaba (busca columnas cuyo valor ES el correo, no dentro de un JSON) y no
+  tenían retención.
+- **Ahora** (`app/services/bi_datos_personales.py`): la copia del art. 15 lleva `bi_settings_records` (los
+  registros de cada bloque `bi.*` de sus empresas que la identifican); la supresión seudonimiza su correo, nombre y
+  usuario dentro de esos JSON con los mismos seudónimos que en las tablas; el tipo de retención
+  `bi_instantaneas_de_datos` (Gobierno › Retención; ya cubría versiones y conectores) alcanza también el uso de Microsoft 365; al desactivar el
+  conector de Microsoft 365 se borran sus copias de uso por persona.
+- Etiqueta del tipo de retención actualizada (es/en/zh). Test: `tests/test_bi_datos_personales.py`.
+
+## Integraciones del chat: el token OAuth se refresca y avisa si hay que volver a autorizar (PENDIENTE 24, 06-12-2026; sin migración)
+
+- **Antes:** el `refresh_token` se guardaba y nadie lo usaba; al caducar el `access_token` (1 h en Google y Microsoft
+  365) el calendario del chat salía vacío sin avisar. Además, la pantalla no tenía forma de autorizar una integración.
+- **Ahora:** se refresca poco antes de caducar y tras un 401 (`_integrations.refrescar_tokens`, mismo `token_url` que
+  el callback). Si el proveedor ya no lo acepta, la integración queda marcada (`config.requiere_autorizar`), sale
+  «Hay que volver a autorizarla» en Ajustes › Administración del chat › Integraciones y quien la creó recibe UN aviso
+  en su idioma. Botón «Autorizar» para las clases OAuth (Jira, GitHub, GitLab, Google Calendar, Microsoft 365).
+- Textos es/en/zh. Test: `tests/test_refresco_oauth_colaboracion.py`.
+
+## Documentos: las rutas de siempre piden «documentos.ver» (PENDIENTE 23, 06-12-2026; sin migración)
+
+- `/api/v1/documents/*` de siempre (lista, detalle, versiones, permisos, subir, etiquetas, aprobar, resumen con IA,
+  colaboración) pide `documentos.ver`, como el gestor. **Cambio visible:** un usuario Externo (subcontrata) con una
+  concesión sobre un documento ya no lo abre por la API (en pantalla no lo tenía). Para dárselo: un rol personalizado
+  con `documentos.ver`. Los ficheros de módulo con su token firmado (justificantes, adjuntos) no cambian.
+- Las pestañas de Documentos de proyecto, tarea y ticket se ocultan sin esa capacidad.
+
+## Portal: invitación de un solo uso en vez de la contraseña por correo (PENDIENTE 22, 06-12-2026; sin migración)
+
+- **Antes:** el alta de un usuario del portal con contraseña generada, «Reenviar acceso» y «Establecer contraseña» con
+  envío mandaban la contraseña en claro por correo (quien leyera el buzón o un reenvío entraba).
+- **Ahora:** el correo (`portal.acceso.*`, 8 idiomas) lleva un enlace de un solo uso a `/portal/reset-password` que
+  vale `PORTAL_INVITE_TTL_HOURS` (nuevo, 72 h por defecto); el titular elige su contraseña con la política de la
+  empresa y se cierran sus sesiones. Mismo mecanismo que «¿Olvidaste tu contraseña?» (un enlace nuevo invalida el
+  anterior). Sale por el SMTP de la empresa y con el enlace a su portal (dominio propio o `FRONTEND_URL`).
+- La contraseña generada no la conoce nadie; la puesta a mano no viaja nunca por correo. «Reenviar acceso» sustituye
+  la contraseña actual por una aleatoria y cierra las sesiones del portal.
+- BPM: proceso nuevo `portal_user_access` («Acceso de un usuario del portal (invitación)», es/en/zh). Textos de la
+  pantalla del equipo actualizados (es/en/zh). Detalle: `docs/seguridad/politicas_de_cuenta.md`.
+- **Al actualizar:** los correos de acceso ya enviados con contraseña siguen valiendo hasta que el titular la cambie
+  (obligatorio al entrar); para invalidarlos, «Reenviar acceso».
+
+## Llavero propio de la cadena de auditoría (PENDIENTE 21, 06-12-2026; sin migración)
+
+- Las claves HMAC de la cadena de auditoría (y la firma Ed25519 de sus exportaciones y la huella de las IP de
+  accesos externos) salen del llavero `AUDIT_CHAIN_KEYS` y no de `SECRET_KEY`. Antes, rotar `SECRET_KEY` y vaciar
+  después `SECRET_KEY_PREVIOUS` dejaba todas las filas anteriores como `unknown_key` en la verificación.
+- El setup (`setup.bat`, `setup.sh`, Docker) y `rotate_keys.sh` crean el llavero si falta, con una clave nueva y la
+  que se usaba hasta entonces: lo ya firmado sigue verificando. Rotar la de la cadena:
+  `python scripts/llavero_de_auditoria.py rotar`.
+- **Al actualizar:** la clave pública de las exportaciones firmadas cambia (sale de la clave nueva). Las
+  exportaciones anteriores llevan dentro su clave pública y su firma sigue siendo válida.
+
+## Tipos de cambio siempre de la empresa (PENDIENTE 20, 06-12-2026; sin migración)
+
+- El resolutor único de tipos de cambio (`currency_rates_service`) acota ahora cada consulta a la empresa y a los
+  tipos globales. Antes, en una sesión sin empresa (tareas de fondo) podía usar el tipo propio de **otra** empresa.
+  La empresa es la indicada (`tipos_de_la_empresa`, `organization_id=` en `tipo_de_cambio`, `tipo_o_aviso` y
+  `get_fx_rate`) o la de la sesión; sin empresa, solo los globales (si falta, se avisa como siempre). La cuenta de
+  resultados de un proyecto usa la empresa del proyecto.
+
+## Aprovisionamiento: las variables de Terraform y Ansible no vuelven en la respuesta (PENDIENTE 19, 06-12-2026; migración 267)
+
+- Los pasos `terraform*` y `ansible*` (flujos y catálogo inteligente del Service Desk) devolvían, y guardaban en el
+  historial de la ejecución, la orden con los valores de `-var clave=valor` y `--extra-vars` en claro (credenciales,
+  contraseñas). Ahora la orden sale con `clave=***` y las claves de `--extra-vars` con `***`, y esos valores se tapan
+  también en la salida de la herramienta. La migración 267 limpia el historial ya guardado.
+
+## Contratos: horas consumidas y órdenes de trabajo (PENDIENTE 18, 06-12-2026; sin migración)
+
+- **Horas consumidas** de un contrato (bolsa de horas, retainer): ya no cuentan las imputaciones borradas, y cada día
+  imputado al proyecto cuenta para **un solo** contrato (el que cubre esa fecha y empezó más tarde); antes, con dos
+  contratos del mismo proyecto y vigencias solapadas, las horas se sumaban en los dos. Los contratos en borrador o
+  dados de baja no consumen. El reparto es el mismo se pida un contrato o la lista.
+- **Órdenes de trabajo**: al editar solo se cambian nombre, descripción, importe, horas y fechas (antes el servicio
+  aceptaba cualquier campo), sin importes ni horas negativos ni fin antes del inicio; el estado solo admite abierta,
+  en curso, completada o facturada (antes cualquier texto). Errores 400 con su código, en es/en/zh.
+
+## Portal de clientes: peticiones de cambio, UAT, presupuesto y NPS (PENDIENTE 17, 06-12-2026; migración 266)
+
+- **Rechazar un presupuesto** ya no deshace una petición de cambio (CR) aprobada o implementada (409
+  `cr_ya_decidida`); si la CR estaba pendiente, pasa a rechazada y su solicitud de aprobación de la bandeja se
+  cancela con su rastro (antes seguía pendiente).
+- **La CR que nace del portal tiene solicitante interno**: el jefe del proyecto o, si no hay, quien presupuestó la
+  solicitud. Antes iba sin solicitante y un flujo de aprobación «por responsable» no encontraba aprobador.
+- **UAT**: un resultado que no es superada, fallida o condicionada se rechaza (`uat_resultado_no_valido`; antes
+  contaba como superada) y cada caso solo admite pendiente, superado, fallido u omitido. Las **credenciales de
+  prueba** se guardan cifradas (migración 266 cifra las que había en claro).
+- **Panel del cliente**: horas presupuestadas, consumidas, porcentaje y ritmo de consumo solo con permiso de ver el
+  presupuesto (`can_view_budget`). **NPS y satisfacción**: media de las encuestas con puntuación (antes se dividía
+  entre todas, y un 0 del NPS no sumaba).
+- Textos nuevos en los 8 idiomas del portal; proceso BPM «UAT» al día.
+
+## El cronómetro ya no se sondea cada 5 s (PENDIENTE 15, 06-12-2026; sin migración)
+
+- Todas las pantallas preguntaban `GET /imputations/timer/current` cada 5 s (12 peticiones por minuto y persona). Ahora
+  el servidor avisa por el WebSocket de avisos (`{"type": "timer"}`) al confirmarse cualquier cambio del cronómetro
+  (empezar, pausar, reanudar, parar o descartar; desde la pantalla, otra pestaña, otro dispositivo o el MCP) y el
+  navegador solo pregunta entonces; sin socket abierto, cada minuto. Comprobado en Docker con un WebSocket real.
+- Sin Redis (instalación de un solo proceso) los avisos por WebSocket se entregan a las conexiones de ese proceso;
+  antes no salían.
+
+## Menos consultas fijas en cada petición (PENDIENTE 14, 06-12-2026; sin migración)
+
+- Medido en Docker con `pg_stat_statements` (un jefe de proyecto, 20 peticiones por ruta): `GET /imputations/timer/current`
+  (lo pide cada pantalla) pasa de 11 a 6 consultas; `/auth/me` de 15 a 7; `/projects` de 18 a 13; `/users` de 32 a 25.
+- El usuario y la empresa de la zona horaria se leen una vez y los reutiliza `get_current_user` (antes, dos lecturas de
+  cada uno); la empresa se lee dentro del contexto de identidad y la sesión se comprueba antes que las políticas: el
+  `set_config` de RLS pasa de 4 a 2 por petición. Una sesión revocada se rechaza antes de evaluar políticas.
+- Caché corta por empresa del rol personalizado, la casilla GRC y «hay políticas ABAC activas»
+  (`POLICY_CACHE_TTL_SECONDS`, 30 s; 0 la apaga). Guardar un rol, la matriz o una política la vacía en el acto, también
+  en los demás workers por el canal de Redis de los ajustes.
+
+## Importar oportunidades de Salesforce (PENDIENTE 16, 04-12-2026; sin migración)
+
+- El alta de cada oportunidad fallaba siempre (`code` obligatorio sin valor): ahora lleva el código de la numeración
+  común (`OPP-…`) de la empresa. Además: la fecha de cierre se guarda (antes se perdía), el cliente es el nombre de la
+  cuenta (antes el id de Salesforce, que se veía en pantalla), la búsqueda de la ya importada se limita a la empresa
+  y una oportunidad que falle no para las demás (queda en los errores de la sincronización).
+
+## Filas globales antiguas asignadas a su empresa en cada setup (PENDIENTE 11, 04-12-2026; sin migración)
+
+- `scripts/asignar_filas_globales.py --aplicar` (multitenant §6.6) estaba listo desde el 29-11 pero no se ejecutaba en
+  ninguna instalación. Ahora lo lanza `scripts/migrar.py` tras migrar (setup.bat, setup.sh y el servicio `migrate` de
+  Docker); es idempotente y deja informe en `docs/seguridad/informes/` solo si había filas que tratar.
+
+## Copias previas a migrar con retención (PENDIENTE 10, 04-12-2026; sin migración)
+
+- Las copias automáticas de `scripts/migrar.py` (`backups/antes_de_migrar_*`, con datos personales) se acumulaban sin
+  límite. Ahora, tras cada copia nueva, se conservan las `MIGRATION_BACKUP_KEEP` más recientes (3; 0 = no borrar).
+
+## Dependencias bloqueadas con hashes y avisos de seguridad a cero (PENDIENTE 9, 04-12-2026; sin migración)
+
+- **Python**: lockfiles `requirements.lock`, `requirements-ml.lock`, `requirements-documentos.lock` y
+  `requirements-release.lock` con todas las dependencias (también las indirectas) y sus hashes, para Linux y Windows.
+  La imagen Docker, `setup.sh`, `setup.bat` y el Makefile instalan con `pip install --require-hashes` desde ellos.
+  Se regeneran con `python scripts/bloquear_dependencias.py` (necesita `uv`). `pip-audit` y el SBOM de la publicación
+  usan el lock (antes solo veían las dependencias directas).
+- **paramiko 3.5.0 → 5.0.0** (CVE-2026-44405: aceptaba firmas RSA con SHA-1; lo usa el escaneo SSH de la CMDB) y
+  **filelock 4.2.10 → 4.3.3** (cuatro CVE; extras de ML). `pip-audit`: 0 vulnerabilidades en los cuatro lockfiles.
+- **npm**: de 10 avisos (1 crítico `cross-spawn`, 2 altos `brace-expansion` y `react-router`, 7 moderados) a 0, con
+  `npm audit fix` sin saltos de versión mayor y `overrides` de `minimatch` 11 para `type-coverage-core`.
+- **Al actualizar**: la imagen y los lanzadores ya no leen `requirements.txt` para instalar; si añades un paquete,
+  ponlo en el `.txt` y regenera el lock (el test `tests/test_lockfiles_al_dia.py` falla si no casan).
+
+## IA agnóstica en toda la plataforma (PENDIENTE 8, 04-12-2026; migración 264)
+
+- **25 proveedores en lugar de 8**, todos en un catálogo de datos (`app/core/ai_models.json`, `_proveedores`) con
+  familia de API, dirección, capacidades, si es local o pide clave y descripción en es/en/zh; incluye cualquier
+  compatible con OpenAI y los locales (Ollama, LM Studio, vLLM, servidor local de voz a texto). La columna
+  `ai_providers.provider` pasa a texto (migración 264) para que quepa cualquier tipo del catálogo.
+- **Vectores** con cualquier proveedor que los ofrezca (antes solo OpenAI, Azure, Mistral y Ollama; ahora también
+  Gemini, Together, Fireworks, DeepInfra, SiliconFlow, NVIDIA, Qwen, Cohere, Novita, LM Studio, vLLM…), con uso y
+  coste en el registro de uso (módulo `vectores`).
+- **Voz a texto sin «openai» por defecto**: `STT_PROVIDER` vacío = el primero disponible; nuevo tipo `ia` (cualquier
+  proveedor del centro de IA con voz a texto; ajustes nuevos `STT_PROVEEDOR_ID` y `STT_MODELO`). Los subtítulos de
+  las llamadas ya no llaman a OpenAI por su cuenta. **Si usabas la voz con OpenAI sin `OPENAI_API_KEY` en el `.env`**
+  (la clave se copiaba de un proveedor guardado): ahora pon `STT_PROVIDER=ia` y `STT_MODELO` (p. ej. el modelo de
+  transcripción de tu proveedor) o vuelve a poner la clave. Aquella copia cogía el primer proveedor OpenAI de
+  **cualquier** empresa (fallo de aislamiento, corregido).
+- **Sin modelo fijo**: `CONTECFLOW_AI_MODEL` vacío por defecto (antes `claude-haiku-4-5`); sin modelo en el proveedor
+  se usa el `predeterminado` del catálogo.
+- **Del ticket al PR** acepta cualquier tipo del catálogo.
+- El centro de IA (alta, tarjetas y pestaña Guía) sale del catálogo del servidor; fuera las listas fijas del
+  frontend. Vigilante nuevo: `tests/test_ia_agnostica_vigilante.py`.
+
+## Seguridad, SLA, SoD y RGPD de PENDIENTE 2, 3, 6 y 7 (04-12-2026; migraciones 262 y 263)
+
+- **Documento colaborativo**: quien solo puede leer un documento ya no puede mandar cambios por el canal en vivo
+  (antes el servidor reenviaba sus ediciones a los demás); solo recibe y comparte presencia.
+- **Pausa de SLA desde facturación**: ya no adelanta los vencimientos además de pausar (contaba dos veces); usa la
+  misma pausa que el ticket y deja historial.
+- **SoD**: las reglas se retiran en vez de borrarse (quedan para auditoría); la comprobación por rol usa la matriz y
+  los roles declarados (marcados «declarado»); la violación guarda quién la resolvió; la gravedad sale del riesgo.
+  Ya no se muestran identificadores internos en la pantalla.
+- **RGPD**: un solo registro (`gdpr_requests`) también para las solicitudes de BI (la migración 263 traslada las
+  que estaban en ajustes); nuevo tipo **limitación** (art. 18) con lista de limitaciones vigentes y levantamiento con
+  motivo; el autoservicio avisa a los administradores. Error nuevo `limitacion_ya_levantada`. Detalle: README §15.3.
+
+## Mis datos personales (RGPD): autoservicio del interesado (04-12-2026; sin migración)
+
+- **La persona pide sus derechos y ve el estado sin pasar por un administrador.** En el panel de perfil (pestaña
+  Seguridad) y en el portal de clientes (Mi perfil → Mis datos personales): acceso, portabilidad, rectificación (con
+  texto de qué corregir), supresión y limitación; lista con estado, fecha y plazo; descarga de la copia cuando una
+  solicitud de acceso o portabilidad está completada. Rutas nuevas `/api/v1/mis-datos-rgpd/*` y
+  `/api/v1/portal/mis-datos-rgpd/*`. El portal identifica al contacto por su correo (`subject_email`).
+- Mismo registro (`gdpr_requests`) y plazo que el alta del administrador, que sigue tramitando: no se autoaprueba nada.
+  El sujeto sale de la sesión, solo se ve lo propio, por empresa, con límite de frecuencia y auditoría común.
+  Textos en es/en/zh (aplicación) y en los 8 idiomas del portal. Errores nuevos: `rgpd_solicitud_abierta`,
+  `rgpd_rectificacion_sin_texto`. Detalle: README §15.3.
+
 ## OCR de documentos de serie, también en chino (03-12-2026; sin migración)
 
 - La imagen Docker no traía `tesseract` (`CON_OCR=0` por defecto): un PDF escaneado o una imagen daba «No se pudo

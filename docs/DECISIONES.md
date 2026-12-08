@@ -87,7 +87,8 @@ modelos pedida al proveedor; ningún paso de abajo impone un proveedor, los loca
 confidencial. Orden aprobado:
 
 0. Catálogo único de proveedores igual al de contecmind (~20 + cualquier compatible con OpenAI + locales) con
-   descubrimiento de modelos, y vectores con todos los que los ofrecen (hoy solo openai/azure/mistral/ollama; Gemini no).
+   descubrimiento de modelos, y vectores con todos los que los ofrecen. **Hecho 04-12-2026** (PENDIENTE 8): 25 tipos en
+   `ai_models.json` `_proveedores`; también voz a texto, ticket al PR y pantalla; vigilante `test_ia_agnostica_vigilante.py`.
 1. Servicio de IA local Ollama en el stack (contenedor, volumen persistente de modelos, descarga una vez, controles de
    memoria y disco, sin internet). Medido: con 4 procesos de API y 4 de worker, cargar el modelo en cada uno serían
    ~18 GB con bge-m3; Ollama lo carga una vez y cuenta como IA local para lo confidencial (`proveedores.es_local`).

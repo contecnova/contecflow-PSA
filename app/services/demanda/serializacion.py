@@ -67,7 +67,7 @@ def _campo_dict(c: dict, idioma: str, editables: list, requeridos: list) -> dict
 
 
 def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
-    from app.models.demanda import DemandComment, DemandDocument, DemandFieldVersion, DemandStepState, DemandTransition
+    from app.models.demanda import DemandComment, DemandFieldVersion, DemandStepState, DemandTransition
     from app.services.demanda.expediente import campos_editables, es_solicitante, puede_editar_como_solicitante
     cliente = actor.kind == "client"
     defn = flujo_de(req)
@@ -149,8 +149,9 @@ def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
     d["field_versions"] = [{"field": v.field, "value": jload(v.value, None), "source": v.source,
                             "phase_key": v.phase_key, "author_name": v.author_name, "note": v.note,
                             "created_at": v.created_at} for v in versiones if v.field in claves_visibles]
-    docs = db.query(DemandDocument).filter(DemandDocument.request_id == req.id) \
-        .order_by(DemandDocument.created_at).all()
+    # PENDIENTE 27: documentos del gestor del módulo `demanda` (migración 268), con los nombres de siempre.
+    from app.services.demanda.documentos import del_expediente
+    docs = del_expediente(db, req)
     d["documents"] = [{"id": x.id, "tag": x.tag, "phase_key": x.phase_key, "file_name": x.file_name, "size": x.size,
                        "mime": x.mime, "uploaded_by_name": x.uploaded_by_name, "is_annex": bool(x.is_annex),
                        "personal_data": bool(x.personal_data), "internal": bool(x.internal),

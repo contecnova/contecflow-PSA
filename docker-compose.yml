@@ -106,6 +106,10 @@ services:
     image: pgvector/pgvector:pg16
     container_name: contecflow-postgres
     restart: unless-stopped
+    # PENDIENTE 13 (04-12-2026): estadísticas por consulta (pg_stat_statements) para ver las consultas lentas o
+    # repetidas: panel de Grafana · Plataforma y `make consultas-lentas`. Coste: unos pocos MB de memoria compartida.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top",
+              "-c", "pg_stat_statements.max=5000"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?define POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
@@ -544,6 +548,7 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
     container_name: contecflow-postgres-exporter
     restart: unless-stopped
+    command: ["--collector.stat_statements"]   # PENDIENTE 13: pg_stat_statements_* para Grafana
     environment:
       DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:?define POSTGRES_USER}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?define POSTGRES_DB}?sslmode=disable
     depends_on:

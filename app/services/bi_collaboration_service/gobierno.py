@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any, Optional
 from sqlalchemy.orm import Session
 from app.services.analytics_service import METRIC_CACHE_TTL
-from app.services.scheduled_reports_compat import summarize_scheduled_reports
+from app.services.scheduled_reports import resumen_de_programas
 
 from app.services.bi_collaboration_service._comun import (
     CACHE_POLICY_KEY,
@@ -78,7 +78,7 @@ def _estado_del_almacen(db: Session, organization_id: Optional[str]) -> dict[str
 def governance_overview(db: Session, *, organization_id: Optional[str]) -> dict[str, Any]:
     almacen = _estado_del_almacen(db, organization_id)
 
-    report_stats = summarize_scheduled_reports(db)
+    report_stats = resumen_de_programas(db)
     active_scheduled_reports = int(report_stats.get("active", 0))
     error_scheduled_reports = int(report_stats.get("errored", 0))
 

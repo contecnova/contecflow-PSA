@@ -51,6 +51,10 @@ router.include_router(deliverables.router,    prefix="/deliverables",    tags=["
 router.include_router(advanced_config.router, prefix="/advanced-config", tags=["Configuración Avanzada"])
 router.include_router(analytics.router,       prefix="/analytics",       tags=["Analytics"])
 router.include_router(portal_demanda.router,  prefix="/portal/demand",   tags=["Portal Cliente — demanda"])  # rev. 195
+# 04-12-2026: autoservicio RGPD («Mis datos personales»): personas de la aplicación y contactos del portal.
+from app.api.v1.endpoints import mis_datos_rgpd  # noqa: E402
+router.include_router(mis_datos_rgpd.router_portal, prefix="/portal/mis-datos-rgpd", tags=["Portal Cliente — RGPD"])
+router.include_router(mis_datos_rgpd.router, prefix="/mis-datos-rgpd", tags=["Mis datos RGPD"])
 router.include_router(client_portal.router,   prefix="/portal",          tags=["Portal Cliente"])
 # 23-11-2026: «¿Olvidaste tu contraseña?» y restablecimiento forzado del portal.
 from app.api.v1.endpoints import client_portal_password  # noqa: E402
@@ -72,10 +76,8 @@ router.include_router(automations.router,     prefix="/automations",          ta
 # D-08 (DUPLICADOS.md, 30-11-2026): un prefijo por router. `/automation-workflows`
 # era un segundo montaje de las REGLAS (`/automations`); el frontend lo usaba por
 # error para los flujos multipaso (que son `/billing-reports/automation-workflows`).
-# Queda como alias OBSOLETO, fuera de OpenAPI, por si lo usa alguien externo
-# (docs/integraciones/RUTAS_OBSOLETAS.md); se retirará en la siguiente versión mayor.
-router.include_router(automations.router,     prefix="/automation-workflows", tags=["Automatizaciones"],
-                      include_in_schema=False, deprecated=True)
+# PENDIENTE 33 (07-12-2026): ese alias se retiró (0 llamadas medidas;
+# docs/integraciones/RUTAS_OBSOLETAS.md, «Rutas retiradas»).
 router.include_router(enterprise.router,      prefix="/enterprise",      tags=["Enterprise"])
 router.include_router(bpmn_processes.router,  prefix="/bpmn-processes",  tags=["BPMN Processes"])
 # Auditoria 2026-11: motor de procesos (instancias y bandeja).

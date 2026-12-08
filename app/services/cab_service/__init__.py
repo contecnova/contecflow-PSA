@@ -111,6 +111,9 @@ from app.services.cab_service.gdpr import (  # noqa: F401
     process_gdpr_request,
     reject_gdpr_request,
     export_of_gdpr_request,
+    esta_limitado,
+    levantar_limitacion,
+    listar_limitaciones,
 )
 
 from app.services.cab_service.busqueda import (  # noqa: F401

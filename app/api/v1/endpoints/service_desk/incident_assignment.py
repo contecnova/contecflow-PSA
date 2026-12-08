@@ -20,7 +20,6 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk.incident_assignment_service import (
     recommend_assignment,
-    get_assignment_stats,
 )
 
 router = APIRouter(tags=["Service Desk - ML Assignment"])
@@ -74,14 +73,3 @@ def recommend_ticket_assignment(
     ))
 
 
-@router.get("/assignment/stats", summary="Estadísticas del motor de asignación ML")
-@router.get("/incidents/assign/stats", summary="Estadísticas del motor de asignación ML (compat)",
-            deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
-@limiter.limit("60/minute")
-def assignment_stats(
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=get_assignment_stats(db, org_id=org_id))

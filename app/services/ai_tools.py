@@ -46,16 +46,22 @@ from app.services.ai_provider_service.clientes import cabeceras_de, destino_de
 
 _logger = logging.getLogger("ai_tools")
 
-#: Proveedores que hablan el formato de OpenAI para herramientas.
-FAMILIA_OPENAI = frozenset({"openai", "groq", "mistral", "deepseek", "azure"})
+#: PENDIENTE 8 (04-12-2026): se decide por la FAMILIA de API del catálogo (`ai_provider_service.catalogo`), no
+#: por una lista de nombres: cualquier proveedor compatible con OpenAI (Together, OpenRouter, xAI, vLLM…) entra.
+FAMILIA_OPENAI = frozenset({"openai"})
 
-#: Proveedores con uso de herramientas comprobado.
+#: Familias con uso de herramientas comprobado.
 CON_HERRAMIENTAS = FAMILIA_OPENAI | {"anthropic", "gemini"}
+
+
+def _familia(proveedor: str | None) -> str:
+    from app.services.ai_provider_service.catalogo import familia_de
+    return familia_de((proveedor or "").strip().lower())
 
 
 def soporta_herramientas(proveedor: str | None) -> bool:
     """¿Puede este proveedor ejecutar acciones, y no sólo redactar?"""
-    return (proveedor or "").strip().lower() in CON_HERRAMIENTAS
+    return bool((proveedor or "").strip()) and _familia(proveedor) in CON_HERRAMIENTAS
 
 
 @dataclass
@@ -90,10 +96,10 @@ class TurnoDelAgente:
 
 def herramientas_para(proveedor: str, herramientas: list[dict]) -> list | dict:
     """Traduce `AGENT_TOOLS` al formato del proveedor."""
-    p = proveedor.strip().lower()
-    if p == "anthropic":
+    familia = _familia(proveedor)
+    if familia == "anthropic":
         return herramientas
-    if p in FAMILIA_OPENAI:
+    if familia in FAMILIA_OPENAI:
         return [
             {
                 "type": "function",
@@ -105,7 +111,7 @@ def herramientas_para(proveedor: str, herramientas: list[dict]) -> list | dict:
             }
             for h in herramientas
         ]
-    if p == "gemini":
+    if familia == "gemini":
         return [{"function_declarations": [
             {
                 "name": h["name"],
@@ -148,12 +154,12 @@ def uso_del_turno(proveedor: str, crudo: dict) -> tuple[int, int]:
     Revisión 2026-11: los turnos del agente no pasaban por `call_ai` y su gasto
     no se apuntaba en ninguna parte. Cada proveedor lo dice en su campo.
     """
-    p = (proveedor or "").strip().lower()
+    familia = _familia(proveedor)
     crudo = crudo or {}
-    if p == "anthropic":
+    if familia == "anthropic":
         u = crudo.get("usage") or {}
         return int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
-    if p == "gemini":
+    if familia == "gemini":
         u = crudo.get("usageMetadata") or {}
         return int(u.get("promptTokenCount") or 0), int(u.get("candidatesTokenCount") or 0)
     u = crudo.get("usage") or {}
@@ -164,13 +170,13 @@ def pedir_turno(*, proveedor: str, api_key: str, modelo: str, base_url: str,
                 mensajes: list, system: str, herramientas: list[dict],
                 max_tokens: int = 4096) -> TurnoDelAgente:
     """Un turno del agente contra el proveedor que sea."""
-    p = proveedor.strip().lower()
-    if p == "anthropic":
+    familia = _familia(proveedor)
+    if familia == "anthropic":
         return _turno_anthropic(api_key, modelo, mensajes, system, herramientas, max_tokens)
-    if p in FAMILIA_OPENAI:
+    if familia in FAMILIA_OPENAI:
         return _turno_openai(base_url, api_key, modelo, mensajes, system,
                              herramientas, max_tokens)
-    if p == "gemini":
+    if familia == "gemini":
         return _turno_gemini(api_key, modelo, mensajes, system, herramientas, max_tokens)
     raise ErrorConCodigo("ia_proveedor_sin_herramientas", detail=f"El proveedor '{proveedor}' no soporta herramientas", proveedor=proveedor)
 
@@ -183,9 +189,9 @@ def mensajes_del_turno(proveedor: str, turno: TurnoDelAgente,
     Anthropic y Gemini agrupan todos los resultados en uno, y OpenAI manda uno
     por llamada.
     """
-    p = proveedor.strip().lower()
+    familia = _familia(proveedor)
 
-    if p == "anthropic":
+    if familia == "anthropic":
         return [
             {"role": "assistant", "content": turno.crudo.get("content", [])},
             {"role": "user", "content": [
@@ -194,7 +200,7 @@ def mensajes_del_turno(proveedor: str, turno: TurnoDelAgente,
             ]},
         ]
 
-    if p in FAMILIA_OPENAI:
+    if familia in FAMILIA_OPENAI:
         mensaje_asistente = turno.crudo.get("choices", [{}])[0].get("message", {})
         salida = [mensaje_asistente]
         salida += [
@@ -204,7 +210,7 @@ def mensajes_del_turno(proveedor: str, turno: TurnoDelAgente,
         ]
         return salida
 
-    if p == "gemini":
+    if familia == "gemini":
         partes_modelo = (turno.crudo.get("candidates", [{}])[0]
                          .get("content", {}).get("parts", []))
         return [
@@ -322,7 +328,7 @@ def _json_o_vacio(bruto) -> dict:
 
 def primer_mensaje(proveedor: str, instruccion: str) -> list[dict]:
     """La conversación inicial, en la forma que espera cada proveedor."""
-    if proveedor.strip().lower() == "gemini":
+    if _familia(proveedor) == "gemini":
         return [{"role": "user", "parts": [{"text": instruccion}]}]
     return [{"role": "user", "content": instruccion}]
 

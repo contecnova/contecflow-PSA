@@ -160,6 +160,9 @@ def _dispatch_invalidation(raw_payload) -> None:
         elif scope == "integration":
             from app.services import integration_credentials_service as _ic
             _ic._invalidate_cache_local(key)
+        elif scope == "politicas":   # PENDIENTE 14: rol, matriz GRC y ABAC (app/core/cache_de_politicas.py)
+            from app.core import cache_de_politicas as _cp
+            _cp.invalidar_local(key)
     except Exception as exc:
         logger.warning("settings pub/sub dispatch failed: %s", exc)
 

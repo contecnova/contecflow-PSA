@@ -109,7 +109,7 @@ de un padre nulable si viene relleno o del código que crea la fila.
 | Módulo (`app/models`) | Tablas |
 |---|---|
 | `abac` | `abac_attribute_definitions`, `abac_policies` (`policy_audit_log` retirada en la 243) |
-| `activity` | `activity_events` |
+| `activity` | (`activity_events` retirada en la 270) |
 | `advanced_config` | `custom_fields`, `custom_roles`, `numbering_sequences`, `offices`, `project_templates`, `rate_tables`, `task_types`, `vacation_policies` |
 | `ai_chat` | `ai_action_logs`, `ai_answer_feedback`, `ai_contracts`, `ai_governance_configs`, `ai_meetings`, `ai_predictions`, `ai_prompt_templates` |
 | `ai_governance` | `ai_guardrail_policies` (`ai_guardrail_audit_logs` retirada en la 243) |

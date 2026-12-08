@@ -141,7 +141,6 @@ ABAC_COVERED_PREFIXES: dict[str, tuple[str, str]] = {
     "/api/v1/alm":                   ("alm",              "read"),
     "/api/v1/bpmn-processes":        ("process",          "read"),
     "/api/v1/automations":           ("automation",       "read"),
-    "/api/v1/automation-workflows":  ("automation",       "read"),
     "/api/v1/enterprise":            ("enterprise",       "read"),
 
     # ── Documentos y comunicación ──────────────────────────────────────────────
@@ -170,8 +169,6 @@ ABAC_COVERED_PREFIXES: dict[str, tuple[str, str]] = {
 
     # ── IA ─────────────────────────────────────────────────────────────────────
     "/api/v1/ai":                    ("ai",               "read"),
-    "/api/v1/ai-chat":               ("ai",               "read"),
-    "/api/v1/ai-modules":            ("ai",               "read"),
     "/api/v1/ai-planning":           ("ai",               "read"),
     "/api/v1/ai-providers":          ("ai",               "read"),
     "/api/v1/oracle":                ("ai",               "read"),

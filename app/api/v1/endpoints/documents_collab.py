@@ -6,7 +6,7 @@ import base64
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, get_db, requiere_capacidad
+from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIListResponse
 from app.models.user import User
 from app.services.documents_collab_service import (
@@ -39,7 +39,7 @@ async def save_collab_snapshot(
     doc_id: str,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("documentos.ver")),  # PENDIENTE 23
     _rol: User = Depends(requiere_capacidad("colaboracion.usar")),  # auditoria 2026-09: dominio: los documentos ya tienen permisos por documento; el rol solo excluye al externo
 ):
     # Audit #C7: async is required to read the raw body without blocking; DB
@@ -60,7 +60,7 @@ async def save_collab_snapshot(
 def load_collab_snapshot(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("documentos.ver")),  # PENDIENTE 23
 ):
     _puede_leer(db, doc_id, current_user)   # revisión 2026-11: antes sin permiso del documento
     snap = svc_load_snapshot(db, doc_id)
@@ -79,7 +79,7 @@ def load_collab_snapshot(
 def collab_snapshot_history(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("documentos.ver")),  # PENDIENTE 23
 ):
     _puede_leer(db, doc_id, current_user)   # revisión 2026-11: antes sin permiso del documento
     snaps = svc_get_history(db, doc_id)

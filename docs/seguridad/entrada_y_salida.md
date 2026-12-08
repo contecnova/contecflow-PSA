@@ -210,7 +210,7 @@ Antes, todo Graph salía con los `AZURE_TENANT_ID/CLIENT_ID/CLIENT_SECRET` globa
 
 Con credencial propia, los equipos, canales y sitios alcanzables son los del tenant de esa empresa, que es justo lo que su aplicación de Azure autoriza. Con la de plataforma, sigue valiendo para todo el tenant del operador. Por eso es opt-in, y en esa configuración el aislamiento depende de la validación de UPN (`buzon_de_la_organizacion`).
 
-**Pendiente (dato, no código):** las empresas que hoy funcionan con los `AZURE_*` globales dejan de tener Graph al actualizar hasta que guarden su credencial o el operador active `M365_PLATFORM_CREDENTIALS_ENABLED`. Es intencionado y hay que avisarlo en la nota de versión.
+**Pendiente (dato, no código):** las empresas que hoy funcionan con los `AZURE_*` globales dejan de tener Graph al actualizar hasta que guarden su credencial o el operador active `M365_PLATFORM_CREDENTIALS_ENABLED`. Es intencionado y está avisado en el CHANGELOG («Avisos al actualizar», PENDIENTE 12, 04-12-2026).
 
 ## 12. Pruebas de conexión: qué verifican de verdad
 

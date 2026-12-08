@@ -276,7 +276,7 @@ sin miembros: la empresa los rellena).
 | `demand_step_states` | Estado de cada paso por fase y ronda (votos, decisor, solicitud del motor de aprobaciones) |
 | `demand_transitions` | **Log inmutable** de transiciones (hash encadenado) |
 | `demand_field_versions` | Versiones de los campos críticos (append-only) |
-| `demand_documents` | Repositorio documental del expediente, etiquetado por fase |
+| (gestor documental, módulo `demanda`) | Repositorio documental del expediente, etiquetado por fase: desde la migración 268 (PENDIENTE 27) son documentos del gestor con enlace `demand_request` (docs/DOCUMENTOS.md §28); antes, tabla `demand_documents`. Retención propia: tipo `demand_documents` |
 | `demand_comments` | Comentarios (internos o visibles para el cliente) |
 
 Datos personales: los adjuntos pueden llevarlos (`personal_data` lo marca quien

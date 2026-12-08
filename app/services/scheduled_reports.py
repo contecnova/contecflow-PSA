@@ -34,10 +34,13 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Optional
 
 from app.models.billing_reports import ScheduledReport
+# PENDIENTE 31 (07-12-2026, D-12): cuándo toca y por dónde sale, en un solo sitio para los dos tipos de programa.
+from app.services import envios_programados as envios
+from app.services.envios_programados import EnvioParcial, HORA_DE_ENVIO_POR_DEFECTO  # noqa: F401 (nombres de siempre)
 from app.services.textos_de_salida import texto
 
 logger = logging.getLogger("contecflow.scheduled_reports")
@@ -45,55 +48,8 @@ logger = logging.getLogger("contecflow.scheduled_reports")
 #: Programas del generador único de informes (`bi_report_delivery_service`, migración 221).
 TIPO_INFORME = "informe"
 
-#: Hora local de envio si el informe no fija `send_hour` (antes un 8 escrito en
-#: `_get_next_run` e interpretado en UTC; ronda 2 auditoria 2026-11-22).
-HORA_DE_ENVIO_POR_DEFECTO = 8
-
-
-class EnvioParcial(RuntimeError):
-    """El correo salio para unos destinatarios y no para otros. No se reintenta
-    entero: se reenviaria a quien ya lo recibio (ronda 2 auditoria 2026-11-22)."""
-
-
-# ── Scheduling helpers ────────────────────────────────────────────────────────
-
-def _get_next_run(frequency: str, from_dt: Optional[datetime] = None, *, send_hour: Optional[int] = None,
-                  day_of_week: Optional[int] = None, day_of_month: Optional[int] = None,
-                  zona=None) -> datetime:
-    """La próxima vez que toca, a la hora y el día configurados.
-
-    Revisión 2026-11: ignoraba `send_hour`, `day_of_week` y `day_of_month` y
-    sumaba un día o una semana a la última ejecución. Ronda 2 auditoría
-    2026-11-22: la hora es la LOCAL de la empresa (`zona`); antes era UTC y un
-    informe «a las 8» llegaba a las 9 o a las 10 en Madrid. Devuelve UTC.
-    """
-    if zona is not None:
-        base_utc = from_dt or datetime.now(timezone.utc)
-        if base_utc.tzinfo is None:
-            base_utc = base_utc.replace(tzinfo=timezone.utc)
-        local = _get_next_run(frequency, base_utc.astimezone(zona).replace(tzinfo=None),
-                              send_hour=send_hour, day_of_week=day_of_week, day_of_month=day_of_month)
-        return local.replace(tzinfo=zona).astimezone(timezone.utc)
-    import calendar
-    base = from_dt or datetime.now(timezone.utc)
-    hora = HORA_DE_ENVIO_POR_DEFECTO if send_hour is None else int(send_hour)
-    cand = base.replace(hour=hora, minute=0, second=0, microsecond=0)
-    if frequency == "daily":
-        return cand if cand > base else cand + timedelta(days=1)
-    if frequency == "monthly":
-        dia = int(day_of_month or 1)
-        anio, mes = base.year, base.month
-        for _ in range(2):
-            ultimo = calendar.monthrange(anio, mes)[1]
-            c = cand.replace(year=anio, month=mes, day=min(dia, ultimo))
-            if c > base:
-                return c
-            anio, mes = (anio + 1, 1) if mes == 12 else (anio, mes + 1)
-        return c
-    # semanal (y por defecto): el día de la semana configurado, lunes si no hay
-    dow = 0 if day_of_week is None else int(day_of_week)
-    c = cand + timedelta(days=(dow - cand.weekday()) % 7)
-    return c if c > base else c + timedelta(weeks=1)
+#: PENDIENTE 31 (D-12): el cálculo por frecuencia vive en `envios_programados` (un solo «¿toca?»).
+_get_next_run = envios.siguiente_por_frecuencia
 
 
 def proxima_ejecucion(report, desde: Optional[datetime] = None, zona=None) -> datetime:
@@ -111,9 +67,7 @@ def proxima_ejecucion(report, desde: Optional[datetime] = None, zona=None) -> da
             sesion = None
         if sesion is not None:
             zona = _zona_del_informe(report, sesion)
-    return _get_next_run(report.frequency, desde, send_hour=getattr(report, "send_hour", None),
-                         day_of_week=getattr(report, "day_of_week", None),
-                         day_of_month=getattr(report, "day_of_month", None), zona=zona)
+    return envios.proxima_ejecucion(report, desde, zona=zona)
 
 
 def _zona_del_informe(report, db):
@@ -126,72 +80,24 @@ def _zona_del_informe(report, db):
         return None
 
 
-# ── Email sender ──────────────────────────────────────────────────────────────
+# ── Resumen para Slack ────────────────────────────────────────────────────────
 
-def _send_email(recipients: list[str], subject: str, html_body: str, pdf_bytes: bytes, filename: str) -> None:
-    """Envia el informe por el camino comun (`entrega_saliente`). Lanza si no sale.
-
-    Revisión 2026-11: sin SMTP el envío quedaba como correcto sin enviar nada.
-    Auditoria 2026-11 (#35): un mensaje por destinatario, como el informe BI
-    (antes uno solo con todos en `To`: cada destinatario veia a los demas).
-    """
-    from app.services.entrega_saliente import enviar_informe_por_correo
-
-    fallidos = enviar_informe_por_correo(
-        recipients, subject, html_body,
-        adjunto=(filename, pdf_bytes, "application/pdf") if pdf_bytes else None,
-    )
-    if fallidos and len(fallidos) < len(recipients):
-        raise EnvioParcial(f"El informe no se pudo enviar a {len(fallidos)} de {len(recipients)} destinatarios")
-    if fallidos:
-        raise RuntimeError(f"El informe no se pudo enviar a {len(fallidos)} de {len(recipients)} destinatarios")
-    logger.info("Email sent: %s → %d destinatarios", subject, len(recipients))
-
-
-# ── Slack sender ──────────────────────────────────────────────────────────────
-
-def _send_slack(webhook_url: str, report_name: str, report_type: str, kpis: dict,
-                simbolo: Optional[str] = None, idioma: Optional[str] = None,
-                cuando: Optional[str] = None) -> None:
-    """Resumen del informe a un Incoming Webhook de Slack (API única `integrations`, D-13). No lanza.
-
-    `cuando`: la hora ya formateada en la zona de la empresa (con su etiqueta).
-    """
-    from app.services.integrations import send_slack_message
+def _resumen_para_slack(kpis: dict, simbolo: Optional[str], idioma: Optional[str], cuando: Optional[str]) -> str:
+    """Los KPIs del informe, en el idioma de la empresa, para `envios.por_slack` (D-12: un solo envío a Slack)."""
     from app.services.formato_regional import formatear_importe, sello_de_hora, simbolo_de_moneda
-    from app.services.textos_de_salida import texto
     simbolo = simbolo or simbolo_de_moneda()
     cuando = cuando or sello_de_hora(codigo_idioma=idioma)
-
-    type_emoji = {
-        "executive_summary": ":bar_chart:",
-        "utilization": ":busts_in_silhouette:",
-        "pipeline": ":mega:",
-        "portfolio": ":briefcase:",
-        "custom": ":page_facing_up:",
-    }
-    emoji = type_emoji.get(report_type, ":page_facing_up:")
-
-    lines = [f"{emoji} *{report_name}*"]
-    if kpis:
-        if kpis.get("active_projects") is not None:
-            lines.append(f"• {texto('informe.kpi.active_projects', idioma)}: *{kpis['active_projects']}*")
-        if kpis.get("avg_margin_pct") is not None:
-            lines.append(f"• {texto('programado.slack.margen', idioma)}: *{kpis['avg_margin_pct']}%*")
-        if kpis.get("pipeline_weighted") is not None:
-            lines.append(f"• {texto('informe.kpi.pipeline_weighted', idioma)}: "
-                         f"*{formatear_importe(kpis['pipeline_weighted'], simbolo)}*")
-        if kpis.get("hours_mtd") is not None:
-            lines.append(f"• {texto('informe.kpi.hours_mtd', idioma)}: *{kpis['hours_mtd']}h*")
-        if kpis.get("billability_pct") is not None:
-            lines.append(f"• {texto('informe.kpi.billability_pct', idioma)}: *{kpis['billability_pct']}%*")
-    lines.append(f"_{texto('programado.slack.generado', idioma, cuando=cuando)}_")
-
-    r = send_slack_message(webhook_url, "\n".join(lines), username=None, icon_emoji=None)
-    if r["ok"]:
-        logger.info("Slack notification sent for '%s': %s", report_name, r.get("status"))
-    else:
-        logger.warning("Slack send failed for '%s': %s", report_name, r.get("error"))
+    lineas = []
+    for clave, etiqueta, valor in (
+            ("active_projects", "informe.kpi.active_projects", lambda v: f"{v}"),
+            ("avg_margin_pct", "programado.slack.margen", lambda v: f"{v}%"),
+            ("pipeline_weighted", "informe.kpi.pipeline_weighted", lambda v: formatear_importe(v, simbolo)),
+            ("hours_mtd", "informe.kpi.hours_mtd", lambda v: f"{v}h"),
+            ("billability_pct", "informe.kpi.billability_pct", lambda v: f"{v}%")):
+        if (kpis or {}).get(clave) is not None:
+            lineas.append(f"• {texto(etiqueta, idioma)}: *{valor(kpis[clave])}*")
+    lineas.append(f"_{texto('programado.slack.generado', idioma, cuando=cuando)}_")
+    return "\n".join(lineas)
 
 
 # ── HTML email body ───────────────────────────────────────────────────────────
@@ -334,7 +240,7 @@ def _execute_report(report: ScheduledReport, db) -> None:
         nombre = report.name.replace(" ", "_")[:40]
         marca_fichero = "".join(ch for ch in marca if ch.isalnum() or ch in "-_") or "report"
         try:
-            _send_email(
+            envios.por_correo(
                 destinatarios,
                 texto("programado.asunto", idioma, marca=marca, nombre=report.name,
                       fecha=formatear_fecha(ahora.date(), idioma)),
@@ -342,8 +248,8 @@ def _execute_report(report: ScheduledReport, db) -> None:
                     report.name, report_type, report.frequency,
                     proxima_ejecucion(report, zona=zona), idioma=idioma, marca=marca, cuando=cuando, zona=zona,
                 ),
-                pdf,
-                f"{marca_fichero}_{nombre}_{ahora.strftime('%Y%m%d')}.pdf",
+                adjunto=(f"{marca_fichero}_{nombre}_{ahora.strftime('%Y%m%d')}.pdf", pdf, "application/pdf")
+                if pdf else None,
             )
         except Exception as exc:
             # El correo sí propaga: es la entrega principal, y un informe que
@@ -354,8 +260,8 @@ def _execute_report(report: ScheduledReport, db) -> None:
     slack = getattr(report, "slack_webhook", None)
     if slack:
         from app.services.formato_regional import simbolo_de_moneda
-        _send_slack(slack, report.name, report_type, kpis, simbolo_de_moneda(db, org_id),
-                    idioma=idioma, cuando=cuando)
+        envios.por_slack(slack, report.name, _resumen_para_slack(kpis, simbolo_de_moneda(db, org_id), idioma, cuando),
+                         idioma=idioma)
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -373,6 +279,8 @@ def ejecutar_informes_vencidos(db, now: datetime | None = None) -> dict:
         (ScheduledReport.report_type.is_(None)) | (ScheduledReport.report_type != TIPO_INFORME),
         (ScheduledReport.next_run_at.is_(None)) | (ScheduledReport.next_run_at <= now),
     ).all()
+    # D-12: la misma decisión que los programas del generador único (`envios.vencido`).
+    reports = [r for r in reports if envios.vencido(r, now, zona=_zona_del_informe(r, db))]
     enviados = fallidos = 0
     e, f = _ejecutar_programas_de_informe(db, now)
     enviados, fallidos = enviados + e, fallidos + f
@@ -407,15 +315,17 @@ def ejecutar_informes_vencidos(db, now: datetime | None = None) -> dict:
 
 def _ejecutar_programas_de_informe(db, now: datetime) -> tuple[int, int]:
     """Los programas del generador único (`report_type = "informe"`, antes JSON de entregas de BI en
-    `app_settings`): misma tabla y mismo despacho; cada uno decide si toca por su cron o frecuencia."""
+    `app_settings`): misma tabla, mismo despacho y la misma decisión de «toca» (`envios.vencido`, D-12)."""
     from app.services import bi_report_delivery_service as entregas
     enviados = fallidos = 0
     filas = db.query(ScheduledReport).filter(ScheduledReport.is_active.is_(True),
                                              ScheduledReport.report_type == TIPO_INFORME).all()
     for fila in filas:
-        if not entregas.programa_vencido(fila, now):
+        zona = _zona_del_informe(fila, db)
+        if not envios.vencido(fila, now, zona=zona):
             continue
         try:
+            fila.next_run_at = envios.proxima_ejecucion(fila, now, zona=zona)   # D-12: como los demás programas
             resultado = entregas.ejecutar_programa(db, fila)
             if resultado.get("ok"):
                 enviados += 1
@@ -493,3 +403,23 @@ def execute_report_now(report_id: str, db) -> dict:
             logger.exception("Fallo persistiendo estado de error del informe '%s'", report.name)
             db.rollback()
         return {"ok": False, "error": str(exc)}
+
+
+def resumen_de_programas(db) -> dict:
+    """Agregados de los programas de la empresa (paneles de gobierno e inteligencia del BI).
+
+    PENDIENTE 31 (07-12-2026, D-12): antes `scheduled_reports_compat.summarize_scheduled_reports`, SQL a mano que
+    leía «las columnas que existan» por si la base iba atrasada respecto a las migraciones (el setup las aplica
+    siempre) y repetía a mano el filtro por empresa. Ahora consulta ORM con el filtro de empresa de toda la
+    aplicación (`TenantSession`).
+    """
+    from collections import Counter
+    filas = db.query(ScheduledReport.is_active, ScheduledReport.last_status, ScheduledReport.slack_webhook,
+                     ScheduledReport.frequency).all()
+    return {
+        "total": len(filas),
+        "active": sum(1 for f in filas if f.is_active),
+        "errored": sum(1 for f in filas if f.last_status == "error"),
+        "with_slack": sum(1 for f in filas if f.slack_webhook),
+        "by_frequency": dict(Counter(str(f.frequency or "unknown") for f in filas)),
+    }

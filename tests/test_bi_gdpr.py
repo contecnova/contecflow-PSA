@@ -64,10 +64,10 @@ def test_create_dsr_portability(client, admin_token):
 
 
 def test_create_dsr_restriction(client, admin_token):
-    """Auditoría 22-11-2026 (A60): la restricción no tiene circuito que la aplique:
-    se rechaza (422) en vez de aceptarla y no hacer nada."""
+    """Migración 263 (PENDIENTE 7): la limitación (art. 18) ya tiene circuito; antes 422 (A60)."""
     r = client.post("/api/v1/bi/gdpr/dsr", json={"user_id": "rest-user", "request_type": "restriction"}, headers=auth(admin_token))
-    assert r.status_code == 422
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["data"]["request_type"] == "restriction"
 
 
 def test_get_single_dsr(client, admin_token):

@@ -1,10 +1,12 @@
 // Constantes y tipos compartidos por el centro de IA. 23-11-2026: troceado de AIHubPage sin cambio de comportamiento.
-import { PROVIDER_META, PROVIDER_DOCS } from '../constants/api'
+// PENDIENTE 8 (04-12-2026): fuera la lista fija de 8 proveedores (nombre, color y enlace) del frontend; todo sale del
+// catálogo del servidor (`GET /ai-providers/catalog`), el mismo que usa el backend.
 import { type CSSProperties } from 'react'
+import type { EntradaCatalogoIa } from '../services/api/tipos-grc'
 
-export const PMETA = PROVIDER_META as Record<string, { name: string; icon: string; color: string }>
-
-export const PDOCS = PROVIDER_DOCS as Record<string, string>
+/** Descripción del proveedor en el idioma de la persona (o en inglés, o la primera que haya). */
+export const descripcionDe = (entrada: Partial<EntradaCatalogoIa> | undefined, lang: string): string =>
+  entrada?.descripcion?.[lang] || entrada?.descripcion?.en || Object.values(entrada?.descripcion || {})[0] || ''
 
 export const STATUS_KEYS = ['active', 'inactive', 'error'] as const
 

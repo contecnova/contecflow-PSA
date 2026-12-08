@@ -19,6 +19,9 @@ from app.services.ai_provider_service.catalogo import (
     _normalize_ollama_base,
     _normalize_openai_base,
     _validate_model,
+    familia_de,
+    modelo_por_defecto,
+    requiere_clave,
 )
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto
@@ -382,30 +385,21 @@ def list_models_for_provider(provider) -> list[str]:
     api_key = decrypt_value(provider.api_key) if provider.api_key else ""
     base_url = (provider.api_base_url or PROVIDER_CATALOG.get(provider_type, {}).get("base_url") or "").strip()
 
-    if provider_type == "ollama":
+    # PENDIENTE 8 (04-12-2026): por la FAMILIA de API del catálogo, no por una lista de nombres; cualquier
+    # proveedor nuevo del catálogo (o «compatible con OpenAI» con su dirección) lista sus modelos sin tocar código.
+    familia = familia_de(provider_type)
+    nombre = PROVIDER_CATALOG.get(provider_type, {}).get("name") or provider_type
+    if requiere_clave(provider_type) and not api_key:
+        raise ErrorConCodigo("ia_falta_api_key", detail=f"Falta API key para listar modelos de {nombre}", proveedor=nombre)
+    if familia == "ollama":
         return _list_ollama_models(base_url or settings.OLLAMA_BASE_URL)
-
-    if provider_type == "anthropic":
-        if not api_key:
-            raise ErrorConCodigo("ia_falta_api_key", detail="Falta API key para listar modelos de Anthropic", proveedor="Anthropic")
+    if familia == "anthropic":
         return _list_anthropic_models(api_key)
-
-    if provider_type == "gemini":
-        if not api_key:
-            raise ErrorConCodigo("ia_falta_api_key", detail="Falta API key para listar modelos de Gemini", proveedor="Gemini")
+    if familia == "gemini":
         return _list_gemini_models(api_key)
-
-    if provider_type in ("openai", "groq", "mistral", "deepseek"):
-        if not api_key:
-            raise ErrorConCodigo("ia_falta_api_key", detail=f"Falta API key para listar modelos de {provider_type}", proveedor=provider_type)
-        return _list_openai_compatible_models(base_url, api_key)
-
     if provider_type == "azure":
-        if not api_key:
-            raise ErrorConCodigo("ia_falta_api_key", detail="Falta API key para listar modelos de Azure", proveedor="Azure")
         return _list_azure_models(base_url, api_key)
-
-    raise ErrorConCodigo("proveedor_no_soportado", detail=f"Proveedor no soportado para list models: {provider_type}", proveedor=provider_type)
+    return _list_openai_compatible_models(base_url, api_key)
 
 
 def sync_provider_models(db: Session, provider) -> list[str]:
@@ -432,7 +426,7 @@ def sync_provider_models(db: Session, provider) -> list[str]:
 def call_provider(provider, messages: list, system: str = None,
                   model: str = None, max_tokens: int = None, temperature: float = None) -> dict:
     """Unified dispatcher for all AI providers."""
-    model       = model or provider.default_model or "default"
+    model       = model or provider.default_model or modelo_por_defecto(provider.provider) or "default"
     _validate_model(provider.provider, model)
     max_tokens  = max_tokens or provider.max_tokens or 2000
     # `or` convertia una temperatura 0.0 guardada en 0.7.
@@ -442,19 +436,18 @@ def call_provider(provider, messages: list, system: str = None,
     api_key     = decrypt_value(raw_key) if raw_key else ""
     base_url    = provider.api_base_url or ""
 
-    if provider.provider == "anthropic":
+    # PENDIENTE 8: por familia de API (catálogo); cualquier compatible con OpenAI va por `_call_openai_compat`.
+    familia = familia_de(provider.provider)
+    if familia == "anthropic":
         return _call_anthropic(api_key, model, messages, system, max_tokens, temperature)
-    elif provider.provider in ("openai", "groq", "mistral", "azure", "deepseek"):
-        return _call_openai_compat(
-            base_url or PROVIDER_CATALOG.get(provider.provider, {}).get("base_url", ""),
-            api_key, model, messages, system, max_tokens, temperature,
-        )
-    elif provider.provider == "gemini":
+    if familia == "gemini":
         return _call_gemini(api_key, model, messages, system, max_tokens, temperature)
-    elif provider.provider == "ollama":
+    if familia == "ollama":
         return _call_ollama(base_url or settings.OLLAMA_BASE_URL, model, messages, system, max_tokens, temperature)
-    else:
-        raise ErrorConCodigo("proveedor_no_soportado", proveedor=provider.provider)
+    base = base_url or PROVIDER_CATALOG.get(getattr(provider.provider, "value", provider.provider), {}).get("base_url", "")
+    if not base:
+        raise ErrorConCodigo("integracion_no_configurada", detail="Base URL vacía", nombre=str(provider.provider))
+    return _call_openai_compat(base, api_key, model, messages, system, max_tokens, temperature)
 
 
 # ── Diagnóstico por proveedor ─────────────────────────────────────────────────
@@ -482,7 +475,7 @@ def diagnose_provider(provider) -> dict:
     }
 
     # --- Step 1: check api_key present (not needed for Ollama) ---
-    if provider_type != "ollama" and not api_key:
+    if requiere_clave(provider_type) and not api_key:
         result["error"] = "API key ausente o no se pudo desencriptar"
         result["status"] = "error"
         return result

@@ -55,6 +55,12 @@ def _redis():
 def _push_ws_notification(user_id: str, payload: dict) -> None:
     """Fire-and-forget: publish notification to Redis WS channel if available."""
     if not _REDIS_URL:
+        # PENDIENTE 15 (06-12-2026): sin Redis, a las conexiones de este proceso (instalación de un solo proceso).
+        try:
+            from app.services.service_desk.canales_en_vivo import _empujar
+            _empujar([user_id], payload)
+        except Exception as exc:  # noqa: BLE001 — el aviso es un extra; el navegador tiene su respaldo
+            logger.debug(f"WS local push failed (non-critical): {exc}")
         return
     try:
         from app.services.ws_manager import canal_de_usuario
@@ -82,6 +88,24 @@ def _tras_confirmar(sesion) -> None:
 @event.listens_for(Session, "after_rollback")
 def _tras_deshacer(sesion) -> None:
     sesion.info.pop(_PENDIENTES, None)
+
+
+#: Mensaje por WebSocket cuando cambia el cronómetro de una persona (PENDIENTE 15, 06-12-2026).
+AVISO_DE_CRONOMETRO = {"type": "timer"}
+
+
+@event.listens_for(Session, "after_flush")
+def _cronometro_cambiado(sesion, flush_context) -> None:
+    """Empezar, pausar, reanudar, parar o descartar el cronómetro (pantalla, MCP o cualquier otra vía) avisa a las
+    pestañas de esa persona por WebSocket al confirmarse; el navegador ya no lo sondea cada 5 s."""
+    from app.models.imputation import TimerSession
+    pendientes = sesion.info.get(_PENDIENTES) or []
+    for obj in (*sesion.new, *sesion.dirty, *sesion.deleted):
+        if isinstance(obj, TimerSession) and obj.user_id:
+            entrada = (str(obj.user_id), AVISO_DE_CRONOMETRO)
+            if entrada not in pendientes:
+                _empujar_al_confirmar(sesion, *entrada)
+                pendientes = sesion.info[_PENDIENTES]
 
 
 async def publish_user_notification(user_id: str, payload: dict) -> None:

@@ -154,6 +154,21 @@ MODULOS: dict[str, Modulo] = {
             _c("caducidad_avisada_en", "fecha", "Aviso de caducidad enviado el", "Expiry notice sent on",
                "到期提醒发送日期"),
             _c("activo", "booleano", "Activo", "Active", "有效"))),
+    # PENDIENTE 27 (06-12-2026, migración 268): el repositorio del expediente del flujo de demanda.
+    "demanda": Modulo(
+        "demanda", "sistema_documento_de_demanda",
+        {"es": "Documento del expediente de demanda", "en": "Demand request document", "zh": "需求申请文档"},
+        ALMACEN_DOCUMENTOS, {"demand_request": ("app.models.demanda", "DemandRequest")}, "demand_documents",
+        campos=(
+            _c("etiqueta", "lista", "Etiqueta (fase o anexo)", "Tag (phase or annex)", "标签(阶段或附件)"),
+            _c("fase", "texto", "Fase", "Phase", "阶段"),
+            _c("anexo", "booleano", "Anexo registrado", "Registered annex", "登记附件"),
+            _c("datos_personales", "booleano", "Contiene datos personales", "Contains personal data", "包含个人数据"),
+            _c("interno", "booleano", "Interno (el cliente no lo ve)", "Internal (hidden from the client)",
+               "内部(客户不可见)"),
+            _c("subido_por_cliente", "texto", "Subido por el cliente (usuario del portal)",
+               "Uploaded by the client (portal user)", "由客户上传(门户用户)"),
+            _c("subido_por", "texto", "Subido por", "Uploaded by", "上传者"))),
 }
 
 

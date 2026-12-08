@@ -104,7 +104,7 @@ from app.models.git_integration import GitPullRequest, GitDeployment, PRStatus, 
 from app.models.esign import ESignEnvelope, ESignSigner, ESignProvider, ESignStatus  # noqa: F401
 from app.models.nps import ClientNPS, ClientHealthSnapshot, NPSCategory  # noqa: F401
 from app.models.activity import (  # noqa: F401
-    ActivityEvent, ProjectHealthSnapshot,
+    ProjectHealthSnapshot,
     RecurringTask, RecurringFreqType,
     ResourceDemandForecast, VendorScore,
 )
@@ -186,7 +186,7 @@ from app.models.bi_collaboration import (  # noqa: F401
 from app.models.cab import (  # noqa: F401
     VotoDeComite, MaintenanceWindow, ChangeRequestWindow,
     EmailTemplate, EmailLog,
-    GDPRRequest, IntegrationConfig, CommitLink,
+    GDPRRequest, RgpdLimitacion, IntegrationConfig, CommitLink,
     CalendarEvent,
     DashboardWidget, OnboardingState, ProjectRiskScore,
 )
@@ -257,7 +257,7 @@ from app.models.clientes_internos import (  # noqa: F401,E402
 # Flujo de demanda configurable (rev. 195, 22-11-2026, docs/FLUJO_DE_DEMANDA.md)
 from app.models.demanda import (  # noqa: F401,E402
     DemandRequestType, DemandFlow, DemandRequest, DemandStepState, DemandTransition,
-    DemandFieldVersion, DemandDocument, DemandComment,
+    DemandFieldVersion, DemandComment,
 )
 # Políticas de cuenta (rev. 199, 23-11-2026, docs/seguridad/politicas_de_cuenta.md)
 from app.models.seguridad_de_cuentas import (  # noqa: F401,E402

@@ -1193,6 +1193,8 @@ El historial del ticket, la línea del SLA y el historial de cada CI ya no son t
   avisos e incumplimientos de SLA, OLA y UC son su evento de ticket (una sola entrada por hecho).
 - **Historial del CI** (`GET /sd/cmdb/{id}/changelog`, deriva del descubrimiento, vista por máquina del software):
   misma forma; el resumen sale en el idioma de quien mira (claves `historial.ci_*` y `historial.sw_*`).
-- **Escalado:** `sd_escalation_logs` se queda como control del motor (qué regla disparó en qué ticket y cuándo); el
-  evento `escalated` de la cadena lleva el id de la regla.
+- **Escalado:** el evento `escalated` de la cadena lleva el id de la regla. Desde el 07-12-2026 (PENDIENTE 30,
+  migración 270) es el **único** registro del disparo: el motor lee de ahí el último disparo de cada regla en cada
+  ticket (`metadata.disparado_en`), y la lista «Últimos escalados» de Ajustes y la métrica de BI también;
+  `sd_escalation_logs`, que guardaba lo mismo, se retiró.
 - El historial ya no desaparece al borrar el ticket o el CI; lo importado conserva su id en pantalla.

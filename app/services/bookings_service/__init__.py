@@ -36,11 +36,6 @@ from app.services.bookings_service.divisas import (  # noqa: F401
 
 from app.services.bookings_service.sla import (  # noqa: F401
     serialize_schedule,
-    list_sla_schedules_records,
-    create_sla_schedule_record,
-    calculate_sla_deadline_record,
-    add_holidays_record,
-    delete_holiday_record,
 )
 
 from app.services.bookings_service.api_keys import (  # noqa: F401

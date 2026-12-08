@@ -55,3 +55,29 @@ def test_volver_al_estado_anterior_suma_los_minutos_en_pausa(client, admin_token
     t = db.query(Ticket).filter(Ticket.id == tid).one()
     assert t.sla_paused_at is None
     assert 89 <= (t.sla_pause_minutes or 0) <= 91
+
+
+def test_pausa_de_facturacion_no_cuenta_dos_veces(client, admin_token, db):
+    """PENDIENTE 3 (04-12-2026): al reanudar desde facturación los vencimientos NO se corren; la pausa va
+    solo en `sla_pause_minutes` (la suman los lectores) y queda en el historial del ticket."""
+    from app.models.service_desk import SLAPolicy
+    tid = _ticket(client, admin_token)
+    politica = SLAPolicy(name="24x7 fact", organization_id="1", business_hours_only=False)
+    db.add(politica)
+    db.flush()
+    db.query(Ticket).filter(Ticket.id == tid).update({"sla_policy_id": politica.id})
+    db.commit()
+    _, due_antes = _due(db, tid)
+    url = f"/api/v1/billing-reports/itsm-metrics/pause-sla/{tid}"
+    r = client.post(url, headers=auth(admin_token), json={"action": "pause"})
+    assert r.status_code == 200, r.text
+    db.query(Ticket).filter(Ticket.id == tid).update(
+        {"sla_paused_at": datetime.now(timezone.utc) - timedelta(minutes=60)})
+    db.commit()
+    r = client.post(url, headers=auth(admin_token), json={"action": "resume"})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    t = db.query(Ticket).filter(Ticket.id == tid).one()
+    assert t.sla_paused_at is None
+    assert 59 <= (t.sla_pause_minutes or 0) <= 61
+    assert t.sla_resolution_due == due_antes   # el vencimiento guardado no se mueve

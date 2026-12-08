@@ -44,72 +44,82 @@ def _modelos(proveedor: str) -> list:
     return _MODELOS.get(proveedor, [])
 
 
-PROVIDER_CATALOG = {
-    "anthropic": {
-        "name": "Anthropic (Claude)",
-        "icon": "🟠",
-        "models": _modelos("anthropic"),
-        "base_url": settings.ANTHROPIC_API_URL,
-        "key_hint": "sk-ant-...",
-        "docs_url": settings.ANTHROPIC_DOCS_URL,
-    },
-    "openai": {
-        "name": "OpenAI",
-        "icon": "🟢",
-        "models": _modelos("openai"),
-        "base_url": settings.OPENAI_API_URL,
-        "key_hint": "sk-...",
-        "docs_url": settings.OPENAI_DOCS_URL,
-    },
-    "gemini": {
-        "name": "Google (Gemini)",
-        "icon": "🔵",
-        "models": _modelos("gemini"),
-        "base_url": settings.GEMINI_API_URL,
-        "key_hint": "AIza...",
-        "docs_url": settings.GEMINI_DOCS_URL,
-    },
-    "deepseek": {
-        "name": "DeepSeek",
-        "icon": "🐋",
-        "models": _modelos("deepseek"),
-        "base_url": settings.DEEPSEEK_API_URL,
-        "key_hint": "sk-...",
-        "docs_url": settings.DEEPSEEK_DOCS_URL,
-    },
-    "groq": {
-        "name": "Groq (ultra rápido)",
-        "icon": "⚡",
-        "models": _modelos("groq"),
-        "base_url": settings.GROQ_API_URL,
-        "key_hint": "gsk_...",
-        "docs_url": settings.GROQ_DOCS_URL,
-    },
-    "mistral": {
-        "name": "Mistral AI",
-        "icon": "🌪",
-        "models": _modelos("mistral"),
-        "base_url": settings.MISTRAL_API_URL,
-        "key_hint": "...",
-        "docs_url": settings.MISTRAL_DOCS_URL,
-    },
-    "ollama": {
-        "name": "Ollama (local)",
-        "icon": "🦙",
-        "models": _modelos("ollama"),
-        "base_url": settings.OLLAMA_BASE_URL + "/api/chat",
-        "key_hint": "(no requiere clave)",
-        "docs_url": settings.OLLAMA_DOCS_URL,
-    },
-    "azure": {
-        "name": "Azure OpenAI",
-        "icon": "☁️",
-        "models": _modelos("azure"),
-        "base_url": settings.AZURE_OPENAI_API_URL,
-        "key_hint": "(Azure API key)",
-        "docs_url": settings.AZURE_OPENAI_DOCS_URL,
-    },
-}
+PROVIDER_CATALOG: dict = {}
+"""Catálogo de proveedores de IA (PENDIENTE 8, 04-12-2026: IA agnóstica en toda la plataforma).
+
+Antes eran 8 proveedores escritos aquí y en varios sitios más (vectores, ticket al PR, voz a texto, la guía de la
+pantalla). Ahora es un DATO: `_proveedores` de `app/core/ai_models.json` (o del de `AI_MODELS_CATALOG_PATH`), con la
+familia de API de cada uno (`anthropic` | `openai` | `gemini` | `ollama`), su dirección, sus capacidades (`chat`,
+`embeddings`, `stt`, `vision`), si es local y su descripción por idioma. Añadir un proveedor es añadir una entrada; la
+lista de modelos la da el propio proveedor (descubrimiento) y la del catálogo es solo la de partida y los precios.
+"""
+
+
+def _url_de(clave: str, entrada: dict) -> str:
+    ajuste = entrada.get("ajuste_url")
+    url = (getattr(settings, ajuste, "") if ajuste else "") or entrada.get("base_url") or ""
+    # Ollama: la dirección del ajuste es la del servidor; la de chat lleva /api/chat (compatibilidad).
+    return url + "/api/chat" if entrada.get("familia") == "ollama" and url and not url.endswith("/api/chat") else url
+
+
+for _clave, _entrada in (_MODELOS.get("_proveedores") or {}).items():
+    PROVIDER_CATALOG[_clave] = {
+        "name": _entrada.get("name") or _clave,
+        "icon": "",
+        "color": _entrada.get("color") or "",
+        "familia": _entrada.get("familia") or "openai",
+        "capacidades": list(_entrada.get("capacidades") or ["chat"]),
+        "local": bool(_entrada.get("local")),
+        "requiere_clave": bool(_entrada.get("requiere_clave", True)),
+        "descripcion": dict(_entrada.get("descripcion") or {}),
+        "models": _modelos(_clave),
+        "base_url": _url_de(_clave, _entrada),
+        "key_hint": _entrada.get("key_hint") or "",
+        "docs_url": _entrada.get("docs_url") or "",
+    }
+
+
+def familia_de(tipo) -> str:
+    """Familia de API del tipo de proveedor (`anthropic` | `openai` | `gemini` | `ollama`).
+
+    Un tipo que no está en el catálogo se trata como compatible con OpenAI: es lo que ofrecen casi todos.
+    """
+    tipo = getattr(tipo, "value", tipo)
+    return (PROVIDER_CATALOG.get(str(tipo or "")) or {}).get("familia") or "openai"
+
+
+def tiene_capacidad(tipo, capacidad: str) -> bool:
+    tipo = getattr(tipo, "value", tipo)
+    entrada = PROVIDER_CATALOG.get(str(tipo or ""))
+    return entrada is None or capacidad in entrada.get("capacidades", [])
+
+
+def proveedores_con(capacidad: str) -> list[str]:
+    """Tipos de proveedor del catálogo que ofrecen `capacidad` (`chat`, `embeddings`, `stt`, `vision`)."""
+    return [k for k, v in PROVIDER_CATALOG.items() if capacidad in v.get("capacidades", [])]
+
+
+def requiere_clave(tipo) -> bool:
+    tipo = getattr(tipo, "value", tipo)
+    return bool((PROVIDER_CATALOG.get(str(tipo or "")) or {}).get("requiere_clave", True))
+
+
+def es_tipo_conocido(tipo) -> bool:
+    return str(getattr(tipo, "value", tipo) or "") in PROVIDER_CATALOG
+
+
+def modelo_por_defecto(tipo) -> str:
+    """Modelo de partida de un tipo de proveedor cuando ni el proveedor ni el ajuste dicen cuál (PENDIENTE 8).
+
+    Sale del catálogo, no del código: el marcado `predeterminado` o, sin marca, el más barato por entrada; sin
+    modelos en el catálogo (locales, compatibles), cadena vacía y manda la lista que dé el propio proveedor.
+    """
+    modelos = (PROVIDER_CATALOG.get(str(getattr(tipo, "value", tipo) or "")) or {}).get("models") or []
+    if not modelos:
+        return ""
+    marcado = next((m for m in modelos if m.get("predeterminado")), None)
+    elegido = marcado or min(modelos, key=lambda m: float(m.get("cost_in") or 0))
+    return str(elegido.get("id") or "")
 
 # ── Modelos retirados por proveedor ───────────────────────────────────────────
 # 19-11-2026: salen del mismo catálogo (`_retirados` de app/core/ai_models.json o

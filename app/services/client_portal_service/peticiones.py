@@ -307,9 +307,29 @@ def _next_cr_code(project_id: str, db: Session) -> str:
     return _next_code(db, org_id=org)
 
 
+def _solicitante_interno(fr, db: Session) -> Optional[str]:
+    """Quien pide internamente la CR que nace del portal (PENDIENTE 17, 06-12-2026).
+
+    El cliente no es un usuario interno: antes la solicitud de aprobación se creaba con `requested_by=None` y un
+    flujo «por responsable» no encontraba aprobador (se quedaba pendiente para siempre) y la SoD no tenía a quién
+    comparar. Ahora: el jefe del proyecto; si no tiene, quien presupuestó la solicitud (su respuesta auditada).
+    """
+    pm = db.query(ProjectModel.pm_id).filter(ProjectModel.id == fr.project_id).scalar()
+    if pm:
+        return pm
+    from app.models.enterprise import AuditLog
+    fila = (db.query(AuditLog.user_id)
+            .filter(AuditLog.resource == "feature_requests", AuditLog.resource_id == fr.id,
+                    AuditLog.action == "FEATURE_REQUEST_RESPOND", AuditLog.user_id.isnot(None))
+            .order_by(AuditLog.created_at.desc()).first())
+    return fila[0] if fila else None
+
+
 def _create_cr_from_fr(fr, db: Session):
     """Create a ChangeRequest mirroring a FeatureRequest and the matching approval request."""
     import uuid
+
+    solicitante = _solicitante_interno(fr, db)
 
     # 22-11-2026: la CR nace ENVIADA. La aprobación del cliente no es la aprobación
     # interna de Control de cambios: esa la decide el equipo (bandeja o Cambios).
@@ -326,6 +346,7 @@ def _create_cr_from_fr(fr, db: Session):
         scope_impact=fr.affected_area,
         status=ChangeRequestStatus.submitted,
         submitted_at=datetime.now(timezone.utc),
+        requested_by=solicitante,
     )
     db.add(cr)
     db.flush()
@@ -338,7 +359,7 @@ def _create_cr_from_fr(fr, db: Session):
             entity_type="change_request",
             entity_id=cr.id,
             entity_summary=cr.title,
-            requested_by=None,
+            requested_by=solicitante,
             current_step=1,
             status="pending",
         ))
@@ -356,13 +377,35 @@ def _apply_client_fr_approval(fr, db: Session) -> None:
 
 
 def _apply_client_fr_rejection(fr, db: Session) -> None:
-    """Handle FR rejection path: mark FR rejected and linked CR if any."""
-    fr.status = FeatureRequestStatus.rejected
+    """El cliente rechaza el presupuesto: la solicitud queda rechazada y su CR, si aún no se ha decidido, también.
+
+    PENDIENTE 17 (06-12-2026): antes la CR pasaba a `rejected` aunque ya estuviera aprobada o implementada (se perdía
+    lo hecho) y la solicitud de aprobación de la bandeja seguía pendiente. Ahora una CR aprobada o implementada no se
+    toca (409 `cr_ya_decidida`) y la aprobación pendiente se cancela con su rastro.
+    """
     if fr.change_request_id:
         cr = db.query(ChangeRequest).filter(ChangeRequest.id == fr.change_request_id).first()
         if cr:
-            cr.status = ChangeRequestStatus.rejected
-            db.commit()
+            estado = getattr(cr.status, "value", cr.status)
+            if estado in ("approved", "implemented"):
+                raise ErrorConCodigo("cr_ya_decidida")
+            if estado != "rejected":
+                cr.status = ChangeRequestStatus.rejected
+                _cancelar_aprobacion_pendiente(cr, db)
+    fr.status = FeatureRequestStatus.rejected
+
+
+def _cancelar_aprobacion_pendiente(cr, db: Session) -> None:
+    from app.services.approval_engine._base import log_financial_approval_event
+    for req in (db.query(ApprovalRequest)
+                .filter(ApprovalRequest.entity_type == "change_request", ApprovalRequest.entity_id == cr.id,
+                        ApprovalRequest.status == "pending").all()):
+        req.status = "cancelled"
+        req.completed_at = datetime.now(timezone.utc)
+        log_financial_approval_event(db=db, request_id=req.id, entity_type=req.entity_type,
+                                     entity_id=req.entity_id, action="cancelled", actor_user_id=None,
+                                     step_order=req.current_step, note="El cliente rechazó el presupuesto en el portal",
+                                     organization_id=getattr(cr, "organization_id", None))
 
 
 def client_decide_fr(fr_id: str, payload, current_client, db: Session) -> dict:

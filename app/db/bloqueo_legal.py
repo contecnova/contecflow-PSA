@@ -105,11 +105,6 @@ def _documento_de_ausencia():
     return DocumentoDeAusencia
 
 
-def _actividad():
-    from app.models.activity import ActivityEvent
-    return ActivityEvent
-
-
 # Rev. 193: clientes internos (docs/CLIENTES_INTERNOS.md §7).
 def _satisfaccion_interna():
     from app.models.nps import ClientNPS
@@ -152,6 +147,18 @@ def _horas_extra():
 def _reunion():
     from app.models.ai_chat import AIMeeting
     return AIMeeting
+
+
+def _copias_de_bi(M):
+    """Los bloques JSON de BI que son copias de datos (PENDIENTE 25: también el uso de Microsoft 365)."""
+    from sqlalchemy import or_
+    from app.services.bi_datos_personales import COPIAS_CON_PERSONAS
+    return or_(*[M.key.like(p + "%") for p in COPIAS_CON_PERSONAS])
+
+
+def _es_copia_de_bi(obj) -> bool:
+    from app.services.bi_datos_personales import COPIAS_CON_PERSONAS
+    return str(getattr(obj, "key", "") or "").startswith(COPIAS_CON_PERSONAS)
 
 
 def _documento_de_proveedor():
@@ -557,8 +564,16 @@ TIPOS: dict[str, Tipo] = {
                                 ("id", "expense_id", "uploaded_by"), modulo="gastos",
                                 traduccion={"id": ("col", "id"), "expense_id": ("enlace", "expense"),
                                             "uploaded_by": ("col", "created_by")}),
-    "activity_events": Tipo(_actividad, lambda M: M.created_at, None,
-                            ("id", "actor_id", "entity_type", "entity_id", "target_id")),
+    # PENDIENTE 27 (06-12-2026, migración 268): documentos del expediente de demanda (módulo `demanda` del gestor),
+    # desde que se subieron; se bloquean por documento, expediente o quien lo subió. El expediente cerrado se
+    # retiene entero con `demand_requests` (sus documentos se van con él, con este bloqueo por delante).
+    "demand_documents": Tipo(_documento, lambda M: M.created_at, _de_modulo("demanda"),
+                             ("id", "request_id", "uploaded_by_user_id"), modulo="demanda",
+                             traduccion={"id": ("col", "id"), "request_id": ("enlace", "demand_request"),
+                                         "uploaded_by_user_id": ("col", "created_by")}),
+    # PENDIENTE 30 (07-12-2026, migración 270): `activity_events` deja de ser tipo de retención (tabla retirada:
+    # sin escritores; lo que hubiera, a la auditoría común como bloque marcado). Las políticas y bloqueos ya
+    # guardados con esa clave quedan inertes; la etiqueta `retencion_tipo_activity_events` se conserva.
     # 18-11-2026: personas de un cliente (datos personales). Sólo las
     # desactivadas, desde que se desactivaron; las activas son el cliente vivo.
     "client_contacts": Tipo(_contacto_de_cliente, lambda M: func.coalesce(M.deactivated_at, M.created_at),
@@ -777,9 +792,9 @@ TIPOS: dict[str, Tipo] = {
     # que viven en ajustes (`bi.versioning.data.*`, copias inmutables del versionado de datasets) y los
     # datos de conectores que dejaron de sincronizarse (`bi.etl.sync_data.*`), desde su ultima escritura.
     # Pueden llevar datos personales de la fuente. Se bloquean por fila o por clave.
-    "bi_instantaneas_de_datos": Tipo(_ajuste, lambda M: M.updated_at,
-                                     lambda M: M.key.like("bi.versioning.data.%") | M.key.like("bi.etl.sync_data.%"),
-                                     ("id", "key")),
+    # PENDIENTE 25 (06-12-2026): también el uso de Microsoft 365 por persona (`bi.o365.data.*`, la última foto de
+    # cada informe); la lista es `bi_datos_personales.COPIAS_CON_PERSONAS`.
+    "bi_instantaneas_de_datos": Tipo(_ajuste, lambda M: M.updated_at, _copias_de_bi, ("id", "key")),
     # 01-12-2026 (F5b, docs/MOTOR_ANALITICO.md §17.6): comentarios de los paneles de BI, desde que se
     # escribieron. Se bloquean por comentario, autor o panel; bajo bloqueo, el borrado RGPD quita el autor
     # y deja el texto.
@@ -948,6 +963,8 @@ def comprobar_borrados(session) -> None:
             clave = tipo_del_objeto(obj)
             if clave is None:
                 continue
+        if clave == "bi_instantaneas_de_datos" and not _es_copia_de_bi(obj):
+            continue   # PENDIENTE 25: el resto de `app_settings` no es de este tipo
         org = getattr(obj, TIPOS[clave].columna_empresa, None)
         if org not in por_org:
             por_org[org] = bloqueos_activos(session, org)

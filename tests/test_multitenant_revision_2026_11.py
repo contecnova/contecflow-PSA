@@ -114,13 +114,13 @@ def test_EL_HALLAZGO_los_ajustes_de_un_ticket_van_con_su_organizacion(db):
 
 def test_EL_HALLAZGO_el_resumen_de_informes_programados_es_de_la_empresa(db):
     from app.models.billing_reports import ScheduledReport
-    from app.services.scheduled_reports_compat import summarize_scheduled_reports
+    from app.services.scheduled_reports import resumen_de_programas  # PENDIENTE 31: antes el compat
     _otra_empresa(db)
     db.add(ScheduledReport(name="De la 1", organization_id="1"))
     db.add(ScheduledReport(name="De la B", organization_id="org-b"))
     db.add(ScheduledReport(name="Otra de la B", organization_id="org-b"))
     db.commit()
     db.info["is_superadmin"], db.info["organization_id"] = False, "org-b"
-    assert summarize_scheduled_reports(db)["total"] == 2
+    assert resumen_de_programas(db)["total"] == 2
     db.info["is_superadmin"] = True
-    assert summarize_scheduled_reports(db)["total"] == 3
+    assert resumen_de_programas(db)["total"] == 3

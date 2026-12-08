@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 from sqlalchemy.orm import Session
 from app.models.advanced_config import AlertConfig
-from app.models.advanced_config import TaskType
 from app.models.advanced_config import CustomRole
 from app.core.asignacion import es_asignable
 
@@ -16,7 +15,6 @@ from app.services.advanced_config_service.semillas import (
     DEFAULT_SYSTEM_ROLES,
     seed_alert_configs,
     seed_system_roles,
-    seed_task_types,
 )
 from app.services.advanced_config_service._comun import NotFoundError
 from app.core.codigos_de_error import error, ErrorConCodigo
@@ -98,53 +96,6 @@ def delete_role(role_id: str, db: Session) -> dict:
 
 
 # ── Task types ────────────────────────────────────────────────────────────────
-
-def list_task_types(db: Session) -> list:
-    seed_task_types(db)
-    types = (
-        db.query(TaskType)
-        .filter(TaskType.is_active == True)
-        .order_by(TaskType.sort_order)
-        .all()
-    )
-    return [
-        {
-            "id": t.id, "name": t.name, "value": t.value, "icon": t.icon,
-            "color": t.color, "is_billable_default": t.is_billable_default,
-            "is_active": t.is_active, "sort_order": t.sort_order,
-        }
-        for t in types
-    ]
-
-
-def create_task_type(data: dict, db: Session):
-    if db.query(TaskType).filter(TaskType.value == data["value"]).first():
-        raise ErrorConCodigo("tipo_ya_existe")
-    t = TaskType(**data)
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    return t
-
-
-def update_task_type(type_id: str, data: dict, db: Session):
-    t = db.query(TaskType).filter(TaskType.id == type_id).first()
-    if not t:
-        raise NotFoundError("No encontrado")
-    for k, v in data.items():
-        setattr(t, k, v)
-    db.commit()
-    db.refresh(t)
-    return t
-
-
-def delete_task_type(type_id: str, db: Session) -> dict:
-    t = db.query(TaskType).filter(TaskType.id == type_id).first()
-    if not t:
-        raise NotFoundError("No encontrado")
-    t.is_active = False
-    db.commit()
-    return {"ok": True}
 
 
 # ── Alert configs ─────────────────────────────────────────────────────────────

@@ -176,7 +176,7 @@ endlocal & exit /b %CALIDAD_RC%
 
 :: Proceso de version (29-11-2026, docs\seguridad\ciclo_de_desarrollo_seguro.md): a mano,
 :: nunca en hooks ni CI. Toda la logica esta en scripts\release.py (la misma que setup.sh y
-:: make). Instala las herramientas (requirements-release.txt) si faltan.
+:: make). Instala las herramientas (requirements-release.lock) si faltan.
 :release
 if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
     echo [ERROR] Falta el entorno virtual. Ejecuta antes: setup.bat dev install
@@ -185,7 +185,7 @@ if not exist "%SCRIPT_DIR%\.venv\Scripts\python.exe" (
 )
 cd /d "%SCRIPT_DIR%"
 .venv\Scripts\python -c "import cyclonedx_py, pip_audit" >nul 2>&1
-if errorlevel 1 .venv\Scripts\python -m pip install -q -r requirements-release.txt
+if errorlevel 1 .venv\Scripts\python -m pip install -q --require-hashes -r requirements-release.lock
 set "RELEASE_ARGS="
 :release_args
 shift
@@ -504,7 +504,7 @@ if not exist ".venv" (
 
 set "REQ_HASH_FILE=.venv\.req_hash"
 set "REQ_HASH="
-for /f "delims=" %%H in ('powershell -NoProfile -Command "if(Test-Path 'requirements.txt'){ (Get-FileHash -Algorithm SHA256 -Path 'requirements.txt').Hash.ToLower() }"') do set "REQ_HASH=%%H"
+for /f "delims=" %%H in ('powershell -NoProfile -Command "if(Test-Path 'requirements.lock'){ (Get-FileHash -Algorithm SHA256 -Path 'requirements.lock').Hash.ToLower() }"') do set "REQ_HASH=%%H"
 
 set "NEED_PIP_INSTALL=1"
 if exist "!REQ_HASH_FILE!" (
@@ -526,7 +526,8 @@ if "!NEED_PIP_INSTALL!"=="1" (
             exit /b 1
         )
     )
-    .venv\Scripts\python -m pip install --quiet -r requirements.txt
+    :: PENDIENTE 9: lockfile con hashes (scriptsloquear_dependencias.py), igual que la imagen Docker.
+    .venv\Scripts\python -m pip install --quiet --require-hashes -r requirements.lock
     if errorlevel 1 (
         echo [ERROR] Fallo al instalar dependencias
         exit /b 1
@@ -549,7 +550,7 @@ if errorlevel 1 (
 if exist "requirements-ml.txt" (
     set "REQ_ML_HASH_FILE=.venv\.req_ml_hash"
     set "REQ_ML_HASH="
-    for /f "delims=" %%H in ('powershell -NoProfile -Command "if(Test-Path 'requirements-ml.txt'){ (Get-FileHash -Algorithm SHA256 -Path 'requirements-ml.txt').Hash.ToLower() }"') do set "REQ_ML_HASH=%%H"
+    for /f "delims=" %%H in ('powershell -NoProfile -Command "if(Test-Path 'requirements-ml.lock'){ (Get-FileHash -Algorithm SHA256 -Path 'requirements-ml.lock').Hash.ToLower() }"') do set "REQ_ML_HASH=%%H"
 
     set "NEED_ML_INSTALL=1"
     if exist "!REQ_ML_HASH_FILE!" (
@@ -558,8 +559,8 @@ if exist "requirements-ml.txt" (
     )
 
     if "!NEED_ML_INSTALL!"=="1" (
-        echo [INFO] Instalando dependencias ML ^(requirements-ml.txt^)...
-        .venv\Scripts\python -m pip install --quiet -r requirements-ml.txt
+        echo [INFO] Instalando dependencias ML ^(requirements-ml.lock^)...
+        .venv\Scripts\python -m pip install --quiet --require-hashes -r requirements-ml.lock
         if errorlevel 1 (
             echo [ERROR] Fallo al instalar dependencias ML
             exit /b 1

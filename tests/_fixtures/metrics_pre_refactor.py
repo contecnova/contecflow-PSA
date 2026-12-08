@@ -1221,9 +1221,11 @@ def _serie_escalations_total(ctx: _Ctx) -> Optional[list[float]]:
     _bucket_count, _empty_like, db, metric_key, organization_id, start_date = ctx.bucket_count, ctx.empty_like, ctx.db, ctx.key, ctx.org_id, ctx.start_date
     if metric_key == "escalations_total":
         try:
-            from app.models.service_desk import EscalationLog
-            rows = db.query(EscalationLog.triggered_at).filter(
-                EscalationLog.triggered_at >= start_date
+            # PENDIENTE 30 (migración 270): la tabla se retiró; misma lectura que la métrica actual.
+            from app.models.enterprise import AuditLog
+            from app.services.service_desk.escalation_service import _disparos
+            rows = _disparos(db).with_entities(AuditLog.created_at).filter(
+                AuditLog.created_at >= start_date
             ).all()
             return _bucket_count(rows, start=start_date)
         except Exception:

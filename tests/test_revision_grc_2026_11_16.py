@@ -264,15 +264,16 @@ def test_rgpd_de_otra_empresa_no_se_ve_ni_se_procesa(client, db, admin_token):
 
 
 def test_EL_HALLAZGO_el_informe_cuenta_las_solicitudes_vencidas_de_bi(db):
+    """Migración 263: las de BI van al registro único y el informe las cuenta con las demás."""
+    from app.models.cab import GDPRRequest
     from app.services import bi_gdpr_service as g
     from app.services import informe_de_cumplimiento as informe
     dsr = g.create_dsr(db, subject_id="sujeto-16", request_type="access", org_id="1", requester_user_id="admin")
-    todas = g._get_setting(db, g._KEY_DSR, "1", {})
-    todas[dsr["id"]]["deadline"] = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    g._set_setting(db, g._KEY_DSR, "1", todas)
+    fila = db.get(GDPRRequest, dsr["id"])
+    fila.created_at = datetime.now(timezone.utc) - timedelta(days=400)
     db.commit()
     c = next(x for x in informe.generar(db, "1")["controls"] if x["id"] == "gdpr_requests")
-    assert c["measured"]["bi_overdue"] == 1
+    assert c["measured"]["older_than_days"] >= 1
     assert c["status"] == "attention", "antes sólo contaban las de gdpr_requests"
 
 

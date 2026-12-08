@@ -174,6 +174,15 @@ def suprimir_persona(db: Session, user) -> dict:
                      "procesos_bpm": procesos_bpm,
                      "pir": pir, "analitica": analitica, "conocimiento": conocimiento,
                      "auditorias": auditorias, "paneles_bi": paneles}
+    # PENDIENTE 25 (06-12-2026): sus copias dentro de los bloques JSON de BI (`app_settings` `bi.*`: uso de
+    # Microsoft 365 por persona, datos de conectores, versiones, envíos), con los mismos seudónimos; antes de
+    # seudonimizar la ficha (se busca el correo original).
+    from app.services import bi_datos_personales
+    informe["bloques_bi"] = bi_datos_personales.suprimir(db, user, empresas, originales)
+    # PENDIENTE 27 (06-12-2026): su nombre en los documentos del expediente de demanda (ahora en `metadatos`).
+    from app.services.demanda import documentos as documentos_de_demanda
+    informe["documentos_de_demanda"] = documentos_de_demanda.suprimir(
+        db, empresas, {v: originales[v] for v in de_identidad})
     # 1. La ficha.
     user.email = originales.get(user.email) or f"{_seudonimo(user.id)}@erased.invalid"
     user.username = f"deleted_{_seudonimo(user.id)}"

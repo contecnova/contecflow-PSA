@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -78,31 +78,6 @@ class SimulateImpactIn(BaseModel):
     affected_users_count: int = Field(0, ge=0)
     change_type: str = Field("normal", pattern="^(standard|normal|emergency)$")
     rollout_phases: list[dict] = Field(default_factory=list)
-
-
-# Auditoria 2026-08. Estas dos rutas de compatibilidad estaban DESPUES de
-# `/changes/{cr_id}/rollout-plans`, que tapaba a `/changes/rollout-plans`
-# con `cr_id="rollout-plans"`: la peticion acababa en el detalle de un CR y
-# respondia **404 «Change request no encontrado»** — el endpoint era
-# inalcanzable y el mensaje mandaba a buscar un CR que falta.
-#
-# Los segmentos literales van antes que los `{parametro}` de la misma
-# posicion.
-# D-08 (30-11-2026): alias obsoletos, fuera de OpenAPI (docs/integraciones/RUTAS_OBSOLETAS.md).
-@router.get("/change/rollout-plans", summary="Listar planes de rollout (compat legacy)", deprecated=True, include_in_schema=False)
-@router.get("/changes/rollout-plans", summary="Listar planes de rollout (compat)", deprecated=True, include_in_schema=False)
-@limiter.limit("60/minute")
-def list_rollout_plans_compat(
-    request: Request,
-    cr_id: Optional[str] = Query(None),
-    change_request_id: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    target_cr = change_request_id or cr_id
-    items = list_plans(db, org_id=org_id, change_request_id=target_cr)
-    return APIListResponse.ok(items=items)
 
 
 @router.get("/changes/{cr_id}/rollout-plans", summary="Listar planes de rollout de un CR")

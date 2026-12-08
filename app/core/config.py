@@ -76,6 +76,11 @@ class Settings(
     # antes de una rotacion (scripts/rotate_keys.sh las rellena y luego
     # re-cifra). Se pueden vaciar cuando scripts/reencrypt_secrets.py dice 0.
     SECRET_KEY_PREVIOUS: str = Field(default="", env="SECRET_KEY_PREVIOUS")
+    # Llavero de la cadena de auditoría (PENDIENTE 21, 06-12-2026; app/db/cadena_auditoria.py): claves HMAC de 32
+    # bytes en base64, separadas por comas; la primera firma y todas verifican. Independiente de SECRET_KEY: rotar
+    # SECRET_KEY ya no deja filas `unknown_key`. El setup la crea si falta e incluye la clave que se usaba hasta
+    # ahora (derivada de SECRET_KEY) para que lo ya firmado siga verificando. Vacía: se deriva de SECRET_KEY.
+    AUDIT_CHAIN_KEYS: str = Field(default="", env="AUDIT_CHAIN_KEYS")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, env="ACCESS_TOKEN_EXPIRE_MINUTES")
     # Vida de los tokens del portal de desarrolladores (client_credentials).
     DEVELOPER_TOKEN_TTL_MINUTES: int = Field(default=60, env="DEVELOPER_TOKEN_TTL_MINUTES")
@@ -120,6 +125,9 @@ class Settings(
     ANALITICA_POOL_TIMEOUT: int = Field(default=5, env="ANALITICA_POOL_TIMEOUT")
     # Aviso en el registro si una petición pasa de tantas consultas (consultas en bucle); 0 lo apaga (02-12-2026).
     DB_QUERIES_WARN_PER_REQUEST: int = Field(default=100, env="DB_QUERIES_WARN_PER_REQUEST")
+    # Segundos que se reutilizan el rol, la casilla GRC y «hay políticas ABAC» de cada empresa (PENDIENTE 14,
+    # 06-12-2026; app/core/cache_de_politicas.py). Un cambio se ve en el acto (aviso por Redis); 0 la apaga.
+    POLICY_CACHE_TTL_SECONDS: int = Field(default=30, env="POLICY_CACHE_TTL_SECONDS")
 
     # ── Project pipeline defaults ────────────────────────────────────────────
     DEFAULT_PROJECT_TYPE: str = Field(default="consulting", env="DEFAULT_PROJECT_TYPE")
@@ -131,6 +139,8 @@ class Settings(
         "http://localhost:5173",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
+        "http://localhost:8080",   # stack Docker (nginx «web», puerto por defecto)
+        "http://127.0.0.1:8080",
     ], env="ALLOWED_ORIGINS")
 
     # ── Bootstrap credentials & operational secrets ──────────────────────────
@@ -558,6 +568,8 @@ class Settings(
     # valores de seguridad y estaban fijos en 72 h sin forma de bajarlos.
     CLIENT_TOKEN_EXPIRE_HOURS: int = Field(default=72, env="CLIENT_TOKEN_EXPIRE_HOURS")
     PORTAL_SHARE_LINK_EXPIRE_HOURS: int = Field(default=72, env="PORTAL_SHARE_LINK_EXPIRE_HOURS")
+    # PENDIENTE 22 (06-12-2026): validez del enlace de invitación del portal (alta y «Reenviar acceso»); de un solo uso.
+    PORTAL_INVITE_TTL_HOURS: int = Field(default=72, env="PORTAL_INVITE_TTL_HOURS")
     # Algoritmo de firma de los tokens de la plantilla y del portal. Las claves
     # son simétricas (rotación con `kid`), así que sólo vale la familia HMAC.
     # Revisión 2026-11: antes `core/security.py` fijaba "HS256" a mano y este
@@ -643,7 +655,9 @@ class Settings(
 
     # ── STT (Speech-to-Text) provider — Item #51 ─────────────────────────────
     # Provider primario: openai | azure | google | whisper_local
-    STT_PROVIDER: str = Field(default="openai", env="STT_PROVIDER")
+    STT_PROVIDER: str = Field(default="", env="STT_PROVIDER")  # PENDIENTE 8: vacío = el primero disponible
+    STT_PROVEEDOR_ID: str = Field(default="", env="STT_PROVEEDOR_ID")  # proveedor del centro de IA para la voz a texto
+    STT_MODELO: str = Field(default="", env="STT_MODELO")  # modelo de voz a texto de ese proveedor
     # Fallbacks (CSV ordenado) — se intentan si el primario falla
     STT_FALLBACK_PROVIDERS: str = Field(default="", env="STT_FALLBACK_PROVIDERS")
     # Azure Speech-to-Text

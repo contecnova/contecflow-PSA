@@ -7,6 +7,11 @@ from app.models.billing_reports import SodViolation
 from app.models.billing_reports import SodRule
 
 
+#: Gravedad del evento de auditoría según el riesgo de la regla (PENDIENTE 6, 04-12-2026: antes siempre
+#: «critical», y una infracción de riesgo bajo se mezclaba con las graves en los filtros y en el SIEM).
+GRAVEDAD_POR_RIESGO = {"critical": "critical", "high": "critical", "medium": "warning", "low": "info"}
+
+
 def _log_sod_violation_event(
     db: Session,
     user_id: Optional[str],
@@ -14,6 +19,7 @@ def _log_sod_violation_event(
     context_type: Optional[str],
     context_id: Optional[str],
     organization_id: Optional[str] = None,
+    riesgo: Optional[str] = None,
 ) -> None:
     """El evento en la auditoria comun encadenada (D-15; antes `grc_audit_log`)."""
     from app.services.grc_service import anotar_evento_grc
@@ -22,7 +28,7 @@ def _log_sod_violation_event(
         db, organization_id=organization_id, user_id=user_id,
         action_type="sod_violation_detected", resource_type="sod_violation", resource_id=context_id,
         detail={"rule_id": rule_id, "context": context_type, "context_id": context_id},
-        severity="critical",
+        severity=GRAVEDAD_POR_RIESGO.get((riesgo or "").lower(), "warning"),
     )
 
 
@@ -43,8 +49,8 @@ def record_sod_violation(
     dejaba sin empresa y el informe de cumplimiento (que cuenta por empresa)
     no las veía.
     """
+    regla = db.get(SodRule, rule_id)
     if organization_id is None:
-        regla = db.get(SodRule, rule_id)
         organization_id = getattr(regla, "organization_id", None)
     violation = SodViolation(
         id=str(uuid.uuid4()),
@@ -56,7 +62,8 @@ def record_sod_violation(
         context_id=context_id,
     )
     db.add(violation)
-    _log_sod_violation_event(db, user_id, rule_id, context_type, context_id, organization_id)
+    _log_sod_violation_event(db, user_id, rule_id, context_type, context_id, organization_id,
+                             riesgo=getattr(regla, "risk", None))
 
 
 # Revisión GRC 2026-11b. Las solicitudes y las rutas de aprobación directa

@@ -102,21 +102,24 @@ async def bind_request_timezone(
         # identidad declarada (si no, con TENANT_SESION_SIN_CONTEXTO=cerrar
         # fallaría y la zona caería a UTC).
         from app.db.contexto_de_tenant import contexto_de_sistema
-        with contexto_de_sistema(db, "identidad"):
-            user = db.query(User).filter(User.id == user_id).first()
-        if user is None:
-            set_current_zone(UTC)
-            return
-
+        from app.models.mfa import Organization
         organization = None
-        org_id = getattr(user, "organization_id", None)
-        # Sólo se consulta la organización si el usuario no tiene zona propia:
-        # la suya manda, así que en ese caso la consulta sería trabajo tirado en
-        # cada petición.
-        if org_id and not getattr(user, "timezone", None):
-            from app.models.mfa import Organization
-
-            organization = db.query(Organization).filter(Organization.id == org_id).first()
+        # PENDIENTE 14 (06-12-2026): usuario y empresa en el mismo contexto de identidad (antes la empresa se leía
+        # fuera, sin contexto: dos `set_config` más por petición). El mapa de identidad de la sesión guarda
+        # referencias débiles: sin `_lecturas_de_la_peticion` se liberarían al salir y `get_current_user` los
+        # volvería a leer. Mueren con la sesión de la petición.
+        with contexto_de_sistema(db, "identidad"):
+            user = db.get(User, user_id)
+            if user is None:
+                set_current_zone(UTC)
+                return
+            org_id = getattr(user, "organization_id", None)
+            # Sólo se consulta la organización si el usuario no tiene zona propia:
+            # la suya manda, así que en ese caso la consulta sería trabajo tirado en
+            # cada petición.
+            if org_id and not getattr(user, "timezone", None):
+                organization = db.get(Organization, org_id)
+        db.info["_lecturas_de_la_peticion"] = [user, organization]
 
         set_current_zone(zone_for_user(user, organization))
     except Exception:  # noqa: BLE001 — degradar, nunca tumbar la petición

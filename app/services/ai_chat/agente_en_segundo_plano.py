@@ -99,7 +99,9 @@ def ejecutar_agente(execution_id: str, instruction: str, user_id: str, auto_appr
                 db.commit()
                 return {"ok": True}
 
-            agent_model = (active_prov.default_model if active_prov else None) or settings.CONTECFLOW_AI_MODEL
+            from app.services.ai_provider_service.catalogo import modelo_por_defecto
+            agent_model = ((active_prov.default_model if active_prov else None) or settings.CONTECFLOW_AI_MODEL
+                           or modelo_por_defecto(active_prov.provider if active_prov else ""))
 
             from app.services.ai_chat.agent_loop import run_tool_use_loop
             from app.services.ai_chat.tool_execution_service import WRITE_ACTION_TOOLS

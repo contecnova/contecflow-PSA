@@ -24,6 +24,7 @@ import { Drawer } from '../ui/Drawer'
 import { useTabListKeys } from '../ui/Tabs'
 import PasskeysSection from '../security/PasskeysSection'
 import VinculoTeamsSection from '../security/VinculoTeamsSection'
+import MisDatosRgpdSection from '../security/MisDatosRgpdSection'
 import { AVAILABLE_LANGUAGES } from '../../i18n/appTranslations'
 import { applyAccent as applyAccentToDom } from '../../utils/appearance'
 import { localeActivo } from '../../utils/helpers'
@@ -450,6 +451,9 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               {/* 29-11-2026 (multitenant §6.2): el bot de Teams solo reconoce por este vínculo. */}
               <VinculoTeamsSection />
+
+              {/* 04-12-2026: autoservicio RGPD — pedir mis derechos y ver su estado. */}
+              <MisDatosRgpdSection />
 
               {!user?.sso_provider && (
                 <Pulsable className={`usprpa-box-25 ${changingPw || !pwForm.current || !pwForm.new ||

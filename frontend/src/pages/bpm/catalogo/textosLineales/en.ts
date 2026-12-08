@@ -365,7 +365,7 @@ const textos: TextosLineales = {
   },
   "uat_acceptance": {
     "name": "UAT — User Acceptance Testing",
-    "description": "Acceptance of deliverables by the customer.",
+    "description": "Client acceptance of deliverables in the portal: the team prepares the session with its cases and environment (test credentials are stored encrypted), the client with approval rights runs the cases (pending, passed, failed or skipped), reports defects and signs off as passed, failed or conditional; any other result is rejected.",
     "steps": [
       "UAT plan",
       "Execution",
@@ -769,9 +769,9 @@ const textos: TextosLineales = {
   },
   "ai_governance": {
     "name": "AI governance",
-    "description": "The company registers AI providers with their encrypted key, routes models per function, sets the spending cap, enables modules and defines guardrails (personal data, banned words, tokens); every request goes through them and is logged in the evaluation, usage and action logs.",
+    "description": "The company registers AI providers (any in the catalog: cloud, local or OpenAI-compatible; for chat, embeddings, speech to text and vision) with their encrypted key, routes models per function, sets the spending cap, enables modules and defines guardrails (personal data, banned words, tokens); every request goes through them and is logged in the evaluation, usage and action logs.",
     "steps": [
-      "Register provider and encrypted key",
+      "Register a catalog provider (cloud or local) and encrypted key",
       "Route models and set the daily cap",
       "Enable the AI modules",
       "Define guardrails",
@@ -894,6 +894,18 @@ const textos: TextosLineales = {
       "Decide the step: common segregation of duties and quorum",
       "Run the action from the common catalogue (automation and designer, on the BPMN engine)",
       "Log the execution with its duration"
+    ]
+  },
+  "portal_user_access": {
+    "name": "Portal user access (invitation)",
+    "description": "The team gives a client person access to the portal (creation, “Resend access” or “Set password” with sending). A password is never emailed: the holder receives an invitation with a single-use, expiring link, chooses their password under the company policy and their previous sessions are closed. Everything is audited without the link or the password.",
+    "steps": [
+      "Creation, resend or password set by the team",
+      "Random password nobody knows (or the one set by hand, under the policy)",
+      "Email invitation with a single-use, expiring link",
+      "The holder chooses their password under the company policy",
+      "Previous portal sessions closed",
+      "Audit without link or password"
     ]
   }
 }

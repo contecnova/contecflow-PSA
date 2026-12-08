@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_RESUELTOS, PRIORIDADES_DE_TICKET
 from app.models.service_desk import Ticket
 from app.core.errores import ErrorDeDominio
-from app.services.sla_service import CalendarioSLA, calendario_sla, horas_sla_entre, sumar_horas_sla, ventana_de_riesgo_sla
+from app.services.sla_service import CalendarioSLA, horas_sla_entre, ventana_de_riesgo_sla
 from app.services.textos_de_salida import texto
 
 
@@ -161,39 +161,36 @@ def get_agent_performance(p, db: Session) -> list:
     return sorted(result, key=lambda x: -x["total"])
 
 
-def pause_resume_sla(ticket_id: str, payload: dict, db: Session) -> dict:
+def pause_resume_sla(ticket_id: str, payload: dict, db: Session, user_id: str = None) -> dict:
+    """Pausa o reanuda el reloj del SLA de un ticket (pendiente del cliente).
+
+    04-12-2026 (PENDIENTE 3): usa el mismo reloj que el Service Desk (`sla_del_ticket`). Antes,
+    al reanudar, sumaba la pausa a `sla_pause_minutes` Y además corría los vencimientos; los
+    lectores (`sla_service.vencimiento_efectivo`) vuelven a sumar `sla_pause_minutes`, así que la
+    pausa contaba dos veces y escondía incumplimientos. Tampoco quedaba rastro: ahora cada pausa y
+    reanudación es una línea del historial del ticket (auditoría común encadenada).
+    """
+    from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado, pausar_sla
+    from app.services.sla_service import log_history
+
     ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
     if not ticket:
         raise ErrorDeDominio(404)
 
     action = payload.get("action", "pause")
     now = datetime.now(timezone.utc)
+    estado_antes = ticket.sla_resolution_status
 
-    if action == "pause" and not ticket.sla_paused_at:
-        ticket.sla_paused_at = now
+    if action == "pause" and pausar_sla(ticket, now):
         ticket.sla_resolution_status = "paused"
         msg = texto("sla.pausado")
     elif action == "resume" and ticket.sla_paused_at:
-        # 19-11-2026: minutos del calendario SLA del ticket (horario, días y festivos
-        # de su política o de los ajustes SLA_BUSINESS_*), y el plazo se corre en ese
-        # mismo calendario; antes, días enteros L-V sumados como reloj de pared.
-        politica = None
-        if getattr(ticket, "sla_policy_id", None):
-            from app.models.service_desk import SLAPolicy
-            politica = db.get(SLAPolicy, ticket.sla_policy_id)
-        cal = calendario_sla(db, politica, ticket.organization_id)
-        paused_minutes = business_minutes_between(ticket.sla_paused_at, now, cal)
-        ticket.sla_pause_minutes = (ticket.sla_pause_minutes or 0) + paused_minutes
-        if ticket.sla_resolution_due:
-            ticket.sla_resolution_due = sumar_horas_sla(ticket.sla_resolution_due, paused_minutes / 60, cal)
-        if ticket.sla_response_due:
-            ticket.sla_response_due = sumar_horas_sla(ticket.sla_response_due, paused_minutes / 60, cal)
-        ticket.sla_paused_at = None
+        paused_minutes = _reanudar_sla_pausado(ticket, now)
         ticket.sla_resolution_status = "ok"
         msg = texto("sla.reanudado", minutos=paused_minutes)
     else:
         return {"ok": False, "message": texto("sla.no_permite")}
-
+    log_history(db, ticket.id, "sla_resolution_status", estado_antes, ticket.sla_resolution_status, user_id)
     db.commit()
     return {
         "ok": True, "message": msg,

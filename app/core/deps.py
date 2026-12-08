@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.db.session import get_db
-from app.core.security import decode_token
 from app.core.codigos_de_error import error_http
 from app.models.user import User, UserRole
 
@@ -48,6 +47,12 @@ def _aplicar_politicas(db: Session, user: User, request: Request) -> None:
     aplicar_abac_a_principal(db, user, request)
 
 
+def _usuario_activo(db: Session, user_id) -> Optional[User]:
+    """La persona activa con ese id (o `None`), por `db.get`: sale del mapa de identidad si ya se leyó."""
+    user = db.get(User, user_id) if user_id else None
+    return user if user is not None and user.is_active else None
+
+
 def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # Accept token from Authorization header or httpOnly cookie
     token = None
@@ -78,7 +83,9 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
         raise error_http(status.HTTP_401_UNAUTHORIZED, "token_uso_restringido", {"WWW-Authenticate": "Bearer"})
 
     user_id = payload.get("sub")
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    # PENDIENTE 14 (06-12-2026): `db.get` sale del mapa de identidad si la zona horaria de la petición ya lo leyó
+    # (misma sesión): una consulta menos por petición.
+    user = _usuario_activo(db, user_id)
     # «Entrar como»: corta las rutas de credenciales y deja constancia en la peticion.
     from app.services.entrada_service import comprobar_suplantacion
     suplantador = comprobar_suplantacion(payload, request)
@@ -128,15 +135,18 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     from app.services.accion_superadmin import registrar as _registrar_superadmin
     _registrar_superadmin(request, user)
 
-    # Auditoria 2026-11: el acceso por modulo del rol y los permisos por
-    # proyecto se aplican; 22-11-2026: también GRC y ABAC (`_aplicar_politicas`).
-    _aplicar_politicas(db, user, request)
-
+    # PENDIENTE 14 (06-12-2026): la sesión se comprueba ANTES que las políticas de la empresa: las dos lecturas de
+    # identidad seguidas y luego las de la empresa (dos `set_config` menos por petición); además una sesión revocada
+    # se rechaza antes de evaluar nada más.
     # Políticas de cuenta (23-11-2026, docs/seguridad/politicas_de_cuenta.md):
     # sesión viva (`sid`), inactividad y tope, IP/horario/país de la empresa y
     # modo restringido (contraseña caducada o MFA obligatorio sin configurar).
     from app.services.seguridad_de_cuentas.guardas import comprobar_peticion
     comprobar_peticion(db, user, payload, request)
+
+    # Auditoria 2026-11: el acceso por modulo del rol y los permisos por
+    # proyecto se aplican; 22-11-2026: también GRC y ABAC (`_aplicar_politicas`).
+    _aplicar_politicas(db, user, request)
 
     # Observabilidad (22-11-2026): la empresa de la petición, para las métricas
     # HTTP por empresa (etiqueta acotada; nunca el usuario).

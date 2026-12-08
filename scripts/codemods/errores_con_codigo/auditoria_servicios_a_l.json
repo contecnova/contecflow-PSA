@@ -11,9 +11,9 @@
    "zh": "{pedidas} 条工时中只有 {validas} 条可开票：有些已开票、已删除或属于其他项目或公司"
   },
   "rgpd_tipo_no_soportado": {
-   "es": "Tipo de solicitud RGPD no admitido: {tipo}. Usa supresión, portabilidad, acceso o rectificación",
-   "en": "Unsupported GDPR request type: {tipo}. Use erasure, portability, access or rectification",
-   "zh": "不支持的 GDPR 请求类型：{tipo}。请使用删除、可携带、访问或更正"
+   "es": "Tipo de solicitud RGPD no admitido: {tipo}. Usa supresión, portabilidad, acceso, rectificación o limitación",
+   "en": "Unsupported GDPR request type: {tipo}. Use erasure, portability, access, rectification or restriction",
+   "zh": "不支持的 GDPR 请求类型：{tipo}。请使用删除、可携带、访问、更正或限制处理"
   },
   "rgpd_borrado_sin_ejecutar": {
    "es": "Una solicitud de supresión solo se cierra ejecutando el borrado",

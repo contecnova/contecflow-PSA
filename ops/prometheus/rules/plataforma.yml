@@ -40,6 +40,19 @@ groups:
           summary: "La latencia p95 de la API supera los 2 s"
           description: "p95 actual: {{ $value | humanizeDuration }}."
 
+      # PENDIENTE 13 (04-12-2026): consultas en bucle. Mismo umbral que el aviso del log
+      # (DB_QUERIES_WARN_PER_REQUEST=100); solo rutas con tráfico, para no saltar por una llamada suelta.
+      - alert: ConsultasEnBucle
+        expr: |
+          histogram_quantile(0.95, sum by (le, method, route) (rate(contecflow_http_db_queries_bucket[15m]))) > 100
+          and sum by (method, route) (rate(contecflow_http_db_queries_count[15m])) > 0.01
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.method }} {{ $labels.route }} hace más de 100 consultas por petición"
+          description: "p95: {{ $value }} consultas. Suele ser una consulta dentro de un bucle (N+1); panel «Rutas con más consultas por petición» de Grafana · Plataforma."
+
       - alert: ColectorDeNegocioConErrores
         expr: increase(contecflow_negocio_colector_errores_total[15m]) > 0
         for: 15m

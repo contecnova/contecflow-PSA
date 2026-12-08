@@ -41,6 +41,9 @@ from sqlalchemy.orm import Session
 from app.models.settings import AppSetting
 from dataclasses import dataclass
 from app.core.codigos_de_error import ErrorConCodigo
+# PENDIENTE 31 (07-12-2026, D-12): cuándo toca y por dónde sale, comunes con los informes con tipo.
+from app.services import envios_programados as envios
+from app.services.envios_programados import parsear_cron, ultima_hora_del_cron, validar_cron  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -327,6 +330,10 @@ def update_schedule(
         if campo in payload:
             valor = payload[campo]
             setattr(fila, columna, json.dumps(list(valor)) if campo in ("channels", "recipients") else valor)
+    if {"frequency", "cron_expression"} & set(payload):
+        # D-12: la próxima ejecución se recalcula con la programación nueva desde el último envío
+        # (`envios.vencido` sin `next_run_at`); el motor la guarda al despachar.
+        fila.next_run_at = None
     fila.updated_at = datetime.now(timezone.utc)
     _auditar(db, usuario, "UPDATE", fila, anterior)
     db.commit()
@@ -435,79 +442,8 @@ def _export_to_pdf(title: str, columns: List[str], rows: List[Dict], paleta=None
                    paleta=paleta, idioma=idioma, marca=marca, generado_el=generado_el)
 
 
-# ── Channel senders ────────────────────────────────────────────────────────────
-
-def _send_slack(webhook_url: str, title: str, summary: str, report_url: Optional[str] = None) -> bool:
-    """Post a Slack message via incoming webhook (API única `integrations`, D-13)."""
-    from app.services.integrations import send_slack_message
-
-    blocks: List[Dict] = [
-        {
-            "type": "header",
-            "text": {"type": "plain_text", "text": f"📊 {title}", "emoji": True},
-        },
-        {
-            "type": "section",
-            "text": {"type": "mrkdwn", "text": summary},
-        },
-    ]
-    if report_url:
-        blocks.append({
-            "type": "actions",
-            "elements": [{"type": "button", "text": {"type": "plain_text", "text": "Ver informe"}, "url": report_url}],
-        })
-    return send_slack_message(webhook_url, title, blocks, username=None, icon_emoji=None,
-                              estados_ok=(200,))["ok"]
-
-
-def _send_teams(webhook_url: str, title: str, summary: str, report_url: Optional[str] = None) -> bool:
-    """Post an Adaptive Card to Microsoft Teams via incoming webhook (API única `integrations`, D-13)."""
-    from app.services.integrations import send_teams_card
-
-    # Teams Adaptive Card 1.2 format
-    card: Dict = {
-        "type": "message",
-        "attachments": [
-            {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "contentUrl": None,
-                "content": {
-                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                    "type": "AdaptiveCard",
-                    "version": "1.2",
-                    "body": [
-                        {"type": "TextBlock", "size": "Medium", "weight": "Bolder", "text": f"📊 {title}"},
-                        {"type": "TextBlock", "text": summary, "wrap": True},
-                    ],
-                    "actions": (
-                        [{"type": "Action.OpenUrl", "title": "Ver informe", "url": report_url}]
-                        if report_url
-                        else []
-                    ),
-                },
-            }
-        ],
-    }
-    return send_teams_card(webhook_url, card, estados_ok=(200, 202))["ok"]
-
-
-def _send_email(recipients: List[str], subject: str, body_html: str, attachment_bytes: Optional[bytes] = None,
-                attachment_filename: Optional[str] = None) -> bool:
-    """Envia el informe por correo: `entrega_saliente.enviar_informe_por_correo`.
-
-    Auditoria 2026-11 (hallazgo 20): cada destinatario recibe su propio mensaje
-    (antes el tercero veia a los dos anteriores en `To`). (#35): el mismo
-    camino que `scheduled_reports`.
-    """
-    from app.services.entrega_saliente import enviar_informe_por_correo
-
-    adjunto = ((attachment_filename, attachment_bytes, "application/octet-stream")
-               if attachment_bytes and attachment_filename else None)
-    try:
-        return not enviar_informe_por_correo(recipients, subject, body_html, adjunto=adjunto)
-    except RuntimeError:
-        logger.warning("SMTP not configured — email delivery skipped")
-        return False
+# Canales: `envios.por_slack`, `envios.por_teams` y `envios.por_correo` (PENDIENTE 31, D-12; antes aquí
+# `_send_slack`, `_send_teams` y `_send_email`, copias de los de `scheduled_reports`).
 
 
 # ── Delivery execution ────────────────────────────────────────────────────────
@@ -537,8 +473,8 @@ class _CanalDeWebhook:
 
 
 _CANALES_DE_WEBHOOK = {
-    "slack": _CanalDeWebhook("slack_webhook_url", _send_slack),
-    "teams": _CanalDeWebhook("teams_webhook_url", _send_teams),
+    "slack": _CanalDeWebhook("slack_webhook_url", envios.por_slack),
+    "teams": _CanalDeWebhook("teams_webhook_url", envios.por_teams),
 }
 
 
@@ -609,13 +545,13 @@ def _generar_adjunto(preset_id: str, export_format: str, title: str,
     return None, None
 
 
-def _entregar_por_webhook(canal: str, sched: dict, title: str, summary: str) -> str:
+def _entregar_por_webhook(canal: str, sched: dict, title: str, summary: str, idioma: Optional[str] = None) -> str:
     """Entrega por Slack o Teams. Devuelve el estado de ese canal."""
     spec = _CANALES_DE_WEBHOOK[canal]
     url = sched.get(spec.clave_de_url, "")
     if not url:
         return "skipped_no_url"
-    return "ok" if spec.enviar(url, title=title, summary=summary) else "failed"
+    return "ok" if spec.enviar(url, title, summary, idioma=idioma) else "failed"
 
 
 def _entregar_por_correo(recipients: list, title: str, summary: str,
@@ -628,18 +564,25 @@ def _entregar_por_correo(recipients: list, title: str, summary: str,
     from app.core.constantes import NOMBRE_DEL_PRODUCTO
     if not recipients:
         return "skipped_no_recipients"
-    body_html = f"<h2>📊 {title}</h2><p>{summary.replace(chr(10), '<br>')}</p>"
-    ok = _send_email(
-        recipients, subject=f"[{marca or NOMBRE_DEL_PRODUCTO} BI] {title}", body_html=body_html,
-        attachment_bytes=attachment_bytes, attachment_filename=attachment_filename,
-    )
-    return "ok" if ok else "failed"
+    from html import escape
+    body_html = f"<h2>📊 {escape(title)}</h2><p>{escape(summary).replace(chr(10), '<br>')}</p>"
+    adjunto = ((attachment_filename, attachment_bytes, "application/octet-stream")
+               if attachment_bytes and attachment_filename else None)
+    try:
+        envios.por_correo(recipients, f"[{marca or NOMBRE_DEL_PRODUCTO} BI] {title}", body_html, adjunto=adjunto)
+    except envios.EnvioParcial:
+        logger.warning("BI: el informe '%s' no llegó a todos los destinatarios", title)
+        return "partial"
+    except RuntimeError as exc:
+        logger.warning("BI: el informe '%s' no salió por correo: %s", title, exc)
+        return "failed"
+    return "ok"
 
 
 def _despachar_a_los_canales(sched: dict, channels: list, recipients: list,
                              title: str, summary: str, attachment_bytes,
                              attachment_filename, schedule_id: str,
-                             errores: list, marca: Optional[str] = None) -> dict:
+                             errores: list, marca: Optional[str] = None, idioma: Optional[str] = None) -> dict:
     """Envia por cada canal configurado. Un canal caido no impide los demas.
 
     Ese aislamiento es el motivo del `try` por canal: si Slack no responde, el
@@ -650,7 +593,7 @@ def _despachar_a_los_canales(sched: dict, channels: list, recipients: list,
         try:
             if channel in _CANALES_DE_WEBHOOK:
                 resultados[channel] = _entregar_por_webhook(
-                    channel, sched, title, summary
+                    channel, sched, title, summary, idioma=idioma
                 )
             elif channel == "email":
                 resultados["email"] = _entregar_por_correo(
@@ -748,7 +691,7 @@ def send_schedule_now(
     else:
         results = _despachar_a_los_canales(
             sched, channels, recipients, title, summary,
-            attachment_bytes, attachment_filename, schedule_id, errors, marca=marca,
+            attachment_bytes, attachment_filename, schedule_id, errors, marca=marca, idioma=idioma,
         )
 
     # La foto se guarda SOLO si todo fue bien: guardarla tras un fallo haria que
@@ -812,133 +755,10 @@ def get_schedule_report_diff(
 
 def ejecutar_programa(db: Session, fila) -> Dict[str, Any]:
     """Lo llama el motor único de envíos (`scheduled_reports.ejecutar_informes_vencidos`) para una
-    fila `report_type = "informe"` que ya toca (`programa_vencido`)."""
+    fila `report_type = "informe"` que ya toca (`envios_programados.vencido`)."""
     return send_schedule_now(db, organization_id=fila.organization_id, schedule_id=fila.id)
 
 
-def programa_vencido(fila, ahora: Optional[datetime] = None) -> bool:
-    """¿Toca enviar este programa? (cron si lo tiene; si no, umbral por frecuencia)."""
-    return _is_schedule_due({"id": fila.id, "last_run_at": _iso(fila.last_run_at),
-                             "created_at": _iso(fila.created_at), "frequency": fila.frequency,
-                             "cron_expression": fila.cron_expression}, ahora)
-
-
-# ── Expresión cron (auditoría 22-11-2026, A59) ───────────────────────────────
-#
-# `cron_expression` se guardaba y no se leía nunca: la programación iba solo
-# por umbrales desde `last_run_at` (1 h/24 h/7 d/30 d), con deriva. Ahora, si
-# el programa tiene expresión cron (5 campos: minuto hora día-mes mes
-# día-semana, en UTC; `*`, listas, rangos y `/paso`), se envía cuando ha
-# llegado una hora que la cumple posterior al último envío (o al alta).
-
-_RANGOS_CRON = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
-
-
-def _campo_cron(texto: str, minimo: int, maximo: int) -> set:
-    valores: set = set()
-    for parte in texto.split(","):
-        paso = 1
-        if "/" in parte:
-            parte, paso_txt = parte.split("/", 1)
-            paso = int(paso_txt)
-            if paso < 1:
-                raise ValueError("cron_paso_no_valido")
-        if parte in ("*", ""):
-            ini, fin = minimo, maximo
-        elif "-" in parte:
-            ini, fin = (int(x) for x in parte.split("-", 1))
-        else:
-            ini = fin = int(parte)
-        if ini < minimo or fin > maximo or ini > fin:
-            raise ValueError("cron_rango_no_valido")
-        valores.update(range(ini, fin + 1, paso))
-    return valores
-
-
-def parsear_cron(expresion: str) -> tuple:
-    """(minutos, horas, días, meses, días de semana) o ValueError. Domingo = 0 (y 7)."""
-    campos = (expresion or "").split()
-    if len(campos) != 5:
-        raise ValueError("cron_campos_no_validos")
-    m, h, d, mes, sem = (_campo_cron(c, a, b) for c, (a, b) in zip(campos, _RANGOS_CRON))  # noqa: B905
-    return m, h, d, mes, {x % 7 for x in sem}
-
-
-def validar_cron(expresion: Optional[str]) -> None:
-    if not expresion:
-        return
-    try:
-        parsear_cron(expresion)
-    except (ValueError, TypeError):
-        raise ErrorConCodigo("cron_no_valido", expresion=expresion)
-
-
-def ultima_hora_del_cron(expresion: str, ahora: datetime) -> Optional[datetime]:
-    """La hora más reciente (<= ahora, minuto exacto) que cumple la expresión, en el último año."""
-    from datetime import timedelta
-    minutos, horas, dias, meses, semana = parsear_cron(expresion)
-    dia_libre, semana_libre = len(dias) == 31, len(semana) == 7
-    base = ahora.replace(second=0, microsecond=0)
-    for atras in range(0, 367):
-        d = (base - timedelta(days=atras)).date()
-        if d.month not in meses:
-            continue
-        en_dia, en_semana = d.day in dias, (d.isoweekday() % 7) in semana
-        # Como cron: con los dos campos restringidos basta uno de los dos.
-        if not ((en_dia or en_semana) if not (dia_libre or semana_libre) else (en_dia and en_semana)):
-            continue
-        for h in sorted(horas, reverse=True):
-            if atras == 0 and h > base.hour:
-                continue
-            for m in sorted(minutos, reverse=True):
-                if atras == 0 and h == base.hour and m > base.minute:
-                    continue
-                return datetime(d.year, d.month, d.day, h, m, tzinfo=timezone.utc)
-    return None
-
-
-def _is_schedule_due(sched: Dict[str, Any], now: Optional[datetime] = None) -> bool:
-    """Return True if the schedule should run now based on its cron or its frequency."""
-    from datetime import timedelta
-
-    last_run = sched.get("last_run_at")
-    frequency = sched.get("frequency", "daily")
-    now = now or datetime.now(timezone.utc)
-
-    if sched.get("cron_expression"):
-        try:
-            ultima = ultima_hora_del_cron(sched["cron_expression"], now)
-        except (ValueError, TypeError):
-            logger.warning("Schedule %s: cron_expression no válida %r", sched.get("id"), sched.get("cron_expression"))
-            return False
-        if ultima is None:
-            return False
-        referencia = last_run or sched.get("created_at")
-        if not referencia:
-            return True
-        try:
-            ref_dt = datetime.fromisoformat(referencia)
-        except Exception:
-            logger.debug("_is_schedule_due: excepcion ignorada", exc_info=True)
-            return True
-        if ref_dt.tzinfo is None:
-            ref_dt = ref_dt.replace(tzinfo=timezone.utc)
-        return ultima > ref_dt
-
-    if not last_run:
-        return True  # Never run — due immediately
-
-    try:
-        last_dt = datetime.fromisoformat(last_run)
-    except Exception:
-        logger.debug("Schedule has invalid last_run_at=%r; treating as due", last_run, exc_info=True)
-        return True
-
-    thresholds = {
-        "hourly": timedelta(hours=1),
-        "daily": timedelta(hours=24),
-        "weekly": timedelta(days=7),
-        "monthly": timedelta(days=30),
-    }
-    threshold = thresholds.get(frequency, timedelta(hours=24))
-    return (now - last_dt) >= threshold
+# PENDIENTE 31 (07-12-2026, D-12): «¿toca?» es `envios_programados.vencido` (el mismo para los dos tipos de
+# programa) y la expresión cron se interpreta allí (`parsear_cron`, `validar_cron`, `ultima_hora_del_cron`,
+# `siguiente_hora_del_cron`). Antes aquí `programa_vencido`/`_is_schedule_due` por umbral desde el último envío.

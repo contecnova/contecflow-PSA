@@ -526,6 +526,23 @@ por `entrega_saliente`.
 
 **Recomendación:** unificar.
 
+**✅ hecho (07-12-2026, PENDIENTE 31; sin migración).** Nuevo `app/services/envios_programados.py`, único para los
+dos tipos de programa:
+
+| Antes | Ahora |
+|---|---|
+| `scheduled_reports._get_next_run` (frecuencia, hora local) y `bi_report_delivery_service.programa_vencido`/`_is_schedule_due` (cron o umbral 1 h/24 h/7 d/30 d desde el último envío, con deriva) | `proxima_ejecucion` (cron → `siguiente_hora_del_cron`; si no, frecuencia como azúcar de cron: `hourly` en punto, o a `send_hour` local el día/semana/mes) y `vencido` sobre `next_run_at`, que ahora guardan también los programas del generador. Sin `next_run_at` se calcula desde el último envío (o el alta con cron): ni se pierde ni se repite un envío al cambiar |
+| Dos `_send_email` (uno lanzaba, otro devolvía `bool`) | `por_correo` (lanza; `EnvioParcial` si solo a unos; el BI marca el canal `partial`) |
+| Dos `_send_slack` (texto con KPIs / Block Kit) y `_send_teams` | `por_slack` (Block Kit) y `por_teams` (Adaptive Card); el botón «Ver informe», antes fijo en castellano, sale en el idioma de la empresa (`programado.ver_informe`, es/en/zh) |
+| `scheduled_reports_compat.summarize_scheduled_reports` (SQL a mano «con las columnas que existan» y filtro de empresa repetido a mano) | `scheduled_reports.resumen_de_programas` (ORM, filtro de empresa común). **Fichero borrado** |
+| Parseo de cron en `bi_report_delivery_service` | En `envios_programados` (se reexportan `parsear_cron`, `validar_cron`, `ultima_hora_del_cron`) |
+
+**Cambios visibles:** un programa de BI diario o semanal sale a su hora (`send_hour`, 8 locales por defecto) en vez
+de «24 h o 7 días después del último envío»; uno «cada hora», en punto. El resumen de Slack de los informes con tipo
+pasa al formato de bloques del BI (mismos KPIs). **GRC:** sin cambios de datos ni de permisos; la auditoría de
+altas y cambios de programas sigue igual. Tests: `tests/test_envios_programados_d12.py` y adaptados los de informes,
+correo único, SSRF de webhooks y multitenant.
+
 ### D-13. Mensajes a Slack y Teams
 
 **Ya unificado:** el transporte (`entrega_saliente.enviar_a_webhook`, con validación SSRF).
@@ -727,9 +744,9 @@ por entidad del esquema):
 | `task_movement_logs` | Quién movió la tarea, desde qué estado, a cuál y por qué (solo lo lee `GET /tasks/{id}/movement-log`) | **A `audit_logs`** (`task.movement`), misma forma (`TaskMovementLogOut`). **Retirada** |
 | `skill_history` | Cambios de nivel de competencia de una persona (quién evaluó, nota) | **A `audit_logs`** (`skill.level`; las notas del sistema por clave `historial.competencia_*`). `GET /skills/users/{id}/history` misma forma. **Retirada** |
 | `sd_dynamic_form_rule_history` | Las últimas 30 **versiones** de las reglas de formularios del SD, para restaurar (se podan) | **Se queda** como almacén de versiones (lo lee la restauración; podarlo es su función). Lo auditable del cambio (quién, por qué, de qué versión a cuál) **no estaba en ninguna parte**: ahora cada guardado deja su entrada `sd.dynamic_forms` en la cadena (b) |
-| `sd_escalation_logs` | Control del motor de escalado: «última vez que la regla X disparó en el ticket Y» (agrupado por regla y ticket en cada pasada) y contador de BI | **Se queda** como control operativo (consulta indexada por regla en cada pasada; sobre la cadena sería un LIKE sobre JSON por evaluación). Lo auditable ya estaba en la cadena (evento `escalated`); ahora lleva además el id de la regla (b) |
-| `activity_events` | El **feed** de actividad de la aplicación (novedades por proyecto, tarea o ticket; el sondeo de «hay novedades»), con foto del nombre del actor | **Se queda**: es una vista de producto con su propio tipo de retención (`activity_events` en `RETENCIONES`/bloqueo legal, se purga); meterlo en la cadena lo haría evidencia imborrable. No es el registro de auditoría de nada |
-| `project_changelog_entries` | Notas de versión del proyecto (release notes): se crean a mano o desde tareas, se editan y se borran | **Se queda**: es contenido editable, no un registro |
+| `sd_escalation_logs` | **Retirada el 07-12-2026 (PENDIENTE 30, migración 270)**: era el mismo disparo que el evento `escalated`; el motor lee el último disparo de la cadena (`disparado_en`). Antes: control del motor de escalado: «última vez que la regla X disparó en el ticket Y» (agrupado por regla y ticket en cada pasada) y contador de BI | **Se queda** como control operativo (consulta indexada por regla en cada pasada; sobre la cadena sería un LIKE sobre JSON por evaluación). Lo auditable ya estaba en la cadena (evento `escalated`); ahora lleva además el id de la regla (b) |
+| `activity_events` | **Retirada el 07-12-2026 (PENDIENTE 30, migración 270)**: medido, no la escribía nada (`emit_activity` sin llamantes) ni la pintaba ninguna pantalla; fuera con sus rutas. Antes: el **feed** de actividad de la aplicación (novedades por proyecto, tarea o ticket; el sondeo de «hay novedades»), con foto del nombre del actor | **Se queda**: es una vista de producto con su propio tipo de retención (`activity_events` en `RETENCIONES`/bloqueo legal, se purga); meterlo en la cadena lo haría evidencia imborrable. No es el registro de auditoría de nada |
+| `project_changelog_entries` | Notas de versión del proyecto (release notes): se crean a mano o desde tareas, se editan y se borran | **Se queda**: es contenido editable, no un registro. Desde el 07-12-2026 (PENDIENTE 30) cada alta, generación, cambio y baja deja su entrada con antes/después en la cadena (`project.changelog`) |
 | `sd_ticket_events` | Bandeja de salida de avisos | Ya resuelto en la 243 (bandeja operativa; lo auditable, en la cadena) |
 
 Otras tablas con «log» o «events» en el nombre medidas y que no son historial de una ficha: `sd_ticket_time_logs`
@@ -855,8 +872,10 @@ Ahora:
 **Medido y fuera (no es una credencial de integración):** el llavero JWT (`security.jwt_keyring`, material de clave de
 la plataforma con su propio cifrado y rotación) y los enlaces públicos de marcadores de BI (`bi.bookmarks.share_tokens`:
 tokens de un enlace compartido, con caducidad y revocación; no son secretos de un tercero). Los datos no secretos de
-e-firma (`account_id`, `base_url`, modo demo) siguen en `app_settings`; la pantalla de credenciales tiene también
-`docusign.account_id`/`base_url` sin uso por la e-firma: es configuración duplicada, no un secreto (anotado aquí).
+e-firma (`account_id`, `base_url`, modo demo) seguían en `app_settings`; la pantalla de credenciales tenía también
+`docusign.account_id`/`base_url` sin uso por la e-firma. **✅ Resuelto (06-12-2026, PENDIENTE 29, migración 269):**
+el id de cuenta y las URL base salen del registro (`esign_service.SECRETOS_EN_EL_ALMACEN`; las dos pantallas escriben
+en el mismo sitio); solo el modo demo (`esign.docusign_is_demo`) queda en `app_settings`, sin duplicado.
 Tests: `tests/test_d16_secretos_restantes.py` y adaptados (rotación, e-firma, IA, Twilio, respaldos por empresa).
 
 ### D-17. Webhooks
@@ -1509,6 +1528,13 @@ sin prefijo (`routers/delivery.py:98-102`). Funciona solo por el orden de regist
 `GET /documents/{doc_id}` se tragaría `/documents/carpetas`.
 
 **Recomendación:** dejar a F4 del gestor documental, que es quien lo lleva.
+
+**✅ hecho (07-12-2026, PENDIENTE 32; sin migración, sin cambios de rutas).** Un solo router `/documents`
+(`app/api/v1/endpoints/documentos_rutas.py`) monta las tres partes por responsabilidad (gestor, documento,
+colaboración) con su orden dentro y documentado; `routers/delivery.py` lo registra una vez (antes tres líneas sueltas
+y el orden a mano). Vigilado por `tests/test_rutas_tapadas.py` (ninguna ruta tapada en toda la aplicación) y
+`tests/test_documentos_rutas_d33.py` (cada literal del gestor llega a su manejador; registro único). Las rutas, sus
+guardas y sus respuestas no cambian.
 
 ### D-34. Columnas redundantes
 

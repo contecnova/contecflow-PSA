@@ -3,7 +3,7 @@
 # Uso: make <target>
 # ══════════════════════════════════════════════════════════════════════════════
 
-.PHONY: help install install-e2e dev dev-backend dev-frontend docs smoke health \
+.PHONY: help consultas-lentas install install-e2e dev dev-backend dev-frontend docs smoke health \
         test test-serial test-fast test-smoke test-module test-coverage test-e2e \
         quality-coverage-75 quality-types-75 quality-p3 build build-frontend \
         migrate migrate-create seed seed-full init-admin backup restore clean \
@@ -39,7 +39,7 @@ help: ## Muestra esta ayuda
 # ── Instalación ────────────────────────────────────────────────────────────────
 install: ## Instala todas las dependencias (backend + frontend)
 	@echo "$(YELLOW)Instalando dependencias Python...$(RESET)"
-	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install --require-hashes -r requirements.lock
 	@echo "$(YELLOW)Instalando dependencias frontend...$(RESET)"
 	cd frontend && npm install
 	@echo "$(GREEN)✅ Instalación completa$(RESET)"
@@ -159,7 +159,7 @@ release-revisar: ## Revisión independiente (la hace otra persona): make release
 	$(PYTHON) scripts/release.py revisar $(VERSION) --resultado $(or $(RESULTADO),aprobada) --notas "$(NOTAS)"
 
 release: ## SBOM, análisis, manifiesto y etiqueta firmada: make release VERSION=v1.4.0 [RIESGO="motivo"]
-	@$(PYTHON) -c "import cyclonedx_py, pip_audit" 2>/dev/null || $(PYTHON) -m pip install -q -r requirements-release.txt
+	@$(PYTHON) -c "import cyclonedx_py, pip_audit" 2>/dev/null || $(PYTHON) -m pip install -q --require-hashes -r requirements-release.lock
 	$(PYTHON) scripts/release.py publicar $(VERSION) $(if $(RIESGO),--aceptar-riesgo "$(RIESGO)")
 
 release-verificar: ## Comprueba firma y SHA-256 de una versión: make release-verificar VERSION=v1.4.0
@@ -180,6 +180,9 @@ build-frontend: ## Build del frontend (Vite)
 migrate: ## Aplica las migraciones (con copia previa si hay destructivas)
 	$(PYTHON) scripts/migrar.py
 	$(PYTHON) scripts/comprobar_esquema.py
+
+consultas-lentas: ## Consultas SQL con más tiempo total (pg_stat_statements; PostgreSQL)
+	$(PYTHON) scripts/consultas_lentas.py
 
 migrate-create: ## Crea una migración nueva: make migrate-create MSG="descripcion"
 	$(PYTHON) -m alembic revision --autogenerate -m "$(MSG)"
@@ -210,8 +213,8 @@ clean: ## Limpia archivos temporales y caches
 
 # ── Seguridad ────────────────────────────────────────────────────────────────
 pip-audit: ## Analiza dependencias Python en busca de vulnerabilidades
-	$(PYTHON) -m pip install pip-audit
-	$(PYTHON) -m pip_audit -r requirements.txt
+	$(PYTHON) -m pip install -q --require-hashes -r requirements-release.lock
+	$(PYTHON) -m pip_audit --require-hashes --disable-pip -r requirements.lock
 
 # ── Auditoría local completa ─────────────────────────────────────────────────
 # Envoltorios finos sobre scripts/ci_local.sh, que es la ÚNICA implementación.

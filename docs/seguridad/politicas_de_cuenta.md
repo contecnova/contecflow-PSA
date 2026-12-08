@@ -206,8 +206,9 @@ Cómo funciona:
   - «Obligar a cambiarla en el primer acceso» va marcada por defecto y pone
     `client_users.must_change_password`. En la API, si no se manda el campo en el alta, no obliga
     (como antes); en `set-password`, por defecto sí obliga.
-  - «Enviar el acceso por correo al titular» usa el correo de siempre (`portal.acceso.*`, en
-    los 8 idiomas del portal).
+  - «Enviar invitación por correo al titular» manda la invitación de un solo uso
+    (`portal.acceso.*`, en los 8 idiomas del portal). La contraseña puesta a mano NO va en el correo.
+
 - La contraseña pasa la política de la empresa
   (`usuarios.validar_puesta_por_el_equipo`):
   - longitud mínima: la mayor entre la de la empresa y `MIN_PASSWORD_LENGTH`;
@@ -227,8 +228,8 @@ Cómo funciona:
   - `PORTAL_PASSWORD_SET` con quién, a quién, IP, `must_change_password`, `send_requested`,
     `sent` y `sessions_revoked`;
   - en el alta, `PORTAL_USER_CREATED` con `password_manual`, `must_change_password` y `sent`.
-- «Reenviar acceso» se mantiene como alternativa: el sistema genera la contraseña y se la manda
-  al titular.
+- «Reenviar acceso» se mantiene como alternativa: el titular recibe una invitación de un solo uso
+  (ver «Invitación al portal sin contraseña por correo», más abajo).
 - Editar el usuario (`PATCH /portal/clients/{id}`) ya no cambia la contraseña: antes lo hacía sin
   política, sin cerrar sesiones y sin auditoría. Ahora responde
   `portal_usuario_contrasena_solo_con_su_accion`.
@@ -305,6 +306,24 @@ Enterprise › RGPD.
   nuevos: el correo de acceso y la pantalla de cambio obligatorio ya existían en los 8 idiomas.
 
 Pruebas: `tests/test_portal_usuarios_contrasena_y_archivo.py`.
+
+### Invitación al portal sin contraseña por correo (PENDIENTE 22, 06-12-2026)
+
+Antes, el alta con contraseña generada, «Reenviar acceso» y «Establecer contraseña» con envío mandaban la
+contraseña en claro por correo: quien leyera ese buzón (o un reenvío) entraba durante días. Ahora:
+
+- El correo lleva un **enlace de un solo uso** a `/portal/reset-password` (mismo mecanismo que el
+  restablecimiento: `jti` vigente en Redis, comprobado y borrado en una operación; uno nuevo invalida el
+  anterior) que vale `PORTAL_INVITE_TTL_HOURS` (72 h por defecto). El titular elige su contraseña con la
+  política de la empresa; al guardarla se cierran todas sus sesiones (`PORTAL_PASSWORD_RESET_COMPLETE`).
+- Con contraseña generada, la cuenta queda con una aleatoria que **nadie** conoce (ni el equipo ni el correo).
+- «Reenviar acceso» además sustituye la contraseña actual por otra aleatoria y cierra las sesiones del portal.
+- Sale por el SMTP de la empresa (`ServidorSmtp.de_organizacion`) y con el enlace a SU portal (dominio propio
+  activo o `FRONTEND_URL`, nunca la cabecera `Host`).
+- La auditoría (`PORTAL_USER_CREATED`, `PORTAL_PASSWORD_SET`, `UPDATE client_user` «reenviar_acceso») guarda si
+  se pidió y si salió; nunca el enlace ni la contraseña.
+- Código: `app/services/seguridad_de_cuentas/restablecimiento.py` (`enviar_invitacion_al_cliente`),
+  `app/services/client_portal_service/clientes.py` (`enviar_acceso`, `reenviar_acceso`).
 
 ## 3 quater. Portal: varias empresas con el mismo correo (24-11-2026, migración 208)
 

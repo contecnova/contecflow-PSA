@@ -114,6 +114,7 @@ tarea, rutas-plantilla, códigos del catálogo de errores).
 | `contecflow_http_peticiones_empresa_total` | counter | `empresa`, `estado` (2xx/3xx/4xx/5xx; 401, 403, 404 y 429 aparte) |
 | `contecflow_http_duracion_empresa_seconds` | histogram | `empresa` |
 | `contecflow_http_errores_total` | counter | `empresa`, `ruta` (plantilla), `estado`, `codigo` (catálogo `app/core/codigos_de_error.py`) |
+| `contecflow_http_db_queries` | histogram | `method`, `route` (plantilla): consultas a la base por petición |
 | `contecflow_abac_denials_total`, `contecflow_external_api_*`, `contecflow_scheduled_job_duration_seconds` | | como antes |
 
 La empresa de la petición la anota la dependencia de autenticación
@@ -195,7 +196,7 @@ desarrollo (vacía); contra Postgres no se ha ejecutado aquí.
 
 | Dashboard | Contenido |
 |---|---|
-| Plataforma | API (tasa, 5xx, p50/p95/p99, rutas lentas), APIs externas, Celery (cola, tareas, duración), PostgreSQL, Redis, contenedores, máquina, objetivos |
+| Plataforma | API (tasa, 5xx, p50/p95/p99, rutas lentas, rutas con más consultas por petición), APIs externas, Celery (cola, tareas, duración), PostgreSQL (con las consultas de más tiempo y más llamadas de `pg_stat_statements`), Redis, contenedores, máquina, objetivos |
 | Negocio por empresa | variable **Empresa**; tickets, proyectos, horas, horas extra, ausencias, demanda por fase, licencias, equipos, usuarios activos |
 | Seguridad | logins por resultado y empresa, 401/403/429, denegaciones ABAC, códigos de error y rutas con más errores |
 | IA | llamadas, tokens, coste por empresa y módulo, errores, tope diario agotado |
@@ -205,6 +206,20 @@ desarrollo (vacía); contra Postgres no se ha ejecutado aquí.
 Se provisionan con `allowUiUpdates: false`: para cambiarlos se edita
 `ops/grafana/generar_dashboards.py`, se ejecuta
 `python ops/grafana/generar_dashboards.py ops/grafana/dashboards` y se commitea.
+
+### 6.1 Vigilancia de rendimiento (PENDIENTE 13, 04-12-2026)
+
+Tres capas que miran lo mismo, de más barata a más cara:
+
+1. **Test** `tests/test_tope_de_consultas_por_ruta.py`: recorre todas las rutas GET sin parámetros como administrador
+   y falla si alguna pasa de `DB_QUERIES_WARN_PER_REQUEST` (100) consultas; una ruta que lo necesite de verdad va en
+   `TOPES_PROPIOS` con su motivo. Un bucle nuevo se ve en la suite, antes de producción.
+2. **En caliente**: `contecflow_http_db_queries` por ruta, el aviso del log («¿consultas en bucle?»), los paneles de
+   Grafana · Plataforma y la alerta `ConsultasEnBucle`.
+3. **En la base**: `pg_stat_statements` (lo carga `docker-compose.yml`; extensión en la migración 265). El exportador
+   lo publica (`--collector.stat_statements`) y `make consultas-lentas` (`scripts/consultas_lentas.py`; `--orden
+   media|llamadas`, `--reiniciar`) saca el texto normalizado de las consultas, sin valores. Con una base que ya
+   existía, el cambio de `command` de postgres entra al recrear el contenedor (`setup update` o `docker compose up -d`).
 
 ## 7. Alertas
 
@@ -225,6 +240,7 @@ Reglas en `ops/prometheus/rules/`. Severidades: `critical`, `warning`, `info`.
 | SlaIncumplidoNuevo / SlaEnRiesgo | más incumplidos en 30 min / en riesgo 30 min |
 | VulnerabilidadesCriticasAbiertas / IndiceDeRiesgoAlto | críticas abiertas 1 h / índice ≥ 70 |
 | LoginsFallidosEnRafaga / Respuestas401o403Altas | > 20 fallidos en 10 min / > 1 por segundo |
+| ConsultasEnBucle | p95 > 100 consultas por petición en una ruta con tráfico, 15 min (warning) |
 | ColectorDeNegocioConErrores / ObjetivoDeMetricasCaido | informativas |
 
 **Receptores** (`.env`, todos opcionales): `ALERT_WEBHOOK_URL`, y para correo

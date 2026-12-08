@@ -21,7 +21,10 @@ antes de `alembic upgrade head`:
 
 Las copias van a `MIGRATION_BACKUP_DIR` (por defecto `backups/`, ignorado por
 git) con fecha y revisión de origen. Contienen datos personales: mismo control
-de acceso y retención que la base (docs/seguridad/entrada_y_salida.md).
+de acceso y retención que la base (docs/seguridad/entrada_y_salida.md). PENDIENTE 10
+(04-12-2026): se acumulaban sin límite (7 copias completas en una semana); tras cada
+copia nueva se conservan solo las `MIGRATION_BACKUP_KEEP` más recientes (3 por
+defecto; 0 = no borrar nunca), como `BACKUP_KEEP` en las copias del stack Docker.
 Si la copia falla, la migración NO se aplica (salida 1) salvo
 `MIGRATION_BACKUP_MODE=off`.
 """
@@ -147,7 +150,25 @@ def _copia_postgres(url, directorio: str, actual: str) -> Optional[str]:
     return destino
 
 
-def copia_si_hace_falta(cfg, url_texto: str, modo: str, directorio: str) -> bool:
+def podar(directorio: str, conservar: int) -> list[str]:
+    """Borra las copias previas a migrar más antiguas y deja las `conservar` más recientes (0 = ninguna se borra)."""
+    if conservar <= 0 or not os.path.isdir(directorio):
+        return []
+    copias = sorted((f for f in os.listdir(directorio) if f.startswith("antes_de_migrar_")
+                     and os.path.isfile(os.path.join(directorio, f))), reverse=True)   # el nombre lleva la fecha
+    borradas = []
+    for nombre in copias[conservar:]:
+        try:
+            os.remove(os.path.join(directorio, nombre))
+            borradas.append(nombre)
+        except OSError as e:
+            print(f"[AVISO] No se pudo borrar la copia antigua {nombre}: {e}")
+    if borradas:
+        print(f"[INFO] Copias previas a migrar antiguas borradas (se conservan {conservar}): {len(borradas)}")
+    return borradas
+
+
+def copia_si_hace_falta(cfg, url_texto: str, modo: str, directorio: str, conservar: int = 3) -> bool:
     """Hace la copia si toca. Devuelve False si la copia era necesaria y ha fallado."""
     from sqlalchemy.engine import make_url
 
@@ -182,4 +203,5 @@ def copia_si_hace_falta(cfg, url_texto: str, modo: str, directorio: str) -> bool
         return False
     if destino:
         print(f"[OK] Copia de seguridad previa a migrar: {destino}")
+        podar(directorio, conservar)
     return True

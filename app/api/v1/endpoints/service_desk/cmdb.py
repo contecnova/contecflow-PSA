@@ -1,9 +1,8 @@
 """Service Desk — CMDB subdomain router."""
-from fastapi import APIRouter, Depends, Query, Body, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, Body, Request
 from sqlalchemy.orm import Session
 from typing import Optional
 from pydantic import BaseModel
-import json
 from datetime import datetime, timezone
 
 from app.db.session import get_db, sesion_de_sistema

@@ -107,7 +107,7 @@ artefacto**.
 
 | Fichero | Contenido | ¿En git? |
 |---|---|---|
-| `sbom-backend.cdx.json` | SBOM CycloneDX JSON de `requirements.txt` (cyclonedx-py) | sí (commit de evidencias) |
+| `sbom-backend.cdx.json` | SBOM CycloneDX JSON de `requirements.lock` (cyclonedx-py; también las dependencias indirectas) | sí (commit de evidencias) |
 | `sbom-frontend.cdx.json` | SBOM CycloneDX JSON de `frontend/package-lock.json` (cyclonedx-npm) | sí |
 | `auditoria-pip.json` | pip-audit (OSV/PyPI) | sí |
 | `auditoria-npm.json` | npm audit | sí |
@@ -204,5 +204,5 @@ medible»). Corregido el 29-11-2026.
   Es un control **manual** por decisión (sin hooks ni CI): la medida es la auditoría (etiqueta desplegada =
   etiqueta con revisión) y se comprueba en la revisión trimestral de cambios.
 - `pip-audit` y `npx` necesitan red; sin ella hay que aceptar el riesgo con motivo o repetir.
-- El SBOM del backend describe `requirements.txt` (dependencias declaradas), no el entorno instalado; el de
-  frontend, el `package-lock.json`.
+- El SBOM del backend describe `requirements.lock` (todo lo que se instala, con hashes; desde el 04-12-2026), y
+  `pip-audit` revisa ese mismo lock; el de frontend, el `package-lock.json`.

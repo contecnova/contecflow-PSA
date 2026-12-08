@@ -11,7 +11,8 @@ Ver docs/FLUJO_DE_DEMANDA.md. Ocho tablas:
 - `demand_transitions`: log INMUTABLE de transiciones (hash encadenado; el ORM
   rechaza UPDATE y DELETE).
 - `demand_field_versions`: versiones de los campos críticos (append-only).
-- `demand_documents`: repositorio documental etiquetado por fase.
+- Documentos del expediente: en el gestor documental, módulo `demanda` (PENDIENTE 27, migración 268;
+  `app/services/demanda/documentos.py`).
 - `demand_comments`: comentarios (internos o visibles para el cliente).
 """
 import uuid
@@ -166,28 +167,6 @@ class DemandFieldVersion(Base):
     author_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True)
     author_name = Column(String(255), nullable=True)
     note = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-
-class DemandDocument(Base):
-    __tablename__ = "demand_documents"
-
-    id = Column(String(36), primary_key=True, default=_uuid)
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    request_id = Column(String(36), ForeignKey("demand_requests.id", ondelete="CASCADE"), nullable=False, index=True)
-    document_id = Column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
-    file_key = Column(String(500), nullable=True)
-    phase_key = Column(String(60), nullable=True)
-    tag = Column(String(40), nullable=False, default="other")
-    file_name = Column(String(255), nullable=False)
-    mime = Column(String(120), nullable=True)
-    size = Column(Integer, nullable=True)
-    is_annex = Column(Boolean, nullable=False, default=False)
-    personal_data = Column(Boolean, nullable=False, default=False)
-    internal = Column(Boolean, nullable=False, default=False)
-    uploaded_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    uploaded_by_client_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True)
-    uploaded_by_name = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

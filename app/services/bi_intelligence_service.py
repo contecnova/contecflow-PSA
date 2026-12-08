@@ -25,8 +25,7 @@ from app.models.settings import AppSetting
 from app.core import timeutil
 
 logger = logging.getLogger(__name__)
-from app.services.scheduled_reports import execute_report_now
-from app.services.scheduled_reports_compat import summarize_scheduled_reports
+from app.services.scheduled_reports import execute_report_now, resumen_de_programas
 
 
 
@@ -257,7 +256,7 @@ def ml_detect_revenue_anomalies(
 
 def delivery_overview(db: Session, *, organization_id: Optional[str]) -> dict[str, Any]:
     _ = organization_id
-    stats = summarize_scheduled_reports(db)
+    stats = resumen_de_programas(db)
 
     return {
         "timestamp": _iso_now(),

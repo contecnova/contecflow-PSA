@@ -42,6 +42,8 @@ export interface ConflictoSod {
   action_b: string
   risk: string
   conflicting_role: string
+  /** De dónde sale el conflicto: la matriz de permisos o los roles declarados en la regla. */
+  source?: 'matrix' | 'declared'
   mitigated: boolean
 }
 
@@ -61,6 +63,8 @@ export interface ViolacionSod {
   resolved: boolean
   resolved_at: string | null
   resolution_note: string | null
+  /** Quién la resolvió (migración 262). */
+  resolved_by_name?: string | null
 }
 
 /** GET /grc/audit-log (grc.get_audit_log). */
@@ -220,12 +224,19 @@ export interface ProveedorIa {
 }
 
 /** app/core/ai_models.json. */
-export interface ModeloDelCatalogoIa { id: string; name: string; context?: number; cost_in: number; cost_out: number }
+export interface ModeloDelCatalogoIa { id: string; name: string; context?: number; cost_in: number; cost_out: number; predeterminado?: boolean }
 
 /** catalogo.PROVIDER_CATALOG[proveedor]. */
 export interface EntradaCatalogoIa {
   name: string
   icon: string
+  /** PENDIENTE 8: todo lo de cada proveedor sale del catálogo del servidor (`_proveedores` de ai_models.json). */
+  color?: string
+  familia?: 'anthropic' | 'openai' | 'gemini' | 'ollama'
+  capacidades?: Array<'chat' | 'embeddings' | 'stt' | 'vision'>
+  local?: boolean
+  requiere_clave?: boolean
+  descripcion?: Record<string, string>
   models: ModeloDelCatalogoIa[]
   base_url: string
   key_hint: string

@@ -75,7 +75,8 @@ def main() -> int:
     directorio = settings.MIGRATION_BACKUP_DIR
     if not os.path.isabs(directorio):
         directorio = os.path.join(RAIZ, directorio)
-    if not copia_si_hace_falta(cfg, url, settings.MIGRATION_BACKUP_MODE, directorio):
+    if not copia_si_hace_falta(cfg, url, settings.MIGRATION_BACKUP_MODE, directorio,
+                               conservar=int(settings.MIGRATION_BACKUP_KEEP)):
         return 1
     try:
         command.upgrade(cfg, "head")
@@ -83,7 +84,20 @@ def main() -> int:
         print(f"[ERROR] Las migraciones han fallado: {type(e).__name__}: {e}")
         return 1
     print(f"[OK] Migraciones aplicadas hasta {cabezas[0]}")
+    _asignar_filas_globales()
     return 0
+
+
+def _asignar_filas_globales() -> None:
+    """PENDIENTE 11 (04-12-2026): asigna a su empresa las filas antiguas de `app_settings` escritas como globales
+    (docs/seguridad/multitenant.md §6.6). Estaba listo desde el 29-11 pero nunca se ejecutaba: ahora en cada setup
+    (local y Docker), tras migrar. Idempotente; el informe solo se escribe si hay filas. Un fallo avisa y no para."""
+    try:
+        import asignar_filas_globales
+        asignar_filas_globales.main(["--aplicar", "--solo-si-hay"])
+    except Exception as e:  # noqa: BLE001
+        print(f"[AVISO] No se pudieron asignar las filas globales antiguas ({type(e).__name__}: {e}); "
+              "repítelo con `python scripts/asignar_filas_globales.py --aplicar`.")
 
 
 if __name__ == "__main__":

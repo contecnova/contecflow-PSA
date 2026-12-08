@@ -8,6 +8,7 @@ import enum
 import uuid
 from app.db.base import Base
 from app.models.money import Money
+from app.db.texto_cifrado import TextoCifrado
 
 
 # ── Client User ───────────────────────────────────────────────────────────────
@@ -196,7 +197,8 @@ class UATSession(Base):
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     test_environment = Column(String(255), nullable=True)  # URL/env where to test
-    test_credentials = Column(String(255), nullable=True)  # Access info
+    # PENDIENTE 17 (06-12-2026): cifradas en la base (migración 266); antes en claro.
+    test_credentials = Column(TextoCifrado, nullable=True)  # Access info
     test_guide_url = Column(String(500), nullable=True)
 
     status = Column(Enum(UATStatus, name='uat_session_status'), default=UATStatus.pending, index=True)

@@ -132,6 +132,18 @@ TEXTOS: dict[str, dict[str, str]] = {
                               "en": "A return ticket has been opened for each device; the offboarding stays open "
                                     "until the return form is signed.",
                               "zh": "已为每台设备创建归还工单；在归还单签署前，离职流程保持开启。"},
+    # PENDIENTE 24 (06-12-2026): el proveedor ya no acepta el refresco de la integración del chat.
+    "aviso.integracion_autorizar.titulo": {"es": "La integración {nombre} necesita que la vuelvas a autorizar",
+                                           "en": "The {nombre} integration needs to be authorised again",
+                                           "zh": "集成 {nombre} 需要重新授权"},
+    "aviso.integracion_autorizar.cuerpo": {"es": "El proveedor ha dejado de aceptar el acceso (permiso retirado o "
+                                                 "caducado). Ve a Ajustes › Administración del chat › Integraciones y "
+                                                 "pulsa «Autorizar».",
+                                           "en": "The provider no longer accepts the access (permission revoked or "
+                                                 "expired). Go to Settings › Chat administration › Integrations and "
+                                                 "click “Authorise”.",
+                                           "zh": "提供方已不再接受该访问（权限被撤销或已过期）。请前往 设置 › 聊天管理 › 集成，"
+                                                 "然后点击“授权”。"},
     "aviso.alm_kit.titulo": {"es": "Kit de alta para {persona}", "en": "Onboarding kit for {persona}",
                              "zh": "{persona} 的入职套件"},
     "aviso.alm_kit.cuerpo": {"es": "Revisa y confirma con un clic las licencias y el equipo que le corresponden.",
@@ -377,6 +389,8 @@ TEXTOS: dict[str, dict[str, str]] = {
     "programado.frecuencia.monthly": {"es": "mensual", "en": "monthly", "zh": "每月"},
     "programado.slack.generado": {"es": "Generado: {cuando}", "en": "Generated: {cuando}", "zh": "生成时间：{cuando}"},
     "programado.slack.margen": {"es": "Margen medio", "en": "Average margin", "zh": "平均利润率"},
+    # PENDIENTE 31 (07-12-2026, D-12): botón de Slack y Teams de los envíos programados (antes «Ver informe» fijo).
+    "programado.ver_informe": {"es": "Ver informe", "en": "View report", "zh": "查看报告"},
 
     # ── Envios programados del BI (bi_report_delivery_service) ──────────────
     "bi.ultimos_dias": {"es": "últimos {n} días", "en": "last {n} days", "zh": "最近 {n} 天"},

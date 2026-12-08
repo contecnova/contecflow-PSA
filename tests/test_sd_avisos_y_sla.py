@@ -346,7 +346,8 @@ def test_el_escaneo_guarda_el_estado_y_avisa_una_vez_por_transicion(db, gente, c
 
 
 def test_una_regla_de_escalado_avisa_al_jefe_una_sola_vez(db, gente, correos):
-    from app.models.service_desk import EscalationAction, EscalationLog, EscalationRule, EscalationTrigger
+    from app.models.service_desk import EscalationAction, EscalationRule, EscalationTrigger
+    from app.services.service_desk.escalation_service import _disparos
     from app.services.service_desk.sla_monitor_service import escanear
     from tests.conftest import organizaciones
 
@@ -362,7 +363,7 @@ def test_una_regla_de_escalado_avisa_al_jefe_una_sola_vez(db, gente, correos):
     r = escanear(db, ahora=ahora)
     assert r["escalados"] == 1, "la regla de la otra organizacion no puede tocar este ticket"
     escanear(db, ahora=ahora + timedelta(hours=2))
-    assert db.query(EscalationLog).count() == 1, "un SLA incumplido no escala cada hora"
+    assert _disparos(db).count() == 1, "un SLA incumplido no escala cada hora (PENDIENTE 30: el disparo, en la cadena)"
 
     correos.clear()
     _procesar(db)
@@ -370,7 +371,8 @@ def test_una_regla_de_escalado_avisa_al_jefe_una_sola_vez(db, gente, correos):
 
 
 def test_la_regla_de_reapertura_salta(db, gente):
-    from app.models.service_desk import EscalationAction, EscalationLog, EscalationRule, EscalationTrigger
+    from app.models.service_desk import EscalationAction, EscalationRule, EscalationTrigger
+    from app.services.service_desk.escalation_service import _disparos
     from app.services.service_desk.escalation_service import run_escalation_rules_engine
     from app.services.sla_service import log_history
 
@@ -388,7 +390,7 @@ def test_la_regla_de_reapertura_salta(db, gente):
     db.commit()
     db.refresh(t)
     assert t.priority.value == "p1_critical"
-    assert db.query(EscalationLog).count() == 1
+    assert _disparos(db).count() == 1
     # Auditoria 2026-11: subir la prioridad recalcula los plazos del SLA.
     assert t.sla_resolution_due is not None
 

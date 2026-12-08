@@ -300,7 +300,7 @@ def pause_resume_sla(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("facturacion.usar")),  # auditoria 2026-09: excepcion revisada: gestion del SLA por el agente
 ):
-    return APIResponse.ok(data=_svc.pause_resume_sla(ticket_id, payload, db))
+    return APIResponse.ok(data=_svc.pause_resume_sla(ticket_id, payload, db, user_id=str(current_user.id)))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

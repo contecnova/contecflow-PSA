@@ -320,7 +320,17 @@ def get_all_permissions(db: Session, organization_id: Optional[str] = None) -> l
 
 def get_role_permission(db: Session, role: str, module: str, action: str,
                         organization_id: Optional[str] = None):
-    """La casilla efectiva (excepción de la empresa, si no la global), o None."""
+    """La casilla efectiva (excepción de la empresa, si no la global), o None.
+
+    PENDIENTE 14 (06-12-2026): se evalúa en cada petición; caché corta por empresa, que se vacía al guardar la
+    matriz (app/core/cache_de_politicas.py). `_Casilla` es un valor simple, no una fila del ORM.
+    """
+    from app.core import cache_de_politicas as _cp
+    return _cp.obtener(_cp.GRC, (organization_id, role, module, action),
+                       lambda: _casilla_sin_cache(db, role, module, action, organization_id))
+
+
+def _casilla_sin_cache(db: Session, role: str, module: str, action: str, organization_id: Optional[str]):
     from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
         base = db.query(RolePermission).filter(RolePermission.role == role, RolePermission.module == module,
@@ -386,7 +396,8 @@ def reset_permission_matrix(db: Session, default_matrix: dict, organization_id: 
 # ── SoD Rules CRUD ────────────────────────────────────────────────────────────
 
 def _sod_de(db: Session, organization_id: Optional[str]):
-    q = db.query(SodRule)
+    # Migración 262: las reglas retiradas no se listan ni se evalúan (siguen en la base como rastro).
+    q = db.query(SodRule).filter(SodRule.retired_at.is_(None))
     return q.filter(SodRule.organization_id == organization_id) if organization_id else q
 
 
@@ -477,7 +488,8 @@ def _de_la_empresa(db: Session, modelo, organization_id: Optional[str]):
 
 def get_sod_rule_or_404(db: Session, rule_id: str, organization_id: Optional[str] = None):
     """Return SodRule by id (de esa empresa) or raise HTTP 404."""
-    rule = _de_la_empresa(db, SodRule, organization_id).filter(SodRule.id == rule_id).first()
+    rule = _de_la_empresa(db, SodRule, organization_id).filter(SodRule.id == rule_id,
+                                                              SodRule.retired_at.is_(None)).first()
     if not rule:
         raise ErrorDeDominio(status_code=404)
     return rule
@@ -505,9 +517,15 @@ def update_sod_rule_db(db: Session, rule, payload: dict) -> None:
     db.commit()
 
 
-def delete_sod_rule_db(db: Session, rule) -> None:
-    """Delete a SodRule and commit."""
-    db.delete(rule)
+def delete_sod_rule_db(db: Session, rule, user_id: Optional[str] = None) -> None:
+    """Retira la regla SoD (PENDIENTE 6, migración 262): deja de evaluarse pero no se borra.
+
+    Antes se borraba de verdad: se perdía qué se vigilaba y desde cuándo, y con infracciones registradas
+    el borrado chocaba con su FK RESTRICT (500).
+    """
+    rule.is_active = False
+    rule.retired_at = datetime.now(timezone.utc)
+    rule.retired_by = user_id
     db.commit()
 
 
@@ -538,11 +556,12 @@ def get_violation_or_404(db: Session, violation_id: str, organization_id: Option
     return v
 
 
-def resolve_violation_db(db: Session, v, resolution_note: Optional[str]) -> None:
-    """Mark a SodViolation as resolved and commit."""
+def resolve_violation_db(db: Session, v, resolution_note: Optional[str], user_id: Optional[str] = None) -> None:
+    """Marca la infracción SoD como resuelta, con quién la resolvió (migración 262)."""
     v.resolved = True
     v.resolved_at = datetime.now(timezone.utc)
     v.resolution_note = resolution_note
+    v.resolved_by = user_id
     db.commit()
 
 
@@ -600,4 +619,5 @@ def serialize_violation(v) -> dict:
         "resolved": v.resolved,
         "resolved_at": str(v.resolved_at)[:19] if v.resolved_at else None,
         "resolution_note": v.resolution_note,
+        "resolved_by_name": v.resolutor.full_name if getattr(v, "resolutor", None) else None,
     }

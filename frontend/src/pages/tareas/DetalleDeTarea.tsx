@@ -44,6 +44,8 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   const idCampo = useId()
   const puedeBorrar = useAuth().puede('tareas.gestionar')
   const puedeVerTicketAPr = useAuth().puede('ticket_pr.ver')
+  // PENDIENTE 23 (06-12-2026): los documentos piden `documentos.ver` (los externos no la tienen).
+  const puedeVerDocumentos = useAuth().puede('documentos.ver')
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()
@@ -220,7 +222,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           items={[
             { id: 'detail',   label: t('tasks.tab_details') },
             { id: 'comments', label: t('tasks.tab_comments'), count: task.comments?.length },
-            { id: 'docs',     label: t('tasks.tab_docs') },
+            ...(puedeVerDocumentos ? [{ id: 'docs', label: t('tasks.tab_docs') }] : []),
             { id: 'history',  label: t('tasks.tab_historial') },
           ]}
           active={tab}
@@ -562,7 +564,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
       )}
 
       {/* ── DOCUMENTOS ── */}
-      {tab === 'docs' && (
+      {tab === 'docs' && puedeVerDocumentos && (
         <div className="tsk-tab-panel">
           <DocumentosDeFicha entidad="task" id={String(task.id)} />
         </div>

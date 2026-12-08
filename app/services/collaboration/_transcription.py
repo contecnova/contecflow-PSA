@@ -1,18 +1,12 @@
 """Transcripción audio→texto para subtítulos en tiempo real y resúmenes.
 
-Backends:
-  - OPENAI_API_KEY  → usa Whisper API
-  - WHISPER_LOCAL=1 → usa whisper.cpp si está instalado
-  - sin nada       → devuelve "" (los subtítulos se quedan vacíos)
+Voz a texto: la factoría común (`app.services.stt`), con el proveedor que elija la empresa (cualquiera del
+centro de IA con voz a texto, whisper local o los conectores propios); sin ninguno, "" (subtítulos vacíos).
 """
 from __future__ import annotations
 
 import logging
-import os
-import subprocess
-import tempfile
 from typing import Optional
-from app.services.settings_service import outbound_ai_timeout
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 
 logger = logging.getLogger(__name__)
@@ -22,11 +16,7 @@ def transcribe_audio_chunk(data: bytes, filename: str = "chunk.webm", db=None, o
                            user_id=None) -> str:
     """Devuelve el texto transcrito o "".
 
-    Item #51: ahora delegamos primero al factory STT (que respeta
-    ``STT_PROVIDER`` + fallbacks). Si el factory no tiene providers
-    disponibles, mantenemos el comportamiento legacy de este módulo
-    (OpenAI directo / whisper local) como red de seguridad para chunks
-    pequeños del módulo de colaboración.
+    Item #51 y PENDIENTE 8: solo la factoría STT común (`STT_PROVIDER` y respaldos, o el orden automático).
 
     Auditoría 2026-11 (hallazgo 30): el idioma era `"es"` fijo; ahora es el del
     usuario (o el de su organización), con `"es"` solo como último respaldo.
@@ -43,64 +33,9 @@ def transcribe_audio_chunk(data: bytes, filename: str = "chunk.webm", db=None, o
     except Exception as exc:
         logger.warning("Factory STT crash for chunk: %s", exc)
 
-    # Fallback legacy — solo si el factory completo no pudo.
-    from app.core.config import settings
-    from app.services.stt.openai_stt import clave_openai_de_proceso
-    if clave_openai_de_proceso():
-        return _via_openai(data, filename, lang) or ""
-    if settings.WHISPER_LOCAL:
-        return _via_whisper_local(data, filename, lang) or ""
+    # PENDIENTE 8 (04-12-2026): sin respaldo propio. La factoría común ya prueba todos los proveedores disponibles
+    # (centro de IA, whisper local y los conectores con clave); antes aquí se llamaba a OpenAI por su cuenta.
     return ""
-
-
-def _via_openai(data: bytes, filename: str, lang: str) -> Optional[str]:
-    try:
-        import httpx
-        from app.core.config import settings
-        from app.services.stt.openai_stt import clave_openai_de_proceso
-        files = {"file": (filename, data, "audio/webm")}
-        # SSRF: host fijo de plataforma (settings.OPENAI_API_URL)
-        r = httpx.post(
-            f"{settings.OPENAI_API_URL.rstrip('/')}/audio/transcriptions",
-            headers={"Authorization": f"Bearer {clave_openai_de_proceso()}"},
-            data={
-                "model": settings.OPENAI_STT_MODEL or type(settings).model_fields["OPENAI_STT_MODEL"].default,
-                "language": lang,
-            },
-            files=files,
-            timeout=outbound_ai_timeout(default=30),
-        )
-        if r.status_code >= 400:
-            return None
-        return (r.json().get("text") or "").strip()
-    except Exception as exc:
-        logger.warning("openai transcribe failed: %s", exc)
-        return None
-
-
-def _via_whisper_local(data: bytes, filename: str, lang: str) -> Optional[str]:
-    from app.core.config import settings
-    binary = settings.WHISPER_BIN or "whisper"
-    model = settings.WHISPER_MODEL or "base"
-    with tempfile.TemporaryDirectory() as td:
-        # M76 (auditoría 22-11-2026): solo el nombre base y sin caracteres raros
-        # (antes `../../x` escribía fuera del directorio temporal).
-        from app.core.uploads import safe_filename
-        in_path = os.path.join(td, safe_filename(os.path.basename(filename or ""), fallback="chunk.webm"))
-        with open(in_path, "wb") as f:
-            f.write(data)
-        try:
-            subprocess.run(
-                [binary, in_path, "--model", model, "--language", lang, "--output_format", "txt", "--output_dir", td],
-                check=True, capture_output=True, timeout=120,
-            )
-            txt_path = in_path.rsplit(".", 1)[0] + ".txt"
-            if os.path.exists(txt_path):
-                with open(txt_path) as f:
-                    return f.read().strip()
-        except Exception as exc:
-            logger.warning("whisper local failed: %s", exc)
-    return None
 
 
 # ── Resumen post-llamada (mejor IA si hay) ──────────────────────────────────

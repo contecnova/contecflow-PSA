@@ -6,8 +6,8 @@ eliminar y archivar».
 - **Contraseña a mano** (`establecer_contrasena`): la escribe (o la genera la
   pantalla) alguien con `clientes.gestionar`. Pasa la política de contraseñas de
   la empresa (`validar_puesta_por_el_equipo`), se guarda solo con hash, cierra
-  todas las sesiones del portal de ese usuario y, si se pide, va por correo al
-  titular. Nunca vuelve en una respuesta ni se escribe en logs ni en auditoría:
+  todas las sesiones del portal de ese usuario y, si se pide, el titular recibe
+  por correo una invitación de un solo uso (la contraseña nunca va por correo). Nunca vuelve en una respuesta ni se escribe en logs ni en auditoría:
   la auditoría guarda quién, a quién, si obliga a cambiarla y si se envió.
 - **Eliminar** (`eliminar_o_archivar`): el servidor decide. Sin historial
   (`historial_de`: ninguna fila de negocio apunta al usuario) se borra de
@@ -177,7 +177,8 @@ def establecer_contrasena(db: Session, actor, client_id: str, clave: str, *, obl
     cerrar_sesiones_del_portal(cliente.id)
     for s in list(cliente.sessions or []):
         db.delete(s)
-    enviado = bool(enviar and cliente.is_active and enviar_acceso(cliente, clave))
+    # PENDIENTE 22: la contraseña no viaja por correo; si se pide, el titular recibe la invitación de un solo uso.
+    enviado = bool(enviar and cliente.is_active and enviar_acceso(cliente, db))
     auditar(db, actor, "PORTAL_PASSWORD_SET", cliente, org_id=cliente.organization_id, origen=origen,
             recurso="client_user",
             datos={"must_change_password": bool(obligar_cambio), "send_requested": bool(enviar),

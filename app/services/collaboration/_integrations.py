@@ -221,6 +221,37 @@ async def handle_callback(state: str, code: str, vinculo: Optional[str] = None,
     return pending["integration_id"], data, "", pending.get("org_id")
 
 
+async def refrescar_tokens(kind: str, refresh_token: Optional[str]) -> Optional[dict]:
+    """Tokens nuevos con el `refresh_token` (PENDIENTE 24, 06-12-2026). `None` si no se puede.
+
+    Antes nadie refrescaba: al caducar el `access_token` (1 h en Google y Microsoft 365) la integración dejaba de
+    funcionar sin avisar. Mismo `token_url` y credenciales que el callback; en el log solo el estado HTTP.
+    """
+    p = PROVIDERS.get(kind)
+    client_id = getattr(settings, p.client_id_env, None) if p else None
+    client_secret = getattr(settings, p.client_secret_env, None) if p else None
+    if not p or not refresh_token or not client_id or not client_secret:
+        return None
+    token_url = p.token_url
+    body = {"grant_type": "refresh_token", "refresh_token": refresh_token,
+            "client_id": client_id, "client_secret": client_secret}
+    if kind == "microsoft_365":
+        token_url = token_url.format(tenant=settings.MS365_TENANT_ID or "common")
+        body["scope"] = " ".join(p.scopes)
+    try:
+        # SSRF: host fijo de plataforma (el mismo token_url del callback)
+        async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as c:
+            r = await c.post(token_url, data=body, headers={"Accept": "application/json"})
+        if r.status_code >= 400:
+            logger.warning("OAuth refresh %s: HTTP %s", kind, r.status_code)
+            return None
+        datos = r.json()
+    except Exception:
+        logger.warning("refrescar_tokens: excepcion ignorada (%s)", kind, exc_info=True)
+        return None
+    return datos if isinstance(datos, dict) and datos.get("access_token") else None
+
+
 # ── Cifrado ─────────────────────────────────────────────────────────────────
 # D-16 resto (01-12-2026, migración 253): los tokens OAuth ya no tienen cifrado propio (antes un
 # MultiFernet derivado de SECRET_KEY): viven en el almacén común de credenciales, cifrados con

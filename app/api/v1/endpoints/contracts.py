@@ -139,7 +139,10 @@ def update_work_order(
     wo = contract_service.get_work_order(db, wo_id, contract_id, current_user)
     if not wo:
         raise error_http(404, "no_encontrado", detail="Orden de trabajo no encontrada", que="orden_de_trabajo")
-    wo = contract_service.update_work_order(db, wo, payload.model_dump(exclude_unset=True))
+    try:
+        wo = contract_service.update_work_order(db, wo, payload.model_dump(exclude_unset=True))
+    except ValueError as e:   # PENDIENTE 18: campo o valor no válido → 400 con su código
+        raise desde_valor(400, e)
     return APIResponse.ok(data={"id": wo.id, "code": wo.code, "status": wo.status})
 
 
@@ -154,5 +157,8 @@ def change_wo_status(
     wo = contract_service.get_work_order(db, wo_id, contract_id, current_user)
     if not wo:
         raise error_http(404, "no_encontrado", detail="OT no encontrada", que="orden_de_trabajo")
-    contract_service.change_work_order_status(db, wo, status)
+    try:
+        contract_service.change_work_order_status(db, wo, status)
+    except ValueError as e:   # PENDIENTE 18: estado fuera de open|in_progress|completed|invoiced
+        raise desde_valor(400, e)
     return APIResponse.ok(data={"ok": True})

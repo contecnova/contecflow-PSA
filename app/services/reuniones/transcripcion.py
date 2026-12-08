@@ -1,8 +1,9 @@
 """Voz a texto con los proveedores que la empresa permite, y texto a segmentos.
 
 - STT: la factoría de siempre (`app.services.stt`), pero solo con los
-  proveedores permitidos: whisper local siempre; los externos (OpenAI, Azure,
-  Google) solo con `transcription.allow_external_stt` y su contrato.
+  proveedores permitidos: los locales siempre (whisper local y el del centro de
+  IA si su dirección es local); los externos solo con
+  `transcription.allow_external_stt` y su contrato.
 - VTT (Teams, Zoom): `<v Nombre>texto</v>` o `Nombre: texto` en cada cue.
 - Texto pegado: `[mm:ss] Nombre: texto`, `Nombre: texto` o párrafos sueltos.
 """
@@ -21,14 +22,8 @@ logger = logging.getLogger(__name__)
 
 def proveedores_configurados(db: Session, org: Optional[str]) -> list[str]:
     """Los STT de la empresa en su orden (primario + respaldos), estén o no permitidos."""
-    from app.services.stt import _PROVIDER_REGISTRY, _setting
-    primero = _setting("STT_PROVIDER", "openai", db=db, org_id=org).strip().lower()
-    resto = [p.strip().lower() for p in _setting("STT_FALLBACK_PROVIDERS", "", db=db, org_id=org).split(",")]
-    salida: list[str] = []
-    for p in [primero, *resto]:
-        if p and p in _PROVIDER_REGISTRY and p not in salida:
-            salida.append(p)
-    return salida
+    from app.services.stt import candidatos
+    return candidatos(db=db, org_id=org)
 
 
 def _externo_permitido(db: Session, org: Optional[str]) -> bool:
@@ -44,7 +39,18 @@ def proveedores_permitidos(db: Session, org: Optional[str]) -> list[str]:
     for local in STT_LOCALES:
         if local not in candidatos:
             candidatos.append(local)
-    return [p for p in candidatos if p in STT_LOCALES or externos]
+    return [p for p in candidatos if p in STT_LOCALES or externos or (p == "ia" and _ia_local(db, org))]
+
+
+def _ia_local(db: Session, org: Optional[str]) -> bool:
+    """PENDIENTE 8: el proveedor del centro de IA cuenta como local si su dirección es local (Ollama, servidor
+    propio de transcripción…): el audio no sale de la red."""
+    try:
+        from app.services.stt.hub_stt import HubSTTProvider
+        return HubSTTProvider(db=db, org_id=org).es_local()
+    except Exception:  # noqa: BLE001
+        logger.debug("reuniones: no se pudo saber si el STT de IA es local", exc_info=True)
+        return False
 
 
 def transcribir(db: Session, org: Optional[str], datos: bytes, nombre: str, mime: str,

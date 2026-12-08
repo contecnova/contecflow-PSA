@@ -67,31 +67,10 @@ def _create_vendor(client, token):
 
 # ─── 1. Activity Feed ────────────────────────────────────────────────────────
 
-def test_activity_empty_feed(client, admin_token, db):
-    r = client.get("/api/v1/activity/activity/project/nonexistent-project", headers=auth(admin_token))
-    assert r.status_code == 200
-    assert r.json()["items"] == []
-
-
-def test_activity_entity_feed_task(client, admin_token, pm_token, db):
-    pid = _create_project(client, pm_token, "act1")
-    tid = _create_task(client, pm_token, pid, "Activity Task")
-    r = client.get(f"/api/v1/activity/activity/task/{tid}", headers=auth(admin_token))
-    assert r.status_code == 200
-
-
-def test_activity_project_feed(client, admin_token, pm_token, db):
-    pid = _create_project(client, pm_token, "act2")
-    _create_task(client, pm_token, pid, "Feed Task 1")
-    _create_task(client, pm_token, pid, "Feed Task 2")
-    r = client.get(f"/api/v1/activity/activity/project/{pid}", headers=auth(admin_token))
-    assert r.status_code == 200
-    assert isinstance(r.json()["items"], list)
-
-
-def test_activity_pagination_params(client, admin_token, db):
-    r = client.get("/api/v1/activity/activity/task/fake-id?limit=5", headers=auth(admin_token))
-    assert r.status_code == 200
+def test_las_rutas_del_feed_retirado_ya_no_existen(client, admin_token, db):
+    """PENDIENTE 30 (migración 270): el feed (`activity_events`) no lo escribía nadie; sus rutas se retiraron."""
+    for ruta in ("/api/v1/activity/activity/project/p", "/api/v1/activity/activity/task/t?limit=5"):
+        assert client.get(ruta, headers=auth(admin_token)).status_code == 404
 
 
 # ─── 2. @Mentions ────────────────────────────────────────────────────────────

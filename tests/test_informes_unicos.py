@@ -267,7 +267,7 @@ def test_los_programas_son_filas_de_scheduled_reports():
 def test_un_programa_vencido_por_frecuencia_y_por_cron():
     from datetime import datetime, timedelta, timezone
 
-    from app.services.bi_report_delivery_service import programa_vencido
+    from app.services.envios_programados import vencido as programa_vencido  # PENDIENTE 31: un solo «¿toca?»
     ahora = datetime(2026, 11, 24, 10, 30, tzinfo=timezone.utc)
     fila = SimpleNamespace(id="s", last_run_at=ahora - timedelta(hours=2), created_at=ahora - timedelta(days=3),
                            frequency="hourly", cron_expression=None)
@@ -283,7 +283,7 @@ def test_crear_un_programa_y_enviarlo_queda_en_la_tabla(client, admin_token, db,
     from app.models.billing_reports import ScheduledReport
     from tests.conftest import auth
     monkeypatch.setattr(entregas, "_generar_informe", lambda db, org, clave, errores: (["a"], [{"a": 1}]))
-    monkeypatch.setattr(entregas, "_send_email", lambda *a, **k: True)
+    monkeypatch.setattr(entregas.envios, "por_correo", lambda *a, **k: None)
     r = client.post("/api/v1/bi/delivery/schedules", headers=auth(admin_token), json={
         "name": "Semanal", "report_preset_id": "exec_top_clients", "channels": ["email"],
         "recipients": ["admin@contecflow.com"], "frequency": "weekly", "export_format": "xlsx"})

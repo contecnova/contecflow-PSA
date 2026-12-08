@@ -96,7 +96,10 @@ def evaluar(db: Session, user: User, org_id, resource_type: str, resource_id, ac
     """
     from app.services.abac import ABACService  # core no importa servicios al cargarse (#43)
     svc = ABACService(db=db, org_id=str(org_id))
-    if not svc.list_policies(active_only=True):
+    # PENDIENTE 14 (06-12-2026): «¿tiene la empresa políticas activas?» se pregunta en cada petición; caché corta
+    # por empresa, que se vacía al guardar una política (app/core/cache_de_politicas.py).
+    from app.core import cache_de_politicas as _cp
+    if not _cp.obtener(_cp.ABAC, (str(org_id),), lambda: bool(svc.list_policies(active_only=True))):
         return True, [], None
     rol = user.role.value if hasattr(user.role, "value") else str(user.role or "employee")
     permitido, aplicadas, detalle = svc.evaluate_access(

@@ -29,7 +29,7 @@ from app.core.responses import APIResponse
 from app.db.session import sesion_de_sistema
 from app.models.user import User
 from app.services.certificaciones import (
-    auditorias, catalogo, certificados, comun, evidencias, externos, generacion, nis2, panel, programas,
+    catalogo, certificados, comun, evidencias, externos, generacion, nis2, panel, programas,
     proveedores, rgpd,
 )
 from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
@@ -626,88 +626,6 @@ def borrar_evidencia(evidencia_id: str, db: Session = Depends(get_db),
 # F6 de Auditorías (30-11-2026, D2; docs/AUDITORIAS.md §15.2): estas 14 rutas son OBSOLETAS. La pantalla usa
 # `/api/v1/auditorias` (las filas de Certificaciones van a la misma fachada); siguen respondiendo igual para
 # integraciones externas, fuera de OpenAPI y `deprecated` (docs/integraciones/RUTAS_OBSOLETAS.md).
-
-@router.get("/auditorias", summary="Auditorías", deprecated=True, include_in_schema=False)
-def listar_auditorias(programa_id: Optional[str] = Query(None, max_length=36), db: Session = Depends(get_db),
-                      current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    return _ok(auditorias.listar(db, current_user, programa_id))
-
-
-@router.post("/auditorias", summary="Planificar una auditoría", status_code=201, deprecated=True, include_in_schema=False)
-def crear_auditoria(payload: AuditoriaIn, db: Session = Depends(get_db),
-                    current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.crear(db, current_user, _d(payload)))
-
-
-@router.get("/auditorias/{auditoria_id}", summary="Una auditoría con sus hallazgos", deprecated=True, include_in_schema=False)
-def ver_auditoria(auditoria_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    return _ok(auditorias.detalle(db, current_user, auditoria_id))
-
-
-@router.patch("/auditorias/{auditoria_id}", summary="Plan, agenda, muestras, resultado y estado", deprecated=True, include_in_schema=False)
-def editar_auditoria(auditoria_id: str, payload: AuditoriaIn, db: Session = Depends(get_db),
-                     current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.editar(db, current_user, auditoria_id, _d(payload)))
-
-
-@router.post("/auditorias/{auditoria_id}/hallazgos", summary="Registrar un hallazgo", status_code=201, deprecated=True, include_in_schema=False)
-def crear_hallazgo(auditoria_id: str, payload: HallazgoIn, db: Session = Depends(get_db),
-                   current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.crear_hallazgo(db, current_user, auditoria_id, _d(payload)))
-
-
-@router.get("/hallazgos", summary="Hallazgos con sus acciones", deprecated=True, include_in_schema=False)
-def listar_hallazgos(programa_id: Optional[str] = Query(None, max_length=36), solo_abiertos: bool = False,
-                     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    return _ok(auditorias.hallazgos(db, current_user, programa_id=programa_id, solo_abiertos=solo_abiertos))
-
-
-@router.patch("/hallazgos/{hallazgo_id}", summary="Editar un hallazgo", deprecated=True, include_in_schema=False)
-def editar_hallazgo(hallazgo_id: str, payload: HallazgoIn, db: Session = Depends(get_db),
-                    current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.editar_hallazgo(db, current_user, hallazgo_id, _d(payload)))
-
-
-@router.post("/hallazgos/{hallazgo_id}/corregido", summary="Marcar el hallazgo como corregido", deprecated=True, include_in_schema=False)
-def corregido(hallazgo_id: str, db: Session = Depends(get_db),
-              current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
-    return _ok(auditorias.marcar_corregido(db, current_user, hallazgo_id))
-
-
-@router.post("/hallazgos/{hallazgo_id}/cerrar", summary="Cerrar el hallazgo (quien lo corrigió no lo cierra)", deprecated=True, include_in_schema=False)
-def cerrar_hallazgo(hallazgo_id: str, payload: ComentarioIn = ComentarioIn(), db: Session = Depends(get_db),
-                    current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.cerrar_hallazgo(db, current_user, hallazgo_id, payload.comentario))
-
-
-@router.post("/hallazgos/{hallazgo_id}/acciones", summary="Acción correctiva (nace como tarea)", status_code=201, deprecated=True, include_in_schema=False)
-def crear_accion(hallazgo_id: str, payload: AccionIn, db: Session = Depends(get_db),
-                 current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
-    return _ok(auditorias.crear_accion(db, current_user, hallazgo_id, _d(payload)))
-
-
-@router.get("/acciones", summary="Acciones correctivas (CAPA)", deprecated=True, include_in_schema=False)
-def listar_acciones(programa_id: Optional[str] = Query(None, max_length=36), solo_vencidas: bool = False,
-                    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("certificaciones.ver"))):
-    return _ok(auditorias.acciones(db, current_user, programa_id=programa_id, solo_vencidas=solo_vencidas))
-
-
-@router.patch("/acciones/{accion_id}", summary="Editar una acción correctiva", deprecated=True, include_in_schema=False)
-def editar_accion(accion_id: str, payload: AccionIn, db: Session = Depends(get_db),
-                  current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
-    return _ok(auditorias.editar_accion(db, current_user, accion_id, _d(payload)))
-
-
-@router.post("/acciones/{accion_id}/hecha", summary="Marcar la acción como hecha", deprecated=True, include_in_schema=False)
-def accion_hecha(accion_id: str, db: Session = Depends(get_db),
-                 current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
-    return _ok(auditorias.marcar_hecha(db, current_user, accion_id))
-
-
-@router.post("/acciones/{accion_id}/verificar", summary="Verificar la eficacia (quien la hizo no verifica)", deprecated=True, include_in_schema=False)
-def verificar(accion_id: str, payload: VerificarIn, db: Session = Depends(get_db),
-              current_user: User = Depends(requiere_capacidad("certificaciones.auditar"))):
-    return _ok(auditorias.verificar(db, current_user, accion_id, payload.eficaz, payload.verificacion))
 
 
 # ── Empresas colaboradoras, auditores y accesos ──────────────────────────────

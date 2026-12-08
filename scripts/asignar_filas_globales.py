@@ -33,6 +33,8 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--aplicar", action="store_true", help="escribe (sin esto, solo informa)")
     p.add_argument("--informe", help="ruta del informe JSON")
+    p.add_argument("--solo-si-hay", action="store_true",
+                   help="sin filas que tratar, ni informe ni salida (lo usa scripts/migrar.py en cada setup)")
     args = p.parse_args(argv)
 
     ahora = datetime.now(timezone.utc)
@@ -41,6 +43,8 @@ def main(argv=None) -> int:
     with SessionLocal() as db:
         declarar_sistema(db, "script: asignar a su empresa las filas globales de app_settings")
         informe = asignar(db, aplicar=args.aplicar)
+    if args.solo_si_hay and not informe:
+        return 0
     datos = {"fecha": ahora.isoformat(), "aplicado": args.aplicar, "resumen": resumen(informe), "filas": informe}
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -225,6 +225,11 @@ def asegurar_env() -> Env:
                              ("ANALITICA_CLAVE_FIRMA", base64.b64encode(os.urandom(32)).decode())):
             env.poner(clave, valor)
 
+    # PENDIENTE 21 (06-12-2026): llavero propio de la cadena de auditoría (con la clave de hasta ahora detrás).
+    import llavero_de_auditoria
+    if llavero_de_auditoria.asegurar(env.leer, env.poner):
+        info("AUDIT_CHAIN_KEYS generado en .env (llavero de la cadena de auditoría; conserva la clave anterior)")
+
     for clave in ("POSTGRES_USER", "POSTGRES_DB", "MINIO_ROOT_USER"):
         if not env.leer(clave):
             env.poner(clave, "contecflow")

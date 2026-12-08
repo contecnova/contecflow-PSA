@@ -102,6 +102,10 @@ def preparar_env() -> int:
     if len(secreto) < 32 or _marcador(secreto):
         env.poner("SECRET_KEY", secrets.token_hex(32))
         aviso("SECRET_KEY ausente o insegura en .env: generada una aleatoria")
+    # PENDIENTE 21 (06-12-2026): llavero propio de la cadena de auditoría (con la clave de hasta ahora detrás).
+    import llavero_de_auditoria
+    if llavero_de_auditoria.asegurar(env.leer, env.poner):
+        info("AUDIT_CHAIN_KEYS generado en .env (llavero de la cadena de auditoría; conserva la clave anterior)")
     for clave in ("CLIENT_PORTAL_SECRET", "WEBHOOK_SECRET"):
         if _marcador(_leer_crudo(env, clave)):
             env.poner(clave, secrets.token_hex(32))

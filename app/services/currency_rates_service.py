@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
 from typing import Optional
@@ -120,15 +121,54 @@ def registrar_tipo_de_cambio(
     return rate_obj, created
 
 
+# ── Empresa de los tipos (PENDIENTE 20, 06-12-2026) ─────────────────────────
+#
+# Los tipos de cambio son de una empresa o globales (BCE, OpenExchangeRates). La consulta confiaba en el filtro de
+# empresa de la sesión: en una sesión sin empresa (tareas de fondo que recorren todo) veía los tipos PROPIOS de todas
+# las empresas y, a igual fecha, cogía el de cualquiera. Ahora toda consulta de tipos se acota en el propio SQL a la
+# empresa (sus tipos y los globales): la que se indique (`tipos_de_la_empresa`, `organization_id=`) o la de la
+# sesión; sin empresa, solo los globales.
+
+_ORG_DE_TIPOS: ContextVar[Optional[str]] = ContextVar("org_de_los_tipos_de_cambio", default=None)
+
+
+def org_de_los_tipos(db: Session) -> Optional[str]:
+    """La empresa cuyos tipos valen ahora (None: solo los globales)."""
+    org = _ORG_DE_TIPOS.get()
+    if org:
+        return org
+    from app.db.rls import NINGUNA
+    from app.services.exchange_rate_service import org_de_la_sesion
+    org = org_de_la_sesion(db)
+    return None if not org or org == NINGUNA else str(org)
+
+
+@contextmanager
+def tipos_de_la_empresa(organization_id: Optional[str]):
+    """Dentro del bloque, los tipos son los de `organization_id` (y los globales), sea cual sea la sesión."""
+    marca = _ORG_DE_TIPOS.set(str(organization_id) if organization_id else None)
+    try:
+        yield
+    finally:
+        _ORG_DE_TIPOS.reset(marca)
+
+
+def _de_la_empresa(q, org: Optional[str]):
+    from sqlalchemy import or_
+    if org:
+        return q.filter(or_(ExchangeRate.organization_id == org, ExchangeRate.organization_id.is_(None)))
+    return q.filter(ExchangeRate.organization_id.is_(None))
+
+
 def get_rate(
     db: Session,
     from_c: str,
     to_c: str,
     ref_date: date,
 ) -> Optional[ExchangeRate]:
-    """Return the latest ExchangeRate for from_c -> to_c on or before ref_date."""
+    """Return the latest ExchangeRate for from_c -> to_c on or before ref_date (de la empresa o global)."""
     return (
-        db.query(ExchangeRate)
+        _de_la_empresa(db.query(ExchangeRate), org_de_los_tipos(db))
         .filter(
             ExchangeRate.from_currency == from_c,
             ExchangeRate.to_currency == to_c,
@@ -145,9 +185,9 @@ def get_rate_inverse(
     to_c: str,
     ref_date: date,
 ) -> Optional[ExchangeRate]:
-    """Return ExchangeRate for to_c -> from_c (inverse direction)."""
+    """Return ExchangeRate for to_c -> from_c (inverse direction), de la empresa o global."""
     return (
-        db.query(ExchangeRate)
+        _de_la_empresa(db.query(ExchangeRate), org_de_los_tipos(db))
         .filter(
             ExchangeRate.from_currency == to_c,
             ExchangeRate.to_currency == from_c,
@@ -195,6 +235,7 @@ class TablaDeTipos:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+        self.org = org_de_los_tipos(db)   # PENDIENTE 20: la tabla es de UNA empresa
         self._monedas: set = set()
         self._pares: dict = {}       # (de, a) -> ([fechas asc], [tipos])
         self._marca = None
@@ -215,8 +256,9 @@ class TablaDeTipos:
             return
         todas = self._monedas | nuevas | {MONEDA_PIVOTE}
         self._monedas = set(todas)
-        filas = self.db.query(ExchangeRate.from_currency, ExchangeRate.to_currency, ExchangeRate.effective_date,
-                              ExchangeRate.rate, ExchangeRate.organization_id).filter(
+        filas = _de_la_empresa(self.db.query(ExchangeRate.from_currency, ExchangeRate.to_currency,
+                                             ExchangeRate.effective_date, ExchangeRate.rate,
+                                             ExchangeRate.organization_id), self.org).filter(
             ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas)).all()
         por_par: dict = {}
         for de, a, fecha, tipo, org in filas:
@@ -245,9 +287,15 @@ class TablaDeTipos:
         return 1.0 / inverso if inverso else None
 
 
-def _directo_o_inverso(db: Session, de: str, a: str, fecha: date) -> Optional[float]:
+def _tabla_de(db: Session):
+    """La tabla precargada si es de esta sesión y de la misma empresa (si no, se consulta)."""
     tabla = _TABLA.get()
-    if tabla is not None and tabla.db is db:
+    return tabla if tabla is not None and tabla.db is db and tabla.org == org_de_los_tipos(db) else None
+
+
+def _directo_o_inverso(db: Session, de: str, a: str, fecha: date) -> Optional[float]:
+    tabla = _tabla_de(db)
+    if tabla is not None:
         return tabla.directo_o_inverso(de, a, fecha)
     r = get_rate(db, de, a, fecha)
     if r and r.rate:
@@ -258,16 +306,22 @@ def _directo_o_inverso(db: Session, de: str, a: str, fecha: date) -> Optional[fl
     return None
 
 
-def tipo_de_cambio(db: Session, de: str, a: str, fecha: date) -> Optional[float]:
-    """Tipo de `de`→`a` a `fecha` (directo, inverso o cruzado por EUR); None si no hay."""
+def tipo_de_cambio(db: Session, de: str, a: str, fecha: date,
+                   organization_id: Optional[str] = None) -> Optional[float]:
+    """Tipo de `de`→`a` a `fecha` (directo, inverso o cruzado por EUR); None si no hay.
+
+    `organization_id`: la empresa cuyos tipos valen (por defecto, la de la sesión; ver `org_de_los_tipos`)."""
+    if organization_id:
+        with tipos_de_la_empresa(organization_id):
+            return tipo_de_cambio(db, de, a, fecha)
     de, a = (de or "").upper(), (a or "").upper()
     if not de or not a or de == a:
         return 1.0
     directo = _directo_o_inverso(db, de, a, fecha)
     if directo is not None:
         return directo
-    tabla = _TABLA.get()
-    if tabla is not None and tabla.db is db:
+    tabla = _tabla_de(db)
+    if tabla is not None:
         tabla._cargar(de, a)   # una sola consulta trae también los pares con EUR
     if MONEDA_PIVOTE not in (de, a):
         de_pivote = _directo_o_inverso(db, de, MONEDA_PIVOTE, fecha)
@@ -290,13 +344,13 @@ class TiposQueFaltan:
         _FALTAN.reset(self._marca)
 
 
-def tipo_o_aviso(db: Session, de: str, a: str, fecha: date) -> float:
+def tipo_o_aviso(db: Session, de: str, a: str, fecha: date, organization_id: Optional[str] = None) -> float:
     """Para AGREGADOS: el tipo, o 1,0 con aviso EXPLÍCITO (log + `TiposQueFaltan`).
 
     El importe no se descarta (el total no se hunde), pero el hueco queda
     anotado y la respuesta lo enseña (`avisos_de_divisa` / `missing_rates`).
     """
-    t = tipo_de_cambio(db, de, a, fecha)
+    t = tipo_de_cambio(db, de, a, fecha, organization_id)
     if t is not None:
         return t
     par = f"{(de or '').upper()}→{(a or '').upper()}@{fecha.isoformat() if fecha else ''}"

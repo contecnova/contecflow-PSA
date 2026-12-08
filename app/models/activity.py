@@ -1,6 +1,5 @@
 """
 v24 — New market-leader features:
-  - ActivityEvent   : Unified activity feed per entity
   - Mention         : @mention linking comment → user + notification
   - ProjectHealthSnapshot : Auto-computed health score per project
   - RecurringTask   : Recurring task definition (rrule-style)
@@ -18,35 +17,8 @@ from sqlalchemy.sql import func
 from app.db.base import Base
 
 
-# ── Activity Feed ─────────────────────────────────────────────────────────────
-
-class ActivityEvent(Base):
-    """
-    Append-only log of every meaningful action across the app.
-    Powers the per-project / per-task / per-ticket activity feed.
-    """
-    __tablename__ = "activity_events"
-
-    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    # Tenant isolation — must be set on every INSERT so TenantSession can scope reads.
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"),
-                             nullable=False, index=True)
-    entity_type     = Column(String(50), nullable=False, index=True)  # project task ticket sprint
-    entity_id       = Column(String(36), nullable=False, index=True)
-    entity_code     = Column(String(50), nullable=True)               # TSK-042, PRJ-007 ...
-    actor_id        = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    actor_name      = Column(String(255), nullable=True)              # snapshot for delete safety
-    verb          = Column(String(80), nullable=False)              # created, closed, commented, mentioned, status_changed ...
-    detail        = Column(Text, nullable=True)                     # JSON or plain text detail
-    target_type   = Column(String(50), nullable=True)               # e.g. "user" if verb=assigned_to
-    target_id     = Column(String(36), nullable=True)
-    target_name   = Column(String(255), nullable=True)
-    created_at    = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-
-    actor = relationship("User", foreign_keys=[actor_id])
-
-    def __repr__(self) -> str:
-        return f"<ActivityEvent id={self.id!r} verb={self.verb!r}>"
+# PENDIENTE 30 (07-12-2026, migración 270): `ActivityEvent` (`activity_events`) retirado: no lo escribía
+# nadie y las rutas del feed no tenían pantalla; la actividad de una ficha está en la auditoría común.
 
 
 # ── Project Health Score ──────────────────────────────────────────────────────

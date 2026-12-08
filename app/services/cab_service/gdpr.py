@@ -39,7 +39,9 @@ def list_gdpr_requests(db: Session, pagina: Optional[Paginacion] = None, org: Op
         "status": getattr(r.status, "value", r.status),
         "subject_email": r.subject_email or (r.subject_user.email if r.subject_user else None),
         "subject_name": r.subject_user.full_name if r.subject_user else None,
-        "subject_deleted": r.subject_user is None,
+        # Migración 263: el interesado que solo existe en BI no es «persona eliminada»; nunca se enseña su id.
+        "subject_deleted": r.subject_user is None and not r.subject_ref,
+        "subject_bi": bool(r.subject_ref),
         "deadline": str(r.deadline) if r.deadline else None,
         "completed_at": str(r.completed_at)[:10] if r.completed_at else None,
         "processor": r.processor.full_name if r.processor else None,
@@ -142,6 +144,7 @@ def create_gdpr_request(payload, current_user, db: Session) -> dict:
         request_type=payload.request_type,
         subject_user_id=payload.subject_user_id or None,
         subject_email=payload.subject_email or None,
+        subject_ref=getattr(payload, "subject_ref", None) or None,   # migración 263: interesado solo de BI
         requestor_id=current_user.id,
         notes=payload.notes,
         deadline=deadline,
@@ -217,7 +220,11 @@ def _gdpr_portability_export(db: Session, user) -> dict:
     # 30-11-2026 (F5b): sus comentarios y reacciones en paneles de BI (docs/MOTOR_ANALITICO.md §17.6).
     from app.services.bi_collaboration_service import rgpd as rgpd_paneles
     paneles = rgpd_paneles.copia(db, user.id)
+    # PENDIENTE 25 (06-12-2026): lo suyo en los bloques JSON de BI (`app_settings` `bi.*`).
+    from app.services import bi_datos_personales
+    bloques_bi = bi_datos_personales.copia(db, user)
     return {
+        **bloques_bi,
         **analitica,
         **documentos,
         **conocimiento,
@@ -310,7 +317,8 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
     # 24-11-2026 (migración 212): o auditor/consultor externo de Certificaciones (sin cuenta).
     from app.services.certificaciones import rgpd as rgpd_cert
     es_auditor = bool(email and rgpd_cert.auditores_por_email(db, email, org))
-    if tipo in _CON_COPIA and user is None and not es_contacto and not en_reuniones and not es_auditor:
+    if tipo in _CON_COPIA and user is None and not es_contacto and not en_reuniones and not es_auditor \
+            and not req.subject_ref:
         raise error(422, "rgpd_sin_persona")
     if tipo == GDPRRequestType.erasure:
         # Segunda auditoría 2026-11: bajo bloqueo legal, 409 antes de marcarla en curso.
@@ -357,6 +365,31 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
               new_values={"type": tipo.value, "result": req.status.value})
     db.commit()
     return {"ok": True, "status": req.status.value, "data": export_data}
+
+
+def _como_externo_de_auditorias(db: Session, tipo, org, cuentas_del_portal: list, email, export_data: dict) -> dict:
+    """Lo que respondió y subió como externo de Auditorías (cliente del portal o auditor por enlace)."""
+    from app.services.auditorias import externos as externos_aud
+    prefijos = externos_aud.prefijos_de(db, org, cuentas_del_portal=cuentas_del_portal, email=email) if org else []
+    if not prefijos:
+        return export_data
+    if tipo == GDPRRequestType.erasure:
+        return {**(export_data or {"anonymised": True}), "audit_external": externos_aud.suprimir_rgpd(db, prefijos, org)}
+    if tipo in _CON_COPIA:
+        export_data.update(externos_aud.copia_rgpd(db, prefijos, org))
+    return export_data
+
+
+def _solo_en_bi(db: Session, req, tipo, org, export_data: dict) -> dict:
+    """Migración 263: el interesado que solo existe en los consentimientos de BI (antes, registro paralelo)."""
+    from app.services import bi_gdpr_service as bi
+    if tipo == GDPRRequestType.erasure:
+        informe = bi.execute_erasure(db, subject_id=req.subject_ref, org_id=org, commit=False)
+        req.subject_ref = bi._anon_hash(req.subject_ref)   # la solicitud guarda solo el seudónimo
+        return {**(export_data or {}), "bi": informe}
+    if tipo in _CON_COPIA:
+        return {**(export_data or {}), "bi": bi.execute_portability(db, subject_id=req.subject_ref, org_id=org)}
+    return export_data
 
 
 def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, en_reuniones: bool, org) -> dict:
@@ -422,16 +455,14 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
         # La rectificación la hace una persona en la ficha: aquí se deja
         # constancia de quién la confirma.
         export_data = {"rectification": "confirmed_by_processor"}
+    elif tipo == GDPRRequestType.restriction:
+        # Migración 263 (PENDIENTE 7): art. 18. Antes se rechazaba con 422 por no tener circuito.
+        export_data = _limitar(db, req, user, email, org)
+    if req.subject_ref and user is None:
+        export_data = _solo_en_bi(db, req, tipo, org, export_data)
     # 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): lo que respondió y subió como externo (cliente del portal o
     # auditor por enlace). Antes de la supresión del auditor de Certificaciones, que seudonimiza su correo.
-    from app.services.auditorias import externos as externos_aud
-    prefijos_externos = externos_aud.prefijos_de(db, org, cuentas_del_portal=cuentas_del_portal, email=email) \
-        if org else []
-    if prefijos_externos and tipo == GDPRRequestType.erasure:
-        export_data = {**(export_data or {"anonymised": True}),
-                       "audit_external": externos_aud.suprimir_rgpd(db, prefijos_externos, org)}
-    elif prefijos_externos and tipo in _CON_COPIA:
-        export_data.update(externos_aud.copia_rgpd(db, prefijos_externos, org))
+    export_data = _como_externo_de_auditorias(db, tipo, org, cuentas_del_portal, email, export_data)
     # 24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo).
     from app.services.certificaciones import rgpd as rgpd_cert
     if tipo == GDPRRequestType.erasure and email:
@@ -471,3 +502,77 @@ def export_of_gdpr_request(request_id: str, current_user, db: Session) -> dict:
               metadata={"type": _tipo(req).value})
     db.commit()
     return _leer_copia(req)
+
+
+# ── Limitación del tratamiento (art. 18; migración 263, PENDIENTE 7) ──────────
+
+def _limitar(db: Session, req, user, email, org) -> dict:
+    """Abre la limitación del interesado (si no tiene ya una vigente) y la deja como resultado."""
+    from app.models.cab import RgpdLimitacion
+    vigente = limitacion_vigente(db, org, user_id=getattr(user, "id", None), email=email, ref=req.subject_ref)
+    if vigente is None:
+        vigente = RgpdLimitacion(organization_id=org, request_id=req.id, subject_user_id=getattr(user, "id", None),
+                                 subject_email=(None if user else email), subject_ref=req.subject_ref,
+                                 motivo=req.notes)
+        db.add(vigente)
+        db.flush()
+    return {"restriction": "active", "since": str(vigente.desde or datetime.now(timezone.utc))[:19]}
+
+
+def limitacion_vigente(db: Session, org, *, user_id: Optional[str] = None, email: Optional[str] = None,
+                       ref: Optional[str] = None):
+    """La limitación vigente del interesado (por persona, correo o identificador de BI), o None."""
+    from sqlalchemy import or_
+    from app.models.cab import RgpdLimitacion
+    condiciones = []
+    if user_id:
+        condiciones.append(RgpdLimitacion.subject_user_id == user_id)
+    if email:
+        condiciones.append(RgpdLimitacion.subject_email == email)
+    if ref:
+        condiciones.append(RgpdLimitacion.subject_ref == ref)
+    if not condiciones or not org:
+        return None
+    return db.query(RgpdLimitacion).filter(RgpdLimitacion.organization_id == org,
+                                           RgpdLimitacion.levantada_at.is_(None), or_(*condiciones)).first()
+
+
+def esta_limitado(db: Session, org, *, user_id: Optional[str] = None, email: Optional[str] = None,
+                  ref: Optional[str] = None) -> bool:
+    """¿Tiene el interesado el tratamiento limitado? La analítica (BI) lo excluye mientras lo esté."""
+    return limitacion_vigente(db, org, user_id=user_id, email=email, ref=ref) is not None
+
+
+def listar_limitaciones(db: Session, org, vigentes: bool = True) -> list[dict]:
+    """Las limitaciones de la empresa, con el nombre o correo del interesado (nunca su id)."""
+    from app.models.cab import RgpdLimitacion
+    from app.services.etiquetas_legibles import etiquetas
+    q = db.query(RgpdLimitacion).filter(RgpdLimitacion.organization_id == org)
+    if vigentes:
+        q = q.filter(RgpdLimitacion.levantada_at.is_(None))
+    filas = q.order_by(RgpdLimitacion.desde.desc()).all()
+    nombres = etiquetas(db, org, "user", [f.subject_user_id for f in filas] + [f.levantada_por for f in filas])
+    return [{"id": f.id, "subject_label": nombres.get(str(f.subject_user_id or "")) or f.subject_email,
+             "motivo": f.motivo, "desde": str(f.desde)[:19] if f.desde else None,
+             "levantada_at": str(f.levantada_at)[:19] if f.levantada_at else None,
+             "levantada_por_nombre": nombres.get(str(f.levantada_por or "")),
+             "motivo_levantamiento": f.motivo_levantamiento} for f in filas]
+
+
+def levantar_limitacion(db: Session, limitacion_id: str, motivo: str, current_user) -> dict:
+    """Levanta la limitación (art. 18.3: el responsable avisa antes al interesado; el motivo queda escrito)."""
+    from app.models.cab import RgpdLimitacion
+    org = current_user.organization_id
+    fila = db.query(RgpdLimitacion).filter(RgpdLimitacion.id == limitacion_id,
+                                           RgpdLimitacion.organization_id == org).first()
+    if fila is None:
+        raise error(404, "no_encontrado", que="limitacion_rgpd")
+    if fila.levantada_at is not None:
+        raise error(409, "limitacion_ya_levantada")
+    fila.levantada_at = datetime.now(timezone.utc)
+    fila.levantada_por = current_user.id
+    fila.motivo_levantamiento = motivo
+    audit_log(db, current_user, "GDPR_RESTRICTION_LIFTED", "users", fila.subject_user_id or "unknown", "",
+              new_values={"reason": motivo})
+    db.commit()
+    return {"ok": True}

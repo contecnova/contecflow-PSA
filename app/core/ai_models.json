@@ -19,7 +19,8 @@
       "name": "Claude Haiku 4.5",
       "context": 200000,
       "cost_in": 0.8,
-      "cost_out": 4.0
+      "cost_out": 4.0,
+      "predeterminado": true
     },
     {
       "id": "claude-3-7-sonnet-20250219",
@@ -56,7 +57,8 @@
       "name": "GPT-4o Mini",
       "context": 128000,
       "cost_in": 0.15,
-      "cost_out": 0.6
+      "cost_out": 0.6,
+      "predeterminado": true
     },
     {
       "id": "o3",
@@ -107,7 +109,8 @@
       "name": "Gemini 2.5 Flash",
       "context": 1000000,
       "cost_in": 0.15,
-      "cost_out": 0.6
+      "cost_out": 0.6,
+      "predeterminado": true
     },
     {
       "id": "gemini-2.0-flash",
@@ -347,11 +350,566 @@
   "_retirados": {
     "anthropic": [],
     "openai": [],
-    "gemini": ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-1.0-pro"],
-    "groq": ["mixtral-8x7b-32768"],
+    "gemini": [
+      "gemini-1.5-flash",
+      "gemini-1.5-pro",
+      "gemini-1.0-pro"
+    ],
+    "groq": [
+      "mixtral-8x7b-32768"
+    ],
     "mistral": [],
     "deepseek": [],
     "ollama": [],
-    "azure": []
-  }
+    "azure": [],
+    "xai": [],
+    "together": [],
+    "fireworks": [],
+    "deepinfra": [],
+    "openrouter": [],
+    "siliconflow": [],
+    "nvidia": [],
+    "qwen": [],
+    "kimi": [],
+    "cohere": [],
+    "perplexity": [],
+    "hyperbolic": [],
+    "novita": [],
+    "lmstudio": [],
+    "vllm": [],
+    "openai_compatible": [],
+    "stt_local": []
+  },
+  "_proveedores": {
+    "anthropic": {
+      "name": "Anthropic (Claude)",
+      "familia": "anthropic",
+      "base_url": "https://api.anthropic.com/v1",
+      "ajuste_url": "ANTHROPIC_API_URL",
+      "key_hint": "sk-ant-...",
+      "docs_url": "https://console.anthropic.com/settings/keys",
+      "color": "#d97757",
+      "capacidades": [
+        "chat",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos Claude: razonamiento, redacción y código.",
+        "en": "Claude models: reasoning, writing and code.",
+        "zh": "Claude 模型：推理、写作与代码。"
+      }
+    },
+    "openai": {
+      "name": "OpenAI",
+      "familia": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "ajuste_url": "OPENAI_API_URL",
+      "key_hint": "sk-...",
+      "docs_url": "https://platform.openai.com/api-keys",
+      "color": "#10a37f",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "stt",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "GPT, vectores y voz a texto.",
+        "en": "GPT, embeddings and speech to text.",
+        "zh": "GPT、向量与语音转文字。"
+      }
+    },
+    "gemini": {
+      "name": "Google (Gemini)",
+      "familia": "gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "ajuste_url": "GEMINI_API_URL",
+      "key_hint": "AIza...",
+      "docs_url": "https://aistudio.google.com/app/apikey",
+      "color": "#4285f4",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Gemini: contexto largo, imágenes y vectores.",
+        "en": "Gemini: long context, images and embeddings.",
+        "zh": "Gemini：长上下文、图像与向量。"
+      }
+    },
+    "azure": {
+      "name": "Azure OpenAI",
+      "familia": "openai",
+      "base_url": "",
+      "ajuste_url": "AZURE_OPENAI_API_URL",
+      "key_hint": "(Azure API key)",
+      "docs_url": "https://portal.azure.com",
+      "color": "#0078d4",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "stt",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos de OpenAI en tu suscripción de Azure.",
+        "en": "OpenAI models in your Azure subscription.",
+        "zh": "您 Azure 订阅中的 OpenAI 模型。"
+      }
+    },
+    "mistral": {
+      "name": "Mistral AI",
+      "familia": "openai",
+      "base_url": "https://api.mistral.ai/v1",
+      "ajuste_url": "MISTRAL_API_URL",
+      "key_hint": "...",
+      "docs_url": "https://console.mistral.ai/api-keys",
+      "color": "#fa520f",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos europeos, vectores y visión.",
+        "en": "European models, embeddings and vision.",
+        "zh": "欧洲模型、向量与视觉。"
+      }
+    },
+    "deepseek": {
+      "name": "DeepSeek",
+      "familia": "openai",
+      "base_url": "https://api.deepseek.com/v1",
+      "ajuste_url": "DEEPSEEK_API_URL",
+      "key_hint": "sk-...",
+      "docs_url": "https://platform.deepseek.com/api_keys",
+      "color": "#4d6bfe",
+      "capacidades": [
+        "chat"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Chat y razonamiento a bajo coste.",
+        "en": "Low-cost chat and reasoning.",
+        "zh": "低成本对话与推理。"
+      }
+    },
+    "groq": {
+      "name": "Groq",
+      "familia": "openai",
+      "base_url": "https://api.groq.com/openai/v1",
+      "ajuste_url": "GROQ_API_URL",
+      "key_hint": "gsk_...",
+      "docs_url": "https://console.groq.com/keys",
+      "color": "#f55036",
+      "capacidades": [
+        "chat",
+        "stt"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Respuesta muy rápida y voz a texto.",
+        "en": "Very fast responses and speech to text.",
+        "zh": "极速响应与语音转文字。"
+      }
+    },
+    "xai": {
+      "name": "xAI (Grok)",
+      "familia": "openai",
+      "base_url": "https://api.x.ai/v1",
+      "ajuste_url": null,
+      "key_hint": "xai-...",
+      "docs_url": "https://console.x.ai",
+      "color": "#111111",
+      "capacidades": [
+        "chat",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos Grok.",
+        "en": "Grok models.",
+        "zh": "Grok 模型。"
+      }
+    },
+    "together": {
+      "name": "Together AI",
+      "familia": "openai",
+      "base_url": "https://api.together.xyz/v1",
+      "ajuste_url": null,
+      "key_hint": "...",
+      "docs_url": "https://api.together.ai/settings/api-keys",
+      "color": "#0f6fff",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos abiertos alojados y vectores.",
+        "en": "Hosted open models and embeddings.",
+        "zh": "托管开源模型与向量。"
+      }
+    },
+    "fireworks": {
+      "name": "Fireworks AI",
+      "familia": "openai",
+      "base_url": "https://api.fireworks.ai/inference/v1",
+      "ajuste_url": null,
+      "key_hint": "fw_...",
+      "docs_url": "https://fireworks.ai/account/api-keys",
+      "color": "#6720ff",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos abiertos rápidos y vectores.",
+        "en": "Fast open models and embeddings.",
+        "zh": "快速开源模型与向量。"
+      }
+    },
+    "deepinfra": {
+      "name": "DeepInfra",
+      "familia": "openai",
+      "base_url": "https://api.deepinfra.com/v1/openai",
+      "ajuste_url": null,
+      "key_hint": "...",
+      "docs_url": "https://deepinfra.com/dash/api_keys",
+      "color": "#2b6cb0",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "stt"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos abiertos, vectores y voz a texto.",
+        "en": "Open models, embeddings and speech to text.",
+        "zh": "开源模型、向量与语音转文字。"
+      }
+    },
+    "openrouter": {
+      "name": "OpenRouter",
+      "familia": "openai",
+      "base_url": "https://openrouter.ai/api/v1",
+      "ajuste_url": null,
+      "key_hint": "sk-or-...",
+      "docs_url": "https://openrouter.ai/keys",
+      "color": "#6467f2",
+      "capacidades": [
+        "chat",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Un acceso a cientos de modelos.",
+        "en": "One access to hundreds of models.",
+        "zh": "一个入口访问数百个模型。"
+      }
+    },
+    "siliconflow": {
+      "name": "SiliconFlow",
+      "familia": "openai",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "ajuste_url": null,
+      "key_hint": "sk-...",
+      "docs_url": "https://cloud.siliconflow.cn/account/ak",
+      "color": "#7c3aed",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "stt"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Qwen, DeepSeek y otros abiertos; vectores.",
+        "en": "Qwen, DeepSeek and other open models; embeddings.",
+        "zh": "Qwen、DeepSeek 等开源模型；向量。"
+      }
+    },
+    "nvidia": {
+      "name": "NVIDIA NIM",
+      "familia": "openai",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "ajuste_url": null,
+      "key_hint": "nvapi-...",
+      "docs_url": "https://build.nvidia.com",
+      "color": "#76b900",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos optimizados por NVIDIA y vectores.",
+        "en": "NVIDIA-optimised models and embeddings.",
+        "zh": "NVIDIA 优化模型与向量。"
+      }
+    },
+    "qwen": {
+      "name": "Qwen (Alibaba Cloud)",
+      "familia": "openai",
+      "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "ajuste_url": null,
+      "key_hint": "sk-...",
+      "docs_url": "https://bailian.console.alibabacloud.com",
+      "color": "#615ced",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos Qwen y vectores.",
+        "en": "Qwen models and embeddings.",
+        "zh": "通义千问模型与向量。"
+      }
+    },
+    "kimi": {
+      "name": "Moonshot (Kimi)",
+      "familia": "openai",
+      "base_url": "https://api.moonshot.ai/v1",
+      "ajuste_url": null,
+      "key_hint": "sk-...",
+      "docs_url": "https://platform.moonshot.ai/console/api-keys",
+      "color": "#1f1f1f",
+      "capacidades": [
+        "chat"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos Kimi de contexto largo.",
+        "en": "Long-context Kimi models.",
+        "zh": "Kimi 长上下文模型。"
+      }
+    },
+    "cohere": {
+      "name": "Cohere",
+      "familia": "openai",
+      "base_url": "https://api.cohere.ai/compatibility/v1",
+      "ajuste_url": null,
+      "key_hint": "...",
+      "docs_url": "https://dashboard.cohere.com/api-keys",
+      "color": "#39594d",
+      "capacidades": [
+        "chat",
+        "embeddings"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Command y vectores multilingües.",
+        "en": "Command and multilingual embeddings.",
+        "zh": "Command 与多语言向量。"
+      }
+    },
+    "perplexity": {
+      "name": "Perplexity",
+      "familia": "openai",
+      "base_url": "https://api.perplexity.ai",
+      "ajuste_url": null,
+      "key_hint": "pplx-...",
+      "docs_url": "https://www.perplexity.ai/settings/api",
+      "color": "#20808d",
+      "capacidades": [
+        "chat"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Respuestas con búsqueda en la web.",
+        "en": "Answers grounded on web search.",
+        "zh": "基于网络搜索的回答。"
+      }
+    },
+    "hyperbolic": {
+      "name": "Hyperbolic",
+      "familia": "openai",
+      "base_url": "https://api.hyperbolic.xyz/v1",
+      "ajuste_url": null,
+      "key_hint": "...",
+      "docs_url": "https://app.hyperbolic.xyz/settings",
+      "color": "#5b21b6",
+      "capacidades": [
+        "chat",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos abiertos a bajo coste.",
+        "en": "Low-cost open models.",
+        "zh": "低成本开源模型。"
+      }
+    },
+    "novita": {
+      "name": "Novita AI",
+      "familia": "openai",
+      "base_url": "https://api.novita.ai/v3/openai",
+      "ajuste_url": null,
+      "key_hint": "sk_...",
+      "docs_url": "https://novita.ai/settings/key-management",
+      "color": "#22c55e",
+      "capacidades": [
+        "chat",
+        "embeddings"
+      ],
+      "local": false,
+      "requiere_clave": true,
+      "descripcion": {
+        "es": "Modelos abiertos y vectores.",
+        "en": "Open models and embeddings.",
+        "zh": "开源模型与向量。"
+      }
+    },
+    "ollama": {
+      "name": "Ollama (local)",
+      "familia": "ollama",
+      "base_url": "http://localhost:11434",
+      "ajuste_url": "OLLAMA_BASE_URL",
+      "key_hint": "",
+      "docs_url": "https://ollama.com/library",
+      "color": "#555555",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": true,
+      "requiere_clave": false,
+      "descripcion": {
+        "es": "Modelos en tu propio servidor, sin salir de la empresa.",
+        "en": "Models on your own server, nothing leaves the company.",
+        "zh": "在自有服务器运行模型，数据不出企业。"
+      }
+    },
+    "lmstudio": {
+      "name": "LM Studio (local)",
+      "familia": "openai",
+      "base_url": "http://localhost:1234/v1",
+      "ajuste_url": null,
+      "key_hint": "",
+      "docs_url": "https://lmstudio.ai",
+      "color": "#6b7280",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": true,
+      "requiere_clave": false,
+      "descripcion": {
+        "es": "Servidor local compatible con OpenAI.",
+        "en": "Local OpenAI-compatible server.",
+        "zh": "本地 OpenAI 兼容服务器。"
+      }
+    },
+    "vllm": {
+      "name": "vLLM (local)",
+      "familia": "openai",
+      "base_url": "http://localhost:8001/v1",
+      "ajuste_url": null,
+      "key_hint": "",
+      "docs_url": "https://docs.vllm.ai",
+      "color": "#30a2ff",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "vision"
+      ],
+      "local": true,
+      "requiere_clave": false,
+      "descripcion": {
+        "es": "Servidor propio de alto rendimiento compatible con OpenAI.",
+        "en": "Own high-throughput OpenAI-compatible server.",
+        "zh": "自建高吞吐 OpenAI 兼容服务器。"
+      }
+    },
+    "openai_compatible": {
+      "name": "Compatible con OpenAI (otro)",
+      "familia": "openai",
+      "base_url": "",
+      "ajuste_url": null,
+      "key_hint": "",
+      "docs_url": "https://platform.openai.com/docs/api-reference",
+      "color": "#64748b",
+      "capacidades": [
+        "chat",
+        "embeddings",
+        "stt",
+        "vision"
+      ],
+      "local": false,
+      "requiere_clave": false,
+      "descripcion": {
+        "es": "Cualquier servicio con la API de OpenAI: indica su dirección.",
+        "en": "Any service with the OpenAI API: enter its address.",
+        "zh": "任何兼容 OpenAI API 的服务：填写其地址。"
+      }
+    },
+    "stt_local": {
+      "name": "Servidor de transcripción local",
+      "familia": "openai",
+      "base_url": "http://localhost:8002/v1",
+      "ajuste_url": null,
+      "key_hint": "",
+      "docs_url": "https://github.com/fedirz/faster-whisper-server",
+      "color": "#4b5563",
+      "capacidades": [
+        "stt"
+      ],
+      "local": true,
+      "requiere_clave": false,
+      "descripcion": {
+        "es": "Voz a texto en un servidor propio compatible con OpenAI.",
+        "en": "Speech to text on an own OpenAI-compatible server.",
+        "zh": "自建 OpenAI 兼容语音转文字服务器。"
+      }
+    }
+  },
+  "xai": [],
+  "together": [],
+  "fireworks": [],
+  "deepinfra": [],
+  "openrouter": [],
+  "siliconflow": [],
+  "nvidia": [],
+  "qwen": [],
+  "kimi": [],
+  "cohere": [],
+  "perplexity": [],
+  "hyperbolic": [],
+  "novita": [],
+  "lmstudio": [],
+  "vllm": [],
+  "openai_compatible": [],
+  "stt_local": []
 }

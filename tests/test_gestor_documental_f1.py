@@ -574,5 +574,6 @@ def test_ESTRUCTURAL_un_solo_predicado_de_lectura():
 
 
 def test_ESTRUCTURAL_el_router_del_gestor_va_antes_que_el_de_documentos():
-    texto = (RAIZ / "app" / "api" / "v1" / "routers" / "delivery.py").read_text(encoding="utf-8")
+    # PENDIENTE 32 (D-33): el orden vive en el router único de `/documents`.
+    texto = (RAIZ / "app" / "api" / "v1" / "endpoints" / "documentos_rutas.py").read_text(encoding="utf-8")
     assert texto.index("documentos_gestor.router") < texto.index("router.include_router(documents.router")

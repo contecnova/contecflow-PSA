@@ -110,6 +110,21 @@ borran en la supresión). La supresión sigue siendo la genérica (`suprimir_per
 módulo. Vigilante: una tabla nueva con datos de personas que la copia no alcance y no esté justificada hace fallar
 el test.
 
+**Autoservicio del interesado (04-12-2026).** Las personas (aplicación y portal de clientes, por correo) piden sus
+derechos y ven el estado desde «Mis datos personales (RGPD)» (`app/services/rgpd_autoservicio.py`,
+`/mis-datos-rgpd/*` y `/portal/mis-datos-rgpd/*`). Mismo registro `gdpr_requests`, mismo plazo; sujeto fijado por la
+sesión, solo ven lo suyo, multitenant, límite de frecuencia, sin duplicar abiertas; alta y descarga en la auditoría
+común (`self_service`). La tramitación sigue siendo del administrador (proceso `gdpr_request`, que ya recoge el alta
+por la propia persona). Pruebas: `tests/test_rgpd_autoservicio_2026_12_04.py`.
+Cada alta avisa a los administradores de la empresa (`notify_role`).
+
+**Un solo registro y limitación (PENDIENTE 7, 04-12-2026).** Las solicitudes de BI (`/bi/gdpr/dsr`, por `subject_ref`)
+van a `gdpr_requests` (la migración 263 traslada las de `app_settings` `bi.gdpr.dsr` y borra la clave); el informe de
+cumplimiento ya no las cuenta aparte. Tipo nuevo `restriction` (art. 18): al procesarse crea una fila vigente en
+`rgpd_limitaciones` hasta que se levanta con motivo y quién (`/cab/gdpr/restrictions`). Hueco conocido, apuntado como
+PENDIENTE 7b: ningún tratamiento consulta aún el consentimiento ni la limitación (solo el consentimiento de BI la refleja).
+Pruebas: `tests/test_rgpd_registro_unico_y_limitacion_2026_12_04.py`.
+
 Límite conocido (decisión, no olvido): el texto libre escrito por la persona (comentarios, mensajes) se conserva
 seudonimizado con la ficha; se tachan solo las copias exactas de su correo y su nombre. Es lo que ya hacía la
 supresión.
@@ -140,6 +155,84 @@ cuando la empresa exige revisión (`kb_service.revisar`). Ahora los dos usan `ex
 `sod_no_puedes_aprobar_lo_tuyo` y registro de la infracción). Sin aprobación por diseño (se documenta, no se
 inventa una): contratos, oportunidades, riesgos, OKR, bloqueo legal, integraciones, gobierno de la IA y baja de
 empresa (solo superadmin).
+
+**Reglas SoD de verdad (PENDIENTE 6, 04-12-2026).** Las reglas se retiran (`retired_at`, `retired_by`) en vez de
+borrarse; la comprobación por rol evalúa también los roles declarados en la regla (además de la matriz de
+capacidades); la violación guarda quién la resolvió (`resolved_by`) y la gravedad sale del riesgo de la regla.
+Migración 262. Pruebas: `tests/test_sod_de_verdad_2026_12_04.py`.
+
+**IA agnóstica (PENDIENTE 8, 04-12-2026).** Aislamiento: la voz a texto copiaba la clave del primer proveedor
+OpenAI de **cualquier** empresa (`openai_key_from_db`, sin filtro de empresa); eliminado: la voz usa el proveedor de
+la propia empresa (`stt/hub_stt.py`). RGPD: en reuniones sin STT externo permitido, el de IA solo vale si es local;
+lo confidencial sigue sin salir a vectores externos (D6). Gasto: los vectores de un proveedor de IA quedan en
+`ai_usage_logs` (módulo `vectores`) y suman al tope diario. Vigilante: `tests/test_ia_agnostica_vigilante.py`.
+
+**Un solo programador de envíos (PENDIENTE 31, 07-12-2026, D-12, sin migración).** Revisado: sin cambios de datos
+personales, retención ni privilegios (programas con `informes.*`/BI como antes; altas, cambios y bajas auditados
+igual). Seguridad: Slack y Teams siguen por la API única con la URL validada contra SSRF; el resumen de programas deja
+el SQL a mano con filtro de empresa repetido y pasa al filtro común del ORM. BPM: sin proceso propio (`docs/BPM.md`).
+
+**Últimos historiales a la cadena (PENDIENTE 30, 07-12-2026, migración 270).** Integridad: el disparo de una regla de
+escalado es solo el evento `escalated` de la cadena HMAC (con `rule_id` y `disparado_en`); `sd_escalation_logs`
+(duplicado, borrado en cascada con el ticket) se retira. Las notas de versión del proyecto quedan auditadas con
+antes/después (`project.changelog`). Retención: `activity_events` deja de ser tipo de retención y de bloqueo legal
+(tabla sin escritores, retirada; políticas y bloqueos con esa clave quedan inertes; la etiqueta se conserva). RGPD
+(minimización): lo importado no lleva nombres de personas (actor por `user_id`). Privilegios: sin cambios (la lista
+de escalados sigue con `sd.config`; las notas, con `proyectos.responsables`). BPM: sin cambios de flujo.
+
+**Datos de e-firma en una sola fuente (PENDIENTE 29, 06-12-2026, migración 269).** Secretos y configuración: el id
+de cuenta y las URL base de DocuSign y Adobe Sign salen del registro de credenciales (como sus claves desde la 258);
+cada cambio, con la auditoría común de credenciales (`record_change`) y la misma rotación; lo distinto que había se
+conserva en `interno.heredado`. Solo el modo demo queda en `app_settings`.
+
+**Documentos de demanda en el gestor (PENDIENTE 27, 06-12-2026, migración 268).** Retención: tipo propio
+`demand_documents` (nace apagado) con bloqueo legal (mismo id que antes: los bloqueos existentes siguen valiendo); el
+expediente entero sigue con `demand_requests`. RGPD: copia por `created_by` (documentos de módulo del gestor) y
+supresión de `metadatos.subido_por` (`demanda.documentos.suprimir`, desde `suprimir_persona`; antes la cubría la
+columna `uploaded_by_name`). Privilegios: el permiso es el del expediente; no sale en listas ni búsqueda del gestor;
+descarga auditada con la marca de agua del gestor. BPM: sin cambio (el flujo de demanda no cambia).
+
+**Datos personales en los bloques JSON de BI (PENDIENTE 25, 06-12-2026).** RGPD y retención: medidos once servicios
+`bi_*` que guardan JSON en `app_settings`; las copias con personas (`bi.o365.data.*`, `bi.etl.sync_data.*`,
+`bi.versioning.data.*`, `bi.delivery.log`) entran en la copia del art. 15 y en la supresión del art. 17
+(`bi_datos_personales.py`, mismas reglas y seudónimos que las tablas); el tipo de retención
+`bi_instantaneas_de_datos` (con bloqueo legal) alcanza ahora también `bi.o365.data.*`; `bi.delivery.log` es una lista
+con tope (no caduca por antigüedad). Fuera con motivo: registros técnicos de sincronización, configuración y
+reglas (sin personas); los consentimientos se seudonimizan pero no se retienen por antigüedad (son la evidencia).
+
+**Refresco OAuth de las integraciones del chat (PENDIENTE 24, 06-12-2026).** Secretos: los tokens nuevos se guardan
+en el almacén común cifrado (`conexion.colaboracion`, con su auditoría); en el log solo el estado HTTP. Aviso a quien
+creó la integración cuando hay que volver a autorizar; la marca se quita al autorizar.
+
+**Documentos de siempre con capacidad (PENDIENTE 23, 06-12-2026).** Privilegios: las rutas de siempre de
+`/documents` piden `documentos.ver` (antes, sesión y permiso del documento: un externo con concesión entraba por la
+API); el permiso por documento sigue decidiendo y los ficheros de módulo con token firmado no cambian.
+
+**Invitación al portal sin contraseña por correo (PENDIENTE 22, 06-12-2026).** Secretos y privilegios: ninguna
+contraseña del portal viaja por correo; el titular recibe un enlace de un solo uso con caducidad
+(`PORTAL_INVITE_TTL_HOURS`) y elige la suya con la política de la empresa; se cierran sus sesiones. Auditoría:
+`PORTAL_USER_CREATED`, `PORTAL_PASSWORD_SET`, «reenviar_acceso» y `PORTAL_PASSWORD_RESET_COMPLETE`, sin enlace ni
+contraseña. RGPD: el correo solo lleva nombre, correo y enlace. BPM: `portal_user_access`.
+
+**Aprovisionamiento sin secretos en la respuesta (PENDIENTE 19, 06-12-2026).** Secretos y retención: la orden de
+Terraform/Ansible se devuelve y se guarda en `workflow_executions.steps_log` sin los valores de `-var` y `--extra-vars`,
+y esos valores se tapan en la salida guardada; la migración 267 limpia el historial anterior.
+
+**Portal: CR con solicitante y credenciales de UAT cifradas (PENDIENTE 17, 06-12-2026).** SoD y aprobaciones: la
+CR que nace de un presupuesto aceptado en el portal lleva solicitante interno (jefe del proyecto o quien presupuestó),
+así un flujo «por responsable» encuentra aprobador y la regla «no apruebas lo tuyo» tiene a quién comparar; el
+rechazo del cliente cancela la aprobación pendiente (registro `cancelled` en el historial de aprobaciones) y no toca
+una CR ya decidida. Privilegios: el presupuesto del panel solo con `can_view_budget`. Secretos: las credenciales de
+prueba de la UAT se cifran en la base (`app/db/texto_cifrado.py`, migración 266). BPM: `uat_acceptance` al día.
+
+**Caché corta de rol, matriz GRC y ABAC (PENDIENTE 14, 06-12-2026).** Las tres comprobaciones de cada petición
+(módulos cerrados del rol, casilla GRC, «hay políticas ABAC activas») se reutilizan `POLICY_CACHE_TTL_SECONDS` (30 s)
+por empresa en cada worker (`app/core/cache_de_politicas.py`; la clave lleva siempre la empresa). Privilegios: no
+hay ventana de cambio a ciegas en el worker que guarda (se vacía al escribir, confirmar o deshacer) y, con Redis, en
+los demás (canal de `settings_pubsub`, ámbito `politicas`); sin Redis, un permiso retirado puede seguir valiendo en
+otro worker como mucho ese tiempo (0 la apaga). Nada cambia en qué se decide ni en lo que se audita: las decisiones
+ABAC que aplican se siguen registrando. La sesión (revocada, caducada, IP u horario) se comprueba ahora antes que
+las políticas.
 
 ## 7. Certificaciones
 
@@ -267,7 +360,7 @@ entrada común si nadie más audita.
 | `planning` | 6 | `project_lifecycle`, `resource_forecast` | sí | en servicios (+ común) |
 | `plataforma` | 2 | `superadmin_company_access` | sí | en servicios (+ común) |
 | `policies` | 18 | `flujo:politica` | sí | **hueco** → auditoría común |
-| `portal` | 81 | `portal_conversation`, `portal_knowledge_question`, `service_request` | sí | en servicios (+ común) |
+| `portal` | 81 | `portal_conversation`, `portal_knowledge_question`, `service_request`, `portal_user_access` | sí | en servicios (+ común) |
 | `portal-ai` | 1 | `portal_knowledge_question` | sí | **hueco** → auditoría común |
 | `portal-call-recording` | 4 | `portal_conversation` | sí | en servicios (+ común) |
 | `portfolio-intake` | 9 | `portfolio_review` | **no** (nuevo) | en servicios (+ común) |

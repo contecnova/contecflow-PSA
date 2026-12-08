@@ -6,15 +6,5 @@
     {"value": "recurring_retainer", "label": "Retainer recurrente"},
     {"value": "retainer", "label": "Retainer mensual"},
     {"value": "milestone", "label": "Por hitos"}
-  ],
-  "PROVIDER_DOCS": {
-    "anthropic": "https://console.anthropic.com",
-    "openai": "https://platform.openai.com",
-    "gemini": "https://aistudio.google.com",
-    "deepseek": "https://platform.deepseek.com",
-    "groq": "https://console.groq.com",
-    "mistral": "https://console.mistral.ai",
-    "ollama": "https://ollama.com",
-    "azure": "https://oai.azure.com"
-  }
+  ]
 }

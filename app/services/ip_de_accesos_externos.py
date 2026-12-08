@@ -30,10 +30,12 @@ TIPO_DE_BLOQUEO = "ip_de_accesos_externos"
 
 
 def _claves() -> list[bytes]:
-    """La clave actual y las anteriores (rotación de `SECRET_KEY`), derivadas como la de la cadena."""
-    from app.db.cadena_auditoria import _secretos
-    return [hmac.new(s.encode(), b"contecflow/ip-de-accesos-externos/v1", hashlib.sha256).digest()
-            for s in _secretos()]
+    """La clave actual y las anteriores: las del llavero de auditoría (PENDIENTE 21) y después las derivadas de
+    `SECRET_KEY` y sus anteriores, como hasta ahora (lo ya guardado sigue casando)."""
+    from app.db.cadena_auditoria import _secretos, claves_del_llavero
+    return ([hmac.new(k, b"contecflow/ip-de-accesos-externos/v2", hashlib.sha256).digest() for k in claves_del_llavero()]
+            + [hmac.new(s.encode(), b"contecflow/ip-de-accesos-externos/v1", hashlib.sha256).digest()
+               for s in _secretos()])
 
 
 def huella(ref: str, ip: str, clave: Optional[bytes] = None) -> str:

@@ -23,8 +23,10 @@ def test_guardar_por_la_api_cifra_y_leer_descifra(client, admin_token, db):
     fila = db.query(IntegrationCredential).filter_by(provider="docusign", key="secret_key").one()
     assert fila.value_encrypted.startswith(("v2:", "kmsv1:")) and "ds-secreto-123" not in fila.value_encrypted
     assert not fila.value
-    cuenta = db.query(AppSetting).filter(AppSetting.key == "esign.docusign_account_id").one()
-    assert cuenta.value == "cuenta-1"  # no es secreto: en claro
+    # PENDIENTE 29 (migración 269): el id de cuenta, del registro (no es secreto: en claro); ya no en `app_settings`.
+    assert db.query(AppSetting).filter(AppSetting.key == "esign.docusign_account_id").count() == 0
+    cuenta = db.query(IntegrationCredential).filter_by(provider="docusign", key="account_id").one()
+    assert cuenta.value == "cuenta-1" and not cuenta.value_encrypted
     admin = db.query(User).filter(User.id == "admin-test-id").one()
     assert esign_service.ajuste_de_firma(db, admin, "esign.docusign_secret_key") == "ds-secreto-123"
 

@@ -91,7 +91,8 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/core/limite_de_cuerpo.py", "__call__"): 17,
     ("app/core/periodo.py", "periodo"): 15,
     ("app/db/formularios_congelados.py", "antes_de_guardar"): 11,
-    ("app/db/session.py", "_enforce_tenant_isolation"): 14,
+    # 06-12-2026: medida en HEAD (31a994b3) ya era 16; la foto del 02-12 decía 14 (se quedó vieja, no subió ahora).
+    ("app/db/session.py", "_enforce_tenant_isolation"): 16,
     ("app/db/session.py", "_sellar_organizacion"): 14,
     ("app/db/session.py", "_vigilar_escrituras_entre_empresas"): 12,
     ("app/main.py", "_sincronizar_catalogo_bpm"): 12,
@@ -165,8 +166,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/baja_de_empresa_service.py", "purgar"): 18,
     ("app/services/bi_collaboration_service/rgpd.py", "suprimir"): 18,
     ("app/services/bi_etl_service.py", "configurar"): 12,
-    ("app/services/bi_gdpr_service.py", "execute_erasure"): 11,
-    ("app/services/bi_gdpr_service.py", "resolve_dsr"): 11,
     ("app/services/billing_reports_service/facturas.py", "update_invoice_status"): 11,
     ("app/services/bookings_service/facturacion_recurrente.py", "generate_recurring_now_record"): 11,
     ("app/services/bpm/flujos/adaptadores.py", "leer"): 14,
@@ -198,7 +197,7 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/certificaciones/programas.py", "_medida"): 22,
     ("app/services/certificaciones/proveedores.py", "guardar"): 14,
     ("app/services/certificaciones/trabajos.py", "revisar_vencimientos"): 12,
-    ("app/services/client_portal_service/clientes.py", "create_client"): 16,
+    ("app/services/client_portal_service/clientes.py", "create_client"): 14,
     ("app/services/client_portal_service/clientes.py", "update_client"): 14,
     ("app/services/client_portal_service/clientes.py", "update_my_profile"): 11,
     ("app/services/clientes_internos/unidades.py", "validar"): 22,
@@ -427,5 +426,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1634  # 02-12-2026: deuda existente medida; debe bajar a 0
+EXCESO_REGISTRADO = 1632  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 56

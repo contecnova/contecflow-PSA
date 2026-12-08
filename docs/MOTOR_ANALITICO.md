@@ -873,8 +873,9 @@ con `margen_medio_proyectos`, `oportunidades_abiertas` y `proyectos_riesgo_alto`
 entregas de BI (antes JSON `bi.delivery.schedules` y fotos `bi.delivery.snapshot.<id>` en `app_settings`):
 `bi_report_delivery_service` mantiene el contrato de `/bi/delivery/schedules*` (el `report_preset_id` es la
 clave o alias del informe) y genera con el generador único y la identidad de sistema. Un solo despacho:
-`ejecutar_informes_vencidos` (beat `run-scheduled-reports`) envía los de siempre por `next_run_at` y los
-`informe` por su cron o frecuencia (`programa_vencido`); `run_due_deliveries` borrado. «Ejecutar ahora» de
+`ejecutar_informes_vencidos` (beat `run-scheduled-reports`) envía los dos tipos con la misma decisión
+(`envios_programados.vencido` sobre `next_run_at`; cron o frecuencia; PENDIENTE 31, D-12); `run_due_deliveries`
+borrado. «Ejecutar ahora» de
 Informes programados también los despacha. Altas, cambios y bajas auditados (`informe.programa.*`, sin la URL
 de los webhooks). Solo queda en `app_settings` el registro de ejecuciones `bi.delivery.log` (300).
 

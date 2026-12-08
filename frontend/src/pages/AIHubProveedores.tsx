@@ -9,7 +9,7 @@ import { Button, Modal, Drawer, Pulsable, Select, Checkbox, Input, IconButton } 
 import { sanitizeUrl } from '../utils/security'
 import { useAppT } from '../i18n/AppLangContext'
 import { Cpu, X, Plug, ExternalLink, CheckCircle2, XCircle } from 'lucide-react'
-import { PMETA, type ProviderForm, colorVar } from './AIHubComun'
+import { type ProviderForm, colorVar } from './AIHubComun'
 
 /** Detalle de error de FastAPI cuando es una lista de validación. */
 
@@ -20,11 +20,11 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
   const qc = useQueryClient()
   const toast = useToast()
   const isEdit = !!provider?.id
-  const [providerType, setProviderType] = useState(provider?.provider || 'anthropic')
+  const [providerType, setProviderType] = useState(provider?.provider || Object.keys(catalog)[0] || '')
   const [liveModels, setLiveModels] = useState<string[]>(provider?.available_models || [])
   const [form, setForm] = useState<ProviderForm>({
     name: provider?.name || '',
-    provider: provider?.provider || 'anthropic',
+    provider: provider?.provider || Object.keys(catalog)[0] || '',
     api_key: '',
     api_base_url: provider?.api_base_url || '',
     default_model: provider?.default_model || '',
@@ -94,9 +94,9 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
     setForm(f => ({
       ...f,
       provider: type,
-      name: f.name || `${PMETA[type]?.name || type}`,
+      name: f.name || `${cat.name || type}`,
       api_base_url: cat.base_url || '',
-      default_model: cat.models?.[0]?.id || '',
+      default_model: (cat.models?.find(m => m.predeterminado) || cat.models?.[0])?.id || '',
     }))
   }
 
@@ -119,7 +119,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
         <div className="u-mb-20">
           <label className="aih-label">{t('ai.provider')}</label>
           <div className="aih-provider-grid">
-            {Object.entries(PMETA).map(([key, meta]) => (
+            {Object.entries(catalog).map(([key, meta]) => (
               <Pulsable key={key} type="button" aria-pressed={providerType === key} aria-label={`${t('ai.select_provider')} ${meta.name}`} onClick={() => handleProviderChange(key)}
                 className="aih-provider-pick" style={colorVar(meta.color)}>
                 <div className="aih-provider-pick-icon" aria-hidden="true"><Cpu size={18} /></div>
@@ -135,7 +135,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
           <Input label={<>{t('ai.config_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={`${catEntry.name || ''} — ${t('ai.config_name_placeholder')}`} />
         </div>
 
-        {providerType !== 'ollama' && (
+        {!catEntry.local && (
           <div className="u-col-full">
             <Input label={<>{t('aihub.api_key')}{catEntry.key_hint && <span className="aih-label-hint">({catEntry.key_hint})</span>}</>} id={`${idPrefix}-api-key`} type="password" value={form.api_key} onChange={s('api_key')} placeholder={isEdit ? t('ai.keep_api_key_placeholder') : t('ai.enter_api_key_placeholder')} />
             {catEntry.docs_url && (
@@ -147,9 +147,9 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
           </div>
         )}
 
-        {(providerType === 'ollama' || providerType === 'azure') && (
+        {(catEntry.local || !catEntry.base_url) && (
           <div className="u-col-full">
-            <Input label={<>{t('ai.base_url')}{providerType === 'ollama' ? `(${t('ai.base_url_example')} http://localhost:11434)` : ''}</>} id={`${idPrefix}-api-base-url`} value={form.api_base_url} onChange={s('api_base_url')} placeholder={catEntry.base_url || 'https://...'} />
+            <Input label={<>{t('ai.base_url')}{catEntry.local && catEntry.base_url ? `(${t('ai.base_url_example')} ${catEntry.base_url})` : ''}</>} id={`${idPrefix}-api-base-url`} value={form.api_base_url} onChange={s('api_base_url')} placeholder={catEntry.base_url || 'https://...'} />
           </div>
         )}
 
@@ -190,7 +190,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
           ) : (
             <Input id={`${idPrefix}-default-model`} aria-labelledby={`${idPrefix}-default-model-et`} value={form.default_model} onChange={s('default_model')} placeholder={t('ai.model_name_placeholder')} inputClassName="aih-input" />
           )}
-          {(!isEdit || form.api_key || providerType === 'ollama') && (
+          {(!isEdit || form.api_key || catEntry.requiere_clave === false) && (
             <div className="aih-mt8">
               <Button variant="secondary" onClick={() => { void descubrirModelos() }} disabled={descubriendo} loading={descubriendo}>
                 {descubriendo ? t('aihub.discovering_models') : t('aihub.discover_models')}

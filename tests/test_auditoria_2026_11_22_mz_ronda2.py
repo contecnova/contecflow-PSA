@@ -193,10 +193,10 @@ def test_informes_programados_un_envio_parcial_no_se_reintenta_entero(db, monkey
 
 
 def test_resumen_de_informes_sin_contexto_no_cuenta_otras_empresas():
-    from app.services.scheduled_reports_compat import _RESUMEN_VACIO
-    fuente = (RAIZ / "app/services/scheduled_reports_compat.py").read_text(encoding="utf-8")
-    assert 'db.info.get("is_superadmin", True)' not in fuente
-    assert isinstance(_RESUMEN_VACIO, dict)
+    # PENDIENTE 31 (D-12): el compat con SQL a mano se retiró; el resumen es una consulta ORM (filtro de empresa común).
+    assert not (RAIZ / "app/services/scheduled_reports_compat.py").exists()
+    fuente = (RAIZ / "app/services/scheduled_reports.py").read_text(encoding="utf-8")
+    assert "def resumen_de_programas(" in fuente and "SELECT" not in fuente.split("def resumen_de_programas(")[1]
 
 
 # ── PDF BI: si OLAP falla, error y no PDF vacio ─────────────────────────────

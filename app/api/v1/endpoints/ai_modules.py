@@ -2,7 +2,6 @@
 ai_modules — thin router delegating to app.services.ai_modules
 """
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
-from app.core.config import settings
 from app.core.modulos_ia import exigir_modulo_ia
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Body
 from sqlalchemy.orm import Session
@@ -26,9 +25,6 @@ def _log_action(db, user_id, module, action_type, input_s=None, output_s=None,
     return _svc.log_action(db, user_id, module, action_type, input_s=input_s,
                            output_s=output_s, entities=entities, tokens=tokens,
                            latency=latency, status=status)
-
-def _openai_key_from_db(db) -> Optional[str]:
-    return _svc.openai_key_from_db(db)
 
 def _process_voice_core(transcript: str, db, current_user, confirm: bool = False, accion_firmada=None):
     # Auditoria 2026-11: el envoltorio no aceptaba `confirm` y las dos rutas de
@@ -285,32 +281,13 @@ def _http_del_error_stt(exc) -> HTTPException:
     texto = str(exc)
     # Este caso no viene con código: lo dice el mensaje del factory.
     if "Ningún STT provider está disponible" in texto:
-        return error_http(503, "ia_sin_proveedor_stt", detail="No hay un proveedor STT configurado. Activa OPENAI_API_KEY o configura otro proveedor de transcripción.")
+        return error_http(503, "ia_sin_proveedor_stt", detail="No hay un proveedor STT configurado. Añade uno con voz a texto en el centro de IA o configura otro.")
     codigo = exc.status_code or 502
     http, motivo, clave = _ERRORES_STT.get(codigo, (codigo, "Error de STT", "ia_transcripcion_error"))
     return error_http(http, clave, detail=f"{motivo}: {texto[:200]}")
 
 
-def _puente_de_clave_openai_heredada(db: Session) -> None:
-    """Retrocompatibilidad: la clave de OpenAI guardada en base de datos.
-
-    Si el proveedor primario es OpenAI y `Settings` no tiene clave, se busca en
-    un proveedor guardado y se publica en `openai_stt.publicar_clave_heredada`.
-    Segunda auditoría 2026-11 (hallazgo 16): antes se escribía en `os.environ`;
-    nada usa el SDK de OpenAI, sólo `openai_stt` y los subtítulos del chat, que
-    ahora la leen de ahí.
-    """
-    if (getattr(settings, "STT_PROVIDER", "openai") or "openai").lower() != "openai":
-        return
-    if settings.OPENAI_API_KEY:
-        return
-    clave = _openai_key_from_db(db)
-    if clave:
-        from app.services.stt.openai_stt import publicar_clave_heredada
-        publicar_clave_heredada(clave)
-
-
-@router.post("/voice/transcribe", summary="Transcribir audio (OpenAI / Azure / Google / whisper local) y procesar como comando", dependencies=[Depends(exigir_modulo_ia("voice"))])
+@router.post("/voice/transcribe", summary="Transcribir audio con el proveedor de voz a texto de la empresa y procesar como comando", dependencies=[Depends(exigir_modulo_ia("voice"))])
 def transcribe_voice_audio(
     audio: UploadFile = File(..., description="Archivo de audio (.mp3, .wav, .m4a, .webm, .ogg)"),
     db: Session = Depends(get_db),
@@ -319,9 +296,9 @@ def transcribe_voice_audio(
 ):
     """Transcribe audio y lo procesa como un comando de voz.
 
-    Item #51: el proveedor primario y los de respaldo se configuran en
-    `settings.STT_PROVIDER` / `STT_FALLBACK_PROVIDERS`. Por defecto OpenAI, por
-    compatibilidad con las configuraciones existentes.
+    Item #51 y PENDIENTE 8: el proveedor primario y los de respaldo se configuran en
+    `STT_PROVIDER` / `STT_FALLBACK_PROVIDERS`; sin ellos, el primero disponible (centro de IA,
+    whisper local, conectores con clave). Ninguno por defecto.
     """
     audio_bytes = read_upload_within_limit_sync(audio, 25 * 1024 * 1024)
     validate_audio_upload(audio.filename or "", audio_bytes)
@@ -330,7 +307,6 @@ def transcribe_voice_audio(
     if len(audio_bytes) > 25 * 1024 * 1024:
         raise error_http(413, "ia_audio_demasiado_grande", detail="El archivo de audio no puede superar 25 MB.", max=25)
 
-    _puente_de_clave_openai_heredada(db)
 
     from app.services.stt import transcribe_audio as _stt_transcribe, STTError as _STTError
 

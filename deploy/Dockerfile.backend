@@ -48,19 +48,21 @@ RUN set -e; paquetes=""; \
     fi
 
 # Instala dependencias primero para aprovechar la caché de capas.
-COPY requirements.txt ./
+# PENDIENTE 9 (04-12-2026): desde el lockfile con hashes (todas las dependencias, también las indirectas, fijadas y
+# verificadas; `scripts/bloquear_dependencias.py`). Un paquete distinto del bloqueado no se instala.
+COPY requirements.lock ./
 # CAs del equipo (secreto de build, puede venir vacío): se suman a las de pip, nunca las sustituyen.
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
     if [ -s /run/secrets/ca_equipo ]; then \
       cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
       export PIP_CERT=/tmp/ca.pem; \
     fi; \
-    pip install --no-cache-dir -r requirements.txt; rm -f /tmp/ca.pem
+    pip install --no-cache-dir --require-hashes -r requirements.lock; rm -f /tmp/ca.pem
 # Gestor documental F5: extras de Python OPCIONALES (transcripción local con faster-whisper; docling salió el
 # 01-12-2026: no cabe con los pines, docs/DOCUMENTOS.md §27.5.1). CON_EXTRAS_DOCUMENTOS=1 los instala (pesados: modelos y torch); sin ellos, el binario
 # `whisper`, un servidor de transcripción local o la transcripción queda pendiente con estado visible.
 ARG CON_EXTRAS_DOCUMENTOS=1
-COPY requirements-documentos.txt ./
+COPY requirements-documentos.lock ./
 # Mismo secreto `ca_equipo` y `PIP_CERT` que el `pip install` de arriba (proxy corporativo, DESPLIEGUE §G).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
     if [ "$CON_EXTRAS_DOCUMENTOS" = "1" ]; then \
@@ -68,7 +70,7 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
         cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
         export PIP_CERT=/tmp/ca.pem; \
       fi; \
-      pip install --no-cache-dir -r requirements-documentos.txt; rm -f /tmp/ca.pem; \
+      pip install --no-cache-dir --require-hashes -r requirements-documentos.lock; rm -f /tmp/ca.pem; \
     fi
 # 02-12-2026: las mismas CAs también EN EJECUCIÓN. Detrás de un proxy que inspecciona TLS, la app (httpx,
 # requests) fallaba con CERTIFICATE_VERIFY_FAILED al llamar a la IA y a otros servicios. Paquete = las de
@@ -81,8 +83,8 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
 ENV SSL_CERT_FILE=/etc/ssl/contecflow/ca.pem \
     REQUESTS_CA_BUNDLE=/etc/ssl/contecflow/ca.pem
 # Dependencias ML opcionales (forecasting/anomalías): descomenta si el despliegue las usa.
-# COPY requirements-ml.txt ./
-# RUN pip install --no-cache-dir -r requirements-ml.txt
+# COPY requirements-ml.lock ./
+# RUN pip install --no-cache-dir --require-hashes -r requirements-ml.lock
 
 COPY . .
 

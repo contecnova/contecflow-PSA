@@ -582,6 +582,9 @@ class SodRule(Base):
     # Mitigation: link to a required approval workflow
     mitigated_by_workflow_id = Column(String(36), ForeignKey("approval_workflows.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
+    # Migración 262 (PENDIENTE 6): una regla no se borra, se retira; deja de evaluarse y queda su rastro.
+    retired_at  = Column(DateTime(timezone=True), nullable=True)
+    retired_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     mitigating_workflow = relationship("ApprovalWorkflow", foreign_keys=[mitigated_by_workflow_id])
@@ -612,6 +615,8 @@ class SodViolation(Base):
     resolved     = Column(Boolean, default=False)
     resolved_at  = Column(DateTime(timezone=True), nullable=True)
     resolution_note = Column(Text, nullable=True)
+    resolved_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)  # migración 262
 
     rule = relationship("SodRule", foreign_keys=[rule_id])
     user = relationship("User", foreign_keys=[user_id])
+    resolutor = relationship("User", foreign_keys=[resolved_by])

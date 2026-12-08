@@ -18,7 +18,7 @@ Nada de esto corre solo: ni hooks ni CI. Lo lanza una persona:
    clave. Ese commit es la aprobación registrada: autor + firma + contenido en el historial.
 2. `publicar` (o `release <v>`) lo ejecuta quien publica: comprueba la revisión (aprobada, del
    mismo rango, sin cambios posteriores salvo la propia revisión, revisor ajeno a los commits y
-   autor del commit de revisión), genera los SBOM CycloneDX JSON de backend (requirements.txt) y
+   autor del commit de revisión), genera los SBOM CycloneDX JSON de backend (requirements.lock: también las indirectas) y
    frontend (package-lock.json), pasa pip-audit y npm audit (y ruff S como SAST informativo),
    empaqueta el código (`git archive`), escribe el manifiesto con los SHA-256 y crea la etiqueta
    (`git tag -s` si hay clave; si no, `git tag -a` y avisa). El mensaje de la etiqueta lleva la
@@ -421,12 +421,12 @@ def _ejecutar(cmd: list[str], cwd: Path, salida: Path | None = None) -> tuple[in
 
 
 def _sbom_backend(destino: Path) -> None:
-    rc, err = _ejecutar([sys.executable, "-m", "cyclonedx_py", "requirements", "requirements.txt",
+    rc, err = _ejecutar([sys.executable, "-m", "cyclonedx_py", "requirements", "requirements.lock",
                          "--output-format", "JSON", "--output-reproducible", "--output-file", str(destino)], RAIZ)
     if rc != 0 or not destino.exists():
         fallo("no se pudo generar el SBOM del backend (cyclonedx-py). Instala las herramientas de versión:\n"
-              "  .venv\\Scripts\\pip install -r requirements-release.txt   (Windows)\n"
-              "  .venv/bin/pip install -r requirements-release.txt        (Linux/macOS)\n" + err)
+              "  .venv\\Scripts\\pip install --require-hashes -r requirements-release.lock   (Windows)\n"
+              "  .venv/bin/pip install --require-hashes -r requirements-release.lock        (Linux/macOS)\n" + err)
 
 
 def _npx() -> str | None:
@@ -448,7 +448,7 @@ def _sbom_frontend(destino: Path) -> None:
 
 
 def _auditoria_pip(destino: Path) -> dict:
-    rc, err = _ejecutar([sys.executable, "-m", "pip_audit", "-r", "requirements.txt", "--format", "json",
+    rc, err = _ejecutar([sys.executable, "-m", "pip_audit", "--require-hashes", "--disable-pip", "-r", "requirements.lock", "--format", "json",
                          "--progress-spinner", "off", "--output", str(destino)], RAIZ)
     if not destino.exists():
         return {"ejecutado": False, "error": err[-500:] or f"código {rc}"}

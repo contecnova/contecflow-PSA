@@ -73,11 +73,7 @@
   "valores": {
     "radioLiteral": {},
     "espacioLiteral": {
-      "src/index.css": 3,
-      "src/pages/ChatPage.css": 1,
-      "src/pages/EpicsPage.css": 1,
-      "src/pages/portal-client/portalClientContext.css": 1,
-      "src/pages/portal-client/PortalUI.css": 1
+      "src/index.css": 1
     },
     "colorSinToken": {
       "src/index.css": 2

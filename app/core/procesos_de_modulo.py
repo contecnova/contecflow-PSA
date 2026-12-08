@@ -29,9 +29,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "accounting": ("invoice_workflow", "expense_approval"),
     "advanced-config": ("user_onboarding",),           # roles personalizados de las personas
     "ai": ("ai_assistant_action",),
-    "ai-chat": ("ai_assistant_action",),
     "ai-governance": ("ai_governance",),
-    "ai-modules": ("ai_governance",),
     "ai-planning": ("ai_assistant_action", "project_lifecycle"),
     "ai-providers": ("ai_governance",),
     "alerts": ("project_overrun_ml",),
@@ -44,7 +42,6 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
                    "layered_process_audit", "lpa_escalation", "external_audit", "supplier_audit", "audit_ai_assist"),
     "auth": ("user_onboarding", "anomaly_detection"),
     # FLUJOS_EN_BPM P4: los flujos de automatización ejecutan en el motor BPMN común.
-    "automation-workflows": ("automation_workflow", "flujo:automatizacion_flujo", "workflow_common_core"),
     "automations": ("automation_workflow", "flujo:automatizacion_regla"),
     "bi": ("data_governance_review", "etl_pipeline", "metric_certification"),
     "billing-reports": ("invoice_workflow", "milestone_billing", "data_import"),
@@ -112,7 +109,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "planning": ("project_lifecycle", "resource_forecast"),
     "plataforma": ("superadmin_company_access",),
     "policies": ("flujo:politica",),
-    "portal": ("portal_conversation", "portal_knowledge_question", "service_request", "supplier_audit"),
+    "portal": ("portal_conversation", "portal_knowledge_question", "service_request", "supplier_audit", "portal_user_access"),
     "portal-ai": ("portal_knowledge_question",),
     "portal-call-recording": ("portal_conversation",),
     "portfolio-intake": ("portfolio_review",),

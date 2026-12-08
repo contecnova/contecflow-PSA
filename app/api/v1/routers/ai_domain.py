@@ -12,13 +12,9 @@ router = APIRouter()
 
 # D-08 (DUPLICADOS.md, 30-11-2026): un prefijo por router. Los de verdad son los
 # montajes SIN prefijo de abajo (`/ai/...`, `/contracts-ai`, `/voice/...`,
-# `/smart-schedule`...), que es lo que llama el frontend. `/ai-chat` y
-# `/ai-modules` quedan como alias OBSOLETOS, fuera de OpenAPI, por si los usa
-# alguien externo (docs/integraciones/RUTAS_OBSOLETAS.md).
-router.include_router(ai_chat.router,        prefix="/ai-chat",        tags=["AI Assistant"],
-                      include_in_schema=False, deprecated=True)
-router.include_router(ai_modules.router,     prefix="/ai-modules",     tags=["AI Modules"],
-                      include_in_schema=False, deprecated=True)
+# `/smart-schedule`...), que es lo que llama el frontend. PENDIENTE 33 (07-12-2026):
+# los alias `/ai-chat` y `/ai-modules` se retiraron (0 llamadas medidas;
+# docs/integraciones/RUTAS_OBSOLETAS.md, «Rutas retiradas»).
 router.include_router(ai_providers.router,   prefix="/ai-providers",   tags=["AI Providers"])
 router.include_router(semantic_engine.router, prefix="/semantic",      tags=["Semantic Engine"])
 router.include_router(ai_governance.router,  prefix="/ai-governance",  tags=["AI Governance"])

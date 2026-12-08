@@ -35,6 +35,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `LOG_LEVEL` | `'INFO'` | Nivel de log de la raíz/uvicorn. |
 | `SECRET_KEY` | *(required)* | **Obligatoria.** Clave heredada de JWT y raíz del cifrado a nivel de campo (PBKDF2/HKDF). ≥32 caracteres, ≥10 caracteres distintos, sin marcadores de posición. |
 | `SECRET_KEY_PREVIOUS` | `''` | Claves anteriores separadas por comas, usadas solo para **descifrar** tras una rotación; las rellena `scripts/rotate_keys.sh` (README, «Rotación de claves»). |
+| `AUDIT_CHAIN_KEYS` | `''` (lo crea el setup) | Llavero de la cadena de auditoría: claves HMAC de 32 bytes en base64, separadas por comas; la primera firma las filas nuevas y la exportación (Ed25519), todas verifican. Independiente de `SECRET_KEY`. Rotar: `python scripts/llavero_de_auditoria.py rotar`; no quitar las anteriores. Vacío: se deriva de `SECRET_KEY` (como antes del 06-12-2026). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | TTL del access token; el TTL efectivo es `min(este valor, ACCESS_TOKEN_MAX_MINUTES)`. Sobrescribible en vivo. |
 | `ACCESS_TOKEN_MAX_MINUTES` | `30` | Tope superior del TTL del access token. Sobrescribible en vivo. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `30` | TTL del refresh token y de su cookie. Sobrescribible en vivo. |
@@ -49,7 +50,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `DATABASE_URL` | *(required)* | **Obligatoria.** URL de SQLAlchemy (SQLite o `postgresql+psycopg2://`). |
 | `DEFAULT_PROJECT_TYPE` | `'consulting'` | Tipo de proyecto por defecto de los proyectos nuevos. |
 | `DEFAULT_BILLING_TYPE` | `'time_material'` | Tipo de facturación por defecto. |
-| `ALLOWED_ORIGINS` | `localhost:3000/5173/8000, 127.0.0.1:8000` | Lista de orígenes permitidos de CORS **y** de CSRF (lista JSON). Debe ser explícita, sin `*`, y sin localhost en staging/production. |
+| `ALLOWED_ORIGINS` | `localhost:3000/5173/8000/8080, 127.0.0.1:8000/8080` | Lista de orígenes permitidos de CORS **y** de CSRF (lista JSON). Debe ser explícita, sin `*`, y sin localhost en staging/production. |
 | `SUPERADMIN_EMAIL` | *(required)* | **Obligatoria.** Correo del superadmin inicial (lo usan `default_seed_users()` y `reset_to_admin_only.py`). |
 | `SUPERADMIN_PASSWORD` | *(required)* | **Obligatoria.** Contraseña del superadmin inicial; se reaplica en cada siembra. ≥16 caracteres fuera de entornos locales. |
 | `CLIENT_PORTAL_SECRET` | *(required)* | **Obligatoria.** Secreto de firma de los tokens del portal de clientes; ≥32 caracteres en staging/production. |
@@ -181,11 +182,13 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `JWT_KEYRING_CACHE_SECONDS` | `60` | Caché por proceso del llavero de claves JWT; un `kid` desconocido también fuerza la recarga, de modo que una rotación hecha por Celery llega a los workers web. 0 = hasta el reinicio. |
 | `MIGRATION_BACKUP_MODE` | `'destructive'` | Copia de seguridad antes de que `scripts/migrar.py` migre: `destructive` (una revisión pendiente borra o elimina datos), `always` u `off`. Copia del fichero en SQLite; pg_dump si está en el PATH, si no, un aviso. |
 | `MIGRATION_BACKUP_DIR` | `'backups'` | Carpeta de las copias previas a la migración (datos personales: mismo acceso y retención que la base de datos). |
+| `MIGRATION_BACKUP_KEEP` | `3` | Copias previas a la migración que se conservan; tras cada copia nueva se borran las más antiguas (0 = nunca). |
 | `REDIS_PASSWORD` | `None` | `requirepass` de Redis (docker-compose); se inyecta en REDIS_URL cuando esta no lleva credenciales. Lo genera setup. |
 | `COUNTRY_EMPLOYER_COSTS_PATH` | `""` | Fichero JSON que sustituye los presets de coste social del empleador por país (`app/core/country_employer_costs.json`). |
 | `TWILIO_FROM_NUMBER` | `None` | Remitente de Twilio. |
 | `CLIENT_TOKEN_EXPIRE_HOURS` | `72` | TTL del token del portal de clientes. |
 | `PORTAL_SHARE_LINK_EXPIRE_HOURS` | `72` | TTL del enlace compartido del portal. |
+| `PORTAL_INVITE_TTL_HOURS` | `72` | Validez del enlace de invitación del portal (alta y «Reenviar acceso»), de un solo uso. El correo ya no lleva contraseña (PENDIENTE 22). |
 | `JWT_ALGORITHM` | `'HS256'` | Firma de los tokens del personal y del portal de clientes. Las claves son simétricas, así que solo se aceptan HS256, HS384 o HS512. |
 | `WS_TICKET_TTL_SECONDS` | `60` | Vida (s) del ticket de un solo uso que abre un WebSocket. |
 | `PBKDF2_ITERATIONS` | `260000` | Iteraciones de la derivación de clave v1 heredada. |
@@ -213,7 +216,9 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `PORTAL_CHAT_RECORDING_RETENTION_DAYS` | `90` | Chat del portal: días que se guardan las grabaciones (prevalece el bloqueo legal). |
 | `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS` | `365` | Chat del portal: días que se guardan las transcripciones (prevalece el bloqueo legal). |
 | `PORTAL_CHAT_RECORDING_NOTICE` | `''` | Chat del portal: texto del aviso de grabación que acepta el cliente (vacío: texto por defecto en su idioma). |
-| `STT_PROVIDER` | `'openai'` | Proveedor de voz a texto. |
+| `STT_PROVIDER` | `''` | Proveedor de voz a texto: `ia` (un proveedor del centro de IA), `whisper_local`, `openai`, `azure`, `google`; vacío = el primero disponible en ese orden (desde el 04-12-2026 ya no es `openai`). |
+| `STT_PROVEEDOR_ID` | `''` | Proveedor del centro de IA que transcribe (vacío: el primero activo con voz a texto, los locales primero). |
+| `STT_MODELO` | `''` | Modelo de voz a texto de ese proveedor (sin él solo vale el predeterminado de un proveedor únicamente de voz a texto). |
 | `STT_FALLBACK_PROVIDERS` | `''` | Lista separada por comas de alternativas. |
 | `AZURE_SPEECH_KEY` | `''` | Clave de STT de Azure. |
 | `AZURE_SPEECH_REGION` | `'westeurope'` | Región de STT de Azure. |
@@ -301,7 +306,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `OLLAMA_DOCS_URL` | `'https://ollama.com/docs'` | Enlace a la documentación del proveedor que se muestra en la interfaz. |
 | `AZURE_OPENAI_API_URL` | `''` | URL base de la API del proveedor. |
 | `AZURE_OPENAI_DOCS_URL` | `'https://oai.azure.com'` | Enlace a la documentación del proveedor que se muestra en la interfaz. |
-| `CONTECFLOW_AI_MODEL` | `'claude-haiku-4-5'` | Id del modelo de Anthropic por defecto. |
+| `CONTECFLOW_AI_MODEL` | `''` | Modelo por defecto cuando el proveedor no tiene uno; vacío = el `predeterminado` del catálogo para ese proveedor (`app/core/ai_models.json`). |
 | `SEMANTIC_EMBEDDINGS_BACKEND` | `'tfidf'` | `tfidf` (por defecto) o backend transformer (necesita requirements-ml.txt). |
 | `SEMANTIC_RETRAIN_INTERVAL_HOURS` | `24` | Asignación por IA — cada cuántas horas se reconstruyen los perfiles de cada empresa (texto desde su historial + embeddings). La tarea `app.worker.semantic_reentrenar` corre cada hora (:23) y actúa cuando la hora UTC es múltiplo del intervalo (24 → 00:23 UTC; 168 → semanal); 0: nunca (23-11-2026). |
 | `OPENAI_API_KEY` | `''` | Clave de OpenAI (STT y alternativa). |
@@ -543,6 +548,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `ANALITICA_POOL_SIZE` | `5` | Conexiones fijas del pool propio del motor analítico por proceso. |
 | `ANALITICA_MAX_OVERFLOW` | `5` | Conexiones extra del pool del motor analítico. |
 | `ANALITICA_POOL_TIMEOUT` | `5` | Espera máxima (s); si se agota, la consulta responde `analitica_ocupada` (503) y el resto de la app sigue. |
+| `POLICY_CACHE_TTL_SECONDS` | `30` | Segundos que cada worker reutiliza el rol personalizado (módulos cerrados), la casilla de la matriz GRC y si la empresa tiene políticas ABAC activas (`app/core/cache_de_politicas.py`). Guardar un rol, la matriz o una política la vacía en el acto en ese worker y, con Redis, en los demás; sin Redis, los demás tardan como mucho este tiempo. 0 la apaga. |
 | `DB_QUERIES_WARN_PER_REQUEST` | `100` | Aviso en el registro si una petición hace más consultas (consultas en bucle); cada línea de petición lleva «· N consultas» y la métrica `contecflow_http_db_queries` las recoge por ruta. 0 lo apaga. |
 | `TENANT_ENTRY_MODE` | `'email_selector'` | Cómo entran los usuarios en su empresa: `email_selector` (elegir tras la contraseña) o `subdomain`. Un modo por despliegue. |
 | `TENANT_ROOT_DOMAIN` | `''` | Modo subdominio: se accede a las empresas en `<slug>.TENANT_ROOT_DOMAIN` (además del dominio propio de cada empresa). |
@@ -794,7 +800,7 @@ Hasta la segunda auditoría de 2026-11 (hallazgo 16) estas variables se leían c
 | `VAPID_PRIVATE_KEY` | `None` | Clave privada de web push. |
 | `APP_PUBLIC_URL` | `''` | Base de los enlaces del resumen de chat por correo; vacío = FRONTEND_URL (19-11-2026, antes localhost:3000). localhost impide arrancar en production. |
 | `MS365_TENANT_ID` | `'common'` | Tenant de Microsoft 365 para el OAuth de colaboración. |
-| `MS365_CLIENT_ID` | `None` | OAuth de colaboración — id de cliente de Microsoft 365. |
+| `MS365_CLIENT_ID` | `None` | OAuth de colaboración — id de cliente de Microsoft 365. Desde el 06-12-2026 (PENDIENTE 24) el token se refresca solo con el `refresh_token` (antes de caducar y tras un 401); si el proveedor lo rechaza, la integración queda «Hay que volver a autorizarla» en Ajustes › Administración del chat › Integraciones (botón «Autorizar») y quien la creó recibe un aviso. |
 | `MS365_CLIENT_SECRET` | `None` | OAuth de colaboración — secreto de Microsoft 365. |
 | `MS365_REDIRECT_URI` | `None` | OAuth de colaboración — redirección de Microsoft 365. |
 | `JIRA_CLIENT_ID` | `None` | OAuth de colaboración — id de cliente de Jira. |
@@ -1125,11 +1131,13 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 gru
 | key_rotation | JWT_KEY_ROTATION_DAYS | int | 30 | Periodo de rotación de la clave de firma JWT | en vivo (solo global) |
 | key_rotation | JWT_KEY_RETENTION_COUNT | int | 3 | Claves JWT antiguas conservadas para verificar | en vivo (solo global) |
 | key_rotation | INTEGRATION_SECRET_ROTATION_DAYS | int | 60 | Periodo de rotación de los secretos de integración | en vivo (solo global) |
-| ai | CONTECFLOW_AI_MODEL | str | `claude-haiku-4-5` | Modelo LLM por defecto | en vivo (`ai_client`, `ai_modules`) |
+| ai | CONTECFLOW_AI_MODEL | str | `''` | Modelo LLM por defecto (vacío: el predeterminado del catálogo para el proveedor) | en vivo (`ai_client`, `ai_modules`) |
 | ai | SEMANTIC_EMBEDDINGS_BACKEND | str | `tfidf` | Backend de embeddings | en vivo (solo global) |
 | ai | OPENAI_STT_MODEL | str | `gpt-4o-mini-transcribe` | Modelo de voz a texto de OpenAI | en vivo |
 | ai | AI_COST_ALERT_USD_PER_DAY | float | 10.0 | Alerta de coste diario de IA (USD) | en vivo (solo global) |
-| ai | STT_PROVIDER | str | `openai` | Proveedor de STT principal (openai, azure, google, whisper_local) | en vivo (mediante `stt/__init__._setting`) |
+| ai | STT_PROVIDER | str | `''` | Proveedor de STT principal (ia, whisper_local, openai, azure, google; vacío = el primero disponible) | en vivo (mediante `stt/__init__._setting`) |
+| ai | STT_PROVEEDOR_ID | str | `''` | Proveedor del centro de IA para voz a texto | en vivo (`stt/hub_stt.py`) |
+| ai | STT_MODELO | str | `''` | Modelo de voz a texto de ese proveedor | en vivo (`stt/hub_stt.py`) |
 | ai | STT_FALLBACK_PROVIDERS | str | `''` | CSV de proveedores de STT alternativos | en vivo (mismo auxiliar) |
 | ai | AZURE_SPEECH_REGION | str | `westeurope` | Región de Azure Speech | en vivo |
 | ai | AZURE_STT_LANGUAGE | str | `` (vacío) | Idioma de STT de Azure — vacío = idioma del usuario/empresa; rellenar solo para fijar variante (es-MX) | en vivo |

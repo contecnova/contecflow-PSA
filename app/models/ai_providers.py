@@ -39,7 +39,10 @@ class AIProvider(Base):
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)
     name         = Column(String(100), nullable=False)           # "Claude Production", "GPT-4 Dev"
-    provider     = Column(Enum(AIProviderType), nullable=False)
+    # Migración 264 (PENDIENTE 8): texto validado contra el catálogo (`_proveedores` de ai_models.json), no un
+    # enumerado fijo de 8: añadir un proveedor ya no exige cambiar el esquema. `AIProviderType` queda como los
+    # nombres de los de siempre.
+    provider     = Column(String(40), nullable=False)
     status       = Column(Enum(AIProviderStatus), default=AIProviderStatus.active)
 
     # Credenciales. D-16 resto completo (01-12-2026, migración 258): la clave ya no es columna; es

@@ -44,7 +44,13 @@ def es_local(db, org, proveedor) -> bool:
     if _tipo(proveedor) in tipos_locales(db, org):
         # Ollama sin dirección propia usa la de plataforma (`OLLAMA_BASE_URL`): la del despliegue.
         return True
-    return _host_local(getattr(proveedor, "api_base_url", None))
+    # PENDIENTE 8: los marcados «local» en el catálogo (Ollama, LM Studio, vLLM, servidor de transcripción…)
+    # cuentan como locales con su dirección por defecto; con una dirección propia, manda esa dirección.
+    from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
+    base = getattr(proveedor, "api_base_url", None)
+    if not base and (PROVIDER_CATALOG.get(_tipo(proveedor)) or {}).get("local"):
+        return True
+    return _host_local(base)
 
 
 def proveedor_local(db, org) -> Optional[object]:

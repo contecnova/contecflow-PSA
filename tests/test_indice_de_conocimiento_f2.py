@@ -209,7 +209,7 @@ def test_D6_el_proveedor_de_vectores_externo_no_recibe_lo_confidencial(db, monke
     monkeypatch.setattr(vectores, "proveedor_configurado", lambda db, org: "ia")
     monkeypatch.setattr(vectores, "_proveedor_de_ia", lambda db, org: type("P", (), {
         "provider": "openai", "api_base_url": "https://api.example.com/v1", "name": "Externo"})())
-    monkeypatch.setattr(vectores, "_llamar_endpoint", lambda p, m, textos: enviados.extend(textos) or [[1.0]] * len(textos))
+    monkeypatch.setattr(vectores, "_llamar_endpoint", lambda p, m, textos: (enviados.extend(textos) or [[1.0]] * len(textos), 0))
     monkeypatch.setattr("app.services.conocimiento.ajustes.texto",
                         lambda db, clave, org: "text-embedding-3-small" if clave == "CONOCIMIENTO_VECTORES_MODELO" else "ollama")
     monkeypatch.setattr(vectores, "_codificar_local", lambda textos: (None, None))

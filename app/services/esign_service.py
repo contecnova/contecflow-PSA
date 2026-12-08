@@ -658,6 +658,12 @@ SECRETOS_EN_EL_ALMACEN: dict[str, tuple[str, str, str]] = {
     "esign.docusign_refresh_token": ("interno.docusign", "refresh_token", "interno"),
     "esign.adobe_sign_access_token": ("interno.adobe_sign", "access_token", "interno"),
     "esign.adobe_sign_refresh_token": ("interno.adobe_sign", "refresh_token", "interno"),
+    # PENDIENTE 29 (06-12-2026, migración 269): los datos NO secretos de la cuenta también, del registro (antes en
+    # `app_settings` y repetidos, sin uso, en la pantalla de credenciales). Solo el modo demo de DocuSign sigue en
+    # `app_settings` (`esign.docusign_is_demo`): no está en el registro, no hay duplicado.
+    "esign.docusign_account_id": ("docusign", "account_id", "registro"),
+    "esign.docusign_base_url": ("docusign", "base_url", "registro"),
+    "esign.adobe_sign_base_url": ("adobe_sign", "base_url", "registro"),
 }
 
 

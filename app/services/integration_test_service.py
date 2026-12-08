@@ -236,6 +236,7 @@ def _test_adobe_sign(cfg: dict, db: Session) -> dict:
 def _test_ai_providers(cfg: dict, db: Session) -> dict:
     """Try whichever key is configured. Anthropic first, then OpenAI."""
 
+    from app.services.ai_provider_service.catalogo import modelo_por_defecto
     from app.services.ai_provider_service.clientes import cabeceras_de
 
     ant_key = cfg.get("anthropic_api_key")
@@ -247,7 +248,7 @@ def _test_ai_providers(cfg: dict, db: Session) -> dict:
                     f"{settings.ANTHROPIC_API_URL.rstrip('/')}/messages/count_tokens",
                     # D-30 (30-11-2026): las cabeceras de la capa común de IA.
                     headers=cabeceras_de("anthropic", ant_key),
-                    json={"model": settings.CONTECFLOW_AI_MODEL, "messages": [{"role": "user", "content": "ping"}]},
+                    json={"model": settings.CONTECFLOW_AI_MODEL or modelo_por_defecto("anthropic"), "messages": [{"role": "user", "content": "ping"}]},
                 )
             if r.status_code == 200:
                 return {"ok": True, "detail": texto("int.prueba.clave_ia_ok", servicio="Anthropic")}

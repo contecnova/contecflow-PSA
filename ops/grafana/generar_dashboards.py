@@ -136,6 +136,14 @@ def plataforma():
     t.panel("table", "Rutas con más 5xx (1 h)", [(
         'topk(15, sum by (handler) (increase(http_requests_total{job="contecflow-api",status="5xx"}[1h])) > 0)', "")],
         w=12, h=9)
+    # PENDIENTE 13 (04-12-2026): consultas a la base por petición (detecta consultas en bucle antes de que se note).
+    t.panel("table", "Rutas con más consultas por petición (p95, 15 min)", [(
+        'topk(15, histogram_quantile(0.95, sum by (le, method, route) (rate(contecflow_http_db_queries_bucket[15m]))))',
+        "")], w=12, h=9, descripcion="Más de 100 (DB_QUERIES_WARN_PER_REQUEST) suele ser una consulta en bucle.")
+    t.panel("timeseries", "Consultas por petición: media de las 10 rutas peores", [(
+        'topk(10, sum by (method, route) (rate(contecflow_http_db_queries_sum[5m])) / '
+        'clamp_min(sum by (method, route) (rate(contecflow_http_db_queries_count[5m])), 1e-9))',
+        "{{method}} {{route}}")], w=12, h=9)
     t.panel("timeseries", "Llamadas a APIs externas por proveedor y resultado", [
         ('sum by (provider, outcome) (rate(contecflow_external_api_calls_total[5m]))', "{{provider}} {{outcome}}")],
         unidad="reqps")
@@ -175,6 +183,11 @@ def plataforma():
     t.panel("timeseries", "Transacciones/s (commit y rollback)", [
         ('sum(rate(pg_stat_database_xact_commit[5m]))', "commit"),
         ('sum(rate(pg_stat_database_xact_rollback[5m]))', "rollback")], unidad="ops")
+    t.panel("table", "Consultas SQL con más tiempo total (pg_stat_statements, 15 min)", [(
+        'topk(15, sum by (queryid) (rate(pg_stat_statements_seconds_total[15m])))', "")], w=12, h=9, unidad="s",
+        descripcion="El texto de cada consulta: `make consultas-lentas`. Vacío si postgres no carga pg_stat_statements.")
+    t.panel("table", "Consultas SQL más llamadas (pg_stat_statements, 15 min)", [(
+        'topk(15, sum by (queryid) (rate(pg_stat_statements_calls_total[15m])))', "")], w=12, h=9, unidad="ops")
     t.panel("timeseries", "Redis: memoria y clientes", [
         ('redis_memory_used_bytes', "memoria"), ], unidad="bytes")
     t.panel("timeseries", "Redis: comandos/s y clientes", [

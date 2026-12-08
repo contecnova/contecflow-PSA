@@ -22,8 +22,11 @@ asignación (`semantic_classifier._encode_single`). Ahora todos pasan por aquí:
   guardables y la búsqueda queda en texto completo (el TF-IDF de respaldo fija su vocabulario por
   proceso: un vector de un worker no se compara con el de otro).
 - `ia`: el endpoint de vectores del proveedor de IA elegido (`CONOCIMIENTO_VECTORES_PROVEEDOR_ID`,
-  o el de la empresa) con `CONOCIMIENTO_VECTORES_MODELO`: OpenAI y compatibles (`/embeddings`:
-  OpenAI, Azure, Mistral) y Ollama (`/api/embed`). Si falla, se cae al local. **D6**: un texto
+  o el de la empresa) con `CONOCIMIENTO_VECTORES_MODELO`. PENDIENTE 8 (04-12-2026): cualquier proveedor del
+  catálogo con la capacidad `embeddings`, por su familia de API: los compatibles con OpenAI (`/embeddings`:
+  OpenAI, Azure, Mistral, Together, Fireworks, DeepInfra, SiliconFlow, NVIDIA, Qwen, Cohere, Novita, LM Studio,
+  vLLM, cualquier compatible), Gemini (su `/openai/embeddings`) y Ollama (`/api/embed`). Cada llamada deja su
+  uso y coste en `AIUsageLog` (módulo `vectores`). Si falla, se cae al local. **D6**: un texto
   con clasificación por encima del tope (`CONOCIMIENTO_MAX_CLASIF_EXTERNA`) nunca va a un
   proveedor de vectores externo: se usa el local o se queda sin vector (solo texto completo).
 
@@ -44,8 +47,6 @@ from typing import Iterable, Optional, Sequence
 logger = logging.getLogger(__name__)
 
 PROVEEDORES = ("local", "ia")
-#: Tipos de proveedor con endpoint de vectores compatible con OpenAI.
-_COMPATIBLES_OPENAI = ("openai", "azure", "mistral")
 
 
 # ── Utilidades ───────────────────────────────────────────────────────────────
@@ -169,34 +170,61 @@ def _proveedor_de_ia(db, org):
     return get_default_provider(db, is_superadmin=False, organization_id=org)
 
 
-def _llamar_endpoint(proveedor, modelo: str, textos: list[str]) -> list[list[float]]:
-    from app.core.config import settings
+def _llamar_endpoint(proveedor, modelo: str, textos: list[str]) -> tuple[list[list[float]], int]:
+    """Vectores y tokens usados, por la familia de API del proveedor (catálogo)."""
     from app.core.encryption import decrypt_value
-    from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
+    from app.services.ai_provider_service.catalogo import (
+        PROVIDER_CATALOG, _normalize_ollama_base, _normalize_openai_base, familia_de, tiene_capacidad)
     from app.services.ai_provider_service.clientes import _http, espera_de_ia
     tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
+    if not tiene_capacidad(tipo, "embeddings"):
+        raise RuntimeError(f"proveedor sin vectores: {tipo}")
+    familia = familia_de(tipo)
     clave = decrypt_value(proveedor.api_key) if proveedor.api_key else ""
     espera = espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS")
-    if tipo == "ollama":
-        base = (proveedor.api_base_url or settings.OLLAMA_BASE_URL).rstrip("/")
-        for sufijo in ("/api/chat", "/api"):
-            if base.endswith(sufijo):
-                base = base[: -len(sufijo)]
+    base = proveedor.api_base_url or (PROVIDER_CATALOG.get(tipo) or {}).get("base_url", "")
+    if familia == "ollama":
+        base = _normalize_ollama_base(base)
+        if base.endswith("/api"):
+            base = base[: -len("/api")]
         resp = _http("POST", f"{base}/api/embed", json={"model": modelo, "input": textos}, timeout=espera)
         if resp.status_code != 200:
-            raise RuntimeError(f"Ollama {resp.status_code}")
-        return [list(map(float, v)) for v in resp.json().get("embeddings") or []]
-    if tipo in _COMPATIBLES_OPENAI:
-        base = (proveedor.api_base_url or PROVIDER_CATALOG.get(tipo, {}).get("base_url", "")).rstrip("/")
-        if base.endswith("/chat/completions"):
-            base = base[: -len("/chat/completions")]
-        resp = _http("POST", f"{base}/embeddings", json={"model": modelo, "input": textos},
-                     headers={"Authorization": f"Bearer {clave}", "Content-Type": "application/json"}, timeout=espera)
-        if resp.status_code != 200:
-            raise RuntimeError(f"API {resp.status_code}")
-        datos = sorted(resp.json().get("data") or [], key=lambda d: d.get("index", 0))
-        return [list(map(float, d["embedding"])) for d in datos]
-    raise RuntimeError(f"proveedor sin vectores: {tipo}")
+            raise RuntimeError(f"{tipo} {resp.status_code}")
+        datos = resp.json()
+        return [list(map(float, v)) for v in datos.get("embeddings") or []], int(datos.get("prompt_eval_count") or 0)
+    if familia == "anthropic":
+        raise RuntimeError(f"proveedor sin vectores: {tipo}")
+    base = _normalize_openai_base(base)
+    if familia == "gemini":   # Gemini ofrece vectores en su punto compatible con OpenAI
+        base = base if base.endswith("/openai") else f"{base}/openai"
+    cabeceras = {"Content-Type": "application/json"}
+    if clave:
+        cabeceras["Authorization"] = f"Bearer {clave}"
+    resp = _http("POST", f"{base}/embeddings", json={"model": modelo, "input": textos}, headers=cabeceras, timeout=espera)
+    if resp.status_code != 200:
+        raise RuntimeError(f"{tipo} {resp.status_code}")
+    cuerpo = resp.json()
+    datos = sorted(cuerpo.get("data") or [], key=lambda d: d.get("index", 0))
+    uso = cuerpo.get("usage") or {}
+    return [list(map(float, d["embedding"])) for d in datos], int(uso.get("prompt_tokens") or uso.get("total_tokens") or 0)
+
+
+def _registrar_uso(db, org, proveedor, modelo: str, tokens: int, ms: int, error: Optional[str]) -> None:
+    """Uso y coste de la llamada de vectores en `AIUsageLog` (módulo `vectores`), sin confirmar la transacción de
+    quien llama (indexado a medias): un punto de guardado propio. Un fallo al registrar no rompe el indexado."""
+    if not org:
+        return
+    try:
+        from app.models.ai_providers import AIUsageLog
+        from app.services.ai_provider_service.gasto import coste_estimado
+        tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
+        with db.begin_nested():
+            db.add(AIUsageLog(organization_id=org, provider_id=proveedor.id, user_id=None, module="vectores",
+                              model=modelo[:100], tokens_in=tokens, tokens_out=0,
+                              cost_usd=coste_estimado(tipo, modelo, tokens, 0), latency_ms=ms,
+                              success=error is None, error_msg=error))
+    except Exception:  # noqa: BLE001
+        logger.warning("vectores: uso de IA no registrado", exc_info=True)
 
 
 def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
@@ -211,11 +239,15 @@ def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
         if clasificacion in CLASIFICACIONES and por_encima(clasificacion, tope_ia_externa(db, org)):
             return None, None   # D6: no sale a un proveedor externo
     tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
+    import time
+    inicio = time.monotonic()
     try:
-        vectores = _llamar_endpoint(proveedor, modelo, textos)
-    except Exception:  # noqa: BLE001  se cae al local
+        vectores, tokens = _llamar_endpoint(proveedor, modelo, textos)
+    except Exception as exc:  # noqa: BLE001  se cae al local
         logger.warning("vectores: el proveedor %s no dio vectores; se usa el local", tipo, exc_info=True)
+        _registrar_uso(db, org, proveedor, modelo, 0, int((time.monotonic() - inicio) * 1000), str(exc)[:500])
         return None, None
+    _registrar_uso(db, org, proveedor, modelo, tokens, int((time.monotonic() - inicio) * 1000), None)
     if len(vectores) != len(textos):
         return None, None
     return vectores, f"ia:{tipo}:{modelo}"[:200]

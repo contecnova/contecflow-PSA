@@ -37,6 +37,10 @@ COPIA=".env.bak.$(date +%Y%m%d%H%M%S)"
 cp .env "$COPIA"
 chmod 600 "$COPIA"
 
+# PENDIENTE 21 (06-12-2026): ANTES de cambiar SECRET_KEY, el llavero de la cadena de auditoria guarda la clave que
+# se derivaba de ella (si aun no existe). Asi lo ya firmado sigue verificando aunque luego se vacie SECRET_KEY_PREVIOUS.
+"$PY_BIN" scripts/llavero_de_auditoria.py asegurar
+
 PREVIAS="$VIEJA${ANTERIORES:+,$ANTERIORES}"
 NUEVA="$NUEVA" PREVIAS="$PREVIAS" "$PY_BIN" - <<'PY'
 import os

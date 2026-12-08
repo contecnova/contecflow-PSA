@@ -101,5 +101,10 @@
     "check:i18n:variables": "node scripts/check_i18n_variables.mjs",
     "check:i18n:traducido": "node scripts/check_i18n_traducido.mjs",
     "i18n:missing": "node scripts/i18n_missing.mjs"
+  },
+  "overrides": {
+    "type-coverage-core": {
+      "minimatch": "^11.0.10"
+    }
   }
 }

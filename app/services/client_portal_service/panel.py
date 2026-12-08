@@ -231,6 +231,9 @@ def get_client_dashboard(project_id: Optional[str], current_client, db: Session)
     )
     ticket_counts = _dashboard_ticket_counts(ticket_query)
     sla = _dashboard_sla_stats(project, current_client, ticket_query, db)
+    # PENDIENTE 17 (06-12-2026): las horas presupuestadas y consumidas son del presupuesto: solo con `can_view_budget`
+    # (como las facturas y el bloque de presupuesto de abajo).
+    ve_presupuesto = bool(getattr(current_client, "can_view_budget", False))
 
     return {
         "project": {
@@ -241,11 +244,11 @@ def get_client_dashboard(project_id: Optional[str], current_client, db: Session)
             "progress_pct": _dashboard_progress_pct(project),
         },
         "kpis": {
-            "budget_hours": project.budget_hours,
-            "hours_consumed": round(total_hours, 1),
-            "budget_pct": budget_pct,
-            "budget_total": project.budget_hours,
-            "budget_spent": round(total_hours, 1),
+            "budget_hours": project.budget_hours if ve_presupuesto else None,
+            "hours_consumed": round(total_hours, 1) if ve_presupuesto else None,
+            "budget_pct": budget_pct if ve_presupuesto else None,
+            "budget_total": project.budget_hours if ve_presupuesto else None,
+            "budget_spent": round(total_hours, 1) if ve_presupuesto else None,
             "milestones_total": len(milestones),
             "milestones_done": milestones_done,
             "deliverables_accepted": del_uat["del_accepted"],
@@ -342,15 +345,15 @@ def _portal_stats_client_count(project_id: str, db: Session) -> int:
 
 
 def _portal_stats_survey_aggregates(surveys) -> dict:
-    if not surveys:
-        return {"survey_count": 0, "avg_nps": None, "avg_satisfaction": None}
-    n = max(len(surveys), 1)
+    # PENDIENTE 17 (06-12-2026): la media es de las encuestas CON puntuación (antes se dividía entre todas, y un 0
+    # válido del NPS no contaba en la suma).
+    def _media(valores):
+        valores = [v for v in valores if v is not None]
+        return round(sum(valores) / len(valores), 1) if valores else None
     return {
-        "survey_count": len(surveys),
-        "avg_nps": round(sum(s.nps_score for s in surveys if s.nps_score) / n, 1),
-        "avg_satisfaction": round(
-            sum(s.overall_satisfaction for s in surveys if s.overall_satisfaction) / n, 1
-        ),
+        "survey_count": len(surveys or []),
+        "avg_nps": _media(s.nps_score for s in surveys or []),
+        "avg_satisfaction": _media(s.overall_satisfaction for s in surveys or []),
     }
 
 

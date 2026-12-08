@@ -53,8 +53,6 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "services/imputation_service/alta.py": _CERROJO,
     "services/imputation_service/cronometro.py": _CERROJO,
     "services/key_management.py": _CERROJO + " (llavero JWT global)",
-    "services/scheduled_reports_compat.py": "resumen tolerante a desfases de esquema; añade `WHERE organization_id = :org` "
-                                            "salvo en contexto libre (estado del ORM)",
     "services/service_desk/status_compat.py": "reparación de estados antiguos; con `org_id` acota `AND organization_id = :org` "
                                               "(sin llamadas en producción)",
     # Motor analítico en construcción por otro encargo (29-11-2026). Diseñado con
@@ -136,6 +134,7 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "services/baja_de_empresa_service.py": (3, _RGPD),
     "services/bpmn_process_service.py": (1, _RECORRE),
     "services/certificaciones/catalogo.py": (1, _RECORRE),
+    "services/bi_datos_personales.py": (2, _RGPD + " (bloques `bi.*` de las empresas de la persona; PENDIENTE 25)"),
     "services/certificaciones/rgpd.py": (1, _RGPD),
     "services/client_portal_service/autenticacion.py": (1, _ENTRADA + " (login del portal)"),
     "services/client_portal_service/usuarios.py": (2, "historial del usuario del portal por su id, ya validado en la empresa"),
@@ -165,6 +164,7 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
                                             "empresa con `_consulta_de_la_empresa`)"),
     "services/organizations_service.py": (1, "cuotas de la empresa (`organization_id` explícito)"),
     "services/payments_service.py": (1, _ENTRADA + " (webhook de Stripe: empresa de la factura)"),
+    "services/demanda/documentos.py": (1, _RGPD + " (nombre de quien subió, en las empresas de la persona; PENDIENTE 27)"),
     "services/pir/rgpd.py": (3, _RGPD),
     "services/puesta_en_marcha.py": (1, _PLATAFORMA),
     "services/reuniones/webhooks.py": (1, _ENTRADA),

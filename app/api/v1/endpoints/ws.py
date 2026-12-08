@@ -770,7 +770,7 @@ async def _broadcast_doc_local(doc_id: str, message: dict, exclude: WebSocket = 
 
 
 async def _bucle_de_documento(
-    websocket: WebSocket, doc_id: str, user_id: str
+    websocket: WebSocket, doc_id: str, user_id: str, puede_editar: bool = False
 ) -> None:
     """Recibe mensajes de un editor y los reparte al resto de la sala.
 
@@ -803,8 +803,9 @@ async def _bucle_de_documento(
 
                 if msg_type == "ping":
                     await websocket.send_text(json.dumps({"type": "pong"}))
-                elif msg_type in ("update", "awareness"):
-                    # Broadcast to all other editors of this document
+                elif msg_type == "awareness" or (msg_type == "update" and puede_editar):
+                    # 04-12-2026 (PENDIENTE 2): quien solo puede leer recibe los cambios y comparte su cursor,
+                    # pero sus update se descartan (antes se reenviaban a todos: editaba sin permiso).
                     out = {"type": msg_type, "data": msg.get("data"), "from": user_id}
                     await _broadcast_doc(doc_id, out, exclude=websocket)
             except Exception:
@@ -871,6 +872,13 @@ async def ws_doc_collab(
                 await websocket.close(code=4003, reason=texto("ws.sin_permiso_documento"))
                 return
 
+            try:
+                from app.models.documents import DocumentAccessLevel
+                check_document_access(doc, user, required_level=DocumentAccessLevel.editor)
+                puede_editar = True
+            except Exception:
+                puede_editar = False   # solo lectura: ve los cambios, no los manda
+
             await websocket.accept()
 
             async with _doc_rooms_lock:
@@ -891,7 +899,7 @@ async def ws_doc_collab(
             # 29-11-2026 (multitenant §6.3): revalidar la pertenencia cada 30 s.
             from app.services.conexiones_vivas import correr_vigilado, usuario_sigue_dentro
             org_del_canal = getattr(user, "organization_id", None)
-            await correr_vigilado(websocket, _bucle_de_documento(websocket, doc_id, user_id),
+            await correr_vigilado(websocket, _bucle_de_documento(websocket, doc_id, user_id, puede_editar),
                                   lambda: run_db(usuario_sigue_dentro, user_id, org_del_canal))
         finally:
             async with _doc_rooms_lock:

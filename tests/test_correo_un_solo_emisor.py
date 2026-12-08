@@ -154,9 +154,9 @@ def test_correo_del_service_desk_usa_la_config_de_la_organizacion(smtp, monkeypa
 
 
 def test_informe_bi_un_mensaje_por_destinatario(smtp, monkeypatch):
-    from app.services import bi_report_delivery_service as bi
+    from app.services import envios_programados as envios
     monkeypatch.setattr(ns.settings, "SMTP_HOST", "smtp.env")
-    assert bi._send_email(["a@x.com", "b@x.com"], "s", "<p>x</p>", b"data", "r.xlsx") is True
+    envios.por_correo(["a@x.com", "b@x.com"], "s", "<p>x</p>", ("r.xlsx", b"data", "application/octet-stream"))
     enviados = [m for c in smtp.instancias for m, _ in c.enviados]
     assert [m["To"] for m in enviados] == ["a@x.com", "b@x.com"]
     assert all(len(m.get_all("To")) == 1 for m in enviados)

@@ -72,7 +72,7 @@ const textos: TextosCatalogo = {
   },
   contract_management: {
     name: 'Contract Management',
-    description: 'Contract with a customer and a project (fixed price, T&M, retainer or hours bundle): draft, signature and activation, work orders and consumption, expiry or cancellation, and logical removal.',
+    description: 'Contract with a customer and a project (fixed price, T&M, retainer or hours bundle): draft, signature and activation, work orders and consumption, expiry or cancellation, and logical removal. Consumption is the live time entries of the project within the contract period; each day counts for a single contract (the most recent one in force) and draft or removed contracts consume nothing.',
     owner: 'Legal / PM',
     steps: ['Create as draft (type and amounts)', 'Link project and customer', 'Signature and activation', 'Work orders and hours consumed', 'Bundle or retainer tracking', 'Expiry or cancellation', 'Removal (no active orders or links)'],
     nodes: { st: 'Draft contract (type and amounts)', t1: 'Link project and customer', t2: 'Signature and activation', t3: 'Work orders and hours consumed', t4: 'Bundle or retainer tracking', gw1: 'In force?', t5: 'Removal (no active orders or links)', en1: 'Contract removed' },
@@ -351,8 +351,8 @@ const textos: TextosCatalogo = {
     owner: 'Compliance Officer / Auditor',
     sla: 'Annual / Per regulation',
     diagrama: 'GRC Audit',
-    steps: ['Permission matrix by role (audited changes)', 'SoD rules (risk and mitigating workflow)', 'Check violations by role', 'Resolve the violation with a note (only once)', 'Evidence report and GRC audit history'],
-    nodes: { st: 'Permission matrix by role', t1: 'SoD rules (risk and mitigating workflow)', t2: 'Check violations by role', gw1: 'Any violations?', t3: 'Resolve with a note (only once)', t4: 'Evidence report and history', en: 'Evidence ready' },
+    steps: ['Permission matrix by role (audited changes)', 'SoD rules (risk and mitigating workflow; retired, not deleted)', 'Check violations by role (matrix and declared roles)', 'Resolve the violation with a note and who (only once)', 'Evidence report and GRC audit history'],
+    nodes: { st: 'Permission matrix by role', t1: 'SoD rules (risk and mitigating workflow; retired, not deleted)', t2: 'Check violations by role (matrix and declared roles)', gw1: 'Any violations?', t3: 'Resolve with a note (only once)', t4: 'Evidence report and history', en: 'Evidence ready' },
     flows: ['Yes', 'No'],
   },
   access_request: {
@@ -525,11 +525,11 @@ const textos: TextosCatalogo = {
   },
   gdpr_request: {
     name: 'GDPR Rights Request',
-    description: 'GDPR request (access, portability, erasure or rectification) registered by the administration with its legal deadline: the person and the absence of legal holds are checked, it is processed in a single transaction and the copy is stored encrypted and expires; a rejection carries a reason.',
+    description: 'GDPR request (access, portability, erasure, rectification or restriction) in a single register, BI ones included, registered by the administration or by the person themselves (administrators are notified) with its legal deadline: the person and the absence of legal holds are checked, it is processed in a single transaction and the copy is stored encrypted and expires; a restriction stays active until lifted with a reason; a rejection carries a reason.',
     owner: 'DPO',
     sla: '30 days by default (GDPR; configurable)',
-    steps: ['Register the request and set the deadline (configurable maximum)', 'Check the person in the company and the legal holds', 'Process: copy, erasure or rectification by type', 'Complete, or reject with a reason (art. 12.4)', 'Encrypted copy with expiry (access and portability)', 'Audited download and purge of the expired copy'],
-    nodes: { st: 'Register the request and set the deadline', t1: 'Check the person in the company and the legal holds', gw1: 'Admissible?', en2: 'Rejected with reason (art. 12.4)', t2: 'Process by type', gw2: 'Type?', t3: 'Encrypted copy with expiry', t5: 'Audited download', t6: 'Purge of the expired copy', t4: 'Erasure or rectification', en1: 'Completed' },
+    steps: ['Register the request (administration or the person) and set the deadline (configurable maximum)', 'Check the person in the company and the legal holds', 'Process: copy, erasure, rectification or restriction by type', 'Complete, or reject with a reason (art. 12.4)', 'Encrypted copy with expiry (access and portability)', 'Audited download, purge of the expired copy and reasoned lifting of the restriction'],
+    nodes: { st: 'Register the request and set the deadline', t1: 'Check the person in the company and the legal holds', gw1: 'Admissible?', en2: 'Rejected with reason (art. 12.4)', t2: 'Process by type', gw2: 'Type?', t3: 'Encrypted copy with expiry', t5: 'Audited download', t6: 'Purge of the expired copy', t4: 'Erasure, rectification or restriction', en1: 'Completed' },
     flows: ['Yes', 'No', 'Access or portability', 'Erasure or rectification'],
   },
   asset_lifecycle: {

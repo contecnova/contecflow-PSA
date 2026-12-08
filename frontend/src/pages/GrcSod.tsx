@@ -194,6 +194,7 @@ export function SodTab({ roles }: { roles: Role[] }) {
               <div key={i} className="grc-row-7">
                 <span className="grc-label-5 grc-page-e6" style={{ '--grc-page-background': alpha(RISK_COLOR[v.risk || ''], '20'), '--grc-page-color': RISK_COLOR[v.risk || ''] } as CSSProperties}>{t(`grc.riesgo_${v.risk}`)}</span>
                 <span className="u-text1"><strong>{roles.find(r => r.id === v.conflicting_role)?.label || v.conflicting_role}</strong> {t('grc.can')} {accionDe(t)(v.action_a)} <em>{moduleInfo(t)(v.module_a).label}</em> {t('grc.and')} {accionDe(t)(v.action_b)} <em>{moduleInfo(t)(v.module_b).label}</em></span>
+                {v.source === 'declared' && <StatusBadge kind="neutral" caps={false}>{t('grc.conflicto_declarado')}</StatusBadge>}
                 {v.mitigated && <StatusBadge kind="success" caps={false}>{t('grc.mitigated')}</StatusBadge>}
               </div>
             ))}
@@ -317,9 +318,10 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
                     {v.role && <span className="grc-card-8">{roles.find(r => r.id === v.role)?.label || v.role}</span>}
                   </div>
                   <div className="grc-box-6">
-                    {t('pagina_grc.usuario')}{' '}<strong>{v.user_name || v.user_id || '—'}</strong>{' '}{t('pagina_grc.contexto')}{' '}{v.context_type === 'approval_request' ? t('pagina_grc.aprobaciones') : moduleInfo(traducir)(v.context_type || '').label} ({v.context_id})
+                    {t('pagina_grc.usuario')}{' '}<strong>{v.user_name || '—'}</strong>{' '}{t('pagina_grc.contexto')}{' '}{v.context_type === 'approval_request' ? t('pagina_grc.aprobaciones') : moduleInfo(traducir)(v.context_type || '').label}
                   </div>
                   <div className="u-text3-xs-mt2">{t('pagina_grc.detectada')}{' '}{fmtDateTime(v.detected_at)}</div>
+                  {v.resolved_by_name && <div className="u-text3-xs-mt2">{t('pagina_grc.resuelta_por', { nombre: v.resolved_by_name })}</div>}
                   {v.resolution_note && <div className="grc-box-7">{traducir('grc.resolucion')} {v.resolution_note}</div>}
                 </div>
                 {!v.resolved && (

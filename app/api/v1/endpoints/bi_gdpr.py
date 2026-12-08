@@ -122,25 +122,6 @@ def get_consent_history(
     return APIResponse.ok(data={"user_id": user_id, "history": history, "count": len(history)})
 
 
-@router.get("/bi/gdpr/consent", summary="Obtener consentimiento por query param (compat)",
-            deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
-@limiter.limit("60/minute")
-def get_consent_compat(
-    request: Request,
-    user_id: Optional[str] = Query(None),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("bi.administrar")),
-):
-    org_id = getattr(current_user, "organization_id", None)
-    if user_id:
-        result = svc.get_consent(db, user_id=user_id, org_id=org_id)
-        if result is None:
-            return APIResponse.ok(data={"user_id": user_id, "consented": None, "updated_at": None})
-        return APIResponse.ok(data=result)
-    items = svc.list_consents(db, org_id=org_id)
-    return APIListResponse.ok(items=items)
-
-
 @router.get("/bi/gdpr/consents", summary="Listar todos los consentimientos (admin)")
 @limiter.limit("30/minute")
 def list_consents(
@@ -223,36 +204,6 @@ def resolve_dsr(
         raise desde_valor(404, exc)
 
 
-@router.patch("/bi/gdpr/dsr/{dsr_id}", summary="Resolver una DSR (compat)",
-              deprecated=True, include_in_schema=False)  # D-08: alias obsoleto
-@limiter.limit("20/minute")
-def resolve_dsr_compat(
-    request: Request,
-    dsr_id: str,
-    body: DSRResolveIn,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    _rol: User = Depends(requiere_capacidad("bi.administrar")),  # auditoria 2026-09: sensible: solicitudes RGPD: datos personales
-):
-    # Completing a DSR here triggers the same irreversible erasure pipeline as
-    # the dedicated /erasure-execute endpoint, so it must carry the same admin
-    # gate — otherwise any authenticated user could force a physical anonymise.
-    if body.status == "completed" and not _es_admin(current_user):
-        raise error_http(403, "solo_admin", detail="Admin role required to execute GDPR erasure")
-    org_id = getattr(current_user, "organization_id", None)
-    try:
-        return APIResponse.ok(data=svc.resolve_dsr(
-            db,
-            dsr_id=dsr_id,
-            org_id=org_id,
-            resolution_notes=body.resolution_notes,
-            execute_erasure_pipeline=(body.status == "completed"),
-            actor=current_user,
-        ))
-    except ValueError as exc:
-        raise desde_valor(404, exc)
-
-
 @router.post("/bi/gdpr/dsr/{dsr_id}/erasure-execute", summary="Ejecutar pipeline de borrado/anonimización GDPR real")
 @limiter.limit("5/minute")
 def execute_erasure(
@@ -321,17 +272,9 @@ def portability_export(
     if not is_admin and not is_subject:
         raise error_http(403, "sin_permiso", detail="Access denied")
     export = svc.execute_portability(db, subject_id=dsr["subject_id"], org_id=org_id)
-    if dsr.get("registro") == "gdpr_requests":
-        # Auditoría 22-11-2026 (05·H5): registro único; la copia queda en la
-        # solicitud, cifrada y con caducidad, y la solicitud se completa.
-        svc.completar_con_copia(db, dsr_id=dsr_id, org_id=org_id, actor=current_user, copia=export)
-        return APIResponse.ok(data={"ok": True, "dsr_id": dsr_id, "export": export})
-    # Store export reference in DSR and auto-resolve
-    svc.resolve_dsr(
-        db, dsr_id=dsr_id, org_id=org_id,
-        resolution_notes="Portability export generated automatically",
-        execute_erasure_pipeline=False, actor=current_user,
-    )
+    # Auditoría 22-11-2026 (05·H5) y migración 263: registro único; la copia queda en la
+    # solicitud, cifrada y con caducidad, y la solicitud se completa.
+    svc.completar_con_copia(db, dsr_id=dsr_id, org_id=org_id, actor=current_user, copia=export)
     return APIResponse.ok(data={"ok": True, "dsr_id": dsr_id, "export": export})
 
 

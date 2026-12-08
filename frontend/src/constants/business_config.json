@@ -7,15 +7,5 @@
     { "type": "google_calendar", "label": "Google Calendar", "icon": "📅", "desc": "Sincronizar sprints y milestones", "fields": [ { "key": "access_token", "label": "OAuth Access Token", "type": "password" }, { "key": "calendar_id", "label": "Calendar ID", "placeholder": "primary" } ] },
     { "type": "xero", "label": "Xero", "icon": "🟦", "desc": "Sincronizar facturas y contactos con Xero", "fields": [ { "key": "access_token", "label": "OAuth Access Token", "type": "password", "placeholder": "Bearer token de Xero" }, { "key": "tenant_id", "label": "Tenant ID", "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" } ] },
     { "type": "quickbooks", "label": "QuickBooks Online", "icon": "🟩", "desc": "Sincronizar facturas con QuickBooks Online", "fields": [ { "key": "access_token", "label": "OAuth Access Token", "type": "password" }, { "key": "realm_id", "label": "Company ID (Realm ID)", "placeholder": "123456789" }, { "key": "default_customer_id", "label": "Customer ID por defecto", "placeholder": "1" }, { "key": "default_item_id", "label": "Item ID por defecto", "placeholder": "1" } ] }
-  ],
-  "PROVIDER_META": {
-    "anthropic": { "icon": "🟠", "color": "#fb923c", "name": "Anthropic" },
-    "openai": { "icon": "🟢", "color": "#34d399", "name": "OpenAI" },
-    "gemini": { "icon": "🔵", "color": "#4f8ef7", "name": "Google" },
-    "deepseek": { "icon": "🐋", "color": "#2d5fd4", "name": "DeepSeek" },
-    "groq": { "icon": "⚡", "color": "#f87171", "name": "Groq" },
-    "mistral": { "icon": "🌪", "color": "#fb923c", "name": "Mistral" },
-    "ollama": { "icon": "🦙", "color": "#34d399", "name": "Ollama (local)" },
-    "azure": { "icon": "☁️", "color": "#4f8ef7", "name": "Azure OpenAI" }
-  }
+  ]
 }

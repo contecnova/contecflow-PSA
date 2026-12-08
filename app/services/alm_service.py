@@ -115,7 +115,9 @@ def _clientes_vinculados(db: Session, enlace, columna: str, ids: list) -> dict:
     filas = (
         db.query(clave, Client.id, Client.name)
         .join(Client, Client.id == enlace.client_id)
-        .filter(clave.in_(ids))
+        # PENDIENTE 26: un enlace desvinculado (`is_active = false`) ya no cuenta.
+        .filter(clave.in_(ids), enlace.is_active.isnot(False))
+        .order_by(Client.name)
         .all()
     )
     for propietario, cid, nombre in filas:
@@ -129,8 +131,39 @@ def clientes_de_licencias(ids: list, db: Session) -> dict:
 
 
 def clientes_de_contratos(ids: list, db: Session) -> dict:
-    from app.models.clients import ClientContractLink
-    return _clientes_vinculados(db, ClientContractLink, "contract_id", ids)
+    """``{id de contrato de ALM: [{"id", "name"}]}``: los clientes de sus licencias y el de su proyecto.
+
+    PENDIENTE 26 (06-12-2026): antes se buscaban en `client_contract_links`, que enlaza clientes con contratos del
+    PIPELINE (`contracts.id`), nunca con `alm_contracts`: la columna «Clientes» de los contratos de ALM salía
+    siempre vacía. Un contrato de ALM no tiene enlace propio con clientes; los suyos son los enlazados a las
+    licencias del contrato (`client_license_links`, desde la ficha del cliente) y el cliente de su proyecto.
+    Dos consultas para toda la página, sin repetidos.
+    """
+    from app.models.clients import Client, ClientLicenseLink
+    from app.models.project import Project
+    resultado: dict = {i: [] for i in ids}
+    if not ids:
+        return resultado
+    por_licencias = (
+        db.query(ALMLicense.contract_id, Client.id, Client.name)
+        .join(ClientLicenseLink, ClientLicenseLink.license_id == ALMLicense.id)
+        .join(Client, Client.id == ClientLicenseLink.client_id)
+        .filter(ALMLicense.contract_id.in_(ids), ClientLicenseLink.is_active.isnot(False))
+        .all()
+    )
+    por_proyecto = (
+        db.query(ALMContract.id, Client.id, Client.name)
+        .join(Project, Project.id == ALMContract.project_id)
+        .join(Client, Client.id == Project.client_id)
+        .filter(ALMContract.id.in_(ids))
+        .all()
+    )
+    vistos: set = set()
+    for contrato, cid, nombre in sorted(por_licencias + por_proyecto, key=lambda f: (f[2] or "").lower()):
+        if (contrato, cid) not in vistos:
+            vistos.add((contrato, cid))
+            resultado[contrato].append({"id": cid, "name": nombre})
+    return resultado
 
 
 def get_linked_clients_for_license(license_id, db: Session) -> list:
@@ -139,7 +172,7 @@ def get_linked_clients_for_license(license_id, db: Session) -> list:
 
 
 def get_linked_clients_for_contract(contract_id, db: Session) -> list:
-    """Devuelve los clientes vinculados a un contrato pipeline via client_contract_links."""
+    """Los clientes de un contrato de ALM (los de sus licencias y el de su proyecto; `clientes_de_contratos`)."""
     return clientes_de_contratos([contract_id], db)[contract_id]
 
 

@@ -19,7 +19,6 @@ from app.models.user import User
 from app.schemas.bookings import (
     BookingCreate,
     BookingUpdate,
-    SLAScheduleCreate,
     ApiKeyCreate,
     RecurringCreate,
 )
@@ -118,44 +117,6 @@ def delete_booking(booking_id: str, db: Session = Depends(get_db),
 # existe. Estas 5 rutas se quedan como ALIAS documentados (deprecated) sobre los calendarios
 # del motor SLA (`/cmdb/sla-calendars`, tabla `sla_calendars`), con la misma forma de
 # respuesta. La interfaz no las usa; lo nuevo, en `/cmdb/sla-calendars`.
-
-@router.get("/sla-schedules", response_model=APIListResponse[dict], deprecated=True)
-def list_sla_schedules(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    items = svc.list_sla_schedules_records(db)
-    return APIListResponse.ok(items=items, page=page, page_size=page_size)
-
-
-@router.post("/sla-schedules", deprecated=True)
-def create_sla_schedule(payload: SLAScheduleCreate, db: Session = Depends(get_db),
-                        current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
-    return APIResponse.ok(data=svc.create_sla_schedule_record(payload, db))
-
-
-@router.post("/sla-schedules/calculate-deadline", deprecated=True)
-def calculate_sla_deadline(payload: dict = Body(...), db: Session = Depends(get_db),
-    _rol: User = Depends(requiere_capacidad("reservas.usar")),  # auditoria 2026-09: excepcion revisada: calcula una fecha
-                           current_user: User = Depends(get_current_user)):
-    return APIResponse.ok(data=svc.calculate_sla_deadline_record(payload, db))
-
-
-@router.post("/sla-schedules/{schedule_id}/holidays", deprecated=True)
-def add_holidays(schedule_id: str, payload: dict = Body(...),
-                 db: Session = Depends(get_db),
-                 current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
-    return APIResponse.ok(data=svc.add_holidays_record(schedule_id, payload, db))
-
-
-@router.delete("/sla-schedules/{schedule_id}/holidays/{holiday_id}", deprecated=True)
-def delete_holiday(schedule_id: str, holiday_id: str,
-                   db: Session = Depends(get_db),
-                   current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
-    enforce_abac(db, current_user, "booking_sla_holiday", holiday_id, action="delete")
-    return APIResponse.ok(data=svc.delete_holiday_record(schedule_id, holiday_id, db))
 
 
 # ── API Keys ──────────────────────────────────────────────────────────────────

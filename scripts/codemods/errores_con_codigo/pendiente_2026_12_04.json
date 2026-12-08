@@ -1,0 +1,18 @@
+{
+ "codigos": {
+  "limitacion_ya_levantada": {
+   "es": "La limitación del tratamiento ya está levantada",
+   "en": "The processing restriction has already been lifted",
+   "zh": "该处理限制已解除"
+  }
+ },
+ "que": {
+  "limitacion_rgpd": {
+   "es": "Limitación del tratamiento",
+   "en": "Processing restriction",
+   "zh": "处理限制"
+  }
+ },
+ "textos": {},
+ "entidades": {}
+}

@@ -571,6 +571,9 @@ def _estado_de_modulo_limpio():
     mcp = sys.modules.get("app.services.mcp_service")
     if mcp is not None:
         mcp.reiniciar_limites()
+    # PENDIENTE 14 (06-12-2026): la caché corta de rol/GRC/ABAC no pasa de un test a otro (la base se vacía sin ORM).
+    from app.core import cache_de_politicas
+    cache_de_politicas.invalidar_local()
     yield
 
 

@@ -14,6 +14,7 @@ import { proveedoresApi } from '../../services/api/proveedores'
 import type {
   CategoriaDeFabricante, ClasificacionIn, ModoDeRelacion, RolDeTercero, TipoDeProveedor,
 } from '../../services/api/tipos-proveedores'
+import { ROLES_DE_TERCERO } from '../../services/api/tipos-proveedores'
 import type { Subcontratista } from '../../services/api/tipos-alm'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -24,7 +25,6 @@ import { etiquetaDe, useT } from './comunes'
 import { ModosDeRelacion } from './AltaDeProveedor'
 
 /** Mismos valores que `proveedores.tipos.ROLES` y `CATEGORIAS_DE_FABRICANTE` (servidor). */
-const ROLES: RolDeTercero[] = ['subcontrata', 'fabricante', 'certificacion', 'proveedor']
 const CATEGORIAS: CategoriaDeFabricante[] = ['software', 'hardware', 'saas', 'cloud', 'telecom', 'consulting', 'other']
 
 export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratista; onClose: () => void }) {
@@ -102,7 +102,7 @@ export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratis
         </div>
         <GrupoDeOpciones tipo="checkbox" forma="lista" leyenda={t('proveedores.roles')} valor={f.roles}
           onChange={v => setF(x => ({ ...x, roles: v as RolDeTercero[] }))}
-          opciones={ROLES.map(rol => ({ valor: rol, titulo: etiquetaDe(t, 'rol_', rol), ayuda: t(`proveedores.rol_${rol}_d`) }))} />
+          opciones={ROLES_DE_TERCERO.map(rol => ({ valor: rol, titulo: etiquetaDe(t, 'rol_', rol), ayuda: t(`proveedores.rol_${rol}_d`) }))} />
         {campos.de('roles') && <div className="u-field-error">{campos.de('roles')}</div>}
         {esFabricante && (
           <div className="prv-rejilla">

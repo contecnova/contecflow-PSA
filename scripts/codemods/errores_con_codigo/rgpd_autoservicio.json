@@ -1,0 +1,14 @@
+{
+  "codigos": {
+    "rgpd_rectificacion_sin_texto": {
+      "es": "Para pedir una rectificación indica qué dato hay que corregir",
+      "en": "To request a rectification, say which data must be corrected",
+      "zh": "申请更正时，请说明需要更正哪项数据"
+    },
+    "rgpd_solicitud_abierta": {
+      "es": "Ya tienes una solicitud de este tipo en curso",
+      "en": "You already have a request of this type in progress",
+      "zh": "您已有一项此类请求正在处理中"
+    }
+  }
+}

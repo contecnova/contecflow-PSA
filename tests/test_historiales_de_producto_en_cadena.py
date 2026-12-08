@@ -13,7 +13,8 @@ REPO = Path(__file__).resolve().parents[1]
 MIG = REPO / "alembic" / "versions" / "256_historiales_de_producto_en_cadena.py"
 RETIRADAS = ("sd_ticket_history", "sd_sla_events", "cmdb_changelog", "alm_asset_history", "alm_eventos",
              "task_movement_logs", "skill_history")
-SE_QUEDAN = ("sd_dynamic_form_rule_history", "sd_escalation_logs", "activity_events", "project_changelog_entries",
+# PENDIENTE 30 (07-12-2026, migración 270): `sd_escalation_logs` y `activity_events` también se retiraron.
+SE_QUEDAN = ("sd_dynamic_form_rule_history", "project_changelog_entries",
              "sd_ticket_events")
 ORG = "1"
 ADMIN = "admin-test-id"

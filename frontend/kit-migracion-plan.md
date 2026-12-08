@@ -11,7 +11,7 @@ Objetivo: dejar cada fichero a 0 y que salga de la lista. Piezas y cuándo usarl
 
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
-| `contec/boton-de-fila-en-sm` | 1 | 1 |
+| `contec/boton-de-fila-en-sm` | 0 | 0 |
 | `contec/sin-boton-nativo` | 0 | 0 |
 | `contec/sin-boton-de-icono-propio` | 0 | 0 |
 | `contec/sin-tabla-propia` | 0 | 0 |
@@ -26,7 +26,7 @@ Objetivo: dejar cada fichero a 0 y que salga de la lista. Piezas y cuándo usarl
 | CSS `minAltoCampo` | 3 | 2 |
 | CSS `selectorDsInput` | 8 | 3 |
 | CSS `botonDeIcono` | 0 | 0 |
-| **Total** | **12** | **6** |
+| **Total** | **11** | **5** |
 
 ## Campos con etiqueta del kit (vigilante `campos`)
 
@@ -104,7 +104,7 @@ Cupo que solo puede bajar:
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
 | `radioLiteral` | 0 | 0 |
-| `espacioLiteral` | 7 | 5 |
+| `espacioLiteral` | 1 | 1 |
 | `colorSinToken` | 2 | 1 |
 | `altoDeControlAMano` | 8 | 6 |
 | `estiloEnLineaNoVariable` | 0 | 0 |
@@ -136,7 +136,7 @@ ninguna clase de pantalla vuelve a ponerlos con `!important` o más especificida
 |---|---:|---:|
 | A. Operador A–L | 2 | 4 |
 | B. Operador M–Z (incluido service desk) | 2 | 2 |
-| C. Portal de clientes, componentes compartidos y Ajustes | 2 | 6 |
+| C. Portal de clientes, componentes compartidos y Ajustes | 1 | 5 |
 
 Columnas: botón = `<button>`, tabla = `<table>`, select = `<select>`, casilla = checkbox/radio suelto,
 fieldset = `<fieldset>` propio, MAYÚS = text-transform, mono = letra monoespaciada, color = hex/rgb literal,
@@ -156,9 +156,8 @@ alto px = `height` fijo en un control.
 | pages/Profitability | `pages/ProfitabilityPage.css` |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
 | pages/Timesheets | `pages/TimesheetsPage.css` |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  | 1 |
 
-## Bloque C. Portal de clientes, componentes compartidos y Ajustes — 2 ficheros, 6 incumplimientos
+## Bloque C. Portal de clientes, componentes compartidos y Ajustes — 1 ficheros, 5 incumplimientos
 
 | Área | Fichero |  | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| components/auditorias | `components/auditorias/SinConexion.tsx` | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |
 | components/planificador | `components/planificador/planificador.css` |  |  |  |  |  |  |  |  |  |  |  |  |  | 5 |  | 5 |

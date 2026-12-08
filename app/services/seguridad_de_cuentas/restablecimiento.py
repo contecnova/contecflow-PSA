@@ -148,14 +148,18 @@ def _clave_del_portal(client_id: str) -> str:
     return f"{_PREFIJO_PORTAL}{client_id}"
 
 
-def emitir_token_del_portal(cliente) -> str:
-    """Token firmado de un solo uso (el `jti` vigente se guarda: uno nuevo invalida el anterior)."""
+def emitir_token_del_portal(cliente, ttl_s: Optional[int] = None) -> str:
+    """Token firmado de un solo uso (el `jti` vigente se guarda: uno nuevo invalida el anterior).
+
+    `ttl_s`: validez en segundos; sin él, la del restablecimiento (`PASSWORD_RESET_TTL_SECONDS`). La invitación
+    de alta usa `PORTAL_INVITE_TTL_HOURS` (`horas_de_invitacion`)."""
     from app.services.auth_service.estado_efimero import PASSWORD_RESET_TTL_SECONDS, store_password_reset_jti
     from app.services.auth_service.tokens_y_cookies import create_ephemeral_token
+    ttl = int(ttl_s or PASSWORD_RESET_TTL_SECONDS)
     jti = uuid.uuid4().hex
-    store_password_reset_jti(_clave_del_portal(cliente.id), jti, PASSWORD_RESET_TTL_SECONDS)
+    store_password_reset_jti(_clave_del_portal(cliente.id), jti, ttl)
     return create_ephemeral_token(TIPO_TOKEN_DEL_PORTAL, cliente.id, uuid.uuid4().hex,
-                                  ttl_seconds=PASSWORD_RESET_TTL_SECONDS, token_jti=jti)
+                                  ttl_seconds=ttl, token_jti=jti)
 
 
 def leer_token_del_portal(token: str) -> dict:
@@ -213,6 +217,43 @@ def enviar_enlace_al_cliente(db, cliente, *, forzado: bool = False) -> bool:
     encolar(enviar_correo_de_restablecimiento, cliente.email, enlace_del_portal(db, cliente, token),
             (getattr(cliente, "language", None) or None), forzado, org_id=org, _organizacion=org, _sesion=db)
     return True
+
+
+def horas_de_invitacion() -> int:
+    """Validez del enlace de invitación del portal (`PORTAL_INVITE_TTL_HOURS`, mínimo 1 h)."""
+    return max(1, int(getattr(settings, "PORTAL_INVITE_TTL_HOURS", 72) or 72))
+
+
+def enviar_invitacion_al_cliente(db, cliente) -> bool:
+    """Invitación de alta o de «Reenviar acceso» (PENDIENTE 22, 06-12-2026).
+
+    El correo NO lleva contraseña: lleva un enlace de un solo uso (el mismo mecanismo que el restablecimiento:
+    `jti` vigente en Redis, uno nuevo invalida el anterior) para que el titular elija la suya en
+    `/portal/reset-password`, con la política de la empresa. Vale `PORTAL_INVITE_TTL_HOURS`. Síncrono: devuelve
+    si el correo salió (la pantalla del equipo lo dice); no lanza. Sin SMTP o sin correo, False.
+    """
+    from html import escape
+    from app.services.notification_service import ServidorSmtp, enviar_correo
+    from app.services.textos_de_salida import nombre_de_marca, texto
+    if not getattr(cliente, "email", None):
+        return False
+    org = getattr(cliente, "organization_id", None)
+    try:
+        from app.services.formato_regional import idioma as idioma_por_defecto
+        idioma = (getattr(cliente, "language", None) or idioma_por_defecto(org_id=org) or "")[:2] or None
+        horas = horas_de_invitacion()
+        enlace = enlace_del_portal(db, cliente, emitir_token_del_portal(cliente, horas * 3600))
+        marca = nombre_de_marca(db, org)
+        asunto = texto("portal.acceso.asunto", idioma)
+        cuerpo = texto("portal.acceso.cuerpo", idioma, nombre=escape(cliente.full_name or ""), marca=escape(marca),
+                       url=escape(enlace), email=escape(cliente.email or ""), horas=horas)
+        resultado = enviar_correo(cliente.email, asunto, cuerpo, servidor=ServidorSmtp.de_organizacion(db, org))
+    except Exception:
+        logger.warning("Invitación del portal no enviada (org=%s)", org, exc_info=True)
+        return False
+    if not resultado.enviado:
+        logger.info("Invitación del portal no enviada (org=%s): %s", org, resultado.error)
+    return bool(resultado.enviado)
 
 
 # Cortes de sesión del portal (cliente -> instante; los tokens emitidos antes no valen).

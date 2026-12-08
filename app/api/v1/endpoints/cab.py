@@ -414,6 +414,31 @@ def export_gdpr_request(
                       headers={"Content-Disposition": f'attachment; filename="gdpr-{request_id}.json"'})
 
 
+# Migración 263 (PENDIENTE 7): limitación del tratamiento (art. 18). Se abre al procesar una solicitud
+# `restriction` y se levanta aquí, con motivo (art. 18.3) y rastro en la auditoría común.
+
+@router.get("/gdpr/restrictions", summary="Limitaciones del tratamiento (RGPD art. 18)")
+def list_gdpr_restrictions(
+    vigentes: bool = Query(True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.administrar")),
+):
+    filas = _svc.listar_limitaciones(db, current_user.organization_id, vigentes=vigentes)
+    return APIListResponse.ok(items=filas, total=len(filas))
+
+
+@router.post("/gdpr/restrictions/{restriction_id}/lift", summary="Levantar una limitación del tratamiento")
+@limiter.limit("10/minute")
+def lift_gdpr_restriction(
+    restriction_id: str,
+    payload: GDPRRejectIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.administrar")),
+):
+    return APIResponse.ok(data=_svc.levantar_limitacion(db, restriction_id, payload.reason, current_user))
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # GLOBAL SEARCH (Cmd+K)
 # ═══════════════════════════════════════════════════════════════════════════════

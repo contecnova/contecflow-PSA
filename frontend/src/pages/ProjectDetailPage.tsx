@@ -340,7 +340,7 @@ export default function ProjectDetailPage() {
     { id: 'raci',      label: t('planificador.tab_raci'),       icon: Shield, render: pid => <RACIPage projectId={pid} /> },
     { id: 'uat',       label: t('planificador.tab_uat'),        icon: ClipboardCheck, render: pid => <UATPage projectId={pid} /> },
     { id: 'ai',        label: t('planificador.tab_ia'),         icon: Brain, render: pid => <PanelIaDelProyecto projectId={pid} /> },
-    { id: 'documents', label: t('project_detail.tab_documents'), icon: FileText },
+    { id: 'documents', label: t('project_detail.tab_documents'), icon: FileText, visible: puede('documentos.ver') },  // PENDIENTE 23
     { id: 'lessons',   label: t('project_detail.tab_lessons'), icon: Lightbulb },
     { id: 'pir',       label: t('pir.tab_proyecto'),            icon: ShieldCheck, render: pid => <SeccionPir origen="project" origenId={pid} /> },
     { id: 'tech',      label: t('project_detail.tab_tech_resources'), icon: Laptop },

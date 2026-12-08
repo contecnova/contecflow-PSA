@@ -564,6 +564,23 @@ def compute_and_save_burnout_snapshots(db: Session) -> dict:
 
 # ── Project Changelog ─────────────────────────────────────────────────────────
 
+#: PENDIENTE 30 (07-12-2026): las notas de versión son contenido editable (se quedan en su tabla), pero
+#: cada alta, generación, cambio y baja deja su entrada con antes/después en la auditoría común encadenada
+#: (antes solo la genérica `API_WRITE`, sin valores, y nada desde el servicio).
+RECURSO_NOTA = "project.changelog"
+_CAMPOS_NOTA = ("version_tag", "entry_date", "entry_type", "title", "description", "is_active")
+
+
+def _foto_nota(e) -> dict:
+    return {c: getattr(getattr(e, c), "value", getattr(e, c)) for c in _CAMPOS_NOTA}
+
+
+def _auditar_nota(db: Session, actor_id: "Optional[str]", accion: str, e, antes=None, despues=None) -> None:
+    from app.services.audit import audit_log
+    actor = db.get(User, actor_id) if actor_id else None
+    audit_log(db, actor, accion, RECURSO_NOTA, e.id, (e.title or "")[:255], old_values=antes, new_values=despues,
+              metadata={"project_id": e.project_id, "automatica": bool(e.is_auto_generated)}, user_id=actor_id)
+
 def get_project_changelog(
     project_id: str, entry_type: "Optional[str]", since: "Optional[date]", db: Session
 ) -> dict:
@@ -610,6 +627,8 @@ def create_changelog_entry(project_id: str, payload, author_id: str, db: Session
         author_id=author_id,
     )
     db.add(entry)
+    db.flush()
+    _auditar_nota(db, author_id, "CREATE", entry, despues=_foto_nota(entry))
     db.commit()
     db.refresh(entry)
     entry = db.query(PCE).filter(PCE.id == entry.id).first()
@@ -674,6 +693,8 @@ def generate_changelog(
             author_id=author_id,
         )
         db.add(entry)
+        db.flush()
+        _auditar_nota(db, author_id, "CREATE", entry, despues=_foto_nota(entry))
         created_entries.append(task.id)
     db.commit()
     return {
@@ -684,12 +705,14 @@ def generate_changelog(
     }
 
 
-def update_changelog_entry(project_id: str, entry_id: str, payload, db: Session) -> dict:
+def update_changelog_entry(project_id: str, entry_id: str, payload, db: Session,
+                           actor_id: "Optional[str]" = None) -> dict:
     entry = db.query(PCE).filter(
         PCE.id == entry_id, PCE.project_id == project_id
     ).first()
     if not entry:
         raise ErrorConCodigo("no_encontrado", detail="Entrada no encontrada", que="entrada")
+    antes = _foto_nota(entry)
     if payload.version_tag is not None:
         entry.version_tag = payload.version_tag
     if payload.entry_date is not None:
@@ -703,6 +726,11 @@ def update_changelog_entry(project_id: str, entry_id: str, payload, db: Session)
         entry.title = payload.title
     if payload.description is not None:
         entry.description = payload.description
+    despues = _foto_nota(entry)
+    cambios = [c for c in _CAMPOS_NOTA if antes[c] != despues[c]]
+    if cambios:
+        _auditar_nota(db, actor_id, "UPDATE", entry, antes={c: antes[c] for c in cambios},
+                      despues={c: despues[c] for c in cambios})
     entry.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(entry)
@@ -710,14 +738,16 @@ def update_changelog_entry(project_id: str, entry_id: str, payload, db: Session)
     return serialize_changelog_entry(entry)
 
 
-def delete_changelog_entry(project_id: str, entry_id: str, db: Session) -> None:
+def delete_changelog_entry(project_id: str, entry_id: str, db: Session, actor_id: "Optional[str]" = None) -> None:
     entry = db.query(PCE).filter(
         PCE.id == entry_id, PCE.project_id == project_id
     ).first()
     if not entry:
         raise ErrorConCodigo("no_encontrado", detail="Entrada no encontrada", que="entrada")
     # audit #36 soft-delete — conserva historial de releases.
+    antes = _foto_nota(entry)
     entry.is_active = False
+    _auditar_nota(db, actor_id, "DELETE", entry, antes=antes)
     db.commit()
 
 

@@ -114,7 +114,7 @@ class AISettingsMixin:
     AZURE_OPENAI_DOCS_URL: str = Field(default="https://oai.azure.com", env="AZURE_OPENAI_DOCS_URL")
 
     # Modelo IA de fallback (usado cuando no hay proveedor configurado en BD)
-    CONTECFLOW_AI_MODEL: str = Field(default="claude-haiku-4-5", env="CONTECFLOW_AI_MODEL")
+    CONTECFLOW_AI_MODEL: str = Field(default="", env="CONTECFLOW_AI_MODEL")  # PENDIENTE 8: vacío = el predeterminado del catálogo para el proveedor
     # Semantic classifier backend: keep HTTP API lean by default.
     # "tfidf" avoids loading heavy torch/transformers dependencies in API pods.
     SEMANTIC_EMBEDDINGS_BACKEND: str = Field(default="tfidf", env="SEMANTIC_EMBEDDINGS_BACKEND")

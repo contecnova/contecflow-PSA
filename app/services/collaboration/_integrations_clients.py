@@ -6,12 +6,14 @@ Funciones devuelven dict con `ok` y resultado, o `error` si falla.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
 
 from app.services.settings_service import outbound_http_timeout
 from app.core.config import settings
+from app.services.textos_de_salida import texto
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +23,7 @@ logger = logging.getLogger(__name__)
 # calendario, que sí usan `admin` y el panel.
 
 
-def _token_for(integration) -> Optional[str]:
+def _token_for(integration, clave: str = "access_token") -> Optional[str]:
     """Token OAuth de la integración. D-16 resto (migración 253): en el almacén común de credenciales
     (`conexion.colaboracion`, `conexion_id` = id de la integración), cifrado con `encrypt_value`."""
     if not integration:
@@ -31,7 +33,83 @@ def _token_for(integration) -> Optional[str]:
     db = object_session(integration)
     if db is None:
         return None
-    return secreto_de_conexion(db, CONEXION_COLABORACION, integration.id, "access_token")
+    return secreto_de_conexion(db, CONEXION_COLABORACION, integration.id, clave)
+
+
+# ── Refresco del token (PENDIENTE 24, 06-12-2026) ───────────────────────────
+# Antes nadie usaba el `refresh_token`: al caducar el `access_token` la integración devolvía 401 y el calendario
+# salía vacío sin avisar a nadie. Ahora se refresca poco antes de caducar y tras un 401; si el proveedor ya no lo
+# acepta (permiso retirado, refresco caducado), la integración queda marcada `requiere_autorizar` y quien la creó
+# recibe un aviso en su idioma (una vez, hasta que se vuelva a autorizar).
+
+#: Margen antes de `token_expires_at` en el que ya se refresca.
+MARGEN_DE_REFRESCO = timedelta(seconds=120)
+MARCA_DE_AUTORIZAR = "requiere_autorizar"
+
+
+def _caduca_ya(integration) -> bool:
+    caduca = getattr(integration, "token_expires_at", None)
+    if caduca is None:
+        return False
+    if caduca.tzinfo is None:
+        caduca = caduca.replace(tzinfo=timezone.utc)
+    return caduca - MARGEN_DE_REFRESCO <= datetime.now(timezone.utc)
+
+
+def _pedir_autorizacion(integration) -> None:
+    """Marca la integración y avisa a quien la creó (solo la primera vez). No lanza."""
+    from sqlalchemy.orm import object_session
+    db = object_session(integration)
+    if db is None or (integration.config or {}).get(MARCA_DE_AUTORIZAR):
+        return
+    try:
+        integration.config = {**(integration.config or {}), MARCA_DE_AUTORIZAR: True}
+        if integration.created_by:
+            from app.services.notifications import notify_user
+            nombre = integration.name or ""
+            notify_user(db, integration.created_by, "system",
+                        texto("aviso.integracion_autorizar.titulo", nombre=nombre),
+                        texto("aviso.integracion_autorizar.cuerpo"),
+                        "collaboration_integration", integration.id, "/settings/chat-admin",
+                        aviso={"titulo": "aviso.integracion_autorizar.titulo",
+                               "cuerpo": "aviso.integracion_autorizar.cuerpo", "params": {"nombre": nombre}})
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.warning("integración %s: aviso de volver a autorizar no guardado", integration.id, exc_info=True)
+
+
+async def _token_vigente(integration, *, forzar: bool = False) -> Optional[str]:
+    """El `access_token` vigente; lo refresca si está a punto de caducar (o con `forzar`, tras un 401)."""
+    token = _token_for(integration)
+    if token and not forzar and not _caduca_ya(integration):
+        return token
+    from app.services.collaboration._integrations import refrescar_tokens
+    refresco = _token_for(integration, "refresh_token")
+    datos = await refrescar_tokens(getattr(integration.kind, "value", integration.kind), refresco)
+    if not datos:
+        _pedir_autorizacion(integration)
+        return None
+    datos.setdefault("refresh_token", refresco)   # Google no repite el refresh_token
+    from sqlalchemy.orm import object_session
+    from app.services.collaboration.admin import guardar_tokens_de_oauth
+    guardar_tokens_de_oauth(object_session(integration), integration.id, datos, integration.organization_id)
+    return datos["access_token"]
+
+
+async def _consultar(integration, url: str, params: Optional[dict] = None) -> dict:
+    """GET con el token vigente; tras un 401 refresca una vez y repite."""
+    token = await _token_vigente(integration)
+    if not token:
+        return {"error": texto("chat.oauth.requiere_autorizar")}
+    async with httpx.AsyncClient(timeout=outbound_http_timeout(default=15)) as c:
+        r = await c.get(url, headers={"Authorization": f"Bearer {token}"}, params=params)
+        if r.status_code == 401:
+            token = await _token_vigente(integration, forzar=True)
+            if not token:
+                return {"error": texto("chat.oauth.requiere_autorizar")}
+            r = await c.get(url, headers={"Authorization": f"Bearer {token}"}, params=params)
+    return {"ok": r.status_code < 400, "status": r.status_code, "body": r.json()}
 
 
 # ── Jira ────────────────────────────────────────────────────────────────────
@@ -49,9 +127,6 @@ async def google_calendar_list(
     ANTIGUOS —los de hace años— presentándolos como «próximos». La ventana no es
     un extra: es lo que hace que el orden ascendente signifique lo que dice.
     """
-    token = _token_for(integration)
-    if not token:
-        return {"error": "Google no autenticado"}
     url = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
     params: dict = {
         "maxResults": max_results,
@@ -64,10 +139,7 @@ async def google_calendar_list(
         params["timeMax"] = hasta_iso
     try:
         # SSRF: host fijo de plataforma (www.googleapis.com)
-        async with httpx.AsyncClient(timeout=outbound_http_timeout(default=15)) as c:
-            r = await c.get(url, headers={"Authorization": f"Bearer {token}"},
-                            params=params)
-            return {"ok": r.status_code < 400, "status": r.status_code, "body": r.json()}
+        return await _consultar(integration, url, params)
     except Exception as exc:
         logger.warning("google_calendar_list: excepcion ignorada", exc_info=True)
         return {"error": str(exc)}
@@ -91,9 +163,6 @@ async def m365_calendar_list(
     serie maestra con su fecha de inicio original —una reunión semanal creada en
     2024 aparecería como un evento de 2024 y no en la semana que viene—.
     """
-    token = _token_for(integration)
-    if not token:
-        return {"error": "M365 no autenticado"}
     if desde_iso and hasta_iso:
         url = (
             f"{settings.MICROSOFT_GRAPH_BASE}/v1.0/me/calendarView"
@@ -104,9 +173,7 @@ async def m365_calendar_list(
         url = f"{settings.MICROSOFT_GRAPH_BASE}/v1.0/me/events?$top={top}&$orderby=start/dateTime"
     try:
         # SSRF: host fijo de plataforma (settings.MICROSOFT_GRAPH_BASE)
-        async with httpx.AsyncClient(timeout=outbound_http_timeout(default=15)) as c:
-            r = await c.get(url, headers={"Authorization": f"Bearer {token}"})
-            return {"ok": r.status_code < 400, "status": r.status_code, "body": r.json()}
+        return await _consultar(integration, url)
     except Exception as exc:
         logger.warning("m365_calendar_list: excepcion ignorada", exc_info=True)
         return {"error": str(exc)}

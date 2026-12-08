@@ -16,7 +16,6 @@ from sqlalchemy import (
     Column, String, Float, DateTime, ForeignKey, Text,
     Boolean, Integer, Enum, Date
 )
-from app.models.money import Money
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -164,6 +163,7 @@ class GDPRRequestType(str, enum.Enum):
     portability = "portability"  # Art. 20 — data export
     access = "access"          # Art. 15 — access to personal data
     rectification = "rectification"  # Art. 16
+    restriction = "restriction"      # Art. 18 — limitación del tratamiento (migración 263)
 
 
 class GDPRRequestStatus(str, enum.Enum):
@@ -182,6 +182,9 @@ class GDPRRequest(Base):
     request_type = Column(Enum(GDPRRequestType), nullable=False, index=True)
     subject_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     subject_email = Column(String(255), nullable=True)  # For deleted users
+    # Migración 263 (PENDIENTE 7): interesado que solo existe en el registro de consentimientos de BI (no es
+    # persona de la aplicación ni contacto). Antes iba a un registro paralelo en `AppSetting` (`bi.gdpr.dsr`).
+    subject_ref = Column(String(200), nullable=True)
     requestor_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     status       = Column(Enum(GDPRRequestStatus), default=GDPRRequestStatus.pending)
     notes        = Column(Text, nullable=True)
@@ -196,6 +199,28 @@ class GDPRRequest(Base):
     subject_user  = relationship("User", foreign_keys=[subject_user_id])
     requestor     = relationship("User", foreign_keys=[requestor_id])
     processor     = relationship("User", foreign_keys=[processed_by])
+
+
+class RgpdLimitacion(Base):
+    """Limitación del tratamiento (art. 18 RGPD) de un interesado, mientras esté vigente (migración 263).
+
+    Los datos se conservan, pero no se tratan salvo para conservarlos o para reclamaciones: la analítica (BI)
+    y la IA los excluyen (`cab_service.gdpr.esta_limitado`). Se levanta con fecha y quién (art. 18.3: se avisa
+    al interesado antes de levantarla).
+    """
+    __tablename__ = "rgpd_limitaciones"
+
+    id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    request_id      = Column(String(36), ForeignKey("gdpr_requests.id", ondelete="SET NULL"), nullable=True, index=True)
+    subject_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    subject_email   = Column(String(255), nullable=True, index=True)
+    subject_ref     = Column(String(200), nullable=True, index=True)
+    motivo          = Column(Text, nullable=True)
+    desde           = Column(DateTime(timezone=True), server_default=func.now())
+    levantada_at    = Column(DateTime(timezone=True), nullable=True)
+    levantada_por   = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    motivo_levantamiento = Column(Text, nullable=True)
 
 
 # ── External Integrations ─────────────────────────────────────────────────────

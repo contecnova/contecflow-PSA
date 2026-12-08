@@ -225,7 +225,7 @@ def update_changelog_entry(
     current_user: User = Depends(requiere_capacidad("proyectos.responsables")),
 ):
     try:
-        return APIResponse.ok(data=_svc.update_changelog_entry(project_id, entry_id, payload, db))
+        return APIResponse.ok(data=_svc.update_changelog_entry(project_id, entry_id, payload, db, current_user.id))
     except ValueError as e:
         raise _http(e)
 
@@ -241,7 +241,7 @@ def delete_changelog_entry(
 ):
     enforce_abac(db, current_user, "project_changelog_entry", entry_id, action="delete")
     try:
-        _svc.delete_changelog_entry(project_id, entry_id, db)
+        _svc.delete_changelog_entry(project_id, entry_id, db, current_user.id)
     except ValueError as e:
         raise _http(e)
 

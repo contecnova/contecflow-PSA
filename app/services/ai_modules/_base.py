@@ -1,6 +1,5 @@
 """Shared AI primitives and helpers for the ai_modules service package."""
 from __future__ import annotations
-import json
 import logging
 from typing import Optional
 
@@ -8,9 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.services.ai_provider_service import call_ai
-from app.models.ai_chat import (
-    AIActionLog,
-)
 from app.models.imputation import Imputation
 
 _log = logging.getLogger(__name__)
@@ -347,17 +343,3 @@ def _severity_from_probability(probability: float, db=None, org_id=None) -> str:
     """
     from app.core.escalas import nivel_por_probabilidad
     return nivel_por_probabilidad(probability, db=db, org_id=org_id, suelo="medium")
-
-
-def openai_key_from_db(db) -> Optional[str]:
-    """Return the API key of the first active OpenAI provider, or None."""
-    try:
-        from app.models.ai_providers import AIProvider
-        p = db.query(AIProvider).filter(
-            AIProvider.provider == "openai",
-            AIProvider.status != "error",
-        ).first()
-        return p.api_key if p and p.api_key else None
-    except Exception:
-        _log.warning("Failed to load OpenAI provider key from DB", exc_info=True)
-        return None

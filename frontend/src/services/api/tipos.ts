@@ -232,6 +232,8 @@ export interface SolicitudRgpd {
   /** null si la persona ya no existe (`subject_deleted`). */
   subject_name: string | null
   subject_deleted: boolean
+  /** Interesado que solo existe en los consentimientos de BI (migración 263); nunca se enseña su identificador. */
+  subject_bi?: boolean
   deadline: string | null
   completed_at: string | null
   processor: string | null
@@ -239,6 +241,17 @@ export interface SolicitudRgpd {
   notes: string | null
   /** Acceso o portabilidad completada: hay copia que descargar (revisión GRC 16-11-2026). */
   has_export: boolean
+}
+
+/** cab_service.gdpr.listar_limitaciones (migración 263): limitación del tratamiento, art. 18. */
+export interface LimitacionRgpd {
+  id: string
+  subject_label: string | null
+  motivo: string | null
+  desde: string | null
+  levantada_at: string | null
+  levantada_por_nombre: string | null
+  motivo_levantamiento: string | null
 }
 
 /** create_gdpr_request. */

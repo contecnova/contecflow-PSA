@@ -40,6 +40,10 @@ class SeguridadSalidaSettingsMixin:
         default="backups",
         description="Folder (relative to the project root) for the pre-migration backups. They hold personal data: "
                     "same access control and retention as the database.")
+    MIGRATION_BACKUP_KEEP: int = Field(
+        default=3,
+        description="Pre-migration backups kept: after each new one, older ones beyond this number are deleted "
+                    "(they hold personal data). 0 = never delete.")
     REDIS_PASSWORD: Optional[str] = Field(
         default=None,
         description="Redis password (requirepass). Injected into REDIS_URL / CELERY_* URLs that carry no "

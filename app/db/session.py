@@ -1098,3 +1098,8 @@ def _vigilar_escrituras_entre_empresas(session) -> None:
 @_sa_event.listens_for(TenantSession, "before_flush")
 def _vigilar_escrituras_al_guardar(session, flush_context, instances) -> None:
     _vigilar_escrituras_entre_empresas(session)
+
+
+# PENDIENTE 14 (06-12-2026): la caché corta de rol/GRC/ABAC registra al cargar sus avisos de escritura; se carga con
+# la sesión para que un proceso que solo escribe (worker, script) también avise a los demás.
+from app.core import cache_de_politicas as _cache_de_politicas  # noqa: E402,F401

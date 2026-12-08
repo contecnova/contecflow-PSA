@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { esFichaCompleta, webhooksApi, autoWorkflowsApi, gdprApi, emailApi, apiUrl } from '../services/api'
-import type { SolicitudRgpd } from '../services/api/tipos'
+import type { LimitacionRgpd, SolicitudRgpd } from '../services/api/tipos'
 import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import type { AxiosResponse } from 'axios'
@@ -156,8 +156,22 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
     try { downloadBlob((await gdprApi.exportFile(id)).data, `gdpr-${id}.json`) }
     catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
   }
+  // Migración 263 (PENDIENTE 7): limitaciones del tratamiento vigentes (art. 18) y levantarlas con motivo.
+  const { data: limitaciones = [] } = useQuery<LimitacionRgpd[]>({
+    queryKey: ['gdpr', 'limitaciones'],
+    queryFn: () => gdprApi.restrictions(true).then(r => r.data),
+  })
+  const { mutate: levantar } = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => gdprApi.liftRestriction(id, reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['gdpr'] }),
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+  const pedirLevantar = async (id: string) => {
+    const reason = await pedirTexto({ title: t('pagina_ent.rgpd_levantar_limitacion'), message: t('pagina_ent.rgpd_motivo_levantar'), label: t('pagina_ent.rgpd_motivo_levantar'), multiline: true, confirmLabel: t('pagina_ent.rgpd_levantar_limitacion') })
+    if (reason && reason.trim().length >= 3) levantar({ id, reason: reason.trim() })
+  }
 
-  const TYPE_LABELS: Record<string,string> = { erasure:t('pagina_ent.derecho_al_olvido'), portability:t('pagina_ent.portabilidad'), access:t('pagina_ent.acceso'), rectification:t('pagina_ent.rectificacion') }
+  const TYPE_LABELS: Record<string,string> = { erasure:t('pagina_ent.derecho_al_olvido'), portability:t('pagina_ent.portabilidad'), access:t('pagina_ent.acceso'), rectification:t('pagina_ent.rectificacion'), restriction:t('pagina_ent.limitacion') }
   const STATUS_COLORS: Record<string,string> = { pending:'var(--warning)', processing:'var(--accent)', completed:'var(--success)', rejected:'var(--danger)' }
 
   return (
@@ -175,7 +189,7 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
               <span className="ent-label-3">{TYPE_LABELS[r.request_type] || r.request_type}</span>
               <span className="ent-label-3 enterprise-page-e3" style={{ '--enterprise-page-color': STATUS_COLORS[r.status] || 'var(--text-2)' } as CSSProperties}>{t(`pagina_ent.rgpd_estado_${r.status}`)}</span>
               <div>
-                <div className="ent-box-3">{r.subject_deleted ? t('pagina_ent.rgpd_persona_eliminada') : r.subject_name}</div>
+                <div className="ent-box-3">{r.subject_bi ? t('pagina_ent.rgpd_interesado_bi') : r.subject_deleted ? t('pagina_ent.rgpd_persona_eliminada') : r.subject_name}</div>
                 {r.subject_email && <div className="u-text2-xs">{r.subject_email}</div>}
                 {r.notes && <div className="u-text2-xs">{r.notes}</div>}
               </div>
@@ -192,6 +206,22 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
         </div>
       )}
       {paginas > 1 && <Pagination page={page} totalPages={paginas} onChange={setPage} />}
+      {limitaciones.length > 0 && (
+        <div className="ds-card ds-card--plano enterprise-page-e2">
+          <div className="ent-box-4">{t('pagina_ent.rgpd_limitaciones_vigentes')}</div>
+          {limitaciones.map(l => (
+            <div key={l.id} className="ent-grid">
+              <span className="ent-label-3">{TYPE_LABELS.restriction}</span>
+              <div>
+                <div className="ent-box-3">{l.subject_label || t('pagina_ent.rgpd_interesado_bi')}</div>
+                {l.motivo && <div className="u-text2-xs">{l.motivo}</div>}
+              </div>
+              <span className="u-text2-sm">{t('pagina_ent.rgpd_desde', { fecha: fmtDate(l.desde) })}</span>
+              <Button variant="secondary" size="sm" onClick={() => pedirLevantar(l.id)}>{t('pagina_ent.rgpd_levantar_limitacion')}</Button>
+            </div>
+          ))}
+        </div>
+      )}
       {showCreate && (
         <Modal open title={traducir('enterprise.nueva_solicitud_rgpd')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">
@@ -200,6 +230,7 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
                 <option value="portability">{t('pagina_ent.portabilidad_art_20')}</option>
                 <option value="access">{t('pagina_ent.acceso_art_15')}</option>
                 <option value="rectification">{traducir('enterprise.rectificacion_art_16')}</option>
+                <option value="restriction">{t('pagina_ent.limitacion_art_18')}</option>
               </Select>
             <Select label={t('pagina_ent.usuario')} placeholder={false} id={`${idCampo}-2`} value={form.subject_user_id} onChange={e => setForm(f => ({...f, subject_user_id:e.target.value}))}>
                 <option value="">{t('pagina_ent.seleccionar')}</option>

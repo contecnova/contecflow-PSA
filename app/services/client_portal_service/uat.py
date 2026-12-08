@@ -76,6 +76,11 @@ def add_test_case(uat_id: str, payload, db: Session) -> dict:
     return {"id": tc.id, "title": tc.title}
 
 
+#: Resultados con los que el cliente cierra una UAT y estados válidos de un caso (los del modelo).
+_RESULTADOS_DE_CIERRE = (UATStatus.passed.value, UATStatus.failed.value, UATStatus.conditional.value)
+_ESTADOS_DE_CASO = ("pending", "passed", "failed", "skipped")
+
+
 def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict:
     # 29-11-2026 (revisión multitenant, portal): firmar la UAT es aprobar un entregable.
     if not getattr(current_client, "can_approve_deliverables", True):
@@ -92,19 +97,25 @@ def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict
     ).first()
     if not session:
         raise ErrorConCodigo("uat_no_encontrada")
+    # PENDIENTE 17 (06-12-2026): un resultado que no es de cierre ya no cuenta como `passed`.
+    if payload.result not in _RESULTADOS_DE_CIERRE:
+        raise ErrorConCodigo("uat_resultado_no_valido")
     session.client_result = payload.result
     session.client_notes = payload.notes
-    session.status = UATStatus(payload.result) if payload.result in [s.value for s in UATStatus] else UATStatus.passed
+    session.status = UATStatus(payload.result)
     session.completed_at = datetime.now(timezone.utc)
     session.client_signed_by = current_client.id
     session.client_signed_at = datetime.now(timezone.utc)
     if payload.test_cases:
         for tc_data in payload.test_cases:
-            tc = next((t for t in session.test_cases if t.id == tc_data.get("id")), None)
+            datos = tc_data if isinstance(tc_data, dict) else tc_data.model_dump(exclude_none=True)
+            tc = next((t for t in session.test_cases if t.id == datos.get("id")), None)
             if tc:
-                tc.status = tc_data.get("status", tc.status)
-                tc.actual_result = tc_data.get("actual_result", tc.actual_result)
-                tc.notes = tc_data.get("notes", tc.notes)
+                if datos.get("status") is not None and datos["status"] not in _ESTADOS_DE_CASO:
+                    raise ErrorConCodigo("uat_resultado_no_valido")
+                tc.status = datos.get("status", tc.status)
+                tc.actual_result = datos.get("actual_result", tc.actual_result)
+                tc.notes = datos.get("notes", tc.notes)
                 tc.tested_at = datetime.now(timezone.utc)
     db.commit()
     return uat_out(session)

@@ -103,7 +103,51 @@ def _entorno_minimo() -> dict:
     return env
 
 
-def _run_cli(cmd: list[str], cwd: str | None = None, timeout_seconds: int = 1200) -> dict:
+_OCULTO = "***"
+
+
+def _valores_secretos(valores) -> list[str]:
+    """Los valores (de `-var` o `--extra-vars`) que no deben salir en la respuesta ni en el registro."""
+    salida: list[str] = []
+    if isinstance(valores, dict):
+        for v in valores.values():
+            salida.extend(_valores_secretos(v))
+    elif isinstance(valores, (list, tuple)):
+        for v in valores:
+            salida.extend(_valores_secretos(v))
+    elif valores is not None and len(str(valores)) >= 3:   # 1-2 caracteres taparían media salida sin proteger nada
+        salida.append(str(valores))
+    return salida
+
+
+def _ocultar(texto: str, secretos: list[str]) -> str:
+    for s in sorted(set(secretos), key=len, reverse=True):
+        texto = texto.replace(s, _OCULTO)
+    return texto
+
+
+def _orden_visible(cmd: list[str]) -> list[str]:
+    """La orden sin los valores: `-var clave=***`, `--extra-vars` con sus claves y `***` (PENDIENTE 19)."""
+    salida, anterior = [], None
+    for arg in cmd:
+        if anterior == "-var" and "=" in arg:
+            arg = arg.split("=", 1)[0] + "=" + _OCULTO
+        elif anterior == "--extra-vars":
+            try:
+                arg = json.dumps({k: _OCULTO for k in json.loads(arg)})
+            except (ValueError, TypeError, AttributeError):
+                arg = _OCULTO
+        salida.append(arg)
+        anterior = arg if arg in ("-var", "--extra-vars") else None
+    return salida
+
+
+def _run_cli(cmd: list[str], cwd: str | None = None, timeout_seconds: int = 1200,
+             secretos: list[str] | None = None) -> dict:
+    """Ejecuta la herramienta. PENDIENTE 19 (06-12-2026): la respuesta (que vuelve a la API y queda en la ejecución
+    del flujo) llevaba la orden con los valores de `-var`/`--extra-vars` (credenciales, contraseñas) en claro, y la
+    salida podía repetirlos. Ahora la orden va sin valores y la salida con esos valores tapados."""
+    secretos = list(secretos or [])
     started = datetime.now(timezone.utc)
     proc = subprocess.run(
         cmd,
@@ -118,10 +162,10 @@ def _run_cli(cmd: list[str], cwd: str | None = None, timeout_seconds: int = 1200
     return {
         "ok": proc.returncode == 0,
         "exit_code": proc.returncode,
-        "stdout": (proc.stdout or "")[-4000:],
-        "stderr": (proc.stderr or "")[-4000:],
+        "stdout": _ocultar(proc.stdout or "", secretos)[-4000:],
+        "stderr": _ocultar(proc.stderr or "", secretos)[-4000:],
         "duration_ms": int((finished - started).total_seconds() * 1000),
-        "command": cmd,
+        "command": _orden_visible(cmd),
     }
 
 
@@ -249,7 +293,7 @@ def _execute_terraform_action(config: dict, context: dict) -> dict:
     for k, v in vars_map.items():
         cmd.extend(["-var", f"{k}={v}"])
 
-    run_res = _run_cli(cmd, cwd=workdir, timeout_seconds=timeout_seconds)
+    run_res = _run_cli(cmd, cwd=workdir, timeout_seconds=timeout_seconds, secretos=_valores_secretos(vars_map))
     run_res["phase"] = command
     return run_res
 
@@ -290,7 +334,7 @@ def _execute_ansible_action(config: dict, context: dict) -> dict:
     if tags:
         cmd.extend(["--tags", str(tags)])
 
-    return _run_cli(cmd, cwd=workdir, timeout_seconds=timeout_seconds)
+    return _run_cli(cmd, cwd=workdir, timeout_seconds=timeout_seconds, secretos=_valores_secretos(extra_vars))
 
 
 def _execute_step_action(config: dict, context: dict, db) -> dict:

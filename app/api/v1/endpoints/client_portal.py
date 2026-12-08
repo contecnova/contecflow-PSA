@@ -167,10 +167,18 @@ class UATTestCaseIn(BaseModel):
     expected_result: Optional[str] = Field(None, max_length=2000)
     order: int = Field(0, ge=0, le=1000)
 
+class UATCaseResultIn(BaseModel):
+    """Resultado de un caso de prueba (PENDIENTE 17, 06-12-2026: antes un `dict` libre; el estado podía ser cualquiera)."""
+    id: str = Field(..., max_length=36)
+    status: Optional[str] = Field(None, pattern="^(pending|passed|failed|skipped)$")
+    actual_result: Optional[str] = Field(None, max_length=2000)
+    notes: Optional[str] = Field(None, max_length=2000)
+
+
 class UATResultIn(BaseModel):
     result: str = Field(..., pattern="^(passed|failed|conditional)$")
     notes: Optional[str] = Field(None, max_length=2000)
-    test_cases: Optional[List[dict]] = None  # [{id, status, actual_result, notes}]
+    test_cases: Optional[List[UATCaseResultIn]] = None
 
 class UATIssueIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)

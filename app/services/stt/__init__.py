@@ -5,8 +5,10 @@ Uso típico:
     result = transcribe_audio(audio_bytes, filename, content_type, language=idioma(db, user_id=..., org_id=...))
     print(result.text, result.provider)
 
-Settings relevantes (todos optional; los defaults asumen OpenAI):
-  - ``STT_PROVIDER``           — openai | azure | google | whisper_local
+Settings relevantes (todos opcionales):
+  - ``STT_PROVIDER``           — ia | whisper_local | openai | azure | google; vacío (por defecto) = el primero
+    disponible en ``ORDEN_AUTOMATICO`` (PENDIENTE 8, 04-12-2026: ya no se asume OpenAI)
+  - ``ia``: cualquier proveedor del centro de IA con voz a texto (``hub_stt.py``; ``STT_PROVEEDOR_ID``, ``STT_MODELO``)
   - ``STT_FALLBACK_PROVIDERS`` — lista CSV: "azure,whisper_local"
   - Credenciales según provider (ver clases en este package).
 
@@ -22,6 +24,7 @@ from app.core.config import settings
 from app.services.stt.azure_stt import AzureSTTProvider
 from app.services.stt.base import STTError, STTProvider, STTResult
 from app.services.stt.google_stt import GoogleSTTProvider
+from app.services.stt.hub_stt import HubSTTProvider
 from app.services.stt.openai_stt import OpenAISTTProvider
 from app.services.stt.whisper_local_stt import WhisperLocalSTTProvider
 from app.core.codigos_de_error import ErrorConCodigo
@@ -30,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 
 _PROVIDER_REGISTRY = {
+    "ia":            HubSTTProvider,
     "openai":        OpenAISTTProvider,
     "azure":         AzureSTTProvider,
     "google":        GoogleSTTProvider,
@@ -58,11 +62,36 @@ def list_known_providers() -> List[str]:
     return list(_PROVIDER_REGISTRY.keys())
 
 
+#: Sin `STT_PROVIDER`, se prueba en este orden y se usa el primero con credenciales: el centro de IA (los locales
+#: primero), whisper local y los conectores propios que tengan clave. Ninguno se impone.
+ORDEN_AUTOMATICO = ("ia", "whisper_local", "openai", "azure", "google")
+
+
+def candidatos(db=None, org_id=None) -> List[str]:
+    """Los STT a probar en orden: `STT_PROVIDER` (o el orden automático) y `STT_FALLBACK_PROVIDERS`."""
+    primero = _setting("STT_PROVIDER", "", db=db, org_id=org_id).strip().lower()
+    lista = [primero] if primero else list(ORDEN_AUTOMATICO)
+    resto = _setting("STT_FALLBACK_PROVIDERS", "", db=db, org_id=org_id)
+    lista += [p.strip().lower() for p in resto.split(",") if p.strip()]
+    salida: List[str] = []
+    for p in lista:
+        if p in _PROVIDER_REGISTRY and p not in salida:
+            salida.append(p)
+    return salida
+
+
 def get_stt_provider(name: Optional[str] = None, db=None, org_id=None) -> STTProvider:
     """Devuelve la instancia del provider solicitado. Sin argumento → usa
-    ``STT_PROVIDER`` (runtime → env, default ``openai``).
+    ``STT_PROVIDER`` (runtime → env); sin él, el primero disponible del orden automático.
     """
-    chosen = (name or _setting("STT_PROVIDER", "openai", db=db, org_id=org_id)).strip().lower()
+    chosen = (name or _setting("STT_PROVIDER", "", db=db, org_id=org_id)).strip().lower()
+    if not chosen:
+        for nombre in ORDEN_AUTOMATICO:
+            cls = _PROVIDER_REGISTRY[nombre]
+            proveedor = cls(db=db, org_id=org_id) if _accepts_db(cls) else cls()
+            if proveedor.is_available():
+                return proveedor
+        chosen = ORDEN_AUTOMATICO[0]
     cls = _PROVIDER_REGISTRY.get(chosen)
     if cls is None:
         raise ErrorConCodigo("proveedor_no_soportado", detail=f"STT provider desconocido: '{chosen}'. "
@@ -85,17 +114,7 @@ def _ordered_providers(db=None, org_id=None) -> Iterable[STTProvider]:
     ``STT_PROVIDER`` + ``STT_FALLBACK_PROVIDERS`` resuelven primero via
     Settings → Config. dinámica → IA y luego al env.
     """
-    seen = set()
-    primary = _setting("STT_PROVIDER", "openai", db=db, org_id=org_id).strip().lower()
-    candidates = [primary]
-    fallback_csv = _setting("STT_FALLBACK_PROVIDERS", "", db=db, org_id=org_id)
-    if fallback_csv:
-        candidates.extend(p.strip().lower() for p in fallback_csv.split(",") if p.strip())
-
-    for name in candidates:
-        if name in seen or name not in _PROVIDER_REGISTRY:
-            continue
-        seen.add(name)
+    for name in candidatos(db=db, org_id=org_id):
         try:
             cls = _PROVIDER_REGISTRY[name]
             provider = cls(db=db, org_id=org_id) if _accepts_db(cls) else cls()

@@ -212,8 +212,12 @@ Ampliadas: `GET /documents` (filtros `carpeta_id`, `tipo_id`, `clasificacion`), 
 `POST /documents/{id}/permissions` (`team`, `denegar`); las respuestas llevan `carpeta_id`, `tipo_id`,
 `clasificacion`, `clasificacion_efectiva`, `metadatos`, `version_vigente`, `estado_indice`, `proxima_revision` y,
 por versión, `estado`, `vigente_desde` y `huella`. Códigos de error: `scripts/codemods/errores_con_codigo/documentos.json`.
-Las rutas de siempre conservan su guarda (sesión + permiso del documento); que `documentos.ver` las cierre a
-externos es una decisión pendiente (hoy un externo con concesión abre su documento).
+Las rutas de siempre (`endpoints/documents.py` y `documents_collab.py`) piden también `documentos.ver` desde el
+06-12-2026 (PENDIENTE 23, decisión del usuario): antes bastaba la sesión y el permiso del documento, y un externo con
+una concesión abría el documento por la API aunque no tiene la pantalla. El permiso de cada documento sigue
+decidiendo. `GET/HEAD /documents/file/...` con sesión también lo pide; con el token firmado de su módulo (D-27, p. ej.
+un justificante de gasto) no cambia. Las pestañas de Documentos de proyecto, tarea y ticket solo salen con
+`documentos.ver`. Para dar documentos a un externo: un rol personalizado con esa capacidad.
 
 ## 11. GRC
 
@@ -259,7 +263,7 @@ Probada en la prueba general del 01-12-2026: `test_EL_HALLAZGO_la_migracion_pone
 - **F3** (pantallas): hecha el 30-11-2026 (§25); queda la marca de agua y lo de §25.7.
 - **F4** (fusión): hecha el 30-11-2026 (§26).
 - **F5** (portal, medios y cierre): hecha el 30-11-2026 (§27).
-- **Abierto**: `documentos.ver` en las rutas de siempre (hoy sin capacidad, como antes); favoritos (no entran en F1).
+- **Abierto**: favoritos (no entran en F1). `documentos.ver` en las rutas de siempre: cerrado el 06-12-2026 (§10).
 
 ---
 
@@ -1128,7 +1132,7 @@ migración `257_adjuntos_en_el_gestor` todos son documentos del gestor (`documen
 
 | Columna | Para qué |
 |---|---|
-| `documents.modulo` | Módulo dueño (`gastos`, `cuaderno`, `chat`, `chat_portal`, `chat_en_vivo`, `portal_cliente`, `proveedores`). Vacío: documento del gestor. |
+| `documents.modulo` | Módulo dueño (`gastos`, `cuaderno`, `chat`, `chat_portal`, `chat_en_vivo`, `portal_cliente`, `proveedores`; `demanda` desde la 268). Vacío: documento del gestor. |
 | `documents.caduca_en` | Fin de vigencia (certificados y pólizas de proveedor; su retención cuenta desde aquí). |
 | `document_versions.almacen` | Dónde están los bytes de la versión: `documentos` (`s3_service.file_storage`, el de siempre) o `chat` (`collaboration._storage`). La migración no copió ni un byte. |
 | `documentos_tipos.modulo` | Tipo documental **de sistema** de un módulo (clave `sistema_…`, reservada: el gestor no deja crear tipos con ese prefijo, no los lista ni los edita). |
@@ -1167,6 +1171,7 @@ cambian de forma y las pantallas son las de siempre (las piezas del kit de cada 
 | `chat_portal` | `portal_conversation_attachments` | `portal_conversation_service.vista_de_adjuntos.AdjuntoDelPortal` | `portal_conversation`, `portal_message` | `av`, `dlp`, `cuarentena`, `proveedor`, `subido_por_cliente` (retirada: `eliminado_en`) |
 | `chat_en_vivo` | `sd_channel_attachments` | `service_desk.chat_en_vivo.AdjuntoDelChatEnVivo` | `livechat_conversation`, `livechat_message` | ídem |
 | `portal_cliente` | `client_documents` | `client_portal_service.documentos.DocumentoDelPortal` | `project` | `categoria`, `url`, `nombre_de_fichero`, `tamano_kb`, `visible_para_el_cliente`, `requiere_firma`, `firmado`, `firmado_en`, `firmante`, `cargo_del_firmante`, `ip_de_firma`, `pdf_firmado`, `huella_del_pdf_firmado` |
+| `demanda` (PENDIENTE 27, migración 268) | `demand_documents` | `demanda.documentos.DocumentoDeDemanda` | `demand_request` | `etiqueta`, `fase`, `anexo`, `datos_personales`, `interno`, `subido_por_cliente`, `subido_por` (retención propia: tipo `demand_documents`) |
 | `proveedores` | `supplier_documents` | `proveedores.grc.DocumentoDeProveedor` | `subcontractor` | `tipo`, `referencia`, `emisor`, `emitido_en`, `cobertura`, `url`, `notas`, `verificado_por`, `verificado_en`, `caducidad_avisada_en`, `activo` (la caducidad en `caduca_en`) |
 
 ALM (`alm_adjuntos`, que ya apuntaba a un documento del gestor): cada adjunto es un enlace del documento con su

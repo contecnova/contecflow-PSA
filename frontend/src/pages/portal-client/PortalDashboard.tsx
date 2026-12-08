@@ -314,14 +314,17 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
           sub={remainingDays != null ? (remainingDays >= 0 ? tf('pdash_days_to_delivery', { n: remainingDays }) : tf('pdash_days_past', { n: Math.abs(remainingDays) })) : t('pdash_no_dates')}
           footer={<PortalProgress value={timePct} color="var(--accent)" />}
         />
-        <PortalKpi
-          icon={Wallet}
-          tone={tonoDe('presupuesto', budgetPct, umbrales)}
-          label={traducir('uikit.presupuesto')}
-          value={`${budgetPct}%`}
-          sub={kpis.budget_total ? `${(kpis.budget_spent || 0).toLocaleString(localeActivo())}h / ${kpis.budget_total.toLocaleString(localeActivo())}h` : t('pdash_no_budget')}
-          footer={<PortalProgress value={budgetPct} umbrales={umbrales} />}
-        />
+        {/* PENDIENTE 17 (06-12-2026): el presupuesto solo con `can_view_budget` (el servidor ya no lo manda sin él). */}
+        {client?.can_view_budget && (
+          <PortalKpi
+            icon={Wallet}
+            tone={tonoDe('presupuesto', budgetPct, umbrales)}
+            label={traducir('uikit.presupuesto')}
+            value={`${budgetPct}%`}
+            sub={kpis.budget_total ? `${(kpis.budget_spent || 0).toLocaleString(localeActivo())}h / ${kpis.budget_total.toLocaleString(localeActivo())}h` : t('pdash_no_budget')}
+            footer={<PortalProgress value={budgetPct} umbrales={umbrales} />}
+          />
+        )}
         <PortalKpi
           icon={Target} tone="accent"
           label={traducir('portaldashboard.hitos_completados')}
@@ -387,8 +390,8 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                 <DataRow label={traducir('portaldashboard.spi_eficiencia')} value={spi != null ? spi : '—'}
                   tone={spi == null ? 'default' : spi >= 1 ? 'success' : spi >= 0.85 ? 'warning' : 'danger'}
                   hint={spi == null ? null : spi >= 1 ? t('pdash_on_time') : spi >= 0.85 ? t('pdash_spi_slight') : t('pdash_spi_risk')} />
-                <DataRow label={traducir('portaldashboard.burn_rate')} value={burnRate ? tf('pdash_hours_per_day', { n: burnRate.toLocaleString(localeActivo(), { maximumFractionDigits: 1 }) }) : '—'} />
-                {burnRisk != null && (
+                {client?.can_view_budget && <DataRow label={traducir('portaldashboard.burn_rate')} value={burnRate ? tf('pdash_hours_per_day', { n: burnRate.toLocaleString(localeActivo(), { maximumFractionDigits: 1 }) }) : '—'} />}
+                {client?.can_view_budget && burnRisk != null && (
                   <DataRow label={traducir('portaldashboard.desviacion_proyectada')} value={`${burnRisk > 0 ? '+' : ''}${burnRisk}%`}
                     tone={burnRisk > 10 ? 'danger' : burnRisk > 0 ? 'warning' : 'success'}
                     hint={burnRisk > 10 ? t('pdash_burn_over') : burnRisk > 0 ? t('pdash_burn_warn') : t('pdash_burn_ok')} />

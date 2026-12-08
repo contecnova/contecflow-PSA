@@ -5,7 +5,6 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-import json
 from datetime import date, datetime
 from typing import Optional
 from sqlalchemy import func
@@ -14,14 +13,11 @@ from app.services.settings_service import por_empresa as _pe
 from app.core.config import settings
 from app.models.advanced_config import UserVacationBalance
 from app.models.advanced_config import RateTable
-from app.models.advanced_config import RateEntry
-from app.models.advanced_config import VacationPolicy
 from app.models.advanced_config import Office
 from app.models.resources import Absence, AbsenceStatus, AbsenceType
 from app.models.user import User as UserModel
 
 from app.services.advanced_config_service._comun import NotFoundError
-from app.services.textos_de_salida import texto
 
 
 # ── Vacation balances ─────────────────────────────────────────────────────────
@@ -146,46 +142,6 @@ def create_rate_table(data: dict, db: Session) -> dict:
     return {"id": t.id, "name": t.name}
 
 
-def add_rate_entry(table_id: str, data: dict, db: Session) -> dict:
-    # 18-11-2026: sin moneda, la de la empresa (antes el esquema ponía la global).
-    data = {**data, "currency": data.get("currency") or _pe.moneda_de_empresa(db)}
-    e = RateEntry(table_id=table_id, **data)
-    db.add(e)
-    db.commit()
-    db.refresh(e)
-    return {"id": e.id}
-
-
-def update_rate_entry(table_id: str, entry_id: str, data: dict, db: Session) -> dict:
-    e = db.query(RateEntry).filter(
-        RateEntry.id == entry_id,
-        RateEntry.table_id == table_id,
-        RateEntry.is_active == True,
-    ).first()
-    if not e:
-        raise NotFoundError("No encontrado")
-    if not data.get("currency"):
-        data = {**data, "currency": e.currency or _pe.moneda_de_empresa(db, registro=e)}
-    for k, v in data.items():
-        setattr(e, k, v)
-    db.commit()
-    db.refresh(e)
-    return {"id": e.id}
-
-
-def delete_rate_entry(table_id: str, entry_id: str, db: Session) -> dict:
-    e = db.query(RateEntry).filter(
-        RateEntry.id == entry_id,
-        RateEntry.table_id == table_id,
-        RateEntry.is_active == True,
-    ).first()
-    if not e:
-        raise NotFoundError("No encontrado")
-    e.is_active = False
-    db.commit()
-    return {"ok": True, "message": texto("ok.tarifa_eliminada")}
-
-
 def delete_rate_table(table_id: str, db: Session) -> dict:
     t = db.query(RateTable).filter(RateTable.id == table_id).first()
     if not t:
@@ -196,50 +152,6 @@ def delete_rate_table(table_id: str, db: Session) -> dict:
 
 
 # ── Vacation policies ─────────────────────────────────────────────────────────
-
-def list_vacation_policies(db: Session) -> list:
-    policies = db.query(VacationPolicy).filter(VacationPolicy.is_active == True).all()
-    return [
-        {
-            "id": p.id, "name": p.name, "description": p.description,
-            "days_per_year": p.days_per_year, "carries_over": p.carries_over,
-            "max_carryover_days": p.max_carryover_days,
-            "carryover_expiry_months": p.carryover_expiry_months,
-            "applies_to_roles": p.applies_to_roles, "is_default": p.is_default,
-            "is_active": p.is_active,
-        }
-        for p in policies
-    ]
-
-
-def create_vacation_policy(data: dict, db: Session) -> dict:
-    if data.get("is_default"):
-        db.query(VacationPolicy).filter(VacationPolicy.is_default == True).update({"is_default": False})
-    p = VacationPolicy(**{**data, "applies_to_roles": json.dumps(data.get("applies_to_roles") or [])})
-    db.add(p)
-    db.commit()
-    db.refresh(p)
-    return {"id": p.id, "name": p.name}
-
-
-def update_vacation_policy(policy_id: str, data: dict, db: Session) -> dict:
-    p = db.query(VacationPolicy).filter(VacationPolicy.id == policy_id).first()
-    if not p:
-        raise NotFoundError("No encontrado")
-    for k, v in data.items():
-        setattr(p, k, json.dumps(v) if k == "applies_to_roles" else v)
-    db.commit()
-    db.refresh(p)
-    return {"id": p.id}
-
-
-def delete_vacation_policy(policy_id: str, db: Session) -> dict:
-    p = db.query(VacationPolicy).filter(VacationPolicy.id == policy_id).first()
-    if not p:
-        raise NotFoundError("No encontrado")
-    p.is_active = False
-    db.commit()
-    return {"ok": True}
 
 
 # ── Offices ───────────────────────────────────────────────────────────────────

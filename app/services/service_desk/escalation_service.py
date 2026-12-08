@@ -2,8 +2,7 @@ import json
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.models.service_desk._enums import (
     ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_CERRADOS, ESTADOS_DE_TICKET_RESUELTOS,
@@ -11,14 +10,15 @@ from app.models.service_desk._enums import (
 from app.models.service_desk import (
     AgentGroupMember,
     EscalationAction,
-    EscalationLog,
     EscalationRule,
     EscalationTrigger,
     Ticket,
     TicketPriority,
 )
 from app.schemas.service_desk import EscalationRuleIn
-from app.services.service_desk.ticket_events import registrar
+from app.models.enterprise import AuditLog
+from app.services.audit import filtro_de_metadato, metadatos
+from app.services.service_desk.ticket_events import RECURSO_EVENTO, registrar
 from app.services.sla_service import aware
 import logging
 from app.core.errores import ErrorDeDominio
@@ -197,23 +197,58 @@ def _fue_reabierto(db: Session, ticket: Ticket) -> bool:
                for antes, despues in cambios_de_campo(db, ticket.id, "status"))
 
 
+# PENDIENTE 30 (07-12-2026, migración 270): el disparo de una regla vive SOLO en la auditoría común
+# encadenada: el evento `escalated` del ticket con `data.rule_id` (y `disparado_en`, la hora de la pasada).
+# Antes se escribía además una fila en `sd_escalation_logs` con lo mismo (retirada).
+ACCION_ESCALADO = "escalated"
+MARCA_DISPARO = "disparado_en"
+
+
+def _disparos(db: Session):
+    """Entradas de la cadena que son disparos de una regla (las de automatizaciones o del agente no llevan regla)."""
+    return db.query(AuditLog).filter(
+        AuditLog.resource == RECURSO_EVENTO, AuditLog.action == ACCION_ESCALADO,
+        AuditLog.metadata_.like('%"rule_id": "%'),
+    )
+
+
+def _leer_disparo(entrada: AuditLog) -> tuple[Optional[str], dict, Optional[datetime]]:
+    """(regla, datos, cuándo) de una entrada de disparo."""
+    meta = metadatos(entrada)
+    datos = meta.get("data") if isinstance(meta.get("data"), dict) else {}
+    cuando = aware(entrada.created_at)
+    if meta.get(MARCA_DISPARO):
+        try:
+            cuando = aware(datetime.fromisoformat(str(meta[MARCA_DISPARO])))
+        except ValueError:
+            logger.warning("disparo de escalado %s con fecha ilegible", entrada.id)
+    return datos.get("rule_id"), datos, cuando
+
+
+def _mas_reciente(actual: Optional[datetime], nuevo: Optional[datetime]) -> Optional[datetime]:
+    return nuevo if actual is None or (nuevo is not None and nuevo > actual) else actual
+
+
 def _ultimo_disparo(db: Session, rule_id: str, ticket_id: str) -> Optional[datetime]:
-    return db.query(func.max(EscalationLog.triggered_at)).filter(
-        EscalationLog.rule_id == rule_id,
-        EscalationLog.ticket_id == ticket_id,
-    ).scalar()
+    ultimo = None
+    for e in _disparos(db).filter(AuditLog.resource_id == ticket_id, filtro_de_metadato("rule_id", rule_id)):
+        regla, _d, cuando = _leer_disparo(e)
+        if regla == rule_id:
+            ultimo = _mas_reciente(ultimo, cuando)
+    return ultimo
 
 
 def _ultimos_disparos(db: Session, rule_ids: list) -> dict:
-    """(regla, ticket abierto) → ultimo disparo, en una consulta (antes una por par: N+1)."""
+    """(regla, ticket abierto) → último disparo, en una consulta (sobre los tickets abiertos)."""
     if not rule_ids:
         return {}
-    filas = db.query(EscalationLog.rule_id, EscalationLog.ticket_id, func.max(EscalationLog.triggered_at)).join(
-        Ticket, Ticket.id == EscalationLog.ticket_id,
-    ).filter(
-        EscalationLog.rule_id.in_(rule_ids), Ticket.status.in_(_ABIERTOS),
-    ).group_by(EscalationLog.rule_id, EscalationLog.ticket_id).all()
-    return {(r, t): m for r, t, m in filas}
+    reglas, salida = set(rule_ids), {}
+    filas = _disparos(db).join(Ticket, Ticket.id == AuditLog.resource_id).filter(Ticket.status.in_(_ABIERTOS))
+    for e in filas:
+        regla, _d, cuando = _leer_disparo(e)
+        if regla in reglas:
+            salida[(regla, e.resource_id)] = _mas_reciente(salida.get((regla, e.resource_id)), cuando)
+    return salida
 
 
 _SIN_CONSULTAR = object()
@@ -279,7 +314,8 @@ def _destinatarios_de_la_regla(db: Session, rule: EscalationRule, ticket: Ticket
     return []
 
 
-def _apply_rule_action(db: Session, rule: EscalationRule, ticket: Ticket) -> str:
+def _apply_rule_action(db: Session, rule: EscalationRule, ticket: Ticket,
+                       ahora: Optional[datetime] = None) -> str:
     """Aplica la accion y anota el evento `escalated`, que avisa y emite el webhook.
 
     Las tres acciones de aviso no hacian nada: el motor solo reasignaba o
@@ -306,10 +342,13 @@ def _apply_rule_action(db: Session, rule: EscalationRule, ticket: Ticket) -> str
         action_desc += f" {old_priority} -> {rule.target_priority}"
     destinatarios = _destinatarios_de_la_regla(db, rule, ticket)
     # 01-12-2026 (migracion 256): con el id de la regla, la entrada de la cadena comun es el
-    # registro auditable completo del disparo; `sd_escalation_logs` queda como control del motor.
-    registrar(db, ticket, "escalated",
-              {"rule": rule.name, "rule_id": rule.id, "action": action_desc, "recipients": destinatarios},
-              actor_user_id=None)
+    # registro auditable completo del disparo. 07-12-2026 (PENDIENTE 30, migracion 270): y el UNICO; el
+    # motor lee de ahi el ultimo disparo (`disparado_en`, la hora de la pasada) y `sd_escalation_logs`
+    # se retiro.
+    registrar(db, ticket, ACCION_ESCALADO,
+              {"rule": rule.name, "rule_id": rule.id, "action": action_desc[:255], "recipients": destinatarios},
+              actor_user_id=None,
+              auditoria={MARCA_DISPARO: (ahora or datetime.now(timezone.utc)).isoformat()})
     return action_desc[:255]
 
 
@@ -329,7 +368,7 @@ def run_escalation_rules_engine(db: Session, ahora: Optional[datetime] = None) -
     )
     open_tickets = db.query(Ticket).filter(Ticket.status.in_(_ABIERTOS)).all()
     # Auditoria 2026-11-22 (4.3): tickets por empresa y ultimos disparos en una
-    # sola consulta; antes reglas x tickets consultas de `EscalationLog`.
+    # sola consulta; antes reglas x tickets consultas (hoy sobre la cadena comun).
     por_empresa: dict = {}
     for t in open_tickets:
         por_empresa.setdefault(t.organization_id, []).append(t)
@@ -343,11 +382,7 @@ def run_escalation_rules_engine(db: Session, ahora: Optional[datetime] = None) -
             for ticket in por_empresa.get(rule.organization_id, []):
                 if not _should_fire_rule(db, rule, ticket, now, ultimos.get((rule.id, ticket.id))):
                     continue
-                action_desc = _apply_rule_action(db, rule, ticket)
-                db.add(EscalationLog(
-                    organization_id=ticket.organization_id, rule_id=rule.id,
-                    ticket_id=ticket.id, action_taken=action_desc, triggered_at=now,
-                ))
+                _apply_rule_action(db, rule, ticket, now)
                 db.flush()
                 fired += 1
     finally:
@@ -368,26 +403,19 @@ def run_escalation_rules_job(db: Session) -> dict:
     return run_escalation_rules_engine(db)
 
 
-def list_escalation_logs(db: Session, ticket_id: Optional[str], limit: int):
-    q = db.query(EscalationLog).options(
-        joinedload(EscalationLog.rule),
-        joinedload(EscalationLog.ticket),
-    )
-    if ticket_id:
-        q = q.filter(EscalationLog.ticket_id == ticket_id)
-    return q.order_by(EscalationLog.triggered_at.desc()).limit(limit).all()
-
-
 def list_escalation_logs_payload(db: Session, ticket_id: Optional[str], limit: int) -> list[dict]:
-    logs = list_escalation_logs(db, ticket_id, limit)
-    return [serialize_escalation_log(log) for log in logs]
-
-
-def serialize_escalation_log(log: EscalationLog) -> dict:
-    return {
-        "id": log.id,
-        "rule_name": log.rule.name if log.rule else None,
-        "ticket_number": log.ticket.number if log.ticket else None,
-        "action_taken": log.action_taken,
-        "triggered_at": log.triggered_at.isoformat() if log.triggered_at else None,
-    }
+    """Últimos disparos de reglas (misma forma de siempre), leídos de la cadena común."""
+    q = _disparos(db)
+    if ticket_id:
+        q = q.filter(AuditLog.resource_id == ticket_id)
+    entradas = [(e, *_leer_disparo(e)) for e in q.order_by(AuditLog.created_at.desc()).limit(limit).all()]
+    ids = {r for _e, r, _d, _c in entradas if r}
+    nombres = dict(db.query(EscalationRule.id, EscalationRule.name).filter(
+        EscalationRule.id.in_(ids)).all()) if ids else {}
+    return [{
+        "id": metadatos(e).get("id_original") or e.id,
+        "rule_name": nombres.get(regla) or datos.get("rule"),
+        "ticket_number": e.resource_name,
+        "action_taken": datos.get("action"),
+        "triggered_at": cuando.isoformat() if cuando else None,
+    } for e, regla, datos, cuando in entradas]

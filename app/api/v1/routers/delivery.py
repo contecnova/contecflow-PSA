@@ -12,8 +12,8 @@ from app.api.v1.endpoints import (
     bi_tokens,
     issue_types, cmdb, activity, raci,
     alm, clients, rate_cards, milestones, resource_forecast, approvals,
-    accounting_hub, okrs, performance, training, documents, resources,
-    invoices, documents_collab, analytics_extended, portfolio,
+    accounting_hub, okrs, performance, training, resources,
+    invoices, analytics_extended, portfolio,
     git_integration, esign, nps, m365, m365_bi,
     backlog, export_template, events,
     gantt_suggestions, templates, revenue, predictions,
@@ -92,14 +92,12 @@ router.include_router(accounting_hub.router,   tags=["Accounting Hub"])
 router.include_router(okrs.router,             prefix="/okrs",             tags=["OKRs"])
 router.include_router(performance.router,      prefix="/performance",      tags=["Performance"])
 router.include_router(training.router,         prefix="/training",         tags=["Training"])
-# Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): mismo prefijo /documents y ANTES que
-# `documents.router`, cuyo `GET /documents/{doc_id}` se tragaría `/documents/carpetas`.
-from app.api.v1.endpoints import documentos_gestor  # noqa: E402
-router.include_router(documentos_gestor.router,                            tags=["Documentos (gestor)"])
-router.include_router(documents.router,        tags=["Documents"])
+# PENDIENTE 32 (07-12-2026, D-33): las tres partes de `/documents` (gestor, documento y colaboración) en un
+# solo router con su orden dentro (`endpoints/documentos_rutas.py`); antes tres líneas aquí y el orden a mano.
+from app.api.v1.endpoints import documentos_rutas  # noqa: E402
+router.include_router(documentos_rutas.router)
 router.include_router(resources.router,        prefix="/resources",        tags=["Resources"])
 router.include_router(invoices.router,         prefix="/invoices",         tags=["Invoices"])
-router.include_router(documents_collab.router,                             tags=["Documents Collab"])
 router.include_router(analytics_extended.router,                           tags=["Analytics Extended"])
 router.include_router(portfolio.router,        prefix="/portfolios",       tags=["Portfolio"])
 router.include_router(git_integration.router,  prefix="/git",              tags=["Git Integration"])

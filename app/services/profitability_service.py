@@ -33,6 +33,7 @@ def get_fx_rate(
     to_currency: str,
     as_of: date,
     _cache: dict | None = None,
+    organization_id: Optional[str] = None,
 ) -> float:
     """Return FX rate for *from_currency* → *to_currency* on *as_of*.
 
@@ -42,14 +43,14 @@ def get_fx_rate(
     """
     if from_currency == to_currency:
         return 1.0
-    key = (from_currency, to_currency, as_of)
+    key = (from_currency, to_currency, as_of, organization_id)
     if _cache is not None and key in _cache:
         return _cache[key]
     # Auditoría 22-11-2026 (A41): un solo resolutor (directo, inverso o cruzado
     # por EUR). Sin tipo ya no es 1,0 en silencio: se anota en
     # `currency_rates_service.TiposQueFaltan` y la respuesta lo avisa.
     from app.services.currency_rates_service import tipo_o_aviso
-    rate = tipo_o_aviso(db, from_currency, to_currency, as_of)
+    rate = tipo_o_aviso(db, from_currency, to_currency, as_of, organization_id)
     if _cache is not None:
         _cache[key] = rate
     return rate
@@ -242,8 +243,9 @@ def calc_project_profitability(
     proyecto para el dinero). `imputation_totals` y `billed_milestones_total`
     se aceptan por compatibilidad y ya no se usan: venían sin convertir.
     """
-    from app.services.currency_rates_service import TiposQueFaltan
-    with TiposQueFaltan() as faltan:
+    from app.services.currency_rates_service import TiposQueFaltan, tipos_de_la_empresa
+    # PENDIENTE 20 (06-12-2026): los tipos de cambio son los de la empresa del proyecto, sea cual sea la sesión.
+    with TiposQueFaltan() as faltan, tipos_de_la_empresa(getattr(project, "organization_id", None)):
         if cifras is None:
             from app.services.margen_de_proyectos import margen_en_bloque
             cifras = margen_en_bloque(db, [project], desde, hasta)[project.id]

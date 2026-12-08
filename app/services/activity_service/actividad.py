@@ -10,46 +10,16 @@ from datetime import datetime
 from typing import Optional, List
 from sqlalchemy.orm import Session
 from app.models.user import User
-from app.models.activity import ActivityEvent
 from app.models.enterprise import Notification
 from app.models.enterprise import NotificationType
 from app.models.epics import Mention
-from app.models.task import Task
 from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# LOW-LEVEL HELPERS (emit_activity, create_notification, parse_and_store_mentions)
+# LOW-LEVEL HELPERS (create_notification, parse_and_store_mentions)
 # ═══════════════════════════════════════════════════════════════════════════════
-
-def emit_activity(
-    db: Session,
-    entity_type: str,
-    entity_id: str,
-    entity_code: Optional[str],
-    actor: User,
-    verb: str,
-    detail: Optional[str] = None,
-    target_type: Optional[str] = None,
-    target_id: Optional[str] = None,
-    target_name: Optional[str] = None,
-) -> None:
-    event = ActivityEvent(
-        organization_id=getattr(actor, "organization_id", None),
-        entity_type=entity_type,
-        entity_id=entity_id,
-        entity_code=entity_code,
-        actor_id=actor.id,
-        actor_name=actor.full_name or actor.email,
-        verb=verb,
-        detail=detail,
-        target_type=target_type,
-        target_id=target_id,
-        target_name=target_name,
-    )
-    db.add(event)
-
 
 def create_notification(
     db: Session,
@@ -149,67 +119,9 @@ def get_new_notifications(db: Session, user_id: str, since: datetime) -> list:
     )
 
 
-def get_new_activity_events(db: Session, user_id: str, since: datetime) -> list:
-    return (
-        db.query(ActivityEvent)
-        .filter(ActivityEvent.created_at > since, ActivityEvent.actor_id != user_id)
-        .limit(20)
-        .all()
-    )
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# ACTIVITY FEED
-# ═══════════════════════════════════════════════════════════════════════════════
-
-def activity_feed_payload(
-    db: Session,
-    entity_type: str,
-    entity_id: str,
-    limit: int,
-    before: Optional[str],
-) -> list:
-    q = db.query(ActivityEvent).filter(
-        ActivityEvent.entity_type == entity_type,
-        ActivityEvent.entity_id == entity_id,
-    )
-    if before:
-        try:
-            before_dt = datetime.fromisoformat(before)
-            q = q.filter(ActivityEvent.created_at < before_dt)
-        # intentional: best-effort fallback, log noise outweighs diagnostic value
-        except ValueError:
-            pass
-    events = q.order_by(ActivityEvent.created_at.desc()).limit(limit).all()
-    return [{
-        "id": e.id,
-        "actor_name": e.actor_name,
-        "actor_id": e.actor_id,
-        "verb": e.verb,
-        "detail": e.detail,
-        "target_type": e.target_type,
-        "target_name": e.target_name,
-        "created_at": e.created_at.isoformat() if e.created_at else None,
-    } for e in events]
-
-
-def project_activity_payload(db: Session, project_id: str, limit: int) -> list:
-    task_ids = [t.id for t in db.query(Task.id).filter(Task.project_id == project_id).all()]
-    q = db.query(ActivityEvent).filter(
-        ((ActivityEvent.entity_type == "project") & (ActivityEvent.entity_id == project_id)) |
-        ((ActivityEvent.entity_type == "task") & (ActivityEvent.entity_id.in_(task_ids)))
-    ).order_by(ActivityEvent.created_at.desc()).limit(limit)
-    events = q.all()
-    return [{
-        "id": e.id,
-        "entity_type": e.entity_type,
-        "entity_code": e.entity_code,
-        "actor_name": e.actor_name,
-        "verb": e.verb,
-        "detail": e.detail,
-        "target_name": e.target_name,
-        "created_at": e.created_at.isoformat() if e.created_at else None,
-    } for e in events]
+# PENDIENTE 30 (07-12-2026, migración 270): el feed de actividad (`activity_events`, `emit_activity`, las
+# rutas `/activity/{tipo}/{id}` y `/activity/project/{id}` y el evento `activity` del SSE) se retiró: no lo
+# escribía nadie ni lo pintaba ninguna pantalla. La actividad de una ficha está en la auditoría común.
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

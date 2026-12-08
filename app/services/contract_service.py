@@ -1,7 +1,9 @@
 from sqlalchemy.orm import Session, joinedload
 from typing import Optional
 
-from app.models.pipeline import Contract, WorkOrder
+from datetime import date
+
+from app.models.pipeline import Contract, ContractStatus, WorkOrder
 from app.models.clients import ClientContractLink
 from app.models.project import Project
 from app.models.user import User
@@ -157,15 +159,31 @@ def get_work_order(db: Session, wo_id: str, contract_id: str, current_user: User
     return _scoped_wo_query(db, wo_id, contract_id, current_user).first()
 
 
+#: Lo que se edita de una orden de trabajo (PENDIENTE 18, 06-12-2026: antes `setattr` de cualquier campo que llegara,
+#: también `contract_id`, `organization_id` o `status` saltándose su ruta). El estado va por su propia ruta.
+CAMPOS_EDITABLES_DE_OT = ("name", "description", "amount", "hours", "start_date", "end_date")
+ESTADOS_DE_OT = ("open", "in_progress", "completed", "invoiced")
+
+
 def update_work_order(db: Session, wo: WorkOrder, updates: dict) -> WorkOrder:
     for k, v in updates.items():
+        if k not in CAMPOS_EDITABLES_DE_OT:
+            raise ErrorConCodigo("campo_no_editable")
+        if k == "amount" and v is not None and v < 0:
+            raise ErrorConCodigo("importe_negativo")
+        if k == "hours" and v is not None and v < 0:
+            raise ErrorConCodigo("horas_negativas")
         setattr(wo, k, v)
+    if wo.start_date and wo.end_date and wo.end_date < wo.start_date:
+        raise ErrorConCodigo("fecha_fin_anterior_a_inicio")
     db.commit()
     db.refresh(wo)
     return wo
 
 
 def change_work_order_status(db: Session, wo: WorkOrder, status: str) -> None:
+    if status not in ESTADOS_DE_OT:
+        raise ErrorConCodigo("estado_no_valido")
     wo.status = status
     db.commit()
 
@@ -184,6 +202,11 @@ def horas_usadas(db: Session, contratos) -> dict:
     Revisión 2026-11: `contracts.hours_used` no lo escribía nadie y la bolsa de
     horas marcaba siempre 0 %. Se calcula de las imputaciones —el dato ya está—
     en una consulta para toda la lista (por proyecto y día).
+
+    PENDIENTE 18 (06-12-2026): solo imputaciones vivas (las borradas, `is_active = false`, sumaban) y cada día de
+    imputación cuenta para UN contrato: con dos contratos del mismo proyecto que cubren esa fecha se sumaba en los
+    dos. Cuenta para el que la cubre y empezó más tarde (el vigente más reciente; a igualdad, el creado después). Los
+    contratos en borrador o dados de baja no consumen horas.
     """
     from sqlalchemy import func as _f
     from app.models.imputation import Imputation
@@ -192,14 +215,25 @@ def horas_usadas(db: Session, contratos) -> dict:
     if not proyectos:
         return {c.id: 0.0 for c in contratos}
     filas = (db.query(Imputation.project_id, Imputation.date, _f.sum(Imputation.hours))
-             .filter(Imputation.project_id.in_(proyectos))
+             .filter(Imputation.project_id.in_(proyectos), Imputation.is_active.is_(True))
              .group_by(Imputation.project_id, Imputation.date).all())
-    salida = {}
-    for c in contratos:
-        salida[c.id] = round(sum(h or 0 for pid, d, h in filas if pid == c.project_id
-                                 and (not c.start_date or d >= c.start_date)
-                                 and (not c.end_date or d <= c.end_date)), 2)
-    return salida
+    # Todos los contratos de esos proyectos (no solo los pedidos): el reparto es el mismo se pida uno o la lista.
+    candidatos = [c for c in db.query(Contract).filter(Contract.project_id.in_(proyectos)).all() if _consume_horas(c)]
+    salida = {c.id: 0.0 for c in contratos}
+    for pid, dia, horas in filas:
+        cubren = [c for c in candidatos if c.project_id == pid
+                  and (not c.start_date or dia >= c.start_date) and (not c.end_date or dia <= c.end_date)]
+        if not cubren:
+            continue
+        elegido = max(cubren, key=lambda c: (c.start_date or date.min, str(c.created_at or ""), c.id))
+        if elegido.id in salida:
+            salida[elegido.id] += horas or 0
+    return {k: round(v, 2) for k, v in salida.items()}
+
+
+def _consume_horas(c) -> bool:
+    estado = getattr(c.status, "value", c.status)
+    return bool(c.is_active) and estado != ContractStatus.draft.value
 
 
 def moneda_del_contrato(c, db=None) -> str:

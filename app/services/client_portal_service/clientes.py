@@ -70,46 +70,40 @@ def list_clients(project_id: Optional[str], client_org_id: Optional[str], db: Se
 
 
 def generar_contrasena() -> str:
-    """Contraseña inicial aleatoria (16 caracteres URL-safe, ~96 bits)."""
+    """Contraseña aleatoria (16 caracteres URL-safe, ~96 bits) que no se comunica a nadie."""
     import secrets
     return secrets.token_urlsafe(12)
 
 
-# 23-11-2026: el correo de acceso sale de `textos_de_salida` (`portal.acceso.*`, 8 idiomas del portal).
+def enviar_acceso(client: ClientUser, db: Session) -> bool:
+    """Manda al titular la invitación al portal (PENDIENTE 22, 06-12-2026).
 
-
-def enviar_acceso(client: ClientUser, clave: str) -> bool:
-    """Manda al cliente su acceso (23-11-2026, M10 del 04b).
-
-    La contraseña solo viaja al buzón del titular: no se devuelve a la pantalla
-    del equipo ni se registra. Devuelve si el correo salió (sin SMTP, False: el
-    equipo puede reenviar el acceso cuando el correo esté configurado).
+    Antes el correo llevaba la contraseña en claro (un buzón comprometido o reenviado daba acceso durante días).
+    Ahora lleva un enlace de un solo uso, con caducidad (`PORTAL_INVITE_TTL_HOURS`), para que el titular elija su
+    contraseña con la política de la empresa (`seguridad_de_cuentas.restablecimiento.enviar_invitacion_al_cliente`).
+    Ninguna contraseña viaja por correo, vuelve a la pantalla del equipo ni se registra. Devuelve si el correo salió
+    (sin SMTP, False: el equipo puede «Reenviar acceso» cuando el correo esté configurado).
     """
-    from html import escape
-    from app.core.config import settings
-    from app.services.notification_service import enviar_correo
-    from app.services.formato_regional import idioma as idioma_por_defecto
-    # Sin idioma del cliente: el de la empresa (DEFAULT_LANGUAGE), no "es" en duro.
-    idioma = (getattr(client, "language", None) or idioma_por_defecto(org_id=getattr(client, "organization_id", None)))[:2]
-    asunto = texto("portal.acceso.asunto", idioma)
-    url = f"{settings.FRONTEND_URL.rstrip('/')}/portal"
-    html = texto("portal.acceso.cuerpo", idioma, nombre=escape(client.full_name or ""), url=escape(url),
-                 email=escape(client.email or ""), contrasena=escape(clave))
-    return enviar_correo(client.email, asunto, html).enviado
+    from app.services.seguridad_de_cuentas.restablecimiento import enviar_invitacion_al_cliente
+    return enviar_invitacion_al_cliente(db, client)
 
 
 def reenviar_acceso(client_id: str, db: Session) -> dict:
-    """Nueva contraseña generada y enviada al titular; la anterior deja de valer."""
+    """Nueva invitación de un solo uso. La contraseña anterior deja de valer (se sustituye por una aleatoria que
+    nadie conoce) y se cierran sus sesiones del portal: entra quien abra el enlace del buzón del titular."""
+    from app.services.seguridad_de_cuentas.restablecimiento import cerrar_sesiones_del_portal
     client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
     if not client:
         raise ErrorConCodigo("cliente_no_encontrado")
     if client.archived_at is not None:
         raise ErrorConCodigo("portal_usuario_archivado")
-    clave = generar_contrasena()
-    client.hashed_password = hash_password(clave)
+    client.hashed_password = hash_password(generar_contrasena())
     client.must_change_password = True
+    cerrar_sesiones_del_portal(client.id)
+    for sesion in list(client.sessions or []):
+        db.delete(sesion)
     db.commit()
-    return {"id": client.id, "email": client.email, "credenciales_enviadas": enviar_acceso(client, clave)}
+    return {"id": client.id, "email": client.email, "credenciales_enviadas": enviar_acceso(client, db)}
 
 
 def reenviar_acceso_y_auditar(client_id: str, db: Session, actor) -> dict:
@@ -140,10 +134,11 @@ def _cliente_visible(db: Session, client_org_id):
 def create_client(payload, db: Session, actor=None) -> dict:
     """Alta de un usuario del portal.
 
-    Sin `password`, el servidor genera una y la manda al titular (cambio
-    obligatorio). Con `password` (puesta a mano, 23-11-2026): pasa la política
-    de la empresa, obliga a cambiarla si `must_change_password` y se manda por
-    correo si `send_access`. La contraseña nunca vuelve en la respuesta ni va a
+    Sin `password`, el servidor pone una aleatoria que nadie conoce y manda al
+    titular una invitación de un solo uso para elegir la suya (PENDIENTE 22).
+    Con `password` (puesta a mano, 23-11-2026): pasa la política de la empresa,
+    obliga a cambiarla si `must_change_password` y, si `send_access`, el titular
+    recibe la invitación (la contraseña puesta a mano no viaja por correo). La contraseña nunca vuelve en la respuesta ni va a
     la auditoría (`PORTAL_USER_CREATED`, si hay `actor`).
     """
 
@@ -220,14 +215,9 @@ def create_client(payload, db: Session, actor=None) -> dict:
     vincular_usuario_del_portal(db, client)
     db.commit()
     db.refresh(client)
-    # Con contraseña generada, se envía al titular y no vuelve en la respuesta;
-    # la puesta a mano, solo si se pidió.
-    if clave_generada:
-        enviadas = enviar_acceso(client, clave_generada)
-    elif enviar_manual:
-        enviadas = enviar_acceso(client, payload.password)
-    else:
-        enviadas = None
+    # PENDIENTE 22: al titular le llega una invitación de un solo uso, nunca la contraseña. Con contraseña
+    # generada (nadie la conoce) siempre; con la puesta a mano, solo si se pidió.
+    enviadas = enviar_acceso(client, db) if (clave_generada or enviar_manual) else None
     if actor is not None:
         from app.services.seguridad_de_cuentas.auditoria import auditar
         auditar(db, actor, "PORTAL_USER_CREATED", client, org_id=client.organization_id, recurso="client_user",

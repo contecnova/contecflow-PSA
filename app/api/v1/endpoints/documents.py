@@ -10,7 +10,7 @@ from typing import Optional
 import logging
 import mimetypes
 
-from app.core.deps import get_db, get_current_user
+from app.core.deps import get_db, get_current_user, requiere_capacidad
 from app.core.network import ip_del_cliente
 from app.core.config import settings
 from app.core.abac_enforce import enforce_abac
@@ -34,6 +34,19 @@ from app.core.codigos_de_error import error as error_con_codigo
 from app.core.codigos_de_error import error_http
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+# PENDIENTE 23 (06-12-2026, decisión del usuario): las rutas de siempre piden `documentos.ver`, como las del gestor
+# (`documentos_gestor.py`). Antes bastaba la sesión y el permiso del documento: un externo con una concesión abría el
+# documento por la API aunque no tiene la pantalla. Lo sigue decidiendo además el permiso de cada documento. Los
+# ficheros (`/file/...`) con el token firmado de su módulo (D-27, p. ej. un justificante de gasto) no cambian.
+_LECTOR = requiere_capacidad("documentos.ver")
+
+
+def _exigir_lector(db: Session, user: User) -> None:
+    """Con sesión (sin token de módulo), el fichero de un documento también pide `documentos.ver`."""
+    from app.core.capacidades import tiene
+    if not tiene(db, user, "documentos.ver"):
+        raise error_http(403, "sin_permiso", detail="Access denied")
 logger = logging.getLogger(__name__)
 
 # P0-2: MIME type whitelist — blocks executables and dangerous file types
@@ -109,7 +122,7 @@ serialize_document = doc_svc.serialize_document
 def create_document(
     payload: DocumentCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Create new document."""
     enforce_abac(db, current_user, "document", action="create")
@@ -131,7 +144,7 @@ def list_documents(
     clasificacion: Optional[str] = Query(None, description="Gestor documental: clasificación propia"),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """List documents with optional filters and paginación obligatoria."""
     docs_q, total = doc_svc.query_documents(db, current_user, category, tags, search, project_id, is_archived,
@@ -152,7 +165,7 @@ def get_document(
     doc_id: str,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Get document with full details and version history."""
     enforce_abac(db, current_user, "document", doc_id, action="read")
@@ -167,7 +180,7 @@ def update_document(
     doc_id: str,
     payload: DocumentUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Update document metadata (title, category, etc)."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -180,7 +193,7 @@ def update_document(
 def delete_document(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Soft delete document (mark as archived)."""
     enforce_abac(db, current_user, "document", doc_id, action="delete")
@@ -194,14 +207,14 @@ def delete_document(
 # ── Reserva para editar: check-out / check-in (revisión 2026-11) ──────────────
 
 @router.post("/{doc_id}/checkout", summary="Reservar el documento para editarlo (check-out)")
-def checkout_document(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def checkout_document(doc_id: str, db: Session = Depends(get_db), current_user: User = Depends(_LECTOR)):
     doc = get_document_or_404(db, doc_id, current_user)
     return APIResponse.ok(data=_reserva.reservar(db, doc, current_user))
 
 
 @router.post("/{doc_id}/checkin", summary="Liberar la reserva (check-in); force=true para quien administra el documento")
 def checkin_document(doc_id: str, force: bool = Query(False), db: Session = Depends(get_db),
-                     current_user: User = Depends(get_current_user)):
+                     current_user: User = Depends(_LECTOR)):
     doc = get_document_or_404(db, doc_id, current_user)
     _reserva.liberar(db, doc, current_user, forzar=force)
     return APIResponse.ok(data={"checkout": None})
@@ -215,7 +228,7 @@ def upload_version(
     file: UploadFile = File(...),
     change_note: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Upload new version of document."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -288,7 +301,7 @@ def upload_version(
 def get_versions(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Get all versions of a document."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -318,7 +331,7 @@ def add_permission(
     doc_id: str,
     payload: DocumentPermissionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Grant access to document — by user, role or department (exactly one)."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -343,7 +356,7 @@ def add_permission(
 def list_permissions(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """List explicit grants on this document."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -357,7 +370,7 @@ def remove_permission(
     doc_id: str,
     perm_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Revoke user access to document."""
     enforce_abac(db, current_user, "document_permission", perm_id, action="delete")
@@ -375,7 +388,7 @@ def approve_document(
     doc_id: str,
     payload: DocumentApprovalPayload,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Approve or reject document — routes through multi-level workflow engine when a workflow is linked."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -388,7 +401,7 @@ def approve_document(
 def submit_for_approval(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Explicitly open an approval request for a document that requires_approval=True but has no active workflow yet."""
     doc = get_document_or_404(db, doc_id, current_user)
@@ -419,7 +432,7 @@ def create_and_upload(
     metadatos: Optional[str] = Form(None, description="JSON con los metadatos del tipo"),
     clasificacion: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Create a document record and upload the first file version in a single multipart request."""
     enforce_abac(db, current_user, "document", action="create")
@@ -517,6 +530,7 @@ def serve_local_file(
     if es_de_modulo and not token_ok:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
     if current_user is not None and not es_de_modulo:
+        _exigir_lector(db, current_user)
         doc = get_document_or_404(db, version.document_id, current_user)
         check_document_access(doc, current_user)  # raises 403 if no access
     elif es_de_modulo:
@@ -581,6 +595,8 @@ def head_local_file(
     if not version:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
     if current_user is not None:
+        if not token_ok:   # PENDIENTE 23: sin el token firmado, como el GET
+            _exigir_lector(db, current_user)
         doc = get_document_or_404(db, version.document_id, current_user)
         check_document_access(doc, current_user)
 
@@ -614,7 +630,7 @@ def docs_by_project(
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     docs_q, total = doc_svc.query_documents(db, current_user, project_id=project_id, is_archived=archived)
     docs = docs_q.offset((page - 1) * page_size).limit(page_size).all()
@@ -647,7 +663,7 @@ def docs_by_client(
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     return _por_ficha(db, current_user, response, page, page_size, client_id=client_id)
 
@@ -660,7 +676,7 @@ def docs_by_milestone(
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     return _por_ficha(db, current_user, response, page, page_size, milestone_id=milestone_id)
 
@@ -672,7 +688,7 @@ def docs_by_task(
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     docs_q, total = doc_svc.query_documents(db, current_user, task_id=task_id)
     docs = docs_q.offset((page - 1) * page_size).limit(page_size).all()
@@ -692,7 +708,7 @@ def docs_by_ticket(
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     try:
         docs_q, total = doc_svc.query_documents(db, current_user, ticket_id=ticket_id)
@@ -719,7 +735,7 @@ def add_tag(
     doc_id: str,
     payload: dict = Body(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     doc = get_document_or_404(db, doc_id, current_user)
     check_document_access(doc, current_user, DocumentAccessLevel.editor)
@@ -737,7 +753,7 @@ def remove_tag(
     doc_id: str,
     tag_name: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     enforce_abac(db, current_user, "document_tag", f"{doc_id}:{tag_name}", action="delete")
     doc = get_document_or_404(db, doc_id, current_user)
@@ -752,7 +768,7 @@ def remove_tag(
 def ai_summary(
     doc_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_LECTOR),
 ):
     """Use the configured AI provider to generate a short summary of the document.
 

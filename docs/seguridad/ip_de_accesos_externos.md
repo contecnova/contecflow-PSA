@@ -31,8 +31,8 @@ que la migración `243_bitacoras_restantes_en_cadena` (D-15) llevó esas consult
   `acceso_id`, `externo` (`auditor:<id>`, `cliente:<cliente>:<persona>`, `proveedor:<id>`), `ip`, fecha.
 - Servicio `app/services/ip_de_accesos_externos.py`:
   - `registrar` guarda la IP y devuelve `ip_ref` (id de la fila) e `ip_huella` = HMAC-SHA256(`ip_ref|ip`) con una
-    clave derivada de `SECRET_KEY` (`contecflow/ip-de-accesos-externos/v1`; las anteriores de
-    `SECRET_KEY_PREVIOUS` siguen verificando). La entrada de la cadena lleva esos dos valores en `metadata` y
+    clave del llavero de auditoría `AUDIT_CHAIN_KEYS` (`contecflow/ip-de-accesos-externos/v2`, desde el 06-12-2026;
+    antes derivada de `SECRET_KEY` con `…/v1`, que sigue verificando junto a las de `SECRET_KEY_PREVIOUS`). La entrada de la cadena lleva esos dos valores en `metadata` y
     `ip_address` vacío. Sin la clave, la huella no revela la IP ni enlaza dos consultas (lleva la referencia).
   - `ips_de` da la IP de cada entrada a quien puede verla (registro del acceso, copia RGPD) solo si la fila sigue
     y casa con la huella sellada (`integra`): una IP cambiada a mano en la tabla no se da por buena.

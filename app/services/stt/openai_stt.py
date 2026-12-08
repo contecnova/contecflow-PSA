@@ -19,21 +19,13 @@ from app.services.settings_service import outbound_ai_timeout
 
 logger = logging.getLogger(__name__)
 
-#: Clave de OpenAI recuperada de la base (`_puente_de_clave_openai_heredada` de
-#: `ai_modules`). Antes se publicaba en `os.environ["OPENAI_API_KEY"]` y se leía
-#: de ahí; segunda auditoría 2026-11 (hallazgo 16): se guarda aquí y la leen
-#: este proveedor y el respaldo de subtítulos del chat.
-_clave_heredada: str = ""
-
-
-def publicar_clave_heredada(clave: str) -> None:
-    global _clave_heredada
-    _clave_heredada = clave or ""
-
-
 def clave_openai_de_proceso() -> str:
-    """`OPENAI_API_KEY` de `Settings` o, si falta, la heredada de la base."""
-    return settings.OPENAI_API_KEY or _clave_heredada
+    """`OPENAI_API_KEY` de `Settings`.
+
+    PENDIENTE 8 (04-12-2026): fuera la clave «heredada» que se copiaba de la base (cogía el primer proveedor OpenAI
+    de cualquier empresa, sin filtrar por empresa ni descifrar). Un proveedor del centro de IA se usa por el STT `ia`.
+    """
+    return settings.OPENAI_API_KEY
 
 
 class OpenAISTTProvider(STTProvider):

@@ -23,6 +23,7 @@ import {
   PersonalizacionesDelPortal,
 } from './portal-client/portalClientContext'
 import { CambioDeContrasenaObligatorio } from './portal-client/CambioDeContrasenaObligatorio'
+import { PortalMisDatosRgpd } from './portal-client/PortalMisDatosRgpd'
 import {
   PortalShell, PortalPageHeader,
   PortalCard, PortalSection, PortalTabs,
@@ -260,6 +261,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
     { id: 'appearance', label: traducir('portal_perfil.tab_apariencia'), icon: <Palette size={14} /> },
     { id: 'language',   label: traducir('portal_perfil.tab_idioma'), icon: <Languages size={14} /> },
     { id: 'security',   label: traducir('portal_perfil.tab_seguridad'), icon: <ShieldCheck size={14} /> },
+    { id: 'privacy',    label: traducir('portal_rgpd.titulo'), icon: <ShieldCheck size={14} /> },
   ]
 
   // Elegir un tema lo previsualiza; si se sale sin guardar, vuelve el guardado.
@@ -419,6 +421,8 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
           </PortalSection>
         </PortalCard>
       )}
+
+      {tab === 'privacy' && <PortalMisDatosRgpd />}
 
       {tab === 'language' && (
         <PortalCard>

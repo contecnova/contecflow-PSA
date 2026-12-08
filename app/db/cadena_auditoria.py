@@ -7,11 +7,18 @@ Cada fila de `audit_logs` se encadena con la anterior de SU empresa:
 - `entry_hash`: HMAC-SHA256 de los campos de la fila más `seq` y `prev_hash`;
 - `chain_key_id`: huella corta de la clave con la que se firmó.
 
-La clave del HMAC se deriva de `SECRET_KEY` (como el cifrado de la casa) y no
-está en la base: quien sólo tenga acceso a la base puede cambiar una fila, pero
-no recalcular su huella, y la verificación lo encuentra. Al rotar `SECRET_KEY`,
-las filas firmadas con la anterior se siguen verificando si está en
-`SECRET_KEY_PREVIOUS`.
+La clave del HMAC no está en la base: quien sólo tenga acceso a la base puede
+cambiar una fila, pero no recalcular su huella, y la verificación lo encuentra.
+
+Llavero propio (PENDIENTE 21, 06-12-2026): las claves están en `AUDIT_CHAIN_KEYS`
+(base64, separadas por comas; la primera firma, todas verifican), independientes
+de `SECRET_KEY`. Antes se derivaban de `SECRET_KEY` y rotarla sin dejar la vieja en
+`SECRET_KEY_PREVIOUS` dejaba todas las filas anteriores como `unknown_key`. El setup
+crea el llavero si falta con una clave nueva y la que se usaba hasta entonces
+(derivada de `SECRET_KEY`). Las claves derivadas de `SECRET_KEY` y de
+`SECRET_KEY_PREVIOUS` siguen verificando (instalaciones sin llavero o lo firmado
+antes). Rotar la cadena: poner una clave nueva DELANTE en `AUDIT_CHAIN_KEYS` y no
+quitar las anteriores (`python scripts/llavero_de_auditoria.py rotar`).
 
 Lo que detecta: una fila cambiada (huella), una fila borrada del medio (hueco en
 `seq` o `prev_hash` que no casa) y una fila inventada (no se puede firmar sin la
@@ -22,7 +29,7 @@ puede comprobar que esa cabeza sigue en la cadena (`cabeza_esperada`).
 `user_id` no entra en la huella: la clave ajena es `ON DELETE SET NULL` y borrar
 un usuario lo cambia legítimamente. Su nombre (`user_name`) sí entra.
 
-La exportación se firma con Ed25519 (clave también derivada de `SECRET_KEY`); la
+La exportación se firma con Ed25519 (clave derivada de la clave actual del llavero); la
 pública está en `GET /enterprise/audit-log/chain/public-key` y dentro del propio
 fichero, para que un auditor compruebe la firma sin acceder al sistema.
 """
@@ -67,18 +74,49 @@ def _id_de_clave(clave: bytes) -> str:
     return hashlib.sha256(clave).hexdigest()[:16]
 
 
+def claves_del_llavero() -> list[bytes]:
+    """Las claves de `AUDIT_CHAIN_KEYS` (base64 de 32 bytes), en orden; las mal formadas se ignoran con aviso."""
+    from app.core.config import settings
+    salida = []
+    for trozo in (getattr(settings, "AUDIT_CHAIN_KEYS", "") or "").split(","):
+        trozo = trozo.strip()
+        if not trozo:
+            continue
+        try:
+            k = base64.b64decode(trozo, validate=True)
+        except (ValueError, TypeError):
+            k = b""
+        if len(k) == 32:
+            salida.append(k)
+        else:
+            import logging
+            logging.getLogger(__name__).warning("AUDIT_CHAIN_KEYS: una clave no es base64 de 32 bytes; se ignora")
+    return salida
+
+
+def clave_heredada_en_base64(secreto: str) -> str:
+    """La clave que se derivaba de `secreto` (SECRET_KEY): para meterla en el llavero al crearlo."""
+    return base64.b64encode(_clave_hmac(secreto)).decode()
+
+
 def claves() -> dict[str, bytes]:
-    """{id: clave} de la actual y de las anteriores; la primera es la actual."""
+    """{id: clave}: las del llavero (la primera firma) y después las derivadas de SECRET_KEY y las anteriores."""
     salida = {}
-    for s in _secretos():
-        k = _clave_hmac(s)
+    for k in claves_del_llavero() + [_clave_hmac(s) for s in _secretos()]:
         salida.setdefault(_id_de_clave(k), k)
     return salida
 
 
+def _semilla_de_firma(clave: bytes) -> bytes:
+    return hmac.new(clave, b"contecflow/audit-export-signing/v2", hashlib.sha256).digest()
+
+
 def _clave_de_firma():
-    from app.core.config import settings
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    llavero = claves_del_llavero()
+    if llavero:
+        return Ed25519PrivateKey.from_private_bytes(_semilla_de_firma(llavero[0]))
+    from app.core.config import settings   # sin llavero: como hasta ahora
     semilla = hmac.new(settings.SECRET_KEY.encode(), b"contecflow/audit-export-signing/v1", hashlib.sha256).digest()
     return Ed25519PrivateKey.from_private_bytes(semilla)
 

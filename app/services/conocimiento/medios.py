@@ -249,7 +249,7 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
     import httpx
     from app.core.config import settings
     from app.services.settings_service import outbound_ai_timeout
-    modelo = settings.WHISPER_LOCAL_MODEL or settings.WHISPER_MODEL or "whisper-1"
+    modelo = settings.STT_MODELO or settings.WHISPER_LOCAL_MODEL or settings.WHISPER_MODEL  # PENDIENTE 8: sin modelo fijo
     audio = _ffmpeg_a_wav(raw, nombre)
     datos = {"model": modelo, "response_format": "verbose_json"}
     if idioma:

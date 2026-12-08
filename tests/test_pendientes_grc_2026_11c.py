@@ -117,8 +117,8 @@ def test_el_informe_mide_revocacion_de_sesiones_y_politica_sso(db):
 
 # ── 6. Tipos retenibles nuevos ───────────────────────────────────────────────
 
-@pytest.mark.parametrize("clave,campo", [("webhook_deliveries", "webhook_id"),
-                                         ("email_logs", "to_address"), ("activity_events", "actor_id")])
+# PENDIENTE 30 (migración 270): `activity_events` se retiró (sin escritores); deja de ser tipo retenible.
+@pytest.mark.parametrize("clave,campo", [("webhook_deliveries", "webhook_id"), ("email_logs", "to_address")])
 def test_los_registros_tecnicos_se_retienen_y_se_bloquean(db, clave, campo):
     from app.services import retencion
     retencion.validar_bloqueo(clave, campo)

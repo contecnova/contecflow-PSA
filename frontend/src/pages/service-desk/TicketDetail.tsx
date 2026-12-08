@@ -47,6 +47,8 @@ import { ESTADO_TICKET, ESTADOS_TICKET_RESUELTOS, ESTADOS_TICKET_TERMINADOS } fr
 export default function TicketDetail({ ticketId, onClose, embedded = false }: { ticketId: string | null | undefined; onClose: () => void; embedded?: boolean }) {
   const t = useAppT()
   const puedeVerTicketAPr = useAuth().puede('ticket_pr.ver')
+  // PENDIENTE 23 (06-12-2026): los documentos piden `documentos.ver` (los externos no la tienen).
+  const puedeVerDocumentos = useAuth().puede('documentos.ver')
   const qc = useQueryClient()
   const toast = useToast()
   const [commentText, setCommentText] = useState('')
@@ -500,7 +502,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           </div>
 
           <SeguirYFusionar ticketId={ticketId} />
-          {ticketId && <div className="u-mb-20"><DocumentosDeFicha entidad="ticket" id={ticketId} /></div>}
+          {ticketId && puedeVerDocumentos && <div className="u-mb-20"><DocumentosDeFicha entidad="ticket" id={ticketId} /></div>}
           <div className="u-mb-20"><AdjuntosPorCanalDelTicket ticketId={ticketId} /></div>
           <div className="u-mb-20"><LeccionesDeOrigen origen="ticket" id={ticketId} cerrado={ESTADOS_TICKET_RESUELTOS.includes(String(ticket?.status))} /></div>
 

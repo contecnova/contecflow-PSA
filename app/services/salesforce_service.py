@@ -46,38 +46,55 @@ def get_salesforce_connector(db: Session, connector_id: str):
     )
 
 
-def find_opportunity_by_external_id(db: Session, sf_id: str):
-    """Return existing Opportunity matched by external_id, or None."""
+def find_opportunity_by_external_id(db: Session, sf_id: str, org_id: Optional[str] = None):
+    """La oportunidad ya importada con ese id de Salesforce, o None. Con `org_id`, solo dentro de esa empresa
+    (PENDIENTE 16: el trabajo de fondo puede no tener la sesión filtrada y el mismo id podía casar con otra)."""
+    q = db.query(Opportunity).filter(Opportunity.external_id == sf_id)
+    if org_id:
+        q = q.filter(Opportunity.organization_id == org_id)
+    return q.first()
 
-    if not hasattr(Opportunity, "external_id"):
-        return None
-    return db.query(Opportunity).filter(Opportunity.external_id == sf_id).first()
+
+def _cliente_de(sf_opp: dict) -> str:
+    """Nombre de la cuenta (nunca su id: no se enseñan identificadores) o, sin cuenta, «Salesforce»."""
+    cuenta = sf_opp.get("Account") or {}
+    return str((cuenta.get("Name") if isinstance(cuenta, dict) else None) or "Salesforce")[:255]
 
 
-def upsert_opportunity(db: Session, sf_opp: dict, mapped_stage: str, close_date: Optional[date]) -> None:
-    """Create or update a local Opportunity from a Salesforce record."""
+def upsert_opportunity(db: Session, sf_opp: dict, mapped_stage: str, close_date: Optional[date],
+                       org_id: Optional[str] = None) -> None:
+    """Crea o pone al día la oportunidad local de un registro de Salesforce.
 
+    PENDIENTE 16 (04-12-2026): el alta fallaba siempre (`code` NOT NULL sin valor); además la fecha de cierre no se
+    guardaba (el campo es `expected_close_date`) y el cliente quedaba con el id de la cuenta de Salesforce.
+    """
+    from app.models.pipeline import OpportunityStage
     sf_id = sf_opp.get("Id")
-    existing = find_opportunity_by_external_id(db, sf_id)
-
+    existing = find_opportunity_by_external_id(db, sf_id, org_id)
+    etapa = OpportunityStage(mapped_stage)
     if existing:
-        existing.name = sf_opp.get("Name", existing.name)
+        existing.name = (sf_opp.get("Name") or existing.name)[:255]
         existing.expected_revenue = sf_opp.get("Amount") or existing.expected_revenue
-        existing.stage = mapped_stage
-        if close_date and hasattr(existing, "close_date"):
-            existing.close_date = close_date
-    else:
-        new_opp = Opportunity(
-            name=sf_opp.get("Name", "Imported from Salesforce"),
-            client_name=sf_opp.get("AccountId", "Salesforce Account"),
-            stage=mapped_stage,
-            expected_revenue=sf_opp.get("Amount") or 0,
-        )
-        if hasattr(new_opp, "external_id"):
-            new_opp.external_id = sf_id
-        if close_date and hasattr(new_opp, "close_date"):
-            new_opp.close_date = close_date
-        db.add(new_opp)
+        existing.stage = etapa
+        if sf_opp.get("Account"):
+            existing.client_name = _cliente_de(sf_opp)
+        if close_date:
+            existing.expected_close_date = close_date
+        return
+    from app.services.numbering import next_numbered_code
+    new_opp = Opportunity(
+        code=next_numbered_code(db, "opportunity", prefix="OPP", padding=4, org_id=org_id),
+        name=(sf_opp.get("Name") or "Salesforce")[:255],
+        client_name=_cliente_de(sf_opp),
+        stage=etapa,
+        expected_revenue=sf_opp.get("Amount") or 0,
+        external_id=sf_id,
+        expected_close_date=close_date,
+    )
+    if org_id:
+        new_opp.organization_id = org_id
+    db.add(new_opp)
+    db.flush()   # el siguiente código de la numeración ya ve este
 
 
 def commit_opportunities(db: Session) -> None:
@@ -115,7 +132,6 @@ STAGE_MAP = {
 
 def preparar_sincronizacion(db: Session, instance_id: str, org_id: Optional[str]):
     """(instancia, url, token) o ErrorDeDominio 404/400/503, como antes."""
-    import json
     import logging
 
     inst = get_salesforce_instance(db, instance_id, org_id)
@@ -193,7 +209,7 @@ def sincronizar_oportunidades(db: Session, *, instance_id: str, direction: str,
                 resp = client.get(
                     f"{sf_base}/services/data/{_version_de_api()}/query",
                     params={
-                        "q": "SELECT Id,Name,Amount,StageName,CloseDate,AccountId FROM Opportunity WHERE IsClosed=false LIMIT 200"
+                        "q": "SELECT Id,Name,Amount,StageName,CloseDate,Account.Name FROM Opportunity WHERE IsClosed=false LIMIT 200"
                     },
                     headers={"Authorization": f"Bearer {access_token}"},
                 )
@@ -210,8 +226,12 @@ def sincronizar_oportunidades(db: Session, *, instance_id: str, direction: str,
                 close_date = date.fromisoformat(sf_opp["CloseDate"]) if sf_opp.get("CloseDate") else None
             except ValueError:
                 close_date = None
-            upsert_opportunity(db, sf_opp, mapped_stage, close_date)
-            synced_in += 1
+            try:
+                upsert_opportunity(db, sf_opp, mapped_stage, close_date, org_id or inst.organization_id)
+                synced_in += 1
+            except Exception as exc:  # noqa: BLE001  una oportunidad mala no para las demás
+                logging.getLogger(__name__).warning("salesforce: oportunidad no importada", exc_info=True)
+                errors.append(f"Salesforce opportunity: {type(exc).__name__}")
 
         if sf_opps:
             commit_opportunities(db)

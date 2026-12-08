@@ -65,6 +65,7 @@ Medido en el código. «Arreglado» lleva comentario fechado 29-11-2026 en el si
 
 | Fichero (antes del arreglo) | Riesgo | Arreglo |
 |---|---|---|
+| `app/services/currency_rates_service.py` (`get_rate`, `get_rate_inverse`, `TablaDeTipos`) — PENDIENTE 20, 06-12-2026 | **Medio** (dinero). La consulta de tipos confiaba en el filtro de la sesión: en una sesión sin empresa (tarea de fondo que recorre todo) veía los tipos propios de todas las empresas y, a igual fecha, podía coger el de otra | Toda consulta de tipos se acota en el SQL a la empresa (la indicada con `tipos_de_la_empresa`/`organization_id=` o la de la sesión) y a los globales; sin empresa, solo globales. La rentabilidad usa la empresa del proyecto. La tabla precargada es de una sola empresa |
 | `app/db/session.py` `_sellar_organizacion` | **Alto.** Los modelos `_tenant_filter_include_global` (ajustes, catálogos, tipos de cambio, proveedores de IA, matriz GRC) no se sellaban: lo que una empresa creaba sin poner la empresa quedaba **global** y lo leían todas (plantillas del Report Builder, estado del despliegue de cambios, planes de impacto, estadísticas de autorresolución, marca de aviso de rotación) | Se sellan en las sesiones de empresa; una fila global solo la crea el superadmin o quien declara `fila_global` |
 | `app/db/session.py` `_acotar_core` y criterio ORM masivo | **Alto.** Un UPDATE/DELETE masivo de una empresa sobre un catálogo llevaba `org = X OR org IS NULL`: cambiaba o borraba el valor común de todas | Estricto en escrituras masivas |
 | `app/db/session.py` (sin guarda de escritura) | **Alto.** Una fila nueva con `organization_id` de otra empresa (llegado en el cuerpo de la petición) o una fila movida de empresa se guardaban en SQLite; en Postgres las cortaba RLS sin mensaje. El cambio de una fila global por una empresa no lo cortaba nadie (RLS la enseña a todas) | Guarda `_vigilar_escrituras_entre_empresas` en `TenantSession` |
@@ -92,6 +93,10 @@ Medido en el código. «Arreglado» lleva comentario fechado 29-11-2026 en el si
 
 ### 3.2 Revisado y correcto
 
+- **Caché de rol, matriz GRC y ABAC** (PENDIENTE 14, 06-12-2026; `app/core/cache_de_politicas.py`): clave con la
+  empresa en los tres espacios (rol: empresa, rol personalizado y rol base; GRC: empresa, rol, módulo y acción; ABAC:
+  empresa). Guarda valores simples, nunca filas del ORM. Se vacía al escribir esas tablas y en los demás workers por
+  Redis.
 - **SQL a mano**: 22 ficheros, todos con motivo (DDL, cerrojos, `order_by(text(...))` sobre consultas filtradas,
   pgvector solo entre ids ya filtrados, resumen con `WHERE organization_id`). Lista en el guardián.
 - **`sin_filtro_de_tenant`**: 101 bloques en 67 ficheros revisados uno a uno; todos acotan en la misma consulta
@@ -196,8 +201,8 @@ configurables (§7.3).
   avisa de que ya no se le entrega.
 - **Enlaces de estado de proyecto emitidos antes de la migración 217** dejan de valer (no tienen fila; plazo máximo
   72 h). No hay pantalla que los cree (solo la API), así que no hay botón que cambiar.
-- **Filas antiguas** escritas como globales: el script de §6.6 está listo; hay que ejecutarlo en cada instalación
-  (no se ha ejecutado contra ninguna base real).
+- **Filas antiguas** escritas como globales: desde el 04-12-2026 (PENDIENTE 11) `scripts/migrar.py` aplica el script
+  de §6.6 tras cada migración (setup local y servicio `migrate` de Docker); el informe se guarda solo si había filas.
 - **`app/services/analitica/`** (motor analítico en construcción por otro encargo): diseñado con `app.tenant` y
   vistas filtradas; revisar su aislamiento al cerrarlo (está en las listas del guardián como paquete).
 
@@ -293,7 +298,7 @@ o usados hace más de 30 días. Lo que dice la auditoría (alta, revocación, ve
 ### 6.6 Filas antiguas escritas como globales
 
 `app/services/filas_globales.py` + `scripts/asignar_filas_globales.py` (sin `--aplicar` solo informa; idempotente:
-solo mira filas sin empresa). Solo las claves de los seis servicios corregidos:
+solo mira filas sin empresa). Lo ejecuta solo `scripts/migrar.py` en cada setup con `--aplicar --solo-si-hay`. Solo las claves de los seis servicios corregidos:
 
 | Clave | Empresa deducida de |
 |---|---|

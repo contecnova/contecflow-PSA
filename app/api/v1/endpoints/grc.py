@@ -398,7 +398,7 @@ def delete_sod_rule(
     _log_grc(db, current_user.id, "sod_rule_deleted", "sod_rule", rule.id,
              {"module_a": rule.module_a, "action_a": rule.action_a, "module_b": rule.module_b,
               "action_b": rule.action_b}, severity="critical")
-    grc_svc.delete_sod_rule_db(db, rule)
+    grc_svc.delete_sod_rule_db(db, rule, current_user.id)
     return APIResponse.ok(data={"ok": True})
 
 
@@ -428,11 +428,17 @@ def sod_check(
     # vigila el registro de autoaprobaciones) no puede dar conflicto aquí. Antes
     # se callaba y parecía «sin conflictos»; ahora se dice.
     no_evaluables = [rule.id for rule in rules
-                     if not any((r, rule.module_a, rule.action_a) in efectiva for r in DEFAULT_MATRIX)
-                     or not any((r, rule.module_b, rule.action_b) in efectiva for r in DEFAULT_MATRIX)]
+                     if not json.loads(rule.roles_conflict or "[]") and (not any((r, rule.module_a, rule.action_a) in efectiva for r in DEFAULT_MATRIX)
+                     or not any((r, rule.module_b, rule.action_b) in efectiva for r in DEFAULT_MATRIX))]
     for rule in rules:
-        for role in DEFAULT_MATRIX:   # los roles de la matriz (UserRole), no una lista aparte
-            if efectiva.get((role, rule.module_a, rule.action_a)) and                     efectiva.get((role, rule.module_b, rule.action_b)):
+        # PENDIENTE 6 (04-12-2026): `roles_conflict` (roles con conflicto conocido, que declara quien
+        # mantiene la regla) no se evaluaba: una regla que la matriz no puede comprobar quedaba muda.
+        # Ahora cuenta también: el rol sale como conflicto «declarado» aunque la matriz no lo vea.
+        declarados = set(json.loads(rule.roles_conflict or "[]"))
+        for role in list(DEFAULT_MATRIX) + sorted(declarados - set(DEFAULT_MATRIX)):
+            por_matriz = bool(efectiva.get((role, rule.module_a, rule.action_a))
+                              and efectiva.get((role, rule.module_b, rule.action_b)))
+            if por_matriz or role in declarados:
                 violations.append({
                     "rule_id": rule.id,
                     "rule_description": grc_svc.serialize_sod_rule(rule)["description"],
@@ -440,6 +446,7 @@ def sod_check(
                     "module_b": rule.module_b, "action_b": rule.action_b,
                     "risk": rule.risk,
                     "conflicting_role": role,
+                    "source": "matrix" if por_matriz else "declared",
                     "mitigated": bool(rule.mitigated_by_workflow_id),
                 })
     return APIResponse.ok(data={"violations": violations, "count": len(violations),
@@ -475,7 +482,7 @@ def resolve_violation(
         raise error(409, "violacion_ya_resuelta")
     _log_grc(db, current_user.id, "sod_violation_resolved", "sod_violation", violation_id,
              {"note": payload.resolution_note}, severity="info")
-    grc_svc.resolve_violation_db(db, v, payload.resolution_note)
+    grc_svc.resolve_violation_db(db, v, payload.resolution_note, current_user.id)
     return APIResponse.ok(data=_violation_out(v))
 
 

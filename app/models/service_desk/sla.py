@@ -47,19 +47,8 @@ class EscalationRule(Base):
     group        = relationship("AgentGroup", foreign_keys=[group_id])
     target_group = relationship("AgentGroup", foreign_keys=[target_group_id])
 
-class EscalationLog(Base):
-    """Registro de cada vez que se activó una regla de escalada."""
-    __tablename__ = "sd_escalation_logs"
-
-    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    rule_id    = Column(String(36), ForeignKey("sd_escalation_rules.id", ondelete="RESTRICT"), nullable=False, index=True)
-    ticket_id  = Column(String(36), ForeignKey("sd_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
-    action_taken = Column(String(255), nullable=True)
-    triggered_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    rule   = relationship("EscalationRule")
-    ticket = relationship("Ticket")
+# PENDIENTE 30 (07-12-2026, migración 270): `EscalationLog` (`sd_escalation_logs`) retirado: el disparo de una
+# regla es el evento `escalated` de la auditoría común con `rule_id` (escalation_service._disparos).
 
 class OnCallSchedule(Base):
     """Guardia de soporte por grupo. Define quién responde P1/P2 fuera de horario."""

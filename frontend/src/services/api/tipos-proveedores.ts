@@ -35,6 +35,8 @@ export type TonoDePuntuacion = 'ok' | 'warning' | 'critical' | string
 
 /** D-19 (migración 255): roles de la ficha única de tercero (`proveedores.tipos.ROLES`). */
 export type RolDeTercero = 'subcontrata' | 'fabricante' | 'certificacion' | 'proveedor'
+/** Los roles de la ficha única de tercero, en su orden (`app/services/proveedores/tipos.ROLES`). */
+export const ROLES_DE_TERCERO: readonly RolDeTercero[] = ['subcontrata', 'fabricante', 'certificacion', 'proveedor']
 /** Categoría del tercero como fabricante (`tipos.CATEGORIAS_DE_FABRICANTE`). */
 export type CategoriaDeFabricante = 'software' | 'hardware' | 'saas' | 'cloud' | 'telecom' | 'consulting' | 'other'
 

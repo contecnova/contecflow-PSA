@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -33,7 +32,6 @@ logger = logging.getLogger(__name__)
 
 _KEY_CONSENT = "bi.gdpr.consent"
 _KEY_CONSENT_HISTORY = "bi.gdpr.consent_history"
-_KEY_DSR = "bi.gdpr.dsr"
 _KEY_MASKS = "bi.gdpr.field_masks"
 
 def _plazo_dsr(db: Session, org_id: Optional[str]) -> int:
@@ -63,7 +61,7 @@ def _get_setting(db: Session, key: str, org_id: Optional[str], default: Any) -> 
         return default
 
 
-def _set_setting(db: Session, key: str, org_id: Optional[str], value: Any) -> None:
+def _set_setting(db: Session, key: str, org_id: Optional[str], value: Any, commit: bool = True) -> None:
     payload = json.dumps(value, ensure_ascii=False)
     q = db.query(AppSetting).filter(AppSetting.key == key)
     q = q.filter(AppSetting.organization_id == org_id) if org_id else q.filter(AppSetting.organization_id.is_(None))
@@ -73,7 +71,8 @@ def _set_setting(db: Session, key: str, org_id: Optional[str], value: Any) -> No
         db.add(row)
     else:
         row.value = payload
-    db.commit()
+    if commit:
+        db.commit()
 
 
 # ── Consent management ────────────────────────────────────────────────────────
@@ -148,7 +147,13 @@ def _consentimientos(db: Session, org_id: Optional[str]) -> dict:
 
 
 def get_consent(db: Session, *, user_id: str, org_id: Optional[str], purpose: str = "analytics") -> Optional[dict]:
-    return _consentimientos(db, org_id).get(user_id, {}).get(purpose)
+    registro = _consentimientos(db, org_id).get(user_id, {}).get(purpose)
+    # Migración 263 (PENDIENTE 7): con el tratamiento limitado (art. 18) no hay consentimiento que valga.
+    from app.services.cab_service.gdpr import esta_limitado
+    if org_id and esta_limitado(db, org_id, user_id=user_id, email=user_id if "@" in str(user_id) else None,
+                                ref=user_id):
+        return {**(registro or {"user_id": user_id, "purpose": purpose}), "consented": False, "restricted": True}
+    return registro
 
 
 def list_consents(db: Session, *, org_id: Optional[str]) -> list[dict]:
@@ -169,24 +174,13 @@ def get_consent_history(db: Session, *, user_id: str, org_id: Optional[str]) -> 
 
 # ── DSR (Data Subject Requests) ───────────────────────────────────────────────
 
-# ── Un solo registro de solicitudes RGPD (auditoría 22-11-2026, A60 + 05·H5) ──
+# ── Un solo registro de solicitudes RGPD (auditoría 22-11-2026 A60 + 05·H5; PENDIENTE 7, migración 263) ──
 #
-# `/bi/gdpr/dsr` llevaba un registro PARALELO (blob JSON en `AppSetting`) al de
-# `/gdpr/requests` (tabla `gdpr_requests`, `cab_service/gdpr.py`): las
-# solicitudes de un interesado quedaban repartidas, la supresión se marcaba
-# «completed» ANTES de borrar (y también si no se borraba: la vía sin
-# `execute_erasure_pipeline` solo revocaba el consentimiento), y rectificación
-# y restricción se aceptaban sin aplicarse. Ahora:
-#
-# - las solicitudes NUEVAS se crean en `gdpr_requests` (el registro único) y se
-#   resuelven con `cab_service.gdpr.process_gdpr_request` (el mismo circuito:
-#   bloqueo legal, supresión completa, copia cifrada con caducidad);
-# - `restriction` no tiene circuito: se rechaza con 422 (`rgpd_tipo_no_soportado`);
-# - las antiguas del blob se siguen listando y resolviendo, pero una supresión
-#   solo se marca completada DESPUÉS de borrar, y nunca sin borrar.
-
-_TIPOS_CANONICOS = ("erasure", "portability", "rectification")
-
+# `/bi/gdpr/dsr` llevaba un registro PARALELO (blob JSON en `AppSetting`, clave `bi.gdpr.dsr`) al de
+# `/gdpr/requests` (tabla `gdpr_requests`, `cab_service/gdpr.py`). Desde la migración 263 TODAS las
+# solicitudes van a `gdpr_requests` y se resuelven por su circuito (bloqueo legal, supresión completa, copia
+# cifrada con caducidad, limitación del art. 18): la persona de la aplicación por `subject_user_id`, el que
+# solo existe en los consentimientos de BI por `subject_ref`. La migración pasó el blob a la tabla y lo borró.
 
 def _canonica(db: Session, dsr_id: str, org_id: Optional[str]):
     from app.models.cab import GDPRRequest
@@ -199,7 +193,7 @@ def _canonica(db: Session, dsr_id: str, org_id: Optional[str]):
 def _de_canonica(r) -> dict:
     return {
         "id": r.id,
-        "subject_id": r.subject_user_id or r.subject_email,
+        "subject_id": r.subject_user_id or r.subject_email or r.subject_ref,
         "request_type": getattr(r.request_type, "value", r.request_type),
         "status": getattr(r.status, "value", r.status),
         "requester_user_id": r.requestor_id,
@@ -224,42 +218,33 @@ def create_dsr(
     requester_user_id: str,
     notes: Optional[str] = None,
 ) -> dict:
-    """Alta de una solicitud del interesado.
+    """Alta de una solicitud del interesado en el registro ÚNICO (`gdpr_requests`).
 
-    Si el interesado es una persona de la empresa (y quien pide, un usuario),
-    va al registro ÚNICO (`gdpr_requests`) y se resuelve por su circuito. Si es
-    solo un identificador de consentimiento de BI (no una persona de la
-    aplicación), queda en el registro de BI, con las mismas reglas: la
-    supresión solo se completa ejecutándola. `restriction` → 422.
+    Si el interesado es una persona de la empresa va por `subject_user_id`; si es un correo, por
+    `subject_email`; si solo existe en los consentimientos de BI, por `subject_ref` (migración 263).
     """
-    if request_type == "restriction":
-        raise ErrorConCodigo("rgpd_tipo_no_soportado", tipo=request_type)
     from types import SimpleNamespace
     from app.models.cab import GDPRRequest, GDPRRequestType
     from app.models.user import User
+    from app.services.cab_service.gdpr import create_gdpr_request
+    try:
+        tipo = GDPRRequestType(request_type)
+    except ValueError:
+        raise ErrorConCodigo("rgpd_tipo_no_soportado", tipo=request_type)
+    solicitante = db.query(User).filter(User.id == requester_user_id).first()
+    if solicitante is None:
+        raise ErrorConCodigo("sin_permiso")
     q_sujeto = db.query(User.id).filter(User.id == subject_id)
     if org_id:
         q_sujeto = q_sujeto.filter(User.organization_id == org_id)
-    solicitante = db.query(User).filter(User.id == requester_user_id).first()
-    if request_type in _TIPOS_CANONICOS and solicitante is not None and q_sujeto.first() is not None:
-        from app.services.cab_service.gdpr import create_gdpr_request
-        payload = SimpleNamespace(request_type=GDPRRequestType(request_type), subject_user_id=subject_id,
-                                  subject_email=None, notes=notes)
-        res = create_gdpr_request(payload, solicitante, db)
-        return _de_canonica(db.query(GDPRRequest).filter(GDPRRequest.id == res["id"]).first())
-
-    from datetime import timedelta
-    now = datetime.now(timezone.utc)
-    dsrs: dict = _get_setting(db, _KEY_DSR, org_id, {})
-    dsr_id = str(uuid.uuid4())
-    dsrs[dsr_id] = {
-        "id": dsr_id, "subject_id": subject_id, "request_type": request_type, "status": "pending",
-        "requester_user_id": requester_user_id, "notes": notes, "created_at": now.isoformat(),
-        "deadline": (now + timedelta(days=_plazo_dsr(db, org_id))).isoformat(),
-        "resolved_at": None, "resolution_notes": None, "export_data": None,
-    }
-    _set_setting(db, _KEY_DSR, org_id, dsrs)
-    return dsrs[dsr_id]
+    es_persona = q_sujeto.first() is not None
+    es_correo = not es_persona and "@" in (subject_id or "")
+    payload = SimpleNamespace(request_type=tipo, notes=notes,
+                              subject_user_id=subject_id if es_persona else None,
+                              subject_email=subject_id if es_correo else None,
+                              subject_ref=None if (es_persona or es_correo) else subject_id)
+    res = create_gdpr_request(payload, solicitante, db)
+    return _de_canonica(db.query(GDPRRequest).filter(GDPRRequest.id == res["id"]).first())
 
 
 def completar_con_copia(db: Session, *, dsr_id: str, org_id: Optional[str], actor, copia: dict) -> dict:
@@ -290,65 +275,33 @@ def resolve_dsr(
     actor=None,
 ) -> dict:
     canonica = _canonica(db, dsr_id, org_id)
-    if canonica is not None:
-        tipo = getattr(canonica.request_type, "value", canonica.request_type)
-        if tipo == "erasure" and not execute_erasure_pipeline:
-            # A60: una supresión no se «resuelve» sin borrar.
-            raise ErrorConCodigo("rgpd_borrado_sin_ejecutar")
-        if actor is None:
-            raise ErrorConCodigo("sin_permiso")
-        from app.services.cab_service.gdpr import process_gdpr_request
-        res = process_gdpr_request(canonica.id, actor, db)
-        db.refresh(canonica)
-        entrada = _de_canonica(canonica)
-        entrada["resolution_notes"] = resolution_notes
-        if tipo == "erasure":
-            entrada["erasure_report"] = res.get("data")
-        else:
-            entrada["export_data"] = res.get("data")
-        return entrada
-
-    dsrs: dict = _get_setting(db, _KEY_DSR, org_id, {})
-    if dsr_id not in dsrs:
+    if canonica is None:
         raise ErrorConCodigo("no_encontrado", detail=f"DSR '{dsr_id}' not found", que="solicitud_rgpd")
-
-    # Borrado. Revisión 2026-11: antes se registraba primero la revocación, que
-    # volvía a escribir el identificador del interesado en consentimientos e
-    # historial justo antes de borrar. Con el borrado, se borra todo y la
-    # solicitud guarda el identificador seudonimizado.
-    # Auditoría 22-11-2026 (A60): se borra PRIMERO y solo después se marca
-    # completada; sin ejecutar el borrado, una supresión no se cierra.
-    if dsrs[dsr_id]["request_type"] == "erasure":
-        if not execute_erasure_pipeline:
-            raise ErrorConCodigo("rgpd_borrado_sin_ejecutar")
-        if actor is not None:
-            from app.models.user import User
-            from app.services.supresion_service import exigir_sin_bloqueo_legal
-            sujeto_u = db.query(User).filter(User.id == dsrs[dsr_id]["subject_id"]).first()
-            if sujeto_u is not None:
-                exigir_sin_bloqueo_legal(db, sujeto_u)
-        sujeto = dsrs[dsr_id]["subject_id"]
-        report = execute_erasure(db, subject_id=sujeto, org_id=org_id)
-        report["subject_id"] = _anon_hash(sujeto)
-        dsrs[dsr_id]["erasure_report"] = report
-        dsrs[dsr_id]["subject_id"] = _anon_hash(sujeto)
-    elif dsrs[dsr_id]["request_type"] == "restriction":
-        raise ErrorConCodigo("rgpd_tipo_no_soportado", tipo="restriction")
-
-    dsrs[dsr_id]["status"] = "completed"
-    dsrs[dsr_id]["resolved_at"] = _iso_now()
-    dsrs[dsr_id]["resolution_notes"] = resolution_notes
-    _set_setting(db, _KEY_DSR, org_id, dsrs)
-    return dsrs[dsr_id]
+    tipo = getattr(canonica.request_type, "value", canonica.request_type)
+    if tipo == "erasure" and not execute_erasure_pipeline:
+        # A60: una supresión no se «resuelve» sin borrar.
+        raise ErrorConCodigo("rgpd_borrado_sin_ejecutar")
+    if actor is None:
+        raise ErrorConCodigo("sin_permiso")
+    from app.services.cab_service.gdpr import process_gdpr_request
+    res = process_gdpr_request(canonica.id, actor, db)
+    db.refresh(canonica)
+    entrada = _de_canonica(canonica)
+    entrada["resolution_notes"] = resolution_notes
+    if tipo == "erasure":
+        entrada["erasure_report"] = res.get("data")
+    else:
+        entrada["export_data"] = res.get("data")
+    return entrada
 
 
 def list_dsrs(db: Session, *, org_id: Optional[str], status: Optional[str] = None) -> list[dict]:
-    """Las del registro único (`gdpr_requests`) y las antiguas del blob de BI."""
+    """Las solicitudes del registro único (`gdpr_requests`)."""
     from app.models.cab import GDPRRequest
     q = db.query(GDPRRequest)
     if org_id:
         q = q.filter(GDPRRequest.organization_id == org_id)
-    dsrs = [_de_canonica(r) for r in q.all()] + list(_get_setting(db, _KEY_DSR, org_id, {}).values())
+    dsrs = [_de_canonica(r) for r in q.all()]
     if status:
         dsrs = [d for d in dsrs if d["status"] == status]
     return sorted(_con_etiquetas(db, org_id, dsrs), key=lambda d: d.get("created_at") or "", reverse=True)
@@ -415,10 +368,7 @@ def get_dsr_stats(db: Session, *, org_id: Optional[str]) -> dict:
 
 def get_dsr(db: Session, *, dsr_id: str, org_id: Optional[str]) -> Optional[dict]:
     canonica = _canonica(db, dsr_id, org_id)
-    if canonica is not None:
-        return _de_canonica(canonica)
-    dsrs: dict = _get_setting(db, _KEY_DSR, org_id, {})
-    return dsrs.get(dsr_id)
+    return _de_canonica(canonica) if canonica is not None else None
 
 
 def execute_portability(db: Session, *, subject_id: str, org_id: Optional[str]) -> dict:
@@ -563,7 +513,19 @@ def _anon_hash(value: str) -> str:
                                   hashlib.sha256).hexdigest()[:16] + "]"
 
 
-def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str]) -> dict:
+def _purgar_consentimientos(db: Session, claves: set, org_id: Optional[str], commit: bool, report: dict) -> None:
+    """Quita sus entradas de consentimiento y su historial (sin datos personales históricos)."""
+    for clave_ajuste, nombre in ((_KEY_CONSENT, "consent"), (_KEY_CONSENT_HISTORY, "consent_history")):
+        datos: dict = _get_setting(db, clave_ajuste, org_id, {}) or {}
+        quitadas = [k for k in claves if k in datos]
+        for k in quitadas:
+            del datos[k]
+        if quitadas:
+            _set_setting(db, clave_ajuste, org_id, datos, commit=commit)
+            report["operations"].append({"table": f"appsetting[bi.gdpr.{nombre}]", "action": "deleted"})
+
+
+def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str], commit: bool = True) -> dict:
     """
     Physically anonymise personal data for *subject_id* across all relevant tables.
 
@@ -625,15 +587,9 @@ def execute_erasure(db: Session, *, subject_id: str, org_id: Optional[str]) -> d
         report["operations"].append({"table": "duckdb", "action": detalle["almacen"]})
 
     # ── Purge analytics consent & DSR snapshot (no historical PII) ───────────
-    claves = {subject_id} | ({user.id} if user else set())
-    for clave_ajuste, nombre in ((_KEY_CONSENT, "consent"), (_KEY_CONSENT_HISTORY, "consent_history")):
-        datos: dict = _get_setting(db, clave_ajuste, org_id, {}) or {}
-        quitadas = [k for k in claves if k in datos]
-        for k in quitadas:
-            del datos[k]
-        if quitadas:
-            _set_setting(db, clave_ajuste, org_id, datos)
-            report["operations"].append({"table": f"appsetting[bi.gdpr.{nombre}]", "action": "deleted"})
+    _purgar_consentimientos(db, {subject_id} | ({user.id} if user else set()), org_id, commit, report)
 
-    db.commit()
+    # Migración 263: dentro de una solicitud del registro único la confirma su circuito (una transacción).
+    if commit:
+        db.commit()
     return report

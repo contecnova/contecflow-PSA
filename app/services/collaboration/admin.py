@@ -285,9 +285,10 @@ def guardar_tokens_de_oauth(
         guardar_secreto_de_conexion(db, proveedor=CONEXION_COLABORACION, conexion_id=fila.id, clave=clave,
                                     valor=token_data.get(clave) or None, organization_id=fila.organization_id)
     caduca_en = token_data.get("expires_in")
-    if caduca_en:
-        fila.token_expires_at = utcnow() + timedelta(seconds=int(caduca_en))
+    # PENDIENTE 24: sin `expires_in`, caducidad desconocida (se refresca tras un 401), no la del token anterior.
+    fila.token_expires_at = utcnow() + timedelta(seconds=int(caduca_en)) if caduca_en else None
     config = dict(fila.config or {})
+    config.pop("requiere_autorizar", None)   # PENDIENTE 24: autorizada otra vez (o refrescada)
     for clave in CLAVES_DE_TOKEN_A_CONFIG:
         if clave in token_data:
             config[clave] = token_data[clave]

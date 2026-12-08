@@ -22,6 +22,4 @@ export const BILLING_TYPES: unknown = constants.BILLING_TYPES
 export const INTEGRATION_CATALOG: unknown = businessConfig.INTEGRATION_CATALOG
 
 // Proveedores AI y docs
-export const PROVIDER_META: unknown = businessConfig.PROVIDER_META
-export const PROVIDER_DOCS: unknown = constants.PROVIDER_DOCS
 

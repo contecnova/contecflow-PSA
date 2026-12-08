@@ -366,7 +366,7 @@ const textos: TextosLineales = {
   },
   "uat_acceptance": {
     "name": "UAT — User Acceptance Testing",
-    "description": "Aceptación de entregables por el cliente.",
+    "description": "Aceptación de entregables por el cliente en el portal: el equipo prepara la sesión con sus casos y el entorno (las credenciales de prueba se guardan cifradas), el cliente con permiso de aprobar ejecuta los casos (pendiente, superado, fallido u omitido), reporta defectos y firma con superada, fallida o condicionada; cualquier otro resultado se rechaza.",
     "steps": [
       "Plan UAT",
       "Ejecución",
@@ -770,9 +770,9 @@ const textos: TextosLineales = {
   },
   "ai_governance": {
     "name": "Gobierno de la IA",
-    "description": "La empresa registra proveedores de IA con su clave cifrada, enruta modelos por función, fija el tope de gasto, activa módulos y define salvaguardas (datos personales, palabras prohibidas, tokens); cada petición pasa por ellas y queda en los registros de evaluación, uso y acciones.",
+    "description": "La empresa registra proveedores de IA (cualquiera del catálogo: en la nube, locales o compatibles con OpenAI; para chat, vectores, voz a texto y visión) con su clave cifrada, enruta modelos por función, fija el tope de gasto, activa módulos y define salvaguardas (datos personales, palabras prohibidas, tokens); cada petición pasa por ellas y queda en los registros de evaluación, uso y acciones.",
     "steps": [
-      "Registrar proveedor y clave cifrada",
+      "Registrar proveedor del catálogo (nube o local) y clave cifrada",
       "Enrutar modelos y fijar el tope diario",
       "Activar los módulos de IA",
       "Definir salvaguardas",
@@ -895,6 +895,18 @@ const textos: TextosLineales = {
       "Decidir el paso: segregación de funciones y quórum comunes",
       "Ejecutar la acción del catálogo común (automatización y diseñador, en el motor BPMN)",
       "Registrar la ejecución con su duración"
+    ]
+  },
+  "portal_user_access": {
+    "name": "Acceso de un usuario del portal (invitación)",
+    "description": "El equipo da acceso al portal a una persona del cliente (alta, «Reenviar acceso» o «Establecer contraseña» con envío). Nunca se manda una contraseña por correo: el titular recibe una invitación con un enlace de un solo uso y con caducidad, elige su contraseña con la política de la empresa y se cierran sus sesiones anteriores. Todo queda auditado sin el enlace ni la contraseña.",
+    "steps": [
+      "Alta, reenvío o contraseña puesta por el equipo",
+      "Contraseña aleatoria que nadie conoce (o la puesta a mano, con la política)",
+      "Invitación por correo con enlace de un solo uso y caducidad",
+      "El titular elige su contraseña con la política de la empresa",
+      "Cierre de las sesiones anteriores del portal",
+      "Auditoría sin enlace ni contraseña"
     ]
   }
 }

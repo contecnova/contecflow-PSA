@@ -14,13 +14,9 @@ submodulos por responsabilidad, sin cambiar el codigo:
 """
 
 from app.services.activity_service.actividad import (  # noqa: F401
-    emit_activity,
     create_notification,
     parse_and_store_mentions,
     get_new_notifications,
-    get_new_activity_events,
-    activity_feed_payload,
-    project_activity_payload,
     my_mentions_payload,
     mark_mention_read_record,
 )

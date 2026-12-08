@@ -177,7 +177,12 @@ contecflow es una plataforma **PSA + ITSM multiempresa**: una sola instalación 
 
 ### 1.3 Componentes y versiones
 
-Versiones fijadas en `requirements.txt` y declaradas en `frontend/package.json`:
+Versiones fijadas en `requirements.txt` y declaradas en `frontend/package.json`. **Lockfiles (04-12-2026):** lo que se
+instala de verdad son los `requirements*.lock` (todas las dependencias, también las indirectas, con sus hashes, para
+Linux y Windows) con `pip install --require-hashes`; se regeneran con `python scripts/bloquear_dependencias.py`
+(necesita `uv`; `--actualizar` deja subir las indirectas) y un test (`tests/test_lockfiles_al_dia.py`) falla si un
+`.txt` y su `.lock` no casan. El frontend usa `package-lock.json` (`npm ci`). `make pip-audit` revisa el lock.
+
 
 | Pieza | Versión |
 |---|---|
@@ -286,7 +291,7 @@ Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND
 
 1. **`[PASO 1/3] Configurando backend`**
    - Busca Python 3.10+, lo instala si falta y crea `.venv`.
-   - `pip install -r requirements.txt` solo si cambió el fichero (huella en `.venv/.req_hash`). Igual con `requirements-ml.txt` (`.req_ml_hash`; en macOS instala además `libomp` para LightGBM). Instala `requirements-discovery.txt` si existe o, si no, `boto3` / `kubernetes` cuando el `.env` tiene `AWS_ACCESS_KEY_ID` / `KUBECONFIG` o `K8S_IN_CLUSTER=true`.
+   - `pip install --require-hashes -r requirements.lock` solo si cambió el fichero (huella en `.venv/.req_hash`). Igual con `requirements-ml.lock` (`.req_ml_hash`; en macOS instala además `libomp` para LightGBM). Instala `requirements-discovery.txt` si existe o, si no, `boto3` / `kubernetes` cuando el `.env` tiene `AWS_ACCESS_KEY_ID` / `KUBECONFIG` o `K8S_IN_CLUSTER=true`.
    - **`scripts/preparar_local.py env`**: si no hay `.env` (o está vacío) copia `.env.example`; después rellena solo lo que falta o es un marcador (ver [3.5](#35-qué-escribe-en-env)). Si `ENVIRONMENT` no es un valor admitido (`app/core/entorno.py`, la misma tabla que usa `Settings`), **se para**.
    - **`scripts/preparar_local.py infra`**: si hay Docker (intenta arrancar el daemon y espera hasta 3 min) y la base del `.env` es una SQLite **sin datos** (instalación nueva) o ya es el PostgreSQL de Docker, completa lo que el compose exige, crea los volúmenes persistentes, levanta `postgres` y `redis`, espera a PostgreSQL (30 s) y Redis (15 s) y apunta `DATABASE_URL` a PostgreSQL en `127.0.0.1:5434` y `REDIS_URL` a `127.0.0.1:6381`. Una SQLite con usuarios **se conserva** (no se cambia de base a nadie en silencio); un PostgreSQL propio no se toca; si `DATABASE_URL` viene del entorno del proceso, no hace nada. Si el `.env` ya apunta al PostgreSQL de Docker y Docker no responde, **se para**. Sin Docker, SQLite.
    - **`scripts/preparar_local.py base --rehacer-vacia`**: con SQLite, `PRAGMA quick_check` (si falla, quita `-wal`/`-shm` y repite; si sigue mal, se para) y, si la base no tiene usuarios, la rehace desde cero; migra con `scripts/migrar.py` (base vacía: esquema de los modelos + `stamp`; con datos: `upgrade head` con copia previa si hay migraciones destructivas, [5.4](#54-copia-automática-antes-de-migrar)), comprueba el esquema real con `scripts/comprobar_esquema.py` (si falla, **se para**), prepara el rol de aplicación sin privilegios con PostgreSQL (`scripts/rol_de_aplicacion.py`, [5.2](#52-rol-de-aplicación-y-rls)) y dice el estado de pgvector.
@@ -365,7 +370,7 @@ El `.env` contiene secretos: no se sube al repositorio. Lista completa de variab
 
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock
 cp .env.example .env                                   # y edítalo: SECRET_KEY, contraseñas, DATABASE_URL, REDIS_URL
 python scripts/migrar.py && python scripts/comprobar_esquema.py
 ENVIRONMENT=development python -m app.db.seed          # o: python scripts/reset_to_admin_only.py
@@ -452,7 +457,7 @@ Lo llaman `setup.sh docker` y `setup.bat docker` (`arrancar [demo|clean]`, `esta
 
 ### 4.4 Imágenes y nginx
 
-- `deploy/Dockerfile.backend`: `python:3.12-slim`, `pip install -r requirements.txt` (sin el stack ML), usuario sin privilegios `appuser` (uid 10001), puerto 8000. Imagen `CONTECFLOW_APP_IMAGE` (por defecto `contecflow-api:local`).
+- `deploy/Dockerfile.backend`: `python:3.12-slim`, `pip install --require-hashes -r requirements.lock` (sin el stack ML), usuario sin privilegios `appuser` (uid 10001), puerto 8000. Imagen `CONTECFLOW_APP_IMAGE` (por defecto `contecflow-api:local`).
 - `deploy/Dockerfile.frontend`: `node:24-alpine` (`npm ci && npm run build`) + `nginx:1.27-alpine`. Imagen `CONTECFLOW_WEB_IMAGE`.
 - `frontend/nginx.frontend.conf`: sirve la SPA y hace de proxy a la API por el mismo origen (sin CORS, cookies httpOnly). Pasa `/api/`, los WebSocket (`/api/v1/ws/…`, colaboración y tiempo real de BI) con `Upgrade`, `/health`, `/ready`, `/status`, `/widget/ticket.js`. **No pasa `/metrics`**: Prometheus lo lee en `api:8000`. Límite de cuerpo 110 MB, CSP, `X-Frame-Options: DENY`, `nosniff`, caché larga para estáticos y `no-store` para `index.html`. Propaga `X-Forwarded-For/-Proto/-Host` y `X-Real-IP`.
 - TLS y dominio público los pone un proxy por delante de `WEB_PORT` (no está en el compose).
@@ -519,7 +524,7 @@ Con PostgreSQL, la aplicación no debe conectar como dueño ni superusuario (se 
 Alembic es el único camino del esquema. La API **no migra al arrancar**; solo comprueba ([5.5](#55-comprobación-del-esquema)).
 
 - Cadena lineal de 207 revisiones; cabeza actual **`260_ip_de_accesos_externos`** (01-12-2026; la tabla de [DESPLIEGUE.md](docs/DESPLIEGUE.md) §B.2 recoge cada revisión desde la 214 —y muchas anteriores— con las destructivas). La fuente de verdad es `python -m alembic heads`.
-- **`scripts/migrar.py`** (lo usan `setup.sh`, `setup.bat` y `update`): se niega si hay dos cabezas (y dice cómo arreglarlo), hace la copia previa si toca y aplica `upgrade head`. Sale siempre con 0 o 1.
+- **`scripts/migrar.py`** (lo usan `setup.sh`, `setup.bat` y `update`): se niega si hay dos cabezas (y dice cómo arreglarlo), hace la copia previa si toca (conserva las `MIGRATION_BACKUP_KEEP` más recientes, 3), aplica `upgrade head` y asigna a su empresa las filas globales antiguas de `app_settings` ([multitenant §6.6](docs/seguridad/multitenant.md); idempotente). Sale siempre con 0 o 1.
 - Docker: servicio `migrate` (`alembic upgrade head` + RLS). `make migrate` ejecuta lo mismo que los lanzadores: `scripts/migrar.py` (con copia previa) y `scripts/comprobar_esquema.py`.
 
 ```bash
@@ -694,6 +699,7 @@ Lo mínimo que hay que revisar en cada despliegue. Los defectos son los del cód
 | `ENVIRONMENT` | `production` | `development`, `test`, `staging` o `production`. Alias normalizados al arrancar (23-11-2026): `dev`, `local`, `demo` → `development`; `testing` → `test`; `stage`, `pre`, `preprod` → `staging`; `prod`, `prd` → `production`. Antes los scripts los aceptaban y la API se negaba a arrancar. Sin fijar, la app se comporta como producción. `setup.sh` y `setup.bat` escriben `development` si falta. Decide el endurecimiento: cookies `Secure`, HSTS, documentación de la API, comprobaciones de arranque |
 | `SECRET_KEY` | obligatoria | Raíz del cifrado de secretos en la base y clave JWT heredada. 32 caracteres o más, sin plantilla. Genérala con `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `SECRET_KEY_PREVIOUS` | vacía | Claves anteriores, separadas por comas, solo para descifrar durante una rotación ([§8.13](#813-secretos-cifrados-y-rotación-de-claves)) |
+| `AUDIT_CHAIN_KEYS` | la crea el setup | Llavero de la cadena de auditoría, independiente de `SECRET_KEY` ([§8.13](#813-secretos-cifrados-y-rotación-de-claves)). |
 | `CLIENT_PORTAL_SECRET` | obligatoria | Firma de los tokens del portal de clientes. 32 caracteres o más en staging/production |
 | `KMS_PROVIDER`, `AWS_KMS_KEY_ID`, `AWS_KMS_REGION` | vacías | `aws` cifra las credenciales con AWS KMS (sobre); vacío, cifrado local con `SECRET_KEY` |
 
@@ -714,7 +720,7 @@ Lo mínimo que hay que revisar en cada despliegue. Los defectos son los del cód
 
 | Variable | Defecto | Para qué |
 |---|---|---|
-| `ALLOWED_ORIGINS` | localhost:3000/5173/8000 | Lista JSON. Es a la vez la lista CORS y la de `Origin` permitidos por el CSRF. Explícita, sin `*`, sin localhost en staging/production |
+| `ALLOWED_ORIGINS` | localhost:3000/5173/8000/8080 | Lista JSON. Es a la vez la lista CORS y la de `Origin` permitidos por el CSRF. Explícita, sin `*`, sin localhost en staging/production |
 | `FRONTEND_URL` | `http://localhost:5173` | URL pública de la interfaz: enlaces de correos y redirecciones |
 | `BACKEND_URL` | `http://localhost:8000` | URL pública de la API. Base de las vueltas de OAuth y de la comprobación de firmas de Twilio |
 | `BASE_URL` | `http://localhost:8000` | URL pública del backend en enlaces y en la metadata SAML |
@@ -1172,7 +1178,11 @@ Matriz de capacidades por rol: [§42](#42-roles-y-capacidades) y
   documentos, hitos, traspasos de presupuesto, cambios) el solicitante no puede aprobar su solicitud (403). Es una
   regla del código. Cada intento queda como violación en GRC.
 - **Reglas SoD** en **GRC y segregación de funciones → Segregación SoD**: pares de operaciones incompatibles por rol,
-  con riesgo y flujo de mitigación. **Violaciones** muestra las activas (`GET /api/v1/grc/sod-check`).
+  con riesgo y flujo de mitigación. **Violaciones** muestra las activas (`GET /api/v1/grc/sod-check`): las que
+  da la matriz de permisos y los roles con conflicto que declara la propia regla (marcados «Declarado en la regla»).
+  Una regla no se borra: se **retira** (deja de evaluarse y queda su rastro, migración 262). Cada infracción
+  registrada dice quién la resolvió, y su evento de auditoría lleva la gravedad del riesgo de la regla (crítico y
+  alto → crítico, medio → aviso, bajo → información).
 - **Segundo administrador en seguridad** (`SECURITY_SOD_TWO_ADMINS`, defecto no): un cambio de política de cuenta o
   un restablecimiento de MFA crea una solicitud que aplica otro administrador.
 - **Forzar el restablecimiento** de la propia contraseña no está permitido.
@@ -1280,6 +1290,12 @@ venv/bin/python scripts/reencrypt_secrets.py --check # cuenta lo que aún depend
 
 Después, reinicia API, worker y beat y prevé que los usuarios tengan que volver a iniciar sesión. Cuando
 `reencrypt_secrets.py --check` diga 0 pendientes, vacía `SECRET_KEY_PREVIOUS` y borra la copia `.env.bak.*`.
+
+**Cadena de auditoría (06-12-2026).** Sus claves viven en su propio llavero, `AUDIT_CHAIN_KEYS` (la primera firma,
+todas verifican), y no dependen de `SECRET_KEY`: rotarla ya no deja filas `unknown_key`. El setup y `rotate_keys.sh`
+lo crean si falta, con una clave nueva y la que se usaba hasta entonces. Para rotar la de la cadena:
+`python scripts/llavero_de_auditoria.py rotar` (clave nueva delante; **no** quites las anteriores, verifican lo ya
+firmado). La firma Ed25519 de las exportaciones sale de la clave actual del llavero.
 
 Sin `.env` (secretos en un gestor), cambia la clave allí y ejecuta `scripts/reencrypt_secrets.py`.
 `scripts/rotar_secret_key.py` es otra cosa: lo usa `setup.bat` para generar `SECRET_KEY` si falta o es insegura.
@@ -1792,7 +1808,11 @@ Dónde se consulta:
   - IA y comunicación: `ai_conversations`, `ai_usage_logs`, `ai_voice_commands`, `ai_client_chats`,
     `ai_action_logs`, `notifications`, `email_logs`, `sd_voice_sessions`, `sd_kb_gaps`.
   - Integraciones: `webhook_deliveries`, `jira_sync_logs`, `ticket_pr_runs` (Del ticket al PR).
-  - Personas: `absence_documents`, `expense_attachments`, `activity_events`, `internal_satisfaction`,
+  - BI: `bi_instantaneas_de_datos`, las copias de datos guardadas como JSON en `app_settings` (versiones de datasets,
+    datos de conectores y, desde el 06-12-2026 con el PENDIENTE 25, el uso de Microsoft 365 por persona), desde su
+    última escritura. Todos los bloques `bi.*` entran además en la copia (art. 15) y la supresión (art. 17), ver
+    `app/services/bi_datos_personales.py`.
+  - Personas: `absence_documents`, `expense_attachments`, `internal_satisfaction`,
     `internal_client_roles`, `internal_charges`.
   - Adjuntos y documentos de los módulos (01-12-2026, D-27, migración 257): `expense_attachments`,
     `notebook_attachments`, `portal_conversation_attachments`, `sd_channel_attachments` y `supplier_documents`
@@ -1831,12 +1851,43 @@ capacidad `cab.administrar`):
 | Rectificación | 16 | Deja constancia |
 | Supresión | 17 | Ejecuta la supresión (abajo) |
 | Portabilidad | 20 | La misma copia, descargable |
+| Limitación | 18 | Deja vigente la limitación del tratamiento hasta que se levanta (abajo) |
 
+- **Un solo registro (04-12-2026).** Las solicitudes de BI (`/api/v1/bi/gdpr/dsr`, por referencia de persona
+  `subject_ref`) van al mismo registro `gdpr_requests`, con el mismo plazo, la misma lista y el mismo informe de
+  cumplimiento (antes eran una lista aparte en ajustes que el informe contaba por separado; la migración 263 las
+  traslada). La supresión de una persona de BI seudonimiza sus datos; la portabilidad pasa por la copia común.
+- **Limitación (art. 18).** Al procesarla queda una limitación vigente (`rgpd_limitaciones`): el consentimiento de BI
+  de esa persona sale como no dado y `restricted`. Se ven en la misma pestaña («Limitaciones vigentes») y se levantan
+  con motivo (`GET /api/v1/cab/gdpr/restrictions`, `POST /api/v1/cab/gdpr/restrictions/{id}/lift`); levantarla dos
+  veces da `limitacion_ya_levantada`. Todo queda en la auditoría común.
 - La solicitud exige persona o correo, y la persona tiene que ser de la empresa.
 - Plazo: `COMPLIANCE_GDPR_MAX_DAYS` (30). El informe de cumplimiento cuenta las vencidas.
 - Se puede rechazar con motivo.
 - La copia se guarda cifrada `COMPLIANCE_GDPR_EXPORT_TTL_DAYS` (30) tras completarse; después la borra el barrido
   diario.
+
+**Autoservicio del interesado (04-12-2026).** La propia persona pide sus derechos y ve el estado, sin pasar por un
+administrador (la tramitación sigue siendo de quien tenga `cab.administrar`; nada se aprueba solo):
+
+- **Personas de la aplicación**: en el panel de perfil (nombre abajo a la izquierda) → pestaña **Seguridad** →
+  «Mis datos personales (RGPD)». Pide acceso, portabilidad, rectificación (con texto de qué corregir), supresión o
+  limitación, y ve cada solicitud con estado, fecha y plazo; si es de acceso o portabilidad y está completada,
+  descarga la copia (la misma de la solicitud, cifrada y con caducidad). API: `GET/POST /api/v1/mis-datos-rgpd/solicitudes`
+  y `GET /api/v1/mis-datos-rgpd/solicitudes/{id}/copia`.
+- **Contactos del portal de clientes**: **Mi perfil → Mis datos personales (RGPD)**, en los 8 idiomas del portal.
+  El interesado se identifica por su correo de sesión (`subject_email`; sin fila en `users`, sin solicitante).
+  API: `/api/v1/portal/mis-datos-rgpd/solicitudes` (mismas tres rutas).
+- Es el mismo registro (`gdpr_requests`) y el mismo plazo (`COMPLIANCE_GDPR_MAX_DAYS`) que el alta del administrador;
+  el alta de una persona de la aplicación pasa por `create_gdpr_request`.
+- Seguridad: el sujeto sale siempre de la sesión (nunca del cuerpo), cada persona solo ve y descarga lo suyo
+  (404 en otro caso), todo dentro de su empresa; 5 altas por minuto; una solicitud abierta del mismo tipo impide
+  duplicarla (409 `rgpd_solicitud_abierta`); la rectificación exige decir qué se corrige. El alta (`GDPR_REQUEST`)
+  y la descarga (`EXPORT`) quedan en la auditoría común, marcadas `self_service`.
+- Cada alta avisa a los administradores de la empresa (notificación con enlace a la pestaña RGPD), para que el plazo
+  legal no corra sin que nadie lo sepa.
+- Código: `app/services/rgpd_autoservicio.py`, `app/api/v1/endpoints/mis_datos_rgpd.py`; pantallas
+  `frontend/src/components/security/MisDatosRgpdSection.tsx` y `frontend/src/pages/portal-client/PortalMisDatosRgpd.tsx`.
 
 **Supresión** (`app/services/supresion_service.py`, un solo procedimiento):
 
@@ -4759,6 +4810,29 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 3. **Orden de respaldo**: si el elegido falla, se prueban los demás de menor a mayor.
 4. Pestaña **Por función**: proveedor y modelo para cada función (asistente, agente, borradores del service desk, autorresolución, cambios, base de conocimiento, documentos, contratos, reuniones, narrativa BI, Preguntar a los datos, desempate semántico, portal, voz…). Vacío = el predeterminado.
 5. Pestañas **Uso** (llamadas, tokens y coste por módulo), **Gobierno** (registro de evaluaciones de las políticas de IA, solo lectura), **Observabilidad** y **Guía**. Botón **Diagnóstico**.
+
+**IA agnóstica (04-12-2026).** Ningún proveedor ni modelo está fijado en el código: cada empresa elige entre todos los
+del catálogo (`app/core/ai_models.json`, sección `_proveedores`; una instalación puede usar el suyo con
+`AI_MODELS_CATALOG_PATH`). Hoy son 25: Anthropic, OpenAI, Google Gemini, Azure OpenAI, Mistral, DeepSeek, Groq, xAI,
+Together, Fireworks, DeepInfra, OpenRouter, SiliconFlow, NVIDIA, Qwen, Kimi, Cohere, Perplexity, Hyperbolic, Novita,
+y locales: Ollama, LM Studio, vLLM, un servidor local de voz a texto y **cualquier compatible con OpenAI**. Cada
+entrada dice su familia de API (`anthropic`, `openai`, `gemini`, `ollama`), su dirección, si es local, si pide clave,
+sus capacidades (`chat`, `embeddings`, `stt`, `vision`) y su descripción en es/en/zh; la pantalla (alta y pestaña
+**Guía**) sale de ese catálogo. Añadir un proveedor es añadir una entrada. La lista de modelos la da el propio
+proveedor (**Descubrir modelos**); la del catálogo es la de partida, con precios y el modelo `predeterminado`, que es
+el que se usa cuando ni el proveedor ni `CONTECFLOW_AI_MODEL` (vacío por defecto) dicen cuál. Lo mismo vale para:
+
+- **Vectores** del gestor documental (`CONOCIMIENTO_VECTORES_PROVEEDOR=ia`): cualquier proveedor con `embeddings`
+  (Gemini por su punto compatible con OpenAI, Ollama por `/api/embed`); cada llamada deja uso y coste en el registro
+  de uso (módulo `vectores`). Al cambiar de modelo, lo indexado con el anterior se reindexa.
+- **Voz a texto**: `STT_PROVIDER` vacío por defecto (antes `openai`) = el primero disponible entre `ia` (un
+  proveedor del centro de IA con `stt`: `STT_PROVEEDOR_ID`, o el primero, los locales antes; modelo `STT_MODELO`),
+  `whisper_local` y los conectores propios con clave. La voz del asistente, los subtítulos de las llamadas y las
+  reuniones pasan por el mismo selector; en reuniones sin STT externo permitido, el de IA vale si es local.
+- **Del ticket al PR**: cualquier tipo del catálogo (los que OpenCode no conoce van como compatibles con OpenAI).
+
+Un vigilante en la suite (`tests/test_ia_agnostica_vigilante.py`) falla si aparece un modelo o una comparación con
+un tipo de proveedor fijo fuera del catálogo.
 
 **Coste y tope de gasto.** Cada llamada apunta tokens y coste (precios del catálogo de modelos; un modelo fuera del catálogo y Ollama cuentan 0). Cada empresa fija `AI_DAILY_BUDGET_USD` (0 = sin tope). Al llegar al tope del día (desde las 00:00 UTC), la IA **deja de responder con 429** hasta el día siguiente; el portal avisa al cliente. El hub enseña el gasto de hoy frente al tope y avisa desde `AI_DAILY_BUDGET_WARN_PCT` (80 %).
 

@@ -79,7 +79,7 @@ if [[ "$MODE" != "--info" ]]; then
   # Segunda auditoría 2026-11: sin excepciones. setuptools 84.2.1 (torch >= 2.13
   # ya no exige <82) y python-jose/ecdsa retirados (JWT solo con PyJWT).
   run_gate bloqueante "pip-audit" \
-    "$PY_BIN" -m pip_audit -r requirements.txt
+    "$PY_BIN" -m pip_audit --require-hashes --disable-pip -r requirements.lock
 
   if [[ "$MODE" != "--fast" ]]; then
     run_gate bloqueante "pytest (suite completa)" \

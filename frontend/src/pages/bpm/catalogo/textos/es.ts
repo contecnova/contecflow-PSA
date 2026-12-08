@@ -72,7 +72,7 @@ const textos: TextosCatalogo = {
   },
   contract_management: {
     name: 'Gestión de Contratos',
-    description: 'Contrato con cliente y proyecto (precio fijo, T&M, retainer o bolsa de horas): borrador, firma y activación, órdenes de trabajo y consumo, vencimiento o cancelación y baja lógica.',
+    description: 'Contrato con cliente y proyecto (precio fijo, T&M, retainer o bolsa de horas): borrador, firma y activación, órdenes de trabajo y consumo, vencimiento o cancelación y baja lógica. El consumo son las imputaciones vivas del proyecto dentro de la vigencia; cada día cuenta para un solo contrato (el vigente más reciente) y los contratos en borrador o dados de baja no consumen.',
     owner: 'Legal / PM',
     steps: ['Alta en borrador (tipo e importes)', 'Vincular proyecto y cliente', 'Firma y activación', 'Órdenes de trabajo y consumo de horas', 'Seguimiento de bolsa o retainer', 'Vencimiento o cancelación', 'Baja (sin órdenes ni vínculos activos)'],
     nodes: { st: 'Contrato en borrador (tipo e importes)', t1: 'Vincular proyecto y cliente', t2: 'Firma y activación', t3: 'Órdenes de trabajo y consumo de horas', t4: 'Seguimiento de bolsa o retainer', gw1: '¿Vigente?', t5: 'Baja (sin órdenes ni vínculos activos)', en1: 'Contrato dado de baja' },
@@ -351,8 +351,8 @@ const textos: TextosCatalogo = {
     owner: 'Compliance Officer / Auditor',
     sla: 'Anual / Según normativa',
     diagrama: 'Auditoría GRC',
-    steps: ['Matriz de permisos por rol (cambios auditados)', 'Reglas SoD (riesgo y flujo que las mitiga)', 'Comprobar violaciones por rol', 'Resolver la violación con nota (una sola vez)', 'Informe de evidencias e historial de auditoría GRC'],
-    nodes: { st: 'Matriz de permisos por rol', t1: 'Reglas SoD (riesgo y flujo que las mitiga)', t2: 'Comprobar violaciones por rol', gw1: '¿Hay violaciones?', t3: 'Resolver con nota (una sola vez)', t4: 'Informe de evidencias e historial', en: 'Evidencias listas' },
+    steps: ['Matriz de permisos por rol (cambios auditados)', 'Reglas SoD (riesgo y flujo que las mitiga; se retiran, no se borran)', 'Comprobar violaciones por rol (matriz y roles declarados)', 'Resolver la violación con nota y quién (una sola vez)', 'Informe de evidencias e historial de auditoría GRC'],
+    nodes: { st: 'Matriz de permisos por rol', t1: 'Reglas SoD (riesgo y flujo que las mitiga; se retiran, no se borran)', t2: 'Comprobar violaciones por rol (matriz y roles declarados)', gw1: '¿Hay violaciones?', t3: 'Resolver con nota (una sola vez)', t4: 'Informe de evidencias e historial', en: 'Evidencias listas' },
     flows: ['Sí', 'No'],
   },
   access_request: {
@@ -525,11 +525,11 @@ const textos: TextosCatalogo = {
   },
   gdpr_request: {
     name: 'Solicitud de Derechos RGPD',
-    description: 'Solicitud RGPD (acceso, portabilidad, supresión o rectificación) que registra la administración con su plazo legal: se comprueba la persona y que no haya bloqueo legal, se procesa en una sola transacción y la copia se guarda cifrada y caduca; el rechazo lleva motivo.',
+    description: 'Solicitud RGPD (acceso, portabilidad, supresión, rectificación o limitación) en un solo registro, también la de BI, que registra la administración o la propia persona (avisa a los administradores) con su plazo legal: se comprueba la persona y que no haya bloqueo legal, se procesa en una sola transacción y la copia se guarda cifrada y caduca; la limitación queda vigente hasta que se levanta con motivo; el rechazo lleva motivo.',
     owner: 'DPO',
     sla: '30 días por defecto (RGPD; configurable)',
-    steps: ['Registrar solicitud y fijar plazo (máximo configurable)', 'Comprobar la persona en la empresa y los bloqueos legales', 'Procesar: copia, supresión o rectificación según el tipo', 'Completar, o rechazar con motivo (art. 12.4)', 'Copia cifrada y con caducidad (acceso y portabilidad)', 'Descarga auditada y purga de la copia caducada'],
-    nodes: { st: 'Registrar la solicitud y fijar el plazo', t1: 'Comprobar la persona en la empresa y los bloqueos legales', gw1: '¿Procede?', en2: 'Rechazada con motivo (art. 12.4)', t2: 'Procesar según el tipo', gw2: '¿Tipo?', t3: 'Copia cifrada y con caducidad', t5: 'Descarga auditada', t6: 'Purga de la copia caducada', t4: 'Supresión o rectificación', en1: 'Completada' },
+    steps: ['Registrar solicitud (administración o la propia persona) y fijar plazo (máximo configurable)', 'Comprobar la persona en la empresa y los bloqueos legales', 'Procesar: copia, supresión, rectificación o limitación según el tipo', 'Completar, o rechazar con motivo (art. 12.4)', 'Copia cifrada y con caducidad (acceso y portabilidad)', 'Descarga auditada, purga de la copia caducada y levantamiento motivado de la limitación'],
+    nodes: { st: 'Registrar la solicitud y fijar el plazo', t1: 'Comprobar la persona en la empresa y los bloqueos legales', gw1: '¿Procede?', en2: 'Rechazada con motivo (art. 12.4)', t2: 'Procesar según el tipo', gw2: '¿Tipo?', t3: 'Copia cifrada y con caducidad', t5: 'Descarga auditada', t6: 'Purga de la copia caducada', t4: 'Supresión, rectificación o limitación', en1: 'Completada' },
     flows: ['Sí', 'No', 'Acceso o portabilidad', 'Supresión o rectificación'],
   },
   asset_lifecycle: {

@@ -24,7 +24,7 @@ from app.services.ticket_a_pr.sandbox import Limites
 @dataclass
 class Modelo:
     """El modelo de la empresa (de su proveedor de IA). La clave solo viaja al contenedor."""
-    proveedor: str                     # anthropic | openai | gemini | deepseek | groq | mistral | azure | ollama
+    proveedor: str                     # tipo del catálogo de IA (`app/core/ai_models.json`, `_proveedores`)
     modelo: str
     api_key: str = ""
     base_url: str = ""

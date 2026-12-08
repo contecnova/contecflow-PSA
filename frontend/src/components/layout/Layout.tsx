@@ -1,8 +1,8 @@
 import { useAppName } from '../../hooks/useAppName'
-import React, { type CSSProperties, lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react'
+import React, { type CSSProperties, lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
 import { Avatar, BotonConContador, Button, Contador, IconButton, Modal, Pulsable, type TonoDeContador } from '../ui'
 import { armazonApi, imputationsApi, projectsApi, tasksApi } from '../../services/api'
@@ -15,6 +15,7 @@ import VoiceCommandModal from './VoiceCommandModal'
 import UserProfilePanel from './UserProfilePanel'
 import AlertsDrawer from './AlertsDrawer'
 import CampanaDeAvisos from './CampanaDeAvisos'
+import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import Breadcrumbs from './Breadcrumbs'
 import { ATAJOS_IR, crearSecuenciaIr, esCampoDeTexto } from './atajosDeTeclado'
 import useUserPreferences from '../../hooks/useUserPreferences'
@@ -27,7 +28,7 @@ import {
   Calendar, MessageSquare, Brain, Search, LogOut, ChevronRight, ChevronLeft, Menu, X,
   Timer, Keyboard, Plus, Inbox, Mic, SlidersHorizontal, RotateCcw, NotebookPen,
 } from 'lucide-react'
-import { CLOCK_TICK_MS, DROPDOWN_DELAY_MS, POLL_FAST_MS, STALE_5_MIN_MS, STALE_LIVE_MS } from '../../constants/timings'
+import { CLOCK_TICK_MS, DROPDOWN_DELAY_MS, POLL_DEFAULT_MS, STALE_5_MIN_MS, STALE_LIVE_MS } from '../../constants/timings'
 import './Layout.css'
 // 23-11-2026 (menú personalizable): categorías y pestañas en `menuLateral.tsx`;
 // orden y ocultas de cada persona en `permisos/menuPersonal.ts`.
@@ -718,10 +719,18 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<string>(() => { try { return localStorage.getItem(NAV_WORKSPACE_KEY) || 'all' } catch { return 'all' } })
   const [timerElapsed, setTimerElapsed] = useState<number>(0)
 
+  // PENDIENTE 15 (06-12-2026): el cronómetro ya no se sondea cada 5 s desde todas las pantallas. El servidor avisa
+  // por el WebSocket de avisos (`type: 'timer'`) al empezar, pausar, reanudar, parar o descartar (desde cualquier
+  // pestaña, dispositivo o el MCP); solo si el socket no está abierto se pregunta cada minuto.
+  const qc = useQueryClient()
+  const alAvisoDeCronometro = useCallback((m: MensajeDeAvisos) => {
+    if (m.type === 'timer') void qc.invalidateQueries({ queryKey: ['timer-current'] })
+  }, [qc])
+  const cronometroEnVivo = useAvisosEnVivo(!!user, alAvisoDeCronometro)
   const { data: activeTimer } = useQuery<ActiveTimer | null>({
     queryKey: ['timer-current'],
     queryFn: () => imputationsApi.timerCurrent().then(r => r.data as unknown as ActiveTimer | null).catch(() => null),
-    refetchInterval: POLL_FAST_MS,
+    refetchInterval: cronometroEnVivo ? false : POLL_DEFAULT_MS,
     retry: false,
     staleTime: STALE_LIVE_MS,
   })

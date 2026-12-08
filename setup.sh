@@ -329,12 +329,13 @@ setup_backend() {
   fi
 
   local REQ_HASH_FILE="$VENV_DIR/.req_hash" REQ_HASH
-  REQ_HASH=$(hash_file requirements.txt)
+  REQ_HASH=$(hash_file requirements.lock)
   if [ ! -f "$REQ_HASH_FILE" ] || [ "$(cat "$REQ_HASH_FILE")" != "$REQ_HASH" ]; then
     log "Instalando dependencias Python..."
     "$PY_BIN" -m ensurepip --upgrade >/dev/null 2>&1 || true
     "$PY_BIN" -m pip install --quiet --upgrade pip || warn "No se pudo actualizar pip (se sigue con el que hay)"
-    "$PY_BIN" -m pip install --quiet -r requirements.txt || { error "Fallo al instalar dependencias"; exit 1; }
+    # PENDIENTE 9: lockfile con hashes (scripts/bloquear_dependencias.py), igual que la imagen Docker.
+    "$PY_BIN" -m pip install --quiet --require-hashes -r requirements.lock || { error "Fallo al instalar dependencias"; exit 1; }
     echo "$REQ_HASH" > "$REQ_HASH_FILE"
   else
     log "Dependencias Python sin cambios, omitiendo pip install"
@@ -342,10 +343,10 @@ setup_backend() {
 
   if [ -f "requirements-ml.txt" ]; then
     local REQ_ML_HASH_FILE="$VENV_DIR/.req_ml_hash" REQ_ML_HASH
-    REQ_ML_HASH=$(hash_file requirements-ml.txt)
+    REQ_ML_HASH=$(hash_file requirements-ml.lock)
     if [ ! -f "$REQ_ML_HASH_FILE" ] || [ "$(cat "$REQ_ML_HASH_FILE")" != "$REQ_ML_HASH" ]; then
-      log "Instalando dependencias ML (requirements-ml.txt)..."
-      "$PY_BIN" -m pip install --quiet -r requirements-ml.txt || { error "Fallo al instalar dependencias ML"; exit 1; }
+      log "Instalando dependencias ML (requirements-ml.lock)..."
+      "$PY_BIN" -m pip install --quiet --require-hashes -r requirements-ml.lock || { error "Fallo al instalar dependencias ML"; exit 1; }
       echo "$REQ_ML_HASH" > "$REQ_ML_HASH_FILE"
     else
       log "Dependencias ML sin cambios, omitiendo pip install"
@@ -845,7 +846,7 @@ case "$CMD" in
     # hooks ni CI. Toda la lógica está en scripts/release.py. Instala las herramientas si faltan.
     require_venv
     cd "$SCRIPT_DIR"
-    "$PY_BIN" -c "import cyclonedx_py, pip_audit" >/dev/null 2>&1 || "$PY_BIN" -m pip install -q -r requirements-release.txt
+    "$PY_BIN" -c "import cyclonedx_py, pip_audit" >/dev/null 2>&1 || "$PY_BIN" -m pip install -q --require-hashes -r requirements-release.lock
     "$PY_BIN" scripts/release.py "${@:2}"
     ;;
   *)

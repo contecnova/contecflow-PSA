@@ -7,14 +7,14 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, RefreshCcw, X, Download, ClipboardCopy, MessagesSquare,
+  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, RefreshCcw, X, Download, ClipboardCopy, MessagesSquare, KeyRound,
   type LucideIcon,
 } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { apiUrl } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
-import { Table, Button, Select, Tabs, Input, Textarea, Spinner, EstadoDeError } from '../components/ui'
+import { Table, Button, Select, Tabs, Input, Textarea, Spinner, EstadoDeError, Badge } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -66,6 +66,16 @@ type IntegrationItem = {
   kind?: string
   name?: string
   is_enabled?: boolean
+  /** PENDIENTE 24: `requiere_autorizar` lo pone el servidor cuando el proveedor ya no acepta el refresco. */
+  config?: { requiere_autorizar?: boolean }
+}
+
+/** Clases que se conectan por OAuth (`app/services/collaboration/_integrations.py`, `PROVIDERS`). */
+const CON_OAUTH = new Set(['jira', 'github', 'gitlab', 'google_calendar', 'microsoft_365'])
+
+/** Abre la autorización del proveedor en otra pestaña (la ruta del servidor redirige al proveedor). */
+function autorizar(id: string | number) {
+  window.open(apiUrl(`/collaboration/integrations/${encodeURIComponent(String(id))}/oauth/start`), '_blank', 'noopener')
 }
 
 type WebhookItem = {
@@ -394,7 +404,11 @@ function IntegrationsTab() {
                 <div>
                   <div className="cadm-item__name">{it.name}</div>
                   <div className="u-text3-xs">{etiquetaDeIntegracion(t, it.kind)}{!it.is_enabled && ` · ${t('chat_admin.disabled')}`}</div>
+                  {it.config?.requiere_autorizar && <Badge tono="warning">{t('chat_admin.requiere_autorizar')}</Badge>}
                 </div>
+                {CON_OAUTH.has(String(it.kind)) && (
+                  <Btn variant="secondary" icon={KeyRound} onClick={() => autorizar(it.id)}>{t('chat_admin.autorizar')}</Btn>
+                )}
                 <Btn variant="danger" icon={X} onClick={() => openConfirmGlobal({
                   title: t('chat_admin.confirm_delete_integration_title'), message: t('chat_admin.confirm_delete_integration_msg', { name: it.name ?? '' }),
                   confirmLabel: t('chat_admin.delete'), danger: true, onConfirm: () => remove.mutate(it.id),
