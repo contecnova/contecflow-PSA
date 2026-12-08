@@ -2,11 +2,10 @@
 Analytics engine – flexible data extraction for the reports builder.
 Every query returns rows + metadata so the frontend can render any chart type.
 """
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging
-from pydantic import BaseModel, Field
 
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
@@ -18,7 +17,6 @@ from app.models.user import User
 from app.services.metrics import METRICS_REGISTRY as MODULAR_METRICS_REGISTRY
 from app.services import analytics_service as _svc
 from app.core.codigos_de_error import error_http
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 router = APIRouter()
 
@@ -339,13 +337,6 @@ def metric_breaches(
 
 # ── BI Storytelling / Ask-the-Data / OLAP ───────────────────────────────────
 
-class AskRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=4000)
-    # La conversación a la que sigue (memoria para «¿y en octubre?»); sin ella, una nueva. Las
-    # conversaciones de antes se migraron al motor con el MISMO id (migración 215).
-    conversation_id: Optional[str] = Field(None, max_length=36)
-
-
 @router.get("/narrative", summary="Narrativa ejecutiva generada por IA")
 def get_narrative(
     lang: Optional[str] = Query(None, description="Idioma: es | en | ca (por defecto, el del usuario / la organización)"),
@@ -359,56 +350,8 @@ def get_narrative(
                                                   user_id=current_user.id))
 
 
-# ── Alias de compatibilidad (F4 del motor analítico, 29-11-2026) ──────────────
-# Ask-the-Data (esquema fijo, `_fallback_sql`, OLAP compartido) se ha retirado: responde el
-# motor analítico (`app/services/analitica/`, docs/MOTOR_ANALITICO.md §13). Este alias
-# adapta la petición y la respuesta de siempre DURANTE UNA VERSIÓN y avisa con
-# `Deprecation` y `Link` (sucesora: `POST /api/v1/analitica/preguntar`). Se borra en la
-# versión siguiente. Las rutas de conversaciones y ejemplos de Ask-the-Data, el estado y la
-# recarga del OLAP compartido no tienen alias: sus sustitutas son `/analitica/conversaciones`,
-# `/analitica/preguntas/{id}/ejemplo` y `/analitica/almacen/{estado,cargar}`.
-
-SUCESORA_DE_ASK = "/api/v1/analitica/preguntar"
-
-
-def _avisar_retirada(response: Response, sucesora: str) -> None:
-    response.headers["Deprecation"] = "true"
-    response.headers["Link"] = f'<{sucesora}>; rel="successor-version"'
-
-
-def respuesta_de_ask(question: str, r: dict) -> dict:
-    """La respuesta del motor con la forma de Ask-the-Data (y los campos nuevos al lado)."""
-    columnas = list(r.get("columnas") or [])
-    filas = [dict(zip(columnas, f)) for f in (r.get("filas") or [])]  # noqa: B905
-    aclaracion = r.get("tipo") == "aclaracion"
-    return {
-        "question": question, "sql": r.get("sql"), "columns": columnas, "rows": filas, "row_count": len(filas),
-        "truncated": bool(r.get("truncado")), "error": None,
-        "verification": {"checks": r.get("verificacion") or [], "confianza": r.get("confianza")},
-        "conversation_id": r.get("conversacion_id"), "with_context": bool(r.get("conversacion_id")),
-        # Lo nuevo del motor, para quien ya lo quiera leer:
-        "tipo": r.get("tipo"), "text": r.get("texto"), "chart": r.get("grafico"), "metric": r.get("metrica"),
-        "engine": r.get("motor"), "receipt": r.get("recibo"), "question_id": r.get("pregunta_id"),
-        "clarification": r.get("aclaracion") if aclaracion else None,
-        "deprecated": True, "successor": SUCESORA_DE_ASK,
-    }
-
-
-@router.post("/ask", summary="[Retirada, alias una versión] Pregunta en lenguaje natural → motor analítico")
-def ask_the_data(
-    payload: AskRequest,
-    request: Request,
-    response: Response,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("analitica.preguntar")),
-):
-    from app.services.analitica import servicio
-    idioma = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
-    r = servicio.preguntar(db, current_user, payload.question.strip(), canal="api",
-                           idioma=idioma if idioma in ("es", "en", "zh") else IDIOMA_DE_RESPALDO,
-                           conversacion_id=payload.conversation_id)
-    _avisar_retirada(response, SUCESORA_DE_ASK)
-    return APIResponse.ok(data=respuesta_de_ask(payload.question, r))
+# `POST /analytics/ask` (alias de Ask-the-Data sobre el motor) retirado el 08-12-2026 (PENDIENTE 33):
+# la sucesora es `POST /api/v1/analitica/preguntar`. docs/integraciones/RUTAS_OBSOLETAS.md.
 
 
 @router.get("/olap/kpis", summary="KPIs operativos (PostgreSQL; ruta heredada del OLAP retirado)")

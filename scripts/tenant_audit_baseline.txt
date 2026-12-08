@@ -34,13 +34,10 @@ app/services/accounting_hub_service.py:synced_qb = db.query(func.count(Invoice.i
 app/services/accounting_hub_service.py:synced_xero = db.query(func.count(Invoice.id)).filter(
 app/services/accounting_hub_service.py:total_invoices = db.query(func.count(Invoice.id)).filter(
 app/services/activity_service/actividad.py:actors = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(actor_ids)).all()}
-app/services/activity_service/actividad.py:db.query(ActivityEvent)
 app/services/activity_service/actividad.py:db.query(Notification)
 app/services/activity_service/actividad.py:db.query(User).filter(
 app/services/activity_service/actividad.py:m = db.query(Mention).filter(
-app/services/activity_service/actividad.py:q = db.query(ActivityEvent).filter(
 app/services/activity_service/actividad.py:q = db.query(Mention).filter(Mention.mentioned_user == current_user.id)
-app/services/activity_service/actividad.py:task_ids = [t.id for t in db.query(Task.id).filter(Task.project_id == project_id).all()]
 app/services/activity_service/planificacion.py:active_opps = db.query(Opportunity).filter(
 app/services/activity_service/planificacion.py:for r in db.query(User.hourly_rate)
 app/services/activity_service/planificacion.py:for u in db.query(User).filter(User.id.in_(ids)).all()) if c]  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
@@ -99,23 +96,15 @@ app/services/advanced_config_service/plantillas.py:usuario = db.query(User).filt
 app/services/advanced_config_service/roles_y_tipos.py:cfg = db.query(AlertConfig).filter(AlertConfig.alert_type == alert_type).first()
 app/services/advanced_config_service/roles_y_tipos.py:configs = db.query(AlertConfig).order_by(AlertConfig.alert_type).all()
 app/services/advanced_config_service/roles_y_tipos.py:db.query(CustomRole)
-app/services/advanced_config_service/roles_y_tipos.py:db.query(TaskType)
-app/services/advanced_config_service/roles_y_tipos.py:if db.query(TaskType).filter(TaskType.value == data["value"]).first():
 app/services/advanced_config_service/roles_y_tipos.py:r = db.query(CustomRole).filter(CustomRole.id == role_id).first()
-app/services/advanced_config_service/roles_y_tipos.py:t = db.query(TaskType).filter(TaskType.id == type_id).first()
 app/services/advanced_config_service/semillas.py:if db.query(NumberingSequence).count() > 0:
-app/services/advanced_config_service/semillas.py:if db.query(TaskType).count() > 0:
 app/services/advanced_config_service/semillas.py:ya = {a for (a,) in db.query(AlertConfig.alert_type).all()}  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/advanced_config_service/tarifas_y_vacaciones.py:bal = db.query(UserVacationBalance).filter(
 app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(RateTable)
 app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(RateTable).filter(RateTable.is_default == True).update({"is_default": False})
-app/services/advanced_config_service/tarifas_y_vacaciones.py:db.query(VacationPolicy).filter(VacationPolicy.is_default == True).update({"is_default": False})
-app/services/advanced_config_service/tarifas_y_vacaciones.py:e = db.query(RateEntry).filter(
 app/services/advanced_config_service/tarifas_y_vacaciones.py:o = db.query(Office).filter(Office.id == office_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:offices = db.query(Office).filter(Office.is_active == True).order_by(Office.name).all()
-app/services/advanced_config_service/tarifas_y_vacaciones.py:p = db.query(VacationPolicy).filter(VacationPolicy.id == policy_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:pending = db.query(func.sum(Absence.working_days)).filter(
-app/services/advanced_config_service/tarifas_y_vacaciones.py:policies = db.query(VacationPolicy).filter(VacationPolicy.is_active == True).all()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:t = db.query(RateTable).filter(RateTable.id == table_id).first()
 app/services/advanced_config_service/tarifas_y_vacaciones.py:taken = db.query(func.sum(Absence.working_days)).filter(
 app/services/advanced_config_service/tarifas_y_vacaciones.py:users = db.query(UserModel).filter(UserModel.is_active == True).all()
@@ -218,7 +207,6 @@ app/services/ai_copilot_service.py:entries = db.query(Imputation).filter(
 app/services/ai_copilot_service.py:objetivo = db.query(_User).filter(_User.id == user_id).first()
 app/services/ai_modules/_base.py:for fila in db.query(UserCostProfile).filter(
 app/services/ai_modules/_base.py:imps = db.query(Imputation).filter(Imputation.project_id == project_id).all()
-app/services/ai_modules/_base.py:p = db.query(AIProvider).filter(
 app/services/ai_modules/client_portal.py:db.query(Imputation.date, Imputation.hours)
 app/services/ai_modules/client_portal.py:db.query(Invoice.issue_date, Invoice.total)
 app/services/ai_modules/client_portal.py:history = db.query(AIClientChatMessage).filter(
@@ -390,6 +378,8 @@ app/services/alm_service.py:assets_in_use = db.query(ALMAsset).filter(ALMAsset.s
 app/services/alm_service.py:c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
 app/services/alm_service.py:c = db.query(ALMCostCenter).filter(ALMCostCenter.id == cid, ALMCostCenter.is_active == True).first()
 app/services/alm_service.py:contratos = {c.id: c for c in db.query(ALMContract).filter(ALMContract.status == "active",  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
+app/services/alm_service.py:db.query(ALMContract.id, Client.id, Client.name)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
+app/services/alm_service.py:db.query(ALMLicense.contract_id, Client.id, Client.name)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/alm_service.py:db.query(clave, Client.id, Client.name)  ## revisado 01-12-2026: subconsulta o expresion ya acotada; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/alm_service.py:existing = db.query(ALMSoftwareInstall).filter(
 app/services/alm_service.py:expired_licenses = db.query(ALMLicense).filter(
@@ -426,6 +416,9 @@ app/services/alm_uso/sincronizacion.py:s = db.query(ALMUsoSincronizacion).filter
 app/services/analitica/gobierno/rgpd.py:conversaciones = db.query(AnaliticaConversacion).filter(AnaliticaConversacion.user_id == user.id).all()  ## SIN FILTRO revisado 01-12-2026: RGPD de la persona en todas sus empresas, por su user_id (unico); sin filtro a proposito
 app/services/analitica/gobierno/rgpd.py:for p in db.query(AnaliticaPregunta).filter(AnaliticaPregunta.user_id == user.id).all():  ## SIN FILTRO revisado 01-12-2026: RGPD de la persona en todas sus empresas, por su user_id (unico); sin filtro a proposito
 app/services/analitica/gobierno/rgpd.py:preguntas = db.query(AnaliticaPregunta).filter(AnaliticaPregunta.conversacion_id == c.id).all()  ## SIN FILTRO revisado 01-12-2026: RGPD de la persona en todas sus empresas, por su user_id (unico); sin filtro a proposito
+app/services/analitica/salida/cifras.py:abiertos = db.query(func.count(Project.id)).filter(Project.status == ProjectStatus.active).scalar() or 0  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
+app/services/analitica/salida/cifras.py:db.query(Ticket.created_at, Ticket.resolved_at, Ticket.status, Ticket.sla_resolution_status)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
+app/services/analitica/salida/cifras.py:db.query(mes_factura, func.sum(Invoice.total))  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/analytics_service.py:db.query(ResourceUtilizationSnapshot)
 app/services/analytics_service.py:horas_q = db.query(func.sum(Imputation.hours)).filter(
 app/services/analytics_service.py:q = db.query(Document).filter(Document.created_at >= cutoff_dt, Document.is_archived == False,  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
@@ -655,12 +648,13 @@ app/services/baselines_service.py:} for t in db.query(Task).filter(Task.project_
 app/services/bi_bookmarks_service.py:rows = db.query(AppSetting).filter(  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_bookmarks_service.py:rows = db.query(AppSetting).filter(AppSetting.key.like("bi.bookmarks.share_tokens.%")).all()  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_collaboration_service/compartir.py:q = db.query(DashboardShare).filter(
+app/services/bi_collaboration_service/rgpd.py:for c in db.query(DashboardComment).filter(DashboardComment.author_id == user.id).all():  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/bi_collaboration_service/rgpd.py:return db.query(AppSetting).filter(AppSetting.key == clave).all()  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_gdpr_service.py:for a in db.query(Absence).filter(Absence.user_id == user.id, Absence.is_active.is_(True)).all()]  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_gdpr_service.py:for e in db.query(Expense).filter(Expense.user_id == user.id, Expense.is_active.isnot(False)).all()]  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_gdpr_service.py:for i in db.query(Imputation).filter(Imputation.user_id == user.id, Imputation.is_active.is_(True)).all()]  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bi_gdpr_service.py:return _de_canonica(db.query(GDPRRequest).filter(GDPRRequest.id == res["id"]).first())  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
-app/services/bi_gdpr_service.py:sujeto_u = db.query(User).filter(User.id == dsrs[dsr_id]["subject_id"]).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
+app/services/bi_gdpr_service.py:solicitante = db.query(User).filter(User.id == requester_user_id).first()  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/bi_gdpr_service.py:tickets = db.query(Ticket).filter(
 app/services/bi_gdpr_service.py:user_q = db.query(User)
 app/services/bi_governance_service.py:q = db.query(AuditLog).filter(AuditLog.resource.like("bi:%"), AuditLog.created_at >= desde)
@@ -684,7 +678,6 @@ app/services/bi_smart_alerts/metrics/itsm.py:return _current(float(db.query(KBAr
 app/services/bi_smart_alerts/metrics/itsm.py:return _current(float(db.query(MajorIncident).filter(
 app/services/bi_smart_alerts/metrics/itsm.py:return _current(float(db.query(Problem).filter(
 app/services/bi_smart_alerts/metrics/itsm.py:rows = (ctx.db.query(
-app/services/bi_smart_alerts/metrics/itsm.py:rows = db.query(EscalationLog.triggered_at).filter(
 app/services/bi_smart_alerts/metrics/itsm.py:rows = db.query(SLABreachLog.breached_at).filter(
 app/services/bi_smart_alerts/metrics/itsm.py:rows = db.query(TicketTimeLog.logged_at, TicketTimeLog.minutes).filter(
 app/services/bi_smart_alerts/metrics/itsm.py:v = db.query(sqf.sum(ALMLicense.total_seats)).filter(
@@ -775,10 +768,6 @@ app/services/bookings_service/reservas.py:duplicate = db.query(ResourceBooking).
 app/services/bookings_service/reservas.py:q = db.query(ResourceBooking).options(  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bookings_service/reservas.py:return serialize_booking(db.query(ResourceBooking).options(
 app/services/bookings_service/reservas.py:usuario = db.query(User).filter(User.id == user_id).first()
-app/services/bookings_service/sla.py:db.query(SLACalendar).filter(SLACalendar.is_default == True).update( # noqa: E712  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/bookings_service/sla.py:filas = (db.query(SLACalendar).options(joinedload(SLACalendar.holidays))  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/bookings_service/sla.py:h = db.query(V21SLAHoliday).filter(V21SLAHoliday.id == holiday_id, V21SLAHoliday.calendar_id == schedule_id,  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
-app/services/bookings_service/sla.py:return (db.query(SLACalendar).options(joinedload(SLACalendar.holidays))  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/bpm/flujos/adaptadores.py:fila = db.query(P.familia_id).filter(P.id == clave[2:]).first()  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bpm/flujos/registro.py:personas = {u.id: u.full_name for u in db.query(User).filter(  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/bpm/flujos/registro.py:vinculos = db.query(BPMFlujoOrigen).filter(BPMFlujoOrigen.process_id.in_(ids)).all()  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
@@ -973,8 +962,11 @@ app/services/client_portal_service/panel.py:uat_sessions = db.query(UATSession).
 app/services/client_portal_service/panel.py:unread = db.query(ClientMessage).filter(
 app/services/client_portal_service/panel.py:unread_from_client = db.query(ClientMessage).filter(
 app/services/client_portal_service/peticiones.py:cr = db.query(ChangeRequest).filter(ChangeRequest.id == fr.change_request_id).first()
+app/services/client_portal_service/peticiones.py:fila = (db.query(AuditLog.user_id)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
+app/services/client_portal_service/peticiones.py:for req in (db.query(ApprovalRequest)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(
 app/services/client_portal_service/peticiones.py:fr = db.query(FeatureRequest).filter(FeatureRequest.id == fr_id).first()
+app/services/client_portal_service/peticiones.py:pm = db.query(ProjectModel.pm_id).filter(ProjectModel.id == fr.project_id).scalar()  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/client_portal_service/peticiones.py:q = db.query(FeatureRequest).filter(
 app/services/client_portal_service/peticiones.py:q = db.query(FeatureRequest).options(
 app/services/client_portal_service/peticiones.py:return {cr.id: cr for cr in db.query(ChangeRequest).filter(ChangeRequest.id.in_(ids)).all()}
@@ -1248,6 +1240,7 @@ app/services/conocimiento/medios.py:subidas = db.query(DocumentVersion.id).filte
 app/services/conocimiento/portal.py:filas = db.query(P).filter(P.client_user_id == client_user_id).all()  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/conocimiento/portal.py:for p in db.query(P).filter(P.client_user_id == client_user_id).all()]  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/contract_service.py:active_work_orders = db.query(WorkOrder).filter(WorkOrder.contract_id == c.id).count()
+app/services/contract_service.py:candidatos = [c for c in db.query(Contract).filter(Contract.project_id.in_(proyectos)).all() if _consume_horas(c)]  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/contract_service.py:filas = (db.query(Imputation.project_id, Imputation.date, _f.sum(Imputation.hours))
 app/services/contract_service.py:linked_clients = db.query(ClientContractLink).filter(
 app/services/contract_service.py:q = db.query(Contract).options(joinedload(Contract.work_orders)).filter(Contract.is_active == True)
@@ -1314,7 +1307,7 @@ app/services/cuaderno/servicio.py:secciones = db.query(NotebookSection).filter(N
 app/services/cuaderno/servicio.py:secciones = {s.id: s for s in db.query(NotebookSection).filter(NotebookSection.id.in_({p.section_id for p in filas} or {""}))}  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/cuaderno/servicio.py:secs = {s.id: s.title for s in db.query(NotebookSection.id, NotebookSection.title).filter(  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/cuaderno/servicio.py:sueltas = db.query(NotebookSection).filter(NotebookSection.id.in_(list(ids_secciones_sueltas))).all()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
-app/services/currency_rates_service.py:db.query(ExchangeRate)
+app/services/currency_rates_service.py:_de_la_empresa(db.query(ExchangeRate), org_de_los_tipos(db))  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/currency_rates_service.py:existing_q = solo_de(db.query(ExchangeRate), org).filter(
 app/services/currency_rates_service.py:expenses = db.query(Expense).filter(Expense.is_active.isnot(False), Expense.expense_date <= ref_date).all()  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/currency_rates_service.py:invoices = db.query(Invoice).filter(Invoice.status != InvoiceStatus.cancelled,  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
@@ -1378,7 +1371,6 @@ app/services/demanda/acceso.py:return [u for (u,) in db.query(SubcontractorWorke
 app/services/demanda/config.py:return db.query(DemandRequestType).filter(DemandRequestType.flow_id == flujo.id).all()  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/demanda/config.py:return db.query(Project).filter(Project.id == project_id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/consultas.py:consulta = db.query(DemandRequest)  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/demanda/documentos.py:doc = db.query(DemandDocument).filter(DemandDocument.id == doc_id, DemandDocument.request_id == req.id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/ejecucion.py:return db.query(User).filter(User.id == uid).first() if uid else None  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/ejecucion.py:t = db.query(DemandTransition).filter(DemandTransition.request_id == req.id,  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/demanda/entrada.py:consulta = db.query(M)  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
@@ -1398,7 +1390,6 @@ app/services/demanda/resumen_ejecutivo.py:for t in db.query(DemandTransition).fi
 app/services/demanda/resumen_ejecutivo.py:u = db.query(User).filter(User.id == st.decided_by).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/serializacion.py:c = db.query(ClientUser.full_name).filter(ClientUser.id == req.client_user_id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/serializacion.py:comentarios = db.query(DemandComment).filter(DemandComment.request_id == req.id) \  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/demanda/serializacion.py:docs = db.query(DemandDocument).filter(DemandDocument.request_id == req.id) \  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/demanda/serializacion.py:estados = db.query(DemandStepState).filter(DemandStepState.request_id == req.id).all()  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/demanda/serializacion.py:p = db.query(Project.name).filter(Project.id == req.project_id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/demanda/serializacion.py:return {u.id: u.full_name for u in db.query(User).filter(User.id.in_(ids)).all()}  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
@@ -2414,10 +2405,12 @@ app/services/resource_analytics.py:db.query(
 app/services/resource_analytics.py:db.query(ProjectMember.user_id)
 app/services/resource_analytics.py:db.query(ResourceUtilizationSnapshot).filter(
 app/services/resource_analytics.py:imputations_result = db.query(
+app/services/resource_analytics.py:planes = db.query(CapacityPlan).filter(  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/resource_analytics.py:plans = db.query(func.sum(CapacityPlan.planned_hours)).filter(
 app/services/resource_analytics.py:project = db.query(Project).filter(Project.id == project_id).first()
 app/services/resource_analytics.py:q = db.query(ResourceUtilizationSnapshot).filter(
 app/services/resource_analytics.py:q = db.query(User).filter(User.is_active == True)
+app/services/resource_analytics.py:reservas = db.query(ResourceBooking).filter(  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/resource_analytics.py:return db.query(User).filter(User.id == user_id).first()
 app/services/resource_analytics.py:return {str(p.id): p.name for p in db.query(Project).all()}
 app/services/resource_analytics.py:snapshot = db.query(ResourceUtilizationSnapshot).filter(
@@ -2474,13 +2467,13 @@ app/services/riesgo_de_proyecto.py:return (db.query(ProjectRiskScore).filter(Pro
 app/services/risk_service.py:db.query(Risk)
 app/services/risk_service.py:q = db.query(Risk).options(joinedload(Risk.owner)).filter(
 app/services/salesforce_service.py:db.query(IntegrationConnector)
-app/services/salesforce_service.py:return db.query(Opportunity).filter(Opportunity.external_id == sf_id).first()
 app/services/scenarios_service.py:reservas = db.query(ResourceBooking).filter(
 app/services/scenarios_service.py:s = db.query(ScenarioModel).filter(ScenarioModel.id == scenario_id).first()
 app/services/scenarios_service.py:s = db.query(ScenarioModel).options(jl(ScenarioModel.projects)).filter(
 app/services/scenarios_service.py:scenario = db.query(ScenarioModel).options(
 app/services/scenarios_service.py:scenarios = db.query(ScenarioModel).options(
 app/services/scheduled_reports.py:filas = db.query(ScheduledReport).filter(ScheduledReport.is_active.is_(True),  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
+app/services/scheduled_reports.py:filas = db.query(ScheduledReport.is_active, ScheduledReport.last_status, ScheduledReport.slack_webhook,  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/scheduled_reports.py:report = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
 app/services/scheduled_reports.py:reports = db.query(ScheduledReport).filter(
 app/services/scim_service.py:db.query(Organization)
@@ -2640,12 +2633,11 @@ app/services/service_desk/dynamic_forms_service.py:db.query(DynamicFormRuleHisto
 app/services/service_desk/dynamic_forms_service.py:filas = (db.query(DynamicFormRuleHistory).filter(DynamicFormRuleHistory.rule_id == fila.id)  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/service_desk/dynamic_forms_service.py:sobran = (db.query(DynamicFormRuleHistory.id).filter(DynamicFormRuleHistory.rule_id == fila.id)  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/service_desk/escalation_service.py:db.query(EscalationRule)
-app/services/service_desk/escalation_service.py:filas = db.query(EscalationLog.rule_id, EscalationLog.ticket_id, func.max(EscalationLog.triggered_at)).join(  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
+app/services/service_desk/escalation_service.py:nombres = dict(db.query(EscalationRule.id, EscalationRule.name).filter(  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/service_desk/escalation_service.py:open_tickets = db.query(Ticket).filter(Ticket.status.in_(_ABIERTOS)).all()
-app/services/service_desk/escalation_service.py:q = db.query(EscalationLog).options(
 app/services/service_desk/escalation_service.py:return [r[0] for r in db.query(AgentGroupMember.user_id).filter(
+app/services/service_desk/escalation_service.py:return db.query(AuditLog).filter(  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/service_desk/escalation_service.py:return db.query(EscalationRule).order_by(EscalationRule.sort_order).all()
-app/services/service_desk/escalation_service.py:return db.query(func.max(EscalationLog.triggered_at)).filter(
 app/services/service_desk/escalation_service.py:rule = db.query(EscalationRule).filter(EscalationRule.id == rule_id).first()
 app/services/service_desk/fulfillment_service.py:if not filas or db.query(Ticket.id).filter(Ticket.parent_ticket_id == peticion.id,  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/service_desk/fulfillment_service.py:if persona and db.query(User.id).filter(User.id == persona, User.is_active == True).first() is None: # noqa: E712  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
@@ -2843,6 +2835,7 @@ app/services/settings_service/catalogos_de_clave.py:if db.query(modelo).filter(m
 app/services/settings_service/catalogos_de_clave.py:if db.query(modelo.id).filter(modelo.value == k, modelo.is_active == True).first() is None: # noqa: E712  ## revisado 01-12-2026: subconsulta o expresion ya acotada; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/settings_service/catalogos_de_clave.py:item = db.query(modelo).filter(modelo.id == item_id).first()  ## revisado 01-12-2026: subconsulta o expresion ya acotada; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/settings_service/catalogos_de_clave.py:return db.query(modelo).filter(modelo.is_active == True).order_by(modelo.sort_order).all() # noqa: E712  ## revisado 01-12-2026: subconsulta o expresion ya acotada; fuera de bloque sin filtro: filtro de sesion y RLS
+app/services/settings_service/generales.py:return db.query(AppSetting).order_by(AppSetting.key).all()  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/skill_service.py:db.query(
 app/services/skill_service.py:db.query(Skill)
 app/services/skill_service.py:db.query(UserSkill)
@@ -2851,6 +2844,7 @@ app/services/skill_service.py:return db.query(Skill).filter(Skill.id == skill_id
 app/services/skill_service.py:return db.query(Skill).filter(Skill.name == name).first()
 app/services/skill_service.py:return db.query(UserSkill).filter(
 app/services/skill_service.py:return db.query(UserSkill).filter(UserSkill.id == user_skill_id).first()
+app/services/skill_service.py:return {s.id: s for s in db.query(Skill).filter(Skill.id.in_(ids))} if ids else {}  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/skill_service.py:user_skills = db.query(UserSkill).all()
 app/services/skill_service.py:users = db.query(User).filter(User.is_active == True).order_by(User.full_name).all()
 app/services/sla_service.py:for r in db.query(V21SLAHoliday).filter(

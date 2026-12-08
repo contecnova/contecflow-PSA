@@ -167,6 +167,14 @@ la propia empresa (`stt/hub_stt.py`). RGPD: en reuniones sin STT externo permiti
 lo confidencial sigue sin salir a vectores externos (D6). Gasto: los vectores de un proveedor de IA quedan en
 `ai_usage_logs` (módulo `vectores`) y suman al tope diario. Vigilante: `tests/test_ia_agnostica_vigilante.py`.
 
+**Retirada de lo de compatibilidad (PENDIENTE 33, 08-12-2026, migración 271).** Superficie: fuera las 91 parejas
+método+ruta `deprecated` y `POST /analytics/ask` (0 llamadas medidas); las vigentes conservan guardas y auditoría y el
+recuento de rutas con guarda baja en consecuencia (`tests/test_guardas_deniegan.py`). Datos: `task_types`,
+`vacation_policies` y las claves `bi.phase3.versioning.*` eran configuración sin lector, sin datos de personas ni
+tipo de retención o bloqueo legal; la migración es destructiva con copia previa del setup. Aislamiento: vaciar la
+papelera de documentos filtra además por empresa explícita; la línea base del análisis estático de aislamiento
+(`scripts/tenant_audit_baseline.txt`) revisada con 0 hallazgos sin revisar. BPM: sin cambios de flujo.
+
 **Un solo programador de envíos (PENDIENTE 31, 07-12-2026, D-12, sin migración).** Revisado: sin cambios de datos
 personales, retención ni privilegios (programas con `informes.*`/BI como antes; altas, cambios y bajas auditados
 igual). Seguridad: Slack y Teams siguen por la API única con la URL validada contra SSRF; el resumen de programas deja

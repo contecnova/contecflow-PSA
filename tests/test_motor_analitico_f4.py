@@ -8,7 +8,7 @@ IA se sustituye por el guion de F2: ningún test llama a un proveedor. Cubren:
 - pregunta, aclaración y «explicar cambio» desde Nexus; el chat con `context_type="analitica"`;
 - MCP: herramientas equivalentes con su capacidad y canal `mcp`; las de Nexus no se ofrecen por MCP;
 - aislamiento entre empresas y permisos (capacidad de la ruta equivalente);
-- alias `/analytics/ask` y `/analytics/query/{clave}` (con `Deprecation`); rutas viejas fuera;
+- alias `/analytics/query/{clave}` (con `Deprecation`; `/analytics/ask` retirado el 08-12-2026); rutas viejas fuera;
 - lo retirado (Ask-the-Data, OLAP compartido y su ETL, constructores visuales) y la migración 218;
 - proyección y anomalías unificadas (puras, y los servicios de antes delegan).
 """
@@ -225,17 +225,6 @@ def test_mcp_argumentos_no_validos(motor):
 
 # ── 5. Alias y rutas retiradas ───────────────────────────────────────────────
 
-def test_alias_ask_adapta_al_motor_y_avisa(client, admin_token, motor, guion, ajustes_f2):
-    _certificar(motor)
-    guion(PLAN_METRICA)
-    r = client.post("/api/v1/analytics/ask", headers=auth(admin_token), json={"question": "¿Cuántas horas?"})
-    assert r.status_code == 200, r.text
-    assert r.headers["Deprecation"] == "true" and "/api/v1/analitica/preguntar" in r.headers["Link"]
-    d = r.json()["data"]
-    assert d["row_count"] == 1 and d["rows"] and d["error"] is None and d["conversation_id"]
-    assert d["deprecated"] is True and d["metric"]["clave"] == "horas_imputadas" and d["receipt"]
-
-
 def test_alias_query_de_una_metrica_del_motor(client, admin_token, motor, ajustes_f2):
     _certificar(motor)
     r = client.get("/api/v1/analytics/query/horas_imputadas", headers=auth(admin_token))
@@ -250,6 +239,7 @@ def test_query_de_una_clave_que_no_existe_sigue_siendo_404(client, admin_token):
 
 
 @pytest.mark.parametrize("metodo,ruta", [
+    ("post", "/api/v1/analytics/ask"),       # alias retirado el 08-12-2026 (PENDIENTE 33)
     ("get", "/api/v1/analytics/ask/conversations"),
     ("delete", "/api/v1/analytics/ask/conversations"),
     ("get", "/api/v1/analytics/ask/examples"),
@@ -263,7 +253,6 @@ def test_rutas_retiradas(client, admin_token, metodo, ruta):
 
 
 def test_guardas_de_las_rutas_nuevas(client, sub_token):
-    assert client.post("/api/v1/analytics/ask", json={"question": "x"}, headers=auth(sub_token)).status_code == 403
     for ruta in ("/api/v1/analitica/metricas/horas_imputadas/proyectar",
                  "/api/v1/analitica/metricas/horas_imputadas/anomalias"):
         assert client.post(ruta, json={}, headers=auth(sub_token)).status_code == 403

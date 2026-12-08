@@ -9,7 +9,6 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
-from app.core.config import settings
 import app.services.advanced_config_service as _svc
 from app.core.codigos_de_error import desde_valor
 
@@ -37,14 +36,6 @@ class CustomRoleIn(BaseModel):
     module_access: Optional[dict] = None
     permissions: Optional[dict] = None
 
-class TaskTypeIn(BaseModel):
-    name: str
-    value: str
-    icon: str = "📋"
-    color: str = "#7a8aaa"
-    is_billable_default: bool = True
-    sort_order: int = 0
-
 class AlertConfigUpdate(BaseModel):
     is_enabled: Optional[bool] = None
     threshold_value: Optional[float] = None
@@ -54,31 +45,6 @@ class AlertConfigUpdate(BaseModel):
     notify_hr: Optional[bool] = None
     notify_employee: Optional[bool] = None
     notify_email: Optional[bool] = None
-
-class RateTableIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    applies_to: str = "role"
-    is_default: bool = False
-
-class RateEntryIn(BaseModel):
-    label: str
-    cost_rate: Optional[float] = None
-    billing_rate: Optional[float] = None
-    currency: Optional[str] = None  # 18-11-2026: sin valor, la moneda de la empresa (lo pone el servicio)
-    valid_from: Optional[str] = None
-    valid_to: Optional[str] = None
-
-class VacationPolicyIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    days_per_year: float = settings.DEFAULT_VACATION_DAYS_PER_YEAR
-    accrual_type: str = "annual"
-    carries_over: bool = True
-    max_carryover_days: Optional[float] = None
-    carryover_expiry_months: Optional[int] = None
-    applies_to_roles: Optional[list] = None
-    is_default: bool = False
 
 class OfficeIn(BaseModel):
     name: str

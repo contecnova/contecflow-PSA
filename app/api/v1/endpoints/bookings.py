@@ -112,11 +112,7 @@ def delete_booking(booking_id: str, db: Session = Depends(get_db),
     return APIResponse.ok(data=svc.delete_booking_record(booking_id, db))
 
 
-# ── SLA Schedules (alias) ─────────────────────────────────────────────────────
-# D-04 (docs/propuestas/DUPLICADOS.md, 30-11-2026, migración 229): `sla_schedules` ya no
-# existe. Estas 5 rutas se quedan como ALIAS documentados (deprecated) sobre los calendarios
-# del motor SLA (`/cmdb/sla-calendars`, tabla `sla_calendars`), con la misma forma de
-# respuesta. La interfaz no las usa; lo nuevo, en `/cmdb/sla-calendars`.
+# Los alias `/bookings/sla-schedules*` (D-04) se retiraron el 08-12-2026 (PENDIENTE 33): `/cmdb/sla-calendars`.
 
 
 # ── API Keys ──────────────────────────────────────────────────────────────────

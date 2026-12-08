@@ -138,24 +138,8 @@ class TemplateDeliverable(Base):
     template = relationship("ProjectTemplate", back_populates="deliverables")
 
 
-# ── Task Types ────────────────────────────────────────────────────────────────
-
-class TaskType(Base):
-    __tablename__ = "task_types"
-    # Unico por organizacion (revision multitenant 2026-11): antes era global y
-    # una segunda empresa no podia repetir el codigo/nombre de otra.
-    __table_args__ = (Index("uq_task_types_org_value", "organization_id", "value", unique=True), Index("uq_task_types_org_name", "organization_id", "name", unique=True),)
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    name = Column(String(100), nullable=False)
-    value = Column(String(50), nullable=False)
-    icon = Column(String(10), default="📋")
-    color = Column(String(20), default="#7a8aaa")
-    is_billable_default = Column(Boolean, default=True)
-    is_active = Column(Boolean, default=True)
-    sort_order = Column(Integer, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+# `TaskType` (`task_types`) retirado el 08-12-2026 (PENDIENTE 33, migración 271): no lo leía nadie; las tareas usan
+# los tipos de incidencia por proyecto (`/issue-types`).
 
 
 # ── Alert Configuration ───────────────────────────────────────────────────────
@@ -247,25 +231,8 @@ class RateOverride(Base):
     table   = relationship("RateTable")
 
 
-# ── Vacation Policy ───────────────────────────────────────────────────────────
-
-class VacationPolicy(Base):
-    __tablename__ = "vacation_policies"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
-    name = Column(String(100), nullable=False)
-    description = Column(String(255), nullable=True)
-    days_per_year = Column(Float, default=settings.DEFAULT_VACATION_DAYS_PER_YEAR)
-    accrual_type = Column(String(20), default="annual")  # annual | monthly
-    carries_over = Column(Boolean, default=True)
-    max_carryover_days = Column(Float, nullable=True)
-    carryover_expiry_months = Column(Integer, nullable=True)
-    applies_to_roles = Column(Text, nullable=True)  # JSON list of roles
-    is_default = Column(Boolean, default=False)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
+# `VacationPolicy` (`vacation_policies`) retirado el 08-12-2026 (PENDIENTE 33, migración 271): no lo leía nadie;
+# los días por defecto salen de `DEFAULT_VACATION_DAYS_PER_YEAR`.
 
 class UserVacationBalance(Base):
     __tablename__ = "user_vacation_balances"
@@ -274,7 +241,6 @@ class UserVacationBalance(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     year = Column(Integer, nullable=False)
-    policy_id = Column(String(36), ForeignKey("vacation_policies.id", ondelete="SET NULL"), nullable=True, index=True)
     days_entitled = Column(Float, default=settings.DEFAULT_VACATION_DAYS_PER_YEAR)
     days_taken = Column(Float, default=0)
     days_pending = Column(Float, default=0)  # Requested but not yet approved
@@ -282,7 +248,6 @@ class UserVacationBalance(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     user = relationship("User", foreign_keys=[user_id])
-    policy = relationship("VacationPolicy")
 
 
 # ── Office / Location Calendar ────────────────────────────────────────────────

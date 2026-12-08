@@ -102,7 +102,7 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `asset-expiry-scan` | `asset_expiry_scan` | diaria 07:05 | organización | Ticket de renovación de activos que vencen (`SD_ASSET_REFRESH_DAYS`) |
 | `analytics-snapshot` | `analytics_snapshot` | cada hora :50 | organización | Instantánea de KPIs ITSM |
 | `compliance-check` | `compliance_check` | lunes 06:00 | organización | Informe ITIL/ISO 20000 |
-| ~~`bi-scheduled-delivery`~~ | `bi_scheduled_delivery_run` | retirada del beat (F5) | — | Las entregas de BI las despacha `run-scheduled-reports`; la tarea queda UNA versión como alias para mensajes en cola |
+| ~~`bi-scheduled-delivery`~~ | `bi_scheduled_delivery_run` | retirada del beat (F5) | — | Las entregas de BI las despacha `run-scheduled-reports`; la tarea (alias una versión) se retiró el 08-12-2026 (PENDIENTE 33) |
 | `bi-kpi-push` | `bi_kpi_push` | cada 5 min | organización | KPIs de BI al canal de Redis |
 | `bi-ml-retrain` | `bi_ml_retrain` | domingo 03:30 | organización | Precalienta modelos de anomalías de BI |
 | `purgar-empresas-caducadas` | `purgar_empresas_caducadas` | diaria 02:40 | global | Borra empresas cuya cuarentena de baja venció |

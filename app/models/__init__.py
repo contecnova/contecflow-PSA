@@ -12,7 +12,7 @@ from app.models.financial import Timesheet, CapacityPlan, ProjectMilestone, Time
 from app.models.sprints import Sprint, SprintTask, SprintStatus  # noqa: F401
 from app.models.pipeline import Opportunity, OpportunityActivity, OpportunityStage, Contract, WorkOrder, ContractType, ContractStatus, Risk, RiskProbability, RiskImpact, RiskStatus, PipelineStageConfig  # noqa: F401
 from app.models.resources import Skill, UserSkill, SkillLevel, SkillCategory, Absence, AbsenceType, AbsenceStatus, ChangeRequest, ChangeRequestStatus, ChangeRequestImpact, Deliverable, DeliverableStatus, ResourceAlert, ResourceAlertType, ResourceUtilizationSnapshot  # noqa: F401
-from app.models.advanced_config import CustomRole, ProjectTemplate, TemplatePhase, TemplateTask, TemplateTaskDependency, TemplateRisk, TemplateDeliverable, TaskType, AlertConfig, RateTable, RateEntry, VacationPolicy, UserVacationBalance, Office, NumberingSequence, CustomField, CustomFieldValue  # noqa: F401
+from app.models.advanced_config import CustomRole, ProjectTemplate, TemplatePhase, TemplateTask, TemplateTaskDependency, TemplateRisk, TemplateDeliverable, AlertConfig, RateTable, RateEntry, UserVacationBalance, Office, NumberingSequence, CustomField, CustomFieldValue  # noqa: F401
 from app.models.client_portal import ClientUser, ClientSession, FeatureRequest, FeatureRequestStatus, FeatureRequestPriority, UATSession, UATTestCase, UATIssue, UATStatus, ClientMessage, ClientSurvey  # noqa: F401
 from app.models.portal_conversations import (  # noqa: F401
     PortalConversationPolicy,

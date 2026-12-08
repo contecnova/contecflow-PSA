@@ -283,21 +283,6 @@ def _sembrar_secuencias_de_numeracion(db):
             db.add(NumberingSequence(entity=entity, prefix=prefix, padding=padding, current_value=0))
     db.commit()
 
-def _sembrar_tipos_de_tarea(db):
-    """Los tipos de tarea con su color e icono."""
-    from app.models.advanced_config import TaskType
-
-    # Idem: rama muerta, datos de demostracion.
-    TASK_TYPES = [
-        ("Feature","#7c3aed","✦"),("Bug","#ff4757","⚠"),
-        ("Improvement","#00d4ff","↑"),("Documentation","#ffb800","📄"),
-        ("Research","#00c896","🔍"),("DevOps","#ff6b35","⚙")
-    ]
-    for tname, color, icon in TASK_TYPES:
-        if not db.query(TaskType).filter(TaskType.name==tname).first():
-            db.add(TaskType(name=tname, value=tname.lower(), color=color, icon=icon, is_active=True))
-    db.commit()
-
 def _sembrar_configuracion_de_alertas(db):
     """Umbrales de las alertas."""
     # Revisión 2026-11: los umbrales los siembra `advanced_config_service.seed_alert_configs`
@@ -305,25 +290,18 @@ def _sembrar_configuracion_de_alertas(db):
     from app.services.advanced_config_service import seed_alert_configs
     seed_alert_configs(db)
 
-def _sembrar_politica_de_vacaciones(db, users):
-    """La politica de vacaciones y los saldos iniciales."""
-    from app.models.advanced_config import UserVacationBalance, VacationPolicy
+def _sembrar_saldos_de_vacaciones(db, users):
+    """Los saldos iniciales de vacaciones (la política se retiró el 08-12-2026: no la leía nadie)."""
+    from app.models.advanced_config import UserVacationBalance
 
-    if not db.query(VacationPolicy).first():
-        db.add(VacationPolicy(name="Politica estandar", days_per_year=settings.DEFAULT_VACATION_DAYS_PER_YEAR,
-                              carries_over=True, max_carryover_days=5,
-                              is_default=True, is_active=True))
-        db.commit()
-    vp = db.query(VacationPolicy).first()
-
-    # Fields: user_id, year, policy_id, days_entitled, days_taken, days_pending
+    # Fields: user_id, year, days_entitled, days_taken, days_pending
     # Idem: `VACATION_USERS` no se declara; el `getattr` daba siempre esta lista.
     for uname in ["ana.torres", "luis.vega", "marta.gil", "carlos.ruiz",
                   "sara.lope", "diego.mora", "elena.pardo"]:
         u = users.get(uname)
         if u and not db.query(UserVacationBalance).filter(UserVacationBalance.user_id==u.id).first():
             days_taken_val = random.choice([0,2,3,5])
-            db.add(UserVacationBalance(user_id=u.id, policy_id=vp.id, year=2026,
+            db.add(UserVacationBalance(user_id=u.id, year=2026,
                                        days_entitled=settings.DEFAULT_VACATION_DAYS_PER_YEAR,
                                        days_taken=days_taken_val,
                                        days_pending=settings.DEFAULT_VACATION_DAYS_PER_YEAR - days_taken_val))
@@ -666,8 +644,7 @@ def seed():
         Deliverable, DeliverableStatus
     )
     from app.models.advanced_config import (  # noqa: F401
-        TaskType, AlertConfig, NumberingSequence, VacationPolicy,
-        UserVacationBalance
+        AlertConfig, NumberingSequence, UserVacationBalance
     )
 
     Base.metadata.create_all(bind=engine)
@@ -688,9 +665,8 @@ def seed():
     skills = _sembrar_catalogo_de_habilidades(db)
     _sembrar_habilidades_de_usuario(db, skills, users)
     _sembrar_secuencias_de_numeracion(db)
-    _sembrar_tipos_de_tarea(db)
     _sembrar_configuracion_de_alertas(db)
-    _sembrar_politica_de_vacaciones(db, users)
+    _sembrar_saldos_de_vacaciones(db, users)
     clients = _sembrar_clientes(db, users)
     projects = _sembrar_proyectos(db, clients, org, users, today)
     _sembrar_tareas(db, projects, users)

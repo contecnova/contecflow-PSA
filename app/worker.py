@@ -1,5 +1,4 @@
 from celery import Celery, Task
-from app.core.timeutil import utcnow
 from celery.schedules import crontab
 from app.core.config import settings
 
@@ -827,15 +826,6 @@ def compliance_check():
     """Auditoria ITIL/ISO 20000 semanal: un informe por organizacion, guardado en ella."""
     from app.services.service_desk.governance_compliance_service import schedule_compliance_check
     return _por_organizacion("compliance_check", lambda db, org: schedule_compliance_check(db))
-
-
-@celery_app.task(name="app.worker.bi_scheduled_delivery_run")
-def bi_scheduled_delivery_run():
-    """[Retirada en F5, alias UNA versión] Ya no tiene entrada en el beat: `run_scheduled_reports` despacha
-    las entregas de BI. Se conserva por si quedan mensajes en cola con este nombre (hace lo mismo, empresa a
-    empresa)."""
-    from app.services.scheduled_reports import ejecutar_programados_vencidos
-    return _por_organizacion("run_scheduled_reports", lambda db, org: ejecutar_programados_vencidos(db))
 
 
 @celery_app.task(name="app.worker.bi_kpi_push")

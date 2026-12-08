@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from tests.conftest import auth
-from tests.test_auditorias_f2 import _auditoria, _plantilla_publicada, _preparar, _responder
+from tests.test_auditorias_f2 import _auditoria, _plantilla_publicada, _preparar
 from tests.test_certificaciones import _programa, contenido  # noqa: F401 (fixture)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -206,12 +206,12 @@ def test_panel_usa_teselas_del_catalogo():
 
 # ── 2. Alias de Certificaciones retirados ────────────────────────────────────
 
-def test_las_14_rutas_de_certificaciones_son_obsoletas_y_siguen_respondiendo():
+def test_las_14_rutas_de_certificaciones_se_retiraron():
+    """Avisadas una versión como obsoletas; retiradas el 08-12-2026 (PENDIENTE 33)."""
     from app.main import app
     obsoletas = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v1/certificaciones/")
                  and re.match(r"^/api/v1/certificaciones/(auditorias|hallazgos|acciones)(/|$)", r.path)]
-    assert len(obsoletas) == 14
-    assert all(r.deprecated and not r.include_in_schema for r in obsoletas)
+    assert obsoletas == []
     doc = (REPO / "docs" / "integraciones" / "RUTAS_OBSOLETAS.md").read_text(encoding="utf-8")
     assert "/api/v1/certificaciones/auditorias" in doc and "/api/v1/auditorias" in doc
     # La pantalla ya no las llama.

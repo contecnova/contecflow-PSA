@@ -761,7 +761,7 @@ La sensibilidad de campo de BI (`/bi/governance/field-sensitivity`) lee y escrib
 
 ### 14.6 Pantallas
 
-- `/data-explorer` redirige a `/preguntar` (`DATA_EXPLORER_RETIRADO = true`, una versión); `/bi/explore` y
+- `/data-explorer` redirigió a `/preguntar` una versión (retirada el 08-12-2026, PENDIENTE 33); `/bi/explore` y
   `/bi/analytics` también. Borrados `DataExplorerPage`, `VisualQueryBuilderWidget`, `BiQueryBuilderPanel`,
   `EstadoDelAlmacen`, `AskDataWidget` (y su uso en `BIPage`), `ConversacionDeAsk` y
   `BiConditionalDeliveryPanel`, sus clientes de API (`ask*`, `olapStatus`, `olapRefresh`, `saveAskExample`,
@@ -829,7 +829,7 @@ Decisión D4 (una sola pieza por función en todo el BI). Cierra la lista de §1
   `analitica.metricas` + `informes.usar` (ver y ejecutar), `informes.gestionar` (guardar y borrar),
   `exportar.usar` (exportar). Guardar y borrar dejan `informe.guardar` / `informe.borrar` en la auditoría con
   valores antes y después.
-- **Pantalla**: `/informes` (`ReportBuilderPage`, kit; `/report-builder` redirige una versión,
+- **Pantalla**: `/informes` (`ReportBuilderPage`, kit; `/report-builder` redirigió una versión y se retiró el 08-12-2026,
   `REPORT_BUILDER_RETIRADO`). Plataforma de datos enlaza al constructor en vez de sus presets.
 - **Borrado**: `report_builder_service.py` + `endpoints/report_builder.py` (6 rutas `/reports/*`),
   `bi_report_builder_v2_service.py` + `endpoints/bi_report_builder_v2.py` (18 rutas `/bi/reports/v2/*`; sus
@@ -960,8 +960,7 @@ Rutas (decoradores `@router.<método>(` en `app/api/v1/endpoints`, recursivo): �
 medido 2.931 (incluye lo del superadmin hecho en paralelo).
 
 Queda: ~~teselas sin métrica equivalente; canal `panel` propio; conversación del motor al restaurar en
-NexusAssist; rótulos del Excel/PPTX de paneles en castellano~~ (hechos el 30-11-2026, §17); `bi.phase3.versioning.*` y `/report-builder` se borran en la
-versión siguiente; `docs/auditoria/LINEA_BASE_AUDITORIA.md` citan aún `/report-builder` (histórico).
+NexusAssist; rótulos del Excel/PPTX de paneles en castellano~~ (hechos el 30-11-2026, §17); `bi.phase3.versioning.*` y `/report-builder` se borraron el 08-12-2026 (PENDIENTE 33, migración 271); `docs/auditoria/LINEA_BASE_AUDITORIA.md` citan aún `/report-builder` (histórico).
 
 ---
 

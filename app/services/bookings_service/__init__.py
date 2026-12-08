@@ -8,7 +8,6 @@ submodulos por responsabilidad, sin cambiar el codigo:
 
 - `reservas`: Reservas de recursos: listado, mapa de calor y control de capacidad.
 - `divisas`: Tipos de cambio de reservas y conversion de importes.
-- `sla`: Calendarios de SLA, festivos y calculo de vencimientos.
 - `api_keys`: Claves de API: alta, revocacion y verificacion.
 - `facturacion_recurrente`: Facturas recurrentes: plantillas y generacion periodica.
 - `pipeline_e_informes`: Pipeline comercial (oportunidad a proyecto, prevision) e informes operativos (antiguedad de tickets, wallboard).
@@ -32,10 +31,6 @@ from app.services.bookings_service.divisas import (  # noqa: F401
     get_exchange_rates_data,
     upsert_exchange_rate_record,
     convert_currency_amount,
-)
-
-from app.services.bookings_service.sla import (  # noqa: F401
-    serialize_schedule,
 )
 
 from app.services.bookings_service.api_keys import (  # noqa: F401

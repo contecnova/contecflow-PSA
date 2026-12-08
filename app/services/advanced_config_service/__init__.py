@@ -20,12 +20,10 @@ from app.services.advanced_config_service._comun import (  # noqa: F401
 
 from app.services.advanced_config_service.semillas import (  # noqa: F401
     DEFAULT_ALERT_CONFIGS,
-    DEFAULT_TASK_TYPES,
     DEFAULT_NUMBERING,
     DEFAULT_MODULES,
     DEFAULT_SYSTEM_ROLES,
     seed_alert_configs,
-    seed_task_types,
     seed_numbering,
     seed_system_roles,
 )

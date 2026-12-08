@@ -9,7 +9,6 @@ import json
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.models.advanced_config import AlertConfig
-from app.models.advanced_config import TaskType
 from app.models.advanced_config import NumberingSequence
 from app.models.advanced_config import CustomRole
 
@@ -27,17 +26,6 @@ DEFAULT_ALERT_CONFIGS = [
     ("no_imputation", "Sin imputaciones", "Recurso sin imputar durante N días laborables", 2, "days", False, False, True, True, "info"),
     ("task_blocked", "Tarea bloqueada", "Tarea bloqueada durante más de N días", 2, "days", False, True, False, False, "warning"),
     ("hours_deviation", "Desviación de horas", "Tarea supera el % de horas estimadas", 50, "%", False, True, False, False, "warning"),
-]
-
-DEFAULT_TASK_TYPES = [
-    ("development", "Desarrollo", "💻", "#00d4ff", True),
-    ("bug", "Bug / Incidencia", "🐛", "#ff4757", False),
-    ("review", "Revisión / QA", "👁", "#ffb800", True),
-    ("meeting", "Reunión", "🤝", "#7c3aed", False),
-    ("documentation", "Documentación", "📄", "#7a8aaa", True),
-    ("analysis", "Análisis", "🔍", "#00e5a0", True),
-    ("training", "Formación", "📚", "#f97316", False),
-    ("support", "Soporte", "🔧", "#06b6d4", True),
 ]
 
 DEFAULT_NUMBERING = [
@@ -83,17 +71,6 @@ def seed_alert_configs(db: Session):
             notify_admin=notify_admin, notify_pm=notify_pm,
             notify_hr=notify_hr, notify_employee=notify_emp,
             severity=severity,
-        ))
-    db.commit()
-
-
-def seed_task_types(db: Session):
-    if db.query(TaskType).count() > 0:
-        return
-    for i, (value, name, icon, color, billable) in enumerate(DEFAULT_TASK_TYPES):
-        db.add(TaskType(
-            value=value, name=name, icon=icon, color=color,
-            is_billable_default=billable, sort_order=i,
         ))
     db.commit()
 

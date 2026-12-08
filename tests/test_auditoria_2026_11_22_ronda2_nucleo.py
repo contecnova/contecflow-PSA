@@ -154,7 +154,12 @@ def test_docker_clean_dice_la_verdad():
     bat = (RAIZ / "setup.bat").read_text(encoding="utf-8")
     for t in (sh, bat):
         assert "borra todos los datos" not in t
-        assert "contecflow_postgres_data" in t and "--profile observability" in t
+        assert "conserva PostgreSQL y S3" in t
+    # 02-12-2026: la limpieza la hacen los dos lanzadores con el script común (`docker_stack.py limpiar`):
+    # todos los perfiles, `down -v`, y PostgreSQL y S3 como volúmenes externos que se conservan.
+    ds = (RAIZ / "scripts" / "docker_stack.py").read_text(encoding="utf-8")
+    assert '"contecflow_postgres_data"' in ds and '"--profile", "observability"' in ds
+    assert "def limpiar()" in ds and '"down", "-v"' in ds
 
 
 def test_imagen_sin_curl_y_prometheus_sin_lifecycle():
@@ -172,7 +177,8 @@ def test_imagen_sin_curl_y_prometheus_sin_lifecycle():
         assert "rm -rf /var/lib/apt/lists/*" in df
     declarados = set(" ".join(re.findall(r'paquetes="\$paquetes ([^"]+)"', df)).split())
     assert declarados <= {"ffmpeg", "libreoffice-writer-nogui", "libreoffice-calc-nogui",
-                          "libreoffice-impress-nogui", "tesseract-ocr", "tesseract-ocr-spa", "tesseract-ocr-eng"}, declarados
+                          "libreoffice-impress-nogui", "tesseract-ocr", "tesseract-ocr-spa", "tesseract-ocr-eng",
+                          "tesseract-ocr-chi-sim"}, declarados   # 03-12-2026: OCR también en chino (es/en/zh)
     assert not re.search(r"\bcurl\b", " ".join(declarados)) and "install curl" not in df
     compose = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
     assert "--web.enable-lifecycle\n" not in compose.replace("\r\n", "\n")

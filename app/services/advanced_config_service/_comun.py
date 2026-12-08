@@ -29,8 +29,8 @@ def _auditar_configuracion(session, _contexto, _instancias) -> None:
     from sqlalchemy import inspect as _inspect
     from app.models import advanced_config as m
     tipos = tuple(t for t in (getattr(m, n, None) for n in (
-        "CustomRole", "TaskType", "RateTable", "RateEntry", "NumberingSequence", "CustomField",
-        "VacationPolicy", "Office", "AlertConfig")) if t is not None)
+        "CustomRole", "RateTable", "RateEntry", "NumberingSequence", "CustomField",
+        "Office", "AlertConfig")) if t is not None)
     if not tipos:
         return
     actor = session.info.get("current_user")

@@ -255,9 +255,13 @@ def test_d08_openapi_sin_montajes_dobles_ni_rutas_obsoletas():
         assert obsoleta not in rutas
 
 
-def test_d08_los_alias_obsoletos_siguen_respondiendo(client, admin_token):
-    """No se rompe a un integrador externo: el alias sigue vivo (docs/integraciones/RUTAS_OBSOLETAS.md)."""
-    assert client.get("/api/v1/automation-workflows", headers=auth(admin_token)).status_code == 200
+def test_d08_los_alias_obsoletos_ya_no_existen(client, admin_token):
+    """Retirados el 08-12-2026 tras una versión avisando (PENDIENTE 33, docs/integraciones/RUTAS_OBSOLETAS.md)."""
+    for ruta in ("/api/v1/automation-workflows", "/api/v1/ai-modules/kb", "/api/v1/ai-chat/ai/conversations",
+                 "/api/v1/advanced-config/task-types", "/api/v1/advanced-config/vacation-policies",
+                 "/api/v1/bookings/sla-schedules", "/api/v1/certificaciones/auditorias"):
+        # 405: la ruta casa con otra del router por método distinto (p. ej. /bookings/{id}); sin GET igual.
+        assert client.get(ruta, headers=auth(admin_token)).status_code in (404, 405), ruta
     assert client.get("/api/v1/automations", headers=auth(admin_token)).status_code == 200
 
 

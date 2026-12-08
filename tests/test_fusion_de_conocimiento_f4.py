@@ -292,7 +292,7 @@ def test_EL_HALLAZGO_la_kb_de_ia_sin_modelo_de_frases_ya_no_devuelve_vacio(clien
     monkeypatch.setattr("app.services.conocimiento.vectores.codificar", lambda *a, **k: (None, None))
     art = _kb(db, "KB-7101", "Impresora violeta", "Reinicia la impresora violeta.", is_ai_generated=True)
     _indexar(db, "kb", art)
-    r = client.post("/api/v1/ai-modules/kb/search", json={"query": "impresora violeta"}, headers=auth(admin_token))
+    r = client.post("/api/v1/kb/search", json={"query": "impresora violeta"}, headers=auth(admin_token))
     if r.status_code == 403:     # el módulo de IA puede estar apagado en la empresa de prueba
         pytest.skip("módulo knowledge_base apagado")
     assert r.status_code == 200, r.text

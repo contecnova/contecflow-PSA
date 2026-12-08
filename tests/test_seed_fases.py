@@ -45,9 +45,8 @@ ORDEN_ESPERADO = [
     "_sembrar_catalogo_de_habilidades",
     "_sembrar_habilidades_de_usuario",
     "_sembrar_secuencias_de_numeracion",
-    "_sembrar_tipos_de_tarea",
     "_sembrar_configuracion_de_alertas",
-    "_sembrar_politica_de_vacaciones",
+    "_sembrar_saldos_de_vacaciones",
     "_sembrar_clientes",
     "_sembrar_proyectos",
     "_sembrar_tareas",
@@ -137,7 +136,6 @@ def test_los_clientes_se_devuelven(db):
     "_sembrar_ajustes",
     "_sembrar_departamentos",
     "_sembrar_secuencias_de_numeracion",
-    "_sembrar_tipos_de_tarea",
     "_sembrar_configuracion_de_alertas",
 ])
 def test_las_fases_de_catalogo_son_idempotentes(db, fase):
@@ -237,7 +235,7 @@ def test_seed_completo_puebla_las_tablas_esperadas(db, monkeypatch):
     TABLAS_CON_DATOS = [
         "users", "clients", "projects", "tasks", "imputations",
         "app_settings", "departments", "holidays", "organizations",
-        "skills", "user_skills", "numbering_sequences", "task_types",
+        "skills", "user_skills", "numbering_sequences",
     ]
     vacias = []
     for nombre in TABLAS_CON_DATOS:

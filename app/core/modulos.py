@@ -47,7 +47,7 @@ MODULOS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "skills":        (("/api/v1/skills",), ("/skills",)),
     "absences":      (("/api/v1/absences",), ("/absences",)),
     "reports":       (("/api/v1/reports", "/api/v1/analytics", "/api/v1/bi", "/api/v1/analitica"),
-                      ("/reports", "/informes", "/report-builder", "/bi", "/data-explorer")),
+                      ("/reports", "/informes", "/bi")),
     "alerts":        (("/api/v1/alerts",), ("/alerts",)),
     "exports":       (("/api/v1/pdf",), ("/exports",)),
     "settings":      (("/api/v1/settings", "/api/v1/advanced-config"), ("/settings",)),

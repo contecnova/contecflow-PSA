@@ -100,7 +100,7 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('analitica.metricas', ['/metricas']),
   ...con('analitica.catalogo', ['/metricas/catalogo']),
   // D4 (30-11-2026): generador único de informes (`/analitica/informes`: `informes.usar` + `analitica.metricas`,
-  // que la pantalla comprueba). `/report-builder` redirige aquí una versión.
+  // que la pantalla comprueba). (`/report-builder` se retiró el 08-12-2026.)
   // 01-12-2026: la redirección no es una ruta protegida (rutasAntiguas.ts): no se declara aquí.
   ...con('informes.usar', ['/informes']),
   ...con('alertas.ver', ['/alerts']),

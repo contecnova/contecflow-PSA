@@ -140,7 +140,8 @@ def vaciar(db, usuario, *, org) -> dict:
     02-12-2026: la consulta vivía en el endpoint (capa API sin acceso a base).
     """
     from app.models.documents import Document
-    docs = db.query(Document).filter(Document.eliminado_en.isnot(None)).all()
+    # 08-12-2026: además del filtro de la sesión, la empresa explícita (es un borrado definitivo).
+    docs = db.query(Document).filter(Document.organization_id == org, Document.eliminado_en.isnot(None)).all()
     return purgar(db, usuario, docs, org=org)
 
 

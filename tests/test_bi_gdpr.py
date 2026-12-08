@@ -16,15 +16,6 @@ def test_record_consent(client, admin_token):
     assert data["granted"] is True
 
 
-def test_get_consent(client, admin_token):
-    # first record consent
-    client.post("/api/v1/bi/gdpr/consent", json={"user_id": "usr-get", "purpose": "analytics", "granted": True}, headers=auth(admin_token))
-    r = client.get("/api/v1/bi/gdpr/consent", params={"user_id": "usr-get"}, headers=auth(admin_token))
-    assert r.status_code == 200
-    data = r.json()
-    assert isinstance(data, (list, dict))
-
-
 def test_consent_history(client, admin_token):
     """Consent history endpoint returns audit trail after multiple changes."""
     uid = "hist-user-1"
@@ -96,31 +87,6 @@ def test_list_dsrs_status_filter(client, admin_token):
     assert all(i["status"] == "pending" for i in items)
 
 
-def test_resolve_dsr(client, admin_token):
-    res = client.post("/api/v1/bi/gdpr/dsr", json={"user_id": "u2", "request_type": "erasure"}, headers=auth(admin_token))
-    dsr_id = res.json()["data"]["id"]
-    r = client.patch(f"/api/v1/bi/gdpr/dsr/{dsr_id}", json={"status": "completed"}, headers=auth(admin_token))
-    assert r.status_code == 200
-    assert r.json()["data"]["status"] == "completed"
-
-
-def test_resolve_dsr_compat_completion_requires_admin(client, admin_token, dev_token):
-    """A non-admin must not be able to trigger the erasure pipeline via the
-    compat PATCH by setting status=completed."""
-    res = client.post(
-        "/api/v1/bi/gdpr/dsr",
-        json={"user_id": "u-gate", "request_type": "erasure"},
-        headers=auth(admin_token),
-    )
-    dsr_id = res.json()["data"]["id"]
-    r = client.patch(
-        f"/api/v1/bi/gdpr/dsr/{dsr_id}",
-        json={"status": "completed"},
-        headers=auth(dev_token),
-    )
-    assert r.status_code == 403
-
-
 def test_gdpr_stats(client, admin_token):
     """Stats endpoint returns summary counts."""
     client.post("/api/v1/bi/gdpr/dsr", json={"user_id": "stats-u", "request_type": "erasure"}, headers=auth(admin_token))
@@ -178,5 +144,5 @@ def test_field_mask_all_types(client, admin_token):
 
 
 def test_gdpr_requires_auth(client):
-    r = client.get("/api/v1/bi/gdpr/consent")
+    r = client.get("/api/v1/bi/gdpr/consents")
     assert r.status_code == 401

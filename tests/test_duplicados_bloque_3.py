@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -86,10 +85,10 @@ def test_ESTRUCTURAL_migracion_autonoma_encadenada_y_destructiva_marcada():
     assert "229 `duplicados_con_migracion`" in (REPO / "docs" / "DESPLIEGUE.md").read_text(encoding="utf-8")
 
 
-def test_ESTRUCTURAL_las_rutas_antiguas_de_sla_schedules_son_alias_documentados():
+def test_ESTRUCTURAL_las_rutas_antiguas_de_sla_schedules_se_retiraron():
+    """Alias D-04 retirados el 08-12-2026 (PENDIENTE 33): los calendarios SLA son `/cmdb/sla-calendars`."""
     from app.api.v1.endpoints import bookings
-    rutas = [r for r in bookings.router.routes if "/sla-schedules" in getattr(r, "path", "")]
-    assert len(rutas) == 5 and all(r.deprecated for r in rutas)
+    assert not [r for r in bookings.router.routes if "/sla-schedules" in getattr(r, "path", "")]
 
 
 # ═══ D-02 comentarios ════════════════════════════════════════════════════════
@@ -203,32 +202,6 @@ def test_campos_de_tarea_de_proyecto_y_de_empresa_en_un_sistema(db):
     # Baja lógica: el valor se conserva.
     svc.delete_project_custom_field(p.id, nuevo["id"], db)
     assert db.query(CustomFieldValue).filter(CustomFieldValue.field_id == nuevo["id"]).count() == 1
-
-
-# ═══ D-04 calendarios SLA ════════════════════════════════════════════════════
-
-def test_alias_sla_schedules_escribe_en_los_calendarios_del_motor(db):
-    from types import SimpleNamespace
-    from app.models.cmdb import SLACalendar, V21SLAHoliday
-    from app.services.bookings_service import sla
-    s = sla.create_sla_schedule_record(SimpleNamespace(
-        name="Oficina", timezone="UTC", is_default=True, work_days=[1, 2, 3, 4, 5],
-        work_start="09:00", work_end="17:00"), db)
-    cal = db.query(SLACalendar).filter(SLACalendar.id == s["id"]).one()
-    assert (cal.work_days, cal.work_start, cal.work_end, cal.is_default) == ("1,2,3,4,5", "09:00", "17:00", True)
-    assert s["work_start"] == "09:00:00" and s["work_days"] == [1, 2, 3, 4, 5]
-    # Lunes 30-11-2026 16:00 UTC + 2 h laborables = martes 10:00 (el martes 1 es festivo → miércoles).
-    sla.add_holidays_record(cal.id, {"holidays": [{"date": "2026-12-01", "name": "Fiesta", "country": "ES"}]}, db)
-    h = db.query(V21SLAHoliday).filter(V21SLAHoliday.calendar_id == cal.id).one()
-    assert (h.holiday_date, h.country) == ("2026-12-01", "ES")
-    r = sla.calculate_sla_deadline_record({"schedule_id": cal.id, "start": "2026-11-30T16:00:00+00:00",
-                                           "hours": 2}, db)
-    assert r["business_hours"] is True
-    assert datetime.fromisoformat(r["deadline"]) == datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
-    sla.delete_holiday_record(cal.id, h.id, db)
-    db.refresh(h)
-    assert h.is_active is False
-    assert any(x["id"] == cal.id for x in sla.list_sla_schedules_records(db))
 
 
 # ═══ D-20 vistas guardadas ═══════════════════════════════════════════════════

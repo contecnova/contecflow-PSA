@@ -6,6 +6,18 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Rutas, tarea y redirecciones de compatibilidad retiradas (08-12-2026, PENDIENTE 33).** Las rutas `deprecated`
+  avisadas desde el 30-11-2026 ya responden **404**: `/api/v1/automation-workflows/*`, `/api/v1/ai-modules/*`,
+  `/api/v1/ai-chat/ai/*`, `/api/v1/advanced-config/task-types*`, `/rate-tables*` (entradas), `/vacation-policies*`,
+  `/api/v1/bookings/sla-schedules*`, `GET /api/v1/bi/gdpr/consent?user_id=`, `PATCH /api/v1/bi/gdpr/dsr/{id}`,
+  `GET /api/v1/sd/change(s)/rollout-plans`, `GET /api/v1/sd/incidents/assign/stats`, las 14 de
+  `/api/v1/certificaciones/{auditorias,hallazgos,acciones}` y `POST /api/v1/analytics/ask`. Medido: 0 llamadas en el
+  frontend, el portal, scripts, ops, deploy, e2e, docs de integraciones y el MCP. Una integración externa que aún
+  las llame debe pasar a la ruta vigente de [docs/integraciones/RUTAS_OBSOLETAS.md](docs/integraciones/RUTAS_OBSOLETAS.md).
+  También se retiran la tarea `app.worker.bi_scheduled_delivery_run` (mensajes viejos en cola con ese nombre se
+  descartan: las entregas las hace `run_scheduled_reports`) y las redirecciones `/report-builder` y `/data-explorer`
+  (los marcadores viejos dan la página de «no encontrado»: usar `/informes` y `/preguntar`).
+
 - **Microsoft 365 / Graph con los `AZURE_*` del `.env` (desde el 23-11-2026, auditoría 03 A-MP3).** Una empresa
   sin credencial propia de «Microsoft 365 / Graph» ya **no** usa los `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` /
   `AZURE_CLIENT_SECRET` de la plataforma: el token de aplicación de esa app llega a todos los buzones, equipos y
@@ -15,6 +27,19 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
+
+- **Antes:** 91 parejas método+ruta `deprecated` seguían respondiendo «una versión» (D-08, D-11, Auditorías F6), más el
+  alias `POST /analytics/ask`, la tarea `bi_scheduled_delivery_run`, dos redirecciones de pantalla y tablas y claves
+  sin lector.
+- **Ahora:** todo retirado tras medir que nadie lo llama (aviso arriba). Migración 271: fuera `task_types` y
+  `vacation_policies` (sin lector) con la columna `user_vacation_balances.policy_id`, y las claves
+  `bi.phase3.versioning.*`; los saldos de vacaciones siguen. Fuera también el código que solo servía a lo retirado
+  (servicio SLA de reservas, funciones de tipos de tarea, políticas de vacaciones, entradas de tarifa y calendarios de
+  reservas, esquemas de entrada, siembras). La papelera de documentos filtra además por empresa explícita al vaciar.
+- GRC: menos superficie expuesta (rutas fuera); las rutas vigentes conservan sus guardas y su auditoría. Sin datos de
+  personas en lo retirado. Destructiva: el setup hace copia antes.
 
 ## Documentos: las rutas `/documents` en un solo router (PENDIENTE 32, 07-12-2026; sin migración)
 

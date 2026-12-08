@@ -185,6 +185,11 @@ were applied without the automatic backup. Names are revision ids. `downgrade: p
 | `256_historiales_de_producto_en_cadena` | |
 | `257_adjuntos_en_el_gestor` | |
 | `258_secretos_restantes_en_almacen_comun` | |
+| `263_rgpd_registro_unico_y_limitacion` | |
+| `268_documentos_de_demanda_al_gestor` | |
+| `269_datos_de_efirma_en_el_registro` | |
+| `270_escalados_y_feed_a_la_cadena` | |
+| `271_retirada_de_compatibilidad` | |
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

@@ -193,7 +193,7 @@ const TABLE_ROUTES = new Set([
 const FINANCE_ROUTES = new Set([
   '/profitability','/revenue','/budgets','/pipeline','/evm','/portfolio','/portfolio/intake',
   '/scenarios','/nps','/informes','/milestone-billing',
-  '/data-explorer','/predictions','/data-platform','/data-governance',
+  '/predictions','/data-platform','/data-governance',
 ])
 
 function SmartPageLoader() {
@@ -580,7 +580,7 @@ function AppRoutes() {
       <Route path="/git" element={<ProtectedRoute><Layout><GitPage /></Layout></ProtectedRoute>} />
       <Route path="/sprint-charts" element={<ProtectedRoute><Layout><SprintChartsPage /></Layout></ProtectedRoute>} />
       <Route path="/esign" element={<ProtectedRoute><Layout><ESignPage /></Layout></ProtectedRoute>} />
-      {/* D4 (30-11-2026): el generador único de informes vive en /informes; /report-builder redirige UNA versión (pages/analitica/rutas.ts). */}
+      {/* D4 (30-11-2026): el generador único de informes vive en /informes; /report-builder se retiró el 08-12-2026 (PENDIENTE 33). */}
       <Route path="/informes" element={<ProtectedRoute><Layout><SafeReportBuilder /></Layout></ProtectedRoute>} />
       <Route path="/nps" element={<ProtectedRoute><Layout><NPSPage /></Layout></ProtectedRoute>} />
       <Route path="/automations" element={<ProtectedRoute><Layout><AutomationsPage /></Layout></ProtectedRoute>} />

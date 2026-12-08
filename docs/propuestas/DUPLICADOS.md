@@ -420,6 +420,10 @@ Hay además alias de compatibilidad:
 **Recomendación:** unificar.
 
 
+**✅ retirados los alias (08-12-2026, PENDIENTE 33, migración 271):** las rutas obsoletas de abajo ya no existen
+(0 llamadas medidas; [RUTAS_OBSOLETAS.md](../integraciones/RUTAS_OBSOLETAS.md) «Rutas retiradas»), con `task_types`
+y `vacation_policies`.
+
 **✅ hecho (30-11-2026, sin probar).** Un prefijo por router: `/automations` y los montajes sin prefijo de IA (`/ai/…`, `/contracts-ai`,
 `/voice/…`, `/smart-schedule`…). El frontend dejó de llamar a `/ai-modules/…` (7 llamadas) y **se arregló un fallo**:
 `autoWorkflowsApi.list` pedía `/automation-workflows`, que era el segundo montaje de las *reglas*, y la lista de
@@ -428,7 +432,7 @@ flujos de Enterprise salía con reglas; ahora pide `/billing-reports/automation-
 `incident_assignment` y `bi_gdpr` quedan como **alias obsoletos fuera de OpenAPI** (siguen respondiendo, por si los
 usa un integrador externo): [RUTAS_OBSOLETAS.md](../integraciones/RUTAS_OBSOLETAS.md). Fuera del frontend los
 métodos muertos de `advancedConfigApi` para esas rutas. `RateTableIn/RateEntryIn` de `advanced_config` no son copia
-exacta (moneda frente a escalado y notas): se van cuando se retire el alias.
+exacta (moneda frente a escalado y notas): retirados con el alias el 08-12-2026.
 ### D-09. Esquemas Pydantic duplicados
 
 **Qué:**

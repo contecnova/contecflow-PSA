@@ -2,8 +2,8 @@
  * Rutas antiguas que redirigen a la pantalla viva (D-40, docs/propuestas/DUPLICADOS.md, 30-11-2026).
  *
  * Antes eran 12 `<Route … element={<Navigate …/>}>` sueltos por `App.tsx`, cada uno con su comentario. Ahora
- * hay UNA tabla y `App.tsx` la pinta con un solo `map`. Se conservan todas (quitarlas rompe marcadores y
- * enlaces de correos antiguos). `conSesion`: la redirección pide sesión (`ProtectedRoute`) porque el
+ * hay UNA tabla y `App.tsx` la pinta con un solo `map`. Se conservan (quitarlas rompe marcadores y
+ * enlaces de correos antiguos), salvo las que se anunciaron por una sola versión. `conSesion`: la redirección pide sesión (`ProtectedRoute`) porque el
  * destino lo pedía y no se quiere revelar a quien no ha entrado.
  *
  * Fuera de la tabla, por necesitar lógica: las de Ajustes (`RedirigirAAjustes`, conservan query y hash; su
@@ -11,7 +11,7 @@
  * `/bi/project/:projectId`) y las del motor analítico D7, cuyo destino sale de `pages/analitica/rutas.ts`
  * (aquí se leen de allí, sin repetir el destino).
  */
-import { DATA_EXPLORER_RETIRADO, REDIRECCIONES_D7, REPORT_BUILDER_RETIRADO } from './pages/analitica/rutas'
+import { REDIRECCIONES_D7 } from './pages/analitica/rutas'
 
 export interface RutaAntigua {
   desde: string
@@ -32,10 +32,5 @@ export const RUTAS_ANTIGUAS: RutaAntigua[] = [
   { desde: '/bi', hasta: '/executive', motivo: 'el antiguo /bi pasó a rutas de primer nivel' },
   { desde: '/chat/admin', hasta: '/settings/chat-admin', conSesion: true, motivo: 'administración del chat en Ajustes' },
   { desde: '/ask-company', hasta: REDIRECCIONES_D7['/ask-company'], motivo: 'D7: pantalla externa retirada en F0' },
-  ...(REPORT_BUILDER_RETIRADO
-    ? [{ desde: '/report-builder', hasta: REDIRECCIONES_D7['/report-builder'], conSesion: true, motivo: 'D4: generador único de informes' }]
-    : []),
-  ...(DATA_EXPLORER_RETIRADO
-    ? [{ desde: '/data-explorer', hasta: REDIRECCIONES_D7['/data-explorer'], conSesion: true, motivo: 'D7: /preguntar desde F5' }]
-    : []),
+  // `/report-builder` y `/data-explorer` se retiraron el 08-12-2026 (PENDIENTE 33), tras una versión redirigiendo.
 ]

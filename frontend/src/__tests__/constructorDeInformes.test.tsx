@@ -18,7 +18,7 @@ import { AuthContext } from '../context/AuthContext'
 import { ToastProvider } from '../context/ToastContext'
 import ReportBuilderPage, { accionesDeInforme, cuerpoDeInforme, ordenarInformes } from '../pages/ReportBuilderPage'
 import type { Informe, InformeEjecutado } from '../services/api/analitica'
-import { REDIRECCIONES_D7, REPORT_BUILDER_RETIRADO } from '../pages/analitica/rutas'
+import { REDIRECCIONES_D7 } from '../pages/analitica/rutas'
 import { RUTAS_ANTIGUAS } from '../rutasAntiguas'
 import { rutaDeclarada } from '../permisos/navegacion'
 import es from '../i18n/langs/es.mjs'
@@ -211,13 +211,11 @@ describe('ReportBuilderPage', () => {
 })
 
 describe('ruta, menú y retirada de los constructores de antes', () => {
-  it('/informes es la página única; /report-builder redirige una versión', () => {
+  it('/informes es la página única; /report-builder retirado (08-12-2026, PENDIENTE 33)', () => {
     const app = leer('App.tsx')
     expect(app).toMatch(/<Route path="\/informes" element=\{<ProtectedRoute><Layout><SafeReportBuilder \/>/)
-    expect(REPORT_BUILDER_RETIRADO).toBe(true)
-    expect(REDIRECCIONES_D7['/report-builder']).toBe('/informes')
-    // D-40: la redirección está en la tabla única de rutas antiguas (con sesión).
-    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/report-builder')).toMatchObject({ hasta: '/informes', conSesion: true })
+    expect(REDIRECCIONES_D7['/report-builder']).toBeUndefined()
+    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/report-builder')).toBeUndefined()
     expect(rutaDeclarada('/informes')?.capacidad).toBe('informes.usar')
     const menu = leer('components/layout/menuLateral.tsx')
     expect(menu).toContain("to: '/informes'")

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { puedeAbrir, rutaDeclarada } from '../permisos/navegacion'
 import type { Capacidad } from '../permisos/capacidades'
-import { DATA_EXPLORER_RETIRADO, REDIRECCIONES_D7 } from '../pages/analitica/rutas'
+import { REDIRECCIONES_D7 } from '../pages/analitica/rutas'
 import { RUTAS_ANTIGUAS } from '../rutasAntiguas'
 import { graficoDeFilas, normalizarConversacion, normalizarRespuesta, partirSse } from '../services/api/analitica'
 import { armarConsulta, valoresDeFiltro } from '../components/analitica/ConsultaDeMetrica'
@@ -52,10 +52,9 @@ describe('redirecciones D7', () => {
     expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/ask-company')).toMatchObject({ hasta: '/preguntar' })
     expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/ask-company')?.conSesion).toBeFalsy()
   })
-  it('/data-explorer redirige a /preguntar desde F5: el explorador y sus widgets se retiraron', () => {
-    expect(REDIRECCIONES_D7['/data-explorer']).toBe('/preguntar')
-    expect(DATA_EXPLORER_RETIRADO).toBe(true)
-    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/data-explorer')).toMatchObject({ hasta: '/preguntar', conSesion: true })
+  it('/data-explorer retirado (08-12-2026, PENDIENTE 33): el explorador, sus widgets y la redirección', () => {
+    expect(REDIRECCIONES_D7['/data-explorer']).toBeUndefined()
+    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/data-explorer')).toBeUndefined()
     for (const f of ['pages/DataExplorerPage.tsx', 'components/bi/VisualQueryBuilderWidget.tsx',
       'components/bi/BiQueryBuilderPanel.tsx', 'components/bi/EstadoDelAlmacen.tsx',
       'components/bi/BiConditionalDeliveryPanel.tsx']) {
