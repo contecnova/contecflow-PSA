@@ -25,6 +25,7 @@ from app.services.imputation_service._comun import (
 )
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+from app.services.rotulos import nombre_de_estado_de_tarea
 
 
 def _resolve_timer_stop_task(payload, timer: TimerSession, db: Session) -> Optional[Task]:
@@ -41,7 +42,8 @@ def _resolve_timer_stop_task(payload, timer: TimerSession, db: Session) -> Optio
         raise error(404, "tarea_no_en_proyecto")
     if task.status in (TaskStatus.done, TaskStatus.cancelled):
         raise error(400, "imputar_tarea_estado", detail=f"La tarea '{task.title or task.id}' está en estado '{task.status.value}' "
-                "y no admite nuevas imputaciones.", tarea=task.title or task.id, estado=task.status.value)
+                "y no admite nuevas imputaciones.", tarea=task.title or task.id,
+                estado=nombre_de_estado_de_tarea(db, task.status))  # PENDIENTE 35: su nombre, no su código
     return task
 
 

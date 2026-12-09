@@ -1366,3 +1366,34 @@ Sin capacidades nuevas en el motor (la de las métricas es la del módulo, `audi
 en `analitica_preguntas` con recibo (canal `panel` desde la pestaña Panel de `/auditorias`). Los nombres de persona
 siguen siendo `personal` (seudónimo sin `analitica.datos_personales`). Las métricas llegan en borrador: un
 administrador las ensaya y certifica (D9); mientras tanto las teselas del panel enseñan el dato del panel con el motivo.
+
+## 20. Rótulos de las métricas en el idioma de quien las recibe (PENDIENTE 35, 09-12-2026)
+
+Los handlers del registro (`app/services/metrics/*`) rotulan sus filas con `texto()`/`rotulo()` sin idioma: el de la
+petición. Fuera de una petición (informes programados, entregas de informes, bots) no hay idioma de petición y salían
+en castellano aunque el PDF, el correo o el informe fueran en inglés o chino. Medido con `grep METRICS_REGISTRY`: cuatro
+sitios ejecutan un handler.
+
+| Sitio | Antes | Ahora |
+|---|---|---|
+| `report_pdf_service.datos_de_la_metrica` (informes programados y su vista previa) | filas en castellano (o en el idioma de la petición, distinto del del PDF); título = id técnico con mayúsculas («Tasks By Status») | `en_idioma(idioma del PDF)`; título = nombre de la métrica del catálogo (`nombre_de_la_metrica`) |
+| `analitica/metricas/calculadas.ejecutar` (catálogo: entregas `bi_report_delivery`, Nexus, informes) | castellano fuera de una petición | recibe `idioma` de `servicio.consultar_metrica` y ejecuta con `en_idioma` |
+| `/analytics/query` | idioma de la petición, pero la caché no lo separaba: quien pedía después en otro idioma recibía los rótulos de quien la llenó | la clave de caché (`build_cache_key`) lleva el idioma |
+| `analytics_service.get_metric_breaches` | dentro de su petición | sin cambios |
+
+`app/core/idioma_de_la_peticion.en_idioma(idioma)` fija el idioma para lo que se calcula dentro y lo restaura; sin
+idioma no cambia nada. Vigilante: `tests/test_rotulos_y_asientos_2026_12_09.py` (todo sitio que ejecuta un handler
+fuera de los permitidos, con motivo, usa `en_idioma`).
+
+**Estados con nombre.** `tasks_by_status` usa `rotulos.nombres_de_estados_de_tarea`: los del sistema del catálogo de
+textos (`metricas.tarea.*`, al que le faltaban `backlog` y `cancelled`) y uno propio de la empresa (`workflow_states`,
+catálogo de Ajustes o flujo de un proyecto) con el nombre que le puso; solo sin fila, el código. Al catálogo de estados
+de proyecto (`metricas.proyecto.*`) le faltaban `on_hold`, `completed` y `archived`. Lo mismo en los textos de error
+de imputar en una tarea cerrada y de transición no permitida, en la respuesta de Slack (`/estado CÓDIGO`, ahora además
+en el idioma de la empresa y con la prioridad rotulada) y en la interfaz (`useNombreDeEstado` de
+`frontend/src/pages/tareas/compartido.tsx`: columnas del tablero, selector, tarjetas, lista, detalle e historial).
+
+Límite medido (no cambiado): `tasks.status` es una enumeración cerrada (tipo `taskstatus` en PostgreSQL y
+`TaskStatus` en los esquemas), así que una tarea solo puede estar en los siete estados del sistema; un estado propio del
+catálogo aparece como columna del tablero, pero mover una tarea a él lo rechaza la API (422). Decidir si los estados
+propios deben poder asignarse (cambiar la columna a texto con migración) es del usuario; anotado en la fila 35 de PENDIENTE como hallazgo aparte.

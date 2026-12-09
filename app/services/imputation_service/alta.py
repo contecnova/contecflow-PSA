@@ -157,7 +157,11 @@ def _validar_tope_diario(payload, current_user: User, db: Session) -> None:
 def _validar_estado_de_la_tarea(task: Optional[Task]) -> None:
     """Una tarea acabada o cancelada no admite horas nuevas."""
     if task and task.status in (TaskStatus.done, TaskStatus.cancelled):
-        raise error(400, "imputar_tarea_estado", detail=f"No puedes imputar horas en una tarea con estado '{task.status}'.", estado=task.status)
+        # PENDIENTE 35: el estado con su nombre (hecha/cancelada son del sistema), no con su código.
+        from app.services.rotulos import PREFIJO_ESTADO_DE_TAREA
+        from app.services.textos_de_salida import rotulo
+        raise error(400, "imputar_tarea_estado", detail=f"No puedes imputar horas en una tarea con estado '{task.status}'.",
+                    estado=rotulo(PREFIJO_ESTADO_DE_TAREA, getattr(task.status, "value", task.status)))
 
 
 def _id_de_imputacion_duplicada(payload, current_user: User, task, db: Session) -> Optional[str]:

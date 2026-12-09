@@ -996,17 +996,28 @@ def slack_log_time_from_text(db, text: str, user) -> dict:
 def slack_get_status_by_code(db, code: str) -> dict:
     """Query task or project by code and return a Slack response dict."""
 
+    # PENDIENTE 35 (09-12-2026): estado y prioridad con su nombre (antes el código en crudo, y un estado
+    # propio de la empresa también) y en el idioma de la empresa (Slack no manda el de la persona).
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.rotulos import nombre_de_estado_de_tarea
+    from app.services.textos_de_salida import rotulo
     task = db.query(Task).filter(Task.code.ilike(code.upper())).first()
     if task:
+        idioma = idioma_de_salida(db, org_id=task.organization_id)
         return {
             "response_type": "ephemeral",
-            "text": texto("int.externa.slack_estado_tarea", codigo=task.code, titulo=task.title, estado=task.status, prioridad=task.priority),
+            "text": texto("int.externa.slack_estado_tarea", idioma, codigo=task.code, titulo=task.title,
+                          estado=nombre_de_estado_de_tarea(db, task.status, idioma),
+                          prioridad=rotulo("etiqueta.tarea_prioridad", getattr(task.priority, "value", task.priority),
+                                           idioma)),
         }
     proj = db.query(Project).filter(Project.code.ilike(code.upper())).first()
     if proj:
+        idioma = idioma_de_salida(db, org_id=proj.organization_id)
         return {
             "response_type": "ephemeral",
-            "text": texto("int.externa.slack_estado_proyecto", codigo=proj.code, nombre=proj.name, estado=proj.status,
+            "text": texto("int.externa.slack_estado_proyecto", idioma, codigo=proj.code, nombre=proj.name,
+                          estado=rotulo("metricas.proyecto", getattr(proj.status, "value", proj.status), idioma),
                          pm=proj.project_manager.full_name if proj.project_manager else "—"),
         }
     return {"response_type": "ephemeral", "text": texto("int.externa.slack_sin_codigo", codigo=code)}

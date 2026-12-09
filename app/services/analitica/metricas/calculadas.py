@@ -29,7 +29,10 @@ def existe(handler: Optional[str]) -> bool:
 
 
 def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance, filas_max: int,
-             hoy: Optional[date] = None) -> tuple[list[str], list[list], dict]:
+             hoy: Optional[date] = None, idioma: Optional[str] = None) -> tuple[list[str], list[list], dict]:
+    """Filas `etiqueta`/`valor` del handler. PENDIENTE 35 (09-12-2026): los rótulos salen en `idioma`
+    (el de quien pregunta o, fuera de una petición, el del destinatario o la empresa); antes, en las
+    entregas programadas y los bots, en el de respaldo (castellano)."""
     from app.core.codigos_de_error import error
     from app.services.metrics import METRICS_REGISTRY
     funcion = METRICS_REGISTRY.get(handler or "")
@@ -48,7 +51,9 @@ def ejecutar(db, org: str, handler: str, consulta: MetricQuery, alcance: Alcance
         # 30-11-2026 (F5b): las cifras de los paneles con hora (service desk) reciben el `[desde, hasta)`
         # exacto que pidió la tesela, no solo los días (docs/MOTOR_ANALITICO.md §17.2).
         kwargs["periodo"] = periodo_exacto(consulta, inicio, fin)
-    filas, meta = funcion(db, inicio, fin, limite, **kwargs)
+    from app.core.idioma_de_la_peticion import en_idioma
+    with en_idioma(idioma):
+        filas, meta = funcion(db, inicio, fin, limite, **kwargs)
     salida = [[f.get("label"), f.get("value")] for f in (filas or [])][:limite]
     return ["etiqueta", "valor"], salida, dict(meta or {}) | {"desde": inicio.isoformat(), "hasta": fin.isoformat()}
 

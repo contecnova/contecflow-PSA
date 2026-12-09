@@ -8,7 +8,7 @@ import { Search } from 'lucide-react'
 import { fmtNumber } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
 import type { useListaDeProyectos } from '../../hooks/useListas'
-import { desdeCasilla, onKeyboardActivate, type Task } from './compartido'
+import { desdeCasilla, onKeyboardActivate, type Task, useNombreDeEstado } from './compartido'
 
 type PropsOrden = Parameters<typeof SortableTH>[0]
 
@@ -27,6 +27,7 @@ interface ListaDeTareasProps {
 
 export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccion, onAlternar, onAlternarTodas, orden, onOrden, onAbrir }: ListaDeTareasProps) {
   const t = useAppT()
+  const nombreDeEstado = useNombreDeEstado()
   return (
     tareas.length === 0 ? (
       <EmptyState icon={<Search />} title={t('common.no_results')} description={t('tasks.sin_resultados_desc')} />
@@ -60,7 +61,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
                 <span>{t('tasks.horas_real', { h: fmtNumber(task.real_hours ?? 0, 1) })}</span>
               </div>
               <div className="tsk-mt8">
-                <Badge label={task.status} />
+                <Badge label={task.status} display={nombreDeEstado(task.status)} />
               </div>
             </div>
           )
@@ -101,7 +102,7 @@ export function ListaDeTareas({ tareas, ordenadas, compacta, proyectos, seleccio
               <span className="u-sm">{t.assignee?.full_name?.split(' ')[0] || '—'}</span>
               <span className="tsk-mono-sm">{t.estimated_hours ? `${fmtNumber(t.estimated_hours, 1)}h` : '—'}</span>
               <span className={`tsk-mono-sm${(t.real_hours ?? 0) > (t.estimated_hours ?? 0) ? ' tsk-mono-sm--over' : ''}`}>{fmtNumber(t.real_hours ?? 0, 1)}h</span>
-              <span><Badge label={t.status} /></span>
+              <span><Badge label={t.status} display={nombreDeEstado(t.status)} /></span>
               <span><Badge label={t.priority} /></span>
             </div>
           )}

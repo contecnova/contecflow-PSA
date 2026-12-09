@@ -655,10 +655,13 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
     if manejador is None:
         raise ErrorConCodigo("metrica_no_encontrada", detail=f"Métrica desconocida: {report.metric}", metrica=report.metric)
     d_from, d_to = parse_date_range(filtros.get("date_from"), filtros.get("date_to"))
-    resultado = manejador(db=db, d_from=d_from, d_to=d_to, top_n=int(filtros.get("top_n") or 20),
-                          project_id=filtros.get("project_id"), department=filtros.get("department"),
-                          project_ids=None, user_id=None, client_id=filtros.get("client_id"),
-                          group_by=filtros.get("group_by"), organization_id=org_id)
+    # PENDIENTE 35: los rótulos de las filas, en el idioma del PDF (antes, fuera de una petición, castellano).
+    from app.core.idioma_de_la_peticion import en_idioma
+    with en_idioma(idioma):
+        resultado = manejador(db=db, d_from=d_from, d_to=d_to, top_n=int(filtros.get("top_n") or 20),
+                              project_id=filtros.get("project_id"), department=filtros.get("department"),
+                              project_ids=None, user_id=None, client_id=filtros.get("client_id"),
+                              group_by=filtros.get("group_by"), organization_id=org_id)
     filas = resultado[0] if isinstance(resultado, tuple) else resultado
     filas = list(filas or [])
     valores = [f.get("value") for f in filas if isinstance(f.get("value"), (int, float))]
@@ -666,6 +669,16 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
     if valores:
         resumen[texto("pdf.total", idioma)] = round(sum(valores), 2)
     return filas, resumen, {**filtros, "date_from": str(d_from), "date_to": str(d_to)}
+
+
+def nombre_de_la_metrica(metrica: Optional[str], idioma: Optional[str]) -> str:
+    """El nombre de negocio de la métrica en `idioma` (PENDIENTE 35: antes, el id técnico con mayúsculas,
+    «Hours By Project»). Sin ficha en el catálogo, el texto genérico del informe a medida."""
+    from app.services.analitica.catalogo.fichas import etiquetas_i18n
+    from app.services.traduccion.idiomas import normalizar
+    etiquetas = etiquetas_i18n(metrica or "")
+    return (etiquetas.get(normalizar(idioma) or "") or etiquetas.get(IDIOMA_DE_RESPALDO)
+            or texto("informe.tipo.custom", idioma))
 
 
 def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[str] = None) -> bytes:
@@ -750,7 +763,7 @@ def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[
             marca=nombre_marca,
             generado_el=cuando,
             title=report.name,
-            metric_label=(report.metric or "custom").replace("_", " ").title(),
+            metric_label=nombre_de_la_metrica(report.metric, idioma),
             data=filas,
             summary=resumen,
             filters=filtros,

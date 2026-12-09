@@ -69,3 +69,50 @@ def etiqueta_de_codigo(prefijo: str, codigo, vacio: str = "sin_estado") -> str:
     if codigo in (None, ""):
         return etiqueta_de_metrica(vacio)
     return rotulo(prefijo, codigo)
+
+
+#: Prefijo del catálogo de los estados de tarea del sistema (`metricas.tarea.<código>`).
+PREFIJO_ESTADO_DE_TAREA = "metricas.tarea"
+
+
+def nombres_de_estados_de_tarea(db, codigos: Iterable, idioma: Optional[str] = None) -> dict:
+    """Código → nombre de cada estado de tarea, en `idioma` (sin él, el de la petición).
+
+    PENDIENTE 35 (09-12-2026): un estado propio de la empresa (su catálogo de Ajustes o el flujo de
+    un proyecto, `WorkflowState`) no está en el catálogo de textos y salía con su código
+    (`qa_review`). Ahora: los del sistema, del catálogo de textos; los propios, el nombre que les
+    puso la empresa (o su texto de serie en `idioma`); solo si no hay fila, el código. Una consulta
+    para todos los códigos. El filtro de empresa lo pone la sesión (`TenantSession`).
+    """
+    from app.services.textos_de_salida import TEXTOS
+    salida: dict = {}
+    propios = []
+    for codigo in codigos:
+        codigo = getattr(codigo, "value", codigo)
+        if codigo in (None, ""):
+            salida[codigo] = etiqueta_de_metrica("sin_estado")
+        elif f"{PREFIJO_ESTADO_DE_TAREA}.{codigo}" in TEXTOS:
+            salida[codigo] = rotulo(PREFIJO_ESTADO_DE_TAREA, codigo, idioma)
+        else:
+            propios.append(codigo)
+    if propios:
+        from app.models.custom_fields import WorkflowState
+        from app.services.textos_guardados import pintar
+        filas = (db.query(WorkflowState.value, WorkflowState.name, WorkflowState.texto_clave,
+                          WorkflowState.texto_params)
+                 .filter(WorkflowState.value.in_(propios))
+                 # Primero el catálogo de la empresa (sin proyecto) y los activos; luego los flujos.
+                 .order_by(WorkflowState.project_id.isnot(None), WorkflowState.is_active.is_(False))
+                 .all())
+        for fila in filas:
+            if fila.value not in salida:
+                salida[fila.value] = pintar(fila.texto_clave, fila.texto_params, fila.name, idioma) or fila.name
+        for codigo in propios:
+            salida.setdefault(codigo, str(codigo))
+    return salida
+
+
+def nombre_de_estado_de_tarea(db, codigo, idioma: Optional[str] = None) -> str:
+    """Nombre del estado de tarea `codigo` (ver `nombres_de_estados_de_tarea`)."""
+    codigo = getattr(codigo, "value", codigo)
+    return nombres_de_estados_de_tarea(db, [codigo], idioma)[codigo]

@@ -416,7 +416,11 @@ def transition_task(project_id: str, task_id: str, payload, current_user, db: Se
         WorkflowState.is_active == True,
     ).first()
     if not transition:
-        raise error(400, "transicion_no_permitida", detail=f"No existe transición de '{task.status}' a '{to_state.value}'", desde=task.status, hasta=to_state.value)
+        # PENDIENTE 35: los estados con su nombre (un estado propio salía con su código).
+        from app.services.rotulos import nombres_de_estados_de_tarea
+        nombres = nombres_de_estados_de_tarea(db, [task.status, to_state.value])
+        raise error(400, "transicion_no_permitida", detail=f"No existe transición de '{task.status}' a '{to_state.value}'",
+                    desde=nombres[getattr(task.status, "value", task.status)], hasta=nombres[to_state.value])
     if transition.requires_comment and not payload.comment:
         raise error(400, "transicion_requiere_comentario")
     if (

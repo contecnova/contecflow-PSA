@@ -119,7 +119,11 @@ def build_cache_key(namespace: str, current_user, payload: dict) -> str:
         ambito = "plataforma"
     else:
         ambito = getattr(current_user, "organization_id", None) or f"u-{current_user.id}"
-    return f"{namespace}:{ambito}:{serialized}"
+    # PENDIENTE 35 (09-12-2026): los rótulos de las filas salen en el idioma de la petición; sin el
+    # idioma en la clave, quien pedía después en otro idioma recibía los de quien llenó la caché.
+    from app.core.idioma_de_la_peticion import actual
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO
+    return f"{namespace}:{ambito}:{actual() or IDIOMA_DE_RESPALDO}:{serialized}"
 
 
 # ── Date helpers ──────────────────────────────────────────────────────────────

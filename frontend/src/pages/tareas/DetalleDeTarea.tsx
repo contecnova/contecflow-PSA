@@ -27,7 +27,6 @@ import {
   ESTILO_EDITOR_DETALLE,
   type IssueType,
   nombreDeComplejidad,
-  nombreDeEstado,
   nombreDePrioridadT,
   type SemEffort,
   type SemSuggestion,
@@ -36,6 +35,7 @@ import {
   type TaskBody,
   type TaskForm,
   etiquetaDeCampo,
+  useNombreDeEstado,
 } from './compartido'
 import { HistorialDeMovimientos, useWorkflowStatusOptions } from './TarjetasKanban'
 import CorregirAsignacion from '../../components/asignacion-ia/CorregirAsignacion'
@@ -89,6 +89,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   })
 
   const statusOptions = useWorkflowStatusOptions(task?.project_id, t)
+  const nombreDeEstado = useNombreDeEstado(statusOptions)
 
   // Auditoría 2026-11: el catálogo de /issue-types no llegaba a las tareas.
   const { data: issueTypes = [] } = useQuery<IssueType[]>({
@@ -240,7 +241,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           {/* Status + Priority row */}
           <div className="tsk-chips">
             <span className={`tsk-chip tsk-tone-s--${task.status}`}>
-              {nombreDeEstado(t, task.status)}
+              {nombreDeEstado(task.status)}
             </span>
             <span className={`tsk-chip tsk-tone-p--${task.priority}`}>
               {nombreDePrioridadT(t, task.priority)}

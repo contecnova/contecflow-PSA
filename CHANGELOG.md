@@ -81,6 +81,23 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   GUIA_DE_DISENO.md (enlace a un documento borrado), REFERENCIA_DE_AJUSTES.md (`.env.example` ya define 30) y
   pruebas_de_conexion.md.
 
+## Rótulos de métricas en su idioma y estados de tarea con nombre (PENDIENTE 35, 09-12-2026; sin migración)
+
+- **Antes (35):** las métricas calculadas fuera de una petición (informes programados, entregas de informes, Nexus en
+  los bots) rotulaban sus filas en castellano aunque el PDF o el informe fuera en inglés o chino; el PDF programado se
+  titulaba con el id técnico («Tasks By Status»); la caché de `/analytics/query` no separaba por idioma (quien pedía
+  después en otro idioma recibía los rótulos de quien la llenó). Un estado de tarea propio de la empresa salía con su
+  código (columnas del tablero, selector, tarjetas, lista, historial), y también `backlog`/`cancelled` en la métrica
+  de tareas por estado y `on_hold`/`completed`/`archived` de proyecto; los errores de imputar en una tarea cerrada y de
+  transición no permitida y la respuesta de Slack `/estado` llevaban el código (Slack, además, prioridad en crudo).
+- **Ahora (35):** `en_idioma` (`app/core/idioma_de_la_peticion.py`) fija el idioma del destinatario al ejecutar el
+  handler (`datos_de_la_metrica`, `calculadas.ejecutar`); el PDF se titula con el nombre de la métrica del catálogo;
+  la clave de caché lleva el idioma. `rotulos.nombres_de_estados_de_tarea` (backend) y `useNombreDeEstado` (interfaz)
+  dan el nombre del catálogo de la empresa o del flujo del proyecto. Slack responde en el idioma de la empresa.
+  Detalle: [docs/MOTOR_ANALITICO.md §20](docs/MOTOR_ANALITICO.md).
+- Tests: `tests/test_rotulos_y_asientos_2026_12_09.py` (parte del 35, con dos vigilantes: handler de métrica sin `en_idioma` y estado
+  de tarea rotulado sin catálogo).
+
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 
 - **Antes:** 91 parejas método+ruta `deprecated` seguían respondiendo «una versión» (D-08, D-11, Auditorías F6), más el

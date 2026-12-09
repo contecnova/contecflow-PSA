@@ -19,7 +19,7 @@ import type {
   ValorDeCampoPersonalizado,
 } from '../../services/api/tipos-rendimiento'
 import { CalendarRange, GanttChartSquare, Table2, Users } from 'lucide-react'
-import { etiquetaDeEstado } from '../../constants/catalogos'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import { useAppT } from '../../i18n/AppLangContext'
 import type { TaskListItem } from '../../services/api/tasks'
 import type { Sprint as SprintDeLaApi } from '../../services/api/tipos'
@@ -197,8 +197,19 @@ const CLAVE_DE_PRIORIDAD: Record<string, string> = {
   critical: 'tasks.priority_critical', high: 'tasks.priority_high', medium: 'tasks.priority_medium', low: 'tasks.priority_low',
 }
 
-/** Nombre del estado en el idioma activo (el del flujo del proyecto si no es uno de los conocidos). */
-export const nombreDeEstado = (t: Traductor, status: string) => CLAVE_DE_ESTADO[status] ? t(CLAVE_DE_ESTADO[status]) : etiquetaDeEstado(t as never, status)
+/** Nombre del estado en el idioma activo. PENDIENTE 35 (09-12-2026): uno propio de la empresa sale con el nombre
+ *  de su catálogo (`deCatalogo`, de `useCatalogo('task-statuses').etiqueta`); antes salía su código. */
+export const nombreDeEstado = (t: Traductor, status: string, deCatalogo: (clave: string) => string) =>
+  CLAVE_DE_ESTADO[status] ? t(CLAVE_DE_ESTADO[status]) : deCatalogo(status)
+
+/** `nombreDeEstado` con el catálogo de estados de tarea de la empresa ya leído (una consulta en caché para toda la
+ *  página). Con `flujo` (los estados del flujo de un proyecto), un estado propio del flujo sale con su nombre. */
+export function useNombreDeEstado(flujo?: StatusOption[]): (status: string | null | undefined) => string {
+  const t = useAppT()
+  const { etiqueta } = useCatalogo('task-statuses')
+  const delFlujo = (clave: string) => flujo?.find(o => o.value === clave)?.label || etiqueta(clave)
+  return status => (status ? nombreDeEstado(t, status, delFlujo) : '')
+}
 
 export const nombreDePrioridadT = (t: Traductor, p?: string | null) => (p && CLAVE_DE_PRIORIDAD[p]) ? t(CLAVE_DE_PRIORIDAD[p]) : (p || '')
 

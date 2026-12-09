@@ -12,17 +12,18 @@ import { Building2, CalendarDays, Loader2, Plus } from 'lucide-react'
 import { fmtDate, fmtNumber } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
-import { CLAVE_DE_ESTADO, type DragStartHandler, nombreDeEstado, type StatusOption, type Task, type Traductor } from './compartido'
+import { type DragStartHandler, type StatusOption, type Task, type Traductor, useNombreDeEstado } from './compartido'
 
 function TaskKanbanCard({ task, onTaskClick, onTaskDragStart }: { task: Task; onTaskClick: (t: Task) => void; onTaskDragStart?: DragStartHandler }) {
   const t = useAppT()
+  const nombreDeEstado = useNombreDeEstado()
   const wasDragged = useRef(false)
   const vencida = !!task.due_date && new Date(task.due_date) < new Date() && task.status !== 'done'
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${task.title} — ${nombreDeEstado(t, task.status)}`}
+      aria-label={`${task.title} — ${nombreDeEstado(task.status)}`}
       onMouseDown={e => {
         if (e.button !== 0) return
         wasDragged.current = false
@@ -66,6 +67,7 @@ function TaskKanbanCard({ task, onTaskClick, onTaskDragStart }: { task: Task; on
 /** Cambios de estado de la tarea, con quién, cuándo y el motivo al reabrir. */
 export function HistorialDeMovimientos({ taskId }: { taskId: string }) {
   const t = useAppT()
+  const nombreDeEstado = useNombreDeEstado()
   const { data = [], isLoading } = useQuery<MovementLogEntry[]>({
     queryKey: ['task-movement-log', taskId],
     queryFn: () => tasksApi.movementLog(taskId).then(r => (r.data as MovementLogEntry[] & { items?: MovementLogEntry[] })?.items ?? r.data ?? []),
@@ -76,7 +78,7 @@ export function HistorialDeMovimientos({ taskId }: { taskId: string }) {
     <ol className="tsk-history">
       {data.map(m => (
         <li key={m.id} className="tsk-history-item">
-          <strong>{m.from_status ? t(CLAVE_DE_ESTADO[m.from_status] || m.from_status) : '—'} → {t(CLAVE_DE_ESTADO[m.to_status] || m.to_status)}</strong>
+          <strong>{m.from_status ? nombreDeEstado(m.from_status) : '—'} → {nombreDeEstado(m.to_status)}</strong>
           <span className="u-text3"> · {m.moved_by?.full_name || '—'} · {fmtDate(m.moved_at)}</span>
           {m.reason && <div className="tsk-history-reason">{t('tasks.historial_motivo', { motivo: m.reason })}</div>}
         </li>
@@ -109,6 +111,7 @@ function AltaRapida({ onCrear }: { onCrear: (titulo: string) => Promise<unknown>
 
 export function KanbanColumn({ status, tasks, onTaskClick, onTaskDragStart, onColumnEnter, onColumnLeave, dragOver, wipLimit, onSetWip, onCrear }: { status: string; tasks: Task[]; onTaskClick: (t: Task) => void; onTaskDragStart?: DragStartHandler; onColumnEnter?: () => void; onColumnLeave?: () => void; dragOver?: boolean; wipLimit?: number | null; onSetWip?: (n: number | null) => void; onCrear?: (titulo: string) => Promise<unknown> }) {
   const t = useAppT()
+  const nombreDeEstado = useNombreDeEstado()
   const pasado = !!wipLimit && tasks.length > wipLimit
   return (
     <div
@@ -118,7 +121,7 @@ export function KanbanColumn({ status, tasks, onTaskClick, onTaskDragStart, onCo
       <div className="tsk-col-head">
         <div className={`tsk-col-dot tsk-tone-s--${status}`} aria-hidden="true" />
         <span className="tsk-col-title">
-          {nombreDeEstado(t, status)}
+          {nombreDeEstado(status)}
         </span>
         <span title={wipLimit ? t('tasks.kanban_wip_titulo', { n: wipLimit }) : undefined}
           className={`tsk-col-count${pasado ? ' tsk-col-count--over' : ''}`}>

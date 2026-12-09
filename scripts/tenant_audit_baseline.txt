@@ -2466,6 +2466,7 @@ app/services/rgpd_cobertura.py:filas = db.query(Modelo).filter(or_(*condiciones)
 app/services/riesgo_de_proyecto.py:return (db.query(ProjectRiskScore).filter(ProjectRiskScore.project_id == proyecto_id)
 app/services/risk_service.py:db.query(Risk)
 app/services/risk_service.py:q = db.query(Risk).options(joinedload(Risk.owner)).filter(
+app/services/rotulos.py:filas = (db.query(WorkflowState.value, WorkflowState.name, WorkflowState.texto_clave,  ## revisado 09-12-2026 (PENDIENTE 35): nombre de un estado de tarea; filtro de sesion (`_tenant_filter_include_global`: la empresa y las de fabrica) y RLS; se llama en peticion o en tarea por empresa (como_organizacion)
 app/services/salesforce_service.py:db.query(IntegrationConnector)
 app/services/scenarios_service.py:reservas = db.query(ResourceBooking).filter(
 app/services/scenarios_service.py:s = db.query(ScenarioModel).filter(ScenarioModel.id == scenario_id).first()

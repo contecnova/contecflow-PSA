@@ -128,7 +128,8 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
     if m.tipo == "calculada":
         from datetime import datetime, timezone
         from app.services.analitica.sql.sesion import Resultado
-        columnas, filas, extra = calculadas.ejecutar(db, org, m.handler, consulta, alcance, lim.filas_max)
+        columnas, filas, extra = calculadas.ejecutar(db, org, m.handler, consulta, alcance, lim.filas_max,
+                                                      idioma=idioma)
         decision = Decision(motor.dialecto_principal(db), "calculada", datetime.now(timezone.utc))
         res = Resultado(columnas, filas, False, int((time.monotonic() - inicio) * 1000), decision.motor)
         fila, recibo = registrar(db, usuario, org, canal=canal, pregunta=texto_pregunta, modo="calculada",

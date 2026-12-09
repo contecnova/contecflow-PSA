@@ -53,11 +53,16 @@ _bloque({
     **{f"metricas.tarea.{k}": {"es": es, "en": en, "zh": zh} for k, es, en, zh in (
         ("todo", "Por hacer", "To do", "待办"), ("in_progress", "En curso", "In progress", "进行中"),
         ("in_review", "En revisión", "In review", "审核中"), ("done", "Hecho", "Done", "已完成"),
-        ("blocked", "Bloqueado", "Blocked", "已阻塞"))},
+        ("blocked", "Bloqueado", "Blocked", "已阻塞"),
+        # PENDIENTE 35 (09-12-2026): faltaban y salían con su código.
+        ("backlog", "Pendiente", "Backlog", "待办池"), ("cancelled", "Cancelada", "Cancelled", "已取消"))},
     **{f"metricas.proyecto.{k}": {"es": es, "en": en, "zh": zh} for k, es, en, zh in (
         ("planning", "Planificación", "Planning", "规划中"), ("active", "Activo", "Active", "进行中"),
         ("paused", "Pausado", "Paused", "已暂停"), ("closed", "Cerrado", "Closed", "已关闭"),
-        ("cancelled", "Cancelado", "Cancelled", "已取消"))},
+        ("cancelled", "Cancelado", "Cancelled", "已取消"),
+        # PENDIENTE 35 (09-12-2026): faltaban (`ProjectStatus`) y salían con su código.
+        ("on_hold", "En espera", "On hold", "暂停"), ("completed", "Completado", "Completed", "已完成"),
+        ("archived", "Archivado", "Archived", "已归档"))},
     **{f"metricas.tipo_proyecto.{k}": {"es": es, "en": en, "zh": zh} for k, es, en, zh in (
         ("development", "Desarrollo", "Development", "开发"), ("maintenance", "Mantenimiento", "Maintenance", "维护"),
         ("rd", "I+D", "R&D", "研发"), ("internal", "Interno", "Internal", "内部"),

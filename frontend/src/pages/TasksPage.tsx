@@ -74,7 +74,7 @@ export default function TasksPage() {
     if (fromStatus === 'done' || fromStatus === 'cancelled') {
       move_reason = await pedirTexto({
         title: t('tasks.mover_cerrada_titulo'),
-        message: t('tasks.mover_cerrada_mensaje', { estado: nombreDeEstado(t, fromStatus) }),
+        message: t('tasks.mover_cerrada_mensaje', { estado: nombreDeEstado(t, fromStatus, estadosDeTarea.etiqueta) }),
         label: t('tasks.motivo'),
         multiline: true,
         confirmLabel: t('tasks.mover'),
@@ -83,7 +83,7 @@ export default function TasksPage() {
       move_reason = move_reason.trim() || undefined
     }
     moveTaskStatus({ id, status: toStatus, move_reason })
-  }, [moveTaskStatus, t])
+  }, [moveTaskStatus, t, estadosDeTarea.etiqueta])
 
   const handleTaskDragStart = useCallback((e: React.MouseEvent, task: Task, onDragStarted: () => void) => {
     const startX = e.clientX
@@ -414,7 +414,7 @@ export default function TasksPage() {
           className="tsk-filter">
           <option value="">{t('tasks.filter_status')}</option>
           <option value="open">{t('tasks.estado_abiertas')}</option>
-          {STATUSES.map(v => <option key={v} value={v}>{nombreDeEstado(t, v)}</option>)}
+          {STATUSES.map(v => <option key={v} value={v}>{nombreDeEstado(t, v, estadosDeTarea.etiqueta)}</option>)}
         </Select>
       )}
     </>

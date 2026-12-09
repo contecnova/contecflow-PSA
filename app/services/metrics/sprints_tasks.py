@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ._registro import register_metric
-from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
+from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica, nombres_de_estados_de_tarea  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes, serie_de_cuentas
 from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.core import timeutil
@@ -120,8 +120,11 @@ def metric_tasks_by_status(
             q = q.filter(Task.project_id.in_(project_ids))
         q = q.group_by(Task.status).order_by(func.count(Task.id).desc())
 
-        rows = [{"label": etiqueta_de_codigo("metricas.tarea", r.status), "code": r.status, "value": r.cnt}
-                for r in q.all()]
+        filas = q.all()
+        # PENDIENTE 35: un estado propio de la empresa sale con su nombre, no con su código.
+        nombres = nombres_de_estados_de_tarea(db, [r.status for r in filas])
+        rows = [{"label": nombres[getattr(r.status, "value", r.status)], "code": r.status, "value": r.cnt}
+                for r in filas]
     except Exception:
         logging.getLogger(__name__).warning("metric_tasks_by_status: excepcion ignorada", exc_info=True)
         rows = []

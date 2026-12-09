@@ -183,6 +183,13 @@ tipo de retención o bloqueo legal; la migración es destructiva con copia previ
 papelera de documentos filtra además por empresa explícita; la línea base del análisis estático de aislamiento
 (`scripts/tenant_audit_baseline.txt`) revisada con 0 hallazgos sin revisar. BPM: sin cambios de flujo.
 
+**Rótulos de métricas en su idioma y estados de tarea con nombre (PENDIENTE 35, 09-12-2026, sin migración).**
+Revisado: sin datos personales nuevos, retención ni bloqueo legal (solo cambia el texto con que se rotula). Privilegios
+sin cambios (mismas rutas y guardas). Auditoría: la consulta de métricas del catálogo sigue registrando su idioma en
+`analitica_preguntas`. Aislamiento: el nombre de un estado propio se lee de `workflow_states` con la sesión de la
+empresa (`TenantSession`, filas de fábrica incluidas por `_tenant_filter_include_global`); la caché de
+`/analytics/query` separa ahora por idioma además de por empresa. BPM: sin cambios de flujo.
+
 **Un solo programador de envíos (PENDIENTE 31, 07-12-2026, D-12, sin migración).** Revisado: sin cambios de datos
 personales, retención ni privilegios (programas con `informes.*`/BI como antes; altas, cambios y bajas auditados
 igual). Seguridad: Slack y Teams siguen por la API única con la URL validada contra SSRF; el resumen de programas deja

@@ -18,6 +18,7 @@ usa `textos_de_salida.texto_para` con el idioma del destinatario.
 from __future__ import annotations
 import logging
 
+from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Optional
 
@@ -37,6 +38,25 @@ def fijar(idioma: Optional[str]):
 
 def restaurar(token) -> None:
     _IDIOMA.reset(token)
+
+
+@contextmanager
+def en_idioma(idioma: Optional[str]):
+    """Lo que se calcula dentro sale en `idioma` (PENDIENTE 35, 09-12-2026).
+
+    Para quien genera textos fuera de una petición (informes programados, entregas, bots) o
+    en un idioma distinto del de la petición (el PDF va en el de la empresa): los rótulos que
+    pintan las métricas con `texto()` sin idioma salían en el de respaldo (castellano). Sin
+    `idioma`, no cambia nada (se queda el de la petición).
+    """
+    if not idioma:
+        yield
+        return
+    token = fijar(idioma)
+    try:
+        yield
+    finally:
+        restaurar(token)
 
 
 def _de_las_cabeceras(headers) -> Optional[str]:
