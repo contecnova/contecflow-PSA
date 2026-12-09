@@ -9,6 +9,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Mapping
 
+# Versión de fábrica de este código: la que informa la API (`VERSION` de `app/core/config.py`, que la toma de aquí)
+# y la que toma el ejecutor del anfitrión cuando el `.env` no fija `VERSION` (antes daba 0.0.0 y la orden aprobada
+# no casaba con la versión instalada que veía la aplicación).
+VERSION_DE_FABRICA = "23.9.3"
+
 DEFECTOS: dict[str, object] = {
     # Origen de las versiones publicadas: API de GitHub Releases del repositorio o carpeta con versiones/<v>/.
     "ACTUALIZACIONES_ORIGEN": "https://api.github.com/repos/contecnova/contecflow-psa/releases",
@@ -62,7 +67,7 @@ def combinar(entorno: Mapping[str, str], raiz: Path) -> dict[str, object]:
     salida: dict[str, object] = {}
     for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]:
         bruto = entorno.get(clave) or env.get(clave)
-        defecto = DEFECTOS.get(clave, "")
+        defecto = VERSION_DE_FABRICA if clave == "VERSION" else DEFECTOS.get(clave, "")
         if bruto is None or bruto == "":
             salida[clave] = defecto
         elif isinstance(defecto, bool):

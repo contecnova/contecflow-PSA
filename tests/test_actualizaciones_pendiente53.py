@@ -187,3 +187,28 @@ def test_origen_caido_se_audita_y_no_deja_proponer(client, db, superadmin_token,
     assert consulta and json.loads(consulta[-1].metadata_)["error"]
     r = client.post(URL + "/solicitudes", headers=auth(superadmin_token), json={"version": "v1.1.0", "motivo": "parche"})
     assert r.status_code == 503 and r.json()["code"] == "act_origen_no_disponible"
+
+
+# ── Anfitrión y lanzadores ────────────────────────────────────────────────────
+
+def test_el_anfitrion_ve_la_misma_version_que_la_api(tmp_path):
+    """Sin `VERSION` en el `.env`, el ejecutor del anfitrión tomaba 0.0.0 y la API 23.9.3: la orden aprobada (desde
+    = la de la API) no habría casado nunca. Ahora los dos toman `VERSION_DE_FABRICA`."""
+    from app.core.config import Settings
+    from app.services.actualizaciones import ajustes as aj
+
+    (tmp_path / ".env").write_text("SECRET_KEY=x\n", encoding="utf-8")
+    combinados = aj.combinar({}, tmp_path)
+    assert combinados["VERSION"] == aj.VERSION_DE_FABRICA == Settings.model_fields["VERSION"].default
+    assert eje.leer_instalada(tmp_path, combinados)["version"] == ver.normalizar(aj.VERSION_DE_FABRICA)
+
+
+def test_setup_sh_y_bat_tienen_actualizar():
+    """`setup actualizar` (lo que anuncian la pantalla y la documentación) existe en los dos lanzadores."""
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    sh = (raiz / "setup.sh").read_text(encoding="utf-8")
+    bat = (raiz / "setup.bat").read_text(encoding="utf-8")
+    assert "  actualizar)" in sh and "scripts/actualizar.py" in sh
+    assert '"%CMD%"=="actualizar"' in bat and "scripts\\actualizar.py" in bat

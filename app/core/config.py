@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings
 from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
 from typing import ClassVar, List, Optional
 from app.core.entornos_admitidos import ALIAS_DE_ENTORNO
+from app.services.actualizaciones.ajustes import VERSION_DE_FABRICA
 
 from app.core.config_groups import (
     AISettingsMixin,
@@ -64,7 +65,7 @@ class Settings(
 
     # ── Project / API / Environment ──────────────────────────────────────────
     PROJECT_NAME: str = Field(default="Contecflow", env="PROJECT_NAME")
-    VERSION: str = Field(default="23.9.3", env="VERSION")
+    VERSION: str = Field(default=VERSION_DE_FABRICA, env="VERSION")
     API_V1_STR: str = Field(default="/api/v1", env="API_V1_STR")
     # Auditoria 2026-11: por defecto era "development", y sin la variable se
     # apagaban en silencio el bloqueo de login, las cookies Secure, el veto al

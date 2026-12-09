@@ -101,6 +101,7 @@ usage() {
   echo "  ./setup.sh stop               → para todos los contenedores (conserva datos)"
   echo "  ./setup.sh status             → estado de los contenedores y URLs"
   echo "  ./setup.sh update             → git pull, copia previa, imágenes nuevas, migraciones y salud"
+  echo "  ./setup.sh actualizar [aplicar|vigilar|estado] → aplica la versión aprobada en Configuración → Actualizaciones"
   echo "  ./setup.sh check              → solo controles: Docker, WSL2, Compose, memoria, disco y puertos"
   echo "  ./setup.sh backup             → copia de la base y los ficheros en backups"
   echo "  ./setup.sh restore <carpeta>  → verifica la copia, para la app y la restaura (pide confirmación)"
@@ -240,6 +241,18 @@ docker_stack() {
     exit 1
   fi
   "$py" scripts/docker_stack.py "$@"
+}
+
+# Actualizaciones aprobadas en Configuración (PENDIENTE 53): scripts/actualizar.py, solo biblioteca estándar.
+docker_actualizar() {
+  cd "$SCRIPT_DIR"
+  local py
+  py="$(docker_stack_python)" || true
+  if [ -z "$py" ]; then
+    error "Hace falta Python 3 para aplicar actualizaciones (https://www.python.org/downloads/)"
+    exit 1
+  fi
+  "$py" scripts/actualizar.py "$@"
 }
 
 docker_copia() {
@@ -812,6 +825,11 @@ case "$CMD" in
     ;;
   check)
     docker_stack comprobar
+    ;;
+  actualizar)
+    # PENDIENTE 53: aplica la orden firmada que deja la aprobación (descarga, firma, copia previa, migraciones,
+    # reinicio, salud y vuelta atrás automática). Sin argumento: una pasada (aplicar).
+    docker_actualizar "${2:-aplicar}"
     ;;
   docker-clean)
     # Solo en desarrollo o pruebas (ENVIRONMENT del .env; sin él, producción: se niega).
