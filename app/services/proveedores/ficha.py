@@ -61,26 +61,39 @@ def _validar_modos(lista) -> list:
     return salida
 
 
-def clasificar(db: Session, sub, datos: dict, actor) -> dict:
-    antes = {"kind": sub.kind, "engagement_modes": sub.engagement_modes}
-    if "kind" in datos and datos["kind"] is not None:
-        if datos["kind"] not in KINDS:
-            raise error(422, "proveedor_tipo_no_valido", tipo=datos["kind"])
-        if datos["kind"] == "freelance":
-            personas = _personas_activas(db, sub.id)
-            if len(personas) > 1:
-                raise error(422, "proveedor_freelance_una_persona", n=len(personas))
-            sub.freelancer_worker_id = personas[0].id if personas else None
-        else:
-            sub.freelancer_worker_id = None
-        sub.kind = datos["kind"]
-    if "engagement_modes" in datos and datos["engagement_modes"] is not None:
+def _cambiar_tipo(db: Session, sub, tipo: str) -> None:
+    if tipo not in KINDS:
+        raise error(422, "proveedor_tipo_no_valido", tipo=tipo)
+    if tipo == "freelance":
+        personas = _personas_activas(db, sub.id)
+        if len(personas) > 1:
+            raise error(422, "proveedor_freelance_una_persona", n=len(personas))
+        sub.freelancer_worker_id = personas[0].id if personas else None
+    else:
+        sub.freelancer_worker_id = None
+    sub.kind = tipo
+
+
+#: Campos de la ficha que se copian tal cual llegan.
+_CAMPOS_DIRECTOS = ("training_enabled", "internal_owner_id", "legal_name", "website", "address",
+                    "data_access", "data_categories", "systems_access")
+
+
+def _tipo_y_modos(db: Session, sub, datos: dict) -> None:
+    if datos.get("kind") is not None:
+        _cambiar_tipo(db, sub, datos["kind"])
+    if datos.get("engagement_modes") is not None:
         sub.engagement_modes = _validar_modos(datos["engagement_modes"])
     if sub.kind == "freelance" and not modos(sub):
         sub.engagement_modes = ["staff_augmentation"]
     if datos.get("internal_owner_id"):
         from app.services.externos.ciclo import exigir_responsable
         exigir_responsable(db, datos["internal_owner_id"])
+
+
+def clasificar(db: Session, sub, datos: dict, actor) -> dict:
+    antes = {"kind": sub.kind, "engagement_modes": sub.engagement_modes}
+    _tipo_y_modos(db, sub, datos)
     # D-19 (migración 255): roles de la ficha única y datos de fabricante (antes un enlace
     # `alm_vendor_id` a otro maestro).
     from app.services.proveedores import terceros
@@ -90,8 +103,7 @@ def clasificar(db: Session, sub, datos: dict, actor) -> dict:
     fabricante = terceros.limpiar(datos, terceros.CAMPOS_DE_FABRICANTE)
     for campo, valor in fabricante.items():
         setattr(sub, campo, valor)
-    for campo in ("training_enabled", "internal_owner_id", "legal_name", "website", "address",
-                  "data_access", "data_categories", "systems_access"):
+    for campo in _CAMPOS_DIRECTOS:
         if campo in datos:
             setattr(sub, campo, datos[campo])
     audit_log(db, actor, "UPDATE", "subcontractors", sub.id, sub.name, old_values=antes,

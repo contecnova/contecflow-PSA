@@ -87,59 +87,75 @@ def _limites_de_linea(linea, importe: float, desde: date, hasta: date, detalle: 
     return importe
 
 
-def _lineas_de(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
+def _lineas_por_consumo(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
+    m = consumo.medir(db, contrato, linea, desde, hasta)
+    if m.get("warning"):
+        avisos.append({"code": m["warning"], "params": {"line": linea.description or linea.unit or linea.id}})
+    det = dict(m["detail"])
+    importe = _limites_de_linea(linea, importe_por_cantidad(linea, m["quantity"]), desde, hasta, det)
+    return [_linea_base(linea, m["quantity"], linea.unit_price, importe, m["project_id"] or contrato.project_id,
+                        m["source"], det)]
+
+
+def _lineas_de_precio_cerrado(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
     from app.models.proveedores import SupplierWorkPackage
-    modelo = linea.model
-    if modelo in ("per_resource", "per_unit"):
+    q = db.query(SupplierWorkPackage).filter(SupplierWorkPackage.status == "accepted",
+                                             SupplierWorkPackage.accepted_at >= desde,
+                                             SupplierWorkPackage.accepted_at <= hasta)
+    if linea.work_package_id:
+        q = q.filter(SupplierWorkPackage.id == linea.work_package_id)
+    else:
+        q = q.filter(SupplierWorkPackage.contract_id == contrato.id)
+    salida = []
+    for wp in q.all():
+        precio = float(linea.unit_price if linea.unit_price is not None else (wp.price or 0))
+        salida.append(_linea_base(linea, 1.0, precio, precio, wp.project_id, "accepted_packages",
+                                  {"work_package_id": wp.id, "title": wp.title, "accepted_at": str(wp.accepted_at)}))
+    return salida
+
+
+def _lineas_de_suscripcion(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
+    p = _proporcion(linea.period, desde, hasta)
+    det = {"months_factor": round(p, 4)}
+    importe = float(linea.unit_price or 0) * p
+    cantidad = None
+    if linea.included_units is not None and linea.overage_price is not None and linea.unit:
         m = consumo.medir(db, contrato, linea, desde, hasta)
-        if m.get("warning"):
-            avisos.append({"code": m["warning"], "params": {"line": linea.description or linea.unit or linea.id}})
-        det = dict(m["detail"])
-        importe = _limites_de_linea(linea, importe_por_cantidad(linea, m["quantity"]), desde, hasta, det)
-        return [_linea_base(linea, m["quantity"], linea.unit_price, importe, m["project_id"] or contrato.project_id,
-                            m["source"], det)]
-    if modelo == "fixed_price":
-        q = db.query(SupplierWorkPackage).filter(SupplierWorkPackage.status == "accepted",
-                                                 SupplierWorkPackage.accepted_at >= desde,
-                                                 SupplierWorkPackage.accepted_at <= hasta)
-        if linea.work_package_id:
-            q = q.filter(SupplierWorkPackage.id == linea.work_package_id)
-        else:
-            q = q.filter(SupplierWorkPackage.contract_id == contrato.id)
-        salida = []
-        for wp in q.all():
-            precio = float(linea.unit_price if linea.unit_price is not None else (wp.price or 0))
-            salida.append(_linea_base(linea, 1.0, precio, precio, wp.project_id, "accepted_packages",
-                                      {"work_package_id": wp.id, "title": wp.title, "accepted_at": str(wp.accepted_at)}))
-        return salida
-    if modelo == "subscription":
-        p = _proporcion(linea.period, desde, hasta)
-        cuota = float(linea.unit_price or 0) * p
-        det = {"months_factor": round(p, 4)}
-        importe = cuota
-        cantidad = None
-        if linea.included_units is not None and linea.overage_price is not None and linea.unit:
-            m = consumo.medir(db, contrato, linea, desde, hasta)
-            cantidad = m["quantity"]
-            incluidas = float(linea.included_units) * p
-            exceso = max(0.0, cantidad - incluidas)
-            det.update({"included": round(incluidas, 4), "overage_units": round(exceso, 4)})
-            importe += exceso * float(linea.overage_price)
-        importe = _limites_de_linea(linea, importe, desde, hasta, det)
-        return [_linea_base(linea, cantidad, linea.unit_price, importe, contrato.project_id, "subscription", det)]
-    if modelo == "expense":
-        regs = consumo._registros(db, contrato, linea, desde, hasta, "expense")
-        importe = sum(float(r.amount if r.amount is not None else r.quantity or 0) for r in regs)
-        det = {"records": len(regs)}
-        if contrato.expenses_cap is not None and importe > contrato.expenses_cap:
-            det["cap_applied"] = round(importe - contrato.expenses_cap, _R)
-            importe = float(contrato.expenses_cap)
-            avisos.append({"code": "tope_de_gastos", "params": {"cap": contrato.expenses_cap}})
-        pid = next((r.project_id for r in regs if r.project_id), contrato.project_id)
-        return [_linea_base(linea, None, None, importe, pid, "usage", det)]
-    if modelo == "bonus":
-        return []  # se resuelve con las reglas del servicio (`_creditos_y_bonus`)
-    return []
+        cantidad = m["quantity"]
+        incluidas = float(linea.included_units) * p
+        exceso = max(0.0, cantidad - incluidas)
+        det.update({"included": round(incluidas, 4), "overage_units": round(exceso, 4)})
+        importe += exceso * float(linea.overage_price)
+    importe = _limites_de_linea(linea, importe, desde, hasta, det)
+    return [_linea_base(linea, cantidad, linea.unit_price, importe, contrato.project_id, "subscription", det)]
+
+
+def _lineas_de_gastos(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
+    regs = consumo._registros(db, contrato, linea, desde, hasta, "expense")
+    importe = sum(float(r.amount if r.amount is not None else r.quantity or 0) for r in regs)
+    det = {"records": len(regs)}
+    if contrato.expenses_cap is not None and importe > contrato.expenses_cap:
+        det["cap_applied"] = round(importe - contrato.expenses_cap, _R)
+        importe = float(contrato.expenses_cap)
+        avisos.append({"code": "tope_de_gastos", "params": {"cap": contrato.expenses_cap}})
+    pid = next((r.project_id for r in regs if r.project_id), contrato.project_id)
+    return [_linea_base(linea, None, None, importe, pid, "usage", det)]
+
+
+#: Cómo se factura cada modelo de línea. `bonus` (y lo desconocido) no da líneas aquí:
+#: se resuelve con las reglas del servicio (`_creditos_y_bonus`).
+_LINEAS_POR_MODELO = {
+    "per_resource": _lineas_por_consumo,
+    "per_unit": _lineas_por_consumo,
+    "fixed_price": _lineas_de_precio_cerrado,
+    "subscription": _lineas_de_suscripcion,
+    "expense": _lineas_de_gastos,
+}
+
+
+def _lineas_de(db: Session, contrato, linea, desde: date, hasta: date, avisos: list) -> list[dict]:
+    calcular = _LINEAS_POR_MODELO.get(linea.model)
+    return calcular(db, contrato, linea, desde, hasta, avisos) if calcular else []
 
 
 def _creditos_y_bonus(db: Session, contrato, lineas: list, desde: date, hasta: date) -> list[dict]:
