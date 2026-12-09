@@ -320,21 +320,23 @@ def _pg_portfolio_health(org_id: Optional[str], db=None) -> list[dict]:
                 filters.append(Project.organization_id == org_id)
 
             projects = db.query(Project).filter(*filters).all()
+            # PENDIENTE 55 (rendimiento): tareas y coste de todos los proyectos en tres consultas agrupadas (antes,
+            # tres por proyecto: 133 consultas con 40 proyectos).
+            ids = [p.id for p in projects]
+            totales = dict(db.query(Task.project_id, func.count(Task.id)).filter(Task.project_id.in_(ids))
+                           .group_by(Task.project_id).all()) if ids else {}
+            hechas = dict(db.query(Task.project_id, func.count(Task.id))
+                          .filter(Task.project_id.in_(ids), Task.status == TaskStatus.done)
+                          .group_by(Task.project_id).all()) if ids else {}
+            costes = dict(db.query(Imputation.project_id, func.sum(Imputation.cost_amount))
+                          .filter(Imputation.project_id.in_(ids)).group_by(Imputation.project_id).all()) if ids else {}
             result = []
             for proj in projects:
-                tasks_total = db.query(func.count(Task.id)).filter(Task.project_id == proj.id).scalar() or 0
-                tasks_done = (
-                    db.query(func.count(Task.id))
-                    .filter(Task.project_id == proj.id, Task.status == TaskStatus.done)
-                    .scalar() or 0
-                )
+                tasks_total = totales.get(proj.id) or 0
+                tasks_done = hechas.get(proj.id) or 0
                 completion_pct = round(tasks_done / tasks_total * 100, 1) if tasks_total else 0.0
 
-                total_cost = (
-                    db.query(func.sum(Imputation.cost_amount))
-                    .filter(Imputation.project_id == proj.id)
-                    .scalar() or 0.0
-                )
+                total_cost = costes.get(proj.id) or 0.0
                 budget = float(proj.budget_amount or 0)
                 if budget > 0:
                     revenue_est = budget

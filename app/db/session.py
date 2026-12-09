@@ -541,6 +541,12 @@ def _recarga_legitima(execute_state) -> bool:
 _url = settings.DATABASE_URL
 _is_sqlite = _url.startswith("sqlite")
 
+
+def _nombre_de_conexion(nombre: str) -> dict:
+    """`connect_args` con el `application_name` de PostgreSQL (máx. 63 bytes); vacío si no hay nombre."""
+    nombre = (nombre or "").strip()[:63]
+    return {"application_name": nombre} if nombre else {}
+
 # ── Opciones según motor ───────────────────────────────────────────────────────
 if _is_sqlite:
     engine = create_engine(
@@ -571,7 +577,9 @@ else:
         max_overflow=settings.DB_MAX_OVERFLOW,
         pool_timeout=settings.DB_POOL_TIMEOUT,
         pool_pre_ping=True,       # reconecta automáticamente si la conexión muere
-        pool_recycle=3600,        # recicla conexiones cada hora
+        pool_recycle=settings.DB_POOL_RECYCLE,
+        # PENDIENTE 55: quién es cada conexión en pg_stat_activity (api, worker, beat).
+        connect_args=_nombre_de_conexion(settings.DB_APPLICATION_NAME),
         echo=False,
     )
 
@@ -598,7 +606,8 @@ def motor_de_analitica():
                     max_overflow=settings.ANALITICA_MAX_OVERFLOW,
                     pool_timeout=settings.ANALITICA_POOL_TIMEOUT,
                     pool_pre_ping=True,
-                    pool_recycle=3600,
+                    pool_recycle=settings.DB_POOL_RECYCLE,
+                    connect_args=_nombre_de_conexion(f"{settings.DB_APPLICATION_NAME}-analitica"),
                     echo=False,
                 )
                 _contar_consultas(_engine_analitica)

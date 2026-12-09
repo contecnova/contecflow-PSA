@@ -51,6 +51,22 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   `load-scoring` y `team-health` 112 → 16; riesgo de agotamiento 376 → 14; mapa de carga `/users/load` 293 → 29;
   `/users` 60 → 12 y `/users/with-rates` 59 → 11. Mismas respuestas byte a byte; ahora no crecen con las personas
   (`tests/test_rendimiento_consultas_2026_12_09.py`).
+- **Conexiones a PostgreSQL («too many clients» del 06-12).** Medido en local contra el PostgreSQL de Docker con
+  4 workers de API, worker de Celery y beat: con 80 clientes la API sola llegó a **89 de 100** conexiones y retenía 40
+  ociosas; con un pool menor (5+10) se **bloqueaba** (42 de 80 peticiones a 60 s y 30 conexiones «idle in
+  transaction» colgadas). Causa: `bind_request_timezone` (dependencia global `async`) consultaba la base dentro del
+  bucle de eventos y, con el pool lleno, bloqueaba el worker entero. Ahora lee en el threadpool (todo 200, sin
+  conexiones colgadas). El compose fija el pool **por servicio** (`API_DB_*` 5+15, `WORKER_DB_*` 2+3 por hijo,
+  `BEAT_DB_*` 1+2, y los del motor analítico), `max_connections=${POSTGRES_MAX_CONNECTIONS:-200}` y
+  `application_name` por servicio (nuevo `DB_APPLICATION_NAME`; `DB_POOL_RECYCLE` deja de estar fijo en el código).
+  Presupuesto por defecto: 139 de 200 (vigilante `tests/test_presupuesto_de_conexiones.py`). Con 20 clientes:
+  41,8 frente a 30,8 peticiones/s y p95 829 frente a 1.250 ms.
+- Salud de cartera (`/analytics/olap/portfolio-health`): 133 → 16 consultas (tres agrupadas en vez de tres por
+  proyecto). Mensajes programados del chat: el planificador ya no lee cada 30 s todos los mensajes programados de la
+  historia, solo los que vencen.
+- **Avisos al actualizar**: `setup` recrea PostgreSQL con `max_connections=200` (unos MB más de memoria compartida).
+  Si se había subido `DB_POOL_SIZE`/`DB_MAX_OVERFLOW` en el `.env` para Docker, ahora se usan `API_DB_POOL_SIZE`,
+  `WORKER_DB_POOL_SIZE`… (el compose los pasa a cada servicio).
 - **Login 500 en PostgreSQL por la alerta de IP nueva (migración 304).** Encontrado midiendo en Docker: la alerta de
   seguridad (`security_alert`) y otros seis tipos de aviso (`alm_onboarding`, `alm_offboarding`, `aviso_seguridad`,
   `cierre_reapertura`, `info`, `pam_elevacion`) no estaban en el enum `notificationtype`; el INSERT fallaba y dejaba la

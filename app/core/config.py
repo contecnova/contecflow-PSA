@@ -123,6 +123,12 @@ class Settings(
     DB_POOL_SIZE: int = Field(default=10, env="DB_POOL_SIZE")
     DB_MAX_OVERFLOW: int = Field(default=20, env="DB_MAX_OVERFLOW")
     DB_POOL_TIMEOUT: int = Field(default=10, env="DB_POOL_TIMEOUT")
+    # PENDIENTE 55 (rendimiento, 09-12-2026): segundos tras los que el pool recicla una conexión (antes 3600 fijo en
+    # el código) y nombre con el que cada proceso se presenta a PostgreSQL (`application_name`): en
+    # `pg_stat_activity` se ve quién tiene cada conexión (api, worker, beat). El 06-12 Docker llegó a «too many
+    # clients» (100 de 100) sin poder decir de quién eran. docker-compose lo fija por servicio.
+    DB_POOL_RECYCLE: int = Field(default=3600, env="DB_POOL_RECYCLE")
+    DB_APPLICATION_NAME: str = Field(default="contecflow", env="DB_APPLICATION_NAME")
     # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
     # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
     # (vacío: la base principal, pero con su propio pool limitado).

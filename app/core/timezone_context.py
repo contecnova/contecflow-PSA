@@ -96,34 +96,44 @@ async def bind_request_timezone(
             set_current_zone(UTC)
             return
 
-        from app.models.user import User
-
-        # Auditoría 22-11-2026: corre antes de publicar la empresa; lectura de
-        # identidad declarada (si no, con TENANT_SESION_SIN_CONTEXTO=cerrar
-        # fallaría y la zona caería a UTC).
-        from app.db.contexto_de_tenant import contexto_de_sistema
-        from app.models.mfa import Organization
-        organization = None
-        # PENDIENTE 14 (06-12-2026): usuario y empresa en el mismo contexto de identidad (antes la empresa se leía
-        # fuera, sin contexto: dos `set_config` más por petición). El mapa de identidad de la sesión guarda
-        # referencias débiles: sin `_lecturas_de_la_peticion` se liberarían al salir y `get_current_user` los
-        # volvería a leer. Mueren con la sesión de la petición.
-        with contexto_de_sistema(db, "identidad"):
-            user = db.get(User, user_id)
-            if user is None:
-                set_current_zone(UTC)
-                return
-            org_id = getattr(user, "organization_id", None)
-            # Sólo se consulta la organización si el usuario no tiene zona propia:
-            # la suya manda, así que en ese caso la consulta sería trabajo tirado en
-            # cada petición.
-            if org_id and not getattr(user, "timezone", None):
-                organization = db.get(Organization, org_id)
-        db.info["_lecturas_de_la_peticion"] = [user, organization]
-
-        set_current_zone(zone_for_user(user, organization))
+        # PENDIENTE 55 (rendimiento, 09-12-2026): las lecturas van al threadpool. Esta dependencia es `async def`
+        # (ver la cabecera) y antes consultaba la base DENTRO del bucle de eventos: con el pool lleno, la espera de
+        # una conexión (hasta DB_POOL_TIMEOUT) bloqueaba el worker entero, y las peticiones que ya habían
+        # terminado no podían devolver la suya: bloqueo en cascada y conexiones «idle in transaction» retenidas
+        # (medido: con DB_POOL_SIZE=5 y 80 clientes, 42 de 80 peticiones a 60 s y 30 conexiones colgadas). La
+        # `ContextVar` se sigue fijando aquí, en la tarea de la petición.
+        from starlette.concurrency import run_in_threadpool
+        zona = await run_in_threadpool(_zona_del_usuario, db, user_id)
+        set_current_zone(zona)
     except Exception:  # noqa: BLE001 — degradar, nunca tumbar la petición
         # Una zona mal configurada o un token raro no pueden ser un 500. UTC es
         # el comportamiento anterior, así que degradar no rompe nada.
         logger.warning("No se pudo resolver la zona de la petición; se usa UTC", exc_info=True)
         set_current_zone(UTC)
+
+
+def _zona_del_usuario(db: Session, user_id: str):
+    """La zona del usuario (o de su empresa); UTC si no existe. Lee la base: se llama en el threadpool."""
+    from app.models.user import User
+    # Auditoría 22-11-2026: corre antes de publicar la empresa; lectura de
+    # identidad declarada (si no, con TENANT_SESION_SIN_CONTEXTO=cerrar
+    # fallaría y la zona caería a UTC).
+    from app.db.contexto_de_tenant import contexto_de_sistema
+    from app.models.mfa import Organization
+    organization = None
+    # PENDIENTE 14 (06-12-2026): usuario y empresa en el mismo contexto de identidad (antes la empresa se leía
+    # fuera, sin contexto: dos `set_config` más por petición). El mapa de identidad de la sesión guarda
+    # referencias débiles: sin `_lecturas_de_la_peticion` se liberarían al salir y `get_current_user` los
+    # volvería a leer. Mueren con la sesión de la petición.
+    with contexto_de_sistema(db, "identidad"):
+        user = db.get(User, user_id)
+        if user is None:
+            return UTC
+        org_id = getattr(user, "organization_id", None)
+        # Sólo se consulta la organización si el usuario no tiene zona propia:
+        # la suya manda, así que en ese caso la consulta sería trabajo tirado en
+        # cada petición.
+        if org_id and not getattr(user, "timezone", None):
+            organization = db.get(Organization, org_id)
+    db.info["_lecturas_de_la_peticion"] = [user, organization]
+    return zone_for_user(user, organization)

@@ -777,6 +777,16 @@ que dura su consulta; lo que tumba el sistema son consultas lentas compartiendo 
 - `ANALITICA_DATABASE_URL`: apunta el motor analítico a una réplica de lectura (las vistas
   `ana_v_*` y el rol `contecflow_analitica` viajan con la replicación física).
 
+**Presupuesto del stack Docker (PENDIENTE 55, 09-12-2026).** El 06-12 se llegó a «too many clients» (100 de 100):
+la API sola podía abrir 4 × (10 + 20) = 120 conexiones contra el `max_connections` de 100 de la imagen, y la
+dependencia `bind_request_timezone` esperaba la conexión dentro del bucle de eventos (con el pool lleno, el worker se
+bloqueaba y dejaba conexiones «idle in transaction»). Ahora el compose fija el pool **por servicio**
+(`API_DB_*`, `WORKER_DB_*`, `BEAT_DB_*` y sus `*_ANALITICA_*`), `max_connections=${POSTGRES_MAX_CONNECTIONS:-200}` y
+`application_name` (`contecflow-api`, `-worker`, `-beat`): `select application_name, state, count(*) from
+pg_stat_activity group by 1, 2` dice de quién es cada conexión. Por defecto, 139 de 200. Medido: con 20 clientes
+a la vez, pool 5+15 por worker frente a 10+20: 41,8 frente a 30,8 peticiones/s y 20 conexiones ociosas retenidas en
+vez de 38 ([informe](auditoria/55_RENDIMIENTO.md)).
+
 **Dimensionar.** Conexiones a PostgreSQL = servidores × workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW
 + ANALITICA_POOL_SIZE + ANALITICA_MAX_OVERFLOW) + worker/beat de Celery. Debe quedar por debajo de
 `max_connections` con margen. Con varios servidores, poner **PgBouncer en modo transaction**

@@ -115,8 +115,12 @@ services:
     restart: unless-stopped
     # PENDIENTE 13 (04-12-2026): estadísticas por consulta (pg_stat_statements) para ver las consultas lentas o
     # repetidas: panel de Grafana · Plataforma y `make consultas-lentas`. Coste: unos pocos MB de memoria compartida.
+    # PENDIENTE 55 (rendimiento, 09-12-2026): `max_connections` por ajuste (antes el 100 de la imagen). El 06-12 se
+    # llegó a «too many clients» (100 de 100): solo la API podía abrir 4 workers × 30 = 120. Presupuesto por
+    # servicio abajo (API_DB_*, WORKER_DB_*, BEAT_DB_*); el vigilante tests/test_presupuesto_de_conexiones.py
+    # comprueba que la suma cabe con margen.
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top",
-              "-c", "pg_stat_statements.max=5000"]
+              "-c", "pg_stat_statements.max=5000", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-200}"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?define POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
@@ -282,6 +286,12 @@ services:
       # que atendía el scrape. app/core/metrics.py usa MultiProcessCollector
       # cuando la variable está definida (config.py la lee con AliasChoices).
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
+      # PENDIENTE 55: pool POR WORKER de uvicorn (API_WORKERS de ellos) y nombre en pg_stat_activity.
+      DB_APPLICATION_NAME: contecflow-api
+      DB_POOL_SIZE: ${API_DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${API_DB_MAX_OVERFLOW:-15}
+      ANALITICA_POOL_SIZE: ${API_ANALITICA_POOL_SIZE:-2}
+      ANALITICA_MAX_OVERFLOW: ${API_ANALITICA_MAX_OVERFLOW:-3}
       # Observabilidad (22-11-2026): la API en Docker siempre expone /metrics para
       # el Prometheus del perfil `observability`. Sigue protegido: Bearer
       # METRICS_AUTH_TOKEN (fuera de development/test sin token responde 401), y
@@ -352,6 +362,13 @@ services:
       # escribe en el directorio multiproceso y el padre los suma.
       CELERY_METRICS_PORT: "9808"
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
+      # PENDIENTE 55: pool POR PROCESO HIJO (WORKER_CONCURRENCY de ellos). Un hijo ejecuta una tarea a la vez:
+      # con el 10+20 de la API, cada hijo podía abrir 30 conexiones.
+      DB_APPLICATION_NAME: contecflow-worker
+      DB_POOL_SIZE: ${WORKER_DB_POOL_SIZE:-2}
+      DB_MAX_OVERFLOW: ${WORKER_DB_MAX_OVERFLOW:-3}
+      ANALITICA_POOL_SIZE: ${WORKER_ANALITICA_POOL_SIZE:-1}
+      ANALITICA_MAX_OVERFLOW: ${WORKER_ANALITICA_MAX_OVERFLOW:-1}
     command:
       - sh
       - -c
@@ -382,6 +399,12 @@ services:
       <<: *app-env
       # /metrics propio del beat (9809, red interna): su `up` es la alarma de beat caído.
       CELERY_METRICS_PORT: "9809"
+      # PENDIENTE 55: el planificador solo encola; casi no usa la base.
+      DB_APPLICATION_NAME: contecflow-beat
+      DB_POOL_SIZE: ${BEAT_DB_POOL_SIZE:-1}
+      DB_MAX_OVERFLOW: ${BEAT_DB_MAX_OVERFLOW:-2}
+      ANALITICA_POOL_SIZE: ${BEAT_ANALITICA_POOL_SIZE:-1}
+      ANALITICA_MAX_OVERFLOW: ${BEAT_ANALITICA_MAX_OVERFLOW:-0}
     expose:
       - "9809"
     command:

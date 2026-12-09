@@ -151,3 +151,40 @@ def test_saldos_en_lote_iguales_que_de_uno_en_uno(client, db, admin_token):
     vac_de = {p.id: next(s for s in en_lote[p.id] if s["saldo"] == "vacaciones") for p in personas}
     assert vac_de[personas[0].id]["derecho"] == 30
     assert vac_de[personas[1].id]["restante"] > vac_de[personas[2].id]["restante"]
+
+
+def test_salud_de_cartera_no_crece_con_los_proyectos(db, monkeypatch):
+    """`/analytics/olap/portfolio-health` (respaldo en la base): 133 → 16 consultas con 40 proyectos. Ese respaldo abre
+    su propia sesión (`SessionLocal`), que en los tests apunta a otra base: se le da la de los tests."""
+    from sqlalchemy import event
+
+    from app.models.project import Project, ProjectStatus, ProjectType
+    from app.services.olap import query_engine
+    from tests.conftest import TestSession
+    monkeypatch.setattr("app.db.session.SessionLocal", TestSession)
+    n = [0]
+
+    def contar(*_a):
+        n[0] += 1
+    event.listen(engine, "before_cursor_execute", contar)
+
+    def proyectos(prefijo, cuantos):
+        for i in range(cuantos):
+            db.add(Project(id=f"{prefijo}-{i}", code=f"{prefijo.upper()}-{i}", name=f"{prefijo} {i}",
+                           status=ProjectStatus.active, project_type=ProjectType.consulting, organization_id=ORG))
+        db.commit()
+
+    def consultas() -> tuple[int, int]:
+        n[0] = 0
+        filas = query_engine.get_portfolio_health(ORG)
+        return n[0], len(filas)
+
+    try:
+        proyectos("cartera-a", 2)
+        con_pocos, filas_pocos = consultas()
+        proyectos("cartera-b", 6)
+        con_muchos, filas_muchos = consultas()
+    finally:
+        event.remove(engine, "before_cursor_execute", contar)
+    assert filas_muchos == filas_pocos + 6 > 6
+    assert con_muchos <= con_pocos, f"{con_pocos} consultas con {filas_pocos} proyectos y {con_muchos} con {filas_muchos}"

@@ -36,10 +36,14 @@ async def _tick():
         # SQLite guarda datetime sin tz; Postgres con tz. Usamos un margen
         # generoso (now + 0) y filtramos en Python si hace falta para evitar
         # tropezar con comparaciones naive vs aware.
+        # PENDIENTE 55 (rendimiento): solo los que ya vencen. Antes se leían TODOS los mensajes programados de la
+        # historia (también los ya entregados) cada 30 s en cada worker de la API. SQLite los guarda sin zona.
+        corte = now if db.get_bind().dialect.name == "postgresql" else now.replace(tzinfo=None)
         rows = (
             db.query(CollaborationMessage)
             .filter(
                 CollaborationMessage.scheduled_for.isnot(None),
+                CollaborationMessage.scheduled_for <= corte,
                 CollaborationMessage.status == "visible",
             )
             .all()
