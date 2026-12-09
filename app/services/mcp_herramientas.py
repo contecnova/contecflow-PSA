@@ -116,50 +116,67 @@ def _recortar(texto: Optional[str], maximo: int) -> Optional[str]:
 _TIPOS = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict}
 
 
+def _exigir_tipo(nombre: str, spec: dict, v):
+    """El valor con su tipo del esquema (un entero escrito como 3.0 pasa a 3)."""
+    tipo = spec.get("type")
+    if tipo in ("integer", "number") and isinstance(v, bool):
+        raise ArgumentosNoValidos(f"'{nombre}' must be {tipo}")
+    if tipo == "integer" and isinstance(v, float) and v.is_integer():
+        v = int(v)
+    esperado = _TIPOS.get(tipo)
+    if esperado and not isinstance(v, esperado):
+        raise ArgumentosNoValidos(f"'{nombre}' must be {tipo}")
+    return v
+
+
+def _exigir_valores(nombre: str, spec: dict, v) -> None:
+    if "enum" in spec and v not in spec["enum"]:
+        raise ArgumentosNoValidos(f"'{nombre}' must be one of: {', '.join(map(str, spec['enum']))}")
+    if "minimum" in spec and v < spec["minimum"]:
+        raise ArgumentosNoValidos(f"'{nombre}' must be >= {spec['minimum']}")
+    if "maximum" in spec and v > spec["maximum"]:
+        raise ArgumentosNoValidos(f"'{nombre}' must be <= {spec['maximum']}")
+
+
+def _texto_valido(nombre: str, spec: dict, v: str) -> str:
+    v = v.strip()
+    if spec.get("maxLength") and len(v) > spec["maxLength"]:
+        raise ArgumentosNoValidos(f"'{nombre}' is longer than {spec['maxLength']} characters")
+    if spec.get("minLength") and len(v) < spec["minLength"]:
+        raise ArgumentosNoValidos(f"'{nombre}' needs at least {spec['minLength']} characters")
+    if spec.get("format") == "date":
+        try:
+            date.fromisoformat(v)
+        except ValueError as exc:
+            raise ArgumentosNoValidos(f"'{nombre}' must be a date YYYY-MM-DD") from exc
+    return v
+
+
+def _valor_valido(nombre: str, spec: dict, v):
+    v = _exigir_tipo(nombre, spec, v)
+    _exigir_valores(nombre, spec, v)
+    return _texto_valido(nombre, spec, v) if spec.get("type") == "string" else v
+
+
+def _exigir_requeridos(h: Herramienta, valores: dict) -> None:
+    for r in h.requeridos:
+        if valores.get(r) in (None, ""):
+            raise ArgumentosNoValidos(f"'{r}' is required")
+
+
 def validar(h: Herramienta, args: dict) -> dict:
     """Comprueba `args` contra el esquema (lo que usamos de JSON Schema) y pone los defectos."""
     desconocidos = sorted(set(args) - set(h.propiedades))
     if desconocidos:
         raise ArgumentosNoValidos(f"unknown argument(s): {', '.join(desconocidos)}")
-    for r in h.requeridos:
-        if args.get(r) in (None, ""):
-            raise ArgumentosNoValidos(f"'{r}' is required")
+    _exigir_requeridos(h, args)
     salida = {}
     for nombre, spec in h.propiedades.items():
-        if nombre not in args or args[nombre] is None:
-            if "default" in spec:
-                salida[nombre] = spec["default"]
-            continue
-        v = args[nombre]
-        tipo = spec.get("type")
-        esperado = _TIPOS.get(tipo)
-        if tipo in ("integer", "number") and isinstance(v, bool):
-            raise ArgumentosNoValidos(f"'{nombre}' must be {tipo}")
-        if tipo == "integer" and isinstance(v, float) and v.is_integer():
-            v = int(v)
-        if esperado and not isinstance(v, esperado):
-            raise ArgumentosNoValidos(f"'{nombre}' must be {tipo}")
-        if "enum" in spec and v not in spec["enum"]:
-            raise ArgumentosNoValidos(f"'{nombre}' must be one of: {', '.join(map(str, spec['enum']))}")
-        if "minimum" in spec and v < spec["minimum"]:
-            raise ArgumentosNoValidos(f"'{nombre}' must be >= {spec['minimum']}")
-        if "maximum" in spec and v > spec["maximum"]:
-            raise ArgumentosNoValidos(f"'{nombre}' must be <= {spec['maximum']}")
-        if tipo == "string":
-            v = v.strip()
-            if spec.get("maxLength") and len(v) > spec["maxLength"]:
-                raise ArgumentosNoValidos(f"'{nombre}' is longer than {spec['maxLength']} characters")
-            if spec.get("minLength") and len(v) < spec["minLength"]:
-                raise ArgumentosNoValidos(f"'{nombre}' needs at least {spec['minLength']} characters")
-            if spec.get("format") == "date":
-                try:
-                    date.fromisoformat(v)
-                except ValueError as exc:
-                    raise ArgumentosNoValidos(f"'{nombre}' must be a date YYYY-MM-DD") from exc
-        salida[nombre] = v
-    for r in h.requeridos:
-        if salida.get(r) in (None, ""):
-            raise ArgumentosNoValidos(f"'{r}' is required")
+        if nombre in args and args[nombre] is not None:
+            salida[nombre] = _valor_valido(nombre, spec, args[nombre])
+        elif "default" in spec:
+            salida[nombre] = spec["default"]
+    _exigir_requeridos(h, salida)
     return salida
 
 

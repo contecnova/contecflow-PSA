@@ -23,6 +23,7 @@ Mejora continua en cuatro piezas:
 """
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import re
@@ -341,6 +342,42 @@ def _resumen(h: dict) -> str:
                      for x in h["hechos"])
 
 
+def _propuesta_de_la_ia(base: dict, d: dict, cats: list) -> dict:
+    """La propuesta de base con lo que la IA devolvió válido (textos, tipo, severidad, categoría, etiquetas)."""
+    prop = dict(base)
+    for k in ("titulo", "que_paso", "causa", "impacto", "recomendacion"):
+        if isinstance(d.get(k), str) and d[k].strip():
+            prop[k] = d[k].strip()
+    for k, validos in (("tipo", TIPOS), ("severidad", SEVERIDADES), ("categoria", cats)):
+        if d.get(k) in validos:
+            prop[k] = d[k]
+    etiquetas = d.get("etiquetas")
+    if isinstance(etiquetas, list):
+        prop["etiquetas"] = ",".join(sorted(_etiquetas(base["etiquetas"]) | {str(e).strip().lower() for e in etiquetas if str(e).strip()}))
+    prop["titulo"] = prop["titulo"][:300]
+    return prop
+
+
+def _pedir_borrador(db: Session, usuario, h: dict, cats: list, idioma) -> tuple[Optional[dict], Optional[str]]:
+    """`(datos de la IA, None)` o `(None, aviso)` si no se pudo (fallo, aviso del proveedor o respuesta ilegible)."""
+    from app.services.textos_de_salida import texto as _tx
+    from app.services.ai_provider_service import call_ai, es_aviso_de_ia
+    try:
+        texto = call_ai(db, [{"role": "user", "content": f"Origen: {h['ref']} — {h['titulo']}\nHechos:\n{_resumen(h)}"}],
+                        system=_SISTEMA.format(categorias=", ".join(cats)), module="lessons_learned",
+                        user_id=usuario.id, organization_id=usuario.organization_id, is_superadmin=False,
+                        max_tokens=int(_aj(db, "LESSONS_AI_MAX_TOKENS", usuario.organization_id, "int")))
+    except Exception as e:   # presupuesto agotado, proveedor caído…: se sigue sin IA y se dice
+        logger.warning("lecciones: borrador sin IA (%s)", e)
+        return None, _tx("leccion.aviso_ia_fallo", idioma, error=e)[:300]
+    if es_aviso_de_ia(texto):
+        return None, texto[:300]
+    d = _json_de(texto)
+    if not d:
+        return None, _tx("leccion.aviso_ia_ilegible", idioma)
+    return d, None
+
+
 def borrador(db: Session, usuario, origen_tipo: str, origen_id: str) -> dict:
     """Hechos medidos + propuesta de lección. `ia` dice si la propuesta es de la IA o sólo de los hechos."""
     h = hechos_de(db, usuario, origen_tipo, origen_id)
@@ -355,38 +392,11 @@ def borrador(db: Session, usuario, origen_tipo: str, origen_id: str) -> dict:
     if not _aj(db, "LESSONS_AI_DRAFT_ENABLED", usuario.organization_id, "bool"):
         salida["aviso"] = _tx("leccion.aviso_ia_desactivada", _id)
         return salida
-    from app.services.ai_provider_service import call_ai, es_aviso_de_ia
-    try:
-        texto = call_ai(db, [{"role": "user", "content": f"Origen: {h['ref']} — {h['titulo']}\nHechos:\n{_resumen(h)}"}],
-                        system=_SISTEMA.format(categorias=", ".join(cats)), module="lessons_learned",
-                        user_id=usuario.id, organization_id=usuario.organization_id, is_superadmin=False,
-                        max_tokens=int(_aj(db, "LESSONS_AI_MAX_TOKENS", usuario.organization_id, "int")))
-    except Exception as e:   # presupuesto agotado, proveedor caído…: se sigue sin IA y se dice
-        logger.warning("lecciones: borrador sin IA (%s)", e)
-        salida["aviso"] = _tx("leccion.aviso_ia_fallo", _id, error=e)[:300]
+    d, aviso = _pedir_borrador(db, usuario, h, cats, _id)
+    if d is None:
+        salida["aviso"] = aviso
         return salida
-    if es_aviso_de_ia(texto):
-        salida["aviso"] = texto[:300]
-        return salida
-    d = _json_de(texto)
-    if not d:
-        salida["aviso"] = _tx("leccion.aviso_ia_ilegible", _id)
-        return salida
-    prop = dict(base)
-    for k in ("titulo", "que_paso", "causa", "impacto", "recomendacion"):
-        if isinstance(d.get(k), str) and d[k].strip():
-            prop[k] = d[k].strip()
-    if d.get("tipo") in TIPOS:
-        prop["tipo"] = d["tipo"]
-    if d.get("severidad") in SEVERIDADES:
-        prop["severidad"] = d["severidad"]
-    if d.get("categoria") in cats:
-        prop["categoria"] = d["categoria"]
-    etiquetas = d.get("etiquetas")
-    if isinstance(etiquetas, list):
-        prop["etiquetas"] = ",".join(sorted(_etiquetas(base["etiquetas"]) | {str(e).strip().lower() for e in etiquetas if str(e).strip()}))
-    prop["titulo"] = prop["titulo"][:300]
-    salida.update(propuesta=prop, ia=True)
+    salida.update(propuesta=_propuesta_de_la_ia(base, d, cats), ia=True)
     return salida
 
 
@@ -627,13 +637,54 @@ def de_origen(db: Session, usuario, origen_tipo: str, origen_id: str) -> list[di
 
 # ── Pendientes de capturar ────────────────────────────────────────────────────
 
+def _proyectos_cerrados(db: Session, de_la_empresa, desde_fecha):
+    from app.models.project import Project
+    for p in de_la_empresa(db.query(Project), Project.organization_id).filter(
+            Project.status.in_(("completed", "closed"))).all():
+        cuando = p.end_date_real or (p.updated_at.date() if getattr(p, "updated_at", None) else None)
+        if cuando is None or cuando >= desde_fecha:
+            yield "project", p.id, p.code, p.name, cuando
+
+
+def _problemas_resueltos(db: Session, usuario, desde):
+    from app.models.service_desk.problems import Problem
+    from app.services.service_desk.scoping import scope_problem_query
+    for pr in scope_problem_query(db.query(Problem), db, usuario).filter(Problem.status.in_(ESTADOS_DE_PROBLEMA_RESUELTOS)).all():
+        cuando = getattr(pr, "resolved_at", None) or getattr(pr, "updated_at", None)
+        if cuando is None or _aware(cuando) >= desde:
+            yield "problem", pr.id, pr.number, pr.title, cuando
+
+
+def _incidentes_mayores_resueltos(db: Session, de_la_empresa, desde):
+    from app.models.service_desk.problems import MajorIncident
+    for m in de_la_empresa(db.query(MajorIncident), MajorIncident.organization_id).filter(
+            MajorIncident.status.in_(ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS)).all():
+        if m.resolved_at is None or _aware(m.resolved_at) >= desde:
+            yield "major_incident", m.id, m.number, m.title, m.resolved_at
+
+
+def _sprints_con_retrospectiva(db: Session, de_la_empresa, desde_fecha):
+    from app.models.project import Project
+    from app.models.sprints import Sprint
+    for s in de_la_empresa(db.query(Sprint).join(Project, Project.id == Sprint.project_id),
+                           Project.organization_id).filter(Sprint.status == "completed").all():
+        if (s.to_improve or s.went_well or s.action_items) and (s.end_date is None or s.end_date >= desde_fecha):
+            yield "sprint", s.id, s.name, s.name, s.end_date
+
+
+def _incidentes_de_seguridad(db: Session, usuario, desde):
+    """Solo para administradores: los resueltos con lecciones o causa raíz."""
+    from app.models.security_observability import SecurityIncident
+    if _rol(usuario) != "admin":
+        return
+    for i in db.query(SecurityIncident).filter(SecurityIncident.org_id == usuario.organization_id,
+                                               SecurityIncident.resolved_at.isnot(None)).all():
+        if (i.lessons_learned or i.root_cause) and _aware(i.resolved_at) >= desde:
+            yield "security_incident", i.id, _ref_incidente(i), i.title, i.resolved_at
+
+
 def pendientes(db: Session, usuario) -> list[dict]:
     """Lo cerrado en la ventana que todavía no tiene ninguna lección."""
-    from app.models.project import Project
-    from app.models.security_observability import SecurityIncident
-    from app.models.service_desk.problems import MajorIncident, Problem
-    from app.models.sprints import Sprint
-    from app.services.service_desk.scoping import scope_problem_query
     from app.services.service_desk.scoping import empresa_activa
     dias = int(_aj(db, "LESSONS_PENDING_LOOKBACK_DAYS", usuario.organization_id, "int"))
     # A31: solo lo de la empresa activa y, para empleados y externos, nada
@@ -646,35 +697,16 @@ def pendientes(db: Session, usuario) -> list[dict]:
     desde = datetime.now(timezone.utc) - timedelta(days=dias)
     desde_fecha = desde.date()
     con_leccion = {(t, i) for t, i in db.query(Leccion.origen_tipo, Leccion.origen_id).filter(Leccion.origen_id.isnot(None)).all()}
-    salida: list[dict] = []
-
-    def poner(tipo, id_, ref, titulo, cuando):
-        if (tipo, str(id_)) not in con_leccion:
-            salida.append({"origen_tipo": tipo, "origen_id": str(id_), "ref": ref, "titulo": titulo,
-                           "cerrado": cuando.isoformat() if cuando else None})
-
-    for p in de_la_empresa(db.query(Project), Project.organization_id).filter(
-            Project.status.in_(("completed", "closed"))).all():
-        cuando = p.end_date_real or (p.updated_at.date() if getattr(p, "updated_at", None) else None)
-        if cuando is None or cuando >= desde_fecha:
-            poner("project", p.id, p.code, p.name, cuando)
-    for pr in scope_problem_query(db.query(Problem), db, usuario).filter(Problem.status.in_(ESTADOS_DE_PROBLEMA_RESUELTOS)).all():
-        cuando = getattr(pr, "resolved_at", None) or getattr(pr, "updated_at", None)
-        if cuando is None or _aware(cuando) >= desde:
-            poner("problem", pr.id, pr.number, pr.title, cuando)
-    for m in de_la_empresa(db.query(MajorIncident), MajorIncident.organization_id).filter(
-            MajorIncident.status.in_(ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS)).all():
-        if m.resolved_at is None or _aware(m.resolved_at) >= desde:
-            poner("major_incident", m.id, m.number, m.title, m.resolved_at)
-    for s in de_la_empresa(db.query(Sprint).join(Project, Project.id == Sprint.project_id),
-                           Project.organization_id).filter(Sprint.status == "completed").all():
-        if (s.to_improve or s.went_well or s.action_items) and (s.end_date is None or s.end_date >= desde_fecha):
-            poner("sprint", s.id, s.name, s.name, s.end_date)
-    if _rol(usuario) == "admin":
-        for i in db.query(SecurityIncident).filter(SecurityIncident.org_id == usuario.organization_id,
-                                                   SecurityIncident.resolved_at.isnot(None)).all():
-            if (i.lessons_learned or i.root_cause) and _aware(i.resolved_at) >= desde:
-                poner("security_incident", i.id, _ref_incidente(i), i.title, i.resolved_at)
+    origenes = itertools.chain(
+        _proyectos_cerrados(db, de_la_empresa, desde_fecha),
+        _problemas_resueltos(db, usuario, desde),
+        _incidentes_mayores_resueltos(db, de_la_empresa, desde),
+        _sprints_con_retrospectiva(db, de_la_empresa, desde_fecha),
+        _incidentes_de_seguridad(db, usuario, desde),
+    )
+    salida = [{"origen_tipo": tipo, "origen_id": str(id_), "ref": ref, "titulo": titulo,
+               "cerrado": cuando.isoformat() if cuando else None}
+              for tipo, id_, ref, titulo, cuando in origenes if (tipo, str(id_)) not in con_leccion]
     salida.sort(key=lambda x: x["cerrado"] or "", reverse=True)
     return salida
 
@@ -715,6 +747,44 @@ def _frase(l: Leccion, idioma=None) -> str:
                  else texto("leccion.donde_otro", idioma), pasado=pasado)
 
 
+def _motivos_de_ambito(l, a: dict, pesos: dict, etiquetas_ctx: set) -> list[dict]:
+    """Coincidencias de cliente, tipo de proyecto, etiquetas y servicio o CI (cada una con su peso)."""
+    motivos = []
+    if a.get("cliente_id") and l.cliente_id == a["cliente_id"]:
+        motivos.append({"clave": "mismo_cliente", "peso": pesos["CLIENT"]})
+    if a.get("tipo_proyecto") and l.tipo_proyecto == a["tipo_proyecto"]:
+        motivos.append({"clave": "mismo_tipo_de_proyecto", "peso": pesos["PROJECT_TYPE"]})
+    comunes = etiquetas_ctx & _etiquetas(l.etiquetas)
+    if comunes:
+        parte = pesos["TAGS"] * len(comunes) / len(etiquetas_ctx | _etiquetas(l.etiquetas))
+        motivos.append({"clave": "etiquetas", "peso": round(parte, 3), "detalle": sorted(comunes), "_puntos": parte})
+    if (a.get("servicio_id") and l.servicio_id == a["servicio_id"]) or (a.get("ci_id") and l.ci_id == a["ci_id"]):
+        motivos.append({"clave": "mismo_servicio_o_ci", "peso": pesos["CATEGORY"]})
+    return motivos
+
+
+def _puntuar(l, a: dict, pesos: dict, etiquetas_ctx: set, vec, palabras: set) -> tuple[float, list[dict]]:
+    """`(puntos, motivos)` de una lección para el contexto. Los puntos suman sin redondear."""
+    motivos = _motivos_de_ambito(l, a, pesos, etiquetas_ctx)
+    texto = _parecido_texto(vec, palabras, l)
+    if texto > 0:
+        parte = pesos["TEXT"] * texto
+        motivos.append({"clave": "texto_parecido", "peso": round(parte, 3),
+                        "detalle": sorted(palabras & _palabras(_texto_de(l)))[:8], "_puntos": parte})
+    puntos = 0.0
+    for m in motivos:
+        puntos += m.pop("_puntos", m["peso"])
+    return puntos, motivos
+
+
+def _mis_valoraciones(db: Session, usuario, contexto_tipo: str, contexto_id: Optional[str]) -> dict:
+    if not contexto_id:
+        return {}
+    return {u.leccion_id: u.valor for u in db.query(LeccionUso).filter(
+        LeccionUso.contexto_tipo == contexto_tipo, LeccionUso.contexto_id == str(contexto_id),
+        LeccionUso.user_id == usuario.id).all()}
+
+
 def recomendar(db: Session, usuario, contexto_tipo: str, contexto_id: Optional[str] = None,
                campos: Optional[dict] = None) -> dict:
     org = usuario.organization_id
@@ -734,35 +804,11 @@ def recomendar(db: Session, usuario, contexto_tipo: str, contexto_id: Optional[s
     for l in candidatas:
         if ctx["excluir"] and (l.origen_tipo, l.origen_id) == ctx["excluir"]:
             continue
-        motivos, puntos = [], 0.0
-        if a.get("cliente_id") and l.cliente_id == a["cliente_id"]:
-            puntos += pesos["CLIENT"]
-            motivos.append({"clave": "mismo_cliente", "peso": pesos["CLIENT"]})
-        if a.get("tipo_proyecto") and l.tipo_proyecto == a["tipo_proyecto"]:
-            puntos += pesos["PROJECT_TYPE"]
-            motivos.append({"clave": "mismo_tipo_de_proyecto", "peso": pesos["PROJECT_TYPE"]})
-        comunes = etiquetas_ctx & _etiquetas(l.etiquetas)
-        if comunes:
-            parte = pesos["TAGS"] * len(comunes) / len(etiquetas_ctx | _etiquetas(l.etiquetas))
-            puntos += parte
-            motivos.append({"clave": "etiquetas", "peso": round(parte, 3), "detalle": sorted(comunes)})
-        if (a.get("servicio_id") and l.servicio_id == a["servicio_id"]) or (a.get("ci_id") and l.ci_id == a["ci_id"]):
-            puntos += pesos["CATEGORY"]
-            motivos.append({"clave": "mismo_servicio_o_ci", "peso": pesos["CATEGORY"]})
-        texto = _parecido_texto(vec, palabras, l)
-        if texto > 0:
-            parte = pesos["TEXT"] * texto
-            puntos += parte
-            motivos.append({"clave": "texto_parecido", "peso": round(parte, 3),
-                            "detalle": sorted(palabras & _palabras(_texto_de(l)))[:8]})
+        puntos, motivos = _puntuar(l, a, pesos, etiquetas_ctx, vec, palabras)
         if puntos >= minimo:
             puntuadas.append((puntos, l, motivos))
     puntuadas.sort(key=lambda x: -x[0])
-    mis_usos = {}
-    if contexto_id:
-        mis_usos = {u.leccion_id: u.valor for u in db.query(LeccionUso).filter(
-            LeccionUso.contexto_tipo == contexto_tipo, LeccionUso.contexto_id == str(contexto_id),
-            LeccionUso.user_id == usuario.id).all()}
+    mis_usos = _mis_valoraciones(db, usuario, contexto_tipo, contexto_id)
     return {"evaluadas": len(candidatas), "minimo": minimo, "items": [
         {**_dict(db, l), "puntuacion": round(p, 3), "motivos": m, "frase": _frase(l, _idioma_de(db, usuario)), "mi_valoracion": mis_usos.get(l.id)}
         for p, l, m in puntuadas[:maximo]]}

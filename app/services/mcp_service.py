@@ -562,6 +562,57 @@ def _tools_call(db: Session, user, ctx: Contexto, rid: Any, params: dict) -> dic
     return _resultado(rid, _texto(salida))
 
 
+_INSTRUCCIONES = (
+    "Contecflow work data with the permissions of the credential's owner. Daily work: "
+    "list_my_tasks, list_my_tickets, search_tasks, search_tickets, list_projects, get_task, get_ticket; "
+    "add_task_comment, change_task_status, add_ticket_comment, change_ticket_status; log_time, "
+    "get_timer, start_timer, stop_timer; list_standard_changes, open_change, get_change, list_changes; "
+    "search_notebook and get_notebook_page only for notes the user shared with agents. Tools that "
+    "write appear only if the company allows writing over MCP and the credential can write. Lists are "
+    "paginated (page, page_size). Errors carry a stable code in structuredContent.error.code.")
+
+#: Listados que no ofrecemos (recursos y prompts): responden vacíos con su clave.
+_LISTAS_VACIAS = {"resources/list": "resources", "resources/templates/list": "resourceTemplates",
+                  "prompts/list": "prompts"}
+
+
+def _initialize(db: Session, user, ctx: Contexto, rid, params: dict) -> dict:
+    pedida = params.get("protocolVersion")
+    auditar_conexion(db, user, ctx, params.get("clientInfo"))
+    return _resultado(rid, {
+        "protocolVersion": pedida if pedida in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0],
+        "capabilities": {"tools": {"listChanged": False}},
+        "serverInfo": {"name": "contecflow", "title": NOMBRE_DEL_PRODUCTO, "version": "2"},
+        "instructions": _INSTRUCCIONES,
+    })
+
+
+def _lista_vacia(clave: str):
+    def responder(db: Session, user, ctx: Contexto, rid, params: dict) -> dict:
+        return _resultado(rid, {clave: []})
+    return responder
+
+
+#: Métodos JSON-RPC atendidos: `(db, user, ctx, id, params) -> respuesta`.
+_METODOS = {
+    "initialize": _initialize,
+    "ping": lambda db, user, ctx, rid, params: _resultado(rid, {}),
+    "tools/list": _tools_list,
+    "tools/call": _tools_call,
+    **{m: _lista_vacia(clave) for m, clave in _LISTAS_VACIAS.items()},
+}
+
+
+def _mensaje_no_valido(mensaje: dict) -> Optional[dict]:
+    """Error JSON-RPC por forma (sin method o params válidos), o None. A una notificación no se responde."""
+    metodo, params, rid = mensaje.get("method"), mensaje.get("params"), mensaje.get("id")
+    if not isinstance(metodo, str):
+        return error_con_codigo(rid, INVALID_REQUEST, "mcp_mensaje_no_valido", motivo="method")
+    if params is not None and not isinstance(params, dict):
+        return error_con_codigo(rid, INVALID_PARAMS, "mcp_mensaje_no_valido", motivo="params")
+    return None
+
+
 def despachar(db: Session, user, mensaje: Any, alcances: Optional[list] = None,
               contexto: Optional[Contexto] = None) -> Optional[dict]:
     """Un mensaje JSON-RPC → su respuesta, o None si era una notificación o una respuesta del cliente."""
@@ -570,47 +621,18 @@ def despachar(db: Session, user, mensaje: Any, alcances: Optional[list] = None,
         return error_con_codigo(None, INVALID_REQUEST, "mcp_mensaje_no_valido", motivo=texto("mcp.esperaba_objeto"))
     if mensaje.get("jsonrpc") != "2.0":
         return error_con_codigo(mensaje.get("id"), INVALID_REQUEST, "mcp_mensaje_no_valido", motivo="jsonrpc: '2.0'")
-    metodo, params, rid = mensaje.get("method"), mensaje.get("params"), mensaje.get("id")
-    notificacion = "id" not in mensaje
     if "method" not in mensaje and ("result" in mensaje or "error" in mensaje):
         return None                        # respuesta del cliente a una petición nuestra: 202
-    if not isinstance(metodo, str):
-        return None if notificacion else error_con_codigo(rid, INVALID_REQUEST, "mcp_mensaje_no_valido",
-                                                          motivo="method")
-    params = {} if params is None else params
-    if not isinstance(params, dict):
-        return None if notificacion else error_con_codigo(rid, INVALID_PARAMS, "mcp_mensaje_no_valido",
-                                                          motivo="params")
-    if notificacion:
-        return None
-
-    if metodo == "initialize":
-        pedida = params.get("protocolVersion")
-        auditar_conexion(db, user, ctx, params.get("clientInfo"))
-        return _resultado(rid, {
-            "protocolVersion": pedida if pedida in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0],
-            "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "contecflow", "title": NOMBRE_DEL_PRODUCTO, "version": "2"},
-            "instructions": (
-                "Contecflow work data with the permissions of the credential's owner. Daily work: "
-                "list_my_tasks, list_my_tickets, search_tasks, search_tickets, list_projects, get_task, get_ticket; "
-                "add_task_comment, change_task_status, add_ticket_comment, change_ticket_status; log_time, "
-                "get_timer, start_timer, stop_timer; list_standard_changes, open_change, get_change, list_changes; "
-                "search_notebook and get_notebook_page only for notes the user shared with agents. Tools that "
-                "write appear only if the company allows writing over MCP and the credential can write. Lists are "
-                "paginated (page, page_size). Errors carry a stable code in structuredContent.error.code."),
-        })
-    if metodo == "ping":
-        return _resultado(rid, {})
-    if metodo == "tools/list":
-        return _tools_list(db, user, ctx, rid, params)
-    if metodo in ("resources/list", "resources/templates/list", "prompts/list"):
-        clave = {"resources/list": "resources", "resources/templates/list": "resourceTemplates",
-                 "prompts/list": "prompts"}[metodo]
-        return _resultado(rid, {clave: []})
-    if metodo == "tools/call":
-        return _tools_call(db, user, ctx, rid, params)
-    return error_con_codigo(rid, METHOD_NOT_FOUND, "mcp_metodo_no_soportado", metodo=metodo[:80])
+    notificacion = "id" not in mensaje
+    fallo = _mensaje_no_valido(mensaje)
+    if notificacion or fallo is not None:
+        return None if notificacion else fallo
+    metodo, rid = mensaje["method"], mensaje.get("id")
+    params = mensaje.get("params") or {}
+    atender = _METODOS.get(metodo)
+    if atender is None:
+        return error_con_codigo(rid, METHOD_NOT_FOUND, "mcp_metodo_no_soportado", metodo=metodo[:80])
+    return atender(db, user, ctx, rid, params)
 
 
 # ── Configuración (Configuración → Agentes de código) ───────────────────────
