@@ -135,127 +135,166 @@ def rutas(app) -> list[dict]:
     return salida
 
 
-def explicar(db, app, usuario, metodo: str, camino: str) -> dict:
-    from app.core import abac_enforce, grc_enforce, modulos, permisos_de_proyecto
-    from app.core.abac_dependency import _resolve_coverage
-    from app.core.grc_catalog import action_for, module_for_path
-    from app.models.mfa import Organization
-
-    metodo = (metodo or "GET").upper()
+def _camino_normalizado(camino: str) -> str:
     camino = "/" + (camino or "").strip().lstrip("/")
     if not camino.startswith("/api/"):
         camino = "/api/v1" + camino
-    camino = camino.split("?", 1)[0]
+    return camino.split("?", 1)[0]
+
+
+def _capa_sin_ruta(parcial) -> dict:
+    if parcial is not None:
+        return _capa("route", DENIEGA, "method_not_allowed",
+                     allowed_methods=sorted((parcial.methods or set()) - {"HEAD", "OPTIONS"}))
+    return _capa("route", DENIEGA, "not_found")
+
+
+def _capa_abac(db, usuario, camino: str) -> dict:
+    """1. ABAC (dependencia del router): sólo si el prefijo está cubierto y la empresa tiene políticas."""
+    from app.core import abac_enforce
+    from app.core.abac_dependency import _resolve_coverage
+
+    cobertura = _resolve_coverage(camino)
+    if cobertura is None or abac_enforce._abac_no_aplica(usuario, cobertura[0]):
+        return _capa("abac", NO_APLICA, "not_covered" if cobertura is None else "exempt_user")
+    tipo, accion = cobertura
+    try:
+        permitido, aplicadas, _ = abac_enforce.evaluar(db, usuario, usuario.organization_id, tipo, None, accion,
+                                                      auditar=False)
+    except Exception:
+        logging.getLogger(__name__).debug("explicar: excepcion ignorada", exc_info=True)
+        return _capa("abac", DENIEGA, "evaluation_error", resource_type=tipo, action=accion)
+    if not aplicadas:
+        return _capa("abac", NO_APLICA, "no_matching_policy", resource_type=tipo, action=accion)
+    return _capa("abac", PERMITE if permitido else DENIEGA, "policies",
+                 resource_type=tipo, action=accion, policies=[str(p) for p in aplicadas])
+
+
+def _capa_grc(db, usuario, metodo: str, camino: str) -> dict:
+    """2. Matriz GRC (dependencia del router)."""
+    from app.core import grc_enforce
+    from app.core.grc_catalog import action_for, module_for_path
+
+    modulo, accion = module_for_path(camino), action_for(metodo, camino)
+    if modulo is None or accion is None:
+        return _capa("grc", NO_APLICA, "exempt_path")
+    d = grc_enforce.decidir(db, usuario, modulo, accion, usuario.organization_id)
+    veredicto = DENIEGA if d["denied"] else (PERMITE if d["reason"] == "allowed" else NO_APLICA)
+    return _capa("grc", veredicto, d["reason"], module=modulo, action=accion, role=d["role"],
+                 company_row=d.get("company_row"))
+
+
+def _capa_cuenta(db, usuario, guardas: dict) -> dict:
+    """3. Cuenta y empresa (dentro de get_current_user)."""
+    from app.models.mfa import Organization
+
+    if guardas["client"] and not guardas["user"]:
+        return _capa("account", DENIEGA, "portal_route")
+    if not getattr(usuario, "is_active", True):
+        return _capa("account", DENIEGA, "user_inactive")
+    empresa = db.get(Organization, usuario.organization_id) if usuario.organization_id else None
+    if empresa is not None and not empresa.is_active and not usuario.is_superadmin:
+        return _capa("account", DENIEGA, "company_inactive")
+    return _capa("account", PERMITE, "active")
+
+
+def _capa_proyecto(db, usuario, metodo: str, camino: str, parametros: dict) -> dict:
+    from app.core import permisos_de_proyecto
+
+    proyecto = parametros.get("project_id")
+    nivel, motivo = permisos_de_proyecto.decidir(db, usuario, metodo, camino, proyecto)
+    if not proyecto:
+        return _capa("project", NO_APLICA, "no_project_in_route")
+    if motivo:
+        return _capa("project", DENIEGA, motivo, level=nivel, project_id=proyecto)
+    return _capa("project", PERMITE if nivel else NO_APLICA,
+                 "level_allows" if nivel else "no_row_for_user", level=nivel, project_id=proyecto)
+
+
+def _capas_de_modulos_y_proyecto(db, usuario, guardas: dict, metodo: str, camino: str,
+                                 parametros: dict) -> list[dict]:
+    """4 y 5. Módulos del rol y permisos por proyecto (también dentro de get_current_user)."""
+    from app.core import modulos
+
+    if not (guardas["user"] or guardas["roles"] or guardas["superadmin"]):
+        return [_capa("modules", NO_APLICA, "no_user_guard"), _capa("project", NO_APLICA, "no_user_guard")]
+    cerrado = modulos.modulo_cerrado(db, usuario, camino)
+    capa_modulos = (_capa("modules", DENIEGA, "module_closed", module=cerrado) if cerrado
+                    else _capa("modules", NO_APLICA if not modulos.vetados(db, usuario) else PERMITE,
+                               "no_closed_modules" if not modulos.vetados(db, usuario) else "route_not_in_closed"))
+    return [capa_modulos, _capa_proyecto(db, usuario, metodo, camino, parametros)]
+
+
+def _capacidades_que_faltan(db, usuario, guardas: dict) -> list:
+    if not guardas["capacidades"] or usuario.is_superadmin:
+        return []
+    from app.core import capacidades as _capacidades
+    return [c for c in guardas["capacidades"] if not _capacidades.tiene(db, usuario, c)]
+
+
+def _rol_que_deniega(db, usuario, guardas: dict, rol) -> Optional[dict]:
+    """La capa de rol cuando la firma lo decide por sí sola (superadmin, rol o capacidad que falta)."""
+    faltan = _capacidades_que_faltan(db, usuario, guardas)
+    if guardas["superadmin"]:
+        return _capa("role", PERMITE if usuario.is_superadmin else DENIEGA, "requires_superadmin", role=rol)
+    if guardas["roles"] and not (usuario.is_superadmin or rol in guardas["roles"]):
+        return _capa("role", DENIEGA, "requires_roles", required=guardas["roles"], role=rol)
+    if faltan:
+        from app.core.capacidades import CAPACIDADES
+        return _capa("role", DENIEGA, "requires_capability", capabilities=faltan, role=rol,
+                     required=sorted({r for c in faltan for r in CAPACIDADES[c].roles}))
+    return None
+
+
+def _rol_que_deja_pasar(guardas: dict, rol, endpoint) -> dict:
+    if _comprueba_en_el_cuerpo(endpoint):
+        # La firma deja pasar (o no pide rol), pero el cuerpo decide por su cuenta.
+        return _capa("role", NO_SE_SABE, "in_body_check", role=rol, required=guardas["roles"] or None)
+    if guardas["custom"]:
+        # Con una guarda propia además del rol (p. ej. `editor_de_contenido`), el
+        # rol deja pasar pero decide la propia: «no se sabe», no «permite».
+        return _capa("role", NO_SE_SABE, "custom_guard", guards=guardas["custom"], role=rol)
+    if guardas["roles"]:
+        return _capa("role", PERMITE, "requires_roles", required=guardas["roles"], role=rol)
+    if guardas["capacidades"]:
+        return _capa("role", PERMITE, "requires_capability", capabilities=guardas["capacidades"], role=rol)
+    if guardas["user"]:
+        return _capa("role", PERMITE, "any_signed_in_user", role=rol)
+    return _capa("role", NO_SE_SABE, "no_guard_in_signature")
+
+
+def _capa_rol(db, usuario, guardas: dict, rol, endpoint) -> dict:
+    """6. Rol (o capacidad) que exige la firma del endpoint."""
+    return _rol_que_deniega(db, usuario, guardas, rol) or _rol_que_deja_pasar(guardas, rol, endpoint)
+
+
+def _capa_servicio(usuario, metodo: str, plantilla: str, rol) -> dict:
+    """Lo que no se ve desde fuera, salvo las reglas de servicio registradas."""
+    regla = _REGLAS_DE_SERVICIO.get((metodo, plantilla))
+    if regla is not None and not regla[0](usuario):
+        return _capa("service", DENIEGA, regla[1], role=rol)
+    return _capa("service", NO_SE_SABE, "service_checks_not_visible")
+
+
+def explicar(db, app, usuario, metodo: str, camino: str) -> dict:
+    metodo = (metodo or "GET").upper()
+    camino = _camino_normalizado(camino)
     rol = getattr(usuario.role, "value", usuario.role)
-    capas: list[dict] = []
 
     ruta, parametros, parcial = _ruta(app, metodo, camino)
     if ruta is None:
-        if parcial is not None:
-            capas.append(_capa("route", DENIEGA, "method_not_allowed",
-                               allowed_methods=sorted((parcial.methods or set()) - {"HEAD", "OPTIONS"})))
-        else:
-            capas.append(_capa("route", DENIEGA, "not_found"))
-        return _resumen(usuario, metodo, camino, None, capas)
-    capas.append(_capa("route", PERMITE, "found", template=ruta.path))
+        return _resumen(usuario, metodo, camino, None, [_capa_sin_ruta(parcial)])
     guardas = _guardas(ruta.dependant)
-
-    # 1. ABAC (dependencia del router): sólo si el prefijo está cubierto y la empresa tiene políticas.
-    cobertura = _resolve_coverage(camino)
-    if cobertura is None or abac_enforce._abac_no_aplica(usuario, cobertura[0]):
-        capas.append(_capa("abac", NO_APLICA, "not_covered" if cobertura is None else "exempt_user"))
-    else:
-        tipo, accion = cobertura
-        try:
-            permitido, aplicadas, _ = abac_enforce.evaluar(db, usuario, usuario.organization_id, tipo, None, accion,
-                                                          auditar=False)
-        except Exception:
-            logging.getLogger(__name__).debug("explicar: excepcion ignorada", exc_info=True)
-            capas.append(_capa("abac", DENIEGA, "evaluation_error", resource_type=tipo, action=accion))
-        else:
-            if not aplicadas:
-                capas.append(_capa("abac", NO_APLICA, "no_matching_policy", resource_type=tipo, action=accion))
-            else:
-                capas.append(_capa("abac", PERMITE if permitido else DENIEGA, "policies",
-                                   resource_type=tipo, action=accion, policies=[str(p) for p in aplicadas]))
-
-    # 2. Matriz GRC (dependencia del router).
-    modulo, accion = module_for_path(camino), action_for(metodo, camino)
-    if modulo is None or accion is None:
-        capas.append(_capa("grc", NO_APLICA, "exempt_path"))
-    else:
-        d = grc_enforce.decidir(db, usuario, modulo, accion, usuario.organization_id)
-        veredicto = DENIEGA if d["denied"] else (PERMITE if d["reason"] == "allowed" else NO_APLICA)
-        capas.append(_capa("grc", veredicto, d["reason"], module=modulo, action=accion, role=d["role"],
-                           company_row=d.get("company_row")))
-
-    # 3. Cuenta y empresa (dentro de get_current_user).
-    if guardas["client"] and not guardas["user"]:
-        capas.append(_capa("account", DENIEGA, "portal_route"))
-    elif not getattr(usuario, "is_active", True):
-        capas.append(_capa("account", DENIEGA, "user_inactive"))
-    else:
-        empresa = db.get(Organization, usuario.organization_id) if usuario.organization_id else None
-        if empresa is not None and not empresa.is_active and not usuario.is_superadmin:
-            capas.append(_capa("account", DENIEGA, "company_inactive"))
-        else:
-            capas.append(_capa("account", PERMITE, "active"))
-
-    # 4 y 5. Módulos del rol y permisos por proyecto (también dentro de get_current_user).
-    if guardas["user"] or guardas["roles"] or guardas["superadmin"]:
-        cerrado = modulos.modulo_cerrado(db, usuario, camino)
-        capas.append(_capa("modules", DENIEGA, "module_closed", module=cerrado) if cerrado
-                     else _capa("modules", NO_APLICA if not modulos.vetados(db, usuario) else PERMITE,
-                                "no_closed_modules" if not modulos.vetados(db, usuario) else "route_not_in_closed"))
-        proyecto = parametros.get("project_id")
-        nivel, motivo = permisos_de_proyecto.decidir(db, usuario, metodo, camino, proyecto)
-        if not proyecto:
-            capas.append(_capa("project", NO_APLICA, "no_project_in_route"))
-        elif motivo:
-            capas.append(_capa("project", DENIEGA, motivo, level=nivel, project_id=proyecto))
-        else:
-            capas.append(_capa("project", PERMITE if nivel else NO_APLICA,
-                               "level_allows" if nivel else "no_row_for_user", level=nivel, project_id=proyecto))
-    else:
-        capas.append(_capa("modules", NO_APLICA, "no_user_guard"))
-        capas.append(_capa("project", NO_APLICA, "no_user_guard"))
-
-    # 6. Rol (o capacidad) que exige la firma del endpoint.
-    faltan = []
-    if guardas["capacidades"] and not usuario.is_superadmin:
-        from app.core import capacidades as _capacidades
-        faltan = [c for c in guardas["capacidades"] if not _capacidades.tiene(db, usuario, c)]
-    if guardas["superadmin"]:
-        capas.append(_capa("role", PERMITE if usuario.is_superadmin else DENIEGA, "requires_superadmin", role=rol))
-    elif guardas["roles"] and not (usuario.is_superadmin or rol in guardas["roles"]):
-        capas.append(_capa("role", DENIEGA, "requires_roles", required=guardas["roles"], role=rol))
-    elif faltan:
-        from app.core.capacidades import CAPACIDADES
-        capas.append(_capa("role", DENIEGA, "requires_capability", capabilities=faltan, role=rol,
-                           required=sorted({r for c in faltan for r in CAPACIDADES[c].roles})))
-    elif _comprueba_en_el_cuerpo(ruta.endpoint):
-        # La firma deja pasar (o no pide rol), pero el cuerpo decide por su cuenta.
-        capas.append(_capa("role", NO_SE_SABE, "in_body_check", role=rol, required=guardas["roles"] or None))
-    elif guardas["roles"] and not guardas["custom"]:
-        # Con una guarda propia además del rol (p. ej. `editor_de_contenido`), el
-        # rol deja pasar pero decide la propia: «no se sabe» (abajo), no «permite».
-        capas.append(_capa("role", PERMITE, "requires_roles", required=guardas["roles"], role=rol))
-    elif guardas["capacidades"] and not guardas["custom"]:
-        capas.append(_capa("role", PERMITE, "requires_capability", capabilities=guardas["capacidades"], role=rol))
-    elif guardas["custom"]:
-        capas.append(_capa("role", NO_SE_SABE, "custom_guard", guards=guardas["custom"], role=rol))
-    elif guardas["user"]:
-        capas.append(_capa("role", PERMITE, "any_signed_in_user", role=rol))
-    else:
-        capas.append(_capa("role", NO_SE_SABE, "no_guard_in_signature"))
-
-    # Lo que no se ve desde fuera, salvo las reglas de servicio registradas.
-    regla = _REGLAS_DE_SERVICIO.get((metodo, ruta.path))
-    if regla is not None and not regla[0](usuario):
-        capas.append(_capa("service", DENIEGA, regla[1], role=rol))
-    else:
-        capas.append(_capa("service", NO_SE_SABE, "service_checks_not_visible"))
-    capas.append(_capa("tenant", NO_APLICA, "other_company_rows_hidden"))
+    capas = [
+        _capa("route", PERMITE, "found", template=ruta.path),
+        _capa_abac(db, usuario, camino),
+        _capa_grc(db, usuario, metodo, camino),
+        _capa_cuenta(db, usuario, guardas),
+        *_capas_de_modulos_y_proyecto(db, usuario, guardas, metodo, camino, parametros),
+        _capa_rol(db, usuario, guardas, rol, ruta.endpoint),
+        _capa_servicio(usuario, metodo, ruta.path, rol),
+        _capa("tenant", NO_APLICA, "other_company_rows_hidden"),
+    ]
     return _resumen(usuario, metodo, camino, ruta.path, capas)
 
 

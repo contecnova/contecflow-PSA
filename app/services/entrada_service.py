@@ -103,6 +103,34 @@ def organizacion_por_codigo(db: Session, codigo: Optional[str]) -> Optional[Orga
         or_(Organization.slug == codigo.lower(), Organization.id == codigo)).first()
 
 
+def _exigir_alguna_activa(db: Session, user, activas: list) -> None:
+    if activas:
+        return
+    if _de_ficha(user) and not pertenece_a_activa(db, _de_ficha(user)):
+        raise error(403, "empresa_desactivada", detail="La organización está desactivada")
+    raise error(403, "sin_empresa", detail="No perteneces a ninguna organización activa")
+
+
+def _exigir_suya(org_id, ids: set):
+    """La empresa pedida si es de la persona; si no, lo mismo que una contraseña mala."""
+    if org_id not in ids:
+        raise error(401, "login_credenciales_incorrectas", detail=_MENSAJE_CREDENCIALES)
+    return org_id
+
+
+def _empresa_fijada(db: Session, request, codigo: Optional[str]) -> Optional[str]:
+    """La empresa que fija el modo de entrada (subdominio o campo de empresa), o None."""
+    if modo() == "subdomain":
+        org = organizacion_por_host(db, request)
+        return org.id if org else None
+    if modo() == "org_field":
+        org = organizacion_por_codigo(db, codigo)
+        if org is None:
+            raise error(401, "login_credenciales_incorrectas", detail=_MENSAJE_CREDENCIALES)
+        return org.id
+    return None
+
+
 def decidir(db: Session, user, request, *, codigo: Optional[str] = None,
             elegida: Optional[str] = None) -> Optional[str]:
     """La empresa con la que entra `user`, o `EleccionPendiente` si tiene que elegir.
@@ -115,29 +143,12 @@ def decidir(db: Session, user, request, *, codigo: Optional[str] = None,
         return None
     activas = organizaciones_del_usuario(db, user)
     ids = {o.id for o in activas}
-    if not activas:
-        if _de_ficha(user) and not pertenece_a_activa(db, _de_ficha(user)):
-            raise error(403, "empresa_desactivada", detail="La organización está desactivada")
-        raise error(403, "sin_empresa", detail="No perteneces a ninguna organización activa")
-
-    fijada = None
-    if modo() == "subdomain":
-        org = organizacion_por_host(db, request)
-        fijada = org.id if org else None
-    elif modo() == "org_field":
-        org = organizacion_por_codigo(db, codigo)
-        if org is None:
-            raise error(401, "login_credenciales_incorrectas", detail=_MENSAJE_CREDENCIALES)
-        fijada = org.id
+    _exigir_alguna_activa(db, user, activas)
+    fijada = _empresa_fijada(db, request, codigo)
     if fijada is not None:
-        if fijada not in ids:
-            raise error(401, "login_credenciales_incorrectas", detail=_MENSAJE_CREDENCIALES)
-        return fijada
-
+        return _exigir_suya(fijada, ids)
     if elegida:
-        if elegida not in ids:
-            raise error(401, "login_credenciales_incorrectas", detail=_MENSAJE_CREDENCIALES)
-        return elegida
+        return _exigir_suya(elegida, ids)
     if len(activas) == 1:
         return activas[0].id
     raise EleccionPendiente(activas)
